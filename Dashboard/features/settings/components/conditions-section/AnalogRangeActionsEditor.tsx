@@ -11,10 +11,7 @@ import { useIoTStore } from "@/features/iot";
 import { MAX_ANALOG_RANGE_ACTIONS_PER_EDGE } from "@/features/iot";
 import { MacroAnalogActionFields } from "@/features/settings/components/macros-section/MacroAnalogActionFields";
 import { MacroHttpActionFields } from "@/features/settings/components/macros-section/MacroHttpActionFields";
-import {
-  isLightingOutputSegment,
-  normalizeRuleEffectConfig,
-} from "@/features/iot";
+import { isLightingOutputSegment, normalizeRuleEffectConfig } from "@/features/iot";
 import { RuleEffectActionFields } from "@/features/iot";
 import {
   clampAnalogValue,
@@ -117,9 +114,11 @@ function AnalogRangeActionCard({
   };
 
   return (
-    <div className="rounded-xl border border-border-color bg-bg-primary/60 p-3 space-y-3">
+    <div className="space-y-2.5 rounded-xl border border-border-color bg-bg-primary/60 p-2.5 sm:space-y-3 sm:p-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-text-primary">عملیات {index + 1}</span>
+        <span className="text-[11px] font-semibold text-text-primary sm:text-xs">
+          عملیات {index + 1}
+        </span>
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -128,7 +127,7 @@ function AnalogRangeActionCard({
             aria-label={`انتقال عملیات ${index + 1} به بالا`}
             className="grid size-11 shrink-0 place-items-center rounded-lg border border-border-color text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-35"
           >
-            <ChevronDown aria-hidden="true" className="size-4 rotate-180" />
+            <ChevronDown aria-hidden="true" className="size-3.5 sm:size-4 rotate-180" />
           </button>
           <button
             type="button"
@@ -137,7 +136,7 @@ function AnalogRangeActionCard({
             aria-label={`انتقال عملیات ${index + 1} به پایین`}
             className="grid size-11 shrink-0 place-items-center rounded-lg border border-border-color text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-35"
           >
-            <ChevronDown aria-hidden="true" className="size-4" />
+            <ChevronDown aria-hidden="true" className="size-3.5 sm:size-4" />
           </button>
           <DeleteButton
             size="default"
@@ -148,7 +147,10 @@ function AnalogRangeActionCard({
         </div>
       </div>
       <div className="space-y-1">
-        <Label htmlFor={`${baseId}-action-kind`} className="block font-semibold mb-1.5">
+        <Label
+          htmlFor={`${baseId}-action-kind`}
+          className="mb-1 block text-[11px] font-semibold leading-tight sm:mb-1.5 sm:text-xs"
+        >
           نوع عملیات
         </Label>
         <Select
@@ -177,7 +179,7 @@ function AnalogRangeActionCard({
               });
             }
           }}
-          className="h-11 bg-card-bg-solid p-2.5 rounded-lg text-base sm:text-sm"
+          className="h-11 rounded-lg bg-card-bg-solid p-2 text-base sm:p-2.5 sm:text-sm"
         >
           <option value="segment">کنترل قطعه (محلی روی ESP)</option>
           <option value="http">درخواست HTTP/HTTPS (روی Worker)</option>
@@ -193,14 +195,17 @@ function AnalogRangeActionCard({
       )}
 
       <div hidden={isHttpAction}>
-        <Label htmlFor={targetId} className="block font-semibold mb-1.5">
+        <Label
+          htmlFor={targetId}
+          className="mb-1 block text-[11px] font-semibold leading-tight sm:mb-1.5 sm:text-xs"
+        >
           خروجی هدف
         </Label>
         <Select
           id={targetId}
           value={targetPin}
           onChange={(event) => handleTargetChange(event.target.value)}
-          className="h-11 bg-card-bg-solid p-2.5 rounded-lg text-base sm:text-sm"
+          className="h-11 rounded-lg bg-card-bg-solid p-2 text-base sm:p-2.5 sm:text-sm"
         >
           <option value="">
             {outputSegments.length === 0 ? "ابتدا یک قطعه خروجی بسازید" : "انتخاب خروجی هدف..."}
@@ -216,7 +221,9 @@ function AnalogRangeActionCard({
           ))}
         </Select>
         {targetPin === inputPin.trim() && (
-          <p className="mt-1 text-xs text-destructive">خروجی هدف نمی‌تواند همان پایه ورودی باشد.</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-destructive sm:text-xs">
+            خروجی هدف نمی‌تواند همان پایه ورودی باشد.
+          </p>
         )}
       </div>
       {!isHttpAction && isAnalogTarget && (
@@ -260,9 +267,12 @@ function AnalogRangeActionCard({
         />
       )}
       {!isHttpAction && !isAnalogTarget && (
-        <div className="space-y-3">
+        <div className="space-y-2.5 sm:space-y-3">
           <div>
-            <Label htmlFor={stateId} className="block font-semibold mb-1.5">
+            <Label
+              htmlFor={stateId}
+              className="mb-1 block text-[11px] font-semibold leading-tight sm:mb-1.5 sm:text-xs"
+            >
               وضعیت خروجی
             </Label>
             <Select
@@ -295,7 +305,7 @@ function AnalogRangeActionCard({
                   targetValue: null,
                 });
               }}
-              className="h-11 bg-card-bg-solid p-2.5 rounded-lg text-base sm:text-sm"
+              className="h-11 rounded-lg bg-card-bg-solid p-2 text-base sm:p-2.5 sm:text-sm"
             >
               <option value="1">روشن</option>
               <option value="0">خاموش</option>
@@ -322,9 +332,12 @@ function AnalogRangeActionCard({
           )}
         </div>
       )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" hidden={isHttpAction}>
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3" hidden={isHttpAction}>
         <div>
-          <Label htmlFor={typeId} className="block font-semibold mb-1.5">
+          <Label
+            htmlFor={typeId}
+            className="mb-1 block text-[11px] font-semibold leading-tight sm:mb-1.5 sm:text-xs"
+          >
             نوع عملیات
           </Label>
           <Select
@@ -343,7 +356,7 @@ function AnalogRangeActionCard({
                 delay: nextType > 0 ? Math.max(1, action.delay || 5) : 0,
               });
             }}
-            className="h-11 bg-card-bg-solid p-2.5 rounded-lg text-base sm:text-sm"
+            className="h-11 rounded-lg bg-card-bg-solid p-2 text-base sm:p-2.5 sm:text-sm"
           >
             <option value={0}>فوری</option>
             <option value={1}>اجرا پس از تأخیر</option>
@@ -352,7 +365,10 @@ function AnalogRangeActionCard({
         </div>
         {(action.actionType ?? 0) > 0 && (
           <div>
-            <Label htmlFor={delayId} className="block font-semibold mb-1.5">
+            <Label
+              htmlFor={delayId}
+              className="mb-1 block text-[11px] font-semibold leading-tight sm:mb-1.5 sm:text-xs"
+            >
               {(action.actionType ?? 0) === 1
                 ? "تأخیر (۱ تا ۶۰ ثانیه)"
                 : "مدت زمان (۱ تا ۶۰ ثانیه)"}
@@ -370,7 +386,7 @@ function AnalogRangeActionCard({
                   delay: Number.isFinite(parsed) ? Math.min(60, Math.max(1, parsed)) : 1,
                 });
               }}
-              className="h-11 bg-card-bg-solid p-2.5 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
+              className="h-11 rounded-lg bg-card-bg-solid p-2 text-left font-mono text-base tabular-nums sm:p-2.5 sm:text-sm"
             />
           </div>
         )}
@@ -431,18 +447,23 @@ export function AnalogRangeActionsEditor({
   };
 
   return (
-    <section className="rounded-xl border border-border-color p-3 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="space-y-2.5 rounded-xl border border-border-color p-2.5 sm:space-y-3 sm:p-3">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
         <div>
-          <h5 className="text-sm font-bold text-text-primary">{title}</h5>
-          <p className="mt-0.5 text-xs text-text-muted">عملیات به‌ترتیب فهرست اجرا می‌شوند.</p>
+          <h5 className="text-xs font-bold text-text-primary sm:text-sm">{title}</h5>
+          <p className="mt-0.5 text-[11px] text-text-muted sm:text-xs">
+            عملیات به‌ترتیب فهرست اجرا می‌شوند.
+          </p>
         </div>
-        <span className="rounded-md border border-border-color bg-bg-primary px-2 py-1 text-xs tabular-nums text-text-secondary">
+        <span
+          dir="ltr"
+          className="rounded-md border border-border-color bg-bg-primary px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-text-secondary sm:px-2 sm:py-1 sm:text-xs"
+        >
           {actions.length}/{MAX_ANALOG_RANGE_ACTIONS_PER_EDGE}
         </span>
       </div>
       {actions.length === 0 ? (
-        <p className="rounded-lg bg-bg-primary px-3 py-3 text-xs text-text-muted">
+        <p className="rounded-lg bg-bg-primary px-2.5 py-2.5 text-[11px] text-text-muted sm:px-3 sm:py-3 sm:text-xs">
           برای این رویداد هنوز عملیاتی تعریف نشده است.
         </p>
       ) : (
@@ -472,7 +493,7 @@ export function AnalogRangeActionsEditor({
         type="button"
         onClick={addAction}
         disabled={actions.length >= MAX_ANALOG_RANGE_ACTIONS_PER_EDGE}
-        className="inline-flex min-h-11 items-center justify-center rounded-lg border border-dashed border-accent3/50 px-4 py-2 text-sm font-semibold text-accent3 transition-colors hover:bg-accent3/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-40"
+        className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-accent3/50 px-3 py-2 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto sm:px-4 sm:text-sm"
       >
         افزودن عملیات
       </button>

@@ -1,10 +1,6 @@
 "use client";
 
-import type {
-  ConditionLogic,
-  MacroActionCondition,
-  Segment,
-} from "@/features/iot";
+import type { ConditionLogic, MacroActionCondition, Segment } from "@/features/iot";
 import { ActionConditionsEditor } from "@/features/iot";
 
 interface MacroConditionEditorProps {

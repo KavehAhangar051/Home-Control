@@ -87,10 +87,16 @@ export function ConditionSegmentFilters({
   ];
 
   return (
-    <section aria-label="جست‌وجو و فیلتر ورودی‌ها" className="@container/condition-filters space-y-3">
-      <div className="grid grid-cols-1 gap-3 @md/condition-filters:grid-cols-[minmax(0,1.4fr)_minmax(12rem,0.8fr)]">
+    <section
+      aria-label="جست‌وجو و فیلتر ورودی‌ها"
+      className="@container/condition-filters space-y-2.5 sm:space-y-3"
+    >
+      <div className="grid grid-cols-1 gap-2.5 @md/condition-filters:grid-cols-[minmax(0,1.4fr)_minmax(12rem,0.8fr)] sm:gap-3">
         <div className="min-w-0 space-y-1.5">
-          <label htmlFor={searchId} className="block text-xs font-medium text-text-secondary">
+          <label
+            htmlFor={searchId}
+            className="block text-[11px] font-medium text-text-secondary sm:text-xs"
+          >
             جست‌وجوی ورودی
           </label>
           <div className="relative">
@@ -112,7 +118,10 @@ export function ConditionSegmentFilters({
         </div>
 
         <div className="min-w-0 space-y-1.5">
-          <span id={componentLabelId} className="block text-xs font-medium text-text-secondary">
+          <span
+            id={componentLabelId}
+            className="block text-[11px] font-medium text-text-secondary sm:text-xs"
+          >
             نوع قطعه
           </span>
           <Select
@@ -135,41 +144,45 @@ export function ConditionSegmentFilters({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
-          <legend className="me-1 text-xs font-medium text-text-secondary">نوع ورودی</legend>
-          {kindOptions.map((option) => {
-            const isActive = kindFilter === option.value;
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+        <fieldset className="m-0 min-w-0 border-0 p-0">
+          <legend className="mb-1.5 text-[11px] font-medium text-text-secondary sm:mb-0 sm:me-1 sm:inline sm:text-xs">
+            نوع ورودی
+          </legend>
+          <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+            {kindOptions.map((option) => {
+              const isActive = kindFilter === option.value;
 
-            return (
-              <Button
-                key={option.value}
-                type="button"
-                size="lg"
-                variant={isActive ? "secondary" : "outline"}
-                aria-pressed={isActive}
-                onClick={() => onKindFilterChange(option.value)}
-                className={
-                  isActive
-                    ? "min-h-11 gap-2 border border-accent3/35 bg-accent3/10 px-3 text-xs text-accent3"
-                    : "min-h-11 gap-2 px-3 text-xs"
-                }
-              >
-                {option.label}
-                <span className="font-mono text-[11px] tabular-nums opacity-75">
-                  {formatCount(option.count)}
-                </span>
-              </Button>
-            );
-          })}
+              return (
+                <Button
+                  key={option.value}
+                  type="button"
+                  size="lg"
+                  variant={isActive ? "secondary" : "outline"}
+                  aria-pressed={isActive}
+                  onClick={() => onKindFilterChange(option.value)}
+                  className={
+                    isActive
+                      ? "min-h-11 justify-center gap-1.5 border border-accent3/35 bg-accent3/10 px-2 text-[11px] text-accent3 sm:gap-2 sm:px-3 sm:text-xs"
+                      : "min-h-11 justify-center gap-1.5 px-2 text-[11px] sm:gap-2 sm:px-3 sm:text-xs"
+                  }
+                >
+                  {option.label}
+                  <span className="font-mono text-[10px] tabular-nums opacity-75 sm:text-[11px]">
+                    {formatCount(option.count)}
+                  </span>
+                </Button>
+              );
+            })}
+          </div>
         </fieldset>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
           <span
             role="status"
             aria-live="polite"
             aria-atomic="true"
-            className="text-xs font-medium tabular-nums text-text-secondary"
+            className="text-[11px] font-medium tabular-nums text-text-secondary sm:text-xs"
           >
             {formatCount(filteredCount)} از {formatCount(segments.length)} ورودی
           </span>
@@ -179,7 +192,7 @@ export function ConditionSegmentFilters({
               variant="ghost"
               size="lg"
               onClick={onClearFilters}
-              className="min-h-11 px-3 text-xs font-semibold"
+              className="min-h-11 px-2.5 text-[11px] font-semibold sm:px-3 sm:text-xs"
             >
               پاک‌کردن فیلترها
             </Button>

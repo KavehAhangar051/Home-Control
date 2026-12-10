@@ -53,9 +53,10 @@ export function AnalogRangeRuleCard({
 
   const isEnabled = rule.enabled !== false;
 
-  const workerGuard = rule.conditions?.some(
-    (condition) => condition.enabled !== false && condition.parameter === "time_range",
-  ) ?? false;
+  const workerGuard =
+    rule.conditions?.some(
+      (condition) => condition.enabled !== false && condition.parameter === "time_range",
+    ) ?? false;
 
   const maxHysteresis =
     maxHysteresisOverride ?? (valuePrecision > 0 ? maxAdcValue / 2 : Math.floor(maxAdcValue / 2));
@@ -76,7 +77,7 @@ export function AnalogRangeRuleCard({
 
   return (
     <div
-      className={`rounded-xl border p-4 transition-colors ${
+      className={`rounded-xl border p-3.5 transition-colors sm:p-4 ${
         isCurrentlyActive
           ? "border-success/60 bg-success/5"
           : isEnabled
@@ -85,19 +86,19 @@ export function AnalogRangeRuleCard({
       }`}
     >
       {/* Header Row: Index, Live Range Status, Enable Toggle, Delete */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-lg bg-bg-primary px-2.5 py-1 text-xs font-bold text-text-primary border border-border-color">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 sm:mb-4 sm:gap-3">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <span className="inline-flex items-center gap-1 rounded-lg border border-border-color bg-bg-primary px-2 py-1 text-[11px] font-bold text-text-primary sm:gap-1.5 sm:px-2.5 sm:text-xs">
             بازه {index + 1}
           </span>
           {isCurrentlyActive ? (
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-success/40 bg-success/15 px-2.5 py-1 text-xs font-semibold text-success">
+            <span className="inline-flex items-center gap-1 rounded-md border border-success/40 bg-success/15 px-2 py-1 text-[11px] font-semibold text-success sm:gap-1.5 sm:px-2.5 sm:text-xs">
               <span aria-hidden="true" className="size-1.5 rounded-full bg-success animate-pulse" />
               مقدار فعلی داخل بازه است
             </span>
           ) : (
             <span
-              className={`inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-medium ${
+              className={`inline-flex items-center rounded-md border px-2 py-1 text-[11px] font-medium sm:px-2.5 sm:text-xs ${
                 isEnabled
                   ? "border-border-color bg-bg-primary text-text-muted"
                   : "border-border-color/70 bg-bg-primary/60 text-text-muted"
@@ -106,7 +107,7 @@ export function AnalogRangeRuleCard({
               {isEnabled ? "در انتظار ورود به بازه" : "این بازه غیرفعال است"}
             </span>
           )}
-          <span className="inline-flex items-center rounded-md border border-border-color/70 bg-bg-primary/60 px-2.5 py-1 text-[11px] font-medium tabular-nums text-text-muted">
+          <span className="inline-flex items-center rounded-md border border-border-color/70 bg-bg-primary/60 px-2 py-1 text-[10px] font-medium tabular-nums text-text-muted sm:px-2.5 sm:text-[11px]">
             ورود {rule.onEnterActions?.length ?? 0} · خروج {rule.onExitActions?.length ?? 0}
           </span>
         </div>
@@ -122,7 +123,7 @@ export function AnalogRangeRuleCard({
               onUpdate({ enabled: nextEnabled });
               triggerHaptic(nextEnabled ? "toggleOn" : "toggleOff");
             }}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 ${
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 sm:gap-2 sm:px-3 sm:py-2 sm:text-xs ${
               isEnabled
                 ? "border-accent3/50 bg-accent3/15 text-accent3"
                 : "border-border-color bg-bg-primary text-text-muted"
@@ -146,10 +147,12 @@ export function AnalogRangeRuleCard({
         </div>
       </div>
 
-      <div className="mb-4 space-y-2.5 rounded-xl border border-border-color/70 bg-bg-primary/60 p-3">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <span className="text-xs font-semibold text-text-secondary">نمای محدوده اندازه‌گیری</span>
-          <span className="text-xs text-text-muted">
+      <div className="mb-2.5 space-y-2 rounded-xl border border-border-color/70 bg-bg-primary/60 p-2.5 sm:mb-4 sm:space-y-2.5 sm:p-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:gap-x-3">
+          <span className="text-[11px] font-semibold text-text-secondary sm:text-xs">
+            نمای محدوده اندازه‌گیری
+          </span>
+          <span className="text-[11px] text-text-muted sm:text-xs">
             مقدار فعلی:
             <b dir="ltr" className="ms-1 font-mono tabular-nums text-text-primary">
               {liveValue.toFixed(valuePrecision)} {valueUnit}
@@ -186,19 +189,29 @@ export function AnalogRangeRuleCard({
         </div>
       </div>
 
-      <div className="grid gap-3 text-xs">
-        <section aria-label="تنظیم محدوده شرط" className="space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="text-xs font-bold text-text-primary">حدود فعال شدن شرط</h4>
-            <span className="text-[11px] text-text-muted">مقادیر بر اساس {valueUnit}</span>
+      <div className="grid gap-2.5 text-[11px] sm:gap-3 sm:text-xs">
+        <section aria-label="تنظیم محدوده شرط" className="space-y-2 sm:space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+            <h4 className="text-[11px] font-bold text-text-primary sm:text-xs">
+              حدود فعال شدن شرط
+            </h4>
+            <span className="text-[10px] text-text-muted sm:text-[11px]">
+              مقادیر بر اساس {valueUnit}
+            </span>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="min-w-0 space-y-2 rounded-xl border border-border-color/70 bg-bg-primary/55 p-3">
-              <div className="flex min-h-5 items-center justify-between gap-2">
-                <Label htmlFor={minId} className="font-semibold">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
+            <div className="min-w-0 space-y-1.5 rounded-xl border border-border-color/70 bg-bg-primary/55 p-2.5 sm:space-y-2 sm:p-3">
+              <div className="flex min-h-4 items-center justify-between gap-2 sm:min-h-5">
+                <Label
+                  htmlFor={minId}
+                  className="text-[11px] font-semibold leading-tight sm:text-xs"
+                >
                   حداقل ({valueUnit})
                 </Label>
-                <span dir="ltr" className="font-mono text-xs text-text-muted tabular-nums">
+                <span
+                  dir="ltr"
+                  className="font-mono text-[10px] tabular-nums text-text-muted sm:text-xs"
+                >
                   {minPercent}%
                 </span>
               </div>
@@ -225,16 +238,22 @@ export function AnalogRangeRuleCard({
 
                   onUpdate({ minValue: next });
                 }}
-                className="h-11 bg-bg-primary p-2.5 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
+                className="h-11 rounded-lg bg-bg-primary p-2 text-left font-mono text-base tabular-nums sm:p-2.5 sm:text-sm"
               />
             </div>
 
-            <div className="min-w-0 space-y-2 rounded-xl border border-border-color/70 bg-bg-primary/55 p-3">
-              <div className="flex min-h-5 items-center justify-between gap-2">
-                <Label htmlFor={maxId} className="font-semibold">
+            <div className="min-w-0 space-y-1.5 rounded-xl border border-border-color/70 bg-bg-primary/55 p-2.5 sm:space-y-2 sm:p-3">
+              <div className="flex min-h-4 items-center justify-between gap-2 sm:min-h-5">
+                <Label
+                  htmlFor={maxId}
+                  className="text-[11px] font-semibold leading-tight sm:text-xs"
+                >
                   حداکثر ({valueUnit})
                 </Label>
-                <span dir="ltr" className="font-mono text-xs text-text-muted tabular-nums">
+                <span
+                  dir="ltr"
+                  className="font-mono text-[10px] tabular-nums text-text-muted sm:text-xs"
+                >
                   {maxPercent}%
                 </span>
               </div>
@@ -261,16 +280,22 @@ export function AnalogRangeRuleCard({
 
                   onUpdate({ maxValue: next });
                 }}
-                className="h-11 bg-bg-primary p-2.5 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
+                className="h-11 rounded-lg bg-bg-primary p-2 text-left font-mono text-base tabular-nums sm:p-2.5 sm:text-sm"
               />
             </div>
 
-            <div className="min-w-0 space-y-2 rounded-xl border border-border-color/70 bg-bg-primary/55 p-3">
-              <div className="flex min-h-5 items-center justify-between gap-2">
-                <Label htmlFor={hystId} className="font-semibold">
+            <div className="min-w-0 space-y-1.5 rounded-xl border border-border-color/70 bg-bg-primary/55 p-2.5 sm:space-y-2 sm:p-3">
+              <div className="flex min-h-4 items-center justify-between gap-2 sm:min-h-5">
+                <Label
+                  htmlFor={hystId}
+                  className="text-[11px] font-semibold leading-tight sm:text-xs"
+                >
                   مقدار هیسترزیس ({valueUnit})
                 </Label>
-                <span dir="ltr" className="font-mono text-xs text-text-muted tabular-nums">
+                <span
+                  dir="ltr"
+                  className="font-mono text-[10px] tabular-nums text-text-muted sm:text-xs"
+                >
                   0..{maxHysteresis.toFixed(valuePrecision)}
                 </span>
               </div>
@@ -295,21 +320,27 @@ export function AnalogRangeRuleCard({
 
                   onUpdate({ hysteresis: next });
                 }}
-                className="h-11 bg-bg-primary p-2.5 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
+                className="h-11 rounded-lg bg-bg-primary p-2 text-left font-mono text-base tabular-nums sm:p-2.5 sm:text-sm"
               />
             </div>
           </div>
         </section>
 
         {isInvertedBounds && (
-          <p id={boundsHintId} className="text-xs font-semibold leading-relaxed text-destructive">
+          <p
+            id={boundsHintId}
+            className="text-[11px] font-semibold leading-relaxed text-destructive sm:text-xs"
+          >
             حداقل باید کمتر یا برابر حداکثر باشد؛ یکی از دو مقدار را اصلاح کنید.
           </p>
         )}
 
-        <div className="space-y-3">
-          <div className="space-y-2 rounded-xl border border-border-color/70 bg-bg-primary/55 p-3">
-            <Label htmlFor={`analog-range-gauge-tone-${baseId}`} className="text-xs font-semibold">
+        <div className="space-y-2.5 sm:space-y-3">
+          <div className="space-y-1.5 rounded-xl border border-border-color/70 bg-bg-primary/55 p-2.5 sm:space-y-2 sm:p-3">
+            <Label
+              htmlFor={`analog-range-gauge-tone-${baseId}`}
+              className="text-[11px] font-semibold leading-tight sm:text-xs"
+            >
               رنگ Gauge هنگام فعال شدن این شرط
             </Label>
             <Select
@@ -322,7 +353,7 @@ export function AnalogRangeRuleCard({
                   onUpdate({ gaugeTone });
                 }
               }}
-              className="h-10 text-sm"
+              className="h-11 text-base sm:h-10 sm:text-sm"
             >
               <option value="accent">رنگ اصلی</option>
               <option value="success">سبز — عادی</option>
@@ -358,9 +389,10 @@ export function AnalogRangeRuleCard({
           segments={segments}
           excludeSourcePin={inputPin}
           onChange={(conditions, conditionLogic) => {
-            const hasWorkerTimeGuard = conditions?.some(
-              (condition) => condition.enabled !== false && condition.parameter === "time_range",
-            ) ?? false;
+            const hasWorkerTimeGuard =
+              conditions?.some(
+                (condition) => condition.enabled !== false && condition.parameter === "time_range",
+              ) ?? false;
 
             const updates: Partial<typeof rule> = { conditions, conditionLogic };
 

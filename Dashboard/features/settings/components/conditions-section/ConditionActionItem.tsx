@@ -78,9 +78,12 @@ export function ConditionActionItem({
   const normalizedPin = action.targetPin.trim();
   const isHttpAction = action.actionKind === "http";
 
-  const needsWorker = isHttpAction || (action.conditions?.some(
-    (condition) => condition.enabled !== false && condition.parameter === "time_range",
-  ) ?? false);
+  const needsWorker =
+    isHttpAction ||
+    (action.conditions?.some(
+      (condition) => condition.enabled !== false && condition.parameter === "time_range",
+    ) ??
+      false);
 
   const outputSegments = segments.filter(
     (s) =>
@@ -149,16 +152,18 @@ export function ConditionActionItem({
   };
 
   return (
-    <div className="relative rounded-xl border border-border-color bg-card-bg-solid p-4">
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold text-text-primary">عملیات {idx + 1}</span>
+    <div className="relative rounded-xl border border-border-color bg-card-bg-solid p-3.5 sm:p-4">
+      <div className="mb-2.5 flex items-center justify-between gap-2 sm:mb-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
+          <span className="text-[11px] font-bold text-text-primary sm:text-xs">
+            عملیات {idx + 1}
+          </span>
           {onAddSameTrigger && (
             <button
               type="button"
               disabled={!canAddSameTrigger}
               onClick={onAddSameTrigger}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-accent3/40 bg-accent3/10 px-3 py-2 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-accent3/40 bg-accent3/10 px-2.5 py-1.5 text-[11px] font-semibold text-accent3 transition-colors hover:bg-accent3/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-40 sm:gap-2 sm:px-3 sm:py-2 sm:text-xs"
             >
               <Plus aria-hidden="true" className="size-3" />
               <span>عملیات دیگر برای همین الگو</span>
@@ -167,9 +172,12 @@ export function ConditionActionItem({
         </div>
         <DeleteButton size="default" resetAfter={0} onConfirm={onRemove} label="حذف عملیات" />
       </div>
-      <div className="flex flex-col gap-3 text-xs">
+      <div className="flex flex-col gap-2.5 text-[11px] sm:gap-3 sm:text-xs">
         <div>
-          <Label htmlFor={`${baseId}-action-kind`} className="block font-semibold mb-1.5">
+          <Label
+            htmlFor={`${baseId}-action-kind`}
+            className="mb-1 block text-[11px] font-semibold leading-tight sm:mb-1.5 sm:text-xs"
+          >
             نوع عملیات
           </Label>
           <Select
@@ -199,7 +207,7 @@ export function ConditionActionItem({
                 });
               }
             }}
-            className="h-11 bg-bg-primary p-2.5 rounded-lg text-base sm:text-sm"
+            className="h-11 rounded-lg bg-bg-primary p-2 text-base sm:p-2.5 sm:text-sm"
           >
             <option value="segment">کنترل قطعه (محلی روی ESP)</option>
             <option value="http">درخواست HTTP/HTTPS (روی Worker)</option>
@@ -215,7 +223,10 @@ export function ConditionActionItem({
         )}
 
         <div hidden={isHttpAction}>
-          <Label htmlFor={holdId} className="block font-semibold mb-1.5">
+          <Label
+            htmlFor={holdId}
+            className="mb-1 block text-[11px] font-semibold leading-tight sm:mb-1.5 sm:text-xs"
+          >
             الگوی فشردن کلید
           </Label>
           <Select
@@ -227,7 +238,7 @@ export function ConditionActionItem({
               const val = Number.parseInt(e.target.value, 10);
               onUpdate({ reqHold: val });
             }}
-            className="h-11 bg-bg-primary p-2.5 rounded-lg text-base sm:text-sm"
+            className="h-11 rounded-lg bg-bg-primary p-2 text-base sm:p-2.5 sm:text-sm"
           >
             {digitalSensor ? (
               <option value={0}>تغییر وضعیت (فوری)</option>
@@ -242,9 +253,12 @@ export function ConditionActionItem({
             )}
           </Select>
         </div>
-        <div className="flex flex-col sm:flex-row gap-3" hidden={isHttpAction}>
-          <div className="flex-1">
-            <Label htmlFor={pinId} className="block font-semibold mb-1.5">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:gap-3" hidden={isHttpAction}>
+          <div className="min-w-0 flex-1">
+            <Label
+              htmlFor={pinId}
+              className="mb-1 block text-[11px] font-semibold leading-tight sm:mb-1.5 sm:text-xs"
+            >
               خروجی هدف
             </Label>
             <Select
@@ -252,7 +266,7 @@ export function ConditionActionItem({
               aria-label="پایه هدف GPIO"
               value={normalizedPin}
               onChange={(e) => handleTargetPinChange(e.target.value)}
-              className="h-11 bg-bg-primary p-2.5 rounded-lg text-base sm:text-sm"
+              className="h-11 rounded-lg bg-bg-primary p-2 text-base sm:p-2.5 sm:text-sm"
             >
               <option value="">
                 {outputSegments.length === 0 ? "ابتدا یک قطعه خروجی بسازید" : "انتخاب خروجی هدف..."}
@@ -268,14 +282,17 @@ export function ConditionActionItem({
               ))}
             </Select>
             {normalizedPin === normalizedInputPin && normalizedPin.length > 0 && (
-              <p className="mt-1 text-xs text-destructive">
+              <p className="mt-1 text-[11px] leading-relaxed text-destructive sm:text-xs">
                 خروجی هدف نمی‌تواند همان پایه ورودی باشد.
               </p>
             )}
           </div>
           {!isAnalogTarget && (
-            <div className="flex-1">
-              <Label htmlFor={stateId} className="block font-semibold mb-1.5">
+            <div className="min-w-0 flex-1">
+              <Label
+                htmlFor={stateId}
+                className="mb-1 block text-[11px] font-semibold leading-tight sm:mb-1.5 sm:text-xs"
+              >
                 وضعیت خروجی
               </Label>
               <Select
@@ -309,11 +326,13 @@ export function ConditionActionItem({
                     targetValue: undefined,
                   });
                 }}
-                className="h-11 bg-bg-primary p-2.5 rounded-lg text-base sm:text-sm"
+                className="h-11 rounded-lg bg-bg-primary p-2 text-base sm:p-2.5 sm:text-sm"
               >
                 <option value="1">روشن</option>
                 <option value="0">خاموش</option>
-                {isLightingTarget && !needsWorker && <option value="effect">افکت چشمک‌زن (مستقل روی میکرو)</option>}
+                {isLightingTarget && !needsWorker && (
+                  <option value="effect">افکت چشمک‌زن (مستقل روی میکرو)</option>
+                )}
               </Select>
             </div>
           )}
@@ -379,7 +398,10 @@ export function ConditionActionItem({
         )}
 
         <div hidden={needsWorker}>
-          <Label htmlFor={typeId} className="block font-semibold mb-1.5">
+          <Label
+            htmlFor={typeId}
+            className="mb-1 block text-[11px] font-semibold leading-tight sm:mb-1.5 sm:text-xs"
+          >
             زمان‌بندی عملیات
           </Label>
           <Select
@@ -393,7 +415,7 @@ export function ConditionActionItem({
                 delay: nextType > 0 ? Math.max(1, action.delay || 10) : 0,
               });
             }}
-            className="h-11 bg-bg-primary p-2.5 rounded-lg text-base sm:text-sm"
+            className="h-11 rounded-lg bg-bg-primary p-2 text-base sm:p-2.5 sm:text-sm"
           >
             <option value={0}>فوری</option>
             <option value={1}>اجرا پس از تأخیر</option>
@@ -402,7 +424,10 @@ export function ConditionActionItem({
         </div>
         {!needsWorker && (action.actionType || 0) > 0 && (
           <div>
-            <Label htmlFor={delayId} className="block font-semibold mb-1.5">
+            <Label
+              htmlFor={delayId}
+              className="mb-1 block text-[11px] font-semibold leading-tight sm:mb-1.5 sm:text-xs"
+            >
               {action.actionType === 1 ? "مدت تأخیر (ثانیه)" : "مدت اجرا (ثانیه)"}
             </Label>
             <Input
@@ -418,13 +443,13 @@ export function ConditionActionItem({
                   delay: Number.isFinite(parsed) ? Math.min(60, Math.max(1, parsed)) : 1,
                 });
               }}
-              className="h-11 bg-bg-primary p-2.5 rounded-lg text-left font-mono text-base tabular-nums sm:text-sm"
+              className="h-11 rounded-lg bg-bg-primary p-2 text-left font-mono text-base tabular-nums sm:p-2.5 sm:text-sm"
               dir="ltr"
             />
           </div>
         )}
 
-        <div className="border-t border-border-color/70 pt-3">
+        <div className="border-t border-border-color/70 pt-2.5 sm:pt-3">
           <RuleGuardConditionsEditor
             actionLabel={`عملیات ${idx + 1}`}
             conditions={action.conditions}
@@ -432,9 +457,11 @@ export function ConditionActionItem({
             segments={segments}
             excludeSourcePin={inputPin}
             onChange={(conditions, conditionLogic) => {
-              const needsWorker = conditions?.some(
-                (condition) => condition.enabled !== false && condition.parameter === "time_range",
-              ) ?? false;
+              const needsWorker =
+                conditions?.some(
+                  (condition) =>
+                    condition.enabled !== false && condition.parameter === "time_range",
+                ) ?? false;
 
               const updates: Partial<ConditionAction> = { conditions, conditionLogic };
 

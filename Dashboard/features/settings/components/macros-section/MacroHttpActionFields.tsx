@@ -7,19 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import type {
-  MacroHttpHeader,
-  MacroHttpMethod,
-  MacroHttpRequestConfig,
-} from "@/features/iot";
-import {
-  MAX_MACRO_HTTP_TIMEOUT_MS,
-  MIN_MACRO_HTTP_TIMEOUT_MS,
-} from "@/features/iot";
-import {
-  DEFAULT_MACRO_HTTP_TIMEOUT_MS,
-  VALID_MACRO_HTTP_METHODS,
-} from "@/features/iot";
+import type { MacroHttpHeader, MacroHttpMethod, MacroHttpRequestConfig } from "@/features/iot";
+import { MAX_MACRO_HTTP_TIMEOUT_MS, MIN_MACRO_HTTP_TIMEOUT_MS } from "@/features/iot";
+import { DEFAULT_MACRO_HTTP_TIMEOUT_MS, VALID_MACRO_HTTP_METHODS } from "@/features/iot";
 
 interface MacroHttpActionFieldsProps {
   index: number;
@@ -88,7 +78,7 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
   const supportsBody = current.method !== "GET";
 
   return (
-    <div className="space-y-4 text-xs">
+    <div className="min-w-0 space-y-3 text-xs sm:space-y-4">
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor={labelId} className="font-semibold text-text-secondary">
@@ -100,12 +90,12 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
             value={current.label ?? ""}
             onChange={(e) => patchRequest({ label: e.target.value })}
             placeholder="مثال: WLED یا وب‌هوک"
-            className="min-h-11 bg-card-bg-solid text-base sm:min-h-9 sm:text-sm"
+            className="min-h-11 bg-card-bg-solid text-base sm:min-h-10 sm:text-sm"
           />
         </div>
 
         <div className="grid grid-cols-2 gap-2">
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <Label htmlFor={methodId} className="font-semibold text-text-secondary">
               متد HTTP
             </Label>
@@ -127,8 +117,8 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
             </Select>
           </div>
 
-          <div className="space-y-1">
-            <Label htmlFor={timeoutId} className="font-semibold text-text-secondary">
+          <div className="min-w-0 space-y-1">
+            <Label htmlFor={timeoutId} className="truncate font-semibold text-text-secondary">
               مهلت پاسخ (ms)
             </Label>
             <Input
@@ -176,14 +166,16 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
 
       {/* Custom Headers */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-semibold text-text-secondary">سربرگ‌های سفارشی (Headers)</span>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-xs font-semibold leading-5 text-text-secondary">
+            سربرگ‌های سفارشی (Headers)
+          </span>
           <Button
             type="button"
             onClick={handleAddHeader}
             variant="outline"
             size="sm"
-            className="min-h-11 sm:min-h-9"
+            className="min-h-11 w-full text-xs font-semibold sm:min-h-9 sm:w-auto sm:text-sm"
           >
             <Plus className="size-3.5" aria-hidden="true" />
             افزودن سربرگ
@@ -195,7 +187,7 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
             {(current.headers ?? []).map((hdr, hIdx) => (
               <div
                 key={hdr.id ?? `${baseId}-hdr-${hIdx}`}
-                className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2"
+                className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-1.5 sm:gap-2"
                 dir="ltr"
               >
                 <Input
@@ -204,7 +196,7 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
                   onChange={(e) => handleUpdateHeader(hIdx, "key", e.target.value)}
                   placeholder="Authorization"
                   aria-label="نام سربرگ"
-                  className="min-h-11 bg-card-bg-solid font-mono text-base sm:min-h-9 sm:text-sm"
+                  className="min-h-11 bg-card-bg-solid px-2 font-mono text-base sm:min-h-9 sm:px-3 sm:text-sm"
                 />
                 <Input
                   type="text"
@@ -212,7 +204,7 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
                   onChange={(e) => handleUpdateHeader(hIdx, "value", e.target.value)}
                   placeholder="Bearer ..."
                   aria-label="مقدار سربرگ"
-                  className="min-h-11 bg-card-bg-solid font-mono text-base sm:min-h-9 sm:text-sm"
+                  className="min-h-11 bg-card-bg-solid px-2 font-mono text-base sm:min-h-9 sm:px-3 sm:text-sm"
                 />
                 <Button
                   type="button"
@@ -220,7 +212,7 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
                   size="icon"
                   onClick={() => handleRemoveHeader(hIdx)}
                   aria-label={`حذف سربرگ ${hIdx + 1}`}
-                  className="min-h-11 min-w-11 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive sm:min-h-10 sm:min-w-10"
+                  className="min-h-11 min-w-11 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive sm:min-h-9 sm:min-w-9"
                 >
                   <Trash2 className="size-3.5" aria-hidden="true" />
                 </Button>

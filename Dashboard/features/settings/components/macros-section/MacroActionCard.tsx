@@ -15,10 +15,7 @@ import {
   isAnalogOutputSegment,
   percentToAnalogDuty,
 } from "@/features/iot";
-import {
-  DEFAULT_MACRO_HTTP_TIMEOUT_MS,
-  getMacroActionConditions,
-} from "@/features/iot";
+import { DEFAULT_MACRO_HTTP_TIMEOUT_MS, getMacroActionConditions } from "@/features/iot";
 import { MacroAnalogActionFields } from "./MacroAnalogActionFields";
 import { MacroConditionEditor } from "./MacroConditionEditor";
 import { MacroHttpActionFields } from "./MacroHttpActionFields";
@@ -151,21 +148,21 @@ export function MacroActionCard({
   return (
     <section
       aria-labelledby={actionHeadingId}
-      className="min-w-0 space-y-3 rounded-xl border border-border-color bg-card-bg-solid p-3 sm:space-y-4 sm:p-4"
+      className="min-w-0 space-y-3 rounded-xl border border-border-color bg-card-bg-solid p-2.5 sm:space-y-4 sm:p-4"
     >
-      <div className="flex min-w-0 flex-col gap-2 border-b border-border-color/70 pb-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <h5
+      <div className="flex min-w-0 flex-col gap-2 border-b border-border-color/70 pb-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
+          <h4
             id={actionHeadingId}
-            className="rounded-lg border border-border-color bg-bg-primary px-2 py-0.5 text-xs font-bold text-text-primary"
+            className="inline-flex h-6 items-center rounded-md border border-border-color bg-bg-primary px-1.5 font-mono text-xs font-semibold tabular-nums text-text-primary"
           >
             عملیات {index + 1}
-          </h5>
-          <span className="rounded-md border border-border-color bg-secondary px-2 py-0.5 text-xs font-medium text-text-secondary">
+          </h4>
+          <span className="inline-flex h-6 min-w-0 items-center truncate rounded-md border border-border-color bg-secondary px-1.5 text-xs font-medium text-text-secondary">
             {badgeLabel}
           </span>
           {activeConditionsCount > 0 && (
-            <span className="rounded-md border border-accent3/40 bg-accent3/15 px-2 py-0.5 text-xs font-semibold text-accent3">
+            <span className="inline-flex h-6 items-center rounded-md border border-accent3/40 bg-accent3/15 px-1.5 text-xs font-semibold text-accent3">
               {activeConditionsCount === 1 ? "شرط‌دار" : `${activeConditionsCount} شرط`}
             </span>
           )}
@@ -175,22 +172,22 @@ export function MacroActionCard({
           <Button
             type="button"
             variant="outline"
-            size="icon"
+            size="icon-sm"
             disabled={!canMoveUp}
             onClick={onMoveUp}
             aria-label={`انتقال عملیات ${index + 1} به بالا`}
-            className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-9"
+            className="min-h-11 min-w-11 shrink-0 sm:min-h-8 sm:min-w-8"
           >
             <ArrowUp className="size-4" aria-hidden="true" />
           </Button>
           <Button
             type="button"
             variant="outline"
-            size="icon"
+            size="icon-sm"
             disabled={!canMoveDown}
             onClick={onMoveDown}
             aria-label={`انتقال عملیات ${index + 1} به پایین`}
-            className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-9"
+            className="min-h-11 min-w-11 shrink-0 sm:min-h-8 sm:min-w-8"
           >
             <ArrowDown className="size-4" aria-hidden="true" />
           </Button>
@@ -214,22 +211,22 @@ export function MacroActionCard({
       >
         <TabsList
           aria-label={`نوع عملیات ${index + 1}`}
-          className="grid w-full grid-cols-2 rounded-xl border border-border-color bg-bg-primary p-1"
+          className="grid w-full grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-primary p-1"
         >
           <TabsTrigger
             value="segment"
             disabled={!outputs.length}
             icon={<Cpu className="size-3.5 shrink-0" aria-hidden="true" />}
-            className="min-h-12 w-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-semibold leading-5 sm:min-h-11 sm:px-3 sm:text-sm"
+            className="min-h-11 w-full min-w-0 gap-1.5 whitespace-normal px-2 py-1.5 text-center text-xs font-semibold leading-4 sm:px-3 sm:text-sm sm:leading-5"
           >
-            کنترل قطعه (GPIO)
+            کنترل قطعه
           </TabsTrigger>
           <TabsTrigger
             value="http"
             icon={<Globe className="size-3.5 shrink-0" aria-hidden="true" />}
-            className="min-h-12 w-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-semibold leading-5 sm:min-h-11 sm:px-3 sm:text-sm"
+            className="min-h-11 w-full min-w-0 gap-1.5 whitespace-normal px-2 py-1.5 text-center text-xs font-semibold leading-4 sm:px-3 sm:text-sm sm:leading-5"
           >
-            درخواست HTTP / HTTPS
+            درخواست HTTP
           </TabsTrigger>
         </TabsList>
       </Tabs>
@@ -243,8 +240,8 @@ export function MacroActionCard({
       ) : (
         <>
           {/* Target Output Selection */}
-          <div className="space-y-1.5 text-xs">
-            <Label htmlFor={targetPinId} className="text-sm font-semibold text-text-primary">
+          <div className="space-y-1.5">
+            <Label htmlFor={targetPinId} className="text-xs font-semibold">
               قطعه هدف
             </Label>
             <Select
@@ -252,7 +249,7 @@ export function MacroActionCard({
               aria-label={`پایه عملیات ${index + 1}`}
               value={action.targetPin}
               onChange={(event) => handleTargetPinChange(event.target.value)}
-              className="min-h-11 bg-bg-primary text-sm"
+              className="min-h-11 bg-bg-primary text-base sm:text-sm"
             >
               {outputs.map((segment) => (
                 <option key={segment.id} value={segment.pin}>
@@ -272,26 +269,28 @@ export function MacroActionCard({
               onChange={onChange}
             />
           ) : (
-            <fieldset className="space-y-2 rounded-xl border border-border-color bg-bg-primary p-2">
-              <legend className="px-1 text-xs font-semibold text-text-secondary">وضعیت خروجی</legend>
-              <div className="grid grid-cols-2 gap-2">
+            <fieldset className="min-w-0 space-y-1.5 rounded-xl border border-border-color bg-bg-primary p-2">
+              <legend className="px-1 text-xs font-semibold text-text-secondary">
+                وضعیت خروجی
+              </legend>
+              <div className="grid grid-cols-2 gap-1.5">
                 <Button
                   type="button"
                   variant={action.actionOn ? "accent" : "outline"}
-                  size="lg"
+                  size="sm"
                   aria-pressed={action.actionOn}
                   onClick={() => onChange({ actionOn: true, targetValue: undefined })}
-                  className="min-h-11 w-full"
+                  className="min-h-11 w-full text-xs font-semibold sm:min-h-9 sm:text-sm"
                 >
                   روشن
                 </Button>
                 <Button
                   type="button"
                   variant={!action.actionOn ? "accent" : "outline"}
-                  size="lg"
+                  size="sm"
                   aria-pressed={!action.actionOn}
                   onClick={() => onChange({ actionOn: false, targetValue: undefined })}
-                  className="min-h-11 w-full"
+                  className="min-h-11 w-full text-xs font-semibold sm:min-h-9 sm:text-sm"
                 >
                   خاموش
                 </Button>

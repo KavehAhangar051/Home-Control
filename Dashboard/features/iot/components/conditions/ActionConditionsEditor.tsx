@@ -131,16 +131,16 @@ export function ActionConditionsEditor({
   };
 
   return (
-    <div className="space-y-2.5 rounded-xl border border-border-color/80 bg-bg-primary/60 p-3 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold text-text-primary">{title}</span>
+    <div className="min-w-0 space-y-2.5 rounded-xl border border-border-color/80 bg-bg-primary/60 p-2.5 text-xs sm:p-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <h5 className="min-w-0 text-xs font-bold leading-5 text-text-primary">{title}</h5>
           {conditions.length > 0 && (
             <span
               dir="ltr"
-              className="rounded-md border border-border-color bg-card-bg-solid px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-text-secondary"
+              className="inline-flex h-5 shrink-0 items-center rounded-md border border-border-color bg-card-bg-solid px-1.5 font-mono text-xs font-medium tabular-nums text-text-secondary"
             >
-              {conditions.length} / {maxConditions}
+              {conditions.length}/{maxConditions}
             </span>
           )}
         </div>
@@ -150,7 +150,7 @@ export function ActionConditionsEditor({
           onClick={handleAddCondition}
           disabled={!canAddMore}
           aria-label={`افزودن شرط به ${actionLabel}`}
-          className="inline-flex min-h-11 sm:min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-accent3/50 bg-accent3/10 px-2.5 py-1 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex min-h-11 w-full shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border border-accent3/50 bg-accent3/10 px-2.5 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-9 sm:w-auto sm:py-1"
         >
           <Plus className="size-3.5" aria-hidden="true" />
           افزودن شرط
@@ -158,9 +158,9 @@ export function ActionConditionsEditor({
       </div>
 
       {conditions.length > 1 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-color bg-card-bg-solid px-2.5 py-1.5">
-          <span className="text-xs font-medium text-text-secondary">
-            ترکیب منطقی شرط‌های {actionLabel}:
+        <div className="flex flex-col gap-1.5 rounded-lg border border-border-color bg-card-bg-solid px-2.5 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2 sm:py-1.5">
+          <span className="text-xs font-medium leading-5 text-text-secondary">
+            ترکیب شرط‌های {actionLabel}
           </span>
           {animatedLogicSelector ? (
             <Tabs
@@ -178,15 +178,15 @@ export function ActionConditionsEditor({
               >
                 <TabsTrigger
                   value="and"
-                  className="min-h-12 w-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-semibold leading-5 sm:min-h-11 sm:px-3 sm:text-sm"
+                  className="min-h-11 w-full min-w-0 whitespace-normal px-2 py-1.5 text-center text-xs font-semibold leading-4 sm:px-3 sm:text-sm sm:leading-5"
                 >
                   همه شرط‌ها (AND)
                 </TabsTrigger>
                 <TabsTrigger
                   value="or"
-                  className="min-h-12 w-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs font-semibold leading-5 sm:min-h-11 sm:px-3 sm:text-sm"
+                  className="min-h-11 w-full min-w-0 whitespace-normal px-2 py-1.5 text-center text-xs font-semibold leading-4 sm:px-3 sm:text-sm sm:leading-5"
                 >
-                  حداقل یک شرط (OR)
+                  یکی کافی است (OR)
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -300,18 +300,18 @@ export function ActionConditionsEditor({
             return (
               <div
                 key={condId}
-                className={`space-y-2.5 rounded-xl border border-border-color bg-card-bg-solid p-3 ${
+                className={`min-w-0 space-y-2.5 rounded-xl border border-border-color bg-card-bg-solid p-2.5 sm:p-3 ${
                   cond.enabled === false ? "opacity-65" : ""
                 }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-color/60 pb-2">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-md bg-bg-primary px-2 py-0.5 text-[11px] font-bold text-text-primary">
+                <div className="flex min-w-0 items-center justify-between gap-2 border-b border-border-color/60 pb-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="inline-flex h-6 shrink-0 items-center rounded-md bg-bg-primary px-1.5 font-mono text-xs font-semibold tabular-nums text-text-primary">
                       شرط {idx + 1}
                     </span>
                     <label
                       htmlFor={`${condId}-enabled`}
-                      className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-text-secondary"
+                      className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-text-secondary"
                     >
                       <Checkbox
                         id={`${condId}-enabled`}
@@ -353,7 +353,7 @@ export function ActionConditionsEditor({
 
                       handleUpdateCondition(idx, { ...rebuilt, enabled: cond.enabled });
                     }}
-                    className="bg-bg-primary text-xs"
+                    className="min-h-11 bg-bg-primary text-base sm:text-sm"
                   >
                     {parameterOptions.map((meta) => (
                       <option key={meta.id} value={meta.id}>
@@ -409,7 +409,7 @@ export function ActionConditionsEditor({
                               timeMode: e.target.value === "outside" ? "outside" : "inside",
                             })
                           }
-                          className="bg-bg-primary text-xs"
+                          className="min-h-11 bg-bg-primary text-base sm:text-sm"
                         >
                           <option value="inside">داخل بازه زمانی</option>
                           <option value="outside">خارج از بازه زمانی</option>
@@ -426,15 +426,17 @@ export function ActionConditionsEditor({
                         dir="ltr"
                         spellCheck={false}
                         value={cond.timeZone ?? "Asia/Tehran"}
-                        onChange={(event) => handleUpdateCondition(idx, { ...cond, timeZone: event.target.value })}
+                        onChange={(event) =>
+                          handleUpdateCondition(idx, { ...cond, timeZone: event.target.value })
+                        }
                         placeholder="Asia/Tehran"
-                        className="bg-bg-primary font-mono text-xs"
+                        className="min-h-11 bg-bg-primary font-mono text-base sm:text-sm"
                         aria-label="منطقه زمانی شرط"
                       />
                     </div>
 
                     <div className="space-y-1">
-                      <span className="block text-[11px] font-medium text-text-secondary">
+                      <span className="block text-xs font-medium leading-5 text-text-secondary">
                         روزهای هفته (در صورت انتخاب نشدن، هر روز بررسی می‌شود)
                       </span>
                       <div className="flex flex-wrap gap-1.5">
@@ -460,7 +462,7 @@ export function ActionConditionsEditor({
                                         days: nextDays.length > 0 ? nextDays : undefined,
                                       });
                                     }}
-                                    className={`min-h-8 min-w-8 cursor-pointer rounded-lg border px-2 text-[11px] font-semibold transition-colors ${
+                                    className={`min-h-11 min-w-11 cursor-pointer rounded-lg border px-2 text-xs font-semibold transition-colors ${
                                       selected
                                         ? "border-accent3 bg-accent3 text-accent3-foreground"
                                         : "border-border-color bg-bg-primary text-text-secondary hover:text-text-primary"
@@ -489,7 +491,7 @@ export function ActionConditionsEditor({
                         onChange={(e) =>
                           handleUpdateCondition(idx, { ...cond, sourcePin: e.target.value })
                         }
-                        className="bg-bg-primary text-xs"
+                        className="min-h-11 bg-bg-primary text-base sm:text-sm"
                       >
                         <option value="">
                           {matchingSegments.length === 0
@@ -513,7 +515,7 @@ export function ActionConditionsEditor({
                           onClick={() =>
                             handleUpdateCondition(idx, { ...cond, expectedState: true })
                           }
-                          className={`cursor-pointer rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                          className={`min-h-11 cursor-pointer rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
                             cond.expectedState
                               ? "bg-accent3 text-accent3-foreground"
                               : "text-text-secondary hover:text-text-primary"
@@ -527,7 +529,7 @@ export function ActionConditionsEditor({
                           onClick={() =>
                             handleUpdateCondition(idx, { ...cond, expectedState: false })
                           }
-                          className={`cursor-pointer rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                          className={`min-h-11 cursor-pointer rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
                             !cond.expectedState
                               ? "bg-destructive text-destructive-foreground"
                               : "text-text-secondary hover:text-text-primary"
@@ -572,7 +574,7 @@ export function ActionConditionsEditor({
                                 if (!nextOperator) return;
                                 handleUpdateCondition(idx, { ...cond, operator: nextOperator });
                               }}
-                              className="bg-bg-primary text-xs"
+                              className="min-h-11 bg-bg-primary text-base sm:text-sm"
                             >
                               {(cond.parameter === "analog_output"
                                 ? MACRO_ANALOG_OUTPUT_OPERATOR_LABELS
@@ -623,19 +625,22 @@ export function ActionConditionsEditor({
                                       nextUnit === "interpreted"
                                         ? selectedInterpretation.model === "lm35"
                                           ? 25
-                                          : Math.round((interpretedRange.min + interpretedRange.max) / 2)
+                                          : Math.round(
+                                              (interpretedRange.min + interpretedRange.max) / 2,
+                                            )
                                         : Math.round(unitMax * 0.5),
                                   };
 
                                   if (isRangeOperator(cond.operator))
                                     nextCondition.maxValue = Math.round(
                                       nextUnit === "interpreted"
-                                        ? interpretedRange.min + (interpretedRange.max - interpretedRange.min) * 0.8
+                                        ? interpretedRange.min +
+                                            (interpretedRange.max - interpretedRange.min) * 0.8
                                         : unitMax * 0.8,
                                     );
                                   handleUpdateCondition(idx, nextCondition);
                                 }}
-                                className="bg-bg-primary text-xs"
+                                className="min-h-11 bg-bg-primary text-base sm:text-sm"
                               >
                                 <option value="percent">درصد (۰ تا ۱۰۰٪)</option>
                                 <option value="raw">مقدار خام (۰ تا {rawMaxLimit})</option>
@@ -643,7 +648,8 @@ export function ActionConditionsEditor({
                                   <option value="interpreted">
                                     {selectedInterpretation.model === "lm35"
                                       ? "دمای تفسیرشده"
-                                      : "شدت نور"} ({interpretedRange.unit})
+                                      : "شدت نور"}{" "}
+                                    ({interpretedRange.unit})
                                   </option>
                                 )}
                               </Select>
@@ -667,7 +673,11 @@ export function ActionConditionsEditor({
                                 dir="ltr"
                                 min={numericMin}
                                 max={numericMax}
-                                step={cond.unit === "interpreted" && interpretedRange.precision > 0 ? 0.1 : 1}
+                                step={
+                                  cond.unit === "interpreted" && interpretedRange.precision > 0
+                                    ? 0.1
+                                    : 1
+                                }
                                 value={cond.value ?? 0}
                                 onChange={(e) => {
                                   const parsed =
@@ -682,7 +692,7 @@ export function ActionConditionsEditor({
                                       : 0,
                                   });
                                 }}
-                                className="h-11 bg-bg-primary font-mono text-base sm:text-sm tabular-nums"
+                                className="min-h-11 bg-bg-primary font-mono text-base tabular-nums sm:text-sm"
                               />
                             </div>
 
@@ -700,7 +710,11 @@ export function ActionConditionsEditor({
                                   dir="ltr"
                                   min={numericMin}
                                   max={numericMax}
-                                  step={cond.unit === "interpreted" && interpretedRange.precision > 0 ? 0.1 : 1}
+                                  step={
+                                    cond.unit === "interpreted" && interpretedRange.precision > 0
+                                      ? 0.1
+                                      : 1
+                                  }
                                   value={cond.maxValue ?? numericMax}
                                   onChange={(e) => {
                                     const parsed =
@@ -715,7 +729,7 @@ export function ActionConditionsEditor({
                                         : 0,
                                     });
                                   }}
-                                  className="h-11 bg-bg-primary font-mono text-base sm:text-sm tabular-nums"
+                                  className="min-h-11 bg-bg-primary font-mono text-base tabular-nums sm:text-sm"
                                 />
                               </div>
                             )}
@@ -739,7 +753,7 @@ export function ActionConditionsEditor({
                         handleUpdateCondition(idx, { ...cond, failureMessage: e.target.value })
                       }
                       placeholder="مثال: در پارکینگ بسته است"
-                      className="h-11 bg-bg-primary text-base sm:text-sm"
+                      className="min-h-11 bg-bg-primary text-base sm:text-sm"
                     />
                   </div>
                 )}

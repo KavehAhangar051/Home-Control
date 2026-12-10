@@ -1,7 +1,7 @@
 "use client";
 
 import { Check } from "@/components/ui/hugeicons-groups/controls";
-import { Play, Settings2 } from "@/components/ui/hugeicons-groups/shell";
+import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import {
   isMultiCharTextIcon,
   MacroGlyph,
@@ -24,14 +24,12 @@ export default function MobileDockMacrosPanel({
 }: MobileDockMacrosPanelProps) {
   return (
     <div className="flex w-[min(19rem,calc(100vw-3rem))] flex-col gap-1.5 p-0.5" dir="rtl">
-      <div className="flex items-center justify-between border-b border-border-color/70 px-2 pb-1.5">
-        <span className="text-xs font-medium text-text-secondary">دکمه‌های سفارشی</span>
-        <span className="font-mono text-xs tabular-nums text-text-secondary">
-          {macros.length} مورد
-        </span>
+      <div className="flex items-center justify-between gap-2 px-1 pb-0.5">
+        <span className="text-xs font-semibold leading-5 text-text-secondary">دکمه‌های سفارشی</span>
+        <span className="font-mono text-xs tabular-nums text-text-muted">{macros.length} مورد</span>
       </div>
 
-      <div className="custom-scrollbar flex max-h-56 flex-col gap-1 overflow-y-auto pe-0.5">
+      <div className="custom-scrollbar flex max-h-60 flex-col gap-1 overflow-y-auto pe-0.5">
         {macros.map((macro) => {
           const isRecent = recentMacroId === macro.id;
 
@@ -42,58 +40,48 @@ export default function MobileDockMacrosPanel({
               onClick={() => onExecuteMacro(macro)}
               aria-label={`اجرای دکمه سفارشی ${macro.title}`}
               className={cn(
-                "group flex min-h-11 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-2 py-2 text-right transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.99]",
+                "group flex min-h-12 w-full cursor-pointer items-center gap-2.5 rounded-xl border px-2 py-1.5 text-right transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.98]",
                 isRecent
-                  ? "bg-accent3/12 text-text-primary"
-                  : "bg-bg-main/60 text-text-primary hover:bg-sidebar-hover",
+                  ? "border-accent3/45 bg-accent3/12 text-text-primary"
+                  : "border-transparent bg-bg-main/60 text-text-primary hover:border-border-color hover:bg-sidebar-hover",
               )}
             >
-              <span className="flex min-w-0 items-center gap-2.5">
-                <span
-                  className={cn(
-                    "flex h-9 shrink-0 items-center justify-center rounded-xl border transition-colors duration-150",
-                    isRecent
-                      ? "border-accent3 bg-accent3 text-accent3-foreground"
-                      : "border-border-color bg-card-bg-solid text-accent3 group-hover:border-accent3/40 group-hover:bg-accent3 group-hover:text-accent3-foreground",
-                    isMultiCharTextIcon(macro.icon) ? "min-w-9 px-1.5" : "w-9",
-                  )}
-                >
-                  <MacroGlyph icon={macro.icon} className="size-4" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-semibold text-text-primary">
-                    {macro.title}
-                  </span>
-                  <span className="block text-xs tabular-nums text-text-secondary">
-                    {macro.actions.length} فرمان هم‌زمان
-                  </span>
-                </span>
-              </span>
               <span
-                aria-hidden="true"
                 className={cn(
-                  "flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150",
+                  "flex size-9 shrink-0 items-center justify-center rounded-xl border transition-colors duration-150",
                   isRecent
-                    ? "border-accent3/40 bg-accent3/15 text-accent3"
-                    : "border-transparent bg-secondary/70 text-text-muted group-hover:border-accent3/30 group-hover:bg-accent3/12 group-hover:text-accent3",
+                    ? "border-accent3 bg-accent3 text-accent3-foreground"
+                    : "border-border-color bg-card-bg-solid text-accent3 group-hover:border-accent3/40 group-hover:bg-accent3 group-hover:text-accent3-foreground",
+                  isMultiCharTextIcon(macro.icon) && "min-w-9 px-1.5",
                 )}
               >
-                {isRecent ? (
-                  <Check strokeWidth={2.2} className="size-3.5" />
-                ) : (
-                  <Play strokeWidth={2} className="size-3" />
-                )}
+                <MacroGlyph icon={macro.icon} className="size-4" />
               </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs font-semibold leading-5 text-text-primary">
+                  {macro.title}
+                </span>
+                <span className="block truncate text-xs leading-5 tabular-nums text-text-secondary">
+                  {macro.actions.length} فرمان هم‌زمان
+                </span>
+              </span>
+              {isRecent && (
+                <Check
+                  aria-hidden="true"
+                  strokeWidth={2.4}
+                  className="size-4 shrink-0 text-accent3"
+                />
+              )}
             </button>
           );
         })}
       </div>
 
-      <div className="border-t border-border-color/70 pt-1">
+      <div className="pt-0.5">
         <button
           type="button"
           onClick={onManageMacros}
-          className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
         >
           <Settings2 aria-hidden="true" className="size-3.5 shrink-0" />
           <span>مدیریت دکمه‌های سفارشی</span>

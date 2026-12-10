@@ -77,13 +77,15 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
   const ldrCalibrationPoints =
     interpretation.model === "ldr" ? (interpretation.ldrCalibration?.applied?.points ?? []) : [];
 
-  const ldrRawMin = ldrCalibrationPoints.length > 0
-    ? Math.min(...ldrCalibrationPoints.map((point) => point.rawAdc))
-    : 0;
+  const ldrRawMin =
+    ldrCalibrationPoints.length > 0
+      ? Math.min(...ldrCalibrationPoints.map((point) => point.rawAdc))
+      : 0;
 
-  const ldrRawMax = ldrCalibrationPoints.length > 0
-    ? Math.max(...ldrCalibrationPoints.map((point) => point.rawAdc))
-    : maxAdcValue;
+  const ldrRawMax =
+    ldrCalibrationPoints.length > 0
+      ? Math.max(...ldrCalibrationPoints.map((point) => point.rawAdc))
+      : maxAdcValue;
 
   const rawCalibrationOrigin = displayDirection > 0 ? 0 : maxAdcValue;
   const ldrCalibrationOrigin = displayDirection > 0 ? ldrRawMin : ldrRawMax;
@@ -100,10 +102,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
       ? Math.max(1, ldrRawMax - ldrRawMin)
       : maxAdcValue;
 
-  const maxRawHysteresis = Math.min(
-    getMaxAnalogHysteresis(resolution),
-    calibrationRawSpan,
-  );
+  const maxRawHysteresis = Math.min(getMaxAnalogHysteresis(resolution), calibrationRawSpan);
 
   const maxHysteresisDisplay = Math.abs(
     toDisplay(clampAdcValue(calibrationOrigin + displayDirection * maxRawHysteresis, resolution)) -
@@ -198,8 +197,9 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
     const suggestedRawStart = toRaw(suggestedMin);
 
     const displayHysteresis = Math.abs(
-      toDisplay(clampAdcValue(suggestedRawStart + displayDirection * rawSuggestedHysteresis, resolution)) -
-        suggestedMin,
+      toDisplay(
+        clampAdcValue(suggestedRawStart + displayDirection * rawSuggestedHysteresis, resolution),
+      ) - suggestedMin,
     );
 
     const suggestedRawEnd = toRaw(suggestedMax);
@@ -250,28 +250,36 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4">
       {/* Live Sensor Status Bar */}
-      <div className="space-y-3 rounded-2xl border border-border-color bg-card-bg-solid p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 space-y-2">
-            <span className="text-xs font-semibold text-text-secondary">وضعیت زنده سنسور</span>
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <div className="space-y-2.5 rounded-2xl border border-border-color bg-card-bg-solid p-3 sm:space-y-3 sm:p-5">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+          <div className="min-w-0 space-y-1.5 sm:space-y-2">
+            <span className="text-[11px] font-semibold text-text-secondary sm:text-xs">
+              وضعیت زنده سنسور
+            </span>
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 sm:gap-x-3">
               <span
                 dir="ltr"
-                className="font-mono text-2xl font-bold tabular-nums tracking-tight text-text-primary"
+                className="font-mono text-xl font-bold tabular-nums tracking-tight text-text-primary sm:text-2xl"
               >
                 {displayRange.precision > 0
                   ? displayLiveValue.toFixed(displayRange.precision)
                   : Math.round(displayLiveValue)}{" "}
-                <span className="text-sm font-semibold text-text-secondary">
+                <span className="text-xs font-semibold text-text-secondary sm:text-sm">
                   {displayRange.unit}
                 </span>
               </span>
-              <span dir="ltr" className="font-mono text-xs tabular-nums text-text-muted">
+              <span
+                dir="ltr"
+                className="font-mono text-[11px] tabular-nums text-text-muted sm:text-xs"
+              >
                 ADC {liveValue}/{maxAdcValue} · {livePercent}%
               </span>
-              <span dir="ltr" className="font-mono text-xs tabular-nums text-text-muted">
+              <span
+                dir="ltr"
+                className="font-mono text-[11px] tabular-nums text-text-muted sm:text-xs"
+              >
                 ~{liveVoltage}V
               </span>
             </div>
@@ -280,7 +288,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
             type="button"
             onClick={handleRefreshSensor}
             aria-label={`به‌روزرسانی آنی سنسور ${segment.title}`}
-            className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-border-color bg-card-bg-solid px-3 py-2 text-sm font-medium text-text-secondary transition-colors hover:border-accent3/60 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 sm:w-auto"
+            className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border-color bg-card-bg-solid px-3 py-2 text-xs font-medium text-text-secondary transition-colors hover:border-accent3/60 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 sm:w-auto sm:gap-2 sm:text-sm"
           >
             <RefreshCw
               aria-hidden="true"
@@ -339,12 +347,12 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
       </div>
 
       {/* Range List Header + Add Button */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-color/70 bg-bg-primary/45 px-3 py-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h4 className="font-bold text-sm text-text-primary">بازه‌های شرط آنالوگ</h4>
+      <div className="flex flex-col gap-2 rounded-xl border border-border-color/70 bg-bg-primary/45 px-2.5 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-3 sm:py-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
+          <h4 className="text-xs font-bold text-text-primary sm:text-sm">بازه‌های شرط آنالوگ</h4>
           <span
             dir="ltr"
-            className="rounded-md border border-border-color bg-bg-primary px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-text-secondary"
+            className="rounded-md border border-border-color bg-bg-primary px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-text-secondary sm:px-2 sm:text-xs"
           >
             {ranges.length} / {MAX_ANALOG_RANGE_RULES}
           </span>
@@ -354,25 +362,27 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
           type="button"
           onClick={handleAddRange}
           disabled={isMaxReached}
-          className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-accent3 px-4 py-2 text-sm font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+          className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-accent3 px-3 py-2 text-xs font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:gap-2 sm:px-4 sm:text-sm"
         >
           <Plus aria-hidden="true" className="size-3.5" /> افزودن بازه جدید
         </button>
       </div>
 
       {isMaxReached && (
-        <p className="text-xs text-amber-700 dark:text-amber-300">
+        <p className="text-[11px] text-amber-700 sm:text-xs dark:text-amber-300">
           حداکثر ۶ بازه شرط هم‌زمان برای هر سنسور آنالوگ پشتیبانی می‌شود.
         </p>
       )}
 
       {/* Ranges List or Empty State */}
       {ranges.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border-color bg-bg-primary/50 p-5 text-center">
-          <p className="text-xs text-text-muted">بازه‌ای برای این سنسور تعریف نشده است.</p>
+        <div className="rounded-xl border border-dashed border-border-color bg-bg-primary/50 px-3 py-4 text-center sm:p-5">
+          <p className="text-[11px] text-text-muted sm:text-xs">
+            بازه‌ای برای این سنسور تعریف نشده است.
+          </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5 sm:space-y-3">
           {keyedRanges.map(({ pos, rowKey }) => (
             <AnalogRangeRuleCard
               key={rowKey}

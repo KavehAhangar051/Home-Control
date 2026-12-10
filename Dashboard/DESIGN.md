@@ -47,6 +47,9 @@ All dashboard dropdown selectors use the shared Morph Select surface: the trigge
 - Keep technical HTTP values LTR and monospace while Persian labels remain RTL. Preserve accessible names for header fields and action controls.
 - Remove saved buttons through the shared `DeleteButton` confirmation. «خاموش» is an ordinary output state, not a destructive action.
 - When no digital/PWM output exists, state briefly that HTTP actions are still available.
+- Keep the saved-button block visually subordinate to the page `<h1>`: a `14px` mobile / `16px` desktop section heading with no separate panel chrome, a small monospaced count badge, and a creation action that is full-width on mobile and intrinsic from `sm`.
+- Saved-button rows are one surface: a compact icon tile, a `14px` title, single-line `12px` metadata chips of `20px` height, and an equal-width two-column edit/remove bar under a hairline on mobile. Chips and glyphs stay inside the row padding at `320px`, and edit/remove targets keep at least `40px` height; from `sm` the actions move inline to the row trailing edge.
+- Mobile density for this surface: operation and condition cards use `10px` padding with `12px` gaps, action-card/panel headings stay at `12px`–`13px` while field labels remain `12px`, preset rows use fixed grids (`grid-cols-3` / `grid-cols-5`) instead of ragged wrapping bands, and binary/segmented labels shorten to their meaningful word («کنترل قطعه»، «روشن/خاموش»، «معکوس») rather than dropping type below `12px`.
 - UI refinements must not change macro records, GPIO/HTTP action payloads, MQTT or ESP32 execution behavior.
 
 ## Navigation and header

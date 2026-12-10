@@ -4,18 +4,12 @@ import { useMemo, useState } from "react";
 import { Effect } from "@/components/animate-ui/primitives/effects";
 import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import { Button } from "@/components/ui/button";
-import {
-  validateAnalogRangeRuleList,
-  validateRuleActionList,
-} from "@/features/iot";
+import { validateAnalogRangeRuleList, validateRuleActionList } from "@/features/iot";
 import type { AnalogRangeRule, SegmentRule } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
 import { persistStoreConfigToCloudflare } from "@/features/iot";
 import { isSegmentRuleActive } from "@/features/iot";
-import {
-  publishUpdateAnalogRangeRulesCommand,
-  publishUpdateRuleCommand,
-} from "@/features/iot";
+import { publishUpdateAnalogRangeRulesCommand, publishUpdateRuleCommand } from "@/features/iot";
 import { isAnalogInputSegment, isReadOnlyInputSegment } from "@/features/iot";
 import { isDigitalSensorInput } from "@/features/iot";
 import { isValidManagedPin } from "@/features/iot";
@@ -60,23 +54,42 @@ export default function ConditionsSection() {
   };
 
   return (
-    <div className="space-y-5">
+    <section aria-labelledby="conditions-heading" className="space-y-4 sm:space-y-5">
+      <div className="flex flex-col gap-2 rounded-xl border border-border-color/80 bg-bg-primary/50 p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+        <div className="min-w-0 space-y-0.5">
+          <h2
+            id="conditions-heading"
+            className="text-sm font-bold leading-snug text-text-primary sm:text-base"
+          >
+            شرط‌ها و ورودی‌ها
+          </h2>
+          <p className="text-[11px] leading-relaxed text-text-secondary sm:text-xs">
+            برای هر ورودی، هنگام فعال یا غیرفعال شدن چه عملیاتی انجام شود.
+          </p>
+        </div>
+        <span className="inline-flex w-fit shrink-0 items-center rounded-md border border-border-color bg-bg-primary px-2 py-1 text-[11px] font-medium tabular-nums text-text-secondary sm:text-xs">
+          {inputSegments.length} ورودی
+        </span>
+      </div>
+
       {inputSegments.length === 0 ? (
         <Effect
           fade
           blur={{ initialBlur: 5, blur: 0 }}
           slide={{ direction: "up", offset: 6 }}
           transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-          className="text-center py-8 px-4 bg-card-bg-solid rounded-2xl border border-dashed border-border-color space-y-1.5"
+          className="space-y-1.5 rounded-xl border border-dashed border-border-color bg-card-bg-solid px-4 py-6 text-center sm:rounded-2xl sm:py-8"
         >
-          <Settings2 className="size-6 mx-auto text-text-muted opacity-50" />
-          <p className="text-sm font-medium text-text-primary">قطعه ورودی ثبت نشده است</p>
-          <p className="text-xs text-text-muted max-w-sm mx-auto leading-relaxed">
+          <Settings2 className="mx-auto size-5 text-text-muted opacity-50 sm:size-6" />
+          <p className="text-xs font-medium text-text-primary sm:text-sm">
+            قطعه ورودی ثبت نشده است
+          </p>
+          <p className="mx-auto max-w-sm text-[11px] leading-relaxed text-text-muted sm:text-xs">
             ابتدا در بخش «پالایه و ماژول‌ها» یک ورودی دیجیتال یا سنسور آنالوگ بسازید
           </p>
         </Effect>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3.5 sm:space-y-4">
           <ConditionSegmentFilters
             segments={inputSegments}
             searchQuery={searchQuery}
@@ -92,12 +105,12 @@ export default function ConditionsSection() {
           {filteredSegments.length === 0 ? (
             <div
               role="status"
-              className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border-color bg-bg-primary/60 px-4 py-8 text-center"
+              className="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-border-color bg-bg-primary/60 px-4 py-6 text-center sm:py-8"
             >
-              <p className="text-sm font-semibold text-text-primary">
+              <p className="text-xs font-semibold text-text-primary sm:text-sm">
                 ورودی‌ای با این جست‌وجو یا فیلتر پیدا نشد
               </p>
-              <p className="text-xs text-text-secondary">
+              <p className="text-[11px] text-text-secondary sm:text-xs">
                 عبارت جست‌وجو یا نوع قطعه را تغییر بده.
               </p>
               <Button
@@ -105,13 +118,13 @@ export default function ConditionsSection() {
                 variant="outline"
                 size="lg"
                 onClick={clearFilters}
-                className="mt-1 min-h-11 text-xs font-semibold"
+                className="mt-1.5 min-h-11 px-3 text-[11px] font-semibold sm:text-xs"
               >
                 پاک‌کردن فیلترها
               </Button>
             </div>
           ) : (
-            <div className="grid gap-6">
+            <div className="grid gap-4 sm:gap-6">
               {filteredSegments.map((segment) => {
                 const originalRule = segment.rule || {
                   highActions: [],
@@ -126,7 +139,10 @@ export default function ConditionsSection() {
                 };
 
                 const isAnalogInput = isAnalogInputSegment(segment);
-                const isDigitalSensor = isDigitalSensorInput(segment.type, segment.digitalInputSource);
+                const isDigitalSensor = isDigitalSensorInput(
+                  segment.type,
+                  segment.digitalInputSource,
+                );
 
                 const handleSave = async () => {
                   const inputPin = Number(segment.pin);
@@ -181,8 +197,10 @@ export default function ConditionsSection() {
                             condition.enabled !== false && condition.parameter === "time_range",
                         ) ?? false;
 
-                      const hasHttpAction = [...(range.onEnterActions ?? []), ...(range.onExitActions ?? [])]
-                        .some((action) => action.actionKind === "http");
+                      const hasHttpAction = [
+                        ...(range.onEnterActions ?? []),
+                        ...(range.onExitActions ?? []),
+                      ].some((action) => action.actionKind === "http");
 
                       return hasTimeGuard || hasHttpAction;
                     });
@@ -196,7 +214,8 @@ export default function ConditionsSection() {
                       } else {
                         const { result } = await persistStoreConfigToCloudflare({
                           successToast: "قوانین ورودی آنالوگ ذخیره و برای ESP ارسال شدند.",
-                          errorToast: "ذخیره قوانین ابری ناموفق بود؛ اتصال Cloudflare را بررسی کنید.",
+                          errorToast:
+                            "ذخیره قوانین ابری ناموفق بود؛ اتصال Cloudflare را بررسی کنید.",
                         });
 
                         if (!result.success) return;
@@ -252,12 +271,13 @@ export default function ConditionsSection() {
                     return next;
                   });
 
-                  const workerRequired = [...highActions, ...lowActions].some((action) =>
-                    action.actionKind === "http" ||
-                    action.conditions?.some(
-                      (condition) =>
-                        condition.enabled !== false && condition.parameter === "time_range",
-                    ),
+                  const workerRequired = [...highActions, ...lowActions].some(
+                    (action) =>
+                      action.actionKind === "http" ||
+                      action.conditions?.some(
+                        (condition) =>
+                          condition.enabled !== false && condition.parameter === "time_range",
+                      ),
                   );
 
                   if (workerRequired) {
@@ -326,6 +346,6 @@ export default function ConditionsSection() {
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }
