@@ -548,7 +548,7 @@ describe("Phase 1 Safety Net: IoT Store, Local WS Client, Playlist & AP Validati
       isBrowserEnvironment: () => true,
       randomFn: () => 0,
       readCachedTrack: () => null,
-      writeCachedTrack: () => {},
+      writeCachedTrack: () => { },
       getAudioContextFn: () => null,
       resolvePlayableUrlFn: async (url) => url,
       createAudioFn: () => {
@@ -561,7 +561,7 @@ describe("Phase 1 Safety Net: IoT Store, Local WS Client, Playlist & AP Validati
           play: async () => {
             playedUrls.push(audio.src);
           },
-          pause: () => {},
+          pause: () => { },
         };
 
         return audio;
@@ -630,8 +630,8 @@ describe("Phases 2-9 Hardening: Circuit Breaker, Retries, Consistency & Sizing",
       false,
       undefined,
       useIoTStore.getState().setPinsState,
-      () => {},
-      () => {},
+      () => { },
+      () => { },
       {
         syncSinglePin: async () => false,
         syncBatchPins: async () => false,
@@ -645,8 +645,8 @@ describe("Phases 2-9 Hardening: Circuit Breaker, Retries, Consistency & Sizing",
         { targetPin: "2", actionOn: true },
         { targetPin: "4", actionOn: false },
       ],
-      () => {},
-      () => {},
+      () => { },
+      () => { },
       {
         syncSinglePin: async () => false,
         syncBatchPins: async () => {
