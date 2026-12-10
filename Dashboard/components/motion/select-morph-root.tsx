@@ -49,11 +49,61 @@ export interface MorphContextValue {
 /** @public */
 export const MorphContext = createContext<MorphContextValue | null>(null);
 export const RegistrarContext = createContext(false);
-export const ActiveOptionContext = createContext<{
-  activeId?: string;
-  glide: boolean;
-  setActive: (value: string) => void;
-}>({ glide: true, setActive: () => {} });
+
+export type ActiveOptionSnapshot = "inactive" | "glide" | "instant";
+
+export interface ActiveOptionStore {
+  getActiveId: () => string | undefined;
+  getSnapshot: (value: string) => ActiveOptionSnapshot;
+  setActive: (value: string | undefined, glide: boolean) => void;
+  subscribe: (value: string, listener: () => void) => () => void;
+}
+
+export function createActiveOptionStore(): ActiveOptionStore {
+  let activeId: string | undefined;
+  let glide = true;
+  const listeners = new Map<string, Set<() => void>>();
+
+  const notify = (value: string | undefined) => {
+    if (value === undefined) return;
+    listeners.get(value)?.forEach((listener) => {
+      listener();
+    });
+  };
+
+  const setActive = (nextId: string | undefined, nextGlide: boolean) => {
+    if (activeId === nextId && glide === nextGlide) return;
+    const previousId = activeId;
+    activeId = nextId;
+    glide = nextGlide;
+    notify(previousId);
+    if (nextId !== previousId) notify(nextId);
+  };
+
+  return {
+    getActiveId: () => activeId,
+    getSnapshot: (value) => (activeId !== value ? "inactive" : glide ? "glide" : "instant"),
+    setActive,
+    subscribe: (value, listener) => {
+      const optionListeners = listeners.get(value) ?? new Set<() => void>();
+      optionListeners.add(listener);
+      listeners.set(value, optionListeners);
+      return () => {
+        optionListeners.delete(listener);
+        if (optionListeners.size === 0) listeners.delete(value);
+      };
+    },
+  };
+}
+
+const EMPTY_ACTIVE_OPTION_STORE: ActiveOptionStore = {
+  getActiveId: () => undefined,
+  getSnapshot: () => "inactive",
+  setActive: () => {},
+  subscribe: () => () => {},
+};
+
+export const ActiveOptionContext = createContext(EMPTY_ACTIVE_OPTION_STORE);
 
 export function useMorphContext(name: string) {
   const context = useContext(MorphContext);

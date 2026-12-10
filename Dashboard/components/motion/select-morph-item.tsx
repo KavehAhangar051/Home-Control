@@ -1,7 +1,13 @@
 "use client";
 
 import { m, type Variants } from "motion/react";
-import { type ReactNode, useContext, useLayoutEffect } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useSyncExternalStore,
+} from "react";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { cn } from "@/lib/utils";
 import { MENU_ITEM_CLASS, MenuItemHighlight } from "./menu/menu-item-highlight";
@@ -38,16 +44,26 @@ export function MorphSelectItem({
   children,
 }: MorphSelectItemProps) {
   const context = useMorphContext("MorphSelectItem");
-  const activeContext = useContext(ActiveOptionContext);
+  const activeOptionStore = useContext(ActiveOptionContext);
   const registrarOnly = useContext(RegistrarContext);
+  const subscribe = useCallback(
+    (listener: () => void) => activeOptionStore.subscribe(value, listener),
+    [activeOptionStore, value],
+  );
+  const getSnapshot = useCallback(
+    () => activeOptionStore.getSnapshot(value),
+    [activeOptionStore, value],
+  );
+  const activeSnapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const selected = context.value === value;
-  const active = activeContext.activeId === value;
+  const active = activeSnapshot !== "inactive";
   const label = textValue ?? (getText(children).trim() || value);
 
   useLayoutEffect(() => {
+    if (!registrarOnly) return;
     context.register(value, label, disabled);
     return () => context.unregister(value);
-  }, [context.register, context.unregister, value, label, disabled]);
+  }, [context.register, context.unregister, registrarOnly, value, label, disabled]);
 
   if (registrarOnly) return null;
 
@@ -65,12 +81,14 @@ export function MorphSelectItem({
         tabIndex={active ? 0 : -1}
         data-morph-option={value}
         onPointerMove={(event) => {
-          if (event.pointerType !== "touch" && !disabled && !active) activeContext.setActive(value);
+          if (event.pointerType !== "touch" && !disabled && !active) {
+            activeOptionStore.setActive(value, true);
+          }
         }}
         onClick={(event) => context.select(value, event.detail === 0)}
         className={cn(
           MENU_ITEM_CLASS,
-          "min-h-9 justify-between gap-2 text-text-primary transition-colors duration-100 hover:bg-sidebar-hover focus-visible:bg-sidebar-hover disabled:pointer-events-none disabled:opacity-45",
+          "min-h-9 justify-between gap-2 text-text-primary disabled:pointer-events-none disabled:opacity-45",
           className,
         )}
       >
@@ -78,7 +96,7 @@ export function MorphSelectItem({
           <MenuItemHighlight
             layoutId={`${context.listId}-highlight`}
             reduce={context.reduceMotion}
-            instant={!activeContext.glide}
+            instant={activeSnapshot === "instant"}
           />
         ) : null}
         <span className="relative z-[1] min-w-0 flex-1 truncate">{children}</span>

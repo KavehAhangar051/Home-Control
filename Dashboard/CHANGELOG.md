@@ -1,5 +1,9 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.37.3 — Smooth Morph Select interactions
+
+- Reduces Morph Select work on open and hover by avoiding duplicate option registrations and limiting active-row updates to affected items. Keeps the shared-surface morph and option reveal, with a bounded stagger and a quicker single-layer active highlight. Dashboard-only PATCH release; Native remains 1.10.1.
+
 ## Dashboard 1.37.2 — Align mobile dock panels and improve heading hierarchy
 
 - Matches the mobile dock's expandable panels to the rendered navigation bar width, including home, modules, automations and related panels. Makes the panel heading a clear semantic H2 while preserving existing navigation and automation behavior. Dashboard-only PATCH release; Native remains 1.10.1.

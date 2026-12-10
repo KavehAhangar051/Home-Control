@@ -14,20 +14,21 @@ import {
   useState,
 } from "react";
 import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
+import { getStaggerDelay, SPRING_MORPH } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
-import { SPRING_MORPH } from "@/lib/ease";
 import { cn } from "@/lib/utils";
-import { ActiveOptionContext, RegistrarContext, useMorphContext } from "./select-morph-root";
+import {
+  ActiveOptionContext,
+  createActiveOptionStore,
+  RegistrarContext,
+  useMorphContext,
+} from "./select-morph-root";
 
 const MORPH_CLOSE = { type: "spring", duration: 0.35, bounce: 0 } as const;
 const INSTANT = { duration: 0 } as const;
 const TRIGGER_RADIUS = 20;
 const PANEL_RADIUS = 16;
 const ROW = "flex w-full items-center justify-between gap-2 px-3 text-start";
-const LIST_VARIANTS: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.035, delayChildren: 0.08 } },
-};
 export interface MorphSelectValueProps {
   placeholder?: ReactNode;
   fallback?: ReactNode;
@@ -154,27 +155,43 @@ export function MorphSelectContent({
 }: MorphSelectContentProps) {
   const context = useMorphContext("MorphSelectContent");
   const listRef = useRef<HTMLDivElement>(null);
-  const [activeId, setActiveId] = useState<string | undefined>();
-  const [glide, setGlide] = useState(true);
+  const [activeOptionStore] = useState(createActiveOptionStore);
   const typed = useRef({ text: "", at: 0 });
   const label = context.labelFor(context.value);
   const enabledRows = useMemo(() => context.rows.filter((row) => !row.disabled), [context.rows]);
+  const listVariants = useMemo<Variants>(() => {
+    const lastIndex = Math.max(context.rows.length - 1, 0);
+    const staggerBudget = getStaggerDelay(lastIndex, 0.035, 0.4);
 
-  const focusOption = useCallback((value: string | undefined) => {
-    if (value === undefined) return;
-    setActiveId(value);
-    const option = Array.from(
-      listRef.current?.querySelectorAll<HTMLButtonElement>("[data-morph-option]") ?? [],
-    ).find((element) => element.dataset.morphOption === value);
-    option?.focus({ preventScroll: true });
-    option?.scrollIntoView({ block: "nearest" });
-  }, []);
+    return {
+      hidden: {},
+      show: {
+        transition: {
+          delayChildren: 0.08,
+          staggerChildren: lastIndex > 0 ? staggerBudget / lastIndex : 0,
+        },
+      },
+    };
+  }, [context.rows.length]);
+
+  const focusOption = useCallback(
+    (value: string | undefined) => {
+      if (value === undefined) return;
+      activeOptionStore.setActive(value, false);
+      const option = Array.from(
+        listRef.current?.querySelectorAll<HTMLButtonElement>("[data-morph-option]") ?? [],
+      ).find((element) => element.dataset.morphOption === value);
+      option?.focus({ preventScroll: true });
+      option?.scrollIntoView({ block: "nearest" });
+    },
+    [activeOptionStore],
+  );
 
   useEffect(() => {
     if (!context.open) return;
     const selected = enabledRows.find((row) => row.id === context.value);
     const initial = selected?.id ?? enabledRows[0]?.id;
-    setActiveId(initial);
+    activeOptionStore.setActive(initial, true);
     if (initial === undefined) return;
     const frame = requestAnimationFrame(() => {
       const option = Array.from(
@@ -183,11 +200,11 @@ export function MorphSelectContent({
       option?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [context.open, context.value, enabledRows]);
+  }, [activeOptionStore, context.open, context.value, enabledRows]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const { key } = event;
-    const activeIndex = enabledRows.findIndex((row) => row.id === activeId);
+    const activeIndex = enabledRows.findIndex((row) => row.id === activeOptionStore.getActiveId());
     if (key === "ArrowDown" || key === "ArrowUp") {
       event.preventDefault();
       const step = key === "ArrowDown" ? 1 : -1;
@@ -198,11 +215,9 @@ export function MorphSelectContent({
             : enabledRows.length - 1
           : (activeIndex + step + enabledRows.length) % enabledRows.length;
       focusOption(enabledRows[nextIndex]?.id);
-      setGlide(false);
     } else if (key === "Home" || key === "End") {
       event.preventDefault();
       focusOption(key === "Home" ? enabledRows[0]?.id : enabledRows.at(-1)?.id);
-      setGlide(false);
     } else if (key === "Tab") {
       event.preventDefault();
       context.close(true);
@@ -216,24 +231,11 @@ export function MorphSelectContent({
         const row = enabledRows[(from + offset) % enabledRows.length];
         if (row.label.toLocaleLowerCase().startsWith(query)) {
           focusOption(row.id);
-          setGlide(false);
           break;
         }
       }
     }
   };
-
-  const activeContext = useMemo(
-    () => ({
-      activeId,
-      glide,
-      setActive: (value: string) => {
-        setActiveId(value);
-        setGlide(true);
-      },
-    }),
-    [activeId, glide],
-  );
 
   return (
     <>
@@ -296,17 +298,14 @@ export function MorphSelectContent({
                     aria-labelledby={context.headerId}
                     initial="hidden"
                     animate="show"
-                    variants={context.reduceMotion || context.instant ? undefined : LIST_VARIANTS}
+                    variants={context.reduceMotion || context.instant ? undefined : listVariants}
                     onKeyDown={onKeyDown}
-                    onPointerMove={(event) => {
-                      if (event.pointerType !== "touch") setGlide(true);
-                    }}
                     className={cn(
                       "pointer-events-auto custom-scrollbar max-h-[min(18rem,calc(100dvh-8rem))] overflow-y-auto p-2",
                       listClassName,
                     )}
                   >
-                    <ActiveOptionContext.Provider value={activeContext}>
+                    <ActiveOptionContext.Provider value={activeOptionStore}>
                       {children}
                     </ActiveOptionContext.Provider>
                   </m.div>
