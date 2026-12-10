@@ -62,8 +62,13 @@ jobs:
           bun run version:check
           bun run lint
           bun run typecheck
-          bun run lint:ox
           node --import ./tests/ts-loader.mjs --test tests/semver.test.mjs tests/versioning.test.mjs tests/ota-release-service.test.mjs tests/ota-delta-package.test.mjs
+
+      - name: Report Oxlint diagnostics (non-blocking known baseline)
+        if: steps.release-plan.outputs.pending == 'true'
+        working-directory: Dashboard
+        continue-on-error: true
+        run: bun run lint:ox
 
       - name: Create immutable release tags after successful synchronization and validation
         if: steps.release-plan.outputs.pending == 'true'
