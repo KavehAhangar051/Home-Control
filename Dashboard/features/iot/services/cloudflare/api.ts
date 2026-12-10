@@ -1,5 +1,5 @@
 import type { EspConfig } from "@/features/iot/services/esp32Config";
-import { getAuthBearerToken, notifyAuthSessionExpired } from "@/lib/authSessionBridge";
+import { getActiveAuthBackend, getAuthBearerToken, notifyAuthSessionExpired } from "@/lib/authSessionBridge";
 import {
   CircuitBreaker,
   CircuitOpenError,
@@ -101,7 +101,7 @@ async function fetchCloudflareConfigOnce(
 
     const res = await executeFetch(url, fetchInit);
 
-    if (res.status === 401) {
+    if (res.status === 401 && getActiveAuthBackend() === "cloudflare") {
       notifyAuthSessionExpired();
     }
 
@@ -254,7 +254,7 @@ async function sendWorkerPostOnce(
 
     const res = await executeFetch(url, fetchInit);
 
-    if (res.status === 401) {
+    if (res.status === 401 && getActiveAuthBackend() === "cloudflare") {
       notifyAuthSessionExpired();
     }
 

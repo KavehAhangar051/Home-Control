@@ -10,6 +10,7 @@ import {
   Server,
   ShieldCheck,
   UserPlus,
+  WifiOff,
 } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
@@ -213,6 +214,20 @@ export function AuthGate() {
                 </p>
               </div>
             </header>
+
+            {status?.offlineFallback && (
+              <div
+                role="status"
+                className="flex items-start gap-2.5 rounded-xl border border-warning/35 bg-warning-soft px-3 py-2.5 text-xs leading-5 text-warning"
+              >
+                <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <p>
+                  اتصال اینترنت برقرار نیست؛ ورود از حساب ذخیره‌شده روی همین دستگاه انجام می‌شود.
+                  وضعیت حساب و مجوزها مربوط به آخرین همگام‌سازی آنلاین هستند و پس از اتصال مجدد
+                  دوباره بررسی می‌شوند.
+                </p>
+              </div>
+            )}
 
             {isCheckingStatus && !status ? (
               <div
@@ -450,9 +465,11 @@ export function AuthGate() {
                 >
                   <Server className="size-3.5 text-accent3" aria-hidden="true" />
                   <span>
-                    {status?.backend === "cloudflare"
-                      ? "متصل به Cloudflare Worker"
-                      : "اتصال به سرور Cloudflare (اختیاری)"}
+                    {status?.offlineFallback
+                      ? "حالت آفلاین — حساب ذخیره‌شده روی دستگاه"
+                      : status?.backend === "cloudflare"
+                        ? "متصل به Cloudflare Worker"
+                        : "اتصال به سرور Cloudflare (اختیاری)"}
                   </span>
                   <ChevronDown
                     className={`size-3.5 transition-transform duration-150 ${

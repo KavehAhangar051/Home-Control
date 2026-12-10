@@ -23,10 +23,12 @@ import {
   canBridgeUserExecuteMacro,
   canBridgeUserView,
   filterVisibleBridgeGroups,
+  getActiveAuthBackend,
   getActiveAuthUserSnapshot,
   getAuthBearerToken,
   notifyAuthSessionExpired,
   registerAuthSessionExpiredHandler,
+  setActiveAuthBackend,
   setActiveAuthUserSnapshot,
   setAuthBearerToken,
 } from "../lib/authSessionBridge.ts";
@@ -369,6 +371,142 @@ describe("LocalAuthVault security & multi-user isolation", () => {
   });
 });
 
+
+describe("offline Cloudflare account cache", () => {
+  it("stores a salted local credential and allows same-device offline login", async () => {
+    const storage = createMemoryVaultStorage();
+    const vault = new LocalAuthVault(storage);
+    const password = "RemoteOwner123";
+    const remoteOwner = {
+      id: "remote-owner-01",
+      username: "remoteowner",
+      role: "owner",
+      status: "active",
+      profile: {
+        firstName: "مدیر",
+        lastName: "سامانه",
+        displayName: "مدیر سامانه",
+        age: null,
+        gender: "",
+        avatarDataUrl: null,
+      },
+      permissions: createOwnerPermissions(),
+      createdAt: 100,
+      updatedAt: 200,
+      lastLoginAt: null,
+    };
+
+    await vault.cacheRemoteAccount(
+      { username: "RemoteOwner", password },
+      remoteOwner,
+      "خانه آفلاین",
+    );
+
+    const storedVault = storage.getItem("home-control-auth-vault-v1");
+    assert.ok(storedVault);
+    assert.equal(storedVault.includes(password), false);
+    assert.equal(storedVault.includes("accessToken"), false);
+
+    const offlineLogin = await vault.login({ username: "remoteowner", password });
+    assert.equal(offlineLogin.ok, true);
+    assert.equal(offlineLogin.data?.backend, "local");
+    assert.equal(offlineLogin.data?.user.id, remoteOwner.id);
+    assert.equal(offlineLogin.data?.user.role, "owner");
+    assert.equal(offlineLogin.data?.user.permissions.canControlOutputs, true);
+
+    const wrongPassword = await vault.login({
+      username: "remoteowner",
+      password: "WrongPassword123",
+    });
+    assert.equal(wrongPassword.ok, false);
+  });
+
+
+  it("keeps offline credentials isolated between different Worker vaults", async () => {
+    const storage = createMemoryVaultStorage();
+    const workerA = new LocalAuthVault(storage, "home-control-auth-vault-v1:worker-a");
+    const workerB = new LocalAuthVault(storage, "home-control-auth-vault-v1:worker-b");
+    const makeRemoteUser = (id, username) => ({
+      id,
+      username,
+      role: "member",
+      status: "active",
+      profile: {
+        firstName: username,
+        lastName: "",
+        displayName: username,
+        age: null,
+        gender: "",
+        avatarDataUrl: null,
+      },
+      permissions: normalizeUserPermissions(undefined, "member"),
+      createdAt: 100,
+      updatedAt: 100,
+      lastLoginAt: null,
+    });
+
+    await workerA.cacheRemoteAccount(
+      { username: "workerusera", password: "WorkerPassA1" },
+      makeRemoteUser("worker-a-user", "workerusera"),
+      "خانه A",
+    );
+    await workerB.cacheRemoteAccount(
+      { username: "workeruserb", password: "WorkerPassB1" },
+      makeRemoteUser("worker-b-user", "workeruserb"),
+      "خانه B",
+    );
+
+    assert.equal(
+      (await workerA.login({ username: "workerusera", password: "WorkerPassA1" })).ok,
+      true,
+    );
+    assert.equal(
+      (await workerA.login({ username: "workeruserb", password: "WorkerPassB1" })).ok,
+      false,
+    );
+    assert.equal(
+      (await workerB.login({ username: "workeruserb", password: "WorkerPassB1" })).ok,
+      true,
+    );
+  });
+
+  it("removes a cached account after an authoritative Worker snapshot suspends it", async () => {
+    const vault = new LocalAuthVault(createMemoryVaultStorage());
+    const remoteOwner = {
+      id: "remote-owner-02",
+      username: "remoteowner2",
+      role: "owner",
+      status: "active",
+      profile: {
+        firstName: "مدیر",
+        lastName: "",
+        displayName: "مدیر",
+        age: null,
+        gender: "",
+        avatarDataUrl: null,
+      },
+      permissions: createOwnerPermissions(),
+      createdAt: 100,
+      updatedAt: 100,
+      lastLoginAt: null,
+    };
+
+    await vault.cacheRemoteAccount(
+      { username: remoteOwner.username, password: "RemoteOwner123" },
+      remoteOwner,
+      "خانه تست",
+    );
+    vault.syncCachedRemoteUsers([{ ...remoteOwner, status: "suspended" }]);
+
+    const suspendedLogin = await vault.login({
+      username: remoteOwner.username,
+      password: "RemoteOwner123",
+    });
+    assert.equal(suspendedLogin.ok, false);
+    assert.equal(vault.getStatus().initialized, false);
+  });
+});
+
 describe("authSessionBridge helpers", () => {
   it("tracks active bridge snapshot, bearer token, expiry hook, and RBAC checks", () => {
     let expiredCalls = 0;
@@ -377,7 +515,9 @@ describe("authSessionBridge helpers", () => {
     });
 
     setAuthBearerToken("token-abc");
+    setActiveAuthBackend("local");
     assert.equal(getAuthBearerToken(), "token-abc");
+    assert.equal(getActiveAuthBackend(), "local");
     notifyAuthSessionExpired();
     assert.equal(expiredCalls, 1);
 
@@ -429,6 +569,7 @@ describe("authSessionBridge helpers", () => {
     // Cleanup global singleton state so other tests stay isolated
     registerAuthSessionExpiredHandler(null);
     setAuthBearerToken(null);
+    setActiveAuthBackend(null);
     setActiveAuthUserSnapshot(null);
   });
 });

@@ -6,6 +6,7 @@ import {
   type BridgeAuthUserSnapshot,
   registerAuthAuditReporter,
   registerAuthSessionExpiredHandler,
+  setActiveAuthBackend,
   setActiveAuthUserSnapshot,
   setAuthBearerToken,
 } from "@/lib/authSessionBridge";
@@ -96,12 +97,14 @@ function toBridgeSnapshot(user: AuthUser): BridgeAuthUserSnapshot {
 function syncSessionToBridge(session: AuthSession | null): void {
   if (!session) {
     setAuthBearerToken(null);
+    setActiveAuthBackend(null);
     setActiveAuthUserSnapshot(null);
 
     return;
   }
 
   setAuthBearerToken(session.accessToken);
+  setActiveAuthBackend(session.backend);
   setActiveAuthUserSnapshot(toBridgeSnapshot(session.user));
 }
 

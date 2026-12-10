@@ -5,6 +5,7 @@
  */
 
 export type BridgeUserRole = "owner" | "manager" | "member";
+export type BridgeAuthBackend = "cloudflare" | "local";
 
 export type BridgeDeviceAccessMode = "all" | "allowlist" | "denylist";
 
@@ -44,6 +45,7 @@ type AuthSnapshotListener = () => void;
 type AuditReporter = (event: BridgeAuditEventInput) => void;
 
 let activeBearerToken: string | null = null;
+let activeAuthBackend: BridgeAuthBackend | null = null;
 let activeAuthUser: BridgeAuthUserSnapshot | null = null;
 let auditReporter: AuditReporter | null = null;
 let sessionExpiredHandler: (() => void) | null = null;
@@ -52,6 +54,14 @@ const snapshotListeners = new Set<AuthSnapshotListener>();
 
 export function getAuthBearerToken(): string | null {
   return activeBearerToken;
+}
+
+export function getActiveAuthBackend(): BridgeAuthBackend | null {
+  return activeAuthBackend;
+}
+
+export function setActiveAuthBackend(backend: BridgeAuthBackend | null): void {
+  activeAuthBackend = backend;
 }
 
 export function setAuthBearerToken(token: string | null): void {

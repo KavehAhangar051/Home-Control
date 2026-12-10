@@ -80,6 +80,8 @@ export interface AuthStatusSnapshot {
   workspaceName: string;
   requiresSetupKey: boolean;
   backend: AuthBackendKind;
+  /** True when a Cloudflare-backed account is being authenticated from this device’s offline cache. */
+  offlineFallback?: boolean;
 }
 
 export type AuditEventAction =

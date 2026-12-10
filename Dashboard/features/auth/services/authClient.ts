@@ -3,7 +3,12 @@ import {
   isCloudflareEnabled,
   isMixedContentWorkerUrl,
 } from "@/features/iot";
-import { getAuthBearerToken, notifyAuthSessionExpired } from "@/lib/authSessionBridge";
+import {
+  getActiveAuthBackend,
+  getActiveAuthUserSnapshot,
+  getAuthBearerToken,
+  notifyAuthSessionExpired,
+} from "@/lib/authSessionBridge";
 import {
   type JsonValue,
   isJsonBoolean,
@@ -25,7 +30,7 @@ import type {
   UpdateUserInput,
   UserPreferencesSnapshot,
 } from "../types";
-import { defaultLocalAuthVault } from "./localAuthVault";
+import { defaultLocalAuthVault, getRemoteOfflineAuthVault } from "./localAuthVault";
 
 const AUTH_REQUEST_TIMEOUT_MS = 8000;
 const STATUS_PROBE_TIMEOUT_MS = 4000;
@@ -36,6 +41,7 @@ interface BackendResolution {
 }
 
 const resolvedBackendCache = new Map<string, AuthBackendKind>();
+const offlineFallbackWorkerUrls = new Set<string>();
 
 interface WorkerErrorPayload {
   error?: string;
@@ -114,7 +120,7 @@ async function readWorkerError(
   fallback: string,
   triggerSessionExpiry = true,
 ): Promise<WorkerErrorPayload> {
-  if (triggerSessionExpiry && res.status === 401) {
+  if (triggerSessionExpiry && res.status === 401 && getActiveAuthBackend() === "cloudflare") {
     notifyAuthSessionExpired();
   }
 
@@ -147,16 +153,53 @@ function isAuthStatusResponse(json: JsonValue): json is {
 export function clearAuthBackendCache(workerUrl?: string): void {
   if (workerUrl) {
     resolvedBackendCache.delete(workerUrl);
+    offlineFallbackWorkerUrls.delete(workerUrl);
 
     return;
   }
 
   resolvedBackendCache.clear();
+  offlineFallbackWorkerUrls.clear();
+}
+
+function resolveOfflineAuthFallback(baseUrl: string): AuthActionResult<BackendResolution> | null {
+  const vault = getRemoteOfflineAuthVault(baseUrl);
+  const status = vault.getStatus();
+
+  if (!status.initialized) return null;
+
+  offlineFallbackWorkerUrls.add(baseUrl);
+  resolvedBackendCache.set(baseUrl, "local");
+
+  return {
+    ok: true,
+    data: {
+      backend: "local",
+      status: { ...status, backend: "local", offlineFallback: true },
+    },
+  };
+}
+
+function offlineAuthUnavailableError(): AuthActionResult<BackendResolution> {
+  return {
+    ok: false,
+    error:
+      "اتصال به سرور برقرار نیست و هنوز حسابی برای ورود آفلاین روی این دستگاه ذخیره نشده است؛ برای فعال‌سازی، ابتدا یک‌بار با اینترنت وارد حساب شوید.",
+  };
+}
+
+function getActiveLocalAuthVault() {
+  if (isCloudflareEnabled()) {
+    const baseUrl = getCloudflareWorkerUrl();
+    if (offlineFallbackWorkerUrls.has(baseUrl)) return getRemoteOfflineAuthVault(baseUrl);
+  }
+
+  return defaultLocalAuthVault;
 }
 
 export async function probeAuthStatus(): Promise<AuthActionResult<BackendResolution>> {
   if (!isCloudflareEnabled()) {
-    const localStatus = defaultLocalAuthVault.getStatus();
+    const localStatus = getActiveLocalAuthVault().getStatus();
 
     return {
       ok: true,
@@ -165,6 +208,10 @@ export async function probeAuthStatus(): Promise<AuthActionResult<BackendResolut
   }
 
   const baseUrl = getCloudflareWorkerUrl();
+
+  if (globalThis.navigator?.onLine === false) {
+    return resolveOfflineAuthFallback(baseUrl) ?? offlineAuthUnavailableError();
+  }
 
   if (isMixedContentWorkerUrl(baseUrl)) {
     return {
@@ -184,8 +231,9 @@ export async function probeAuthStatus(): Promise<AuthActionResult<BackendResolut
     );
 
     if (res.status === 404 || res.status === 501) {
+      offlineFallbackWorkerUrls.delete(baseUrl);
       resolvedBackendCache.set(baseUrl, "local");
-      const localStatus = defaultLocalAuthVault.getStatus();
+      const localStatus = getActiveLocalAuthVault().getStatus();
 
       return {
         ok: true,
@@ -194,6 +242,11 @@ export async function probeAuthStatus(): Promise<AuthActionResult<BackendResolut
     }
 
     if (!res.ok) {
+      if (res.status === 408 || res.status >= 500) {
+        const offlineFallback = resolveOfflineAuthFallback(baseUrl);
+        if (offlineFallback) return offlineFallback;
+      }
+
       const err = await readWorkerError(res, "خطا در بررسی وضعیت احراز هویت سرور.");
 
       return { ok: false, error: err.error };
@@ -203,14 +256,16 @@ export async function probeAuthStatus(): Promise<AuthActionResult<BackendResolut
     const json = (await res.json()) as JsonValue;
 
     if (!isAuthStatusResponse(json)) {
+      offlineFallbackWorkerUrls.delete(baseUrl);
       resolvedBackendCache.set(baseUrl, "local");
 
       return {
         ok: true,
-        data: { backend: "local", status: defaultLocalAuthVault.getStatus() },
+        data: { backend: "local", status: getActiveLocalAuthVault().getStatus() },
       };
     }
 
+    offlineFallbackWorkerUrls.delete(baseUrl);
     resolvedBackendCache.set(baseUrl, "cloudflare");
 
     return {
@@ -230,10 +285,12 @@ export async function probeAuthStatus(): Promise<AuthActionResult<BackendResolut
       },
     };
   } catch {
-    return {
-      ok: false,
-      error: "ارتباط با سرور احراز هویت برقرار نشد؛ نشانی Worker یا اتصال اینترنت را بررسی کنید.",
-    };
+    return (
+      resolveOfflineAuthFallback(baseUrl) ?? {
+        ok: false,
+        error: "ارتباط با سرور احراز هویت برقرار نشد؛ نشانی Worker یا اتصال اینترنت را بررسی کنید.",
+      }
+    );
   }
 }
 
@@ -255,7 +312,11 @@ export async function bootstrapOwnerAccount(
   }
 
   if (probe.data.backend === "local") {
-    return defaultLocalAuthVault.bootstrapOwner(input);
+    if (probe.data.status.offlineFallback) {
+      return { ok: false, error: "در حالت آفلاین امکان ایجاد حساب سرور وجود ندارد." };
+    }
+
+    return getActiveLocalAuthVault().bootstrapOwner(input);
   }
 
   const baseUrl = getCloudflareWorkerUrl();
@@ -280,15 +341,24 @@ export async function bootstrapOwnerAccount(
       return { ok: false, error: "پاسخ سرور برای نشست کاربری ناقص است." };
     }
 
-    return {
-      ok: true,
-      data: {
-        accessToken: data.accessToken,
-        expiresAt: data.expiresAt ?? Date.now() + 12 * 60 * 60 * 1000,
-        user: data.user,
-        backend: "cloudflare",
-      },
+    const session: AuthSession = {
+      accessToken: data.accessToken,
+      expiresAt: data.expiresAt ?? Date.now() + 12 * 60 * 60 * 1000,
+      user: data.user,
+      backend: "cloudflare",
     };
+
+    try {
+      await getRemoteOfflineAuthVault(baseUrl).cacheRemoteAccount(
+        input,
+        data.user,
+        probe.data.status.workspaceName,
+      );
+    } catch {
+      // Online sign-in remains successful even when local storage is unavailable.
+    }
+
+    return { ok: true, data: session };
   } catch {
     return { ok: false, error: "خطا در ارتباط با سرور برای راه‌اندازی حساب رئیس سامانه." };
   }
@@ -302,7 +372,11 @@ export async function loginAccount(input: LoginInput): Promise<AuthActionResult<
   }
 
   if (probe.data.backend === "local") {
-    return defaultLocalAuthVault.login(input);
+    const localVault = probe.data.status.offlineFallback
+      ? getRemoteOfflineAuthVault(getCloudflareWorkerUrl())
+      : getActiveLocalAuthVault();
+
+    return localVault.login(input);
   }
 
   const baseUrl = getCloudflareWorkerUrl();
@@ -331,15 +405,24 @@ export async function loginAccount(input: LoginInput): Promise<AuthActionResult<
       return { ok: false, error: "پاسخ سرور برای ورود معتبر نیست." };
     }
 
-    return {
-      ok: true,
-      data: {
-        accessToken: data.accessToken,
-        expiresAt: data.expiresAt ?? Date.now() + 12 * 60 * 60 * 1000,
-        user: data.user,
-        backend: "cloudflare",
-      },
+    const session: AuthSession = {
+      accessToken: data.accessToken,
+      expiresAt: data.expiresAt ?? Date.now() + 12 * 60 * 60 * 1000,
+      user: data.user,
+      backend: "cloudflare",
     };
+
+    try {
+      await getRemoteOfflineAuthVault(baseUrl).cacheRemoteAccount(
+        input,
+        data.user,
+        probe.data.status.workspaceName,
+      );
+    } catch {
+      // Online sign-in remains successful even when local storage is unavailable.
+    }
+
+    return { ok: true, data: session };
   } catch {
     return { ok: false, error: "خطا در برقراری ارتباط با سرور برای ورود." };
   }
@@ -351,7 +434,7 @@ export async function logoutAccount(): Promise<void> {
   if (!token) return;
 
   if (getActiveBackendKind() === "local") {
-    await defaultLocalAuthVault.logout(token);
+    await getActiveLocalAuthVault().logout(token);
 
     return;
   }
@@ -372,7 +455,7 @@ export async function fetchAllUsers(): Promise<AuthActionResult<AuthUser[]>> {
   const token = getAuthBearerToken();
 
   if (getActiveBackendKind() === "local") {
-    return defaultLocalAuthVault.listUsers(token);
+    return getActiveLocalAuthVault().listUsers(token);
   }
 
   const baseUrl = getCloudflareWorkerUrl();
@@ -391,8 +474,10 @@ export async function fetchAllUsers(): Promise<AuthActionResult<AuthUser[]>> {
 
     // SAFETY: /users returns `{ users: AuthUser[] }`
     const payload = (await res.json()) as WorkerUsersListResponse;
+    const users = Array.isArray(payload.users) ? payload.users : [];
+    getRemoteOfflineAuthVault(baseUrl).syncCachedRemoteUsers(users);
 
-    return { ok: true, data: Array.isArray(payload.users) ? payload.users : [] };
+    return { ok: true, data: users };
   } catch {
     return { ok: false, error: "خطا در دریافت فهرست کاربران از سرور." };
   }
@@ -404,7 +489,7 @@ export async function createUserAccount(
   const token = getAuthBearerToken();
 
   if (getActiveBackendKind() === "local") {
-    return defaultLocalAuthVault.createUser(token, input);
+    return getActiveLocalAuthVault().createUser(token, input);
   }
 
   const baseUrl = getCloudflareWorkerUrl();
@@ -442,7 +527,7 @@ export async function updateUserAccount(
   const token = getAuthBearerToken();
 
   if (getActiveBackendKind() === "local") {
-    return defaultLocalAuthVault.updateUser(token, userId, input);
+    return getActiveLocalAuthVault().updateUser(token, userId, input);
   }
 
   const baseUrl = getCloudflareWorkerUrl();
@@ -467,6 +552,8 @@ export async function updateUserAccount(
       return { ok: false, error: "پاسخ سرور برای ویرایش کاربر ناقص است." };
     }
 
+    getRemoteOfflineAuthVault(baseUrl).updateCachedRemoteUser(payload.user);
+
     return { ok: true, data: payload.user };
   } catch {
     return { ok: false, error: "خطا در ذخیره تغییرات کاربر در سرور." };
@@ -477,7 +564,7 @@ export async function deleteUserAccount(userId: string): Promise<AuthActionResul
   const token = getAuthBearerToken();
 
   if (getActiveBackendKind() === "local") {
-    return defaultLocalAuthVault.deleteUser(token, userId);
+    return getActiveLocalAuthVault().deleteUser(token, userId);
   }
 
   const baseUrl = getCloudflareWorkerUrl();
@@ -494,6 +581,8 @@ export async function deleteUserAccount(userId: string): Promise<AuthActionResul
       return { ok: false, error: err.error };
     }
 
+    getRemoteOfflineAuthVault(baseUrl).removeCachedRemoteUser(userId);
+
     return { ok: true };
   } catch {
     return { ok: false, error: "خطا در حذف کاربر از سرور." };
@@ -507,7 +596,7 @@ export async function resetUserAccountPassword(
   const token = getAuthBearerToken();
 
   if (getActiveBackendKind() === "local") {
-    return defaultLocalAuthVault.resetUserPassword(token, userId, newPassword);
+    return getActiveLocalAuthVault().resetUserPassword(token, userId, newPassword);
   }
 
   const baseUrl = getCloudflareWorkerUrl();
@@ -528,6 +617,9 @@ export async function resetUserAccountPassword(
       return { ok: false, error: err.error };
     }
 
+    // Do not keep an administrator-entered replacement password as another user’s offline credential.
+    getRemoteOfflineAuthVault(baseUrl).removeCachedRemoteUser(userId);
+
     return { ok: true };
   } catch {
     return { ok: false, error: "خطا در بازنشانی رمز عبور در سرور." };
@@ -541,7 +633,7 @@ export async function changeOwnAccountPassword(
   const token = getAuthBearerToken();
 
   if (getActiveBackendKind() === "local") {
-    return defaultLocalAuthVault.changeOwnPassword(token, currentPassword, newPassword);
+    return getActiveLocalAuthVault().changeOwnPassword(token, currentPassword, newPassword);
   }
 
   const baseUrl = getCloudflareWorkerUrl();
@@ -559,6 +651,11 @@ export async function changeOwnAccountPassword(
       return { ok: false, error: err.error };
     }
 
+    const activeUser = getActiveAuthUserSnapshot();
+    if (activeUser) {
+      await getRemoteOfflineAuthVault(baseUrl).updateCachedRemotePassword(activeUser.id, newPassword);
+    }
+
     return { ok: true };
   } catch {
     return { ok: false, error: "خطا در تغییر رمز عبور در سرور." };
@@ -571,7 +668,7 @@ export async function updateOwnAccountProfile(
   const token = getAuthBearerToken();
 
   if (getActiveBackendKind() === "local") {
-    return defaultLocalAuthVault.updateOwnProfile(token, input);
+    return getActiveLocalAuthVault().updateOwnProfile(token, input);
   }
 
   const baseUrl = getCloudflareWorkerUrl();
@@ -596,6 +693,8 @@ export async function updateOwnAccountProfile(
       return { ok: false, error: "پاسخ سرور برای پروفایل ناقص است." };
     }
 
+    getRemoteOfflineAuthVault(baseUrl).updateCachedRemoteUser(payload.user);
+
     return { ok: true, data: payload.user };
   } catch {
     return { ok: false, error: "خطا در ذخیره پروفایل کاربری در سرور." };
@@ -608,7 +707,7 @@ export async function fetchOwnUserPreferences(): Promise<
   const token = getAuthBearerToken();
 
   if (getActiveBackendKind() === "local") {
-    return defaultLocalAuthVault.getUserPreferences(token);
+    return getActiveLocalAuthVault().getUserPreferences(token);
   }
 
   const baseUrl = getCloudflareWorkerUrl();
@@ -640,7 +739,7 @@ export async function saveOwnUserPreferences(
   const token = getAuthBearerToken();
 
   if (getActiveBackendKind() === "local") {
-    return defaultLocalAuthVault.saveUserPreferences(token, snapshot);
+    return getActiveLocalAuthVault().saveUserPreferences(token, snapshot);
   }
 
   const baseUrl = getCloudflareWorkerUrl();
@@ -668,7 +767,7 @@ export async function fetchAuthAuditLogs(): Promise<AuthActionResult<AuditLogEnt
   const token = getAuthBearerToken();
 
   if (getActiveBackendKind() === "local") {
-    return defaultLocalAuthVault.getAuditLogs(token);
+    return getActiveLocalAuthVault().getAuditLogs(token);
   }
 
   const baseUrl = getCloudflareWorkerUrl();
@@ -702,7 +801,7 @@ export async function recordLocalAuditActivity(
 ): Promise<void> {
   if (getActiveBackendKind() !== "local") return;
 
-  await defaultLocalAuthVault.appendActivityEvent(
+  await getActiveLocalAuthVault().appendActivityEvent(
     getAuthBearerToken(),
     action,
     target,

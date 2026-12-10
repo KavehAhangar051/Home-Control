@@ -340,18 +340,23 @@ function parseVaultDocument(rawText: string | null): LocalAuthVaultDocument {
 
 export class LocalAuthVault {
   private readonly storage: AuthVaultStorage;
+  private readonly storageKey: string;
   private readonly sessions = new Map<string, ActiveMemorySession>();
 
-  constructor(storage: AuthVaultStorage = defaultBrowserStorage) {
+  constructor(
+    storage: AuthVaultStorage = defaultBrowserStorage,
+    storageKey = LOCAL_AUTH_VAULT_STORAGE_KEY,
+  ) {
     this.storage = storage;
+    this.storageKey = storageKey;
   }
 
   private readVault(): LocalAuthVaultDocument {
-    return parseVaultDocument(this.storage.getItem(LOCAL_AUTH_VAULT_STORAGE_KEY));
+    return parseVaultDocument(this.storage.getItem(this.storageKey));
   }
 
   private writeVault(doc: LocalAuthVaultDocument): void {
-    this.storage.setItem(LOCAL_AUTH_VAULT_STORAGE_KEY, JSON.stringify(doc));
+    this.storage.setItem(this.storageKey, JSON.stringify(doc));
   }
 
   private appendAuditEntry(
@@ -450,6 +455,153 @@ export class LocalAuthVault {
       requiresSetupKey: false,
       backend: "local",
     };
+  }
+
+
+  /**
+   * Cache a Cloudflare-authenticated account for same-device offline sign-in.
+   * Only a fresh salted PBKDF2 hash is persisted; the password and Worker token are never stored.
+   */
+  async cacheRemoteAccount(input: LoginInput, user: AuthUser, workspaceName: string): Promise<void> {
+    const username = normalizeUsername(input.username);
+
+    if (
+      !input.password ||
+      !username ||
+      username !== normalizeUsername(user.username) ||
+      !user.id.trim() ||
+      user.status !== "active" ||
+      validatePasswordStrength(input.password)
+    ) {
+      return;
+    }
+
+    const doc = this.readVault();
+    const passwordHash = await hashPassword(input.password);
+    const replacedUsers = doc.users.filter(
+      (existing) => existing.id === user.id || existing.username === username,
+    );
+
+    for (const replaced of replacedUsers) {
+      if (replaced.id !== user.id) {
+        delete doc.preferencesByUserId[replaced.id];
+        this.revokeSessionsForUser(replaced.id);
+      }
+    }
+
+    const cachedUser: StoredVaultUser = {
+      id: user.id,
+      username,
+      role: user.role,
+      status: user.status,
+      profile: { ...user.profile },
+      permissions: normalizeUserPermissions(user.permissions, user.role),
+      passwordHash,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+      lastLoginAt: Date.now(),
+    };
+
+    doc.users = doc.users.filter(
+      (existing) => existing.id !== user.id && existing.username !== username,
+    );
+    doc.users.push(cachedUser);
+    doc.workspaceName = workspaceName.trim() || doc.workspaceName;
+    delete doc.failedAttempts[username];
+    this.revokeSessionsForUser(user.id);
+    this.appendAuditEntry(
+      doc,
+      cachedUser,
+      "auth.login_success",
+      username,
+      true,
+      "به‌روزرسانی امن اطلاعات حساب برای ورود آفلاین روی همین دستگاه",
+    );
+    this.writeVault(doc);
+  }
+
+  /** Refresh only already-enrolled offline accounts from an authoritative Worker response. */
+  updateCachedRemoteUser(user: AuthUser): void {
+    const doc = this.readVault();
+    const target = doc.users.find((item) => item.id === user.id);
+
+    if (!target) return;
+
+    if (user.status !== "active") {
+      this.removeCachedRemoteUser(user.id);
+      return;
+    }
+
+    target.username = normalizeUsername(user.username);
+    target.role = user.role;
+    target.status = user.status;
+    target.profile = { ...user.profile };
+    target.permissions = normalizeUserPermissions(user.permissions, user.role);
+    target.createdAt = user.createdAt;
+    target.updatedAt = user.updatedAt;
+    target.lastLoginAt = user.lastLoginAt;
+    this.writeVault(doc);
+  }
+
+  /** Reconcile cached identities after the Worker returns its authoritative full user list. */
+  syncCachedRemoteUsers(remoteUsers: readonly AuthUser[]): void {
+    const doc = this.readVault();
+    if (doc.users.length === 0) return;
+
+    const byId = new Map(remoteUsers.map((user) => [user.id, user]));
+    let changed = false;
+
+    for (const cached of [...doc.users]) {
+      const remote = byId.get(cached.id);
+
+      if (!remote || remote.status !== "active") {
+        doc.users = doc.users.filter((item) => item.id !== cached.id);
+        delete doc.preferencesByUserId[cached.id];
+        delete doc.failedAttempts[cached.username];
+        this.revokeSessionsForUser(cached.id);
+        changed = true;
+        continue;
+      }
+
+      cached.username = normalizeUsername(remote.username);
+      cached.role = remote.role;
+      cached.status = remote.status;
+      cached.profile = { ...remote.profile };
+      cached.permissions = normalizeUserPermissions(remote.permissions, remote.role);
+      cached.createdAt = remote.createdAt;
+      cached.updatedAt = remote.updatedAt;
+      cached.lastLoginAt = remote.lastLoginAt;
+      changed = true;
+    }
+
+    if (changed) this.writeVault(doc);
+  }
+
+  removeCachedRemoteUser(userId: string): void {
+    const doc = this.readVault();
+    const target = doc.users.find((item) => item.id === userId);
+
+    if (!target) return;
+
+    doc.users = doc.users.filter((item) => item.id !== userId);
+    delete doc.preferencesByUserId[userId];
+    delete doc.failedAttempts[target.username];
+    this.revokeSessionsForUser(userId);
+    this.writeVault(doc);
+  }
+
+  /** Keep this device's own offline credential aligned after the user changes their password online. */
+  async updateCachedRemotePassword(userId: string, newPassword: string): Promise<void> {
+    if (validatePasswordStrength(newPassword)) return;
+
+    const doc = this.readVault();
+    const target = doc.users.find((item) => item.id === userId);
+
+    if (!target) return;
+
+    target.passwordHash = await hashPassword(newPassword);
+    target.updatedAt = Date.now();
+    this.writeVault(doc);
   }
 
   async bootstrapOwner(input: BootstrapOwnerInput): Promise<AuthActionResult<AuthSession>> {
@@ -1119,6 +1271,24 @@ export class LocalAuthVault {
     this.appendAuditEntry(doc, caller.user, action, target, allowed, detail);
     this.writeVault(doc);
   }
+}
+
+const remoteOfflineVaults = new Map<string, LocalAuthVault>();
+
+/** Keep offline identities isolated by their exact Cloudflare Worker endpoint. */
+export function getRemoteOfflineAuthVault(workerUrl: string): LocalAuthVault {
+  const normalizedUrl = workerUrl.trim().replace(/\/+$/, "");
+  const existing = remoteOfflineVaults.get(normalizedUrl);
+
+  if (existing) return existing;
+
+  const vault = new LocalAuthVault(
+    defaultBrowserStorage,
+    `${LOCAL_AUTH_VAULT_STORAGE_KEY}:worker:${encodeURIComponent(normalizedUrl)}`,
+  );
+  remoteOfflineVaults.set(normalizedUrl, vault);
+
+  return vault;
 }
 
 export const defaultLocalAuthVault = new LocalAuthVault();
