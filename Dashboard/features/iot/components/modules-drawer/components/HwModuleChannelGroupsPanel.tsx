@@ -80,17 +80,18 @@ export default function HwModuleChannelGroupsPanel({
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {extraGroupCandidates.map((grp) => (
-                    <label
+                    <div
                       key={grp}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-color bg-bg-main/80 px-2.5 py-1 text-xs text-text-primary transition-colors hover:border-accent3/50"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border-color bg-bg-main/80 px-2.5 py-1 text-xs text-text-primary transition-colors hover:border-accent3/50"
                     >
                       <Checkbox
                         size="sm"
                         checked={extraList.includes(grp)}
+                        aria-label={`نمایش خروجی ${ch + 1} در گروه ${grp}`}
                         onCheckedChange={(next) => onToggleExtraGroup(seg, grp, next)}
                       />
                       <span>{grp}</span>
-                    </label>
+                    </div>
                   ))}
 
                   {trimmedCustom !== "" &&
