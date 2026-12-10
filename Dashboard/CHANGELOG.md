@@ -1,5 +1,9 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.38.5 — Choose the Animations switch effect
+
+- Adds three persisted effects for the square switch in “Animations UI”: the thumb breaks into moving grains, the background fills in steps (mirrored for RTL/LTR), or the switch uses its standard motion. Only that switch changes; other Dissolve toggles keep their existing appearance. Dashboard and system reduced-motion settings snap the switch immediately. Dashboard-only PATCH; Native remains 1.10.1.
+
 ## Dashboard 1.38.4 — Measure and guard the APK payload
 
 - Adds `scripts/analyze-apk-size.mjs`, which reads an APK's zip central directory and attributes every stored byte to a payload (`assets/public` web export, each ABI's native libraries, `classes.dex`, `res`) plus a per-ABI table and named `libvosk.so`/`libjnidispatch.so` sizes. It accepts `--max-assets-pct` and `--max-apk-mb` as a release budget. On the arm64 native build the web payload is 7.65 MB raw (216 chunks, 2.2 MB gzip) and `libvosk.so` is roughly 46% of the file.

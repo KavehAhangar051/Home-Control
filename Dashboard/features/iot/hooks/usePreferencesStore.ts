@@ -67,6 +67,7 @@ export interface SegmentPersonalization {
 }
 
 export type GroupBackgroundPattern = "dots" | "grid" | "diagonal" | "stripes" | "crosshatch";
+export type AnimationToggleEffect = "grain" | "block-fill" | "standard";
 
 export interface GroupPersonalization {
   backgroundColor?: string;
@@ -97,6 +98,8 @@ export interface PreferencesStoreState {
   darkBlackness: number;
   lightWhiteness: number;
   animationsEnabled: boolean;
+  animationToggleEffect: AnimationToggleEffect;
+  setAnimationToggleEffect: (effect: AnimationToggleEffect) => void;
   /** Browser-local visibility preference for per-segment settings menus. */
   showSegmentSettingsMenus: boolean;
   setShowSegmentSettingsMenus: (enabled: boolean) => void;
@@ -249,6 +252,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           darkBlackness: 70,
           lightWhiteness: 70,
           animationsEnabled: true,
+          animationToggleEffect: "grain",
+          setAnimationToggleEffect: (animationToggleEffect) => set({ animationToggleEffect }),
           showSegmentSettingsMenus: true,
           setShowSegmentSettingsMenus: (showSegmentSettingsMenus) =>
             set({ showSegmentSettingsMenus }),
@@ -521,6 +526,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             darkBlackness: state.darkBlackness,
             lightWhiteness: state.lightWhiteness,
             animationsEnabled: state.animationsEnabled,
+            animationToggleEffect: state.animationToggleEffect,
             showSegmentSettingsMenus: state.showSegmentSettingsMenus,
             segmentPersonalizations: state.segmentPersonalizations,
             groupPersonalizations: state.groupPersonalizations,

@@ -71,25 +71,20 @@ export interface ExpandableTabsProps {
   classNames?: ExpandableTabsClassNames;
 }
 
-const PANEL_ENTER_SPRING = { type: "spring", stiffness: 520, damping: 36, mass: 0.7 } as const;
+const PANEL_ENTER_SPRING = { type: "spring", duration: 0.42, bounce: 0 } as const;
 
 const PANEL_VARIANTS: Variants = {
   enter: {
-    opacity: 0,
-    y: 10,
-    scale: 0.96,
+    y: 18,
   },
   center: {
-    opacity: 1,
     y: 0,
-    scale: 1,
     transition: PANEL_ENTER_SPRING,
   },
   exit: {
     opacity: 0,
-    y: 6,
-    scale: 0.97,
-    transition: { duration: 0.13, ease: EASE_OUT },
+    y: 8,
+    transition: { duration: 0.15, ease: EASE_OUT },
   },
 };
 
@@ -101,8 +96,8 @@ const REDUCED_PANEL_VARIANTS: Variants = {
 
 /**
  * Floating Dock + Expandable Tabs navigation surface.
- * Keeps the bottom bar geometry stable while animating the floating panel strictly
- * via GPU compositor `transform` + `opacity` for consistent 60 FPS touch interaction.
+ * Keeps the bottom bar geometry stable while the floating panel rises from the dock
+ * as one surface, animating only compositor-friendly transform and opacity properties.
  */
 export function ExpandableTabs({
   items,

@@ -40,6 +40,7 @@ export const TOGGLE_SIZES = {
 } as const;
 
 export type ToggleSize = keyof typeof TOGGLE_SIZES;
+export type ToggleEffect = "combined" | "grain" | "block-fill" | "standard";
 
 export type ToggleProps = {
   /** On or off (controlled). */
@@ -50,6 +51,8 @@ export type ToggleProps = {
   onValueChange?: (value: boolean) => void;
   /** Track size preset matching the dashboard's square toggles. Default 'md'. */
   size?: ToggleSize;
+  /** Selects the thumb/track treatment. Defaults to the existing combined Dissolve effect. */
+  effect?: ToggleEffect;
   /** A short vibration on every flip in interactive mode. Default true. */
   haptics?: boolean;
   /** Disables user interaction and dims the switch. Default false. */
@@ -78,6 +81,7 @@ export type ToggleInstance = {
 const DEFAULTS = {
   defaultValue: false,
   size: "md" as const satisfies ToggleSize,
+  effect: "combined" as const satisfies ToggleEffect,
   haptics: true,
   disabled: false,
   reducedMotion: false,
@@ -133,7 +137,7 @@ function grainGrid(d: number, thumbRadius: number) {
   const r = d / 2;
   const cr = Math.min(thumbRadius, r);
 
-  for (; ;) {
+  for (;;) {
     const cols = Math.max(4, Math.min(7, Math.round(d / pitch)));
     const p = d / cols;
     const innerCr = Math.max(0, cr - p * 0.25);
@@ -366,14 +370,41 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     ghost.style.opacity = String(ghostA);
   };
 
+  const systemMotionReduced = () =>
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const paintTrack = () => {
+    const o = p();
+    const onColorCss =
+      o.onColor ?? (token(host, "primary", "") ? "var(--dissolve-primary)" : "var(--accent3)");
+    const offColorCss = o.offColor ?? "var(--dissolve-surface, var(--input))";
+    const effect = o.effect ?? "combined";
+    const usesDitherTrack = effect === "combined" || effect === "block-fill";
+    const motionEnabled = !o.reducedMotion && !dashboardMotionReduced() && !systemMotionReduced();
+
+    host.style.background = usesDitherTrack ? offColorCss : target === 1 ? onColorCss : offColorCss;
+    host.style.boxShadow = "inset 0 0 0 1px var(--dissolve-border, var(--border-color))";
+    host.style.transitionProperty =
+      effect === "standard" && !dashboardMotionReduced() && !systemMotionReduced()
+        ? "background-color, transform"
+        : "none";
+    host.style.transitionDuration = motionEnabled ? "220ms" : "0ms";
+    host.style.transitionTimingFunction = "ease-out";
+    ditherTrack.canvas.style.visibility = usesDitherTrack ? "visible" : "hidden";
+    ditherTrack.canvas.style.transform =
+      usesDitherTrack &&
+      typeof window !== "undefined" &&
+      window.getComputedStyle(host).direction === "rtl"
+        ? "scaleX(-1)"
+        : "";
+  };
+
   function paint() {
     const o = p();
-    host.style.background = o.offColor ?? "var(--dissolve-surface, var(--input))";
-    host.style.boxShadow = "inset 0 0 0 1px var(--dissolve-border, var(--border-color))";
-
     const onColorCss =
       o.onColor ?? (token(host, "primary", "") ? "var(--dissolve-primary)" : "var(--accent3)");
 
+    paintTrack();
     const resolvedOnColor = resolveCssColor(host, onColorCss, "#ededed");
 
     if (resolvedOnColor !== lastResolvedOnColor) {
@@ -478,7 +509,12 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     animating = true;
 
     const dashboardMotionDisabled = dashboardMotionReduced();
-    const reduced = Boolean(p().reducedMotion) || dashboardMotionDisabled;
+    const motionDisabled =
+      dashboardMotionDisabled || Boolean(p().reducedMotion) || systemMotionReduced();
+    const reduced = motionDisabled;
+    const effect = p().effect ?? "combined";
+    const usesGrains = effect === "combined" || effect === "grain";
+    const usesDitherTrack = effect === "combined" || effect === "block-fill";
     const toX = target ? onX : offX;
     const CW = W + PAD * 2;
     const CH = H + PAD * 2;
@@ -501,7 +537,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       ghost.style.background = target === 1 ? offThumbCss : onThumbCss;
       thumb.style.background = target === 1 ? onThumbCss : offThumbCss;
 
-      if (!reduced) {
+      if (!reduced && usesGrains) {
         ensureFlightBuffers();
 
         if (wasFlying && D && F) {
@@ -520,10 +556,10 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       ghostA0 = thumbA;
       slideFrom = thumbX;
       startAt = now;
-      covSettled = false;
+      covSettled = !usesDitherTrack;
       setFlyingState(true);
 
-      if (!reduced) {
+      if (!reduced && usesGrains) {
         thumbX = toX;
         thumbA = 0;
       }
@@ -533,7 +569,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     const trackProgress = flying ? FLOW(clamp(since / (reduced ? SLIDE : TRACK))) : 1;
     onA = flying ? onFrom + (target - onFrom) * trackProgress : target;
 
-    if (dashboardMotionDisabled) {
+    if (motionDisabled) {
       thumbX = toX;
       thumbA = 1;
       ghostA = 0;
@@ -547,12 +583,16 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       return apply();
     }
 
-    const activeCtx = !flying || reduced ? null : ensureCanvasReady();
+    const activeCtx = !flying || reduced || !usesGrains ? null : ensureCanvasReady();
 
     if (!flying) {
-      const ditherProgress = FLOW(clamp((since - DITHER_DELAY) / DITHER_RUN));
-      const ditherTarget = onFrom + (target - onFrom) * ditherProgress;
-      covSettled = ditherTrack.step(dt, ditherTarget, reduced, false);
+      if (usesDitherTrack) {
+        const ditherProgress = FLOW(clamp((since - DITHER_DELAY) / DITHER_RUN));
+        const ditherTarget = onFrom + (target - onFrom) * ditherProgress;
+        covSettled = ditherTrack.step(dt, ditherTarget, reduced, false);
+      } else {
+        covSettled = true;
+      }
 
       if (covSettled) {
         animating = false;
@@ -567,12 +607,12 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       thumbA = 1;
       ghostA = 0;
       onA = onFrom + (target - onFrom) * calmT;
-      covSettled = ditherTrack.step(dt, onA, true, false);
+      covSettled = usesDitherTrack ? ditherTrack.step(dt, onA, reduced, false) : true;
 
       if (since >= SLIDE) {
         setFlyingState(false);
         releaseCanvas();
-        covSettled = ditherTrack.step(dt, target, true, false);
+        covSettled = usesDitherTrack ? ditherTrack.step(dt, target, reduced, false) : true;
 
         if (covSettled) {
           animating = false;
@@ -661,9 +701,13 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       ghostA = 0;
     }
 
-    const ditherProgress = FLOW(clamp((since - DITHER_DELAY) / DITHER_RUN));
-    const ditherTarget = flying ? onFrom + (target - onFrom) * ditherProgress : target;
-    covSettled = ditherTrack.step(dt, ditherTarget, false, false);
+    if (usesDitherTrack) {
+      const ditherProgress = FLOW(clamp((since - DITHER_DELAY) / DITHER_RUN));
+      const ditherTarget = flying ? onFrom + (target - onFrom) * ditherProgress : target;
+      covSettled = ditherTrack.step(dt, ditherTarget, false, false);
+    } else {
+      covSettled = true;
+    }
 
     if (!flying && covSettled) {
       animating = false;
@@ -684,6 +728,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     if (t === target) return;
     target = t;
     req = true;
+    paintTrack();
     syncAria();
     kick();
 
@@ -717,7 +762,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
 
     try {
       host.setPointerCapture(e.pointerId);
-    } catch { }
+    } catch {}
   };
 
   const onEnd = (e: PointerEvent) => {
@@ -788,6 +833,12 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
 
       if (changed.has("size")) layout();
 
+      if (changed.has("effect")) {
+        ditherTrack.snap(target);
+        paint();
+      }
+
+      if (changed.has("reducedMotion")) paintTrack();
       if (changed.has("value") && p().value !== undefined) set(p().value ? 1 : 0, false);
 
       if (
@@ -837,6 +888,9 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
         "overflow",
         "background",
         "box-shadow",
+        "transition-property",
+        "transition-duration",
+        "transition-timing-function",
         "width",
         "height",
         "border-radius",

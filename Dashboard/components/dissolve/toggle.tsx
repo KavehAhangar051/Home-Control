@@ -22,6 +22,7 @@ export interface GrainToggleEffectProps
  */
 export function GrainToggleEffect({
   value,
+  effect,
   size = "sm",
   onColor = "var(--dissolve-primary, var(--accent3))",
   offColor = "var(--dissolve-surface, var(--input))",
@@ -35,6 +36,7 @@ export function GrainToggleEffect({
 
   const { host } = useDissolveCore(createToggle, {
     value,
+    effect,
     size,
     onColor,
     offColor,

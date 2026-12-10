@@ -1,7 +1,10 @@
 "use client";
 
+import { useId } from "react";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
+import { Select } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle";
+import { usePreferencesStore } from "@/features/iot";
 import { soundManager } from "@/lib/audio";
 import { triggerHaptic } from "@/lib/haptics";
 
@@ -14,6 +17,10 @@ export default function AnimationsToggle({
   animationsEnabled,
   setAnimationsEnabled,
 }: AnimationsToggleProps) {
+  const effectSelectId = useId();
+  const animationToggleEffect = usePreferencesStore((state) => state.animationToggleEffect);
+  const setAnimationToggleEffect = usePreferencesStore((state) => state.setAnimationToggleEffect);
+
   const handleToggle = () => {
     const nextVal = !animationsEnabled;
     setAnimationsEnabled(nextVal);
@@ -52,6 +59,7 @@ export default function AnimationsToggle({
         </span>
         <GrainToggleEffect
           value={animationsEnabled}
+          effect={animationToggleEffect}
           size="sm"
           onColor="var(--accent3)"
           offColor="var(--bg-main)"
@@ -72,6 +80,26 @@ export default function AnimationsToggle({
           </span>
         </div>
       )}
+      <div className="space-y-1.5 px-1 sm:px-2">
+        <label htmlFor={effectSelectId} className="block text-xs font-medium text-text-secondary">
+          جلوهٔ کلید انیمیشن‌ها
+        </label>
+        <Select
+          id={effectSelectId}
+          value={animationToggleEffect}
+          onChange={(event) => {
+            const effect = event.target.value;
+            if (effect === "grain" || effect === "block-fill" || effect === "standard") {
+              setAnimationToggleEffect(effect);
+            }
+          }}
+          size="sm"
+        >
+          <option value="grain">تکه‌شدن مربع</option>
+          <option value="block-fill">پرشدن پله‌ای پس‌زمینه</option>
+          <option value="standard">معمولی</option>
+        </Select>
+      </div>
     </div>
   );
 }
