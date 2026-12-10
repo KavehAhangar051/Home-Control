@@ -6,6 +6,7 @@ import { GlobalToastProvider } from "@/components/dissolve/global-toast-provider
 import { MotionProvider } from "@/components/MotionProvider";
 import RuntimeDiagnosticsBootstrap from "@/components/RuntimeDiagnosticsBootstrap";
 import CapacitorUpdaterBootstrap from "@/features/settings/public/CapacitorUpdaterBootstrap";
+import DailyIconRuntime from "@/features/settings/components/daily-icons/DailyIconRuntime";
 import "./globals.css"; // Global styles
 
 const dana = localFont({
@@ -136,6 +137,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         className="style-nova bg-background text-foreground min-h-dvh antialiased selection:bg-accent3-medium selection:text-text-primary font-sans"
       >
         <CapacitorUpdaterBootstrap />
+        <DailyIconRuntime />
         <MotionProvider>
           <DissolveProvider>
             <GlobalToastProvider>

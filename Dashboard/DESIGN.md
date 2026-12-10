@@ -254,3 +254,12 @@ Use [the Better Design workflow](docs/BETTER-DESIGN-WORKFLOW.md) when designing 
 - Group appearance is browser-local and saved explicitly. Available patterns are plain, dots, grid, diagonal lines, stripes and crosshatch; they are generated with CSS gradients and require no remote images or extra assets.
 - Group appearance is the fallback for each segment. A segment's explicit background or border color takes precedence over the corresponding group value; the group pattern remains inherited. This lets users keep a coordinated group while making individual exceptions.
 - Both editors keep changes in a local draft until Save. The preferences are not added to segment records, IoT configuration, Cloudflare requests, MQTT/WebSocket messages or ESP32 payloads.
+
+## Weekly icon personalization
+
+- `Settings → شخصی‌سازی ظاهر داشبورد` includes «تقویم آیکون‌های شخصی»: users choose one weekday and independently set the browser favicon and Android home-screen shortcut image for that day.
+- Keep seven weekday controls horizontally scrollable on narrow screens, with clear selected state, minimum 44px touch targets, accessible file labels and the four permanent preset artworks (gold mandala, lion/compass, lion/sun and Faravahar).
+- Accept PNG, JPEG, WebP and animated GIF uploads up to 8 MiB. Preview uploaded GIFs without flattening. Browser animation depends on favicon support; Android shortcut icons are static and use the first GIF frame.
+- Show the native shortcut action only on Android 8+. Label it as a pinned home-screen shortcut, not as a change to the installed APK launcher icon. iOS launcher icon alternatives must be bundled before release.
+- Scope assignments and metadata by authenticated account ID and sync through the account's preferences snapshot. Keep image binaries in profile-qualified IndexedDB; they remain local to each device and must be uploaded again on another device until authenticated asset storage exists.
+- Keep user icon data out of IoT/device configuration and respect RTL, keyboard focus, both themes, and reduced-motion preferences.

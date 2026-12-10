@@ -24,10 +24,18 @@ import {
 } from "@/lib/sliderStyles";
 import { readSavedDisplayMode } from "./store/slices/createUiSlice";
 import type { WorkspaceDisplayMode } from "./store/types";
+import type {
+  DailyIconAssignment,
+  DailyIconDay,
+  DailyIconKind,
+  DailyIconProfileAssignments,
+} from "./store/dailyIcons";
 
 export type UserProfileGender = "" | "female" | "male" | "non-binary" | "prefer-not-to-say";
 
 export interface UserProfile {
+  /** Stable profile scope; authenticated sessions use the corresponding AuthUser ID. */
+  profileId: string;
   firstName: string;
   lastName: string;
   age: number | null;
@@ -36,6 +44,7 @@ export interface UserProfile {
 }
 
 const DEFAULT_USER_PROFILE: UserProfile = {
+  profileId: "",
   firstName: "",
   lastName: "",
   age: null,
@@ -139,6 +148,17 @@ export interface PreferencesStoreState {
   /** Personal profile is local to this browser and never enters IoT/Cloudflare payloads. */
   userProfile: UserProfile;
   setUserProfile: (profile: UserProfile) => void;
+  ensureUserProfileId: () => string;
+  /** User-scoped icon references; image/GIF binaries stay in profile-qualified IndexedDB. */
+  dailyIconAssignmentsByProfile: Record<string, DailyIconProfileAssignments>;
+  dailyIconsEnabledByProfile: Record<string, boolean>;
+  setDailyIconAssignment: (
+    profileId: string,
+    day: DailyIconDay,
+    kind: DailyIconKind,
+    assignment: DailyIconAssignment | null,
+  ) => void;
+  setDailyIconsEnabled: (profileId: string, enabled: boolean) => void;
   saveTrellisLayout: (input: {
     name: string;
     preset: TrellisLayoutPreset;
@@ -185,11 +205,16 @@ const idlePreferenceStorage = {
  * (layout, appearance, haptics, wake lock, slider style, & custom Trellis workspace snapshots).
  * Kept separate from `useIoTStore` so ESP32 / Cloudflare KV payloads remain 100% pure.
  */
+function createLocalProfileId(): string {
+  const randomId = globalThis.crypto?.randomUUID?.();
+  return "profile-" + (randomId ?? Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10));
+}
+
 export const usePreferencesStore = create<PreferencesStoreState>()(
   devtools(
     subscribeWithSelector(
       persist(
-        (set) => ({
+        (set, get) => ({
           groupsOrder: [],
           segmentOrderByGroup: {},
           groupConfigs: {},
@@ -298,7 +323,52 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
 
           savedTrellisLayouts: [],
           userProfile: DEFAULT_USER_PROFILE,
-          setUserProfile: (userProfile) => set({ userProfile }),
+          setUserProfile: (profile) =>
+            set((state) => ({
+              userProfile: {
+                ...profile,
+                profileId: profile.profileId || state.userProfile.profileId || createLocalProfileId(),
+              },
+            })),
+          ensureUserProfileId: () => {
+            const current = get().userProfile;
+            if (current.profileId) return current.profileId;
+            const profileId = createLocalProfileId();
+            set({ userProfile: { ...current, profileId } });
+            return profileId;
+          },
+          dailyIconAssignmentsByProfile: {},
+          dailyIconsEnabledByProfile: {},
+          setDailyIconAssignment: (profileId, day, kind, assignment) => {
+            if (!profileId) return;
+            set((state) => {
+              const profileAssignments = {
+                ...(state.dailyIconAssignmentsByProfile[profileId] ?? {}),
+              };
+              const dayAssignments = { ...(profileAssignments[day] ?? {}) };
+              if (assignment) dayAssignments[kind] = assignment;
+              else delete dayAssignments[kind];
+
+              if (Object.keys(dayAssignments).length > 0) profileAssignments[day] = dayAssignments;
+              else delete profileAssignments[day];
+
+              return {
+                dailyIconAssignmentsByProfile: {
+                  ...state.dailyIconAssignmentsByProfile,
+                  [profileId]: profileAssignments,
+                },
+              };
+            });
+          },
+          setDailyIconsEnabled: (profileId, enabled) => {
+            if (!profileId) return;
+            set((state) => ({
+              dailyIconsEnabledByProfile: {
+                ...state.dailyIconsEnabledByProfile,
+                [profileId]: enabled,
+              },
+            }));
+          },
           saveTrellisLayout: ({ name, preset, document }) => {
             const trimmed = name.trim() || "چیدمان سفارشی";
 
@@ -330,7 +400,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
         }),
         {
           name: PREFERENCES_STORAGE_KEY,
-          version: 12,
+          version: 13,
           migrate: (persistedState) => {
             // SAFETY: Zustand loads this versioned snapshot from the app-owned preferences key written by this store.
             const persisted = persistedState as Partial<PreferencesStoreState> & {
@@ -374,10 +444,17 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
 
             // SAFETY: Zustand's persist merge overlays this migrated snapshot on the live defaults, preserving fields absent in older versions.
             const rawProfile = persisted.userProfile;
-
-            const userProfile = rawProfile
-              ? { ...DEFAULT_USER_PROFILE, ...rawProfile }
-              : DEFAULT_USER_PROFILE;
+            const userProfile =
+              rawProfile && typeof rawProfile === "object" && !Array.isArray(rawProfile)
+                ? {
+                    ...DEFAULT_USER_PROFILE,
+                    ...(rawProfile as Partial<UserProfile>),
+                    profileId:
+                      typeof (rawProfile as Partial<UserProfile>).profileId === "string"
+                        ? (rawProfile as Partial<UserProfile>).profileId
+                        : "",
+                  }
+                : DEFAULT_USER_PROFILE;
 
             const alwaysOnSensitivity =
               persisted.alwaysOnSensitivity === "quiet" ||
@@ -394,6 +471,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               themePreset,
               themeOverrides,
               userProfile,
+              dailyIconAssignmentsByProfile: persisted.dailyIconAssignmentsByProfile ?? {},
+              dailyIconsEnabledByProfile: persisted.dailyIconsEnabledByProfile ?? {},
               alwaysOnVoiceEnabled: persisted.alwaysOnVoiceEnabled ?? false,
               voskGrammarBiasEnabled: persisted.voskGrammarBiasEnabled ?? true,
               alwaysOnWakeWordEnabled: persisted.alwaysOnWakeWordEnabled ?? false,
@@ -445,6 +524,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             alwaysOnLowBatteryGuardEnabled: state.alwaysOnLowBatteryGuardEnabled,
             savedTrellisLayouts: state.savedTrellisLayouts,
             userProfile: state.userProfile,
+            dailyIconAssignmentsByProfile: state.dailyIconAssignmentsByProfile,
+            dailyIconsEnabledByProfile: state.dailyIconsEnabledByProfile,
           }),
         },
       ),

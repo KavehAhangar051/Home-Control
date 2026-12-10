@@ -12,6 +12,7 @@ import type {
 } from "@/features/iot";
 import type { DashboardFontId } from "@/lib/fonts";
 import type { SliderStylePreference } from "@/lib/sliderStyles";
+import type { DailyIconProfileAssignments } from "@/features/iot/hooks/store/dailyIcons";
 
 export type UserRole = "owner" | "manager" | "member";
 
@@ -174,6 +175,9 @@ export interface UserPreferencesSnapshot {
   wakeLockEnabled: boolean;
   sliderStyle: SliderStylePreference;
   savedTrellisLayouts: SavedTrellisLayout[];
+  /** User-scoped weekday icon selections; uploaded bytes remain in local IndexedDB. */
+  dailyIconAssignments?: DailyIconProfileAssignments;
+  dailyIconsEnabled?: boolean;
 }
 
 export interface AuthActionResult<T = void> {

@@ -41,6 +41,8 @@ function collectCurrentPreferencesSnapshot(user: AuthUser): UserPreferencesSnaps
     wakeLockEnabled: prefs.wakeLockEnabled,
     sliderStyle: prefs.sliderStyle,
     savedTrellisLayouts: [...prefs.savedTrellisLayouts],
+    dailyIconAssignments: { ...(prefs.dailyIconAssignmentsByProfile[user.id] ?? {}) },
+    dailyIconsEnabled: prefs.dailyIconsEnabledByProfile[user.id] !== false,
   };
 }
 
@@ -75,7 +77,16 @@ function applySnapshotToStores(snapshot: UserPreferencesSnapshot, user: AuthUser
     wakeLockEnabled: snapshot.wakeLockEnabled ?? prefs.wakeLockEnabled,
     sliderStyle: snapshot.sliderStyle ?? prefs.sliderStyle,
     savedTrellisLayouts: snapshot.savedTrellisLayouts ?? prefs.savedTrellisLayouts,
+    dailyIconAssignmentsByProfile: {
+      ...prefs.dailyIconAssignmentsByProfile,
+      [user.id]: snapshot.dailyIconAssignments ?? {},
+    },
+    dailyIconsEnabledByProfile: {
+      ...prefs.dailyIconsEnabledByProfile,
+      [user.id]: snapshot.dailyIconsEnabled ?? true,
+    },
     userProfile: {
+      profileId: user.id,
       firstName: user.profile.firstName,
       lastName: user.profile.lastName,
       age: user.profile.age,
@@ -103,6 +114,7 @@ function applySnapshotToStores(snapshot: UserPreferencesSnapshot, user: AuthUser
 function syncActiveProfileToPreferencesStore(user: AuthUser): void {
   usePreferencesStore.setState({
     userProfile: {
+      profileId: user.id,
       firstName: user.profile.firstName,
       lastName: user.profile.lastName,
       age: user.profile.age,
@@ -124,6 +136,13 @@ export function useUserPreferencesSync(): void {
 
   useEffect(() => {
     if (!activeUser) {
+      const previousUserId = hydratedUserIdRef.current;
+      if (previousUserId) {
+        const currentProfile = usePreferencesStore.getState().userProfile;
+        if (currentProfile.profileId === previousUserId) {
+          usePreferencesStore.setState({ userProfile: { ...currentProfile, profileId: "" } });
+        }
+      }
       hydratedUserIdRef.current = null;
 
       if (saveTimerRef.current) {

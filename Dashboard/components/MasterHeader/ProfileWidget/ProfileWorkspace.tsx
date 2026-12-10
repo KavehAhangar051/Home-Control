@@ -134,6 +134,7 @@ export default function ProfileWorkspace() {
 
     try {
       setUserProfile({
+        profileId: profile.profileId,
         firstName,
         lastName,
         age,
