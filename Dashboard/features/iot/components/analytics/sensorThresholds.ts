@@ -86,7 +86,10 @@ export function upsertSensorThreshold(
   return next;
 }
 
-export function getThresholdState(value: number | null, threshold?: SensorThreshold): SensorThresholdState {
+export function getThresholdState(
+  value: number | null,
+  threshold?: SensorThreshold,
+): SensorThresholdState {
   if (value === null || threshold === undefined) return "unset";
 
   if (threshold.min !== null && value < threshold.min) return "below";

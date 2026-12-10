@@ -16,7 +16,15 @@ export function escapeCsvCell(value: string | number): string {
 }
 
 export function createSensorCsv(rows: readonly SensorCsvRow[]): string {
-  const header = ["timestamp_iso", "timestamp_ms", "sensor_id", "sensor_name", "gpio", "value", "unit"];
+  const header = [
+    "timestamp_iso",
+    "timestamp_ms",
+    "sensor_id",
+    "sensor_name",
+    "gpio",
+    "value",
+    "unit",
+  ];
 
   const body = rows.map((row) => [
     new Date(row.at).toISOString(),

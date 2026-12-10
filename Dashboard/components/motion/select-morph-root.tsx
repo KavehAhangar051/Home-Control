@@ -46,6 +46,7 @@ export interface MorphContextValue {
   unregister: (value: string) => void;
 }
 
+/** @public */
 export const MorphContext = createContext<MorphContextValue | null>(null);
 export const RegistrarContext = createContext(false);
 export const ActiveOptionContext = createContext<{

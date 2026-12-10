@@ -73,6 +73,14 @@ This document is the primary technical guide for contributors and coding agents 
 - Gauge presentation settings and condition tones are dashboard-side only. They do not modify LM35 conversion/calibration, ADC resolution or sampling settings, MQTT/WebSocket payloads, Cloudflare device configuration, ESP32 firmware contracts or backend behavior.
 - These are presentation-only changes. Segment state, ADC/PWM calculations, slider commands, MQTT payloads, persistence and ESP32 firmware contracts are unchanged.
 
+## Mobile-first sensor analytics surface (10 December 2026)
+
+- The «تحلیل سنسورها» workspace is rebuilt around one reading-first column for phones (max width `3xl`), not a desktop two-column dashboard: header + connection dot, a horizontal sensor rail whose chips already carry each sensor's current reading, one hero gauge, one range switch, one trend card and one collapsible threshold panel. Desktop simply widens the same column instead of swapping in a different composition.
+- The hero reading is composed from the existing `gauge-ui` primitives in `components/gauge/` (`SensorHeroGauge`), using the sensor's own configured display domain (`gaugeRange`, `gaugeDecimals`) so the analytics gauge and the segment card never disagree. Thresholds are drawn as `GaugeZones`; the interpreted unit and value stay the calibrated dashboard-side readout.
+- The history line moved from a hand-written `<svg>` polyline to a tree-shaken Apache ECharts instance in `components/charts/use-sensor-line-chart.ts` (only `LineChart`, `GridComponent`, `TooltipComponent`, `MarkLineComponent` and the SVG renderer are registered). The chart owns one instance per mount, updates data with a merge `setOption`, sizes through `ResizeObserver`, disposes on unmount, and follows `animationsEnabled` / reduced-motion. Threshold values become `markLine` rules.
+- Architecture rule: sensor charting uses ECharts behind `components/charts/*`, never a second chart library and never a hand-rolled SVG plotting path; gauges stay on `gauge-ui`, never on ECharts.
+- Presentation only. `SensorAnalyticsRecorder`, `sensorAnalytics.ts`, `sensorThresholds.ts`, `sensorCsv.ts`, the local storage keys, sampling interval, MQTT/WebSocket payloads and ESP32 contracts are unchanged; no sample data leaves the browser.
+
 ## Optimistic device command dispatch (6 December 2026)
 
 - Digital, PWM, grouped, and sensor-read actions update Dashboard state immediately. When the user explicitly connects BLE, `LiveDeviceSyncAdapter` prefers encrypted GATT JSON writes for state-setting commands; otherwise the existing Local WebSocket JSON and MQTT binary routes remain active.

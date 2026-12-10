@@ -126,6 +126,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 ## ESP32 protocol, segments and rules
 
 - Segment card presentation and LM35 Gauge (5 December 2026)
+- Mobile-first sensor analytics surface (10 December 2026)
 - Voice command recognition and semantic matching (6 December 2026)
 - 21. ESP32 Analog Output (`analog_output` / LEDC PWM) Support (19 November 2026)
 - 26. ESP32 Analog Input (`analog_input` / ADC1) Support (20 November 2026)
