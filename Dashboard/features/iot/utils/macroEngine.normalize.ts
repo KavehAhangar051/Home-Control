@@ -1,0 +1,267 @@
+import type {
+  Macro,
+  MacroAction,
+  MacroActionCondition,
+  MacroAnalogOutputOperator,
+  MacroConditionParameter,
+  MacroNumericOperator,
+  MacroValueUnit,
+  RuleGuardCondition,
+  SegmentConditionParameter,
+} from "@/features/iot/services/config/types";
+import { MAX_INTERPRETED_ANALOG_VALUE } from "@/features/iot/utils/analogInput";
+import {
+  hasExplicitAnalogTargetValue,
+  MAX_ANALOG_OUTPUT_VALUE,
+} from "@/features/iot/utils/analogOutput";
+import { normalizeExtendedMacroAction } from "@/features/iot/utils/macroActionHelpers";
+import { isJsonNumber, isJsonObject } from "@/lib/json";
+import { isRangeOperator, parseClockTimeMinutes } from "./conditionValidation";
+import {
+  isMacroNumericOperator,
+  isSegmentConditionParameter,
+  VALID_ANALOG_OUTPUT_OPERATORS,
+  VALID_PARAMETERS,
+} from "./macroEngine.conditions";
+
+/**
+ * Normalizes a persisted `MacroActionCondition` from Cloudflare or user drafts.
+ */
+export function normalizeMacroActionCondition(
+  raw?: Partial<MacroActionCondition> | null,
+): MacroActionCondition | undefined {
+  if (!raw) return undefined;
+
+  const parameter: MacroConditionParameter =
+    raw.parameter && VALID_PARAMETERS.has(raw.parameter) ? raw.parameter : "time_range";
+
+  const normalized: MacroActionCondition = {
+    enabled: raw.enabled !== false,
+    parameter,
+    failureMessage: raw.failureMessage?.trim() ?? "",
+  };
+
+  if (parameter === "time_range") {
+    normalized.startTime =
+      parseClockTimeMinutes(raw.startTime) !== null ? raw.startTime!.trim() : "18:00";
+    normalized.endTime =
+      parseClockTimeMinutes(raw.endTime) !== null ? raw.endTime!.trim() : "06:00";
+    normalized.timeMode = raw.timeMode === "outside" ? "outside" : "inside";
+    normalized.timeZone = raw.timeZone?.trim() || "Asia/Tehran";
+
+    if (Array.isArray(raw.days) && raw.days.length > 0) {
+      normalized.days = Array.from(
+        new Set(raw.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)),
+      );
+    }
+
+    return normalized;
+  }
+
+  normalized.sourcePin = String(raw.sourcePin ?? "").trim();
+
+  if (parameter === "digital_input" || parameter === "digital_output") {
+    normalized.expectedState = Boolean(raw.expectedState);
+
+    return normalized;
+  }
+
+  if (parameter === "analog_input") {
+    const op: MacroNumericOperator = isMacroNumericOperator(raw.operator) ? raw.operator : "gt";
+
+    const unit: MacroValueUnit =
+      raw.unit === "raw" || raw.unit === "interpreted" ? raw.unit : "percent";
+
+    const val = isJsonNumber(raw.value) ? Math.max(0, raw.value) : 0;
+
+    const unitMax =
+      unit === "raw"
+        ? MAX_ANALOG_OUTPUT_VALUE
+        : unit === "interpreted"
+          ? MAX_INTERPRETED_ANALOG_VALUE
+          : 100;
+
+    normalized.operator = op;
+    normalized.unit = unit;
+    normalized.value = Math.min(unitMax, val);
+
+    if (isRangeOperator(op)) {
+      const clampedVal = normalized.value;
+
+      const maxVal = isJsonNumber(raw.maxValue)
+        ? Math.max(0, Math.round(raw.maxValue))
+        : clampedVal;
+
+      const clampedMax = Math.min(unitMax, maxVal);
+
+      normalized.value = Math.min(clampedVal, clampedMax);
+      normalized.maxValue = Math.max(clampedVal, clampedMax);
+    }
+
+    return normalized;
+  }
+
+  // analog_output
+  const op: MacroAnalogOutputOperator =
+    raw.operator && VALID_ANALOG_OUTPUT_OPERATORS.has(raw.operator) ? raw.operator : "is_on";
+
+  normalized.operator = op;
+
+  if (op !== "is_on" && op !== "is_off") {
+    const unit: MacroValueUnit = raw.unit === "raw" ? "raw" : "percent";
+
+    const val = isJsonNumber(raw.value) ? Math.max(0, Math.round(raw.value)) : 0;
+
+    normalized.unit = unit;
+    normalized.value =
+      unit === "percent" ? Math.min(100, val) : Math.min(MAX_ANALOG_OUTPUT_VALUE, val);
+
+    if (isRangeOperator(op)) {
+      const clampedVal = normalized.value;
+
+      const maxVal = isJsonNumber(raw.maxValue)
+        ? Math.max(0, Math.round(raw.maxValue))
+        : clampedVal;
+
+      const clampedMax =
+        unit === "percent" ? Math.min(100, maxVal) : Math.min(MAX_ANALOG_OUTPUT_VALUE, maxVal);
+
+      normalized.value = Math.min(clampedVal, clampedMax);
+      normalized.maxValue = Math.max(clampedVal, clampedMax);
+    }
+  }
+
+  return normalized;
+}
+
+/**
+ * Normalizes an ESP32 hardware guard condition (`RuleGuardCondition`) at boundaries.
+ */
+export function normalizeRuleGuardCondition(
+  raw?: Partial<RuleGuardCondition> | null,
+): RuleGuardCondition | undefined {
+  if (!isJsonObject(raw)) return undefined;
+
+  const parameter: MacroConditionParameter =
+    raw.parameter === "time_range"
+      ? "time_range"
+      : isSegmentConditionParameter(raw.parameter)
+        ? raw.parameter
+        : "digital_input";
+
+  const normalized = normalizeMacroActionCondition({
+    enabled: raw.enabled,
+    parameter,
+    sourcePin: raw.sourcePin,
+    expectedState: raw.expectedState,
+    operator: raw.operator,
+    unit: raw.unit,
+    value: raw.value,
+    maxValue: raw.maxValue,
+    startTime: raw.startTime,
+    endTime: raw.endTime,
+    timeMode: raw.timeMode,
+    days: raw.days,
+    timeZone: raw.timeZone,
+    failureMessage: "",
+  });
+
+  if (!normalized) return undefined;
+  const { failureMessage: _ignored, sourcePin, ...rest } = normalized;
+
+  if (normalized.parameter === "time_range") {
+    return { ...rest, parameter: "time_range" };
+  }
+
+  const normalizedParameter: SegmentConditionParameter = isSegmentConditionParameter(
+    normalized.parameter,
+  )
+    ? normalized.parameter
+    : "digital_input";
+
+  return {
+    ...rest,
+    parameter: normalizedParameter,
+    sourcePin: sourcePin ?? "",
+  };
+}
+
+/**
+ * Normalizes a persisted `Macro` at the Cloudflare boundary while keeping legacy
+ * `{ targetPin, actionOn }` actions untouched when no analog value or condition is present.
+ */
+export function normalizeMacroRecord(raw: Macro): Macro {
+  const normalizedActions: MacroAction[] = [];
+
+  if (Array.isArray(raw.actions)) {
+    for (let i = 0; i < raw.actions.length; i++) {
+      const action = raw.actions[i];
+
+      const normalizedExtended = normalizeExtendedMacroAction(
+        action,
+        normalizeMacroActionCondition,
+      );
+
+      if (normalizedExtended) {
+        normalizedActions.push(normalizedExtended);
+        continue;
+      }
+
+      const rawTargetValue = action.targetValue;
+
+      const clampedTargetValue = hasExplicitAnalogTargetValue(rawTargetValue)
+        ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(rawTargetValue)))
+        : undefined;
+
+      const hasConditionsArray = Array.isArray(action.conditions);
+      let normalizedConditions: MacroActionCondition[] | undefined;
+
+      if (hasConditionsArray && action.conditions!.length > 0) {
+        normalizedConditions = [];
+
+        for (let c = 0; c < action.conditions!.length; c++) {
+          const norm = normalizeMacroActionCondition(action.conditions![c]);
+
+          if (norm) normalizedConditions.push(norm);
+        }
+      }
+
+      const normalizedLegacyCondition =
+        !hasConditionsArray && action.condition
+          ? normalizeMacroActionCondition(action.condition)
+          : undefined;
+
+      const nextAction: MacroAction = {
+        targetPin: String(action.targetPin ?? "").trim(),
+        actionOn:
+          clampedTargetValue !== undefined ? clampedTargetValue > 0 : Boolean(action.actionOn),
+      };
+
+      if (clampedTargetValue !== undefined) {
+        nextAction.targetValue = clampedTargetValue;
+      }
+
+      if (normalizedConditions && normalizedConditions.length > 0) {
+        nextAction.conditions = normalizedConditions;
+
+        if (action.conditionLogic === "or" && normalizedConditions.length > 1) {
+          nextAction.conditionLogic = "or";
+        }
+      } else if (normalizedLegacyCondition) {
+        nextAction.condition = normalizedLegacyCondition;
+      }
+
+      normalizedActions.push(nextAction);
+    }
+  }
+
+  const normalizedMacro: Macro = {
+    id: String(raw.id ?? ""),
+    title: String(raw.title ?? "").trim(),
+    actions: normalizedActions,
+  };
+
+  if (raw.icon) normalizedMacro.icon = raw.icon;
+
+  return normalizedMacro;
+}
