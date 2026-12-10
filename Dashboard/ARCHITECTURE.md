@@ -1392,6 +1392,11 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 - These are Dashboard-only presentation/runtime scheduling changes. No hardware state, MQTT/WebSocket payload, persistence, automation, or ESP32 behavior changes. FPS improvement remains unverified until a matched mobile browser/WebView trace is captured.
 
 
+## Mobile Dock panel and bar width parity (10 December 2026)
+
+- The floating contextual panel opened from the Modules and Automations Dock items must keep at least the measured border-box width of the bottom Dock bar. This prevents panel content sizing from making the panel appear narrower or visually off-center relative to the navigation bar on mobile.
+- The width is presentation-only; panel selection, navigation, automation state, persistence, hardware commands, and backend contracts are unchanged.
+
 ## Permission status probe scheduling (6 December 2026)
 
 - Android microphone and notification status are read from one `AndroidRuntimePermissions.checkPermissions()` bridge call per probe instead of two independent native calls.

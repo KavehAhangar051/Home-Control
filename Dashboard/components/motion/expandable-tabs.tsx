@@ -227,6 +227,7 @@ export function ExpandableTabs({
               backfaceVisibility: "hidden",
               contain: "layout style",
               width: barWidth ?? undefined,
+              minWidth: barWidth ?? undefined,
             }}
             className={cn(
               "box-border max-w-[calc(100vw-1.5rem)] rounded-[22px] border border-border-color bg-card-bg-solid px-2.5 pt-2 pb-2.5 shadow-2xl touch-pan-x md:bg-card-bg-solid/95 md:backdrop-blur-xl",
