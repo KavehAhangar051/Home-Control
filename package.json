@@ -1,0 +1,17 @@
+{
+  "name": "home-control-workspace",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "Dashboard"
+  ],
+  "scripts": {
+    "dev": "npm --prefix Dashboard run dev",
+    "build": "npm --prefix Dashboard run build",
+    "start": "npm --prefix Dashboard run start",
+    "lint": "npm --prefix Dashboard run lint"
+  },
+  "dependencies": {
+    "@babel/runtime": "^7.29.17"
+  }
+}

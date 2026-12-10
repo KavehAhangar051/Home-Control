@@ -1,12 +1,12 @@
 {
   "name": "home-control-dashboard",
-  "version": "1.41.2",
+  "version": "1.41.1",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000 -H 0.0.0.0",
     "dev:webpack": "next dev --webpack -p 3000 -H 0.0.0.0",
     "build": "NODE_ENV=production next build --turbopack && node scripts/compress-export.mjs",
-    "start": "next start",
+    "start": "next start -p 3000 -H 0.0.0.0",
     "serve:static": "node scripts/serve-compressed.mjs",
     "analyze": "next analyze --output",
     "lint": "biome lint --max-diagnostics=1000 app components features lib",
