@@ -18,9 +18,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  deployments: write
-  id-token: write
 
 concurrency:
   group: "pages"
@@ -30,6 +27,8 @@ jobs:
   build:
     runs-on: ubuntu-26.04
     timeout-minutes: 20
+    permissions:
+      contents: read
     outputs:
       pages_enabled: ${{ vars.ENABLE_GITHUB_PAGES == 'true' }}
     steps:
@@ -55,10 +54,6 @@ jobs:
           key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
           restore-keys: |
             ${{ runner.os }}-bun-
-      - name: Setup Pages
-        if: vars.ENABLE_GITHUB_PAGES == 'true'
-        uses: actions/configure-pages@v6.0.0
-
       - name: Explain skipped Pages deployment
         if: vars.ENABLE_GITHUB_PAGES != 'true'
         run: |
@@ -118,12 +113,21 @@ jobs:
 
   deploy:
     if: needs.build.outputs.pages_enabled == 'true'
+    permissions:
+      contents: read
+      pages: write
+      deployments: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-26.04
     needs: build
     steps:
+      # This action calls the Pages API. Keep it in the deploy job so API
+      # throttling cannot prevent lint, tests, build, or artifact upload from finishing.
+      - name: Setup Pages
+        uses: actions/configure-pages@v6.0.0
       - name: Retire superseded in-progress Pages deployments
         env:
           GH_TOKEN: ${{ github.token }}

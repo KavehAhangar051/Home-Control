@@ -6,6 +6,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const ota = read("../.github/workflows/ota-release.yml");
 const dashboardRecovery = read("../.github/workflows/publish-ota-draft.yml");
 const nativeRecovery = read("../.github/workflows/recover-native-release.yml");
+const pages = read("../.github/workflows/deploy-pages.yml");
 const agents = read("../AGENTS.md");
 const design = read("../DESIGN.md");
 
@@ -40,6 +41,26 @@ test("Native recovery handles failed tag runs and makes missing package artifact
   assert.match(nativeRecovery, /has no unexpired Home-Control-Dashboard-APK artifact/);
   assert.match(nativeRecovery, /sha256sum --check SHA256SUMS/);
   assert.match(nativeRecovery, /gh attestation verify/);
+});
+
+test("Pages cleanup stays bounded and never retires the current run", () => {
+  assert.match(pages, /deployments\?environment=github-pages&per_page=20/);
+  assert.doesNotMatch(pages, /gh api --paginate[^\n]*deployments/);
+  assert.match(pages, /target_url.*\/actions\/runs\/\$\{RUN_ID\}/);
+  assert.ok(pages.indexOf("name: Setup Pages") > pages.indexOf("name: Upload artifact"));
+  assert.match(pages, /deploy:[\s\S]*?name: Setup Pages[\s\S]*?name: Retire superseded in-progress Pages deployments/);
+  assert.match(pages, /permissions:\n  contents: read\n/);
+  assert.match(pages, /deploy:\n[\s\S]*?permissions:\n      contents: read\n      pages: write\n      deployments: write\n      id-token: write/);
+  assert.doesNotMatch(pages.slice(0, pages.indexOf("jobs:")), /pages: write|deployments: write|id-token: write/);
+});
+
+test("Native recovery checks the triggering run before searching historical runs", () => {
+  assert.match(nativeRecovery, /TRIGGER_RUN_ID: \$\{\{ github\.event\.workflow_run\.id \|\| '' \}\}/);
+  assert.match(nativeRecovery, /actions\/runs\/\$TRIGGER_RUN_ID\/artifacts\?name=Home-Control-Dashboard-APK/);
+  const directLookup = nativeRecovery.indexOf("actions/runs/$TRIGGER_RUN_ID/artifacts");
+  const historicalLookup = nativeRecovery.indexOf("gh run list --workflow .github/workflows/ota-release.yml");
+  assert.ok(directLookup >= 0 && historicalLookup > directLookup);
+  assert.match(nativeRecovery, /gh run list --workflow .github\/workflows\/ota-release\.yml --branch "\$CANDIDATE_TAG" --status completed --limit 30/);
 });
 
 test("AI release policy and Android design both require a persistent signing identity", () => {
