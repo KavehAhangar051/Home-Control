@@ -42,14 +42,17 @@ function openDatabase(): Promise<IDBDatabase> {
 function transactionDone(transaction: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error ?? new Error("ذخیره‌سازی فایل ناموفق بود."));
+    transaction.onerror = () =>
+      reject(transaction.error ?? new Error("ذخیره‌سازی فایل ناموفق بود."));
     transaction.onabort = () => reject(transaction.error ?? new Error("ذخیره‌سازی فایل لغو شد."));
   });
 }
 
 function makeAssetId(): string {
-  return globalThis.crypto?.randomUUID?.() ??
-    `icon-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return (
+    globalThis.crypto?.randomUUID?.() ??
+    `icon-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  );
 }
 
 function getMimeType(file: File): DailyIconAssignment["mimeType"] {

@@ -704,6 +704,8 @@ export function isVoiceStatusQuestion(value: string): boolean {
 /**
  * Returns true when an utterance contains affectionate, emotional, or family/interpersonal
  * address words indicating the speaker is talking to another person rather than the home.
+ *
+ * @public
  */
 export function isHumanAddressedSpeech(value: string): boolean {
   const strict = normalizeStrictVoicePhrase(value);

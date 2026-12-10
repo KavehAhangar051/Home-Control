@@ -68,8 +68,10 @@ export default function DailyIconRuntime() {
   const authenticatedUserId = useAuthStore((state) => state.session?.user.id ?? null);
   const profileId = authenticatedUserId ?? localProfileId;
   const ensureUserProfileId = usePreferencesStore((state) => state.ensureUserProfileId);
-  const enabled = usePreferencesStore((state) =>
-    state.dailyIconsEnabledByProfile[authenticatedUserId ?? state.userProfile.profileId] !== false,
+  const enabled = usePreferencesStore(
+    (state) =>
+      state.dailyIconsEnabledByProfile[authenticatedUserId ?? state.userProfile.profileId] !==
+      false,
   );
   const assignmentsByProfile = usePreferencesStore((state) => state.dailyIconAssignmentsByProfile);
 
@@ -132,9 +134,12 @@ export default function DailyIconRuntime() {
 
         // Update every declared favicon as well so framework-provided 192/512px
         // icons cannot win selection over the user's daily icon.
-        const targets = originalIconLinks.length > 0
-          ? originalIconLinks.map((original) => original.link).filter((iconLink) => iconLink.isConnected)
-          : [link];
+        const targets =
+          originalIconLinks.length > 0
+            ? originalIconLinks
+                .map((original) => original.link)
+                .filter((iconLink) => iconLink.isConnected)
+            : [link];
         for (const iconLink of targets) {
           iconLink.type = assignment.mimeType;
           iconLink.href = nextUrl;

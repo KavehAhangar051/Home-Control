@@ -564,7 +564,9 @@ export default function ColorsSection() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 px-3 rounded-lg border border-border-color bg-card-bg-solid">
           <div>
             <span className="text-xs font-medium text-text-primary">سیاهی حالت شب</span>
-            <p className="text-xs text-text-secondary mt-0.5">با افزایش مقدار، تیرگی همان رنگ بیشتر می‌شود و ته‌رنگش حفظ می‌شود.</p>
+            <p className="text-xs text-text-secondary mt-0.5">
+              با افزایش مقدار، تیرگی همان رنگ بیشتر می‌شود و ته‌رنگش حفظ می‌شود.
+            </p>
           </div>
 
           <div className="flex items-center gap-3 w-full sm:w-64">
@@ -593,7 +595,9 @@ export default function ColorsSection() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 px-3 rounded-lg border border-border-color bg-card-bg-solid">
           <div>
             <span className="text-xs font-medium text-text-primary">سفیدی حالت روز</span>
-            <p className="text-xs text-text-secondary mt-0.5">با افزایش مقدار، روشنایی همان رنگ بیشتر می‌شود و ته‌رنگش حفظ می‌شود.</p>
+            <p className="text-xs text-text-secondary mt-0.5">
+              با افزایش مقدار، روشنایی همان رنگ بیشتر می‌شود و ته‌رنگش حفظ می‌شود.
+            </p>
           </div>
 
           <div className="flex items-center gap-3 w-full sm:w-64">

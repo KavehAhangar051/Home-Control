@@ -9,7 +9,7 @@ export const DAILY_ICON_PRESETS = [
 
 export type DailyIconPresetId = (typeof DAILY_ICON_PRESETS)[number]["id"];
 
-export function getDailyIconPreset(id: string) {
+function getDailyIconPreset(id: string) {
   return DAILY_ICON_PRESETS.find((preset) => preset.id === id);
 }
 
@@ -18,8 +18,7 @@ export function getDailyIconPresetUrl(id: string): string | null {
   if (!preset) return null;
 
   const basePath =
-    typeof window !== "undefined" &&
-    window.location.pathname.startsWith("/Home-Control-Dashboard")
+    typeof window !== "undefined" && window.location.pathname.startsWith("/Home-Control-Dashboard")
       ? "/Home-Control-Dashboard"
       : "";
 

@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { useAlwaysOnVoiceBridge, useIoTStore } from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
+import { useAlwaysOnVoiceBridge } from "@/features/iot/public/AlwaysOnVoiceBridge";
 import { useServiceWorkerRegistration } from "@/lib/hooks/use-pwa";
 import { useScreenWakeLockObserver } from "@/lib/hooks/use-wake-lock";
 import { usePerfObserver } from "@/lib/perfObserver";

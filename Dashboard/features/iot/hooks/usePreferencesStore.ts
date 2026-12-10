@@ -207,7 +207,10 @@ const idlePreferenceStorage = {
  */
 function createLocalProfileId(): string {
   const randomId = globalThis.crypto?.randomUUID?.();
-  return "profile-" + (randomId ?? Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10));
+  return (
+    "profile-" +
+    (randomId ?? Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10))
+  );
 }
 
 export const usePreferencesStore = create<PreferencesStoreState>()(
@@ -327,7 +330,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             set((state) => ({
               userProfile: {
                 ...profile,
-                profileId: profile.profileId || state.userProfile.profileId || createLocalProfileId(),
+                profileId:
+                  profile.profileId || state.userProfile.profileId || createLocalProfileId(),
               },
             })),
           ensureUserProfileId: () => {

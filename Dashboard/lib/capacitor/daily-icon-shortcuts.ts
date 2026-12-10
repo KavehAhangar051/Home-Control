@@ -16,8 +16,9 @@ interface DailyIconShortcutsPlugin {
   pinDailyIconShortcut(options: { profileId: string }): Promise<{ success: boolean }>;
 }
 
-const nativeDailyIconShortcuts =
-  registerPlugin<DailyIconShortcutsPlugin>("PersonalizedIconShortcuts");
+const nativeDailyIconShortcuts = registerPlugin<DailyIconShortcutsPlugin>(
+  "PersonalizedIconShortcuts",
+);
 
 export async function syncDailyIconShortcuts(
   profileId: string,
