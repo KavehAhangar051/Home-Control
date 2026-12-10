@@ -1,8 +1,8 @@
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { X } from "@/components/ui/hugeicons-groups/shell";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AutomationAction, Macro, Segment } from "@/features/iot";
 import { VoiceCommandActionsEditor } from "./VoiceCommandActionsEditor";
 
@@ -33,45 +33,32 @@ export function VoiceCommandEditor({
 }: Props) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2">
+      <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
         <Input
           type="text"
           aria-label="عبارت فرمان صوتی"
           value={newCommandPhrase}
           onChange={(e) => setNewCommandPhrase(e.target.value)}
           placeholder="عبارتی که می‌گویید؛ مثلاً: رقص نور"
-          className="h-11 flex-1 bg-card-bg-solid border-border-color rounded-xl px-4 text-base sm:text-sm text-text-primary focus:border-accent3"
+          className="col-span-2 h-11 min-w-0 w-full rounded-xl border-border-color bg-card-bg-solid px-4 text-base text-text-primary focus:border-accent3 sm:col-span-1 sm:text-sm"
         />
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                onClick={onSave}
-                className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center bg-accent3 text-accent3-foreground rounded-xl hover:bg-accent3-dark transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-card-bg"
-                aria-label="ذخیره فرمان صوتی"
-              >
-                <Check className="size-4" aria-hidden="true" />
-              </button>
-            }
-          />
-          <TooltipContent>ذخیره</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                onClick={onCancel}
-                className="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center border border-border-color text-text-secondary rounded-xl hover:border-text-muted hover:text-text-primary transition-colors bg-card-bg-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-card-bg"
-                aria-label="لغو ویرایش فرمان صوتی"
-              >
-                <X className="size-4" aria-hidden="true" />
-              </button>
-            }
-          />
-          <TooltipContent>انصراف</TooltipContent>
-        </Tooltip>
+        <Button
+          type="button"
+          onClick={onSave}
+          className="min-h-11 min-w-0 w-full gap-2 px-3 text-xs"
+        >
+          <Check className="size-4 shrink-0" aria-hidden="true" />
+          ذخیره فرمان
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          className="min-h-11 min-w-0 w-full gap-2 px-3 text-xs"
+        >
+          <X className="size-4 shrink-0" aria-hidden="true" />
+          لغو
+        </Button>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -88,7 +75,7 @@ export function VoiceCommandEditor({
           onChange={(event) =>
             setMatchingMode(event.target.value === "exact" ? "exact" : "semantic")
           }
-          className="w-full"
+          className="min-h-11 w-full min-w-0"
         >
           <option value="semantic">هوشمند؛ تشخیص عبارت‌های هم‌معنی و مشابه</option>
           <option value="exact">دقیق؛ فقط همان عبارت ثبت‌شده</option>

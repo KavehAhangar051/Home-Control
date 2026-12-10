@@ -24,7 +24,7 @@ export function VoiceTranscriptOverlay({ isListening, voiceTranscript }: Props) 
               : { opacity: 0, y: -6, scale: 0.96, transition: TRANSITION_EXIT_QUICK }
           }
           transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
-          className="overflow-hidden mt-4"
+          className="mt-4 min-w-0 max-w-full overflow-hidden"
         >
           <div className="bg-accent4-transparent border border-accent4 rounded-2xl p-4 flex flex-col items-center justify-center gap-3 relative shadow-lg shadow-accent4/10">
             <div
@@ -44,7 +44,10 @@ export function VoiceTranscriptOverlay({ isListening, voiceTranscript }: Props) 
               />
             </div>
             <div className="z-10 min-h-[2.5rem] flex items-center justify-center">
-              <p className="text-2xl font-bold text-center text-text-primary">
+              <p
+                dir="auto"
+                className="max-w-full break-words text-center text-xl font-bold leading-8 text-text-primary sm:text-2xl"
+              >
                 {voiceTranscript ? `« ${voiceTranscript} »` : "..."}
               </p>
             </div>

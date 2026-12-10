@@ -1,4 +1,6 @@
 import { DeleteButton } from "@/components/ui/delete-button";
+import { Plus } from "@/components/ui/hugeicons-groups/shell";
+import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import type { AutomationAction, Macro, Segment } from "@/features/iot";
 import { isReadOnlyInputSegment } from "@/features/iot";
@@ -59,15 +61,18 @@ export function VoiceCommandActionsEditor({
 
   return (
     <div className="space-y-3 border-t border-border-color pt-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <h4 className="text-sm font-semibold text-text-primary">عملیات‌ها</h4>
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={handleAddAction}
-          className="text-accent3 text-xs font-bold px-2 py-1 bg-accent3-transparent rounded-lg hover:bg-accent3 hover:text-accent3-foreground transition-colors"
+          className="min-h-11 gap-2 px-3 text-xs"
         >
-          + افزودن
-        </button>
+          <Plus className="size-4" aria-hidden="true" />
+          افزودن عملیات
+        </Button>
       </div>
 
       {tempActions.length === 0 && (
@@ -86,7 +91,7 @@ export function VoiceCommandActionsEditor({
         return (
           <div
             key={actionKey}
-            className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-border-color bg-card-bg-solid p-2 sm:flex sm:flex-wrap"
+            className="grid min-w-0 grid-cols-1 items-start gap-2 rounded-xl border border-border-color bg-card-bg-solid p-2 sm:flex sm:flex-wrap sm:items-center"
           >
             <Select
               size="sm"
@@ -99,8 +104,8 @@ export function VoiceCommandActionsEditor({
                   handleUpdateAction(index, { targetPin: controllableSegments[0].pin });
                 }
               }}
-              wrapperClassName="w-auto min-w-[130px]"
-              className="bg-bg-primary"
+              wrapperClassName="w-full min-w-0 sm:w-auto sm:min-w-[130px]"
+              className="min-h-11 w-full min-w-0 bg-bg-primary"
             >
               <option value="pin" disabled={controllableSegments.length === 0}>
                 قطعه
@@ -116,8 +121,8 @@ export function VoiceCommandActionsEditor({
                 aria-label="انتخاب ماکرو"
                 value={action.targetMacro ?? ""}
                 onChange={(e) => handleUpdateAction(index, { targetMacro: e.target.value })}
-                wrapperClassName="min-w-[140px] flex-1"
-                className="bg-bg-primary"
+                wrapperClassName="w-full min-w-0 sm:min-w-[140px] sm:flex-1"
+                className="min-h-11 w-full min-w-0 bg-bg-primary"
               >
                 {macros.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -132,8 +137,8 @@ export function VoiceCommandActionsEditor({
                   aria-label="انتخاب پایه قطعه"
                   value={action.targetPin ?? ""}
                   onChange={(e) => handleUpdateAction(index, { targetPin: e.target.value })}
-                  wrapperClassName="min-w-[150px] flex-1"
-                  className="bg-bg-primary"
+                  wrapperClassName="w-full min-w-0 sm:min-w-[150px] sm:flex-1"
+                  className="min-h-11 w-full min-w-0 bg-bg-primary"
                 >
                   {controllableSegments.map((seg) => (
                     <option key={seg.id} value={seg.pin}>
@@ -146,8 +151,8 @@ export function VoiceCommandActionsEditor({
                   aria-label="وضعیت خروجی عملیات"
                   value={action.actionOn ? "on" : "off"}
                   onChange={(e) => handleUpdateAction(index, { actionOn: e.target.value === "on" })}
-                  wrapperClassName="w-auto min-w-[110px]"
-                  className="bg-bg-primary"
+                  wrapperClassName="w-full min-w-0 sm:w-auto sm:min-w-[110px]"
+                  className="min-h-11 w-full min-w-0 bg-bg-primary sm:w-auto"
                 >
                   <option value="on">روشن شود</option>
                   <option value="off">خاموش شود</option>
@@ -156,7 +161,7 @@ export function VoiceCommandActionsEditor({
             )}
 
             <DeleteButton
-              size="sm"
+              size="default"
               resetAfter={0}
               onConfirm={() => handleRemoveAction(index)}
               label="حذف عملیات"

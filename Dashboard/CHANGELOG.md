@@ -1,8 +1,8 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
-## Dashboard 1.36.0 — Mobile user and permissions management
+## Dashboard 1.37.1 — Mobile voice-command settings polish
 
-- Reworks the mobile Users & Access workspace into a focused roster-to-editor flow with responsive account cards, a clear return path, prominent save action, and touch-sized controls. Audit logs and long identifiers reflow for narrow screens; authorization, account data, and audit contracts remain unchanged. Dashboard-only MINOR release; Native remains 1.10.1.
+- Reflows local speech-model setup, always-on voice controls, and command editing for narrow mobile and Android WebView widths. Long Persian explanations and device/model names wrap inside their controls; key actions remain touch-sized and visible. Speech recognition, stored settings, command matching and hardware behavior are unchanged. Dashboard-only PATCH release; Native remains 1.10.1.
 
 ## Dashboard 1.37.0 — Mobile-first sensor analytics redesign
 
@@ -11,6 +11,10 @@
 - Replaces the hand-written SVG polyline with a tree-shaken Apache ECharts line (`components/charts/use-sensor-line-chart.ts`: line, grid, tooltip, mark-line and SVG renderer only): smooth LTTB-sampled line with an area gradient, axis tooltip with Persian time/value, threshold `markLine` rules, `ResizeObserver` sizing, one instance per mount and full disposal on unmount. Gauge stays on `gauge-ui`; charts are ECharts only.
 - Statistics are one compact divided row under the plot instead of three nested cards, the range switch sits at thumb height, and CSV export / history clearing moved into the trend card footer.
 - Presentation only: recorder, storage keys, sampling interval, MQTT/WebSocket payloads, ESP32 contracts and threshold semantics are unchanged. Dashboard MINOR release (1.37.0); Native unchanged.
+
+## Dashboard 1.36.0 — Mobile user and permissions management
+
+- Reworks the mobile Users & Access workspace into a focused roster-to-editor flow with responsive account cards, a clear return path, prominent save action, and touch-sized controls. Audit logs and long identifiers reflow for narrow screens; authorization, account data, and audit contracts remain unchanged. Dashboard-only MINOR release; Native remains 1.10.1.
 
 ## Dashboard 1.35.4 — BeUI Morph Select across the dashboard
 

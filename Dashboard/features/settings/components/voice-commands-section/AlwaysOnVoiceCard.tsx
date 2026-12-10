@@ -299,7 +299,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
   const activeWakeDisplay = alwaysOnWakeWord.trim() || DEFAULT_WAKE_WORD;
 
   return (
-    <div className="space-y-2.5 border-t border-border-color pt-3.5 text-right">
+    <div className="min-w-0 space-y-3 border-t border-border-color pt-4 text-right">
       <Toggle
         variant="outline"
         pressed={voskGrammarBiasEnabled}
@@ -309,18 +309,18 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
             ? "تقویت دقت و سرعت Vosk با گرامر هوشمند · روشن"
             : "تقویت دقت و سرعت Vosk با گرامر هوشمند · خاموش"
         }
-        className={`switch-toggle h-auto min-h-14 flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-right transition-[background-color,border-color] duration-150 ${
+        className={`switch-toggle h-auto min-h-14 min-w-0 flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-right transition-[background-color,border-color] duration-150 ${
           voskGrammarBiasEnabled
             ? "border-accent3/60 bg-card-bg"
             : "border-border-color bg-card-bg hover:bg-card-hover-bg"
         }`}
       >
         <div className="min-w-0 flex-1 space-y-0.5 text-right">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-text-primary">
+          <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-text-primary">
             <Sparkles className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />
-            تقویت دقت و سرعت Vosk (گرامر هوشمند)
+            <span className="min-w-0 break-words">تقویت دقت و سرعت Vosk (گرامر هوشمند)</span>
           </span>
-          <span className="block text-[11px] leading-5 text-text-muted">
+          <span className="block break-words text-xs leading-5 text-text-muted">
             تمرکز مدل روی نام تجهیزات و فرمان‌های شما؛ حذف کلمات نامربوط با پردازش سریع‌تر
           </span>
         </div>
@@ -344,7 +344,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
             ? "گوش دادن همیشگی در پس‌زمینه و صفحه خاموش · روشن"
             : "گوش دادن همیشگی در پس‌زمینه و صفحه خاموش · خاموش"
         }
-        className={`switch-toggle h-auto min-h-16 flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-right transition-[background-color,border-color] duration-150 ${
+        className={`switch-toggle h-auto min-h-16 min-w-0 flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-right transition-[background-color,border-color] duration-150 ${
           serviceRunning
             ? "border-accent3 bg-card-hover-bg"
             : "border-border-color bg-card-bg hover:bg-card-hover-bg"
@@ -352,14 +352,14 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
       >
         <div className="min-w-0 flex-1 space-y-0.5 text-right">
           <span
-            className={`flex items-center gap-1.5 text-xs font-semibold ${
+            className={`flex min-w-0 items-center gap-1.5 text-xs font-semibold ${
               serviceRunning ? "text-accent3" : "text-text-primary"
             }`}
           >
             <Radio className="size-3.5 shrink-0" aria-hidden="true" />
-            گوش دادن همیشگی (پس‌زمینه و صفحه خاموش)
+            <span className="min-w-0 break-words">گوش دادن همیشگی (پس‌زمینه و صفحه خاموش)</span>
           </span>
-          <span className="block text-[11px] leading-5 text-text-muted">
+          <span className="block break-words text-xs leading-5 text-text-muted">
             {hasActiveModel
               ? formatServiceStatus(serviceRunning, serviceStatus)
               : "برای فعال‌سازی، ابتدا یک مدل محلی Vosk معرفی و انتخاب کنید"}
@@ -383,10 +383,10 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
             <div className="space-y-1.5">
               <label
                 htmlFor="always-on-sensitivity"
-                className="flex items-center gap-1.5 text-xs font-medium text-text-primary"
+                className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-text-primary"
               >
-                <Volume2 className="size-3.5 text-text-secondary" aria-hidden="true" />
-                حساسیت فیلتر سکوت و نویز محیط
+                <Volume2 className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
+                <span className="min-w-0 break-words">حساسیت فیلتر سکوت و نویز محیط</span>
               </label>
               <Select
                 id="always-on-sensitivity"
@@ -408,17 +408,19 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                   ? `کلمه بیدارباش اختیاری (${activeWakeDisplay}) · روشن`
                   : `کلمه بیدارباش اختیاری (${activeWakeDisplay}) · خاموش`
               }
-              className="switch-toggle h-auto min-h-12 flex w-full items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-right"
+              className="switch-toggle h-auto min-h-12 min-w-0 flex w-full items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-right"
             >
               <div className="min-w-0 flex-1 space-y-0.5 text-right">
-                <span className="flex items-center gap-1.5 text-xs font-medium text-text-primary">
+                <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-text-primary">
                   <ShieldCheck
                     className="size-3.5 shrink-0 text-text-secondary"
                     aria-hidden="true"
                   />
-                  کلمه بیدارباش اختیاری («{activeWakeDisplay}»)
+                  <span className="min-w-0 break-words">
+                    کلمه بیدارباش اختیاری («{activeWakeDisplay}»)
+                  </span>
                 </span>
-                <span className="block text-[11px] leading-5 text-text-muted">
+                <span className="block break-words text-xs leading-5 text-text-muted">
                   {alwaysOnWakeWordEnabled
                     ? `روشن · فرمان فقط پس از گفتن «${activeWakeDisplay}» اجرا می‌شود`
                     : "خاموش · اجرای مستقیم فرمان‌ها بدون نیاز به گفتن کلمه بیدارباش"}
@@ -436,10 +438,10 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
 
             {alwaysOnWakeWordEnabled && (
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                   <label
                     htmlFor="always-on-wake-word"
-                    className="block text-[11px] font-medium text-text-secondary"
+                    className="text-xs font-medium text-text-secondary"
                   >
                     عبارت بیدارباش
                   </label>
@@ -447,7 +449,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                     <button
                       type="button"
                       onClick={() => setAlwaysOnWakeWord(DEFAULT_WAKE_WORD)}
-                      className="min-h-8 cursor-pointer px-1.5 text-[11px] font-medium text-accent3 hover:underline"
+                      className="min-h-11 min-w-0 cursor-pointer px-1.5 py-2 text-xs font-medium leading-5 text-accent3 hover:underline"
                     >
                       بازگردانی به «{DEFAULT_WAKE_WORD}»
                     </button>
@@ -479,17 +481,17 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                   ? "محافظ مکالمه عادی خانه · روشن"
                   : "محافظ مکالمه عادی خانه · خاموش"
               }
-              className="switch-toggle h-auto min-h-14 flex w-full items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-right"
+              className="switch-toggle h-auto min-h-14 min-w-0 flex w-full items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-right"
             >
               <div className="min-w-0 flex-1 space-y-0.5 text-right">
-                <span className="flex items-center gap-1.5 text-xs font-medium text-text-primary">
+                <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-text-primary">
                   <MessageSquareOff
                     className="size-3.5 shrink-0 text-text-secondary"
                     aria-hidden="true"
                   />
-                  محافظ مکالمه عادی خانه
+                  <span className="min-w-0 break-words">محافظ مکالمه عادی خانه</span>
                 </span>
-                <span className="block text-[11px] leading-5 text-text-muted">
+                <span className="block break-words text-xs leading-5 text-text-muted">
                   نادیده‌گرفتن جملات احساسی/خطاب به افراد، خاطرات گذشته، جملات شرطی، منفی و پرسشی
                 </span>
               </div>
@@ -512,13 +514,13 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                   ? "صرفه‌جویی خودکار باتری · روشن"
                   : "صرفه‌جویی خودکار باتری · خاموش"
               }
-              className="switch-toggle h-auto min-h-12 flex w-full items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-right"
+              className="switch-toggle h-auto min-h-12 min-w-0 flex w-full items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-right"
             >
               <div className="min-w-0 flex-1 space-y-0.5 text-right">
-                <span className="block text-xs font-medium text-text-primary">
+                <span className="block break-words text-xs font-medium leading-5 text-text-primary">
                   صرفه‌جویی خودکار باتری (توقف زیر ۱۵٪)
                 </span>
-                <span className="block text-[11px] leading-5 text-text-muted">
+                <span className="block break-words text-xs leading-5 text-text-muted">
                   توقف موقت سرویس هنگام شارژ کم یا حالت ذخیره باتری و ادامه خودکار با شارژ مجدد
                 </span>
               </div>
@@ -545,10 +547,10 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                   ? "اعلان تایید با صفحه خاموش · روشن"
                   : "اعلان تایید با صفحه خاموش · خاموش"
               }
-              className="switch-toggle h-auto min-h-12 flex w-full items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-right"
+              className="switch-toggle h-auto min-h-12 min-w-0 flex w-full items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-right"
             >
               <div className="min-w-0 flex-1 text-right">
-                <span className="block text-xs font-medium text-text-primary">
+                <span className="block break-words text-xs font-medium leading-5 text-text-primary">
                   اعلان تایید هنگام اجرای فرمان با صفحه خاموش
                 </span>
               </div>
@@ -566,11 +568,19 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
               <button
                 type="button"
                 onClick={() => void handleRequestBatteryExemption()}
-                className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-right text-xs font-medium text-text-primary transition-colors hover:bg-card-hover-bg"
+                className="flex min-h-11 min-w-0 w-full cursor-pointer items-start justify-start gap-2 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-right text-text-primary transition-colors hover:bg-card-hover-bg"
               >
-                <span className="flex items-center gap-2">
-                  <BatteryCharging className="size-4 shrink-0 text-accent3" aria-hidden="true" />
-                  معافیت از محدودیت باتری اندروید (برای پایداری با صفحه خاموش)
+                <BatteryCharging
+                  className="mt-0.5 size-4 shrink-0 text-accent3"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 flex-1 space-y-0.5">
+                  <span className="block break-words text-xs font-medium leading-5">
+                    معافیت از محدودیت باتری اندروید
+                  </span>
+                  <span className="block break-words text-xs leading-5 text-text-muted">
+                    برای پایداری سرویس هنگام خاموش بودن صفحه
+                  </span>
                 </span>
               </button>
             )}
@@ -579,11 +589,19 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
               <button
                 type="button"
                 onClick={() => void handleOpenOemSettings()}
-                className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-right text-xs font-medium text-text-primary transition-colors hover:bg-card-hover-bg"
+                className="flex min-h-11 min-w-0 w-full cursor-pointer items-start justify-start gap-2 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-right text-text-primary transition-colors hover:bg-card-hover-bg"
               >
-                <span className="flex items-center gap-2">
-                  <Smartphone className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
-                  تنظیمات اجرای پس‌زمینه {manufacturer ? `(${manufacturer})` : "سازنده گوشی"}
+                <Smartphone
+                  className="mt-0.5 size-4 shrink-0 text-text-secondary"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 flex-1 space-y-0.5">
+                  <span className="block min-w-0 break-words text-xs font-medium leading-5">
+                    تنظیمات اجرای پس‌زمینه {manufacturer ? `(${manufacturer})` : "سازنده گوشی"}
+                  </span>
+                  <span className="block break-words text-xs leading-5 text-text-muted">
+                    تنظیم بهینه‌سازی متناسب با برند گوشی
+                  </span>
                 </span>
               </button>
             )}
@@ -593,11 +611,11 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                 type="button"
                 onClick={() => setGuideOpen((prev) => !prev)}
                 aria-expanded={guideOpen}
-                className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2 py-2 text-right text-xs font-medium text-text-secondary transition-colors hover:bg-card-hover-bg hover:text-text-primary"
+                className="flex min-h-11 min-w-0 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2 py-2 text-right text-xs font-medium leading-5 text-text-secondary transition-colors hover:bg-card-hover-bg hover:text-text-primary"
               >
-                <span className="flex items-center gap-1.5">
-                  <HelpCircle className="size-3.5 shrink-0" aria-hidden="true" />
-                  راهنمای سریع کار با هوش مصنوعی صوتی
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <HelpCircle className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 break-words">راهنمای سریع هوش مصنوعی صوتی</span>
                 </span>
                 <ChevronDown
                   className={`size-4 shrink-0 transition-transform duration-150 ${
@@ -608,7 +626,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
               </button>
 
               {guideOpen && (
-                <div className="mt-1.5 space-y-2 rounded-xl bg-card-bg-solid p-3 text-[11px] leading-5 text-text-muted">
+                <div className="mt-1.5 min-w-0 space-y-2 rounded-xl bg-card-bg-solid p-3 text-xs leading-5 text-text-muted">
                   <p>
                     <span className="font-semibold text-text-primary">فیلتر سکوت تطبیقی:</span> تا
                     وقتی صدای گفتار انسان در محیط نباشد، موتور هوش مصنوعی خاموش می‌ماند؛ صدای پنکه،

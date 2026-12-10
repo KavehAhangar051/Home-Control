@@ -69,10 +69,19 @@ export default function VoiceCommandsSection() {
   };
 
   return (
-    <section className="space-y-5 text-right" dir="rtl" aria-labelledby="voice-commands-heading">
+    <section
+      className="min-w-0 space-y-5 text-right"
+      dir="rtl"
+      aria-labelledby="voice-commands-heading"
+    >
       <div className="flex flex-col gap-3 rounded-xl border border-border-color/80 bg-bg-primary/50 p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
         <div className="flex min-w-0 items-center justify-between gap-2 sm:justify-start">
-          <h3 id="voice-commands-heading" className="text-base font-bold leading-6 text-text-primary sm:text-lg">دستورات صوتی</h3>
+          <h3
+            id="voice-commands-heading"
+            className="text-base font-bold leading-6 text-text-primary sm:text-lg"
+          >
+            دستورات صوتی
+          </h3>
           <span className="rounded-md border border-border-color bg-bg-primary px-2 py-1 text-xs font-medium tabular-nums text-text-secondary">
             {(voiceCommands || []).length} ثبت‌شده
           </span>

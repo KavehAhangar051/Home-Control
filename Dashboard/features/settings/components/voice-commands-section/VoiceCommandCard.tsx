@@ -5,13 +5,7 @@ import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-red
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Edit2 } from "@/components/ui/hugeicons-groups/controls";
 import { Mic } from "@/components/ui/hugeicons-groups/shell";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type {
-  AutomationAction,
-  Macro,
-  Segment,
-  VoiceCommand,
-} from "@/features/iot";
+import type { AutomationAction, Macro, Segment, VoiceCommand } from "@/features/iot";
 import { TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
 import { VoiceCommandEditor } from "./VoiceCommandEditor";
 
@@ -67,36 +61,32 @@ export function VoiceCommandViewCard({ cmd, onEditStart, onDelete }: VoiceComman
   return (
     <VoiceCommandCardFrame frameRef={ref} dissolving={dissolving}>
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="size-10 flex items-center justify-center bg-accent3-transparent border border-accent3 rounded-xl text-xl text-accent3">
-            <Mic className="size-5" strokeWidth={2} />
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-accent3 bg-accent3-transparent text-accent3">
+            <Mic className="size-5" strokeWidth={2} aria-hidden="true" />
           </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="break-words text-sm font-semibold leading-6 text-text-primary sm:text-base">&quot;{cmd.phrase}&quot;</span>
-            <span className="text-xs text-text-secondary opacity-80">
+          <div className="min-w-0 space-y-1.5">
+            <span className="block break-words text-sm font-semibold leading-6 text-text-primary sm:text-base">
+              &quot;{cmd.phrase}&quot;
+            </span>
+            <span className="block text-xs leading-5 text-text-secondary">
               {cmd.actions.length} عملیات ·{" "}
               {cmd.matchingMode === "exact" ? "تطبیق دقیق" : "تطبیق هوشمند"}
             </span>
           </div>
         </div>
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border-color/70 pt-2 sm:border-0 sm:pt-0">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  onClick={onEditStart}
-                  className="p-2 bg-card-bg-solid border border-border-color text-text-secondary hover:text-accent3 hover:border-accent3 rounded-xl transition-[border-color,color,scale] duration-150 ease-[var(--ease-out)] active:scale-[0.96] motion-reduce:transition-none"
-                  aria-label={`ویرایش دستور ${cmd.phrase}`}
-                >
-                  <Edit2 className="size-4" strokeWidth={2} />
-                </button>
-              }
-            />
-            <TooltipContent>ویرایش</TooltipContent>
-          </Tooltip>
+        <div className="flex w-full shrink-0 items-center justify-end gap-2 border-t border-border-color/70 pt-2 sm:w-auto sm:border-0 sm:pt-0">
+          <button
+            type="button"
+            onClick={onEditStart}
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg-solid px-3 text-xs font-medium text-text-secondary transition-[border-color,color,scale] duration-150 ease-[var(--ease-out)] hover:border-accent3 hover:text-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.96] motion-reduce:transition-none"
+            aria-label={`ویرایش دستور ${cmd.phrase}`}
+          >
+            <Edit2 className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+            <span>ویرایش</span>
+          </button>
           <DeleteButton
-            size="sm"
+            size="default"
             resetAfter={0}
             onConfirm={handleConfirmDelete}
             label={`حذف دستور ${cmd.phrase}`}

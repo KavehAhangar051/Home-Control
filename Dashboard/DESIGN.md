@@ -60,6 +60,13 @@ All dashboard dropdown selectors use the shared BeUI Morph Select surface in `co
 - Narrow-layout control scale for this surface only (desktop keeps the shared `Button`/`Input`/`Select` sizes): buttons, tabs, icon actions and selects are `40px` high, weekday chips `36px`, icon tiles `32px`, the saved-buttons heading and saved-row titles `13px`. Selects use `13px` type because the trigger is a button, but genuine `input` fields keep `16px` type to prevent iOS focus zoom; never shrink a text input below `16px` for compactness.
 - UI refinements must not change macro records, GPIO/HTTP action payloads, MQTT or ESP32 execution behavior.
 
+## Voice commands and speech setup
+
+- Keep the voice-command settings readable as a single narrow column on phones and Android WebView. The local Vosk model actions, active-engine status, model rows, command editor and supporting copy must shrink and wrap inside their container; long model or manufacturer names must never push controls off-screen.
+- Keep each speech setting's label and explanation in one wrapping text column beside its state control. Background/battery actions use a clear two-line label and explanation, full-width alignment on narrow screens, and touch-sized controls. Stack model-management actions and command-action selectors when the available width cannot support columns.
+- Keep command editing's phrase field first, with visible save and cancel actions. Preserve the existing Persian-first terminology, 16px mobile input text and visible keyboard focus.
+- Preserve Vosk model import, activation and removal; always-on listening, wake word, grammar bias, noise sensitivity, battery/OEM guidance, command records, matching behavior, hardware actions and native contracts. Responsive presentation must not change speech-engine behavior or persisted settings.
+
 ## Navigation and header
 
 - On desktop (`md` and above), navigation uses a vertical rail on the right side of the viewport, consistent with the application's RTL direction, paired with a bottom desktop footer bar.
