@@ -23,7 +23,7 @@ export default function MobileDockMacrosPanel({
   onManageMacros,
 }: MobileDockMacrosPanelProps) {
   return (
-    <div className="flex w-[min(19rem,calc(100vw-3rem))] flex-col gap-1.5 p-0.5" dir="rtl">
+    <div className="flex w-full min-w-0 flex-col gap-1.5 p-0.5" dir="rtl">
       <div className="flex items-center justify-between gap-2 px-1 pb-0.5">
         <span className="text-xs font-semibold leading-5 text-text-secondary">دکمه‌های سفارشی</span>
         <span className="font-mono text-xs tabular-nums text-text-muted">{macros.length} مورد</span>

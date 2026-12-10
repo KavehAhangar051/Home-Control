@@ -122,6 +122,25 @@ export function ExpandableTabs({
   const pillLayoutId = useId();
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const [barWidth, setBarWidth] = useState<number | null>(null);
+
+  useEffect(() => {
+    const bar = barRef.current;
+
+    if (!bar) return;
+
+    const updateBarWidth = () => {
+      const nextWidth = bar.getBoundingClientRect().width;
+      setBarWidth((currentWidth) => (currentWidth === nextWidth ? currentWidth : nextWidth));
+    };
+
+    updateBarWidth();
+    const observer = new ResizeObserver(updateBarWidth);
+    observer.observe(bar);
+
+    return () => observer.disconnect();
+  }, []);
 
   const controlled = value !== undefined;
   const [internal, setInternal] = useState<string | null>(defaultValue);
@@ -192,7 +211,7 @@ export function ExpandableTabs({
           <m.section
             key={active.id}
             id={`${panelId}-panel`}
-            aria-labelledby={`${panelId}-${active.id}-trigger`}
+            aria-labelledby={`${panelId}-panel-heading`}
             drag={reduce ? false : "y"}
             dragDirectionLock
             dragConstraints={{ top: 0, bottom: 110 }}
@@ -207,14 +226,20 @@ export function ExpandableTabs({
               transformOrigin: "bottom center",
               backfaceVisibility: "hidden",
               contain: "layout style",
+              width: barWidth ?? undefined,
             }}
             className={cn(
-              "max-w-[calc(100vw-1.5rem)] rounded-[22px] border border-border-color bg-card-bg-solid px-2.5 pt-2 pb-2.5 shadow-2xl touch-pan-x md:bg-card-bg-solid/95 md:backdrop-blur-xl",
+              "box-border max-w-[calc(100vw-1.5rem)] rounded-[22px] border border-border-color bg-card-bg-solid px-2.5 pt-2 pb-2.5 shadow-2xl touch-pan-x md:bg-card-bg-solid/95 md:backdrop-blur-xl",
               classNames?.panel,
             )}
           >
             <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
-              <span className="text-[11px] font-semibold text-text-secondary">{active.label}</span>
+              <h2
+                id={`${panelId}-panel-heading`}
+                className="min-w-0 text-base font-semibold leading-5 text-text-primary"
+              >
+                {active.label}
+              </h2>
               <div
                 aria-hidden="true"
                 className="h-1 w-8 cursor-grab rounded-full bg-border-color/85 active:cursor-grabbing"
@@ -228,6 +253,7 @@ export function ExpandableTabs({
 
       {/* Bottom Dock Tab Bar — fixed-width buttons prevent horizontal thumb target drift */}
       <div
+        ref={barRef}
         className={cn(
           "relative isolate flex h-14 max-w-[calc(100vw-1.5rem)] items-center justify-between gap-1 rounded-[26px] border border-border-color bg-card-bg-solid px-1.5 py-1.5 shadow-2xl md:bg-card-bg-solid/95 md:backdrop-blur-xl",
           classNames?.bar,

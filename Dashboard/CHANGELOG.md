@@ -1,5 +1,9 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.37.2 — Align mobile dock panels and improve heading hierarchy
+
+- Matches the mobile dock's expandable panels to the rendered navigation bar width, including home, modules, automations and related panels. Makes the panel heading a clear semantic H2 while preserving existing navigation and automation behavior. Dashboard-only PATCH release; Native remains 1.10.1.
+
 ## Dashboard 1.37.1 — Mobile voice-command settings polish
 
 - Reflows local speech-model setup, always-on voice controls, and command editing for narrow mobile and Android WebView widths. Long Persian explanations and device/model names wrap inside their controls; key actions remain touch-sized and visible. Speech recognition, stored settings, command matching and hardware behavior are unchanged. Dashboard-only PATCH release; Native remains 1.10.1.

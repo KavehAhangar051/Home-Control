@@ -105,11 +105,7 @@ function preloadMobileDockMacrosPanel() {
 
 function MobileDockMacrosLoading() {
   return (
-    <div
-      aria-hidden="true"
-      dir="rtl"
-      className="flex min-h-44 w-[min(19rem,calc(100vw-3rem))] flex-col gap-2 p-1"
-    >
+    <div aria-hidden="true" dir="rtl" className="flex min-h-44 w-full min-w-0 flex-col gap-2 p-1">
       <div className="h-5 rounded-lg bg-sidebar-hover/60" />
       <div className="h-11 rounded-xl bg-sidebar-hover/45" />
       <div className="h-11 rounded-xl bg-sidebar-hover/45" />
@@ -377,7 +373,7 @@ function MobileDockNav() {
 
   const homePanelContent = useMemo(
     () => (
-      <div className="flex w-[min(19rem,calc(100vw-3rem))] flex-col gap-3 p-1" dir="rtl">
+      <div className="flex w-full min-w-0 flex-col gap-3 p-1" dir="rtl">
         <div className="space-y-1.5">
           <span className="block px-1 text-xs font-medium text-text-secondary">
             فرم نمایش داشبورد
@@ -501,7 +497,7 @@ function MobileDockNav() {
 
   const modulesPanelContent = useMemo(
     () => (
-      <div className="flex w-[min(17.5rem,calc(100vw-3rem))] flex-col gap-0.5 p-0.5" dir="rtl">
+      <div className="flex w-full min-w-0 flex-col gap-0.5 p-0.5" dir="rtl">
         {visibleModulesTabs.map((tab) => (
           <DockSubRow
             key={tab.id}
@@ -518,7 +514,7 @@ function MobileDockNav() {
 
   const automationsPanelContent = useMemo(
     () => (
-      <div className="flex w-[min(17.5rem,calc(100vw-3rem))] flex-col gap-0.5 p-0.5" dir="rtl">
+      <div className="flex w-full min-w-0 flex-col gap-0.5 p-0.5" dir="rtl">
         {AUTOMATIONS_TABS.map((tab) => (
           <DockSubRow
             key={tab.id}
@@ -557,7 +553,7 @@ function MobileDockNav() {
 
   const settingsPanelContent = useMemo(
     () => (
-      <div className="grid w-[min(21rem,calc(100vw-3rem))] grid-cols-2 gap-1 p-0.5" dir="rtl">
+      <div className="grid w-full min-w-0 grid-cols-2 gap-1 p-0.5" dir="rtl">
         {visibleSettingsTabs.map((tab) => {
           const isActive = activeWorkspaceView === "settings" && activeSettingsTab === tab.id;
           const TabIcon = tab.icon;
