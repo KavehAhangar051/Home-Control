@@ -9,6 +9,7 @@ import Accent4CycleToggle from "./Accent4CycleToggle";
 import AndroidDeviceInfoCard from "./AndroidDeviceInfoCard";
 import AnimationsToggle from "./AnimationsToggle";
 import BackupRestoreSection from "./BackupRestoreSection";
+import SharedPersonalizationsPanel from "./SharedPersonalizationsPanel";
 import CloudflareIntegration from "./CloudflareIntegration";
 import HapticsToggle from "./HapticsToggle";
 import LowDataToggle from "./LowDataToggle";
@@ -65,6 +66,7 @@ function StabilitySectionContent({
           <BackupRestoreSection />
           <CloudflareIntegration isDark={isDark} />
         </div>
+        <SharedPersonalizationsPanel />
       </section>
     </div>
   );

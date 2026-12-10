@@ -681,9 +681,9 @@ describe("Legacy Seams: Automations, Workflows & Voice Sessions", () => {
 
   it("computes deterministic timer rollovers, automation draft validation, and action mutations", () => {
     const fixedNow = new Date(2025, 0, 15, 23, 30, 0);
-    const rolled = computeTimerSchedule(1, 15, fixedNow);
+    const rolled = computeTimerSchedule(1, 15, 0, fixedNow);
     assert.deepEqual(rolled, {
-      time: "00:45",
+      time: "00:45:00",
       days: [new Date(2025, 0, 16, 0, 45, 0).getDay()],
       repeatCount: 1,
     });

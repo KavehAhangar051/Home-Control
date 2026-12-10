@@ -2,11 +2,11 @@
 
 ## Purpose
 
-The Analytics workspace (the «پایش» tab) exposes a panel for publishing and reusing a user's browser-local dashboard appearance and layout. Each preset has a human-readable title and an author name so presets from different users remain distinguishable.
+The Settings workspace exposes the panel under «پایداری و بهینه‌سازی» → «پشتیبان‌گیری و همگام‌سازی», where users can publish and reuse browser-local dashboard appearance and layout presets. Each preset has a human-readable title and an author name so presets from different users remain distinguishable.
 
 ## User flow
 
-1. The publisher opens «تنظیمات محلی اشتراکی», enters a title, and publishes the current appearance/layout snapshot.
+1. The publisher opens Settings → «پایداری و بهینه‌سازی» → «پشتیبان‌گیری و همگام‌سازی», expands «تنظیمات محلی اشتراکی», enters a title, and publishes the current appearance/layout snapshot.
 2. Authenticated users in the same Cloudflare Worker workspace can browse the published titles and author names.
 3. A user explicitly selects «دریافت و اعمال». The full snapshot is fetched only for that selection, validated, and applied to that user's local preferences.
 4. A publisher can delete their own preset. The UI only offers deletion for owned records, and the Worker independently enforces the same ownership check.

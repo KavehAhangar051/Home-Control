@@ -14,7 +14,6 @@ import { cn } from "@/lib/utils";
 import { SensorHeroGauge } from "./SensorHeroGauge";
 import { SensorSwitcher } from "./SensorSwitcher";
 import { SensorThresholdEditor } from "./SensorThresholdEditor";
-import SharedPersonalizationsPanel from "./SharedPersonalizationsPanel";
 import { SensorTrendCard } from "./SensorTrendCard";
 import {
   getSensorFreshness,
@@ -385,7 +384,6 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   if (sensors.length === 0) {
     return (
       <section dir="rtl" className="mx-auto w-full max-w-3xl space-y-4 py-2">
-        <SharedPersonalizationsPanel />
         <Card className="border-dashed border-border-color bg-card-bg">
           <CardContent className="flex flex-col items-center gap-2 px-4 py-10 text-center">
             <span className="flex size-11 items-center justify-center rounded-2xl bg-bg-main text-text-muted">
@@ -428,7 +426,6 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
         </span>
       </header>
 
-      <SharedPersonalizationsPanel />
 
       <SensorSwitcher
         sensors={sensors}
