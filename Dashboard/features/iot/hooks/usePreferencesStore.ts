@@ -18,6 +18,10 @@ import type { TrellisLayoutPreset } from "@/features/iot/components/trellis/trel
 import { cancelIdleStorageWrite, scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
 import { type DashboardFontId, DEFAULT_DASHBOARD_FONT } from "@/lib/fonts";
 import {
+  isNotificationDisplayMode,
+  type NotificationDisplayMode,
+} from "@/lib/notifications/policy";
+import {
   DEFAULT_SLIDER_STYLE,
   resolveSliderStyle,
   type SliderStylePreference,
@@ -98,6 +102,13 @@ export interface PreferencesStoreState {
   darkBlackness: number;
   lightWhiteness: number;
   animationsEnabled: boolean;
+  /**
+   * Browser-local notification visibility. `"all"` shows every in-app toast,
+   * `"important"` keeps warnings, errors and toasts that carry an action, `"none"`
+   * hides the stack entirely. Never synced to ESP32 or Cloudflare.
+   */
+  notificationsMode: NotificationDisplayMode;
+  setNotificationsMode: (mode: NotificationDisplayMode) => void;
   animationToggleEffect: AnimationToggleEffect;
   setAnimationToggleEffect: (effect: AnimationToggleEffect) => void;
   /** Browser-local visibility preference for per-segment settings menus. */
@@ -252,6 +263,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           darkBlackness: 70,
           lightWhiteness: 70,
           animationsEnabled: true,
+          notificationsMode: "all",
+          setNotificationsMode: (notificationsMode) => set({ notificationsMode }),
           animationToggleEffect: "grain",
           setAnimationToggleEffect: (animationToggleEffect) => set({ animationToggleEffect }),
           showSegmentSettingsMenus: true,
@@ -507,6 +520,9 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               alwaysOnLowBatteryGuardEnabled: persisted.alwaysOnLowBatteryGuardEnabled ?? true,
               segmentPersonalizations: persisted.segmentPersonalizations ?? {},
               groupPersonalizations: persisted.groupPersonalizations ?? {},
+              notificationsMode: isNotificationDisplayMode(persisted.notificationsMode)
+                ? persisted.notificationsMode
+                : "all",
             } as PreferencesStoreState;
           },
           storage: createJSONStorage(() => idlePreferenceStorage),
@@ -526,6 +542,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             darkBlackness: state.darkBlackness,
             lightWhiteness: state.lightWhiteness,
             animationsEnabled: state.animationsEnabled,
+            notificationsMode: state.notificationsMode,
             animationToggleEffect: state.animationToggleEffect,
             showSegmentSettingsMenus: state.showSegmentSettingsMenus,
             segmentPersonalizations: state.segmentPersonalizations,

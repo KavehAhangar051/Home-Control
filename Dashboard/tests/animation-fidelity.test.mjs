@@ -5,7 +5,11 @@ import {
   buildWireParticleTrack,
   sampleWireParticleTrackInto,
 } from "../features/iot/components/canvas/wireParticleGeometry.ts";
-import { resolveEffectivePerformanceTier } from "../lib/performanceTier.ts";
+import {
+  canDegradeVisualFidelity,
+  resolveAdaptivePerformanceTier,
+  resolveEffectivePerformanceTier,
+} from "../lib/performanceTier.ts";
 
 const readSource = (path) => fs.readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -15,9 +19,41 @@ describe("animation fidelity policy", () => {
     assert.equal(resolveEffectivePerformanceTier({ animationsEnabled: false }), "lite");
   });
 
+  it("cannot step down to the lite design through measured cadence", () => {
+    // The user's rule: with animations enabled the UI/UX never loses quality for
+    // performance. Any threshold-driven downgrade would violate it, so the adaptive
+    // selector is preference-only and the guard function agrees.
+    for (const droppedFrameRatio of [0, 0.05, 0.2, 0.9]) {
+      assert.equal(
+        resolveAdaptivePerformanceTier({
+          animationsEnabled: true,
+          droppedFrameRatio,
+          sampleCount: 240,
+          previousTier: "full",
+        }),
+        "full",
+        `ratio ${droppedFrameRatio}`,
+      );
+    }
+
+    assert.equal(
+      resolveAdaptivePerformanceTier({
+        animationsEnabled: false,
+        droppedFrameRatio: 0,
+        sampleCount: 240,
+        previousTier: "full",
+      }),
+      "lite",
+    );
+
+    assert.equal(canDegradeVisualFidelity({ animationsEnabled: true }), false);
+    assert.equal(canDegradeVisualFidelity({ animationsEnabled: false }), true);
+  });
+
   it("does not adapt visual fidelity from frame rate, device class or battery state", () => {
     const tierSource = readSource("lib/performanceTier.ts");
     const motionSource = readSource("components/MotionProvider.tsx");
+    const observerSource = readSource("lib/hooks/use-performance-tier.ts");
 
     for (const forbidden of [
       "hardwareConcurrency",
@@ -25,11 +61,15 @@ describe("animation fidelity policy", () => {
       "getBattery",
       "saveData",
       "prefers-reduced-motion",
-      "frameBudget",
       "refreshRateHz",
     ]) {
-      assert.equal(tierSource.includes(forbidden), false, forbidden);
+      assert.equal(tierSource.includes(forbidden), false, `${forbidden} in performanceTier.ts`);
     }
+
+    // The observer may measure cadence for diagnostics, but it must not feed those
+    // numbers into the tier decision.
+    assert.doesNotMatch(observerSource, /droppedFrameRatio:\s*snapshot/);
+    assert.match(observerSource, /droppedFrameRatio: null/);
 
     assert.match(motionSource, /reducedMotion=\{animationsEnabled \? "never" : "always"\}/);
   });

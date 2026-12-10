@@ -143,45 +143,32 @@ describe("resolveAdaptivePerformanceTier", () => {
     );
   });
 
-  it("ignores cadence samples until the warm-up window is populated", () => {
+  it("never trades visual quality for frame rate while animations are enabled", () => {
+    // Full-quality rendering is a product guarantee for animation-enabled sessions: a
+    // device that drops most of its frames keeps the complete design, not a stripped one.
+    for (const droppedFrameRatio of [0, 0.09, 0.5, 1]) {
+      for (const previousTier of ["full", "lite"]) {
+        assert.equal(
+          resolveAdaptivePerformanceTier({
+            animationsEnabled: true,
+            droppedFrameRatio,
+            sampleCount: 180,
+            previousTier,
+          }),
+          "full",
+          `ratio ${droppedFrameRatio} from ${previousTier} must stay full`,
+        );
+      }
+    }
+  });
+
+  it("ignores cadence samples before the warm-up window is populated", () => {
     assert.equal(
       resolveAdaptivePerformanceTier({
         animationsEnabled: true,
         droppedFrameRatio: 0.5,
         sampleCount: 12,
         previousTier: "full",
-      }),
-      "full",
-    );
-  });
-
-  it("demotes quickly on sustained dropped frames and promotes only after a clean window", () => {
-    assert.equal(
-      resolveAdaptivePerformanceTier({
-        animationsEnabled: true,
-        droppedFrameRatio: 0.09,
-        sampleCount: 180,
-        previousTier: "full",
-      }),
-      "lite",
-    );
-
-    assert.equal(
-      resolveAdaptivePerformanceTier({
-        animationsEnabled: true,
-        droppedFrameRatio: 0.05,
-        sampleCount: 180,
-        previousTier: "lite",
-      }),
-      "lite",
-    );
-
-    assert.equal(
-      resolveAdaptivePerformanceTier({
-        animationsEnabled: true,
-        droppedFrameRatio: 0.01,
-        sampleCount: 180,
-        previousTier: "lite",
       }),
       "full",
     );

@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { ToastProvider, useToast } from "./toast";
 
 function StoreToastBridge() {
@@ -28,6 +29,7 @@ function StoreToastBridge() {
 
 export function GlobalToastProvider({ children }: { children: ReactNode }) {
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
+  const notificationsMode = usePreferencesStore((state) => state.notificationsMode);
 
   return (
     <ToastProvider
@@ -36,6 +38,9 @@ export function GlobalToastProvider({ children }: { children: ReactNode }) {
       inset={20}
       max={3}
       reducedMotion={!animationsEnabled}
+      // Applied here, not at the ~40 call sites: one preference silences every
+      // notification the dashboard can raise.
+      notificationsMode={notificationsMode}
     >
       <StoreToastBridge />
       {children}

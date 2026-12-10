@@ -1,5 +1,13 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.38.10 — Silence notifications, size them for phones, protect animation quality
+
+- Adds a notification control in Settings → Stability → «عملکرد و تجربه کاربری». Its card switch mutes the stack outright, and a three-way pill chooses «همه» / «فقط مهم» / «هیچ‌کدام». The choice is browser-local (`notificationsMode`, persisted with the other preferences) and is applied once inside the toast runtime, so it covers every notification source — store toasts, Cloudflare sync, MQTT, voice feedback — without touching their ~40 call sites. Muting clears what is already on screen and stops queuing new toasts; «فقط مهم» keeps warnings, errors and any toast that carries an action.
+- Keeps accessibility truthful while muted: hidden routine notifications no longer reach `aria-live`, but errors and action-bearing notifications are still announced, so turning visuals off cannot hide a failure from a screen reader.
+- Shrinks the notification card on phones, which was the oversized element in the app: title 14px → 13px on a single 2-line clamp, message 12px → 11px with a 1-line clamp, padding and gaps tightened, close button 36px → 32px, and the stacked-card overlap 42px → 30px. The desktop card keeps its current metrics.
+- Enforces the rule that animation quality is never traded for frame rate: `resolveAdaptivePerformanceTier` now returns the full design whenever animations are enabled, on every device, and only the explicit "animations off" preference selects the lite tier. The frame-budget sampler still records cadence for diagnostics but can no longer change what is rendered; `tests/animation-fidelity.test.mjs` and `tests/frame-budget.test.mjs` assert that a 100%-dropped-frame session keeps the full tier.
+- Adds `lib/notifications/policy.ts` with `tests/notification-policy.test.mjs` (7 cases) so visibility, announcement and persisted-value rules are testable without a DOM. Dashboard MINOR series continues as 1.38.10; Native remains 1.10.2.
+
 ## Dashboard 1.38.9 — Normalize condition search once per filter pass
 
 - Normalizes the Persian search query once when it changes instead of repeating the same Unicode normalization for every input segment. Segment filtering and results are unchanged. Dashboard-only PATCH; Native remains 1.10.2.

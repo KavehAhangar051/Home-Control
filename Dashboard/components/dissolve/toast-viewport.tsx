@@ -77,7 +77,38 @@ const TOAST_STACK_STYLES = `
   }
 
   .hc-toast-stack > [data-toast-stack-item]:not(:last-child) {
-    margin-block-end: -42px;
+    margin-block-end: -30px;
+  }
+
+  /*
+   * Phones get a single-line notification: one 14px line, a 16px icon and a 32px
+   * close target. The desktop card keeps its message row and 36px close button,
+   * which is what made the mobile sheet feel oversized.
+   */
+  .hc-toast-stack [data-toast-card] [data-toast-title] {
+    font-size: 13px;
+    line-height: 1.15rem;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  .hc-toast-stack [data-toast-card] [data-toast-message] {
+    font-size: 11px;
+    line-height: 1rem;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+  }
+
+  .hc-toast-stack [data-toast-card] [data-toast-close] {
+    width: 2rem;
+    min-width: 2rem;
+    height: 2rem;
+    min-height: 2rem;
   }
 
   .hc-toast-stack > [data-toast-stack-item][data-toast-stack-depth="1"] [data-toast-card] {
@@ -212,7 +243,9 @@ export default function ToastStackViewport({
                         role="group"
                         aria-label={`اعلان: ${toast.title}`}
                         className={cn(
-                          "!grid !grid-cols-[1rem_minmax(0,1fr)_auto] !items-start !gap-x-3 !gap-y-1 !rounded-xl !px-3.5 !py-3 !pe-3.5 text-right",
+                          "!grid !grid-cols-[1rem_minmax(0,1fr)_auto] !items-start !gap-x-2.5 !gap-y-0.5 !rounded-xl",
+                          "!px-3 !py-2 !pe-2.5 sm:!gap-x-3 sm:!gap-y-1 sm:!px-3.5 sm:!py-3 sm:!pe-3.5",
+                          "text-right",
                           presentation.alertVariant === "default" &&
                             "border-border-color [&>svg]:text-text-secondary",
                           cardClassName,
@@ -222,11 +255,17 @@ export default function ToastStackViewport({
                           className="col-start-1 row-start-1 mt-0.5 size-4 shrink-0"
                           aria-hidden="true"
                         />
-                        <AlertTitle className="!col-start-2 !row-start-1 !min-h-0 !line-clamp-none min-w-0 break-words text-sm font-medium leading-5 text-text-primary">
+                        <AlertTitle
+                          data-toast-title
+                          className="!col-start-2 !row-start-1 !min-h-0 !line-clamp-none min-w-0 break-words text-sm font-medium leading-5 text-text-primary"
+                        >
                           {toast.title}
                         </AlertTitle>
                         {toast.message ? (
-                          <AlertDescription className="!col-start-2 !row-start-2 min-w-0 break-words whitespace-normal text-xs leading-5 text-text-secondary">
+                          <AlertDescription
+                            data-toast-message
+                            className="!col-start-2 !row-start-2 min-w-0 break-words whitespace-normal text-xs leading-5 text-text-secondary"
+                          >
                             {toast.message}
                           </AlertDescription>
                         ) : null}
@@ -250,7 +289,8 @@ export default function ToastStackViewport({
                             variant="ghost"
                             size="icon-xs"
                             aria-label="بستن اعلان"
-                            className="size-9 min-h-9 min-w-9 text-text-secondary hover:text-text-primary"
+                            data-toast-close
+                            className="size-9 min-h-9 min-w-9 text-text-secondary hover:text-text-primary sm:size-9"
                             onClick={() => onHide(toast.id)}
                           >
                             <X className="size-3.5" aria-hidden="true" />

@@ -81,13 +81,14 @@ const INTERACTION_SAMPLE_BURST_MS = 4500;
 const INTERACTION_EXTEND_THROTTLE_MS = 500;
 
 /**
- * Synchronizes the explicit animation preference to `html[data-perf-tier]` before paint,
- * then samples real frame deltas in bounded startup and interaction bursts so a device that
- * cannot hold its native cadence is stepped down to the lite tier automatically while an idle
- * dashboard incurs zero continuous `requestAnimationFrame` wakeups.
+ * Synchronizes the explicit animation preference to `html[data-perf-tier]` before paint and,
+ * while animations are enabled, samples real frame deltas in bounded startup and interaction
+ * bursts for diagnostics.
  *
- * Sampling pauses immediately whenever the dashboard is hidden, so a backgrounded tab never
- * contributes throttled frame deltas to the measurement.
+ * The measurements never change the rendered tier: an enabled animation preference always
+ * keeps the full visual design, on every device. Only turning animations off selects `"lite"`.
+ * Sampling pauses whenever the dashboard is hidden, so a backgrounded tab never contributes
+ * throttled deltas.
  */
 export function usePerformanceTierObserver(params: { animationsEnabled: boolean }): void {
   const { animationsEnabled } = params;
@@ -113,14 +114,18 @@ export function usePerformanceTierObserver(params: { animationsEnabled: boolean 
     let lastInteractionAt = 0;
     let running = false;
 
+    /**
+     * Cadence is measured for diagnostics only. The tier stays `"full"` for as long
+     * as animations are enabled: quality is never traded for frame rate.
+     */
     const evaluateTier = () => {
-      const snapshot = tracker.getSnapshot();
+      tracker.getSnapshot();
 
       setSharedPerformanceTier(
         resolveAdaptivePerformanceTier({
           animationsEnabled: true,
-          droppedFrameRatio: snapshot.sampleCount > 0 ? snapshot.droppedFrameRatio : null,
-          sampleCount: snapshot.sampleCount,
+          droppedFrameRatio: null,
+          sampleCount: 0,
           previousTier: currentTier,
         }),
       );

@@ -14,6 +14,11 @@ import {
   useState,
 } from "react";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
+import {
+  isNotificationVisible,
+  type NotificationDisplayMode,
+  shouldAnnounceHiddenNotification,
+} from "@/lib/notifications/policy";
 import type { DissolvePreset } from "./engine";
 import type { ToastAnnouncement, ToastEntry } from "./toast-viewport";
 
@@ -53,6 +58,8 @@ export type ToastProps = {
   top?: number;
   max?: number;
   reducedMotion?: boolean;
+  /** Global visibility policy; `"none"` silences the stack without touching callers. */
+  notificationsMode?: NotificationDisplayMode;
   disableGrain?: boolean;
   cardClassName?: string;
 };
@@ -96,6 +103,7 @@ export function ToastProvider({
   top,
   max = 3,
   reducedMotion = false,
+  notificationsMode = "all",
 }: ToastProviderProps) {
   const [toasts, setToasts] = useState<ToastEntry[]>([]);
   const [hasActivatedViewport, setHasActivatedViewport] = useState(false);
@@ -104,6 +112,24 @@ export function ToastProvider({
     polite: null,
     assertive: null,
   });
+
+  // Read through a ref inside `show` so a preference change never re-creates the
+  // controller (every consumer of `useToast()` would otherwise re-render).
+  const notificationsModeRef = useRef(notificationsMode);
+
+  useEffect(() => {
+    notificationsModeRef.current = notificationsMode;
+
+    // Turning notifications off hides what is already on screen; a queued toast
+    // would otherwise reappear on the next render.
+    if (notificationsMode === "none") {
+      setToasts([]);
+
+      for (const timer of timersRef.current.values()) clearTimeout(timer.handle);
+      timersRef.current.clear();
+      lastToastRef.current = null;
+    }
+  }, [notificationsMode]);
 
   const nextIdRef = useRef(1);
   const announcementIdRef = useRef(0);
@@ -198,8 +224,26 @@ export function ToastProvider({
       const options = normalizeToastOptions(input);
 
       const tone = options.tone ?? "default";
+      const hasAction = Boolean(options.action);
+      const mode = notificationsModeRef.current;
       const signature = [tone, options.title.trim(), options.message?.trim() ?? ""].join("\u0000");
       const now = Date.now();
+
+      if (!isNotificationVisible({ mode, tone, hasAction })) {
+        // Keep accessibility honest: only urgent notifications still speak.
+        if (shouldAnnounceHiddenNotification({ tone, hasAction })) {
+          const announcement = [options.title, options.message].filter(Boolean).join("، ");
+          const announcementId = ++announcementIdRef.current;
+
+          setAnnouncements({
+            polite: null,
+            assertive: { id: announcementId, text: announcement },
+          });
+        }
+
+        return 0;
+      }
+
       const previous = lastToastRef.current;
 
       if (previous?.signature === signature && now - previous.createdAt < 1000) {

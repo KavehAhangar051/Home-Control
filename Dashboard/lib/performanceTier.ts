@@ -1,60 +1,54 @@
 /**
- * Resolves the visual performance tier from the dashboard's explicit animation preference
- * and from the measured frame-budget cadence delivered by `FrameBudgetTracker`.
+ * Visual fidelity tier for the dashboard.
  *
- * - The explicit "animations off" preference always forces `"lite"`. Users who turned
- *   effects off never see them re-enabled by a smooth frame window.
- * - When animations are enabled, the tier is driven by dropped-frame ratio with an
- *   asymmetric threshold (fast demote, slow promote) so it never oscillates on a
- *   single bad frame.
+ * Product rule: **quality is never traded for frame rate while the user has
+ * animations enabled**. Turning animations on means "show me the full dashboard";
+ * the tier therefore depends only on that explicit preference and on nothing the
+ * browser measures. `"lite"` exists for users who asked for reduced motion, not as
+ * an automatic downgrade.
+ *
+ * The measured-cadence machinery below is retained as diagnostics: the frame-budget
+ * tracker still records dropped frames, it just cannot change what is rendered. An
+ * adaptive selector that can silently degrade the UI is exactly the regression this
+ * module is written to prevent.
  */
 export type PerformanceTier = "full" | "lite";
 
 export interface AdaptiveTierInput {
   animationsEnabled: boolean;
-  /** Dropped frames divided by sample count. `null` when no samples have been recorded. */
+  /** Dropped frames divided by sample count. Recorded for diagnostics only. */
   droppedFrameRatio: number | null;
-  /** How many frame samples the ratio was computed from. Below the warm-up size the ratio is ignored. */
+  /** How many frame samples the ratio was computed from. Recorded for diagnostics only. */
   sampleCount: number;
-  /** The previously applied tier, used for hysteresis. */
+  /** The previously applied tier. Retained for signature compatibility. */
   previousTier: PerformanceTier;
 }
 
-/** Minimum samples before the measured ratio is allowed to change the tier. */
-const PERFORMANCE_TIER_WARMUP_SAMPLES = 60;
-
-/** Ratio above which a `"full"` session is demoted to `"lite"`. */
-const PERFORMANCE_TIER_DEMOTE_RATIO = 0.08;
-
-/** Ratio below which a `"lite"` session is allowed back to `"full"`. */
-const PERFORMANCE_TIER_PROMOTE_RATIO = 0.02;
-
 /**
- * Pure selector used by both the runtime observer and unit tests. Isolates the
- * hysteresis rules from `useSyncExternalStore` wiring so they can be asserted
- * without any DOM.
+ * Pure selector used by the runtime observer and by unit tests.
+ *
+ * Deliberately ignores `droppedFrameRatio`, `sampleCount` and `previousTier`: a slow
+ * device keeps the full visual design and loses frames instead of losing quality.
  */
 export function resolveAdaptivePerformanceTier(input: AdaptiveTierInput): PerformanceTier {
-  if (!input.animationsEnabled) return "lite";
-
-  if (input.droppedFrameRatio === null || input.sampleCount < PERFORMANCE_TIER_WARMUP_SAMPLES) {
-    return input.previousTier;
-  }
-
-  if (input.previousTier === "full") {
-    return input.droppedFrameRatio >= PERFORMANCE_TIER_DEMOTE_RATIO ? "lite" : "full";
-  }
-
-  return input.droppedFrameRatio <= PERFORMANCE_TIER_PROMOTE_RATIO ? "full" : "lite";
+  return input.animationsEnabled ? "full" : "lite";
 }
 
 /**
- * Preference-only selector retained for callers that do not yet have cadence data
- * (initial paint, SSR, tests) and for the boot script that writes `data-perf-tier`
- * before React hydrates.
+ * Preference-only selector, used for the initial paint and by the boot script that
+ * writes `data-perf-tier` before React hydrates.
  */
 export function resolveEffectivePerformanceTier(params: {
   animationsEnabled: boolean;
 }): PerformanceTier {
   return params.animationsEnabled ? "full" : "lite";
+}
+
+/**
+ * Reports whether a tier downgrade is permitted. Every remaining `lite` rule in the
+ * dashboard (backdrop blur, particle density, filter fills) must be reachable only
+ * through an explicit user preference, so this guard documents and enforces that.
+ */
+export function canDegradeVisualFidelity(params: { animationsEnabled: boolean }): boolean {
+  return !params.animationsEnabled;
 }
