@@ -58,9 +58,9 @@ export function VoiceCommandActionsEditor({
   };
 
   return (
-    <div className="space-y-2 border-t border-border-color pt-3">
-      <div className="flex items-center justify-between">
-        <h4 className="text-sm font-semibold text-text-secondary">عملیات‌ها</h4>
+    <div className="space-y-3 border-t border-border-color pt-3">
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold text-text-primary">عملیات‌ها</h4>
         <button
           type="button"
           onClick={handleAddAction}
@@ -86,7 +86,7 @@ export function VoiceCommandActionsEditor({
         return (
           <div
             key={actionKey}
-            className="flex flex-wrap items-center gap-2 bg-card-bg-solid border border-border-color p-2 rounded-xl"
+            className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-border-color bg-card-bg-solid p-2 sm:flex sm:flex-wrap"
           >
             <Select
               size="sm"

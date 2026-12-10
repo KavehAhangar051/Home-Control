@@ -32,8 +32,8 @@ export function VoiceCommandEditor({
   macros,
 }: Props) {
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2">
         <Input
           type="text"
           aria-label="عبارت فرمان صوتی"

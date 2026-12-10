@@ -43,7 +43,7 @@ function VoiceCommandCardFrame({
             }
       }
       transition={reduceMotion || dissolving ? { duration: 0 } : TRANSITION_ENTER_STANDARD}
-      className="bg-card-bg-solid border border-border-color p-4 rounded-2xl shadow-sm flex flex-col gap-3"
+      className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border-color bg-card-bg-solid p-3 shadow-sm sm:p-4"
     >
       {children}
     </m.div>
@@ -66,20 +66,20 @@ export function VoiceCommandViewCard({ cmd, onEditStart, onDelete }: VoiceComman
 
   return (
     <VoiceCommandCardFrame frameRef={ref} dissolving={dissolving}>
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="size-10 flex items-center justify-center bg-accent3-transparent border border-accent3 rounded-xl text-xl text-accent3">
             <Mic className="size-5" strokeWidth={2} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className="font-bold text-text-primary">&quot;{cmd.phrase}&quot;</span>
+            <span className="break-words text-sm font-semibold leading-6 text-text-primary sm:text-base">&quot;{cmd.phrase}&quot;</span>
             <span className="text-xs text-text-secondary opacity-80">
               {cmd.actions.length} عملیات ·{" "}
               {cmd.matchingMode === "exact" ? "تطبیق دقیق" : "تطبیق هوشمند"}
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border-color/70 pt-2 sm:border-0 sm:pt-0">
           <Tooltip>
             <TooltipTrigger
               render={

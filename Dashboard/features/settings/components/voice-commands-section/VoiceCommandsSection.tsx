@@ -69,15 +69,18 @@ export default function VoiceCommandsSection() {
   };
 
   return (
-    <div className="space-y-4 text-right">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-xs font-medium tabular-nums text-text-muted">
-          {(voiceCommands || []).length} فرمان ثبت‌شده
-        </span>
+    <section className="space-y-5 text-right" dir="rtl" aria-labelledby="voice-commands-heading">
+      <div className="flex flex-col gap-3 rounded-xl border border-border-color/80 bg-bg-primary/50 p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+        <div className="flex min-w-0 items-center justify-between gap-2 sm:justify-start">
+          <h3 id="voice-commands-heading" className="text-base font-bold leading-6 text-text-primary sm:text-lg">دستورات صوتی</h3>
+          <span className="rounded-md border border-border-color bg-bg-primary px-2 py-1 text-xs font-medium tabular-nums text-text-secondary">
+            {(voiceCommands || []).length} ثبت‌شده
+          </span>
+        </div>
         <button
           type="button"
           onClick={handleAddCommand}
-          className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-accent3 px-4 py-2 text-xs font-semibold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset"
+          className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent3 px-4 py-2 text-sm font-semibold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset sm:w-auto"
         >
           <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
           <span>دستور جدید</span>
@@ -137,6 +140,6 @@ export default function VoiceCommandsSection() {
           )}
         </AnimatePresence>
       </div>
-    </div>
+    </section>
   );
 }
