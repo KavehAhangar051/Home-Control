@@ -86,6 +86,7 @@ export interface CloudflareInitSyncOptions {
   hydrateCache?: boolean;
   preserveCurrentStateOnFailure?: boolean;
   requestTimeoutMs?: number;
+  silent?: boolean;
 }
 
 /**
@@ -100,6 +101,7 @@ export async function executeCloudflareInitSync(
   const hydrateCache = options?.hydrateCache ?? true;
   const preserveCurrentStateOnFailure = options?.preserveCurrentStateOnFailure ?? false;
   const firstAttemptTimeoutMs = options?.requestTimeoutMs ?? 3000;
+  const silent = options?.silent ?? false;
 
   const sleep =
     deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -167,11 +169,14 @@ export async function executeCloudflareInitSync(
 
   while (!deps.isBypassed() && attemptCount < maxAttempts) {
     attemptCount++;
-    deps.onSyncStatus(
-      !hasAppliedCache && !preserveCurrentStateOnFailure,
-      Math.min(25 + attemptCount * 35, 95),
-      `در حال دریافت تنظیمات از سرور ابری (تلاش ${attemptCount} از ${maxAttempts})...`,
-    );
+
+    if (!silent) {
+      deps.onSyncStatus(
+        !hasAppliedCache && !preserveCurrentStateOnFailure,
+        Math.min(25 + attemptCount * 35, 95),
+        `در حال دریافت تنظیمات از سرور ابری (تلاش ${attemptCount} از ${maxAttempts})...`,
+      );
+    }
 
     try {
       const timeoutMs = attemptCount === 1 ? firstAttemptTimeoutMs : 1800;
@@ -200,16 +205,18 @@ export async function executeCloudflareInitSync(
           deps.onBumpRemoteEpoch();
         }
 
-        deps.onSyncStatus(
-          false,
-          100,
-          cachePersisted === null
-            ? "تنظیمات از سرور دریافت شد."
-            : cachePersisted
-              ? "تنظیمات از سرور دریافت شد و حافظه محلی همگام شد."
-              : "تنظیمات از سرور دریافت شد؛ ذخیره در حافظه محلی ناموفق بود.",
-        );
-        deps.onRemoteConfigApplied?.(cachePersisted);
+        if (!silent) {
+          deps.onSyncStatus(
+            false,
+            100,
+            cachePersisted === null
+              ? "تنظیمات از سرور دریافت شد."
+              : cachePersisted
+                ? "تنظیمات از سرور دریافت شد و حافظه محلی همگام شد."
+                : "تنظیمات از سرور دریافت شد؛ ذخیره در حافظه محلی ناموفق بود.",
+          );
+          deps.onRemoteConfigApplied?.(cachePersisted);
+        }
 
         if (!hasAppliedCache) {
           deps.onReady();
@@ -239,11 +246,13 @@ export async function executeCloudflareInitSync(
     }
 
     if (attemptCount < maxAttempts) {
-      deps.onSyncStatus(
-        !hasAppliedCache,
-        Math.min(25 + attemptCount * 35, 95),
-        "دریافت تنظیمات ناموفق بود؛ تلاش مجدد...",
-      );
+      if (!silent) {
+        deps.onSyncStatus(
+          !hasAppliedCache,
+          Math.min(25 + attemptCount * 35, 95),
+          "دریافت تنظیمات ناموفق بود؛ تلاش مجدد...",
+        );
+      }
       await sleep(250);
     }
   }
@@ -253,7 +262,9 @@ export async function executeCloudflareInitSync(
   }
 
   if (preserveCurrentStateOnFailure) {
-    deps.onSyncStatus(false, 0, "دریافت تنظیمات از سرور انجام نشد؛ نسخه فعلی حفظ شد.");
+    if (!silent) {
+      deps.onSyncStatus(false, 0, "دریافت تنظیمات از سرور انجام نشد؛ نسخه فعلی حفظ شد.");
+    }
 
     return { kind: "refresh_failed" };
   }

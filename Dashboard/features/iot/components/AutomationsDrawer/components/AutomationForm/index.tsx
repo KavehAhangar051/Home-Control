@@ -123,6 +123,8 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
     setDelayHours,
     delayMinutes,
     setDelayMinutes,
+    delaySeconds,
+    setDelaySeconds,
     city,
     setCity,
     temperatureThreshold,
@@ -178,9 +180,10 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
     if (autoType === "timer") {
       const dHours = Number(delayHours) || 0;
       const dMins = Number(delayMinutes) || 0;
+      const dSecs = Number(delaySeconds) || 0;
 
-      if (dHours === 0 && dMins === 0) {
-        setFormError("مدت تاخیر (ساعت یا دقیقه) را مشخص کنید");
+      if (dHours <= 0 && dMins <= 0 && dSecs <= 0) {
+        setFormError("مدت تاخیر (ساعت، دقیقه یا ثانیه) را مشخص کنید");
 
         return false;
       }
@@ -443,6 +446,8 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                             setDelayHours={setDelayHours}
                             delayMinutes={delayMinutes}
                             setDelayMinutes={setDelayMinutes}
+                            delaySeconds={delaySeconds}
+                            setDelaySeconds={setDelaySeconds}
                           />
                         )}
                         {autoType === "weather" && (

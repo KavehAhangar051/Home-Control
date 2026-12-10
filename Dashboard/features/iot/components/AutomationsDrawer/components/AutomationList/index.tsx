@@ -35,11 +35,20 @@ function AutomationCardItem({
 }) {
   const { ref, dissolving, dissolve } = useDissolve<HTMLDivElement>();
 
+  const isOneShotTimer =
+    !auto.intervalMinutes &&
+    typeof auto.targetTimestamp === "number" &&
+    Number.isFinite(auto.targetTimestamp) &&
+    auto.targetTimestamp > 0 &&
+    auto.repeatCount === 1;
+
   const scheduleTypeLabel = auto.intervalMinutes
     ? "پایش دمایی دوره‌ای"
-    : auto.repeatCount
-      ? `تکرار محدود (${auto.repeatCount} بار)`
-      : "برنامه دوره‌ای";
+    : isOneShotTimer
+      ? "تایمر یک‌بارمصرف"
+      : auto.repeatCount
+        ? `تکرار محدود (${auto.repeatCount} بار)`
+        : "برنامه دوره‌ای";
 
   const activeDaysLabel =
     !auto.intervalMinutes && auto.days && auto.days.length > 0

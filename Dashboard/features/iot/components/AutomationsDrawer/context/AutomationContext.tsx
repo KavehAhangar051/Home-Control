@@ -16,6 +16,7 @@ export interface AutomationState {
   autoType: AutomationFormHookValue["autoType"];
   delayHours: AutomationFormHookValue["delayHours"];
   delayMinutes: AutomationFormHookValue["delayMinutes"];
+  delaySeconds: AutomationFormHookValue["delaySeconds"];
   city: AutomationFormHookValue["city"];
   temperatureThreshold: AutomationFormHookValue["temperatureThreshold"];
   temperatureCondition: AutomationFormHookValue["temperatureCondition"];
@@ -32,6 +33,7 @@ export interface AutomationActions {
   setAutoType: AutomationFormHookValue["setAutoType"];
   setDelayHours: AutomationFormHookValue["setDelayHours"];
   setDelayMinutes: AutomationFormHookValue["setDelayMinutes"];
+  setDelaySeconds: AutomationFormHookValue["setDelaySeconds"];
   setCity: AutomationFormHookValue["setCity"];
   setTemperatureThreshold: AutomationFormHookValue["setTemperatureThreshold"];
   setTemperatureCondition: AutomationFormHookValue["setTemperatureCondition"];
@@ -85,6 +87,7 @@ export function AutomationProvider({ children, formHook: externalHook }: Automat
         autoType: formHook.autoType,
         delayHours: formHook.delayHours,
         delayMinutes: formHook.delayMinutes,
+        delaySeconds: formHook.delaySeconds,
         city: formHook.city,
         temperatureThreshold: formHook.temperatureThreshold,
         temperatureCondition: formHook.temperatureCondition,
@@ -100,6 +103,7 @@ export function AutomationProvider({ children, formHook: externalHook }: Automat
         setAutoType: formHook.setAutoType,
         setDelayHours: formHook.setDelayHours,
         setDelayMinutes: formHook.setDelayMinutes,
+        setDelaySeconds: formHook.setDelaySeconds,
         setCity: formHook.setCity,
         setTemperatureThreshold: formHook.setTemperatureThreshold,
         setTemperatureCondition: formHook.setTemperatureCondition,

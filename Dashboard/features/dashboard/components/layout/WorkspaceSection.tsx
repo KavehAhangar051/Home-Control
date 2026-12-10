@@ -36,6 +36,7 @@ import {
   persistStoreConfigToCloudflare,
   publishDeleteAuxNodeCommand,
   publishDeleteSegmentCommand,
+  REFRESH_CLOUDFLARE_CONFIG_EVENT,
   useBridgeAuthUser,
   useIoTStore,
 } from "@/features/iot";
@@ -612,6 +613,16 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
 const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
   const setActiveAutomationsTab = useIoTStore((state) => state.setActiveAutomationsTab);
+
+  useEffect(() => {
+    if (activeAutomationsTab !== "manage") return;
+
+    window.dispatchEvent(
+      new CustomEvent(REFRESH_CLOUDFLARE_CONFIG_EVENT, {
+        detail: { silent: true },
+      }),
+    );
+  }, [activeAutomationsTab]);
 
   const { visitedTabs: visitedAutomationTabs, markVisited: markAutomationTabVisited } =
     useVisitedTabs<AutomationsTabId>(activeAutomationsTab);

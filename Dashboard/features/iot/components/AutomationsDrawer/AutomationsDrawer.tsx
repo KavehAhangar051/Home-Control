@@ -7,6 +7,7 @@ import { Alert } from "@/components/reui/alert";
 import { Button } from "@/components/ui/button";
 import { Info } from "@/components/ui/hugeicons-groups/controls";
 import { Clock, X } from "@/components/ui/hugeicons-groups/shell";
+import { REFRESH_CLOUDFLARE_CONFIG_EVENT } from "@/features/iot";
 import {
   SPRING_PANEL,
   TRANSITION_BACKDROP_ENTER,
@@ -37,6 +38,12 @@ export default function AutomationsDrawer({
 
   useEffect(() => {
     if (!isOpen) return;
+
+    window.dispatchEvent(
+      new CustomEvent(REFRESH_CLOUDFLARE_CONFIG_EVENT, {
+        detail: { silent: true },
+      }),
+    );
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {

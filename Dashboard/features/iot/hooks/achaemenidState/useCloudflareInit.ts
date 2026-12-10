@@ -38,9 +38,88 @@ export const REFRESH_CLOUDFLARE_CONFIG_EVENT = "home-control:refresh-cloudflare-
 export interface RefreshCloudflareConfigEventDetail {
   resolve?: (success: boolean) => void;
   clearCacheBeforeFetch?: boolean;
+  silent?: boolean;
 }
 
 type RefreshConfigEvent = CustomEvent<RefreshCloudflareConfigEventDetail | null | undefined>;
+
+const TEHRAN_OFFSET_MS = 3.5 * 60 * 60 * 1000;
+const AUTOMATION_POST_FIRE_REFRESH_GRACE_MS = 1500;
+const MAX_SINGLE_TIMER_MS = 24 * 60 * 60 * 1000;
+
+function computeNextFiniteAutomationTrigger(
+  automations: ReturnType<typeof useIoTStore.getState>["automations"],
+  nowMs: number,
+): { id: string; ts: number } | null {
+  let earliest: { id: string; ts: number } | null = null;
+
+  for (const auto of automations) {
+    if (!auto.enabled || typeof auto.repeatCount !== "number" || auto.repeatCount <= 0) {
+      continue;
+    }
+
+    let candidateTs: number | null = null;
+
+    if (
+      typeof auto.targetTimestamp === "number" &&
+      Number.isFinite(auto.targetTimestamp) &&
+      auto.targetTimestamp > 0
+    ) {
+      candidateTs = auto.targetTimestamp;
+    } else if (!auto.intervalMinutes && typeof auto.time === "string" && auto.time.trim()) {
+      const parts = auto.time.trim().split(":").map(Number);
+      const hours = parts[0];
+      const minutes = parts[1];
+      const seconds = Number.isFinite(parts[2]) ? parts[2] : 0;
+
+      if (
+        Number.isInteger(hours) &&
+        Number.isInteger(minutes) &&
+        hours >= 0 &&
+        hours <= 23 &&
+        minutes >= 0 &&
+        minutes <= 59
+      ) {
+        const nowTehranMs = nowMs + TEHRAN_OFFSET_MS;
+        const nowTehran = new Date(nowTehranMs);
+        const days =
+          Array.isArray(auto.days) && auto.days.length > 0 ? auto.days : [nowTehran.getUTCDay()];
+
+        let bestDelay = Number.POSITIVE_INFINITY;
+
+        for (const day of days) {
+          if (!Number.isInteger(day) || day < 0 || day > 6) continue;
+
+          let dayDiff = day - nowTehran.getUTCDay();
+
+          if (dayDiff < 0) dayDiff += 7;
+
+          const candidate = new Date(nowTehranMs);
+          candidate.setUTCDate(candidate.getUTCDate() + dayDiff);
+          candidate.setUTCHours(hours, minutes, Math.min(59, Math.max(0, seconds)), 0);
+
+          if (dayDiff === 0 && candidate.getTime() <= nowTehranMs) {
+            candidate.setUTCDate(candidate.getUTCDate() + 7);
+          }
+
+          const delay = candidate.getTime() - nowTehranMs;
+
+          if (delay < bestDelay) bestDelay = delay;
+        }
+
+        if (Number.isFinite(bestDelay)) {
+          candidateTs = nowMs + bestDelay;
+        }
+      }
+    }
+
+    if (candidateTs !== null && (earliest === null || candidateTs < earliest.ts)) {
+      earliest = { id: auto.id, ts: candidateTs };
+    }
+  }
+
+  return earliest;
+}
 
 function isRefreshConfigEvent(event: Event): event is RefreshConfigEvent {
   if (!(event instanceof CustomEvent)) return false;
@@ -52,6 +131,10 @@ function isRefreshConfigEvent(event: Event): event is RefreshConfigEvent {
   if (typeof detail !== "object") return false;
 
   if ("clearCacheBeforeFetch" in detail && typeof detail.clearCacheBeforeFetch !== "boolean") {
+    return false;
+  }
+
+  if ("silent" in detail && typeof detail.silent !== "boolean") {
     return false;
   }
 
@@ -71,6 +154,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
   const setSegments = useIoTStore((state) => state.setSegments);
   const setCompositeDevices = useIoTStore((state) => state.setCompositeDevices);
   const setSyncStatus = useIoTStore((state) => state.setSyncStatus);
+  const automations = useIoTStore((state) => state.automations);
   const [isFullyReady, setIsFullyReady] = useState(false);
   const [isCheckingCloudConfig, setIsCheckingCloudConfig] = useState(false);
   const [remoteSyncEpoch, setRemoteSyncEpoch] = useState(0);
@@ -84,6 +168,8 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
   const activeBridgeUserId = bridgeUser?.id ?? null;
 
   const bypassedRef = useRef(false);
+  const triggeredAutoRefreshKeysRef = useRef<Set<string>>(new Set());
+  const lastSilentVisibilityRefreshRef = useRef(0);
 
   const handleWorkerUrlChange = useCallback((url: string) => {
     setCloudflareWorkerUrl(url);
@@ -280,6 +366,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       if (!isRefreshConfigEvent(event)) return;
 
       const refreshEvent = event;
+      const isSilent = refreshEvent.detail?.silent === true;
 
       if (!getActiveAuthUserSnapshot()) {
         refreshEvent.detail?.resolve?.(false);
@@ -287,7 +374,15 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
         return;
       }
 
-      resetCloudflareCircuitBreaker();
+      if (isSilent && useIoTStore.getState().unsavedChangesCount > 0) {
+        refreshEvent.detail?.resolve?.(false);
+
+        return;
+      }
+
+      if (!isSilent) {
+        resetCloudflareCircuitBreaker();
+      }
 
       if (refreshEvent.detail?.clearCacheBeforeFetch) {
         clearLocalCache();
@@ -297,6 +392,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
         hydrateCache: false,
         preserveCurrentStateOnFailure: true,
         requestTimeoutMs: 8000,
+        silent: isSilent,
       })
         .then((outcome) => refreshEvent.detail?.resolve?.(outcome.kind === "remote_applied"))
         .catch(() => refreshEvent.detail?.resolve?.(false));
@@ -342,6 +438,65 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       cancelled = true;
     };
   }, [activeBridgeUserId, handleBypassSync, initCloudflareSync]);
+
+  // Keep finite-repeat automations and one-shot timers synchronized with the Worker
+  // after they execute so exhausted entries disappear without a manual reload.
+  useEffect(() => {
+    if (!isFullyReady || !activeBridgeUserId || !isCloudflareEnabled()) return;
+
+    const nowMs = Date.now();
+    const nextTrigger = computeNextFiniteAutomationTrigger(automations, nowMs);
+
+    if (!nextTrigger) return;
+
+    const triggerKey = `${nextTrigger.id}:${nextTrigger.ts}`;
+    const delayMs = nextTrigger.ts - nowMs + AUTOMATION_POST_FIRE_REFRESH_GRACE_MS;
+
+    let timerId: number | undefined;
+
+    const dispatchSilentRefresh = () => {
+      if (
+        !isCloudflareEnabled() ||
+        globalThis.navigator?.onLine === false ||
+        useIoTStore.getState().unsavedChangesCount > 0
+      ) {
+        return;
+      }
+
+      window.dispatchEvent(
+        new CustomEvent<RefreshCloudflareConfigEventDetail>(REFRESH_CLOUDFLARE_CONFIG_EVENT, {
+          detail: { silent: true },
+        }),
+      );
+    };
+
+    if (delayMs <= 0) {
+      if (!triggeredAutoRefreshKeysRef.current.has(triggerKey)) {
+        triggeredAutoRefreshKeysRef.current.add(triggerKey);
+        timerId = window.setTimeout(dispatchSilentRefresh, 250);
+      }
+    } else if (delayMs <= MAX_SINGLE_TIMER_MS) {
+      timerId = window.setTimeout(() => {
+        triggeredAutoRefreshKeysRef.current.add(triggerKey);
+        dispatchSilentRefresh();
+      }, delayMs);
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastSilentVisibilityRefreshRef.current < 2000) return;
+      lastSilentVisibilityRefreshRef.current = now;
+      dispatchSilentRefresh();
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      if (timerId !== undefined) window.clearTimeout(timerId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [activeBridgeUserId, automations, isFullyReady]);
 
   return {
     isFullyReady,

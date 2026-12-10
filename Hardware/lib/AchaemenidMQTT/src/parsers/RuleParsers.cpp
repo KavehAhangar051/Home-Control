@@ -20,7 +20,7 @@ void RuleParsers::handle(const uint8_t* payload, size_t len, IEventDispatcher* d
   }
 }
 
-HOT_PATH IRAM_ATTR void RuleParsers::parseUpdateRule(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
+HOT_PATH void RuleParsers::parseUpdateRule(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (payload == nullptr || dispatcher == nullptr || len < 4) return;
 
   auto evt = uniuno::ruleEventPool().acquireOrHeap();
@@ -39,8 +39,8 @@ HOT_PATH IRAM_ATTR void RuleParsers::parseUpdateRule(const uint8_t* payload, siz
         evt->rule.highActionCount, evt->rule.lowActionCount, evt->rule.active);
 }
 
-HOT_PATH IRAM_ATTR void RuleParsers::parseUpdateAnalogRangeRules(const uint8_t* payload, size_t len,
-                                                                 IEventDispatcher* dispatcher) {
+HOT_PATH void RuleParsers::parseUpdateAnalogRangeRules(const uint8_t* payload, size_t len,
+                                                     IEventDispatcher* dispatcher) {
   if (payload == nullptr || dispatcher == nullptr || len < 3) return;
 
   auto evt = uniuno::ruleEventPool().acquireOrHeap();

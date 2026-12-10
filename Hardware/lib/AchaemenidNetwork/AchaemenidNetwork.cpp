@@ -14,11 +14,11 @@ AchaemenidNetwork::~AchaemenidNetwork() {
   // No dynamic memory to clean up anymore! Zero-Allocation Architecture.
 }
 
-IRAM_ATTR void AchaemenidNetwork::add_access_point(const char* ssid, const char* password) {
+void AchaemenidNetwork::add_access_point(const char* ssid, const char* password) {
   _wifiConnector.add_access_point(ssid, password);
 }
 
-IRAM_ATTR Future<void, void, Error> AchaemenidNetwork::connectAsync() {
+Future<void, void, Error> AchaemenidNetwork::connectAsync() {
   _connected = false;
   INFO("[AchaemenidNetwork] Async connection to added SSIDs...");
 

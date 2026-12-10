@@ -43,6 +43,7 @@ export function ScheduleFields({
           id={timeId}
           value={time}
           onChange={setTime}
+          showSeconds
           className="bg-card-bg"
           aria-label="ساعت اجرا"
         />
@@ -95,17 +96,20 @@ export function TimerFields({
   setDelayHours,
   delayMinutes,
   setDelayMinutes,
+  delaySeconds,
+  setDelaySeconds,
 }: Pick<
   AutomationFormHookValue,
-  "delayHours" | "setDelayHours" | "delayMinutes" | "setDelayMinutes"
+  "delayHours" | "setDelayHours" | "delayMinutes" | "setDelayMinutes" | "delaySeconds" | "setDelaySeconds"
 >) {
   const baseId = useId();
   const hoursId = `${baseId}-hours`;
   const minutesId = `${baseId}-minutes`;
+  const secondsId = `${baseId}-seconds`;
 
   return (
-    <>
-      <div className="col-span-2 md:col-span-1">
+    <div className="col-span-2 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+      <div>
         <Label htmlFor={hoursId} className="block mb-1">
           تاخیر (ساعت)
         </Label>
@@ -119,7 +123,7 @@ export function TimerFields({
           className="bg-card-bg"
         />
       </div>
-      <div className="col-span-2 md:col-span-1">
+      <div>
         <Label htmlFor={minutesId} className="block mb-1">
           تاخیر (دقیقه)
         </Label>
@@ -134,7 +138,22 @@ export function TimerFields({
           className="bg-card-bg"
         />
       </div>
-    </>
+      <div>
+        <Label htmlFor={secondsId} className="block mb-1">
+          تاخیر (ثانیه)
+        </Label>
+        <Input
+          id={secondsId}
+          type="number"
+          min="0"
+          max="59"
+          value={delaySeconds}
+          onChange={(e) => setDelaySeconds(e.target.value === "" ? "" : Number(e.target.value))}
+          placeholder="مثال: 15"
+          className="bg-card-bg"
+        />
+      </div>
+    </div>
   );
 }
 

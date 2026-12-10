@@ -268,6 +268,12 @@ export class MyDurableObject extends DurableObject {
 		});
 	}
 
+	/** Return authoritative automation definitions from Durable Object storage (null when uninitialized). */
+	async getAutomations(): Promise<Automation[] | null> {
+		const stored = await this.ctx.storage.get<Automation[]>("automations");
+		return Array.isArray(stored) ? stored : null;
+	}
+
 	/** Persist changed automation data and reschedule alarms only when automation definitions change. */
 	async updateAutomations(automations: Automation[], macros: Macro[] = []): Promise<void> {
 		const automationsChanged = await this.ctx.storage.transaction(async (transaction) => {
