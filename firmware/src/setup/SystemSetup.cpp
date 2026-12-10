@@ -152,16 +152,16 @@ void setupWebSocket() {
   wsClient->begin(ACHAEMENID_DEFAULT_WS_URL);
 }
 
-void setupBle() {
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
+void setupBle() {
   static uniuno::AchaemenidBLE bleServerInstance;
   bleServer = &bleServerInstance;
   if (!bleServer->begin()) {
     bleServer = nullptr;
     WARNING("[BLE] BLE transport initialization failed; Wi-Fi/WebSocket remains available.");
   }
-#endif
 }
+#endif
 
 void setupRuleEngine() {
   RuleContext ctx = {&mqttClient, appTimer, &executor, &eventBus, &pinManager, &isDashboardOnline};

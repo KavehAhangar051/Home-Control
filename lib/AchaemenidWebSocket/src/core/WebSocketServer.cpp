@@ -14,9 +14,11 @@ void AchaemenidWebSocketServer::setBinaryHandler(BinaryMessageHandler handler) {
   binaryHandler_ = std::move(handler);
 }
 
+#if (defined(ESP32) && ACHAEMENID_ENABLE_BLE) || defined(UNIUNO_NATIVE_TEST)
 bool AchaemenidWebSocketServer::handleExternalMessage(const char* data, String* response) {
   return parser_.parseMessage(data, response);
 }
+#endif
 
 bool AchaemenidWebSocketServer::hasActiveDashboardClients() const {
   if (!_isStarted || clientCount == 0) return false;

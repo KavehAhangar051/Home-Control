@@ -105,7 +105,9 @@ void setup() {
   }
   setupMqtt();
   setupWebSocket();
+#if defined(ESP32) && ACHAEMENID_ENABLE_BLE
   setupBle();
+#endif
   setupRuleEngine();
 
   // Load Network Configuration from NVS
