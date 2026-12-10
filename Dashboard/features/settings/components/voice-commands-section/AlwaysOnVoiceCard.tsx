@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle";
 import { buildVoskGrammarHints, useIoTStore, usePreferencesStore } from "@/features/iot";
+import { getSafeVoiceGroupNames } from "@/components/MasterHeader/VoiceCommandButton/utils";
 import { soundManager } from "@/lib/audio";
 import {
   type AndroidAlwaysOnVoiceSensitivity,
@@ -173,6 +174,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
       conversationGuardEnabled?: boolean;
     }) => {
       const { segments, voiceCommands } = useIoTStore.getState();
+      const safeGroupNames = getSafeVoiceGroupNames(segments, segments);
       const grammarEnabled = overrides?.grammarBiasEnabled ?? voskGrammarBiasEnabled;
 
       const resolvedWake =
@@ -182,7 +184,12 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
       return {
         grammarBiasEnabled: grammarEnabled,
         grammarPhrases: grammarEnabled
-          ? buildVoskGrammarHints({ segments, voiceCommands, wakeWord: resolvedWake })
+          ? buildVoskGrammarHints({
+              segments,
+              groupNames: safeGroupNames,
+              voiceCommands,
+              wakeWord: resolvedWake,
+            })
           : [],
         sensitivity: overrides?.sensitivity ?? alwaysOnSensitivity,
         wakeWordLabel: resolvedWake,

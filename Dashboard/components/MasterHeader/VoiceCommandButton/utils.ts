@@ -352,7 +352,9 @@ export interface VoiceCommandExecutionContext {
     actions?: Array<{ targetPin?: string; actionOn?: boolean; targetMacro?: string }>;
   }>;
   macros?: Array<{ id: string; actions: Array<{ targetPin: string; actionOn: boolean }> }>;
-  segments?: Array<{ pin: string; title: string; type?: string }>;
+  segments?: Array<{ pin: string; title: string; type?: string; group?: string }>;
+  /** Group labels validated against every member and the caller's permissions. */
+  safeGroupNames?: ReadonlyArray<string>;
   handleSetPinState: (
     pin: string,
     state: boolean,
@@ -377,7 +379,7 @@ export interface VoiceCommandExecutionOptions {
 
 export interface VoiceCommandExecutionResult {
   matched: boolean;
-  kind: "custom" | "segment" | "none";
+  kind: "custom" | "segment" | "group" | "none";
   dispatchedCount: number;
   skippedPins: string[];
   /** Stable key for deduplicating repeated Always-On triggers within a cooldown window. */
@@ -387,6 +389,50 @@ export interface VoiceCommandExecutionResult {
 }
 
 type VoiceSegmentItem = NonNullable<VoiceCommandExecutionContext["segments"]>[number];
+
+/**
+ * Returns only groups whose complete membership is present in the authorized segment list
+ * and consists exclusively of writable ESP32 outputs. This makes group dispatch fail closed.
+ */
+export function getSafeVoiceGroupNames(
+  allSegments: ReadonlyArray<VoiceSegmentItem>,
+  authorizedSegments: ReadonlyArray<VoiceSegmentItem>,
+): string[] {
+  const authorizedMembers = new Set(authorizedSegments);
+  const membersByGroup = new Map<string, VoiceSegmentItem[]>();
+
+  for (const segment of allSegments) {
+    const groupName = segment.group?.trim();
+    if (!groupName) continue;
+    const members = membersByGroup.get(groupName);
+    if (members) members.push(segment);
+    else membersByGroup.set(groupName, [segment]);
+  }
+
+  const safeGroups: string[] = [];
+
+  for (const [groupName, members] of membersByGroup) {
+    const seenPins = new Set<string>();
+    const safe =
+      members.length > 0 &&
+      members.every((segment) => {
+        const pin = segment.pin.trim();
+        if (!pin || seenPins.has(pin)) return false;
+        seenPins.add(pin);
+
+        return Boolean(
+          authorizedMembers.has(segment) &&
+            segment.type !== "placeholder" &&
+            !isReadOnlyInputType(segment.type) &&
+            validateEsp32Pin(pin, "output").isValid,
+        );
+      });
+
+    if (safe) safeGroups.push(groupName);
+  }
+
+  return safeGroups;
+}
 
 type CustomVoiceCommandItem = NonNullable<VoiceCommandExecutionContext["voiceCommands"]>[number];
 
@@ -938,6 +984,83 @@ function findConversationalSegmentCandidate(
   return best;
 }
 
+interface ResolvedGroupCandidate {
+  groupName: string;
+  segments: VoiceSegmentItem[];
+  score: number;
+  ambiguous: boolean;
+}
+
+function findBestMatchingOutputGroup(
+  segments: ReadonlyArray<VoiceSegmentItem>,
+  safeGroupNames: ReadonlyArray<string>,
+  requestedName: string,
+  conversationalMode: boolean,
+): ResolvedGroupCandidate | null {
+  const groupSubject = normalizeSemanticVoicePhrase(requestedName).replace(
+    /^(?:گروه|دسته|بخش|همه|تمام|کل)\s+|\s+(?:گروه|دسته|بخش)$/u,
+    "",
+  );
+  const normalizedRequest = normalizePhonetics(groupSubject);
+  if (!normalizedRequest) return null;
+
+  const normalizedRequestedWords = normalizedRequest.split(/\s+/u).filter(Boolean);
+  const normalizedRequestedSet = new Set(normalizedRequestedWords);
+
+  let bestName = "";
+  let bestScore = 0;
+  let secondScore = 0;
+
+  for (const groupName of safeGroupNames) {
+    const normalizedGroup = normalizePhonetics(normalizeSemanticVoicePhrase(groupName));
+    if (!normalizedGroup) continue;
+
+    // Group labels may include a redundant category word, while callers naturally
+    // omit it. Compare words in either direction and score the more specific match.
+    const normalizedGroupWords = normalizedGroup.split(/\s+/u).filter(Boolean);
+    const normalizedGroupSet = new Set(normalizedGroupWords);
+    const requestCoveredByGroup = normalizedRequestedWords.every((word) =>
+      normalizedGroupSet.has(word),
+    );
+    const groupCoveredByRequest = normalizedGroupWords.every((word) =>
+      normalizedRequestedSet.has(word),
+    );
+    const wordCoverageScore = requestCoveredByGroup
+      ? normalizedRequestedWords.length / normalizedGroupWords.length
+      : groupCoveredByRequest
+        ? normalizedGroupWords.length / normalizedRequestedWords.length
+        : 0;
+    const minLength = Math.min(normalizedGroup.length, normalizedRequest.length);
+    const baseThreshold =
+      minLength <= 4 ? SHORT_NAME_SIMILARITY_THRESHOLD : VOICE_SIMILARITY_THRESHOLD;
+    const threshold = conversationalMode ? Math.max(baseThreshold, 0.8) : baseThreshold;
+    const score = Math.max(
+      computeSimilarity(normalizedGroup, normalizedRequest, threshold),
+      wordCoverageScore >= threshold ? wordCoverageScore : 0,
+    );
+
+    if (score > bestScore) {
+      secondScore = bestScore;
+      bestScore = score;
+      bestName = groupName;
+    } else if (score > secondScore) {
+      secondScore = score;
+    }
+  }
+
+  if (!bestName) return null;
+
+  const members = segments.filter((segment) => segment.group?.trim() === bestName);
+  if (members.length === 0) return null;
+
+  return {
+    groupName: bestName,
+    segments: members,
+    score: bestScore,
+    ambiguous: secondScore > 0 && bestScore - secondScore < VOICE_MATCH_AMBIGUITY_MARGIN,
+  };
+}
+
 function stripTrailingPunctuation(trimmed: string): string {
   if (trimmed.length === 0) return "";
   const last = trimmed.charCodeAt(trimmed.length - 1);
@@ -971,9 +1094,18 @@ type ResolvedVoicePlan =
       targetState: boolean;
       score: number;
     }
+  | {
+      kind: "group";
+      cleanTranscript: string;
+      groupName: string;
+      segments: VoiceSegmentItem[];
+      targetState: boolean;
+      score: number;
+    }
   | { kind: "ambiguous_custom"; cleanTranscript: string }
   | { kind: "rejected_strict"; cleanTranscript: string }
   | { kind: "ambiguous_segment"; cleanTranscript: string }
+  | { kind: "ambiguous_group"; cleanTranscript: string }
   | { kind: "ignored"; cleanTranscript: string }
   | { kind: "none"; cleanTranscript: string };
 
@@ -1051,6 +1183,29 @@ function resolveVoiceCommandPlan(
     };
   }
 
+  const intent = extractSegmentIntent(cleanTranscript);
+  if (intent.targetState !== null && intent.segmentName && context.safeGroupNames?.length) {
+    const groupCandidate = findBestMatchingOutputGroup(
+      segments,
+      context.safeGroupNames,
+      intent.segmentName,
+      conversationalMode,
+    );
+
+    if (groupCandidate?.ambiguous) return { kind: "ambiguous_group", cleanTranscript };
+
+    if (groupCandidate) {
+      return {
+        kind: "group",
+        cleanTranscript,
+        groupName: groupCandidate.groupName,
+        segments: groupCandidate.segments,
+        targetState: intent.targetState,
+        score: groupCandidate.score,
+      };
+    }
+  }
+
   return { kind: "none", cleanTranscript };
 }
 
@@ -1085,9 +1240,9 @@ function dispatchResolvedVoicePlan(
     return { matched: false, kind: "none", dispatchedCount: 0, skippedPins: [] };
   }
 
-  if (plan.kind === "ambiguous_segment") {
+  if (plan.kind === "ambiguous_segment" || plan.kind === "ambiguous_group") {
     if (!silentNoMatch) {
-      context.showToast("نام تجهیز با چند خروجی مطابقت دارد؛ نام آن‌ها را متمایز کنید.", "error");
+      context.showToast("نام تجهیز یا گروه با چند خروجی مطابقت دارد؛ نام دقیق‌تری بگویید.", "error");
     }
 
     return { matched: false, kind: "none", dispatchedCount: 0, skippedPins: [] };
@@ -1127,6 +1282,46 @@ function dispatchResolvedVoicePlan(
     }
 
     return { matched: true, kind: "custom", dispatchedCount: 0, skippedPins };
+  }
+
+  if (plan.kind === "group") {
+    const actions = plan.segments.map((segment) => ({
+      targetPin: segment.pin.trim(),
+      actionOn: plan.targetState,
+    }));
+
+    if (
+      actions.length === 0 ||
+      plan.segments.some(
+        (segment) =>
+          !segment.pin.trim() ||
+          segment.type === "placeholder" ||
+          isReadOnlyInputType(segment.type) ||
+          !validateEsp32Pin(segment.pin, "output").isValid,
+      )
+    ) {
+      if (!silentNoMatch) {
+        context.showToast("این گروه خروجی قابل‌کنترل ندارد یا اعضای آن مجاز نیستند.", "error");
+      }
+
+      return { matched: false, kind: "none", dispatchedCount: 0, skippedPins: [] };
+    }
+
+    const dispatchResult = context.handleBatchPinState(actions);
+    finalizeDispatchToast(
+      dispatchResult,
+      `فرمان صوتی اجرا شد: گروه ${plan.groupName} ${plan.targetState ? "روشن شد" : "خاموش شد"}`,
+      context.showToast,
+    );
+
+    return {
+      matched: true,
+      kind: "group",
+      dispatchedCount: actions.length,
+      skippedPins: [],
+      dedupeKey: `group:${normalizeStrictVoicePhrase(plan.groupName)}:${plan.targetState ? "1" : "0"}`,
+      matchedLabel: `گروه ${plan.groupName} ${plan.targetState ? "روشن شد" : "خاموش شد"}`,
+    };
   }
 
   if (plan.kind === "segment") {
@@ -1223,7 +1418,8 @@ export function executeVoiceCommandFromCandidates(
   const conversationalMode = options.mode === "conversational";
   const silentNoMatch = options.silentNoMatch ?? conversationalMode;
 
-  let bestActionable: Extract<ResolvedVoicePlan, { kind: "custom" | "segment" }> | null = null;
+  let bestActionable: Extract<ResolvedVoicePlan, { kind: "custom" | "segment" | "group" }> | null =
+    null;
   let primaryPlan: ResolvedVoicePlan | null = null;
 
   for (let i = 0; i < uniqueCandidates.length; i++) {
@@ -1233,7 +1429,7 @@ export function executeVoiceCommandFromCandidates(
       primaryPlan = plan;
     }
 
-    if (plan.kind === "custom" || plan.kind === "segment") {
+    if (plan.kind === "custom" || plan.kind === "segment" || plan.kind === "group") {
       if (bestActionable === null) {
         bestActionable = plan;
 

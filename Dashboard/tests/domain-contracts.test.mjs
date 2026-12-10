@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   executeVoiceCommand,
   executeVoiceCommandFromCandidates,
+  getSafeVoiceGroupNames,
   getSimilarity,
   matchWakeWord,
   normalizePhonetics,
@@ -188,6 +189,65 @@ describe("Persian Voice Command Engine Contracts", () => {
       { pin: "18", state: false },
     ]);
     assert.equal(toasts.length, 2);
+  });
+
+  it("dispatches natural on/off requests to a group only when every member is authorized output", () => {
+    const allSegments = [
+      { pin: "18", title: "سقف", type: "gpio_toggle", group: "چراغ سالن" },
+      { pin: "19", title: "دیوار", type: "analog_output", group: "چراغ سالن" },
+    ];
+    const actions = [];
+    const safeGroupNames = getSafeVoiceGroupNames(allSegments, allSegments);
+    const context = {
+      voiceCommands: [],
+      macros: [],
+      segments: allSegments,
+      safeGroupNames,
+      handleSetPinState: () => assert.fail("group should dispatch as one batch"),
+      handleBatchPinState: (batch) => actions.push(batch),
+      showToast: () => {},
+    };
+
+    const result = executeVoiceCommand("گروه چراغ سالن را روشن کن", context);
+
+    assert.deepEqual(safeGroupNames, ["چراغ سالن"]);
+    const groupGrammar = buildVoskGrammarHints({
+      segments: allSegments,
+      groupNames: safeGroupNames,
+    });
+    assert.ok(groupGrammar.includes("چراغ سالن روشن"));
+    assert.ok(groupGrammar.includes("چراغ سالن خاموش"));
+    assert.equal(result.kind, "group");
+    assert.equal(result.dispatchedCount, 2);
+    const offResult = executeVoiceCommand("چراغ سالن را خاموش کن", context);
+
+    assert.deepEqual(actions, [
+      [
+        { targetPin: "18", actionOn: true },
+        { targetPin: "19", actionOn: true },
+      ],
+      [
+        { targetPin: "18", actionOn: false },
+        { targetPin: "19", actionOn: false },
+      ],
+    ]);
+    assert.equal(offResult.kind, "group");
+
+    const mixedGroup = [
+      ...allSegments,
+      { pin: "34", title: "ورودی", type: "input", group: "چراغ سالن" },
+    ];
+    const mixedCalls = [];
+    const mixedSafeGroups = getSafeVoiceGroupNames(mixedGroup, allSegments);
+    const mixedResult = executeVoiceCommand("چراغ سالن را خاموش کن", {
+      ...context,
+      safeGroupNames: mixedSafeGroups,
+      handleBatchPinState: (batch) => mixedCalls.push(batch),
+    });
+
+    assert.deepEqual(mixedSafeGroups, []);
+    assert.equal(mixedResult.matched, false);
+    assert.deepEqual(mixedCalls, []);
   });
 
   it("blocks input-only/invalid pins and input/placeholder segments from voice actuation", () => {

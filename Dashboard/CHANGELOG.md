@@ -1,9 +1,12 @@
+## Dashboard 1.41.4 — Add safe offline group voice control
+
+- Adds natural Persian on/off matching for named groups in push-to-talk and Android always-on voice control. Group names enter Vosk's contextual grammar, but the resolver only dispatches a group when every member is a unique, writable output the current user is authorized to control; mixed, inaccessible, invalid, or ambiguous groups fail closed. No operation beyond on/off is introduced. Dashboard-only PATCH; Native remains 1.10.3.
+
 ## Dashboard 1.41.3 — تقسیم ماژولار موتور ماکرو (دکمه‌های سفارشی)
 
 - فایل `features/iot/utils/macroEngine.ts` (۱۱۷۳ خط) به هفت ماژول متمرکز تقسیم شد: تایپ‌ها، برچسب‌های فارسی UI، پریمتیوهای شرط، ارزیابی شرط‌ها، برنامهٔ اجرا، نرمال‌سازی رکورد و اعتبارسنجی پیش‌نویس؛ `macroEngine.ts` اکنون فقط re-export است.
 - رفتار ارزیابی شرط‌ها، dispatch دیجیتال/آنالوگ/HTTP، payload و API عمومی (۲۵ export) کاملاً بدون تغییر باقی ماندند؛ بهبود در خوانایی، سرعت HMR و tree-shaking است.
 - Dashboard PATCH؛ Native بدون تغییر (1.10.3).
-
 ## Dashboard 1.41.1 — میزبانی آنلاین پلی‌لیست بیکلام برای جلوگیری از افزایش حجم برنامه
 
 - فایل‌های صوتی ۱۹ قطعهٔ پلی‌لیست بیکلام از `public/audio/playlist/` به `assets/audio/playlist/` منتقل شدند تا در خروجی استاتیک (`out/`)، بستهٔ OTA و APK اندروید بسته‌بندی نشوند و حجم اپلیکیشن افزایش نیابد.

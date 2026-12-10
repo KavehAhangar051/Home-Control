@@ -17,11 +17,12 @@ import {
   isSegmentVisibleForBridgeUser,
   reportAuthAuditEvent,
 } from "@/lib/authSessionBridge";
-import { executeVoiceCommandFromCandidates } from "./utils";
+import { executeVoiceCommandFromCandidates, getSafeVoiceGroupNames } from "./utils";
 
 interface ContextualPhrasesCacheEntry {
   commandsRef: unknown;
   segmentsRef: unknown;
+  groupsKey: string;
   phrases: string[];
 }
 
@@ -30,11 +31,15 @@ let cachedContextualPhrases: ContextualPhrasesCacheEntry | null = null;
 function getContextualPhrases(
   configuredCommands: ReadonlyArray<{ phrase: string }> | undefined,
   configuredSegments: ReadonlyArray<{ title: string }>,
+  groupNames: ReadonlyArray<string>,
 ): string[] {
+  const groupsKey = groupNames.join("\u001f");
+
   if (
     cachedContextualPhrases &&
     cachedContextualPhrases.commandsRef === configuredCommands &&
-    cachedContextualPhrases.segmentsRef === configuredSegments
+    cachedContextualPhrases.segmentsRef === configuredSegments &&
+    cachedContextualPhrases.groupsKey === groupsKey
   ) {
     return cachedContextualPhrases.phrases;
   }
@@ -67,11 +72,16 @@ function getContextualPhrases(
     addPhraseBigrams(configuredSegments[i].title);
   }
 
+  for (const groupName of groupNames) {
+    addPhraseBigrams(groupName);
+  }
+
   const result = Array.from(phrases).slice(0, 100);
 
   cachedContextualPhrases = {
     commandsRef: configuredCommands,
     segmentsRef: configuredSegments,
+    groupsKey,
     phrases: result,
   };
 
@@ -133,12 +143,18 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
     );
 
     const { voskGrammarBiasEnabled, alwaysOnWakeWord } = usePreferencesStore.getState();
-    const contextualPhrases = getContextualPhrases(configuredCommands, visibleSegments);
+    const initialSafeGroupNames = getSafeVoiceGroupNames(allSegments, visibleSegments);
+    const contextualPhrases = getContextualPhrases(
+      configuredCommands,
+      visibleSegments,
+      initialSafeGroupNames,
+    );
 
     const grammarPhrases = voskGrammarBiasEnabled
       ? buildVoskGrammarHints({
           segments: visibleSegments,
           voiceCommands: configuredCommands,
+          groupNames: initialSafeGroupNames,
           wakeWord: alwaysOnWakeWord,
         })
       : undefined;
@@ -162,6 +178,7 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
         const permittedMacros = macros.filter((m) =>
           canBridgeUserExecuteMacro(latestUser, m, segments, compositeDevices),
         );
+        const safeGroupNames = getSafeVoiceGroupNames(segments, permittedSegments);
 
         const candidates =
           alternatives && alternatives.length > 0
@@ -172,6 +189,7 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
           voiceCommands,
           macros: permittedMacros,
           segments: permittedSegments,
+          safeGroupNames,
           handleSetPinState,
           handleBatchPinState,
           showToast,

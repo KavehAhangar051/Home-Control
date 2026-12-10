@@ -1102,6 +1102,7 @@ function addColloquialGrammarVariants(target: Set<string>, rawPhrase: string): s
 
 export interface VoskGrammarHintInput {
   segments?: ReadonlyArray<{ title: string; type?: string }>;
+  groupNames?: ReadonlyArray<string>;
   voiceCommands?: ReadonlyArray<{ phrase: string }>;
   wakeWord?: string;
   maxEntries?: number;
@@ -1110,6 +1111,7 @@ export interface VoskGrammarHintInput {
 interface VoskGrammarMemoEntry {
   segmentsRef: ReadonlyArray<{ title: string; type?: string }> | undefined;
   segmentsCount: number;
+  groupsKey: string;
   commandsRef: ReadonlyArray<{ phrase: string }> | undefined;
   commandsCount: number;
   wakeWord: string;
@@ -1129,14 +1131,17 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
   const maxEntries = Math.max(32, Math.min(300, input.maxEntries ?? 220));
   const wakeWord = input.wakeWord?.trim() ?? "";
   const segments = input.segments;
+  const groupNames = input.groupNames;
   const voiceCommands = input.voiceCommands;
   const segmentsCount = segments?.length ?? 0;
+  const groupsKey = groupNames?.join("\u001f") ?? "";
   const commandsCount = voiceCommands?.length ?? 0;
 
   if (
     lastVoskGrammarMemo &&
     lastVoskGrammarMemo.segmentsRef === segments &&
     lastVoskGrammarMemo.segmentsCount === segmentsCount &&
+    lastVoskGrammarMemo.groupsKey === groupsKey &&
     lastVoskGrammarMemo.commandsRef === voiceCommands &&
     lastVoskGrammarMemo.commandsCount === commandsCount &&
     lastVoskGrammarMemo.wakeWord === wakeWord &&
@@ -1174,6 +1179,16 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
     }
   }
 
+  if (groupNames) {
+    const uniqueGroupNames = new Set(groupNames);
+
+    for (const groupName of uniqueGroupNames) {
+      const lexiconGroup = addColloquialGrammarVariants(phrases, groupName);
+
+      if (lexiconGroup) controllableSegmentTitles.push(lexiconGroup);
+    }
+  }
+
   for (let i = 0; i < BASE_VOSK_GRAMMAR_WORDS.length; i++) {
     phrases.add(BASE_VOSK_GRAMMAR_WORDS[i]);
   }
@@ -1201,6 +1216,7 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
   lastVoskGrammarMemo = {
     segmentsRef: segments,
     segmentsCount,
+    groupsKey,
     commandsRef: voiceCommands,
     commandsCount,
     wakeWord,

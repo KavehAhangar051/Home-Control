@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import {
   executeVoiceCommandFromCandidates,
+  getSafeVoiceGroupNames,
   matchWakeWord,
 } from "@/components/MasterHeader/VoiceCommandButton/utils";
 import { useDashboardActions } from "@/features/dashboard";
@@ -52,11 +53,13 @@ function buildCurrentAlwaysOnConfig() {
     alwaysOnConversationGuardEnabled,
   } = usePreferencesStore.getState();
 
+  const safeGroupNames = getSafeVoiceGroupNames(segments, permittedSegments);
   const wakeWordLabel = alwaysOnWakeWordEnabled ? alwaysOnWakeWord.trim() : "";
 
   const grammarPhrases = voskGrammarBiasEnabled
     ? buildVoskGrammarHints({
         segments: permittedSegments,
+        groupNames: safeGroupNames,
         voiceCommands: canBridgeUserUseVoice(bridgeUser) ? voiceCommands : [],
         wakeWord: wakeWordLabel,
       })
@@ -178,6 +181,7 @@ export function useAlwaysOnVoiceBridge(): void {
       const permittedMacros = macros.filter((m) =>
         canBridgeUserExecuteMacro(bridgeUser, m, segments, compositeDevices),
       );
+      const safeGroupNames = getSafeVoiceGroupNames(segments, permittedSegments);
       let suppressedByCooldown = false;
 
       const guardedSetPinState = (pin: string, state: boolean) => {
@@ -208,6 +212,7 @@ export function useAlwaysOnVoiceBridge(): void {
           voiceCommands,
           macros: permittedMacros,
           segments: permittedSegments,
+          safeGroupNames,
           handleSetPinState: guardedSetPinState,
           handleBatchPinState: guardedBatchPinState,
           showToast,
