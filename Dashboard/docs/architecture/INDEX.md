@@ -157,6 +157,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 - Group-level segment personalization (8 December 2026)
 - Per-segment appearance propagation across Grid, Canvas, Trellis and Spatial renderers (8 December 2026)
 - Browser-local per-segment personalization (8 December 2026)
+- Shared local personalization presets — titled reusable appearance and layout bundles backed by AuthDurableObject.
 - Mobile auxiliary-board action placement (5 December 2026)
 - Mobile toast stacking (6 December 2026)
 - Browser performance diagnostics accuracy (5 December 2026)

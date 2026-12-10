@@ -25,6 +25,10 @@
 4. **داشبورد شخصی مجزا برای هر کاربر:**
    - پیکربندی سخت‌افزار مشترک خانه/شرکت (گروه‌ها، پین‌ها، سگمنت‌ها، تجهیزات ترکیبی، قوانین و اتوماسیون‌ها) همچنان در `DASH_KV` (`main_config`) و `MyDurableObject` نگه داشته می‌شود.
    - تنظیمات شخصی هر کاربر شامل تم، فونت، حالت نمایش (`grid` / `canvas` / `trellis` / `spatial`)، ترتیب شخصی گروه‌ها و سگمنت‌ها، و شخصی‌سازی کارت‌ها در جدول `user_preferences` به ازای `user_id` ذخیره می‌شوند و با `GET/PUT /me/preferences` همگام‌سازی می‌شوند.
+5. **بسته‌های اشتراکی تنظیمات محلی:**
+   - کاربر می‌تواند زیرمجموعهٔ قابل‌انتقالی از تم، رنگ‌ها، چیدمان گروه‌ها و قطعات، شخصی‌سازی سگمنت‌ها/گروه‌ها و طرح‌های ذخیره‌شدهٔ Trellis را با یک عنوان منتشر کند.
+   - رکوردها در جدول `shared_personalizations` با مالک، عنوان یکتا به‌ازای هر مالک، زمان ایجاد/به‌روزرسانی و JSON محدودشده ذخیره می‌شوند؛ کاربران واردشدهٔ همان محیط فهرست و دریافت دارند، اما فقط مالک می‌تواند رکورد خود را حذف کند.
+   - اطلاعات پروفایل، آیکون‌ها و فایل‌های شخصی، تنظیمات گفتار، وضعیت دستگاه، اتوماسیون‌ها و پیکربندی ESP32/MQTT وارد بسته نمی‌شوند؛ حداکثر بدنه و snapshot برابر ۱۲۸ کیلوبایت است.
 
 ---
 
@@ -117,6 +121,22 @@ CREATE TABLE IF NOT EXISTS user_preferences (
   updated_at INTEGER NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS shared_personalizations (
+  id TEXT PRIMARY KEY,
+  owner_user_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  snapshot_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE,
+  UNIQUE(owner_user_id, title)
+);
+
+CREATE INDEX IF NOT EXISTS idx_shared_personalizations_owner
+  ON shared_personalizations(owner_user_id);
+CREATE INDEX IF NOT EXISTS idx_shared_personalizations_updated
+  ON shared_personalizations(updated_at DESC);
 
 CREATE TABLE IF NOT EXISTS failed_login_attempts (
   username TEXT PRIMARY KEY,
@@ -221,12 +241,19 @@ export interface AuthUser {
 | `PUT /me/profile` | کاربر فعال | `{ firstName, lastName, age, gender, avatarDataUrl }` | `200`: `{ user: AuthUser }` | `400`, `401` |
 | `GET /me/preferences` | کاربر فعال | — | `200`: `{ preferences: UserPreferencesSnapshot \| null }` | `401` |
 | `PUT /me/preferences` | کاربر فعال | `UserPreferencesSnapshot` (version: `1`) | `200`: `{ ok: true }` | `400`, `401` |
+| `GET /me/shared-personalizations` | کاربر فعال | — | `200`: `{ personalizations: SharedPersonalizationSummary[] }` | `401` |
+| `POST /me/shared-personalizations` | کاربر فعال | `{ title, snapshot }` | `201`: `{ personalization: SharedPersonalizationSummary }` | `400`، `409` عنوان تکراری، `413` بیش از ۱۲۸ کیلوبایت، `401` |
+| `GET /me/shared-personalizations/:id` | کاربر فعال | — | `200`: `{ personalization: SharedPersonalizationRecord }` | `401`, `404` |
+| `DELETE /me/shared-personalizations/:id` | فقط مالک همان بسته | — | `200`: `{ ok: true }` | `401`, `404` (شناسه ناموجود یا متعلق به کاربر دیگر) |
+
 | `GET /users` | فقط `owner` | — | `200`: `{ users: AuthUser[] }` | `401`, `403` (ثبت در `audit_logs`) |
 | `POST /users` | فقط `owner` | `{ displayName, username, password, role: "manager"\|"member", permissions? }` | `201`: `{ user: AuthUser }` | `400`, `401`, `403` (از جمله تلاش برای ساخت `owner`), `409` نام کاربری تکراری |
 | `PATCH /users/:id` | فقط `owner` | `{ displayName?, role?, status?, permissions? }` | `200`: `{ user: AuthUser }` | `400`, `401`, `403` (ارتقا به `owner` یا تعلیق/کاهش نقش `owner`), `404` |
 | `DELETE /users/:id` | فقط `owner` | — | `200`: `{ ok: true }` | `401`, `403` (حذف خود یا `owner`), `404` |
 | `POST /users/:id/reset-password` | فقط `owner` | `{ newPassword }` | `200`: `{ ok: true }` (باطل‌کردن نشست‌های کاربر هدف) | `400`, `401`, `403`, `404` |
 | `GET /audit?limit=150` | فقط `owner` | — | `200`: `{ entries: AuditLogEntry[] }` | `401`, `403` |
+
+در endpointهای بستهٔ اشتراکی، Worker عنوان ۲ تا ۸۰ نویسه و نسخهٔ snapshot را بررسی می‌کند و فقط کلیدهای مجاز ظاهر/چیدمان را نگه می‌دارد. بدنهٔ POST پیش از parse به ۱۲۸ کیلوبایت محدود می‌شود؛ یکتایی عنوان در محدودهٔ هر مالک اعمال می‌شود و مالکیت حذف در Durable Object دوباره بررسی می‌شود.
 
 ### قوانین اعتبارسنجی یکسان با داشبورد
 - **`username`:** `trim().toLowerCase()` و تطابق با `/^[a-z0-9._-]{3,32}$/`

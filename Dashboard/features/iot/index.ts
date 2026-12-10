@@ -15,6 +15,11 @@ export { usePageVisibility } from "./hooks/usePageVisibility";
 
 export { usePreferencesStore } from "./hooks/usePreferencesStore";
 
+export {
+  applySharedPersonalizationSnapshot,
+  buildSharedPersonalizationSnapshot,
+} from "./services/sharedPersonalizations";
+
 export type {
   GroupPersonalization,
   SavedTrellisLayout,

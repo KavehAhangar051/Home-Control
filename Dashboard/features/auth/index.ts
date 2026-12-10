@@ -27,6 +27,13 @@ export { LocalAuthVault } from "./services/localAuthVault";
 
 export { useAuthStore } from "./hooks/useAuthStore";
 
+export {
+  createSharedPersonalization,
+  deleteSharedPersonalization,
+  fetchSharedPersonalization,
+  listSharedPersonalizations,
+} from "./services/authClient";
+
 export { useUserPreferencesSync } from "./hooks/useUserPreferencesSync";
 
 export { AuthGate } from "./components/AuthGate";
@@ -52,6 +59,9 @@ export type {
   UserAccountStatus,
   UserPermissions,
   UserPreferencesSnapshot,
+  SharedPersonalizationRecord,
+  SharedPersonalizationSnapshot,
+  SharedPersonalizationSummary,
   UserRole,
   WorkspaceAccessView,
 } from "./types";

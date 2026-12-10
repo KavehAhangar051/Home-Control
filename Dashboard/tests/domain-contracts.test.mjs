@@ -1647,8 +1647,8 @@ describe("n8n Workflow Studio Evaluation & Wiring Contracts", () => {
     assert.deepEqual(collectGroupMemberSegmentIds(sampleSegments, undefined), []);
 
     assert.equal(inferAutomationEditType({ id: "1", title: "a", intervalMinutes: 15 }), "weather");
-    assert.equal(inferAutomationEditType({ id: "2", title: "b", repeatCount: 1 }), "timer");
-    assert.equal(inferAutomationEditType({ id: "3", title: "c" }), "schedule");
+    assert.equal(inferAutomationEditType({ id: "2", title: "b", targetTimestamp: 1 }), "timer");
+    assert.equal(inferAutomationEditType({ id: "3", title: "c", repeatCount: 1 }), "schedule");
   });
 });
 
