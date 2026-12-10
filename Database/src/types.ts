@@ -368,3 +368,16 @@ export interface UserPreferencesSnapshot {
 	[key: string]: unknown;
 }
 
+export interface SharedPersonalizationSummary {
+	id: string;
+	title: string;
+	authorDisplayName: string;
+	createdAt: number;
+	updatedAt: number;
+	isOwner: boolean;
+}
+
+export interface SharedPersonalizationRecord extends SharedPersonalizationSummary {
+	snapshot: UserPreferencesSnapshot;
+}
+
