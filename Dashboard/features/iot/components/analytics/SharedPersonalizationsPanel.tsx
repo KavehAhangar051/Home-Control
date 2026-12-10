@@ -144,7 +144,10 @@ export default function SharedPersonalizationsPanel() {
             <span className="truncate">تنظیمات محلی اشتراکی</span>
           </span>
           <ChevronDown
-            className={"size-4 shrink-0 transition-transform motion-reduce:transition-none " + (expanded ? "rotate-180" : "")}
+            className={
+              "size-4 shrink-0 transition-transform motion-reduce:transition-none " +
+              (expanded ? "rotate-180" : "")
+            }
             aria-hidden="true"
           />
         </Button>
@@ -154,8 +157,8 @@ export default function SharedPersonalizationsPanel() {
             <div className="space-y-1.5">
               <h2 className="heading-item">انتشار تنظیمات فعلی</h2>
               <p className="text-xs leading-6 text-text-secondary">
-                یک عنوان مشخص انتخاب کنید تا سایر کاربران این محیط بتوانند چیدمان و ظاهر شما را دریافت
-                کنند.
+                یک عنوان مشخص انتخاب کنید تا سایر کاربران این محیط بتوانند چیدمان و ظاهر شما را
+                دریافت کنند.
               </p>
               <label htmlFor={titleInputId} className="text-xs font-medium text-text-primary">
                 عنوان تنظیمات
@@ -200,13 +203,19 @@ export default function SharedPersonalizationsPanel() {
                   disabled={isBusy}
                   className="min-h-10 gap-2"
                 >
-                  <RefreshCw className={"size-3.5 " + (isLoading ? "animate-spin" : "")} aria-hidden="true" />
+                  <RefreshCw
+                    className={"size-3.5 " + (isLoading ? "animate-spin" : "")}
+                    aria-hidden="true"
+                  />
                   تازه‌سازی
                 </Button>
               </div>
 
               {loadError && (
-                <p className="rounded-xl border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs leading-5 text-destructive" role="alert">
+                <p
+                  className="rounded-xl border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs leading-5 text-destructive"
+                  role="alert"
+                >
                   {loadError}
                 </p>
               )}
@@ -288,8 +297,8 @@ export default function SharedPersonalizationsPanel() {
               )}
 
               <p className="text-[11px] leading-5 text-text-muted">
-                دریافت یک نسخه از تنظیمات را روی حساب و مرورگر شما اعمال می‌کند. این کار تنظیمات فعلی ظاهر و
-                چیدمان شما را جایگزین می‌کند، اما به پیکربندی ESP32 یا اتوماسیون‌ها دست نمی‌زند.
+                دریافت یک نسخه از تنظیمات را روی حساب و مرورگر شما اعمال می‌کند. این کار تنظیمات فعلی
+                ظاهر و چیدمان شما را جایگزین می‌کند، اما به پیکربندی ESP32 یا اتوماسیون‌ها دست نمی‌زند.
               </p>
             </div>
           </div>

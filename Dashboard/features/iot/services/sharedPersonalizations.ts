@@ -335,7 +335,8 @@ export function applySharedPersonalizationSnapshot(raw: unknown): boolean {
     segmentOrderByGroup,
     groupConfigs,
     groupsCols,
-    workspaceDisplayMode: workspaceDisplayMode as SharedPersonalizationSnapshot["workspaceDisplayMode"],
+    workspaceDisplayMode:
+      workspaceDisplayMode as SharedPersonalizationSnapshot["workspaceDisplayMode"],
     themePreset: resolveDashboardThemePresetId(value.themePreset),
     themeOverrides,
     isDark: value.isDark,

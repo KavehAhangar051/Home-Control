@@ -803,7 +803,6 @@ export async function saveOwnUserPreferences(
   }
 }
 
-
 /** List published appearance/layout presets visible to authenticated workspace members. */
 export async function listSharedPersonalizations(): Promise<
   AuthActionResult<SharedPersonalizationSummary[]>
@@ -893,10 +892,7 @@ export async function fetchSharedPersonalization(
 
   try {
     const res = await fetchWithTimeout(
-      getCloudflareWorkerUrl() +
-        SHARED_PERSONALIZATIONS_ENDPOINT +
-        "/" +
-        encodeURIComponent(id),
+      getCloudflareWorkerUrl() + SHARED_PERSONALIZATIONS_ENDPOINT + "/" + encodeURIComponent(id),
       { method: "GET", headers: buildAuthHeaders(false) },
     );
 
@@ -934,10 +930,7 @@ export async function deleteSharedPersonalization(id: string): Promise<AuthActio
 
   try {
     const res = await fetchWithTimeout(
-      getCloudflareWorkerUrl() +
-        SHARED_PERSONALIZATIONS_ENDPOINT +
-        "/" +
-        encodeURIComponent(id),
+      getCloudflareWorkerUrl() + SHARED_PERSONALIZATIONS_ENDPOINT + "/" + encodeURIComponent(id),
       { method: "DELETE", headers: buildAuthHeaders(false) },
     );
 
