@@ -50,7 +50,7 @@ void StateParsers::handle(const uint8_t* payload, size_t len, IEventDispatcher* 
   }
 }
 
-HOT_PATH IRAM_ATTR void StateParsers::parseTogglePin(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
+HOT_PATH void StateParsers::parseTogglePin(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (LIKELY(len >= 7)) {
     int pinNum = payload[1];
     bool value = (payload[2] == 0x01);
@@ -62,8 +62,8 @@ HOT_PATH IRAM_ATTR void StateParsers::parseTogglePin(const uint8_t* payload, siz
   }
 }
 
-HOT_PATH IRAM_ATTR void StateParsers::parseAutomationToggle(const uint8_t* payload, size_t len,
-                                                            IEventDispatcher* dispatcher) {
+HOT_PATH void StateParsers::parseAutomationToggle(const uint8_t* payload, size_t len,
+                                                IEventDispatcher* dispatcher) {
   if (LIKELY(len >= 3)) {
     int pinNum = payload[1];
     bool value = (payload[2] == 0x01);
@@ -74,8 +74,7 @@ HOT_PATH IRAM_ATTR void StateParsers::parseAutomationToggle(const uint8_t* paylo
   }
 }
 
-HOT_PATH IRAM_ATTR void StateParsers::parseBatchToggle(const uint8_t* payload, size_t len,
-                                                       IEventDispatcher* dispatcher) {
+HOT_PATH void StateParsers::parseBatchToggle(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (LIKELY(len >= 2)) {
     uint8_t count = payload[1];
     size_t offset = 2;
@@ -93,8 +92,7 @@ HOT_PATH IRAM_ATTR void StateParsers::parseBatchToggle(const uint8_t* payload, s
   }
 }
 
-HOT_PATH IRAM_ATTR void StateParsers::parseSyncState(const uint8_t* /*payload*/, size_t /*len*/,
-                                                     IEventDispatcher* dispatcher) {
+HOT_PATH void StateParsers::parseSyncState(const uint8_t* /*payload*/, size_t /*len*/, IEventDispatcher* dispatcher) {
   StateSyncRequestEvent evt{};
   dispatcher->dispatch(evt);
   INFO("[MQTT Handler] Received State Sync Request (0x09)");
@@ -105,8 +103,8 @@ HOT_PATH IRAM_ATTR void StateParsers::parseSyncState(const uint8_t* /*payload*/,
  * Full frame (8 bytes):    [0x0A][pin:u8][value:u16LE][timer:i32LE]
  * Compact frame (4 bytes): [0x0A][pin:u8][value:u16LE] (timer defaults to -1)
  */
-HOT_PATH IRAM_ATTR void StateParsers::parseSetAnalogOutput(const uint8_t* payload, size_t len,
-                                                           IEventDispatcher* dispatcher) {
+HOT_PATH void StateParsers::parseSetAnalogOutput(const uint8_t* payload, size_t len,
+                                               IEventDispatcher* dispatcher) {
   if (LIKELY(len >= 4)) {
     const int pinNum = payload[1];
     const uint16_t rawValue = readUint16LE(payload, 2);
@@ -124,8 +122,8 @@ HOT_PATH IRAM_ATTR void StateParsers::parseSetAnalogOutput(const uint8_t* payloa
  * @brief Parse binary READ_ANALOG_INPUT (0x0D) on-demand sample command.
  * Frame (2 bytes): [0x0D][pin:u8]
  */
-HOT_PATH IRAM_ATTR void StateParsers::parseReadAnalogInput(const uint8_t* payload, size_t len,
-                                                           IEventDispatcher* dispatcher) {
+HOT_PATH void StateParsers::parseReadAnalogInput(const uint8_t* payload, size_t len,
+                                               IEventDispatcher* dispatcher) {
   if (LIKELY(len >= 2)) {
     const int pinNum = payload[1];
     if (UNLIKELY(!isValidManagedPin(pinNum))) {
@@ -144,8 +142,8 @@ HOT_PATH IRAM_ATTR void StateParsers::parseReadAnalogInput(const uint8_t* payloa
  * Start (>= 12B): [0x15][0x01][fxType:u8][intervalMs:u16LE][repeatCount:u8][durationSec:u16LE]
  *                 [minPct:u8][maxPct:u8][endBehavior:u8][pinCount:u8][pins...]
  */
-HOT_PATH IRAM_ATTR void StateParsers::parseLightingEffect(const uint8_t* payload, size_t len,
-                                                          IEventDispatcher* dispatcher) {
+HOT_PATH void StateParsers::parseLightingEffect(const uint8_t* payload, size_t len,
+                                              IEventDispatcher* dispatcher) {
   if (UNLIKELY(payload == nullptr || dispatcher == nullptr || len < 4)) return;
 
   const uint8_t cmd = payload[1];

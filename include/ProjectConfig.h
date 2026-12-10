@@ -21,8 +21,9 @@
 #endif
 
 /// Enable experimental BLE GATT transport alongside the existing Wi-Fi/WebSocket transport.
+/// Keep 0 on constrained ESP32 targets to save IRAM/DRAM/Flash; set 1 (or -D ACHAEMENID_ENABLE_BLE=1) to re-enable.
 #ifndef ACHAEMENID_ENABLE_BLE
-#define ACHAEMENID_ENABLE_BLE 1
+#define ACHAEMENID_ENABLE_BLE 0
 #endif
 
 /// Lock-free BLE callback -> main-loop command queue (power of two, bytes).

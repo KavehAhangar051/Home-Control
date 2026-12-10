@@ -25,7 +25,7 @@ void ArrayBase::freeHeap(void* old_data) {
   }
 }
 
-void IRAM_ATTR ArrayBase::reserve_pod(std::size_t new_cap, std::size_t elem_size) {
+void ArrayBase::reserve_pod(std::size_t new_cap, std::size_t elem_size) {
   if (fixed_capacity_ || UNLIKELY(new_cap <= capacity_)) return;
 
   if (is_heap_) {
@@ -55,7 +55,7 @@ void IRAM_ATTR ArrayBase::reserve_pod(std::size_t new_cap, std::size_t elem_size
   }
 }
 
-void IRAM_ATTR ArrayBase::erase_pod(std::size_t index, std::size_t elem_size) {
+void ArrayBase::erase_pod(std::size_t index, std::size_t elem_size) {
   if (UNLIKELY(index >= size_)) return;
 
   if (index < size_ - 1) {
@@ -66,7 +66,7 @@ void IRAM_ATTR ArrayBase::erase_pod(std::size_t index, std::size_t elem_size) {
   size_--;
 }
 
-void IRAM_ATTR ArrayBase::erase_pod_range(std::size_t start_idx, std::size_t end_idx, std::size_t elem_size) {
+void ArrayBase::erase_pod_range(std::size_t start_idx, std::size_t end_idx, std::size_t elem_size) {
   std::size_t count = end_idx - start_idx;
   if (end_idx < size_) {
     char* dst = static_cast<char*>(data_) + (start_idx * elem_size);
@@ -76,7 +76,7 @@ void IRAM_ATTR ArrayBase::erase_pod_range(std::size_t start_idx, std::size_t end
   size_ -= count;
 }
 
-bool IRAM_ATTR ArrayBase::insert_pod(std::size_t index, const void* value, std::size_t elem_size) {
+bool ArrayBase::insert_pod(std::size_t index, const void* value, std::size_t elem_size) {
   if (UNLIKELY(size_ >= capacity_)) {
     if (fixed_capacity_) return false;
     reserve_pod(capacity_ * 2, elem_size);

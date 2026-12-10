@@ -143,8 +143,7 @@ static void parseTrailingSegmentMetadata(const uint8_t* payload, size_t& offset,
   }
 }
 
-HOT_PATH IRAM_ATTR void SegmentParsers::parseAddSegment(const uint8_t* payload, size_t len,
-                                                        IEventDispatcher* dispatcher) {
+HOT_PATH void SegmentParsers::parseAddSegment(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (LIKELY(len >= 6)) {
     const int pinNum = payload[1];
     const uint8_t legacyVal = payload[2];
@@ -180,8 +179,7 @@ HOT_PATH IRAM_ATTR void SegmentParsers::parseAddSegment(const uint8_t* payload, 
  * Legacy frame: [0x03][id_ascii...][0x00]
  * Extended v2:  [0x03][id_ascii...][0x00][pin:u8]  (optional trailing GPIO 0..39 fallback)
  */
-HOT_PATH IRAM_ATTR void SegmentParsers::parseDeleteSegment(const uint8_t* payload, size_t len,
-                                                           IEventDispatcher* dispatcher) {
+HOT_PATH void SegmentParsers::parseDeleteSegment(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (UNLIKELY(payload == nullptr || dispatcher == nullptr || len < 2)) {
     return;
   }
@@ -215,8 +213,8 @@ HOT_PATH IRAM_ATTR void SegmentParsers::parseDeleteSegment(const uint8_t* payloa
   }
 }
 
-HOT_PATH IRAM_ATTR void SegmentParsers::parseDashboardPresence(const uint8_t* payload, size_t len,
-                                                               IEventDispatcher* dispatcher) {
+HOT_PATH void SegmentParsers::parseDashboardPresence(const uint8_t* payload, size_t len,
+                                                   IEventDispatcher* dispatcher) {
   if (LIKELY(len >= 2)) {
     bool isOnline = (payload[1] == 0x01);
     DashboardPresenceEvent evt{isOnline};
@@ -230,8 +228,8 @@ HOT_PATH IRAM_ATTR void SegmentParsers::parseDashboardPresence(const uint8_t* pa
  * Frame (10 bytes): [0x0C][pin:u8][sint:u16LE][delta:u16LE][ath:u16LE][atl:u16LE]
  * Frame (11 bytes): [0x0C][pin:u8][sint:u16LE][delta:u16LE][ath:u16LE][atl:u16LE][res:u8]
  */
-HOT_PATH IRAM_ATTR void SegmentParsers::parseUpdateAnalogInputConfig(const uint8_t* payload, size_t len,
-                                                                     IEventDispatcher* dispatcher) {
+HOT_PATH void SegmentParsers::parseUpdateAnalogInputConfig(const uint8_t* payload, size_t len,
+                                                         IEventDispatcher* dispatcher) {
   if (UNLIKELY(payload == nullptr || dispatcher == nullptr || (len != 10 && len != 11))) {
     WARNING("[MQTT Handler] Rejected UPDATE_ANALOG_INPUT_CONFIG (0x0C): invalid frame length");
     return;
@@ -265,8 +263,7 @@ HOT_PATH IRAM_ATTR void SegmentParsers::parseUpdateAnalogInputConfig(const uint8
  * @brief Parse binary UPSERT_AUX_NODE (0x0F) command frame.
  * Frame: [0x0F][nodeId:u8 (1..16)][mac:6B][pinCapacity:u8 (1..32)][chipType:u8 (0..5)][name_utf8...][0x00]
  */
-HOT_PATH IRAM_ATTR void SegmentParsers::parseUpsertAuxNode(const uint8_t* payload, size_t len,
-                                                           IEventDispatcher* dispatcher) {
+HOT_PATH void SegmentParsers::parseUpsertAuxNode(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (UNLIKELY(payload == nullptr || dispatcher == nullptr || len < 10)) {
     WARNING("[MQTT Handler] Rejected UPSERT_AUX_NODE (0x0F): frame too short");
     return;
@@ -320,8 +317,7 @@ HOT_PATH IRAM_ATTR void SegmentParsers::parseUpsertAuxNode(const uint8_t* payloa
  * Frame: [0x10][nodeId:u8 (0..16)][flags:u8][optional mac:6B]
  * flags bit0: cascadeSegments (1 = remove bound virtual segments too)
  */
-HOT_PATH IRAM_ATTR void SegmentParsers::parseDeleteAuxNode(const uint8_t* payload, size_t len,
-                                                           IEventDispatcher* dispatcher) {
+HOT_PATH void SegmentParsers::parseDeleteAuxNode(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (UNLIKELY(payload == nullptr || dispatcher == nullptr || len < 2)) {
     WARNING("[MQTT Handler] Rejected DELETE_AUX_NODE (0x10): frame too short");
     return;
@@ -363,8 +359,8 @@ HOT_PATH IRAM_ATTR void SegmentParsers::parseDeleteAuxNode(const uint8_t* payloa
  * Frame: [0x11][virtualPin:u8 (40..127)][nodeId:u8 (1..16)][remotePin:u8 (0..39)][initState:u8]
  *        [id_ascii...][0x00][type_ascii...][0x00][optional PWM 5B or ADC 9B metadata]
  */
-HOT_PATH IRAM_ATTR void SegmentParsers::parseAddVirtualSegment(const uint8_t* payload, size_t len,
-                                                               IEventDispatcher* dispatcher) {
+HOT_PATH void SegmentParsers::parseAddVirtualSegment(const uint8_t* payload, size_t len,
+                                                   IEventDispatcher* dispatcher) {
   if (UNLIKELY(payload == nullptr || dispatcher == nullptr || len < 8)) {
     WARNING("[MQTT Handler] Rejected ADD_VIRTUAL_SEGMENT (0x11): frame too short");
     return;
