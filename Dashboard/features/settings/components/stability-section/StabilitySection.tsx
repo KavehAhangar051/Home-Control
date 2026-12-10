@@ -28,10 +28,7 @@ function StabilitySectionContent({
   return (
     <div className="space-y-6 sm:space-y-7 text-right">
       <section aria-labelledby="stability-perf-heading" className="space-y-2.5 sm:space-y-3">
-        <h2
-          id="stability-perf-heading"
-          className="text-[15px] sm:text-base font-bold text-text-primary"
-        >
+        <h2 id="stability-perf-heading" className="heading-panel">
           عملکرد و تجربه کاربری
         </h2>
         <AnimationsToggle
@@ -50,10 +47,7 @@ function StabilitySectionContent({
       </section>
 
       <section aria-labelledby="stability-device-heading" className="space-y-2.5 sm:space-y-3">
-        <h2
-          id="stability-device-heading"
-          className="text-[15px] sm:text-base font-bold text-text-primary"
-        >
+        <h2 id="stability-device-heading" className="heading-panel">
           دسترسی‌ها و وضعیت دستگاه
         </h2>
         <PermissionsStatusCard />
@@ -62,10 +56,7 @@ function StabilitySectionContent({
       </section>
 
       <section aria-labelledby="stability-sync-heading" className="space-y-2.5 sm:space-y-3">
-        <h2
-          id="stability-sync-heading"
-          className="text-[15px] sm:text-base font-bold text-text-primary"
-        >
+        <h2 id="stability-sync-heading" className="heading-panel">
           پشتیبان‌گیری و همگام‌سازی
         </h2>
         <div className="space-y-4 rounded-xl border border-border-color bg-card-bg p-3 sm:p-4">

@@ -43,7 +43,7 @@ export function WifiNetworkEditor({
 
   return (
     <div className="@container space-y-4 py-4">
-      <h4 className="text-sm font-semibold text-text-primary">{title}</h4>
+      <h3 className="heading-group">{title}</h3>
 
       <div className="grid grid-cols-1 gap-x-6 gap-y-5 @lg:grid-cols-2">
         <div className="min-w-0 space-y-2">

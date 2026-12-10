@@ -727,9 +727,7 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
               </div>
 
               <div className="min-w-0">
-                <h3 className="truncate font-sans text-xs font-medium text-text-primary sm:text-sm">
-                  {groupName}
-                </h3>
+                <h2 className="heading-group truncate font-sans">{groupName}</h2>
                 {auxNode ? (
                   <span
                     dir="ltr"

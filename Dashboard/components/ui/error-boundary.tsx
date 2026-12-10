@@ -102,7 +102,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         className="mx-auto my-6 flex w-full max-w-lg flex-col items-center justify-center gap-3 rounded-2xl border border-destructive/30 bg-card-bg p-6 text-center shadow-sm"
       >
         <div className="space-y-1.5">
-          <h2 className="text-base font-bold text-text-primary">{title}</h2>
+          <h2 className="heading-panel">{title}</h2>
           <p className="text-xs leading-6 text-text-secondary">{description}</p>
           {this.state.errorMessage && (
             <p className="rounded-lg border border-border-color bg-bg-main px-3 py-1.5 font-mono text-[11px] text-text-muted break-words">

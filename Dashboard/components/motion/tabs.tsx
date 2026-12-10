@@ -4,6 +4,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   cancelFrame,
+  type Easing,
   frame,
   MotionConfig,
   type MotionValue,
@@ -26,10 +27,7 @@ import {
   useState,
 } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
-import {
-  type TabMotionStyle,
-  usePreferencesStore,
-} from "@/features/iot/hooks/usePreferencesStore";
+import { type TabMotionStyle, usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 
@@ -97,6 +95,12 @@ const TABS_TRANSITION: Transition = {
 };
 
 const REDUCED_TRANSITION: Transition = { duration: 0 };
+
+/**
+ * Motion types `ease` as a named curve or a cubic-bezier tuple, so the stepped
+ * timing used by the block-fill indicator is declared once and reused.
+ */
+const BLOCK_FILL_EASE = "steps(6, end)" as unknown as Easing;
 const INDICATOR_RADIUS_STYLE = { borderRadius: 9999 } as const;
 const ICON_GAP = 6;
 const TAB_ID_UNSAFE_RE = /[^\w-]/g;
@@ -911,12 +915,7 @@ export function TabsTrigger({
   const revealFrom = direction === "rtl" ? "inset(0 0 0 100%)" : "inset(0 100% 0 0)";
 
   return (
-    <div
-      className={cn(
-        "shrink-0",
-        (!tracked || motionStyle !== "glide") && "relative",
-      )}
-    >
+    <div className={cn("shrink-0", (!tracked || motionStyle !== "glide") && "relative")}>
       {showMovingIndicator && tracked ? (
         <m.span
           key="tracked"
@@ -946,7 +945,7 @@ export function TabsTrigger({
           aria-hidden="true"
           initial={false}
           animate={{ clipPath: active ? "inset(0)" : revealFrom }}
-          transition={{ duration: reduceMotion ? 0 : 0.24, ease: "steps(6, end)" }}
+          transition={{ duration: reduceMotion ? 0 : 0.24, ease: BLOCK_FILL_EASE }}
           className={cn(
             "pointer-events-none absolute inset-0 rounded-full bg-accent3 shadow-xs",
             indicatorClassName,

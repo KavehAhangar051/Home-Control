@@ -421,7 +421,7 @@ export default function OtaSection() {
       <div className="flex items-start gap-3 rounded-2xl border border-border-color bg-card-bg p-4">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-accent3" aria-hidden="true" />
         <div className="min-w-0 space-y-1">
-          <h2 className="text-sm font-bold text-text-primary">به‌روزرسانی داشبورد</h2>
+          <h2 className="heading-panel">به‌روزرسانی داشبورد</h2>
           <p className="text-xs leading-6 text-text-secondary">
             نسخه جدید داشبورد را دریافت و پس از تأیید شما فعال می‌کند. برای تغییرات اساسی برنامه، نصب
             نسخه جدید اپلیکیشن لازم است.

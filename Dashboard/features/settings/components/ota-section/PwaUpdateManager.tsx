@@ -148,7 +148,7 @@ export default function PwaUpdateManager() {
       <div className="flex items-start gap-3 rounded-2xl border border-border-color bg-card-bg p-4">
         <Smartphone className="mt-0.5 size-5 shrink-0 text-accent3" aria-hidden="true" />
         <div className="min-w-0 space-y-1">
-          <h2 className="text-sm font-bold text-text-primary">به‌روزرسانی PWA موبایل</h2>
+          <h2 className="heading-panel">به‌روزرسانی PWA موبایل</h2>
           <p className="text-xs leading-6 text-text-secondary">
             نسخه جدید به‌صورت خودکار دریافت و آماده می‌شود؛ فعال‌سازی فقط با تأیید شما انجام خواهد شد.
             نسخه وب دسکتاپ و کدهای Native تغییری نمی‌کنند.

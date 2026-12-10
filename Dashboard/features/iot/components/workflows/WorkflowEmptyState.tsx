@@ -33,9 +33,7 @@ export default function WorkflowEmptyState({
             </div>
 
             <div className="space-y-1.5">
-              <h2 className="text-lg font-bold text-balance text-text-primary sm:text-xl">
-                گردش کار اتوماسیون
-              </h2>
+              <h2 className="heading-hero">گردش کار اتوماسیون</h2>
               <p className="text-xs leading-6 text-text-secondary sm:text-sm">
                 گیت‌های منطقی، تایمرها و قطعات خانه را روی بوم قرار دهید و به هم متصل کنید.
               </p>

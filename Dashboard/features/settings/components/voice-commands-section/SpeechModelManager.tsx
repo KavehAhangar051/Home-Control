@@ -254,9 +254,7 @@ export function SpeechModelManager() {
             <Mic className="size-4 text-text-secondary" aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <h3 className="text-sm font-semibold leading-5 text-text-primary">
-              هوش مصنوعی شنیداری (مدل محلی)
-            </h3>
+            <h3 className="heading-item">هوش مصنوعی شنیداری (مدل محلی)</h3>
             <p className="text-xs leading-5 text-text-muted">تشخیص گفتار روی گوشی با موتور Vosk</p>
           </div>
         </div>

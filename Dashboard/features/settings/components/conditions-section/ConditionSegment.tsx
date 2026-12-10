@@ -46,10 +46,7 @@ export function ConditionSegment({
             <Settings2 aria-hidden="true" className="size-4 sm:size-5" />
           </div>
           <div className="min-w-0 space-y-0.5">
-            <h3
-              id={titleId}
-              className="min-w-0 break-words text-[13px] font-bold leading-snug text-text-primary sm:text-sm"
-            >
+            <h3 id={titleId} className="heading-item min-w-0 break-words">
               {segment.title}
             </h3>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-relaxed sm:gap-x-3 sm:text-xs">

@@ -57,10 +57,7 @@ export default function ConditionsSection() {
     <section aria-labelledby="conditions-heading" className="space-y-4 sm:space-y-5">
       <div className="flex flex-col gap-2 rounded-xl border border-border-color/80 bg-bg-primary/50 p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
         <div className="min-w-0 space-y-0.5">
-          <h2
-            id="conditions-heading"
-            className="text-sm font-bold leading-snug text-text-primary sm:text-base"
-          >
+          <h2 id="conditions-heading" className="heading-panel">
             شرط‌ها و ورودی‌ها
           </h2>
           <p className="text-[11px] leading-relaxed text-text-secondary sm:text-xs">

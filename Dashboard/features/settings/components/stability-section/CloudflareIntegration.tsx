@@ -162,7 +162,7 @@ export default function CloudflareIntegration({
     <div className="space-y-3.5 border-t border-border-color pt-4 text-right">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
-          <h3 className="text-sm font-bold leading-snug text-text-primary">همگام‌سازی ابری</h3>
+          <h3 className="heading-item">همگام‌سازی ابری</h3>
           <p className="text-xs leading-relaxed text-text-secondary">
             تنظیمات و چیدمان‌ها را با Cloudflare همگام کنید. پس از ذخیره، تنظیمات از مسیر{" "}
             <code dir="ltr" className="font-mono text-xs text-text-primary">

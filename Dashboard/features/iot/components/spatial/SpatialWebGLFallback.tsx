@@ -54,9 +54,7 @@ export default React.memo(function SpatialWebGLFallback({
           <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-warning/35 bg-warning-soft text-warning">
             <AlertTriangle className="size-5" aria-hidden="true" />
           </div>
-          <h2 className="font-sans text-sm font-bold text-text-primary sm:text-base">
-            {copy.title}
-          </h2>
+          <h2 className="heading-panel font-sans">{copy.title}</h2>
         </div>
 
         <p className="mb-6 text-xs leading-6 text-text-secondary sm:text-sm">{copy.description}</p>

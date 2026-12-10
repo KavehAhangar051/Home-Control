@@ -192,9 +192,7 @@ export function AnalogRangeRuleCard({
       <div className="grid gap-2 text-[10px] sm:gap-2.5 sm:text-[11px]">
         <section aria-label="تنظیم محدوده شرط" className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
-            <h4 className="text-[11px] font-semibold text-text-primary sm:text-xs">
-              حدود فعال شدن شرط
-            </h4>
+            <h5 className="heading-subgroup">حدود فعال شدن شرط</h5>
             <span className="text-[10px] text-text-muted">{valueUnit}</span>
           </div>
           <div className="grid grid-cols-3 gap-1.5 sm:gap-2">

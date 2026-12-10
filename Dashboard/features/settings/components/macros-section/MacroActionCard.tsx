@@ -154,7 +154,7 @@ export function MacroActionCard({
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           <h4
             id={actionHeadingId}
-            className="inline-flex h-6 items-center rounded-md border border-border-color bg-bg-primary px-1.5 font-mono text-xs font-semibold tabular-nums text-text-primary"
+            className="heading-subgroup inline-flex h-6 items-center rounded-md border border-border-color bg-bg-primary px-1.5 font-mono tabular-nums"
           >
             عملیات {index + 1}
           </h4>

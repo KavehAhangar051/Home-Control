@@ -219,9 +219,7 @@ export default function ProfileWorkspace() {
             <UserRound className="size-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-lg font-bold leading-snug text-text-primary sm:text-2xl">
-              پروفایل کاربر
-            </h1>
+            <h1 className="heading-page">پروفایل کاربر</h1>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-text-muted">
               {sessionUser ? (
                 <>
@@ -318,7 +316,7 @@ export default function ProfileWorkspace() {
 
         <section className="rounded-2xl border border-border-color bg-card-bg p-4 shadow-sm sm:p-5">
           <div className="mb-4">
-            <h2 className="text-sm font-bold text-text-primary">اطلاعات شخصی</h2>
+            <h2 className="heading-panel">اطلاعات شخصی</h2>
             <p className="mt-1 text-xs text-text-muted">
               {fullName || "نام و مشخصات خود را وارد کنید."}
             </p>
@@ -437,7 +435,7 @@ export default function ProfileWorkspace() {
         >
           <div className="flex items-center gap-2">
             <KeyRound className="size-4 text-accent3" aria-hidden="true" />
-            <h2 className="text-sm font-bold text-text-primary">تغییر رمز عبور حساب</h2>
+            <h2 className="heading-panel">تغییر رمز عبور حساب</h2>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

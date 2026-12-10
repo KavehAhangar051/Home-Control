@@ -192,7 +192,7 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
             <Sliders strokeWidth={1.7} className="size-4" aria-hidden="true" />
           </span>
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 id={`${id}-heading`} className="text-sm font-semibold text-text-primary">
+            <h2 id={`${id}-heading`} className="heading-panel">
               قطعات ثبت‌شده
             </h2>
             <span

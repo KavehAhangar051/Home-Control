@@ -114,10 +114,7 @@ export default function SegmentPersonalizationSection() {
       >
         <div className="flex items-center gap-2">
           <Palette className="size-4 text-accent3" aria-hidden="true" />
-          <h2
-            id="segment-personalization-title"
-            className="text-sm font-semibold text-text-primary"
-          >
+          <h2 id="segment-personalization-title" className="heading-panel">
             شخصی‌سازی قطعات
           </h2>
         </div>
@@ -142,10 +139,7 @@ export default function SegmentPersonalizationSection() {
       <header className="space-y-1">
         <div className="flex items-center gap-2">
           <Palette className="size-4 text-accent3" aria-hidden="true" />
-          <h2
-            id="segment-personalization-title"
-            className="text-sm font-semibold text-text-primary"
-          >
+          <h2 id="segment-personalization-title" className="heading-panel">
             شخصی‌سازی قطعات
           </h2>
         </div>
@@ -180,7 +174,7 @@ export default function SegmentPersonalizationSection() {
         <>
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-xs font-semibold text-text-secondary">پیش‌نمایش زنده</h3>
+              <h3 className="heading-group">پیش‌نمایش زنده</h3>
               <span className="text-[11px] text-text-muted">بدون تغییر وضعیت دستگاه</span>
             </div>
             <Card
@@ -246,7 +240,7 @@ export default function SegmentPersonalizationSection() {
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <h3 className="text-xs font-semibold text-text-primary">رنگ پس‌زمینه</h3>
+                  <h3 className="heading-group">رنگ پس‌زمینه</h3>
                   <p className="mt-1 text-[11px] text-text-secondary">
                     رنگ به‌صورت ملایم با سطح کارت ترکیب می‌شود.
                   </p>
@@ -301,7 +295,7 @@ export default function SegmentPersonalizationSection() {
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <h3 className="text-xs font-semibold text-text-primary">رنگ حاشیه و تأکید</h3>
+                  <h3 className="heading-group">رنگ حاشیه و تأکید</h3>
                   <p className="mt-1 text-[11px] text-text-secondary">
                     برای پیدا کردن سریع‌تر قطعه در نگاه اول.
                   </p>
@@ -353,7 +347,7 @@ export default function SegmentPersonalizationSection() {
             <div className="space-y-3 border-t border-border-color pt-4">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="size-4 text-accent3" aria-hidden="true" />
-                <h3 className="text-xs font-semibold text-text-secondary">نوع اسلایدر این قطعه</h3>
+                <h3 className="heading-group">نوع اسلایدر این قطعه</h3>
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {SLIDER_STYLE_OPTIONS.map((option) => {

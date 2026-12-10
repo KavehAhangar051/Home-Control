@@ -170,9 +170,7 @@ function SavedCompositeDeviceRow({
 
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <h3 className="min-w-0 break-words text-sm font-semibold text-text-primary">
-                {device.title}
-              </h3>
+              <h3 className="heading-item min-w-0 break-words">{device.title}</h3>
               <span className="inline-flex min-h-6 shrink-0 items-center rounded-md border border-accent3/25 bg-accent3/10 px-2 text-[11px] font-medium text-accent3">
                 {meta.shortLabel}
               </span>
@@ -565,7 +563,7 @@ export default function CompositeDevicesWorkspace() {
                   <Layers className="size-4" strokeWidth={1.75} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="text-sm font-semibold text-text-primary">
+                  <h2 className="heading-panel">
                     {editingDevice ? `ویرایش «${editingDevice.title}»` : "ساخت تجهیز ترکیبی جدید"}
                   </h2>
                   <p className="text-xs text-text-secondary">
@@ -821,10 +819,7 @@ export default function CompositeDevicesWorkspace() {
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-color/80 pb-3">
             <div className="flex items-center gap-2">
-              <h2
-                id={`${formId}-saved-heading`}
-                className="text-sm font-semibold text-text-primary"
-              >
+              <h2 id={`${formId}-saved-heading`} className="heading-panel">
                 تجهیزات ترکیبی ساخته‌شده
               </h2>
               <span className="font-mono text-xs font-medium tabular-nums text-text-secondary">

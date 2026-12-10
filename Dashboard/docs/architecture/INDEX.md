@@ -31,6 +31,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 - Cloudflare Dashboard configuration synchronization (8 December 2026)
 - 7. State, data flow, and UI behavior
 - 8. Styling and design-system conventions
+- Heading roles and the type ladder (`heading-page` … `heading-subgroup`, audited by `tests/heading-hierarchy.test.mjs`)
 - 9. Static export and deployment
 - 10. Environment and generated files
 - 11. Developer workflow

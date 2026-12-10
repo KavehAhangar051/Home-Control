@@ -210,7 +210,7 @@ export default function AndroidDownloadCard({ alwaysVisible = false }: AndroidDo
             <Smartphone className="size-5" aria-hidden="true" />
           </span>
           <div className="min-w-0 space-y-1">
-            <h2 id="android-download-title" className="text-sm font-bold text-text-primary">
+            <h2 id="android-download-title" className="heading-panel">
               اپلیکیشن اندروید
             </h2>
             <p className="text-xs leading-6 text-text-secondary">

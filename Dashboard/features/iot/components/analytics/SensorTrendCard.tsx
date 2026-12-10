@@ -90,7 +90,7 @@ export function SensorTrendCard({
     >
       <header className="flex items-center justify-between gap-3 px-3 pt-3 sm:px-4">
         <div className="min-w-0">
-          <h2 className="text-sm font-bold text-text-primary">روند اندازه‌گیری</h2>
+          <h2 className="heading-panel">روند اندازه‌گیری</h2>
           <p className="mt-0.5 flex items-center gap-1.5 text-[11px] tabular-nums text-text-muted">
             <TrendIcon className={cn("size-3.5 shrink-0", trendTone(trend))} aria-hidden="true" />
             <span className="truncate">{trendText}</span>

@@ -432,9 +432,7 @@ export function UsersManagementWorkspace() {
       <Container size="lg" dir="rtl" className="mx-auto max-w-3xl py-6 text-right">
         <div className="rounded-2xl border border-destructive/35 bg-card-bg p-6 text-center shadow-sm">
           <Lock className="mx-auto size-9 text-destructive" aria-hidden="true" />
-          <h1 className="mt-3 text-base font-bold text-text-primary">
-            دسترسی محدود به رئیس سامانه
-          </h1>
+          <h1 className="heading-hero mt-3">دسترسی محدود به رئیس سامانه</h1>
           <p className="mt-1.5 text-xs leading-5 text-text-secondary">
             تنها رئیس سامانه اجازه مشاهده و ویرایش حساب‌های کاربری، مجوزها و گزارش‌های نظارتی را دارد.
           </p>
@@ -457,9 +455,7 @@ export function UsersManagementWorkspace() {
           <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border-color bg-card-bg text-accent3 sm:size-11">
             <ShieldCheck className="size-5" aria-hidden="true" />
           </div>
-          <h1 className="min-w-0 text-base font-bold leading-6 text-text-primary sm:text-2xl">
-            مدیریت کاربران و دسترسی‌ها
-          </h1>
+          <h1 className="heading-page min-w-0">مدیریت کاربران و دسترسی‌ها</h1>
         </div>
 
         <Tabs
@@ -544,7 +540,7 @@ export function UsersManagementWorkspace() {
                   noValidate
                   className="space-y-4 rounded-2xl border border-accent3/35 bg-card-bg p-4 shadow-sm sm:p-5"
                 >
-                  <h2 className="text-sm font-bold text-text-primary">ساخت حساب کاربری جدید</h2>
+                  <h2 className="heading-panel">ساخت حساب کاربری جدید</h2>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="space-y-1.5">
                       <Label htmlFor={`${formId}-new-display`}>نام نمایشی</Label>
@@ -647,7 +643,7 @@ export function UsersManagementWorkspace() {
               <h2
                 ref={userListHeadingRef}
                 tabIndex={-1}
-                className="px-1 text-sm font-bold text-text-primary focus-visible:outline-2 focus-visible:outline-accent3"
+                className="heading-panel px-1 focus-visible:outline-2 focus-visible:outline-accent3"
               >
                 حساب‌های کاربری
               </h2>
@@ -750,7 +746,7 @@ export function UsersManagementWorkspace() {
                     <h2
                       ref={userDetailHeadingRef}
                       tabIndex={-1}
-                      className="text-sm font-bold text-text-primary focus-visible:outline-2 focus-visible:outline-accent3"
+                      className="heading-panel focus-visible:outline-2 focus-visible:outline-accent3"
                     >
                       {getUserDisplayName(resolvedSelectedUser)} (@{resolvedSelectedUser.username})
                     </h2>
@@ -768,7 +764,7 @@ export function UsersManagementWorkspace() {
                       <h2
                         ref={userDetailHeadingRef}
                         tabIndex={-1}
-                        className="text-sm font-bold text-text-primary focus-visible:outline-2 focus-visible:outline-accent3"
+                        className="heading-panel focus-visible:outline-2 focus-visible:outline-accent3"
                       >
                         دسترسی‌های {resolvedSelectedUser.profile.displayName}
                       </h2>
@@ -845,7 +841,7 @@ export function UsersManagementWorkspace() {
                   </div>
 
                   <div className="space-y-2.5 border-t border-border-color pt-4">
-                    <h3 className="text-xs font-bold text-text-primary">صفحات مجاز داشبورد</h3>
+                    <h3 className="heading-group">صفحات مجاز داشبورد</h3>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {ALL_WORKSPACE_ACCESS_VIEWS.map((view) => {
                         const isHome = view === "home";
@@ -892,7 +888,7 @@ export function UsersManagementWorkspace() {
                   </div>
 
                   <div className="space-y-2.5 border-t border-border-color pt-4">
-                    <h3 className="text-xs font-bold text-text-primary">اختیارات عملیاتی</h3>
+                    <h3 className="heading-group">اختیارات عملیاتی</h3>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       {(
                         [

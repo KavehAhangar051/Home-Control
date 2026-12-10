@@ -107,7 +107,7 @@ export default function PermissionsStatusCard() {
   return (
     <div className="w-full rounded-xl border border-border-color bg-card-bg p-3 text-right sm:p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="flex min-w-0 items-center gap-2 text-[13px] sm:text-sm font-bold leading-snug text-text-primary">
+        <h3 className="heading-item flex min-w-0 items-center gap-2">
           {hasCookie ? (
             <CheckCircle aria-hidden="true" className="size-4 shrink-0 text-accent3" />
           ) : (

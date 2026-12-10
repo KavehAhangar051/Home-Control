@@ -668,6 +668,40 @@
   font-size: var(--text-fluid-3xl);
 }
 
+/*
+ * Heading roles — the single visual ladder for <h1>–<h5>.
+ * Semantic level and prominence are decided together (see lib/typography.ts and
+ * DESIGN.md § Typography). Never size a heading with an ad-hoc `text-*` class:
+ * pick a role so the step between neighbouring levels stays ~1.25–1.4×.
+ */
+@utility heading-page {
+  @apply text-2xl font-bold leading-tight tracking-tight text-balance text-text-primary sm:text-[1.75rem] lg:text-[2rem];
+}
+
+@utility heading-hero {
+  @apply text-fluid-lg font-bold leading-tight tracking-tight text-balance text-text-primary;
+}
+
+@utility heading-panel {
+  @apply text-[0.9375rem] font-semibold leading-snug text-text-primary sm:text-lg;
+}
+
+@utility heading-item {
+  @apply text-sm font-semibold leading-snug text-text-primary sm:text-[15px];
+}
+
+@utility heading-group {
+  @apply text-xs font-semibold leading-snug text-text-primary sm:text-[13.5px];
+}
+
+@utility heading-subgroup {
+  @apply text-xs font-semibold leading-snug text-text-secondary;
+}
+
+@utility heading-eyebrow {
+  @apply text-xs font-medium text-text-secondary;
+}
+
 @utility p-fluid-sm {
   padding: var(--space-fluid-sm);
 }

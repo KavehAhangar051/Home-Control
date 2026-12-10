@@ -134,9 +134,7 @@ function CompositeDeviceCard({
             </span>
 
             <div className="min-w-0 text-right">
-              <h3 className="truncate font-sans text-sm font-semibold leading-snug text-text-primary">
-                {device.title}
-              </h3>
+              <h3 className="heading-item truncate font-sans">{device.title}</h3>
               <span className="block truncate text-[11px] font-medium text-text-muted">
                 {meta.shortLabel}
               </span>

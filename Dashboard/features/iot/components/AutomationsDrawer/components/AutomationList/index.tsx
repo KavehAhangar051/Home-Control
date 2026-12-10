@@ -62,9 +62,7 @@ function AutomationCardItem({
     >
       {/* Card Header */}
       <div className="mb-3 flex min-w-0 items-center justify-between gap-4">
-        <h4 className="min-w-0 flex-1 break-words text-sm font-medium leading-6 text-text-primary">
-          {auto.title}
-        </h4>
+        <h3 className="heading-item min-w-0 flex-1 break-words">{auto.title}</h3>
 
         <div className="flex shrink-0 items-center gap-2.5">
           <span

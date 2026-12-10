@@ -133,12 +133,7 @@ export default function GroupHeader({
 
           <div className="min-w-0 flex-1 text-right leading-tight">
             <div className="flex flex-wrap items-center gap-1.5 @sm/group:gap-2 min-w-0">
-              <h2
-                ref={titleTextRef}
-                className={`font-sans font-medium text-text-primary truncate ${
-                  isDenseHeader ? "text-xs" : "text-xs @sm/group:text-sm"
-                }`}
-              >
+              <h2 ref={titleTextRef} className="heading-group truncate font-sans font-medium">
                 {id}
               </h2>
               {auxNode ? (

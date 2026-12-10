@@ -100,7 +100,7 @@ export default function AutomationsDrawer({
                     <div className="p-2 rounded-md bg-muted text-muted-foreground">
                       <Clock className="size-5" />
                     </div>
-                    <h2 id="automations-drawer-title" className="font-bold text-lg text-foreground">
+                    <h2 id="automations-drawer-title" className="heading-panel">
                       مدیریت اتوماسیون‌ها
                     </h2>
                   </div>

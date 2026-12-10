@@ -43,7 +43,7 @@ export default function PwaInstallCard() {
     <div className="w-full rounded-xl border border-border-color bg-card-bg p-3 sm:p-4 flex flex-col gap-3 text-right">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="font-sans text-[13px] sm:text-sm font-bold leading-snug flex items-center gap-1.5 text-text-primary">
+          <h3 className="heading-item font-sans flex items-center gap-1.5">
             {isStandalone ? (
               <CheckCircle
                 strokeWidth={1.6}

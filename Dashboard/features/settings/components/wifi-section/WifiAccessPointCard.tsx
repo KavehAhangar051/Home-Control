@@ -60,7 +60,7 @@ function WifiAccessPointEditor({
   return (
     <div className="@container space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold text-text-primary">ویرایش مشخصات اکسس‌پوینت</h4>
+        <h3 className="heading-group">ویرایش مشخصات اکسس‌پوینت</h3>
         <Button
           type="button"
           variant="ghost"
@@ -281,9 +281,9 @@ export function WifiAccessPointCard() {
   return (
     <section aria-labelledby="wifi-ap-heading" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       <div className="space-y-1.5 lg:col-span-5 text-right">
-        <h3 id="wifi-ap-heading" className="text-sm font-bold text-text-primary">
+        <h2 id="wifi-ap-heading" className="heading-panel">
           اکسس‌پوینت راه‌اندازی (Provisioning AP)
-        </h3>
+        </h2>
         <p className="text-xs leading-5 text-text-secondary">
           هنگامی که ESP32 نتواند به شبکه‌های ذخیره‌شده متصل شود، با این مشخصات نقطه دسترسی محلی ایجاد
           می‌کند تا امکان تنظیم مجدد فراهم بماند.

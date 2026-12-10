@@ -52,9 +52,7 @@ export default function SegmentListItem({
 
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
-              <h3 className="min-w-0 break-words text-sm font-semibold leading-5 text-text-primary sm:text-[15px]">
-                {seg.title}
-              </h3>
+              <h3 className="heading-item min-w-0 break-words">{seg.title}</h3>
               <span className="inline-flex min-h-6 shrink-0 items-center rounded-md border border-accent3/25 bg-accent3/10 px-2 text-xs font-medium text-accent3">
                 {categoryLabel}
               </span>

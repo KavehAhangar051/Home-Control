@@ -235,10 +235,7 @@ export function ExpandableTabs({
             )}
           >
             <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
-              <h2
-                id={`${panelId}-panel-heading`}
-                className="min-w-0 text-base font-semibold leading-5 text-text-primary"
-              >
+              <h2 id={`${panelId}-panel-heading`} className="heading-panel min-w-0">
                 {active.label}
               </h2>
               <div

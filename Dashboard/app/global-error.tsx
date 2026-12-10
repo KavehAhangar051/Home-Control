@@ -22,7 +22,7 @@ export default function GlobalError({
           role="alert"
           className="flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-border bg-card p-6 text-center sm:p-8"
         >
-          <h1 className="text-lg font-bold text-foreground">خطای بحرانی در بارگذاری برنامه</h1>
+          <h1 className="heading-hero">خطای بحرانی در بارگذاری برنامه</h1>
           <p className="text-xs leading-6 text-muted-foreground">
             اجرای لایه اصلی داشبورد با خطا متوقف شد. می‌توانید صفحه را مجدداً راه‌اندازی کنید.
           </p>

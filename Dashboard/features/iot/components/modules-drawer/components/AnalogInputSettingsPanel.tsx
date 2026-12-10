@@ -151,7 +151,7 @@ export default function AnalogInputSettingsPanel({
         interpretation.model === "lm35" &&
         interpretation.displayMode === "gauge" && (
           <div className="space-y-3 rounded-xl border border-border-color bg-bg-primary p-3.5">
-            <h3 className="text-sm font-semibold text-text-primary">شخصی‌سازی Gauge دما</h3>
+            <h3 className="heading-item">شخصی‌سازی Gauge دما</h3>
             <div className="grid grid-cols-1 gap-3 @min-[420px]:grid-cols-2">
               <div className="space-y-1.5">
                 <Label
@@ -373,9 +373,7 @@ export default function AnalogInputSettingsPanel({
           {usesLm35
             ? `مقدار برحسب درجه وارد می‌شود؛ ضریب فعلی حدود ${Math.max(
                 1,
-                Math.round(
-                  1 / analogInputRawDeltaToDisplayValue(1, interpretation, adcResolution),
-                ),
+                Math.round(1 / analogInputRawDeltaToDisplayValue(1, interpretation, adcResolution)),
               )} واحد ADC برای ESP32 است. کالیبراسیون، تبدیل را دقیق‌تر می‌کند.`
             : "تنظیمات نمونه‌برداری و حداقل تغییر، فقط نحوه خواندن و ارسال مقدار خام ADC را کنترل می‌کنند."}
         </p>

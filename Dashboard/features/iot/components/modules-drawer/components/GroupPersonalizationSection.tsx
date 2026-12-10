@@ -67,8 +67,9 @@ export default function GroupPersonalizationSection() {
 
   const [selectedGroupName, setSelectedGroupName] = useState(() => groupNames[0] ?? "");
 
-  const [draftPersonalization, setDraftPersonalization] =
-    useState<GroupPersonalization>(EMPTY_GROUP_PERSONALIZATION);
+  const [draftPersonalization, setDraftPersonalization] = useState<GroupPersonalization>(
+    EMPTY_GROUP_PERSONALIZATION,
+  );
 
   const [openPicker, setOpenPicker] = useState<"background" | "accent" | null>(null);
 
@@ -83,8 +84,7 @@ export default function GroupPersonalizationSection() {
     () =>
       segments.filter(
         (segment) =>
-          segment.type !== "placeholder" &&
-          (segment.group?.trim() || "Test") === selectedGroupName,
+          segment.type !== "placeholder" && (segment.group?.trim() || "Test") === selectedGroupName,
       ),
     [segments, selectedGroupName],
   );
@@ -131,7 +131,7 @@ export default function GroupPersonalizationSection() {
       >
         <div className="flex items-center gap-2">
           <Layers3 className="size-4 text-accent3" aria-hidden="true" />
-          <h2 id="group-personalization-title" className="text-sm font-semibold text-text-primary">
+          <h2 id="group-personalization-title" className="heading-panel">
             شخصی‌سازی گروه‌ها
           </h2>
         </div>
@@ -156,7 +156,7 @@ export default function GroupPersonalizationSection() {
       <header className="space-y-1">
         <div className="flex items-center gap-2">
           <Layers3 className="size-4 text-accent3" aria-hidden="true" />
-          <h2 id="group-personalization-title" className="text-sm font-semibold text-text-primary">
+          <h2 id="group-personalization-title" className="heading-panel">
             شخصی‌سازی گروه‌ها
           </h2>
         </div>
@@ -190,7 +190,7 @@ export default function GroupPersonalizationSection() {
 
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-xs font-semibold text-text-secondary">پیش‌نمایش گروه</h3>
+          <h3 className="heading-group">پیش‌نمایش گروه</h3>
           <span className="text-[11px] text-text-muted">
             {groupSegments.length} قطعه در این گروه
           </span>
@@ -201,7 +201,9 @@ export default function GroupPersonalizationSection() {
         >
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-text-primary">{selectedGroupName}</p>
+              <p className="truncate text-sm font-semibold text-text-primary">
+                {selectedGroupName}
+              </p>
               <p className="mt-1 text-xs text-text-secondary">نمونه ظاهر قطعات این گروه</p>
             </div>
             <span
@@ -233,7 +235,7 @@ export default function GroupPersonalizationSection() {
         >
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="text-xs font-semibold text-text-primary">رنگ پس‌زمینه گروه</h3>
+              <h3 className="heading-group">رنگ پس‌زمینه گروه</h3>
               <p className="mt-1 text-[11px] text-text-secondary">
                 به‌صورت ملایم با سطح کارت ترکیب می‌شود.
               </p>
@@ -288,7 +290,7 @@ export default function GroupPersonalizationSection() {
         >
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="text-xs font-semibold text-text-primary">رنگ حاشیه گروه</h3>
+              <h3 className="heading-group">رنگ حاشیه گروه</h3>
               <p className="mt-1 text-[11px] text-text-secondary">
                 برای تشخیص سریع‌تر قطعات هم‌گروه.
               </p>
@@ -342,7 +344,7 @@ export default function GroupPersonalizationSection() {
       <div className="space-y-3 border-t border-border-color pt-4">
         <div className="flex items-center gap-2">
           <Palette className="size-4 text-accent3" aria-hidden="true" />
-          <h3 className="text-xs font-semibold text-text-secondary">الگوی پس‌زمینه</h3>
+          <h3 className="heading-group">الگوی پس‌زمینه</h3>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {GROUP_PATTERN_OPTIONS.map((option) => {

@@ -306,7 +306,7 @@ export default function ColorsSection() {
       <section className="space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
-            <h3 className="text-sm font-semibold text-text-primary">ظاهر داشبورد</h3>
+            <h2 className="heading-panel">ظاهر داشبورد</h2>
             <p className="text-xs leading-5 text-text-secondary">
               تم‌های آماده به تنظیمات شخصی‌سازی قبلی اضافه شده‌اند و جایگزین آن‌ها نیستند.
             </p>
@@ -350,7 +350,7 @@ export default function ColorsSection() {
 
       <section className="space-y-3 border-b border-border-color pb-4">
         <div className="space-y-1">
-          <h4 className="text-xs font-semibold text-text-secondary">رنگ پس‌زمینه حالت شب و روز</h4>
+          <h3 className="heading-group">رنگ پس‌زمینه حالت شب و روز</h3>
           <p className="text-xs leading-5 text-text-muted">
             پس‌زمینهٔ روشن و تاریک مستقل از هم قابل تنظیم است؛ سطح کارت‌ها و کادرها هماهنگ می‌شوند.
           </p>
@@ -376,7 +376,7 @@ export default function ColorsSection() {
       </section>
 
       <div className="space-y-3 border-b border-border-color pb-4">
-        <h4 className="text-xs font-semibold text-text-secondary">افکت تغییر تم</h4>
+        <h3 className="heading-group">افکت تغییر تم</h3>
         <ToggleGroup
           variant="outline"
           size="sm"
@@ -433,7 +433,7 @@ export default function ColorsSection() {
 
       {/* ۲. رنگ‌های جانبی */}
       <div className="space-y-1">
-        <h4 className="text-xs font-semibold text-text-secondary mb-2">رنگ‌های جانبی</h4>
+        <h3 className="heading-group mb-2">رنگ‌های جانبی</h3>
 
         {/* رنگ جانبی اول */}
         <div
@@ -558,7 +558,7 @@ export default function ColorsSection() {
 
       {/* ۳. رنگ‌های اصلی (تنظیم مقدار سیاهی و سفیدی) */}
       <div className="space-y-1 pt-2">
-        <h4 className="text-xs font-semibold text-text-secondary mb-2">رنگ‌های اصلی زمینه</h4>
+        <h3 className="heading-group mb-2">رنگ‌های اصلی زمینه</h3>
 
         {/* مقدار سیاهی حالت شب */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 px-3 rounded-lg border border-border-color bg-card-bg-solid">

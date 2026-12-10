@@ -67,9 +67,9 @@ export function MqttMessagingFields({
       className="grid grid-cols-1 gap-6 border-t border-border-color/70 pt-8 text-right lg:grid-cols-12"
     >
       <div className="space-y-1.5 lg:col-span-5">
-        <h3 id="mqtt-messaging-heading" className="text-sm font-bold text-text-primary">
+        <h2 id="mqtt-messaging-heading" className="heading-panel">
           تاپیک و تحویل پیام
-        </h3>
+        </h2>
         <p className="text-xs leading-5 text-text-secondary">
           پیشوند تاپیک باید با مقدار ثبت‌شده در فریمور ESP32 یکسان باشد تا فرمان‌ها و وضعیت پایه‌ها
           درست دریافت شوند.

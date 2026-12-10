@@ -115,7 +115,7 @@ export default function WorkflowPalettePanel({
     <>
       <div className="shrink-0 space-y-2.5 border-b border-border-color p-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="truncate text-xs font-bold text-text-primary">کتابخانه قطعات و گیت‌ها</h2>
+          <h2 className="heading-group truncate">کتابخانه قطعات و گیت‌ها</h2>
 
           <button
             type="button"

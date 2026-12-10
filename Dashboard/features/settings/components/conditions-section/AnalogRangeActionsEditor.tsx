@@ -450,7 +450,7 @@ export function AnalogRangeActionsEditor({
     <section className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
         <div>
-          <h5 className="text-[11px] font-bold text-text-primary sm:text-xs">{title}</h5>
+          <h6 className="heading-subgroup">{title}</h6>
           <p className="text-[10px] leading-tight text-text-muted">
             عملیات به‌ترتیب فهرست اجرا می‌شوند.
           </p>

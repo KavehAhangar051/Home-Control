@@ -96,9 +96,7 @@ export default function DownloadPage() {
               <Smartphone className="size-6" aria-hidden="true" />
             </span>
             <div className="space-y-1.5">
-              <h1 className="text-2xl font-bold tracking-tight text-text-primary sm:text-3xl">
-                دانلود اپلیکیشن اندروید
-              </h1>
+              <h1 className="heading-page">دانلود اپلیکیشن اندروید</h1>
               <p className="text-sm leading-7 text-text-secondary">
                 آخرین APK رسمی را دریافت کنید و پیش از نصب، منبع و SHA-256 فایل را بررسی کنید.
               </p>

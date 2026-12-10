@@ -42,8 +42,7 @@ export default function LightingDevicesPanel({
   lightingSegments,
   snapshot,
 }: LightingDevicesPanelProps) {
-  const { handleSetPinState, handleSetPinAnalogValue, handleBatchPinState } =
-    useDashboardActions();
+  const { handleSetPinState, handleSetPinAnalogValue, handleBatchPinState } = useDashboardActions();
 
   const pinsState = useIoTStore((s) => s.pinsState);
   const pinsAnalogValue = useIoTStore((s) => s.pinsAnalogValue);
@@ -106,7 +105,7 @@ export default function LightingDevicesPanel({
       <Card className="border-border-color bg-card-bg p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-text-primary">کنترل یکپارچه روشنایی</h2>
+            <h2 className="heading-panel">کنترل یکپارچه روشنایی</h2>
             <p className="text-xs text-text-secondary">
               همه تجهیزات روشنایی خانه را یکجا روشن، خاموش یا تنظیم نور کنید.
             </p>
@@ -190,9 +189,7 @@ export default function LightingDevicesPanel({
               key={seg.id}
               className={cn(
                 "space-y-3.5 border p-4 transition-colors duration-150",
-                isOn
-                  ? "border-accent3/60 bg-accent3/8"
-                  : "border-border-color bg-card-bg",
+                isOn ? "border-accent3/60 bg-accent3/8" : "border-border-color bg-card-bg",
               )}
             >
               <div className="flex items-start justify-between gap-3">
@@ -209,7 +206,7 @@ export default function LightingDevicesPanel({
                   </span>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <h3 className="truncate text-sm font-bold text-text-primary">{seg.title}</h3>
+                      <h3 className="heading-item truncate">{seg.title}</h3>
                       {isFlashing && (
                         <span className="inline-flex items-center gap-1 rounded-md bg-accent3/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent3">
                           <Sparkles className="size-3" aria-hidden="true" />
@@ -270,7 +267,10 @@ export default function LightingDevicesPanel({
                 <div className="space-y-2 border-t border-border-color/60 pt-3">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-text-secondary">شدت روشنایی PWM</span>
-                    <span dir="ltr" className="font-mono font-semibold tabular-nums text-text-primary">
+                    <span
+                      dir="ltr"
+                      className="font-mono font-semibold tabular-nums text-text-primary"
+                    >
                       {percent}%
                     </span>
                   </div>
@@ -330,4 +330,3 @@ export default function LightingDevicesPanel({
     </div>
   );
 }
-

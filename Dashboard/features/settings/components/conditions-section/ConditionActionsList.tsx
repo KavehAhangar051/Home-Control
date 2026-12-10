@@ -126,7 +126,7 @@ export function ConditionActionsList({
         <div className="flex items-center gap-2">
           <h4
             id={headingId}
-            className={`${colorClasses} flex min-w-0 items-center gap-1.5 text-[11px] font-bold leading-snug sm:text-xs`}
+            className={`heading-subgroup flex min-w-0 items-center gap-1.5 ${colorClasses}`}
           >
             <span aria-hidden="true" className={`size-1.5 rounded-full sm:size-2 ${bgClass}`} />
             هنگام {isHigh ? "فعال شدن" : "غیرفعال شدن"}

@@ -66,9 +66,9 @@ export function MqttFormFields({
     >
       <div className="space-y-4 lg:col-span-5">
         <div className="space-y-1.5">
-          <h3 id="mqtt-broker-heading" className="text-sm font-bold text-text-primary">
+          <h2 id="mqtt-broker-heading" className="heading-panel">
             تنظیمات بروکر
-          </h3>
+          </h2>
           <p className="text-xs leading-5 text-text-secondary">
             مرورگر با WebSocket امن و برد ESP32 با MQTT/TLS به یک بروکر مشترک متصل می‌شوند.
           </p>

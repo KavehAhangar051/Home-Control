@@ -9,10 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Segment } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
-import {
-  publishStartLightingEffect,
-  publishStopLightingEffect,
-} from "@/features/iot";
+import { publishStartLightingEffect, publishStopLightingEffect } from "@/features/iot";
 import { isAnalogOutputSegment } from "@/features/iot";
 import { formatSegmentPinLabel, isValidManagedPin } from "@/features/iot";
 import { normalizeRuleEffectConfig, type RuleEffectConfig } from "@/features/iot";
@@ -93,7 +90,9 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
 
     if (ok) {
       showToast(
-        pins.length > 0 ? "فرمان توقف افکت روی خروجی‌های انتخاب‌شده ارسال شد." : "تمام افکت‌های میکرو متوقف شدند.",
+        pins.length > 0
+          ? "فرمان توقف افکت روی خروجی‌های انتخاب‌شده ارسال شد."
+          : "تمام افکت‌های میکرو متوقف شدند.",
         "info",
       );
     }
@@ -113,13 +112,11 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <Cpu className="size-4 text-accent3" aria-hidden="true" />
-            <h3 className="text-sm font-bold text-text-primary">
-              اجرای مستقل افکت روی میکروکنترلر (دائمی)
-            </h3>
+            <h3 className="heading-item">اجرای مستقل افکت روی میکروکنترلر (دائمی)</h3>
           </div>
           <p className="text-xs leading-5 text-text-muted">
-            افکت‌های چشمک‌زن دیجیتال و فید نرم دیمر مستقیماً روی ESP32 اجرا می‌شوند و با بستن
-            داشبورد یا قطع اینترنت متوقف نمی‌شوند.
+            افکت‌های چشمک‌زن دیجیتال و فید نرم دیمر مستقیماً روی ESP32 اجرا می‌شوند و با بستن داشبورد یا
+            قطع اینترنت متوقف نمی‌شوند.
           </p>
         </div>
 
@@ -230,16 +227,14 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
               value={durationSec}
               onChange={(event) => {
                 const parsed = Number.parseInt(event.target.value, 10);
-                setDurationSec(
-                  Number.isFinite(parsed) ? Math.min(3600, Math.max(0, parsed)) : 0,
-                );
+                setDurationSec(Number.isFinite(parsed) ? Math.min(3600, Math.max(0, parsed)) : 0);
               }}
               className="bg-card-bg-solid p-2 rounded-lg text-xs text-left font-mono tabular-nums"
             />
           </div>
           <p className="self-end text-[11px] leading-5 text-text-muted">
-            برای اتصال افکت به کلیدهای فیزیکی (تک‌کلیک، دابل‌کلیک یا ورودی آنالوگ) می‌توانید از
-            بخش تنظیمات کلید ← شرط‌ها نیز اقدام کنید.
+            برای اتصال افکت به کلیدهای فیزیکی (تک‌کلیک، دابل‌کلیک یا ورودی آنالوگ) می‌توانید از بخش
+            تنظیمات کلید ← شرط‌ها نیز اقدام کنید.
           </p>
         </div>
       </div>

@@ -46,9 +46,7 @@ export default function AddSegmentDetailsStep({
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <h2 className="text-base font-semibold leading-snug text-text-primary sm:text-lg">
-        نام قطعه و گروه نمایش
-      </h2>
+      <h2 className="heading-panel">نام قطعه و گروه نمایش</h2>
 
       <FormDetailsInput
         selectedType={selectedType}

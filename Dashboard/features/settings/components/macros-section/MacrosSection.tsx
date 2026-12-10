@@ -190,9 +190,7 @@ export default function MacrosSection() {
     <section className="space-y-4 text-right sm:space-y-5" dir="rtl">
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 className="min-w-0 text-[13px] font-semibold leading-5 text-text-primary sm:text-base">
-            دکمه‌های ثبت‌شده
-          </h2>
+          <h2 className="heading-panel min-w-0">دکمه‌های ثبت‌شده</h2>
           <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md border border-border-color bg-bg-primary px-1.5 font-mono text-xs font-medium tabular-nums text-text-secondary">
             {macros.length}
           </span>
@@ -242,7 +240,7 @@ export default function MacrosSection() {
                   )}
                 </span>
                 <div className="min-w-0 space-y-0.5">
-                  <h3 className="truncate text-sm font-semibold leading-5 text-text-primary">
+                  <h3 className="heading-item truncate">
                     {title.trim() || (editingId === "new" ? "دکمه جدید" : "ویرایش دکمه")}
                   </h3>
                   <p className="text-xs leading-5 text-text-secondary">
@@ -287,9 +285,7 @@ export default function MacrosSection() {
               <div className="space-y-3 border-t border-border-color/80 pt-4">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex min-w-0 items-center gap-2">
-                    <h4 className="text-xs font-semibold leading-none text-text-primary sm:text-sm">
-                      عملیات
-                    </h4>
+                    <h4 className="heading-group">عملیات</h4>
                     <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md border border-border-color bg-bg-primary px-1.5 font-mono text-xs font-medium tabular-nums text-text-secondary">
                       {actions.length}
                     </span>
@@ -402,9 +398,7 @@ export default function MacrosSection() {
                   <MacroGlyph icon={macro.icon} className="size-4 sm:size-5" />
                 </span>
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <h3 className="min-w-0 break-words text-[13px] font-semibold leading-5 text-text-primary sm:text-sm">
-                    {macro.title}
-                  </h3>
+                  <h3 className="heading-item min-w-0 break-words">{macro.title}</h3>
                   <ul
                     aria-label="خلاصه عملیات دکمه"
                     className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-text-secondary"

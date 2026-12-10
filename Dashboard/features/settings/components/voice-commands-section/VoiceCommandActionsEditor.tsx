@@ -62,7 +62,7 @@ export function VoiceCommandActionsEditor({
   return (
     <div className="space-y-3 border-t border-border-color pt-3">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold text-text-primary">عملیات‌ها</h4>
+        <h3 className="heading-group">عملیات‌ها</h3>
         <Button
           type="button"
           variant="outline"

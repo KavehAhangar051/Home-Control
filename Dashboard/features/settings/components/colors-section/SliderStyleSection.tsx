@@ -35,7 +35,7 @@ export default function SliderStyleSection() {
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
           <Sliders className="size-4 text-accent3 shrink-0" aria-hidden="true" />
-          <h4 className="text-xs font-semibold text-text-secondary">سبک اسلایدرها</h4>
+          <h3 className="heading-group">سبک اسلایدرها</h3>
         </div>
 
         {!isDefaultSelected && (

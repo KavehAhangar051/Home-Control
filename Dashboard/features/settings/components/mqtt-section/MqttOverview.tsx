@@ -122,9 +122,9 @@ export function MqttOverview({
       className="grid grid-cols-1 gap-6 text-right lg:grid-cols-12"
     >
       <div className="space-y-1.5 lg:col-span-5">
-        <h3 id="mqtt-live-status-heading" className="text-sm font-bold text-text-primary">
+        <h2 id="mqtt-live-status-heading" className="heading-panel">
           وضعیت زنده ارتباط
-        </h3>
+        </h2>
         <p className="text-xs leading-5 text-text-secondary">
           ارتباط مرورگر و برد ESP32 به‌صورت مجزا با بروکر بررسی می‌شود تا علت قطعی سریع مشخص شود.
         </p>

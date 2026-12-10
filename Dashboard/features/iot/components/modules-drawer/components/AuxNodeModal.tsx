@@ -378,10 +378,7 @@ export default function AuxNodeModal() {
                           <Cpu className="size-4.5" strokeWidth={1.75} aria-hidden="true" />
                         </div>
                         <div className="min-w-0">
-                          <h2
-                            id={titleId}
-                            className="truncate font-sans text-sm font-semibold text-text-primary"
-                          >
+                          <h2 id={titleId} className="heading-panel truncate font-sans">
                             {isEditMode
                               ? `ویرایش برد کمکی #${editingNode.nodeId}`
                               : "افزودن برد کمکی"}

@@ -111,9 +111,7 @@ export default function AndroidDeviceInfoCard() {
   return (
     <div className="space-y-3 rounded-xl border border-border-color bg-card-bg p-3 text-right sm:p-4">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[13px] sm:text-sm font-bold text-text-primary">
-          مشخصات سخت‌افزار دستگاه
-        </h3>
+        <h3 className="heading-item">مشخصات سخت‌افزار دستگاه</h3>
         <button
           type="button"
           onClick={() => void refresh()}

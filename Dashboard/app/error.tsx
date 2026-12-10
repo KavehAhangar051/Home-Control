@@ -23,7 +23,7 @@ export default function AppError({
       className="flex min-h-dvh w-full flex-col items-center justify-center bg-background px-4 py-8 text-center text-foreground font-sans"
     >
       <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-border bg-card p-6 sm:p-8">
-        <h1 className="text-lg font-bold text-foreground">خطایی در داشبورد رخ داد</h1>
+        <h1 className="heading-hero">خطایی در داشبورد رخ داد</h1>
         <p className="text-xs leading-6 text-muted-foreground">
           مشکلی در اجرای صفحه پیش آمد. برای بازیابی وضعیت، دوباره تلاش کنید یا به صفحه اصلی
           بازگردید.

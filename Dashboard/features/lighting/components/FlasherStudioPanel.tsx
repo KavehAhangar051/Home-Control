@@ -10,11 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { Segment } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
-import {
-  analogDutyToPercent,
-  clampPwmResolution,
-  isAnalogOutputSegment,
-} from "@/features/iot";
+import { analogDutyToPercent, clampPwmResolution, isAnalogOutputSegment } from "@/features/iot";
 import { formatSegmentPinLabel } from "@/features/iot";
 import { cn } from "@/lib/utils";
 import {
@@ -165,7 +161,7 @@ export default function FlasherStudioPanel({
                 )}
                 aria-hidden="true"
               />
-              <h2 className="text-sm font-bold text-text-primary sm:text-base">
+              <h2 className="heading-panel">
                 {isRunning ? `در حال اجرا: ${activeEffectMeta.title}` : "استودیو رقص نور و فلاشر"}
               </h2>
               {isRunning && remainingSec !== null && (
@@ -215,7 +211,7 @@ export default function FlasherStudioPanel({
       <Card className="border-border-color bg-card-bg p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-text-primary">
+            <h3 className="heading-item">
               انتخاب تجهیزات روشنایی ({selectedSegments.length} از {lightingSegments.length})
             </h3>
             <p className="text-xs text-text-secondary">
@@ -297,7 +293,7 @@ export default function FlasherStudioPanel({
       <Card className="border-border-color bg-card-bg p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center gap-2">
           <Sparkles className="size-4 shrink-0 text-accent3" aria-hidden="true" />
-          <h3 className="text-sm font-semibold text-text-primary">انتخاب الگوی رقص نور</h3>
+          <h3 className="heading-item">انتخاب الگوی رقص نور</h3>
         </div>
 
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">

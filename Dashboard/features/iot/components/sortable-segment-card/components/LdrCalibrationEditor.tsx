@@ -106,7 +106,7 @@ export default function LdrCalibrationEditor({
   return (
     <section className="space-y-2.5 rounded-xl border border-border-color bg-bg-primary p-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold text-text-primary">کالیبراسیون شدت نور (LDR)</h3>
+        <h3 className="heading-group">کالیبراسیون شدت نور (LDR)</h3>
         <span className="font-mono text-xs tabular-nums text-text-secondary">
           {calibration.points.length}/{MAX_LDR_CALIBRATION_POINTS}
         </span>
@@ -165,10 +165,7 @@ export default function LdrCalibrationEditor({
         ) : (
           <div className="max-h-40 space-y-1 overflow-y-auto p-1.5">
             {calibration.points.map((point, index) => (
-              <div
-                key={point.id}
-                className="grid grid-cols-[1fr_1fr_auto] items-center gap-2"
-              >
+              <div key={point.id} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
                 <Input
                   aria-label={`لوکس مرجع نقطه ${index + 1}`}
                   type="number"
@@ -180,11 +177,7 @@ export default function LdrCalibrationEditor({
                   onChange={(event) => {
                     const lux = Number(event.target.value);
 
-                    if (
-                      !Number.isFinite(lux) ||
-                      lux < 0 ||
-                      lux > MAX_LDR_CALIBRATION_LUX
-                    ) {
+                    if (!Number.isFinite(lux) || lux < 0 || lux > MAX_LDR_CALIBRATION_LUX) {
                       return;
                     }
 
@@ -209,11 +202,7 @@ export default function LdrCalibrationEditor({
                   onChange={(event) => {
                     const rawAdc = Number(event.target.value);
 
-                    if (
-                      !Number.isInteger(rawAdc) ||
-                      rawAdc < 0 ||
-                      rawAdc > maxRawValue
-                    ) {
+                    if (!Number.isInteger(rawAdc) || rawAdc < 0 || rawAdc > maxRawValue) {
                       return;
                     }
 
@@ -233,9 +222,7 @@ export default function LdrCalibrationEditor({
                   onClick={() => {
                     const next = {
                       ...calibration,
-                      points: calibration.points.filter(
-                        (_, pointIndex) => pointIndex !== index,
-                      ),
+                      points: calibration.points.filter((_, pointIndex) => pointIndex !== index),
                     };
 
                     onChange(next);

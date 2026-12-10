@@ -49,7 +49,7 @@ export default function WelcomePortal() {
         <Card className="bezel-core overflow-hidden">
           <CardContent className="space-y-5 px-5 pb-6 sm:px-8 sm:pb-8">
             <div className="space-y-1">
-              <h2 className="text-fluid-lg font-bold tracking-tight text-balance text-text-primary">
+              <h2 className="heading-hero">
                 <ChromaticTextReveal
                   prefix="کنترل هوشمند"
                   words={["روشنایی.", "تجهیزات.", "اتوماسیون."]}
@@ -78,7 +78,7 @@ export default function WelcomePortal() {
                         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-accent3/25 bg-accent3/10 text-accent3">
                           <item.Icon className="size-4.5" strokeWidth={2} aria-hidden="true" />
                         </span>
-                        <h3 className="text-sm font-bold text-text-primary">{item.label}</h3>
+                        <h3 className="heading-item">{item.label}</h3>
                       </div>
                       <p className="text-sm leading-7 text-text-secondary">{item.description}</p>
                     </div>

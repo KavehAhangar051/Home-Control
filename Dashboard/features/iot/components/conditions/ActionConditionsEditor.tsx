@@ -144,7 +144,7 @@ export function ActionConditionsEditor({
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <h5 className="min-w-0 text-xs font-bold leading-5 text-text-primary">{title}</h5>
+          <h3 className="heading-subgroup min-w-0">{title}</h3>
           {conditions.length > 0 && (
             <span
               dir="ltr"

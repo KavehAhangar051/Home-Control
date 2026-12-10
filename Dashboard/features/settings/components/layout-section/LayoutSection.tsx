@@ -28,7 +28,7 @@ export default function LayoutSection({ headerTitle, setHeaderTitle }: LayoutSec
   return (
     <div className="space-y-6 text-right" dir="rtl">
       <div className="space-y-2">
-        <h4 className="text-xs font-semibold text-text-secondary">چیدمان فضای کار</h4>
+        <h2 className="heading-panel">چیدمان فضای کار</h2>
 
         <div className="flex flex-col gap-3 rounded-lg border border-border-color bg-card-bg-solid px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">

@@ -1,5 +1,11 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.38.2 — Heading hierarchy and one type ladder
+
+- Gives every heading in the dashboard a single, documented role: `<h1>` `heading-page`, hero `heading-hero` on `<h2>`, panel `heading-panel` on `<h2>`, item `heading-item` on `<h3>`/`<h4>`, group `heading-group` on `<h3>`/`<h4>`, subgroup `heading-subgroup` on the deepest `<h4>`–`<h6>`. Six utilities in `app/globals.css` now own size, weight, line height and colour, and 74 screens and components stop sizing headings with ad-hoc `text-*` classes.
+- Fixes the structural gaps behind the inconsistent prominence: `CardTitle` can render as `<h2>`, `<h3>` or `<h4>`, canvas/trellis/spatial/palette headers move from `<h3>`-only to `<h2>` with the compact `heading-group` tier, settings panels (MQTT, Wi-Fi, OTA, stability, macros, conditions) sit at `panel`, their sub-cards at `item` and `group`, and the condition editor's `<h4>`/`<h5>` chain is replaced by a strictly descending `<h3>`–`<h6>` outline.
+- Adds `tests/heading-hierarchy.test.mjs` to CI: it walks every `.tsx` under `app/`, `components/` and `features/`, rejects skipped levels, a second `<h1>` that is not in a separate render branch, and any heading that sets its own size instead of a role. `DESIGN.md` § Typography documents the ladder and the level-to-role mapping.
+- Presentation only: component props, data contracts, ESP32 behavior and persisted settings are unchanged. Dashboard MINOR release series (1.38.0); this patch carries it as 1.38.1; Native remains 1.10.1.
 ## Dashboard 1.37.5 — Choose a tab selection effect
 
 - Adds persisted dashboard choices for the shared tab controls: a gliding indicator, a stepped background fill, or a static selected state. Only one effect runs at once; disabling dashboard animations forces the static state. Dashboard-only PATCH; Native remains 1.10.1.

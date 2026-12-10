@@ -147,7 +147,7 @@ function DailyIconSlot({
           )}
         </div>
         <div className="min-w-0 flex-1 space-y-1">
-          <h4 className="text-sm font-semibold text-text-primary">{title}</h4>
+          <h3 className="heading-group">{title}</h3>
           <p className="text-xs leading-5 text-text-muted">{description}</p>
           <p className="break-all text-[11px] text-text-secondary">
             {assignment?.name ?? "هنوز تصویری برای این روز انتخاب نشده است"}
@@ -232,7 +232,9 @@ function DailyIconSlot({
                     />
                   )}
                 </span>
-                <span className="w-full truncate text-[10px] text-text-secondary">{preset.name}</span>
+                <span className="w-full truncate text-[10px] text-text-secondary">
+                  {preset.name}
+                </span>
                 {selected && (
                   <span className="absolute end-1 top-1 flex size-4 items-center justify-center rounded-full bg-accent3 text-accent3-foreground">
                     <Check className="size-3" aria-hidden="true" />
@@ -270,7 +272,7 @@ export default function DailyIconsSection() {
   const [animatedWidgetAvailable, setAnimatedWidgetAvailable] = useState(false);
   const profileId = authenticatedUserId ?? profile.profileId;
   const dayAssignments = profileId
-    ? assignmentsByProfile[profileId] ?? EMPTY_ASSIGNMENTS
+    ? (assignmentsByProfile[profileId] ?? EMPTY_ASSIGNMENTS)
     : EMPTY_ASSIGNMENTS;
   const selectedAssignments = dayAssignments[selectedDay];
   const isEnabled = profileId ? enabledByProfile[profileId] !== false : true;
@@ -418,10 +420,11 @@ export default function DailyIconsSection() {
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2">
             <Sparkles className="size-4 text-accent3" aria-hidden="true" />
-            <h3 className="text-sm font-semibold text-text-primary">تقویم آیکون‌های شخصی</h3>
+            <h2 className="heading-panel">تقویم آیکون‌های شخصی</h2>
           </div>
           <p className="text-xs leading-5 text-text-secondary">
-            برای هر روز هفته، فاویکان و آیکون میانبر خودت را جداگانه انتخاب کن؛ می‌توانی تصویر ثابت یا GIF بارگذاری کنی.
+            برای هر روز هفته، فاویکان و آیکون میانبر خودت را جداگانه انتخاب کن؛ می‌توانی تصویر ثابت
+            یا GIF بارگذاری کنی.
           </p>
         </div>
         <button
@@ -429,7 +432,10 @@ export default function DailyIconsSection() {
           aria-pressed={isEnabled}
           onClick={() => {
             setDailyIconsEnabled(profileId, !isEnabled);
-            showToast(!isEnabled ? "تغییر خودکار آیکون‌ها فعال شد." : "تغییر خودکار آیکون‌ها غیرفعال شد.", "success");
+            showToast(
+              !isEnabled ? "تغییر خودکار آیکون‌ها فعال شد." : "تغییر خودکار آیکون‌ها غیرفعال شد.",
+              "success",
+            );
           }}
           className={`min-h-10 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
             isEnabled
@@ -529,7 +535,8 @@ export default function DailyIconsSection() {
                       : "تصاویر فعلی ثابت هستند؛ برای انیمیشن، یک GIF در جایگاه آیکون میانبر اپلیکیشن انتخاب کن."}
                 </p>
                 <p className="text-[11px] leading-5 text-text-muted">
-                  این ویجت مستقل از آیکون APK است. با خاموش‌کردن گزینه، تصویرش به آیکون عادی برمی‌گردد؛ حذف خود ویجت از صفحه اصلی با کاربر است.
+                  این ویجت مستقل از آیکون APK است. با خاموش‌کردن گزینه، تصویرش به آیکون عادی
+                  برمی‌گردد؛ حذف خود ویجت از صفحه اصلی با کاربر است.
                 </p>
               </div>
               <Button
@@ -552,7 +559,8 @@ export default function DailyIconsSection() {
           <div className="flex min-w-0 items-start gap-2">
             <Smartphone className="mt-0.5 size-4 shrink-0 text-accent3" aria-hidden="true" />
             <p className="text-xs leading-5 text-text-secondary">
-              میانبر روزانه را یک‌بار به صفحه اصلی اضافه کن؛ Android تصویر همان روز را به‌روزرسانی می‌کند. GIF در میانبر به فریم اول تبدیل می‌شود.
+              میانبر روزانه را یک‌بار به صفحه اصلی اضافه کن؛ Android تصویر همان روز را به‌روزرسانی
+              می‌کند. GIF در میانبر به فریم اول تبدیل می‌شود.
             </p>
           </div>
           <Button
@@ -571,10 +579,15 @@ export default function DailyIconsSection() {
       <div className="space-y-1 rounded-xl border border-border-color/70 bg-card-hover-bg/40 p-3">
         <p className="text-xs font-semibold text-text-primary">نکات سازگاری و حریم خصوصی</p>
         <p className="text-[11px] leading-5 text-text-muted">
-          GIF برای فاویکان در مرورگرهای پشتیبان به‌صورت متحرک نمایش داده می‌شود؛ همه مرورگرها الزاماً انیمیشن فاویکان را اجرا نمی‌کنند. در Android میانبر شخصی قابل تغییر است، نه آیکون اصلی APK؛ iOS نیز برای آیکون اصلی فقط تصاویر ازپیش‌قرارگرفته در بسته برنامه را می‌پذیرد.
+          GIF برای فاویکان در مرورگرهای پشتیبان به‌صورت متحرک نمایش داده می‌شود؛ همه مرورگرها الزاماً
+          انیمیشن فاویکان را اجرا نمی‌کنند. در Android میانبر شخصی قابل تغییر است، نه آیکون اصلی APK؛
+          iOS نیز برای آیکون اصلی فقط تصاویر ازپیش‌قرارگرفته در بسته برنامه را می‌پذیرد.
         </p>
         <p className="text-[11px] leading-5 text-text-muted">
-          تنظیمات انتخاب آیکون برای حساب واردشده جداگانه ذخیره و از مسیر تنظیمات شخصی حساب همگام می‌شود. فایل‌های بارگذاری‌شده (از جمله GIF) در حافظه محلی همین نصب نگهداری می‌شوند و هنوز بین دستگاه‌ها منتقل نمی‌شوند؛ برای انتقال فایل‌ها به دستگاه دیگر باید آن‌ها را همان‌جا دوباره بارگذاری کنی. هیچ‌کدام از این داده‌ها به تنظیمات IoT یا ESP ارسال نمی‌شوند.
+          تنظیمات انتخاب آیکون برای حساب واردشده جداگانه ذخیره و از مسیر تنظیمات شخصی حساب همگام
+          می‌شود. فایل‌های بارگذاری‌شده (از جمله GIF) در حافظه محلی همین نصب نگهداری می‌شوند و هنوز بین
+          دستگاه‌ها منتقل نمی‌شوند؛ برای انتقال فایل‌ها به دستگاه دیگر باید آن‌ها را همان‌جا دوباره
+          بارگذاری کنی. هیچ‌کدام از این داده‌ها به تنظیمات IoT یا ESP ارسال نمی‌شوند.
         </p>
         <p className="text-[11px] leading-5 text-text-muted">
           حداکثر حجم هر فایل {Math.round(DAILY_ICON_MAX_UPLOAD_BYTES / (1024 * 1024))} مگابایت است.

@@ -414,10 +414,7 @@ export function DashboardIconPicker({
                   </div>
 
                   <div className="flex items-center justify-between gap-2 border-b border-border-color px-4 py-3">
-                    <h3
-                      id={titleId}
-                      className="min-w-0 truncate font-sans text-sm font-bold text-text-primary"
-                    >
+                    <h3 id={titleId} className="heading-item min-w-0 truncate font-sans">
                       {label}
                     </h3>
                     <div className="flex shrink-0 items-center gap-1.5">

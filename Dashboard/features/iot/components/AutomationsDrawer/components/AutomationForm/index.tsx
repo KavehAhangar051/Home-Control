@@ -330,7 +330,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
         <Card className="@container/autoform bezel-core !relative !gap-4 !overflow-hidden !p-3.5 sm:!gap-6 sm:!p-5">
           <header className="border-b border-border-color/80 pb-3.5 sm:pb-5">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-base font-bold text-text-primary">
+              <h2 className="heading-panel">
                 {editingId ? "ویرایش اتوماسیون" : "افزودن اتوماسیون جدید"}
               </h2>
               {editingId && (

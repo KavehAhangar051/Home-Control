@@ -134,9 +134,7 @@ export default function AddSegmentHardwareStep({
   return (
     <div className="space-y-5 sm:space-y-6 @container">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold leading-snug text-text-primary sm:text-lg">
-          اتصال و تنظیمات سخت‌افزاری
-        </h2>
+        <h2 className="heading-panel">اتصال و تنظیمات سخت‌افزاری</h2>
         <span className="text-xs text-text-secondary">
           {typeMeta.label} · {sourceMode === "virtual" ? "برد کمکی" : "برد مرکزی"}
         </span>

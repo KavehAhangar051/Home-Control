@@ -25,7 +25,7 @@ export function PaletteSymbolSection({
 
   return (
     <section className="space-y-1.5">
-      <h3 className="px-0.5 text-[10px] font-bold text-text-secondary">{title}</h3>
+      <h3 className="heading-subgroup px-0.5">{title}</h3>
 
       <div className="space-y-1.5">
         {entries.map((entry) => (
@@ -76,7 +76,7 @@ export function PaletteGroupsSection({
 
   return (
     <section className="space-y-1.5">
-      <h3 className="px-0.5 text-[10px] font-bold text-text-secondary">گروه‌ها</h3>
+      <h3 className="heading-subgroup px-0.5">گروه‌ها</h3>
 
       <div className="space-y-1.5">
         {showCustomGroup && (
@@ -149,7 +149,7 @@ export function PaletteSegmentsSection({
   return (
     <section className="space-y-1.5">
       <div className="flex items-center justify-between px-0.5 text-[10px] text-text-muted">
-        <h3 className="font-bold text-text-secondary">قطعات و پایه‌های سخت‌افزاری</h3>
+        <h3 className="heading-subgroup">قطعات و پایه‌های سخت‌افزاری</h3>
         <span className="tabular-nums">{activeSegments.length} قطعه</span>
       </div>
 

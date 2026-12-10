@@ -349,7 +349,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
       {/* Range List Header + Add Button */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
-          <h4 className="text-[11px] font-bold text-text-primary sm:text-xs">بازه‌های شرط آنالوگ</h4>
+          <h4 className="heading-group">بازه‌های شرط آنالوگ</h4>
           <span
             dir="ltr"
             className="rounded bg-card-bg-solid px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-text-secondary"

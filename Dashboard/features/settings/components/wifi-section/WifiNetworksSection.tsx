@@ -176,9 +176,9 @@ export function WifiNetworksSection() {
       <div className="space-y-3 lg:col-span-5 text-right">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <h3 id="wifi-networks-heading" className="text-sm font-bold text-text-primary">
+            <h2 id="wifi-networks-heading" className="heading-panel">
               شبکه‌های وای‌فای ذخیره‌شده
-            </h3>
+            </h2>
             <span
               dir="ltr"
               className="rounded-md border border-border-color bg-bg-main px-2 py-0.5 font-mono text-xs tabular-nums text-text-secondary"

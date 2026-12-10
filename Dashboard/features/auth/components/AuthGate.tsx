@@ -201,7 +201,7 @@ export function AuthGate() {
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <h1 className="text-base font-bold leading-snug text-text-primary sm:text-lg">
+                <h1 className="heading-hero">
                   {isBootstrapMode
                     ? "راه‌اندازی نخستین حساب رئیس سامانه"
                     : status?.workspaceName || "سامانه کنترل هوشمند IoT"}

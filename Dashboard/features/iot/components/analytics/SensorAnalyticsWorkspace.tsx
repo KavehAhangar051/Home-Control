@@ -389,7 +389,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
             <span className="flex size-11 items-center justify-center rounded-2xl bg-bg-main text-text-muted">
               <Thermometer className="size-5" aria-hidden="true" />
             </span>
-            <h1 className="text-base font-semibold text-text-primary">سنسور آنالوگی ثبت نشده</h1>
+            <h1 className="heading-hero">سنسور آنالوگی ثبت نشده</h1>
             <p className="max-w-sm text-sm leading-6 text-text-secondary">
               از «پالایه و ماژول‌ها» یک ورودی آنالوگ مثل LM35 یا LDR اضافه کنید تا داده‌اش اینجا نمایش
               داده شود.
@@ -405,7 +405,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
       <header className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <Activity className="size-4 shrink-0 text-accent3" aria-hidden="true" />
-          <h1 className="truncate text-base font-bold text-text-primary">تحلیل سنسورها</h1>
+          <h1 className="heading-hero truncate">تحلیل سنسورها</h1>
         </div>
         <span
           className={cn(
