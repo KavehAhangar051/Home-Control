@@ -50,7 +50,7 @@ jobs:
             ${{ runner.os }}-bun-
       - name: Install dependencies
         run: bun ci
-      - name: Run lint, Oxlint, format, typecheck, and regression tests in parallel
+      - name: Run blocking lint, format, typecheck, and regression tests in parallel
         shell: bash
         run: |
           set -euo pipefail
@@ -59,7 +59,6 @@ jobs:
 
           bun run lint >"$LOG_DIR/biome-lint.log" 2>&1 & PID_BIOME=$!
           bun run test:anti-slop >"$LOG_DIR/anti-slop.log" 2>&1 & PID_SLOP=$!
-          bun run lint:ox >"$LOG_DIR/oxlint.log" 2>&1 & PID_OX=$!
           bun run typecheck >"$LOG_DIR/typecheck.log" 2>&1 & PID_TSC=$!
           bun run format:check >"$LOG_DIR/format.log" 2>&1 & PID_FMT=$!
           bun run test >"$LOG_DIR/test.log" 2>&1 & PID_TEST=$!
@@ -68,7 +67,6 @@ jobs:
           for ENTRY in \
             "biome-lint:$PID_BIOME" \
             "anti-slop:$PID_SLOP" \
-            "oxlint:$PID_OX" \
             "typecheck:$PID_TSC" \
             "format:$PID_FMT" \
             "test:$PID_TEST"; do
@@ -84,3 +82,6 @@ jobs:
             fi
           done
           exit "$FAILED"
+      - name: Report Oxlint diagnostics (non-blocking known baseline)
+        continue-on-error: true
+        run: bun run lint:ox

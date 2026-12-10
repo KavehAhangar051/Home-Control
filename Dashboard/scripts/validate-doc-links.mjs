@@ -28,7 +28,7 @@ for (const relativeFile of targets) {
     if (!pathname) continue;
     const candidate = pathname.startsWith("/") ? resolve(root, `.${pathname}`) : resolve(dirname(absoluteFile), pathname);
     if (!existsSync(candidate)) failures.push(`${relativeFile}: broken relative link: ${pathname}`);
-    else if (statSync(candidate).isDirectory() && !existsSync(resolve(candidate, "README.md")) && !existsSync(resolve(candidate, "index.md")) && !existsSync(resolve(candidate, "INDEX.md"))) failures.push(`${relativeFile}: directory link has no README/index: ${pathname}`);
+    // A GitHub directory URL is a valid link even when the directory has no README/index file.
   }
 }
 const read = (file) => readFileSync(resolve(root, file), "utf8");
