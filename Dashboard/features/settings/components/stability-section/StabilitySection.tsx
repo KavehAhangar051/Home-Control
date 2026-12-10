@@ -68,8 +68,10 @@ function StabilitySectionContent({
         >
           پشتیبان‌گیری و همگام‌سازی
         </h2>
-        <BackupRestoreSection />
-        <CloudflareIntegration isDark={isDark} />
+        <div className="space-y-4 rounded-xl border border-border-color bg-card-bg p-3 sm:p-4">
+          <BackupRestoreSection />
+          <CloudflareIntegration isDark={isDark} />
+        </div>
       </section>
     </div>
   );

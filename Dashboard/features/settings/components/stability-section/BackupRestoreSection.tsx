@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { TEXT_SWAP_HOST_CLASSES, TextSwapLabel } from "@/components/microinteractions";
+import { Button } from "@/components/ui/button";
 import { Download, Share } from "@/components/ui/hugeicons-groups/media";
 import { CloudUpload } from "@/components/ui/hugeicons-groups/shell";
 import { buildDashboardBackupBundle, restoreDashboardBackup, useIoTStore } from "@/features/iot";
@@ -12,7 +12,6 @@ import {
 } from "@/lib/fileTransfer";
 import { triggerHaptic } from "@/lib/haptics";
 import { isJsonValue } from "@/lib/json";
-import { cn } from "@/lib/utils";
 
 function buildBackupFilename(): string {
   const datePart = new Date().toISOString().slice(0, 10);
@@ -118,72 +117,55 @@ export default function BackupRestoreSection() {
   };
 
   return (
-    <div className="space-y-3 rounded-xl border border-border-color bg-card-bg p-3 sm:p-4 text-right">
+    <div className="space-y-3 text-right">
       <div className="space-y-1">
-        <h3 className="text-[13px] sm:text-sm font-bold leading-snug text-text-primary">
+        <h3 className="text-sm font-bold leading-snug text-text-primary">
           پشتیبان‌گیری و بازیابی
         </h3>
-        <p className="text-[11px] sm:text-xs leading-relaxed text-text-secondary">
-          تنظیمات داشبورد، قطعات، قوانین، اتصال‌ها، چیدمان‌ها و گردش‌های کاری را در یک فایل JSON ذخیره
-          یا بازیابی کنید.
+        <p className="text-xs leading-relaxed text-text-secondary">
+          تنظیمات، قطعات، قوانین، چیدمان‌ها و گردش‌های کاری را در یک فایل JSON نگه دارید.
         </p>
       </div>
 
-      {/* Source: https://microinteractions.dev/text-swap/ */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <button
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <Button
           type="button"
+          variant="accent"
+          size="lg"
           disabled={busyAction !== null}
-          aria-label={busyAction === "export" ? "در حال ذخیره پشتیبان" : "ذخیره پشتیبان JSON"}
+          aria-busy={busyAction === "export"}
           onClick={handleExportBackup}
-          className={cn(
-            TEXT_SWAP_HOST_CLASSES,
-            "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-xl border border-accent3/35 bg-accent3/15 px-3 py-2 text-xs font-bold text-accent3 transition-[color,background-color,transform] hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:opacity-50",
-          )}
+          className="col-span-2 min-h-11 h-auto w-full whitespace-normal px-3 py-2 text-xs sm:col-span-1"
         >
-          <Download className="size-3.5 shrink-0" aria-hidden="true" />
-          {busyAction === "export" ? (
-            <span>در حال ذخیره...</span>
-          ) : (
-            <TextSwapLabel label="ذخیره پشتیبان" nextLabel="فایل JSON" />
-          )}
-        </button>
+          <Download className="size-4 shrink-0" aria-hidden="true" />
+          {busyAction === "export" ? "در حال ذخیره…" : "ذخیره نسخهٔ پشتیبان"}
+        </Button>
 
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="lg"
           disabled={busyAction !== null}
-          aria-label={busyAction === "share" ? "در حال ارسال پشتیبان" : "اشتراک‌گذاری پشتیبان"}
-          onClick={handleShareBackup}
-          className={cn(
-            TEXT_SWAP_HOST_CLASSES,
-            "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-xl border border-border-color bg-bg-main px-3 py-2 text-xs font-semibold text-text-primary transition-[color,border-color,transform] hover:border-accent3 hover:text-accent3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:opacity-50",
-          )}
-        >
-          <Share className="size-3.5 shrink-0" aria-hidden="true" />
-          {busyAction === "share" ? (
-            <span>در حال ارسال...</span>
-          ) : (
-            <TextSwapLabel label="اشتراک‌گذاری" nextLabel="کپی یا ارسال" />
-          )}
-        </button>
-
-        <button
-          type="button"
-          disabled={busyAction !== null}
-          aria-label={busyAction === "import" ? "در حال بازیابی پشتیبان" : "بازیابی از فایل JSON"}
+          aria-busy={busyAction === "import"}
           onClick={handleImportBackup}
-          className={cn(
-            TEXT_SWAP_HOST_CLASSES,
-            "inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-xl border border-border-color bg-bg-main px-3 py-2 text-xs font-semibold text-text-primary transition-[color,border-color,transform] hover:border-accent3 hover:text-accent3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:opacity-50",
-          )}
+          className="min-h-11 h-auto w-full whitespace-normal px-2 py-2 text-xs sm:px-3"
         >
-          <CloudUpload className="size-3.5 shrink-0" aria-hidden="true" />
-          {busyAction === "import" ? (
-            <span>در حال بازیابی...</span>
-          ) : (
-            <TextSwapLabel label="بازیابی از فایل" nextLabel="انتخاب JSON" />
-          )}
-        </button>
+          <CloudUpload className="size-4 shrink-0" aria-hidden="true" />
+          {busyAction === "import" ? "در حال بازیابی…" : "بازیابی از فایل"}
+        </Button>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          disabled={busyAction !== null}
+          aria-busy={busyAction === "share"}
+          onClick={handleShareBackup}
+          className="min-h-11 h-auto w-full whitespace-normal px-2 py-2 text-xs sm:px-3"
+        >
+          <Share className="size-4 shrink-0" aria-hidden="true" />
+          {busyAction === "share" ? "در حال اشتراک‌گذاری…" : "اشتراک‌گذاری"}
+        </Button>
       </div>
     </div>
   );
