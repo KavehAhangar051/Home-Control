@@ -135,7 +135,13 @@ export function ActionConditionsEditor({
   };
 
   return (
-    <div className={isInline ? "min-w-0 space-y-2 text-[11px] sm:text-xs" : "min-w-0 space-y-2.5 rounded-xl border border-border-color/80 bg-bg-primary/60 p-2.5 text-xs sm:p-3"}>
+    <div
+      className={
+        isInline
+          ? "min-w-0 space-y-2 text-[11px] sm:text-xs"
+          : "min-w-0 space-y-2.5 rounded-xl border border-border-color/80 bg-bg-primary/60 p-2.5 text-xs sm:p-3"
+      }
+    >
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <h5 className="min-w-0 text-xs font-bold leading-5 text-text-primary">{title}</h5>

@@ -1,5 +1,9 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.32.2 — Nested action-condition editor layout
+
+- Flattens nested action-condition editors inside segment and macro actions, removing redundant card borders while preserving standalone card presentation and the responsive touch-friendly controls. Dashboard-only PATCH release; Native remains 1.8.2 (Android `versionCode` 79232).
+
 ## Native 1.8.2 — Always-On Voice recognition build fix
 
 - Fixes the Android Native release compilation failure by passing the configured conversation-guard flag to the Vosk pre-roll candidate handler, matching the current four-argument method signature. Dashboard remains 1.32.1; Native PATCH release with Android `versionCode` 79232.
