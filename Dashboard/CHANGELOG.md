@@ -1,5 +1,11 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.38.4 — Measure and guard the APK payload
+
+- Adds `scripts/analyze-apk-size.mjs`, which reads an APK's zip central directory and attributes every stored byte to a payload (`assets/public` web export, each ABI's native libraries, `classes.dex`, `res`) plus a per-ABI table and named `libvosk.so`/`libjnidispatch.so` sizes. It accepts `--max-assets-pct` and `--max-apk-mb` as a release budget. On the arm64 native build the web payload is 7.65 MB raw (216 chunks, 2.2 MB gzip) and `libvosk.so` is roughly 46% of the file.
+- Adds `scripts/verify-native-web-assets.mjs` to both builds in `ota-release.yml`. A `bun run build` without `CAPACITOR_BUILD=true` leaves 442 `.br`/`.gz` sidecars in `out/`; Capacitor copies every one into `assets/public`, and Android stores assets uncompressed, so the web payload's share of the APK roughly doubles (measured 252 files / 7.65 MB clean vs 694 files / 12.02 MB with sidecars, +4.37 MB of duplication). The pre-flight now fails with a file-annotated error instead of shipping that, and also rejects source maps. Covers `tests/apk-size-budget.test.mjs` (10 cases, including real zip central-directory parsing).
+- `docs/APK-SIZE-BUDGET.md` records how to measure, what the numbers are, and the ranked remaining levers (drop the dead `/download` HTML entry from the native export, replace ECharts for the single sensor line chart, Vosk delivery strategy) with their limits. Build-tooling and CI only: no app code, assets or runtime behaviour changed; Dashboard 1.38.x, Native remains 1.10.1.
+
 ## Dashboard 1.38.3 — Restore ordinary button motion
 
 - Removes the tab-only animation selector added in 1.37.5 after clarifying the request concerns standard dashboard buttons. The existing tab behavior remains unchanged; the earlier selector is removed. Dashboard-only PATCH; Native remains 1.10.1.

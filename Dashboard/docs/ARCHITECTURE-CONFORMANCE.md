@@ -30,6 +30,7 @@ Inspected:
 - `features/iot/services/configBackupService.ts` and `features/settings/components/stability-section/BackupRestoreSection.tsx` — backup/restore orchestration and its UI caller.
 - `features/iot/components/workflows/workflowStorage.ts` — browser-local workflow persistence.
 - `docs/ANDROID-VOSK-SPEECH-MODELS.md` — Android model ownership and Native integration constraints.
+- `docs/APK-SIZE-BUDGET.md` — APK payload accounting (`node scripts/analyze-apk-size.mjs`) and the native web-asset pre-flight (`node scripts/verify-native-web-assets.mjs`).
 
 Graphify was used to discover candidate dependencies and linked tests. Its index represented commit `159d11f768e8f6817da6aa5489dfeb1fc22ddb5f`, which predates the reviewed commit. It was therefore used only as a discovery aid; relevant findings were checked against current-main source files.
 
