@@ -12,8 +12,8 @@ import {
   clearDashboardConsent,
   type DashboardPermissionId,
   type DashboardPermissionSnapshot,
-  openPermissionsSetupModal,
   openDashboardAppSettings,
+  openPermissionsSetupModal,
   type PermissionStateStatus,
   probeAllDashboardPermissions,
   readDashboardConsent,
@@ -105,77 +105,80 @@ export default function PermissionsStatusCard() {
   };
 
   return (
-    <div className="border-b border-border-color pb-3.5 sm:pb-4">
-      <div className="w-full rounded-xl border border-border-color bg-card-bg p-3 text-right sm:p-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 text-xs font-medium text-text-primary">
-            {hasCookie ? (
-              <CheckCircle aria-hidden="true" className="size-4 shrink-0 text-accent3" />
-            ) : (
-              <ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-text-secondary" />
-            )}
-            <span>
-              {hasCookie ? "راه‌اندازی اولیه تکمیل شده است" : "راه‌اندازی اولیه تکمیل نشده است"}
-            </span>
+    <div className="w-full rounded-xl border border-border-color bg-card-bg p-3 text-right sm:p-4 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="flex min-w-0 items-center gap-2 text-[13px] sm:text-sm font-bold leading-snug text-text-primary">
+          {hasCookie ? (
+            <CheckCircle aria-hidden="true" className="size-4 shrink-0 text-accent3" />
+          ) : (
+            <ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-text-secondary" />
+          )}
+          <span className="min-w-0">
+            {hasCookie ? "راه‌اندازی اولیه تکمیل شده است" : "راه‌اندازی اولیه تکمیل نشده است"}
           </span>
+        </h3>
 
+        <button
+          type="button"
+          onClick={() => void refresh()}
+          aria-label="به‌روزرسانی وضعیت دسترسی‌ها"
+          className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+        >
+          <RefreshCw aria-hidden="true" className="size-3.5" />
+        </button>
+      </div>
+
+      <div className="divide-y divide-border-color/70 border-y border-border-color/70">
+        {STATUS_ROWS.map(({ id, label, Icon }) => {
+          const meta = getStatusText(statuses[id]?.status, statuses[id]?.detail);
+
+          return (
+            <div
+              key={id}
+              className="flex items-start justify-between gap-3 py-2 text-[11px] sm:text-xs"
+            >
+              <span className="flex shrink-0 items-center gap-2 text-text-secondary">
+                <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+                <span>{label}</span>
+              </span>
+              <span className={`min-w-0 break-words text-left font-medium ${meta.className}`}>
+                {meta.label}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+        {statuses.microphone?.status === "denied" && (
           <button
             type="button"
-            onClick={() => void refresh()}
-            aria-label="به‌روزرسانی وضعیت دسترسی‌ها"
-            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+            onClick={() => void handleOpenDeviceSettings()}
+            className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border-color bg-bg-main px-3 py-2 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary"
           >
-            <RefreshCw aria-hidden="true" className="size-3.5" />
+            <Mic aria-hidden="true" className="size-3.5 shrink-0" />
+            <span>تنظیمات مجوز دستگاه</span>
           </button>
-        </div>
+        )}
+        <button
+          type="button"
+          onClick={handleOpenWizard}
+          className="inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-accent3 px-3 py-2 text-xs font-bold text-accent3-foreground transition-opacity hover:opacity-90"
+        >
+          <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0" />
+          <span>بازبینی و درخواست دسترسی‌ها</span>
+        </button>
 
-        <div className="divide-y divide-border-color/70 border-y border-border-color/70">
-          {STATUS_ROWS.map(({ id, label, Icon }) => {
-            const meta = getStatusText(statuses[id]?.status, statuses[id]?.detail);
-
-            return (
-              <div key={id} className="flex items-start justify-between gap-2 py-2 text-xs">
-                <span className="flex items-center gap-2 text-text-secondary">
-                  <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-                  <span>{label}</span>
-                </span>
-                <span className={`max-w-[62%] break-words text-right font-medium ${meta.className}`}>{meta.label}</span>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-          {statuses.microphone?.status === "denied" && (
-            <button
-              type="button"
-              onClick={() => void handleOpenDeviceSettings()}
-              className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border-color bg-bg-main px-3 py-2 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary whitespace-nowrap"
-            >
-              <Mic aria-hidden="true" className="size-3.5 shrink-0" />
-              <span>تنظیمات مجوز دستگاه</span>
-            </button>
-          )}
+        {hasCookie && (
           <button
             type="button"
-            onClick={handleOpenWizard}
-            className="inline-flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-accent3 px-3 py-2 text-xs font-medium text-accent3-foreground transition-opacity hover:opacity-90 whitespace-nowrap"
+            onClick={handleResetConsent}
+            className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border-color bg-bg-main px-3 py-2 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary"
           >
-            <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0" />
-            <span>بازبینی و درخواست دسترسی‌ها</span>
+            <RefreshCw aria-hidden="true" className="size-3.5 shrink-0" />
+            <span>بازنشانی راه‌اندازی</span>
           </button>
-
-          {hasCookie && (
-            <button
-              type="button"
-              onClick={handleResetConsent}
-              className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border-color bg-bg-main px-3 py-2 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary whitespace-nowrap"
-            >
-              <RefreshCw aria-hidden="true" className="size-3.5 shrink-0" />
-              <span>بازنشانی راه‌اندازی</span>
-            </button>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );

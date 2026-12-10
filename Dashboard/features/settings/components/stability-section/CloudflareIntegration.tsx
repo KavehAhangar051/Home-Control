@@ -8,15 +8,15 @@ import { CloudLightning, Server } from "@/components/ui/hugeicons-groups/control
 import { Globe } from "@/components/ui/hugeicons-groups/media";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { REFRESH_CLOUDFLARE_CONFIG_EVENT } from "@/features/iot";
-import { useIoTStore } from "@/features/iot";
 import {
   buildCloudflareConfigUrl,
   getCloudflareWorkerUrl,
   isMixedContentWorkerUrl,
   normalizeCloudflareWorkerUrl,
+  REFRESH_CLOUDFLARE_CONFIG_EVENT,
   setCloudflareWorkerUrl,
   subscribeCloudflareWorkerUrl,
+  useIoTStore,
 } from "@/features/iot";
 import { triggerHaptic } from "@/lib/haptics";
 
@@ -157,14 +157,18 @@ export default function CloudflareIntegration({
   const activeConfigEndpoint = isCfConnected ? buildCloudflareConfigUrl(activeWorkerUrl) : "";
 
   return (
-    <div className="pt-1 sm:pt-2 space-y-3.5 sm:space-y-4 text-right">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-bold text-xs text-accent3">نشانی Cloudflare Worker</span>
-        <span className="text-xs text-text-secondary">همگام‌سازی تنظیمات و چیدمان‌ها</span>
+    <div className="rounded-xl border border-border-color bg-card-bg p-3 sm:p-4 space-y-3.5 sm:space-y-4 text-right">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h3 className="text-[13px] sm:text-sm font-bold leading-snug text-text-primary">
+          نشانی Cloudflare Worker
+        </h3>
+        <span className="text-[11px] sm:text-xs text-text-secondary">
+          همگام‌سازی تنظیمات و چیدمان‌ها
+        </span>
       </div>
-      <p className="text-xs leading-5 text-text-secondary">
+      <p className="text-[11px] sm:text-xs leading-relaxed text-text-secondary">
         نشانی پایه Cloudflare Worker را وارد کنید. پس از ذخیره، داشبورد مستقیماً به مسیر{" "}
-        <code dir="ltr" className="font-mono text-xs text-text-primary">
+        <code dir="ltr" className="font-mono text-[11px] sm:text-xs text-text-primary">
           /config
         </code>{" "}
         درخواست می‌زند و اطلاعات دیتابیس را همگام‌سازی می‌کند.
@@ -195,8 +199,24 @@ export default function CloudflareIntegration({
           />
         </div>
       </form>
-      <div className="p-3 rounded-xl border border-border-color bg-card-hover-bg flex items-center justify-between focus-within:ring-2 focus-within:ring-accent3 focus-within:ring-offset-2 focus-within:ring-offset-card-bg">
+      <div
+        className={`p-3 rounded-xl border flex items-center justify-between transition-colors focus-within:ring-2 focus-within:ring-accent3 focus-within:ring-offset-2 focus-within:ring-offset-card-bg ${
+          manualSaveMode ? "border-accent3 bg-card-hover-bg" : "border-border-color bg-bg-main/60"
+        }`}
+      >
         <label htmlFor="manual-save-mode" className="flex items-center cursor-pointer gap-3 w-full">
+          <span className="flex flex-col flex-1 min-w-0 text-right">
+            <span
+              className={`text-[13px] sm:text-sm font-bold leading-snug ${
+                manualSaveMode ? "text-accent3" : "text-text-primary"
+              }`}
+            >
+              ذخیره دستی چیدمان
+            </span>
+            <span className="text-[11px] sm:text-xs text-text-secondary mt-1 leading-relaxed">
+              در این حالت، تغییرات چیدمان فقط با انتخاب «ذخیره تغییرات» به Cloudflare ارسال می‌شوند.
+            </span>
+          </span>
           <span className="relative shrink-0">
             <input
               id="manual-save-mode"
@@ -209,15 +229,9 @@ export default function CloudflareIntegration({
               value={manualSaveMode}
               size="sm"
               onColor="var(--accent3)"
-              offColor="var(--border-color)"
+              offColor="var(--bg-main)"
               reducedMotion={reduceMotion}
             />
-          </span>
-          <span className="flex flex-col flex-1 min-w-0 text-right">
-            <span className="text-xs font-bold text-text-primary">ذخیره دستی چیدمان</span>
-            <span className="text-xs text-text-secondary mt-0.5 leading-relaxed">
-              در این حالت، تغییرات چیدمان فقط با انتخاب «ذخیره تغییرات» به Cloudflare ارسال می‌شوند.
-            </span>
           </span>
         </label>
       </div>
@@ -232,13 +246,13 @@ export default function CloudflareIntegration({
             ? "در حال دریافت و اعمال تنظیمات..."
             : "دریافت و اعمال آخرین تنظیمات از سرور"}
         </button>
-        <p className="text-xs leading-5 text-text-secondary">
+        <p className="text-[11px] sm:text-xs leading-relaxed text-text-secondary">
           تنظیمات فعلی سرور دریافت می‌شود، جایگزین کش قبلی خواهد شد و بدون استفاده از نسخه قدیمی
           دوباره روی داشبورد اعمال می‌شود.
         </p>
       </div>
       <div
-        className={`p-3 rounded-xl border flex items-center justify-between text-right text-xs ${isCfConnected ? "bg-success-soft border-success/40 text-success" : "bg-card-hover-bg border-border-color text-text-secondary"}`}
+        className={`p-3 rounded-xl border flex items-center justify-between text-right text-[11px] sm:text-xs ${isCfConnected ? "bg-success-soft border-success/40 text-success" : "bg-bg-main/60 border-border-color text-text-secondary"}`}
       >
         <div className="flex items-center gap-2 justify-start w-full min-w-0">
           {isCfConnected ? (
@@ -253,7 +267,10 @@ export default function CloudflareIntegration({
                 : "نشانی Worker تنظیم نشده است؛ داده‌ها در حافظه محلی مرورگر ذخیره می‌شوند."}
             </span>
             {isCfConnected ? (
-              <span dir="ltr" className="font-mono text-xs opacity-90 truncate text-right">
+              <span
+                dir="ltr"
+                className="font-mono text-[11px] sm:text-xs opacity-90 truncate text-right"
+              >
                 {activeConfigEndpoint}
               </span>
             ) : null}

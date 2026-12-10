@@ -4,8 +4,7 @@ import { useState } from "react";
 import { TEXT_SWAP_HOST_CLASSES, TextSwapLabel } from "@/components/microinteractions";
 import { Download, Share } from "@/components/ui/hugeicons-groups/media";
 import { CloudUpload } from "@/components/ui/hugeicons-groups/shell";
-import { cn } from "@/lib/utils";
-import { useIoTStore, buildDashboardBackupBundle, restoreDashboardBackup } from "@/features/iot";
+import { buildDashboardBackupBundle, restoreDashboardBackup, useIoTStore } from "@/features/iot";
 import {
   openJsonWithFilePicker,
   saveJsonWithFilePicker,
@@ -13,6 +12,7 @@ import {
 } from "@/lib/fileTransfer";
 import { triggerHaptic } from "@/lib/haptics";
 import { isJsonValue } from "@/lib/json";
+import { cn } from "@/lib/utils";
 
 function buildBackupFilename(): string {
   const datePart = new Date().toISOString().slice(0, 10);
@@ -118,10 +118,12 @@ export default function BackupRestoreSection() {
   };
 
   return (
-    <div className="space-y-3 rounded-xl border border-border-color bg-card-hover-bg p-3 sm:p-3.5 text-right">
-      <div className="space-y-0.5">
-        <div className="text-xs font-bold text-text-primary">پشتیبان‌گیری و بازیابی</div>
-        <p className="text-[11px] leading-5 text-text-tertiary">
+    <div className="space-y-3 rounded-xl border border-border-color bg-card-bg p-3 sm:p-4 text-right">
+      <div className="space-y-1">
+        <h3 className="text-[13px] sm:text-sm font-bold leading-snug text-text-primary">
+          پشتیبان‌گیری و بازیابی
+        </h3>
+        <p className="text-[11px] sm:text-xs leading-relaxed text-text-secondary">
           تنظیمات داشبورد، قطعات، قوانین، اتصال‌ها، چیدمان‌ها و گردش‌های کاری را در یک فایل JSON ذخیره
           یا بازیابی کنید.
         </p>

@@ -248,8 +248,12 @@ function computeConflictGroup(core: string): string | null {
     }
 
     case 119: {
-      // 'w' -> w-
-      return core.startsWith("w-") ? "w" : null;
+      // 'w' -> w-, whitespace-
+      if (core.startsWith("w-")) return "w";
+
+      if (core.startsWith("whitespace-")) return "whitespace";
+
+      return null;
     }
 
     default:

@@ -24,13 +24,13 @@ export default function AnimationsToggle({
   };
 
   return (
-    <div className="space-y-3 border-b border-border-color pb-3.5 sm:space-y-3.5 sm:pb-4">
+    <div className="space-y-2.5 sm:space-y-3">
       <Toggle
         variant="outline"
         pressed={animationsEnabled}
         onPressedChange={handleToggle}
         aria-label="انیمیشن‌های رابط کاربری"
-        className={`switch-toggle h-auto min-h-16 flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-right transition-[background-color,border-color] duration-150 sm:p-4 ${
+        className={`switch-toggle flex h-auto min-h-[3.75rem] w-full items-center justify-between gap-3 whitespace-normal rounded-xl border p-3 text-right transition-[background-color,border-color] duration-150 sm:min-h-16 sm:p-4 ${
           animationsEnabled
             ? "border-accent3 bg-card-hover-bg"
             : "border-border-color bg-card-bg hover:bg-card-hover-bg"
@@ -38,13 +38,13 @@ export default function AnimationsToggle({
       >
         <span className="min-w-0 flex-1 space-y-1 text-right">
           <span
-            className={`block font-sans text-xs font-medium leading-5 transition-colors duration-150 ${
+            className={`block font-sans text-[13px] sm:text-sm font-bold leading-snug transition-colors duration-150 ${
               animationsEnabled ? "text-accent3" : "text-text-primary"
             }`}
           >
             انیمیشن‌های رابط کاربری
           </span>
-          <span className="block font-sans text-xs leading-relaxed text-text-secondary">
+          <span className="block font-sans text-[11px] sm:text-xs font-normal leading-relaxed text-text-secondary">
             {animationsEnabled
               ? "فعال · جابه‌جایی نرم کارت‌ها و کنترل‌ها"
               : "غیرفعال · کاهش بار پردازشی دستگاه"}
@@ -60,10 +60,12 @@ export default function AnimationsToggle({
         />
       </Toggle>
       {animationsEnabled && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 sm:px-2">
-          <span className="text-xs font-medium text-text-secondary">نرخ فریم انیمیشن</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 sm:px-2">
+          <span className="text-[11px] sm:text-xs font-medium text-text-secondary">
+            نرخ فریم انیمیشن
+          </span>
           <span
-            className="inline-flex h-8 items-center justify-center rounded-lg border border-accent3 bg-accent3 px-3 text-xs font-mono font-medium tabular-nums text-accent3-foreground"
+            className="inline-flex h-7 items-center justify-center rounded-lg border border-accent3 bg-accent3 px-2.5 text-[11px] sm:text-xs font-mono font-bold tabular-nums text-accent3-foreground"
             dir="ltr"
           >
             60 FPS

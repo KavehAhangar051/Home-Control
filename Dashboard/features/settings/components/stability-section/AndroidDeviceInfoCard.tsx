@@ -109,52 +109,55 @@ export default function AndroidDeviceInfoCard() {
     : [];
 
   return (
-    <div className="border-b border-border-color pb-3.5 sm:pb-4">
-      <div className="space-y-3 rounded-xl border border-border-color bg-card-bg p-3 text-right sm:p-4">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-text-primary">مشخصات سخت‌افزار دستگاه</span>
-          <button
-            type="button"
-            onClick={() => void refresh()}
-            disabled={isLoading}
-            aria-label="به‌روزرسانی مشخصات دستگاه"
-            className="inline-flex size-9 items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:text-text-primary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-          >
-            <RefreshCw aria-hidden="true" className="size-3.5" />
-          </button>
-        </div>
-        {isLoading ? (
-          <p className="text-xs text-text-muted">
-            <TextShimmer duration={1.8}>در حال دریافت مشخصات دستگاه…</TextShimmer>
-          </p>
-        ) : device ? (
-          <>
-            <div className="divide-y divide-border-color/70 border-y border-border-color/70">
-              {rows.map(({ label, value, Icon }) => (
-                <div key={label} className="flex items-start justify-between gap-3 py-2 text-xs">
-                  <span className="flex shrink-0 items-center gap-2 text-text-secondary">
-                    <Icon aria-hidden="true" className="size-3.5" />
-                    {label}
-                  </span>
-                  <span className="min-w-0 text-left font-medium text-text-primary" dir="ltr">
-                    {value}
-                  </span>
-                </div>
-              ))}
-            </div>
-            {device?.lowMemory || device?.lowRamDevice ? (
-              <p className="text-xs leading-5 text-warning">
-                {device?.lowMemory
-                  ? "اندروید در حال حاضر وضعیت کمبود حافظه را گزارش می‌کند."
-                  : "این دستگاه در گروه دستگاه‌های کم‌حافظه اندروید قرار دارد."}
-              </p>
-            ) : null}
-          </>
-        ) : null}
-        <p className="text-[11px] leading-5 text-text-muted">
-          این اطلاعات فقط روی دستگاه خوانده می‌شود و برای تشخیص سازگاری و عیب‌یابی نمایش داده می‌شود.
-        </p>
+    <div className="space-y-3 rounded-xl border border-border-color bg-card-bg p-3 text-right sm:p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-[13px] sm:text-sm font-bold text-text-primary">
+          مشخصات سخت‌افزار دستگاه
+        </h3>
+        <button
+          type="button"
+          onClick={() => void refresh()}
+          disabled={isLoading}
+          aria-label="به‌روزرسانی مشخصات دستگاه"
+          className="inline-flex size-9 items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:text-text-primary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+        >
+          <RefreshCw aria-hidden="true" className="size-3.5" />
+        </button>
       </div>
+      {isLoading ? (
+        <p className="text-[11px] sm:text-xs text-text-muted">
+          <TextShimmer duration={1.8}>در حال دریافت مشخصات دستگاه…</TextShimmer>
+        </p>
+      ) : device ? (
+        <>
+          <div className="divide-y divide-border-color/70 border-y border-border-color/70">
+            {rows.map(({ label, value, Icon }) => (
+              <div
+                key={label}
+                className="flex items-start justify-between gap-3 py-2 text-[11px] sm:text-xs"
+              >
+                <span className="flex shrink-0 items-center gap-2 text-text-secondary">
+                  <Icon aria-hidden="true" className="size-3.5" />
+                  {label}
+                </span>
+                <span className="min-w-0 text-left font-medium text-text-primary" dir="ltr">
+                  {value}
+                </span>
+              </div>
+            ))}
+          </div>
+          {device?.lowMemory || device?.lowRamDevice ? (
+            <p className="text-[11px] sm:text-xs leading-relaxed text-warning">
+              {device?.lowMemory
+                ? "اندروید در حال حاضر وضعیت کمبود حافظه را گزارش می‌کند."
+                : "این دستگاه در گروه دستگاه‌های کم‌حافظه اندروید قرار دارد."}
+            </p>
+          ) : null}
+        </>
+      ) : null}
+      <p className="text-[11px] leading-relaxed text-text-muted">
+        این اطلاعات فقط روی دستگاه خوانده می‌شود و برای تشخیص سازگاری و عیب‌یابی نمایش داده می‌شود.
+      </p>
     </div>
   );
 }

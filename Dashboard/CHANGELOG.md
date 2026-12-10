@@ -1,3 +1,9 @@
+## 1.32.1 — Mobile typography hierarchy and Stability settings UX refinements
+
+- Establishes a clear descending typographic hierarchy (`H1` page title -> `H2` section groups -> `H3` card headings -> supporting descriptions) across the Stability («پایداری») settings workspace (`WorkspaceSection.tsx`, `StabilitySection.tsx`, and all Stability sub-cards).
+- Fixes mobile text wrapping and switch collisions in `HapticsToggle`, `WakeLockToggle`, `AnimationsToggle`, `Accent4CycleToggle`, and `LowDataToggle` by registering the `whitespace-*` conflict group in `cn()` (`lib/utils.ts`) so `whitespace-normal` cleanly overrides `toggleVariants`'s `whitespace-nowrap`.
+- Standardizes card surfaces, mobile padding, touch targets, RTL spacing, and status alignment across `PermissionsStatusCard`, `AndroidDeviceInfoCard`, `PwaInstallCard`, `BackupRestoreSection`, and `CloudflareIntegration`. Dashboard-only PATCH release; Native remains `1.8.1` (`androidVersionCode`: `79231`).
+
 ## 1.32.0 — Multi-User Authentication, Hierarchical RBAC & Per-User Personalized Dashboards
 
 - Adds secure, non-spoofable multi-user identification and role-based access control (`owner` / `manager` / `member`) in `features/auth` and `lib/authSessionBridge.ts`:

@@ -236,7 +236,7 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
               stagger={0.04}
               blur={4}
               yOffset="20%"
-              className="min-w-0 truncate text-lg font-bold leading-snug tracking-tight text-balance text-text-primary sm:text-[1.75rem] lg:text-[2rem]"
+              className="min-w-0 text-2xl font-bold leading-tight tracking-tight text-balance text-text-primary sm:text-[1.75rem] lg:text-[2rem]"
             />
           </div>
         </div>

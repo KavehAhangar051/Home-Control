@@ -5,14 +5,14 @@ import { Activity } from "@/components/ui/hugeicons-groups/media";
 import { ChevronLeft } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore } from "@/features/iot";
 import { ACCORDION_CLIP } from "@/lib/presets";
-import AnimationsToggle from "./AnimationsToggle";
 import Accent4CycleToggle from "./Accent4CycleToggle";
+import AndroidDeviceInfoCard from "./AndroidDeviceInfoCard";
+import AnimationsToggle from "./AnimationsToggle";
 import BackupRestoreSection from "./BackupRestoreSection";
 import CloudflareIntegration from "./CloudflareIntegration";
 import HapticsToggle from "./HapticsToggle";
 import LowDataToggle from "./LowDataToggle";
 import PermissionsStatusCard from "./PermissionsStatusCard";
-import AndroidDeviceInfoCard from "./AndroidDeviceInfoCard";
 import PwaInstallCard from "./PwaInstallCard";
 import type { StabilitySectionProps } from "./types";
 import WakeLockToggle from "./WakeLockToggle";
@@ -26,25 +26,51 @@ function StabilitySectionContent({
   const setLowDataMode = useIoTStore((s) => s.setLowDataMode);
 
   return (
-    <div className="space-y-4 text-right">
-      <AnimationsToggle
-        animationsEnabled={animationsEnabled}
-        setAnimationsEnabled={setAnimationsEnabled}
-      />
-      <Accent4CycleToggle animationsEnabled={animationsEnabled} />
-      <LowDataToggle
-        lowDataMode={lowDataMode}
-        setLowDataMode={setLowDataMode}
-        animationsEnabled={animationsEnabled}
-        isDark={isDark}
-      />
-      <HapticsToggle animationsEnabled={animationsEnabled} />
-      <WakeLockToggle animationsEnabled={animationsEnabled} />
-      <PermissionsStatusCard />
-      <AndroidDeviceInfoCard />
-      <PwaInstallCard />
-      <BackupRestoreSection />
-      <CloudflareIntegration isDark={isDark} />
+    <div className="space-y-6 sm:space-y-7 text-right">
+      <section aria-labelledby="stability-perf-heading" className="space-y-2.5 sm:space-y-3">
+        <h2
+          id="stability-perf-heading"
+          className="text-[15px] sm:text-base font-bold text-text-primary"
+        >
+          عملکرد و تجربه کاربری
+        </h2>
+        <AnimationsToggle
+          animationsEnabled={animationsEnabled}
+          setAnimationsEnabled={setAnimationsEnabled}
+        />
+        <Accent4CycleToggle animationsEnabled={animationsEnabled} />
+        <LowDataToggle
+          lowDataMode={lowDataMode}
+          setLowDataMode={setLowDataMode}
+          animationsEnabled={animationsEnabled}
+          isDark={isDark}
+        />
+        <HapticsToggle animationsEnabled={animationsEnabled} />
+        <WakeLockToggle animationsEnabled={animationsEnabled} />
+      </section>
+
+      <section aria-labelledby="stability-device-heading" className="space-y-2.5 sm:space-y-3">
+        <h2
+          id="stability-device-heading"
+          className="text-[15px] sm:text-base font-bold text-text-primary"
+        >
+          دسترسی‌ها و وضعیت دستگاه
+        </h2>
+        <PermissionsStatusCard />
+        <AndroidDeviceInfoCard />
+        <PwaInstallCard />
+      </section>
+
+      <section aria-labelledby="stability-sync-heading" className="space-y-2.5 sm:space-y-3">
+        <h2
+          id="stability-sync-heading"
+          className="text-[15px] sm:text-base font-bold text-text-primary"
+        >
+          پشتیبان‌گیری و همگام‌سازی
+        </h2>
+        <BackupRestoreSection />
+        <CloudflareIntegration isDark={isDark} />
+      </section>
     </div>
   );
 }
