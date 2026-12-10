@@ -4,11 +4,11 @@ import { Plus } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { Effect } from "@/components/animate-ui/primitives/effects";
 import { Button } from "@/components/ui/button";
+import { Sliders } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { Sliders } from "@/components/ui/hugeicons-groups/shell";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
-import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
 import {
   clampAdcResolution,
   clampAdcSampleInterval,
@@ -20,8 +20,8 @@ import {
   isAnalogOutputSegment,
 } from "@/features/iot/utils/analogOutput";
 import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { buildSegmentCompositeUsageMap } from "@/features/iot/utils/compositeDevices";
+import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
 import type { Segment } from "../core/types";
 import SegmentListItem from "./SegmentListItem";
 
@@ -148,8 +148,9 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
   const filteredSegments = useMemo(
     () =>
       segments.filter((seg) => {
-        const matchesType = typeFilter === "all" || getSegmentCategory(seg) === typeFilter;
-        const matchesGroup = groupFilter === "" || resolveSegmentGroup(seg.group) === groupFilter;
+        if (typeFilter !== "all" && getSegmentCategory(seg) !== typeFilter) return false;
+        if (groupFilter !== "" && resolveSegmentGroup(seg.group) !== groupFilter) return false;
+        if (normalizedQuery === "") return true;
 
         const searchText = normalizeSearchText(
           [
@@ -162,11 +163,7 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
           ].join(" "),
         );
 
-        return (
-          matchesType &&
-          matchesGroup &&
-          (normalizedQuery === "" || searchText.includes(normalizedQuery))
-        );
+        return searchText.includes(normalizedQuery);
       }),
     [groupFilter, normalizedQuery, segments, typeFilter],
   );

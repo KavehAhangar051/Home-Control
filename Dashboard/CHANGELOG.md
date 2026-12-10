@@ -1,5 +1,9 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.38.8 — Skip unused segment search work
+
+- The Modules segment list now avoids constructing and normalizing each segment's search text when the search field is empty, and only builds it for entries that pass the selected type and group filters. Search behavior and displayed UI remain unchanged. Dashboard-only PATCH; Native remains 1.10.2.
+
 ## Dashboard 1.38.5 — Choose the Animations switch effect
 
 - Adds three persisted effects for the square switch in “Animations UI”: the thumb breaks into moving grains, the background fills in steps (mirrored for RTL/LTR), or the switch uses its standard motion. Only that switch changes; other Dissolve toggles keep their existing appearance. Dashboard and system reduced-motion settings snap the switch immediately. Dashboard-only PATCH; Native remains 1.10.1.
