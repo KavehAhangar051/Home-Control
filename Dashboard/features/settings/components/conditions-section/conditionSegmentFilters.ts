@@ -1,6 +1,5 @@
 import type { Segment } from "@/features/iot";
-import { isAnalogInputSegment } from "@/features/iot";
-import { isDigitalSensorInput } from "@/features/iot";
+import { isAnalogInputSegment, isDigitalSensorInput } from "@/features/iot";
 
 export type ConditionSegmentKindFilter = "all" | "digital" | "analog";
 
@@ -71,11 +70,15 @@ function normalizeConditionSearchText(value: string): string {
     .toLocaleLowerCase("fa");
 }
 
+export function normalizeConditionSearchQuery(searchQuery: string): string {
+  return normalizeConditionSearchText(searchQuery.trim());
+}
+
 export function matchesConditionSegment(
   segment: Segment,
   kindFilter: ConditionSegmentKindFilter,
   componentFilter: ConditionComponentFilter,
-  searchQuery: string,
+  normalizedSearchQuery: string,
 ): boolean {
   const kind = getConditionSegmentKind(segment);
 
@@ -85,9 +88,7 @@ export function matchesConditionSegment(
     return false;
   }
 
-  const query = normalizeConditionSearchText(searchQuery.trim());
-
-  if (!query) return true;
+  if (!normalizedSearchQuery) return true;
 
   const searchableText = normalizeConditionSearchText(
     [
@@ -102,5 +103,5 @@ export function matchesConditionSegment(
     ].join(" "),
   );
 
-  return searchableText.includes(query);
+  return searchableText.includes(normalizedSearchQuery);
 }

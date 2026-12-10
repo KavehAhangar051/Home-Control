@@ -1,5 +1,9 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.38.9 — Normalize condition search once per filter pass
+
+- Normalizes the Persian search query once when it changes instead of repeating the same Unicode normalization for every input segment. Segment filtering and results are unchanged. Dashboard-only PATCH; Native remains 1.10.2.
+
 ## Dashboard 1.38.8 — Skip unused segment search work
 
 - The Modules segment list now avoids constructing and normalizing each segment's search text when the search field is empty, and only builds it for entries that pass the selected type and group filters. Search behavior and displayed UI remain unchanged. Dashboard-only PATCH; Native remains 1.10.2.

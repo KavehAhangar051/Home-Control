@@ -2,24 +2,30 @@
 
 import { useMemo, useState } from "react";
 import { Effect } from "@/components/animate-ui/primitives/effects";
-import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import { Button } from "@/components/ui/button";
-import { validateAnalogRangeRuleList, validateRuleActionList } from "@/features/iot";
+import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import type { AnalogRangeRule, SegmentRule } from "@/features/iot";
-import { useIoTStore } from "@/features/iot";
-import { persistStoreConfigToCloudflare } from "@/features/iot";
-import { isSegmentRuleActive } from "@/features/iot";
-import { publishUpdateAnalogRangeRulesCommand, publishUpdateRuleCommand } from "@/features/iot";
-import { isAnalogInputSegment, isReadOnlyInputSegment } from "@/features/iot";
-import { isDigitalSensorInput } from "@/features/iot";
-import { isValidManagedPin } from "@/features/iot";
+import {
+  isAnalogInputSegment,
+  isDigitalSensorInput,
+  isReadOnlyInputSegment,
+  isSegmentRuleActive,
+  isValidManagedPin,
+  persistStoreConfigToCloudflare,
+  publishUpdateAnalogRangeRulesCommand,
+  publishUpdateRuleCommand,
+  useIoTStore,
+  validateAnalogRangeRuleList,
+  validateRuleActionList,
+} from "@/features/iot";
 import type { ConditionAction } from "./ConditionActionItem";
 import { ConditionSegment } from "./ConditionSegment";
 import { ConditionSegmentFilters } from "./ConditionSegmentFilters";
 import {
-  matchesConditionSegment,
   type ConditionComponentFilter,
   type ConditionSegmentKindFilter,
+  matchesConditionSegment,
+  normalizeConditionSearchQuery,
 } from "./conditionSegmentFilters";
 
 export default function ConditionsSection() {
@@ -38,13 +44,17 @@ export default function ConditionsSection() {
     () => segments.filter((segment) => isReadOnlyInputSegment(segment)),
     [segments],
   );
+  const normalizedSearchQuery = useMemo(
+    () => normalizeConditionSearchQuery(searchQuery),
+    [searchQuery],
+  );
 
   const filteredSegments = useMemo(
     () =>
       inputSegments.filter((segment) =>
-        matchesConditionSegment(segment, kindFilter, componentFilter, searchQuery),
+        matchesConditionSegment(segment, kindFilter, componentFilter, normalizedSearchQuery),
       ),
-    [componentFilter, inputSegments, kindFilter, searchQuery],
+    [componentFilter, inputSegments, kindFilter, normalizedSearchQuery],
   );
 
   const clearFilters = () => {
