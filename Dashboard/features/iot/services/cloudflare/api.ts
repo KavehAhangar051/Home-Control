@@ -1,5 +1,9 @@
 import type { EspConfig } from "@/features/iot/services/esp32Config";
-import { getActiveAuthBackend, getAuthBearerToken, notifyAuthSessionExpired } from "@/lib/authSessionBridge";
+import {
+  getActiveAuthBackend,
+  getAuthBearerToken,
+  notifyAuthSessionExpired,
+} from "@/lib/authSessionBridge";
 import {
   CircuitBreaker,
   CircuitOpenError,

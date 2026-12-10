@@ -653,7 +653,10 @@ export async function changeOwnAccountPassword(
 
     const activeUser = getActiveAuthUserSnapshot();
     if (activeUser) {
-      await getRemoteOfflineAuthVault(baseUrl).updateCachedRemotePassword(activeUser.id, newPassword);
+      await getRemoteOfflineAuthVault(baseUrl).updateCachedRemotePassword(
+        activeUser.id,
+        newPassword,
+      );
     }
 
     return { ok: true };

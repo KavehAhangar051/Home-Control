@@ -457,12 +457,15 @@ export class LocalAuthVault {
     };
   }
 
-
   /**
    * Cache a Cloudflare-authenticated account for same-device offline sign-in.
    * Only a fresh salted PBKDF2 hash is persisted; the password and Worker token are never stored.
    */
-  async cacheRemoteAccount(input: LoginInput, user: AuthUser, workspaceName: string): Promise<void> {
+  async cacheRemoteAccount(
+    input: LoginInput,
+    user: AuthUser,
+    workspaceName: string,
+  ): Promise<void> {
     const username = normalizeUsername(input.username);
 
     if (
@@ -470,8 +473,7 @@ export class LocalAuthVault {
       !username ||
       username !== normalizeUsername(user.username) ||
       !user.id.trim() ||
-      user.status !== "active" ||
-      validatePasswordStrength(input.password)
+      user.status !== "active"
     ) {
       return;
     }
@@ -590,9 +592,14 @@ export class LocalAuthVault {
     this.writeVault(doc);
   }
 
-  /** Keep this device's own offline credential aligned after the user changes their password online. */
-  async updateCachedRemotePassword(userId: string, newPassword: string): Promise<void> {
-    if (validatePasswordStrength(newPassword)) return;
+  /**
+   * Keep this device's own offline credential aligned after an accepted online password change.
+   */
+  async updateCachedRemotePassword(
+    userId: string,
+    newPassword: string,
+  ): Promise<void> {
+    if (!newPassword) return;
 
     const doc = this.readVault();
     const target = doc.users.find((item) => item.id === userId);

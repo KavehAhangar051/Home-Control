@@ -376,7 +376,7 @@ describe("offline Cloudflare account cache", () => {
   it("stores a salted local credential and allows same-device offline login", async () => {
     const storage = createMemoryVaultStorage();
     const vault = new LocalAuthVault(storage);
-    const password = "RemoteOwner123";
+    const password = "RemoteLegacyPassword";
     const remoteOwner = {
       id: "remote-owner-01",
       username: "remoteowner",
@@ -413,6 +413,16 @@ describe("offline Cloudflare account cache", () => {
     assert.equal(offlineLogin.data?.user.id, remoteOwner.id);
     assert.equal(offlineLogin.data?.user.role, "owner");
     assert.equal(offlineLogin.data?.user.permissions.canControlOutputs, true);
+
+    await vault.updateCachedRemotePassword(remoteOwner.id, "ChangedLegacyPassword");
+    assert.equal(
+      (await vault.login({
+        username: "remoteowner",
+        password: "ChangedLegacyPassword",
+      })).ok,
+      true,
+    );
+    assert.equal((await vault.login({ username: "remoteowner", password })).ok, false);
 
     const wrongPassword = await vault.login({
       username: "remoteowner",
