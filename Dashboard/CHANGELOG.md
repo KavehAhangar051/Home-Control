@@ -1,5 +1,10 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.34.0 — Expanded icon catalog for segments, groups and macros
+
+- Expands the line-icon picker from 158 to 279 icons (121 new `lucide-react` icons) across the existing 8 Persian folders, covering kitchen/food, health/sport, pets, transport, office, garden, cleaning, security and cloud/weather variants with Persian labels and bilingual search keywords. The same expanded catalog is shared by segment, group and macro icon selection through `DashboardIconPicker` without changing persisted icon keys, payloads or store contracts.
+- Expands offline emoji suggestions from 70 to 135 with Persian search hints for air-gapped ESP32 networks. Dashboard-only MINOR release; Native remains 1.9.0 (Android `versionCode` 79233).
+
 ## Dashboard 1.33.0 — Per-user daily icon calendar and animated favicon
 
 - Adds a seven-day icon calendar to appearance settings. Each weekday has independent favicon and Android home-screen shortcut slots, with a one-action option to reuse the same image for both.
@@ -12,6 +17,7 @@
 - Adds a Capacitor plugin for profile-scoped Android pinned home-screen shortcuts and a native receiver that refreshes them at local day changes, boot and system time/time-zone changes.
 - Native shortcut images are stored in app-private files and rendered as static PNG; GIF uploads use their first frame. Shortcut refresh timing remains subject to Android Doze and launcher scheduling.
 - This is a separate home-screen shortcut, not a replacement for the installed APK launcher icon. The release increments Android `versionCode` to 79233.
+
 ## Dashboard 1.32.4 — Hue-preserving background intensity
 
 - Fixes dark/light background sliders so they adjust the selected color's OKLCH lightness without washing its hue toward gray or replacing it with pure black/white. Keeps relative in-gamut chroma and alpha intact; value 70 remains neutral. Dashboard-only PATCH release; Native remains 1.8.2 (Android `versionCode` 79232).
