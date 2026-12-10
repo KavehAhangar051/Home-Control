@@ -1,5 +1,9 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.35.4 — BeUI Morph Select across the dashboard
+
+- Replaces the previous portaled dropdown surface with the composable BeUI Morph Select interaction: the trigger and option panel share one surface that grows open and folds back into the trigger. Applies through the shared `Select` adapter across dashboard dropdowns, preserving existing `<option>`/`<optgroup>` call sites, values, keyboard selection, RTL, validation and form names. Dashboard-only PATCH release; Native remains 1.10.1.
+
 ## Dashboard 1.35.3 — Backup and cloud sync settings polish
 
 - Brings backup, restore, sharing and Cloudflare synchronization into a clearer responsive group in Stability settings, using the dashboard's shared button and toggle controls. Keeps existing JSON transfer, Worker save/refresh, and manual layout-save behavior unchanged; Dashboard-only PATCH release, Native remains 1.10.1.

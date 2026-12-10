@@ -1,0 +1,107 @@
+"use client";
+
+import { m, type Variants } from "motion/react";
+import { type ReactNode, useContext, useLayoutEffect } from "react";
+import { Check } from "@/components/ui/hugeicons-groups/controls";
+import { cn } from "@/lib/utils";
+import { MENU_ITEM_CLASS, MenuItemHighlight } from "./menu/menu-item-highlight";
+import { ActiveOptionContext, RegistrarContext, useMorphContext } from "./select-morph-root";
+
+const ITEM_VARIANTS: Variants = {
+  hidden: { opacity: 0, y: -6 },
+  show: { opacity: 1, y: 0 },
+};
+
+function getText(node: ReactNode): string {
+  if (node === null || node === undefined || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(getText).join("");
+  if (typeof node === "object" && "props" in node) {
+    return getText((node as { props?: { children?: ReactNode } }).props?.children);
+  }
+  return "";
+}
+
+export interface MorphSelectItemProps {
+  value: string;
+  textValue?: string;
+  disabled?: boolean;
+  className?: string;
+  children: ReactNode;
+}
+
+export function MorphSelectItem({
+  value,
+  textValue,
+  disabled = false,
+  className,
+  children,
+}: MorphSelectItemProps) {
+  const context = useMorphContext("MorphSelectItem");
+  const activeContext = useContext(ActiveOptionContext);
+  const registrarOnly = useContext(RegistrarContext);
+  const selected = context.value === value;
+  const active = activeContext.activeId === value;
+  const label = textValue ?? (getText(children).trim() || value);
+
+  useLayoutEffect(() => {
+    context.register(value, label, disabled);
+    return () => context.unregister(value);
+  }, [context.register, context.unregister, value, label, disabled]);
+
+  if (registrarOnly) return null;
+
+  return (
+    <m.div
+      role="none"
+      variants={context.reduceMotion || context.instant ? undefined : ITEM_VARIANTS}
+    >
+      <button
+        type="button"
+        role="option"
+        aria-selected={selected}
+        aria-disabled={disabled || undefined}
+        disabled={disabled}
+        tabIndex={active ? 0 : -1}
+        data-morph-option={value}
+        onPointerMove={(event) => {
+          if (event.pointerType !== "touch" && !disabled && !active) activeContext.setActive(value);
+        }}
+        onClick={(event) => context.select(value, event.detail === 0)}
+        className={cn(
+          MENU_ITEM_CLASS,
+          "min-h-9 justify-between gap-2 text-text-primary transition-colors duration-100 hover:bg-sidebar-hover focus-visible:bg-sidebar-hover disabled:pointer-events-none disabled:opacity-45",
+          className,
+        )}
+      >
+        {active && !disabled ? (
+          <MenuItemHighlight
+            layoutId={`${context.listId}-highlight`}
+            reduce={context.reduceMotion}
+            instant={!activeContext.glide}
+          />
+        ) : null}
+        <span className="relative z-[1] min-w-0 flex-1 truncate">{children}</span>
+        {selected ? (
+          <Check aria-hidden="true" className="relative z-[1] size-3.5 shrink-0 text-accent3" />
+        ) : null}
+      </button>
+    </m.div>
+  );
+}
+
+export interface MorphSelectGroupProps {
+  label: string;
+  children: ReactNode;
+}
+
+export function MorphSelectGroup({ label, children }: MorphSelectGroupProps) {
+  return (
+    <fieldset className="m-0 min-w-0 border-0 p-0">
+      {label ? (
+        <legend className="px-3 py-1 text-[11px] font-semibold text-text-muted">{label}</legend>
+      ) : null}
+      {children}
+    </fieldset>
+  );
+}

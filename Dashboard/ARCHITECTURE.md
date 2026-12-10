@@ -82,11 +82,11 @@ This document is the primary technical guide for contributors and coding agents 
 - Incoming `pin_update` and `state_sync` telemetry continues to update device state, PWM values, timers, and sensor displays.
 - BLE reuses the existing ESP32 JSON command contract and 244-byte GATT write limit. A successful ATT write is transport acceptance only, not proof of physical pin actuation; `pin_update`/`state_sync` notifications remain the source of observed state. WebSocket and MQTT remain automatic fallbacks.
 
-## Dashboard Select morph interaction (6 December 2026)
+## Dashboard Select morph interaction (10 December 2026)
 
-- Every dashboard dropdown selector uses the shared `components/ui/select.tsx` implementation. Its trigger and popup share one Motion layout identity: the trigger morphs into the expanded panel and back as a single surface, with the selected value mirrored in the panel header and a staggered option entrance.
-- Preserve the shared Select API (`<Select><option /></Select>`), controlled/uncontrolled values, empty-value sentinel, optgroups, disabled options, error descriptions, RTL direction, and Base UI listbox keyboard/focus behavior. Do not introduce native `<select>` or one-off dropdown implementations for ordinary selection fields.
-- The morph spring and option entrance use the project's shared reduced-motion preference. When animations are enabled, keep the full morph and stagger; when reduced motion is requested, skip motion without changing selection behavior.
+- Every ordinary dashboard dropdown flows through `components/ui/select.tsx`, a compatibility adapter over the composable BeUI Morph Select in `components/motion/select-morph.tsx`. The closed trigger and open list panel occupy the same local surface and share a per-instance Motion `layoutId`; opening replaces the trigger with the growing panel, and closing folds the panel back into the trigger rather than presenting a detached portal.
+- Keep the adapter API (`<Select><option /></Select>` / `<optgroup>`), controlled and uncontrolled value handling, empty-value sentinel, synthetic `onChange` compatibility, named form values, disabled/grouped options, error associations, RTL, typeahead, arrow/Home/End navigation, and focus restoration. Do not introduce native dropdown widgets or one-off visual select patterns for ordinary fields.
+- The composable surface follows BeUI's mirrored value header and shared active-option highlight, with a bounded scrollable option list. Motion uses `m.*` under the app's `LazyMotion` and the authoritative `animationsEnabled` preference; reduced motion skips the morph and stagger without changing selection behavior. Custom tabs, segmented controls, toggle groups, and radio-card selectors are not ordinary dropdowns and remain unchanged.
 
 ## Mobile auxiliary-board action placement (5 December 2026)
 
@@ -1267,17 +1267,16 @@ The APK download link exposes its Android API compatibility note through aria-de
 - These are dashboard presentation/rendering changes only. Store actions, navigation state, automation, MQTT messages, ESP32 commands, persistence and backend contracts are unchanged. No FPS improvement is claimed without a matched device/browser Performance trace.
 
 
-## Morph Select shared-surface interaction (5 December 2026)
+## BeUI Morph Select shared-surface interaction (10 December 2026)
 
-- The shared dashboard `Select` keeps its existing Base UI primitive, option/optgroup parsing, controlled and uncontrolled values, synthetic change-event compatibility, form naming, disabled options, keyboard behavior, focus management, and portal positioning.
-- The trigger and popup now share a per-instance Motion `layoutId` inside an isolated `LayoutGroup`, so the trigger surface morphs into the option panel and back instead of running an independent zoom/slide entrance. The popup's old scale/slide keyframes are removed to avoid competing transform animations.
-- The morph uses the existing `SPRING_LAYOUT` token and the dashboard's authoritative `animationsEnabled` preference through `useDashboardReducedMotion`. When animations are disabled, the shared transition is immediate; no option, form, persistence, MQTT, ESP32, or backend contract changes.
-- All consumers of `@/components/ui/select` inherit the interaction centrally. Custom tabs, segmented controls, toggle groups, and radio-card selectors are not Select controls and remain unchanged.
+- The dashboard adapter in `components/ui/select.tsx` retains the existing `<Select><option /></Select>` API, option/optgroup parsing, controlled and uncontrolled values, synthetic change-event compatibility, form naming, error feedback, and density variants while using the composable Morph Select implementation in `components/motion/select-morph.tsx`.
+- The closed trigger is replaced by the open panel; both use one per-instance Motion `layoutId` so the trigger's surface grows into the panel and folds back into place. The panel mirrors the active value, includes a shared active-row highlight, keeps options scrollable, and restores focus to the trigger after selection or dismissal.
+- The shared implementation adapts BeUI's interaction to dashboard RTL, semantic tokens, `m.*` under `LazyMotion`, and `useDashboardReducedMotion`. It preserves keyboard typeahead, arrow/Home/End movement, disabled/grouped options, and all existing callers centrally. No device, persistence, MQTT, ESP32, or backend contracts change.
 
 
 ## Motion layout measurement gating (5 December 2026)
 
-- The Morph Select trigger and popup now scope Motion layout measurements to the open/closed state. The shared `layoutId` morph and its existing spring remain unchanged, while unrelated parent renders no longer request fresh layout measurements for the shared surface.
+- The BeUI Morph Select uses a shared layout identity between the mutually exclusive trigger and panel, so presence changes drive the morph without adding a separate scale/slide entrance.
 - Toast stack items scope position-layout measurements to the ordered toast IDs. Measurements still run when a toast enters, exits, or the stack order changes, preserving the existing entrance, exit, and stack-reflow animations while skipping unrelated parent renders.
 - The ColorPicker trigger label measures its animated width only when the optional alpha suffix appears or disappears, not on every color-drag update. Tab indicators measure shared-layout geometry only when the active tab changes.
 - These changes are presentation-only. Toast timing, announcement behavior, Select values/events/focus, ColorPicker values, tab selection, store actions, MQTT, ESP32 commands, persistence, and backend contracts remain unchanged. No numeric FPS gain is claimed without a matched device/browser trace.
