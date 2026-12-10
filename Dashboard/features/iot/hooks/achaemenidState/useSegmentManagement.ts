@@ -26,6 +26,7 @@ import {
   planRemoveSegmentWithAuxRestore,
   planUpdateAuxNode,
 } from "@/features/iot/utils/auxNodeUtils";
+import { findHwModuleByGroup, isModuleChannelSegment } from "@/features/iot/utils/hwModuleUtils";
 import {
   normalizeCompositeDevice,
   validateCompositeDeviceDraft,
@@ -87,6 +88,7 @@ export function useSegmentManagement({
   const setGroupConfigs = useIoTStore((state) => state.setGroupConfigs);
   const setAuxNodes = useIoTStore((state) => state.setAuxNodes);
   const removeAuxNode = useIoTStore((state) => state.removeAuxNode);
+  const removeHwModule = useIoTStore((state) => state.removeHwModule);
   const upsertCompositeDevice = useIoTStore((state) => state.upsertCompositeDevice);
   const removeCompositeDevice = useIoTStore((state) => state.removeCompositeDevice);
   const setCompositeDevices = useIoTStore((state) => state.setCompositeDevices);
@@ -147,6 +149,7 @@ export function useSegmentManagement({
         },
         segments: storeBefore.segments,
         auxNodes: storeBefore.auxNodes,
+        hwModules: storeBefore.hwModules,
         targetPlaceholderId,
       });
 
@@ -363,6 +366,54 @@ export function useSegmentManagement({
       }
 
       const store = useIoTStore.getState();
+      const hwModule = findHwModuleByGroup(store.hwModules, groupId);
+
+      if (hwModule) {
+        const modSegments = store.segments.filter(
+          (segment) => isModuleChannelSegment(segment) && segment.moduleId === hwModule.moduleId,
+        );
+
+        if (modSegments.length > 0) {
+          void import("@/features/iot/services/mqtt/segmentPublishers").then(
+            ({ publishDeleteSegmentCommand }) => {
+              for (const segment of modSegments) {
+                publishDeleteSegmentCommand(segment.id, segment.pin);
+              }
+            },
+          );
+        }
+
+        removeHwModule(hwModule.moduleId);
+        setGroupsOrder(
+          (prev) => planRemoveGroup({ groupsOrder: prev, segments: [], groupId }).nextGroupsOrder,
+        );
+        setSegments((prev) => {
+          const nextSegments = prev
+            .filter(
+              (segment) =>
+                !(isModuleChannelSegment(segment) && segment.moduleId === hwModule.moduleId),
+            )
+            .map((segment) =>
+              Array.isArray(segment.extraGroups) && segment.extraGroups.includes(groupId)
+                ? {
+                    ...segment,
+                    extraGroups: segment.extraGroups.filter((g) => g !== groupId),
+                  }
+                : segment,
+            );
+
+          const remainingLighting = nextSegments.filter(isLightingOutputSegment);
+          void import("@/features/lighting").then(({ syncSelectedLightingSegments }) => {
+            syncSelectedLightingSegments(remainingLighting);
+          });
+
+          return nextSegments;
+        });
+        store.showToast(`ماژول «${hwModule.title}» و کانال‌های آن حذف شدند.`, "success");
+
+        return;
+      }
+
       const auxNode = findAuxNodeByGroup(store.auxNodes, groupId);
 
       const placeholder: Segment = {
@@ -442,6 +493,54 @@ export function useSegmentManagement({
       }
 
       const store = useIoTStore.getState();
+      const hwModule = findHwModuleByGroup(store.hwModules, groupId);
+
+      if (hwModule) {
+        const modSegments = store.segments.filter(
+          (segment) => isModuleChannelSegment(segment) && segment.moduleId === hwModule.moduleId,
+        );
+
+        if (modSegments.length > 0) {
+          void import("@/features/iot/services/mqtt/segmentPublishers").then(
+            ({ publishDeleteSegmentCommand }) => {
+              for (const segment of modSegments) {
+                publishDeleteSegmentCommand(segment.id, segment.pin);
+              }
+            },
+          );
+        }
+
+        removeHwModule(hwModule.moduleId);
+        setGroupsOrder(
+          (prev) => planRemoveGroup({ groupsOrder: prev, segments: [], groupId }).nextGroupsOrder,
+        );
+        setSegments((prev) => {
+          const nextSegments = prev
+            .filter(
+              (segment) =>
+                !(isModuleChannelSegment(segment) && segment.moduleId === hwModule.moduleId),
+            )
+            .map((segment) =>
+              Array.isArray(segment.extraGroups) && segment.extraGroups.includes(groupId)
+                ? {
+                    ...segment,
+                    extraGroups: segment.extraGroups.filter((g) => g !== groupId),
+                  }
+                : segment,
+            );
+
+          const remainingLighting = nextSegments.filter(isLightingOutputSegment);
+          void import("@/features/lighting").then(({ syncSelectedLightingSegments }) => {
+            syncSelectedLightingSegments(remainingLighting);
+          });
+
+          return nextSegments;
+        });
+        store.showToast(`ماژول «${hwModule.title}» و کانال‌های آن حذف شدند.`, "success");
+
+        return;
+      }
+
       const auxNode = findAuxNodeByGroup(store.auxNodes, groupId);
 
       if (auxNode) {

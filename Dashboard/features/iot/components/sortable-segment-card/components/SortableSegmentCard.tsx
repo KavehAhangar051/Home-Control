@@ -79,8 +79,14 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
   const isPinOn = useIoTStore((s) => Boolean(s.pinsState[segment.pin]));
   const { ref: dissolveRef, dissolving, dissolve } = useDissolve<HTMLDivElement>();
 
-  const resolvedGroup = segment.group || "Test";
-  const sortableData = useMemo(() => ({ group: resolvedGroup }), [resolvedGroup]);
+  const primaryGroup = segment.group || "Test";
+  const resolvedGroup = props.groupName || primaryGroup;
+  const isExtraInstance = resolvedGroup !== primaryGroup;
+  const sortableId = isExtraInstance ? `${resolvedGroup}::${segment.id}` : segment.id;
+  const sortableData = useMemo(
+    () => ({ group: resolvedGroup, segmentId: segment.id }),
+    [resolvedGroup, segment.id],
+  );
 
   const acceptSortable = useCallback(
     (source: { type?: unknown; data?: { group?: unknown } }) =>
@@ -93,7 +99,7 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
     handleRef,
     isDragging,
   } = useSortable({
-    id: segment.id,
+    id: sortableId,
     index,
     group: resolvedGroup,
     type: "Segment",

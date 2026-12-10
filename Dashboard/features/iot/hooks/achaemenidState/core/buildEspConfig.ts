@@ -41,6 +41,7 @@ export type EspConfigBuildSource = Pick<
   | "mqttConfig"
 > & {
   auxNodes?: IoTStoreState["auxNodes"];
+  hwModules?: IoTStoreState["hwModules"];
   compositeDevices?: IoTStoreState["compositeDevices"];
 };
 
@@ -85,6 +86,7 @@ export function buildEspConfig(params: EspConfigBuildSource): EspConfig {
     macros: params.macros,
     voiceCommands: params.voiceCommands,
     auxNodes: params.auxNodes ?? [],
+    hwModules: params.hwModules ?? [],
     compositeDevices: params.compositeDevices ?? [],
     wifi:
       params.wifiNetworksConfigured || accessPoint
@@ -105,8 +107,11 @@ export function buildEspConfig(params: EspConfigBuildSource): EspConfig {
  */
 const WHITESPACE_RUN_RE = /\s+/g;
 
-export function buildEspCfgV2Text(config: Pick<EspConfig, "segments" | "auxNodes">): string {
+export function buildEspCfgV2Text(
+  config: Pick<EspConfig, "segments" | "auxNodes" | "hwModules">,
+): string {
   const auxNodes = Array.isArray(config.auxNodes) ? config.auxNodes : [];
+  const hwModules = Array.isArray(config.hwModules) ? config.hwModules : [];
   const rawSegments = config.segments;
   const rawSegLen = rawSegments ? rawSegments.length : 0;
 
@@ -126,6 +131,15 @@ export function buildEspCfgV2Text(config: Pick<EspConfig, "segments" | "auxNodes
     const safeName = truncateUtf8String(replacedName, AUX_NODE_NAME_MAX_BYTES);
 
     out += `\nE id=${node.nodeId} mac=${node.mac} cap=${node.pinCapacity} chip=${chipCode} name=${safeName || `Node_${node.nodeId}`}`;
+  }
+
+  out += `\nH n=${hwModules.length}`;
+
+  for (let i = 0; i < hwModules.length; i++) {
+    const mod = hwModules[i];
+
+    if (mod.kind !== "shift_register_74hc595") continue;
+    out += `\nH id=${mod.moduleId} kind=595 ch=${mod.channelCount} p=${mod.pins.data},${mod.pins.clock},${mod.pins.latch}`;
   }
 
   let activeCount = 0;
@@ -167,7 +181,9 @@ export function buildEspCfgV2Text(config: Pick<EspConfig, "segments" | "auxNodes
       if (seg.adcLowThreshold !== undefined) line += ` lo=${seg.adcLowThreshold}`;
     }
 
-    if (isVirtualSegment(seg) && seg.nodeId !== undefined && seg.remotePin !== undefined) {
+    if (seg.moduleId !== undefined && seg.moduleId >= 1 && seg.moduleChannel !== undefined) {
+      line += ` mod=${seg.moduleId} ch=${seg.moduleChannel}`;
+    } else if (isVirtualSegment(seg) && seg.nodeId !== undefined && seg.remotePin !== undefined) {
       line += ` virt=1 node=${seg.nodeId} rpin=${seg.remotePin}`;
     }
 

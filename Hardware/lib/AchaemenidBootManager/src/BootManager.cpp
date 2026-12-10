@@ -881,9 +881,26 @@ __attribute__((noinline)) void BootManager::loadOfflineConfigFromNvs() const {
     }
   }
 
+  int restoredHwModules = 0;
+  if (ctx_.hwModuleStorage != nullptr && ctx_.hwModuleManager != nullptr) {
+    (*nvsResult).reset();
+    if (ctx_.hwModuleStorage->loadHwModules(*nvsResult)) {
+      ctx_.hwModuleManager->clearAllModules();
+      for (int i = 0; i < nvsResult->hwModuleCount; ++i) {
+        const HwModuleConfig& mod = nvsResult->hwModules[i];
+        if (!mod.valid) continue;
+        ctx_.hwModuleManager->upsertModule(mod);
+      }
+      restoredHwModules = ctx_.hwModuleManager->getActiveCount();
+      ctx_.hwModuleManager->printStatus();
+    }
+  }
+
   (*nvsResult).reset();
   if (ctx_.segmentStorage != nullptr && ctx_.segmentStorage->loadSegmentConfig(*nvsResult)) {
-    int applied = ConfigApplier::apply(*nvsResult, ctx_.pinManager, ctx_.auxNodeManager);
+    if (ctx_.hwModuleManager != nullptr) ctx_.hwModuleManager->beginBatch();
+    int applied = ConfigApplier::apply(*nvsResult, ctx_.pinManager, ctx_.auxNodeManager, ctx_.hwModuleManager);
+    if (ctx_.hwModuleManager != nullptr) ctx_.hwModuleManager->endBatch();
     ctx_.pinManager->printStatus();
     *ctx_.configLoadedFlag = true;
 
@@ -896,8 +913,9 @@ __attribute__((noinline)) void BootManager::loadOfflineConfigFromNvs() const {
     if (ctx_.eventBus != nullptr) {
       ctx_.eventBus->dispatch(evt);
     }
-  } else if (restoredAuxNodes > 0) {
-    INFOF("[Boot] Restored %d auxiliary ESP node(s) from NVS; no segments configured yet.", restoredAuxNodes);
+  } else if (restoredAuxNodes > 0 || restoredHwModules > 0) {
+    INFOF("[Boot] Restored %d auxiliary ESP node(s) and %d HW module(s) from NVS; no segments configured yet.",
+          restoredAuxNodes, restoredHwModules);
   } else {
     WARNING("[Boot] NVS empty or storage unavailable. No configuration loaded. Please push config.");
   }

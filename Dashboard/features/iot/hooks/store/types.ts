@@ -6,6 +6,9 @@ import type {
   CustomBundleCompositeDevice,
   CustomBundleDeviceConfig,
   EspConfig,
+  HwModuleConfig,
+  HwModuleKind,
+  HwModulePinsConfig,
   Macro,
   MacroAction,
   MacroActionCondition,
@@ -43,6 +46,9 @@ export type {
   CompositeDeviceKind,
   ConditionLogic,
   CustomBundleCompositeDevice,
+  HwModuleConfig,
+  HwModuleKind,
+  HwModulePinsConfig,
   Macro,
   MacroAction,
   MacroActionCondition,
@@ -149,6 +155,8 @@ export interface Segment {
   pin: string;
   title: string;
   group: string;
+  /** گروه‌های اضافی که سگمنت (مثلاً خروجی ماژول آماده) در آن‌ها نیز نمایش داده می‌شود. */
+  extraGroups?: string[];
   icon?: string;
   stateLabels?: SegmentStateLabels;
   state?: boolean;
@@ -171,6 +179,8 @@ export interface Segment {
   isVirtual?: boolean;
   nodeId?: number;
   remotePin?: number;
+  moduleId?: number;
+  moduleChannel?: number;
   outputCategory?: OutputDeviceCategory;
   rule?: SegmentRule;
 }
@@ -360,7 +370,7 @@ export type WorkspaceView =
   | "users"
   | "profile";
 
-export type ModulesSubTab = "add" | "list" | "devices" | "customize";
+export type ModulesSubTab = "add" | "hw-modules" | "devices" | "list" | "customize";
 
 export type LightingSubTab = "flasher" | "devices";
 
@@ -424,11 +434,17 @@ export interface AestheticSlice {
 
 export interface ConfigSlice {
   auxNodes: AuxNodeConfig[];
+  hwModules: HwModuleConfig[];
   compositeDevices: CompositeDevice[];
   setAuxNodes: (nodes: AuxNodeConfig[] | ((prev: AuxNodeConfig[]) => AuxNodeConfig[])) => void;
   upsertAuxNode: (node: AuxNodeConfig) => void;
   removeAuxNode: (nodeId: number) => void;
   updateAuxNodesOnlineStatus: (nodes: ReadonlyArray<{ id: number; online?: boolean }>) => void;
+  setHwModules: (
+    modules: HwModuleConfig[] | ((prev: HwModuleConfig[]) => HwModuleConfig[]),
+  ) => void;
+  upsertHwModule: (mod: HwModuleConfig) => void;
+  removeHwModule: (moduleId: number) => void;
   setCompositeDevices: (
     devices: CompositeDevice[] | ((prev: CompositeDevice[]) => CompositeDevice[]),
   ) => void;

@@ -34,8 +34,9 @@ bool PinManager::exportConfigSegmentAt(int registryIndex, SegmentConfig& segment
   segment.value = false;
   segment.analogValue = 0;
   segment.isVirtual = entry->isVirtual;
-  segment.nodeId = entry->isVirtual ? entry->nodeId : AUX_NODE_ID_LOCAL;
-  segment.remotePin = entry->isVirtual ? entry->remotePin : REMOTE_PIN_UNSET;
+  segment.isModuleChannel = entry->isModuleChannel;
+  segment.nodeId = (entry->isVirtual || entry->isModuleChannel) ? entry->nodeId : AUX_NODE_ID_LOCAL;
+  segment.remotePin = (entry->isVirtual || entry->isModuleChannel) ? entry->remotePin : REMOTE_PIN_UNSET;
 
   if (entry->type == SegmentType::AnalogOutput) {
     if (entry->isVirtual) {
@@ -109,6 +110,12 @@ void PinManager::printStatus() const {
                     entry->segmentId, segmentTypeToString(entry->type), entry->pinNumber, entry->nodeId,
                     entry->remotePin, getPinState(entry->pinNumber) ? "HIGH/ON" : "LOW/OFF",
                     static_cast<unsigned int>(entry->virt.analogValue), entry->autoOffDelay);
+      continue;
+    }
+    if (entry->isModuleChannel) {
+      Serial.printf("  [%d] MODULE id=%s type=%s vpin=%d -> mod#%u ch=%u state=%s autoOff=%ds\n", i,
+                    entry->segmentId, segmentTypeToString(entry->type), entry->pinNumber, entry->nodeId,
+                    entry->remotePin, getPinState(entry->pinNumber) ? "HIGH/ON" : "LOW/OFF", entry->autoOffDelay);
       continue;
     }
     if (entry->type == SegmentType::AnalogOutput) {

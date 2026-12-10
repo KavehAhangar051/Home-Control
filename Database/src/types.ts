@@ -142,11 +142,35 @@ export interface AuxNodeConfig {
 	online?: boolean;
 }
 
+/** نوع ماژول سخت‌افزاری چندپایه */
+export type HwModuleKind = "shift_register_74hc595";
+
+/** تنظیمات پایه‌های کنترلی شیفت‌رجیستر 74HC595 */
+export interface HwModulePinsConfig {
+	data: number;
+	clock: number;
+	latch: number;
+}
+
+/** تنظیمات یک ماژول سخت‌افزاری آماده (شیفت‌رجیستر و ...) */
+export interface HwModuleConfig {
+	id: string;
+	moduleId: number;
+	kind: HwModuleKind;
+	title: string;
+	groupName: string;
+	chipCount: number;
+	channelCount: number;
+	pins: HwModulePinsConfig;
+}
+
 /** تنظیمات یک پین در کانفیگ اصلی */
 export interface PinConfig {
 	id: string;
 	type: string;
 	pin: string | number;
+	group?: string;
+	extraGroups?: string[];
 	state?: boolean;
 	auto_off?: number;
 	autoOffDelay?: number;
@@ -162,6 +186,8 @@ export interface PinConfig {
 	isVirtual?: boolean;
 	nodeId?: number;
 	remotePin?: number;
+	moduleId?: number;
+	moduleChannel?: number;
 	rule?: PinRule;
 }
 

@@ -13,6 +13,7 @@ uniuno::INetworkManager* network = nullptr;
 String rawConfigPayload = "";
 PinManager pinManager;
 AuxNodeManager auxNodeManager;
+HwModuleManager hwModuleManager;
 uniuno::AchaemenidMQTT mqttClient;
 uniuno::Timer* appTimer = nullptr;
 uniuno::EventDispatcher eventBus;
@@ -28,6 +29,7 @@ BootManager* bootManager = nullptr;
 uniuno::LightingEffectManager lightingEffects;
 uniuno::ISegmentStorage* segmentStorage = nullptr;
 uniuno::IAuxNodeStorage* auxNodeStorage = nullptr;
+uniuno::IHwModuleStorage* hwModuleStorage = nullptr;
 
 // =============================================
 // State Variables

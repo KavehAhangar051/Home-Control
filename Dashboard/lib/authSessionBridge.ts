@@ -110,6 +110,7 @@ export interface BridgeSegmentLike {
   id: string;
   pin: string;
   group?: string;
+  extraGroups?: readonly string[];
 }
 
 export interface BridgeCompositeDeviceLike {
@@ -297,6 +298,29 @@ export function canBridgeUserUseVoice(user: BridgeAuthUserSnapshot | null): bool
   return user.permissions.canUseVoiceCommands && user.permissions.canControlOutputs;
 }
 
+function isSegmentVisibleInAnyGroup(
+  user: BridgeAuthUserSnapshot | null,
+  seg: BridgeSegmentLike,
+): boolean {
+  const primaryGroup = normalizeBridgeGroup(seg.group);
+
+  if (isSegmentVisibleForBridgeUser(user, seg.id, primaryGroup)) {
+    return true;
+  }
+
+  if (Array.isArray(seg.extraGroups)) {
+    for (let i = 0; i < seg.extraGroups.length; i += 1) {
+      const extra = seg.extraGroups[i]?.trim();
+
+      if (extra && isSegmentVisibleForBridgeUser(user, seg.id, extra)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 export function canBridgeUserControlPin(
   user: BridgeAuthUserSnapshot | null,
   pin: string,
@@ -320,7 +344,7 @@ export function canBridgeUserControlPin(
 
     matchedAnySegment = true;
 
-    if (!isSegmentVisibleForBridgeUser(user, seg.id, normalizeBridgeGroup(seg.group))) {
+    if (!isSegmentVisibleInAnyGroup(user, seg)) {
       return false;
     }
 
@@ -385,10 +409,21 @@ export function filterVisibleBridgeGroups(
   const visibleGroups = new Set<string>();
 
   for (let i = 0; i < segments.length; i += 1) {
-    const groupName = normalizeBridgeGroup(segments[i].group);
+    const seg = segments[i];
+    const groupName = normalizeBridgeGroup(seg.group);
 
-    if (isSegmentVisibleForBridgeUser(user, segments[i].id, groupName)) {
+    if (isSegmentVisibleForBridgeUser(user, seg.id, groupName)) {
       visibleGroups.add(groupName);
+    }
+
+    if (Array.isArray(seg.extraGroups)) {
+      for (let e = 0; e < seg.extraGroups.length; e += 1) {
+        const extra = seg.extraGroups[e]?.trim();
+
+        if (extra && isSegmentVisibleForBridgeUser(user, seg.id, extra)) {
+          visibleGroups.add(extra);
+        }
+      }
     }
   }
 

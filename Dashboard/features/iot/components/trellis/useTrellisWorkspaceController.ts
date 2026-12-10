@@ -3,6 +3,7 @@ import React from "react";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { isSegmentInGroup } from "@/features/iot/utils/hwModuleUtils";
 import { triggerHaptic } from "@/lib/haptics";
 import {
   buildGroupDockDocument,
@@ -206,8 +207,13 @@ function frameWorkspaceByGroupFilter(
   const targetPanelIds: string[] = [];
 
   for (const seg of segments) {
-    if ((seg.group || "Test") === selectedGroupFilter) {
-      const segView = ws.view(segmentViewId(seg.id));
+    if (isSegmentInGroup(seg, selectedGroupFilter)) {
+      const primaryGroup = seg.group || "Test";
+      const segView =
+        ws.view(segmentViewId(seg.id)) ??
+        (primaryGroup !== selectedGroupFilter
+          ? ws.view(segmentViewId(`${selectedGroupFilter}::${seg.id}`))
+          : undefined);
 
       if (segView) {
         targetPanelIds.push(segView.panelId);

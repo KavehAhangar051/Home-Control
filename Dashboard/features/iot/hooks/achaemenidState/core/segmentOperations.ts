@@ -3,6 +3,7 @@ import type {
   AnalogRangeRule,
   AuxNodeConfig,
   GroupsSlice,
+  HwModuleConfig,
   RuleGuardCondition,
   Segment,
   SegmentStateLabels,
@@ -191,9 +192,10 @@ export function planAddSegment(params: {
   segments: readonly Segment[];
   targetPlaceholderId: string | null;
   auxNodes?: readonly AuxNodeConfig[];
+  hwModules?: readonly HwModuleConfig[];
   createId?: () => string;
 }): AddSegmentDecision {
-  const { input, segments, targetPlaceholderId, auxNodes, createId } = params;
+  const { input, segments, targetPlaceholderId, auxNodes, hwModules, createId } = params;
 
   let targetPlaceholderIndex = -1;
 
@@ -322,6 +324,24 @@ export function planAddSegment(params: {
 
     if (!validation.isValid) {
       return { ok: false, errorMessage: validation.message };
+    }
+
+    const numericPin = Number(finalPin);
+
+    if (hwModules && Number.isInteger(numericPin)) {
+      const ownerMod = hwModules.find(
+        (m) =>
+          m.pins.data === numericPin ||
+          m.pins.clock === numericPin ||
+          m.pins.latch === numericPin,
+      );
+
+      if (ownerMod) {
+        return {
+          ok: false,
+          errorMessage: `پایه GPIO ${numericPin} توسط ماژول آماده «${ownerMod.title}» اشغال شده است.`,
+        };
+      }
     }
   }
 
@@ -491,9 +511,26 @@ export function planRemoveGroup(params: {
   segments: readonly Segment[];
   groupId: string;
 }): RemoveGroupPlan {
+  const nextSegments: Segment[] = [];
+
+  for (let i = 0; i < params.segments.length; i++) {
+    const s = params.segments[i];
+
+    if (resolveSegmentGroup(s.group) === params.groupId) continue;
+
+    if (Array.isArray(s.extraGroups) && s.extraGroups.includes(params.groupId)) {
+      nextSegments.push({
+        ...s,
+        extraGroups: s.extraGroups.filter((g) => g !== params.groupId),
+      });
+    } else {
+      nextSegments.push(s);
+    }
+  }
+
   return {
     nextGroupsOrder: params.groupsOrder.filter((g) => g !== params.groupId),
-    nextSegments: params.segments.filter((s) => resolveSegmentGroup(s.group) !== params.groupId),
+    nextSegments,
   };
 }
 

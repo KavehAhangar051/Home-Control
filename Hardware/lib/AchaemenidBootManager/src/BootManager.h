@@ -4,6 +4,7 @@
 #include <INetworkManager.h>
 #include <PinManager.h>
 #include <AuxNodeManager.h>
+#include <HwModuleManager.h>
 #include <Timer/Timer.h>
 #include <Events/IEventDispatcher.h>
 #include <Core/Async/Executor.h>
@@ -14,6 +15,7 @@
 #include <memory>
 #include "ISegmentStorage.h"
 #include "IAuxNodeStorage.h"
+#include "IHwModuleStorage.h"
 
 struct BootContext {
   uniuno::INetworkManager* network;
@@ -27,6 +29,8 @@ struct BootContext {
   AuxNodeManager* auxNodeManager = nullptr;
   uniuno::IAuxNodeStorage* auxNodeStorage = nullptr;
   void (*startLocalWebSocketServer)() = nullptr;
+  HwModuleManager* hwModuleManager = nullptr;
+  uniuno::IHwModuleStorage* hwModuleStorage = nullptr;
 };
 
 enum class BootState : uint8_t { CONNECT_WIFI = 0, DONE = 1, PROVISIONING = 2, RECONNECTING = 3 };

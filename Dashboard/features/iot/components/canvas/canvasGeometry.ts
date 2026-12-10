@@ -1,4 +1,5 @@
 import type { Segment } from "@/features/iot/hooks/store/types";
+import { getSegmentGroups } from "@/features/iot/utils/hwModuleUtils";
 import type {
   CanvasNodeRect,
   CanvasSizePreset,
@@ -242,13 +243,16 @@ function groupSegmentsByGroupName(
   }
 
   for (const seg of segments) {
-    const groupKey = seg.group || "Test";
-    const list = segmentsByGroup.get(groupKey);
+    const segGroups = getSegmentGroups(seg);
 
-    if (list) {
-      list.push(seg);
-    } else {
-      segmentsByGroup.set(groupKey, [seg]);
+    for (const groupKey of segGroups) {
+      const list = segmentsByGroup.get(groupKey);
+
+      if (list) {
+        list.push(seg);
+      } else {
+        segmentsByGroup.set(groupKey, [seg]);
+      }
     }
   }
 

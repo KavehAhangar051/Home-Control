@@ -139,9 +139,9 @@ struct StoredSegmentHeaderV6 {
   uint16_t adcDeltaThreshold;
   uint16_t adcHighThreshold;
   uint16_t adcLowThreshold;
-  uint8_t flags;     // bit0=isVirtual, bit1=ruleActive
-  uint8_t nodeId;    // 0=local, 1..16=aux node
-  uint8_t remotePin; // REMOTE_PIN_UNSET for local, 0..39 for remote
+  uint8_t flags;     // bit0=isVirtual, bit1=ruleActive, bit2=isModuleChannel
+  uint8_t nodeId;    // 0=local, 1..16=aux node, or 1..8=hw module
+  uint8_t remotePin; // REMOTE_PIN_UNSET for local, 0..39 for remote, 0..31 for hw module channel
   uint8_t highActionCount;
   uint8_t lowActionCount;
   uint8_t analogRangeCount;
@@ -784,15 +784,18 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
 
     const bool isVirtual = (hdr.flags & 0x01U) != 0U;
     const bool ruleActive = (hdr.flags & 0x02U) != 0U;
+    const bool isModuleChannel = !isVirtual && ((hdr.flags & 0x04U) != 0U);
     const bool idTerminated = memchr(hdr.id, '\0', sizeof(hdr.id)) != nullptr;
     const bool typeTerminated = memchr(hdr.type, '\0', sizeof(hdr.type)) != nullptr;
     const uint16_t maxAdcVal = (hdr.adcResolution >= MIN_ADC_RESOLUTION && hdr.adcResolution <= MAX_ADC_RESOLUTION)
                                    ? static_cast<uint16_t>((1UL << hdr.adcResolution) - 1UL)
                                    : MAX_ANALOG_INPUT_VALUE;
 
-    const bool pinValid = isVirtual ? isVirtualPin(hdr.pin) : isLocalGpioPin(hdr.pin);
-    const bool bindingValid = isVirtual ? (isValidAuxNodeId(hdr.nodeId) && isValidAuxRemotePin(hdr.remotePin))
-                                        : (hdr.nodeId == AUX_NODE_ID_LOCAL);
+    const bool pinValid = (isVirtual || isModuleChannel) ? isVirtualPin(hdr.pin) : isLocalGpioPin(hdr.pin);
+    const bool bindingValid =
+        isModuleChannel ? (isValidHwModuleId(hdr.nodeId) && isValidHwModuleChannel(hdr.remotePin))
+                        : (isVirtual ? (isValidAuxNodeId(hdr.nodeId) && isValidAuxRemotePin(hdr.remotePin))
+                                     : (hdr.nodeId == AUX_NODE_ID_LOCAL));
 
     if ((isV6 && blobLen != expectedV6Len) || !idTerminated || !typeTerminated || hdr.id[0] == '\0' ||
         hdr.type[0] == '\0' || !pinValid || !bindingValid || hdr.pwmResolution < MIN_PWM_RESOLUTION ||
@@ -820,6 +823,12 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
                       static_cast<unsigned int>(version), key);
         return false;
       }
+      if (isModuleChannel && out.segments[previous].isModuleChannel && out.segments[previous].nodeId == hdr.nodeId &&
+          out.segments[previous].remotePin == hdr.remotePin) {
+        Serial.printf("[SegStorage] Bank %c (v%u) rejected: duplicate module binding in %s\n", bank,
+                      static_cast<unsigned int>(version), key);
+        return false;
+      }
     }
 
     SegmentConfig& segment = out.segments[out.count];
@@ -836,8 +845,9 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
     segment.adcHighThreshold = hdr.adcHighThreshold;
     segment.adcLowThreshold = hdr.adcLowThreshold;
     segment.isVirtual = isVirtual;
-    segment.nodeId = isVirtual ? hdr.nodeId : AUX_NODE_ID_LOCAL;
-    segment.remotePin = isVirtual ? hdr.remotePin : REMOTE_PIN_UNSET;
+    segment.isModuleChannel = isModuleChannel;
+    segment.nodeId = (isVirtual || isModuleChannel) ? hdr.nodeId : AUX_NODE_ID_LOCAL;
+    segment.remotePin = (isVirtual || isModuleChannel) ? hdr.remotePin : REMOTE_PIN_UNSET;
     segment.valid = true;
     segment.rule.active = ruleActive;
 
@@ -1073,9 +1083,12 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
 
     const SegmentConfig& segment = segmentSnapshot;
     const bool isVirtual = segment.isVirtual;
-    const bool pinValid = isVirtual ? isVirtualPin(segment.pin) : isLocalGpioPin(segment.pin);
+    const bool isModuleChannel = !isVirtual && segment.isModuleChannel;
+    const bool pinValid = (isVirtual || isModuleChannel) ? isVirtualPin(segment.pin) : isLocalGpioPin(segment.pin);
     const bool bindingValid =
-        !isVirtual || (isValidAuxNodeId(segment.nodeId) && isValidAuxRemotePin(segment.remotePin));
+        isModuleChannel
+            ? (isValidHwModuleId(segment.nodeId) && isValidHwModuleChannel(segment.remotePin))
+            : (!isVirtual || (isValidAuxNodeId(segment.nodeId) && isValidAuxRemotePin(segment.remotePin)));
 
     if (segment.id[0] == '\0' || !pinValid || !bindingValid ||
         segment.rule.highActionCount > MAX_RULE_ACTIONS_PER_SIDE ||
@@ -1124,9 +1137,10 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
     hdr.adcHighThreshold = adcAth;
     hdr.adcLowThreshold = adcAtl;
 
-    hdr.flags = static_cast<uint8_t>((isVirtual ? 0x01U : 0x00U) | (segment.rule.active ? 0x02U : 0x00U));
-    hdr.nodeId = isVirtual ? segment.nodeId : AUX_NODE_ID_LOCAL;
-    hdr.remotePin = isVirtual ? segment.remotePin : REMOTE_PIN_UNSET;
+    hdr.flags = static_cast<uint8_t>((isVirtual ? 0x01U : 0x00U) | (segment.rule.active ? 0x02U : 0x00U) |
+                                     (isModuleChannel ? 0x04U : 0x00U));
+    hdr.nodeId = (isVirtual || isModuleChannel) ? segment.nodeId : AUX_NODE_ID_LOCAL;
+    hdr.remotePin = (isVirtual || isModuleChannel) ? segment.remotePin : REMOTE_PIN_UNSET;
     hdr.highActionCount = static_cast<uint8_t>(segment.rule.highActionCount);
     hdr.lowActionCount = static_cast<uint8_t>(segment.rule.lowActionCount);
     hdr.analogRangeCount = segment.rule.analogRangeCount;

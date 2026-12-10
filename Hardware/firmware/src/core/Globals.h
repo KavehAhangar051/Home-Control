@@ -5,6 +5,7 @@
 #include <INetworkManager.h>
 #include <PinManager.h>
 #include <AuxNodeManager.h>
+#include <HwModuleManager.h>
 #include <AchaemenidMQTT.h>
 #include <Timer/Timer.h>
 #include <Events/EventDispatcher.h>
@@ -20,6 +21,7 @@ class AchaemenidBLE;
 class MqttCommandDispatcher;
 class ISegmentStorage;
 class IAuxNodeStorage;
+class IHwModuleStorage;
 } // namespace uniuno
 class BootManager;
 class RuleEngine;
@@ -37,6 +39,7 @@ extern uniuno::INetworkManager* network;
 extern String rawConfigPayload;
 extern PinManager pinManager;
 extern AuxNodeManager auxNodeManager;
+extern HwModuleManager hwModuleManager;
 extern uniuno::AchaemenidMQTT mqttClient;
 extern uniuno::Timer* appTimer;
 extern uniuno::EventDispatcher eventBus;
@@ -52,6 +55,7 @@ extern BootManager* bootManager;
 extern uniuno::LightingEffectManager lightingEffects;
 extern uniuno::ISegmentStorage* segmentStorage;
 extern uniuno::IAuxNodeStorage* auxNodeStorage;
+extern uniuno::IHwModuleStorage* hwModuleStorage;
 
 // =============================================
 // State Variables

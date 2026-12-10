@@ -14,6 +14,7 @@
 #include <ConfigApplier.h>
 #include <ISegmentStorage.h>
 #include <IAuxNodeStorage.h>
+#include <IHwModuleStorage.h>
 #include <WiFi.h>
 #include <Arduino.h>
 #include <freertos/FreeRTOS.h>
@@ -77,6 +78,23 @@ static void persistCurrentAuxNodeConfig(const char* reason) {
   }
 
   auxNodeStorage->saveAuxNodes(auxNodeManager);
+
+  if (segmentStorageMutex != nullptr) {
+    xSemaphoreGive(segmentStorageMutex);
+  }
+}
+
+static void persistCurrentHwModuleConfig(const char* reason) {
+  if (hwModuleStorage == nullptr) {
+    WARNINGF("[HwModStorage] Cannot persist after %s: storage unavailable", reason);
+    return;
+  }
+
+  if (segmentStorageMutex != nullptr) {
+    xSemaphoreTake(segmentStorageMutex, portMAX_DELAY);
+  }
+
+  hwModuleStorage->saveHwModules(hwModuleManager);
 
   if (segmentStorageMutex != nullptr) {
     xSemaphoreGive(segmentStorageMutex);
@@ -445,15 +463,30 @@ auto onConfigLoaded = [](ConfigLoadedEvent* evt) {
         persistCurrentAuxNodeConfig("full config apply");
       }
     }
+    if (evt->isHwModulesProvided()) {
+      const HwModuleConfig* mods = evt->getHwModules();
+      const int modCount = evt->getHwModuleCount();
+      if (mods != nullptr) {
+        hwModuleManager.clearAllModules();
+        for (int i = 0; i < modCount; ++i) {
+          const HwModuleConfig& mod = mods[i];
+          if (!mod.valid) continue;
+          hwModuleManager.upsertModule(mod);
+        }
+        persistCurrentHwModuleConfig("full config apply");
+      }
+    }
     if (evt->isSegmentsProvided()) {
       lightingEffects.stopAll(false);
       pinManager.clearAllSegments();
+      hwModuleManager.beginBatch();
       if (evt->rawConfigPayload != nullptr) {
         int applied = 0;
         uniuno::AchaemenidConfigProtocol configParser;
         auto onStreamSegment = [](const SegmentConfig& seg, void* userData) {
           int* appliedCount = static_cast<int*>(userData);
-          if (ConfigApplier::applySegment(seg, &pinManager, &auxNodeManager) && appliedCount != nullptr) {
+          if (ConfigApplier::applySegment(seg, &pinManager, &auxNodeManager, &hwModuleManager) &&
+              appliedCount != nullptr) {
             (*appliedCount)++;
           }
         };
@@ -462,8 +495,9 @@ auto onConfigLoaded = [](ConfigLoadedEvent* evt) {
           INFOF("[ConfigApplier] Applied %d streamed segments.", applied);
         }
       } else if (evt->parsed != nullptr) {
-        evt->pinCount = ConfigApplier::apply(*evt->parsed, &pinManager, &auxNodeManager);
+        evt->pinCount = ConfigApplier::apply(*evt->parsed, &pinManager, &auxNodeManager, &hwModuleManager);
       }
+      hwModuleManager.endBatch();
       persistCurrentSegmentConfig("full config apply");
     }
     configLoaded = true;

@@ -161,6 +161,28 @@ export interface AuxNodeConfig {
   online?: boolean;
 }
 
+export type HwModuleKind = "shift_register_74hc595";
+
+export interface HwModulePinsConfig {
+  data: number;
+  clock: number;
+  latch: number;
+}
+
+export interface HwModuleConfig {
+  /** شناسه یکتا در داشبورد */
+  id: string;
+  /** شناسه سخت‌افزاری ۱ تا ۸ در فریم‌ور ESP32 */
+  moduleId: number;
+  kind: HwModuleKind;
+  title: string;
+  /** گروه اختصاصی خود ماژول */
+  groupName: string;
+  chipCount: number;
+  channelCount: number;
+  pins: HwModulePinsConfig;
+}
+
 export type CompositeDeviceKind = "thermostat" | "smart_door" | "rgb_controller" | "custom_bundle";
 
 export type ThermostatMode = "auto" | "heat" | "cool" | "off";
@@ -279,6 +301,7 @@ export interface EspConfig {
     group_configs: Record<string, { maxCols: number; icon?: string }>;
   };
   auxNodes?: AuxNodeConfig[];
+  hwModules?: HwModuleConfig[];
   compositeDevices?: CompositeDevice[];
   segments: Array<{
     id: string;
@@ -286,6 +309,8 @@ export interface EspConfig {
     pin: string;
     title: string;
     group: string;
+    /** گروه‌های دیگری که این سگمنت به‌صورت هم‌زمان در آن‌ها نمایش داده می‌شود. */
+    extraGroups?: string[];
     icon?: string;
     /** Dashboard-only labels for the boolean active/inactive states; never encoded in ESP32 MQTT frames. */
     stateLabels?: {
@@ -312,6 +337,8 @@ export interface EspConfig {
     isVirtual?: boolean;
     nodeId?: number;
     remotePin?: number;
+    moduleId?: number;
+    moduleChannel?: number;
     /** Dashboard-only output device category (`lighting` vs `other`). */
     outputCategory?: OutputDeviceCategory;
     rule?: {

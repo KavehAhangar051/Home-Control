@@ -9,7 +9,12 @@ import {
   isAnalogInputType,
 } from "@/features/iot/utils/analogInput";
 import { isAnalogOutputType, RECOMMENDED_PWM_PINS } from "@/features/iot/utils/analogOutput";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { getEsp32PinMetadata } from "@/features/iot/utils/esp32PinMetadata";
+import {
+  getOccupiedHwModuleLocalPins,
+  isModuleChannelSegment,
+} from "@/features/iot/utils/hwModuleUtils";
 import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
 import { toAsciiDigits } from "@/lib/persianText";
 import type { Segment } from "../core/types";
@@ -47,6 +52,7 @@ export default function PinSelector({
   validationMessage,
   animationsEnabled = true,
 }: PinSelectorProps) {
+  const hwModules = useIoTStore((s) => s.hwModules);
   const [inspectedPin, setInspectedPin] = useState<number | null>(null);
   const trimmedPin = customPin.trim();
   const validation = trimmedPin ? validateEsp32Pin(trimmedPin, selectedType) : null;
@@ -54,9 +60,17 @@ export default function PinSelector({
   const isAnalogInput = isAnalogInputType(selectedType);
   const isDigitalInput = selectedType === "input";
   const occupiedSegments = new Map<string, Segment>();
+  const occupiedByModules = getOccupiedHwModuleLocalPins(hwModules);
 
   for (const segment of segments) {
-    if (segment.type === "placeholder" || segment.isVirtual || !segment.pin.trim()) continue;
+    if (
+      segment.type === "placeholder" ||
+      segment.isVirtual ||
+      isModuleChannelSegment(segment) ||
+      !segment.pin.trim()
+    ) {
+      continue;
+    }
 
     const pinNumber = Number(segment.pin.trim());
 
@@ -67,15 +81,19 @@ export default function PinSelector({
 
   const normalizedPin = trimmedPin ? String(Number(trimmedPin)) : "";
   const occupiedSegment = occupiedSegments.get(normalizedPin);
-  const isUsedPin = Boolean(occupiedSegment);
+  const occupiedModule =
+    normalizedPin !== "" ? occupiedByModules.get(Number(normalizedPin)) : undefined;
+  const isUsedPin = Boolean(occupiedSegment || occupiedModule);
   const isInvalid = Boolean(validation && !validation.isValid);
   const hasWarning = Boolean(validation?.isValid && validation.isWarning);
 
   const occupiedMessage = occupiedSegment
     ? `پایه GPIO ${normalizedPin} قبلاً به «${occupiedSegment.title || "قطعه دیگری"}» اختصاص یافته است.`
-    : isUsedPin
-      ? `پایه GPIO ${normalizedPin} قبلاً استفاده شده است.`
-      : undefined;
+    : occupiedModule
+      ? `پایه GPIO ${normalizedPin} توسط ماژول «${occupiedModule.module.title}» (${occupiedModule.role}) اشغال شده است.`
+      : isUsedPin
+        ? `پایه GPIO ${normalizedPin} قبلاً استفاده شده است.`
+        : undefined;
 
   const fieldError =
     validationMessage || occupiedMessage || (isInvalid ? validation?.message : undefined);
@@ -96,7 +114,7 @@ export default function PinSelector({
         : RECOMMENDED_DIGITAL_OUTPUT_PINS;
 
   const availableSuggestedPins = suggestedPins.filter(
-    (pin) => !occupiedSegments.has(String(pin)),
+    (pin) => !occupiedSegments.has(String(pin)) && !occupiedByModules.has(pin),
   ).length;
 
   const suggestionTitle = isAnalogInput
@@ -109,6 +127,8 @@ export default function PinSelector({
 
   const inspectedSegment =
     inspectedPin === null ? undefined : occupiedSegments.get(String(inspectedPin));
+  const inspectedModulePin =
+    inspectedPin === null ? undefined : occupiedByModules.get(inspectedPin);
 
   const inspectedHardwareMetadata =
     inspectedPin === null ? undefined : getEsp32PinMetadata(inspectedPin);
@@ -188,7 +208,8 @@ export default function PinSelector({
             const pinStr = String(pinNum);
             const isSelected = trimmedPin === pinStr;
             const usedSegment = occupiedSegments.get(pinStr);
-            const isUsed = Boolean(usedSegment);
+            const usedModule = occupiedByModules.get(pinNum);
+            const isUsed = Boolean(usedSegment || usedModule);
             const isInputOnly = ADC_INPUT_ONLY_PINS.has(pinNum);
 
             const usedDetails = usedSegment
@@ -199,7 +220,9 @@ export default function PinSelector({
                 ]
                   .filter(Boolean)
                   .join(" · ")
-              : "";
+              : usedModule
+                ? `ماژول ${usedModule.module.title} (${usedModule.role})`
+                : "";
 
             const hardwareMetadata = getEsp32PinMetadata(pinNum);
 
@@ -269,9 +292,11 @@ export default function PinSelector({
                 GPIO {inspectedPin}
               </span>
               <span
-                className={`rounded-md px-2 py-1 text-xs font-semibold ${occupiedSegments.has(String(inspectedPin)) ? "bg-warning-soft text-warning" : "bg-success-soft text-success"}`}
+                className={`rounded-md px-2 py-1 text-xs font-semibold ${occupiedSegments.has(String(inspectedPin)) || occupiedByModules.has(inspectedPin) ? "bg-warning-soft text-warning" : "bg-success-soft text-success"}`}
               >
-                {occupiedSegments.has(String(inspectedPin)) ? "اشغال‌شده" : "آزاد"}
+                {occupiedSegments.has(String(inspectedPin)) || occupiedByModules.has(inspectedPin)
+                  ? "اشغال‌شده"
+                  : "آزاد"}
               </span>
             </div>
             {inspectedSegment ? (
@@ -297,6 +322,21 @@ export default function PinSelector({
                   </bdi>
                 </p>
               </div>
+            ) : inspectedModulePin ? (
+              <div className="grid gap-1 text-xs leading-5 text-text-secondary">
+                <p>
+                  <span className="font-semibold text-text-primary">ماژول آماده:</span>{" "}
+                  {inspectedModulePin.module.title}
+                </p>
+                <p>
+                  <span className="font-semibold text-text-primary">نقش پایه:</span>{" "}
+                  {inspectedModulePin.role}
+                </p>
+                <p>
+                  <span className="font-semibold text-text-primary">گروه:</span>{" "}
+                  {inspectedModulePin.module.groupName}
+                </p>
+              </div>
             ) : (
               <p className="text-xs leading-5 text-text-secondary">
                 این پایه در حال حاضر به قطعه دیگری اختصاص داده نشده است.
@@ -310,7 +350,7 @@ export default function PinSelector({
             </div>
           </div>
         )}
-        {occupiedSegments.size > 0 && (
+        {(occupiedSegments.size > 0 || occupiedByModules.size > 0) && (
           <p className="text-xs leading-5 text-text-secondary">
             پایه‌های خط‌خورده قبلاً به قطعه دیگری اختصاص داده شده‌اند و قابل انتخاب نیستند.
           </p>

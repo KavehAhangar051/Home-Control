@@ -1,4 +1,5 @@
 #include "../PinManager.h"
+#include <HwModuleManager.h>
 #include <Utilities/logging.h>
 #include <Timer/Timer.h>
 
@@ -338,6 +339,86 @@ bool PinManager::upsertVirtualSegment(const char* id, SegmentType type, int virt
                            adcResolution, adcSampleIntervalMs, adcDeltaThreshold, adcHighThreshold, adcLowThreshold);
 }
 
+bool PinManager::addModuleChannelSegment(const char* id, SegmentType type, int virtualPin, uint8_t moduleId,
+                                         uint8_t channel, int autoOffDelay, const RuleConfig& rule) {
+  if (id == nullptr || id[0] == '\0') {
+    WARNING("[PinManager] Module segment ID is empty.");
+    return false;
+  }
+  if (type != SegmentType::Output) {
+    WARNINGF("[PinManager] Module segment '%s' requires digital output type.", id);
+    return false;
+  }
+  if (!isVirtualPin(virtualPin)) {
+    WARNINGF("[PinManager] Module pin %d out of range (%d..%d).", virtualPin, VIRTUAL_PIN_MIN, VIRTUAL_PIN_MAX);
+    return false;
+  }
+  if (!isValidHwModuleId(moduleId) || !isValidHwModuleChannel(channel)) {
+    WARNINGF("[PinManager] Invalid module#%u ch=%u for segment '%s'.", moduleId, channel, id);
+    return false;
+  }
+  if (_registry.findById(id) >= 0) {
+    WARNINGF("[PinManager] Module segment '%s' already exists.", id);
+    return false;
+  }
+  if (_registry.getEntryByPin(virtualPin) != nullptr) {
+    WARNINGF("[PinManager] Module pin %d already in use.", virtualPin);
+    return false;
+  }
+  if (_registry.findModuleChannel(moduleId, channel) >= 0) {
+    WARNINGF("[PinManager] Module#%u channel %u already bound to another segment.", moduleId, channel);
+    return false;
+  }
+
+  const int slot = _registry.findEmptySlot();
+  if (slot < 0) {
+    WARNING("[PinManager] No empty slot for new module segment.");
+    return false;
+  }
+
+  PinEntry* entry = _registry.getEntryByIndex(slot);
+  if (!entry) return false;
+
+  entry->hasGpio = false;
+  entry->hasPwm = false;
+  entry->hasAdc = false;
+  entry->isVirtual = false;
+  entry->isModuleChannel = true;
+  entry->virtualState = false;
+  entry->lastInputState = false;
+  entry->nodeId = moduleId;
+  entry->remotePin = channel;
+  entry->virt = VirtualPinState{};
+
+  strncpy(entry->segmentId, id, sizeof(entry->segmentId) - 1);
+  entry->segmentId[sizeof(entry->segmentId) - 1] = '\0';
+  entry->type = SegmentType::Output;
+  entry->pinNumber = static_cast<int8_t>(virtualPin);
+  entry->autoOffDelay = static_cast<uint16_t>(autoOffDelay < 0 ? 0 : autoOffDelay);
+  entry->autoOffTimer = uniuno::TimerHandle();
+  entry->cloudSyncTimer = uniuno::TimerHandle();
+  entry->ruleActionTimer = uniuno::TimerHandle();
+  entry->holdTimer = uniuno::TimerHandle();
+  entry->doubleClickTimer = uniuno::TimerHandle();
+  entry->pendingRuleActionState = false;
+  entry->pendingRuleActionAnalogValue = RULE_ANALOG_VALUE_UNSET;
+  entry->pendingHoldAction = RuleAction();
+  entry->isHandled = false;
+  entry->clickCount = 0;
+  entry->clickPolarity = false;
+  entry->lastClickTimeMs = 0;
+  entry->analogRangeActiveMask = 0;
+  entry->setRule(rule);
+  entry->stateStartTime = millis();
+  entry->lastDebounceTime = millis();
+
+  _registry.mapPin(virtualPin, slot);
+  entry->active = true;
+
+  INFOF("[PinManager] Added MODULE segment '%s' vpin=%d -> mod#%u ch=%u", id, virtualPin, moduleId, channel);
+  return true;
+}
+
 int PinManager::extractPinFromCanonicalId(const char* id) {
   if (id == nullptr || id[0] == '\0') {
     return -1;
@@ -394,10 +475,16 @@ bool PinManager::removeSegmentByIndex(int idx) {
   removedId[sizeof(removedId) - 1] = '\0';
   const int removedPin = entry->pinNumber;
   const bool wasVirtual = entry->isVirtual;
+  const bool wasModuleChannel = entry->isModuleChannel;
+  const uint8_t removedNodeId = entry->nodeId;
+  const uint8_t removedRemotePin = entry->remotePin;
 
   if (entry->hasGpio) {
     entry->gpio.turnOff();
     entry->hasGpio = false;
+  }
+  if (wasModuleChannel && _stateManager.getHwModuleManager() != nullptr) {
+    _stateManager.getHwModuleManager()->writeChannel(removedNodeId, removedRemotePin, false);
   }
   if (entry->hasPwm) {
     entry->pwm.end();
@@ -417,6 +504,7 @@ bool PinManager::removeSegmentByIndex(int idx) {
 
   entry->active = false;
   entry->isVirtual = false;
+  entry->isModuleChannel = false;
   entry->virtualState = false;
   entry->pinNumber = -1;
   entry->nodeId = AUX_NODE_ID_LOCAL;
@@ -448,8 +536,9 @@ bool PinManager::removeSegmentByIndex(int idx) {
   entry->stateStartTime = 0;
   entry->lastDebounceTime = 0;
 
-  INFOF("[PinManager] Removed %ssegment '%s' (pin %d)", wasVirtual ? "virtual " : "", removedId, removedPin);
-  if (!wasVirtual) {
+  INFOF("[PinManager] Removed %ssegment '%s' (pin %d)", wasVirtual ? "virtual " : (wasModuleChannel ? "module " : ""),
+        removedId, removedPin);
+  if (!wasVirtual && !wasModuleChannel) {
     _stateManager.rebuildInputCache();
   }
   return true;
@@ -527,6 +616,21 @@ int PinManager::removeSegmentsByNodeId(uint8_t nodeId) {
   return removed;
 }
 
+int PinManager::removeSegmentsByModuleId(uint8_t moduleId) {
+  if (!isValidHwModuleId(moduleId)) return 0;
+  int removed = 0;
+  for (int i = 0; i < MAX_PINS; ++i) {
+    const PinEntry* entry = _registry.getEntryByIndexConst(i);
+    if (entry && entry->active && entry->isModuleChannel && entry->nodeId == moduleId && removeSegmentByIndex(i)) {
+      ++removed;
+    }
+  }
+  if (removed > 0) {
+    INFOF("[PinManager] Cascade-removed %d module segment(s) bound to mod#%u", removed, moduleId);
+  }
+  return removed;
+}
+
 void PinManager::clearAllSegments() {
   for (int i = 0; i < MAX_PINS; ++i) {
     const PinEntry* entry = _registry.getEntryByIndexConst(i);
@@ -558,6 +662,23 @@ bool PinManager::getVirtualBinding(int pin, uint8_t& outNodeId, uint8_t& outRemo
   }
   outNodeId = entry->nodeId;
   outRemotePin = entry->remotePin;
+  return true;
+}
+
+bool PinManager::isModulePinRegistered(int pin) const {
+  const PinEntry* entry = _registry.getEntryByPinConst(pin);
+  return entry != nullptr && entry->active && entry->isModuleChannel;
+}
+
+bool PinManager::getModuleBinding(int pin, uint8_t& outModuleId, uint8_t& outChannel) const {
+  const PinEntry* entry = _registry.getEntryByPinConst(pin);
+  if (!entry || !entry->active || !entry->isModuleChannel) {
+    outModuleId = HW_MODULE_ID_NONE;
+    outChannel = REMOTE_PIN_UNSET;
+    return false;
+  }
+  outModuleId = entry->nodeId;
+  outChannel = entry->remotePin;
   return true;
 }
 

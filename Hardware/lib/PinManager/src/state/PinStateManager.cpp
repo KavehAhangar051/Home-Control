@@ -1,4 +1,5 @@
 #include "PinStateManager.h"
+#include <HwModuleManager.h>
 #include <Utilities/logging.h>
 #include <Timer/Optimization/TimerAsm.h>
 #include <Optimization/XtensaAnalogAsm.h>
@@ -47,6 +48,19 @@ bool PinStateManager::setPinState(int pin, bool state) {
       }
       INFOF("[PinManager] Virtual Pin %d PWM (node=%u rpin=%u) -> %s (duty=%u/%u)", pin, entry->nodeId,
             entry->remotePin, state ? "ON" : "OFF", entry->virt.analogValue, maxDuty);
+      return true;
+    }
+    return false;
+  }
+
+  if (entry->isModuleChannel) {
+    if (entry->type == SegmentType::Output) {
+      entry->virtualState = state;
+      if (_hwModuleManager != nullptr) {
+        _hwModuleManager->writeChannel(entry->nodeId, entry->remotePin, state);
+      }
+      INFOF("[PinManager] Module Pin %d (mod#%u ch=%u) -> %s", pin, entry->nodeId, entry->remotePin,
+            state ? "ON" : "OFF");
       return true;
     }
     return false;
@@ -282,7 +296,7 @@ void PinStateManager::rebuildInputCache() {
 
   for (int i = 0; i < MAX_PINS; i++) {
     PinEntry* entry = _registry.getEntryByIndex(i);
-    if (!entry || !entry->active || entry->isVirtual) continue;
+    if (!entry || !entry->active || entry->isVirtual || entry->isModuleChannel) continue;
 
     if (entry->type == SegmentType::Input) {
       _inputIndices[_numInputs++] = static_cast<uint8_t>(i);

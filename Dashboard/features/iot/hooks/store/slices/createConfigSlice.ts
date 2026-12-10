@@ -22,7 +22,29 @@ import { resolveDashboardFontId } from "@/lib/fonts";
 
 export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice> = (set, get) => ({
   auxNodes: [],
+  hwModules: [],
   compositeDevices: [],
+
+  setHwModules: (modules) =>
+    set((state) => ({
+      hwModules: Array.isArray(modules) ? modules : modules(state.hwModules),
+    })),
+
+  upsertHwModule: (mod) =>
+    set((state) => {
+      const exists = state.hwModules.some((m) => m.moduleId === mod.moduleId);
+
+      return {
+        hwModules: exists
+          ? state.hwModules.map((m) => (m.moduleId === mod.moduleId ? mod : m))
+          : [...state.hwModules, mod],
+      };
+    }),
+
+  removeHwModule: (moduleId) =>
+    set((state) => ({
+      hwModules: state.hwModules.filter((m) => m.moduleId !== moduleId),
+    })),
 
   setAuxNodes: (nodes) =>
     set((state) => ({
@@ -104,6 +126,7 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
 
     const normalizedSegments = (config.segments || []).map(normalizeSegmentRecord);
     const normalizedAuxNodes = Array.isArray(config.auxNodes) ? config.auxNodes : [];
+    const normalizedHwModules = Array.isArray(config.hwModules) ? config.hwModules : [];
     const normalizedCompositeDevices = normalizeCompositeDeviceList(config.compositeDevices);
 
     // Preserve the server segment order as this browser's initial personal
@@ -131,11 +154,33 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
       }
 
       legacySegmentOrderByGroup[group].push(segment.id);
+
+      if (Array.isArray(segment.extraGroups)) {
+        for (const extra of segment.extraGroups) {
+          if (extra?.trim()) {
+            const resolvedExtra = recordIncomingGroup(extra);
+
+            if (!legacySegmentOrderByGroup[resolvedExtra]) {
+              legacySegmentOrderByGroup[resolvedExtra] = [];
+            }
+
+            if (!legacySegmentOrderByGroup[resolvedExtra].includes(segment.id)) {
+              legacySegmentOrderByGroup[resolvedExtra].push(segment.id);
+            }
+          }
+        }
+      }
     }
 
     for (const node of normalizedAuxNodes) {
       if (node.groupName?.trim()) {
         recordIncomingGroup(node.groupName);
+      }
+    }
+
+    for (const mod of normalizedHwModules) {
+      if (mod.groupName?.trim()) {
+        recordIncomingGroup(mod.groupName);
       }
     }
 
@@ -331,6 +376,7 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
       return {
         segments: normalizedSegments,
         auxNodes: normalizedAuxNodes,
+        hwModules: normalizedHwModules,
         compositeDevices: normalizedCompositeDevices,
         ...migratedPersonalSettings,
         groupsOrder: reconciledGroupsOrder,

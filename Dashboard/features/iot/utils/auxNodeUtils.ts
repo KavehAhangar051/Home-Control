@@ -423,8 +423,12 @@ export function allocateNextVirtualPin(
   return null;
 }
 
-export function isVirtualSegment(segment?: Pick<Segment, "isVirtual" | "pin"> | null): boolean {
+export function isVirtualSegment(
+  segment?: Pick<Segment, "isVirtual" | "pin" | "moduleId"> | null,
+): boolean {
   if (!segment) return false;
+
+  if (segment.moduleId !== undefined && segment.moduleId >= 1) return false;
 
   if (segment.isVirtual === true) return true;
 
@@ -434,9 +438,15 @@ export function isVirtualSegment(segment?: Pick<Segment, "isVirtual" | "pin"> | 
 }
 
 export function formatSegmentPinLabel(
-  segment: Pick<Segment, "pin" | "isVirtual" | "remotePin">,
+  segment: Pick<Segment, "pin" | "isVirtual" | "remotePin" | "moduleId" | "moduleChannel">,
   compact = false,
 ): string {
+  if (segment.moduleId !== undefined && segment.moduleId >= 1 && segment.moduleChannel !== undefined) {
+    return compact
+      ? `Mod#${segment.moduleId} · CH ${segment.moduleChannel}`
+      : `ماژول #${segment.moduleId} · خروجی ${segment.moduleChannel + 1} (vPin ${segment.pin})`;
+  }
+
   if (isVirtualSegment(segment)) {
     const rpin =
       segment.remotePin !== undefined && Number.isInteger(segment.remotePin)

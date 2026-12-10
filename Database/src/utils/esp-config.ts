@@ -14,6 +14,7 @@ import {
 	type AuxChipType,
 	type AuxNodeConfig,
 	type ConditionLogic,
+	type HwModuleConfig,
 	type MacroAnalogOutputOperator,
 	type PinConfig,
 	type PinState,
@@ -26,6 +27,8 @@ const LOCAL_GPIO_MAX = 39;
 const VIRTUAL_PIN_MIN = 40;
 const VIRTUAL_PIN_MAX = 127;
 const MAX_AUX_NODES = 16;
+const MAX_HW_MODULES = 8;
+const MAX_SHIFT_REG_CHIPS = 4;
 const MAX_RULE_ACTIONS_PER_SIDE = 12;
 const MAX_ANALOG_RANGE_RULES = 6;
 const MAX_ANALOG_RANGE_ACTIONS_PER_EDGE = 6;
@@ -139,6 +142,38 @@ const buildAuxNodeLines = (rawAuxNodes: unknown): string => {
 	let text = `E n=${validNodes.length}\n`;
 	for (const n of validNodes) {
 		text += `E id=${n.nodeId} mac=${n.mac} cap=${n.cap} chip=${n.chip} name=${encodeURIComponent(n.name)}\n`;
+	}
+	return text;
+};
+
+const buildHwModuleLines = (rawHwModules: unknown): string => {
+	if (!Array.isArray(rawHwModules)) return "";
+
+	const validModules: Array<{ moduleId: number; kindCode: string; channelCount: number; pins: number[] }> = [];
+	const seenIds = new Set<number>();
+
+	for (const raw of rawHwModules as HwModuleConfig[]) {
+		if (!raw || typeof raw !== "object") continue;
+		const moduleId = clampInt(raw.moduleId, 0, MAX_HW_MODULES, 0);
+		if (moduleId < 1 || seenIds.has(moduleId)) continue;
+		if (raw.kind !== "shift_register_74hc595") continue;
+
+		const chipCount = clampInt(raw.chipCount, 1, MAX_SHIFT_REG_CHIPS, 1);
+		const channelCount = chipCount * 8;
+		const ds = clampInt(raw.pins?.data, -1, LOCAL_GPIO_MAX, -1);
+		const shcp = clampInt(raw.pins?.clock, -1, LOCAL_GPIO_MAX, -1);
+		const stcp = clampInt(raw.pins?.latch, -1, LOCAL_GPIO_MAX, -1);
+		const isAllowedGpio = (p: number) => p >= 0 && p <= LOCAL_GPIO_MAX && !(p >= 34 && p <= 39);
+		if (!isAllowedGpio(ds) || !isAllowedGpio(shcp) || !isAllowedGpio(stcp)) continue;
+		if (ds === shcp || shcp === stcp || ds === stcp) continue;
+
+		seenIds.add(moduleId);
+		validModules.push({ moduleId, kindCode: "595", channelCount, pins: [ds, shcp, stcp] });
+	}
+
+	let text = `H n=${validModules.length}\n`;
+	for (const mod of validModules) {
+		text += `H id=${mod.moduleId} kind=${mod.kindCode} ch=${mod.channelCount} p=${mod.pins.join(",")}\n`;
 	}
 	return text;
 };
@@ -274,11 +309,25 @@ const buildSegmentLine = (seg: PinConfig, pinNum: number, pinState: PinState): s
 		if (workerRangeGuardMask) line += ` wrg=${workerRangeGuardMask}`;
 	}
 
-	const isVirtual = seg.isVirtual === true || pinNum >= VIRTUAL_PIN_MIN;
-	const nodeId = clampInt(seg.nodeId, 0, MAX_AUX_NODES, 0);
-	const remotePin = parseManagedPin(seg.remotePin);
-	if (isVirtual && pinNum >= VIRTUAL_PIN_MIN && nodeId >= 1 && remotePin !== null && remotePin <= LOCAL_GPIO_MAX) {
-		line += ` virt=1 node=${nodeId} rpin=${remotePin}`;
+	const isModuleChannel =
+		seg.moduleId !== undefined &&
+		seg.moduleId !== null &&
+		seg.moduleChannel !== undefined &&
+		seg.moduleChannel !== null &&
+		Number(seg.moduleId) >= 1 &&
+		Number(seg.moduleChannel) >= 0;
+
+	if (isModuleChannel && pinNum >= VIRTUAL_PIN_MIN) {
+		const modId = clampInt(seg.moduleId, 1, MAX_HW_MODULES, 1);
+		const modCh = clampInt(seg.moduleChannel, 0, 31, 0);
+		line += ` mod=${modId} ch=${modCh}`;
+	} else {
+		const isVirtual = seg.isVirtual === true || pinNum >= VIRTUAL_PIN_MIN;
+		const nodeId = clampInt(seg.nodeId, 0, MAX_AUX_NODES, 0);
+		const remotePin = parseManagedPin(seg.remotePin);
+		if (isVirtual && pinNum >= VIRTUAL_PIN_MIN && nodeId >= 1 && remotePin !== null && remotePin <= LOCAL_GPIO_MAX) {
+			line += ` virt=1 node=${nodeId} rpin=${remotePin}`;
+		}
 	}
 
 	return line + "\n";
@@ -333,9 +382,8 @@ const buildDigitalRuleActionLine = (
 	const stepDelta = clampInt(act.stepDelta, -stepBound, stepBound, 0);
 	const stepUnit = act.stepUnit === "raw" ? 1 : 0;
 	const powerToggle = act.powerToggle === true ? 1 : 0;
-	const modePart = `am=${modeCode} sd=${stepDelta} su=${stepUnit} pt=${powerToggle}${
-		isEffectMode ? buildEffectSuffix(act.effectConfig, isAnalogTarget) : ""
-	}`;
+	const modePart = `am=${modeCode} sd=${stepDelta} su=${stepUnit} pt=${powerToggle}${isEffectMode ? buildEffectSuffix(act.effectConfig, isAnalogTarget) : ""
+		}`;
 
 	const condSuffix = buildConditionSuffix(act.conditions, act.conditionLogic, segmentByPin);
 	const workerPart = workerOnly
@@ -419,9 +467,8 @@ const buildAnalogRangeRuleLines = (
 			const stepDelta = clampInt(action.stepDelta, -stepBound, stepBound, 0);
 			const stepUnit = action.stepUnit === "raw" ? 1 : 0;
 			const powerToggle = action.powerToggle === true ? 1 : 0;
-			const modePart = `am=${modeCode} sd=${stepDelta} su=${stepUnit} pt=${powerToggle}${
-				isEffectMode ? buildEffectSuffix(action.effectConfig, isAnalogTarget) : ""
-			}`;
+			const modePart = `am=${modeCode} sd=${stepDelta} su=${stepUnit} pt=${powerToggle}${isEffectMode ? buildEffectSuffix(action.effectConfig, isAnalogTarget) : ""
+				}`;
 			const atp = clampInt(action.actionType, 0, 2, 0);
 			const dly = atp > 0
 				? clampInt(action.delay, 1, 60, 5)
@@ -499,6 +546,7 @@ export async function buildEspConfigText(env: Env, value: string | null): Promis
 
 	let text = "ESP_CFG_V2\n";
 	text += buildAuxNodeLines(data.auxNodes ?? data.aux_nodes);
+	text += buildHwModuleLines(data.hwModules ?? data.hw_modules);
 	if (Array.isArray(segmentDefinitions)) {
 		text += `C n=${activeSegments.length}\n`;
 	}

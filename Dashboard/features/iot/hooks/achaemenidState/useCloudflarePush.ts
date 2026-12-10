@@ -24,6 +24,7 @@ const CONFIG_SEGMENT_FIELDS = [
   "pin",
   "title",
   "group",
+  "extraGroups",
   "icon",
   "stateLabels",
   "mode",
@@ -40,6 +41,8 @@ const CONFIG_SEGMENT_FIELDS = [
   "isVirtual",
   "nodeId",
   "remotePin",
+  "moduleId",
+  "moduleChannel",
   "outputCategory",
   "rule",
 ] as const satisfies ReadonlyArray<keyof Segment>;
@@ -70,6 +73,7 @@ function selectWatchedConfigSlice(state: IoTStoreState) {
     macros: state.macros,
     voiceCommands: state.voiceCommands,
     auxNodes: state.auxNodes,
+    hwModules: state.hwModules,
     compositeDevices: state.compositeDevices,
     wifiNetworks: state.wifiNetworks,
     wifiNetworksConfigured: state.wifiNetworksConfigured,
@@ -88,6 +92,7 @@ function areWatchedConfigSlicesEqual(
     previous.macros === next.macros &&
     previous.voiceCommands === next.voiceCommands &&
     previous.auxNodes === next.auxNodes &&
+    previous.hwModules === next.hwModules &&
     previous.compositeDevices === next.compositeDevices &&
     previous.wifiNetworks === next.wifiNetworks &&
     previous.wifiNetworksConfigured === next.wifiNetworksConfigured &&

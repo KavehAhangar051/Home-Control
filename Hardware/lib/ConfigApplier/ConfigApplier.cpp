@@ -1,10 +1,12 @@
 #include "ConfigApplier.h"
 #include <AuxNodeManager.h>
+#include <HwModuleManager.h>
 #include <Utilities/logging.h>
 
 namespace ConfigApplier {
 
-bool applySegment(const SegmentConfig& seg, PinManager* pinManager, AuxNodeManager* auxNodeManager) {
+bool applySegment(const SegmentConfig& seg, PinManager* pinManager, AuxNodeManager* auxNodeManager,
+                  HwModuleManager* hwModuleManager) {
   if (pinManager == nullptr || !seg.valid) {
     return false;
   }
@@ -12,7 +14,15 @@ bool applySegment(const SegmentConfig& seg, PinManager* pinManager, AuxNodeManag
   const SegmentType sType = parseSegmentType(seg.type);
   bool added = false;
 
-  if (seg.isVirtual) {
+  if (seg.isModuleChannel) {
+    if (hwModuleManager != nullptr && !hwModuleManager->isChannelValid(seg.nodeId, seg.remotePin)) {
+      WARNINGF("[ConfigApplier] Skipping module segment '%s' (vpin=%d): mod#%u ch=%u not registered.", seg.id,
+               seg.pin, seg.nodeId, seg.remotePin);
+      return false;
+    }
+    added = pinManager->addModuleChannelSegment(seg.id, sType, seg.pin, seg.nodeId, seg.remotePin, seg.autoOffDelay,
+                                                seg.rule);
+  } else if (seg.isVirtual) {
     if (auxNodeManager != nullptr && !auxNodeManager->hasNodeId(seg.nodeId)) {
       WARNINGF("[ConfigApplier] Skipping virtual segment '%s' (vpin=%d): aux node #%u not registered.", seg.id, seg.pin,
                seg.nodeId);
@@ -47,11 +57,13 @@ bool applySegment(const SegmentConfig& seg, PinManager* pinManager, AuxNodeManag
     return true;
   }
 
-  WARNINGF("[ConfigApplier] Failed to register %spin %d (id=%s)", seg.isVirtual ? "virtual " : "", seg.pin, seg.id);
+  WARNINGF("[ConfigApplier] Failed to register %spin %d (id=%s)",
+           seg.isModuleChannel ? "module " : (seg.isVirtual ? "virtual " : ""), seg.pin, seg.id);
   return false;
 }
 
-int apply(const ParseResult& config, PinManager* pinManager, AuxNodeManager* auxNodeManager) {
+int apply(const ParseResult& config, PinManager* pinManager, AuxNodeManager* auxNodeManager,
+          HwModuleManager* hwModuleManager) {
   if (pinManager == nullptr) {
     return 0;
   }
@@ -69,12 +81,25 @@ int apply(const ParseResult& config, PinManager* pinManager, AuxNodeManager* aux
     }
   }
 
+  if (hwModuleManager != nullptr && config.hwModulesProvided) {
+    for (int i = 0; i < MAX_HW_MODULES; ++i) {
+      const HwModuleConfig& mod = config.hwModules[i];
+      if (!mod.valid) continue;
+      hwModuleManager->upsertModule(mod);
+    }
+    hwModuleManager->beginBatch();
+  }
+
   int applied = 0;
 
   for (int i = 0; i < MAX_SEGMENTS; i++) {
-    if (applySegment(config.segments[i], pinManager, auxNodeManager)) {
+    if (applySegment(config.segments[i], pinManager, auxNodeManager, hwModuleManager)) {
       applied++;
     }
+  }
+
+  if (hwModuleManager != nullptr && config.hwModulesProvided) {
+    hwModuleManager->endBatch();
   }
 
   INFOF("[ConfigApplier] Applied %d segments.", applied);

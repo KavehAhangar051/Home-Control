@@ -27,6 +27,7 @@
 #include <core/WebSocketClient.h>
 #include <NvsSegmentStorage.h>
 #include <NvsAuxNodeStorage.h>
+#include <NvsHwModuleStorage.h>
 #include "core/LoopOptimizer.h"
 #include <cstdio>
 
@@ -96,6 +97,7 @@ void setup() {
 
   setupErrorHandler();
   setupWatchdog(ACHAEMENID_WDT_TIMEOUT_SEC);
+  pinManager.setHwModuleManager(&hwModuleManager);
   setupEventBus();
   setupNetworkAndTime();
   setupTimer();
@@ -142,14 +144,18 @@ void setup() {
 
   static uniuno::NvsSegmentStorage segmentStorageInstance;
   static uniuno::NvsAuxNodeStorage auxNodeStorageInstance;
+  static uniuno::NvsHwModuleStorage hwModuleStorageInstance;
   static BootManager bootManagerInstance;
   segmentStorage = &segmentStorageInstance;
   auxNodeStorage = &auxNodeStorageInstance;
+  hwModuleStorage = &hwModuleStorageInstance;
   bootManager = &bootManagerInstance;
 
   BootContext bootCtx = {::network,      &pinManager,   &executor,         &eventBus,       appTimer,
                          segmentStorage, &configLoaded, &rawConfigPayload, &auxNodeManager, auxNodeStorage};
   bootCtx.startLocalWebSocketServer = &startLocalWebSocketServer;
+  bootCtx.hwModuleManager = &hwModuleManager;
+  bootCtx.hwModuleStorage = hwModuleStorage;
   bootManager->startBootSequenceAsync(bootCtx);
 
   // -------------------------------------------------------------------------

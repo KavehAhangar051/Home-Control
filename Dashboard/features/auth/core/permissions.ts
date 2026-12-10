@@ -224,9 +224,28 @@ export function canAccessWorkspaceView(
   return user.permissions.allowedViews.includes(view);
 }
 
+function getPermissionSegmentGroups(
+  segment: Pick<Segment, "group" | "extraGroups">,
+): string[] {
+  const primary = resolveSegmentGroup(segment.group);
+  const groups = [primary];
+
+  if (Array.isArray(segment.extraGroups)) {
+    for (let i = 0; i < segment.extraGroups.length; i += 1) {
+      const candidate = segment.extraGroups[i]?.trim();
+
+      if (candidate && !groups.includes(candidate)) {
+        groups.push(candidate);
+      }
+    }
+  }
+
+  return groups;
+}
+
 function canViewSegment(
   user: AuthUser | null | undefined,
-  segment: Pick<Segment, "id" | "group">,
+  segment: Pick<Segment, "id" | "group" | "extraGroups">,
 ): boolean {
   if (!user || user.status !== "active") return false;
 
@@ -236,9 +255,9 @@ function canViewSegment(
 
   if (policy.mode === "all") return true;
 
-  const groupName = resolveSegmentGroup(segment.group);
+  const groupNames = getPermissionSegmentGroups(segment);
   const matchesSegment = policy.segmentIds.includes(segment.id);
-  const matchesGroup = policy.groups.includes(groupName);
+  const matchesGroup = groupNames.some((g) => policy.groups.includes(g));
 
   if (policy.mode === "allowlist") {
     return matchesSegment || matchesGroup;
@@ -249,7 +268,7 @@ function canViewSegment(
 
 function canControlSegment(
   user: AuthUser | null | undefined,
-  segment: Pick<Segment, "id" | "group">,
+  segment: Pick<Segment, "id" | "group" | "extraGroups">,
 ): boolean {
   if (!canViewSegment(user, segment)) return false;
 
@@ -381,7 +400,11 @@ export function filterVisibleGroupsForUser(
 
   for (let i = 0; i < segments.length; i += 1) {
     if (canViewSegment(user, segments[i])) {
-      visibleGroups.add(resolveSegmentGroup(segments[i].group));
+      const segGroups = getPermissionSegmentGroups(segments[i]);
+
+      for (let g = 0; g < segGroups.length; g += 1) {
+        visibleGroups.add(segGroups[g]);
+      }
     }
   }
 

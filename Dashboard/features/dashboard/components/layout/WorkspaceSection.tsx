@@ -94,6 +94,13 @@ const CompositeDevicesWorkspace = createRetryableLazy(
   },
 );
 
+const HwModulesWorkspace = createRetryableLazy(
+  () => import("@/features/iot/public/HwModulesWorkspace"),
+  {
+    loading: <ListPanelSkeleton />,
+  },
+);
+
 const SegmentPersonalizationSection = createRetryableLazy(
   () => import("@/features/iot/public/SegmentPersonalizationWorkspace"),
   {
@@ -391,6 +398,10 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
   const shouldRenderAddForm =
     canEditHardware && (effectiveModulesTab === "add" || visitedModulesTabs.has("add"));
 
+  const shouldRenderHwModules =
+    canEditHardware &&
+    (effectiveModulesTab === "hw-modules" || visitedModulesTabs.has("hw-modules"));
+
   const shouldRenderCompositeDevices =
     canEditHardware && (effectiveModulesTab === "devices" || visitedModulesTabs.has("devices"));
 
@@ -412,6 +423,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
           segments: [],
           compositeDevices: [],
           auxNodes: [],
+          hwModules: [],
           automations: [],
           macros: [],
           voiceCommands: [],
@@ -444,6 +456,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
       current.setSegments([]);
       current.setCompositeDevices([]);
       current.setAuxNodes([]);
+      current.setHwModules([]);
       current.setAutomations([]);
       current.setMacros([]);
       current.setVoiceCommands([]);
@@ -571,6 +584,14 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
               animationsEnabled={animationsEnabled}
               targetPlaceholder={targetPlaceholder}
             />
+          </div>
+        )}
+      </Activity>
+
+      <Activity mode={effectiveModulesTab === "hw-modules" ? "visible" : "hidden"}>
+        {shouldRenderHwModules && (
+          <div className="min-w-0">
+            <HwModulesWorkspace />
           </div>
         )}
       </Activity>

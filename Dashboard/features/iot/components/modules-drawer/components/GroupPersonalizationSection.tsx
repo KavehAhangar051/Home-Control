@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { getSegmentGroups, isSegmentInGroup } from "@/features/iot/utils/hwModuleUtils";
 import {
   usePreferencesStore,
   type GroupBackgroundPattern,
@@ -59,7 +60,7 @@ export default function GroupPersonalizationSection() {
         new Set(
           segments
             .filter((segment) => segment.type !== "placeholder")
-            .map((segment) => segment.group?.trim() || "Test"),
+            .flatMap((segment) => getSegmentGroups(segment)),
         ),
       ),
     [segments],
@@ -84,7 +85,7 @@ export default function GroupPersonalizationSection() {
     () =>
       segments.filter(
         (segment) =>
-          segment.type !== "placeholder" && (segment.group?.trim() || "Test") === selectedGroupName,
+          segment.type !== "placeholder" && isSegmentInGroup(segment, selectedGroupName),
       ),
     [segments, selectedGroupName],
   );

@@ -12,6 +12,8 @@
 #include <soc/gpio_struct.h>
 #endif
 
+class HwModuleManager;
+
 /**
  * @brief Manages GPIO digital/analog input and output states with hardware-accelerated
  * bitmask scanning, CCOUNT cycle gating, and non-blocking SAR1 ADC1 pipelining.
@@ -22,9 +24,9 @@ public:
   static constexpr uint8_t MAX_ANALOG_SLOTS = ACHAEMENID_MAX_ANALOG_SLOTS;
 
   PinStateManager(PinRegistry& registry)
-      : _registry(registry), _inputMask0_31(0), _inputMask32_39(0), _lastInputs0_31(0), _lastInputs32_39(0),
-        _nextAnalogSampleTime(0), _lastAnalogGateCycle(0), _activeAdcStartCycle(0), _numInputs(0), _numAnalogInputs(0),
-        _activeAdcSlot(-1), _analogRoundRobin(0), _hasAnalogSchedule(false) {
+      : _registry(registry), _hwModuleManager(nullptr), _inputMask0_31(0), _inputMask32_39(0), _lastInputs0_31(0),
+        _lastInputs32_39(0), _nextAnalogSampleTime(0), _lastAnalogGateCycle(0), _activeAdcStartCycle(0),
+        _numInputs(0), _numAnalogInputs(0), _activeAdcSlot(-1), _analogRoundRobin(0), _hasAnalogSchedule(false) {
     for (int i = 0; i < MAX_PINS; ++i) {
       _inputIndices[i] = 0;
     }
@@ -35,6 +37,9 @@ public:
       }
     }
   }
+
+  void setHwModuleManager(HwModuleManager* mgr) { _hwModuleManager = mgr; }
+  HwModuleManager* getHwModuleManager() const { return _hwModuleManager; }
 
   bool setPinState(int pin, bool state);
   bool setStateById(const char* id, bool state);
@@ -54,6 +59,9 @@ public:
       if (entry->type == SegmentType::AnalogOutput) {
         return entry->virt.analogValue > 0;
       }
+      return entry->virtualState;
+    }
+    if (entry->isModuleChannel) {
       return entry->virtualState;
     }
     if (entry->type == SegmentType::Input) {
@@ -368,6 +376,7 @@ public:
 
 private:
   PinRegistry& _registry;
+  HwModuleManager* _hwModuleManager;
   uint32_t _inputMask0_31;
   uint32_t _inputMask32_39;
   uint32_t _lastInputs0_31;

@@ -162,6 +162,21 @@ export function resolveSegmentGroup(group: unknown): string {
 	return typeof group === "string" && group.trim() ? group.trim() : "عمومی";
 }
 
+function resolveSegmentGroups(segment: { group?: unknown; extraGroups?: unknown }): string[] {
+	const primary = resolveSegmentGroup(segment.group);
+	const groups = [primary];
+	if (Array.isArray(segment.extraGroups)) {
+		for (const item of segment.extraGroups) {
+			if (typeof item !== "string") continue;
+			const trimmed = item.trim();
+			if (trimmed && !groups.includes(trimmed)) {
+				groups.push(trimmed);
+			}
+		}
+	}
+	return groups;
+}
+
 export function getCompositeDeviceMemberIds(device: CompositeDevice): string[] {
 	if (device.kind === "thermostat" && device.thermostat) {
 		const ids: string[] = [];
@@ -202,15 +217,15 @@ export function getCompositeDeviceMemberIds(device: CompositeDevice): string[] {
 
 export function canViewSegment(
 	user: AuthUser | null | undefined,
-	segment: { id: string; group?: unknown }
+	segment: { id: string; group?: unknown; extraGroups?: unknown }
 ): boolean {
 	if (!user || user.status !== "active") return false;
 	if (user.role === "owner") return true;
 	const policy = user.permissions.deviceAccess;
 	if (policy.mode === "all") return true;
-	const groupName = resolveSegmentGroup(segment.group);
+	const groupNames = resolveSegmentGroups(segment);
 	const matchesSegment = policy.segmentIds.includes(segment.id);
-	const matchesGroup = policy.groups.includes(groupName);
+	const matchesGroup = groupNames.some((g) => policy.groups.includes(g));
 	if (policy.mode === "allowlist") {
 		return matchesSegment || matchesGroup;
 	}
@@ -219,7 +234,7 @@ export function canViewSegment(
 
 export function canControlSegment(
 	user: AuthUser | null | undefined,
-	segment: { id: string; group?: unknown }
+	segment: { id: string; group?: unknown; extraGroups?: unknown }
 ): boolean {
 	if (!canViewSegment(user, segment)) return false;
 	if (!user) return false;
@@ -350,7 +365,9 @@ export function filterVisibleGroupsForUser(
 	const visibleGroups = new Set<string>();
 	for (const seg of segments) {
 		if (seg && canViewSegment(user, seg)) {
-			visibleGroups.add(resolveSegmentGroup(seg.group));
+			for (const g of resolveSegmentGroups(seg)) {
+				visibleGroups.add(g);
+			}
 		}
 	}
 	for (const dev of compositeDevices) {

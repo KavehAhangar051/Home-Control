@@ -20,6 +20,7 @@ public:
       _segmentIdHashes[i] = 0;
       _entries[i].active = false;
       _entries[i].isVirtual = false;
+      _entries[i].isModuleChannel = false;
       _entries[i].virtualState = false;
       _entries[i].hasGpio = false;
       _entries[i].hasPwm = false;
@@ -136,6 +137,20 @@ public:
     for (int i = 0; i < MAX_PINS; ++i) {
       if (isSlotActive(i) && _entries[i].isVirtual && _entries[i].nodeId == nodeId &&
           _entries[i].remotePin == remotePin) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  /**
+   * @brief Finds an active segment bound to the given (moduleId, channel) pair.
+   */
+  int findModuleChannel(uint8_t moduleId, uint8_t channel) const {
+    if (!isValidHwModuleId(moduleId) || !isValidHwModuleChannel(channel)) return -1;
+    for (int i = 0; i < MAX_PINS; ++i) {
+      if (isSlotActive(i) && _entries[i].isModuleChannel && _entries[i].nodeId == moduleId &&
+          _entries[i].remotePin == channel) {
         return i;
       }
     }

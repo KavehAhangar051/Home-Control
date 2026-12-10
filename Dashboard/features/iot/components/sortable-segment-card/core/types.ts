@@ -8,6 +8,7 @@ export interface SegmentData {
   pin: string;
   title: string;
   group?: string;
+  extraGroups?: string[];
   icon?: string;
   stateLabels?: SegmentStateLabels;
   state?: boolean;
@@ -27,12 +28,15 @@ export interface SegmentData {
   isVirtual?: boolean;
   nodeId?: number;
   remotePin?: number;
+  moduleId?: number;
+  moduleChannel?: number;
   outputCategory?: OutputDeviceCategory;
   rule?: SegmentRule;
 }
 
 export interface SortableSegmentCardProps {
   segment: SegmentData;
+  groupName?: string;
   isPinOn?: boolean;
   onRemove: (id: string) => void;
   onTogglePin: (pin: string) => void;

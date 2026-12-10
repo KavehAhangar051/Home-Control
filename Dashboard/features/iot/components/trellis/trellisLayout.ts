@@ -8,6 +8,7 @@ import {
   type MenuItem,
 } from "@danfessler/trellis-react";
 import type { Segment } from "@/features/iot/hooks/store/types";
+import { getSegmentGroups } from "@/features/iot/utils/hwModuleUtils";
 import { TRELLIS_LAYOUT_VERSION } from "./trellisStorageKeys";
 
 export {
@@ -103,8 +104,9 @@ export function buildWallPanelDocument(groupsOrder: string[], segments: Segment[
 
   for (const seg of segments) {
     if (seg.type === "placeholder") continue;
-    const key = seg.group || "Test";
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+    for (const key of getSegmentGroups(seg)) {
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
   }
 
   let primaryGroup = groupsOrder[0];
@@ -163,13 +165,14 @@ export function buildSegmentFractalDocument(
   }
 
   for (const segment of segments) {
-    const groupKey = segment.group || "Test";
-    const bucket = segmentsByGroup.get(groupKey);
+    for (const groupKey of getSegmentGroups(segment)) {
+      const bucket = segmentsByGroup.get(groupKey);
 
-    if (bucket) {
-      bucket.push(segment);
-    } else {
-      segmentsByGroup.set(groupKey, [segment]);
+      if (bucket) {
+        bucket.push(segment);
+      } else {
+        segmentsByGroup.set(groupKey, [segment]);
+      }
     }
   }
 
@@ -181,9 +184,13 @@ export function buildSegmentFractalDocument(
     const segmentSpecs: LayoutSpec[] = [];
 
     for (const seg of groupSegments) {
+      const primaryGroup = seg.group || "Test";
+      const viewId =
+        primaryGroup === groupName ? segmentViewId(seg.id) : segmentViewId(`${groupName}::${seg.id}`);
+
       segmentSpecs.push(
         L.view("segment", {
-          id: segmentViewId(seg.id),
+          id: viewId,
           params: { segmentId: seg.id },
           title: seg.type === "placeholder" ? `جایگاه خالی (${groupName})` : seg.title,
         }),

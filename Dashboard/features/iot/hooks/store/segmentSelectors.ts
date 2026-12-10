@@ -58,6 +58,29 @@ function getSegmentIndex(segments: Segment[]): SegmentIndex {
 
     groupSegments.push(segment);
     groupIds?.push(segment.id);
+
+    if (Array.isArray(segment.extraGroups)) {
+      for (let i = 0; i < segment.extraGroups.length; i++) {
+        const extra = segment.extraGroups[i]?.trim();
+
+        if (!extra || extra === groupName) continue;
+
+        let extraSegments = index.byGroup.get(extra);
+        let extraIds = index.idsByGroup.get(extra);
+
+        if (!extraSegments) {
+          extraSegments = [];
+          extraIds = [];
+          index.byGroup.set(extra, extraSegments);
+          index.idsByGroup.set(extra, extraIds);
+        }
+
+        if (!extraIds?.includes(segment.id)) {
+          extraSegments.push(segment);
+          extraIds?.push(segment.id);
+        }
+      }
+    }
   }
 
   segmentIndexes.set(segments, index);

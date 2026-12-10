@@ -1,5 +1,6 @@
 import {
   CalendarPlus,
+  Cpu,
   Download,
   Gauge,
   GitBranch,
@@ -21,7 +22,7 @@ import {
   Zap,
 } from "lucide-react";
 
-export type ModulesTabId = "add" | "devices" | "list" | "customize";
+export type ModulesTabId = "add" | "hw-modules" | "devices" | "list" | "customize";
 
 export interface ModulesTabMeta {
   id: ModulesTabId;
@@ -32,6 +33,7 @@ export interface ModulesTabMeta {
 
 export const MODULES_TABS: readonly ModulesTabMeta[] = [
   { id: "add", title: "افزودن قطعه جدید", compactTitle: "افزودن قطعه", icon: PackagePlus },
+  { id: "hw-modules", title: "ماژول‌های آماده", compactTitle: "ماژول‌ها", icon: Cpu },
   { id: "devices", title: "تجهیزات ترکیبی", compactTitle: "تجهیزات ترکیبی", icon: Layers },
   { id: "list", title: "مدیریت و لیست قطعات", compactTitle: "لیست قطعات", icon: LayoutList },
   { id: "customize", title: "شخصی‌سازی قطعات", compactTitle: "شخصی‌سازی", icon: Paintbrush },

@@ -21,6 +21,7 @@ import {
 } from "@/features/iot/utils/analogOutput";
 import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
 import { buildSegmentCompositeUsageMap } from "@/features/iot/utils/compositeDevices";
+import { getSegmentGroups, isSegmentInGroup } from "@/features/iot/utils/hwModuleUtils";
 import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
 import type { Segment } from "../core/types";
 import SegmentListItem from "./SegmentListItem";
@@ -120,7 +121,7 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
 
   const groupOptions = useMemo(
     () =>
-      Array.from(new Set(segments.map((seg) => resolveSegmentGroup(seg.group)))).sort((a, b) =>
+      Array.from(new Set(segments.flatMap((seg) => getSegmentGroups(seg)))).sort((a, b) =>
         a.localeCompare(b, "fa"),
       ),
     [segments],
@@ -149,7 +150,7 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
     () =>
       segments.filter((seg) => {
         if (typeFilter !== "all" && getSegmentCategory(seg) !== typeFilter) return false;
-        if (groupFilter !== "" && resolveSegmentGroup(seg.group) !== groupFilter) return false;
+        if (groupFilter !== "" && !isSegmentInGroup(seg, groupFilter)) return false;
         if (normalizedQuery === "") return true;
 
         const searchText = normalizeSearchText(
@@ -157,7 +158,7 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
             seg.title,
             seg.pin,
             formatSegmentPinLabel(seg),
-            resolveSegmentGroup(seg.group),
+            ...getSegmentGroups(seg),
             getSegmentSpecLabel(seg),
             seg.type,
           ].join(" "),

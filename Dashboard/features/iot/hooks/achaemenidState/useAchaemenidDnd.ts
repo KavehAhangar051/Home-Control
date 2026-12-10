@@ -77,6 +77,22 @@ export function useAchaemenidDnd({
   const setActiveSegmentId = useIoTStore((state) => state.setActiveSegmentId);
   const setActiveGroupId = useIoTStore((state) => state.setActiveGroupId);
 
+  const resolveSortableSegmentId = (source: {
+    id: string | number;
+    data?: unknown;
+  }): string => {
+    const data = source.data as { segmentId?: unknown } | undefined;
+
+    if (data && typeof data.segmentId === "string" && data.segmentId) {
+      return data.segmentId;
+    }
+
+    const rawId = String(source.id);
+    const sepIdx = rawId.indexOf("::");
+
+    return sepIdx >= 0 ? rawId.slice(sepIdx + 2) : rawId;
+  };
+
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
       const source = event.operation.source;
@@ -84,7 +100,7 @@ export function useAchaemenidDnd({
       if (!source) return;
 
       if (source.type === "Group") setActiveGroupId(String(source.id));
-      else setActiveSegmentId(String(source.id));
+      else setActiveSegmentId(resolveSortableSegmentId(source));
     },
     [setActiveGroupId, setActiveSegmentId],
   );
@@ -98,8 +114,11 @@ export function useAchaemenidDnd({
 
       if (!source || event.canceled) return;
 
+      const canonicalSourceId =
+        source.type === "Group" ? String(source.id) : resolveSortableSegmentId(source);
+
       const decision = resolveDragEndDecision(
-        String(source.id),
+        canonicalSourceId,
         source.type,
         target ? String(target.id) : null,
       );
@@ -133,7 +152,11 @@ export function useAchaemenidDnd({
         const store = useIoTStore.getState();
 
         const groupSegmentIds = store.segments
-          .filter((segment) => (segment.group || "Test") === groupId)
+          .filter(
+            (segment) =>
+              (segment.group || "Test") === groupId ||
+              (Array.isArray(segment.extraGroups) && segment.extraGroups.includes(groupId)),
+          )
           .map((segment) => segment.id);
 
         const remaining = new Set(groupSegmentIds);

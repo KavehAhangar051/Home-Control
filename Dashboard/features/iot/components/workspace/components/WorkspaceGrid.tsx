@@ -34,6 +34,7 @@ type SharedSegmentHandlers = Omit<
 
 interface ConnectedSegmentCardProps extends SharedSegmentHandlers {
   segmentId: string;
+  groupName: string;
   index: number;
   groupItemsCount: number;
   parentGroupsCols: number;
@@ -148,6 +149,7 @@ const ConnectedGroup = React.memo((props: ConnectedGroupProps) => {
             {...segmentProps}
             key={id}
             segmentId={id}
+            groupName={groupName}
             index={index}
             groupItemsCount={totalVisibleCards}
             parentGroupsCols={effectiveGroupsCols}

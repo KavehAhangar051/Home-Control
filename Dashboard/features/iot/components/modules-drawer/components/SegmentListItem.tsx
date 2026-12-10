@@ -68,6 +68,11 @@ export default function SegmentListItem({
               <span className="inline-flex min-h-7 items-center rounded-lg bg-card-bg-solid/70 px-2.5 text-text-secondary">
                 گروه {groupLabel}
               </span>
+              {seg.extraGroups && seg.extraGroups.length > 0 && (
+                <span className="inline-flex min-h-7 items-center rounded-lg border border-accent3/25 bg-accent3/10 px-2.5 text-accent3">
+                  +{seg.extraGroups.length} گروه دیگر: {seg.extraGroups.join("، ")}
+                </span>
+              )}
             </div>
 
             {showSpecLabel && (

@@ -178,6 +178,15 @@ struct ConfigLoadedEvent {
   const AuxNodeConfig* getAuxNodes() const {
     return header != nullptr ? header->auxNodes : (parsed ? parsed->auxNodes : nullptr);
   }
+  bool isHwModulesProvided() const {
+    return (header != nullptr && header->hwModulesProvided) || (parsed != nullptr && parsed->hwModulesProvided);
+  }
+  int getHwModuleCount() const {
+    return header != nullptr ? header->hwModuleCount : (parsed ? parsed->hwModuleCount : 0);
+  }
+  const HwModuleConfig* getHwModules() const {
+    return header != nullptr ? header->hwModules : (parsed ? parsed->hwModules : nullptr);
+  }
   bool isSegmentsProvided() const {
     return (header != nullptr && header->segmentsProvided) || (parsed != nullptr && parsed->segmentsProvided);
   }

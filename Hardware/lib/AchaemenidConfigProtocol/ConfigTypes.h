@@ -16,6 +16,11 @@ static constexpr int MAX_AUX_NODES = 16;
 static constexpr uint8_t MAX_AUX_NODE_PIN_CAPACITY = 32;
 static constexpr uint8_t AUX_NODE_ID_LOCAL = 0;
 static constexpr uint8_t REMOTE_PIN_UNSET = 0xFF;
+static constexpr int MAX_HW_MODULES = 8;
+static constexpr uint8_t MAX_HW_MODULE_PINS = 4;
+static constexpr uint8_t HW_MODULE_ID_NONE = 0;
+static constexpr uint8_t MAX_SHIFT_REG_CHIPS = 4;
+static constexpr uint8_t MAX_HW_MODULE_CHANNELS = 32;
 
 static constexpr uint8_t DEFAULT_PWM_RESOLUTION = 8;
 static constexpr uint8_t MIN_PWM_RESOLUTION = 8;
@@ -62,6 +67,42 @@ constexpr bool isValidAuxNodeId(int nodeId) {
 constexpr bool isValidAuxRemotePin(int remotePin) {
   return remotePin >= 0 && remotePin <= LOCAL_GPIO_MAX;
 }
+
+constexpr bool isValidHwModuleId(int moduleId) {
+  return moduleId >= 1 && moduleId <= MAX_HW_MODULES;
+}
+
+constexpr bool isValidHwModuleChannel(int channel) {
+  return channel >= 0 && channel < MAX_HW_MODULE_CHANNELS;
+}
+
+enum HwModuleKind : uint8_t {
+  HW_MODULE_UNKNOWN = 0,
+  HW_MODULE_74HC595 = 1,
+  HW_MODULE_MAX = 1
+};
+
+struct HwModuleConfig {
+  uint8_t moduleId;
+  HwModuleKind kind;
+  uint8_t channelCount;
+  int8_t pins[MAX_HW_MODULE_PINS];
+  uint8_t param0; // kind-specific parameter (for 74HC595: chipCount 1..4)
+  bool valid : 1;
+
+  void reset() {
+    moduleId = HW_MODULE_ID_NONE;
+    kind = HW_MODULE_UNKNOWN;
+    channelCount = 0;
+    for (uint8_t i = 0; i < MAX_HW_MODULE_PINS; ++i) {
+      pins[i] = -1;
+    }
+    param0 = 0;
+    valid = false;
+  }
+
+  HwModuleConfig() { reset(); }
+};
 
 enum AuxChipType : uint8_t {
   AUX_CHIP_UNKNOWN = 0,
@@ -451,6 +492,7 @@ struct SegmentConfig {
   bool value : 1;
   bool valid : 1;
   bool isVirtual : 1;
+  bool isModuleChannel : 1;
 
   void reset() {
     id[0] = '\0';
@@ -471,6 +513,7 @@ struct SegmentConfig {
     value = false;
     valid = false;
     isVirtual = false;
+    isModuleChannel = false;
   }
 
   SegmentConfig() { reset(); }
@@ -517,12 +560,14 @@ struct WifiNetworkConfig {
 
 struct ConfigHeaderResult {
   AuxNodeConfig auxNodes[MAX_AUX_NODES];
+  HwModuleConfig hwModules[MAX_HW_MODULES];
   MqttConfig mqtt;
   WifiNetworkConfig wifi[5];
 
   int wifiCount;
   int segmentCount;
   int auxNodeCount;
+  int hwModuleCount;
   char apSsid[33];
   char apPassword[64];
   char mdnsHost[33];
@@ -532,11 +577,15 @@ struct ConfigHeaderResult {
   bool wifiProvided;
   bool segmentsProvided;
   bool auxNodesProvided;
+  bool hwModulesProvided;
   bool success : 1;
 
   void reset() {
     for (int i = 0; i < MAX_AUX_NODES; ++i) {
       auxNodes[i].reset();
+    }
+    for (int i = 0; i < MAX_HW_MODULES; ++i) {
+      hwModules[i].reset();
     }
     mqtt.reset();
     for (int i = 0; i < 5; ++i) {
@@ -545,6 +594,7 @@ struct ConfigHeaderResult {
     wifiCount = 0;
     segmentCount = 0;
     auxNodeCount = 0;
+    hwModuleCount = 0;
     apSsid[0] = '\0';
     apPassword[0] = '\0';
     mdnsHost[0] = '\0';
@@ -554,6 +604,7 @@ struct ConfigHeaderResult {
     wifiProvided = false;
     segmentsProvided = false;
     auxNodesProvided = false;
+    hwModulesProvided = false;
     success = false;
   }
 
@@ -563,12 +614,14 @@ struct ConfigHeaderResult {
 struct ParseResult {
   SegmentConfig segments[MAX_SEGMENTS];
   AuxNodeConfig auxNodes[MAX_AUX_NODES];
+  HwModuleConfig hwModules[MAX_HW_MODULES];
   MqttConfig mqtt;
   WifiNetworkConfig wifi[5];
 
   int wifiCount;
   int count;
   int auxNodeCount;
+  int hwModuleCount;
   char apSsid[33];
   char apPassword[64];
   char mdnsHost[33];
@@ -578,6 +631,7 @@ struct ParseResult {
   bool wifiProvided;
   bool segmentsProvided;
   bool auxNodesProvided;
+  bool hwModulesProvided;
   bool success : 1;
 
   void reset() {
@@ -587,6 +641,9 @@ struct ParseResult {
     for (int i = 0; i < MAX_AUX_NODES; ++i) {
       auxNodes[i].reset();
     }
+    for (int i = 0; i < MAX_HW_MODULES; ++i) {
+      hwModules[i].reset();
+    }
     mqtt.reset();
     for (int i = 0; i < 5; ++i) {
       wifi[i].reset();
@@ -594,6 +651,7 @@ struct ParseResult {
     wifiCount = 0;
     count = 0;
     auxNodeCount = 0;
+    hwModuleCount = 0;
     apSsid[0] = '\0';
     apPassword[0] = '\0';
     mdnsHost[0] = '\0';
@@ -603,6 +661,7 @@ struct ParseResult {
     wifiProvided = false;
     segmentsProvided = false;
     auxNodesProvided = false;
+    hwModulesProvided = false;
     success = false;
   }
 

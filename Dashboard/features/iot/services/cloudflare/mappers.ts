@@ -536,6 +536,26 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
     group: resolveSegmentGroup(segment.group),
   };
 
+  if (Array.isArray(segment.extraGroups)) {
+    const cleanExtra: string[] = [];
+
+    for (let i = 0; i < segment.extraGroups.length; i++) {
+      const candidate = isJsonString(segment.extraGroups[i]) ? segment.extraGroups[i].trim() : "";
+
+      if (candidate && candidate !== normalized.group && !cleanExtra.includes(candidate)) {
+        cleanExtra.push(candidate);
+      }
+    }
+
+    if (cleanExtra.length > 0) {
+      normalized.extraGroups = cleanExtra;
+    } else {
+      delete normalized.extraGroups;
+    }
+  } else if ("extraGroups" in normalized) {
+    delete normalized.extraGroups;
+  }
+
   if (segment.stateLabels !== undefined) {
     const activeLabel = segment.stateLabels.active?.trim().slice(0, 24);
     const inactiveLabel = segment.stateLabels.inactive?.trim().slice(0, 24);
@@ -628,36 +648,57 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
   }
 
   const parsedPin = segment.pin !== "" ? Number(segment.pin) : Number.NaN;
-  const inferredVirtual = segment.isVirtual === true || isVirtualPin(parsedPin);
+  const parsedModId = Number(segment.moduleId);
+  const parsedModChannel = Number(segment.moduleChannel);
+  const isModuleChannel =
+    Number.isInteger(parsedModId) &&
+    parsedModId >= 1 &&
+    parsedModId <= 8 &&
+    Number.isInteger(parsedModChannel) &&
+    parsedModChannel >= 0 &&
+    parsedModChannel < 32;
 
-  if (inferredVirtual) {
-    normalized.isVirtual = true;
-
-    const parsedNodeId = Number(segment.nodeId);
-
-    if (Number.isInteger(parsedNodeId) && parsedNodeId >= 1 && parsedNodeId <= MAX_AUX_NODES) {
-      normalized.nodeId = parsedNodeId;
-    } else if ("nodeId" in normalized) {
-      delete normalized.nodeId;
-    }
-
-    const parsedRemotePin = Number(segment.remotePin);
-
-    if (
-      segment.remotePin !== undefined &&
-      Number.isInteger(parsedRemotePin) &&
-      isValidRemotePin(parsedRemotePin)
-    ) {
-      normalized.remotePin = parsedRemotePin;
-    } else if ("remotePin" in normalized) {
-      delete normalized.remotePin;
-    }
-  } else {
+  if (isModuleChannel) {
+    normalized.moduleId = parsedModId;
+    normalized.moduleChannel = parsedModChannel;
     if ("isVirtual" in normalized) delete normalized.isVirtual;
-
     if ("nodeId" in normalized) delete normalized.nodeId;
-
     if ("remotePin" in normalized) delete normalized.remotePin;
+  } else {
+    if ("moduleId" in normalized) delete normalized.moduleId;
+    if ("moduleChannel" in normalized) delete normalized.moduleChannel;
+
+    const inferredVirtual = segment.isVirtual === true || isVirtualPin(parsedPin);
+
+    if (inferredVirtual) {
+      normalized.isVirtual = true;
+
+      const parsedNodeId = Number(segment.nodeId);
+
+      if (Number.isInteger(parsedNodeId) && parsedNodeId >= 1 && parsedNodeId <= MAX_AUX_NODES) {
+        normalized.nodeId = parsedNodeId;
+      } else if ("nodeId" in normalized) {
+        delete normalized.nodeId;
+      }
+
+      const parsedRemotePin = Number(segment.remotePin);
+
+      if (
+        segment.remotePin !== undefined &&
+        Number.isInteger(parsedRemotePin) &&
+        isValidRemotePin(parsedRemotePin)
+      ) {
+        normalized.remotePin = parsedRemotePin;
+      } else if ("remotePin" in normalized) {
+        delete normalized.remotePin;
+      }
+    } else {
+      if ("isVirtual" in normalized) delete normalized.isVirtual;
+
+      if ("nodeId" in normalized) delete normalized.nodeId;
+
+      if ("remotePin" in normalized) delete normalized.remotePin;
+    }
   }
 
   return normalized;
@@ -680,6 +721,62 @@ function normalizeAuxNodesList(
     if (!clean || seenIds.has(clean.nodeId)) continue;
     seenIds.add(clean.nodeId);
     normalized.push(clean);
+  }
+
+  return normalized;
+}
+
+function normalizeHwModulesList(
+  rawModules?: EspConfig["hwModules"],
+): NonNullable<EspConfig["hwModules"]> {
+  if (!Array.isArray(rawModules) || rawModules.length === 0) return [];
+
+  const seenIds = new Set<number>();
+  const normalized: NonNullable<EspConfig["hwModules"]> = [];
+
+  for (let i = 0; i < rawModules.length; i++) {
+    const raw = rawModules[i];
+
+    if (!isJsonObject(raw)) continue;
+    const moduleId = Number(raw.moduleId);
+
+    if (!Number.isInteger(moduleId) || moduleId < 1 || moduleId > 8 || seenIds.has(moduleId)) {
+      continue;
+    }
+
+    if (raw.kind !== "shift_register_74hc595" || !isJsonObject(raw.pins)) continue;
+
+    const ds = Number(raw.pins.data);
+    const shcp = Number(raw.pins.clock);
+    const stcp = Number(raw.pins.latch);
+
+    if (
+      !Number.isInteger(ds) ||
+      !Number.isInteger(shcp) ||
+      !Number.isInteger(stcp) ||
+      ds === shcp ||
+      shcp === stcp ||
+      ds === stcp
+    ) {
+      continue;
+    }
+
+    const chipCount = Math.min(4, Math.max(1, Math.round(Number(raw.chipCount) || 1)));
+    const title = isJsonString(raw.title) && raw.title.trim() ? raw.title.trim() : `ماژول ${moduleId}`;
+    const groupName =
+      isJsonString(raw.groupName) && raw.groupName.trim() ? raw.groupName.trim() : title;
+
+    seenIds.add(moduleId);
+    normalized.push({
+      id: isJsonString(raw.id) && raw.id.trim() ? raw.id.trim() : `hwmod_${moduleId}`,
+      moduleId,
+      kind: "shift_register_74hc595",
+      title,
+      groupName,
+      chipCount,
+      channelCount: chipCount * 8,
+      pins: { data: ds, clock: shcp, latch: stcp },
+    });
   }
 
   return normalized;
@@ -807,6 +904,7 @@ export function serializeToCloudflare(config: Partial<EspConfig>): CloudflareSer
     macros,
     voiceCommands: config.voiceCommands || [],
     auxNodes: normalizeAuxNodesList(config.auxNodes),
+    hwModules: normalizeHwModulesList(config.hwModules),
     compositeDevices: normalizeCompositeDeviceList(config.compositeDevices),
     mqtt: config.mqtt,
     wifi: config.wifi,
@@ -853,6 +951,7 @@ export function deserializeFromCloudflare(cfData: CloudflareRawPayload): EspConf
     macros,
     voiceCommands: cfData.voiceCommands || [],
     auxNodes: normalizeAuxNodesList(cfData.auxNodes),
+    hwModules: normalizeHwModulesList(cfData.hwModules),
     compositeDevices: normalizeCompositeDeviceList(cfData.compositeDevices),
     mqtt: cfData.mqtt,
     wifi: cfData.wifi,
