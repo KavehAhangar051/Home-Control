@@ -46,26 +46,98 @@ function normalizeHexColor(color: string): string | null {
   return full ? `#${full[1]}${full[2] ?? ""}` : null;
 }
 
-function mixHexTowardNeutral(color: string, neutral: string, amount: number): string {
-  const normalized = normalizeHexColor(color);
-  const target = normalizeHexColor(neutral);
+interface OklchColor {
+  lightness: number;
+  chroma: number;
+  hue: number;
+}
 
-  if (!normalized || !target) return color;
+interface LinearRgb {
+  red: number;
+  green: number;
+  blue: number;
+}
 
-  const base = normalized.slice(1);
-  const targetHex = target.slice(1);
-  const weight = Math.min(1, Math.max(0, amount));
-  const red = parseTwoHexDigits(base, 0);
-  const green = parseTwoHexDigits(base, 2);
-  const blue = parseTwoHexDigits(base, 4);
-  const targetRed = parseTwoHexDigits(targetHex, 0);
-  const targetGreen = parseTwoHexDigits(targetHex, 2);
-  const targetBlue = parseTwoHexDigits(targetHex, 4);
-  const alpha = base.length === 8 ? base.slice(6, 8) : "";
+const MAX_BACKGROUND_INTENSITY_SHIFT = 0.36;
 
-  return `#${byteToHex(red + (targetRed - red) * weight)}${byteToHex(
-    green + (targetGreen - green) * weight,
-  )}${byteToHex(blue + (targetBlue - blue) * weight)}${alpha}`;
+function srgbToLinear(channel: number): number {
+  return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+}
+
+function linearRgbToOklch(redByte: number, greenByte: number, blueByte: number): OklchColor {
+  const red = srgbToLinear(redByte / 255);
+  const green = srgbToLinear(greenByte / 255);
+  const blue = srgbToLinear(blueByte / 255);
+  const l = Math.cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue);
+  const m = Math.cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue);
+  const s = Math.cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue);
+  const lightness = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const axisA = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const axisB = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+
+  return {
+    lightness,
+    chroma: Math.hypot(axisA, axisB),
+    hue: Math.atan2(axisB, axisA),
+  };
+}
+
+function oklchToLinearRgb(lightness: number, chroma: number, hue: number): LinearRgb {
+  const axisA = chroma * Math.cos(hue);
+  const axisB = chroma * Math.sin(hue);
+  const lRoot = lightness + 0.3963377774 * axisA + 0.2158037573 * axisB;
+  const mRoot = lightness - 0.1055613458 * axisA - 0.0638541728 * axisB;
+  const sRoot = lightness - 0.0894841775 * axisA - 1.291485548 * axisB;
+  const l = lRoot * lRoot * lRoot;
+  const m = mRoot * mRoot * mRoot;
+  const s = sRoot * sRoot * sRoot;
+
+  return {
+    red: 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    green: -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    blue: -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  };
+}
+
+function isInSrgbGamut(color: LinearRgb): boolean {
+  const epsilon = 1e-7;
+
+  return (
+    color.red >= -epsilon &&
+    color.red <= 1 + epsilon &&
+    color.green >= -epsilon &&
+    color.green <= 1 + epsilon &&
+    color.blue >= -epsilon &&
+    color.blue <= 1 + epsilon
+  );
+}
+
+/** Finds the available sRGB chroma for one OKLCH lightness/hue pair. */
+function getMaximumSrgbChroma(lightness: number, hue: number): number {
+  let lower = 0;
+  let upper = 0.5;
+
+  for (let iteration = 0; iteration < 18; iteration++) {
+    const candidate = (lower + upper) / 2;
+
+    if (isInSrgbGamut(oklchToLinearRgb(lightness, candidate, hue))) {
+      lower = candidate;
+    } else {
+      upper = candidate;
+    }
+  }
+
+  return lower;
+}
+
+function linearChannelToHex(channel: number): string {
+  const clamped = Math.min(1, Math.max(0, channel));
+  const encoded =
+    clamped <= 0.0031308
+      ? clamped * 12.92
+      : 1.055 * clamped ** (1 / 2.4) - 0.055;
+
+  return byteToHex(encoded * 255);
 }
 
 /** Composite a possibly translucent hex color over an opaque hex surface. */
@@ -106,20 +178,40 @@ function toOpaqueFallback(color: string, fallback: string): string {
 }
 
 /**
- * Value 70 leaves the chosen color untouched. Moving away from it shifts the
- * same RGB color toward black or white while keeping its alpha byte unchanged.
+ * Value 70 leaves the selected color untouched. Other values adjust only its
+ * OKLCH lightness, retaining hue, relative in-gamut chroma and authored alpha.
+ * The bounded shift prevents either slider endpoint from neutralizing the color.
  */
 function applyBackgroundIntensity(color: string, isDark: boolean, intensity: number): string {
-  const value = Math.min(100, Math.max(0, intensity));
+  const normalized = normalizeHexColor(color);
+
+  if (!normalized) return color;
+
+  const value = Number.isFinite(intensity) ? Math.min(100, Math.max(0, intensity)) : 70;
 
   if (value === 70) return color;
 
+  const hex = normalized.slice(1);
+  const source = linearRgbToOklch(
+    parseTwoHexDigits(hex, 0),
+    parseTwoHexDigits(hex, 2),
+    parseTwoHexDigits(hex, 4),
+  );
   const movingTowardBlack = isDark ? value > 70 : value < 70;
-  const neutral = movingTowardBlack ? "#000000" : "#ffffff";
   const range = value > 70 ? 30 : 70;
-  const amount = Math.abs(value - 70) / range;
+  const shift = (Math.abs(value - 70) / range) * MAX_BACKGROUND_INTENSITY_SHIFT;
+  const targetLightness = movingTowardBlack ? 0 : 1;
+  const lightness = source.lightness + (targetLightness - source.lightness) * shift;
+  const sourceMaximumChroma = getMaximumSrgbChroma(source.lightness, source.hue);
+  const chromaShare =
+    sourceMaximumChroma > 0.000001
+      ? Math.min(1, Math.max(0, source.chroma / sourceMaximumChroma))
+      : 0;
+  const chroma = getMaximumSrgbChroma(lightness, source.hue) * chromaShare;
+  const adjusted = oklchToLinearRgb(lightness, chroma, source.hue);
+  const alpha = hex.length === 8 ? hex.slice(6, 8) : "";
 
-  return mixHexTowardNeutral(color, neutral, amount);
+  return `#${linearChannelToHex(adjusted.red)}${linearChannelToHex(adjusted.green)}${linearChannelToHex(adjusted.blue)}${alpha}`;
 }
 
 /** Multiplies an authored alpha channel by a token's secondary opacity. */
