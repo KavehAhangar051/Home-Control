@@ -13,6 +13,8 @@ import type {
 	UserAccountStatus,
 	UserPermissions,
 	UserPreferencesSnapshot,
+	SharedPersonalizationSummary,
+	SharedPersonalizationRecord,
 	UserProfileGender,
 	UserRole,
 } from "../types";
@@ -31,6 +33,53 @@ import {
 import { createOwnerPermissions, normalizeUserPermissions } from "../utils/rbac";
 
 const MAX_AUDIT_LOGS = 1000;
+
+const SHARED_PERSONALIZATION_MAX_BYTES = 128 * 1024;
+const SHARED_PERSONALIZATION_KEYS = [
+	"groupsOrder",
+	"segmentOrderByGroup",
+	"groupConfigs",
+	"groupsCols",
+	"workspaceDisplayMode",
+	"themePreset",
+	"themeOverrides",
+	"isDark",
+	"accent3",
+	"accent4",
+	"accent4Secondary",
+	"accent4CycleEnabled",
+	"darkBlackness",
+	"lightWhiteness",
+	"animationsEnabled",
+	"showSegmentSettingsMenus",
+	"segmentPersonalizations",
+	"groupPersonalizations",
+	"themeTransitionVariant",
+	"headerTitle",
+	"selectedFont",
+	"isSidebarCollapsed",
+	"manualSaveMode",
+	"sliderStyle",
+	"savedTrellisLayouts",
+] as const;
+
+function normalizeSharedPersonalizationSnapshot(raw: unknown): UserPreferencesSnapshot | null {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+
+	const source = raw as Record<string, unknown>;
+	if (source.version !== 1) return null;
+
+	const snapshot: UserPreferencesSnapshot = { version: 1, updatedAt: Date.now() };
+	let includedKeys = 0;
+
+	for (const key of SHARED_PERSONALIZATION_KEYS) {
+		if (!Object.prototype.hasOwnProperty.call(source, key)) continue;
+		snapshot[key] = source[key];
+		includedKeys += 1;
+	}
+
+	return includedKeys > 0 ? snapshot : null;
+}
 const VALID_GENDERS = new Set<string>([
 	"",
 	"female",
@@ -68,6 +117,18 @@ interface SqlAuditRow extends Record<string, SqlStorageValue> {
 	target: string;
 	allowed: number;
 	detail: string;
+}
+
+interface SqlSharedPersonalizationRow extends Record<string, SqlStorageValue> {
+	id: string;
+	title: string;
+	owner_user_id: string;
+	owner_username: string;
+	owner_profile_json: string;
+	snapshot_json: string;
+	created_at: number;
+	updated_at: number;
+	is_owner: number;
 }
 
 function safeJsonParse<T>(raw: string, fallback: T): T {
@@ -149,6 +210,22 @@ function rowToAuditEntry(row: SqlAuditRow): AuditLogEntry {
 	};
 }
 
+function rowToSharedPersonalizationSummary(
+	row: SqlSharedPersonalizationRow
+): SharedPersonalizationSummary {
+	const rawProfile = safeJsonParse<Partial<UserAccountProfile>>(row.owner_profile_json, {});
+	const profile = normalizeProfile(rawProfile, row.owner_username);
+
+	return {
+		id: row.id,
+		title: row.title,
+		authorDisplayName: profile.displayName,
+		createdAt: Number(row.created_at),
+		updatedAt: Number(row.updated_at),
+		isOwner: Number(row.is_owner) === 1,
+	};
+}
+
 export class AuthDurableObject extends DurableObject {
 	private readonly sql: SqlStorage;
 
@@ -195,6 +272,20 @@ export class AuthDurableObject extends DurableObject {
 				updated_at INTEGER NOT NULL,
 				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 			);
+			CREATE TABLE IF NOT EXISTS shared_personalizations (
+				id TEXT PRIMARY KEY,
+				owner_user_id TEXT NOT NULL,
+				title TEXT NOT NULL,
+				snapshot_json TEXT NOT NULL,
+				created_at INTEGER NOT NULL,
+				updated_at INTEGER NOT NULL,
+				FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE,
+				UNIQUE(owner_user_id, title)
+			);
+			CREATE INDEX IF NOT EXISTS idx_shared_personalizations_owner
+				ON shared_personalizations(owner_user_id);
+			CREATE INDEX IF NOT EXISTS idx_shared_personalizations_updated
+				ON shared_personalizations(updated_at DESC);
 			CREATE TABLE IF NOT EXISTS failed_login_attempts (
 				username TEXT PRIMARY KEY,
 				count INTEGER NOT NULL,
@@ -806,6 +897,152 @@ export class AuthDurableObject extends DurableObject {
 			JSON.stringify(snapshot),
 			now
 		);
+		return { status: 200, body: { ok: true } };
+	}
+
+
+	async listSharedPersonalizations(
+		viewerUserId: string
+	): Promise<RpcActionResult<{ personalizations: SharedPersonalizationSummary[] }>> {
+		const rows = this.sql
+			.exec<SqlSharedPersonalizationRow>(
+				`SELECT p.id, p.title, p.owner_user_id, p.created_at, p.updated_at,
+				        u.username AS owner_username, u.profile_json AS owner_profile_json,
+				        CASE WHEN p.owner_user_id = ? THEN 1 ELSE 0 END AS is_owner
+				 FROM shared_personalizations p
+				 INNER JOIN users u ON u.id = p.owner_user_id
+				 ORDER BY p.updated_at DESC, p.created_at DESC
+				 LIMIT 100`,
+				viewerUserId
+			)
+			.toArray();
+
+		return {
+			status: 200,
+			body: { personalizations: rows.map(rowToSharedPersonalizationSummary) },
+		};
+	}
+
+	async createSharedPersonalization(
+		actor: AuthUser,
+		input: { title?: unknown; snapshot?: unknown }
+	): Promise<RpcActionResult<{ personalization: SharedPersonalizationSummary } | { error: string }>> {
+		const title = typeof input.title === "string" ? input.title.trim().normalize("NFC") : "";
+		if (title.length < 2 || title.length > 80) {
+			return {
+				status: 400,
+				body: { error: "عنوان تنظیمات باید بین ۲ تا ۸۰ نویسه باشد." },
+			};
+		}
+
+		const snapshot = normalizeSharedPersonalizationSnapshot(input.snapshot);
+		if (!snapshot) {
+			return { status: 400, body: { error: "ساختار تنظیمات قابل اشتراک معتبر نیست." } };
+		}
+
+		const snapshotJson = JSON.stringify(snapshot);
+		if (new TextEncoder().encode(snapshotJson).byteLength > SHARED_PERSONALIZATION_MAX_BYTES) {
+			return {
+				status: 413,
+				body: { error: "حجم تنظیمات اشتراکی بیش از ۱۲۸ کیلوبایت است." },
+			};
+		}
+
+		const id = crypto.randomUUID();
+		const now = Date.now();
+
+		try {
+			this.sql.exec(
+				`INSERT INTO shared_personalizations
+					(id, owner_user_id, title, snapshot_json, created_at, updated_at)
+					VALUES (?, ?, ?, ?, ?, ?)`,
+				id,
+				actor.id,
+				title,
+				snapshotJson,
+				now,
+				now
+			);
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			if (/UNIQUE constraint failed: shared_personalizations\.owner_user_id, shared_personalizations\.title/i.test(message)) {
+				return {
+					status: 409,
+					body: { error: "شما قبلاً تنظیماتی با این عنوان منتشر کرده‌اید." },
+				};
+			}
+			throw error;
+		}
+
+		return {
+			status: 201,
+			body: {
+				personalization: {
+					id,
+					title,
+					authorDisplayName: actor.profile.displayName || actor.username,
+					createdAt: now,
+					updatedAt: now,
+					isOwner: true,
+				},
+			},
+		};
+	}
+
+	async getSharedPersonalization(
+		viewerUserId: string,
+		personalizationId: string
+	): Promise<RpcActionResult<{ personalization: SharedPersonalizationRecord } | { error: string }>> {
+		const row = this.sql
+			.exec<SqlSharedPersonalizationRow>(
+				`SELECT p.id, p.title, p.owner_user_id, p.snapshot_json, p.created_at, p.updated_at,
+				        u.username AS owner_username, u.profile_json AS owner_profile_json,
+				        CASE WHEN p.owner_user_id = ? THEN 1 ELSE 0 END AS is_owner
+				 FROM shared_personalizations p
+				 INNER JOIN users u ON u.id = p.owner_user_id
+				 WHERE p.id = ?
+				 LIMIT 1`,
+				viewerUserId,
+				personalizationId
+			)
+			.toArray()[0];
+
+		if (!row?.snapshot_json) {
+			return { status: 404, body: { error: "تنظیمات اشتراکی موردنظر پیدا نشد." } };
+		}
+
+		const snapshot = safeJsonParse<UserPreferencesSnapshot | null>(row.snapshot_json, null);
+		if (!snapshot || snapshot.version !== 1) {
+			return { status: 500, body: { error: "اطلاعات این تنظیمات قابل بازیابی نیست." } };
+		}
+
+		return {
+			status: 200,
+			body: {
+				personalization: {
+					...rowToSharedPersonalizationSummary(row),
+					snapshot,
+				},
+			},
+		};
+	}
+
+	async deleteSharedPersonalization(
+		actor: AuthUser,
+		personalizationId: string
+	): Promise<RpcActionResult<{ ok: true } | { error: string }>> {
+		const row = this.sql
+			.exec<{ owner_user_id: string }>(
+				"SELECT owner_user_id FROM shared_personalizations WHERE id = ? LIMIT 1",
+				personalizationId
+			)
+			.toArray()[0];
+
+		if (!row || row.owner_user_id !== actor.id) {
+			return { status: 404, body: { error: "تنظیمات اشتراکی موردنظر پیدا نشد." } };
+		}
+
+		this.sql.exec("DELETE FROM shared_personalizations WHERE id = ?", personalizationId);
 		return { status: 200, body: { ok: true } };
 	}
 

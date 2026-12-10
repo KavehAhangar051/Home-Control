@@ -8,6 +8,7 @@ import { constantTimeEqualStrings } from "../utils/auth-crypto";
 import { jsonResponse } from "../utils/response";
 
 const AUTH_REGISTRY_NAME = "auth_registry";
+const SHARED_PERSONALIZATION_MAX_BYTES = 128 * 1024;
 
 export function getAuthStub(env: Env) {
 	return env.AUTH_DURABLE_OBJECT.getByName(AUTH_REGISTRY_NAME);
@@ -102,6 +103,58 @@ async function parseJsonBody(request: Request): Promise<Record<string, unknown> 
 	}
 }
 
+async function parseBoundedJsonBody(
+	request: Request,
+	maxBytes: number
+): Promise<{ body: Record<string, unknown> | null; tooLarge: boolean }> {
+	const contentLength = Number(request.headers.get("Content-Length"));
+	if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+		return { body: null, tooLarge: true };
+	}
+
+	const reader = request.body?.getReader();
+	if (!reader) return { body: null, tooLarge: false };
+
+	const chunks: Uint8Array[] = [];
+	let totalBytes = 0;
+
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			if (!value) continue;
+
+			totalBytes += value.byteLength;
+			if (totalBytes > maxBytes) {
+				await reader.cancel();
+				return { body: null, tooLarge: true };
+			}
+			chunks.push(value);
+		}
+	} catch {
+		return { body: null, tooLarge: false };
+	} finally {
+		reader.releaseLock();
+	}
+
+	const bytes = new Uint8Array(totalBytes);
+	let offset = 0;
+	for (const chunk of chunks) {
+		bytes.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+
+	try {
+		const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+			return { body: null, tooLarge: false };
+		}
+		return { body: parsed as Record<string, unknown>, tooLarge: false };
+	} catch {
+		return { body: null, tooLarge: false };
+	}
+}
+
 export async function handleAuthRoutes(
 	request: Request,
 	env: Env,
@@ -189,6 +242,46 @@ export async function handleAuthRoutes(
 				const result = await (stub as any).putOwnPreferences(auth.user.id, body);
 				return jsonResponse(result.body, result.status);
 			}
+		}
+
+		if (path[1] === "shared-personalizations" && path.length === 2) {
+			if (method === "GET") {
+				const result = await (stub as any).listSharedPersonalizations(auth.user.id);
+				return jsonResponse(result.body, result.status);
+			}
+			if (method === "POST") {
+				const parsed = await parseBoundedJsonBody(request, SHARED_PERSONALIZATION_MAX_BYTES);
+				if (parsed.tooLarge) {
+					return jsonResponse({ error: "حجم تنظیمات اشتراکی بیش از ۱۲۸ کیلوبایت است." }, 413);
+				}
+				if (!parsed.body) {
+					return jsonResponse({ error: "ساختار تنظیمات اشتراکی نامعتبر است." }, 400);
+				}
+				const result = await (stub as any).createSharedPersonalization(auth.user, parsed.body);
+				return jsonResponse(result.body, result.status);
+			}
+		}
+
+		if (
+			path[1] === "shared-personalizations" &&
+			path.length === 3 &&
+			(method === "GET" || method === "DELETE")
+		) {
+			let personalizationId: string;
+			try {
+				personalizationId = decodeURIComponent(path[2]).trim();
+			} catch {
+				return jsonResponse({ error: "شناسه تنظیمات اشتراکی نامعتبر است." }, 400);
+			}
+			if (!personalizationId || personalizationId.length > 80) {
+				return jsonResponse({ error: "شناسه تنظیمات اشتراکی نامعتبر است." }, 400);
+			}
+
+			const result =
+				method === "GET"
+					? await (stub as any).getSharedPersonalization(auth.user.id, personalizationId)
+					: await (stub as any).deleteSharedPersonalization(auth.user, personalizationId);
+			return jsonResponse(result.body, result.status);
 		}
 
 		return new Response("Not Found", { status: 404 });
