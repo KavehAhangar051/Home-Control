@@ -74,8 +74,8 @@ struct PinEntry {
   SegmentType type;
   uint8_t analogRangeActiveMask; // Bit i = 1 iff analogRanges[i] is currently active
   uint8_t clickCount;            // Pending click count for digital double-click detection (0..2)
-  uint8_t nodeId;                // 0 = local ESP32 GPIO, 1..16 = auxiliary ESP node ID
-  uint8_t remotePin;             // Remote GPIO on auxiliary node (0..39), REMOTE_PIN_UNSET for local
+  uint8_t nodeId;                // 0 = local ESP32 GPIO, 1..16 = aux ESP node ID, OR 1..8 = HW module ID
+  uint8_t remotePin;             // Aux remote GPIO (0..39), HW module channel (0..31), or REMOTE_PIN_UNSET
 
   // Bitfield flags
   bool hasGpio : 1;
@@ -88,6 +88,7 @@ struct PinEntry {
   bool active : 1;
   bool isVirtual : 1;
   bool virtualState : 1;
+  bool isModuleChannel : 1;
 
   // Timestamps for duration tracking, debounce, and double-click detection
   unsigned long stateStartTime;

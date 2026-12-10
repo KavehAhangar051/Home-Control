@@ -11,11 +11,14 @@
 #include "state/PinStateManager.h"
 
 class AuxNodeManager;
+class HwModuleManager;
 
 class PinManager {
 public:
   PinManager();
   ~PinManager();
+
+  void setHwModuleManager(HwModuleManager* mgr) { _stateManager.setHwModuleManager(mgr); }
 
   bool addSegment(const char* id, SegmentType type, int pin, int autoOffDelay = 0,
                   const RuleConfig& rule = RuleConfig(), uint8_t pwmResolution = DEFAULT_PWM_RESOLUTION,
@@ -44,15 +47,20 @@ public:
                             uint16_t adcSampleIntervalMs = DEFAULT_ADC_SAMPLE_INTERVAL_MS,
                             uint16_t adcDeltaThreshold = DEFAULT_ADC_DELTA_THRESHOLD, uint16_t adcHighThreshold = 0,
                             uint16_t adcLowThreshold = 0);
+  bool addModuleChannelSegment(const char* id, SegmentType type, int virtualPin, uint8_t moduleId, uint8_t channel,
+                               int autoOffDelay = 0, const RuleConfig& rule = RuleConfig());
   bool removeSegment(const char* id);
   bool removeSegmentByPin(int pin);
   bool removeSegmentByIdOrPin(const char* id, int fallbackPin = -1);
   int removeSegmentsByNodeId(uint8_t nodeId);
+  int removeSegmentsByModuleId(uint8_t moduleId);
   void clearAllSegments();
   bool hasPin(int pin) const;
   bool hasId(const char* id) const;
   bool isVirtualPinRegistered(int pin) const;
   bool getVirtualBinding(int pin, uint8_t& outNodeId, uint8_t& outRemotePin) const;
+  bool isModulePinRegistered(int pin) const;
+  bool getModuleBinding(int pin, uint8_t& outModuleId, uint8_t& outChannel) const;
   SegmentType getSegmentTypeByPin(int pin) const;
   const char* getSegmentIdByPin(int pin) const;
   static int extractPinFromCanonicalId(const char* id);

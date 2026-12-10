@@ -112,8 +112,8 @@ HOT_PATH void WsClientParser::parseMessage(const websockets::WebsocketsMessage& 
         return;
       }
       if (configParser.parseStream(text, header.get()) &&
-          (header->segmentsProvided || header->auxNodesProvided || header->wifiProvided || header->apProvided ||
-           header->mdnsProvided || header->mqtt.valid)) {
+          (header->segmentsProvided || header->auxNodesProvided || header->hwModulesProvided || header->wifiProvided ||
+           header->apProvided || header->mdnsProvided || header->mqtt.valid)) {
         ConfigLoadedEvent event;
         event.header = header.get();
         event.rawConfigPayload = text;

@@ -68,6 +68,37 @@ public:
   }
 };
 
+static HwModuleKind parseHwModuleKind(const char* rawKind) {
+  if (rawKind == nullptr || rawKind[0] == '\0') return HW_MODULE_UNKNOWN;
+  if (strcmp(rawKind, "595") == 0 || strcmp(rawKind, "74hc595") == 0 || strcmp(rawKind, "1") == 0) {
+    return HW_MODULE_74HC595;
+  }
+  return HW_MODULE_UNKNOWN;
+}
+
+static uint8_t parseModulePinList(const char* rawPins, int8_t outPins[MAX_HW_MODULE_PINS]) {
+  for (uint8_t i = 0; i < MAX_HW_MODULE_PINS; ++i) {
+    outPins[i] = -1;
+  }
+  if (rawPins == nullptr || rawPins[0] == '\0') return 0;
+
+  uint8_t count = 0;
+  const char* cursor = rawPins;
+  while (*cursor != '\0' && count < MAX_HW_MODULE_PINS) {
+    char* nextEnd = nullptr;
+    const long val = strtol(cursor, &nextEnd, 10);
+    if (nextEnd == cursor) break;
+    outPins[count++] = (val >= -1 && val <= LOCAL_GPIO_MAX) ? static_cast<int8_t>(val) : -1;
+    cursor = nextEnd;
+    if (*cursor == ',') {
+      ++cursor;
+    } else {
+      break;
+    }
+  }
+  return count;
+}
+
 static void parseTextEffectConfig(KeyValueParser& kvp, RuleEffectConfig& effect) {
   const int rawType = kvp.getInt("fx", LIGHT_EFFECT_BLINK);
   const int rawInterval = kvp.getInt("fxi", DEFAULT_EFFECT_INTERVAL_MS);
@@ -244,6 +275,66 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
           }
         }
       }
+    } else if (strncmp(p, "H ", 2) == 0) {
+      if (outHeader != nullptr) {
+        char markerBuf[8] = {0};
+        if (kvp.getValue("n", markerBuf, sizeof(markerBuf))) {
+          outHeader->hwModulesProvided = true;
+        }
+
+        const int rawModId = kvp.getInt("id", 0);
+        char kindBuf[16] = {0};
+        char pinsBuf[32] = {0};
+        const bool hasKind = kvp.getValue("kind", kindBuf, sizeof(kindBuf));
+        const bool hasPins = kvp.getValue("p", pinsBuf, sizeof(pinsBuf));
+        if (hasKind && hasPins && isValidHwModuleId(rawModId)) {
+          outHeader->hwModulesProvided = true;
+          const HwModuleKind kind = parseHwModuleKind(kindBuf);
+          const int rawCh = kvp.getInt("ch", 8);
+          int8_t parsedPins[MAX_HW_MODULE_PINS];
+          const uint8_t pinCount = parseModulePinList(pinsBuf, parsedPins);
+
+          bool validMod = false;
+          uint8_t param0 = 0;
+          if (kind == HW_MODULE_74HC595 && pinCount >= 3 && rawCh >= 8 && rawCh <= MAX_HW_MODULE_CHANNELS &&
+              (rawCh % 8) == 0) {
+            param0 = static_cast<uint8_t>(rawCh / 8);
+            validMod = isLocalGpioPin(parsedPins[0]) && isLocalGpioPin(parsedPins[1]) && isLocalGpioPin(parsedPins[2]) &&
+                       !(parsedPins[0] >= 34 && parsedPins[0] <= 39) &&
+                       !(parsedPins[1] >= 34 && parsedPins[1] <= 39) &&
+                       !(parsedPins[2] >= 34 && parsedPins[2] <= 39) && parsedPins[0] != parsedPins[1] &&
+                       parsedPins[1] != parsedPins[2] && parsedPins[0] != parsedPins[2];
+          }
+
+          if (validMod) {
+            int targetIdx = -1;
+            for (int idx = 0; idx < outHeader->hwModuleCount; ++idx) {
+              if (outHeader->hwModules[idx].moduleId == static_cast<uint8_t>(rawModId)) {
+                targetIdx = idx;
+                break;
+              }
+            }
+            if (targetIdx < 0 && outHeader->hwModuleCount < MAX_HW_MODULES) {
+              targetIdx = outHeader->hwModuleCount++;
+            }
+            if (targetIdx >= 0) {
+              HwModuleConfig& mod = outHeader->hwModules[targetIdx];
+              mod.reset();
+              mod.moduleId = static_cast<uint8_t>(rawModId);
+              mod.kind = kind;
+              mod.channelCount = static_cast<uint8_t>(rawCh);
+              mod.param0 = param0;
+              for (uint8_t pi = 0; pi < MAX_HW_MODULE_PINS; ++pi) {
+                mod.pins[pi] = parsedPins[pi];
+              }
+              mod.valid = true;
+            }
+          } else {
+            Serial.printf("[ACP] Warning: Rejected invalid hardware module line (id=%d kind=%s ch=%d p=%s).\n",
+                          rawModId, kindBuf, rawCh, pinsBuf);
+          }
+        }
+      }
     } else if (strncmp(p, "S ", 2) == 0) {
       flushActiveSegment();
       if (validSegmentCount >= MAX_SEGMENTS) {
@@ -263,10 +354,15 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
         const int rawVirt = kvp.getInt("virt", 0);
         const int rawNode = kvp.getInt("node", AUX_NODE_ID_LOCAL);
         const int rawRpin = kvp.getInt("rpin", -1);
-        const bool isVirt = (rawVirt == 1) || isVirtualPin(pinNum);
+        const int rawMod = kvp.getInt("mod", HW_MODULE_ID_NONE);
+        const int rawCh = kvp.getInt("ch", -1);
+        const bool isModCh = isValidHwModuleId(rawMod) && isValidHwModuleChannel(rawCh);
+        const bool isVirt = !isModCh && ((rawVirt == 1) || isVirtualPin(pinNum));
 
         bool valid = (strlen(idBuf) > 0) && (strlen(typeBuf) > 0);
-        if (isVirt) {
+        if (isModCh) {
+          valid = valid && isVirtualPin(pinNum);
+        } else if (isVirt) {
           valid = valid && isVirtualPin(pinNum) && isValidAuxNodeId(rawNode) && isValidAuxRemotePin(rawRpin);
         } else {
           valid = valid && isLocalGpioPin(pinNum);
@@ -315,8 +411,11 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
 
         seg.pin = pinNum;
         seg.isVirtual = isVirt;
-        seg.nodeId = isVirt ? static_cast<uint8_t>(rawNode) : AUX_NODE_ID_LOCAL;
-        seg.remotePin = isVirt ? static_cast<uint8_t>(rawRpin) : REMOTE_PIN_UNSET;
+        seg.isModuleChannel = isModCh;
+        seg.nodeId = isModCh ? static_cast<uint8_t>(rawMod)
+                             : (isVirt ? static_cast<uint8_t>(rawNode) : AUX_NODE_ID_LOCAL);
+        seg.remotePin = isModCh ? static_cast<uint8_t>(rawCh)
+                                : (isVirt ? static_cast<uint8_t>(rawRpin) : REMOTE_PIN_UNSET);
         seg.pwmResolution = isAnalogInput ? DEFAULT_PWM_RESOLUTION : static_cast<uint8_t>(rawRes);
         seg.pwmFrequency = static_cast<uint16_t>(rawFreq);
         seg.adcResolution = isAnalogInput ? static_cast<uint8_t>(rawRes) : DEFAULT_ADC_RESOLUTION;
@@ -759,6 +858,11 @@ bool AchaemenidConfigProtocol::parse(const char* payload, ParseResult& outResult
   }
   outResult.auxNodeCount = header->auxNodeCount;
   outResult.auxNodesProvided = header->auxNodesProvided;
+  for (int i = 0; i < MAX_HW_MODULES; ++i) {
+    outResult.hwModules[i] = header->hwModules[i];
+  }
+  outResult.hwModuleCount = header->hwModuleCount;
+  outResult.hwModulesProvided = header->hwModulesProvided;
   outResult.mqtt = header->mqtt;
   for (int i = 0; i < 5; ++i) {
     outResult.wifi[i] = header->wifi[i];
