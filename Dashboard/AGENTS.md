@@ -67,8 +67,8 @@
 2. Update release metadata only for affected track(s), and run the version/history validation commands in VERSIONING.md.
 3. Commit all completed changes to main using a meaningful Conventional Commit. Do not tag an incomplete or failing implementation.
 4. Push to `main`. **Do not wait** for the parent Home-Control synchronization workflow, GitHub Pages, build, tag-triggered, or artifact workflows; the owner does not want blocking on them. Never poll or loop on workflow status.
-5. The parent synchronization workflow validates the synchronized Dashboard and automatically creates matching tag(s) in this repository when the version is newer than the latest published version and immutable baseline. Do not manually create duplicate tags. dashboard-vX.Y.Z builds OTA ZIP; native-vX.Y.Z builds Android APK/AAB.
-6. After the push, report the commit SHA, the version bump, and the expected tag(s) and artifact(s). Mark synchronization, tag creation, workflow results, and artifacts as **not awaited / unverified** unless the user asks for verification or a result is already visible without waiting. A successful push is not proof that a tag, APK, AAB, or OTA artifact exists.
+5. The parent synchronization workflow validates the synchronized Dashboard and automatically creates matching tag(s) in this repository when the version is newer than the latest published version and immutable baseline. Do not manually create duplicate tags. `dashboard-vX.Y.Z` starts the OTA build/release pipeline; `native-vX.Y.Z` starts the Android APK/AAB build/release pipeline. Those pipelines own GitHub Release creation, asset upload, digest/provenance verification, and publication. A tag is not a published Release.
+6. After the push, report the commit SHA, version bump, expected tag(s), and the automated Release/artifact pipeline. Mark synchronization, tag creation, workflow results, and artifacts as **not awaited / unverified** unless the user asks for verification or a result is already visible without waiting. A successful push is not proof that a tag, APK, AAB, or OTA artifact exists.
 7. If a failure is already visible (rejected push, failing local gate, protection ruleset), stop and report the exact failure. Never bypass rulesets, force-push, replace a published tag, or claim success without evidence.
 
 ### Android release signing safety
@@ -80,6 +80,15 @@
 - Release tags must exist before a release is created. Use `gh release create <tag> --verify-tag` and **never pass `--target`** from GitHub Actions.
 - The Release API can return `403 Resource not accessible by integration` when `target_commitish` points at a commit that changes `.github/workflows/` relative to the default branch. The built-in `GITHUB_TOKEN` cannot receive the required Workflows: write permission. Omitting `--target` uses the default-branch target while the existing tag remains the release identity.
 - Never compare a Release's `target_commitish` field with the tag commit SHA. Validate the exact `tag_name`, resolve the immutable tag separately, and verify its assets/digests and provenance.
+
+## Release completion contract for AI agents
+
+- A Git tag and a GitHub Release are different objects. The mobile updater discovers **published GitHub Releases**, not bare tags or workflow artifacts.
+- Do not manually create a second Release when the tag workflow owns publication. The parent sync creates the product tag; `.github/workflows/ota-release.yml` creates and publishes the matching Release only after package and digest/provenance checks pass.
+- Dashboard recovery: `.github/workflows/publish-ota-draft.yml` can recover a failed Dashboard publication from the retained `Home-Control-OTA-Bundle` artifact, but only after attestation and SHA-256 verification.
+- Native recovery: `.github/workflows/recover-native-release.yml` can recover a failed final publication from the original `Home-Control-Dashboard-APK` artifact, preserving universal and ABI-specific APKs, AAB, and `SHA256SUMS`.
+- Never publish an empty Release, fabricate an asset, replace an immutable published asset, or treat a draft as available to the updater. If the required artifact is missing or invalid, fail visibly and report the exact tag/run.
+- Do not wait for or poll workflows during ordinary implementation. Report Release publication as unverified unless already visible. If the owner reports a missing update, inspect the exact tag's Release and workflow run, then use the matching recovery workflow when a verified artifact exists.
 
 ## Non-negotiable Git and safety rules
 - Work only on main. Never run git pull, force-push, rewrite history, or delete/reuse release tags.

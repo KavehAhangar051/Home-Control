@@ -15,9 +15,12 @@ This document is the primary technical guide for contributors and coding agents 
 - [جریان داده، وضعیت و قراردادهای ارتباطی](#6-device-communication-and-security-boundaries)
 - [سبک‌دهی، خروجی ایستا و محیط توسعه](#8-styling-and-design-system-conventions)
 - [فرایند تغییر امن و تصمیم‌های مهندسی](#12-safe-change-procedure-for-coding-agents-ai-first-engineering)
+- [نمای معماری جاری و مالکیت داده](docs/architecture/OVERVIEW.md)
+- [عملیات انتشار Native و OTA](docs/native/RELEASE-OPERATIONS.md)
+- [مدل تهدید و مرزهای اعتماد](docs/security/THREAT-MODEL.md)
 - [تاریخچه بهبودها و تغییرات اخیر](#13-current-engineering-decisions-and-lessons-november-2026)
 
-> این سند راهنمای فنی اصلی است. برای جزئیات تاریخی هر قابلیت، از عنوان همان بخش استفاده کنید؛ وضعیت اجرایی را همیشه با سورس فعلی تطبیق دهید.
+> این سند راهنمای تفصیلی پیاده‌سازی و تاریخچه مهندسی است؛ به‌دلیل حجم و ترتیب زمانی، نقطه شروع مرور معماری نیست. برای مرزبندی و مالکیت داده ابتدا [نمای معماری جاری](docs/architecture/OVERVIEW.md) را بخوانید؛ برای حوزه‌های تخصصی از [فهرست معماری](docs/architecture/INDEX.md) استفاده کنید. جزئیات اجرایی همیشه باید با سورس جاری تطبیق داده شوند.
 
 ---
 

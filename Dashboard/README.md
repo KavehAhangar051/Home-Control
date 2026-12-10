@@ -75,12 +75,18 @@ bun run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-Verify a change:
+Useful, non-blocking diagnostics (choose what fits the change):
 
 ```bash
-bun run check
-bun run build
+bun run lint
+bun run lint:ox
+bun run typecheck
+bun run test
+bun run version:check
+bun run docs:check
 ```
+
+`bun run verify:ci`, `bun run check`, and `bun run build` are optional diagnostics, not commit/push prerequisites. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Preview the same static form used by GitHub Pages:
 
@@ -154,7 +160,9 @@ gh attestation verify ./home-control-ota.zip \
 
 ## Quality and release model
 
-Dependabot, CodeQL, Knip, Oxlint, regression tests, and CodSpeed guard changes. Run the required checks in [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+Dependabot, CodeQL, Knip, Oxlint, regression tests, and CodSpeed provide diagnostics. Run relevant optional checks described in [CONTRIBUTING.md](CONTRIBUTING.md); no local Build or `verify:ci` command is a commit/push gate.
+
+The project has independent Semantic Versioning tracks. A Git tag is only a build trigger: the tag workflow creates a draft GitHub Release, attaches verified packages, checks SHA-256/provenance, and publishes the Release. **The in-app updater can see only a published Release with its required assets**, not a bare tag, draft, or workflow artifact. If publication fails after an artifact is saved, dedicated recovery workflows can resume publication without rebuilding. See [Native release operations](docs/native/RELEASE-OPERATIONS.md).
 
 The project has independent Semantic Versioning tracks:
 
@@ -167,10 +175,13 @@ Documentation-only changes do not require a product version bump. Published tags
 
 ## Documentation
 
-- [ARCHITECTURE.md](ARCHITECTURE.md): module boundaries and runtime constraints.
+- [Architecture overview](docs/architecture/OVERVIEW.md): current system boundaries and data ownership.
+- [ARCHITECTURE.md](ARCHITECTURE.md): detailed implementation notes and engineering history.
+- [Native release operations](docs/native/RELEASE-OPERATIONS.md): tag → build → GitHub Release → in-app update and recovery.
 - [DESIGN.md](DESIGN.md): UI and interaction conventions.
-- [CONTRIBUTING.md](CONTRIBUTING.md): branches, checks, issues, and pull requests.
+- [CONTRIBUTING.md](CONTRIBUTING.md): main-only workflow, optional checks, issues, and automatic releases.
 - [SECURITY.md](SECURITY.md): supported versions and private reporting.
+- [Threat model](docs/security/THREAT-MODEL.md): assets, trust boundaries, threats, controls, and residual risks.
 - [CHANGELOG.md](CHANGELOG.md): notable changes and release-history policy.
 - [docs/TESTING.md](docs/TESTING.md): test scope and practices.
 - [docs/RELIABILITY.md](docs/RELIABILITY.md): failure boundaries and recovery.

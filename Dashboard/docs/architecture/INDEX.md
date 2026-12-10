@@ -14,6 +14,10 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 
 ## Core map (start here)
 
+- [Current architecture overview](OVERVIEW.md) — system boundaries, ownership and data flow.
+- [Native/OTA release operations](../native/RELEASE-OPERATIONS.md) — tag, build, published Release and recovery.
+- [Security threat model](../security/THREAT-MODEL.md) — assets, principals, trust boundaries and residual validation.
+
 - Current module inventory (6 December 2026)
 - 1. Project purpose
 - 2. Technology stack
