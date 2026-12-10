@@ -1,5 +1,9 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.38.3 — Restore ordinary button motion
+
+- Removes the tab-only animation selector added in 1.37.5 after clarifying the request concerns standard dashboard buttons. The existing tab behavior remains unchanged; the earlier selector is removed. Dashboard-only PATCH; Native remains 1.10.1.
+
 ## Dashboard 1.38.2 — Heading hierarchy and one type ladder
 
 - Gives every heading in the dashboard a single, documented role: `<h1>` `heading-page`, hero `heading-hero` on `<h2>`, panel `heading-panel` on `<h2>`, item `heading-item` on `<h3>`/`<h4>`, group `heading-group` on `<h3>`/`<h4>`, subgroup `heading-subgroup` on the deepest `<h4>`–`<h6>`. Six utilities in `app/globals.css` now own size, weight, line height and colour, and 74 screens and components stop sizing headings with ad-hoc `text-*` classes.
