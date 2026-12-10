@@ -189,7 +189,7 @@ Documentation-only changes do not require a product version bump. Published tags
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), and [ARCHITECTURE.md](ARCHITECTURE.md). Use the supplied issue forms and pull request template, keep changes focused, redact private device/network information, and document real verification results.
+Read [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), and [ARCHITECTURE.md](ARCHITECTURE.md). Use the supplied issue forms, keep changes focused, redact private device/network information, and document real verification results.
 
 ## License
 

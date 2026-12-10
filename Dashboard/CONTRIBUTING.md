@@ -36,7 +36,7 @@ Do not commit dependencies, `.env.local`, credentials, keystores, generated `out
 - Use dashboard UI primitives documented in [AGENTS.md](AGENTS.md).
 - Preserve RTL, keyboard/screen-reader access, and reduced-motion preferences.
 - Treat MQTT, WebSocket, Worker, database, OTA, release-signing, and device-command changes as security-sensitive.
-- Follow the repository's explicit test policy. Do not add visual-only tests or new tests unless the owner requests tests for critical domain/protocol logic.
+- Add tests for domain, protocol, synchronization, and release logic when behavior changes. Do not add pixel- or animation-only tests; browser E2E tooling remains governed by AGENTS.md.
 - Update relevant architecture, design, security, or user documentation in the same change.
 
 ## Verification

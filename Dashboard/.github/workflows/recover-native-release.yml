@@ -38,6 +38,7 @@ jobs:
         id: detect
         env:
           GH_TOKEN: ${{ github.token }}
+          TRIGGER_TAG: ${{ github.event.workflow_run.head_branch || '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -66,6 +67,11 @@ jobs:
                 break
               fi
             done <<< "$RUN_IDS"
+
+            if [[ "$CANDIDATE_TAG" == "$TRIGGER_TAG" && -z "$CANDIDATE_RUN_ID" ]]; then
+              echo "::error::Native tag $TRIGGER_TAG has no unexpired Home-Control-Dashboard-APK artifact. No Release can be safely published; inspect the original build/signing failure."
+              exit 1
+            fi
 
             if [[ -n "$CANDIDATE_RUN_ID" ]]; then
               RELEASE_TAG="$CANDIDATE_TAG"
