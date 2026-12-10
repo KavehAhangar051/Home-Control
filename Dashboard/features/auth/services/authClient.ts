@@ -29,6 +29,9 @@ import type {
   UpdateOwnProfileInput,
   UpdateUserInput,
   UserPreferencesSnapshot,
+  SharedPersonalizationRecord,
+  SharedPersonalizationSnapshot,
+  SharedPersonalizationSummary,
 } from "../types";
 import { defaultLocalAuthVault, getRemoteOfflineAuthVault } from "./localAuthVault";
 
@@ -64,6 +67,40 @@ interface WorkerAuditResponse {
 
 interface WorkerPreferencesResponse {
   preferences?: UserPreferencesSnapshot | null;
+}
+
+const SHARED_PERSONALIZATION_MAX_BYTES = 128 * 1024;
+const SHARED_PERSONALIZATIONS_ENDPOINT = "/me/shared-personalizations";
+
+function parseSharedPersonalizationSummary(value: JsonValue): SharedPersonalizationSummary | null {
+  if (!isJsonObject(value)) return null;
+
+  if (
+    !isJsonString(value.id) ||
+    !isJsonString(value.title) ||
+    !isJsonString(value.authorDisplayName) ||
+    !isJsonNumber(value.createdAt) ||
+    !isJsonNumber(value.updatedAt) ||
+    !isJsonBoolean(value.isOwner)
+  ) {
+    return null;
+  }
+
+  return {
+    id: value.id,
+    title: value.title,
+    authorDisplayName: value.authorDisplayName,
+    createdAt: value.createdAt,
+    updatedAt: value.updatedAt,
+    isOwner: value.isOwner,
+  };
+}
+
+function sharedPersonalizationsRequireCloudflare(): AuthActionResult<never> {
+  return {
+    ok: false,
+    error: "برای اشتراک‌گذاری تنظیمات بین کاربران، اتصال احراز هویت به Cloudflare Worker لازم است.",
+  };
 }
 
 function buildAuthHeaders(includeJsonContentType = false): Record<string, string> {
@@ -763,6 +800,155 @@ export async function saveOwnUserPreferences(
     return { ok: true };
   } catch {
     return { ok: false, error: "خطا در ذخیره تنظیمات شخصی در سرور." };
+  }
+}
+
+
+/** List published appearance/layout presets visible to authenticated workspace members. */
+export async function listSharedPersonalizations(): Promise<
+  AuthActionResult<SharedPersonalizationSummary[]>
+> {
+  if (getActiveBackendKind() === "local") return sharedPersonalizationsRequireCloudflare();
+
+  try {
+    const res = await fetchWithTimeout(
+      getCloudflareWorkerUrl() + SHARED_PERSONALIZATIONS_ENDPOINT,
+      { method: "GET", headers: buildAuthHeaders(false) },
+    );
+
+    if (!res.ok) {
+      const err = await readWorkerError(res, "دریافت فهرست تنظیمات اشتراکی ناموفق بود.");
+      return { ok: false, error: err.error };
+    }
+
+    const payload = (await res.json()) as JsonValue;
+    if (!isJsonObject(payload) || !Array.isArray(payload.personalizations)) {
+      return { ok: false, error: "پاسخ فهرست تنظیمات اشتراکی معتبر نیست." };
+    }
+
+    const personalizations = (payload.personalizations as JsonValue[])
+      .map(parseSharedPersonalizationSummary)
+      .filter((item): item is SharedPersonalizationSummary => item !== null);
+
+    return { ok: true, data: personalizations };
+  } catch {
+    return { ok: false, error: "خطا در دریافت فهرست تنظیمات اشتراکی از سرور." };
+  }
+}
+
+/** Publish a portable subset of the current user's local preferences. */
+export async function createSharedPersonalization(
+  title: string,
+  snapshot: SharedPersonalizationSnapshot,
+): Promise<AuthActionResult<SharedPersonalizationSummary>> {
+  if (getActiveBackendKind() === "local") return sharedPersonalizationsRequireCloudflare();
+
+  let serialized: string;
+  try {
+    serialized = JSON.stringify({ title, snapshot });
+  } catch {
+    return { ok: false, error: "ساختار تنظیمات برای انتشار قابل تبدیل به JSON نیست." };
+  }
+
+  if (new TextEncoder().encode(serialized).byteLength > SHARED_PERSONALIZATION_MAX_BYTES) {
+    return { ok: false, error: "حجم تنظیمات برای اشتراک‌گذاری بیش از ۱۲۸ کیلوبایت است." };
+  }
+
+  try {
+    const res = await fetchWithTimeout(
+      getCloudflareWorkerUrl() + SHARED_PERSONALIZATIONS_ENDPOINT,
+      {
+        method: "POST",
+        headers: buildAuthHeaders(true),
+        body: serialized,
+      },
+    );
+
+    if (!res.ok) {
+      const err = await readWorkerError(res, "انتشار تنظیمات اشتراکی ناموفق بود.");
+      return { ok: false, error: err.error };
+    }
+
+    const payload = (await res.json()) as JsonValue;
+    if (!isJsonObject(payload) || !isJsonObject(payload.personalization)) {
+      return { ok: false, error: "پاسخ انتشار تنظیمات اشتراکی معتبر نیست." };
+    }
+
+    const personalization = parseSharedPersonalizationSummary(payload.personalization);
+    if (!personalization) {
+      return { ok: false, error: "اطلاعات تنظیمات منتشرشده ناقص است." };
+    }
+
+    return { ok: true, data: personalization };
+  } catch {
+    return { ok: false, error: "خطا در انتشار تنظیمات اشتراکی روی سرور." };
+  }
+}
+
+/** Retrieve one shared snapshot; it is applied only after explicit user action. */
+export async function fetchSharedPersonalization(
+  id: string,
+): Promise<AuthActionResult<SharedPersonalizationRecord>> {
+  if (getActiveBackendKind() === "local") return sharedPersonalizationsRequireCloudflare();
+
+  try {
+    const res = await fetchWithTimeout(
+      getCloudflareWorkerUrl() +
+        SHARED_PERSONALIZATIONS_ENDPOINT +
+        "/" +
+        encodeURIComponent(id),
+      { method: "GET", headers: buildAuthHeaders(false) },
+    );
+
+    if (!res.ok) {
+      const err = await readWorkerError(res, "دریافت تنظیمات انتخاب‌شده ناموفق بود.");
+      return { ok: false, error: err.error };
+    }
+
+    const payload = (await res.json()) as JsonValue;
+    if (!isJsonObject(payload) || !isJsonObject(payload.personalization)) {
+      return { ok: false, error: "پاسخ تنظیمات اشتراکی معتبر نیست." };
+    }
+
+    const summary = parseSharedPersonalizationSummary(payload.personalization);
+    const snapshot = payload.personalization.snapshot;
+    if (!summary || !isJsonObject(snapshot) || snapshot.version !== 1) {
+      return { ok: false, error: "محتوای تنظیمات اشتراکی معتبر نیست." };
+    }
+
+    return {
+      ok: true,
+      data: {
+        ...summary,
+        snapshot: snapshot as unknown as SharedPersonalizationSnapshot,
+      },
+    };
+  } catch {
+    return { ok: false, error: "خطا در دریافت تنظیمات اشتراکی از سرور." };
+  }
+}
+
+/** The Worker independently verifies ownership before deleting a published preset. */
+export async function deleteSharedPersonalization(id: string): Promise<AuthActionResult<void>> {
+  if (getActiveBackendKind() === "local") return sharedPersonalizationsRequireCloudflare();
+
+  try {
+    const res = await fetchWithTimeout(
+      getCloudflareWorkerUrl() +
+        SHARED_PERSONALIZATIONS_ENDPOINT +
+        "/" +
+        encodeURIComponent(id),
+      { method: "DELETE", headers: buildAuthHeaders(false) },
+    );
+
+    if (!res.ok) {
+      const err = await readWorkerError(res, "حذف تنظیمات اشتراکی ناموفق بود.");
+      return { ok: false, error: err.error };
+    }
+
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "خطا در حذف تنظیمات اشتراکی از سرور." };
   }
 }
 
