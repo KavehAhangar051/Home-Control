@@ -7,6 +7,9 @@ const ota = read("../.github/workflows/ota-release.yml");
 const dashboardRecovery = read("../.github/workflows/publish-ota-draft.yml");
 const nativeRecovery = read("../.github/workflows/recover-native-release.yml");
 const pages = read("../.github/workflows/deploy-pages.yml");
+const oxlintWorkflow = read("../.github/workflows/oxlint-compatibility.yml");
+const codeqlWorkflow = read("../.github/workflows/codeql.yml");
+const knipWorkflow = read("../.github/workflows/knip-audit.yml");
 const agents = read("../AGENTS.md");
 const design = read("../DESIGN.md");
 
@@ -48,10 +51,15 @@ test("Pages cleanup stays bounded and never retires the current run", () => {
   assert.doesNotMatch(pages, /gh api --paginate[^\n]*deployments/);
   assert.match(pages, /target_url.*\/actions\/runs\/\$\{RUN_ID\}/);
   assert.ok(pages.indexOf("name: Setup Pages") > pages.indexOf("name: Upload artifact"));
+  assert.match(pages, /quality:[\s\S]*?bun run test:anti-slop[\s\S]*?bun run format:check[\s\S]*?bun run test/);
+  assert.match(pages, /needs: \[quality, build\]/);
   assert.match(pages, /deploy:[\s\S]*?name: Setup Pages[\s\S]*?name: Retire superseded in-progress Pages deployments/);
   assert.match(pages, /permissions:\n  contents: read\n/);
   assert.match(pages, /deploy:\n[\s\S]*?permissions:\n      contents: read\n      pages: write\n      deployments: write\n      id-token: write/);
   assert.doesNotMatch(pages.slice(0, pages.indexOf("jobs:")), /pages: write|deployments: write|id-token: write/);
+  assert.match(oxlintWorkflow, /branches: \["chore\/restore-anti-slop-plugin"\]/);
+  assert.match(codeqlWorkflow, /workflows: \["Deploy to GitHub Pages"\]/);
+  assert.match(knipWorkflow, /workflows: \["Deploy to GitHub Pages"\]/);
 });
 
 test("Native recovery checks the triggering run before searching historical runs", () => {

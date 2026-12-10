@@ -10,7 +10,6 @@ on:
       - "iOS Native Validation"
       - "Knip audit"
       - "Publish OTA Bundle"
-      - "Oxlint compatibility verification"
       - "Finalize verified OTA draft"
       - "Recover unpublished Native release"
       - "Recover unpublished OTA release"

@@ -92,4 +92,4 @@ jobs:
       - name: Install dependencies
         run: bun ci
       - name: Test SemVer and legacy OTA migration
-        run: node --import ./tests/ts-loader.mjs --test tests/semver.test.mjs tests/versioning.test.mjs tests/ota-release-service.test.mjs
+        run: node --import ./tests/ts-loader.mjs --test tests/semver.test.mjs tests/ota-release-service.test.mjs

@@ -1,8 +1,10 @@
 name: Oxlint compatibility verification
 
 on:
+  # Main-branch quality gates now run inside Deploy to GitHub Pages in parallel
+  # with the build. Keep this standalone workflow for PRs and the dedicated restore branch.
   push:
-    branches: ["main", "chore/restore-anti-slop-plugin"]
+    branches: ["chore/restore-anti-slop-plugin"]
     paths-ignore:
       - "docs/**"
       - "**/*.md"

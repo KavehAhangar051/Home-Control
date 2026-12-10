@@ -2,7 +2,7 @@ name: Knip audit
 
 on:
   workflow_run:
-    workflows: ["Oxlint compatibility verification"]
+    workflows: ["Deploy to GitHub Pages"]
     types: [completed]
   pull_request:
     branches: ["main"]
