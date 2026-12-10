@@ -189,10 +189,7 @@ export default function CloudflareIntegration({
 
       <form onSubmit={handleSaveUrl} className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="min-w-0 flex-1 space-y-1.5">
-          <Label
-            htmlFor="cloudflare-worker-url"
-            className="text-xs font-medium text-text-primary"
-          >
+          <Label htmlFor="cloudflare-worker-url" className="text-xs font-medium text-text-primary">
             نشانی Cloudflare Worker
           </Label>
           <div className="relative min-w-0">

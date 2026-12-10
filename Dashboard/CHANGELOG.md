@@ -1,5 +1,9 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.35.3 — Backup and cloud sync settings polish
+
+- Brings backup, restore, sharing and Cloudflare synchronization into a clearer responsive group in Stability settings, using the dashboard's shared button and toggle controls. Keeps existing JSON transfer, Worker save/refresh, and manual layout-save behavior unchanged; Dashboard-only PATCH release, Native remains 1.10.1.
+
 ## Dashboard 1.35.2 — Add-segment form no longer scrolls inside itself
 
 - Removes the double scroll region from the "افزودن قطعه جدید" wizard. The card previously capped itself at 88dvh and put another `overflow-y-auto` box around the step content, so on the Modules page almost every step scrolled inside a box that ordinary page scrolling could not reach and the action row was often clipped. The card now takes its natural height and the workspace scroller is the only scroll owner.

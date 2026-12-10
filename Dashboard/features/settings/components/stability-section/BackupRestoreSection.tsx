@@ -119,9 +119,7 @@ export default function BackupRestoreSection() {
   return (
     <div className="space-y-3 text-right">
       <div className="space-y-1">
-        <h3 className="text-sm font-bold leading-snug text-text-primary">
-          پشتیبان‌گیری و بازیابی
-        </h3>
+        <h3 className="text-sm font-bold leading-snug text-text-primary">پشتیبان‌گیری و بازیابی</h3>
         <p className="text-xs leading-relaxed text-text-secondary">
           تنظیمات، قطعات، قوانین، چیدمان‌ها و گردش‌های کاری را در یک فایل JSON نگه دارید.
         </p>
