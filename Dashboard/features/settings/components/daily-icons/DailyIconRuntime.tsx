@@ -11,25 +11,6 @@ import { getDailyIconBlob } from "./dailyIconStorage";
 import { blobToPngBase64 } from "./dailyIconConversion";
 import { syncAnimatedWidgetSchedule } from "./animatedWidgetSync";
 
-function getCurrentDay(): DailyIconDay {
-  const days: DailyIconDay[] = [
-    "sunday",
-    "monday",
-    "tuesday",
-    "wednesday",
-    "thursday",
-    "friday",
-    "saturday",
-  ];
-  return days[new Date().getDay()];
-}
-
-function getNextMidnightDelay(): number {
-  const now = new Date();
-  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 2);
-  return Math.max(1000, next.getTime() - now.getTime());
-}
-
 export default function DailyIconRuntime() {
   const localProfileId = usePreferencesStore((state) => state.userProfile.profileId);
   const authenticatedUserId = useAuthStore((state) => state.session?.user.id ?? null);
@@ -48,113 +29,6 @@ export default function DailyIconRuntime() {
   useEffect(() => {
     if (!profileId) ensureUserProfileId();
   }, [ensureUserProfileId, profileId]);
-
-  useEffect(() => {
-    if (!profileId) return;
-
-    const assignments = assignmentsByProfile[profileId] ?? {};
-    let cancelled = false;
-    let midnightTimer: number | null = null;
-    let activeObjectUrl: string | null = null;
-    const originalIconLinks = Array.from(
-      document.querySelectorAll<HTMLLinkElement>('link[rel~="icon"]'),
-    ).map((link) => ({
-      link,
-      href: link.getAttribute("href"),
-      type: link.getAttribute("type"),
-      sizes: link.getAttribute("sizes"),
-    }));
-    const restoreOriginalFavicons = () => {
-      for (const original of originalIconLinks) {
-        if (!original.link.isConnected) continue;
-        if (original.href === null) original.link.removeAttribute("href");
-        else original.link.setAttribute("href", original.href);
-        if (original.type === null) original.link.removeAttribute("type");
-        else original.link.setAttribute("type", original.type);
-        if (original.sizes === null) original.link.removeAttribute("sizes");
-        else original.link.setAttribute("sizes", original.sizes);
-      }
-    };
-
-    const applyFavicon = async () => {
-      const assignment = enabled ? assignments[getCurrentDay()]?.favicon : undefined;
-      const existingLink = document.querySelector<HTMLLinkElement>(
-        'link[data-home-control-daily-favicon="true"]',
-      );
-      if (!assignment) {
-        restoreOriginalFavicons();
-        existingLink?.remove();
-        if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
-        activeObjectUrl = null;
-        return;
-      }
-
-      try {
-        const blob = await getDailyIconBlob(profileId, assignment);
-        if (cancelled) return;
-
-        const nextUrl = URL.createObjectURL(blob);
-        let link = existingLink;
-        if (!link) {
-          link = document.createElement("link");
-          link.rel = "icon";
-          link.dataset.homeControlDailyFavicon = "true";
-          document.head.appendChild(link);
-        }
-
-        // Update every declared favicon as well so framework-provided 192/512px
-        // icons cannot win selection over the user's daily icon.
-        const targets = originalIconLinks.length > 0
-          ? originalIconLinks.map((original) => original.link).filter((iconLink) => iconLink.isConnected)
-          : [link];
-        for (const iconLink of targets) {
-          iconLink.type = assignment.mimeType;
-          iconLink.href = nextUrl;
-        }
-        link.type = assignment.mimeType;
-        link.sizes = "any";
-        link.href = nextUrl;
-
-        if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
-        activeObjectUrl = nextUrl;
-      } catch (error) {
-        console.warn("[DailyIcons] Could not apply the scheduled favicon.", error);
-        restoreOriginalFavicons();
-        existingLink?.remove();
-        if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
-        activeObjectUrl = null;
-      }
-    };
-
-    const scheduleMidnight = () => {
-      if (midnightTimer !== null) window.clearTimeout(midnightTimer);
-      midnightTimer = window.setTimeout(() => {
-        void applyFavicon();
-        scheduleMidnight();
-      }, getNextMidnightDelay());
-    };
-
-    const handleVisibility = () => {
-      if (document.visibilityState === "visible") void applyFavicon();
-    };
-
-    void applyFavicon();
-    scheduleMidnight();
-    document.addEventListener("visibilitychange", handleVisibility);
-    window.addEventListener("focus", handleVisibility);
-
-    return () => {
-      cancelled = true;
-      if (midnightTimer !== null) window.clearTimeout(midnightTimer);
-      document.removeEventListener("visibilitychange", handleVisibility);
-      window.removeEventListener("focus", handleVisibility);
-      restoreOriginalFavicons();
-      document
-        .querySelector<HTMLLinkElement>('link[data-home-control-daily-favicon="true"]')
-        ?.remove();
-      if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
-    };
-  }, [assignmentsByProfile, enabled, profileId]);
 
   useEffect(() => {
     if (!profileId || !isAndroidNativePlatform()) return;

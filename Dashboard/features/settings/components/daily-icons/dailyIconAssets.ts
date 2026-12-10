@@ -13,16 +13,23 @@ function getDailyIconPreset(id: string) {
   return DAILY_ICON_PRESETS.find((preset) => preset.id === id);
 }
 
-export function getDailyIconPresetUrl(id: string): string | null {
-  const preset = getDailyIconPreset(id);
-  if (!preset) return null;
-
+function getPublicAssetUrl(path: string): string {
   const basePath =
     typeof window !== "undefined" && window.location.pathname.startsWith("/Home-Control-Dashboard")
       ? "/Home-Control-Dashboard"
       : "";
 
-  return basePath + preset.path;
+  return basePath + path;
+}
+
+export function getDailyIconPresetUrl(id: string): string | null {
+  const preset = getDailyIconPreset(id);
+  return preset ? getPublicAssetUrl(preset.path) : null;
+}
+
+export function getAppIconPreviewUrl(id: DailyIconPresetId | "default"): string | null {
+  if (id === "default") return getPublicAssetUrl("/icons/pwa-512x512.png");
+  return getDailyIconPresetUrl(id);
 }
 
 export function createPresetAssignment(id: DailyIconPresetId): DailyIconAssignment {
