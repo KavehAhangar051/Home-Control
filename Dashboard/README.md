@@ -162,9 +162,7 @@ gh attestation verify ./home-control-ota.zip \
 
 Dependabot, CodeQL, Knip, Oxlint, regression tests, and CodSpeed provide diagnostics. Run relevant optional checks described in [CONTRIBUTING.md](CONTRIBUTING.md); no local Build or `verify:ci` command is a commit/push gate.
 
-The project has independent Semantic Versioning tracks. A Git tag is only a build trigger: the tag workflow creates a draft GitHub Release, attaches verified packages, checks SHA-256/provenance, and publishes the Release. **The in-app updater can see only a published Release with its required assets**, not a bare tag, draft, or workflow artifact. If publication fails after an artifact is saved, dedicated recovery workflows can resume publication without rebuilding. See [Native release operations](docs/native/RELEASE-OPERATIONS.md).
-
-The project has independent Semantic Versioning tracks:
+The project has independent Semantic Versioning tracks. A Git tag is only a build trigger: the tag workflow creates a draft GitHub Release, attaches verified packages, checks SHA-256/provenance, and publishes the Release. **The in-app updater can see only published GitHub Releases with their required assets**, not a bare tag, draft, or workflow artifact. If publication fails after an artifact is saved, dedicated recovery workflows can resume publication without rebuilding. See [Native release operations](docs/native/RELEASE-OPERATIONS.md).
 
 | Track | Tag | Artefact |
 | --- | --- | --- |
