@@ -41,7 +41,8 @@
     "ios:build:assets": "CAPACITOR_BUILD=true bun run build",
     "format:check": "node scripts/check-format.mjs",
     "knip:check": "bunx --bun knip@6.50.0 --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors && bunx --bun knip@6.50.0 --production --exclude exports,types --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors && bunx --bun knip@6.50.0 --cycles --reporter cycles --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors",
-    "verify:ci": "bun run lint && bun run test:anti-slop && bun run lint:ox && bun run typecheck && bun run format:check && bun run test && bun run knip:check"
+    "verify:ci": "bun run lint && bun run test:anti-slop && bun run lint:ox && bun run typecheck && bun run format:check && bun run test && bun run knip:check",
+    "docs:check": "node scripts/validate-doc-links.mjs"
   },
   "dependencies": {
     "@animate-ui/react": "^2.4.3",

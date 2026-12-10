@@ -1,3 +1,5 @@
+<!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
+
 ## 1.32.1 — Mobile typography hierarchy and Stability settings UX refinements
 
 - Establishes a clear descending typographic hierarchy (`H1` page title -> `H2` section groups -> `H3` card headings -> supporting descriptions) across the Stability («پایداری») settings workspace (`WorkspaceSection.tsx`, `StabilitySection.tsx`, and all Stability sub-cards).

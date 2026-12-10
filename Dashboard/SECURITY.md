@@ -44,6 +44,12 @@ A maintainer will aim to acknowledge a complete report within 7 days. Triage, re
 - Android releases must use the persistent signing certificate pinned in `docs/android-release-certificate.sha256`.
 - Official packages are published through this repository's Releases page. Verify release digests/provenance where available.
 
+## Threat model and incident response
+
+The system-level assets, principals, trust boundaries, threat scenarios, required controls and outstanding validation are documented in [docs/security/THREAT-MODEL.md](docs/security/THREAT-MODEL.md). That document distinguishes source-documented controls from production checks that remain unverified.
+
+For a suspected compromise, preserve the exact affected tag, Release URL/ID, workflow run, commit, asset digests and relevant audit records. Contain exposed credentials, avoid replacing immutable tags or assets, and publish a higher corrected version after the root cause is fixed. Coordinate user notification and disclosure timing with the maintainer.
+
 ## Examples in scope
 
 - unauthorised command publication or device state changes;

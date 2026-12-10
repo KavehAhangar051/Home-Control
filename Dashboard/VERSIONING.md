@@ -46,91 +46,11 @@ Conventional Commits are required for readable history and release decisions:
 
 Commit types guide the release decision; they do not silently modify versions.
 
-## Dashboard release notes
+## Release history ownership
 
-From 1.8.16 onward, dashboard version entries are maintained in [CHANGELOG.md](CHANGELOG.md). The summaries below are preserved for earlier dashboard versions that were not written in Keep a Changelog format at the time.
+[CHANGELOG.md](CHANGELOG.md) is the single canonical, user-facing history for Dashboard and Native product changes. Keep version-specific feature summaries there. This file defines version metadata, compatibility, tag creation, release automation, publication and recovery policy; do not duplicate release notes here.
 
-<a id="dashboard-release-history-before-1816"></a>
-
-### Dashboard 1.8.15
-
-- Replaces per-node workflow incoming-signal summary allocations with a compact bitmask in the precompiled evaluator. Preserves incoming-edge traversal order, cycle handling, timer/segment/group evaluation and action dispatch. Dashboard-only PATCH optimization.
-
-### Dashboard 1.8.14
-
-- Merges optimistic digital and analog state for batch pin actions in one Zustand update, skipping unchanged values while preserving the existing gateway dispatch, rollback, timer and device protocol behavior. Corrects the magnetic-target benchmark to reuse the gesture-scoped validator used by the live pointer path. Dashboard-only PATCH optimization.
-
-### Dashboard 1.8.13
-
-- Extends the opt-in browser performance report with Long Animation Frame timing breakdowns and bounded attribution for the three longest contributing main-thread scripts. Script query strings and fragments are excluded; collection remains local and production-opt-in. No ESP32, MQTT, persistence, Native or backend behavior changes. Dashboard-only PATCH.
-
-### Dashboard 1.8.12
-
-- Removes redundant recursive JSON-tree validation from MQTT `state_sync` record parsing after `JSON.parse`, while retaining the existing field-level type and range checks. Two CodSpeed CPU Simulation runs measured the full snapshot parser at 0.9438–0.9439 ms versus the 1.0275 ms baseline (about 8.1% lower modeled CPU time). MQTT payloads, ESP32 protocol semantics, state ordering, acknowledgements, and timer behavior are unchanged. Dashboard-only PATCH.
-
-### Dashboard 1.8.11
-
-- Removes permanent `will-change` and `backface-visibility` promotion hints from Canvas perimeter sparks and Workflow signal particles. Existing CSS/WAAPI transforms, artwork, timing, reduced-motion behavior, and page-visibility pausing remain unchanged. Dashboard-only PATCH optimization; no Native, ESP32, MQTT, persistence, or backend contract changes.
-
-### Dashboard 1.8.10
-
-- Prepares Spatial scene shaders through Three.js `WebGLRenderer.compileAsync()` before the first draw and repeats preparation after WebGL context restoration. Software-renderer pacing, scene contents, interactions, and all ESP32/MQTT/backend contracts remain unchanged. Dashboard-only PATCH release.
-
-### Dashboard 1.8.9
-
-- Moves Mobile Dock shell, tab and label size transitions to Motion layout projections, with scale-corrected nested content and geometry-keyed measurements. Existing panel/pill choreography, drag, RTL, reduced-motion preference and hardware/backend contracts are preserved. Dashboard-only PATCH optimization.
-- Keeps off-screen Dock label measurement refs and observers stable across active-route/panel updates, remeasuring only when the rendered item IDs or labels change. Existing RTL sizing and responsive behavior are preserved.
-
-### Dashboard 1.8.8
-
-- Reuses the workflow connection validator for magnetic target checks while workflow node/edge references remain stable, avoiding repeated graph-validator construction during pointer gestures.
-- Removes duplicate pointer-distance checks from the per-frame magnetic-target calculation while retaining the gesture threshold check in the pointer event handlers.
-
-### Dashboard 1.8.7
-
-- Restores the icon picker's independent responsive sheet/dialog choreography and removes the Center Morph wrapper from this frequent contextual selection flow. Clarifies that Center Morph is reserved for centered blocking dialogs and avoids persistent clip-path layer promotion in the picker; no Native, ESP32, MQTT, persistence or backend contract changes.
-
-### Dashboard 1.8.6
-
-- Memoizes Center Morph modal animation targets across form/status re-renders and skips unnecessary container geometry reads in non-Iris WAAPI page transitions. Existing modal/page choreography, reduced-motion behavior, and all hardware/backend contracts are preserved. Dashboard-only PATCH optimization.
-
-### Dashboard 1.8.5
-
-- Coalesces Canvas group-body touch-scroll writes to the display frame and flushes the final pending delta on pointer completion and pinch handoff. Existing gesture thresholds, scroll behavior, Canvas motion, and hardware/backend contracts are preserved. Dashboard-only PATCH optimization.
-
-### Dashboard 1.8.4
-
-- Removes unnecessary pop-layout positioning from fixed-slot action icon swaps while retaining the existing icon animations.
-- Removes persistent clip-path layer promotion from Center Morph modal surfaces without changing the reveal/exit choreography. Dashboard-only PATCH optimization; no Native or ESP32/backend protocol changes.
-
-### Dashboard 1.8.3
-
-- Standardizes true modal panels on the shared Center Morph surface while preserving each modal's existing responsive placement, focus behavior, form state, and close semantics. Dashboard-only PATCH release.
-- Scopes Morph Select shared-surface, toast-stack, ColorPicker label, and tab-indicator layout measurements to geometry-changing state updates. Existing morph, color-label, tab-indicator, entrance, exit, and stack-reflow animations remain intact.
-
-### Dashboard 1.8.2
-
-- Uses Motion's lazy `m.*` primitives for Morph Select so the shared-layout animation remains compatible with the dashboard's `LazyMotion` feature loading and avoids eagerly opting into the full motion component bundle. Dashboard-only PATCH optimization.
-
-### Dashboard 1.8.1
-
-- Preserves the closing phase of the Morph Select shared-surface transition while keeping Base UI responsible for selection, focus, and keyboard behavior. Dashboard-only PATCH correction.
-
-### Dashboard 1.8.0
-
-- Applies the beUI Morph Select shared-surface interaction to the centralized dashboard Select component.
-- Retains Base UI selection semantics, option values, form events, keyboard/focus behavior, and all ESP32/MQTT/backend contracts. Dashboard-only PATCH release.
-
-### Dashboard 1.6.3
-
-- Keeps registered-segment rows geometrically stable when delete confirmation opens on mobile. Presentation-only; segment records, GPIO validation, MQTT commands, persistence, Cloudflare synchronization and Native behavior are unchanged.
-
-### Dashboard 1.6.1
-
-- Reuses the spatial renderer's raycast target and intersection buffers instead of allocating them on each hover probe.
-- Reuses Three.js world matrices already prepared by the WebGL render pass for CSS3D overlay projection.
-- Skips unchanged node transforms and updates selection, drag, hover and active-state materials only for affected nodes; avoids redundant drawing-buffer resizes when effective DPR is unchanged.
-- Dashboard-only PATCH release. No Native version, Android versionCode, ESP32 behavior, MQTT protocol, persistence schema or device command semantics changed.
+Legacy run-number migration facts remain in the migration baseline because they are compatibility constraints, not release notes.
 
 ## Release tracks
 
@@ -141,7 +61,7 @@ From 1.8.16 onward, dashboard version entries are maintained in [CHANGELOG.md](C
 3. Commit the metadata and code to main.
 4. After successful bidirectional synchronization, the parent Home-Control workflow validates the Dashboard and automatically creates the matching tag dashboard-vX.Y.Z on the synchronized child main commit. Verify the tag and OTA workflow; do not create the tag manually.
 
-Only this tag builds and publishes home-control-ota.zip. A normal push to main deploys the website but MUST NOT create an OTA release.
+Only this tag builds and publishes `home-control-ota.zip`. A normal push to `main` deploys the website but MUST NOT create a product Release. The tag workflow creates a draft Release, uploads and verifies the ZIP, then publishes the Release. The in-app updater cannot discover a bare tag, draft Release, or Actions artifact.
 
 ### Native release
 
@@ -150,7 +70,7 @@ Only this tag builds and publishes home-control-ota.zip. A normal push to main d
 3. Commit the metadata and native code to main.
 4. After successful bidirectional synchronization, the parent Home-Control workflow validates the Dashboard and automatically creates the matching tag native-vX.Y.Z on the synchronized child main commit. Verify the tag and Android build workflow; do not create the tag manually.
 
-Only this tag builds the APK and AAB. Android versionName and versionCode are stamped from canonical metadata. CI run numbers never determine product versions.
+Only this tag builds the APK and AAB. Android versionName and versionCode are stamped from canonical metadata. CI run numbers never determine product versions. The workflow creates the draft Release, attaches the universal APK, all four ABI APKs, AAB and checksums, verifies every asset digest and publishes only after validation.
 
 If Android compilation, signing, APK/AAB verification, or provenance succeeds but the final GitHub Release publication step fails, use the `Recover unpublished Native release` workflow. It reuses the verified artifact from the original successful tag run, validates its checksums and attestations, and publishes against the existing immutable tag without rebuilding or changing product versions.
 
@@ -168,7 +88,7 @@ If a Dashboard OTA workflow still fails after uploading the full ZIP, recovery (
 
 The OTA and Native update clients discover only published, non-prerelease `dashboard-v*` and `native-v*` releases using lightweight `git/matching-refs` and bounded descending `releases/tags/<tag>` probes (never `/releases?per_page=100`). A tag whose release is still building or in draft never blocks updates: the client resolves the newest published verified release and optionally displays a non-blocking status notice (`pendingReleaseVersion`) for the newer in-progress tag. The client bypasses the HTTP cache for release discovery and strictly verifies official download URLs and SHA-256 digests before download.
 
-Native Android APK/AAB publication is finalized by `.github/workflows/recover-native-release.yml` after a successful `Publish OTA Bundle` run for a `native-v*` tag. The recovery workflow verifies the original artifact checksums and GitHub attestation before publishing; creating a Native tag alone does not make an APK downloadable.
+Native Android APK/AAB publication normally completes in the `publish-android` job of `.github/workflows/ota-release.yml`. `.github/workflows/recover-native-release.yml` also runs after any completed Native tag workflow: if final Release publication failed after the verified package artifact was saved, it reuses that artifact, checks checksums and attestations, and completes publication. A Native tag alone does not make an APK downloadable.
 
 ### GitHub Release API and workflow permission constraint
 
@@ -225,66 +145,19 @@ A Dashboard-only release must not increment the Native version or Android versio
 4. Run relevant, practical checks such as bun run version:check and focused tests. Full verification and Build commands are optional and are not commit prerequisites; record their actual status.
 5. Commit the complete change and version metadata to main with a meaningful Conventional Commit, then push directly to main.
 6. Do not wait for parent synchronization, GitHub Pages, tag-triggered workflows, builds, or artifact publication before reporting the successful push. The parent synchronization workflow creates matching release tags for newer product versions; do not create duplicate tags manually.
-7. Report the exact commit, version bumps, expected tags, and artifacts. Mark synchronization, tag creation, workflow results, and artifacts as unverified unless they are already visible; a successful push is not proof of publication.
+7. The tag-triggered release workflow owns GitHub Release creation, package upload, digest/provenance verification and publication. Do not manually create a duplicate Release. Report the exact commit, version bumps and expected tags; mark tag creation, Release publication, workflow results and artifacts as unverified unless already visible. A successful push is not proof of publication.
 8. If a push is rejected or a protection rule blocks it, report the exact failure. Never bypass rulesets, force-push, delete/reuse tags, or rewrite history.
 
 All Git changes remain on main. Never run git pull, force-push, or rewrite history.
 
 
-## Native 1.4.0
+## Release automation and recovery contract
 
-- Adds user-managed, app-private Vosk speech model ZIP import, validation, activation and removal on Android.
-- Uses the active local Vosk model for Android microphone recognition while retaining the existing Android SpeechRecognizer fallback and event contract.
-- Adds Vosk Android 0.3.75 and JNA 5.18.1 dependencies. Android versionCode: 79217.
-- Dashboard companion version: 1.16.0, required for the Android-only model management interface.
-
-## Dashboard 1.24.2
-
-- Makes the highest stable Dashboard tag authoritative during OTA discovery. A missing or draft GitHub Release is surfaced as an incomplete publication instead of silently presenting an older release.
-- Keeps release discovery on the lightweight matching-refs and exact-tag APIs; it no longer falls back to the expensive all-releases endpoint.
-- Uses the universal Native APK for installed bridges older than 1.4.7 so the first Native upgrade remains compatible with their universal-only URL allowlist.
-
-## Native 1.4.7
-
-- Allows the native URL bridge to open only the official universal APK or one of the four exact ABI-specific APK assets.
-- Keeps the universal APK as the upgrade path for older installed bridges; newer bridges can use smaller ABI-specific APKs.
-- Makes Android resource shrinking task-aware: ABI-split APK builds retain R8 code minification without resource shrinking, while AAB builds disable APK splits and retain resource shrinking. This avoids AGP duplicate shrunk-resource outputs.
-- Android versionCode: 79224. Dashboard companion version: 1.24.2.
-
-## Native 1.5.0
-
-- Fixes Vosk model validation in `AndroidRuntimePermissionsPlugin` to match `vosk-api` V2 and V1 layouts, accepting both static (`HCLG.fst`) and dynamic (`HCLr.fst` + `Gr.fst` + `disambig_tid.int`) graphs without requiring `graph/words.txt` (fixing `vosk-model-small-fa-0.42.zip` import).
-- Relaxes SAF ZIP selection MIME filtering, adds `pickSpeechModelFolder` for importing extracted Vosk model folders via `DocumentsContract`, supports nested archives up to depth 3, and preserves main-thread safety on stop/activation.
-- Android versionCode: 79225. Dashboard companion version: 1.26.0.
-
-## Native 1.5.1
-
-- Adds background pre-warming (`warmupSpeechModel` + lifecycle warmup), warm `Recognizer` reuse with `reset()`, lightweight decoding flags (`setWords(false)`, `setPartialWords(false)`, `setMaxAlternatives(0)`), `LibVosk.setLogLevel(LogLevel.WARNINGS)`, `THREAD_PRIORITY_AUDIO` / `THREAD_PRIORITY_BACKGROUND` thread tuning, and off-UI-thread `SpeechService.shutdown()`.
-- Adds automatic native memory release after 45 seconds in background (`handleOnStop`) and under Android memory pressure (`ComponentCallbacks2`), partial transcript deduplication, active model directory caching, `speechModelStateChanged` events, and 64 KB buffered ZIP/folder model import I/O.
-- Android versionCode: 79226. Dashboard companion version: 1.26.2.
-
-## Native 1.5.2
-
-- Adds Android locale resource trimming (`resourceConfigurations += ['fa', 'en']`), APK/AAB `META-INF` packaging metadata exclusions, and release R8 `android.util.Log` (`v`/`d`/`i`) stripping in `scripts/prepare-android.mjs`.
-- Elevates Capacitor WebView renderer priority via `WebView.setRendererPriorityPolicy(RENDERER_PRIORITY_IMPORTANT, false)` on API 26+ in `MainActivity.onCreate`/`onStart` and disables WebView remote debugging on non-debuggable release builds for consistent 60 FPS WebView execution.
-- Android versionCode: 79227. Dashboard companion version: 1.26.3.
-
-## Native 1.6.0
-
-- Adds `AlwaysOnVoiceService` (`foregroundServiceType="microphone"`, `PARTIAL_WAKE_LOCK`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `WAKE_LOCK`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) for offline background and screen-off Vosk listening with hardware DSP (`NoiseSuppressor`, `AutomaticGainControl`, `AcousticEchoCanceler`), adaptive energy VAD, 320 ms pre-roll ring buffer, phone-call/push-to-talk auto-pause, and a one-tap Stop notification action.
-- Upgrades `AndroidRuntimePermissionsPlugin` with dynamic Vosk grammar biasing, top-3 N-best alternatives (`setMaxAlternatives(3)`), live always-on config sync (`startAlwaysOnVoice`, `stopAlwaysOnVoice`, `getAlwaysOnVoiceState`, `updateAlwaysOnVoiceConfig`, `drainPendingAlwaysOnTranscripts`), and battery optimization exemption helpers (`isIgnoringBatteryOptimizations`, `requestBatteryOptimizationExemption`).
-- Android versionCode: 79228. Dashboard companion version: 1.27.0.
-
-## Native 1.7.0
-
-- Upgrades `AlwaysOnVoiceService` with single-pass RMS+ZCR speech-band VAD + 64 ms onset debounce, grammar-signature caching, Java-side `[unk]` noise filtering, low-battery (`<=15%` unplugged) / Android Power-Saver auto-pause (`battery_paused`) with WakeLock release when paused, and `START_STICKY` persisted model-path recovery.
-- Adds `openOemBackgroundSettings` and manufacturer detection (`manufacturer`, `oemOptimizationRecommended`) to `AndroidRuntimePermissionsPlugin` for Xiaomi/Redmi/POCO, Samsung, Huawei/Honor, Oppo/Realme, OnePlus, and Vivo.
-- Android versionCode: 79229. Dashboard companion version: 1.28.0.
-
-## Dashboard 1.29.0
-
-- Adds paired light/dark appearance presets and four focused overrides for the primary/secondary accent and both background modes.
-- Keeps appearance preferences browser-local. No Native version or Android versionCode change is included.
+- `dashboard-v*` and `native-v*` tags trigger `.github/workflows/ota-release.yml`; this is the primary Release publisher for both tracks.
+- Dashboard recovery uses the retained `Home-Control-OTA-Bundle` artifact created after attestation verification.
+- Native recovery uses the original `Home-Control-Dashboard-APK` artifact. Recovery never rebuilds or replaces an immutable published package.
+- If no verified artifact exists, no Release is published. Fix the failed build/signing step and use a higher product version; never create an empty Release.
+- Operational steps and required assets are in [docs/native/RELEASE-OPERATIONS.md](docs/native/RELEASE-OPERATIONS.md).
 
 ## Retention policy and track-bump validation
 
