@@ -190,7 +190,7 @@ export default function MacrosSection() {
     <section className="space-y-4 text-right sm:space-y-5" dir="rtl">
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 className="min-w-0 text-sm font-semibold leading-5 text-text-primary sm:text-base">
+          <h2 className="min-w-0 text-[13px] font-semibold leading-5 text-text-primary sm:text-base">
             دکمه‌های ثبت‌شده
           </h2>
           <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md border border-border-color bg-bg-primary px-1.5 font-mono text-xs font-medium tabular-nums text-text-secondary">
@@ -202,7 +202,7 @@ export default function MacrosSection() {
           onClick={startNewMacro}
           variant="accent"
           size="sm"
-          className="min-h-11 w-full shrink-0 text-xs font-semibold sm:min-h-9 sm:w-auto sm:min-w-32 sm:text-sm"
+          className="min-h-10 w-full shrink-0 text-xs font-semibold sm:min-h-9 sm:w-auto sm:min-w-32 sm:text-sm"
         >
           <Plus className="size-4" strokeWidth={2} aria-hidden="true" />
           <span>ساخت دکمه</span>
@@ -232,7 +232,7 @@ export default function MacrosSection() {
           >
             <div className="space-y-4 rounded-2xl border border-accent3/35 bg-card-bg-solid p-3 sm:space-y-5 sm:p-5">
               <div className="flex min-w-0 items-center gap-2.5 border-b border-border-color/80 pb-3 sm:gap-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border-color bg-bg-main text-accent3 sm:size-11">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-border-color bg-bg-main text-accent3 sm:size-11">
                   {icon ? (
                     <MacroGlyph icon={icon} className="size-4 sm:size-5" />
                   ) : editingId === "new" ? (
@@ -271,7 +271,7 @@ export default function MacrosSection() {
                       if (formError) setFormError("");
                     }}
                     placeholder="مثال: حالت سینما"
-                    className="min-h-11 text-base sm:min-h-10 sm:text-sm"
+                    className="min-h-10 text-base sm:text-sm"
                   />
                 </div>
                 <DashboardIconPicker
@@ -299,7 +299,7 @@ export default function MacrosSection() {
                     onClick={addAction}
                     variant="outline"
                     size="sm"
-                    className="min-h-11 w-full text-xs font-semibold sm:min-h-9 sm:w-auto sm:text-sm"
+                    className="min-h-10 w-full text-xs font-semibold sm:min-h-9 sm:w-auto sm:text-sm"
                   >
                     <Plus className="size-4" strokeWidth={2} aria-hidden="true" />
                     <span>افزودن عملیات</span>
@@ -357,7 +357,7 @@ export default function MacrosSection() {
                   onClick={saveMacro}
                   variant="accent"
                   size="sm"
-                  className="min-h-11 w-full text-xs font-semibold sm:min-h-9 sm:w-auto sm:min-w-32 sm:text-sm"
+                  className="min-h-10 w-full text-xs font-semibold sm:min-h-9 sm:w-auto sm:min-w-32 sm:text-sm"
                 >
                   ذخیره دکمه
                 </Button>
@@ -366,7 +366,7 @@ export default function MacrosSection() {
                   onClick={resetEditor}
                   variant="outline"
                   size="sm"
-                  className="min-h-11 w-full text-xs font-semibold sm:min-h-9 sm:w-auto sm:text-sm"
+                  className="min-h-10 w-full text-xs font-semibold sm:min-h-9 sm:w-auto sm:text-sm"
                 >
                   انصراف
                 </Button>
@@ -398,11 +398,11 @@ export default function MacrosSection() {
               className="flex min-w-0 flex-col gap-2 rounded-xl border border-border-color bg-card-bg-solid p-2.5 sm:flex-row sm:items-center sm:gap-4 sm:p-4"
             >
               <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center sm:gap-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-card-hover-bg text-accent3 sm:size-11">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-card-hover-bg text-accent3 sm:size-11">
                   <MacroGlyph icon={macro.icon} className="size-4 sm:size-5" />
                 </span>
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <h3 className="min-w-0 break-words text-sm font-semibold leading-5 text-text-primary">
+                  <h3 className="min-w-0 break-words text-[13px] font-semibold leading-5 text-text-primary sm:text-sm">
                     {macro.title}
                   </h3>
                   <ul
@@ -437,14 +437,14 @@ export default function MacrosSection() {
                   onClick={() => editMacro(macro)}
                   variant="outline"
                   size="sm"
-                  className="min-h-11 min-w-0 flex-1 gap-1 px-2 text-xs font-semibold sm:min-h-9 sm:flex-none"
+                  className="min-h-10 min-w-0 flex-1 gap-1 px-2 text-xs font-semibold sm:min-h-9 sm:flex-none"
                 >
                   <Edit2 className="size-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
                   ویرایش
                 </Button>
                 <DeleteButton
                   size="sm"
-                  classNames={{ root: "shrink-0", tile: "min-h-11 min-w-11 sm:min-h-8 sm:min-w-8" }}
+                  classNames={{ root: "shrink-0", tile: "min-h-10 min-w-10 sm:min-h-8 sm:min-w-8" }}
                   onConfirm={() => removeMacro(macro.id)}
                   label={`حذف دکمه ${macro.title}`}
                   confirmLabel="تأیید"

@@ -40,7 +40,7 @@ export default function MobileDockMacrosPanel({
               onClick={() => onExecuteMacro(macro)}
               aria-label={`اجرای دکمه سفارشی ${macro.title}`}
               className={cn(
-                "group flex min-h-12 w-full cursor-pointer items-center gap-2.5 rounded-xl border px-2 py-1.5 text-right transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.98]",
+                "group flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl border px-2 py-1 text-right transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.98]",
                 isRecent
                   ? "border-accent3/45 bg-accent3/12 text-text-primary"
                   : "border-transparent bg-bg-main/60 text-text-primary hover:border-border-color hover:bg-sidebar-hover",
@@ -48,17 +48,17 @@ export default function MobileDockMacrosPanel({
             >
               <span
                 className={cn(
-                  "flex size-9 shrink-0 items-center justify-center rounded-xl border transition-colors duration-150",
+                  "flex size-8 shrink-0 items-center justify-center rounded-xl border transition-colors duration-150",
                   isRecent
                     ? "border-accent3 bg-accent3 text-accent3-foreground"
                     : "border-border-color bg-card-bg-solid text-accent3 group-hover:border-accent3/40 group-hover:bg-accent3 group-hover:text-accent3-foreground",
-                  isMultiCharTextIcon(macro.icon) && "min-w-9 px-1.5",
+                  isMultiCharTextIcon(macro.icon) && "min-w-8 px-1.5",
                 )}
               >
                 <MacroGlyph icon={macro.icon} className="size-4" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-semibold leading-5 text-text-primary">
+                <span className="block truncate text-xs font-semibold leading-4 text-text-primary">
                   {macro.title}
                 </span>
                 <span className="block truncate text-xs leading-5 tabular-nums text-text-secondary">
@@ -81,7 +81,7 @@ export default function MobileDockMacrosPanel({
         <button
           type="button"
           onClick={onManageMacros}
-          className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          className="flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
         >
           <Settings2 aria-hidden="true" className="size-3.5 shrink-0" />
           <span>مدیریت دکمه‌های سفارشی</span>

@@ -138,21 +138,21 @@ export function MacroAnalogActionFields({
           <TabsTrigger
             value="set"
             icon={<SlidersHorizontal className="size-3 shrink-0 sm:size-3.5" aria-hidden="true" />}
-            className="min-h-11 w-full min-w-0 gap-1 whitespace-normal px-1.5 py-1.5 text-center text-xs font-semibold leading-4 sm:gap-1.5 sm:px-2.5 sm:text-sm sm:leading-5"
+            className="min-h-10 w-full min-w-0 gap-1 whitespace-normal px-1.5 py-1 text-center text-xs font-semibold leading-4 sm:gap-1.5 sm:px-2.5 sm:text-sm sm:leading-5"
           >
             مقدار دقیق
           </TabsTrigger>
           <TabsTrigger
             value="step"
             icon={<ArrowUpDown className="size-3 shrink-0 sm:size-3.5" aria-hidden="true" />}
-            className="min-h-11 w-full min-w-0 gap-1 whitespace-normal px-1.5 py-1.5 text-center text-xs font-semibold leading-4 sm:gap-1.5 sm:px-2.5 sm:text-sm sm:leading-5"
+            className="min-h-10 w-full min-w-0 gap-1 whitespace-normal px-1.5 py-1 text-center text-xs font-semibold leading-4 sm:gap-1.5 sm:px-2.5 sm:text-sm sm:leading-5"
           >
             تغییر پله‌ای
           </TabsTrigger>
           <TabsTrigger
             value="power"
             icon={<Power className="size-3 shrink-0 sm:size-3.5" aria-hidden="true" />}
-            className="min-h-11 w-full min-w-0 gap-1 whitespace-normal px-1.5 py-1.5 text-center text-xs font-semibold leading-4 sm:gap-1.5 sm:px-2.5 sm:text-sm sm:leading-5"
+            className="min-h-10 w-full min-w-0 gap-1 whitespace-normal px-1.5 py-1 text-center text-xs font-semibold leading-4 sm:gap-1.5 sm:px-2.5 sm:text-sm sm:leading-5"
           >
             روشن/خاموش
           </TabsTrigger>
@@ -160,7 +160,7 @@ export function MacroAnalogActionFields({
             <TabsTrigger
               value="effect"
               icon={<Sparkles className="size-3 shrink-0 sm:size-3.5" aria-hidden="true" />}
-              className="min-h-11 w-full min-w-0 gap-1 whitespace-normal px-1.5 py-1.5 text-center text-xs font-semibold leading-4 sm:gap-1.5 sm:px-2.5 sm:text-sm sm:leading-5"
+              className="min-h-10 w-full min-w-0 gap-1 whitespace-normal px-1.5 py-1 text-center text-xs font-semibold leading-4 sm:gap-1.5 sm:px-2.5 sm:text-sm sm:leading-5"
             >
               افکت نوری
             </TabsTrigger>
@@ -234,7 +234,7 @@ export function MacroAnalogActionFields({
                         actionOn: presetDuty > 0,
                       })
                     }
-                    className="min-h-11 min-w-0 px-1 font-mono text-xs tabular-nums sm:min-h-9 sm:px-2"
+                    className="min-h-10 min-w-0 px-1 font-mono text-xs tabular-nums sm:min-h-9 sm:px-2"
                   >
                     {pct}%
                   </Button>
@@ -265,7 +265,7 @@ export function MacroAnalogActionFields({
 
                   onChange({ analogMode: "set", targetValue: clamped, actionOn: clamped > 0 });
                 }}
-                className="h-11 w-24 shrink-0 bg-card-bg-solid px-2 font-mono text-base tabular-nums sm:h-9 sm:text-sm"
+                className="h-10 w-24 shrink-0 bg-card-bg-solid px-2 font-mono text-base tabular-nums sm:h-9 sm:text-sm"
               />
             </div>
           </div>
@@ -281,7 +281,7 @@ export function MacroAnalogActionFields({
               variant={stepUnit === "percent" ? "accent" : "outline"}
               aria-pressed={stepUnit === "percent"}
               onClick={() => onChange({ analogMode: "step", stepUnit: "percent" })}
-              className="min-h-11 w-full px-1.5 text-xs font-semibold sm:min-h-9 sm:px-2"
+              className="min-h-10 w-full px-1.5 text-xs font-semibold sm:min-h-9 sm:px-2"
             >
               درصدی (٪)
             </Button>
@@ -291,7 +291,7 @@ export function MacroAnalogActionFields({
               variant={stepUnit === "raw" ? "accent" : "outline"}
               aria-pressed={stepUnit === "raw"}
               onClick={() => onChange({ analogMode: "step", stepUnit: "raw" })}
-              className="min-h-11 w-full px-1.5 font-mono text-xs font-semibold tabular-nums sm:min-h-9 sm:px-2"
+              className="min-h-10 w-full px-1.5 font-mono text-xs font-semibold tabular-nums sm:min-h-9 sm:px-2"
             >
               خام (۰..{maxDuty})
             </Button>
@@ -333,7 +333,7 @@ export function MacroAnalogActionFields({
               onBlur={() => {
                 setStepDraft(String(stepDelta));
               }}
-              className="min-h-11 bg-card-bg-solid font-mono text-base tabular-nums sm:min-h-9 sm:text-sm"
+              className="min-h-10 bg-card-bg-solid font-mono text-base tabular-nums sm:min-h-9 sm:text-sm"
             />
           </div>
 
@@ -364,7 +364,7 @@ export function MacroAnalogActionFields({
                       stepDelta: targetDelta,
                     })
                   }
-                  className="min-h-11 min-w-0 px-1 font-mono text-xs tabular-nums sm:min-h-9 sm:px-2"
+                  className="min-h-10 min-w-0 px-1 font-mono text-xs tabular-nums sm:min-h-9 sm:px-2"
                 >
                   {targetDelta > 0 ? `+${targetDelta}` : targetDelta}
                   {stepUnit === "percent" ? "%" : ""}
@@ -391,7 +391,7 @@ export function MacroAnalogActionFields({
                   targetValue: undefined,
                 })
               }
-              className="min-h-11 w-full px-1 text-xs font-semibold sm:min-h-9 sm:px-2"
+              className="min-h-10 w-full px-1 text-xs font-semibold sm:min-h-9 sm:px-2"
             >
               روشن
             </Button>
@@ -408,7 +408,7 @@ export function MacroAnalogActionFields({
                   targetValue: undefined,
                 })
               }
-              className="min-h-11 w-full px-1 text-xs font-semibold sm:min-h-9 sm:px-2"
+              className="min-h-10 w-full px-1 text-xs font-semibold sm:min-h-9 sm:px-2"
             >
               خاموش
             </Button>
@@ -425,7 +425,7 @@ export function MacroAnalogActionFields({
                   targetValue: undefined,
                 })
               }
-              className="min-h-11 w-full px-1 text-xs font-semibold sm:min-h-9 sm:px-2"
+              className="min-h-10 w-full px-1 text-xs font-semibold sm:min-h-9 sm:px-2"
             >
               معکوس
             </Button>

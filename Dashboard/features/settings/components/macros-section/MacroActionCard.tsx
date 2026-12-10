@@ -176,7 +176,7 @@ export function MacroActionCard({
             disabled={!canMoveUp}
             onClick={onMoveUp}
             aria-label={`انتقال عملیات ${index + 1} به بالا`}
-            className="min-h-11 min-w-11 shrink-0 sm:min-h-8 sm:min-w-8"
+            className="min-h-10 min-w-10 shrink-0 sm:min-h-8 sm:min-w-8"
           >
             <ArrowUp className="size-4" aria-hidden="true" />
           </Button>
@@ -187,7 +187,7 @@ export function MacroActionCard({
             disabled={!canMoveDown}
             onClick={onMoveDown}
             aria-label={`انتقال عملیات ${index + 1} به پایین`}
-            className="min-h-11 min-w-11 shrink-0 sm:min-h-8 sm:min-w-8"
+            className="min-h-10 min-w-10 shrink-0 sm:min-h-8 sm:min-w-8"
           >
             <ArrowDown className="size-4" aria-hidden="true" />
           </Button>
@@ -196,7 +196,7 @@ export function MacroActionCard({
             resetAfter={0}
             onConfirm={onRemove}
             label={`حذف عملیات ${index + 1}`}
-            classNames={{ tile: "min-h-11 min-w-11 sm:min-h-8 sm:min-w-8" }}
+            classNames={{ tile: "min-h-10 min-w-10 sm:min-h-8 sm:min-w-8" }}
           />
         </div>
       </div>
@@ -217,14 +217,14 @@ export function MacroActionCard({
             value="segment"
             disabled={!outputs.length}
             icon={<Cpu className="size-3.5 shrink-0" aria-hidden="true" />}
-            className="min-h-11 w-full min-w-0 gap-1.5 whitespace-normal px-2 py-1.5 text-center text-xs font-semibold leading-4 sm:px-3 sm:text-sm sm:leading-5"
+            className="min-h-10 w-full min-w-0 gap-1.5 whitespace-normal px-2 py-1 text-center text-xs font-semibold leading-4 sm:px-3 sm:text-sm sm:leading-5"
           >
             کنترل قطعه
           </TabsTrigger>
           <TabsTrigger
             value="http"
             icon={<Globe className="size-3.5 shrink-0" aria-hidden="true" />}
-            className="min-h-11 w-full min-w-0 gap-1.5 whitespace-normal px-2 py-1.5 text-center text-xs font-semibold leading-4 sm:px-3 sm:text-sm sm:leading-5"
+            className="min-h-10 w-full min-w-0 gap-1.5 whitespace-normal px-2 py-1 text-center text-xs font-semibold leading-4 sm:px-3 sm:text-sm sm:leading-5"
           >
             درخواست HTTP
           </TabsTrigger>
@@ -249,7 +249,7 @@ export function MacroActionCard({
               aria-label={`پایه عملیات ${index + 1}`}
               value={action.targetPin}
               onChange={(event) => handleTargetPinChange(event.target.value)}
-              className="min-h-11 bg-bg-primary text-base sm:text-sm"
+              className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
             >
               {outputs.map((segment) => (
                 <option key={segment.id} value={segment.pin}>
@@ -280,7 +280,7 @@ export function MacroActionCard({
                   size="sm"
                   aria-pressed={action.actionOn}
                   onClick={() => onChange({ actionOn: true, targetValue: undefined })}
-                  className="min-h-11 w-full text-xs font-semibold sm:min-h-9 sm:text-sm"
+                  className="min-h-10 w-full text-xs font-semibold sm:min-h-9 sm:text-sm"
                 >
                   روشن
                 </Button>
@@ -290,7 +290,7 @@ export function MacroActionCard({
                   size="sm"
                   aria-pressed={!action.actionOn}
                   onClick={() => onChange({ actionOn: false, targetValue: undefined })}
-                  className="min-h-11 w-full text-xs font-semibold sm:min-h-9 sm:text-sm"
+                  className="min-h-10 w-full text-xs font-semibold sm:min-h-9 sm:text-sm"
                 >
                   خاموش
                 </Button>

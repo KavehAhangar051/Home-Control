@@ -150,7 +150,7 @@ export function ActionConditionsEditor({
           onClick={handleAddCondition}
           disabled={!canAddMore}
           aria-label={`افزودن شرط به ${actionLabel}`}
-          className="inline-flex min-h-11 w-full shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border border-accent3/50 bg-accent3/10 px-2.5 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-9 sm:w-auto sm:py-1"
+          className="inline-flex min-h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border border-accent3/50 bg-accent3/10 px-2.5 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-9 sm:w-auto sm:py-1"
         >
           <Plus className="size-3.5" aria-hidden="true" />
           افزودن شرط
@@ -178,13 +178,13 @@ export function ActionConditionsEditor({
               >
                 <TabsTrigger
                   value="and"
-                  className="min-h-11 w-full min-w-0 whitespace-normal px-2 py-1.5 text-center text-xs font-semibold leading-4 sm:px-3 sm:text-sm sm:leading-5"
+                  className="min-h-10 w-full min-w-0 whitespace-normal px-2 py-1 text-center text-xs font-semibold leading-4 sm:px-3 sm:text-sm sm:leading-5"
                 >
                   همه شرط‌ها (AND)
                 </TabsTrigger>
                 <TabsTrigger
                   value="or"
-                  className="min-h-11 w-full min-w-0 whitespace-normal px-2 py-1.5 text-center text-xs font-semibold leading-4 sm:px-3 sm:text-sm sm:leading-5"
+                  className="min-h-10 w-full min-w-0 whitespace-normal px-2 py-1 text-center text-xs font-semibold leading-4 sm:px-3 sm:text-sm sm:leading-5"
                 >
                   یکی کافی است (OR)
                 </TabsTrigger>
@@ -196,7 +196,7 @@ export function ActionConditionsEditor({
                 type="button"
                 aria-pressed={conditionLogic !== "or"}
                 onClick={() => onChange([...conditions], "and")}
-                className={`min-h-11 sm:min-h-8 cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+                className={`min-h-10 sm:min-h-8 cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                   conditionLogic !== "or"
                     ? "bg-accent3 text-accent3-foreground"
                     : "text-text-secondary hover:text-text-primary"
@@ -208,7 +208,7 @@ export function ActionConditionsEditor({
                 type="button"
                 aria-pressed={conditionLogic === "or"}
                 onClick={() => onChange([...conditions], "or")}
-                className={`min-h-11 sm:min-h-8 cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+                className={`min-h-10 sm:min-h-8 cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                   conditionLogic === "or"
                     ? "bg-accent3 text-accent3-foreground"
                     : "text-text-secondary hover:text-text-primary"
@@ -353,7 +353,7 @@ export function ActionConditionsEditor({
 
                       handleUpdateCondition(idx, { ...rebuilt, enabled: cond.enabled });
                     }}
-                    className="min-h-11 bg-bg-primary text-base sm:text-sm"
+                    className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
                   >
                     {parameterOptions.map((meta) => (
                       <option key={meta.id} value={meta.id}>
@@ -409,7 +409,7 @@ export function ActionConditionsEditor({
                               timeMode: e.target.value === "outside" ? "outside" : "inside",
                             })
                           }
-                          className="min-h-11 bg-bg-primary text-base sm:text-sm"
+                          className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
                         >
                           <option value="inside">داخل بازه زمانی</option>
                           <option value="outside">خارج از بازه زمانی</option>
@@ -430,7 +430,7 @@ export function ActionConditionsEditor({
                           handleUpdateCondition(idx, { ...cond, timeZone: event.target.value })
                         }
                         placeholder="Asia/Tehran"
-                        className="min-h-11 bg-bg-primary font-mono text-base sm:text-sm"
+                        className="min-h-10 bg-bg-primary font-mono text-base sm:text-sm"
                         aria-label="منطقه زمانی شرط"
                       />
                     </div>
@@ -462,7 +462,7 @@ export function ActionConditionsEditor({
                                         days: nextDays.length > 0 ? nextDays : undefined,
                                       });
                                     }}
-                                    className={`min-h-11 min-w-11 cursor-pointer rounded-lg border px-2 text-xs font-semibold transition-colors ${
+                                    className={`min-h-9 min-w-9 cursor-pointer rounded-lg border px-2 text-xs font-semibold transition-colors ${
                                       selected
                                         ? "border-accent3 bg-accent3 text-accent3-foreground"
                                         : "border-border-color bg-bg-primary text-text-secondary hover:text-text-primary"
@@ -491,7 +491,7 @@ export function ActionConditionsEditor({
                         onChange={(e) =>
                           handleUpdateCondition(idx, { ...cond, sourcePin: e.target.value })
                         }
-                        className="min-h-11 bg-bg-primary text-base sm:text-sm"
+                        className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
                       >
                         <option value="">
                           {matchingSegments.length === 0
@@ -515,7 +515,7 @@ export function ActionConditionsEditor({
                           onClick={() =>
                             handleUpdateCondition(idx, { ...cond, expectedState: true })
                           }
-                          className={`min-h-11 cursor-pointer rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
+                          className={`min-h-10 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
                             cond.expectedState
                               ? "bg-accent3 text-accent3-foreground"
                               : "text-text-secondary hover:text-text-primary"
@@ -529,7 +529,7 @@ export function ActionConditionsEditor({
                           onClick={() =>
                             handleUpdateCondition(idx, { ...cond, expectedState: false })
                           }
-                          className={`min-h-11 cursor-pointer rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
+                          className={`min-h-10 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
                             !cond.expectedState
                               ? "bg-destructive text-destructive-foreground"
                               : "text-text-secondary hover:text-text-primary"
@@ -574,7 +574,7 @@ export function ActionConditionsEditor({
                                 if (!nextOperator) return;
                                 handleUpdateCondition(idx, { ...cond, operator: nextOperator });
                               }}
-                              className="min-h-11 bg-bg-primary text-base sm:text-sm"
+                              className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
                             >
                               {(cond.parameter === "analog_output"
                                 ? MACRO_ANALOG_OUTPUT_OPERATOR_LABELS
@@ -640,7 +640,7 @@ export function ActionConditionsEditor({
                                     );
                                   handleUpdateCondition(idx, nextCondition);
                                 }}
-                                className="min-h-11 bg-bg-primary text-base sm:text-sm"
+                                className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
                               >
                                 <option value="percent">درصد (۰ تا ۱۰۰٪)</option>
                                 <option value="raw">مقدار خام (۰ تا {rawMaxLimit})</option>
@@ -692,7 +692,7 @@ export function ActionConditionsEditor({
                                       : 0,
                                   });
                                 }}
-                                className="min-h-11 bg-bg-primary font-mono text-base tabular-nums sm:text-sm"
+                                className="min-h-10 bg-bg-primary font-mono text-base tabular-nums sm:text-sm"
                               />
                             </div>
 
@@ -729,7 +729,7 @@ export function ActionConditionsEditor({
                                         : 0,
                                     });
                                   }}
-                                  className="min-h-11 bg-bg-primary font-mono text-base tabular-nums sm:text-sm"
+                                  className="min-h-10 bg-bg-primary font-mono text-base tabular-nums sm:text-sm"
                                 />
                               </div>
                             )}
@@ -753,7 +753,7 @@ export function ActionConditionsEditor({
                         handleUpdateCondition(idx, { ...cond, failureMessage: e.target.value })
                       }
                       placeholder="مثال: در پارکینگ بسته است"
-                      className="min-h-11 bg-bg-primary text-base sm:text-sm"
+                      className="min-h-10 bg-bg-primary text-base sm:text-sm"
                     />
                   </div>
                 )}
