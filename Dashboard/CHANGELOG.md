@@ -1,5 +1,10 @@
 <!-- Canonical product history: Dashboard and Native release notes belong here. VERSIONING.md defines policy and automation, not a second changelog. Documentation/CI-only maintenance does not create a product version entry. -->
 
+## Dashboard 1.32.3 — CI reliability and unused export cleanup
+
+- Retires superseded in-progress GitHub Pages deployment records before publishing, preventing cancelled deployments from blocking the next deployment.
+- Removes unused voice-matching compatibility helpers and the unused auxiliary-chip reverse map; keeps BLE GATT UUIDs private to the BLE client. No Native code or protocol behavior changes; Native remains 1.8.2 (Android `versionCode` 79232).
+
 ## Dashboard 1.32.2 — Nested action-condition editor layout
 
 - Flattens nested action-condition editors inside segment and macro actions, removing redundant card borders while preserving standalone card presentation and the responsive touch-friendly controls. Dashboard-only PATCH release; Native remains 1.8.2 (Android `versionCode` 79232).
