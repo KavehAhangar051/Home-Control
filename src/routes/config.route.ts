@@ -189,6 +189,34 @@ async function hydrateOutputStates(
 }
 
 /**
+ * Hydrate automations from the strongly consistent `automations_controller` Durable Object
+ * so GET /config immediately reflects decremented or deleted finite-repeat automations
+ * without waiting for eventual KV propagation.
+ */
+async function hydrateAutomationsFromDo(
+	env: Env,
+	configData: Record<string, any>
+): Promise<boolean> {
+	try {
+		const stub = env.MY_DURABLE_OBJECT.get(
+			env.MY_DURABLE_OBJECT.idFromName("automations_controller")
+		);
+		const doAutomations = await (stub as any).getAutomations();
+		if (!Array.isArray(doAutomations)) return false;
+
+		if (configData.payload && typeof configData.payload === "object") {
+			configData.payload.automations = doAutomations;
+		} else {
+			configData.automations = doAutomations;
+		}
+		return true;
+	} catch (error) {
+		console.warn("Failed to hydrate automations from DO:", error);
+		return false;
+	}
+}
+
+/**
  * Handler اصلی برای /config
  */
 export async function handleConfig(
@@ -249,7 +277,10 @@ export async function handleConfig(
 		try {
 			const parsed = JSON.parse(value) as Record<string, any>;
 			const preferencesNormalized = normalizeStoredConfigPreferences(parsed);
-			const outputStatesHydrated = await hydrateOutputStates(env, parsed);
+			const [outputStatesHydrated, automationsHydrated] = await Promise.all([
+				hydrateOutputStates(env, parsed),
+				hydrateAutomationsFromDo(env, parsed),
+			]);
 
 			if (user.role !== "owner") {
 				const sanitized = sanitizeConfigForUser(parsed, user);
@@ -261,7 +292,7 @@ export async function handleConfig(
 				});
 			}
 
-			if (preferencesNormalized || outputStatesHydrated) {
+			if (preferencesNormalized || outputStatesHydrated || automationsHydrated) {
 				return new Response(JSON.stringify(parsed), {
 					headers: {
 						"Content-Type": "application/json",

@@ -251,6 +251,7 @@ export async function fireAlarm(
 	const fired = automations.filter((a) => idSet.has(a.id));
 	const sockets = getWebSockets();
 	let automationsChanged = false;
+	const exhaustedAutomationIds = new Set<string>();
 	const weatherCache = new Map<string, number | null>();
 	const pinStateCache = new Map<string, PinState>();
 	const segmentMetaPromise: { cached?: Promise<Map<number, PinConfig>> } = {};
@@ -301,8 +302,8 @@ export async function fireAlarm(
 			auto.repeatCount -= 1;
 			automationsChanged = true;
 			if (auto.repeatCount === 0) {
-				auto.enabled = false;
-				console.log(`[Automation] Disabled ${auto.id} as repeatCount reached 0.`);
+				exhaustedAutomationIds.add(auto.id);
+				console.log(`[Automation] Removed ${auto.id} as repeatCount reached 0.`);
 			}
 		}
 
@@ -401,10 +402,15 @@ export async function fireAlarm(
 		}
 	}
 
+	const nextAutomations =
+		exhaustedAutomationIds.size > 0
+			? automations.filter((a) => !exhaustedAutomationIds.has(a.id))
+			: automations;
+
 	if (automationsChanged) {
 		await Promise.all([
-			storage.put("automations", automations),
-			syncUpdatedAutomationsToKv(env?.DASH_KV, automations),
+			storage.put("automations", nextAutomations),
+			syncUpdatedAutomationsToKv(env?.DASH_KV, nextAutomations),
 		]);
 	}
 
