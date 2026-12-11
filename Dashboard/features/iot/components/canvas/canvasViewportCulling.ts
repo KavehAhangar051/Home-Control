@@ -18,6 +18,7 @@ interface CanvasViewportCuller {
 const cullers = new WeakMap<HTMLElement, CanvasViewportCuller>();
 const CANVAS_NODE_SELECTOR = "[data-canvas-node='true']";
 const CANVAS_CULL_OVERSCAN = 0.65;
+const CANVAS_CULL_UPDATE_SCREEN_THRESHOLD_PX = 64;
 
 function readNodeBounds(element: HTMLElement): CanvasNodeBounds {
   return {
@@ -52,8 +53,37 @@ function createCanvasViewportCuller(
   let latestViewport: CanvasViewport = { x: 0, y: 0, zoom: 1 };
   let containerWidth = container.clientWidth;
   let containerHeight = container.clientHeight;
+  let lastCullLeft = Number.NaN;
+  let lastCullTop = Number.NaN;
+  let lastCullRight = Number.NaN;
+  let lastCullBottom = Number.NaN;
 
-  const apply = () => {
+  const hasCullWindowMoved = () => {
+    const zoom = Math.max(0.001, latestViewport.zoom);
+    const width = containerWidth / zoom;
+    const height = containerHeight / zoom;
+    const overscanX = Math.max(180, width * CANVAS_CULL_OVERSCAN);
+    const overscanY = Math.max(180, height * CANVAS_CULL_OVERSCAN);
+    const left = -latestViewport.x / zoom - overscanX;
+    const top = -latestViewport.y / zoom - overscanY;
+    const right = (containerWidth - latestViewport.x) / zoom + overscanX;
+    const bottom = (containerHeight - latestViewport.y) / zoom + overscanY;
+    const thresholdScreen = Math.min(
+      CANVAS_CULL_UPDATE_SCREEN_THRESHOLD_PX,
+      Math.max(24, Math.min(containerWidth, containerHeight) * 0.2),
+    );
+    const thresholdWorld = thresholdScreen / zoom;
+
+    return (
+      !Number.isFinite(lastCullLeft) ||
+      Math.abs(left - lastCullLeft) >= thresholdWorld ||
+      Math.abs(top - lastCullTop) >= thresholdWorld ||
+      Math.abs(right - lastCullRight) >= thresholdWorld ||
+      Math.abs(bottom - lastCullBottom) >= thresholdWorld
+    );
+  };
+
+  const apply = (force = false) => {
     if (!spatialIndex || nodes.length === 0) return;
 
     const zoom = Math.max(0.001, latestViewport.zoom);
@@ -65,6 +95,13 @@ function createCanvasViewportCuller(
     const top = -latestViewport.y / zoom - overscanY;
     const right = (containerWidth - latestViewport.x) / zoom + overscanX;
     const bottom = (containerHeight - latestViewport.y) / zoom + overscanY;
+
+    if (!force && !hasCullWindowMoved()) return;
+
+    lastCullLeft = left;
+    lastCullTop = top;
+    lastCullRight = right;
+    lastCullBottom = bottom;
 
     nextVisibleNodes.clear();
 
@@ -143,7 +180,7 @@ function createCanvasViewportCuller(
       }
     }
 
-    apply();
+    apply(true);
   };
 
   const syncContainerSize = (width: number, height: number) => {
@@ -151,7 +188,7 @@ function createCanvasViewportCuller(
 
     containerWidth = width;
     containerHeight = height;
-    apply();
+    apply(true);
   };
 
   const observer =
@@ -232,7 +269,7 @@ function createCanvasViewportCuller(
 
       latestViewport = viewport;
 
-      if (!observer) refresh();
+      if (!observer && hasCullWindowMoved()) refresh();
       else apply();
     },
     dispose() {

@@ -32,7 +32,6 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
     primeReadoutCache,
     applyFastTransientViewport,
     commitFinalViewport,
-    setGestureCompositorHints,
     setIsPanning,
     startSinglePanRef,
   } = params;
@@ -586,7 +585,6 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
     cancelFrame();
     cancelScrollChildFrame();
     wheelZoom.detach();
-    setGestureCompositorHints(false);
     el.removeEventListener("pointerdown", onCapturePointerDown, { capture: true });
     el.removeEventListener("touchend", onTouchEndSafety);
     el.removeEventListener("touchcancel", onTouchEndSafety);

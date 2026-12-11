@@ -81,7 +81,6 @@ export interface SheetGestureMachineParams {
   primeReadoutCache: () => void;
   applyFastTransientViewport: (next: CanvasViewport) => void;
   commitFinalViewport: (finalVp: CanvasViewport) => void;
-  setGestureCompositorHints: (active: boolean) => void;
   setIsPanning: (value: boolean) => void;
   startSinglePanRef: React.RefObject<(e: React.PointerEvent<HTMLDivElement>) => void>;
 }

@@ -24,6 +24,8 @@ Average FPS alone is insufficient. Review dropped/partially presented frames, fr
 The Free Canvas camera path is optimized as a DOM/compositor scene, not treated as a generic GPU scene:
 
 - Pan/zoom keeps the existing `translate3d(...)` / `scale(...)` world-plane path. A world-space spatial grid narrows viewport culling to intersecting cells; container dimensions are cached by `ResizeObserver`, and the culling observer ignores nested segment-card mutations.
+- The camera transform still updates at display cadence, but viewport culling is gated by a 64 CSS-pixel screen-space movement threshold (bounded for compact viewports). The 0.65-viewport overscan absorbs the small delay; geometry/active-state mutations and resizes still rebuild immediately. This avoids repeating spatial queries and DOM visibility diffs for every animation frame.
+- Do not toggle `will-change` on the full text-bearing world plane at gesture start/end. Keep its transform path stable and retain the transform hint only on the small dot-grid layer, preventing large-layer promotion/demotion work at the motion boundaries.
 - During node/group drag, stable SVG edges subscribe only to their two endpoint IDs. Unrelated edges are not reconciled on every transient geometry frame.
 - Active wire particles stay in the OffscreenCanvas worker. Geometry messages are latest-only (one in flight), transferred buffers are recycled, Rust/WASM memory and JS scratch arrays are reused, and unchanged particle tracks/bounds are retained.
 - Each particle is interpolated once per phase; the same coordinates feed the glow and core passes. Canvas CSS geometry is updated only when the values actually change.

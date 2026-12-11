@@ -83,30 +83,12 @@ export function useSheetViewportGestures({
     );
   }, []);
 
-  const setGestureCompositorHints = React.useCallback(
-    (active: boolean) => {
-      const plane = worldPlaneRef.current;
-      const grid = gridLayerRef.current;
-      const nextHint = active ? "transform" : "";
-
-      if (plane && plane.style.willChange !== nextHint) {
-        plane.style.willChange = nextHint;
-      }
-
-      if (grid && grid.style.willChange !== nextHint) {
-        grid.style.willChange = nextHint;
-      }
-    },
-    [gridLayerRef, worldPlaneRef],
-  );
-
   const applyFastTransientViewport = React.useCallback(
     (next: CanvasViewport) => {
       viewportRef.current = next;
       const plane = worldPlaneRef.current;
 
       if (plane) {
-        setGestureCompositorHints(true);
         applyViewportToDom(
           containerRef.current,
           plane,
@@ -119,7 +101,7 @@ export function useSheetViewportGestures({
         setViewportTransientRef.current(next);
       }
     },
-    [containerRef, gridLayerRef, setGestureCompositorHints, viewportRef, worldPlaneRef],
+    [containerRef, gridLayerRef, viewportRef, worldPlaneRef],
   );
 
   const commitFinalViewport = React.useCallback(
@@ -131,7 +113,6 @@ export function useSheetViewportGestures({
       };
 
       viewportRef.current = normalized;
-      setGestureCompositorHints(false);
 
       if (worldPlaneRef.current) {
         applyViewportToDom(
@@ -147,7 +128,7 @@ export function useSheetViewportGestures({
       setViewportRef.current(normalized);
       onPanEndRef.current?.(normalized);
     },
-    [containerRef, gridLayerRef, setGestureCompositorHints, viewportRef, worldPlaneRef],
+    [containerRef, gridLayerRef, viewportRef, worldPlaneRef],
   );
 
   const syncViewportToDom = React.useCallback(
@@ -284,7 +265,6 @@ export function useSheetViewportGestures({
       primeReadoutCache,
       applyFastTransientViewport,
       commitFinalViewport,
-      setGestureCompositorHints,
       setIsPanning,
       startSinglePanRef,
     });
@@ -294,7 +274,6 @@ export function useSheetViewportGestures({
     containerRef,
     isAttached,
     primeReadoutCache,
-    setGestureCompositorHints,
     viewportRef,
   ]);
 
@@ -321,6 +300,7 @@ export function useSheetViewportGestures({
       backgroundSize: grid.backgroundSize,
       transform: grid.transform,
       backfaceVisibility: "hidden",
+      willChange: "transform",
     };
   }, []);
 

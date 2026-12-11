@@ -134,7 +134,7 @@ export default function CanvasWorkspace({
         isPanning ? "cursor-grabbing" : "cursor-default"
       }`}
     >
-      {/* Transform-based dot grid layer; compositor promotion is scoped to active gestures */}
+      {/* Small transform-based dot grid keeps a stable compositor hint; the text-bearing world plane does not */}
       <div
         ref={gridLayerRef}
         aria-hidden="true"
