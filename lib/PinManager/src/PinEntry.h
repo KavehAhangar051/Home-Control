@@ -75,6 +75,24 @@ struct PinInputState {
   uint16_t inputEventValidMask;
   uint8_t passiveQuickValidMask;
   RuleAction pendingHoldAction;
+  uniuno::TimerHandle holdRepeatTimer;
+  uint32_t holdRepeatNextDueMs[MAX_RULE_ACTIONS_PER_SIDE];
+  uint16_t holdRepeatActiveMask;
+  bool holdRepeatActive : 1;
+  bool holdRepeatPolarity : 1;
+
+  void cancelHoldRepeat() {
+    if (holdRepeatTimer.isActive()) {
+      holdRepeatTimer.cancel();
+    }
+    holdRepeatTimer = uniuno::TimerHandle();
+    holdRepeatActiveMask = 0;
+    holdRepeatActive = false;
+    holdRepeatPolarity = false;
+    for (uint8_t i = 0; i < MAX_RULE_ACTIONS_PER_SIDE; ++i) {
+      holdRepeatNextDueMs[i] = 0;
+    }
+  }
 
   void reset() {
     inputEventValidMask = 0;
@@ -87,9 +105,11 @@ struct PinInputState {
       }
     }
     pendingHoldAction.reset();
+    cancelHoldRepeat();
   }
 
-  PinInputState() { reset(); }
+  PinInputState() : holdRepeatActiveMask(0), holdRepeatActive(false), holdRepeatPolarity(false) { reset(); }
+  ~PinInputState() { cancelHoldRepeat(); }
 };
 
 /**

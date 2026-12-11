@@ -384,6 +384,23 @@ public:
     return (entry && entry->active) ? entry->hasInputEventWithin(polarity, holdTime, windowSec, nowMs) : false;
   }
 
+  HOT_PATH FORCE_INLINE PinInputState* ensureInputStateByPin(int pin) {
+    PinEntry* entry = _registry.getEntryByPin(pin);
+    return (entry && entry->active) ? entry->ensureInputState() : nullptr;
+  }
+
+  HOT_PATH FORCE_INLINE PinInputState* getInputStateByPin(int pin) {
+    PinEntry* entry = _registry.getEntryByPin(pin);
+    return (entry && entry->active) ? entry->inputState : nullptr;
+  }
+
+  HOT_PATH FORCE_INLINE void cancelHoldRepeatByPin(int pin) {
+    PinEntry* entry = _registry.getEntryByPin(pin);
+    if (entry != nullptr && entry->inputState != nullptr) {
+      entry->inputState->cancelHoldRepeat();
+    }
+  }
+
   HOT_PATH FORCE_INLINE void recordPassiveQuickInput(int pin, bool newState, unsigned long releaseDurationSec,
                                                      uint32_t nowMs) {
     PinEntry* entry = _registry.getEntryByPin(pin);

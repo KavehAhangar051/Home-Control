@@ -266,7 +266,7 @@ bool copyActionFromStorage(const StoredRuleAction& source, RuleAction& target) {
   if (!validTargetValue) return false;
 
   target.reset();
-  target.requiredHoldTime = source.requiredHoldTime;
+  target.requiredHoldTime = static_cast<int16_t>(source.requiredHoldTime);
   target.targetPin = source.targetPin;
   target.actionState = source.actionState != 0;
   target.actionType = static_cast<RuleActionType>(actionType);

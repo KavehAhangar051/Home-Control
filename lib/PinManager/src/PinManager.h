@@ -244,6 +244,14 @@ public:
     return _stateManager.hasInputEventWithin(pin, polarity, holdTime, windowSec, nowMs);
   }
 
+  HOT_PATH FORCE_INLINE PinInputState* ensureInputStateByPin(int pin) {
+    return _stateManager.ensureInputStateByPin(pin);
+  }
+
+  HOT_PATH FORCE_INLINE PinInputState* getInputStateByPin(int pin) { return _stateManager.getInputStateByPin(pin); }
+
+  HOT_PATH FORCE_INLINE void cancelHoldRepeatByPin(int pin) { _stateManager.cancelHoldRepeatByPin(pin); }
+
   HOT_PATH FORCE_INLINE void recordPassiveQuickInput(int pin, bool newState, unsigned long releaseDurationSec,
                                                      uint32_t nowMs) {
     _stateManager.recordPassiveQuickInput(pin, newState, releaseDurationSec, nowMs);

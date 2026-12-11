@@ -83,10 +83,15 @@ bool PinManager::addSegment(const char* id, SegmentType type, int pin, int autoO
   entry->type = type;
   entry->pinNumber = static_cast<int8_t>(pin);
   entry->autoOffDelay = static_cast<uint16_t>(autoOffDelay < 0 ? 0 : autoOffDelay);
+  entry->autoOffTimer.cancel();
   entry->autoOffTimer = uniuno::TimerHandle();
+  entry->cloudSyncTimer.cancel();
   entry->cloudSyncTimer = uniuno::TimerHandle();
+  entry->ruleActionTimer.cancel();
   entry->ruleActionTimer = uniuno::TimerHandle();
+  entry->holdTimer.cancel();
   entry->holdTimer = uniuno::TimerHandle();
+  entry->doubleClickTimer.cancel();
   entry->doubleClickTimer = uniuno::TimerHandle();
   entry->pendingRuleActionState = false;
   entry->pendingRuleActionAnalogValue = RULE_ANALOG_VALUE_UNSET;
@@ -274,10 +279,15 @@ bool PinManager::addVirtualSegment(const char* id, SegmentType type, int virtual
   entry->type = type;
   entry->pinNumber = static_cast<int8_t>(virtualPin);
   entry->autoOffDelay = static_cast<uint16_t>(autoOffDelay < 0 ? 0 : autoOffDelay);
+  entry->autoOffTimer.cancel();
   entry->autoOffTimer = uniuno::TimerHandle();
+  entry->cloudSyncTimer.cancel();
   entry->cloudSyncTimer = uniuno::TimerHandle();
+  entry->ruleActionTimer.cancel();
   entry->ruleActionTimer = uniuno::TimerHandle();
+  entry->holdTimer.cancel();
   entry->holdTimer = uniuno::TimerHandle();
+  entry->doubleClickTimer.cancel();
   entry->doubleClickTimer = uniuno::TimerHandle();
   entry->pendingRuleActionState = false;
   entry->pendingRuleActionAnalogValue = RULE_ANALOG_VALUE_UNSET;
@@ -395,10 +405,15 @@ bool PinManager::addModuleChannelSegment(const char* id, SegmentType type, int v
   entry->type = SegmentType::Output;
   entry->pinNumber = static_cast<int8_t>(virtualPin);
   entry->autoOffDelay = static_cast<uint16_t>(autoOffDelay < 0 ? 0 : autoOffDelay);
+  entry->autoOffTimer.cancel();
   entry->autoOffTimer = uniuno::TimerHandle();
+  entry->cloudSyncTimer.cancel();
   entry->cloudSyncTimer = uniuno::TimerHandle();
+  entry->ruleActionTimer.cancel();
   entry->ruleActionTimer = uniuno::TimerHandle();
+  entry->holdTimer.cancel();
   entry->holdTimer = uniuno::TimerHandle();
+  entry->doubleClickTimer.cancel();
   entry->doubleClickTimer = uniuno::TimerHandle();
   entry->pendingRuleActionState = false;
   entry->pendingRuleActionAnalogValue = RULE_ANALOG_VALUE_UNSET;
@@ -512,10 +527,15 @@ bool PinManager::removeSegmentByIndex(int idx) {
   entry->type = SegmentType::Output;
   entry->segmentId[0] = '\0';
   entry->autoOffDelay = 0;
+  entry->autoOffTimer.cancel();
   entry->autoOffTimer = uniuno::TimerHandle();
+  entry->cloudSyncTimer.cancel();
   entry->cloudSyncTimer = uniuno::TimerHandle();
+  entry->ruleActionTimer.cancel();
   entry->ruleActionTimer = uniuno::TimerHandle();
+  entry->holdTimer.cancel();
   entry->holdTimer = uniuno::TimerHandle();
+  entry->doubleClickTimer.cancel();
   entry->doubleClickTimer = uniuno::TimerHandle();
   entry->lastInputState = false;
   entry->pendingRuleActionState = false;
@@ -697,8 +717,11 @@ bool PinManager::updateSegmentRule(const char* id, const RuleConfig& rule) {
   if (idx < 0) return false;
   PinEntry* entry = _registry.getEntryByIndex(idx);
   if (!entry || (entry->type != SegmentType::Input && entry->type != SegmentType::AnalogInput)) return false;
+  entry->holdTimer.cancel();
+  entry->holdTimer = uniuno::TimerHandle();
   entry->doubleClickTimer.cancel();
   entry->doubleClickTimer = uniuno::TimerHandle();
+  if (entry->inputState != nullptr) entry->inputState->cancelHoldRepeat();
   entry->clickCount = 0;
   entry->analogRangeActiveMask = 0;
   entry->setRule(rule);
@@ -710,8 +733,11 @@ bool PinManager::updateSegmentRuleByPin(int pin, const RuleConfig& rule) {
   if (!entry || !entry->active || (entry->type != SegmentType::Input && entry->type != SegmentType::AnalogInput)) {
     return false;
   }
+  entry->holdTimer.cancel();
+  entry->holdTimer = uniuno::TimerHandle();
   entry->doubleClickTimer.cancel();
   entry->doubleClickTimer = uniuno::TimerHandle();
+  if (entry->inputState != nullptr) entry->inputState->cancelHoldRepeat();
   entry->clickCount = 0;
   entry->analogRangeActiveMask = 0;
   entry->setRule(rule);

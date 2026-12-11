@@ -51,6 +51,9 @@ static constexpr uint8_t MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS =
     uniuno::binary_protocol::MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS;
 static constexpr uint8_t MAX_RULE_CONDITIONS_PER_ACTION = uniuno::binary_protocol::MAX_RULE_CONDITIONS_PER_ACTION;
 static constexpr uint16_t MAX_RULE_EVENT_WINDOW_SEC = uniuno::binary_protocol::MAX_RULE_EVENT_WINDOW_SEC;
+static constexpr uint16_t MIN_HOLD_REPEAT_INTERVAL_MS = uniuno::binary_protocol::MIN_HOLD_REPEAT_INTERVAL_MS;
+static constexpr uint16_t MAX_HOLD_REPEAT_INTERVAL_MS = uniuno::binary_protocol::MAX_HOLD_REPEAT_INTERVAL_MS;
+static constexpr uint16_t DEFAULT_HOLD_REPEAT_INTERVAL_MS = uniuno::binary_protocol::DEFAULT_HOLD_REPEAT_INTERVAL_MS;
 
 constexpr bool isLocalGpioPin(int pin) {
   return pin >= LOCAL_GPIO_MIN && pin <= LOCAL_GPIO_MAX;
@@ -205,8 +208,18 @@ struct AuxNodeConfig {
   AuxNodeConfig() { reset(); }
 };
 
+inline bool isHoldRepeatTrigger(int32_t holdTime) {
+  return holdTime <= -static_cast<int32_t>(MIN_HOLD_REPEAT_INTERVAL_MS) &&
+         holdTime >= -static_cast<int32_t>(MAX_HOLD_REPEAT_INTERVAL_MS);
+}
+
+inline uint16_t getHoldRepeatIntervalMs(int32_t holdTime) {
+  return isHoldRepeatTrigger(holdTime) ? static_cast<uint16_t>(-holdTime) : 0U;
+}
+
 inline bool isValidDigitalHoldTime(int32_t holdTime) {
-  return holdTime == RULE_TRIGGER_DOUBLE_CLICK || holdTime == 0 || holdTime == 3 || holdTime == 5 || holdTime == 10;
+  return holdTime == RULE_TRIGGER_DOUBLE_CLICK || holdTime == 0 || holdTime == 3 || holdTime == 5 || holdTime == 10 ||
+         isHoldRepeatTrigger(holdTime);
 }
 
 enum RuleActionType : uint8_t { ACTION_IMMEDIATE = 0, ACTION_AFTER_DELAY = 1, ACTION_FOR_DURATION = 2 };
@@ -350,7 +363,7 @@ inline bool isValidRuleCondition(const RuleCondition& cond) {
 
 struct RuleAction {
   int16_t targetValue;     // SET/POWER: -1 or 0..4095 duty; STEP: signed delta in selected stepUnit
-  int8_t requiredHoldTime; // -1 = double_click, 0 = single/immediate, 3/5/10 = hold seconds
+  int16_t requiredHoldTime; // -1 = double_click, 0 = single, 3/5/10 = hold sec, <= -100 = -intervalMs repeat
   int8_t targetPin;
   uint8_t delay;
   RuleActionType actionType;

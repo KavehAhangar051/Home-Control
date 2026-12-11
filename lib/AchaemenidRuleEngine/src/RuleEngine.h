@@ -37,6 +37,9 @@ public:
 
 private:
   void executeAction(const RuleAction& act, int sourcePin);
+  void cancelActiveHoldTimers(int sourcePin);
+  void armHoldRepeatScheduler(int sourcePin, bool polarity, const RuleAction* startActions, int startCount);
+  void handleHoldRepeatTick(int sourcePin, bool expectedPolarity);
 
   RuleContext _ctx;
 };
