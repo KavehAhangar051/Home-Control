@@ -56,3 +56,6 @@ Before any task, read this file first. If working in the parent repository, also
 - Do not edit both parent and child copies independently. Commit one authoritative change, wait for subtree synchronization, and verify the same content exists in both repositories.
 - Run relevant PlatformIO tests/builds, format, lint, and typecheck. If a check cannot run, state that explicitly.
 - Group related work into meaningful Conventional Commits. Report changed modules, synchronization result, validation results, and any required Dashboard/Native release action.
+
+## راهنمای ابزارهای Si Agent Coder
+برای استفاده ابزارمحور از Graphify، Context7، CodSpeed، Exa و Agentic Atlas، راهنمای [docs/SI-AGENT-CODER-TOOLS.md](docs/SI-AGENT-CODER-TOOLS.md) را بخوان. این راهنما مکمل قواعد Firmware همین فایل است.
