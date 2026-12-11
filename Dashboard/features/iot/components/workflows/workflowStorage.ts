@@ -1,4 +1,5 @@
 import { scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
+import { readKvSync } from "@/lib/localDb/indexedKv";
 import type {
   WorkflowDefinition,
   WorkflowNode,
@@ -65,7 +66,7 @@ export function readStoredWorkflowState(): WorkflowStudioState {
   }
 
   try {
-    const raw = globalThis.window.localStorage.getItem(WORKFLOWS_STORAGE_KEY);
+    const raw = readKvSync(WORKFLOWS_STORAGE_KEY);
 
     if (!raw) return { workflows: [], activeWorkflowId: null };
 

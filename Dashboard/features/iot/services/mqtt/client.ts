@@ -1,7 +1,8 @@
 import type { MqttClient } from "mqtt";
 import type { MqttConfig } from "@/features/iot/hooks/store/types";
-import { getIoTStoreSnapshot } from "../storeBridge";
 import { debugLog } from "@/lib/debug";
+import { resolveKvStorage } from "@/lib/localDb/indexedKv";
+import { getIoTStoreSnapshot } from "../storeBridge";
 
 let client: MqttClient | null = null;
 
@@ -45,7 +46,7 @@ export const getMqttSettings = (deps: MqttSettingsDeps = {}): MqttResolvedSettin
       deps.storage !== undefined
         ? deps.storage
         : typeof window !== "undefined"
-          ? window.localStorage
+          ? resolveKvStorage()
           : null;
 
     if (storage) {

@@ -1,8 +1,9 @@
 /**
- * Lightweight browser idle scheduling & coalesced localStorage persistence helpers.
- * Moves non-urgent JSON serialization and synchronous Web Storage writes off interactive
+ * Lightweight browser idle scheduling & coalesced IndexedDB + OPFS persistence helpers.
+ * Moves non-urgent JSON serialization and durable async storage writes off interactive
  * 60 FPS animation/gesture frames while guaranteeing flush on page hide / tab close.
  */
+import { writeKvSync } from "@/lib/localDb/indexedKv";
 
 type IdleHandle =
   | { kind: "idle"; id: number }
@@ -110,7 +111,16 @@ function writeStorageKeyNow(
   if (typeof window === "undefined") return;
 
   try {
-    window.localStorage.setItem(key, serialize());
+    const serialized = serialize();
+    void writeKvSync(key, serialized)
+      .then((persisted) => {
+        if (!persisted) {
+          onError?.(new Error(`Failed to persist key "${key}" to IndexedDB/OPFS.`));
+        }
+      })
+      .catch((error) => {
+        onError?.(error);
+      });
   } catch (error) {
     onError?.(error);
   }

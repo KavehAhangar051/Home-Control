@@ -30,6 +30,7 @@ import {
 } from "@/lib/authSessionBridge";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import { isJsonObject, type JsonValue } from "@/lib/json";
+import { removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
 import {
   applyBackupPreferencesToLiveStore,
   parseBackupConnection,
@@ -178,11 +179,7 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
   useIoTStore.getState().applyEspConfig(bundle.espConfig);
 
   if (FEATURE_FLAGS.configLocalCache && globalThis.window !== undefined) {
-    try {
-      globalThis.window.localStorage.setItem("cached_esp_config", JSON.stringify(bundle.espConfig));
-    } catch {
-      // Ignore restricted iframe storage errors
-    }
+    void writeKvSync("cached_esp_config", JSON.stringify(bundle.espConfig));
   }
 
   let layoutsCount = usePreferencesStore.getState().savedTrellisLayouts.length;
@@ -205,21 +202,18 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
         ? (await import("@/features/iot/components/trellis/trellisLayout")).sanitizeTrellisDocument
         : null;
 
-      for (const preset of presets) window.localStorage.removeItem(getTrellisStorageKey(preset));
+      for (const preset of presets) void removeKv(getTrellisStorageKey(preset));
 
       for (const preset of presets) {
         const document = bundle.trellisWorkspace.documents[preset];
 
         if (document) {
           const sanitized = sanitizeTrellisDocument ? sanitizeTrellisDocument(document) : document;
-          window.localStorage.setItem(getTrellisStorageKey(preset), JSON.stringify(sanitized));
+          void writeKvSync(getTrellisStorageKey(preset), JSON.stringify(sanitized));
         }
       }
 
-      window.localStorage.setItem(
-        getTrellisPresetStorageKey(),
-        bundle.trellisWorkspace.activePreset,
-      );
+      void writeKvSync(getTrellisPresetStorageKey(), bundle.trellisWorkspace.activePreset);
     } catch {
       throw new Error("بازیابی چیدمان فضای آزاد در حافظه محلی مرورگر انجام نشد.");
     }

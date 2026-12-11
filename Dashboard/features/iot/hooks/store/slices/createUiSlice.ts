@@ -1,5 +1,6 @@
 import type { StateCreator } from "zustand";
 import { scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
+import { readKvSync, writeKvSync } from "@/lib/localDb/indexedKv";
 import type { IoTStoreState, UiSlice, WorkspaceDisplayMode } from "../types";
 
 export const DISPLAY_MODE_STORAGE_KEY = "workspace_display_mode";
@@ -8,7 +9,7 @@ export function readSavedDisplayMode(): WorkspaceDisplayMode {
   if (typeof window === "undefined") return "grid";
 
   try {
-    const saved = window.localStorage.getItem(DISPLAY_MODE_STORAGE_KEY);
+    const saved = readKvSync(DISPLAY_MODE_STORAGE_KEY);
 
     if (saved === "trellis" || saved === "grid" || saved === "canvas" || saved === "spatial") {
       return saved;
@@ -79,7 +80,7 @@ export const createUiSlice: StateCreator<IoTStoreState, [], [], UiSlice> = (set)
       const host = ip.trim();
 
       if (host && host !== "0.0.0.0") {
-        window.localStorage.setItem("home-control:local-ws-host", host);
+        void writeKvSync("home-control:local-ws-host", host);
       }
     } catch {
       // Local host persistence is optional; connection discovery still has mDNS/AP fallbacks.

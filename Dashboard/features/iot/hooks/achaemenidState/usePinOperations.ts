@@ -20,6 +20,7 @@ import {
   getActiveAuthUserSnapshot,
   reportAuthAuditEvent,
 } from "@/lib/authSessionBridge";
+import { readKvSync } from "@/lib/localDb/indexedKv";
 
 type AudioModule = typeof import("@/lib/audio");
 
@@ -741,7 +742,7 @@ export function usePinOperations() {
     let hasStoredBroker = false;
 
     try {
-      hasStoredBroker = Boolean(window.localStorage.getItem("mqtt_broker_url"));
+      hasStoredBroker = Boolean(readKvSync("mqtt_broker_url"));
     } catch {
       hasStoredBroker = false;
     }

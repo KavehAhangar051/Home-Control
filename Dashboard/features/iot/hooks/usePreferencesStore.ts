@@ -4,19 +4,20 @@ import type { LayoutDocument } from "@danfessler/trellis-react";
 import { create } from "zustand";
 import { createJSONStorage, devtools, persist, subscribeWithSelector } from "zustand/middleware";
 import {
+  type DashboardThemeOverrides,
+  type DashboardThemePresetId,
+  DEFAULT_THEME_PRESET_ID,
+  resolveDashboardThemePresetId,
+} from "@/components/motion/theme-presets";
+import {
   DEFAULT_THEME_VARIANT,
   THEME_VARIANTS,
   type ThemeVariant,
 } from "@/components/motion/theme-toggle-config";
-import {
-  DEFAULT_THEME_PRESET_ID,
-  resolveDashboardThemePresetId,
-  type DashboardThemeOverrides,
-  type DashboardThemePresetId,
-} from "@/components/motion/theme-presets";
 import type { TrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
 import { cancelIdleStorageWrite, scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
 import { type DashboardFontId, DEFAULT_DASHBOARD_FONT } from "@/lib/fonts";
+import { readKvSync, removeKv } from "@/lib/localDb/indexedKv";
 import {
   isNotificationDisplayMode,
   type NotificationDisplayMode,
@@ -26,14 +27,14 @@ import {
   resolveSliderStyle,
   type SliderStylePreference,
 } from "@/lib/sliderStyles";
-import { readSavedDisplayMode } from "./store/slices/createUiSlice";
-import type { WorkspaceDisplayMode } from "./store/types";
 import type {
   DailyIconAssignment,
   DailyIconDay,
   DailyIconKind,
   DailyIconProfileAssignments,
 } from "./store/dailyIcons";
+import { readSavedDisplayMode } from "./store/slices/createUiSlice";
+import type { WorkspaceDisplayMode } from "./store/types";
 
 export type UserProfileGender = "" | "female" | "male" | "non-binary" | "prefer-not-to-say";
 
@@ -195,7 +196,7 @@ const idlePreferenceStorage = {
 
     if (pending !== undefined) return pending;
 
-    return typeof window !== "undefined" ? window.localStorage.getItem(name) : null;
+    return typeof window !== "undefined" ? readKvSync(name) : null;
   },
   setItem: (name: string, value: string) => {
     if (typeof window === "undefined") return;
@@ -212,7 +213,7 @@ const idlePreferenceStorage = {
     cancelIdleStorageWrite(name);
 
     if (typeof window !== "undefined") {
-      window.localStorage.removeItem(name);
+      void removeKv(name);
     }
   },
 };

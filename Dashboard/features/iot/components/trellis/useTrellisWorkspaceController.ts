@@ -5,6 +5,7 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { isSegmentInGroup } from "@/features/iot/utils/hwModuleUtils";
 import { triggerHaptic } from "@/lib/haptics";
+import { readKvSync, removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
 import {
   buildGroupDockDocument,
   buildSegmentFractalDocument,
@@ -44,22 +45,14 @@ const subscribePreset = () => () => {};
 const getServerPreset = (): TrellisLayoutPreset => "groups";
 
 function persistTrellisPreset(preset: TrellisLayoutPreset): void {
-  try {
-    window.localStorage.setItem(getTrellisPresetStorageKey(), preset);
-  } catch {
-    // Ignore storage failures in restricted contexts.
-  }
+  void writeKvSync(getTrellisPresetStorageKey(), preset);
 }
 
 function getStoredPreset(): TrellisLayoutPreset {
-  try {
-    const saved = window.localStorage.getItem(getTrellisPresetStorageKey());
+  const saved = readKvSync(getTrellisPresetStorageKey());
 
-    if (isTrellisLayoutPreset(saved)) {
-      return saved;
-    }
-  } catch {
-    // Ignore storage read failures in restricted contexts
+  if (isTrellisLayoutPreset(saved)) {
+    return saved;
   }
 
   return "groups";
@@ -209,6 +202,7 @@ function frameWorkspaceByGroupFilter(
   for (const seg of segments) {
     if (isSegmentInGroup(seg, selectedGroupFilter)) {
       const primaryGroup = seg.group || "Test";
+
       const segView =
         ws.view(segmentViewId(seg.id)) ??
         (primaryGroup !== selectedGroupFilter
@@ -271,10 +265,24 @@ export function useTrellisWorkspaceController({
     persistTrellisPreset(nextPreset);
   }, []);
 
-  const defaultLayout = React.useMemo(
-    () => buildTrellisPresetDocument(preset, groupsOrder, segments),
-    [preset, groupsOrder, segments],
-  );
+  const defaultLayout = React.useMemo(() => {
+    try {
+      const savedRaw = readKvSync(getTrellisStorageKey(preset));
+
+      if (savedRaw) {
+        // SAFETY: Stored Trellis layout document JSON sanitized via sanitizeTrellisDocument before mounting.
+        const parsed = JSON.parse(savedRaw) as LayoutDocument;
+
+        if (parsed instanceof Object && !Array.isArray(parsed)) {
+          return sanitizeTrellisDocument(parsed);
+        }
+      }
+    } catch {
+      // Fall back to generated preset layout when saved JSON is missing or malformed.
+    }
+
+    return buildTrellisPresetDocument(preset, groupsOrder, segments);
+  }, [preset, groupsOrder, segments]);
 
   React.useEffect(() => {
     const ws = wsRef.current;
@@ -305,7 +313,7 @@ export function useTrellisWorkspaceController({
 
     const persistDocument = (document: LayoutDocument) => {
       try {
-        window.localStorage.setItem(
+        void writeKvSync(
           getTrellisStorageKey(preset),
           JSON.stringify(sanitizeTrellisDocument(document)),
         );
@@ -335,11 +343,7 @@ export function useTrellisWorkspaceController({
     triggerHaptic("tap");
     setActiveSavedLayoutId(null);
 
-    try {
-      window.localStorage.removeItem(getTrellisStorageKey(preset));
-    } catch {
-      // Ignore storage remove failures
-    }
+    void removeKv(getTrellisStorageKey(preset));
 
     const freshDoc = buildTrellisPresetDocument(preset, groupsOrder, segments);
     ws.setDocument(freshDoc, { animate: true });

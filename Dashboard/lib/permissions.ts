@@ -1,26 +1,27 @@
 "use client";
 
-import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { usePreferencesStore } from "@/features/iot";
+import { audioContextManager } from "@/lib/audio/context";
 import {
+  type AndroidPermissionStatus,
   checkAndroidPermissions,
   isAndroidNativeRuntime,
   openAndroidAppSettings,
   requestAndroidPermission,
   showAndroidNotification,
-  type AndroidPermissionStatus,
 } from "@/lib/capacitor/android-permissions";
 import {
   checkIosVoicePermissions,
+  type IosVoicePermissionStatus,
   isIosNativeRuntime,
   openIosAppSettings,
   requestIosVoicePermissions,
-  type IosVoicePermissionStatus,
 } from "@/lib/capacitor/ios-speech-recognition";
-import { audioContextManager } from "@/lib/audio/context";
 import { debugLog } from "@/lib/debug";
 import { isHapticsSupported, triggerHaptic } from "@/lib/haptics";
 import { isWakeLockSupported } from "@/lib/hooks/use-wake-lock";
 import { isJsonObject } from "@/lib/json";
+import { readKvSync, removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
 
 const DASHBOARD_CONSENT_COOKIE = "hc_permissions_consent_v1";
 const CONSENT_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
@@ -127,7 +128,7 @@ export function readDashboardConsent(): DashboardConsentRecord | null {
   }
 
   try {
-    const storedRaw = window.localStorage.getItem(DASHBOARD_CONSENT_COOKIE);
+    const storedRaw = readKvSync(DASHBOARD_CONSENT_COOKIE);
 
     if (!storedRaw) return null;
     const parsed: unknown = JSON.parse(storedRaw);
@@ -201,11 +202,11 @@ function writeDashboardConsent(record: DashboardConsentRecord): void {
     document.cookie = `${DASHBOARD_CONSENT_COOKIE}=${encoded}; Path=/; Max-Age=${CONSENT_MAX_AGE_SECONDS}; SameSite=Lax${secureFlag}`;
   }
 
-  try {
-    window.localStorage.setItem(DASHBOARD_CONSENT_COOKIE, serialized);
-  } catch (error) {
-    debugLog.warn("Permissions", "Could not mirror consent record in localStorage.", error);
-  }
+  void writeKvSync(DASHBOARD_CONSENT_COOKIE, serialized).then((persisted) => {
+    if (!persisted) {
+      debugLog.warn("Permissions", "Could not mirror consent record in IndexedDB/OPFS.");
+    }
+  });
 }
 
 export function clearDashboardConsent(): void {
@@ -223,11 +224,7 @@ export function clearDashboardConsent(): void {
     document.cookie = `${DASHBOARD_CONSENT_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secureFlag}`;
   }
 
-  try {
-    window.localStorage.removeItem(DASHBOARD_CONSENT_COOKIE);
-  } catch (error) {
-    debugLog.warn("Permissions", "Could not clear consent record from localStorage.", error);
-  }
+  void removeKv(DASHBOARD_CONSENT_COOKIE);
 }
 
 async function probeStoragePermission(): Promise<DashboardPermissionSnapshot> {

@@ -25,6 +25,12 @@ import { cancelIdleStorageWrite } from "@/lib/asyncScheduler";
 import { getActiveAuthUserSnapshot } from "@/lib/authSessionBridge";
 import { debugLog } from "@/lib/debug";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
+import {
+  hydrateLocalStorageVault,
+  readKvSync,
+  removeKv,
+  writeKvSync,
+} from "@/lib/localDb/indexedKv";
 import { useBridgeAuthUser } from "../useBridgeAuthUser";
 
 import {
@@ -179,12 +185,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
     if (globalThis.window === undefined) return;
 
     cancelIdleStorageWrite("cached_esp_config");
-
-    try {
-      localStorage.removeItem("cached_esp_config");
-    } catch (error) {
-      debugLog.warn("ConfigSync", "Could not clear the configuration cache.", error);
-    }
+    void removeKv("cached_esp_config");
   }, []);
 
   const readLocalCache = useCallback((): EspConfig | null => {
@@ -193,7 +194,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
     if (!getActiveAuthUserSnapshot()) return null;
 
     try {
-      const cached = localStorage.getItem("cached_esp_config");
+      const cached = readKvSync("cached_esp_config");
 
       if (!cached) return null;
 
@@ -283,6 +284,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
   const initCloudflareSync = useCallback(
     async (options?: CloudflareInitSyncOptions) => {
       bypassedRef.current = false;
+      await hydrateLocalStorageVault();
 
       return executeCloudflareInitSync(
         {
@@ -298,9 +300,8 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
             cancelIdleStorageWrite("cached_esp_config");
 
             try {
-              // setItem replaces the existing value atomically; do not remove the last
-              // known-good snapshot before the new serialized config is ready.
-              localStorage.setItem("cached_esp_config", JSON.stringify(cfConfig));
+              // writeKvSync updates the in-memory mirror atomically and persists asynchronously to IndexedDB + OPFS.
+              void writeKvSync("cached_esp_config", JSON.stringify(cfConfig));
 
               return true;
             } catch (error) {

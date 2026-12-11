@@ -17,8 +17,9 @@ import {
 } from "@/lib/capacitor/local-network-discovery";
 import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 import { debugLog } from "@/lib/debug";
-import { computeFullJitterDelayMs } from "@/lib/resilience";
 import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@/lib/json";
+import { resolveKvStorage } from "@/lib/localDb/indexedKv";
+import { computeFullJitterDelayMs } from "@/lib/resilience";
 
 const LOCAL_WS_RECONNECT_BASE_MS = 1000;
 const LOCAL_WS_RECONNECT_MAX_MS = 30_000;
@@ -97,7 +98,7 @@ export function resolveLocalWebSocketCandidates(
 
   try {
     const activeStorage =
-      storage !== undefined ? storage : (globalThis.window?.localStorage ?? null);
+      storage !== undefined ? storage : globalThis.window ? resolveKvStorage() : null;
 
     rememberedHost = activeStorage?.getItem(LOCAL_WS_HOST_STORAGE_KEY) ?? null;
   } catch (error) {
@@ -530,7 +531,11 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
           try {
             const activeStorage =
-              deps.storage !== undefined ? deps.storage : (globalThis.window?.localStorage ?? null);
+              deps.storage !== undefined
+                ? deps.storage
+                : globalThis.window
+                  ? resolveKvStorage()
+                  : null;
 
             activeStorage?.setItem(LOCAL_WS_HOST_STORAGE_KEY, host);
           } catch (error) {

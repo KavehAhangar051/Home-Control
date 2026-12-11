@@ -2,7 +2,9 @@
 
 import { useEffect } from "react";
 import { debugLog } from "@/lib/debug";
-import { FrameBudgetTracker, type FrameBudgetSnapshot } from "@/lib/frameBudget";
+import { type FrameBudgetSnapshot, FrameBudgetTracker } from "@/lib/frameBudget";
+import { isJsonBoolean, isJsonNumber } from "@/lib/json";
+import { readKvSync } from "@/lib/localDb/indexedKv";
 import {
   endPerfumeMark,
   getPerfumeSnapshot,
@@ -13,7 +15,6 @@ import {
   startPerfumeMonitor,
 } from "@/lib/perfumeMonitor";
 import type { R3fProbeSnapshot } from "@/lib/r3fDiagnostics";
-import { isJsonBoolean, isJsonNumber } from "@/lib/json";
 import {
   getWebVitalsSnapshot,
   resetWebVitalsSnapshot,
@@ -288,7 +289,7 @@ function shouldAutoEnablePerfObservers(): boolean {
   try {
     if (window.location.search.includes("diagnostics=1")) return true;
 
-    if (window.localStorage.getItem(DIAGNOSTICS_STORAGE_KEY) === "1") return true;
+    if (readKvSync(DIAGNOSTICS_STORAGE_KEY) === "1") return true;
   } catch {
     // Ignore storage access failures in restricted environments.
   }

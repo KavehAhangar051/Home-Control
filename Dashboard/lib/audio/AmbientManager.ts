@@ -1,6 +1,7 @@
 import { scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
 import { debugLog } from "@/lib/debug";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
+import { readKvSync } from "@/lib/localDb/indexedKv";
 import { createTimeoutSignal } from "@/lib/resilience";
 import { audioContextManager } from "./context";
 import { getFallbackAudioUrl, getInstrumentalPlaylist, resolvePlaylistTrack } from "./playlist";
@@ -45,7 +46,7 @@ export interface AmbientManagerDeps {
 
 function tryRestoreCachedTrack(expectedSource: string): Track | null {
   try {
-    const saved = localStorage.getItem("music_cached_track");
+    const saved = readKvSync("music_cached_track");
 
     if (!saved) return null;
 

@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
+import { REFRESH_CLOUDFLARE_CONFIG_EVENT, useIoTStore } from "@/features/iot";
 import {
   type BridgeAuthUserSnapshot,
   registerAuthAuditReporter,
@@ -10,19 +11,7 @@ import {
   setActiveAuthUserSnapshot,
   setAuthBearerToken,
 } from "@/lib/authSessionBridge";
-import { REFRESH_CLOUDFLARE_CONFIG_EVENT, useIoTStore } from "@/features/iot";
-import type {
-  AuditLogEntry,
-  AuthActionResult,
-  AuthSession,
-  AuthStatusSnapshot,
-  AuthUser,
-  BootstrapOwnerInput,
-  CreateUserInput,
-  LoginInput,
-  UpdateOwnProfileInput,
-  UpdateUserInput,
-} from "../types";
+import { hydrateLocalStorageVault, removeKv } from "@/lib/localDb/indexedKv";
 import {
   bootstrapOwnerAccount,
   changeOwnAccountPassword,
@@ -39,6 +28,18 @@ import {
   updateOwnAccountProfile,
   updateUserAccount,
 } from "../services/authClient";
+import type {
+  AuditLogEntry,
+  AuthActionResult,
+  AuthSession,
+  AuthStatusSnapshot,
+  AuthUser,
+  BootstrapOwnerInput,
+  CreateUserInput,
+  LoginInput,
+  UpdateOwnProfileInput,
+  UpdateUserInput,
+} from "../types";
 
 export interface AuthStoreState {
   status: AuthStatusSnapshot | null;
@@ -110,11 +111,7 @@ function syncSessionToBridge(session: AuthSession | null): void {
 
 function clearProtectedWorkspaceRuntime(): void {
   if (typeof window !== "undefined") {
-    try {
-      window.localStorage.removeItem("cached_esp_config");
-    } catch {
-      // Ignore storage failures in restricted iframes.
-    }
+    void removeKv("cached_esp_config");
   }
 
   useIoTStore.setState({
@@ -167,6 +164,7 @@ export const useAuthStore = create<AuthStoreState>()(
 
     initializeAuthStatus: async () => {
       set({ isCheckingStatus: true, authError: null });
+      await hydrateLocalStorageVault();
       const result = await probeAuthStatus();
 
       if (!result.ok || !result.data) {

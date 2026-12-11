@@ -43,6 +43,7 @@ import {
 import type { SavedTrellisLayout } from "@/features/iot/hooks/usePreferencesStore";
 import type { JsonObject, JsonValue } from "@/lib/json";
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString } from "@/lib/json";
+import { readKvSync, writeKvSync } from "@/lib/localDb/indexedKv";
 import type { DashboardBackupBundle } from "./configBackup.types";
 
 function isLayoutDocument(value: unknown): value is JsonValue & SavedTrellisLayout["document"] {
@@ -66,11 +67,11 @@ export function readTrellisWorkspaceBackup(): DashboardBackupBundle["trellisWork
   const presets: TrellisLayoutPreset[] = ["groups", "segments", "wall-panel"];
 
   try {
-    const savedPreset = window.localStorage.getItem(getTrellisPresetStorageKey());
+    const savedPreset = readKvSync(getTrellisPresetStorageKey());
     const activePreset = isTrellisLayoutPreset(savedPreset) ? savedPreset : "groups";
 
     for (const preset of presets) {
-      const serialized = window.localStorage.getItem(getTrellisStorageKey(preset));
+      const serialized = readKvSync(getTrellisStorageKey(preset));
 
       if (!serialized) continue;
 
@@ -328,19 +329,15 @@ export function restoreCanvasWorkspace(
 
   for (const subMode of CANVAS_BACKUP_SUBMODES) clearStoredCanvasMode(subMode);
   writeStoredCanvasSettings("home", workspace.settings);
-  window.localStorage.setItem(
-    getCanvasSettingsStorageKey("home"),
-    JSON.stringify(workspace.settings),
-  );
+  void writeKvSync(getCanvasSettingsStorageKey("home"), JSON.stringify(workspace.settings));
 
   for (const subMode of CANVAS_BACKUP_SUBMODES) {
     const nodes = workspace.nodes[subMode];
     const viewport = workspace.viewports[subMode];
 
-    if (nodes) window.localStorage.setItem(getCanvasStorageKey(subMode), JSON.stringify(nodes));
+    if (nodes) void writeKvSync(getCanvasStorageKey(subMode), JSON.stringify(nodes));
 
-    if (viewport)
-      window.localStorage.setItem(getCanvasViewportStorageKey(subMode), JSON.stringify(viewport));
+    if (viewport) void writeKvSync(getCanvasViewportStorageKey(subMode), JSON.stringify(viewport));
   }
 }
 
@@ -351,14 +348,14 @@ export function restoreSpatialWorkspace(
 
   for (const subMode of SPATIAL_BACKUP_SUBMODES) clearStoredSpatialMode(subMode);
   writeStoredSpatialSettings(workspace.settings);
-  window.localStorage.setItem(getSpatialSettingsStorageKey(), JSON.stringify(workspace.settings));
+  void writeKvSync(getSpatialSettingsStorageKey(), JSON.stringify(workspace.settings));
 
   for (const subMode of SPATIAL_BACKUP_SUBMODES) {
     const layout = workspace.layouts[subMode];
     const camera = workspace.cameras[subMode];
 
     if (layout) {
-      window.localStorage.setItem(
+      void writeKvSync(
         getSpatialLayoutStorageKey(subMode),
         JSON.stringify({
           schemaVersion: SPATIAL_SCHEMA_VERSION,
@@ -368,7 +365,7 @@ export function restoreSpatialWorkspace(
     }
 
     if (camera) {
-      window.localStorage.setItem(
+      void writeKvSync(
         getSpatialCameraStorageKey(subMode),
         JSON.stringify({
           schemaVersion: SPATIAL_SCHEMA_VERSION,

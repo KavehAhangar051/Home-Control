@@ -3,7 +3,6 @@
 import { create, type StateCreator } from "zustand";
 import { devtools, subscribeWithSelector } from "zustand/middleware";
 import { registerIoTStoreBridge } from "@/features/iot/services/storeBridge";
-import { usePreferencesStore } from "./usePreferencesStore";
 import { createAestheticSlice } from "./store/slices/createAestheticSlice";
 import { createConfigSlice } from "./store/slices/createConfigSlice";
 import { createGroupsSlice } from "./store/slices/createGroupsSlice";
@@ -13,6 +12,7 @@ import { createSyncSlice } from "./store/slices/createSyncSlice";
 import { createSystemSlice } from "./store/slices/createSystemSlice";
 import { createUiSlice, readSavedDisplayMode } from "./store/slices/createUiSlice";
 import type { IoTStoreState } from "./store/types";
+import { usePreferencesStore } from "./usePreferencesStore";
 
 const createIoTStoreState: StateCreator<IoTStoreState, [], []> = (...a) => ({
   ...createSegmentsSlice(...a),
@@ -60,27 +60,59 @@ const selectPersonalDashboardPreferences = (state: IoTStoreState) => ({
   manualSaveMode: state.manualSaveMode,
 });
 
-const savedPreferences = usePreferencesStore.getState();
+let isApplyingPreferencesSnapshot = false;
 
-useIoTStore.setState({
-  groupsOrder: savedPreferences.groupsOrder,
-  segmentOrderByGroup: savedPreferences.segmentOrderByGroup,
-  groupConfigs: savedPreferences.groupConfigs,
-  groupsCols: savedPreferences.groupsCols,
-  workspaceDisplayMode: savedPreferences.workspaceDisplayMode ?? readSavedDisplayMode(),
-  isDark: savedPreferences.isDark,
-  accent3: savedPreferences.accent3,
-  accent4: savedPreferences.accent4,
-  darkBlackness: savedPreferences.darkBlackness,
-  lightWhiteness: savedPreferences.lightWhiteness,
-  animationsEnabled: savedPreferences.animationsEnabled,
-  headerTitle: savedPreferences.headerTitle,
-  selectedFont: savedPreferences.selectedFont,
-  isSidebarCollapsed: savedPreferences.isSidebarCollapsed,
-  manualSaveMode: savedPreferences.manualSaveMode,
+function applyPreferencesSnapshotToIoTStore(savedPreferences: {
+  groupsOrder: string[];
+  segmentOrderByGroup: Record<string, string[]>;
+  groupConfigs: Record<string, { maxCols: number; icon?: string }>;
+  groupsCols: number;
+  workspaceDisplayMode?: IoTStoreState["workspaceDisplayMode"];
+  isDark: boolean;
+  accent3: string;
+  accent4: string;
+  darkBlackness: number;
+  lightWhiteness: number;
+  animationsEnabled: boolean;
+  headerTitle: string;
+  selectedFont: IoTStoreState["selectedFont"];
+  isSidebarCollapsed: boolean;
+  manualSaveMode: boolean;
+}): void {
+  isApplyingPreferencesSnapshot = true;
+
+  try {
+    useIoTStore.setState({
+      groupsOrder: savedPreferences.groupsOrder,
+      segmentOrderByGroup: savedPreferences.segmentOrderByGroup,
+      groupConfigs: savedPreferences.groupConfigs,
+      groupsCols: savedPreferences.groupsCols,
+      workspaceDisplayMode: savedPreferences.workspaceDisplayMode ?? readSavedDisplayMode(),
+      isDark: savedPreferences.isDark,
+      accent3: savedPreferences.accent3,
+      accent4: savedPreferences.accent4,
+      darkBlackness: savedPreferences.darkBlackness,
+      lightWhiteness: savedPreferences.lightWhiteness,
+      animationsEnabled: savedPreferences.animationsEnabled,
+      headerTitle: savedPreferences.headerTitle,
+      selectedFont: savedPreferences.selectedFont,
+      isSidebarCollapsed: savedPreferences.isSidebarCollapsed,
+      manualSaveMode: savedPreferences.manualSaveMode,
+    });
+  } finally {
+    isApplyingPreferencesSnapshot = false;
+  }
+}
+
+applyPreferencesSnapshotToIoTStore(usePreferencesStore.getState());
+
+usePreferencesStore.persist.onFinishHydration((hydratedPreferences) => {
+  applyPreferencesSnapshotToIoTStore(hydratedPreferences);
 });
 
 useIoTStore.subscribe((state, previousState) => {
+  if (isApplyingPreferencesSnapshot) return;
+
   const preferencesChanged =
     state.groupsOrder !== previousState.groupsOrder ||
     state.segmentOrderByGroup !== previousState.segmentOrderByGroup ||

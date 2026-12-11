@@ -1,4 +1,5 @@
 import { scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
+import { readKvSync } from "@/lib/localDb/indexedKv";
 
 export type DashboardFontId =
   | "dana"
@@ -178,13 +179,13 @@ export function getDashboardFontFamilyCss(id?: string | null): string {
 }
 
 /**
- * Reads the persisted dashboard font selection from localStorage when available.
+ * Reads the persisted dashboard font selection from IndexedDB/OPFS cache when available.
  */
 export function getStoredDashboardFont(): DashboardFontId {
   if (typeof window === "undefined") return DEFAULT_DASHBOARD_FONT;
 
   try {
-    const saved = window.localStorage.getItem(DASHBOARD_FONT_STORAGE_KEY);
+    const saved = readKvSync(DASHBOARD_FONT_STORAGE_KEY);
 
     return resolveDashboardFontId(saved);
   } catch {
@@ -193,7 +194,7 @@ export function getStoredDashboardFont(): DashboardFontId {
 }
 
 /**
- * Persists the selected dashboard font identifier in localStorage.
+ * Persists the selected dashboard font identifier in IndexedDB + OPFS.
  */
 export function persistDashboardFont(fontId: DashboardFontId): void {
   scheduleIdleStorageWrite(DASHBOARD_FONT_STORAGE_KEY, () => fontId);

@@ -67,6 +67,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { isJsonNumber, isJsonObject, isJsonString, isJsonValue, type JsonValue } from "@/lib/json";
+import { readKvSync, subscribeKvHydration, writeKvSync } from "@/lib/localDb/indexedKv";
 import { cn } from "@/lib/utils";
 import { bare, getEmojiValue, isEmojiBareMatch, searchEmojis } from "./emoji-picker-search";
 
@@ -751,20 +752,12 @@ const storageMemory = new Map<string, string>();
 function readStored(key: string): string | null {
   if (storageMemory.has(key)) return storageMemory.get(key) ?? null;
 
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
+  return readKvSync(key);
 }
 
 function writeStored(key: string, value: string) {
-  try {
-    window.localStorage.setItem(key, value);
-    storageMemory.delete(key);
-  } catch {
-    storageMemory.set(key, value);
-  }
+  storageMemory.set(key, value);
+  void writeKvSync(key, value);
 
   for (const listener of storageListeners.get(key) ?? []) {
     listener();
@@ -781,17 +774,22 @@ function subscribeStored(key: string, listener: () => void) {
 
   listeners.add(listener);
 
-  /* Another tab's write: drop this tab's copy and re-read. */
   const onStorage = (event: StorageEvent) => {
     if (event.key !== key && event.key !== null) return;
     storageMemory.delete(key);
     listener();
   };
 
+  const unsubscribeKv = subscribeKvHydration(() => {
+    storageMemory.delete(key);
+    listener();
+  });
+
   window.addEventListener("storage", onStorage);
 
   return () => {
     listeners.delete(listener);
+    unsubscribeKv();
     window.removeEventListener("storage", onStorage);
   };
 }

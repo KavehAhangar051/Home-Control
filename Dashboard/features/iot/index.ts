@@ -3,22 +3,39 @@
  * Cross-feature consumers use this entry point; internal modules use local imports.
  */
 
-export { useIoTStore } from "./hooks/useIoTStore";
+export {
+  ActionConditionsEditor,
+  RuleGuardConditionsEditor,
+} from "./components/conditions/ActionConditionsEditor";
+
+export { RuleEffectActionFields } from "./components/conditions/RuleEffectActionFields";
+
+export { default as DashboardStyles } from "./components/DashboardStyles";
+
+export { default as WorkspaceSkeleton } from "./components/workspace/components/WorkspaceSkeleton";
+
+export { persistStoreConfigToCloudflare } from "./hooks/achaemenidState/core/buildEspConfig";
+
+export {
+  validateAnalogRangeRuleList,
+  validateRuleActionList,
+} from "./hooks/achaemenidState/core/segmentOperations";
+
+export { REFRESH_CLOUDFLARE_CONFIG_EVENT } from "./hooks/achaemenidState/useCloudflareInit";
+
+export { readSavedDisplayMode } from "./hooks/store/slices/createUiSlice";
+
+export type * from "./hooks/store/types";
 
 export { useBridgeAuthUser } from "./hooks/useBridgeAuthUser";
 
 export { useDashboardState } from "./hooks/useDashboardState";
 
+export { useIoTStore } from "./hooks/useIoTStore";
+
 export { useMediaQuery } from "./hooks/useMediaQuery";
 
 export { usePageVisibility } from "./hooks/usePageVisibility";
-
-export { usePreferencesStore } from "./hooks/usePreferencesStore";
-
-export {
-  applySharedPersonalizationSnapshot,
-  buildSharedPersonalizationSnapshot,
-} from "./services/sharedPersonalizations";
 
 export type {
   GroupPersonalization,
@@ -28,24 +45,32 @@ export type {
   UserProfileGender,
 } from "./hooks/usePreferencesStore";
 
+export { usePreferencesStore } from "./hooks/usePreferencesStore";
+
 export { useVoiceCommand } from "./hooks/useVoiceCommand";
 
-export type * from "./hooks/store/types";
+export * from "./services/cloudflareService";
 
 export type * from "./services/config/types";
 
+export {
+  buildDashboardBackupBundle,
+  restoreDashboardBackup,
+  WORKFLOWS_UPDATED_EVENT,
+} from "./services/configBackupService";
+
+export { DASHBOARD_PRESENTATION_RESTORED_EVENT } from "./services/dashboardPresentationEvents";
+
 export { defaultDeviceSyncGateway } from "./services/deviceGatewayAdapter";
 
-export { buildDashboardBackupBundle, restoreDashboardBackup } from "./services/configBackupService";
+export { getLocalWs } from "./services/localWs/client";
 
-export { persistStoreConfigToCloudflare } from "./hooks/achaemenidState/core/buildEspConfig";
-
-export { REFRESH_CLOUDFLARE_CONFIG_EVENT } from "./hooks/achaemenidState/useCloudflareInit";
+export * from "./services/mqttService";
 
 export {
-  validateRuleActionList,
-  validateAnalogRangeRuleList,
-} from "./hooks/achaemenidState/core/segmentOperations";
+  applySharedPersonalizationSnapshot,
+  buildSharedPersonalizationSnapshot,
+} from "./services/sharedPersonalizations";
 
 export * from "./utils/analogInput";
 
@@ -83,20 +108,3 @@ export {
   shouldIgnoreConversationalSpeech,
   type VoskGrammarHintInput,
 } from "./utils/voiceIntentMatching";
-
-export * from "./services/cloudflareService";
-
-export * from "./services/mqttService";
-
-export { getLocalWs } from "./services/localWs/client";
-
-export { default as DashboardStyles } from "./components/DashboardStyles";
-
-export { default as WorkspaceSkeleton } from "./components/workspace/components/WorkspaceSkeleton";
-
-export {
-  ActionConditionsEditor,
-  RuleGuardConditionsEditor,
-} from "./components/conditions/ActionConditionsEditor";
-
-export { RuleEffectActionFields } from "./components/conditions/RuleEffectActionFields";

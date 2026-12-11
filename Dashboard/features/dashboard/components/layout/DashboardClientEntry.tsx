@@ -1,11 +1,49 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import DashboardBootSkeleton from "@/components/DashboardBootSkeleton";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import DashboardShell from "@/features/dashboard/components/layout/DashboardShell";
+import {
+  DASHBOARD_PRESENTATION_RESTORED_EVENT,
+  readSavedDisplayMode,
+  syncCloudflareWorkerUrlFromStorage,
+  useIoTStore,
+  usePreferencesStore,
+  WORKFLOWS_UPDATED_EVENT,
+} from "@/features/iot";
+import { hydrateLocalStorageVault } from "@/lib/localDb/indexedKv";
 
 export default function DashboardClientEntry() {
+  useEffect(() => {
+    let cancelled = false;
+
+    void hydrateLocalStorageVault().then(async (summary) => {
+      if (cancelled) return;
+
+      if (summary.hydratedCount > 0 || summary.recoveredFromOpfsCount > 0) {
+        await usePreferencesStore.persist.rehydrate();
+
+        if (cancelled) return;
+
+        syncCloudflareWorkerUrlFromStorage();
+
+        const nextMode = readSavedDisplayMode();
+
+        if (useIoTStore.getState().workspaceDisplayMode !== nextMode) {
+          useIoTStore.setState({ workspaceDisplayMode: nextMode });
+        }
+
+        window.dispatchEvent(new CustomEvent(WORKFLOWS_UPDATED_EVENT));
+        window.dispatchEvent(new CustomEvent(DASHBOARD_PRESENTATION_RESTORED_EVENT));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <ErrorBoundary
       fallbackTitle="خطا در بارگذاری پوسته داشبورد"

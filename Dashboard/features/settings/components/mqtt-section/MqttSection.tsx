@@ -4,11 +4,15 @@ import { type FormEvent, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Save } from "@/components/ui/hugeicons-groups/controls";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
-import { persistStoreConfigToCloudflare } from "@/features/iot";
-import { useIoTStore } from "@/features/iot";
-import { isCloudflareEnabled } from "@/features/iot";
-import { getMqttSettings, reconnectMqtt } from "@/features/iot";
+import {
+  getMqttSettings,
+  isCloudflareEnabled,
+  persistStoreConfigToCloudflare,
+  reconnectMqtt,
+  useIoTStore,
+} from "@/features/iot";
 import { soundManager } from "@/lib/audio";
+import { writeKvSync } from "@/lib/localDb/indexedKv";
 import { MqttFormFields } from "./MqttFormFields";
 import { MqttMessagingFields } from "./MqttMessagingFields";
 import { MqttOverview } from "./MqttOverview";
@@ -247,13 +251,9 @@ export default function MqttSection() {
     const trimmedTopic = baseTopic.trim();
 
     try {
-      try {
-        localStorage.setItem("mqtt_broker_url", trimmedWsUrl);
-        localStorage.setItem("mqtt_base_topic", trimmedTopic);
-        localStorage.setItem("mqtt_qos", qos.toString());
-      } catch {
-        // Ignore storage write errors in restricted contexts
-      }
+      void writeKvSync("mqtt_broker_url", trimmedWsUrl);
+      void writeKvSync("mqtt_base_topic", trimmedTopic);
+      void writeKvSync("mqtt_qos", qos.toString());
 
       const newMqttConfig = {
         broker_ws_url: trimmedWsUrl,

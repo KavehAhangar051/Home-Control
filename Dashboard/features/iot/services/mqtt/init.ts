@@ -1,8 +1,9 @@
-import { type IoTStoreBridge, getIoTStoreSnapshot } from "../storeBridge";
+import { readKvSync } from "@/lib/localDb/indexedKv";
+import { getIoTStoreSnapshot, type IoTStoreBridge } from "../storeBridge";
 import {
-  type StateChangeCallback,
   getMqttClient,
   getMqttSettings,
+  type StateChangeCallback,
   setMqttClient,
   stateCallbacks,
 } from "./client";
@@ -717,8 +718,7 @@ export const ensureMqttFallbackStarted = () => {
   let hasStoredBroker = false;
 
   try {
-    hasStoredBroker =
-      typeof window !== "undefined" && Boolean(window.localStorage.getItem("mqtt_broker_url"));
+    hasStoredBroker = typeof window !== "undefined" && Boolean(readKvSync("mqtt_broker_url"));
   } catch {
     hasStoredBroker = false;
   }

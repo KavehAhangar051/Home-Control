@@ -7,6 +7,7 @@
 
 import { cancelIdleStorageWrite, scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
 import { isJsonBoolean, isJsonObject } from "@/lib/json";
+import { readKvSync, removeKv } from "@/lib/localDb/indexedKv";
 import {
   isValidSpatialCameraState,
   normalizeSpatialTransform,
@@ -51,24 +52,13 @@ const memorySettingsCache: MemorySettingsCache = { current: null };
 const memoryLayoutCache = new Map<SpatialSubMode, Record<string, SpatialNodeTransform>>();
 const memoryCameraCache = new Map<SpatialSubMode, SpatialCameraState>();
 
-function getBrowserStorage(): Storage | null {
-  if (typeof window === "undefined") return null;
-
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
 export function readStoredSpatialSettings(): SpatialSettings {
   if (memorySettingsCache.current) return { ...memorySettingsCache.current };
-  const storage = getBrowserStorage();
 
-  if (!storage) return { ...DEFAULT_SPATIAL_SETTINGS };
+  if (typeof window === "undefined") return { ...DEFAULT_SPATIAL_SETTINGS };
 
   try {
-    const raw = storage.getItem(getSpatialSettingsStorageKey());
+    const raw = readKvSync(getSpatialSettingsStorageKey());
 
     if (!raw) return { ...DEFAULT_SPATIAL_SETTINGS };
 
@@ -106,12 +96,10 @@ export function readStoredSpatialLayout(
 
   if (cached !== undefined) return cached;
 
-  const storage = getBrowserStorage();
-
-  if (!storage) return null;
+  if (typeof window === "undefined") return null;
 
   try {
-    const raw = storage.getItem(getSpatialLayoutStorageKey(subMode));
+    const raw = readKvSync(getSpatialLayoutStorageKey(subMode));
 
     if (!raw) return null;
 
@@ -172,12 +160,10 @@ export function readStoredSpatialCamera(subMode: SpatialSubMode): SpatialCameraS
 
   if (cached !== undefined) return cached;
 
-  const storage = getBrowserStorage();
-
-  if (!storage) return null;
+  if (typeof window === "undefined") return null;
 
   try {
-    const raw = storage.getItem(getSpatialCameraStorageKey(subMode));
+    const raw = readKvSync(getSpatialCameraStorageKey(subMode));
 
     if (!raw) return null;
 
@@ -242,16 +228,10 @@ export function clearStoredSpatialMode(subMode: SpatialSubMode): void {
   cancelIdleStorageWrite(layoutKey);
   cancelIdleStorageWrite(cameraKey);
 
-  const storage = getBrowserStorage();
+  if (typeof window === "undefined") return;
 
-  if (!storage) return;
-
-  try {
-    storage.removeItem(layoutKey);
-    storage.removeItem(cameraKey);
-  } catch {
-    // Ignore restricted storage removal failures
-  }
+  void removeKv(layoutKey);
+  void removeKv(cameraKey);
 }
 
 export interface ReconcileSpatialNodesParams {

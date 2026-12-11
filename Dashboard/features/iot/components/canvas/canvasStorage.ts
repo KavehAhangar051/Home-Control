@@ -1,4 +1,5 @@
 import { cancelIdleStorageWrite, scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
+import { resolveKvStorage } from "@/lib/localDb/indexedKv";
 import {
   clampCanvasZoom,
   getCanvasSettingsStorageKey,
@@ -27,7 +28,7 @@ const memoryViewportCache = new Map<CanvasSubMode, CanvasViewport>();
 function resolveCanvasStorage(storage?: CanvasStorageLike | null): CanvasStorageLike | null {
   if (storage !== undefined) return storage;
 
-  return typeof window !== "undefined" ? window.localStorage : null;
+  return typeof window !== "undefined" ? resolveKvStorage() : null;
 }
 
 /**

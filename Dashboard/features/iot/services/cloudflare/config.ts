@@ -1,3 +1,5 @@
+import { readKvSync, removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
+
 export const CLOUDFLARE_WORKER_URL_STORAGE_KEY = "cloudflare_worker_url";
 
 type WorkerUrlListener = () => void;
@@ -91,7 +93,7 @@ function updateWorkerState(url: string): boolean {
 }
 
 /**
- * Reads the persisted Worker URL from `localStorage` and synchronizes in-memory state.
+ * Reads the persisted Worker URL from the local IndexedDB/OPFS cache and synchronizes in-memory state.
  * First-time sessions start empty (`""`) until the user explicitly configures a Worker URL.
  */
 export function syncCloudflareWorkerUrlFromStorage(): string {
@@ -100,7 +102,7 @@ export function syncCloudflareWorkerUrlFromStorage(): string {
   }
 
   try {
-    const saved = window.localStorage.getItem(CLOUDFLARE_WORKER_URL_STORAGE_KEY);
+    const saved = readKvSync(CLOUDFLARE_WORKER_URL_STORAGE_KEY);
 
     if (!saved) {
       updateWorkerState("");
@@ -111,9 +113,9 @@ export function syncCloudflareWorkerUrlFromStorage(): string {
     updateWorkerState(saved);
 
     if (inMemoryWorkerUrl === "") {
-      window.localStorage.removeItem(CLOUDFLARE_WORKER_URL_STORAGE_KEY);
+      void removeKv(CLOUDFLARE_WORKER_URL_STORAGE_KEY);
     } else if (inMemoryWorkerUrl !== saved) {
-      window.localStorage.setItem(CLOUDFLARE_WORKER_URL_STORAGE_KEY, inMemoryWorkerUrl);
+      void writeKvSync(CLOUDFLARE_WORKER_URL_STORAGE_KEY, inMemoryWorkerUrl);
     }
   } catch {
     // Ignore storage access failures in restricted iframe/privacy contexts
@@ -144,9 +146,9 @@ export function setCloudflareWorkerUrl(url: string): string {
   if (typeof window !== "undefined") {
     try {
       if (inMemoryWorkerUrl === "") {
-        window.localStorage.removeItem(CLOUDFLARE_WORKER_URL_STORAGE_KEY);
+        void removeKv(CLOUDFLARE_WORKER_URL_STORAGE_KEY);
       } else {
-        window.localStorage.setItem(CLOUDFLARE_WORKER_URL_STORAGE_KEY, inMemoryWorkerUrl);
+        void writeKvSync(CLOUDFLARE_WORKER_URL_STORAGE_KEY, inMemoryWorkerUrl);
       }
     } catch {
       // Ignore storage access failures in restricted iframe/privacy contexts
