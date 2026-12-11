@@ -35,6 +35,7 @@ export interface SensorAnalyticsComputeResult {
  */
 export function computeSensorAnalyticsSummary(
   input: SensorAnalyticsComputeInput,
+  summarize?: (points: readonly SensorHistoryPoint[]) => SensorStatistics | null,
 ): SensorAnalyticsComputeResult {
   const { history, sensorIds, selectedSensorId, rangeSeconds, nowMs } = input;
   const windowStart = nowMs - rangeSeconds * 1000;
@@ -57,7 +58,7 @@ export function computeSensorAnalyticsSummary(
   }
 
   const rangeSummary = getRangeSummary(chartPoints, nowMs);
-  const statistics24h = getSensorStatistics(points24h);
+  const statistics24h = summarize ? summarize(points24h) : getSensorStatistics(points24h);
   const freshness = getSensorFreshness(selectedPoints, nowMs);
   const latestBySensorId: Record<string, number | null> = {};
 
@@ -69,14 +70,15 @@ export function computeSensorAnalyticsSummary(
     const sensorPoints = history[id];
     latestBySensorId[id] =
       sensorPoints && sensorPoints.length > 0
-        ? (getSensorStatistics(sensorPoints)?.latest ?? null)
+        ? ((summarize ? summarize(sensorPoints) : getSensorStatistics(sensorPoints))?.latest ??
+          null)
         : null;
   }
 
   return {
     chartPoints,
     windowStart,
-    statistics: rangeSummary.statistics,
+    statistics: summarize ? summarize(chartPoints) : rangeSummary.statistics,
     statistics24h,
     freshness,
     trend: rangeSummary.trend,
