@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import AudioInitializer from "@/components/AudioInitializer";
+import DashboardBootSkeleton from "@/components/DashboardBootSkeleton";
 import { AuthGate, useAuthStore, useUserPreferencesSync } from "@/features/auth";
 import { DashboardStyles } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
@@ -87,6 +88,7 @@ export default function DashboardContainer() {
   useUserPreferencesSync();
 
   const session = useAuthStore((s) => s.session);
+  const isRestoringSession = useAuthStore((s) => s.isCheckingStatus && !s.status);
   const initializeAuthStatus = useAuthStore((s) => s.initializeAuthStatus);
 
   const [isPostPaintReady, setIsPostPaintReady] = useState(false);
@@ -145,7 +147,11 @@ export default function DashboardContainer() {
           />
 
           {!session ? (
-            <AuthGate />
+            isRestoringSession ? (
+              <DashboardBootSkeleton />
+            ) : (
+              <AuthGate />
+            )
           ) : (
             <>
               <a

@@ -12,7 +12,7 @@ import {
   UserPlus,
   WifiOff,
 } from "lucide-react";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, useSyncExternalStore, type FormEvent } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import {
   getCloudflareWorkerUrl,
   isMixedContentWorkerUrl,
+  subscribeCloudflareWorkerUrl,
   isValidCloudflareWorkerUrl,
   setCloudflareWorkerUrl,
 } from "@/features/iot";
@@ -27,6 +28,7 @@ import { normalizeUsername, validatePasswordStrength, validateUsername } from ".
 import { useAuthStore } from "../hooks/useAuthStore";
 
 const PANEL_SLIDE = { direction: "up", offset: 8 } as const;
+const getServerWorkerUrlSnapshot = () => "";
 
 export function AuthGate() {
   const status = useAuthStore((s) => s.status);
@@ -40,6 +42,11 @@ export function AuthGate() {
   const clearAuthError = useAuthStore((s) => s.clearAuthError);
 
   const formId = useId();
+  const savedWorkerUrl = useSyncExternalStore(
+    subscribeCloudflareWorkerUrl,
+    getCloudflareWorkerUrl,
+    getServerWorkerUrlSnapshot,
+  );
   const [showWorkerPanel, setShowWorkerPanel] = useState(false);
   const [workerUrlInput, setWorkerUrlInput] = useState(() => getCloudflareWorkerUrl());
   const [workerError, setWorkerError] = useState("");
@@ -54,6 +61,11 @@ export function AuthGate() {
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState("");
   const [retryCountdown, setRetryCountdown] = useState(0);
+
+  useEffect(() => {
+    // Hydration may load the saved Worker after the gate first rendered. Preserve manual edits.
+    setWorkerUrlInput((current) => (current.trim() ? current : savedWorkerUrl));
+  }, [savedWorkerUrl]);
 
   useEffect(() => {
     if (status?.workspaceName && !workspaceName.trim()) {
@@ -229,7 +241,7 @@ export function AuthGate() {
               </div>
             )}
 
-            {isCheckingStatus && !status ? (
+            {isCheckingStatus ? (
               <div
                 role="status"
                 className="space-y-fluid-sm"
@@ -482,7 +494,7 @@ export function AuthGate() {
                 <button
                   type="button"
                   onClick={() => void initializeAuthStatus()}
-                  disabled={isCheckingStatus}
+                  disabled={isCheckingStatus || isSubmitting}
                   aria-label="بررسی مجدد وضعیت سرور"
                   className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-muted hover:text-text-primary disabled:opacity-50"
                 >
@@ -518,7 +530,7 @@ export function AuthGate() {
                       <Button
                         type="button"
                         size="sm"
-                        disabled={isTestingWorker}
+                        disabled={isTestingWorker || isSubmitting || isCheckingStatus}
                         onClick={() => void handleWorkerSave()}
                       >
                         {isTestingWorker ? "در حال اتصال..." : "ذخیره و بررسی سرور"}
@@ -528,11 +540,11 @@ export function AuthGate() {
                           type="button"
                           variant="ghost"
                           size="sm"
-                          disabled={isTestingWorker}
+                          disabled={isTestingWorker || isSubmitting || isCheckingStatus}
                           onClick={() => {
                             setWorkerUrlInput("");
-                            void refreshAfterWorkerChange("");
                             setCloudflareWorkerUrl("");
+                            void refreshAfterWorkerChange("");
                           }}
                         >
                           حذف نشانی

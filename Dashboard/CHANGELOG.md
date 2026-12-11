@@ -1,3 +1,11 @@
+## Dashboard 1.43.2 — Restore authenticated sessions after refresh
+
+- Restores an unexpired login after a page refresh without asking for the Worker URL, username, or password again. The saved Worker address is hydrated before authentication status is checked, and the login UI waits while session restoration is in progress.
+- Keeps the original bearer token encrypted in the tab session with a non-exportable WebCrypto key, bound to the configured Worker. No raw password is persisted; the Worker remains authoritative and must validate `/me` before protected Cloudflare content is restored.
+- Persists only local-vault token digests so local sessions can also be revalidated after refresh. Logout, expiry, revocation, Worker changes, and stale asynchronous responses clear or reject the session.
+- If session encryption/storage is unavailable, the session remains memory-only; a temporarily unavailable Worker never grants cached roles or an offline account a Cloudflare session.
+- Dashboard-only change; Native remains unchanged.
+
 ## Dashboard 1.43.1 — Consistent workspace spacing
 
 - Aligns page edges, headings, forms and loading placeholders across the dashboard. Related controls sit closer together than separate panels, with spacing that scales from phones to desktops.
@@ -49,4 +57,3 @@
 - Gates viewport spatial culling on a bounded 64 CSS-pixel screen-space movement threshold while preserving immediate refreshes for node geometry/active-state mutations and viewport resizes.
 - Keeps camera transforms frame-synchronous and preserves existing inertia, pinch, wheel, pointer, animation, accessibility, and full-visual-quality behavior.
 - Avoids changing ESP32, backend, MQTT/WebSocket, persistence, or device-state behavior.
-

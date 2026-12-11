@@ -12,13 +12,7 @@ import type {
   UpdateUserInput,
   UserRole,
 } from "../types";
-import {
-  appendAuditEntry,
-  authenticateCaller,
-  readVault,
-  revokeSessionsForUser,
-  writeVault,
-} from "./localAuthVault.core";
+import { appendAuditEntry, authenticateCaller, readVault, writeVault } from "./localAuthVault.core";
 import { splitDisplayName, toPublicUser } from "./localAuthVault.parse";
 import type { StoredVaultUser, VaultRuntimeContext } from "./localAuthVault.types";
 
@@ -27,7 +21,7 @@ export async function listUsers(
   token: string | null | undefined,
 ): Promise<AuthActionResult<AuthUser[]>> {
   const doc = readVault(ctx);
-  const caller = await authenticateCaller(ctx, token, doc);
+  const caller = await authenticateCaller(token, doc);
 
   if (!caller) {
     return { ok: false, error: "نشست کاربری معتبر نیست." };
@@ -59,7 +53,7 @@ export async function createUser(
   input: CreateUserInput,
 ): Promise<AuthActionResult<AuthUser>> {
   const doc = readVault(ctx);
-  const caller = await authenticateCaller(ctx, token, doc);
+  const caller = await authenticateCaller(token, doc);
 
   if (!caller) {
     return { ok: false, error: "نشست کاربری معتبر نیست." };
@@ -152,7 +146,7 @@ export async function updateUser(
   input: UpdateUserInput,
 ): Promise<AuthActionResult<AuthUser>> {
   const doc = readVault(ctx);
-  const caller = await authenticateCaller(ctx, token, doc);
+  const caller = await authenticateCaller(token, doc);
 
   if (!caller) {
     return { ok: false, error: "نشست کاربری معتبر نیست." };
@@ -219,7 +213,7 @@ export async function updateUser(
     target.status = input.status;
 
     if (input.status === "suspended") {
-      revokeSessionsForUser(ctx, target.id);
+      target.sessions = [];
     }
   }
 
@@ -246,7 +240,7 @@ export async function deleteUser(
   targetUserId: string,
 ): Promise<AuthActionResult<void>> {
   const doc = readVault(ctx);
-  const caller = await authenticateCaller(ctx, token, doc);
+  const caller = await authenticateCaller(token, doc);
 
   if (!caller) {
     return { ok: false, error: "نشست کاربری معتبر نیست." };
@@ -278,7 +272,6 @@ export async function deleteUser(
 
   doc.users = doc.users.filter((item) => item.id !== targetUserId);
   delete doc.preferencesByUserId[targetUserId];
-  revokeSessionsForUser(ctx, targetUserId);
 
   appendAuditEntry(
     doc,
@@ -300,7 +293,7 @@ export async function resetUserPassword(
   newPassword: string,
 ): Promise<AuthActionResult<void>> {
   const doc = readVault(ctx);
-  const caller = await authenticateCaller(ctx, token, doc);
+  const caller = await authenticateCaller(token, doc);
 
   if (!caller) {
     return { ok: false, error: "نشست کاربری معتبر نیست." };
@@ -332,7 +325,7 @@ export async function resetUserPassword(
 
   target.passwordHash = await hashPassword(newPassword);
   target.updatedAt = Date.now();
-  revokeSessionsForUser(ctx, target.id);
+  target.sessions = [];
 
   appendAuditEntry(
     doc,

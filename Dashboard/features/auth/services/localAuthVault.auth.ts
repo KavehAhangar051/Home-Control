@@ -1,4 +1,4 @@
-import { generateSecureToken, hashPassword, sha256Hex, verifyPassword } from "../core/crypto";
+import { generateSecureToken, hashPassword, verifyPassword } from "../core/crypto";
 import {
   createOwnerPermissions,
   normalizeUsername,
@@ -90,9 +90,7 @@ export async function bootstrapOwner(
     true,
     `راه‌اندازی اولیه حساب رئیس سامانه (${displayName})`,
   );
-  writeVault(ctx, doc);
-
-  const session = await createSessionForUser(ctx, owner);
+  const session = await createSessionForUser(ctx, doc, owner);
 
   return { ok: true, data: session };
 }
@@ -187,9 +185,7 @@ export async function login(
   user.lastLoginAt = now;
   user.updatedAt = now;
   appendAuditEntry(doc, user, "auth.login_success", user.username, true, "ورود موفق به سامانه");
-  writeVault(ctx, doc);
-
-  const session = await createSessionForUser(ctx, user);
+  const session = await createSessionForUser(ctx, doc, user);
 
   return { ok: true, data: session };
 }
@@ -198,18 +194,13 @@ export async function logout(
   ctx: VaultRuntimeContext,
   token: string | null | undefined,
 ): Promise<void> {
-  const cleanToken = token?.trim();
-
-  if (!cleanToken) return;
-
   const doc = readVault(ctx);
-  const caller = await authenticateCaller(ctx, cleanToken, doc);
-  const tokenHash = await sha256Hex(cleanToken);
-  ctx.sessions.delete(tokenHash);
+  const caller = await authenticateCaller(token, doc);
 
   if (caller) {
+    caller.user.sessions = caller.user.sessions?.filter((s) => s.tokenHash !== caller.tokenHash);
     appendAuditEntry(doc, caller.user, "auth.logout", caller.user.username, true, "خروج از حساب");
-    writeVault(ctx, doc);
+    await writeVault(ctx, doc);
   }
 }
 
@@ -218,7 +209,7 @@ export async function getCurrentUser(
   token: string | null | undefined,
 ): Promise<AuthActionResult<AuthUser>> {
   const doc = readVault(ctx);
-  const caller = await authenticateCaller(ctx, token, doc);
+  const caller = await authenticateCaller(token, doc);
 
   if (!caller) {
     return { ok: false, error: "نشست کاربری معتبر نیست؛ لطفاً دوباره وارد شوید." };

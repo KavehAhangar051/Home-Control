@@ -17,7 +17,7 @@ export async function changeOwnPassword(
   newPassword: string,
 ): Promise<AuthActionResult<void>> {
   const doc = readVault(ctx);
-  const caller = await authenticateCaller(ctx, token, doc);
+  const caller = await authenticateCaller(token, doc);
 
   if (!caller) {
     return { ok: false, error: "نشست کاربری معتبر نیست." };
@@ -36,11 +36,7 @@ export async function changeOwnPassword(
   caller.user.passwordHash = await hashPassword(newPassword);
   caller.user.updatedAt = Date.now();
 
-  for (const [hash, session] of ctx.sessions.entries()) {
-    if (session.userId === caller.user.id && hash !== caller.tokenHash) {
-      ctx.sessions.delete(hash);
-    }
-  }
+  caller.user.sessions = caller.user.sessions?.filter((s) => s.tokenHash === caller.tokenHash);
 
   appendAuditEntry(
     doc,
@@ -61,7 +57,7 @@ export async function updateOwnProfile(
   input: UpdateOwnProfileInput,
 ): Promise<AuthActionResult<AuthUser>> {
   const doc = readVault(ctx);
-  const caller = await authenticateCaller(ctx, token, doc);
+  const caller = await authenticateCaller(token, doc);
 
   if (!caller) {
     return { ok: false, error: "نشست کاربری معتبر نیست." };
@@ -91,7 +87,7 @@ export async function getUserPreferences(
   token: string | null | undefined,
 ): Promise<AuthActionResult<UserPreferencesSnapshot | null>> {
   const doc = readVault(ctx);
-  const caller = await authenticateCaller(ctx, token, doc);
+  const caller = await authenticateCaller(token, doc);
 
   if (!caller) {
     return { ok: false, error: "نشست کاربری معتبر نیست." };
@@ -109,7 +105,7 @@ export async function saveUserPreferences(
   snapshot: UserPreferencesSnapshot,
 ): Promise<AuthActionResult<void>> {
   const doc = readVault(ctx);
-  const caller = await authenticateCaller(ctx, token, doc);
+  const caller = await authenticateCaller(token, doc);
 
   if (!caller) {
     return { ok: false, error: "نشست کاربری معتبر نیست." };

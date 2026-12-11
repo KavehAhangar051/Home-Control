@@ -2,32 +2,40 @@
 
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
-import { REFRESH_CLOUDFLARE_CONFIG_EVENT, useIoTStore } from "@/features/iot";
+import {
+  getCloudflareWorkerUrl,
+  REFRESH_CLOUDFLARE_CONFIG_EVENT,
+  subscribeCloudflareWorkerUrl,
+  syncCloudflareWorkerUrlFromStorage,
+  useIoTStore,
+} from "@/features/iot";
 import {
   type BridgeAuthUserSnapshot,
   registerAuthAuditReporter,
   registerAuthSessionExpiredHandler,
+  notifyAuthSessionExpired,
   setActiveAuthBackend,
   setActiveAuthUserSnapshot,
   setAuthBearerToken,
 } from "@/lib/authSessionBridge";
 import { hydrateLocalStorageVault, removeKv } from "@/lib/localDb/indexedKv";
 import {
-  bootstrapOwnerAccount,
   changeOwnAccountPassword,
   clearAuthBackendCache,
   createUserAccount,
   deleteUserAccount,
   fetchAllUsers,
   fetchAuthAuditLogs,
-  loginAccount,
   logoutAccount,
   probeAuthStatus,
   recordLocalAuditActivity,
   resetUserAccountPassword,
+  restoreAuthSession,
+  signInAccount,
   updateOwnAccountProfile,
   updateUserAccount,
 } from "../services/authClient";
+import { readTabSession, saveTabSession, sealTabSession } from "../services/tabSession";
 import type {
   AuditLogEntry,
   AuthActionResult,
@@ -95,7 +103,22 @@ function toBridgeSnapshot(user: AuthUser): BridgeAuthUserSnapshot {
   };
 }
 
+let expiryTimer: number | undefined;
+
+function scheduleExpiry(expiresAt: number): void {
+  const delay = Math.min(expiresAt - Date.now(), 2_147_483_647);
+  expiryTimer = window.setTimeout(() => {
+    if (Date.now() >= expiresAt) notifyAuthSessionExpired();
+    else scheduleExpiry(expiresAt);
+  }, delay);
+}
+
 function syncSessionToBridge(session: AuthSession | null): void {
+  if (globalThis.window) {
+    window.clearTimeout(expiryTimer);
+    if (session) scheduleExpiry(session.expiresAt);
+  }
+
   if (!session) {
     setAuthBearerToken(null);
     setActiveAuthBackend(null);
@@ -148,6 +171,63 @@ function triggerCloudflareConfigRefresh(): void {
   window.dispatchEvent(new CustomEvent(REFRESH_CLOUDFLARE_CONFIG_EVENT));
 }
 
+// A slower boot, sign-in or Worker response must not undo logout or a more recent operation.
+let authRevision = 0;
+let hasHydratedInitialWorkerUrl = false;
+
+function endSession(authError: string | null): void {
+  authRevision++;
+  saveTabSession(null);
+  syncSessionToBridge(null);
+  clearProtectedWorkspaceRuntime();
+  useAuthStore.setState({
+    session: null,
+    users: [],
+    auditLogs: [],
+    isCheckingStatus: false,
+    isSubmitting: false,
+    authError,
+  });
+}
+
+async function signIn(
+  input: LoginInput | BootstrapOwnerInput,
+): Promise<AuthActionResult<AuthSession>> {
+  const revision = ++authRevision;
+  const workerUrl = getCloudflareWorkerUrl();
+  useAuthStore.setState({ isSubmitting: true, authError: null });
+  const result = await signInAccount(input);
+  const session = result.data;
+  const sealed = result.ok && session ? await sealTabSession(session, workerUrl) : null;
+  if (revision !== authRevision) return { ok: false };
+
+  if (!result.ok || !session || session.expiresAt <= Date.now()) {
+    const error = result.error || "ورود ناموفق بود.";
+    useAuthStore.setState({ isSubmitting: false, authError: error });
+
+    return { ...result, ok: false, error };
+  }
+
+  saveTabSession(sealed);
+  syncSessionToBridge(session);
+  if ("workspaceName" in input) {
+    useAuthStore.setState({
+      status: {
+        authEnabled: true,
+        initialized: true,
+        workspaceName: input.workspaceName.trim() || "خانه هوشمند",
+        requiresSetupKey: false,
+        backend: session.backend,
+      },
+      users: [session.user],
+    });
+  }
+  useAuthStore.setState({ session, isSubmitting: false, authError: null });
+  triggerCloudflareConfigRefresh();
+
+  return result;
+}
+
 export const useAuthStore = create<AuthStoreState>()(
   subscribeWithSelector((set, get) => ({
     status: null,
@@ -163,9 +243,19 @@ export const useAuthStore = create<AuthStoreState>()(
     clearAuthError: () => set({ authError: null }),
 
     initializeAuthStatus: async () => {
+      if (get().session || get().isSubmitting) return;
+
+      const revision = ++authRevision;
       set({ isCheckingStatus: true, authError: null });
       await hydrateLocalStorageVault();
-      const result = await probeAuthStatus();
+      if (revision !== authRevision) return;
+
+      // Synchronous URL reads at module load can precede IndexedDB hydration on a cold boot.
+      const workerUrl = syncCloudflareWorkerUrlFromStorage();
+      hasHydratedInitialWorkerUrl = true;
+      const [result, ticket] = await Promise.all([probeAuthStatus(), readTabSession(workerUrl)]);
+      if (revision !== authRevision) return;
+      if (!ticket) saveTabSession(null);
 
       if (!result.ok || !result.data) {
         set({
@@ -176,85 +266,42 @@ export const useAuthStore = create<AuthStoreState>()(
         return;
       }
 
-      set({
-        status: result.data.status,
-        isCheckingStatus: false,
-      });
+      const { status } = result.data;
+      const restored = ticket ? await restoreAuthSession(ticket, status, workerUrl) : null;
+      if (revision !== authRevision) return;
+
+      if (restored === "unavailable") {
+        set({
+          status,
+          isCheckingStatus: false,
+          authError: status.offlineFallback
+            ? null
+            : "بررسی نشست ممکن نشد؛ اتصال سرور را دوباره بررسی کنید.",
+        });
+
+        return;
+      }
+
+      if (ticket && !restored) saveTabSession(null);
+      if (restored) syncSessionToBridge(restored);
+      set({ status, session: restored, isCheckingStatus: false });
+      if (restored) triggerCloudflareConfigRefresh();
     },
 
     refreshAfterWorkerChange: async (workerUrl) => {
       clearAuthBackendCache(workerUrl);
+      set({ status: null });
       await get().initializeAuthStatus();
     },
 
-    bootstrapOwner: async (input) => {
-      set({ isSubmitting: true, authError: null });
-      const result = await bootstrapOwnerAccount(input);
-
-      if (!result.ok || !result.data) {
-        set({
-          isSubmitting: false,
-          authError: result.error || "ثبت حساب رئیس سامانه ناموفق بود.",
-        });
-
-        return result;
-      }
-
-      syncSessionToBridge(result.data);
-      set({
-        session: result.data,
-        status: {
-          authEnabled: true,
-          initialized: true,
-          workspaceName: input.workspaceName.trim() || "خانه هوشمند",
-          requiresSetupKey: false,
-          backend: result.data.backend,
-        },
-        users: [result.data.user],
-        isSubmitting: false,
-        authError: null,
-      });
-
-      triggerCloudflareConfigRefresh();
-
-      return result;
-    },
-
-    login: async (input) => {
-      set({ isSubmitting: true, authError: null });
-      const result = await loginAccount(input);
-
-      if (!result.ok || !result.data) {
-        set({
-          isSubmitting: false,
-          authError: result.error || "ورود ناموفق بود.",
-        });
-
-        return result;
-      }
-
-      syncSessionToBridge(result.data);
-      set({
-        session: result.data,
-        isSubmitting: false,
-        authError: null,
-      });
-
-      triggerCloudflareConfigRefresh();
-
-      return result;
-    },
+    bootstrapOwner: signIn,
+    login: signIn,
 
     logout: async () => {
-      await logoutAccount();
-      syncSessionToBridge(null);
-      clearProtectedWorkspaceRuntime();
-      set({
-        session: null,
-        users: [],
-        auditLogs: [],
-        authError: null,
-      });
+      // Capture the old token for revocation, but make a reload safe before waiting for the network.
+      const revocation = logoutAccount();
+      endSession(null);
+      await revocation;
     },
 
     loadUsers: async () => {
@@ -361,14 +408,17 @@ export const useAuthStore = create<AuthStoreState>()(
 );
 
 registerAuthSessionExpiredHandler(() => {
-  if (!useAuthStore.getState().session) return;
+  if (useAuthStore.getState().session) {
+    endSession("نشست کاربری منقضی شده یا نامعتبر است؛ لطفاً دوباره وارد شوید.");
+  }
+});
 
-  syncSessionToBridge(null);
-  clearProtectedWorkspaceRuntime();
-  useAuthStore.setState({
-    session: null,
-    users: [],
-    auditLogs: [],
-    authError: "نشست کاربری منقضی شده یا نامعتبر است؛ لطفاً دوباره وارد شوید.",
-  });
+subscribeCloudflareWorkerUrl(() => {
+  const state = useAuthStore.getState();
+  // Ignore only the initial IndexedDB-to-memory hydration; later URL changes invalidate the gate.
+  if (!hasHydratedInitialWorkerUrl) return;
+  if (!state.session && !state.isSubmitting && !state.isCheckingStatus) return;
+
+  endSession(null);
+  void state.refreshAfterWorkerChange();
 });

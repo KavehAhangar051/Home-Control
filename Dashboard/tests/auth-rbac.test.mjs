@@ -217,6 +217,30 @@ describe("auth/core permissions & RBAC evaluation", () => {
 });
 
 describe("LocalAuthVault security & multi-user isolation", () => {
+  it("restores unexpired sessions after recreating the vault without storing the raw bearer", async () => {
+    const storage = createMemoryVaultStorage();
+    const vault = new LocalAuthVault(storage);
+    const login = await vault.bootstrapOwner({
+      workspaceName: "خانه تست",
+      displayName: "مدیر کل",
+      username: "session-owner",
+      password: "SessionPassword1",
+    });
+    assert.equal(login.ok, true);
+    const bearer = login.data?.accessToken;
+    assert.ok(bearer);
+
+    const persisted = storage.getItem("home-control-auth-vault-v1");
+    assert.ok(persisted);
+    assert.equal(persisted.includes(bearer), false);
+    assert.equal(persisted.includes('"accessToken"'), false);
+
+    const restoredVault = new LocalAuthVault(storage);
+    assert.equal((await restoredVault.getCurrentUser(bearer)).data?.id, login.data?.user.id);
+    await restoredVault.logout(bearer);
+    assert.equal((await new LocalAuthVault(storage).getCurrentUser(bearer)).ok, false);
+  });
+
   it("bootstraps one immutable owner, blocks duplicate bootstrap, and prevents escalation", async () => {
     const vault = new LocalAuthVault(createMemoryVaultStorage());
     assert.equal(vault.getStatus().initialized, false);
@@ -371,7 +395,6 @@ describe("LocalAuthVault security & multi-user isolation", () => {
   });
 });
 
-
 describe("offline Cloudflare account cache", () => {
   it("stores a salted local credential and allows same-device offline login", async () => {
     const storage = createMemoryVaultStorage();
@@ -416,10 +439,12 @@ describe("offline Cloudflare account cache", () => {
 
     await vault.updateCachedRemotePassword(remoteOwner.id, "ChangedLegacyPassword");
     assert.equal(
-      (await vault.login({
-        username: "remoteowner",
-        password: "ChangedLegacyPassword",
-      })).ok,
+      (
+        await vault.login({
+          username: "remoteowner",
+          password: "ChangedLegacyPassword",
+        })
+      ).ok,
       true,
     );
     assert.equal((await vault.login({ username: "remoteowner", password })).ok, false);
@@ -430,7 +455,6 @@ describe("offline Cloudflare account cache", () => {
     });
     assert.equal(wrongPassword.ok, false);
   });
-
 
   it("keeps offline credentials isolated between different Worker vaults", async () => {
     const storage = createMemoryVaultStorage();

@@ -1,5 +1,6 @@
 export const LOCAL_AUTH_VAULT_STORAGE_KEY = "home-control-auth-vault-v1";
 export const MAX_AUDIT_ENTRIES = 250;
+export const MAX_SESSIONS_PER_USER = 16;
 export const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 export const MAX_FAILED_ATTEMPTS = 5;
 export const BASE_LOCKOUT_MS = 30_000;

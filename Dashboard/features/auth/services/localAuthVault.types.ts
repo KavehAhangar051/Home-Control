@@ -10,7 +10,7 @@ import type {
 
 export interface AuthVaultStorage {
   getItem: (key: string) => string | null;
-  setItem: (key: string, value: string) => void;
+  setItem: (key: string, value: string) => boolean | undefined | Promise<boolean>;
 }
 
 export interface StoredVaultUser {
@@ -21,6 +21,7 @@ export interface StoredVaultUser {
   profile: UserAccountProfile;
   permissions: UserPermissions;
   passwordHash: PasswordHashRecord;
+  sessions?: StoredLocalSession[];
   createdAt: number;
   updatedAt: number;
   lastLoginAt: number | null;
@@ -40,9 +41,8 @@ export interface LocalAuthVaultDocument {
   failedAttempts: Record<string, StoredFailedAttempt>;
 }
 
-export interface ActiveMemorySession {
+export interface StoredLocalSession {
   tokenHash: string;
-  userId: string;
   expiresAt: number;
 }
 
@@ -50,5 +50,4 @@ export interface ActiveMemorySession {
 export interface VaultRuntimeContext {
   readonly storage: AuthVaultStorage;
   readonly storageKey: string;
-  readonly sessions: Map<string, ActiveMemorySession>;
 }

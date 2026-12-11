@@ -368,6 +368,9 @@ Owns the authenticated dashboard session, account administration UI, and the cli
 
 - Audit filter derivation lives with the audit panel, which is only mounted while the audit tab is active; keep filter state in the workspace coordinator so switching tabs does not discard selections.
 - Keep account mutations on the existing auth-store/service path. The workspace split must not create a second persistence path or duplicate security validation.
+- `useAuthStore.initializeAuthStatus()` waits for browser key/value hydration and synchronizes the saved normalized Worker URL before probing auth status. It then restores an unexpired same-tab ticket only after `/me` (Cloudflare) or the local vault confirms the original token and current user; `/auth/status`, cached profiles and offline identity records are never sufficient to authorize Cloudflare UI.
+- The tab ticket binds the original access token, user ID, expiry, backend and Worker URL using AES-GCM and a non-exportable WebCrypto key in a separate IndexedDB database. The ciphertext is held in `sessionStorage`, so a page refresh can recover it without making a bearer readable in JSON key/value storage, backups or cross-tab broadcasts. Browser storage/key failures leave login memory-only. This limits accidental token exposure, not malicious same-origin script execution.
+- Local-vault sessions retain only SHA-256 token digests alongside their existing user record; the raw local bearer remains in memory or its encrypted tab ticket. Session expiry/revocation, logout, Worker changes and stale async auth results must fail closed.
 
 - Incoming pin updates are coalesced and applied once per animation frame. Before applying an authoritative full `state_sync`, flush earlier queued pin updates so a delayed frame cannot overwrite the newer snapshot with stale values. A manual flush cancels its pending animation-frame callback before applying the batch.
 

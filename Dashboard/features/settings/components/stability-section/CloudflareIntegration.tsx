@@ -28,11 +28,11 @@ interface CloudflareIntegrationProps {
 
 const getServerWorkerUrlSnapshot = () => "";
 
-function requestRemoteConfigSync(clearCacheBeforeFetch: boolean): Promise<boolean> {
+function requestRemoteConfigSync(): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     window.dispatchEvent(
       new CustomEvent(REFRESH_CLOUDFLARE_CONFIG_EVENT, {
-        detail: { resolve, clearCacheBeforeFetch },
+        detail: { resolve },
       }),
     );
   });
@@ -95,7 +95,10 @@ export default function CloudflareIntegration({
     setCfUrl(savedUrl);
 
     try {
-      const refreshed = await requestRemoteConfigSync(urlChanged);
+      // A different Worker first needs its own authenticated session. Sign-in triggers /config.
+      if (urlChanged) return;
+
+      const refreshed = await requestRemoteConfigSync();
 
       if (!refreshed) {
         toast.show({
@@ -139,7 +142,7 @@ export default function CloudflareIntegration({
     setIsRefreshingConfig(true);
 
     try {
-      const refreshed = await requestRemoteConfigSync(false);
+      const refreshed = await requestRemoteConfigSync();
 
       if (!refreshed) {
         toast.show({ title: "دریافت تنظیمات از سرور انجام نشد؛ نسخه فعلی حفظ شد.", tone: "error" });

@@ -34,6 +34,8 @@ import type {
   SharedPersonalizationSummary,
 } from "../types";
 import { defaultLocalAuthVault, getRemoteOfflineAuthVault } from "./localAuthVault";
+import type { TabSession } from "./tabSession";
+import { readWorkerPrincipal, readWorkerSession } from "./workerSession";
 
 const AUTH_REQUEST_TIMEOUT_MS = 8000;
 const STATUS_PROBE_TIMEOUT_MS = 4000;
@@ -49,12 +51,6 @@ const offlineFallbackWorkerUrls = new Set<string>();
 interface WorkerErrorPayload {
   error?: string;
   retryAfterSeconds?: number;
-}
-
-interface WorkerAuthSessionResponse {
-  accessToken?: string;
-  expiresAt?: number;
-  user?: AuthUser;
 }
 
 interface WorkerUsersListResponse {
@@ -103,50 +99,60 @@ function sharedPersonalizationsRequireCloudflare(): AuthActionResult<never> {
   };
 }
 
-function buildAuthHeaders(includeJsonContentType = false): Record<string, string> {
-  const token = getAuthBearerToken();
+function buildAuthHeaders(
+  includeJsonContentType = false,
+  token = getActiveAuthBackend() === "cloudflare" ? getAuthBearerToken() : null,
+): Record<string, string> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (includeJsonContentType) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = `Bearer ${token}`;
 
-  if (includeJsonContentType && token) {
-    return {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    };
-  }
-
-  if (includeJsonContentType) {
-    return {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-    };
-  }
-
-  if (token) {
-    return {
-      Accept: "application/json",
-      Authorization: `Bearer ${token}`,
-    };
-  }
-
-  return {
-    Accept: "application/json",
-  };
+  return headers;
 }
 
 async function fetchWithTimeout(
   url: string,
   init: RequestInit,
   timeoutMs = AUTH_REQUEST_TIMEOUT_MS,
+  detachedBearer = false,
 ): Promise<Response> {
+  const activeWorkerUrl = getCloudflareWorkerUrl();
+  const headers = init.headers;
+  const authorization =
+    headers && !(headers instanceof Headers) && !Array.isArray(headers)
+      ? (headers as Record<string, string>).Authorization
+      : undefined;
+  const requestToken = authorization?.startsWith("Bearer ")
+    ? authorization.slice("Bearer ".length)
+    : null;
+
+  if (
+    requestToken &&
+    !detachedBearer &&
+    (requestToken !== getAuthBearerToken() || !url.startsWith(`${activeWorkerUrl}/`))
+  ) {
+    throw new Error("Worker session changed");
+  }
+
   const controller = new AbortController();
   const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    return await fetch(url, {
+    const response = await fetch(url, {
       ...init,
       cache: "no-store",
       signal: controller.signal,
     });
+
+    if (
+      requestToken &&
+      !detachedBearer &&
+      (activeWorkerUrl !== getCloudflareWorkerUrl() || requestToken !== getAuthBearerToken())
+    ) {
+      throw new Error("Worker session changed");
+    }
+
+    return response;
   } finally {
     globalThis.clearTimeout(timer);
   }
@@ -262,7 +268,7 @@ export async function probeAuthStatus(): Promise<AuthActionResult<BackendResolut
       `${baseUrl}/auth/status`,
       {
         method: "GET",
-        headers: buildAuthHeaders(false),
+        headers: buildAuthHeaders(false, null),
       },
       STATUS_PROBE_TIMEOUT_MS,
     );
@@ -336,123 +342,114 @@ function getActiveBackendKind(): AuthBackendKind {
 
   const baseUrl = getCloudflareWorkerUrl();
 
-  return resolvedBackendCache.get(baseUrl) ?? "local";
+  return getActiveAuthBackend() ?? resolvedBackendCache.get(baseUrl) ?? "local";
 }
 
-export async function bootstrapOwnerAccount(
-  input: BootstrapOwnerInput,
+/** Validate the original token without publishing it to the IoT bridge or extending its lifetime. */
+export async function restoreAuthSession(
+  ticket: TabSession,
+  status: AuthStatusSnapshot,
+  baseUrl: string,
+): Promise<AuthSession | "unavailable" | null> {
+  const { backend, accessToken, expiresAt, userId } = ticket;
+  if (expiresAt <= Date.now() || !status.initialized || !status.authEnabled) return null;
+  if (backend === "cloudflare" && status.offlineFallback) return "unavailable";
+  if (backend !== status.backend || baseUrl !== getCloudflareWorkerUrl()) return null;
+
+  let user: AuthUser | null;
+  if (backend === "local") {
+    const vault = status.offlineFallback
+      ? getRemoteOfflineAuthVault(baseUrl)
+      : defaultLocalAuthVault;
+    const result = await vault.getCurrentUser(accessToken);
+    user = result.data ?? null;
+  } else {
+    if (!baseUrl || isMixedContentWorkerUrl(baseUrl)) return null;
+
+    try {
+      const response = await fetchWithTimeout(
+        `${baseUrl}/me`,
+        { method: "GET", headers: buildAuthHeaders(false, accessToken), redirect: "error" },
+        STATUS_PROBE_TIMEOUT_MS,
+        true,
+      );
+      if (response.status === 408 || response.status === 429 || response.status >= 500) {
+        return "unavailable";
+      }
+      if (!response.ok) return null;
+
+      user = await readWorkerPrincipal(response);
+    } catch {
+      // A network failure is not a successful login or a revocation. Allow a manual retry.
+      return "unavailable";
+    }
+  }
+
+  if (
+    !user ||
+    user.id !== userId ||
+    expiresAt <= Date.now() ||
+    baseUrl !== getCloudflareWorkerUrl()
+  ) {
+    return null;
+  }
+  if (backend === "cloudflare") getRemoteOfflineAuthVault(baseUrl).updateCachedRemoteUser(user);
+  if (user.status !== "active") return null;
+
+  return { backend, accessToken, expiresAt, user };
+}
+
+export async function signInAccount(
+  input: LoginInput | BootstrapOwnerInput,
 ): Promise<AuthActionResult<AuthSession>> {
+  const baseUrl = getCloudflareWorkerUrl();
   const probe = await probeAuthStatus();
+  const bootstrap = "workspaceName" in input;
 
   if (!probe.ok || !probe.data) {
     return { ok: false, error: probe.error || "خطا در بررسی وضعیت سامانه." };
   }
+  if (baseUrl !== getCloudflareWorkerUrl()) {
+    return { ok: false, error: "نشانی سرور تغییر کرد؛ دوباره وارد شوید." };
+  }
 
   if (probe.data.backend === "local") {
-    if (probe.data.status.offlineFallback) {
+    if (bootstrap && probe.data.status.offlineFallback) {
       return { ok: false, error: "در حالت آفلاین امکان ایجاد حساب سرور وجود ندارد." };
     }
 
-    return getActiveLocalAuthVault().bootstrapOwner(input);
-  }
-
-  const baseUrl = getCloudflareWorkerUrl();
-
-  try {
-    const res = await fetchWithTimeout(`${baseUrl}/auth/bootstrap`, {
-      method: "POST",
-      headers: buildAuthHeaders(true),
-      body: JSON.stringify(input),
-    });
-
-    if (!res.ok) {
-      const err = await readWorkerError(res, "راه‌اندازی حساب رئیس سامانه ناموفق بود.", false);
-
-      return { ok: false, error: err.error };
-    }
-
-    // SAFETY: Cloudflare auth bootstrap endpoint returns WorkerAuthSessionResponse JSON
-    const data = (await res.json()) as WorkerAuthSessionResponse;
-
-    if (!data.accessToken || !data.user) {
-      return { ok: false, error: "پاسخ سرور برای نشست کاربری ناقص است." };
-    }
-
-    const session: AuthSession = {
-      accessToken: data.accessToken,
-      expiresAt: data.expiresAt ?? Date.now() + 12 * 60 * 60 * 1000,
-      user: data.user,
-      backend: "cloudflare",
-    };
-
-    try {
-      await getRemoteOfflineAuthVault(baseUrl).cacheRemoteAccount(
-        input,
-        data.user,
-        probe.data.status.workspaceName,
-      );
-    } catch {
-      // Online sign-in remains successful even when local storage is unavailable.
-    }
-
-    return { ok: true, data: session };
-  } catch {
-    return { ok: false, error: "خطا در ارتباط با سرور برای راه‌اندازی حساب رئیس سامانه." };
-  }
-}
-
-export async function loginAccount(input: LoginInput): Promise<AuthActionResult<AuthSession>> {
-  const probe = await probeAuthStatus();
-
-  if (!probe.ok || !probe.data) {
-    return { ok: false, error: probe.error || "خطا در بررسی وضعیت سامانه." };
-  }
-
-  if (probe.data.backend === "local") {
-    const localVault = probe.data.status.offlineFallback
-      ? getRemoteOfflineAuthVault(getCloudflareWorkerUrl())
+    const vault = probe.data.status.offlineFallback
+      ? getRemoteOfflineAuthVault(baseUrl)
       : getActiveLocalAuthVault();
-
-    return localVault.login(input);
+    return bootstrap ? vault.bootstrapOwner(input) : vault.login(input);
   }
 
-  const baseUrl = getCloudflareWorkerUrl();
-
   try {
-    const res = await fetchWithTimeout(`${baseUrl}/auth/login`, {
+    const res = await fetchWithTimeout(`${baseUrl}/auth/${bootstrap ? "bootstrap" : "login"}`, {
       method: "POST",
-      headers: buildAuthHeaders(true),
+      headers: buildAuthHeaders(true, null),
       body: JSON.stringify(input),
     });
 
     if (!res.ok) {
-      const err = await readWorkerError(res, "نام کاربری یا رمز عبور نادرست است.", false);
+      const err = await readWorkerError(
+        res,
+        bootstrap ? "راه‌اندازی حساب رئیس سامانه ناموفق بود." : "نام کاربری یا رمز عبور نادرست است.",
+        false,
+      );
 
-      return {
-        ok: false,
-        error: err.error,
-        retryAfterSeconds: err.retryAfterSeconds,
-      };
+      return { ok: false, error: err.error, retryAfterSeconds: err.retryAfterSeconds };
     }
 
-    // SAFETY: Cloudflare auth login endpoint returns WorkerAuthSessionResponse JSON
-    const data = (await res.json()) as WorkerAuthSessionResponse;
-
-    if (!data.accessToken || !data.user) {
-      return { ok: false, error: "پاسخ سرور برای ورود معتبر نیست." };
+    const session = await readWorkerSession(res);
+    if (!session) {
+      return { ok: false, error: "پاسخ سرور برای نشست کاربری معتبر نیست." };
     }
-
-    const session: AuthSession = {
-      accessToken: data.accessToken,
-      expiresAt: data.expiresAt ?? Date.now() + 12 * 60 * 60 * 1000,
-      user: data.user,
-      backend: "cloudflare",
-    };
 
     try {
       await getRemoteOfflineAuthVault(baseUrl).cacheRemoteAccount(
         input,
-        data.user,
+        session.user,
         probe.data.status.workspaceName,
       );
     } catch {

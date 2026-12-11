@@ -7,7 +7,6 @@ import DashboardShell from "@/features/dashboard/components/layout/DashboardShel
 import {
   DASHBOARD_PRESENTATION_RESTORED_EVENT,
   readSavedDisplayMode,
-  syncCloudflareWorkerUrlFromStorage,
   useIoTStore,
   usePreferencesStore,
   WORKFLOWS_UPDATED_EVENT,
@@ -25,8 +24,6 @@ export default function DashboardClientEntry() {
         await usePreferencesStore.persist.rehydrate();
 
         if (cancelled) return;
-
-        syncCloudflareWorkerUrlFromStorage();
 
         const nextMode = readSavedDisplayMode();
 

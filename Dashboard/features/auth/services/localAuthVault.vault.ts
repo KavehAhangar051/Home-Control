@@ -45,7 +45,7 @@ export class LocalAuthVault {
     storage: AuthVaultStorage = defaultBrowserStorage,
     storageKey = LOCAL_AUTH_VAULT_STORAGE_KEY,
   ) {
-    this.ctx = { storage, storageKey, sessions: new Map() };
+    this.ctx = { storage, storageKey };
   }
 
   getStatus(): AuthStatusSnapshot {

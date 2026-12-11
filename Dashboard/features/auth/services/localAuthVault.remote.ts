@@ -1,12 +1,7 @@
 import { hashPassword } from "../core/crypto";
 import { normalizeUsername, normalizeUserPermissions } from "../core/permissions";
 import type { AuthUser, LoginInput } from "../types";
-import {
-  appendAuditEntry,
-  readVault,
-  revokeSessionsForUser,
-  writeVault,
-} from "./localAuthVault.core";
+import { appendAuditEntry, readVault, writeVault } from "./localAuthVault.core";
 import type { StoredVaultUser, VaultRuntimeContext } from "./localAuthVault.types";
 
 /**
@@ -40,7 +35,6 @@ export async function cacheRemoteAccount(
   for (const replaced of replacedUsers) {
     if (replaced.id !== user.id) {
       delete doc.preferencesByUserId[replaced.id];
-      revokeSessionsForUser(ctx, replaced.id);
     }
   }
 
@@ -63,7 +57,6 @@ export async function cacheRemoteAccount(
   doc.users.push(cachedUser);
   doc.workspaceName = workspaceName.trim() || doc.workspaceName;
   delete doc.failedAttempts[username];
-  revokeSessionsForUser(ctx, user.id);
   appendAuditEntry(
     doc,
     cachedUser,
@@ -116,7 +109,6 @@ export function syncCachedRemoteUsers(
       doc.users = doc.users.filter((item) => item.id !== cached.id);
       delete doc.preferencesByUserId[cached.id];
       delete doc.failedAttempts[cached.username];
-      revokeSessionsForUser(ctx, cached.id);
       changed = true;
       continue;
     }
@@ -144,7 +136,6 @@ export function removeCachedRemoteUser(ctx: VaultRuntimeContext, userId: string)
   doc.users = doc.users.filter((item) => item.id !== userId);
   delete doc.preferencesByUserId[userId];
   delete doc.failedAttempts[target.username];
-  revokeSessionsForUser(ctx, userId);
   writeVault(ctx, doc);
 }
 
@@ -164,6 +155,7 @@ export async function updateCachedRemotePassword(
   if (!target) return;
 
   target.passwordHash = await hashPassword(newPassword);
+  target.sessions = [];
   target.updatedAt = Date.now();
   writeVault(ctx, doc);
 }

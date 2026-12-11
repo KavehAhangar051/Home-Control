@@ -10,6 +10,6 @@ export const defaultBrowserStorage: AuthVaultStorage = {
   setItem: (key, value) => {
     if (typeof window === "undefined") return;
 
-    void writeKvSync(key, value);
+    return writeKvSync(key, value);
   },
 };

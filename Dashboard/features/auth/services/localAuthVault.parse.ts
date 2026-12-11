@@ -17,10 +17,11 @@ import type {
   UserPreferencesSnapshot,
   UserRole,
 } from "../types";
-import { MAX_AUDIT_ENTRIES } from "./localAuthVault.constants";
+import { MAX_AUDIT_ENTRIES, MAX_SESSIONS_PER_USER } from "./localAuthVault.constants";
 import type {
   LocalAuthVaultDocument,
   StoredFailedAttempt,
+  StoredLocalSession,
   StoredVaultUser,
 } from "./localAuthVault.types";
 
@@ -99,6 +100,26 @@ function parsePasswordHashRecord(raw: JsonValue | undefined): PasswordHashRecord
   };
 }
 
+function parseLocalSessions(raw: JsonValue | undefined): StoredLocalSession[] {
+  const sessions: StoredLocalSession[] = [];
+  if (!Array.isArray(raw)) return sessions;
+
+  const now = Date.now();
+  for (const entry of raw.slice(-MAX_SESSIONS_PER_USER)) {
+    if (
+      isJsonObject(entry) &&
+      isJsonString(entry.tokenHash) &&
+      /^[0-9a-f]{64}$/.test(entry.tokenHash) &&
+      isJsonNumber(entry.expiresAt) &&
+      entry.expiresAt > now
+    ) {
+      sessions.push({ tokenHash: entry.tokenHash, expiresAt: entry.expiresAt });
+    }
+  }
+
+  return sessions;
+}
+
 function parseStoredUser(raw: JsonValue): StoredVaultUser | null {
   if (!isJsonObject(raw)) return null;
 
@@ -151,6 +172,7 @@ function parseStoredUser(raw: JsonValue): StoredVaultUser | null {
     profile,
     permissions: normalizeUserPermissions(rawPermissions, raw.role),
     passwordHash,
+    sessions: raw.status === "active" ? parseLocalSessions(raw.sessions) : [],
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
     lastLoginAt: isJsonNumber(raw.lastLoginAt) ? raw.lastLoginAt : null,

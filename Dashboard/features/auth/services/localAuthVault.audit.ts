@@ -7,7 +7,7 @@ export async function getAuditLogs(
   token: string | null | undefined,
 ): Promise<AuthActionResult<AuditLogEntry[]>> {
   const doc = readVault(ctx);
-  const caller = await authenticateCaller(ctx, token, doc);
+  const caller = await authenticateCaller(token, doc);
 
   if (!caller) {
     return { ok: false, error: "نشست کاربری معتبر نیست." };
@@ -29,7 +29,7 @@ export async function appendActivityEvent(
   detail: string,
 ): Promise<void> {
   const doc = readVault(ctx);
-  const caller = await authenticateCaller(ctx, token, doc);
+  const caller = await authenticateCaller(token, doc);
 
   if (!caller) return;
 

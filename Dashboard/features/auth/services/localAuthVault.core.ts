@@ -1,6 +1,10 @@
 import { generateSecureToken, sha256Hex } from "../core/crypto";
 import type { AuditEventAction, AuditLogEntry, AuthSession, AuthStatusSnapshot } from "../types";
-import { MAX_AUDIT_ENTRIES, SESSION_TTL_MS } from "./localAuthVault.constants";
+import {
+  MAX_AUDIT_ENTRIES,
+  MAX_SESSIONS_PER_USER,
+  SESSION_TTL_MS,
+} from "./localAuthVault.constants";
 import { parseVaultDocument, toPublicUser } from "./localAuthVault.parse";
 import type {
   LocalAuthVaultDocument,
@@ -12,8 +16,8 @@ export function readVault(ctx: VaultRuntimeContext): LocalAuthVaultDocument {
   return parseVaultDocument(ctx.storage.getItem(ctx.storageKey));
 }
 
-export function writeVault(ctx: VaultRuntimeContext, doc: LocalAuthVaultDocument): void {
-  ctx.storage.setItem(ctx.storageKey, JSON.stringify(doc));
+export function writeVault(ctx: VaultRuntimeContext, doc: LocalAuthVaultDocument) {
+  return ctx.storage.setItem(ctx.storageKey, JSON.stringify(doc));
 }
 
 export function appendAuditEntry(
@@ -47,17 +51,18 @@ export function appendAuditEntry(
 
 export async function createSessionForUser(
   ctx: VaultRuntimeContext,
+  doc: LocalAuthVaultDocument,
   user: StoredVaultUser,
 ): Promise<AuthSession> {
   const accessToken = generateSecureToken(32);
   const tokenHash = await sha256Hex(accessToken);
   const expiresAt = Date.now() + SESSION_TTL_MS;
 
-  ctx.sessions.set(tokenHash, {
-    tokenHash,
-    userId: user.id,
-    expiresAt,
-  });
+  // Only local token digests belong in the vault. User removal also removes all its sessions.
+  user.sessions = [...(user.sessions ?? []), { tokenHash, expiresAt }].slice(
+    -MAX_SESSIONS_PER_USER,
+  );
+  await writeVault(ctx, doc);
 
   return {
     accessToken,
@@ -67,43 +72,22 @@ export async function createSessionForUser(
   };
 }
 
-export function revokeSessionsForUser(ctx: VaultRuntimeContext, userId: string): void {
-  for (const [tokenHash, session] of ctx.sessions.entries()) {
-    if (session.userId === userId) {
-      ctx.sessions.delete(tokenHash);
-    }
-  }
-}
-
 export async function authenticateCaller(
-  ctx: VaultRuntimeContext,
   token: string | null | undefined,
   doc: LocalAuthVaultDocument,
 ): Promise<{ user: StoredVaultUser; tokenHash: string } | null> {
   const cleanToken = token?.trim();
-
   if (!cleanToken) return null;
 
   const tokenHash = await sha256Hex(cleanToken);
-  const session = ctx.sessions.get(tokenHash);
+  const now = Date.now();
+  const user = doc.users.find(
+    (item) =>
+      item.status === "active" &&
+      item.sessions?.some((session) => session.tokenHash === tokenHash && session.expiresAt > now),
+  );
 
-  if (!session) return null;
-
-  if (session.expiresAt <= Date.now()) {
-    ctx.sessions.delete(tokenHash);
-
-    return null;
-  }
-
-  const user = doc.users.find((item) => item.id === session.userId);
-
-  if (!user || user.status !== "active") {
-    ctx.sessions.delete(tokenHash);
-
-    return null;
-  }
-
-  return { user, tokenHash };
+  return user ? { user, tokenHash } : null;
 }
 
 export function getAuthStatusSnapshot(ctx: VaultRuntimeContext): AuthStatusSnapshot {

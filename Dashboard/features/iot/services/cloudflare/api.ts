@@ -87,11 +87,14 @@ async function fetchCloudflareConfigOnce(
   const timeout = createTimeoutSignal(timeoutMs);
 
   try {
+    // A retry may run after a Worker switch. Never forward a new session to the old URL.
+    if (baseUrl !== getCloudflareWorkerUrl()) throw new HttpStatusError(409, "Worker changed");
+
     const headers: Record<string, string> = {
       Accept: "application/json",
     };
 
-    const bearerToken = getAuthBearerToken();
+    const bearerToken = getActiveAuthBackend() === "cloudflare" ? getAuthBearerToken() : null;
 
     if (bearerToken) {
       headers.Authorization = `Bearer ${bearerToken}`;
@@ -107,7 +110,7 @@ async function fetchCloudflareConfigOnce(
 
     const res = await executeFetch(url, fetchInit);
 
-    if (res.status === 401 && getActiveAuthBackend() === "cloudflare") {
+    if (res.status === 401 && bearerToken && bearerToken === getAuthBearerToken()) {
       notifyAuthSessionExpired();
     }
 
@@ -119,6 +122,12 @@ async function fetchCloudflareConfigOnce(
     }
 
     const data = await res.json();
+    if (
+      baseUrl !== getCloudflareWorkerUrl() ||
+      (bearerToken && bearerToken !== getAuthBearerToken())
+    ) {
+      throw new HttpStatusError(409, "Worker session changed");
+    }
     const parsed = deserializeFromCloudflare(data);
     // Keep active endpoint authoritative; older saved configs may contain legacy URL.
     parsed.worker_url = baseUrl;
@@ -250,6 +259,11 @@ async function sendWorkerPostOnce(
   const timeout = createTimeoutSignal(timeoutMs);
 
   try {
+    const activeWorkerUrl = getCloudflareWorkerUrl();
+    if (!activeWorkerUrl || !url.startsWith(`${activeWorkerUrl}/`)) {
+      throw new HttpStatusError(409, "Worker changed");
+    }
+
     const serializedBody = JSON.stringify(payload);
     // Browser Fetch `keepalive` enforces a strict 64 KiB body cap; use conservative UTF-8 estimate.
     const canKeepalive = serializedBody.length * 3 < 60_000;
@@ -258,7 +272,7 @@ async function sendWorkerPostOnce(
       "Content-Type": "application/json",
     };
 
-    const bearerToken = getAuthBearerToken();
+    const bearerToken = getActiveAuthBackend() === "cloudflare" ? getAuthBearerToken() : null;
 
     if (bearerToken) {
       headers.Authorization = `Bearer ${bearerToken}`;
@@ -276,7 +290,14 @@ async function sendWorkerPostOnce(
 
     const res = await executeFetch(url, fetchInit);
 
-    if (res.status === 401 && getActiveAuthBackend() === "cloudflare") {
+    if (
+      activeWorkerUrl !== getCloudflareWorkerUrl() ||
+      (bearerToken && bearerToken !== getAuthBearerToken())
+    ) {
+      throw new HttpStatusError(409, "Worker session changed");
+    }
+
+    if (res.status === 401 && bearerToken && bearerToken === getAuthBearerToken()) {
       notifyAuthSessionExpired();
     }
 
