@@ -139,7 +139,10 @@ function readCompositorViewport(deps: SheetViewportAnimatorDeps): CanvasViewport
 
     if (open < 0) return null;
 
-    const values = transform.slice(open + 1, -1).split(",").map(Number);
+    const values = transform
+      .slice(open + 1, -1)
+      .split(",")
+      .map(Number);
     const x = values[is3d ? 12 : 4];
     const y = values[is3d ? 13 : 5];
     const zoom = Math.hypot(values[0], values[1]);
@@ -208,7 +211,12 @@ export function createSheetViewportAnimator(
     const worldPlane = deps.getWorldPlane();
     const gridLayer = deps.getGridLayer();
 
-    if (!worldPlane || !gridLayer || typeof worldPlane.animate !== "function" || typeof gridLayer.animate !== "function") {
+    if (
+      !worldPlane ||
+      !gridLayer ||
+      typeof worldPlane.animate !== "function" ||
+      typeof gridLayer.animate !== "function"
+    ) {
       return false;
     }
 
@@ -239,7 +247,9 @@ export function createSheetViewportAnimator(
       });
     }
 
-    if (deps.prepareViewportAnimation && !deps.prepareViewportAnimation(start, target)) {
+    const startViewport: CanvasViewport = { x: start.x, y: start.y, zoom: target.zoom };
+
+    if (deps.prepareViewportAnimation && !deps.prepareViewportAnimation(startViewport, target)) {
       return false;
     }
 
@@ -257,7 +267,7 @@ export function createSheetViewportAnimator(
     } catch {
       worldAnimation?.cancel();
       gridAnimation?.cancel();
-      deps.finishViewportAnimation?.(start);
+      deps.finishViewportAnimation?.(startViewport);
       return false;
     }
 
@@ -267,7 +277,7 @@ export function createSheetViewportAnimator(
     if (!world || !grid) {
       world?.cancel();
       grid?.cancel();
-      deps.finishViewportAnimation?.(start);
+      deps.finishViewportAnimation?.(startViewport);
       return false;
     }
 
@@ -320,7 +330,10 @@ export function createSheetViewportAnimator(
     if (
       Math.abs(dz) < 0.0005 &&
       startCompositorPanAnimation(
-        [{ x: start.x, y: start.y }, { x: safeTarget.x, y: safeTarget.y }],
+        [
+          { x: start.x, y: start.y },
+          { x: safeTarget.x, y: safeTarget.y },
+        ],
         durationMs,
         "flight",
         safeTarget,

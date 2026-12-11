@@ -1,3 +1,9 @@
+## Dashboard 1.41.20 — Free Canvas compositor viewport handoff fix
+
+- Passes a complete camera viewport, including zoom, to spatial-culling preparation and cleanup during compositor pan animations. This fixes the invalid viewport passed by the initial compositor integration, which could produce invalid culling bounds and fail TypeScript validation.
+- Applies the repository's Biome formatting to the affected animator and culling code.
+- No Native, ESP32, backend, MQTT/WebSocket, or persistence contract changes.
+
 ## Dashboard 1.41.19 — Free Canvas compositor-owned camera motion
 
 - Runs eligible pan-only inertia and programmatic camera flights through Web Animations API transform keyframes on the world and grid layers; zoom-changing flights and unsupported cases keep the existing JavaScript fallback.

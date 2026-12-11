@@ -160,7 +160,13 @@ function createCanvasViewportCuller(
     if (!animationRange || !spatialIndex || nodes.length === 0) return;
 
     const { start, end, steps } = animationRange;
-    const revealCandidate = (index: number, left: number, top: number, right: number, bottom: number) => {
+    const revealCandidate = (
+      index: number,
+      left: number,
+      top: number,
+      right: number,
+      bottom: number,
+    ) => {
       const node = nodes[index];
 
       if (!node) return;
