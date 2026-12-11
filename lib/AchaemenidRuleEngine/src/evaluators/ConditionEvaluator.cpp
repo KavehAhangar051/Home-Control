@@ -20,6 +20,13 @@ HOT_PATH bool ConditionEvaluator::evaluateSingle(const RuleCondition& cond, cons
     return !pinManager->getPinState(cond.sourcePin);
   }
 
+  if (cond.op == COND_INPUT_EVENT_WITHIN) {
+    const bool expectedPolarity = (cond.value & 0x01U) != 0U;
+    const int8_t holdTime = decodeRuleEventHoldTime(cond.value);
+    return pinManager->hasInputEventWithin(cond.sourcePin, expectedPolarity, holdTime, cond.maxValue,
+                                           static_cast<uint32_t>(millis()));
+  }
+
   const int16_t rawAnalog = pinManager->getPinAnalogValue(cond.sourcePin);
   if (UNLIKELY(rawAnalog < 0)) {
     return false;

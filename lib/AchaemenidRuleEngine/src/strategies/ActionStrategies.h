@@ -22,6 +22,7 @@ public:
   HOT_PATH static void executeUnchecked(const RuleAction& act, int sourcePin, RuleContext& ctx);
   HOT_PATH static bool executeMatchingHold(const RuleAction* actions, int count, int matchHoldTime, int sourcePin,
                                            RuleContext& ctx);
+  HOT_PATH static void applyProportionalAnalog(int targetPin, uint16_t targetDuty, RuleContext& ctx);
 };
 
 } // namespace rules

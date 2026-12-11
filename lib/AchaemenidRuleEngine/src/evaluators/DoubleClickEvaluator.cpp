@@ -43,6 +43,7 @@ HOT_PATH bool DoubleClickEvaluator::onStateStart(int sourcePin, bool newState, c
     _ctx.pinManager->setClickCountByPin(sourcePin, 0);
     _ctx.pinManager->setLastClickTimeByPin(sourcePin, 0);
     _ctx.pinManager->setIsHandledByPin(sourcePin, true);
+    _ctx.pinManager->recordInputEvent(sourcePin, newState, RULE_TRIGGER_DOUBLE_CLICK, static_cast<uint32_t>(now));
 
     INFOF("[Rule] DOUBLE CLICK detected on GPIO%d (%s)", sourcePin, newState ? "HIGH" : "LOW");
     ActionExecutor::executeMatchingHold(startActions, startCount, RULE_TRIGGER_DOUBLE_CLICK, sourcePin, _ctx);
@@ -97,6 +98,7 @@ HOT_PATH bool DoubleClickEvaluator::onStateRelease(int sourcePin, bool releasedS
           if (ctxCopy.pinManager == nullptr) return;
           ctxCopy.pinManager->setDoubleClickTimerIdByPin(sourcePin, uniuno::TimerHandle());
           ctxCopy.pinManager->setClickCountByPin(sourcePin, 0);
+          ctxCopy.pinManager->recordInputEvent(sourcePin, releasedState, 0, static_cast<uint32_t>(millis()));
 
           // Execute deferred single-click (requiredHoldTime == 0) actions if still configured
           const RuleConfig* liveRule = ctxCopy.pinManager->getRuleByPinPtr(sourcePin);

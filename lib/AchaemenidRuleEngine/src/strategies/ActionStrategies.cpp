@@ -144,33 +144,48 @@ HOT_PATH void ActionExecutor::execute(const RuleAction& act, int sourcePin, Rule
   executeUnchecked(act, sourcePin, ctx);
 }
 
+HOT_PATH void ActionExecutor::applyProportionalAnalog(int targetPin, uint16_t targetDuty, RuleContext& ctx) {
+  if (UNLIKELY(ctx.pinManager == nullptr || !ctx.pinManager->isAnalogOutputPin(targetPin))) return;
+  const int16_t clamped =
+      targetDuty > MAX_ANALOG_OUTPUT_VALUE ? static_cast<int16_t>(MAX_ANALOG_OUTPUT_VALUE) : static_cast<int16_t>(targetDuty);
+  applyState(targetPin, clamped > 0, clamped, ctx);
+}
+
 HOT_PATH bool ActionExecutor::executeMatchingHold(const RuleAction* actions, int count, int matchHoldTime,
                                                   int sourcePin, RuleContext& ctx) {
   if (UNLIKELY(actions == nullptr || count <= 0 || ctx.pinManager == nullptr)) return false;
 
   const int safeCount = (count <= MAX_RULE_ACTIONS_PER_SIDE) ? count : MAX_RULE_ACTIONS_PER_SIDE;
-  uint16_t passMask = 0;
+  bool anyExecuted = false;
 
-  // Phase 1: Evaluate all matching actions against the pre-execution pin snapshot
-  // so earlier actions in the batch cannot alter conditions seen by sibling actions.
+  // Pass 1: Unconditional actions always execute first.
   for (int i = 0; i < safeCount; ++i) {
-    if (!actions[i].workerOnly && actions[i].requiredHoldTime == matchHoldTime &&
+    if (!actions[i].workerOnly && actions[i].requiredHoldTime == matchHoldTime && actions[i].conditionCount == 0) {
+      executeUnchecked(actions[i], sourcePin, ctx);
+      anyExecuted = true;
+    }
+  }
+
+  // Pass 2: Evaluate conditional actions after unconditional ones, then dispatch every passing action.
+  uint16_t passMask = 0;
+  for (int i = 0; i < safeCount; ++i) {
+    if (!actions[i].workerOnly && actions[i].requiredHoldTime == matchHoldTime && actions[i].conditionCount > 0 &&
         ConditionEvaluator::evaluateAll(actions[i].conditions, actions[i].conditionCount, actions[i].conditionLogic,
                                         ctx.pinManager)) {
       passMask |= static_cast<uint16_t>(1U << i);
     }
   }
 
-  if (passMask == 0) return false;
-
-  // Phase 2: Dispatch all actions whose guard conditions passed
-  for (int i = 0; i < safeCount; ++i) {
-    if ((passMask & static_cast<uint16_t>(1U << i)) != 0U) {
-      executeUnchecked(actions[i], sourcePin, ctx);
+  if (passMask != 0) {
+    for (int i = 0; i < safeCount; ++i) {
+      if ((passMask & static_cast<uint16_t>(1U << i)) != 0U) {
+        executeUnchecked(actions[i], sourcePin, ctx);
+        anyExecuted = true;
+      }
     }
   }
 
-  return true;
+  return anyExecuted;
 }
 
 HOT_PATH void ActionExecutor::executeUnchecked(const RuleAction& act, int sourcePin, RuleContext& ctx) {

@@ -63,7 +63,7 @@ static void onAnalogChanged_cached(const AnalogInputChange& ch, const RuleConfig
         ch.resolution};
     eventBus.dispatch(changed);
   }
-  if (ch.rangeMaskChanged && ruleEngine) {
+  if ((ch.rangeMaskChanged || (ch.valueChanged && r.hasProportionalActions())) && ruleEngine) {
     ruleEngine->handleAnalogInput(ch, r);
   }
   if (ch.thresholdChanged) {

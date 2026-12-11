@@ -639,6 +639,34 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
           }
         }
       }
+    } else if (strncmp(p, "RP ", 3) == 0) {
+      // One proportional output mapping for a previously declared range: RP rid=0 tgt=18 min=0 max=100 unit=0
+      if (hasActiveSeg && activeSegPtr->valid) {
+        RuleConfig& rule = activeSegPtr->rule;
+        const int rangeId = kvp.getInt("rid", -1);
+        char targetBuf[16] = {0};
+        if (rangeId >= 0 && rangeId < rule.analogRangeCount && kvp.getValue("tgt", targetBuf, sizeof(targetBuf))) {
+          const int targetPin = parsePinNumber(targetBuf);
+          AnalogRangeRule& range = rule.analogRanges[rangeId];
+          if (isValidManagedPin(targetPin) &&
+              range.proportionalActionCount < MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS) {
+            const int rawUnit = kvp.getInt("unit", RULE_ANALOG_STEP_PERCENT);
+            const RuleAnalogStepUnit unit =
+                rawUnit == RULE_ANALOG_STEP_RAW ? RULE_ANALOG_STEP_RAW : RULE_ANALOG_STEP_PERCENT;
+            const int maxBound = unit == RULE_ANALOG_STEP_RAW ? MAX_ANALOG_OUTPUT_VALUE : 100;
+            int rawMin = kvp.getInt("min", 0);
+            int rawMax = kvp.getInt("max", maxBound);
+            rawMin = rawMin < 0 ? 0 : (rawMin > maxBound ? maxBound : rawMin);
+            rawMax = rawMax < 0 ? 0 : (rawMax > maxBound ? maxBound : rawMax);
+            AnalogRangeProportionalAction& prop = range.proportionalActions[range.proportionalActionCount++];
+            prop.reset();
+            prop.targetPin = static_cast<int8_t>(targetPin);
+            prop.unit = unit;
+            prop.outMin = static_cast<uint16_t>(rawMin);
+            prop.outMax = static_cast<uint16_t>(rawMax);
+          }
+        }
+      }
     } else if (strncmp(p, "RR ", 3) == 0) {
       // Legacy single-action range record. Convert it into the matching edge list.
       if (hasActiveSeg && activeSegPtr->valid) {
@@ -1107,7 +1135,7 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
       offset += binary_protocol::ANALOG_RANGE_V3_RECORD_HEADER_SIZE;
 
       if (minVal > MAX_ANALOG_INPUT_VALUE || maxVal > MAX_ANALOG_INPUT_VALUE ||
-          hysteresis > (MAX_ANALOG_INPUT_VALUE / 2U) || (rangeFlags & 0xFEU) != 0U ||
+          hysteresis > (MAX_ANALOG_INPUT_VALUE / 2U) || (rangeFlags & 0xFCU) != 0U ||
           enterCount > MAX_ANALOG_RANGE_ACTIONS_PER_EDGE || exitCount > MAX_ANALOG_RANGE_ACTIONS_PER_EDGE ||
           (conditionMeta & 0xE0U) != 0U) {
         return false;
@@ -1181,6 +1209,34 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
           return false;
         }
         ++range.exitActionCount;
+      }
+      if ((rangeFlags & binary_protocol::ANALOG_RANGE_FLAG_HAS_PROPORTIONAL) != 0U) {
+        if (offset >= len) {
+          return false;
+        }
+        const uint8_t propCount = payload[offset++];
+        if (propCount > MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS ||
+            offset + (static_cast<size_t>(propCount) * binary_protocol::ANALOG_RANGE_PROPORTIONAL_ACTION_SIZE) > len) {
+          return false;
+        }
+        for (uint8_t propIndex = 0; propIndex < propCount; ++propIndex) {
+          const int8_t targetPin = static_cast<int8_t>(payload[offset]);
+          const uint8_t propFlags = payload[offset + 1];
+          const uint16_t outMin = readUint16LE(payload, offset + 2);
+          const uint16_t outMax = readUint16LE(payload, offset + 4);
+          offset += binary_protocol::ANALOG_RANGE_PROPORTIONAL_ACTION_SIZE;
+          const uint8_t unitRaw = propFlags & 0x01U;
+          const uint16_t maxBound = unitRaw == RULE_ANALOG_STEP_RAW ? MAX_ANALOG_OUTPUT_VALUE : 100U;
+          if (!isValidManagedPin(targetPin) || (propFlags & 0xFEU) != 0U || outMin > maxBound || outMax > maxBound) {
+            return false;
+          }
+          AnalogRangeProportionalAction& prop = range.proportionalActions[range.proportionalActionCount++];
+          prop.reset();
+          prop.targetPin = targetPin;
+          prop.unit = static_cast<RuleAnalogStepUnit>(unitRaw);
+          prop.outMin = outMin;
+          prop.outMax = outMax;
+        }
       }
     }
     if (offset != len) {
