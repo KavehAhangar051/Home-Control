@@ -27,7 +27,7 @@ import {
 /**
  * Normalizes a persisted `MacroActionCondition` from Cloudflare or user drafts.
  */
-export function normalizeMacroActionCondition(
+function normalizeMacroActionCondition(
   raw?: Partial<MacroActionCondition> | null,
 ): MacroActionCondition | undefined {
   if (!raw) return undefined;

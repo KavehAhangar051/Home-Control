@@ -21,7 +21,17 @@
     "tests/**/*.test.mjs",
     "tools/oxlint/anti-slop/index.ts",
     "components/gauge/index.ts",
-    "features/*/index.ts"
+    "features/*/index.ts",
+    "features/auth/services/localAuthVault.ts",
+    "features/iot/components/spatial/spatialSceneEngine.ts",
+    "features/iot/services/configBackupService.ts",
+    "features/iot/utils/compositeDevices.ts",
+    "features/iot/utils/macroEngine.ts",
+    "features/settings/components/daily-icons/dailyIconAssets.ts",
+    "features/settings/components/daily-icons/dailyIconStorage.ts",
+    "lib/audio/playlist.ts",
+    "lib/capacitor/animated-icon-widget.ts",
+    "lib/capacitor/daily-icon-shortcuts.ts"
   ],
   "ignoreBinaries": [
     "cap"
@@ -36,6 +46,22 @@
       "types"
     ],
     "features/*/index.ts": [
+      "exports",
+      "types"
+    ],
+    "features/auth/services/localAuthVault.ts": [
+      "exports",
+      "types"
+    ],
+    "features/iot/components/spatial/spatialSceneEngine.ts": [
+      "exports",
+      "types"
+    ],
+    "features/iot/utils/compositeDevices.ts": [
+      "exports",
+      "types"
+    ],
+    "features/iot/utils/macroEngine.ts": [
       "exports",
       "types"
     ]

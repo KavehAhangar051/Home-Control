@@ -41,7 +41,7 @@ export function clampThermostatTargetC(value?: number | null): number {
 }
 
 /** Clamps thermostat hysteresis deadband to `0.5..5°C` rounded to the nearest `0.5°C`. */
-export function clampThermostatHysteresisC(value?: number | null): number {
+function clampThermostatHysteresisC(value?: number | null): number {
   if (value === undefined || value === null || !Number.isFinite(value)) {
     return DEFAULT_THERMOSTAT_HYSTERESIS_C;
   }

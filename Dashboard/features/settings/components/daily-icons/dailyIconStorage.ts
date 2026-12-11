@@ -116,10 +116,7 @@ async function validateImage(file: File): Promise<void> {
   }
 }
 
-export async function saveDailyIconUpload(
-  profileId: string,
-  file: File,
-): Promise<DailyIconAssignment> {
+async function saveDailyIconUpload(profileId: string, file: File): Promise<DailyIconAssignment> {
   if (!profileId) throw new Error("شناسه پروفایل آماده نیست.");
   if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
     throw new Error("حجم فایل باید بیشتر از صفر و حداکثر ۸ مگابایت باشد.");
@@ -184,7 +181,7 @@ export async function getDailyIconBlob(
   }
 }
 
-export async function deleteDailyIconUpload(profileId: string, assetId: string): Promise<void> {
+async function deleteDailyIconUpload(profileId: string, assetId: string): Promise<void> {
   if (!profileId || !assetId || typeof indexedDB === "undefined") return;
   const database = await openDatabase();
 
@@ -197,4 +194,4 @@ export async function deleteDailyIconUpload(profileId: string, assetId: string):
   }
 }
 
-export const DAILY_ICON_MAX_UPLOAD_BYTES = MAX_UPLOAD_BYTES;
+const DAILY_ICON_MAX_UPLOAD_BYTES = MAX_UPLOAD_BYTES;

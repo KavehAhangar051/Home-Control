@@ -45,10 +45,6 @@ import type { JsonObject, JsonValue } from "@/lib/json";
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString } from "@/lib/json";
 import type { DashboardBackupBundle } from "./configBackup.types";
 
-export function isObjectRecord(value: JsonValue): value is JsonObject {
-  return isJsonObject(value);
-}
-
 function isLayoutDocument(value: unknown): value is JsonValue & SavedTrellisLayout["document"] {
   if (!isJsonObject(value)) return false;
 

@@ -13,7 +13,6 @@ interface DailyIconShortcutsPlugin {
     enabled: boolean;
     icons: NativeDailyIcon[];
   }): Promise<{ success: boolean; savedDays?: number }>;
-  pinDailyIconShortcut(options: { profileId: string }): Promise<{ success: boolean }>;
 }
 
 const nativeDailyIconShortcuts = registerPlugin<DailyIconShortcutsPlugin>(
@@ -27,13 +26,4 @@ export async function syncDailyIconShortcuts(
 ): Promise<void> {
   if (!isAndroidNativePlatform() || !profileId) return;
   await nativeDailyIconShortcuts.syncDailyIcons({ profileId, enabled, icons });
-}
-
-export async function pinDailyIconShortcut(profileId: string): Promise<void> {
-  if (!isAndroidNativePlatform() || !profileId) {
-    throw new Error("میانبر آیکون شخصی فقط در نسخه Android قابل ساخت است.");
-  }
-
-  const result = await nativeDailyIconShortcuts.pinDailyIconShortcut({ profileId });
-  if (!result.success) throw new Error("ساخت میانبر توسط Android تأیید نشد.");
 }

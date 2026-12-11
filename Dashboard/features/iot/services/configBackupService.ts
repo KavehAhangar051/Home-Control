@@ -55,7 +55,6 @@ import {
 } from "./configBackup.workspaces";
 
 export {
-  DASHBOARD_BACKUP_SCHEMA,
   type DashboardBackupBundle,
   type RestoreDashboardResult,
   WORKFLOWS_UPDATED_EVENT,

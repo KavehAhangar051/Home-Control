@@ -32,7 +32,7 @@ export function getAppIconPreviewUrl(id: DailyIconPresetId | "default"): string 
   return getDailyIconPresetUrl(id);
 }
 
-export function createPresetAssignment(id: DailyIconPresetId): DailyIconAssignment {
+function createPresetAssignment(id: DailyIconPresetId): DailyIconAssignment {
   const preset = getDailyIconPreset(id);
   if (!preset) throw new Error("تصویر پیش‌فرض معتبر نیست.");
 

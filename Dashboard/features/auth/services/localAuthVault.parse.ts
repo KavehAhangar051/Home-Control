@@ -24,7 +24,7 @@ import type {
   StoredVaultUser,
 } from "./localAuthVault.types";
 
-export function createEmptyVaultDocument(): LocalAuthVaultDocument {
+function createEmptyVaultDocument(): LocalAuthVaultDocument {
   return {
     version: 1,
     workspaceName: "خانه هوشمند",

@@ -12,7 +12,6 @@ interface AnimatedIconWidgetPlugin {
     gifBase64: string;
   }): Promise<{ success: boolean; frames?: number }>;
   refresh(): Promise<{ success: boolean }>;
-  pin(): Promise<{ success: boolean; requestAccepted?: boolean }>;
 }
 
 const animatedIconWidget = registerPlugin<AnimatedIconWidgetPlugin>("AnimatedIconWidget");
@@ -51,14 +50,4 @@ export async function refreshAnimatedIconWidget(): Promise<void> {
   if (!isAndroidNativePlatform()) return;
   const result = await animatedIconWidget.refresh();
   if (!result.success) throw new Error("بازآوری ویجت متحرک ناموفق بود.");
-}
-
-export async function pinAnimatedIconWidget(): Promise<void> {
-  if (!isAndroidNativePlatform()) {
-    throw new Error("افزودن ویجت متحرک فقط در نسخه Android پشتیبانی می‌شود.");
-  }
-  const result = await animatedIconWidget.pin();
-  if (!result.success || !result.requestAccepted) {
-    throw new Error("لانچر درخواست افزودن ویجت را نپذیرفت.");
-  }
 }

@@ -34,7 +34,14 @@ function isDashboardShippedPath(filePath) {
 }
 
 function isNativeShippedPath(filePath) {
-  return filePath.startsWith("android/") || /^capacitor\.config\./.test(filePath);
+  return (
+    filePath.startsWith("android/") ||
+    filePath.startsWith("lib/capacitor/") ||
+    filePath.startsWith("scripts/native/") ||
+    filePath === "scripts/prepare-android.mjs" ||
+    filePath === "scripts/install-capacitor-platform.mjs" ||
+    /^capacitor\.config\./.test(filePath)
+  );
 }
 
 const metadata = JSON.parse(await readFile(new URL("../version.json", import.meta.url), "utf8"));
@@ -82,4 +89,6 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.info("Track version bump check passed: all modified shipped tracks have newer version metadata.");
+console.info(
+  "Track version bump check passed: all modified shipped tracks have newer version metadata.",
+);

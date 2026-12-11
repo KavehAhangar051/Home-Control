@@ -36,14 +36,12 @@ function toPersianDigits(value: number | string): string {
 
 const TOTAL_TRACKS_FA = toPersianDigits(PLAYLIST_FILES.length);
 
-export const INSTRUMENTAL_PLAYLIST: readonly PlaylistTrackItem[] = PLAYLIST_FILES.map(
-  (id, index) => ({
-    id,
-    title: `قطعه بیکلام ${toPersianDigits(id)}`,
-    creator: `پلی‌لیست بیکلام · ${toPersianDigits(index + 1)} از ${TOTAL_TRACKS_FA}`,
-    path: `${CDN_PLAYLIST_BASE_URL}/${id}.mp3`,
-  }),
-);
+const INSTRUMENTAL_PLAYLIST: readonly PlaylistTrackItem[] = PLAYLIST_FILES.map((id, index) => ({
+  id,
+  title: `قطعه بیکلام ${toPersianDigits(id)}`,
+  creator: `پلی‌لیست بیکلام · ${toPersianDigits(index + 1)} از ${TOTAL_TRACKS_FA}`,
+  path: `${CDN_PLAYLIST_BASE_URL}/${id}.mp3`,
+}));
 
 export function getInstrumentalPlaylist(): readonly PlaylistTrackItem[] {
   return INSTRUMENTAL_PLAYLIST;
