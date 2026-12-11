@@ -9,6 +9,7 @@ import {
 } from "./canvasGeometry";
 import type { CanvasViewport } from "./canvasTypes";
 import { areSheetAnimationsAllowed } from "./nodeMotion";
+import { updateCanvasNodeCulling } from "./canvasViewportCulling";
 
 /**
  * Directly updates the 2D-transformed world plane and dot-grid layers plus cached zoom
@@ -28,6 +29,8 @@ export function applyViewportToDom(
     if (worldPlane.style.transform !== transform) {
       worldPlane.style.transform = transform;
     }
+
+    updateCanvasNodeCulling(container, worldPlane, viewport);
   }
 
   if (gridLayer) {

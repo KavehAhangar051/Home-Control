@@ -27,6 +27,8 @@ interface CanvasWireItemProps {
 interface CanvasActiveWireParticlesProps {
   connections: CanvasWireConnection[];
   nodes: Record<string, CanvasNodeRect>;
+  transientRects: ReadonlyMap<string, CanvasNodeRect>;
+  transientVersion: number;
 }
 
 interface CachedWireGeometry {
@@ -102,17 +104,26 @@ function getCachedWireGeometry(
   return geometry;
 }
 
+function resolveWireNodeRect(
+  nodes: Record<string, CanvasNodeRect>,
+  transientRects: ReadonlyMap<string, CanvasNodeRect>,
+  nodeId: string,
+): CanvasNodeRect | undefined {
+  return transientRects.get(nodeId) ?? nodes[nodeId];
+}
+
 function createActiveWireGeometrySelector(
   connections: readonly CanvasWireConnection[],
   nodes: Record<string, CanvasNodeRect>,
+  transientRects: ReadonlyMap<string, CanvasNodeRect>,
 ) {
   const entries: Array<{ pin: string; geometry: BezierWireGeometry }> = [];
 
   for (const connection of connections) {
     if (!connection.pin) continue;
 
-    const sourceRect = nodes[connection.sourceId];
-    const targetRect = nodes[connection.targetId];
+    const sourceRect = resolveWireNodeRect(nodes, transientRects, connection.sourceId);
+    const targetRect = resolveWireNodeRect(nodes, transientRects, connection.targetId);
 
     if (!sourceRect || !targetRect) continue;
 
@@ -200,14 +211,19 @@ const CanvasWirePaths = React.memo(function CanvasWirePaths({
   connections,
   nodes,
   selectedNodeId,
-}: Omit<CanvasWiresLayerProps, "animationsEnabled" | "transientNodeGeometry">) {
+  transientRects,
+  transientVersion,
+}: Omit<CanvasWiresLayerProps, "animationsEnabled" | "transientNodeGeometry"> & {
+  transientRects: ReadonlyMap<string, CanvasNodeRect>;
+  transientVersion: number;
+}) {
   if (connections.length === 0) return null;
 
   const wireItems: React.ReactNode[] = [];
 
   for (const connection of connections) {
-    const sourceRect = nodes[connection.sourceId];
-    const targetRect = nodes[connection.targetId];
+    const sourceRect = resolveWireNodeRect(nodes, transientRects, connection.sourceId);
+    const targetRect = resolveWireNodeRect(nodes, transientRects, connection.targetId);
 
     if (!sourceRect || !targetRect) continue;
 
@@ -240,10 +256,12 @@ const CanvasWirePaths = React.memo(function CanvasWirePaths({
 const CanvasActiveWireParticles = React.memo(function CanvasActiveWireParticles({
   connections,
   nodes,
+  transientRects,
+  transientVersion,
 }: CanvasActiveWireParticlesProps) {
   const selectActiveGeometries = React.useMemo(
-    () => createActiveWireGeometrySelector(connections, nodes),
-    [connections, nodes],
+    () => createActiveWireGeometrySelector(connections, nodes, transientRects),
+    [connections, nodes, transientRects, transientVersion],
   );
 
   const activeGeometries = useIoTStore(useShallow(selectActiveGeometries));
@@ -268,20 +286,7 @@ export default React.memo(function CanvasWiresLayer({
     transientNodeGeometry.getServerVersion,
   );
 
-  const resolvedNodes = React.useMemo(() => {
-    const transientRects = transientNodeGeometry.getRects();
-
-    if (transientRects.size === 0) return nodes;
-
-    const nextNodes = { ...nodes };
-
-    for (const [nodeId, rect] of transientRects) {
-      nextNodes[nodeId] = rect;
-    }
-
-    return nextNodes;
-  }, [nodes, transientNodeGeometry, transientVersion]);
-
+  const transientRects = transientNodeGeometry.getRects();
   const showParticles = animationsEnabled && !isLiteTier;
 
   if (connections.length === 0) return null;
@@ -290,12 +295,19 @@ export default React.memo(function CanvasWiresLayer({
     <>
       <CanvasWirePaths
         connections={connections}
-        nodes={resolvedNodes}
+        nodes={nodes}
         selectedNodeId={selectedNodeId}
+        transientRects={transientRects}
+        transientVersion={transientVersion}
       />
 
       {showParticles && (
-        <CanvasActiveWireParticles connections={connections} nodes={resolvedNodes} />
+        <CanvasActiveWireParticles
+          connections={connections}
+          nodes={nodes}
+          transientRects={transientRects}
+          transientVersion={transientVersion}
+        />
       )}
     </>
   );

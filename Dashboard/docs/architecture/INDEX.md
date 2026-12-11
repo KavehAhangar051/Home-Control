@@ -122,6 +122,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 - Canvas cascade-drag group lookup (4 December 2026)
 - Free Canvas compact segment presentation (4 December 2026)
 - Canvas touch-scroll scheduling (5 December 2026)
+- Free Canvas worker geometry, viewport culling and Rust/WASM compute boundary (11 December 2026)
 - Gesture-scoped workflow connection validation (5 December 2026)
 
 ## ESP32 protocol, segments and rules

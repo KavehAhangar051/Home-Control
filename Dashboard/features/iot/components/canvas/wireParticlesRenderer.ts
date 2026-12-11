@@ -13,6 +13,38 @@ export interface WireParticleCanvasMetrics {
   dpr: number;
 }
 
+export const WIRE_PARTICLE_MAX_DPR = 2;
+
+/** Calculate the minimal particle canvas bounds from sampled tracks. */
+export function getWireParticleCanvasMetrics(
+  tracks: readonly WireParticleTrack[],
+  devicePixelRatio: number,
+): WireParticleCanvasMetrics | null {
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const track of tracks) {
+    const points = track.points;
+    for (let index = 0; index < points.length; index += 2) {
+      const x = points[index];
+      const y = points[index + 1];
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (![minX, minY, maxX, maxY].every(Number.isFinite)) return null;
+  const padding = WIRE_PARTICLE_OUTER_RADIUS + 2;
+  const left = Math.floor(minX - padding);
+  const top = Math.floor(minY - padding);
+  const width = Math.max(1, Math.ceil(maxX - minX + padding * 2));
+  const height = Math.max(1, Math.ceil(maxY - minY + padding * 2));
+  const dpr = Math.min(WIRE_PARTICLE_MAX_DPR, Math.max(1, devicePixelRatio || 1));
+  return { left, top, width, height, dpr };
+}
+
 interface WireParticleDrawContext {
   globalAlpha: number;
   fillStyle: string | CanvasGradient | CanvasPattern;

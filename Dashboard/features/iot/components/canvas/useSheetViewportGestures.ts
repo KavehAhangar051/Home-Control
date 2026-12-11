@@ -14,6 +14,7 @@ import {
 } from "./sheetViewportAnimator";
 import { installSheetGestureStateMachine } from "./useSheetViewportGestures.machine";
 import type { UseSheetViewportGesturesOptions } from "./useSheetViewportGestures.types";
+import { disposeCanvasNodeCulling } from "./canvasViewportCulling";
 
 export type { UseSheetViewportGesturesOptions } from "./useSheetViewportGestures.types";
 
@@ -182,8 +183,9 @@ export function useSheetViewportGestures({
   React.useEffect(() => {
     return () => {
       animatorRef.current?.cancelAll();
+      disposeCanvasNodeCulling(worldPlaneRef.current);
     };
-  }, []);
+  }, [worldPlaneRef]);
 
   React.useEffect(() => {
     if (!isAttached) return;

@@ -415,6 +415,11 @@ export default React.memo(function CanvasSegmentNode({
     <div
       data-canvas-node="true"
       data-canvas-node-id={nodeId}
+      data-canvas-node-x={rect.x}
+      data-canvas-node-y={rect.y}
+      data-canvas-node-width={rect.width}
+      data-canvas-node-height={rect.height}
+      data-canvas-node-active={isSelected || isDragging ? "true" : "false"}
       dir="rtl"
       onPointerDown={handlePointerDown}
       style={nodeStyle}

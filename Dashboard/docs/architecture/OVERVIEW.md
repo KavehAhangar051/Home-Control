@@ -76,3 +76,12 @@ flowchart LR
 - [SECURITY.md](../../SECURITY.md) and [Threat model](../security/THREAT-MODEL.md) — security policy and trust boundaries.
 - [DESIGN.md](../../DESIGN.md) — interaction, accessibility and visual-system rules.
 - [NATIVE-APP-ROADMAP.md](../../NATIVE-APP-ROADMAP.md) — historical decision/audit log, not current status.
+
+
+## Free Canvas performance boundary
+
+The Free Canvas keeps React/TypeScript responsible for node UI, gesture ownership, device state, and persistence. The wire-particle OffscreenCanvas worker owns packed Bezier sampling, particle track preparation, and animation drawing; transferable Float64Array geometry snapshots avoid building sampled tracks or cloning track buffers on the main thread. Browsers without OffscreenCanvas retain the existing Canvas2D main-thread fallback.
+
+The viewport animator applies camera transforms and updates a cached node-bounds culler imperatively. Offscreen node elements are hidden outside an overscanned world-space viewport, while selected and actively dragged nodes remain mounted and visible. Transient wire geometry resolves changed rectangles directly from the transient geometry map instead of copying the complete node record each pointer frame.
+
+The Rust/WASM geometry engine is introduced as an optional worker-side compute backend in the Canvas-only performance path. Its absence or initialization failure must fall back to the JavaScript worker implementation without changing the Canvas interaction or ESP32/device contracts.
