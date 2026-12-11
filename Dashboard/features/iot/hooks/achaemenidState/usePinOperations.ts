@@ -47,9 +47,9 @@ type SetPinsStateFn = (
 
 type ShowToastFn = (message: string, type: UiToastType, action?: UiToastAction) => void;
 
-type MacroEngineModule = typeof import("@/features/iot/utils/macroEngine");
+type IotWorkerClientModule = typeof import("@/features/iot/workers/iotWorkerClient");
 
-let cachedMacroEngineModule: MacroEngineModule | null = null;
+let cachedIotWorkerClient: IotWorkerClientModule | null = null;
 
 function findSegmentByPin(
   segments: readonly import("@/features/iot/hooks/store/types").Segment[],
@@ -614,11 +614,11 @@ async function executeMacroActions(
     };
   }
 
-  if (!cachedMacroEngineModule) {
-    cachedMacroEngineModule = await import("@/features/iot/utils/macroEngine");
+  if (!cachedIotWorkerClient) {
+    cachedIotWorkerClient = await import("@/features/iot/workers/iotWorkerClient");
   }
 
-  const plan = cachedMacroEngineModule.evaluateMacroExecution(macro, {
+  const plan = await cachedIotWorkerClient.evaluateMacroExecutionInWorker(macro, {
     segments: store.segments,
     pinsState: store.pinsState,
     pinsAnalogValue: store.pinsAnalogValue,

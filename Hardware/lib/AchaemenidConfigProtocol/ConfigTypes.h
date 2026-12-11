@@ -1,52 +1,53 @@
 #ifndef CONFIG_TYPES_H
 #define CONFIG_TYPES_H
 
+#include <AchaemenidBinaryProtocol.generated.h>
 #include <Arduino.h>
 #include <cstdio>
 #include <cstring>
 
-static const int MAX_SEGMENTS = 48;
-static constexpr int LOCAL_GPIO_MIN = 0;
-static constexpr int LOCAL_GPIO_MAX = 39;
-static constexpr int VIRTUAL_PIN_MIN = 40;
-static constexpr int VIRTUAL_PIN_MAX = 127;
-static constexpr int TOTAL_PIN_SLOTS = 128;
+static const int MAX_SEGMENTS = uniuno::binary_protocol::MAX_SEGMENTS;
+static constexpr int LOCAL_GPIO_MIN = uniuno::binary_protocol::LOCAL_GPIO_MIN;
+static constexpr int LOCAL_GPIO_MAX = uniuno::binary_protocol::LOCAL_GPIO_MAX;
+static constexpr int VIRTUAL_PIN_MIN = uniuno::binary_protocol::VIRTUAL_PIN_MIN;
+static constexpr int VIRTUAL_PIN_MAX = uniuno::binary_protocol::VIRTUAL_PIN_MAX;
+static constexpr int TOTAL_PIN_SLOTS = uniuno::binary_protocol::TOTAL_PIN_SLOTS;
 
-static constexpr int MAX_AUX_NODES = 16;
-static constexpr uint8_t MAX_AUX_NODE_PIN_CAPACITY = 32;
+static constexpr int MAX_AUX_NODES = uniuno::binary_protocol::MAX_AUX_NODES;
+static constexpr uint8_t MAX_AUX_NODE_PIN_CAPACITY = uniuno::binary_protocol::MAX_AUX_NODE_PIN_CAPACITY;
 static constexpr uint8_t AUX_NODE_ID_LOCAL = 0;
 static constexpr uint8_t REMOTE_PIN_UNSET = 0xFF;
-static constexpr int MAX_HW_MODULES = 8;
+static constexpr int MAX_HW_MODULES = uniuno::binary_protocol::MAX_HW_MODULES;
 static constexpr uint8_t MAX_HW_MODULE_PINS = 4;
 static constexpr uint8_t HW_MODULE_ID_NONE = 0;
-static constexpr uint8_t MAX_SHIFT_REG_CHIPS = 4;
+static constexpr uint8_t MAX_SHIFT_REG_CHIPS = uniuno::binary_protocol::MAX_SHIFT_REG_CHIPS;
 static constexpr uint8_t MAX_HW_MODULE_CHANNELS = 32;
 
-static constexpr uint8_t DEFAULT_PWM_RESOLUTION = 8;
-static constexpr uint8_t MIN_PWM_RESOLUTION = 8;
-static constexpr uint8_t MAX_PWM_RESOLUTION = 12;
-static constexpr uint16_t DEFAULT_PWM_FREQUENCY = 5000;
-static constexpr uint16_t MIN_PWM_FREQUENCY = 100;
-static constexpr uint16_t MAX_PWM_FREQUENCY = 40000;
-static constexpr int16_t RULE_ANALOG_VALUE_UNSET = -1;
-static constexpr uint16_t MAX_ANALOG_OUTPUT_VALUE = 4095;
+static constexpr uint8_t DEFAULT_PWM_RESOLUTION = uniuno::binary_protocol::DEFAULT_PWM_RESOLUTION;
+static constexpr uint8_t MIN_PWM_RESOLUTION = uniuno::binary_protocol::MIN_PWM_RESOLUTION;
+static constexpr uint8_t MAX_PWM_RESOLUTION = uniuno::binary_protocol::MAX_PWM_RESOLUTION;
+static constexpr uint16_t DEFAULT_PWM_FREQUENCY = uniuno::binary_protocol::DEFAULT_PWM_FREQUENCY;
+static constexpr uint16_t MIN_PWM_FREQUENCY = uniuno::binary_protocol::MIN_PWM_FREQUENCY;
+static constexpr uint16_t MAX_PWM_FREQUENCY = uniuno::binary_protocol::MAX_PWM_FREQUENCY;
+static constexpr int16_t RULE_ANALOG_VALUE_UNSET = uniuno::binary_protocol::RULE_TARGET_VALUE_BOOLEAN;
+static constexpr uint16_t MAX_ANALOG_OUTPUT_VALUE = uniuno::binary_protocol::MAX_ANALOG_OUTPUT_VALUE;
 
-static constexpr uint8_t DEFAULT_ADC_RESOLUTION = 12;
-static constexpr uint8_t MIN_ADC_RESOLUTION = 8;
-static constexpr uint8_t MAX_ADC_RESOLUTION = 12;
-static constexpr uint16_t DEFAULT_ADC_SAMPLE_INTERVAL_MS = 500;
-static constexpr uint16_t MIN_ADC_SAMPLE_INTERVAL_MS = 50;
-static constexpr uint16_t MAX_ADC_SAMPLE_INTERVAL_MS = 60000;
-static constexpr uint16_t DEFAULT_ADC_DELTA_THRESHOLD = 40;
-static constexpr uint16_t MIN_ADC_DELTA_THRESHOLD = 1;
-static constexpr uint16_t MAX_ANALOG_INPUT_VALUE = 4095;
+static constexpr uint8_t DEFAULT_ADC_RESOLUTION = uniuno::binary_protocol::DEFAULT_ADC_RESOLUTION;
+static constexpr uint8_t MIN_ADC_RESOLUTION = uniuno::binary_protocol::MIN_ADC_RESOLUTION;
+static constexpr uint8_t MAX_ADC_RESOLUTION = uniuno::binary_protocol::MAX_ADC_RESOLUTION;
+static constexpr uint16_t DEFAULT_ADC_SAMPLE_INTERVAL_MS = uniuno::binary_protocol::DEFAULT_ADC_SAMPLE_INTERVAL_MS;
+static constexpr uint16_t MIN_ADC_SAMPLE_INTERVAL_MS = uniuno::binary_protocol::MIN_ADC_SAMPLE_INTERVAL_MS;
+static constexpr uint16_t MAX_ADC_SAMPLE_INTERVAL_MS = uniuno::binary_protocol::MAX_ADC_SAMPLE_INTERVAL_MS;
+static constexpr uint16_t DEFAULT_ADC_DELTA_THRESHOLD = uniuno::binary_protocol::DEFAULT_ADC_DELTA_THRESHOLD;
+static constexpr uint16_t MIN_ADC_DELTA_THRESHOLD = uniuno::binary_protocol::MIN_ADC_DELTA_THRESHOLD;
+static constexpr uint16_t MAX_ANALOG_INPUT_VALUE = uniuno::binary_protocol::MAX_ANALOG_INPUT_VALUE;
 
-static constexpr int RULE_TRIGGER_DOUBLE_CLICK = -1;            // Double-click trigger condition on digital inputs
+static constexpr int RULE_TRIGGER_DOUBLE_CLICK = uniuno::binary_protocol::RULE_TRIGGER_DOUBLE_CLICK; // Double-click
 static constexpr uint16_t DEFAULT_DOUBLE_CLICK_WINDOW_MS = 400; // Max inter-click gap for double-click detection
-static constexpr uint8_t MAX_ANALOG_RANGE_RULES = 6;     // Max independent value-range rules per analog_input pin
-static constexpr uint8_t MAX_RULE_ACTIONS_PER_SIDE = 12; // Max actions per HIGH/LOW digital edge
-static constexpr uint8_t MAX_ANALOG_RANGE_ACTIONS_PER_EDGE = 6; // Max ordered actions per enter/exit edge
-static constexpr uint8_t MAX_RULE_CONDITIONS_PER_ACTION = 4;    // Max guard conditions per action/range
+static constexpr uint8_t MAX_ANALOG_RANGE_RULES = uniuno::binary_protocol::MAX_ANALOG_RANGE_RULES;
+static constexpr uint8_t MAX_RULE_ACTIONS_PER_SIDE = uniuno::binary_protocol::MAX_RULE_ACTIONS_PER_SIDE;
+static constexpr uint8_t MAX_ANALOG_RANGE_ACTIONS_PER_EDGE = uniuno::binary_protocol::MAX_ANALOG_RANGE_ACTIONS_PER_EDGE;
+static constexpr uint8_t MAX_RULE_CONDITIONS_PER_ACTION = uniuno::binary_protocol::MAX_RULE_CONDITIONS_PER_ACTION;
 
 constexpr bool isLocalGpioPin(int pin) {
   return pin >= LOCAL_GPIO_MIN && pin <= LOCAL_GPIO_MAX;
@@ -224,12 +225,12 @@ enum LightingEffectEndBehavior : uint8_t {
   LIGHT_EFFECT_END_ON = 2
 };
 
-static constexpr uint16_t MIN_EFFECT_INTERVAL_MS = 100;
-static constexpr uint16_t MAX_EFFECT_INTERVAL_MS = 30000;
-static constexpr uint16_t DEFAULT_EFFECT_INTERVAL_MS = 1000;
-static constexpr uint16_t MAX_EFFECT_DURATION_SEC = 3600;
-static constexpr uint8_t MAX_EFFECT_REPEAT_COUNT = 250;
-static constexpr uint8_t EFFECT_PEAK_CURRENT = 255;
+static constexpr uint16_t MIN_EFFECT_INTERVAL_MS = uniuno::binary_protocol::MIN_EFFECT_INTERVAL_MS;
+static constexpr uint16_t MAX_EFFECT_INTERVAL_MS = uniuno::binary_protocol::MAX_EFFECT_INTERVAL_MS;
+static constexpr uint16_t DEFAULT_EFFECT_INTERVAL_MS = uniuno::binary_protocol::DEFAULT_EFFECT_INTERVAL_MS;
+static constexpr uint16_t MAX_EFFECT_DURATION_SEC = uniuno::binary_protocol::MAX_EFFECT_DURATION_SEC;
+static constexpr uint8_t MAX_EFFECT_REPEAT_COUNT = uniuno::binary_protocol::MAX_EFFECT_REPEAT_COUNT;
+static constexpr uint8_t EFFECT_PEAK_CURRENT = uniuno::binary_protocol::EFFECT_PEAK_CURRENT;
 
 struct RuleEffectConfig {
   uint16_t intervalMs; // Blink half-period (ms) OR full Fade cycle duration (ms)

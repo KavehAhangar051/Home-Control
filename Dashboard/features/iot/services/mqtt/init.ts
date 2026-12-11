@@ -6,7 +6,12 @@ import {
   setMqttClient,
   stateCallbacks,
 } from "./client";
-import { parseMqttStateMessage, parseMqttStatusMessage } from "./messageParser";
+import {
+  type ParsedMqttStateMessage,
+  type ParsedMqttStatusMessage,
+  parseMqttStateMessage,
+  parseMqttStatusMessage,
+} from "./messageParser";
 import { PRESENCE_OFFLINE_FRAME, PRESENCE_ONLINE_FRAME, SYNC_REQUEST_FRAME } from "./protocol";
 
 let initPromise: Promise<void> | null = null;
@@ -353,6 +358,8 @@ export interface MqttMessageHandlerDeps {
   flushStateUpdates?: () => void;
   publishFrame: (topic: string, buf: Uint8Array, qos: 0 | 1 | 2) => void;
   scheduleMicrotask?: (fn: () => void) => void;
+  parseStatusAsync?: (payload: Uint8Array) => Promise<ParsedMqttStatusMessage>;
+  parseStateAsync?: (payload: Uint8Array) => Promise<ParsedMqttStateMessage>;
 }
 
 export function createMqttConnectHandler(deps: {
@@ -406,129 +413,146 @@ export function createMqttMessageHandler(
     }
   };
 
+  const applyParsedStatus = (parsedStatus: ParsedMqttStatusMessage) => {
+    if (!deps.isCurrentGeneration()) return;
+
+    if (parsedStatus.kind === "online") {
+      markEspStatus(true);
+
+      const snapshot = deps.getSnapshot();
+
+      if (parsedStatus.ip && snapshot.localIp !== parsedStatus.ip) {
+        snapshot.setLocalIp(parsedStatus.ip);
+      }
+    } else if (parsedStatus.kind === "offline") {
+      markEspStatus(false);
+    } else if (parsedStatus.kind === "error") {
+      console.error("[MQTT] Failed to parse status JSON", parsedStatus.error);
+    }
+  };
+
+  const applyParsedState = (parsedState: ParsedMqttStateMessage) => {
+    if (!deps.isCurrentGeneration()) return;
+
+    const localWebSocketActive = deps.getSnapshot().isLocalWebSocketConnected === true;
+
+    // Local WebSocket is authoritative for live state and auxiliary-node events.
+    // Keep MQTT ping handling alive for presence.
+    if (
+      localWebSocketActive &&
+      (parsedState.kind === "pin_update" ||
+        parsedState.kind === "state_sync" ||
+        parsedState.kind === "aux_node_ack")
+    ) {
+      return;
+    }
+
+    if (parsedState.kind === "aux_node_ack") {
+      logMqttDebug(
+        `[MQTT] Received aux_node_ack: action=${parsedState.action} nodeId=${parsedState.nodeId}`,
+      );
+      const snapshot = deps.getSnapshot();
+
+      const toastMsg =
+        parsedState.action === "delete"
+          ? `برد کمکی #${parsedState.nodeId} از حافظه برد مرکزی حذف شد.`
+          : `برد کمکی #${parsedState.nodeId} در برد مرکزی ثبت و همگام‌سازی شد.`;
+
+      snapshot.showToast(toastMsg, "success");
+    } else if (parsedState.kind === "pin_update") {
+      const label = parsedState.source === "binary" ? "state update" : "JSON state update";
+      logMqttDebug(
+        `[MQTT] Received ${label} from ESP32: pin=${parsedState.pinId} state=${parsedState.state}${parsedState.value !== undefined ? ` value=${parsedState.value}` : ""}`,
+      );
+
+      deps.queueStateUpdate(parsedState.pinId, parsedState.state, {
+        analogValue: parsedState.value,
+        clearAnalogOnOff: parsedState.value === undefined && !parsedState.state,
+        resolution: parsedState.resolution,
+        clearAutoOffTimer: true,
+      });
+    } else if (parsedState.kind === "state_sync") {
+      const snapshot = deps.getSnapshot();
+      logMqttDebug(`[MQTT] Received full state sync from ESP32:`, parsedState.states);
+      snapshot.setPinsState(parsedState.states);
+
+      snapshot.setAutoOffRemaining(parsedState.timers);
+
+      if (parsedState.values) {
+        const syncedValues = parsedState.values;
+        snapshot.setPinsAnalogValue(syncedValues);
+        snapshot.setPinsLastNonZeroValue((prev) => {
+          let changed = false;
+          let next = prev;
+
+          for (const pin in syncedValues) {
+            const val = syncedValues[pin];
+
+            if (val > 0 && prev[pin] !== val) {
+              if (!changed) {
+                next = { ...prev };
+                changed = true;
+              }
+
+              next[pin] = val;
+              changed = true;
+            }
+          }
+
+          return changed ? next : prev;
+        });
+      }
+
+      if (parsedState.resolutions) {
+        snapshot.setPinsPwmResolution(parsedState.resolutions);
+      }
+
+      if (parsedState.nodes && parsedState.nodes.length > 0) {
+        snapshot.updateAuxNodesOnlineStatus?.(parsedState.nodes);
+      }
+
+      if (parsedState.ids && Array.isArray(snapshot.segments)) {
+        for (const segment of snapshot.segments) {
+          if (segment.type === "placeholder" || !segment.pin) continue;
+          const espId = parsedState.ids[String(segment.pin).trim()];
+
+          if (espId && segment.id !== espId) {
+            logMqttDebug(
+              `[MQTT] Detected segment ID drift on GPIO ${segment.pin}: dashboard=${segment.id}, esp=${espId}`,
+            );
+          }
+        }
+      }
+
+      // Commit telemetry received while this snapshot was in flight after the snapshot itself.
+      deps.flushStateUpdates?.();
+    } else if (parsedState.kind === "ping") {
+      schedule(() => {
+        if (!deps.isCurrentGeneration()) return;
+
+        const isPageVisible = deps.getSnapshot().isPageVisible;
+        const presenceBuf = isPageVisible ? PRESENCE_ONLINE_FRAME : PRESENCE_OFFLINE_FRAME;
+        deps.publishFrame(deps.commandTopic, presenceBuf, deps.qos);
+      });
+    } else if (parsedState.kind === "error") {
+      console.error("Failed to parse MQTT state message", parsedState.error);
+    }
+  };
+
   return (topic: string, payload: Uint8Array) => {
     if (!deps.isCurrentGeneration()) return;
 
     if (topic === deps.statusTopic) {
-      const parsedStatus = parseMqttStatusMessage(payload);
-
-      if (parsedStatus.kind === "online") {
-        markEspStatus(true);
-
-        const snapshot = deps.getSnapshot();
-
-        if (parsedStatus.ip && snapshot.localIp !== parsedStatus.ip) {
-          snapshot.setLocalIp(parsedStatus.ip);
-        }
-      } else if (parsedStatus.kind === "offline") {
-        markEspStatus(false);
-      } else if (parsedStatus.kind === "error") {
-        console.error("[MQTT] Failed to parse status JSON", parsedStatus.error);
+      if (deps.parseStatusAsync) {
+        void deps.parseStatusAsync(payload).then(applyParsedStatus);
+      } else {
+        applyParsedStatus(parseMqttStatusMessage(payload));
       }
     } else if (topic === deps.stateTopic) {
-      const parsedState = parseMqttStateMessage(payload);
-      const localWebSocketActive = deps.getSnapshot().isLocalWebSocketConnected === true;
-
-      // Local WebSocket is authoritative for live state and auxiliary-node events.
-      // Keep MQTT ping handling alive for presence.
-      if (
-        localWebSocketActive &&
-        (parsedState.kind === "pin_update" ||
-          parsedState.kind === "state_sync" ||
-          parsedState.kind === "aux_node_ack")
-      ) {
-        return;
-      }
-
-      if (parsedState.kind === "aux_node_ack") {
-        logMqttDebug(
-          `[MQTT] Received aux_node_ack: action=${parsedState.action} nodeId=${parsedState.nodeId}`,
-        );
-        const snapshot = deps.getSnapshot();
-
-        const toastMsg =
-          parsedState.action === "delete"
-            ? `برد کمکی #${parsedState.nodeId} از حافظه برد مرکزی حذف شد.`
-            : `برد کمکی #${parsedState.nodeId} در برد مرکزی ثبت و همگام‌سازی شد.`;
-
-        snapshot.showToast(toastMsg, "success");
-      } else if (parsedState.kind === "pin_update") {
-        const label = parsedState.source === "binary" ? "state update" : "JSON state update";
-        logMqttDebug(
-          `[MQTT] Received ${label} from ESP32: pin=${parsedState.pinId} state=${parsedState.state}${parsedState.value !== undefined ? ` value=${parsedState.value}` : ""}`,
-        );
-
-        deps.queueStateUpdate(parsedState.pinId, parsedState.state, {
-          analogValue: parsedState.value,
-          clearAnalogOnOff: parsedState.value === undefined && !parsedState.state,
-          resolution: parsedState.resolution,
-          clearAutoOffTimer: true,
-        });
-      } else if (parsedState.kind === "state_sync") {
-        const snapshot = deps.getSnapshot();
-        logMqttDebug(`[MQTT] Received full state sync from ESP32:`, parsedState.states);
-        snapshot.setPinsState(parsedState.states);
-
-        snapshot.setAutoOffRemaining(parsedState.timers);
-
-        if (parsedState.values) {
-          const syncedValues = parsedState.values;
-          snapshot.setPinsAnalogValue(syncedValues);
-          snapshot.setPinsLastNonZeroValue((prev) => {
-            let changed = false;
-            let next = prev;
-
-            for (const pin in syncedValues) {
-              const val = syncedValues[pin];
-
-              if (val > 0 && prev[pin] !== val) {
-                if (!changed) {
-                  next = { ...prev };
-                  changed = true;
-                }
-
-                next[pin] = val;
-                changed = true;
-              }
-            }
-
-            return changed ? next : prev;
-          });
-        }
-
-        if (parsedState.resolutions) {
-          snapshot.setPinsPwmResolution(parsedState.resolutions);
-        }
-
-        if (parsedState.nodes && parsedState.nodes.length > 0) {
-          snapshot.updateAuxNodesOnlineStatus?.(parsedState.nodes);
-        }
-
-        if (parsedState.ids && Array.isArray(snapshot.segments)) {
-          for (const segment of snapshot.segments) {
-            if (segment.type === "placeholder" || !segment.pin) continue;
-            const espId = parsedState.ids[String(segment.pin).trim()];
-
-            if (espId && segment.id !== espId) {
-              logMqttDebug(
-                `[MQTT] Detected segment ID drift on GPIO ${segment.pin}: dashboard=${segment.id}, esp=${espId}`,
-              );
-            }
-          }
-        }
-
-        // Commit telemetry received while this snapshot was in flight after the snapshot itself.
-        deps.flushStateUpdates?.();
-      } else if (parsedState.kind === "ping") {
-        schedule(() => {
-          if (!deps.isCurrentGeneration()) return;
-
-          const isPageVisible = deps.getSnapshot().isPageVisible;
-          const presenceBuf = isPageVisible ? PRESENCE_ONLINE_FRAME : PRESENCE_OFFLINE_FRAME;
-          deps.publishFrame(deps.commandTopic, presenceBuf, deps.qos);
-        });
-      } else if (parsedState.kind === "error") {
-        console.error("Failed to parse MQTT state message", parsedState.error);
+      if (deps.parseStateAsync) {
+        void deps.parseStateAsync(payload).then(applyParsedState);
+      } else {
+        applyParsedState(parseMqttStateMessage(payload));
       }
     }
   };
@@ -554,7 +578,8 @@ export const initMqtt = (): Promise<void> => {
   const generation = connectionGeneration;
 
   initPromise = (async () => {
-    const { default: mqtt } = await import("mqtt");
+    const [{ default: mqtt }, { parseMqttStateInWorker, parseMqttStatusInWorker }] =
+      await Promise.all([import("mqtt"), import("@/features/iot/workers/iotWorkerClient")]);
 
     if (generation !== connectionGeneration) return;
 
@@ -606,6 +631,8 @@ export const initMqtt = (): Promise<void> => {
         queueStateUpdate: defaultStateQueue.queueStateUpdate,
         flushStateUpdates: defaultStateQueue.flushStateUpdates,
         publishFrame,
+        parseStatusAsync: parseMqttStatusInWorker,
+        parseStateAsync: parseMqttStateInWorker,
       });
 
       client.on("connect", onConnect);

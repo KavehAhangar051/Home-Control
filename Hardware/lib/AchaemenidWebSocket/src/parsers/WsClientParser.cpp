@@ -1,4 +1,5 @@
 #include "WsClientParser.h"
+#include <AchaemenidBinaryProtocol.generated.h>
 #include <AppEvents.h>
 #include <PinManager.h>
 #include <ArduinoJson.h>
@@ -21,9 +22,12 @@ HOT_PATH void WsClientParser::parseMessage(const websockets::WebsocketsMessage& 
   if (LIKELY(message.isBinary())) {
     const char* data = message.c_str();
     const size_t len = message.length();
+    if (UNLIKELY(data == nullptr || len == 0)) return;
+    const uint8_t opcode = static_cast<uint8_t>(data[0]);
 
     // Single pin binary format: [0x06][pin][state]
-    if (LIKELY(len >= 3) && LIKELY(static_cast<uint8_t>(data[0]) == 0x06)) {
+    if (LIKELY(len >= binary_protocol::AUTOMATION_PIN_MIN_SIZE) &&
+        LIKELY(opcode == binary_protocol::OPCODE_AUTOMATION_TOGGLE)) {
       const uint8_t pin = static_cast<uint8_t>(data[1]);
       const uint8_t state = static_cast<uint8_t>(data[2]);
 
@@ -32,20 +36,25 @@ HOT_PATH void WsClientParser::parseMessage(const websockets::WebsocketsMessage& 
       _dispatcher->dispatch(event);
     }
     // Batch binary format: [0x08][count][pin1][state1]...
-    else if (LIKELY(len >= 2) && static_cast<uint8_t>(data[0]) == 0x08) {
+    else if (LIKELY(len >= binary_protocol::BATCH_HEADER_SIZE) && opcode == binary_protocol::OPCODE_BATCH_PINS) {
       const uint8_t count = static_cast<uint8_t>(data[1]);
-      if (len >= 2 + (count * 2)) {
+      if (len >= binary_protocol::BATCH_HEADER_SIZE +
+                     (static_cast<size_t>(count) * binary_protocol::BATCH_COMPACT_WS_ACTION_SIZE)) {
         Serial.printf("[WebSocket] Batch Automation Triggered! Actions: %u\n", count);
         for (uint8_t i = 0; i < count; ++i) {
-          const uint8_t pin = static_cast<uint8_t>(data[2 + (i * 2)]);
-          const uint8_t state = static_cast<uint8_t>(data[3 + (i * 2)]);
+          const size_t actOffset =
+              binary_protocol::BATCH_HEADER_SIZE +
+              (static_cast<size_t>(i) * binary_protocol::BATCH_COMPACT_WS_ACTION_SIZE);
+          const uint8_t pin = static_cast<uint8_t>(data[actOffset]);
+          const uint8_t state = static_cast<uint8_t>(data[actOffset + 1]);
           PinStateChangeRequestEvent event{pin, state != 0, 0, PinStateChangeOrigin::Cloudflare};
           _dispatcher->dispatch(event);
         }
       }
     }
     // Single analog PWM binary format: [0x0A][pin:u8][value:u16LE]
-    else if (LIKELY(len >= 4) && static_cast<uint8_t>(data[0]) == 0x0A) {
+    else if (LIKELY(len >= binary_protocol::ANALOG_COMMAND_COMPACT_SIZE) &&
+             opcode == binary_protocol::OPCODE_SET_ANALOG_OUTPUT) {
       const uint8_t pin = static_cast<uint8_t>(data[1]);
       const uint16_t val = static_cast<uint16_t>(static_cast<uint8_t>(data[2])) |
                            (static_cast<uint16_t>(static_cast<uint8_t>(data[3])) << 8);
@@ -55,7 +64,9 @@ HOT_PATH void WsClientParser::parseMessage(const websockets::WebsocketsMessage& 
       _dispatcher->dispatch(event);
     }
     // Analog input config update: [0x0C][pin:u8][sint:u16LE][delta:u16LE][ath:u16LE][atl:u16LE][optional res:u8]
-    else if ((len == 10 || len == 11) && static_cast<uint8_t>(data[0]) == 0x0C) {
+    else if ((len == binary_protocol::ANALOG_INPUT_CONFIG_BASE_SIZE ||
+              len == binary_protocol::ANALOG_INPUT_CONFIG_WITH_RES_SIZE) &&
+             opcode == binary_protocol::OPCODE_UPDATE_ANALOG_INPUT_CONFIG) {
       const uint8_t pin = static_cast<uint8_t>(data[1]);
       const uint16_t sint = static_cast<uint16_t>(static_cast<uint8_t>(data[2])) |
                             (static_cast<uint16_t>(static_cast<uint8_t>(data[3])) << 8);
@@ -65,14 +76,17 @@ HOT_PATH void WsClientParser::parseMessage(const websockets::WebsocketsMessage& 
                            (static_cast<uint16_t>(static_cast<uint8_t>(data[7])) << 8);
       const uint16_t atl = static_cast<uint16_t>(static_cast<uint8_t>(data[8])) |
                            (static_cast<uint16_t>(static_cast<uint8_t>(data[9])) << 8);
-      const uint8_t res = (len == 11) ? static_cast<uint8_t>(data[10]) : 0;
+      const uint8_t res = (len == binary_protocol::ANALOG_INPUT_CONFIG_WITH_RES_SIZE)
+                              ? static_cast<uint8_t>(data[binary_protocol::ANALOG_INPUT_CONFIG_BASE_SIZE])
+                              : 0;
       if (isValidManagedPin(pin) && (res == 0 || (res >= MIN_ADC_RESOLUTION && res <= MAX_ADC_RESOLUTION))) {
         SegmentUpdateAnalogInputConfigRequestEvent event{pin, sint, delta, ath, atl, res};
         _dispatcher->dispatch(event);
       }
     }
     // On-demand analog input read: [0x0D][pin:u8]
-    else if (len >= 2 && static_cast<uint8_t>(data[0]) == 0x0D) {
+    else if (len >= binary_protocol::READ_ANALOG_INPUT_BUFFER_SIZE &&
+             opcode == binary_protocol::OPCODE_READ_ANALOG_INPUT) {
       const uint8_t pin = static_cast<uint8_t>(data[1]);
       if (isValidManagedPin(pin)) {
         AnalogInputReadRequestEvent event{pin};
@@ -80,17 +94,21 @@ HOT_PATH void WsClientParser::parseMessage(const websockets::WebsocketsMessage& 
       }
     }
     // Digital rule updates (0x05 / 0x0B / 0x12 conditional) — pooled zero-heap event reuse
-    else if (len >= 4 && (static_cast<uint8_t>(data[0]) == 0x05 || static_cast<uint8_t>(data[0]) == 0x0B ||
-                          static_cast<uint8_t>(data[0]) == 0x12)) {
+    else if (len >= binary_protocol::RULE_FRAME_MIN_SIZE &&
+             (opcode == binary_protocol::OPCODE_UPDATE_RULE ||
+              opcode == binary_protocol::OPCODE_UPDATE_RULE_ANALOG ||
+              opcode == binary_protocol::OPCODE_UPDATE_RULE_CONDITIONAL)) {
       auto event = uniuno::ruleEventPool().acquireOrHeap();
       if (event &&
           rule_codec::parseBinaryRuleUpdate(reinterpret_cast<const uint8_t*>(data), len, event->pin, event->rule)) {
         _dispatcher->dispatch(*event);
       }
     }
-    // Multi-range analog rules update (0x0E / 0x13 conditional) — pooled zero-heap event reuse
-    else if (len >= 3 && (static_cast<uint8_t>(data[0]) == 0x0E || static_cast<uint8_t>(data[0]) == 0x13 ||
-                          static_cast<uint8_t>(data[0]) == 0x14)) {
+    // Multi-range analog rules update (0x0E / 0x13 conditional / 0x14 V3) — pooled zero-heap event reuse
+    else if (len >= binary_protocol::ANALOG_RANGE_HEADER_SIZE &&
+             (opcode == binary_protocol::OPCODE_UPDATE_ANALOG_RANGE_RULES ||
+              opcode == binary_protocol::OPCODE_UPDATE_ANALOG_RANGE_RULES_CONDITIONAL ||
+              opcode == binary_protocol::OPCODE_UPDATE_ANALOG_RANGE_RULES_V3)) {
       auto event = uniuno::ruleEventPool().acquireOrHeap();
       if (event && rule_codec::parseBinaryAnalogRangeUpdate(reinterpret_cast<const uint8_t*>(data), len, event->pin,
                                                             event->rule)) {

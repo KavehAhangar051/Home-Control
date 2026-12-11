@@ -17,6 +17,7 @@ import {
 	requireAuthenticatedUser,
 } from "./routes/auth.route";
 import { jsonResponse } from "./utils/response";
+import { BINARY_PROTOCOL_OPCODES } from "./utils/binaryProtocol.generated";
 
 export { MyDurableObject, AuthDurableObject };
 
@@ -64,7 +65,7 @@ export default {
 				const stub = env.MY_DURABLE_OBJECT.get(
 					env.MY_DURABLE_OBJECT.idFromName("automations_controller")
 				);
-				await (stub as any).testBroadcast(new Uint8Array([0x06, 2, 1]));
+				await (stub as any).testBroadcast(new Uint8Array([BINARY_PROTOCOL_OPCODES.AUTOMATION_TOGGLE, 2, 1]));
 				return withCors(new Response("WS Broadcast Success", { status: 200 }));
 			} catch (e: any) {
 				return withCors(new Response(`WS Error: ${e.message}`, { status: 200 }));

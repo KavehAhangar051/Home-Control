@@ -6,15 +6,16 @@ import {
   type AuxChipType,
   type AuxNodeConfig,
 } from "@/features/iot/services/config/types";
+import { GENERATED_PROTOCOL_BOUNDS } from "@/features/iot/services/mqtt/protocol.generated";
 
-export const LOCAL_GPIO_MIN = 0;
-export const LOCAL_GPIO_MAX = 39;
-export const VIRTUAL_PIN_MIN = 40;
-export const VIRTUAL_PIN_MAX = 127;
-export const MAX_AUX_NODES = 16;
-export const MAX_AUX_PIN_CAPACITY = 32;
-export const MAX_TOTAL_SEGMENTS = 48;
-export const AUX_NODE_NAME_MAX_BYTES = 31;
+export const LOCAL_GPIO_MIN = GENERATED_PROTOCOL_BOUNDS.LOCAL_GPIO_MIN;
+export const LOCAL_GPIO_MAX = GENERATED_PROTOCOL_BOUNDS.LOCAL_GPIO_MAX;
+export const VIRTUAL_PIN_MIN = GENERATED_PROTOCOL_BOUNDS.VIRTUAL_PIN_MIN;
+export const VIRTUAL_PIN_MAX = GENERATED_PROTOCOL_BOUNDS.VIRTUAL_PIN_MAX;
+export const MAX_AUX_NODES = GENERATED_PROTOCOL_BOUNDS.MAX_AUX_NODES;
+export const MAX_AUX_PIN_CAPACITY = GENERATED_PROTOCOL_BOUNDS.MAX_AUX_NODE_PIN_CAPACITY;
+export const MAX_TOTAL_SEGMENTS = GENERATED_PROTOCOL_BOUNDS.MAX_SEGMENTS;
+export const AUX_NODE_NAME_MAX_BYTES = GENERATED_PROTOCOL_BOUNDS.AUX_NODE_NAME_MAX_BYTES;
 
 export interface AuxChipMeta {
   chipType: AuxChipType;

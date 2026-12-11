@@ -9,7 +9,9 @@
     "dev": "npm --prefix Dashboard run dev",
     "build": "npm --prefix Dashboard run build",
     "start": "npm --prefix Dashboard run start",
-    "lint": "npm --prefix Dashboard run lint"
+    "lint": "npm --prefix Dashboard run lint",
+    "protocol:generate": "node scripts/generate-binary-protocol.mjs",
+    "protocol:check": "node scripts/generate-binary-protocol.mjs --check"
   },
   "dependencies": {
     "@babel/runtime": "^7.29.17"

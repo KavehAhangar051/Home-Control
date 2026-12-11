@@ -15,22 +15,22 @@ type JsonValue =
   | readonly JsonValue[]
   | { readonly [key: string]: JsonValue };
 
-type SensorThresholdInput = JsonValue | SensorThreshold;
+type SensorThresholdInput = JsonValue | SensorThreshold | SensorThresholdMap;
 
 export const SENSOR_THRESHOLDS_STORAGE_KEY = "home-control:sensor-thresholds:v1";
 export const SENSOR_THRESHOLDS_UPDATED_EVENT = "home-control:sensor-thresholds:updated";
 
-function isFiniteNumber(value: JsonValue): value is number {
+function isFiniteNumber(value: JsonValue | SensorThreshold | undefined): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-function readNullableNumber(value: JsonValue): number | null {
+function readNullableNumber(value: JsonValue | SensorThreshold | undefined): number | null {
   return isFiniteNumber(value) ? value : null;
 }
 
 function isObject(
   value: SensorThresholdInput,
-): value is Record<string, JsonValue> | SensorThreshold {
+): value is Record<string, JsonValue> | SensorThresholdMap | SensorThreshold {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -45,7 +45,7 @@ export function normalizeSensorThreshold(input: SensorThresholdInput): SensorThr
   return { min, max };
 }
 
-export function normalizeSensorThresholdMap(input: JsonValue) {
+export function normalizeSensorThresholdMap(input: JsonValue | SensorThresholdMap) {
   if (!isObject(input)) return {};
 
   const thresholds: SensorThresholdMap = {};

@@ -1,3 +1,7 @@
+import {
+  GENERATED_PROTOCOL_BOUNDS,
+  GENERATED_PROTOCOL_SENTINELS,
+} from "@/features/iot/services/mqtt/protocol.generated";
 import { isAnalogOutputType } from "./analogOutput";
 
 export type OutputDeviceCategory = "lighting" | "other";
@@ -77,15 +81,15 @@ export interface RuleEffectConfig {
   endBehavior: LightingEffectEndBehavior;
 }
 
-export const MIN_EFFECT_INTERVAL_MS = 100;
+export const MIN_EFFECT_INTERVAL_MS = GENERATED_PROTOCOL_BOUNDS.MIN_EFFECT_INTERVAL_MS;
 
-export const MAX_EFFECT_INTERVAL_MS = 30000;
+export const MAX_EFFECT_INTERVAL_MS = GENERATED_PROTOCOL_BOUNDS.MAX_EFFECT_INTERVAL_MS;
 
-const DEFAULT_EFFECT_INTERVAL_MS = 1000;
+const DEFAULT_EFFECT_INTERVAL_MS = GENERATED_PROTOCOL_BOUNDS.DEFAULT_EFFECT_INTERVAL_MS;
 
-export const MAX_EFFECT_REPEAT_COUNT = 250;
+export const MAX_EFFECT_REPEAT_COUNT = GENERATED_PROTOCOL_BOUNDS.MAX_EFFECT_REPEAT_COUNT;
 
-export const EFFECT_PEAK_CURRENT = 255;
+export const EFFECT_PEAK_CURRENT = GENERATED_PROTOCOL_SENTINELS.EFFECT_PEAK_CURRENT;
 
 /** Normalizes ESP32 autonomous lighting effect config with safe protocol bounds. */
 export function normalizeRuleEffectConfig(

@@ -1,4 +1,5 @@
 #include "SegmentParsers.h"
+#include <AchaemenidBinaryProtocol.generated.h>
 #include <AppEvents.h>
 #include <Utilities/logging.h>
 #include <Optimization/CompilerTraits.h>
@@ -20,32 +21,35 @@ FORCE_INLINE static void readIntoStaticString(const uint8_t* payload, size_t& of
 }
 
 bool SegmentParsers::canHandle(uint8_t cmdType) const {
-  return cmdType == 0x02 || cmdType == 0x03 || cmdType == 0x04 || cmdType == 0x0C || cmdType == 0x0F ||
-         cmdType == 0x10 || cmdType == 0x11;
+  return cmdType == binary_protocol::OPCODE_ADD_SEGMENT || cmdType == binary_protocol::OPCODE_DELETE_SEGMENT ||
+         cmdType == binary_protocol::OPCODE_DASHBOARD_PRESENCE ||
+         cmdType == binary_protocol::OPCODE_UPDATE_ANALOG_INPUT_CONFIG ||
+         cmdType == binary_protocol::OPCODE_UPSERT_AUX_NODE || cmdType == binary_protocol::OPCODE_DELETE_AUX_NODE ||
+         cmdType == binary_protocol::OPCODE_ADD_VIRTUAL_SEGMENT;
 }
 
 void SegmentParsers::handle(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (len == 0) return;
   switch (payload[0]) {
-  case 0x02:
+  case binary_protocol::OPCODE_ADD_SEGMENT:
     parseAddSegment(payload, len, dispatcher);
     break;
-  case 0x03:
+  case binary_protocol::OPCODE_DELETE_SEGMENT:
     parseDeleteSegment(payload, len, dispatcher);
     break;
-  case 0x04:
+  case binary_protocol::OPCODE_DASHBOARD_PRESENCE:
     parseDashboardPresence(payload, len, dispatcher);
     break;
-  case 0x0C:
+  case binary_protocol::OPCODE_UPDATE_ANALOG_INPUT_CONFIG:
     parseUpdateAnalogInputConfig(payload, len, dispatcher);
     break;
-  case 0x0F:
+  case binary_protocol::OPCODE_UPSERT_AUX_NODE:
     parseUpsertAuxNode(payload, len, dispatcher);
     break;
-  case 0x10:
+  case binary_protocol::OPCODE_DELETE_AUX_NODE:
     parseDeleteAuxNode(payload, len, dispatcher);
     break;
-  case 0x11:
+  case binary_protocol::OPCODE_ADD_VIRTUAL_SEGMENT:
     parseAddVirtualSegment(payload, len, dispatcher);
     break;
   default:
@@ -144,10 +148,10 @@ static void parseTrailingSegmentMetadata(const uint8_t* payload, size_t& offset,
 }
 
 HOT_PATH void SegmentParsers::parseAddSegment(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
-  if (LIKELY(len >= 6)) {
+  if (LIKELY(len >= binary_protocol::ADD_SEGMENT_MIN_FRAME_SIZE)) {
     const int pinNum = payload[1];
     const uint8_t legacyVal = payload[2];
-    size_t offset = 3;
+    size_t offset = binary_protocol::ADD_SEGMENT_HEADER_SIZE;
 
     StaticString<32> idStr;
     StaticString<32> typeStr;
@@ -180,7 +184,7 @@ HOT_PATH void SegmentParsers::parseAddSegment(const uint8_t* payload, size_t len
  * Extended v2:  [0x03][id_ascii...][0x00][pin:u8]  (optional trailing GPIO 0..39 fallback)
  */
 HOT_PATH void SegmentParsers::parseDeleteSegment(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
-  if (UNLIKELY(payload == nullptr || dispatcher == nullptr || len < 2)) {
+  if (UNLIKELY(payload == nullptr || dispatcher == nullptr || len < binary_protocol::DELETE_SEGMENT_MIN_FRAME_SIZE)) {
     return;
   }
 
@@ -215,8 +219,8 @@ HOT_PATH void SegmentParsers::parseDeleteSegment(const uint8_t* payload, size_t 
 
 HOT_PATH void SegmentParsers::parseDashboardPresence(const uint8_t* payload, size_t len,
                                                    IEventDispatcher* dispatcher) {
-  if (LIKELY(len >= 2)) {
-    bool isOnline = (payload[1] == 0x01);
+  if (LIKELY(len >= binary_protocol::PRESENCE_FRAME_SIZE)) {
+    bool isOnline = (payload[1] == binary_protocol::PIN_STATE_HIGH);
     DashboardPresenceEvent evt{isOnline};
     dispatcher->dispatch(evt);
     INFOF("[MQTT Handler] Binary Presence: %s", isOnline ? "online" : "offline");
@@ -230,7 +234,9 @@ HOT_PATH void SegmentParsers::parseDashboardPresence(const uint8_t* payload, siz
  */
 HOT_PATH void SegmentParsers::parseUpdateAnalogInputConfig(const uint8_t* payload, size_t len,
                                                          IEventDispatcher* dispatcher) {
-  if (UNLIKELY(payload == nullptr || dispatcher == nullptr || (len != 10 && len != 11))) {
+  if (UNLIKELY(payload == nullptr || dispatcher == nullptr ||
+               (len != binary_protocol::ANALOG_INPUT_CONFIG_BASE_SIZE &&
+                len != binary_protocol::ANALOG_INPUT_CONFIG_WITH_RES_SIZE))) {
     WARNING("[MQTT Handler] Rejected UPDATE_ANALOG_INPUT_CONFIG (0x0C): invalid frame length");
     return;
   }
@@ -245,7 +251,9 @@ HOT_PATH void SegmentParsers::parseUpdateAnalogInputConfig(const uint8_t* payloa
   const uint16_t deltaThreshold = readUint16LE(payload, 4);
   const uint16_t highThreshold = readUint16LE(payload, 6);
   const uint16_t lowThreshold = readUint16LE(payload, 8);
-  const uint8_t resolution = (len == 11) ? payload[10] : 0;
+  const uint8_t resolution = (len == binary_protocol::ANALOG_INPUT_CONFIG_WITH_RES_SIZE)
+                                 ? payload[binary_protocol::ANALOG_INPUT_CONFIG_BASE_SIZE]
+                                 : 0;
 
   if (resolution != 0 && (resolution < MIN_ADC_RESOLUTION || resolution > MAX_ADC_RESOLUTION)) {
     WARNINGF("[MQTT Handler] Rejected UPDATE_ANALOG_INPUT_CONFIG (0x0C): invalid resolution %u", resolution);
@@ -264,7 +272,7 @@ HOT_PATH void SegmentParsers::parseUpdateAnalogInputConfig(const uint8_t* payloa
  * Frame: [0x0F][nodeId:u8 (1..16)][mac:6B][pinCapacity:u8 (1..32)][chipType:u8 (0..5)][name_utf8...][0x00]
  */
 HOT_PATH void SegmentParsers::parseUpsertAuxNode(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
-  if (UNLIKELY(payload == nullptr || dispatcher == nullptr || len < 10)) {
+  if (UNLIKELY(payload == nullptr || dispatcher == nullptr || len < binary_protocol::UPSERT_AUX_NODE_HEADER_SIZE)) {
     WARNING("[MQTT Handler] Rejected UPSERT_AUX_NODE (0x0F): frame too short");
     return;
   }
@@ -293,7 +301,7 @@ HOT_PATH void SegmentParsers::parseUpsertAuxNode(const uint8_t* payload, size_t 
   }
 
   StaticString<32> nameStr;
-  size_t offset = 10;
+  size_t offset = binary_protocol::UPSERT_AUX_NODE_HEADER_SIZE;
   if (offset < len) {
     readIntoStaticString(payload, offset, len, nameStr);
   }
@@ -318,19 +326,21 @@ HOT_PATH void SegmentParsers::parseUpsertAuxNode(const uint8_t* payload, size_t 
  * flags bit0: cascadeSegments (1 = remove bound virtual segments too)
  */
 HOT_PATH void SegmentParsers::parseDeleteAuxNode(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
-  if (UNLIKELY(payload == nullptr || dispatcher == nullptr || len < 2)) {
+  if (UNLIKELY(payload == nullptr || dispatcher == nullptr || len < binary_protocol::DELETE_AUX_NODE_MIN_SIZE)) {
     WARNING("[MQTT Handler] Rejected DELETE_AUX_NODE (0x10): frame too short");
     return;
   }
 
   const uint8_t nodeId = payload[1];
-  const uint8_t flags = (len >= 3) ? payload[2] : 0x01;
-  const bool cascadeSegments = (flags & 0x01U) != 0U;
+  const uint8_t flags = (len >= binary_protocol::DELETE_AUX_NODE_BASE_SIZE)
+                            ? payload[2]
+                            : binary_protocol::AUX_NODE_DELETE_CASCADE_FLAG;
+  const bool cascadeSegments = (flags & binary_protocol::AUX_NODE_DELETE_CASCADE_FLAG) != 0U;
 
   uint8_t mac[6] = {0, 0, 0, 0, 0, 0};
   bool hasMac = false;
-  if (len >= 9) {
-    memcpy(mac, payload + 3, 6);
+  if (len >= binary_protocol::DELETE_AUX_NODE_WITH_MAC_SIZE) {
+    memcpy(mac, payload + binary_protocol::DELETE_AUX_NODE_BASE_SIZE, 6);
     if (isValidUnicastMac(mac)) {
       hasMac = true;
     } else {
@@ -361,7 +371,8 @@ HOT_PATH void SegmentParsers::parseDeleteAuxNode(const uint8_t* payload, size_t 
  */
 HOT_PATH void SegmentParsers::parseAddVirtualSegment(const uint8_t* payload, size_t len,
                                                    IEventDispatcher* dispatcher) {
-  if (UNLIKELY(payload == nullptr || dispatcher == nullptr || len < 8)) {
+  if (UNLIKELY(payload == nullptr || dispatcher == nullptr ||
+               len < binary_protocol::ADD_VIRTUAL_SEGMENT_MIN_FRAME_SIZE)) {
     WARNING("[MQTT Handler] Rejected ADD_VIRTUAL_SEGMENT (0x11): frame too short");
     return;
   }
@@ -384,7 +395,7 @@ HOT_PATH void SegmentParsers::parseAddVirtualSegment(const uint8_t* payload, siz
     return;
   }
 
-  size_t offset = 5;
+  size_t offset = binary_protocol::ADD_VIRTUAL_SEGMENT_HEADER_SIZE;
   StaticString<32> idStr;
   StaticString<32> typeStr;
   readIntoStaticString(payload, offset, len, idStr);

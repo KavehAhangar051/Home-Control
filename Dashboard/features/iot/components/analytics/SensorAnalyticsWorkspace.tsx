@@ -19,17 +19,21 @@ import {
   getSensorFreshness,
   getSensorStatistics,
   getSensorTrend,
-  parseStoredSensorHistory,
-  SENSOR_HISTORY_STORAGE_KEY,
+  normalizeSensorHistory,
   SENSOR_HISTORY_UPDATED_EVENT,
   type SensorHistory,
   type SensorHistoryPoint,
 } from "./sensorAnalytics";
 import { createSensorCsv, createSensorCsvRows, downloadCsv } from "./sensorCsv";
 import {
+  clearSensorHistoryEntry,
+  loadSensorHistory,
+  loadSensorThresholds,
+  saveSensorThresholds,
+} from "./sensorHistoryDb";
+import {
   getThresholdState,
-  parseStoredSensorThresholds,
-  SENSOR_THRESHOLDS_STORAGE_KEY,
+  normalizeSensorThresholdMap,
   SENSOR_THRESHOLDS_UPDATED_EVENT,
   type SensorThreshold,
   type SensorThresholdMap,
@@ -59,43 +63,7 @@ function formatValue(value: number, precision = 2): string {
   return VALUE_FORMATTERS[Math.min(3, Math.max(0, Math.round(precision)))].format(value);
 }
 
-function readStoredJson<T>(key: string, parse: (serialized: string) => T, fallback: T): T {
-  try {
-    const stored = window.localStorage.getItem(key);
-
-    return stored ? parse(stored) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function readEventPayload<T>(
-  event: Event | undefined,
-  parse: (serialized: string) => T,
-  fallback: () => T,
-): T {
-  if (!(event instanceof CustomEvent) || !event.detail) return fallback();
-
-  try {
-    const serialized = JSON.stringify(event.detail);
-
-    return serialized === undefined ? fallback() : parse(serialized);
-  } catch {
-    return fallback();
-  }
-}
-
-function persistAndBroadcast(
-  storageKey: string,
-  eventName: string,
-  value: SensorHistory | SensorThresholdMap,
-) {
-  try {
-    window.localStorage.setItem(storageKey, JSON.stringify(value));
-  } catch {
-    // Keep the in-memory view usable when storage is blocked.
-  }
-
+function broadcastUpdate(eventName: string, value: SensorHistory | SensorThresholdMap) {
   window.dispatchEvent(new CustomEvent(eventName, { detail: value }));
 }
 
@@ -200,40 +168,64 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     [selectedSensor],
   );
 
-  useEffect(() => {
-    const syncHistory = (event?: Event) => {
-      const next = readEventPayload(event, parseStoredSensorHistory, () =>
-        readStoredJson(SENSOR_HISTORY_STORAGE_KEY, parseStoredSensorHistory, {}),
-      );
+  const historyVersionRef = useRef(0);
+  const thresholdsVersionRef = useRef(0);
 
+  useEffect(() => {
+    let active = true;
+    const initialVersion = historyVersionRef.current;
+
+    void loadSensorHistory().then((loaded) => {
+      if (!active || historyVersionRef.current !== initialVersion) return;
+
+      historyRef.current = loaded;
+      setHistory(loaded);
+      setReferenceNow(Date.now());
+    });
+
+    const handleHistoryUpdate = (event: Event) => {
+      if (!(event instanceof CustomEvent) || !event.detail) return;
+
+      historyVersionRef.current += 1;
+      // SAFETY: SENSOR_HISTORY_UPDATED_EVENT dispatches a SensorHistory record.
+      const next = normalizeSensorHistory(event.detail as SensorHistory);
       historyRef.current = next;
       setHistory(next);
       setReferenceNow(Date.now());
     };
 
-    const handleHistoryUpdate = (event: Event) => syncHistory(event);
-
-    syncHistory();
     window.addEventListener(SENSOR_HISTORY_UPDATED_EVENT, handleHistoryUpdate);
 
-    return () => window.removeEventListener(SENSOR_HISTORY_UPDATED_EVENT, handleHistoryUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener(SENSOR_HISTORY_UPDATED_EVENT, handleHistoryUpdate);
+    };
   }, []);
 
   useEffect(() => {
-    const syncThresholds = (event?: Event) => {
-      setThresholds(
-        readEventPayload(event, parseStoredSensorThresholds, () =>
-          readStoredJson(SENSOR_THRESHOLDS_STORAGE_KEY, parseStoredSensorThresholds, {}),
-        ),
-      );
+    let active = true;
+    const initialVersion = thresholdsVersionRef.current;
+
+    void loadSensorThresholds().then((loaded) => {
+      if (!active || thresholdsVersionRef.current !== initialVersion) return;
+
+      setThresholds(loaded);
+    });
+
+    const handleThresholdUpdate = (event: Event) => {
+      if (!(event instanceof CustomEvent) || !event.detail) return;
+
+      thresholdsVersionRef.current += 1;
+      // SAFETY: SENSOR_THRESHOLDS_UPDATED_EVENT dispatches a SensorThresholdMap record.
+      setThresholds(normalizeSensorThresholdMap(event.detail as SensorThresholdMap));
     };
 
-    const handleThresholdUpdate = (event: Event) => syncThresholds(event);
-
-    syncThresholds();
     window.addEventListener(SENSOR_THRESHOLDS_UPDATED_EVENT, handleThresholdUpdate);
 
-    return () => window.removeEventListener(SENSOR_THRESHOLDS_UPDATED_EVENT, handleThresholdUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener(SENSOR_THRESHOLDS_UPDATED_EVENT, handleThresholdUpdate);
+    };
   }, []);
 
   const selectedRange = RANGE_OPTIONS.find((option) => option.id === rangeId) ?? RANGE_OPTIONS[0];
@@ -344,7 +336,9 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
       setThresholds((current) => {
         const next = upsertSensorThreshold(current, selectedSensor.id, nextThreshold);
 
-        persistAndBroadcast(SENSOR_THRESHOLDS_STORAGE_KEY, SENSOR_THRESHOLDS_UPDATED_EVENT, next);
+        thresholdsVersionRef.current += 1;
+        void saveSensorThresholds(next);
+        broadcastUpdate(SENSOR_THRESHOLDS_UPDATED_EVENT, next);
 
         return next;
       });
@@ -375,10 +369,12 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     const next = { ...historyRef.current };
 
     delete next[selectedSensor.id];
+    historyVersionRef.current += 1;
     historyRef.current = next;
     setHistory(next);
     setReferenceNow(Date.now());
-    persistAndBroadcast(SENSOR_HISTORY_STORAGE_KEY, SENSOR_HISTORY_UPDATED_EVENT, next);
+    void clearSensorHistoryEntry(selectedSensor.id, next);
+    broadcastUpdate(SENSOR_HISTORY_UPDATED_EVENT, next);
   }, [selectedSensor]);
 
   if (sensors.length === 0) {

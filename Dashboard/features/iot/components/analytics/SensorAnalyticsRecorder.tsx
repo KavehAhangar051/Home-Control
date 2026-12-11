@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import type { Segment } from "@/features/iot/hooks/store/types";
-import { scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
+import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import {
   analogInputRawToDisplayValue,
   normalizeAnalogInputInterpretation,
@@ -11,23 +11,12 @@ import {
 import {
   appendSensorHistory,
   normalizeSensorHistory,
-  parseStoredSensorHistory,
-  SENSOR_HISTORY_STORAGE_KEY,
   SENSOR_HISTORY_UPDATED_EVENT,
   type SensorHistory,
 } from "./sensorAnalytics";
+import { loadSensorHistory, saveSensorHistoryEntries } from "./sensorHistoryDb";
 
 const SAMPLE_INTERVAL_MS = 30_000;
-
-function readStoredHistory(): SensorHistory {
-  try {
-    const stored = window.localStorage.getItem(SENSOR_HISTORY_STORAGE_KEY);
-
-    return stored ? parseStoredSensorHistory(stored) : {};
-  } catch {
-    return {};
-  }
-}
 
 function readSensorValue(segment: Segment, pinValues: Record<string, number>): number | null {
   const rawValue = pinValues[segment.pin] ?? segment.analogValue;
@@ -47,21 +36,67 @@ function readSensorValue(segment: Segment, pinValues: Record<string, number>): n
 
 /**
  * Collects local sensor history independently of the selected workspace.
- * Sampling is paused while hidden or disconnected and never uploads telemetry.
+ * Sampling is paused while hidden or disconnected, persists asynchronously to IndexedDB,
+ * and never uploads telemetry.
  */
 export default function SensorAnalyticsRecorder() {
   useEffect(() => {
-    let history = readStoredHistory();
+    let disposed = false;
+    let isHydrated = false;
+    let history: SensorHistory = {};
+    let pendingDelta: SensorHistory = {};
+    let cancelPendingWrite: (() => void) | null = null;
+    const clearedBeforeHydration = new Set<string>();
+
+    const flushPendingDelta = () => {
+      if (cancelPendingWrite) {
+        cancelPendingWrite();
+        cancelPendingWrite = null;
+      }
+
+      const keys = Object.keys(pendingDelta);
+
+      if (keys.length === 0) return;
+
+      const batch = pendingDelta;
+      pendingDelta = {};
+      void saveSensorHistoryEntries(batch, history);
+    };
+
+    const scheduleDeltaWrite = () => {
+      if (cancelPendingWrite) {
+        cancelPendingWrite();
+      }
+
+      cancelPendingWrite = scheduleIdleTask(() => {
+        cancelPendingWrite = null;
+        flushPendingDelta();
+      }, 1500);
+    };
 
     const syncExternalHistory = (event: Event) => {
       const detail = event instanceof CustomEvent ? event.detail : undefined;
 
-      if (detail) history = normalizeSensorHistory(detail);
+      if (!detail) return;
+
+      // SAFETY: SENSOR_HISTORY_UPDATED_EVENT always dispatches a SensorHistory record.
+      const normalized = normalizeSensorHistory(detail as SensorHistory);
+
+      for (const prevId of Object.keys(history)) {
+        if (!Object.hasOwn(normalized, prevId)) {
+          delete pendingDelta[prevId];
+          clearedBeforeHydration.add(prevId);
+        }
+      }
+
+      history = normalized;
     };
 
     window.addEventListener(SENSOR_HISTORY_UPDATED_EVENT, syncExternalHistory);
 
     const sample = () => {
+      if (!isHydrated || disposed) return;
+
       const state = useIoTStore.getState();
 
       if (!state.isPageVisible || document.visibilityState === "hidden") return;
@@ -70,6 +105,7 @@ export default function SensorAnalyticsRecorder() {
 
       const now = Date.now();
       let next = history;
+      let hasChanges = false;
 
       for (const segment of state.segments) {
         if (segment.type !== "analog_input" || segment.isVirtual) continue;
@@ -80,32 +116,60 @@ export default function SensorAnalyticsRecorder() {
         const previous = next[segment.id]?.at(-1);
 
         if (previous && now - previous.at < SAMPLE_INTERVAL_MS - 1000) continue;
-        next = appendSensorHistory(next, segment.id, value, now);
+
+        const updated = appendSensorHistory(next, segment.id, value, now);
+
+        if (updated !== next) {
+          next = updated;
+          pendingDelta[segment.id] = updated[segment.id];
+          hasChanges = true;
+        }
       }
 
-      if (next === history) return;
-      history = next;
+      if (!hasChanges) return;
 
-      scheduleIdleStorageWrite(SENSOR_HISTORY_STORAGE_KEY, () => JSON.stringify(history));
+      history = next;
+      scheduleDeltaWrite();
 
       window.dispatchEvent(
         new CustomEvent<SensorHistory>(SENSOR_HISTORY_UPDATED_EVENT, { detail: next }),
       );
     };
 
-    sample();
+    void loadSensorHistory().then((loaded) => {
+      if (disposed) return;
+
+      const merged: SensorHistory = { ...loaded };
+
+      for (const clearedId of clearedBeforeHydration) {
+        delete merged[clearedId];
+      }
+
+      history = merged;
+      isHydrated = true;
+      sample();
+    });
+
     const intervalId = window.setInterval(sample, SAMPLE_INTERVAL_MS);
 
     const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") sample();
+      if (document.visibilityState === "visible") {
+        sample();
+      } else {
+        flushPendingDelta();
+      }
     };
 
     document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", flushPendingDelta, { passive: true });
 
     return () => {
+      disposed = true;
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", flushPendingDelta);
       window.removeEventListener(SENSOR_HISTORY_UPDATED_EVENT, syncExternalHistory);
+      flushPendingDelta();
     };
   }, []);
 

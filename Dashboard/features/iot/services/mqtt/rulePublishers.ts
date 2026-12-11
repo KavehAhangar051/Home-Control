@@ -44,6 +44,17 @@ import {
   RULE_TARGET_VALUE_BOOLEAN,
 } from "./protocol";
 import {
+  GENERATED_LIGHTING_EFFECT_END_BEHAVIORS,
+  GENERATED_LIGHTING_EFFECT_TYPES,
+  GENERATED_PROTOCOL_BOUNDS,
+  GENERATED_PROTOCOL_FLAGS,
+  GENERATED_PROTOCOL_SIZES,
+  GENERATED_RULE_ACTION_TYPES,
+  GENERATED_RULE_ANALOG_MODES,
+  GENERATED_RULE_ANALOG_STEP_UNITS,
+  GENERATED_RULE_CONDITION_OPS,
+} from "./protocol.generated";
+import {
   dispatchSegmentBinaryCommand,
   writeBinaryEffectTrailer,
   writeInt16LE,
@@ -68,18 +79,25 @@ export interface RuleActionFrameInput {
 }
 
 function packRuleActionType(action: RuleActionFrameInput): number {
-  const timing = Math.min(2, Math.max(0, Math.round(action.actionType ?? 0)));
+  const timing = Math.min(
+    GENERATED_RULE_ACTION_TYPES.for_duration,
+    Math.max(GENERATED_RULE_ACTION_TYPES.immediate, Math.round(action.actionType ?? 0)),
+  );
 
   const mode =
     action.analogMode === "step"
-      ? 1
+      ? GENERATED_RULE_ANALOG_MODES.step
       : action.analogMode === "power"
-        ? 2
+        ? GENERATED_RULE_ANALOG_MODES.power
         : action.analogMode === "effect"
-          ? 3
-          : 0;
+          ? GENERATED_RULE_ANALOG_MODES.effect
+          : GENERATED_RULE_ANALOG_MODES.set;
 
-  const stepUnit = action.stepUnit === "raw" ? 1 : 0;
+  const stepUnit =
+    action.stepUnit === "raw"
+      ? GENERATED_RULE_ANALOG_STEP_UNITS.raw
+      : GENERATED_RULE_ANALOG_STEP_UNITS.percent;
+
   const powerToggle = action.powerToggle === true ? 1 : 0;
 
   return timing | (mode << 2) | (stepUnit << 4) | (powerToggle << 5);
@@ -128,17 +146,8 @@ function encodeRangeActionTargetValue(action: {
   return RULE_TARGET_VALUE_BOOLEAN;
 }
 
-const RULE_CONDITION_OP_CODE: Record<MacroAnalogOutputOperator, number> = {
-  is_on: 0,
-  is_off: 1,
-  gt: 2,
-  gte: 3,
-  lt: 4,
-  lte: 5,
-  eq: 6,
-  between: 7,
-  outside: 8,
-};
+const RULE_CONDITION_OP_CODE: Record<MacroAnalogOutputOperator, number> =
+  GENERATED_RULE_CONDITION_OPS;
 
 type SegmentWireLookupItem = Pick<
   Segment,
@@ -157,8 +166,15 @@ interface EncodedRuleConditionList {
   items: EncodedRuleCondition[];
 }
 
-const EMPTY_CONDITIONS_AND: EncodedRuleConditionList = { metaByte: 0, items: [] };
-const EMPTY_CONDITIONS_OR: EncodedRuleConditionList = { metaByte: 0x10, items: [] };
+const EMPTY_CONDITIONS_AND: EncodedRuleConditionList = {
+  metaByte: GENERATED_PROTOCOL_FLAGS.RULE_CONDITION_LOGIC_AND_MASK,
+  items: [],
+};
+
+const EMPTY_CONDITIONS_OR: EncodedRuleConditionList = {
+  metaByte: GENERATED_PROTOCOL_FLAGS.RULE_CONDITION_LOGIC_OR_MASK,
+  items: [],
+};
 
 function buildSegmentsByPinMap(
   segments?: readonly SegmentWireLookupItem[],
@@ -284,10 +300,13 @@ function encodeConditionListForWire(
     });
   }
 
-  const logicBit = logic === "or" ? 0x10 : 0x00;
+  const logicBit =
+    logic === "or"
+      ? GENERATED_PROTOCOL_FLAGS.RULE_CONDITION_LOGIC_OR_MASK
+      : GENERATED_PROTOCOL_FLAGS.RULE_CONDITION_LOGIC_AND_MASK;
 
   return {
-    metaByte: (items.length & 0x0f) | logicBit,
+    metaByte: (items.length & GENERATED_PROTOCOL_FLAGS.RULE_CONDITION_COUNT_MASK) | logicBit,
     items,
   };
 }
@@ -804,7 +823,7 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
   buffer[0] = MQTT_OPCODES.UPDATE_ANALOG_RANGE_RULES_V3;
   buffer[1] = inputPin & 0xff;
   buffer[2] = activeRanges.length & 0xff;
-  let offset = ANALOG_RANGE_HEADER_SIZE;
+  let offset: number = ANALOG_RANGE_HEADER_SIZE;
 
   for (let i = 0; i < activeRanges.length; i++) {
     const entry = activeRanges[i];
@@ -863,7 +882,11 @@ export const publishUpdateAnalogRangeRulesCommand = (
 };
 
 function resolveEndBehaviorCode(mode: LightingEffectEndBehavior): number {
-  return mode === "off" ? 1 : mode === "on" ? 2 : 0;
+  return mode === "off"
+    ? GENERATED_LIGHTING_EFFECT_END_BEHAVIORS.off
+    : mode === "on"
+      ? GENERATED_LIGHTING_EFFECT_END_BEHAVIORS.on
+      : GENERATED_LIGHTING_EFFECT_END_BEHAVIORS.restore;
 }
 
 /** Builds Opcode `0x15` start frame for ESP32-autonomous lighting effects. */
@@ -874,7 +897,11 @@ const buildStartLightingEffectFrame = (params: {
 }): Uint8Array => {
   const validPins: number[] = [];
 
-  for (let i = 0; i < params.pins.length && validPins.length < 16; i++) {
+  for (
+    let i = 0;
+    i < params.pins.length && validPins.length < GENERATED_PROTOCOL_BOUNDS.MAX_LIGHTING_EFFECT_PINS;
+    i++
+  ) {
     if (isValidManagedPin(params.pins[i])) validPins.push(params.pins[i]);
   }
 
@@ -883,12 +910,20 @@ const buildStartLightingEffectFrame = (params: {
   }
 
   const fx = normalizeRuleEffectConfig(params.effect, params.effect.effectType === "fade");
-  const durationSec = Math.min(3600, Math.max(0, Math.round(params.durationSec ?? 0)));
 
-  const buf = new Uint8Array(12 + validPins.length);
+  const durationSec = Math.min(
+    GENERATED_PROTOCOL_BOUNDS.MAX_EFFECT_DURATION_SEC,
+    Math.max(0, Math.round(params.durationSec ?? 0)),
+  );
+
+  const startHeaderSize = GENERATED_PROTOCOL_SIZES.LIGHTING_EFFECT_START_HEADER_SIZE;
+  const buf = new Uint8Array(startHeaderSize + validPins.length);
   buf[0] = MQTT_OPCODES.LIGHTING_EFFECT;
-  buf[1] = 0x01;
-  buf[2] = fx.effectType === "fade" ? 1 : 0;
+  buf[1] = GENERATED_PROTOCOL_FLAGS.LIGHTING_EFFECT_CMD_START;
+  buf[2] =
+    fx.effectType === "fade"
+      ? GENERATED_LIGHTING_EFFECT_TYPES.fade
+      : GENERATED_LIGHTING_EFFECT_TYPES.blink;
   writeUint16LE(buf, 3, fx.intervalMs);
   buf[5] = fx.repeatCount & 0xff;
   writeUint16LE(buf, 6, durationSec);
@@ -898,7 +933,7 @@ const buildStartLightingEffectFrame = (params: {
   buf[11] = validPins.length & 0xff;
 
   for (let i = 0; i < validPins.length; i++) {
-    buf[12 + i] = validPins[i] & 0xff;
+    buf[startHeaderSize + i] = validPins[i] & 0xff;
   }
 
   return buf;
@@ -911,19 +946,24 @@ const buildStopLightingEffectFrame = (
 ): Uint8Array => {
   const validPins: number[] = [];
 
-  for (let i = 0; i < pins.length && validPins.length < 16; i++) {
+  for (
+    let i = 0;
+    i < pins.length && validPins.length < GENERATED_PROTOCOL_BOUNDS.MAX_LIGHTING_EFFECT_PINS;
+    i++
+  ) {
     if (isValidManagedPin(pins[i])) validPins.push(pins[i]);
   }
 
-  const buf = new Uint8Array(4 + validPins.length);
+  const stopHeaderSize = GENERATED_PROTOCOL_SIZES.LIGHTING_EFFECT_STOP_HEADER_SIZE;
+  const buf = new Uint8Array(stopHeaderSize + validPins.length);
 
   buf[0] = MQTT_OPCODES.LIGHTING_EFFECT;
-  buf[1] = 0x00;
+  buf[1] = GENERATED_PROTOCOL_FLAGS.LIGHTING_EFFECT_CMD_STOP;
   buf[2] = resolveEndBehaviorCode(endBehavior);
   buf[3] = validPins.length & 0xff;
 
   for (let i = 0; i < validPins.length; i++) {
-    buf[4 + i] = validPins[i] & 0xff;
+    buf[stopHeaderSize + i] = validPins[i] & 0xff;
   }
 
   return buf;

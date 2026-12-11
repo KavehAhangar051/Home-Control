@@ -1,20 +1,22 @@
 /**
  * Domain utilities and hardware constraints for ESP32 LEDC PWM (`analog_output`) segments.
- * Mirrors the firmware contract defined in ANALOG_OUTPUT_SPEC.md.
+ * Mirrors the firmware contract defined in ANALOG_OUTPUT_SPEC.md and protocol/binary-protocol.schema.json.
  */
+
+import { GENERATED_PROTOCOL_BOUNDS } from "@/features/iot/services/mqtt/protocol.generated";
 
 export const ANALOG_OUTPUT_TYPE = "analog_output" as const;
 const ANALOG_OUTPUT_ALIAS = "pwm_output" as const;
 
-const MIN_PWM_RESOLUTION = 8;
-const MAX_PWM_RESOLUTION = 12;
-export const DEFAULT_PWM_RESOLUTION = 8;
+const MIN_PWM_RESOLUTION = GENERATED_PROTOCOL_BOUNDS.MIN_PWM_RESOLUTION;
+const MAX_PWM_RESOLUTION = GENERATED_PROTOCOL_BOUNDS.MAX_PWM_RESOLUTION;
+export const DEFAULT_PWM_RESOLUTION = GENERATED_PROTOCOL_BOUNDS.DEFAULT_PWM_RESOLUTION;
 
-export const MIN_PWM_FREQUENCY = 100;
-export const MAX_PWM_FREQUENCY = 40000;
-export const DEFAULT_PWM_FREQUENCY = 5000;
+export const MIN_PWM_FREQUENCY = GENERATED_PROTOCOL_BOUNDS.MIN_PWM_FREQUENCY;
+export const MAX_PWM_FREQUENCY = GENERATED_PROTOCOL_BOUNDS.MAX_PWM_FREQUENCY;
+export const DEFAULT_PWM_FREQUENCY = GENERATED_PROTOCOL_BOUNDS.DEFAULT_PWM_FREQUENCY;
 
-export const MAX_ANALOG_OUTPUT_VALUE = 4095;
+export const MAX_ANALOG_OUTPUT_VALUE = GENERATED_PROTOCOL_BOUNDS.MAX_ANALOG_OUTPUT_VALUE;
 
 export const RECOMMENDED_PWM_PINS: readonly number[] = [
   2, 4, 5, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33,

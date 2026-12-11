@@ -22,18 +22,22 @@ import {
 	type RuleEffectConfig,
 	type RuleGuardCondition,
 } from "../types";
+import {
+	BINARY_PROTOCOL_BOUNDS,
+	GENERATED_RULE_CONDITION_OPS,
+} from "./binaryProtocol.generated";
 
-const LOCAL_GPIO_MAX = 39;
-const VIRTUAL_PIN_MIN = 40;
-const VIRTUAL_PIN_MAX = 127;
-const MAX_AUX_NODES = 16;
-const MAX_HW_MODULES = 8;
-const MAX_SHIFT_REG_CHIPS = 4;
-const MAX_RULE_ACTIONS_PER_SIDE = 12;
-const MAX_ANALOG_RANGE_RULES = 6;
-const MAX_ANALOG_RANGE_ACTIONS_PER_EDGE = 6;
-const MAX_RULE_CONDITIONS_PER_ACTION = 4;
-const MAX_ANALOG_VALUE = 4095;
+const LOCAL_GPIO_MAX = BINARY_PROTOCOL_BOUNDS.LOCAL_GPIO_MAX;
+const VIRTUAL_PIN_MIN = BINARY_PROTOCOL_BOUNDS.VIRTUAL_PIN_MIN;
+const VIRTUAL_PIN_MAX = BINARY_PROTOCOL_BOUNDS.VIRTUAL_PIN_MAX;
+const MAX_AUX_NODES = BINARY_PROTOCOL_BOUNDS.MAX_AUX_NODES;
+const MAX_HW_MODULES = BINARY_PROTOCOL_BOUNDS.MAX_HW_MODULES;
+const MAX_SHIFT_REG_CHIPS = BINARY_PROTOCOL_BOUNDS.MAX_SHIFT_REG_CHIPS;
+const MAX_RULE_ACTIONS_PER_SIDE = BINARY_PROTOCOL_BOUNDS.MAX_RULE_ACTIONS_PER_SIDE;
+const MAX_ANALOG_RANGE_RULES = BINARY_PROTOCOL_BOUNDS.MAX_ANALOG_RANGE_RULES;
+const MAX_ANALOG_RANGE_ACTIONS_PER_EDGE = BINARY_PROTOCOL_BOUNDS.MAX_ANALOG_RANGE_ACTIONS_PER_EDGE;
+const MAX_RULE_CONDITIONS_PER_ACTION = BINARY_PROTOCOL_BOUNDS.MAX_RULE_CONDITIONS_PER_ACTION;
+const MAX_ANALOG_VALUE = BINARY_PROTOCOL_BOUNDS.MAX_ANALOG_OUTPUT_VALUE;
 const VALID_HOLD_TIMES = new Set([-1, 0, 3, 5, 10]);
 
 const hasTimeRangeCondition = (conditions: RuleGuardCondition[] | undefined): boolean =>
@@ -52,17 +56,7 @@ const getRangeActions = (range: AnalogRangeRule, edge: "enter" | "exit") => {
 	return [{ actionKind: "segment" as const, targetPin: range.targetPin }];
 };
 
-const RULE_CONDITION_OP_CODE: Readonly<Record<MacroAnalogOutputOperator, number>> = {
-	is_on: 0,
-	is_off: 1,
-	gt: 2,
-	gte: 3,
-	lt: 4,
-	lte: 5,
-	eq: 6,
-	between: 7,
-	outside: 8,
-};
+const RULE_CONDITION_OP_CODE: Readonly<Record<MacroAnalogOutputOperator, number>> = GENERATED_RULE_CONDITION_OPS;
 
 const clampInt = (val: unknown, min: number, max: number, fallback: number): number => {
 	const num = Number(val);

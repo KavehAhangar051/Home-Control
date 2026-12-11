@@ -12,6 +12,11 @@ import {
 	loadSegmentLookup,
 } from "../utils/segment-conditions";
 import type { Automation, Macro, MacroHttpRequestConfig, PinConfig, PinState } from "../types";
+import {
+	BINARY_PROTOCOL_BOUNDS,
+	BINARY_PROTOCOL_FLAGS,
+	BINARY_PROTOCOL_OPCODES,
+} from "../utils/binaryProtocol.generated";
 
 /** ساختار داخلی برای نگه‌داشتن زمان محاسبه‌شده هر اتوماسیون */
 interface ScheduledEntry {
@@ -116,8 +121,8 @@ function broadcastText(sockets: WebSocket[], message: string): void {
 }
 
 function encodeAnalogFrame(pin: number, value: number): Uint8Array {
-	const clamped = Math.max(0, Math.min(4095, Math.round(value)));
-	return new Uint8Array([0x0a, pin & 0xff, clamped & 0xff, (clamped >> 8) & 0xff]);
+	const clamped = Math.max(0, Math.min(BINARY_PROTOCOL_BOUNDS.MAX_ANALOG_OUTPUT_VALUE, Math.round(value)));
+	return new Uint8Array([BINARY_PROTOCOL_OPCODES.SET_ANALOG_OUTPUT, pin & 0xff, clamped & 0xff, (clamped >> 8) & 0xff]);
 }
 
 async function resolveExtendedMacroPinAction(
@@ -127,7 +132,7 @@ async function resolveExtendedMacroPinAction(
 	segmentMetaPromise: { cached?: Promise<Map<number, PinConfig>> }
 ): Promise<PendingAutomationPin | null> {
 	const pin = Number.parseInt(ma.targetPin ?? "", 10);
-	if (!Number.isInteger(pin) || pin < 0 || pin > 127) return null;
+	if (!Number.isInteger(pin) || pin < 0 || pin > BINARY_PROTOCOL_BOUNDS.VIRTUAL_PIN_MAX) return null;
 	const pinKey = String(pin);
 
 	if (ma.analogMode === "step" && typeof ma.stepDelta === "number" && Number.isFinite(ma.stepDelta) && ma.stepDelta !== 0) {
@@ -173,7 +178,7 @@ async function resolveExtendedMacroPinAction(
 	}
 
 	if (typeof ma.targetValue === "number" && Number.isFinite(ma.targetValue) && ma.targetValue >= 0) {
-		const clamped = Math.min(4095, Math.round(ma.targetValue));
+		const clamped = Math.min(BINARY_PROTOCOL_BOUNDS.MAX_ANALOG_OUTPUT_VALUE, Math.round(ma.targetValue));
 		return { pin, state: clamped > 0, analogValue: clamped };
 	}
 
@@ -313,10 +318,10 @@ export async function fireAlarm(
 		const pushPinAction = (rawPin: string | undefined, actionOn: boolean | undefined, targetValue?: number | null) => {
 			if (!rawPin) return;
 			const pin = Number.parseInt(rawPin, 10);
-			if (!Number.isInteger(pin) || pin < 0 || pin > 127) return;
+			if (!Number.isInteger(pin) || pin < 0 || pin > BINARY_PROTOCOL_BOUNDS.VIRTUAL_PIN_MAX) return;
 
 			if (typeof targetValue === "number" && Number.isFinite(targetValue) && targetValue >= 0) {
-				const clamped = Math.min(4095, Math.round(targetValue));
+				const clamped = Math.min(BINARY_PROTOCOL_BOUNDS.MAX_ANALOG_OUTPUT_VALUE, Math.round(targetValue));
 				allPins.push({ pin, state: clamped > 0, analogValue: clamped });
 			} else {
 				allPins.push({ pin, state: !!actionOn });
@@ -363,11 +368,13 @@ export async function fireAlarm(
 		if (digitalPins.length > 0) {
 			const count = Math.min(digitalPins.length, 32);
 			const payload = new Uint8Array(2 + count * 2);
-			payload[0] = 0x08;
+			payload[0] = BINARY_PROTOCOL_OPCODES.BATCH_PINS;
 			payload[1] = count;
 			for (let i = 0; i < count; i++) {
 				payload[2 + i * 2] = digitalPins[i].pin & 0xff;
-				payload[3 + i * 2] = digitalPins[i].state ? 1 : 0;
+				payload[3 + i * 2] = digitalPins[i].state
+					? BINARY_PROTOCOL_FLAGS.PIN_STATE_HIGH
+					: BINARY_PROTOCOL_FLAGS.PIN_STATE_LOW;
 			}
 			broadcastBinary(sockets, payload);
 		}
