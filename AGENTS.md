@@ -64,3 +64,6 @@ Before any task, read this file first. If working in the parent repository, also
 - Do not edit both parent and child copies independently. Commit one authoritative change, wait for subtree synchronization, and verify the same content exists in both repositories.
 - Run relevant tests, type checks, wrangler types when bindings change, and appropriate deployment validation. Deploy only when user request and documented deployment procedure authorize it.
 - Group related changes into meaningful Conventional Commits. Report changed modules, synchronization result, validation results, and any required Dashboard/Native release action.
+
+## راهنمای ابزارهای Si Agent Coder
+برای کارهای ابزارمحور از Graphify، Context7، CodSpeed، Exa و Agentic Atlas، راهنمای [docs/SI-AGENT-CODER-TOOLS.md](docs/SI-AGENT-CODER-TOOLS.md) را دنبال کن. این سند مکمل AGENTS.md است و جایگزین الزام مستندات جاری Cloudflare نیست.
