@@ -1,0 +1,5 @@
+export const LEFT_PAN_DRAG_THRESHOLD_PX = 3.5;
+export const TOUCH_PAN_DRAG_THRESHOLD_PX = 10;
+export const POST_PINCH_REENTRY_THRESHOLD_PX = 18;
+export const POST_PINCH_SETTLE_MS = 90;
+export const MIN_PINCH_DISTANCE_PX = 18;
