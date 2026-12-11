@@ -1,5 +1,6 @@
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { isJsonNumber, isJsonString } from "@/lib/json";
+import type { AnalogRangeRule } from "../ports";
 import type {
   AnalogRangeProportionalAction,
   AnalogRangeRule,
@@ -874,6 +875,7 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
     writeUint16LE(buffer, offset, minValue);
     writeUint16LE(buffer, offset + 2, maxValue);
     writeUint16LE(buffer, offset + 4, hysteresis);
+    buffer[offset + 6] = range.enabled === false ? 0 : 1;
     buffer[offset + 6] =
       (range.enabled === false ? 0 : 1) |
       (entry.propLen > 0 ? ANALOG_RANGE_FLAG_HAS_PROPORTIONAL : 0);

@@ -1,11 +1,17 @@
 {
+<<<<<<< HEAD
   "name": "home-control-workspace",
+=======
+  "name": "home-control-dashboard",
+  "version": "1.41.21",
+>>>>>>> f5b90c6f (feat(dashboard): add AssemblyScript sensor stats kernel)
   "private": true,
   "version": "1.0.0",
   "workspaces": [
     "Dashboard"
   ],
   "scripts": {
+<<<<<<< HEAD
     "dev": "npm --prefix Dashboard run dev",
     "build": "npm --prefix Dashboard run build",
     "start": "npm --prefix Dashboard run start",
@@ -16,4 +22,98 @@
   "dependencies": {
     "@babel/runtime": "^7.29.17"
   }
+=======
+    "dev": "next dev -p 3000 -H 0.0.0.0",
+    "dev:webpack": "next dev --webpack -p 3000 -H 0.0.0.0",
+    "build": "bun run build:canvas-wasm && bun run build:assemblyscript-wasm && NODE_ENV=production next build --turbopack && node scripts/compress-export.mjs",
+    "start": "next start -p 3000 -H 0.0.0.0",
+    "serve:static": "node scripts/serve-compressed.mjs",
+    "analyze": "next analyze --output",
+    "lint": "biome lint --max-diagnostics=1000 app components features lib",
+    "format": "biome format --write app components features lib",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import ./tests/ts-loader.mjs --test tests/*.test.mjs",
+    "bench": "bun run bench:sync && bun run bench:async",
+    "check": "bun run version:check && bun run verify:ci",
+    "clean": "node -e \"['.next', 'out', 'tsconfig.tsbuildinfo'].forEach(p => require('fs').rmSync(p, { recursive: true, force: true }))\"",
+    "lint:ox": "oxlint --deny-warnings app components features lib",
+    "analyze:export": "next analyze export",
+    "rtk": "bash ./tools/rtk.sh",
+    "rtk:gain": "bash ./tools/rtk.sh gain",
+    "rtk:setup": "bash ./tools/rtk.sh setup",
+    "r": "bash ./tools/r",
+    "tools:check": "python3 ./tools/agent-bridge.py check",
+    "fast-anything": "bash ./tools/fast-anything.sh",
+    "fast-anything:doctor": "bash ./tools/fast-anything.sh doctor",
+    "android:prepare": "node scripts/install-capacitor-platform.mjs && node scripts/prepare-android.mjs",
+    "android:sync": "cap sync android",
+    "android:debug-apk": "CAPACITOR_BUILD=true npm run build && npm run android:sync && cd android && ./gradlew assembleDebug",
+    "test:anti-slop": "node tools/oxlint/anti-slop/tests/run.ts",
+    "version:check": "node scripts/validate-version.mjs",
+    "version:history": "node --import ./tests/ts-loader.mjs scripts/validate-release-history.mjs",
+    "version:tracks": "node --import ./tests/ts-loader.mjs scripts/check-track-version-bump.mjs",
+    "android:version": "node scripts/stamp-android-version.mjs",
+    "bench:sync": "node --import ./tests/ts-loader.mjs benchmarks/index.bench.mjs sync",
+    "bench:async": "node --import ./tests/ts-loader.mjs benchmarks/index.bench.mjs async",
+    "ios:prepare": "node scripts/prepare-ios.mjs",
+    "ios:sync": "cap sync ios",
+    "ios:build:simulator": "xcodebuild -project ios/App/App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build",
+    "ios:build:assets": "CAPACITOR_BUILD=true bun run build",
+    "format:check": "node scripts/check-format.mjs",
+    "knip:check": "bunx --bun knip@6.50.0 --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors && bunx --bun knip@6.50.0 --production --exclude exports,types --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors && bunx --bun knip@6.50.0 --cycles --reporter cycles --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors",
+    "verify:ci": "bun run lint && bun run test:anti-slop && bun run lint:ox && bun run typecheck && bun run format:check && bun run test && bun run knip:check",
+    "docs:check": "node scripts/validate-doc-links.mjs",
+    "build:canvas-wasm": "node scripts/build-canvas-wasm.mjs",
+    "build:assemblyscript-wasm": "node scripts/build-assemblyscript-wasm.mjs"
+  },
+  "dependencies": {
+    "@animate-ui/react": "^2.4.3",
+    "@base-ui/react": "^1.4.1",
+    "@capacitor-community/bluetooth-le": "8.3.0",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.3",
+    "@capgo/capacitor-updater": "8.54.2",
+    "@danfessler/trellis": "^0.3.0",
+    "@danfessler/trellis-react": "^0.3.0",
+    "@dnd-kit/dom": "0.5.3",
+    "@dnd-kit/react": "0.5.3",
+    "@types/three": "^0.187.0",
+    "echarts": "6.1.0",
+    "lucide-react": "^1.87.0",
+    "motion": "^14.0.0",
+    "mqtt": "^5.17.0",
+    "next": "^16.5.0",
+    "perfume.js": "^9.4.0",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1",
+    "three": "^0.187.0",
+    "valibot": "^1.6.0",
+    "web-vitals": "^6.2.3",
+    "zustand": "^5.0.13"
+  },
+  "devDependencies": {
+    "assemblyscript": "0.28.21",
+    "@biomejs/biome": "^2.6.10",
+    "@codspeed/tinybench-plugin": "^6.1.1",
+    "@oxlint/plugins": "1.96.0",
+    "@tailwindcss/postcss": "^4.1.11",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "babel-plugin-react-compiler": "^1.0.0",
+    "oxlint": "1.96.0",
+    "tailwindcss": "4.3.5",
+    "tinybench": "^6.2.5",
+    "@typescript/typescript6": "6.0.2",
+    "typescript": "^7.0.2",
+    "postcss": "^8.5.34"
+  },
+  "browserslist": [
+    "chrome >= 111",
+    "edge >= 111",
+    "safari >= 16.4",
+    "ios_saf >= 16.4",
+    "firefox >= 113"
+  ]
+>>>>>>> f5b90c6f (feat(dashboard): add AssemblyScript sensor stats kernel)
 }
