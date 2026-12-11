@@ -115,3 +115,5 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
+## راهنمای ابزارهای Si Agent Coder
+برای انتخاب و استفاده از Graphify، Context7، CodSpeed، Exa و Agentic Atlas، راهنمای [docs/SI-AGENT-CODER-TOOLS.md](docs/SI-AGENT-CODER-TOOLS.md) را در کارهای ابزارمحور دنبال کن. این راهنما مکمل AGENTS.md است و قوانین اصلی را تغییر نمی‌دهد.
