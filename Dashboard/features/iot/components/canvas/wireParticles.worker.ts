@@ -1,6 +1,7 @@
 import {
   buildWireParticleTracksFromPackedGeometry,
   WIRE_PARTICLE_DURATION_MS,
+  WIRE_PARTICLE_SAMPLE_STEPS,
   type WireParticleTrack,
 } from "./wireParticleGeometry";
 import type { WireParticlesWorkerRequest, WireParticlesWorkerResponse } from "./wireParticles.protocol";
@@ -9,6 +10,15 @@ import {
   renderWireParticleFrame,
   type WireParticleCanvasMetrics,
 } from "./wireParticlesRenderer";
+
+interface CanvasWasmExports {
+  memory: WebAssembly.Memory;
+  alloc_f64: (length: number) => number;
+  alloc_f32: (length: number) => number;
+  dealloc_f64: (pointer: number, length: number) => void;
+  dealloc_f32: (pointer: number, length: number) => void;
+  sample_bezier_tracks: (input: number, count: number, steps: number, output: number) => number;
+}
 
 let canvas: OffscreenCanvas | null = null;
 let context: OffscreenCanvasRenderingContext2D | null = null;
@@ -19,6 +29,70 @@ let running = false;
 let frameId = 0;
 let timeOrigin = 0;
 let pausedAt = 0;
+let wasmEngine: CanvasWasmExports | null = null;
+let messageQueue: Promise<void> = Promise.resolve();
+
+async function loadCanvasWasm(url: string): Promise<CanvasWasmExports | null> {
+  try {
+    const response = await fetch(url, { cache: "force-cache" });
+    if (!response.ok) return null;
+
+    let instance: WebAssembly.Instance;
+    try {
+      const result = await WebAssembly.instantiateStreaming(response.clone(), {});
+      instance = result.instance;
+    } catch {
+      const result = await WebAssembly.instantiate(await response.arrayBuffer(), {});
+      instance = result.instance;
+    }
+
+    const exports = instance.exports as unknown as CanvasWasmExports;
+    if (
+      !(exports.memory instanceof WebAssembly.Memory) ||
+      typeof exports.alloc_f64 !== "function" ||
+      typeof exports.alloc_f32 !== "function" ||
+      typeof exports.dealloc_f64 !== "function" ||
+      typeof exports.dealloc_f32 !== "function" ||
+      typeof exports.sample_bezier_tracks !== "function"
+    ) return null;
+
+    return exports;
+  } catch {
+    return null;
+  }
+}
+
+function buildWireParticleTracksWithRust(
+  packed: Float64Array,
+  engine: CanvasWasmExports,
+): WireParticleTrack[] {
+  const trackCount = Math.floor(packed.length / 8);
+  const outputLength = trackCount * (WIRE_PARTICLE_SAMPLE_STEPS + 1) * 2;
+  const inputPointer = engine.alloc_f64(packed.length);
+  const outputPointer = engine.alloc_f32(outputLength);
+
+  try {
+    new Float64Array(engine.memory.buffer, inputPointer, packed.length).set(packed);
+    const written = engine.sample_bezier_tracks(
+      inputPointer,
+      trackCount,
+      WIRE_PARTICLE_SAMPLE_STEPS,
+      outputPointer,
+    );
+    if (written !== outputLength) throw new Error("Rust Canvas engine returned an invalid sample count.");
+
+    const output = new Float32Array(engine.memory.buffer, outputPointer, outputLength).slice();
+    const stride = (WIRE_PARTICLE_SAMPLE_STEPS + 1) * 2;
+    const result: WireParticleTrack[] = [];
+    for (let index = 0; index < trackCount; index++) {
+      result.push({ points: output.subarray(index * stride, (index + 1) * stride) });
+    }
+    return result;
+  } finally {
+    engine.dealloc_f64(inputPointer, packed.length);
+    engine.dealloc_f32(outputPointer, outputLength);
+  }
+}
 
 function applyCanvasPixelSize(target: OffscreenCanvas, next: WireParticleCanvasMetrics): void {
   const width = Math.max(1, Math.ceil(next.width * next.dpr));
@@ -62,7 +136,9 @@ function setRunningState(nextRunning: boolean): void {
 }
 
 function rebuildTracks(geometries: Float64Array, dpr: number): WireParticleCanvasMetrics {
-  tracks = buildWireParticleTracksFromPackedGeometry(geometries);
+  tracks = wasmEngine
+    ? buildWireParticleTracksWithRust(geometries, wasmEngine)
+    : buildWireParticleTracksFromPackedGeometry(geometries);
   const next = getWireParticleCanvasMetrics(tracks, dpr);
   if (!next) throw new Error("Wire particle geometry did not produce valid canvas bounds.");
   metrics = next;
@@ -70,52 +146,65 @@ function rebuildTracks(geometries: Float64Array, dpr: number): WireParticleCanva
   return next;
 }
 
-self.onmessage = (event: MessageEvent<WireParticlesWorkerRequest>) => {
-  const message = event.data;
-  try {
-    switch (message.kind) {
-      case "init": {
-        stopLoop();
-        canvas = message.canvas;
-        context = canvas.getContext("2d", { alpha: true });
-        if (!context) {
-          self.postMessage({ kind: "error", message: "OffscreenCanvas 2D context unavailable." } satisfies WireParticlesWorkerResponse);
-          return;
-        }
-        accentColor = message.accentColor;
-        const next = rebuildTracks(message.geometries, message.metricsDpr);
-        timeOrigin = performance.now();
-        pausedAt = message.running ? 0 : timeOrigin;
-        running = false;
-        setRunningState(message.running);
-        self.postMessage({ kind: "ready", metrics: next } satisfies WireParticlesWorkerResponse);
-        break;
+async function handleMessage(message: WireParticlesWorkerRequest): Promise<void> {
+  switch (message.kind) {
+    case "init": {
+      stopLoop();
+      canvas = message.canvas;
+      context = canvas.getContext("2d", { alpha: true });
+      if (!context) {
+        self.postMessage({ kind: "error", message: "OffscreenCanvas 2D context unavailable." } satisfies WireParticlesWorkerResponse);
+        return;
       }
-      case "update": {
-        accentColor = message.accentColor;
-        const next = rebuildTracks(message.geometries, message.metricsDpr);
-        self.postMessage({ kind: "updated", metrics: next } satisfies WireParticlesWorkerResponse);
-        break;
-      }
-      case "visibility":
-        if (message.accentColor) accentColor = message.accentColor;
-        setRunningState(message.running);
-        break;
-      case "dispose":
-        running = false;
-        stopLoop();
-        if (context && canvas) context.clearRect(0, 0, canvas.width, canvas.height);
-        tracks = [];
-        context = null;
-        canvas = null;
-        metrics = null;
-        self.close();
-        break;
+      wasmEngine = await loadCanvasWasm(message.wasmUrl);
+      accentColor = message.accentColor;
+      const next = rebuildTracks(message.geometries, message.metricsDpr);
+      timeOrigin = performance.now();
+      pausedAt = message.running ? 0 : timeOrigin;
+      running = false;
+      setRunningState(message.running);
+      self.postMessage({
+        kind: "ready",
+        metrics: next,
+        engine: wasmEngine ? "rust" : "javascript",
+      } satisfies WireParticlesWorkerResponse);
+      break;
     }
-  } catch (error) {
-    self.postMessage({
-      kind: "error",
-      message: error instanceof Error ? error.message : String(error),
-    } satisfies WireParticlesWorkerResponse);
+    case "update": {
+      accentColor = message.accentColor;
+      const next = rebuildTracks(message.geometries, message.metricsDpr);
+      self.postMessage({
+        kind: "updated",
+        metrics: next,
+        engine: wasmEngine ? "rust" : "javascript",
+      } satisfies WireParticlesWorkerResponse);
+      break;
+    }
+    case "visibility":
+      if (message.accentColor) accentColor = message.accentColor;
+      setRunningState(message.running);
+      break;
+    case "dispose":
+      running = false;
+      stopLoop();
+      if (context && canvas) context.clearRect(0, 0, canvas.width, canvas.height);
+      tracks = [];
+      context = null;
+      canvas = null;
+      metrics = null;
+      wasmEngine = null;
+      self.close();
+      break;
   }
+}
+
+self.onmessage = (event: MessageEvent<WireParticlesWorkerRequest>) => {
+  messageQueue = messageQueue
+    .then(() => handleMessage(event.data))
+    .catch((error: unknown) => {
+      self.postMessage({
+        kind: "error",
+        message: error instanceof Error ? error.message : String(error),
+      } satisfies WireParticlesWorkerResponse);
+    });
 };

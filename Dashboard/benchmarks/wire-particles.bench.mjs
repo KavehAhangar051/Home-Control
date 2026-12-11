@@ -1,5 +1,6 @@
 import {
   buildWireParticleTrack,
+  packWireParticleGeometries,
   sampleWireParticleTrackInto,
   WIRE_PARTICLE_PHASE_OFFSETS,
 } from "../features/iot/components/canvas/wireParticleGeometry.ts";
@@ -58,6 +59,10 @@ export function registerWireParticleBenchmarks(bench) {
       checksum = localChecksum;
     });
   }
+
+  bench.add("wire particles: pack worker geometry (96 active wires)", () => {
+    checksum = packWireParticleGeometries(stableGeometries).length;
+  });
 
   bench.add("wire particles: build tracks (96 active wires)", () => {
     checksum = Array.from({ length: 96 }, (_, index) =>

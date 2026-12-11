@@ -212,7 +212,6 @@ const CanvasWirePaths = React.memo(function CanvasWirePaths({
   nodes,
   selectedNodeId,
   transientRects,
-  transientVersion,
 }: Omit<CanvasWiresLayerProps, "animationsEnabled" | "transientNodeGeometry"> & {
   transientRects: ReadonlyMap<string, CanvasNodeRect>;
   transientVersion: number;

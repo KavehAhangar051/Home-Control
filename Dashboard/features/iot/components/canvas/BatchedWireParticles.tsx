@@ -38,6 +38,14 @@ function getDevicePixelRatio(): number {
   return Math.min(WIRE_PARTICLE_MAX_DPR, Math.max(1, window.devicePixelRatio || 1));
 }
 
+function resolveCanvasWasmUrl(): string {
+  const script = document.querySelector<HTMLScriptElement>('script[src*="/_next/"]');
+  const scriptPath = script?.getAttribute("src");
+  const marker = scriptPath?.indexOf("/_next/") ?? -1;
+  const basePath = marker > 0 ? scriptPath?.slice(0, marker) ?? "" : "";
+  return new URL(`${basePath}/wasm/canvas_engine.wasm`, window.location.origin).href;
+}
+
 function createCanvasElement(): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.className = "pointer-events-none absolute top-0 left-0 overflow-visible";
@@ -202,6 +210,7 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
 
         const switchToFallback = () => {
           if (disposed || workerRef.current !== worker) return;
+          fallbackCleanup?.();
           workerRef.current = null;
           activeWorker = null;
           offscreenOwnedRef.current = false;
@@ -227,6 +236,7 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
         const message: WireParticlesWorkerRequest = {
           kind: "init",
           canvas: offscreen,
+          wasmUrl: resolveCanvasWasmUrl(),
           metricsDpr: getDevicePixelRatio(),
           accentColor: accentColorRef.current,
           running: !isDashboardHidden(),

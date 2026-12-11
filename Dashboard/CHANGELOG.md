@@ -1,3 +1,10 @@
+## Dashboard 1.41.14 — Rust Canvas Engine and worker-first rendering
+
+- Adds a dependency-free Rust/WebAssembly Bezier sampling engine used inside the existing OffscreenCanvas worker, with JavaScript worker fallback if WASM is unavailable.
+- Builds the WASM artifact as part of Pages and Capacitor OTA exports; keeps a valid empty local fallback artifact for environments without the Rust toolchain.
+- Retains the Canvas-only scope: ESP32, MQTT/WebSocket, device state, persistence, and other dashboard engines are unchanged.
+- Dashboard-only PATCH; Native remains 1.10.5.
+
 ## Dashboard 1.41.13 / Native 1.10.5 — انتشار یکپارچه آخرین وضعیت
 
 - Dashboard: انتشار آخرین وضعیت `main` شامل انتقال پردازش تصویر پروفایل و تحلیل/خروجی CSV سنسورها به Worker؛ قراردادهای داده و ارتباط سخت‌افزار تغییر نمی‌کنند.
