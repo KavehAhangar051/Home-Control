@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import {
   buildWireParticleTrack,
   packWireParticleGeometries,
@@ -33,6 +34,29 @@ function buildGeometry(index) {
 
 const stableGeometries = Array.from({ length: 96 }, (_, index) => buildGeometry(index));
 const warmedStableTracks = stableGeometries.map(buildWireParticleTrack);
+const packedStableGeometries = packWireParticleGeometries(stableGeometries);
+
+function loadRustCanvasEngine() {
+  try {
+    const bytes = readFileSync(new URL("../public/wasm/canvas_engine.wasm", import.meta.url));
+    const module = new WebAssembly.Module(bytes);
+    const instance = new WebAssembly.Instance(module, {});
+    const exports = instance.exports;
+    if (
+      !(exports.memory instanceof WebAssembly.Memory) ||
+      typeof exports.alloc_f64 !== "function" ||
+      typeof exports.alloc_f32 !== "function" ||
+      typeof exports.dealloc_f64 !== "function" ||
+      typeof exports.dealloc_f32 !== "function" ||
+      typeof exports.sample_bezier_tracks !== "function"
+    ) return null;
+    return exports;
+  } catch {
+    return null;
+  }
+}
+
+const rustCanvasEngine = loadRustCanvasEngine();
 
 const tracksByDensity = new Map(
   DENSITIES.map((density) => [
@@ -63,6 +87,44 @@ export function registerWireParticleBenchmarks(bench) {
   bench.add("wire particles: pack worker geometry (96 active wires)", () => {
     checksum = packWireParticleGeometries(stableGeometries).length;
   });
+
+  bench.add("wire particles: JS rebuild one changed wire", () => {
+    checksum = buildWireParticleTrack(buildGeometry(42)).points.length;
+  });
+
+  if (rustCanvasEngine) {
+    bench.add("wire particles: Rust/WASM rebuild one changed wire", () => {
+      const input = packedStableGeometries.subarray(42 * 8, 43 * 8);
+      const outputLength = 25 * 2;
+      const inputPointer = rustCanvasEngine.alloc_f64(input.length);
+      const outputPointer = rustCanvasEngine.alloc_f32(outputLength);
+      try {
+        new Float64Array(rustCanvasEngine.memory.buffer, inputPointer, input.length).set(input);
+        const written = rustCanvasEngine.sample_bezier_tracks(inputPointer, 1, 24, outputPointer);
+        const output = new Float32Array(rustCanvasEngine.memory.buffer, outputPointer, outputLength).slice();
+        checksum = written + output[0] + output[output.length - 1];
+      } finally {
+        rustCanvasEngine.dealloc_f64(inputPointer, input.length);
+        rustCanvasEngine.dealloc_f32(outputPointer, outputLength);
+      }
+    });
+
+    bench.add("wire particles: Rust/WASM build tracks (96 active wires)", () => {
+      const outputLength = 96 * 25 * 2;
+      const inputPointer = rustCanvasEngine.alloc_f64(packedStableGeometries.length);
+      const outputPointer = rustCanvasEngine.alloc_f32(outputLength);
+      try {
+        new Float64Array(rustCanvasEngine.memory.buffer, inputPointer, packedStableGeometries.length)
+          .set(packedStableGeometries);
+        const written = rustCanvasEngine.sample_bezier_tracks(inputPointer, 96, 24, outputPointer);
+        const output = new Float32Array(rustCanvasEngine.memory.buffer, outputPointer, outputLength).slice();
+        checksum = written + output[0] + output[output.length - 1];
+      } finally {
+        rustCanvasEngine.dealloc_f64(inputPointer, packedStableGeometries.length);
+        rustCanvasEngine.dealloc_f32(outputPointer, outputLength);
+      }
+    });
+  }
 
   bench.add("wire particles: build tracks (96 active wires)", () => {
     checksum = Array.from({ length: 96 }, (_, index) =>

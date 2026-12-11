@@ -94,15 +94,15 @@ pub unsafe extern "C" fn sample_bezier_tracks(
             let py = b0 * sy + b1 * c1y + b2 * c2y + b3 * ey;
             let stored_x = px as f32;
             let stored_y = py as f32;
-            let dx = stored_x as f64 - previous_x;
-            let dy = stored_y as f64 - previous_y;
+            let dx = px - previous_x;
+            let dy = py - previous_y;
 
             accumulated_length += (dx * dx + dy * dy).sqrt();
             xs[sample_index] = stored_x;
             ys[sample_index] = stored_y;
             arc_lengths[sample_index] = accumulated_length as f32;
-            previous_x = stored_x as f64;
-            previous_y = stored_y as f64;
+            previous_x = px;
+            previous_y = py;
         }
 
         let output_offset = track_index * stride;

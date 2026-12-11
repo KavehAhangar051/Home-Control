@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev -p 3000 -H 0.0.0.0",
     "dev:webpack": "next dev --webpack -p 3000 -H 0.0.0.0",
-    "build": "node scripts/build-canvas-wasm.mjs && NODE_ENV=production next build --turbopack && node scripts/compress-export.mjs",
+    "build": "bun run build:canvas-wasm && NODE_ENV=production next build --turbopack && node scripts/compress-export.mjs",
     "start": "next start -p 3000 -H 0.0.0.0",
     "serve:static": "node scripts/serve-compressed.mjs",
     "analyze": "next analyze --output",
@@ -42,7 +42,8 @@
     "format:check": "node scripts/check-format.mjs",
     "knip:check": "bunx --bun knip@6.50.0 --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors && bunx --bun knip@6.50.0 --production --exclude exports,types --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors && bunx --bun knip@6.50.0 --cycles --reporter cycles --cache --treat-config-hints-as-errors --treat-tag-hints-as-errors",
     "verify:ci": "bun run lint && bun run test:anti-slop && bun run lint:ox && bun run typecheck && bun run format:check && bun run test && bun run knip:check",
-    "docs:check": "node scripts/validate-doc-links.mjs"
+    "docs:check": "node scripts/validate-doc-links.mjs",
+    "build:canvas-wasm": "node scripts/build-canvas-wasm.mjs"
   },
   "dependencies": {
     "@animate-ui/react": "^2.4.3",

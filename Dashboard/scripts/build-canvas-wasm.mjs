@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 
@@ -39,4 +39,4 @@ if (!existsSync(cargoOutput)) {
 }
 
 copyFileSync(cargoOutput, outputFile);
-console.info(`[canvas-wasm] Built ${outputFile} (${(existsSync(outputFile) ? 1 : 0)})`);
+console.info(`[canvas-wasm] Built ${outputFile} (${statSync(outputFile).size} bytes)`);

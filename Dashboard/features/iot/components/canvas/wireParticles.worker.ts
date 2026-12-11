@@ -30,6 +30,7 @@ let frameId = 0;
 let timeOrigin = 0;
 let pausedAt = 0;
 let wasmEngine: CanvasWasmExports | null = null;
+let previousPackedGeometries: Float64Array | null = null;
 let messageQueue: Promise<void> = Promise.resolve();
 
 async function loadCanvasWasm(url: string): Promise<CanvasWasmExports | null> {
@@ -136,9 +137,54 @@ function setRunningState(nextRunning: boolean): void {
 }
 
 function rebuildTracks(geometries: Float64Array, dpr: number): WireParticleCanvasMetrics {
-  tracks = wasmEngine
-    ? buildWireParticleTracksWithRust(geometries, wasmEngine)
-    : buildWireParticleTracksFromPackedGeometry(geometries);
+  const trackCount = Math.floor(geometries.length / 8);
+  const nextTracks = new Array<WireParticleTrack>(trackCount);
+  const changedIndices: number[] = [];
+
+  for (let index = 0; index < trackCount; index++) {
+    const offset = index * 8;
+    let unchanged = previousPackedGeometries !== null && index < tracks.length;
+
+    if (unchanged && previousPackedGeometries) {
+      for (let component = 0; component < 8; component++) {
+        if (previousPackedGeometries[offset + component] !== geometries[offset + component]) {
+          unchanged = false;
+          break;
+        }
+      }
+    }
+
+    if (unchanged) nextTracks[index] = tracks[index];
+    else changedIndices.push(index);
+  }
+
+  if (changedIndices.length > 0) {
+    const changedPacked = new Float64Array(changedIndices.length * 8);
+    for (let changedIndex = 0; changedIndex < changedIndices.length; changedIndex++) {
+      const sourceOffset = changedIndices[changedIndex] * 8;
+      changedPacked.set(geometries.subarray(sourceOffset, sourceOffset + 8), changedIndex * 8);
+    }
+
+    let changedTracks: WireParticleTrack[];
+    if (wasmEngine) {
+      try {
+        changedTracks = buildWireParticleTracksWithRust(changedPacked, wasmEngine);
+      } catch {
+        // Keep the worker alive if this browser's WASM runtime rejects a compute call.
+        wasmEngine = null;
+        changedTracks = buildWireParticleTracksFromPackedGeometry(changedPacked);
+      }
+    } else {
+      changedTracks = buildWireParticleTracksFromPackedGeometry(changedPacked);
+    }
+
+    for (let index = 0; index < changedIndices.length; index++) {
+      nextTracks[changedIndices[index]] = changedTracks[index];
+    }
+  }
+
+  tracks = nextTracks;
+  previousPackedGeometries = geometries;
   const next = getWireParticleCanvasMetrics(tracks, dpr);
   if (!next) throw new Error("Wire particle geometry did not produce valid canvas bounds.");
   metrics = next;
@@ -193,6 +239,7 @@ async function handleMessage(message: WireParticlesWorkerRequest): Promise<void>
       canvas = null;
       metrics = null;
       wasmEngine = null;
+      previousPackedGeometries = null;
       self.close();
       break;
   }

@@ -2,6 +2,7 @@
 
 - Adds a dependency-free Rust/WebAssembly Bezier sampling engine used inside the existing OffscreenCanvas worker, with JavaScript worker fallback if WASM is unavailable.
 - Builds the WASM artifact as part of Pages and Capacitor OTA exports; keeps a valid empty local fallback artifact for environments without the Rust toolchain.
+- Reuses unchanged per-wire sample tracks across transient geometry frames and benchmarks both single-wire updates and full 96-wire builds.
 - Retains the Canvas-only scope: ESP32, MQTT/WebSocket, device state, persistence, and other dashboard engines are unchanged.
 - Dashboard-only PATCH; Native remains 1.10.5.
 

@@ -7,6 +7,9 @@ on:
       - "benchmarks/**"
       - "features/**"
       - "lib/**"
+      - "rust/**"
+      - "public/wasm/**"
+      - "scripts/build-canvas-wasm.mjs"
       - "package.json"
       - "bun.lock"
       - ".github/workflows/codspeed.yml"
@@ -16,6 +19,9 @@ on:
       - "benchmarks/**"
       - "features/**"
       - "lib/**"
+      - "rust/**"
+      - "public/wasm/**"
+      - "scripts/build-canvas-wasm.mjs"
       - "package.json"
       - "bun.lock"
       - ".github/workflows/codspeed.yml"
@@ -42,6 +48,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Set up Rust for Canvas WebAssembly
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          target: wasm32-unknown-unknown
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
@@ -59,6 +69,10 @@ jobs:
             ${{ runner.os }}-bun-
       - name: Install dependencies
         run: bun ci
+      - name: Build Rust Canvas WebAssembly engine
+        run: bun run build:canvas-wasm
+        env:
+          REQUIRE_CANVAS_WASM: "true"
       - name: Run ${{ matrix.suite }} benchmarks
         uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524 # v5.8.1
         with:

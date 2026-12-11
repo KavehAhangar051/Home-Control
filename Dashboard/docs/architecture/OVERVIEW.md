@@ -85,3 +85,6 @@ The Free Canvas keeps React/TypeScript responsible for node UI, gesture ownershi
 The viewport animator applies camera transforms and updates a cached node-bounds culler imperatively. Offscreen node elements are hidden outside an overscanned world-space viewport, while selected and actively dragged nodes remain mounted and visible. Transient wire geometry resolves changed rectangles directly from the transient geometry map instead of copying the complete node record each pointer frame.
 
 The Rust/WASM geometry engine is introduced as an optional worker-side compute backend in the Canvas-only performance path. Its absence or initialization failure must fall back to the JavaScript worker implementation without changing the Canvas interaction or ESP32/device contracts.
+
+
+Worker geometry updates compare packed Bezier coordinates against the previous snapshot and reuse unchanged particle tracks by stable list position. Only changed curves are sampled in Rust/WASM (or the worker-side JavaScript fallback); the complete set is still used to refresh canvas bounds. This keeps pointer-frame work proportional to changed wire geometry rather than total active wires.
