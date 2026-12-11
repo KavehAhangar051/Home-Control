@@ -294,7 +294,7 @@ export default function MqttSection() {
   };
 
   return (
-    <div className="min-w-0 space-y-8">
+    <div className="min-w-0 space-y-fluid-sm">
       <MqttOverview
         brokerStatus={brokerStatus}
         isEsp32Online={isEsp32Online}
@@ -310,7 +310,7 @@ export default function MqttSection() {
       <form
         onSubmit={handleSaveAndReconnect}
         noValidate
-        className="space-y-8 border-t border-border-color/70 pt-8"
+        className="space-y-fluid-sm border-t border-border-color/70 pt-fluid-sm"
       >
         <MqttFormFields
           brokerWsUrl={brokerWsUrl}
@@ -337,7 +337,7 @@ export default function MqttSection() {
           errors={validationErrors}
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-color/70 pt-6 text-right">
+        <div className="flex flex-wrap items-center justify-between gap-fluid-sm border-t border-border-color/70 pt-fluid-sm text-start">
           <p className="text-xs text-text-secondary">
             {isDirty ? (
               <span className="font-semibold text-amber-700 dark:text-amber-300">

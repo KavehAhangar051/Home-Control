@@ -403,9 +403,9 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
 
   if (sensors.length === 0) {
     return (
-      <section dir="rtl" className="mx-auto w-full max-w-3xl space-y-4 py-2">
-        <Card className="border-dashed border-border-color bg-card-bg">
-          <CardContent className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+      <section dir="rtl" className="mx-auto w-full max-w-3xl">
+        <Card className="border-dashed border-border-color bg-card-bg !py-fluid-xl">
+          <CardContent className="flex flex-col items-center gap-fluid-xs text-center">
             <span className="flex size-11 items-center justify-center rounded-2xl bg-bg-main text-text-muted">
               <Thermometer className="size-5" aria-hidden="true" />
             </span>
@@ -421,11 +421,11 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   }
 
   return (
-    <section dir="rtl" className="mx-auto w-full max-w-3xl space-y-3 pb-4 sm:space-y-4">
-      <header className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <Activity className="size-4 shrink-0 text-accent3" aria-hidden="true" />
-          <h1 className="heading-hero truncate">تحلیل سنسورها</h1>
+    <section dir="rtl" className="mx-auto w-full max-w-3xl space-y-fluid-sm">
+      <header className="flex flex-wrap items-center justify-between gap-fluid-xs">
+        <div className="flex min-w-0 items-center gap-fluid-xs">
+          <Activity className="size-5 shrink-0 text-accent3" aria-hidden="true" />
+          <h1 className="heading-page">تحلیل سنسورها</h1>
         </div>
         <span
           className={cn(

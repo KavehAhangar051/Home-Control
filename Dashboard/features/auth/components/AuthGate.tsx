@@ -188,12 +188,12 @@ export function AuthGate() {
   return (
     <main
       dir="rtl"
-      className="relative flex min-h-dvh w-full flex-col items-center justify-center bg-bg-main px-4 py-8 text-right text-text-primary"
+      className="relative flex min-h-dvh w-full flex-col items-center justify-center bg-bg-main px-fluid-md py-fluid-xl text-start text-text-primary"
     >
-      <div className="w-full max-w-md space-y-4">
+      <div className="w-full max-w-md space-y-fluid-md">
         <div className="bezel-shell rounded-[22px]">
-          <section className="bezel-core space-y-5 rounded-[20px] p-5 sm:p-6">
-            <header className="flex items-start gap-3.5 border-b border-border-color pb-4">
+          <section className="bezel-core space-y-fluid-md rounded-[20px] p-fluid-md">
+            <header className="flex items-start gap-fluid-sm border-b border-border-color pb-fluid-sm">
               <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-accent3/35 bg-accent3-transparent text-accent3">
                 {isBootstrapMode ? (
                   <UserPlus className="size-5" aria-hidden="true" />
@@ -202,12 +202,12 @@ export function AuthGate() {
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <h1 className="heading-hero">
+                <h1 className="heading-hero wrap-anywhere">
                   {isBootstrapMode
                     ? "راه‌اندازی نخستین حساب رئیس سامانه"
                     : status?.workspaceName || "سامانه کنترل هوشمند IoT"}
                 </h1>
-                <p className="mt-1 text-xs leading-5 text-text-secondary">
+                <p className="mt-fluid-unit text-xs leading-5 text-text-secondary">
                   {isBootstrapMode
                     ? "این حساب تنها یک‌بار ساخته می‌شود و اختیار کامل مدیریت کاربران، محدودیت دسترسی‌ها و سخت‌افزار را دارد."
                     : "برای دسترسی به داشبورد شخصی و کنترل تجهیزات مجاز وارد حساب خود شوید."}
@@ -232,7 +232,7 @@ export function AuthGate() {
             {isCheckingStatus && !status ? (
               <div
                 role="status"
-                className="space-y-3 py-2"
+                className="space-y-fluid-sm"
                 aria-busy="true"
                 aria-label="در حال بررسی وضعیت سامانه"
               >
@@ -243,8 +243,8 @@ export function AuthGate() {
             ) : (
               <Effect fade slide={PANEL_SLIDE}>
                 {isBootstrapMode ? (
-                  <form onSubmit={handleBootstrapSubmit} noValidate className="space-y-3.5">
-                    <div className="space-y-1.5">
+                  <form onSubmit={handleBootstrapSubmit} noValidate className="space-y-fluid-sm">
+                    <div className="space-y-fluid-xs">
                       <Label htmlFor={`${formId}-workspace`}>نام خانه یا سازمان</Label>
                       <Input
                         id={`${formId}-workspace`}
@@ -258,7 +258,7 @@ export function AuthGate() {
                       />
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-fluid-xs">
                       <Label htmlFor={`${formId}-owner-display`}>نام نمایشی رئیس سامانه</Label>
                       <Input
                         id={`${formId}-owner-display`}
@@ -273,7 +273,7 @@ export function AuthGate() {
                       />
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-fluid-xs">
                       <Label htmlFor={`${formId}-owner-user`}>نام کاربری (انگلیسی)</Label>
                       <Input
                         id={`${formId}-owner-user`}
@@ -289,8 +289,8 @@ export function AuthGate() {
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div className="space-y-1.5">
+                    <div className="grid grid-cols-1 gap-fluid-sm sm:grid-cols-2">
+                      <div className="space-y-fluid-xs">
                         <Label htmlFor={`${formId}-owner-pass`}>رمز عبور</Label>
                         <div className="relative">
                           <Input
@@ -322,7 +322,7 @@ export function AuthGate() {
                         </div>
                       </div>
 
-                      <div className="space-y-1.5">
+                      <div className="space-y-fluid-xs">
                         <Label htmlFor={`${formId}-owner-confirm`}>تکرار رمز عبور</Label>
                         <Input
                           id={`${formId}-owner-confirm`}
@@ -341,7 +341,7 @@ export function AuthGate() {
                     </div>
 
                     {status?.requiresSetupKey && (
-                      <div className="space-y-1.5">
+                      <div className="space-y-fluid-xs">
                         <Label htmlFor={`${formId}-setup-key`}>
                           کلید راه‌اندازی سرور (ADMIN_SETUP_KEY)
                         </Label>
@@ -374,8 +374,8 @@ export function AuthGate() {
                     </Button>
                   </form>
                 ) : (
-                  <form onSubmit={handleLoginSubmit} noValidate className="space-y-4">
-                    <div className="space-y-1.5">
+                  <form onSubmit={handleLoginSubmit} noValidate className="space-y-fluid-sm">
+                    <div className="space-y-fluid-xs">
                       <Label htmlFor={`${formId}-login-user`}>نام کاربری</Label>
                       <Input
                         id={`${formId}-login-user`}
@@ -392,7 +392,7 @@ export function AuthGate() {
                       />
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-fluid-xs">
                       <Label htmlFor={`${formId}-login-pass`}>رمز عبور</Label>
                       <div className="relative">
                         <Input
@@ -456,7 +456,7 @@ export function AuthGate() {
               </Effect>
             )}
 
-            <div className="border-t border-border-color/80 pt-3">
+            <div className="border-t border-border-color/80 pt-fluid-sm">
               <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
@@ -495,7 +495,7 @@ export function AuthGate() {
 
               <AutoHeight deps={[showWorkerPanel]}>
                 {showWorkerPanel && (
-                  <div className="mt-3 space-y-2.5 rounded-xl border border-border-color bg-bg-main/70 p-3">
+                  <div className="mt-fluid-sm space-y-fluid-xs rounded-xl border border-border-color bg-bg-main/70 p-fluid-sm">
                     <div className="space-y-1">
                       <Label htmlFor={`${formId}-worker-url`}>نشانی Cloudflare Worker</Label>
                       <Input

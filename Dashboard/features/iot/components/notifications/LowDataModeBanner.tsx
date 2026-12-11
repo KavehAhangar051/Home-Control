@@ -86,18 +86,13 @@ export default function LowDataModeBanner({
   const dashboardReduced = useDashboardReducedMotion();
   const reduceMotion = !animationsEnabled || dashboardReduced;
   const showUnsavedBanner = manualSaveMode && unsavedChangesCount > 0;
-  const hasAnyBanner = lowDataMode || showUnsavedBanner;
 
   return (
     <AutoHeight
       deps={[lowDataMode, showUnsavedBanner, unsavedChangesCount]}
       className="mx-auto w-full max-w-5xl"
     >
-      <div
-        className={
-          hasAnyBanner ? "flex w-full flex-col gap-2 max-md:mt-6 md:mt-0" : "flex w-full flex-col"
-        }
-      >
+      <div className="flex w-full flex-col gap-fluid-xs">
         <AnimatePresence initial={false}>
           {lowDataMode && (
             <WarningBannerCard

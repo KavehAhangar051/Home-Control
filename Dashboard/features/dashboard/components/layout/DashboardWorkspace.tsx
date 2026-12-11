@@ -127,7 +127,10 @@ const HomeWorkspaceMainContent = React.memo(function HomeWorkspaceMainContent({
   if (isCheckingCloudConfig && segmentsLength === 0) {
     return (
       <div className={`w-full flex flex-col gap-4 ${isTrellisMode ? "flex-1 min-h-0 h-full" : ""}`}>
-        <WorkspaceSkeleton groupsCols={groupsCols} mode={workspaceDisplayMode} />
+        <WorkspaceSkeleton
+          groupsCols={selectedGroupFilter ? 1 : groupsCols}
+          mode={workspaceDisplayMode}
+        />
       </div>
     );
   }
@@ -268,7 +271,7 @@ export default function DashboardWorkspace() {
         >
           <main
             className={`flex-1 flex flex-col items-center text-center mx-auto w-full relative ${
-              isTrellisMode ? "min-h-0 h-full justify-start gap-0" : "justify-center space-y-8 py-4"
+              isTrellisMode ? "min-h-0 h-full justify-start gap-0" : "justify-center"
             }`}
           >
             <h1 className="sr-only">نمای خانه و کنترل تجهیزات هوشمند</h1>

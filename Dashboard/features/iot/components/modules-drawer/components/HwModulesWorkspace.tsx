@@ -258,7 +258,7 @@ export default function HwModulesWorkspace() {
   }, [segments]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-fluid-md">
       <HwModuleFormCard
         isEditMode={isEditMode}
         isCapacityFull={isCapacityFull}
@@ -282,9 +282,9 @@ export default function HwModulesWorkspace() {
       />
 
       <div className="sm:bezel-shell">
-        <div className="bezel-core space-y-4 p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-color/80 pb-3">
-            <h3 className="heading-panel">ماژول‌های آماده ثبت‌شده ({hwModules.length})</h3>
+        <div className="bezel-core space-y-fluid-sm p-fluid-md">
+          <div className="flex flex-wrap items-center justify-between gap-fluid-xs border-b border-border-color/80 pb-fluid-sm">
+            <h2 className="heading-panel">ماژول‌های آماده ثبت‌شده ({hwModules.length})</h2>
             <span className="text-xs text-text-secondary">
               خروجی‌های هر ماژول علاوه بر گروه اختصاصی خود می‌توانند در سایر گروه‌ها نیز قرار گیرند.
             </span>
@@ -301,7 +301,7 @@ export default function HwModulesWorkspace() {
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-fluid-xs">
               {hwModules.map((mod) => {
                 const modSegments = segmentsByModuleId.get(mod.moduleId) ?? [];
                 const isExpanded = expandedModuleId === mod.moduleId;
@@ -309,12 +309,12 @@ export default function HwModulesWorkspace() {
                 return (
                   <Card
                     key={mod.id}
-                    className="!rounded-xl !border-border-color !bg-bg-main/70 !p-4 shadow-none"
+                    className="!rounded-xl !border-border-color !bg-bg-main/70 !p-fluid-sm !gap-fluid-xs shadow-none"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="heading-item">{mod.title}</h4>
+                          <h3 className="heading-item wrap-anywhere">{mod.title}</h3>
                           <span className="inline-flex min-h-6 items-center rounded-md border border-accent3/30 bg-accent3/10 px-2 text-xs font-medium text-accent3">
                             74HC595 · {mod.channelCount} خروجی
                           </span>

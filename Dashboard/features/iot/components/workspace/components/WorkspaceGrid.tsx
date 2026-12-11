@@ -15,12 +15,6 @@ import { getEffectiveGroupsCols } from "../core/gridUtils";
 import type { IoTWorkspaceProps } from "../core/types";
 import { useWorkspaceGrid } from "../hooks/useWorkspaceGrid";
 
-const GROUP_STYLE_LUT = {
-  1: { flexBasis: "100%" },
-  2: { flexBasis: "calc(50% - 1rem - 0.1px)" },
-  3: { flexBasis: "calc(33.3333% - 1.3333rem - 0.1px)" },
-};
-
 type SharedSegmentHandlers = Omit<
   SortableSegmentCardProps,
   | "segment"
@@ -107,22 +101,13 @@ const ConnectedGroup = React.memo((props: ConnectedGroupProps) => {
     groupsCols,
   );
 
-  const style =
-    isMobilePortrait || groupsCols === 1
-      ? GROUP_STYLE_LUT[1]
-      : groupsCols === 2
-        ? GROUP_STYLE_LUT[2]
-        : GROUP_STYLE_LUT[3];
-
   const handleColsChange = React.useCallback(
     (cols: number) => handleGroupColsChange(groupName, cols),
     [handleGroupColsChange, groupName],
   );
 
-  const baseClasses = "cv-auto flex-grow flex-shrink-0 min-w-0 max-w-full";
-
   return (
-    <div className={baseClasses} style={style}>
+    <div className="cv-auto">
       <SortableGroup
         id={groupName}
         index={groupIndex}
@@ -216,7 +201,7 @@ export default function WorkspaceGrid({
   );
 
   return (
-    <div className="flex flex-wrap gap-8 w-full items-start">
+    <div className="workspace-groups" data-columns={groupsCols}>
       {filteredGroupsOrder.map((groupName, groupIndex) => (
         <LayoutGroup key={groupName} id={`group-layout-${groupName}`}>
           <ConnectedGroup

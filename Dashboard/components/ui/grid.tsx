@@ -105,17 +105,13 @@ export interface ContainerProps extends React.HTMLAttributes<HTMLDivElement> {
   ref?: React.Ref<HTMLDivElement>;
 }
 
-/** Responsive centered container primitive with @container query context and standardized max-width breakpoints. */
+/** Center and constrain content; the workspace scroller owns the outer gutter. */
 export function Container({ className, size = "xl", ref, ...props }: ContainerProps) {
   return (
     <div
       ref={ref}
       data-slot="container"
-      className={cn(
-        "@container mx-auto w-full min-w-0 px-fluid-sm sm:px-6 lg:px-8",
-        containerSizeClasses[size],
-        className,
-      )}
+      className={cn("@container mx-auto w-full min-w-0", containerSizeClasses[size], className)}
       {...props}
     />
   );

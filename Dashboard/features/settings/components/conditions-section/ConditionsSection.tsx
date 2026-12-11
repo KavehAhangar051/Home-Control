@@ -64,17 +64,17 @@ export default function ConditionsSection() {
   };
 
   return (
-    <section aria-labelledby="conditions-heading" className="space-y-4 sm:space-y-5">
-      <div className="flex flex-col gap-2 rounded-xl border border-border-color/80 bg-bg-primary/50 p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
-        <div className="min-w-0 space-y-0.5">
+    <section aria-labelledby="conditions-heading" className="space-y-fluid-md">
+      <div className="flex flex-col gap-fluid-xs rounded-xl border border-border-color/80 bg-bg-primary/50 p-fluid-sm @xl/settings-card:flex-row @xl/settings-card:items-center @xl/settings-card:justify-between">
+        <div className="min-w-0 space-y-fluid-unit">
           <h2 id="conditions-heading" className="heading-panel">
             شرط‌ها و ورودی‌ها
           </h2>
-          <p className="text-[11px] leading-relaxed text-text-secondary sm:text-xs">
+          <p className="text-xs leading-relaxed text-text-secondary">
             برای هر ورودی، هنگام فعال یا غیرفعال شدن چه عملیاتی انجام شود.
           </p>
         </div>
-        <span className="inline-flex w-fit shrink-0 items-center rounded-md border border-border-color bg-bg-primary px-2 py-1 text-[11px] font-medium tabular-nums text-text-secondary sm:text-xs">
+        <span className="inline-flex w-fit shrink-0 items-center rounded-md border border-border-color bg-bg-primary px-2 py-1 text-xs font-medium tabular-nums text-text-secondary">
           {inputSegments.length} ورودی
         </span>
       </div>
@@ -85,7 +85,7 @@ export default function ConditionsSection() {
           blur={{ initialBlur: 5, blur: 0 }}
           slide={{ direction: "up", offset: 6 }}
           transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-          className="space-y-1.5 rounded-xl border border-dashed border-border-color bg-card-bg-solid px-4 py-6 text-center sm:rounded-2xl sm:py-8"
+          className="space-y-1.5 rounded-xl border border-dashed border-border-color bg-card-bg-solid px-fluid-md py-fluid-lg text-center sm:rounded-2xl"
         >
           <Settings2 className="mx-auto size-5 text-text-muted opacity-50 sm:size-6" />
           <p className="text-xs font-medium text-text-primary sm:text-sm">
@@ -96,7 +96,7 @@ export default function ConditionsSection() {
           </p>
         </Effect>
       ) : (
-        <div className="space-y-3.5 sm:space-y-4">
+        <div className="space-y-fluid-sm">
           <ConditionSegmentFilters
             segments={inputSegments}
             searchQuery={searchQuery}
@@ -112,7 +112,7 @@ export default function ConditionsSection() {
           {filteredSegments.length === 0 ? (
             <div
               role="status"
-              className="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-border-color bg-bg-primary/60 px-4 py-6 text-center sm:py-8"
+              className="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-border-color bg-bg-primary/60 px-fluid-md py-fluid-lg text-center"
             >
               <p className="text-xs font-semibold text-text-primary sm:text-sm">
                 ورودی‌ای با این جست‌وجو یا فیلتر پیدا نشد
@@ -131,7 +131,7 @@ export default function ConditionsSection() {
               </Button>
             </div>
           ) : (
-            <div className="grid gap-4 sm:gap-6">
+            <div className="grid gap-fluid-md">
               {filteredSegments.map((segment) => {
                 const originalRule = segment.rule || {
                   highActions: [],

@@ -62,9 +62,9 @@ export function MqttFormFields({
   return (
     <section
       aria-labelledby="mqtt-broker-heading"
-      className="grid grid-cols-1 gap-6 text-right lg:grid-cols-12"
+      className="grid grid-cols-1 gap-fluid-md text-start @3xl/settings-card:grid-cols-12"
     >
-      <div className="space-y-4 lg:col-span-5">
+      <div className="min-w-0 space-y-fluid-sm @3xl/settings-card:col-span-5">
         <div className="space-y-1.5">
           <h2 id="mqtt-broker-heading" className="heading-panel">
             تنظیمات بروکر
@@ -76,7 +76,7 @@ export function MqttFormFields({
 
         <div className="space-y-2">
           <span className="block text-xs font-semibold text-text-secondary">انتخاب سریع سرور</span>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+          <div className="grid grid-cols-1 gap-fluid-xs @xl/settings-card:grid-cols-2 @3xl/settings-card:grid-cols-1">
             {MQTT_BROKER_PRESETS.map((preset) => {
               const isActive = activePresetId === preset.id;
 
@@ -106,10 +106,10 @@ export function MqttFormFields({
         </div>
       </div>
 
-      <div className="@container min-w-0 space-y-5 lg:col-span-7">
+      <div className="@container min-w-0 space-y-fluid-md @3xl/settings-card:col-span-7">
         {/* Dashboard WebSocket URL */}
-        <div className="min-w-0 space-y-2">
-          <div className="flex min-h-8 items-center justify-between gap-3">
+        <div className="min-w-0 space-y-fluid-xs">
+          <div className="flex min-h-8 flex-wrap items-center justify-between gap-fluid-xs">
             <Label htmlFor="mqtt-broker-ws-url" className="text-sm font-bold text-text-primary">
               نشانی WebSocket مرورگر
             </Label>
@@ -175,8 +175,8 @@ export function MqttFormFields({
 
         {/* ESP32 TCP Host & Port */}
         <div className="grid grid-cols-1 gap-x-5 gap-y-4 @md:grid-cols-[minmax(0,1fr)_9.5rem]">
-          <div className="min-w-0 space-y-2">
-            <div className="flex min-h-8 items-center justify-between gap-3">
+          <div className="min-w-0 space-y-fluid-xs">
+            <div className="flex min-h-8 flex-wrap items-center justify-between gap-fluid-xs">
               <Label htmlFor="mqtt-broker-host" className="text-sm font-bold text-text-primary">
                 میزبان TCP برای برد ESP32
               </Label>
@@ -221,7 +221,7 @@ export function MqttFormFields({
             </div>
           </div>
 
-          <div className="min-w-0 space-y-2">
+          <div className="min-w-0 space-y-fluid-xs">
             <div className="flex min-h-8 items-center justify-between gap-2">
               <Label htmlFor="mqtt-broker-port" className="text-sm font-bold text-text-primary">
                 پورت TCP
@@ -276,7 +276,7 @@ export function MqttFormFields({
             </div>
           </div>
         </div>
-        <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-fluid-sm @md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="mqtt-username" className="text-sm font-bold text-text-primary">
               نام کاربری Credential

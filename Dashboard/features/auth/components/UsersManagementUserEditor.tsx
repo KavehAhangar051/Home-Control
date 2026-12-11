@@ -51,7 +51,7 @@ export function UsersManagementUserEditor({
 
   if (!user) {
     return (
-      <div className="rounded-2xl border border-dashed border-border-color p-6 text-center text-xs text-text-muted">
+      <div className="rounded-2xl border border-dashed border-border-color p-fluid-md text-center text-xs text-text-muted">
         کاربری برای ویرایش انتخاب نشده است.
       </div>
     );
@@ -59,13 +59,13 @@ export function UsersManagementUserEditor({
 
   if (user.role === "owner") {
     return (
-      <div className="rounded-2xl border border-border-color bg-card-bg p-5 space-y-2">
+      <div className="rounded-2xl border border-border-color bg-card-bg p-fluid-md space-y-fluid-xs">
         <div className="flex items-center gap-2 text-accent3">
           <ShieldCheck className="size-5" aria-hidden="true" />
           <h2
             ref={headingRef}
             tabIndex={-1}
-            className="heading-panel focus-visible:outline-2 focus-visible:outline-accent3"
+            className="heading-panel min-w-0 wrap-anywhere focus-visible:outline-2 focus-visible:outline-accent3"
           >
             {getUserDisplayName(user)} (@{user.username})
           </h2>
@@ -82,13 +82,13 @@ export function UsersManagementUserEditor({
   if (!draft) return null;
 
   return (
-    <div className="space-y-5 rounded-2xl border border-border-color bg-card-bg p-4 shadow-sm sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-color pb-3">
+    <div className="space-y-fluid-md rounded-2xl border border-border-color bg-card-bg p-fluid-md shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-fluid-xs border-b border-border-color pb-fluid-sm">
         <div>
           <h2
             ref={headingRef}
             tabIndex={-1}
-            className="heading-panel focus-visible:outline-2 focus-visible:outline-accent3"
+            className="heading-panel min-w-0 wrap-anywhere focus-visible:outline-2 focus-visible:outline-accent3"
           >
             دسترسی‌های {user.profile.displayName}
           </h2>
@@ -158,7 +158,7 @@ export function UsersManagementUserEditor({
         )}
       </AutoHeight>
 
-      <div className="flex flex-col gap-3 border-t border-border-color pt-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-fluid-sm border-t border-border-color pt-fluid-sm sm:flex-row sm:items-center sm:justify-between">
         <Button
           type="button"
           disabled={isSavingUser}

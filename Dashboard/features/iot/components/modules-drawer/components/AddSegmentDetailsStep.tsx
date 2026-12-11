@@ -45,7 +45,7 @@ export default function AddSegmentDetailsStep({
   const typeMeta = getSegmentTypeMeta(selectedType);
 
   return (
-    <div className="space-y-5 sm:space-y-6">
+    <div className="space-y-fluid-sm">
       <h2 className="heading-panel">نام قطعه و گروه نمایش</h2>
 
       <FormDetailsInput

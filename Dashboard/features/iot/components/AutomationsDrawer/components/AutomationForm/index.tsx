@@ -330,9 +330,9 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
         aria-label={editingId ? "ویرایش اتوماسیون" : "افزودن اتوماسیون جدید"}
         className="min-w-0"
       >
-        <Card className="@container/autoform bezel-core !relative !gap-4 !overflow-hidden !p-3.5 sm:!gap-6 sm:!p-5">
-          <header className="border-b border-border-color/80 pb-3.5 sm:pb-5">
-            <div className="mb-3 flex items-center justify-between gap-3">
+        <Card className="bezel-core !relative !gap-fluid-sm !overflow-hidden !p-fluid-md">
+          <header className="border-b border-border-color/80 pb-fluid-sm">
+            <div className="mb-fluid-xs flex items-center justify-between gap-fluid-sm">
               <h2 className="heading-panel">
                 {editingId ? "ویرایش اتوماسیون" : "افزودن اتوماسیون جدید"}
               </h2>
@@ -357,7 +357,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
             </p>
           </header>
 
-          <div className="min-w-0 space-y-4">
+          <div className="min-w-0 space-y-fluid-sm">
             <AutoHeight deps={[step, autoType, hasWeatherCondition]} className="-mx-1 px-1 py-0.5">
               <AnimatePresence mode="wait" initial={false}>
                 {step === 0 && (
@@ -366,8 +366,12 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                     slideOffset={slideOffset}
                     reduceMotion={reduceMotion}
                   >
-                    <section data-automation-step="0" aria-label="تنظیم محرک" className="space-y-5">
-                      <div className="space-y-1.5">
+                    <section
+                      data-automation-step="0"
+                      aria-label="تنظیم محرک"
+                      className="space-y-fluid-md"
+                    >
+                      <div className="space-y-fluid-xs">
                         <Label
                           htmlFor={titleId}
                           className="block text-sm font-bold text-text-primary"
@@ -388,7 +392,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                         />
                       </div>
 
-                      <fieldset className="space-y-2">
+                      <fieldset className="space-y-fluid-xs">
                         <legend className="text-sm font-bold text-text-primary">نوع محرک</legend>
                         <div className="grid grid-cols-3 gap-1 rounded-xl border border-border-color bg-bg-main p-1">
                           {TRIGGER_MODE_OPTIONS.map((option) => {
@@ -428,7 +432,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                         fade
                         slide={{ direction: "up", offset: 8 }}
                         blur={{ initialBlur: 3 }}
-                        className="col-span-2 grid grid-cols-2 gap-3.5"
+                        className="grid grid-cols-2 gap-fluid-sm"
                       >
                         {autoType === "schedule" && (
                           <ScheduleFields
@@ -470,7 +474,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                     <section
                       data-automation-step="1"
                       aria-label="شرط‌های اتوماسیون"
-                      className="space-y-6"
+                      className="space-y-fluid-md"
                     >
                       {(autoType === "schedule" || autoType === "timer") && (
                         <label
@@ -502,7 +506,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                           fade
                           slide={{ direction: "up", offset: 8 }}
                           blur={{ initialBlur: 3 }}
-                          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2"
+                          className="grid grid-cols-2 gap-fluid-sm"
                         >
                           <WeatherConditionFields
                             city={city}
@@ -517,7 +521,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                         </Effect>
                       )}
 
-                      <div className="border-t border-border-color/70 pt-5">
+                      <div className="border-t border-border-color/70 pt-fluid-md">
                         <ActionConditionsEditor
                           key={editingId ?? "new"}
                           actionLabel="اتوماسیون"
@@ -563,7 +567,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                     <section
                       data-automation-step="2"
                       aria-label="عملیات اتوماسیون"
-                      className="space-y-3"
+                      className="space-y-fluid-sm"
                     >
                       <ActionBuilder actions={actions} setActions={setActions} />
                     </section>
@@ -606,7 +610,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
 
             <footer
               className={cn(
-                "flex flex-wrap items-center justify-between gap-2 border-t border-border-color/80 pt-4",
+                "flex flex-wrap items-center justify-between gap-fluid-xs border-t border-border-color/80 pt-fluid-sm",
                 step === 0 && !editingId && "justify-end",
               )}
             >

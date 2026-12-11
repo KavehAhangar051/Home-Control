@@ -70,11 +70,11 @@ export default function VoiceCommandsSection() {
 
   return (
     <section
-      className="min-w-0 space-y-5 text-right"
+      className="min-w-0 space-y-fluid-md text-start"
       dir="rtl"
       aria-labelledby="voice-commands-heading"
     >
-      <div className="flex flex-col gap-3 rounded-xl border border-border-color/80 bg-bg-primary/50 p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+      <div className="flex flex-col gap-fluid-xs rounded-xl border border-border-color/80 bg-bg-primary/50 p-fluid-sm @xl/settings-card:flex-row @xl/settings-card:items-center @xl/settings-card:justify-between">
         <div className="flex min-w-0 items-center justify-between gap-2 sm:justify-start">
           <h2 id="voice-commands-heading" className="heading-panel">
             دستورات صوتی
@@ -97,7 +97,7 @@ export default function VoiceCommandsSection() {
 
       <VoiceTranscriptOverlay isListening={isListening} voiceTranscript={voiceTranscript} />
 
-      <div className="space-y-3">
+      <div className="space-y-fluid-sm">
         <AnimatePresence initial={false}>
           {(!voiceCommands || voiceCommands.length === 0) && (
             <Effect
@@ -106,7 +106,7 @@ export default function VoiceCommandsSection() {
               blur={{ initialBlur: 5, blur: 0 }}
               slide={{ direction: "up", offset: 6 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="text-center py-7 px-4 bg-card-bg-solid border border-dashed border-border-color rounded-2xl space-y-1"
+              className="text-center py-fluid-lg px-fluid-md bg-card-bg-solid border border-dashed border-border-color rounded-2xl space-y-fluid-unit"
             >
               <p className="text-xs font-medium text-text-secondary">فرمانی ثبت نشده است</p>
               <p className="text-xs leading-5 text-text-muted">

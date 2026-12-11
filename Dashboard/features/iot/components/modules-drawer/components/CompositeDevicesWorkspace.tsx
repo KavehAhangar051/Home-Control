@@ -552,12 +552,12 @@ export default function CompositeDevicesWorkspace() {
   const currentMeta = getCompositeDeviceKindMeta(kind);
 
   return (
-    <div className="@container/composite-builder space-y-6 text-right" dir="rtl">
+    <div className="@container/composite-builder space-y-fluid-md text-start" dir="rtl">
       {/* Builder Card */}
       <div className="min-w-0 sm:bezel-shell">
-        <div className="bezel-core min-w-0 p-3.5 sm:p-5">
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border-color/80 pb-3">
+        <div className="bezel-core min-w-0 p-fluid-md">
+          <form onSubmit={handleSubmit} className="space-y-fluid-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border-color/80 pb-fluid-sm">
               <div className="flex min-w-0 items-center gap-2.5">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-color bg-bg-main text-accent3">
                   <Layers className="size-4" strokeWidth={1.75} aria-hidden="true" />
@@ -815,9 +815,9 @@ export default function CompositeDevicesWorkspace() {
       <div className="min-w-0 sm:bezel-shell">
         <section
           aria-labelledby={`${formId}-saved-heading`}
-          className="bezel-core min-w-0 space-y-4 p-3.5 sm:p-5"
+          className="bezel-core min-w-0 space-y-fluid-sm p-fluid-md"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-color/80 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-color/80 pb-fluid-sm">
             <div className="flex items-center gap-2">
               <h2 id={`${formId}-saved-heading`} className="heading-panel">
                 تجهیزات ترکیبی ساخته‌شده

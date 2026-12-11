@@ -26,11 +26,11 @@ export default function LayoutSection({ headerTitle, setHeaderTitle }: LayoutSec
   };
 
   return (
-    <div className="space-y-6 text-right" dir="rtl">
-      <div className="space-y-2">
+    <div className="space-y-fluid-md text-start" dir="rtl">
+      <div className="space-y-fluid-xs">
         <h2 className="heading-panel">چیدمان فضای کار</h2>
 
-        <div className="flex flex-col gap-3 rounded-lg border border-border-color bg-card-bg-solid px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-fluid-xs rounded-lg border border-border-color bg-card-bg-solid p-fluid-sm @xl/settings-card:flex-row @xl/settings-card:items-center @xl/settings-card:justify-between">
           <div className="min-w-0">
             <span className="text-xs font-medium text-text-primary">حالت نمایش فضا</span>
             <p className="mt-0.5 text-xs text-text-muted">
@@ -44,7 +44,7 @@ export default function LayoutSection({ headerTitle, setHeaderTitle }: LayoutSec
         </div>
 
         {workspaceDisplayMode === "grid" && (
-          <div className="flex flex-col gap-3 rounded-lg border border-border-color bg-card-bg-solid px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-fluid-xs rounded-lg border border-border-color bg-card-bg-solid p-fluid-sm @xl/settings-card:flex-row @xl/settings-card:items-center @xl/settings-card:justify-between">
             <span className="text-xs font-medium text-text-primary">تعداد ستون گروه‌ها</span>
 
             <div className="min-w-0 max-w-full shrink-0">
@@ -86,7 +86,7 @@ export default function LayoutSection({ headerTitle, setHeaderTitle }: LayoutSec
         </Toggle>
       </div>
 
-      <div className="rounded-lg border border-border-color bg-card-bg-solid p-4">
+      <div className="rounded-lg border border-border-color bg-card-bg-solid p-fluid-sm">
         <HeaderSettingsContent headerTitle={headerTitle} setHeaderTitle={setHeaderTitle} />
       </div>
     </div>

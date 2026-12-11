@@ -210,17 +210,17 @@ export default function ProfileWorkspace() {
   return (
     <Container
       size="lg"
-      className="@container/workspace mx-auto max-w-5xl space-y-5 px-0 py-2 text-right sm:space-y-6 sm:px-4 sm:py-6 lg:px-6"
+      className="@container/workspace max-w-5xl space-y-fluid-sm text-start"
       dir="rtl"
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border-color pb-4 sm:pb-5">
-        <div className="flex min-w-0 items-center gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-fluid-sm border-b border-border-color pb-fluid-sm">
+        <div className="flex min-w-0 items-center gap-fluid-sm">
           <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border-color bg-card-bg text-accent3">
             <UserRound className="size-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <h1 className="heading-page">پروفایل کاربر</h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-text-muted">
+            <div className="mt-fluid-unit flex flex-wrap items-center gap-2 text-xs text-text-muted">
               {sessionUser ? (
                 <>
                   <span className="inline-flex items-center gap-1 rounded-md border border-accent3/35 bg-accent3-transparent px-2 py-0.5 font-semibold text-accent3">
@@ -252,9 +252,9 @@ export default function ProfileWorkspace() {
         )}
       </header>
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <section className="rounded-2xl border border-border-color bg-card-bg p-4 shadow-sm sm:p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+      <form onSubmit={handleSubmit} noValidate className="space-y-fluid-md">
+        <section className="rounded-2xl border border-border-color bg-card-bg p-fluid-md shadow-sm">
+          <div className="flex flex-col gap-fluid-sm sm:flex-row sm:items-center">
             <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border-color bg-card-hover-bg text-text-muted">
               {form.avatarDataUrl ? (
                 <Image
@@ -270,8 +270,8 @@ export default function ProfileWorkspace() {
               )}
             </div>
 
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="text-sm font-semibold text-text-primary">تصویر پروفایل</div>
+            <div className="min-w-0 flex-1 space-y-fluid-xs">
+              <h2 className="heading-panel">تصویر پروفایل</h2>
               <p className="text-xs leading-5 text-text-muted">
                 تصویر برای کاهش حجم به‌صورت خودکار بهینه شده و برای حساب شخصی شما ذخیره می‌شود.
               </p>
@@ -314,16 +314,16 @@ export default function ProfileWorkspace() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-border-color bg-card-bg p-4 shadow-sm sm:p-5">
-          <div className="mb-4">
+        <section className="rounded-2xl border border-border-color bg-card-bg p-fluid-md shadow-sm">
+          <div className="mb-fluid-sm">
             <h2 className="heading-panel">اطلاعات شخصی</h2>
-            <p className="mt-1 text-xs text-text-muted">
+            <p className="mt-fluid-unit text-xs text-text-muted">
               {fullName || "نام و مشخصات خود را وارد کنید."}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
+          <div className="grid grid-cols-1 gap-fluid-sm @xl/workspace:grid-cols-2">
+            <div className="space-y-fluid-xs">
               <Label htmlFor={firstNameId}>نام</Label>
               <Input
                 id={firstNameId}
@@ -338,7 +338,7 @@ export default function ProfileWorkspace() {
                 error={formError && !form.firstName.trim() ? formError : undefined}
               />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-fluid-xs">
               <Label htmlFor={lastNameId}>نام خانوادگی</Label>
               <Input
                 id={lastNameId}
@@ -353,7 +353,7 @@ export default function ProfileWorkspace() {
                 error={formError && !form.lastName.trim() ? formError : undefined}
               />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-fluid-xs">
               <Label htmlFor={ageId}>
                 سن <span className="font-normal text-text-muted">(اختیاری)</span>
               </Label>
@@ -373,7 +373,7 @@ export default function ProfileWorkspace() {
                 error={formError.includes("سن") ? formError : undefined}
               />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-fluid-xs">
               <Label htmlFor={genderId}>
                 جنسیت <span className="font-normal text-text-muted">(اختیاری)</span>
               </Label>
@@ -405,14 +405,14 @@ export default function ProfileWorkspace() {
           {formError && (
             <p
               role="alert"
-              className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+              className="mt-fluid-sm rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
             >
               {formError}
             </p>
           )}
         </section>
 
-        <section className="flex flex-col gap-3 rounded-xl border border-border-color bg-card-hover-bg/50 p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+        <section className="flex flex-col gap-fluid-sm rounded-xl border border-border-color bg-card-hover-bg/50 px-fluid-md py-fluid-sm sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs leading-5 text-text-muted">
             تغییرات پروفایل و ترجیحات شخصی داشبورد به‌صورت اختصاصی برای همین حساب کاربری همگام‌سازی
             می‌شوند.
@@ -431,15 +431,15 @@ export default function ProfileWorkspace() {
         <form
           onSubmit={handleChangePassword}
           noValidate
-          className="space-y-4 rounded-2xl border border-border-color bg-card-bg p-4 shadow-sm sm:p-5"
+          className="space-y-fluid-sm rounded-2xl border border-border-color bg-card-bg p-fluid-md shadow-sm"
         >
           <div className="flex items-center gap-2">
             <KeyRound className="size-4 text-accent3" aria-hidden="true" />
             <h2 className="heading-panel">تغییر رمز عبور حساب</h2>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="space-y-1.5">
+          <div className="grid grid-cols-1 gap-fluid-sm @3xl/workspace:grid-cols-3">
+            <div className="space-y-fluid-xs">
               <Label htmlFor={currentPasswordId}>رمز عبور فعلی</Label>
               <Input
                 id={currentPasswordId}
@@ -454,7 +454,7 @@ export default function ProfileWorkspace() {
                 placeholder="••••••••"
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-fluid-xs">
               <Label htmlFor={newPasswordId}>رمز عبور جدید</Label>
               <Input
                 id={newPasswordId}
@@ -469,7 +469,7 @@ export default function ProfileWorkspace() {
                 placeholder="حداقل ۸ کاراکتر + عدد"
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-fluid-xs">
               <Label htmlFor={confirmPasswordId}>تکرار رمز عبور جدید</Label>
               <Input
                 id={confirmPasswordId}

@@ -29,16 +29,16 @@ export default function AddSegmentTypeStep({
   const selectionTransition = animationsEnabled ? "transition-colors" : "transition-none";
 
   return (
-    <div className="space-y-4 @container sm:space-y-5">
-      <fieldset aria-describedby="segment-type-hint" className="space-y-2">
-        <legend className="text-base font-semibold leading-snug text-text-primary sm:text-lg">
-          نوع قطعه
+    <div className="@container space-y-fluid-md">
+      <fieldset aria-describedby="segment-type-hint" className="min-w-0 space-y-fluid-xs">
+        <legend>
+          <h2 className="heading-panel">نوع قطعه</h2>
         </legend>
         <p id="segment-type-hint" className="text-xs leading-5 text-text-secondary">
           عملکرد موردنیاز را انتخاب کنید.
         </p>
 
-        <div className="grid grid-cols-1 gap-2 @min-[420px]:grid-cols-2 sm:gap-2.5">
+        <div className="grid grid-cols-1 gap-fluid-xs @min-[420px]:grid-cols-2">
           {SEGMENT_TYPE_OPTIONS.map((option) => {
             const Icon = option.icon;
             const isSelected = selectedType === option.value;
@@ -106,9 +106,9 @@ export default function AddSegmentTypeStep({
         </div>
       </fieldset>
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold text-text-primary">برد متصل</legend>
-        <div className="grid grid-cols-2 gap-2">
+      <fieldset className="min-w-0 space-y-fluid-xs">
+        <legend className="heading-item">برد متصل</legend>
+        <div className="grid grid-cols-1 gap-fluid-xs @min-[360px]:grid-cols-2">
           <label
             className={cn(
               "flex min-h-[62px] cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 focus-within:ring-offset-2 focus-within:ring-offset-ring-offset",

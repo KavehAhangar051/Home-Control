@@ -65,9 +65,9 @@ export default function LightingWorkspace() {
   const digitalCount = lightingSegments.length - analogCount;
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-fluid-md">
       {/* Sub-navigation + Quick Stats Bar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-col gap-fluid-sm @xl/workspace:flex-row @xl/workspace:flex-wrap @xl/workspace:items-center @xl/workspace:justify-between">
         <Tabs
           value={activeLightingTab}
           onValueChange={(nextId) => {
@@ -132,4 +132,3 @@ export default function LightingWorkspace() {
     </div>
   );
 }
-

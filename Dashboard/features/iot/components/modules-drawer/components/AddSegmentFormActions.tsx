@@ -39,7 +39,7 @@ export default function AddSegmentFormActions({
   onNextIntent,
 }: AddSegmentFormActionsProps) {
   return (
-    <div className="shrink-0 space-y-4">
+    <div className="shrink-0 space-y-fluid-sm">
       <AnimatePresence mode="wait">
         {errorText && errorField === "form" && (
           <m.div
@@ -74,7 +74,7 @@ export default function AddSegmentFormActions({
 
       <div
         className={cn(
-          "flex flex-col gap-2 border-t border-border-color/80 pt-4 sm:flex-row sm:items-center sm:gap-3 sm:pt-5",
+          "flex flex-col gap-fluid-xs border-t border-border-color/80 pt-fluid-sm @xl/workspace:flex-row @xl/workspace:items-center",
           step > 0 ? "justify-between" : "justify-end",
         )}
       >
@@ -84,7 +84,7 @@ export default function AddSegmentFormActions({
             onClick={onPrevious}
             className={cn(
               CHEVRON_MORPH_HOST_CLASSES,
-              "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-color bg-bg-main px-4 text-sm font-semibold text-text-primary hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:w-auto",
+              "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-color bg-bg-main px-4 text-sm font-semibold text-text-primary hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @xl/workspace:w-auto",
               animationsEnabled ? "transition-colors" : "transition-none",
               "motion-reduce:transition-none",
             )}
@@ -106,7 +106,7 @@ export default function AddSegmentFormActions({
             transition={SPRING_PRESS}
             className={cn(
               CHEVRON_MORPH_HOST_CLASSES,
-              "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent3 px-5 font-sans text-sm font-bold text-accent3-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset motion-reduce:transition-none sm:w-auto",
+              "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent3 px-5 font-sans text-sm font-bold text-accent3-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset motion-reduce:transition-none @xl/workspace:w-auto",
               animationsEnabled ? "transition-opacity" : "transition-none",
             )}
           >
@@ -120,7 +120,7 @@ export default function AddSegmentFormActions({
             whileTap={reduceMotion ? undefined : { scale: 0.96 }}
             transition={SPRING_PRESS}
             className={cn(
-              "group inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent3 py-2 pr-5 pl-2.5 font-sans text-sm font-bold text-accent3-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset motion-reduce:transition-none sm:w-auto",
+              "group inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent3 py-2 pr-5 pl-2.5 font-sans text-sm font-bold text-accent3-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset motion-reduce:transition-none @xl/workspace:w-auto",
               animationsEnabled ? "transition-opacity" : "transition-none",
             )}
           >

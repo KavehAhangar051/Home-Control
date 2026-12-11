@@ -41,14 +41,11 @@ export default function WelcomePortal() {
   const [activeScene, setActiveScene] = useState<WelcomeStageScene>("lighting");
 
   return (
-    <section
-      className="@container mx-auto w-full max-w-5xl px-3 py-5 text-right sm:px-5 sm:py-8"
-      dir="rtl"
-    >
+    <section className="@container mx-auto w-full max-w-5xl text-start" dir="rtl">
       <div className="bezel-shell">
-        <Card className="bezel-core overflow-hidden">
-          <CardContent className="space-y-5 px-5 pb-6 sm:px-8 sm:pb-8">
-            <div className="space-y-1">
+        <Card className="bezel-core overflow-hidden ![--card-spacing:var(--space-fluid-md)]">
+          <CardContent className="space-y-fluid-md">
+            <div className="space-y-fluid-unit">
               <h2 className="heading-hero">
                 <ChromaticTextReveal
                   prefix="کنترل هوشمند"
@@ -62,7 +59,7 @@ export default function WelcomePortal() {
               </p>
             </div>
 
-            <div className="grid min-w-0 grid-cols-1 items-center gap-4 @lg/card:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] sm:gap-5">
+            <div className="grid min-w-0 grid-cols-1 items-center gap-fluid-md @lg/card:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
               <div className="min-w-0">
                 <WormDots
                   aria-label="بخش‌های نمای کلی سامانه"
@@ -71,9 +68,9 @@ export default function WelcomePortal() {
 
                     if (next) setActiveScene(next.id);
                   }}
-                  slideClassName="p-4 sm:p-5 text-right"
+                  slideClassName="p-fluid-sm text-start"
                   slides={OVERVIEW_SCENES.map((item) => (
-                    <div key={item.id} dir="rtl" className="flex flex-col gap-3 text-right">
+                    <div key={item.id} dir="rtl" className="flex flex-col gap-fluid-xs text-start">
                       <div className="flex items-center gap-2.5">
                         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-accent3/25 bg-accent3/10 text-accent3">
                           <item.Icon className="size-4.5" strokeWidth={2} aria-hidden="true" />

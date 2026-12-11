@@ -91,8 +91,8 @@ export default function HwModuleFormCard({
 
   return (
     <div className="sm:bezel-shell">
-      <div className="bezel-core space-y-5 p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-color/80 pb-3">
+      <div className="bezel-core space-y-fluid-sm p-fluid-md">
+        <div className="flex flex-wrap items-center justify-between gap-fluid-sm border-b border-border-color/80 pb-fluid-sm">
           <div className="flex items-center gap-2.5">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-color bg-bg-main text-accent3">
               <Cpu className="size-4" strokeWidth={1.7} aria-hidden="true" />
@@ -122,15 +122,15 @@ export default function HwModuleFormCard({
           )}
         </div>
 
-        <form onSubmit={onSubmit} className="space-y-4">
+        <form onSubmit={onSubmit} className="space-y-fluid-md">
           {formError && (
             <Alert variant="destructive" className="text-xs leading-6">
               {formError}
             </Alert>
           )}
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-1.5">
+          <div className="grid grid-cols-1 gap-fluid-sm @xl/workspace:grid-cols-2">
+            <div className="space-y-fluid-xs">
               <Label htmlFor={`${formId}-kind`} className="text-xs font-semibold text-text-primary">
                 نوع ماژول
               </Label>
@@ -150,7 +150,7 @@ export default function HwModuleFormCard({
               <p className="text-[11px] leading-5 text-text-secondary">{kindMeta.description}</p>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-fluid-xs">
               <Label
                 htmlFor={`${formId}-chips`}
                 className="text-xs font-semibold text-text-primary"
@@ -175,7 +175,7 @@ export default function HwModuleFormCard({
               </p>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-fluid-xs">
               <Label
                 htmlFor={`${formId}-title`}
                 className="text-xs font-semibold text-text-primary"
@@ -191,7 +191,7 @@ export default function HwModuleFormCard({
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-fluid-xs">
               <Label
                 htmlFor={`${formId}-group`}
                 className="text-xs font-semibold text-text-primary"
@@ -210,7 +210,7 @@ export default function HwModuleFormCard({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {pinFields.map((pinField) => (
-              <div key={pinField.id} className="space-y-1.5">
+              <div key={pinField.id} className="space-y-fluid-xs">
                 <Label htmlFor={pinField.id} className="text-xs font-semibold text-text-primary">
                   {pinField.label}
                 </Label>

@@ -409,7 +409,7 @@ export default function OtaSection() {
 
   if (!isNative) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-fluid-md">
         <AndroidDownloadCard />
         <PwaUpdateManager />
       </div>
@@ -417,8 +417,8 @@ export default function OtaSection() {
   }
 
   return (
-    <section className="space-y-4" dir="rtl">
-      <div className="flex items-start gap-3 rounded-2xl border border-border-color bg-card-bg p-4">
+    <section className="space-y-fluid-md" dir="rtl">
+      <div className="flex items-start gap-fluid-sm rounded-2xl border border-border-color bg-card-bg p-fluid-sm">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-accent3" aria-hidden="true" />
         <div className="min-w-0 space-y-1">
           <h2 className="heading-panel">به‌روزرسانی داشبورد</h2>
@@ -429,7 +429,7 @@ export default function OtaSection() {
         </div>
       </div>
 
-      <div className="grid gap-2 rounded-2xl border border-border-color bg-bg-main p-3 sm:grid-cols-2">
+      <div className="grid gap-fluid-xs rounded-2xl border border-border-color bg-bg-main p-fluid-sm @xl/settings-card:grid-cols-2">
         <div className="space-y-1">
           <span className="text-xs text-text-secondary">نسخه فعال داشبورد</span>
           <p className="break-all text-sm font-semibold text-text-primary" dir="ltr">

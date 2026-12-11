@@ -183,8 +183,8 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
       : `${filteredSegments.length} از ${segments.length} قطعه`;
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="@container/seglist space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-color/80 pb-3">
+    <section aria-labelledby={`${id}-heading`} className="@container/seglist space-y-fluid-sm">
+      <div className="flex flex-wrap items-center justify-between gap-fluid-sm border-b border-border-color/80 pb-fluid-sm">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-color bg-bg-main text-accent3">
             <Sliders strokeWidth={1.7} className="size-4" aria-hidden="true" />
@@ -346,7 +346,7 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
       ) : (
         <ul
           aria-label="فهرست قطعات ثبت‌شده"
-          className="relative m-0 grid list-none grid-cols-1 gap-2.5 p-0 @xl/seglist:grid-cols-2"
+          className="relative m-0 grid list-none grid-cols-1 gap-fluid-xs p-0 @xl/seglist:grid-cols-2"
         >
           {filteredSegments.map((seg) => (
             <SegmentListItem

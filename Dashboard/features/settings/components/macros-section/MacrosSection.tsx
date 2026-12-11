@@ -187,8 +187,8 @@ export default function MacrosSection() {
   };
 
   return (
-    <section className="space-y-4 text-right sm:space-y-5" dir="rtl">
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+    <section className="text-start" dir="rtl">
+      <div className="flex flex-col gap-fluid-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <h2 className="heading-panel min-w-0">دکمه‌های ثبت‌شده</h2>
           <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md border border-border-color bg-bg-primary px-1.5 font-mono text-xs font-medium tabular-nums text-text-secondary">
@@ -210,26 +210,24 @@ export default function MacrosSection() {
       {!outputs.length && (
         <div
           role="status"
-          className="flex items-start gap-2 rounded-xl border border-border-color/80 bg-bg-primary/60 px-3 py-2.5 text-xs leading-5 text-text-secondary"
+          className="mt-fluid-md flex items-start gap-2 rounded-xl border border-border-color/80 bg-bg-primary/60 px-3 py-2.5 text-xs leading-5 text-text-secondary"
         >
           <Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <p>خروجی دیجیتال یا PWM تعریف نشده است؛ عملیات HTTP همچنان در دسترس است.</p>
         </div>
       )}
 
-      <AutoHeight
-        deps={[editingId, actions.length, Boolean(formError)]}
-        className="-mx-1 px-1 py-0.5"
-      >
+      <AutoHeight deps={[editingId, actions.length, Boolean(formError)]} className="-mx-1 px-1">
         {editingId !== null && (
           <Effect
             key={editingId}
+            className="pt-fluid-md"
             fade
             slide={{ direction: "down", offset: 8 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="space-y-4 rounded-2xl border border-accent3/35 bg-card-bg-solid p-3 sm:space-y-5 sm:p-5">
-              <div className="flex min-w-0 items-center gap-2.5 border-b border-border-color/80 pb-3 sm:gap-3">
+            <div className="space-y-fluid-sm rounded-2xl border border-accent3/35 bg-card-bg-solid p-fluid-sm">
+              <div className="flex min-w-0 items-center gap-fluid-xs border-b border-border-color/80 pb-fluid-sm">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-border-color bg-bg-main text-accent3 sm:size-11">
                   {icon ? (
                     <MacroGlyph icon={icon} className="size-4 sm:size-5" />
@@ -251,7 +249,7 @@ export default function MacrosSection() {
                 </div>
               </div>
 
-              <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+              <div className="grid items-start gap-fluid-sm @xl/settings-card:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
                 <div className="space-y-1.5">
                   <label
                     htmlFor="custom-macro-title"
@@ -347,7 +345,7 @@ export default function MacrosSection() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2 border-t border-border-color/80 pt-3 sm:flex sm:justify-end">
+              <div className="grid grid-cols-2 gap-fluid-xs border-t border-border-color/80 pt-fluid-sm sm:flex sm:justify-end">
                 <Button
                   type="button"
                   onClick={saveMacro}
@@ -372,7 +370,7 @@ export default function MacrosSection() {
         )}
       </AutoHeight>
 
-      <div className="space-y-2">
+      <div className="mt-fluid-md space-y-fluid-xs empty:mt-0">
         {macros.map((macro) => {
           const analogCount = macro.actions.filter(
             (a) =>

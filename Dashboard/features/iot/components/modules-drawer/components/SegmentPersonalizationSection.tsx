@@ -108,7 +108,7 @@ export default function SegmentPersonalizationSection() {
   if (!editableSegments.length) {
     return (
       <section
-        className="space-y-3 text-right"
+        className="space-y-fluid-sm text-start"
         dir="rtl"
         aria-labelledby="segment-personalization-title"
       >
@@ -132,11 +132,11 @@ export default function SegmentPersonalizationSection() {
 
   return (
     <section
-      className="space-y-5 text-right"
+      className="space-y-fluid-md text-start"
       dir="rtl"
       aria-labelledby="segment-personalization-title"
     >
-      <header className="space-y-1">
+      <header className="space-y-fluid-unit">
         <div className="flex items-center gap-2">
           <Palette className="size-4 text-accent3" aria-hidden="true" />
           <h2 id="segment-personalization-title" className="heading-panel">

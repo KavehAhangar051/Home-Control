@@ -136,11 +136,13 @@
   --text-fluid-2xl: clamp(1.5rem, 1.25rem + 1.25vw, 2.25rem);
   --text-fluid-3xl: clamp(1.875rem, 1.55rem + 1.6vw, 2.75rem);
 
-  --space-fluid-xs: clamp(0.375rem, 0.3rem + 0.35vw, 0.625rem);
-  --space-fluid-sm: clamp(0.625rem, 0.5rem + 0.6vw, 1rem);
-  --space-fluid-md: clamp(1rem, 0.8rem + 1vw, 1.5rem);
-  --space-fluid-lg: clamp(1.25rem, 1rem + 1.25vw, 2rem);
-  --space-fluid-xl: clamp(1.75rem, 1.35rem + 2vw, 3rem);
+  /* Layout only: a 4–6px step at the default root size. Keep control geometry fixed. */
+  --space-fluid-unit: clamp(0.25rem, 0.2rem + 0.25vw, 0.375rem);
+  --space-fluid-xs: calc(2 * var(--space-fluid-unit));
+  --space-fluid-sm: calc(3 * var(--space-fluid-unit));
+  --space-fluid-md: calc(4 * var(--space-fluid-unit));
+  --space-fluid-lg: calc(6 * var(--space-fluid-unit));
+  --space-fluid-xl: calc(8 * var(--space-fluid-unit));
 
   /* Native display resolution & refresh-rate tokens synced by useGpuDisplayObserver */
   --display-dpr: 1;
@@ -389,6 +391,14 @@
 }
 
 @theme inline {
+  /* One scale for padding, margin, sibling spacing and flex/grid gaps. */
+  --spacing-fluid-unit: var(--space-fluid-unit);
+  --spacing-fluid-xs: var(--space-fluid-xs);
+  --spacing-fluid-sm: var(--space-fluid-sm);
+  --spacing-fluid-md: var(--space-fluid-md);
+  --spacing-fluid-lg: var(--space-fluid-lg);
+  --spacing-fluid-xl: var(--space-fluid-xl);
+
   --font-rounded: ui-rounded, "Arial Rounded MT Bold", var(--font-sans);
   --font-sans: var(--selected-font, var(--font-dana)), "Dana", system-ui, -apple-system, sans-serif;
   --font-mono:
@@ -670,7 +680,7 @@
 
 /*
  * Heading roles — the single visual ladder for <h1>–<h5>.
- * Semantic level and prominence are decided together (see lib/typography.ts and
+ * Semantic level and prominence are decided together (see tests/heading-scale.ts and
  * DESIGN.md § Typography). Never size a heading with an ad-hoc `text-*` class:
  * pick a role so the step between neighbouring levels stays ~1.25–1.4×.
  */
@@ -702,40 +712,45 @@
   @apply text-xs font-medium text-text-secondary;
 }
 
-@utility p-fluid-sm {
-  padding: var(--space-fluid-sm);
+@utility workspace-gutter {
+  --workspace-inset: var(--space-fluid-sm);
+
+  @variant sm {
+    --workspace-inset: var(--space-fluid-md);
+  }
+
+  @variant lg {
+    --workspace-inset: var(--space-fluid-lg);
+  }
+
+  /* Keep the workspace centered even with a landscape display cutout. */
+  padding-inline: max(
+    var(--workspace-inset),
+    env(safe-area-inset-left, 0px),
+    env(safe-area-inset-right, 0px)
+  );
 }
 
-@utility p-fluid-md {
-  padding: var(--space-fluid-md);
-}
+/* The grid and its skeleton must subtract exactly the gaps they paint.
+   Leave subpixel rounding to flex-grow, including on the incomplete last row. */
+@utility workspace-groups {
+  --group-gap: var(--space-fluid-md);
+  @apply flex w-full flex-wrap items-start;
+  gap: var(--group-gap);
 
-@utility px-fluid-sm {
-  padding-inline: var(--space-fluid-sm);
-}
+  & > * {
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 0 calc((100% - 2 * var(--group-gap)) / 3 - 0.1px);
+  }
 
-@utility px-fluid-md {
-  padding-inline: var(--space-fluid-md);
-}
+  &[data-columns="1"] > * {
+    flex-basis: 100%;
+  }
 
-@utility py-fluid-sm {
-  padding-block: var(--space-fluid-sm);
-}
-
-@utility py-fluid-md {
-  padding-block: var(--space-fluid-md);
-}
-
-@utility gap-fluid-sm {
-  gap: var(--space-fluid-sm);
-}
-
-@utility gap-fluid-md {
-  gap: var(--space-fluid-md);
-}
-
-@utility gap-fluid-lg {
-  gap: var(--space-fluid-lg);
+  &[data-columns="2"] > * {
+    flex-basis: calc((100% - var(--group-gap)) / 2 - 0.1px);
+  }
 }
 
 @utility grid-auto-sm {
@@ -1093,8 +1108,9 @@ html {
 }
 
 #dashboard-workspace-scroll {
-  scroll-padding-top: 1rem;
-  scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  --workspace-dock-clearance: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+  scroll-padding-top: var(--space-fluid-md);
+  scroll-padding-bottom: var(--workspace-dock-clearance);
 }
 
 @media (min-width: 768px) {

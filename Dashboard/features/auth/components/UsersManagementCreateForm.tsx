@@ -47,11 +47,11 @@ export function UsersManagementCreateForm({
         <form
           onSubmit={onSubmit}
           noValidate
-          className="space-y-4 rounded-2xl border border-accent3/35 bg-card-bg p-4 shadow-sm sm:p-5"
+          className="mt-fluid-md space-y-fluid-sm rounded-2xl border border-accent3/35 bg-card-bg p-fluid-md shadow-sm"
         >
           <h2 className="heading-panel">ساخت حساب کاربری جدید</h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1.5">
+          <div className="grid grid-cols-1 gap-fluid-sm @xl/workspace:grid-cols-2 @4xl/workspace:grid-cols-4">
+            <div className="space-y-fluid-xs">
               <Label htmlFor={`${formId}-new-display`}>نام نمایشی</Label>
               <Input
                 id={`${formId}-new-display`}
@@ -63,7 +63,7 @@ export function UsersManagementCreateForm({
                 maxLength={80}
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-fluid-xs">
               <Label htmlFor={`${formId}-new-user`}>نام کاربری</Label>
               <Input
                 id={`${formId}-new-user`}
@@ -76,7 +76,7 @@ export function UsersManagementCreateForm({
                 maxLength={32}
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-fluid-xs">
               <Label htmlFor={`${formId}-new-pass`}>رمز عبور اولیه</Label>
               <Input
                 id={`${formId}-new-pass`}
@@ -90,7 +90,7 @@ export function UsersManagementCreateForm({
                 maxLength={128}
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-fluid-xs">
               <Label htmlFor={`${formId}-new-role`}>نقش</Label>
               <Select
                 id={`${formId}-new-role`}

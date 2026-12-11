@@ -224,16 +224,16 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
   return (
     <Container
       size="lg"
-      className="@container/workspace max-w-5xl space-y-3 px-0 py-1 text-start sm:space-y-6 sm:px-4 sm:py-6 lg:px-6 @lg/workspace:py-8"
+      className="@container/workspace max-w-5xl space-y-fluid-sm text-start"
       dir="rtl"
     >
-      <header className="flex items-center justify-between gap-2.5 border-b border-border-color pb-3 sm:pb-5 md:items-end md:pb-6">
-        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+      <header className="border-b border-border-color pb-fluid-sm">
+        <div className="flex min-w-0 items-center gap-fluid-sm">
           <div className="hidden size-12 shrink-0 items-center justify-center rounded-xl border border-border-color bg-card-bg text-accent3 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.08)] md:flex">
             <Icon className="size-6" aria-hidden="true" />
           </div>
-          <div className="min-w-0 space-y-1">
-            <span className="hidden items-center gap-1.5 text-xs font-medium text-text-secondary md:inline-flex">
+          <div className="flex min-w-0 flex-col gap-fluid-unit">
+            <span className="heading-eyebrow hidden items-center gap-1.5 md:inline-flex">
               <SubsectionIcon className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />
               <span>{meta.title}</span>
             </span>
@@ -244,7 +244,7 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
               stagger={0.04}
               blur={4}
               yOffset="20%"
-              className="min-w-0 text-2xl font-bold leading-tight tracking-tight text-balance text-text-primary sm:text-[1.75rem] lg:text-[2rem]"
+              className="heading-page min-w-0"
             />
           </div>
         </div>
@@ -486,8 +486,8 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
     : undefined;
 
   return (
-    <div className="space-y-3 sm:space-y-4">
-      <div className="flex min-w-0 items-center gap-2">
+    <div className="min-w-0">
+      <div className="mb-fluid-md flex min-w-0 items-center gap-fluid-xs">
         <div className="min-w-0 flex-1">
           <SubsectionTabs
             items={visibleModulesTabs}
@@ -517,7 +517,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
       </div>
 
       {canEditHardware && FEATURE_FLAGS.developerReset && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/35 bg-warning-soft p-3.5">
+        <div className="mb-fluid-md flex flex-wrap items-center justify-between gap-fluid-sm rounded-xl border border-warning/35 bg-warning-soft p-fluid-sm">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-text-primary">ابزار توسعه</p>
             <p className="mt-1 text-xs leading-5 text-text-secondary">
@@ -545,10 +545,15 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
       )}
 
       {canEditHardware && (
-        <AutoHeight deps={[Boolean(targetPlaceholder)]} className="-mx-1 px-1 py-0.5">
+        <AutoHeight deps={[Boolean(targetPlaceholder)]} className="-mx-1 px-1">
           <AnimatePresence initial={false}>
             {targetPlaceholder && (
-              <Effect key="target-placeholder-banner" fade slide={PLACEHOLDER_BANNER_SLIDE}>
+              <Effect
+                key="target-placeholder-banner"
+                fade
+                slide={PLACEHOLDER_BANNER_SLIDE}
+                className="pb-fluid-md"
+              >
                 <Alert
                   variant="info"
                   className="!flex !flex-wrap !items-center !justify-between !gap-3 !border-accent3-medium !bg-accent3-transparent text-sm text-text-primary"
@@ -607,7 +612,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
       <Activity mode={effectiveModulesTab === "list" ? "visible" : "hidden"}>
         {shouldRenderSegmentList && (
           <div className="min-w-0 sm:bezel-shell">
-            <div className="bezel-core min-w-0 p-3 sm:p-4 @md/workspace:p-5">
+            <div className="bezel-core min-w-0 p-fluid-md">
               <SegmentList
                 segments={segments}
                 onRemoveSegment={handleRemoveSegment}
@@ -621,7 +626,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
       <Activity mode={effectiveModulesTab === "customize" ? "visible" : "hidden"}>
         {shouldRenderPersonalization && (
           <div className="min-w-0 sm:bezel-shell">
-            <div className="bezel-core min-w-0 p-3 sm:p-4 @md/workspace:p-5">
+            <div className="bezel-core min-w-0 p-fluid-md">
               <SegmentPersonalizationSection />
             </div>
           </div>
@@ -663,7 +668,7 @@ const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
     activeAutomationsTab === "manage" || visitedAutomationTabs.has("manage");
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-fluid-md">
       <SubsectionTabs
         items={AUTOMATIONS_TABS}
         activeId={activeAutomationsTab}
@@ -789,7 +794,7 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
   );
 
   return (
-    <div className="min-w-0 space-y-3 sm:space-y-4">
+    <div className="min-w-0 space-y-fluid-md">
       <SubsectionTabs
         items={visibleSettingsTabs}
         activeId={activeTab}
@@ -800,9 +805,9 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
       <div className="min-w-0 sm:bezel-shell">
         <Card
           aria-label={activeSettings.title}
-          className="@container/settings-card bezel-core min-w-0 !gap-0 !overflow-visible !py-0 !ring-0"
+          className="bezel-core min-w-0 !gap-0 !overflow-visible !py-0 !ring-0"
         >
-          <CardContent className="min-w-0 p-3.5 sm:p-5 @md/settings-card:p-6">
+          <CardContent className="@container/settings-card min-w-0 !p-fluid-md">
             <AutoHeight deps={[deferredActiveTab]} className="-mx-1 px-1 py-0.5">
               {/* Hidden Activity pre-renders children; gate first mount to defer unvisited panel chunks. */}
               {visibleSettingsTabs.map((tab) => {

@@ -35,11 +35,9 @@ export default function HwModuleChannelGroupsPanel({
   };
 
   return (
-    <div className="mt-4 space-y-3 border-t border-border-color/70 pt-3">
+    <div className="space-y-fluid-sm border-t border-border-color/70 pt-fluid-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-text-primary">
-          تخصیص هم‌زمان کانال‌های خروجی به سایر گروه‌ها
-        </span>
+        <h4 className="heading-group">تخصیص هم‌زمان کانال‌های خروجی به سایر گروه‌ها</h4>
         <Input
           value={customExtraGroup}
           onChange={(e) => setCustomExtraGroup(e.target.value)}
@@ -48,7 +46,7 @@ export default function HwModuleChannelGroupsPanel({
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-fluid-xs @2xl/card:grid-cols-2">
         {modSegments.map((seg) => {
           const ch = seg.moduleChannel ?? 0;
           const extraList = seg.extraGroups ?? [];

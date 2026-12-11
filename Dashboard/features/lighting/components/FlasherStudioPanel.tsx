@@ -57,7 +57,7 @@ const LiveLampMonitor = memo(function LiveLampMonitor({
   if (selectedSegments.length === 0) return null;
 
   return (
-    <div className="mt-4 flex flex-wrap gap-2 border-t border-border-color/70 pt-3.5">
+    <div className="flex flex-wrap gap-fluid-xs border-t border-border-color/70 pt-fluid-sm">
       {selectedSegments.map((seg) => {
         const isAnalog = isAnalogOutputSegment(seg);
         const preview = livePreviewById[seg.id];
@@ -148,9 +148,9 @@ export default function FlasherStudioPanel({
     FLASHER_EFFECT_META.find((item) => item.id === config.effectId) ?? FLASHER_EFFECT_META[0];
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-fluid-md">
       {/* Live Preview & Primary Transport Controls */}
-      <Card className="border-border-color bg-card-bg p-4 sm:p-5">
+      <Card className="border-border-color bg-card-bg !gap-fluid-sm !p-fluid-md">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -208,7 +208,7 @@ export default function FlasherStudioPanel({
       </Card>
 
       {/* Step 1: Select Target Lighting Devices */}
-      <Card className="border-border-color bg-card-bg p-4 sm:p-5 space-y-3.5">
+      <Card className="border-border-color bg-card-bg !gap-fluid-sm !p-fluid-md">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="heading-item">
@@ -290,7 +290,7 @@ export default function FlasherStudioPanel({
       </Card>
 
       {/* Step 2: Choose Effect Pattern */}
-      <Card className="border-border-color bg-card-bg p-4 sm:p-5 space-y-3.5">
+      <Card className="border-border-color bg-card-bg !gap-fluid-sm !p-fluid-md">
         <div className="flex items-center gap-2">
           <Sparkles className="size-4 shrink-0 text-accent3" aria-hidden="true" />
           <h3 className="heading-item">انتخاب الگوی رقص نور</h3>
@@ -336,7 +336,7 @@ export default function FlasherStudioPanel({
       </Card>
 
       {/* Step 3: Timing, Brightness Range & Stop Settings */}
-      <Card className="border-border-color bg-card-bg p-4 sm:p-5 space-y-5">
+      <Card className="border-border-color bg-card-bg !gap-fluid-sm !p-fluid-md">
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-semibold text-text-primary">سرعت تغییر الگو (تاخیر)</span>
@@ -379,7 +379,7 @@ export default function FlasherStudioPanel({
         </div>
 
         {hasAnalogSelected && (
-          <div className="grid grid-cols-1 gap-4 border-t border-border-color/70 pt-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-fluid-sm border-t border-border-color/70 pt-fluid-sm sm:grid-cols-2">
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-text-primary">حداقل شدت نور (دیمر)</span>
@@ -432,7 +432,7 @@ export default function FlasherStudioPanel({
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-4 border-t border-border-color/70 pt-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-fluid-sm border-t border-border-color/70 pt-fluid-sm sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label
               htmlFor="flasher-duration-select"

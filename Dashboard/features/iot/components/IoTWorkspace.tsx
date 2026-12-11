@@ -12,11 +12,17 @@ import WorkspaceSkeleton from "./workspace/components/WorkspaceSkeleton";
 
 export type { IoTWorkspaceProps };
 
+function GridLoading() {
+  const columns = useIoTStore((state) => (state.selectedGroupFilter ? 1 : state.groupsCols));
+
+  return <WorkspaceSkeleton mode="grid" groupsCols={columns} />;
+}
+
 const DndGridWorkspace = dynamic(
   () => retryDynamicImport(() => import("./workspace/components/DndGridWorkspace")),
   {
     ssr: false,
-    loading: () => <WorkspaceSkeleton mode="grid" groupsCols={2} />,
+    loading: () => <GridLoading />,
   },
 );
 

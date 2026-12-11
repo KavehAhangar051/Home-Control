@@ -1,3 +1,9 @@
+## Dashboard 1.43.1 — Consistent workspace spacing
+
+- Aligns page edges, headings, forms and loading placeholders across the dashboard. Related controls sit closer together than separate panels, with spacing that scales from phones to desktops.
+- Removes extra space left by closed panels and keeps the last controls above the mobile dock, including in landscape.
+- Preserves animation quality, device controls, backend contracts and Native behavior.
+
 ## Dashboard 1.43.0 — Periodic Hold-Repeat Trigger & Max-Hold Immediate Firing
 
 - Adds periodic hold-repeat triggers for digital inputs (`reqHold <= -100` encoding `-intervalMs`, `100..30000` ms) so actions such as PWM brightness stepping execute repeatedly at the configured interval while holding a button without interfering with discrete `3s`/`5s`/`10s` hold triggers.

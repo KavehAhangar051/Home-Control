@@ -125,7 +125,7 @@ export default function AudioSection() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-fluid-md">
       <AudioToggleButton isMusicOn={isMusicOn} isLoading={isLoading} onToggle={handleToggle} />
       {playbackError && (
         <p role="alert" className="text-xs text-destructive text-right" aria-live="polite">

@@ -119,9 +119,9 @@ export function MqttOverview({
   return (
     <section
       aria-labelledby="mqtt-live-status-heading"
-      className="grid grid-cols-1 gap-6 text-right lg:grid-cols-12"
+      className="grid grid-cols-1 gap-fluid-md text-start @3xl/settings-card:grid-cols-12"
     >
-      <div className="space-y-1.5 lg:col-span-5">
+      <div className="min-w-0 space-y-fluid-unit @3xl/settings-card:col-span-5">
         <h2 id="mqtt-live-status-heading" className="heading-panel">
           وضعیت زنده ارتباط
         </h2>
@@ -130,14 +130,14 @@ export function MqttOverview({
         </p>
       </div>
 
-      <div className="min-w-0 lg:col-span-7">
+      <div className="min-w-0 @3xl/settings-card:col-span-7">
         <div role="status" aria-live="polite" className="sr-only">
           وضعیت بروکر: {brokerView.title}. وضعیت دستگاه: {espTitle}.
         </div>
 
         <div className="divide-y divide-border-color/70 rounded-xl border border-border-color/80 bg-bg-main/60">
           {/* Browser -> Broker WebSocket */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:px-4">
+          <div className="flex flex-wrap items-center justify-between gap-fluid-xs p-fluid-sm">
             <div className="flex min-w-0 items-start gap-3">
               <div className={`mt-0.5 shrink-0 ${brokerView.toneClass}`}>
                 {brokerView.isPending ? (
@@ -193,7 +193,7 @@ export function MqttOverview({
           </div>
 
           {/* ESP32 -> Broker TCP */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:px-4">
+          <div className="flex flex-wrap items-center justify-between gap-fluid-xs p-fluid-sm">
             <div className="flex min-w-0 items-start gap-3">
               <div className={`mt-0.5 shrink-0 ${espToneClass}`}>
                 <Cpu className="size-5" aria-hidden="true" />

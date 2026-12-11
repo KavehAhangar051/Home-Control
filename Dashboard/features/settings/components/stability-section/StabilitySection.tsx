@@ -28,8 +28,8 @@ function StabilitySectionContent({
   const setLowDataMode = useIoTStore((s) => s.setLowDataMode);
 
   return (
-    <div className="space-y-6 sm:space-y-7 text-right">
-      <section aria-labelledby="stability-perf-heading" className="space-y-2.5 sm:space-y-3">
+    <div className="space-y-fluid-md text-start">
+      <section aria-labelledby="stability-perf-heading" className="space-y-fluid-xs">
         <h2 id="stability-perf-heading" className="heading-panel">
           عملکرد و تجربه کاربری
         </h2>
@@ -49,7 +49,7 @@ function StabilitySectionContent({
         <WakeLockToggle animationsEnabled={animationsEnabled} />
       </section>
 
-      <section aria-labelledby="stability-device-heading" className="space-y-2.5 sm:space-y-3">
+      <section aria-labelledby="stability-device-heading" className="space-y-fluid-xs">
         <h2 id="stability-device-heading" className="heading-panel">
           دسترسی‌ها و وضعیت دستگاه
         </h2>
@@ -58,7 +58,7 @@ function StabilitySectionContent({
         <PwaInstallCard />
       </section>
 
-      <section aria-labelledby="stability-sync-heading" className="space-y-2.5 sm:space-y-3">
+      <section aria-labelledby="stability-sync-heading" className="space-y-fluid-xs">
         <h2 id="stability-sync-heading" className="heading-panel">
           پشتیبان‌گیری و همگام‌سازی
         </h2>

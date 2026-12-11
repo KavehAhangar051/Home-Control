@@ -302,8 +302,8 @@ export default function ColorsSection() {
   };
 
   return (
-    <div className="space-y-6 text-right" dir="rtl">
-      <section className="space-y-3">
+    <div className="space-y-fluid-md text-start" dir="rtl">
+      <section className="space-y-fluid-xs">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <h2 className="heading-panel">ظاهر داشبورد</h2>
@@ -348,7 +348,7 @@ export default function ColorsSection() {
 
       <AppIconPickerSection />
 
-      <section className="space-y-3 border-b border-border-color pb-4">
+      <section className="space-y-fluid-xs border-b border-border-color pb-fluid-sm">
         <div className="space-y-1">
           <h3 className="heading-group">رنگ پس‌زمینه حالت شب و روز</h3>
           <p className="text-xs leading-5 text-text-muted">
@@ -375,7 +375,7 @@ export default function ColorsSection() {
         />
       </section>
 
-      <div className="space-y-3 border-b border-border-color pb-4">
+      <div className="space-y-fluid-xs border-b border-border-color pb-fluid-sm">
         <h3 className="heading-group">افکت تغییر تم</h3>
         <ToggleGroup
           variant="outline"
@@ -427,13 +427,13 @@ export default function ColorsSection() {
       </div>
 
       {/* ۱. سبک اسلایدرهای داشبورد */}
-      <div className="pb-4 border-b border-border-color">
+      <div className="pb-fluid-sm border-b border-border-color">
         <SliderStyleSection />
       </div>
 
       {/* ۲. رنگ‌های جانبی */}
-      <div className="space-y-1">
-        <h3 className="heading-group mb-2">رنگ‌های جانبی</h3>
+      <div className="space-y-fluid-xs">
+        <h3 className="heading-group">رنگ‌های جانبی</h3>
 
         {/* رنگ جانبی اول */}
         <div
@@ -557,8 +557,8 @@ export default function ColorsSection() {
       )}
 
       {/* ۳. رنگ‌های اصلی (تنظیم مقدار سیاهی و سفیدی) */}
-      <div className="space-y-1 pt-2">
-        <h3 className="heading-group mb-2">رنگ‌های اصلی زمینه</h3>
+      <div className="space-y-fluid-xs">
+        <h3 className="heading-group">رنگ‌های اصلی زمینه</h3>
 
         {/* مقدار سیاهی حالت شب */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 px-3 rounded-lg border border-border-color bg-card-bg-solid">

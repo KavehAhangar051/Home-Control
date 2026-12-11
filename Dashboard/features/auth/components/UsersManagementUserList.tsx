@@ -25,7 +25,7 @@ export function UsersManagementUserList({
   return (
     <aside
       aria-label="فهرست کاربران"
-      className={`space-y-3 @4xl/workspace:col-span-4 ${mobileUsersView === "detail" ? "hidden @4xl/workspace:block" : ""}`}
+      className={`min-w-0 space-y-fluid-sm @4xl/workspace:col-span-4 ${mobileUsersView === "detail" ? "hidden @4xl/workspace:block" : ""}`}
     >
       <h2
         ref={headingRef}
@@ -37,12 +37,12 @@ export function UsersManagementUserList({
       {users.length === 0 ? (
         <div
           role={isLoading ? "status" : undefined}
-          className="rounded-xl border border-dashed border-border-color bg-card-bg p-4 text-sm text-text-secondary"
+          className="rounded-xl border border-dashed border-border-color bg-card-bg p-fluid-sm text-sm text-text-secondary"
         >
           {isLoading ? "در حال دریافت کاربران…" : "هنوز حساب کاربری‌ای ساخته نشده است."}
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-fluid-xs">
           {users.map((user) => {
             const isSelected = selectedUserId === user.id;
             const display = getUserDisplayName(user);
@@ -53,7 +53,7 @@ export function UsersManagementUserList({
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => onSelectUser(user.id)}
-                className={`flex min-h-16 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border p-3 text-right transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+                className={`flex min-h-16 w-full cursor-pointer items-center justify-between gap-fluid-xs rounded-xl border p-fluid-sm text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                   isSelected
                     ? "border-accent3 bg-accent3/10"
                     : "border-border-color bg-card-bg hover:border-accent3/50"

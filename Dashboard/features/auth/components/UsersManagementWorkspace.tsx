@@ -216,8 +216,8 @@ export function UsersManagementWorkspace() {
 
   if (!ownerAllowed) {
     return (
-      <Container size="lg" dir="rtl" className="mx-auto max-w-3xl py-6 text-right">
-        <div className="rounded-2xl border border-destructive/35 bg-card-bg p-6 text-center shadow-sm">
+      <Container size="lg" dir="rtl" className="max-w-3xl text-start">
+        <div className="rounded-2xl border border-destructive/35 bg-card-bg p-fluid-md text-center shadow-sm">
           <Lock className="mx-auto size-9 text-destructive" aria-hidden="true" />
           <h1 className="heading-hero mt-3">دسترسی محدود به رئیس سامانه</h1>
           <p className="mt-1.5 text-xs leading-5 text-text-secondary">
@@ -235,10 +235,10 @@ export function UsersManagementWorkspace() {
     <Container
       size="lg"
       dir="rtl"
-      className="@container/workspace mx-auto max-w-5xl space-y-4 px-0 pt-1 pb-6 text-right sm:space-y-6 sm:px-4 sm:py-6 lg:px-6"
+      className="@container/workspace max-w-5xl space-y-fluid-sm text-start"
     >
-      <header className="space-y-3 border-b border-border-color px-4 pb-3 pt-2 sm:flex sm:items-center sm:justify-between sm:gap-3 sm:space-y-0 sm:px-0 sm:pb-4 sm:pt-0">
-        <div className="flex min-w-0 items-center gap-2.5">
+      <header className="flex flex-col gap-fluid-sm border-b border-border-color pb-fluid-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-fluid-sm">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border-color bg-card-bg text-accent3 sm:size-11">
             <ShieldCheck className="size-5" aria-hidden="true" />
           </div>
@@ -275,11 +275,9 @@ export function UsersManagementWorkspace() {
       </header>
 
       {activeTab === "users" ? (
-        <Effect fade className="space-y-4">
-          <div
-            className={`space-y-4 ${mobileUsersView === "detail" ? "hidden @4xl/workspace:block" : ""}`}
-          >
-            <div className="flex flex-col gap-3 rounded-2xl border border-border-color bg-card-bg p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <Effect fade className="space-y-fluid-md">
+          <div className={mobileUsersView === "detail" ? "hidden @4xl/workspace:block" : ""}>
+            <div className="flex flex-col gap-fluid-sm rounded-2xl border border-border-color bg-card-bg p-fluid-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
               <div className="flex items-center gap-2 text-xs text-text-secondary tabular-nums">
                 <span>حساب‌ها</span>
                 <strong className="text-text-primary">{users.length}</strong>
@@ -347,7 +345,7 @@ export function UsersManagementWorkspace() {
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 @4xl/workspace:grid-cols-12">
+          <div className="grid grid-cols-1 gap-fluid-md @4xl/workspace:grid-cols-12">
             <UsersManagementUserList
               users={users}
               selectedUserId={resolvedSelectedUser?.id}
@@ -360,7 +358,7 @@ export function UsersManagementWorkspace() {
             <section
               className={`@4xl/workspace:col-span-8 ${mobileUsersView === "detail" ? "" : "hidden @4xl/workspace:block"}`}
             >
-              <div className="mb-3 @4xl/workspace:hidden">
+              <div className="mb-fluid-sm @4xl/workspace:hidden">
                 <Button
                   type="button"
                   variant="ghost"

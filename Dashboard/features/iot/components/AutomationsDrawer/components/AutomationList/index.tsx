@@ -67,11 +67,11 @@ function AutomationCardItem({
     <Card
       ref={ref}
       style={{ opacity: dissolving ? 0 : 1, pointerEvents: dissolving ? "none" : undefined }}
-      className={`!gap-0 !rounded-2xl !border-border-color !p-4 !shadow-none transition-colors ${auto.enabled ? "!bg-card-bg-solid" : "!bg-card-bg"}`}
+      className={`!gap-0 !rounded-2xl !border-border-color !p-fluid-sm !shadow-none transition-colors ${auto.enabled ? "!bg-card-bg-solid" : "!bg-card-bg"}`}
     >
       {/* Card Header */}
-      <div className="mb-3 flex min-w-0 items-center justify-between gap-4">
-        <h3 className="heading-item min-w-0 flex-1 break-words">{auto.title}</h3>
+      <div className="mb-fluid-xs flex min-w-0 items-center justify-between gap-fluid-sm">
+        <h3 className="heading-item min-w-0 flex-1 wrap-anywhere">{auto.title}</h3>
 
         <div className="flex shrink-0 items-center gap-2.5">
           <span
@@ -97,7 +97,7 @@ function AutomationCardItem({
       </div>
 
       {/* Card Body - Time & Unboxed Metadata */}
-      <div className="flex flex-col gap-2 mb-3 pt-3 border-t border-border-color/60">
+      <div className="flex flex-col gap-fluid-xs mb-fluid-xs pt-fluid-xs border-t border-border-color/60">
         {auto.intervalMinutes ? (
           <div className="flex min-w-0 items-center gap-2">
             <Thermometer strokeWidth={1.5} className="size-4 text-accent3 shrink-0" />
@@ -159,7 +159,7 @@ function AutomationCardItem({
       </div>
 
       {/* Card Footer - Actions summary & controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mt-auto pt-3 border-t border-border-color">
+      <div className="flex flex-wrap items-center justify-between gap-fluid-sm mt-auto pt-fluid-xs border-t border-border-color">
         <div className="text-xs tabular-nums text-text-secondary font-medium flex items-center gap-1.5">
           <Layers className="size-3.5 opacity-70" />
           <span>{auto.actions?.length || 0} عملیات تنظیم شده</span>
@@ -208,10 +208,10 @@ export default function AutomationList({
   const handleToggle = propHandleToggle ?? context?.actions.handleToggle ?? (() => {});
 
   return (
-    <div className="@container/autolist space-y-4">
-      <div className="flex items-center justify-end px-1">
-        <span className="text-xs tabular-nums text-text-muted">{automations.length} مورد</span>
-      </div>
+    <div className="@container/autolist space-y-fluid-sm">
+      {automations.length > 0 && (
+        <h2 className="heading-panel tabular-nums">{automations.length} اتوماسیون ثبت‌شده</h2>
+      )}
 
       {automations.length === 0 ? (
         <Effect
@@ -220,13 +220,13 @@ export default function AutomationList({
           slide={{ direction: "up", offset: 6 }}
           transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
         >
-          <Card className="!gap-2 !items-center !justify-center !rounded-2xl !border-dashed !bg-card-bg-solid !p-8 text-center shadow-none">
+          <Card className="!gap-fluid-xs !items-center !justify-center !rounded-2xl !border-dashed !bg-card-bg-solid !px-fluid-md !py-fluid-lg text-center shadow-none">
             <Clock strokeWidth={1.5} className="size-7 text-text-muted opacity-40" />
-            <p className="text-sm font-medium text-text-primary">اتوماسیونی ثبت نشده است</p>
+            <h2 className="heading-panel">اتوماسیونی ثبت نشده است</h2>
           </Card>
         </Effect>
       ) : (
-        <ResponsiveGrid minItemWidth="20rem" gap="0.875rem">
+        <ResponsiveGrid minItemWidth="20rem" gap="var(--space-fluid-sm)">
           {automations.map((auto) => (
             <AutomationCardItem
               key={auto.id}

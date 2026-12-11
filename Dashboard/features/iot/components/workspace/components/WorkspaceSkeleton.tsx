@@ -17,9 +17,9 @@ const GRID_GROUP_SLOTS = [1, 2, 3] as const;
 
 function SegmentCardSkeleton() {
   return (
-    <div className="flex min-h-[108px] flex-col justify-between rounded-xl border border-border-color bg-card-bg-solid p-3.5 shadow-2xs">
+    <div className="flex min-h-[108px] min-w-0 flex-col justify-between rounded-xl border border-border-color bg-card-bg-solid p-3.5 shadow-2xs">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <div className="size-9 shrink-0 rounded-xl bg-text-muted/15 animate-pulse" />
           <div className="h-4 w-24 rounded bg-text-muted/20 animate-pulse" />
         </div>
@@ -27,7 +27,7 @@ function SegmentCardSkeleton() {
       </div>
 
       <div className="flex items-center justify-between pt-3">
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-1.5">
           <div className="size-2 rounded-full bg-text-muted/30 animate-pulse" />
           <div className="h-3 w-16 rounded bg-text-muted/15 animate-pulse" />
         </div>
@@ -181,25 +181,14 @@ export default function WorkspaceSkeleton({
     return <TrellisModeSkeleton />;
   }
 
-  const flexBasis =
-    groupsCols === 1
-      ? "100%"
-      : groupsCols === 2
-        ? "calc(50% - 1rem - 0.1px)"
-        : "calc(33.3333% - 1.3333rem - 0.1px)";
-
   return (
-    <div dir="rtl" className="flex w-full flex-wrap items-start gap-8">
+    <div dir="rtl" className="workspace-groups" data-columns={groupsCols}>
       {GRID_GROUP_SLOTS.map((groupId) => (
-        <div
-          key={groupId}
-          className="min-w-0 max-w-full flex-shrink-0 flex-grow space-y-3 max-[767px]:basis-full"
-          style={{ flexBasis }}
-        >
-          <Card className="relative w-full !gap-0 !rounded-2xl !border-border-color !bg-card-bg !p-0 !shadow-none">
-            <div className="flex w-full items-center justify-between rounded-t-2xl border-b border-border-color bg-card-hover-bg px-4 py-3">
-              <div className="flex items-center gap-2.5">
-                <div className="size-8 rounded-lg bg-text-muted/20 animate-pulse" />
+        <div key={groupId} className="@container/group bezel-shell max-md:portrait:!basis-full">
+          <Card className="relative w-full !gap-0 !rounded-[calc(1.25rem-1px-0.375rem)] !border !border-border-color !bg-card-bg !p-0 !shadow-none !ring-0">
+            <div className="flex w-full items-center justify-between gap-2 border-b border-border-color bg-card-hover-bg px-3 py-fluid-xs @md/group:px-fluid-sm">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="size-8 shrink-0 rounded-lg bg-text-muted/20 animate-pulse" />
                 <div className="h-4 w-24 rounded bg-text-muted/20 animate-pulse" />
                 <div className="h-4 w-10 rounded bg-text-muted/15 animate-pulse" />
               </div>
@@ -209,7 +198,7 @@ export default function WorkspaceSkeleton({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 sm:gap-4 sm:p-4">
+            <div className="grid grid-cols-1 gap-fluid-xs p-3 @sm/group:grid-cols-2 @md/group:p-fluid-sm">
               {SEGMENT_TILE_SLOTS.map((segId) => (
                 <SegmentCardSkeleton key={segId} />
               ))}

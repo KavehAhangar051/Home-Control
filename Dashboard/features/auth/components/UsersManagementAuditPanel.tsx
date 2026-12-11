@@ -82,9 +82,9 @@ export function UsersManagementAuditPanel({
   }, [actorFilter, auditLogs, outcomeFilter]);
 
   return (
-    <Effect fade className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-border-color bg-card-bg p-3.5 sm:p-4">
-        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
+    <Effect fade className="space-y-fluid-md">
+      <div className="flex flex-wrap items-end justify-between gap-fluid-sm rounded-2xl border border-border-color bg-card-bg p-fluid-sm">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-fluid-sm @xl/workspace:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor={`${formId}-audit-outcome`}>وضعیت رویداد</Label>
             <Select
@@ -136,11 +136,11 @@ export function UsersManagementAuditPanel({
         </Button>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-fluid-xs">
         {filteredAuditLogs.length === 0 ? (
           <div
             role={isLoading ? "status" : undefined}
-            className="rounded-2xl border border-dashed border-border-color bg-card-bg p-6 text-center text-sm text-text-muted"
+            className="rounded-2xl border border-dashed border-border-color bg-card-bg p-fluid-md text-center text-sm text-text-muted"
           >
             {isLoading ? "در حال دریافت گزارش فعالیت‌ها…" : "رویدادی با این فیلترها یافت نشد."}
           </div>
@@ -148,7 +148,7 @@ export function UsersManagementAuditPanel({
           filteredAuditLogs.map((entry) => (
             <article
               key={entry.id}
-              className="flex min-w-0 flex-col gap-2 rounded-xl border border-border-color bg-card-bg p-3.5 sm:flex-row sm:items-center sm:justify-between"
+              className="flex min-w-0 flex-col gap-fluid-xs rounded-xl border border-border-color bg-card-bg p-fluid-sm sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">

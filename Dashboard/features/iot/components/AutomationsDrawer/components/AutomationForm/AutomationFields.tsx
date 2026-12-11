@@ -35,8 +35,8 @@ export function ScheduleFields({
 
   return (
     <>
-      <div className="col-span-2 md:col-span-1">
-        <Label htmlFor={timeId} className="block mb-1">
+      <div className="col-span-2 min-w-0 @xl/card:col-span-1">
+        <Label htmlFor={timeId} className="block mb-fluid-xs">
           ساعت اجرا
         </Label>
         <TimeInput
@@ -48,8 +48,8 @@ export function ScheduleFields({
           aria-label="ساعت اجرا"
         />
       </div>
-      <div className="col-span-2 md:col-span-1">
-        <Label htmlFor={repeatId} className="block mb-1">
+      <div className="col-span-2 min-w-0 @xl/card:col-span-1">
+        <Label htmlFor={repeatId} className="block mb-fluid-xs">
           حداکثر دفعات اجرا
         </Label>
         <Input
@@ -100,7 +100,12 @@ export function TimerFields({
   setDelaySeconds,
 }: Pick<
   AutomationFormHookValue,
-  "delayHours" | "setDelayHours" | "delayMinutes" | "setDelayMinutes" | "delaySeconds" | "setDelaySeconds"
+  | "delayHours"
+  | "setDelayHours"
+  | "delayMinutes"
+  | "setDelayMinutes"
+  | "delaySeconds"
+  | "setDelaySeconds"
 >) {
   const baseId = useId();
   const hoursId = `${baseId}-hours`;
@@ -108,9 +113,9 @@ export function TimerFields({
   const secondsId = `${baseId}-seconds`;
 
   return (
-    <div className="col-span-2 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+    <div className="col-span-2 grid grid-cols-1 gap-fluid-sm @lg/card:grid-cols-3">
       <div>
-        <Label htmlFor={hoursId} className="block mb-1">
+        <Label htmlFor={hoursId} className="block mb-fluid-xs">
           تاخیر (ساعت)
         </Label>
         <Input
@@ -124,7 +129,7 @@ export function TimerFields({
         />
       </div>
       <div>
-        <Label htmlFor={minutesId} className="block mb-1">
+        <Label htmlFor={minutesId} className="block mb-fluid-xs">
           تاخیر (دقیقه)
         </Label>
         <Input
@@ -139,7 +144,7 @@ export function TimerFields({
         />
       </div>
       <div>
-        <Label htmlFor={secondsId} className="block mb-1">
+        <Label htmlFor={secondsId} className="block mb-fluid-xs">
           تاخیر (ثانیه)
         </Label>
         <Input
@@ -168,7 +173,7 @@ export function WeatherIntervalFields({
       <p className="mb-2 text-xs leading-5 text-text-secondary">
         وضعیت آب‌وهوا با این فاصله دوباره بررسی می‌شود.
       </p>
-      <Label htmlFor={intervalId} className="block mb-1">
+      <Label htmlFor={intervalId} className="block mb-fluid-xs">
         فاصله بررسی وضعیت هوا
       </Label>
       <Select
@@ -226,7 +231,7 @@ export function WeatherConditionFields({
   return (
     <>
       <div className="col-span-2">
-        <Label htmlFor={cityId} className="block mb-1">
+        <Label htmlFor={cityId} className="block mb-fluid-xs">
           نام شهر یا مختصات جغرافیایی
         </Label>
         <p className="mb-2 text-xs leading-5 text-text-secondary">
@@ -270,9 +275,9 @@ export function WeatherConditionFields({
           </Tooltip>
         </div>
       </div>
-      <div className="col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="col-span-2 grid grid-cols-1 gap-fluid-sm @lg/card:grid-cols-2">
         <div className="flex-1">
-          <Label htmlFor={conditionId} className="block mb-1">
+          <Label htmlFor={conditionId} className="block mb-fluid-xs">
             شرط مقایسه دما
           </Label>
           <Select
@@ -292,7 +297,7 @@ export function WeatherConditionFields({
           </Select>
         </div>
         <div className="flex-1">
-          <Label htmlFor={thresholdId} className="block mb-1">
+          <Label htmlFor={thresholdId} className="block mb-fluid-xs">
             دما (°C)
           </Label>
           <Input

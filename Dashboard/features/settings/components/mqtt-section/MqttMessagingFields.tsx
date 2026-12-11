@@ -64,9 +64,9 @@ export function MqttMessagingFields({
   return (
     <section
       aria-labelledby="mqtt-messaging-heading"
-      className="grid grid-cols-1 gap-6 border-t border-border-color/70 pt-8 text-right lg:grid-cols-12"
+      className="grid grid-cols-1 gap-fluid-md border-t border-border-color/70 pt-fluid-sm text-start @3xl/settings-card:grid-cols-12"
     >
-      <div className="space-y-1.5 lg:col-span-5">
+      <div className="min-w-0 space-y-fluid-unit @3xl/settings-card:col-span-5">
         <h2 id="mqtt-messaging-heading" className="heading-panel">
           تاپیک و تحویل پیام
         </h2>
@@ -76,9 +76,9 @@ export function MqttMessagingFields({
         </p>
       </div>
 
-      <div className="min-w-0 space-y-6 lg:col-span-7">
-        <div className="min-w-0 space-y-2">
-          <div className="flex min-h-8 items-center justify-between gap-3">
+      <div className="min-w-0 space-y-fluid-md @3xl/settings-card:col-span-7">
+        <div className="min-w-0 space-y-fluid-xs">
+          <div className="flex min-h-8 flex-wrap items-center justify-between gap-fluid-xs">
             <Label htmlFor="mqtt-base-topic" className="text-sm font-bold text-text-primary">
               پیشوند تاپیک پایه (Base Topic)
             </Label>
