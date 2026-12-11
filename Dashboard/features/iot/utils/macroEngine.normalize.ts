@@ -9,7 +9,10 @@ import type {
   RuleGuardCondition,
   SegmentConditionParameter,
 } from "@/features/iot/services/config/types";
-import { MAX_INTERPRETED_ANALOG_VALUE } from "@/features/iot/utils/analogInput";
+import {
+  MAX_INTERPRETED_ANALOG_VALUE,
+  MAX_RULE_EVENT_WINDOW_SEC,
+} from "@/features/iot/utils/analogInput";
 import {
   hasExplicitAnalogTargetValue,
   MAX_ANALOG_OUTPUT_VALUE,
@@ -62,6 +65,18 @@ function normalizeMacroActionCondition(
 
   if (parameter === "digital_input" || parameter === "digital_output") {
     normalized.expectedState = Boolean(raw.expectedState);
+
+    return normalized;
+  }
+
+  if (parameter === "input_event") {
+    const rawHold = Number(raw.eventHoldTime ?? 0);
+    const rawWindow = isJsonNumber(raw.windowSec) ? Math.round(raw.windowSec) : 5;
+
+    normalized.expectedState = raw.expectedState !== false;
+    normalized.eventHoldTime =
+      rawHold === -1 || rawHold === 3 || rawHold === 5 || rawHold === 10 ? rawHold : 0;
+    normalized.windowSec = Math.min(MAX_RULE_EVENT_WINDOW_SEC, Math.max(1, rawWindow));
 
     return normalized;
   }
@@ -154,6 +169,8 @@ export function normalizeRuleGuardCondition(
     parameter,
     sourcePin: raw.sourcePin,
     expectedState: raw.expectedState,
+    eventHoldTime: raw.eventHoldTime,
+    windowSec: raw.windowSec,
     operator: raw.operator,
     unit: raw.unit,
     value: raw.value,

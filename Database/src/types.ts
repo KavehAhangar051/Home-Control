@@ -13,7 +13,7 @@ export type MacroAnalogOutputOperator = "is_on" | "is_off" | MacroNumericOperato
 
 export interface RuleGuardCondition {
 	enabled?: boolean;
-	parameter: "time_range" | "digital_input" | "analog_input" | "digital_output" | "analog_output";
+	parameter: "time_range" | "digital_input" | "analog_input" | "digital_output" | "analog_output" | "input_event";
 	sourcePin?: string | number;
 	startTime?: string;
 	endTime?: string;
@@ -21,6 +21,8 @@ export interface RuleGuardCondition {
 	days?: number[];
 	timeZone?: string;
 	expectedState?: boolean;
+	eventHoldTime?: DigitalHoldTime | number;
+	windowSec?: number;
 	operator?: MacroAnalogOutputOperator;
 	unit?: "raw" | "percent";
 	value?: number;
@@ -79,6 +81,14 @@ export interface AnalogRangeAction {
 	delay?: number;
 }
 
+export interface AnalogRangeProportionalAction {
+	id?: string;
+	targetPin: string | number;
+	outMin: number;
+	outMax: number;
+	unit?: "percent" | "raw";
+}
+
 /** One analog input range with independent enter/exit action batches. */
 export interface AnalogRangeRule {
 	minValue: number;
@@ -86,6 +96,7 @@ export interface AnalogRangeRule {
 	hysteresis?: number;
 	onEnterActions?: AnalogRangeAction[];
 	onExitActions?: AnalogRangeAction[];
+	proportionalActions?: AnalogRangeProportionalAction[];
 	enabled?: boolean;
 	conditions?: RuleGuardCondition[];
 	conditionLogic?: ConditionLogic;

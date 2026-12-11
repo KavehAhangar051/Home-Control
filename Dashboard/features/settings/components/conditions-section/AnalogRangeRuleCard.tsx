@@ -12,6 +12,7 @@ import type { AnalogRangeRule, Segment } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
 import { RuleGuardConditionsEditor } from "@/features/iot";
 import { AnalogRangeActionsEditor } from "./AnalogRangeActionsEditor";
+import { AnalogRangeProportionalEditor } from "./AnalogRangeProportionalEditor";
 
 const GAUGE_TONES = ["accent", "success", "warning", "danger", "neutral"] as const;
 
@@ -109,6 +110,9 @@ export function AnalogRangeRuleCard({
           )}
           <span className="inline-flex items-center rounded bg-card-bg-solid/70 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-text-muted">
             ورود {rule.onEnterActions?.length ?? 0} · خروج {rule.onExitActions?.length ?? 0}
+            {(rule.proportionalActions?.length ?? 0) > 0
+              ? ` · تناسب ${rule.proportionalActions?.length ?? 0}`
+              : ""}
           </span>
         </div>
 
@@ -375,6 +379,14 @@ export function AnalogRangeRuleCard({
             outputSegments={outputSegments}
             workerGuard={workerGuard}
             onChange={(onExitActions) => onUpdate({ onExitActions })}
+          />
+          <AnalogRangeProportionalEditor
+            inputPin={inputPin}
+            inputMinLabel={`${Number(rule.minValue.toFixed(valuePrecision))} ${valueUnit}`}
+            inputMaxLabel={`${Number(rule.maxValue.toFixed(valuePrecision))} ${valueUnit}`}
+            actions={rule.proportionalActions ?? []}
+            outputSegments={outputSegments}
+            onChange={(proportionalActions) => onUpdate({ proportionalActions })}
           />
         </div>
 

@@ -26,6 +26,23 @@ void RuleEngine::executeAction(const RuleAction& act, int sourcePin) {
  */
 HOT_PATH void RuleEngine::handleInput(int sourcePin, bool newState, unsigned long durationSec, const RuleConfig& rule) {
   INFOF("[Input] Pin %d state changed to %s (duration: %lus)", sourcePin, newState ? "HIGH" : "LOW", durationSec);
+
+  if (_ctx.pinManager != nullptr) {
+    const uint32_t nowMs = static_cast<uint32_t>(millis());
+    if (durationSec >= 2 && !_ctx.pinManager->getIsHandledByPin(sourcePin)) {
+      static const uint8_t HOLD_BRACKET_LUT[11] = {0, 0, 3, 3, 5, 5, 5, 10, 10, 10, 10};
+      const int8_t bracket = static_cast<int8_t>((durationSec < 11) ? HOLD_BRACKET_LUT[durationSec] : 10);
+      _ctx.pinManager->recordInputEvent(sourcePin, !newState, bracket, nowMs);
+    }
+
+    const RuleAction* activeStartActs = rule.active ? (newState ? rule.highActions : rule.lowActions) : nullptr;
+    const int activeStartCnt = rule.active ? (newState ? rule.highActionCount : rule.lowActionCount) : 0;
+    if (!uniuno::rules::DoubleClickEvaluator::hasDoubleClickAction(activeStartActs, activeStartCnt)) {
+      _ctx.pinManager->recordInputEvent(sourcePin, newState, 0, nowMs);
+      _ctx.pinManager->recordPassiveQuickInput(sourcePin, newState, durationSec, nowMs);
+    }
+  }
+
   if (!rule.active) return;
 
   // Only route the selected state branch to Cloudflare when it contains worker-only actions.
@@ -142,6 +159,8 @@ HOT_PATH void RuleEngine::handleInput(int sourcePin, bool newState, unsigned lon
               if (_ctx.pinManager != nullptr) {
                 _ctx.pinManager->setHoldTimerIdByPin(sourcePin, uniuno::TimerHandle());
                 _ctx.pinManager->setClickCountByPin(sourcePin, 0);
+                _ctx.pinManager->recordInputEvent(sourcePin, newState, static_cast<int8_t>(timerHoldSec),
+                                                  static_cast<uint32_t>(millis()));
                 const RuleConfig* liveRule = _ctx.pinManager->getRuleByPinPtr(sourcePin);
                 if (liveRule != nullptr && liveRule->active) {
                   const RuleAction* liveActs = newState ? liveRule->highActions : liveRule->lowActions;

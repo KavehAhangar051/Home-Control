@@ -45,6 +45,7 @@ constexpr uint8_t RULE_CONDITION_COUNT_MASK = 0x0F;
 constexpr uint8_t RULE_CONDITION_LOGIC_AND_MASK = 0x00;
 constexpr uint8_t RULE_CONDITION_LOGIC_OR_MASK = 0x10;
 constexpr uint8_t ANALOG_RANGE_FLAG_ENABLED = 0x01;
+constexpr uint8_t ANALOG_RANGE_FLAG_HAS_PROPORTIONAL = 0x02;
 
 // Frame, Record, Header & Trailer Sizes (bytes)
 constexpr size_t PIN_COMMAND_BUFFER_SIZE = 7;
@@ -71,6 +72,7 @@ constexpr size_t ANALOG_RANGE_HEADER_SIZE = 3;
 constexpr size_t ANALOG_RANGE_RECORD_SIZE = 12;
 constexpr size_t ANALOG_RANGE_V3_RECORD_HEADER_SIZE = 10;
 constexpr size_t ANALOG_RANGE_ACTION_SIZE = 5;
+constexpr size_t ANALOG_RANGE_PROPORTIONAL_ACTION_SIZE = 6;
 constexpr size_t BATCH_HEADER_SIZE = 2;
 constexpr size_t BATCH_ACTION_SIZE = 6;
 constexpr size_t BATCH_COMPACT_WS_ACTION_SIZE = 2;
@@ -107,7 +109,9 @@ constexpr uint8_t MAX_LEGACY_RULE_ACTIONS_PER_SIDE = 4;
 constexpr uint8_t MAX_RULE_ACTIONS_PER_SIDE = 12;
 constexpr uint8_t MAX_ANALOG_RANGE_RULES = 6;
 constexpr uint8_t MAX_ANALOG_RANGE_ACTIONS_PER_EDGE = 6;
+constexpr uint8_t MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS = 6;
 constexpr uint8_t MAX_RULE_CONDITIONS_PER_ACTION = 4;
+constexpr uint16_t MAX_RULE_EVENT_WINDOW_SEC = 3600;
 constexpr uint8_t MAX_RULE_DELAY_SEC = 60;
 constexpr uint8_t MIN_PWM_RESOLUTION = 8;
 constexpr uint8_t MAX_PWM_RESOLUTION = 12;

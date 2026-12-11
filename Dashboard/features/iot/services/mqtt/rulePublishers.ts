@@ -1,6 +1,9 @@
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { isJsonNumber, isJsonString } from "@/lib/json";
-import type { AnalogRangeRule } from "../ports";
+import type {
+  AnalogRangeProportionalAction,
+  AnalogRangeRule,
+} from "../ports";
 import type {
   ConditionLogic,
   MacroAnalogOutputOperator,
@@ -28,13 +31,17 @@ import {
 } from "@/features/iot/utils/outputDevice";
 import {
   ANALOG_RANGE_ACTION_SIZE,
+  ANALOG_RANGE_FLAG_HAS_PROPORTIONAL,
   ANALOG_RANGE_HEADER_SIZE,
+  ANALOG_RANGE_PROPORTIONAL_ACTION_SIZE,
   ANALOG_RANGE_RECORD_SIZE,
   ANALOG_RANGE_V3_RECORD_HEADER_SIZE,
   MAX_ANALOG_RANGE_ACTIONS_PER_EDGE,
+  MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS,
   MAX_ANALOG_RANGE_RULES,
   MAX_RULE_ACTIONS_PER_SIDE,
   MAX_RULE_CONDITIONS_PER_ACTION,
+  MAX_RULE_EVENT_WINDOW_SEC,
   MQTT_OPCODES,
   RULE_ACTION_SIZE,
   RULE_ANALOG_ACTION_SIZE,
@@ -263,6 +270,25 @@ function encodeConditionListForWire(
         opCode: c.expectedState ? 0 : 1,
         value: 0,
         maxValue: 0,
+      });
+      continue;
+    }
+
+    if (c.parameter === "input_event") {
+      const polarityBit = c.expectedState !== false ? 1 : 0;
+      const rawHold = Number(c.eventHoldTime ?? 0);
+      const holdSlot =
+        rawHold === -1 ? 1 : rawHold === 3 ? 2 : rawHold === 5 ? 3 : rawHold === 10 ? 4 : 0;
+      const encodedValue = polarityBit | (holdSlot << 1);
+      const windowSec = isJsonNumber(c.windowSec)
+        ? Math.min(MAX_RULE_EVENT_WINDOW_SEC, Math.max(1, Math.round(c.windowSec)))
+        : 5;
+
+      items.push({
+        sourcePin: parsedPin,
+        opCode: GENERATED_RULE_CONDITION_OPS.input_event_within,
+        value: encodedValue,
+        maxValue: windowSec,
       });
       continue;
     }
@@ -771,6 +797,8 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
     enterLen: number;
     exitActions: readonly AnalogRangeV3ActionLike[];
     exitLen: number;
+    proportionalActions: readonly AnalogRangeProportionalAction[];
+    propLen: number;
     conditions: EncodedRuleConditionList;
   }> = [];
 
@@ -787,8 +815,10 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
 
     const enterActions = getAnalogRangeActions(range, "enter");
     const exitActions = getAnalogRangeActions(range, "exit");
+    const proportionalActions = range.proportionalActions ?? [];
     const enterLen = Math.min(enterActions.length, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE);
     const exitLen = Math.min(exitActions.length, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE);
+    const propLen = Math.min(proportionalActions.length, MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS);
 
     const conditions = encodeConditionListForWire(
       range.conditions,
@@ -800,6 +830,10 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
       ANALOG_RANGE_V3_RECORD_HEADER_SIZE +
       conditions.items.length * RULE_CONDITION_SIZE +
       (enterLen + exitLen) * ANALOG_RANGE_ACTION_SIZE;
+
+    if (propLen > 0) {
+      totalSize += 1 + propLen * ANALOG_RANGE_PROPORTIONAL_ACTION_SIZE;
+    }
 
     for (let j = 0; j < enterLen; j++) {
       if (enterActions[j].analogMode === "effect") totalSize += RULE_EFFECT_TRAILER_SIZE;
@@ -815,6 +849,8 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
       enterLen,
       exitActions,
       exitLen,
+      proportionalActions,
+      propLen,
       conditions,
     });
   }
@@ -838,7 +874,9 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
     writeUint16LE(buffer, offset, minValue);
     writeUint16LE(buffer, offset + 2, maxValue);
     writeUint16LE(buffer, offset + 4, hysteresis);
-    buffer[offset + 6] = range.enabled === false ? 0 : 1;
+    buffer[offset + 6] =
+      (range.enabled === false ? 0 : 1) |
+      (entry.propLen > 0 ? ANALOG_RANGE_FLAG_HAS_PROPORTIONAL : 0);
     buffer[offset + 7] = entry.enterLen;
     buffer[offset + 8] = entry.exitLen;
     buffer[offset + 9] = entry.conditions.metaByte;
@@ -862,6 +900,29 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
 
     for (let j = 0; j < entry.exitLen; j++) {
       offset = writeAnalogRangeV3Action(buffer, offset, entry.exitActions[j]);
+    }
+
+    if (entry.propLen > 0) {
+      buffer[offset++] = entry.propLen;
+
+      for (let j = 0; j < entry.propLen; j++) {
+        const prop = entry.proportionalActions[j];
+        const parsedPin = isJsonNumber(prop.targetPin)
+          ? prop.targetPin
+          : Number.parseInt(String(prop.targetPin).trim(), 10);
+        const targetPin = Number.isInteger(parsedPin) ? parsedPin : -1;
+        const isRaw = prop.unit === "raw";
+        const maxBound = isRaw ? MAX_ANALOG_OUTPUT_VALUE : 100;
+        const outMin = Math.min(maxBound, Math.max(0, Math.round(prop.outMin ?? 0)));
+        const outMax = Math.min(maxBound, Math.max(0, Math.round(prop.outMax ?? maxBound)));
+
+        buffer[offset++] = targetPin & 0xff;
+        buffer[offset++] = isRaw ? 1 : 0;
+        writeUint16LE(buffer, offset, outMin);
+        offset += 2;
+        writeUint16LE(buffer, offset, outMax);
+        offset += 2;
+      }
     }
   }
 

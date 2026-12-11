@@ -92,6 +92,12 @@ function evaluateMacroConditionInternal(
           };
     }
 
+    case "input_event":
+      return {
+        passed: false,
+        fallbackReason: "شرط رخداد زمانی ورودی فقط در قوانین سخت‌افزاری ESP32 ارزیابی می‌شود.",
+      };
+
     case "analog_input": {
       const rawSourcePin = condition.sourcePin;
       const pin = isJsonString(rawSourcePin) ? rawSourcePin.trim() : "";

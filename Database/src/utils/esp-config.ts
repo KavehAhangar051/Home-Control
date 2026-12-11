@@ -36,9 +36,20 @@ const MAX_SHIFT_REG_CHIPS = BINARY_PROTOCOL_BOUNDS.MAX_SHIFT_REG_CHIPS;
 const MAX_RULE_ACTIONS_PER_SIDE = BINARY_PROTOCOL_BOUNDS.MAX_RULE_ACTIONS_PER_SIDE;
 const MAX_ANALOG_RANGE_RULES = BINARY_PROTOCOL_BOUNDS.MAX_ANALOG_RANGE_RULES;
 const MAX_ANALOG_RANGE_ACTIONS_PER_EDGE = BINARY_PROTOCOL_BOUNDS.MAX_ANALOG_RANGE_ACTIONS_PER_EDGE;
+const MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS = BINARY_PROTOCOL_BOUNDS.MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS;
 const MAX_RULE_CONDITIONS_PER_ACTION = BINARY_PROTOCOL_BOUNDS.MAX_RULE_CONDITIONS_PER_ACTION;
+const MAX_RULE_EVENT_WINDOW_SEC = BINARY_PROTOCOL_BOUNDS.MAX_RULE_EVENT_WINDOW_SEC;
 const MAX_ANALOG_VALUE = BINARY_PROTOCOL_BOUNDS.MAX_ANALOG_OUTPUT_VALUE;
 const VALID_HOLD_TIMES = new Set([-1, 0, 3, 5, 10]);
+
+const encodeRuleEventHoldSlot = (rawHold: unknown): number => {
+	const hold = Number(rawHold ?? 0);
+	if (hold === -1) return 1;
+	if (hold === 3) return 2;
+	if (hold === 5) return 3;
+	if (hold === 10) return 4;
+	return 0;
+};
 
 const hasTimeRangeCondition = (conditions: RuleGuardCondition[] | undefined): boolean =>
 	Array.isArray(conditions) && conditions.some((condition) =>
@@ -190,6 +201,16 @@ const buildConditionSuffix = (
 		if (cond.parameter === "digital_input" || cond.parameter === "digital_output") {
 			const opCode = cond.expectedState ? 0 : 1;
 			items.push(`${sourcePin}:${opCode}:0:0`);
+			continue;
+		}
+
+		if (cond.parameter === "input_event") {
+			const opCode = GENERATED_RULE_CONDITION_OPS.input_event_within;
+			const polarityBit = cond.expectedState !== false ? 1 : 0;
+			const holdSlot = encodeRuleEventHoldSlot(cond.eventHoldTime);
+			const encodedVal = polarityBit | (holdSlot << 1);
+			const windowSec = clampInt(cond.windowSec, 1, MAX_RULE_EVENT_WINDOW_SEC, 5);
+			items.push(`${sourcePin}:${opCode}:${encodedVal}:${windowSec}`);
 			continue;
 		}
 
@@ -469,6 +490,27 @@ const buildAnalogRangeRuleLines = (
 				: clampInt(action.delay, 0, 60, 0);
 
 			lines += `RA rid=${rangeId} edge=${edge} tgt=${targetPin} ${statePart} atp=${atp} dly=${dly} ${modePart}\n`;
+		}
+	}
+
+	if (!workerRangeGuard) {
+		const proportionalActions = Array.isArray(range.proportionalActions)
+			? range.proportionalActions.slice(0, MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS)
+			: [];
+		for (const prop of proportionalActions) {
+			if (!prop) continue;
+			const targetPin = parseManagedPin(prop.targetPin);
+			if (targetPin === null) continue;
+			const targetSegment = segmentByPin.get(targetPin);
+			if (!isAnalogOutputType(targetSegment?.type ?? "")) continue;
+			const targetResolution = clampInt(targetSegment?.pwmResolution, 8, 12, 8);
+			const targetMaxDuty = (1 << targetResolution) - 1;
+			const isRaw = prop.unit === "raw";
+			const maxBound = isRaw ? targetMaxDuty : 100;
+			const outMin = clampInt(prop.outMin, 0, maxBound, 0);
+			const outMax = clampInt(prop.outMax, 0, maxBound, maxBound);
+			const unitCode = isRaw ? 1 : 0;
+			lines += `RP rid=${rangeId} tgt=${targetPin} min=${outMin} max=${outMax} unit=${unitCode}\n`;
 		}
 	}
 

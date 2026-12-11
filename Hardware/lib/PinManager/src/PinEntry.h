@@ -95,6 +95,61 @@ struct PinEntry {
   unsigned long lastDebounceTime;
   unsigned long lastClickTimeMs;
 
+  // Recent digital input trigger history (LOW=0 / HIGH=1 x 5 hold slots: 0, -1, 3, 5, 10)
+  static constexpr uint8_t INPUT_EVENT_SLOT_COUNT = 5;
+  uint32_t lastInputEventMs[2][INPUT_EVENT_SLOT_COUNT];
+  uint32_t passiveLastQuickPressMs[2];
+  uint16_t inputEventValidMask;
+  uint8_t passiveQuickValidMask;
+
+  static int8_t inputEventHoldToSlot(int8_t holdTime) {
+    switch (holdTime) {
+    case 0:
+      return 0;
+    case RULE_TRIGGER_DOUBLE_CLICK:
+      return 1;
+    case 3:
+      return 2;
+    case 5:
+      return 3;
+    case 10:
+      return 4;
+    default:
+      return -1;
+    }
+  }
+
+  void resetInputEvents() {
+    inputEventValidMask = 0;
+    passiveQuickValidMask = 0;
+    passiveLastQuickPressMs[0] = 0;
+    passiveLastQuickPressMs[1] = 0;
+    for (uint8_t p = 0; p < 2; ++p) {
+      for (uint8_t s = 0; s < INPUT_EVENT_SLOT_COUNT; ++s) {
+        lastInputEventMs[p][s] = 0;
+      }
+    }
+  }
+
+  void recordInputEvent(bool polarity, int8_t holdTime, uint32_t nowMs) {
+    const int8_t slot = inputEventHoldToSlot(holdTime);
+    if (slot < 0) return;
+    const uint8_t polIdx = polarity ? 1U : 0U;
+    lastInputEventMs[polIdx][slot] = nowMs;
+    inputEventValidMask |= static_cast<uint16_t>(1U << (polIdx * INPUT_EVENT_SLOT_COUNT + static_cast<uint8_t>(slot)));
+  }
+
+  HOT_PATH bool hasInputEventWithin(bool polarity, int8_t holdTime, uint32_t windowSec, uint32_t nowMs) const {
+    if (windowSec == 0U || windowSec > MAX_RULE_EVENT_WINDOW_SEC) return false;
+    const int8_t slot = inputEventHoldToSlot(holdTime);
+    if (slot < 0) return false;
+    const uint8_t polIdx = polarity ? 1U : 0U;
+    const uint16_t bit = static_cast<uint16_t>(1U << (polIdx * INPUT_EVENT_SLOT_COUNT + static_cast<uint8_t>(slot)));
+    if ((inputEventValidMask & bit) == 0U) return false;
+    const uint32_t elapsedMs = static_cast<uint32_t>(nowMs - lastInputEventMs[polIdx][slot]);
+    return elapsedMs <= (windowSec * 1000UL);
+  }
+
   uint16_t autoOffDelay;
   int16_t pendingRuleActionAnalogValue;
 

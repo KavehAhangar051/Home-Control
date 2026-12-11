@@ -17,12 +17,21 @@ export interface AnalogRangeActionLike {
   delay?: number;
 }
 
+export interface AnalogRangeProportionalActionLike {
+  id?: string;
+  targetPin: string | number;
+  outMin: number;
+  outMax: number;
+  unit?: "percent" | "raw";
+}
+
 export interface AnalogRangeRuleLike {
   minValue: number;
   maxValue: number;
   gaugeTone?: "accent" | "success" | "warning" | "danger" | "neutral";
   onEnterActions?: AnalogRangeActionLike[];
   onExitActions?: AnalogRangeActionLike[];
+  proportionalActions?: AnalogRangeProportionalActionLike[];
   triggerMode?: number | "enter" | "exit";
   targetPin?: string | number;
   actionState?: boolean;
@@ -101,5 +110,13 @@ export function normalizeAnalogRangeRuleActions<T extends AnalogRangeRuleLike>(
     delay: undefined,
     onEnterActions: normalize("enter"),
     onExitActions: normalize("exit"),
+    proportionalActions: Array.isArray(range.proportionalActions)
+      ? range.proportionalActions.map((prop, index) => ({
+          ...prop,
+          id: prop.id ?? `range-${range.minValue}-${range.maxValue}-prop-${index}`,
+          targetPin: String(prop.targetPin ?? "").trim(),
+          unit: prop.unit === "raw" ? ("raw" as const) : ("percent" as const),
+        }))
+      : [],
   };
 }

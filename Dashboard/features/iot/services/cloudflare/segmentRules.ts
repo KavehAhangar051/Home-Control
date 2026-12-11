@@ -1,5 +1,6 @@
 import type {
   AnalogRangeAction,
+  AnalogRangeProportionalAction,
   AnalogRangeRule,
   AnalogRangeTriggerMode,
   ConditionLogic,
@@ -11,6 +12,7 @@ import type {
 import {
   getAdcMaxValue,
   MAX_ANALOG_RANGE_ACTIONS_PER_EDGE,
+  MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS,
   MAX_ANALOG_RANGE_RULES,
   MAX_RULE_ACTIONS_PER_SIDE,
   MAX_RULE_CONDITIONS_PER_ACTION,
@@ -211,6 +213,28 @@ function normalizeAnalogRangeAction(action: RawAnalogRangeAction): AnalogRangeAc
   return normalized;
 }
 
+function normalizeAnalogRangeProportionalAction(
+  prop: AnalogRangeProportionalAction,
+): AnalogRangeProportionalAction {
+  const unit = prop.unit === "raw" ? "raw" : "percent";
+  const maxBound = unit === "raw" ? MAX_ANALOG_OUTPUT_VALUE : 100;
+  const rawMin = Number.isFinite(prop.outMin) ? Math.round(prop.outMin) : 0;
+  const rawMax = Number.isFinite(prop.outMax) ? Math.round(prop.outMax) : maxBound;
+
+  const normalized: AnalogRangeProportionalAction = {
+    targetPin: normalizeTargetPin(prop.targetPin),
+    outMin: Math.min(maxBound, Math.max(0, rawMin)),
+    outMax: Math.min(maxBound, Math.max(0, rawMax)),
+    unit,
+  };
+
+  if (prop.id !== undefined) {
+    normalized.id = prop.id;
+  }
+
+  return normalized;
+}
+
 function normalizeAnalogRangeRule(
   raw: RawAnalogRangeInput,
   adcResolution?: number | null,
@@ -275,6 +299,20 @@ function normalizeAnalogRangeRule(
     }
 
     normalizedRange.onExitActions = exitActions;
+  }
+
+  if (Array.isArray(raw.proportionalActions)) {
+    const propLen = Math.min(
+      raw.proportionalActions.length,
+      MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS,
+    );
+    const proportionalActions: AnalogRangeProportionalAction[] = [];
+
+    for (let i = 0; i < propLen; i++) {
+      proportionalActions.push(normalizeAnalogRangeProportionalAction(raw.proportionalActions[i]));
+    }
+
+    normalizedRange.proportionalActions = proportionalActions;
   }
 
   if (targetValue !== undefined) {

@@ -18,6 +18,7 @@ import {
   isReadOnlyInputSegment,
   MAX_ANALOG_RANGE_RULES,
   MAX_ANALOG_RANGE_ACTIONS_PER_EDGE,
+  MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS,
   MAX_RULE_ACTIONS_PER_SIDE,
   MAX_RULE_CONDITIONS_PER_ACTION,
   normalizeAnalogInputConfig,
@@ -970,6 +971,68 @@ export function validateAnalogRangeRuleList(
           ) {
             return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: مقدار دقیق PWM باید بین ۰ تا ${targetMax} باشد.`;
           }
+        }
+      }
+    }
+
+    if (Array.isArray(range.proportionalActions) && range.proportionalActions.length > 0) {
+      if (range.proportionalActions.length > MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS) {
+        return `بازه ${indexLabel}، نسبت و تناسب: حداکثر ${MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS} خروجی مجاز است.`;
+      }
+
+      if (hasTimeGuard) {
+        return `بازه ${indexLabel}، نسبت و تناسب: در عملیات پیوسته نسبت و تناسب، شرط زمانی ابری مجاز نیست.`;
+      }
+
+      for (let propIndex = 0; propIndex < range.proportionalActions.length; propIndex++) {
+        const prop = range.proportionalActions[propIndex];
+        const propLabel = `بازه ${indexLabel}، نسبت و تناسب ${propIndex + 1}`;
+        const targetPin = String(prop.targetPin ?? "").trim();
+
+        if (!targetPin) {
+          return `${propLabel}: باید یک خروجی آنالوگ (PWM) انتخاب شود.`;
+        }
+
+        if (targetPin === normalizedInputPin) {
+          return `${propLabel}: خروجی هدف نمی‌تواند همان پایه ورودی باشد.`;
+        }
+
+        const matchedSeg = segmentMap
+          ? segmentMap.get(targetPin)
+          : segments
+            ? findActiveSegmentByPin(segments, targetPin)
+            : undefined;
+
+        if (segments && !matchedSeg) {
+          return `${propLabel}: خروجی هدف با GPIO ${targetPin} در لیست قطعات پیدا نشد.`;
+        }
+
+        if (matchedSeg && !isAnalogOutputType(matchedSeg.type)) {
+          return `${propLabel}: عملیات نسبت و تناسب فقط برای خروجی آنالوگ (PWM) مجاز است.`;
+        }
+
+        const pinValidation = validateManagedPin(targetPin, "analog_output");
+
+        if (!pinValidation.isValid) {
+          return `${propLabel}: ${pinValidation.message}`;
+        }
+
+        const maxBound =
+          prop.unit === "raw"
+            ? matchedSeg?.pwmResolution
+              ? getAnalogMaxDuty(matchedSeg.pwmResolution)
+              : MAX_ANALOG_OUTPUT_VALUE
+            : 100;
+
+        if (
+          !Number.isInteger(prop.outMin) ||
+          !Number.isInteger(prop.outMax) ||
+          prop.outMin < 0 ||
+          prop.outMin > maxBound ||
+          prop.outMax < 0 ||
+          prop.outMax > maxBound
+        ) {
+          return `${propLabel}: حداقل و حداکثر خروجی باید بین ۰ تا ${maxBound} باشد.`;
         }
       }
     }

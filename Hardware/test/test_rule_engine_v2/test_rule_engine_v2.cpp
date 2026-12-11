@@ -870,6 +870,185 @@ void test_analog_step_and_power_toggle_action_execution() {
   TEST_ASSERT_TRUE(pm.getPinState(18));
 }
 
+void test_input_event_within_condition_and_unconditional_first_order() {
+  Preferences::resetAll();
+  PinManager pm;
+  uniuno::EventDispatcher bus;
+  uniuno::Timer timer(uniuno::TimerFeatures(), millis, &bus);
+  bool dashboardOnline = true;
+
+  TEST_ASSERT_TRUE(pm.addSegment("lamp_normal", SegmentType::Output, 2));
+  TEST_ASSERT_TRUE(pm.addSegment("lamp_cond", SegmentType::Output, 5));
+  TEST_ASSERT_TRUE(pm.addSegment("btn_z", SegmentType::Input, 12));
+
+  // Action 0 (placed first in array) is conditional on btn_z HIGH single-click within 5s.
+  // Action 1 (placed second) is unconditional.
+  // Both share reqHold=0; unconditional must execute first, then conditional executes iff met.
+  std::vector<uint8_t> frame{0x12, 4, 2};
+  // Action 0: tgt=5, hld=0, ast=1, atp=0, dly=0, targetVal=-1, condMeta=(1 | AND=0)
+  frame.push_back(5);
+  pushI32LE(frame, 0);
+  frame.push_back(1);
+  frame.push_back(0);
+  pushI32LE(frame, 0);
+  pushI16LE(frame, RULE_ANALOG_VALUE_UNSET);
+  frame.push_back(1);
+  // Condition: pin=12, op=9 (input_event_within), value=(1=HIGH | 0<<1=single), maxValue=5s
+  frame.push_back(12);
+  frame.push_back(COND_INPUT_EVENT_WITHIN);
+  pushU16LE(frame, 1);
+  pushU16LE(frame, 5);
+
+  // Action 1: tgt=2, hld=0, ast=1, atp=0, dly=0, targetVal=-1, condMeta=0
+  frame.push_back(2);
+  pushI32LE(frame, 0);
+  frame.push_back(1);
+  frame.push_back(0);
+  pushI32LE(frame, 0);
+  pushI16LE(frame, RULE_ANALOG_VALUE_UNSET);
+  frame.push_back(0);
+  frame.push_back(0); // 0 low actions
+
+  int parsedPin = -1;
+  RuleConfig parsedRule;
+  TEST_ASSERT_TRUE(uniuno::rule_codec::parseBinaryRuleUpdate(frame.data(), frame.size(), parsedPin, parsedRule));
+  TEST_ASSERT_EQUAL_INT(4, parsedPin);
+  TEST_ASSERT_EQUAL_UINT8(COND_INPUT_EVENT_WITHIN, parsedRule.highActions[0].conditions[0].op);
+  TEST_ASSERT_EQUAL_UINT16(5, parsedRule.highActions[0].conditions[0].maxValue);
+  TEST_ASSERT_TRUE(pm.addSegment("btn_x", SegmentType::Input, 4, 0, parsedRule));
+
+  RuleContext ctx{nullptr, &timer, nullptr, &bus, &pm, &dashboardOnline};
+  RuleEngine engine(ctx);
+
+  // Case 1: btn_z NOT clicked -> only unconditional lamp_normal runs.
+  engine.handleInput(4, true, 0, parsedRule);
+  TEST_ASSERT_TRUE(pm.getPinState(2));
+  TEST_ASSERT_FALSE(pm.getPinState(5));
+
+  // Reset
+  pm.setPinState(2, false);
+  engine.handleInput(4, false, 0, parsedRule);
+
+  // Case 2: btn_z single-clicked 3s before btn_x -> BOTH lamp_normal and lamp_cond run!
+  mockHw().fakeMillis = 10000;
+  engine.handleInput(12, true, 0, RuleConfig());
+  mockHw().fakeMillis = 10080;
+  engine.handleInput(12, false, 0, RuleConfig());
+  mockHw().fakeMillis = 13000;
+  engine.handleInput(4, true, 0, parsedRule);
+  TEST_ASSERT_TRUE(pm.getPinState(2));
+  TEST_ASSERT_TRUE(pm.getPinState(5));
+
+  // Reset and advance past 5s window -> only lamp_normal runs again.
+  pm.setPinState(2, false);
+  pm.setPinState(5, false);
+  engine.handleInput(4, false, 0, parsedRule);
+  mockHw().fakeMillis = 16000; // 6s after btn_z HIGH at 10000ms (> 5s)
+  engine.handleInput(4, true, 0, parsedRule);
+  TEST_ASSERT_TRUE(pm.getPinState(2));
+  TEST_ASSERT_FALSE(pm.getPinState(5));
+}
+
+void test_analog_proportional_mapping_binary_acp_nvs_and_execution() {
+  Preferences::resetAll();
+  mockHw().analogValues[34] = 0;
+
+  PinManager pm;
+  uniuno::EventDispatcher bus;
+  uniuno::Timer timer(uniuno::TimerFeatures(), millis, &bus);
+  bool dashboardOnline = true;
+
+  TEST_ASSERT_TRUE(pm.addSegment("pwm_light", SegmentType::AnalogOutput, 18, 0, RuleConfig(), 8, 5000));
+  TEST_ASSERT_TRUE(pm.addSegment("pwm_inv", SegmentType::AnalogOutput, 19, 0, RuleConfig(), 8, 5000));
+
+  // Build 0x14 frame: 1 range [1000..3000] with 2 proportional outputs:
+  //   pin 18: 0%..100% (unit=0)
+  //   pin 19: 100%..0% inverted (unit=0)
+  std::vector<uint8_t> frame{0x14, 34, 1};
+  pushU16LE(frame, 1000);
+  pushU16LE(frame, 3000);
+  pushU16LE(frame, 0);
+  frame.push_back(0x03); // enabled (0x01) | hasProportional (0x02)
+  frame.push_back(0);    // enterCount
+  frame.push_back(0);    // exitCount
+  frame.push_back(0);    // conditionMeta
+  frame.push_back(2);    // propCount
+  // prop 0: pin 18, unit=0(percent), min=0, max=100
+  frame.push_back(18);
+  frame.push_back(0);
+  pushU16LE(frame, 0);
+  pushU16LE(frame, 100);
+  // prop 1: pin 19, unit=0(percent), min=100, max=0
+  frame.push_back(19);
+  frame.push_back(0);
+  pushU16LE(frame, 100);
+  pushU16LE(frame, 0);
+
+  int parsedPin = -1;
+  RuleConfig parsedRule;
+  TEST_ASSERT_TRUE(uniuno::rule_codec::parseBinaryAnalogRangeUpdate(frame.data(), frame.size(), parsedPin, parsedRule));
+  TEST_ASSERT_EQUAL_INT(34, parsedPin);
+  TEST_ASSERT_EQUAL_UINT8(2, parsedRule.analogRanges[0].proportionalActionCount);
+  TEST_ASSERT_TRUE(parsedRule.hasProportionalActions());
+
+  TEST_ASSERT_TRUE(pm.addSegment("pot", SegmentType::AnalogInput, 34, 0, parsedRule, DEFAULT_PWM_RESOLUTION,
+                                 DEFAULT_PWM_FREQUENCY, 12, 100, 10, 0, 0));
+
+  RuleContext ctx{nullptr, &timer, nullptr, &bus, &pm, &dashboardOnline};
+  RuleEngine engine(ctx);
+  auto onAnalog = [&](const AnalogInputChange& ch, const RuleConfig& r) {
+    if (ch.rangeMaskChanged || (ch.valueChanged && r.hasProportionalActions())) {
+      engine.handleAnalogInput(ch, r);
+    }
+  };
+  auto sample = [&](uint16_t v) {
+    mockHw().analogValues[34] = v;
+    for (int i = 0; i < 4; ++i) {
+      mockHw().fakeMillis += 100;
+      pm.processAnalogInputs(onAnalog);
+    }
+  };
+
+  // Midpoint 2000 in [1000..3000] -> 50% of 255 = 128 on both pin 18 and pin 19
+  sample(2000);
+  TEST_ASSERT_EQUAL_INT16(128, pm.getPinAnalogValue(18));
+  TEST_ASSERT_EQUAL_INT16(128, pm.getPinAnalogValue(19));
+
+  // Upper bound 3000 -> pin 18 = 255 (100%), pin 19 = 0 (0%)
+  sample(3000);
+  TEST_ASSERT_EQUAL_INT16(255, pm.getPinAnalogValue(18));
+  TEST_ASSERT_EQUAL_INT16(0, pm.getPinAnalogValue(19));
+
+  // Verify ACP text (RP + cnd=...:9:...) and NVS v10 roundtrip
+  const char* cfg = "ESP_CFG_V2\n"
+                    "S id=pwm_light type=analog_output pin=18 res=8 freq=5000\n"
+                    "S id=btn_z type=input pin=12\n"
+                    "S id=btn_x type=input pin=4\n"
+                    "RH tgt=18 hld=0 aval=200 atp=0 dly=0 cnd=12:9:1:30\n"
+                    "S id=pot type=analog_input pin=34 res=12 sint=100 delta=10\n"
+                    "RG rid=0 min=0 max=4095 hyst=0\n"
+                    "RP rid=0 tgt=18 min=20 max=80 unit=0\n"
+                    "END\n";
+  uniuno::AchaemenidConfigProtocol acp;
+  ParseResult acpParsed;
+  TEST_ASSERT_TRUE(acp.parse(cfg, acpParsed));
+  TEST_ASSERT_EQUAL_UINT8(COND_INPUT_EVENT_WITHIN, acpParsed.segments[2].rule.highActions[0].conditions[0].op);
+  TEST_ASSERT_EQUAL_UINT16(30, acpParsed.segments[2].rule.highActions[0].conditions[0].maxValue);
+  TEST_ASSERT_EQUAL_UINT8(1, acpParsed.segments[3].rule.analogRanges[0].proportionalActionCount);
+  TEST_ASSERT_EQUAL_UINT16(20, acpParsed.segments[3].rule.analogRanges[0].proportionalActions[0].outMin);
+  TEST_ASSERT_EQUAL_UINT16(80, acpParsed.segments[3].rule.analogRanges[0].proportionalActions[0].outMax);
+
+  uniuno::NvsSegmentStorage storage;
+  TEST_ASSERT_TRUE(storage.saveSegmentConfig(acpParsed));
+  ParseResult reloaded;
+  TEST_ASSERT_TRUE(storage.loadSegmentConfig(reloaded));
+  TEST_ASSERT_EQUAL_UINT8(COND_INPUT_EVENT_WITHIN, reloaded.segments[2].rule.highActions[0].conditions[0].op);
+  TEST_ASSERT_EQUAL_UINT16(30, reloaded.segments[2].rule.highActions[0].conditions[0].maxValue);
+  TEST_ASSERT_EQUAL_UINT8(1, reloaded.segments[3].rule.analogRanges[0].proportionalActionCount);
+  TEST_ASSERT_EQUAL_UINT16(20, reloaded.segments[3].rule.analogRanges[0].proportionalActions[0].outMin);
+  TEST_ASSERT_EQUAL_UINT16(80, reloaded.segments[3].rule.analogRanges[0].proportionalActions[0].outMax);
+}
+
 } // namespace
 
 // ============================================================================
@@ -980,5 +1159,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_mqtt_and_ws_binary_0x0E_and_double_click);
   RUN_TEST(test_analog_step_and_power_toggle_binary_metadata);
   RUN_TEST(test_analog_step_and_power_toggle_action_execution);
+  RUN_TEST(test_input_event_within_condition_and_unconditional_first_order);
+  RUN_TEST(test_analog_proportional_mapping_binary_acp_nvs_and_execution);
   return UNITY_END();
 }

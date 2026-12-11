@@ -24,8 +24,11 @@ import {
   isAnalogInputSegment,
   isDigitalInputSegment,
   MAX_RULE_CONDITIONS_PER_ACTION,
+  MAX_RULE_EVENT_WINDOW_SEC,
   normalizeAnalogInputInterpretation,
+  RULE_TRIGGER_DOUBLE_CLICK,
 } from "../../utils/analogInput";
+import { isDigitalSensorInput } from "../../utils/digitalInput";
 import {
   clampPwmResolution,
   getAnalogMaxDuty,
@@ -48,6 +51,7 @@ interface ActionConditionsEditorProps {
   conditionLogic?: ConditionLogic;
   segments: readonly Segment[];
   allowTimeRange?: boolean;
+  allowInputEvent?: boolean;
   allowFailureMessage?: boolean;
   maxConditions?: number;
   excludeSourcePin?: string;
@@ -96,6 +100,7 @@ export function ActionConditionsEditor({
   conditionLogic = "and",
   segments,
   allowTimeRange = true,
+  allowInputEvent = false,
   allowFailureMessage = true,
   maxConditions = 6,
   excludeSourcePin,
@@ -112,7 +117,9 @@ export function ActionConditionsEditor({
     : segments;
 
   const parameterOptions = MACRO_CONDITION_PARAMETER_META.filter(
-    (meta) => allowTimeRange || meta.id !== "time_range",
+    (meta) =>
+      (allowTimeRange || meta.id !== "time_range") &&
+      (allowInputEvent || meta.id !== "input_event"),
   );
 
   const canAddMore = conditions.length < maxConditions;
@@ -256,6 +263,7 @@ export function ActionConditionsEditor({
 
               switch (cond.parameter) {
                 case "digital_input":
+                case "input_event":
                   return isDigitalInputSegment(seg);
                 case "analog_input":
                   return isAnalogInputSegment(seg);
@@ -533,36 +541,115 @@ export function ActionConditionsEditor({
                     </div>
 
                     {(cond.parameter === "digital_input" ||
-                      cond.parameter === "digital_output") && (
+                      cond.parameter === "digital_output" ||
+                      cond.parameter === "input_event") && (
                       <div className="grid grid-cols-2 gap-1 rounded-lg border border-border-color bg-bg-primary p-0.5">
                         <button
                           type="button"
-                          aria-pressed={Boolean(cond.expectedState)}
+                          aria-pressed={cond.expectedState !== false}
                           onClick={() =>
                             handleUpdateCondition(idx, { ...cond, expectedState: true })
                           }
                           className={`min-h-10 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
-                            cond.expectedState
+                            cond.expectedState !== false
                               ? "bg-accent3 text-accent3-foreground"
                               : "text-text-secondary hover:text-text-primary"
                           }`}
                         >
-                          {cond.parameter === "digital_input" ? "فعال (HIGH)" : "روشن"}
+                          {cond.parameter === "digital_output" ? "روشن" : "فعال (HIGH)"}
                         </button>
                         <button
                           type="button"
-                          aria-pressed={!cond.expectedState}
+                          aria-pressed={cond.expectedState === false}
                           onClick={() =>
                             handleUpdateCondition(idx, { ...cond, expectedState: false })
                           }
                           className={`min-h-10 cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
-                            !cond.expectedState
+                            cond.expectedState === false
                               ? "bg-destructive text-destructive-foreground"
                               : "text-text-secondary hover:text-text-primary"
                           }`}
                         >
-                          {cond.parameter === "digital_input" ? "غیرفعال (LOW)" : "خاموش"}
+                          {cond.parameter === "digital_output" ? "خاموش" : "غیرفعال (LOW)"}
                         </button>
+                      </div>
+                    )}
+
+                    {cond.parameter === "input_event" && (
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <Label
+                            htmlFor={`${condId}-hold`}
+                            className="text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                          >
+                            الگوی رخداد روی قطعه مرجع
+                          </Label>
+                          <Select
+                            id={`${condId}-hold`}
+                            value={
+                              selectedSegment &&
+                              isDigitalSensorInput(
+                                selectedSegment.type,
+                                selectedSegment.digitalInputSource,
+                              )
+                                ? 0
+                                : (cond.eventHoldTime ?? 0)
+                            }
+                            onChange={(e) => {
+                              const parsed = Number.parseInt(e.target.value, 10);
+                              handleUpdateCondition(idx, {
+                                ...cond,
+                                eventHoldTime: Number.isFinite(parsed) ? parsed : 0,
+                              });
+                            }}
+                            className="min-h-10 bg-bg-primary text-[13px] sm:text-sm"
+                          >
+                            {selectedSegment &&
+                            isDigitalSensorInput(
+                              selectedSegment.type,
+                              selectedSegment.digitalInputSource,
+                            ) ? (
+                              <option value={0}>تغییر وضعیت (فوری)</option>
+                            ) : (
+                              <>
+                                <option value={0}>تک‌کلیک (لحظه‌ای)</option>
+                                <option value={RULE_TRIGGER_DOUBLE_CLICK}>
+                                  دابل‌کلیک (۲ بار سریع)
+                                </option>
+                                <option value={3}>نگه‌داشتن ۳ ثانیه</option>
+                                <option value={5}>نگه‌داشتن ۵ ثانیه</option>
+                                <option value={10}>نگه‌داشتن ۱۰ ثانیه</option>
+                              </>
+                            )}
+                          </Select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label
+                            htmlFor={`${condId}-window`}
+                            className="text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                          >
+                            در بازه زمانی قبل (۱ تا {MAX_RULE_EVENT_WINDOW_SEC} ثانیه)
+                          </Label>
+                          <Input
+                            id={`${condId}-window`}
+                            type="number"
+                            dir="ltr"
+                            min={1}
+                            max={MAX_RULE_EVENT_WINDOW_SEC}
+                            value={cond.windowSec ?? 5}
+                            onChange={(e) => {
+                              const parsed = Number.parseInt(e.target.value, 10);
+                              handleUpdateCondition(idx, {
+                                ...cond,
+                                windowSec: Number.isFinite(parsed)
+                                  ? Math.min(MAX_RULE_EVENT_WINDOW_SEC, Math.max(1, parsed))
+                                  : 1,
+                              });
+                            }}
+                            className="min-h-10 bg-bg-primary font-mono text-base tabular-nums sm:text-sm"
+                          />
+                        </div>
                       </div>
                     )}
 
@@ -838,6 +925,7 @@ export function RuleGuardConditionsEditor({
       conditionLogic={conditionLogic}
       segments={segments}
       allowTimeRange={true}
+      allowInputEvent={true}
       allowFailureMessage={false}
       maxConditions={MAX_RULE_CONDITIONS_PER_ACTION}
       excludeSourcePin={excludeSourcePin}

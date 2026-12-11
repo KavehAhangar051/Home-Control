@@ -115,6 +115,7 @@ bool PinManager::addSegment(const char* id, SegmentType type, int pin, int autoO
   }
   entry->stateStartTime = millis();
   entry->lastDebounceTime = millis();
+  entry->resetInputEvents();
 
   _registry.mapPin(pin, slot);
   entry->active = true;
@@ -290,6 +291,7 @@ bool PinManager::addVirtualSegment(const char* id, SegmentType type, int virtual
   entry->setRule(rule);
   entry->stateStartTime = millis();
   entry->lastDebounceTime = millis();
+  entry->resetInputEvents();
 
   _registry.mapPin(virtualPin, slot);
   entry->active = true;
@@ -411,6 +413,7 @@ bool PinManager::addModuleChannelSegment(const char* id, SegmentType type, int v
   entry->setRule(rule);
   entry->stateStartTime = millis();
   entry->lastDebounceTime = millis();
+  entry->resetInputEvents();
 
   _registry.mapPin(virtualPin, slot);
   entry->active = true;
@@ -535,6 +538,7 @@ bool PinManager::removeSegmentByIndex(int idx) {
   entry->clearRule();
   entry->stateStartTime = 0;
   entry->lastDebounceTime = 0;
+  entry->resetInputEvents();
 
   INFOF("[PinManager] Removed %ssegment '%s' (pin %d)", wasVirtual ? "virtual " : (wasModuleChannel ? "module " : ""),
         removedId, removedPin);

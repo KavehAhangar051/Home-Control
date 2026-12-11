@@ -8,7 +8,10 @@ import {
   clampAdcResolution,
   getAdcMaxValue,
   getAnalogInputDisplayRange,
+  isDigitalInputSegment,
+  MAX_RULE_EVENT_WINDOW_SEC,
   normalizeAnalogInputInterpretation,
+  RULE_TRIGGER_DOUBLE_CLICK,
 } from "@/features/iot/utils/analogInput";
 import { clampPwmResolution, getAnalogMaxDuty } from "@/features/iot/utils/analogOutput";
 
@@ -88,6 +91,32 @@ export function validateConditionEntry(
 
   if (!sourceSeg) {
     return `${labelPrefix}: سگمنت مرجع شرط (GPIO ${sourcePin}) در داشبورد وجود ندارد.`;
+  }
+
+  if (cond.parameter === "input_event") {
+    if (!isDigitalInputSegment(sourceSeg)) {
+      return `${labelPrefix}: قطعه مرجع شرط رخداد زمانی باید یک ورودی دیجیتال باشد.`;
+    }
+
+    const hold = cond.eventHoldTime ?? 0;
+
+    if (
+      hold !== RULE_TRIGGER_DOUBLE_CLICK &&
+      hold !== 0 &&
+      hold !== 3 &&
+      hold !== 5 &&
+      hold !== 10
+    ) {
+      return `${labelPrefix}: الگوی کلیک شرط رخداد زمانی معتبر نیست.`;
+    }
+
+    const windowSec = cond.windowSec ?? 0;
+
+    if (!Number.isInteger(windowSec) || windowSec < 1 || windowSec > MAX_RULE_EVENT_WINDOW_SEC) {
+      return `${labelPrefix}: بازه زمانی شرط باید عددی صحیح بین ۱ تا ${MAX_RULE_EVENT_WINDOW_SEC} ثانیه باشد.`;
+    }
+
+    return null;
   }
 
   if (cond.parameter === "analog_input") {

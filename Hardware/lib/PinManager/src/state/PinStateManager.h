@@ -374,6 +374,37 @@ public:
     if (entry) entry->analogRangeActiveMask = mask;
   }
 
+  HOT_PATH FORCE_INLINE void recordInputEvent(int pin, bool polarity, int8_t holdTime, uint32_t nowMs) {
+    PinEntry* entry = _registry.getEntryByPin(pin);
+    if (entry) entry->recordInputEvent(polarity, holdTime, nowMs);
+  }
+
+  HOT_PATH FORCE_INLINE bool hasInputEventWithin(int pin, bool polarity, int8_t holdTime, uint32_t windowSec,
+                                                 uint32_t nowMs) const {
+    const PinEntry* entry = _registry.getEntryByPinConst(pin);
+    return (entry && entry->active) ? entry->hasInputEventWithin(polarity, holdTime, windowSec, nowMs) : false;
+  }
+
+  HOT_PATH FORCE_INLINE void recordPassiveQuickInput(int pin, bool newState, unsigned long releaseDurationSec,
+                                                     uint32_t nowMs) {
+    PinEntry* entry = _registry.getEntryByPin(pin);
+    if (!entry) return;
+    const uint8_t polIdx = newState ? 1U : 0U;
+    const uint8_t prevPolBit = static_cast<uint8_t>(1U << (newState ? 0U : 1U));
+    const uint8_t curPolBit = static_cast<uint8_t>(1U << polIdx);
+    if (releaseDurationSec >= 2) {
+      entry->passiveQuickValidMask &= static_cast<uint8_t>(~prevPolBit);
+    }
+    if (releaseDurationSec < 2 && (entry->passiveQuickValidMask & curPolBit) != 0U &&
+        static_cast<uint32_t>(nowMs - entry->passiveLastQuickPressMs[polIdx]) <= DEFAULT_DOUBLE_CLICK_WINDOW_MS) {
+      entry->recordInputEvent(newState, RULE_TRIGGER_DOUBLE_CLICK, nowMs);
+      entry->passiveQuickValidMask &= static_cast<uint8_t>(~curPolBit);
+    } else {
+      entry->passiveLastQuickPressMs[polIdx] = nowMs;
+      entry->passiveQuickValidMask |= curPolBit;
+    }
+  }
+
 private:
   PinRegistry& _registry;
   HwModuleManager* _hwModuleManager;

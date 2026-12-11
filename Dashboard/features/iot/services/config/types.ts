@@ -5,6 +5,7 @@ import { GENERATED_AUX_CHIP_CODES } from "@/features/iot/services/mqtt/protocol.
 export type MacroConditionParameter =
   | "time_range"
   | "digital_input"
+  | "input_event"
   | "analog_input"
   | "digital_output"
   | "analog_output";
@@ -31,8 +32,12 @@ export interface RuleGuardCondition {
   timeMode?: "inside" | "outside";
   days?: number[];
   timeZone?: string;
-  /** Expected boolean state for `digital_input` / `digital_output`. */
+  /** Expected boolean state for `digital_input` / `digital_output` / `input_event`. */
   expectedState?: boolean;
+  /** Digital input trigger hold time (`-1` double-click, `0` single-click, `3|5|10` hold seconds) for `input_event`. */
+  eventHoldTime?: number;
+  /** Lookback window in seconds (`1..3600`) for `input_event`. */
+  windowSec?: number;
   /** Comparison operator for `analog_input` / `analog_output`. */
   operator?: MacroAnalogOutputOperator;
   /** Threshold unit (`"percent"` or `"raw"`) for analog numeric comparisons. */
@@ -60,8 +65,12 @@ export interface MacroActionCondition {
   timeZone?: string;
   /** Source segment GPIO pin for segment-based condition parameters. */
   sourcePin?: string;
-  /** Expected boolean state for `digital_input` / `digital_output`. */
+  /** Expected boolean state for `digital_input` / `digital_output` / `input_event`. */
   expectedState?: boolean;
+  /** Digital input trigger hold time (`-1` double-click, `0` single-click, `3|5|10` hold seconds) for `input_event`. */
+  eventHoldTime?: number;
+  /** Lookback window in seconds (`1..3600`) for `input_event`. */
+  windowSec?: number;
   /** Comparison operator for `analog_input` / `analog_output`. */
   operator?: MacroAnalogOutputOperator;
   /** Threshold unit (`"percent"` or `"raw"`) for analog numeric comparisons. */

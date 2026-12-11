@@ -17,6 +17,7 @@ import type { MacroSegmentSnapshot } from "./conditionValidation";
 export const VALID_PARAMETERS = new Set<MacroConditionParameter>([
   "time_range",
   "digital_input",
+  "input_event",
   "analog_input",
   "digital_output",
   "analog_output",
@@ -24,6 +25,7 @@ export const VALID_PARAMETERS = new Set<MacroConditionParameter>([
 
 const VALID_SEGMENT_PARAMETERS = new Set<string>([
   "digital_input",
+  "input_event",
   "analog_input",
   "digital_output",
   "analog_output",
@@ -147,6 +149,18 @@ export function createDefaultMacroCondition(
         ...base,
         sourcePin: firstInput?.pin.trim() ?? "",
         expectedState: true,
+      };
+    }
+
+    case "input_event": {
+      const firstInput = segments.find((s) => isDigitalInputSegment(s) && s.pin.trim().length > 0);
+
+      return {
+        ...base,
+        sourcePin: firstInput?.pin.trim() ?? "",
+        expectedState: true,
+        eventHoldTime: 0,
+        windowSec: 5,
       };
     }
 

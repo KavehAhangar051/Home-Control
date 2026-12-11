@@ -47,7 +47,10 @@ static constexpr uint16_t DEFAULT_DOUBLE_CLICK_WINDOW_MS = 400; // Max inter-cli
 static constexpr uint8_t MAX_ANALOG_RANGE_RULES = uniuno::binary_protocol::MAX_ANALOG_RANGE_RULES;
 static constexpr uint8_t MAX_RULE_ACTIONS_PER_SIDE = uniuno::binary_protocol::MAX_RULE_ACTIONS_PER_SIDE;
 static constexpr uint8_t MAX_ANALOG_RANGE_ACTIONS_PER_EDGE = uniuno::binary_protocol::MAX_ANALOG_RANGE_ACTIONS_PER_EDGE;
+static constexpr uint8_t MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS =
+    uniuno::binary_protocol::MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS;
 static constexpr uint8_t MAX_RULE_CONDITIONS_PER_ACTION = uniuno::binary_protocol::MAX_RULE_CONDITIONS_PER_ACTION;
+static constexpr uint16_t MAX_RULE_EVENT_WINDOW_SEC = uniuno::binary_protocol::MAX_RULE_EVENT_WINDOW_SEC;
 
 constexpr bool isLocalGpioPin(int pin) {
   return pin >= LOCAL_GPIO_MIN && pin <= LOCAL_GPIO_MAX;
@@ -291,8 +294,32 @@ enum RuleConditionOp : uint8_t {
   COND_VAL_EQ = 6,      // Analog value == value
   COND_VAL_BETWEEN = 7, // min <= analog value <= max
   COND_VAL_OUTSIDE = 8, // analog value < min || analog value > max
-  COND_OP_MAX = 8
+  COND_INPUT_EVENT_WITHIN = 9, // digital input event (polarity + hold) occurred within maxValue seconds
+  COND_OP_MAX = 9
 };
+
+inline int8_t decodeRuleEventHoldTime(uint16_t encodedValue) {
+  const uint8_t slot = static_cast<uint8_t>((encodedValue >> 1) & 0x07U);
+  switch (slot) {
+  case 0:
+    return 0;
+  case 1:
+    return RULE_TRIGGER_DOUBLE_CLICK;
+  case 2:
+    return 3;
+  case 3:
+    return 5;
+  case 4:
+    return 10;
+  default:
+    return 0;
+  }
+}
+
+inline bool isValidRuleEventEncodedValue(uint16_t encodedValue) {
+  const uint8_t slot = static_cast<uint8_t>((encodedValue >> 1) & 0x07U);
+  return (encodedValue & ~0x0FU) == 0U && slot <= 4U;
+}
 
 struct RuleCondition {
   uint16_t value;
@@ -311,8 +338,14 @@ struct RuleCondition {
 };
 
 inline bool isValidRuleCondition(const RuleCondition& cond) {
-  return isValidManagedPin(cond.sourcePin) && cond.op <= COND_OP_MAX && cond.value <= MAX_ANALOG_OUTPUT_VALUE &&
-         cond.maxValue <= MAX_ANALOG_OUTPUT_VALUE;
+  if (!isValidManagedPin(cond.sourcePin) || cond.op > COND_OP_MAX) {
+    return false;
+  }
+  if (cond.op == COND_INPUT_EVENT_WITHIN) {
+    return isValidRuleEventEncodedValue(cond.value) && cond.maxValue >= 1 &&
+           cond.maxValue <= MAX_RULE_EVENT_WINDOW_SEC;
+  }
+  return cond.value <= MAX_ANALOG_OUTPUT_VALUE && cond.maxValue <= MAX_ANALOG_OUTPUT_VALUE;
 }
 
 struct RuleAction {
@@ -398,18 +431,36 @@ struct AnalogRangeAction {
   AnalogRangeAction() { reset(); }
 };
 
+struct AnalogRangeProportionalAction {
+  uint16_t outMin;
+  uint16_t outMax;
+  int8_t targetPin;
+  RuleAnalogStepUnit unit; // RULE_ANALOG_STEP_PERCENT (0..100) or RULE_ANALOG_STEP_RAW (0..4095)
+
+  void reset() {
+    outMin = 0;
+    outMax = 100;
+    targetPin = -1;
+    unit = RULE_ANALOG_STEP_PERCENT;
+  }
+
+  AnalogRangeProportionalAction() { reset(); }
+};
+
 struct AnalogRangeRule {
   uint16_t minValue;
   uint16_t maxValue;
   uint16_t hysteresis;
   uint8_t enterActionCount;
   uint8_t exitActionCount;
+  uint8_t proportionalActionCount;
   uint8_t conditionCount;
   uint8_t conditionLogic;
   bool enabled : 1;
   RuleCondition conditions[MAX_RULE_CONDITIONS_PER_ACTION];
   AnalogRangeAction onEnterActions[MAX_ANALOG_RANGE_ACTIONS_PER_EDGE];
   AnalogRangeAction onExitActions[MAX_ANALOG_RANGE_ACTIONS_PER_EDGE];
+  AnalogRangeProportionalAction proportionalActions[MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS];
 
   void reset() {
     minValue = 0;
@@ -417,6 +468,7 @@ struct AnalogRangeRule {
     hysteresis = 0;
     enterActionCount = 0;
     exitActionCount = 0;
+    proportionalActionCount = 0;
     conditionCount = 0;
     conditionLogic = COND_LOGIC_AND;
     enabled = false;
@@ -426,6 +478,9 @@ struct AnalogRangeRule {
     for (uint8_t i = 0; i < MAX_ANALOG_RANGE_ACTIONS_PER_EDGE; ++i) {
       onEnterActions[i].reset();
       onExitActions[i].reset();
+    }
+    for (uint8_t i = 0; i < MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS; ++i) {
+      proportionalActions[i].reset();
     }
   }
 
@@ -468,6 +523,17 @@ struct RuleConfig {
   }
 
   bool hasAnyRule() const { return active || highActionCount > 0 || lowActionCount > 0 || analogRangeCount > 0; }
+
+  bool hasProportionalActions() const {
+    const uint8_t count =
+        (analogRangeCount <= MAX_ANALOG_RANGE_RULES) ? analogRangeCount : MAX_ANALOG_RANGE_RULES;
+    for (uint8_t i = 0; i < count; ++i) {
+      if (analogRanges[i].enabled && analogRanges[i].proportionalActionCount > 0) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   RuleConfig() { reset(); }
 };

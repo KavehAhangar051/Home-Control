@@ -235,6 +235,20 @@ public:
     _stateManager.setAnalogRangeMaskByPin(pin, mask);
   }
 
+  HOT_PATH FORCE_INLINE void recordInputEvent(int pin, bool polarity, int8_t holdTime, uint32_t nowMs) {
+    _stateManager.recordInputEvent(pin, polarity, holdTime, nowMs);
+  }
+
+  HOT_PATH FORCE_INLINE bool hasInputEventWithin(int pin, bool polarity, int8_t holdTime, uint32_t windowSec,
+                                                 uint32_t nowMs) const {
+    return _stateManager.hasInputEventWithin(pin, polarity, holdTime, windowSec, nowMs);
+  }
+
+  HOT_PATH FORCE_INLINE void recordPassiveQuickInput(int pin, bool newState, unsigned long releaseDurationSec,
+                                                     uint32_t nowMs) {
+    _stateManager.recordPassiveQuickInput(pin, newState, releaseDurationSec, nowMs);
+  }
+
   // --- Timer Delegation ---
   HOT_PATH FORCE_INLINE int getAutoOffDelayByPin(int pin) const { return _timerManager.getAutoOffDelayByPin(pin); }
 

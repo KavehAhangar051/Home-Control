@@ -110,6 +110,14 @@ export interface AnalogRangeAction {
   delay?: number;
 }
 
+export interface AnalogRangeProportionalAction {
+  id?: string;
+  targetPin: string;
+  outMin: number;
+  outMax: number;
+  unit?: "percent" | "raw";
+}
+
 /** One ADC range with independent ordered actions for both transition edges. */
 export interface AnalogRangeRule {
   minValue: number;
@@ -118,6 +126,7 @@ export interface AnalogRangeRule {
   gaugeTone?: "accent" | "success" | "warning" | "danger" | "neutral";
   onEnterActions?: AnalogRangeAction[];
   onExitActions?: AnalogRangeAction[];
+  proportionalActions?: AnalogRangeProportionalAction[];
   enabled?: boolean;
   conditions?: RuleGuardCondition[];
   conditionLogic?: ConditionLogic;

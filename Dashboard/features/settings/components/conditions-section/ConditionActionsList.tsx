@@ -54,6 +54,16 @@ export function ConditionActionsList({
   const hasSingleClick = actions.some((action) => action.reqHold === 0);
   const hasDoubleClick = actions.some((action) => action.reqHold === RULE_TRIGGER_DOUBLE_CLICK);
   const hasClickCoexistence = !isDigitalSensor && hasSingleClick && hasDoubleClick;
+  const hasMixedConditionalTrigger = actions.some((candidate) => {
+    const hasCond = (candidate.conditions?.some((c) => c.enabled !== false) ?? false);
+    if (!hasCond) return false;
+    return actions.some(
+      (other) =>
+        other !== candidate &&
+        other.reqHold === candidate.reqHold &&
+        !(other.conditions?.some((c) => c.enabled !== false) ?? false),
+    );
+  });
   const canAddMore = actions.length < MAX_RULE_ACTIONS_PER_SIDE;
 
   const addAction = (preferredHold?: number) => {
@@ -190,6 +200,18 @@ export function ConditionActionsList({
           <p className="leading-relaxed">
             هنگام ترکیب تک‌کلیک و دابل‌کلیک روی یک کلید، اجرای تک‌کلیک با تأخیر ۴۰۰ میلی‌ثانیه برای
             تشخیص کلیک دوم انجام می‌شود.
+          </p>
+        </div>
+      )}
+      {hasMixedConditionalTrigger && (
+        <div
+          role="note"
+          className="mb-2 flex items-start gap-1.5 rounded-lg border border-accent3/35 bg-accent3/10 px-2 py-1.5 text-[10px] leading-relaxed text-text-secondary"
+        >
+          <Info aria-hidden="true" className="mt-0.5 size-3 shrink-0 text-accent3" />
+          <p className="leading-relaxed">
+            برای هر الگو، عملیات بدون شرط ابتدا اجرا می‌شوند و سپس عملیات‌های شرط‌دار در صورت
+            برقراری شرط اجرا می‌گردند.
           </p>
         </div>
       )}

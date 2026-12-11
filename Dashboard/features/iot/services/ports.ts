@@ -28,12 +28,21 @@ export interface AnalogRangeAction {
   delay?: number;
 }
 
+export interface AnalogRangeProportionalAction {
+  id?: string;
+  targetPin: string | number;
+  outMin: number;
+  outMax: number;
+  unit?: "percent" | "raw";
+}
+
 export interface AnalogRangeRule {
   minValue: number;
   maxValue: number;
   hysteresis?: number;
   onEnterActions?: AnalogRangeAction[];
   onExitActions?: AnalogRangeAction[];
+  proportionalActions?: AnalogRangeProportionalAction[];
   enabled?: boolean;
   conditions?: RuleGuardCondition[];
   conditionLogic?: ConditionLogic;
