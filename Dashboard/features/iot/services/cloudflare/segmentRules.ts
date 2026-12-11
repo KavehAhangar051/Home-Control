@@ -49,7 +49,11 @@ type RawAnalogRangeAction = Omit<AnalogRangeAction, "targetPin"> & {
   targetPin: string | number;
 };
 
-type RawAnalogRangeInput = Omit<AnalogRangeRule, "targetPin" | "triggerMode" | "actionType"> & {
+type RawAnalogRangeProportionalAction = Omit<AnalogRangeProportionalAction, "targetPin"> & {
+  targetPin: string | number;
+};
+
+type RawAnalogRangeInput = Omit<AnalogRangeRule, "targetPin" | "triggerMode" | "actionType" | "proportionalActions"> & {
   targetPin?: string | number;
   triggerMode?: AnalogRangeTriggerMode | "enter" | "exit" | number;
   actionType?: RuleActionType | number;
@@ -59,6 +63,7 @@ type RawAnalogRangeInput = Omit<AnalogRangeRule, "targetPin" | "triggerMode" | "
   aval?: number;
   onEnterActions?: RawAnalogRangeAction[];
   onExitActions?: RawAnalogRangeAction[];
+  proportionalActions?: RawAnalogRangeProportionalAction[];
 };
 
 type RawRuleActionInput = RuleAction & {
@@ -214,7 +219,7 @@ function normalizeAnalogRangeAction(action: RawAnalogRangeAction): AnalogRangeAc
 }
 
 function normalizeAnalogRangeProportionalAction(
-  prop: AnalogRangeProportionalAction,
+  prop: RawAnalogRangeProportionalAction,
 ): AnalogRangeProportionalAction {
   const unit = prop.unit === "raw" ? "raw" : "percent";
   const maxBound = unit === "raw" ? MAX_ANALOG_OUTPUT_VALUE : 100;

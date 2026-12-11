@@ -1,3 +1,10 @@
+## Dashboard 1.42.0 — Temporal Input-Event Condition & Analog Proportional Mapping
+
+- Adds the temporal digital input-event guard condition (`input_event` / `COND_INPUT_EVENT_WITHIN`, `op=9`) so conditional actions can check whether another digital input experienced a target trigger (single-click, double-click, hold 3/5/10s, or state change) within the last `1..3600` seconds.
+- Guarantees deterministic execution order when unconditional and conditional actions share a digital trigger: unconditional actions (`conditionCount == 0`) execute first, followed by every conditional action whose guard passes.
+- Adds analog range proportional output mapping (`proportionalActions`, ACP `RP` / binary `0x14` `ANALOG_RANGE_FLAG_HAS_PROPORTIONAL`) to linearly map an analog input range `[minValue..maxValue]` to one or more analog/PWM output targets `[outMin..outMax]` (percent or raw, normal or inverted).
+- Updates synchronized `protocol/`, `Hardware/` firmware/NVS/unit-tests, and `Database/` rule serialization/validation alongside the Dashboard UI.
+
 ## Dashboard 1.41.21 — AssemblyScript sensor-statistics accelerator
 
 - Adds an AssemblyScript WebAssembly kernel for sensor-history count, min/max, average and latest-value statistics in the analytics worker.
