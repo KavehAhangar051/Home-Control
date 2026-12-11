@@ -1,11 +1,7 @@
 "use client";
 
 import React from "react";
-import {
-  clampCanvasZoom,
-  getCanvasGridStyle,
-  getCanvasGridTransform,
-} from "./canvasGeometry";
+import { clampCanvasZoom, getCanvasGridStyle, getCanvasGridTransform } from "./canvasGeometry";
 import type { CanvasViewport } from "./canvasTypes";
 import {
   applyViewportToDom,
