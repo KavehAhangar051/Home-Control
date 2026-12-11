@@ -1,9 +1,6 @@
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { isJsonNumber, isJsonString } from "@/lib/json";
-import type {
-  AnalogRangeProportionalAction,
-  AnalogRangeRule,
-} from "../ports";
+import type { AnalogRangeProportionalAction, AnalogRangeRule } from "../ports";
 import type {
   ConditionLogic,
   MacroAnalogOutputOperator,
