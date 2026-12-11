@@ -306,7 +306,7 @@ case "$CMD" in
   lint)
     shift || true
     if [ "$#" -gt 0 ]; then
-      exec "$CPPCHECK_PKG_BIN" --enable=warning,performance,portability --std=c++14 --inline-suppr --suppress=missingIncludeSystem "$@"
+      exec "$CPPCHECK_PKG_BIN" --enable=warning,performance,portability --std=c++17 --inline-suppr --suppress=missingIncludeSystem "$@"
     fi
     exec "$PIO_BIN" check -e native --skip-packages
     ;;
