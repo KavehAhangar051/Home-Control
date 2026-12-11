@@ -15,12 +15,15 @@ import {
   getAdcMaxValue,
   getMaxAnalogHysteresis,
   isAnalogInputType,
+  isHoldRepeatTrigger,
   isReadOnlyInputSegment,
   MAX_ANALOG_RANGE_RULES,
   MAX_ANALOG_RANGE_ACTIONS_PER_EDGE,
   MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS,
+  MAX_HOLD_REPEAT_INTERVAL_MS,
   MAX_RULE_ACTIONS_PER_SIDE,
   MAX_RULE_CONDITIONS_PER_ACTION,
+  MIN_HOLD_REPEAT_INTERVAL_MS,
   normalizeAnalogInputConfig,
   normalizeAnalogInputInterpretation,
   RULE_TRIGGER_DOUBLE_CLICK,
@@ -693,15 +696,22 @@ export function validateRuleActionList(
 
     if (!validation.isValid) return validation.message;
 
+    const isRepeat = isHoldRepeatTrigger(action.reqHold);
+
     if (
       action.reqHold !== undefined &&
       action.reqHold !== RULE_TRIGGER_DOUBLE_CLICK &&
       action.reqHold !== 0 &&
       action.reqHold !== 3 &&
       action.reqHold !== 5 &&
-      action.reqHold !== 10
+      action.reqHold !== 10 &&
+      !isRepeat
     ) {
-      return "شرط فعال‌سازی باید دابل کلیک یا نگه‌داشتن ۰، ۳، ۵ یا ۱۰ ثانیه باشد.";
+      return `شرط فعال‌سازی باید دابل کلیک، نگه‌داشتن ۰، ۳، ۵ یا ۱۰ ثانیه یا تکرار پیوسته (${MIN_HOLD_REPEAT_INTERVAL_MS} تا ${MAX_HOLD_REPEAT_INTERVAL_MS} میلی‌ثانیه) باشد.`;
+    }
+
+    if (isRepeat && actionType !== 0) {
+      return `عملیات ${i + 1}: در حالت تکرار پیوسته حین نگه‌داشتن فقط زمان‌بندی فوری مجاز است.`;
     }
 
     if (

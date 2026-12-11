@@ -3,6 +3,8 @@ import { Info } from "@/components/ui/hugeicons-groups/controls";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore } from "@/features/iot";
 import {
+  DEFAULT_HOLD_REPEAT_INTERVAL_MS,
+  isHoldRepeatTrigger,
   isReadOnlyInputSegment,
   MAX_RULE_ACTIONS_PER_SIDE,
   RULE_TRIGGER_DOUBLE_CLICK,
@@ -16,6 +18,7 @@ const TRIGGER_QUICK_ADD_OPTIONS: ReadonlyArray<{ hold: number; label: string }> 
   { hold: 3, label: "۳ ثانیه" },
   { hold: 5, label: "۵ ثانیه" },
   { hold: 10, label: "۱۰ ثانیه" },
+  { hold: -DEFAULT_HOLD_REPEAT_INTERVAL_MS, label: "تکرار پیوسته" },
 ];
 
 interface Props {
@@ -165,7 +168,9 @@ export function ConditionActionsList({
       <div className="mb-2 flex flex-wrap items-center gap-1">
         <span className="text-[10px] font-medium text-text-muted">افزودن سریع:</span>
         {quickAddOptions.map((opt) => {
-          const count = actions.filter((a) => a.reqHold === opt.hold).length;
+          const count = isHoldRepeatTrigger(opt.hold)
+            ? actions.filter((a) => isHoldRepeatTrigger(a.reqHold)).length
+            : actions.filter((a) => a.reqHold === opt.hold).length;
 
           return (
             <button

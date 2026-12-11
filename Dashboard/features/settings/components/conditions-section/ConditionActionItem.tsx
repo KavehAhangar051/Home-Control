@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
@@ -6,7 +6,14 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { ConditionLogic, MacroHttpRequestConfig, RuleGuardCondition } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
-import { isReadOnlyInputSegment } from "@/features/iot";
+import {
+  DEFAULT_HOLD_REPEAT_INTERVAL_MS,
+  getHoldRepeatIntervalMs,
+  isHoldRepeatTrigger,
+  isReadOnlyInputSegment,
+  MAX_HOLD_REPEAT_INTERVAL_MS,
+  MIN_HOLD_REPEAT_INTERVAL_MS,
+} from "@/features/iot";
 import {
   clampAnalogValue,
   clampPwmResolution,
@@ -77,6 +84,13 @@ export function ConditionActionItem({
   const normalizedInputPin = inputPin.trim();
   const normalizedPin = action.targetPin.trim();
   const isHttpAction = action.actionKind === "http";
+  const isRepeatHold = !digitalSensor && isHoldRepeatTrigger(action.reqHold);
+  const repeatIntervalMs = getHoldRepeatIntervalMs(action.reqHold);
+  const [repeatDraft, setRepeatDraft] = useState<string>(String(repeatIntervalMs));
+
+  useEffect(() => {
+    setRepeatDraft(String(repeatIntervalMs));
+  }, [repeatIntervalMs]);
 
   const needsWorker =
     isHttpAction ||
@@ -233,10 +247,18 @@ export function ConditionActionItem({
             id={holdId}
             disabled={needsWorker}
             aria-label={digitalSensor ? "الگوی تحریک سنسور" : "الگوی فشردن کلید"}
-            value={digitalSensor ? 0 : action.reqHold}
+            value={digitalSensor ? 0 : isRepeatHold ? "repeat" : action.reqHold}
             onChange={(e) => {
+              if (e.target.value === "repeat") {
+                onUpdate({
+                  reqHold: isRepeatHold ? action.reqHold : -DEFAULT_HOLD_REPEAT_INTERVAL_MS,
+                  actionType: 0,
+                  delay: 0,
+                });
+                return;
+              }
               const val = Number.parseInt(e.target.value, 10);
-              onUpdate({ reqHold: val });
+              onUpdate({ reqHold: Number.isFinite(val) ? val : 0 });
             }}
             className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-[13px] sm:h-10 sm:text-sm"
           >
@@ -249,9 +271,57 @@ export function ConditionActionItem({
                 <option value={3}>نگه‌داشتن به‌مدت ۳ ثانیه</option>
                 <option value={5}>نگه‌داشتن به‌مدت ۵ ثانیه</option>
                 <option value={10}>نگه‌داشتن به‌مدت ۱۰ ثانیه</option>
+                <option value="repeat">تکرار پیوسته حین نگه‌داشتن (میلی‌ثانیه)</option>
               </>
             )}
           </Select>
+          {isRepeatHold && (
+            <div className="mt-2 space-y-1">
+              <Label
+                htmlFor={`${baseId}-repeat-ms`}
+                className="block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+              >
+                بازه تکرار حین نگه‌داشتن (میلی‌ثانیه)
+              </Label>
+              <Input
+                id={`${baseId}-repeat-ms`}
+                type="number"
+                dir="ltr"
+                min={MIN_HOLD_REPEAT_INTERVAL_MS}
+                max={MAX_HOLD_REPEAT_INTERVAL_MS}
+                step={50}
+                value={repeatDraft}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setRepeatDraft(raw);
+                  const parsed = Number.parseInt(raw, 10);
+                  if (
+                    Number.isFinite(parsed) &&
+                    parsed >= MIN_HOLD_REPEAT_INTERVAL_MS &&
+                    parsed <= MAX_HOLD_REPEAT_INTERVAL_MS
+                  ) {
+                    onUpdate({ reqHold: -parsed, actionType: 0, delay: 0 });
+                  }
+                }}
+                onBlur={() => {
+                  const parsed = Number.parseInt(repeatDraft, 10);
+                  const clamped = Number.isFinite(parsed)
+                    ? Math.min(
+                        MAX_HOLD_REPEAT_INTERVAL_MS,
+                        Math.max(MIN_HOLD_REPEAT_INTERVAL_MS, parsed),
+                      )
+                    : DEFAULT_HOLD_REPEAT_INTERVAL_MS;
+                  setRepeatDraft(String(clamped));
+                  onUpdate({ reqHold: -clamped, actionType: 0, delay: 0 });
+                }}
+                className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-left font-mono text-base tabular-nums sm:h-10 sm:text-sm"
+              />
+              <p className="text-[10px] leading-relaxed text-text-muted">
+                تا زمانی که کلید نگه داشته شود، هر {repeatIntervalMs} میلی‌ثانیه یک‌بار بدون تداخل با
+                نگه‌داشتن‌های ۳/۵/۱۰ ثانیه اجرا می‌شود.
+              </p>
+            </div>
+          )}
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:gap-2.5" hidden={isHttpAction}>
           <div className="min-w-0 flex-1">
@@ -397,7 +467,7 @@ export function ConditionActionItem({
           />
         )}
 
-        <div hidden={needsWorker}>
+        <div hidden={needsWorker || isRepeatHold}>
           <Label
             htmlFor={typeId}
             className="mb-1 block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
@@ -422,7 +492,7 @@ export function ConditionActionItem({
             <option value={2}>اجرا برای مدت مشخص</option>
           </Select>
         </div>
-        {!needsWorker && (action.actionType || 0) > 0 && (
+        {!needsWorker && !isRepeatHold && (action.actionType || 0) > 0 && (
           <div>
             <Label
               htmlFor={delayId}

@@ -55,6 +55,28 @@ export const MAX_RULE_CONDITIONS_PER_ACTION =
 export const MAX_RULE_EVENT_WINDOW_SEC =
   GENERATED_PROTOCOL_BOUNDS.MAX_RULE_EVENT_WINDOW_SEC;
 
+export const MIN_HOLD_REPEAT_INTERVAL_MS =
+  GENERATED_PROTOCOL_BOUNDS.MIN_HOLD_REPEAT_INTERVAL_MS;
+
+export const MAX_HOLD_REPEAT_INTERVAL_MS =
+  GENERATED_PROTOCOL_BOUNDS.MAX_HOLD_REPEAT_INTERVAL_MS;
+
+export const DEFAULT_HOLD_REPEAT_INTERVAL_MS =
+  GENERATED_PROTOCOL_BOUNDS.DEFAULT_HOLD_REPEAT_INTERVAL_MS;
+
+export function isHoldRepeatTrigger(holdTime?: number | null): boolean {
+  return (
+    typeof holdTime === "number" &&
+    Number.isInteger(holdTime) &&
+    holdTime <= -MIN_HOLD_REPEAT_INTERVAL_MS &&
+    holdTime >= -MAX_HOLD_REPEAT_INTERVAL_MS
+  );
+}
+
+export function getHoldRepeatIntervalMs(holdTime?: number | null): number {
+  return isHoldRepeatTrigger(holdTime) ? Math.abs(holdTime!) : DEFAULT_HOLD_REPEAT_INTERVAL_MS;
+}
+
 const DEFAULT_ANALOG_HYSTERESIS_12BIT = 30;
 const DEFAULT_ANALOG_HYSTERESIS_8BIT = 5;
 

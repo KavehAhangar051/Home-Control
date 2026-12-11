@@ -1,3 +1,9 @@
+## Dashboard 1.43.0 — Periodic Hold-Repeat Trigger & Max-Hold Immediate Firing
+
+- Adds periodic hold-repeat triggers for digital inputs (`reqHold <= -100` encoding `-intervalMs`, `100..30000` ms) so actions such as PWM brightness stepping execute repeatedly at the configured interval while holding a button without interfering with discrete `3s`/`5s`/`10s` hold triggers.
+- Updates firmware discrete hold scheduling (`RuleEngine::handleInput`) to arm the timer for the largest configured hold duration on that polarity (`3s`, `5s`, or `10s`) and execute it immediately when elapsed instead of waiting for button release.
+- Keeps protocol bounds (`MIN_HOLD_REPEAT_INTERVAL_MS`, `MAX_HOLD_REPEAT_INTERVAL_MS`, `DEFAULT_HOLD_REPEAT_INTERVAL_MS`) synchronized across `protocol/`, `Hardware/`, `Database/`, and `Dashboard/`.
+
 ## Dashboard 1.42.0 — Temporal Input-Event Condition & Analog Proportional Mapping
 
 - Adds the temporal digital input-event guard condition (`input_event` / `COND_INPUT_EVENT_WITHIN`, `op=9`) so conditional actions can check whether another digital input experienced a target trigger (single-click, double-click, hold 3/5/10s, or state change) within the last `1..3600` seconds.

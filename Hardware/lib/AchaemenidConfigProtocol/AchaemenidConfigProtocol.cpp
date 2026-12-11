@@ -1050,7 +1050,7 @@ static bool readDigitalRuleAction(const uint8_t* payload, size_t len, size_t& of
   if (withAnalogTarget && !validTargetValue) return false;
 
   action.targetPin = static_cast<int8_t>(targetPin);
-  action.requiredHoldTime = static_cast<int8_t>(holdTime);
+  action.requiredHoldTime = static_cast<int16_t>(holdTime);
   action.targetValue = targetValue;
   action.actionState = (analogMode == RULE_ANALOG_MODE_SET && targetValue >= 0) ? targetValue > 0 : actionState;
   action.actionType = static_cast<RuleActionType>(actionType);

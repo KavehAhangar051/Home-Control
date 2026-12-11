@@ -14,6 +14,165 @@ void RuleEngine::executeAction(const RuleAction& act, int sourcePin) {
   uniuno::rules::ActionExecutor::execute(act, sourcePin, _ctx);
 }
 
+void RuleEngine::cancelActiveHoldTimers(int sourcePin) {
+  if (_ctx.pinManager == nullptr) return;
+  if (_ctx.appTimer != nullptr) {
+    uniuno::TimerHandle existingHoldTimer = _ctx.pinManager->getHoldTimerIdByPin(sourcePin);
+    if (existingHoldTimer.isActive()) {
+      existingHoldTimer.cancel();
+      _ctx.pinManager->setHoldTimerIdByPin(sourcePin, uniuno::TimerHandle());
+    }
+  }
+  _ctx.pinManager->cancelHoldRepeatByPin(sourcePin);
+}
+
+void RuleEngine::armHoldRepeatScheduler(int sourcePin, bool polarity, const RuleAction* startActions, int startCount) {
+  if (_ctx.pinManager == nullptr || _ctx.appTimer == nullptr || startActions == nullptr || startCount <= 0) {
+    return;
+  }
+
+  PinInputState* inputState = _ctx.pinManager->ensureInputStateByPin(sourcePin);
+  if (inputState == nullptr) return;
+  inputState->cancelHoldRepeat();
+
+  const int safeCount = (startCount <= MAX_RULE_ACTIONS_PER_SIDE) ? startCount : MAX_RULE_ACTIONS_PER_SIDE;
+  const uint32_t nowMs = static_cast<uint32_t>(millis());
+  uint32_t minDelayMs = 0xFFFFFFFFUL;
+  uint16_t activeMask = 0;
+
+  for (int i = 0; i < safeCount; ++i) {
+    if (startActions[i].workerOnly || !isHoldRepeatTrigger(startActions[i].requiredHoldTime)) {
+      continue;
+    }
+    const uint16_t intervalMs = getHoldRepeatIntervalMs(startActions[i].requiredHoldTime);
+    if (intervalMs == 0U) continue;
+    activeMask |= static_cast<uint16_t>(1U << i);
+    inputState->holdRepeatNextDueMs[i] = nowMs + intervalMs;
+    if (intervalMs < minDelayMs) {
+      minDelayMs = intervalMs;
+    }
+  }
+
+  if (activeMask == 0U) return;
+
+  inputState->holdRepeatActiveMask = activeMask;
+  inputState->holdRepeatPolarity = polarity;
+  inputState->holdRepeatActive = true;
+  uniuno::TimerHandle repeatTid = _ctx.appTimer->setTimeout(
+      [this, sourcePin, polarity]() { handleHoldRepeatTick(sourcePin, polarity); }, minDelayMs);
+  inputState->holdRepeatTimer = repeatTid;
+}
+
+void RuleEngine::handleHoldRepeatTick(int sourcePin, bool expectedPolarity) {
+  if (_ctx.pinManager == nullptr || _ctx.appTimer == nullptr || !_ctx.pinManager->hasPin(sourcePin)) {
+    return;
+  }
+
+  PinInputState* inputState = _ctx.pinManager->getInputStateByPin(sourcePin);
+  if (inputState == nullptr || !inputState->holdRepeatActive || inputState->holdRepeatPolarity != expectedPolarity) {
+    return;
+  }
+  inputState->holdRepeatTimer = uniuno::TimerHandle();
+
+  // Holding long enough to fire a periodic tick invalidates any click / double-click sequence.
+  _ctx.pinManager->setClickCountByPin(sourcePin, 0);
+  uniuno::TimerHandle existingDcTimer = _ctx.pinManager->getDoubleClickTimerIdByPin(sourcePin);
+  if (existingDcTimer.isActive()) {
+    existingDcTimer.cancel();
+    _ctx.pinManager->setDoubleClickTimerIdByPin(sourcePin, uniuno::TimerHandle());
+  }
+
+  const RuleConfig* liveRule = _ctx.pinManager->getRuleByPinPtr(sourcePin);
+  if (liveRule == nullptr || !liveRule->active) {
+    inputState->cancelHoldRepeat();
+    return;
+  }
+
+  const RuleAction* liveActs = expectedPolarity ? liveRule->highActions : liveRule->lowActions;
+  const int liveCount = expectedPolarity ? liveRule->highActionCount : liveRule->lowActionCount;
+  const int safeCount = (liveCount <= 0) ? 0 : ((liveCount <= MAX_RULE_ACTIONS_PER_SIDE) ? liveCount
+                                                                                       : MAX_RULE_ACTIONS_PER_SIDE);
+  if (safeCount == 0) {
+    inputState->cancelHoldRepeat();
+    return;
+  }
+
+  const uint32_t nowMs = static_cast<uint32_t>(millis());
+  uint16_t dueMask = 0;
+
+  for (int i = 0; i < safeCount; ++i) {
+    const uint16_t bit = static_cast<uint16_t>(1U << i);
+    if ((inputState->holdRepeatActiveMask & bit) == 0U || liveActs[i].workerOnly ||
+        !isHoldRepeatTrigger(liveActs[i].requiredHoldTime)) {
+      continue;
+    }
+    const uint16_t intervalMs = getHoldRepeatIntervalMs(liveActs[i].requiredHoldTime);
+    if (intervalMs == 0U) continue;
+    if (static_cast<int32_t>(nowMs - inputState->holdRepeatNextDueMs[i]) >= 0) {
+      dueMask |= bit;
+      while (static_cast<int32_t>(nowMs - inputState->holdRepeatNextDueMs[i]) >= 0) {
+        inputState->holdRepeatNextDueMs[i] += intervalMs;
+      }
+    }
+  }
+
+  if (dueMask != 0U) {
+    // Preserve unconditional-first invariant and single pre-action snapshot for conditional guards.
+    for (int i = 0; i < safeCount; ++i) {
+      if ((dueMask & static_cast<uint16_t>(1U << i)) != 0U && liveActs[i].conditionCount == 0) {
+        uniuno::rules::ActionExecutor::executeUnchecked(liveActs[i], sourcePin, _ctx);
+      }
+    }
+
+    uint16_t condPassMask = 0;
+    for (int i = 0; i < safeCount; ++i) {
+      const uint16_t bit = static_cast<uint16_t>(1U << i);
+      if ((dueMask & bit) != 0U && liveActs[i].conditionCount > 0 &&
+          uniuno::rules::ConditionEvaluator::evaluateAll(liveActs[i].conditions, liveActs[i].conditionCount,
+                                                         liveActs[i].conditionLogic, _ctx.pinManager)) {
+        condPassMask |= bit;
+      }
+    }
+
+    for (int i = 0; i < safeCount; ++i) {
+      if ((condPassMask & static_cast<uint16_t>(1U << i)) != 0U) {
+        uniuno::rules::ActionExecutor::executeUnchecked(liveActs[i], sourcePin, _ctx);
+      }
+    }
+  }
+
+  inputState = _ctx.pinManager->getInputStateByPin(sourcePin);
+  if (inputState == nullptr || !inputState->holdRepeatActive || inputState->holdRepeatPolarity != expectedPolarity) {
+    return;
+  }
+
+  uint32_t minRemainingMs = 0xFFFFFFFFUL;
+  uint16_t stillActiveMask = 0;
+  for (int i = 0; i < safeCount; ++i) {
+    const uint16_t bit = static_cast<uint16_t>(1U << i);
+    if ((inputState->holdRepeatActiveMask & bit) == 0U || liveActs[i].workerOnly ||
+        !isHoldRepeatTrigger(liveActs[i].requiredHoldTime)) {
+      continue;
+    }
+    stillActiveMask |= bit;
+    int32_t remaining = static_cast<int32_t>(inputState->holdRepeatNextDueMs[i] - nowMs);
+    if (remaining < 1) remaining = 1;
+    if (static_cast<uint32_t>(remaining) < minRemainingMs) {
+      minRemainingMs = static_cast<uint32_t>(remaining);
+    }
+  }
+
+  if (stillActiveMask == 0U) {
+    inputState->cancelHoldRepeat();
+    return;
+  }
+
+  inputState->holdRepeatActiveMask = stillActiveMask;
+  uniuno::TimerHandle repeatTid = _ctx.appTimer->setTimeout(
+      [this, sourcePin, expectedPolarity]() { handleHoldRepeatTick(sourcePin, expectedPolarity); }, minRemainingMs);
+  inputState->holdRepeatTimer = repeatTid;
+}
+
 // NOTE: onTimerExpired() was a TimerExpiredEvent event-bus fallback path.
 // Audit confirmed it is never registered to the event dispatcher (no
 // eventBus->on<TimerExpiredEvent>(...) call found anywhere in the project).
@@ -81,14 +240,8 @@ HOT_PATH void RuleEngine::handleInput(int sourcePin, bool newState, unsigned lon
     uniuno::rules::HoldTimeEvaluator holdEval(_ctx);
     uniuno::rules::DoubleClickEvaluator dcEval(_ctx);
 
-    // Cancel any pending hold timer for this pin
-    if (_ctx.appTimer != nullptr) {
-      uniuno::TimerHandle existingHoldTimer = _ctx.pinManager->getHoldTimerIdByPin(sourcePin);
-      if (existingHoldTimer.isActive()) {
-        existingHoldTimer.cancel();
-        _ctx.pinManager->setHoldTimerIdByPin(sourcePin, uniuno::TimerHandle());
-      }
-    }
+    // Cancel any pending discrete hold and periodic hold-repeat timers for this pin
+    cancelActiveHoldTimers(sourcePin);
 
     // Symmetrically determine released vs starting action groups
     const bool releasedState = !newState;
@@ -115,64 +268,60 @@ HOT_PATH void RuleEngine::handleInput(int sourcePin, bool newState, unsigned lon
 
     const bool deferSingleClick = uniuno::rules::DoubleClickEvaluator::hasDoubleClickAction(startActions, startCount);
 
-    // C. Process starting actions for the new state (supports multiple conditional actions per hold time)
+    // C. Process starting actions for the new state (supports immediate, discrete holds, and periodic hold-repeat)
     if (startCount > 0) {
-      bool hasPositiveHold = false;
-      bool hasMultiplePositiveHolds = false;
-      int singlePositiveHold = 0;
-      bool has10s = false;
-      int first10sIdx = -1;
-      int firstPositiveIdx = -1;
+      const int safeStartCount = (startCount <= MAX_RULE_ACTIONS_PER_SIDE) ? startCount : MAX_RULE_ACTIONS_PER_SIDE;
+      int maxPositiveHold = 0;
+      int maxPositiveIdx = -1;
+      bool hasHoldRepeat = false;
 
-      for (int i = 0; i < startCount; ++i) {
+      for (int i = 0; i < safeStartCount; ++i) {
+        if (startActions[i].workerOnly) continue;
         const int h = startActions[i].requiredHoldTime;
-        if (h > 0) {
-          if (!hasPositiveHold) {
-            hasPositiveHold = true;
-            singlePositiveHold = h;
-            firstPositiveIdx = i;
-          } else if (h != singlePositiveHold) {
-            hasMultiplePositiveHolds = true;
-          }
-          if (h == 10 && !has10s) {
-            has10s = true;
-            first10sIdx = i;
-          }
+        if (h > maxPositiveHold) {
+          maxPositiveHold = h;
+          maxPositiveIdx = i;
+        } else if (isHoldRepeatTrigger(h)) {
+          hasHoldRepeat = true;
         }
       }
 
       if (!deferSingleClick) {
         const bool executedImmediate =
             uniuno::rules::ActionExecutor::executeMatchingHold(startActions, startCount, 0, sourcePin, _ctx);
-        if (executedImmediate && !hasPositiveHold) {
+        if (executedImmediate && maxPositiveHold == 0) {
           _ctx.pinManager->setIsHandledByPin(sourcePin, true);
         }
       }
 
-      // Schedule hold timer for 10s (max bracket) or when only a single hold duration exists
-      const int timerHoldSec = has10s ? 10 : (!hasMultiplePositiveHolds ? singlePositiveHold : 0);
-      const int pendingIdx = has10s ? first10sIdx : firstPositiveIdx;
-      if (timerHoldSec > 0 && pendingIdx >= 0 && _ctx.appTimer != nullptr) {
-        _ctx.pinManager->setPendingHoldAction(sourcePin, startActions[pendingIdx]);
+      // Schedule hold timer for the largest configured discrete hold duration so it fires
+      // as soon as that maximum duration elapses without waiting for release, while shorter
+      // holds remain evaluable on earlier release and hold-repeat runs independently until release.
+      if (maxPositiveHold > 0 && maxPositiveIdx >= 0 && _ctx.appTimer != nullptr) {
+        _ctx.pinManager->setPendingHoldAction(sourcePin, startActions[maxPositiveIdx]);
         uniuno::TimerHandle tid = _ctx.appTimer->setTimeout(
-            [this, sourcePin, newState, timerHoldSec] {
+            [this, sourcePin, newState, maxPositiveHold] {
               if (_ctx.pinManager != nullptr) {
                 _ctx.pinManager->setHoldTimerIdByPin(sourcePin, uniuno::TimerHandle());
                 _ctx.pinManager->setClickCountByPin(sourcePin, 0);
-                _ctx.pinManager->recordInputEvent(sourcePin, newState, static_cast<int8_t>(timerHoldSec),
+                _ctx.pinManager->recordInputEvent(sourcePin, newState, static_cast<int8_t>(maxPositiveHold),
                                                   static_cast<uint32_t>(millis()));
                 const RuleConfig* liveRule = _ctx.pinManager->getRuleByPinPtr(sourcePin);
                 if (liveRule != nullptr && liveRule->active) {
                   const RuleAction* liveActs = newState ? liveRule->highActions : liveRule->lowActions;
                   const int liveCount = newState ? liveRule->highActionCount : liveRule->lowActionCount;
-                  uniuno::rules::ActionExecutor::executeMatchingHold(liveActs, liveCount, timerHoldSec, sourcePin,
+                  uniuno::rules::ActionExecutor::executeMatchingHold(liveActs, liveCount, maxPositiveHold, sourcePin,
                                                                      _ctx);
                 }
                 _ctx.pinManager->setIsHandledByPin(sourcePin, true);
               }
             },
-            static_cast<uint32_t>(timerHoldSec) * 1000UL);
+            static_cast<uint32_t>(maxPositiveHold) * 1000UL);
         _ctx.pinManager->setHoldTimerIdByPin(sourcePin, tid);
+      }
+
+      if (hasHoldRepeat && _ctx.appTimer != nullptr) {
+        armHoldRepeatScheduler(sourcePin, newState, startActions, safeStartCount);
       }
     }
   }

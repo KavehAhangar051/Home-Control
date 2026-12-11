@@ -1136,6 +1136,108 @@ void test_worker_rule_events_are_emitted_only_for_delegated_transitions() {
   TEST_ASSERT_FALSE(bus.workerRuleEvents[2].entering);
 }
 
+// ============================================================================
+// 13. Periodic Hold-Repeat & Max Hold Duration Immediate Trigger
+// ============================================================================
+void test_hold_repeat_periodic_and_max_hold_duration() {
+  PinManager pm;
+  uniuno::EventDispatcher bus;
+  uniuno::Timer timer(uniuno::TimerFeatures(), millis, &bus);
+  bool dashboardOnline = true;
+
+  TEST_ASSERT_TRUE(pm.addSegment("lamp_3s", SegmentType::Output, 2));
+  TEST_ASSERT_TRUE(pm.addSegment("lamp_5s", SegmentType::Output, 4));
+  TEST_ASSERT_TRUE(pm.addSegment("dimmer", SegmentType::AnalogOutput, 18, 0, PinEntry::emptyRule(), 8, 5000));
+
+  // Verify 0x12 binary + ACP text + NVS round-trip for hold-repeat (-700ms).
+  std::vector<uint8_t> bin12{0x12, 13, 2, 0};
+  // Action 0: dimmer step +10% every 700ms while HIGH (-700)
+  bin12.push_back(18);
+  pushI32LE(bin12, -700);
+  bin12.push_back(1);
+  bin12.push_back(static_cast<uint8_t>(ACTION_IMMEDIATE | (RULE_ANALOG_MODE_STEP << 2)));
+  pushI32LE(bin12, 0);
+  pushI16LE(bin12, 10);
+  bin12.push_back(0);
+  // Action 1: lamp_3s HIGH on 3s hold
+  bin12.push_back(2);
+  pushI32LE(bin12, 3);
+  bin12.push_back(1);
+  bin12.push_back(ACTION_IMMEDIATE);
+  pushI32LE(bin12, 0);
+  pushI16LE(bin12, RULE_ANALOG_VALUE_UNSET);
+  bin12.push_back(0);
+
+  int parsedPin = -1;
+  RuleConfig parsedRule;
+  TEST_ASSERT_TRUE(uniuno::rule_codec::parseBinaryRuleUpdate(bin12.data(), bin12.size(), parsedPin, parsedRule));
+  TEST_ASSERT_EQUAL_INT(13, parsedPin);
+  TEST_ASSERT_EQUAL_INT16(-700, parsedRule.highActions[0].requiredHoldTime);
+
+  TEST_ASSERT_TRUE(pm.addSegment("btn", SegmentType::Input, 13, 0, parsedRule));
+
+  uniuno::NvsSegmentStorage storage;
+  TEST_ASSERT_TRUE(storage.saveSegmentConfig(pm));
+  ParseResult reloaded;
+  TEST_ASSERT_TRUE(storage.loadSegmentConfig(reloaded));
+  TEST_ASSERT_EQUAL_INT16(-700, reloaded.segments[3].rule.highActions[0].requiredHoldTime);
+
+  RuleContext ctx{nullptr, &timer, nullptr, &bus, &pm, &dashboardOnline};
+  RuleEngine engine(ctx);
+
+  auto advanceMs = [&](uint32_t totalMs) {
+    for (uint32_t elapsed = 0; elapsed < totalMs; elapsed += 100) {
+      mockHw().fakeMillis += 100;
+      timer.tick();
+    }
+  };
+
+  // Hold for 4000ms (with 700ms repeat + 3s max discrete hold):
+  // -> ticks at 700, 1400, 2100, 2800 (40%), 3s hold fires immediately at 3000ms, tick 5 at 3500ms (50%).
+  engine.handleInput(13, true, 0, parsedRule);
+  advanceMs(2900);
+  TEST_ASSERT_FALSE(pm.getPinState(2));
+  TEST_ASSERT_EQUAL_INT16(102, pm.getPinAnalogValue(18)); // round(40% * 255) = 102
+
+  advanceMs(200); // now at 3100ms
+  TEST_ASSERT_TRUE(pm.getPinState(2));
+
+  advanceMs(900); // now at 4000ms -> 5th repeat tick fired at 3500ms => 50% (128)
+  TEST_ASSERT_EQUAL_INT16(128, pm.getPinAnalogValue(18));
+
+  // Release after 4s -> stops periodic repeat cleanly, no extra ticks afterward.
+  engine.handleInput(13, false, 4, parsedRule);
+  advanceMs(1000);
+  TEST_ASSERT_EQUAL_INT16(128, pm.getPinAnalogValue(18));
+
+  // Case B: Multiple discrete holds (3s + 5s) -> max hold (5s) fires immediately at 5000ms without release.
+  RuleConfig multiHoldRule;
+  multiHoldRule.active = true;
+  multiHoldRule.highActionCount = 2;
+  multiHoldRule.highActions[0].targetPin = 2;
+  multiHoldRule.highActions[0].requiredHoldTime = 3;
+  multiHoldRule.highActions[0].actionState = true;
+  multiHoldRule.highActions[1].targetPin = 4;
+  multiHoldRule.highActions[1].requiredHoldTime = 5;
+  multiHoldRule.highActions[1].actionState = true;
+  pm.setPinState(2, false);
+  pm.setPinState(4, false);
+  TEST_ASSERT_TRUE(pm.updateSegmentRuleByPin(13, multiHoldRule));
+
+  engine.handleInput(13, true, 0, multiHoldRule);
+  advanceMs(3100);
+  TEST_ASSERT_FALSE(pm.getPinState(2));
+  TEST_ASSERT_FALSE(pm.getPinState(4));
+
+  advanceMs(2000); // now at 5100ms while still held -> 5s fires immediately!
+  TEST_ASSERT_FALSE(pm.getPinState(2));
+  TEST_ASSERT_TRUE(pm.getPinState(4));
+
+  engine.handleInput(13, false, 5, multiHoldRule);
+  TEST_ASSERT_FALSE(pm.getPinState(2));
+  TEST_ASSERT_TRUE(pm.getPinState(4));
+}
+
 void setUp() {
   mockHw().reset();
   Preferences::resetAll();
@@ -1161,5 +1263,6 @@ int main(int argc, char** argv) {
   RUN_TEST(test_analog_step_and_power_toggle_action_execution);
   RUN_TEST(test_input_event_within_condition_and_unconditional_first_order);
   RUN_TEST(test_analog_proportional_mapping_binary_acp_nvs_and_execution);
+  RUN_TEST(test_hold_repeat_periodic_and_max_hold_duration);
   return UNITY_END();
 }
