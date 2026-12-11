@@ -49,6 +49,10 @@ function evaluateSingleCondition(
 ): boolean {
 	const isOn = pinState?.value === true;
 
+	if (cond.parameter === "input_event") {
+		return false;
+	}
+
 	if (cond.parameter === "digital_input" || cond.parameter === "digital_output") {
 		const expected = cond.expectedState !== false;
 		return isOn === expected;
