@@ -19,6 +19,28 @@ The entire frame budget is shared by JavaScript, React rendering/commit, style c
 
 Average FPS alone is insufficient. Review dropped/partially presented frames, frame-time distribution, long tasks, and the interaction that caused the work.
 
+## Free Canvas frame-budget work (11 December 2026)
+
+The Free Canvas camera path is optimized as a DOM/compositor scene, not treated as a generic GPU scene:
+
+- Pan/zoom keeps the existing `translate3d(...)` / `scale(...)` world-plane path. A world-space spatial grid narrows viewport culling to intersecting cells; container dimensions are cached by `ResizeObserver`, and the culling observer ignores nested segment-card mutations.
+- During node/group drag, stable SVG edges subscribe only to their two endpoint IDs. Unrelated edges are not reconciled on every transient geometry frame.
+- Active wire particles stay in the OffscreenCanvas worker. Geometry messages are latest-only (one in flight), transferred buffers are recycled, Rust/WASM memory and JS scratch arrays are reused, and unchanged particle tracks/bounds are retained.
+- Each particle is interpolated once per phase; the same coordinates feed the glow and core passes. Canvas CSS geometry is updated only when the values actually change.
+- Keep interactive segment/group cards in the DOM for focus, accessibility, and hit testing. WebGPU/WebGL is reserved for genuinely mesh-like scenes; moving semantic cards to a GPU canvas would require a second interaction/accessibility model. Do not add permanent layer hints to the Canvas text plane.
+
+The CodSpeed suite now includes spatial culling (10,000 nodes), transient edge-notification fan-out (2,000 wires), cached particle bounds, reusable transfer buffers, and particle frame command generation. These measure CPU-side work and allocation behavior; they do **not** prove that the browser presented every frame on time.
+
+For real device acceptance, record the same Canvas scenarios on a physical Android WebView and desktop Chromium:
+
+1. Enable Chrome DevTools **Rendering → Frame rendering stats** and **Paint flashing**; use the **Performance → Frames** track to distinguish fully presented, partially presented, and dropped frames.
+2. Record 10 seconds each of idle animation, continuous pan, wheel/pinch zoom, single-node drag, and group drag with 100+ nodes and active wires.
+3. Compare p50/p95 frame duration, dropped/partially presented frames, main-thread scripting, style/layout, paint/raster and GPU memory. At 60 Hz, the presentation deadline is 16.67 ms; do not substitute requestAnimationFrame callback cadence or CodSpeed Simulation for presented FPS.
+4. Repeat on a thermally settled mid-range Android device with the same viewport, scene and animation preference. Preserve the full visual quality and the user's animation setting.
+
+References: [Chrome DevTools rendering diagnostics](https://developer.chrome.com/docs/devtools/rendering/performance), [Chrome Performance frame analysis](https://developer.chrome.com/docs/devtools/performance/reference/), [MDN Canvas optimization](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas), and [MDN OffscreenCanvas](https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas).
+
+
 ## Motion engineering rules
 
 1. Prefer transform (translate/scale/rotate) and opacity for high-frequency motion. These are the most consistently compositor-friendly properties.

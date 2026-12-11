@@ -20,15 +20,16 @@ interface CanvasWiresLayerProps {
 
 interface CanvasWireItemProps {
   connection: CanvasWireConnection;
-  geometry: BezierWireGeometry;
+  sourceRect: CanvasNodeRect;
+  targetRect: CanvasNodeRect;
+  transientNodeGeometry: CanvasTransientNodeGeometryStore;
   isHighlighted: boolean;
 }
 
 interface CanvasActiveWireParticlesProps {
   connections: CanvasWireConnection[];
   nodes: Record<string, CanvasNodeRect>;
-  transientRects: ReadonlyMap<string, CanvasNodeRect>;
-  transientVersion: number;
+  transientNodeGeometry: CanvasTransientNodeGeometryStore;
 }
 
 interface CachedWireGeometry {
@@ -104,52 +105,47 @@ function getCachedWireGeometry(
   return geometry;
 }
 
-function resolveWireNodeRect(
-  nodes: Record<string, CanvasNodeRect>,
-  transientRects: ReadonlyMap<string, CanvasNodeRect>,
+function useCanvasTransientNodeRect(
+  store: CanvasTransientNodeGeometryStore,
   nodeId: string,
 ): CanvasNodeRect | undefined {
-  return transientRects.get(nodeId) ?? nodes[nodeId];
-}
+  const subscribe = React.useCallback(
+    (listener: () => void) => store.subscribeNode(nodeId, listener),
+    [nodeId, store],
+  );
+  const getSnapshot = React.useCallback(() => store.getNodeVersion(nodeId), [nodeId, store]);
 
-function createActiveWireGeometrySelector(
-  connections: readonly CanvasWireConnection[],
-  nodes: Record<string, CanvasNodeRect>,
-  transientRects: ReadonlyMap<string, CanvasNodeRect>,
-) {
-  const entries: Array<{ pin: string; geometry: BezierWireGeometry }> = [];
+  React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
-  for (const connection of connections) {
-    if (!connection.pin) continue;
-
-    const sourceRect = resolveWireNodeRect(nodes, transientRects, connection.sourceId);
-    const targetRect = resolveWireNodeRect(nodes, transientRects, connection.targetId);
-
-    if (!sourceRect || !targetRect) continue;
-
-    entries.push({
-      pin: connection.pin,
-      geometry: getCachedWireGeometry(sourceRect, targetRect),
-    });
-  }
-
-  return createCanvasActiveWireGeometrySelector(entries);
+  return store.getRect(nodeId);
 }
 
 /**
- * Each wire subscribes only to its own GPIO state. A single pin transition updates
- * its own visual path instead of invalidating every sibling wire in the SVG layer.
+ * Each wire subscribes only to its own GPIO state and the two node endpoints.
+ * Moving a group updates only connected SVG edges, not the complete wire list.
  */
 const CanvasWireItem = React.memo(function CanvasWireItem({
   connection,
-  geometry,
+  sourceRect: baseSourceRect,
+  targetRect: baseTargetRect,
+  transientNodeGeometry,
   isHighlighted,
 }: CanvasWireItemProps) {
+  const transientSourceRect = useCanvasTransientNodeRect(
+    transientNodeGeometry,
+    connection.sourceId,
+  );
+  const transientTargetRect = useCanvasTransientNodeRect(
+    transientNodeGeometry,
+    connection.targetId,
+  );
   const isActive = useIoTStore((state) =>
     connection.pin ? Boolean(state.pinsState[connection.pin]) : false,
   );
 
-  const { path, startX, startY, endX, endY } = geometry;
+  const sourceRect = transientSourceRect ?? baseSourceRect;
+  const targetRect = transientTargetRect ?? baseTargetRect;
+  const { path, startX, startY, endX, endY } = getCachedWireGeometry(sourceRect, targetRect);
   const strokeColor = isActive || isHighlighted ? "var(--accent3)" : "var(--border-color)";
 
   return (
@@ -206,33 +202,30 @@ const CanvasWireItem = React.memo(function CanvasWireItem({
   );
 });
 
-/** Stable SVG subtree: it changes only when wire geometry or node selection changes. */
+/** Stable SVG subtree: it changes only when committed geometry or selection changes. */
 const CanvasWirePaths = React.memo(function CanvasWirePaths({
   connections,
   nodes,
   selectedNodeId,
-  transientRects,
-}: Omit<CanvasWiresLayerProps, "animationsEnabled" | "transientNodeGeometry"> & {
-  transientRects: ReadonlyMap<string, CanvasNodeRect>;
-  transientVersion: number;
-}) {
+  transientNodeGeometry,
+}: Omit<CanvasWiresLayerProps, "animationsEnabled">) {
   if (connections.length === 0) return null;
 
   const wireItems: React.ReactNode[] = [];
 
   for (const connection of connections) {
-    const sourceRect = resolveWireNodeRect(nodes, transientRects, connection.sourceId);
-    const targetRect = resolveWireNodeRect(nodes, transientRects, connection.targetId);
+    const sourceRect = nodes[connection.sourceId];
+    const targetRect = nodes[connection.targetId];
 
     if (!sourceRect || !targetRect) continue;
-
-    const geometry = getCachedWireGeometry(sourceRect, targetRect);
 
     wireItems.push(
       <CanvasWireItem
         key={connection.id}
         connection={connection}
-        geometry={geometry}
+        sourceRect={sourceRect}
+        targetRect={targetRect}
+        transientNodeGeometry={transientNodeGeometry}
         isHighlighted={
           selectedNodeId === connection.sourceId || selectedNodeId === connection.targetId
         }
@@ -251,13 +244,43 @@ const CanvasWirePaths = React.memo(function CanvasWirePaths({
   );
 });
 
-/** Particle updates cannot force the stable SVG path list to be rebuilt. */
+function createActiveWireGeometrySelector(
+  connections: readonly CanvasWireConnection[],
+  nodes: Record<string, CanvasNodeRect>,
+  transientRects: ReadonlyMap<string, CanvasNodeRect>,
+) {
+  const entries: Array<{ pin: string; geometry: BezierWireGeometry }> = [];
+
+  for (const connection of connections) {
+    if (!connection.pin) continue;
+
+    const sourceRect = transientRects.get(connection.sourceId) ?? nodes[connection.sourceId];
+    const targetRect = transientRects.get(connection.targetId) ?? nodes[connection.targetId];
+
+    if (!sourceRect || !targetRect) continue;
+
+    entries.push({
+      pin: connection.pin,
+      geometry: getCachedWireGeometry(sourceRect, targetRect),
+    });
+  }
+
+  return createCanvasActiveWireGeometrySelector(entries);
+}
+
+/** Particle updates are isolated from the stable SVG path list. */
 const CanvasActiveWireParticles = React.memo(function CanvasActiveWireParticles({
   connections,
   nodes,
-  transientRects,
-  transientVersion,
+  transientNodeGeometry,
 }: CanvasActiveWireParticlesProps) {
+  const transientVersion = React.useSyncExternalStore(
+    transientNodeGeometry.subscribe,
+    transientNodeGeometry.getVersion,
+    transientNodeGeometry.getServerVersion,
+  );
+  const transientRects = transientNodeGeometry.getRects();
+
   const selectActiveGeometries = React.useMemo(
     () => createActiveWireGeometrySelector(connections, nodes, transientRects),
     [connections, nodes, transientRects, transientVersion],
@@ -278,14 +301,6 @@ export default React.memo(function CanvasWiresLayer({
   transientNodeGeometry,
 }: CanvasWiresLayerProps) {
   const isLiteTier = useIsLitePerformanceTier();
-
-  const transientVersion = React.useSyncExternalStore(
-    transientNodeGeometry.subscribe,
-    transientNodeGeometry.getVersion,
-    transientNodeGeometry.getServerVersion,
-  );
-
-  const transientRects = transientNodeGeometry.getRects();
   const showParticles = animationsEnabled && !isLiteTier;
 
   if (connections.length === 0) return null;
@@ -296,16 +311,14 @@ export default React.memo(function CanvasWiresLayer({
         connections={connections}
         nodes={nodes}
         selectedNodeId={selectedNodeId}
-        transientRects={transientRects}
-        transientVersion={transientVersion}
+        transientNodeGeometry={transientNodeGeometry}
       />
 
       {showParticles && (
         <CanvasActiveWireParticles
           connections={connections}
           nodes={nodes}
-          transientRects={transientRects}
-          transientVersion={transientVersion}
+          transientNodeGeometry={transientNodeGeometry}
         />
       )}
     </>

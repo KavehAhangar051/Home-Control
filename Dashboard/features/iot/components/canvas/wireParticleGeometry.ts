@@ -11,9 +11,15 @@ const wireParticleTrackCache = new WeakMap<BezierWireGeometry, WireParticleTrack
 export interface WireParticleTrack { readonly points: Float32Array }
 export interface WireParticleSample { x: number; y: number; opacity: number }
 
-/** Pack numeric Bezier coordinates into one transferable worker message. */
-export function packWireParticleGeometries(geometries: readonly BezierWireGeometry[]): Float64Array {
-  const packed = new Float64Array(geometries.length * GEOMETRY_COMPONENTS);
+/** Pack into a caller-owned typed array without allocating during pointer frames. */
+export function packWireParticleGeometriesInto(
+  geometries: readonly BezierWireGeometry[],
+  packed: Float64Array,
+): void {
+  const requiredLength = geometries.length * GEOMETRY_COMPONENTS;
+  if (packed.length !== requiredLength) {
+    throw new RangeError("Wire particle geometry buffer has an unexpected length.");
+  }
   for (let index = 0; index < geometries.length; index++) {
     const geometry = geometries[index];
     const offset = index * GEOMETRY_COMPONENTS;
@@ -26,6 +32,12 @@ export function packWireParticleGeometries(geometries: readonly BezierWireGeomet
     packed[offset + 6] = geometry.endX;
     packed[offset + 7] = geometry.endY;
   }
+}
+
+/** Pack numeric Bezier coordinates into one transferable worker message. */
+export function packWireParticleGeometries(geometries: readonly BezierWireGeometry[]): Float64Array {
+  const packed = new Float64Array(geometries.length * GEOMETRY_COMPONENTS);
+  packWireParticleGeometriesInto(geometries, packed);
   return packed;
 }
 
@@ -49,6 +61,35 @@ export function buildWireParticleTracksFromPackedGeometry(packed: Float64Array):
     tracks.push(buildWireParticleTrack(geometry));
   }
   return tracks;
+}
+
+const packedGeometryScratch: BezierWireGeometry = {
+  path: "",
+  startX: 0,
+  startY: 0,
+  control1X: 0,
+  control1Y: 0,
+  control2X: 0,
+  control2Y: 0,
+  endX: 0,
+  endY: 0,
+};
+
+/** Sample packed coordinates directly into a reusable track buffer without object churn. */
+export function samplePackedWireParticleGeometryInto(
+  packed: Float64Array,
+  offset: number,
+  output: Float32Array,
+): void {
+  packedGeometryScratch.startX = packed[offset];
+  packedGeometryScratch.startY = packed[offset + 1];
+  packedGeometryScratch.control1X = packed[offset + 2];
+  packedGeometryScratch.control1Y = packed[offset + 3];
+  packedGeometryScratch.control2X = packed[offset + 4];
+  packedGeometryScratch.control2Y = packed[offset + 5];
+  packedGeometryScratch.endX = packed[offset + 6];
+  packedGeometryScratch.endY = packed[offset + 7];
+  sampleEqualArcCubicBezierInto(packedGeometryScratch, WIRE_PARTICLE_SAMPLE_STEPS, output);
 }
 
 /** Pre-sample a wire so animation frames need only interpolate adjacent points. */

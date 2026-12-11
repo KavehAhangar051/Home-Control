@@ -7,5 +7,10 @@ export type WireParticlesWorkerRequest =
   | { kind: "dispose" };
 
 export type WireParticlesWorkerResponse =
-  | { kind: "ready" | "updated"; metrics: WireParticleCanvasMetrics; engine?: "rust" | "javascript" }
+  | {
+      kind: "ready" | "updated";
+      metrics: WireParticleCanvasMetrics;
+      engine?: "rust" | "javascript";
+      recycledGeometries: Float64Array;
+    }
   | { kind: "error"; message: string };

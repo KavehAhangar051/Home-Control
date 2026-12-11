@@ -2,9 +2,17 @@ import { readFileSync } from "node:fs";
 import {
   buildWireParticleTrack,
   packWireParticleGeometries,
+  packWireParticleGeometriesInto,
+  samplePackedWireParticleGeometryInto,
   sampleWireParticleTrackInto,
   WIRE_PARTICLE_PHASE_OFFSETS,
 } from "../features/iot/components/canvas/wireParticleGeometry.ts";
+import {
+  getWireParticleCanvasMetrics,
+  getWireParticleCanvasMetricsFromBounds,
+  renderWireParticleFrame,
+  updateWireParticleTrackBounds,
+} from "../features/iot/components/canvas/wireParticlesRenderer.ts";
 
 const DENSITIES = [24, 48, 96];
 const sample = { x: 0, y: 0, opacity: 0 };
@@ -35,6 +43,27 @@ function buildGeometry(index) {
 const stableGeometries = Array.from({ length: 96 }, (_, index) => buildGeometry(index));
 const warmedStableTracks = stableGeometries.map(buildWireParticleTrack);
 const packedStableGeometries = packWireParticleGeometries(stableGeometries);
+const cachedTrackBounds = warmedStableTracks.map(() => ({
+  minX: Number.POSITIVE_INFINITY,
+  minY: Number.POSITIVE_INFINITY,
+  maxX: Number.NEGATIVE_INFINITY,
+  maxY: Number.NEGATIVE_INFINITY,
+}));
+for (let index = 0; index < warmedStableTracks.length; index++) {
+  updateWireParticleTrackBounds(warmedStableTracks[index], cachedTrackBounds[index]);
+}
+const scannedMetrics = getWireParticleCanvasMetrics(warmedStableTracks, 1);
+const cachedMetrics = getWireParticleCanvasMetricsFromBounds(cachedTrackBounds, 1);
+if (
+  !scannedMetrics ||
+  !cachedMetrics ||
+  scannedMetrics.left !== cachedMetrics.left ||
+  scannedMetrics.top !== cachedMetrics.top ||
+  scannedMetrics.width !== cachedMetrics.width ||
+  scannedMetrics.height !== cachedMetrics.height
+) {
+  throw new Error("Cached wire-particle bounds diverged from sampled-track bounds.");
+}
 
 function loadRustCanvasEngine() {
   try {
@@ -57,6 +86,37 @@ function loadRustCanvasEngine() {
 }
 
 const rustCanvasEngine = loadRustCanvasEngine();
+const reusablePackedGeometry = new Float64Array(packedStableGeometries.length);
+const packedSingleGeometry = packedStableGeometries.subarray(42 * 8, 43 * 8);
+const reusableSingleTrackPoints = new Float32Array(25 * 2);
+const renderMetrics = { left: 0, top: 0, width: 1800, height: 1200, dpr: 1 };
+const renderContext = {
+  globalAlpha: 1,
+  fillStyle: "#22d3ee",
+  setTransform() {},
+  clearRect() {},
+  beginPath() {},
+  moveTo(x, y) {
+    checksum += x + y;
+  },
+  arc(_x, _y, radius) {
+    checksum += radius;
+  },
+  fill() {
+    checksum += 1;
+  },
+};
+const rustSingleWireScratch = (() => {
+  if (!rustCanvasEngine) return null;
+  const inputPointer = rustCanvasEngine.alloc_f64(8);
+  const outputPointer = rustCanvasEngine.alloc_f32(25 * 2);
+  return {
+    inputPointer,
+    outputPointer,
+    input: new Float64Array(rustCanvasEngine.memory.buffer, inputPointer, 8),
+    output: new Float32Array(rustCanvasEngine.memory.buffer, outputPointer, 25 * 2),
+  };
+})();
 
 const tracksByDensity = new Map(
   DENSITIES.map((density) => [
@@ -84,9 +144,52 @@ export function registerWireParticleBenchmarks(bench) {
     });
   }
 
+  bench.add("wire particles: scan sampled bounds (96 wires)", () => {
+    const result = getWireParticleCanvasMetrics(warmedStableTracks, 1);
+    checksum = result ? result.width + result.height : 0;
+  });
+
+  bench.add("wire particles: aggregate cached track bounds (96 wires)", () => {
+    const result = getWireParticleCanvasMetricsFromBounds(cachedTrackBounds, 1);
+    checksum = result ? result.width + result.height : 0;
+  });
+
   bench.add("wire particles: pack worker geometry (96 active wires)", () => {
     checksum = packWireParticleGeometries(stableGeometries).length;
   });
+
+  bench.add("wire particles: pack worker geometry into reusable buffer (96 wires)", () => {
+    packWireParticleGeometriesInto(stableGeometries, reusablePackedGeometry);
+    checksum = reusablePackedGeometry.length;
+  });
+
+  bench.add("wire particles: render two-phase Canvas2D frame (96 wires)", () => {
+    renderWireParticleFrame(
+      renderContext,
+      warmedStableTracks,
+      (frame++ % 1300) / 1300,
+      renderMetrics,
+      "#22d3ee",
+    );
+  });
+
+  bench.add("wire particles: JS sample one changed wire into reusable track", () => {
+    samplePackedWireParticleGeometryInto(packedSingleGeometry, 0, reusableSingleTrackPoints);
+    checksum = reusableSingleTrackPoints[0] + reusableSingleTrackPoints[49];
+  });
+
+  if (rustCanvasEngine && rustSingleWireScratch) {
+    bench.add("wire particles: Rust/WASM sample one changed wire with reusable buffers", () => {
+      rustSingleWireScratch.input.set(packedSingleGeometry);
+      const written = rustCanvasEngine.sample_bezier_tracks(
+        rustSingleWireScratch.inputPointer,
+        1,
+        24,
+        rustSingleWireScratch.outputPointer,
+      );
+      checksum = written + rustSingleWireScratch.output[0] + rustSingleWireScratch.output[49];
+    });
+  }
 
   bench.add("wire particles: JS rebuild one changed wire", () => {
     checksum = buildWireParticleTrack(buildGeometry(42)).points.length;

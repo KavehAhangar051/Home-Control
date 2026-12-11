@@ -1,3 +1,13 @@
+## Dashboard 1.41.16 — Free Canvas frame-budget optimization
+
+- Replaces per-frame full-node viewport scans with a 512px world-space spatial grid; caches viewport dimensions through ResizeObserver and ignores unrelated nested DOM mutations.
+- Keeps the SVG wire list stable during drag and updates only edges connected to nodes whose transient geometry changed.
+- Coalesces worker geometry updates to one in-flight message, recycles transferable geometry buffers, reuses Rust/WASM memory and JavaScript scratch buffers, and caches per-track particle bounds.
+- Samples each particle once per phase and reuses its position for both glow/core Canvas2D fills; skips unchanged canvas CSS geometry writes.
+- Adds CodSpeed coverage for 10,000-node spatial culling, 2,000-wire subscription fan-out, reusable worker buffers, cached particle bounds and two-phase rendering.
+- Keeps semantic Canvas nodes in the DOM, camera motion compositor-friendly, and particle drawing in OffscreenCanvas; no WebGPU rewrite or backend/ESP32/MQTT/WebSocket behavior change.
+- Dashboard-only PATCH; Native remains 1.10.5.
+
 ## Dashboard 1.41.15 — Incremental Free Canvas geometry
 
 - Reuses unchanged per-wire Bezier sample tracks across transient geometry frames, so Drag updates recalculate only changed connections.

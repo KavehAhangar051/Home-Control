@@ -4,7 +4,7 @@ import React from "react";
 import type { BezierWireGeometry } from "./canvasGeometry";
 import {
   buildWireParticleTrack,
-  packWireParticleGeometries,
+  packWireParticleGeometriesInto,
   WIRE_PARTICLE_DURATION_MS,
   WIRE_PARTICLE_PHASE_OFFSETS,
   type WireParticleTrack,
@@ -55,9 +55,13 @@ function createCanvasElement(): HTMLCanvasElement {
 }
 
 function applyCanvasCssGeometry(canvas: HTMLCanvasElement, metrics: WireParticleCanvasMetrics): void {
-  canvas.style.transform = `translate3d(${metrics.left}px, ${metrics.top}px, 0)`;
-  canvas.style.width = `${metrics.width}px`;
-  canvas.style.height = `${metrics.height}px`;
+  const transform = `translate3d(${metrics.left}px, ${metrics.top}px, 0)`;
+  const width = `${metrics.width}px`;
+  const height = `${metrics.height}px`;
+
+  if (canvas.style.transform !== transform) canvas.style.transform = transform;
+  if (canvas.style.width !== width) canvas.style.width = width;
+  if (canvas.style.height !== height) canvas.style.height = height;
 }
 
 function configureMainThreadCanvas(canvas: HTMLCanvasElement, metrics: WireParticleCanvasMetrics): void {
@@ -75,28 +79,26 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
   const workerRef = React.useRef<Worker | null>(null);
   const offscreenOwnedRef = React.useRef(false);
   const geometriesRef = React.useRef(geometries);
+  const geometryVersionRef = React.useRef(0);
+  const sentGeometryVersionRef = React.useRef(0);
+  const workerReadyRef = React.useRef(false);
+  const workerUpdateInFlightRef = React.useRef(false);
+  const geometryTransferBufferRef = React.useRef<ArrayBuffer | null>(null);
+  const sendWorkerUpdateRef = React.useRef<() => void>(() => {});
   const tracksRef = React.useRef<readonly WireParticleTrack[]>([]);
   const metricsRef = React.useRef<WireParticleCanvasMetrics | null>(null);
   const accentColorRef = React.useRef("#22d3ee");
 
   React.useEffect(() => {
     geometriesRef.current = geometries;
+    geometryVersionRef.current++;
+
     if (geometries.length === 0) return;
+
     const canvas = canvasRef.current;
 
-    if (offscreenOwnedRef.current && workerRef.current) {
-      const packed = packWireParticleGeometries(geometries);
-      const message: WireParticlesWorkerRequest = {
-        kind: "update",
-        metricsDpr: getDevicePixelRatio(),
-        accentColor: accentColorRef.current,
-        geometries: packed,
-      };
-      try {
-        workerRef.current.postMessage(message, [packed.buffer]);
-      } catch {
-        // Worker teardown can race with the final geometry update.
-      }
+    if (offscreenOwnedRef.current && workerRef.current && workerReadyRef.current) {
+      sendWorkerUpdateRef.current();
       return;
     }
 
@@ -213,6 +215,10 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
           fallbackCleanup?.();
           workerRef.current = null;
           activeWorker = null;
+          workerReadyRef.current = false;
+          workerUpdateInFlightRef.current = false;
+          geometryTransferBufferRef.current = null;
+          sendWorkerUpdateRef.current = () => {};
           offscreenOwnedRef.current = false;
           worker.terminate();
           const replacementCanvas = createCanvasElement();
@@ -221,18 +227,78 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
           fallbackCleanup = startMainThreadLoop(replacementCanvas);
         };
 
+        const sendWorkerUpdate = () => {
+          if (
+            disposed ||
+            !workerReadyRef.current ||
+            workerUpdateInFlightRef.current ||
+            workerRef.current !== worker
+          ) {
+            return;
+          }
+
+          const latestGeometries = geometriesRef.current;
+          if (latestGeometries.length === 0) return;
+
+          const requiredBytes = latestGeometries.length * 8 * Float64Array.BYTES_PER_ELEMENT;
+          let buffer = geometryTransferBufferRef.current;
+
+          if (!buffer || buffer.byteLength < requiredBytes) {
+            buffer = new ArrayBuffer(requiredBytes);
+          }
+
+          geometryTransferBufferRef.current = null;
+
+          const packed = new Float64Array(buffer, 0, latestGeometries.length * 8);
+          packWireParticleGeometriesInto(latestGeometries, packed);
+
+          const message: WireParticlesWorkerRequest = {
+            kind: "update",
+            metricsDpr: getDevicePixelRatio(),
+            accentColor: accentColorRef.current,
+            geometries: packed,
+          };
+
+          workerUpdateInFlightRef.current = true;
+          sentGeometryVersionRef.current = geometryVersionRef.current;
+
+          try {
+            worker.postMessage(message, [packed.buffer]);
+          } catch {
+            workerUpdateInFlightRef.current = false;
+            geometryTransferBufferRef.current = packed.buffer as ArrayBuffer;
+            switchToFallback();
+          }
+        };
+
+        sendWorkerUpdateRef.current = sendWorkerUpdate;
+
         worker.onmessage = (event: MessageEvent<WireParticlesWorkerResponse>) => {
           if (event.data.kind === "error") {
             switchToFallback();
             return;
           }
+
+          geometryTransferBufferRef.current = event.data.recycledGeometries.buffer as ArrayBuffer;
           metricsRef.current = event.data.metrics;
           applyCanvasCssGeometry(initialCanvas, event.data.metrics);
+          workerUpdateInFlightRef.current = false;
+
+          if (event.data.kind === "ready") workerReadyRef.current = true;
+
+          if (sentGeometryVersionRef.current !== geometryVersionRef.current) {
+            sendWorkerUpdateRef.current();
+          }
         };
         worker.onerror = switchToFallback;
         worker.onmessageerror = switchToFallback;
 
-        const packed = packWireParticleGeometries(geometriesRef.current);
+        const initialGeometries = geometriesRef.current;
+        const initialVersion = geometryVersionRef.current;
+        const packed = new Float64Array(initialGeometries.length * 8);
+        packWireParticleGeometriesInto(initialGeometries, packed);
+        sentGeometryVersionRef.current = initialVersion;
+
         const message: WireParticlesWorkerRequest = {
           kind: "init",
           canvas: offscreen,
@@ -308,6 +374,10 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
         activeWorker = null;
       }
       workerRef.current = null;
+      workerReadyRef.current = false;
+      workerUpdateInFlightRef.current = false;
+      geometryTransferBufferRef.current = null;
+      sendWorkerUpdateRef.current = () => {};
       offscreenOwnedRef.current = false;
       canvasRef.current = null;
       host.replaceChildren();

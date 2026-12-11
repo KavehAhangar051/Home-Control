@@ -1,3 +1,4 @@
+import { createCanvasSpatialIndex } from "../features/iot/components/canvas/canvasSpatialIndex.ts";
 import {
   buildBezierWireGeometry,
   buildDefaultCanvasNodes,
@@ -102,6 +103,45 @@ const validateMagneticTarget = (targetId) => {
 // Prime the gesture-scoped graph index outside the per-pointer-frame benchmark.
 validateMagneticTarget(magneticTarget.id);
 
+const cullingFixtures = Array.from({ length: 10_000 }, (_, index) => {
+  const column = index % 100;
+  const row = Math.floor(index / 100);
+  return { x: column * 256, y: row * 176, width: 224, height: 144 };
+});
+const cullingViewport = { left: 0, top: 0, right: 1440, bottom: 900 };
+const cullingSpatialIndex = createCanvasSpatialIndex(cullingFixtures, 512);
+let spatialCandidateCount = 0;
+const countSpatialCandidate = (index) => {
+  const node = cullingFixtures[index];
+  if (
+    node.x + node.width >= cullingViewport.left &&
+    node.x <= cullingViewport.right &&
+    node.y + node.height >= cullingViewport.top &&
+    node.y <= cullingViewport.bottom
+  ) spatialCandidateCount++;
+};
+
+const wireFanoutNodes = Object.fromEntries(
+  Array.from({ length: 1_000 }, (_, index) => [
+    `wire-node-${index}`,
+    { x: (index % 100) * 256, y: Math.floor(index / 100) * 176, width: 224, height: 144, zIndex: index },
+  ]),
+);
+const wireFanoutStore = createCanvasTransientNodeGeometryStore();
+let wireFanoutNotifications = 0;
+for (let index = 0; index < 2_000; index++) {
+  const sourceId = `wire-node-${index % 1_000}`;
+  const targetId = `wire-node-${(index + 1) % 1_000}`;
+  wireFanoutStore.subscribeNode(sourceId, () => wireFanoutNotifications++);
+  wireFanoutStore.subscribeNode(targetId, () => wireFanoutNotifications++);
+}
+const wireFanoutEntries = Array.from({ length: 5 }, (_, index) => ({
+  id: `wire-node-${index * 100}`,
+  x: index * 100 + 12,
+  y: index * 100 - 8,
+}));
+let wireFanoutFrame = 0;
+
 const motionSamples = Array.from({ length: 128 }, (_, index) => ({
   tilt: ((index % 17) - 8) * 0.42,
   scale: index % 3 === 0 ? 1.016 : index % 3 === 1 ? 1.018 : 1.022,
@@ -109,6 +149,40 @@ const motionSamples = Array.from({ length: 128 }, (_, index) => ({
 
 export function registerCanvasInteractionBenchmarks(bench) {
   bench
+    .add("canvas: full scan culling 10,000 nodes", () => {
+      let visibleCount = 0;
+      for (let index = 0; index < cullingFixtures.length; index++) {
+        const node = cullingFixtures[index];
+        if (
+          node.x + node.width >= cullingViewport.left &&
+          node.x <= cullingViewport.right &&
+          node.y + node.height >= cullingViewport.top &&
+          node.y <= cullingViewport.bottom
+        ) visibleCount++;
+      }
+      return visibleCount;
+    })
+    .add("canvas: spatial culling 10,000 nodes", () => {
+      spatialCandidateCount = 0;
+      cullingSpatialIndex.forEachCandidate(
+        cullingViewport.left,
+        cullingViewport.top,
+        cullingViewport.right,
+        cullingViewport.bottom,
+        countSpatialCandidate,
+      );
+      return spatialCandidateCount;
+    })
+    .add("canvas: notify connected wire edges only (2,000 wires)", () => {
+      const offset = wireFanoutFrame++ % 2 === 0 ? 1 : -1;
+      for (let index = 0; index < wireFanoutEntries.length; index++) {
+        wireFanoutEntries[index].x += offset;
+        wireFanoutEntries[index].y -= offset;
+      }
+      wireFanoutNotifications = 0;
+      wireFanoutStore.publishPositions(wireFanoutEntries, wireFanoutNodes);
+      return wireFanoutNotifications;
+    })
     .add("canvas: fit viewport for 23-segment graph", () =>
       computeFitCanvasViewport(nodeRects, visibleNodeIds, 390, 844, {
         top: 60,

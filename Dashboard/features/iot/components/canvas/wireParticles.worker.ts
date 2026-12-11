@@ -1,18 +1,19 @@
+/// <reference lib="webworker" />
+
 import {
-  buildWireParticleTracksFromPackedGeometry,
+  samplePackedWireParticleGeometryInto,
   WIRE_PARTICLE_DURATION_MS,
   WIRE_PARTICLE_SAMPLE_STEPS,
   type WireParticleTrack,
 } from "./wireParticleGeometry";
-import type {
-  WireParticlesWorkerRequest,
-  WireParticlesWorkerResponse,
-} from "./wireParticles.protocol";
 import {
-  getWireParticleCanvasMetrics,
   renderWireParticleFrame,
+  getWireParticleCanvasMetricsFromBounds,
+  updateWireParticleTrackBounds,
+  type WireParticleBounds,
   type WireParticleCanvasMetrics,
 } from "./wireParticlesRenderer";
+import type { WireParticlesWorkerRequest, WireParticlesWorkerResponse } from "./wireParticles.protocol";
 
 interface CanvasWasmExports {
   memory: WebAssembly.Memory;
@@ -20,37 +21,96 @@ interface CanvasWasmExports {
   alloc_f32: (length: number) => number;
   dealloc_f64: (pointer: number, length: number) => void;
   dealloc_f32: (pointer: number, length: number) => void;
-  sample_bezier_tracks: (input: number, count: number, steps: number, output: number) => number;
+  sample_bezier_tracks: (
+    inputPointer: number,
+    trackCount: number,
+    outputSteps: number,
+    outputPointer: number,
+  ) => number;
 }
+
+interface CanvasWasmScratch {
+  inputPointer: number;
+  inputCapacity: number;
+  outputPointer: number;
+  outputCapacity: number;
+}
+
+const GEOMETRY_COMPONENTS = 8;
+const TRACK_POINT_STRIDE = (WIRE_PARTICLE_SAMPLE_STEPS + 1) * 2;
 
 let canvas: OffscreenCanvas | null = null;
 let context: OffscreenCanvasRenderingContext2D | null = null;
-let metrics: WireParticleCanvasMetrics | null = null;
 let tracks: WireParticleTrack[] = [];
+let trackBounds: WireParticleBounds[] = [];
+let previousPackedGeometries = new Float64Array(0);
+let previousTrackCount = 0;
+let changedIndicesScratch = new Uint32Array(0);
+let changedGeometryScratch = new Float64Array(0);
+let wasmScratch: CanvasWasmScratch = {
+  inputPointer: 0,
+  inputCapacity: 0,
+  outputPointer: 0,
+  outputCapacity: 0,
+};
+let wasmEngine: CanvasWasmExports | null = null;
+let metrics: WireParticleCanvasMetrics | null = null;
 let accentColor = "#22d3ee";
 let running = false;
-let frameId = 0;
+let frameId: number | null = null;
 let timeOrigin = 0;
 let pausedAt = 0;
-let wasmEngine: CanvasWasmExports | null = null;
-let previousPackedGeometries: Float64Array | null = null;
 let messageQueue: Promise<void> = Promise.resolve();
+
+function applyCanvasPixelSize(target: OffscreenCanvas, next: WireParticleCanvasMetrics): void {
+  const width = Math.max(1, Math.ceil(next.width * next.dpr));
+  const height = Math.max(1, Math.ceil(next.height * next.dpr));
+  if (target.width !== width) target.width = width;
+  if (target.height !== height) target.height = height;
+}
+
+function stopLoop(): void {
+  if (frameId !== null) {
+    cancelAnimationFrame(frameId);
+    frameId = null;
+  }
+}
+
+function renderFrame(timestamp: number): void {
+  if (!running || !context || !metrics || tracks.length === 0) return;
+
+  renderWireParticleFrame(
+    context,
+    tracks,
+    (timestamp - timeOrigin) / WIRE_PARTICLE_DURATION_MS,
+    metrics,
+    accentColor,
+  );
+  frameId = requestAnimationFrame(renderFrame);
+}
+
+function setRunningState(nextRunning: boolean): void {
+  if (nextRunning === running) return;
+  running = nextRunning;
+
+  if (!running) {
+    pausedAt = performance.now();
+    stopLoop();
+    return;
+  }
+
+  timeOrigin += performance.now() - pausedAt;
+  frameId = requestAnimationFrame(renderFrame);
+}
 
 async function loadCanvasWasm(url: string): Promise<CanvasWasmExports | null> {
   try {
-    const response = await fetch(url, { cache: "force-cache" });
+    const response = await fetch(url);
     if (!response.ok) return null;
+    const bytes = await response.arrayBuffer();
+    const result = await WebAssembly.instantiate(bytes, {});
+    const exports = result.instance.exports as unknown as Partial<CanvasWasmExports>;
 
-    let instance: WebAssembly.Instance;
-    try {
-      const result = await WebAssembly.instantiateStreaming(response.clone(), {});
-      instance = result.instance;
-    } catch {
-      const result = await WebAssembly.instantiate(await response.arrayBuffer(), {});
-      instance = result.instance;
-    }
-
-    const exports = instance.exports as unknown as CanvasWasmExports;
     if (
       !(exports.memory instanceof WebAssembly.Memory) ||
       typeof exports.alloc_f64 !== "function" ||
@@ -62,104 +122,159 @@ async function loadCanvasWasm(url: string): Promise<CanvasWasmExports | null> {
       return null;
     }
 
-    return exports;
+    return exports as CanvasWasmExports;
   } catch {
     return null;
   }
 }
 
-function buildWireParticleTracksWithRust(
-  packed: Float64Array,
+function ensureChangedScratch(trackCount: number): void {
+  if (changedIndicesScratch.length < trackCount) {
+    changedIndicesScratch = new Uint32Array(trackCount);
+  }
+
+  const requiredGeometryLength = trackCount * GEOMETRY_COMPONENTS;
+
+  if (changedGeometryScratch.length < requiredGeometryLength) {
+    changedGeometryScratch = new Float64Array(requiredGeometryLength);
+  }
+}
+
+function ensureWasmScratch(
   engine: CanvasWasmExports,
-): WireParticleTrack[] {
-  const trackCount = Math.floor(packed.length / 8);
-  const outputLength = trackCount * (WIRE_PARTICLE_SAMPLE_STEPS + 1) * 2;
-  const inputPointer = engine.alloc_f64(packed.length);
-  const outputPointer = engine.alloc_f32(outputLength);
+  inputLength: number,
+  outputLength: number,
+): void {
+  if (wasmScratch.inputCapacity < inputLength) {
+    if (wasmScratch.inputPointer !== 0) {
+      engine.dealloc_f64(wasmScratch.inputPointer, wasmScratch.inputCapacity);
+    }
 
-  try {
-    new Float64Array(engine.memory.buffer, inputPointer, packed.length).set(packed);
-    const written = engine.sample_bezier_tracks(
-      inputPointer,
-      trackCount,
-      WIRE_PARTICLE_SAMPLE_STEPS,
-      outputPointer,
+    wasmScratch.inputPointer = engine.alloc_f64(inputLength);
+    wasmScratch.inputCapacity = inputLength;
+
+    if (wasmScratch.inputPointer === 0) {
+      throw new Error("Rust Canvas engine could not allocate its input buffer.");
+    }
+  }
+
+  if (wasmScratch.outputCapacity < outputLength) {
+    if (wasmScratch.outputPointer !== 0) {
+      engine.dealloc_f32(wasmScratch.outputPointer, wasmScratch.outputCapacity);
+    }
+
+    wasmScratch.outputPointer = engine.alloc_f32(outputLength);
+    wasmScratch.outputCapacity = outputLength;
+
+    if (wasmScratch.outputPointer === 0) {
+      throw new Error("Rust Canvas engine could not allocate its output buffer.");
+    }
+  }
+}
+
+function releaseWasmScratch(engine: CanvasWasmExports | null): void {
+  if (engine) {
+    if (wasmScratch.inputPointer !== 0 && wasmScratch.inputCapacity > 0) {
+      engine.dealloc_f64(wasmScratch.inputPointer, wasmScratch.inputCapacity);
+    }
+
+    if (wasmScratch.outputPointer !== 0 && wasmScratch.outputCapacity > 0) {
+      engine.dealloc_f32(wasmScratch.outputPointer, wasmScratch.outputCapacity);
+    }
+  }
+
+  wasmScratch = {
+    inputPointer: 0,
+    inputCapacity: 0,
+    outputPointer: 0,
+    outputCapacity: 0,
+  };
+}
+
+function ensureTrack(index: number): WireParticleTrack {
+  let track = tracks[index];
+
+  if (!track) {
+    track = { points: new Float32Array(TRACK_POINT_STRIDE) };
+    tracks[index] = track;
+  }
+
+  if (!trackBounds[index]) {
+    trackBounds[index] = {
+      minX: Number.POSITIVE_INFINITY,
+      minY: Number.POSITIVE_INFINITY,
+      maxX: Number.NEGATIVE_INFINITY,
+      maxY: Number.NEGATIVE_INFINITY,
+    };
+  }
+
+  return track;
+}
+
+function sampleChangedTracksWithJavaScript(changedCount: number): void {
+  for (let changedIndex = 0; changedIndex < changedCount; changedIndex++) {
+    const track = ensureTrack(changedIndicesScratch[changedIndex]);
+
+    samplePackedWireParticleGeometryInto(
+      changedGeometryScratch,
+      changedIndex * GEOMETRY_COMPONENTS,
+      track.points,
     );
-    if (written !== outputLength) {
-      throw new Error("Rust Canvas engine returned an invalid sample count.");
-    }
-
-    const output = new Float32Array(engine.memory.buffer, outputPointer, outputLength).slice();
-    const stride = (WIRE_PARTICLE_SAMPLE_STEPS + 1) * 2;
-    const result: WireParticleTrack[] = [];
-    for (let index = 0; index < trackCount; index++) {
-      result.push({ points: output.subarray(index * stride, (index + 1) * stride) });
-    }
-    return result;
-  } finally {
-    engine.dealloc_f64(inputPointer, packed.length);
-    engine.dealloc_f32(outputPointer, outputLength);
+    updateWireParticleTrackBounds(track, trackBounds[changedIndicesScratch[changedIndex]]);
   }
 }
 
-function applyCanvasPixelSize(target: OffscreenCanvas, next: WireParticleCanvasMetrics): void {
-  const width = Math.max(1, Math.ceil(next.width * next.dpr));
-  const height = Math.max(1, Math.ceil(next.height * next.dpr));
-  if (target.width !== width) target.width = width;
-  if (target.height !== height) target.height = height;
-}
+function sampleChangedTracksWithRust(changedCount: number, engine: CanvasWasmExports): void {
+  const inputLength = changedCount * GEOMETRY_COMPONENTS;
+  const outputLength = changedCount * TRACK_POINT_STRIDE;
+  ensureWasmScratch(engine, inputLength, outputLength);
 
-function stopLoop(): void {
-  if (frameId !== 0 && globalThis.cancelAnimationFrame) {
-    globalThis.cancelAnimationFrame(frameId);
-    frameId = 0;
+  const input = new Float64Array(engine.memory.buffer, wasmScratch.inputPointer, inputLength);
+
+  for (let index = 0; index < inputLength; index++) {
+    input[index] = changedGeometryScratch[index];
   }
-}
 
-function scheduleNextFrame(): void {
-  if (running && frameId === 0 && globalThis.requestAnimationFrame) {
-    frameId = globalThis.requestAnimationFrame(renderTick);
-  }
-}
-
-function renderTick(timestamp: number): void {
-  frameId = 0;
-  if (!running || !context || !metrics || tracks.length === 0) return;
-  renderWireParticleFrame(
-    context,
-    tracks,
-    (timestamp - timeOrigin) / WIRE_PARTICLE_DURATION_MS,
-    metrics,
-    accentColor,
+  const written = engine.sample_bezier_tracks(
+    wasmScratch.inputPointer,
+    changedCount,
+    WIRE_PARTICLE_SAMPLE_STEPS,
+    wasmScratch.outputPointer,
   );
-  scheduleNextFrame();
-}
 
-function setRunningState(nextRunning: boolean): void {
-  if (nextRunning === running) return;
-  running = nextRunning;
-  if (!running) {
-    pausedAt = performance.now();
-    stopLoop();
-    return;
+  if (written !== outputLength) {
+    throw new Error("Rust Canvas engine returned an invalid sample count.");
   }
-  const resumedAt = performance.now();
-  if (pausedAt > 0) timeOrigin += resumedAt - pausedAt;
-  else timeOrigin = resumedAt;
-  scheduleNextFrame();
+
+  const output = new Float32Array(engine.memory.buffer, wasmScratch.outputPointer, outputLength);
+
+  for (let changedIndex = 0; changedIndex < changedCount; changedIndex++) {
+    const track = ensureTrack(changedIndicesScratch[changedIndex]);
+    const outputOffset = changedIndex * TRACK_POINT_STRIDE;
+
+    for (let pointIndex = 0; pointIndex < TRACK_POINT_STRIDE; pointIndex++) {
+      track.points[pointIndex] = output[outputOffset + pointIndex];
+    }
+
+    updateWireParticleTrackBounds(track, trackBounds[changedIndicesScratch[changedIndex]]);
+  }
 }
 
-function rebuildTracks(geometries: Float64Array, dpr: number): WireParticleCanvasMetrics {
-  const trackCount = Math.floor(geometries.length / 8);
-  const nextTracks = new Array<WireParticleTrack>(trackCount);
-  const changedIndices: number[] = [];
+function rebuildTracks(
+  geometries: Float64Array,
+  dpr: number,
+): WireParticleCanvasMetrics {
+  const trackCount = Math.floor(geometries.length / GEOMETRY_COMPONENTS);
+  ensureChangedScratch(trackCount);
+
+  let changedCount = 0;
 
   for (let index = 0; index < trackCount; index++) {
-    const offset = index * 8;
-    let unchanged = previousPackedGeometries !== null && index < tracks.length;
+    const offset = index * GEOMETRY_COMPONENTS;
+    let unchanged = index < previousTrackCount && index < tracks.length;
 
-    if (unchanged && previousPackedGeometries) {
-      for (let component = 0; component < 8; component++) {
+    if (unchanged) {
+      for (let component = 0; component < GEOMETRY_COMPONENTS; component++) {
         if (previousPackedGeometries[offset + component] !== geometries[offset + component]) {
           unchanged = false;
           break;
@@ -167,41 +282,51 @@ function rebuildTracks(geometries: Float64Array, dpr: number): WireParticleCanva
       }
     }
 
-    if (unchanged) nextTracks[index] = tracks[index];
-    else changedIndices.push(index);
-  }
+    if (unchanged) continue;
 
-  if (changedIndices.length > 0) {
-    const changedPacked = new Float64Array(changedIndices.length * 8);
-    for (let changedIndex = 0; changedIndex < changedIndices.length; changedIndex++) {
-      const sourceOffset = changedIndices[changedIndex] * 8;
-      changedPacked.set(geometries.subarray(sourceOffset, sourceOffset + 8), changedIndex * 8);
+    changedIndicesScratch[changedCount] = index;
+    const changedOffset = changedCount * GEOMETRY_COMPONENTS;
+
+    for (let component = 0; component < GEOMETRY_COMPONENTS; component++) {
+      changedGeometryScratch[changedOffset + component] = geometries[offset + component];
     }
 
-    let changedTracks: WireParticleTrack[];
+    changedCount++;
+  }
+
+  if (changedCount > 0) {
     if (wasmEngine) {
       try {
-        changedTracks = buildWireParticleTracksWithRust(changedPacked, wasmEngine);
+        sampleChangedTracksWithRust(changedCount, wasmEngine);
       } catch {
-        // Keep the worker alive if this browser's WASM runtime rejects a compute call.
+        const failedEngine = wasmEngine;
         wasmEngine = null;
-        changedTracks = buildWireParticleTracksFromPackedGeometry(changedPacked);
+        releaseWasmScratch(failedEngine);
+        sampleChangedTracksWithJavaScript(changedCount);
       }
     } else {
-      changedTracks = buildWireParticleTracksFromPackedGeometry(changedPacked);
-    }
-
-    for (let index = 0; index < changedIndices.length; index++) {
-      nextTracks[changedIndices[index]] = changedTracks[index];
+      sampleChangedTracksWithJavaScript(changedCount);
     }
   }
 
-  tracks = nextTracks;
-  previousPackedGeometries = geometries;
-  const next = getWireParticleCanvasMetrics(tracks, dpr);
+  tracks.length = trackCount;
+  trackBounds.length = trackCount;
+
+  if (previousPackedGeometries.length < geometries.length) {
+    previousPackedGeometries = new Float64Array(geometries.length);
+  }
+
+  previousPackedGeometries.set(geometries);
+  previousTrackCount = trackCount;
+
+  const next = getWireParticleCanvasMetricsFromBounds(trackBounds, dpr);
+
   if (!next) throw new Error("Wire particle geometry did not produce valid canvas bounds.");
+
   metrics = next;
+
   if (canvas) applyCanvasPixelSize(canvas, next);
+
   return next;
 }
 
@@ -211,6 +336,7 @@ async function handleMessage(message: WireParticlesWorkerRequest): Promise<void>
       stopLoop();
       canvas = message.canvas;
       context = canvas.getContext("2d", { alpha: true });
+
       if (!context) {
         self.postMessage({
           kind: "error",
@@ -218,6 +344,7 @@ async function handleMessage(message: WireParticlesWorkerRequest): Promise<void>
         } satisfies WireParticlesWorkerResponse);
         return;
       }
+
       wasmEngine = await loadCanvasWasm(message.wasmUrl);
       accentColor = message.accentColor;
       const next = rebuildTracks(message.geometries, message.metricsDpr);
@@ -225,21 +352,31 @@ async function handleMessage(message: WireParticlesWorkerRequest): Promise<void>
       pausedAt = message.running ? 0 : timeOrigin;
       running = false;
       setRunningState(message.running);
-      self.postMessage({
-        kind: "ready",
-        metrics: next,
-        engine: wasmEngine ? "rust" : "javascript",
-      } satisfies WireParticlesWorkerResponse);
+
+      self.postMessage(
+        {
+          kind: "ready",
+          metrics: next,
+          engine: wasmEngine ? "rust" : "javascript",
+          recycledGeometries: message.geometries,
+        } satisfies WireParticlesWorkerResponse,
+        [message.geometries.buffer],
+      );
       break;
     }
     case "update": {
       accentColor = message.accentColor;
       const next = rebuildTracks(message.geometries, message.metricsDpr);
-      self.postMessage({
-        kind: "updated",
-        metrics: next,
-        engine: wasmEngine ? "rust" : "javascript",
-      } satisfies WireParticlesWorkerResponse);
+
+      self.postMessage(
+        {
+          kind: "updated",
+          metrics: next,
+          engine: wasmEngine ? "rust" : "javascript",
+          recycledGeometries: message.geometries,
+        } satisfies WireParticlesWorkerResponse,
+        [message.geometries.buffer],
+      );
       break;
     }
     case "visibility":
@@ -249,13 +386,20 @@ async function handleMessage(message: WireParticlesWorkerRequest): Promise<void>
     case "dispose":
       running = false;
       stopLoop();
+
       if (context && canvas) context.clearRect(0, 0, canvas.width, canvas.height);
+
+      releaseWasmScratch(wasmEngine);
       tracks = [];
+      trackBounds = [];
+      previousPackedGeometries = new Float64Array(0);
+      previousTrackCount = 0;
+      changedIndicesScratch = new Uint32Array(0);
+      changedGeometryScratch = new Float64Array(0);
       context = null;
       canvas = null;
       metrics = null;
       wasmEngine = null;
-      previousPackedGeometries = null;
       self.close();
       break;
   }

@@ -1,4 +1,5 @@
 import type { CanvasViewport } from "./canvasTypes";
+import { createCanvasSpatialIndex, type CanvasSpatialIndex } from "./canvasSpatialIndex";
 
 interface CanvasNodeBounds {
   element: HTMLElement;
@@ -6,6 +7,7 @@ interface CanvasNodeBounds {
   y: number;
   width: number;
   height: number;
+  active: boolean;
 }
 
 interface CanvasViewportCuller {
@@ -14,6 +16,8 @@ interface CanvasViewportCuller {
 }
 
 const cullers = new WeakMap<HTMLElement, CanvasViewportCuller>();
+const CANVAS_NODE_SELECTOR = "[data-canvas-node='true']";
+const CANVAS_CULL_OVERSCAN = 0.65;
 
 function readNodeBounds(element: HTMLElement): CanvasNodeBounds {
   return {
@@ -22,44 +26,162 @@ function readNodeBounds(element: HTMLElement): CanvasNodeBounds {
     y: Number(element.dataset.canvasNodeY) || 0,
     width: Number(element.dataset.canvasNodeWidth) || 0,
     height: Number(element.dataset.canvasNodeHeight) || 0,
+    active: element.dataset.canvasNodeActive === "true",
   };
 }
 
-function createCanvasViewportCuller(container: HTMLElement, worldPlane: HTMLElement): CanvasViewportCuller {
+function containsCanvasNode(node: Node): boolean {
+  if (node.nodeType !== Node.ELEMENT_NODE) return false;
+
+  const element = node as Element;
+
+  return element.matches(CANVAS_NODE_SELECTOR) || element.querySelector(CANVAS_NODE_SELECTOR) !== null;
+}
+
+function createCanvasViewportCuller(
+  container: HTMLElement,
+  worldPlane: HTMLElement,
+): CanvasViewportCuller {
   let nodes: CanvasNodeBounds[] = [];
+  let spatialIndex: CanvasSpatialIndex | null = null;
+  let activeNodeIndices: number[] = [];
+  let visibleNodes = new Set<number>();
+  let nextVisibleNodes = new Set<number>();
   let latestViewport: CanvasViewport = { x: 0, y: 0, zoom: 1 };
+  let containerWidth = container.clientWidth;
+  let containerHeight = container.clientHeight;
 
   const apply = () => {
+    if (!spatialIndex || nodes.length === 0) return;
+
     const zoom = Math.max(0.001, latestViewport.zoom);
-    const width = container.clientWidth / zoom;
-    const height = container.clientHeight / zoom;
-    const overscanX = Math.max(180, width * 0.65);
-    const overscanY = Math.max(180, height * 0.65);
+    const width = containerWidth / zoom;
+    const height = containerHeight / zoom;
+    const overscanX = Math.max(180, width * CANVAS_CULL_OVERSCAN);
+    const overscanY = Math.max(180, height * CANVAS_CULL_OVERSCAN);
     const left = -latestViewport.x / zoom - overscanX;
     const top = -latestViewport.y / zoom - overscanY;
-    const right = (container.clientWidth - latestViewport.x) / zoom + overscanX;
-    const bottom = (container.clientHeight - latestViewport.y) / zoom + overscanY;
+    const right = (containerWidth - latestViewport.x) / zoom + overscanX;
+    const bottom = (containerHeight - latestViewport.y) / zoom + overscanY;
 
-    for (let index = 0; index < nodes.length; index++) {
+    nextVisibleNodes.clear();
+
+    const revealIfVisible = (index: number) => {
       const node = nodes[index];
-      const element = node.element;
-      const active = element.dataset.canvasNodeActive === "true";
+
+      if (!node) return;
+
       const visible =
-        active ||
-        !(node.x + node.width < left || node.x > right || node.y + node.height < top || node.y > bottom);
-      const display = visible ? "" : "none";
-      if (element.style.display !== display) element.style.display = display;
+        node.active ||
+        !(
+          node.x + node.width < left ||
+          node.x > right ||
+          node.y + node.height < top ||
+          node.y > bottom
+        );
+
+      if (!visible) return;
+
+      nextVisibleNodes.add(index);
+
+      if (node.element.style.display === "none") {
+        node.element.style.display = "";
+      }
+    };
+
+    spatialIndex.forEachCandidate(left, top, right, bottom, revealIfVisible);
+
+    for (let index = 0; index < activeNodeIndices.length; index++) {
+      revealIfVisible(activeNodeIndices[index]);
     }
+
+    for (const index of visibleNodes) {
+      if (nextVisibleNodes.has(index)) continue;
+
+      const node = nodes[index];
+
+      if (node && !node.active && node.element.style.display !== "none") {
+        node.element.style.display = "none";
+      }
+    }
+
+    const previousVisibleNodes = visibleNodes;
+    visibleNodes = nextVisibleNodes;
+    nextVisibleNodes = previousVisibleNodes;
   };
 
   const refresh = () => {
-    const elements = worldPlane.querySelectorAll<HTMLElement>("[data-canvas-node='true']");
-    nodes = [];
-    for (let index = 0; index < elements.length; index++) nodes.push(readNodeBounds(elements[index]));
+    const previousNodes = nodes;
+    const elements = worldPlane.querySelectorAll<HTMLElement>(CANVAS_NODE_SELECTOR);
+    const nextNodes: CanvasNodeBounds[] = [];
+    const nextActiveNodeIndices: number[] = [];
+
+    for (let index = 0; index < elements.length; index++) {
+      const node = readNodeBounds(elements[index]);
+      nextNodes.push(node);
+
+      if (node.active) nextActiveNodeIndices.push(index);
+    }
+
+    nodes = nextNodes;
+    activeNodeIndices = nextActiveNodeIndices;
+    spatialIndex = createCanvasSpatialIndex(nodes);
+    visibleNodes.clear();
+    nextVisibleNodes.clear();
+
+    for (let index = 0; index < nodes.length; index++) {
+      if (nodes[index].element.style.display !== "none") visibleNodes.add(index);
+    }
+
+    for (let index = 0; index < previousNodes.length; index++) {
+      const element = previousNodes[index].element;
+
+      if (!element.isConnected && element.style.display === "none") {
+        element.style.display = "";
+      }
+    }
+
     apply();
   };
 
-  const observer = typeof MutationObserver === "undefined" ? null : new MutationObserver(refresh);
+  const syncContainerSize = (width: number, height: number) => {
+    if (width === containerWidth && height === containerHeight) return;
+
+    containerWidth = width;
+    containerHeight = height;
+    apply();
+  };
+
+  const observer =
+    typeof MutationObserver === "undefined"
+      ? null
+      : new MutationObserver((records) => {
+          for (const record of records) {
+            if (record.type === "attributes") {
+              if ((record.target as HTMLElement).matches(CANVAS_NODE_SELECTOR)) {
+                refresh();
+                return;
+              }
+
+              continue;
+            }
+
+            for (const node of record.addedNodes) {
+              if (containsCanvasNode(node)) {
+                refresh();
+                return;
+              }
+            }
+
+            for (const node of record.removedNodes) {
+              if (containsCanvasNode(node)) {
+                refresh();
+                return;
+              }
+            }
+          }
+        });
+
   observer?.observe(worldPlane, {
     subtree: true,
     childList: true,
@@ -73,23 +195,63 @@ function createCanvasViewportCuller(container: HTMLElement, worldPlane: HTMLElem
     ],
   });
 
-  const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(apply);
+  const resizeObserver =
+    typeof ResizeObserver === "undefined"
+      ? null
+      : new ResizeObserver((entries) => {
+          const entry = entries[0];
+
+          if (entry) {
+            syncContainerSize(entry.contentRect.width, entry.contentRect.height);
+          }
+        });
+
+  const handleWindowResize = () => {
+    syncContainerSize(container.clientWidth, container.clientHeight);
+  };
+
   resizeObserver?.observe(container);
+
+  if (!resizeObserver && typeof window !== "undefined") {
+    window.addEventListener("resize", handleWindowResize, { passive: true });
+  }
+
   refresh();
 
   return {
     update(viewport) {
+      if (
+        latestViewport.x === viewport.x &&
+        latestViewport.y === viewport.y &&
+        latestViewport.zoom === viewport.zoom
+      ) {
+        return;
+      }
+
       latestViewport = viewport;
+
       if (!observer) refresh();
       else apply();
     },
     dispose() {
       observer?.disconnect();
       resizeObserver?.disconnect();
-      for (const node of nodes) {
-        if (node.element.style.display === "none") node.element.style.display = "";
+
+      if (!resizeObserver && typeof window !== "undefined") {
+        window.removeEventListener("resize", handleWindowResize);
       }
+
+      for (let index = 0; index < nodes.length; index++) {
+        const element = nodes[index].element;
+
+        if (element.style.display === "none") element.style.display = "";
+      }
+
       nodes = [];
+      activeNodeIndices = [];
+      spatialIndex = null;
+      visibleNodes.clear();
+      nextVisibleNodes.clear();
     },
   };
 }
@@ -101,18 +263,24 @@ export function updateCanvasNodeCulling(
   viewport: CanvasViewport,
 ): void {
   if (!container || !worldPlane) return;
+
   let culler = cullers.get(worldPlane);
+
   if (!culler) {
     culler = createCanvasViewportCuller(container, worldPlane);
     cullers.set(worldPlane, culler);
   }
+
   culler.update(viewport);
 }
 
 export function disposeCanvasNodeCulling(worldPlane: HTMLElement | null): void {
   if (!worldPlane) return;
+
   const culler = cullers.get(worldPlane);
+
   if (!culler) return;
+
   culler.dispose();
   cullers.delete(worldPlane);
 }
