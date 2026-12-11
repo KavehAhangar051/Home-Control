@@ -58,7 +58,7 @@ export function ConditionActionsList({
   const hasDoubleClick = actions.some((action) => action.reqHold === RULE_TRIGGER_DOUBLE_CLICK);
   const hasClickCoexistence = !isDigitalSensor && hasSingleClick && hasDoubleClick;
   const hasMixedConditionalTrigger = actions.some((candidate) => {
-    const hasCond = (candidate.conditions?.some((c) => c.enabled !== false) ?? false);
+    const hasCond = candidate.conditions?.some((c) => c.enabled !== false) ?? false;
     if (!hasCond) return false;
     return actions.some(
       (other) =>
@@ -215,8 +215,8 @@ export function ConditionActionsList({
         >
           <Info aria-hidden="true" className="mt-0.5 size-3 shrink-0 text-accent3" />
           <p className="leading-relaxed">
-            برای هر الگو، عملیات بدون شرط ابتدا اجرا می‌شوند و سپس عملیات‌های شرط‌دار در صورت
-            برقراری شرط اجرا می‌گردند.
+            برای هر الگو، عملیات بدون شرط ابتدا اجرا می‌شوند و سپس عملیات‌های شرط‌دار در صورت برقراری
+            شرط اجرا می‌گردند.
           </p>
         </div>
       )}
