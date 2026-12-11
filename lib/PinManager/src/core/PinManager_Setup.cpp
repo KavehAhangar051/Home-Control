@@ -526,7 +526,6 @@ bool PinManager::removeSegmentByIndex(int idx) {
   entry->virt.adcResolution = DEFAULT_ADC_RESOLUTION;
   entry->virt.adcSampleIntervalMs = DEFAULT_ADC_SAMPLE_INTERVAL_MS;
   entry->virt.adcDeltaThreshold = DEFAULT_ADC_DELTA_THRESHOLD;
-  entry->pendingHoldAction = RuleAction();
   entry->isHandled = false;
   entry->clickCount = 0;
   entry->clickPolarity = false;
