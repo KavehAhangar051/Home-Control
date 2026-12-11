@@ -1,3 +1,9 @@
+## Dashboard 1.41.5 — تقسیم ماژولار مخزن احراز هویت محلی
+
+- فایل `features/auth/services/localAuthVault.ts` (۱۳۰۱ خط) به ده ماژول متمرکز تقسیم شد: تایپ‌ها، ثابت‌ها، پارس/اعتبارسنجی سند، ذخیره‌سازی، هستهٔ نشست و حسابرسی، جریان احراز هویت، مدیریت کاربران، خودخدمت کاربر، کش آفلاین حساب‌های ابری؛ کلاس `LocalAuthVault` اکنون پوستهٔ سبکی است که به ماژول‌ها واگذار می‌کند.
+- رفتار امنیتی (قفل ورود، PBKDF2، RBAC، حسابرسی)، payload ذخیره‌سازی و API عمومی (۴ export) کاملاً بدون تغییر باقی ماندند؛ بهبود در خوانایی، سرعت HMR و tree-shaking است.
+- Dashboard PATCH؛ Native بدون تغییر (1.10.3).
+
 ## Dashboard 1.41.4 — Add safe offline group voice control
 
 - Adds natural Persian on/off matching for named groups in push-to-talk and Android always-on voice control. Group names enter Vosk's contextual grammar, but the resolver only dispatches a group when every member is a unique, writable output the current user is authorized to control; mixed, inaccessible, invalid, or ambiguous groups fail closed. No operation beyond on/off is introduced. Dashboard-only PATCH; Native remains 1.10.3.
