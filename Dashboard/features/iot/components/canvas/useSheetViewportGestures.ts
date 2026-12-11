@@ -10,7 +10,11 @@ import {
 } from "./sheetViewportAnimator";
 import { installSheetGestureStateMachine } from "./useSheetViewportGestures.machine";
 import type { UseSheetViewportGesturesOptions } from "./useSheetViewportGestures.types";
-import { disposeCanvasNodeCulling } from "./canvasViewportCulling";
+import {
+  disposeCanvasNodeCulling,
+  finishCanvasNodeCullingAnimation,
+  prepareCanvasNodeCullingForPath,
+} from "./canvasViewportCulling";
 
 export type { UseSheetViewportGesturesOptions } from "./useSheetViewportGestures.types";
 
@@ -147,6 +151,8 @@ export function useSheetViewportGestures({
   if (!animatorRef.current) {
     animatorRef.current = createSheetViewportAnimator({
       getContainer: () => containerRef.current,
+      getWorldPlane: () => worldPlaneRef.current,
+      getGridLayer: () => gridLayerRef.current,
       getCurrentViewport: () => viewportRef.current,
       applyTransientViewport: (next) => {
         applyFastTransientViewport(next);
@@ -154,6 +160,10 @@ export function useSheetViewportGestures({
       commitViewport: (finalVp) => {
         commitFinalViewport(finalVp);
       },
+      prepareViewportAnimation: (start, end) =>
+        prepareCanvasNodeCullingForPath(containerRef.current, worldPlaneRef.current, start, end),
+      finishViewportAnimation: (viewport) =>
+        finishCanvasNodeCullingAnimation(worldPlaneRef.current, viewport),
     });
   }
 

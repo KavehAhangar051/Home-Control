@@ -84,9 +84,13 @@ export function applyViewportToDom(
 
 export interface SheetViewportAnimatorDeps {
   getContainer: () => HTMLDivElement | null;
+  getWorldPlane: () => HTMLElement | null;
+  getGridLayer: () => HTMLElement | null;
   getCurrentViewport: () => CanvasViewport;
   applyTransientViewport: (next: CanvasViewport) => void;
   commitViewport: (finalViewport: CanvasViewport) => void;
+  prepareViewportAnimation?: (start: CanvasViewport, end: CanvasViewport) => boolean;
+  finishViewportAnimation?: (viewport: CanvasViewport) => void;
 }
 
 export interface SheetViewportAnimator {
@@ -100,6 +104,51 @@ const MIN_INERTIA_SPEED_PX_PER_MS = 0.32;
 const STOP_INERTIA_SPEED_PX_PER_MS = 0.024;
 const STOP_INERTIA_SPEED_SQUARED = STOP_INERTIA_SPEED_PX_PER_MS ** 2;
 const MAX_INERTIA_SPEED_PX_PER_MS = 3.2;
+const COMPOSITOR_INERTIA_FRAME_MS = 1000 / 60;
+const MAX_COMPOSITOR_INERTIA_FRAMES = 120;
+const COMPOSITOR_EASE_OUT_CUBIC = "cubic-bezier(0.333333, 1, 0.666667, 1)";
+
+interface CameraKeyframe {
+  x: number;
+  y: number;
+}
+
+/** Reads the compositor's current camera matrix once when an animation is interrupted. */
+function readCompositorViewport(deps: SheetViewportAnimatorDeps): CanvasViewport | null {
+  const plane = deps.getWorldPlane();
+  const view = plane?.ownerDocument.defaultView;
+
+  if (!plane || !view) return null;
+
+  const transform = view.getComputedStyle(plane).transform;
+
+  if (!transform || transform === "none") return null;
+
+  try {
+    const matrix = new DOMMatrixReadOnly(transform);
+    const zoom = Math.hypot(matrix.a, matrix.b);
+
+    if (!Number.isFinite(matrix.e) || !Number.isFinite(matrix.f) || !Number.isFinite(zoom)) {
+      return null;
+    }
+
+    return { x: matrix.e, y: matrix.f, zoom: clampCanvasZoom(zoom) };
+  } catch {
+    const is3d = transform.startsWith("matrix3d(");
+    const open = transform.indexOf("(");
+
+    if (open < 0) return null;
+
+    const values = transform.slice(open + 1, -1).split(",").map(Number);
+    const x = values[is3d ? 12 : 4];
+    const y = values[is3d ? 13 : 5];
+    const zoom = Math.hypot(values[0], values[1]);
+
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(zoom)) return null;
+
+    return { x, y, zoom: clampCanvasZoom(zoom) };
+  }
+}
 
 /** Avoid repeating imperative DOM/store updates when frame quantization yields the same viewport. */
 function applyViewportIfChanged(deps: SheetViewportAnimatorDeps, next: CanvasViewport): void {
@@ -122,20 +171,121 @@ export function createSheetViewportAnimator(
   let activeFrameId: number | null = null;
   let activeMode: "idle" | "flight" | "zoom" | "inertia" = "idle";
   let zoomTargetViewport: CanvasViewport | null = null;
+  let compositorAnimations: Animation[] = [];
 
   const stopAnimationLoop = (shouldCommit: boolean) => {
+    const hadActiveLoop = activeMode !== "idle";
+
+    if (compositorAnimations.length > 0) {
+      const sampledViewport = readCompositorViewport(deps) ?? deps.getCurrentViewport();
+
+      for (const animation of compositorAnimations) animation.cancel();
+      compositorAnimations = [];
+      deps.finishViewportAnimation?.(sampledViewport);
+      deps.applyTransientViewport(sampledViewport);
+    }
+
     if (activeFrameId !== null) {
       cancelAnimationFrame(activeFrameId);
       activeFrameId = null;
     }
 
-    const hadActiveLoop = activeMode !== "idle";
     activeMode = "idle";
     zoomTargetViewport = null;
 
     if (shouldCommit && hadActiveLoop) {
       deps.commitViewport(deps.getCurrentViewport());
     }
+  };
+
+  const startCompositorPanAnimation = (
+    points: CameraKeyframe[],
+    durationMs: number,
+    mode: "flight" | "inertia",
+    target: CanvasViewport,
+    easing: string,
+  ): boolean => {
+    const worldPlane = deps.getWorldPlane();
+    const gridLayer = deps.getGridLayer();
+
+    if (!worldPlane || !gridLayer || typeof worldPlane.animate !== "function" || typeof gridLayer.animate !== "function") {
+      return false;
+    }
+
+    const start = points[0];
+
+    if (!start || points.length < 2) return false;
+
+    const gridStart = getCanvasGridTransform(start.x, start.y, target.zoom);
+    const gridValues = gridStart.transform.match(/-?\d+(?:\.\d+)?/g);
+
+    if (!gridValues || gridValues.length < 2) return false;
+
+    const gridX = Number(gridValues[0]);
+    const gridY = Number(gridValues[1]);
+    const worldKeyframes: Keyframe[] = [];
+    const gridKeyframes: Keyframe[] = [];
+
+    for (let index = 0; index < points.length; index++) {
+      const point = points[index];
+      const dx = point.x - start.x;
+      const dy = point.y - start.y;
+
+      worldKeyframes.push({
+        transform: `translate3d(${point.x}px, ${point.y}px, 0) scale(${target.zoom})`,
+      });
+      gridKeyframes.push({
+        transform: `translate3d(${gridX + dx}px, ${gridY + dy}px, 0)`,
+      });
+    }
+
+    if (deps.prepareViewportAnimation && !deps.prepareViewportAnimation(start, target)) {
+      return false;
+    }
+
+    let worldAnimation: Animation | null = null;
+    let gridAnimation: Animation | null = null;
+
+    try {
+      const options: KeyframeAnimationOptions = {
+        duration: Math.max(1, durationMs),
+        easing,
+        fill: "both",
+      };
+      worldAnimation = worldPlane.animate(worldKeyframes, options);
+      gridAnimation = gridLayer.animate(gridKeyframes, options);
+    } catch {
+      worldAnimation?.cancel();
+      gridAnimation?.cancel();
+      deps.finishViewportAnimation?.(start);
+      return false;
+    }
+
+    const world = worldAnimation;
+    const grid = gridAnimation;
+
+    if (!world || !grid) {
+      world?.cancel();
+      grid?.cancel();
+      deps.finishViewportAnimation?.(start);
+      return false;
+    }
+
+    compositorAnimations = [world, grid];
+    activeMode = mode;
+
+    world.onfinish = () => {
+      if (compositorAnimations[0] !== world) return;
+
+      for (const animation of compositorAnimations) animation.cancel();
+      compositorAnimations = [];
+      activeMode = "idle";
+      deps.finishViewportAnimation?.(target);
+      deps.applyTransientViewport(target);
+      deps.commitViewport(target);
+    };
+
+    return true;
   };
 
   const cancelAll = () => {
@@ -164,6 +314,19 @@ export function createSheetViewportAnimator(
       deps.applyTransientViewport(safeTarget);
       deps.commitViewport(safeTarget);
 
+      return;
+    }
+
+    if (
+      Math.abs(dz) < 0.0005 &&
+      startCompositorPanAnimation(
+        [{ x: start.x, y: start.y }, { x: safeTarget.x, y: safeTarget.y }],
+        durationMs,
+        "flight",
+        safeTarget,
+        COMPOSITOR_EASE_OUT_CUBIC,
+      )
+    ) {
       return;
     }
 
@@ -297,9 +460,46 @@ export function createSheetViewportAnimator(
     let vy = velocityYPerMs * scale;
 
     const initialVp = deps.getCurrentViewport();
+    const zoom = initialVp.zoom;
+    let previewVx = vx;
+    let previewVy = vy;
+    let previewX = initialVp.x;
+    let previewY = initialVp.y;
+    const compositorPoints: CameraKeyframe[] = [{ x: previewX, y: previewY }];
+
+    for (let frame = 0; frame < MAX_COMPOSITOR_INERTIA_FRAMES; frame++) {
+      const decay = lookupInertiaDecay(COMPOSITOR_INERTIA_FRAME_MS);
+      previewVx *= decay;
+      previewVy *= decay;
+
+      if (previewVx * previewVx + previewVy * previewVy < STOP_INERTIA_SPEED_SQUARED) break;
+
+      previewX += previewVx * COMPOSITOR_INERTIA_FRAME_MS;
+      previewY += previewVy * COMPOSITOR_INERTIA_FRAME_MS;
+      compositorPoints.push({ x: previewX, y: previewY });
+    }
+
+    const compositorTarget: CanvasViewport = {
+      x: Math.round(previewX * 10) / 10,
+      y: Math.round(previewY * 10) / 10,
+      zoom,
+    };
+
+    if (
+      compositorPoints.length > 1 &&
+      startCompositorPanAnimation(
+        compositorPoints,
+        (compositorPoints.length - 1) * COMPOSITOR_INERTIA_FRAME_MS,
+        "inertia",
+        compositorTarget,
+        "linear",
+      )
+    ) {
+      return;
+    }
+
     let floatX = initialVp.x;
     let floatY = initialVp.y;
-    const zoom = initialVp.zoom;
     let lastTime = performance.now();
     activeMode = "inertia";
 

@@ -1,3 +1,10 @@
+## Dashboard 1.41.19 — Free Canvas compositor-owned camera motion
+
+- Runs eligible pan-only inertia and programmatic camera flights through Web Animations API transform keyframes on the world and grid layers; zoom-changing flights and unsupported cases keep the existing JavaScript fallback.
+- Samples the current computed camera matrix when a compositor animation is interrupted, preserving pointer/zoom handoff without snapping back to the animation's starting viewport.
+- Pre-reveals a bounded, spatially indexed corridor of nodes before compositor flights and keeps it available through node/size mutations; unusually long paths fall back to the existing frame-synchronous animator.
+- Leaves direct pointer tracking, pinch focal zoom, touch no-drift behavior, ESP32, backend, MQTT/WebSocket, persistence, and Native code unchanged.
+
 ## Dashboard 1.41.18 — Free Canvas camera hot-path reduction
 
 - Defers movement-triggered spatial culling to one coalesced idle task (24ms deadline, 16ms fallback), always consuming the newest viewport; node geometry/active mutations and viewport resizes still refresh immediately.

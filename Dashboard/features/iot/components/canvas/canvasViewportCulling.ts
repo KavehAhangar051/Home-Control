@@ -12,6 +12,8 @@ interface CanvasNodeBounds {
 
 interface CanvasViewportCuller {
   update: (viewport: CanvasViewport) => void;
+  prepareAnimation: (start: CanvasViewport, end: CanvasViewport) => boolean;
+  finishAnimation: (viewport: CanvasViewport) => void;
   dispose: () => void;
 }
 
@@ -61,6 +63,7 @@ function createCanvasViewportCuller(
   let pendingIdleCullId: number | null = null;
   let pendingCullTimeoutId: ReturnType<typeof setTimeout> | null = null;
   let cancelPendingCull = () => {};
+  let animationRange: { start: CanvasViewport; end: CanvasViewport; steps: number } | null = null;
 
   const hasCullWindowMoved = () => {
     const zoom = Math.max(0.001, latestViewport.zoom);
@@ -153,6 +156,61 @@ function createCanvasViewportCuller(
     nextVisibleNodes = previousVisibleNodes;
   };
 
+  const revealAnimationRange = () => {
+    if (!animationRange || !spatialIndex || nodes.length === 0) return;
+
+    const { start, end, steps } = animationRange;
+    const revealCandidate = (index: number, left: number, top: number, right: number, bottom: number) => {
+      const node = nodes[index];
+
+      if (!node) return;
+
+      const visible =
+        node.active ||
+        !(
+          node.x + node.width < left ||
+          node.x > right ||
+          node.y + node.height < top ||
+          node.y > bottom
+        );
+
+      if (!visible) return;
+
+      visibleNodes.add(index);
+
+      if (node.element.style.display === "none") node.element.style.display = "";
+    };
+
+    for (let step = 0; step <= steps; step++) {
+      const progress = step / steps;
+      const zoom = Math.max(0.001, start.zoom + (end.zoom - start.zoom) * progress);
+      const x = start.x + (end.x - start.x) * progress;
+      const y = start.y + (end.y - start.y) * progress;
+      const width = containerWidth / zoom;
+      const height = containerHeight / zoom;
+      const overscanX = Math.max(180, width * CANVAS_CULL_OVERSCAN);
+      const overscanY = Math.max(180, height * CANVAS_CULL_OVERSCAN);
+      const left = -x / zoom - overscanX;
+      const top = -y / zoom - overscanY;
+      const right = (containerWidth - x) / zoom + overscanX;
+      const bottom = (containerHeight - y) / zoom + overscanY;
+
+      spatialIndex.forEachCandidate(left, top, right, bottom, (index) => {
+        revealCandidate(index, left, top, right, bottom);
+      });
+    }
+
+    for (let index = 0; index < activeNodeIndices.length; index++) {
+      const nodeIndex = activeNodeIndices[index];
+      const node = nodes[nodeIndex];
+
+      if (node) {
+        visibleNodes.add(nodeIndex);
+        if (node.element.style.display === "none") node.element.style.display = "";
+      }
+    }
+  };
+
   const refresh = () => {
     cancelPendingCull();
     const previousNodes = nodes;
@@ -185,7 +243,8 @@ function createCanvasViewportCuller(
       }
     }
 
-    apply(true);
+    if (animationRange) revealAnimationRange();
+    else apply(true);
   };
 
   const syncContainerSize = (width: number, height: number) => {
@@ -194,7 +253,9 @@ function createCanvasViewportCuller(
     cancelPendingCull();
     containerWidth = width;
     containerHeight = height;
-    apply(true);
+
+    if (animationRange) revealAnimationRange();
+    else apply(true);
   };
 
   const observer =
@@ -277,6 +338,28 @@ function createCanvasViewportCuller(
     }
   };
 
+  const prepareAnimation = (start: CanvasViewport, end: CanvasViewport): boolean => {
+    if (!spatialIndex || nodes.length === 0) return true;
+
+    const distance = Math.hypot(end.x - start.x, end.y - start.y);
+    const stepSize = Math.max(180, Math.min(containerWidth, containerHeight) * 0.5);
+    const steps = Math.max(1, Math.ceil(distance / stepSize));
+
+    if (steps > 32) return false;
+
+    cancelPendingCull();
+    animationRange = { start, end, steps };
+    revealAnimationRange();
+    return true;
+  };
+
+  const finishAnimation = (viewport: CanvasViewport) => {
+    cancelPendingCull();
+    animationRange = null;
+    latestViewport = viewport;
+    apply(true);
+  };
+
   const resizeObserver =
     typeof ResizeObserver === "undefined"
       ? null
@@ -312,10 +395,14 @@ function createCanvasViewportCuller(
 
       latestViewport = viewport;
 
+      if (animationRange) return;
       if (hasCullWindowMoved()) scheduleCull(!observer);
     },
+    prepareAnimation,
+    finishAnimation,
     dispose() {
       cancelPendingCull();
+      animationRange = null;
       observer?.disconnect();
       resizeObserver?.disconnect();
 
@@ -354,6 +441,33 @@ export function updateCanvasNodeCulling(
   }
 
   culler.update(viewport);
+}
+
+/** Reveal the overscanned node corridor before a compositor-owned camera flight. */
+export function prepareCanvasNodeCullingForPath(
+  container: HTMLElement | null,
+  worldPlane: HTMLElement | null,
+  start: CanvasViewport,
+  end: CanvasViewport,
+): boolean {
+  if (!container || !worldPlane) return true;
+
+  let culler = cullers.get(worldPlane);
+
+  if (!culler) {
+    culler = createCanvasViewportCuller(container, worldPlane);
+    cullers.set(worldPlane, culler);
+  }
+
+  return culler.prepareAnimation(start, end);
+}
+
+export function finishCanvasNodeCullingAnimation(
+  worldPlane: HTMLElement | null,
+  viewport: CanvasViewport,
+): void {
+  if (!worldPlane) return;
+  cullers.get(worldPlane)?.finishAnimation(viewport);
 }
 
 export function disposeCanvasNodeCulling(worldPlane: HTMLElement | null): void {
