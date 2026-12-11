@@ -4,6 +4,13 @@
 - قالب `home-control-backup-v4`، سازگاری ورودی با نسخه‌های قبلی، payloadها، مسیر ذخیره‌سازی و رفتار مجوزها بدون تغییر باقی ماندند.
 - Dashboard PATCH؛ Native بدون تغییر (1.10.3).
 
+## Dashboard 1.41.11 — تقسیم ماژولار موتور صحنه سه‌بعدی فضایی
+
+- فایل `features/iot/components/spatial/spatialSceneEngine.ts` (۱۲۵۱ خط) به ماژول‌های متمرکز تقسیم شد: `spatialSceneEngine.types.ts`، `spatialSceneEngine.constants.ts`، `spatialSceneEngine.helpers.ts`، `spatialSceneEngine.engine.ts` و `spatialSceneEngine.ts` به عنوان barrel.
+- رفتار رندر WebGL، OrbitControls، CSS3D، raycast و ناوبری کیبورد بدون تغییر؛ شمارنده‌های listener ۱۴/۱۴، `cancelAnimationFrame` ۱/۱؛ ۲۵۹ تست پاس.
+- `tsc --noEmit` پاک؛ `biome` 0 خطای جدید؛ API قبلی حفظ شده.
+- Dashboard PATCH؛ Native بدون تغییر (1.10.3).
+
 ## Dashboard 1.41.9 — تفکیک پنل مدیریت کاربران
 
 - پنل بزرگ مدیریت کاربران به هماهنگ‌کننده و اجزای متمرکز فهرست، ساخت حساب، ویرایش مجوز، انتخاب دستگاه و گزارش فعالیت‌ها تقسیم شد.
