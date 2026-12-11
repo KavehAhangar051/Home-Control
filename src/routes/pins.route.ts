@@ -11,31 +11,7 @@ import {
 	canViewPinForUser,
 	extractConfigSegmentsAndDevices,
 } from "../utils/rbac";
-
-const MAX_ANALOG_VALUE = 4095;
-
-function buildPinStateUpdate(body: {
-	value?: unknown;
-	state?: unknown;
-	analogValue?: unknown;
-}): Record<string, unknown> | null {
-	const hasAnalog = typeof body.analogValue === "number" && Number.isFinite(body.analogValue);
-	const boolInput = typeof body.value === "boolean" ? body.value : typeof body.state === "boolean" ? body.state : undefined;
-
-	if (!hasAnalog && boolInput === undefined) {
-		return null;
-	}
-
-	if (hasAnalog) {
-		const analogValue = Math.max(0, Math.min(MAX_ANALOG_VALUE, Math.round(body.analogValue as number)));
-		const value = boolInput ?? analogValue > 0;
-		return analogValue > 0
-			? { value, analogValue, lastNonZeroValue: analogValue }
-			: { value, analogValue };
-	}
-
-	return { value: boolInput as boolean };
-}
+import { parsePinBatchRequestBody, parsePinStateUpdateBody } from "../schemas/runtimeSchemas";
 
 async function loadSegmentsAndComposites(env: Env) {
 	try {
@@ -69,15 +45,19 @@ export async function handlePins(
 
 	if (pinId === "batch" && method === "POST") {
 		try {
-			const body = (await request.json()) as {
-				actions: Array<{ pin: string | number; state: boolean; analogValue?: number }>;
-				source?: string;
-			};
-
-			if (!Array.isArray(body.actions)) {
-				return jsonResponse({ ack: false, error: "Invalid body, 'actions' must be an array" }, 400);
+			let rawBody: unknown;
+			try {
+				rawBody = await request.json();
+			} catch {
+				return jsonResponse({ ack: false, error: "Invalid JSON body" }, 400);
 			}
 
+			const parsedBatch = parsePinBatchRequestBody(rawBody);
+			if (!parsedBatch.ok) {
+				return jsonResponse({ ack: false, error: parsedBatch.error }, 400);
+			}
+
+			const body = parsedBatch.data;
 			const { segments, compositeDevices } = await loadSegmentsAndComposites(env);
 			const deniedPins: string[] = [];
 
@@ -113,10 +93,10 @@ export async function handlePins(
 					const stub = env.MY_DURABLE_OBJECT.get(
 						env.MY_DURABLE_OBJECT.idFromName("pin_" + action.pin)
 					);
-					const update = buildPinStateUpdate({
+					const update = parsePinStateUpdateBody({
 						state: action.state,
 						analogValue: action.analogValue,
-					}) ?? { value: !!action.state };
+					}) ?? { value: action.state };
 					return (stub as any).setState(update);
 				})
 			);
@@ -180,13 +160,14 @@ export async function handlePins(
 				);
 			}
 
-			const body = (await request.json()) as {
-				value?: unknown;
-				state?: unknown;
-				analogValue?: unknown;
-			};
+			let rawBody: unknown;
+			try {
+				rawBody = await request.json();
+			} catch {
+				return jsonResponse({ ack: false, error: "Invalid JSON body" }, 400);
+			}
 
-			const update = buildPinStateUpdate(body);
+			const update = parsePinStateUpdateBody(rawBody);
 			if (!update) {
 				return jsonResponse(
 					{ ack: false, error: "Invalid body, 'value' (boolean) or 'analogValue' (number) is required" },

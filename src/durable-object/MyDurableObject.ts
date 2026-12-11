@@ -12,8 +12,10 @@ import { scheduleNextAlarm, fireAlarm, type PendingAutomationPin } from "./alarm
 import { formatTehranTime } from "../utils/scheduler";
 import { buildEspConfigText, isAnalogInputType, isAnalogOutputType, parseManagedPin } from "../utils/esp-config";
 import type { Automation, Macro, PinConfig, PinState } from "../types";
+import { BINARY_PROTOCOL_BOUNDS } from "../utils/binaryProtocol.generated";
+import { parseEspWebSocketMessage } from "../schemas/runtimeSchemas";
 
-const MAX_ANALOG_VALUE = 4095;
+const MAX_ANALOG_VALUE = BINARY_PROTOCOL_BOUNDS.MAX_ANALOG_OUTPUT_VALUE;
 
 function areJsonValuesEqual(left: unknown, right: unknown): boolean {
 	if (Object.is(left, right)) return true;
@@ -80,23 +82,9 @@ export class MyDurableObject extends DurableObject {
 	async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
 		if (typeof message !== "string") return;
 		try {
-			const data = JSON.parse(message) as {
-				type: string;
-				pin?: string | number;
-				state?: unknown;
-				value?: unknown;
-				resolution?: unknown;
-				status?: string;
-				states?: Record<string, unknown>;
-				values?: Record<string, unknown>;
-				resolutions?: Record<string, unknown>;
-				trigger?: string;
-				rangeId?: number;
-				edge?: "enter" | "exit";
-				conditionsPassed?: boolean;
-				hasLocalConditions?: boolean;
-				workerActions?: Array<{ index: number; conditionsPassed: boolean; hasLocalConditions: boolean }>;
-			};
+			const rawData: unknown = JSON.parse(message);
+			const data = parseEspWebSocketMessage(rawData);
+			if (!data) return;
 
 			if (data.type === "get_config") {
 				console.log("[WebSocket] Config requested by ESP32");
