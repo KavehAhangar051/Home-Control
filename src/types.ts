@@ -113,6 +113,8 @@ export interface PinRule {
 	analogRanges?: AnalogRangeRule[];
 }
 
+import { GENERATED_AUX_CHIP_CODES } from "./utils/binaryProtocol.generated";
+
 export type AuxChipType =
 	| "unknown"
 	| "esp8266_01"
@@ -121,14 +123,7 @@ export type AuxChipType =
 	| "esp32_c3"
 	| "esp32_s3";
 
-export const AUX_CHIP_CODE_MAP: Readonly<Record<AuxChipType, number>> = {
-	unknown: 0,
-	esp8266_01: 1,
-	esp8266_12: 2,
-	esp32: 3,
-	esp32_c3: 4,
-	esp32_s3: 5,
-};
+export const AUX_CHIP_CODE_MAP: Readonly<Record<AuxChipType, number>> = GENERATED_AUX_CHIP_CODES;
 
 /** تنظیمات یک برد کمکی ESP (فاز ۱ سگمنت‌های مجازی) */
 export interface AuxNodeConfig {

@@ -3,6 +3,11 @@
  */
 import type { RuleAction, AnalogRangeAction, MacroHttpRequestConfig, PinConfig } from "../types";
 import { parseManagedPin } from "./esp-config";
+import {
+	BINARY_PROTOCOL_BOUNDS,
+	BINARY_PROTOCOL_FLAGS,
+	BINARY_PROTOCOL_OPCODES,
+} from "./binaryProtocol.generated";
 
 type LocalConditionResult = {
 	index: number;
@@ -24,7 +29,7 @@ type RuleEvent = {
 	workerActions?: LocalConditionResult[];
 };
 
-const MAX_ANALOG_VALUE = 4095;
+const MAX_ANALOG_VALUE = BINARY_PROTOCOL_BOUNDS.MAX_ANALOG_OUTPUT_VALUE;
 const DEFAULT_TIME_ZONE = "Asia/Tehran";
 const WEEKDAY_INDEX: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
@@ -194,9 +199,19 @@ function sendPinAction(sockets: WebSocket[], action: { pin: number; state: boole
 	let payload: Uint8Array;
 	if (typeof action.analogValue === "number") {
 		const value = Math.min(MAX_ANALOG_VALUE, Math.max(0, Math.round(action.analogValue)));
-		payload = new Uint8Array([0x0a, action.pin & 0xff, value & 0xff, (value >> 8) & 0xff]);
+		payload = new Uint8Array([
+			BINARY_PROTOCOL_OPCODES.SET_ANALOG_OUTPUT,
+			action.pin & 0xff,
+			value & 0xff,
+			(value >> 8) & 0xff,
+		]);
 	} else {
-		payload = new Uint8Array([0x08, 1, action.pin & 0xff, action.state ? 1 : 0]);
+		payload = new Uint8Array([
+			BINARY_PROTOCOL_OPCODES.BATCH_PINS,
+			1,
+			action.pin & 0xff,
+			action.state ? BINARY_PROTOCOL_FLAGS.PIN_STATE_HIGH : BINARY_PROTOCOL_FLAGS.PIN_STATE_LOW,
+		]);
 	}
 	for (const ws of sockets) {
 		try { ws.send(payload); } catch { /* closed socket */ }
@@ -293,11 +308,11 @@ export async function handleWorkerRuleEvent(
 
 	if (event.trigger === "analog_range") {
 		const rangeIndex = Number(event.rangeId);
-		if (!Number.isInteger(rangeIndex) || rangeIndex < 0 || rangeIndex >= 6) return;
+		if (!Number.isInteger(rangeIndex) || rangeIndex < 0 || rangeIndex >= BINARY_PROTOCOL_BOUNDS.MAX_ANALOG_RANGE_RULES) return;
 		// Firmware numbers only enabled ranges contiguously in its parsed rule table.
 		const activeRanges = (sourceSegment.rule.analogRanges ?? [])
 			.filter((candidate) => candidate && candidate.enabled !== false)
-			.slice(0, 6);
+			.slice(0, BINARY_PROTOCOL_BOUNDS.MAX_ANALOG_RANGE_RULES);
 		const range = activeRanges[rangeIndex];
 		if (!range || range.enabled === false || (event.edge !== "enter" && event.edge !== "exit")) return;
 		const conditions = Array.isArray(range.conditions) ? range.conditions : [];
