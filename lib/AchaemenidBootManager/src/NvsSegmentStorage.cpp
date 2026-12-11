@@ -3,6 +3,8 @@
 #include <Arduino.h>
 #include <cstdio>
 #include <cstring>
+#include <memory>
+#include <new>
 
 namespace uniuno {
 namespace {
@@ -435,13 +437,35 @@ bool readConditionsFromBlob(const uint8_t* src, size_t blobLen, size_t& offset, 
   return true;
 }
 
-bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
-  // Preserve any already-loaded auxNodes in out while resetting segments.
-  for (int i = 0; i < MAX_SEGMENTS; ++i) {
-    out.segments[i].reset();
+union NvsBankRecordBuf {
+  StoredSegmentV2 v2;
+  StoredSegmentV3 v3;
+  StoredSegmentV4 v4;
+  StoredSegmentV5 v5;
+  uint8_t v8Buf[MAX_V10_BLOB_SIZE];
+};
+
+struct SeenSegmentKey {
+  int16_t pin;
+  uint8_t nodeId;
+  uint8_t remotePin;
+  bool isVirtual : 1;
+  bool isModuleChannel : 1;
+  uint32_t idHash;
+};
+
+uint32_t hashSegmentIdDjb2(const char* s) {
+  uint32_t h = 5381U;
+  if (s == nullptr) return h;
+  while (*s != '\0') {
+    h = ((h << 5) + h) ^ static_cast<uint8_t>(*s++);
   }
-  out.count = 0;
-  out.segmentsProvided = false;
+  return h;
+}
+
+bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankRecordBuf& recordBuf,
+              ISegmentStorage::SegmentCallback onSegment, void* userData, int& outCount) {
+  outCount = 0;
 
   char countKey[8];
   char versionKey[8];
@@ -457,13 +481,7 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
     return false;
   }
 
-  union {
-    StoredSegmentV2 v2;
-    StoredSegmentV3 v3;
-    StoredSegmentV4 v4;
-    StoredSegmentV5 v5;
-    uint8_t v8Buf[MAX_V10_BLOB_SIZE];
-  } recordBuf;
+  SeenSegmentKey seen[MAX_SEGMENTS] = {};
 
   char key[16];
   for (int i = 0; i < count; ++i) {
@@ -491,14 +509,14 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
         return false;
       }
 
-      for (int previous = 0; previous < out.count; ++previous) {
-        if (out.segments[previous].pin == record.pin || strcmp(out.segments[previous].id, record.id) == 0) {
+      const uint32_t idHash = hashSegmentIdDjb2(record.id);
+      for (int previous = 0; previous < outCount; ++previous) {
+        if (seen[previous].pin == record.pin || seen[previous].idHash == idHash) {
           Serial.printf("[SegStorage] Bank %c (v2) rejected: duplicate ID or GPIO in %s\n", bank, key);
           return false;
         }
       }
 
-      SegmentConfig& segment = out.segments[out.count];
       segment.reset();
       strlcpy(segment.id, record.id, sizeof(segment.id));
       strlcpy(segment.type, record.type, sizeof(segment.type));
@@ -527,7 +545,10 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
       if (segment.rule.highActionCount == 0 && segment.rule.lowActionCount == 0) {
         segment.rule.active = false;
       }
-      ++out.count;
+      seen[outCount++] = {record.pin, AUX_NODE_ID_LOCAL, REMOTE_PIN_UNSET, false, false, idHash};
+      if (onSegment != nullptr) {
+        onSegment(segment, userData);
+      }
       continue;
     }
 
@@ -555,14 +576,14 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
         return false;
       }
 
-      for (int previous = 0; previous < out.count; ++previous) {
-        if (out.segments[previous].pin == record.pin || strcmp(out.segments[previous].id, record.id) == 0) {
+      const uint32_t idHash = hashSegmentIdDjb2(record.id);
+      for (int previous = 0; previous < outCount; ++previous) {
+        if (seen[previous].pin == record.pin || seen[previous].idHash == idHash) {
           Serial.printf("[SegStorage] Bank %c (v3) rejected: duplicate ID or GPIO in %s\n", bank, key);
           return false;
         }
       }
 
-      SegmentConfig& segment = out.segments[out.count];
       segment.reset();
       strlcpy(segment.id, record.id, sizeof(segment.id));
       strlcpy(segment.type, record.type, sizeof(segment.type));
@@ -593,7 +614,10 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
       if (segment.rule.highActionCount == 0 && segment.rule.lowActionCount == 0) {
         segment.rule.active = false;
       }
-      ++out.count;
+      seen[outCount++] = {record.pin, AUX_NODE_ID_LOCAL, REMOTE_PIN_UNSET, false, false, idHash};
+      if (onSegment != nullptr) {
+        onSegment(segment, userData);
+      }
       continue;
     }
 
@@ -629,14 +653,14 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
         return false;
       }
 
-      for (int previous = 0; previous < out.count; ++previous) {
-        if (out.segments[previous].pin == record.pin || strcmp(out.segments[previous].id, record.id) == 0) {
+      const uint32_t idHash = hashSegmentIdDjb2(record.id);
+      for (int previous = 0; previous < outCount; ++previous) {
+        if (seen[previous].pin == record.pin || seen[previous].idHash == idHash) {
           Serial.printf("[SegStorage] Bank %c (v4) rejected: duplicate ID or GPIO in %s\n", bank, key);
           return false;
         }
       }
 
-      SegmentConfig& segment = out.segments[out.count];
       segment.reset();
       strlcpy(segment.id, record.id, sizeof(segment.id));
       strlcpy(segment.type, record.type, sizeof(segment.type));
@@ -672,7 +696,10 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
       if (segment.rule.highActionCount == 0 && segment.rule.lowActionCount == 0) {
         segment.rule.active = false;
       }
-      ++out.count;
+      seen[outCount++] = {record.pin, AUX_NODE_ID_LOCAL, REMOTE_PIN_UNSET, false, false, idHash};
+      if (onSegment != nullptr) {
+        onSegment(segment, userData);
+      }
       continue;
     }
 
@@ -709,14 +736,14 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
         return false;
       }
 
-      for (int previous = 0; previous < out.count; ++previous) {
-        if (out.segments[previous].pin == record.pin || strcmp(out.segments[previous].id, record.id) == 0) {
+      const uint32_t idHash = hashSegmentIdDjb2(record.id);
+      for (int previous = 0; previous < outCount; ++previous) {
+        if (seen[previous].pin == record.pin || seen[previous].idHash == idHash) {
           Serial.printf("[SegStorage] Bank %c (v5) rejected: duplicate ID or GPIO in %s\n", bank, key);
           return false;
         }
       }
 
-      SegmentConfig& segment = out.segments[out.count];
       segment.reset();
       strlcpy(segment.id, record.id, sizeof(segment.id));
       strlcpy(segment.type, record.type, sizeof(segment.type));
@@ -760,7 +787,10 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
       if (segment.rule.highActionCount == 0 && segment.rule.lowActionCount == 0 && segment.rule.analogRangeCount == 0) {
         segment.rule.active = false;
       }
-      ++out.count;
+      seen[outCount++] = {record.pin, AUX_NODE_ID_LOCAL, REMOTE_PIN_UNSET, false, false, idHash};
+      if (onSegment != nullptr) {
+        onSegment(segment, userData);
+      }
       continue;
     }
 
@@ -827,27 +857,27 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
       return false;
     }
 
-    for (int previous = 0; previous < out.count; ++previous) {
-      if (out.segments[previous].pin == hdr.pin || strcmp(out.segments[previous].id, hdr.id) == 0) {
+    const uint32_t idHash = hashSegmentIdDjb2(hdr.id);
+    for (int previous = 0; previous < outCount; ++previous) {
+      if (seen[previous].pin == hdr.pin || seen[previous].idHash == idHash) {
         Serial.printf("[SegStorage] Bank %c (v%u) rejected: duplicate ID or pin in %s\n", bank,
                       static_cast<unsigned int>(version), key);
         return false;
       }
-      if (isVirtual && out.segments[previous].isVirtual && out.segments[previous].nodeId == hdr.nodeId &&
-          out.segments[previous].remotePin == hdr.remotePin) {
+      if (isVirtual && seen[previous].isVirtual && seen[previous].nodeId == hdr.nodeId &&
+          seen[previous].remotePin == hdr.remotePin) {
         Serial.printf("[SegStorage] Bank %c (v%u) rejected: duplicate remote binding in %s\n", bank,
                       static_cast<unsigned int>(version), key);
         return false;
       }
-      if (isModuleChannel && out.segments[previous].isModuleChannel && out.segments[previous].nodeId == hdr.nodeId &&
-          out.segments[previous].remotePin == hdr.remotePin) {
+      if (isModuleChannel && seen[previous].isModuleChannel && seen[previous].nodeId == hdr.nodeId &&
+          seen[previous].remotePin == hdr.remotePin) {
         Serial.printf("[SegStorage] Bank %c (v%u) rejected: duplicate module binding in %s\n", bank,
                       static_cast<unsigned int>(version), key);
         return false;
       }
     }
 
-    SegmentConfig& segment = out.segments[out.count];
     segment.reset();
     strlcpy(segment.id, hdr.id, sizeof(segment.id));
     strlcpy(segment.type, hdr.type, sizeof(segment.type));
@@ -1039,23 +1069,23 @@ bool loadBank(Preferences& prefs, char bank, ParseResult& out) {
     if (segment.rule.highActionCount == 0 && segment.rule.lowActionCount == 0 && segment.rule.analogRangeCount == 0) {
       segment.rule.active = false;
     }
-    ++out.count;
+    seen[outCount++] = {hdr.pin, segment.nodeId, segment.remotePin, isVirtual, isModuleChannel, idHash};
+    if (onSegment != nullptr) {
+      onSegment(segment, userData);
+    }
   }
 
-  out.success = true;
-  out.segmentsProvided = true;
   return true;
 }
 
-bool loadLegacyConfig(Preferences& prefs, ParseResult& out) {
+bool loadLegacyConfig(Preferences& prefs, SegmentConfig& segment, ISegmentStorage::SegmentCallback onSegment,
+                      void* userData, int& outCount) {
+  outCount = 0;
   const int count = prefs.getInt("count", 0);
   if (count <= 0 || count > MAX_SEGMENTS) return false;
 
+  SeenSegmentKey seen[MAX_SEGMENTS] = {};
   char key[16];
-  for (int i = 0; i < MAX_SEGMENTS; ++i) {
-    out.segments[i].reset();
-  }
-  out.count = 0;
   for (int i = 0; i < count; ++i) {
     snprintf(key, sizeof(key), "s%did", i);
     String id = prefs.getString(key, "");
@@ -1066,28 +1096,29 @@ bool loadLegacyConfig(Preferences& prefs, ParseResult& out) {
     snprintf(key, sizeof(key), "s%dao", i);
     const int autoOff = prefs.getInt(key, 0);
 
-    if (id.length() == 0 || id.length() >= sizeof(out.segments[0].id) || type.length() == 0 ||
-        type.length() >= sizeof(out.segments[0].type) || !isLocalGpioPin(pin) || out.count >= MAX_SEGMENTS) {
+    if (id.length() == 0 || id.length() >= sizeof(segment.id) || type.length() == 0 ||
+        type.length() >= sizeof(segment.type) || !isLocalGpioPin(pin) || outCount >= MAX_SEGMENTS) {
       Serial.printf("[SegStorage] Invalid legacy segment at index %d\n", i);
       return false;
     }
 
-    for (int previous = 0; previous < out.count; ++previous) {
-      if (out.segments[previous].pin == pin || strcmp(out.segments[previous].id, id.c_str()) == 0) return false;
+    const uint32_t idHash = hashSegmentIdDjb2(id.c_str());
+    for (int previous = 0; previous < outCount; ++previous) {
+      if (seen[previous].pin == pin || seen[previous].idHash == idHash) return false;
     }
 
-    SegmentConfig& segment = out.segments[out.count++];
     segment.reset();
     strlcpy(segment.id, id.c_str(), sizeof(segment.id));
     strlcpy(segment.type, type.c_str(), sizeof(segment.type));
     segment.pin = pin;
     segment.autoOffDelay = autoOff < 0 ? 0 : autoOff;
     segment.valid = true;
+    seen[outCount++] = {static_cast<int16_t>(pin), AUX_NODE_ID_LOCAL, REMOTE_PIN_UNSET, false, false, idHash};
+    if (onSegment != nullptr) {
+      onSegment(segment, userData);
+    }
   }
 
-  out.success = true;
-  out.segmentsProvided = true;
-  Serial.printf("[SegStorage] Loaded %d legacy segments; legacy format did not contain rules\n", out.count);
   return true;
 }
 } // namespace
@@ -1103,16 +1134,24 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
     return false;
   }
 
+  std::unique_ptr<uint8_t[]> blobPtr(new (std::nothrow) uint8_t[MAX_V10_BLOB_SIZE]);
+  std::unique_ptr<SegmentConfig> segmentPtr(new (std::nothrow) SegmentConfig());
+  if (!blobPtr || !segmentPtr) {
+    prefs.end();
+    Serial.println("[SegStorage] Out of heap memory allocating NVS save buffers");
+    return false;
+  }
+  uint8_t* blob = blobPtr.get();
+  SegmentConfig& segmentSnapshot = *segmentPtr;
+
   const String currentBank = prefs.getString("active", "");
   const char targetBank = currentBank == "a" ? 'b' : 'a';
   const char* bankName = targetBank == 'a' ? "a" : "b";
   char key[16];
   int savedCount = 0;
   bool writeOk = true;
-  uint8_t blob[MAX_V10_BLOB_SIZE];
 
   for (int i = 0; i < MAX_SEGMENTS; ++i) {
-    SegmentConfig segmentSnapshot;
     if (parsed != nullptr) {
       segmentSnapshot = parsed->segments[i];
       if (!segmentSnapshot.valid) continue;
@@ -1348,11 +1387,18 @@ bool NvsSegmentStorage::saveSegmentConfig(const PinManager& pinManager) {
  * the previous bank before considering the legacy flat-key format. A valid
  * zero-record bank is an intentional empty configuration, not a cache miss.
  */
-bool NvsSegmentStorage::loadSegmentConfig(ParseResult& out) {
-  out.reset();
+bool NvsSegmentStorage::loadSegmentConfig(SegmentCallback onSegment, void* userData) {
   Preferences prefs;
   if (!prefs.begin(NVS_NAMESPACE, true)) {
     Serial.println("[SegStorage] No segment config in NVS");
+    return false;
+  }
+
+  std::unique_ptr<SegmentConfig> scratch(new (std::nothrow) SegmentConfig());
+  std::unique_ptr<NvsBankRecordBuf> recordBuf(new (std::nothrow) NvsBankRecordBuf());
+  if (!scratch || !recordBuf) {
+    prefs.end();
+    Serial.println("[SegStorage] Out of heap memory allocating NVS load buffer");
     return false;
   }
 
@@ -1360,30 +1406,60 @@ bool NvsSegmentStorage::loadSegmentConfig(ParseResult& out) {
   if (activeBank == "a" || activeBank == "b") {
     const char active = activeBank[0];
     const char backup = active == 'a' ? 'b' : 'a';
+    int loadedCount = 0;
 
-    if (loadBank(prefs, active, out)) {
+    // Pass 1 validates every record before emitting any segments downstream.
+    if (loadBank(prefs, active, *scratch, *recordBuf, nullptr, nullptr, loadedCount)) {
+      if (onSegment != nullptr && loadedCount > 0) {
+        loadBank(prefs, active, *scratch, *recordBuf, onSegment, userData, loadedCount);
+      }
       prefs.end();
-      Serial.printf("[SegStorage] Loaded %d segments with rules from active NVS bank %c\n", out.count, active);
+      Serial.printf("[SegStorage] Loaded %d segments with rules from active NVS bank %c\n", loadedCount, active);
       return true;
     }
 
     Serial.printf("[SegStorage] Active bank %c is invalid; checking backup bank %c\n", active, backup);
-    if (loadBank(prefs, backup, out)) {
+    if (loadBank(prefs, backup, *scratch, *recordBuf, nullptr, nullptr, loadedCount)) {
+      if (onSegment != nullptr && loadedCount > 0) {
+        loadBank(prefs, backup, *scratch, *recordBuf, onSegment, userData, loadedCount);
+      }
       prefs.end();
-      Serial.printf("[SegStorage] Recovered %d segments with rules from backup NVS bank %c\n", out.count, backup);
+      Serial.printf("[SegStorage] Recovered %d segments with rules from backup NVS bank %c\n", loadedCount, backup);
       return true;
     }
 
     prefs.end();
-    out.reset();
     Serial.println("[SegStorage] Both versioned NVS banks are invalid; refusing stale legacy fallback");
     return false;
   }
 
-  // Backward compatibility only when no versioned bank has ever been activated.
-  const bool legacyLoaded = loadLegacyConfig(prefs, out);
+  int legacyCount = 0;
+  bool legacyLoaded = loadLegacyConfig(prefs, *scratch, nullptr, nullptr, legacyCount);
+  if (legacyLoaded && onSegment != nullptr && legacyCount > 0) {
+    legacyLoaded = loadLegacyConfig(prefs, *scratch, onSegment, userData, legacyCount);
+  }
   prefs.end();
+  if (legacyLoaded) {
+    Serial.printf("[SegStorage] Loaded %d legacy segments; legacy format did not contain rules\n", legacyCount);
+  }
   return legacyLoaded;
+}
+
+bool NvsSegmentStorage::loadSegmentConfig(ParseResult& out) {
+  out.reset();
+  auto collectSegment = [](const SegmentConfig& seg, void* userData) {
+    auto* result = static_cast<ParseResult*>(userData);
+    if (result != nullptr && result->count < MAX_SEGMENTS) {
+      result->segments[result->count++] = seg;
+    }
+  };
+  if (!loadSegmentConfig(collectSegment, &out)) {
+    out.reset();
+    return false;
+  }
+  out.success = true;
+  out.segmentsProvided = true;
+  return true;
 }
 
 } // namespace uniuno

@@ -14,6 +14,7 @@ public:
   bool saveSegmentConfig(const ParseResult& parsed) override;
   bool saveSegmentConfig(const PinManager& pinManager) override;
   bool loadSegmentConfig(ParseResult& out) override;
+  bool loadSegmentConfig(SegmentCallback onSegment, void* userData) override;
 };
 
 } // namespace uniuno

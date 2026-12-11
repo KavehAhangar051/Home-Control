@@ -10,6 +10,7 @@
 #include <WiFi.h>
 #include <ESPmDNS.h>
 #include <memory>
+#include <new>
 
 // In Arduino-ESP32 Core v3+, ESPmDNS.h wraps MDNSResponder and `extern MDNSResponder MDNS;`
 // inside `#ifdef CONFIG_MDNS_MAX_INTERFACES` (which only includes <mdns.h> -> ESP_MDNS_H_ when active).
@@ -851,56 +852,78 @@ HOT_PATH void BootManager::loop() {
 }
 
 /**
- * @brief Loads NVS segments using static storage so the ~4.2KB ParseResult
- * buffer never consumes loopTask stack before esp_wifi_init() runs.
+ * @brief Loads NVS aux nodes, HW modules, and segments using streaming callbacks
+ * so only one ~2.5KB SegmentConfig scratch buffer is allocated instead of a ~124KB ParseResult.
  */
 __attribute__((noinline)) void BootManager::loadOfflineConfigFromNvs() const {
   INFO("[Boot] Booting up... Loading config from NVS immediately.");
-  std::unique_ptr<ParseResult> nvsResult(new (std::nothrow) ParseResult());
-  if (!nvsResult) {
-    ERROR("[Boot] Out of heap memory allocating NVS config buffer.");
-    return;
-  }
 
   int restoredAuxNodes = 0;
-  if (ctx_.auxNodeStorage != nullptr && ctx_.auxNodeManager != nullptr) {
-    (*nvsResult).reset();
-    if (ctx_.auxNodeStorage->loadAuxNodes(*nvsResult)) {
-      ctx_.auxNodeManager->clearAllNodes();
-      for (int i = 0; i < nvsResult->auxNodeCount; ++i) {
-        const AuxNodeConfig& node = nvsResult->auxNodes[i];
-        if (!node.valid) continue;
-        ctx_.auxNodeManager->upsertNode(node.nodeId, node.mac, node.pinCapacity, node.chipType, node.name);
-      }
-      restoredAuxNodes = ctx_.auxNodeManager->getActiveCount();
-      ctx_.auxNodeManager->printStatus();
-      if (restoredAuxNodes > 0 && ctx_.eventBus != nullptr) {
-        AuxNodesBootstrappedEvent auxEvt{restoredAuxNodes};
-        ctx_.eventBus->dispatch(auxEvt);
-      }
-    }
-  }
-
   int restoredHwModules = 0;
-  if (ctx_.hwModuleStorage != nullptr && ctx_.hwModuleManager != nullptr) {
-    (*nvsResult).reset();
-    if (ctx_.hwModuleStorage->loadHwModules(*nvsResult)) {
-      ctx_.hwModuleManager->clearAllModules();
-      for (int i = 0; i < nvsResult->hwModuleCount; ++i) {
-        const HwModuleConfig& mod = nvsResult->hwModules[i];
-        if (!mod.valid) continue;
-        ctx_.hwModuleManager->upsertModule(mod);
+  if (ctx_.auxNodeStorage != nullptr || ctx_.hwModuleStorage != nullptr) {
+    std::unique_ptr<ConfigHeaderResult> header(new (std::nothrow) ConfigHeaderResult());
+    if (!header) {
+      ERROR("[Boot] Out of heap memory allocating NVS metadata buffer.");
+      return;
+    }
+
+    if (ctx_.auxNodeStorage != nullptr && ctx_.auxNodeManager != nullptr) {
+      header->reset();
+      if (ctx_.auxNodeStorage->loadAuxNodes(*header)) {
+        ctx_.auxNodeManager->clearAllNodes();
+        for (int i = 0; i < header->auxNodeCount; ++i) {
+          const AuxNodeConfig& node = header->auxNodes[i];
+          if (!node.valid) continue;
+          ctx_.auxNodeManager->upsertNode(node.nodeId, node.mac, node.pinCapacity, node.chipType, node.name);
+        }
+        restoredAuxNodes = ctx_.auxNodeManager->getActiveCount();
+        ctx_.auxNodeManager->printStatus();
+        if (restoredAuxNodes > 0 && ctx_.eventBus != nullptr) {
+          AuxNodesBootstrappedEvent auxEvt{restoredAuxNodes};
+          ctx_.eventBus->dispatch(auxEvt);
+        }
       }
-      restoredHwModules = ctx_.hwModuleManager->getActiveCount();
-      ctx_.hwModuleManager->printStatus();
+    }
+
+    if (ctx_.hwModuleStorage != nullptr && ctx_.hwModuleManager != nullptr) {
+      header->reset();
+      if (ctx_.hwModuleStorage->loadHwModules(*header)) {
+        ctx_.hwModuleManager->clearAllModules();
+        for (int i = 0; i < header->hwModuleCount; ++i) {
+          const HwModuleConfig& mod = header->hwModules[i];
+          if (!mod.valid) continue;
+          ctx_.hwModuleManager->upsertModule(mod);
+        }
+        restoredHwModules = ctx_.hwModuleManager->getActiveCount();
+        ctx_.hwModuleManager->printStatus();
+      }
     }
   }
 
-  (*nvsResult).reset();
-  if (ctx_.segmentStorage != nullptr && ctx_.segmentStorage->loadSegmentConfig(*nvsResult)) {
+  struct BootApplyContext {
+    PinManager* pinManager;
+    AuxNodeManager* auxNodeManager;
+    HwModuleManager* hwModuleManager;
+    int applied;
+  };
+
+  BootApplyContext applyCtx{ctx_.pinManager, ctx_.auxNodeManager, ctx_.hwModuleManager, 0};
+  auto onBootSegment = [](const SegmentConfig& seg, void* userData) {
+    auto* ctx = static_cast<BootApplyContext*>(userData);
+    if (ctx == nullptr) return;
+    if (ConfigApplier::applySegment(seg, ctx->pinManager, ctx->auxNodeManager, ctx->hwModuleManager)) {
+      ++ctx->applied;
+    }
+  };
+
+  bool loadedSegments = false;
+  if (ctx_.segmentStorage != nullptr) {
     if (ctx_.hwModuleManager != nullptr) ctx_.hwModuleManager->beginBatch();
-    int applied = ConfigApplier::apply(*nvsResult, ctx_.pinManager, ctx_.auxNodeManager, ctx_.hwModuleManager);
+    loadedSegments = ctx_.segmentStorage->loadSegmentConfig(onBootSegment, &applyCtx);
     if (ctx_.hwModuleManager != nullptr) ctx_.hwModuleManager->endBatch();
+  }
+
+  if (loadedSegments) {
     ctx_.pinManager->printStatus();
     *ctx_.configLoadedFlag = true;
 
@@ -909,7 +932,7 @@ __attribute__((noinline)) void BootManager::loadOfflineConfigFromNvs() const {
     Serial.println("==========================================");
 
     ConfigLoadedEvent evt;
-    evt.pinCount = applied;
+    evt.pinCount = applyCtx.applied;
     if (ctx_.eventBus != nullptr) {
       ctx_.eventBus->dispatch(evt);
     }

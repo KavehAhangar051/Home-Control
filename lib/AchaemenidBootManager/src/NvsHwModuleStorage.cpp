@@ -33,7 +33,7 @@ bool isValidStoredModule(const StoredHwModuleV1& r) {
   return r.pins[0] != r.pins[1] && r.pins[1] != r.pins[2] && r.pins[0] != r.pins[2];
 }
 
-bool loadModuleBank(Preferences& prefs, char bank, ParseResult& out) {
+template <typename OutResult> bool loadModuleBank(Preferences& prefs, char bank, OutResult& out) {
   for (int i = 0; i < MAX_HW_MODULES; ++i) {
     out.hwModules[i].reset();
   }
@@ -147,21 +147,7 @@ template <typename ModuleProvider> void writeHwModules(Preferences& prefs, Modul
   }
 }
 
-} // namespace
-
-void NvsHwModuleStorage::saveHwModules(const ParseResult& parsed) {
-  Preferences prefs;
-  if (!prefs.begin(HW_MOD_NVS_NAMESPACE, false)) return;
-  writeHwModules(prefs, [&parsed](int slot) -> const HwModuleConfig* { return &parsed.hwModules[slot]; });
-}
-
-void NvsHwModuleStorage::saveHwModules(const HwModuleManager& hwModules) {
-  Preferences prefs;
-  if (!prefs.begin(HW_MOD_NVS_NAMESPACE, false)) return;
-  writeHwModules(prefs, [&hwModules](int slot) -> const HwModuleConfig* { return hwModules.getModuleBySlot(slot); });
-}
-
-bool NvsHwModuleStorage::loadHwModules(ParseResult& out) {
+template <typename OutResult> bool loadHwModulesImpl(OutResult& out) {
   for (int i = 0; i < MAX_HW_MODULES; ++i) {
     out.hwModules[i].reset();
   }
@@ -195,6 +181,24 @@ bool NvsHwModuleStorage::loadHwModules(ParseResult& out) {
   prefs.end();
   return false;
 }
+
+} // namespace
+
+void NvsHwModuleStorage::saveHwModules(const ParseResult& parsed) {
+  Preferences prefs;
+  if (!prefs.begin(HW_MOD_NVS_NAMESPACE, false)) return;
+  writeHwModules(prefs, [&parsed](int slot) -> const HwModuleConfig* { return &parsed.hwModules[slot]; });
+}
+
+void NvsHwModuleStorage::saveHwModules(const HwModuleManager& hwModules) {
+  Preferences prefs;
+  if (!prefs.begin(HW_MOD_NVS_NAMESPACE, false)) return;
+  writeHwModules(prefs, [&hwModules](int slot) -> const HwModuleConfig* { return hwModules.getModuleBySlot(slot); });
+}
+
+bool NvsHwModuleStorage::loadHwModules(ParseResult& out) { return loadHwModulesImpl(out); }
+
+bool NvsHwModuleStorage::loadHwModules(ConfigHeaderResult& out) { return loadHwModulesImpl(out); }
 
 } // namespace uniuno
 

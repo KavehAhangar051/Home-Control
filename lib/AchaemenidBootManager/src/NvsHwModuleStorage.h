@@ -14,6 +14,7 @@ public:
   void saveHwModules(const ParseResult& parsed) override;
   void saveHwModules(const HwModuleManager& hwModules) override;
   bool loadHwModules(ParseResult& out) override;
+  bool loadHwModules(ConfigHeaderResult& out) override;
 };
 
 } // namespace uniuno
