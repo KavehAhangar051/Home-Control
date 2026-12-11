@@ -53,7 +53,10 @@ type RawAnalogRangeProportionalAction = Omit<AnalogRangeProportionalAction, "tar
   targetPin: string | number;
 };
 
-type RawAnalogRangeInput = Omit<AnalogRangeRule, "targetPin" | "triggerMode" | "actionType" | "proportionalActions"> & {
+type RawAnalogRangeInput = Omit<
+  AnalogRangeRule,
+  "targetPin" | "triggerMode" | "actionType" | "proportionalActions"
+> & {
   targetPin?: string | number;
   triggerMode?: AnalogRangeTriggerMode | "enter" | "exit" | number;
   actionType?: RuleActionType | number;
@@ -307,10 +310,7 @@ function normalizeAnalogRangeRule(
   }
 
   if (Array.isArray(raw.proportionalActions)) {
-    const propLen = Math.min(
-      raw.proportionalActions.length,
-      MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS,
-    );
+    const propLen = Math.min(raw.proportionalActions.length, MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS);
     const proportionalActions: AnalogRangeProportionalAction[] = [];
 
     for (let i = 0; i < propLen; i++) {
