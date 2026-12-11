@@ -295,7 +295,6 @@ export function useSheetViewportGestures({
       backgroundPosition: "48px 48px",
       backgroundSize: grid.backgroundSize,
       transform: grid.transform,
-      backfaceVisibility: "hidden",
       willChange: "transform",
     };
   }, []);

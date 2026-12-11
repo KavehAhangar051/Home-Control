@@ -575,7 +575,10 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
   el.addEventListener("pointerdown", onCapturePointerDown, { capture: true, passive: true });
   el.addEventListener("touchend", onTouchEndSafety, { passive: true });
   el.addEventListener("touchcancel", onTouchEndSafety, { passive: true });
-  window.addEventListener("pointermove", onWindowPointerMove, { passive: true });
+  const pointerMoveListener = "onpointerrawupdate" in window ? "pointerrawupdate" : "pointermove";
+  window.addEventListener(pointerMoveListener, onWindowPointerMove as EventListener, {
+    passive: true,
+  });
   window.addEventListener("pointerup", onWindowPointerUp, { passive: true });
   window.addEventListener("pointercancel", onWindowPointerCancel, { passive: true });
   window.addEventListener("blur", resetOrphanGestures);
@@ -588,7 +591,7 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
     el.removeEventListener("pointerdown", onCapturePointerDown, { capture: true });
     el.removeEventListener("touchend", onTouchEndSafety);
     el.removeEventListener("touchcancel", onTouchEndSafety);
-    window.removeEventListener("pointermove", onWindowPointerMove);
+    window.removeEventListener(pointerMoveListener, onWindowPointerMove as EventListener);
     window.removeEventListener("pointerup", onWindowPointerUp);
     window.removeEventListener("pointercancel", onWindowPointerCancel);
     window.removeEventListener("blur", resetOrphanGestures);

@@ -109,6 +109,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 - Canvas node interaction frame ownership (6 December 2026)
 - Free Canvas spatial culling and frame-budget optimization (11 December 2026)
 - Free Canvas camera-motion frame pacing and compositor stability (11 December 2026)
+- Free Canvas idle-scheduled culling and low-latency pointer input (11 December 2026)
 - 37. Workflow-Tailored Forms, Official `dissolve-ui` `ProgressSteps` & Copy De-Slopping (23 November 2026)
 - 40. Workflow Magnetic-Port Validation Hot Path (29 November 2026)
 - 42. Lazy Magnetic-Port Graph Indexing (29 November 2026)

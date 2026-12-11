@@ -138,7 +138,7 @@ export default function CanvasWorkspace({
       <div
         ref={gridLayerRef}
         aria-hidden="true"
-        className="pointer-events-none absolute z-0 [backface-visibility:hidden]"
+        className="pointer-events-none absolute z-0"
         style={initialGridStyle}
       />
 
@@ -148,7 +148,6 @@ export default function CanvasWorkspace({
         style={{
           transform: `translate3d(${viewport.x}px, ${viewport.y}px, 0) scale(${viewport.zoom})`,
           transformOrigin: "0 0",
-          backfaceVisibility: "hidden",
         }}
         className="pointer-events-none absolute top-0 left-0 size-0 overflow-visible"
       >

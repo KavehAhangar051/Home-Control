@@ -19,6 +19,7 @@ const cullers = new WeakMap<HTMLElement, CanvasViewportCuller>();
 const CANVAS_NODE_SELECTOR = "[data-canvas-node='true']";
 const CANVAS_CULL_OVERSCAN = 0.65;
 const CANVAS_CULL_UPDATE_SCREEN_THRESHOLD_PX = 64;
+const CANVAS_CULL_IDLE_TIMEOUT_MS = 24;
 
 function readNodeBounds(element: HTMLElement): CanvasNodeBounds {
   return {
@@ -57,6 +58,9 @@ function createCanvasViewportCuller(
   let lastCullTop = Number.NaN;
   let lastCullRight = Number.NaN;
   let lastCullBottom = Number.NaN;
+  let pendingIdleCullId: number | null = null;
+  let pendingCullTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  let cancelPendingCull = () => {};
 
   const hasCullWindowMoved = () => {
     const zoom = Math.max(0.001, latestViewport.zoom);
@@ -150,6 +154,7 @@ function createCanvasViewportCuller(
   };
 
   const refresh = () => {
+    cancelPendingCull();
     const previousNodes = nodes;
     const elements = worldPlane.querySelectorAll<HTMLElement>(CANVAS_NODE_SELECTOR);
     const nextNodes: CanvasNodeBounds[] = [];
@@ -186,6 +191,7 @@ function createCanvasViewportCuller(
   const syncContainerSize = (width: number, height: number) => {
     if (width === containerWidth && height === containerHeight) return;
 
+    cancelPendingCull();
     containerWidth = width;
     containerHeight = height;
     apply(true);
@@ -234,6 +240,43 @@ function createCanvasViewportCuller(
     ],
   });
 
+  const idleWindow = window as Window & {
+    requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+    cancelIdleCallback?: (handle: number) => void;
+  };
+
+  cancelPendingCull = () => {
+    if (pendingIdleCullId !== null) {
+      idleWindow.cancelIdleCallback?.(pendingIdleCullId);
+      pendingIdleCullId = null;
+    }
+
+    if (pendingCullTimeoutId !== null) {
+      clearTimeout(pendingCullTimeoutId);
+      pendingCullTimeoutId = null;
+    }
+  };
+
+  const scheduleCull = (rebuildIndex: boolean) => {
+    if (pendingIdleCullId !== null || pendingCullTimeoutId !== null) return;
+
+    const run = () => {
+      pendingIdleCullId = null;
+      pendingCullTimeoutId = null;
+
+      if (rebuildIndex) refresh();
+      else apply();
+    };
+
+    if (typeof idleWindow.requestIdleCallback === "function") {
+      pendingIdleCullId = idleWindow.requestIdleCallback(run, {
+        timeout: CANVAS_CULL_IDLE_TIMEOUT_MS,
+      });
+    } else {
+      pendingCullTimeoutId = setTimeout(run, 16);
+    }
+  };
+
   const resizeObserver =
     typeof ResizeObserver === "undefined"
       ? null
@@ -269,10 +312,10 @@ function createCanvasViewportCuller(
 
       latestViewport = viewport;
 
-      if (!observer && hasCullWindowMoved()) refresh();
-      else apply();
+      if (hasCullWindowMoved()) scheduleCull(!observer);
     },
     dispose() {
+      cancelPendingCull();
       observer?.disconnect();
       resizeObserver?.disconnect();
 
