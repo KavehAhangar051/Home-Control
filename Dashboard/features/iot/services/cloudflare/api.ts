@@ -1,9 +1,11 @@
+import * as v from "valibot";
 import type { EspConfig } from "@/features/iot/services/esp32Config";
 import {
   getActiveAuthBackend,
   getAuthBearerToken,
   notifyAuthSessionExpired,
 } from "@/lib/authSessionBridge";
+import { isJsonObject, type JsonObject, type JsonValue } from "@/lib/json";
 import {
   CircuitBreaker,
   CircuitOpenError,
@@ -195,10 +197,26 @@ export interface AckResult {
   message: string;
 }
 
-interface WorkerAckResponse {
-  ack?: boolean;
-  message?: string;
-  error?: string;
+const WorkerAckObjectGuard = v.custom<JsonObject>(
+  (val) => isJsonObject(val),
+  "Expected a JSON object",
+);
+
+const WorkerAckResponseSchema = v.intersect([
+  WorkerAckObjectGuard,
+  v.looseObject({
+    ack: v.optional(v.boolean()),
+    message: v.optional(v.string()),
+    error: v.optional(v.string()),
+  }),
+]);
+
+type WorkerAckResponse = v.InferOutput<typeof WorkerAckResponseSchema>;
+
+export function parseWorkerAckPayload(raw: JsonValue): WorkerAckResponse | null {
+  const parsed = v.safeParse(WorkerAckResponseSchema, raw);
+
+  return parsed.success ? parsed.output : null;
 }
 
 type WorkerPayload =
@@ -208,8 +226,8 @@ type WorkerPayload =
 
 async function parseWorkerErrorMessage(res: Response, fallbackMessage: string): Promise<string> {
   try {
-    // SAFETY: error responses from Cloudflare Worker optionally contain JSON with an error field
-    const errorData = (await res.json()) as WorkerAckResponse;
+    const rawJson: JsonValue = await res.json();
+    const errorData = parseWorkerAckPayload(rawJson);
 
     if (errorData?.error) {
       return errorData.error;
@@ -272,8 +290,8 @@ async function sendWorkerPostOnce(
       return { success: false, message: errorMessage };
     }
 
-    // SAFETY: fetch response JSON adheres to WorkerAckResponse schema from Cloudflare Worker
-    const data = (await res.json()) as WorkerAckResponse;
+    const rawJson: JsonValue = await res.json();
+    const data = parseWorkerAckPayload(rawJson);
 
     if (data?.ack) {
       return { success: true, message: data.message || defaultSuccessMessage };

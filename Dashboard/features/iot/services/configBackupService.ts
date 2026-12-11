@@ -29,24 +29,21 @@ import {
   reportAuthAuditEvent,
 } from "@/lib/authSessionBridge";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
-import { isJsonString, type JsonValue } from "@/lib/json";
+import { isJsonObject, type JsonValue } from "@/lib/json";
 import {
   applyBackupPreferencesToLiveStore,
   parseBackupConnection,
   parseBackupPreferences,
 } from "./configBackup.preferences";
+import { parseValidatedBackupEnvelope } from "./configBackup.schema";
 import {
   DASHBOARD_BACKUP_SCHEMA,
   type DashboardBackupBundle,
-  LEGACY_DASHBOARD_BACKUP_SCHEMA,
-  LEGACY_V2_DASHBOARD_BACKUP_SCHEMA,
-  PREVIOUS_DASHBOARD_BACKUP_SCHEMA,
   type RestoreDashboardResult,
   WORKFLOWS_UPDATED_EVENT,
 } from "./configBackup.types";
 import { isWorkflowStudioState } from "./configBackup.workflows";
 import {
-  isObjectRecord,
   parseBackupCanvasWorkspace,
   parseBackupSpatialWorkspace,
   parseBackupTrellisWorkspace,
@@ -112,66 +109,46 @@ export function buildDashboardBackupBundle(): DashboardBackupBundle {
 }
 
 /**
- * Validates and normalizes an imported JSON object.
+ * Validates and normalizes an imported JSON object via Valibot envelope schemas.
  * Accepts full dashboard backup bundles from schemas v1 through v4, or a
  * standalone `EspConfig` / `CloudflareSerializedConfig` file.
  */
-function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBundle {
-  if (!isObjectRecord(raw)) {
-    throw new Error("ساختار فایل JSON معتبر نیست.");
-  }
+export function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBundle {
+  const envelope = parseValidatedBackupEnvelope(raw);
 
-  if (
-    (raw.schema === DASHBOARD_BACKUP_SCHEMA ||
-      raw.schema === PREVIOUS_DASHBOARD_BACKUP_SCHEMA ||
-      raw.schema === LEGACY_V2_DASHBOARD_BACKUP_SCHEMA ||
-      raw.schema === LEGACY_DASHBOARD_BACKUP_SCHEMA) &&
-    isObjectRecord(raw.espConfig)
-  ) {
-    // SAFETY: isObjectRecord above confirms a recursively JSON-safe object; the Cloudflare mapper normalizes its domain fields.
-    const normalizedConfig = deserializeFromCloudflare(raw.espConfig as CloudflareRawPayload);
+  if (envelope.kind === "bundle") {
+    // SAFETY: parseValidatedBackupEnvelope validated espConfig from an external JsonValue payload; the Cloudflare mapper normalizes domain fields.
+    const normalizedConfig = deserializeFromCloudflare(envelope.espConfig as CloudflareRawPayload);
 
     return {
       schema: DASHBOARD_BACKUP_SCHEMA,
-      exportedAt: isJsonString(raw.exportedAt) ? raw.exportedAt : new Date().toISOString(),
+      exportedAt: envelope.exportedAt,
       espConfig: normalizedConfig,
-      preferences: isObjectRecord(raw.preferences)
-        ? parseBackupPreferences(raw.preferences)
+      preferences: envelope.preferences ? parseBackupPreferences(envelope.preferences) : undefined,
+      connection: envelope.connection ? parseBackupConnection(envelope.connection) : undefined,
+      trellisWorkspace: envelope.trellisWorkspace
+        ? parseBackupTrellisWorkspace(envelope.trellisWorkspace)
         : undefined,
-      connection: isObjectRecord(raw.connection)
-        ? parseBackupConnection(raw.connection)
+      canvasWorkspace: envelope.canvasWorkspace
+        ? parseBackupCanvasWorkspace(envelope.canvasWorkspace)
         : undefined,
-      trellisWorkspace: isObjectRecord(raw.trellisWorkspace)
-        ? parseBackupTrellisWorkspace(raw.trellisWorkspace)
-        : undefined,
-      canvasWorkspace: isObjectRecord(raw.canvasWorkspace)
-        ? parseBackupCanvasWorkspace(raw.canvasWorkspace)
-        : undefined,
-      spatialWorkspace: isObjectRecord(raw.spatialWorkspace)
-        ? parseBackupSpatialWorkspace(raw.spatialWorkspace)
+      spatialWorkspace: envelope.spatialWorkspace
+        ? parseBackupSpatialWorkspace(envelope.spatialWorkspace)
         : undefined,
       workflows:
-        raw.workflows !== undefined && isWorkflowStudioState(raw.workflows)
-          ? raw.workflows
+        envelope.workflows !== undefined && isWorkflowStudioState(envelope.workflows)
+          ? envelope.workflows
           : undefined,
     };
-  }
-
-  const hasEspConfigFields =
-    Array.isArray(raw.segments) ||
-    Array.isArray(raw.segments_definition) ||
-    isObjectRecord(raw.preferences) ||
-    isObjectRecord(raw.layout);
-
-  if (!hasEspConfigFields) {
-    throw new Error("فایل انتخاب‌شده شامل پیکربندی معتبر داشبورد نیست.");
   }
 
   return {
     schema: DASHBOARD_BACKUP_SCHEMA,
     exportedAt: new Date().toISOString(),
-    // SAFETY: raw is a validated JSON object with at least one recognized config root; the mapper normalizes its fields.
-    espConfig: deserializeFromCloudflare(raw as CloudflareRawPayload),
+    // SAFETY: parseValidatedBackupEnvelope verified a standalone config root JsonObject; the mapper normalizes its fields.
+    espConfig: deserializeFromCloudflare(
+      (isJsonObject(envelope.espConfig) ? envelope.espConfig : {}) as CloudflareRawPayload,
+    ),
   };
 }
 

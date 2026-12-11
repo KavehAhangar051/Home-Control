@@ -9,7 +9,8 @@
     "build": "tsc --noEmit",
     "lint": "tsc --noEmit",
     "cf-typegen": "wrangler types",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "^25.9.2",
@@ -19,6 +20,7 @@
   "dependencies": {
     "@types/ws": "^8.18.2",
     "tsx": "^4.23.15",
+    "valibot": "^1.6.0",
     "ws": "^8.23.1"
   }
 }

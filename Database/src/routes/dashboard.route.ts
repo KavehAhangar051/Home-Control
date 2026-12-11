@@ -5,6 +5,7 @@
 
 import { jsonResponse } from "../utils/response";
 import { requireAuthenticatedUser } from "./auth.route";
+import { parseDashboardStateUpdateBody } from "../schemas/runtimeSchemas";
 
 /**
  * Handler برای GET/POST /dashboard
@@ -25,8 +26,19 @@ export async function handleDashboard(
 	}
 
 	if (method === "POST") {
+		let rawBody: unknown;
 		try {
-			const body = (await request.json()) as Record<string, unknown>;
+			rawBody = await request.json();
+		} catch {
+			return jsonResponse({ ack: false, error: "ساختار JSON نامعتبر است." }, 400);
+		}
+
+		const body = parseDashboardStateUpdateBody(rawBody);
+		if (!body) {
+			return jsonResponse({ ack: false, error: "بدنه درخواست داشبورد باید یک آبجکت معتبر باشد." }, 400);
+		}
+
+		try {
 			const result = await (stub as any).setState(body);
 			return jsonResponse({
 				ack: true,

@@ -18,6 +18,7 @@ import {
 	requireAuthenticatedUser,
 } from "./auth.route";
 import { sanitizeConfigForUser } from "../utils/rbac";
+import { parseWorkerConfigBody } from "../schemas/runtimeSchemas";
 
 export { buildEspConfigText };
 
@@ -329,14 +330,21 @@ export async function handleConfig(
 		}
 
 		let bodyText: string;
-		let configData: Record<string, any>;
+		let rawParsedConfig: unknown;
 
 		try {
 			bodyText = await request.text();
-			configData = JSON.parse(bodyText);
+			rawParsedConfig = JSON.parse(bodyText);
 		} catch {
 			return jsonResponse({ ack: false, error: "خطا در پردازش درخواست." }, 400);
 		}
+
+		const validatedConfig = parseWorkerConfigBody(rawParsedConfig);
+		if (!validatedConfig.ok) {
+			return jsonResponse({ ack: false, error: "ساختار پیکربندی ارسالی معتبر نیست." }, 400);
+		}
+
+		const configData = validatedConfig.data;
 
 		try {
 			if (normalizeStoredConfigPreferences(configData)) {
