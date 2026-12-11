@@ -10,6 +10,7 @@ import {
 } from "../services/mqtt/messageParser";
 import { evaluateMacroExecution } from "../utils/macroEngine.execution";
 import type { IotComputeWorkerRequest, IotComputeWorkerResponse } from "./iotCompute.protocol";
+import { createSensorStatsCalculator } from "./sensorStatsWasm";
 
 function toCloneSafeStatusResult(result: ParsedMqttStatusMessage): ParsedMqttStatusMessage {
   if (result.kind !== "error") return result;
@@ -30,7 +31,10 @@ function toCloneSafeStateResult(result: ParsedMqttStateMessage): ParsedMqttState
 }
 
 function handleSyncRequest(
-  req: Exclude<IotComputeWorkerRequest, { kind: "generate_spatial_textures" }>,
+  req: Exclude<
+    IotComputeWorkerRequest,
+    { kind: "generate_spatial_textures" } | { kind: "compute_sensor_analytics" }
+  >,
 ): IotComputeWorkerResponse {
   switch (req.kind) {
     case "parse_mqtt_status": {
@@ -73,14 +77,6 @@ function handleSyncRequest(
       };
     }
 
-    case "compute_sensor_analytics": {
-      return {
-        id: req.id,
-        kind: "compute_sensor_analytics",
-        result: computeSensorAnalyticsSummary(req.input),
-      };
-    }
-
     case "build_sensor_csv": {
       const rows = createSensorCsvRows(req.input);
 
@@ -120,13 +116,36 @@ async function handleSpatialTexturesRequest(id: number): Promise<void> {
   }
 }
 
+async function handleSensorAnalyticsRequest(
+  req: Extract<IotComputeWorkerRequest, { kind: "compute_sensor_analytics" }>,
+): Promise<void> {
+  try {
+    const summarize = await createSensorStatsCalculator();
+    self.postMessage({
+      id: req.id,
+      kind: "compute_sensor_analytics",
+      result: computeSensorAnalyticsSummary(req.input, summarize ?? undefined),
+    } satisfies IotComputeWorkerResponse);
+  } catch {
+    self.postMessage({
+      id: req.id,
+      kind: "compute_sensor_analytics",
+      result: computeSensorAnalyticsSummary(req.input),
+    } satisfies IotComputeWorkerResponse);
+  }
+}
+
 self.onmessage = (event: MessageEvent<IotComputeWorkerRequest>) => {
   const req = event.data;
 
   try {
     if (req.kind === "generate_spatial_textures") {
       void handleSpatialTexturesRequest(req.id);
+      return;
+    }
 
+    if (req.kind === "compute_sensor_analytics") {
+      void handleSensorAnalyticsRequest(req);
       return;
     }
 

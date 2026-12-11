@@ -3,6 +3,7 @@ node_modules/
 
 # Next.js / static export output
 .next/
+/public/wasm/sensor_stats.wasm
 out/
 .vercel/
 .turbo/

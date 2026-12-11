@@ -1,3 +1,9 @@
+## Dashboard 1.41.21 — AssemblyScript sensor-statistics accelerator
+
+- Adds an AssemblyScript WebAssembly kernel for sensor-history count, min/max, average and latest-value statistics in the analytics worker.
+- Builds the WASM artifact as part of production builds; if WebAssembly loading or the artifact is unavailable, analytics continue through the existing TypeScript implementation.
+- Leaves sensor history records, sampling, device/backend behavior and MQTT/WebSocket contracts unchanged.
+
 ## Dashboard 1.41.20 — Free Canvas compositor viewport handoff fix
 
 - Passes a complete camera viewport, including zoom, to spatial-culling preparation and cleanup during compositor pan animations. This fixes the invalid viewport passed by the initial compositor integration, which could produce invalid culling bounds and fail TypeScript validation.
