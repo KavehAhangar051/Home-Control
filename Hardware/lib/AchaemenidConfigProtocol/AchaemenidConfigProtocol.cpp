@@ -182,10 +182,13 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
     return false;
   }
 
-  std::unique_ptr<SegmentConfig> activeSegPtr(new (std::nothrow) SegmentConfig());
-  if (!activeSegPtr) {
-    Serial.println("[ACP] Out of heap memory allocating segment scratch buffer.");
-    return false;
+  std::unique_ptr<SegmentConfig> activeSegPtr;
+  if (onSegment != nullptr) {
+    activeSegPtr.reset(new (std::nothrow) SegmentConfig());
+    if (!activeSegPtr) {
+      Serial.println("[ACP] Out of heap memory allocating segment scratch buffer.");
+      return false;
+    }
   }
 
   const char* p = payload;
@@ -193,10 +196,12 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
   bool hasActiveSeg = false;
 
   auto flushActiveSegment = [&]() {
-    if (hasActiveSeg && activeSegPtr->valid && onSegment != nullptr) {
-      onSegment(*activeSegPtr, userData);
+    if (hasActiveSeg && activeSegPtr != nullptr) {
+      if (activeSegPtr->valid && onSegment != nullptr) {
+        onSegment(*activeSegPtr, userData);
+      }
+      activeSegPtr->reset();
     }
-    activeSegPtr->reset();
     hasActiveSeg = false;
   };
 
@@ -368,65 +373,6 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
           valid = valid && isLocalGpioPin(pinNum);
         }
 
-        SegmentConfig& seg = *activeSegPtr;
-        seg.reset();
-        seg.rule.workerHigh = kvp.getInt("wh", 0) > 0;
-        seg.rule.workerLow = kvp.getInt("wl", 0) > 0;
-        seg.rule.workerRangeEnterMask = static_cast<uint8_t>(kvp.getInt("we", 0) & 0x3F);
-        seg.rule.workerRangeExitMask = static_cast<uint8_t>(kvp.getInt("wx", 0) & 0x3F);
-        seg.rule.workerRangeGuardMask = static_cast<uint8_t>(kvp.getInt("wrg", 0) & 0x3F);
-        strncpy(seg.id, idBuf, sizeof(seg.id) - 1);
-        strncpy(seg.type, typeBuf, sizeof(seg.type) - 1);
-
-        const bool isAnalogInput = (strcmp(typeBuf, "analog_input") == 0 || strcmp(typeBuf, "adc_input") == 0);
-
-        int rawRes = kvp.getInt("res", isAnalogInput ? DEFAULT_ADC_RESOLUTION : DEFAULT_PWM_RESOLUTION);
-        if (rawRes < MIN_PWM_RESOLUTION) rawRes = MIN_PWM_RESOLUTION;
-        if (rawRes > MAX_PWM_RESOLUTION) rawRes = MAX_PWM_RESOLUTION;
-
-        int rawFreq = kvp.getInt("freq", DEFAULT_PWM_FREQUENCY);
-        if (rawFreq < MIN_PWM_FREQUENCY) rawFreq = MIN_PWM_FREQUENCY;
-        if (rawFreq > MAX_PWM_FREQUENCY) rawFreq = MAX_PWM_FREQUENCY;
-
-        const uint16_t maxScale = static_cast<uint16_t>((1UL << rawRes) - 1UL);
-        int rawVal = kvp.getInt("val", 0);
-        if (rawVal < 0) rawVal = 0;
-        if (rawVal > static_cast<int>(maxScale)) rawVal = static_cast<int>(maxScale);
-
-        int rawSint = kvp.getInt("sint", DEFAULT_ADC_SAMPLE_INTERVAL_MS);
-        if (rawSint < MIN_ADC_SAMPLE_INTERVAL_MS) rawSint = MIN_ADC_SAMPLE_INTERVAL_MS;
-        if (rawSint > MAX_ADC_SAMPLE_INTERVAL_MS) rawSint = MAX_ADC_SAMPLE_INTERVAL_MS;
-
-        int rawDelta = kvp.getInt("delta", DEFAULT_ADC_DELTA_THRESHOLD);
-        if (rawDelta < MIN_ADC_DELTA_THRESHOLD) rawDelta = MIN_ADC_DELTA_THRESHOLD;
-        if (rawDelta > static_cast<int>(maxScale)) rawDelta = static_cast<int>(maxScale);
-
-        int rawAth = kvp.getInt("ath", 0);
-        if (rawAth < 0) rawAth = 0;
-        if (rawAth > static_cast<int>(maxScale)) rawAth = static_cast<int>(maxScale);
-
-        int rawAtl = kvp.getInt("atl", 0);
-        if (rawAth == 0 || rawAtl < 0) rawAtl = 0;
-        if (rawAtl > rawAth) rawAtl = rawAth;
-
-        seg.pin = pinNum;
-        seg.isVirtual = isVirt;
-        seg.isModuleChannel = isModCh;
-        seg.nodeId = isModCh ? static_cast<uint8_t>(rawMod)
-                             : (isVirt ? static_cast<uint8_t>(rawNode) : AUX_NODE_ID_LOCAL);
-        seg.remotePin = isModCh ? static_cast<uint8_t>(rawCh)
-                                : (isVirt ? static_cast<uint8_t>(rawRpin) : REMOTE_PIN_UNSET);
-        seg.pwmResolution = isAnalogInput ? DEFAULT_PWM_RESOLUTION : static_cast<uint8_t>(rawRes);
-        seg.pwmFrequency = static_cast<uint16_t>(rawFreq);
-        seg.adcResolution = isAnalogInput ? static_cast<uint8_t>(rawRes) : DEFAULT_ADC_RESOLUTION;
-        seg.adcSampleIntervalMs = static_cast<uint16_t>(rawSint);
-        seg.adcDeltaThreshold = static_cast<uint16_t>(rawDelta);
-        seg.adcHighThreshold = static_cast<uint16_t>(rawAth);
-        seg.adcLowThreshold = static_cast<uint16_t>(rawAtl);
-        seg.analogValue = static_cast<uint16_t>(rawVal);
-        seg.value = (rawVal > 0);
-        seg.autoOffDelay = kvp.getInt("ao", 0);
-        seg.valid = valid;
         if (valid) {
           hasActiveSeg = true;
           validSegmentCount++;
@@ -434,12 +380,71 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
             outHeader->segmentsProvided = true;
             outHeader->segmentCount = validSegmentCount;
           }
-        } else {
-          seg.reset();
+          if (activeSegPtr != nullptr) {
+            SegmentConfig& seg = *activeSegPtr;
+            seg.reset();
+            seg.rule.workerHigh = kvp.getInt("wh", 0) > 0;
+            seg.rule.workerLow = kvp.getInt("wl", 0) > 0;
+            seg.rule.workerRangeEnterMask = static_cast<uint8_t>(kvp.getInt("we", 0) & 0x3F);
+            seg.rule.workerRangeExitMask = static_cast<uint8_t>(kvp.getInt("wx", 0) & 0x3F);
+            seg.rule.workerRangeGuardMask = static_cast<uint8_t>(kvp.getInt("wrg", 0) & 0x3F);
+            strncpy(seg.id, idBuf, sizeof(seg.id) - 1);
+            strncpy(seg.type, typeBuf, sizeof(seg.type) - 1);
+
+            const bool isAnalogInput = (strcmp(typeBuf, "analog_input") == 0 || strcmp(typeBuf, "adc_input") == 0);
+
+            int rawRes = kvp.getInt("res", isAnalogInput ? DEFAULT_ADC_RESOLUTION : DEFAULT_PWM_RESOLUTION);
+            if (rawRes < MIN_PWM_RESOLUTION) rawRes = MIN_PWM_RESOLUTION;
+            if (rawRes > MAX_PWM_RESOLUTION) rawRes = MAX_PWM_RESOLUTION;
+
+            int rawFreq = kvp.getInt("freq", DEFAULT_PWM_FREQUENCY);
+            if (rawFreq < MIN_PWM_FREQUENCY) rawFreq = MIN_PWM_FREQUENCY;
+            if (rawFreq > MAX_PWM_FREQUENCY) rawFreq = MAX_PWM_FREQUENCY;
+
+            const uint16_t maxScale = static_cast<uint16_t>((1UL << rawRes) - 1UL);
+            int rawVal = kvp.getInt("val", 0);
+            if (rawVal < 0) rawVal = 0;
+            if (rawVal > static_cast<int>(maxScale)) rawVal = static_cast<int>(maxScale);
+
+            int rawSint = kvp.getInt("sint", DEFAULT_ADC_SAMPLE_INTERVAL_MS);
+            if (rawSint < MIN_ADC_SAMPLE_INTERVAL_MS) rawSint = MIN_ADC_SAMPLE_INTERVAL_MS;
+            if (rawSint > MAX_ADC_SAMPLE_INTERVAL_MS) rawSint = MAX_ADC_SAMPLE_INTERVAL_MS;
+
+            int rawDelta = kvp.getInt("delta", DEFAULT_ADC_DELTA_THRESHOLD);
+            if (rawDelta < MIN_ADC_DELTA_THRESHOLD) rawDelta = MIN_ADC_DELTA_THRESHOLD;
+            if (rawDelta > static_cast<int>(maxScale)) rawDelta = static_cast<int>(maxScale);
+
+            int rawAth = kvp.getInt("ath", 0);
+            if (rawAth < 0) rawAth = 0;
+            if (rawAth > static_cast<int>(maxScale)) rawAth = static_cast<int>(maxScale);
+
+            int rawAtl = kvp.getInt("atl", 0);
+            if (rawAth == 0 || rawAtl < 0) rawAtl = 0;
+            if (rawAtl > rawAth) rawAtl = rawAth;
+
+            seg.pin = pinNum;
+            seg.isVirtual = isVirt;
+            seg.isModuleChannel = isModCh;
+            seg.nodeId = isModCh ? static_cast<uint8_t>(rawMod)
+                                 : (isVirt ? static_cast<uint8_t>(rawNode) : AUX_NODE_ID_LOCAL);
+            seg.remotePin = isModCh ? static_cast<uint8_t>(rawCh)
+                                    : (isVirt ? static_cast<uint8_t>(rawRpin) : REMOTE_PIN_UNSET);
+            seg.pwmResolution = isAnalogInput ? DEFAULT_PWM_RESOLUTION : static_cast<uint8_t>(rawRes);
+            seg.pwmFrequency = static_cast<uint16_t>(rawFreq);
+            seg.adcResolution = isAnalogInput ? static_cast<uint8_t>(rawRes) : DEFAULT_ADC_RESOLUTION;
+            seg.adcSampleIntervalMs = static_cast<uint16_t>(rawSint);
+            seg.adcDeltaThreshold = static_cast<uint16_t>(rawDelta);
+            seg.adcHighThreshold = static_cast<uint16_t>(rawAth);
+            seg.adcLowThreshold = static_cast<uint16_t>(rawAtl);
+            seg.analogValue = static_cast<uint16_t>(rawVal);
+            seg.value = (rawVal > 0);
+            seg.autoOffDelay = kvp.getInt("ao", 0);
+            seg.valid = true;
+          }
         }
       }
     } else if (strncmp(p, "RH ", 3) == 0 || strncmp(p, "RL ", 3) == 0) {
-      if (hasActiveSeg && activeSegPtr->valid) {
+      if (hasActiveSeg && activeSegPtr != nullptr && activeSegPtr->valid) {
         bool isHigh = (p[1] == 'H');
         char tgtBuf[16] = {0};
 
@@ -550,7 +555,7 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
       }
     } else if (strncmp(p, "RG ", 3) == 0) {
       // Range header. The following RA records append ordered actions to this range.
-      if (hasActiveSeg && activeSegPtr->valid) {
+      if (hasActiveSeg && activeSegPtr != nullptr && activeSegPtr->valid) {
         RuleConfig& rule = activeSegPtr->rule;
         const uint8_t c = rule.analogRangeCount;
         const int rangeId = kvp.getInt("rid", c);
@@ -582,7 +587,7 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
       }
     } else if (strncmp(p, "RA ", 3) == 0) {
       // One ordered action for a previously declared range: RA rid=0 edge=enter tgt=18 aval=128 atp=0 dly=0
-      if (hasActiveSeg && activeSegPtr->valid) {
+      if (hasActiveSeg && activeSegPtr != nullptr && activeSegPtr->valid) {
         RuleConfig& rule = activeSegPtr->rule;
         const int rangeId = kvp.getInt("rid", -1);
         char edgeBuf[12] = {0};
@@ -641,7 +646,7 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
       }
     } else if (strncmp(p, "RP ", 3) == 0) {
       // One proportional output mapping for a previously declared range: RP rid=0 tgt=18 min=0 max=100 unit=0
-      if (hasActiveSeg && activeSegPtr->valid) {
+      if (hasActiveSeg && activeSegPtr != nullptr && activeSegPtr->valid) {
         RuleConfig& rule = activeSegPtr->rule;
         const int rangeId = kvp.getInt("rid", -1);
         char targetBuf[16] = {0};
@@ -669,7 +674,7 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
       }
     } else if (strncmp(p, "RR ", 3) == 0) {
       // Legacy single-action range record. Convert it into the matching edge list.
-      if (hasActiveSeg && activeSegPtr->valid) {
+      if (hasActiveSeg && activeSegPtr != nullptr && activeSegPtr->valid) {
         char targetBuf[16] = {0};
         if (kvp.getValue("tgt", targetBuf, sizeof(targetBuf))) {
           const int targetPin = parsePinNumber(targetBuf);

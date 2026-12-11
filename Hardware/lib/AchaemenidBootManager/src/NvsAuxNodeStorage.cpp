@@ -23,7 +23,7 @@ struct StoredAuxNodeV1 {
 
 static_assert(sizeof(StoredAuxNodeV1) == 42, "Unexpected StoredAuxNodeV1 layout");
 
-bool loadAuxBank(Preferences& prefs, char bank, ParseResult& out) {
+template <typename OutResult> bool loadAuxBank(Preferences& prefs, char bank, OutResult& out) {
   for (int i = 0; i < MAX_AUX_NODES; ++i) {
     out.auxNodes[i].reset();
   }
@@ -152,27 +152,7 @@ template <typename NodeProvider> void writeAuxNodes(Preferences& prefs, NodeProv
   }
 }
 
-} // namespace
-
-void NvsAuxNodeStorage::saveAuxNodes(const ParseResult& parsed) {
-  Preferences prefs;
-  if (!prefs.begin(AUX_NVS_NAMESPACE, false)) {
-    Serial.println("[NodeStorage] Failed to open AuxNode Preferences for writing");
-    return;
-  }
-  writeAuxNodes(prefs, [&parsed](int slot) -> const AuxNodeConfig* { return &parsed.auxNodes[slot]; });
-}
-
-void NvsAuxNodeStorage::saveAuxNodes(const AuxNodeManager& auxNodes) {
-  Preferences prefs;
-  if (!prefs.begin(AUX_NVS_NAMESPACE, false)) {
-    Serial.println("[NodeStorage] Failed to open AuxNode Preferences for writing");
-    return;
-  }
-  writeAuxNodes(prefs, [&auxNodes](int slot) -> const AuxNodeConfig* { return auxNodes.getNodeBySlot(slot); });
-}
-
-bool NvsAuxNodeStorage::loadAuxNodes(ParseResult& out) {
+template <typename OutResult> bool loadAuxNodesImpl(OutResult& out) {
   for (int i = 0; i < MAX_AUX_NODES; ++i) {
     out.auxNodes[i].reset();
   }
@@ -213,5 +193,29 @@ bool NvsAuxNodeStorage::loadAuxNodes(ParseResult& out) {
   out.auxNodesProvided = false;
   return false;
 }
+
+} // namespace
+
+void NvsAuxNodeStorage::saveAuxNodes(const ParseResult& parsed) {
+  Preferences prefs;
+  if (!prefs.begin(AUX_NVS_NAMESPACE, false)) {
+    Serial.println("[NodeStorage] Failed to open AuxNode Preferences for writing");
+    return;
+  }
+  writeAuxNodes(prefs, [&parsed](int slot) -> const AuxNodeConfig* { return &parsed.auxNodes[slot]; });
+}
+
+void NvsAuxNodeStorage::saveAuxNodes(const AuxNodeManager& auxNodes) {
+  Preferences prefs;
+  if (!prefs.begin(AUX_NVS_NAMESPACE, false)) {
+    Serial.println("[NodeStorage] Failed to open AuxNode Preferences for writing");
+    return;
+  }
+  writeAuxNodes(prefs, [&auxNodes](int slot) -> const AuxNodeConfig* { return auxNodes.getNodeBySlot(slot); });
+}
+
+bool NvsAuxNodeStorage::loadAuxNodes(ParseResult& out) { return loadAuxNodesImpl(out); }
+
+bool NvsAuxNodeStorage::loadAuxNodes(ConfigHeaderResult& out) { return loadAuxNodesImpl(out); }
 
 } // namespace uniuno

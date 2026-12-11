@@ -14,6 +14,7 @@ public:
   void saveAuxNodes(const ParseResult& parsed) override;
   void saveAuxNodes(const AuxNodeManager& auxNodes) override;
   bool loadAuxNodes(ParseResult& out) override;
+  bool loadAuxNodes(ConfigHeaderResult& out) override;
 };
 
 } // namespace uniuno

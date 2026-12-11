@@ -90,7 +90,6 @@ bool PinManager::addSegment(const char* id, SegmentType type, int pin, int autoO
   entry->doubleClickTimer = uniuno::TimerHandle();
   entry->pendingRuleActionState = false;
   entry->pendingRuleActionAnalogValue = RULE_ANALOG_VALUE_UNSET;
-  entry->pendingHoldAction = RuleAction();
   entry->isHandled = false;
   entry->clickCount = 0;
   entry->clickPolarity = false;
@@ -282,7 +281,6 @@ bool PinManager::addVirtualSegment(const char* id, SegmentType type, int virtual
   entry->doubleClickTimer = uniuno::TimerHandle();
   entry->pendingRuleActionState = false;
   entry->pendingRuleActionAnalogValue = RULE_ANALOG_VALUE_UNSET;
-  entry->pendingHoldAction = RuleAction();
   entry->isHandled = false;
   entry->clickCount = 0;
   entry->clickPolarity = false;
@@ -404,7 +402,6 @@ bool PinManager::addModuleChannelSegment(const char* id, SegmentType type, int v
   entry->doubleClickTimer = uniuno::TimerHandle();
   entry->pendingRuleActionState = false;
   entry->pendingRuleActionAnalogValue = RULE_ANALOG_VALUE_UNSET;
-  entry->pendingHoldAction = RuleAction();
   entry->isHandled = false;
   entry->clickCount = 0;
   entry->clickPolarity = false;
@@ -538,7 +535,7 @@ bool PinManager::removeSegmentByIndex(int idx) {
   entry->clearRule();
   entry->stateStartTime = 0;
   entry->lastDebounceTime = 0;
-  entry->resetInputEvents();
+  entry->clearInputState();
 
   INFOF("[PinManager] Removed %ssegment '%s' (pin %d)", wasVirtual ? "virtual " : (wasModuleChannel ? "module " : ""),
         removedId, removedPin);

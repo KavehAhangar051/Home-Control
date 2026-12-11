@@ -65,6 +65,34 @@ struct VirtualPinState {
 };
 
 /**
+ * @brief Lazily allocated per-input-pin state (timestamps for temporal guard
+ *        conditions + deferred hold action), keeping unused/output slots small.
+ */
+struct PinInputState {
+  static constexpr uint8_t INPUT_EVENT_SLOT_COUNT = 5;
+  uint32_t lastInputEventMs[2][INPUT_EVENT_SLOT_COUNT];
+  uint32_t passiveLastQuickPressMs[2];
+  uint16_t inputEventValidMask;
+  uint8_t passiveQuickValidMask;
+  RuleAction pendingHoldAction;
+
+  void reset() {
+    inputEventValidMask = 0;
+    passiveQuickValidMask = 0;
+    passiveLastQuickPressMs[0] = 0;
+    passiveLastQuickPressMs[1] = 0;
+    for (uint8_t p = 0; p < 2; ++p) {
+      for (uint8_t s = 0; s < INPUT_EVENT_SLOT_COUNT; ++s) {
+        lastInputEventMs[p][s] = 0;
+      }
+    }
+    pendingHoldAction.reset();
+  }
+
+  PinInputState() { reset(); }
+};
+
+/**
  * @brief Memory-optimized representation of a single managed hardware pin/segment.
  * Hot fields placed in the primary cache line to eliminate L1 cache misses in loop().
  */
@@ -95,12 +123,8 @@ struct PinEntry {
   unsigned long lastDebounceTime;
   unsigned long lastClickTimeMs;
 
-  // Recent digital input trigger history (LOW=0 / HIGH=1 x 5 hold slots: 0, -1, 3, 5, 10)
-  static constexpr uint8_t INPUT_EVENT_SLOT_COUNT = 5;
-  uint32_t lastInputEventMs[2][INPUT_EVENT_SLOT_COUNT];
-  uint32_t passiveLastQuickPressMs[2];
-  uint16_t inputEventValidMask;
-  uint8_t passiveQuickValidMask;
+  // Lazily allocated digital input history & hold action (saves ~4.3KB .dram0.bss across MAX_PINS)
+  PinInputState* inputState;
 
   static int8_t inputEventHoldToSlot(int8_t holdTime) {
     switch (holdTime) {
@@ -119,35 +143,61 @@ struct PinEntry {
     }
   }
 
-  void resetInputEvents() {
-    inputEventValidMask = 0;
-    passiveQuickValidMask = 0;
-    passiveLastQuickPressMs[0] = 0;
-    passiveLastQuickPressMs[1] = 0;
-    for (uint8_t p = 0; p < 2; ++p) {
-      for (uint8_t s = 0; s < INPUT_EVENT_SLOT_COUNT; ++s) {
-        lastInputEventMs[p][s] = 0;
-      }
+  PinInputState* ensureInputState() {
+    if (inputState == nullptr) {
+      inputState = new (std::nothrow) PinInputState();
     }
+    return inputState;
+  }
+
+  void resetInputEvents() {
+    if (inputState != nullptr) {
+      inputState->reset();
+    }
+  }
+
+  void clearInputState() {
+    delete inputState;
+    inputState = nullptr;
   }
 
   void recordInputEvent(bool polarity, int8_t holdTime, uint32_t nowMs) {
     const int8_t slot = inputEventHoldToSlot(holdTime);
     if (slot < 0) return;
+    PinInputState* state = ensureInputState();
+    if (state == nullptr) return;
     const uint8_t polIdx = polarity ? 1U : 0U;
-    lastInputEventMs[polIdx][slot] = nowMs;
-    inputEventValidMask |= static_cast<uint16_t>(1U << (polIdx * INPUT_EVENT_SLOT_COUNT + static_cast<uint8_t>(slot)));
+    state->lastInputEventMs[polIdx][slot] = nowMs;
+    state->inputEventValidMask |=
+        static_cast<uint16_t>(1U << (polIdx * PinInputState::INPUT_EVENT_SLOT_COUNT + static_cast<uint8_t>(slot)));
   }
 
   HOT_PATH bool hasInputEventWithin(bool polarity, int8_t holdTime, uint32_t windowSec, uint32_t nowMs) const {
-    if (windowSec == 0U || windowSec > MAX_RULE_EVENT_WINDOW_SEC) return false;
+    if (inputState == nullptr || windowSec == 0U || windowSec > MAX_RULE_EVENT_WINDOW_SEC) return false;
     const int8_t slot = inputEventHoldToSlot(holdTime);
     if (slot < 0) return false;
     const uint8_t polIdx = polarity ? 1U : 0U;
-    const uint16_t bit = static_cast<uint16_t>(1U << (polIdx * INPUT_EVENT_SLOT_COUNT + static_cast<uint8_t>(slot)));
-    if ((inputEventValidMask & bit) == 0U) return false;
-    const uint32_t elapsedMs = static_cast<uint32_t>(nowMs - lastInputEventMs[polIdx][slot]);
+    const uint16_t bit =
+        static_cast<uint16_t>(1U << (polIdx * PinInputState::INPUT_EVENT_SLOT_COUNT + static_cast<uint8_t>(slot)));
+    if ((inputState->inputEventValidMask & bit) == 0U) return false;
+    const uint32_t elapsedMs = static_cast<uint32_t>(nowMs - inputState->lastInputEventMs[polIdx][slot]);
     return elapsedMs <= (windowSec * 1000UL);
+  }
+
+  static const RuleAction& emptyHoldAction() {
+    static const RuleAction kEmptyAction{};
+    return kEmptyAction;
+  }
+
+  HOT_PATH FORCE_INLINE const RuleAction& getPendingHoldAction() const {
+    return (inputState != nullptr) ? inputState->pendingHoldAction : emptyHoldAction();
+  }
+
+  FORCE_INLINE void setPendingHoldAction(const RuleAction& action) {
+    PinInputState* state = ensureInputState();
+    if (state != nullptr) {
+      state->pendingHoldAction = action;
+    }
   }
 
   uint16_t autoOffDelay;
@@ -198,12 +248,10 @@ struct PinEntry {
   uniuno::TimerHandle holdTimer;
   uniuno::TimerHandle doubleClickTimer;
 
-  RuleAction pendingHoldAction;
-
   // 32-byte identifier string (cold path: only for setup / config export)
   char segmentId[32];
 
-  PinEntry() : virt{} {}
+  PinEntry() : inputState(nullptr), rule(nullptr), virt{} {}
   ~PinEntry() {}
 };
 

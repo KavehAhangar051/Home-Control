@@ -43,7 +43,6 @@ public:
       _entries[i].virt.adcResolution = DEFAULT_ADC_RESOLUTION;
       _entries[i].lastInputState = false;
       _entries[i].pendingRuleActionState = false;
-      _entries[i].pendingHoldAction = RuleAction();
       _entries[i].isHandled = false;
       _entries[i].clickCount = 0;
       _entries[i].clickPolarity = false;
@@ -51,7 +50,7 @@ public:
       _entries[i].stateStartTime = 0;
       _entries[i].lastDebounceTime = 0;
       _entries[i].lastClickTimeMs = 0;
-      _entries[i].resetInputEvents();
+      _entries[i].inputState = nullptr;
       _entries[i].rule = nullptr;
     }
     for (int i = 0; i < TOTAL_PIN_SLOTS; i++) {
@@ -62,6 +61,7 @@ public:
   ~PinRegistry() {
     for (int i = 0; i < MAX_PINS; i++) {
       _entries[i].clearRule();
+      _entries[i].clearInputState();
     }
   }
 

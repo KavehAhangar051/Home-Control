@@ -17,6 +17,8 @@ public:
   /** Save registered auxiliary nodes directly without allocating a MAX_SEGMENTS ParseResult buffer. */
   virtual void saveAuxNodes(const AuxNodeManager& auxNodes) = 0;
   virtual bool loadAuxNodes(ParseResult& out) = 0;
+  /** Lightweight load into ConfigHeaderResult without allocating a 124KB ParseResult. */
+  virtual bool loadAuxNodes(ConfigHeaderResult& out) = 0;
 };
 
 } // namespace uniuno

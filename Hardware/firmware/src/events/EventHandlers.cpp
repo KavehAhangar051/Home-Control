@@ -214,7 +214,7 @@ auto onPinChangeRequest = [](PinStateChangeRequestEvent* evt) {
 auto onSegmentAdd = [](SegmentAddRequestEvent* evt) {
   if (evt == nullptr || evt->id == nullptr || evt->type == nullptr) return;
   const SegmentType sType = parseSegmentType(evt->type);
-  const bool success = pinManager.upsertSegment(evt->id, sType, evt->pin, 0, RuleConfig(), evt->pwmResolution,
+  const bool success = pinManager.upsertSegment(evt->id, sType, evt->pin, 0, PinEntry::emptyRule(), evt->pwmResolution,
                                                 evt->pwmFrequency, evt->adcResolution, evt->adcSampleIntervalMs,
                                                 evt->adcDeltaThreshold, evt->adcHighThreshold, evt->adcLowThreshold);
   if (success) {
@@ -336,7 +336,7 @@ auto onVirtualSegmentAdd = [](VirtualSegmentAddRequestEvent* evt) {
 
   const SegmentType sType = parseSegmentType(evt->type);
   const bool success = pinManager.upsertVirtualSegment(
-      evt->id, sType, evt->virtualPin, evt->nodeId, evt->remotePin, 0, RuleConfig(), evt->pwmResolution,
+      evt->id, sType, evt->virtualPin, evt->nodeId, evt->remotePin, 0, PinEntry::emptyRule(), evt->pwmResolution,
       evt->pwmFrequency, evt->adcResolution, evt->adcSampleIntervalMs, evt->adcDeltaThreshold, evt->adcHighThreshold,
       evt->adcLowThreshold);
   if (success) {

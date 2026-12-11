@@ -324,14 +324,13 @@ public:
   }
 
   HOT_PATH FORCE_INLINE const RuleAction& getPendingHoldAction(int pin) const {
-    static const RuleAction kEmptyAction{};
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return entry ? entry->pendingHoldAction : kEmptyAction;
+    return entry ? entry->getPendingHoldAction() : PinEntry::emptyHoldAction();
   }
 
   HOT_PATH FORCE_INLINE void setPendingHoldAction(int pin, const RuleAction& action) {
     PinEntry* entry = _registry.getEntryByPin(pin);
-    if (entry) entry->pendingHoldAction = action;
+    if (entry) entry->setPendingHoldAction(action);
   }
 
   HOT_PATH FORCE_INLINE uint8_t getClickCountByPin(int pin) const {
@@ -389,19 +388,21 @@ public:
                                                      uint32_t nowMs) {
     PinEntry* entry = _registry.getEntryByPin(pin);
     if (!entry) return;
+    PinInputState* state = entry->ensureInputState();
+    if (!state) return;
     const uint8_t polIdx = newState ? 1U : 0U;
     const uint8_t prevPolBit = static_cast<uint8_t>(1U << (newState ? 0U : 1U));
     const uint8_t curPolBit = static_cast<uint8_t>(1U << polIdx);
     if (releaseDurationSec >= 2) {
-      entry->passiveQuickValidMask &= static_cast<uint8_t>(~prevPolBit);
+      state->passiveQuickValidMask &= static_cast<uint8_t>(~prevPolBit);
     }
-    if (releaseDurationSec < 2 && (entry->passiveQuickValidMask & curPolBit) != 0U &&
-        static_cast<uint32_t>(nowMs - entry->passiveLastQuickPressMs[polIdx]) <= DEFAULT_DOUBLE_CLICK_WINDOW_MS) {
+    if (releaseDurationSec < 2 && (state->passiveQuickValidMask & curPolBit) != 0U &&
+        static_cast<uint32_t>(nowMs - state->passiveLastQuickPressMs[polIdx]) <= DEFAULT_DOUBLE_CLICK_WINDOW_MS) {
       entry->recordInputEvent(newState, RULE_TRIGGER_DOUBLE_CLICK, nowMs);
-      entry->passiveQuickValidMask &= static_cast<uint8_t>(~curPolBit);
+      state->passiveQuickValidMask &= static_cast<uint8_t>(~curPolBit);
     } else {
-      entry->passiveLastQuickPressMs[polIdx] = nowMs;
-      entry->passiveQuickValidMask |= curPolBit;
+      state->passiveLastQuickPressMs[polIdx] = nowMs;
+      state->passiveQuickValidMask |= curPolBit;
     }
   }
 
