@@ -1,9 +1,16 @@
+## Dashboard 1.41.15 — Incremental Free Canvas geometry
+
+- Reuses unchanged per-wire Bezier sample tracks across transient geometry frames, so Drag updates recalculate only changed connections.
+- Keeps the worker's JavaScript fallback active if a browser's WASM compute call fails, and aligns Rust sampling with the existing TypeScript Float32/arc-length behavior.
+- Adds CodSpeed comparisons for single-wire Rust/JavaScript updates and full 96-wire sampling.
+- Dashboard-only PATCH; Native remains 1.10.5.
+
 ## Dashboard 1.41.14 — Rust Canvas Engine and worker-first rendering
 
-- Adds a dependency-free Rust/WebAssembly Bezier sampling engine used inside the existing OffscreenCanvas worker, with JavaScript worker fallback if WASM is unavailable.
-- Builds the WASM artifact as part of Pages and Capacitor OTA exports; keeps a valid empty local fallback artifact for environments without the Rust toolchain.
-- Reuses unchanged per-wire sample tracks across transient geometry frames and benchmarks both single-wire updates and full 96-wire builds.
-- Retains the Canvas-only scope: ESP32, MQTT/WebSocket, device state, persistence, and other dashboard engines are unchanged.
+- Moves active wire-particle Bezier track preparation into the existing OffscreenCanvas worker using transferable packed geometry; retains the main-thread Canvas2D fallback.
+- Adds overscanned world-space node culling, preserving selected and actively dragged nodes, and removes full node-record copying during transient wire updates.
+- Adds a dependency-free Rust/WebAssembly Bezier sampling engine inside the worker, with JavaScript worker fallback when WASM is unavailable.
+- Builds the WASM artifact as part of GitHub Pages and Capacitor OTA exports. Other dashboard engines, ESP32, MQTT/WebSocket, device state and persistence remain unchanged.
 - Dashboard-only PATCH; Native remains 1.10.5.
 
 ## Dashboard 1.41.13 / Native 1.10.5 — انتشار یکپارچه آخرین وضعیت

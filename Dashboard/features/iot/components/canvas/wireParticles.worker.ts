@@ -4,7 +4,10 @@ import {
   WIRE_PARTICLE_SAMPLE_STEPS,
   type WireParticleTrack,
 } from "./wireParticleGeometry";
-import type { WireParticlesWorkerRequest, WireParticlesWorkerResponse } from "./wireParticles.protocol";
+import type {
+  WireParticlesWorkerRequest,
+  WireParticlesWorkerResponse,
+} from "./wireParticles.protocol";
 import {
   getWireParticleCanvasMetrics,
   renderWireParticleFrame,
@@ -55,7 +58,9 @@ async function loadCanvasWasm(url: string): Promise<CanvasWasmExports | null> {
       typeof exports.dealloc_f64 !== "function" ||
       typeof exports.dealloc_f32 !== "function" ||
       typeof exports.sample_bezier_tracks !== "function"
-    ) return null;
+    ) {
+      return null;
+    }
 
     return exports;
   } catch {
@@ -80,7 +85,9 @@ function buildWireParticleTracksWithRust(
       WIRE_PARTICLE_SAMPLE_STEPS,
       outputPointer,
     );
-    if (written !== outputLength) throw new Error("Rust Canvas engine returned an invalid sample count.");
+    if (written !== outputLength) {
+      throw new Error("Rust Canvas engine returned an invalid sample count.");
+    }
 
     const output = new Float32Array(engine.memory.buffer, outputPointer, outputLength).slice();
     const stride = (WIRE_PARTICLE_SAMPLE_STEPS + 1) * 2;
@@ -118,7 +125,13 @@ function scheduleNextFrame(): void {
 function renderTick(timestamp: number): void {
   frameId = 0;
   if (!running || !context || !metrics || tracks.length === 0) return;
-  renderWireParticleFrame(context, tracks, (timestamp - timeOrigin) / WIRE_PARTICLE_DURATION_MS, metrics, accentColor);
+  renderWireParticleFrame(
+    context,
+    tracks,
+    (timestamp - timeOrigin) / WIRE_PARTICLE_DURATION_MS,
+    metrics,
+    accentColor,
+  );
   scheduleNextFrame();
 }
 
@@ -199,7 +212,10 @@ async function handleMessage(message: WireParticlesWorkerRequest): Promise<void>
       canvas = message.canvas;
       context = canvas.getContext("2d", { alpha: true });
       if (!context) {
-        self.postMessage({ kind: "error", message: "OffscreenCanvas 2D context unavailable." } satisfies WireParticlesWorkerResponse);
+        self.postMessage({
+          kind: "error",
+          message: "OffscreenCanvas 2D context unavailable.",
+        } satisfies WireParticlesWorkerResponse);
         return;
       }
       wasmEngine = await loadCanvasWasm(message.wasmUrl);
