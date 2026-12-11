@@ -39,8 +39,14 @@ const MAX_ANALOG_RANGE_ACTIONS_PER_EDGE = BINARY_PROTOCOL_BOUNDS.MAX_ANALOG_RANG
 const MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS = BINARY_PROTOCOL_BOUNDS.MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS;
 const MAX_RULE_CONDITIONS_PER_ACTION = BINARY_PROTOCOL_BOUNDS.MAX_RULE_CONDITIONS_PER_ACTION;
 const MAX_RULE_EVENT_WINDOW_SEC = BINARY_PROTOCOL_BOUNDS.MAX_RULE_EVENT_WINDOW_SEC;
+const MIN_HOLD_REPEAT_INTERVAL_MS = BINARY_PROTOCOL_BOUNDS.MIN_HOLD_REPEAT_INTERVAL_MS;
+const MAX_HOLD_REPEAT_INTERVAL_MS = BINARY_PROTOCOL_BOUNDS.MAX_HOLD_REPEAT_INTERVAL_MS;
 const MAX_ANALOG_VALUE = BINARY_PROTOCOL_BOUNDS.MAX_ANALOG_OUTPUT_VALUE;
 const VALID_HOLD_TIMES = new Set([-1, 0, 3, 5, 10]);
+
+const isValidHoldTrigger = (hold: number): boolean =>
+	VALID_HOLD_TIMES.has(hold) ||
+	(Number.isInteger(hold) && hold <= -MIN_HOLD_REPEAT_INTERVAL_MS && hold >= -MAX_HOLD_REPEAT_INTERVAL_MS);
 
 const encodeRuleEventHoldSlot = (rawHold: unknown): number => {
 	const hold = Number(rawHold ?? 0);
@@ -374,7 +380,7 @@ const buildDigitalRuleActionLine = (
 	if (targetPin === null) return "";
 
 	const rawHold = Number(act.reqHold ?? act.requiredHoldTime ?? 0);
-	const hld = VALID_HOLD_TIMES.has(rawHold) ? rawHold : 0;
+	const hld = isValidHoldTrigger(rawHold) ? Math.round(rawHold) : 0;
 	const atp = clampInt(act.actionType, 0, 2, 0);
 	const dly = clampInt(act.delay, 0, 60, 0);
 	const analogMode = act.analogMode ?? "set";

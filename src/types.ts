@@ -3,7 +3,8 @@
  * تعریف تمام type ها و interface های مشترک worker
  */
 
-export type DigitalHoldTime = -1 | 0 | 3 | 5 | 10;
+/** -1=دابل‌کلیک، 0=فوری، 3/5/10=نگه‌داشتن (ثانیه)، -100..-30000=تکرار پیوسته (-میلی‌ثانیه) */
+export type DigitalHoldTime = -1 | 0 | 3 | 5 | 10 | number;
 export type RuleActionType = 0 | 1 | 2;
 export type AnalogRangeTriggerMode = 0 | 1;
 export type ConditionLogic = "and" | "or";
