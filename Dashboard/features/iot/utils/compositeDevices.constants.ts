@@ -1,0 +1,15 @@
+export const MAX_COMPOSITE_DEVICES = 48;
+export const MAX_COMPOSITE_TITLE_LENGTH = 48;
+export const MAX_THERMOSTAT_OUTPUTS = 6;
+export const MAX_CUSTOM_BUNDLE_MEMBERS = 12;
+
+export const MIN_THERMOSTAT_TARGET_C = 5;
+export const MAX_THERMOSTAT_TARGET_C = 45;
+export const DEFAULT_THERMOSTAT_TARGET_C = 23;
+export const MIN_THERMOSTAT_HYSTERESIS_C = 0.5;
+export const MAX_THERMOSTAT_HYSTERESIS_C = 5;
+export const DEFAULT_THERMOSTAT_HYSTERESIS_C = 1;
+
+export const DEFAULT_RGB_HEX = "#FF9B42";
+
+export const HEX_COLOR_RE = /^#?[0-9a-fA-F]{6}$/;
