@@ -1,7 +1,7 @@
 import { cancelIdleStorageWrite, scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
+import { parseStoredSensorHistoryInWorker } from "../../workers/iotWorkerClient";
 import {
   normalizeSensorHistory,
-  parseStoredSensorHistory,
   SENSOR_HISTORY_STORAGE_KEY,
   type SensorHistory,
   type SensorHistoryPoint,
@@ -271,7 +271,7 @@ export async function loadSensorHistory(): Promise<SensorHistory> {
       const legacySerialized = readLegacyLocalStorage(SENSOR_HISTORY_STORAGE_KEY);
 
       if (legacySerialized) {
-        const migrated = parseStoredSensorHistory(legacySerialized);
+        const migrated = await parseStoredSensorHistoryInWorker(legacySerialized);
 
         if (Object.keys(migrated).length > 0) {
           await writeHistoryEntriesToDb(db, migrated);
@@ -293,7 +293,7 @@ export async function loadSensorHistory(): Promise<SensorHistory> {
   if (!fallbackSerialized) return {};
 
   try {
-    return parseStoredSensorHistory(fallbackSerialized);
+    return await parseStoredSensorHistoryInWorker(fallbackSerialized);
   } catch {
     return {};
   }

@@ -1,3 +1,7 @@
+import { parseStoredSensorHistory } from "../components/analytics/sensorAnalytics";
+import { computeSensorAnalyticsSummary } from "../components/analytics/sensorAnalyticsCompute";
+import { createSensorCsv, createSensorCsvRows } from "../components/analytics/sensorCsv";
+import { generateSpatialNodeTextures } from "../components/spatial/spatialTextureGenerator";
 import {
   type ParsedMqttStateMessage,
   type ParsedMqttStatusMessage,
@@ -25,51 +29,116 @@ function toCloneSafeStateResult(result: ParsedMqttStateMessage): ParsedMqttState
   };
 }
 
-function handleRequest(req: IotComputeWorkerRequest): IotComputeWorkerResponse {
-  try {
-    switch (req.kind) {
-      case "parse_mqtt_status": {
-        return {
-          id: req.id,
-          kind: "parse_mqtt_status",
-          result: toCloneSafeStatusResult(parseMqttStatusMessage(req.payload)),
-        };
-      }
-
-      case "parse_mqtt_state": {
-        return {
-          id: req.id,
-          kind: "parse_mqtt_state",
-          result: toCloneSafeStateResult(parseMqttStateMessage(req.payload)),
-        };
-      }
-
-      case "evaluate_macro": {
-        const { input } = req;
-
-        return {
-          id: req.id,
-          kind: "evaluate_macro",
-          result: evaluateMacroExecution(input.macro, {
-            segments: input.segments,
-            pinsState: input.pinsState,
-            pinsAnalogValue: input.pinsAnalogValue,
-            pinsPwmResolution: input.pinsPwmResolution,
-            now: new Date(input.nowMs),
-          }),
-        };
-      }
+function handleSyncRequest(
+  req: Exclude<IotComputeWorkerRequest, { kind: "generate_spatial_textures" }>,
+): IotComputeWorkerResponse {
+  switch (req.kind) {
+    case "parse_mqtt_status": {
+      return {
+        id: req.id,
+        kind: "parse_mqtt_status",
+        result: toCloneSafeStatusResult(parseMqttStatusMessage(req.payload)),
+      };
     }
+
+    case "parse_mqtt_state": {
+      return {
+        id: req.id,
+        kind: "parse_mqtt_state",
+        result: toCloneSafeStateResult(parseMqttStateMessage(req.payload)),
+      };
+    }
+
+    case "evaluate_macro": {
+      const { input } = req;
+
+      return {
+        id: req.id,
+        kind: "evaluate_macro",
+        result: evaluateMacroExecution(input.macro, {
+          segments: input.segments,
+          pinsState: input.pinsState,
+          pinsAnalogValue: input.pinsAnalogValue,
+          pinsPwmResolution: input.pinsPwmResolution,
+          now: new Date(input.nowMs),
+        }),
+      };
+    }
+
+    case "parse_stored_sensor_history": {
+      return {
+        id: req.id,
+        kind: "parse_stored_sensor_history",
+        result: parseStoredSensorHistory(req.serialized),
+      };
+    }
+
+    case "compute_sensor_analytics": {
+      return {
+        id: req.id,
+        kind: "compute_sensor_analytics",
+        result: computeSensorAnalyticsSummary(req.input),
+      };
+    }
+
+    case "build_sensor_csv": {
+      const rows = createSensorCsvRows(req.input);
+
+      return {
+        id: req.id,
+        kind: "build_sensor_csv",
+        result: createSensorCsv(rows),
+      };
+    }
+  }
+}
+
+async function handleSpatialTexturesRequest(id: number): Promise<void> {
+  try {
+    const textures = await generateSpatialNodeTextures();
+
+    const response: IotComputeWorkerResponse = {
+      id,
+      kind: "generate_spatial_textures",
+      result: textures,
+    };
+
+    const transferables: Transferable[] =
+      textures.kind === "bitmaps"
+        ? [textures.contactShadow, textures.microRoughness, textures.anodizedBump]
+        : [textures.shadowRgba.buffer, textures.roughnessRgba.buffer, textures.bumpRgba.buffer];
+
+    self.postMessage(response, { transfer: transferables });
   } catch (error) {
-    return {
-      id: req.id,
+    const errorResponse: IotComputeWorkerResponse = {
+      id,
       kind: "error",
       message: error instanceof Error ? error.message : String(error),
     };
+
+    self.postMessage(errorResponse);
   }
 }
 
 self.onmessage = (event: MessageEvent<IotComputeWorkerRequest>) => {
-  const response = handleRequest(event.data);
-  self.postMessage(response);
+  const req = event.data;
+
+  try {
+    if (req.kind === "generate_spatial_textures") {
+      void handleSpatialTexturesRequest(req.id);
+
+      return;
+    }
+
+    const response = handleSyncRequest(req);
+    self.postMessage(response);
+  } catch (error) {
+    const errorResponse: IotComputeWorkerResponse = {
+      id: req.id,
+      kind: "error",
+      message: error instanceof Error ? error.message : String(error),
+    };
+
+    self.postMessage(errorResponse);
+  }
 };

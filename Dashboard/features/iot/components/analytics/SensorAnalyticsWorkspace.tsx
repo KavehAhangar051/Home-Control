@@ -10,21 +10,24 @@ import {
   analogInputRawToDisplayValue,
   normalizeAnalogInputInterpretation,
 } from "@/features/iot/utils/analogInput";
+import {
+  buildSensorCsvInWorker,
+  computeSensorAnalyticsInWorker,
+} from "@/features/iot/workers/iotWorkerClient";
+import { isJsonNumber } from "@/lib/json";
 import { cn } from "@/lib/utils";
 import { SensorHeroGauge } from "./SensorHeroGauge";
 import { SensorSwitcher } from "./SensorSwitcher";
 import { SensorThresholdEditor } from "./SensorThresholdEditor";
 import { SensorTrendCard } from "./SensorTrendCard";
 import {
-  getSensorFreshness,
-  getSensorStatistics,
-  getSensorTrend,
   normalizeSensorHistory,
   SENSOR_HISTORY_UPDATED_EVENT,
   type SensorHistory,
   type SensorHistoryPoint,
 } from "./sensorAnalytics";
-import { createSensorCsv, createSensorCsvRows, downloadCsv } from "./sensorCsv";
+import type { SensorAnalyticsComputeResult } from "./sensorAnalyticsCompute";
+import { downloadCsv } from "./sensorCsv";
 import {
   clearSensorHistoryEntry,
   loadSensorHistory,
@@ -40,9 +43,19 @@ import {
   upsertSensorThreshold,
 } from "./sensorThresholds";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const EMPTY_THRESHOLD: SensorThreshold = Object.freeze({ min: null, max: null });
 const EMPTY_POINTS: readonly SensorHistoryPoint[] = Object.freeze([]);
+
+const EMPTY_ANALYTICS_SUMMARY: SensorAnalyticsComputeResult =
+  Object.freeze<SensorAnalyticsComputeResult>({
+    chartPoints: [],
+    windowStart: 0,
+    statistics: null,
+    statistics24h: null,
+    freshness: { state: "empty", ageMs: null, lastAt: null },
+    trend: null,
+    latestBySensorId: {},
+  });
 
 const RANGE_OPTIONS = [
   { id: "1h", label: "۱ ساعت", seconds: 60 * 60 },
@@ -77,6 +90,7 @@ function readSensorValue(segment: Segment, liveRawValue: number | undefined): nu
     segment.analogInputSource ?? "sensor",
     segment.adcResolution,
   );
+
   const value = analogInputRawToDisplayValue(rawValue, interpretation, segment.adcResolution);
 
   return Number.isFinite(value) ? value : null;
@@ -100,17 +114,25 @@ function getSensorUnit(segment: Segment): string {
   return "ADC";
 }
 
+interface SensorDomainBounds {
+  min: number;
+  max: number;
+  decimals: number;
+}
+
 /** The configured display domain, so the gauge matches the sensor card. */
-function getSensorDomain(segment: Segment): { min: number; max: number; decimals: number } {
+function getSensorDomain(segment: Segment): SensorDomainBounds {
   const interpretation = normalizeAnalogInputInterpretation(
     segment.analogInterpretation,
     segment.analogInputSource ?? "sensor",
     segment.adcResolution,
   );
+
   const range = interpretation.gaugeRange;
-  const min = Number.isFinite(range?.min) ? (range?.min as number) : 0;
-  const max =
-    Number.isFinite(range?.max) && (range?.max as number) > min ? (range?.max as number) : 1;
+  const min = isJsonNumber(range?.min) ? range.min : 0;
+
+  const max = isJsonNumber(range?.max) && range.max > min ? range.max : 1;
+
   const decimals = Number.isFinite(interpretation.gaugeDecimals)
     ? Math.min(3, Math.max(0, Math.round(interpretation.gaugeDecimals)))
     : 1;
@@ -231,37 +253,36 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   const selectedRange = RANGE_OPTIONS.find((option) => option.id === rangeId) ?? RANGE_OPTIONS[0];
 
   const allPoints = selectedSensor ? (history[selectedSensor.id] ?? EMPTY_POINTS) : EMPTY_POINTS;
+  const sensorIds = useMemo(() => sensors.map((sensor) => sensor.id), [sensors]);
 
-  const { chartPoints, points24h, windowStart } = useMemo(() => {
-    const rangeCutoff = referenceNow - selectedRange.seconds * 1000;
-    const dayCutoff = referenceNow - DAY_MS;
-    const rangeFiltered: SensorHistoryPoint[] = [];
-    const dayFiltered: SensorHistoryPoint[] = [];
+  const [analyticsSummary, setAnalyticsSummary] =
+    useState<SensorAnalyticsComputeResult>(EMPTY_ANALYTICS_SUMMARY);
 
-    for (let i = 0; i < allPoints.length; i += 1) {
-      const point = allPoints[i];
+  const analyticsJobIdRef = useRef(0);
 
-      if (point.at >= rangeCutoff) rangeFiltered.push(point);
+  useEffect(() => {
+    let active = true;
+    analyticsJobIdRef.current += 1;
+    const jobId = analyticsJobIdRef.current;
 
-      if (point.at >= dayCutoff) dayFiltered.push(point);
-    }
+    void computeSensorAnalyticsInWorker({
+      history,
+      sensorIds,
+      selectedSensorId: selectedSensor?.id ?? "",
+      rangeSeconds: selectedRange.seconds,
+      nowMs: referenceNow,
+    }).then((result) => {
+      if (!active || analyticsJobIdRef.current !== jobId) return;
+      setAnalyticsSummary(result);
+    });
 
-    return {
-      chartPoints: rangeFiltered,
-      points24h: dayFiltered,
-      windowStart: referenceNow - selectedRange.seconds * 1000,
+    return () => {
+      active = false;
     };
-  }, [allPoints, referenceNow, selectedRange.seconds]);
+  }, [history, referenceNow, selectedRange.seconds, selectedSensor?.id, sensorIds]);
 
-  const statistics = useMemo(() => getSensorStatistics(chartPoints), [chartPoints]);
-  const statistics24h = useMemo(() => getSensorStatistics(points24h), [points24h]);
-
-  const freshness = useMemo(
-    () => getSensorFreshness(allPoints, referenceNow),
-    [allPoints, referenceNow],
-  );
-
-  const trend = useMemo(() => getSensorTrend(chartPoints), [chartPoints]);
+  const { chartPoints, statistics, statistics24h, freshness, trend } = analyticsSummary;
+  const windowStart = analyticsSummary.windowStart || referenceNow - selectedRange.seconds * 1000;
 
   const connectionOnline = isLocalConnected || isMqttOnline;
 
@@ -311,9 +332,10 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     for (let i = 0; i < sensors.length; i += 1) {
       const sensor = sensors[i];
       const isSelected = sensor.id === selectedSensor?.id;
+
       const latest = isSelected
         ? latestValue
-        : (getSensorStatistics(history[sensor.id] ?? EMPTY_POINTS)?.latest ?? null);
+        : (analyticsSummary.latestBySensorId[sensor.id] ?? null);
 
       if (latest !== null) {
         readings[sensor.id] =
@@ -322,7 +344,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     }
 
     return readings;
-  }, [history, latestValue, selectedSensor?.id, sensors]);
+  }, [analyticsSummary.latestBySensorId, latestValue, selectedSensor?.id, sensors]);
 
   const handleSelectRange = useCallback((nextRange: RangeId) => {
     setRangeId(nextRange);
@@ -349,18 +371,20 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   const exportCsv = useCallback(() => {
     if (!selectedSensor || chartPoints.length === 0) return;
 
-    const rows = createSensorCsvRows({
+    const sensorId = selectedSensor.id;
+    const sensorName = selectedSensor.title || `سنسور ${selectedSensor.pin}`;
+    const gpio = selectedSensor.pin;
+    const filename = `sensor-gpio${gpio}-${rangeId}-${new Date().toISOString().slice(0, 10)}.csv`;
+
+    void buildSensorCsvInWorker({
       points: chartPoints,
       unit,
-      sensorId: selectedSensor.id,
-      sensorName: selectedSensor.title || `سنسور ${selectedSensor.pin}`,
-      gpio: selectedSensor.pin,
+      sensorId,
+      sensorName,
+      gpio,
+    }).then((csv) => {
+      downloadCsv(filename, csv);
     });
-
-    downloadCsv(
-      `sensor-gpio${selectedSensor.pin}-${rangeId}-${new Date().toISOString().slice(0, 10)}.csv`,
-      createSensorCsv(rows),
-    );
   }, [chartPoints, rangeId, selectedSensor, unit]);
 
   const clearSelectedHistory = useCallback(() => {

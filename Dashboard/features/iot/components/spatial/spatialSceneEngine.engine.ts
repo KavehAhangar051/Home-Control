@@ -223,7 +223,11 @@ export class SpatialSceneEngine {
     this.ground = createSpatialGround(this.palette, enableShadows);
     this.scene.add(this.ground.group);
 
-    this.pool = createSpatialNodeResourcePool(this.palette);
+    this.pool = createSpatialNodeResourcePool(this.palette, () => {
+      if (!this.disposed) {
+        this.requestRender();
+      }
+    });
 
     // Attach OrbitControls to the WebGL canvas (sibling of the CSS3D React overlay) so native
     // pointer capture NEVER hijacks clicks, toggles, sliders, or menus inside live React cards.
@@ -965,7 +969,7 @@ export class SpatialSceneEngine {
     this.renderDirty = false;
     const rawDt = this.lastFrameTimeMs > 0 ? (nowMs - this.lastFrameTimeMs) * 0.001 : 1 / 60;
     this.lastFrameTimeMs = nowMs;
-    const dt = rawDt > 0.05 ? 0.05 : rawDt < 0.001 ? 0.001 : rawDt;
+    const dt = rawDt > 0.05 ? 0.05 : Math.max(rawDt, 0.001);
 
     let needsAnotherFrame = false;
 
@@ -1035,7 +1039,7 @@ export class SpatialSceneEngine {
 
         const nextElapsed = elapsed + dt;
         const rawU = nextElapsed * invDuration;
-        const u = rawU >= 1 ? 1 : rawU;
+        const u = Math.min(rawU, 1);
         let offsetY = 0;
 
         if (u < 0.28) {

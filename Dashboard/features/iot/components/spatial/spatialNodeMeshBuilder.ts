@@ -11,6 +11,7 @@
  */
 
 import * as THREE from "three";
+import { generateSpatialTexturesInWorker } from "../../workers/iotWorkerClient";
 import { SPATIAL_CORNER_RADIUS, SPATIAL_FOOT_HEIGHT } from "./spatialGeometry";
 import type { SpatialThemePalette } from "./spatialTheme";
 import type { SpatialNodeTransform } from "./spatialTypes";
@@ -65,9 +66,9 @@ export interface SpatialNodeMeshEntry {
 
 export interface SpatialNodeResourcePool {
   unitPlane: THREE.PlaneGeometry;
-  contactShadowTexture: THREE.CanvasTexture | null;
-  microRoughnessTexture: THREE.CanvasTexture | null;
-  anodizedBumpTexture: THREE.CanvasTexture | null;
+  contactShadowTexture: THREE.Texture | null;
+  microRoughnessTexture: THREE.Texture | null;
+  anodizedBumpTexture: THREE.Texture | null;
   footMaterial: THREE.MeshStandardMaterial;
   contactShadowMaterial: THREE.MeshBasicMaterial;
   acquireTierGeometries: (
@@ -172,115 +173,58 @@ function buildRoundedSlabGeometry(
   return geom;
 }
 
-/**
- * Generates a soft layered rounded-rectangle ambient occlusion contact shadow texture
- * so tabletop cards ground naturally without circular shadow artifacts.
- */
-function createRoundedContactShadowTexture(): THREE.CanvasTexture | null {
+function createPlaceholderTexture(
+  fillRgba: string | null,
+  repeat: boolean,
+): { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture } | null {
   const browserDocument = globalThis.document;
 
   if (!browserDocument) return null;
 
-  const size = 256;
   const canvas = browserDocument.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = 2;
+  canvas.height = 2;
   const ctx = canvas.getContext("2d");
 
   if (!ctx) return null;
 
-  ctx.clearRect(0, 0, size, size);
-
-  const drawRounded = (inset: number, radius: number, alpha: number) => {
-    const x = inset;
-    const y = inset;
-    const w = size - inset * 2;
-    const h = size - inset * 2;
-    const r = Math.min(radius, w * 0.4, h * 0.4);
-
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
-
-    ctx.fillStyle = `rgba(0, 0, 0, ${alpha.toFixed(4)})`;
-    ctx.fill();
-  };
-
-  // Multi-shell Gaussian-like falloff from outer penumbra to tight core occlusion
-  const layers = 18;
-
-  for (let i = 0; i < layers; i++) {
-    const t = i / (layers - 1);
-    const inset = 6 + t * 34;
-    const radius = 38 - t * 14;
-    const alpha = 0.018 + t * t * 0.055;
-    drawRounded(inset, radius, alpha);
+  if (fillRgba) {
+    ctx.fillStyle = fillRgba;
+    ctx.fillRect(0, 0, 2, 2);
+  } else {
+    ctx.clearRect(0, 0, 2, 2);
   }
 
   const texture = new THREE.CanvasTexture(canvas);
+
+  if (repeat) {
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(2.5, 2.5);
+  }
+
   texture.needsUpdate = true;
 
-  return texture;
+  return { canvas, texture };
 }
 
-/**
- * Procedural fine bead-blasted / anodized aluminum micro-grain texture (used for roughness & bump).
- */
-function createMicroGrainTexture(base: number, variance: number): THREE.CanvasTexture | null {
-  const browserDocument = globalThis.document;
-
-  if (!browserDocument) return null;
-
-  const size = 128;
-  const canvas = browserDocument.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
+function writeRgbaPixelsToCanvasTexture(
+  canvas: HTMLCanvasElement,
+  texture: THREE.CanvasTexture,
+  size: number,
+  rgba: Uint8ClampedArray,
+): void {
   const ctx = canvas.getContext("2d");
 
-  if (!ctx) return null;
+  if (!ctx || globalThis.ImageData === undefined) return;
 
-  const img = ctx.createImageData(size, size);
-  const data = img.data;
-  const halfVariance = variance * 0.5;
-  let seed = base * 997 + 1337;
+  if (canvas.width !== size) canvas.width = size;
 
-  for (let y = 0; y < size; y++) {
-    // Subtle horizontal brushed-metal streak component mixed with fine bead-blast noise
-    seed = (seed * 16807) % 2147483647;
-    const rowBias = ((seed % 11) - 5) * 0.6;
-    const rowBase = base + rowBias;
-    const rowOffset = y * size * 4;
+  if (canvas.height !== size) canvas.height = size;
 
-    for (let x = 0; x < size; x++) {
-      seed = (seed * 16807) % 2147483647;
-      const noise = (seed % variance) - halfVariance;
-      const raw = Math.round(rowBase + noise);
-      const v = raw < 0 ? 0 : raw > 255 ? 255 : raw;
-      const idx = rowOffset + x * 4;
-      data[idx] = v;
-      data[idx + 1] = v;
-      data[idx + 2] = v;
-      data[idx + 3] = 255;
-    }
-  }
-
-  ctx.putImageData(img, 0, 0);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(2.5, 2.5);
+  const copy = new Uint8ClampedArray(rgba);
+  ctx.putImageData(new ImageData(copy, size, size), 0, 0);
   texture.needsUpdate = true;
-
-  return texture;
 }
 
 function buildNodeTierGeometries(
@@ -358,13 +302,73 @@ function disposeTierEntry(tier: PooledNodeTierGeometries): void {
 
 export function createSpatialNodeResourcePool(
   palette: SpatialThemePalette,
+  onTexturesReady?: () => void,
 ): SpatialNodeResourcePool {
   const unitPlane = new THREE.PlaneGeometry(1, 1);
   unitPlane.rotateX(-Math.PI / 2);
 
-  const contactShadowTexture = createRoundedContactShadowTexture();
-  const microRoughnessTexture = createMicroGrainTexture(196, 32);
-  const anodizedBumpTexture = createMicroGrainTexture(128, 46);
+  const shadowSlot = createPlaceholderTexture(null, false);
+  const roughnessSlot = createPlaceholderTexture("rgb(196, 196, 196)", true);
+  const bumpSlot = createPlaceholderTexture("rgb(128, 128, 128)", true);
+
+  const contactShadowTexture = shadowSlot?.texture ?? null;
+  const microRoughnessTexture = roughnessSlot?.texture ?? null;
+  const anodizedBumpTexture = bumpSlot?.texture ?? null;
+  const ownedBitmaps: ImageBitmap[] = [];
+  let isDisposed = false;
+
+  if (shadowSlot && roughnessSlot && bumpSlot) {
+    void generateSpatialTexturesInWorker().then((generated) => {
+      if (isDisposed) {
+        if (generated.kind === "bitmaps") {
+          generated.contactShadow.close();
+          generated.microRoughness.close();
+          generated.anodizedBump.close();
+        }
+
+        return;
+      }
+
+      if (generated.kind === "bitmaps") {
+        ownedBitmaps.push(
+          generated.contactShadow,
+          generated.microRoughness,
+          generated.anodizedBump,
+        );
+        // SAFETY: THREE.Texture.image accepts transferable ImageBitmap textures in Three.js WebGL2.
+        (shadowSlot.texture as THREE.Texture).image = generated.contactShadow;
+        shadowSlot.texture.needsUpdate = true;
+        // SAFETY: THREE.Texture.image accepts transferable ImageBitmap textures in Three.js WebGL2.
+        (roughnessSlot.texture as THREE.Texture).image = generated.microRoughness;
+        roughnessSlot.texture.needsUpdate = true;
+        // SAFETY: THREE.Texture.image accepts transferable ImageBitmap textures in Three.js WebGL2.
+        (bumpSlot.texture as THREE.Texture).image = generated.anodizedBump;
+        bumpSlot.texture.needsUpdate = true;
+      } else {
+        writeRgbaPixelsToCanvasTexture(
+          shadowSlot.canvas,
+          shadowSlot.texture,
+          generated.shadowSize,
+          generated.shadowRgba,
+        );
+        writeRgbaPixelsToCanvasTexture(
+          roughnessSlot.canvas,
+          roughnessSlot.texture,
+          generated.grainSize,
+          generated.roughnessRgba,
+        );
+        writeRgbaPixelsToCanvasTexture(
+          bumpSlot.canvas,
+          bumpSlot.texture,
+          generated.grainSize,
+          generated.bumpRgba,
+        );
+      }
+
+      onTexturesReady?.();
+    });
+  }
+
   const tierCache = new Map<string, PooledNodeTierGeometries>();
 
   const footMaterial = new THREE.MeshStandardMaterial({
@@ -422,10 +426,17 @@ export function createSpatialNodeResourcePool(
   };
 
   const dispose = () => {
+    isDisposed = true;
     unitPlane.dispose();
     contactShadowTexture?.dispose();
     microRoughnessTexture?.dispose();
     anodizedBumpTexture?.dispose();
+
+    for (let i = 0; i < ownedBitmaps.length; i += 1) {
+      ownedBitmaps[i].close();
+    }
+
+    ownedBitmaps.length = 0;
     footMaterial.dispose();
     contactShadowMaterial.dispose();
 

@@ -1,3 +1,17 @@
+import {
+  parseStoredSensorHistory,
+  type SensorHistory,
+} from "../components/analytics/sensorAnalytics";
+import {
+  computeSensorAnalyticsSummary,
+  type SensorAnalyticsComputeInput,
+  type SensorAnalyticsComputeResult,
+} from "../components/analytics/sensorAnalyticsCompute";
+import { createSensorCsv, createSensorCsvRows } from "../components/analytics/sensorCsv";
+import {
+  generateSpatialNodeTextures,
+  type SpatialGeneratedTextures,
+} from "../components/spatial/spatialTextureGenerator";
 import type { Macro } from "../services/config/types";
 import {
   type ParsedMqttStateMessage,
@@ -8,7 +22,11 @@ import {
 import type { MacroSegmentSnapshot } from "../utils/conditionValidation";
 import { evaluateMacroExecution } from "../utils/macroEngine.execution";
 import type { MacroEvaluationContext, MacroExecutionPlan } from "../utils/macroEngine.types";
-import type { IotComputeWorkerRequest, IotComputeWorkerResponse } from "./iotCompute.protocol";
+import type {
+  IotComputeWorkerRequest,
+  IotComputeWorkerResponse,
+  SensorCsvWorkerInput,
+} from "./iotCompute.protocol";
 
 type PendingResolver =
   | {
@@ -25,12 +43,58 @@ type PendingResolver =
       kind: "evaluate_macro";
       resolve: (result: MacroExecutionPlan) => void;
       fallback: () => MacroExecutionPlan;
+    }
+  | {
+      kind: "generate_spatial_textures";
+      resolve: (result: SpatialGeneratedTextures) => void;
+      fallback: () => Promise<SpatialGeneratedTextures>;
+    }
+  | {
+      kind: "parse_stored_sensor_history";
+      resolve: (result: SensorHistory) => void;
+      fallback: () => SensorHistory;
+    }
+  | {
+      kind: "compute_sensor_analytics";
+      resolve: (result: SensorAnalyticsComputeResult) => void;
+      fallback: () => SensorAnalyticsComputeResult;
+    }
+  | {
+      kind: "build_sensor_csv";
+      resolve: (result: string) => void;
+      fallback: () => string;
     };
 
 let sharedWorker: Worker | null = null;
 let workerDisabled = false;
 let nextRequestId = 1;
 const pendingRequests = new Map<number, PendingResolver>();
+
+function resolvePendingFallback(entry: PendingResolver): void {
+  switch (entry.kind) {
+    case "parse_mqtt_status":
+      entry.resolve(entry.fallback());
+      break;
+    case "parse_mqtt_state":
+      entry.resolve(entry.fallback());
+      break;
+    case "evaluate_macro":
+      entry.resolve(entry.fallback());
+      break;
+    case "generate_spatial_textures":
+      void entry.fallback().then(entry.resolve);
+      break;
+    case "parse_stored_sensor_history":
+      entry.resolve(entry.fallback());
+      break;
+    case "compute_sensor_analytics":
+      entry.resolve(entry.fallback());
+      break;
+    case "build_sensor_csv":
+      entry.resolve(entry.fallback());
+      break;
+  }
+}
 
 function resolveAllPendingWithFallback(): void {
   if (pendingRequests.size === 0) return;
@@ -39,19 +103,7 @@ function resolveAllPendingWithFallback(): void {
   pendingRequests.clear();
 
   for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i];
-
-    switch (entry.kind) {
-      case "parse_mqtt_status":
-        entry.resolve(entry.fallback());
-        break;
-      case "parse_mqtt_state":
-        entry.resolve(entry.fallback());
-        break;
-      case "evaluate_macro":
-        entry.resolve(entry.fallback());
-        break;
-    }
+    resolvePendingFallback(entries[i]);
   }
 }
 
@@ -64,17 +116,7 @@ function handleWorkerMessage(event: MessageEvent<IotComputeWorkerResponse>): voi
   pendingRequests.delete(data.id);
 
   if (data.kind === "error") {
-    switch (pending.kind) {
-      case "parse_mqtt_status":
-        pending.resolve(pending.fallback());
-        break;
-      case "parse_mqtt_state":
-        pending.resolve(pending.fallback());
-        break;
-      case "evaluate_macro":
-        pending.resolve(pending.fallback());
-        break;
-    }
+    resolvePendingFallback(pending);
 
     return;
   }
@@ -85,11 +127,28 @@ function handleWorkerMessage(event: MessageEvent<IotComputeWorkerResponse>): voi
     pending.resolve(data.result);
   } else if (data.kind === "evaluate_macro" && pending.kind === "evaluate_macro") {
     pending.resolve(data.result);
+  } else if (
+    data.kind === "generate_spatial_textures" &&
+    pending.kind === "generate_spatial_textures"
+  ) {
+    pending.resolve(data.result);
+  } else if (
+    data.kind === "parse_stored_sensor_history" &&
+    pending.kind === "parse_stored_sensor_history"
+  ) {
+    pending.resolve(data.result);
+  } else if (
+    data.kind === "compute_sensor_analytics" &&
+    pending.kind === "compute_sensor_analytics"
+  ) {
+    pending.resolve(data.result);
+  } else if (data.kind === "build_sensor_csv" && pending.kind === "build_sensor_csv") {
+    pending.resolve(data.result);
   }
 }
 
 function getIotComputeWorker(): Worker | null {
-  if (workerDisabled || typeof window === "undefined" || typeof Worker === "undefined") {
+  if (workerDisabled || globalThis.window === undefined || globalThis.Worker === undefined) {
     return null;
   }
 
@@ -254,6 +313,160 @@ export function evaluateMacroExecutionInWorker(
     } catch {
       pendingRequests.delete(id);
       resolve(evaluateMacroExecution(macro, context));
+    }
+  });
+}
+
+/**
+ * Synthesizes 3D spatial contact-shadow and anodized PBR grain textures off the main thread
+ * via OffscreenCanvas (`ImageBitmap` zero-copy transfer) or pixel buffers fallback.
+ */
+export function generateSpatialTexturesInWorker(): Promise<SpatialGeneratedTextures> {
+  const worker = getIotComputeWorker();
+
+  if (!worker) {
+    return generateSpatialNodeTextures();
+  }
+
+  const id = nextRequestId++;
+
+  return new Promise<SpatialGeneratedTextures>((resolve) => {
+    pendingRequests.set(id, {
+      kind: "generate_spatial_textures",
+      resolve,
+      fallback: () => generateSpatialNodeTextures(),
+    });
+
+    try {
+      const message: IotComputeWorkerRequest = {
+        id,
+        kind: "generate_spatial_textures",
+      };
+
+      worker.postMessage(message);
+    } catch {
+      pendingRequests.delete(id);
+      void generateSpatialNodeTextures().then(resolve);
+    }
+  });
+}
+
+/**
+ * Parses and validates legacy serialized sensor history JSON off the main thread.
+ */
+export function parseStoredSensorHistoryInWorker(serialized: string): Promise<SensorHistory> {
+  const worker = getIotComputeWorker();
+
+  if (!worker || serialized.length < 2048) {
+    try {
+      return Promise.resolve(parseStoredSensorHistory(serialized));
+    } catch {
+      return Promise.resolve({});
+    }
+  }
+
+  const id = nextRequestId++;
+
+  return new Promise<SensorHistory>((resolve) => {
+    pendingRequests.set(id, {
+      kind: "parse_stored_sensor_history",
+      resolve,
+      fallback: () => {
+        try {
+          return parseStoredSensorHistory(serialized);
+        } catch {
+          return {};
+        }
+      },
+    });
+
+    try {
+      const message: IotComputeWorkerRequest = {
+        id,
+        kind: "parse_stored_sensor_history",
+        serialized,
+      };
+
+      worker.postMessage(message);
+    } catch {
+      pendingRequests.delete(id);
+
+      try {
+        resolve(parseStoredSensorHistory(serialized));
+      } catch {
+        resolve({});
+      }
+    }
+  });
+}
+
+/**
+ * Aggregates sensor range points, 24h metrics, freshness, trend and per-sensor latest values
+ * inside the IoT compute worker when history size warrants off-thread execution.
+ */
+export function computeSensorAnalyticsInWorker(
+  input: SensorAnalyticsComputeInput,
+): Promise<SensorAnalyticsComputeResult> {
+  const worker = getIotComputeWorker();
+
+  if (!worker) {
+    return Promise.resolve(computeSensorAnalyticsSummary(input));
+  }
+
+  const id = nextRequestId++;
+
+  return new Promise<SensorAnalyticsComputeResult>((resolve) => {
+    pendingRequests.set(id, {
+      kind: "compute_sensor_analytics",
+      resolve,
+      fallback: () => computeSensorAnalyticsSummary(input),
+    });
+
+    try {
+      const message: IotComputeWorkerRequest = {
+        id,
+        kind: "compute_sensor_analytics",
+        input,
+      };
+
+      worker.postMessage(message);
+    } catch {
+      pendingRequests.delete(id);
+      resolve(computeSensorAnalyticsSummary(input));
+    }
+  });
+}
+
+/**
+ * Formats and escapes sensor history samples into a downloadable CSV string inside the IoT worker.
+ */
+export function buildSensorCsvInWorker(input: SensorCsvWorkerInput): Promise<string> {
+  const worker = getIotComputeWorker();
+
+  if (!worker) {
+    return Promise.resolve(createSensorCsv(createSensorCsvRows(input)));
+  }
+
+  const id = nextRequestId++;
+
+  return new Promise<string>((resolve) => {
+    pendingRequests.set(id, {
+      kind: "build_sensor_csv",
+      resolve,
+      fallback: () => createSensorCsv(createSensorCsvRows(input)),
+    });
+
+    try {
+      const message: IotComputeWorkerRequest = {
+        id,
+        kind: "build_sensor_csv",
+        input,
+      };
+
+      worker.postMessage(message);
+    } catch {
+      pendingRequests.delete(id);
+      resolve(createSensorCsv(createSensorCsvRows(input)));
     }
   });
 }
