@@ -49,3 +49,6 @@ Before any action (including repository inspection, edits, commits, or publicati
 - Inspect only the relevant module and its dependencies.
 - Run the module's documented validation commands where the environment permits.
 - Report actual checks, failures, and unverified steps. Never claim a build, device test, or release succeeded unless it was executed and verified.
+
+## راهنمای ابزارهای Si Agent Coder
+برای استفاده صحیح از Graphify، Context7، CodSpeed، Exa و Agentic Atlas، راهنمای [docs/SI-AGENT-CODER-TOOLS.md](docs/SI-AGENT-CODER-TOOLS.md) را در کارهای ابزارمحور بخوان. این سند مکمل قوانین همین فایل است و جایگزین آن نیست.
