@@ -129,6 +129,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     private volatile String loadedVoskGrammarKey = "";
     private volatile String voskEngineState = "unloaded";
     private volatile long lastVoskLoadDurationMs = 0L;
+    private volatile long voskStopRequestedAtMs = 0L;
     private volatile boolean activeSpeechModelCacheValid = false;
     private volatile String cachedActiveModelId = "";
     private volatile File cachedActiveModelDir = null;
@@ -149,12 +150,13 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         if (activeModelDirectory == null || isDeviceUnderMemoryPressure()) {
             return;
         }
+        final String warmupGrammarJson = getPersistedWarmupGrammarJson();
         submitVoskTask(() -> {
             if (voskSpeechService != null || speechClientSessionId != 0) {
                 return;
             }
             try {
-                ensureVoskModelAndRecognizerLoaded(activeModelDirectory, false);
+                ensureVoskModelAndRecognizerLoaded(activeModelDirectory, false, warmupGrammarJson);
             } catch (Exception ignored) {
                 // Warmup is best-effort; errors are surfaced when recognition explicitly starts.
             }
@@ -171,6 +173,33 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         registerWifiNetworkCallback();
         registerMemoryCallbacks();
         registerAlwaysOnVoiceListener();
+        VoiceAudioDsp.setGrammarPrewarmListener((nextGrammarJson, useGrammarBias) -> {
+            if (voskSpeechService != null || speechClientSessionId != 0) {
+                return;
+            }
+            File activeModelDirectory = getActiveSpeechModelDirectory();
+            if (activeModelDirectory == null || (!useGrammarBias && voskModel == null)) {
+                return;
+            }
+            if (voskModel == null && isDeviceUnderMemoryPressure()) {
+                return;
+            }
+            String desired = useGrammarBias && nextGrammarJson != null ? nextGrammarJson : "";
+            String desiredKey = VoiceAudioDsp.computeGrammarSignature(useGrammarBias && !desired.isEmpty(), desired);
+            if (voskRecognizer != null && desiredKey.equals(loadedVoskGrammarKey)) {
+                return;
+            }
+            submitVoskTask(() -> {
+                if (voskSpeechService != null || speechClientSessionId != 0) {
+                    return;
+                }
+                try {
+                    ensureVoskModelAndRecognizerLoaded(activeModelDirectory, false, desired);
+                } catch (Exception ignored) {
+                    // Best-effort background grammar prewarm.
+                }
+            });
+        });
         if (!AlwaysOnVoiceService.isRunning()) {
             scheduleSpeechModelWarmup(false, 1200L);
         }
@@ -199,6 +228,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     protected void handleOnDestroy() {
         mainHandler.removeCallbacks(delayedWarmupRunnable);
         mainHandler.removeCallbacks(backgroundReleaseRunnable);
+        VoiceAudioDsp.setGrammarPrewarmListener(null);
         unregisterAlwaysOnVoiceListener();
         unregisterMemoryCallbacks();
         unregisterWifiNetworkCallback();
@@ -1025,6 +1055,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         if (voskSpeechService != null) {
             if (pendingSpeechStopCall != null) { call.reject("A speech recognition stop request is already pending."); return; }
             pendingSpeechStopCall = call;
+            voskStopRequestedAtMs = SystemClock.elapsedRealtime();
             SpeechService service = voskSpeechService;
             submitVoskTask(() -> {
                 if (!service.stop()) {
@@ -1353,6 +1384,19 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             call.resolve(result);
             return;
         }
+        String warmupGrammarJson;
+        if (call.hasOption("grammarPhrases") || call.hasOption("useGrammarBias")) {
+            boolean useGrammarBias = Boolean.TRUE.equals(call.getBoolean("useGrammarBias", true));
+            warmupGrammarJson = useGrammarBias ? buildVoskGrammarJson(call.getArray("grammarPhrases")) : "";
+            SharedPreferences.Editor editor = speechModelPreferences().edit();
+            editor.putBoolean(AlwaysOnVoiceService.PREF_GRAMMAR_ENABLED, useGrammarBias);
+            if (call.hasOption("grammarPhrases")) {
+                editor.putString(AlwaysOnVoiceService.PREF_GRAMMAR_JSON, warmupGrammarJson);
+            }
+            editor.apply();
+        } else {
+            warmupGrammarJson = getPersistedWarmupGrammarJson();
+        }
         if (AlwaysOnVoiceService.isRunning() && AlwaysOnVoiceService.hasSharedModelForPath(activeModelDirectory)) {
             voskEngineState = "ready";
             JSObject result = new JSObject();
@@ -1372,9 +1416,10 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         }
         mainHandler.removeCallbacks(backgroundReleaseRunnable);
         mainHandler.removeCallbacks(delayedWarmupRunnable);
+        final String targetGrammarJson = warmupGrammarJson;
         submitVoskTask(() -> {
             try {
-                ensureVoskModelAndRecognizerLoaded(activeModelDirectory, false);
+                ensureVoskModelAndRecognizerLoaded(activeModelDirectory, false, targetGrammarJson);
                 JSObject result = new JSObject();
                 result.put("status", voskEngineState);
                 result.put("activeModelId", activeId);
@@ -1677,9 +1722,16 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             catch (Exception error) { call.reject("حذف مدل گفتار ناموفق بود.", null, error); }
         });
     }
+    private String getPersistedWarmupGrammarJson() {
+        SharedPreferences prefs = speechModelPreferences();
+        if (!prefs.getBoolean(AlwaysOnVoiceService.PREF_GRAMMAR_ENABLED, true)) {
+            return "";
+        }
+        String stored = prefs.getString(AlwaysOnVoiceService.PREF_GRAMMAR_JSON, "");
+        return stored == null ? "" : stored;
+    }
     private String cleanVoskText(String raw) {
-        if (raw == null || raw.isEmpty()) return "";
-        return raw.replace("[unk]", " ").replaceAll("\\s+", " ").trim();
+        return VoiceAudioDsp.cleanVoskText(raw);
     }
     private String parseVoskTranscript(String payload, String field) {
         try {
@@ -1720,27 +1772,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         return out;
     }
     private String buildVoskGrammarJson(JSArray phrases) {
-        if (phrases == null || phrases.length() == 0) return "";
-        JSONArray array = new JSONArray();
-        Set<String> seen = new HashSet<>();
-        boolean hasUnk = false;
-        int limit = Math.min(phrases.length(), 260);
-        for (int i = 0; i < limit; i++) {
-            String item = phrases.optString(i, "").trim();
-            if (item.isEmpty()) continue;
-            if ("[unk]".equals(item)) {
-                hasUnk = true;
-                continue;
-            }
-            if (seen.add(item)) {
-                array.put(item);
-            }
-        }
-        if (array.length() == 0) return "";
-        if (hasUnk || seen.size() > 0) {
-            array.put("[unk]");
-        }
-        return array.toString();
+        return VoiceAudioDsp.buildGrammarJson(phrases);
     }
     private Recognizer createConfiguredVoskRecognizer(Model model, String grammarJson) throws IOException {
         Recognizer recognizer = null;
@@ -1759,9 +1791,6 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         recognizer.setMaxAlternatives(3);
         return recognizer;
     }
-    private void ensureVoskModelAndRecognizerLoaded(File modelDirectory, boolean forActiveRecognition) throws IOException {
-        ensureVoskModelAndRecognizerLoaded(modelDirectory, forActiveRecognition, "");
-    }
     private void ensureVoskModelAndRecognizerLoaded(File modelDirectory, boolean forActiveRecognition, String grammarJson) throws IOException {
         try {
             Process.setThreadPriority(forActiveRecognition ? Process.THREAD_PRIORITY_AUDIO : Process.THREAD_PRIORITY_BACKGROUND);
@@ -1770,8 +1799,10 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         String modelPath = modelDirectory.getCanonicalPath();
         String activeId = getActiveSpeechModelId();
         String desiredGrammar = grammarJson == null ? "" : grammarJson;
+        boolean hasGrammar = !desiredGrammar.isEmpty();
+        String desiredSignature = VoiceAudioDsp.computeGrammarSignature(hasGrammar, desiredGrammar);
         if (voskModel != null && modelPath.equals(loadedVoskModelPath)) {
-            if (voskRecognizer != null && desiredGrammar.equals(loadedVoskGrammarKey)) {
+            if (voskRecognizer != null && desiredSignature.equals(loadedVoskGrammarKey)) {
                 if (forActiveRecognition) {
                     voskRecognizer.reset();
                 }
@@ -1781,8 +1812,10 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                 if (prevRecognizer != null) {
                     try { prevRecognizer.close(); } catch (RuntimeException ignored) {}
                 }
+                long buildStart = SystemClock.elapsedRealtime();
                 voskRecognizer = createConfiguredVoskRecognizer(voskModel, desiredGrammar);
-                loadedVoskGrammarKey = desiredGrammar;
+                loadedVoskGrammarKey = desiredSignature;
+                VoiceAudioDsp.recordWarmGrammarState(hasGrammar, Math.max(0L, SystemClock.elapsedRealtime() - buildStart));
             }
             if (!"ready".equals(voskEngineState)) {
                 voskEngineState = "ready";
@@ -1798,11 +1831,13 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         Recognizer loadedRecognizer = null;
         try {
             loadedModel = AlwaysOnVoiceService.acquireSharedModel(modelPath);
+            long buildStart = SystemClock.elapsedRealtime();
             loadedRecognizer = createConfiguredVoskRecognizer(loadedModel, desiredGrammar);
+            VoiceAudioDsp.recordWarmGrammarState(hasGrammar, Math.max(0L, SystemClock.elapsedRealtime() - buildStart));
             voskModel = loadedModel;
             voskRecognizer = loadedRecognizer;
             loadedVoskModelPath = modelPath;
-            loadedVoskGrammarKey = desiredGrammar;
+            loadedVoskGrammarKey = desiredSignature;
             lastVoskLoadDurationMs = Math.max(1L, SystemClock.elapsedRealtime() - startedAt);
             voskEngineState = "ready";
             emitSpeechModelState("ready", activeId, lastVoskLoadDurationMs);
@@ -1814,6 +1849,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             loadedVoskModelPath = "";
             loadedVoskGrammarKey = "";
             lastVoskLoadDurationMs = 0L;
+            VoiceAudioDsp.recordWarmGrammarState(false, 0L);
             voskEngineState = "unloaded";
             emitSpeechModelState("unloaded", activeId, 0L);
             if (error instanceof IOException) throw (IOException) error;
@@ -1873,6 +1909,11 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                     }
                     @Override public void onFinalResult(String hypothesis) {
                         if (sessionId != speechSessionGeneration || clientSessionId != speechClientSessionId) return;
+                        long stopRequestedAt = voskStopRequestedAtMs;
+                        if (stopRequestedAt > 0L) {
+                            voskStopRequestedAtMs = 0L;
+                            VoiceAudioDsp.recordRecognizeLatencyMs(Math.max(1L, SystemClock.elapsedRealtime() - stopRequestedAt));
+                        }
                         List<String> alts = parseVoskAlternatives(hypothesis);
                         String prefix = lastFinalSpeechTranscript;
                         if (!alts.isEmpty()) {
@@ -1969,6 +2010,8 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         loadedVoskModelPath = "";
         loadedVoskGrammarKey = "";
         lastVoskLoadDurationMs = 0L;
+        voskStopRequestedAtMs = 0L;
+        VoiceAudioDsp.recordWarmGrammarState(false, 0L);
         if (model != null) AlwaysOnVoiceService.releaseSharedModel(model);
         boolean stateChanged = !"unloaded".equals(voskEngineState);
         voskEngineState = "unloaded";

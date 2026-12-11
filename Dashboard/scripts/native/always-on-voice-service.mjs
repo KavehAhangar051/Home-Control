@@ -106,32 +106,6 @@ public class AlwaysOnVoiceService extends Service {
     private static final int LOW_BATTERY_PAUSE_PCT = 15;
     private static final int LOW_BATTERY_RESUME_PCT = 18;
 
-    private static final Set<String> HUMAN_ADDRESSED_WORDS = new HashSet<>(Arrays.asList(
-        "عزیزم", "عزیز", "عزیزیم", "عزیزجان", "عشقم", "نفسم", "گلم",
-        "جونم", "جانم", "فدات", "قربونت", "دورت", "جیگرم", "خوشگلم",
-        "مامان", "مادر", "بابا", "پدر", "داداش", "ابجی", "خواهر", "برادر",
-        "همسر", "خانم", "اقا", "رفیق", "داش", "پسر", "دختر"
-    ));
-
-    private static final Set<String> CONVERSATION_GUARD_BLOCK_WORDS = new HashSet<>(Arrays.asList(
-        "نکن", "نکنی", "نکنید", "نکنیم", "نشه", "نشو", "نشود", "نمیشه", "نمیشود",
-        "نزن", "نزنید", "نبند", "نبندید", "نمیخوام", "نمیخواهم", "نباشه", "نباشد",
-        "دیروز", "پریروز", "دیشب", "پریشب", "پارسال", "قبلا", "یادمه",
-        "کردم", "کردی", "کرد", "کردیم", "کردند", "شدم", "شدی", "شد", "شدیم", "شدند",
-        "بود", "بودم", "بودی", "بودیم", "بودند", "میشد", "نشد", "نشده",
-        "نکردم", "نکردی", "نکرد", "نبود", "گفتم", "گفتی", "گفت", "گفتیم",
-        "اگه", "اگر", "شاید", "احتمالا", "کاش", "کاشکی"
-    ));
-
-    private static final Set<String> ACTION_HINT_WORDS = new HashSet<>(Arrays.asList(
-        "روشن", "روشنش", "روشنشو", "روشنشون", "روشنه", "روشنشه",
-        "خاموش", "خاموشش", "خاموششو", "خاموششون", "خاموشه", "خاموششه",
-        "فعال", "فعالش", "غیرفعال", "غیرفعالش", "وصل", "وصلش", "قطع", "قطعش",
-        "باز", "بازش", "بسته", "ببند", "ببندش",
-        "کن", "کنی", "کنید", "کنین", "بکن", "بکنید", "بکنین",
-        "بشه", "بشود", "شود", "شه", "میشه", "میشود", "بزن", "بزنید", "بزنین"
-    ));
-
     public interface EventListener {
         void onTranscript(String transcript, List<String> alternatives, long timestampMs);
         void onStateChanged(boolean running, String status, String error);
@@ -505,122 +479,8 @@ public class AlwaysOnVoiceService extends Service {
         return value == null ? "" : value.trim();
     }
 
-    /**
-     * Zero-regex fast Persian normalizer matching TypeScript normalizeStrictVoicePhrase
-     * for low-overhead native pre-filtering (wake-word gate & human-addressed rejection).
-     */
-    private static String normalizePersianFast(String raw) {
-        if (raw == null || raw.isEmpty()) return "";
-        int len = raw.length();
-        StringBuilder sb = new StringBuilder(len);
-        boolean prevSpace = true;
-        for (int i = 0; i < len; i++) {
-            char c = raw.charAt(i);
-            if (c <= ' ' || c == '\u200c' || c == '\u200d' || c == '\u00a0' || c == '\u060c' || c == '\u061b' || c == '\u061f') {
-                if (!prevSpace) {
-                    sb.append(' ');
-                    prevSpace = true;
-                }
-                continue;
-            }
-            if ((c >= '\u064b' && c <= '\u065f') || c == '\u0670') {
-                continue;
-            }
-            if (c == '\u064a' || c == '\u0649') c = '\u06cc'; // ي/ى -> ی
-            else if (c == '\u0643') c = '\u06a9'; // ك -> ک
-            else if (c == '\u0629' || c == '\u06c0') c = '\u0647'; // ة/ۀ -> ه
-            else if (c == '\u0623' || c == '\u0625' || c == '\u0622') c = '\u0627'; // أ/إ/آ -> ا
-            else if (c >= 'A' && c <= 'Z') c = (char) (c + 32);
-            sb.append(c);
-            prevSpace = false;
-        }
-        int outLen = sb.length();
-        if (outLen > 0 && sb.charAt(outLen - 1) == ' ') {
-            sb.setLength(outLen - 1);
-        }
-        return sb.toString();
-    }
-
-    private static String foldPersianPhonetics(String normalized) {
-        if (normalized.isEmpty()) return "";
-        StringBuilder sb = new StringBuilder(normalized.length());
-        for (int i = 0; i < normalized.length(); i++) {
-            char c = normalized.charAt(i);
-            switch (c) {
-                case '\u063a': sb.append('\u0642'); break; // غ -> ق
-                case '\u0635':
-                case '\u062b': sb.append('\u0633'); break; // ص/ث -> س
-                case '\u0636':
-                case '\u0638':
-                case '\u0630': sb.append('\u0632'); break; // ض/ظ/ذ -> ز
-                case '\u0647': sb.append('\u062d'); break; // ه -> ح
-                case '\u0637': sb.append('\u062a'); break; // ط -> ت
-                default: sb.append(c); break;
-            }
-        }
-        return sb.toString();
-    }
-
-    private static String foldColloquialWord(String word) {
-        if ("خونه".equals(word) || "خون".equals(word)) return "خانه";
-        if (word.endsWith("خونه") && word.length() > 4) {
-            return word.substring(0, word.length() - 4) + "خانه";
-        }
-        return word;
-    }
-
     private static boolean shouldDropInNativeGuard(String rawTranscript, boolean strictConversationGuard) {
-        String normalized = normalizePersianFast(rawTranscript);
-        if (normalized.isEmpty()) return true;
-        int start = 0;
-        int len = normalized.length();
-        for (int i = 0; i <= len; i++) {
-            if (i == len || normalized.charAt(i) == ' ') {
-                if (i > start) {
-                    String token = normalized.substring(start, i);
-                    if (HUMAN_ADDRESSED_WORDS.contains(token)) return true;
-                    if (strictConversationGuard && CONVERSATION_GUARD_BLOCK_WORDS.contains(token)) return true;
-                }
-                start = i + 1;
-            }
-        }
-        return false;
-    }
-
-    private static double boundedSimilarity(String a, String b, double minThreshold) {
-        if (a.equals(b)) return 1.0;
-        int lenA = a.length();
-        int lenB = b.length();
-        if (lenA == 0 || lenB == 0) return 0.0;
-        if (lenA > lenB) {
-            String tmp = a; a = b; b = tmp;
-            int t = lenA; lenA = lenB; lenB = t;
-        }
-        int maxLen = lenB;
-        if (((double) lenA / maxLen) < minThreshold) return 0.0;
-        int maxDist = (int) Math.floor(maxLen * (1.0 - minThreshold) + 1e-9);
-        int[] row = new int[lenA + 1];
-        for (int j = 0; j <= lenA; j++) row[j] = j;
-        for (int i = 1; i <= lenB; i++) {
-            int prevDiag = row[0];
-            row[0] = i;
-            int prevLeft = i;
-            int rowMin = i;
-            char cb = b.charAt(i - 1);
-            for (int j = 1; j <= lenA; j++) {
-                int temp = row[j];
-                int cost = a.charAt(j - 1) == cb ? prevDiag : prevDiag + 1;
-                int del = temp + 1;
-                int ins = prevLeft + 1;
-                int best = Math.min(cost, Math.min(del, ins));
-                row[j] = best;
-                prevLeft = best;
-                prevDiag = temp;
-                if (best < rowMin) rowMin = best;
-            }
-            if (rowMin > maxDist) return 0.0;
-        }
-        return (double) (maxLen - row[lenA]) / maxLen;
+        return VoiceAudioDsp.shouldDropInNativeGuard(rawTranscript, strictConversationGuard);
     }
 
     /**
@@ -628,89 +488,19 @@ public class AlwaysOnVoiceService extends Service {
      * 0 = no match, 1 = wake word only (arm 5s command window), 2 = wake word + command remainder.
      */
     private static int evaluateWakeWordMatch(String transcript, String wakeLabel) {
-        String cleanWake = normalizePersianFast(wakeLabel);
-        if (cleanWake.isEmpty()) return 2;
-        String cleanTranscript = normalizePersianFast(transcript);
-        if (cleanTranscript.isEmpty()) return 0;
-
-        String[] wakeRaw = cleanWake.split(" ");
-        String[] transRaw = cleanTranscript.split(" ");
-        if (wakeRaw.length == 0 || transRaw.length < wakeRaw.length) return 0;
-
-        StringBuilder wakeSb = new StringBuilder(cleanWake.length());
-        for (int i = 0; i < wakeRaw.length; i++) {
-            if (i > 0) wakeSb.append(' ');
-            wakeSb.append(foldColloquialWord(wakeRaw[i]));
-        }
-        String wakePhonetic = foldPersianPhonetics(wakeSb.toString());
-        String wakeCompact = wakePhonetic.replace(" ", "");
-        double threshold = wakePhonetic.length() <= 5 ? 0.78 : 0.80;
-
-        int minWindow = Math.max(1, wakeRaw.length - 1);
-        int maxWindow = Math.min(transRaw.length, wakeRaw.length + 1);
-
-        for (int start = 0; start < transRaw.length; start++) {
-            for (int len = maxWindow; len >= minWindow; len--) {
-                if (start + len > transRaw.length) continue;
-                StringBuilder sliceSb = new StringBuilder();
-                for (int k = 0; k < len; k++) {
-                    if (k > 0) sliceSb.append(' ');
-                    sliceSb.append(foldColloquialWord(transRaw[start + k]));
-                }
-                String slicePhonetic = foldPersianPhonetics(sliceSb.toString());
-                double score = boundedSimilarity(wakePhonetic, slicePhonetic, threshold);
-                if (score < threshold) {
-                    String sliceCompact = slicePhonetic.replace(" ", "");
-                    score = boundedSimilarity(wakeCompact, sliceCompact, threshold);
-                }
-                if (score >= threshold) {
-                    boolean hasRemainder = (start + len) < transRaw.length;
-                    return hasRemainder ? 2 : 1;
-                }
-            }
-        }
-        return 0;
+        return VoiceAudioDsp.evaluateWakeWordMatch(transcript, wakeLabel);
     }
 
     private static boolean doesPartialLookLikeCompleteCommand(String cleanPartial, String wakeLabel) {
-        if (cleanPartial == null || cleanPartial.isEmpty()) return false;
-        String normalized = normalizePersianFast(cleanPartial);
-        if (normalized.isEmpty()) return false;
-        if (wakeLabel != null && !wakeLabel.isEmpty()) {
-            int wakeMatch = evaluateWakeWordMatch(cleanPartial, wakeLabel);
-            if (wakeMatch == 1) return false; // User only said wake word so far; keep waiting for command
-        }
-        String[] parts = normalized.split(" ");
-        if (parts.length < 2) return false;
-        String last = parts[parts.length - 1];
-        String prev = parts[parts.length - 2];
-        return ACTION_HINT_WORDS.contains(last) || ACTION_HINT_WORDS.contains(prev);
+        return VoiceAudioDsp.doesPartialLookLikeCompleteCommand(cleanPartial, wakeLabel);
     }
 
     /**
-     * Filters out [unk]-dominated background chatter inside Java so WebView is never woken
-     * by low-information ambient noise, while preserving genuine Persian phrases.
+     * Delegates to zero-regex Kotlin [unk]-noise filter so low-information ambient noise
+     * never wakes Chromium WebView while preserving genuine Persian phrases.
      */
     private String cleanVoskText(String raw) {
-        if (raw == null || raw.isEmpty()) return "";
-        String[] parts = raw.trim().split("\\s+");
-        int unkCount = 0;
-        int wordCount = 0;
-        StringBuilder sb = new StringBuilder(raw.length());
-        for (String token : parts) {
-            if (token.isEmpty()) continue;
-            if ("[unk]".equals(token)) {
-                unkCount++;
-                continue;
-            }
-            if (sb.length() > 0) sb.append(' ');
-            sb.append(token);
-            wordCount++;
-        }
-        if (wordCount == 0) return "";
-        if (unkCount >= 2 && wordCount <= 1) return "";
-        String cleaned = sb.toString().trim();
-        return cleaned.length() < 2 ? "" : cleaned;
+        return VoiceAudioDsp.cleanVoskText(raw);
     }
 
     private String parsePartialText(String payload) {
@@ -860,8 +650,7 @@ public class AlwaysOnVoiceService extends Service {
     private String computeRecognizerSignature(SharedPreferences prefs) {
         boolean useGrammar = prefs.getBoolean(PREF_GRAMMAR_ENABLED, true);
         String grammarJson = useGrammar ? prefs.getString(PREF_GRAMMAR_JSON, "") : "";
-        return (useGrammar ? "1:" : "0:") + (grammarJson == null ? 0 : grammarJson.hashCode())
-            + ":" + (grammarJson == null ? 0 : grammarJson.length());
+        return VoiceAudioDsp.computeGrammarSignature(useGrammar, grammarJson);
     }
 
     private Recognizer createRecognizer(Model model, SharedPreferences prefs) throws IOException {
@@ -950,36 +739,10 @@ public class AlwaysOnVoiceService extends Service {
     }
 
     /**
-     * Zero-allocation integer-only single-pass frame analyzer returning [meanSq, zcr, hfRatio].
-     * Avoids floating-point math and Math.sqrt inside the 512-sample hot loop while separating
-     * human speech band energy from low-frequency fan/AC hum and high-frequency hiss/clatter.
+     * Delegates PCM frame analysis to zero-allocation Kotlin VoiceAudioDsp.
      */
     private static void computeFrameMetrics(short[] buffer, int offset, int length, double[] outMetrics) {
-        if (length <= 0) {
-            outMetrics[0] = 0.0;
-            outMetrics[1] = 0.0;
-            outMetrics[2] = 0.0;
-            return;
-        }
-        long sumSq = 0L;
-        long diffSumSq = 0L;
-        int crossings = 0;
-        int prev = buffer[offset];
-        sumSq += (long) prev * prev;
-        int end = offset + length;
-        for (int i = offset + 1; i < end; i++) {
-            int cur = buffer[i];
-            sumSq += (long) cur * cur;
-            int diff = cur - prev;
-            diffSumSq += (long) diff * diff;
-            if ((prev >= 0 && cur < 0) || (prev < 0 && cur >= 0)) {
-                crossings++;
-            }
-            prev = cur;
-        }
-        outMetrics[0] = (double) sumSq / length;
-        outMetrics[1] = length > 1 ? ((double) crossings / (length - 1)) : 0.0;
-        outMetrics[2] = sumSq > 0L ? ((double) diffSumSq / (double) sumSq) : 0.0;
+        VoiceAudioDsp.analyzePcmFrame(buffer, offset, length, outMetrics);
     }
 
     private static void applyWorkerPriority(boolean highPriority) {
@@ -1070,6 +833,7 @@ public class AlwaysOnVoiceService extends Service {
             short[] activeFrame = new short[FRAME_SAMPLES];
             short[][] preRoll = new short[PRE_ROLL_FRAMES][FRAME_SAMPLES];
             int[] preRollLen = new int[PRE_ROLL_FRAMES];
+            float[] dcBlockState = new float[2];
             double[] metrics = new double[3];
             int preRollIndex = 0;
             boolean preRollWrapped = false;
@@ -1262,6 +1026,7 @@ public class AlwaysOnVoiceService extends Service {
                 }
 
                 long readDoneMs = SystemClock.elapsedRealtime();
+                VoiceAudioDsp.applyDcBlockInPlace(readChunk, 0, totalRead, dcBlockState);
                 for (int offset = 0; offset < totalRead; offset += FRAME_SAMPLES) {
                     int subLen = Math.min(FRAME_SAMPLES, totalRead - offset);
                     long subNow = totalRead <= FRAME_SAMPLES

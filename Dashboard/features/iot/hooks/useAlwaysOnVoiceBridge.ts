@@ -9,6 +9,15 @@ import {
 import { useDashboardActions } from "@/features/dashboard";
 import { buildVoskGrammarHints, useIoTStore, usePreferencesStore } from "@/features/iot";
 import {
+  canBridgeUserControlPin,
+  canBridgeUserExecuteMacro,
+  canBridgeUserUseVoice,
+  getActiveAuthUserSnapshot,
+  isSegmentVisibleForBridgeUser,
+  reportAuthAuditEvent,
+  subscribeActiveAuthUserSnapshot,
+} from "@/lib/authSessionBridge";
+import {
   type AndroidAlwaysOnTranscriptEvent,
   AndroidRuntimePermissions,
   drainAndroidPendingAlwaysOnTranscripts,
@@ -18,17 +27,9 @@ import {
   startAndroidAlwaysOnVoice,
   updateAndroidAlwaysOnVoiceConfig,
 } from "@/lib/capacitor/android-permissions";
+import { prewarmKotlinVoiceGrammar } from "@/lib/capacitor/kotlin-voice";
 import { debugLog } from "@/lib/debug";
 import { triggerHaptic } from "@/lib/haptics";
-import {
-  canBridgeUserControlPin,
-  canBridgeUserExecuteMacro,
-  canBridgeUserUseVoice,
-  getActiveAuthUserSnapshot,
-  isSegmentVisibleForBridgeUser,
-  reportAuthAuditEvent,
-  subscribeActiveAuthUserSnapshot,
-} from "@/lib/authSessionBridge";
 
 const COMMAND_COOLDOWN_MS = 2500;
 
@@ -173,14 +174,17 @@ export function useAlwaysOnVoiceBridge(): void {
 
       const { voiceCommands, macros, segments, compositeDevices, showToast } =
         useIoTStore.getState();
+
       const permittedSegments = segments.filter(
         (seg) =>
           isSegmentVisibleForBridgeUser(bridgeUser, seg.id, seg.group || "Test") &&
           canBridgeUserControlPin(bridgeUser, seg.pin, segments, compositeDevices),
       );
+
       const permittedMacros = macros.filter((m) =>
         canBridgeUserExecuteMacro(bridgeUser, m, segments, compositeDevices),
       );
+
       const safeGroupNames = getSafeVoiceGroupNames(segments, permittedSegments);
       let suppressedByCooldown = false;
 
@@ -244,7 +248,13 @@ export function useAlwaysOnVoiceBridge(): void {
       if (signature === lastSyncedSignature) return;
 
       lastSyncedSignature = signature;
-      await updateAndroidAlwaysOnVoiceConfig(config);
+      await Promise.all([
+        updateAndroidAlwaysOnVoiceConfig(config),
+        prewarmKotlinVoiceGrammar({
+          grammarBiasEnabled: config.grammarBiasEnabled,
+          grammarPhrases: config.grammarPhrases,
+        }),
+      ]);
     };
 
     const scheduleConfigSync = () => {

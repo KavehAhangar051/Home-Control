@@ -1,6 +1,8 @@
 import { AnimatePresence, m } from "motion/react";
+import { useEffect, useRef } from "react";
 import { TextShimmer } from "@/components/motion/text-shimmer";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { subscribeVoiceAudioLevel } from "@/lib/audio/voiceAudioWorklet";
 import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 
 interface Props {
@@ -10,6 +12,19 @@ interface Props {
 
 export function VoiceTranscriptOverlay({ isListening, voiceTranscript }: Props) {
   const reduceMotion = useDashboardReducedMotion();
+  const levelBarRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const bar = levelBarRef.current;
+
+    if (!isListening || reduceMotion || !bar) return;
+
+    return subscribeVoiceAudioLevel(({ level, speaking }) => {
+      const scale = Math.max(0, Math.min(1, level));
+      bar.style.transform = `scaleX(${scale > 0.01 ? scale : 0})`;
+      bar.style.opacity = scale > 0.01 ? (speaking ? "0.95" : "0.45") : "0";
+    });
+  }, [isListening, reduceMotion]);
 
   return (
     <AnimatePresence>
@@ -51,6 +66,18 @@ export function VoiceTranscriptOverlay({ isListening, voiceTranscript }: Props) 
                 {voiceTranscript ? `« ${voiceTranscript} »` : "..."}
               </p>
             </div>
+            {!reduceMotion && (
+              <div
+                aria-hidden="true"
+                className="z-10 h-1 w-32 overflow-hidden rounded-full bg-accent4/15"
+              >
+                <div
+                  ref={levelBarRef}
+                  className="h-full w-full origin-center rounded-full bg-accent4 transition-[transform,opacity] duration-75 ease-out will-change-transform"
+                  style={{ transform: "scaleX(0)", opacity: 0 }}
+                />
+              </div>
+            )}
           </div>
         </m.div>
       )}

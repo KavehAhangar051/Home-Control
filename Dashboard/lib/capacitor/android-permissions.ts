@@ -147,7 +147,11 @@ interface AndroidRuntimePermissionsPlugin {
   requestPermission(options: { alias: AndroidPermissionAlias }): Promise<{ status: string }>;
   isSpeechRecognitionAvailable(): Promise<{ available: boolean }>;
   getSpeechModels(): Promise<AndroidSpeechModelsState>;
-  warmupSpeechModel(options?: { force?: boolean }): Promise<AndroidSpeechModelStateEvent>;
+  warmupSpeechModel(options?: {
+    force?: boolean;
+    useGrammarBias?: boolean;
+    grammarPhrases?: string[];
+  }): Promise<AndroidSpeechModelStateEvent>;
   pickSpeechModel(options?: { activate?: boolean }): Promise<AndroidSpeechModelImportResult>;
   pickSpeechModelFolder(options?: { activate?: boolean }): Promise<AndroidSpeechModelImportResult>;
   setActiveSpeechModel(options: { modelId: string }): Promise<{ activeModelId: string }>;
@@ -283,6 +287,8 @@ export async function setAndroidActiveSpeechModel(modelId: string | null): Promi
 
 export async function warmupAndroidSpeechModel(options?: {
   force?: boolean;
+  useGrammarBias?: boolean;
+  grammarPhrases?: string[];
 }): Promise<AndroidSpeechModelStateEvent | null> {
   if (!isAndroidNativeRuntime()) return null;
 

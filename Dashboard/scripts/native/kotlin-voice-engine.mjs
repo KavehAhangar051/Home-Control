@@ -1,0 +1,598 @@
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+const VOICE_AUDIO_DSP_CLASS = "VoiceAudioDsp";
+const KOTLIN_VOICE_PLUGIN_CLASS = "KotlinVoicePlugin";
+
+export async function prepareKotlinVoiceEngine(sourceDirectory, packageName) {
+  const dspPath = path.join(sourceDirectory, `${VOICE_AUDIO_DSP_CLASS}.kt`);
+  const pluginPath = path.join(sourceDirectory, `${KOTLIN_VOICE_PLUGIN_CLASS}.kt`);
+
+  const dspSource = String.raw`package ${packageName}
+
+import android.content.Context
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.NoiseSuppressor
+import org.json.JSONArray
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.floor
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/**
+ * High-speed, allocation-lean Kotlin DSP, Persian normalization, and telemetry core shared
+ * by AlwaysOnVoiceService, AndroidRuntimePermissionsPlugin, and KotlinVoicePlugin.
+ */
+object VoiceAudioDsp {
+    fun interface GrammarPrewarmListener {
+        fun onGrammarConfigUpdated(grammarJson: String, useGrammarBias: Boolean)
+    }
+
+    private const val MAX_GRAMMAR_ENTRIES = 260
+    private const val DC_BLOCK_POLE = 0.995f
+    private const val FNV_OFFSET_BASIS = -3750763034362895579L // 0xcbf29ce484222325UL.toLong()
+    private const val FNV_PRIME = 1099511628211L
+
+    private val HUMAN_ADDRESSED_WORDS: Set<String> = hashSetOf(
+        "عزیزم", "عزیز", "عزیزیم", "عزیزجان", "عشقم", "نفسم", "گلم",
+        "جونم", "جانم", "فدات", "قربونت", "دورت", "جیگرم", "خوشگلم",
+        "مامان", "مادر", "بابا", "پدر", "داداش", "ابجی", "خواهر", "برادر",
+        "همسر", "خانم", "اقا", "رفیق", "داش", "پسر", "دختر"
+    )
+
+    private val CONVERSATION_GUARD_BLOCK_WORDS: Set<String> = hashSetOf(
+        "نکن", "نکنی", "نکنید", "نکنیم", "نشه", "نشو", "نشود", "نمیشه", "نمیشود",
+        "نزن", "نزنید", "نبند", "نبندید", "نمیخوام", "نمیخواهم", "نباشه", "نباشد",
+        "دیروز", "پریروز", "دیشب", "پریشب", "پارسال", "قبلا", "یادمه",
+        "کردم", "کردی", "کرد", "کردیم", "کردند", "شدم", "شدی", "شد", "شدیم", "شدند",
+        "بود", "بودم", "بودی", "بودیم", "بودند", "میشد", "نشد", "نشده",
+        "نکردم", "نکردی", "نکرد", "نبود", "گفتم", "گفتی", "گفت", "گفتیم",
+        "اگه", "اگر", "شاید", "احتمالا", "کاش", "کاشکی"
+    )
+
+    private val ACTION_HINT_WORDS: Set<String> = hashSetOf(
+        "روشن", "روشنش", "روشنشو", "روشنشون", "روشنه", "روشنشه",
+        "خاموش", "خاموشش", "خاموششو", "خاموششون", "خاموشه", "خاموششه",
+        "فعال", "فعالش", "غیرفعال", "غیرفعالش", "وصل", "وصلش", "قطع", "قطعش",
+        "باز", "بازش", "بسته", "ببند", "ببندش",
+        "کن", "کنی", "کنید", "کنین", "بکن", "بکنید", "بکنین",
+        "بشه", "بشود", "شود", "شه", "میشه", "میشود", "بزن", "بزنید", "بزنین"
+    )
+
+    @Volatile
+    private var grammarPrewarmListener: GrammarPrewarmListener? = null
+
+    private val lastGrammarBuildMs = AtomicLong(0L)
+    private val lastRecognizeLatencyMs = AtomicLong(0L)
+    private val warmGrammarReadyFlag = AtomicInteger(0)
+
+    @JvmStatic
+    fun setGrammarPrewarmListener(listener: GrammarPrewarmListener?) {
+        grammarPrewarmListener = listener
+    }
+
+    @JvmStatic
+    fun notifyGrammarPrewarm(grammarJson: String, useGrammarBias: Boolean) {
+        grammarPrewarmListener?.onGrammarConfigUpdated(grammarJson, useGrammarBias)
+    }
+
+    @JvmStatic
+    fun recordRecognizeLatencyMs(latencyMs: Long) {
+        if (latencyMs >= 0L) {
+            lastRecognizeLatencyMs.set(latencyMs)
+        }
+    }
+
+    @JvmStatic
+    fun recordWarmGrammarState(hasGrammar: Boolean, durationMs: Long) {
+        warmGrammarReadyFlag.set(if (hasGrammar) 1 else 0)
+        if (durationMs >= 0L) {
+            lastGrammarBuildMs.set(durationMs)
+        }
+    }
+
+    @JvmStatic
+    fun getLastRecognizeLatencyMs(): Long = lastRecognizeLatencyMs.get()
+
+    @JvmStatic
+    fun getLastGrammarBuildMs(): Long = lastGrammarBuildMs.get()
+
+    @JvmStatic
+    fun isWarmGrammarReady(): Boolean = warmGrammarReadyFlag.get() == 1
+
+    /**
+     * Applies a continuous 1-pole IIR DC-blocking high-pass filter (fc ~ 13 Hz @ 16 kHz)
+     * in place on PCM-16 audio samples to suppress mic DC bias and sub-vocal hum without
+     * allocating temporary buffers. dcState must hold at least 2 floats ([prevX, prevY]).
+     */
+    @JvmStatic
+    fun applyDcBlockInPlace(buffer: ShortArray, offset: Int, length: Int, dcState: FloatArray) {
+        if (length <= 0 || dcState.size < 2) return
+        var prevX = dcState[0]
+        var prevY = dcState[1]
+        val end = offset + length
+        for (i in offset until end) {
+            val x = buffer[i].toFloat()
+            val y = x - prevX + DC_BLOCK_POLE * prevY
+            prevX = x
+            prevY = y
+            val clamped = if (y >= 0f) (y + 0.5f).toInt() else (y - 0.5f).toInt()
+            buffer[i] = when {
+                clamped > 32767 -> Short.MAX_VALUE
+                clamped < -32768 -> Short.MIN_VALUE
+                else -> clamped.toShort()
+            }
+        }
+        dcState[0] = prevX
+        dcState[1] = prevY
+    }
+
+    /**
+     * Single-pass frame analyzer computing [meanSq, zcr, hfRatio, normalizedLevel].
+     * outMetrics must have length >= 3 (writes index 3 if length >= 4).
+     */
+    @JvmStatic
+    fun analyzePcmFrame(buffer: ShortArray, offset: Int, length: Int, outMetrics: DoubleArray) {
+        if (length <= 0) {
+            outMetrics[0] = 0.0
+            outMetrics[1] = 0.0
+            outMetrics[2] = 0.0
+            if (outMetrics.size >= 4) outMetrics[3] = 0.0
+            return
+        }
+
+        var sumSq = 0L
+        var diffSumSq = 0L
+        var crossings = 0
+        var prev = buffer[offset].toInt()
+        sumSq += prev.toLong() * prev.toLong()
+
+        val end = offset + length
+        for (i in (offset + 1) until end) {
+            val cur = buffer[i].toInt()
+            sumSq += cur.toLong() * cur.toLong()
+            val diff = cur - prev
+            diffSumSq += diff.toLong() * diff.toLong()
+            if ((prev >= 0 && cur < 0) || (prev < 0 && cur >= 0)) {
+                crossings++
+            }
+            prev = cur
+        }
+
+        val meanSq = sumSq.toDouble() / length.toDouble()
+        outMetrics[0] = meanSq
+        outMetrics[1] = if (length > 1) crossings.toDouble() / (length - 1).toDouble() else 0.0
+        outMetrics[2] = if (sumSq > 0L) diffSumSq.toDouble() / sumSq.toDouble() else 0.0
+        if (outMetrics.size >= 4) {
+            val rmsNorm = sqrt(meanSq) / 8192.0
+            outMetrics[3] = if (rmsNorm >= 1.0) 1.0 else rmsNorm
+        }
+    }
+
+    /**
+     * Zero-regex [unk] filter and whitespace normalizer for Vosk partial and final JSON strings.
+     * Drops pure-[unk] ambient noise bursts before touching the WebView bridge.
+     */
+    @JvmStatic
+    fun cleanVoskText(raw: String?): String {
+        if (raw.isNullOrEmpty()) return ""
+        val len = raw.length
+        val sb = StringBuilder(len)
+        var unkCount = 0
+        var wordCount = 0
+        var i = 0
+
+        while (i < len) {
+            while (i < len && raw[i] <= ' ') i++
+            if (i >= len) break
+            val start = i
+            while (i < len && raw[i] > ' ') i++
+            val tokenLen = i - start
+
+            if (tokenLen == 5 && raw.regionMatches(start, "[unk]", 0, 5)) {
+                unkCount++
+                continue
+            }
+
+            if (sb.isNotEmpty()) sb.append(' ')
+            sb.append(raw, start, i)
+            wordCount++
+        }
+
+        if (wordCount == 0) return ""
+        if (unkCount >= 2 && wordCount <= 1) return ""
+        return if (sb.length < 2) "" else sb.toString()
+    }
+
+    /**
+     * Zero-regex single-pass Persian normalizer matching the TypeScript intent engine.
+     */
+    @JvmStatic
+    fun normalizePersianFast(raw: String?): String {
+        if (raw.isNullOrEmpty()) return ""
+        val len = raw.length
+        val sb = StringBuilder(len)
+        var prevSpace = true
+
+        for (i in 0 until len) {
+            var c = raw[i]
+            if (c <= ' ' || c == '\u200c' || c == '\u200d' || c == '\u00a0' || c == '\u060c' || c == '\u061b' || c == '\u061f') {
+                if (!prevSpace) {
+                    sb.append(' ')
+                    prevSpace = true
+                }
+                continue
+            }
+            if ((c in '\u064b'..'\u065f') || c == '\u0670') {
+                continue
+            }
+            when (c) {
+                '\u064a', '\u0649' -> c = '\u06cc' // ي/ى -> ی
+                '\u0643' -> c = '\u06a9' // ك -> ک
+                '\u0629', '\u06c0' -> c = '\u0647' // ة/ۀ -> ه
+                '\u0623', '\u0625', '\u0622' -> c = '\u0627' // أ/إ/آ -> ا
+                in 'A'..'Z' -> c = (c.code + 32).toChar()
+            }
+            sb.append(c)
+            prevSpace = false
+        }
+
+        if (sb.isNotEmpty() && sb[sb.length - 1] == ' ') {
+            sb.setLength(sb.length - 1)
+        }
+        return sb.toString()
+    }
+
+    @JvmStatic
+    fun foldPersianPhonetics(normalized: String): String {
+        if (normalized.isEmpty()) return ""
+        val sb = StringBuilder(normalized.length)
+        for (i in 0 until normalized.length) {
+            when (val c = normalized[i]) {
+                '\u063a' -> sb.append('\u0642') // غ -> ق
+                '\u0635', '\u062b' -> sb.append('\u0633') // ص/ث -> س
+                '\u0636', '\u0638', '\u0630' -> sb.append('\u0632') // ض/ظ/ذ -> ز
+                '\u0647' -> sb.append('\u062d') // ه -> ح
+                '\u0637' -> sb.append('\u062a') // ط -> ت
+                else -> sb.append(c)
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun foldColloquialWord(word: String): String {
+        if (word == "خونه" || word == "خون") return "خانه"
+        if (word.endsWith("خونه") && word.length > 4) {
+            return word.substring(0, word.length - 4) + "خانه"
+        }
+        return word
+    }
+
+    @JvmStatic
+    fun shouldDropInNativeGuard(rawTranscript: String?, strictConversationGuard: Boolean): Boolean {
+        val normalized = normalizePersianFast(rawTranscript)
+        if (normalized.isEmpty()) return true
+        var start = 0
+        val len = normalized.length
+        for (i in 0..len) {
+            if (i == len || normalized[i] == ' ') {
+                if (i > start) {
+                    val token = normalized.substring(start, i)
+                    if (HUMAN_ADDRESSED_WORDS.contains(token)) return true
+                    if (strictConversationGuard && CONVERSATION_GUARD_BLOCK_WORDS.contains(token)) return true
+                }
+                start = i + 1
+            }
+        }
+        return false
+    }
+
+    private fun boundedSimilarity(first: String, second: String, minThreshold: Double): Double {
+        if (first == second) return 1.0
+        var a = first
+        var b = second
+        var lenA = a.length
+        var lenB = b.length
+        if (lenA == 0 || lenB == 0) return 0.0
+        if (lenA > lenB) {
+            val tmpStr = a
+            a = b
+            b = tmpStr
+            val tmpLen = lenA
+            lenA = lenB
+            lenB = tmpLen
+        }
+        val maxLen = lenB
+        if ((lenA.toDouble() / maxLen.toDouble()) < minThreshold) return 0.0
+        val maxDist = floor(maxLen.toDouble() * (1.0 - minThreshold) + 1e-9).toInt()
+        val row = IntArray(lenA + 1) { it }
+        for (i in 1..lenB) {
+            var prevDiag = row[0]
+            row[0] = i
+            var prevLeft = i
+            var rowMin = i
+            val cb = b[i - 1]
+            for (j in 1..lenA) {
+                val temp = row[j]
+                val cost = if (a[j - 1] == cb) prevDiag else prevDiag + 1
+                val del = temp + 1
+                val ins = prevLeft + 1
+                val best = min(cost, min(del, ins))
+                row[j] = best
+                prevLeft = best
+                prevDiag = temp
+                if (best < rowMin) rowMin = best
+            }
+            if (rowMin > maxDist) return 0.0
+        }
+        return (maxLen - row[lenA]).toDouble() / maxLen.toDouble()
+    }
+
+    /**
+     * Native wake-word match result:
+     * 0 = no match, 1 = wake word only (arm command window), 2 = wake word + command remainder.
+     */
+    @JvmStatic
+    fun evaluateWakeWordMatch(transcript: String?, wakeLabel: String?): Int {
+        val cleanWake = normalizePersianFast(wakeLabel)
+        if (cleanWake.isEmpty()) return 2
+        val cleanTranscript = normalizePersianFast(transcript)
+        if (cleanTranscript.isEmpty()) return 0
+
+        val wakeRaw = cleanWake.split(' ').filter { it.isNotEmpty() }
+        val transRaw = cleanTranscript.split(' ').filter { it.isNotEmpty() }
+        if (wakeRaw.isEmpty() || transRaw.size < wakeRaw.size) return 0
+
+        val wakeSb = StringBuilder(cleanWake.length)
+        for (i in wakeRaw.indices) {
+            if (i > 0) wakeSb.append(' ')
+            wakeSb.append(foldColloquialWord(wakeRaw[i]))
+        }
+        val wakePhonetic = foldPersianPhonetics(wakeSb.toString())
+        val wakeCompact = wakePhonetic.replace(" ", "")
+        val threshold = if (wakePhonetic.length <= 5) 0.78 else 0.80
+
+        val minWindow = maxOf(1, wakeRaw.size - 1)
+        val maxWindow = minOf(transRaw.size, wakeRaw.size + 1)
+
+        for (start in transRaw.indices) {
+            for (len in maxWindow downTo minWindow) {
+                if (start + len > transRaw.size) continue
+                val sliceSb = StringBuilder()
+                for (k in 0 until len) {
+                    if (k > 0) sliceSb.append(' ')
+                    sliceSb.append(foldColloquialWord(transRaw[start + k]))
+                }
+                val slicePhonetic = foldPersianPhonetics(sliceSb.toString())
+                var score = boundedSimilarity(wakePhonetic, slicePhonetic, threshold)
+                if (score < threshold) {
+                    val sliceCompact = slicePhonetic.replace(" ", "")
+                    score = boundedSimilarity(wakeCompact, sliceCompact, threshold)
+                }
+                if (score >= threshold) {
+                    return if ((start + len) < transRaw.size) 2 else 1
+                }
+            }
+        }
+        return 0
+    }
+
+    @JvmStatic
+    fun doesPartialLookLikeCompleteCommand(cleanPartial: String?, wakeLabel: String?): Boolean {
+        val normalized = normalizePersianFast(cleanPartial)
+        if (normalized.isEmpty()) return false
+        if (!wakeLabel.isNullOrEmpty() && evaluateWakeWordMatch(cleanPartial, wakeLabel) == 1) {
+            return false
+        }
+        val lastSpace = normalized.lastIndexOf(' ')
+        if (lastSpace <= 0) return false
+        val lastWord = normalized.substring(lastSpace + 1)
+        if (ACTION_HINT_WORDS.contains(lastWord)) return true
+        val prevSpace = normalized.lastIndexOf(' ', lastSpace - 1)
+        val prevWord = normalized.substring(prevSpace + 1, lastSpace)
+        return ACTION_HINT_WORDS.contains(prevWord)
+    }
+
+    /**
+     * Canonical grammar JSON builder (always terminated by "[unk]") with single-pass escaping.
+     */
+    @JvmStatic
+    fun buildGrammarJson(phrases: JSONArray?): String {
+        if (phrases == null || phrases.length() == 0) return ""
+        val seen = LinkedHashSet<String>(min(phrases.length(), MAX_GRAMMAR_ENTRIES))
+        val limit = min(phrases.length(), MAX_GRAMMAR_ENTRIES)
+        for (i in 0 until limit) {
+            val item = phrases.optString(i, "").trim()
+            if (item.isEmpty() || item == "[unk]") continue
+            seen.add(item)
+        }
+        if (seen.isEmpty()) return ""
+
+        val out = StringBuilder(seen.size * 18 + 16)
+        out.append('[')
+        for (phrase in seen) {
+            appendJsonString(out, phrase)
+            out.append(',')
+        }
+        out.append("\"[unk]\"]")
+        return out.toString()
+    }
+
+    private fun appendJsonString(out: StringBuilder, value: String) {
+        out.append('"')
+        for (i in 0 until value.length) {
+            when (val ch = value[i]) {
+                '"' -> out.append("\\\"")
+                '\\' -> out.append("\\\\")
+                '\b' -> out.append("\\b")
+                '\n' -> out.append("\\n")
+                '\r' -> out.append("\\r")
+                '\t' -> out.append("\\t")
+                else -> {
+                    if (ch.code < 0x20) {
+                        out.append("\\u00")
+                        out.append(Character.forDigit((ch.code shr 4) and 0xf, 16))
+                        out.append(Character.forDigit(ch.code and 0xf, 16))
+                    } else {
+                        out.append(ch)
+                    }
+                }
+            }
+        }
+        out.append('"')
+    }
+
+    /**
+     * Fast 64-bit FNV-1a recognizer grammar signature key to prevent redundant FST rebuilds.
+     */
+    @JvmStatic
+    fun computeGrammarSignature(useGrammar: Boolean, grammarJson: String?): String {
+        val text = if (useGrammar && grammarJson != null) grammarJson else ""
+        if (text.isEmpty()) {
+            return if (useGrammar) "1:0:0" else "0:0:0"
+        }
+        var hash = FNV_OFFSET_BASIS
+        for (i in 0 until text.length) {
+            hash = hash xor text[i].code.toLong()
+            hash *= FNV_PRIME
+        }
+        return (if (useGrammar) "1:" else "0:") + java.lang.Long.toHexString(hash) + ":" + text.length
+    }
+
+    @JvmStatic
+    fun isHardwareNsAvailable(): Boolean {
+        return try {
+            NoiseSuppressor.isAvailable()
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    @JvmStatic
+    fun isHardwareAecAvailable(): Boolean {
+        return try {
+            AcousticEchoCanceler.isAvailable()
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    @JvmStatic
+    fun getActiveModelIdFromPrefs(context: Context): String {
+        val prefs = context.getSharedPreferences(AlwaysOnVoiceService.SPEECH_MODEL_PREFS, Context.MODE_PRIVATE)
+        return prefs.getString("active_model_id", "") ?: ""
+    }
+}
+`;
+
+  const pluginSource = String.raw`package ${packageName}
+
+import android.content.Context
+import android.content.Intent
+import com.getcapacitor.JSObject
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.CapacitorPlugin
+
+/**
+ * Lightweight native Kotlin Capacitor plugin exposing grammar pre-warming and real-time
+ * Vosk + audio DSP telemetry without adding external runtime dependencies.
+ */
+@CapacitorPlugin(name = "KotlinVoice")
+class KotlinVoicePlugin : Plugin() {
+    @PluginMethod
+    fun prewarmGrammar(call: PluginCall) {
+        val ctx = context
+        if (ctx == null) {
+            call.reject("Android context is unavailable.")
+            return
+        }
+
+        val prefs = ctx.getSharedPreferences(AlwaysOnVoiceService.SPEECH_MODEL_PREFS, Context.MODE_PRIVATE)
+        val useGrammarBias = if (call.hasOption("grammarBiasEnabled")) {
+            call.getBoolean("grammarBiasEnabled", true) == true
+        } else {
+            prefs.getBoolean(AlwaysOnVoiceService.PREF_GRAMMAR_ENABLED, true)
+        }
+
+        val editor = prefs.edit()
+        editor.putBoolean(AlwaysOnVoiceService.PREF_GRAMMAR_ENABLED, useGrammarBias)
+
+        var grammarJson = prefs.getString(AlwaysOnVoiceService.PREF_GRAMMAR_JSON, "") ?: ""
+        if (call.hasOption("grammarPhrases")) {
+            grammarJson = VoiceAudioDsp.buildGrammarJson(call.getArray("grammarPhrases"))
+            editor.putString(AlwaysOnVoiceService.PREF_GRAMMAR_JSON, grammarJson)
+        }
+        editor.apply()
+
+        VoiceAudioDsp.notifyGrammarPrewarm(grammarJson, useGrammarBias)
+
+        if (AlwaysOnVoiceService.isRunning()) {
+            try {
+                val reloadIntent = Intent(ctx, AlwaysOnVoiceService::class.java).apply {
+                    action = AlwaysOnVoiceService.ACTION_RELOAD_CONFIG
+                }
+                ctx.startService(reloadIntent)
+            } catch (_: RuntimeException) {
+                // Ignore if service stopped concurrently.
+            }
+        }
+
+        val result = JSObject()
+        result.put("updated", true)
+        result.put("warmGrammarReady", VoiceAudioDsp.isWarmGrammarReady())
+        result.put("grammarLength", grammarJson.length)
+        result.put("buildDurationMs", VoiceAudioDsp.getLastGrammarBuildMs())
+        result.put("grammarSignature", VoiceAudioDsp.computeGrammarSignature(useGrammarBias, grammarJson))
+        call.resolve(result)
+    }
+
+    @PluginMethod
+    fun getTelemetry(call: PluginCall) {
+        val ctx = context
+        val prefs = ctx?.getSharedPreferences(AlwaysOnVoiceService.SPEECH_MODEL_PREFS, Context.MODE_PRIVATE)
+        val useGrammar = prefs?.getBoolean(AlwaysOnVoiceService.PREF_GRAMMAR_ENABLED, true) ?: false
+        val grammarJson = if (useGrammar) (prefs?.getString(AlwaysOnVoiceService.PREF_GRAMMAR_JSON, "") ?: "") else ""
+
+        val result = JSObject()
+        result.put("kotlinEngineActive", true)
+        result.put("activeModelId", if (ctx != null) VoiceAudioDsp.getActiveModelIdFromPrefs(ctx) else "")
+        result.put("alwaysOnRunning", AlwaysOnVoiceService.isRunning())
+        result.put("alwaysOnStatus", AlwaysOnVoiceService.getStatus())
+        result.put("warmGrammarReady", VoiceAudioDsp.isWarmGrammarReady())
+        result.put("grammarLength", grammarJson.length)
+        result.put("lastGrammarBuildMs", VoiceAudioDsp.getLastGrammarBuildMs())
+        result.put("lastRecognizeLatencyMs", VoiceAudioDsp.getLastRecognizeLatencyMs())
+        result.put("hardwareNsAvailable", VoiceAudioDsp.isHardwareNsAvailable())
+        result.put("hardwareAecAvailable", VoiceAudioDsp.isHardwareAecAvailable())
+        call.resolve(result)
+    }
+}
+`;
+
+  let existingDsp = null;
+  try {
+    existingDsp = await readFile(dspPath, "utf8");
+  } catch {
+    // Generated Android project does not yet contain VoiceAudioDsp.kt.
+  }
+
+  if (existingDsp !== dspSource) {
+    await writeFile(dspPath, dspSource);
+    console.info("[Android] Generated Kotlin VoiceAudioDsp DSP & speech core.");
+  }
+
+  let existingPlugin = null;
+  try {
+    existingPlugin = await readFile(pluginPath, "utf8");
+  } catch {
+    // Generated Android project does not yet contain KotlinVoicePlugin.kt.
+  }
+
+  if (existingPlugin !== pluginSource) {
+    await writeFile(pluginPath, pluginSource);
+    console.info("[Android] Generated KotlinVoicePlugin Capacitor bridge.");
+  }
+}

@@ -479,7 +479,9 @@ export function normalizeStrictVoicePhrase(value: string): string {
 function normalizeSemanticWord(word: string): string {
   let normalized = word;
 
-  if (normalized === "خونه" || normalized === "خون") {
+  if (normalized === "خاب") {
+    normalized = "خواب";
+  } else if (normalized === "خونه" || normalized === "خون") {
     normalized = "خانه";
   } else if (normalized.endsWith("خونه") && normalized.length > 4) {
     normalized = `${normalized.slice(0, -4)}خانه`;
@@ -493,6 +495,72 @@ function normalizeSemanticWord(word: string): string {
   }
 
   return normalized;
+}
+
+type CompoundVoiceTokenMatch =
+  | { kind: "state"; state: boolean; stativeOnly: boolean; advance: number }
+  | { kind: "filler"; advance: number }
+  | { kind: "word"; token: string; advance: number };
+
+function matchCompoundVoiceToken(
+  words: readonly string[],
+  index: number,
+): CompoundVoiceTokenMatch | null {
+  const word = words[index];
+  const next = words[index + 1];
+
+  if (!next) return null;
+
+  if (word === "غیر" && next === "فعال") {
+    return { kind: "state", state: false, stativeOnly: false, advance: 2 };
+  }
+
+  if (word === "بی" && next === "زحمت") {
+    return { kind: "filler", advance: 2 };
+  }
+
+  if (word === "اشپز" && (next === "خانه" || next === "خونه" || next === "خون")) {
+    return { kind: "word", token: "اشپزخانه", advance: 2 };
+  }
+
+  const third = words[index + 2];
+
+  if (word === "اش" && next === "پز" && (third === "خانه" || third === "خونه" || third === "خون")) {
+    return { kind: "word", token: "اشپزخانه", advance: 3 };
+  }
+
+  if (word === "در" && next === "وازه") {
+    return { kind: "word", token: "دروازه", advance: 2 };
+  }
+
+  if (word === "پنج" && next === "ره") {
+    return { kind: "word", token: "پنجره", advance: 2 };
+  }
+
+  if (word === "دست" && next === "شویی") {
+    return { kind: "word", token: "دستشویی", advance: 2 };
+  }
+
+  if (
+    word === "راه" &&
+    next === "رو" &&
+    (index + 2 >= words.length ||
+      FILLER_WORDS.has(third) ||
+      STATE_ALIASES.has(third) ||
+      third === "غیر")
+  ) {
+    return { kind: "word", token: "راهرو", advance: 2 };
+  }
+
+  if (word === "رو" && (next === "شن" || next === "شنه" || next === "شنش" || next === "شنشو")) {
+    return { kind: "state", state: true, stativeOnly: next === "شنه", advance: 2 };
+  }
+
+  if (word === "خا" && (next === "موش" || next === "موشه" || next === "موشش" || next === "موشو")) {
+    return { kind: "state", state: false, stativeOnly: next === "موشه", advance: 2 };
+  }
+
+  return null;
 }
 
 /**
@@ -512,36 +580,17 @@ export function extractOrderedSemanticTokens(value: string): string[] {
 
     if (!word) continue;
 
-    if (word === "غیر" && words[i + 1] === "فعال") {
-      tokens.push("خاموش");
-      i++;
-      continue;
-    }
+    const compound = matchCompoundVoiceToken(words, i);
 
-    // Merge frequent Vosk split "اشپز خانه" / "اشپز خونه" -> "اشپزخانه"
-    if (word === "اشپز" && (words[i + 1] === "خانه" || words[i + 1] === "خونه")) {
-      tokens.push("اشپزخانه");
-      i++;
-      continue;
-    }
+    if (compound) {
+      i += compound.advance - 1;
 
-    // Merge frequent Vosk split "راه رو" -> "راهرو" when followed by filler/state/end
-    if (
-      word === "راه" &&
-      words[i + 1] === "رو" &&
-      (i + 2 >= words.length ||
-        FILLER_WORDS.has(words[i + 2]) ||
-        STATE_ALIASES.has(words[i + 2]) ||
-        words[i + 2] === "غیر")
-    ) {
-      tokens.push("راهرو");
-      i++;
-      continue;
-    }
+      if (compound.kind === "state") {
+        tokens.push(compound.state ? "روشن" : "خاموش");
+      } else if (compound.kind === "word") {
+        tokens.push(compound.token);
+      }
 
-    // Merge "اتاق خواب" stays two words, while "بی زحمت" is stripped as filler
-    if (word === "بی" && words[i + 1] === "زحمت") {
-      i++;
       continue;
     }
 
@@ -630,38 +679,27 @@ export function extractVoiceStateIntent(value: string): ExtractedVoiceStateInten
       continue;
     }
 
-    if (word === "غیر" && words[i + 1] === "فعال") {
-      if (targetState === true) {
-        hasConflictingStates = true;
+    const compound = matchCompoundVoiceToken(words, i);
+
+    if (compound) {
+      i += compound.advance - 1;
+
+      if (compound.kind === "state") {
+        if (targetState !== null && targetState !== compound.state) {
+          hasConflictingStates = true;
+        }
+
+        targetState = compound.state;
+
+        if (compound.stativeOnly) {
+          hasStativeStateWord = true;
+        } else {
+          hasActionableStateWord = true;
+        }
+      } else if (compound.kind === "word") {
+        subjectWords.push(compound.token);
       }
 
-      targetState = false;
-      hasActionableStateWord = true;
-      i++;
-      continue;
-    }
-
-    if (word === "بی" && words[i + 1] === "زحمت") {
-      i++;
-      continue;
-    }
-
-    if (word === "اشپز" && (words[i + 1] === "خانه" || words[i + 1] === "خونه")) {
-      subjectWords.push("اشپزخانه");
-      i++;
-      continue;
-    }
-
-    if (
-      word === "راه" &&
-      words[i + 1] === "رو" &&
-      (i + 2 >= words.length ||
-        FILLER_WORDS.has(words[i + 2]) ||
-        STATE_ALIASES.has(words[i + 2]) ||
-        words[i + 2] === "غیر")
-    ) {
-      subjectWords.push("راهرو");
-      i++;
       continue;
     }
 
@@ -815,34 +853,19 @@ export function extractConversationalStateClauses(value: string): Conversational
       continue;
     }
 
-    if (word === "غیر" && rawWords[i + 1] === "فعال") {
-      stream.push({ kind: "state", state: false, stativeOnly: false });
-      i++;
-      continue;
-    }
+    const compound = matchCompoundVoiceToken(rawWords, i);
 
-    if (word === "بی" && rawWords[i + 1] === "زحمت") {
-      stream.push({ kind: "filler" });
-      i++;
-      continue;
-    }
+    if (compound) {
+      i += compound.advance - 1;
 
-    if (word === "اشپز" && (rawWords[i + 1] === "خانه" || rawWords[i + 1] === "خونه")) {
-      stream.push({ kind: "word", token: "اشپزخانه" });
-      i++;
-      continue;
-    }
+      if (compound.kind === "state") {
+        stream.push({ kind: "state", state: compound.state, stativeOnly: compound.stativeOnly });
+      } else if (compound.kind === "filler") {
+        stream.push({ kind: "filler" });
+      } else {
+        stream.push({ kind: "word", token: compound.token });
+      }
 
-    if (
-      word === "راه" &&
-      rawWords[i + 1] === "رو" &&
-      (i + 2 >= rawWords.length ||
-        FILLER_WORDS.has(rawWords[i + 2]) ||
-        STATE_ALIASES.has(rawWords[i + 2]) ||
-        rawWords[i + 2] === "غیر")
-    ) {
-      stream.push({ kind: "word", token: "راهرو" });
-      i++;
       continue;
     }
 

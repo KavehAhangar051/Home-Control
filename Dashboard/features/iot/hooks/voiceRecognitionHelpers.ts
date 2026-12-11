@@ -1,3 +1,4 @@
+import { startWebVoiceAudioMonitor } from "@/lib/audio/voiceAudioWorklet";
 import { debugLog } from "@/lib/debug";
 
 export interface SpeechRecognitionResultEvent {
@@ -135,6 +136,39 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
   let recognitionActive = false;
   let hasStarted = false;
   let stopRequested = false;
+  let audioMonitorSeq = 0;
+  let stopAudioMonitor: (() => void) | null = null;
+
+  const stopAudioMonitorSafely = () => {
+    audioMonitorSeq += 1;
+
+    if (stopAudioMonitor) {
+      try {
+        stopAudioMonitor();
+      } catch {
+        // Ignore teardown failures on browser audio nodes.
+      }
+
+      stopAudioMonitor = null;
+    }
+  };
+
+  const beginAudioMonitorSafely = () => {
+    stopAudioMonitorSafely();
+    const seq = audioMonitorSeq;
+
+    void startWebVoiceAudioMonitor()
+      .then((stopFn) => {
+        if (seq !== audioMonitorSeq) {
+          stopFn();
+
+          return;
+        }
+
+        stopAudioMonitor = stopFn;
+      })
+      .catch(() => undefined);
+  };
 
   const stopActiveRecognition = () => {
     if (!recognition || !recognitionActive) return;
@@ -150,6 +184,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
     try {
       recognition.stop();
     } catch (error) {
+      stopAudioMonitorSafely();
       hasError = true;
       onCommandComplete = null;
       deps.setIsListening(false);
@@ -202,6 +237,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
       debugLog.warn("VoiceCommand", "Speech recognition reported an error.", {
         error: event.error,
       });
+      stopAudioMonitorSafely();
       hasError = true;
       finalTranscriptBuffer = "";
       onCommandComplete = null;
@@ -216,6 +252,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
     instance.onend = () => {
       if (activeSessionId !== sessionId) return;
 
+      stopAudioMonitorSafely();
       recognitionActive = false;
       hasStarted = false;
       stopRequested = false;
@@ -253,6 +290,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
 
     if (recognitionActive || deps.getIsListening()) {
       safelyAbortRecognition(recognition, "restart");
+      stopAudioMonitorSafely();
       recognitionActive = false;
       hasStarted = false;
       stopRequested = false;
@@ -270,10 +308,12 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
     try {
       recognition.start();
       deps.setIsListening(true);
+      beginAudioMonitorSafely();
 
       return true;
     } catch (error) {
       debugLog.warn("VoiceCommand", "SpeechRecognition start failed.", error);
+      stopAudioMonitorSafely();
       recognitionActive = false;
       hasStarted = false;
       stopRequested = false;
@@ -298,6 +338,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
 
     sessionId += 1;
     activeSessionId = 0;
+    stopAudioMonitorSafely();
     recognitionActive = false;
     hasStarted = false;
     stopRequested = false;

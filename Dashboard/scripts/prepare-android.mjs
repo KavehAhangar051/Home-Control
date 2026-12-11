@@ -1,22 +1,26 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { prepareAnimatedIconWidget } from "./native/animated-icon-widget.mjs";
 import { prepareAlwaysOnVoiceService } from "./native/always-on-voice-service.mjs";
+import { prepareNativePermissionsPlugin } from "./native/android-runtime-permissions.mjs";
+import { prepareAnimatedIconWidget } from "./native/animated-icon-widget.mjs";
+import { prepareAppIconManifestAndAssets, prepareAppIconPlugin } from "./native/app-icon.mjs";
 import {
   prepareDailyIconAlarmReceiver,
   prepareDailyIconShortcutsPlugin,
 } from "./native/daily-icon-shortcuts.mjs";
-import { prepareNativePermissionsPlugin } from "./native/android-runtime-permissions.mjs";
-import { prepareAppIconManifestAndAssets, prepareAppIconPlugin } from "./native/app-icon.mjs";
+import { prepareKotlinVoiceEngine } from "./native/kotlin-voice-engine.mjs";
 
 const ANDROID_ROOT = path.resolve("android");
+const ROOT_GRADLE = path.join(ANDROID_ROOT, "build.gradle");
 const APP_GRADLE = path.join(ANDROID_ROOT, "app", "build.gradle");
+const KOTLIN_VERSION = "2.2.20";
 const ACTIVITY_MARKER = "HomeControlWebViewStartup";
 const WEBKIT_DEPENDENCY = "androidx.webkit:webkit:1.16.0";
 const MANIFEST_PATH = path.join(ANDROID_ROOT, "app", "src", "main", "AndroidManifest.xml");
 const NATIVE_PLUGIN_CLASS = "AndroidRuntimePermissionsPlugin";
 const DAILY_ICON_SHORTCUTS_PLUGIN_CLASS = "PersonalizedIconShortcutsPlugin";
 const APP_ICON_PLUGIN_CLASS = "AppIconPlugin";
+const KOTLIN_VOICE_PLUGIN_CLASS = "KotlinVoicePlugin";
 
 async function findMainActivities(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -53,6 +57,7 @@ async function prepareMainActivity() {
   }
 
   const packageName = packageMatch[1];
+  await prepareKotlinVoiceEngine(path.dirname(activityPath), packageName);
   await prepareAlwaysOnVoiceService(path.dirname(activityPath), packageName);
   await prepareNativePermissionsPlugin(path.dirname(activityPath), packageName);
   await prepareDailyIconShortcutsPlugin(path.dirname(activityPath), packageName);
@@ -229,6 +234,18 @@ async function prepareMainActivity() {
     source = source.replace(
       animatedWidgetPluginRegistration,
       animatedWidgetPluginRegistration + "\n" + appIconPluginRegistration,
+    );
+  }
+
+  const kotlinVoicePluginRegistration =
+    "        registerPlugin(" + KOTLIN_VOICE_PLUGIN_CLASS + ".class);";
+  if (!source.includes(kotlinVoicePluginRegistration)) {
+    if (!source.includes(appIconPluginRegistration)) {
+      throw new Error("MainActivity is missing the app icon plugin registration.");
+    }
+    source = source.replace(
+      appIconPluginRegistration,
+      appIconPluginRegistration + "\n" + kotlinVoicePluginRegistration,
     );
   }
 
@@ -735,10 +752,74 @@ async function configureTemporaryReleaseSigning() {
   console.info("[Android] Configured environment-backed temporary release signing.");
 }
 
+async function configureKotlinSupport() {
+  const rootMarker = "// Home Control: Kotlin Gradle plugin for native voice DSP & plugin.";
+  let rootGradle = await readFile(ROOT_GRADLE, "utf8");
+  if (!rootGradle.includes("kotlin-gradle-plugin") && !rootGradle.includes(rootMarker)) {
+    const buildscriptOpen = rootGradle.match(/\bbuildscript\s*\{/);
+    if (buildscriptOpen) {
+      rootGradle = rootGradle.replace(
+        buildscriptOpen[0],
+        `${buildscriptOpen[0]}\n    ext.kotlin_version = project.hasProperty('kotlin_version') ? rootProject.ext.kotlin_version : '${KOTLIN_VERSION}'`,
+      );
+    }
+    const buildscriptDeps = rootGradle.match(/(\bbuildscript\s*\{[\s\S]*?\bdependencies\s*\{)/);
+    if (buildscriptDeps) {
+      rootGradle = rootGradle.replace(
+        buildscriptDeps[1],
+        `${buildscriptDeps[1]}\n        ${rootMarker}\n        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:${KOTLIN_VERSION}"`,
+      );
+      await writeFile(ROOT_GRADLE, rootGradle);
+      console.info(
+        `[Android] Enabled Kotlin Gradle plugin (${KOTLIN_VERSION}) in root build.gradle.`,
+      );
+    }
+  }
+
+  const appMarker = "// Home Control: Kotlin 2.2 + JVM 21 voice plugin configuration.";
+  let appGradle = await readFile(APP_GRADLE, "utf8");
+  let appChanged = false;
+
+  if (!appGradle.includes("kotlin-android")) {
+    const appPluginMatch = appGradle.match(/apply plugin:\s*['"]com\.android\.application['"]/);
+    if (appPluginMatch) {
+      appGradle = appGradle.replace(
+        appPluginMatch[0],
+        `${appPluginMatch[0]}\nif (project.extensions.findByName('kotlin') == null) {\n    apply plugin: 'kotlin-android'\n}`,
+      );
+      appChanged = true;
+    }
+  }
+
+  if (!appGradle.includes(appMarker)) {
+    appGradle += [
+      "",
+      appMarker,
+      "kotlin {",
+      "    compilerOptions {",
+      "        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21",
+      "    }",
+      "}",
+      "dependencies {",
+      `    def hcKotlinVersion = rootProject.ext.has('kotlin_version') ? rootProject.ext.kotlin_version : '${KOTLIN_VERSION}'`,
+      '    implementation "org.jetbrains.kotlin:kotlin-stdlib:${hcKotlinVersion}"',
+      "}",
+      "",
+    ].join("\n");
+    appChanged = true;
+  }
+
+  if (appChanged) {
+    await writeFile(APP_GRADLE, appGradle);
+    console.info("[Android] Configured Kotlin compilation for :app native voice modules.");
+  }
+}
+
 async function main() {
   await prepareMainActivity();
   await prepareAndroidManifestPermissions();
   await prepareAppIconManifestAndAssets(ANDROID_ROOT);
+  await configureKotlinSupport();
   await prepareWebKitDependency();
   await configureVoskDependency();
   await configureAbiSplits();
