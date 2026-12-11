@@ -425,7 +425,7 @@ Implications:
 - Do not add `app/api/*` routes or rely on a persistent Next.js server in the static production build.
 - All client-side endpoints must be reachable from the user's browser and comply with browser mixed-content/CORS/WebSocket restrictions.
 - Validate internal links, static assets, and route behavior under the GitHub Pages base path, not only at the domain root.
-- The Pages workflow is in `.github/workflows/deploy-pages.yml`. Keep its build output, artifact upload, and deployment configuration aligned with Next.js static export.
+- The Pages workflow is in `.github/workflows/deploy-pages.yml`. Keep its build output, artifact upload, and deployment configuration aligned with Next.js static export. Its Rust toolchain cache must explicitly point at `rust/canvas-engine` through `cache-workspaces`; the repository root does not contain a `Cargo.toml`.
 - Do not claim deployment is configured successfully merely because a workflow file exists; verify repository Pages settings and the workflow run itself.
 
 The `start` script runs `next start`, which is not the normal way to serve a static export. For a production-export preview, serve the generated `out/` directory with a static file server.

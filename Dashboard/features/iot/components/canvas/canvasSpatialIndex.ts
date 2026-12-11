@@ -82,7 +82,7 @@ export function createCanvasSpatialIndex(
         if (!rows) continue;
 
         for (let cellY = minCellY; cellY <= maxCellY; cellY++) {
-          const bucket = rows.get(cellY);
+          const bucket: number[] | undefined = rows.get(cellY);
 
           if (!bucket) continue;
 
