@@ -1,4 +1,5 @@
 #include "RuleParsers.h"
+#include <AchaemenidBinaryProtocol.generated.h>
 #include <AchaemenidConfigProtocol.h>
 #include <AppEvents.h>
 #include <Utilities/logging.h>
@@ -7,21 +8,28 @@
 namespace uniuno {
 
 bool RuleParsers::canHandle(uint8_t cmdType) const {
-  return cmdType == 0x05 || cmdType == 0x0B || cmdType == 0x0E || cmdType == 0x12 || cmdType == 0x13 || cmdType == 0x14;
+  return cmdType == binary_protocol::OPCODE_UPDATE_RULE || cmdType == binary_protocol::OPCODE_UPDATE_RULE_ANALOG ||
+         cmdType == binary_protocol::OPCODE_UPDATE_ANALOG_RANGE_RULES ||
+         cmdType == binary_protocol::OPCODE_UPDATE_RULE_CONDITIONAL ||
+         cmdType == binary_protocol::OPCODE_UPDATE_ANALOG_RANGE_RULES_CONDITIONAL ||
+         cmdType == binary_protocol::OPCODE_UPDATE_ANALOG_RANGE_RULES_V3;
 }
 
 void RuleParsers::handle(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (len == 0 || payload == nullptr) return;
   const uint8_t op = payload[0];
-  if (op == 0x05 || op == 0x0B || op == 0x12) {
+  if (op == binary_protocol::OPCODE_UPDATE_RULE || op == binary_protocol::OPCODE_UPDATE_RULE_ANALOG ||
+      op == binary_protocol::OPCODE_UPDATE_RULE_CONDITIONAL) {
     parseUpdateRule(payload, len, dispatcher);
-  } else if (op == 0x0E || op == 0x13 || op == 0x14) {
+  } else if (op == binary_protocol::OPCODE_UPDATE_ANALOG_RANGE_RULES ||
+             op == binary_protocol::OPCODE_UPDATE_ANALOG_RANGE_RULES_CONDITIONAL ||
+             op == binary_protocol::OPCODE_UPDATE_ANALOG_RANGE_RULES_V3) {
     parseUpdateAnalogRangeRules(payload, len, dispatcher);
   }
 }
 
 HOT_PATH void RuleParsers::parseUpdateRule(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
-  if (payload == nullptr || dispatcher == nullptr || len < 4) return;
+  if (payload == nullptr || dispatcher == nullptr || len < binary_protocol::RULE_FRAME_MIN_SIZE) return;
 
   auto evt = uniuno::ruleEventPool().acquireOrHeap();
   if (!evt) {
@@ -41,7 +49,7 @@ HOT_PATH void RuleParsers::parseUpdateRule(const uint8_t* payload, size_t len, I
 
 HOT_PATH void RuleParsers::parseUpdateAnalogRangeRules(const uint8_t* payload, size_t len,
                                                      IEventDispatcher* dispatcher) {
-  if (payload == nullptr || dispatcher == nullptr || len < 3) return;
+  if (payload == nullptr || dispatcher == nullptr || len < binary_protocol::ANALOG_RANGE_HEADER_SIZE) return;
 
   auto evt = uniuno::ruleEventPool().acquireOrHeap();
   if (!evt) {

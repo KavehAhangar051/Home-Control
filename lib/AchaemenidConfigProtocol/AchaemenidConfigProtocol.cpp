@@ -940,22 +940,22 @@ static uint16_t readUint16LE(const uint8_t* buf, size_t offset) {
 }
 
 static bool readBinaryEffectConfig(const uint8_t* payload, size_t len, size_t& offset, RuleEffectConfig& effect) {
-  if (offset + 6U > len) return false;
+  if (offset + binary_protocol::RULE_EFFECT_TRAILER_SIZE > len) return false;
   effect.intervalMs = readUint16LE(payload, offset);
   effect.repeatCount = payload[offset + 2];
   effect.minPercent = payload[offset + 3];
   effect.maxPercent = payload[offset + 4];
   effect.flags = payload[offset + 5];
-  offset += 6U;
+  offset += binary_protocol::RULE_EFFECT_TRAILER_SIZE;
   return effect.isValid();
 }
 
 static bool readConditions(const uint8_t* payload, size_t len, size_t& offset, uint8_t condMeta,
                            RuleCondition* outConds, uint8_t& outCount, uint8_t& outLogic) {
-  const uint8_t condCount = static_cast<uint8_t>(condMeta & 0x0FU);
+  const uint8_t condCount = static_cast<uint8_t>(condMeta & binary_protocol::RULE_CONDITION_COUNT_MASK);
   const uint8_t condLogic = static_cast<uint8_t>((condMeta >> 4) & 0x01U);
   if (condCount > MAX_RULE_CONDITIONS_PER_ACTION) return false;
-  if (offset + (static_cast<size_t>(condCount) * 6U) > len) return false;
+  if (offset + (static_cast<size_t>(condCount) * binary_protocol::RULE_CONDITION_SIZE) > len) return false;
 
   outCount = condCount;
   outLogic = (condLogic == COND_LOGIC_OR) ? COND_LOGIC_OR : COND_LOGIC_AND;
@@ -965,7 +965,7 @@ static bool readConditions(const uint8_t* payload, size_t len, size_t& offset, u
     cond.op = payload[offset + 1];
     cond.value = readUint16LE(payload, offset + 2);
     cond.maxValue = readUint16LE(payload, offset + 4);
-    offset += 6;
+    offset += binary_protocol::RULE_CONDITION_SIZE;
     if (!isValidRuleCondition(cond)) return false;
     outConds[i] = cond;
   }
@@ -974,15 +974,19 @@ static bool readConditions(const uint8_t* payload, size_t len, size_t& offset, u
 
 static bool readDigitalRuleAction(const uint8_t* payload, size_t len, size_t& offset, RuleAction& action,
                                   uint8_t opcode) {
-  const bool withAnalogTarget = (opcode == 0x0B || opcode == 0x12);
-  const bool withConditions = (opcode == 0x12);
-  const size_t baseSize = withConditions ? 14U : (withAnalogTarget ? 13U : 11U);
+  const bool withAnalogTarget = (opcode == binary_protocol::OPCODE_UPDATE_RULE_ANALOG ||
+                                 opcode == binary_protocol::OPCODE_UPDATE_RULE_CONDITIONAL);
+  const bool withConditions = (opcode == binary_protocol::OPCODE_UPDATE_RULE_CONDITIONAL);
+  const size_t baseSize = withConditions
+                              ? binary_protocol::RULE_CONDITIONAL_ACTION_BASE_SIZE
+                              : (withAnalogTarget ? binary_protocol::RULE_ANALOG_ACTION_SIZE
+                                                  : binary_protocol::RULE_ACTION_SIZE);
   if (offset + baseSize > len) return false;
 
   action.reset();
   const int targetPin = static_cast<int8_t>(payload[offset]);
   const int32_t holdTime = readInt32LE(payload, offset + 1);
-  const bool actionState = payload[offset + 5] == 0x01;
+  const bool actionState = payload[offset + 5] == binary_protocol::PIN_STATE_HIGH;
   const uint8_t packedActionType = payload[offset + 6];
   const uint8_t actionType = packedActionType & 0x03U;
   const uint8_t analogMode = withAnalogTarget ? static_cast<uint8_t>((packedActionType >> 2) & 0x03U) : 0U;
@@ -998,7 +1002,7 @@ static bool readDigitalRuleAction(const uint8_t* payload, size_t len, size_t& of
       (!withAnalogTarget && (packedActionType & 0xFCU) != 0U) ||
       (withAnalogTarget && (packedActionType & 0xC0U) != 0U) || actionType > ACTION_FOR_DURATION ||
       analogMode > RULE_ANALOG_MODE_EFFECT || (powerToggle && analogMode != RULE_ANALOG_MODE_POWER) || delay < 0 ||
-      delay > 60) {
+      delay > binary_protocol::MAX_RULE_DELAY_SEC) {
     return false;
   }
 
@@ -1036,12 +1040,17 @@ static bool readDigitalRuleAction(const uint8_t* payload, size_t len, size_t& of
 
 bool parseBinaryRuleUpdate(const uint8_t* payload, size_t len, int& outInputPin, RuleConfig& outRule) {
   outRule.reset();
-  if (payload == nullptr || len < 4) return false;
+  if (payload == nullptr || len < binary_protocol::RULE_FRAME_MIN_SIZE) return false;
 
   const uint8_t opcode = payload[0];
-  if (opcode != 0x05 && opcode != 0x0B && opcode != 0x12) return false;
+  if (opcode != binary_protocol::OPCODE_UPDATE_RULE && opcode != binary_protocol::OPCODE_UPDATE_RULE_ANALOG &&
+      opcode != binary_protocol::OPCODE_UPDATE_RULE_CONDITIONAL) {
+    return false;
+  }
 
-  const int maxActions = (opcode == 0x12) ? static_cast<int>(MAX_RULE_ACTIONS_PER_SIDE) : 4;
+  const int maxActions = (opcode == binary_protocol::OPCODE_UPDATE_RULE_CONDITIONAL)
+                             ? static_cast<int>(MAX_RULE_ACTIONS_PER_SIDE)
+                             : static_cast<int>(binary_protocol::MAX_LEGACY_RULE_ACTIONS_PER_SIDE);
   size_t offset = 1;
   const int inputPin = payload[offset++];
   if (!isValidManagedPin(inputPin) || offset >= len) return false;
@@ -1071,7 +1080,7 @@ bool parseBinaryRuleUpdate(const uint8_t* payload, size_t len, int& outInputPin,
 
 bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outInputPin, RuleConfig& outRule) {
   outRule.reset();
-  if (payload == nullptr || len < 3) {
+  if (payload == nullptr || len < binary_protocol::ANALOG_RANGE_HEADER_SIZE) {
     return false;
   }
 
@@ -1082,10 +1091,10 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
     return false;
   }
 
-  if (opcode == 0x14) {
-    size_t offset = 3;
+  if (opcode == binary_protocol::OPCODE_UPDATE_ANALOG_RANGE_RULES_V3) {
+    size_t offset = binary_protocol::ANALOG_RANGE_HEADER_SIZE;
     for (uint8_t i = 0; i < rangeCount; ++i) {
-      if (offset + 10U > len) {
+      if (offset + binary_protocol::ANALOG_RANGE_V3_RECORD_HEADER_SIZE > len) {
         return false;
       }
       uint16_t minVal = readUint16LE(payload, offset);
@@ -1095,7 +1104,7 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
       const uint8_t enterCount = payload[offset + 7];
       const uint8_t exitCount = payload[offset + 8];
       const uint8_t conditionMeta = payload[offset + 9];
-      offset += 10;
+      offset += binary_protocol::ANALOG_RANGE_V3_RECORD_HEADER_SIZE;
 
       if (minVal > MAX_ANALOG_INPUT_VALUE || maxVal > MAX_ANALOG_INPUT_VALUE ||
           hysteresis > (MAX_ANALOG_INPUT_VALUE / 2U) || (rangeFlags & 0xFEU) != 0U ||
@@ -1114,19 +1123,19 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
       range.minValue = minVal;
       range.maxValue = maxVal;
       range.hysteresis = hysteresis;
-      range.enabled = (rangeFlags & 0x01U) != 0U;
+      range.enabled = (rangeFlags & binary_protocol::ANALOG_RANGE_FLAG_ENABLED) != 0U;
       if (!readConditions(payload, len, offset, conditionMeta, range.conditions, range.conditionCount,
                           range.conditionLogic)) {
         return false;
       }
 
       auto readAction = [&](AnalogRangeAction& action) -> bool {
-        if (offset + 5U > len) return false;
+        if (offset + binary_protocol::ANALOG_RANGE_ACTION_SIZE > len) return false;
         const int8_t targetPin = static_cast<int8_t>(payload[offset]);
         const uint8_t actionFlags = payload[offset + 1];
         const uint8_t delay = payload[offset + 2];
         const int16_t targetValue = readInt16LE(payload, offset + 3);
-        offset += 5;
+        offset += binary_protocol::ANALOG_RANGE_ACTION_SIZE;
         const uint8_t actionType = static_cast<uint8_t>((actionFlags >> 1) & 0x03U);
         const uint8_t analogMode = static_cast<uint8_t>((actionFlags >> 3) & 0x03U);
         const uint8_t stepUnit = static_cast<uint8_t>((actionFlags >> 5) & 0x01U);
@@ -1142,7 +1151,7 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
                           (targetValue >= 0 && targetValue <= MAX_ANALOG_OUTPUT_VALUE)));
         if (!isValidManagedPin(targetPin) || (actionFlags & 0x80U) != 0U || actionType > ACTION_FOR_DURATION ||
             analogMode > RULE_ANALOG_MODE_EFFECT || (powerToggle && analogMode != RULE_ANALOG_MODE_POWER) ||
-            delay > 60 || !validTargetValue) {
+            delay > binary_protocol::MAX_RULE_DELAY_SEC || !validTargetValue) {
           return false;
         }
         action.reset();
@@ -1182,17 +1191,20 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
     return true;
   }
 
-  if (opcode != 0x0E && opcode != 0x13) {
+  if (opcode != binary_protocol::OPCODE_UPDATE_ANALOG_RANGE_RULES &&
+      opcode != binary_protocol::OPCODE_UPDATE_ANALOG_RANGE_RULES_CONDITIONAL) {
     return false;
   }
-  const bool withConditions = opcode == 0x13;
-  if (!withConditions && len != (3U + static_cast<size_t>(rangeCount) * 12U)) {
+  const bool withConditions = (opcode == binary_protocol::OPCODE_UPDATE_ANALOG_RANGE_RULES_CONDITIONAL);
+  if (!withConditions &&
+      len != (binary_protocol::ANALOG_RANGE_HEADER_SIZE +
+              (static_cast<size_t>(rangeCount) * binary_protocol::ANALOG_RANGE_RECORD_SIZE))) {
     return false;
   }
 
-  size_t offset = 3;
+  size_t offset = binary_protocol::ANALOG_RANGE_HEADER_SIZE;
   for (uint8_t i = 0; i < rangeCount; ++i) {
-    if (offset + 12U > len) {
+    if (offset + binary_protocol::ANALOG_RANGE_RECORD_SIZE > len) {
       return false;
     }
     uint16_t minVal = readUint16LE(payload, offset);
@@ -1203,7 +1215,7 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
     const uint8_t delay = payload[offset + 8];
     const int16_t targetValue = readInt16LE(payload, offset + 9);
     const uint8_t conditionMeta = withConditions ? payload[offset + 11] : 0;
-    offset += 12;
+    offset += binary_protocol::ANALOG_RANGE_RECORD_SIZE;
 
     const bool actionState = (flags & 0x01U) != 0U;
     const uint8_t actionType = static_cast<uint8_t>((flags >> 1) & 0x03U);

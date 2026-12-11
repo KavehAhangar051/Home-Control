@@ -1,4 +1,5 @@
 #include "StateParsers.h"
+#include <AchaemenidBinaryProtocol.generated.h>
 #include <AppEvents.h>
 #include <Utilities/logging.h>
 #include <Optimization/CompilerTraits.h>
@@ -17,32 +18,34 @@ FORCE_INLINE static uint16_t readUint16LE(const uint8_t* buf, size_t offset) {
 }
 
 bool StateParsers::canHandle(uint8_t cmdType) const {
-  return cmdType == 0x01 || cmdType == 0x06 || cmdType == 0x08 || cmdType == 0x09 || cmdType == 0x0A ||
-         cmdType == 0x0D || cmdType == 0x15;
+  return cmdType == binary_protocol::OPCODE_TOGGLE_PIN || cmdType == binary_protocol::OPCODE_AUTOMATION_TOGGLE ||
+         cmdType == binary_protocol::OPCODE_BATCH_PINS || cmdType == binary_protocol::OPCODE_SYNC_REQUEST ||
+         cmdType == binary_protocol::OPCODE_SET_ANALOG_OUTPUT || cmdType == binary_protocol::OPCODE_READ_ANALOG_INPUT ||
+         cmdType == binary_protocol::OPCODE_LIGHTING_EFFECT;
 }
 
 void StateParsers::handle(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (len == 0) return;
   switch (payload[0]) {
-  case 0x01:
+  case binary_protocol::OPCODE_TOGGLE_PIN:
     parseTogglePin(payload, len, dispatcher);
     break;
-  case 0x06:
+  case binary_protocol::OPCODE_AUTOMATION_TOGGLE:
     parseAutomationToggle(payload, len, dispatcher);
     break;
-  case 0x08:
+  case binary_protocol::OPCODE_BATCH_PINS:
     parseBatchToggle(payload, len, dispatcher);
     break;
-  case 0x09:
+  case binary_protocol::OPCODE_SYNC_REQUEST:
     parseSyncState(payload, len, dispatcher);
     break;
-  case 0x0A:
+  case binary_protocol::OPCODE_SET_ANALOG_OUTPUT:
     parseSetAnalogOutput(payload, len, dispatcher);
     break;
-  case 0x0D:
+  case binary_protocol::OPCODE_READ_ANALOG_INPUT:
     parseReadAnalogInput(payload, len, dispatcher);
     break;
-  case 0x15:
+  case binary_protocol::OPCODE_LIGHTING_EFFECT:
     parseLightingEffect(payload, len, dispatcher);
     break;
   default:
@@ -51,9 +54,9 @@ void StateParsers::handle(const uint8_t* payload, size_t len, IEventDispatcher* 
 }
 
 HOT_PATH void StateParsers::parseTogglePin(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
-  if (LIKELY(len >= 7)) {
+  if (LIKELY(len >= binary_protocol::PIN_COMMAND_BUFFER_SIZE)) {
     int pinNum = payload[1];
-    bool value = (payload[2] == 0x01);
+    bool value = (payload[2] == binary_protocol::PIN_STATE_HIGH);
     int timer = readInt32LE(payload, 3);
 
     PinStateChangeRequestEvent evt{pinNum, value, timer, PinStateChangeOrigin::DashboardCommand};
@@ -64,9 +67,9 @@ HOT_PATH void StateParsers::parseTogglePin(const uint8_t* payload, size_t len, I
 
 HOT_PATH void StateParsers::parseAutomationToggle(const uint8_t* payload, size_t len,
                                                 IEventDispatcher* dispatcher) {
-  if (LIKELY(len >= 3)) {
+  if (LIKELY(len >= binary_protocol::AUTOMATION_PIN_MIN_SIZE)) {
     int pinNum = payload[1];
-    bool value = (payload[2] == 0x01);
+    bool value = (payload[2] == binary_protocol::PIN_STATE_HIGH);
 
     PinStateChangeRequestEvent evt{pinNum, value, 0, PinStateChangeOrigin::Automation};
     dispatcher->dispatch(evt);
@@ -75,19 +78,19 @@ HOT_PATH void StateParsers::parseAutomationToggle(const uint8_t* payload, size_t
 }
 
 HOT_PATH void StateParsers::parseBatchToggle(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
-  if (LIKELY(len >= 2)) {
+  if (LIKELY(len >= binary_protocol::BATCH_HEADER_SIZE)) {
     uint8_t count = payload[1];
-    size_t offset = 2;
-    for (int i = 0; i < count && offset + 6 <= len; i++) {
+    size_t offset = binary_protocol::BATCH_HEADER_SIZE;
+    for (int i = 0; i < count && offset + binary_protocol::BATCH_ACTION_SIZE <= len; i++) {
       int pinNum = payload[offset];
-      bool value = (payload[offset + 1] == 0x01);
+      bool value = (payload[offset + 1] == binary_protocol::PIN_STATE_HIGH);
       int timer = readInt32LE(payload, offset + 2);
 
       PinStateChangeRequestEvent evt{pinNum, value, timer, PinStateChangeOrigin::DashboardCommand};
       dispatcher->dispatch(evt);
       INFOF("[MQTT Handler] Batch Toggle: pin=%d state=%s timer=%d", pinNum, value ? "ON" : "OFF", timer);
 
-      offset += 6;
+      offset += binary_protocol::BATCH_ACTION_SIZE;
     }
   }
 }
@@ -105,10 +108,12 @@ HOT_PATH void StateParsers::parseSyncState(const uint8_t* /*payload*/, size_t /*
  */
 HOT_PATH void StateParsers::parseSetAnalogOutput(const uint8_t* payload, size_t len,
                                                IEventDispatcher* dispatcher) {
-  if (LIKELY(len >= 4)) {
+  if (LIKELY(len >= binary_protocol::ANALOG_COMMAND_COMPACT_SIZE)) {
     const int pinNum = payload[1];
     const uint16_t rawValue = readUint16LE(payload, 2);
-    const int32_t timer = (len >= 8) ? readInt32LE(payload, 4) : -1;
+    const int32_t timer = (len >= binary_protocol::ANALOG_COMMAND_BUFFER_SIZE)
+                              ? readInt32LE(payload, binary_protocol::ANALOG_COMMAND_COMPACT_SIZE)
+                              : binary_protocol::DEFAULT_TIMER_DISABLED;
 
     PinStateChangeRequestEvent evt =
         PinStateChangeRequestEvent::analog(pinNum, rawValue, timer, PinStateChangeOrigin::DashboardCommand);
@@ -124,7 +129,7 @@ HOT_PATH void StateParsers::parseSetAnalogOutput(const uint8_t* payload, size_t 
  */
 HOT_PATH void StateParsers::parseReadAnalogInput(const uint8_t* payload, size_t len,
                                                IEventDispatcher* dispatcher) {
-  if (LIKELY(len >= 2)) {
+  if (LIKELY(len >= binary_protocol::READ_ANALOG_INPUT_BUFFER_SIZE)) {
     const int pinNum = payload[1];
     if (UNLIKELY(!isValidManagedPin(pinNum))) {
       WARNINGF("[MQTT Handler] Rejected READ_ANALOG_INPUT (0x0D): invalid pin %d", pinNum);
@@ -144,16 +149,19 @@ HOT_PATH void StateParsers::parseReadAnalogInput(const uint8_t* payload, size_t 
  */
 HOT_PATH void StateParsers::parseLightingEffect(const uint8_t* payload, size_t len,
                                               IEventDispatcher* dispatcher) {
-  if (UNLIKELY(payload == nullptr || dispatcher == nullptr || len < 4)) return;
+  if (UNLIKELY(payload == nullptr || dispatcher == nullptr ||
+               len < binary_protocol::LIGHTING_EFFECT_STOP_HEADER_SIZE)) {
+    return;
+  }
 
   const uint8_t cmd = payload[1];
   LightingEffectCommandEvent evt{};
 
-  if (cmd == 0x00) {
+  if (cmd == binary_protocol::LIGHTING_EFFECT_CMD_STOP) {
     const uint8_t rawEnd = payload[2];
     const uint8_t rawCount = payload[3];
     if (rawEnd > LIGHT_EFFECT_END_ON || rawCount > LightingEffectCommandEvent::MAX_PINS ||
-        len < (4U + static_cast<size_t>(rawCount))) {
+        len < (binary_protocol::LIGHTING_EFFECT_STOP_HEADER_SIZE + static_cast<size_t>(rawCount))) {
       WARNINGF("[MQTT Handler] Rejected LIGHTING_EFFECT stop frame (len=%u)", static_cast<unsigned int>(len));
       return;
     }
@@ -162,14 +170,14 @@ HOT_PATH void StateParsers::parseLightingEffect(const uint8_t* payload, size_t l
     evt.endBehavior = static_cast<LightingEffectEndBehavior>(rawEnd);
     evt.pinCount = rawCount;
     for (uint8_t i = 0; i < rawCount; ++i) {
-      if (!isValidManagedPin(payload[4U + i])) return;
-      evt.pins[i] = payload[4U + i];
+      if (!isValidManagedPin(payload[binary_protocol::LIGHTING_EFFECT_STOP_HEADER_SIZE + i])) return;
+      evt.pins[i] = payload[binary_protocol::LIGHTING_EFFECT_STOP_HEADER_SIZE + i];
     }
     dispatcher->dispatch(evt);
     return;
   }
 
-  if (cmd == 0x01 && len >= 12) {
+  if (cmd == binary_protocol::LIGHTING_EFFECT_CMD_START && len >= binary_protocol::LIGHTING_EFFECT_START_HEADER_SIZE) {
     const uint8_t rawType = payload[2];
     const uint16_t intervalMs = readUint16LE(payload, 3);
     const uint8_t repeatCount = payload[5];
@@ -183,7 +191,7 @@ HOT_PATH void StateParsers::parseLightingEffect(const uint8_t* payload, size_t l
         repeatCount > MAX_EFFECT_REPEAT_COUNT || durationSec > MAX_EFFECT_DURATION_SEC || minPct > 100 ||
         (maxPct > 100 && maxPct != EFFECT_PEAK_CURRENT) || (maxPct != EFFECT_PEAK_CURRENT && minPct > maxPct) ||
         rawEnd > LIGHT_EFFECT_END_ON || rawCount == 0 || rawCount > LightingEffectCommandEvent::MAX_PINS ||
-        len < (12U + static_cast<size_t>(rawCount))) {
+        len < (binary_protocol::LIGHTING_EFFECT_START_HEADER_SIZE + static_cast<size_t>(rawCount))) {
       WARNINGF("[MQTT Handler] Rejected LIGHTING_EFFECT start frame (len=%u)", static_cast<unsigned int>(len));
       return;
     }
@@ -199,8 +207,8 @@ HOT_PATH void StateParsers::parseLightingEffect(const uint8_t* payload, size_t l
     evt.endBehavior = static_cast<LightingEffectEndBehavior>(rawEnd);
     evt.pinCount = rawCount;
     for (uint8_t i = 0; i < rawCount; ++i) {
-      if (!isValidManagedPin(payload[12U + i])) return;
-      evt.pins[i] = payload[12U + i];
+      if (!isValidManagedPin(payload[binary_protocol::LIGHTING_EFFECT_START_HEADER_SIZE + i])) return;
+      evt.pins[i] = payload[binary_protocol::LIGHTING_EFFECT_START_HEADER_SIZE + i];
     }
     dispatcher->dispatch(evt);
   }

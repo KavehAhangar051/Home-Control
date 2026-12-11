@@ -1,0 +1,138 @@
+// AUTO-GENERATED FILE — DO NOT EDIT MANUALLY.
+// Source: protocol/binary-protocol.schema.json
+// Generator: node scripts/generate-binary-protocol.mjs
+
+#ifndef ACHAEMENID_BINARY_PROTOCOL_GENERATED_H
+#define ACHAEMENID_BINARY_PROTOCOL_GENERATED_H
+
+#include <cstddef>
+#include <cstdint>
+
+namespace uniuno {
+namespace binary_protocol {
+
+constexpr uint16_t SCHEMA_VERSION = 1;
+
+// Binary Frame Opcodes
+constexpr uint8_t OPCODE_TOGGLE_PIN = 0x01;
+constexpr uint8_t OPCODE_ADD_SEGMENT = 0x02;
+constexpr uint8_t OPCODE_DELETE_SEGMENT = 0x03;
+constexpr uint8_t OPCODE_DASHBOARD_PRESENCE = 0x04;
+constexpr uint8_t OPCODE_UPDATE_RULE = 0x05;
+constexpr uint8_t OPCODE_AUTOMATION_TOGGLE = 0x06;
+constexpr uint8_t OPCODE_BATCH_PINS = 0x08;
+constexpr uint8_t OPCODE_SYNC_REQUEST = 0x09;
+constexpr uint8_t OPCODE_SET_ANALOG_OUTPUT = 0x0A;
+constexpr uint8_t OPCODE_UPDATE_RULE_ANALOG = 0x0B;
+constexpr uint8_t OPCODE_UPDATE_ANALOG_INPUT_CONFIG = 0x0C;
+constexpr uint8_t OPCODE_READ_ANALOG_INPUT = 0x0D;
+constexpr uint8_t OPCODE_UPDATE_ANALOG_RANGE_RULES = 0x0E;
+constexpr uint8_t OPCODE_UPSERT_AUX_NODE = 0x0F;
+constexpr uint8_t OPCODE_DELETE_AUX_NODE = 0x10;
+constexpr uint8_t OPCODE_ADD_VIRTUAL_SEGMENT = 0x11;
+constexpr uint8_t OPCODE_UPDATE_RULE_CONDITIONAL = 0x12;
+constexpr uint8_t OPCODE_UPDATE_ANALOG_RANGE_RULES_CONDITIONAL = 0x13;
+constexpr uint8_t OPCODE_UPDATE_ANALOG_RANGE_RULES_V3 = 0x14;
+constexpr uint8_t OPCODE_LIGHTING_EFFECT = 0x15;
+
+// State & Bitmask Flags
+constexpr uint8_t PIN_STATE_LOW = 0x00;
+constexpr uint8_t PIN_STATE_HIGH = 0x01;
+constexpr uint8_t AUX_NODE_DELETE_CASCADE_FLAG = 0x01;
+constexpr uint8_t LIGHTING_EFFECT_CMD_STOP = 0x00;
+constexpr uint8_t LIGHTING_EFFECT_CMD_START = 0x01;
+constexpr uint8_t RULE_CONDITION_COUNT_MASK = 0x0F;
+constexpr uint8_t RULE_CONDITION_LOGIC_AND_MASK = 0x00;
+constexpr uint8_t RULE_CONDITION_LOGIC_OR_MASK = 0x10;
+constexpr uint8_t ANALOG_RANGE_FLAG_ENABLED = 0x01;
+
+// Frame, Record, Header & Trailer Sizes (bytes)
+constexpr size_t PIN_COMMAND_BUFFER_SIZE = 7;
+constexpr size_t AUTOMATION_PIN_MIN_SIZE = 3;
+constexpr size_t PRESENCE_FRAME_SIZE = 2;
+constexpr size_t SYNC_REQUEST_FRAME_SIZE = 1;
+constexpr size_t ANALOG_COMMAND_COMPACT_SIZE = 4;
+constexpr size_t ANALOG_COMMAND_BUFFER_SIZE = 8;
+constexpr size_t ADD_SEGMENT_HEADER_SIZE = 3;
+constexpr size_t ADD_SEGMENT_MIN_FRAME_SIZE = 6;
+constexpr size_t ADD_VIRTUAL_SEGMENT_HEADER_SIZE = 5;
+constexpr size_t ADD_VIRTUAL_SEGMENT_MIN_FRAME_SIZE = 8;
+constexpr size_t DELETE_SEGMENT_MIN_FRAME_SIZE = 2;
+constexpr size_t ANALOG_SEGMENT_EXT_SIZE = 5;
+constexpr size_t ANALOG_INPUT_SEGMENT_EXT_SIZE = 9;
+constexpr size_t ANALOG_INPUT_CONFIG_BASE_SIZE = 10;
+constexpr size_t ANALOG_INPUT_CONFIG_WITH_RES_SIZE = 11;
+constexpr size_t READ_ANALOG_INPUT_BUFFER_SIZE = 2;
+constexpr size_t UPSERT_AUX_NODE_HEADER_SIZE = 10;
+constexpr size_t DELETE_AUX_NODE_MIN_SIZE = 2;
+constexpr size_t DELETE_AUX_NODE_BASE_SIZE = 3;
+constexpr size_t DELETE_AUX_NODE_WITH_MAC_SIZE = 9;
+constexpr size_t ANALOG_RANGE_HEADER_SIZE = 3;
+constexpr size_t ANALOG_RANGE_RECORD_SIZE = 12;
+constexpr size_t ANALOG_RANGE_V3_RECORD_HEADER_SIZE = 10;
+constexpr size_t ANALOG_RANGE_ACTION_SIZE = 5;
+constexpr size_t BATCH_HEADER_SIZE = 2;
+constexpr size_t BATCH_ACTION_SIZE = 6;
+constexpr size_t BATCH_COMPACT_WS_ACTION_SIZE = 2;
+constexpr size_t RULE_FRAME_MIN_SIZE = 4;
+constexpr size_t RULE_ACTION_SIZE = 11;
+constexpr size_t RULE_ANALOG_ACTION_SIZE = 13;
+constexpr size_t RULE_CONDITIONAL_ACTION_BASE_SIZE = 14;
+constexpr size_t RULE_CONDITION_SIZE = 6;
+constexpr size_t RULE_EFFECT_TRAILER_SIZE = 6;
+constexpr size_t LIGHTING_EFFECT_STOP_HEADER_SIZE = 4;
+constexpr size_t LIGHTING_EFFECT_START_HEADER_SIZE = 12;
+
+// Sentinels
+constexpr int32_t DEFAULT_TIMER_DISABLED = -1;
+constexpr int16_t RULE_TARGET_VALUE_BOOLEAN = -1;
+constexpr int RULE_TRIGGER_DOUBLE_CLICK = -1;
+constexpr uint8_t EFFECT_PEAK_CURRENT = 255;
+
+// Hardware & Protocol Bounds
+constexpr int MAX_SEGMENTS = 48;
+constexpr int LOCAL_GPIO_MIN = 0;
+constexpr int LOCAL_GPIO_MAX = 39;
+constexpr int VIRTUAL_PIN_MIN = 40;
+constexpr int VIRTUAL_PIN_MAX = 127;
+constexpr int TOTAL_PIN_SLOTS = 128;
+constexpr int MAX_AUX_NODES = 16;
+constexpr uint8_t MAX_AUX_NODE_PIN_CAPACITY = 32;
+constexpr uint8_t AUX_CHIP_MAX = 5;
+constexpr uint8_t AUX_NODE_NAME_MAX_BYTES = 31;
+constexpr int MAX_HW_MODULES = 8;
+constexpr uint8_t MAX_SHIFT_REG_CHIPS = 4;
+constexpr uint8_t MAX_BATCH_ACTIONS = 255;
+constexpr uint8_t MAX_LEGACY_RULE_ACTIONS_PER_SIDE = 4;
+constexpr uint8_t MAX_RULE_ACTIONS_PER_SIDE = 12;
+constexpr uint8_t MAX_ANALOG_RANGE_RULES = 6;
+constexpr uint8_t MAX_ANALOG_RANGE_ACTIONS_PER_EDGE = 6;
+constexpr uint8_t MAX_RULE_CONDITIONS_PER_ACTION = 4;
+constexpr uint8_t MAX_RULE_DELAY_SEC = 60;
+constexpr uint8_t MIN_PWM_RESOLUTION = 8;
+constexpr uint8_t MAX_PWM_RESOLUTION = 12;
+constexpr uint8_t DEFAULT_PWM_RESOLUTION = 8;
+constexpr uint8_t MIN_PWM_FREQUENCY = 100;
+constexpr uint16_t MAX_PWM_FREQUENCY = 40000;
+constexpr uint16_t DEFAULT_PWM_FREQUENCY = 5000;
+constexpr uint16_t MAX_ANALOG_OUTPUT_VALUE = 4095;
+constexpr uint8_t MIN_ADC_RESOLUTION = 8;
+constexpr uint8_t MAX_ADC_RESOLUTION = 12;
+constexpr uint8_t DEFAULT_ADC_RESOLUTION = 12;
+constexpr uint8_t MIN_ADC_SAMPLE_INTERVAL_MS = 50;
+constexpr uint16_t MAX_ADC_SAMPLE_INTERVAL_MS = 60000;
+constexpr uint16_t DEFAULT_ADC_SAMPLE_INTERVAL_MS = 500;
+constexpr uint8_t MIN_ADC_DELTA_THRESHOLD = 1;
+constexpr uint8_t DEFAULT_ADC_DELTA_THRESHOLD = 40;
+constexpr uint16_t MAX_ANALOG_INPUT_VALUE = 4095;
+constexpr uint8_t MAX_LIGHTING_EFFECT_PINS = 16;
+constexpr uint8_t MIN_EFFECT_INTERVAL_MS = 100;
+constexpr uint16_t MAX_EFFECT_INTERVAL_MS = 30000;
+constexpr uint16_t DEFAULT_EFFECT_INTERVAL_MS = 1000;
+constexpr uint8_t MAX_EFFECT_REPEAT_COUNT = 250;
+constexpr uint16_t MAX_EFFECT_DURATION_SEC = 3600;
+
+} // namespace binary_protocol
+} // namespace uniuno
+
+#endif // ACHAEMENID_BINARY_PROTOCOL_GENERATED_H
