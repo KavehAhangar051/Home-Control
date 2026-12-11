@@ -27,7 +27,7 @@ Each heading below is the exact `##` title in `ARCHITECTURE.md`.
 - Android launcher icon selection and legacy daily-icon compatibility — packaged alternate launcher icons, native persistence, and backward-compatible pinned shortcuts and the animated home-screen widget.
 - 5. Feature boundaries
 - 6. Device communication and security boundaries
-- [Multi-user Auth, RBAC & Home-Control-DB Sync](../DB-AUTH-RBAC-SYNC.md) (9 December 2026) — `features/auth`, `lib/authSessionBridge.ts`
+- [Multi-user Auth, RBAC & Home-Control-DB Sync](../DB-AUTH-RBAC-SYNC.md) (9 December 2026) — `features/auth` (`UsersManagementWorkspace` orchestrates focused account, permissions, and audit views), `lib/authSessionBridge.ts`
 - Cloudflare Dashboard configuration synchronization (8 December 2026)
 - 7. State, data flow, and UI behavior
 - 8. Styling and design-system conventions

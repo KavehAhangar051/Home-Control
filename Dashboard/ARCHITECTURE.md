@@ -341,6 +341,13 @@ Keep transport concerns out of presentational components where practical. Compon
 
 Informational MQTT connection and state-message logs are development-only to avoid per-message console overhead in production; warnings and errors remain visible.
 
+### Authentication — `features/auth/`
+
+Owns the authenticated dashboard session, account administration UI, and the client boundary to the existing authentication backend. `UsersManagementWorkspace.tsx` coordinates the owner-only user and audit tabs; focused create, directory, editor, permission, device-access, and audit components keep those views independently maintainable. `useUsersManagementEditor.ts` owns transient edit/reset state and continues to dispatch mutations through the existing `useAuthStore` actions. The UI is not an authorization boundary: the Worker/DB remains authoritative for role checks, immutable-owner rules, permissions, and audit records. Do not change its API, persistence, or role semantics while splitting presentation code.
+
+- Audit filter derivation lives with the audit panel, which is only mounted while the audit tab is active; keep filter state in the workspace coordinator so switching tabs does not discard selections.
+- Keep account mutations on the existing auth-store/service path. The workspace split must not create a second persistence path or duplicate security validation.
+
 - Incoming pin updates are coalesced and applied once per animation frame. Before applying an authoritative full `state_sync`, flush earlier queued pin updates so a delayed frame cannot overwrite the newer snapshot with stale values. A manual flush cancels its pending animation-frame callback before applying the batch.
 
 ### Settings — `features/settings/`
