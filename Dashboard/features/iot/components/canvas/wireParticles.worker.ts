@@ -13,7 +13,10 @@ import {
   type WireParticleBounds,
   type WireParticleCanvasMetrics,
 } from "./wireParticlesRenderer";
-import type { WireParticlesWorkerRequest, WireParticlesWorkerResponse } from "./wireParticles.protocol";
+import type {
+  WireParticlesWorkerRequest,
+  WireParticlesWorkerResponse,
+} from "./wireParticles.protocol";
 
 interface CanvasWasmExports {
   memory: WebAssembly.Memory;
@@ -260,10 +263,7 @@ function sampleChangedTracksWithRust(changedCount: number, engine: CanvasWasmExp
   }
 }
 
-function rebuildTracks(
-  geometries: Float64Array,
-  dpr: number,
-): WireParticleCanvasMetrics {
+function rebuildTracks(geometries: Float64Array, dpr: number): WireParticleCanvasMetrics {
   const trackCount = Math.floor(geometries.length / GEOMETRY_COMPONENTS);
   ensureChangedScratch(trackCount);
 

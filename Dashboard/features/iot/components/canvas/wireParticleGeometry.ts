@@ -8,8 +8,14 @@ const GEOMETRY_COMPONENTS = 8;
 
 const wireParticleTrackCache = new WeakMap<BezierWireGeometry, WireParticleTrack>();
 
-export interface WireParticleTrack { readonly points: Float32Array }
-export interface WireParticleSample { x: number; y: number; opacity: number }
+export interface WireParticleTrack {
+  readonly points: Float32Array;
+}
+export interface WireParticleSample {
+  x: number;
+  y: number;
+  opacity: number;
+}
 
 /** Pack into a caller-owned typed array without allocating during pointer frames. */
 export function packWireParticleGeometriesInto(
@@ -35,14 +41,18 @@ export function packWireParticleGeometriesInto(
 }
 
 /** Pack numeric Bezier coordinates into one transferable worker message. */
-export function packWireParticleGeometries(geometries: readonly BezierWireGeometry[]): Float64Array {
+export function packWireParticleGeometries(
+  geometries: readonly BezierWireGeometry[],
+): Float64Array {
   const packed = new Float64Array(geometries.length * GEOMETRY_COMPONENTS);
   packWireParticleGeometriesInto(geometries, packed);
   return packed;
 }
 
 /** Build particle lookup tables from packed geometry inside the worker. */
-export function buildWireParticleTracksFromPackedGeometry(packed: Float64Array): WireParticleTrack[] {
+export function buildWireParticleTracksFromPackedGeometry(
+  packed: Float64Array,
+): WireParticleTrack[] {
   const trackCount = Math.floor(packed.length / GEOMETRY_COMPONENTS);
   const tracks: WireParticleTrack[] = [];
   for (let index = 0; index < trackCount; index++) {

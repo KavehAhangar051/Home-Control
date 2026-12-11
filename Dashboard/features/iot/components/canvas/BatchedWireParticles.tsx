@@ -9,7 +9,10 @@ import {
   WIRE_PARTICLE_PHASE_OFFSETS,
   type WireParticleTrack,
 } from "./wireParticleGeometry";
-import type { WireParticlesWorkerRequest, WireParticlesWorkerResponse } from "./wireParticles.protocol";
+import type {
+  WireParticlesWorkerRequest,
+  WireParticlesWorkerResponse,
+} from "./wireParticles.protocol";
 import {
   drawWireParticlePhase,
   getWireParticleCanvasMetrics,
@@ -17,7 +20,9 @@ import {
   type WireParticleCanvasMetrics,
 } from "./wireParticlesRenderer";
 
-interface BatchedWireParticlesProps { geometries: readonly BezierWireGeometry[] }
+interface BatchedWireParticlesProps {
+  geometries: readonly BezierWireGeometry[];
+}
 
 function isDashboardHidden(): boolean {
   const state = document.documentElement.dataset.pageHidden;
@@ -42,7 +47,7 @@ function resolveCanvasWasmUrl(): string {
   const script = document.querySelector<HTMLScriptElement>('script[src*="/_next/"]');
   const scriptPath = script?.getAttribute("src");
   const marker = scriptPath?.indexOf("/_next/") ?? -1;
-  const basePath = marker > 0 ? scriptPath?.slice(0, marker) ?? "" : "";
+  const basePath = marker > 0 ? (scriptPath?.slice(0, marker) ?? "") : "";
   return new URL(`${basePath}/wasm/canvas_engine.wasm`, window.location.origin).href;
 }
 
@@ -54,7 +59,10 @@ function createCanvasElement(): HTMLCanvasElement {
   return canvas;
 }
 
-function applyCanvasCssGeometry(canvas: HTMLCanvasElement, metrics: WireParticleCanvasMetrics): void {
+function applyCanvasCssGeometry(
+  canvas: HTMLCanvasElement,
+  metrics: WireParticleCanvasMetrics,
+): void {
   const transform = `translate3d(${metrics.left}px, ${metrics.top}px, 0)`;
   const width = `${metrics.width}px`;
   const height = `${metrics.height}px`;
@@ -64,7 +72,10 @@ function applyCanvasCssGeometry(canvas: HTMLCanvasElement, metrics: WireParticle
   if (canvas.style.height !== height) canvas.style.height = height;
 }
 
-function configureMainThreadCanvas(canvas: HTMLCanvasElement, metrics: WireParticleCanvasMetrics): void {
+function configureMainThreadCanvas(
+  canvas: HTMLCanvasElement,
+  metrics: WireParticleCanvasMetrics,
+): void {
   const width = Math.max(1, Math.ceil(metrics.width * metrics.dpr));
   const height = Math.max(1, Math.ceil(metrics.height * metrics.dpr));
   if (canvas.width !== width) canvas.width = width;
@@ -150,7 +161,13 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
         context.clearRect(0, 0, metrics.width, metrics.height);
         const baseProgress = (timestamp - timeOrigin) / WIRE_PARTICLE_DURATION_MS;
         for (const phase of WIRE_PARTICLE_PHASE_OFFSETS) {
-          drawWireParticlePhase(context, currentTracks, baseProgress + phase, metrics, accentColorRef.current);
+          drawWireParticlePhase(
+            context,
+            currentTracks,
+            baseProgress + phase,
+            metrics,
+            accentColorRef.current,
+          );
         }
         context.globalAlpha = 1;
         frameId = requestAnimationFrame(render);
@@ -201,12 +218,15 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
         globalThis.Worker === undefined ||
         !("transferControlToOffscreen" in initialCanvas) ||
         !(initialCanvas.transferControlToOffscreen instanceof Function)
-      ) return false;
+      )
+        return false;
 
       try {
         const offscreen = initialCanvas.transferControlToOffscreen();
         offscreenOwnedRef.current = true;
-        const worker = new Worker(new URL("./wireParticles.worker.ts", import.meta.url), { type: "module" });
+        const worker = new Worker(new URL("./wireParticles.worker.ts", import.meta.url), {
+          type: "module",
+        });
         activeWorker = worker;
         workerRef.current = worker;
 

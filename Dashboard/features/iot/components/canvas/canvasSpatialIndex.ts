@@ -50,7 +50,7 @@ export function createCanvasSpatialIndex(
       }
 
       for (let cellY = minCellY; cellY <= maxCellY; cellY++) {
-        let bucket = rows.get(cellY);
+        let bucket: number[] | undefined = rows.get(cellY);
 
         if (!bucket) {
           bucket = [];

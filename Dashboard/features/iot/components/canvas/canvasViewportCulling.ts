@@ -35,7 +35,9 @@ function containsCanvasNode(node: Node): boolean {
 
   const element = node as Element;
 
-  return element.matches(CANVAS_NODE_SELECTOR) || element.querySelector(CANVAS_NODE_SELECTOR) !== null;
+  return (
+    element.matches(CANVAS_NODE_SELECTOR) || element.querySelector(CANVAS_NODE_SELECTOR) !== null
+  );
 }
 
 function createCanvasViewportCuller(
