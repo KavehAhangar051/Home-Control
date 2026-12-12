@@ -394,14 +394,14 @@ function MobileDockNav() {
                   aria-pressed={isActive}
                   onClick={() => handleSelectDisplayMode(option.id)}
                   className={cn(
-                    "flex min-h-11 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                    "flex min-h-11 min-w-0 cursor-pointer touch-manipulation items-center justify-center gap-1 min-[360px]:gap-1.5 rounded-lg px-1.5 min-[360px]:px-2 text-[11px] min-[360px]:text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                     isActive
                       ? "bg-accent3 text-accent3-foreground shadow-2xs"
                       : "text-text-secondary hover:text-text-primary",
                   )}
                 >
                   <Icon className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                  <span className="whitespace-nowrap">{option.label}</span>
+                  <span className="min-w-0 truncate">{option.label}</span>
                 </button>
               );
             })}
@@ -453,14 +453,18 @@ function MobileDockNav() {
           <button
             type="button"
             onClick={handleOpenAnalytics}
-            className="flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3 text-right text-xs font-semibold text-text-secondary transition-[background-color,color,transform] duration-120 hover:bg-sidebar-hover hover:text-text-primary active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+            className="flex min-h-11 w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3 text-right text-xs font-semibold text-text-secondary transition-[background-color,color,transform] duration-120 hover:bg-sidebar-hover hover:text-text-primary active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
           >
-            <span className="flex items-center gap-2">
-              <Activity className="size-4 text-accent3" strokeWidth={1.75} aria-hidden="true" />
-              تحلیل سنسورها
+            <span className="flex min-w-0 items-center gap-2">
+              <Activity
+                className="size-4 shrink-0 text-accent3"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span className="min-w-0 break-words">تحلیل سنسورها</span>
             </span>
             <ChevronLeft
-              className="size-3.5 text-text-muted"
+              className="size-3.5 shrink-0 text-text-muted"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -471,14 +475,18 @@ function MobileDockNav() {
           <button
             type="button"
             onClick={handleOpenUsers}
-            className="flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-xl border border-accent3/35 bg-accent3-transparent px-3 text-right text-xs font-semibold text-text-primary transition-[background-color,color,transform] duration-120 hover:bg-accent3/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+            className="flex min-h-11 w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-xl border border-accent3/35 bg-accent3-transparent px-3 text-right text-xs font-semibold text-text-primary transition-[background-color,color,transform] duration-120 hover:bg-accent3/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
           >
-            <span className="flex items-center gap-2">
-              <ShieldCheck className="size-4 text-accent3" strokeWidth={1.75} aria-hidden="true" />
-              مدیریت کاربران و دسترسی‌ها
+            <span className="flex min-w-0 items-center gap-2">
+              <ShieldCheck
+                className="size-4 shrink-0 text-accent3"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <span className="min-w-0 break-words">مدیریت کاربران و دسترسی‌ها</span>
             </span>
             <ChevronLeft
-              className="size-3.5 text-text-muted"
+              className="size-3.5 shrink-0 text-text-muted"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -553,7 +561,10 @@ function MobileDockNav() {
 
   const settingsPanelContent = useMemo(
     () => (
-      <div className="grid w-full min-w-0 grid-cols-2 gap-1 p-0.5" dir="rtl">
+      <div
+        className="custom-scrollbar grid max-h-[min(45dvh,19rem)] w-full min-w-0 grid-cols-1 gap-1 overflow-y-auto overscroll-y-contain p-0.5 min-[360px]:grid-cols-2"
+        dir="rtl"
+      >
         {visibleSettingsTabs.map((tab) => {
           const isActive = activeWorkspaceView === "settings" && activeSettingsTab === tab.id;
           const TabIcon = tab.icon;
@@ -565,7 +576,7 @@ function MobileDockNav() {
               onClick={() => handleSelectSettingsTab(tab.id)}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-right text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                "flex min-h-11 w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-right text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                 isActive
                   ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                   : "text-text-secondary hover:bg-sidebar-hover/70 hover:text-text-primary",
@@ -577,7 +588,7 @@ function MobileDockNav() {
                   strokeWidth={1.75}
                   className={cn("size-3.5 shrink-0", isActive ? "text-accent3" : "text-text-muted")}
                 />
-                <span className="truncate">{tab.compactTitle}</span>
+                <span className="min-w-0 break-words min-[360px]:truncate">{tab.compactTitle}</span>
               </span>
               {isActive && (
                 <Check
@@ -692,7 +703,7 @@ function MobileDockNav() {
           touchAction="none"
           aria-label={isListening ? "در حال شنیدن فرمان صوتی" : "فرمان صوتی (نگه دارید)"}
           className={cn(
-            "!size-11 rounded-[18px]",
+            "!h-10 !w-9 min-[360px]:!size-11 rounded-[16px] min-[360px]:rounded-[18px]",
             reduceMotion ? "transition-none" : "transition-colors duration-150",
             isListening
               ? "bg-accent3 text-accent3-foreground hover:text-accent3-foreground"
@@ -730,7 +741,7 @@ function MobileDockNav() {
         y: reduceMotion ? 0 : isDragging ? 16 : 0,
       }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
-      className="pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center px-3 pb-[env(safe-area-inset-bottom)] [contain:layout_style] md:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center px-2 min-[360px]:px-3 pb-[env(safe-area-inset-bottom)] [contain:layout_style] md:hidden"
     >
       <div className={isDragging ? "pointer-events-none" : "pointer-events-auto"}>
         <ExpandableTabs

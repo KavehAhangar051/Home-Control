@@ -222,22 +222,22 @@ export function ExpandableTabs({
               backfaceVisibility: "hidden",
               contain: "layout style",
               width: barWidth ?? undefined,
-              minWidth: barWidth ?? undefined,
+              minWidth: barWidth ? `min(${barWidth}px, calc(100vw - 1rem))` : undefined,
             }}
             className={cn(
-              "box-border max-w-[calc(100vw-1.5rem)] rounded-[22px] border border-border-color bg-card-bg-solid px-2.5 pt-2 pb-2.5 shadow-2xl touch-pan-x md:bg-card-bg-solid/95 md:backdrop-blur-xl",
+              "box-border max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] rounded-[22px] border border-border-color bg-card-bg-solid px-2 min-[360px]:px-2.5 pt-2 pb-2.5 shadow-2xl touch-pan-x md:bg-card-bg-solid/95 md:backdrop-blur-xl",
               classNames?.panel,
             )}
           >
             <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
-              <h2 id={`${panelId}-panel-heading`} className="heading-panel min-w-0">
+              <h2 id={`${panelId}-panel-heading`} className="heading-panel min-w-0 truncate">
                 {active.label}
               </h2>
               <div
                 aria-hidden="true"
-                className="h-1 w-8 cursor-grab rounded-full bg-border-color/85 active:cursor-grabbing"
+                className="h-1 w-8 shrink-0 cursor-grab rounded-full bg-border-color/85 active:cursor-grabbing"
               />
-              <span className="w-8" aria-hidden="true" />
+              <span className="w-8 shrink-0" aria-hidden="true" />
             </div>
             {active.content}
           </m.section>
@@ -248,11 +248,11 @@ export function ExpandableTabs({
       <div
         ref={barRef}
         className={cn(
-          "relative isolate flex h-14 max-w-[calc(100vw-1.5rem)] items-center justify-between gap-1 rounded-[26px] border border-border-color bg-card-bg-solid px-1.5 py-1.5 shadow-2xl md:bg-card-bg-solid/95 md:backdrop-blur-xl",
+          "relative isolate flex h-13 min-[360px]:h-14 max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] items-center justify-between gap-0.5 min-[360px]:gap-1 rounded-[24px] min-[360px]:rounded-[26px] border border-border-color bg-card-bg-solid px-1 min-[360px]:px-1.5 py-1.5 shadow-2xl md:bg-card-bg-solid/95 md:backdrop-blur-xl",
           classNames?.bar,
         )}
       >
-        <div className="flex min-w-0 flex-1 items-center justify-between gap-0.5">
+        <div className="flex min-w-0 flex-1 items-center justify-between gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {items.map((item) => {
             const isOpenTab = item.id === visualOpenId;
             const isCurrentRoute = !visualOpenId && item.id === activeNavId;
@@ -283,7 +283,7 @@ export function ExpandableTabs({
                 onPointerDown={() => onTabPointerDown?.(item.id)}
                 onFocus={() => onTabFocus?.(item.id)}
                 className={cn(
-                  "relative isolate flex size-11 shrink-0 touch-manipulation items-center justify-center rounded-[18px] text-xs font-medium outline-none select-none transition-[transform,color] duration-100 ease-out active:scale-[0.92]",
+                  "relative isolate flex h-10 w-9 min-[360px]:size-11 shrink-0 touch-manipulation items-center justify-center rounded-[16px] min-[360px]:rounded-[18px] text-xs font-medium outline-none select-none transition-[transform,color] duration-100 ease-out active:scale-[0.92]",
                   "focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-1 focus-visible:ring-offset-card-bg-solid",
                   item.disabled
                     ? "cursor-not-allowed opacity-35 text-text-muted active:scale-100"
@@ -300,7 +300,7 @@ export function ExpandableTabs({
                     transition={reduce ? { duration: 0 } : SPRING_LAYOUT}
                     style={{ backfaceVisibility: "hidden" }}
                     className={cn(
-                      "absolute inset-0 -z-10 rounded-[18px] border border-sidebar-border/80 bg-sidebar-hover dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
+                      "absolute inset-0 -z-10 rounded-[16px] min-[360px]:rounded-[18px] border border-sidebar-border/80 bg-sidebar-hover dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
                       classNames?.pill,
                     )}
                   />

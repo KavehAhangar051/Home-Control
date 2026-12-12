@@ -570,6 +570,26 @@
       "rlig" 1;
   }
 
+  /* On ultra-narrow viewports (<360px), dial optical-size boost slightly back for wider
+     alternative Persian families and allow safe word breaking inside cards and toggles. */
+  @media (max-width: 359px) {
+    html[data-font="kalameh"],
+    html[data-font="pinar"],
+    html[data-font="shabnam"],
+    html[data-font="vazir"] {
+      font-size-adjust: 0.49;
+    }
+
+    .switch-toggle,
+    [data-slot="card"],
+    h1,
+    h2,
+    h3,
+    h4 {
+      overflow-wrap: break-word;
+    }
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -690,11 +710,11 @@
 }
 
 @utility bezel-shell {
-  @apply rounded-[1.25rem] border border-border-color/80 bg-bg-main/85 p-1.5 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.05)];
+  @apply rounded-[1.25rem] border border-border-color/80 bg-bg-main/85 p-1.5 max-[374px]:rounded-2xl max-[374px]:p-1 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.05)];
 }
 
 @utility bezel-core {
-  @apply rounded-[calc(1.25rem-1px-0.375rem)] border border-border-color bg-card-bg-solid text-text-primary dark:shadow-[inset_0_1px_1px_0_oklch(1_0_0/0.08)];
+  @apply rounded-[calc(1.25rem-1px-0.375rem)] max-[374px]:rounded-[calc(1rem-1px-0.25rem)] border border-border-color bg-card-bg-solid text-text-primary dark:shadow-[inset_0_1px_1px_0_oklch(1_0_0/0.08)];
 }
 
 @utility touch-target {
@@ -736,27 +756,27 @@
  * pick a role so the step between neighbouring levels stays ~1.25–1.4×.
  */
 @utility heading-page {
-  @apply text-2xl font-bold leading-[1.25] tracking-tight text-balance text-text-primary sm:text-[1.75rem] lg:text-[2rem];
+  @apply text-[clamp(1.25rem,0.75rem_+_2.6vw,2rem)] font-bold leading-[1.25] tracking-tight text-balance text-text-primary;
 }
 
 @utility heading-hero {
-  @apply text-[1.3125rem] font-bold leading-[1.25] tracking-tight text-balance text-text-primary sm:text-2xl;
+  @apply text-[clamp(1.125rem,0.82rem_+_1.4vw,1.5rem)] font-bold leading-[1.25] tracking-tight text-balance text-text-primary;
 }
 
 @utility heading-panel {
-  @apply text-lg font-semibold leading-[1.3] text-text-primary sm:text-xl;
+  @apply text-[clamp(0.95rem,0.75rem_+_0.9vw,1.25rem)] font-semibold leading-[1.3] text-text-primary;
 }
 
 @utility heading-item {
-  @apply text-[0.9375rem] font-semibold leading-[1.35] text-text-primary sm:text-base;
+  @apply text-[clamp(0.875rem,0.8rem_+_0.35vw,1rem)] font-semibold leading-[1.35] text-text-primary;
 }
 
 @utility heading-group {
-  @apply text-sm font-semibold leading-[1.35] text-text-primary sm:text-[0.9375rem];
+  @apply text-[clamp(0.8125rem,0.76rem_+_0.25vw,0.9375rem)] font-semibold leading-[1.35] text-text-primary;
 }
 
 @utility heading-subgroup {
-  @apply text-[13px] font-semibold leading-[1.3] text-text-secondary sm:text-[13.5px];
+  @apply text-[clamp(0.78125rem,0.75rem_+_0.15vw,0.84375rem)] font-semibold leading-[1.3] text-text-secondary;
 }
 
 @utility heading-eyebrow {
@@ -765,6 +785,10 @@
 
 @utility workspace-gutter {
   --workspace-inset: 1rem;
+
+  @media (max-width: 374px) {
+    --workspace-inset: 0.5rem;
+  }
 
   @variant sm {
     --workspace-inset: var(--page-inset);

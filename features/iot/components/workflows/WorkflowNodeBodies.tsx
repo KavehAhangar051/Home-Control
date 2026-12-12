@@ -145,7 +145,7 @@ export function SegmentNodeBody({
           سنسور ورودی · سطح سیگنال: {isPinOn ? "فعال (۱)" : "غیرفعال (۰)"}
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
           <span className="shrink-0 text-[10px] text-text-muted">فرمان ورودی:</span>
           <Select
             size="xs"
@@ -311,7 +311,7 @@ export function GroupNodeBody({
           </Select>
         )}
 
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-1 gap-1.5 min-[340px]:grid-cols-2">
           <Select
             size="xs"
             aria-label="شرط خروجی گروه"
@@ -423,8 +423,8 @@ export function TimerNodeBody({ node, timerCountdown, onUpdateNode }: TimerNodeB
   const mode = node.timerMode ?? "delay";
 
   return (
-    <div className="flex flex-1 flex-col justify-between gap-2">
-      <div className="flex items-center justify-between gap-2">
+    <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
         <span className="text-[10px] text-text-muted">زمان تاخیر (ثانیه):</span>
         <input
           type="number"
@@ -437,17 +437,17 @@ export function TimerNodeBody({ node, timerCountdown, onUpdateNode }: TimerNodeB
           }}
           dir="ltr"
           aria-label="مدت زمان تایمر به ثانیه"
-          className="h-7 w-20 rounded-lg border border-border-color bg-bg-main px-2 text-center font-mono text-xs font-bold tabular-nums text-text-primary outline-none focus:border-accent3"
+          className="h-7 w-20 max-w-full rounded-lg border border-border-color bg-bg-main px-2 text-center font-mono text-xs font-bold tabular-nums text-text-primary outline-none focus:border-accent3"
         />
       </div>
 
-      <div className="grid grid-cols-4 gap-1" dir="ltr">
+      <div className="grid grid-cols-2 gap-1 min-[320px]:grid-cols-4" dir="ltr">
         {[5, 10, 30, 60].map((preset) => (
           <button
             key={preset}
             type="button"
             onClick={() => onUpdateNode(node.id, { timerSeconds: preset })}
-            className={`h-6 cursor-pointer rounded-md border text-[10px] font-bold tabular-nums transition-colors ${
+            className={`h-6 min-w-0 cursor-pointer rounded-md border text-[10px] font-bold tabular-nums transition-colors ${
               seconds === preset
                 ? "border-accent3 bg-accent3-transparent text-accent3"
                 : "border-border-color bg-bg-main text-text-muted hover:text-text-primary"
@@ -510,8 +510,8 @@ export function ScheduleNodeBody({ node, onUpdateNode }: ScheduleNodeBodyProps) 
   };
 
   return (
-    <div className="flex flex-1 flex-col justify-between gap-2">
-      <div className="flex items-center justify-between gap-2">
+    <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
         <span className="text-[10px] text-text-muted">ساعت تولید پالس:</span>
         <TimeInput
           size="xs"
@@ -519,11 +519,11 @@ export function ScheduleNodeBody({ node, onUpdateNode }: ScheduleNodeBodyProps) 
           onChange={(nextTime) => onUpdateNode(node.id, { scheduleTime: nextTime })}
           onPointerDown={(e) => e.stopPropagation()}
           aria-label="ساعت اجرای زمان‌بندی"
-          wrapperClassName="w-28"
+          wrapperClassName="w-full max-w-full min-[340px]:w-28"
         />
       </div>
 
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid min-w-0 grid-cols-7 gap-0.5 min-[340px]:gap-1">
         {WEEKDAYS_PERSIAN.map((item) => {
           const isOn = days.includes(item.day);
 
@@ -533,7 +533,7 @@ export function ScheduleNodeBody({ node, onUpdateNode }: ScheduleNodeBodyProps) 
               type="button"
               aria-pressed={isOn}
               onClick={() => toggleDay(item.day)}
-              className={`h-6 cursor-pointer rounded-md border text-[10px] font-bold transition-colors ${
+              className={`h-6 min-w-0 cursor-pointer rounded-md border px-0 text-[10px] font-bold transition-colors ${
                 isOn
                   ? "border-accent3 bg-accent3 text-accent3-foreground"
                   : "border-border-color bg-bg-main text-text-muted"

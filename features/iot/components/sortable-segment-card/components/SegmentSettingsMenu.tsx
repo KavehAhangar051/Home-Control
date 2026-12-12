@@ -129,7 +129,7 @@ export default function SegmentSettingsMenu({
       key="segment-settings-menu"
       ref={menuRef}
       dir="rtl"
-      className={`fixed z-[180] ${menuPosition?.placement === "top" ? "origin-bottom-left" : "origin-top-left"}`}
+      className={`fixed z-[180] max-w-[calc(100vw-1rem)] ${menuPosition?.placement === "top" ? "origin-bottom-left" : "origin-top-left"}`}
       style={{
         top: menuPosition ? `${menuPosition.top}px` : "-9999px",
         left: menuPosition ? `${menuPosition.left}px` : "-9999px",
@@ -151,8 +151,10 @@ export default function SegmentSettingsMenu({
             inert={gate.inert}
             style={gate.style}
             className={`relative ${
-              isAnalogInput ? "w-[280px] sm:w-[304px]" : "w-[256px] sm:w-[280px]"
-            } max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain bg-card-bg-solid border border-border-color rounded-2xl shadow-xl p-3.5 flex flex-col gap-3 cursor-default text-right [scrollbar-gutter:stable]`}
+              isAnalogInput
+                ? "w-[min(280px,calc(100vw-1rem))] sm:w-[304px]"
+                : "w-[min(256px,calc(100vw-1rem))] sm:w-[280px]"
+            } max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain bg-card-bg-solid border border-border-color rounded-2xl shadow-xl p-3.5 flex flex-col gap-3 cursor-default text-right [scrollbar-gutter:stable]`}
           >
             {/* Segment Identity & Pin Metadata */}
             <div className="flex items-center justify-between gap-2 border-b border-border-color pb-2.5">
@@ -265,7 +267,7 @@ export default function SegmentSettingsMenu({
                   <Sparkles className="size-3.5 text-accent3" aria-hidden="true" />
                   <span>رقص نور و فلاشر</span>
                 </span>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-1 gap-1.5 min-[320px]:grid-cols-2">
                   <Button
                     variant={isFlashingHere ? "destructive" : "accent"}
                     size="sm"
