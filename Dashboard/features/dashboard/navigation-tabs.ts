@@ -1,27 +1,17 @@
+import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
+import { Activity, Edit2, Radio, Wifi01Icon } from "@/components/ui/hugeicons-groups/controls";
+import { Download, Smartphone, Volume2 } from "@/components/ui/hugeicons-groups/media";
+import { Cpu, Layers, Lightbulb, Settings2 } from "@/components/ui/hugeicons-groups/navigation";
 import {
-  CalendarPlus,
-  Cpu,
-  Download,
-  Gauge,
-  GitBranch,
-  Layers,
-  LayoutGrid,
-  LayoutList,
-  ListChecks,
-  type LucideIcon,
-  Lightbulb as LucideLightbulb,
+  CheckCircle,
+  Menu,
   Mic,
-  PackagePlus,
-  Paintbrush,
-  Palette,
-  Radio,
-  Smartphone,
-  Sparkles,
-  Volume2,
-  Wifi,
-  Workflow,
+  Plus,
+  Sliders,
+  Sun,
   Zap,
-} from "lucide-react";
+} from "@/components/ui/hugeicons-groups/shell";
+import { Workflow } from "@/components/ui/hugeicons-groups/welcome";
 
 export type ModulesTabId = "add" | "hw-modules" | "devices" | "list" | "customize";
 
@@ -29,15 +19,15 @@ export interface ModulesTabMeta {
   id: ModulesTabId;
   title: string;
   compactTitle: string;
-  icon: LucideIcon;
+  icon: HugeIconComponent;
 }
 
 export const MODULES_TABS: readonly ModulesTabMeta[] = [
-  { id: "add", title: "افزودن قطعه جدید", compactTitle: "افزودن قطعه", icon: PackagePlus },
-  { id: "hw-modules", title: "ماژول‌های آماده", compactTitle: "ماژول‌ها", icon: Cpu },
+  { id: "add", title: "افزودن قطعه جدید", compactTitle: "افزودن قطعه", icon: Plus },
+  { id: "hw-modules", title: "قطعات آماده", compactTitle: "قطعات آماده", icon: Cpu },
   { id: "devices", title: "تجهیزات ترکیبی", compactTitle: "تجهیزات ترکیبی", icon: Layers },
-  { id: "list", title: "مدیریت و لیست قطعات", compactTitle: "لیست قطعات", icon: LayoutList },
-  { id: "customize", title: "شخصی‌سازی قطعات", compactTitle: "شخصی‌سازی", icon: Paintbrush },
+  { id: "list", title: "مدیریت و لیست قطعات", compactTitle: "لیست قطعات", icon: Menu },
+  { id: "customize", title: "شخصی‌سازی قطعات", compactTitle: "شخصی‌سازی", icon: Edit2 },
 ] as const;
 
 export type LightingTabId = "flasher" | "devices";
@@ -46,16 +36,16 @@ export interface LightingTabMeta {
   id: LightingTabId;
   title: string;
   compactTitle: string;
-  icon: LucideIcon;
+  icon: HugeIconComponent;
 }
 
 export const LIGHTING_TABS: readonly LightingTabMeta[] = [
-  { id: "flasher", title: "رقص نور و افکت‌ها", compactTitle: "رقص نور", icon: Sparkles },
+  { id: "flasher", title: "رقص نور و افکت‌ها", compactTitle: "رقص نور", icon: Sun },
   {
     id: "devices",
     title: "کنترل تجهیزات روشنایی",
     compactTitle: "کنترل روشنایی",
-    icon: LucideLightbulb,
+    icon: Lightbulb,
   },
 ] as const;
 
@@ -65,7 +55,7 @@ export interface AutomationsTabMeta {
   id: AutomationsTabId;
   title: string;
   compactTitle: string;
-  icon: LucideIcon;
+  icon: HugeIconComponent;
 }
 
 export const AUTOMATIONS_TABS: readonly AutomationsTabMeta[] = [
@@ -73,13 +63,13 @@ export const AUTOMATIONS_TABS: readonly AutomationsTabMeta[] = [
     id: "create",
     title: "افزودن اتوماسیون جدید",
     compactTitle: "اتوماسیون جدید",
-    icon: CalendarPlus,
+    icon: Plus,
   },
   {
     id: "manage",
     title: "مدیریت اتوماسیون‌ها",
     compactTitle: "مدیریت اتوماسیون‌ها",
-    icon: ListChecks,
+    icon: CheckCircle,
   },
   { id: "workflows", title: "گردش‌های کاری", compactTitle: "گردش‌های کاری", icon: Workflow },
 ] as const;
@@ -101,27 +91,27 @@ export interface SettingsTabMeta {
   id: SettingsTabId;
   title: string;
   compactTitle: string;
-  icon: LucideIcon;
+  icon: HugeIconComponent;
 }
 
 /**
  * Authoritative registry of settings tabs and their display labels.
  */
 export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
-  { id: "layout", title: "چیدمان و عنوان", compactTitle: "چیدمان", icon: LayoutGrid },
+  { id: "layout", title: "چیدمان و عنوان", compactTitle: "چیدمان", icon: Settings2 },
   {
     id: "colors",
     title: "شخصی‌سازی ظاهر داشبورد",
     compactTitle: "شخصی‌سازی داشبورد",
-    icon: Palette,
+    icon: Sun,
   },
   { id: "mqtt", title: "ارتباط MQTT", compactTitle: "ارتباط MQTT", icon: Radio },
-  { id: "wifi", title: "شبکه‌های وای‌فای", compactTitle: "وای‌فای", icon: Wifi },
+  { id: "wifi", title: "شبکه‌های وای‌فای", compactTitle: "وای‌فای", icon: Wifi01Icon },
   { id: "audio", title: "صدا و موسیقی", compactTitle: "صدا", icon: Volume2 },
-  { id: "conditions", title: "شرط‌ها و ورودی‌ها", compactTitle: "شرط‌ها", icon: GitBranch },
+  { id: "conditions", title: "شرط‌ها و ورودی‌ها", compactTitle: "شرط‌ها", icon: Sliders },
   { id: "voice", title: "دستورات صوتی", compactTitle: "دستورات صوتی", icon: Mic },
   { id: "macros", title: "دکمه‌های سفارشی", compactTitle: "دکمه‌های سفارشی", icon: Zap },
-  { id: "stability", title: "پایداری و بهینه‌سازی", compactTitle: "پایداری", icon: Gauge },
+  { id: "stability", title: "پایداری و بهینه‌سازی", compactTitle: "پایداری", icon: Activity },
   { id: "updates", title: "به‌روزرسانی و دریافت", compactTitle: "به‌روزرسانی", icon: Download },
   {
     id: "android",

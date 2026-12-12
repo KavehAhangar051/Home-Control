@@ -7,10 +7,9 @@
  */
 
 import { m } from "motion/react";
-import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 import {
-  createContext,
   type CSSProperties,
+  createContext,
   type PointerEvent,
   type ReactNode,
   useContext,
@@ -18,6 +17,7 @@ import {
 } from "react";
 import { SPRING_LAYOUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 
 type DockContextValue = {
   size: number;
@@ -78,7 +78,8 @@ export function DockItem({
   if (touchAction) sharedStyle.touchAction = touchAction;
 
   const sharedClass = cn(
-    "relative isolate flex shrink-0 items-center justify-center rounded-[18px] text-text-secondary transition-colors duration-150",
+    "relative isolate flex shrink-0 items-center justify-center rounded-[18px] text-text-secondary",
+    reduce ? "transition-none" : "transition-colors duration-150",
     active ? "text-text-primary" : "hover:text-text-primary",
     className,
   );
@@ -98,9 +99,9 @@ export function DockItem({
         aria-pressed={active}
         style={sharedStyle}
         className={cn(
-          sharedClass,
           "cursor-pointer select-none border-0 bg-transparent p-0 outline-none",
           "focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main",
+          sharedClass,
         )}
       >
         {pill}

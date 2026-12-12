@@ -1,10 +1,10 @@
 "use client";
 
+import type { IconProps } from "@animate-ui/react/icons";
+import type { ComponentType } from "react";
 import { Add01 } from "@/components/animate-ui/icons/hugeicons/add-01";
 import { ArrowDown01 } from "@/components/animate-ui/icons/hugeicons/arrow-down-01";
 import { ArrowLeft01 } from "@/components/animate-ui/icons/hugeicons/arrow-left-01";
-import type { IconProps } from "@animate-ui/react/icons";
-import type { ComponentType } from "react";
 import { Cancel01 } from "@/components/animate-ui/icons/hugeicons/cancel-01";
 import { CheckmarkCircle02 } from "@/components/animate-ui/icons/hugeicons/checkmark-circle-02";
 import { CircleX } from "@/components/animate-ui/icons/hugeicons/circle-x";
@@ -13,6 +13,7 @@ import { CloudUpload as CloudUploadIcon } from "@/components/animate-ui/icons/hu
 import { Delete02 } from "@/components/animate-ui/icons/hugeicons/delete-02";
 import { Flash } from "@/components/animate-ui/icons/hugeicons/flash";
 import { LockKeyhole } from "@/components/animate-ui/icons/hugeicons/lock-keyhole";
+import { Menu01 } from "@/components/animate-ui/icons/hugeicons/menu-01";
 import { Mic as MicIcon } from "@/components/animate-ui/icons/hugeicons/mic";
 import { Moon02 } from "@/components/animate-ui/icons/hugeicons/moon-02";
 import { MoreVertical } from "@/components/animate-ui/icons/hugeicons/more-vertical";
@@ -52,6 +53,7 @@ export const GripVertical = /*#__PURE__*/ createHugeIcon(MoreVertical, "GripVert
 export const Sliders = /*#__PURE__*/ createHugeIcon(SlidersHorizontal, "Sliders");
 export const Play = /*#__PURE__*/ createHugeIcon(PlayIcon, "Play");
 export const RefreshCw = /*#__PURE__*/ createHugeIcon(RefreshIcon, "RefreshCw");
+export const Menu = /*#__PURE__*/ createHugeIcon(Menu01, "Menu");
 
 export const Mic = /*#__PURE__*/ createHugeIcon(MicIcon, "Mic");
 export const WifiOff = /*#__PURE__*/ createHugeIcon(WifiOff01, "WifiOff");

@@ -4,7 +4,7 @@ import { Folder, Layers } from "lucide-react";
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
-import { useDashboardReadiness } from "@/features/dashboard/context/DashboardContext";
+import { useDashboardReadiness } from "@/features/dashboard";
 import { useBridgeAuthUser, useIoTStore } from "@/features/iot";
 import { filterVisibleBridgeGroups } from "@/lib/authSessionBridge";
 import SkeletonLoader from "./SkeletonLoader";
@@ -18,6 +18,7 @@ export default function GroupFilterSelector({
 }: GroupFilterSelectorProps) {
   const isFullyReady = useDashboardReadiness();
   const bridgeUser = useBridgeAuthUser();
+
   const { segments, compositeDevices } = useIoTStore(
     useShallow((s) => ({
       segments: s.segments,
@@ -64,8 +65,8 @@ export default function GroupFilterSelector({
       sound
       className={
         isCompact
-          ? "pointer-events-auto max-w-[min(34rem,calc(100vw-28rem))]"
-          : "pointer-events-auto mb-2 max-w-full"
+          ? "pointer-events-auto max-w-[min(34rem,100%)] min-w-0"
+          : "pointer-events-auto max-w-full min-w-0"
       }
     >
       <TabsList
@@ -77,8 +78,8 @@ export default function GroupFilterSelector({
           icon={<Layers className="size-3 shrink-0" aria-hidden="true" />}
           className={
             isCompact
-              ? "min-h-7 px-2.5 py-1 text-xs font-semibold"
-              : "min-h-9 px-3.5 py-1.5 text-xs font-semibold"
+              ? "min-h-8 px-2.5 py-1 text-xs font-semibold"
+              : "min-h-11 px-3.5 py-1.5 text-xs font-semibold"
           }
         >
           همه گروه‌ها
@@ -94,8 +95,8 @@ export default function GroupFilterSelector({
               icon={<Folder className="size-3 shrink-0" aria-hidden="true" />}
               className={
                 isCompact
-                  ? "min-h-7 max-w-36 px-2.5 py-1 text-xs font-semibold"
-                  : "min-h-9 max-w-44 px-3.5 py-1.5 text-xs font-semibold"
+                  ? "min-h-8 max-w-36 px-2.5 py-1 text-xs font-semibold"
+                  : "min-h-11 max-w-44 px-3.5 py-1.5 text-xs font-semibold"
               }
             >
               <span className="truncate">{label}</span>

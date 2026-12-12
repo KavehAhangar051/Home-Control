@@ -1,6 +1,5 @@
 "use client";
 
-import type { LucideIcon } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import React, {
   Activity,
@@ -18,6 +17,7 @@ import { TextReveal } from "@/components/motion/text-reveal";
 import { Alert } from "@/components/reui/alert";
 import { Card, CardContent } from "@/components/ui/card";
 import { Container } from "@/components/ui/grid";
+import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { useDashboard, useDashboardActions } from "@/features/dashboard/context/DashboardContext";
@@ -270,7 +270,7 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
 }
 
 interface SubsectionTabsProps<T extends string> {
-  items: ReadonlyArray<{ id: T; compactTitle: string; icon: LucideIcon }>;
+  items: ReadonlyArray<{ id: T; compactTitle: string; icon: HugeIconComponent }>;
   activeId: T;
   onSelect: (id: T) => void;
   ariaLabel: string;

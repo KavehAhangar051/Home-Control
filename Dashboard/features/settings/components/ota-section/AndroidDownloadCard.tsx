@@ -15,6 +15,7 @@ import { TEXT_SWAP_HOST_CLASSES, TextSwapLabel } from "@/components/microinterac
 import { LtrTerm } from "@/components/ui/ltr-term";
 import { Select } from "@/components/ui/select";
 import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
+import { createTimeoutSignal } from "@/lib/resilience";
 import { cn, focusRing } from "@/lib/utils";
 import {
   detectBrowserAndroidAbi,
@@ -130,12 +131,23 @@ export default function AndroidDownloadCard({ alwaysVisible = false }: AndroidDo
     if (!shouldShow) return;
 
     let mounted = true;
+    let activeTimeoutCleanup: (() => void) | null = null;
 
     const loadReleaseAndAbi = async () => {
-      const [releaseResult, abiResult] = await Promise.allSettled([
-        fetchLatestNativeRelease(AbortSignal.timeout(15000)),
-        detectBrowserAndroidAbi(),
-      ]);
+      const timeoutHandle = createTimeoutSignal(15000);
+      activeTimeoutCleanup = timeoutHandle.cleanup;
+
+      const [releaseResult, abiResult] = await (async () => {
+        try {
+          return await Promise.allSettled([
+            fetchLatestNativeRelease(timeoutHandle.signal),
+            detectBrowserAndroidAbi(),
+          ]);
+        } finally {
+          timeoutHandle.cleanup();
+          activeTimeoutCleanup = null;
+        }
+      })();
 
       if (!mounted) return;
 
@@ -179,6 +191,7 @@ export default function AndroidDownloadCard({ alwaysVisible = false }: AndroidDo
 
     return () => {
       mounted = false;
+      activeTimeoutCleanup?.();
     };
   }, [alwaysVisible]);
 

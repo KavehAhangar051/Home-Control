@@ -18,6 +18,7 @@ import { TextCascade } from "@/components/motion/text-cascade";
 import { TextScramble } from "@/components/motion/text-scramble";
 import { TextShimmer } from "@/components/motion/text-shimmer";
 import { isAndroidNativeRuntime } from "@/lib/capacitor/android-permissions";
+import { createTimeoutSignal } from "@/lib/resilience";
 import { compareSemVer } from "@/lib/versioning/semver";
 import AndroidDownloadCard from "./AndroidDownloadCard";
 import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
@@ -77,12 +78,16 @@ async function readCurrentBundle(CapacitorUpdater: ReturnType<typeof getCapacito
 }
 
 async function fetchLatestReleaseWithTimeout() {
-  const signal = AbortSignal.timeout(15000);
+  const { signal, cleanup } = createTimeoutSignal(15000);
 
   try {
     return await fetchLatestOtaRelease(signal);
   } catch (reason) {
-    if ((reason instanceof DOMException && reason.name === "TimeoutError") || signal.aborted) {
+    if (
+      ((reason instanceof DOMException || reason instanceof Error) &&
+        reason.name === "TimeoutError") ||
+      signal.aborted
+    ) {
       throw new Error(
         "اتصال به GitHub پس از ۱۵ ثانیه پاسخ نداد. اینترنت یا دسترسی به GitHub را بررسی کنید.",
         { cause: reason },
@@ -90,6 +95,8 @@ async function fetchLatestReleaseWithTimeout() {
     }
 
     throw reason;
+  } finally {
+    cleanup();
   }
 }
 

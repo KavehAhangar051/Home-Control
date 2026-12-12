@@ -7,29 +7,25 @@
  * floating voice button on screens narrower than `md` (768px).
  */
 
-import {
-  Activity,
-  Box,
-  Check,
-  ChevronLeft,
-  Clock3,
-  Home as House,
-  Layers,
-  LayoutGrid,
-  Lightbulb,
-  type LucideIcon,
-  Mic,
-  PanelsTopLeft,
-  Settings,
-  ShieldCheck,
-  Workflow,
-  Zap,
-} from "lucide-react";
+import { m } from "motion/react";
 import dynamic from "next/dynamic";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { DockItem, DockSeparator } from "@/components/motion/dock";
 import { ExpandableTabs, type ExpandableTabsItem } from "@/components/motion/expandable-tabs";
 import { resolveMobileDockTabAction } from "@/components/motion/expandable-tabs-layout";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
+import { Activity, Check, ShieldCheck } from "@/components/ui/hugeicons-groups/controls";
+import { Globe, Monitor } from "@/components/ui/hugeicons-groups/media";
+import {
+  Clock3,
+  House,
+  Layers,
+  Lightbulb,
+  Settings,
+  Settings2,
+} from "@/components/ui/hugeicons-groups/navigation";
+import { ChevronLeft, Mic, PanelRightClose, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { filterVisibleMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import { useMobileVoiceCommand } from "@/features/dashboard/hooks/useMobileVoiceCommand";
@@ -52,6 +48,7 @@ import {
   filterVisibleBridgeGroups,
 } from "@/lib/authSessionBridge";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
+import { EASE_OUT } from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import { createRetryablePreloader, preloadWorkspaceSection } from "./preloadWorkspaceSection";
@@ -72,22 +69,22 @@ function isMobileDockTabId(value: string | null): value is MobileDockTabId {
 const DISPLAY_MODE_OPTIONS: ReadonlyArray<{
   id: WorkspaceDisplayMode;
   label: string;
-  icon: typeof LayoutGrid;
+  icon: HugeIconComponent;
 }> = [
-  { id: "grid", label: "ستونی", icon: LayoutGrid },
-  { id: "trellis", label: "آزاد", icon: PanelsTopLeft },
-  { id: "canvas", label: "شیت بوم", icon: Workflow },
-  { id: "spatial", label: "سه‌بعدی", icon: Box },
+  { id: "grid", label: "شبکه‌ای", icon: Settings2 },
+  { id: "trellis", label: "ترلیس", icon: PanelRightClose },
+  { id: "canvas", label: "بوم آزاد", icon: Monitor },
+  { id: "spatial", label: "فضای سه‌بعدی", icon: Globe },
 ];
 
 const DIRECT_NAV_VIEWS: readonly MobileDockTabId[] = ["home", "lighting"];
 const DOCK_PANEL_PRELOAD_DELAY_MS = 240;
 
-const HOME_ICON = <House className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />;
-const MODULES_ICON = <Layers className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />;
-const LIGHTING_ICON = <Lightbulb className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />;
-const AUTOMATIONS_ICON = <Clock3 className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />;
-const SETTINGS_ICON = <Settings className="size-[18px]" strokeWidth={1.6} aria-hidden="true" />;
+const HOME_ICON = <House className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
+const MODULES_ICON = <Layers className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
+const LIGHTING_ICON = <Lightbulb className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
+const AUTOMATIONS_ICON = <Clock3 className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
+const SETTINGS_ICON = <Settings className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
 const MACROS_ICON = <Zap className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
 
 const PREVENT_CONTEXT_MENU = (event: React.MouseEvent) => {
@@ -121,7 +118,7 @@ const MobileDockMacrosPanel = dynamic(() => import("./MobileDockMacrosPanel"), {
 
 interface DockSubRowProps {
   label: string;
-  icon: LucideIcon;
+  icon: HugeIconComponent;
   isActive: boolean;
   onClick: () => void;
 }
@@ -153,9 +150,13 @@ const DockSubRow = React.memo(function DockSubRow({
         <span className="truncate">{label}</span>
       </span>
       {isActive ? (
-        <Check className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />
+        <Check className="size-3.5 shrink-0 text-accent3" strokeWidth={1.75} aria-hidden="true" />
       ) : (
-        <ChevronLeft className="size-3.5 shrink-0 text-text-muted" aria-hidden="true" />
+        <ChevronLeft
+          className="size-3.5 shrink-0 text-text-muted"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
       )}
     </button>
   );
@@ -184,6 +185,7 @@ function MobileDockNav() {
   const segments = useIoTStore((s) => s.segments);
   const compositeDevices = useIoTStore((s) => s.compositeDevices);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const reduceMotion = useDashboardReducedMotion();
   const activeGroupId = useIoTStore((s) => s.activeGroupId);
   const activeSegmentId = useIoTStore((s) => s.activeSegmentId);
   const hasLightingSegments = segments.some(isLightingOutputSegment);
@@ -398,7 +400,7 @@ function MobileDockNav() {
                       : "text-text-secondary hover:text-text-primary",
                   )}
                 >
-                  <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                  <Icon className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span className="whitespace-nowrap">{option.label}</span>
                 </button>
               );
@@ -454,10 +456,14 @@ function MobileDockNav() {
             className="flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3 text-right text-xs font-semibold text-text-secondary transition-[background-color,color,transform] duration-120 hover:bg-sidebar-hover hover:text-text-primary active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
           >
             <span className="flex items-center gap-2">
-              <Activity className="size-4 text-accent3" aria-hidden="true" />
+              <Activity className="size-4 text-accent3" strokeWidth={1.75} aria-hidden="true" />
               تحلیل سنسورها
             </span>
-            <ChevronLeft className="size-3.5 text-text-muted" aria-hidden="true" />
+            <ChevronLeft
+              className="size-3.5 text-text-muted"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
           </button>
         )}
 
@@ -468,10 +474,14 @@ function MobileDockNav() {
             className="flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-xl border border-accent3/35 bg-accent3-transparent px-3 text-right text-xs font-semibold text-text-primary transition-[background-color,color,transform] duration-120 hover:bg-accent3/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
           >
             <span className="flex items-center gap-2">
-              <ShieldCheck className="size-4 text-accent3" aria-hidden="true" />
+              <ShieldCheck className="size-4 text-accent3" strokeWidth={1.75} aria-hidden="true" />
               مدیریت کاربران و دسترسی‌ها
             </span>
-            <ChevronLeft className="size-3.5 text-text-muted" aria-hidden="true" />
+            <ChevronLeft
+              className="size-3.5 text-text-muted"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
           </button>
         )}
       </div>
@@ -569,7 +579,13 @@ function MobileDockNav() {
                 />
                 <span className="truncate">{tab.compactTitle}</span>
               </span>
-              {isActive && <Check className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />}
+              {isActive && (
+                <Check
+                  className="size-3.5 shrink-0 text-accent3"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              )}
             </button>
           );
         })}
@@ -606,7 +622,7 @@ function MobileDockNav() {
     if (canBridgeUserView(bridgeUser, "modules")) {
       baseItems.push({
         id: "modules",
-        label: "ماژول‌ها",
+        label: "قطعات",
         icon: MODULES_ICON,
         content: modulesPanelContent,
       });
@@ -676,35 +692,47 @@ function MobileDockNav() {
           touchAction="none"
           aria-label={isListening ? "در حال شنیدن فرمان صوتی" : "فرمان صوتی (نگه دارید)"}
           className={cn(
-            "!size-11 rounded-[18px] transition-colors duration-150",
+            "!size-11 rounded-[18px]",
+            reduceMotion ? "transition-none" : "transition-colors duration-150",
             isListening
-              ? "bg-accent4 text-accent4-foreground hover:text-accent4-foreground"
+              ? "bg-accent3 text-accent3-foreground hover:text-accent3-foreground"
               : "text-text-secondary hover:bg-sidebar-hover hover:text-text-primary",
           )}
         >
           <Mic
-            strokeWidth={1.6}
+            strokeWidth={1.75}
             aria-hidden="true"
             className={cn("size-[18px]", isListening && animationsEnabled ? "animate-pulse" : "")}
           />
         </DockItem>
       </>
     ),
-    [animationsEnabled, handlePointerCancel, handlePointerDown, handlePointerUp, isListening],
+    [
+      animationsEnabled,
+      handlePointerCancel,
+      handlePointerDown,
+      handlePointerUp,
+      isListening,
+      reduceMotion,
+    ],
   );
 
   const isDragging = Boolean(activeGroupId || activeSegmentId);
 
-  if (isDragging) {
-    return null;
-  }
-
   return (
-    <nav
+    <m.nav
       aria-label="ناوبری پایین موبایل"
+      aria-hidden={isDragging || undefined}
+      inert={isDragging}
+      initial={false}
+      animate={{
+        opacity: isDragging ? 0 : 1,
+        y: reduceMotion ? 0 : isDragging ? 16 : 0,
+      }}
+      transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
       className="pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center px-3 pb-[env(safe-area-inset-bottom)] [contain:layout_style] md:hidden"
     >
-      <div className="pointer-events-auto">
+      <div className={isDragging ? "pointer-events-none" : "pointer-events-auto"}>
         <ExpandableTabs
           items={items}
           value={openPanel}
@@ -717,7 +745,7 @@ function MobileDockNav() {
           trailing={canUseVoice ? trailingVoiceControl : undefined}
         />
       </div>
-    </nav>
+    </m.nav>
   );
 }
 

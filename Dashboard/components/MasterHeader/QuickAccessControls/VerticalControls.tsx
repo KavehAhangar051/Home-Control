@@ -1,11 +1,12 @@
 "use client";
 
-import { ChevronLeft, type LucideIcon } from "lucide-react";
 import { AnimatePresence, m, type Variants } from "motion/react";
 import { useId, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
+import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
+import { ChevronLeft } from "@/components/ui/hugeicons-groups/shell";
 import { preloadWorkspaceSection } from "@/features/dashboard/components/layout/preloadWorkspaceSection";
 import {
   AUTOMATIONS_TABS,
@@ -34,7 +35,7 @@ import type { QuickAccessControlsProps } from "./types";
 interface SubMenuItem {
   id: string;
   label: string;
-  icon: LucideIcon;
+  icon: HugeIconComponent;
 }
 
 const SUBMENU_VARIANTS: Variants = {

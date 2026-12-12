@@ -11,6 +11,7 @@ import {
 import { useEffect, useState } from "react";
 import { TextShimmer } from "@/components/motion/text-shimmer";
 import { AndroidRuntimePermissions } from "@/lib/capacitor/android-permissions";
+import { createTimeoutSignal } from "@/lib/resilience";
 import { compareSemVer } from "@/lib/versioning/semver";
 import {
   fetchLatestNativeRelease,
@@ -43,12 +44,23 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
 
   useEffect(() => {
     let mounted = true;
+    let activeTimeoutCleanup: (() => void) | null = null;
 
     const check = async () => {
-      const [releaseResult, deviceResult] = await Promise.allSettled([
-        fetchLatestNativeRelease(AbortSignal.timeout(15000)),
-        AndroidRuntimePermissions.getDeviceInfo(),
-      ]);
+      const timeoutHandle = createTimeoutSignal(15000);
+      activeTimeoutCleanup = timeoutHandle.cleanup;
+
+      const [releaseResult, deviceResult] = await (async () => {
+        try {
+          return await Promise.allSettled([
+            fetchLatestNativeRelease(timeoutHandle.signal),
+            AndroidRuntimePermissions.getDeviceInfo(),
+          ]);
+        } finally {
+          timeoutHandle.cleanup();
+          activeTimeoutCleanup = null;
+        }
+      })();
 
       if (!mounted) return;
 
@@ -142,6 +154,7 @@ export default function NativeUpdateCard({ currentVersion }: { currentVersion: s
 
     return () => {
       mounted = false;
+      activeTimeoutCleanup?.();
     };
   }, [currentVersion]);
 

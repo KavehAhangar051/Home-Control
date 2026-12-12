@@ -2,7 +2,8 @@
 
 import { BellDot, Home } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -10,10 +11,12 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/reui/breadcrumb";
-import { useIoTStore } from "@/features/iot";
-import { useMediaQuery } from "@/features/iot";
+import { resolveSettingsTabId } from "@/features/dashboard/navigation";
+import { useBridgeAuthUser, useIoTStore, useMediaQuery } from "@/features/iot";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
+import { filterVisibleBridgeGroups } from "@/lib/authSessionBridge";
 import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
+import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import versionMetadata from "@/version.json";
 import BleConnectionControl from "./BleConnectionControl";
 
@@ -32,6 +35,9 @@ const ThemeToggle = dynamic(
 
 export default function DashboardBreadcrumb() {
   const isDesktopViewport = useMediaQuery("(min-width: 768px)");
+  const isWideDesktopViewport = useMediaQuery("(min-width: 1280px)");
+  const isAndroidNative = useIsAndroidNative();
+  const bridgeUser = useBridgeAuthUser();
   const activeView = useIoTStore((s) => s.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const setActiveSettingsTab = useIoTStore((s) => s.setActiveSettingsTab);
@@ -44,21 +50,34 @@ export default function DashboardBreadcrumb() {
     if (!isCapacitorNativePlatform()) return;
 
     let mounted = true;
+    let activeTimeoutCleanup: (() => void) | null = null;
 
     const checkOnce = async () => {
       const [
         { fetchLatestOtaRelease, normalizeLegacyDashboardVersion },
         { compareSemVer },
         { getCapacitorUpdater },
+        { createTimeoutSignal },
       ] = await Promise.all([
         import("@/features/settings/public/OtaReleaseService"),
         import("@/lib/versioning/semver"),
         import("@/features/settings/public/CapacitorUpdaterBridge"),
+        import("@/lib/resilience"),
       ]);
 
       if (!mounted) return;
 
-      const latest = await fetchLatestOtaRelease(AbortSignal.timeout(15000));
+      const timeoutHandle = createTimeoutSignal(15000);
+      activeTimeoutCleanup = timeoutHandle.cleanup;
+
+      const latest = await (async () => {
+        try {
+          return await fetchLatestOtaRelease(timeoutHandle.signal);
+        } finally {
+          timeoutHandle.cleanup();
+          activeTimeoutCleanup = null;
+        }
+      })();
 
       if (!latest || !mounted) return;
 
@@ -103,85 +122,116 @@ export default function DashboardBreadcrumb() {
 
     return () => {
       mounted = false;
+      activeTimeoutCleanup?.();
       cancelIdle();
     };
   }, []);
 
-  const groupsOrder = useIoTStore((s) => s.groupsOrder);
-  const segmentsLength = useIoTStore((s) => s.segments.length);
-  const selectedGroupFilter = useIoTStore((s) => s.selectedGroupFilter);
-  const setSelectedGroupFilter = useIoTStore((s) => s.setSelectedGroupFilter);
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const {
+    groupsOrder,
+    segments,
+    compositeDevices,
+    selectedGroupFilter,
+    setSelectedGroupFilter,
+    animationsEnabled,
+  } = useIoTStore(
+    useShallow((s) => ({
+      groupsOrder: s.groupsOrder,
+      segments: s.segments,
+      compositeDevices: s.compositeDevices,
+      selectedGroupFilter: s.selectedGroupFilter,
+      setSelectedGroupFilter: s.setSelectedGroupFilter,
+      animationsEnabled: s.animationsEnabled,
+    })),
+  );
+
+  const visibleGroups = useMemo(
+    () => filterVisibleBridgeGroups(bridgeUser, groupsOrder, segments, compositeDevices),
+    [bridgeUser, compositeDevices, groupsOrder, segments],
+  );
+
+  const hasQuickGroupFilter =
+    activeView === "home" &&
+    segments.length + compositeDevices.length > 0 &&
+    visibleGroups.length > 0;
 
   return (
     <header
       dir="rtl"
       style={{ contain: "style" }}
-      className="relative z-30 flex h-12 w-full shrink-0 items-center justify-between gap-2 border-b border-sidebar-border bg-sidebar-bg workspace-gutter [backface-visibility:hidden] sm:gap-3 md:h-14"
+      className="relative z-30 flex w-full shrink-0 flex-col border-b border-sidebar-border bg-sidebar-bg workspace-gutter [backface-visibility:hidden]"
     >
-      <Breadcrumb dir="rtl" className="relative z-10 min-w-0 shrink">
-        <BreadcrumbList className="gap-1.5 text-sm text-sidebar-muted sm:gap-2">
-          <BreadcrumbItem className="hidden sm:inline-flex">
+      <div className="flex h-12 w-full items-center justify-between gap-2 sm:gap-3 md:h-14">
+        <Breadcrumb dir="rtl" className="relative z-10 min-w-0 shrink">
+          <BreadcrumbList className="gap-1.5 text-sm text-sidebar-muted sm:gap-2">
+            <BreadcrumbItem className="hidden sm:inline-flex">
+              <button
+                type="button"
+                onClick={() => setActiveWorkspaceView("home")}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 font-medium text-sidebar-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              >
+                <Home className="size-4 shrink-0" aria-hidden="true" />
+                <span>خانه</span>
+              </button>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator className="hidden text-sidebar-muted opacity-60 sm:inline-flex" />
+            {activeView === "home" ? (
+              <BreadcrumbItem className="min-w-0">
+                <BreadcrumbPage className="inline-flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1.5 font-semibold text-sidebar-text sm:px-2">
+                  <Home className="size-4 shrink-0 text-accent3" aria-hidden="true" />
+                  <span className="truncate">داشبورد خانه</span>
+                </BreadcrumbPage>
+              </BreadcrumbItem>
+            ) : (
+              <DashboardBreadcrumbTrail activeView={activeView} />
+            )}
+          </BreadcrumbList>
+        </Breadcrumb>
+
+        {isWideDesktopViewport && hasQuickGroupFilter && (
+          <div className="hidden min-w-0 flex-1 items-center justify-center px-2 xl:flex">
+            <GroupFilterSelector
+              groupsOrder={groupsOrder}
+              selectedGroupFilter={selectedGroupFilter}
+              setSelectedGroupFilter={setSelectedGroupFilter}
+              animationsEnabled={animationsEnabled}
+              isCompact
+            />
+          </div>
+        )}
+
+        <div className="relative z-10 flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {availableUpdate && (
             <button
               type="button"
-              onClick={() => setActiveWorkspaceView("home")}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 font-medium text-sidebar-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              onClick={() => {
+                setActiveSettingsTab(resolveSettingsTabId("updates", isAndroidNative));
+                setActiveWorkspaceView("settings");
+              }}
+              aria-label={`نسخه جدید داشبورد ${availableUpdate} در دسترس است؛ مشاهده به‌روزرسانی‌ها`}
+              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-accent3/40 bg-accent3/10 px-2.5 py-2 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:min-h-9 sm:gap-2 sm:px-3"
             >
-              <Home className="size-4 shrink-0" aria-hidden="true" />
-              <span>خانه</span>
+              <BellDot className="size-4 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">نسخه جدید</span>
+              <span dir="ltr" className="tabular-nums">
+                {availableUpdate}
+              </span>
             </button>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator className="hidden text-sidebar-muted opacity-60 sm:inline-flex" />
-          {activeView === "home" ? (
-            <BreadcrumbItem className="min-w-0">
-              <BreadcrumbPage className="inline-flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1.5 font-semibold text-sidebar-text sm:px-2">
-                <Home className="size-4 shrink-0 text-accent3" aria-hidden="true" />
-                <span className="truncate">داشبورد خانه</span>
-              </BreadcrumbPage>
-            </BreadcrumbItem>
-          ) : (
-            <DashboardBreadcrumbTrail activeView={activeView} />
           )}
-        </BreadcrumbList>
-      </Breadcrumb>
-
-      {availableUpdate && (
-        <button
-          type="button"
-          onClick={() => {
-            setActiveSettingsTab("updates");
-            setActiveWorkspaceView("settings");
-          }}
-          aria-label={`نسخه جدید داشبورد ${availableUpdate} در دسترس است؛ مشاهده به‌روزرسانی‌ها`}
-          className="relative z-10 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-accent3/40 bg-accent3/10 px-2.5 py-2 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:min-h-9 sm:gap-2 sm:px-3"
-        >
-          <BellDot className="size-4 shrink-0" aria-hidden="true" />
-          <span className="hidden sm:inline">نسخه جدید</span>
-          <span dir="ltr" className="tabular-nums">
-            {availableUpdate}
-          </span>
-        </button>
-      )}
-
-      <div className="relative z-10 flex shrink-0 items-center gap-1.5 sm:gap-2">
-        <BleConnectionControl />
-        {activeView === "home" && !isDesktopViewport && <ThemeToggle touchTarget />}
+          <BleConnectionControl />
+          {activeView === "home" && !isDesktopViewport && <ThemeToggle touchTarget />}
+        </div>
       </div>
 
-      {activeView === "home" && (
-        <>
-          {isDesktopViewport && segmentsLength > 0 && groupsOrder.length > 0 && (
-            <div className="pointer-events-none absolute inset-0 hidden items-center justify-center px-4 xl:flex">
-              <GroupFilterSelector
-                groupsOrder={groupsOrder}
-                selectedGroupFilter={selectedGroupFilter}
-                setSelectedGroupFilter={setSelectedGroupFilter}
-                animationsEnabled={animationsEnabled}
-                isCompact
-              />
-            </div>
-          )}
-        </>
+      {isDesktopViewport && !isWideDesktopViewport && hasQuickGroupFilter && (
+        <div className="hidden w-full items-center justify-center border-t border-sidebar-border/70 py-1.5 md:flex xl:hidden">
+          <GroupFilterSelector
+            groupsOrder={groupsOrder}
+            selectedGroupFilter={selectedGroupFilter}
+            setSelectedGroupFilter={setSelectedGroupFilter}
+            animationsEnabled={animationsEnabled}
+          />
+        </div>
       )}
     </header>
   );
