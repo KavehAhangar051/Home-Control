@@ -1,3 +1,9 @@
+## Dashboard 1.47.2 — Bundler-aware CSS chunking
+
+- Keeps Turbopack's graph-based CSS chunking while using Next.js' supported default CSS chunking strategy for Webpack builds and the explicit Webpack development command.
+- Passes one shared bundler-selection environment flag from the production and Webpack development scripts, avoiding a Next.js configuration validation failure before compilation.
+- Dashboard-only build configuration fix; Native remains unchanged.
+
 ## Dashboard 1.47.1 — Pinar font paths and reliable production builds
 
 - Fixes Pinar's local font URLs to match the bundled `FA/` and `EN/` asset directories, so selecting Pinar correctly loads its Persian and Latin weights.

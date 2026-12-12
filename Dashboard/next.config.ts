@@ -12,6 +12,7 @@ function parseAllowedHosts(raw: string | undefined): string[] {
 
 export default function buildNextConfig(phase: string): NextConfig {
   const isDevServer = phase === PHASE_DEVELOPMENT_SERVER;
+  const useWebpackBundler = process.env.HOME_CONTROL_USE_WEBPACK === "true";
 
   const nextConfig: NextConfig = {
     reactStrictMode: true,
@@ -55,7 +56,8 @@ export default function buildNextConfig(phase: string): NextConfig {
       useTypeScriptCli: true,
       // Keep external cacheable CSS; inlineCss duplicates the full stylesheet into static-export RSC flight scripts.
       inlineCss: false,
-      cssChunking: "graph",
+      // Graph chunking is Turbopack-only; keep Webpack on its supported default strategy.
+      cssChunking: useWebpackBundler ? true : "graph",
       scrollRestoration: true,
       optimizeServerReact: !isDevServer,
       turbopackGc: true,
