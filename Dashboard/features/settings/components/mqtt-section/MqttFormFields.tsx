@@ -55,13 +55,17 @@ export function MqttFormFields({
     pageProtocol,
   });
 
-  const trimmedWs = brokerWsUrl.trim().toLowerCase();
+  const wsDescribedBy = errors.brokerWsUrl
+    ? "mqtt-broker-ws-url-error"
+    : warnings.mixedContent || warnings.missingWsPath
+      ? "mqtt-broker-ws-url-help"
+      : undefined;
 
-  const wsSecurityLabel = trimmedWs.startsWith("wss://")
-    ? "wss:// رمزنگاری‌شده"
-    : trimmedWs.startsWith("ws://")
-      ? "ws:// بدون رمزنگاری"
-      : "ws:// یا wss://";
+  const portDescribedBy = errors.brokerPort
+    ? "mqtt-broker-port-error"
+    : warnings.insecureTcpPort
+      ? "mqtt-broker-port-help"
+      : undefined;
 
   return (
     <section
@@ -69,14 +73,9 @@ export function MqttFormFields({
       className="grid grid-cols-1 gap-fluid-md text-start @3xl/settings-card:grid-cols-12"
     >
       <div className="min-w-0 space-y-fluid-sm @3xl/settings-card:col-span-5">
-        <div className="space-y-1.5">
-          <h2 id="mqtt-broker-heading" className="heading-panel">
-            تنظیمات بروکر
-          </h2>
-          <p className="text-xs leading-5 text-text-secondary">
-            مرورگر با WebSocket امن و برد ESP32 با MQTT/TLS به یک بروکر مشترک متصل می‌شوند.
-          </p>
-        </div>
+        <h2 id="mqtt-broker-heading" className="heading-panel">
+          تنظیمات بروکر
+        </h2>
 
         <div className="space-y-2">
           <span className="block text-xs font-semibold text-text-secondary">انتخاب سریع سرور</span>
@@ -90,7 +89,7 @@ export function MqttFormFields({
                   type="button"
                   aria-pressed={isActive}
                   onClick={() => onApplyPreset(preset)}
-                  className={`flex min-h-20 w-full min-w-0 cursor-pointer flex-col items-start justify-center gap-0.5 rounded-xl border px-3.5 py-2.5 text-start transition-[border-color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+                  className={`flex min-h-14 w-full min-w-0 cursor-pointer flex-col items-start justify-center gap-0.5 rounded-xl border px-3 py-2 text-start transition-[border-color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                     isActive
                       ? "border-accent3 bg-accent3/10"
                       : "border-border-color bg-bg-main hover:border-text-muted/50 hover:bg-card-hover-bg"
@@ -112,16 +111,13 @@ export function MqttFormFields({
         </div>
       </div>
 
-      <div className="@container min-w-0 space-y-fluid-md @3xl/settings-card:col-span-7">
+      <div className="@container min-w-0 space-y-fluid-sm @3xl/settings-card:col-span-7">
         {/* Dashboard WebSocket URL */}
-        <div className="min-w-0 space-y-fluid-xs">
-          <div className="flex min-h-8 flex-wrap items-center justify-between gap-fluid-xs">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex min-h-7 flex-wrap items-center justify-between gap-fluid-xs">
             <Label htmlFor="mqtt-broker-ws-url" className="text-sm font-bold text-text-primary">
               نشانی WebSocket مرورگر
             </Label>
-            <span dir="ltr" className="shrink-0 font-mono text-xs text-text-secondary">
-              {wsSecurityLabel}
-            </span>
           </div>
 
           <Input
@@ -133,9 +129,7 @@ export function MqttFormFields({
             spellCheck={false}
             required
             aria-invalid={Boolean(errors.brokerWsUrl) || undefined}
-            aria-describedby={
-              errors.brokerWsUrl ? "mqtt-broker-ws-url-error" : "mqtt-broker-ws-url-help"
-            }
+            aria-describedby={wsDescribedBy}
             value={brokerWsUrl}
             onChange={(event) => setBrokerWsUrl(event.target.value)}
             className={`h-11 bg-card-bg-solid font-mono text-base sm:text-sm ${
@@ -146,40 +140,34 @@ export function MqttFormFields({
             placeholder="wss://broker.mqtty.com:8884/mqtt"
           />
 
-          <div className="min-h-6 pt-0.5">
-            {errors.brokerWsUrl ? (
-              <p
-                id="mqtt-broker-ws-url-error"
-                role="alert"
-                className="text-xs leading-5 text-destructive"
-              >
-                {errors.brokerWsUrl}
-              </p>
-            ) : warnings.mixedContent ? (
-              <p id="mqtt-broker-ws-url-help" className="text-xs leading-5 text-warning">
-                این صفحه با HTTPS باز شده و مرورگر اتصال ws:// را مسدود می‌کند؛ برای اتصال مرورگر از
-                wss:// استفاده کنید.
-              </p>
-            ) : warnings.missingWsPath ? (
-              <p id="mqtt-broker-ws-url-help" className="text-xs leading-5 text-text-secondary">
-                مسیر WebSocket وارد نشده است؛ بیشتر بروکرها مسیر{" "}
-                <bdi dir="ltr" className="font-mono text-text-primary">
-                  /mqtt
-                </bdi>{" "}
-                در انتهای نشانی لازم دارند.
-              </p>
-            ) : (
-              <p id="mqtt-broker-ws-url-help" className="text-xs leading-5 text-text-secondary">
-                داشبورد از این آدرس برای ارسال فرمان و دریافت وضعیت زنده استفاده می‌کند.
-              </p>
-            )}
-          </div>
+          {errors.brokerWsUrl ? (
+            <p
+              id="mqtt-broker-ws-url-error"
+              role="alert"
+              className="text-xs leading-5 text-destructive"
+            >
+              {errors.brokerWsUrl}
+            </p>
+          ) : warnings.mixedContent ? (
+            <p id="mqtt-broker-ws-url-help" className="text-xs leading-5 text-warning">
+              این صفحه با HTTPS باز شده و مرورگر اتصال ws:// را مسدود می‌کند؛ برای اتصال مرورگر از
+              wss:// استفاده کنید.
+            </p>
+          ) : warnings.missingWsPath ? (
+            <p id="mqtt-broker-ws-url-help" className="text-xs leading-5 text-text-secondary">
+              مسیر WebSocket وارد نشده است؛ بیشتر بروکرها مسیر{" "}
+              <bdi dir="ltr" className="font-mono text-text-primary">
+                /mqtt
+              </bdi>{" "}
+              در انتهای نشانی لازم دارند.
+            </p>
+          ) : null}
         </div>
 
         {/* ESP32 TCP Host & Port */}
-        <div className="grid grid-cols-1 gap-x-5 gap-y-4 @md:grid-cols-[minmax(0,1fr)_9.5rem]">
-          <div className="min-w-0 space-y-fluid-xs">
-            <div className="flex min-h-8 flex-wrap items-center justify-between gap-fluid-xs">
+        <div className="grid grid-cols-1 gap-x-5 gap-y-3.5 @md:grid-cols-[minmax(0,1fr)_9.5rem]">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex min-h-7 flex-wrap items-center justify-between gap-fluid-xs">
               <Label htmlFor="mqtt-broker-host" className="text-sm font-bold text-text-primary">
                 میزبان TCP برای برد ESP32
               </Label>
@@ -194,9 +182,7 @@ export function MqttFormFields({
               spellCheck={false}
               required
               aria-invalid={Boolean(errors.brokerHost) || undefined}
-              aria-describedby={
-                errors.brokerHost ? "mqtt-broker-host-error" : "mqtt-broker-host-help"
-              }
+              aria-describedby={errors.brokerHost ? "mqtt-broker-host-error" : undefined}
               value={brokerHost}
               onChange={(event) => setBrokerHost(event.target.value)}
               className={`h-11 bg-card-bg-solid font-mono text-base sm:text-sm ${
@@ -207,31 +193,22 @@ export function MqttFormFields({
               placeholder="broker.mqtty.com"
             />
 
-            <div className="min-h-6 pt-0.5">
-              {errors.brokerHost ? (
-                <p
-                  id="mqtt-broker-host-error"
-                  role="alert"
-                  className="text-xs leading-5 text-destructive"
-                >
-                  {errors.brokerHost}
-                </p>
-              ) : (
-                <p id="mqtt-broker-host-help" className="text-xs leading-5 text-text-secondary">
-                  نام دامنه یا IP بروکر بدون پیشوند پروتکل و شماره پورت.
-                </p>
-              )}
-            </div>
+            {errors.brokerHost && (
+              <p
+                id="mqtt-broker-host-error"
+                role="alert"
+                className="text-xs leading-5 text-destructive"
+              >
+                {errors.brokerHost}
+              </p>
+            )}
           </div>
 
-          <div className="min-w-0 space-y-fluid-xs">
-            <div className="flex min-h-8 items-center justify-between gap-2">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
               <Label htmlFor="mqtt-broker-port" className="text-sm font-bold text-text-primary">
                 پورت TCP
               </Label>
-              <span dir="ltr" className="font-mono text-xs tabular-nums text-text-secondary">
-                1–65535
-              </span>
             </div>
 
             <Input
@@ -242,9 +219,7 @@ export function MqttFormFields({
               autoComplete="off"
               required
               aria-invalid={Boolean(errors.brokerPort) || undefined}
-              aria-describedby={
-                errors.brokerPort ? "mqtt-broker-port-error" : "mqtt-broker-port-help"
-              }
+              aria-describedby={portDescribedBy}
               value={brokerPortInput}
               onChange={(event) => setBrokerPortInput(event.target.value)}
               className={`h-11 bg-card-bg-solid font-mono text-base tabular-nums sm:text-sm ${
@@ -255,33 +230,24 @@ export function MqttFormFields({
               placeholder="8883"
             />
 
-            <div className="min-h-6 pt-0.5">
-              {errors.brokerPort ? (
-                <p
-                  id="mqtt-broker-port-error"
-                  role="alert"
-                  className="text-xs leading-5 text-destructive"
-                >
-                  {errors.brokerPort}
-                </p>
-              ) : warnings.insecureTcpPort ? (
-                <p id="mqtt-broker-port-help" className="text-xs leading-5 text-warning">
-                  پورت ۱۸۸۳ رمزنگاری‌نشده است؛ برای اتصال امن از پورت ۸۸۸۳ با TLS استفاده کنید.
-                </p>
-              ) : warnings.tlsTcpPort ? (
-                <p id="mqtt-broker-port-help" className="text-xs leading-5 text-text-secondary">
-                  پورت ۸۸۸۳ برای اتصال TCP رمزنگاری‌شده با TLS استفاده می‌شود.
-                </p>
-              ) : (
-                <p id="mqtt-broker-port-help" className="text-xs leading-5 text-text-secondary">
-                  پورت TCP باید با تنظیمات امنیتی بروکر هماهنگ باشد.
-                </p>
-              )}
-            </div>
+            {errors.brokerPort ? (
+              <p
+                id="mqtt-broker-port-error"
+                role="alert"
+                className="text-xs leading-5 text-destructive"
+              >
+                {errors.brokerPort}
+              </p>
+            ) : warnings.insecureTcpPort ? (
+              <p id="mqtt-broker-port-help" className="text-xs leading-5 text-warning">
+                پورت ۱۸۸۳ رمزنگاری‌نشده است؛ برای اتصال امن از پورت ۸۸۸۳ با TLS استفاده کنید.
+              </p>
+            ) : null}
           </div>
         </div>
+
         <div className="grid grid-cols-1 gap-fluid-sm @md:grid-cols-2">
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="mqtt-username" className="text-sm font-bold text-text-primary">
               نام کاربری Credential
             </Label>
@@ -298,7 +264,7 @@ export function MqttFormFields({
               placeholder="mq-…"
             />
           </div>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="mqtt-password" className="text-sm font-bold text-text-primary">
               رمز عبور Credential
             </Label>

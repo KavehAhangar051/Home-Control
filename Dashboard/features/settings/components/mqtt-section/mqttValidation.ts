@@ -40,7 +40,7 @@ export const MQTT_BROKER_PRESETS: readonly MqttBrokerPreset[] = [
   {
     id: "mqtty",
     label: "mqtty",
-    summary: "بروکر اختصاصی پروژه با MQTT/TLS و WebSocket امن",
+    summary: "پیشنهادی · TLS و WSS",
     brokerWsUrl: "wss://broker.mqtty.com:8884/mqtt",
     brokerHost: "broker.mqtty.com",
     brokerPort: 8883,
@@ -48,7 +48,7 @@ export const MQTT_BROKER_PRESETS: readonly MqttBrokerPreset[] = [
   {
     id: "emqx",
     label: "EMQX عمومی",
-    summary: "بروکر ابری سریع با پشتیبانی TLS",
+    summary: "ابری عمومی · TLS",
     brokerWsUrl: "wss://broker.emqx.io:8084/mqtt",
     brokerHost: "broker.emqx.io",
     brokerPort: 8883,
@@ -56,7 +56,7 @@ export const MQTT_BROKER_PRESETS: readonly MqttBrokerPreset[] = [
   {
     id: "hivemq",
     label: "HiveMQ عمومی",
-    summary: "WebSocket امن روی پورت ۸۸۸۴؛ پورت TCP جداگانه است",
+    summary: "ابری عمومی · پورت ۸۸۸۴",
     brokerWsUrl: "wss://broker.hivemq.com:8884/mqtt",
     brokerHost: "broker.hivemq.com",
     brokerPort: 8883,
@@ -64,7 +64,7 @@ export const MQTT_BROKER_PRESETS: readonly MqttBrokerPreset[] = [
   {
     id: "local",
     label: "سرور محلی",
-    summary: "بروکر محلی با TLS و WebSocket امن",
+    summary: "شبکه محلی · TLS",
     brokerWsUrl: "wss://192.168.1.100:9002/mqtt",
     brokerHost: "192.168.1.100",
     brokerPort: 8883,
