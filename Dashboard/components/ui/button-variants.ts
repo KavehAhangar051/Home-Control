@@ -1,10 +1,23 @@
 import { cn, disabled, focusRing } from "@/lib/utils";
 
 export type ButtonVariant =
-  "default" | "accent" | "secondary" | "outline" | "ghost" | "destructive" | "link";
+  | "default"
+  | "accent"
+  | "secondary"
+  | "outline"
+  | "ghost"
+  | "destructive"
+  | "link";
 
 export type ButtonSize =
-  "default" | "xs" | "sm" | "lg" | "icon" | "icon-xs" | "icon-sm" | "icon-lg";
+  | "default"
+  | "xs"
+  | "sm"
+  | "lg"
+  | "icon"
+  | "icon-xs"
+  | "icon-sm"
+  | "icon-lg";
 
 const variants: Record<ButtonVariant, string> = {
   default: "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
