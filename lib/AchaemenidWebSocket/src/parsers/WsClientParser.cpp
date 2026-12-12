@@ -42,9 +42,8 @@ HOT_PATH void WsClientParser::parseMessage(const websockets::WebsocketsMessage& 
                      (static_cast<size_t>(count) * binary_protocol::BATCH_COMPACT_WS_ACTION_SIZE)) {
         Serial.printf("[WebSocket] Batch Automation Triggered! Actions: %u\n", count);
         for (uint8_t i = 0; i < count; ++i) {
-          const size_t actOffset =
-              binary_protocol::BATCH_HEADER_SIZE +
-              (static_cast<size_t>(i) * binary_protocol::BATCH_COMPACT_WS_ACTION_SIZE);
+          const size_t actOffset = binary_protocol::BATCH_HEADER_SIZE +
+                                   (static_cast<size_t>(i) * binary_protocol::BATCH_COMPACT_WS_ACTION_SIZE);
           const uint8_t pin = static_cast<uint8_t>(data[actOffset]);
           const uint8_t state = static_cast<uint8_t>(data[actOffset + 1]);
           PinStateChangeRequestEvent event{pin, state != 0, 0, PinStateChangeOrigin::Cloudflare};
@@ -95,8 +94,7 @@ HOT_PATH void WsClientParser::parseMessage(const websockets::WebsocketsMessage& 
     }
     // Digital rule updates (0x05 / 0x0B / 0x12 conditional) — pooled zero-heap event reuse
     else if (len >= binary_protocol::RULE_FRAME_MIN_SIZE &&
-             (opcode == binary_protocol::OPCODE_UPDATE_RULE ||
-              opcode == binary_protocol::OPCODE_UPDATE_RULE_ANALOG ||
+             (opcode == binary_protocol::OPCODE_UPDATE_RULE || opcode == binary_protocol::OPCODE_UPDATE_RULE_ANALOG ||
               opcode == binary_protocol::OPCODE_UPDATE_RULE_CONDITIONAL)) {
       auto event = uniuno::ruleEventPool().acquireOrHeap();
       if (event &&

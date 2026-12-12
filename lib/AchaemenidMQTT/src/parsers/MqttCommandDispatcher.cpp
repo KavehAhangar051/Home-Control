@@ -17,8 +17,7 @@ void MqttCommandDispatcher::registerHandler(IMqttPayloadHandler* handler) {
   }
 }
 
-HOT_PATH void MqttCommandDispatcher::handlePayload(const uint8_t* payload, size_t len,
-                                                  IEventDispatcher* dispatcher) {
+HOT_PATH void MqttCommandDispatcher::handlePayload(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (UNLIKELY(dispatcher == nullptr || payload == nullptr || len == 0)) return;
 
   uint8_t cmdType = payload[0];

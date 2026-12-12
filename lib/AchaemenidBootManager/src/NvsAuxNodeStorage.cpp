@@ -214,8 +214,12 @@ void NvsAuxNodeStorage::saveAuxNodes(const AuxNodeManager& auxNodes) {
   writeAuxNodes(prefs, [&auxNodes](int slot) -> const AuxNodeConfig* { return auxNodes.getNodeBySlot(slot); });
 }
 
-bool NvsAuxNodeStorage::loadAuxNodes(ParseResult& out) { return loadAuxNodesImpl(out); }
+bool NvsAuxNodeStorage::loadAuxNodes(ParseResult& out) {
+  return loadAuxNodesImpl(out);
+}
 
-bool NvsAuxNodeStorage::loadAuxNodes(ConfigHeaderResult& out) { return loadAuxNodesImpl(out); }
+bool NvsAuxNodeStorage::loadAuxNodes(ConfigHeaderResult& out) {
+  return loadAuxNodesImpl(out);
+}
 
 } // namespace uniuno

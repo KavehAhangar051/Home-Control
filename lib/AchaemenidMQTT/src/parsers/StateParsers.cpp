@@ -65,8 +65,7 @@ HOT_PATH void StateParsers::parseTogglePin(const uint8_t* payload, size_t len, I
   }
 }
 
-HOT_PATH void StateParsers::parseAutomationToggle(const uint8_t* payload, size_t len,
-                                                IEventDispatcher* dispatcher) {
+HOT_PATH void StateParsers::parseAutomationToggle(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (LIKELY(len >= binary_protocol::AUTOMATION_PIN_MIN_SIZE)) {
     int pinNum = payload[1];
     bool value = (payload[2] == binary_protocol::PIN_STATE_HIGH);
@@ -106,8 +105,7 @@ HOT_PATH void StateParsers::parseSyncState(const uint8_t* /*payload*/, size_t /*
  * Full frame (8 bytes):    [0x0A][pin:u8][value:u16LE][timer:i32LE]
  * Compact frame (4 bytes): [0x0A][pin:u8][value:u16LE] (timer defaults to -1)
  */
-HOT_PATH void StateParsers::parseSetAnalogOutput(const uint8_t* payload, size_t len,
-                                               IEventDispatcher* dispatcher) {
+HOT_PATH void StateParsers::parseSetAnalogOutput(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (LIKELY(len >= binary_protocol::ANALOG_COMMAND_COMPACT_SIZE)) {
     const int pinNum = payload[1];
     const uint16_t rawValue = readUint16LE(payload, 2);
@@ -127,8 +125,7 @@ HOT_PATH void StateParsers::parseSetAnalogOutput(const uint8_t* payload, size_t 
  * @brief Parse binary READ_ANALOG_INPUT (0x0D) on-demand sample command.
  * Frame (2 bytes): [0x0D][pin:u8]
  */
-HOT_PATH void StateParsers::parseReadAnalogInput(const uint8_t* payload, size_t len,
-                                               IEventDispatcher* dispatcher) {
+HOT_PATH void StateParsers::parseReadAnalogInput(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (LIKELY(len >= binary_protocol::READ_ANALOG_INPUT_BUFFER_SIZE)) {
     const int pinNum = payload[1];
     if (UNLIKELY(!isValidManagedPin(pinNum))) {
@@ -147,8 +144,7 @@ HOT_PATH void StateParsers::parseReadAnalogInput(const uint8_t* payload, size_t 
  * Start (>= 12B): [0x15][0x01][fxType:u8][intervalMs:u16LE][repeatCount:u8][durationSec:u16LE]
  *                 [minPct:u8][maxPct:u8][endBehavior:u8][pinCount:u8][pins...]
  */
-HOT_PATH void StateParsers::parseLightingEffect(const uint8_t* payload, size_t len,
-                                              IEventDispatcher* dispatcher) {
+HOT_PATH void StateParsers::parseLightingEffect(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (UNLIKELY(payload == nullptr || dispatcher == nullptr ||
                len < binary_protocol::LIGHTING_EFFECT_STOP_HEADER_SIZE)) {
     return;

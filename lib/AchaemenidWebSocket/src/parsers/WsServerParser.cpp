@@ -38,7 +38,7 @@ HOT_PATH bool WsServerParser::parseMessage(const char* data, String* response) {
 }
 
 HOT_PATH bool WsServerParser::parseMessageInternal(const char* data, websockets::WebsocketsClient* client,
-                                                    String* response) {
+                                                   String* response) {
   if (response != nullptr) response->clear();
   if (data == nullptr || *data == '\0') return false;
 

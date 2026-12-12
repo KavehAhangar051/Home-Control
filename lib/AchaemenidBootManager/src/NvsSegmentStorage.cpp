@@ -802,9 +802,9 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
     const bool isV10 = (version == STORAGE_VERSION);
     const bool hasV9Effects = (isV9 || isV10);
     const bool usesStructuredRange = (isV8 || isV9 || isV10);
-    const size_t maxBlob = isV6 ? MAX_V6_BLOB_SIZE
-                                : (isV7 ? MAX_V7_BLOB_SIZE
-                                        : (isV8 ? MAX_V8_BLOB_SIZE : (isV9 ? MAX_V9_BLOB_SIZE : MAX_V10_BLOB_SIZE)));
+    const size_t maxBlob =
+        isV6 ? MAX_V6_BLOB_SIZE
+             : (isV7 ? MAX_V7_BLOB_SIZE : (isV8 ? MAX_V8_BLOB_SIZE : (isV9 ? MAX_V9_BLOB_SIZE : MAX_V10_BLOB_SIZE)));
     const size_t blobLen = prefs.getBytesLength(key);
     if (blobLen < sizeof(StoredSegmentHeaderV6) || blobLen > maxBlob) {
       Serial.printf("[SegStorage] Bank %c (v%u) rejected: invalid blob size %u for %s\n", bank,
@@ -838,10 +838,10 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
                                    : MAX_ANALOG_INPUT_VALUE;
 
     const bool pinValid = (isVirtual || isModuleChannel) ? isVirtualPin(hdr.pin) : isLocalGpioPin(hdr.pin);
-    const bool bindingValid =
-        isModuleChannel ? (isValidHwModuleId(hdr.nodeId) && isValidHwModuleChannel(hdr.remotePin))
-                        : (isVirtual ? (isValidAuxNodeId(hdr.nodeId) && isValidAuxRemotePin(hdr.remotePin))
-                                     : (hdr.nodeId == AUX_NODE_ID_LOCAL));
+    const bool bindingValid = isModuleChannel
+                                  ? (isValidHwModuleId(hdr.nodeId) && isValidHwModuleChannel(hdr.remotePin))
+                                  : (isVirtual ? (isValidAuxNodeId(hdr.nodeId) && isValidAuxRemotePin(hdr.remotePin))
+                                               : (hdr.nodeId == AUX_NODE_ID_LOCAL));
 
     if ((isV6 && blobLen != expectedV6Len) || !idTerminated || !typeTerminated || hdr.id[0] == '\0' ||
         hdr.type[0] == '\0' || !pinValid || !bindingValid || hdr.pwmResolution < MIN_PWM_RESOLUTION ||
@@ -1168,9 +1168,8 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
     const bool isModuleChannel = !isVirtual && segment.isModuleChannel;
     const bool pinValid = (isVirtual || isModuleChannel) ? isVirtualPin(segment.pin) : isLocalGpioPin(segment.pin);
     const bool bindingValid =
-        isModuleChannel
-            ? (isValidHwModuleId(segment.nodeId) && isValidHwModuleChannel(segment.remotePin))
-            : (!isVirtual || (isValidAuxNodeId(segment.nodeId) && isValidAuxRemotePin(segment.remotePin)));
+        isModuleChannel ? (isValidHwModuleId(segment.nodeId) && isValidHwModuleChannel(segment.remotePin))
+                        : (!isVirtual || (isValidAuxNodeId(segment.nodeId) && isValidAuxRemotePin(segment.remotePin)));
 
     if (segment.id[0] == '\0' || !pinValid || !bindingValid ||
         segment.rule.highActionCount > MAX_RULE_ACTIONS_PER_SIDE ||
