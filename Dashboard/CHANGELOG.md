@@ -1,3 +1,9 @@
+## Dashboard 1.47.3 — Turbopack-only builds and repaired Dana font assets
+
+- Fixes both `next/font/local` Dana references to the actual case-sensitive files under `public/Fonts/Dana/`, preventing unresolved font assets during CSS generation.
+- Pins development and production build scripts to Turbopack explicitly, removes the Webpack development script, and restores Turbopack graph-based CSS chunking as the single build strategy.
+- Dashboard-only build/runtime asset correction; Native remains unchanged.
+
 ## Dashboard 1.47.2 — Bundler-aware CSS chunking
 
 - Keeps Turbopack's graph-based CSS chunking while using Next.js' supported default CSS chunking strategy for Webpack builds and the explicit Webpack development command.

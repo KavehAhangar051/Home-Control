@@ -12,12 +12,12 @@ import "./globals.css"; // Global styles
 const dana = localFont({
   src: [
     {
-      path: "../public/Fonts/Dana-Medium.woff2",
+      path: "../public/Fonts/Dana/dana-medium.woff2",
       weight: "400 600",
       style: "normal",
     },
     {
-      path: "../public/Fonts/Dana-ExtraBold.woff2",
+      path: "../public/Fonts/Dana/dana-extrabold.woff2",
       weight: "700 900",
       style: "normal",
     },
