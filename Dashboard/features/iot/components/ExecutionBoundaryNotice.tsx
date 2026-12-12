@@ -26,7 +26,7 @@ const BOUNDARY_META: Record<
     icon: Cpu,
     badge: "اجرا روی برد ESP32",
     description:
-      "شرط‌های استاندارد ورودی و قوانین همگام‌شده ترموستات به‌صورت آفلاین روی خود برد اجرا می‌شوند؛ حتی بدون اینترنت و مرورگر باز (به‌جز عملیات HTTP/بازه زمانی).",
+      "شرط‌های استاندارد ورودی و قوانین همگام‌شده ترموستات به‌صورت آفلاین روی خود برد اجرا می‌شوند؛ حتی بدون اینترنت و مرورگر باز (به‌جز عملیات HTTP و شرط‌های بازه زمانی که از طریق سرویس ابری Worker پردازش می‌شوند).",
     containerClass: "border-success/35 bg-success-soft",
     badgeClass: "border-success/35 bg-card-bg-solid text-success",
     iconClass: "text-success",

@@ -146,7 +146,7 @@ export function ConditionActionsList({
           </h4>
           <span
             dir="ltr"
-            className="shrink-0 rounded bg-card-bg-solid px-1 py-0.5 font-mono text-[10px] tabular-nums text-text-muted"
+            className="shrink-0 rounded bg-card-bg-solid px-1 py-0.5 font-mono text-xs tabular-nums text-text-muted"
           >
             {actions.length}/{MAX_RULE_ACTIONS_PER_SIDE}
           </span>
@@ -155,7 +155,7 @@ export function ConditionActionsList({
           type="button"
           onClick={() => addAction()}
           disabled={!canAddMore}
-          className={`flex min-h-8 shrink-0 items-center justify-center gap-1 rounded-md border px-2 py-1 text-[10px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:opacity-50 sm:min-h-9 sm:text-[11px] ${
+          className={`flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-md border px-2 py-1 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:opacity-50 sm:min-h-11 sm:text-xs ${
             isHigh
               ? "border-accent3 text-accent3 hover:bg-accent3 hover:text-accent3-foreground"
               : "border-border-color text-text-primary hover:border-accent3 hover:text-accent3"
@@ -165,8 +165,8 @@ export function ConditionActionsList({
         </button>
       </div>
 
-      <div className="mb-2 flex flex-wrap items-center gap-1">
-        <span className="text-[10px] font-medium text-text-muted">افزودن سریع:</span>
+      <div className="mb-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+        <span className="col-span-2 text-xs font-medium text-text-muted sm:col-span-1">افزودن سریع:</span>
         {quickAddOptions.map((opt) => {
           const count = isHoldRepeatTrigger(opt.hold)
             ? actions.filter((a) => isHoldRepeatTrigger(a.reqHold)).length
@@ -178,7 +178,7 @@ export function ConditionActionsList({
               type="button"
               disabled={!canAddMore}
               onClick={() => addAction(opt.hold)}
-              className={`inline-flex min-h-7 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:opacity-45 ${
+              className={`inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:opacity-45 ${
                 count > 0
                   ? "border-accent3/50 bg-accent3/10 text-accent3 hover:bg-accent3/20"
                   : "border-border-color bg-card-bg-solid text-text-secondary hover:border-accent3/40 hover:text-text-primary"
@@ -187,7 +187,7 @@ export function ConditionActionsList({
               <Plus aria-hidden="true" className="size-2.5" />
               <span>{opt.label}</span>
               {count > 0 && (
-                <span className="rounded bg-accent3/20 px-1 font-mono text-[9px] tabular-nums">
+                <span className="rounded bg-accent3/20 px-1 font-mono text-xs tabular-nums">
                   {count}
                 </span>
               )}
@@ -199,7 +199,7 @@ export function ConditionActionsList({
       {hasClickCoexistence && (
         <div
           role="note"
-          className="mb-2 flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning-soft px-2 py-1.5 text-[10px] leading-relaxed text-amber-800 dark:text-amber-300"
+          className="mb-2 flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning-soft px-2 py-1.5 text-xs leading-relaxed text-warning"
         >
           <Info aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
           <p className="leading-relaxed">
@@ -211,7 +211,7 @@ export function ConditionActionsList({
       {hasMixedConditionalTrigger && (
         <div
           role="note"
-          className="mb-2 flex items-start gap-1.5 rounded-lg border border-accent3/35 bg-accent3/10 px-2 py-1.5 text-[10px] leading-relaxed text-text-secondary"
+          className="mb-2 flex items-start gap-1.5 rounded-lg border border-accent3/35 bg-accent3/10 px-2 py-1.5 text-xs leading-relaxed text-text-secondary"
         >
           <Info aria-hidden="true" className="mt-0.5 size-3 shrink-0 text-accent3" />
           <p className="leading-relaxed">
@@ -221,7 +221,7 @@ export function ConditionActionsList({
         </div>
       )}
       {actions.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border-color/70 px-2 py-3 text-center text-[10px] text-text-tertiary sm:text-[11px]">
+        <div className="rounded-lg border border-dashed border-border-color/70 px-2 py-3 text-center text-xs text-text-tertiary sm:text-xs">
           برای این وضعیت عملیاتی ثبت نشده است.
         </div>
       ) : (

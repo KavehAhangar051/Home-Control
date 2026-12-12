@@ -1,3 +1,9 @@
+## Dashboard 1.47.6 — Refined mobile condition editor
+
+- Restructures condition and analog-range controls for narrow phones, keeps numeric inputs at 44px+ with 16px mobile text, and raises compact labels and status copy to at least 12px.
+- Uses semantic warning colors, the shared icon set, and a dynamically reported analog-range limit; clarifies that HTTP actions and time-range conditions run through the cloud Worker. Rule persistence and execution behavior are unchanged.
+- Dashboard-only responsive UI/accessibility update; Native remains unchanged.
+
 ## Dashboard 1.47.5 — Compact mobile update and Android settings
 
 - Mobile browsers now have one APK download with architecture selection, an installation guide, and a separate PWA update action. Full checksums stay on the download page.

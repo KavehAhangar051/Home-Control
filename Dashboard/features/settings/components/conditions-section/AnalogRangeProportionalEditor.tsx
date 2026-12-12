@@ -66,22 +66,21 @@ export function AnalogRangeProportionalEditor({
     <section className="space-y-2 rounded-lg border border-border-color/60 bg-card-bg-solid/50 p-2 sm:p-2.5">
       <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
         <div>
-          <h6 className="heading-subgroup">نسبت و تناسب (تنظیم پیوسته داخل بازه)</h6>
-          <p className="text-[10px] leading-tight text-text-muted">
-            تغییر مقدار ورودی در بازه ({inputMinLabel} تا {inputMaxLabel}) خروجی آنالوگ را به‌صورت
-            متناسب تنظیم می‌کند.
+          <h6 className="heading-subgroup whitespace-nowrap">نسبت و تناسب</h6>
+          <p className="text-xs leading-tight text-text-muted">
+            با تغییر مقدار ورودی در بازه ({inputMinLabel} تا {inputMaxLabel})، خروجی آنالوگ به‌صورت پیوسته تنظیم می‌شود.
           </p>
         </div>
         <span
           dir="ltr"
-          className="rounded bg-card-bg-solid px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-text-secondary"
+          className="rounded bg-card-bg-solid px-1.5 py-0.5 font-mono text-xs tabular-nums text-text-secondary"
         >
           {actions.length}/{MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS}
         </span>
       </div>
 
       {actions.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border-color/70 px-2 py-2 text-[10px] text-text-muted sm:text-[11px]">
+        <p className="rounded-lg border border-dashed border-border-color/70 px-2 py-2 text-xs text-text-muted sm:text-xs">
           عملیات نسبت و تناسب تعریف نشده است.
         </p>
       ) : (
@@ -107,11 +106,11 @@ export function AnalogRangeProportionalEditor({
                 className="space-y-2 border-t border-border-color/50 pt-2 first:border-t-0 first:pt-0"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] font-bold tabular-nums text-text-primary">
+                  <span className="font-mono text-xs font-bold tabular-nums text-text-primary">
                     نسبت #{idx + 1}
                   </span>
                   <DeleteButton
-                    size="sm"
+                    size="default"
                     resetAfter={0}
                     onConfirm={() => handleRemove(idx)}
                     label={`حذف نسبت ${idx + 1}`}
@@ -122,7 +121,7 @@ export function AnalogRangeProportionalEditor({
                   <div>
                     <Label
                       htmlFor={`${itemBaseId}-target`}
-                      className="mb-1 block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                      className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
                     >
                       خروجی آنالوگ هدف
                     </Label>
@@ -130,7 +129,7 @@ export function AnalogRangeProportionalEditor({
                       id={`${itemBaseId}-target`}
                       value={targetPin}
                       onChange={(e) => handleUpdate(idx, { targetPin: e.target.value })}
-                      className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-[13px] sm:h-10 sm:text-sm"
+                      className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm sm:min-h-11 sm:text-sm"
                     >
                       <option value="">
                         {analogOutputSegments.length === 0
@@ -151,7 +150,7 @@ export function AnalogRangeProportionalEditor({
                   <div>
                     <Label
                       htmlFor={`${itemBaseId}-unit`}
-                      className="mb-1 block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                      className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
                     >
                       واحد خروجی
                     </Label>
@@ -170,7 +169,7 @@ export function AnalogRangeProportionalEditor({
                           outMax: Math.min(nextMax, Math.max(0, convertedMax)),
                         });
                       }}
-                      className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-[13px] sm:h-10 sm:text-sm"
+                      className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm sm:min-h-11 sm:text-sm"
                     >
                       <option value="percent">درصد (۰ تا ۱۰۰٪)</option>
                       <option value="raw">مقدار خام (۰ تا {maxDuty})</option>
@@ -182,7 +181,7 @@ export function AnalogRangeProportionalEditor({
                   <div>
                     <Label
                       htmlFor={`${itemBaseId}-out-min`}
-                      className="mb-1 block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                      className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
                     >
                       مقدار خروجی در شروع بازه ({unitLabel})
                     </Label>
@@ -201,13 +200,13 @@ export function AnalogRangeProportionalEditor({
                             : 0,
                         });
                       }}
-                      className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-left font-mono text-base tabular-nums sm:h-10 sm:text-sm"
+                      className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-left font-mono text-base tabular-nums sm:min-h-11 sm:text-sm"
                     />
                   </div>
                   <div>
                     <Label
                       htmlFor={`${itemBaseId}-out-max`}
-                      className="mb-1 block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                      className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
                     >
                       مقدار خروجی در پایان بازه ({unitLabel})
                     </Label>
@@ -226,12 +225,12 @@ export function AnalogRangeProportionalEditor({
                             : maxBound,
                         });
                       }}
-                      className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-left font-mono text-base tabular-nums sm:h-10 sm:text-sm"
+                      className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-left font-mono text-base tabular-nums sm:min-h-11 sm:text-sm"
                     />
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-text-secondary">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
                   <span dir="ltr" className="font-mono tabular-nums">
                     {inputMinLabel} → {item.outMin}
                     {unitLabel} | {inputMaxLabel} → {item.outMax}
@@ -246,7 +245,7 @@ export function AnalogRangeProportionalEditor({
                     <button
                       type="button"
                       onClick={() => handleUpdate(idx, { outMin: item.outMax, outMax: item.outMin })}
-                      className="rounded border border-border-color bg-card-bg-solid px-1.5 py-0.5 text-[10px] font-medium text-text-secondary transition-colors hover:border-accent3/50 hover:text-text-primary"
+                      className="min-h-11 rounded border border-border-color bg-card-bg-solid px-2.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:border-accent3/50 hover:text-text-primary"
                     >
                       معکوس‌کردن بازه
                     </button>
@@ -265,7 +264,7 @@ export function AnalogRangeProportionalEditor({
           actions.length >= MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS ||
           analogOutputSegments.length === 0
         }
-        className="inline-flex min-h-8 items-center justify-center gap-1 rounded-md border border-dashed border-accent3/45 px-2 py-1 text-[10px] font-semibold text-accent3 transition-colors hover:bg-accent3/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-40 sm:text-[11px]"
+        className="inline-flex min-h-11 items-center justify-center gap-1 rounded-md border border-dashed border-accent3/45 px-2 py-1 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-40 sm:text-xs"
       >
         {analogOutputSegments.length === 0
           ? "ابتدا یک خروجی آنالوگ بسازید"

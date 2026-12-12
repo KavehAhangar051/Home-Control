@@ -169,7 +169,7 @@ export function ConditionActionItem({
     <div className="relative min-w-0 border-t border-border-color/50 pt-2 first:border-t-0 first:pt-0">
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="font-mono text-[11px] font-bold tabular-nums text-text-primary">
+          <span className="font-mono text-xs font-bold tabular-nums text-text-primary">
             #{idx + 1}
           </span>
           {onAddSameTrigger && (
@@ -177,7 +177,7 @@ export function ConditionActionItem({
               type="button"
               disabled={!canAddSameTrigger}
               onClick={onAddSameTrigger}
-              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-accent3/35 bg-accent3/10 px-2 text-[10px] font-semibold text-accent3 transition-colors hover:bg-accent3/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-11 items-center gap-1 rounded-md border border-accent3/35 bg-accent3/10 px-2 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Plus aria-hidden="true" className="size-2.5" />
               <span>همین الگو</span>
@@ -186,11 +186,11 @@ export function ConditionActionItem({
         </div>
         <DeleteButton size="sm" resetAfter={0} onConfirm={onRemove} label="حذف عملیات" />
       </div>
-      <div className="flex min-w-0 flex-col gap-2 text-[11px] sm:gap-2.5 sm:text-xs">
+      <div className="flex min-w-0 flex-col gap-2 text-xs sm:gap-2.5 sm:text-xs">
         <div>
           <Label
             htmlFor={`${baseId}-action-kind`}
-            className="mb-1 block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+            className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
           >
             نوع عملیات
           </Label>
@@ -221,7 +221,7 @@ export function ConditionActionItem({
                 });
               }
             }}
-            className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-[13px] sm:h-10 sm:text-sm"
+            className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm sm:min-h-11 sm:text-sm"
           >
             <option value="segment">کنترل قطعه (محلی روی ESP)</option>
             <option value="http">درخواست HTTP/HTTPS (روی Worker)</option>
@@ -239,7 +239,7 @@ export function ConditionActionItem({
         <div hidden={isHttpAction}>
           <Label
             htmlFor={holdId}
-            className="mb-1 block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+            className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
           >
             الگوی فشردن کلید
           </Label>
@@ -260,7 +260,7 @@ export function ConditionActionItem({
               const val = Number.parseInt(e.target.value, 10);
               onUpdate({ reqHold: Number.isFinite(val) ? val : 0 });
             }}
-            className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-[13px] sm:h-10 sm:text-sm"
+            className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm sm:min-h-11 sm:text-sm"
           >
             {digitalSensor ? (
               <option value={0}>تغییر وضعیت (فوری)</option>
@@ -279,7 +279,7 @@ export function ConditionActionItem({
             <div className="mt-2 space-y-1">
               <Label
                 htmlFor={`${baseId}-repeat-ms`}
-                className="block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                className="block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
               >
                 بازه تکرار حین نگه‌داشتن (میلی‌ثانیه)
               </Label>
@@ -314,9 +314,9 @@ export function ConditionActionItem({
                   setRepeatDraft(String(clamped));
                   onUpdate({ reqHold: -clamped, actionType: 0, delay: 0 });
                 }}
-                className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-left font-mono text-base tabular-nums sm:h-10 sm:text-sm"
+                className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-left font-mono text-base tabular-nums sm:min-h-11 sm:text-sm"
               />
-              <p className="text-[10px] leading-relaxed text-text-muted">
+              <p className="text-xs leading-relaxed text-text-muted">
                 تا زمانی که کلید نگه داشته شود، هر {repeatIntervalMs} میلی‌ثانیه یک‌بار بدون تداخل با
                 نگه‌داشتن‌های ۳/۵/۱۰ ثانیه اجرا می‌شود.
               </p>
@@ -327,7 +327,7 @@ export function ConditionActionItem({
           <div className="min-w-0 flex-1">
             <Label
               htmlFor={pinId}
-              className="mb-1 block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+              className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
             >
               خروجی هدف
             </Label>
@@ -336,7 +336,7 @@ export function ConditionActionItem({
               aria-label="پایه هدف GPIO"
               value={normalizedPin}
               onChange={(e) => handleTargetPinChange(e.target.value)}
-              className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-[13px] sm:h-10 sm:text-sm"
+              className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm sm:min-h-11 sm:text-sm"
             >
               <option value="">
                 {outputSegments.length === 0 ? "ابتدا یک قطعه خروجی بسازید" : "انتخاب خروجی هدف..."}
@@ -352,7 +352,7 @@ export function ConditionActionItem({
               ))}
             </Select>
             {normalizedPin === normalizedInputPin && normalizedPin.length > 0 && (
-              <p className="mt-1 text-[11px] leading-relaxed text-destructive sm:text-xs">
+              <p className="mt-1 text-xs leading-relaxed text-destructive sm:text-xs">
                 خروجی هدف نمی‌تواند همان پایه ورودی باشد.
               </p>
             )}
@@ -361,7 +361,7 @@ export function ConditionActionItem({
             <div className="min-w-0 flex-1">
               <Label
                 htmlFor={stateId}
-                className="mb-1 block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+                className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
               >
                 وضعیت خروجی
               </Label>
@@ -396,7 +396,7 @@ export function ConditionActionItem({
                     targetValue: undefined,
                   });
                 }}
-                className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-[13px] sm:h-10 sm:text-sm"
+                className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm sm:min-h-11 sm:text-sm"
               >
                 <option value="1">روشن</option>
                 <option value="0">خاموش</option>
@@ -470,7 +470,7 @@ export function ConditionActionItem({
         <div hidden={needsWorker || isRepeatHold}>
           <Label
             htmlFor={typeId}
-            className="mb-1 block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+            className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
           >
             زمان‌بندی عملیات
           </Label>
@@ -485,7 +485,7 @@ export function ConditionActionItem({
                 delay: nextType > 0 ? Math.max(1, action.delay || 10) : 0,
               });
             }}
-            className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-[13px] sm:h-10 sm:text-sm"
+            className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm sm:min-h-11 sm:text-sm"
           >
             <option value={0}>فوری</option>
             <option value={1}>اجرا پس از تأخیر</option>
@@ -496,7 +496,7 @@ export function ConditionActionItem({
           <div>
             <Label
               htmlFor={delayId}
-              className="mb-1 block text-[10px] font-medium leading-tight text-text-secondary sm:text-[11px]"
+              className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
             >
               {action.actionType === 1 ? "مدت تأخیر (ثانیه)" : "مدت اجرا (ثانیه)"}
             </Label>
@@ -513,7 +513,7 @@ export function ConditionActionItem({
                   delay: Number.isFinite(parsed) ? Math.min(60, Math.max(1, parsed)) : 1,
                 });
               }}
-              className="h-9 rounded-lg bg-card-bg-solid px-2.5 text-left font-mono text-base tabular-nums sm:h-10 sm:text-sm"
+              className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-left font-mono text-base tabular-nums sm:min-h-11 sm:text-sm"
               dir="ltr"
             />
           </div>

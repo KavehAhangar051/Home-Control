@@ -38,7 +38,7 @@ export function ConditionSegment({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-3.5 rounded-xl border border-border-color bg-card-bg-solid p-3.5 sm:gap-5 sm:rounded-2xl sm:p-5"
+      className="flex flex-col gap-3 rounded-lg border border-border-color/70 bg-card-bg-solid p-2.5 sm:gap-5 sm:rounded-2xl sm:border-border-color sm:p-5"
     >
       <header className="flex flex-col gap-2.5 border-b border-border-color/70 pb-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:pb-4">
         <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
@@ -49,7 +49,7 @@ export function ConditionSegment({
             <h3 id={titleId} className="heading-item min-w-0 break-words">
               {segment.title}
             </h3>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-relaxed sm:gap-x-3 sm:text-xs">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs leading-relaxed sm:gap-x-3 sm:text-xs">
               <span className="font-semibold text-accent3">
                 {isAnalogInput ? "ورودی آنالوگ" : "ورودی دیجیتال"}
               </span>
@@ -64,7 +64,7 @@ export function ConditionSegment({
         {isAnalogInput && (
           <span
             dir="ltr"
-            className="w-fit shrink-0 rounded-md border border-border-color bg-bg-primary px-2 py-1 font-mono text-[10px] font-medium tabular-nums text-text-secondary sm:rounded-lg sm:px-3 sm:py-2 sm:text-xs"
+            className="w-fit shrink-0 rounded-md border border-border-color bg-bg-primary px-2 py-1 font-mono text-xs font-medium tabular-nums text-text-secondary sm:rounded-lg sm:px-3 sm:py-2 sm:text-xs"
           >
             ADC {resolution}-bit · 0..{maxAdcValue}
           </span>

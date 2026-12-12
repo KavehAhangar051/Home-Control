@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo } from "react";
-import { Search } from "lucide-react";
+import { Search01 } from "@/components/animate-ui/icons/hugeicons/search-01";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -95,12 +95,12 @@ export function ConditionSegmentFilters({
         <div className="min-w-0 space-y-1.5">
           <label
             htmlFor={searchId}
-            className="block text-[11px] font-medium text-text-secondary sm:text-xs"
+            className="block text-xs font-medium text-text-secondary sm:text-xs"
           >
             جست‌وجوی ورودی
           </label>
           <div className="relative">
-            <Search
+            <Search01
               aria-hidden="true"
               className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-text-muted"
             />
@@ -120,7 +120,7 @@ export function ConditionSegmentFilters({
         <div className="min-w-0 space-y-1.5">
           <span
             id={componentLabelId}
-            className="block text-[11px] font-medium text-text-secondary sm:text-xs"
+            className="block text-xs font-medium text-text-secondary sm:text-xs"
           >
             نوع قطعه
           </span>
@@ -146,7 +146,7 @@ export function ConditionSegmentFilters({
 
       <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
         <fieldset className="m-0 min-w-0 border-0 p-0">
-          <legend className="mb-1.5 text-[11px] font-medium text-text-secondary sm:mb-0 sm:me-1 sm:inline sm:text-xs">
+          <legend className="mb-1.5 text-xs font-medium text-text-secondary sm:mb-0 sm:me-1 sm:inline sm:text-xs">
             نوع ورودی
           </legend>
           <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
@@ -163,12 +163,12 @@ export function ConditionSegmentFilters({
                   onClick={() => onKindFilterChange(option.value)}
                   className={
                     isActive
-                      ? "min-h-11 justify-center gap-1.5 border border-accent3/35 bg-accent3/10 px-2 text-[11px] text-accent3 sm:gap-2 sm:px-3 sm:text-xs"
-                      : "min-h-11 justify-center gap-1.5 px-2 text-[11px] sm:gap-2 sm:px-3 sm:text-xs"
+                      ? "min-h-11 justify-center gap-1.5 border border-accent3/35 bg-accent3/10 px-2 text-xs text-accent3 sm:gap-2 sm:px-3 sm:text-xs"
+                      : "min-h-11 justify-center gap-1.5 px-2 text-xs sm:gap-2 sm:px-3 sm:text-xs"
                   }
                 >
                   {option.label}
-                  <span className="font-mono text-[10px] tabular-nums opacity-75 sm:text-[11px]">
+                  <span className="font-mono text-xs tabular-nums opacity-75 sm:text-xs">
                     {formatCount(option.count)}
                   </span>
                 </Button>
@@ -182,7 +182,7 @@ export function ConditionSegmentFilters({
             role="status"
             aria-live="polite"
             aria-atomic="true"
-            className="text-[11px] font-medium tabular-nums text-text-secondary sm:text-xs"
+            className="text-xs font-medium tabular-nums text-text-secondary sm:text-xs"
           >
             {formatCount(filteredCount)} از {formatCount(segments.length)} ورودی
           </span>
@@ -192,7 +192,7 @@ export function ConditionSegmentFilters({
               variant="ghost"
               size="lg"
               onClick={onClearFilters}
-              className="min-h-11 px-2.5 text-[11px] font-semibold sm:px-3 sm:text-xs"
+              className="min-h-11 px-2.5 text-xs font-semibold sm:px-3 sm:text-xs"
             >
               پاک‌کردن فیلترها
             </Button>

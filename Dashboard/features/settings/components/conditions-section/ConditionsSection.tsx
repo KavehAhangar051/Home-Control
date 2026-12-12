@@ -66,7 +66,7 @@ export default function ConditionsSection() {
 
   return (
     <section aria-labelledby="conditions-heading" className="space-y-fluid-md">
-      <div className="flex flex-col gap-fluid-xs rounded-xl border border-border-color/80 bg-bg-primary/50 p-fluid-sm @xl/settings-card:flex-row @xl/settings-card:items-center @xl/settings-card:justify-between">
+      <div className="flex flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border border-border-color/60 bg-bg-primary/35 p-2 @xl/settings-card:flex-row @xl/settings-card:items-center @xl/settings-card:justify-between sm:rounded-xl sm:p-fluid-sm">
         <div className="min-w-0 space-y-fluid-unit">
           <h2 id="conditions-heading" className="heading-panel">
             شرط‌ها و ورودی‌ها
@@ -94,8 +94,8 @@ export default function ConditionsSection() {
           <p className="text-xs font-medium text-text-primary sm:text-sm">
             قطعه ورودی ثبت نشده است
           </p>
-          <p className="mx-auto max-w-sm text-[11px] leading-relaxed text-text-muted sm:text-xs">
-            ابتدا در بخش «پالایه و ماژول‌ها» یک ورودی دیجیتال یا سنسور آنالوگ بسازید
+          <p className="mx-auto max-w-sm text-xs leading-relaxed text-text-muted sm:text-xs">
+            ابتدا در بخش «قطعات» یک ورودی دیجیتال یا سنسور آنالوگ بسازید
           </p>
         </Effect>
       ) : (
@@ -120,7 +120,7 @@ export default function ConditionsSection() {
               <p className="text-xs font-semibold text-text-primary sm:text-sm">
                 ورودی‌ای با این جست‌وجو یا فیلتر پیدا نشد
               </p>
-              <p className="text-[11px] text-text-secondary sm:text-xs">
+              <p className="text-xs text-text-secondary sm:text-xs">
                 عبارت جست‌وجو یا نوع قطعه را تغییر بده.
               </p>
               <Button
@@ -128,7 +128,7 @@ export default function ConditionsSection() {
                 variant="outline"
                 size="lg"
                 onClick={clearFilters}
-                className="mt-1.5 min-h-11 px-3 text-[11px] font-semibold sm:text-xs"
+                className="mt-1.5 min-h-11 px-3 text-xs font-semibold sm:text-xs"
               >
                 پاک‌کردن فیلترها
               </Button>
