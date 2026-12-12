@@ -32,8 +32,8 @@ export default function SliderStyleSection() {
 
   return (
     <div className="space-y-3" dir="rtl">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <Sliders className="size-4 text-accent3 shrink-0" aria-hidden="true" />
           <h3 className="heading-group">سبک اسلایدرها</h3>
         </div>
@@ -42,26 +42,29 @@ export default function SliderStyleSection() {
           <button
             type="button"
             onClick={resetSliderStyle}
-            className="inline-flex items-center gap-1.5 text-xs text-text-muted hover:text-text-primary transition-colors py-1 px-2 rounded-md hover:bg-card-hover-bg shrink-0 whitespace-nowrap cursor-pointer"
+            className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs text-text-muted transition-colors hover:bg-card-hover-bg hover:text-text-primary max-[359px]:whitespace-normal sm:min-h-0 sm:whitespace-nowrap"
           >
-            <RefreshCw className="size-3.5" aria-hidden="true" />
+            <RefreshCw className="size-3.5 shrink-0" aria-hidden="true" />
             <span>بازگشت به هوشمند</span>
           </button>
         )}
       </div>
 
       {/* Live interactive preview for the currently selected slider style */}
-      <div className="rounded-xl border border-border-color bg-card-bg-solid p-3.5 space-y-2.5">
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="font-medium text-text-primary truncate">
+      <div className="space-y-2.5 rounded-xl border border-border-color bg-card-bg-solid p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <span className="font-medium text-text-primary break-words">
               پیش‌نمایش زنده: {activeOption.title}
             </span>
             <span className="text-[11px] text-text-muted shrink-0" dir="ltr">
               ({activeOption.englishName})
             </span>
           </div>
-          <span className="font-mono text-xs font-semibold tabular-nums text-accent3" dir="ltr">
+          <span
+            className="shrink-0 font-mono text-xs font-semibold tabular-nums text-accent3"
+            dir="ltr"
+          >
             {previewValue}%
           </span>
         </div>

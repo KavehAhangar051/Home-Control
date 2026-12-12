@@ -8,11 +8,11 @@ import { Select } from "@/components/ui/select";
 import type { Segment } from "@/features/iot";
 import {
   CONDITION_COMPONENT_FILTERS,
+  type ConditionComponentFilter,
+  type ConditionSegmentKindFilter,
   getConditionComponentFilter,
   getConditionSegmentKind,
   parseConditionComponentFilter,
-  type ConditionComponentFilter,
-  type ConditionSegmentKindFilter,
 } from "./conditionSegmentFilters";
 
 interface Props {
@@ -149,7 +149,7 @@ export function ConditionSegmentFilters({
           <legend className="mb-1.5 text-xs font-medium text-text-secondary sm:mb-0 sm:me-1 sm:inline sm:text-xs">
             نوع ورودی
           </legend>
-          <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+          <div className="grid grid-cols-1 gap-1.5 min-[360px]:grid-cols-3 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
             {kindOptions.map((option) => {
               const isActive = kindFilter === option.value;
 

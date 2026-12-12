@@ -112,12 +112,12 @@ function BackgroundColorControl({
   const isOpen = openPicker === id;
 
   const rowClassName =
-    "relative flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-3 " +
+    "relative flex min-w-0 flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-3 " +
     (isOpen ? "z-30" : "z-0");
 
   return (
     <div className={rowClassName}>
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <span className="text-xs font-semibold text-text-primary">{label}</span>
         <p className="mt-1 text-xs leading-5 text-text-secondary">{description}</p>
       </div>
@@ -130,7 +130,7 @@ function BackgroundColorControl({
           onOpenChange={(nextOpen) => onOpenChange(nextOpen ? id : null)}
         >
           <ColorPickerTrigger aria-label={"انتخاب " + label} />
-          <ColorPickerContent align="start">
+          <ColorPickerContent align="start" className="max-w-[calc(100vw-2rem)]">
             <ColorPickerArea />
             <div className="flex items-center gap-2">
               <ColorPickerEyeDropper />
@@ -308,8 +308,8 @@ export default function ColorsSection() {
   return (
     <div className="space-y-fluid-md text-start" dir="rtl">
       <section className="space-y-fluid-xs">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
+        <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-3">
+          <div className="min-w-0 flex-1 space-y-1">
             <h2 className="heading-panel">ظاهر داشبورد</h2>
             <p className="text-xs leading-5 text-text-secondary">
               تم‌های آماده به تنظیمات شخصی‌سازی قبلی اضافه شده‌اند و جایگزین آن‌ها نیستند.
@@ -325,7 +325,7 @@ export default function ColorsSection() {
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2 sm:grid-cols-3">
           {DASHBOARD_THEME_PRESETS.map((preset) => (
             <ThemePresetCard
               key={preset.id}
@@ -407,24 +407,28 @@ export default function ColorsSection() {
               key={option.value}
               value={option.value}
               aria-label={`${option.title}؛ ${option.description}${option.isDefault ? "؛ پیش‌فرض" : ""}`}
-              className="group relative flex min-h-[76px] w-full items-center gap-3 rounded-xl border border-border-color bg-card-bg-solid p-3 text-right text-xs transition-[border-color,background-color] duration-150 aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg aria-pressed:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:min-h-[148px] sm:flex-col sm:justify-center sm:gap-2 sm:text-center"
+              className="group relative flex h-auto min-h-[76px] w-full min-w-0 flex-col items-start gap-2.5 whitespace-normal rounded-xl border border-border-color bg-card-bg-solid p-3 text-right text-xs transition-[border-color,background-color] duration-150 aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg aria-pressed:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 min-[360px]:flex-row min-[360px]:items-center min-[360px]:gap-3 sm:min-h-[148px] sm:flex-col sm:justify-center sm:gap-2 sm:text-center"
             >
               <ThemeTransitionPreview variant={option.value} />
 
-              <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-none sm:items-center">
+              <span className="flex w-full min-w-0 flex-1 flex-col gap-1 pe-7 min-[360px]:w-auto min-[360px]:pe-0 sm:w-full sm:flex-none sm:items-center">
                 <span className="flex flex-wrap items-center gap-1.5 sm:justify-center">
-                  <span className="font-semibold text-text-primary">{option.title}</span>
+                  <span className="break-words font-semibold text-text-primary">
+                    {option.title}
+                  </span>
                   {option.isDefault && (
                     <span className="rounded-md bg-accent3-transparent px-1.5 py-0.5 text-xs font-medium text-accent3">
                       پیش‌فرض
                     </span>
                   )}
                 </span>
-                <span className="text-xs leading-5 text-text-secondary">{option.description}</span>
+                <span className="break-words text-xs leading-5 text-text-secondary">
+                  {option.description}
+                </span>
               </span>
 
               <span
-                className="flex size-5 shrink-0 items-center justify-center rounded-md border border-border-color text-transparent transition-colors duration-150 group-aria-pressed:border-accent3 group-aria-pressed:bg-accent3 group-aria-pressed:text-accent3-foreground sm:absolute sm:start-2 sm:top-2"
+                className="absolute end-3 top-3 flex size-5 shrink-0 items-center justify-center rounded-md border border-border-color text-transparent transition-colors duration-150 group-aria-pressed:border-accent3 group-aria-pressed:bg-accent3 group-aria-pressed:text-accent3-foreground min-[360px]:static sm:absolute sm:end-auto sm:start-2 sm:top-2"
                 aria-hidden="true"
               >
                 <Check className="size-3.5" />
@@ -445,11 +449,11 @@ export default function ColorsSection() {
 
         {/* رنگ جانبی اول */}
         <div
-          className={`relative flex items-center justify-between gap-3 py-3 px-3 rounded-lg border border-border-color bg-card-bg-solid ${
+          className={`relative flex min-w-0 flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-lg border border-border-color bg-card-bg-solid px-3 py-3 ${
             openPicker === "accent3" ? "z-30" : "z-0"
           }`}
         >
-          <div>
+          <div className="min-w-0 flex-1">
             <span className="text-xs font-medium text-text-primary">رنگ جانبی اول</span>
             <p className="text-xs text-text-secondary mt-0.5">المان‌ها، کادرهای فعال و نشانگرها</p>
           </div>
@@ -463,7 +467,7 @@ export default function ColorsSection() {
               onOpenChange={(isOpen) => setOpenPicker(isOpen ? "accent3" : null)}
             >
               <ColorPickerTrigger />
-              <ColorPickerContent align="start">
+              <ColorPickerContent align="start" className="max-w-[calc(100vw-2rem)]">
                 <ColorPickerArea />
                 <div className="flex items-center gap-2">
                   <ColorPickerEyeDropper />
@@ -485,11 +489,11 @@ export default function ColorsSection() {
 
         {/* رنگ جانبی دوم */}
         <div
-          className={`relative flex items-center justify-between gap-3 py-3 px-3 rounded-lg border border-border-color bg-card-bg-solid ${
+          className={`relative flex min-w-0 flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-lg border border-border-color bg-card-bg-solid px-3 py-3 ${
             openPicker === "accent4" ? "z-30" : "z-0"
           }`}
         >
-          <div>
+          <div className="min-w-0 flex-1">
             <span className="text-xs font-medium text-text-primary">رنگ جانبی دوم</span>
             <p className="text-xs text-text-secondary mt-0.5">اکشن‌های مکمل و هایلایت‌ها</p>
           </div>
@@ -503,7 +507,7 @@ export default function ColorsSection() {
               onOpenChange={(isOpen) => setOpenPicker(isOpen ? "accent4" : null)}
             >
               <ColorPickerTrigger />
-              <ColorPickerContent align="start">
+              <ColorPickerContent align="start" className="max-w-[calc(100vw-2rem)]">
                 <ColorPickerArea />
                 <div className="flex items-center gap-2">
                   <ColorPickerEyeDropper />
@@ -526,11 +530,11 @@ export default function ColorsSection() {
         <Accent4CycleToggle />
         {accent4CycleEnabled && (
           <div
-            className={`relative flex items-center justify-between gap-3 py-3 px-3 rounded-lg border border-border-color bg-card-bg-solid ${
+            className={`relative flex min-w-0 flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-lg border border-border-color bg-card-bg-solid px-3 py-3 ${
               openPicker === "accent4Secondary" ? "z-30" : "z-0"
             }`}
           >
-            <div>
+            <div className="min-w-0 flex-1">
               <span className="text-xs font-medium text-text-primary">رنگ جایگزین در چرخه</span>
             </div>
             <div className="relative shrink-0">
@@ -542,7 +546,7 @@ export default function ColorsSection() {
                 onOpenChange={(isOpen) => setOpenPicker(isOpen ? "accent4Secondary" : null)}
               >
                 <ColorPickerTrigger aria-label="انتخاب رنگ جایگزین در چرخه" />
-                <ColorPickerContent align="start">
+                <ColorPickerContent align="start" className="max-w-[calc(100vw-2rem)]">
                   <ColorPickerArea />
                   <div className="flex items-center gap-2">
                     <ColorPickerEyeDropper />

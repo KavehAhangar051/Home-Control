@@ -19,16 +19,16 @@ export function AudioTrackInfo({ trackInfo, isLoading, onNext, onPrev }: Props) 
   if (!trackInfo) return null;
 
   return (
-    <div className="p-4 bg-card-bg-solid border border-border-color rounded-xl flex items-center justify-between">
-      <div className="flex items-center gap-3 max-w-[70%]">
-        <div className="size-8 shrink-0 rounded-full bg-accent3-transparent flex items-center justify-center">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid p-3 sm:p-4">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent3-transparent">
           <Music aria-hidden="true" className="size-4 text-accent3" />
         </div>
-        <div className="text-right overflow-hidden">
+        <div className="min-w-0 flex-1 text-start">
           <Tooltip>
             <TooltipTrigger
               render={
-                <span className="block text-xs font-bold text-text-primary truncate">
+                <span className="block truncate text-xs font-bold text-text-primary">
                   {trackInfo.title}
                 </span>
               }
@@ -38,7 +38,7 @@ export function AudioTrackInfo({ trackInfo, isLoading, onNext, onPrev }: Props) 
           <Tooltip>
             <TooltipTrigger
               render={
-                <span className="block text-xs text-text-muted mt-0.5 truncate">
+                <span className="mt-0.5 block truncate text-xs text-text-muted">
                   {trackInfo.creator}
                 </span>
               }
@@ -47,49 +47,49 @@ export function AudioTrackInfo({ trackInfo, isLoading, onNext, onPrev }: Props) 
           </Tooltip>
         </div>
       </div>
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-1 ml-2 rtl:mr-2 rtl:ml-0">
+      <div className="flex shrink-0 items-center gap-2 max-[359px]:w-full max-[359px]:justify-between">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             aria-label="آهنگ قبلی"
             onClick={onPrev}
             disabled={isLoading}
-            className="p-1.5 rounded bg-card-hover-bg text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50"
+            className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg bg-card-hover-bg text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:opacity-50"
           >
-            <SkipBack aria-hidden="true" className="size-3.5" />
+            <SkipBack aria-hidden="true" className="size-4" />
           </button>
           <button
             type="button"
             aria-label="آهنگ بعدی"
             onClick={onNext}
             disabled={isLoading}
-            className="p-1.5 rounded bg-card-hover-bg text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50"
+            className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg bg-card-hover-bg text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:opacity-50"
           >
-            <SkipForward aria-hidden="true" className="size-3.5" />
+            <SkipForward aria-hidden="true" className="size-4" />
           </button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <a
+                  href={trackInfo.url}
+                  download
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="دانلود موزیک"
+                  className="inline-flex size-10 items-center justify-center rounded-lg bg-bg-main text-text-secondary transition-colors hover:text-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                >
+                  <Download aria-hidden="true" className="size-4" />
+                </a>
+              }
+            />
+            <TooltipContent>دانلود موزیک</TooltipContent>
+          </Tooltip>
         </div>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <a
-                href={trackInfo.url}
-                download
-                target="_blank"
-                rel="noreferrer"
-                aria-label="دانلود موزیک"
-                className="p-1.5 rounded bg-bg-main text-text-secondary hover:text-accent3 transition-colors"
-              >
-                <Download aria-hidden="true" className="size-3.5" />
-              </a>
-            }
-          />
-          <TooltipContent>دانلود موزیک</TooltipContent>
-        </Tooltip>
-        <div className="flex gap-1" aria-hidden="true">
+        <div className="flex shrink-0 gap-1" aria-hidden="true">
           {[1, 2, 3, 4].map((bar) => (
             <div
               key={bar}
-              className="w-1 h-3 bg-accent3 rounded-full animate-pulse opacity-60"
+              className="h-3 w-1 animate-pulse rounded-full bg-accent3 opacity-60"
               style={{ animationDelay: `${bar * 0.1}s` }}
             />
           ))}

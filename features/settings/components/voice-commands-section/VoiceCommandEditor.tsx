@@ -1,6 +1,6 @@
+import { Button } from "@/components/ui/button";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { X } from "@/components/ui/hugeicons-groups/shell";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import type { AutomationAction, Macro, Segment } from "@/features/iot";
@@ -33,14 +33,14 @@ export function VoiceCommandEditor({
 }: Props) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+      <div className="grid min-w-0 grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
         <Input
           type="text"
           aria-label="عبارت فرمان صوتی"
           value={newCommandPhrase}
           onChange={(e) => setNewCommandPhrase(e.target.value)}
           placeholder="عبارتی که می‌گویید؛ مثلاً: رقص نور"
-          className="col-span-2 h-11 min-w-0 w-full rounded-xl border-border-color bg-card-bg-solid px-4 text-base text-text-primary focus:border-accent3 sm:col-span-1 sm:text-sm"
+          className="col-span-1 h-11 min-w-0 w-full rounded-xl border-border-color bg-card-bg-solid px-4 text-base text-text-primary focus:border-accent3 min-[360px]:col-span-2 sm:col-span-1 sm:text-sm"
         />
         <Button
           type="button"

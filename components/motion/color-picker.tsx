@@ -1514,7 +1514,7 @@ export function ColorPickerContent({
                   marginLeft: shiftX !== 0 ? `${shiftX}px` : undefined,
                 }}
                 className={cn(
-                  "absolute z-50",
+                  "absolute z-50 max-w-[calc(100vw-2rem)]",
                   openUpward ? "bottom-full mb-2" : "top-full mt-2",
                   align === "end"
                     ? "right-0"
@@ -1529,7 +1529,10 @@ export function ColorPickerContent({
                   id={`${id}-content`}
                   role="dialog"
                   aria-label={props["aria-label"] ?? t("dialog")}
-                  className={cn("relative flex w-72 flex-col gap-3 p-3 text-left", className)}
+                  className={cn(
+                    "relative flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-3 p-3 text-left",
+                    className,
+                  )}
                 >
                   {/* The surface fades on its own layer so the morphing area is never faded with it. */}
                   <m.div
