@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Save } from "@/components/ui/hugeicons-groups/controls";
 import { WifiPasswordInput } from "./WifiPasswordInput";
@@ -13,6 +13,7 @@ interface Props {
   tempPassword: string;
   setTempPassword: (val: string) => void;
   errors: WifiCredentialErrors;
+  isSaving: boolean;
   onSave: () => void;
   onCancel: () => void;
 }
@@ -24,9 +25,13 @@ export function WifiNetworkEditor({
   tempPassword,
   setTempPassword,
   errors,
+  isSaving,
   onSave,
   onCancel,
 }: Props) {
+  const baseId = useId();
+  const ssidId = `${baseId}-ssid`;
+  const passwordId = `${baseId}-password`;
   const [showPassword, setShowPassword] = useState(false);
   const ssidInputRef = useRef<HTMLInputElement>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
@@ -42,13 +47,13 @@ export function WifiNetworkEditor({
   }, [errors.ssid, errors.password]);
 
   return (
-    <div className="@container space-y-4 py-4">
+    <div className="@container space-y-4">
       <h3 className="heading-group">{title}</h3>
 
-      <div className="grid grid-cols-1 gap-x-6 gap-y-5 @lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-3 @lg:grid-cols-2 @lg:gap-y-5">
         <div className="min-w-0 space-y-2">
-          <div className="flex min-h-11 items-center justify-between gap-3">
-            <Label htmlFor="wifi-network-ssid" className="min-w-0 text-sm font-bold">
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor={ssidId} className="min-w-0 text-sm font-bold">
               نام شبکه (SSID)
             </Label>
             <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-text-secondary">
@@ -56,9 +61,9 @@ export function WifiNetworkEditor({
             </span>
           </div>
           <Input
-            id="wifi-network-ssid"
+            id={ssidId}
             ref={ssidInputRef}
-            name="wifi-network-ssid"
+            name={`${baseId}-ssid`}
             type="text"
             autoComplete="off"
             autoCapitalize="none"
@@ -66,22 +71,18 @@ export function WifiNetworkEditor({
             value={tempSsid}
             onChange={(event) => setTempSsid(event.target.value)}
             placeholder="نام شبکه"
-            className="h-11 bg-card-bg-solid text-base sm:text-sm"
+            className="min-h-11 bg-card-bg-solid text-base sm:text-sm"
             dir="auto"
             aria-invalid={Boolean(errors.ssid) || undefined}
-            aria-describedby={errors.ssid ? "wifi-network-ssid-error" : "wifi-network-ssid-help"}
+            aria-describedby={errors.ssid ? `${ssidId}-error` : `${ssidId}-help`}
           />
-          <div className="min-h-10 pt-1">
+          <div>
             {errors.ssid ? (
-              <p
-                id="wifi-network-ssid-error"
-                className="text-xs leading-5 text-destructive"
-                role="alert"
-              >
+              <p id={`${ssidId}-error`} className="text-xs leading-5 text-destructive" role="alert">
                 {errors.ssid}
               </p>
             ) : (
-              <p id="wifi-network-ssid-help" className="text-xs leading-5 text-text-secondary">
+              <p id={`${ssidId}-help`} className="text-xs leading-5 text-text-secondary">
                 حداکثر ۳۲ بایت UTF-8.
               </p>
             )}
@@ -89,14 +90,14 @@ export function WifiNetworkEditor({
         </div>
 
         <div className="min-w-0 space-y-2">
-          <div className="flex min-h-11 items-center">
-            <Label htmlFor="wifi-network-password" className="text-sm font-bold">
+          <div className="flex items-center">
+            <Label htmlFor={passwordId} className="text-sm font-bold">
               رمز عبور شبکه
             </Label>
           </div>
           <WifiPasswordInput
-            id="wifi-network-password"
-            name="wifi-network-password"
+            id={passwordId}
+            name={`${baseId}-password`}
             inputRef={passwordInputRef}
             value={tempPassword}
             onChange={(event) => setTempPassword(event.target.value)}
@@ -105,23 +106,21 @@ export function WifiNetworkEditor({
             maxLength={63}
             autoComplete="new-password"
             dir="ltr"
-            className="h-11 bg-card-bg-solid pe-12 text-base sm:text-sm"
+            className="min-h-11 bg-card-bg-solid pe-12 text-base sm:text-sm"
             aria-invalid={Boolean(errors.password) || undefined}
-            aria-describedby={
-              errors.password ? "wifi-network-password-error" : "wifi-network-password-help"
-            }
+            aria-describedby={errors.password ? `${passwordId}-error` : `${passwordId}-help`}
           />
-          <div className="min-h-10 pt-1">
+          <div>
             {errors.password ? (
               <p
-                id="wifi-network-password-error"
+                id={`${passwordId}-error`}
                 className="text-xs leading-5 text-destructive"
                 role="alert"
               >
                 {errors.password}
               </p>
             ) : (
-              <p id="wifi-network-password-help" className="text-xs leading-5 text-text-secondary">
+              <p id={`${passwordId}-help`} className="text-xs leading-5 text-text-secondary">
                 برای شبکهٔ بدون رمز، خالی بگذارید؛ در غیر این صورت ۸ تا ۶۳ بایت.
                 <span className="ms-1 tabular-nums">({passwordBytes}/۶۳)</span>
               </p>
@@ -130,13 +129,25 @@ export function WifiNetworkEditor({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onCancel} className="min-h-11">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-end">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          disabled={isSaving}
+          className="min-h-11 w-full sm:w-auto"
+        >
           لغو
         </Button>
-        <Button type="button" variant="accent" onClick={onSave} className="min-h-11">
+        <Button
+          type="button"
+          variant="accent"
+          onClick={onSave}
+          disabled={isSaving}
+          className="min-h-11 w-full sm:w-auto"
+        >
           <Save className="size-4" aria-hidden="true" />
-          ذخیره شبکه
+          {isSaving ? "در حال ذخیره..." : "ذخیره شبکه"}
         </Button>
       </div>
     </div>

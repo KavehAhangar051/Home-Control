@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
@@ -43,6 +43,9 @@ function WifiAccessPointEditor({
   onSave,
   onCancel,
 }: WifiAccessPointEditorProps) {
+  const baseId = useId();
+  const ssidId = `${baseId}-ssid`;
+  const passwordId = `${baseId}-password`;
   const [showPassword, setShowPassword] = useState(false);
   const ssidInputRef = useRef<HTMLInputElement>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
@@ -59,25 +62,25 @@ function WifiAccessPointEditor({
 
   return (
     <div className="@container space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="heading-group">ویرایش مشخصات اکسس‌پوینت</h3>
+      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <h3 className="heading-group">ویرایش اکسس‌پوینت</h3>
         <Button
           type="button"
           variant="ghost"
           size="sm"
           onClick={onResetDefault}
           disabled={isSaving}
-          className="min-h-11 gap-1.5 px-3 text-xs text-text-secondary hover:text-text-primary"
+          className="min-h-11 w-full gap-1.5 px-3 text-xs text-text-secondary hover:text-text-primary sm:w-auto"
         >
           <RefreshCw className="size-3.5" aria-hidden="true" />
           بازنشانی به پیش‌فرض دستگاه
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-x-6 gap-y-5 @lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-3 @lg:grid-cols-2 @lg:gap-y-5">
         <div className="min-w-0 space-y-2">
-          <div className="flex min-h-11 items-center justify-between gap-3">
-            <Label htmlFor="wifi-ap-ssid" className="min-w-0 text-sm font-bold">
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor={ssidId} className="min-w-0 text-sm font-bold">
               نام شبکه (SSID) اکسس‌پوینت
             </Label>
             <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-text-secondary">
@@ -85,9 +88,9 @@ function WifiAccessPointEditor({
             </span>
           </div>
           <Input
-            id="wifi-ap-ssid"
+            id={ssidId}
             ref={ssidInputRef}
-            name="wifi-ap-ssid"
+            name={`${baseId}-ssid`}
             type="text"
             autoComplete="off"
             autoCapitalize="none"
@@ -95,22 +98,18 @@ function WifiAccessPointEditor({
             value={tempSsid}
             onChange={(event) => setTempSsid(event.target.value)}
             placeholder="خالی = نام پیش‌فرض دستگاه"
-            className="h-11 bg-card-bg-solid text-base sm:text-sm"
+            className="min-h-11 bg-card-bg-solid text-base sm:text-sm"
             dir="auto"
             aria-invalid={Boolean(errors.ssid) || undefined}
-            aria-describedby={errors.ssid ? "wifi-ap-ssid-error" : "wifi-ap-ssid-help"}
+            aria-describedby={errors.ssid ? `${ssidId}-error` : `${ssidId}-help`}
           />
-          <div className="min-h-10 pt-1">
+          <div>
             {errors.ssid ? (
-              <p
-                id="wifi-ap-ssid-error"
-                className="text-xs leading-5 text-destructive"
-                role="alert"
-              >
+              <p id={`${ssidId}-error`} className="text-xs leading-5 text-destructive" role="alert">
                 {errors.ssid}
               </p>
             ) : (
-              <p id="wifi-ap-ssid-help" className="text-xs leading-5 text-text-secondary">
+              <p id={`${ssidId}-help`} className="text-xs leading-5 text-text-secondary">
                 در صورت خالی بودن هر دو فیلد، نام پیش‌فرض مبتنی بر MAC استفاده می‌شود.
               </p>
             )}
@@ -118,14 +117,14 @@ function WifiAccessPointEditor({
         </div>
 
         <div className="min-w-0 space-y-2">
-          <div className="flex min-h-11 items-center">
-            <Label htmlFor="wifi-ap-password" className="text-sm font-bold">
+          <div className="flex items-center">
+            <Label htmlFor={passwordId} className="text-sm font-bold">
               رمز عبور اکسس‌پوینت
             </Label>
           </div>
           <WifiPasswordInput
-            id="wifi-ap-password"
-            name="wifi-ap-password"
+            id={passwordId}
+            name={`${baseId}-password`}
             inputRef={passwordInputRef}
             value={tempPassword}
             onChange={(event) => setTempPassword(event.target.value)}
@@ -135,21 +134,21 @@ function WifiAccessPointEditor({
             autoComplete="new-password"
             dir="ltr"
             placeholder="حداقل ۸ کاراکتر"
-            className="h-11 bg-card-bg-solid text-base sm:text-sm"
+            className="min-h-11 bg-card-bg-solid text-base sm:text-sm"
             aria-invalid={Boolean(errors.password) || undefined}
-            aria-describedby={errors.password ? "wifi-ap-password-error" : "wifi-ap-password-help"}
+            aria-describedby={errors.password ? `${passwordId}-error` : `${passwordId}-help`}
           />
-          <div className="min-h-10 pt-1">
+          <div>
             {errors.password ? (
               <p
-                id="wifi-ap-password-error"
+                id={`${passwordId}-error`}
                 className="text-xs leading-5 text-destructive"
                 role="alert"
               >
                 {errors.password}
               </p>
             ) : (
-              <p id="wifi-ap-password-help" className="text-xs leading-5 text-text-secondary">
+              <p id={`${passwordId}-help`} className="text-xs leading-5 text-text-secondary">
                 برای نام سفارشی، رمز ۸ تا ۶۳ بایت الزامی است.
                 <span className="ms-1 tabular-nums">({passwordBytes}/۶۳)</span>
               </p>
@@ -158,13 +157,13 @@ function WifiAccessPointEditor({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-end">
         <Button
           type="button"
           variant="outline"
           onClick={onCancel}
           disabled={isSaving}
-          className="min-h-11"
+          className="min-h-11 w-full sm:w-auto"
         >
           لغو
         </Button>
@@ -173,7 +172,7 @@ function WifiAccessPointEditor({
           variant="accent"
           onClick={onSave}
           disabled={isSaving}
-          className="min-h-11"
+          className="min-h-11 w-full sm:w-auto"
         >
           <Save className="size-4" aria-hidden="true" />
           {isSaving ? "در حال ذخیره..." : "ذخیره اکسس‌پوینت"}
@@ -282,7 +281,7 @@ export function WifiAccessPointCard() {
     <section aria-labelledby="wifi-ap-heading" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       <div className="space-y-1.5 lg:col-span-5 text-right">
         <h2 id="wifi-ap-heading" className="heading-panel">
-          اکسس‌پوینت راه‌اندازی (Provisioning AP)
+          اکسس‌پوینت راه‌اندازی
         </h2>
         <p className="text-xs leading-5 text-text-secondary">
           هنگامی که ESP32 نتواند به شبکه‌های ذخیره‌شده متصل شود، با این مشخصات نقطه دسترسی محلی ایجاد
@@ -332,9 +331,9 @@ export function WifiAccessPointCard() {
               fade
               transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             >
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 py-2">
+              <div className="flex min-w-0 flex-col gap-2 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:gap-y-3">
                 <div className="min-w-0 flex-1 space-y-1 text-right">
-                  <p className="truncate text-sm font-semibold text-text-primary">
+                  <p className="break-words text-sm font-semibold text-text-primary">
                     {hasCustomAp ? wifiApConfig?.ssid : "پیش‌فرض خودکار دستگاه (بر اساس آدرس MAC)"}
                   </p>
                   <p className="text-xs text-text-secondary">
@@ -344,7 +343,7 @@ export function WifiAccessPointCard() {
                   </p>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 items-center justify-end gap-1 sm:ms-auto">
                   <Button
                     type="button"
                     variant="ghost"
@@ -360,7 +359,7 @@ export function WifiAccessPointCard() {
 
                   {hasCustomAp && (
                     <DeleteButton
-                      size="sm"
+                      size="default"
                       cornerRadius={11}
                       resetAfter={0}
                       onConfirm={handleClearToDefault}

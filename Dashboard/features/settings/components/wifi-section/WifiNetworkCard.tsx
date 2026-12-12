@@ -49,15 +49,17 @@ export function WifiNetworkViewCard({
 
   return (
     <WifiNetworkRow rowRef={ref} dissolving={dissolving}>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
-        <span className="w-6 shrink-0 text-xs tabular-nums text-text-secondary">{position}</span>
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="truncate text-sm font-semibold text-text-primary">{net.ssid}</p>
-          <p className="text-xs text-text-secondary">
-            {net.password ? "رمز عبور ذخیره شده" : "شبکه بدون رمز"}
-          </p>
+      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-x-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="w-6 shrink-0 text-xs tabular-nums text-text-secondary">{position}</span>
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="truncate text-sm font-semibold text-text-primary">{net.ssid}</p>
+            <p className="text-xs text-text-secondary">
+              {net.password ? "رمز عبور ذخیره شده" : "شبکه بدون رمز"}
+            </p>
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center justify-end gap-1 sm:ms-auto">
           <Button
             type="button"
             variant="ghost"
@@ -70,7 +72,7 @@ export function WifiNetworkViewCard({
             ویرایش
           </Button>
           <DeleteButton
-            size="sm"
+            size="default"
             cornerRadius={11}
             resetAfter={0}
             onConfirm={handleConfirmDelete}
@@ -90,6 +92,7 @@ interface WifiNetworkEditCardProps {
   tempPassword: string;
   setTempPassword: (val: string) => void;
   errors: WifiCredentialErrors;
+  isSaving: boolean;
   onSave: () => void;
   onCancel: () => void;
 }
@@ -101,6 +104,7 @@ export function WifiNetworkEditCard({
   tempPassword,
   setTempPassword,
   errors,
+  isSaving,
   onSave,
   onCancel,
 }: WifiNetworkEditCardProps) {
@@ -113,6 +117,7 @@ export function WifiNetworkEditCard({
         tempPassword={tempPassword}
         setTempPassword={setTempPassword}
         errors={errors}
+        isSaving={isSaving}
         onSave={onSave}
         onCancel={onCancel}
       />

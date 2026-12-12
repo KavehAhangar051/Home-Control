@@ -181,7 +181,7 @@ export function WifiNetworksSection() {
             </h2>
             <span
               dir="ltr"
-              className="rounded-md border border-border-color bg-bg-main px-2 py-0.5 font-mono text-xs tabular-nums text-text-secondary"
+              className="rounded-md border border-border-color bg-bg-main/70 px-2 py-0.5 font-mono text-xs tabular-nums text-text-secondary"
             >
               {wifiNetworks.length} / {MAX_WIFI_NETWORKS}
             </span>
@@ -204,13 +204,13 @@ export function WifiNetworksSection() {
         </Button>
 
         {isMaxReached && (
-          <p className="text-xs text-amber-700 dark:text-amber-300">
+          <p className="text-xs text-warning">
             حداکثر ظرفیت فهرست ({MAX_WIFI_NETWORKS} شبکه) تکمیل شده است.
           </p>
         )}
 
         {wifiNetworks.length === 1 && (
-          <div className="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs leading-5 text-amber-800 dark:text-amber-200">
+          <div className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft p-3 text-xs leading-5 text-warning">
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>
               با حذف تنها شبکهٔ باقی‌مانده، ESP32 پس از راه‌اندازی مجدد به حالت اکسس‌پوینت (AP)
@@ -233,7 +233,7 @@ export function WifiNetworksSection() {
         >
           {wifiNetworks.length === 0 && !isAdding ? (
             <Effect fade blur={{ initialBlur: 4, blur: 0 }} slide={{ direction: "up", offset: 6 }}>
-              <div className="rounded-xl border border-dashed border-border-color bg-bg-main/50 p-6 text-center text-xs text-text-secondary">
+              <div className="rounded-xl border border-dashed border-border-color bg-bg-main/60 p-6 text-center text-xs text-text-secondary">
                 هنوز شبکهٔ وای‌فایی ثبت نشده است.
               </div>
             </Effect>
@@ -263,6 +263,7 @@ export function WifiNetworksSection() {
                           setErrors((prev) => ({ ...prev, password: undefined }));
                       }}
                       errors={errors}
+                      isSaving={isSaving}
                       onSave={handleSaveDraft}
                       onCancel={resetDraft}
                     />
@@ -300,6 +301,7 @@ export function WifiNetworksSection() {
                       if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
                     }}
                     errors={errors}
+                    isSaving={isSaving}
                     onSave={handleSaveDraft}
                     onCancel={resetDraft}
                   />
