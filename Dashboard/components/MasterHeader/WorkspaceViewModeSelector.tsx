@@ -1,18 +1,8 @@
 "use client";
 
-import {
-  Box,
-  Check,
-  ChevronLeft,
-  Frame,
-  LayoutGrid,
-  PanelsTopLeft,
-  Sparkles,
-  Workflow,
-} from "lucide-react";
+import { Box, Check, Frame, LayoutGrid, PanelsTopLeft } from "lucide-react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
-import { useBridgeAuthUser, useIoTStore, type WorkspaceDisplayMode } from "@/features/iot";
-import { canBridgeUserView } from "@/lib/authSessionBridge";
+import { useIoTStore, type WorkspaceDisplayMode } from "@/features/iot";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 
@@ -27,32 +17,27 @@ const ADVANCED_DISPLAY_MODE_OPTIONS: readonly AdvancedDisplayModeOption[] = [
   {
     id: "trellis",
     label: "ترلیس",
-    description: "پنجره‌های هم‌زمان و تب‌دار برای رصد چند بخش در یک صفحه.",
+    description: "چند پنجره و تب را هم‌زمان برای پایش بخش‌ها بچینید.",
     icon: PanelsTopLeft,
   },
   {
     id: "canvas",
     label: "بوم آزاد",
-    description: "صفحه گسترده با چیدمان دلخواه، تغییر اندازه و بزرگ‌نمایی لمسی.",
+    description: "قطعات را آزادانه جابه‌جا و اندازه‌گذاری کنید؛ با بزرگ‌نمایی لمسی.",
     icon: Frame,
   },
   {
     id: "spatial",
     label: "سه‌بعدی",
-    description: "چیدمان حجمی قطعات روی نقشه سه‌بعدی محیط با زاویه دید پرسپکتیو.",
+    description: "قطعات را در نمای سه‌بعدی محیط ببینید و جابه‌جا کنید.",
     icon: Box,
   },
 ];
 
 export default function WorkspaceViewModeSelector() {
-  const displayMode = useIoTStore((s) => s.workspaceDisplayMode);
-  const setDisplayMode = useIoTStore((s) => s.setWorkspaceDisplayMode);
-  const setActiveAutomationsTab = useIoTStore((s) => s.setActiveAutomationsTab);
-  const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
-  const bridgeUser = useBridgeAuthUser();
+  const displayMode = useIoTStore((state) => state.workspaceDisplayMode);
+  const setDisplayMode = useIoTStore((state) => state.setWorkspaceDisplayMode);
   const reduceMotion = useDashboardReducedMotion();
-
-  const canAccessAutomations = canBridgeUserView(bridgeUser, "automations");
   const isGridSelected = displayMode === "grid";
 
   const transitionClasses = reduceMotion
@@ -60,18 +45,10 @@ export default function WorkspaceViewModeSelector() {
     : "transition-[background-color,border-color] duration-150 ease-out motion-reduce:transition-none";
 
   const handleSelectMode = (mode: WorkspaceDisplayMode) => {
-    if (displayMode !== mode) {
-      triggerHaptic("tap");
-      setDisplayMode(mode);
-    }
-  };
-
-  const handleOpenWorkflows = () => {
-    if (!canAccessAutomations) return;
+    if (displayMode === mode) return;
 
     triggerHaptic("tap");
-    setActiveAutomationsTab("workflows");
-    setActiveWorkspaceView("automations");
+    setDisplayMode(mode);
   };
 
   return (
@@ -85,46 +62,44 @@ export default function WorkspaceViewModeSelector() {
           aria-pressed={isGridSelected}
           onClick={() => handleSelectMode("grid")}
           className={cn(
-            "flex min-h-16 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+            "flex min-h-[6.25rem] w-full min-w-0 cursor-pointer flex-col items-stretch gap-2 rounded-xl border p-3 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
             transitionClasses,
             isGridSelected
               ? "border-accent3 bg-accent3/10"
               : "border-border-color bg-bg-main/70 hover:border-accent3/50 hover:bg-card-hover-bg",
           )}
         >
-          <div className="flex min-w-0 flex-1 items-start gap-3">
+          <span className="flex min-w-0 w-full items-center justify-between gap-2">
+            <span className="flex min-w-0 items-center gap-2">
+              <span
+                className={cn(
+                  "grid size-8 shrink-0 place-items-center rounded-lg border",
+                  isGridSelected
+                    ? "border-accent3/40 bg-accent3 text-accent3-foreground"
+                    : "border-border-color bg-card-bg text-text-primary",
+                )}
+              >
+                <LayoutGrid className="size-4" aria-hidden="true" />
+              </span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="heading-item whitespace-nowrap">نمای شبکه‌ای</span>
+                <span className="whitespace-nowrap rounded-md bg-accent3/10 px-1.5 py-0.5 text-[10px] font-semibold text-accent3">
+                  پیش‌فرض
+                </span>
+              </span>
+            </span>
             <span
               className={cn(
-                "flex size-10 shrink-0 items-center justify-center rounded-xl border",
-                isGridSelected
-                  ? "border-accent3/40 bg-accent3 text-accent3-foreground"
-                  : "border-border-color bg-card-bg text-text-primary",
+                "inline-flex shrink-0 items-center gap-1 text-xs font-semibold",
+                isGridSelected ? "text-accent3" : "text-text-secondary",
               )}
             >
-              <LayoutGrid className="size-5" aria-hidden="true" />
+              {isGridSelected && <Check className="size-4 shrink-0" aria-hidden="true" />}
+              <span>{isGridSelected ? "فعال" : "انتخاب"}</span>
             </span>
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="text-sm font-semibold text-text-primary">نمای شبکه‌ای</span>
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-accent3">
-                  <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span>پیش‌فرض و پیشنهادی</span>
-                </span>
-              </div>
-              <p className="text-xs leading-5 text-text-primary/85">
-                چیدمان منظم و ستونی گروه‌ها و قطعات؛ سریع‌ترین و ساده‌ترین نما برای کنترل روزمره.
-              </p>
-            </div>
-          </div>
-
-          <span
-            className={cn(
-              "inline-flex shrink-0 items-center gap-1 text-xs font-semibold",
-              isGridSelected ? "text-accent3" : "text-text-secondary",
-            )}
-          >
-            {isGridSelected && <Check className="size-4 shrink-0" aria-hidden="true" />}
-            <span>{isGridSelected ? "فعال" : "انتخاب"}</span>
+          </span>
+          <span className="block w-full line-clamp-2 text-xs leading-5 text-text-primary/85">
+            چیدمان ستونی و منظم برای کنترل سریع گروه‌ها و قطعات.
           </span>
         </button>
       </fieldset>
@@ -145,79 +120,43 @@ export default function WorkspaceViewModeSelector() {
                 aria-pressed={isSelected}
                 onClick={() => handleSelectMode(option.id)}
                 className={cn(
-                  "flex min-h-16 w-full cursor-pointer items-start justify-between gap-2.5 rounded-xl border p-3 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                  "flex min-h-[6.25rem] w-full min-w-0 cursor-pointer flex-col items-stretch gap-2 rounded-xl border p-3 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                   transitionClasses,
                   isSelected
                     ? "border-accent3 bg-accent3/10"
                     : "border-border-color bg-bg-main/70 hover:border-accent3/50 hover:bg-card-hover-bg",
                 )}
               >
-                <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                <span className="flex min-w-0 w-full items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span
+                      className={cn(
+                        "grid size-8 shrink-0 place-items-center rounded-lg border",
+                        isSelected
+                          ? "border-accent3/40 bg-accent3 text-accent3-foreground"
+                          : "border-border-color bg-card-bg text-text-primary",
+                      )}
+                    >
+                      <Icon className="size-4" aria-hidden="true" />
+                    </span>
+                    <span className="heading-item whitespace-nowrap">{option.label}</span>
+                  </span>
                   <span
                     className={cn(
-                      "flex size-9 shrink-0 items-center justify-center rounded-lg border",
-                      isSelected
-                        ? "border-accent3/40 bg-accent3 text-accent3-foreground"
-                        : "border-border-color bg-card-bg text-text-primary",
+                      "inline-flex shrink-0 items-center gap-1 text-xs font-semibold",
+                      isSelected ? "text-accent3" : "text-text-secondary",
                     )}
                   >
-                    <Icon className="size-4" aria-hidden="true" />
+                    {isSelected && <Check className="size-4 shrink-0" aria-hidden="true" />}
+                    <span>{isSelected ? "فعال" : "انتخاب"}</span>
                   </span>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <span className="block text-sm font-semibold text-text-primary">
-                      {option.label}
-                    </span>
-                    <p className="text-xs leading-5 text-text-primary/85">{option.description}</p>
-                  </div>
-                </div>
-
-                <span
-                  className={cn(
-                    "mt-0.5 inline-flex shrink-0 items-center gap-1 text-xs font-semibold",
-                    isSelected ? "text-accent3" : "text-text-secondary",
-                  )}
-                >
-                  {isSelected && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
-                  <span>{isSelected ? "فعال" : "انتخاب"}</span>
+                </span>
+                <span className="block w-full line-clamp-2 text-xs leading-5 text-text-primary/85">
+                  {option.description}
                 </span>
               </button>
             );
           })}
-
-          <button
-            type="button"
-            disabled={!canAccessAutomations}
-            onClick={handleOpenWorkflows}
-            className={cn(
-              "flex min-h-16 w-full cursor-pointer items-start justify-between gap-2.5 rounded-xl border border-border-color bg-bg-main/70 p-3 text-right hover:border-accent3/50 hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-60",
-              transitionClasses,
-            )}
-          >
-            <div className="flex min-w-0 flex-1 items-start gap-2.5">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-primary">
-                <Workflow className="size-4" aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1 space-y-1">
-                <span className="block text-sm font-semibold text-text-primary">
-                  جریان‌های خودکار
-                </span>
-                <p className="text-xs leading-5 text-text-primary/85">
-                  طراحی گراف بصری برای اتصال خودکار محرک‌ها و شرط‌ها به خروجی‌ها.
-                </p>
-              </div>
-            </div>
-
-            <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-xs font-medium text-text-primary/85">
-              {canAccessAutomations ? (
-                <>
-                  <span>باز کردن</span>
-                  <ChevronLeft className="size-3.5 shrink-0" aria-hidden="true" />
-                </>
-              ) : (
-                <span>محدود</span>
-              )}
-            </span>
-          </button>
         </div>
       </fieldset>
     </div>

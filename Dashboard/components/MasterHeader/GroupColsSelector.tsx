@@ -56,9 +56,12 @@ export default function GroupColsSelector() {
       variant="pill"
       icons="selected"
       sound
-      className="max-w-full"
+      className="w-full min-w-0 @xl/settings-card:w-auto"
     >
-      <TabsList aria-label="تعداد ستون گروه‌های داشبورد" className="bg-bg-main p-1 shadow-2xs">
+      <TabsList
+        aria-label="تعداد ستون گروه‌های داشبورد"
+        className="grid w-full min-w-0 grid-cols-3 bg-bg-main p-1 shadow-2xs"
+      >
         {GROUP_COLS_OPTIONS.map((option) => {
           const Icon = option.icon;
 
@@ -70,7 +73,7 @@ export default function GroupColsSelector() {
                     value={String(option.cols)}
                     aria-label={option.description}
                     icon={<Icon className="size-3.5 shrink-0" aria-hidden="true" />}
-                    className="min-h-8 px-3 py-1 text-xs font-semibold tabular-nums"
+                    className="min-h-11 w-full min-w-0 justify-center gap-1 whitespace-nowrap px-1 py-1 text-xs font-semibold tabular-nums"
                   >
                     {option.label} ستون
                   </TabsTrigger>

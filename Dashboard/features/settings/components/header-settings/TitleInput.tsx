@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -12,16 +13,18 @@ export default function TitleInput({ headerTitle, setHeaderTitle }: TitleInputPr
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <Label htmlFor="dashboard-header-title" className="font-semibold text-sm text-text-primary">
-          عنوان هدر
+        <Label htmlFor="dashboard-header-title" className="text-sm font-semibold text-text-primary">
+          متن عنوان
         </Label>
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="default"
           onClick={handleResetTitle}
-          className="min-h-8 rounded-md px-1.5 text-xs text-text-secondary hover:text-text-primary transition-colors underline decoration-dotted cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          className="min-h-11 shrink-0 rounded-lg px-3 text-xs font-medium"
         >
           بازنشانی عنوان
-        </button>
+        </Button>
       </div>
       <Input
         id="dashboard-header-title"
