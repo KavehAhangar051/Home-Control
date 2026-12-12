@@ -147,7 +147,12 @@ export default function DownloadPage() {
 
           <AndroidDownloadCard alwaysVisible />
 
-          <FaqPanel items={DOWNLOAD_FAQ_ITEMS} defaultValue="install-upgrade" />
+          <section aria-labelledby="download-faq-heading" className="space-y-3">
+            <h2 id="download-faq-heading" className="heading-panel">
+              سوالات متداول
+            </h2>
+            <FaqPanel items={DOWNLOAD_FAQ_ITEMS} defaultValue="install-upgrade" />
+          </section>
         </div>
 
         <AndroidAppStageshow />

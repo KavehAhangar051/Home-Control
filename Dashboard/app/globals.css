@@ -689,23 +689,23 @@
 }
 
 @utility heading-hero {
-  @apply text-fluid-lg font-bold leading-tight tracking-tight text-balance text-text-primary;
+  @apply text-[1.3125rem] font-bold leading-tight tracking-tight text-balance text-text-primary sm:text-2xl;
 }
 
 @utility heading-panel {
-  @apply text-[0.9375rem] font-semibold leading-snug text-text-primary sm:text-lg;
+  @apply text-lg font-semibold leading-snug text-text-primary sm:text-xl;
 }
 
 @utility heading-item {
-  @apply text-sm font-semibold leading-snug text-text-primary sm:text-[15px];
+  @apply text-[0.9375rem] font-semibold leading-snug text-text-primary sm:text-base;
 }
 
 @utility heading-group {
-  @apply text-xs font-semibold leading-snug text-text-primary sm:text-[13.5px];
+  @apply text-sm font-semibold leading-snug text-text-primary sm:text-[0.9375rem];
 }
 
 @utility heading-subgroup {
-  @apply text-xs font-semibold leading-snug text-text-secondary;
+  @apply text-[13px] font-semibold leading-snug text-text-secondary sm:text-[13.5px];
 }
 
 @utility heading-eyebrow {

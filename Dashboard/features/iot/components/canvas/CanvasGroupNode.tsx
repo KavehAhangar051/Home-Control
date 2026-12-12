@@ -10,12 +10,13 @@ import type { AuxNodeConfig, Segment } from "@/features/iot/hooks/store/types";
 import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { AUX_CHIP_META } from "@/features/iot/utils/auxNodeUtils";
-import { createCanvasGroupNodeSelector } from "./canvasStoreSelectors";
 import { getSegmentIcon, hasIcon, ICON_MAP } from "@/features/iot/utils/icons";
 import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
 import { SPRING_MOUSE, SPRING_PANEL } from "@/lib/ease";
 import CanvasGroupBody from "./CanvasGroupBody";
 import CanvasResizeHandles from "./CanvasResizeHandles";
+import { getCanvasNodeDomStyle } from "./canvasNodeDom";
+import { createCanvasGroupNodeSelector } from "./canvasStoreSelectors";
 import type {
   CanvasGroupHandlers,
   CanvasNodeRect,
@@ -23,7 +24,6 @@ import type {
   CanvasSubMode,
 } from "./canvasTypes";
 import NodePerimeterSpark from "./NodePerimeterSpark";
-import { getCanvasNodeDomStyle } from "./canvasNodeDom";
 import { resolveCanvasNodeMotionState } from "./nodeMotion";
 
 interface CanvasGroupNodeProps extends CanvasGroupHandlers {
@@ -208,7 +208,7 @@ const CanvasGroupHeader = React.memo(function CanvasGroupHeader({
           </div>
 
           <div className="min-w-0">
-            <h2 className="heading-group truncate font-sans">{groupName}</h2>
+            <h2 className="heading-panel truncate font-sans">{groupName}</h2>
             {auxNode ? (
               <span
                 dir="ltr"

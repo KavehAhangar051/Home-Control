@@ -6,11 +6,11 @@ import React from "react";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { Segment } from "@/features/iot/hooks/store/types";
 import {
   createGroupCompositeDevicesSelector,
   createSegmentsByGroupSelector,
 } from "@/features/iot/hooks/store/segmentSelectors";
+import type { Segment } from "@/features/iot/hooks/store/types";
 import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { AUX_CHIP_META } from "@/features/iot/utils/auxNodeUtils";
@@ -155,7 +155,7 @@ export default function TrellisGroupView({
           </div>
 
           <div className="min-w-0">
-            <h2 className="heading-group truncate font-sans">{groupName}</h2>
+            <h2 className="heading-panel truncate font-sans">{groupName}</h2>
             {auxNode ? (
               <span
                 dir="ltr"

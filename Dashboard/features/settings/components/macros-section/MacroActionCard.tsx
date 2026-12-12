@@ -8,14 +8,15 @@ import { DeleteButton } from "@/components/ui/delete-button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { MacroAction, MacroActionKind, Segment } from "@/features/iot";
-import { useIoTStore } from "@/features/iot";
 import {
   clampPwmResolution,
+  DEFAULT_MACRO_HTTP_TIMEOUT_MS,
+  getMacroActionConditions,
   hasExplicitAnalogTargetValue,
   isAnalogOutputSegment,
   percentToAnalogDuty,
+  useIoTStore,
 } from "@/features/iot";
-import { DEFAULT_MACRO_HTTP_TIMEOUT_MS, getMacroActionConditions } from "@/features/iot";
 import { MacroAnalogActionFields } from "./MacroAnalogActionFields";
 import { MacroConditionEditor } from "./MacroConditionEditor";
 import { MacroHttpActionFields } from "./MacroHttpActionFields";
@@ -154,7 +155,7 @@ export function MacroActionCard({
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           <h4
             id={actionHeadingId}
-            className="heading-subgroup inline-flex h-6 items-center rounded-md border border-border-color bg-bg-primary px-1.5 font-mono tabular-nums"
+            className="heading-subgroup inline-flex min-h-6 items-center rounded-md border border-border-color bg-bg-primary px-1.5 py-0.5 font-mono tabular-nums"
           >
             عملیات {index + 1}
           </h4>
