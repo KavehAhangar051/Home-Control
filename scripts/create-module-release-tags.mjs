@@ -6,6 +6,9 @@ const repository = "Home-Control-Dashboard";
 const apiBase = `https://api.github.com/repos/${owner}/${repository}`;
 const token = process.env.CHILD_REPOS_TOKEN;
 const mode = process.argv[2];
+const allowDashboardRelease = process.env.ALLOW_DASHBOARD_RELEASE === "true";
+const allowNativeRelease = process.env.ALLOW_NATIVE_RELEASE === "true";
+const expectedDashboardSha = process.env.EXPECTED_DASHBOARD_SHA;
 
 if (!token) throw new Error("CHILD_REPOS_TOKEN is required for cross-repository release tag creation.");
 if (!["--plan", "--create"].includes(mode)) {
@@ -99,6 +102,49 @@ async function planTrack(track, version, baseline, tags, metadata, childSha) {
   return { track, tagName, version, childSha };
 }
 
+function isReleaseOnlyChange(path) {
+  return (
+    path.startsWith(".github/") ||
+    path.startsWith("docs/") ||
+    path.startsWith("agents/") ||
+    ["AGENTS.md", "VERSIONING.md", "CHANGELOG.md", "README.md", "DESIGN.md", "ARCHITECTURE.md"].includes(path)
+  );
+}
+
+async function validateDeployedDashboardSource(deployedSha, currentSha, currentMetadata) {
+  if (!/^[0-9a-f]{40}$/i.test(deployedSha || "")) {
+    throw new Error("A valid dashboard_deployed_sha is required before creating a Dashboard OTA tag.");
+  }
+
+  const [comparison, deployedMetadata, deployedPackage] = await Promise.all([
+    github(`/compare/${deployedSha}...${currentSha}`),
+    readJsonAt("version.json", deployedSha),
+    readJsonAt("package.json", deployedSha),
+  ]);
+
+  if (!Array.isArray(comparison.files) || comparison.files.length >= 300) {
+    throw new Error("Could not safely verify all changes made since the deployed Dashboard commit.");
+  }
+
+  const changedRuntimeFiles = comparison.files
+    .map((file) => file.filename)
+    .filter((path) => typeof path !== "string" || !isReleaseOnlyChange(path));
+
+  if (changedRuntimeFiles.length > 0) {
+    throw new Error(
+      "Dashboard runtime files changed after the successful deployment; deploy the latest commit before releasing OTA: " +
+        changedRuntimeFiles.slice(0, 10).join(", "),
+    );
+  }
+
+  if (deployedMetadata.dashboard !== currentMetadata.dashboard ||
+      deployedPackage.version !== currentMetadata.dashboard) {
+    throw new Error("Dashboard version metadata changed after deployment; refusing to tag an unbuilt version.");
+  }
+
+  console.info(`[release] Verified current source differs from deployed commit ${deployedSha} only in release metadata, docs, or workflow files.`);
+}
+
 async function writeOutput(values) {
   if (!process.env.GITHUB_OUTPUT) return;
   const lines = Object.entries(values).map(([key, value]) => `${key}=${value}`).join("\n");
@@ -133,9 +179,17 @@ async function main() {
     throw new Error("Dashboard main advanced during release planning; rerun synchronization before creating tags.");
   }
 
+  if (allowDashboardRelease) {
+    await validateDeployedDashboardSource(expectedDashboardSha, childSha, childMetadata);
+  }
+
   const tags = [...dashboardTags, ...nativeTags];
   const pending = [];
-  for (const track of ["dashboard", "native"]) {
+  const allowedTracks = [
+    ...(allowDashboardRelease ? ["dashboard"] : []),
+    ...(allowNativeRelease ? ["native"] : []),
+  ];
+  for (const track of allowedTracks) {
     const release = await planTrack(
       track,
       childMetadata[track],

@@ -5,6 +5,16 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish_dashboard_ota:
+        description: "Publish the Dashboard OTA tag only after the deployed source has synchronized"
+        required: false
+        type: boolean
+        default: false
+      dashboard_deployed_sha:
+        description: "Exact Dashboard commit that passed the deployment workflow"
+        required: false
+        type: string
   # Event-driven pushes are primary; retain one daily reconciliation as a safety net.
   schedule:
     - cron: "17 4 * * *"
@@ -46,6 +56,9 @@ jobs:
         id: release-plan
         env:
           CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
+          ALLOW_DASHBOARD_RELEASE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.publish_dashboard_ota == 'true' && 'true' || 'false' }}
+          ALLOW_NATIVE_RELEASE: ${{ github.event_name != 'workflow_dispatch' && 'true' || 'false' }}
+          EXPECTED_DASHBOARD_SHA: ${{ github.event.inputs.dashboard_deployed_sha || '' }}
         run: bun scripts/create-module-release-tags.mjs --plan
 
       - name: Validate Dashboard before publishing product tags
@@ -68,5 +81,8 @@ jobs:
         if: steps.release-plan.outputs.pending == 'true'
         env:
           CHILD_REPOS_TOKEN: ${{ secrets.CHILD_REPOS_TOKEN }}
+          ALLOW_DASHBOARD_RELEASE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.publish_dashboard_ota == 'true' && 'true' || 'false' }}
+          ALLOW_NATIVE_RELEASE: ${{ github.event_name != 'workflow_dispatch' && 'true' || 'false' }}
+          EXPECTED_DASHBOARD_SHA: ${{ github.event.inputs.dashboard_deployed_sha || '' }}
           EXPECTED_CHILD_SHA: ${{ steps.release-plan.outputs.child_sha }}
         run: bun scripts/create-module-release-tags.mjs --create
