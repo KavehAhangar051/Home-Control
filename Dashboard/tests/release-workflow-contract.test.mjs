@@ -59,8 +59,10 @@ test("Pages cleanup stays bounded and never retires the current run", () => {
   assert.match(pages, /deploy:\n[\s\S]*?permissions:\n      contents: read\n      pages: write\n      deployments: write\n      id-token: write/);
   assert.doesNotMatch(pages.slice(0, pages.indexOf("jobs:")), /pages: write|deployments: write|id-token: write/);
   assert.match(oxlintWorkflow, /branches: \["chore\/restore-anti-slop-plugin"\]/);
-  assert.match(codeqlWorkflow, /workflows: \["Deploy to GitHub Pages"\]/);
-  assert.match(knipWorkflow, /workflows: \["Deploy to GitHub Pages"\]/);
+  assert.match(codeqlWorkflow, /schedule:[\\s\\S]*?workflow_dispatch:/);
+  assert.doesNotMatch(codeqlWorkflow, /workflow_run:|push:|pull_request:/);
+  assert.match(knipWorkflow, /workflow_dispatch:/);
+  assert.doesNotMatch(knipWorkflow, /workflow_run:|push:|pull_request:/);
   assert.doesNotMatch(versionPolicyWorkflow, /bun ci|Test SemVer and legacy OTA migration/);
 });
 
