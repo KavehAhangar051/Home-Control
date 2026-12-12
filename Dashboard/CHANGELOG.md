@@ -1,3 +1,9 @@
+## Dashboard 1.47.1 — Pinar font paths and reliable production builds
+
+- Fixes Pinar's local font URLs to match the bundled `FA/` and `EN/` asset directories, so selecting Pinar correctly loads its Persian and Latin weights.
+- Uses Next.js Webpack for production static exports to avoid the upstream Turbopack CSS static-asset hashing failure; Turbopack remains the default development bundler.
+- Dashboard-only change; Native remains unchanged.
+
 ## Dashboard 1.47.0 — Unified spacing and proportion system
 
 - Replaces scattered fixed paddings and gaps with one shared scale: `--surface-padding` (`12–14px`) for compact cards, `--surface-padding-lg` (`16–20px`) for main panels and group insets, and `--segment-gap` (`12–14px`) between segment cards, so rhythm is identical from mobile to desktop.
