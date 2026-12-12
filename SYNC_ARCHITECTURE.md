@@ -15,6 +15,8 @@ These are the three canonical parent/child module relationships. Each module has
 1. A push to `main` in any child repository dispatches `sync-modules.yml` in `Home-Control`.
 2. A push to one of the parent module folders also starts the same workflow.
 3. The coordinator fetches each child repository's `main`, reconciles child commits into the matching parent folder with `git subtree merge`, and pushes the updated parent history.
+
+A daily reconciliation at 04:17 UTC is retained as a safety net; event-driven child and parent pushes are the primary synchronization path.
 4. It then creates the matching subtree split and pushes that history back to the child's `main`.
 5. Concurrent child updates are fetched and reconciled in bounded retry loops. No force push is used.
 
