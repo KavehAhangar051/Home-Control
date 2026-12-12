@@ -8,7 +8,8 @@ import { Info } from "@/components/ui/hugeicons-groups/controls";
 import { CheckCircle, XCircle } from "@/components/ui/hugeicons-groups/shell";
 import { cn } from "@/lib/utils";
 
-const actionSize = "h-auto min-h-11 w-full min-w-0 rounded-xl px-3 font-semibold";
+const actionSize =
+  "h-auto min-h-11 w-full min-w-0 whitespace-normal rounded-xl px-3 py-2 text-center font-semibold";
 export const primaryAction = buttonVariants({ variant: "accent", className: actionSize });
 export const secondaryAction = buttonVariants({ variant: "outline", className: actionSize });
 
@@ -52,7 +53,7 @@ export function PlatformHeading({
       <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-accent3/10 text-accent3 sm:size-8">
         <PlatformIcon icon={icon} className="sm:size-[18px]" />
       </span>
-      <span>{children}</span>
+      <span className="min-w-0 break-words">{children}</span>
     </Heading>
   );
 }
