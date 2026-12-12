@@ -1,5 +1,6 @@
 "use client";
 
+import * as v from "valibot";
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
 import {
@@ -11,9 +12,9 @@ import {
 } from "@/features/iot";
 import {
   type BridgeAuthUserSnapshot,
+  notifyAuthSessionExpired,
   registerAuthAuditReporter,
   registerAuthSessionExpiredHandler,
-  notifyAuthSessionExpired,
   setActiveAuthBackend,
   setActiveAuthUserSnapshot,
   setAuthBearerToken,
@@ -171,13 +172,76 @@ function triggerCloudflareConfigRefresh(): void {
   window.dispatchEvent(new CustomEvent(REFRESH_CLOUDFLARE_CONFIG_EVENT));
 }
 
+const AUTH_SYNC_CHANNEL_NAME = "home-control-auth-sync-v1";
+const AUTH_SYNC_SENDER_ID = globalThis.crypto?.randomUUID
+  ? globalThis.crypto.randomUUID()
+  : `tab-${Math.random().toString(36).slice(2)}`;
+
+const authSyncPayloadSchema = v.object({
+  type: v.picklist(["auth-logout", "auth-signed-in"]),
+  senderId: v.pipe(v.string(), v.nonEmpty()),
+});
+
+type AuthSyncBroadcastPayload = v.InferOutput<typeof authSyncPayloadSchema>;
+
+let authSyncChannel: BroadcastChannel | null = null;
+
+function getAuthSyncChannel(): BroadcastChannel | null {
+  if (authSyncChannel) return authSyncChannel;
+
+  if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") {
+    return null;
+  }
+
+  try {
+    authSyncChannel = new BroadcastChannel(AUTH_SYNC_CHANNEL_NAME);
+    authSyncChannel.onmessage = (event: MessageEvent<AuthSyncBroadcastPayload | null>) => {
+      const parsed = v.safeParse(authSyncPayloadSchema, event.data);
+
+      if (!parsed.success || parsed.output.senderId === AUTH_SYNC_SENDER_ID) {
+        return;
+      }
+
+      if (parsed.output.type === "auth-logout") {
+        endSession(null, false);
+
+        return;
+      }
+
+      if (parsed.output.type === "auth-signed-in") {
+        const state = useAuthStore.getState();
+
+        if (!state.session && !state.isSubmitting) {
+          void state.initializeAuthStatus();
+        }
+      }
+    };
+
+    return authSyncChannel;
+  } catch {
+    return null;
+  }
+}
+
+function postAuthSyncMessage(type: "auth-logout" | "auth-signed-in"): void {
+  try {
+    const payload: AuthSyncBroadcastPayload = {
+      type,
+      senderId: AUTH_SYNC_SENDER_ID,
+    };
+    getAuthSyncChannel()?.postMessage(payload);
+  } catch {
+    // Ignore BroadcastChannel errors in restricted WebViews.
+  }
+}
+
 // A slower boot, sign-in or Worker response must not undo logout or a more recent operation.
 let authRevision = 0;
 let hasHydratedInitialWorkerUrl = false;
 
-function endSession(authError: string | null): void {
+function endSession(authError: string | null, broadcast = true): Promise<void> {
   authRevision++;
-  saveTabSession(null);
+  const clearingTicket = broadcast ? saveTabSession(null) : Promise.resolve();
   syncSessionToBridge(null);
   clearProtectedWorkspaceRuntime();
   useAuthStore.setState({
@@ -188,6 +252,12 @@ function endSession(authError: string | null): void {
     isSubmitting: false,
     authError,
   });
+
+  if (broadcast) {
+    postAuthSyncMessage("auth-logout");
+  }
+
+  return clearingTicket;
 }
 
 async function signIn(
@@ -199,6 +269,7 @@ async function signIn(
   const result = await signInAccount(input);
   const session = result.data;
   const sealed = result.ok && session ? await sealTabSession(session, workerUrl) : null;
+
   if (revision !== authRevision) return { ok: false };
 
   if (!result.ok || !session || session.expiresAt <= Date.now()) {
@@ -208,8 +279,12 @@ async function signIn(
     return { ...result, ok: false, error };
   }
 
-  saveTabSession(sealed);
+  await saveTabSession(sealed);
+
+  if (revision !== authRevision) return { ok: false };
+
   syncSessionToBridge(session);
+
   if ("workspaceName" in input) {
     useAuthStore.setState({
       status: {
@@ -222,7 +297,9 @@ async function signIn(
       users: [session.user],
     });
   }
+
   useAuthStore.setState({ session, isSubmitting: false, authError: null });
+  postAuthSyncMessage("auth-signed-in");
   triggerCloudflareConfigRefresh();
 
   return result;
@@ -245,17 +322,21 @@ export const useAuthStore = create<AuthStoreState>()(
     initializeAuthStatus: async () => {
       if (get().session || get().isSubmitting) return;
 
+      getAuthSyncChannel();
       const revision = ++authRevision;
       set({ isCheckingStatus: true, authError: null });
       await hydrateLocalStorageVault();
+
       if (revision !== authRevision) return;
 
       // Synchronous URL reads at module load can precede IndexedDB hydration on a cold boot.
       const workerUrl = syncCloudflareWorkerUrlFromStorage();
       hasHydratedInitialWorkerUrl = true;
       const [result, ticket] = await Promise.all([probeAuthStatus(), readTabSession(workerUrl)]);
+
       if (revision !== authRevision) return;
-      if (!ticket) saveTabSession(null);
+
+      if (!ticket) void saveTabSession(null);
 
       if (!result.ok || !result.data) {
         set({
@@ -268,6 +349,7 @@ export const useAuthStore = create<AuthStoreState>()(
 
       const { status } = result.data;
       const restored = ticket ? await restoreAuthSession(ticket, status, workerUrl) : null;
+
       if (revision !== authRevision) return;
 
       if (restored === "unavailable") {
@@ -282,9 +364,34 @@ export const useAuthStore = create<AuthStoreState>()(
         return;
       }
 
-      if (ticket && !restored) saveTabSession(null);
-      if (restored) syncSessionToBridge(restored);
+      if (ticket && !restored) {
+        await saveTabSession(null);
+
+        if (revision !== authRevision) return;
+      }
+
+      if (restored) {
+        if (
+          ticket &&
+          restored.backend === ticket.backend &&
+          restored.expiresAt > ticket.expiresAt
+        ) {
+          const renewedSealed = await sealTabSession(restored, workerUrl);
+
+          if (revision !== authRevision) return;
+
+          if (renewedSealed) {
+            await saveTabSession(renewedSealed);
+
+            if (revision !== authRevision) return;
+          }
+        }
+
+        syncSessionToBridge(restored);
+      }
+
       set({ status, session: restored, isCheckingStatus: false });
+
       if (restored) triggerCloudflareConfigRefresh();
     },
 
@@ -300,8 +407,8 @@ export const useAuthStore = create<AuthStoreState>()(
     logout: async () => {
       // Capture the old token for revocation, but make a reload safe before waiting for the network.
       const revocation = logoutAccount();
-      endSession(null);
-      await revocation;
+      const clearingTicket = endSession(null);
+      await Promise.all([revocation, clearingTicket]);
     },
 
     loadUsers: async () => {

@@ -50,20 +50,24 @@ export function hasValidEspDeviceToken(request: Request, env: Env, url?: URL): b
 export async function authenticateRequest(
 	request: Request,
 	env: Env
-): Promise<{ user: AuthUser | null; token: string | null }> {
+): Promise<{ user: AuthUser | null; token: string | null; expiresAt: number | null }> {
 	const token = extractBearerToken(request);
-	if (!token) return { user: null, token: null };
+	if (!token) return { user: null, token: null, expiresAt: null };
 	const stub = getAuthStub(env);
-	const user = await (stub as any).authenticateToken(token);
-	return { user: (user as AuthUser | null) ?? null, token };
+	const session = (await (stub as any).authenticateSession(token)) as {
+		user: AuthUser;
+		expiresAt: number;
+	} | null;
+	if (!session) return { user: null, token, expiresAt: null };
+	return { user: session.user, token, expiresAt: session.expiresAt };
 }
 
 export async function requireAuthenticatedUser(
 	request: Request,
 	env: Env
-): Promise<{ user: AuthUser; token: string } | { errorResponse: Response }> {
-	const { user, token } = await authenticateRequest(request, env);
-	if (!user || !token) {
+): Promise<{ user: AuthUser; token: string; expiresAt: number } | { errorResponse: Response }> {
+	const { user, token, expiresAt } = await authenticateRequest(request, env);
+	if (!user || !token || expiresAt === null) {
 		return {
 			errorResponse: jsonResponse(
 				{ error: "برای دسترسی به این بخش باید وارد سامانه شوید." },
@@ -71,7 +75,7 @@ export async function requireAuthenticatedUser(
 			),
 		};
 	}
-	return { user, token };
+	return { user, token, expiresAt };
 }
 
 export async function recordAuditEvent(
@@ -217,7 +221,7 @@ export async function handleAuthRoutes(
 		if ("errorResponse" in auth) return auth.errorResponse;
 
 		if (path.length === 1 && method === "GET") {
-			return jsonResponse({ user: auth.user }, 200);
+			return jsonResponse({ user: auth.user, expiresAt: auth.expiresAt }, 200);
 		}
 
 		if (path.length === 2 && path[1] === "profile" && method === "PUT") {

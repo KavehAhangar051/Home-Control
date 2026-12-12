@@ -17,7 +17,13 @@ import {
   validatePasswordStrength,
   validateUsername,
 } from "../features/auth/core/permissions.ts";
+import { SESSION_TTL_MS } from "../features/auth/services/localAuthVault.constants.ts";
 import { LocalAuthVault } from "../features/auth/services/localAuthVault.ts";
+import {
+  readTabSession,
+  saveTabSession,
+  sealTabSession,
+} from "../features/auth/services/tabSession.ts";
 import {
   canBridgeUserControlPin,
   canBridgeUserExecuteMacro,
@@ -605,5 +611,266 @@ describe("authSessionBridge helpers", () => {
     setAuthBearerToken(null);
     setActiveAuthBackend(null);
     setActiveAuthUserSnapshot(null);
+  });
+});
+
+function createMemorySessionStorage(initial = {}) {
+  const data = new Map(Object.entries(initial));
+
+  return {
+    get length() {
+      return data.size;
+    },
+    key: (index) => Array.from(data.keys())[index] ?? null,
+    getItem: (key) => (data.has(key) ? data.get(key) : null),
+    setItem: (key, value) => {
+      data.set(key, String(value));
+    },
+    removeItem: (key) => {
+      data.delete(key);
+    },
+    clear: () => {
+      data.clear();
+    },
+  };
+}
+
+function createFakeAuthKeyIdbFactory() {
+  const stores = new Map();
+  let version = 0;
+
+  const db = {
+    objectStoreNames: {
+      contains: (name) => stores.has(name),
+    },
+    onversionchange: null,
+    close: () => {},
+    createObjectStore: (name) => {
+      const storeMap = new Map();
+      stores.set(name, storeMap);
+
+      return storeMap;
+    },
+    transaction: (storeName) => {
+      const targetStore = stores.get(storeName);
+      let hasExplicitRequest = false;
+
+      const tx = {
+        error: null,
+        oncomplete: null,
+        onerror: null,
+        onabort: null,
+        objectStore: () => ({
+          get: (key) => {
+            hasExplicitRequest = true;
+            const req = {
+              result: undefined,
+              error: null,
+              onsuccess: null,
+              onerror: null,
+            };
+
+            queueMicrotask(() => {
+              req.result = targetStore.get(key);
+              req.onsuccess?.();
+              queueMicrotask(() => tx.oncomplete?.());
+            });
+
+            return req;
+          },
+          put: (value, key) => {
+            targetStore.set(key, value);
+          },
+          delete: (key) => {
+            targetStore.delete(key);
+          },
+        }),
+      };
+
+      queueMicrotask(() => {
+        if (!hasExplicitRequest) {
+          tx.oncomplete?.();
+        }
+      });
+
+      return tx;
+    },
+  };
+
+  return {
+    stores,
+    factory: {
+      open: (_name, requestedVersion = 1) => {
+        const req = {
+          result: db,
+          error: null,
+          onupgradeneeded: null,
+          onsuccess: null,
+          onerror: null,
+          onblocked: null,
+        };
+
+        queueMicrotask(() => {
+          if (requestedVersion > version) {
+            version = requestedVersion;
+            req.onupgradeneeded?.();
+          }
+
+          req.onsuccess?.();
+        });
+
+        return req;
+      },
+    },
+  };
+}
+
+describe("persistent encrypted auth session ticket (IndexedDB)", () => {
+  it("persists sealed session across sessionStorage clears, rejects wrong Worker URL or expiry, migrates legacy sessionStorage, and clears on logout", async () => {
+    const idb = createFakeAuthKeyIdbFactory();
+    const sessionStorage = createMemorySessionStorage();
+    const overrides = {
+      indexedDbFactory: idb.factory,
+      cryptoApi: globalThis.crypto,
+      legacyStorage: sessionStorage,
+    };
+
+    const workerA = "https://worker-a.example.workers.dev";
+    const workerB = "https://worker-b.example.workers.dev";
+    const sampleUser = {
+      id: "usr-persist-1",
+      username: "persistent",
+      role: "owner",
+      status: "active",
+      profile: {
+        firstName: "کاربر",
+        lastName: "ثابت",
+        displayName: "کاربر ثابت",
+        age: null,
+        gender: "",
+        avatarDataUrl: null,
+      },
+      permissions: createOwnerPermissions(),
+      createdAt: 100,
+      updatedAt: 100,
+      lastLoginAt: 100,
+    };
+    const session = {
+      backend: "cloudflare",
+      accessToken: "bearer-persistent-token-123456",
+      expiresAt: Date.now() + SESSION_TTL_MS,
+      user: sampleUser,
+    };
+
+    const sealed = await sealTabSession(session, workerA, overrides);
+    assert.ok(sealed);
+    await saveTabSession(sealed, overrides);
+
+    // Ensure sessionStorage does NOT hold the ticket (only IndexedDB holds ciphertext + non-exportable CryptoKey).
+    assert.equal(sessionStorage.length, 0);
+    assert.equal(idb.stores.get("tickets")?.size, 1);
+    assert.equal(idb.stores.get("keys")?.size, 1);
+
+    // Simulate closing the browser / app and clearing ephemeral sessionStorage.
+    sessionStorage.clear();
+    const restored = await readTabSession(workerA, overrides);
+    assert.deepEqual(restored, {
+      backend: "cloudflare",
+      accessToken: session.accessToken,
+      expiresAt: session.expiresAt,
+      userId: sampleUser.id,
+    });
+
+    // Changed Worker URL fails AES-GCM AAD verification.
+    assert.equal(await readTabSession(workerB, overrides), null);
+
+    // Logout removes the persisted ticket cleanly.
+    await saveTabSession(null, overrides);
+    assert.equal(idb.stores.get("tickets")?.size, 0);
+    assert.equal(await readTabSession(workerA, overrides), null);
+
+    // Legacy sessionStorage ticket migrates into IndexedDB and is deleted from sessionStorage.
+    sessionStorage.setItem("home-control:tab-session-v1", sealed);
+    const migrated = await readTabSession(workerA, overrides);
+    assert.equal(migrated?.accessToken, session.accessToken);
+    assert.equal(sessionStorage.getItem("home-control:tab-session-v1"), null);
+    assert.equal(idb.stores.get("tickets")?.size, 1);
+
+    // Expired ticket is rejected.
+    const expiredSealed = await sealTabSession(
+      { ...session, expiresAt: Date.now() - 1000 },
+      workerA,
+      overrides,
+    );
+    assert.ok(expiredSealed);
+    await saveTabSession(expiredSealed, overrides);
+    assert.equal(await readTabSession(workerA, overrides), null);
+  });
+});
+
+describe("LocalAuthVault sliding renewal and offline cached restoration", () => {
+  it("renews expiring sessions past half-life and restores active cached accounts without exposing revoked ones", async () => {
+    const storage = createMemoryVaultStorage();
+    const storageKey = "home-control-auth-vault-v1";
+    const vault = new LocalAuthVault(storage, storageKey);
+    const boot = await vault.bootstrapOwner({
+      workspaceName: "خانه تست",
+      displayName: "مدیر",
+      username: "slidingowner",
+      password: "SlidingPassword1",
+    });
+    assert.equal(boot.ok, true);
+    const token = boot.data?.accessToken;
+    assert.ok(token);
+
+    // Fast-forward stored expiry into the second half of the 365-day window to trigger sliding renewal.
+    const parsedDoc = JSON.parse(storage.getItem(storageKey));
+    const originalDeadline = parsedDoc.users[0].sessions[0].expiresAt;
+    assert.ok(originalDeadline - Date.now() > 360 * 24 * 60 * 60 * 1000);
+    const nearExpiry = Date.now() + 30 * 24 * 60 * 60 * 1000;
+    parsedDoc.users[0].sessions[0].expiresAt = nearExpiry;
+    storage.setItem(storageKey, JSON.stringify(parsedDoc));
+
+    const restored = await vault.restoreSession(token);
+    assert.equal(restored.ok, true);
+    assert.ok((restored.data?.expiresAt ?? 0) > nearExpiry);
+    assert.ok((restored.data?.expiresAt ?? 0) - Date.now() > 360 * 24 * 60 * 60 * 1000);
+
+    // Cached Cloudflare account can restore an offline local session while active, and stops once suspended.
+    const remoteStorage = createMemoryVaultStorage();
+    const remoteVault = new LocalAuthVault(remoteStorage);
+    const cachedUser = {
+      id: "remote-cached-1",
+      username: "cachedmember",
+      role: "member",
+      status: "active",
+      profile: {
+        firstName: "کاربر",
+        lastName: "آفلاین",
+        displayName: "کاربر آفلاین",
+        age: null,
+        gender: "",
+        avatarDataUrl: null,
+      },
+      permissions: normalizeUserPermissions(undefined, "member"),
+      createdAt: 100,
+      updatedAt: 100,
+      lastLoginAt: null,
+    };
+
+    await remoteVault.cacheRemoteAccount(
+      { username: "cachedmember", password: "CachedPassword1" },
+      cachedUser,
+      "خانه آفلاین",
+    );
+
+    const offlineSession = await remoteVault.restoreCachedSession(cachedUser.id);
+    assert.ok(offlineSession);
+    assert.equal(offlineSession.backend, "local");
+    assert.equal(offlineSession.user.id, cachedUser.id);
+    assert.equal(await remoteVault.restoreCachedSession("unknown-user-id"), null);
+
+    remoteVault.updateCachedRemoteUser({ ...cachedUser, status: "suspended" });
+    assert.equal(await remoteVault.restoreCachedSession(cachedUser.id), null);
   });
 });

@@ -413,7 +413,9 @@ export class AuthDurableObject extends DurableObject {
 		};
 	}
 
-	async authenticateToken(rawToken: string): Promise<AuthUser | null> {
+	async authenticateSession(
+		rawToken: string
+	): Promise<{ user: AuthUser; expiresAt: number } | null> {
 		if (!rawToken || typeof rawToken !== "string") return null;
 		const now = Date.now();
 		this.pruneExpiredSessions(now);
@@ -432,7 +434,8 @@ export class AuthDurableObject extends DurableObject {
 
 		const row = rows[0];
 		if (!row) return null;
-		if (Number(row.expires_at) <= now) {
+		let expiresAt = Number(row.expires_at);
+		if (expiresAt <= now) {
 			this.sql.exec("DELETE FROM sessions WHERE token_hash = ?", tokenHash);
 			return null;
 		}
@@ -442,7 +445,23 @@ export class AuthDurableObject extends DurableObject {
 			this.sql.exec("DELETE FROM sessions WHERE user_id = ?", user.id);
 			return null;
 		}
-		return user;
+
+		if (expiresAt - now < SESSION_TTL_MS / 2) {
+			const renewedExpiresAt = now + SESSION_TTL_MS;
+			this.sql.exec(
+				"UPDATE sessions SET expires_at = ? WHERE token_hash = ?",
+				renewedExpiresAt,
+				tokenHash
+			);
+			expiresAt = renewedExpiresAt;
+		}
+
+		return { user, expiresAt };
+	}
+
+	async authenticateToken(rawToken: string): Promise<AuthUser | null> {
+		const session = await this.authenticateSession(rawToken);
+		return session?.user ?? null;
 	}
 
 	async bootstrapOwner(

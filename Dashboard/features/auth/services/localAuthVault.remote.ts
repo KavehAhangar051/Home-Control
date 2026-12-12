@@ -1,7 +1,12 @@
 import { hashPassword } from "../core/crypto";
 import { normalizeUsername, normalizeUserPermissions } from "../core/permissions";
-import type { AuthUser, LoginInput } from "../types";
-import { appendAuditEntry, readVault, writeVault } from "./localAuthVault.core";
+import type { AuthSession, AuthUser, LoginInput } from "../types";
+import {
+  appendAuditEntry,
+  createSessionForUser,
+  readVault,
+  writeVault,
+} from "./localAuthVault.core";
 import type { StoredVaultUser, VaultRuntimeContext } from "./localAuthVault.types";
 
 /**
@@ -158,4 +163,24 @@ export async function updateCachedRemotePassword(
   target.sessions = [];
   target.updatedAt = Date.now();
   writeVault(ctx, doc);
+}
+
+/**
+ * Issue a local offline session for an already-cached active user when the caller holds
+ * a valid unexpired device session ticket and the Worker is unreachable.
+ */
+export async function restoreCachedSession(
+  ctx: VaultRuntimeContext,
+  userId: string,
+): Promise<AuthSession | null> {
+  const cleanUserId = userId.trim();
+
+  if (!cleanUserId) return null;
+
+  const doc = readVault(ctx);
+  const target = doc.users.find((item) => item.id === cleanUserId && item.status === "active");
+
+  if (!target) return null;
+
+  return createSessionForUser(ctx, doc, target);
 }

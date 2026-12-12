@@ -12,12 +12,19 @@ import type {
   UserPreferencesSnapshot,
 } from "../types";
 import { appendActivityEvent, getAuditLogs } from "./localAuthVault.audit";
-import { bootstrapOwner, getCurrentUser, login, logout } from "./localAuthVault.auth";
+import {
+  bootstrapOwner,
+  getCurrentUser,
+  login,
+  logout,
+  restoreSession,
+} from "./localAuthVault.auth";
 import { LOCAL_AUTH_VAULT_STORAGE_KEY } from "./localAuthVault.constants";
 import { getAuthStatusSnapshot } from "./localAuthVault.core";
 import {
   cacheRemoteAccount,
   removeCachedRemoteUser,
+  restoreCachedSession,
   syncCachedRemoteUsers,
   updateCachedRemotePassword,
   updateCachedRemoteUser,
@@ -99,6 +106,16 @@ export class LocalAuthVault {
 
   async getCurrentUser(token: string | null | undefined): Promise<AuthActionResult<AuthUser>> {
     return getCurrentUser(this.ctx, token);
+  }
+
+  async restoreSession(
+    token: string | null | undefined,
+  ): Promise<AuthActionResult<{ user: AuthUser; expiresAt: number }>> {
+    return restoreSession(this.ctx, token);
+  }
+
+  async restoreCachedSession(userId: string): Promise<AuthSession | null> {
+    return restoreCachedSession(this.ctx, userId);
   }
 
   async listUsers(token: string | null | undefined): Promise<AuthActionResult<AuthUser[]>> {

@@ -5,7 +5,7 @@
  */
 
 export const PBKDF2_ITERATIONS = 100_000;
-export const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours (43_200_000 ms)
+export const SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000; // 365 days
 const USERNAME_PATTERN = /^[a-z0-9._-]{3,32}$/;
 
 export interface StoredPasswordHash {

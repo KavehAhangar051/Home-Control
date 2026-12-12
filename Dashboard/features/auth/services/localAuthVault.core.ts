@@ -8,6 +8,7 @@ import {
 import { parseVaultDocument, toPublicUser } from "./localAuthVault.parse";
 import type {
   LocalAuthVaultDocument,
+  StoredLocalSession,
   StoredVaultUser,
   VaultRuntimeContext,
 } from "./localAuthVault.types";
@@ -75,19 +76,27 @@ export async function createSessionForUser(
 export async function authenticateCaller(
   token: string | null | undefined,
   doc: LocalAuthVaultDocument,
-): Promise<{ user: StoredVaultUser; tokenHash: string } | null> {
+): Promise<{ user: StoredVaultUser; tokenHash: string; session: StoredLocalSession } | null> {
   const cleanToken = token?.trim();
+
   if (!cleanToken) return null;
 
   const tokenHash = await sha256Hex(cleanToken);
   const now = Date.now();
-  const user = doc.users.find(
-    (item) =>
-      item.status === "active" &&
-      item.sessions?.some((session) => session.tokenHash === tokenHash && session.expiresAt > now),
-  );
 
-  return user ? { user, tokenHash } : null;
+  for (const user of doc.users) {
+    if (user.status !== "active" || !user.sessions) continue;
+
+    const matchedSession = user.sessions.find(
+      (session) => session.tokenHash === tokenHash && session.expiresAt > now,
+    );
+
+    if (matchedSession) {
+      return { user, tokenHash, session: matchedSession };
+    }
+  }
+
+  return null;
 }
 
 export function getAuthStatusSnapshot(ctx: VaultRuntimeContext): AuthStatusSnapshot {

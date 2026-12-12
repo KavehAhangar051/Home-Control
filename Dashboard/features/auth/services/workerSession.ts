@@ -3,6 +3,7 @@ import { ALL_WORKSPACE_ACCESS_VIEWS } from "../core/permissions";
 import type { AuthSession, AuthUser } from "../types";
 
 const identity = v.pipe(v.string(), v.trim(), v.nonEmpty());
+
 const userSchema = v.object({
   id: identity,
   username: identity,
@@ -42,6 +43,7 @@ const loginSchema = v.object({
 
 export async function readWorkerSession(response: Response): Promise<AuthSession | null> {
   const result = v.safeParse(loginSchema, await response.json());
+
   if (
     !result.success ||
     result.output.user.status !== "active" ||
@@ -53,8 +55,20 @@ export async function readWorkerSession(response: Response): Promise<AuthSession
   return { ...result.output, backend: "cloudflare" };
 }
 
-export async function readWorkerPrincipal(response: Response): Promise<AuthUser | null> {
-  const result = v.safeParse(v.object({ user: userSchema }), await response.json());
+const principalSchema = v.object({
+  user: userSchema,
+  expiresAt: v.optional(v.pipe(v.number(), v.safeInteger())),
+});
 
-  return result.success ? result.output.user : null;
+export interface WorkerPrincipalSnapshot {
+  user: AuthUser;
+  expiresAt?: number;
+}
+
+export async function readWorkerPrincipal(
+  response: Response,
+): Promise<WorkerPrincipalSnapshot | null> {
+  const result = v.safeParse(principalSchema, await response.json());
+
+  return result.success ? result.output : null;
 }

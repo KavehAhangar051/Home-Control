@@ -12,7 +12,12 @@ import type {
   BootstrapOwnerInput,
   LoginInput,
 } from "../types";
-import { BASE_LOCKOUT_MS, MAX_FAILED_ATTEMPTS, MAX_LOCKOUT_MS } from "./localAuthVault.constants";
+import {
+  BASE_LOCKOUT_MS,
+  MAX_FAILED_ATTEMPTS,
+  MAX_LOCKOUT_MS,
+  SESSION_TTL_MS,
+} from "./localAuthVault.constants";
 import {
   appendAuditEntry,
   authenticateCaller,
@@ -204,10 +209,10 @@ export async function logout(
   }
 }
 
-export async function getCurrentUser(
+export async function restoreSession(
   ctx: VaultRuntimeContext,
   token: string | null | undefined,
-): Promise<AuthActionResult<AuthUser>> {
+): Promise<AuthActionResult<{ user: AuthUser; expiresAt: number }>> {
   const doc = readVault(ctx);
   const caller = await authenticateCaller(token, doc);
 
@@ -215,5 +220,31 @@ export async function getCurrentUser(
     return { ok: false, error: "نشست کاربری معتبر نیست؛ لطفاً دوباره وارد شوید." };
   }
 
-  return { ok: true, data: toPublicUser(caller.user) };
+  const now = Date.now();
+
+  if (caller.session.expiresAt - now < SESSION_TTL_MS / 2) {
+    caller.session.expiresAt = now + SESSION_TTL_MS;
+    await writeVault(ctx, doc);
+  }
+
+  return {
+    ok: true,
+    data: {
+      user: toPublicUser(caller.user),
+      expiresAt: caller.session.expiresAt,
+    },
+  };
+}
+
+export async function getCurrentUser(
+  ctx: VaultRuntimeContext,
+  token: string | null | undefined,
+): Promise<AuthActionResult<AuthUser>> {
+  const result = await restoreSession(ctx, token);
+
+  if (!result.ok || !result.data) {
+    return { ok: false, error: result.error };
+  }
+
+  return { ok: true, data: result.data.user };
 }

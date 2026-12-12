@@ -10,11 +10,11 @@ import {
   notifyAuthSessionExpired,
 } from "@/lib/authSessionBridge";
 import {
-  type JsonValue,
   isJsonBoolean,
   isJsonNumber,
   isJsonObject,
   isJsonString,
+  type JsonValue,
 } from "@/lib/json";
 import type {
   AuditLogEntry,
@@ -26,12 +26,12 @@ import type {
   BootstrapOwnerInput,
   CreateUserInput,
   LoginInput,
-  UpdateOwnProfileInput,
-  UpdateUserInput,
-  UserPreferencesSnapshot,
   SharedPersonalizationRecord,
   SharedPersonalizationSnapshot,
   SharedPersonalizationSummary,
+  UpdateOwnProfileInput,
+  UpdateUserInput,
+  UserPreferencesSnapshot,
 } from "../types";
 import { defaultLocalAuthVault, getRemoteOfflineAuthVault } from "./localAuthVault";
 import type { TabSession } from "./tabSession";
@@ -345,24 +345,37 @@ function getActiveBackendKind(): AuthBackendKind {
   return getActiveAuthBackend() ?? resolvedBackendCache.get(baseUrl) ?? "local";
 }
 
-/** Validate the original token without publishing it to the IoT bridge or extending its lifetime. */
+/** Validate the original token (or restore offline access for an enrolled cached user when unreachable). */
 export async function restoreAuthSession(
   ticket: TabSession,
   status: AuthStatusSnapshot,
   baseUrl: string,
 ): Promise<AuthSession | "unavailable" | null> {
   const { backend, accessToken, expiresAt, userId } = ticket;
-  if (expiresAt <= Date.now() || !status.initialized || !status.authEnabled) return null;
-  if (backend === "cloudflare" && status.offlineFallback) return "unavailable";
-  if (backend !== status.backend || baseUrl !== getCloudflareWorkerUrl()) return null;
 
-  let user: AuthUser | null;
+  if (expiresAt <= Date.now() || !status.initialized || !status.authEnabled) return null;
+
+  if (baseUrl !== getCloudflareWorkerUrl()) return null;
+
+  if (backend === "cloudflare" && status.offlineFallback) {
+    return (await getRemoteOfflineAuthVault(baseUrl).restoreCachedSession(userId)) ?? "unavailable";
+  }
+
+  if (backend !== status.backend) return null;
+
+  let user: AuthUser | null = null;
+  let nextExpiresAt = expiresAt;
+
   if (backend === "local") {
     const vault = status.offlineFallback
       ? getRemoteOfflineAuthVault(baseUrl)
       : defaultLocalAuthVault;
-    const result = await vault.getCurrentUser(accessToken);
-    user = result.data ?? null;
+    const result = await vault.restoreSession(accessToken);
+
+    if (result.ok && result.data) {
+      user = result.data.user;
+      nextExpiresAt = result.data.expiresAt;
+    }
   } else {
     if (!baseUrl || isMixedContentWorkerUrl(baseUrl)) return null;
 
@@ -373,14 +386,22 @@ export async function restoreAuthSession(
         STATUS_PROBE_TIMEOUT_MS,
         true,
       );
+
       if (response.status === 408 || response.status === 429 || response.status >= 500) {
         return "unavailable";
       }
+
       if (!response.ok) return null;
 
-      user = await readWorkerPrincipal(response);
+      const principal = await readWorkerPrincipal(response);
+
+      if (!principal) return null;
+
+      user = principal.user;
+      nextExpiresAt =
+        principal.expiresAt && principal.expiresAt > expiresAt ? principal.expiresAt : expiresAt;
     } catch {
-      // A network failure is not a successful login or a revocation. Allow a manual retry.
+      // A network failure is not a successful login or a revocation. Allow offline fallback or retry.
       return "unavailable";
     }
   }
@@ -388,15 +409,17 @@ export async function restoreAuthSession(
   if (
     !user ||
     user.id !== userId ||
-    expiresAt <= Date.now() ||
+    nextExpiresAt <= Date.now() ||
     baseUrl !== getCloudflareWorkerUrl()
   ) {
     return null;
   }
+
   if (backend === "cloudflare") getRemoteOfflineAuthVault(baseUrl).updateCachedRemoteUser(user);
+
   if (user.status !== "active") return null;
 
-  return { backend, accessToken, expiresAt, user };
+  return { backend, accessToken, expiresAt: nextExpiresAt, user };
 }
 
 export async function signInAccount(
