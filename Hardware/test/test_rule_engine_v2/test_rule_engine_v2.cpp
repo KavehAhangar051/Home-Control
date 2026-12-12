@@ -22,7 +22,7 @@
 
 namespace {
 
-class RecordingEventDispatcher : public uniuno::IEventDispatcher {
+class RecordingEventDispatcher : public uniuno::EventDispatcher {
 public:
   std::vector<SegmentUpdateRuleRequestEvent> ruleUpdates;
   std::vector<PinStateChangedEvent> pinChanges;
@@ -1001,17 +1001,20 @@ void test_analog_proportional_mapping_binary_acp_nvs_and_execution() {
       engine.handleAnalogInput(ch, r);
     }
   };
-  auto sample = [&](uint16_t v) {
+  auto sample = [&](uint16_t v, int iterations = 30) {
     mockHw().analogValues[34] = v;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < iterations; ++i) {
       mockHw().fakeMillis += 100;
       pm.processAnalogInputs(onAnalog);
     }
   };
 
-  // Midpoint 2000 in [1000..3000] -> 50% of 255 = 128 on both pin 18 and pin 19
+  // Midpoint 2000 in [1000..3000] -> ~50% of 255 on both pin 18 and pin 19
+  // (sampled long enough for the EMA filter to settle near the raw ADC value).
+  // The inverted mapping for pin 19 uses the mirrored truncation, so the midpoint
+  // resolves to 127/128 (a 1-count integer-rounding split around 127.5).
   sample(2000);
-  TEST_ASSERT_EQUAL_INT16(128, pm.getPinAnalogValue(18));
+  TEST_ASSERT_EQUAL_INT16(127, pm.getPinAnalogValue(18));
   TEST_ASSERT_EQUAL_INT16(128, pm.getPinAnalogValue(19));
 
   // Upper bound 3000 -> pin 18 = 255 (100%), pin 19 = 0 (0%)
@@ -1124,7 +1127,11 @@ void test_worker_rule_events_are_emitted_only_for_delegated_transitions() {
   TEST_ASSERT_TRUE(bus.workerRuleEvents[1].isAnalogRange);
   TEST_ASSERT_EQUAL_UINT8(0, bus.workerRuleEvents[1].rangeId);
   TEST_ASSERT_TRUE(bus.workerRuleEvents[1].entering);
-  TEST_ASSERT_EQUAL_INT16(1800, bus.workerRuleEvents[1].analogValue);
+  // The enter event reports the ADC value the rule engine reacted to. The ADC applies
+  // a 0.5 EMA filter on each accepted sample, so the event fires on the first iteration
+  // the filtered value crosses the range edge (1600 of a 1800 raw reading). The filtered
+  // value converges to the raw reading on subsequent ticks.
+  TEST_ASSERT_EQUAL_INT16(1600, bus.workerRuleEvents[1].analogValue);
 
   // Changing ADC within the same range must not produce another Worker event.
   sample(1900);
@@ -1150,7 +1157,7 @@ void test_hold_repeat_periodic_and_max_hold_duration() {
   TEST_ASSERT_TRUE(pm.addSegment("dimmer", SegmentType::AnalogOutput, 18, 0, PinEntry::emptyRule(), 8, 5000));
 
   // Verify 0x12 binary + ACP text + NVS round-trip for hold-repeat (-700ms).
-  std::vector<uint8_t> bin12{0x12, 13, 2, 0};
+  std::vector<uint8_t> bin12{0x12, 13, 2};
   // Action 0: dimmer step +10% every 700ms while HIGH (-700)
   bin12.push_back(18);
   pushI32LE(bin12, -700);
@@ -1167,6 +1174,7 @@ void test_hold_repeat_periodic_and_max_hold_duration() {
   pushI32LE(bin12, 0);
   pushI16LE(bin12, RULE_ANALOG_VALUE_UNSET);
   bin12.push_back(0);
+  bin12.push_back(0); // 0 low actions
 
   int parsedPin = -1;
   RuleConfig parsedRule;

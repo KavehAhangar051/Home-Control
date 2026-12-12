@@ -174,19 +174,21 @@ LOOP_IRAM_ATTR void loop() {
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
   // BLE callbacks only enqueue bytes; parse and dispatch commands here on loopTask.
   if (UNLIKELY(bleServer != nullptr && bleServer->hasPendingCommands())) {
-    bleServer->processPendingCommands([](const uint8_t* payload, size_t) {
-      String response;
-      const bool accepted = (wsServer != nullptr) &&
-                            wsServer->handleExternalMessage(reinterpret_cast<const char*>(payload), &response);
-      if (bleServer != nullptr) {
-        if (response.length() > 0) {
-          bleServer->sendResponse(response.c_str());
-        } else {
-          bleServer->sendResponse(accepted ? "{\"type\":\"ble_ack\",\"accepted\":true}"
-                                           : "{\"type\":\"ble_ack\",\"accepted\":false}");
-        }
-      }
-    }, 2);
+    bleServer->processPendingCommands(
+        [](const uint8_t* payload, size_t) {
+          String response;
+          const bool accepted = (wsServer != nullptr) &&
+                                wsServer->handleExternalMessage(reinterpret_cast<const char*>(payload), &response);
+          if (bleServer != nullptr) {
+            if (response.length() > 0) {
+              bleServer->sendResponse(response.c_str());
+            } else {
+              bleServer->sendResponse(accepted ? "{\"type\":\"ble_ack\",\"accepted\":true}"
+                                               : "{\"type\":\"ble_ack\",\"accepted\":false}");
+            }
+          }
+        },
+        2);
   }
 #endif
 

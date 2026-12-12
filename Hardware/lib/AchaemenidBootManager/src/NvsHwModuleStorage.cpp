@@ -201,9 +201,12 @@ void NvsHwModuleStorage::saveHwModules(const HwModuleManager& hwModules) {
   writeHwModules(prefs, [&hwModules](int slot) -> const HwModuleConfig* { return hwModules.getModuleBySlot(slot); });
 }
 
-bool NvsHwModuleStorage::loadHwModules(ParseResult& out) { return loadHwModulesImpl(out); }
+bool NvsHwModuleStorage::loadHwModules(ParseResult& out) {
+  return loadHwModulesImpl(out);
+}
 
-bool NvsHwModuleStorage::loadHwModules(ConfigHeaderResult& out) { return loadHwModulesImpl(out); }
+bool NvsHwModuleStorage::loadHwModules(ConfigHeaderResult& out) {
+  return loadHwModulesImpl(out);
+}
 
 } // namespace uniuno
-

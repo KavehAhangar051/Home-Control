@@ -83,11 +83,7 @@ constexpr bool isValidHwModuleChannel(int channel) {
   return channel >= 0 && channel < MAX_HW_MODULE_CHANNELS;
 }
 
-enum HwModuleKind : uint8_t {
-  HW_MODULE_UNKNOWN = 0,
-  HW_MODULE_74HC595 = 1,
-  HW_MODULE_MAX = 1
-};
+enum HwModuleKind : uint8_t { HW_MODULE_UNKNOWN = 0, HW_MODULE_74HC595 = 1, HW_MODULE_MAX = 1 };
 
 struct HwModuleConfig {
   uint8_t moduleId;
@@ -298,15 +294,15 @@ enum RuleConditionLogic : uint8_t {
 };
 
 enum RuleConditionOp : uint8_t {
-  COND_STATE_HIGH = 0,  // Digital input/output HIGH/ON, or analog_output ON
-  COND_STATE_LOW = 1,   // Digital input/output LOW/OFF, or analog_output OFF
-  COND_VAL_GT = 2,      // Analog value > value
-  COND_VAL_GTE = 3,     // Analog value >= value
-  COND_VAL_LT = 4,      // Analog value < value
-  COND_VAL_LTE = 5,     // Analog value <= value
-  COND_VAL_EQ = 6,      // Analog value == value
-  COND_VAL_BETWEEN = 7, // min <= analog value <= max
-  COND_VAL_OUTSIDE = 8, // analog value < min || analog value > max
+  COND_STATE_HIGH = 0,         // Digital input/output HIGH/ON, or analog_output ON
+  COND_STATE_LOW = 1,          // Digital input/output LOW/OFF, or analog_output OFF
+  COND_VAL_GT = 2,             // Analog value > value
+  COND_VAL_GTE = 3,            // Analog value >= value
+  COND_VAL_LT = 4,             // Analog value < value
+  COND_VAL_LTE = 5,            // Analog value <= value
+  COND_VAL_EQ = 6,             // Analog value == value
+  COND_VAL_BETWEEN = 7,        // min <= analog value <= max
+  COND_VAL_OUTSIDE = 8,        // analog value < min || analog value > max
   COND_INPUT_EVENT_WITHIN = 9, // digital input event (polarity + hold) occurred within maxValue seconds
   COND_OP_MAX = 9
 };
@@ -355,14 +351,13 @@ inline bool isValidRuleCondition(const RuleCondition& cond) {
     return false;
   }
   if (cond.op == COND_INPUT_EVENT_WITHIN) {
-    return isValidRuleEventEncodedValue(cond.value) && cond.maxValue >= 1 &&
-           cond.maxValue <= MAX_RULE_EVENT_WINDOW_SEC;
+    return isValidRuleEventEncodedValue(cond.value) && cond.maxValue >= 1 && cond.maxValue <= MAX_RULE_EVENT_WINDOW_SEC;
   }
   return cond.value <= MAX_ANALOG_OUTPUT_VALUE && cond.maxValue <= MAX_ANALOG_OUTPUT_VALUE;
 }
 
 struct RuleAction {
-  int16_t targetValue;     // SET/POWER: -1 or 0..4095 duty; STEP: signed delta in selected stepUnit
+  int16_t targetValue;      // SET/POWER: -1 or 0..4095 duty; STEP: signed delta in selected stepUnit
   int16_t requiredHoldTime; // -1 = double_click, 0 = single, 3/5/10 = hold sec, <= -100 = -intervalMs repeat
   int8_t targetPin;
   uint8_t delay;
@@ -538,8 +533,7 @@ struct RuleConfig {
   bool hasAnyRule() const { return active || highActionCount > 0 || lowActionCount > 0 || analogRangeCount > 0; }
 
   bool hasProportionalActions() const {
-    const uint8_t count =
-        (analogRangeCount <= MAX_ANALOG_RANGE_RULES) ? analogRangeCount : MAX_ANALOG_RANGE_RULES;
+    const uint8_t count = (analogRangeCount <= MAX_ANALOG_RANGE_RULES) ? analogRangeCount : MAX_ANALOG_RANGE_RULES;
     for (uint8_t i = 0; i < count; ++i) {
       if (analogRanges[i].enabled && analogRanges[i].proportionalActionCount > 0) {
         return true;

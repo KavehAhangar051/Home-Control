@@ -68,14 +68,14 @@ public:
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
   // ESP32-S3 ADC1 spans GPIO 1..10, with ADC1_CHn mapped directly onto GPIO (n+1):
   // GPIO1=CH0, GPIO2=CH1, ... GPIO10=CH9.
-  static constexpr uint64_t VALID_ADC1_PIN_MASK = (0x3FFULL << 1);  // GPIO 1..10
-  static constexpr uint8_t  MAX_ADC1_CHANNELS = 10;
+  static constexpr uint64_t VALID_ADC1_PIN_MASK = (0x3FFULL << 1); // GPIO 1..10
+  static constexpr uint8_t MAX_ADC1_CHANNELS = 10;
 #else
   // ESP32 (Classic) WiFi-safe ADC1 GPIO pins (ADC1_CH0, CH3, CH4, CH5, CH6, CH7):
   // GPIO 32, 33, 34, 35, 36 (VP), 39 (VN).
   static constexpr uint64_t VALID_ADC1_PIN_MASK =
       (1ULL << 32) | (1ULL << 33) | (1ULL << 34) | (1ULL << 35) | (1ULL << 36) | (1ULL << 39);
-  static constexpr uint8_t  MAX_ADC1_CHANNELS = 8;
+  static constexpr uint8_t MAX_ADC1_CHANNELS = 8;
 #endif
 
   GpioAdc();

@@ -46,10 +46,8 @@ bool AchaemenidBLE::begin() {
 
   static bool wifiCoexEventsRegistered = false;
   if (!wifiCoexEventsRegistered) {
-    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { preferWifiForRadioCoexistence(); },
-                 ARDUINO_EVENT_WIFI_STA_START);
-    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { preferWifiForRadioCoexistence(); },
-                 ARDUINO_EVENT_WIFI_AP_START);
+    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { preferWifiForRadioCoexistence(); }, ARDUINO_EVENT_WIFI_STA_START);
+    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { preferWifiForRadioCoexistence(); }, ARDUINO_EVENT_WIFI_AP_START);
     wifiCoexEventsRegistered = true;
   }
   if (WiFi.getMode() != WIFI_OFF) {
@@ -69,14 +67,10 @@ bool AchaemenidBLE::begin() {
     return false;
   }
 
-  NimBLECharacteristic* commandCharacteristic =
-      service->createCharacteristic(kCommandCharacteristicUuid,
-                                     NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR |
-                                         NIMBLE_PROPERTY::WRITE_ENC);
-  responseCharacteristic_ =
-      service->createCharacteristic(kDataCharacteristicUuid,
-                                     NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY |
-                                         NIMBLE_PROPERTY::READ_ENC);
+  NimBLECharacteristic* commandCharacteristic = service->createCharacteristic(
+      kCommandCharacteristicUuid, NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR | NIMBLE_PROPERTY::WRITE_ENC);
+  responseCharacteristic_ = service->createCharacteristic(
+      kDataCharacteristicUuid, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY | NIMBLE_PROPERTY::READ_ENC);
   if (commandCharacteristic == nullptr || responseCharacteristic_ == nullptr) {
     ERROR("[BLE] Failed to create GATT characteristics.");
     return false;

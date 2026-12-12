@@ -16,8 +16,8 @@ bool applySegment(const SegmentConfig& seg, PinManager* pinManager, AuxNodeManag
 
   if (seg.isModuleChannel) {
     if (hwModuleManager != nullptr && !hwModuleManager->isChannelValid(seg.nodeId, seg.remotePin)) {
-      WARNINGF("[ConfigApplier] Skipping module segment '%s' (vpin=%d): mod#%u ch=%u not registered.", seg.id,
-               seg.pin, seg.nodeId, seg.remotePin);
+      WARNINGF("[ConfigApplier] Skipping module segment '%s' (vpin=%d): mod#%u ch=%u not registered.", seg.id, seg.pin,
+               seg.nodeId, seg.remotePin);
       return false;
     }
     added = pinManager->addModuleChannelSegment(seg.id, sType, seg.pin, seg.nodeId, seg.remotePin, seg.autoOffDelay,

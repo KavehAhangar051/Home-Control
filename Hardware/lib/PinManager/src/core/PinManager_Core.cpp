@@ -113,9 +113,9 @@ void PinManager::printStatus() const {
       continue;
     }
     if (entry->isModuleChannel) {
-      Serial.printf("  [%d] MODULE id=%s type=%s vpin=%d -> mod#%u ch=%u state=%s autoOff=%ds\n", i,
-                    entry->segmentId, segmentTypeToString(entry->type), entry->pinNumber, entry->nodeId,
-                    entry->remotePin, getPinState(entry->pinNumber) ? "HIGH/ON" : "LOW/OFF", entry->autoOffDelay);
+      Serial.printf("  [%d] MODULE id=%s type=%s vpin=%d -> mod#%u ch=%u state=%s autoOff=%ds\n", i, entry->segmentId,
+                    segmentTypeToString(entry->type), entry->pinNumber, entry->nodeId, entry->remotePin,
+                    getPinState(entry->pinNumber) ? "HIGH/ON" : "LOW/OFF", entry->autoOffDelay);
       continue;
     }
     if (entry->type == SegmentType::AnalogOutput) {

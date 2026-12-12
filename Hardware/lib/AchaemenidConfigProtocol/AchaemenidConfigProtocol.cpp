@@ -304,15 +304,14 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
           if (kind == HW_MODULE_74HC595 && pinCount >= 3 && rawCh >= 8 && rawCh <= MAX_HW_MODULE_CHANNELS &&
               (rawCh % 8) == 0) {
             param0 = static_cast<uint8_t>(rawCh / 8);
-            validMod = isLocalGpioPin(parsedPins[0]) && isLocalGpioPin(parsedPins[1]) && isLocalGpioPin(parsedPins[2]) &&
+            validMod =
+                isLocalGpioPin(parsedPins[0]) && isLocalGpioPin(parsedPins[1]) && isLocalGpioPin(parsedPins[2]) &&
 // ESP32-Classic GPIO 34..39 are input-only; ESP32-S3 makes them bidirectional.
 #if !defined(CONFIG_IDF_TARGET_ESP32S3)
-                       !(parsedPins[0] >= 34 && parsedPins[0] <= 39) &&
-                       !(parsedPins[1] >= 34 && parsedPins[1] <= 39) &&
-                       !(parsedPins[2] >= 34 && parsedPins[2] <= 39) &&
+                !(parsedPins[0] >= 34 && parsedPins[0] <= 39) && !(parsedPins[1] >= 34 && parsedPins[1] <= 39) &&
+                !(parsedPins[2] >= 34 && parsedPins[2] <= 39) &&
 #endif
-                       parsedPins[0] != parsedPins[1] &&
-                       parsedPins[1] != parsedPins[2] && parsedPins[0] != parsedPins[2];
+                parsedPins[0] != parsedPins[1] && parsedPins[1] != parsedPins[2] && parsedPins[0] != parsedPins[2];
           }
 
           if (validMod) {
@@ -429,10 +428,10 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
             seg.pin = pinNum;
             seg.isVirtual = isVirt;
             seg.isModuleChannel = isModCh;
-            seg.nodeId = isModCh ? static_cast<uint8_t>(rawMod)
-                                 : (isVirt ? static_cast<uint8_t>(rawNode) : AUX_NODE_ID_LOCAL);
-            seg.remotePin = isModCh ? static_cast<uint8_t>(rawCh)
-                                    : (isVirt ? static_cast<uint8_t>(rawRpin) : REMOTE_PIN_UNSET);
+            seg.nodeId =
+                isModCh ? static_cast<uint8_t>(rawMod) : (isVirt ? static_cast<uint8_t>(rawNode) : AUX_NODE_ID_LOCAL);
+            seg.remotePin =
+                isModCh ? static_cast<uint8_t>(rawCh) : (isVirt ? static_cast<uint8_t>(rawRpin) : REMOTE_PIN_UNSET);
             seg.pwmResolution = isAnalogInput ? DEFAULT_PWM_RESOLUTION : static_cast<uint8_t>(rawRes);
             seg.pwmFrequency = static_cast<uint16_t>(rawFreq);
             seg.adcResolution = isAnalogInput ? static_cast<uint8_t>(rawRes) : DEFAULT_ADC_RESOLUTION;
@@ -657,8 +656,7 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
         if (rangeId >= 0 && rangeId < rule.analogRangeCount && kvp.getValue("tgt", targetBuf, sizeof(targetBuf))) {
           const int targetPin = parsePinNumber(targetBuf);
           AnalogRangeRule& range = rule.analogRanges[rangeId];
-          if (isValidManagedPin(targetPin) &&
-              range.proportionalActionCount < MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS) {
+          if (isValidManagedPin(targetPin) && range.proportionalActionCount < MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS) {
             const int rawUnit = kvp.getInt("unit", RULE_ANALOG_STEP_PERCENT);
             const RuleAnalogStepUnit unit =
                 rawUnit == RULE_ANALOG_STEP_RAW ? RULE_ANALOG_STEP_RAW : RULE_ANALOG_STEP_PERCENT;
@@ -1014,10 +1012,9 @@ static bool readDigitalRuleAction(const uint8_t* payload, size_t len, size_t& of
   const bool withAnalogTarget = (opcode == binary_protocol::OPCODE_UPDATE_RULE_ANALOG ||
                                  opcode == binary_protocol::OPCODE_UPDATE_RULE_CONDITIONAL);
   const bool withConditions = (opcode == binary_protocol::OPCODE_UPDATE_RULE_CONDITIONAL);
-  const size_t baseSize = withConditions
-                              ? binary_protocol::RULE_CONDITIONAL_ACTION_BASE_SIZE
-                              : (withAnalogTarget ? binary_protocol::RULE_ANALOG_ACTION_SIZE
-                                                  : binary_protocol::RULE_ACTION_SIZE);
+  const size_t baseSize = withConditions ? binary_protocol::RULE_CONDITIONAL_ACTION_BASE_SIZE
+                                         : (withAnalogTarget ? binary_protocol::RULE_ANALOG_ACTION_SIZE
+                                                             : binary_protocol::RULE_ACTION_SIZE);
   if (offset + baseSize > len) return false;
 
   action.reset();
@@ -1261,9 +1258,8 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
     return false;
   }
   const bool withConditions = (opcode == binary_protocol::OPCODE_UPDATE_ANALOG_RANGE_RULES_CONDITIONAL);
-  if (!withConditions &&
-      len != (binary_protocol::ANALOG_RANGE_HEADER_SIZE +
-              (static_cast<size_t>(rangeCount) * binary_protocol::ANALOG_RANGE_RECORD_SIZE))) {
+  if (!withConditions && len != (binary_protocol::ANALOG_RANGE_HEADER_SIZE +
+                                 (static_cast<size_t>(rangeCount) * binary_protocol::ANALOG_RANGE_RECORD_SIZE))) {
     return false;
   }
 

@@ -217,8 +217,7 @@ HOT_PATH void SegmentParsers::parseDeleteSegment(const uint8_t* payload, size_t 
   }
 }
 
-HOT_PATH void SegmentParsers::parseDashboardPresence(const uint8_t* payload, size_t len,
-                                                   IEventDispatcher* dispatcher) {
+HOT_PATH void SegmentParsers::parseDashboardPresence(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (LIKELY(len >= binary_protocol::PRESENCE_FRAME_SIZE)) {
     bool isOnline = (payload[1] == binary_protocol::PIN_STATE_HIGH);
     DashboardPresenceEvent evt{isOnline};
@@ -233,7 +232,7 @@ HOT_PATH void SegmentParsers::parseDashboardPresence(const uint8_t* payload, siz
  * Frame (11 bytes): [0x0C][pin:u8][sint:u16LE][delta:u16LE][ath:u16LE][atl:u16LE][res:u8]
  */
 HOT_PATH void SegmentParsers::parseUpdateAnalogInputConfig(const uint8_t* payload, size_t len,
-                                                         IEventDispatcher* dispatcher) {
+                                                           IEventDispatcher* dispatcher) {
   if (UNLIKELY(payload == nullptr || dispatcher == nullptr ||
                (len != binary_protocol::ANALOG_INPUT_CONFIG_BASE_SIZE &&
                 len != binary_protocol::ANALOG_INPUT_CONFIG_WITH_RES_SIZE))) {
@@ -332,9 +331,8 @@ HOT_PATH void SegmentParsers::parseDeleteAuxNode(const uint8_t* payload, size_t 
   }
 
   const uint8_t nodeId = payload[1];
-  const uint8_t flags = (len >= binary_protocol::DELETE_AUX_NODE_BASE_SIZE)
-                            ? payload[2]
-                            : binary_protocol::AUX_NODE_DELETE_CASCADE_FLAG;
+  const uint8_t flags =
+      (len >= binary_protocol::DELETE_AUX_NODE_BASE_SIZE) ? payload[2] : binary_protocol::AUX_NODE_DELETE_CASCADE_FLAG;
   const bool cascadeSegments = (flags & binary_protocol::AUX_NODE_DELETE_CASCADE_FLAG) != 0U;
 
   uint8_t mac[6] = {0, 0, 0, 0, 0, 0};
@@ -369,8 +367,7 @@ HOT_PATH void SegmentParsers::parseDeleteAuxNode(const uint8_t* payload, size_t 
  * Frame: [0x11][virtualPin:u8 (40..127)][nodeId:u8 (1..16)][remotePin:u8 (0..39)][initState:u8]
  *        [id_ascii...][0x00][type_ascii...][0x00][optional PWM 5B or ADC 9B metadata]
  */
-HOT_PATH void SegmentParsers::parseAddVirtualSegment(const uint8_t* payload, size_t len,
-                                                   IEventDispatcher* dispatcher) {
+HOT_PATH void SegmentParsers::parseAddVirtualSegment(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (UNLIKELY(payload == nullptr || dispatcher == nullptr ||
                len < binary_protocol::ADD_VIRTUAL_SEGMENT_MIN_FRAME_SIZE)) {
     WARNING("[MQTT Handler] Rejected ADD_VIRTUAL_SEGMENT (0x11): frame too short");
