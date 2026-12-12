@@ -13,8 +13,13 @@ export { default as LayoutSection } from "./components/layout-section/LayoutSect
 export { default as MacrosSection } from "./components/macros-section/MacrosSection";
 
 export { default as MqttSection } from "./components/mqtt-section/MqttSection";
+
 export { default as AndroidDownloadCard } from "./components/ota-section/AndroidDownloadCard";
+
 export { default as OtaSection } from "./components/ota-section/OtaSection";
-export { default as StabilitySection, InlineStabilitySection } from "./components/StabilitySection";
+
+export { default as StabilitySection } from "./components/stability-section/StabilitySection";
+
 export { default as VoiceCommandsSection } from "./components/voice-commands-section/VoiceCommandsSection";
+
 export { default as WifiSection } from "./components/wifi-section/WifiSection";

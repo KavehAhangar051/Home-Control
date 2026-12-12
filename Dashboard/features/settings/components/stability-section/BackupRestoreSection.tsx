@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Download, Share } from "@/components/ui/hugeicons-groups/media";
 import { CloudUpload } from "@/components/ui/hugeicons-groups/shell";
 import { buildDashboardBackupBundle, restoreDashboardBackup, useIoTStore } from "@/features/iot";
@@ -12,6 +11,7 @@ import {
 } from "@/lib/fileTransfer";
 import { triggerHaptic } from "@/lib/haptics";
 import { isJsonValue } from "@/lib/json";
+import { PlatformIcon, primaryAction, secondaryAction } from "../PlatformSettingsUI";
 
 function buildBackupFilename(): string {
   const datePart = new Date().toISOString().slice(0, 10);
@@ -117,7 +117,7 @@ export default function BackupRestoreSection() {
   };
 
   return (
-    <div className="space-y-3 text-right">
+    <div className="min-w-0 space-y-3 text-start">
       <div className="space-y-1">
         <h3 className="heading-item">پشتیبان‌گیری و بازیابی</h3>
         <p className="text-xs leading-relaxed text-text-secondary">
@@ -125,45 +125,39 @@ export default function BackupRestoreSection() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <Button
+      <div className="grid min-w-0 grid-cols-1 gap-2 @xl/settings-card:grid-cols-3">
+        <button
           type="button"
-          variant="accent"
-          size="lg"
           disabled={busyAction !== null}
           aria-busy={busyAction === "export"}
           onClick={handleExportBackup}
-          className="col-span-2 min-h-11 h-auto w-full whitespace-normal px-3 py-2 text-xs sm:col-span-1"
+          className={primaryAction}
         >
-          <Download className="size-4 shrink-0" aria-hidden="true" />
+          <PlatformIcon icon={Download} />
           {busyAction === "export" ? "در حال ذخیره…" : "ذخیره نسخهٔ پشتیبان"}
-        </Button>
+        </button>
 
-        <Button
+        <button
           type="button"
-          variant="outline"
-          size="lg"
           disabled={busyAction !== null}
           aria-busy={busyAction === "import"}
           onClick={handleImportBackup}
-          className="min-h-11 h-auto w-full whitespace-normal px-2 py-2 text-xs sm:px-3"
+          className={secondaryAction}
         >
-          <CloudUpload className="size-4 shrink-0" aria-hidden="true" />
+          <PlatformIcon icon={CloudUpload} />
           {busyAction === "import" ? "در حال بازیابی…" : "بازیابی از فایل"}
-        </Button>
+        </button>
 
-        <Button
+        <button
           type="button"
-          variant="outline"
-          size="lg"
           disabled={busyAction !== null}
           aria-busy={busyAction === "share"}
           onClick={handleShareBackup}
-          className="min-h-11 h-auto w-full whitespace-normal px-2 py-2 text-xs sm:px-3"
+          className={secondaryAction}
         >
-          <Share className="size-4 shrink-0" aria-hidden="true" />
+          <PlatformIcon icon={Share} />
           {busyAction === "share" ? "در حال اشتراک‌گذاری…" : "اشتراک‌گذاری"}
-        </Button>
+        </button>
       </div>
     </div>
   );

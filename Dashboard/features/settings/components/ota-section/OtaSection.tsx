@@ -14,6 +14,7 @@ import {
   normalizeLegacyDashboardVersion,
   type OtaRelease,
 } from "./otaReleaseService";
+import PwaInstallAction from "./PwaInstallAction";
 import PwaUpdateManager from "./PwaUpdateManager";
 import VersionSummary from "./VersionSummary";
 
@@ -392,6 +393,7 @@ export default function OtaSection() {
       <div className="min-w-0 space-y-fluid-md text-start" dir="rtl">
         <AndroidDownloadCard />
         <PwaUpdateManager />
+        <PwaInstallAction />
       </div>
     );
   }
