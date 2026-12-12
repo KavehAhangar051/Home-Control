@@ -11,7 +11,7 @@ permissions:
 concurrency:
   group: request-home-control-sync
   cancel-in-progress: false
-  queue: max
+  queue: single
 
 jobs:
   request-parent-sync:
@@ -39,4 +39,4 @@ jobs:
             --header "X-GitHub-Api-Version: 2022-11-28" \
             --data '{"ref":"main"}'
 
-          echo "Bidirectional synchronization has been queued in Home-Control."
+          echo "A reconciliation request for the latest child main state has been queued in Home-Control."
