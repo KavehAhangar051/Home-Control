@@ -115,7 +115,7 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
   { id: "updates", title: "به‌روزرسانی و دریافت", compactTitle: "به‌روزرسانی", icon: Download },
   {
     id: "android",
-    title: "تنظیمات اپلیکیشن اندروید",
+    title: "تنظیمات اندروید",
     compactTitle: "اپ اندروید",
     icon: Smartphone,
   },

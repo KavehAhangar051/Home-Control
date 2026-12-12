@@ -1,3 +1,9 @@
+## Dashboard 1.47.5 — Compact mobile update and Android settings
+
+- Mobile browsers now have one APK download with architecture selection, an installation guide, and a separate PWA update action. Full checksums stay on the download page.
+- Android settings show installed Dashboard and Native versions together, revealing APK details only for an update or error. Launcher, widget, offline voice and update actions use a single RTL column on phones, with full-width touch targets.
+- Dashboard/OTA presentation only; Native version, update verification, delivery and hardware behavior are unchanged.
+
 ## Native 1.10.6 — Refreshed Android installer with Dashboard 1.47.4
 
 - Rebuilds the universal and ABI-specific Android APKs plus the AAB with the current Dashboard 1.47.4 web bundle for fresh installations. Native bridge, Capacitor plugins and permissions are unchanged.

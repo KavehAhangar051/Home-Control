@@ -1,12 +1,20 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, LoaderCircle, RefreshCw, Smartphone } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { HoldConfirmButton } from "@/components/microinteractions";
 import { TextShimmer } from "@/components/motion/text-shimmer";
+import { Globe } from "@/components/ui/hugeicons-groups/media";
+import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
+import {
+  PlatformHeading,
+  PlatformIcon,
+  secondaryAction,
+  UpdateNotice,
+} from "../PlatformSettingsUI";
 import { isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
 
-type UpdateState = "idle" | "checking" | "available" | "applying" | "error";
+type UpdateState = "idle" | "up-to-date" | "checking" | "available" | "applying" | "error";
 
 function isMobileBrowser(): boolean {
   return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -118,7 +126,7 @@ export default function PwaUpdateManager() {
       syncWaitingWorker(current);
 
       if (!current.waiting && !current.installing) {
-        setState("idle");
+        setState("up-to-date");
       }
     } catch (reason) {
       setState("error");
@@ -144,90 +152,63 @@ export default function PwaUpdateManager() {
   if (!eligible) return null;
 
   return (
-    <section className="space-y-4" dir="rtl">
-      <div className="flex items-start gap-3 rounded-2xl border border-border-color bg-card-bg p-4">
-        <Smartphone className="mt-0.5 size-5 shrink-0 text-accent3" aria-hidden="true" />
-        <div className="min-w-0 space-y-1">
-          <h2 className="heading-panel">به‌روزرسانی PWA موبایل</h2>
-          <p className="text-xs leading-6 text-text-secondary">
-            نسخه جدید به‌صورت خودکار دریافت و آماده می‌شود؛ فعال‌سازی فقط با تأیید شما انجام خواهد شد.
-            نسخه وب دسکتاپ و کدهای Native تغییری نمی‌کنند.
-          </p>
+    <section
+      aria-labelledby="pwa-update-heading"
+      className="min-w-0 space-y-3 border-t border-border-color pt-fluid-md"
+      dir="rtl"
+    >
+      <PlatformHeading as="h2" id="pwa-update-heading" icon={Globe}>
+        به‌روزرسانی PWA
+      </PlatformHeading>
+      <AutoHeight>
+        <div className="space-y-2">
+          {error && <UpdateNotice tone="error">{error}</UpdateNotice>}
+          {state === "available" && (
+            <>
+              <UpdateNotice tone="success">
+                نسخه آماده است؛ برای اعمال، دکمه را نگه دارید.
+              </UpdateNotice>
+              <HoldConfirmButton
+                label="اعمال و راه‌اندازی مجدد"
+                holdingLabel="همچنان نگه دارید…"
+                confirmedLabel="در حال فعال‌سازی…"
+                dialog={{
+                  label: "تأیید فعال‌سازی نسخه جدید",
+                  question:
+                    "نسخه جدید آماده است. برای اعمال آن، داشبورد یک‌بار بارگذاری مجدد می‌شود. ابتدا عملیات جاری دستگاه‌ها را تمام کنید. ادامه می‌دهید؟",
+                  cancel: "انصراف",
+                  confirm: "اعمال نسخه جدید",
+                }}
+                onConfirm={applyUpdate}
+                className="w-full max-sm:[&_dialog_button]:w-full"
+                buttonClassName="w-full min-w-0"
+              />
+            </>
+          )}
+          {state === "up-to-date" && <UpdateNotice tone="success">نسخهٔ وب به‌روز است.</UpdateNotice>}
+          {state === "applying" && (
+            <p role="status" className="text-xs text-text-secondary">
+              <TextShimmer duration={1.6}>در حال فعال‌سازی…</TextShimmer>
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={checkForUpdates}
+            disabled={state === "checking" || state === "applying"}
+            className={secondaryAction}
+          >
+            <PlatformIcon
+              icon={RefreshCw}
+              className={state === "checking" ? "animate-spin" : undefined}
+            />
+            {state === "checking" ? (
+              <TextShimmer duration={1.6}>در حال بررسی…</TextShimmer>
+            ) : (
+              "بررسی نسخه جدید"
+            )}
+          </button>
         </div>
-      </div>
-
-      {error && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-xs leading-6 text-red-500"
-        >
-          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {state === "available" && (
-        <div className="space-y-3 rounded-2xl border border-accent3/40 bg-accent3/5 p-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-text-primary">
-            <CheckCircle2 className="size-5 text-accent3" aria-hidden="true" />
-            نسخه جدید دریافت و آماده اعمال است
-          </div>
-          <p className="text-xs leading-6 text-text-secondary">
-            نسخه فعلی تا زمان تأیید شما فعال می‌ماند. با اعمال نسخه جدید، صفحه یک‌بار بارگذاری مجدد
-            می‌شود.
-          </p>
-          <HoldConfirmButton
-            label="نگه دارید برای اعمال نسخه جدید"
-            holdingLabel="همچنان نگه دارید…"
-            confirmedLabel="در حال فعال‌سازی"
-            dialog={{
-              label: "تأیید فعال‌سازی نسخه جدید",
-              question:
-                "نسخه جدید آماده است. برای اعمال آن، داشبورد یک‌بار بارگذاری مجدد می‌شود. ابتدا عملیات جاری دستگاه‌ها را تمام کنید. ادامه می‌دهید؟",
-              cancel: "انصراف",
-              confirm: "اعمال نسخه جدید",
-            }}
-            onConfirm={applyUpdate}
-            className="w-full"
-            buttonClassName="w-full"
-          />
-        </div>
-      )}
-
-      {state === "applying" && (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-xl border border-border-color bg-card-bg p-3 text-xs text-text-secondary"
-        >
-          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-          <TextShimmer duration={1.6}>در حال فعال‌سازی نسخه جدید...</TextShimmer>
-        </div>
-      )}
-
-      {state === "idle" && (
-        <div className="flex items-center gap-2 rounded-xl border border-border-color bg-card-bg p-3 text-xs text-text-secondary">
-          <CheckCircle2 className="size-4 shrink-0 text-emerald-500" aria-hidden="true" />
-          برای بررسی نسخه جدید، دکمه زیر را بزنید.
-        </div>
-      )}
-
-      <button
-        type="button"
-        onClick={checkForUpdates}
-        disabled={state === "checking" || state === "applying"}
-        className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-card-hover-bg disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {state === "checking" ? (
-          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-        ) : (
-          <RefreshCw className="size-4" aria-hidden="true" />
-        )}
-        {state === "checking" ? (
-          <TextShimmer duration={1.6}>در حال بررسی و دریافت نسخه...</TextShimmer>
-        ) : (
-          "بررسی نسخه جدید"
-        )}
-      </button>
+      </AutoHeight>
     </section>
   );
 }

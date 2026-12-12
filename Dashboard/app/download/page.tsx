@@ -1,4 +1,3 @@
-import { Smartphone } from "lucide-react";
 import type { Metadata } from "next";
 // Sources: https://microinteractions.dev/plucked-underline/ , https://microinteractions.dev/chevron-morph/ , https://microinteractions.dev/faq-panel/
 import {
@@ -9,6 +8,7 @@ import {
   PluckedNextLink,
 } from "@/components/microinteractions";
 import AndroidAppStageshow from "@/components/stageshow/AndroidAppStageshow";
+import { Smartphone } from "@/components/ui/hugeicons-groups/media";
 import { LtrTerm } from "@/components/ui/ltr-term";
 import AndroidDownloadCard from "@/features/settings/public/AndroidDownloadCard";
 
@@ -125,7 +125,7 @@ export default function DownloadPage() {
     >
       <PluckedNextLink
         href="/"
-        className={`${CHEVRON_MORPH_HOST_CLASSES} min-h-11 w-fit text-text-primary/85 hover:text-text-primary`}
+        className={`${CHEVRON_MORPH_HOST_CLASSES} min-h-11 w-full justify-center text-text-primary/85 hover:text-text-primary sm:w-fit`}
       >
         <ChevronMorphIcon direction="previous" className="size-4" />
         <span>بازگشت به داشبورد</span>
@@ -134,7 +134,7 @@ export default function DownloadPage() {
       <div className="grid grid-cols-1 items-center gap-fluid-lg lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] lg:gap-x-fluid-xl lg:gap-y-fluid-md">
         <header className="space-y-3 lg:col-start-1 lg:row-start-1">
           <span className="flex size-12 items-center justify-center rounded-2xl border border-accent3/25 bg-accent3/10 text-accent3">
-            <Smartphone className="size-6" aria-hidden="true" />
+            <Smartphone animateOnHover={false} className="size-6" aria-hidden="true" />
           </span>
           <div className="space-y-1.5">
             <h1 className="heading-page">دانلود اپلیکیشن اندروید</h1>
@@ -146,7 +146,7 @@ export default function DownloadPage() {
         </header>
 
         <div className="lg:col-start-1 lg:row-start-2">
-          <AndroidDownloadCard alwaysVisible />
+          <AndroidDownloadCard surface="download" />
         </div>
 
         <div className="lg:row-span-3 lg:col-start-2 lg:row-start-1">

@@ -3,7 +3,12 @@ import {
   type DashboardThemeOverrides,
   type DashboardThemePresetId,
 } from "@/components/motion/theme-presets";
+import {
+  DEFAULT_DASHBOARD_THEME,
+  type DashboardThemeId,
+} from "@/components/motion/dashboard-themes";
 import { type DashboardFontId, getDashboardFontFamilyCss } from "@/lib/fonts";
+import { PIXEL_FONT_FAMILY } from "@/lib/pixelFont";
 import {
   byteToHex,
   lookupDarkPalette,
@@ -22,6 +27,11 @@ interface ThemeStylesParams {
   selectedFont?: DashboardFontId;
   themePreset?: DashboardThemePresetId;
   themeOverrides?: DashboardThemeOverrides;
+  /**
+   * Structural dashboard theme ("normal" | "pixel"). Independent of the color
+   * preset layer — it drives the type stack, shape language and canvas texture.
+   */
+  themeMode?: DashboardThemeId;
 }
 
 const HEX_6_OR_8_REGEX = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i;
@@ -339,8 +349,11 @@ export function computeThemeCssVariables({
   selectedFont,
   themePreset = "classic",
   themeOverrides = {},
+  themeMode = DEFAULT_DASHBOARD_THEME,
 }: ThemeStylesParams) {
   const selectedFontFamily = getDashboardFontFamilyCss(selectedFont);
+  const engineFontFamily =
+    themeMode === "pixel" ? `"${PIXEL_FONT_FAMILY}", ${selectedFontFamily}` : selectedFontFamily;
 
   const legacyPalette = isDark
     ? lookupDarkPalette(darkBlackness)
@@ -417,7 +430,7 @@ export function computeThemeCssVariables({
 
   return {
     "--font-vazir": "var(--font-dana), sans-serif",
-    "--selected-font": selectedFontFamily,
+    "--selected-font": engineFontFamily,
     "--accent3": resolvedAccent3,
     "--accent3-dark": resolvedAccent3Dark,
     "--accent3-foreground": resolvedAccent3Foreground,
@@ -531,7 +544,10 @@ export function computeThemeCssVariables({
 /**
  * Returns only the structural CSS rules that depend on dark/light polarity (not dynamic sliders).
  */
-export function getStaticThemeRules(isDark: boolean): string {
+export function getStaticThemeRules(
+  isDark: boolean,
+  themeMode: DashboardThemeId = DEFAULT_DASHBOARD_THEME,
+): string {
   return `
     html {
       background-color: var(--background-underlay, #ffffff);
@@ -544,6 +560,54 @@ export function getStaticThemeRules(isDark: boolean): string {
 
     html, body, button:not([data-font-preview]):not(.font-mono), h1:not([data-font-preview]):not(.font-mono), h2:not([data-font-preview]):not(.font-mono), h3:not([data-font-preview]):not(.font-mono), h4:not([data-font-preview]):not(.font-mono), h5:not([data-font-preview]):not(.font-mono), h6:not([data-font-preview]):not(.font-mono), select:not(.font-mono), span:not([data-font-preview]):not(.font-mono), input:not(.font-mono), textarea:not(.font-mono), .font-sans:not([data-font-preview]):not(.font-mono) {
       font-family: var(--selected-font) !important;
+    }
+${themeMode === "pixel" ? getPixelThemeRules(isDark) : ""}
+  `;
+}
+
+/**
+ * Structural rules for the gaming/pixel dashboard theme. Kept separate from the
+ * palette layer so color presets, accents and background intensities keep
+ * working untouched. Scoped to `html[data-theme="pixel"]` so switching back to
+ * the normal theme restores the original shape/texture immediately.
+ */
+function getPixelThemeRules(isDark: boolean): string {
+  const ditherCell = isDark ? "255, 255, 255" : "0, 0, 0";
+  const ditherSvg =
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E" +
+    `%3Crect width='2' height='2' fill='rgba(${ditherCell}, 0.055)'/%3E` +
+    `%3Crect x='2' y='2' width='2' height='2' fill='rgba(${ditherCell}, 0.055)'/%3E` +
+    "%3C/svg%3E";
+  const hardShadow = isDark ? "3px 3px 0 0 rgba(0, 0, 0, 0.55)" : "3px 3px 0 0 rgba(0, 0, 0, 0.3)";
+
+  return `
+    /* Shape language: every corner is square, no softening anywhere. */
+    html[data-theme="pixel"] {
+      --radius: 0px;
+    }
+
+    html[data-theme="pixel"] *,
+    html[data-theme="pixel"] *::before,
+    html[data-theme="pixel"] *::after {
+      border-radius: 0 !important;
+    }
+
+    /* Canvas texture: faint 4px checkerboard over the page backdrop. */
+    html[data-theme="pixel"] body {
+      background-image: url("${ditherSvg}");
+      background-size: 4px 4px;
+    }
+
+    /* Crisp nearest-neighbor rendering for raster assets. */
+    html[data-theme="pixel"] img {
+      image-rendering: pixelated;
+    }
+
+    /* Surface-level treatment: thicker hard borders plus the classic offset
+       hard shadow used by retro game UI panels. */
+    html[data-theme="pixel"] :is(.surface-panel, .surface-card-interactive, .bezel-shell, .bezel-core, .bg-card-bg-solid, .bg-card-hover-bg) {
+      border-width: 2px;
+      box-shadow: ${hardShadow};
     }
   `;
 }

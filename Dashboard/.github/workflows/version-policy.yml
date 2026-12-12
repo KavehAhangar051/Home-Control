@@ -25,11 +25,8 @@ on:
       - "scripts/validate-release-history.mjs"
       - "scripts/stamp-android-version.mjs"
       - "scripts/check-track-version-bump.mjs"
-      - "tests/**"
       - "features/settings/components/ota-section/**"
       - ".github/workflows/ota-release.yml"
-      - ".github/workflows/deploy-pages.yml"
-      - ".github/workflows/version-policy.yml"
   pull_request:
     branches: ["main"]
     paths:
@@ -54,11 +51,9 @@ on:
       - "scripts/validate-release-history.mjs"
       - "scripts/stamp-android-version.mjs"
       - "scripts/check-track-version-bump.mjs"
-      - "tests/**"
       - "features/settings/components/ota-section/**"
       - ".github/workflows/ota-release.yml"
-      - ".github/workflows/deploy-pages.yml"
-      - ".github/workflows/version-policy.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read

@@ -1,53 +1,21 @@
 "use client";
 
-import {
-  AlertCircle,
-  CheckCircle2,
-  Download,
-  Globe,
-  LoaderCircle,
-  RefreshCw,
-  ShieldCheck,
-  Smartphone,
-} from "lucide-react";
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
-import { HoldConfirmButton, PluckedLink } from "@/components/microinteractions";
-import { TextCascade } from "@/components/motion/text-cascade";
-import { TextScramble } from "@/components/motion/text-scramble";
-import { TextShimmer } from "@/components/motion/text-shimmer";
 import { isAndroidNativeRuntime } from "@/lib/capacitor/android-permissions";
 import { createTimeoutSignal } from "@/lib/resilience";
 import { compareSemVer } from "@/lib/versioning/semver";
 import AndroidDownloadCard from "./AndroidDownloadCard";
 import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
+import DashboardUpdatePanel, { type OtaStatus } from "./DashboardUpdatePanel";
 import NativeUpdateCard from "./NativeUpdateCard";
 import {
   fetchLatestOtaManifest,
   fetchLatestOtaRelease,
   normalizeLegacyDashboardVersion,
   type OtaRelease,
-  summarizeReleaseNotes,
 } from "./otaReleaseService";
 import PwaUpdateManager from "./PwaUpdateManager";
-
-type OtaStatus =
-  | "idle"
-  | "checking"
-  | "available"
-  | "up-to-date"
-  | "downloading"
-  | "ready"
-  | "error";
-
-function formatBytes(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} مگابایت`;
-
-  if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} کیلوبایت`;
-
-  return `${bytes} بایت`;
-}
+import VersionSummary from "./VersionSummary";
 
 function getErrorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : "عملیات ناموفق بود. دوباره تلاش کنید.";
@@ -101,7 +69,7 @@ async function fetchLatestReleaseWithTimeout() {
 }
 
 export default function OtaSection() {
-  const [isNative, setIsNative] = useState(false);
+  const [isNative, setIsNative] = useState<boolean | null>(null);
   const [status, setStatus] = useState<OtaStatus>("idle");
   const [release, setRelease] = useState<OtaRelease | null>(null);
   const [activeVersion, setActiveVersion] = useState("—");
@@ -417,296 +385,42 @@ export default function OtaSection() {
     }
   }, [downloadedBundleId]);
 
+  if (isNative === null) return null;
+
   if (!isNative) {
     return (
-      <div className="space-y-fluid-md" dir="rtl">
-        <section className="flex items-start gap-fluid-sm rounded-2xl border border-border-color bg-card-bg p-fluid-sm">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent3/10 text-accent3">
-            <Globe className="size-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0 space-y-1">
-            <h2 className="heading-panel">وضعیت نسخه وب داشبورد</h2>
-            <p className="text-xs leading-6 text-text-secondary">
-              داشبورد تحت وب همواره آخرین نسخه منتشرشده سرور را نمایش می‌دهد و نیازی به دریافت دستی
-              فایل OTA یا APK روی مرورگر دسکتاپ ندارد.
-            </p>
-          </div>
-        </section>
-
-        <section className="flex flex-wrap items-center justify-between gap-fluid-sm rounded-2xl border border-border-color bg-card-bg-solid p-fluid-sm">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border-color bg-bg-main text-accent3">
-              <Smartphone className="size-5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0 space-y-1">
-              <h2 className="heading-panel">نصب اپلیکیشن اختصاصی اندروید</h2>
-              <p className="text-xs leading-6 text-text-secondary">
-                برای استفاده از آیکون لانچر اختصاصی، ویجت متحرک صفحه اصلی و تشخیص گفتار آفلاین Vosk
-                روی گوشی، نسخه APK را از صفحه دریافت نصب کنید.
-              </p>
-            </div>
-          </div>
-          <Link
-            href="/download"
-            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent3 px-4 text-xs font-semibold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-          >
-            <Download className="size-4 shrink-0" aria-hidden="true" />
-            <span>صفحه دریافت و راهنمای APK</span>
-          </Link>
-        </section>
-
+      <div className="min-w-0 space-y-fluid-md text-start" dir="rtl">
         <AndroidDownloadCard />
         <PwaUpdateManager />
       </div>
     );
   }
 
+  const android = isAndroidNativeRuntime();
+
   return (
-    <section className="space-y-fluid-md" dir="rtl">
-      <div className="flex items-start gap-fluid-sm rounded-2xl border border-border-color bg-card-bg p-fluid-sm">
-        <ShieldCheck className="mt-0.5 size-5 shrink-0 text-accent3" aria-hidden="true" />
-        <div className="min-w-0 space-y-1">
-          <h2 className="heading-panel">به‌روزرسانی داشبورد</h2>
-          <p className="text-xs leading-6 text-text-secondary">
-            نسخه جدید داشبورد را دریافت و پس از تأیید شما فعال می‌کند. برای تغییرات اساسی برنامه، نصب
-            نسخه جدید اپلیکیشن لازم است.
-          </p>
-        </div>
-      </div>
-
-      <div className="grid gap-fluid-xs rounded-2xl border border-border-color bg-bg-main p-fluid-sm @xl/settings-card:grid-cols-2">
-        <div className="space-y-1">
-          <span className="text-xs text-text-secondary">نسخه فعال داشبورد</span>
-          <p className="break-all text-sm font-semibold text-text-primary" dir="ltr">
-            {activeVersion === "در حال دریافت..." ? (
-              <TextShimmer duration={1.6}>در حال دریافت...</TextShimmer>
-            ) : (
-              <TextCascade text={activeVersion} />
-            )}
-          </p>
-        </div>
-        <div className="space-y-1">
-          <span className="text-xs text-text-secondary">نسخه Native نصب‌شده</span>
-          <p className="break-all text-sm font-semibold text-text-primary" dir="ltr">
-            {nativeVersion === "در حال دریافت..." ? (
-              <TextShimmer duration={1.6}>در حال دریافت...</TextShimmer>
-            ) : (
-              <TextCascade text={nativeVersion} />
-            )}
-          </p>
-        </div>
-      </div>
-
-      {isAndroidNativeRuntime() && nativeVersion !== "در حال دریافت..." && (
-        <NativeUpdateCard currentVersion={nativeVersion} />
+    <div className="min-w-0 space-y-fluid-sm text-start" dir="rtl">
+      {android && nativeVersion !== "در حال دریافت..." ? (
+        <NativeUpdateCard
+          key={nativeVersion}
+          currentVersion={nativeVersion}
+          dashboardVersion={activeVersion}
+        />
+      ) : (
+        <VersionSummary dashboard={activeVersion} native={nativeVersion} />
       )}
-
-      <AutoHeight
-        deps={[status, Boolean(error), Boolean(release), Boolean(pendingVersion)]}
-        className={
-          error ||
-          pendingVersion ||
-          (status === "available" && release) ||
-          status === "downloading" ||
-          status === "ready" ||
-          status === "up-to-date"
-            ? ""
-            : "!mt-0"
-        }
-      >
-        <div className="space-y-4">
-          {pendingVersion && !error && (
-            <div
-              role="status"
-              className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-6 text-amber-600"
-            >
-              نسخه جدید{" "}
-              <span className="font-semibold" dir="ltr">
-                {pendingVersion}
-              </span>{" "}
-              در حال ساخت و انتشار رسمی است و پس از تکمیل به‌صورت خودکار در دسترس قرار می‌گیرد.
-            </div>
-          )}
-
-          {versionWarning && !error && (
-            <div
-              role="status"
-              className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-6 text-amber-600"
-            >
-              {versionWarning}
-            </div>
-          )}
-
-          {error && (
-            <Effect
-              key={`ota-error-${error}`}
-              fade
-              slide={{ direction: "up", offset: 8 }}
-              blur={{ initialBlur: 4 }}
-            >
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-xs leading-6 text-red-500"
-              >
-                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                <span>{error}</span>
-              </div>
-            </Effect>
-          )}
-
-          {status === "available" && release && (
-            <Effect
-              key={`ota-available-${release.version}`}
-              fade
-              slide={{ direction: "up", offset: 8 }}
-              blur={{ initialBlur: 4 }}
-            >
-              <div className="space-y-3 rounded-2xl border border-accent3/40 bg-accent3/5 p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0 space-y-1">
-                    <span className="text-xs text-text-secondary">نسخه جدید در دسترس است</span>
-                    <p className="break-all text-sm font-bold text-text-primary" dir="ltr">
-                      <TextScramble text={release.version} />
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded-lg bg-accent3/10 px-2.5 py-1 text-xs font-semibold text-accent3">
-                    {formatBytes(release.deltaDownloadSize ?? release.size)}
-                  </span>
-                </div>
-                <p className="text-xs leading-6 text-text-secondary">
-                  {summarizeReleaseNotes(release.notes)}
-                </p>
-                <p className="text-[11px] leading-5 text-text-muted">
-                  {release.manifest
-                    ? `دانلود افزایشی؛ فقط ${release.deltaFileCount ?? 0} فایل موردنیاز دریافت می‌شود.`
-                    : `دانلود کامل بسته؛ حجم فایل ${formatBytes(release.size)} است.`}
-                </p>
-                <PluckedLink
-                  href={release.releaseUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="min-h-9 px-1.5 text-xs text-accent3"
-                >
-                  مشاهده توضیحات تکمیلی نسخه
-                </PluckedLink>
-                <button
-                  type="button"
-                  onClick={downloadUpdate}
-                  className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent3 px-4 text-sm font-semibold text-accent3-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Download className="size-4" aria-hidden="true" />
-                  دریافت نسخه جدید
-                </button>
-              </div>
-            </Effect>
-          )}
-
-          {status === "downloading" && (
-            <Effect
-              key="ota-downloading"
-              fade
-              slide={{ direction: "up", offset: 8 }}
-              blur={{ initialBlur: 4 }}
-            >
-              <div className="space-y-3 rounded-2xl border border-border-color bg-card-bg p-4">
-                <div className="flex items-center justify-between gap-3 text-xs">
-                  <TextShimmer duration={1.6} className="font-medium">
-                    در حال دریافت فایل‌ها
-                  </TextShimmer>
-                  <span className="tabular-nums text-text-secondary">{progress}%</span>
-                </div>
-                <div
-                  role="progressbar"
-                  aria-label="درصد دریافت بسته"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={progress}
-                  className="h-2 overflow-hidden rounded-full bg-border-color"
-                >
-                  <div
-                    className="h-full w-full origin-right rounded-full bg-accent3 transition-transform duration-200"
-                    style={{ transform: `scaleX(${Math.max(0, Math.min(100, progress)) / 100})` }}
-                  />
-                </div>
-              </div>
-            </Effect>
-          )}
-
-          {status === "ready" && (
-            <Effect
-              key="ota-ready"
-              fade
-              slide={{ direction: "up", offset: 8 }}
-              blur={{ initialBlur: 4 }}
-            >
-              <div className="space-y-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
-                <div className="flex items-center gap-2 text-sm font-semibold text-text-primary">
-                  <CheckCircle2 className="size-5 text-emerald-500" aria-hidden="true" />
-                  بسته جدید دریافت و آماده اعمال شد
-                </div>
-                <p className="text-xs leading-6 text-text-secondary">
-                  بسته دریافت شده اما هنوز فعال نشده است. فقط با تأیید شما نسخه جدید جایگزین می‌شود و
-                  داشبورد یک‌بار بارگذاری مجدد خواهد شد.
-                </p>
-                <HoldConfirmButton
-                  label="نگه دارید برای اعمال و راه‌اندازی مجدد"
-                  holdingLabel="همچنان نگه دارید…"
-                  confirmedLabel="در حال راه‌اندازی مجدد"
-                  dialog={{
-                    label: "تأیید اعمال نسخه جدید",
-                    question:
-                      "برای اعمال نسخه جدید، داشبورد یک‌بار راه‌اندازی مجدد می‌شود. پیش از ادامه، فرمان‌ها و عملیات جاری دستگاه‌ها را تمام کنید. ادامه می‌دهید؟",
-                    cancel: "انصراف",
-                    confirm: "اعمال و راه‌اندازی مجدد",
-                  }}
-                  onConfirm={() => {
-                    void applyUpdate();
-                  }}
-                  className="w-full"
-                  buttonClassName="w-full"
-                />
-              </div>
-            </Effect>
-          )}
-
-          {status === "up-to-date" && (
-            <Effect
-              key="ota-up-to-date"
-              fade
-              slide={{ direction: "up", offset: 8 }}
-              blur={{ initialBlur: 4 }}
-            >
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-text-secondary">
-                <CheckCircle2 className="size-4 shrink-0 text-emerald-500" aria-hidden="true" />
-                اپلیکیشن از آخرین نسخه داشبورد استفاده می‌کند.
-              </div>
-            </Effect>
-          )}
-        </div>
-      </AutoHeight>
-
-      <button
-        type="button"
-        onClick={checkForUpdates}
-        disabled={status === "checking" || status === "downloading"}
-        className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-card-hover-bg disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {status === "checking" ? (
-          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-        ) : (
-          <RefreshCw className="size-4" aria-hidden="true" />
-        )}
-        {status === "checking" ? (
-          <TextShimmer duration={1.6}>در حال بررسی ارتباط با GitHub و پلاگین Native...</TextShimmer>
-        ) : (
-          "بررسی نسخه جدید"
-        )}
-      </button>
-
-      <p className="text-xs leading-6 text-text-secondary">
-        پیش از فعال‌سازی، نسخه سالم قبلی برای بازگشت نگه داشته می‌شود. اگر نسخه جدید به‌درستی اجرا
-        نشود، برنامه به نسخه سالم قبلی بازمی‌گردد.
-      </p>
-    </section>
+      <DashboardUpdatePanel
+        nested={android}
+        status={status}
+        release={release}
+        pendingVersion={pendingVersion}
+        versionWarning={versionWarning}
+        error={error}
+        progress={progress}
+        onCheck={checkForUpdates}
+        onDownload={downloadUpdate}
+        onApply={applyUpdate}
+      />
+    </div>
   );
 }

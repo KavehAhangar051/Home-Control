@@ -1,11 +1,6 @@
 name: Ask Matt issue triage
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - .github/workflows/ask-matt-issue-triage.yml
   workflow_dispatch:
   issues:
     types:
@@ -24,7 +19,17 @@ concurrency:
 
 jobs:
   triage-intake:
+    if: >-
+      ${{
+        github.event_name != 'issue_comment' ||
+        (
+          github.event.issue.pull_request == null &&
+          github.event.comment.user.id == github.event.issue.user.id &&
+          contains(github.event.issue.labels.*.name, 'needs-info')
+        )
+      }}
     runs-on: ubuntu-latest
+    timeout-minutes: 3
     steps:
       - name: Ensure canonical triage labels
         uses: actions/github-script@v9

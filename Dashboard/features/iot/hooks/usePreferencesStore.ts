@@ -4,6 +4,13 @@ import type { LayoutDocument } from "@danfessler/trellis-react";
 import { create } from "zustand";
 import { createJSONStorage, devtools, persist, subscribeWithSelector } from "zustand/middleware";
 import {
+  DEFAULT_DASHBOARD_THEME,
+  type DashboardThemeId,
+  getPersonaRecommendation,
+  resolveDashboardThemeId,
+  resolvePersonaPlace,
+} from "@/components/motion/dashboard-themes";
+import {
   type DashboardThemeOverrides,
   type DashboardThemePresetId,
   DEFAULT_THEME_PRESET_ID,
@@ -92,6 +99,18 @@ export interface PreferencesStoreState {
   setThemePreset: (preset: DashboardThemePresetId) => void;
   setThemeOverride: (key: keyof DashboardThemeOverrides, value: string) => void;
   resetThemeOverrides: () => void;
+  /**
+   * Structural dashboard theme mode ("normal" | "pixel"). Browser-local,
+   * orthogonal to the color preset layer — switching it never changes colors.
+   */
+  dashboardTheme: DashboardThemeId;
+  setDashboardTheme: (theme: DashboardThemeId) => void;
+  /** Place the user automates ("home" | "gaming-room" | ...). Drives the theme engine. */
+  personaPlace: string;
+  /** Selecting a persona applies the engine's recommended theme. */
+  setPersonaPlace: (place: string) => void;
+  /** Restores the theme engine defaults (normal theme, no persona). */
+  resetDashboardTheme: () => void;
   isDark: boolean;
   accent3: string;
   accent4: string;
@@ -249,6 +268,20 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               themeOverrides: { ...state.themeOverrides, [key]: value },
             })),
           resetThemeOverrides: () => set({ themeOverrides: {} }),
+          dashboardTheme: DEFAULT_DASHBOARD_THEME,
+          setDashboardTheme: (dashboardTheme) => set({ dashboardTheme }),
+          personaPlace: "",
+          setPersonaPlace: (place) => {
+            const resolved = resolvePersonaPlace(place);
+            const recommended = getPersonaRecommendation(resolved);
+
+            set({
+              personaPlace: resolved,
+              ...(recommended ? { dashboardTheme: recommended } : {}),
+            });
+          },
+          resetDashboardTheme: () =>
+            set({ dashboardTheme: DEFAULT_DASHBOARD_THEME, personaPlace: "" }),
           isDark: true,
           accent3: "#E5E7EB",
           accent4: "#3B82F6",
@@ -436,7 +469,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
         }),
         {
           name: PREFERENCES_STORAGE_KEY,
-          version: 13,
+          version: 14,
           migrate: (persistedState) => {
             // SAFETY: Zustand loads this versioned snapshot from the app-owned preferences key written by this store.
             const persisted = persistedState as Partial<PreferencesStoreState> & {
@@ -469,6 +502,9 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             );
 
             const themeOverrides = persisted.themeOverrides ?? {};
+
+            const dashboardTheme = resolveDashboardThemeId(persisted.dashboardTheme);
+            const personaPlace = resolvePersonaPlace(persisted.personaPlace);
 
             const workspaceDisplayMode =
               persisted.workspaceDisplayMode === "grid" ||
@@ -503,6 +539,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             return {
               ...preferences,
               themeTransitionVariant,
+              dashboardTheme,
+              personaPlace,
               workspaceDisplayMode,
               themePreset,
               themeOverrides,
@@ -535,6 +573,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             workspaceDisplayMode: state.workspaceDisplayMode,
             themePreset: state.themePreset,
             themeOverrides: state.themeOverrides,
+            dashboardTheme: state.dashboardTheme,
+            personaPlace: state.personaPlace,
             isDark: state.isDark,
             accent3: state.accent3,
             accent4: state.accent4,

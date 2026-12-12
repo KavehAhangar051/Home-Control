@@ -5,26 +5,34 @@ on:
     branches: ["main"]
     paths:
       - "benchmarks/**"
-      - "features/**"
-      - "lib/**"
-      - "rust/**"
-      - "public/wasm/**"
+      - "features/iot/**"
+      - "lib/asyncScheduler.ts"
+      - "lib/featureFlags.ts"
+      - "lib/gpuLut.ts"
+      - "lib/json.ts"
+      - "lib/localDb/**"
+      - "rust/canvas-engine/**"
+      - "public/wasm/canvas_engine.wasm"
       - "scripts/build-canvas-wasm.mjs"
+      - "tests/ts-loader.mjs"
       - "package.json"
       - "bun.lock"
-      - ".github/workflows/codspeed.yml"
   pull_request:
     branches: ["main"]
     paths:
       - "benchmarks/**"
-      - "features/**"
-      - "lib/**"
-      - "rust/**"
-      - "public/wasm/**"
+      - "features/iot/**"
+      - "lib/asyncScheduler.ts"
+      - "lib/featureFlags.ts"
+      - "lib/gpuLut.ts"
+      - "lib/json.ts"
+      - "lib/localDb/**"
+      - "rust/canvas-engine/**"
+      - "public/wasm/canvas_engine.wasm"
       - "scripts/build-canvas-wasm.mjs"
+      - "tests/ts-loader.mjs"
       - "package.json"
       - "bun.lock"
-      - ".github/workflows/codspeed.yml"
   # Lets CodSpeed trigger backtest runs to build the initial performance history.
   workflow_dispatch:
 

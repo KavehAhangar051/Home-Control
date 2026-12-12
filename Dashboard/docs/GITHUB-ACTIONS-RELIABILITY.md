@@ -1,46 +1,54 @@
-# GitHub Actions reliability
+# GitHub Actions reliability and scheduling
 
-This repository keeps build and quality checks independent from optional GitHub-hosted publishing features.
+This repository is public. Standard GitHub-hosted runners used here do not consume the account's monthly GitHub Actions minutes; larger runners and third-party services may have separate charges or quotas. Workflow scoping still matters because it reduces unnecessary builds, queue contention, API calls, and external-service usage.
 
-## CodeQL on this private repository
+## Scheduling policy
 
-The CodeQL workflow still analyzes JavaScript/TypeScript and GitHub Actions. GitHub Code Scanning upload is not available until the repository has an eligible Code Security configuration, so the workflow saves each language's SARIF report as a downloadable Actions artifact instead of failing during upload.
+### P0 — Required synchronization and release paths
 
-Artifacts are named `codeql-sarif-javascript-typescript` and `codeql-sarif-actions` and are retained for 14 days. This preserves scan output without pretending that repository Code Scanning alerts were published.
+- `Request parent synchronization`: every push to `main`. This is intentional: every dashboard change must propagate to the parent `Home-Control` repository.
+- `Publish OTA Bundle`: only `dashboard-v*` and `native-v*` release tags. The workflow itself selects the correct product-track job.
+- `Finalize verified OTA draft`: only a failed Dashboard-tagged OTA run, or an explicit manual recovery.
+- `Recover unpublished OTA release`: only a failed Dashboard-tagged OTA run, or an explicit manual recovery.
+- `Recover unpublished Native release`: only a failed Native-tagged release run, or an explicit manual recovery.
 
-## GitHub Pages deployment
+Recovery workflows are branch-filtered so Dashboard and Native recovery do not wake for the other release track.
 
-The Pages workflow always installs dependencies, validates release metadata, runs quality gates and regression tests, and builds the static export.
+### P1 — Relevant code and documentation changes
 
-Publishing is opt-in because the repository's Pages site is currently not configured. To enable deployment:
+- `Deploy to GitHub Pages`: only shipped dashboard source, runtime assets, build configuration, and release metadata. Tests and lint-rule-only changes use the quality-only workflow. The workflow file itself does not trigger a deployment; use manual dispatch to validate a workflow edit.
+- `Quality validation`: tests, Oxlint plugin/rule files, Biome/Oxlint configuration, and the format-check script. It runs quality gates without building or deploying the site.
+- `Version policy`: shipped runtime/native code and version/release metadata changes, plus pull requests and manual dispatch. It does not run for test-only changes or deployment-workflow edits.
+- `Documentation validation`: Markdown/docs and the documentation-link validator only. It does not run for package metadata or its own workflow-file edits.
 
-1. Enable GitHub Pages in repository Settings → Pages and select **GitHub Actions** as the source.
-2. In Settings → Secrets and variables → Actions → Variables, create `ENABLE_GITHUB_PAGES` with value `true`.
+### P2 — Performance and security
 
-Until both settings are in place, the static build remains validated and the deploy job is skipped explicitly.
+- `CodSpeed`: benchmark definitions and the IoT/runtime dependencies they measure. Unrelated repository libraries, unrelated Rust code, and the workflow file itself do not trigger it. Both suites remain available on relevant benchmark changes and manual dispatch.
+- `CodeQL`: weekly scheduled scan and manual dispatch. It does not start after every successful build.
+- `Bundle analysis`: manual, named before/after snapshots only.
+- `Knip audit`: manual while its baseline is being repaired; it is not chained to every push.
+- `Oxlint compatibility verification`: pull requests to `main`, the dedicated compatibility branch, or manual dispatch.
 
-## Quality gates
+### P3 — On-demand and event-specific work
 
-- Biome and Oxlint enforce source quality.
-- Knip checks unused exports, duplicate exports, dependencies, files and cycles.
-- TypeScript and the domain/protocol test suite remain required gates.
+- `Ask Matt issue triage`: issue opened/reopened and new comments. The job runs for issue intake or a reporter reply to an issue labeled `needs-info`; arbitrary comments and pull-request comments are skipped before a runner is allocated.
+- `AI GitHub Actions Failure Review`: manual only. Supply the failed run ID when investigation is needed.
+- `iOS Native Validation`: manual only because it uses a macOS runner and iOS is not the shipped Native release target.
+- `GitHub Release Retention`: published releases, successful release/recovery workflow completions, weekly safety sweep, or manual dispatch. It does not run on ordinary pushes or cleanup-script edits.
 
-Do not resolve a quality failure by disabling a gate or broadly ignoring an issue. Remove genuinely dead exports, fix the underlying code, or document a narrowly scoped intentional exception.
+## Duplicate-work prevention
 
-## Workflow priority tiers and build speed
+- Workflow configuration edits do not automatically trigger their own expensive workflow. Use `workflow_dispatch` when a workflow edit needs a validation run.
+- Tests-only changes run quality gates but do not build/deploy the static site.
+- Version checks remain separate from deployment and only run for product/version-relevant changes.
+- Release recovery is branch-filtered by product track; retention runs after the relevant release/recovery path and keeps a weekly safety net.
+- Parent synchronization is intentionally not path-filtered because the parent repository must receive every change.
 
-Workflows are tiered so critical synchronization, releases, and fast feedback gates execute first without competing against slower secondary audits, security scans, or macOS runners:
+## Billing and usage
 
-1. **P0 — Critical path (immediate, never canceled):**
-   - `Request parent synchronization` (`sync-to-parent.yml`) runs immediately on `main` pushes.
-   - `Publish OTA Bundle` (`ota-release.yml`) runs immediately on `dashboard-v*` and `native-v*` tags. Metadata validation executes directly under Bun without `bun ci`; OTA and Android jobs share Bun and Next.js caches, run static checks and tests in parallel, compress OTA delta assets across all CPU cores (`scripts/package-ota-delta.mjs`), upload verified delta assets serially over a persistent keep-alive HTTPS connection (`>= 1.0s` pacing), keep a warm parallel Gradle daemon across `assembleRelease` and `bundleRelease`, batch package attestation, verify attestations in parallel, and transfer already-compressed APKs/AABs with `compression-level: 0`.
-2. **P1 — Fast core CI gates (immediate on code changes, `cancel-in-progress: true`):**
-   - `Version policy` (`version-policy.yml`), `Oxlint compatibility verification` (`oxlint-compatibility.yml`), and `Deploy to GitHub Pages` (`deploy-pages.yml`) skip pure documentation commits, reuse Bun and Next.js caches, and run independent lint, typecheck, format, and test checks in parallel.
-3. **P2 — Deferred deep audits and analytics (runs after P1 passes on `main`):**
-   - `Knip audit` (`knip-audit.yml`) triggers via `workflow_run` after `Oxlint compatibility verification` succeeds on `main` (and directly on pull requests / manual dispatch), caching `node_modules/.cache/knip`.
-   - `Bundle analysis` (`bundle-analysis.yml`) triggers via `workflow_run` after `Deploy to GitHub Pages` succeeds on `main` (and manually), reusing the warmed `.next/cache`.
-   - `CodSpeed` (`codspeed.yml`) is scoped to benchmark-relevant paths (`benchmarks/**`, `features/**`, `lib/**`, `package.json`, `bun.lock`) with Bun caching so native OIDC attribution stays intact without running on unrelated commits.
-4. **P3 — Background security, macOS, and event-driven recovery:**
-   - `CodeQL` (`codeql.yml`) defers `main` branch scans behind `Oxlint compatibility verification` (while keeping pull request, weekly scheduled, and manual runs) with concurrency control.
-   - `iOS Native Validation` (`ios-native-validation.yml`) triggers only on iOS-relevant files and `native-v*` tags (never on Dashboard-only `package.json` or `ARCHITECTURE.md` changes).
-   - `Recover unpublished Native release` (`recover-native-release.yml`) triggers only on `Publish OTA Bundle` completion or manual dispatch rather than every `main` push.
+GitHub's billing documentation states that standard GitHub-hosted runner usage is free for public repositories. The current workflows use standard `ubuntu` and `macos` hosted runners. CodSpeed is an external service and should be treated as a separate usage/quota surface. For actual private-repository or larger-runner usage, inspect each job's Usage panel and the account's Actions billing page.
+
+References:
+- https://docs.github.com/en/actions/concepts/billing-and-usage
+- https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+- https://docs.github.com/en/actions/how-tos/monitor-workflows/view-job-execution-time

@@ -1,22 +1,25 @@
 "use client";
 
-import {
-  AlertCircle,
-  CheckCircle2,
-  Download,
-  ExternalLink,
-  LoaderCircle,
-  Smartphone,
-} from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { TEXT_SWAP_HOST_CLASSES, TextSwapLabel } from "@/components/microinteractions";
+import { Info } from "@/components/ui/hugeicons-groups/controls";
+import { Download, Smartphone } from "@/components/ui/hugeicons-groups/media";
+import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { LtrTerm } from "@/components/ui/ltr-term";
 import { Select } from "@/components/ui/select";
 import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 import { createTimeoutSignal } from "@/lib/resilience";
-import { cn, focusRing } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import {
+  PlatformHeading,
+  PlatformIcon,
+  primaryAction,
+  secondaryAction,
+  UpdateNotice,
+} from "../PlatformSettingsUI";
+import { formatPackageSize } from "./formatPackageSize";
 import {
   detectBrowserAndroidAbi,
   fetchLatestNativeRelease,
@@ -30,7 +33,7 @@ const RELEASES_PAGE_URL = "https://github.com/KavehAhangar051/Home-Control-Dashb
 type ApkPackageVariant = NativeAbi | "universal";
 
 interface AndroidDownloadCardProps {
-  alwaysVisible?: boolean;
+  surface?: "settings" | "download";
 }
 
 const ABI_DISPLAY_META: ReadonlyArray<{
@@ -59,18 +62,6 @@ const ABI_DISPLAY_META: ReadonlyArray<{
     optionTitle: "x86 — شبیه‌سازهای ۳۲ بیتی",
   },
 ];
-
-function formatPackageSize(bytes: number): string {
-  if (bytes >= 1024 * 1024) {
-    return `${(bytes / (1024 * 1024)).toFixed(1)} مگابایت`;
-  }
-
-  if (bytes >= 1024) {
-    return `${(bytes / 1024).toFixed(0)} کیلوبایت`;
-  }
-
-  return `${bytes} بایت`;
-}
 
 function isApkPackageVariant(value: string): value is ApkPackageVariant {
   return (
@@ -107,8 +98,14 @@ function resolveVariantAsset(
   };
 }
 
-export default function AndroidDownloadCard({ alwaysVisible = false }: AndroidDownloadCardProps) {
-  const [visible, setVisible] = useState(alwaysVisible);
+export default function AndroidDownloadCard({ surface = "settings" }: AndroidDownloadCardProps) {
+  const downloadPage = surface === "download";
+  const id = useId();
+
+  const [display, setDisplay] = useState<"hidden" | "guide" | "form">(
+    downloadPage ? "form" : "guide",
+  );
+
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [release, setRelease] = useState<NativeRelease | null>(null);
   const [detectedAbi, setDetectedAbi] = useState<NativeAbi | null>(null);
@@ -119,14 +116,14 @@ export default function AndroidDownloadCard({ alwaysVisible = false }: AndroidDo
     const isNative = isCapacitorNativePlatform();
 
     if (isNative) {
-      setVisible(false);
+      setDisplay("hidden");
 
       return;
     }
 
     const mobileBrowser = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-    const shouldShow = alwaysVisible || mobileBrowser;
-    setVisible(shouldShow);
+    const shouldShow = downloadPage || mobileBrowser;
+    setDisplay(shouldShow ? "form" : "guide");
 
     if (!shouldShow) return;
 
@@ -193,9 +190,9 @@ export default function AndroidDownloadCard({ alwaysVisible = false }: AndroidDo
       mounted = false;
       activeTimeoutCleanup?.();
     };
-  }, [alwaysVisible]);
+  }, [downloadPage]);
 
-  if (!visible) return null;
+  if (display === "hidden") return null;
 
   const activeAsset = release ? resolveVariantAsset(release, selectedVariant) : null;
   const activeLabel = getShortVariantLabel(selectedVariant);
@@ -209,201 +206,161 @@ export default function AndroidDownloadCard({ alwaysVisible = false }: AndroidDo
       ? Math.round((1 - activeAsset.size / release.size) * 100)
       : null;
 
-  const isDetectedMatch = detectedAbi !== null && selectedVariant === detectedAbi;
-
-  return (
-    <section
-      aria-labelledby="android-download-title"
-      className="space-y-3.5 rounded-2xl border border-border-color bg-card-bg p-4"
-      dir="rtl"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent3/10 text-accent3">
-            <Smartphone className="size-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0 space-y-1">
-            <h2 id="android-download-title" className="heading-panel">
-              اپلیکیشن اندروید
-            </h2>
-            <p className="text-xs leading-6 text-text-primary/85">
-              نسخه کم‌حجم متناسب با پردازنده گوشی را دریافت کنید تا نیازی به دانلود بسته سنگین عمومی
-              نباشد.
-            </p>
-          </div>
+  const form = (
+    <AutoHeight>
+      {status === "loading" && (
+        <div role="status">
+          <button type="button" disabled aria-busy="true" className={secondaryAction}>
+            <PlatformIcon icon={RefreshCw} className="animate-spin text-accent3" />
+            {downloadPage ? "در حال بررسی آخرین نسخه..." : "در حال بررسی…"}
+          </button>
         </div>
-        {release && (
-          <span
-            dir="ltr"
-            className="shrink-0 rounded-lg border border-accent3/25 bg-accent3/10 px-2.5 py-1 text-xs font-semibold text-accent3"
+      )}
+      {status === "error" && (
+        <div className="space-y-2">
+          <UpdateNotice tone="error">{errorMessage}</UpdateNotice>
+          <Link
+            href={RELEASES_PAGE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className={secondaryAction}
           >
-            v{release.version}
-          </span>
-        )}
-      </div>
-
-      <AutoHeight>
-        <div>
-          {status === "loading" && (
-            <div role="status" aria-live="polite">
-              <button
-                type="button"
-                disabled
-                aria-busy="true"
-                className={cn(
-                  focusRing,
-                  "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-color bg-bg-main px-4 text-sm font-semibold text-text-primary disabled:cursor-not-allowed disabled:opacity-80",
-                )}
+            <PlatformIcon icon={Download} />
+            مشاهدهٔ انتشارها در GitHub
+          </Link>
+        </div>
+      )}
+      {status === "ready" && release && activeAsset && (
+        <div className="min-w-0 space-y-3">
+          <div className="space-y-1.5">
+            <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+              <label
+                htmlFor={`${id}-abi`}
+                id={`${id}-label`}
+                className="text-sm font-semibold text-text-primary"
               >
-                <LoaderCircle
-                  className="size-4 shrink-0 animate-spin text-accent3"
-                  aria-hidden="true"
-                />
-                <span>در حال بررسی آخرین نسخه...</span>
-              </button>
+                معماری پردازنده
+              </label>
+              <span className="text-xs text-text-secondary">
+                نسخهٔ{" "}
+                <bdi dir="ltr" className="wrap-anywhere tabular-nums">
+                  {release.version}
+                </bdi>
+              </span>
             </div>
-          )}
+            <Select
+              id={`${id}-abi`}
+              aria-labelledby={`${id}-label`}
+              dir="rtl"
+              className="min-h-11 min-w-0 w-full"
+              contentClassName="[&_[data-morph-option]]:min-h-11"
+              value={selectedVariant}
+              onChange={(event) => {
+                const nextValue = event.target.value;
 
-          {status === "error" && (
-            <div className="space-y-3">
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-xs leading-6 text-red-500"
-              >
-                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                <span>{errorMessage}</span>
-              </div>
-              <Link
-                href={RELEASES_PAGE_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-color bg-bg-main px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-card-hover-bg"
-              >
-                <span>
-                  مشاهده صفحه انتشارها در <LtrTerm>GitHub</LtrTerm>
-                </span>
-                <ExternalLink className="size-4 shrink-0 opacity-75" aria-hidden="true" />
-              </Link>
-            </div>
-          )}
+                if (isApkPackageVariant(nextValue)) setSelectedVariant(nextValue);
+              }}
+            >
+              {ABI_DISPLAY_META.map((item) => {
+                const asset = release.abiDownloads[item.abi];
 
-          {status === "ready" && release && activeAsset && (
-            <div className="space-y-3">
-              {detectedAbi && release.abiDownloads[detectedAbi] ? (
-                <div className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 text-xs text-text-primary/85">
-                  <CheckCircle2 className="size-4 shrink-0 text-emerald-500" aria-hidden="true" />
-                  <span>
-                    معماری دستگاه شما (
-                    <strong>
-                      <LtrTerm>{detectedAbi}</LtrTerm>
-                    </strong>
-                    ) به‌صورت خودکار انتخاب شد.
-                  </span>
-                </div>
-              ) : (
-                <p className="rounded-xl border border-border-color/70 bg-bg-main/50 px-3 py-2 text-xs leading-6 text-text-primary/85">
-                  معماری دقیق از مرورگر گزارش نشد؛ نسخه پیشنهادی{" "}
-                  <strong>
-                    <LtrTerm>ARM64</LtrTerm>
-                  </strong>{" "}
-                  برای اکثر گوشی‌های اندرویدی مناسب است. در صورت نیاز می‌توانید معماری دیگر یا نسخه
-                  عمومی را انتخاب کنید.
-                </p>
-              )}
+                if (!asset) return null;
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="android-abi-variant-select"
-                  id="android-abi-variant-label"
-                  className="block text-xs font-semibold text-text-primary sm:text-[13px]"
-                >
-                  معماری پردازنده (<LtrTerm>ABI</LtrTerm>)
-                </label>
-                <Select
-                  id="android-abi-variant-select"
-                  aria-labelledby="android-abi-variant-label"
-                  value={selectedVariant}
-                  onChange={(event) => {
-                    const nextValue = event.target.value;
+                const label = downloadPage ? item.optionTitle : item.shortLabel;
+                const deviceHint = !downloadPage && detectedAbi === item.abi ? " · این گوشی" : "";
 
-                    if (isApkPackageVariant(nextValue)) {
-                      setSelectedVariant(nextValue);
-                    }
-                  }}
-                >
-                  {ABI_DISPLAY_META.map((item) => {
-                    const asset = release.abiDownloads[item.abi];
-
-                    if (!asset) return null;
-
-                    return (
-                      <option key={item.abi} value={item.abi}>
-                        {`${item.optionTitle} (${formatPackageSize(asset.size)})`}
-                      </option>
-                    );
-                  })}
-                  <option value="universal">
-                    {`نسخه عمومی همه پردازنده‌ها — Universal (${formatPackageSize(release.size)})`}
+                return (
+                  <option key={item.abi} value={item.abi}>
+                    {`${label}${deviceHint} (${formatPackageSize(asset.size)})`}
                   </option>
-                </Select>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-color/70 bg-bg-main/50 px-3 py-2 text-xs">
-                <span className="text-text-secondary">
-                  حجم دانلود:{" "}
-                  <strong className="font-semibold text-text-primary">
-                    {formatPackageSize(activeAsset.size)}
-                  </strong>
-                </span>
+                );
+              })}
+              <option value="universal">{`نسخه عمومی (${formatPackageSize(release.size)})`}</option>
+            </Select>
+            {detectedAbi && release.abiDownloads[detectedAbi] ? (
+              downloadPage && (
+                <p className="text-xs leading-5 text-text-secondary">
+                  معماری این دستگاه: <LtrTerm>{detectedAbi}</LtrTerm>
+                </p>
+              )
+            ) : (
+              <p className="text-xs leading-5 text-text-secondary">
+                اگر معماری گوشی را نمی‌دانید، نسخهٔ عمومی را انتخاب کنید.
+              </p>
+            )}
+            {!downloadPage && (
+              <p id={`${id}-compatibility`} className="text-xs text-text-secondary">
+                برای اندروید ۷ به بالا
+              </p>
+            )}
+          </div>
+          <Link
+            href={activeAsset.downloadUrl}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`دریافت فایل APK ${activeLabel} نسخه ${release.version} از GitHub`}
+            aria-describedby={`${id}-compatibility`}
+            className={cn(primaryAction, TEXT_SWAP_HOST_CLASSES, "overflow-hidden")}
+          >
+            <PlatformIcon icon={Download} />
+            <TextSwapLabel label="دریافت فایل APK" nextLabel="دریافت از GitHub" />
+          </Link>
+          {downloadPage && (
+            <div className="space-y-2 rounded-xl bg-bg-main/60 px-3 py-2 text-xs leading-5 text-text-primary/85">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>حجم فایل: {formatPackageSize(activeAsset.size)}</span>
                 {universalSavingsPercent !== null && universalSavingsPercent > 0 && (
-                  <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-600">
+                  <span className="rounded-md border-s-2 border-success bg-success-soft px-2 py-0.5">
                     {universalSavingsPercent}٪ کم‌حجم‌تر از نسخه عمومی
                   </span>
                 )}
               </div>
-
-              {/* Source: https://microinteractions.dev/text-swap/ */}
-              <Link
-                href={activeAsset.downloadUrl}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={`دانلود APK ${activeLabel} نسخه ${release.version} از GitHub`}
-                aria-describedby="android-download-compatibility"
-                className={cn(
-                  TEXT_SWAP_HOST_CLASSES,
-                  "inline-flex min-h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-accent3 px-4 text-sm font-semibold text-accent3-foreground transition-[opacity,transform] hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3",
-                )}
-              >
-                <TextSwapLabel
-                  label={
-                    isDetectedMatch
-                      ? `دانلود نسخه مخصوص این گوشی (${activeLabel})`
-                      : `دانلود APK رسمی (${activeLabel})`
-                  }
-                  nextLabel={`دریافت از GitHub (${formatPackageSize(activeAsset.size)})`}
-                />
-                <Download className="size-4 shrink-0" aria-hidden="true" />
-              </Link>
-
-              <div className="space-y-1 rounded-xl border border-border-color/60 bg-bg-main/40 px-3 py-2">
-                <span className="block text-xs font-medium text-text-primary/85">
-                  <LtrTerm>SHA-256</LtrTerm> فایل انتخاب‌شده:
-                </span>
-                <code
-                  dir="ltr"
-                  className="block break-all font-mono text-xs leading-5 text-text-primary/90 select-all"
-                >
-                  {activeAsset.sha256}
-                </code>
-              </div>
+              <span className="block">
+                <LtrTerm>SHA-256</LtrTerm> فایل انتخاب‌شده:
+              </span>
+              <code dir="ltr" className="block break-all text-start font-mono select-all">
+                {activeAsset.sha256}
+              </code>
             </div>
           )}
         </div>
-      </AutoHeight>
+      )}
+    </AutoHeight>
+  );
 
-      <p id="android-download-compatibility" className="text-xs leading-6 text-text-primary/85">
+  if (!downloadPage) {
+    return (
+      <section
+        aria-labelledby={`${id}-title`}
+        className="grid min-w-0 items-center gap-3 @xl/settings-card:grid-cols-[minmax(0,1fr)_auto]"
+      >
+        <div className="min-w-0 space-y-3">
+          <PlatformHeading as="h2" id={`${id}-title`} icon={Smartphone}>
+            اپلیکیشن اندروید
+          </PlatformHeading>
+          {display === "form" && form}
+        </div>
+        <Link href="/download" className={`${secondaryAction} @xl/settings-card:w-fit`}>
+          <PlatformIcon icon={display === "form" ? Info : Download} />
+          {display === "form" ? "راهنمای نصب و بررسی فایل" : "صفحه دریافت و راهنمای APK"}
+        </Link>
+      </section>
+    );
+  }
+
+  return (
+    <section
+      aria-labelledby={`${id}-title`}
+      className="min-w-0 space-y-3.5 rounded-2xl border border-border-color bg-card-bg p-(--surface-padding-lg) text-start"
+      dir="rtl"
+    >
+      <PlatformHeading as="h2" id={`${id}-title`} icon={Smartphone}>
+        اپلیکیشن اندروید
+      </PlatformHeading>
+      {form}
+      <p id={`${id}-compatibility`} className="text-xs leading-6 text-text-primary/85">
         حداقل سیستم‌عامل موردنیاز <LtrTerm>Android 7</LtrTerm> (<LtrTerm>API 24</LtrTerm>) است؛ برای{" "}
-        <LtrTerm>Android 9</LtrTerm> و <LtrTerm>10</LtrTerm> نیز همین فایل مناسب است.
+        <LtrTerm>Android 9</LtrTerm> و <LtrTerm>Android 10</LtrTerm> نیز همین فایل مناسب است.
       </p>
       <p className="text-xs leading-6 text-text-primary/85">
         فایل <LtrTerm>AAB</LtrTerm> مخصوص انتشار در <LtrTerm>Google Play</LtrTerm> است و مستقیماً نصب

@@ -1,7 +1,9 @@
 "use client";
 
-import { Check, Download, FolderOpen, Mic, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { Check } from "@/components/ui/hugeicons-groups/controls";
+import { Download, HardDrive } from "@/components/ui/hugeicons-groups/media";
+import { Mic, Trash2 } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore } from "@/features/iot";
 import {
   AndroidRuntimePermissions,
@@ -16,6 +18,12 @@ import {
   setAndroidActiveSpeechModel,
   warmupAndroidSpeechModel,
 } from "@/lib/capacitor/android-permissions";
+import {
+  PlatformHeading,
+  PlatformIcon,
+  primaryAction,
+  secondaryAction,
+} from "../PlatformSettingsUI";
 import { AlwaysOnVoiceCard } from "./AlwaysOnVoiceCard";
 
 function formatModelLanguage(language: string): string {
@@ -247,92 +255,56 @@ export function SpeechModelManager() {
   };
 
   return (
-    <section className="min-w-0 w-full space-y-4 rounded-2xl border border-border-color bg-card-bg-solid p-3 text-right sm:p-4">
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-border-color bg-card-bg">
-            <Mic className="size-4 text-text-secondary" aria-hidden="true" />
+    <section className="min-w-0 space-y-3 border-t border-border-color pt-fluid-md text-start">
+      <PlatformHeading as="h3" icon={Mic}>
+        مدل صوتی آفلاین
+      </PlatformHeading>
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-text-secondary">
+        <span>موتور فعال:</span>
+        <strong className="min-w-0 wrap-anywhere font-semibold text-text-primary">
+          {activeModel ? activeModel.name : "سرویس پیش‌فرض اندروید"}
+        </strong>
+        {activeModel && (
+          <span className="min-w-0 wrap-anywhere">
+            {formatActiveEngineBadge(activeModel.language, state.engineStatus)}
           </span>
-          <div className="min-w-0">
-            <h3 className="heading-item">هوش مصنوعی شنیداری (مدل محلی)</h3>
-            <p className="text-xs leading-5 text-text-muted">تشخیص گفتار روی گوشی با موتور Vosk</p>
-          </div>
-        </div>
-        <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => void handleImport("zip")}
-            disabled={busy || isListening}
-            className="inline-flex min-h-11 min-w-0 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent3 px-3 py-2 text-xs font-semibold leading-5 text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Download className="size-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 break-words">افزودن فایل ZIP</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleImport("folder")}
-            disabled={busy || isListening}
-            className="inline-flex min-h-11 min-w-0 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border-color px-3 py-2 text-xs font-medium leading-5 text-text-primary transition-colors hover:bg-card-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <FolderOpen className="size-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 break-words">انتخاب پوشه مدل</span>
-          </button>
-        </div>
+        )}
       </div>
-
-      <p className="min-w-0 break-words text-xs leading-5 text-text-muted">
-        مدل Vosk را از حافظه گوشی اضافه کن تا گفتار به‌صورت محلی تشخیص داده شود.
-      </p>
-
-      <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border-color bg-card-bg px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <p className="text-xs leading-5 text-text-muted">موتور فعال</p>
-          <p className="mt-0.5 break-words text-sm font-semibold leading-5 text-text-primary">
-            {activeModel ? activeModel.name : "سرویس پیش‌فرض اندروید"}
-          </p>
-        </div>
-        <span
-          className={
-            activeModel
-              ? "self-start rounded-md bg-accent3/10 px-2 py-1 text-xs font-medium leading-5 text-accent3 sm:self-auto"
-              : "self-start rounded-md border border-border-color px-2 py-1 text-xs leading-5 text-text-muted sm:self-auto"
-          }
+      <div className="grid min-w-0 gap-2 @md/settings-card:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => void handleImport("zip")}
+          disabled={busy || isListening}
+          className={primaryAction}
         >
-          {activeModel
-            ? formatActiveEngineBadge(activeModel.language, state.engineStatus)
-            : "سیستمی"}
-        </span>
+          <PlatformIcon icon={Download} />
+          افزودن فایل ZIP
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleImport("folder")}
+          disabled={busy || isListening}
+          className={secondaryAction}
+        >
+          <PlatformIcon icon={HardDrive} />
+          انتخاب پوشهٔ مدل
+        </button>
       </div>
 
       {busyMode === "import" && (
-        <p
-          role="status"
-          className="min-w-0 break-words rounded-xl border border-border-color bg-card-bg px-3 py-2.5 text-xs leading-5 text-text-secondary"
-        >
+        <p role="status" className="text-xs leading-5 text-text-secondary">
           در حال استخراج و بررسی مدل Vosk…
         </p>
       )}
 
       {loading ? (
-        <p
-          role="status"
-          className="rounded-xl bg-card-bg px-3 py-3 text-xs leading-5 text-text-muted"
-        >
+        <p role="status" className="text-xs leading-5 text-text-secondary">
           در حال خواندن مدل‌ها…
         </p>
       ) : state.models.length === 0 ? (
-        <div className="min-w-0 rounded-xl border border-dashed border-border-color px-3 py-4 text-center">
-          <p className="text-xs font-medium leading-5 text-text-secondary">
-            هنوز مدلی اضافه نشده است
-          </p>
-          <p className="mt-1 break-words text-xs leading-5 text-text-muted">
-            فایل{" "}
-            <bdi dir="ltr" className="break-all">
-              vosk-model-small-fa-0.42.zip
-            </bdi>{" "}
-            یا پوشه استخراج‌شده آن را از یکی از گزینه‌های بالا انتخاب کن.
-          </p>
-        </div>
+        <p className="text-xs leading-5 text-text-secondary">
+          هنوز مدل Vosk روی گوشی نصب نشده است.
+        </p>
       ) : (
         <div className="min-w-0 space-y-2">
           {state.models.map((model) => {
@@ -341,11 +313,11 @@ export function SpeechModelManager() {
             return (
               <div
                 key={model.id}
-                className="grid min-w-0 gap-3 rounded-xl border border-border-color px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                className="grid min-w-0 gap-2 border-t border-border-color pt-3 @xl/settings-card:grid-cols-[minmax(0,1fr)_auto] @xl/settings-card:items-center"
               >
                 <div className="min-w-0">
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <span className="min-w-0 break-words text-sm font-semibold leading-5 text-text-primary">
+                    <span className="min-w-0 wrap-anywhere text-sm font-semibold leading-5 text-text-primary">
                       {model.name}
                     </span>
                     {active && (
@@ -354,26 +326,23 @@ export function SpeechModelManager() {
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs leading-5 text-text-muted" dir="auto">
+                  <p
+                    className="mt-1 wrap-anywhere text-xs leading-5 text-text-secondary"
+                    dir="auto"
+                  >
                     {formatModelLanguage(model.language)} · {formatModelSize(model.sizeBytes)}
                   </p>
                 </div>
-                <div
-                  className={
-                    active
-                      ? "flex min-w-0 justify-end sm:justify-start"
-                      : "grid min-w-0 grid-cols-[minmax(0,1fr)_44px] gap-2 sm:flex sm:items-center"
-                  }
-                >
+                <div className="grid min-w-0 gap-2 @xl/settings-card:flex">
                   {!active && (
                     <button
                       type="button"
                       onClick={() => void handleActivate(model)}
                       disabled={busy || isListening}
-                      className="inline-flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-color px-2 text-xs font-medium leading-5 text-text-primary transition-colors hover:bg-card-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-50 sm:px-3"
+                      className={`${secondaryAction} @xl/settings-card:w-auto`}
                     >
-                      <Check className="size-4 shrink-0" aria-hidden="true" />
-                      <span className="min-w-0 break-words">فعال‌کردن این مدل</span>
+                      <PlatformIcon icon={Check} />
+                      <span className="min-w-0 break-words">فعال‌کردن مدل</span>
                     </button>
                   )}
                   <button
@@ -381,9 +350,10 @@ export function SpeechModelManager() {
                     onClick={() => void handleDelete(model)}
                     disabled={busy || isListening}
                     aria-label={`حذف مدل ${model.name}`}
-                    className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border border-border-color text-text-muted transition-colors hover:bg-card-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-50"
+                    className={`${secondaryAction} @xl/settings-card:w-auto`}
                   >
-                    <Trash2 className="size-4" aria-hidden="true" />
+                    <PlatformIcon icon={Trash2} className="text-destructive" />
+                    حذف مدل
                   </button>
                 </div>
               </div>
@@ -399,7 +369,7 @@ export function SpeechModelManager() {
           disabled={busy || isListening}
           className="min-h-11 w-full min-w-0 cursor-pointer rounded-xl border border-border-color px-3 py-2 text-xs leading-5 text-text-secondary transition-colors hover:bg-card-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          استفاده از سرویس پیش‌فرض اندروید
+          بازگشت به موتور اندروید
         </button>
       )}
 

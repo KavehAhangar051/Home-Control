@@ -3,11 +3,28 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: ["main"]
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-      - ".ai-architect/**"
-      - "design-system/**"
+    paths:
+      - "app/**"
+      - "assets/**"
+      - "assemblyscript/**"
+      - "components/**"
+      - "features/**"
+      - "lib/**"
+      - "public/**"
+      - "styles/**"
+      - "rust/canvas-engine/**"
+      - "bun.lock"
+      - "components.json"
+      - "metadata.json"
+      - "next-env.d.ts"
+      - "next.config.ts"
+      - "package.json"
+      - "postcss.config.mjs"
+      - "tsconfig.json"
+      - "version.json"
+      - "scripts/build-canvas-wasm.mjs"
+      - "scripts/build-assemblyscript-wasm.mjs"
+      - "scripts/compress-export.mjs"
   workflow_dispatch:
     inputs:
       enable_developer_reset:

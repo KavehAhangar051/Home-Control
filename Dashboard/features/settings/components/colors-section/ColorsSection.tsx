@@ -28,6 +28,7 @@ import { useIoTStore, usePreferencesStore } from "@/features/iot";
 import { lookupDarkPalette, lookupLightPalette } from "@/lib/gpuLut";
 import { triggerHaptic } from "@/lib/haptics";
 import FontSection from "../font-section/FontSection";
+import DashboardThemeSection from "./DashboardThemeSection";
 import SliderStyleSection from "./SliderStyleSection";
 
 const QUICK_SWATCHES = [
@@ -236,6 +237,7 @@ export default function ColorsSection() {
   const resetColors = useIoTStore((state) => state.resetColors);
   const resetFont = useIoTStore((state) => state.resetFont);
   const resetSliderStyle = usePreferencesStore((state) => state.resetSliderStyle);
+  const resetDashboardTheme = usePreferencesStore((state) => state.resetDashboardTheme);
   const themeTransitionVariant = usePreferencesStore((state) => state.themeTransitionVariant);
   const setThemeTransitionVariant = usePreferencesStore((state) => state.setThemeTransitionVariant);
 
@@ -298,6 +300,7 @@ export default function ColorsSection() {
     resetSliderStyle();
     resetThemeTransitionVariant();
     setThemePreset(DEFAULT_THEME_PRESET_ID);
+    resetDashboardTheme();
     setOpenPicker(null);
   };
 
@@ -345,6 +348,8 @@ export default function ColorsSection() {
           />
         </div>
       </section>
+
+      <DashboardThemeSection />
 
       <section className="space-y-fluid-xs border-b border-border-color pb-fluid-sm">
         <FontSection />

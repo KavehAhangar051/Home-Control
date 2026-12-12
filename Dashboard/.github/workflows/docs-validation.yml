@@ -7,8 +7,6 @@ on:
       - "*.md"
       - "docs/**"
       - "scripts/validate-doc-links.mjs"
-      - "package.json"
-      - ".github/workflows/docs-validation.yml"
   workflow_dispatch:
 
 permissions:

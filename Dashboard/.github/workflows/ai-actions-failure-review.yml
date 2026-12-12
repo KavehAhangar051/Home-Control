@@ -1,49 +1,22 @@
 name: AI GitHub Actions Failure Review
 
 on:
-  workflow_run:
-    workflows:
-      - "Bundle analysis"
-      - "CodeQL"
-      - "CodSpeed"
-      - "Deploy to GitHub Pages"
-      - "iOS Native Validation"
-      - "Knip audit"
-      - "Publish OTA Bundle"
-      - "Finalize verified OTA draft"
-      - "Recover unpublished Native release"
-      - "Recover unpublished OTA release"
-      - "GitHub Release Retention"
-      - "Request parent synchronization"
-      - "Version policy"
-    branches:
-      - main
-    types:
-      - completed
+  # Optional AI log analysis is manual to avoid an extra runner for every failed workflow.
   workflow_dispatch:
     inputs:
       run_id:
         description: "Failed GitHub Actions run ID to analyze"
         required: true
         type: string
-
 permissions: {}
 
 concurrency:
-  group: ai-actions-failure-review-${{ github.event.workflow_run.id || inputs.run_id }}
+  group: ai-actions-failure-review-${{ inputs.run_id || github.run_id }}
   cancel-in-progress: false
 
 jobs:
   analyze:
-    if: >-
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      (
-        contains(fromJSON('["failure", "timed_out", "action_required", "startup_failure"]'), github.event.workflow_run.conclusion) &&
-        github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.event != 'pull_request' &&
-        github.event.workflow_run.workflow_id != 445040909 &&
-        github.event.workflow_run.name != 'AI GitHub Actions Failure Review'
-      )
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -60,7 +33,7 @@ jobs:
       - name: Validate target run and collect failure evidence
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET_RUN_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.run_id || github.event.workflow_run.id }}
+          TARGET_RUN_ID: ${{ inputs.run_id }}
         shell: bash
         run: |
           set -euo pipefail
@@ -191,7 +164,7 @@ jobs:
         env:
           AI_REVIEW: ${{ steps.ai-review.outputs.response }}
           AI_OUTCOME: ${{ steps.ai-review.outcome }}
-          TARGET_RUN_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.run_id || github.event.workflow_run.id }}
+          TARGET_RUN_ID: ${{ inputs.run_id }}
         shell: bash
         run: |
           set -euo pipefail
@@ -225,7 +198,7 @@ jobs:
         if: always() && hashFiles('actions-failure-review.md') != ''
         uses: actions/upload-artifact@v7
         with:
-          name: actions-failure-review-${{ github.event.workflow_run.id || inputs.run_id }}
+          name: actions-failure-review-${{ inputs.run_id }}
           path: actions-failure-review.md
           if-no-files-found: error
           retention-days: 30

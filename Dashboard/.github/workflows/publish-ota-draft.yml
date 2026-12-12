@@ -4,6 +4,7 @@ on:
   workflow_run:
     workflows: ["Publish OTA Bundle"]
     types: [completed]
+    branches: ["dashboard-v*"]
   workflow_dispatch:
     inputs:
       tag:

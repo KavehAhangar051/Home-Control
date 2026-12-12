@@ -9,6 +9,7 @@ import {
   DEFAULT_DASHBOARD_FONT,
   getStoredDashboardFont,
 } from "@/lib/fonts";
+import { ensureDashboardPixelFont } from "@/lib/pixelFont";
 import {
   computeThemeCssVariables,
   getBaseStyles,
@@ -78,6 +79,17 @@ function DashboardStyles({
   const metaThemeColorRef = useRef<Element | null>(null);
   const themePreset = usePreferencesStore((state) => state.themePreset);
   const themeOverrides = usePreferencesStore((state) => state.themeOverrides);
+  const dashboardTheme = usePreferencesStore((state) => state.dashboardTheme);
+
+  // Structural theme mode: applied on the root element so every dashboard
+  // element inherits the theme's shape, type, canvas-texture and shadows.
+  useEffect(() => {
+    document.documentElement.dataset.theme = dashboardTheme;
+
+    if (dashboardTheme === "pixel") {
+      void ensureDashboardPixelFont();
+    }
+  }, [dashboardTheme]);
 
   useEffect(() => {
     const storedFont = getStoredDashboardFont();
@@ -144,6 +156,7 @@ function DashboardStyles({
         selectedFont,
         themePreset,
         themeOverrides,
+        themeMode: dashboardTheme,
       }),
     [
       accent3,
@@ -155,6 +168,7 @@ function DashboardStyles({
       selectedFont,
       themePreset,
       themeOverrides,
+      dashboardTheme,
     ],
   );
 
@@ -228,7 +242,7 @@ function DashboardStyles({
   // dragging darkness/whiteness/accent sliders never triggers <style> re-parsing.
   const staticCss = useMemo(
     () =>
-      `${getBaseStyles(isDark)}${getStaticThemeRules(isDark)}${getUtilityStyles({
+      `${getBaseStyles(isDark)}${getStaticThemeRules(isDark, dashboardTheme)}${getUtilityStyles({
         isDark,
         animationsEnabled,
         accent4CycleEnabled:
@@ -237,7 +251,7 @@ function DashboardStyles({
           accent4CycleEnabled &&
           accent4 !== accent4Secondary,
       })}`,
-    [isDark, animationsEnabled, accent4CycleEnabled, accent4, accent4Secondary],
+    [isDark, dashboardTheme, animationsEnabled, accent4CycleEnabled, accent4, accent4Secondary],
   );
 
   return <style>{staticCss}</style>;

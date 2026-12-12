@@ -1,19 +1,8 @@
 name: iOS Native Validation
 
 on:
-  push:
-    branches: [main]
-    tags:
-      - "native-v*"
-    paths:
-      - ".github/workflows/ios-native-validation.yml"
-      - "lib/capacitor/ios-speech-recognition.ts"
-      - "scripts/ios/**"
-      - "scripts/prepare-ios.mjs"
-      - "capacitor.config.json"
-      - "bun.lock"
+  # iOS simulator builds are manual; the shipped Native release track is Android.
   workflow_dispatch:
-
 permissions:
   contents: read
 

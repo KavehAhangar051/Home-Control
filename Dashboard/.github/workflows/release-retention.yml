@@ -10,12 +10,10 @@ on:
       - "Recover unpublished OTA release"
       - "Recover unpublished Native release"
     types: [completed]
-  push:
     branches:
+      - "dashboard-v*"
+      - "native-v*"
       - main
-    paths:
-      - .github/workflows/release-retention.yml
-      - scripts/cleanup-github-releases.mjs
   workflow_dispatch:
   schedule:
     - cron: "23 4 * * 1"
