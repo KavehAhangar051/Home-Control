@@ -1,3 +1,9 @@
+## Dashboard 1.47.12 — Settings workspace reorganization
+
+- Reorganizes Settings around clearer areas for display/layout, audio and feedback, stability and backup, updates, and Android capabilities; legacy tab aliases continue to resolve to the new destinations.
+- Moves Android permission and device details into the Android settings area, restores the offline speech-model manager within Voice Commands for eligible Android users, and places the browser-install fallback with layout settings.
+- Dashboard-only information architecture and presentation changes; Native plugins, Android permissions, firmware, and backend contracts remain unchanged.
+
 ## Dashboard 1.47.9 — Mobile stability settings
 
 - Stability now groups performance, permissions and backup/sync without a second mobile frame. Permission and backup actions stack on phones, and the Worker form distinguishes the saved endpoint from the editable address.
