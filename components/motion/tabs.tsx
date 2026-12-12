@@ -249,7 +249,7 @@ const LIST_CLASSES: Record<Variant, string> = {
 };
 
 const CONTROL_BUTTON_CLASS =
-  "absolute inset-y-0 z-20 inline-flex w-9 cursor-pointer items-center justify-center text-text-primary transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent3 disabled:pointer-events-none disabled:opacity-0";
+  "absolute inset-y-1 z-20 inline-flex w-8 cursor-pointer items-center justify-center rounded-full bg-card-bg-solid/90 text-text-primary shadow-2xs ring-1 ring-border-color/60 backdrop-blur-xs transition-opacity hover:bg-card-hover-bg hover:opacity-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent3 disabled:pointer-events-none disabled:opacity-0 sm:inset-y-0 sm:w-9 sm:bg-transparent sm:shadow-none sm:ring-0 sm:backdrop-blur-none sm:hover:bg-transparent sm:hover:opacity-75";
 
 export function TabsList({
   children,
@@ -699,7 +699,7 @@ export function TabsList({
           aria-controls={viewportId}
           disabled={!edges.left}
           onClick={() => scroll(-1)}
-          className={cn(CONTROL_BUTTON_CLASS, "left-0 rounded-l-full")}
+          className={cn(CONTROL_BUTTON_CLASS, "left-1 sm:left-0 sm:rounded-l-full")}
         >
           <ChevronLeft className="size-4" aria-hidden="true" />
         </button>
@@ -732,13 +732,13 @@ export function TabsList({
       {edges.overflow && edges.left && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-9 rounded-l-[inherit] bg-gradient-to-r from-card-bg-solid/80 to-transparent"
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 rounded-l-[inherit] bg-gradient-to-r from-card-bg-solid via-card-bg-solid/80 to-transparent"
         />
       )}
       {edges.overflow && edges.right && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-9 rounded-r-[inherit] bg-gradient-to-l from-card-bg-solid/80 to-transparent"
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 rounded-r-[inherit] bg-gradient-to-l from-card-bg-solid via-card-bg-solid/80 to-transparent"
         />
       )}
       {edges.overflow && (
@@ -748,7 +748,7 @@ export function TabsList({
           aria-controls={viewportId}
           disabled={!edges.right}
           onClick={() => scroll(1)}
-          className={cn(CONTROL_BUTTON_CLASS, "right-0 rounded-r-full")}
+          className={cn(CONTROL_BUTTON_CLASS, "right-1 sm:right-0 sm:rounded-r-full")}
         >
           <ChevronRight className="size-4" aria-hidden="true" />
         </button>

@@ -63,7 +63,7 @@ export default function FontSection() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-2 min-[340px]:grid-cols-2 sm:grid-cols-3 sm:gap-2.5">
+      <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3 sm:gap-2.5">
         {DASHBOARD_FONTS.map((font) => {
           const isSelected = font.id === selectedFont;
           const isPending = pendingFontId === font.id;

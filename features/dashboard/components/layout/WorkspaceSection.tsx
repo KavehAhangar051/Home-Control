@@ -297,7 +297,7 @@ function SubsectionTabs<T extends string>({
       variant="pill"
       icons="selected"
       sound
-      className={stretch ? "min-w-0 flex-1" : undefined}
+      className={stretch ? "min-w-0 max-w-full flex-1" : "min-w-0 max-w-full"}
     >
       <TabsList
         aria-label={ariaLabel}
@@ -834,7 +834,7 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
           className="bezel-core min-w-0 !gap-0 !overflow-visible !py-0 !ring-0"
         >
           <CardContent className="@container/settings-card min-w-0 p-(--surface-padding)">
-            <AutoHeight deps={[deferredActiveTab]} className="py-0.5">
+            <AutoHeight deps={[deferredActiveTab]} className="min-w-0 py-0.5">
               {/* Hidden Activity pre-renders children; gate first mount to defer unvisited panel chunks. */}
               {visibleSettingsTabs.map((tab) => {
                 const isActive = deferredActiveTab === tab.id;
@@ -847,6 +847,7 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
                         fade
                         slide={SUBSECTION_PANEL_SLIDE}
                         transition={SUBSECTION_PANEL_TRANSITION}
+                        className="min-w-0"
                       >
                         <ActiveSettingsPanel
                           activeTab={tab.id}

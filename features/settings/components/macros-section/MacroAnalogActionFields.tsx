@@ -2,9 +2,9 @@
 
 import { ArrowUpDown, Power, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useEffect, useId, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { MacroAction, MacroAnalogMode, MacroAnalogStepUnit } from "@/features/iot";
@@ -13,10 +13,11 @@ import {
   clampAnalogValue,
   getAnalogMaxDuty,
   hasExplicitAnalogTargetValue,
+  normalizeRuleEffectConfig,
   percentToAnalogDuty,
+  RuleEffectActionFields,
+  type RuleEffectConfig,
 } from "@/features/iot";
-import { normalizeRuleEffectConfig, type RuleEffectConfig } from "@/features/iot";
-import { RuleEffectActionFields } from "@/features/iot";
 import { isJsonNumber } from "@/lib/json";
 
 type AnalogTabMode = MacroAnalogMode | "effect";
@@ -133,7 +134,7 @@ export function MacroAnalogActionFields({
       <Tabs value={mode} onValueChange={handleModeChange} variant="pill" icons="selected" sound>
         <TabsList
           aria-label={`حالت کنترل آنالوگ عملیات ${index + 1}`}
-          className={`grid w-full min-w-0 gap-0.5 rounded-lg border border-border-color bg-bg-primary p-0.5 ${allowLightingEffect ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}
+          className={`grid w-full min-w-0 gap-0.5 rounded-lg border border-border-color bg-bg-primary p-0.5 ${allowLightingEffect ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-1 min-[360px]:grid-cols-3"}`}
         >
           <TabsTrigger
             value="set"
@@ -215,7 +216,10 @@ export function MacroAnalogActionFields({
           />
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="grid grid-cols-5 gap-1" dir="ltr">
+            <div
+              className="flex flex-wrap gap-1 min-[360px]:grid min-[360px]:grid-cols-5"
+              dir="ltr"
+            >
               {PERCENT_PRESETS.map((pct) => {
                 const presetDuty = percentToAnalogDuty(pct, pwmResolution);
                 const selected = currentPercent === pct;
@@ -234,7 +238,7 @@ export function MacroAnalogActionFields({
                         actionOn: presetDuty > 0,
                       })
                     }
-                    className="min-h-10 min-w-0 px-1 font-mono text-xs tabular-nums sm:min-h-9 sm:px-2"
+                    className="min-h-10 min-w-[3.25rem] flex-1 px-1.5 font-mono text-xs tabular-nums min-[360px]:min-w-0 min-[360px]:px-1 sm:min-h-9 sm:px-2"
                   >
                     {pct}%
                   </Button>
@@ -338,7 +342,7 @@ export function MacroAnalogActionFields({
           </div>
 
           <div
-            className="grid grid-cols-3 gap-1 sm:flex sm:flex-wrap sm:items-center sm:gap-1.5"
+            className="grid grid-cols-2 gap-1 min-[360px]:grid-cols-3 sm:flex sm:flex-wrap sm:items-center sm:gap-1.5"
             dir="ltr"
           >
             {STEP_PERCENT_PRESETS.map((delta) => {
@@ -377,7 +381,7 @@ export function MacroAnalogActionFields({
 
       {mode === "power" && (
         <div className="space-y-2">
-          <div className="grid grid-cols-3 gap-0.5 rounded-lg border border-border-color bg-card-bg-solid p-0.5">
+          <div className="grid grid-cols-1 gap-1 rounded-lg border border-border-color bg-card-bg-solid p-0.5 min-[360px]:grid-cols-3 min-[360px]:gap-0.5">
             <Button
               type="button"
               size="sm"

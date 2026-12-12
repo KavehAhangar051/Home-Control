@@ -80,7 +80,7 @@ export function MqttFormFields({
 
         <div className="space-y-2">
           <span className="block text-xs font-semibold text-text-secondary">انتخاب سریع سرور</span>
-          <div className="grid grid-cols-2 gap-2 @3xl/settings-card:grid-cols-1">
+          <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 @3xl/settings-card:grid-cols-1">
             {MQTT_BROKER_PRESETS.map((preset) => {
               const isActive = activePresetId === preset.id;
 
@@ -90,19 +90,21 @@ export function MqttFormFields({
                   type="button"
                   aria-pressed={isActive}
                   onClick={() => onApplyPreset(preset)}
-                  className={`flex min-h-20 w-full cursor-pointer flex-col items-start justify-center gap-0.5 rounded-xl border px-3.5 py-2.5 text-start transition-[border-color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+                  className={`flex min-h-20 w-full min-w-0 cursor-pointer flex-col items-start justify-center gap-0.5 rounded-xl border px-3.5 py-2.5 text-start transition-[border-color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                     isActive
                       ? "border-accent3 bg-accent3/10"
                       : "border-border-color bg-bg-main hover:border-text-muted/50 hover:bg-card-hover-bg"
                   }`}
                 >
-                  <span className="flex w-full items-center justify-between gap-2 text-xs font-bold text-text-primary">
-                    <span>{preset.label}</span>
+                  <span className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs font-bold text-text-primary">
+                    <span className="min-w-0 break-words">{preset.label}</span>
                     {isActive && (
-                      <span className="text-xs font-semibold text-accent3">انتخاب‌شده</span>
+                      <span className="shrink-0 text-xs font-semibold text-accent3">انتخاب‌شده</span>
                     )}
                   </span>
-                  <span className="text-xs leading-4 text-text-secondary">{preset.summary}</span>
+                  <span className="break-words text-xs leading-4 text-text-secondary">
+                    {preset.summary}
+                  </span>
                 </button>
               );
             })}

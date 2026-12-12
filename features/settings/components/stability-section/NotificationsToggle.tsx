@@ -45,7 +45,7 @@ export default function NotificationsToggle() {
         description={describeNotificationMode(notificationsMode)}
       />
 
-      <fieldset className="grid min-w-0 grid-cols-1 gap-1 @min-[14rem]/settings-card:grid-cols-3 rounded-lg bg-card-bg-solid p-1">
+      <fieldset className="grid min-w-0 grid-cols-1 gap-1 @min-[20rem]/settings-card:grid-cols-3 rounded-lg bg-card-bg-solid p-1">
         <legend className="sr-only">سطح نمایش اعلان‌ها</legend>
         {MODE_CHOICES.map((choice) => {
           const isActive = notificationsMode === choice.id;
