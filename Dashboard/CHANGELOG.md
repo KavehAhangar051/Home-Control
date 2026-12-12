@@ -1,3 +1,11 @@
+## Dashboard 1.45.0 — Custom dashboard fonts with local caching
+
+- Adds a dashboard font picker to `Settings → شخصی‌سازی ظاهر داشبورد`. Dana remains the default; users can switch to the bundled Pinar variants (`pinar` with Persian digits and `pinar-en` with Latin digits) or to the existing optional webfonts, and the choice persists across reloads.
+- Loads the bundled Pinar files through the `FontFace` API only when a font is selected. Downloaded binaries are stored in Cache Storage (`dashboard-fonts-v1`) keyed by their resolved asset URL, so later selections and visits reuse the cached bytes instead of downloading the font again; the Google Fonts path is unchanged.
+- Resolves local font assets against the current base path so GitHub Pages deployments under `/Home-Control-Dashboard` load them correctly, and deduplicates concurrent loads between the store action and the picker.
+- Adds `tests/dashboard-fonts.test.mjs`, covering the font registry, the two Pinar digit variants, weight coverage, and asset existence.
+- Dashboard-only change; Native remains unchanged.
+
 ## Dashboard 1.44.0 — Mobile module toolbar and softer subsection transitions
 
 - Reflows the Modules workspace toolbar on phones: the five subsection tabs keep the full row and the auxiliary-board action moves to its own row directly below them, while the action stays beside the tabs on desktop. The mobile action remains icon-only with a 44px target and an accessible label.

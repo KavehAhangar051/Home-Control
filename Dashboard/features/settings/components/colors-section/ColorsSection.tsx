@@ -27,6 +27,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useIoTStore, usePreferencesStore } from "@/features/iot";
 import { lookupDarkPalette, lookupLightPalette } from "@/lib/gpuLut";
 import { triggerHaptic } from "@/lib/haptics";
+import FontSection from "../font-section/FontSection";
 import SliderStyleSection from "./SliderStyleSection";
 
 const QUICK_SWATCHES = [
@@ -343,6 +344,10 @@ export default function ColorsSection() {
             onClick={() => selectPreset("custom")}
           />
         </div>
+      </section>
+
+      <section className="space-y-fluid-xs border-b border-border-color pb-fluid-sm">
+        <FontSection />
       </section>
 
       <section className="space-y-fluid-xs border-b border-border-color pb-fluid-sm">
