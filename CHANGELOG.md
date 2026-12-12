@@ -1,3 +1,9 @@
+## Dashboard 1.47.7 — Wi-Fi settings mobile and save-state refinement
+
+- Tightens mobile spacing in the saved-network and provisioning access-point editors, makes cancel/save actions equal-width on phones, and gives network names a clear line before their actions.
+- Disables network editor actions while cloud persistence is pending, displays the saving state, and generates unique input IDs. Password visibility uses the dashboard icon set; warnings and surfaces use semantic design tokens.
+- Dashboard-only Wi-Fi UI and interaction feedback; persisted data and connection behavior are unchanged.
+
 ## Dashboard 1.47.6 — Refined mobile condition editor
 
 - Restructures condition and analog-range controls for narrow phones, keeps numeric inputs at 44px+ with 16px mobile text, and raises compact labels and status copy to at least 12px.

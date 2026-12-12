@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff } from "lucide-react";
+import { View } from "@/components/animate-ui/icons/hugeicons/view";
 import type { ChangeEventHandler, RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,11 +67,12 @@ export function WifiPasswordInput({
         aria-pressed={showPassword}
         className="absolute inset-y-0 end-0 my-auto h-11 w-11 rounded-s-none text-text-secondary hover:bg-transparent hover:text-text-primary"
       >
-        {showPassword ? (
-          <EyeOff className="size-4" aria-hidden="true" />
-        ) : (
-          <Eye className="size-4" aria-hidden="true" />
-        )}
+        <span className="relative grid place-items-center" aria-hidden="true">
+          <View className="size-4" />
+          {!showPassword && (
+            <span className="absolute inset-x-1 top-1/2 h-px rotate-45 bg-current" />
+          )}
+        </span>
       </Button>
     </div>
   );
