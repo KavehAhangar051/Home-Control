@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { Button } from "@/components/ui/button";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
+import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MqttQosSelector } from "./MqttQosSelector";
@@ -29,6 +31,8 @@ export function MqttMessagingFields({
   setQos,
   errors,
 }: MqttMessagingFieldsProps) {
+  const channelsPanelId = useId();
+  const [channelsOpen, setChannelsOpen] = useState(false);
   const [copiedTopic, setCopiedTopic] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
   const previewTopic = baseTopic.trim() || MQTT_DEFAULT_SETTINGS.baseTopic;
@@ -71,18 +75,26 @@ export function MqttMessagingFields({
           تاپیک و تحویل پیام
         </h2>
         <p className="text-xs leading-5 text-text-secondary">
-          پیشوند تاپیک باید با مقدار ثبت‌شده در فریمور ESP32 یکسان باشد تا فرمان‌ها و وضعیت پایه‌ها
-          درست دریافت شوند.
+          باید با پیشوند ثبت‌شده در فریمور ESP32 یکسان باشد.
         </p>
       </div>
 
       <div className="min-w-0 space-y-fluid-md @3xl/settings-card:col-span-7">
-        <div className="min-w-0 space-y-fluid-xs">
-          <div className="flex flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <Label htmlFor="mqtt-base-topic" className="text-sm font-bold text-text-primary">
               پیشوند تاپیک پایه
             </Label>
-            <span className="shrink-0 text-xs text-text-secondary">بدون فاصله، + یا #</span>
+            <span className="text-xs text-text-secondary">
+              بدون فاصله،{" "}
+              <bdi dir="ltr" className="font-mono">
+                +
+              </bdi>{" "}
+              یا{" "}
+              <bdi dir="ltr" className="font-mono">
+                #
+              </bdi>
+            </span>
           </div>
 
           <Input
@@ -94,7 +106,7 @@ export function MqttMessagingFields({
             spellCheck={false}
             required
             aria-invalid={Boolean(errors.baseTopic) || undefined}
-            aria-describedby={errors.baseTopic ? "mqtt-base-topic-error" : "mqtt-base-topic-help"}
+            aria-describedby={errors.baseTopic ? "mqtt-base-topic-error" : undefined}
             value={baseTopic}
             onChange={(event) => setBaseTopic(event.target.value)}
             placeholder={MQTT_DEFAULT_SETTINGS.baseTopic}
@@ -105,34 +117,41 @@ export function MqttMessagingFields({
             }`}
           />
 
-          <div className="min-h-6 pt-0.5">
-            {errors.baseTopic ? (
-              <p
-                id="mqtt-base-topic-error"
-                role="alert"
-                className="text-xs leading-5 text-destructive"
-              >
-                {errors.baseTopic}
-              </p>
-            ) : (
-              <p id="mqtt-base-topic-help" className="text-xs leading-5 text-text-secondary">
-                سه کانال زیر به‌طور خودکار زیر این پیشوند ساخته می‌شوند.
-              </p>
-            )}
-          </div>
+          {errors.baseTopic && (
+            <p
+              id="mqtt-base-topic-error"
+              role="alert"
+              className="text-xs leading-5 text-destructive"
+            >
+              {errors.baseTopic}
+            </p>
+          )}
 
-          {/* Live Topic Channel Map */}
-          <div className="pt-2">
-            <div className="mb-2 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <span className="text-xs font-semibold text-text-secondary">
-                کانال‌های فعال با این پیشوند
-              </span>
+          {/* Collapsible Live Topic Channel Map */}
+          <div className="min-w-0 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                aria-expanded={channelsOpen}
+                aria-controls={channelsPanelId}
+                onClick={() => setChannelsOpen((prev) => !prev)}
+                className="inline-flex min-h-11 min-w-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-start text-xs font-semibold text-text-secondary transition-colors hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              >
+                <ChevronDown
+                  className={`size-4 shrink-0 motion-safe:transition-transform ${
+                    channelsOpen ? "rotate-180" : ""
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="break-words">مشاهده کانال‌های تولیدشده (۳)</span>
+              </button>
+
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={() => void handleCopyBaseTopic()}
-                className="min-h-11 w-full gap-1.5 px-2.5 text-xs text-text-secondary hover:text-text-primary sm:w-auto"
+                className="min-h-11 shrink-0 gap-1.5 px-2.5 text-xs text-text-secondary hover:text-text-primary"
               >
                 {copiedTopic ? (
                   <>
@@ -145,20 +164,24 @@ export function MqttMessagingFields({
               </Button>
             </div>
 
-            <div className="divide-y divide-border-color/60 border-y border-border-color/60">
-              {TOPIC_CHANNELS.map((channel) => (
-                <div
-                  key={channel.suffix}
-                  className="flex flex-col gap-0.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                >
-                  <span className="text-xs text-text-secondary">{channel.role}</span>
-                  <code
-                    dir="ltr"
-                    className="truncate font-mono text-xs text-text-primary"
-                  >{`${previewTopic}/${channel.suffix}`}</code>
+            <AutoHeight id={channelsPanelId} className="min-w-0">
+              {channelsOpen && (
+                <div className="mt-1.5 divide-y divide-border-color/60 border-y border-border-color/60">
+                  {TOPIC_CHANNELS.map((channel) => (
+                    <div
+                      key={channel.suffix}
+                      className="flex min-w-0 flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                    >
+                      <span className="text-xs text-text-secondary">{channel.role}</span>
+                      <code
+                        dir="ltr"
+                        className="break-all font-mono text-xs leading-5 text-text-primary"
+                      >{`${previewTopic}/${channel.suffix}`}</code>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              )}
+            </AutoHeight>
           </div>
         </div>
 
