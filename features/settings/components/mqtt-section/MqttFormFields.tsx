@@ -1,5 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import { View } from "@/components/animate-ui/icons/hugeicons/view";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -43,6 +46,7 @@ export function MqttFormFields({
   onApplyPreset,
   errors,
 }: MqttFormFieldsProps) {
+  const [showPassword, setShowPassword] = useState(false);
   const activePresetId = detectBrokerPreset({ brokerWsUrl, brokerHost, brokerPort });
 
   const warnings = getMqttConnectionWarnings({
@@ -76,7 +80,7 @@ export function MqttFormFields({
 
         <div className="space-y-2">
           <span className="block text-xs font-semibold text-text-secondary">انتخاب سریع سرور</span>
-          <div className="grid grid-cols-1 gap-fluid-xs @xl/settings-card:grid-cols-2 @3xl/settings-card:grid-cols-1">
+          <div className="grid grid-cols-2 gap-2 @3xl/settings-card:grid-cols-1">
             {MQTT_BROKER_PRESETS.map((preset) => {
               const isActive = activePresetId === preset.id;
 
@@ -86,7 +90,7 @@ export function MqttFormFields({
                   type="button"
                   aria-pressed={isActive}
                   onClick={() => onApplyPreset(preset)}
-                  className={`flex min-h-11 w-full cursor-pointer flex-col items-start justify-center gap-0.5 rounded-xl border px-3.5 py-2.5 text-start transition-[border-color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+                  className={`flex min-h-20 w-full cursor-pointer flex-col items-start justify-center gap-0.5 rounded-xl border px-3.5 py-2.5 text-start transition-[border-color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                     isActive
                       ? "border-accent3 bg-accent3/10"
                       : "border-border-color bg-bg-main hover:border-text-muted/50 hover:bg-card-hover-bg"
@@ -150,10 +154,7 @@ export function MqttFormFields({
                 {errors.brokerWsUrl}
               </p>
             ) : warnings.mixedContent ? (
-              <p
-                id="mqtt-broker-ws-url-help"
-                className="text-xs leading-5 text-amber-700 dark:text-amber-300"
-              >
+              <p id="mqtt-broker-ws-url-help" className="text-xs leading-5 text-warning">
                 این صفحه با HTTPS باز شده و مرورگر اتصال ws:// را مسدود می‌کند؛ برای اتصال مرورگر از
                 wss:// استفاده کنید.
               </p>
@@ -261,16 +262,17 @@ export function MqttFormFields({
                 >
                   {errors.brokerPort}
                 </p>
+              ) : warnings.insecureTcpPort ? (
+                <p id="mqtt-broker-port-help" className="text-xs leading-5 text-warning">
+                  پورت ۱۸۸۳ رمزنگاری‌نشده است؛ برای اتصال امن از پورت ۸۸۸۳ با TLS استفاده کنید.
+                </p>
               ) : warnings.tlsTcpPort ? (
-                <p
-                  id="mqtt-broker-port-help"
-                  className="text-xs leading-5 text-amber-700 dark:text-amber-300"
-                >
-                  پورت ۸۸۸۳ مخصوص اتصال رمزنگاری‌شده (TLS) است.
+                <p id="mqtt-broker-port-help" className="text-xs leading-5 text-text-secondary">
+                  پورت ۸۸۸۳ برای اتصال TCP رمزنگاری‌شده با TLS استفاده می‌شود.
                 </p>
               ) : (
                 <p id="mqtt-broker-port-help" className="text-xs leading-5 text-text-secondary">
-                  برای mqtty از پورت ۸۸۸۳ و TLS استفاده کنید.
+                  پورت TCP باید با تنظیمات امنیتی بروکر هماهنگ باشد.
                 </p>
               )}
             </div>
@@ -298,17 +300,35 @@ export function MqttFormFields({
             <Label htmlFor="mqtt-password" className="text-sm font-bold text-text-primary">
               رمز عبور Credential
             </Label>
-            <Input
-              id="mqtt-password"
-              type="password"
-              dir="ltr"
-              autoComplete="new-password"
-              spellCheck={false}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="h-11 bg-card-bg-solid font-mono text-base sm:text-sm"
-              placeholder="••••••••••••"
-            />
+            <div className="relative" dir="ltr">
+              <Input
+                id="mqtt-password"
+                type={showPassword ? "text" : "password"}
+                dir="ltr"
+                autoComplete="new-password"
+                spellCheck={false}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className="h-11 bg-card-bg-solid pe-12 font-mono text-base sm:text-sm"
+                placeholder="••••••••••••"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? "پنهان کردن رمز عبور" : "نمایش رمز عبور"}
+                aria-pressed={showPassword}
+                className="absolute inset-y-0 end-0 my-auto h-11 w-11 rounded-s-none text-text-secondary hover:bg-transparent hover:text-text-primary"
+              >
+                <span className="relative grid place-items-center" aria-hidden="true">
+                  <View className="size-4" />
+                  {!showPassword && (
+                    <span className="absolute inset-x-1 top-1/2 h-px rotate-45 bg-current" />
+                  )}
+                </span>
+              </Button>
+            </div>
           </div>
         </div>
       </div>

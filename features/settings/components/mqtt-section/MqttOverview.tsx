@@ -39,14 +39,14 @@ const BROKER_STATE_VIEW: Record<
   connecting: {
     title: "در حال اتصال...",
     detail: "در حال برقراری ارتباط با بروکر.",
-    toneClass: "text-amber-700 dark:text-amber-300",
+    toneClass: "text-warning",
     isPending: true,
     isHealthy: false,
   },
   reconnecting: {
     title: "در حال تلاش مجدد...",
     detail: "ارتباط موقتاً قطع شده و دوباره برقرار می‌شود.",
-    toneClass: "text-amber-700 dark:text-amber-300",
+    toneClass: "text-warning",
     isPending: true,
     isHealthy: false,
   },
@@ -105,7 +105,7 @@ export function MqttOverview({
   } else if (isBrokerConnected && !hasReceivedMqttStatus) {
     espTitle = "در انتظار پاسخ برد";
     espDetail = "هنوز پیامی روی تاپیک Status دریافت نشده است.";
-    espToneClass = "text-amber-700 dark:text-amber-300";
+    espToneClass = "text-warning";
   } else if (isBrokerConnected && hasReceivedMqttStatus && isEsp32Online) {
     espTitle = "برد آنلاین است";
     espDetail = esp32Ip ? `نشانی محلی: ${esp32Ip}` : "ارتباط ESP32 با بروکر برقرار است.";
@@ -137,7 +137,7 @@ export function MqttOverview({
 
         <div className="divide-y divide-border-color/70 rounded-xl border border-border-color/80 bg-bg-main/60">
           {/* Browser -> Broker WebSocket */}
-          <div className="flex flex-wrap items-center justify-between gap-fluid-xs p-fluid-sm">
+          <div className="flex flex-col items-stretch gap-fluid-xs p-fluid-sm sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-start gap-3">
               <div className={`mt-0.5 shrink-0 ${brokerView.toneClass}`}>
                 {brokerView.isPending ? (
@@ -184,7 +184,7 @@ export function MqttOverview({
                 variant="outline"
                 size="sm"
                 onClick={onReconnect}
-                className="min-h-10 shrink-0 gap-1.5"
+                className="min-h-11 w-full shrink-0 gap-1.5 sm:w-auto"
               >
                 <RefreshCw className="size-3.5" aria-hidden="true" />
                 تلاش مجدد

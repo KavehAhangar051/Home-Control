@@ -1,3 +1,9 @@
+## Dashboard 1.47.8 — Responsive MQTT settings and connection guidance
+
+- Makes the broker presets, status retry, topic copy, and settings actions work cleanly with narrow mobile widths and 44px touch targets; adds a show/hide toggle for Credential passwords.
+- Normalizes port digits for dirty-state comparison, distinguishes TLS TCP 8883 from plaintext 1883, clarifies HiveMQ WebSocket port 8884, and moves warning colors to semantic tokens.
+- Dashboard-only settings UI and validation feedback; MQTT connection and persistence behavior remain unchanged.
+
 ## Dashboard 1.47.7 — Wi-Fi settings mobile and save-state refinement
 
 - Tightens mobile spacing in the saved-network and provisioning access-point editors, makes cancel/save actions equal-width on phones, and gives network names a clear line before their actions.
