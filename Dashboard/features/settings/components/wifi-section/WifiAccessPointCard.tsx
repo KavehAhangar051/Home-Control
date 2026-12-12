@@ -293,7 +293,7 @@ export function WifiAccessPointCard() {
       <div className="min-w-0 lg:col-span-7">
         <AutoHeight
           deps={[isEditing, Boolean(errors.ssid), Boolean(errors.password)]}
-          className="-mx-1 px-1 py-0.5"
+          className="py-0.5"
         >
           {isEditing ? (
             <Effect

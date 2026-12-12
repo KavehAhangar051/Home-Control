@@ -220,7 +220,7 @@ export default function MacrosSection() {
         </div>
       )}
 
-      <AutoHeight deps={[editingId, actions.length, Boolean(formError)]} className="-mx-1 px-1">
+      <AutoHeight deps={[editingId, actions.length, Boolean(formError)]}>
         {editingId !== null && (
           <Effect
             key={editingId}

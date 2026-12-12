@@ -35,7 +35,7 @@ export function getSegmentTileDensity(
   return {
     container: hasExternalHeader
       ? "min-h-0 px-3.5 py-3 gap-2.5"
-      : "min-h-[108px] p-3.5 sm:p-4 gap-3",
+      : "min-h-[108px] p-(--surface-padding) gap-2.5",
     badge: "size-10 @[13rem]/segment:size-11",
     icon: "size-5",
     title: "text-xs @[11rem]/segment:text-sm @[15rem]/segment:text-[15px]",

@@ -281,11 +281,7 @@ export default function AddSegmentHardwareStep({
               </span>
             </button>
 
-            <AutoHeight
-              id="pwm-advanced-settings"
-              deps={[showPwmAdvanced]}
-              className="-mx-1 px-1 py-0.5"
-            >
+            <AutoHeight id="pwm-advanced-settings" deps={[showPwmAdvanced]} className="py-0.5">
               {showPwmAdvanced && (
                 <Effect
                   key="pwm-advanced"

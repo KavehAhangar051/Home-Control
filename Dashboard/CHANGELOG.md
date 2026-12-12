@@ -1,3 +1,14 @@
+## Dashboard 1.47.0 — Unified spacing and proportion system
+
+- Replaces scattered fixed paddings and gaps with one shared scale: `--surface-padding` (`12–14px`) for compact cards, `--surface-padding-lg` (`16–20px`) for main panels and group insets, and `--segment-gap` (`12–14px`) between segment cards, so rhythm is identical from mobile to desktop.
+- Enforces the outer-inset rule: the page gutter is now `16px` on phones and fluid `16–20px` from `sm` (plus `12px` at `lg`), while card padding stays at `12–14px` — no inner surface can outrun the page edge, and the workspace no longer starts flush at `12px`. Desktop keeps its wider breathing room, with `lg` adding `12px` on top of the fluid inset.
+- Removes every negative-margin compensation around dynamic-height panels (`AutoHeight` wrappers in Workspace, Automations, module drawer, macros, slider style, Wi-Fi and OTA settings), so panel edges align exactly with the tab bar while focus rings keep their breathing room.
+- Converts the Android download page, the first-run/onboarding form and the settings color picker to the same fluid tokens (`--page-inset`, `--surface-padding-lg`, `gap-fluid-*`), and turns the workspace color-picker cards into `--surface-padding` surfaces.
+- Derives the mobile dock clearance from a single token: `var(--mobile-dock-height)` (`56px`) + the `12px` dock offset + a `16px` safe margin + `env(safe-area-inset-bottom)`, replacing the parallel `6rem`/`6.5rem` literals; the `md` breakpoint keeps its `4.5rem` desktop fallback.
+- Adds `tests/spacing-proportion.test.mjs`, which locks the inset ordering (`page gutter ≥ group inset > segment gap ≥ card inset`), the dock-clearance arithmetic, the widened mobile gutter and the absence of negative margins, and documents the scale as a table in `DESIGN.md`.
+- Keeps touch targets at `44px` and adds no horizontal overflow at `320px`; no animation or `animationsEnabled` gating changed.
+- Dashboard-only change; Native remains unchanged.
+
 ## Dashboard 1.46.1 — Unified typographic proportion system
 
 - Adds a single heading ladder across the dashboard: page `H1` 24–32px at weight 700, hero `H1`/`H2` 21–24px, panel `H2` 18–20px, item `H3` 15–16px, group `H4` 14–15px and subgroup `H5` 13–13.5px, all semibold except the two top roles, with line heights inside a tight 1.25–1.35 band so Persian dot placement and descenders never collide.

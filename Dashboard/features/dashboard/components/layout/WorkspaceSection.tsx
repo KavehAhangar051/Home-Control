@@ -556,7 +556,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
       )}
 
       {canEditHardware && (
-        <AutoHeight deps={[Boolean(targetPlaceholder)]} className="-mx-1 px-1">
+        <AutoHeight deps={[Boolean(targetPlaceholder)]}>
           <AnimatePresence initial={false}>
             {targetPlaceholder && (
               <Effect
@@ -590,7 +590,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
       )}
 
       {/* React 19.2 Activity preserves in-progress AddSegmentForm inputs while checking SegmentList */}
-      <AutoHeight deps={[effectiveModulesTab]} className="-mx-1 px-1">
+      <AutoHeight deps={[effectiveModulesTab]}>
         <Activity mode={effectiveModulesTab === "add" ? "visible" : "hidden"}>
           {shouldRenderAddForm && (
             <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
@@ -702,7 +702,7 @@ const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
       <ExecutionBoundaryNotice kind="cloudflare" />
 
       <AutomationProvider>
-        <AutoHeight deps={[activeAutomationsTab]} className="-mx-1 px-1">
+        <AutoHeight deps={[activeAutomationsTab]}>
           <div className="min-w-0">
             {/* React 19.2 Activity preserves in-progress AutomationForm state when browsing existing rules */}
             <Activity mode={activeAutomationsTab === "create" ? "visible" : "hidden"}>
@@ -841,8 +841,8 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
           aria-label={activeSettings.title}
           className="bezel-core min-w-0 !gap-0 !overflow-visible !py-0 !ring-0"
         >
-          <CardContent className="@container/settings-card min-w-0 !p-fluid-md">
-            <AutoHeight deps={[deferredActiveTab]} className="-mx-1 px-1 py-0.5">
+          <CardContent className="@container/settings-card min-w-0 p-(--surface-padding)">
+            <AutoHeight deps={[deferredActiveTab]} className="py-0.5">
               {/* Hidden Activity pre-renders children; gate first mount to defer unvisited panel chunks. */}
               {visibleSettingsTabs.map((tab) => {
                 const isActive = deferredActiveTab === tab.id;

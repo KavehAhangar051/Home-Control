@@ -510,7 +510,7 @@ export default function OtaSection() {
           status === "downloading" ||
           status === "ready" ||
           status === "up-to-date"
-            ? "-mx-0.5 px-0.5"
+            ? ""
             : "!mt-0"
         }
       >

@@ -158,6 +158,23 @@
   --leading-body: 1.6;
   --leading-meta: 1.5;
 
+  /* Surface insets: inner padding never exceeds the page gutter, and the
+     segment gap always sits between the group inset and the tile inset. */
+  --surface-padding: clamp(0.75rem, 0.7rem + 0.25vw, 0.875rem); /* 12–14px */
+  --surface-padding-lg: clamp(1rem, 0.95rem + 0.25vw, 1.25rem); /* 16–20px */
+  --segment-gap: clamp(0.75rem, 0.72rem + 0.2vw, 0.875rem); /* 12–14px */
+  --page-inset: clamp(1rem, 0.95rem + 0.3vw, 1.25rem); /* 16–20px */
+
+  /* Floating mobile dock geometry: bar height + its bottom offset + a 16px
+     safe margin above the dock, plus the display safe-area inset. */
+  --mobile-dock-height: 3.5rem; /* 56px */
+  --workspace-dock-clearance: calc(
+    var(--mobile-dock-height) +
+    1.5rem +
+    1rem +
+    env(safe-area-inset-bottom, 0px)
+  );
+
   /* Native display resolution & refresh-rate tokens synced by useGpuDisplayObserver */
   --display-dpr: 1;
   --display-fps: 60;
@@ -747,14 +764,14 @@
 }
 
 @utility workspace-gutter {
-  --workspace-inset: var(--space-fluid-sm);
+  --workspace-inset: 1rem;
 
   @variant sm {
-    --workspace-inset: var(--space-fluid-md);
+    --workspace-inset: var(--page-inset);
   }
 
   @variant lg {
-    --workspace-inset: var(--space-fluid-lg);
+    --workspace-inset: calc(var(--page-inset) + 1rem);
   }
 
   /* Keep the workspace centered even with a landscape display cutout. */
@@ -768,7 +785,7 @@
 /* The grid and its skeleton must subtract exactly the gaps they paint.
    Leave subpixel rounding to flex-grow, including on the incomplete last row. */
 @utility workspace-groups {
-  --group-gap: var(--space-fluid-md);
+  --group-gap: var(--segment-gap);
   @apply flex w-full flex-wrap items-start;
   gap: var(--group-gap);
 
@@ -1143,11 +1160,10 @@ html[data-perf-tier="lite"] [data-slot="drawer-content"] {
 /* WCAG 2.2 AA Focus Not Obscured: keep focused controls clear of fixed dock/footer chrome */
 html {
   scroll-padding-top: 1rem;
-  scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+  scroll-padding-bottom: var(--workspace-dock-clearance);
 }
 
 #dashboard-workspace-scroll {
-  --workspace-dock-clearance: calc(6.5rem + env(safe-area-inset-bottom, 0px));
   scroll-padding-top: var(--space-fluid-md);
   scroll-padding-bottom: var(--workspace-dock-clearance);
 }

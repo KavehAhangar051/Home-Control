@@ -358,7 +358,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
           </header>
 
           <div className="min-w-0 space-y-fluid-sm">
-            <AutoHeight deps={[step, autoType, hasWeatherCondition]} className="-mx-1 px-1 py-0.5">
+            <AutoHeight deps={[step, autoType, hasWeatherCondition]} className="py-0.5">
               <AnimatePresence mode="wait" initial={false}>
                 {step === 0 && (
                   <AutomationWizardStepFrame

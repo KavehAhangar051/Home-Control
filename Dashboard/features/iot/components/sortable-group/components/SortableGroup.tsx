@@ -13,7 +13,7 @@ type CustomGridTracksStyle = React.CSSProperties & { "--group-grid-tracks": numb
 function GroupGrid({ style, children }: { style: React.CSSProperties; children: React.ReactNode }) {
   return (
     <div
-      className="grid auto-rows-fr w-full min-w-0 grid-cols-1 gap-fluid-xs p-3 text-start relative z-10 @sm/group:grid-cols-2 @md/group:grid-cols-[repeat(var(--group-grid-tracks,1),minmax(0,1fr))] @md/group:p-fluid-sm"
+      className="grid auto-rows-fr w-full min-w-0 grid-cols-1 gap-[var(--segment-gap)] p-(--surface-padding-lg) text-start relative z-10 @sm/group:grid-cols-2 @md/group:grid-cols-[repeat(var(--group-grid-tracks,1),minmax(0,1fr))]"
       style={style}
     >
       {children}

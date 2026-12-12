@@ -229,7 +229,7 @@ export function WifiNetworksSection() {
             Boolean(errors.ssid),
             Boolean(errors.password),
           ]}
-          className="-mx-1 px-1 py-0.5"
+          className="py-0.5"
         >
           {wifiNetworks.length === 0 && !isAdding ? (
             <Effect fade blur={{ initialBlur: 4, blur: 0 }} slide={{ direction: "up", offset: 6 }}>

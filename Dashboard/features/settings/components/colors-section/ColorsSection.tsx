@@ -182,7 +182,7 @@ function ThemePresetCard({
         aria-pressed={selected}
         aria-label={"تم " + title + (selected ? "؛ انتخاب‌شده" : "")}
         onClick={onClick}
-        className="group flex min-h-[104px] w-full min-w-0 flex-col items-stretch gap-3 p-3 text-right transition-colors hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent3"
+        className="group flex min-h-[104px] w-full min-w-0 flex-col items-stretch gap-3 p-(--surface-padding) text-right transition-colors hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent3"
       >
         <span
           className="flex h-7 w-full overflow-hidden rounded-lg border border-border-color/70"

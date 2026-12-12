@@ -236,7 +236,7 @@ export default function AddSegmentForm({
                 <AutoHeight
                   deps={[step, selectedType, sourceMode, showPwmAdvanced]}
                   observeContentMutations
-                  className="-mx-1 px-1 py-0.5"
+                  className="py-0.5"
                 >
                   <AnimatePresence mode="wait" initial={false}>
                     {step === 0 && (
