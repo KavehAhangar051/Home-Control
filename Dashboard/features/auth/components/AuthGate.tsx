@@ -203,9 +203,9 @@ export function AuthGate() {
   return (
     <main
       dir="rtl"
-      className="relative flex min-h-dvh w-full flex-col items-center justify-center bg-bg-main px-fluid-md py-fluid-xl text-start text-text-primary"
+      className="relative flex min-h-dvh w-full flex-col items-center justify-center bg-bg-main px-2 py-fluid-xl text-start text-text-primary min-[375px]:px-fluid-md"
     >
-      <div className="w-full max-w-md space-y-fluid-md">
+      <div className="w-full min-w-0 max-w-md space-y-fluid-md">
         <div className="bezel-shell rounded-[22px]">
           <section className="bezel-core space-y-fluid-md rounded-[20px] p-fluid-md">
             <header className="flex items-start gap-fluid-sm border-b border-border-color pb-fluid-sm">
@@ -562,14 +562,14 @@ export function AuthGate() {
             )}
 
             <div className="border-t border-border-color/80 pt-fluid-sm">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => setShowWorkerPanel((prev) => !prev)}
-                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-1 text-xs font-medium text-text-primary/85 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                  className="inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg px-1 text-start text-xs font-medium text-text-primary/85 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
-                  <Server className="size-3.5 text-accent3" aria-hidden="true" />
-                  <span>
+                  <Server className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />
+                  <span className="min-w-0 break-words">
                     {status?.offlineFallback
                       ? "حالت آفلاین — حساب ذخیره‌شده روی دستگاه"
                       : status?.backend === "cloudflare"
@@ -577,7 +577,7 @@ export function AuthGate() {
                         : "اتصال به سرور Cloudflare (اختیاری)"}
                   </span>
                   <ChevronDown
-                    className={`size-3.5 transition-transform duration-150 ${
+                    className={`size-3.5 shrink-0 transition-transform duration-150 ${
                       showWorkerPanel ? "rotate-180" : ""
                     }`}
                     aria-hidden="true"
@@ -589,7 +589,7 @@ export function AuthGate() {
                   onClick={() => void initializeAuthStatus()}
                   disabled={isCheckingStatus || isSubmitting}
                   aria-label="بررسی مجدد وضعیت سرور"
-                  className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary hover:text-text-primary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                  className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary hover:text-text-primary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
                   <RefreshCw
                     className={`size-4 ${isCheckingStatus ? "animate-spin" : ""}`}

@@ -16,7 +16,7 @@ export function useWorkspaceGrid({
   initialGroupsCols,
   selectedGroupFilter,
 }: UseWorkspaceGridProps) {
-  const isMobilePortrait = useMediaQuery("(max-width: 767px) and (orientation: portrait)");
+  const isMobilePortrait = useMediaQuery("(max-width: 767px)");
   const bridgeUser = useBridgeAuthUser();
   const { segments, compositeDevices } = useIoTStore(
     useShallow((s) => ({

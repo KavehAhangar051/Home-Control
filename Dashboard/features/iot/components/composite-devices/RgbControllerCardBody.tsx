@@ -289,7 +289,7 @@ function RgbControllerCardBody({ device, segmentsById }: RgbControllerCardBodyPr
             </span>
             <span
               dir="ltr"
-              className="block font-mono text-[11px] font-medium tabular-nums text-text-muted"
+              className="block truncate font-mono text-[11px] font-medium tabular-nums text-text-muted"
             >
               {isAnyOn ? `${liveColor.hex} · ${effectiveBrightness}%` : "0%"}
             </span>
@@ -312,7 +312,10 @@ function RgbControllerCardBody({ device, segmentsById }: RgbControllerCardBodyPr
       </div>
 
       {/* Curated Color Swatch Presets */}
-      <fieldset aria-label="رنگ‌های آماده" className="m-0 grid grid-cols-8 gap-1.5 border-0 p-0">
+      <fieldset
+        aria-label="رنگ‌های آماده"
+        className="m-0 grid grid-cols-4 gap-1.5 border-0 p-0 @xs/segment:grid-cols-8"
+      >
         {RGB_PRESET_COLORS.map((preset) => {
           const isSelected = liveColor.isOn && liveColor.hex === preset.hex;
 

@@ -889,7 +889,7 @@ export function TabsTrigger({
   const tracked = icons === "selected" && placed;
 
   return (
-    <div className={cn("shrink-0", !tracked && "relative")}>
+    <div className={cn("min-w-0 shrink-0", !tracked && "relative")}>
       {active && tracked ? (
         <m.span
           key="tracked"

@@ -88,12 +88,12 @@ export function SensorTrendCard({
       aria-label={`نمودار ${sensorLabel} در بازه ${rangeLabel}`}
       className="min-w-0 overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid"
     >
-      <header className="flex items-center justify-between gap-3 px-3 pt-3 sm:px-4">
-        <div className="min-w-0">
+      <header className="flex flex-wrap items-center justify-between gap-2 px-3 pt-3 sm:gap-3 sm:px-4">
+        <div className="min-w-0 flex-1">
           <h2 className="heading-panel">روند اندازه‌گیری</h2>
-          <p className="mt-0.5 flex items-center gap-1.5 text-[11px] tabular-nums text-text-muted">
+          <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] tabular-nums text-text-muted">
             <TrendIcon className={cn("size-3.5 shrink-0", trendTone(trend))} aria-hidden="true" />
-            <span className="truncate">{trendText}</span>
+            <span className="min-w-0 truncate">{trendText}</span>
           </p>
         </div>
         <span className="shrink-0 rounded-full bg-bg-main px-2 py-0.5 text-[11px] font-medium tabular-nums text-text-secondary">
@@ -115,27 +115,36 @@ export function SensorTrendCard({
       </div>
 
       <dl className="grid grid-cols-3 divide-x divide-border-color border-t border-border-color text-center [direction:ltr]">
-        <div className="px-2 py-2">
-          <dt className="text-[11px] text-text-muted">کمینه</dt>
-          <dd className="text-sm font-semibold tabular-nums text-text-primary" dir="auto">
+        <div className="min-w-0 px-1 py-2 min-[340px]:px-2">
+          <dt className="truncate text-[11px] text-text-muted">کمینه</dt>
+          <dd
+            className="truncate text-xs font-semibold tabular-nums text-text-primary min-[340px]:text-sm"
+            dir="auto"
+          >
             {statistics ? format(statistics.min, decimals) : "—"}
           </dd>
         </div>
-        <div className="px-2 py-2">
-          <dt className="text-[11px] text-text-muted">میانگین</dt>
-          <dd className="text-sm font-semibold tabular-nums text-text-primary" dir="auto">
+        <div className="min-w-0 px-1 py-2 min-[340px]:px-2">
+          <dt className="truncate text-[11px] text-text-muted">میانگین</dt>
+          <dd
+            className="truncate text-xs font-semibold tabular-nums text-text-primary min-[340px]:text-sm"
+            dir="auto"
+          >
             {statistics ? format(statistics.average, decimals) : "—"}
           </dd>
         </div>
-        <div className="px-2 py-2">
-          <dt className="text-[11px] text-text-muted">بیشینه</dt>
-          <dd className="text-sm font-semibold tabular-nums text-text-primary" dir="auto">
+        <div className="min-w-0 px-1 py-2 min-[340px]:px-2">
+          <dt className="truncate text-[11px] text-text-muted">بیشینه</dt>
+          <dd
+            className="truncate text-xs font-semibold tabular-nums text-text-primary min-[340px]:text-sm"
+            dir="auto"
+          >
             {statistics ? format(statistics.max, decimals) : "—"}
           </dd>
         </div>
       </dl>
 
-      <div className="flex items-center justify-between gap-2 border-t border-border-color px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-color px-3 py-2">
         <Button
           type="button"
           size="sm"
