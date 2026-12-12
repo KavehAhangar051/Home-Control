@@ -3,6 +3,8 @@ import { soundManager } from "@/lib/audio";
 import { debugLog } from "@/lib/debug";
 import { AudioToggleButton } from "./AudioToggleButton";
 import { AudioTrackInfo } from "./AudioTrackInfo";
+import HapticsToggle from "./HapticsToggle";
+import NotificationsToggle from "./NotificationsToggle";
 
 const subscribeAudioSnapshot = () => () => {};
 const getInitialIsMusicOn = () => soundManager.isAmbientPlaying;
@@ -125,21 +127,47 @@ export default function AudioSection() {
   };
 
   return (
-    <div className="space-y-fluid-md">
-      <AudioToggleButton isMusicOn={isMusicOn} isLoading={isLoading} onToggle={handleToggle} />
-      {playbackError && (
-        <p role="alert" className="text-xs text-destructive text-right" aria-live="polite">
-          {playbackError}
-        </p>
-      )}
-      {isMusicOn && trackInfo && (
-        <AudioTrackInfo
-          trackInfo={trackInfo}
-          isLoading={isLoading}
-          onNext={handleNext}
-          onPrev={handlePrev}
-        />
-      )}
+    <div dir="rtl" className="min-w-0 space-y-fluid-lg text-start">
+      <section aria-labelledby="audio-music-heading" className="min-w-0 space-y-fluid-sm">
+        <div className="space-y-1">
+          <h2 id="audio-music-heading" className="heading-panel">
+            موزیک پس‌زمینه
+          </h2>
+          <p className="text-xs leading-5 text-text-secondary">
+            پخش و کنترل موزیک محیطی در حین کار با داشبورد.
+          </p>
+        </div>
+        <AudioToggleButton isMusicOn={isMusicOn} isLoading={isLoading} onToggle={handleToggle} />
+        {playbackError && (
+          <p role="alert" className="text-xs text-destructive text-right" aria-live="polite">
+            {playbackError}
+          </p>
+        )}
+        {isMusicOn && trackInfo && (
+          <AudioTrackInfo
+            trackInfo={trackInfo}
+            isLoading={isLoading}
+            onNext={handleNext}
+            onPrev={handlePrev}
+          />
+        )}
+      </section>
+
+      <section
+        aria-labelledby="audio-feedback-heading"
+        className="min-w-0 space-y-fluid-xs border-t border-border-color pt-fluid-md"
+      >
+        <div className="space-y-1">
+          <h2 id="audio-feedback-heading" className="heading-panel">
+            بازخورد لمسی و اعلان‌ها
+          </h2>
+          <p className="text-xs leading-5 text-text-secondary">
+            کنترل لرزش لمسی دکمه‌ها و سطح نمایش اعلان‌های سیستم.
+          </p>
+        </div>
+        <HapticsToggle />
+        <NotificationsToggle />
+      </section>
     </div>
   );
 }

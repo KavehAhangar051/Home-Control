@@ -2,24 +2,24 @@
 
 import { Smartphone } from "@/components/ui/hugeicons-groups/media";
 import { useBridgeAuthUser } from "@/features/iot";
-import { canBridgeUserEditHardwareConfig, canBridgeUserUseVoice } from "@/lib/authSessionBridge";
+import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import AppIconPickerSection from "../daily-icons/AppIconPickerSection";
 import OtaSection from "../ota-section/OtaSection";
 import { PlatformHeading } from "../PlatformSettingsUI";
-import { SpeechModelManager } from "../voice-commands-section/SpeechModelManager";
+import AndroidDeviceInfoCard from "./AndroidDeviceInfoCard";
 import AnimatedWidgetSettingsCard from "./AnimatedWidgetSettingsCard";
+import PermissionsStatusCard from "./PermissionsStatusCard";
 
 /**
  * Unified native-Android settings tab consolidating all platform-specific
- * capabilities (launcher icon picker, animated home-screen widget, offline Vosk
- * speech models + always-on service, and Native APK / OTA updates) away from Web.
+ * capabilities (Native APK / OTA updates, launcher icon picker, animated
+ * home-screen widget, Android permissions, and device telemetry) away from Web.
  */
 export default function AndroidPlatformSection() {
   const isAndroidNative = useIsAndroidNative();
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
-  const canUseVoice = canBridgeUserUseVoice(bridgeUser);
 
   return (
     <section
@@ -40,8 +40,10 @@ export default function AndroidPlatformSection() {
           {canEditHardware && <OtaSection />}
           <AppIconPickerSection />
           <AnimatedWidgetSettingsCard />
-
-          {canUseVoice && <SpeechModelManager />}
+          <div className="min-w-0 space-y-fluid-sm border-t border-border-color pt-fluid-md">
+            <PermissionsStatusCard />
+            <AndroidDeviceInfoCard />
+          </div>
         </>
       )}
     </section>

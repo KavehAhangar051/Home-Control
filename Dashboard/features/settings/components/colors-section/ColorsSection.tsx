@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import {
   ColorPicker,
   ColorPickerAlpha,
@@ -20,6 +21,7 @@ import {
   type DashboardThemePresetId,
   DEFAULT_THEME_PRESET_ID,
 } from "@/components/motion/theme-presets";
+import { useThemeToggle } from "@/components/motion/theme-toggle";
 import { THEME_VARIANTS, type ThemeVariant } from "@/components/motion/theme-toggle-config";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
@@ -29,6 +31,7 @@ import { lookupDarkPalette, lookupLightPalette } from "@/lib/gpuLut";
 import { triggerHaptic } from "@/lib/haptics";
 import FontSection from "../font-section/FontSection";
 import Accent4CycleToggle from "./Accent4CycleToggle";
+import AnimationsToggle from "./AnimationsToggle";
 import DashboardThemeSection from "./DashboardThemeSection";
 import SliderStyleSection from "./SliderStyleSection";
 
@@ -224,6 +227,7 @@ function ThemePresetCard({
 }
 
 export default function ColorsSection() {
+  const { isDark, mounted: isThemeMounted } = useThemeToggle();
   const accent3 = useIoTStore((state) => state.accent3);
   const setAccent3 = useIoTStore((state) => state.setAccent3);
   const accent4 = useIoTStore((state) => state.accent4);
@@ -358,10 +362,25 @@ export default function ColorsSection() {
 
       <section className="space-y-fluid-xs border-b border-border-color pb-fluid-sm">
         <div className="space-y-1">
-          <h3 className="heading-group">رنگ پس‌زمینه حالت شب و روز</h3>
+          <h3 className="heading-group">حالت شب و روز و رنگ پس‌زمینه</h3>
           <p className="text-xs leading-5 text-text-muted">
-            پس‌زمینهٔ روشن و تاریک مستقل از هم قابل تنظیم است؛ سطح کارت‌ها و کادرها هماهنگ می‌شوند.
+            بین حالت تاریک و روشن جابه‌جا شوید یا رنگ پس‌زمینهٔ هر حالت را به‌صورت مستقل تنظیم کنید.
           </p>
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border-color bg-card-bg-solid px-3 py-3 sm:gap-3">
+          <div className="min-w-0 flex-1">
+            <span className="text-xs font-semibold text-text-primary">حالت نمایش (شب / روز)</span>
+            <p className="mt-1 text-xs leading-5 text-text-secondary">
+              {isThemeMounted
+                ? isDark
+                  ? "حالت شب (تاریک) فعال است"
+                  : "حالت روز (روشن) فعال است"
+                : "تغییر سریع بین حالت تاریک و روشن"}
+            </p>
+          </div>
+          <div className="shrink-0">
+            <ThemeToggle touchTarget />
+          </div>
         </div>
         <BackgroundColorControl
           id="darkBackground"
@@ -437,6 +456,12 @@ export default function ColorsSection() {
           ))}
         </ToggleGroup>
       </div>
+
+      {/* انیمیشن‌های رابط کاربری */}
+      <section className="space-y-fluid-xs border-b border-border-color pb-fluid-sm">
+        <h3 className="heading-group">انیمیشن‌های رابط کاربری</h3>
+        <AnimationsToggle />
+      </section>
 
       {/* ۱. سبک اسلایدرهای داشبورد */}
       <div className="pb-fluid-sm border-b border-border-color">

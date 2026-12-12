@@ -150,13 +150,18 @@ export default function SharedPersonalizationsPanel() {
           className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-xl px-2 text-start hover:bg-card-hover-bg focus-visible:outline-2 focus-visible:outline-accent3"
         >
           <PlatformIcon icon={Share} className="text-accent3" />
-          تنظیمات محلی اشتراکی
+          <span className="min-w-0 flex-1 break-words">
+            همگام‌سازی و اشتراک‌گذاری شخصی‌سازی‌های حساب
+          </span>
           <PlatformIcon
             icon={ChevronDown}
             className={`ms-auto motion-safe:transition-transform ${expanded ? "rotate-180" : ""}`}
           />
         </button>
       </h3>
+      <p className="mt-1 px-2 text-xs leading-5 text-text-secondary">
+        انتشار یا دریافت تم، رنگ‌ها و چیدمان‌های شخصی‌سازی‌شدهٔ حساب کاربری بین کاربران همین محیط.
+      </p>
       <AutoHeight id={panelId}>
         {expanded && (
           <div className="min-w-0 space-y-4 pt-3">
@@ -199,7 +204,7 @@ export default function SharedPersonalizationsPanel() {
             </div>
 
             <div className="space-y-2 border-t border-border-color pt-3">
-              <div className="flex items-center justify-between gap-2 @max-[14rem]/settings-card:flex-wrap">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="heading-subgroup">تنظیمات منتشرشده</h4>
                 <Button
                   type="button"
