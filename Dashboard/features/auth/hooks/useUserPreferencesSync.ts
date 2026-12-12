@@ -41,7 +41,7 @@ function collectCurrentPreferencesSnapshot(user: AuthUser): UserPreferencesSnaps
     wakeLockEnabled: prefs.wakeLockEnabled,
     sliderStyle: prefs.sliderStyle,
     savedTrellisLayouts: [...prefs.savedTrellisLayouts],
-    dailyIconAssignments: { ...(prefs.dailyIconAssignmentsByProfile[user.id] ?? {}) },
+    dailyIconAssignments: { ...prefs.dailyIconAssignmentsByProfile[user.id] },
     dailyIconsEnabled: prefs.dailyIconsEnabledByProfile[user.id] !== false,
     animatedHomeWidgetEnabled: prefs.animatedHomeWidgetEnabledByProfile[user.id] === true,
   };

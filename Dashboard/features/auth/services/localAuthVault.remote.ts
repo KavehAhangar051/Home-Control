@@ -107,11 +107,14 @@ export function syncCachedRemoteUsers(
   const byId = new Map(remoteUsers.map((user) => [user.id, user]));
   let changed = false;
 
-  for (const cached of [...doc.users]) {
+  for (let index = doc.users.length - 1; index >= 0; index -= 1) {
+    const cached = doc.users[index];
+    if (!cached) continue;
+
     const remote = byId.get(cached.id);
 
     if (!remote || remote.status !== "active") {
-      doc.users = doc.users.filter((item) => item.id !== cached.id);
+      doc.users.splice(index, 1);
       delete doc.preferencesByUserId[cached.id];
       delete doc.failedAttempts[cached.username];
       changed = true;

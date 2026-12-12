@@ -89,6 +89,7 @@ export default function AnimationsToggle({
           value={animationToggleEffect}
           onChange={(event) => {
             const effect = event.target.value;
+
             if (effect === "grain" || effect === "block-fill" || effect === "standard") {
               setAnimationToggleEffect(effect);
             }

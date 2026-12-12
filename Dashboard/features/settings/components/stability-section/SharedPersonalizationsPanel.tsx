@@ -37,12 +37,15 @@ export default function SharedPersonalizationsPanel() {
     if (!activeUserId) {
       setItems([]);
       setLoadError("برای مشاهده و اشتراک‌گذاری تنظیمات، ابتدا وارد حساب کاربری شوید.");
+
       return;
     }
 
     setIsLoading(true);
+
     try {
       const result = await listSharedPersonalizations();
+
       if (result.ok) {
         setItems(result.data ?? []);
         setLoadError("");
@@ -62,12 +65,15 @@ export default function SharedPersonalizationsPanel() {
 
   const handlePublish = async () => {
     const normalizedTitle = title.trim();
+
     if (normalizedTitle.length < 2 || normalizedTitle.length > 80) {
       showToast("عنوان تنظیمات باید بین ۲ تا ۸۰ نویسه باشد.", "warning");
+
       return;
     }
 
     setIsPublishing(true);
+
     try {
       const result = await createSharedPersonalization(
         normalizedTitle,
@@ -90,6 +96,7 @@ export default function SharedPersonalizationsPanel() {
 
   const handleApply = async (item: SharedPersonalizationSummary) => {
     setApplyingId(item.id);
+
     try {
       const result = await fetchSharedPersonalization(item.id);
 
@@ -109,6 +116,7 @@ export default function SharedPersonalizationsPanel() {
 
   const handleDelete = async (item: SharedPersonalizationSummary) => {
     setDeletingId(item.id);
+
     try {
       const result = await deleteSharedPersonalization(item.id);
 

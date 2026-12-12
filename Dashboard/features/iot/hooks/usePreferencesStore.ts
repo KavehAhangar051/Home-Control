@@ -403,9 +403,9 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             if (!profileId) return;
             set((state) => {
               const profileAssignments = {
-                ...(state.dailyIconAssignmentsByProfile[profileId] ?? {}),
+                ...state.dailyIconAssignmentsByProfile[profileId],
               };
-              const dayAssignments = { ...(profileAssignments[day] ?? {}) };
+              const dayAssignments = { ...profileAssignments[day] };
               if (assignment) dayAssignments[kind] = assignment;
               else delete dayAssignments[kind];
 

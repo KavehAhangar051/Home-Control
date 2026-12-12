@@ -102,8 +102,11 @@ function sharedPersonalizationsRequireCloudflare(): AuthActionResult<never> {
 function buildAuthHeaders(
   includeJsonContentType = false,
   token = getActiveAuthBackend() === "cloudflare" ? getAuthBearerToken() : null,
-): Record<string, string> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+): { Accept: string; "Content-Type"?: string; Authorization?: string } {
+  const headers: { Accept: string; "Content-Type"?: string; Authorization?: string } = {
+    Accept: "application/json",
+  };
+
   if (includeJsonContentType) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
 

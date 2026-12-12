@@ -3,10 +3,8 @@
  * @description Types and interfaces for SpatialSceneEngine.
  */
 import type {
-  SpatialCameraPreset,
   SpatialCameraState,
   SpatialNavMode,
-  SpatialNodeTransform,
 } from "./spatialTypes";
 
 export interface WebGLCapabilityCheck {

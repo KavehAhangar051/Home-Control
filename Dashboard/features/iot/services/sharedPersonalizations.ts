@@ -56,7 +56,7 @@ function safeColor(value: unknown): string | null {
 
   if (
     /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/i.test(color) ||
-    /^(?:rgb|rgba|hsl|hsla|oklch|oklab)\([\da-z.%\s,\/+\-]+\)$/i.test(color) ||
+    /^(?:rgb|rgba|hsl|hsla|oklch|oklab)\([\da-z.%\s,/+-]+\)$/i.test(color) ||
     color === "transparent"
   ) {
     return color;
