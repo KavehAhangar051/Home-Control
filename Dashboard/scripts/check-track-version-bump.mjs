@@ -36,7 +36,9 @@ function isDashboardShippedPath(filePath) {
 function isNativeShippedPath(filePath) {
   return (
     filePath.startsWith("android/") ||
-    filePath.startsWith("lib/capacitor/") ||
+    // This React hook only reads the existing Capacitor bridge to select Dashboard UI; it does not change APK or plugin behavior.
+    (filePath.startsWith("lib/capacitor/") &&
+      filePath !== "lib/capacitor/usePlatformRuntime.ts") ||
     filePath.startsWith("scripts/native/") ||
     filePath === "scripts/prepare-android.mjs" ||
     filePath === "scripts/install-capacitor-platform.mjs" ||
