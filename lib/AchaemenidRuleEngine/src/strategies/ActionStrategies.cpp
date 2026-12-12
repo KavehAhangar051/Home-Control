@@ -146,8 +146,8 @@ HOT_PATH void ActionExecutor::execute(const RuleAction& act, int sourcePin, Rule
 
 HOT_PATH void ActionExecutor::applyProportionalAnalog(int targetPin, uint16_t targetDuty, RuleContext& ctx) {
   if (UNLIKELY(ctx.pinManager == nullptr || !ctx.pinManager->isAnalogOutputPin(targetPin))) return;
-  const int16_t clamped =
-      targetDuty > MAX_ANALOG_OUTPUT_VALUE ? static_cast<int16_t>(MAX_ANALOG_OUTPUT_VALUE) : static_cast<int16_t>(targetDuty);
+  const int16_t clamped = targetDuty > MAX_ANALOG_OUTPUT_VALUE ? static_cast<int16_t>(MAX_ANALOG_OUTPUT_VALUE)
+                                                               : static_cast<int16_t>(targetDuty);
   applyState(targetPin, clamped > 0, clamped, ctx);
 }
 

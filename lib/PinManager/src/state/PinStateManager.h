@@ -25,8 +25,8 @@ public:
 
   PinStateManager(PinRegistry& registry)
       : _registry(registry), _hwModuleManager(nullptr), _inputMask0_31(0), _inputMask32_39(0), _lastInputs0_31(0),
-        _lastInputs32_39(0), _nextAnalogSampleTime(0), _lastAnalogGateCycle(0), _activeAdcStartCycle(0),
-        _numInputs(0), _numAnalogInputs(0), _activeAdcSlot(-1), _analogRoundRobin(0), _hasAnalogSchedule(false) {
+        _lastInputs32_39(0), _nextAnalogSampleTime(0), _lastAnalogGateCycle(0), _activeAdcStartCycle(0), _numInputs(0),
+        _numAnalogInputs(0), _activeAdcSlot(-1), _analogRoundRobin(0), _hasAnalogSchedule(false) {
     for (int i = 0; i < MAX_PINS; ++i) {
       _inputIndices[i] = 0;
     }

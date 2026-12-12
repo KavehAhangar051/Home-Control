@@ -9,8 +9,8 @@ namespace uniuno {
 namespace rules {
 
 namespace {
-void applyProportionalAction(uint16_t adcValue, const AnalogRangeRule& range,
-                             const AnalogRangeProportionalAction& prop, RuleContext& ctx, bool& didApply) {
+void applyProportionalAction(uint16_t adcValue, const AnalogRangeRule& range, const AnalogRangeProportionalAction& prop,
+                             RuleContext& ctx, bool& didApply) {
   if (ctx.pinManager == nullptr || !ctx.pinManager->isAnalogOutputPin(prop.targetPin)) {
     return;
   }

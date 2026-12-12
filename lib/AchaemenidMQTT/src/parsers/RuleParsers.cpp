@@ -48,7 +48,7 @@ HOT_PATH void RuleParsers::parseUpdateRule(const uint8_t* payload, size_t len, I
 }
 
 HOT_PATH void RuleParsers::parseUpdateAnalogRangeRules(const uint8_t* payload, size_t len,
-                                                     IEventDispatcher* dispatcher) {
+                                                       IEventDispatcher* dispatcher) {
   if (payload == nullptr || dispatcher == nullptr || len < binary_protocol::ANALOG_RANGE_HEADER_SIZE) return;
 
   auto evt = uniuno::ruleEventPool().acquireOrHeap();

@@ -23,4 +23,3 @@ public:
 } // namespace uniuno
 
 #endif // I_HW_MODULE_STORAGE_H
-

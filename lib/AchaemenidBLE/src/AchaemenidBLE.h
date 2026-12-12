@@ -21,8 +21,7 @@ public:
   bool isConnected() const;
   HOT_PATH FORCE_INLINE bool hasPendingCommands() const { return commandQueue_.hasPending(); }
 
-  template <typename Callback>
-  HOT_PATH size_t processPendingCommands(Callback&& callback, size_t maxFrames = 2U) {
+  template <typename Callback> HOT_PATH size_t processPendingCommands(Callback&& callback, size_t maxFrames = 2U) {
     return commandQueue_.drain(std::forward<Callback>(callback), maxFrames);
   }
 

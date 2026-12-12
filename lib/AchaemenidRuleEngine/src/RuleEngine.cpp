@@ -90,8 +90,8 @@ void RuleEngine::handleHoldRepeatTick(int sourcePin, bool expectedPolarity) {
 
   const RuleAction* liveActs = expectedPolarity ? liveRule->highActions : liveRule->lowActions;
   const int liveCount = expectedPolarity ? liveRule->highActionCount : liveRule->lowActionCount;
-  const int safeCount = (liveCount <= 0) ? 0 : ((liveCount <= MAX_RULE_ACTIONS_PER_SIDE) ? liveCount
-                                                                                       : MAX_RULE_ACTIONS_PER_SIDE);
+  const int safeCount =
+      (liveCount <= 0) ? 0 : ((liveCount <= MAX_RULE_ACTIONS_PER_SIDE) ? liveCount : MAX_RULE_ACTIONS_PER_SIDE);
   if (safeCount == 0) {
     inputState->cancelHoldRepeat();
     return;
@@ -225,8 +225,7 @@ HOT_PATH void RuleEngine::handleInput(int sourcePin, bool newState, unsigned lon
           action.conditions, action.conditionCount, action.conditionLogic, _ctx.pinManager);
       // For AND guards, a failed local condition makes the whole rule impossible;
       // for OR guards, the Worker may still satisfy the remote time condition.
-      if (!conditionsPassed &&
-          !(action.workerHasTimeCondition && action.conditionLogic == COND_LOGIC_OR)) {
+      if (!conditionsPassed && !(action.workerHasTimeCondition && action.conditionLogic == COND_LOGIC_OR)) {
         --workerEvent.workerActionCount;
         continue;
       }

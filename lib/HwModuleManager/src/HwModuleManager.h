@@ -52,4 +52,3 @@ private:
 };
 
 #endif // HW_MODULE_MANAGER_H
-
