@@ -78,9 +78,9 @@ export function MqttMessagingFields({
 
       <div className="min-w-0 space-y-fluid-md @3xl/settings-card:col-span-7">
         <div className="min-w-0 space-y-fluid-xs">
-          <div className="flex min-h-8 flex-wrap items-center justify-between gap-fluid-xs">
+          <div className="flex flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <Label htmlFor="mqtt-base-topic" className="text-sm font-bold text-text-primary">
-              پیشوند تاپیک پایه (Base Topic)
+              پیشوند تاپیک پایه
             </Label>
             <span className="shrink-0 text-xs text-text-secondary">بدون فاصله، + یا #</span>
           </div>
@@ -123,7 +123,7 @@ export function MqttMessagingFields({
 
           {/* Live Topic Channel Map */}
           <div className="pt-2">
-            <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="mb-2 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
               <span className="text-xs font-semibold text-text-secondary">
                 کانال‌های فعال با این پیشوند
               </span>
@@ -132,7 +132,7 @@ export function MqttMessagingFields({
                 variant="ghost"
                 size="sm"
                 onClick={() => void handleCopyBaseTopic()}
-                className="min-h-9 gap-1.5 px-2.5 text-xs text-text-secondary hover:text-text-primary"
+                className="min-h-11 w-full gap-1.5 px-2.5 text-xs text-text-secondary hover:text-text-primary sm:w-auto"
               >
                 {copiedTopic ? (
                   <>

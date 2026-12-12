@@ -135,7 +135,7 @@ export default function MqttSection() {
   const isDirty =
     brokerWsUrl !== savedValues.brokerWsUrl ||
     brokerHost !== savedValues.brokerHost ||
-    brokerPortInput.trim() !== String(savedValues.brokerPort) ||
+    parseMqttPortInput(brokerPortInput) !== savedValues.brokerPort ||
     baseTopic !== savedValues.baseTopic ||
     qos !== savedValues.qos ||
     username !== savedValues.username ||
@@ -337,48 +337,22 @@ export default function MqttSection() {
           errors={validationErrors}
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-fluid-sm border-t border-border-color/70 pt-fluid-sm text-start">
+        <div className="flex flex-col gap-fluid-sm border-t border-border-color/70 pt-fluid-sm text-start sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-text-secondary">
             {isDirty ? (
-              <span className="font-semibold text-amber-700 dark:text-amber-300">
-                تغییرات ذخیره نشده است.
-              </span>
+              <span className="font-semibold text-warning">تغییرات ذخیره نشده است.</span>
             ) : (
               "مقادیر فعلی با پیکربندی فعال داشبورد هماهنگ است."
             )}
           </p>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {!isDefaultSettings && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={resetToDefaults}
-                disabled={isSaving}
-                className="min-h-11 text-text-secondary hover:text-text-primary"
-              >
-                پیش‌فرض mqtty
-              </Button>
-            )}
-
-            {isDirty && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={revertUnsavedChanges}
-                disabled={isSaving}
-                className="min-h-11"
-              >
-                بازگردانی تغییرات
-              </Button>
-            )}
-
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <Button
               type="submit"
               disabled={isSaving}
               aria-busy={isSaving}
               variant="accent"
-              className="min-h-11 px-5 font-bold"
+              className="min-h-11 w-full px-5 font-bold sm:w-auto"
             >
               {isSaving ? (
                 <>
@@ -395,6 +369,38 @@ export default function MqttSection() {
                 </>
               )}
             </Button>
+
+            {(!isDefaultSettings || isDirty) && (
+              <div
+                className={`grid gap-2 sm:flex sm:items-center ${
+                  !isDefaultSettings && isDirty ? "grid-cols-2" : "grid-cols-1"
+                }`}
+              >
+                {!isDefaultSettings && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={resetToDefaults}
+                    disabled={isSaving}
+                    className="min-h-11 w-full text-text-secondary hover:text-text-primary sm:w-auto"
+                  >
+                    پیش‌فرض mqtty
+                  </Button>
+                )}
+
+                {isDirty && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={revertUnsavedChanges}
+                    disabled={isSaving}
+                    className="min-h-11 w-full sm:w-auto"
+                  >
+                    بازگردانی تغییرات
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </form>
