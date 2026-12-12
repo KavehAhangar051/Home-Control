@@ -494,7 +494,7 @@ describe("Composite Smart Devices domain engine", () => {
         show_group_settings: true,
         hide_add_segment_card: false,
         haptic_enabled: false,
-        font_family: "vazirmatn",
+        font_family: "kalameh",
       },
       layout: {
         groups_order: ["پذیرایی", "حیاط"],

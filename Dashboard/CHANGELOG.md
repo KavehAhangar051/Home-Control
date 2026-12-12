@@ -1,3 +1,12 @@
+## Dashboard 1.46.0 — Five bundled dashboard fonts
+
+- Replaces the optional webfont list with the five families shipped in `public/Fonts`: Dana (default), Kalameh, Pinar, Shabnam and Vazir. Every real weight of each family is registered locally — Kalameh 300–900, Pinar 500/700 (Persian digits) plus its 300–900 Latin companion, Shabnam and Vazir 100–700 — so no external or Google-hosted font is referenced or selectable anymore.
+- Pinar's Persian-digit build leads the stack (`"Pinar FD"`) and its Latin build (`"Pinar"`) follows it, so Latin runs keep Pinar's proportions instead of falling back to Dana.
+- The picker in `Settings → شخصی‌سازی ظاهر داشبورد` now lists only the five families with Persian names, a live sample rendered in the candidate family, and the «استفاده از دانا» reset; switching applies immediately and persists in `dashboard_font_family`.
+- Adds `font-size-adjust: 0.528` (Dana's ex-height ratio) plus per-family `"kern" 1, "liga" 1, "calt" 1, "rlig" 1` shaping features, and keeps `font-synthesis-weight: none` so headings stay crisp without faux weights; registered weights resolve to the nearest real face (400 body, 500 labels, 600 `H2`/`H3`, 700/800 `H1`).
+- Mono readouts (GPIO pins, timers, technical values) remain on `--font-mono` with tabular, slashed-zero figures; `themeStyles.ts` keeps `.font-mono` and `[data-font-preview]` out of the selected-font override.
+- Extends `tests/dashboard-fonts.test.mjs` to cover the five-family registry, the absence of external font references, per-family weight coverage, asset existence, and Pinar's Persian/Latin pairing.
+
 ## Dashboard 1.45.0 — Custom dashboard fonts with local caching
 
 - Adds a dashboard font picker to `Settings → شخصی‌سازی ظاهر داشبورد`. Dana remains the default; users can switch to the bundled Pinar variants (`pinar` with Persian digits and `pinar-en` with Latin digits) or to the existing optional webfonts, and the choice persists across reloads.

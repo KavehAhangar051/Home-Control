@@ -919,7 +919,7 @@ describe("Cloudflare & ESP32 Config Boundary Serialization Contracts", () => {
       isDark: true,
       accent3: "#3B82F6",
       accent4: "#10B981",
-      selectedFont: "vazirmatn",
+      selectedFont: "kalameh",
       animationsEnabled: true,
       animationsFps: 60,
       headerTitle: "تست V2",

@@ -382,7 +382,7 @@ describe("LocalAuthVault security & multi-user isolation", () => {
       groupPersonalizations: {},
       themeTransitionVariant: "circle",
       headerTitle: "داشبورد مدیرعامل",
-      selectedFont: "vazirmatn",
+      selectedFont: "kalameh",
       isSidebarCollapsed: false,
       manualSaveMode: false,
       hapticsEnabled: true,

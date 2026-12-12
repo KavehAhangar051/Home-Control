@@ -508,7 +508,7 @@ describe("Phase 1 Safety Net: IoT Store, Local WS Client, Playlist & AP Validati
         theme_mode: "light",
         accent_color_3: "#112233",
         accent_color_4: "#445566",
-        font_family: "vazirmatn",
+        font_family: "kalameh",
         animations_enabled: false,
         animations_fps: 30,
         header_title: "خانه تست",
@@ -524,12 +524,12 @@ describe("Phase 1 Safety Net: IoT Store, Local WS Client, Playlist & AP Validati
 
     const state = useIoTStore.getState();
     assert.equal(state.isDark, false);
-    assert.equal(state.selectedFont, "vazirmatn");
+    assert.equal(state.selectedFont, "kalameh");
     assert.equal(state.headerTitle, "خانه تست");
     assert.equal(state.manualSaveMode, true);
     assert.equal(state.unsavedChangesCount, 0);
     assert.equal(state.pinsState["2"], true);
-    assert.equal(usePreferencesStore.getState().selectedFont, "vazirmatn");
+    assert.equal(usePreferencesStore.getState().selectedFont, "kalameh");
   });
 
   it("registers, dispatches, and cleanly unsubscribes Local WS state listeners", () => {

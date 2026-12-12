@@ -10,50 +10,88 @@ import {
 } from "../lib/fonts.ts";
 
 const workspaceRoot = path.resolve(new URL("..", import.meta.url).pathname);
+const fontAsset = (fontPath) => path.join(workspaceRoot, "public", fontPath.replace(/^\//, ""));
+
+const EXPECTED_WEIGHTS = {
+  kalameh: [300, 400, 500, 600, 700, 900],
+  pinar: [300, 400, 500, 600, 700, 800, 900],
+  shabnam: [100, 300, 400, 500, 700],
+  vazir: [100, 300, 400, 500, 700],
+};
 
 describe("dashboard font registry", () => {
-  it("keeps Dana as the default and resolves the local Pinar variants", () => {
+  it("offers exactly the five bundled families with Dana as the default", () => {
+    assert.deepEqual(
+      DASHBOARD_FONTS.map((font) => font.id),
+      ["dana", "kalameh", "pinar", "shabnam", "vazir"],
+    );
     assert.equal(DEFAULT_DASHBOARD_FONT, "dana");
-    assert.equal(resolveDashboardFontId("pinar"), "pinar");
-    assert.equal(resolveDashboardFontId("pinar-en"), "pinar-en");
-    assert.equal(resolveDashboardFontId("missing-font"), "dana");
+    assert.equal(DASHBOARD_FONTS.find((font) => font.isDefault)?.id, "dana");
+    assert.equal(resolveDashboardFontId("kalameh"), "kalameh");
+    assert.equal(resolveDashboardFontId("unknown-font"), "dana");
   });
 
-  it("ships both Pinar weights and digit variants as local assets", () => {
-    const localFonts = DASHBOARD_FONTS.filter((font) => font.localFiles?.length);
+  it("never references an external or Google-hosted font", () => {
+    for (const font of DASHBOARD_FONTS) {
+      assert.equal(font.googleFontsHref, undefined);
+      assert.doesNotMatch(font.cssFamily, /fonts\.googleapis|https?:\/\//);
+    }
+  });
 
-    assert.equal(localFonts.length, 2);
-    assert.deepEqual(
-      localFonts.map((font) => font.id),
-      ["pinar", "pinar-en"],
-    );
-
-    for (const font of localFonts) {
-      assert.ok(font.fontFaceFamily, `${font.id} needs a FontFace family name`);
-      assert.ok(font.cssFamily.startsWith('"'), `${font.id} needs a quoted CSS family`);
-      assert.deepEqual(
-        font.localFiles?.map((file) => file.weight),
-        [500, 700],
-        `${font.id} must ship 500 and 700 weights`,
+  it("registers every real weight of every non-default family", () => {
+    for (const [id, weights] of Object.entries(EXPECTED_WEIGHTS)) {
+      const font = DASHBOARD_FONTS.find((entry) => entry.id === id);
+      const registered = [...new Set((font?.localFiles ?? []).map((file) => file.weight))].sort(
+        (a, b) => a - b,
       );
 
+      assert.deepEqual(
+        registered,
+        [...weights].sort((a, b) => a - b),
+        `${id} weight coverage`,
+      );
+      assert.ok(font?.fontFaceFamily, `${id} needs a FontFace family name`);
+      assert.ok(font?.cssFamily.startsWith('"'), `${id} needs a quoted CSS family`);
+    }
+  });
+
+  it("ships every declared weight as a real asset", () => {
+    for (const font of DASHBOARD_FONTS) {
       for (const file of font.localFiles ?? []) {
-        const absolutePath = path.join(workspaceRoot, "public", file.path.replace(/^\//, ""));
-        assert.ok(fs.existsSync(absolutePath), `${font.id} is missing ${file.path}`);
+        assert.ok(fs.existsSync(fontAsset(file.path)), `${font.id} is missing ${file.path}`);
       }
     }
   });
 
-  it("keeps the two Pinar digit variants on distinct font families", () => {
-    const pinar = DASHBOARD_FONTS.find((font) => font.id === "pinar");
-    const pinarEn = DASHBOARD_FONTS.find((font) => font.id === "pinar-en");
+  it("keeps Dana on the next/font bundle instead of the runtime loader", () => {
+    const dana = DASHBOARD_FONTS.find((font) => font.id === "dana");
 
-    assert.ok(pinar && pinarEn);
-    assert.notEqual(pinar.cssFamily, pinarEn.cssFamily);
-    assert.notEqual(pinar.fontFaceFamily, pinarEn.fontFaceFamily);
+    assert.equal(dana?.localFiles, undefined);
+    assert.equal(dana?.cssFamily, "var(--font-dana)");
   });
 
-  it("builds a Dana fallback stack for every non-default font", () => {
+  it("pairs Pinar's Persian build with its Latin companion", () => {
+    const pinar = DASHBOARD_FONTS.find((font) => font.id === "pinar");
+
+    assert.ok(pinar);
+    const persianFiles = (pinar.localFiles ?? []).filter((file) => !file.family);
+    const latinFiles = (pinar.localFiles ?? []).filter((file) => file.family);
+
+    assert.deepEqual(
+      persianFiles.map((file) => file.weight),
+      [500, 700],
+      "Pinar's Persian build only ships 500 and 700",
+    );
+    assert.deepEqual(
+      latinFiles.map((file) => file.weight),
+      [300, 400, 500, 600, 700, 800, 900],
+      "the Latin companion must cover every weight",
+    );
+    assert.match(pinar.cssFamily, /"Pinar FD"/);
+    assert.match(pinar.cssFamily, /"Pinar"/);
+  });
+
+  it("keeps the mono and technical readouts out of the switchable stack", () => {
     for (const font of DASHBOARD_FONTS) {
       if (font.id === DEFAULT_DASHBOARD_FONT) continue;
 
@@ -61,6 +99,7 @@ describe("dashboard font registry", () => {
 
       assert.match(stack, /^"/, `${font.id} must lead with its CSS family`);
       assert.match(stack, /var\(--font-dana\)/, `${font.id} must fall back to Dana`);
+      assert.doesNotMatch(stack, /--font-mono/);
     }
   });
 });

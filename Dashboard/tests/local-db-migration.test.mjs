@@ -222,7 +222,7 @@ describe("OPFS Vault and Unified IndexedDB KV Engine", () => {
       "home-control-auth-vault-v1": JSON.stringify({ users: [{ id: "u1" }] }),
       cached_esp_config: JSON.stringify({ segments: [{ id: "g1" }] }),
       iot_canvas_nodes_groups_v1: JSON.stringify({ "group:A": { x: 10, y: 20 } }),
-      dashboard_font_family: "vazirmatn",
+      dashboard_font_family: "kalameh",
       unrelated_third_party_key: "keep-untouched",
     });
 
@@ -251,7 +251,7 @@ describe("OPFS Vault and Unified IndexedDB KV Engine", () => {
 
     // Tracked entries are now in memory, IndexedDB, and OPFS (for heavy/durable keys).
     assert.equal(readKvSync("home-control-preferences-v1", legacyStorage), preferencesPayload);
-    assert.equal(readKvSync("dashboard_font_family", legacyStorage), "vazirmatn");
+    assert.equal(readKvSync("dashboard_font_family", legacyStorage), "kalameh");
     assert.equal(fakeIdb.records.has("cached_esp_config"), true);
     assert.equal(fakeIdb.records.get("home-control-auth-vault-v1")?.category, "durable");
     assert.equal(

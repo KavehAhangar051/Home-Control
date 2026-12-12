@@ -520,6 +520,25 @@
       "calt" 1;
   }
 
+  /* Optical-size alignment: Dana's ex-height ratio (0.528) is applied to every
+     bundled family so switching fonts does not resize body copy; the difference
+     between the registered families stays within a few percent. */
+  html {
+    font-size-adjust: 0.528;
+  }
+
+  /* Persian shaping features for the bundled families; Dana keeps its own set above. */
+  html[data-font="kalameh"],
+  html[data-font="pinar"],
+  html[data-font="shabnam"],
+  html[data-font="vazir"] {
+    font-feature-settings:
+      "kern" 1,
+      "liga" 1,
+      "calt" 1,
+      "rlig" 1;
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
     -moz-osx-font-smoothing: grayscale;

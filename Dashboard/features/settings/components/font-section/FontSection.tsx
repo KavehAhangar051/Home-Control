@@ -44,8 +44,8 @@ export default function FontSection() {
         <div className="min-w-0 space-y-1">
           <h3 className="heading-group">فونت داشبورد</h3>
           <p className="text-xs leading-5 text-text-muted">
-            فونت انتخابی پس از اولین بار بارگذاری روی این دستگاه کش می‌شود؛ در بارهای بعد بدون
-            درخواست شبکه با سرعت بالاتر لود می‌شود.
+            پنج فونت محلی داشبورد؛ فونت انتخابی فقط یک‌بار دانلود و سپس روی همین دستگاه کش می‌شود و در
+            بارهای بعد بدون درخواست شبکه لود می‌گردد.
           </p>
         </div>
         {selectedFont !== DEFAULT_DASHBOARD_FONT && (

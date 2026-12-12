@@ -1,15 +1,7 @@
 import { scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
 import { readKvSync } from "@/lib/localDb/indexedKv";
 
-export type DashboardFontId =
-  | "dana"
-  | "pinar"
-  | "pinar-en"
-  | "vazirmatn"
-  | "ibm-plex"
-  | "noto-sans"
-  | "rubik"
-  | "readex-pro";
+export type DashboardFontId = "dana" | "kalameh" | "pinar" | "shabnam" | "vazir";
 
 export const DEFAULT_DASHBOARD_FONT: DashboardFontId = "dana";
 
@@ -22,6 +14,12 @@ export interface DashboardFontFile {
    */
   path: string;
   weight: number;
+  /**
+   * Optional `FontFace` family override. Pinar's Latin companion files are
+   * registered under a separate family so the Persian variant can stay first in
+   * the stack while Latin glyphs resolve from the Latin build.
+   */
+  family?: string;
 }
 
 export interface DashboardFontOption {
@@ -30,112 +28,105 @@ export interface DashboardFontOption {
   englishName: string;
   description: string;
   cssVar: string;
+  /** Quoted CSS family stack, including any companion family. */
   cssFamily: string;
-  googleFontsHref?: string;
   /**
    * Local `public/` files loaded through the FontFace API. Each file is fetched
    * once, stored in Cache Storage, and reused on later visits.
    */
   localFiles?: readonly DashboardFontFile[];
-  /** Family name handed to `FontFace`; distinct from `cssFamily`'s quoted form. */
+  /** Default family name handed to `FontFace`; distinct from `cssFamily`'s quoted form. */
   fontFaceFamily?: string;
   sampleText: string;
   isDefault?: boolean;
 }
+
+const PINAR_FAMILY = "Pinar FD";
+const PINAR_LATIN_FAMILY = "Pinar";
 
 export const DASHBOARD_FONTS: readonly DashboardFontOption[] = [
   {
     id: "dana",
     name: "دانا",
     englishName: "Dana",
-    description: "فونت پیش‌فرض داشبورد، متعادل با ارقام فارسی یکپارچه",
+    description: "فونت پیش‌فرض داشبورد؛ متعادل با ارقام فارسی یکپارچه",
     cssVar: "var(--font-dana)",
     cssFamily: "var(--font-dana)",
-    sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — 12:45",
+    sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — ۱۲:۴۵",
     isDefault: true,
+  },
+  {
+    id: "kalameh",
+    name: "کلامه",
+    englishName: "Kalameh",
+    description: "شفاف و خوانا با اعداد فارسی؛ مناسب متن‌های طولانی",
+    cssVar: "var(--font-kalameh)",
+    cssFamily: '"Dashboard Kalameh"',
+    fontFaceFamily: "Dashboard Kalameh",
+    localFiles: [
+      { path: "/Fonts/Kalameh/KalamehWeb(FaNum)-Light.woff", weight: 300 },
+      { path: "/Fonts/Kalameh/KalamehWeb(FaNum)-Regular.woff", weight: 400 },
+      { path: "/Fonts/Kalameh/KalamehWeb(FaNum)-Medium.woff", weight: 500 },
+      { path: "/Fonts/Kalameh/KalamehWeb(FaNum)-SemiBold.woff", weight: 600 },
+      { path: "/Fonts/Kalameh/KalamehWeb(FaNum)-Bold.woff", weight: 700 },
+      { path: "/Fonts/Kalameh/KalamehWeb(FaNum)-Black.woff", weight: 900 },
+    ],
+    sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — ۱۲:۴۵",
   },
   {
     id: "pinar",
     name: "پینار",
     englishName: "Pinar",
-    description: "هم‌عرض و خوانا با اعداد فارسی؛ فایل روی دستگاه کش می‌شود",
+    description: "هم‌عرض و منظم با اعداد فارسی؛ نسخه لاتین مکمل کاراکترهای انگلیسی",
     cssVar: "var(--font-pinar)",
-    cssFamily: '"Pinar FD"',
-    fontFaceFamily: "Pinar FD",
+    cssFamily: `"${PINAR_FAMILY}", "${PINAR_LATIN_FAMILY}"`,
+    fontFaceFamily: PINAR_FAMILY,
     localFiles: [
       { path: "/Fonts/Pinar/Pinar-500-FA-NUM.woff2", weight: 500 },
       { path: "/Fonts/Pinar/Pinar-700-FA-NUM.woff2", weight: 700 },
+      { path: "/Fonts/Pinar/Pinar-300-EN-NUM.woff2", weight: 300, family: PINAR_LATIN_FAMILY },
+      { path: "/Fonts/Pinar/Pinar-400-EN-NUM.woff2", weight: 400, family: PINAR_LATIN_FAMILY },
+      { path: "/Fonts/Pinar/Pinar-500-EN-NUM.woff2", weight: 500, family: PINAR_LATIN_FAMILY },
+      { path: "/Fonts/Pinar/Pinar-600-EN-NUM.woff2", weight: 600, family: PINAR_LATIN_FAMILY },
+      { path: "/Fonts/Pinar/Pinar-700-EN-NUM.woff2", weight: 700, family: PINAR_LATIN_FAMILY },
+      { path: "/Fonts/Pinar/Pinar-800-EN-NUM.woff2", weight: 800, family: PINAR_LATIN_FAMILY },
+      { path: "/Fonts/Pinar/Pinar-900-EN-NUM.woff2", weight: 900, family: PINAR_LATIN_FAMILY },
     ],
     sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — ۱۲:۴۵",
   },
   {
-    id: "pinar-en",
-    name: "پینار (اعداد لاتین)",
-    englishName: "Pinar (Latin digits)",
-    description: "هم‌عرض با اعداد لاتین برای داده‌های فنی؛ فایل روی دستگاه کش می‌شود",
-    cssVar: "var(--font-pinar-en)",
-    cssFamily: '"Pinar"',
-    fontFaceFamily: "Pinar",
+    id: "shabnam",
+    name: "شبنام",
+    englishName: "Shabnam",
+    description: "نرم و فرسایشی با اعداد فارسی؛ رفتار آرام در تیترها",
+    cssVar: "var(--font-shabnam)",
+    cssFamily: '"Dashboard Shabnam"',
+    fontFaceFamily: "Dashboard Shabnam",
     localFiles: [
-      { path: "/Fonts/Pinar/Pinar-500-EN-NUM.woff2", weight: 500 },
-      { path: "/Fonts/Pinar/Pinar-700-EN-NUM.woff2", weight: 700 },
+      { path: "/Fonts/Shabnam/Shabnam-Thin.woff2", weight: 100 },
+      { path: "/Fonts/Shabnam/Shabnam-Light.woff2", weight: 300 },
+      { path: "/Fonts/Shabnam/Shabnam.woff2", weight: 400 },
+      { path: "/Fonts/Shabnam/Shabnam-Medium.woff2", weight: 500 },
+      { path: "/Fonts/Shabnam/Shabnam-Bold.woff2", weight: 700 },
     ],
-    sampleText: "کنترل هوشمند روشنایی و دما · 24°C — 12:45",
+    sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — ۱۲:۴۵",
   },
   {
-    id: "vazirmatn",
+    id: "vazir",
     name: "وزیرمتن",
     englishName: "Vazirmatn",
-    description: "مدرن، خوانا و استاندارد برای رابط‌های کاربری فارسی",
-    cssVar: "var(--font-vazirmatn)",
-    cssFamily: '"Vazirmatn"',
-    googleFontsHref:
-      "https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap",
-    sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — 12:45",
-  },
-  {
-    id: "ibm-plex",
-    name: "آی‌بی‌ام پلکس",
-    englishName: "IBM Plex Sans Arabic",
-    description: "دقیق، مهندسی‌شده و مناسب پنل‌های کنترل و وضعیت",
-    cssVar: "var(--font-ibm-plex-sans-arabic)",
-    cssFamily: '"IBM Plex Sans Arabic"',
-    googleFontsHref:
-      "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap",
-    sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — 12:45",
-  },
-  {
-    id: "noto-sans",
-    name: "نوتو سنس",
-    englishName: "Noto Sans Arabic",
-    description: "کلاسیک، شفاف و خوانا در اندازه‌های کوچک و متوسط",
-    cssVar: "var(--font-noto-sans-arabic)",
-    cssFamily: '"Noto Sans Arabic"',
-    googleFontsHref:
-      "https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap",
-    sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — 12:45",
-  },
-  {
-    id: "rubik",
-    name: "روبیک",
-    englishName: "Rubik",
-    description: "هندسی با گوشه‌های نرم و ظاهر امروزی",
-    cssVar: "var(--font-rubik)",
-    cssFamily: '"Rubik"',
-    googleFontsHref:
-      "https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap",
-    sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — 12:45",
-  },
-  {
-    id: "readex-pro",
-    name: "ریدکس پرو",
-    englishName: "Readex Pro",
-    description: "فشرده، منظم و خوش‌فرم برای کارت‌ها و برچسب‌های کوتاه",
-    cssVar: "var(--font-readex-pro)",
-    cssFamily: '"Readex Pro"',
-    googleFontsHref:
-      "https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap",
-    sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — 12:45",
+    description: "مدرن و خوانا با اعداد فارسی؛ تعادل خوب در اندازه‌های کوچک",
+    cssVar: "var(--font-vazir)",
+    cssFamily: '"Dashboard Vazir"',
+    fontFaceFamily: "Dashboard Vazir",
+    localFiles: [
+      { path: "/Fonts/Vazir/Vazir-Thin.woff2", weight: 100 },
+      { path: "/Fonts/Vazir/Vazir-Light.woff2", weight: 300 },
+      { path: "/Fonts/Vazir/Vazir.woff2", weight: 400 },
+      { path: "/Fonts/Vazir/Vazir-Medium.woff2", weight: 500 },
+      { path: "/Fonts/Vazir/Vazir-Bold.woff2", weight: 700 },
+    ],
+    sampleText: "کنترل هوشمند روشنایی و دما · ۲۴°C — ۱۲:۴۵",
   },
 ] as const;
 
@@ -143,31 +134,6 @@ export const DASHBOARD_FONTS: readonly DashboardFontOption[] = [
 const DASHBOARD_FONT_CACHE_NAME = "dashboard-fonts-v1";
 const loadedFontIds = new Set<DashboardFontId>([DEFAULT_DASHBOARD_FONT]);
 const pendingFontLoads = new Map<DashboardFontId, Promise<void>>();
-let hasGoogleFontsPreconnect = false;
-
-function ensureGoogleFontsPreconnect(): void {
-  if (hasGoogleFontsPreconnect || typeof document === "undefined") return;
-  hasGoogleFontsPreconnect = true;
-
-  const head = document.head;
-
-  if (!head.querySelector('link[data-dashboard-font-preconnect="googleapis"]')) {
-    const apiLink = document.createElement("link");
-    apiLink.rel = "preconnect";
-    apiLink.href = "https://fonts.googleapis.com";
-    apiLink.dataset.dashboardFontPreconnect = "googleapis";
-    head.appendChild(apiLink);
-  }
-
-  if (!head.querySelector('link[data-dashboard-font-preconnect="gstatic"]')) {
-    const staticLink = document.createElement("link");
-    staticLink.rel = "preconnect";
-    staticLink.href = "https://fonts.gstatic.com";
-    staticLink.crossOrigin = "anonymous";
-    staticLink.dataset.dashboardFontPreconnect = "gstatic";
-    head.appendChild(staticLink);
-  }
-}
 
 /**
  * Resolves a `public/` asset path against the deployed base path. GitHub Pages
@@ -196,11 +162,18 @@ function getDashboardFontCache(): Promise<Cache | null> {
   return caches.open(DASHBOARD_FONT_CACHE_NAME).catch(() => null);
 }
 
+function getDashboardFontContentType(path: string): string {
+  if (path.endsWith(".woff2")) return "font/woff2";
+  if (path.endsWith(".woff")) return "font/woff";
+
+  return "font/octet-stream";
+}
+
 /**
  * Reads a font binary from the per-origin cache, falling back to the network and
  * storing the response so subsequent selections never download the file again.
  */
-async function readDashboardFontBytes(url: string): Promise<ArrayBuffer> {
+async function readDashboardFontBytes(url: string, contentType: string): Promise<ArrayBuffer> {
   const cache = await getDashboardFontCache();
   const cached = cache ? await cache.match(url).catch(() => undefined) : undefined;
 
@@ -214,7 +187,7 @@ async function readDashboardFontBytes(url: string): Promise<ArrayBuffer> {
 
   if (cache) {
     await cache
-      .put(url, new Response(bytes.slice(0), { headers: { "content-type": "font/woff2" } }))
+      .put(url, new Response(bytes.slice(0), { headers: { "content-type": contentType } }))
       .catch(() => undefined);
   }
 
@@ -224,12 +197,13 @@ async function readDashboardFontBytes(url: string): Promise<ArrayBuffer> {
 async function registerDashboardFontFaces(option: DashboardFontOption): Promise<boolean> {
   if (typeof FontFace === "undefined" || !document.fonts) return false;
 
-  const family = option.fontFaceFamily ?? option.cssFamily.replace(/^["']|["']$/g, "");
+  const defaultFamily = option.fontFaceFamily ?? option.cssFamily.replace(/^["']|["']$/g, "");
 
   await Promise.all(
     (option.localFiles ?? []).map(async (file) => {
-      const bytes = await readDashboardFontBytes(resolveDashboardFontAssetUrl(file.path));
-      const face = new FontFace(family, bytes, {
+      const url = resolveDashboardFontAssetUrl(file.path);
+      const bytes = await readDashboardFontBytes(url, getDashboardFontContentType(file.path));
+      const face = new FontFace(file.family ?? defaultFamily, bytes, {
         weight: String(file.weight),
         style: "normal",
         display: "swap",
@@ -241,37 +215,6 @@ async function registerDashboardFontFaces(option: DashboardFontOption): Promise<
   );
 
   return true;
-}
-
-/**
- * Loads an optional secondary webfont stylesheet strictly on demand so default Dana sessions
- * never parse or retain hundreds of unused `@font-face` declarations in memory.
- */
-async function ensureGoogleFontsStylesheet(option: DashboardFontOption): Promise<void> {
-  if (!option.googleFontsHref) return;
-
-  ensureGoogleFontsPreconnect();
-
-  const existing = document.head.querySelector<HTMLLinkElement>(
-    `link[data-dashboard-font="${option.id}"]`,
-  );
-
-  if (existing) return;
-
-  const link = document.createElement("link");
-  link.rel = "stylesheet";
-  link.href = option.googleFontsHref;
-  link.dataset.dashboardFont = option.id;
-
-  await new Promise<void>((resolve, reject) => {
-    link.addEventListener("load", () => resolve(), { once: true });
-    link.addEventListener(
-      "error",
-      () => reject(new Error(`Unable to load dashboard font stylesheet: ${option.id}`)),
-      { once: true },
-    );
-    document.head.appendChild(link);
-  });
 }
 
 /**
@@ -292,11 +235,7 @@ export function ensureDashboardFontLoaded(id?: string | null): Promise<void> {
   const loadPromise = (async () => {
     const option = getDashboardFontOption(resolvedId);
 
-    if (option.localFiles?.length) {
-      if (!(await registerDashboardFontFaces(option))) return;
-    } else {
-      await ensureGoogleFontsStylesheet(option);
-    }
+    if (!(await registerDashboardFontFaces(option))) return;
 
     loadedFontIds.add(resolvedId);
   })().finally(() => {
@@ -370,8 +309,8 @@ export function persistDashboardFont(fontId: DashboardFontId): void {
 }
 
 /**
- * Applies the selected font CSS variables directly to the document root
- * and triggers on-demand stylesheet loading for non-default fonts.
+ * Applies the selected font CSS variables directly to the document root and
+ * starts loading the selected family's local faces in the background.
  */
 export function applyDashboardFontToDocument(fontId: DashboardFontId): void {
   if (typeof document === "undefined") return;
