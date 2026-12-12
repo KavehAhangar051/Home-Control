@@ -139,7 +139,7 @@ bool GpioAdc::begin() {
 #if GPIO_ADC_DIRECT_SAR1
   // Prime real ESP32 RTC pad analog mux & ADC1 clock via Arduino HAL once before direct SAR1 access
   (void)analogRead(static_cast<uint8_t>(_pin));
-  if (LIKELY(_adc1Channel >= 0 && _adc1Channel < 8)) {
+  if (LIKELY(_adc1Channel >= 0 && _adc1Channel < MAX_ADC1_CHANNELS)) {
     // Ensure RTC SAR1 controller owns ADC1 with standard non-inverted 12-bit output
     SENS.sar_read_ctrl.sar1_dig_force = 0;
     SENS.sar_read_ctrl.sar1_data_inv = 1;

@@ -32,8 +32,11 @@ HwModuleManager::HwModuleManager() : _batching(false) {
 
 bool HwModuleManager::isOutputGpioAllowed(int8_t pin) {
   if (!isLocalGpioPin(pin)) return false;
-  // ESP32 GPIO 34..39 are strictly input-only hardware pads.
+  // ESP32-Classic GPIO 34..39 are strictly input-only hardware pads and cannot drive a
+  // shift register. ESP32-S3 makes them bidirectional, so they are valid outputs there.
+#if !defined(CONFIG_IDF_TARGET_ESP32S3)
   if (pin >= 34 && pin <= 39) return false;
+#endif
   return true;
 }
 
