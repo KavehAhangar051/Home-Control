@@ -1,9 +1,32 @@
 Import("env")
 import os
 import re
+import shutil
 
 project_dir = env.subst("$PROJECT_DIR")
 include_dir = os.path.join(project_dir, "include")
+
+
+def _neutralize_vendored_libdeps(target_env):
+    """Strip sources from transitive libdeps that collide with vendored include/ libs.
+
+    Keep library.json/.piopm intact so PlatformIO does not re-download them on
+    the next build, while ensuring LDF and the linker only see include/AsyncTCP.
+    """
+    libdeps_root = target_env.subst("$PROJECT_LIBDEPS_DIR")
+    pio_env = target_env.get("PIOENV", "")
+    if not libdeps_root or not pio_env:
+        return
+    env_libdeps = os.path.join(libdeps_root, pio_env)
+    if not os.path.isdir(env_libdeps):
+        return
+    for lib_name in ("AsyncTCP", "AsyncTCP-esphome"):
+        src_dir = os.path.join(env_libdeps, lib_name, "src")
+        if os.path.isdir(src_dir):
+            shutil.rmtree(src_dir, ignore_errors=True)
+
+
+_neutralize_vendored_libdeps(env)
 
 
 def _is_ble_enabled(target_env, config_path):
