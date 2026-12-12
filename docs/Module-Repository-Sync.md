@@ -1,41 +1,40 @@
 # Module Repository Sync
 
-`Home-Control` is the main workspace, and the three child repositories remain independently usable repositories. Git Subtree is used to preserve commit history while syncing the contents of each module folder.
+`Home-Control` is the parent workspace. The three child repositories remain independently usable repositories, and Git Subtree preserves their commit history while synchronizing module folders.
 
 | Parent folder | Child repository |
 | --- | --- |
-| `Hardware/` | `KamyarAhangar8778/Home-Control-Hardwar-Codes` |
-| `Database/` | `KamyarAhangar8778/Home-Control-DB` |
-| `Dashboard/` | `KamyarAhangar8778/Home-Control-Dashboard` |
+| `Hardware/` | `KavehAhangar051/Home-Control-Hardwar-Codes` |
+| `Database/` | `KavehAhangar051/Home-Control-DB` |
+| `Dashboard/` | `KavehAhangar051/Home-Control-Dashboard` |
 
 ## What happens on a push?
 
-- A push to a module folder in the parent triggers the parent workflow. It first fetches the latest `main` from all child repositories, merges new child commits into their corresponding folders, pushes any reconciliation merge back to the parent, then splits and pushes each folder to its matching child repository.
-- A push to any child repository triggers that child's `.github/workflows/sync-to-parent.yml`. If the `PARENT_SYNC_TOKEN` secret is configured, it requests an immediate run of the parent workflow.
-- A scheduled run of the parent workflow checks for child-only commits every 10 minutes as a fallback, including when the immediate-dispatch secret has not yet been configured.
-- If the same change is already present, Git should report that the subtree is up to date; it must not create another content change just to make the workflow loop.
+- A push to a module folder in the parent triggers the parent workflow. It fetches each child repository's latest `main`, reconciles child commits into their matching folders, then splits and pushes each module back to its child repository.
+- A push to a child repository requests an immediate parent run through that child's `.github/workflows/sync-to-parent.yml`.
+- The immediate dispatch is an optimization, not a dependency: if `PARENT_SYNC_TOKEN` is missing or cannot dispatch the workflow, the child workflow emits a warning and exits successfully.
+- The parent workflow also runs every 10 minutes on `main`. This scheduled reconciliation is the fallback that discovers child-only commits even when immediate dispatch is unavailable.
+- If the same change is already present, Git reports the subtree as up to date; synchronization must not create a content change just to trigger another run.
 
 ## Required secrets
 
-### In the parent repository: `Home-Control`
+### In the parent repository: `KavehAhangar051/Home-Control`
 
-Keep the existing repository secret named `CHILD_REPOS_TOKEN`. Its fine-grained PAT needs access to all three child repositories with **Contents: Read and write**. The workflow uses it to fetch and push the child repositories.
+The repository secret `CHILD_REPOS_TOKEN` must have access to all three child repositories with **Contents: Read and write** permission. The parent workflow uses it to fetch and push child histories.
 
 ### In each child repository
 
-For immediate reverse synchronization, create a repository secret named `PARENT_SYNC_TOKEN` in each of the three child repositories.
+For immediate reverse synchronization, configure `PARENT_SYNC_TOKEN` as a repository Actions secret. The fine-grained token should be restricted to `KavehAhangar051/Home-Control` and grant **Actions: Read and write** permission so the child can dispatch `sync-modules.yml`.
 
-The fine-grained PAT used for this secret should be restricted to `KamyarAhangar8778/Home-Control` and have **Actions: Read and write** permission so the child workflow can dispatch `sync-modules.yml` in the parent repository. Do not commit the token to a file or include it in command output.
-
-The child workflow deliberately exits successfully with a warning if `PARENT_SYNC_TOKEN` is absent. In that case, the scheduled parent workflow should still find the child commit on its next run.
+The scheduled parent workflow does not use `PARENT_SYNC_TOKEN`; it uses `CHILD_REPOS_TOKEN` from the parent repository. Never commit token values or print them in logs.
 
 ## Commit messages and history
 
-- The workflow uses `git subtree add/pull/split` without `--squash`, so it does not squash away the original child commits.
-- Original commit messages, authors, and timestamps are retained when those commits are imported. Synchronization may add a clearly named merge commit such as `chore: reconcile Dashboard with KamyarAhangar8778/Home-Control-Dashboard`.
-- When a commit created in the parent is split into a child repository, its Git object SHA can differ because the subtree's path and parent graph are different. The commit message and author metadata are preserved where Git Subtree can map them; identical hashes across the parent and child should not be assumed for every mirrored commit.
-- The workflow never uses `git push --force`. If the same lines were changed differently in the parent and child, Git stops with a conflict rather than silently discarding either change. Resolve the conflict in the corresponding folder, commit and push the resolution, then rerun the workflow.
+- The workflow uses Git Subtree without `--squash`, preserving the original child commit history.
+- Original commit messages, authors, and timestamps are retained when imported. Synchronization may add a merge commit such as `chore(sync): reconcile Hardware from KavehAhangar051/Home-Control-Hardwar-Codes`.
+- A commit created in the parent and split into a child may have a different Git object SHA because the subtree path and parent graph differ. Do not assume identical hashes across repositories.
+- The workflow never force-pushes. If the same lines were changed differently in parent and child, synchronization stops with a conflict rather than discarding either side. Resolve the combined content and request synchronization again.
 
 ## Recommended working style
 
-You may develop in the parent repository or work directly in a child repository. To keep the history clean, use informative commit messages such as `feat: add module health status endpoint`, `fix: handle reconnect after socket timeout`, or `docs: clarify dashboard configuration`. Avoid making independent edits to the same file in both places at the same time; if both sides change the same lines, a manual conflict resolution may be required.
+Work in either the parent or the matching child repository, not both copies independently at the same time. Use informative Conventional Commit messages such as `feat: add module health status endpoint`, `fix: handle reconnect after socket timeout`, or `docs: clarify dashboard configuration`.
