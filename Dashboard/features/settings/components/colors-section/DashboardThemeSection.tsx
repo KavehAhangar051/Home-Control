@@ -1,23 +1,23 @@
 "use client";
 
-import { usePreferencesStore } from "@/features/iot";
-import {
-  DASHBOARD_THEME_OPTIONS,
-  PERSONA_PLACE_OPTIONS,
-  getPersonaRecommendation,
-  type DashboardThemeId,
-} from "@/components/motion/dashboard-themes";
-import { triggerHaptic } from "@/lib/haptics";
-import { Coffee02 } from "@/components/animate-ui/icons/hugeicons/coffee-02";
 import { CircuitBoard } from "@/components/animate-ui/icons/hugeicons/circuit-board";
+import { Coffee02 } from "@/components/animate-ui/icons/hugeicons/coffee-02";
 import { ComputerTerminal01 } from "@/components/animate-ui/icons/hugeicons/computer-terminal-01";
 import { Home03 } from "@/components/animate-ui/icons/hugeicons/home-03";
 import { Info } from "@/components/animate-ui/icons/hugeicons/info";
 import { Leaf } from "@/components/animate-ui/icons/hugeicons/leaf";
 import { Play } from "@/components/animate-ui/icons/hugeicons/play";
+import {
+  DASHBOARD_THEME_OPTIONS,
+  type DashboardThemeId,
+  getPersonaRecommendation,
+  PERSONA_PLACE_OPTIONS,
+} from "@/components/motion/dashboard-themes";
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { createHugeIcon } from "@/components/ui/hugeicon-factory";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
+import { usePreferencesStore } from "@/features/iot";
+import { triggerHaptic } from "@/lib/haptics";
 
 const PERSONA_ICONS: Record<string, HugeIconComponent> = {
   home: createHugeIcon(Home03, "House"),
@@ -221,7 +221,7 @@ export default function DashboardThemeSection() {
                 }`}
               >
                 <Icon className="size-5 shrink-0" aria-hidden="true" />
-                <span className="text-xs font-medium leading-4">{place.title}</span>
+                <span className="break-words text-xs font-medium leading-4">{place.title}</span>
               </button>
             );
           })}
@@ -253,8 +253,8 @@ export default function DashboardThemeSection() {
 
       {/* ۳. وضعیت موتور */}
       {personaPlace && recommendation && differsFromRecommendation && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5">
-          <p className="text-xs leading-5 text-text-secondary">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5">
+          <p className="min-w-0 flex-1 text-xs leading-5 text-text-secondary">
             تم انتخابی شما با پیشنهاد موتور بر اساس محل («{persona?.title}») مغایرت دارد.
           </p>
           <button

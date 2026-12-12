@@ -15,14 +15,14 @@ export default function StatusList({ rows }: { rows: readonly Reading[] }) {
       {rows.map(({ label, value, Icon, color }) => (
         <div
           key={label}
-          className="grid min-w-0 grid-cols-2 items-baseline gap-x-3 py-2.5 @max-[14rem]/settings-card:grid-cols-1"
+          className="grid min-w-0 grid-cols-1 items-baseline gap-x-3 gap-y-1 py-2.5 @min-[20rem]/settings-card:grid-cols-2"
         >
           <dt className="flex min-w-0 items-baseline gap-1.5 text-text-secondary">
             <PlatformIcon icon={Icon} className={`mt-0.5 size-3.5 self-start ${color ?? ""}`} />
             <span className="min-w-0">{label}</span>
           </dt>
           <dd
-            className={`min-w-0 wrap-anywhere text-end font-medium ${color ?? "text-text-primary"}`}
+            className={`min-w-0 wrap-anywhere text-start font-medium @min-[20rem]/settings-card:text-end ${color ?? "text-text-primary"}`}
           >
             <bdi>{value}</bdi>
           </dd>
