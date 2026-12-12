@@ -41,7 +41,7 @@ export function MqttQosSelector({ qos, setQos }: MqttQosSelectorProps) {
 
   return (
     <fieldset className="space-y-3 text-right">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <legend className="text-sm font-bold text-text-primary">کیفیت تحویل پیام (QoS)</legend>
         <span className="text-xs text-text-secondary">پیش‌فرض توصیه‌شده: QoS 1</span>
       </div>

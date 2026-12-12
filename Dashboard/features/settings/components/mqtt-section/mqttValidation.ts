@@ -56,7 +56,7 @@ export const MQTT_BROKER_PRESETS: readonly MqttBrokerPreset[] = [
   {
     id: "hivemq",
     label: "HiveMQ عمومی",
-    summary: "بروکر ابری جایگزین روی پورت ۸۸۸۴",
+    summary: "WebSocket امن روی پورت ۸۸۸۴؛ پورت TCP جداگانه است",
     brokerWsUrl: "wss://broker.hivemq.com:8884/mqtt",
     brokerHost: "broker.hivemq.com",
     brokerPort: 8883,
@@ -114,6 +114,7 @@ export function parseMqttPortInput(rawValue: string): number {
 export interface MqttConnectionWarnings {
   mixedContent: boolean;
   missingWsPath: boolean;
+  insecureTcpPort: boolean;
   tlsTcpPort: boolean;
 }
 
@@ -142,6 +143,7 @@ export function getMqttConnectionWarnings(fields: {
   return {
     mixedContent: fields.pageProtocol === "https:" && isInsecureWs,
     missingWsPath,
+    insecureTcpPort: fields.brokerPort === 1883,
     tlsTcpPort: fields.brokerPort === 8883,
   };
 }
