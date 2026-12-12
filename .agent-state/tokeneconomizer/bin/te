@@ -1,3 +1,0 @@
-#!/bin/sh
-# Written by the TokenEconomizer plugin at session start: its `te` command line.
-exec /app/applet/.agent-state/tokeneconomizer/plugin/scripts/te "$@"
