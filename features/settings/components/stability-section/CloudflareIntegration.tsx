@@ -2,12 +2,9 @@
 
 import { type FormEvent, useState, useSyncExternalStore } from "react";
 import { useToast } from "@/components/dissolve/toast";
-import { GrainToggleEffect } from "@/components/dissolve/toggle";
-import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
-import { CloudLightning, Save, Server } from "@/components/ui/hugeicons-groups/controls";
+import { CloudLightning, Save } from "@/components/ui/hugeicons-groups/controls";
 import { Globe } from "@/components/ui/hugeicons-groups/media";
-import { Toggle } from "@/components/ui/toggle";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -21,10 +18,8 @@ import {
   useIoTStore,
 } from "@/features/iot";
 import { triggerHaptic } from "@/lib/haptics";
-
-interface CloudflareIntegrationProps {
-  isDark?: boolean;
-}
+import { PlatformIcon } from "../PlatformSettingsUI";
+import SettingsSwitchRow from "../SettingsSwitchRow";
 
 const getServerWorkerUrlSnapshot = () => "";
 
@@ -38,9 +33,7 @@ function requestRemoteConfigSync(): Promise<boolean> {
   });
 }
 
-export default function CloudflareIntegration({
-  isDark: _isDark = true,
-}: CloudflareIntegrationProps) {
+export default function CloudflareIntegration() {
   const activeWorkerUrl = useSyncExternalStore(
     subscribeCloudflareWorkerUrl,
     getCloudflareWorkerUrl,
@@ -48,7 +41,6 @@ export default function CloudflareIntegration({
   );
 
   const [cfUrl, setCfUrl] = useState(() => activeWorkerUrl);
-  const reduceMotion = useDashboardReducedMotion();
   const toast = useToast();
   const manualSaveMode = useIoTStore((s) => s.manualSaveMode);
   const setManualSaveMode = useIoTStore((s) => s.setManualSaveMode);
@@ -158,147 +150,92 @@ export default function CloudflareIntegration({
     }
   };
 
-  const isCfConnected = activeWorkerUrl !== "";
-  const activeConfigEndpoint = isCfConnected ? buildCloudflareConfigUrl(activeWorkerUrl) : "";
+  const activeConfigEndpoint = activeWorkerUrl ? buildCloudflareConfigUrl(activeWorkerUrl) : "";
 
   return (
-    <div className="space-y-3.5 border-t border-border-color pt-4 text-right">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0 space-y-1">
-          <h3 className="heading-item">همگام‌سازی ابری</h3>
-          <p className="text-xs leading-relaxed text-text-secondary">
-            تنظیمات و چیدمان‌ها را با Cloudflare همگام کنید. پس از ذخیره، تنظیمات از مسیر{" "}
-            <code dir="ltr" className="font-mono text-xs text-text-primary">
-              /config
-            </code>{" "}
-            دریافت می‌شود.
-          </p>
-        </div>
-        <span
-          className={`inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium ${
-            isCfConnected
-              ? "border-success/40 bg-success-soft text-success"
-              : "border-border-color bg-bg-main text-text-secondary"
-          }`}
-        >
-          {isCfConnected ? (
-            <CloudLightning aria-hidden="true" className="size-3.5" />
-          ) : (
-            <Server aria-hidden="true" className="size-3.5" />
-          )}
-          {isCfConnected ? "نشانی ثبت شده" : "تنظیم نشده"}
-        </span>
-      </div>
-
-      <form onSubmit={handleSaveUrl} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <Label htmlFor="cloudflare-worker-url" className="text-xs font-medium text-text-primary">
-            نشانی Cloudflare Worker
-          </Label>
-          <div className="relative min-w-0">
-            <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center pr-3">
-              <Globe aria-hidden="true" className="size-4 text-text-secondary" />
-            </div>
+    <section
+      className="min-w-0 space-y-3 border-t border-border-color pt-fluid-sm"
+      aria-labelledby="cloud-sync-heading"
+    >
+      <h3 id="cloud-sync-heading" className="heading-item">
+        همگام‌سازی ابری
+      </h3>
+      <form onSubmit={handleSaveUrl} className="min-w-0 space-y-2">
+        <Label htmlFor="cloudflare-worker-url" className="text-sm leading-5">
+          نشانی <bdi dir="ltr">Cloudflare Worker</bdi>
+        </Label>
+        <div className="grid min-w-0 grid-cols-1 items-center gap-2 @xl/settings-card:grid-cols-[minmax(0,1fr)_auto]">
+          <div dir="ltr" className="relative min-w-0">
+            <span className="pointer-events-none absolute inset-y-0 start-3 z-10 flex items-center text-text-secondary">
+              <PlatformIcon icon={Globe} />
+            </span>
             <Input
               id="cloudflare-worker-url"
               type="url"
               dir="ltr"
+              inputMode="url"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-describedby="cloudflare-saved-endpoint"
               value={cfUrl}
               onChange={(e) => setCfUrl(e.target.value)}
               placeholder="https://my-worker.workers.dev"
-              className="h-11 w-full rounded-xl border-border-color bg-bg-main pr-10 pl-3 font-mono text-base text-text-primary placeholder:text-text-muted focus:border-accent3 sm:text-sm"
+              className="h-11 min-w-0 ps-10 pe-3 text-start font-mono text-base sm:text-sm"
             />
           </div>
+          <Button
+            type="submit"
+            variant="accent"
+            size="lg"
+            disabled={isSavingUrl || isRefreshingConfig}
+            aria-busy={isSavingUrl}
+            className="h-auto min-h-11 w-full @xl/settings-card:w-auto"
+          >
+            <PlatformIcon icon={Save} />
+            {isSavingUrl ? "در حال ذخیره و دریافت…" : "ذخیره و دریافت"}
+          </Button>
         </div>
-        <Button
-          type="submit"
-          variant="accent"
-          size="lg"
-          disabled={isSavingUrl || isRefreshingConfig}
-          aria-busy={isSavingUrl}
-          className="min-h-11 h-auto w-full whitespace-normal px-4 py-2 text-xs sm:w-auto"
+        <p
+          id="cloudflare-saved-endpoint"
+          role="status"
+          className="min-w-0 text-xs leading-5 text-text-secondary"
         >
-          <Save aria-hidden="true" className="size-4 shrink-0" />
-          {isSavingUrl ? "در حال ذخیره و دریافت…" : "ذخیره و دریافت"}
-        </Button>
+          {activeConfigEndpoint ? (
+            <>
+              مسیر ثبت‌شده:
+              <bdi dir="ltr" className="block wrap-anywhere text-start font-mono select-all">
+                {activeConfigEndpoint}
+              </bdi>
+            </>
+          ) : (
+            "نشانی تنظیم نشده است؛ داده‌ها در این دستگاه نگه‌داری می‌شوند."
+          )}
+        </p>
       </form>
-
-      <Toggle
-        variant="outline"
+      <SettingsSwitchRow
+        label="ذخیره دستی چیدمان"
         pressed={manualSaveMode}
         onPressedChange={handleManualSaveModeChange}
-        aria-label="ذخیره دستی چیدمان"
-        className={`switch-toggle flex h-auto min-h-[3.75rem] w-full items-center justify-between gap-3 whitespace-normal rounded-xl border p-3 text-right transition-[background-color,border-color] duration-150 sm:min-h-16 sm:p-4 ${
-          manualSaveMode
-            ? "border-accent3 bg-card-hover-bg"
-            : "border-border-color bg-bg-main/60 hover:bg-card-hover-bg"
-        }`}
-      >
-        <span className="min-w-0 flex-1 space-y-1 text-right">
-          <span
-            className={`block text-[13px] font-bold leading-snug transition-colors duration-150 sm:text-sm ${
-              manualSaveMode ? "text-accent3" : "text-text-primary"
-            }`}
-          >
-            ذخیره دستی چیدمان
-          </span>
-          <span className="block text-xs leading-relaxed text-text-secondary">
-            تغییرات چیدمان فقط با انتخاب «ذخیره تغییرات» به Cloudflare فرستاده می‌شوند.
-          </span>
-        </span>
-        <GrainToggleEffect
-          value={manualSaveMode}
-          size="sm"
-          onColor="var(--accent3)"
-          offColor="var(--bg-main)"
-          reducedMotion={reduceMotion}
-          className="shrink-0"
-        />
-      </Toggle>
-
-      <div className="space-y-2">
+        description="وقتی روشن است، چیدمان فقط با «ذخیره تغییرات» ارسال می‌شود."
+      />
+      <div className="space-y-1.5">
         <Button
           type="button"
           variant="outline"
           size="lg"
           onClick={handleRefreshConfig}
-          disabled={isRefreshingConfig || isSavingUrl || !isCfConnected}
+          disabled={isRefreshingConfig || isSavingUrl || !activeWorkerUrl}
           aria-busy={isRefreshingConfig}
-          className="min-h-11 h-auto w-full whitespace-normal px-4 py-2 text-xs"
+          aria-describedby="cloudflare-refresh-note"
+          className="h-auto min-h-11 w-full"
         >
-          <CloudLightning aria-hidden="true" className="size-4 shrink-0" />
-          {isRefreshingConfig ? "در حال دریافت و اعمال تنظیمات…" : "دریافت تنظیمات سرور"}
+          <PlatformIcon icon={CloudLightning} />
+          {isRefreshingConfig ? "در حال دریافت…" : "دریافت تنظیمات سرور"}
         </Button>
-        <p className="text-xs leading-relaxed text-text-secondary">
-          تنظیمات دریافت‌شده جایگزین نسخهٔ ذخیره‌شدهٔ فعلی می‌شود.
+        <p id="cloudflare-refresh-note" className="text-xs leading-5 text-text-secondary">
+          تنظیمات دریافتی جایگزین نسخهٔ ذخیره‌شدهٔ فعلی می‌شود.
         </p>
       </div>
-
-      <div
-        className={`flex min-w-0 items-start gap-2 rounded-xl border p-3 text-xs leading-relaxed ${
-          isCfConnected
-            ? "border-success/40 bg-success-soft text-success"
-            : "border-border-color bg-bg-main/60 text-text-secondary"
-        }`}
-      >
-        {isCfConnected ? (
-          <CloudLightning aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-        ) : (
-          <Server aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-        )}
-        <div className="min-w-0 space-y-1">
-          <p>
-            {isCfConnected
-              ? "تنظیمات و چیدمان‌ها از Worker همگام می‌شوند."
-              : "Worker تنظیم نشده است؛ داده‌ها در حافظهٔ محلی مرورگر نگه‌داری می‌شوند."}
-          </p>
-          {isCfConnected ? (
-            <code dir="ltr" className="block truncate font-mono text-[11px] opacity-90">
-              {activeConfigEndpoint}
-            </code>
-          ) : null}
-        </div>
-      </div>
-    </div>
+    </section>
   );
 }

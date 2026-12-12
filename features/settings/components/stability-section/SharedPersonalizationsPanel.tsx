@@ -1,26 +1,29 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState } from "react";
-import { ChevronDown, Download, RefreshCw, Share2, Trash2 } from "lucide-react";
+import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Download, Share } from "@/components/ui/hugeicons-groups/media";
+import { ChevronDown, RefreshCw, Trash2 } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import {
   createSharedPersonalization,
   deleteSharedPersonalization,
   fetchSharedPersonalization,
   listSharedPersonalizations,
-  useAuthStore,
   type SharedPersonalizationSummary,
+  useAuthStore,
 } from "@/features/auth";
 import {
   applySharedPersonalizationSnapshot,
   buildSharedPersonalizationSnapshot,
   useIoTStore,
 } from "@/features/iot";
+import { PlatformIcon } from "../PlatformSettingsUI";
 
 export default function SharedPersonalizationsPanel() {
   const titleInputId = useId();
+  const panelId = useId();
   const activeUserId = useAuthStore((state) => state.session?.user.id ?? null);
   const showToast = useIoTStore((state) => state.showToast);
   const [expanded, setExpanded] = useState(false);
@@ -137,33 +140,28 @@ export default function SharedPersonalizationsPanel() {
   const isBusy = isLoading || isPublishing || applyingId !== null || deletingId !== null;
 
   return (
-    <Card className="overflow-hidden border-border-color bg-card-bg">
-      <CardContent className="space-y-3 p-3 sm:p-4">
-        <Button
+    <section className="min-w-0 border-t border-border-color pt-fluid-sm">
+      <h3 className="heading-item">
+        <button
           type="button"
-          variant="outline"
-          size="lg"
-          className="min-h-11 w-full justify-between gap-3 px-3 text-right"
           aria-expanded={expanded}
+          aria-controls={panelId}
           onClick={() => setExpanded((current) => !current)}
+          className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-xl px-2 text-start hover:bg-card-hover-bg focus-visible:outline-2 focus-visible:outline-accent3"
         >
-          <span className="flex min-w-0 items-center gap-2">
-            <Share2 className="size-4 shrink-0 text-accent3" aria-hidden="true" />
-            <span className="truncate">تنظیمات محلی اشتراکی</span>
-          </span>
-          <ChevronDown
-            className={
-              "size-4 shrink-0 transition-transform motion-reduce:transition-none " +
-              (expanded ? "rotate-180" : "")
-            }
-            aria-hidden="true"
+          <PlatformIcon icon={Share} className="text-accent3" />
+          تنظیمات محلی اشتراکی
+          <PlatformIcon
+            icon={ChevronDown}
+            className={`ms-auto motion-safe:transition-transform ${expanded ? "rotate-180" : ""}`}
           />
-        </Button>
-
+        </button>
+      </h3>
+      <AutoHeight id={panelId}>
         {expanded && (
-          <div className="space-y-4 pt-1">
+          <div className="min-w-0 space-y-4 pt-3">
             <div className="space-y-1.5">
-              <h2 className="heading-item">انتشار تنظیمات فعلی</h2>
+              <h4 className="heading-subgroup">انتشار تنظیمات فعلی</h4>
               <p className="text-xs leading-6 text-text-secondary">
                 یک عنوان مشخص انتخاب کنید تا سایر کاربران این محیط بتوانند چیدمان و ظاهر شما را
                 دریافت کنند.
@@ -171,7 +169,7 @@ export default function SharedPersonalizationsPanel() {
               <label htmlFor={titleInputId} className="text-xs font-medium text-text-primary">
                 عنوان تنظیمات
               </label>
-              <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="grid min-w-0 grid-cols-1 gap-2 @xl/settings-card:grid-cols-[minmax(0,1fr)_auto]">
                 <Input
                   id={titleInputId}
                   value={title}
@@ -181,39 +179,39 @@ export default function SharedPersonalizationsPanel() {
                   autoComplete="off"
                   dir="auto"
                   disabled={isBusy || !activeUserId}
-                  className="min-h-11 sm:flex-1"
+                  className="min-h-11 w-full min-w-0 text-base sm:text-sm"
                 />
                 <Button
                   type="button"
                   size="lg"
                   onClick={handlePublish}
                   disabled={isBusy || !activeUserId || title.trim().length < 2}
-                  className="min-h-11 gap-2 sm:min-w-44"
+                  className="min-h-11 w-full"
                 >
-                  <Share2 className="size-4" aria-hidden="true" />
+                  <PlatformIcon icon={Share} />
                   {isPublishing ? "در حال انتشار…" : "انتشار در پایگاه داده"}
                 </Button>
               </div>
-              <p className="text-[11px] leading-5 text-text-muted">
+              <p className="text-xs leading-5 text-text-secondary">
                 فقط تم، رنگ‌ها، چیدمان گروه‌ها و قطعات و طرح‌های Trellis منتشر می‌شوند؛ پروفایل، گفتار و
                 اطلاعات سخت‌افزار به اشتراک گذاشته نمی‌شوند.
               </p>
             </div>
 
             <div className="space-y-2 border-t border-border-color pt-3">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="heading-item">تنظیمات منتشرشده</h2>
+              <div className="flex items-center justify-between gap-2 @max-[14rem]/settings-card:flex-wrap">
+                <h4 className="heading-subgroup">تنظیمات منتشرشده</h4>
                 <Button
                   type="button"
                   size="sm"
                   variant="ghost"
                   onClick={() => void refreshItems()}
                   disabled={isBusy}
-                  className="min-h-10 gap-2"
+                  className="min-h-11 gap-2"
                 >
-                  <RefreshCw
-                    className={"size-3.5 " + (isLoading ? "animate-spin" : "")}
-                    aria-hidden="true"
+                  <PlatformIcon
+                    icon={RefreshCw}
+                    className={isLoading ? "motion-safe:animate-spin" : undefined}
                   />
                   تازه‌سازی
                 </Button>
@@ -221,7 +219,7 @@ export default function SharedPersonalizationsPanel() {
 
               {loadError && (
                 <p
-                  className="rounded-xl border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs leading-5 text-destructive"
+                  className="wrap-anywhere border-s-2 border-destructive ps-2 text-xs leading-5 text-text-primary"
                   role="alert"
                 >
                   {loadError}
@@ -231,32 +229,36 @@ export default function SharedPersonalizationsPanel() {
               {isLoading ? (
                 <p className="py-4 text-center text-xs text-text-muted">در حال دریافت فهرست…</p>
               ) : items.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-border-color px-3 py-5 text-center text-xs text-text-muted">
-                  هنوز تنظیمات اشتراکی منتشر نشده است.
-                </p>
+                !loadError && (
+                  <p className="py-3 text-xs text-text-secondary">
+                    هنوز تنظیمات اشتراکی منتشر نشده است.
+                  </p>
+                )
               ) : (
-                <ul className="max-h-[26rem] space-y-2 overflow-y-auto">
+                <ul className="min-w-0 space-y-2 @xl/settings-card:max-h-[26rem] @xl/settings-card:overflow-y-auto">
                   {items.map((item) => (
                     <li
                       key={item.id}
-                      className="flex flex-col gap-3 rounded-xl border border-border-color bg-bg-main p-3 sm:flex-row sm:items-center sm:justify-between"
+                      className="grid min-w-0 gap-2 border-t border-border-color py-2 @xl/settings-card:grid-cols-[minmax(0,1fr)_auto] @xl/settings-card:items-center"
                     >
                       <div className="min-w-0 space-y-1">
-                        <h3 className="heading-subgroup break-words">{item.title}</h3>
-                        <p className="text-[11px] text-text-muted">
-                          منتشرکننده: {item.authorDisplayName}
+                        <p className="wrap-anywhere text-sm font-medium text-text-primary">
+                          <bdi>{item.title}</bdi>
+                        </p>
+                        <p className="wrap-anywhere text-xs text-text-muted">
+                          منتشرکننده: <bdi>{item.authorDisplayName}</bdi>
                           {item.isOwner ? " · متعلق به شما" : ""}
                         </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="grid min-w-0 gap-2 @xl/settings-card:grid-flow-col">
                         <Button
                           type="button"
                           size="sm"
                           onClick={() => void handleApply(item)}
                           disabled={isBusy}
-                          className="min-h-10 gap-2"
+                          className="min-h-11 gap-2"
                         >
-                          <Download className="size-3.5" aria-hidden="true" />
+                          <PlatformIcon icon={Download} />
                           {applyingId === item.id ? "در حال دریافت…" : "دریافت و اعمال"}
                         </Button>
 
@@ -269,7 +271,7 @@ export default function SharedPersonalizationsPanel() {
                                 variant="destructive"
                                 onClick={() => void handleDelete(item)}
                                 disabled={isBusy}
-                                className="min-h-10"
+                                className="min-h-11"
                               >
                                 {deletingId === item.id ? "در حال حذف…" : "تأیید حذف"}
                               </Button>
@@ -279,7 +281,7 @@ export default function SharedPersonalizationsPanel() {
                                 variant="ghost"
                                 onClick={() => setConfirmDeleteId(null)}
                                 disabled={isBusy}
-                                className="min-h-10"
+                                className="min-h-11"
                               >
                                 انصراف
                               </Button>
@@ -291,10 +293,10 @@ export default function SharedPersonalizationsPanel() {
                               variant="ghost"
                               onClick={() => setConfirmDeleteId(item.id)}
                               disabled={isBusy}
-                              className="min-h-10 gap-2 text-destructive hover:text-destructive"
+                              className="min-h-11 gap-2 text-destructive hover:text-destructive"
                               aria-label={"حذف تنظیمات " + item.title}
                             >
-                              <Trash2 className="size-3.5" aria-hidden="true" />
+                              <PlatformIcon icon={Trash2} />
                               حذف
                             </Button>
                           ))}
@@ -304,14 +306,14 @@ export default function SharedPersonalizationsPanel() {
                 </ul>
               )}
 
-              <p className="text-[11px] leading-5 text-text-muted">
+              <p className="text-xs leading-5 text-text-secondary">
                 دریافت یک نسخه از تنظیمات را روی حساب و مرورگر شما اعمال می‌کند. این کار تنظیمات فعلی
                 ظاهر و چیدمان شما را جایگزین می‌کند، اما به پیکربندی ESP32 یا اتوماسیون‌ها دست نمی‌زند.
               </p>
             </div>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </AutoHeight>
+    </section>
   );
 }

@@ -28,6 +28,7 @@ import { useIoTStore, usePreferencesStore } from "@/features/iot";
 import { lookupDarkPalette, lookupLightPalette } from "@/lib/gpuLut";
 import { triggerHaptic } from "@/lib/haptics";
 import FontSection from "../font-section/FontSection";
+import Accent4CycleToggle from "./Accent4CycleToggle";
 import DashboardThemeSection from "./DashboardThemeSection";
 import SliderStyleSection from "./SliderStyleSection";
 
@@ -521,47 +522,47 @@ export default function ColorsSection() {
             </ColorPicker>
           </div>
         </div>
-      </div>
 
-      {accent4CycleEnabled && (
-        <div
-          className={`relative flex items-center justify-between gap-3 py-3 px-3 rounded-lg border border-border-color bg-card-bg-solid ${
-            openPicker === "accent4Secondary" ? "z-30" : "z-0"
-          }`}
-        >
-          <div>
-            <span className="text-xs font-medium text-text-primary">رنگ دوم رنگ چهارم</span>
-            <p className="text-xs text-text-secondary mt-0.5">رنگ جایگزین در چرخه تغییر رنگ</p>
-          </div>
-          <div className="relative shrink-0">
-            <ColorPicker
-              alpha={true}
-              value={accent4Secondary}
-              onValueChange={setAccent4Secondary}
-              open={openPicker === "accent4Secondary"}
-              onOpenChange={(isOpen) => setOpenPicker(isOpen ? "accent4Secondary" : null)}
-            >
-              <ColorPickerTrigger />
-              <ColorPickerContent align="start">
-                <ColorPickerArea />
-                <div className="flex items-center gap-2">
-                  <ColorPickerEyeDropper />
-                  <div className="flex flex-1 flex-col gap-2">
-                    <ColorPickerHue />
-                    <ColorPickerAlpha />
+        <Accent4CycleToggle />
+        {accent4CycleEnabled && (
+          <div
+            className={`relative flex items-center justify-between gap-3 py-3 px-3 rounded-lg border border-border-color bg-card-bg-solid ${
+              openPicker === "accent4Secondary" ? "z-30" : "z-0"
+            }`}
+          >
+            <div>
+              <span className="text-xs font-medium text-text-primary">رنگ جایگزین در چرخه</span>
+            </div>
+            <div className="relative shrink-0">
+              <ColorPicker
+                alpha={true}
+                value={accent4Secondary}
+                onValueChange={setAccent4Secondary}
+                open={openPicker === "accent4Secondary"}
+                onOpenChange={(isOpen) => setOpenPicker(isOpen ? "accent4Secondary" : null)}
+              >
+                <ColorPickerTrigger aria-label="انتخاب رنگ جایگزین در چرخه" />
+                <ColorPickerContent align="start">
+                  <ColorPickerArea />
+                  <div className="flex items-center gap-2">
+                    <ColorPickerEyeDropper />
+                    <div className="flex flex-1 flex-col gap-2">
+                      <ColorPickerHue />
+                      <ColorPickerAlpha />
+                    </div>
                   </div>
-                </div>
-                <ColorPickerHexInput />
-                <ColorPickerPresets>
-                  {QUICK_SWATCHES.map((color) => (
-                    <ColorPickerPreset key={color} value={color} />
-                  ))}
-                </ColorPickerPresets>
-              </ColorPickerContent>
-            </ColorPicker>
+                  <ColorPickerHexInput aria-label="کد رنگ جایگزین در چرخه" />
+                  <ColorPickerPresets>
+                    {QUICK_SWATCHES.map((color) => (
+                      <ColorPickerPreset key={color} value={color} />
+                    ))}
+                  </ColorPickerPresets>
+                </ColorPickerContent>
+              </ColorPicker>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* ۳. رنگ‌های اصلی (تنظیم مقدار سیاهی و سفیدی) */}
       <div className="space-y-fluid-xs">

@@ -1,23 +1,15 @@
 "use client";
 
-import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { WifiOff } from "@/components/ui/hugeicons-groups/shell";
-import { Toggle } from "@/components/ui/toggle";
+import { useIoTStore } from "@/features/iot";
 import { soundManager } from "@/lib/audio";
 import { triggerHaptic } from "@/lib/haptics";
+import SettingsSwitchRow from "../SettingsSwitchRow";
 
-interface LowDataToggleProps {
-  lowDataMode: boolean;
-  setLowDataMode: (val: boolean) => void;
-  animationsEnabled: boolean;
-  isDark?: boolean;
-}
+export default function LowDataToggle() {
+  const lowDataMode = useIoTStore((s) => s.lowDataMode);
+  const setLowDataMode = useIoTStore((s) => s.setLowDataMode);
 
-export default function LowDataToggle({
-  lowDataMode,
-  setLowDataMode,
-  animationsEnabled,
-}: LowDataToggleProps) {
   const handleToggle = () => {
     const nextVal = !lowDataMode;
     setLowDataMode(nextVal);
@@ -28,44 +20,14 @@ export default function LowDataToggle({
   };
 
   return (
-    <Toggle
-      variant="outline"
+    <SettingsSwitchRow
+      label="حالت کم‌مصرف اینترنت"
+      icon={WifiOff}
       pressed={lowDataMode}
       onPressedChange={handleToggle}
-      aria-label={lowDataMode ? "حالت کم‌مصرف اینترنت · روشن" : "حالت کم‌مصرف اینترنت · خاموش"}
-      className={`switch-toggle flex h-auto min-h-[3.75rem] w-full items-center justify-between gap-3 whitespace-normal rounded-xl border p-3 text-right transition-[background-color,border-color] duration-150 sm:min-h-16 sm:p-4 ${
-        lowDataMode
-          ? "border-accent3 bg-card-hover-bg"
-          : "border-border-color bg-card-bg hover:bg-card-hover-bg"
-      }`}
-    >
-      <div className="min-w-0 flex-1 space-y-1 text-right">
-        <span
-          className={`flex w-full items-center justify-start gap-1.5 font-sans text-[13px] sm:text-sm font-bold leading-snug transition-colors duration-150 ${
-            lowDataMode ? "text-accent3" : "text-text-primary"
-          }`}
-        >
-          <WifiOff
-            strokeWidth={1.5}
-            aria-hidden="true"
-            className={`size-4 shrink-0 ${lowDataMode ? "text-accent3" : "text-text-secondary"}`}
-          />
-          حالت کم‌مصرف اینترنت
-        </span>
-        <span className="block font-sans text-[11px] sm:text-xs font-normal leading-relaxed text-text-secondary">
-          {lowDataMode
-            ? "روشن · همگام‌سازی فقط با درخواست دستی"
-            : "خاموش · همگام‌سازی خودکار پس‌زمینه با کلودفلر"}
-        </span>
-      </div>
-      <GrainToggleEffect
-        value={lowDataMode}
-        size="sm"
-        onColor="var(--accent3)"
-        offColor="var(--bg-main)"
-        reducedMotion={!animationsEnabled}
-        className="shrink-0"
-      />
-    </Toggle>
+      description={
+        lowDataMode ? "روشن · همگام‌سازی فقط با درخواست دستی" : "خاموش · همگام‌سازی خودکار با سرور"
+      }
+    />
   );
 }
