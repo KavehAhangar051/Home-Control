@@ -1,57 +1,41 @@
 "use client";
 
-import PwaInstallAction from "../ota-section/PwaInstallAction";
-import AndroidDeviceInfoCard from "./AndroidDeviceInfoCard";
-import AnimationsToggle from "./AnimationsToggle";
 import BackupRestoreSection from "./BackupRestoreSection";
 import CloudflareIntegration from "./CloudflareIntegration";
-import HapticsToggle from "./HapticsToggle";
 import LowDataToggle from "./LowDataToggle";
-import NotificationsToggle from "./NotificationsToggle";
-import PermissionsStatusCard from "./PermissionsStatusCard";
 import SharedPersonalizationsPanel from "./SharedPersonalizationsPanel";
-import WakeLockToggle from "./WakeLockToggle";
 
-export default function StabilitySection({
-  showInstallFallback = false,
-}: {
-  showInstallFallback?: boolean;
-}) {
+export default function StabilitySection() {
   return (
     <div
       dir="rtl"
-      className="min-w-0 space-y-fluid-lg wrap-anywhere text-start @max-[14rem]/settings-card:[&_button]:min-w-0 @max-[14rem]/settings-card:[&_button]:whitespace-normal"
+      className="min-w-0 space-y-fluid-lg wrap-anywhere text-start @max-[20rem]/settings-card:[&_button]:min-w-0 @max-[20rem]/settings-card:[&_button]:whitespace-normal"
     >
       <section aria-labelledby="stability-perf-heading" className="min-w-0 space-y-fluid-xs">
-        <h2 id="stability-perf-heading" className="heading-panel">
-          عملکرد و بازخورد
-        </h2>
-        <AnimationsToggle />
+        <div className="space-y-1">
+          <h2 id="stability-perf-heading" className="heading-panel">
+            بهینه‌سازی مصرف و پایداری
+          </h2>
+          <p className="text-xs leading-5 text-text-secondary">
+            مدیریت مصرف اینترنت و نحوهٔ همگام‌سازی خودکار داده‌ها با سرور.
+          </p>
+        </div>
         <LowDataToggle />
-        <HapticsToggle />
-        <NotificationsToggle />
-        <WakeLockToggle />
-      </section>
-
-      <section
-        aria-labelledby="stability-device-heading"
-        className="min-w-0 space-y-fluid-sm border-t border-border-color pt-fluid-md"
-      >
-        <h2 id="stability-device-heading" className="heading-panel">
-          دسترسی‌ها و دستگاه
-        </h2>
-        <PermissionsStatusCard />
-        <AndroidDeviceInfoCard />
-        {showInstallFallback && <PwaInstallAction />}
       </section>
 
       <section
         aria-labelledby="stability-sync-heading"
         className="min-w-0 space-y-fluid-sm border-t border-border-color pt-fluid-md"
       >
-        <h2 id="stability-sync-heading" className="heading-panel">
-          پشتیبان‌گیری و همگام‌سازی
-        </h2>
+        <div className="space-y-1">
+          <h2 id="stability-sync-heading" className="heading-panel">
+            پشتیبان‌گیری و همگام‌سازی
+          </h2>
+          <p className="text-xs leading-5 text-text-secondary">
+            ذخیره و بازیابی فایل پشتیبان، اتصال به همگام‌سازی ابری و اشتراک‌گذاری شخصی‌سازی‌های حساب
+            کاربری.
+          </p>
+        </div>
         <BackupRestoreSection />
         <CloudflareIntegration />
         <SharedPersonalizationsPanel />

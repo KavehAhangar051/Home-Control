@@ -765,13 +765,19 @@ const ActiveSettingsPanel = React.memo(function ActiveSettingsPanel({
     case "macros":
       return <MacrosSection />;
     case "stability":
-      return <StabilitySection showInstallFallback={showInstallFallback} />;
+      return <StabilitySection />;
     case "android":
       return <AndroidPlatformSection />;
     case "updates":
       return <OtaSection />;
     default:
-      return <LayoutSection headerTitle={headerTitle} setHeaderTitle={setHeaderTitle} />;
+      return (
+        <LayoutSection
+          headerTitle={headerTitle}
+          setHeaderTitle={setHeaderTitle}
+          showInstallFallback={showInstallFallback}
+        />
+      );
   }
 });
 

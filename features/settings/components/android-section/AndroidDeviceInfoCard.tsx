@@ -115,7 +115,7 @@ export default function AndroidDeviceInfoCard() {
 
   return (
     <div className="min-w-0 space-y-3 border-t border-border-color pt-fluid-sm">
-      <div className="flex items-center justify-between gap-2 @max-[14rem]/settings-card:flex-wrap">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="heading-item">مشخصات دستگاه</h3>
         <Button
           size="icon"
