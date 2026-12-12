@@ -14,8 +14,9 @@ on:
       - "Dashboard/package.json"
       - "Dashboard/VERSIONING.md"
   workflow_dispatch:
+  # Event-driven child/parent pushes are primary; keep one daily reconciliation as a safety net.
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "17 4 * * *"
 
 permissions:
   contents: write
