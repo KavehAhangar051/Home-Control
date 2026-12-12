@@ -147,15 +147,8 @@ const MqttSection = createRetryableLazy(() => import("@/features/settings/public
   loading: <FormPanelSkeleton />,
 });
 
-type InlineStabilitySectionProps = ComponentProps<
-  typeof import("@/features/settings/public/StabilitySection").InlineStabilitySection
->;
-
-const InlineStabilitySection = createRetryableLazy<InlineStabilitySectionProps>(
-  () =>
-    import("@/features/settings/public/StabilitySection").then((mod) => ({
-      default: mod.InlineStabilitySection,
-    })),
+const StabilitySection = createRetryableLazy(
+  () => import("@/features/settings/public/StabilitySection"),
   { loading: <FormPanelSkeleton /> },
 );
 
@@ -747,15 +740,14 @@ function WorkflowsCanvasSection() {
 const ActiveSettingsPanel = React.memo(function ActiveSettingsPanel({
   activeTab,
   isAndroidNative,
+  showInstallFallback,
 }: {
   activeTab: string;
   isAndroidNative: boolean;
+  showInstallFallback: boolean;
 }) {
-  const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
-  const setAnimationsEnabled = useIoTStore((state) => state.setAnimationsEnabled);
   const headerTitle = useIoTStore((state) => state.headerTitle);
   const setHeaderTitle = useIoTStore((state) => state.setHeaderTitle);
-  const isDark = useIoTStore((state) => state.isDark);
 
   switch (resolveSettingsTabId(activeTab, isAndroidNative)) {
     case "colors":
@@ -773,13 +765,7 @@ const ActiveSettingsPanel = React.memo(function ActiveSettingsPanel({
     case "macros":
       return <MacrosSection />;
     case "stability":
-      return (
-        <InlineStabilitySection
-          animationsEnabled={animationsEnabled}
-          setAnimationsEnabled={setAnimationsEnabled}
-          isDark={isDark}
-        />
-      );
+      return <StabilitySection showInstallFallback={showInstallFallback} />;
     case "android":
       return <AndroidPlatformSection />;
     case "updates":
@@ -805,12 +791,18 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
     [canEditHardware, canUseVoice, isAndroidNative],
   );
 
+  // Web members without the Updates tab still get the install action, never the updater.
+  const showInstallFallback =
+    !isAndroidNative && !visibleSettingsTabs.some((tab) => tab.id === "updates");
+
   const rawActiveTab = useIoTStore((state) => state.activeSettingsTab);
   const setActiveTab = useIoTStore((state) => state.setActiveSettingsTab);
   const resolvedTab = resolveSettingsTabId(rawActiveTab, isAndroidNative);
+
   const activeTab: SettingsTabId = visibleSettingsTabs.some((t) => t.id === resolvedTab)
     ? resolvedTab
     : (visibleSettingsTabs[0]?.id ?? "layout");
+
   const deferredActiveTab = useDeferredValue(activeTab);
 
   const { visitedTabs: visitedSettingsTabs, markVisited: markSettingsTabVisited } =
@@ -856,7 +848,11 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
                         slide={SUBSECTION_PANEL_SLIDE}
                         transition={SUBSECTION_PANEL_TRANSITION}
                       >
-                        <ActiveSettingsPanel activeTab={tab.id} isAndroidNative={isAndroidNative} />
+                        <ActiveSettingsPanel
+                          activeTab={tab.id}
+                          isAndroidNative={isAndroidNative}
+                          showInstallFallback={showInstallFallback}
+                        />
                       </Effect>
                     )}
                   </Activity>

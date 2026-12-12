@@ -1,1 +1,1 @@
-export { default, InlineStabilitySection } from "../components/StabilitySection";
+export { default } from "../components/stability-section/StabilitySection";

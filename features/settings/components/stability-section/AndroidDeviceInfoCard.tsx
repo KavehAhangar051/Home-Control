@@ -1,11 +1,16 @@
 "use client";
 
 import { Capacitor } from "@capacitor/core";
-import { Cpu, Gauge, MemoryStick, RefreshCw, Smartphone } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { TextShimmer } from "@/components/motion/text-shimmer";
+import { Button } from "@/components/ui/button";
+import { Activity, HardDrive, Smartphone } from "@/components/ui/hugeicons-groups/media";
+import { Cpu } from "@/components/ui/hugeicons-groups/navigation";
+import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { type AndroidDeviceInfo, getAndroidDeviceInfo } from "@/lib/capacitor/android-device-info";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
+import { PlatformIcon } from "../PlatformSettingsUI";
+import StatusList from "./StatusList";
 
 function formatMemory(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "نامشخص";
@@ -98,54 +103,41 @@ export default function AndroidDeviceInfoCard() {
         {
           label: "حافظه RAM",
           value: `${formatMemory(device.availableMemoryBytes)} در دسترس از ${formatMemory(device.totalMemoryBytes)}`,
-          Icon: MemoryStick,
+          Icon: HardDrive,
         },
         {
           label: "حالت جلوه‌های بصری",
           value: isLitePerformanceTier ? "کم‌مصرف" : "کامل",
-          Icon: Gauge,
+          Icon: Activity,
         },
       ]
     : [];
 
   return (
-    <div className="space-y-3 rounded-xl border border-border-color bg-card-bg p-3 text-right sm:p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="heading-item">مشخصات سخت‌افزار دستگاه</h3>
-        <button
+    <div className="min-w-0 space-y-3 border-t border-border-color pt-fluid-sm">
+      <div className="flex items-center justify-between gap-2 @max-[14rem]/settings-card:flex-wrap">
+        <h3 className="heading-item">مشخصات دستگاه</h3>
+        <Button
+          size="icon"
+          variant="outline"
           type="button"
           onClick={() => void refresh()}
           disabled={isLoading}
           aria-label="به‌روزرسانی مشخصات دستگاه"
-          className="inline-flex size-9 items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:text-text-primary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          className="size-11 shrink-0"
         >
-          <RefreshCw aria-hidden="true" className="size-3.5" />
-        </button>
+          <PlatformIcon icon={RefreshCw} />
+        </Button>
       </div>
       {isLoading ? (
-        <p className="text-[11px] sm:text-xs text-text-muted">
+        <p className="text-xs text-text-muted">
           <TextShimmer duration={1.8}>در حال دریافت مشخصات دستگاه…</TextShimmer>
         </p>
       ) : device ? (
         <>
-          <div className="divide-y divide-border-color/70 border-y border-border-color/70">
-            {rows.map(({ label, value, Icon }) => (
-              <div
-                key={label}
-                className="flex items-start justify-between gap-3 py-2 text-[11px] sm:text-xs"
-              >
-                <span className="flex shrink-0 items-center gap-2 text-text-secondary">
-                  <Icon aria-hidden="true" className="size-3.5" />
-                  {label}
-                </span>
-                <span className="min-w-0 text-left font-medium text-text-primary" dir="ltr">
-                  {value}
-                </span>
-              </div>
-            ))}
-          </div>
+          <StatusList rows={rows} />
           {device?.lowMemory || device?.lowRamDevice ? (
-            <p className="text-[11px] sm:text-xs leading-relaxed text-warning">
+            <p className="text-xs leading-relaxed text-warning">
               {device?.lowMemory
                 ? "اندروید در حال حاضر وضعیت کمبود حافظه را گزارش می‌کند."
                 : "این دستگاه در گروه دستگاه‌های کم‌حافظه اندروید قرار دارد."}
@@ -153,7 +145,7 @@ export default function AndroidDeviceInfoCard() {
           ) : null}
         </>
       ) : null}
-      <p className="text-[11px] leading-relaxed text-text-muted">
+      <p className="text-xs leading-relaxed text-text-muted">
         این اطلاعات فقط روی دستگاه خوانده می‌شود و برای تشخیص سازگاری و عیب‌یابی نمایش داده می‌شود.
       </p>
     </div>

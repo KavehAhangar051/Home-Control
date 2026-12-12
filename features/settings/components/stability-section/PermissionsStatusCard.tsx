@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { ShieldCheck } from "@/components/ui/hugeicons-groups/controls";
 import { HardDrive, Monitor, Volume2 } from "@/components/ui/hugeicons-groups/media";
-import { Bell, CheckCircle, Mic, RefreshCw } from "@/components/ui/hugeicons-groups/shell";
+import { Bell, Mic, RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore } from "@/features/iot";
 import { soundManager } from "@/lib/audio";
 import { triggerHaptic } from "@/lib/haptics";
@@ -18,6 +19,8 @@ import {
   probeAllDashboardPermissions,
   readDashboardConsent,
 } from "@/lib/permissions";
+import { PlatformIcon, primaryAction, secondaryAction } from "../PlatformSettingsUI";
+import StatusList from "./StatusList";
 
 const STATUS_ROWS: ReadonlyArray<{
   id: DashboardPermissionId;
@@ -31,16 +34,18 @@ const STATUS_ROWS: ReadonlyArray<{
   { id: "wakeLock", label: "روشن‌ماندن نمایشگر", Icon: Monitor },
 ];
 
-function getStatusText(status?: PermissionStateStatus, detail?: string) {
+function getStatusReading(status?: PermissionStateStatus, detail?: string) {
   switch (status) {
     case "granted":
-      return { label: detail ?? "مجاز", className: "text-success" };
+      return { value: detail ?? "مجاز", color: "text-success" };
     case "denied":
-      return { label: detail ?? "ردشده", className: "text-destructive" };
+      return { value: detail ?? "ردشده", color: "text-destructive" };
     case "unsupported":
-      return { label: detail ?? "پشتیبانی نمی‌شود", className: "text-text-muted" };
+      return { value: detail ?? "پشتیبانی نمی‌شود", color: "text-text-muted" };
+    case "prompt":
+      return { value: detail ?? "درخواست‌نشده", color: "text-text-secondary" };
     default:
-      return { label: detail ?? "درخواست‌نشده", className: "text-text-secondary" };
+      return { value: "در حال بررسی…", color: "text-text-muted" };
   }
 }
 
@@ -55,7 +60,7 @@ export default function PermissionsStatusCard() {
     Partial<Record<DashboardPermissionId, DashboardPermissionSnapshot>>
   >({});
 
-  const [hasCookie, setHasCookie] = useState(false);
+  const [hasCookie, setHasCookie] = useState<boolean | null>(null);
 
   const refresh = useCallback(async () => {
     const nextStatuses = await probeAllDashboardPermissions();
@@ -104,82 +109,59 @@ export default function PermissionsStatusCard() {
     showToast("تنظیمات راه‌اندازی اولیه بازنشانی شد.", "success");
   };
 
+  const rows = STATUS_ROWS.map(({ id, label, Icon }) => ({
+    label,
+    Icon,
+    ...getStatusReading(statuses[id]?.status, statuses[id]?.detail),
+  }));
+
   return (
-    <div className="w-full rounded-xl border border-border-color bg-card-bg p-3 text-right sm:p-4 space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="heading-item flex min-w-0 items-center gap-2">
-          {hasCookie ? (
-            <CheckCircle aria-hidden="true" className="size-4 shrink-0 text-accent3" />
-          ) : (
-            <ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-text-secondary" />
+    <section className="min-w-0 space-y-3" aria-labelledby="stability-permissions-heading">
+      <div className="flex min-w-0 items-center justify-between gap-3 @max-[14rem]/settings-card:flex-wrap">
+        <div className="min-w-0 space-y-1">
+          <h3 id="stability-permissions-heading" className="heading-item">
+            وضعیت دسترسی‌ها
+          </h3>
+          {hasCookie !== null && (
+            <p className="text-xs leading-5 text-text-secondary">
+              {hasCookie ? "راه‌اندازی اولیه تکمیل شده است." : "راه‌اندازی اولیه تکمیل نشده است."}
+            </p>
           )}
-          <span className="min-w-0">
-            {hasCookie ? "راه‌اندازی اولیه تکمیل شده است" : "راه‌اندازی اولیه تکمیل نشده است"}
-          </span>
-        </h3>
-
-        <button
+        </div>
+        <Button
           type="button"
+          size="icon"
+          variant="outline"
           onClick={() => void refresh()}
-          aria-label="به‌روزرسانی وضعیت دسترسی‌ها"
-          className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          aria-label="تازه‌سازی وضعیت دسترسی‌ها"
+          className="size-11 shrink-0"
         >
-          <RefreshCw aria-hidden="true" className="size-3.5" />
+          <PlatformIcon icon={RefreshCw} />
+        </Button>
+      </div>
+      <StatusList rows={rows} />
+      <div className="grid min-w-0 gap-2 @xl/settings-card:grid-flow-col @xl/settings-card:auto-cols-fr">
+        <button type="button" onClick={handleOpenWizard} className={primaryAction}>
+          <PlatformIcon icon={ShieldCheck} />
+          بازبینی دسترسی‌ها
         </button>
-      </div>
-
-      <div className="divide-y divide-border-color/70 border-y border-border-color/70">
-        {STATUS_ROWS.map(({ id, label, Icon }) => {
-          const meta = getStatusText(statuses[id]?.status, statuses[id]?.detail);
-
-          return (
-            <div
-              key={id}
-              className="flex items-start justify-between gap-3 py-2 text-[11px] sm:text-xs"
-            >
-              <span className="flex shrink-0 items-center gap-2 text-text-secondary">
-                <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-                <span>{label}</span>
-              </span>
-              <span className={`min-w-0 break-words text-left font-medium ${meta.className}`}>
-                {meta.label}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 pt-0.5">
         {statuses.microphone?.status === "denied" && (
           <button
             type="button"
             onClick={() => void handleOpenDeviceSettings()}
-            className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border-color bg-bg-main px-3 py-2 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary"
+            className={secondaryAction}
           >
-            <Mic aria-hidden="true" className="size-3.5 shrink-0" />
-            <span>تنظیمات مجوز دستگاه</span>
+            <PlatformIcon icon={Mic} />
+            تنظیمات مجوز دستگاه
           </button>
         )}
-        <button
-          type="button"
-          onClick={handleOpenWizard}
-          className="inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-accent3 px-3 py-2 text-xs font-bold text-accent3-foreground transition-opacity hover:opacity-90"
-        >
-          <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0" />
-          <span>بازبینی و درخواست دسترسی‌ها</span>
-        </button>
-
         {hasCookie && (
-          <button
-            type="button"
-            onClick={handleResetConsent}
-            className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border-color bg-bg-main px-3 py-2 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary"
-          >
-            <RefreshCw aria-hidden="true" className="size-3.5 shrink-0" />
-            <span>بازنشانی راه‌اندازی</span>
+          <button type="button" onClick={handleResetConsent} className={secondaryAction}>
+            <PlatformIcon icon={RefreshCw} />
+            بازنشانی راه‌اندازی
           </button>
         )}
       </div>
-    </div>
+    </section>
   );
 }

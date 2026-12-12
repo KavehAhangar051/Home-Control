@@ -1,3 +1,8 @@
+## Dashboard 1.47.9 — Mobile stability settings
+
+- Stability now groups performance, permissions and backup/sync without a second mobile frame. Permission and backup actions stack on phones, and the Worker form distinguishes the saved endpoint from the editable address.
+- The fourth-accent cycle lives with its colors in Appearance. Browser installation lives beside web updates; members without that tab retain the install action or iOS hint without the extra status card. Permission, backup, sync and native behavior are unchanged.
+
 ## Dashboard 1.47.8 — Responsive MQTT settings and connection guidance
 
 - Makes the broker presets, status retry, topic copy, and settings actions work cleanly with narrow mobile widths and 44px touch targets; adds a show/hide toggle for Credential passwords.
