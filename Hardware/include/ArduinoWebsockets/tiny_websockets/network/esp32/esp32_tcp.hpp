@@ -36,9 +36,11 @@ public:
   }
 
   TcpClient* accept() override {
-    while (available()) {
+    if (available()) {
       auto client = server.accept();
       if (client) {
+        client.setNoDelay(true);
+        client.setTimeout(150);
         return new Esp32TcpClient{client};
       }
     }

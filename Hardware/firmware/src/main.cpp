@@ -88,6 +88,7 @@ static void startLocalWebSocketServer() {
 // ============================================================================
 
 void setup() {
+  Serial.setTxBufferSize(1024);
   Serial.begin(ACHAEMENID_SERIAL_BAUD);
   delay(ACHAEMENID_BOOT_DELAY_MS);
 
@@ -101,10 +102,6 @@ void setup() {
   setupEventBus();
   setupNetworkAndTime();
   setupTimer();
-  if (appTimer != nullptr) {
-    appTimer->startHardwareTimer(ACHAEMENID_HW_TIMER_RESOLUTION_US);
-    INFO("[System] Hardware timer started at 1ms resolution.");
-  }
   setupMqtt();
   setupWebSocket();
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
@@ -192,13 +189,19 @@ LOOP_IRAM_ATTR void loop() {
   }
 #endif
 
-  // 0. Dual-core MQTT RX drain (~2-cycle atomic head!=tail check in IRAM)
+  // 0. Dual-core MQTT RX drain (~2-cycle atomic head!=tail check in IRAM) + Core 1 self-healing poll
   if (UNLIKELY(mqttClient.hasPendingCommands())) {
     mqttClient.processQueue();
   }
+  mqttClient.loop();
 
   // 1. Executor poll (Xtensa NSA bitmask, ~2 cycles idle, 100% IRAM)
   executor.poll();
+
+  // 1b. Software timers on Core 1 (~3-cycle CCOUNT 1ms fast-gate; zero cross-core race with RuleEngine/PinManager)
+  if (appTimer != nullptr && UNLIKELY(uniuno::isTimerTickDue())) {
+    appTimer->tick();
+  }
 
   // ② BootManager WiFi health / Captive Portal — inline ~4-cycle IRAM fast-gate
   if (UNLIKELY(bootManager->isPollDue())) {

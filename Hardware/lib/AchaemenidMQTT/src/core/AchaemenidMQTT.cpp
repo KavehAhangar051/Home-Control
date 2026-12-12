@@ -3,6 +3,7 @@
 #include <Utilities/SystemDiagnostics.h>
 #include <Utilities/logging.h>
 #include <Optimization/CompilerTraits.h>
+#include <Timer/Optimization/TimerAsm.h>
 #include <WiFi.h>
 #ifndef UNIUNO_NATIVE_TEST
 #include "MqttRootCA.h"
@@ -23,7 +24,7 @@ AchaemenidMQTT::AchaemenidMQTT()
 #ifdef UNIUNO_NATIVE_TEST
     : _connManager(this)
 #else
-    : _mqttClient(1, 0), _connManager(this)
+    : _mqttClient(2, 0), _connManager(this)
 #endif
 {
   String mac = WiFi.macAddress();
@@ -89,10 +90,10 @@ void AchaemenidMQTT::begin(const char* server, uint16_t port, const char* baseTo
                   static_cast<unsigned int>(nextConfig.qos));
     _connManager.cancelReconnect();
     _connManager.resetRetries();
-    _subscribed = false;
+    _subscribed.store(false, std::memory_order_release);
 
     if (_mqttClient.connected()) {
-      _reconnectAfterDisconnect = true;
+      _reconnectAfterDisconnect.store(true, std::memory_order_release);
       const bool offlinePublished = publish(_config.willTopic.c_str(), "offline", true);
       if (!offlinePublished) {
         Serial.println("[MQTT] Retained offline status could not be queued; forcing disconnect to trigger LWT.");
@@ -119,7 +120,7 @@ void AchaemenidMQTT::begin(const char* server, uint16_t port, const char* baseTo
   _mqttClient.setWill(_config.willTopic.c_str(), _config.qos, true, reinterpret_cast<const uint8_t*>("offline"),
                       sizeof("offline") - 1);
 #endif
-  _mqttClient.setKeepAlive(15);
+  _mqttClient.setKeepAlive(30);
 }
 
 void AchaemenidMQTT::begin(const String& server, uint16_t port, const String& baseTopic, uint8_t qos,
@@ -128,9 +129,12 @@ void AchaemenidMQTT::begin(const String& server, uint16_t port, const String& ba
 }
 
 void AchaemenidMQTT::connect() {
-  if (WiFi.status() != WL_CONNECTED || _mqttClient.connected() || _reconnectAfterDisconnect) return;
+  if (WiFi.status() != WL_CONNECTED || _mqttClient.connected() ||
+      _reconnectAfterDisconnect.load(std::memory_order_acquire)) {
+    return;
+  }
   if (!_config.isValid()) return;
-  if (_connecting) return;
+  if (_connecting.load(std::memory_order_acquire)) return;
 
 #ifndef UNIUNO_NATIVE_TEST
   if (_externalTlsBusy != nullptr && _externalTlsBusy()) {
@@ -170,27 +174,70 @@ void AchaemenidMQTT::connect() {
                 static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
                 static_cast<unsigned long>(ESP.getFreeHeap()));
 #endif
-  _connecting = true;
+  _connectStartMs.store(static_cast<uint32_t>(millis()), std::memory_order_relaxed);
+  _connecting.store(true, std::memory_order_release);
 #ifdef UNIUNO_NATIVE_TEST
   // AsyncMqttClient::connect() returns void; completion is reported by callbacks.
   _mqttClient.connect();
 #else
   if (!_mqttClient.connect()) {
-    _connecting = false;
+    _connecting.store(false, std::memory_order_release);
+    _connManager.scheduleRetryDelay(2.0F);
   }
 #endif
 }
 
 void AchaemenidMQTT::disconnect(bool force) {
   _connManager.cancelReconnect();
-  _reconnectAfterDisconnect = false;
-  _subscribed = false;
+  _reconnectAfterDisconnect.store(false, std::memory_order_release);
+  _subscribed.store(false, std::memory_order_release);
+  _connecting.store(false, std::memory_order_release);
   if (_mqttClient.connected()) {
     if (!force && !publish(_config.willTopic.c_str(), "offline", true)) {
       Serial.println("[MQTT] Retained offline status could not be queued; forcing disconnect to trigger LWT.");
       force = true;
     }
     _mqttClient.disconnect(force);
+  }
+#ifndef UNIUNO_NATIVE_TEST
+  else if (force && !_mqttClient.disconnected()) {
+    _mqttClient.disconnect(true);
+  }
+#endif
+}
+
+HOT_PATH void AchaemenidMQTT::loop() {
+  if (LIKELY(!uniuno::asm_opt::is_cycle_interval_elapsed(_lastLoopGateCycle, uniuno::asm_opt::ms_to_cycles(50)))) {
+    return;
+  }
+
+  if (LIKELY(_mqttClient.connected())) {
+    return;
+  }
+
+  const uint32_t nowMs = static_cast<uint32_t>(millis());
+
+  // Guard against a stalled handshake leaving _connecting stuck true forever.
+  if (_connecting.load(std::memory_order_acquire)) {
+    const uint32_t elapsedMs = nowMs - _connectStartMs.load(std::memory_order_relaxed);
+#ifdef UNIUNO_NATIVE_TEST
+    const bool isDisconnected = !_mqttClient.connected();
+#else
+    const bool isDisconnected = _mqttClient.disconnected();
+#endif
+    if (elapsedMs >= 20000U && isDisconnected) {
+      Serial.println("[MQTT] Connect attempt timed out while disconnected; clearing connecting flag.");
+      _connecting.store(false, std::memory_order_release);
+    }
+  }
+
+  _connManager.poll(nowMs);
+
+  // Self-Healing Guard: if configured and Wi-Fi is up, never remain idle-disconnected with no retry scheduled.
+  if (_configured && WiFi.status() == WL_CONNECTED && !_mqttClient.connected() &&
+      !_connecting.load(std::memory_order_acquire) && !_reconnectAfterDisconnect.load(std::memory_order_acquire) &&
+      !_connManager.isRetryScheduled()) {
+    _connManager.scheduleRetryDelay(1.0F);
   }
 }
 
@@ -202,9 +249,10 @@ void AchaemenidMQTT::subscribe(const char* topic) {
   if (topic == nullptr) return;
   const bool topicChanged = (_config.commandTopic != topic);
   _config.commandTopic = topic;
-  if (_mqttClient.connected() && !_reconnectAfterDisconnect && (topicChanged || !_subscribed)) {
+  if (_mqttClient.connected() && !_reconnectAfterDisconnect.load(std::memory_order_acquire) &&
+      (topicChanged || !_subscribed.load(std::memory_order_acquire))) {
     _mqttClient.subscribe(_config.commandTopic.c_str(), _config.qos);
-    _subscribed = true;
+    _subscribed.store(true, std::memory_order_release);
     Serial.printf("[MQTT] Subscribed to topic: %s\n", _config.commandTopic.c_str());
   }
 }
@@ -266,7 +314,7 @@ HOT_PATH void AchaemenidMQTT::processQueue() {
 }
 
 void AchaemenidMQTT::_onMqttConnect(bool sessionPresent) {
-  _connecting = false;
+  _connecting.store(false, std::memory_order_release);
 #ifndef UNIUNO_NATIVE_TEST
   _tlsFirstAttemptMs = 0;
 #endif
@@ -279,7 +327,7 @@ void AchaemenidMQTT::_onMqttConnect(bool sessionPresent) {
                 static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
                 static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)));
 #endif
-  _reconnectAfterDisconnect = false;
+  _reconnectAfterDisconnect.store(false, std::memory_order_release);
   _connManager.onConnect();
 
   IPAddress ip = WiFi.localIP();
@@ -297,16 +345,15 @@ void AchaemenidMQTT::_onMqttConnect(bool sessionPresent) {
 
   if (!_config.commandTopic.empty()) {
     _mqttClient.subscribe(_config.commandTopic.c_str(), _config.qos);
-    _subscribed = true;
+    _subscribed.store(true, std::memory_order_release);
     Serial.printf("[MQTT] Subscribed to topic: %s\n", _config.commandTopic.c_str());
   }
 }
 
 void AchaemenidMQTT::_onMqttDisconnect() {
-  _connecting = false;
-  _subscribed = false;
-  if (_reconnectAfterDisconnect) {
-    _reconnectAfterDisconnect = false;
+  _connecting.store(false, std::memory_order_release);
+  _subscribed.store(false, std::memory_order_release);
+  if (_reconnectAfterDisconnect.exchange(false, std::memory_order_acq_rel)) {
     Serial.println("[MQTT] Disconnected for reconfiguration; connecting with new settings...");
     _connManager.scheduleImmediateReconnect(0.15F);
     return;
