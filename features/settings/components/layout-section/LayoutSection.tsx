@@ -29,25 +29,21 @@ export default function LayoutSection({ headerTitle, setHeaderTitle }: LayoutSec
       <div className="space-y-fluid-xs">
         <h2 className="heading-panel">چیدمان فضای کار</h2>
 
-        <div className="flex flex-col gap-fluid-sm rounded-lg border border-border-color bg-card-bg-solid p-fluid-sm">
-          <div className="min-w-0">
-            <span className="text-sm font-semibold text-text-primary">حالت نمایش فضای کار</span>
-            <p className="mt-0.5 text-xs leading-5 text-text-primary/85">
-              برای کنترل سریع روزمره از نمای شبکه‌ای استفاده کنید یا یکی از نماهای پیشرفته را انتخاب
-              نمایید.
+        <div className="min-w-0 space-y-fluid-sm">
+          <div className="min-w-0 space-y-1">
+            <h3 className="heading-group whitespace-nowrap">حالت نمایش فضای کار</h3>
+            <p className="text-xs leading-5 text-text-secondary">
+              نمای مناسب برای کار با گروه‌ها و قطعات را انتخاب کنید.
             </p>
           </div>
-
-          <div className="min-w-0 max-w-full">
-            <WorkspaceViewModeSelector />
-          </div>
+          <WorkspaceViewModeSelector />
         </div>
 
         {workspaceDisplayMode === "grid" && (
-          <div className="flex flex-col gap-fluid-xs rounded-lg border border-border-color bg-card-bg-solid p-fluid-sm @xl/settings-card:flex-row @xl/settings-card:items-center @xl/settings-card:justify-between">
+          <div className="flex min-w-0 flex-col items-stretch gap-fluid-xs rounded-lg border border-border-color bg-card-bg-solid p-fluid-sm @xl/settings-card:flex-row @xl/settings-card:items-center @xl/settings-card:justify-between">
             <span className="text-xs font-medium text-text-primary">تعداد ستون گروه‌ها</span>
 
-            <div className="min-w-0 max-w-full shrink-0">
+            <div className="w-full min-w-0 @xl/settings-card:w-auto">
               <GroupColsSelector />
             </div>
           </div>
@@ -58,31 +54,31 @@ export default function LayoutSection({ headerTitle, setHeaderTitle }: LayoutSec
           pressed={showSegmentSettingsMenus}
           onPressedChange={handleSegmentMenusChange}
           aria-label="نمایش منوهای تنظیمات سگمنت"
-          className={`switch-toggle h-auto min-h-16 flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-right transition-[background-color,border-color] duration-150 ${
+          className={`switch-toggle flex h-auto min-h-16 w-full flex-col items-stretch gap-2 rounded-xl border p-3 text-right transition-[background-color,border-color] duration-150 ${
             showSegmentSettingsMenus
               ? "border-accent3 bg-card-hover-bg"
               : "border-border-color bg-card-bg hover:bg-card-hover-bg"
           }`}
         >
-          <span className="min-w-0 flex-1 space-y-1 text-right">
+          <span className="flex min-w-0 w-full items-center justify-between gap-3">
             <span
-              className={`block font-sans text-xs font-medium leading-5 transition-colors duration-150 ${
+              className={`whitespace-nowrap font-sans text-sm font-semibold leading-5 transition-colors duration-150 ${
                 showSegmentSettingsMenus ? "text-accent3" : "text-text-primary"
               }`}
             >
               نمایش منوهای تنظیمات سگمنت
             </span>
-            <span className="block font-sans text-xs leading-relaxed text-text-secondary">
-              دکمه‌های تنظیمات را روی کارت‌های سگمنت نمایش می‌دهد
-            </span>
+            <GrainToggleEffect
+              value={showSegmentSettingsMenus}
+              size="sm"
+              onColor="var(--accent3)"
+              offColor="var(--bg-main)"
+              className="shrink-0"
+            />
           </span>
-          <GrainToggleEffect
-            value={showSegmentSettingsMenus}
-            size="sm"
-            onColor="var(--accent3)"
-            offColor="var(--bg-main)"
-            className="shrink-0"
-          />
+          <span className="block w-full font-sans text-xs leading-relaxed text-text-secondary">
+            دکمه‌های تنظیمات را روی کارت‌های سگمنت نمایش می‌دهد
+          </span>
         </Toggle>
       </div>
 
