@@ -132,10 +132,7 @@ function getMaximumSrgbChroma(lightness: number, hue: number): number {
 
 function linearChannelToHex(channel: number): string {
   const clamped = Math.min(1, Math.max(0, channel));
-  const encoded =
-    clamped <= 0.0031308
-      ? clamped * 12.92
-      : 1.055 * clamped ** (1 / 2.4) - 0.055;
+  const encoded = clamped <= 0.0031308 ? clamped * 12.92 : 1.055 * clamped ** (1 / 2.4) - 0.055;
 
   return byteToHex(encoded * 255);
 }
@@ -327,46 +324,6 @@ function computeAccentHoverHex(
   return `#${byteToHex(r * 0.84)}${byteToHex(g * 0.84)}${byteToHex(b * 0.84)}`;
 }
 
-function getSharedContrastingForeground(
-  primaryHex: string,
-  secondaryHex: string,
-  fallback: string,
-): string {
-  const primaryForeground = getContrastingForeground(primaryHex, fallback);
-  const secondaryForeground = getContrastingForeground(secondaryHex, fallback);
-
-  if (primaryForeground === secondaryForeground) return primaryForeground;
-
-  const primaryMatch = HEX_6_OR_8_REGEX.exec(primaryHex.trim());
-  const secondaryMatch = HEX_6_OR_8_REGEX.exec(secondaryHex.trim());
-
-  if (!primaryMatch || !secondaryMatch) return fallback;
-
-  const primaryLuminance = lookupRelativeLuminance(
-    parseTwoHexDigits(primaryMatch[1], 0),
-    parseTwoHexDigits(primaryMatch[1], 2),
-    parseTwoHexDigits(primaryMatch[1], 4),
-  );
-
-  const secondaryLuminance = lookupRelativeLuminance(
-    parseTwoHexDigits(secondaryMatch[1], 0),
-    parseTwoHexDigits(secondaryMatch[1], 2),
-    parseTwoHexDigits(secondaryMatch[1], 4),
-  );
-
-  const whiteContrast = Math.min(
-    1.05 / (primaryLuminance + 0.05),
-    1.05 / (secondaryLuminance + 0.05),
-  );
-
-  const darkContrast = Math.min(
-    (primaryLuminance + 0.05) / 0.05,
-    (secondaryLuminance + 0.05) / 0.05,
-  );
-
-  return darkContrast >= whiteContrast ? "#0f0f10" : "#ffffff";
-}
-
 /**
  * Computes all `:root` CSS custom properties for the active theme palette, accents, and font.
  * Returned as a flat key/value map so `DashboardStyles` can diff and apply only changed
@@ -410,8 +367,7 @@ export function computeThemeCssVariables({
 
   const backgroundUnderlay = isDark ? "#141415" : "#ffffff";
   const opaquePaletteBackground = compositeHexOver(palette.bg, backgroundUnderlay);
-  const paletteIsDark =
-    getContrastingForeground(opaquePaletteBackground, "#ffffff") === "#ffffff";
+  const paletteIsDark = getContrastingForeground(opaquePaletteBackground, "#ffffff") === "#ffffff";
 
   const baseAccent3 = themePreset === "custom" ? accent3 : preset.accent3;
   const baseAccent4 = themePreset === "custom" ? accent4 : preset.accent4;
@@ -446,11 +402,9 @@ export function computeThemeCssVariables({
     resolvedAccent3Foreground,
   );
 
-  const resolvedAccent4Foreground = getSharedContrastingForeground(
-    opaqueAccent4,
-    opaqueAccent4Secondary,
-    "#ffffff",
-  );
+  // Each accent4 surface gets its own WCAG-AA foreground. A single shared
+  // foreground can fail on one of the two colors used by the accent cycle.
+  const resolvedAccent4Foreground = getContrastingForeground(opaqueAccent4, "#ffffff");
 
   const resolvedAccent4SecondaryForeground = getContrastingForeground(
     opaqueAccent4Secondary,

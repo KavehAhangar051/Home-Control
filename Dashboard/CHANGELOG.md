@@ -1,3 +1,13 @@
+## Dashboard 1.44.0 — Mobile module toolbar and softer subsection transitions
+
+- Reflows the Modules workspace toolbar on phones: the five subsection tabs keep the full row and the auxiliary-board action moves to its own row directly below them, while the action stays beside the tabs on desktop. The mobile action remains icon-only with a 44px target and an accessible label.
+- Unifies the parts subsection tab accessible name to «زیربخش‌های قطعات» and aligns the caret color of inputs, textareas and editable regions with the primary accent (`--accent3`).
+- Adds the standard `AutoHeight` + `Effect` soft transition to Modules and Automations subsection panels; the full-page workflow canvas remains an uninterrupted studio surface. All panel motion honors `animationsEnabled`.
+- Gives each accent4 surface its own WCAG-AA foreground token instead of one shared foreground, so light and dark themes and accent cycling keep readable text.
+- Merges the duplicated `prefers-contrast: more` border overrides into one block.
+- Keeps touch targets at 44px and avoids page-level horizontal overflow at 320px; any tab overflow stays inside the tab strip.
+- Dashboard-only change; Native remains unchanged.
+
 ## Dashboard 1.43.2 — Restore authenticated sessions after refresh
 
 - Restores an unexpired login after a page refresh without asking for the Worker URL, username, or password again. The saved Worker address is hydrated before authentication status is checked, and the login UI waits while session restoration is in progress.

@@ -33,7 +33,7 @@ All dashboard dropdown selectors use the shared BeUI Morph Select surface in `co
 
 ## Module management and add-segment flow
 
-- Keep the add/list subsection tabs and auxiliary-board action in one responsive toolbar. On narrow screens the auxiliary-board action becomes icon-only while retaining its accessible label.
+- Keep the add/list subsection tabs and auxiliary-board action in one responsive toolbar. On narrow screens the auxiliary-board action becomes icon-only, keeps its accessible label, and moves to its own row directly below the tabs; on desktop it stays beside the tabs.
 - Use compact, content-led selection rows for segment types. Selected state remains explicit through the accent surface and checkmark without reserving unnecessary blank height.
 
 ## Android download experience

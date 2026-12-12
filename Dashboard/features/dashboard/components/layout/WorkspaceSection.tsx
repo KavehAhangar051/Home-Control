@@ -52,8 +52,8 @@ import {
 } from "./WorkspaceSectionSkeletons";
 
 const PLACEHOLDER_BANNER_SLIDE = { direction: "down", offset: 6 } as const;
-const SETTINGS_PANEL_SLIDE = { direction: "up", offset: 10 } as const;
-const SETTINGS_PANEL_TRANSITION = { duration: 0.2, ease: [0.22, 1, 0.36, 1] } as const;
+const SUBSECTION_PANEL_SLIDE = { direction: "up", offset: 10 } as const;
+const SUBSECTION_PANEL_TRANSITION = { duration: 0.2, ease: [0.22, 1, 0.36, 1] } as const;
 
 const MODULES_TAB_MAP = new Map(MODULES_TABS.map((tab) => [tab.id, tab]));
 const LIGHTING_TAB_MAP = new Map(LIGHTING_TABS.map((tab) => [tab.id, tab]));
@@ -498,13 +498,13 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
 
   return (
     <div className="min-w-0">
-      <div className="mb-fluid-md flex min-w-0 items-center gap-fluid-xs">
+      <div className="mb-fluid-md flex min-w-0 flex-col gap-fluid-xs sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
           <SubsectionTabs
             items={visibleModulesTabs}
             activeId={effectiveModulesTab}
             onSelect={handleModulesTabSelect}
-            ariaLabel="زیربخش‌های پالایه و ماژول‌ها"
+            ariaLabel="زیربخش‌های قطعات"
             stretch
           />
         </div>
@@ -518,7 +518,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
               (animationsEnabled
                 ? "transition-[background-color,border-color,color,transform] duration-150"
                 : "transition-none") +
-              " motion-reduce:transition-none sm:w-auto sm:text-sm"
+              " motion-reduce:transition-none self-start sm:self-auto sm:w-auto sm:text-sm"
             }
           >
             <Cpu className="size-4 shrink-0 text-accent3" strokeWidth={1.75} aria-hidden="true" />
@@ -590,59 +590,71 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
       )}
 
       {/* React 19.2 Activity preserves in-progress AddSegmentForm inputs while checking SegmentList */}
-      <Activity mode={effectiveModulesTab === "add" ? "visible" : "hidden"}>
-        {shouldRenderAddForm && (
-          <div className="min-w-0">
-            <AddSegmentForm
-              onAddSegment={handleAddSegment}
-              onClose={handleCloseAddForm}
-              segments={segments}
-              animationsEnabled={animationsEnabled}
-              targetPlaceholder={targetPlaceholder}
-            />
-          </div>
-        )}
-      </Activity>
+      <AutoHeight deps={[effectiveModulesTab]} className="-mx-1 px-1">
+        <Activity mode={effectiveModulesTab === "add" ? "visible" : "hidden"}>
+          {shouldRenderAddForm && (
+            <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
+              <div className="min-w-0">
+                <AddSegmentForm
+                  onAddSegment={handleAddSegment}
+                  onClose={handleCloseAddForm}
+                  segments={segments}
+                  animationsEnabled={animationsEnabled}
+                  targetPlaceholder={targetPlaceholder}
+                />
+              </div>
+            </Effect>
+          )}
+        </Activity>
 
-      <Activity mode={effectiveModulesTab === "hw-modules" ? "visible" : "hidden"}>
-        {shouldRenderHwModules && (
-          <div className="min-w-0">
-            <HwModulesWorkspace />
-          </div>
-        )}
-      </Activity>
+        <Activity mode={effectiveModulesTab === "hw-modules" ? "visible" : "hidden"}>
+          {shouldRenderHwModules && (
+            <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
+              <div className="min-w-0">
+                <HwModulesWorkspace />
+              </div>
+            </Effect>
+          )}
+        </Activity>
 
-      <Activity mode={effectiveModulesTab === "devices" ? "visible" : "hidden"}>
-        {shouldRenderCompositeDevices && (
-          <div className="min-w-0">
-            <CompositeDevicesWorkspace />
-          </div>
-        )}
-      </Activity>
+        <Activity mode={effectiveModulesTab === "devices" ? "visible" : "hidden"}>
+          {shouldRenderCompositeDevices && (
+            <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
+              <div className="min-w-0">
+                <CompositeDevicesWorkspace />
+              </div>
+            </Effect>
+          )}
+        </Activity>
 
-      <Activity mode={effectiveModulesTab === "list" ? "visible" : "hidden"}>
-        {shouldRenderSegmentList && (
-          <div className="min-w-0 sm:bezel-shell">
-            <div className="bezel-core min-w-0 p-fluid-md">
-              <SegmentList
-                segments={segments}
-                onRemoveSegment={handleRemoveSegment}
-                onRequestAdd={canEditHardware ? handleRequestAddSegment : () => undefined}
-              />
-            </div>
-          </div>
-        )}
-      </Activity>
+        <Activity mode={effectiveModulesTab === "list" ? "visible" : "hidden"}>
+          {shouldRenderSegmentList && (
+            <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
+              <div className="min-w-0 sm:bezel-shell">
+                <div className="bezel-core min-w-0 p-fluid-md">
+                  <SegmentList
+                    segments={segments}
+                    onRemoveSegment={handleRemoveSegment}
+                    onRequestAdd={canEditHardware ? handleRequestAddSegment : () => undefined}
+                  />
+                </div>
+              </div>
+            </Effect>
+          )}
+        </Activity>
 
-      <Activity mode={effectiveModulesTab === "customize" ? "visible" : "hidden"}>
-        {shouldRenderPersonalization && (
-          <div className="min-w-0 sm:bezel-shell">
-            <div className="bezel-core min-w-0 p-fluid-md">
-              <SegmentPersonalizationSection />
-            </div>
-          </div>
-        )}
-      </Activity>
+        <Activity mode={effectiveModulesTab === "customize" ? "visible" : "hidden"}>
+          {shouldRenderPersonalization && (
+            <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
+              <div className="min-w-0 sm:bezel-shell">
+                <div className="bezel-core min-w-0 p-fluid-md">
+                  <SegmentPersonalizationSection />
+                </div>
+              </div>
+            </Effect>
+          )}
+        </Activity>
+      </AutoHeight>
     </div>
   );
 });
@@ -690,15 +702,33 @@ const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
       <ExecutionBoundaryNotice kind="cloudflare" />
 
       <AutomationProvider>
-        <div className="min-w-0">
-          {/* React 19.2 Activity preserves in-progress AutomationForm state when browsing existing rules */}
-          <Activity mode={activeAutomationsTab === "create" ? "visible" : "hidden"}>
-            {shouldRenderAutomationForm && <AutomationForm />}
-          </Activity>
-          <Activity mode={activeAutomationsTab === "manage" ? "visible" : "hidden"}>
-            {shouldRenderAutomationList && <AutomationList />}
-          </Activity>
-        </div>
+        <AutoHeight deps={[activeAutomationsTab]} className="-mx-1 px-1">
+          <div className="min-w-0">
+            {/* React 19.2 Activity preserves in-progress AutomationForm state when browsing existing rules */}
+            <Activity mode={activeAutomationsTab === "create" ? "visible" : "hidden"}>
+              {shouldRenderAutomationForm && (
+                <Effect
+                  fade
+                  slide={SUBSECTION_PANEL_SLIDE}
+                  transition={SUBSECTION_PANEL_TRANSITION}
+                >
+                  <AutomationForm />
+                </Effect>
+              )}
+            </Activity>
+            <Activity mode={activeAutomationsTab === "manage" ? "visible" : "hidden"}>
+              {shouldRenderAutomationList && (
+                <Effect
+                  fade
+                  slide={SUBSECTION_PANEL_SLIDE}
+                  transition={SUBSECTION_PANEL_TRANSITION}
+                >
+                  <AutomationList />
+                </Effect>
+              )}
+            </Activity>
+          </div>
+        </AutoHeight>
       </AutomationProvider>
     </div>
   );
@@ -823,8 +853,8 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
                     {shouldRenderPanel && (
                       <Effect
                         fade
-                        slide={SETTINGS_PANEL_SLIDE}
-                        transition={SETTINGS_PANEL_TRANSITION}
+                        slide={SUBSECTION_PANEL_SLIDE}
+                        transition={SUBSECTION_PANEL_TRANSITION}
                       >
                         <ActiveSettingsPanel activeTab={tab.id} isAndroidNative={isAndroidNative} />
                       </Effect>
