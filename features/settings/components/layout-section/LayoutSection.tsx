@@ -31,7 +31,7 @@ export default function LayoutSection({ headerTitle, setHeaderTitle }: LayoutSec
 
         <div className="min-w-0 space-y-fluid-sm">
           <div className="min-w-0 space-y-1">
-            <h3 className="heading-group whitespace-nowrap">حالت نمایش فضای کار</h3>
+            <h3 className="heading-group">حالت نمایش فضای کار</h3>
             <p className="text-xs leading-5 text-text-secondary">
               نمای مناسب برای کار با گروه‌ها و قطعات را انتخاب کنید.
             </p>
@@ -54,7 +54,7 @@ export default function LayoutSection({ headerTitle, setHeaderTitle }: LayoutSec
           pressed={showSegmentSettingsMenus}
           onPressedChange={handleSegmentMenusChange}
           aria-label="نمایش منوهای تنظیمات سگمنت"
-          className={`switch-toggle flex h-auto min-h-16 w-full flex-col items-stretch gap-2 rounded-xl border p-3 text-right transition-[background-color,border-color] duration-150 ${
+          className={`switch-toggle flex h-auto min-h-16 w-full min-w-0 flex-col items-stretch gap-2 whitespace-normal rounded-xl border p-3 text-right transition-[background-color,border-color] duration-150 ${
             showSegmentSettingsMenus
               ? "border-accent3 bg-card-hover-bg"
               : "border-border-color bg-card-bg hover:bg-card-hover-bg"
@@ -62,7 +62,7 @@ export default function LayoutSection({ headerTitle, setHeaderTitle }: LayoutSec
         >
           <span className="flex min-w-0 w-full items-center justify-between gap-3">
             <span
-              className={`whitespace-nowrap font-sans text-sm font-semibold leading-5 transition-colors duration-150 ${
+              className={`min-w-0 flex-1 break-words font-sans text-sm font-semibold leading-5 transition-colors duration-150 ${
                 showSegmentSettingsMenus ? "text-accent3" : "text-text-primary"
               }`}
             >
@@ -76,7 +76,7 @@ export default function LayoutSection({ headerTitle, setHeaderTitle }: LayoutSec
               className="shrink-0"
             />
           </span>
-          <span className="block w-full font-sans text-xs leading-relaxed text-text-secondary">
+          <span className="block w-full break-words font-sans text-xs leading-relaxed text-text-secondary">
             دکمه‌های تنظیمات را روی کارت‌های سگمنت نمایش می‌دهد
           </span>
         </Toggle>

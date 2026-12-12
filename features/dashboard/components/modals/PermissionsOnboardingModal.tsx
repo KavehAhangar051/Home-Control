@@ -488,7 +488,7 @@ export default function PermissionsOnboardingModal() {
                           variant="outline"
                           onClick={() => void handleCloseAsEssential()}
                           disabled={isSubmitting}
-                          className="min-h-11 w-full whitespace-nowrap shrink-0 sm:w-auto"
+                          className="min-h-11 w-full min-w-0 shrink-0 sm:w-auto sm:whitespace-nowrap"
                         >
                           فقط موارد ضروری
                         </Button>
@@ -497,7 +497,7 @@ export default function PermissionsOnboardingModal() {
                           <Button
                             type="button"
                             onClick={() => setIsOpen(false)}
-                            className="min-h-11 w-full bg-accent3 text-accent3-foreground hover:opacity-90 whitespace-nowrap shrink-0 sm:w-auto"
+                            className="min-h-11 w-full min-w-0 bg-accent3 text-accent3-foreground hover:opacity-90 shrink-0 sm:w-auto sm:whitespace-nowrap"
                           >
                             ورود به داشبورد
                           </Button>
@@ -506,7 +506,7 @@ export default function PermissionsOnboardingModal() {
                             type="button"
                             onClick={() => void handleGrantAll()}
                             disabled={isSubmitting}
-                            className="min-h-11 w-full bg-accent3 text-accent3-foreground hover:opacity-90 whitespace-nowrap shrink-0 sm:w-auto"
+                            className="min-h-11 w-full min-w-0 bg-accent3 text-accent3-foreground hover:opacity-90 shrink-0 sm:w-auto sm:whitespace-nowrap"
                           >
                             <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
                             <span>

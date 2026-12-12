@@ -65,10 +65,11 @@ export function AnalogRangeProportionalEditor({
   return (
     <section className="space-y-2 rounded-lg border border-border-color/60 bg-card-bg-solid/50 p-2 sm:p-2.5">
       <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
-        <div>
-          <h6 className="heading-subgroup whitespace-nowrap">نسبت و تناسب</h6>
+        <div className="min-w-0">
+          <h6 className="heading-subgroup">نسبت و تناسب</h6>
           <p className="text-xs leading-tight text-text-muted">
-            با تغییر مقدار ورودی در بازه ({inputMinLabel} تا {inputMaxLabel})، خروجی آنالوگ به‌صورت پیوسته تنظیم می‌شود.
+            با تغییر مقدار ورودی در بازه ({inputMinLabel} تا {inputMaxLabel})، خروجی آنالوگ به‌صورت
+            پیوسته تنظیم می‌شود.
           </p>
         </div>
         <span
@@ -244,7 +245,9 @@ export function AnalogRangeProportionalEditor({
                     )}
                     <button
                       type="button"
-                      onClick={() => handleUpdate(idx, { outMin: item.outMax, outMax: item.outMin })}
+                      onClick={() =>
+                        handleUpdate(idx, { outMin: item.outMax, outMax: item.outMin })
+                      }
                       className="min-h-11 rounded border border-border-color bg-card-bg-solid px-2.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:border-accent3/50 hover:text-text-primary"
                     >
                       معکوس‌کردن بازه

@@ -13,7 +13,7 @@ type CustomGridTracksStyle = React.CSSProperties & { "--group-grid-tracks": numb
 function GroupGrid({ style, children }: { style: React.CSSProperties; children: React.ReactNode }) {
   return (
     <div
-      className="grid auto-rows-fr w-full min-w-0 grid-cols-1 gap-[var(--segment-gap)] p-(--surface-padding-lg) text-start relative z-10 @sm/group:grid-cols-2 @md/group:grid-cols-[repeat(var(--group-grid-tracks,1),minmax(0,1fr))]"
+      className="grid auto-rows-fr w-full min-w-0 grid-cols-1 gap-[var(--segment-gap)] p-(--surface-padding-lg) max-[374px]:gap-2 max-[374px]:p-2 text-start relative z-10 @sm/group:grid-cols-2 @md/group:grid-cols-[repeat(var(--group-grid-tracks,1),minmax(0,1fr))]"
       style={style}
     >
       {children}
@@ -96,7 +96,7 @@ function SortableGroup({
       style={style}
       className="@container/group relative group/group-card w-full flex flex-col bezel-shell"
     >
-      <Card className="w-full relative group/body flex-grow !gap-0 !overflow-visible !rounded-[calc(1.25rem-1px-0.375rem)] !border !border-border-color !bg-card-bg !py-0 !shadow-none dark:!shadow-[inset_0_1px_1px_0_oklch(1_0_0/0.08)] !ring-0 transition-colors duration-200 ease-out">
+      <Card className="w-full min-w-0 relative group/body flex-grow !gap-0 !overflow-visible !rounded-[calc(1.25rem-1px-0.375rem)] max-[374px]:!rounded-[calc(1rem-1px-0.25rem)] !border !border-border-color !bg-card-bg !py-0 !shadow-none dark:!shadow-[inset_0_1px_1px_0_oklch(1_0_0/0.08)] !ring-0 transition-colors duration-200 ease-out">
         <GroupHeader
           id={id}
           segmentCount={segmentCount}

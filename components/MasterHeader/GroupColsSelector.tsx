@@ -60,7 +60,7 @@ export default function GroupColsSelector() {
     >
       <TabsList
         aria-label="تعداد ستون گروه‌های داشبورد"
-        className="grid w-full min-w-0 grid-cols-3 bg-bg-main p-1 shadow-2xs"
+        className="grid w-full min-w-0 max-w-full grid-cols-3 bg-bg-main p-1 shadow-2xs"
       >
         {GROUP_COLS_OPTIONS.map((option) => {
           const Icon = option.icon;
@@ -72,10 +72,15 @@ export default function GroupColsSelector() {
                   <TabsTrigger
                     value={String(option.cols)}
                     aria-label={option.description}
-                    icon={<Icon className="size-3.5 shrink-0" aria-hidden="true" />}
-                    className="min-h-11 w-full min-w-0 justify-center gap-1 whitespace-nowrap px-1 py-1 text-xs font-semibold tabular-nums"
+                    icon={
+                      <Icon
+                        className="hidden min-[360px]:inline-block size-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                    }
+                    className="min-h-11 w-full min-w-0 max-w-full justify-center gap-0.5 min-[360px]:gap-1 overflow-hidden px-1 py-1 text-[11px] min-[360px]:text-xs font-semibold tabular-nums"
                   >
-                    {option.label} ستون
+                    <span className="truncate">{option.label} ستون</span>
                   </TabsTrigger>
                 }
               />

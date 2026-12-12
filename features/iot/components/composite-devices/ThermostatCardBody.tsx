@@ -246,7 +246,7 @@ function ThermostatCardBody({
   return (
     <div className="flex flex-1 flex-col gap-3 px-3 pb-3 pt-1 text-right">
       {/* Live Gauge + Status Summary */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col items-center gap-2.5 @xs/segment:flex-row @xs/segment:items-center @xs/segment:justify-between @xs/segment:gap-3">
         <div className={`shrink-0 ${compact ? "h-22 w-24" : "h-28 w-28"}`} dir="ltr">
           <CustomGauge
             value={Math.min(50, Math.max(0, evaluation.currentTempC))}
@@ -264,7 +264,7 @@ function ThermostatCardBody({
           />
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex w-full min-w-0 flex-col gap-2 @xs/segment:flex-1">
           <div className="flex items-center justify-between gap-2">
             <span
               className={`inline-flex items-center gap-1.5 text-xs font-semibold ${statusToneClass}`}
@@ -366,7 +366,7 @@ function ThermostatCardBody({
       {/* Operating Mode Strip */}
       <fieldset
         aria-label="حالت عملکرد ترموستات"
-        className="m-0 grid grid-cols-4 gap-1 rounded-xl border border-border-color bg-bg-main/70 p-1"
+        className="m-0 grid grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-main/70 p-1 @xs/segment:grid-cols-4"
       >
         {THERMOSTAT_MODES.map((item) => {
           const isActive = device.thermostat.mode === item.id;

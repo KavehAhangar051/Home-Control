@@ -40,8 +40,8 @@ export default function FontSection() {
 
   return (
     <div className="space-y-fluid-xs">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
+      <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-3">
+        <div className="min-w-0 flex-1 space-y-1">
           <h3 className="heading-group">فونت داشبورد</h3>
           <p className="text-xs leading-5 text-text-muted">
             پنج فونت محلی داشبورد؛ فونت انتخابی فقط یک‌بار دانلود و سپس روی همین دستگاه کش می‌شود و در
@@ -63,7 +63,7 @@ export default function FontSection() {
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 min-[340px]:grid-cols-2 sm:grid-cols-3 sm:gap-2.5">
         {DASHBOARD_FONTS.map((font) => {
           const isSelected = font.id === selectedFont;
           const isPending = pendingFontId === font.id;
@@ -75,13 +75,13 @@ export default function FontSection() {
               aria-pressed={isSelected}
               aria-label={`${font.name}${isSelected ? "؛ انتخاب شده" : ""}`}
               onClick={() => handleSelectFont(font)}
-              className={`group flex min-h-[96px] w-full flex-col items-start justify-between gap-2 rounded-xl border p-3 text-start transition-[border-color,background-color] duration-150 ${
+              className={`group flex min-h-[96px] w-full min-w-0 flex-col items-start justify-between gap-2 rounded-xl border p-3 text-start transition-[border-color,background-color] duration-150 ${
                 isSelected
                   ? "border-accent3 bg-card-hover-bg"
                   : "border-border-color bg-card-bg-solid hover:border-accent3/50"
               }`}
             >
-              <span className="flex w-full items-start justify-between gap-2">
+              <span className="flex w-full min-w-0 items-start justify-between gap-2">
                 <span className="min-w-0 truncate text-xs font-semibold text-text-primary">
                   {font.name}
                 </span>
@@ -99,7 +99,7 @@ export default function FontSection() {
 
               <span
                 data-font-preview
-                className="mt-1 block w-full overflow-hidden whitespace-nowrap text-base leading-6 text-text-primary"
+                className="mt-1 block w-full min-w-0 truncate text-base leading-6 text-text-primary"
                 style={{ fontFamily: font.cssFamily }}
               >
                 {font.sampleText}

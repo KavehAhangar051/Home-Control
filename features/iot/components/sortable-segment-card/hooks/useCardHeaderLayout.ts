@@ -87,28 +87,29 @@ export function useCardHeaderLayout(segmentId: string) {
 
     const rect = button.getBoundingClientRect();
     const menuEl = menuRef.current;
-    const menuWidth = menuEl?.offsetWidth || (window.innerWidth < 640 ? 256 : 280);
-    const menuHeight = menuEl?.offsetHeight || 220;
     const margin = 8;
     const gap = 6;
+    const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const maxMenuWidth = Math.max(0, viewportWidth - margin * 2);
+    const rawMenuWidth = menuEl?.offsetWidth || (viewportWidth < 640 ? 256 : 280);
+    const menuWidth = Math.min(rawMenuWidth, maxMenuWidth);
+    const menuHeight = Math.min(
+      menuEl?.offsetHeight || 220,
+      Math.max(0, viewportHeight - margin * 2),
+    );
 
-    let left = rect.left;
+    const maxLeft = Math.max(margin, viewportWidth - margin - menuWidth);
+    const left = Math.min(Math.max(rect.left, margin), maxLeft);
 
-    if (left + menuWidth > window.innerWidth - margin) {
-      left = window.innerWidth - margin - menuWidth;
-    }
-
-    if (left < margin) {
-      left = margin;
-    }
-
-    const spaceBelow = window.innerHeight - rect.bottom - margin;
+    const spaceBelow = viewportHeight - rect.bottom - margin;
     const spaceAbove = rect.top - margin;
     const openUpward = spaceBelow < menuHeight + gap && spaceAbove > spaceBelow;
 
+    const maxTop = Math.max(margin, viewportHeight - margin - menuHeight);
     const top = openUpward
       ? Math.max(margin, rect.top - menuHeight - gap)
-      : Math.min(window.innerHeight - margin - menuHeight, rect.bottom + gap);
+      : Math.max(margin, Math.min(maxTop, rect.bottom + gap));
 
     setMenuPositionState((prev) => {
       const nextPlacement = openUpward ? "top" : "bottom";

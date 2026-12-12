@@ -129,7 +129,7 @@ function CompositeDeviceCard({
         opacity: dissolving ? 0 : 1,
         pointerEvents: dissolving ? "none" : undefined,
       }}
-      className="relative h-full"
+      className="@container/segment relative h-full min-w-0"
     >
       <Card
         data-composite-device-id={device.id}

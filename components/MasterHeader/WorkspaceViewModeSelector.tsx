@@ -69,8 +69,8 @@ export default function WorkspaceViewModeSelector() {
               : "border-border-color bg-bg-main/70 hover:border-accent3/50 hover:bg-card-hover-bg",
           )}
         >
-          <span className="flex min-w-0 w-full items-center justify-between gap-2">
-            <span className="flex min-w-0 items-center gap-2">
+          <span className="flex min-w-0 w-full flex-wrap items-center justify-between gap-2">
+            <span className="flex min-w-0 flex-1 items-center gap-2">
               <span
                 className={cn(
                   "grid size-8 shrink-0 place-items-center rounded-lg border",
@@ -81,9 +81,9 @@ export default function WorkspaceViewModeSelector() {
               >
                 <LayoutGrid className="size-4" aria-hidden="true" />
               </span>
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="heading-item whitespace-nowrap">نمای شبکه‌ای</span>
-                <span className="whitespace-nowrap rounded-md bg-accent3/10 px-1.5 py-0.5 text-[10px] font-semibold text-accent3">
+              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="heading-item min-w-0 break-words">نمای شبکه‌ای</span>
+                <span className="shrink-0 rounded-md bg-accent3/10 px-1.5 py-0.5 text-[10px] font-semibold text-accent3">
                   پیش‌فرض
                 </span>
               </span>
@@ -127,8 +127,8 @@ export default function WorkspaceViewModeSelector() {
                     : "border-border-color bg-bg-main/70 hover:border-accent3/50 hover:bg-card-hover-bg",
                 )}
               >
-                <span className="flex min-w-0 w-full items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-2">
+                <span className="flex min-w-0 w-full flex-wrap items-center justify-between gap-2">
+                  <span className="flex min-w-0 flex-1 items-center gap-2">
                     <span
                       className={cn(
                         "grid size-8 shrink-0 place-items-center rounded-lg border",
@@ -139,7 +139,7 @@ export default function WorkspaceViewModeSelector() {
                     >
                       <Icon className="size-4" aria-hidden="true" />
                     </span>
-                    <span className="heading-item whitespace-nowrap">{option.label}</span>
+                    <span className="heading-item min-w-0 break-words">{option.label}</span>
                   </span>
                   <span
                     className={cn(

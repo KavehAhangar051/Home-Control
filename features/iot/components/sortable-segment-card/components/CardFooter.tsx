@@ -101,59 +101,74 @@ function CardFooter({
 
   const showAutoOffBadge =
     showSegmentSettingsMenus &&
-    !isUltraCompact && autoOffValue > 0 && (countdown === null || countdown === undefined);
+    !isUltraCompact &&
+    autoOffValue > 0 &&
+    (countdown === null || countdown === undefined);
+
+  const hasMetaBadges =
+    (!isUltraCompact && showSegmentSettingsMenus) ||
+    showAutoOffBadge ||
+    (!isUltraCompact && isFlashing);
 
   return (
     <div
-      className={`flex w-full items-center justify-between gap-2 ${
+      className={`flex w-full min-w-0 items-center justify-between gap-2 ${
         hasExternalHeader || isSmallTrack ? "pt-1" : "pt-2"
       }`}
     >
       {/* RTL Right: Minimal Live Status + Signature GPIO Keycap Metadata */}
-      <div className="flex items-center gap-1.5 min-w-0 text-right">
-        <span
-          className={`size-2 rounded-full shrink-0 transition-[background-color,transform,opacity] duration-200 ${dotClass}`}
-        />
-        <span
-          className={`font-sans font-medium tabular-nums truncate ${
-            isUltraCompact ? "text-[11px]" : "text-xs"
-          } ${isPinOn ? "text-text-primary" : "text-text-muted"}`}
-        >
-          {statusText}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 text-right">
+        <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+          <span
+            className={`size-2 rounded-full shrink-0 transition-[background-color,transform,opacity] duration-200 ${dotClass}`}
+          />
+          <span
+            className={`font-sans font-medium tabular-nums min-w-0 break-words @xs/segment:truncate ${
+              isUltraCompact ? "text-[11px]" : "text-xs"
+            } ${isPinOn ? "text-text-primary" : "text-text-muted"}`}
+          >
+            {statusText}
+          </span>
         </span>
-        {!isUltraCompact && showSegmentSettingsMenus && (
-          <span
-            className="rounded border border-accent4/30 bg-accent4-transparent px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-accent4 shrink-0"
-            dir="ltr"
-          >
-            {formatSegmentPinLabel(segment, isCompact)}
-          </span>
-        )}
-        {showAutoOffBadge && (
-          <span
-            className="rounded border border-accent4/35 bg-accent4-transparent px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-accent4 shrink-0"
-            dir="ltr"
-          >
-            {autoOffValue}s
-          </span>
-        )}
-        {!isUltraCompact && isFlashing && (
-          <span className="rounded border border-accent3/40 bg-accent3/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent3 shrink-0">
-            رقص نور
+        {hasMetaBadges && (
+          <span className="inline-flex flex-wrap items-center gap-1 @max-xs/segment:basis-full">
+            {!isUltraCompact && showSegmentSettingsMenus && (
+              <span
+                className="rounded border border-accent4/30 bg-accent4-transparent px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-accent4 shrink-0"
+                dir="ltr"
+              >
+                {formatSegmentPinLabel(segment, isCompact)}
+              </span>
+            )}
+            {showAutoOffBadge && (
+              <span
+                className="rounded border border-accent4/35 bg-accent4-transparent px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-accent4 shrink-0"
+                dir="ltr"
+              >
+                {autoOffValue}s
+              </span>
+            )}
+            {!isUltraCompact && isFlashing && (
+              <span className="rounded border border-accent3/40 bg-accent3/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent3 shrink-0">
+                رقص نور
+              </span>
+            )}
           </span>
         )}
       </div>
 
       {/* RTL Left: Clear Visual Switch Track or Push Keycap Indicator */}
-      {mode === "push" ? (
-        <PushModeBadge isPinOn={isPinOn} isSmallTrack={isSmallTrack} />
-      ) : (
-        <SwitchModeTrack
-          isPinOn={isPinOn}
-          isSmallTrack={isSmallTrack}
-          animationsEnabled={animationsEnabled}
-        />
-      )}
+      <span className="shrink-0">
+        {mode === "push" ? (
+          <PushModeBadge isPinOn={isPinOn} isSmallTrack={isSmallTrack} />
+        ) : (
+          <SwitchModeTrack
+            isPinOn={isPinOn}
+            isSmallTrack={isSmallTrack}
+            animationsEnabled={animationsEnabled}
+          />
+        )}
+      </span>
     </div>
   );
 }
