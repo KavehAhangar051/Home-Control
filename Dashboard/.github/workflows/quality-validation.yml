@@ -11,12 +11,6 @@ on:
       - "scripts/check-format.mjs"
   pull_request:
     branches: ["main"]
-    paths:
-      - "tests/**"
-      - "tools/oxlint/**"
-      - ".oxlintrc.json"
-      - "biome.json"
-      - "scripts/check-format.mjs"
   workflow_dispatch:
 
 permissions:

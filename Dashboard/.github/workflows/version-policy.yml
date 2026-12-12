@@ -29,30 +29,6 @@ on:
       - ".github/workflows/ota-release.yml"
   pull_request:
     branches: ["main"]
-    paths:
-      - "app/**"
-      - "components/**"
-      - "features/**"
-      - "lib/**"
-      - "public/**"
-      - "styles/**"
-      - "next.config.*"
-      - "android/**"
-      - "capacitor.config.*"
-      - "lib/capacitor/**"
-      - "scripts/native/**"
-      - "scripts/prepare-android.mjs"
-      - "scripts/install-capacitor-platform.mjs"
-      - "version.json"
-      - "package.json"
-      - "VERSIONING.md"
-      - "lib/versioning/**"
-      - "scripts/validate-version.mjs"
-      - "scripts/validate-release-history.mjs"
-      - "scripts/stamp-android-version.mjs"
-      - "scripts/check-track-version-bump.mjs"
-      - "features/settings/components/ota-section/**"
-      - ".github/workflows/ota-release.yml"
   workflow_dispatch:
 
 permissions:
