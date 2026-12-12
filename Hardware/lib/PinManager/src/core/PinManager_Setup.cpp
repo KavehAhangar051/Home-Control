@@ -1,4 +1,5 @@
 #include "../PinManager.h"
+#include <BoardGpio.h>
 #include <HwModuleManager.h>
 #include <Utilities/logging.h>
 #include <Timer/Timer.h>
@@ -11,8 +12,8 @@ bool PinManager::addSegment(const char* id, SegmentType type, int pin, int autoO
     WARNING("[PinManager] Segment ID is empty.");
     return false;
   }
-  if (pin < 0 || pin >= 40) {
-    WARNINGF("[PinManager] Pin %d out of ESP32 GPIO range (0..39).", pin);
+  if (!isLocalGpioPin(pin) || !uniuno::isBoardGpioAvailable(pin)) {
+    WARNINGF("[PinManager] Pin %d is unavailable as a local GPIO.", pin);
     return false;
   }
   if (type == SegmentType::AnalogOutput && !GpioPwm::isValidPwmPin(pin)) {
@@ -20,7 +21,7 @@ bool PinManager::addSegment(const char* id, SegmentType type, int pin, int autoO
     return false;
   }
   if (type == SegmentType::AnalogInput && !GpioAdc::isValidAdcPin(pin)) {
-    WARNINGF("[PinManager] Pin %d is not a valid WiFi-safe ADC1 pin (allowed: 32,33,34,35,36,39).", pin);
+    WARNINGF("[PinManager] Pin %d is not a valid WiFi-safe ADC1 pin on this board.", pin);
     return false;
   }
   if (_registry.findById(id) >= 0) {
@@ -151,8 +152,8 @@ bool PinManager::upsertSegment(const char* id, SegmentType type, int pin, int au
     WARNING("[PinManager] Segment ID is empty.");
     return false;
   }
-  if (!isLocalGpioPin(pin)) {
-    WARNINGF("[PinManager] Pin %d out of ESP32 GPIO range (0..39).", pin);
+  if (!isLocalGpioPin(pin) || !uniuno::isBoardGpioAvailable(pin)) {
+    WARNINGF("[PinManager] Pin %d is unavailable as a local GPIO.", pin);
     return false;
   }
   if (type == SegmentType::AnalogOutput && !GpioPwm::isValidPwmPin(pin)) {
@@ -160,7 +161,7 @@ bool PinManager::upsertSegment(const char* id, SegmentType type, int pin, int au
     return false;
   }
   if (type == SegmentType::AnalogInput && !GpioAdc::isValidAdcPin(pin)) {
-    WARNINGF("[PinManager] Pin %d is not a valid WiFi-safe ADC1 pin (allowed: 32,33,34,35,36,39).", pin);
+    WARNINGF("[PinManager] Pin %d is not a valid WiFi-safe ADC1 pin on this board.", pin);
     return false;
   }
 

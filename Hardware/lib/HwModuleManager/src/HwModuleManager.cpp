@@ -1,4 +1,5 @@
 #include "HwModuleManager.h"
+#include <BoardGpio.h>
 #include <Utilities/logging.h>
 #include <cstring>
 
@@ -31,9 +32,8 @@ HwModuleManager::HwModuleManager() : _batching(false) {
 }
 
 bool HwModuleManager::isOutputGpioAllowed(int8_t pin) {
-  if (!isLocalGpioPin(pin)) return false;
-  // ESP32-Classic GPIO 34..39 are strictly input-only hardware pads and cannot drive a
-  // shift register. ESP32-S3 makes them bidirectional, so they are valid outputs there.
+  if (!isLocalGpioPin(pin) || !uniuno::isBoardGpioAvailable(pin)) return false;
+  // ESP32 Classic GPIO 34..39 are input-only.
 #if !defined(CONFIG_IDF_TARGET_ESP32S3)
   if (pin >= 34 && pin <= 39) return false;
 #endif
@@ -128,8 +128,7 @@ bool HwModuleManager::upsertModule(const HwModuleConfig& config) {
   }
 
   ModuleSlot& slot = _slots[config.moduleId - 1];
-  const uint32_t validChannelMask =
-      (config.channelCount >= 32) ? 0xFFFFFFFFUL : ((1UL << config.channelCount) - 1UL);
+  const uint32_t validChannelMask = (config.channelCount >= 32) ? 0xFFFFFFFFUL : ((1UL << config.channelCount) - 1UL);
   const uint32_t preservedBits =
       (slot.config.valid && sameModuleLayout(slot.config, config)) ? (slot.outputStateMask & validChannelMask) : 0UL;
 
@@ -273,4 +272,3 @@ void HwModuleManager::printStatus() const {
   }
   Serial.println("====================================");
 }
-
