@@ -15,38 +15,51 @@
 
 namespace uniuno {
 
-// SSL client bypasses cert validation for embedded flexibility
+// SSL client bypasses cert validation for embedded flexibility and enforces bounded socket/TLS timeouts.
 class InsecureEsp32TcpClient : public websockets::network::GenericEspTcpClient<WiFiClientSecure> {
 public:
-  InsecureEsp32TcpClient() { client.setInsecure(); }
+  InsecureEsp32TcpClient() {
+    client.setInsecure();
+    client.setHandshakeTimeout(10); // 10s max TLS handshake
+    client.setTimeout(2000);        // 2s max socket read/write (avoids 30s default stall)
+  }
   ~InsecureEsp32TcpClient() { client.stop(); }
 };
 
 AchaemenidWebSocketClient::AchaemenidWebSocketClient(IEventDispatcher* dispatcher, StateProvider stateProvider)
-    : firstConnection_(true), nextConnectAttemptTime_(0), dispatcher_(dispatcher),
-      stateProvider_(std::move(stateProvider)), parser_(dispatcher_) {}
+    : dispatcher_(dispatcher), stateProvider_(std::move(stateProvider)), parser_(dispatcher_) {}
 
 AchaemenidWebSocketClient::~AchaemenidWebSocketClient() {
   stop();
-  if (connectTaskHandle_) {
-    vTaskDelete(connectTaskHandle_);
-    connectTaskHandle_ = nullptr;
+  // Wait briefly for the Core 0 worker task to exit cleanly before destroying rings/members.
+  for (int i = 0; i < 100 && workerTaskHandle_.load(std::memory_order_acquire) != nullptr; ++i) {
+    vTaskDelay(pdMS_TO_TICKS(10));
   }
-  if (client_) {
+  TaskHandle_t remaining = workerTaskHandle_.exchange(nullptr, std::memory_order_acq_rel);
+  if (remaining != nullptr) {
+    vTaskDelete(remaining);
+  }
+  if (client_ != nullptr) {
+    client_->close();
     delete client_;
     client_ = nullptr;
   }
 }
 
+void AchaemenidWebSocketClient::notifyWorker() {
+  TaskHandle_t handle = workerTaskHandle_.load(std::memory_order_acquire);
+  if (LIKELY(handle != nullptr)) {
+    xTaskNotifyGive(handle);
+  }
+}
+
 void AchaemenidWebSocketClient::sendText(const char* payload, size_t len) {
-  if (UNLIKELY(payload == nullptr || len == 0U || (flags_ & FLAG_CONNECTING) || client_ == nullptr)) return;
+  if (UNLIKELY(payload == nullptr || len == 0U || !connected_.load(std::memory_order_acquire))) {
+    return;
+  }
 
-  portENTER_CRITICAL(&clientMux_);
-  const bool canSend = (client_ != nullptr && client_->available());
-  portEXIT_CRITICAL(&clientMux_);
-
-  if (LIKELY(canSend)) {
-    client_->send(payload, len);
+  if (LIKELY(txRing_.push(reinterpret_cast<const uint8_t*>(payload), len))) {
+    notifyWorker();
   }
 }
 
@@ -127,83 +140,179 @@ void AchaemenidWebSocketClient::reportRuleEvent(const CloudRuleEventRequestEvent
 }
 
 void AchaemenidWebSocketClient::begin(const String& serverUrl) {
-  if (UNLIKELY(flags_ & FLAG_RUNNING)) return;
+  if (UNLIKELY((flags_.load(std::memory_order_acquire) & FLAG_RUNNING) != 0U)) return;
+
   config_.serverUrl = serverUrl.c_str();
-  portENTER_CRITICAL(&flagsMux_);
-  flags_ |= FLAG_RUNNING;
-  if (WiFi.status() == WL_CONNECTED)
-    flags_ |= FLAG_NETWORK;
-  else
-    flags_ &= ~FLAG_NETWORK;
-  portEXIT_CRITICAL(&flagsMux_);
+  stopRequested_.store(false, std::memory_order_release);
+  connected_.store(false, std::memory_order_release);
+  pendingOpenSync_.store(false, std::memory_order_release);
+  pendingSyncIsFirst_.store(false, std::memory_order_release);
+  txRing_.clear();
+  rxRing_.clear();
+
   lastPingTime_ = 0;
-  lastPollCycle_ = uniuno::asm_opt::get_cpu_cycle_count() - uniuno::asm_opt::ms_to_cycles(50);
   lastConnectAttemptTime_ = 0;
   nextConnectAttemptTime_ = 0;
   hasConnectAttempted_ = false;
-  pendingOpenSync_ = false;
   consecutiveFailures_ = 0;
+
+  uint8_t initialFlags = FLAG_RUNNING;
+  if (WiFi.status() == WL_CONNECTED) {
+    initialFlags |= FLAG_NETWORK;
+  }
+  flags_.store(initialFlags, std::memory_order_release);
+
+  if (workerTaskHandle_.load(std::memory_order_acquire) == nullptr) {
+    TaskHandle_t handle = nullptr;
+    const BaseType_t taskResult =
+        xTaskCreatePinnedToCore(AchaemenidWebSocketClient::workerTask, "wsIo", WS_CONNECT_TASK_STACK, this,
+                                WS_CONNECT_TASK_PRIO, &handle, WS_CONNECT_TASK_CORE);
+    if (LIKELY(taskResult == pdPASS && handle != nullptr)) {
+      workerTaskHandle_.store(handle, std::memory_order_release);
+    } else {
+      flags_.fetch_and(static_cast<uint8_t>(~FLAG_RUNNING), std::memory_order_acq_rel);
+      Serial.println("[WebSocket] Failed to create persistent wsIo worker task.");
+    }
+  } else {
+    notifyWorker();
+  }
 }
 
 void AchaemenidWebSocketClient::setNetworkAvailable(bool available) {
-  portENTER_CRITICAL(&flagsMux_);
-  if (available)
-    flags_ |= FLAG_NETWORK;
-  else
-    flags_ &= ~FLAG_NETWORK;
-  portEXIT_CRITICAL(&flagsMux_);
+  if (available) {
+    flags_.fetch_or(FLAG_NETWORK, std::memory_order_acq_rel);
+  } else {
+    flags_.fetch_and(static_cast<uint8_t>(~FLAG_NETWORK), std::memory_order_acq_rel);
+  }
+  notifyWorker();
 }
 
 void AchaemenidWebSocketClient::stop() {
-  portENTER_CRITICAL(&flagsMux_);
-  flags_ &= ~FLAG_RUNNING;
-  portEXIT_CRITICAL(&flagsMux_);
-  pendingOpenSync_ = false;
-  if (client_) {
+  flags_.fetch_and(static_cast<uint8_t>(~FLAG_RUNNING), std::memory_order_acq_rel);
+  stopRequested_.store(true, std::memory_order_release);
+  pendingOpenSync_.store(false, std::memory_order_release);
+  notifyWorker();
+}
+
+void AchaemenidWebSocketClient::closeClientOnWorker() {
+  connected_.store(false, std::memory_order_release);
+  pendingOpenSync_.store(false, std::memory_order_release);
+  if (client_ != nullptr) {
     client_->close();
+    delete client_;
+    client_ = nullptr;
   }
 }
 
-void AchaemenidWebSocketClient::connectTask(void* param) {
-  AchaemenidWebSocketClient* self = static_cast<AchaemenidWebSocketClient*>(param);
-  self->doConnect();
-  portENTER_CRITICAL(&self->flagsMux_);
-  self->flags_ &= ~FLAG_CONNECTING;
-  portEXIT_CRITICAL(&self->flagsMux_);
-  self->connectTaskHandle_ = nullptr;
+void AchaemenidWebSocketClient::workerTask(void* param) {
+  auto* self = static_cast<AchaemenidWebSocketClient*>(param);
+  if (self != nullptr) {
+    self->runWorkerLoop();
+    self->workerTaskHandle_.store(nullptr, std::memory_order_release);
+  }
   vTaskDelete(nullptr);
 }
 
-void AchaemenidWebSocketClient::doConnect() {
-  Serial.println("[WebSocket] [Task] Connecting to Cloudflare Worker...");
+void AchaemenidWebSocketClient::runWorkerLoop() {
+  while (!stopRequested_.load(std::memory_order_acquire)) {
+    const uint8_t curFlags = flags_.load(std::memory_order_acquire);
+    if ((curFlags & FLAGS_CAN_POLL) != FLAGS_CAN_POLL) {
+      if (client_ != nullptr) {
+        closeClientOnWorker();
+      }
+      ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(100));
+      continue;
+    }
 
-  portENTER_CRITICAL(&clientMux_);
-  websockets::WebsocketsClient* oldClient = client_;
-  client_ = nullptr;
-  portEXIT_CRITICAL(&clientMux_);
+    if (client_ != nullptr && client_->available()) {
+      // 1. Drain outbound frames queued by Core 1
+      while (txRing_.hasPending() && client_ != nullptr && client_->available()) {
+        txRing_.pop([this](const uint8_t* data, size_t len) {
+          if (client_ != nullptr && data != nullptr && len > 0U) {
+            client_->send(reinterpret_cast<const char*>(data), len);
+          }
+        });
+      }
 
-  if (oldClient) {
-    oldClient->close();
-    delete oldClient;
+      // 2. Poll incoming frames (pushed to rxRing_ via onMessageCallback)
+      if (client_ != nullptr && client_->available()) {
+        client_->poll();
+      }
+
+      // 3. Keepalive ping every 45s
+      if (client_ != nullptr && client_->available()) {
+        const unsigned long now = millis();
+        if (UNLIKELY(uniuno::asm_opt::is_timer_expired(now, lastPingTime_ + WS_PING_INTERVAL_MS))) {
+          client_->ping();
+          lastPingTime_ = now;
+        }
+      }
+
+      // 4. Handle connection drop detected during send/poll/ping
+      if (client_ != nullptr && !client_->available()) {
+        closeClientOnWorker();
+        lastConnectAttemptTime_ = millis();
+        hasConnectAttempted_ = true;
+        nextConnectAttemptTime_ = lastConnectAttemptTime_ + WS_RETRY_DELAY_MS;
+        continue;
+      }
+
+      // 5. Sleep ~15ms (~0% idle CPU) or wake immediately when Core 1 pushes to txRing_
+      if (!txRing_.hasPending()) {
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(WS_CLIENT_POLL_INTERVAL_MS));
+      }
+      continue;
+    }
+
+    // Disconnected while FLAGS_CAN_POLL is active
+    if (client_ != nullptr) {
+      closeClientOnWorker();
+    }
+
+    const unsigned long now = millis();
+    if (hasConnectAttempted_ && !uniuno::asm_opt::is_timer_expired(now, nextConnectAttemptTime_)) {
+      ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(50));
+      continue;
+    }
+
+    if (externalTlsBusy_ != nullptr && externalTlsBusy_()) {
+      ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(50));
+      continue;
+    }
+
+    // Safe to clear txRing_ while connected_ == false (Core 1 sendText() does not push while disconnected)
+    txRing_.clear();
+    flags_.fetch_or(FLAG_CONNECTING, std::memory_order_acq_rel);
+    doConnect();
+    flags_.fetch_and(static_cast<uint8_t>(~FLAG_CONNECTING), std::memory_order_acq_rel);
   }
 
+  flags_.fetch_and(static_cast<uint8_t>(~FLAG_CONNECTING), std::memory_order_acq_rel);
+  closeClientOnWorker();
+}
+
+void AchaemenidWebSocketClient::doConnect() {
+  Serial.println("[WebSocket] [wsIo] Connecting to Cloudflare Worker...");
+
+  closeClientOnWorker();
+
   auto secureClient = std::make_shared<InsecureEsp32TcpClient>();
-  websockets::WebsocketsClient* newClient = new websockets::WebsocketsClient(secureClient);
+  auto* newClient = new websockets::WebsocketsClient(secureClient);
 
   newClient->onMessage([this](const websockets::WebsocketsMessage& msg) { this->onMessageCallback(msg); });
   newClient->onEvent([this](websockets::WebsocketsEvent ev, const String& data) { this->onEventsCallback(ev, data); });
 
 #ifdef ESP32
-  Serial.printf("[WebSocket] [Task] free8=%u, maxAlloc8=%u (internal=%lu)\n",
+  Serial.printf("[WebSocket] [wsIo] free8=%u, maxAlloc8=%u (internal=%lu)\n",
                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
                 static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
                 static_cast<unsigned long>(ESP.getFreeHeap()));
 #endif
 
-  pendingOpenSync_ = false;
+  pendingOpenSync_.store(false, std::memory_order_release);
   bool connected = false;
   if (config_.isValid()) {
-    Serial.printf("[WebSocket] [Task] Connecting to configured URL: %s\n", config_.serverUrl.c_str());
+    Serial.printf("[WebSocket] [wsIo] Connecting to configured URL: %s\n", config_.serverUrl.c_str());
     ParsedWssUrl parsed{};
     if (parseWssUrl(config_.serverUrl.c_str(), parsed)) {
       // Use 3-arg connect() so WebsocketsClient preserves InsecureEsp32TcpClient
@@ -213,7 +322,7 @@ void AchaemenidWebSocketClient::doConnect() {
       connected = newClient->connect(config_.serverUrl.c_str());
     }
   } else {
-    Serial.println("[WebSocket] [Task] Fallback: Connecting to default apii.agkalaa.ir");
+    Serial.println("[WebSocket] [wsIo] Fallback: Connecting to default apii.agkalaa.ir");
     connected = newClient->connect("apii.agkalaa.ir", 443, "/ws");
   }
 
@@ -221,19 +330,28 @@ void AchaemenidWebSocketClient::doConnect() {
   hasConnectAttempted_ = true;
 
   if (LIKELY(connected)) {
-    portENTER_CRITICAL(&clientMux_);
+    // Strict publish order so Core 1 never sees pendingOpenSync_ before connected_ == true.
     client_ = newClient;
-    portEXIT_CRITICAL(&clientMux_);
+    connected_.store(true, std::memory_order_release);
+
+    const bool isFirst = firstConnection_.exchange(false, std::memory_order_acq_rel);
+    if (isFirst) {
+      Serial.println("[WebSocket] [wsIo] Connection Opened (First). Queuing config and states request...");
+    } else {
+      Serial.println("[WebSocket] [wsIo] Connection Reopened. Queuing config and state sync...");
+    }
+    pendingSyncIsFirst_.store(isFirst, std::memory_order_release);
+    pendingOpenSync_.store(true, std::memory_order_release);
+
     consecutiveFailures_ = 0;
     nextConnectAttemptTime_ = 0;
-    Serial.println("[WebSocket] [Task] Connected successfully!");
+    lastPingTime_ = lastConnectAttemptTime_;
 #ifdef ESP32
-    Serial.printf("[WebSocket] [Task] Post-connect: free8=%u maxAlloc8=%u stackHWM=%lu\n",
+    Serial.printf("[WebSocket] [wsIo] Post-connect: free8=%u maxAlloc8=%u stackHWM=%lu\n",
                   static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
                   static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
                   static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)));
 #endif
-    lastPingTime_ = lastConnectAttemptTime_;
   } else {
     // Release failed TLS/WebSocket client immediately so its heap is free before next retry.
     newClient->close();
@@ -242,108 +360,57 @@ void AchaemenidWebSocketClient::doConnect() {
     const unsigned long retryDelay =
         consecutiveFailures_ >= WS_MAX_FAST_RETRIES ? WS_RETRY_DELAY_AFTER_MAX_FAILURES_MS : WS_RETRY_DELAY_MS;
     nextConnectAttemptTime_ = lastConnectAttemptTime_ + retryDelay;
-    Serial.printf("[WebSocket] [Task] Connection failed (%u consecutive failures). Next retry in %lu ms.\n",
+    Serial.printf("[WebSocket] [wsIo] Connection failed (%u consecutive failures). Next retry in %lu ms.\n",
                   static_cast<unsigned int>(consecutiveFailures_), retryDelay);
   }
 }
 
 /**
- * @brief High-performance non-blocking loop with throttled adaptive polling.
- * Eliminates unconstrained socket polling and reduces 64-bit millis() division overhead.
+ * @brief Zero-blocking Core 1 loop: dispatches pending open-sync on Core 1 and drains
+ *        lock-free RX ring frames directly into WsClientParser::parseRaw().
  */
 HOT_PATH void AchaemenidWebSocketClient::loop() {
-  // 1-cycle bitmask validation: must have FLAG_RUNNING and FLAG_NETWORK set, and FLAG_CONNECTING clear
-  if (UNLIKELY((flags_ & (FLAGS_CAN_POLL | FLAG_CONNECTING)) != FLAGS_CAN_POLL)) return;
+  if (UNLIKELY((flags_.load(std::memory_order_acquire) & FLAG_RUNNING) == 0U)) return;
 
-  if (client_ && LIKELY(client_->available())) {
-    if (UNLIKELY(pendingOpenSync_)) {
-      pendingOpenSync_ = false;
-      if (pendingSyncIsFirst_) {
-        Serial.println("[WebSocket] Sending initial state & config request...");
-        sendText("{\"type\":\"get_all_states\"}");
-      } else {
-        Serial.println("[WebSocket] Sending reconnect state sync & config request...");
-        sendText(stateProvider_ ? stateProvider_() : "{}");
-      }
-      requestConfig();
+  if (UNLIKELY(pendingOpenSync_.exchange(false, std::memory_order_acq_rel))) {
+    if (pendingSyncIsFirst_.load(std::memory_order_acquire)) {
+      Serial.println("[WebSocket] Sending initial state & config request...");
+      sendText("{\"type\":\"get_all_states\"}");
+    } else {
+      Serial.println("[WebSocket] Sending reconnect state sync & config request...");
+      sendText(stateProvider_ ? stateProvider_() : "{}");
     }
-
-    // 4-cycle CCOUNT hardware throttle (~66 Hz / 15ms) — zero millis() calls when idle!
-    if (LIKELY(!uniuno::asm_opt::is_cycle_interval_elapsed(
-            lastPollCycle_, uniuno::asm_opt::ms_to_cycles(WS_CLIENT_POLL_INTERVAL_MS)))) {
-      return;
-    }
-
-    client_->poll();
-
-    const unsigned long now = millis();
-    if (UNLIKELY(uniuno::asm_opt::is_timer_expired(now, lastPingTime_ + WS_PING_INTERVAL_MS))) {
-      client_->ping();
-      lastPingTime_ = now;
-    }
-    return;
+    requestConfig();
   }
 
-  // Disconnected path: gate reconnect deadline check with 50ms CCOUNT throttle
-  if (LIKELY(!uniuno::asm_opt::is_cycle_interval_elapsed(lastPollCycle_, uniuno::asm_opt::ms_to_cycles(50)))) {
-    return;
-  }
-
-  // Branchless assembly expiration check (wrap-safe for millis rollover)
-  const unsigned long now = millis();
-  if (hasConnectAttempted_ && !uniuno::asm_opt::is_timer_expired(now, nextConnectAttemptTime_)) {
-    return;
-  }
-
-  if (externalTlsBusy_ != nullptr && externalTlsBusy_()) {
-    return;
-  }
-
-  portENTER_CRITICAL(&flagsMux_);
-  flags_ |= FLAG_CONNECTING;
-  portEXIT_CRITICAL(&flagsMux_);
-
-  const BaseType_t taskResult =
-      xTaskCreatePinnedToCore(AchaemenidWebSocketClient::connectTask, "wsConnect", WS_CONNECT_TASK_STACK, this,
-                              WS_CONNECT_TASK_PRIO, &connectTaskHandle_, WS_CONNECT_TASK_CORE);
-
-  if (UNLIKELY(taskResult != pdPASS)) {
-    lastConnectAttemptTime_ = millis();
-    hasConnectAttempted_ = true;
-    if (consecutiveFailures_ < 255) ++consecutiveFailures_;
-    portENTER_CRITICAL(&flagsMux_);
-    flags_ &= ~FLAG_CONNECTING;
-    portEXIT_CRITICAL(&flagsMux_);
-    connectTaskHandle_ = nullptr;
-    const unsigned long nextRetryDelay =
-        consecutiveFailures_ >= WS_MAX_FAST_RETRIES ? WS_RETRY_DELAY_AFTER_MAX_FAILURES_MS : WS_RETRY_DELAY_MS;
-    nextConnectAttemptTime_ = lastConnectAttemptTime_ + nextRetryDelay;
-    Serial.printf("[WebSocket] Failed to create connection task (%u consecutive failures). Next retry in %lu ms.\n",
-                  static_cast<unsigned int>(consecutiveFailures_), nextRetryDelay);
+  if (UNLIKELY(rxRing_.hasPending())) {
+    rxRing_.drain([this](const uint8_t* frame, size_t frameLen) {
+      if (UNLIKELY(frame == nullptr || frameLen <= 1U)) return;
+      const bool isBinary = (frame[0] != 0U);
+      const char* payload = reinterpret_cast<const char*>(frame + 1U);
+      const size_t payloadLen = frameLen - 1U;
+      parser_.parseRaw(payload, payloadLen, isBinary);
+    });
   }
 }
 
 void AchaemenidWebSocketClient::onMessageCallback(const websockets::WebsocketsMessage& message) {
-  parser_.parseMessage(message);
+  const char* raw = message.c_str();
+  const size_t len = message.length();
+  if (UNLIKELY(raw == nullptr || len == 0U)) return;
+
+  const uint8_t typePrefix = message.isBinary() ? 0x01U : 0x00U;
+  if (UNLIKELY(!rxRing_.pushPrefixed(typePrefix, reinterpret_cast<const uint8_t*>(raw), len))) {
+    Serial.printf("[WebSocket] RX ring full; dropped %u-byte %s frame (total dropped=%lu)\n",
+                  static_cast<unsigned>(len), message.isBinary() ? "binary" : "text",
+                  static_cast<unsigned long>(rxRing_.droppedCount()));
+  }
 }
 
 void AchaemenidWebSocketClient::onEventsCallback(websockets::WebsocketsEvent event, const String& /*data*/) {
-  if (event == websockets::WebsocketsEvent::ConnectionOpened) {
-    bool isFirst;
-    portENTER_CRITICAL(&firstConnMux_);
-    isFirst = firstConnection_;
-    if (firstConnection_) firstConnection_ = false;
-    portEXIT_CRITICAL(&firstConnMux_);
-
-    if (isFirst) {
-      Serial.println("[WebSocket] Connection Opened (First). Queuing config and states request...");
-    } else {
-      Serial.println("[WebSocket] Connection Reopened. Queuing config and state sync...");
-    }
-    pendingSyncIsFirst_ = isFirst;
-    pendingOpenSync_ = true;
-  } else if (event == websockets::WebsocketsEvent::ConnectionClosed) {
-    pendingOpenSync_ = false;
+  if (event == websockets::WebsocketsEvent::ConnectionClosed) {
+    connected_.store(false, std::memory_order_release);
+    pendingOpenSync_.store(false, std::memory_order_release);
     Serial.println("[WebSocket] Connection Closed");
   }
 }

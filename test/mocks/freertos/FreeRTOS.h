@@ -21,3 +21,5 @@ struct portMUX_TYPE {
 #define vTaskDelay(ticks) do { (void)(ticks); } while (0)
 #define vTaskDelete(h) do { (void)(h); } while (0)
 #define xTaskCreatePinnedToCore(fn, name, stack, param, prio, handle, core) 1
+#define xTaskNotifyGive(h) do { (void)(h); } while (0)
+#define ulTaskNotifyTake(clearOnExit, ticksToWait) (0UL)

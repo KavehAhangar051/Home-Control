@@ -9,6 +9,8 @@
 #endif
 #include <Optimization/FastFunction.h>
 #include <Optimization/FramedSpscRing.h>
+#include <atomic>
+#include <cstdint>
 #include "MqttConfig.h"
 #include "MqttConnectionManager.h"
 
@@ -31,8 +33,11 @@ public:
   void connect();
   void disconnect(bool force = false);
   bool isConnected() const { return _mqttClient.connected(); }
-  bool isConnecting() const { return _connecting; }
+  bool isConnecting() const { return _connecting.load(std::memory_order_acquire); }
   void setExternalTlsBusyCheck(TlsBusyCheck fn) { _externalTlsBusy = fn; }
+
+  /// Core 1 self-healing & reconnect polling (50ms CCOUNT-throttled fast gate).
+  HOT_PATH void loop();
 
   /// ~2-cycle IRAM-safe check for commands queued from Core 0 (AsyncTCP) to Core 1 (loopTask).
   HOT_PATH FORCE_INLINE bool hasPendingCommands() const { return _rxRing.hasPending(); }
@@ -63,7 +68,7 @@ public:
 #ifdef UNIUNO_NATIVE_TEST
   AsyncMqttClient& testMqttClient() { return _mqttClient; }
   const MqttConfig& testConfig() const { return _config; }
-  bool testHasPendingReconfigureReconnect() const { return _reconnectAfterDisconnect; }
+  bool testHasPendingReconfigureReconnect() const { return _reconnectAfterDisconnect.load(std::memory_order_acquire); }
 #endif
 
 private:
@@ -81,9 +86,11 @@ private:
   size_t _messageTotal = 0;
   size_t _messageReceived = 0;
   bool _configured = false;
-  bool _reconnectAfterDisconnect = false;
-  bool _subscribed = false;
-  volatile bool _connecting = false;
+  std::atomic<bool> _reconnectAfterDisconnect{false};
+  std::atomic<bool> _subscribed{false};
+  std::atomic<bool> _connecting{false};
+  std::atomic<uint32_t> _connectStartMs{0};
+  uint32_t _lastLoopGateCycle = 0;
   TlsBusyCheck _externalTlsBusy = nullptr;
 #ifndef UNIUNO_NATIVE_TEST
   uint32_t _tlsFirstAttemptMs = 0;

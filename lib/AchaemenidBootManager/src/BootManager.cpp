@@ -394,6 +394,7 @@ void BootManager::handlePortalRoot() {
             "btn.disabled=true;st.textContent='در حال جستجوی شبکه‌های "
             "وای‌فای...';list.innerHTML='';"
             "fetch('/scan').then(function(r){return r.json();}).then(function(d){"
+            "if(d.scanning){setTimeout(scanWifi,600);return;}"
             "btn.disabled=false;if(!d.networks||!d.networks.length){st.textContent='هیچ شبکه‌ای پیدا "
             "نشد.';return;}"
             "st.textContent=d.networks.length+' شبکه پیدا شد؛ برای انتخاب روی نام آن کلیک کنید:';"
@@ -413,10 +414,27 @@ void BootManager::handlePortalRoot() {
 }
 
 void BootManager::handleWifiScan() {
+  if (!provisioningServer_) return;
   touchProvisioningActivity();
 
-  int n = WiFi.scanNetworks(false, false);
-  if (n < 0) n = 0;
+  int16_t n = WiFi.scanComplete();
+  if (n == WIFI_SCAN_FAILED) {
+    n = WiFi.scanNetworks(true, false);
+    if (n == WIFI_SCAN_RUNNING) {
+      provisioningServer_->sendHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+      provisioningServer_->send(200, "application/json; charset=utf-8", "{\"scanning\":true,\"networks\":[]}");
+      return;
+    }
+    if (n < 0) {
+      provisioningServer_->sendHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+      provisioningServer_->send(200, "application/json; charset=utf-8", "{\"scanning\":false,\"networks\":[]}");
+      return;
+    }
+  } else if (n == WIFI_SCAN_RUNNING) {
+    provisioningServer_->sendHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+    provisioningServer_->send(200, "application/json; charset=utf-8", "{\"scanning\":true,\"networks\":[]}");
+    return;
+  }
 
   // Deduplicate by SSID keeping strongest RSSI (max 15 entries to keep heap small)
   struct ScanEntry {
@@ -465,7 +483,7 @@ void BootManager::handleWifiScan() {
 
   String json;
   json.reserve(1024);
-  json += F("{\"networks\":[");
+  json += F("{\"scanning\":false,\"networks\":[");
   char escaped[128];
   for (int i = 0; i < count; ++i) {
     if (i > 0) json += ',';
@@ -799,6 +817,7 @@ void BootManager::stopProvisioningPortal() {
   provisioningServer_.reset();
   dnsServer_.reset();
   stopMdnsResponder();
+  WiFi.scanDelete();
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_STA);
 }

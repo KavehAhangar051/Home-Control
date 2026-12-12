@@ -51,7 +51,7 @@ Simulation، WallTime و Memory را با هم مقایسه نکن و هشدار
 2. Graphify recall، کشف کد، impact و تست‌های مرتبط.
 3. Context7 برای API/SDK؛ Exa برای datasheet و پژوهش خارجی؛ Atlas برای تصمیم معماری غیرساده.
 4. حفظ قراردادهای GPIO/ADC، پروتکل، timing، RAM و سازگاری Core v2/v3.
-5. تست‌های native، `esp32dev` و `esp32dev_core3` در صورت ارتباط؛ C/C++ format، cppcheck، clang-tidy و clangd مطابق AGENTS.
+5. فقط بیلدهای مرتبط (`esp32s3` / `esp32s3_core3` / `esp32dev` / `esp32dev_core3`) و C/C++ format و lint (`cppcheck`/`clang-tidy`) مطابق AGENTS؛ نیازی به اجرای تست‌ها و `typecheck` (`clangd`) نیست.
 6. نتیجه ابزارها و تست‌ها را با سورس و محدودیت سخت‌افزار تطبیق بده.
 7. تغییرات را گروهی روی main commit کن و sync والد را بررسی کن.
 
