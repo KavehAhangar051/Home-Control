@@ -1,3 +1,11 @@
+## Dashboard 1.46.1 — Unified typographic proportion system
+
+- Adds a single heading ladder across the dashboard: page `H1` 24–32px at weight 700, hero `H1`/`H2` 21–24px, panel `H2` 18–20px, item `H3` 15–16px, group `H4` 14–15px and subgroup `H5` 13–13.5px, all semibold except the two top roles, with line heights inside a tight 1.25–1.35 band so Persian dot placement and descenders never collide.
+- Sets body copy to a looser 1.6 leading and introduces a shared vertical rhythm (`--rhythm-1..4`, 1:2:3–4 units) that maps onto the existing fluid spacing scale, keeping heading-to-copy, within-group and between-section gaps proportional instead of ad hoc.
+- Keeps `font-synthesis-weight: none` so unavailable weights (for example 800 on Shabnam or Vazir) resolve to the nearest real face instead of being faux-boldened, and documents the per-family weight fallback rules.
+- Adds `tests/typography-proportion.test.mjs`, which locks the rhythm ratios, the body leading, the 1.25–1.35 heading band, the per-role weights and the documented size bands; the existing heading audit still enforces one `<h1>`, no skipped levels and no ad-hoc heading sizes.
+- Updates `DESIGN.md` with the proportion tables (heading ladder, line-height and spacing multipliers) and the 320px / 44px constraints.
+
 ## Dashboard 1.46.0 — Five bundled dashboard fonts
 
 - Replaces the optional webfont list with the five families shipped in `public/Fonts`: Dana (default), Kalameh, Pinar, Shabnam and Vazir. Every real weight of each family is registered locally — Kalameh 300–900, Pinar 500/700 (Persian digits) plus its 300–900 Latin companion, Shabnam and Vazir 100–700 — so no external or Google-hosted font is referenced or selectable anymore.

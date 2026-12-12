@@ -7,14 +7,14 @@
  * (24–32px → 21–24px → 18–20px → 15–16px → 14–15px → 13–13.5px) across both
  * mobile and desktop viewports.
  *
- * | Role       | Levels   | Size        | Weight |
- * | ---------- | -------- | ----------- | ------ |
- * | page       | h1       | 24–32px     | 700    |
- * | hero       | h1, h2   | 21–24px     | 700    |
- * | panel      | h2       | 18–20px     | 600    |
- * | item       | h3, h4   | 15–16px     | 600    |
- * | group      | h2, h3   | 14–15px     | 600    |
- * | subgroup   | h4, h5   | 13–13.5px   | 600    |
+ * | Role       | Levels        | Size        | Weight | Line height |
+ * | ---------- | ------------- | ----------- | ------ | ----------- |
+ * | page       | h1            | 24–32px     | 700    | 1.25        |
+ * | hero       | h1, h2        | 21–24px     | 700    | 1.25        |
+ * | panel      | h2            | 18–20px     | 600    | 1.3         |
+ * | item       | h3, h4        | 15–16px     | 600    | 1.35        |
+ * | group      | h2, h3        | 14–15px     | 600    | 1.35        |
+ * | subgroup   | h4, h5, h6    | 13–13.5px   | 600    | 1.3         |
  *
  * Rules:
  * - One `<h1>` per rendered view (`page`, or `hero` on dialog-width guard/auth states).
@@ -24,6 +24,8 @@
  * - A compact internal cluster header (drawer/palette section) may take `group`
  *   on an `<h2>`/`<h3>`: the role names the size tier, the level keeps the outline.
  * - Never size a heading with an ad-hoc `text-*` utility.
+ * - Line heights stay inside the 1.25–1.35 heading band; multi-line body copy uses
+ *   the looser body leading instead of tightening headings.
  *
  * @public
  */
@@ -40,9 +42,10 @@ export const HEADING_ROLE = {
 /** Semantic level and visual prominence stay paired; the audit asserts the ladder. */
 export interface HeadingScaleEntry {
   name: string;
-  levels: ReadonlyArray<1 | 2 | 3 | 4 | 5>;
+  levels: ReadonlyArray<1 | 2 | 3 | 4 | 5 | 6>;
   size: string;
   weight: 600 | 700;
+  leading: number;
 }
 
 /**
@@ -52,12 +55,12 @@ export interface HeadingScaleEntry {
  * @public
  */
 export const HEADING_SCALE: ReadonlyArray<HeadingScaleEntry> = [
-  { name: HEADING_ROLE.page, levels: [1], size: "24–32px", weight: 700 },
-  { name: HEADING_ROLE.hero, levels: [1, 2], size: "21–24px", weight: 700 },
-  { name: HEADING_ROLE.panel, levels: [2], size: "18–20px", weight: 600 },
-  { name: HEADING_ROLE.item, levels: [3, 4], size: "15–16px", weight: 600 },
-  { name: HEADING_ROLE.group, levels: [2, 3], size: "14–15px", weight: 600 },
-  { name: HEADING_ROLE.subgroup, levels: [4, 5], size: "13–13.5px", weight: 600 },
+  { name: HEADING_ROLE.page, levels: [1], size: "24–32px", weight: 700, leading: 1.25 },
+  { name: HEADING_ROLE.hero, levels: [1, 2], size: "21–24px", weight: 700, leading: 1.25 },
+  { name: HEADING_ROLE.panel, levels: [2], size: "18–20px", weight: 600, leading: 1.3 },
+  { name: HEADING_ROLE.item, levels: [3, 4], size: "15–16px", weight: 600, leading: 1.35 },
+  { name: HEADING_ROLE.group, levels: [2, 3], size: "14–15px", weight: 600, leading: 1.35 },
+  { name: HEADING_ROLE.subgroup, levels: [4, 5, 6], size: "13–13.5px", weight: 600, leading: 1.3 },
 ];
 
 /** Every role utility the stylesheet must define. */

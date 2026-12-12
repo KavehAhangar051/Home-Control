@@ -106,10 +106,30 @@ All dashboard dropdown selectors use the shared BeUI Morph Select surface in `co
   - **Group `<h3>`/`<h4>` — `heading-group`** (`14–15px` semibold): a labelled cluster of controls inside a panel (colour, slider style, Wi-Fi/AP sub-cards, compact palette panel titles).
   - **Subgroup `<h4>`/`<h5>`/`<h6>` — `heading-subgroup`** (`13–13.5px` semibold secondary): the innermost cluster labels (per-action rows, analog range bounds, per-edge action titles), keeping a `13px` mobile floor strictly above `12px` body/form helper copy while distinguishing itself via secondary text color.
   - Levels never skip: a heading is at most one level below its container. Two `<h1>`s in mutually exclusive render branches (guard vs. main view) are allowed and verified as branch-exclusive by the audit; `CardTitle` accepts `as="h2" | "h3" | "h4"` so a card can sit at the right level without leaving the scale.
+
+  **نظام نسبت تایپوگرافی (Typographic & Spatial Proportion System).** همهٔ سطوح عنوان از یک نردبان واحد با نسبت پله‌ای پیوسته (حدود ۱.۲ تا ۱.۲۵) استفاده می‌کنند؛ اندازه و ارتفاع خط در `app/globals.css` و در `tests/heading-scale.ts` تعریف شده و توسط `tests/heading-hierarchy.test.mjs` و `tests/typography-proportion.test.mjs` بررسی می‌شوند:
+
+  | سطح                                        | اندازه (موبایل → دسکتاپ)        | وزن | ارتفاع خط |
+  | ------------------------------------------- | -------------------------------- | --- | ---------- |
+  | `H1` صفحه (`heading-page`)                  | ۲۴px → ۲۸px → ۳۲px (`sm`/`lg`)   | ۷۰۰ | ۱.۲۵       |
+  | `H1`/`H2` hero (`heading-hero`)             | ۲۱px → ۲۴px                     | ۷۰۰ | ۱.۲۵       |
+  | `H2` پنل یا گروه (`heading-panel`)          | ۱۸px → ۲۰px                     | ۶۰۰ | ۱.۳۰       |
+  | `H3` کارت/ردیف (`heading-item`)             | ۱۵px → ۱۶px                     | ۶۰۰ | ۱.۳۵       |
+  | `H4` زیربخش (`heading-group`)               | ۱۴px → ۱۵px                     | ۶۰۰ | ۱.۳۵       |
+  | `H5` برچسب داخلی (`heading-subgroup`)      | ۱۳px → ۱۳.۵px                   | ۶۰۰ | ۱.۳۰       |
+  | متن بدنه / برچسب فیلد                      | ۱۴–۱۵px (ورودی موبایل ≥ ۱۶px)    | ۴۰۰ / ۵۰۰ | ۱.۶     |
+  | زیرمتن راهنما و متادیتا                     | ۱۲–۱۳px                         | ۴۰۰ | ۱.۵        |
+
+  - ارتفاع خط تیترها عمداً در باند ۱.۲۵–۱.۳۵ می‌ماند تا «نقطه‌گذاری و کشیدگی» فارسی و فونت‌های پینار/کلامه/وزیرمتن به هم نچسبند؛ متن‌های چندخطی و راهنماها به‌جای فشرده‌شدن تیتر، ارتفاع بازتر (۱.۶) می‌گیرند.
+  - `font-synthesis-weight: none` را نگه می‌داریم تا وزن‌های غیرممکن (مثلاً ۸۰۰ برای شبنام) با ضخیم‌سازی مصنوعی تولید نشود؛ در عوض نزدیک‌ترین وزن واقعی ثبت‌شده همان خانواده انتخاب می‌شود (کلامه ۸۰۰ → Bold، شبنام/وزیرمتن ۶۰۰ → Medium).
+  - `font-size-adjust: 0.528` (نسبت ارتفاع x دانا) روی `html` اندازهٔ بصری را میان پنج فونت نگه می‌دارد؛ تفاوت باقی‌مانده در عرض‌ها نامعتبر نیست و با `text-wrap: balance` روی تیترها و `pretty` روی پاراگراف‌ها کم‌سفته می‌شود.
+
+  **ریتم فضایی.** فاصله‌ها روی یک واحد مشترک (`--rhythm-unit` = `--space-fluid-unit`) سوار می‌شوند: یک واحد از تیتر تا زیرمتن خودش، دو واحد میان المان‌های هم‌گروه، و سه تا چهار واحد میان بخش‌های مجزا. توکن‌های موجود همین مقیاس را پیاده می‌کنند (`--space-fluid-xs` = ۲ واحد، `--space-fluid-sm` = ۳، `--space-fluid-md` = ۴، `--space-fluid-lg` = ۶)؛ هر پدینگ کارت/پنل باید با اندازهٔ متنش متناسب بماند و در بوم آزاد و ترلیس، تیتر گروه (`H2`) همیشه بزرگ‌تر یا چگال‌تر از تیتر کارت‌های فرزند (`H3`) بماند.
+
   - Field labels: `14px` semibold (`text-sm font-semibold text-text-primary`). Group legends and compact section labels stay visually subordinate to field labels: `12px–13px` medium (`text-xs font-medium text-text-secondary sm:text-[13px]`).
   - Selectable card titles mirror `heading-item` (`14–15px` semibold) with readable `text-xs sm:text-[13px] text-text-secondary` summaries (avoiding faint `text-[11px] text-text-muted` on primary options).
   - Form inputs & selects: `h-11 text-base sm:text-sm` (`16px` mobile floor preventing iOS auto-zoom, `14px` desktop) with tabular monospace figures (`font-mono tabular-nums`) for GPIO pins, frequencies, timers, and counters.
-  - Group distinct form sections with deliberate whitespace (typically `16px–24px` between groups and `8px–12px` within a field group) rather than stacking horizontal rules; avoid oversized gaps that push controls below the fold on mobile, and align `DashboardIconPicker` labels and triggers cleanly in RTL. Keep Persian labels concise, direct, free of raw Markdown punctuation or translationese shells, and consistent on «قطعه» (rather than mixing «سگمنت» and «ماژول») across user-facing controls and hints.
+  - Group distinct form sections with deliberate whitespace on the shared rhythm (`2–3` units ≈ `8px–12px` within a field group, `3–4` units ≈ `12px–16px` between groups) rather than stacking horizontal rules; avoid oversized gaps that push controls below the fold on mobile, and align `DashboardIconPicker` labels and triggers cleanly in RTL. Keep Persian labels concise, direct, free of raw Markdown punctuation or translationese shells, and consistent on «قطعه» (rather than mixing «سگمنت» and «ماژول») across user-facing controls and hints.
 - Settings helper copy, warnings, version metadata, macro summaries, and animation descriptions use a `12px` minimum on mobile (`text-xs`); reserve smaller sizes for nonessential decorative marks only. Use `text-text-secondary` for readable supporting copy rather than low-contrast muted text.
 
 ## Layout and responsive behavior
