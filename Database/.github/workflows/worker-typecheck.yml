@@ -3,6 +3,17 @@ name: Worker typecheck
 on:
   push:
     branches: ["main"]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+      - "wrangler.jsonc"
+      - "worker-configuration.d.ts"
+      - ".github/workflows/worker-typecheck.yml"
+  # Keep PR checks unconditional so required status checks cannot remain pending
+  # when GitHub skips a workflow because of path filtering.
   pull_request:
     branches: ["main"]
   workflow_dispatch:
