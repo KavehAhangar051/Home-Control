@@ -12,10 +12,11 @@ on:
 permissions:
   contents: write
 
-# Never cancel an active synchronization. Keep every pending request in order.
+# Never cancel an active synchronization; keep only the newest pending reconciliation.
 concurrency:
   group: home-control-bidirectional-sync
   cancel-in-progress: false
+  queue: single
 
 jobs:
   synchronize:
