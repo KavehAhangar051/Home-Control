@@ -2,6 +2,7 @@
 
 import WorkflowStageshow from "@/components/stageshow/WorkflowStageshow";
 import { CloudUpload, Plus } from "@/components/ui/hugeicons-groups/shell";
+import { ExecutionBoundaryNotice } from "../ExecutionBoundaryNotice";
 import { WorkflowSchematicSymbol } from "./WorkflowSchematicSymbols";
 
 interface WorkflowEmptyStateProps {
@@ -38,6 +39,8 @@ export default function WorkflowEmptyState({
                 گیت‌های منطقی، تایمرها و قطعات خانه را روی بوم قرار دهید و به هم متصل کنید.
               </p>
             </div>
+
+            <ExecutionBoundaryNotice kind="browser-tab" className="w-full" />
 
             <div className="flex flex-wrap items-center gap-2.5">
               <button

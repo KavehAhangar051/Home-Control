@@ -4,10 +4,13 @@ import {
   AlertCircle,
   CheckCircle2,
   Download,
+  Globe,
   LoaderCircle,
   RefreshCw,
   ShieldCheck,
+  Smartphone,
 } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { HoldConfirmButton, PluckedLink } from "@/components/microinteractions";
@@ -409,7 +412,42 @@ export default function OtaSection() {
 
   if (!isNative) {
     return (
-      <div className="space-y-fluid-md">
+      <div className="space-y-fluid-md" dir="rtl">
+        <section className="flex items-start gap-fluid-sm rounded-2xl border border-border-color bg-card-bg p-fluid-sm">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent3/10 text-accent3">
+            <Globe className="size-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 space-y-1">
+            <h2 className="heading-panel">وضعیت نسخه وب داشبورد</h2>
+            <p className="text-xs leading-6 text-text-secondary">
+              داشبورد تحت وب همواره آخرین نسخه منتشرشده سرور را نمایش می‌دهد و نیازی به دریافت دستی
+              فایل OTA یا APK روی مرورگر دسکتاپ ندارد.
+            </p>
+          </div>
+        </section>
+
+        <section className="flex flex-wrap items-center justify-between gap-fluid-sm rounded-2xl border border-border-color bg-card-bg-solid p-fluid-sm">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border-color bg-bg-main text-accent3">
+              <Smartphone className="size-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 space-y-1">
+              <h2 className="heading-panel">نصب اپلیکیشن اختصاصی اندروید</h2>
+              <p className="text-xs leading-6 text-text-secondary">
+                برای استفاده از آیکون لانچر اختصاصی، ویجت متحرک صفحه اصلی و تشخیص گفتار آفلاین Vosk
+                روی گوشی، نسخه APK را از صفحه دریافت نصب کنید.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/download"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent3 px-4 text-xs font-semibold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          >
+            <Download className="size-4 shrink-0" aria-hidden="true" />
+            <span>صفحه دریافت و راهنمای APK</span>
+          </Link>
+        </section>
+
         <AndroidDownloadCard />
         <PwaUpdateManager />
       </div>

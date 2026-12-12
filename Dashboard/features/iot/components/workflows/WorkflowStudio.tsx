@@ -10,6 +10,7 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import { usePortalTarget } from "@/lib/hooks/use-portal-target";
+import { ExecutionBoundaryNotice } from "../ExecutionBoundaryNotice";
 import { useWorkflowStudio } from "./useWorkflowStudio";
 import WorkflowEmptyState from "./WorkflowEmptyState";
 import WorkflowFooterControls from "./WorkflowFooterControls";
@@ -146,6 +147,10 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
         onShareWorkflow={studio.handleShareWorkflow}
         onImportWorkflow={studio.handleImportWorkflow}
       />
+
+      <div className="border-b border-border-color bg-card-bg/85 px-2.5 py-1.5 sm:px-3">
+        <ExecutionBoundaryNotice kind="browser-tab" compact className="rounded-lg" />
+      </div>
 
       {/* Mobile & Tablet Overlay Node Palette Drawer */}
       {!isDesktop && (

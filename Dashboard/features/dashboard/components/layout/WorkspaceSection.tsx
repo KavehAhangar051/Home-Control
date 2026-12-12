@@ -24,6 +24,7 @@ import { useDashboard, useDashboardActions } from "@/features/dashboard/context/
 import {
   AUTOMATIONS_TABS,
   type AutomationsTabId,
+  getVisibleSettingsTabs,
   LIGHTING_TABS,
   MODULES_TABS,
   type ModulesTabId,
@@ -33,6 +34,7 @@ import {
   WORKSPACE_VIEW_META,
 } from "@/features/dashboard/navigation";
 import {
+  ExecutionBoundaryNotice,
   persistStoreConfigToCloudflare,
   publishDeleteAuxNodeCommand,
   publishDeleteSegmentCommand,
@@ -41,6 +43,7 @@ import {
   useIoTStore,
 } from "@/features/iot";
 import { canBridgeUserEditHardwareConfig, canBridgeUserUseVoice } from "@/lib/authSessionBridge";
+import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import {
   FormPanelSkeleton,
@@ -171,6 +174,13 @@ const OtaSection = createRetryableLazy(() => import("@/features/settings/public/
   loading: <FormPanelSkeleton />,
 });
 
+const AndroidPlatformSection = createRetryableLazy(
+  () => import("@/features/settings/public/AndroidPlatformSection"),
+  {
+    loading: <FormPanelSkeleton />,
+  },
+);
+
 const LightingWorkspace = createRetryableLazy(
   () => import("@/features/lighting/public/LightingWorkspace"),
   {
@@ -180,7 +190,7 @@ const LightingWorkspace = createRetryableLazy(
 
 type WorkspaceSectionView = "modules" | "lighting" | "automations" | "settings";
 
-function useActiveSubsectionMeta(view: WorkspaceSectionView) {
+function useActiveSubsectionMeta(view: WorkspaceSectionView, isAndroidNative: boolean) {
   const activeModulesTab = useIoTStore((state) => state.activeModulesTab);
   const activeLightingTab = useIoTStore((state) => state.activeLightingTab);
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
@@ -204,16 +214,17 @@ function useActiveSubsectionMeta(view: WorkspaceSectionView) {
     return { title: found.title, icon: found.icon };
   }
 
-  const resolvedSettingsTab = resolveSettingsTabId(rawActiveSettingsTab);
+  const resolvedSettingsTab = resolveSettingsTabId(rawActiveSettingsTab, isAndroidNative);
   const found = SETTINGS_TAB_MAP.get(resolvedSettingsTab) ?? SETTINGS_TABS[0];
 
   return { title: found.title, icon: found.icon };
 }
 
 export default function WorkspaceSection({ view }: { view: WorkspaceSectionView }) {
+  const isAndroidNative = useIsAndroidNative();
   const meta = WORKSPACE_VIEW_META[view];
   const Icon = meta.sectionIcon;
-  const activeSubsection = useActiveSubsectionMeta(view);
+  const activeSubsection = useActiveSubsectionMeta(view, isAndroidNative);
   const SubsectionIcon = activeSubsection.icon;
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
 
@@ -676,6 +687,8 @@ const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
         ariaLabel="زیربخش‌های اتوماسیون‌ها"
       />
 
+      <ExecutionBoundaryNotice kind="cloudflare" />
+
       <AutomationProvider>
         <div className="min-w-0">
           {/* React 19.2 Activity preserves in-progress AutomationForm state when browsing existing rules */}
@@ -703,8 +716,10 @@ function WorkflowsCanvasSection() {
 
 const ActiveSettingsPanel = React.memo(function ActiveSettingsPanel({
   activeTab,
+  isAndroidNative,
 }: {
   activeTab: string;
+  isAndroidNative: boolean;
 }) {
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
   const setAnimationsEnabled = useIoTStore((state) => state.setAnimationsEnabled);
@@ -712,7 +727,7 @@ const ActiveSettingsPanel = React.memo(function ActiveSettingsPanel({
   const setHeaderTitle = useIoTStore((state) => state.setHeaderTitle);
   const isDark = useIoTStore((state) => state.isDark);
 
-  switch (resolveSettingsTabId(activeTab)) {
+  switch (resolveSettingsTabId(activeTab, isAndroidNative)) {
     case "colors":
       return <ColorsSection />;
     case "mqtt":
@@ -735,6 +750,8 @@ const ActiveSettingsPanel = React.memo(function ActiveSettingsPanel({
           isDark={isDark}
         />
       );
+    case "android":
+      return <AndroidPlatformSection />;
     case "updates":
       return <OtaSection />;
     default:
@@ -743,37 +760,24 @@ const ActiveSettingsPanel = React.memo(function ActiveSettingsPanel({
 });
 
 const SettingsWorkspace = React.memo(function SettingsWorkspace() {
+  const isAndroidNative = useIsAndroidNative();
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
   const canUseVoice = canBridgeUserUseVoice(bridgeUser);
 
   const visibleSettingsTabs = useMemo(
     () =>
-      SETTINGS_TABS.filter((tab) => {
-        if (
-          !canEditHardware &&
-          (tab.id === "mqtt" ||
-            tab.id === "wifi" ||
-            tab.id === "conditions" ||
-            tab.id === "macros" ||
-            tab.id === "updates" ||
-            tab.id === "voice")
-        ) {
-          return false;
-        }
-
-        if (!canUseVoice && tab.id === "voice") {
-          return false;
-        }
-
-        return true;
+      getVisibleSettingsTabs({
+        canEditHardware,
+        canUseVoice,
+        isAndroidNative,
       }),
-    [canEditHardware, canUseVoice],
+    [canEditHardware, canUseVoice, isAndroidNative],
   );
 
   const rawActiveTab = useIoTStore((state) => state.activeSettingsTab);
   const setActiveTab = useIoTStore((state) => state.setActiveSettingsTab);
-  const resolvedTab = resolveSettingsTabId(rawActiveTab);
+  const resolvedTab = resolveSettingsTabId(rawActiveTab, isAndroidNative);
   const activeTab: SettingsTabId = visibleSettingsTabs.some((t) => t.id === resolvedTab)
     ? resolvedTab
     : (visibleSettingsTabs[0]?.id ?? "layout");
@@ -822,7 +826,7 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
                         slide={SETTINGS_PANEL_SLIDE}
                         transition={SETTINGS_PANEL_TRANSITION}
                       >
-                        <ActiveSettingsPanel activeTab={tab.id} />
+                        <ActiveSettingsPanel activeTab={tab.id} isAndroidNative={isAndroidNative} />
                       </Effect>
                     )}
                   </Activity>

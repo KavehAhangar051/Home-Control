@@ -11,12 +11,14 @@ import {
 } from "@/features/dashboard/navigation";
 import type { WorkspaceView } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
+import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 
 interface DashboardBreadcrumbTrailProps {
   activeView: Exclude<WorkspaceView, "home">;
 }
 
 export default function DashboardBreadcrumbTrail({ activeView }: DashboardBreadcrumbTrailProps) {
+  const isAndroidNative = useIsAndroidNative();
   const activeModulesTab = useIoTStore((s) => s.activeModulesTab);
   const activeLightingTab = useIoTStore((s) => s.activeLightingTab);
   const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);
@@ -33,7 +35,9 @@ export default function DashboardBreadcrumbTrail({ activeView }: DashboardBreadc
         : activeView === "automations"
           ? AUTOMATIONS_TABS.find((t) => t.id === activeAutomationsTab)
           : activeView === "settings"
-            ? SETTINGS_TABS.find((t) => t.id === resolveSettingsTabId(rawSettingsTab))
+            ? SETTINGS_TABS.find(
+                (t) => t.id === resolveSettingsTabId(rawSettingsTab, isAndroidNative),
+              )
             : null;
 
   const SubSectionIcon = subSectionMeta?.icon;

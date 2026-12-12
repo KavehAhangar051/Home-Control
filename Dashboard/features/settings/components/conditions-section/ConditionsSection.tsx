@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import type { AnalogRangeRule, SegmentRule } from "@/features/iot";
 import {
+  ExecutionBoundaryNotice,
   isAnalogInputSegment,
   isDigitalSensorInput,
   isReadOnlyInputSegment,
@@ -78,6 +79,8 @@ export default function ConditionsSection() {
           {inputSegments.length} ورودی
         </span>
       </div>
+
+      <ExecutionBoundaryNotice kind="esp32" />
 
       {inputSegments.length === 0 ? (
         <Effect

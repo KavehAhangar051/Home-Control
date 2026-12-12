@@ -1,15 +1,18 @@
+import { ChevronLeft, Smartphone } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 import { Effect } from "@/components/animate-ui/primitives/effects";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore } from "@/features/iot";
+import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { VoiceCommandEditCard, VoiceCommandViewCard } from "./VoiceCommandCard";
 import { VoiceTranscriptOverlay } from "./VoiceTranscriptOverlay";
-import { SpeechModelManager } from "./SpeechModelManager";
 
 export default function VoiceCommandsSection() {
+  const isAndroidNative = useIsAndroidNative();
   const voiceCommands = useIoTStore((s) => s.voiceCommands);
   const setVoiceCommands = useIoTStore((s) => s.setVoiceCommands);
+  const setActiveSettingsTab = useIoTStore((s) => s.setActiveSettingsTab);
   const segments = useIoTStore((s) => s.segments);
   const macros = useIoTStore((s) => s.macros);
   const isListening = useIoTStore((s) => s.isListening);
@@ -93,7 +96,22 @@ export default function VoiceCommandsSection() {
         </button>
       </div>
 
-      <SpeechModelManager />
+      {isAndroidNative && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main/60 p-3">
+          <div className="flex min-w-0 items-center gap-2 text-xs text-text-secondary">
+            <Smartphone className="size-4 shrink-0 text-accent3" aria-hidden="true" />
+            <span>مدل‌های صوتی آفلاین Vosk و سرویس گوش‌دادن همیشگی در بخش اندروید قرار دارند.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveSettingsTab("android")}
+            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-border-color bg-card-bg-solid px-3 text-xs font-semibold text-text-primary transition-colors hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          >
+            <span>رفتن به تنظیمات اپ اندروید</span>
+            <ChevronLeft className="size-3.5 shrink-0" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       <VoiceTranscriptOverlay isListening={isListening} voiceTranscript={voiceTranscript} />
 

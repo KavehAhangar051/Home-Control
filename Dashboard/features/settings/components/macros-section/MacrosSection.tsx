@@ -3,23 +3,24 @@
 import { useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { DashboardIconPicker } from "@/components/reui/dashboard-icon-picker";
-import { Edit2, Info } from "@/components/ui/hugeicons-groups/controls";
-import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
+import { Edit2, Info } from "@/components/ui/hugeicons-groups/controls";
+import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { MacroGlyph } from "@/features/dashboard";
 import {
-  type Macro,
-  type MacroAction,
-  useIoTStore,
   clampPwmResolution,
+  ExecutionBoundaryNotice,
+  getMacroActionConditions,
   hasExplicitAnalogTargetValue,
   isAnalogOutputSegment,
-  percentToAnalogDuty,
-  getMacroActionConditions,
   isControllableMacroOutput,
+  type Macro,
+  type MacroAction,
   normalizeMacroRecord,
+  percentToAnalogDuty,
+  useIoTStore,
   validateMacroDraft,
 } from "@/features/iot";
 import { MacroActionCard } from "./MacroActionCard";
@@ -206,6 +207,8 @@ export default function MacrosSection() {
           <span>ساخت دکمه</span>
         </Button>
       </div>
+
+      <ExecutionBoundaryNotice kind="dashboard-manual" className="mt-fluid-sm" />
 
       {!outputs.length && (
         <div

@@ -16,9 +16,9 @@ import {
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import {
   DASHBOARD_THEME_PRESETS,
-  DEFAULT_THEME_PRESET_ID,
   type DashboardThemeOverrides,
   type DashboardThemePresetId,
+  DEFAULT_THEME_PRESET_ID,
 } from "@/components/motion/theme-presets";
 import { THEME_VARIANTS, type ThemeVariant } from "@/components/motion/theme-toggle-config";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
@@ -28,7 +28,6 @@ import { useIoTStore, usePreferencesStore } from "@/features/iot";
 import { lookupDarkPalette, lookupLightPalette } from "@/lib/gpuLut";
 import { triggerHaptic } from "@/lib/haptics";
 import SliderStyleSection from "./SliderStyleSection";
-import AppIconPickerSection from "../daily-icons/AppIconPickerSection";
 
 const QUICK_SWATCHES = [
   "#E5E7EB",
@@ -345,8 +344,6 @@ export default function ColorsSection() {
           />
         </div>
       </section>
-
-      <AppIconPickerSection />
 
       <section className="space-y-fluid-xs border-b border-border-color pb-fluid-sm">
         <div className="space-y-1">

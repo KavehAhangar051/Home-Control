@@ -9,8 +9,11 @@ export {
 } from "./components/conditions/ActionConditionsEditor";
 
 export { RuleEffectActionFields } from "./components/conditions/RuleEffectActionFields";
-
 export { default as DashboardStyles } from "./components/DashboardStyles";
+export {
+  type ExecutionBoundaryKind,
+  ExecutionBoundaryNotice,
+} from "./components/ExecutionBoundaryNotice";
 
 export { default as WorkspaceSkeleton } from "./components/workspace/components/WorkspaceSkeleton";
 

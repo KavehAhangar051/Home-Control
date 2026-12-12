@@ -15,6 +15,7 @@ import {
   Paintbrush,
   Palette,
   Radio,
+  Smartphone,
   Sparkles,
   Volume2,
   Wifi,
@@ -93,7 +94,8 @@ export type SettingsTabId =
   | "voice"
   | "macros"
   | "stability"
-  | "updates";
+  | "updates"
+  | "android";
 
 export interface SettingsTabMeta {
   id: SettingsTabId;
@@ -120,15 +122,66 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
   { id: "voice", title: "دستورات صوتی", compactTitle: "دستورات صوتی", icon: Mic },
   { id: "macros", title: "دکمه‌های سفارشی", compactTitle: "دکمه‌های سفارشی", icon: Zap },
   { id: "stability", title: "پایداری و بهینه‌سازی", compactTitle: "پایداری", icon: Gauge },
-  { id: "updates", title: "به‌روزرسانی اپلیکیشن", compactTitle: "به‌روزرسانی", icon: Download },
+  { id: "updates", title: "به‌روزرسانی و دریافت", compactTitle: "به‌روزرسانی", icon: Download },
+  {
+    id: "android",
+    title: "تنظیمات اپلیکیشن اندروید",
+    compactTitle: "اپ اندروید",
+    icon: Smartphone,
+  },
 ] as const;
+
+export interface VisibleSettingsTabsOptions {
+  canEditHardware: boolean;
+  canUseVoice: boolean;
+  isAndroidNative: boolean;
+}
+
+/**
+ * Single authoritative platform + RBAC filter for Settings subsections across
+ * sidebar accordion, mobile dock, and settings tab bar.
+ */
+export function getVisibleSettingsTabs({
+  canEditHardware,
+  canUseVoice,
+  isAndroidNative,
+}: VisibleSettingsTabsOptions): readonly SettingsTabMeta[] {
+  return SETTINGS_TABS.filter((tab) => {
+    if (tab.id === "android") return isAndroidNative;
+
+    if (tab.id === "updates") return !isAndroidNative && canEditHardware;
+
+    if (
+      !canEditHardware &&
+      (tab.id === "mqtt" ||
+        tab.id === "wifi" ||
+        tab.id === "conditions" ||
+        tab.id === "macros" ||
+        tab.id === "voice")
+    ) {
+      return false;
+    }
+
+    if (!canUseVoice && tab.id === "voice") return false;
+
+    return true;
+  });
+}
 
 /**
  * Normalizes legacy or alias settings tab identifiers (e.g. "voice-commands" -> "voice")
- * to guarantee a valid SettingsTabId contract.
+ * and maps platform-exclusive tabs cleanly between Web ("updates") and native Android ("android").
  */
-export function resolveSettingsTabId(tab: string): SettingsTabId {
+export function resolveSettingsTabId(tab: string, isAndroidNative?: boolean): SettingsTabId {
   if (tab === "voice-commands") return "voice";
+
+  if (tab === "android") {
+    return isAndroidNative === false ? "updates" : "android";
+  }
+
+  if (tab === "updates" && isAndroidNative === true) {
+    return "android";
+  }
 
   if (
     tab === "theme" ||
@@ -137,8 +190,10 @@ export function resolveSettingsTabId(tab: string): SettingsTabId {
     tab === "fonts" ||
     tab === "appearance" ||
     tab === "personalization"
-  )
+  ) {
     return "colors";
+  }
+
   const matched = SETTINGS_TABS.find((item) => item.id === tab);
 
   return matched ? matched.id : "layout";

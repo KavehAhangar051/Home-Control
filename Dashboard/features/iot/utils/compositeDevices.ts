@@ -16,6 +16,13 @@ export {
   MIN_THERMOSTAT_TARGET_C,
 } from "./compositeDevices.constants";
 export {
+  type CompositeDeviceHealthSummary,
+  type CompositeHealthTone,
+  type CompositeMemberHealthItem,
+  type CompositeMemberHealthStatus,
+  evaluateCompositeDeviceHealth,
+} from "./compositeDevices.health";
+export {
   COMPOSITE_DEVICE_KINDS,
   type CompositeDeviceKindMeta,
   createCompositeDeviceId,

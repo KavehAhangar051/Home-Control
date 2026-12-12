@@ -9,6 +9,11 @@ export const DAILY_ICON_DAYS = [
 ] as const;
 
 export type DailyIconDay = (typeof DAILY_ICON_DAYS)[number]["key"];
+
+/**
+ * `"favicon"` is retained solely for backward compatibility with older persisted
+ * user preference snapshots; browser favicons are no longer customized.
+ */
 export type DailyIconKind = "favicon" | "app";
 
 export interface DailyIconAssignment {

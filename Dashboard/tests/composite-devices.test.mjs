@@ -9,6 +9,7 @@ import {
   buildSegmentCompositeUsageMap,
   buildThermostatHardwareRule,
   collectHiddenCompositeSegmentIds,
+  evaluateCompositeDeviceHealth,
   evaluateSmartDoorState,
   evaluateThermostatState,
   getCompositeDevicesForGroup,
@@ -283,8 +284,8 @@ describe("Composite Smart Devices domain engine", () => {
       device: thermostat,
       sensorSegment: segmentsById.get("seg-lm35"),
       segmentsById,
-      pinsState: { "25": false, "26": true },
-      pinsAnalogValue: { "34": 300 },
+      pinsState: { 25: false, 26: true },
+      pinsAnalogValue: { 34: 300 },
     });
     assert.equal(coldEval.currentTempC, 20);
     assert.equal(coldEval.status, "heating");
@@ -296,8 +297,8 @@ describe("Composite Smart Devices domain engine", () => {
       device: thermostat,
       sensorSegment: segmentsById.get("seg-lm35"),
       segmentsById,
-      pinsState: { "25": true, "26": false },
-      pinsAnalogValue: { "34": 340 },
+      pinsState: { 25: true, 26: false },
+      pinsAnalogValue: { 34: 340 },
     });
     assert.equal(holdEval.currentTempC, 24);
     assert.equal(holdEval.commands.find((c) => c.pin === "25")?.desiredOn, true);
@@ -308,8 +309,8 @@ describe("Composite Smart Devices domain engine", () => {
       device: thermostat,
       sensorSegment: segmentsById.get("seg-lm35"),
       segmentsById,
-      pinsState: { "25": true, "26": false },
-      pinsAnalogValue: { "34": 380 },
+      pinsState: { 25: true, 26: false },
+      pinsAnalogValue: { 34: 380 },
     });
     assert.equal(hotEval.currentTempC, 28);
     assert.equal(hotEval.status, "cooling");
@@ -359,7 +360,7 @@ describe("Composite Smart Devices domain engine", () => {
       sensorSegment: segmentsById.get("seg-door-sensor"),
       controlSegment: segmentsById.get("seg-door-relay"),
       lockSegment: segmentsById.get("seg-door-lock"),
-      pinsState: { "14": true, "27": false, "12": true },
+      pinsState: { 14: true, 27: false, 12: true },
     });
     assert.equal(openState.isOpen, true);
     assert.equal(openState.hasLock, true);
@@ -375,7 +376,7 @@ describe("Composite Smart Devices domain engine", () => {
       sensorSegment: segmentsById.get("seg-door-sensor"),
       controlSegment: segmentsById.get("seg-door-relay"),
       lockSegment: undefined,
-      pinsState: { "14": true },
+      pinsState: { 14: true },
     });
     assert.equal(closedNc.isOpen, false);
     assert.equal(closedNc.statusLabel, "بسته است");
@@ -512,5 +513,117 @@ describe("Composite Smart Devices domain engine", () => {
     assert.equal(roundTripped.compositeDevices?.length, 2);
     assert.equal(roundTripped.compositeDevices?.[0].id, "cmp-thermo");
     assert.equal(roundTripped.compositeDevices?.[1].id, "cmp-door");
+  });
+
+  it("evaluates per-member health for missing, offline, invalid telemetry, and healthy composite devices", () => {
+    const thermostat = {
+      id: "cmp-health-thermo",
+      kind: "thermostat",
+      title: "ترموستات آزمایشی",
+      group: "پذیرایی",
+      hideMemberSegments: true,
+      thermostat: {
+        sensorSegmentId: "seg-lm35",
+        outputs: [{ segmentId: "seg-heater", role: "heating" }],
+        targetTempC: 24,
+        hysteresisC: 1,
+        mode: "auto",
+        syncHardwareRules: true,
+      },
+    };
+
+    const healthy = evaluateCompositeDeviceHealth({
+      device: thermostat,
+      segmentsById,
+      pinsAnalogValue: { 34: 340 },
+      hasReceivedMqttStatus: true,
+      isMqttDeviceOnline: true,
+    });
+    assert.equal(healthy.overallStatus, "ok");
+    assert.equal(healthy.unhealthyCount, 0);
+    assert.equal(healthy.healthyCount, 2);
+    assert.equal(healthy.totalCount, 2);
+
+    const invalidReading = evaluateCompositeDeviceHealth({
+      device: thermostat,
+      segmentsById,
+      pinsAnalogValue: { 34: 9999 },
+      hasReceivedMqttStatus: true,
+      isMqttDeviceOnline: true,
+    });
+    assert.equal(invalidReading.overallStatus, "error");
+    assert.equal(invalidReading.unhealthyCount, 1);
+    assert.equal(invalidReading.members[0].status, "invalid");
+    assert.equal(invalidReading.members[0].roleLabel, "سنسور دما");
+    assert.match(invalidReading.headline, /سنسور دما/);
+
+    const missingReading = evaluateCompositeDeviceHealth({
+      device: thermostat,
+      segmentsById,
+      pinsAnalogValue: {},
+      hasReceivedMqttStatus: true,
+      isMqttDeviceOnline: true,
+    });
+    assert.equal(missingReading.overallStatus, "error");
+    assert.equal(missingReading.members[0].status, "invalid");
+
+    const doorWithVirtualLock = {
+      id: "cmp-health-door",
+      kind: "smart_door",
+      title: "درب حیاط",
+      group: "حیاط",
+      hideMemberSegments: true,
+      smartDoor: {
+        sensorSegmentId: "seg-door-sensor",
+        controlSegmentId: "seg-door-relay",
+        lockSegmentId: "seg-virtual-lock",
+        activeMeansOpen: true,
+        actionMode: "pulse",
+      },
+    };
+    const extendedSegments = new Map(segmentsById);
+    extendedSegments.set("seg-virtual-lock", {
+      id: "seg-virtual-lock",
+      pin: "102:1",
+      title: "قفل حیاط",
+      group: "حیاط",
+      type: "gpio_toggle",
+      mode: "toggle",
+      isVirtual: true,
+      nodeId: 2,
+    });
+
+    const offlineAux = evaluateCompositeDeviceHealth({
+      device: doorWithVirtualLock,
+      segmentsById: extendedSegments,
+      auxNodes: [
+        {
+          nodeId: 2,
+          name: "برد حیاط",
+          chipType: "esp8266",
+          mac: "AA:BB",
+          pinCapacity: 8,
+          online: false,
+        },
+      ],
+      hasReceivedMqttStatus: true,
+      isMqttDeviceOnline: true,
+    });
+    assert.equal(offlineAux.overallStatus, "warning");
+    assert.equal(offlineAux.unhealthyCount, 1);
+    assert.equal(offlineAux.members[2].status, "offline");
+    assert.equal(offlineAux.members[2].roleLabel, "قفل برقی");
+    assert.match(offlineAux.headline, /قفل برقی/);
+
+    const missingLockSegments = new Map(segmentsById);
+    const missingMember = evaluateCompositeDeviceHealth({
+      device: doorWithVirtualLock,
+      segmentsById: missingLockSegments,
+      hasReceivedMqttStatus: true,
+      isMqttDeviceOnline: true,
+    });
+    assert.equal(missingMember.overallStatus, "error");
+    assert.equal(missingMember.needsReconfiguration, true);
+    assert.equal(missingMember.members[2].status, "missing");
   });
 });

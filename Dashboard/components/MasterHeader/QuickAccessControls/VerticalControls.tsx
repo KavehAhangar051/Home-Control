@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button";
 import { preloadWorkspaceSection } from "@/features/dashboard/components/layout/preloadWorkspaceSection";
 import {
   AUTOMATIONS_TABS,
+  getVisibleSettingsTabs,
   MODULES_TABS,
   resolveSettingsTabId,
-  SETTINGS_TABS,
   WORKSPACE_VIEW_META,
 } from "@/features/dashboard/navigation";
 import {
@@ -25,6 +25,7 @@ import {
   canBridgeUserUseVoice,
   canBridgeUserView,
 } from "@/lib/authSessionBridge";
+import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
 import SidebarTooltip from "../SidebarTooltip";
 import VoiceCommandButton from "../VoiceCommandButton";
@@ -82,6 +83,7 @@ function getSubItemsForView(
   view: WorkspaceView,
   canEditHardware: boolean,
   canUseVoice: boolean,
+  isAndroidNative: boolean,
 ): readonly SubMenuItem[] | null {
   switch (view) {
     case "modules":
@@ -91,22 +93,10 @@ function getSubItemsForView(
     case "automations":
       return AUTOMATIONS_TABS.map((t) => ({ id: t.id, label: t.title, icon: t.icon }));
     case "settings":
-      return SETTINGS_TABS.filter((t) => {
-        if (
-          !canEditHardware &&
-          (t.id === "mqtt" ||
-            t.id === "wifi" ||
-            t.id === "conditions" ||
-            t.id === "macros" ||
-            t.id === "updates" ||
-            t.id === "voice")
-        ) {
-          return false;
-        }
-
-        if (!canUseVoice && t.id === "voice") return false;
-
-        return true;
+      return getVisibleSettingsTabs({
+        canEditHardware,
+        canUseVoice,
+        isAndroidNative,
       }).map((t) => ({ id: t.id, label: t.compactTitle, icon: t.icon }));
     default:
       return null;
@@ -119,6 +109,7 @@ export default function VerticalControls({
   isSidebarCollapsed,
   setIsSidebarCollapsed,
 }: QuickAccessControlsProps) {
+  const isAndroidNative = useIsAndroidNative();
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
   const canUseVoice = canBridgeUserUseVoice(bridgeUser);
@@ -132,7 +123,7 @@ export default function VerticalControls({
   const setActiveSettingsTab = useIoTStore((s) => s.setActiveSettingsTab);
   const hasLightingSegments = useIoTStore((s) => s.segments.some(isLightingOutputSegment));
 
-  const activeSettingsTab = resolveSettingsTabId(rawActiveSettingsTab);
+  const activeSettingsTab = resolveSettingsTabId(rawActiveSettingsTab, isAndroidNative);
   const dashboardReduced = useDashboardReducedMotion();
   const reduceMotion = dashboardReduced || !animationsEnabled;
   const submenuLayoutId = useId();
@@ -215,7 +206,9 @@ export default function VerticalControls({
     const meta = WORKSPACE_VIEW_META[view];
     const NavIcon = meta.navIcon;
     const isDisabled = view === "lighting" && !hasLightingSegments;
-    const subItems = isDisabled ? null : getSubItemsForView(view, canEditHardware, canUseVoice);
+    const subItems = isDisabled
+      ? null
+      : getSubItemsForView(view, canEditHardware, canUseVoice, isAndroidNative);
     const hasChildren = Boolean(subItems && subItems.length > 0);
     const isExpanded = hasChildren && openSection === view && !isSidebarCollapsed;
     const isParentActive = activeWorkspaceView === view;

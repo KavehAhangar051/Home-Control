@@ -36,10 +36,10 @@ import { useMobileVoiceCommand } from "@/features/dashboard/hooks/useMobileVoice
 import {
   AUTOMATIONS_TABS,
   type AutomationsTabId,
+  getVisibleSettingsTabs,
   MODULES_TABS,
   type ModulesTabId,
   resolveSettingsTabId,
-  SETTINGS_TABS,
   type SettingsTabId,
 } from "@/features/dashboard/navigation-tabs";
 import type { Macro, WorkspaceDisplayMode, WorkspaceView } from "@/features/iot";
@@ -51,6 +51,7 @@ import {
   canBridgeUserView,
   filterVisibleBridgeGroups,
 } from "@/lib/authSessionBridge";
+import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import { createRetryablePreloader, preloadWorkspaceSection } from "./preloadWorkspaceSection";
@@ -187,6 +188,7 @@ function MobileDockNav() {
   const activeSegmentId = useIoTStore((s) => s.activeSegmentId);
   const hasLightingSegments = segments.some(isLightingOutputSegment);
 
+  const isAndroidNative = useIsAndroidNative();
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
   const canUseVoice = canBridgeUserUseVoice(bridgeUser);
@@ -201,7 +203,7 @@ function MobileDockNav() {
     () => filterVisibleMacros(macros, { bridgeUser, segments, compositeDevices }),
     [bridgeUser, compositeDevices, macros, segments],
   );
-  const activeSettingsTab = resolveSettingsTabId(rawSettingsTab);
+  const activeSettingsTab = resolveSettingsTabId(rawSettingsTab, isAndroidNative);
   const [openPanel, setOpenPanel] = useState<MobileDockTabId | null>(null);
   const [recentMacroId, setRecentMacroId] = useState<string | null>(null);
 
@@ -531,24 +533,12 @@ function MobileDockNav() {
 
   const visibleSettingsTabs = useMemo(
     () =>
-      SETTINGS_TABS.filter((tab) => {
-        if (
-          !canEditHardware &&
-          (tab.id === "mqtt" ||
-            tab.id === "wifi" ||
-            tab.id === "conditions" ||
-            tab.id === "macros" ||
-            tab.id === "updates" ||
-            tab.id === "voice")
-        ) {
-          return false;
-        }
-
-        if (!canUseVoice && tab.id === "voice") return false;
-
-        return true;
+      getVisibleSettingsTabs({
+        canEditHardware,
+        canUseVoice,
+        isAndroidNative,
       }),
-    [canEditHardware, canUseVoice],
+    [canEditHardware, canUseVoice, isAndroidNative],
   );
 
   const settingsPanelContent = useMemo(

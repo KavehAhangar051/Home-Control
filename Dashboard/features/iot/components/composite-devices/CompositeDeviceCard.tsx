@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { m } from "motion/react";
 import React, { useCallback, useMemo } from "react";
 import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
@@ -12,13 +12,14 @@ import { useOptionalDashboardActions } from "@/features/dashboard";
 import type { CompositeDevice, Segment } from "@/features/iot/hooks/store/types";
 import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
 import {
+  evaluateCompositeDeviceHealth,
   getCompositeDeviceKindMeta,
-  getCompositeDeviceMemberIds,
 } from "@/features/iot/utils/compositeDevices";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
+import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
 import { SPRING_LAYOUT, TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
+import CompositeMemberHealthBar from "./CompositeMemberHealthBar";
 import CustomBundleCardBody from "./CustomBundleCardBody";
 import RgbControllerCardBody from "./RgbControllerCardBody";
 import SmartDoorCardBody from "./SmartDoorCardBody";
@@ -60,6 +61,11 @@ function CompositeDeviceCard({
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
   const segments = useIoTStore((state) => state.segments);
+  const auxNodes = useIoTStore((state) => state.auxNodes);
+  const pinsAnalogValue = useIoTStore((state) => state.pinsAnalogValue);
+  const hasReceivedMqttStatus = useIoTStore((state) => state.hasReceivedMqttStatus);
+  const isMqttDeviceOnline = useIoTStore((state) => state.isMqttDeviceOnline);
+  const isLocalWebSocketConnected = useIoTStore((state) => state.isLocalWebSocketConnected);
   const openCompositeDeviceEditor = useIoTStore((state) => state.openCompositeDeviceEditor);
 
   const { ref: dissolveRef, dissolving, dissolve } = useDissolve<HTMLDivElement>();
@@ -74,16 +80,27 @@ function CompositeDeviceCard({
     return map;
   }, [segments]);
 
-  const missingCount = useMemo(() => {
-    const memberIds = getCompositeDeviceMemberIds(device);
-    let missing = 0;
-
-    for (let i = 0; i < memberIds.length; i++) {
-      if (!segmentsById.has(memberIds[i])) missing += 1;
-    }
-
-    return missing;
-  }, [device, segmentsById]);
+  const memberHealth = useMemo(
+    () =>
+      evaluateCompositeDeviceHealth({
+        device,
+        segmentsById,
+        pinsAnalogValue,
+        auxNodes,
+        hasReceivedMqttStatus,
+        isMqttDeviceOnline,
+        isLocalWebSocketConnected,
+      }),
+    [
+      auxNodes,
+      device,
+      hasReceivedMqttStatus,
+      isLocalWebSocketConnected,
+      isMqttDeviceOnline,
+      pinsAnalogValue,
+      segmentsById,
+    ],
+  );
 
   const meta = getCompositeDeviceKindMeta(device.kind);
   const rawIcon = device.icon?.trim() ?? "";
@@ -172,24 +189,14 @@ function CompositeDeviceCard({
           )}
         </div>
 
-        {/* Missing-Segment Recovery Banner */}
-        {missingCount > 0 && (
-          <div className="mx-3 mb-2 flex items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-[11px] text-warning">
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{missingCount} قطعه متصل یافت نشد</span>
-            </span>
-            {canEditHardware && (
-              <button
-                type="button"
-                onClick={handleEdit}
-                className="shrink-0 cursor-pointer font-semibold underline underline-offset-2"
-              >
-                تنظیم مجدد
-              </button>
-            )}
-          </div>
-        )}
+        {/* Per-Member Health Indicator (always alerts on fault, expandable when raw members hidden) */}
+        <CompositeMemberHealthBar
+          health={memberHealth}
+          hideMemberSegments={device.hideMemberSegments}
+          canEditHardware={canEditHardware}
+          onEditDevice={handleEdit}
+          compact={compact}
+        />
 
         {/* Specialized Interactive Body */}
         {device.kind === "thermostat" && (

@@ -278,14 +278,13 @@ Use [the Better Design workflow](docs/BETTER-DESIGN-WORKFLOW.md) when designing 
 - Group appearance is the fallback for each segment. A segment's explicit background or border color takes precedence over the corresponding group value; the group pattern remains inherited. This lets users keep a coordinated group while making individual exceptions.
 - Both editors keep changes in a local draft until Save. The preferences are not added to segment records, IoT configuration, Cloudflare requests, MQTT/WebSocket messages or ESP32 payloads.
 
-## Weekly icon personalization
+## Android launcher & widget personalization (`Settings → اپ اندروید`)
 
-- `Settings → شخصی‌سازی ظاهر داشبورد` includes «تقویم آیکون‌های شخصی»: users choose one weekday and independently set the browser favicon and Android home-screen shortcut image for that day.
-- Keep seven weekday controls horizontally scrollable on narrow screens, with clear selected state, minimum 44px touch targets, accessible file labels and the four permanent preset artworks (gold mandala, lion/compass, lion/sun and Faravahar).
-- Accept PNG, JPEG, WebP and animated GIF uploads up to 8 MiB. Preview uploaded GIFs without flattening. Browser animation depends on favicon support; Android shortcut icons are static and use the first GIF frame.
-- Show the native shortcut action only on Android 8+. Label it as a pinned home-screen shortcut, not as a change to the installed APK launcher icon. iOS launcher icon alternatives must be bundled before release.
-- Scope assignments and metadata by authenticated account ID and sync through the account's preferences snapshot. Keep image binaries in profile-qualified IndexedDB; they remain local to each device and must be uploaded again on another device until authenticated asset storage exists.
-- Keep user icon data out of IoT/device configuration and respect RTL, keyboard focus, both themes, and reduced-motion preferences.
+- Legacy per-weekday browser favicon customization is retired; static bundled icons serve all Web browsers and PWAs, and no browser favicon upload or selector UI is exposed anywhere in Settings.
+- Installed Android APK customization lives strictly inside the native-only **`اپ اندروید`** settings tab (`AndroidPlatformSection.tsx`), gated via `useIsAndroidNative()` + `getVisibleSettingsTabs()`:
+  - **Launcher Icon Picker (`AppIconPickerSection`):** Selects one of five bundled Android activity-alias launcher icons (`AppIcon` Capacitor plugin) with `44px` minimum touch targets and native persistence.
+  - **Animated Home-Screen Widget (`AnimatedWidgetSettingsCard`):** Exposes an explicit RTL toggle (`animatedHomeWidgetEnabledByProfile` + `setAnimatedIconWidgetEnabled`) synchronized via `DailyIconRuntime` for profiles that pin the animated home-screen widget.
+- Keep user icon/widget metadata isolated in `usePreferencesStore` / profile preferences; never leak launcher/widget payloads into IoT, MQTT/WebSocket, or ESP32 messages.
 
 ## Boot loading clarity, AuthGate & password guidance
 
@@ -294,4 +293,21 @@ Use [the Better Design workflow](docs/BETTER-DESIGN-WORKFLOW.md) when designing 
   - The prefilled «نام خانه یا سازمان» default (`خانه هوشمند`) pairs its label with an unboxed inline «پیش‌فرض، قابل ویرایش» indicator (`aria-describedby`) so users clearly distinguish editable defaults from empty placeholder fields.
   - Password and confirm-password fields (`AuthGate` bootstrap + login and `ProfileWorkspace` change-password) share identical LTR wrapper geometry (`<div className="relative" dir="ltr">`, `h-11 pe-12 text-base sm:text-sm`), independent `44×44` `end-0` eye visibility toggles (`aria-pressed` + state-specific Persian `aria-label`), `text-sm font-semibold` field labels, and persistent `aria-describedby` password-rule hints (`حداقل ۸ کاراکتر شامل عدد و حرف`) directly beneath new-password inputs with high-contrast `text-text-primary/85` copy—without changing auth payloads, validation rules, or hardware sync logic.
 
+## Composite Device Member Health
+
+- `evaluateCompositeDeviceHealth` (`features/iot/utils/compositeDevices.health.ts`) computes per-member operational telemetry health across `thermostat`, `smart_door`, `rgb_controller`, and `custom_bundle` devices using segments, auxiliary node connectivity, analog readings, and MQTT/WebSocket board status.
+- `CompositeMemberHealthBar` renders directly on `CompositeDeviceCard` (readable in Grid, Trellis, and Free Canvas including compact mode) and shows semantic tokens (`success`, `warning`, `destructive`) paired with Lucide status icons and explicit Persian status labels—never color alone—alongside an expandable per-member breakdown and direct repair shortcut (`تنظیم مجدد`) when members are missing or unconfigured.
+
+## Four-Model Automation Execution Boundaries
+
+- `ExecutionBoundaryNotice` (`features/iot/components/ExecutionBoundaryNotice.tsx`) places an explicit single-line runtime location guide at the top of every automation surface so users understand offline vs. connected execution guarantees before creating rules:
+  1. **شرط‌ها و ورودی‌ها (`ConditionsSection`) & synced thermostat rules:** Execute offline on the ESP32 board (even without Internet or an open browser; optional HTTP/time-range cloud guards noted explicitly).
+  2. **اتوماسیون‌ها (`AutomationsWorkspace` & `AutomationsDrawer`):** Schedules, timers, and weather triggers execute on Cloudflare Worker (`DO Alarms`) without requiring an open browser tab, requiring active Cloudflare sync, Internet, and an online board.
+  3. **دکمه‌های سفارشی (`MacrosSection`):** Executed manually on user tap inside the dashboard (or invoked by voice / Cloudflare automation).
+  4. **استودیوی جریان‌ها (`WorkflowStudio` & `WorkflowEmptyState`):** Runs strictly inside the active open browser tab / app session and stops as soon as the tab closes.
+
+## Web vs. Android Platform Settings Separation
+
+- `SETTINGS_TABS` separates **`updates`** (`به‌روزرسانی و دریافت` — Web/PWA only) from **`android`** (`تنظیمات اپلیکیشن اندروید` — native Capacitor Android runtime only) via `getVisibleSettingsTabs` and `resolveSettingsTabId` (`features/dashboard/navigation-tabs.ts`), consumed uniformly across `WorkspaceSection`, `VerticalControls`, `MobileDockNav`, and `DashboardBreadcrumbTrail`.
+- Web browsers (`ColorsSection`, `VoiceCommandsSection`, `OtaSection`) remain clean of Android launcher icons, Vosk offline speech models, and animated home-screen widget controls; desktop Web `OtaSection` displays live Web/PWA status plus a direct link to `/download`, while mobile browsers retain `AndroidDownloadCard` and `PwaUpdateManager`. Native Android consolidates launcher icons, animated widget, Vosk/Always-On voice, and APK/OTA updates under `AndroidPlatformSection`.
 

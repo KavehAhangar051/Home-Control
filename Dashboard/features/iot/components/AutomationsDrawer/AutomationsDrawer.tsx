@@ -15,6 +15,7 @@ import {
   TRANSITION_EXIT_MODAL,
 } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
+import { ExecutionBoundaryNotice } from "../ExecutionBoundaryNotice";
 import AutomationForm from "./components/AutomationForm";
 import AutomationList from "./components/AutomationList";
 import { AutomationProvider } from "./context/AutomationContext";
@@ -124,6 +125,8 @@ export default function AutomationsDrawer({
 
                 {/* Content Body */}
                 <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] p-6 space-y-6">
+                  <ExecutionBoundaryNotice kind="cloudflare" />
+
                   {/* Info Box */}
                   <Alert
                     variant="info"
