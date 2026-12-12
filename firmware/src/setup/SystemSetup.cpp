@@ -50,6 +50,15 @@ void setupWatchdog(uint32_t timeoutSec) {
   const char* reason = uniuno::diagnostics::resetReasonToString(static_cast<int>(esp_reset_reason()));
   INFOF("[Health] Boot diagnostics: resetReason=%s, freeHeap=%lu, minFreeHeap=%lu", reason,
         static_cast<unsigned long>(ESP.getFreeHeap()), static_cast<unsigned long>(ESP.getMinFreeHeap()));
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+  const uint32_t flashBytes = ESP.getFlashChipSize();
+  const uint32_t psramBytes = ESP.getPsramSize();
+  INFOF("[Health] %s: flash=%lu B, PSRAM heap=%lu B", ESP.getChipModel(), static_cast<unsigned long>(flashBytes),
+        static_cast<unsigned long>(psramBytes));
+  if (flashBytes != 16UL * 1024 * 1024 || psramBytes == 0) {
+    WARNING("[Health] Check N16R8 memory configuration: expected 16 MB flash and enabled octal PSRAM.");
+  }
+#endif
 
 #if defined(ESP_IDF_VERSION) && (ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0))
   esp_task_wdt_config_t twdtCfg = {};
