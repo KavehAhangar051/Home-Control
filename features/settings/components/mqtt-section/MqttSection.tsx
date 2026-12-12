@@ -337,14 +337,16 @@ export default function MqttSection() {
           errors={validationErrors}
         />
 
-        <div className="flex flex-col gap-fluid-sm border-t border-border-color/70 pt-fluid-sm text-start sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-text-secondary">
-            {isDirty ? (
-              <span className="font-semibold text-warning">تغییرات ذخیره نشده است.</span>
-            ) : (
-              "مقادیر فعلی با پیکربندی فعال داشبورد هماهنگ است."
-            )}
-          </p>
+        <div
+          className={`flex flex-col gap-fluid-sm border-t border-border-color/70 pt-fluid-sm text-start sm:flex-row sm:items-center ${
+            isDirty ? "sm:justify-between" : "sm:justify-end"
+          }`}
+        >
+          {isDirty && (
+            <p role="status" aria-live="polite" className="text-xs font-semibold text-warning">
+              تغییرات ذخیره نشده است.
+            </p>
+          )}
 
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <Button
@@ -352,19 +354,19 @@ export default function MqttSection() {
               disabled={isSaving}
               aria-busy={isSaving}
               variant="accent"
-              className="min-h-11 w-full px-5 font-bold sm:w-auto"
+              className="min-h-11 w-full min-w-0 whitespace-normal px-5 text-center font-bold sm:w-auto sm:whitespace-nowrap"
             >
               {isSaving ? (
                 <>
                   <RefreshCw
-                    className="size-4 animate-spin motion-reduce:animate-none"
+                    className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
                     aria-hidden="true"
                   />
                   در حال ذخیره و اتصال...
                 </>
               ) : (
                 <>
-                  <Save className="size-4" aria-hidden="true" />
+                  <Save className="size-4 shrink-0" aria-hidden="true" />
                   ذخیره و اتصال مجدد
                 </>
               )}
@@ -373,7 +375,9 @@ export default function MqttSection() {
             {(!isDefaultSettings || isDirty) && (
               <div
                 className={`grid gap-2 sm:flex sm:items-center ${
-                  !isDefaultSettings && isDirty ? "grid-cols-2" : "grid-cols-1"
+                  !isDefaultSettings && isDirty
+                    ? "grid-cols-1 min-[380px]:grid-cols-2"
+                    : "grid-cols-1"
                 }`}
               >
                 {!isDefaultSettings && (
@@ -382,7 +386,7 @@ export default function MqttSection() {
                     variant="ghost"
                     onClick={resetToDefaults}
                     disabled={isSaving}
-                    className="min-h-11 w-full text-text-secondary hover:text-text-primary sm:w-auto"
+                    className="min-h-11 w-full min-w-0 whitespace-normal text-center text-text-secondary hover:text-text-primary sm:w-auto sm:whitespace-nowrap"
                   >
                     پیش‌فرض mqtty
                   </Button>
@@ -394,7 +398,7 @@ export default function MqttSection() {
                     variant="outline"
                     onClick={revertUnsavedChanges}
                     disabled={isSaving}
-                    className="min-h-11 w-full sm:w-auto"
+                    className="min-h-11 w-full min-w-0 whitespace-normal text-center sm:w-auto sm:whitespace-nowrap"
                   >
                     بازگردانی تغییرات
                   </Button>

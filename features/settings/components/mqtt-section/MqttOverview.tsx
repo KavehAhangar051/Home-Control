@@ -169,8 +169,8 @@ export function MqttOverview({
                 </div>
                 <p className="text-xs text-text-secondary">{brokerView.detail}</p>
                 {activeBrokerWsUrl && (
-                  <p className="truncate font-mono text-xs text-text-muted">
-                    <bdi dir="ltr">
+                  <p className="break-all font-mono text-xs leading-5 text-text-muted">
+                    <bdi dir="ltr" className="break-all">
                       <TextScramble text={activeBrokerWsUrl} />
                     </bdi>
                   </p>
@@ -229,8 +229,8 @@ export function MqttOverview({
                   )}
                 </p>
                 {activeBrokerHost && (
-                  <p className="truncate font-mono text-xs tabular-nums text-text-muted">
-                    <bdi dir="ltr">
+                  <p className="break-all font-mono text-xs leading-5 tabular-nums text-text-muted">
+                    <bdi dir="ltr" className="break-all">
                       <TextScramble text={`${activeBrokerHost}:${activeBrokerPort}`} />
                     </bdi>
                   </p>
