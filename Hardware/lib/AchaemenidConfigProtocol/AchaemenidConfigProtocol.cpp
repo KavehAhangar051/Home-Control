@@ -305,9 +305,13 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
               (rawCh % 8) == 0) {
             param0 = static_cast<uint8_t>(rawCh / 8);
             validMod = isLocalGpioPin(parsedPins[0]) && isLocalGpioPin(parsedPins[1]) && isLocalGpioPin(parsedPins[2]) &&
+// ESP32-Classic GPIO 34..39 are input-only; ESP32-S3 makes them bidirectional.
+#if !defined(CONFIG_IDF_TARGET_ESP32S3)
                        !(parsedPins[0] >= 34 && parsedPins[0] <= 39) &&
                        !(parsedPins[1] >= 34 && parsedPins[1] <= 39) &&
-                       !(parsedPins[2] >= 34 && parsedPins[2] <= 39) && parsedPins[0] != parsedPins[1] &&
+                       !(parsedPins[2] >= 34 && parsedPins[2] <= 39) &&
+#endif
+                       parsedPins[0] != parsedPins[1] &&
                        parsedPins[1] != parsedPins[2] && parsedPins[0] != parsedPins[2];
           }
 

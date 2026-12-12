@@ -28,7 +28,12 @@ bool isValidStoredModule(const StoredHwModuleV1& r) {
   if (r.param0 < 1 || r.param0 > MAX_SHIFT_REG_CHIPS) return false;
   if (r.channelCount != static_cast<uint8_t>(r.param0 * 8U)) return false;
   for (uint8_t i = 0; i < 3; ++i) {
-    if (!isLocalGpioPin(r.pins[i]) || (r.pins[i] >= 34 && r.pins[i] <= 39)) return false;
+    if (!isLocalGpioPin(r.pins[i])) return false;
+    // ESP32-Classic GPIO 34..39 are input-only and cannot drive a 74HC595 shift register.
+    // ESP32-S3 makes them bidirectional, so they are valid hw-module pins there.
+#if !defined(CONFIG_IDF_TARGET_ESP32S3)
+    if (r.pins[i] >= 34 && r.pins[i] <= 39) return false;
+#endif
   }
   return r.pins[0] != r.pins[1] && r.pins[1] != r.pins[2] && r.pins[0] != r.pins[2];
 }
