@@ -4,7 +4,11 @@
 #include <esp_arduino_version.h>
 #endif
 
-#if defined(ESP32) && __has_include(<soc/ledc_struct.h>)
+// The direct LEDC register fast-path below assumes the ESP32-Classic LEDC layout
+// (two channel groups, distinct High/Low-Speed conf0/conf1 registers). ESP32-S3 has a
+// SINGLE 8-channel group with a different duty-update mechanism, so we keep the safe,
+// well-tested ledcWrite() path on S3 and only use the register fast-path on Classic.
+#if defined(ESP32) && __has_include(<soc/ledc_struct.h>) && !defined(CONFIG_IDF_TARGET_ESP32S3)
 #include <soc/ledc_struct.h>
 #define GPIO_PWM_DIRECT_REG 1
 #else

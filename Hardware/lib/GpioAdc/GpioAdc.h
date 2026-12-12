@@ -6,7 +6,11 @@
 #include <Optimization/XtensaAnalogAsm.h>
 #include <cstdint>
 
-#if defined(ESP32) && __has_include(<soc/sens_struct.h>)
+// The direct SAR1 register access below uses the ESP32-Classic SENS peripheral layout
+// (sar_meas_start1 / sar_read_ctrl / sar_slave_addr1). ESP32-S3 reorganises these
+// registers, so we disable the direct path on S3 and fall back to the portable
+// analogRead() HAL, which is correct and well-supported on S3.
+#if defined(ESP32) && __has_include(<soc/sens_struct.h>) && !defined(CONFIG_IDF_TARGET_ESP32S3)
 #include <soc/sens_struct.h>
 #define GPIO_ADC_DIRECT_SAR1 1
 #else
@@ -58,26 +62,44 @@ public:
 
   static constexpr uint8_t OVERSAMPLE_COUNT = 4;
 
-  // Bitmask of WiFi-safe ESP32 ADC1 GPIO pins (ADC1_CH0, CH3, CH4, CH5, CH6, CH7):
+  // --------------------------------------------------------------------------
+  // Chip-specific ADC1 constraints (ESP32 Classic vs ESP32-S3)
+  // --------------------------------------------------------------------------
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+  // ESP32-S3 ADC1 spans GPIO 1..10, with ADC1_CHn mapped directly onto GPIO (n+1):
+  // GPIO1=CH0, GPIO2=CH1, ... GPIO10=CH9.
+  static constexpr uint64_t VALID_ADC1_PIN_MASK = (0x3FFULL << 1);  // GPIO 1..10
+  static constexpr uint8_t  MAX_ADC1_CHANNELS = 10;
+#else
+  // ESP32 (Classic) WiFi-safe ADC1 GPIO pins (ADC1_CH0, CH3, CH4, CH5, CH6, CH7):
   // GPIO 32, 33, 34, 35, 36 (VP), 39 (VN).
   static constexpr uint64_t VALID_ADC1_PIN_MASK =
       (1ULL << 32) | (1ULL << 33) | (1ULL << 34) | (1ULL << 35) | (1ULL << 36) | (1ULL << 39);
+  static constexpr uint8_t  MAX_ADC1_CHANNELS = 8;
+#endif
 
   GpioAdc();
   GpioAdc(int8_t pin, uint8_t resolution = DEFAULT_RESOLUTION, uint16_t sampleIntervalMs = DEFAULT_SAMPLE_INTERVAL_MS,
           uint16_t deltaThreshold = DEFAULT_DELTA_THRESHOLD, uint16_t highThreshold = 0, uint16_t lowThreshold = 0);
 
   /**
-   * @brief Branchless 1-cycle ESP32 ADC1 pin safety check.
+   * @brief Branchless 1-cycle ESP32 / ESP32-S3 ADC1 pin safety check.
+   * The pin mask itself only encodes valid ADC1 GPIOs, so an out-of-range pin
+   * naturally yields 0 (invalid) on both targets.
    */
   HOT_PATH FORCE_INLINE static constexpr bool isValidAdcPin(int pin) {
-    return (pin >= 0 && pin < 40) && (((VALID_ADC1_PIN_MASK >> static_cast<uint8_t>(pin)) & 1ULL) != 0ULL);
+    return (((VALID_ADC1_PIN_MASK >> static_cast<uint8_t>(pin)) & 1ULL) != 0ULL);
   }
 
   /**
-   * @brief O(1) RAM lookup table mapping ESP32 GPIO -> ADC1 hardware channel (0..7), or -1.
+   * @brief O(1) mapping ESP32 / ESP32-S3 GPIO -> ADC1 hardware channel, or -1.
    */
   HOT_PATH FORCE_INLINE static int8_t pinToAdc1Channel(int pin) {
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+    // On ESP32-S3 ADC1_CHn maps directly onto GPIO (n+1): GPIO1=CH0 ... GPIO10=CH9.
+    if (UNLIKELY(pin < 1 || pin > 10)) return -1;
+    return static_cast<int8_t>(pin - 1);
+#else
     if (UNLIKELY(pin < 32 || pin >= 40)) return -1;
     static constexpr int8_t LUT[8] = {
         4,  // GPIO 32 -> ADC1_CH4
@@ -90,6 +112,7 @@ public:
         3   // GPIO 39 -> ADC1_CH3 (VN)
     };
     return LUT[pin - 32];
+#endif
   }
 
   /**

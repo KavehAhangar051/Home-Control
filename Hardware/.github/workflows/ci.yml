@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        env: [esp32dev, esp32dev_core3]
+        env: [esp32dev, esp32dev_core3, esp32s3, esp32s3_core3]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7

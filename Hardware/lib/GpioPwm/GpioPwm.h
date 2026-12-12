@@ -28,23 +28,37 @@ public:
   static constexpr uint16_t DEFAULT_FREQUENCY = 5000;
   static constexpr uint16_t MIN_FREQUENCY = 100;
   static constexpr uint16_t MAX_FREQUENCY = 40000;
-  static constexpr uint8_t MAX_LEDC_CHANNELS = 16;
 
-  // Bitmask of ESP32 pins that MUST NOT be used for PWM output:
-  // - GPIO 6..11: internal SPI flash
-  // - GPIO 34, 35, 36, 39: input-only pins (no output driver)
+  // --------------------------------------------------------------------------
+  // Chip-specific PWM constraints (ESP32 Classic vs ESP32-S3)
+  // --------------------------------------------------------------------------
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+  // ESP32-S3: GPIO 26..37 are hard-wired to the integrated SPI0/1 flash + octal/quad
+  // PSRAM bus (quad modules use 26..32, octal modules 26..37). Every other GPIO is
+  // fully bidirectional -- the ESP32-Classic input-only pins 34/35/36/39 drive output on S3.
+  // The LEDC controller exposes a SINGLE group of 8 channels (no High/Low-Speed split).
+  static constexpr uint64_t INVALID_PWM_PIN_MASK = (0xFFFULL << 26);  // bits 26..37
+  static constexpr uint8_t  MAX_LEDC_CHANNELS = 8;
+  static constexpr int       MAX_GPIO_NUM = 48;  // GPIO 0..48
+#else
+  // ESP32 (Classic): GPIO 6..11 are internal SPI flash; 34/35/36/39 are input-only.
+  // LEDC has two groups of 8 channels (High-Speed 0..7, Low-Speed 8..15).
   static constexpr uint64_t INVALID_PWM_PIN_MASK =
       (0x3FULL << 6) | (1ULL << 34) | (1ULL << 35) | (1ULL << 36) | (1ULL << 39);
+  static constexpr uint8_t  MAX_LEDC_CHANNELS = 16;
+  static constexpr int       MAX_GPIO_NUM = 39;  // GPIO 0..39
+#endif
 
   GpioPwm();
   GpioPwm(int8_t pin, uint8_t resolution = DEFAULT_RESOLUTION, uint16_t frequency = DEFAULT_FREQUENCY,
           bool activeHigh = true);
 
   /**
-   * @brief Branchless 1-cycle ESP32 PWM pin safety check.
+   * @brief Branchless 1-cycle ESP32 / ESP32-S3 PWM pin safety check.
    */
   HOT_PATH FORCE_INLINE static constexpr bool isValidPwmPin(int pin) {
-    return (pin >= 0 && pin < 40) && (((INVALID_PWM_PIN_MASK >> static_cast<uint8_t>(pin)) & 1ULL) == 0ULL);
+    return (pin >= 0 && pin <= MAX_GPIO_NUM) &&
+           (((INVALID_PWM_PIN_MASK >> static_cast<uint8_t>(pin)) & 1ULL) == 0ULL);
   }
 
   /**
