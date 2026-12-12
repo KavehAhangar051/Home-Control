@@ -1,11 +1,10 @@
 "use client";
 
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
-import { Toggle } from "@/components/ui/toggle";
 import GroupColsSelector from "@/components/MasterHeader/GroupColsSelector";
 import WorkspaceViewModeSelector from "@/components/MasterHeader/WorkspaceViewModeSelector";
-import { useIoTStore } from "@/features/iot";
-import { usePreferencesStore } from "@/features/iot";
+import { Toggle } from "@/components/ui/toggle";
+import { useIoTStore, usePreferencesStore } from "@/features/iot";
 import HeaderSettingsContent from "../header-settings/HeaderSettingsContent";
 
 interface LayoutSectionProps {
@@ -30,15 +29,16 @@ export default function LayoutSection({ headerTitle, setHeaderTitle }: LayoutSec
       <div className="space-y-fluid-xs">
         <h2 className="heading-panel">چیدمان فضای کار</h2>
 
-        <div className="flex flex-col gap-fluid-xs rounded-lg border border-border-color bg-card-bg-solid p-fluid-sm @xl/settings-card:flex-row @xl/settings-card:items-center @xl/settings-card:justify-between">
+        <div className="flex flex-col gap-fluid-sm rounded-lg border border-border-color bg-card-bg-solid p-fluid-sm">
           <div className="min-w-0">
-            <span className="text-xs font-medium text-text-primary">حالت نمایش فضا</span>
-            <p className="mt-0.5 text-xs text-text-muted">
-              ستونی، پنجره‌های آزاد، شیت بوم یا فضای سه‌بعدی
+            <span className="text-sm font-semibold text-text-primary">حالت نمایش فضای کار</span>
+            <p className="mt-0.5 text-xs leading-5 text-text-primary/85">
+              برای کنترل سریع روزمره از نمای شبکه‌ای استفاده کنید یا یکی از نماهای پیشرفته را انتخاب
+              نمایید.
             </p>
           </div>
 
-          <div className="min-w-0 max-w-full shrink-0">
+          <div className="min-w-0 max-w-full">
             <WorkspaceViewModeSelector />
           </div>
         </div>

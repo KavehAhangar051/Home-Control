@@ -12,10 +12,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { TEXT_SWAP_HOST_CLASSES, TextSwapLabel } from "@/components/microinteractions";
-import { TextShimmer } from "@/components/motion/text-shimmer";
+import { LtrTerm } from "@/components/ui/ltr-term";
 import { Select } from "@/components/ui/select";
 import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
-import { cn } from "@/lib/utils";
+import { cn, focusRing } from "@/lib/utils";
 import {
   detectBrowserAndroidAbi,
   fetchLatestNativeRelease,
@@ -213,7 +213,7 @@ export default function AndroidDownloadCard({ alwaysVisible = false }: AndroidDo
             <h2 id="android-download-title" className="heading-panel">
               اپلیکیشن اندروید
             </h2>
-            <p className="text-xs leading-6 text-text-secondary">
+            <p className="text-xs leading-6 text-text-primary/85">
               نسخه کم‌حجم متناسب با پردازنده گوشی را دریافت کنید تا نیازی به دانلود بسته سنگین عمومی
               نباشد.
             </p>
@@ -232,17 +232,22 @@ export default function AndroidDownloadCard({ alwaysVisible = false }: AndroidDo
       <AutoHeight>
         <div>
           {status === "loading" && (
-            <div
-              role="status"
-              className="flex items-center gap-2 rounded-xl border border-border-color/70 bg-bg-main/60 p-3 text-xs text-text-secondary"
-            >
-              <LoaderCircle
-                className="size-4 shrink-0 animate-spin text-accent3"
-                aria-hidden="true"
-              />
-              <TextShimmer duration={1.6}>
-                در حال تشخیص معماری پردازنده و دریافت آخرین نسخه...
-              </TextShimmer>
+            <div role="status" aria-live="polite">
+              <button
+                type="button"
+                disabled
+                aria-busy="true"
+                className={cn(
+                  focusRing,
+                  "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-color bg-bg-main px-4 text-sm font-semibold text-text-primary disabled:cursor-not-allowed disabled:opacity-80",
+                )}
+              >
+                <LoaderCircle
+                  className="size-4 shrink-0 animate-spin text-accent3"
+                  aria-hidden="true"
+                />
+                <span>در حال بررسی آخرین نسخه...</span>
+              </button>
             </div>
           )}
 
@@ -261,7 +266,9 @@ export default function AndroidDownloadCard({ alwaysVisible = false }: AndroidDo
                 rel="noreferrer"
                 className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-color bg-bg-main px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-card-hover-bg"
               >
-                <span>مشاهده صفحه انتشارها در GitHub</span>
+                <span>
+                  مشاهده صفحه انتشارها در <LtrTerm>GitHub</LtrTerm>
+                </span>
                 <ExternalLink className="size-4 shrink-0 opacity-75" aria-hidden="true" />
               </Link>
             </div>
@@ -270,18 +277,24 @@ export default function AndroidDownloadCard({ alwaysVisible = false }: AndroidDo
           {status === "ready" && release && activeAsset && (
             <div className="space-y-3">
               {detectedAbi && release.abiDownloads[detectedAbi] ? (
-                <div className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 text-xs text-text-secondary">
+                <div className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 text-xs text-text-primary/85">
                   <CheckCircle2 className="size-4 shrink-0 text-emerald-500" aria-hidden="true" />
                   <span>
-                    معماری دستگاه شما (<strong dir="ltr">{detectedAbi}</strong>) به‌صورت خودکار
-                    انتخاب شد.
+                    معماری دستگاه شما (
+                    <strong>
+                      <LtrTerm>{detectedAbi}</LtrTerm>
+                    </strong>
+                    ) به‌صورت خودکار انتخاب شد.
                   </span>
                 </div>
               ) : (
-                <p className="rounded-xl border border-border-color/70 bg-bg-main/50 px-3 py-2 text-xs leading-5 text-text-secondary">
-                  معماری دقیق از مرورگر گزارش نشد؛ نسخه پیشنهادی <strong>ARM64</strong> برای اکثر
-                  گوشی‌های اندرویدی مناسب است. در صورت نیاز می‌توانید معماری دیگر یا نسخه عمومی را
-                  انتخاب کنید.
+                <p className="rounded-xl border border-border-color/70 bg-bg-main/50 px-3 py-2 text-xs leading-6 text-text-primary/85">
+                  معماری دقیق از مرورگر گزارش نشد؛ نسخه پیشنهادی{" "}
+                  <strong>
+                    <LtrTerm>ARM64</LtrTerm>
+                  </strong>{" "}
+                  برای اکثر گوشی‌های اندرویدی مناسب است. در صورت نیاز می‌توانید معماری دیگر یا نسخه
+                  عمومی را انتخاب کنید.
                 </p>
               )}
 
@@ -289,9 +302,9 @@ export default function AndroidDownloadCard({ alwaysVisible = false }: AndroidDo
                 <label
                   htmlFor="android-abi-variant-select"
                   id="android-abi-variant-label"
-                  className="block text-xs font-medium text-text-secondary"
+                  className="block text-xs font-semibold text-text-primary sm:text-[13px]"
                 >
-                  معماری پردازنده (ABI)
+                  معماری پردازنده (<LtrTerm>ABI</LtrTerm>)
                 </label>
                 <Select
                   id="android-abi-variant-select"
@@ -360,10 +373,12 @@ export default function AndroidDownloadCard({ alwaysVisible = false }: AndroidDo
               </Link>
 
               <div className="space-y-1 rounded-xl border border-border-color/60 bg-bg-main/40 px-3 py-2">
-                <span className="block text-[11px] text-text-muted">SHA-256 فایل انتخاب‌شده:</span>
+                <span className="block text-xs font-medium text-text-primary/85">
+                  <LtrTerm>SHA-256</LtrTerm> فایل انتخاب‌شده:
+                </span>
                 <code
                   dir="ltr"
-                  className="block break-all font-mono text-[11px] leading-5 text-text-secondary select-all"
+                  className="block break-all font-mono text-xs leading-5 text-text-primary/90 select-all"
                 >
                   {activeAsset.sha256}
                 </code>
@@ -373,13 +388,14 @@ export default function AndroidDownloadCard({ alwaysVisible = false }: AndroidDo
         </div>
       </AutoHeight>
 
-      <p id="android-download-compatibility" className="text-[11px] leading-5 text-text-muted">
-        حداقل سیستم‌عامل موردنیاز Android 7 (API 24) است؛ برای Android 9 و 10 نیز همین فایل مناسب
-        است.
+      <p id="android-download-compatibility" className="text-xs leading-6 text-text-primary/85">
+        حداقل سیستم‌عامل موردنیاز <LtrTerm>Android 7</LtrTerm> (<LtrTerm>API 24</LtrTerm>) است؛ برای{" "}
+        <LtrTerm>Android 9</LtrTerm> و <LtrTerm>10</LtrTerm> نیز همین فایل مناسب است.
       </p>
-      <p className="text-[11px] leading-5 text-text-muted">
-        فایل AAB مخصوص انتشار در Google Play است و مستقیماً نصب نمی‌شود. تمام بسته‌های معماری با کلید
-        امضای پایدار پروژه امضا شده‌اند و بدون حذف نسخه قبلی روی هم نصب می‌شوند.
+      <p className="text-xs leading-6 text-text-primary/85">
+        فایل <LtrTerm>AAB</LtrTerm> مخصوص انتشار در <LtrTerm>Google Play</LtrTerm> است و مستقیماً نصب
+        نمی‌شود. تمام بسته‌های معماری با کلید امضای پایدار پروژه امضا شده‌اند و بدون حذف نسخه قبلی روی
+        هم نصب می‌شوند.
       </p>
     </section>
   );

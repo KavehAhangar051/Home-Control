@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
 import { Smartphone } from "lucide-react";
+import type { Metadata } from "next";
 // Sources: https://microinteractions.dev/plucked-underline/ , https://microinteractions.dev/chevron-morph/ , https://microinteractions.dev/faq-panel/
 import {
   CHEVRON_MORPH_HOST_CLASSES,
@@ -9,6 +9,7 @@ import {
   PluckedNextLink,
 } from "@/components/microinteractions";
 import AndroidAppStageshow from "@/components/stageshow/AndroidAppStageshow";
+import { LtrTerm } from "@/components/ui/ltr-term";
 import AndroidDownloadCard from "@/features/settings/public/AndroidDownloadCard";
 
 const DOWNLOAD_TITLE = "دانلود اپلیکیشن اندروید | Home Control";
@@ -46,32 +47,72 @@ const DOWNLOAD_FAQ_ITEMS: readonly FaqItem[] = [
   {
     value: "install-upgrade",
     question: "آیا برای نصب نسخه جدید باید نسخه قبلی را حذف کنم؟",
-    answer:
-      "خیر. نسخه‌های رسمی با کلید امضای پایدار پروژه منتشر می‌شوند و Android باید آن‌ها را روی نسخه رسمی قبلی نصب کند. اگر خطای ناسازگاری امضا دیدید، فایل و نسخه نصب‌شده امضای یکسان ندارند؛ پیش از حذف برنامه از داده‌های لازم پشتیبان بگیرید.",
+    answer: (
+      <>
+        خیر. نسخه‌های رسمی با کلید امضای پایدار پروژه منتشر می‌شوند و <LtrTerm>Android</LtrTerm> باید
+        آن‌ها را روی نسخه رسمی قبلی نصب کند. اگر خطای ناسازگاری امضا دیدید، فایل و نسخه نصب‌شده امضای
+        یکسان ندارند؛ پیش از حذف برنامه از داده‌های لازم پشتیبان بگیرید.
+      </>
+    ),
   },
   {
     value: "cpu-variants",
-    question: "چرا نسخه مخصوص پردازنده (ABI) پیشنهاد می‌شود و کدام را انتخاب کنم؟",
-    answer:
-      "به‌خاطر کتابخانه‌های بومی تشخیص گفتار آفلاین (Vosk)، بسته عمومی (Universal) شامل کتابخانه‌های هر چهار معماری است و حجم بالاتری دارد. صفحه دانلود به‌صورت خودکار معماری پردازنده گوشی شما (مانند ARM64 برای اکثر گوشی‌های مدرن یا ARMv7 برای دستگاه‌های ۳۲ بیتی) را تشخیص می‌دهد تا فقط فایل کم‌حجم مخصوص همان گوشی دریافت شود. در صورت ابهام، نسخه عمومی روی تمام دستگاه‌ها نصب می‌شود. فایل AAB مخصوص Google Play است و مستقیماً نصب نمی‌شود.",
+    question: (
+      <>
+        چرا نسخه مخصوص پردازنده (<LtrTerm>ABI</LtrTerm>) پیشنهاد می‌شود و کدام را انتخاب کنم؟
+      </>
+    ),
+    answer: (
+      <>
+        به‌خاطر کتابخانه‌های بومی تشخیص گفتار آفلاین (<LtrTerm>Vosk</LtrTerm>)، بسته عمومی (
+        <LtrTerm>Universal</LtrTerm>) شامل کتابخانه‌های هر چهار معماری است و حجم بالاتری دارد. صفحه
+        دانلود به‌صورت خودکار معماری پردازنده گوشی شما (مانند <LtrTerm>ARM64</LtrTerm> برای اکثر
+        گوشی‌های مدرن یا <LtrTerm>ARMv7</LtrTerm> برای دستگاه‌های ۳۲ بیتی) را تشخیص می‌دهد تا فقط فایل
+        کم‌حجم مخصوص همان گوشی دریافت شود. در صورت ابهام، نسخه عمومی روی تمام دستگاه‌ها نصب می‌شود.
+        فایل <LtrTerm>AAB</LtrTerm> مخصوص <LtrTerm>Google Play</LtrTerm> است و مستقیماً نصب نمی‌شود.
+      </>
+    ),
   },
   {
     value: "android-versions",
-    question: "برای Android 9 و Android 10 فایل جداگانه لازم است؟",
-    answer:
-      "خیر. همان APK عمومی روی نسخه‌های پشتیبانی‌شده اجرا می‌شود. حداقل نسخه موردنیاز Android 7 یا API 24 است.",
+    question: (
+      <>
+        برای <LtrTerm>Android 9</LtrTerm> و <LtrTerm>Android 10</LtrTerm> فایل جداگانه لازم است؟
+      </>
+    ),
+    answer: (
+      <>
+        خیر. همان <LtrTerm>APK</LtrTerm> عمومی روی نسخه‌های پشتیبانی‌شده اجرا می‌شود. حداقل نسخه
+        موردنیاز <LtrTerm>Android 7</LtrTerm> یا <LtrTerm>API 24</LtrTerm> است.
+      </>
+    ),
   },
   {
     value: "verify-package",
     question: "چطور از رسمی‌بودن فایل مطمئن شوم؟",
-    answer:
-      "فایل را فقط از GitHub Releases همین مخزن دریافت کنید، SHA-256 آن را با SHA256SUMS همان انتشار تطبیق دهید و در صورت نیاز گواهی منشأ ساخت GitHub را بررسی کنید.",
+    answer: (
+      <>
+        فایل را فقط از <LtrTerm>GitHub Releases</LtrTerm> همین مخزن دریافت کنید،{" "}
+        <LtrTerm>SHA-256</LtrTerm> آن را با <LtrTerm>SHA256SUMS</LtrTerm> همان انتشار تطبیق دهید و
+        در صورت نیاز گواهی منشأ ساخت <LtrTerm>GitHub</LtrTerm> را بررسی کنید.
+      </>
+    ),
   },
   {
     value: "ota-vs-apk",
-    question: "تفاوت به‌روزرسانی OTA با نصب APK چیست؟",
-    answer:
-      "OTA فقط HTML، CSS، JavaScript و فایل‌های وب را جایگزین می‌کند. تغییرات کد بومی Android، مجوزها، افزونه‌های Capacitor و تنظیمات Gradle به APK جدید نیاز دارند.",
+    question: (
+      <>
+        تفاوت به‌روزرسانی <LtrTerm>OTA</LtrTerm> با نصب <LtrTerm>APK</LtrTerm> چیست؟
+      </>
+    ),
+    answer: (
+      <>
+        <LtrTerm>OTA</LtrTerm> فقط <LtrTerm>HTML</LtrTerm>، <LtrTerm>CSS</LtrTerm>،{" "}
+        <LtrTerm>JavaScript</LtrTerm> و فایل‌های وب را جایگزین می‌کند. تغییرات کد بومی{" "}
+        <LtrTerm>Android</LtrTerm>، مجوزها، افزونه‌های <LtrTerm>Capacitor</LtrTerm> و تنظیمات{" "}
+        <LtrTerm>Gradle</LtrTerm> به <LtrTerm>APK</LtrTerm> جدید نیاز دارند.
+      </>
+    ),
   },
 ];
 
@@ -83,7 +124,7 @@ export default function DownloadPage() {
     >
       <PluckedNextLink
         href="/"
-        className={`${CHEVRON_MORPH_HOST_CLASSES} w-fit text-text-secondary hover:text-text-primary`}
+        className={`${CHEVRON_MORPH_HOST_CLASSES} min-h-11 w-fit text-text-primary/85 hover:text-text-primary`}
       >
         <ChevronMorphIcon direction="previous" className="size-4" />
         <span>بازگشت به داشبورد</span>
@@ -97,8 +138,9 @@ export default function DownloadPage() {
             </span>
             <div className="space-y-1.5">
               <h1 className="heading-page">دانلود اپلیکیشن اندروید</h1>
-              <p className="text-sm leading-7 text-text-secondary">
-                آخرین APK رسمی را دریافت کنید و پیش از نصب، منبع و SHA-256 فایل را بررسی کنید.
+              <p className="text-sm leading-7 text-text-primary/85">
+                آخرین <LtrTerm>APK</LtrTerm> رسمی را دریافت کنید و پیش از نصب، منبع و{" "}
+                <LtrTerm>SHA-256</LtrTerm> فایل را بررسی کنید.
               </p>
             </div>
           </header>

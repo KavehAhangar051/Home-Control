@@ -118,7 +118,7 @@ export function FaqPanel({ items, defaultValue, onValueChange, className }: FaqP
             >
               <span className="min-w-0 wrap-anywhere">{item.question}</span>
               <svg
-                className="size-4 flex-none fill-none stroke-text-muted stroke-[1.5] [stroke-linecap:round] [stroke-linejoin:round] group-aria-expanded/q:rotate-180 motion-safe:group-data-ready/fqp:transition-[rotate] motion-safe:group-data-ready/fqp:duration-(--fqp-move) motion-safe:group-data-ready/fqp:ease-(--fqp-ease)"
+                className="size-4 flex-none fill-none stroke-text-secondary stroke-[1.75] [stroke-linecap:round] [stroke-linejoin:round] group-aria-expanded/q:rotate-180 motion-safe:group-data-ready/fqp:transition-[rotate] motion-safe:group-data-ready/fqp:duration-(--fqp-move) motion-safe:group-data-ready/fqp:ease-(--fqp-ease)"
                 viewBox="0 0 16 16"
                 aria-hidden="true"
               >
@@ -127,7 +127,7 @@ export function FaqPanel({ items, defaultValue, onValueChange, className }: FaqP
             </button>
           </h3>
           <section className="overflow-hidden" hidden={item.value !== open} data-answer>
-            <div className="px-3 pb-3 text-xs leading-6 text-pretty text-text-secondary">
+            <div className="px-3 pb-3 text-[13px] leading-6 text-pretty text-text-primary/85">
               {item.answer}
             </div>
           </section>

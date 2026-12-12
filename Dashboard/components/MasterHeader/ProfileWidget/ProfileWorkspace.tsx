@@ -1,20 +1,29 @@
 "use client";
 
+import {
+  Camera,
+  Eye,
+  EyeOff,
+  KeyRound,
+  LogOut,
+  ShieldCheck,
+  Trash2,
+  UserRound,
+} from "lucide-react";
 import Image from "next/image";
-import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Camera, KeyRound, LogOut, ShieldCheck, Trash2, UserRound } from "lucide-react";
-import { getRoleDisplayLabel, useAuthStore, validatePasswordStrength } from "@/features/auth";
-import { Container } from "@/components/ui/grid";
+import { type ChangeEvent, type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Container } from "@/components/ui/grid";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { getRoleDisplayLabel, useAuthStore, validatePasswordStrength } from "@/features/auth";
 import {
-  usePreferencesStore,
   type UserProfile,
   type UserProfileGender,
-} from "@/features/iot/hooks/usePreferencesStore";
+  useIoTStore,
+  usePreferencesStore,
+} from "@/features/iot";
 import { prepareProfileImage } from "./profileImage";
 
 interface ProfileFormState {
@@ -63,6 +72,9 @@ export default function ProfileWorkspace() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
   const [passwordError, setPasswordError] = useState("");
   const [isChangingPassword, setIsChangingPassword] = useState(false);
 
@@ -204,6 +216,9 @@ export default function ProfileWorkspace() {
     setCurrentPassword("");
     setNewPassword("");
     setConfirmNewPassword("");
+    setShowCurrentPassword(false);
+    setShowNewPassword(false);
+    setShowConfirmNewPassword(false);
     showToast("رمز عبور حساب کاربری با موفقیت تغییر یافت.", "success");
   };
 
@@ -438,51 +453,128 @@ export default function ProfileWorkspace() {
             <h2 className="heading-panel">تغییر رمز عبور حساب</h2>
           </div>
 
-          <div className="grid grid-cols-1 gap-fluid-sm @3xl/workspace:grid-cols-3">
+          <div className="grid grid-cols-1 items-start gap-fluid-sm @3xl/workspace:grid-cols-3">
             <div className="space-y-fluid-xs">
-              <Label htmlFor={currentPasswordId}>رمز عبور فعلی</Label>
-              <Input
-                id={currentPasswordId}
-                dir="ltr"
-                type="password"
-                value={currentPassword}
-                onChange={(e) => {
-                  setCurrentPassword(e.target.value);
-                  setPasswordError("");
-                }}
-                autoComplete="current-password"
-                placeholder="••••••••"
-              />
+              <Label
+                htmlFor={currentPasswordId}
+                className="text-sm font-semibold text-text-primary"
+              >
+                رمز عبور فعلی
+              </Label>
+              <div className="relative" dir="ltr">
+                <Input
+                  id={currentPasswordId}
+                  dir="ltr"
+                  type={showCurrentPassword ? "text" : "password"}
+                  value={currentPassword}
+                  onChange={(e) => {
+                    setCurrentPassword(e.target.value);
+                    setPasswordError("");
+                  }}
+                  autoComplete="current-password"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="••••••••"
+                  className="h-11 pe-12 text-base sm:text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrentPassword((prev) => !prev)}
+                  aria-label={
+                    showCurrentPassword ? "پنهان کردن رمز عبور فعلی" : "نمایش رمز عبور فعلی"
+                  }
+                  aria-pressed={showCurrentPassword}
+                  className="absolute inset-y-0 end-0 inline-flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-e-xl text-text-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                >
+                  {showCurrentPassword ? (
+                    <EyeOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
             </div>
+
             <div className="space-y-fluid-xs">
-              <Label htmlFor={newPasswordId}>رمز عبور جدید</Label>
-              <Input
-                id={newPasswordId}
-                dir="ltr"
-                type="password"
-                value={newPassword}
-                onChange={(e) => {
-                  setNewPassword(e.target.value);
-                  setPasswordError("");
-                }}
-                autoComplete="new-password"
-                placeholder="حداقل ۸ کاراکتر + عدد"
-              />
+              <Label htmlFor={newPasswordId} className="text-sm font-semibold text-text-primary">
+                رمز عبور جدید
+              </Label>
+              <div className="relative" dir="ltr">
+                <Input
+                  id={newPasswordId}
+                  dir="ltr"
+                  type={showNewPassword ? "text" : "password"}
+                  value={newPassword}
+                  onChange={(e) => {
+                    setNewPassword(e.target.value);
+                    setPasswordError("");
+                  }}
+                  aria-describedby={`${newPasswordId}-hint`}
+                  autoComplete="new-password"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  className="h-11 pe-12 text-base sm:text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((prev) => !prev)}
+                  aria-label={showNewPassword ? "پنهان کردن رمز عبور جدید" : "نمایش رمز عبور جدید"}
+                  aria-pressed={showNewPassword}
+                  className="absolute inset-y-0 end-0 inline-flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-e-xl text-text-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                >
+                  {showNewPassword ? (
+                    <EyeOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+              <p id={`${newPasswordId}-hint`} className="text-xs leading-5 text-text-primary/85">
+                حداقل ۸ کاراکتر شامل عدد و حرف
+              </p>
             </div>
+
             <div className="space-y-fluid-xs">
-              <Label htmlFor={confirmPasswordId}>تکرار رمز عبور جدید</Label>
-              <Input
-                id={confirmPasswordId}
-                dir="ltr"
-                type="password"
-                value={confirmNewPassword}
-                onChange={(e) => {
-                  setConfirmNewPassword(e.target.value);
-                  setPasswordError("");
-                }}
-                autoComplete="new-password"
-                placeholder="تکرار رمز جدید"
-              />
+              <Label
+                htmlFor={confirmPasswordId}
+                className="text-sm font-semibold text-text-primary"
+              >
+                تکرار رمز عبور جدید
+              </Label>
+              <div className="relative" dir="ltr">
+                <Input
+                  id={confirmPasswordId}
+                  dir="ltr"
+                  type={showConfirmNewPassword ? "text" : "password"}
+                  value={confirmNewPassword}
+                  onChange={(e) => {
+                    setConfirmNewPassword(e.target.value);
+                    setPasswordError("");
+                  }}
+                  autoComplete="new-password"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="تکرار رمز جدید"
+                  className="h-11 pe-12 text-base sm:text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmNewPassword((prev) => !prev)}
+                  aria-label={
+                    showConfirmNewPassword
+                      ? "پنهان کردن تکرار رمز عبور جدید"
+                      : "نمایش تکرار رمز عبور جدید"
+                  }
+                  aria-pressed={showConfirmNewPassword}
+                  className="absolute inset-y-0 end-0 inline-flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-e-xl text-text-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                >
+                  {showConfirmNewPassword ? (
+                    <EyeOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -496,7 +588,12 @@ export default function ProfileWorkspace() {
           )}
 
           <div className="flex justify-end">
-            <Button type="submit" variant="outline" disabled={isChangingPassword}>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={isChangingPassword}
+              className="min-h-11"
+            >
               {isChangingPassword ? "در حال تغییر رمز..." : "ثبت رمز عبور جدید"}
             </Button>
           </div>

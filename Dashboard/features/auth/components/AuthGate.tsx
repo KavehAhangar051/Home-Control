@@ -12,7 +12,7 @@ import {
   UserPlus,
   WifiOff,
 } from "lucide-react";
-import { useEffect, useId, useState, useSyncExternalStore, type FormEvent } from "react";
+import { type FormEvent, useEffect, useId, useState, useSyncExternalStore } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,9 +20,9 @@ import { Label } from "@/components/ui/label";
 import {
   getCloudflareWorkerUrl,
   isMixedContentWorkerUrl,
-  subscribeCloudflareWorkerUrl,
   isValidCloudflareWorkerUrl,
   setCloudflareWorkerUrl,
+  subscribeCloudflareWorkerUrl,
 } from "@/features/iot";
 import { normalizeUsername, validatePasswordStrength, validateUsername } from "../core/permissions";
 import { useAuthStore } from "../hooks/useAuthStore";
@@ -42,11 +42,13 @@ export function AuthGate() {
   const clearAuthError = useAuthStore((s) => s.clearAuthError);
 
   const formId = useId();
+
   const savedWorkerUrl = useSyncExternalStore(
     subscribeCloudflareWorkerUrl,
     getCloudflareWorkerUrl,
     getServerWorkerUrlSnapshot,
   );
+
   const [showWorkerPanel, setShowWorkerPanel] = useState(false);
   const [workerUrlInput, setWorkerUrlInput] = useState(() => getCloudflareWorkerUrl());
   const [workerError, setWorkerError] = useState("");
@@ -59,6 +61,7 @@ export function AuthGate() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [setupKey, setSetupKey] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [localError, setLocalError] = useState("");
   const [retryCountdown, setRetryCountdown] = useState(0);
 
@@ -219,7 +222,7 @@ export function AuthGate() {
                     ? "راه‌اندازی نخستین حساب رئیس سامانه"
                     : status?.workspaceName || "سامانه کنترل هوشمند IoT"}
                 </h1>
-                <p className="mt-fluid-unit text-xs leading-5 text-text-secondary">
+                <p className="mt-fluid-unit text-xs leading-6 text-text-primary/85 sm:text-[13px]">
                   {isBootstrapMode
                     ? "این حساب تنها یک‌بار ساخته می‌شود و اختیار کامل مدیریت کاربران، محدودیت دسترسی‌ها و سخت‌افزار را دارد."
                     : "برای دسترسی به داشبورد شخصی و کنترل تجهیزات مجاز وارد حساب خود شوید."}
@@ -230,7 +233,7 @@ export function AuthGate() {
             {status?.offlineFallback && (
               <div
                 role="status"
-                className="flex items-start gap-2.5 rounded-xl border border-warning/35 bg-warning-soft px-3 py-2.5 text-xs leading-5 text-warning"
+                className="flex items-start gap-2.5 rounded-xl border border-warning/35 bg-warning-soft px-3 py-2.5 text-xs leading-6 text-amber-800 dark:text-amber-300"
               >
                 <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <p>
@@ -248,16 +251,29 @@ export function AuthGate() {
                 aria-busy="true"
                 aria-label="در حال بررسی وضعیت سامانه"
               >
-                <div className="h-10 w-full animate-pulse rounded-xl bg-secondary" />
-                <div className="h-10 w-full animate-pulse rounded-xl bg-secondary" />
-                <div className="h-10 w-full animate-pulse rounded-xl bg-secondary/70" />
+                <div className="h-11 w-full animate-pulse rounded-xl bg-foreground/14" />
+                <div className="h-11 w-full animate-pulse rounded-xl bg-foreground/14" />
+                <div className="h-11 w-full animate-pulse rounded-xl bg-foreground/10" />
               </div>
             ) : (
               <Effect fade slide={PANEL_SLIDE}>
                 {isBootstrapMode ? (
                   <form onSubmit={handleBootstrapSubmit} noValidate className="space-y-fluid-sm">
                     <div className="space-y-fluid-xs">
-                      <Label htmlFor={`${formId}-workspace`}>نام خانه یا سازمان</Label>
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <Label
+                          htmlFor={`${formId}-workspace`}
+                          className="text-sm font-semibold text-text-primary"
+                        >
+                          نام خانه یا سازمان
+                        </Label>
+                        <span
+                          id={`${formId}-workspace-default`}
+                          className="text-xs font-medium text-text-primary/80"
+                        >
+                          پیش‌فرض، قابل ویرایش
+                        </span>
+                      </div>
                       <Input
                         id={`${formId}-workspace`}
                         value={workspaceName}
@@ -265,13 +281,20 @@ export function AuthGate() {
                           setWorkspaceName(e.target.value);
                           setLocalError("");
                         }}
+                        aria-describedby={`${formId}-workspace-default`}
                         placeholder="مثلاً منزل آرا یا دفتر مرکزی"
                         maxLength={60}
+                        className="h-11 text-base sm:text-sm"
                       />
                     </div>
 
                     <div className="space-y-fluid-xs">
-                      <Label htmlFor={`${formId}-owner-display`}>نام نمایشی رئیس سامانه</Label>
+                      <Label
+                        htmlFor={`${formId}-owner-display`}
+                        className="text-sm font-semibold text-text-primary"
+                      >
+                        نام نمایشی رئیس سامانه
+                      </Label>
                       <Input
                         id={`${formId}-owner-display`}
                         value={displayName}
@@ -282,11 +305,17 @@ export function AuthGate() {
                         placeholder="مثلاً کاوه آهنگر"
                         maxLength={80}
                         autoComplete="name"
+                        className="h-11 text-base sm:text-sm"
                       />
                     </div>
 
                     <div className="space-y-fluid-xs">
-                      <Label htmlFor={`${formId}-owner-user`}>نام کاربری (انگلیسی)</Label>
+                      <Label
+                        htmlFor={`${formId}-owner-user`}
+                        className="text-sm font-semibold text-text-primary"
+                      >
+                        نام کاربری (انگلیسی)
+                      </Label>
                       <Input
                         id={`${formId}-owner-user`}
                         dir="ltr"
@@ -298,13 +327,19 @@ export function AuthGate() {
                         placeholder="admin"
                         maxLength={32}
                         autoComplete="username"
+                        className="h-11 text-base sm:text-sm"
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 gap-fluid-sm sm:grid-cols-2">
+                    <div className="grid grid-cols-1 items-start gap-fluid-sm sm:grid-cols-2">
                       <div className="space-y-fluid-xs">
-                        <Label htmlFor={`${formId}-owner-pass`}>رمز عبور</Label>
-                        <div className="relative">
+                        <Label
+                          htmlFor={`${formId}-owner-pass`}
+                          className="text-sm font-semibold text-text-primary"
+                        >
+                          رمز عبور
+                        </Label>
+                        <div className="relative" dir="ltr">
                           <Input
                             id={`${formId}-owner-pass`}
                             dir="ltr"
@@ -314,16 +349,19 @@ export function AuthGate() {
                               setPassword(e.target.value);
                               setLocalError("");
                             }}
-                            placeholder="حداقل ۸ کاراکتر + عدد"
+                            aria-describedby={`${formId}-owner-pass-hint`}
                             maxLength={128}
                             autoComplete="new-password"
-                            className="pl-9"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            className="h-11 pe-12 text-base sm:text-sm"
                           />
                           <button
                             type="button"
                             onClick={() => setShowPassword((prev) => !prev)}
                             aria-label={showPassword ? "پنهان کردن رمز عبور" : "نمایش رمز عبور"}
-                            className="absolute inset-y-0 left-2 inline-flex cursor-pointer items-center text-text-muted hover:text-text-primary"
+                            aria-pressed={showPassword}
+                            className="absolute inset-y-0 end-0 inline-flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-e-xl text-text-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                           >
                             {showPassword ? (
                               <EyeOff className="size-4" aria-hidden="true" />
@@ -332,29 +370,65 @@ export function AuthGate() {
                             )}
                           </button>
                         </div>
+                        <p
+                          id={`${formId}-owner-pass-hint`}
+                          className="text-xs leading-5 text-text-primary/85"
+                        >
+                          حداقل ۸ کاراکتر شامل عدد و حرف
+                        </p>
                       </div>
 
                       <div className="space-y-fluid-xs">
-                        <Label htmlFor={`${formId}-owner-confirm`}>تکرار رمز عبور</Label>
-                        <Input
-                          id={`${formId}-owner-confirm`}
-                          dir="ltr"
-                          type={showPassword ? "text" : "password"}
-                          value={confirmPassword}
-                          onChange={(e) => {
-                            setConfirmPassword(e.target.value);
-                            setLocalError("");
-                          }}
-                          placeholder="تکرار رمز"
-                          maxLength={128}
-                          autoComplete="new-password"
-                        />
+                        <Label
+                          htmlFor={`${formId}-owner-confirm`}
+                          className="text-sm font-semibold text-text-primary"
+                        >
+                          تکرار رمز عبور
+                        </Label>
+                        <div className="relative" dir="ltr">
+                          <Input
+                            id={`${formId}-owner-confirm`}
+                            dir="ltr"
+                            type={showConfirmPassword ? "text" : "password"}
+                            value={confirmPassword}
+                            onChange={(e) => {
+                              setConfirmPassword(e.target.value);
+                              setLocalError("");
+                            }}
+                            placeholder="تکرار رمز"
+                            maxLength={128}
+                            autoComplete="new-password"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            className="h-11 pe-12 text-base sm:text-sm"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowConfirmPassword((prev) => !prev)}
+                            aria-label={
+                              showConfirmPassword
+                                ? "پنهان کردن تکرار رمز عبور"
+                                : "نمایش تکرار رمز عبور"
+                            }
+                            aria-pressed={showConfirmPassword}
+                            className="absolute inset-y-0 end-0 inline-flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-e-xl text-text-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                          >
+                            {showConfirmPassword ? (
+                              <EyeOff className="size-4" aria-hidden="true" />
+                            ) : (
+                              <Eye className="size-4" aria-hidden="true" />
+                            )}
+                          </button>
+                        </div>
                       </div>
                     </div>
 
                     {status?.requiresSetupKey && (
                       <div className="space-y-fluid-xs">
-                        <Label htmlFor={`${formId}-setup-key`}>
+                        <Label
+                          htmlFor={`${formId}-setup-key`}
+                          className="text-sm font-semibold text-text-primary"
+                        >
                           کلید راه‌اندازی سرور (ADMIN_SETUP_KEY)
                         </Label>
                         <Input
@@ -367,6 +441,7 @@ export function AuthGate() {
                             setLocalError("");
                           }}
                           placeholder="کلید ثبت‌شده روی Worker"
+                          className="h-11 text-base sm:text-sm"
                         />
                       </div>
                     )}
@@ -380,7 +455,11 @@ export function AuthGate() {
                       </p>
                     )}
 
-                    <Button type="submit" disabled={isSubmitting} className="w-full justify-center">
+                    <Button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="min-h-11 w-full justify-center rounded-xl text-sm font-semibold"
+                    >
                       <KeyRound className="size-4" aria-hidden="true" />
                       {isSubmitting ? "در حال ثبت حساب رئیس..." : "ثبت رئیس سامانه و ورود"}
                     </Button>
@@ -388,7 +467,12 @@ export function AuthGate() {
                 ) : (
                   <form onSubmit={handleLoginSubmit} noValidate className="space-y-fluid-sm">
                     <div className="space-y-fluid-xs">
-                      <Label htmlFor={`${formId}-login-user`}>نام کاربری</Label>
+                      <Label
+                        htmlFor={`${formId}-login-user`}
+                        className="text-sm font-semibold text-text-primary"
+                      >
+                        نام کاربری
+                      </Label>
                       <Input
                         id={`${formId}-login-user`}
                         dir="ltr"
@@ -401,12 +485,18 @@ export function AuthGate() {
                         placeholder="username"
                         maxLength={32}
                         autoComplete="username"
+                        className="h-11 text-base sm:text-sm"
                       />
                     </div>
 
                     <div className="space-y-fluid-xs">
-                      <Label htmlFor={`${formId}-login-pass`}>رمز عبور</Label>
-                      <div className="relative">
+                      <Label
+                        htmlFor={`${formId}-login-pass`}
+                        className="text-sm font-semibold text-text-primary"
+                      >
+                        رمز عبور
+                      </Label>
+                      <div className="relative" dir="ltr">
                         <Input
                           id={`${formId}-login-pass`}
                           dir="ltr"
@@ -420,13 +510,16 @@ export function AuthGate() {
                           placeholder="••••••••"
                           maxLength={128}
                           autoComplete="current-password"
-                          className="pl-9"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          className="h-11 pe-12 text-base sm:text-sm"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword((prev) => !prev)}
                           aria-label={showPassword ? "پنهان کردن رمز عبور" : "نمایش رمز عبور"}
-                          className="absolute inset-y-0 left-2 inline-flex cursor-pointer items-center text-text-muted hover:text-text-primary"
+                          aria-pressed={showPassword}
+                          className="absolute inset-y-0 end-0 inline-flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-e-xl text-text-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                         >
                           {showPassword ? (
                             <EyeOff className="size-4" aria-hidden="true" />
@@ -440,7 +533,7 @@ export function AuthGate() {
                     {retryCountdown > 0 && (
                       <div
                         role="status"
-                        className="rounded-xl border border-warning/35 bg-warning-soft px-3 py-2 text-xs leading-5 text-warning tabular-nums"
+                        className="rounded-xl border border-warning/35 bg-warning-soft px-3 py-2 text-xs leading-5 text-amber-800 tabular-nums dark:text-amber-300"
                       >
                         به دلیل تلاش‌های ناموفق متوالی، لطفاً {retryCountdown} ثانیه صبر کنید.
                       </div>
@@ -458,7 +551,7 @@ export function AuthGate() {
                     <Button
                       type="submit"
                       disabled={isSubmitting || retryCountdown > 0}
-                      className="w-full justify-center"
+                      className="min-h-11 w-full justify-center rounded-xl text-sm font-semibold"
                     >
                       <Lock className="size-4" aria-hidden="true" />
                       {isSubmitting ? "در حال بررسی..." : "ورود به داشبورد"}
@@ -473,7 +566,7 @@ export function AuthGate() {
                 <button
                   type="button"
                   onClick={() => setShowWorkerPanel((prev) => !prev)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-text-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-1 text-xs font-medium text-text-primary/85 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
                   <Server className="size-3.5 text-accent3" aria-hidden="true" />
                   <span>
@@ -496,10 +589,10 @@ export function AuthGate() {
                   onClick={() => void initializeAuthStatus()}
                   disabled={isCheckingStatus || isSubmitting}
                   aria-label="بررسی مجدد وضعیت سرور"
-                  className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-muted hover:text-text-primary disabled:opacity-50"
+                  className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary hover:text-text-primary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
                   <RefreshCw
-                    className={`size-3.5 ${isCheckingStatus ? "animate-spin" : ""}`}
+                    className={`size-4 ${isCheckingStatus ? "animate-spin" : ""}`}
                     aria-hidden="true"
                   />
                 </button>
@@ -508,8 +601,13 @@ export function AuthGate() {
               <AutoHeight deps={[showWorkerPanel]}>
                 {showWorkerPanel && (
                   <div className="mt-fluid-sm space-y-fluid-xs rounded-xl border border-border-color bg-bg-main/70 p-fluid-sm">
-                    <div className="space-y-1">
-                      <Label htmlFor={`${formId}-worker-url`}>نشانی Cloudflare Worker</Label>
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor={`${formId}-worker-url`}
+                        className="text-sm font-semibold text-text-primary"
+                      >
+                        نشانی Cloudflare Worker
+                      </Label>
                       <Input
                         id={`${formId}-worker-url`}
                         dir="ltr"
@@ -519,6 +617,7 @@ export function AuthGate() {
                           setWorkerError("");
                         }}
                         placeholder="https://home-control-db.example.workers.dev"
+                        className="h-11 text-base sm:text-sm"
                       />
                     </div>
                     {workerError && (
@@ -532,6 +631,7 @@ export function AuthGate() {
                         size="sm"
                         disabled={isTestingWorker || isSubmitting || isCheckingStatus}
                         onClick={() => void handleWorkerSave()}
+                        className="min-h-11 px-4"
                       >
                         {isTestingWorker ? "در حال اتصال..." : "ذخیره و بررسی سرور"}
                       </Button>
@@ -546,6 +646,7 @@ export function AuthGate() {
                             setCloudflareWorkerUrl("");
                             void refreshAfterWorkerChange("");
                           }}
+                          className="min-h-11 px-4"
                         >
                           حذف نشانی
                         </Button>
