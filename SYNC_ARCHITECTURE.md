@@ -12,15 +12,13 @@ These are the three canonical parent/child module relationships. Each module has
 
 ## Event flow
 
-1. A push to `main` in any child repository dispatches `sync-modules.yml` in `Home-Control`.
-2. A push to one of the parent module folders also starts the same workflow.
+1. **Any push to `main` in a child repository** starts that child repository's `sync-to-parent.yml` workflow, which immediately dispatches `sync-modules.yml` in `Home-Control`.
+2. **Any push to `Home-Control/main`** starts `sync-modules.yml` without path filters, so even root-level or workflow-only commits reconcile all three modules.
 3. The coordinator fetches each child repository's `main`, reconciles child commits into the matching parent folder with `git subtree merge`, and pushes the updated parent history.
-
-A daily reconciliation at 04:17 UTC is retained as a safety net; event-driven child and parent pushes are the primary synchronization path.
 4. It then creates the matching subtree split and pushes that history back to the child's `main`.
 5. Concurrent child updates are fetched and reconciled in bounded retry loops. No force push is used.
 
-The parent workflow is serialized so concurrent synchronization requests are queued rather than silently cancelled. A commit produced by the coordinator may queue one additional no-op request; already-integrated subtree history is detected, preventing an endless loop.
+A daily reconciliation at 04:17 UTC remains only as a safety net; event-driven main-branch pushes are the primary trigger. The parent workflow is serialized so concurrent synchronization requests are queued rather than silently cancelled. A commit produced by the coordinator may queue one additional no-op request; already-integrated subtree history is detected, preventing an endless loop.
 
 ## Conflict policy
 
@@ -47,14 +45,14 @@ For a fine-grained personal access token, select only these repositories and gra
 
 Add `PARENT_SYNC_TOKEN` as an Actions secret. It must have **Actions: Read and write** permission on `KavehAhangar051/Home-Control`, allowing the child workflow to dispatch the parent's `sync-modules.yml` after a push to `main`.
 
-Use dedicated least-privilege tokens. Never place token values in source files or logs. Rotate a token if it is exposed.
+A missing or insufficient token must fail the child synchronization-request workflow visibly; it must not be treated as a successful dispatch. Use dedicated least-privilege tokens. Never place token values in source files or logs. Rotate a token if it is exposed.
 
 ## Operational rules
 
 - All synchronization automation targets `main`.
 - No synchronization workflow force-pushes, rewrites history, or runs `git pull`.
 - Keep direct commits meaningful and grouped.
-- Do not edit both copies of the same module independently in one task. Choose the natural starting repository and let synchronization propagate the change.
+- Do not edit both copies of the same module independently. Choose the natural starting repository and let synchronization propagate the change.
 - Run `workflow_dispatch` on the parent workflow to request a manual reconciliation.
 - A successful dispatch means synchronization was queued; it does not by itself prove the run completed.
 

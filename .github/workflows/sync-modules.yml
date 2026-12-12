@@ -1,20 +1,11 @@
 name: Bidirectional module synchronization
 
 on:
+  # Every change to parent main must reconcile all three child repositories.
   push:
     branches: [main]
-    paths:
-      - "Dashboard/**"
-      - "Hardware/**"
-      - "Database/**"
-      - ".github/workflows/sync-modules.yml"
-      - "scripts/sync-modules.sh"
-      - "scripts/create-module-release-tags.mjs"
-      - "Dashboard/version.json"
-      - "Dashboard/package.json"
-      - "Dashboard/VERSIONING.md"
   workflow_dispatch:
-  # Event-driven child/parent pushes are primary; keep one daily reconciliation as a safety net.
+  # Event-driven pushes are primary; retain one daily reconciliation as a safety net.
   schedule:
     - cron: "17 4 * * *"
 
