@@ -25,6 +25,7 @@ on:
       - "scripts/build-canvas-wasm.mjs"
       - "scripts/build-assemblyscript-wasm.mjs"
       - "scripts/compress-export.mjs"
+      - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
     inputs:
       enable_developer_reset:
@@ -227,3 +228,54 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5.0.1
+
+
+  request-ota-release:
+    name: Request Dashboard OTA release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [quality, build, deploy]
+    if: >-
+      always() &&
+      needs.quality.result == 'success' &&
+      needs.build.result == 'success' &&
+      (
+        needs.deploy.result == 'success' ||
+        (needs.deploy.result == 'skipped' && needs.build.outputs.pages_enabled == 'false')
+      )
+    permissions:
+      contents: read
+    steps:
+      - name: Explain validated static-export fallback
+        if: needs.deploy.result == 'skipped'
+        run: |
+          echo "::notice::GitHub Pages hosting is disabled. Quality and the full static export passed, so the Capacitor OTA release may proceed."
+          echo "GitHub Pages deploy was disabled; the validated static export is eligible for the Capacitor OTA release." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Dispatch Dashboard OTA publication after deployment
+        env:
+          PARENT_SYNC_TOKEN: ${{ secrets.PARENT_SYNC_TOKEN }}
+          DEPLOYED_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${PARENT_SYNC_TOKEN:-}" ]]; then
+            echo "::error::PARENT_SYNC_TOKEN is missing. Add Actions: write access to KavehAhangar051/Home-Control."
+            exit 1
+          fi
+          if [[ ! "$DEPLOYED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::The deployment commit SHA is invalid."
+            exit 1
+          fi
+
+          payload="$(jq -cn --arg sha "$DEPLOYED_SHA" '{ref:"main",inputs:{publish_dashboard_ota:true,dashboard_deployed_sha:$sha}}')"
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --url "https://api.github.com/repos/KavehAhangar051/Home-Control/actions/workflows/sync-modules.yml/dispatches" \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer ${PARENT_SYNC_TOKEN}" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            --data "$payload"
+
+          echo "Requested Dashboard OTA publication for deployed commit $DEPLOYED_SHA."

@@ -19,10 +19,11 @@ Never create an empty Release just to make a version appear. Never mark a draft 
 
 1. A shipped change updates the appropriate field(s) in `version.json`; Dashboard's `package.json.version` stays equal to `version.json.dashboard`.
 2. The change is committed and pushed to `main`.
-3. The parent `Home-Control` synchronization workflow validates the synchronized repository and creates the immutable `dashboard-vX.Y.Z` and/or `native-vX.Y.Z` tag. Do not create a duplicate tag manually.
-4. The tag starts `.github/workflows/ota-release.yml`.
-5. The workflow creates the GitHub Release, uploads verified packages, checks SHA-256 asset digests and provenance, then publishes the Release.
-6. The updater discovers the published Release and selects the correct artifact.
+3. The parent `Home-Control` workflow reconciles the synchronized repositories. Native tags may be created after this synchronization.
+4. Dashboard tags are created only when the `Deploy to GitHub Pages` workflow finishes Quality gates and the static build successfully, and its Pages deployment succeeds when hosting is enabled. If Pages is disabled, the validated static export is an accepted gate for Capacitor OTA. The final deployment job dispatches the parent workflow with the deployed commit SHA; the parent confirms the Dashboard version and verifies that no runtime files changed after that build before creating the immutable `dashboard-vX.Y.Z` tag. Do not create a duplicate tag manually.
+5. The product tag starts `.github/workflows/ota-release.yml`.
+6. The workflow creates the GitHub Release, uploads verified packages, checks SHA-256 asset digests and provenance, then publishes the Release.
+7. The updater discovers the published Release and selects the correct artifact.
 
 AI agents must not stop after changing `version.json` or pushing a commit and then claim the update is available. They must state the expected tag and Release pipeline, while marking downstream publication as unverified unless already visible. The owner explicitly prefers not to block development while Actions are running.
 

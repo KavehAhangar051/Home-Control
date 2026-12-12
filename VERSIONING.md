@@ -59,9 +59,9 @@ Legacy run-number migration facts remain in the migration baseline because they 
 1. Update version.json.dashboard and package.json.version to the same higher SemVer.
 2. Run bun run version:check, lint, typecheck, and tests.
 3. Commit the metadata and code to main.
-4. After successful bidirectional synchronization, the parent Home-Control workflow validates the Dashboard and automatically creates the matching tag dashboard-vX.Y.Z on the synchronized child main commit. Verify the tag and OTA workflow; do not create the tag manually.
+4. The `Deploy to GitHub Pages` workflow runs Quality gates and builds the static export. After a successful Pages deployment, its final job dispatches the parent synchronization workflow with the exact deployed commit SHA. If Pages hosting is disabled, a successful Quality + static-export build is accepted for Capacitor OTA delivery. The parent creates `dashboard-vX.Y.Z` only after synchronization confirms the same Dashboard version and no runtime-source changes since that deployment. Never create the Dashboard tag manually.
 
-Only this tag builds and publishes `home-control-ota.zip`. A normal push to `main` deploys the website but MUST NOT create a product Release. The tag workflow creates a draft Release, uploads and verifies the ZIP, then publishes the Release. The in-app updater cannot discover a bare tag, draft Release, or Actions artifact.
+Only this tag builds and publishes `home-control-ota.zip`. A normal push/sync does not create a Dashboard product Release before deployment succeeds. The tag workflow creates a draft Release, uploads and verifies the ZIP, then publishes the Release. The in-app updater cannot discover a bare tag, draft Release, or Actions artifact.
 
 ### Native release
 
