@@ -6,13 +6,20 @@ import WorkspaceViewModeSelector from "@/components/MasterHeader/WorkspaceViewMo
 import { Toggle } from "@/components/ui/toggle";
 import { useIoTStore, usePreferencesStore } from "@/features/iot";
 import HeaderSettingsContent from "../header-settings/HeaderSettingsContent";
+import PwaInstallAction from "../ota-section/PwaInstallAction";
+import WakeLockToggle from "./WakeLockToggle";
 
 interface LayoutSectionProps {
   headerTitle: string;
   setHeaderTitle: (val: string) => void;
+  showInstallFallback?: boolean;
 }
 
-export default function LayoutSection({ headerTitle, setHeaderTitle }: LayoutSectionProps) {
+export default function LayoutSection({
+  headerTitle,
+  setHeaderTitle,
+  showInstallFallback = false,
+}: LayoutSectionProps) {
   const workspaceDisplayMode = useIoTStore((s) => s.workspaceDisplayMode);
   const setOpenSegmentMenuId = useIoTStore((s) => s.setOpenSegmentMenuId);
   const showSegmentSettingsMenus = usePreferencesStore((s) => s.showSegmentSettingsMenus);
@@ -80,11 +87,15 @@ export default function LayoutSection({ headerTitle, setHeaderTitle }: LayoutSec
             دکمه‌های تنظیمات را روی کارت‌های سگمنت نمایش می‌دهد
           </span>
         </Toggle>
+
+        <WakeLockToggle />
       </div>
 
       <div className="rounded-lg border border-border-color bg-card-bg-solid p-fluid-sm">
         <HeaderSettingsContent headerTitle={headerTitle} setHeaderTitle={setHeaderTitle} />
       </div>
+
+      {showInstallFallback && <PwaInstallAction variant="banner" />}
     </div>
   );
 }

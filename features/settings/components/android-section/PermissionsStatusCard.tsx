@@ -50,7 +50,7 @@ function getStatusReading(status?: PermissionStateStatus, detail?: string) {
 }
 
 /**
- * Displays live dashboard permission & consent cookie state inside Settings -> Stability
+ * Displays live dashboard permission & consent cookie state inside Settings -> Android
  * and lets the user re-open the permissions onboarding flow or reset the consent cookie.
  */
 export default function PermissionsStatusCard() {
@@ -116,10 +116,10 @@ export default function PermissionsStatusCard() {
   }));
 
   return (
-    <section className="min-w-0 space-y-3" aria-labelledby="stability-permissions-heading">
-      <div className="flex min-w-0 items-center justify-between gap-3 @max-[14rem]/settings-card:flex-wrap">
-        <div className="min-w-0 space-y-1">
-          <h3 id="stability-permissions-heading" className="heading-item">
+    <section className="min-w-0 space-y-3" aria-labelledby="android-permissions-heading">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-1">
+          <h3 id="android-permissions-heading" className="heading-item">
             وضعیت دسترسی‌ها
           </h3>
           {hasCookie !== null && (

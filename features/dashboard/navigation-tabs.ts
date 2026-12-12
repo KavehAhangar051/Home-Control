@@ -107,11 +107,16 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
   },
   { id: "mqtt", title: "ارتباط MQTT", compactTitle: "ارتباط MQTT", icon: Radio },
   { id: "wifi", title: "شبکه‌های وای‌فای", compactTitle: "وای‌فای", icon: Wifi01Icon },
-  { id: "audio", title: "صدا و موسیقی", compactTitle: "صدا", icon: Volume2 },
+  { id: "audio", title: "صدا و بازخورد", compactTitle: "صدا و بازخورد", icon: Volume2 },
   { id: "conditions", title: "شرط‌ها و ورودی‌ها", compactTitle: "شرط‌ها", icon: Sliders },
   { id: "voice", title: "دستورات صوتی", compactTitle: "دستورات صوتی", icon: Mic },
   { id: "macros", title: "دکمه‌های سفارشی", compactTitle: "دکمه‌های سفارشی", icon: Zap },
-  { id: "stability", title: "پایداری و بهینه‌سازی", compactTitle: "پایداری", icon: Activity },
+  {
+    id: "stability",
+    title: "پایداری و پشتیبان‌گیری",
+    compactTitle: "پایداری و بکاپ",
+    icon: Activity,
+  },
   { id: "updates", title: "به‌روزرسانی و دریافت", compactTitle: "به‌روزرسانی", icon: Download },
   {
     id: "android",
@@ -179,9 +184,23 @@ export function resolveSettingsTabId(tab: string, isAndroidNative?: boolean): Se
     tab === "font" ||
     tab === "fonts" ||
     tab === "appearance" ||
-    tab === "personalization"
+    tab === "personalization" ||
+    tab === "animations" ||
+    tab === "motion"
   ) {
     return "colors";
+  }
+
+  if (tab === "feedback" || tab === "notifications" || tab === "haptics" || tab === "sound") {
+    return "audio";
+  }
+
+  if (tab === "backup" || tab === "sync" || tab === "restore" || tab === "cloudflare") {
+    return "stability";
+  }
+
+  if (tab === "wakelock" || tab === "display") {
+    return "layout";
   }
 
   const matched = SETTINGS_TABS.find((item) => item.id === tab);
