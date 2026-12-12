@@ -14,7 +14,8 @@ import AndroidDownloadCard from "@/features/settings/public/AndroidDownloadCard"
 
 const DOWNLOAD_TITLE = "دانلود اپلیکیشن اندروید | Home Control";
 const DOWNLOAD_DESCRIPTION = "دانلود و بررسی آخرین فایل نصب رسمی Home Control برای اندروید.";
-const SHARE_IMAGE = "/icons/pwa-512x512.png";
+const BASE_PATH = process.env.GITHUB_PAGES === "true" ? "/Home-Control-Dashboard" : "";
+const SHARE_IMAGE = `${BASE_PATH}/icons/pwa-512x512.png`;
 
 export const metadata: Metadata = {
   title: DOWNLOAD_TITLE,
@@ -130,32 +131,37 @@ export default function DownloadPage() {
         <span>بازگشت به داشبورد</span>
       </PluckedNextLink>
 
-      <div className="grid grid-cols-1 items-center gap-fluid-lg lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] lg:gap-fluid-xl">
-        <div className="flex flex-col gap-fluid-md">
-          <header className="space-y-3">
-            <span className="flex size-12 items-center justify-center rounded-2xl border border-accent3/25 bg-accent3/10 text-accent3">
-              <Smartphone className="size-6" aria-hidden="true" />
-            </span>
-            <div className="space-y-1.5">
-              <h1 className="heading-page">دانلود اپلیکیشن اندروید</h1>
-              <p className="text-sm leading-7 text-text-primary/85">
-                آخرین <LtrTerm>APK</LtrTerm> رسمی را دریافت کنید و پیش از نصب، منبع و{" "}
-                <LtrTerm>SHA-256</LtrTerm> فایل را بررسی کنید.
-              </p>
-            </div>
-          </header>
+      <div className="grid grid-cols-1 items-center gap-fluid-lg lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] lg:gap-x-fluid-xl lg:gap-y-fluid-md">
+        <header className="space-y-3 lg:col-start-1 lg:row-start-1">
+          <span className="flex size-12 items-center justify-center rounded-2xl border border-accent3/25 bg-accent3/10 text-accent3">
+            <Smartphone className="size-6" aria-hidden="true" />
+          </span>
+          <div className="space-y-1.5">
+            <h1 className="heading-page">دانلود اپلیکیشن اندروید</h1>
+            <p className="text-sm leading-7 text-text-primary/85">
+              آخرین <LtrTerm>APK</LtrTerm> رسمی را دریافت کنید و پیش از نصب، منبع و{" "}
+              <LtrTerm>SHA-256</LtrTerm> فایل را بررسی کنید.
+            </p>
+          </div>
+        </header>
 
+        <div className="lg:col-start-1 lg:row-start-2">
           <AndroidDownloadCard alwaysVisible />
-
-          <section aria-labelledby="download-faq-heading" className="space-y-3">
-            <h2 id="download-faq-heading" className="heading-panel">
-              سوالات متداول
-            </h2>
-            <FaqPanel items={DOWNLOAD_FAQ_ITEMS} defaultValue="install-upgrade" />
-          </section>
         </div>
 
-        <AndroidAppStageshow />
+        <div className="lg:row-span-3 lg:col-start-2 lg:row-start-1">
+          <AndroidAppStageshow />
+        </div>
+
+        <section
+          aria-labelledby="download-faq-heading"
+          className="space-y-3 lg:col-start-1 lg:row-start-3"
+        >
+          <h2 id="download-faq-heading" className="heading-panel">
+            سوالات متداول
+          </h2>
+          <FaqPanel items={DOWNLOAD_FAQ_ITEMS} defaultValue="install-upgrade" />
+        </section>
       </div>
     </main>
   );

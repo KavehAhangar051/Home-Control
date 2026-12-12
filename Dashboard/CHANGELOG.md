@@ -1,3 +1,10 @@
+## Dashboard 1.47.4 — Distinct Dana weights, share previews, and download preview order
+
+- Registers the Dana bundle's real binaries one-to-one with their OS/2 weights: `dana-regular.woff2` (400), `dana-medium.woff2` (500), `dana-demibold.woff2` (600), `dana-bold.woff2` (700), `dana-extrabold.woff2` (800) and `dana-black.woff2` (900). Body copy, `H2`/`H3` and `H1` now use distinct, genuinely shipped weights instead of a synthetic `400–600` / `700–900` range; `font-synthesis-weight: none` no longer rests on a descriptor the bundle cannot honour.
+- Routes OpenGraph and Twitter preview images through the GitHub Pages base path (`/Home-Control-Dashboard/icons/pwa-512x512.png` when `GITHUB_PAGES=true`) in the root layout and on the download page, so shared links render the preview image on the live deployment.
+- On phones, the Android download page now places the interactive phone preview directly after the main download card and before the FAQ; the desktop two-column layout, column widths, and spacing are unchanged.
+- Keeps `DailyIconRuntime` mounted: it synchronizes Android shortcut/widget icons and has no browser-favicon responsibility (that deprecated path was already removed; the persisted `"favicon"` kind remains only for backward-compatible snapshots). OTA logic, APK links, and font-selection behavior are untouched.
+
 ## Dashboard 1.47.3 — Turbopack-only builds and repaired Dana font assets
 
 - Fixes both `next/font/local` Dana references to the actual case-sensitive files under `public/Fonts/Dana/`, preventing unresolved font assets during CSS generation.
@@ -15,7 +22,6 @@
 - Fixes Pinar's local font URLs to match the bundled `FA/` and `EN/` asset directories, so selecting Pinar correctly loads its Persian and Latin weights.
 - Uses Next.js Webpack for production static exports to avoid the upstream Turbopack CSS static-asset hashing failure; Turbopack remains the default development bundler.
 - Dashboard-only change; Native remains unchanged.
-
 ## Dashboard 1.47.0 — Unified spacing and proportion system
 
 - Replaces scattered fixed paddings and gaps with one shared scale: `--surface-padding` (`12–14px`) for compact cards, `--surface-padding-lg` (`16–20px`) for main panels and group insets, and `--segment-gap` (`12–14px`) between segment cards, so rhythm is identical from mobile to desktop.
