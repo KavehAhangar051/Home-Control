@@ -24,7 +24,7 @@
 │   ├── GpioSwitch/               # کنترل کلیدهای دیجیتال (Active-High / Active-Low)
 │   └── PinManager/               # رجیستری پین‌ها، اسکن بیتی GPIO، تایمرهای Auto-Off و خروجی State JSON
 ├── include/                      # لایه‌های پایه و کتابخانه‌های بهینه‌سازی‌شده (Optimization، Events، Timer، AsyncTCP، WiFi، ...)
-├── test/                         # ۹ مجموعه تست بومی (۱۴۴ تست در هر دو محیط native و native_core3)
+├── test/                         # تست‌های بومی و شبیه‌سازی پایه‌های ESP32 و ESP32-S3
 ├── .github/workflows/ci.yml      # پایپ‌لاین CI (فرمت، تست‌های بومی، clang-tidy، بیلد Core v2/v3 و وب)
 ├── docs/                         # مستندات فنی پروتکل‌ها، داشبورد، حافظه و ابزارهای Clang
 ├── tools/                        # اسکریپت‌های wrapper برای RTK (r / rtk.sh)، PlatformIO (pio.sh) و Clang (cpp.sh)
@@ -37,26 +37,25 @@
 
 | محیط | کاربرد | دستور اجرا (با RTK) |
 | :--- | :--- | :--- |
-| `esp32dev_flash` | فلش سریع باینری آماده بدون کامپایل (پیش‌فرض) | `bun run r -- pio run -e esp32dev_flash -t upload` |
+| `esp32dev_flash` | فلش سریع باینری آماده ESP32 Classic بدون کامپایل | `bun run r -- pio run -e esp32dev_flash -t upload` |
 | `esp32dev_core3_flash` | فلش سریع باینری آماده Core v3 | `bun run r -- pio run -e esp32dev_core3_flash -t upload` |
 | `esp32dev` | بیلد کامل از سورس روی Arduino-ESP32 Core v2 (`espressif32@^6.10.0`) | `bun run r -- pio run -e esp32dev` |
 | `esp32dev_core3` | بیلد کامل از سورس روی Arduino-ESP32 Core v3 (`espressif32@8.0.0`) | `bun run r -- pio run -e esp32dev_core3` |
-| `esp32s3` | بیلد کامل از سورس روی **ESP32-S3** (Core v2، `espressif32@^6.10.0`) + PSRAM | `bun run r -- pio run -e esp32s3` |
-| `esp32s3_core3` | بیلد کامل از سورس روی **ESP32-S3** (Core v3، `espressif32@8.0.0`) + PSRAM | `bun run r -- pio run -e esp32s3_core3` |
+| `esp32s3` | بیلد کامل از سورس روی **ESP32-S3 N16R8** (پیش‌فرض، Core v2، `espressif32@^6.10.0`) | `bun run r -- pio run -e esp32s3` |
+| `esp32s3_core3` | بیلد کامل از سورس روی **ESP32-S3 N16R8** (Core v3، `espressif32@8.0.0`) | `bun run r -- pio run -e esp32s3_core3` |
 | `esp32s3_flash` | فلش سریع باینری آماده S3 (بدون کامپایل) | `bun run r -- pio run -e esp32s3_flash -t upload` |
 | `esp32s3_core3_flash` | فلش سریع باینری آماده S3 (Core v3) | `bun run r -- pio run -e esp32s3_core3_flash -t upload` |
-
-> **مهاجرت از ESP32 Classic به ESP32-S3:** هدف اصلی این سوئیچ، دسترسی به حافظه‌ی بیشتر (PSRAM تا ۸ مگابایت) بود.
-> کد فریمور با ماکروی `ESP32` گارد شده که برای کل خانواده (Classic / S3 / C3/...) تعریف می‌شود، پس بیشتر لایه‌ها مشترک‌اند.
-> تفاوت‌های سخت‌افزاری در درایورهای زیر به‌صورت خودکار و از طریق `CONFIG_IDF_TARGET_ESP32S3` مدیریت می‌شوند:
-> - **GpioPwm:** ماسک پین‌های غیرمجاز (روی S3، GPIO ۲۶..۳۷ متعلق به باس فلش/PSRAM هستند نه ۶..۱۱)، تعداد کانال LEDC (۱۶→۸، یک گروه)، و غیرفعال‌سازی دسترسی مستقیم به ثبت‌های LEDC (روی S3 کرش می‌کرد → استفاده از `ledcWrite()`).
-> - **GpioAdc:** نگاشت ADC1 (روی S3 روی GPIO ۱..۱۰ با `CHn == GPIO(n+1)`) و غیرفعال‌سازی دسترسی مستقیم به ثبت‌های SAR1 (ساختار `SENS` روی S3 تغییر کرده → استفاده از `analogRead()`).
->
-> برد پیش‌فرض `esp32-s3-devkitc-1` با PSRAM اکتال (`qio_opi`) تنظیم شده است. اگر ماژول شما PSRAM ندارد (N8) یا PSRAM چهارخطی دارد (N8R2)، تنظیم `board_build.arduino.memory_type` و فلگ `BOARD_HAS_PSRAM` را در `platformio.ini` اصلاح کنید (توضیحات کامل در بخش `[common_esp32s3]`).
->
-> **محدوده پین محلی:** ثابت پروتکل `LOCAL_GPIO_MAX` همچنان روی `۳۹` (سازگار با فرمت باینری کنونی) باقی مانده است، بنابراین پین‌های `۴۰..۴۸` روی S3 در این مرحله به‌عنوان پین محلی پذیرفته نمی‌شوند. پین‌های `۰..۳۹` (شامل `۳۴..۳۹` که روی S3 دوطرفه هستند) کاملاً پشتیبانی می‌شوند. افزایش محدوده به ۴۸ نیازمند به‌روزرسانی لایه پروتکل (و همگام‌سازی سمت داشبورد) است و در گام بعدی انجام خواهد شد.
 | `native` | اجرای تست‌های واحد روی میزبان (شبیه‌سازی Core v2) | `bun run r -- pio test -e native` |
 | `native_core3` | اجرای تست‌های واحد روی میزبان (شبیه‌سازی Core v3) | `bun run r -- pio test -e native_core3` |
+| `native_esp32s3` | تست تخصیص پایه‌های N16R8 روی میزبان | `bun run r -- pio test -e native_esp32s3` |
+
+### برد پیش‌فرض: ESP32-S3 N16R8
+
+پروفایل `[esp32s3_n16r8]` در `platformio.ini` مشخصات برد پایهٔ `esp32-s3-devkitc-1` را برای هر دو نسخهٔ Core و محیط‌های فلش سریع تنظیم می‌کند: **۱۶ مگابایت فلش QIO** و **۸ مگابایت PSRAM اکتال** (`qio_opi`). جدول `default_16MB.csv` دو پارتیشن OTA با ظرفیت ۶٫۲۵ مگابایت برای هر برنامه دارد و محل NVS تغییر نمی‌کند.
+
+**اولین آپلود پس از تغییر جدول پارتیشن:** اگر در SPIFFS داده‌ای دارید، ابتدا از آن نسخهٔ پشتیبان بگیرید؛ محل آن تغییر می‌کند. با اتصال USB دستور `pio run -e esp32s3 -t upload` را اجرا کنید، نه `upload_app_only` یا OTA. برای فلش سریع هم ابتدا باینری همان محیط را از سورس بسازید. در مانیتور سریال با سرعت `115200`، خط `[Health]` ظرفیت فلش و اندازهٔ حافظهٔ قابل استفادهٔ PSRAM را برحسب بایت نشان می‌دهد.
+
+**پایه‌های محلی:** در محدودهٔ فعلی پروتکل، `GPIO0..21` و `GPIO38..39` قابل تخصیص‌اند. روی این مدل `GPIO22..25` وجود ندارند و `GPIO26..37` در اختیار فلش و PSRAM هستند. هنگام استفاده از USB داخلی، `GPIO19..20` را آزاد بگذارید. شماره‌های `40..127` همچنان مجازی‌اند. روی S3، ورودی ADC1 روی `GPIO1..10` و PWM با ۸ کانال LEDC پشتیبانی می‌شود.
 
 نصب یا بازسازی محیط PlatformIO در `.agent-state/platformio/`:
 ```bash

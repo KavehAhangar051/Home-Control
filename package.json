@@ -13,7 +13,7 @@
     "pio:setup": "bash ./tools/pio.sh setup",
     "pio:ensure": "bash ./tools/pio.sh ensure",
     "pio:test": "bash ./tools/pio.sh test -e native",
-    "pio:build": "bash ./tools/pio.sh run -e esp32dev",
+    "pio:build": "bash ./tools/pio.sh run",
     "cpp:setup": "bash ./tools/cpp.sh setup",
     "cpp:ensure": "bash ./tools/cpp.sh ensure",
     "cpp:compiledb": "bash ./tools/cpp.sh compiledb",
