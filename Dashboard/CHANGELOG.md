@@ -1,3 +1,7 @@
+## Native 1.10.6 — Refreshed Android installer with Dashboard 1.47.4
+
+- Rebuilds the universal and ABI-specific Android APKs plus the AAB with the current Dashboard 1.47.4 web bundle for fresh installations. Native bridge, Capacitor plugins and permissions are unchanged.
+
 ## Dashboard 1.47.4 — Distinct Dana weights, share previews, and download preview order
 
 - Registers the Dana bundle's real binaries one-to-one with their OS/2 weights: `dana-regular.woff2` (400), `dana-medium.woff2` (500), `dana-demibold.woff2` (600), `dana-bold.woff2` (700), `dana-extrabold.woff2` (800) and `dana-black.woff2` (900). Body copy, `H2`/`H3` and `H1` now use distinct, genuinely shipped weights instead of a synthetic `400–600` / `700–900` range; `font-synthesis-weight: none` no longer rests on a descriptor the bundle cannot honour.
