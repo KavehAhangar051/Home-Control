@@ -504,7 +504,7 @@ const DefaultContent = ({
   label?: ReactNode
   unit?: ReactNode
 }) => (
-  <div className="flex flex-col items-center leading-tight">
+  <div className="flex flex-col items-center leading-snug">
     {label && <span className="opacity-70">{label}</span>}
     <span className="text-sm font-semibold tabular-nums">
       {text}

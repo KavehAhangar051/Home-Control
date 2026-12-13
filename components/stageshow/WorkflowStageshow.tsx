@@ -37,7 +37,7 @@ export default function WorkflowStageshow() {
   const outputPending = beat === 2;
   const fanActive = beat >= 3 && beat <= 4;
 
-  const fanStatus = fanActive ? "روشن شد" : outputPending ? "در حال ارسال..." : "آماده‌باش";
+  const fanStatus = fanActive ? "روشن شد" : outputPending ? "در حال ارسال…" : "آماده‌باش";
 
   return (
     <div

@@ -167,7 +167,9 @@ export function UsersManagementDeviceAccess({
                             )
                           }
                         />
-                        <span className="truncate">{device.title}</span>
+                        <span className="truncate" title={device.title}>
+                          {device.title}
+                        </span>
                       </label>
                     );
                   })}
@@ -216,7 +218,9 @@ export function UsersManagementDeviceAccess({
                               )
                             }
                           />
-                          <span className="truncate">{seg.title}</span>
+                          <span className="truncate" title={seg.title}>
+                            {seg.title}
+                          </span>
                         </span>
                         <span dir="ltr" className="shrink-0 font-mono text-[10px] text-text-muted">
                           {resolveSegmentGroup(seg.group)} · {seg.pin}

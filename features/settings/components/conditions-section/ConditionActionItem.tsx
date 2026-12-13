@@ -190,7 +190,7 @@ export function ConditionActionItem({
         <div>
           <Label
             htmlFor={`${baseId}-action-kind`}
-            className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+            className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
           >
             نوع عملیات
           </Label>
@@ -239,7 +239,7 @@ export function ConditionActionItem({
         <div hidden={isHttpAction}>
           <Label
             htmlFor={holdId}
-            className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+            className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
           >
             الگوی فشردن کلید
           </Label>
@@ -279,7 +279,7 @@ export function ConditionActionItem({
             <div className="mt-2 space-y-1">
               <Label
                 htmlFor={`${baseId}-repeat-ms`}
-                className="block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+                className="block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
               >
                 بازه تکرار حین نگه‌داشتن (میلی‌ثانیه)
               </Label>
@@ -327,7 +327,7 @@ export function ConditionActionItem({
           <div className="min-w-0 flex-1">
             <Label
               htmlFor={pinId}
-              className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+              className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
             >
               خروجی هدف
             </Label>
@@ -339,7 +339,7 @@ export function ConditionActionItem({
               className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm sm:min-h-11 sm:text-sm"
             >
               <option value="">
-                {outputSegments.length === 0 ? "ابتدا یک قطعه خروجی بسازید" : "انتخاب خروجی هدف..."}
+                {outputSegments.length === 0 ? "ابتدا یک قطعه خروجی بسازید" : "انتخاب خروجی هدف…"}
               </option>
               {hasOrphanTarget && (
                 <option value={normalizedPin}>GPIO {normalizedPin} (قطعه ثبت‌شده قبلی)</option>
@@ -361,7 +361,7 @@ export function ConditionActionItem({
             <div className="min-w-0 flex-1">
               <Label
                 htmlFor={stateId}
-                className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+                className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
               >
                 وضعیت خروجی
               </Label>
@@ -470,7 +470,7 @@ export function ConditionActionItem({
         <div hidden={needsWorker || isRepeatHold}>
           <Label
             htmlFor={typeId}
-            className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+            className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
           >
             زمان‌بندی عملیات
           </Label>
@@ -496,7 +496,7 @@ export function ConditionActionItem({
           <div>
             <Label
               htmlFor={delayId}
-              className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+              className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
             >
               {action.actionType === 1 ? "مدت تأخیر (ثانیه)" : "مدت اجرا (ثانیه)"}
             </Label>

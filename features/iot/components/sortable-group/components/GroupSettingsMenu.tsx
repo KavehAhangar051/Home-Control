@@ -70,7 +70,10 @@ export default function GroupSettingsMenu({
           >
             <div className="flex items-center justify-between border-b border-border-color pb-2.5">
               <span className="text-xs font-medium text-text-secondary">تنظیمات گروه</span>
-              <span className="font-sans font-bold text-text-primary text-xs sm:text-sm truncate max-w-[140px]">
+              <span
+                className="font-sans font-bold text-text-primary text-xs sm:text-sm truncate max-w-[140px]"
+                title={id}
+              >
                 {id}
               </span>
             </div>

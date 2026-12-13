@@ -153,7 +153,7 @@ export default function FormDetailsInput({
                 maxLength={24}
                 placeholder={selectedType === "input" ? "فعال (مثلاً حضور)" : "روشن (مثلاً باز)"}
                 autoComplete="off"
-                className="h-10 text-start font-sans text-sm"
+                className="h-10 text-start font-sans text-base sm:text-sm"
               />
             </div>
             <div className="space-y-1.5">
@@ -173,7 +173,7 @@ export default function FormDetailsInput({
                   selectedType === "input" ? "غیرفعال (مثلاً بدون حضور)" : "خاموش (مثلاً بسته)"
                 }
                 autoComplete="off"
-                className="h-10 text-start font-sans text-sm"
+                className="h-10 text-start font-sans text-base sm:text-sm"
               />
             </div>
           </div>

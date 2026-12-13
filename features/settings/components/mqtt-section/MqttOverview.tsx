@@ -37,14 +37,14 @@ const BROKER_STATE_VIEW: Record<
     isHealthy: true,
   },
   connecting: {
-    title: "در حال اتصال...",
+    title: "در حال اتصال…",
     detail: "در حال برقراری ارتباط با بروکر.",
     toneClass: "text-warning",
     isPending: true,
     isHealthy: false,
   },
   reconnecting: {
-    title: "در حال تلاش مجدد...",
+    title: "در حال تلاش مجدد…",
     detail: "ارتباط موقتاً قطع شده و دوباره برقرار می‌شود.",
     toneClass: "text-warning",
     isPending: true,
@@ -169,7 +169,7 @@ export function MqttOverview({
                 </div>
                 <p className="text-xs text-text-secondary">{brokerView.detail}</p>
                 {activeBrokerWsUrl && (
-                  <p className="break-all font-mono text-xs leading-5 text-text-muted">
+                  <p className="max-w-full break-all font-mono text-xs leading-5 text-text-muted [overflow-wrap:anywhere]">
                     <bdi dir="ltr" className="break-all">
                       <TextScramble text={activeBrokerWsUrl} />
                     </bdi>

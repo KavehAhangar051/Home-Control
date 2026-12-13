@@ -146,7 +146,7 @@ export function UsersManagementUserEditor({
                 onClick={() => void handleResetPassword()}
                 className="min-h-11 w-full sm:min-h-8 sm:w-auto"
               >
-                {isResettingPassword ? "در حال ثبت..." : "ثبت رمز جدید"}
+                {isResettingPassword ? "در حال ثبت…" : "ثبت رمز جدید"}
               </Button>
             </div>
             {resetPasswordError && (
@@ -165,7 +165,7 @@ export function UsersManagementUserEditor({
           onClick={() => void handleSaveDraft()}
           className="min-h-11 w-full sm:w-auto"
         >
-          {isSavingUser ? "در حال ذخیره..." : "ذخیره دسترسی‌ها"}
+          {isSavingUser ? "در حال ذخیره…" : "ذخیره دسترسی‌ها"}
         </Button>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <Button
@@ -181,8 +181,8 @@ export function UsersManagementUserEditor({
           <HoldConfirmButton
             tone="destructive"
             label="حذف حساب کاربر"
-            holdingLabel="نگه دارید برای حذف..."
-            confirmedLabel="در حال حذف..."
+            holdingLabel="نگه دارید برای حذف…"
+            confirmedLabel="در حال حذف…"
             onConfirm={() => void handleDeleteUser()}
             buttonClassName="min-h-11 w-full px-3 text-xs sm:w-auto"
             dialog={{

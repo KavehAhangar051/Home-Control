@@ -534,7 +534,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
           <HoldConfirmButton
             tone="destructive"
             disabled={isResettingDevelopmentData}
-            label={isResettingDevelopmentData ? "در حال پاک‌سازی..." : "پاک‌سازی داده‌های توسعه"}
+            label={isResettingDevelopmentData ? "در حال پاک‌سازی…" : "پاک‌سازی داده‌های توسعه"}
             holdingLabel="نگه دارید برای پاک‌سازی…"
             confirmedLabel="در حال پاک‌سازی…"
             onConfirm={() => void handleDevelopmentReset()}

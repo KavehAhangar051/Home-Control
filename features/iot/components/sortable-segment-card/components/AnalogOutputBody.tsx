@@ -237,7 +237,7 @@ function AnalogOutputBody({
   return (
     <div
       data-animate-icon-parent
-      className={`flex flex-col justify-between size-full text-start select-none transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${radiusClass} ${density.container} ${surfaceTone}`}
+      className={`flex flex-col justify-between size-full text-start transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${radiusClass} ${density.container} ${surfaceTone}`}
     >
       {/* Top Row: Power Toggle Action (Opcode 0x01) + Title + Live Percent */}
       <div className={`flex items-center gap-2.5 sm:gap-3 w-full min-w-0 ${topRowInsetClass}`}>
@@ -272,6 +272,7 @@ function AnalogOutputBody({
               type="button"
               onPointerDown={onPowerPointerDown}
               onClick={onTogglePower}
+              title={segment.title}
               className={`min-w-0 truncate rounded text-start font-sans font-medium text-text-primary leading-snug cursor-pointer hover:text-accent3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${density.title}`}
             >
               {segment.title}

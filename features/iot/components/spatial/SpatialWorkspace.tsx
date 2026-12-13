@@ -336,7 +336,7 @@ export default function SpatialWorkspace({
         touchAction: "none",
         overscrollBehavior: "none",
       }}
-      className="relative size-full min-h-0 flex-1 overflow-clip border-0 bg-bg-main select-none"
+      className="relative size-full min-h-0 flex-1 overflow-clip border-0 bg-bg-main"
     >
       {/* Dedicated WebGL Canvas Mount Container (isolated from React children) */}
       <div ref={canvasMountRef} className="absolute inset-0 z-0 size-full overflow-hidden" />

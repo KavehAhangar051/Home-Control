@@ -273,7 +273,10 @@ function CompositeDeviceKindFields({
                         aria-label={`انتخاب خروجی ${seg.title}`}
                       />
                       <div className="min-w-0">
-                        <span className="block truncate text-xs font-semibold text-text-primary">
+                        <span
+                          className="block truncate text-xs font-semibold text-text-primary"
+                          title={seg.title}
+                        >
                           {seg.title}
                         </span>
                         <span className="block truncate font-mono text-[11px] text-text-muted">
@@ -777,7 +780,10 @@ function CompositeDeviceKindFields({
                     aria-label={`افزودن ${seg.title} به تجهیز`}
                   />
                   <div className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-text-primary">
+                    <span
+                      className="block truncate text-xs font-semibold text-text-primary"
+                      title={seg.title}
+                    >
                       {seg.title}
                     </span>
                     <span className="block truncate text-[11px] text-text-muted">

@@ -128,7 +128,7 @@ export function UsersManagementCreateForm({
               انصراف
             </Button>
             <Button type="submit" size="sm" disabled={isCreating} className="min-h-11 sm:min-h-8">
-              {isCreating ? "در حال ساخت..." : "ثبت کاربر جدید"}
+              {isCreating ? "در حال ساخت…" : "ثبت کاربر جدید"}
             </Button>
           </div>
         </form>

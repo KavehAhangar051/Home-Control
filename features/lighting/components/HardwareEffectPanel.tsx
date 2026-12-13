@@ -194,7 +194,9 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
               >
                 <span className="flex items-center gap-2 min-w-0">
                   <Checkbox checked={checked} onCheckedChange={() => togglePin(pin)} />
-                  <span className="truncate font-semibold">{seg.title}</span>
+                  <span className="truncate font-semibold" title={seg.title}>
+                    {seg.title}
+                  </span>
                 </span>
                 <span
                   dir="ltr"
@@ -232,7 +234,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
                 const parsed = Number.parseInt(event.target.value, 10);
                 setDurationSec(Number.isFinite(parsed) ? Math.min(3600, Math.max(0, parsed)) : 0);
               }}
-              className="bg-card-bg-solid p-2 rounded-lg text-xs text-left font-mono tabular-nums"
+              className="bg-card-bg-solid p-2 rounded-lg text-base text-left font-mono tabular-nums sm:text-xs"
             />
           </div>
           <p className="self-end text-[11px] leading-5 text-text-muted">

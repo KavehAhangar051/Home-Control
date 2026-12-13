@@ -212,7 +212,7 @@ export default function AndroidDownloadCard({ surface = "settings" }: AndroidDow
         <div role="status">
           <button type="button" disabled aria-busy="true" className={secondaryAction}>
             <PlatformIcon icon={RefreshCw} className="animate-spin text-accent3" />
-            {downloadPage ? "در حال بررسی آخرین نسخه..." : "در حال بررسی…"}
+            {downloadPage ? "در حال بررسی آخرین نسخه…" : "در حال بررسی…"}
           </button>
         </div>
       )}

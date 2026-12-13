@@ -461,7 +461,7 @@ export function AuthGate() {
                       className="min-h-11 w-full justify-center rounded-xl text-sm font-semibold"
                     >
                       <KeyRound className="size-4" aria-hidden="true" />
-                      {isSubmitting ? "در حال ثبت حساب رئیس..." : "ثبت رئیس سامانه و ورود"}
+                      {isSubmitting ? "در حال ثبت حساب رئیس…" : "ثبت رئیس سامانه و ورود"}
                     </Button>
                   </form>
                 ) : (
@@ -554,7 +554,7 @@ export function AuthGate() {
                       className="min-h-11 w-full justify-center rounded-xl text-sm font-semibold"
                     >
                       <Lock className="size-4" aria-hidden="true" />
-                      {isSubmitting ? "در حال بررسی..." : "ورود به داشبورد"}
+                      {isSubmitting ? "در حال بررسی…" : "ورود به داشبورد"}
                     </Button>
                   </form>
                 )}
@@ -633,7 +633,7 @@ export function AuthGate() {
                         onClick={() => void handleWorkerSave()}
                         className="min-h-11 px-4"
                       >
-                        {isTestingWorker ? "در حال اتصال..." : "ذخیره و بررسی سرور"}
+                        {isTestingWorker ? "در حال اتصال…" : "ذخیره و بررسی سرور"}
                       </Button>
                       {getCloudflareWorkerUrl() && (
                         <Button

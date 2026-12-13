@@ -15,7 +15,7 @@ export function Label({ className, ref, ...props }: LabelProps) {
       ref={ref}
       data-slot="label"
       className={cn(
-        "block text-xs font-semibold leading-none text-text-primary peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
+        "block text-xs font-semibold leading-snug text-text-primary peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
         className,
       )}
       {...props}

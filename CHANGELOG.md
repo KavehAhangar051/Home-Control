@@ -1,3 +1,10 @@
+## Dashboard 1.47.27 — Typography and bidi audit
+
+- Raises every input, textarea and select control to the 16px mobile floor so iOS Safari and the WebView no longer zoom on focus, while desktop keeps the compact scale; long select menus keep a 44px row on phones.
+- Stops `select-none` from blocking selection across sortable cards, canvas and workflow canvases, pickers, menus and header actions, keeping it only on drag handles, gesture sliders and decorative stageshow previews.
+- Renders UI copy with the typographic ellipsis, opens wrapping helper/error copy to a readable line-height, breaks long MQTT topics and host names inside narrow settings cards, exposes truncated device names through the title attribute, and isolates GPIO values with `<bdi>`.
+- Dashboard-only typography and bidi-presentation change; fonts, copy meaning, gesture behaviour and saved data are unchanged.
+
 ## Dashboard 1.47.25 — Add Segment and theme contrast audit
 
 - Re-derives the status palette (destructive, success, warning, info) in both appearances so every solid pair, soft surface and Dissolve alias passes WCAG AA from one shared set of tokens instead of duplicated runtime values.

@@ -107,7 +107,8 @@ export function SegmentNodeBody({
               {linkedSegment.title}
             </div>
             <div className="truncate font-mono text-[10px] tabular-nums text-text-muted">
-              {resolveSegmentGroup(linkedSegment.group)} · GPIO {linkedSegment.pin}
+              {resolveSegmentGroup(linkedSegment.group)} · GPIO{" "}
+              <bdi dir="ltr">{linkedSegment.pin}</bdi>
             </div>
           </div>
         </div>
@@ -204,7 +205,7 @@ export function GroupNodeBody({
             value={node.label}
             onChange={(e) => onUpdateNode(node.id, { label: e.target.value })}
             aria-label="نام زیرمدار گروه سفارشی"
-            placeholder="نام زیرمدار گروه..."
+            placeholder="نام زیرمدار گروه…"
             className="h-7 min-w-0 flex-1 rounded-lg border border-border-color bg-bg-main px-2 text-[11px] font-bold text-text-primary outline-none focus:border-accent3"
           />
         ) : (
@@ -302,7 +303,7 @@ export function GroupNodeBody({
             }}
             className="border-dashed border-accent3/50 text-[10px] font-semibold text-accent3"
           >
-            <option value="">+ افزودن قطعه به این زیرمدار...</option>
+            <option value="">+ افزودن قطعه به این زیرمدار…</option>
             {availableSegments.map((seg) => (
               <option key={seg.id} value={seg.id}>
                 {seg.title} (GPIO {seg.pin})

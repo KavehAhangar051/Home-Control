@@ -218,7 +218,7 @@ export function TimeInput({
         }}
         className={cn(
           "h-full min-w-0 flex-1 bg-transparent font-mono font-semibold tabular-nums text-text-primary outline-none placeholder:text-text-muted",
-          size === "xs" ? "px-2 text-xs" : "px-3 text-sm",
+          size === "xs" ? "px-2 text-base sm:text-xs" : "px-3 text-base sm:text-sm",
         )}
       />
 

@@ -185,7 +185,7 @@ export function WeatherIntervalFields({
         className="bg-card-bg"
       >
         <option value="" disabled>
-          انتخاب کنید...
+          انتخاب کنید…
         </option>
         {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => (
           <option key={h} value={h}>

@@ -73,7 +73,10 @@ export default function ButtonModeSelector({
 
               <span className="min-w-0 flex-1 space-y-1">
                 <span className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-semibold leading-5 text-text-primary sm:text-[15px]">
+                  <span
+                    className="truncate text-sm font-semibold leading-5 text-text-primary sm:text-[15px]"
+                    title={option.title}
+                  >
                     {option.title}
                   </span>
                   <span

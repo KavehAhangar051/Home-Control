@@ -8,7 +8,7 @@ function VersionValue({ value }: { value: string }) {
       dir="auto"
       className="min-w-0 wrap-anywhere text-sm font-semibold tabular-nums text-text-primary"
     >
-      {value === "در حال دریافت..." ? (
+      {value === "در حال دریافت…" ? (
         <TextShimmer duration={1.6}>در حال دریافت…</TextShimmer>
       ) : (
         <TextCascade text={value} className="max-w-full align-middle [&_[aria-hidden]]:flex-wrap" />
