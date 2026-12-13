@@ -1,6 +1,8 @@
 #include "../PinManager.h"
 #include <BoardGpio.h>
 #include <HwModuleManager.h>
+#include <Optimization/XtensaAnalogAsm.h>
+#include <Optimization/XtensaPinAsm.h>
 #include <Utilities/logging.h>
 #include <Timer/Timer.h>
 
@@ -45,6 +47,7 @@ bool PinManager::addSegment(const char* id, SegmentType type, int pin, int autoO
   entry->hasPwm = false;
   entry->hasAdc = false;
   entry->isVirtual = false;
+  entry->isModuleChannel = false;
   entry->virtualState = false;
   entry->nodeId = AUX_NODE_ID_LOCAL;
   entry->remotePin = REMOTE_PIN_UNSET;
@@ -84,16 +87,7 @@ bool PinManager::addSegment(const char* id, SegmentType type, int pin, int autoO
   entry->type = type;
   entry->pinNumber = static_cast<int8_t>(pin);
   entry->autoOffDelay = static_cast<uint16_t>(autoOffDelay < 0 ? 0 : autoOffDelay);
-  entry->autoOffTimer.cancel();
-  entry->autoOffTimer = uniuno::TimerHandle();
-  entry->cloudSyncTimer.cancel();
-  entry->cloudSyncTimer = uniuno::TimerHandle();
-  entry->ruleActionTimer.cancel();
-  entry->ruleActionTimer = uniuno::TimerHandle();
-  entry->holdTimer.cancel();
-  entry->holdTimer = uniuno::TimerHandle();
-  entry->doubleClickTimer.cancel();
-  entry->doubleClickTimer = uniuno::TimerHandle();
+  _timerManager.clearEntryTimers(entry);
   entry->pendingRuleActionState = false;
   entry->pendingRuleActionAnalogValue = RULE_ANALOG_VALUE_UNSET;
   entry->isHandled = false;
@@ -118,12 +112,13 @@ bool PinManager::addSegment(const char* id, SegmentType type, int pin, int autoO
     }
     entry->analogRangeActiveMask = mask;
   }
-  entry->stateStartTime = millis();
-  entry->lastDebounceTime = millis();
+  const unsigned long now = millis();
+  entry->stateStartTime = now;
+  entry->lastDebounceTime = now;
   entry->resetInputEvents();
 
-  _registry.mapPin(pin, slot);
   entry->active = true;
+  _registry.mapPin(pin, slot);
 
   if (type == SegmentType::AnalogOutput) {
     INFOF("[PinManager] Added segment '%s' on pin %d (Type: analog_output, %u-bit @ %uHz)", id, pin,
@@ -235,31 +230,27 @@ bool PinManager::addVirtualSegment(const char* id, SegmentType type, int virtual
   PinEntry* entry = _registry.getEntryByIndex(slot);
   if (!entry) return false;
 
-  const uint8_t clampedPwmRes = (pwmResolution < MIN_PWM_RESOLUTION)
-                                    ? MIN_PWM_RESOLUTION
-                                    : ((pwmResolution > MAX_PWM_RESOLUTION) ? MAX_PWM_RESOLUTION : pwmResolution);
-  const uint16_t clampedPwmFreq = (pwmFrequency < MIN_PWM_FREQUENCY)
-                                      ? MIN_PWM_FREQUENCY
-                                      : ((pwmFrequency > MAX_PWM_FREQUENCY) ? MAX_PWM_FREQUENCY : pwmFrequency);
-  const uint8_t clampedAdcRes = (adcResolution < MIN_ADC_RESOLUTION)
-                                    ? MIN_ADC_RESOLUTION
-                                    : ((adcResolution > MAX_ADC_RESOLUTION) ? MAX_ADC_RESOLUTION : adcResolution);
+  const uint8_t clampedPwmRes =
+      static_cast<uint8_t>(uniuno::xtensa_asm::asm_clamp_u16(pwmResolution, MIN_PWM_RESOLUTION, MAX_PWM_RESOLUTION));
+  const uint16_t clampedPwmFreq =
+      uniuno::xtensa_asm::asm_clamp_u16(pwmFrequency, MIN_PWM_FREQUENCY, MAX_PWM_FREQUENCY);
+  const uint8_t clampedAdcRes =
+      static_cast<uint8_t>(uniuno::xtensa_asm::asm_clamp_u16(adcResolution, MIN_ADC_RESOLUTION, MAX_ADC_RESOLUTION));
   const uint16_t maxAdcVal = static_cast<uint16_t>((1UL << clampedAdcRes) - 1UL);
   const uint16_t clampedSint =
-      (adcSampleIntervalMs < MIN_ADC_SAMPLE_INTERVAL_MS)
-          ? MIN_ADC_SAMPLE_INTERVAL_MS
-          : ((adcSampleIntervalMs > MAX_ADC_SAMPLE_INTERVAL_MS) ? MAX_ADC_SAMPLE_INTERVAL_MS : adcSampleIntervalMs);
-  const uint16_t clampedDelta = (adcDeltaThreshold < MIN_ADC_DELTA_THRESHOLD)
-                                    ? MIN_ADC_DELTA_THRESHOLD
-                                    : ((adcDeltaThreshold > maxAdcVal) ? maxAdcVal : adcDeltaThreshold);
-  const uint16_t clampedAth = (adcHighThreshold > maxAdcVal) ? maxAdcVal : adcHighThreshold;
-  const uint16_t clampedAtl = (clampedAth == 0) ? 0 : ((adcLowThreshold > clampedAth) ? clampedAth : adcLowThreshold);
+      uniuno::xtensa_asm::asm_clamp_u16(adcSampleIntervalMs, MIN_ADC_SAMPLE_INTERVAL_MS, MAX_ADC_SAMPLE_INTERVAL_MS);
+  const uint16_t clampedDelta =
+      uniuno::xtensa_asm::asm_clamp_u16(adcDeltaThreshold, MIN_ADC_DELTA_THRESHOLD, maxAdcVal);
+  const uint16_t clampedAth = uniuno::xtensa_asm::asm_clamp_u16(adcHighThreshold, 0U, maxAdcVal);
+  const uint16_t clampedAtl =
+      (clampedAth == 0U) ? 0U : uniuno::xtensa_asm::asm_clamp_u16(adcLowThreshold, 0U, clampedAth);
 
   // Virtual segments NEVER touch local ESP32 GPIO, LEDC, or SAR1 ADC hardware registers.
   entry->hasGpio = false;
   entry->hasPwm = false;
   entry->hasAdc = false;
   entry->isVirtual = true;
+  entry->isModuleChannel = false;
   entry->virtualState = false;
   entry->lastInputState = false;
   entry->nodeId = nodeId;
@@ -280,16 +271,7 @@ bool PinManager::addVirtualSegment(const char* id, SegmentType type, int virtual
   entry->type = type;
   entry->pinNumber = static_cast<int8_t>(virtualPin);
   entry->autoOffDelay = static_cast<uint16_t>(autoOffDelay < 0 ? 0 : autoOffDelay);
-  entry->autoOffTimer.cancel();
-  entry->autoOffTimer = uniuno::TimerHandle();
-  entry->cloudSyncTimer.cancel();
-  entry->cloudSyncTimer = uniuno::TimerHandle();
-  entry->ruleActionTimer.cancel();
-  entry->ruleActionTimer = uniuno::TimerHandle();
-  entry->holdTimer.cancel();
-  entry->holdTimer = uniuno::TimerHandle();
-  entry->doubleClickTimer.cancel();
-  entry->doubleClickTimer = uniuno::TimerHandle();
+  _timerManager.clearEntryTimers(entry);
   entry->pendingRuleActionState = false;
   entry->pendingRuleActionAnalogValue = RULE_ANALOG_VALUE_UNSET;
   entry->isHandled = false;
@@ -298,12 +280,13 @@ bool PinManager::addVirtualSegment(const char* id, SegmentType type, int virtual
   entry->lastClickTimeMs = 0;
   entry->analogRangeActiveMask = 0;
   entry->setRule(rule);
-  entry->stateStartTime = millis();
-  entry->lastDebounceTime = millis();
+  const unsigned long now = millis();
+  entry->stateStartTime = now;
+  entry->lastDebounceTime = now;
   entry->resetInputEvents();
 
-  _registry.mapPin(virtualPin, slot);
   entry->active = true;
+  _registry.mapPin(virtualPin, slot);
 
   INFOF("[PinManager] Added VIRTUAL segment '%s' vpin=%d -> node#%u rpin=%u (type=%s)", id, virtualPin, nodeId,
         remotePin, segmentTypeToString(type));
@@ -406,16 +389,7 @@ bool PinManager::addModuleChannelSegment(const char* id, SegmentType type, int v
   entry->type = SegmentType::Output;
   entry->pinNumber = static_cast<int8_t>(virtualPin);
   entry->autoOffDelay = static_cast<uint16_t>(autoOffDelay < 0 ? 0 : autoOffDelay);
-  entry->autoOffTimer.cancel();
-  entry->autoOffTimer = uniuno::TimerHandle();
-  entry->cloudSyncTimer.cancel();
-  entry->cloudSyncTimer = uniuno::TimerHandle();
-  entry->ruleActionTimer.cancel();
-  entry->ruleActionTimer = uniuno::TimerHandle();
-  entry->holdTimer.cancel();
-  entry->holdTimer = uniuno::TimerHandle();
-  entry->doubleClickTimer.cancel();
-  entry->doubleClickTimer = uniuno::TimerHandle();
+  _timerManager.clearEntryTimers(entry);
   entry->pendingRuleActionState = false;
   entry->pendingRuleActionAnalogValue = RULE_ANALOG_VALUE_UNSET;
   entry->isHandled = false;
@@ -424,35 +398,38 @@ bool PinManager::addModuleChannelSegment(const char* id, SegmentType type, int v
   entry->lastClickTimeMs = 0;
   entry->analogRangeActiveMask = 0;
   entry->setRule(rule);
-  entry->stateStartTime = millis();
-  entry->lastDebounceTime = millis();
+  const unsigned long now = millis();
+  entry->stateStartTime = now;
+  entry->lastDebounceTime = now;
   entry->resetInputEvents();
 
-  _registry.mapPin(virtualPin, slot);
   entry->active = true;
+  _registry.mapPin(virtualPin, slot);
 
   INFOF("[PinManager] Added MODULE segment '%s' vpin=%d -> mod#%u ch=%u", id, virtualPin, moduleId, channel);
   return true;
 }
 
 int PinManager::extractPinFromCanonicalId(const char* id) {
-  if (id == nullptr || id[0] == '\0') {
+  if (UNLIKELY(id == nullptr || id[0] == '\0')) {
     return -1;
   }
 
   bool requireVirtual = false;
   bool requireLocal = false;
   const char* digits = nullptr;
-  if ((id[0] == 'v' || id[0] == 'V') && (id[1] == 'p' || id[1] == 'P') && (id[2] == 'i' || id[2] == 'I') &&
-      (id[3] == 'n' || id[3] == 'N') && id[4] == '_') {
+  const uint8_t c0 = static_cast<uint8_t>(id[0]) | 0x20U;
+  if (c0 == 'v' && (static_cast<uint8_t>(id[1]) | 0x20U) == 'p' && (static_cast<uint8_t>(id[2]) | 0x20U) == 'i' &&
+      (static_cast<uint8_t>(id[3]) | 0x20U) == 'n' && id[4] == '_') {
     digits = id + 5;
     requireVirtual = true;
-  } else if ((id[0] == 'g' || id[0] == 'G') && (id[1] == 'p' || id[1] == 'P') && (id[2] == 'i' || id[2] == 'I') &&
-             (id[3] == 'o' || id[3] == 'O') && id[4] == '_') {
+  } else if (c0 == 'g' && (static_cast<uint8_t>(id[1]) | 0x20U) == 'p' &&
+             (static_cast<uint8_t>(id[2]) | 0x20U) == 'i' && (static_cast<uint8_t>(id[3]) | 0x20U) == 'o' &&
+             id[4] == '_') {
     digits = id + 5;
     requireLocal = true;
-  } else if ((id[0] == 'p' || id[0] == 'P') && (id[1] == 'i' || id[1] == 'I') && (id[2] == 'n' || id[2] == 'N') &&
-             id[3] == '_') {
+  } else if (c0 == 'p' && (static_cast<uint8_t>(id[1]) | 0x20U) == 'i' &&
+             (static_cast<uint8_t>(id[2]) | 0x20U) == 'n' && id[3] == '_') {
     digits = id + 4;
   } else if (id[0] >= '0' && id[0] <= '9') {
     digits = id;
@@ -484,7 +461,7 @@ int PinManager::extractPinFromCanonicalId(const char* id) {
 
 bool PinManager::removeSegmentByIndex(int idx) {
   PinEntry* entry = _registry.getEntryByIndex(idx);
-  if (!entry || !entry->active) return false;
+  if (UNLIKELY(!entry || !entry->active)) return false;
 
   char removedId[sizeof(entry->segmentId)];
   strncpy(removedId, entry->segmentId, sizeof(removedId) - 1);
@@ -510,12 +487,9 @@ bool PinManager::removeSegmentByIndex(int idx) {
     entry->adc.end();
     entry->hasAdc = false;
   }
-  entry->autoOffTimer.cancel();
-  entry->cloudSyncTimer.cancel();
-  entry->ruleActionTimer.cancel();
-  entry->holdTimer.cancel();
-  entry->doubleClickTimer.cancel();
 
+  // Cancel all timers once and clean reverse LUT entries in PinTimerManager
+  _timerManager.clearEntryTimers(entry);
   _registry.unmapPin(entry->pinNumber);
 
   entry->active = false;
@@ -528,16 +502,6 @@ bool PinManager::removeSegmentByIndex(int idx) {
   entry->type = SegmentType::Output;
   entry->segmentId[0] = '\0';
   entry->autoOffDelay = 0;
-  entry->autoOffTimer.cancel();
-  entry->autoOffTimer = uniuno::TimerHandle();
-  entry->cloudSyncTimer.cancel();
-  entry->cloudSyncTimer = uniuno::TimerHandle();
-  entry->ruleActionTimer.cancel();
-  entry->ruleActionTimer = uniuno::TimerHandle();
-  entry->holdTimer.cancel();
-  entry->holdTimer = uniuno::TimerHandle();
-  entry->doubleClickTimer.cancel();
-  entry->doubleClickTimer = uniuno::TimerHandle();
   entry->lastInputState = false;
   entry->pendingRuleActionState = false;
   entry->pendingRuleActionAnalogValue = RULE_ANALOG_VALUE_UNSET;
@@ -625,9 +589,11 @@ bool PinManager::removeSegmentByIdOrPin(const char* id, int fallbackPin) {
 int PinManager::removeSegmentsByNodeId(uint8_t nodeId) {
   if (!isValidAuxNodeId(nodeId)) return 0;
   int removed = 0;
-  for (int i = 0; i < MAX_PINS; ++i) {
-    const PinEntry* entry = _registry.getEntryByIndexConst(i);
-    if (entry && entry->active && entry->isVirtual && entry->nodeId == nodeId && removeSegmentByIndex(i)) {
+  uint64_t mask = _registry.getActiveMask();
+  while (mask != 0ULL) {
+    const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(mask);
+    const PinEntry* entry = _registry.getEntryByIndexConstUnchecked(i);
+    if (entry->active && entry->isVirtual && entry->nodeId == nodeId && removeSegmentByIndex(static_cast<int>(i))) {
       ++removed;
     }
   }
@@ -640,9 +606,12 @@ int PinManager::removeSegmentsByNodeId(uint8_t nodeId) {
 int PinManager::removeSegmentsByModuleId(uint8_t moduleId) {
   if (!isValidHwModuleId(moduleId)) return 0;
   int removed = 0;
-  for (int i = 0; i < MAX_PINS; ++i) {
-    const PinEntry* entry = _registry.getEntryByIndexConst(i);
-    if (entry && entry->active && entry->isModuleChannel && entry->nodeId == moduleId && removeSegmentByIndex(i)) {
+  uint64_t mask = _registry.getActiveMask();
+  while (mask != 0ULL) {
+    const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(mask);
+    const PinEntry* entry = _registry.getEntryByIndexConstUnchecked(i);
+    if (entry->active && entry->isModuleChannel && entry->nodeId == moduleId &&
+        removeSegmentByIndex(static_cast<int>(i))) {
       ++removed;
     }
   }
@@ -653,64 +622,11 @@ int PinManager::removeSegmentsByModuleId(uint8_t moduleId) {
 }
 
 void PinManager::clearAllSegments() {
-  for (int i = 0; i < MAX_PINS; ++i) {
-    const PinEntry* entry = _registry.getEntryByIndexConst(i);
-    if (entry && entry->active) {
-      removeSegmentByIndex(i);
-    }
+  uint64_t mask = _registry.getActiveMask();
+  while (mask != 0ULL) {
+    const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(mask);
+    removeSegmentByIndex(static_cast<int>(i));
   }
-}
-
-bool PinManager::hasPin(int pin) const {
-  return _registry.findIndexByPin(pin) >= 0;
-}
-
-bool PinManager::hasId(const char* id) const {
-  return _registry.findById(id) >= 0;
-}
-
-bool PinManager::isVirtualPinRegistered(int pin) const {
-  const PinEntry* entry = _registry.getEntryByPinConst(pin);
-  return entry != nullptr && entry->active && entry->isVirtual;
-}
-
-bool PinManager::getVirtualBinding(int pin, uint8_t& outNodeId, uint8_t& outRemotePin) const {
-  const PinEntry* entry = _registry.getEntryByPinConst(pin);
-  if (!entry || !entry->active || !entry->isVirtual) {
-    outNodeId = AUX_NODE_ID_LOCAL;
-    outRemotePin = REMOTE_PIN_UNSET;
-    return false;
-  }
-  outNodeId = entry->nodeId;
-  outRemotePin = entry->remotePin;
-  return true;
-}
-
-bool PinManager::isModulePinRegistered(int pin) const {
-  const PinEntry* entry = _registry.getEntryByPinConst(pin);
-  return entry != nullptr && entry->active && entry->isModuleChannel;
-}
-
-bool PinManager::getModuleBinding(int pin, uint8_t& outModuleId, uint8_t& outChannel) const {
-  const PinEntry* entry = _registry.getEntryByPinConst(pin);
-  if (!entry || !entry->active || !entry->isModuleChannel) {
-    outModuleId = HW_MODULE_ID_NONE;
-    outChannel = REMOTE_PIN_UNSET;
-    return false;
-  }
-  outModuleId = entry->nodeId;
-  outChannel = entry->remotePin;
-  return true;
-}
-
-SegmentType PinManager::getSegmentTypeByPin(int pin) const {
-  const PinEntry* entry = _registry.getEntryByPinConst(pin);
-  return (entry && entry->active) ? entry->type : SegmentType::Output;
-}
-
-const char* PinManager::getSegmentIdByPin(int pin) const {
-  const PinEntry* entry = _registry.getEntryByPinConst(pin);
-  return (entry && entry->active) ? entry->segmentId : nullptr;
 }
 
 bool PinManager::updateSegmentRule(const char* id, const RuleConfig& rule) {
@@ -718,10 +634,7 @@ bool PinManager::updateSegmentRule(const char* id, const RuleConfig& rule) {
   if (idx < 0) return false;
   PinEntry* entry = _registry.getEntryByIndex(idx);
   if (!entry || (entry->type != SegmentType::Input && entry->type != SegmentType::AnalogInput)) return false;
-  entry->holdTimer.cancel();
-  entry->holdTimer = uniuno::TimerHandle();
-  entry->doubleClickTimer.cancel();
-  entry->doubleClickTimer = uniuno::TimerHandle();
+  _timerManager.clearRuleTimersOnUpdate(entry);
   if (entry->inputState != nullptr) entry->inputState->cancelHoldRepeat();
   entry->clickCount = 0;
   entry->analogRangeActiveMask = 0;
@@ -734,10 +647,7 @@ bool PinManager::updateSegmentRuleByPin(int pin, const RuleConfig& rule) {
   if (!entry || !entry->active || (entry->type != SegmentType::Input && entry->type != SegmentType::AnalogInput)) {
     return false;
   }
-  entry->holdTimer.cancel();
-  entry->holdTimer = uniuno::TimerHandle();
-  entry->doubleClickTimer.cancel();
-  entry->doubleClickTimer = uniuno::TimerHandle();
+  _timerManager.clearRuleTimersOnUpdate(entry);
   if (entry->inputState != nullptr) entry->inputState->cancelHoldRepeat();
   entry->clickCount = 0;
   entry->analogRangeActiveMask = 0;
@@ -758,17 +668,13 @@ bool PinManager::updateAnalogInputConfigByPin(int pin, uint16_t sampleIntervalMs
     }
     const uint16_t maxAdcVal = static_cast<uint16_t>((1UL << entry->virt.adcResolution) - 1UL);
     entry->virt.adcSampleIntervalMs =
-        (sampleIntervalMs < MIN_ADC_SAMPLE_INTERVAL_MS)
-            ? MIN_ADC_SAMPLE_INTERVAL_MS
-            : ((sampleIntervalMs > MAX_ADC_SAMPLE_INTERVAL_MS) ? MAX_ADC_SAMPLE_INTERVAL_MS : sampleIntervalMs);
-    entry->virt.adcDeltaThreshold = (deltaThreshold < MIN_ADC_DELTA_THRESHOLD)
-                                        ? MIN_ADC_DELTA_THRESHOLD
-                                        : ((deltaThreshold > maxAdcVal) ? maxAdcVal : deltaThreshold);
-    entry->virt.adcHighThreshold = (highThreshold > maxAdcVal) ? maxAdcVal : highThreshold;
-    entry->virt.adcLowThreshold =
-        (entry->virt.adcHighThreshold == 0)
-            ? 0
-            : ((lowThreshold > entry->virt.adcHighThreshold) ? entry->virt.adcHighThreshold : lowThreshold);
+        uniuno::xtensa_asm::asm_clamp_u16(sampleIntervalMs, MIN_ADC_SAMPLE_INTERVAL_MS, MAX_ADC_SAMPLE_INTERVAL_MS);
+    entry->virt.adcDeltaThreshold =
+        uniuno::xtensa_asm::asm_clamp_u16(deltaThreshold, MIN_ADC_DELTA_THRESHOLD, maxAdcVal);
+    entry->virt.adcHighThreshold = uniuno::xtensa_asm::asm_clamp_u16(highThreshold, 0U, maxAdcVal);
+    entry->virt.adcLowThreshold = (entry->virt.adcHighThreshold == 0U)
+                                      ? 0U
+                                      : uniuno::xtensa_asm::asm_clamp_u16(lowThreshold, 0U, entry->virt.adcHighThreshold);
     INFOF("[PinManager] Updated virtual analog_input pin=%d (%u-bit sint=%ums delta=%u ath=%u atl=%u)", pin,
           entry->virt.adcResolution, entry->virt.adcSampleIntervalMs, entry->virt.adcDeltaThreshold,
           entry->virt.adcHighThreshold, entry->virt.adcLowThreshold);

@@ -6,6 +6,8 @@
 #include <Optimization/CompilerTraits.h>
 #include <Optimization/StaticFunction.h>
 #include <Optimization/XtensaAnalogAsm.h>
+#include <Optimization/XtensaPinAsm.h>
+#include <Optimization/XtensaRuleAsm.h>
 #include <Timer/Optimization/TimerAsm.h>
 
 #ifdef ESP32
@@ -15,23 +17,46 @@
 class HwModuleManager;
 
 /**
- * @brief Manages GPIO digital/analog input and output states with hardware-accelerated
- * bitmask scanning, CCOUNT cycle gating, and non-blocking SAR1 ADC1 pipelining.
+ * @brief Compact precompiled analog range bounds cache per active ADC1 slot.
+ * Packs all 6 range bounds + precomputed hysteresis exit bounds into 48 contiguous bytes
+ * (2 L1 cache lines instead of 52 cache lines of raw AnalogRangeRule) for zero-overhead
+ * Xtensa `loopnez` batch evaluation inside processAnalogInputs().
+ */
+struct AnalogSlotRangeCache {
+  uniuno::xtensa_asm::RangeBoundsHot bounds[MAX_ANALOG_RANGE_RULES];
+  uint16_t ruleVersion;
+  uint16_t maxScale;
+  uint8_t count;
+  uint8_t enabledMask;
+
+  void reset() {
+    ruleVersion = 0U;
+    maxScale = 0U;
+    count = 0U;
+    enabledMask = 0U;
+  }
+};
+
+/**
+ * @brief Manages GPIO digital/analog input and output states with single-cache-line
+ * hot loop state, bank-gated APB GPIO polling, CCOUNT cycle gating, and non-blocking
+ * SAR1 ADC1 pipelining.
  */
 class PinStateManager {
 public:
   // Wi-Fi-safe ADC1 channels (ESP32-S3: 10 channels GPIO 1..10; ESP32 Classic: 6..8); configured via ProjectConfig.h.
   static constexpr uint8_t MAX_ANALOG_SLOTS = ACHAEMENID_MAX_ANALOG_SLOTS;
 
-  PinStateManager(PinRegistry& registry)
-      : _registry(registry), _hwModuleManager(nullptr), _inputMask0_31(0), _inputMask32_39(0), _lastInputs0_31(0),
-        _lastInputs32_39(0), _nextAnalogSampleTime(0), _lastAnalogGateCycle(0), _activeAdcStartCycle(0), _numInputs(0),
-        _numAnalogInputs(0), _activeAdcSlot(-1), _analogRoundRobin(0), _hasAnalogSchedule(false) {
+  explicit PinStateManager(PinRegistry& registry)
+      : _inputMask0_31(0), _inputMask32_39(0), _lastInputs0_31(0), _lastInputs32_39(0), _lastAnalogGateCycle(0),
+        _activeAdcStartCycle(0), _nextAnalogSampleTime(0), _inputBankFlags(0), _numAnalogInputs(0), _activeAdcSlot(-1),
+        _hasAnalogSchedule(0), _registry(registry), _hwModuleManager(nullptr), _numInputs(0), _analogRoundRobin(0) {
     for (int i = 0; i < MAX_PINS; ++i) {
       _inputIndices[i] = 0;
     }
     for (uint8_t i = 0; i < MAX_ANALOG_SLOTS; ++i) {
       _analogEntries[i] = nullptr;
+      _analogRangeCache[i].reset();
       for (uint8_t j = 0; j < MAX_ANALOG_SLOTS; ++j) {
         _analogSlotOrder[i][j] = 0;
       }
@@ -49,10 +74,12 @@ public:
   bool injectVirtualInputState(int pin, bool state, unsigned long& outDurationSec, RuleConfig& outRule);
   bool injectVirtualAnalogInput(int pin, uint16_t rawValue, AnalogInputChange& outChange, RuleConfig& outRule);
 
-  HOT_PATH FORCE_INLINE bool getPinState(int pin) const {
-    const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    if (!entry || !entry->active) return false;
-    if (entry->isVirtual) {
+  /**
+   * @brief Entry-direct state reader avoiding redundant pin LUT lookups when caller already holds PinEntry*.
+   */
+  HOT_PATH FORCE_INLINE static bool getEntryState(const PinEntry* entry) {
+    if (UNLIKELY(!entry || !entry->active)) return false;
+    if (UNLIKELY(entry->isVirtual)) {
       if (entry->type == SegmentType::Input || entry->type == SegmentType::AnalogInput) {
         return entry->lastInputState;
       }
@@ -61,26 +88,26 @@ public:
       }
       return entry->virtualState;
     }
-    if (entry->isModuleChannel) {
+    if (UNLIKELY(entry->isModuleChannel)) {
       return entry->virtualState;
     }
-    if (entry->type == SegmentType::Input) {
+    switch (entry->type) {
+    case SegmentType::Output:
+      return LIKELY(entry->hasGpio) ? entry->gpio.getState() : false;
+    case SegmentType::Input:
       return entry->lastInputState;
+    case SegmentType::AnalogOutput:
+      return LIKELY(entry->hasPwm) ? entry->pwm.getState() : false;
+    case SegmentType::AnalogInput:
+      return LIKELY(entry->hasAdc) ? entry->adc.getThresholdState() : entry->lastInputState;
+    default:
+      return false;
     }
-    if (entry->type == SegmentType::AnalogInput) {
-      return entry->hasAdc ? entry->adc.getThresholdState() : entry->lastInputState;
-    }
-    if (entry->type == SegmentType::AnalogOutput) {
-      return entry->hasPwm ? entry->pwm.getState() : false;
-    }
-    if (!entry->hasGpio) return false;
-    return entry->gpio.getState();
   }
 
-  HOT_PATH FORCE_INLINE int16_t getPinAnalogValue(int pin) const {
-    const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    if (!entry || !entry->active) return RULE_ANALOG_VALUE_UNSET;
-    if (entry->isVirtual) {
+  HOT_PATH FORCE_INLINE static int16_t getEntryAnalogValue(const PinEntry* entry) {
+    if (UNLIKELY(!entry || !entry->active)) return RULE_ANALOG_VALUE_UNSET;
+    if (UNLIKELY(entry->isVirtual)) {
       if (entry->type == SegmentType::AnalogOutput || entry->type == SegmentType::AnalogInput) {
         return static_cast<int16_t>(entry->virt.analogValue);
       }
@@ -95,20 +122,9 @@ public:
     return RULE_ANALOG_VALUE_UNSET;
   }
 
-  HOT_PATH FORCE_INLINE uint16_t getPinLastNonZeroValue(int pin) const {
-    const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    if (!entry || !entry->active) return 0;
-    if (entry->isVirtual) {
-      return (entry->type == SegmentType::AnalogOutput) ? entry->virt.lastNonZeroValue : 0;
-    }
-    if (!entry->hasPwm) return 0;
-    return entry->pwm.getLastNonZeroValue();
-  }
-
-  HOT_PATH FORCE_INLINE uint8_t getPinAnalogResolution(int pin) const {
-    const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    if (!entry || !entry->active) return 0;
-    if (entry->isVirtual) {
+  HOT_PATH FORCE_INLINE static uint8_t getEntryAnalogResolution(const PinEntry* entry) {
+    if (UNLIKELY(!entry || !entry->active)) return 0;
+    if (UNLIKELY(entry->isVirtual)) {
       if (entry->type == SegmentType::AnalogOutput) return entry->virt.pwmResolution;
       if (entry->type == SegmentType::AnalogInput) return entry->virt.adcResolution;
       return 0;
@@ -118,120 +134,152 @@ public:
     return 0;
   }
 
+  HOT_PATH FORCE_INLINE bool getPinState(int pin) const { return getEntryState(_registry.getEntryByPinConst(pin)); }
+
+  HOT_PATH FORCE_INLINE int16_t getPinAnalogValue(int pin) const {
+    return getEntryAnalogValue(_registry.getEntryByPinConst(pin));
+  }
+
+  HOT_PATH FORCE_INLINE uint16_t getPinLastNonZeroValue(int pin) const {
+    const PinEntry* entry = _registry.getEntryByPinConst(pin);
+    if (UNLIKELY(!entry || !entry->active)) return 0;
+    if (UNLIKELY(entry->isVirtual)) {
+      return (entry->type == SegmentType::AnalogOutput) ? entry->virt.lastNonZeroValue : 0;
+    }
+    if (UNLIKELY(!entry->hasPwm)) return 0;
+    return entry->pwm.getLastNonZeroValue();
+  }
+
+  HOT_PATH FORCE_INLINE uint8_t getPinAnalogResolution(int pin) const {
+    return getEntryAnalogResolution(_registry.getEntryByPinConst(pin));
+  }
+
   HOT_PATH FORCE_INLINE uint8_t getPinPwmResolution(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    if (!entry || !entry->active) return 0;
-    if (entry->isVirtual) {
+    if (UNLIKELY(!entry || !entry->active)) return 0;
+    if (UNLIKELY(entry->isVirtual)) {
       return (entry->type == SegmentType::AnalogOutput) ? entry->virt.pwmResolution : 0;
     }
-    if (!entry->hasPwm) return 0;
+    if (UNLIKELY(!entry->hasPwm)) return 0;
     return entry->pwm.getResolution();
   }
 
   HOT_PATH FORCE_INLINE uint16_t getPinPwmFrequency(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    if (!entry || !entry->active) return 0;
-    if (entry->isVirtual) {
+    if (UNLIKELY(!entry || !entry->active)) return 0;
+    if (UNLIKELY(entry->isVirtual)) {
       return (entry->type == SegmentType::AnalogOutput) ? entry->virt.pwmFrequency : 0;
     }
-    if (!entry->hasPwm) return 0;
+    if (UNLIKELY(!entry->hasPwm)) return 0;
     return entry->pwm.getFrequency();
   }
 
   HOT_PATH FORCE_INLINE uint8_t getPinAdcResolution(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    if (!entry || !entry->active) return 0;
-    if (entry->isVirtual) {
+    if (UNLIKELY(!entry || !entry->active)) return 0;
+    if (UNLIKELY(entry->isVirtual)) {
       return (entry->type == SegmentType::AnalogInput) ? entry->virt.adcResolution : 0;
     }
-    if (!entry->hasAdc) return 0;
+    if (UNLIKELY(!entry->hasAdc)) return 0;
     return entry->adc.getResolution();
   }
 
   HOT_PATH FORCE_INLINE uint16_t getPinAdcSampleInterval(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    if (!entry || !entry->active) return 0;
-    if (entry->isVirtual) {
+    if (UNLIKELY(!entry || !entry->active)) return 0;
+    if (UNLIKELY(entry->isVirtual)) {
       return (entry->type == SegmentType::AnalogInput) ? entry->virt.adcSampleIntervalMs : 0;
     }
-    if (!entry->hasAdc) return 0;
+    if (UNLIKELY(!entry->hasAdc)) return 0;
     return entry->adc.getSampleIntervalMs();
   }
 
   HOT_PATH FORCE_INLINE uint16_t getPinAdcDeltaThreshold(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    if (!entry || !entry->active) return 0;
-    if (entry->isVirtual) {
+    if (UNLIKELY(!entry || !entry->active)) return 0;
+    if (UNLIKELY(entry->isVirtual)) {
       return (entry->type == SegmentType::AnalogInput) ? entry->virt.adcDeltaThreshold : 0;
     }
-    if (!entry->hasAdc) return 0;
+    if (UNLIKELY(!entry->hasAdc)) return 0;
     return entry->adc.getDeltaThreshold();
   }
 
   HOT_PATH FORCE_INLINE uint16_t getPinAdcHighThreshold(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    if (!entry || !entry->active) return 0;
-    if (entry->isVirtual) {
+    if (UNLIKELY(!entry || !entry->active)) return 0;
+    if (UNLIKELY(entry->isVirtual)) {
       return (entry->type == SegmentType::AnalogInput) ? entry->virt.adcHighThreshold : 0;
     }
-    if (!entry->hasAdc) return 0;
+    if (UNLIKELY(!entry->hasAdc)) return 0;
     return entry->adc.getHighThreshold();
   }
 
   HOT_PATH FORCE_INLINE uint16_t getPinAdcLowThreshold(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    if (!entry || !entry->active) return 0;
-    if (entry->isVirtual) {
+    if (UNLIKELY(!entry || !entry->active)) return 0;
+    if (UNLIKELY(entry->isVirtual)) {
       return (entry->type == SegmentType::AnalogInput) ? entry->virt.adcLowThreshold : 0;
     }
-    if (!entry->hasAdc) return 0;
+    if (UNLIKELY(!entry->hasAdc)) return 0;
     return entry->adc.getLowThreshold();
   }
 
   HOT_PATH FORCE_INLINE bool isAnalogOutputPin(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    if (entry == nullptr || !entry->active || entry->type != SegmentType::AnalogOutput) return false;
-    return entry->isVirtual || entry->hasPwm;
+    if (UNLIKELY(entry == nullptr || !entry->active || entry->type != SegmentType::AnalogOutput)) return false;
+    return entry->hasPwm || entry->isVirtual;
   }
 
   HOT_PATH FORCE_INLINE bool isAnalogInputPin(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    if (entry == nullptr || !entry->active || entry->type != SegmentType::AnalogInput) return false;
-    return entry->isVirtual || entry->hasAdc;
+    if (UNLIKELY(entry == nullptr || !entry->active || entry->type != SegmentType::AnalogInput)) return false;
+    return entry->hasAdc || entry->isVirtual;
   }
 
   /**
-   * @brief Single-pass pipeline-interleaved Xtensa assembly GPIO edge check.
-   * Captures current register snapshots and diff masks in ~5 cycles so the transition
-   * handler never re-reads the slow APB GPIO.in / GPIO.in1.val registers a second time.
+   * @brief Bank-gated single-pass Xtensa assembly GPIO edge check.
+   * - 0 inputs registered -> 0 APB reads (~2 CPU cycles)
+   * - Only GPIO 0..31 active -> 1 APB read (skips ~20-cycle GPIO.in1.val stall every loop() tick!)
+   * - Only GPIO 32..48 active -> 1 APB read (skips ~20-cycle GPIO.in stall!)
+   * - Both banks active -> interleaved dual-bank 5-cycle Xtensa asm check.
    */
   HOT_PATH FORCE_INLINE bool pollInputsChanged(uint32_t& outCur0, uint32_t& outCur1, uint32_t& outDiff0,
                                                uint32_t& outDiff1) const {
 #if defined(__XTENSA__) || defined(ESP32)
+    const uint8_t banks = _inputBankFlags;
+    if (UNLIKELY(banks == 0U)) {
+      outCur0 = 0U;
+      outCur1 = 0U;
+      outDiff0 = 0U;
+      outDiff1 = 0U;
+      return false;
+    }
+    if (LIKELY(banks == 1U)) {
+      const uint32_t in0 = GPIO.in;
+      outCur0 = in0;
+      outCur1 = 0U;
+      outDiff1 = 0U;
+      return uniuno::xtensa_asm::asm_poll_gpio_bank1(in0, _lastInputs0_31, _inputMask0_31, outDiff0);
+    }
+    if (banks == 2U) {
+      const uint32_t in1 = GPIO.in1.val;
+      outCur0 = 0U;
+      outCur1 = in1;
+      outDiff0 = 0U;
+      return uniuno::xtensa_asm::asm_poll_gpio_bank1(in1, _lastInputs32_39, _inputMask32_39, outDiff1);
+    }
     const uint32_t in0 = GPIO.in;
     const uint32_t in1 = GPIO.in1.val;
-    uint32_t diff0;
-    uint32_t diff1;
-    uint32_t any;
-    asm volatile("xor    %[d0], %[in0], %[last0] \n"
-                 "xor    %[d1], %[in1], %[last1] \n"
-                 "and    %[d0], %[d0],  %[mask0] \n"
-                 "and    %[d1], %[d1],  %[mask1] \n"
-                 "or     %[any], %[d0], %[d1]    \n"
-                 : [d0] "=&r"(diff0), [d1] "=&r"(diff1), [any] "=&r"(any)
-                 : [in0] "r"(in0), [last0] "r"(_lastInputs0_31), [mask0] "r"(_inputMask0_31), [in1] "r"(in1),
-                   [last1] "r"(_lastInputs32_39), [mask1] "r"(_inputMask32_39));
     outCur0 = in0;
     outCur1 = in1;
-    outDiff0 = diff0;
-    outDiff1 = diff1;
-    return any != 0;
+    return uniuno::xtensa_asm::asm_poll_gpio_banks2(in0, _lastInputs0_31, _inputMask0_31, in1, _lastInputs32_39,
+                                                     _inputMask32_39, outDiff0, outDiff1);
 #else
-    outCur0 = 0;
-    outCur1 = 0;
-    outDiff0 = 0;
-    outDiff1 = 0;
-    return true;
+    outCur0 = 0U;
+    outCur1 = 0U;
+    outDiff0 = 0U;
+    outDiff1 = 0U;
+    return _numInputs > 0U;
 #endif
   }
 
@@ -241,13 +289,13 @@ public:
   }
 
   /**
-   * @brief Zero-millis() ultra-fast hardware gate for analog input polling:
+   * @brief Zero-millis() ultra-fast hardware gate for analog input polling (100% resident in Cache Line 0):
    * - No analog inputs -> 1 cycle
    * - SAR1 conversion in flight -> 3-cycle direct hardware ready bit check (zero millis!)
    * - Idle between sample deadlines -> 3-cycle Xtensa CCOUNT 1ms gate (zero millis() on 99.9%+ ticks!)
    */
   HOT_PATH FORCE_INLINE bool hasAnalogInputsDue() const {
-    if (LIKELY(_numAnalogInputs == 0)) return false;
+    if (LIKELY(_numAnalogInputs == 0U)) return false;
 
     if (_activeAdcSlot >= 0) {
 #ifdef ESP32
@@ -260,7 +308,7 @@ public:
 #endif
     }
 
-    if (UNLIKELY(!_hasAnalogSchedule)) return true;
+    if (UNLIKELY(_hasAnalogSchedule == 0U)) return true;
 
 #ifdef ESP32
     // 3-cycle CCOUNT hardware throttle: check millis() deadline at most once per 1ms
@@ -285,118 +333,119 @@ public:
 
   HOT_PATH FORCE_INLINE const RuleConfig& getRuleByPin(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return entry ? entry->getRuleRef() : PinEntry::emptyRule();
+    return LIKELY(entry != nullptr) ? entry->getRuleRef() : PinEntry::emptyRule();
   }
 
   HOT_PATH FORCE_INLINE const RuleConfig* getRuleByPinPtr(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return entry ? entry->rule : nullptr;
+    return LIKELY(entry != nullptr) ? entry->rule : nullptr;
   }
 
   HOT_PATH FORCE_INLINE uint16_t getRuleVersionByPin(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return entry ? entry->ruleVersion : 0U;
+    return LIKELY(entry != nullptr) ? entry->ruleVersion : 0U;
   }
 
   HOT_PATH FORCE_INLINE bool getIsHandledByPin(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return entry ? entry->isHandled : false;
+    return LIKELY(entry != nullptr) ? entry->isHandled : false;
   }
 
   HOT_PATH FORCE_INLINE void setIsHandledByPin(int pin, bool handled) {
     PinEntry* entry = _registry.getEntryByPin(pin);
-    if (entry) entry->isHandled = handled;
+    if (LIKELY(entry != nullptr)) entry->isHandled = handled;
   }
 
   HOT_PATH FORCE_INLINE bool getPendingRuleActionState(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return entry ? entry->pendingRuleActionState : false;
+    return LIKELY(entry != nullptr) ? entry->pendingRuleActionState : false;
   }
 
   HOT_PATH FORCE_INLINE void setPendingRuleActionState(int pin, bool state) {
     PinEntry* entry = _registry.getEntryByPin(pin);
-    if (entry) entry->pendingRuleActionState = state;
+    if (LIKELY(entry != nullptr)) entry->pendingRuleActionState = state;
   }
 
   HOT_PATH FORCE_INLINE int16_t getPendingRuleActionAnalogValue(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return entry ? entry->pendingRuleActionAnalogValue : RULE_ANALOG_VALUE_UNSET;
+    return LIKELY(entry != nullptr) ? entry->pendingRuleActionAnalogValue : RULE_ANALOG_VALUE_UNSET;
   }
 
   HOT_PATH FORCE_INLINE void setPendingRuleActionAnalogValue(int pin, int16_t value) {
     PinEntry* entry = _registry.getEntryByPin(pin);
-    if (entry) entry->pendingRuleActionAnalogValue = value;
+    if (LIKELY(entry != nullptr)) entry->pendingRuleActionAnalogValue = value;
   }
 
   HOT_PATH FORCE_INLINE const RuleAction& getPendingHoldAction(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return entry ? entry->getPendingHoldAction() : PinEntry::emptyHoldAction();
+    return LIKELY(entry != nullptr) ? entry->getPendingHoldAction() : PinEntry::emptyHoldAction();
   }
 
   HOT_PATH FORCE_INLINE void setPendingHoldAction(int pin, const RuleAction& action) {
     PinEntry* entry = _registry.getEntryByPin(pin);
-    if (entry) entry->setPendingHoldAction(action);
+    if (LIKELY(entry != nullptr)) entry->setPendingHoldAction(action);
   }
 
   HOT_PATH FORCE_INLINE uint8_t getClickCountByPin(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return entry ? entry->clickCount : 0;
+    return LIKELY(entry != nullptr) ? entry->clickCount : 0;
   }
 
   HOT_PATH FORCE_INLINE void setClickCountByPin(int pin, uint8_t count) {
     PinEntry* entry = _registry.getEntryByPin(pin);
-    if (entry) entry->clickCount = count;
+    if (LIKELY(entry != nullptr)) entry->clickCount = count;
   }
 
   HOT_PATH FORCE_INLINE bool getClickPolarityByPin(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return entry ? entry->clickPolarity : false;
+    return LIKELY(entry != nullptr) ? entry->clickPolarity : false;
   }
 
   HOT_PATH FORCE_INLINE void setClickPolarityByPin(int pin, bool polarity) {
     PinEntry* entry = _registry.getEntryByPin(pin);
-    if (entry) entry->clickPolarity = polarity;
+    if (LIKELY(entry != nullptr)) entry->clickPolarity = polarity;
   }
 
   HOT_PATH FORCE_INLINE unsigned long getLastClickTimeByPin(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return entry ? entry->lastClickTimeMs : 0;
+    return LIKELY(entry != nullptr) ? entry->lastClickTimeMs : 0;
   }
 
   HOT_PATH FORCE_INLINE void setLastClickTimeByPin(int pin, unsigned long ts) {
     PinEntry* entry = _registry.getEntryByPin(pin);
-    if (entry) entry->lastClickTimeMs = ts;
+    if (LIKELY(entry != nullptr)) entry->lastClickTimeMs = ts;
   }
 
   HOT_PATH FORCE_INLINE uint8_t getAnalogRangeMaskByPin(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return entry ? entry->analogRangeActiveMask : 0;
+    return LIKELY(entry != nullptr) ? entry->analogRangeActiveMask : 0;
   }
 
   HOT_PATH FORCE_INLINE void setAnalogRangeMaskByPin(int pin, uint8_t mask) {
     PinEntry* entry = _registry.getEntryByPin(pin);
-    if (entry) entry->analogRangeActiveMask = mask;
+    if (LIKELY(entry != nullptr)) entry->analogRangeActiveMask = mask;
   }
 
   HOT_PATH FORCE_INLINE void recordInputEvent(int pin, bool polarity, int8_t holdTime, uint32_t nowMs) {
     PinEntry* entry = _registry.getEntryByPin(pin);
-    if (entry) entry->recordInputEvent(polarity, holdTime, nowMs);
+    if (LIKELY(entry != nullptr)) entry->recordInputEvent(polarity, holdTime, nowMs);
   }
 
   HOT_PATH FORCE_INLINE bool hasInputEventWithin(int pin, bool polarity, int8_t holdTime, uint32_t windowSec,
                                                  uint32_t nowMs) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return (entry && entry->active) ? entry->hasInputEventWithin(polarity, holdTime, windowSec, nowMs) : false;
+    return LIKELY(entry != nullptr && entry->active) ? entry->hasInputEventWithin(polarity, holdTime, windowSec, nowMs)
+                                                     : false;
   }
 
   HOT_PATH FORCE_INLINE PinInputState* ensureInputStateByPin(int pin) {
     PinEntry* entry = _registry.getEntryByPin(pin);
-    return (entry && entry->active) ? entry->ensureInputState() : nullptr;
+    return LIKELY(entry != nullptr && entry->active) ? entry->ensureInputState() : nullptr;
   }
 
   HOT_PATH FORCE_INLINE PinInputState* getInputStateByPin(int pin) {
     PinEntry* entry = _registry.getEntryByPin(pin);
-    return (entry && entry->active) ? entry->inputState : nullptr;
+    return LIKELY(entry != nullptr && entry->active) ? entry->inputState : nullptr;
   }
 
   HOT_PATH FORCE_INLINE void cancelHoldRepeatByPin(int pin) {
@@ -409,16 +458,16 @@ public:
   HOT_PATH FORCE_INLINE void recordPassiveQuickInput(int pin, bool newState, unsigned long releaseDurationSec,
                                                      uint32_t nowMs) {
     PinEntry* entry = _registry.getEntryByPin(pin);
-    if (!entry) return;
+    if (UNLIKELY(!entry)) return;
     PinInputState* state = entry->ensureInputState();
-    if (!state) return;
+    if (UNLIKELY(!state)) return;
     const uint8_t polIdx = newState ? 1U : 0U;
     const uint8_t prevPolBit = static_cast<uint8_t>(1U << (newState ? 0U : 1U));
     const uint8_t curPolBit = static_cast<uint8_t>(1U << polIdx);
-    if (releaseDurationSec >= 2) {
+    if (releaseDurationSec >= 2UL) {
       state->passiveQuickValidMask &= static_cast<uint8_t>(~prevPolBit);
     }
-    if (releaseDurationSec < 2 && (state->passiveQuickValidMask & curPolBit) != 0U &&
+    if (releaseDurationSec < 2UL && (state->passiveQuickValidMask & curPolBit) != 0U &&
         static_cast<uint32_t>(nowMs - state->passiveLastQuickPressMs[polIdx]) <= DEFAULT_DOUBLE_CLICK_WINDOW_MS) {
       entry->recordInputEvent(newState, RULE_TRIGGER_DOUBLE_CLICK, nowMs);
       state->passiveQuickValidMask &= static_cast<uint8_t>(~curPolBit);
@@ -429,24 +478,36 @@ public:
   }
 
 private:
-  PinRegistry& _registry;
-  HwModuleManager* _hwModuleManager;
-  uint32_t _inputMask0_31;
+  bool setEntryState(PinEntry* entry, bool state);
+  bool setEntryAnalogValue(PinEntry* entry, uint16_t value);
+  static void compileAnalogRangeCache(const RuleConfig& rule, uint16_t maxScale, uint16_t ruleVersion,
+                                      AnalogSlotRangeCache& out);
+
+  // --- HOT CACHE LINE 0 (32 bytes exact on 32-bit ESP32/ESP32-S3) ---
+  // Every single field touched by pollInputsChanged() and hasAnalogInputsDue() in loop()
+  // lives together in one L1 D-Cache line (down from 4 cache lines!).
+  alignas(32) uint32_t _inputMask0_31;
   uint32_t _inputMask32_39;
   uint32_t _lastInputs0_31;
   uint32_t _lastInputs32_39;
-  unsigned long _nextAnalogSampleTime;
   mutable uint32_t _lastAnalogGateCycle;
   uint32_t _activeAdcStartCycle;
-  uint8_t _inputIndices[MAX_PINS];
-  // Space-for-Time direct pointer cache & LUT sized to chip ADC1 hardware via ACHAEMENID_MAX_ANALOG_SLOTS
-  PinEntry* _analogEntries[MAX_ANALOG_SLOTS];
-  uint8_t _numInputs;
+  unsigned long _nextAnalogSampleTime;
+  uint8_t _inputBankFlags; // bit0=bank 0..31 active, bit1=bank 32..48 active
   uint8_t _numAnalogInputs;
   int8_t _activeAdcSlot; // Index into _analogEntries[] owning SAR1 right now, or -1 if idle
+  uint8_t _hasAnalogSchedule;
+
+  // --- WARM FIELDS ---
+  PinRegistry& _registry;
+  HwModuleManager* _hwModuleManager;
+  uint8_t _numInputs;
   uint8_t _analogRoundRobin;
+  // Space-for-Time direct pointer cache, round-robin LUT, and 48B precompiled range bounds per ADC1 slot
+  PinEntry* _analogEntries[MAX_ANALOG_SLOTS];
   uint8_t _analogSlotOrder[MAX_ANALOG_SLOTS][MAX_ANALOG_SLOTS];
-  bool _hasAnalogSchedule;
+  AnalogSlotRangeCache _analogRangeCache[MAX_ANALOG_SLOTS];
+  uint8_t _inputIndices[MAX_PINS];
 };
 
 #endif // PIN_STATE_MANAGER_H

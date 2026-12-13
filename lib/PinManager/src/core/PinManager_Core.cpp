@@ -1,5 +1,8 @@
 #include "../PinManager.h"
 #include <AuxNodeManager.h>
+#include <Optimization/XtensaAnalogAsm.h>
+#include <Optimization/XtensaPinAsm.h>
+#include <ProjectConfig.h>
 #include <Utilities/FixedJsonWriter.h>
 #include <Utilities/logging.h>
 #include <Timer/Timer.h>
@@ -15,14 +18,10 @@ unsigned long PinManager::getAutoOffRemainingMsByPin(int pin) const {
   return timer.getRemainingMs();
 }
 
-int PinManager::getActiveCount() const {
-  return _registry.getActiveCount();
-}
-
 bool PinManager::exportConfigSegmentAt(int registryIndex, SegmentConfig& segment) const {
   segment.reset();
   const PinEntry* entry = _registry.getEntryByIndexConst(registryIndex);
-  if (!entry || !entry->active) return false;
+  if (UNLIKELY(!entry || !entry->active)) return false;
 
   strncpy(segment.id, entry->segmentId, sizeof(segment.id) - 1);
   segment.id[sizeof(segment.id) - 1] = '\0';
@@ -93,8 +92,12 @@ void PinManager::exportConfig(ParseResult& out) const {
   out.segmentsProvided = true;
 
   int target = 0;
-  for (int i = 0; i < MAX_PINS && target < MAX_SEGMENTS; ++i) {
-    if (exportConfigSegmentAt(i, out.segments[target])) ++target;
+  uint64_t mask = _registry.getActiveMask();
+  while (mask != 0ULL && target < MAX_SEGMENTS) {
+    const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(mask);
+    if (exportConfigSegmentAt(static_cast<int>(i), out.segments[target])) {
+      ++target;
+    }
   }
   out.count = target;
 }
@@ -102,20 +105,23 @@ void PinManager::exportConfig(ParseResult& out) const {
 void PinManager::printStatus() const {
   Serial.println("========= Pin Manager Status =========");
   Serial.printf("  Active pins: %d / %d\n", getActiveCount(), MAX_PINS);
-  for (int i = 0; i < MAX_PINS; i++) {
-    const PinEntry* entry = _registry.getEntryByIndexConst(i);
-    if (!entry || !entry->active) continue;
+  uint64_t mask = _registry.getActiveMask();
+  while (mask != 0ULL) {
+    const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(mask);
+    const PinEntry* entry = _registry.getEntryByIndexConstUnchecked(i);
+    if (!entry->active) continue;
     if (entry->isVirtual) {
-      Serial.printf("  [%d] VIRTUAL id=%s type=%s vpin=%d -> node#%u rpin=%u state=%s val=%u autoOff=%ds\n", i,
-                    entry->segmentId, segmentTypeToString(entry->type), entry->pinNumber, entry->nodeId,
-                    entry->remotePin, getPinState(entry->pinNumber) ? "HIGH/ON" : "LOW/OFF",
+      Serial.printf("  [%u] VIRTUAL id=%s type=%s vpin=%d -> node#%u rpin=%u state=%s val=%u autoOff=%ds\n",
+                    static_cast<unsigned int>(i), entry->segmentId, segmentTypeToString(entry->type), entry->pinNumber,
+                    entry->nodeId, entry->remotePin, PinStateManager::getEntryState(entry) ? "HIGH/ON" : "LOW/OFF",
                     static_cast<unsigned int>(entry->virt.analogValue), entry->autoOffDelay);
       continue;
     }
     if (entry->isModuleChannel) {
-      Serial.printf("  [%d] MODULE id=%s type=%s vpin=%d -> mod#%u ch=%u state=%s autoOff=%ds\n", i, entry->segmentId,
-                    segmentTypeToString(entry->type), entry->pinNumber, entry->nodeId, entry->remotePin,
-                    getPinState(entry->pinNumber) ? "HIGH/ON" : "LOW/OFF", entry->autoOffDelay);
+      Serial.printf("  [%u] MODULE id=%s type=%s vpin=%d -> mod#%u ch=%u state=%s autoOff=%ds\n",
+                    static_cast<unsigned int>(i), entry->segmentId, segmentTypeToString(entry->type), entry->pinNumber,
+                    entry->nodeId, entry->remotePin, PinStateManager::getEntryState(entry) ? "HIGH/ON" : "LOW/OFF",
+                    entry->autoOffDelay);
       continue;
     }
     if (entry->type == SegmentType::AnalogOutput) {
@@ -124,30 +130,32 @@ void PinManager::printStatus() const {
       const uint16_t lastVal = entry->hasPwm ? entry->pwm.getLastNonZeroValue() : 0;
       const uint8_t res = entry->hasPwm ? entry->pwm.getResolution() : DEFAULT_PWM_RESOLUTION;
       const uint16_t freq = entry->hasPwm ? entry->pwm.getFrequency() : DEFAULT_PWM_FREQUENCY;
-      Serial.printf("  [%d] id=%s type=analog_output pin=%d duty=%u/%u (%u-bit @ %uHz) last=%u autoOff=%ds\n", i,
-                    entry->segmentId, entry->pinNumber, val, maxDuty, res, freq, lastVal, entry->autoOffDelay);
+      Serial.printf("  [%u] id=%s type=analog_output pin=%d duty=%u/%u (%u-bit @ %uHz) last=%u autoOff=%ds\n",
+                    static_cast<unsigned int>(i), entry->segmentId, entry->pinNumber, val, maxDuty, res, freq, lastVal,
+                    entry->autoOffDelay);
     } else if (entry->type == SegmentType::AnalogInput) {
       const uint16_t val = entry->hasAdc ? entry->adc.getValue() : 0;
       const uint16_t maxVal = entry->hasAdc ? entry->adc.getMaxValue() : 4095;
       const uint8_t res = entry->hasAdc ? entry->adc.getResolution() : DEFAULT_ADC_RESOLUTION;
       const bool thrState = entry->hasAdc ? entry->adc.getThresholdState() : false;
-      Serial.printf("  [%d] id=%s type=analog_input pin=%d val=%u/%u (%u-bit sint=%ums delta=%u ath=%u atl=%u) "
+      const RuleConfig& ruleRef = entry->getRuleRef();
+      Serial.printf("  [%u] id=%s type=analog_input pin=%d val=%u/%u (%u-bit sint=%ums delta=%u ath=%u atl=%u) "
                     "state=%s rule=%s (high=%d low=%d ranges=%u)\n",
-                    i, entry->segmentId, entry->pinNumber, val, maxVal, res,
+                    static_cast<unsigned int>(i), entry->segmentId, entry->pinNumber, val, maxVal, res,
                     entry->hasAdc ? entry->adc.getSampleIntervalMs() : DEFAULT_ADC_SAMPLE_INTERVAL_MS,
                     entry->hasAdc ? entry->adc.getDeltaThreshold() : DEFAULT_ADC_DELTA_THRESHOLD,
                     entry->hasAdc ? entry->adc.getHighThreshold() : 0, entry->hasAdc ? entry->adc.getLowThreshold() : 0,
-                    thrState ? "HIGH" : "LOW", entry->getRuleRef().active ? "active" : "inactive",
-                    entry->getRuleRef().highActionCount, entry->getRuleRef().lowActionCount,
-                    static_cast<unsigned int>(entry->getRuleRef().analogRangeCount));
+                    thrState ? "HIGH" : "LOW", ruleRef.active ? "active" : "inactive", ruleRef.highActionCount,
+                    ruleRef.lowActionCount, static_cast<unsigned int>(ruleRef.analogRangeCount));
     } else {
       const bool state = (entry->type == SegmentType::Input) ? entry->lastInputState
                                                              : (entry->hasGpio ? entry->gpio.getState() : false);
-      Serial.printf("  [%d] id=%s type=%s pin=%d state=%s autoOff=%ds rule=%s (high=%d low=%d)\n", i, entry->segmentId,
+      const RuleConfig& ruleRef = entry->getRuleRef();
+      Serial.printf("  [%u] id=%s type=%s pin=%d state=%s autoOff=%ds rule=%s (high=%d low=%d)\n",
+                    static_cast<unsigned int>(i), entry->segmentId,
                     entry->type == SegmentType::Input ? "input" : "output", entry->pinNumber,
-                    state ? "HIGH/ON" : "LOW/OFF", entry->autoOffDelay,
-                    entry->getRuleRef().active ? "active" : "inactive", entry->getRuleRef().highActionCount,
-                    entry->getRuleRef().lowActionCount);
+                    state ? "HIGH/ON" : "LOW/OFF", entry->autoOffDelay, ruleRef.active ? "active" : "inactive",
+                    ruleRef.highActionCount, ruleRef.lowActionCount);
     }
   }
   Serial.println("======================================");
@@ -156,55 +164,87 @@ void PinManager::printStatus() const {
 size_t PinManager::exportStateJson(char* outBuf, size_t outBufSize, const AuxNodeManager* auxNodes) const {
   uniuno::FixedJsonWriter writer(outBuf, outBufSize);
   writer.appendRaw("{\"type\":\"state_sync\",\"states\":{");
-  bool pinStates[MAX_PINS] = {};
+
+  const uint64_t activeMask = _registry.getActiveMask();
+  uint64_t stateHighMask = 0ULL;
+  uint64_t analogValMask = 0ULL;
+  uint64_t analogResMask = 0ULL;
+  uint64_t idMask = 0ULL;
+  uint64_t virtualMask = 0ULL;
+  uint64_t timerMask = 0ULL;
+  int16_t analogVals[MAX_PINS];
+  uint8_t analogRes[MAX_PINS];
+
+  // Single O(active_pins) scan via Xtensa nsau emits "states" and classifies per-section
+  // bitmasks so subsequent sections touch ONLY matching pins with zero redundant pin lookups.
   bool first = true;
+  uint64_t scanMask = activeMask;
+  while (scanMask != 0ULL) {
+    const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(scanMask);
+    const PinEntry* entry = _registry.getEntryByIndexConstUnchecked(i);
+    if (UNLIKELY(!entry->active)) continue;
 
-  for (int i = 0; i < MAX_PINS; i++) {
-    const PinEntry* entry = _registry.getEntryByIndexConst(i);
-    if (entry && entry->active) {
-      if (!first) writer.appendChar(',');
-      writer.appendChar('"');
-      writer.appendInt(entry->pinNumber);
-      writer.appendRaw("\":");
+    const uint64_t bit = 1ULL << i;
+    const bool state = PinStateManager::getEntryState(entry);
+    if (state) stateHighMask |= bit;
 
-      const bool state = _stateManager.getPinState(entry->pinNumber);
-      writer.appendBool(state);
-      pinStates[i] = state;
-      first = false;
+    if (!first) writer.appendChar(',');
+    writer.appendChar('"');
+    writer.appendInt(entry->pinNumber);
+    writer.appendRaw("\":");
+    writer.appendBool(state);
+    first = false;
+
+    const int16_t analogVal = PinStateManager::getEntryAnalogValue(entry);
+    if (analogVal >= 0) {
+      analogVals[i] = analogVal;
+      analogValMask |= bit;
+    }
+
+    const uint8_t res = PinStateManager::getEntryAnalogResolution(entry);
+    if (res > 0U) {
+      analogRes[i] = res;
+      analogResMask |= bit;
+    }
+
+    if (entry->segmentId[0] != '\0') {
+      idMask |= bit;
+    }
+
+    if (entry->isVirtual) {
+      virtualMask |= bit;
+    }
+
+    if (entry->type == SegmentType::Output || entry->type == SegmentType::AnalogOutput) {
+      timerMask |= bit;
     }
   }
 
   writer.appendRaw("},\"values\":{");
   first = true;
-  for (int i = 0; i < MAX_PINS; i++) {
-    const PinEntry* entry = _registry.getEntryByIndexConst(i);
-    if (!entry || !entry->active) continue;
-
-    const int16_t analogVal = _stateManager.getPinAnalogValue(entry->pinNumber);
-    if (analogVal < 0) continue;
-
+  scanMask = analogValMask;
+  while (scanMask != 0ULL) {
+    const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(scanMask);
+    const PinEntry* entry = _registry.getEntryByIndexConstUnchecked(i);
     if (!first) writer.appendChar(',');
     writer.appendChar('"');
     writer.appendInt(entry->pinNumber);
     writer.appendRaw("\":");
-    writer.appendInt(static_cast<int>(analogVal));
+    writer.appendInt(static_cast<int>(analogVals[i]));
     first = false;
   }
 
   writer.appendRaw("},\"resolutions\":{");
   first = true;
-  for (int i = 0; i < MAX_PINS; i++) {
-    const PinEntry* entry = _registry.getEntryByIndexConst(i);
-    if (!entry || !entry->active) continue;
-
-    const uint8_t res = _stateManager.getPinAnalogResolution(entry->pinNumber);
-    if (res == 0) continue;
-
+  scanMask = analogResMask;
+  while (scanMask != 0ULL) {
+    const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(scanMask);
+    const PinEntry* entry = _registry.getEntryByIndexConstUnchecked(i);
     if (!first) writer.appendChar(',');
     writer.appendChar('"');
     writer.appendInt(entry->pinNumber);
     writer.appendRaw("\":");
-    writer.appendUInt(static_cast<unsigned int>(res));
+    writer.appendUInt(static_cast<unsigned int>(analogRes[i]));
     first = false;
   }
 
@@ -212,10 +252,10 @@ size_t PinManager::exportStateJson(char* outBuf, size_t outBufSize, const AuxNod
   // can detect or reconcile segment ID drift without breaking timers parsing.
   writer.appendRaw("},\"ids\":{");
   first = true;
-  for (int i = 0; i < MAX_PINS; i++) {
-    const PinEntry* entry = _registry.getEntryByIndexConst(i);
-    if (!entry || !entry->active || entry->segmentId[0] == '\0') continue;
-
+  scanMask = idMask;
+  while (scanMask != 0ULL) {
+    const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(scanMask);
+    const PinEntry* entry = _registry.getEntryByIndexConstUnchecked(i);
     if (!first) writer.appendChar(',');
     writer.appendChar('"');
     writer.appendInt(entry->pinNumber);
@@ -228,10 +268,10 @@ size_t PinManager::exportStateJson(char* outBuf, size_t outBufSize, const AuxNod
   // Expose live virtual pin -> {node, rpin} bindings
   writer.appendRaw("},\"virtual\":{");
   first = true;
-  for (int i = 0; i < MAX_PINS; i++) {
-    const PinEntry* entry = _registry.getEntryByIndexConst(i);
-    if (!entry || !entry->active || !entry->isVirtual) continue;
-
+  scanMask = virtualMask;
+  while (scanMask != 0ULL) {
+    const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(scanMask);
+    const PinEntry* entry = _registry.getEntryByIndexConstUnchecked(i);
     if (!first) writer.appendChar(',');
     writer.appendChar('"');
     writer.appendInt(entry->pinNumber);
@@ -253,18 +293,22 @@ size_t PinManager::exportStateJson(char* outBuf, size_t outBufSize, const AuxNod
   }
 
   first = true;
-  for (int i = 0; i < MAX_PINS; i++) {
-    const PinEntry* entry = _registry.getEntryByIndexConst(i);
-    if (!entry || !entry->active || (entry->type != SegmentType::Output && entry->type != SegmentType::AnalogOutput)) {
-      continue;
-    }
-
-    const unsigned long remainingMs = pinStates[i] ? getAutoOffRemainingMsByPin(entry->pinNumber) : 0UL;
+  scanMask = timerMask;
+  while (scanMask != 0ULL) {
+    const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(scanMask);
+    const PinEntry* entry = _registry.getEntryByIndexConstUnchecked(i);
+    const unsigned long remainingMs =
+        ((stateHighMask & (1ULL << i)) != 0ULL) ? entry->autoOffTimer.getRemainingMs() : 0UL;
     if (!first) writer.appendChar(',');
     writer.appendChar('"');
     writer.appendInt(entry->pinNumber);
     writer.appendRaw("\":");
-    writer.appendULong((remainingMs + 999UL) / 1000UL);
+    // Exact ceil(remainingMs / 1000) via ~4-cycle reciprocal multiply (avoids ~40-cycle __udivsi3)
+    const unsigned long remainingSec =
+        (remainingMs > 0UL)
+            ? static_cast<unsigned long>(uniuno::xtensa_asm::asm_div1000_u32(static_cast<uint32_t>(remainingMs) + 999U))
+            : 0UL;
+    writer.appendULong(remainingSec);
     first = false;
   }
   writer.appendRaw("}}");
@@ -272,7 +316,7 @@ size_t PinManager::exportStateJson(char* outBuf, size_t outBufSize, const AuxNod
 }
 
 String PinManager::exportStateJson(const AuxNodeManager* auxNodes) const {
-  char buf[3072];
+  char buf[ACHAEMENID_STATE_SYNC_BUF_SIZE];
   const size_t len = exportStateJson(buf, sizeof(buf), auxNodes);
   String json;
   json.reserve(len + 1);

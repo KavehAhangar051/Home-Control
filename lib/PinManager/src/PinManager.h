@@ -55,21 +55,64 @@ public:
   int removeSegmentsByNodeId(uint8_t nodeId);
   int removeSegmentsByModuleId(uint8_t moduleId);
   void clearAllSegments();
-  bool hasPin(int pin) const;
-  bool hasId(const char* id) const;
-  bool isVirtualPinRegistered(int pin) const;
-  bool getVirtualBinding(int pin, uint8_t& outNodeId, uint8_t& outRemotePin) const;
-  bool isModulePinRegistered(int pin) const;
-  bool getModuleBinding(int pin, uint8_t& outModuleId, uint8_t& outChannel) const;
-  SegmentType getSegmentTypeByPin(int pin) const;
-  const char* getSegmentIdByPin(int pin) const;
+
+  // --- Hot O(1) Inline Metadata Queries (eliminates Flash call8 + SPI cache misses) ---
+  HOT_PATH FORCE_INLINE bool hasPin(int pin) const { return _registry.hasPin(pin); }
+
+  HOT_PATH FORCE_INLINE bool hasId(const char* id) const { return _registry.findById(id) >= 0; }
+
+  HOT_PATH FORCE_INLINE bool isVirtualPinRegistered(int pin) const {
+    const PinEntry* entry = _registry.getEntryByPinConst(pin);
+    return entry != nullptr && entry->active && entry->isVirtual;
+  }
+
+  HOT_PATH FORCE_INLINE bool getVirtualBinding(int pin, uint8_t& outNodeId, uint8_t& outRemotePin) const {
+    const PinEntry* entry = _registry.getEntryByPinConst(pin);
+    if (UNLIKELY(!entry || !entry->active || !entry->isVirtual)) {
+      outNodeId = AUX_NODE_ID_LOCAL;
+      outRemotePin = REMOTE_PIN_UNSET;
+      return false;
+    }
+    outNodeId = entry->nodeId;
+    outRemotePin = entry->remotePin;
+    return true;
+  }
+
+  HOT_PATH FORCE_INLINE bool isModulePinRegistered(int pin) const {
+    const PinEntry* entry = _registry.getEntryByPinConst(pin);
+    return entry != nullptr && entry->active && entry->isModuleChannel;
+  }
+
+  HOT_PATH FORCE_INLINE bool getModuleBinding(int pin, uint8_t& outModuleId, uint8_t& outChannel) const {
+    const PinEntry* entry = _registry.getEntryByPinConst(pin);
+    if (UNLIKELY(!entry || !entry->active || !entry->isModuleChannel)) {
+      outModuleId = HW_MODULE_ID_NONE;
+      outChannel = REMOTE_PIN_UNSET;
+      return false;
+    }
+    outModuleId = entry->nodeId;
+    outChannel = entry->remotePin;
+    return true;
+  }
+
+  HOT_PATH FORCE_INLINE SegmentType getSegmentTypeByPin(int pin) const {
+    const PinEntry* entry = _registry.getEntryByPinConst(pin);
+    return LIKELY(entry != nullptr && entry->active) ? entry->type : SegmentType::Output;
+  }
+
+  HOT_PATH FORCE_INLINE const char* getSegmentIdByPin(int pin) const {
+    const PinEntry* entry = _registry.getEntryByPinConst(pin);
+    return LIKELY(entry != nullptr && entry->active) ? entry->segmentId : nullptr;
+  }
+
+  HOT_PATH FORCE_INLINE int getActiveCount() const { return _registry.getActiveCount(); }
+
   static int extractPinFromCanonicalId(const char* id);
   bool updateSegmentRule(const char* id, const RuleConfig& rule);
   bool updateSegmentRuleByPin(int pin, const RuleConfig& rule);
   bool updateAnalogInputConfigByPin(int pin, uint16_t sampleIntervalMs, uint16_t deltaThreshold, uint16_t highThreshold,
                                     uint16_t lowThreshold, uint8_t resolution = 0);
 
-  int getActiveCount() const;
   void printStatus() const;
   void exportConfig(ParseResult& out) const;
   bool exportConfigSegmentAt(int registryIndex, SegmentConfig& out) const;
