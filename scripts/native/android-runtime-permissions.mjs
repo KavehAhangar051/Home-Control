@@ -1468,12 +1468,13 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         });
     }
     private JSObject sileroState() {
-        String source = SileroVadGate.modelSource(getContext());
-        boolean installed = !"none".equals(source);
+        SileroVadGate.ModelInfo info = SileroVadGate.modelInfo(getContext());
         JSObject state = new JSObject();
-        state.put("installed", installed);
-        state.put("source", source);
-        state.put("sizeBytes", installed ? (long) SileroVadGate.MODEL_BYTES : 0L);
+        state.put("installed", !"none".equals(info.getSource()));
+        state.put("source", info.getSource());
+        state.put("sizeBytes", info.getSizeBytes());
+        state.put("version", info.getVersion());
+        state.put("recommendedVersion", SileroVadGate.RECOMMENDED_VERSION);
         return state;
     }
 
@@ -1508,7 +1509,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                     stream = getContext().getContentResolver().openInputStream(uri);
                 }
                 if (stream == null || !SileroVadGate.installModel(getContext(), stream)) {
-                    call.reject("فایل انتخاب‌شده معتبر نیست؛ لطفاً فایل silero_vad.onnx نسخه v5.1.2 (۲٫۲ مگابایت) را انتخاب کنید.");
+                    call.reject("فایل انتخاب‌شده معتبر نیست؛ فایل silero_vad.onnx نسخهٔ v6.3 یا v5.1.2 را انتخاب کنید.");
                     return;
                 }
                 AlwaysOnVoiceService.requestConfigReload();

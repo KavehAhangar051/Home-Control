@@ -2,8 +2,20 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-const modelBytes = 2327524;
-const modelHash = "2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f";
+// Official snakers4/silero-vad releases, src/silero_vad/data/silero_vad.onnx.
+// The first pin is recommended. Use the same allowlist at build time and before JNI.
+const models = [
+  {
+    version: "v6.3",
+    size: 2204103,
+    sha256: "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
+  },
+  {
+    version: "v5.1.2",
+    size: 2327524,
+    sha256: "2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f",
+  },
+];
 
 // Offline by design: only package the exact graph accepted by the native loader.
 export async function prepareSileroAsset(assets, sources) {
@@ -11,14 +23,17 @@ export async function prepareSileroAsset(assets, sources) {
   for (const source of [...sources, target]) {
     if (!source) continue;
     try {
-      if ((await stat(source)).size !== modelBytes) continue;
+      const { size } = await stat(source);
+      if (!models.some((model) => model.size === size)) continue;
       const bytes = await readFile(source);
-      if (createHash("sha256").update(bytes).digest("hex") !== modelHash) continue;
+      const hash = createHash("sha256").update(bytes).digest("hex");
+      const pin = models.find((model) => model.size === bytes.length && model.sha256 === hash);
+      if (!pin) continue;
       if (path.resolve(source) !== path.resolve(target)) {
         await mkdir(assets, { recursive: true });
         await writeFile(target, bytes);
       }
-      console.info("[Android] Verified Silero VAD model in assets.");
+      console.info(`[Android] Verified Silero VAD ${pin.version} in assets.`);
       return true;
     } catch {
       // Missing cache or read-only build directory: the runtime also validates before JNI.
@@ -46,15 +61,19 @@ class SileroVadGate @JvmOverloads constructor(
     context: Context,
     sensitivity: String = "balanced"
 ) : Closeable {
+    class ModelInfo(val source: String, val version: String, val sizeBytes: Long)
+
     companion object {
         private const val WINDOW = 512
         const val MODEL = "silero_vad.onnx"
-        // snakers4/silero-vad v5.1.2, src/silero_vad/data/silero_vad.onnx.
-        // Reject incomplete/incompatible graphs before entering the native model loader.
-        const val MODEL_BYTES = ${modelBytes}
-        private const val SHA256 = "${modelHash}"
+        const val RECOMMENDED_VERSION = "${models[0].version}"
+        private class Pin(val version: String, val size: Int, val sha256: String)
+        private val pins = listOf(
+${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${size}, "${sha256}")`).join(",\n")}
+        )
+        private val maxBytes = pins.maxOf { it.size }
 
-        private fun verified(stream: InputStream, copy: OutputStream? = null): Boolean {
+        private fun verified(stream: InputStream, copy: OutputStream? = null): Pin? {
             val digest = MessageDigest.getInstance("SHA-256")
             val buffer = ByteArray(8192)
             var total = 0
@@ -62,24 +81,29 @@ class SileroVadGate @JvmOverloads constructor(
                 val count = stream.read(buffer)
                 if (count < 0) break
                 total += count
-                if (count == 0 || total > MODEL_BYTES) return false
+                if (count == 0 || total > maxBytes) return null
                 digest.update(buffer, 0, count)
                 copy?.write(buffer, 0, count)
             }
-            return total == MODEL_BYTES && digest.digest().joinToString("") {
-                (it.toInt() and 255).toString(16).padStart(2, '0')
-            } == SHA256
+            val hash = digest.digest().joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
+            return pins.firstOrNull { it.size == total && it.sha256 == hash }
         }
 
-        @JvmStatic fun modelSource(context: Context): String {
+        @JvmStatic @Synchronized fun modelInfo(context: Context): ModelInfo {
             val file = File(context.filesDir, MODEL)
             try {
-                if (file.isFile && file.length() == MODEL_BYTES.toLong() &&
-                    file.inputStream().use { verified(it) }) return "user"
+                if (file.isFile && pins.any { it.size.toLong() == file.length() }) {
+                    file.inputStream().use { verified(it) }?.let {
+                        return ModelInfo("user", it.version, it.size.toLong())
+                    }
+                }
             } catch (_: java.io.IOException) { /* Deleted or unreadable: try assets. */ }
-            return try {
-                if (context.assets.open(MODEL).use { verified(it) }) "asset" else "none"
-            } catch (_: java.io.IOException) { "none" }
+            try {
+                context.assets.open(MODEL).use { verified(it) }?.let {
+                    return ModelInfo("asset", it.version, it.size.toLong())
+                }
+            } catch (_: java.io.IOException) { /* Optional asset. */ }
+            return ModelInfo("none", "", 0L)
         }
 
         /** Caller owns the SAF stream. Never trust provider metadata or write to the live file. */
@@ -87,7 +111,7 @@ class SileroVadGate @JvmOverloads constructor(
             val temp = File.createTempFile("silero-", ".tmp", context.filesDir)
             try {
                 temp.outputStream().use { output ->
-                    if (!verified(stream, output)) return false
+                    if (verified(stream, output) == null) return false
                     output.fd.sync()
                 }
                 // Same-directory rename on Android replaces atomically; never unlink first.
@@ -114,7 +138,7 @@ class SileroVadGate @JvmOverloads constructor(
         try {
             // Keep a verified user file in place until JNI has opened it.
             synchronized(Companion) {
-                val source = modelSource(context)
+                val source = modelInfo(context).source
                 if (source == "none") return@synchronized
                 val useFile = source == "user"
                 val file = File(context.filesDir, MODEL)
