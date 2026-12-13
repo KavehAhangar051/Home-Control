@@ -520,7 +520,7 @@ export default function PermissionsOnboardingModal() {
                           >
                             <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
                             <span>
-                              {isSubmitting ? "در حال دریافت مجوزها..." : "تایید و فعال‌سازی"}
+                              {isSubmitting ? "در حال دریافت مجوزها…" : "تایید و فعال‌سازی"}
                             </span>
                           </Button>
                         )}

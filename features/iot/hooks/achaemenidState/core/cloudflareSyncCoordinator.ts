@@ -250,7 +250,7 @@ export async function executeCloudflareInitSync(
         deps.onSyncStatus(
           !hasAppliedCache,
           Math.min(25 + attemptCount * 35, 95),
-          "دریافت تنظیمات ناموفق بود؛ تلاش مجدد...",
+          "دریافت تنظیمات ناموفق بود؛ تلاش مجدد…",
         );
       }
       await sleep(250);

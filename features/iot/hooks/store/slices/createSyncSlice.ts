@@ -4,7 +4,7 @@ import type { IoTStoreState, SyncSlice } from "../types";
 export const createSyncSlice: StateCreator<IoTStoreState, [], [], SyncSlice> = (set) => ({
   isInitialSyncLoading: false,
   syncProgress: 0,
-  syncMessage: "در حال جستجوی تراشه ESP32 در شبکه محلی پادشاهی...",
+  syncMessage: "در حال جستجوی تراشه ESP32 در شبکه محلی پادشاهی…",
   manualSaveMode: false,
   unsavedChangesCount: 0,
 
