@@ -1,8 +1,9 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Effect } from "@/components/animate-ui/primitives/effects";
+import { preloadDissolve } from "@/components/dissolve/dust";
 import { Button } from "@/components/ui/button";
 import { Sliders } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
@@ -109,6 +110,13 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<SegmentFilter>("all");
   const [groupFilter, setGroupFilter] = useState("");
+  const hasSegments = segments.length > 0;
+
+  useEffect(() => {
+    if (hasSegments) {
+      preloadDissolve();
+    }
+  }, [hasSegments]);
 
   const searchId = `${id}-search`;
   const typeFilterId = `${id}-type-filter`;

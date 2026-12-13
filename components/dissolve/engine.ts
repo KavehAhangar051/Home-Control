@@ -188,8 +188,13 @@ type GrainBurst = BurstBase & {
   d: Float32Array;
   stride: number;
   count: number;
+  /** Pre-filtered indices of non-transparent cells for Canvas 2D rendering (null = all cells). */
+  activeIndices: Uint32Array | null;
   source: HTMLCanvasElement;
   tinted: HTMLCanvasElement | null;
+  sourceBitmap?: ImageBitmap | null;
+  tintedBitmap?: ImageBitmap | null;
+  disposed?: boolean;
   srcDpr: number;
   gpuTextures?: BurstGpuTextures | null;
 };
@@ -216,6 +221,8 @@ const backOut = (t: number) => {
 
 /* ---------- overlay ---------- */
 
+type DirtyRect = { x: number; y: number; w: number; h: number };
+
 type Stage = {
   overlay: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
@@ -226,6 +233,10 @@ type Stage = {
   gctx: CanvasRenderingContext2D;
   flap: HTMLCanvasElement;
   fctx: CanvasRenderingContext2D;
+  /** Bounding box (physical canvas px) drawn on the overlay during the previous 2D frame. */
+  dirtyRect: DirtyRect | null;
+  /** Forces a full overlay clear on the next 2D frame (e.g., after resize or custom full-frame draw). */
+  needsFullClear: boolean;
   ensureOverlaySized: () => number;
   shrink2dLayers: () => void;
   cleanup: () => void;
@@ -264,7 +275,17 @@ const canvas2d = (
   canvas: HTMLCanvasElement,
   options?: CanvasRenderingContext2DSettings,
 ): CanvasRenderingContext2D => {
-  const context = canvas.getContext("2d", options);
+  let context: CanvasRenderingContext2D | null = null;
+
+  try {
+    context = canvas.getContext("2d", options);
+  } catch {
+    context = null;
+  }
+
+  if (!context && options?.desynchronized) {
+    context = canvas.getContext("2d", { ...options, desynchronized: undefined });
+  }
 
   if (!context) {
     throw new Error("Canvas2D context is unavailable for the Dissolve renderer.");
@@ -318,6 +339,11 @@ function ensureStage(): Stage {
     if (overlay.width !== pw || overlay.height !== ph) {
       overlay.width = pw;
       overlay.height = ph;
+
+      if (stage) {
+        stage.dirtyRect = null;
+        stage.needsFullClear = true;
+      }
     }
 
     overlay.style.width = `${innerWidth}px`;
@@ -327,6 +353,11 @@ function ensureStage(): Stage {
   };
 
   const shrink2dLayers = () => {
+    if (stage) {
+      stage.dirtyRect = null;
+      stage.needsFullClear = true;
+    }
+
     if (overlay.width || overlay.height) {
       overlay.width = 0;
       overlay.height = 0;
@@ -432,12 +463,14 @@ function ensureStage(): Stage {
   flap.width = flap.height = 0;
   stage = {
     overlay,
-    ctx: canvas2d(overlay),
+    ctx: canvas2d(overlay, { alpha: true, desynchronized: true }),
     gl,
     goo,
     gctx: canvas2d(goo),
     flap,
     fctx: canvas2d(flap),
+    dirtyRect: null,
+    needsFullClear: true,
     ensureOverlaySized,
     shrink2dLayers,
     cleanup: () => {
@@ -1951,6 +1984,76 @@ function tintLayer(source: HTMLCanvasElement, tint: Tint) {
 
 /* ---------- play + loop ---------- */
 
+/**
+ * Scans a snapshot canvas once to find all grain cells containing at least one non-transparent
+ * pixel (alpha > 0). Cells that are 100% transparent (rounded corners, transparent margins) are
+ * excluded from the Canvas 2D loop so neither physics nor drawImage runs for invisible grains.
+ * Returns null if every cell is visible or pixel readback is unavailable.
+ */
+function collectOpaqueGrainIndices(
+  source: HTMLCanvasElement,
+  cols: number,
+  rows: number,
+  sg: number,
+): Uint32Array | null {
+  const srcW = source.width;
+  const srcH = source.height;
+
+  if (srcW <= 0 || srcH <= 0 || cols <= 0 || rows <= 0 || sg <= 0) {
+    return null;
+  }
+
+  let data: Uint8ClampedArray;
+
+  try {
+    const ctx = source.getContext("2d", { willReadFrequently: true }) ?? source.getContext("2d");
+
+    if (!ctx) return null;
+    data = ctx.getImageData(0, 0, srcW, srcH).data;
+  } catch {
+    return null;
+  }
+
+  const total = cols * rows;
+  const opaque = new Uint32Array(total);
+  let visibleCount = 0;
+
+  for (let r = 0; r < rows; r++) {
+    const y0 = Math.max(0, Math.floor(r * sg));
+    const y1 = Math.min(srcH, Math.ceil((r + 1) * sg));
+
+    if (y0 >= y1) continue;
+
+    for (let c = 0; c < cols; c++) {
+      const x0 = Math.max(0, Math.floor(c * sg));
+      const x1 = Math.min(srcW, Math.ceil((c + 1) * sg));
+
+      if (x0 >= x1) continue;
+
+      let visible = false;
+
+      for (let py = y0; py < y1 && !visible; py++) {
+        const rowOffset = py * srcW;
+
+        for (let px = x0; px < x1; px++) {
+          if (data[(rowOffset + px) * 4 + 3] !== 0) {
+            visible = true;
+            break;
+          }
+        }
+      }
+
+      if (visible) {
+        opaque[visibleCount++] = r * cols + c;
+      }
+    }
+  }
+
+  if (visibleCount === total) return null;
+
+  return opaque.subarray(0, visibleCount);
+}
+
 function isVariantPreset(preset: string): preset is keyof typeof VARIANTS {
   return Object.hasOwn(VARIANTS, preset);
 }
@@ -2053,35 +2156,80 @@ export function play(opts: PlayOptions): BurstHandle {
   const st = ensureStage();
   const useGpu = Boolean(st.gl?.isReady() && !v.goo && !v.post);
   const gpuTextures = useGpu ? st.gl!.uploadBurstTextures(opts.source, tintedCanvas) : null;
+  const activeIndices =
+    !useGpu && v !== rain
+      ? collectOpaqueGrainIndices(opts.source, P.cols, P.rows, grain * srcDpr)
+      : null;
 
-  launch(
-    {
-      v,
-      P,
-      d,
-      stride,
-      count,
-      end,
-      rev,
-      duration,
-      source: opts.source,
-      tinted: tintedCanvas,
-      srcDpr,
-      gpuTextures,
-      sx0: opts.fixed ? null : scrollX,
-      sy0: opts.fixed ? null : scrollY,
-      start: opts.hold ? null : performance.now(),
-      aux: handle.aux,
-      finish: resolveDone,
-      manual: null,
-    },
-    handle,
-  );
+  const burst: GrainBurst = {
+    v,
+    P,
+    d,
+    stride,
+    count,
+    activeIndices,
+    end,
+    rev,
+    duration,
+    source: opts.source,
+    tinted: tintedCanvas,
+    sourceBitmap: null,
+    tintedBitmap: null,
+    disposed: false,
+    srcDpr,
+    gpuTextures,
+    sx0: opts.fixed ? null : scrollX,
+    sy0: opts.fixed ? null : scrollY,
+    start: opts.hold ? null : performance.now(),
+    aux: handle.aux,
+    finish: resolveDone,
+    manual: null,
+  };
+
+  if (!useGpu && typeof createImageBitmap === "function") {
+    void createImageBitmap(opts.source)
+      .then((bitmap) => {
+        if (burst.disposed) {
+          bitmap.close();
+        } else {
+          burst.sourceBitmap = bitmap;
+        }
+      })
+      .catch(() => {});
+
+    if (tintedCanvas) {
+      void createImageBitmap(tintedCanvas)
+        .then((bitmap) => {
+          if (burst.disposed) {
+            bitmap.close();
+          } else {
+            burst.tintedBitmap = bitmap;
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
+  launch(burst, handle);
 
   return handle;
 }
 
 function disposeBurstResources(b: Burst) {
+  if ("disposed" in b) {
+    b.disposed = true;
+  }
+
+  if ("sourceBitmap" in b && b.sourceBitmap) {
+    b.sourceBitmap.close();
+    b.sourceBitmap = null;
+  }
+
+  if ("tintedBitmap" in b && b.tintedBitmap) {
+    b.tintedBitmap.close();
+    b.tintedBitmap = null;
+  }
+
   if ("gpuTextures" in b && b.gpuTextures) {
     stage?.gl?.releaseBurstTextures(b.gpuTextures);
     b.gpuTextures = null;
@@ -2211,6 +2359,26 @@ function frame(now: number) {
   let stageDpr = getStageDpr();
   let used2d = false;
   let glBegan = false;
+  let dirtyMinX = Infinity;
+  let dirtyMinY = Infinity;
+  let dirtyMaxX = -Infinity;
+  let dirtyMaxY = -Infinity;
+  let dirtyFullFrame = false;
+
+  const begin2dFrame = () => {
+    if (used2d) return;
+    used2d = true;
+    stageDpr = st.ensureOverlaySized();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+    if (st.needsFullClear || st.dirtyRect === null) {
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+    } else if (st.dirtyRect.w > 0 && st.dirtyRect.h > 0) {
+      ctx.clearRect(st.dirtyRect.x, st.dirtyRect.y, st.dirtyRect.w, st.dirtyRect.h);
+    }
+
+    st.needsFullClear = false;
+  };
 
   for (const b of bursts) {
     const raw = b.manual != null ? b.manual : b.start ? ((now - b.start) / b.duration) * b.end : 0;
@@ -2228,13 +2396,8 @@ function frame(now: number) {
       offY = b.sy0 == null ? 0 : b.sy0 - scrollY;
 
     if ("draw" in b) {
-      if (!used2d) {
-        used2d = true;
-        stageDpr = st.ensureOverlaySized();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, overlay.width, overlay.height);
-      }
-
+      begin2dFrame();
+      dirtyFullFrame = true;
       b.draw(p, offX, offY);
       continue;
     }
@@ -2304,14 +2467,14 @@ function frame(now: number) {
     }
 
     // Canvas 2D path for goo/post custom variants or non-WebGL2 environments
-    if (!used2d) {
-      used2d = true;
-      stageDpr = st.ensureOverlaySized();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, overlay.width, overlay.height);
-    }
+    begin2dFrame();
 
     const x = v.goo ? gctx : ctx;
+    const trackDirty = !v.goo && !v.post && !dirtyFullFrame;
+
+    if (v.goo || v.post) {
+      dirtyFullFrame = true;
+    }
 
     if (v.goo) {
       if (goo.width !== overlay.width) goo.width = overlay.width;
@@ -2331,7 +2494,17 @@ function frame(now: number) {
       Number.isInteger(dx) &&
       Number.isInteger(dy);
 
-    for (let i = 0; i < b.count; i++) {
+    const srcDrawable = b.sourceBitmap ?? b.source;
+    const tintedDrawable = b.tintedBitmap ?? b.tinted;
+    const active = !batchResting ? b.activeIndices : null;
+    const loopCount = active ? active.length : b.count;
+    const halfG = g * 0.5;
+    const halfSg = sg * 0.5;
+    const unscaledHalfPx = halfG * stageDpr + 2;
+    let identityTransformActive = false;
+
+    for (let idx = 0; idx < loopCount; idx++) {
+      let i = active ? active[idx] : idx;
       const k = i * stride;
       let t = (p - d[k + 6]) / d[k + 7];
 
@@ -2349,13 +2522,29 @@ function frame(now: number) {
           i++;
         }
 
+        idx = i;
+
         const sx = col * sg,
           sy = row * sg,
           width = (i - first + 1) * sg;
 
+        identityTransformActive = false;
         x.setTransform(1, 0, 0, 1, dx, dy);
         x.globalAlpha = 1;
-        x.drawImage(b.source, sx, sy, width, sg, sx, sy, width, sg);
+        x.drawImage(srcDrawable, sx, sy, width, sg, sx, sy, width, sg);
+
+        if (trackDirty) {
+          const bx0 = dx + sx - 2;
+          const by0 = dy + sy - 2;
+          const bx1 = dx + sx + width + 2;
+          const by1 = dy + sy + sg + 2;
+
+          if (bx0 < dirtyMinX) dirtyMinX = bx0;
+          if (by0 < dirtyMinY) dirtyMinY = by0;
+          if (bx1 > dirtyMaxX) dirtyMaxX = bx1;
+          if (by1 > dirtyMaxY) dirtyMaxY = by1;
+        }
+
         continue;
       }
 
@@ -2373,38 +2562,73 @@ function frame(now: number) {
 
       if (o.a <= 0.01 || o.s <= 0) continue;
 
-      const cs = (o.rot === 0 ? 1 : lookupCos(o.rot)) * o.s * stageDpr,
-        sn = (o.rot === 0 ? 0 : lookupSin(o.rot)) * o.s * stageDpr;
+      const alpha = o.a > 1 ? 1 : o.a;
+      const sx = d[k] * srcDpr - halfSg;
+      const sy = d[k + 1] * srcDpr - halfSg;
+      const worldX = o.cx + offX;
+      const worldY = o.cy + offY;
+      const isSimple = o.rot === 0 && o.s === 1;
 
-      x.setTransform(cs, sn, -sn, cs, (o.cx + offX) * stageDpr, (o.cy + offY) * stageDpr);
-      x.globalAlpha = o.a > 1 ? 1 : o.a;
+      if (trackDirty) {
+        const centerPxX = worldX * stageDpr;
+        const centerPxY = worldY * stageDpr;
+        const halfPx = isSimple ? unscaledHalfPx : g * o.s * stageDpr * 0.72 + 2;
+        const bx0 = centerPxX - halfPx;
+        const by0 = centerPxY - halfPx;
+        const bx1 = centerPxX + halfPx;
+        const by1 = centerPxY + halfPx;
 
-      const sx = d[k] * srcDpr - sg / 2,
-        sy = d[k + 1] * srcDpr - sg / 2;
+        if (bx0 < dirtyMinX) dirtyMinX = bx0;
+        if (by0 < dirtyMinY) dirtyMinY = by0;
+        if (bx1 > dirtyMaxX) dirtyMaxX = bx1;
+        if (by1 > dirtyMaxY) dirtyMaxY = by1;
+      }
+
+      let drawX: number;
+      let drawY: number;
+
+      if (isSimple) {
+        if (!identityTransformActive) {
+          x.setTransform(stageDpr, 0, 0, stageDpr, 0, 0);
+          identityTransformActive = true;
+        }
+
+        drawX = worldX - halfG;
+        drawY = worldY - halfG;
+      } else {
+        identityTransformActive = false;
+        const cs = (o.rot === 0 ? 1 : lookupCos(o.rot)) * o.s * stageDpr;
+        const sn = (o.rot === 0 ? 0 : lookupSin(o.rot)) * o.s * stageDpr;
+        x.setTransform(cs, sn, -sn, cs, worldX * stageDpr, worldY * stageDpr);
+        drawX = -halfG;
+        drawY = -halfG;
+      }
+
+      x.globalAlpha = alpha;
 
       if (o.paper > 0) {
         const pv = Math.round(o.paper * 246);
         x.fillStyle = `rgb(${pv - 5}, ${pv - 3}, ${pv})`;
-        x.fillRect(-g / 2, -g / 2, g, g);
+        x.fillRect(drawX, drawY, g, g);
         continue;
       }
 
-      x.drawImage(b.source, sx, sy, sg, sg, -g / 2, -g / 2, g, g);
+      x.drawImage(srcDrawable, sx, sy, sg, sg, drawX, drawY, g, g);
 
       if (o.dark > 0.005) {
         x.globalAlpha = o.dark;
         x.fillStyle = "#000";
-        x.fillRect(-g / 2, -g / 2, g, g);
+        x.fillRect(drawX, drawY, g, g);
       }
 
-      if (o.k > 0.01 && b.tinted) {
-        x.globalAlpha = (o.a > 1 ? 1 : o.a) * (o.k > 1 ? 1 : o.k);
-        x.drawImage(b.tinted, sx, sy, sg, sg, -g / 2, -g / 2, g, g);
+      if (o.k > 0.01 && tintedDrawable) {
+        x.globalAlpha = alpha * (o.k > 1 ? 1 : o.k);
+        x.drawImage(tintedDrawable, sx, sy, sg, sg, drawX, drawY, g, g);
 
         if (o.shade < 1) {
           x.globalAlpha = (1 - o.shade) * 0.9;
           x.fillStyle = "#1a1d24";
-          x.fillRect(-g / 2, -g / 2, g, g);
+          x.fillRect(drawX, drawY, g, g);
         }
       }
     }
@@ -2423,7 +2647,20 @@ function frame(now: number) {
     }
   }
 
-  if (!used2d && overlay.width > 0) {
+  if (used2d) {
+    if (dirtyFullFrame) {
+      st.dirtyRect = null;
+      st.needsFullClear = true;
+    } else if (dirtyMinX < dirtyMaxX && dirtyMinY < dirtyMaxY) {
+      const rx = Math.max(0, Math.floor(dirtyMinX));
+      const ry = Math.max(0, Math.floor(dirtyMinY));
+      const rw = Math.min(overlay.width, Math.ceil(dirtyMaxX)) - rx;
+      const rh = Math.min(overlay.height, Math.ceil(dirtyMaxY)) - ry;
+      st.dirtyRect = rw > 0 && rh > 0 ? { x: rx, y: ry, w: rw, h: rh } : { x: 0, y: 0, w: 0, h: 0 };
+    } else {
+      st.dirtyRect = { x: 0, y: 0, w: 0, h: 0 };
+    }
+  } else if (overlay.width > 0) {
     st.shrink2dLayers();
   }
 

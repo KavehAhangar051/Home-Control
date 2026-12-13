@@ -23,8 +23,10 @@ function isDashboardMotionReduced(): boolean {
 }
 
 type DissolveEngine = typeof import("./engine");
+type DissolveKit = typeof import("./kit");
 
 let enginePromise: Promise<DissolveEngine> | null = null;
+let kitPromise: Promise<DissolveKit> | null = null;
 
 function loadDissolveEngine(): Promise<DissolveEngine> {
   if (!enginePromise) {
@@ -35,6 +37,50 @@ function loadDissolveEngine(): Promise<DissolveEngine> {
   }
 
   return enginePromise;
+}
+
+function loadDissolveKit(): Promise<DissolveKit> {
+  if (!kitPromise) {
+    kitPromise = import("./kit").catch((cause: unknown) => {
+      kitPromise = null;
+      throw cause;
+    });
+  }
+
+  return kitPromise;
+}
+
+/**
+ * Warms up the dissolve kit and grain engine modules ahead of user deletion so confirming
+ * delete incurs zero dynamic-import latency. Safe to call repeatedly.
+ */
+export function preloadDissolve(options?: { immediate?: boolean }): void {
+  if (
+    typeof window === "undefined" ||
+    isDashboardMotionReduced() ||
+    !useIoTStore.getState().animationsEnabled
+  ) {
+    return;
+  }
+
+  if (kitPromise && enginePromise) return;
+
+  const warm = () => {
+    void loadDissolveKit().catch(() => {});
+    void loadDissolveEngine().catch(() => {});
+  };
+
+  if (options?.immediate) {
+    warm();
+
+    return;
+  }
+
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(warm, { timeout: 1500 });
+  } else {
+    window.setTimeout(warm, 150);
+  }
 }
 
 /** Releases the shared rendering stage when its root provider leaves the application tree. */
@@ -118,7 +164,7 @@ async function dissolveElement(
 
   try {
     const [{ capture, reducedMotion }, { play }] = await Promise.all([
-      import("./kit"),
+      loadDissolveKit(),
       loadDissolveEngine(),
     ]);
 
@@ -126,7 +172,9 @@ async function dissolveElement(
       return null;
     }
 
-    const snap = await capture(node, getDisplayDpr());
+    // Match the render stage DPR cap (max 2x) to avoid 9x snapshot work on 3x screens
+    // while keeping identical visual sharpness on the 2x overlay canvas.
+    const snap = await capture(node, Math.min(2, getDisplayDpr()));
 
     if (!(snap.w > 0 && snap.h > 0)) return null;
 
