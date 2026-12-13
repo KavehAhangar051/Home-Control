@@ -706,7 +706,7 @@
 }
 
 @utility tactile-press {
-  @apply transition-transform duration-120 ease-out active:scale-[0.975] motion-reduce:transition-none;
+  @apply transition-transform duration-120 ease-[var(--ease-out)] motion-safe:active:scale-[0.975] motion-reduce:transition-none;
 }
 
 @utility bezel-shell {

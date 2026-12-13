@@ -1,3 +1,5 @@
+import { EASE_DRAWER } from "@/lib/ease";
+
 // Source: https://microinteractions.dev/resize-handle/
 // Sidebar widths in pixels; the starting width is --rsb-width in the CSS.
 // Below half the minimum, a drag collapses the sidebar.
@@ -14,7 +16,7 @@ const MOUSE_SLOP = 2;
 // On touch the press look waits this long, unless the drag starts sooner, so a scroll that starts on the divider doesn't flash it.
 const TOUCH_PRESS_DELAY = 100;
 
-// Snaps run on the drawer curve below; the grip's own transitions use --rsb-ease in the CSS.
+// Snaps run on the drawer curve below; the grip's own transitions use --ease-out in the CSS.
 const SNAP = 240;
 
 // The grip never touches the divider's ends.
@@ -25,7 +27,7 @@ let sidebarId = 0;
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const pixel = (value: number) => Math.round(value * devicePixelRatio) / devicePixelRatio;
 
-// cubic-bezier(0.32, 0.72, 0, 1): find the curve's t for x, then return its y.
+// Find the curve's t for x, then return its y.
 function drawer(x: number) {
   const curve = (t: number, a: number, b: number) =>
     3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
@@ -36,11 +38,11 @@ function drawer(x: number) {
   for (let i = 0; i < 24; i++) {
     const mid = (low + high) / 2;
 
-    if (curve(mid, 0.32, 0) < x) low = mid;
+    if (curve(mid, EASE_DRAWER[0], EASE_DRAWER[2]) < x) low = mid;
     else high = mid;
   }
 
-  return curve((low + high) / 2, 0.72, 1);
+  return curve((low + high) / 2, EASE_DRAWER[1], EASE_DRAWER[3]);
 }
 
 type Drag = {
@@ -469,5 +471,3 @@ class ResizableSidebar extends HTMLElement {
 
 if (!customElements.get("resizable-sidebar"))
   customElements.define("resizable-sidebar", ResizableSidebar);
-
-export {};
