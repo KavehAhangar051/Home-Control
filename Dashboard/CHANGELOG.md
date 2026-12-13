@@ -1,3 +1,8 @@
+## Dashboard 1.48.1 / Native 1.11.1 (79243) — Voice capture fixes
+
+- Apply the new voice defaults once to pre-v16 installs and keep pre-auth edits in a separate local scope.
+- Boost distant speech including pre-roll without hardware NS/AGC on raw input. Honor two-step wake commands and allow sticky restart only for opted-in listening.
+
 ## Dashboard 1.48.0 / Native 1.11.0 (79242) — Android voice control
 
 - Preserve per-account offline voice edits and deletions across restarts and Worker refreshes. Default to quiet sensitivity, wake phrase «هی خانه» and permission-gated listening.
