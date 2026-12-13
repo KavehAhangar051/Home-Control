@@ -335,10 +335,10 @@ export default React.memo(function CanvasGroupNode({
     () => ({
       ...getCanvasNodeDomStyle(rect),
       zIndex,
-      contain: "layout style",
+      contain: subMode === "graph" || isDragging ? "layout style" : "layout style paint",
       willChange: isDragging ? "transform" : undefined,
     }),
-    [isDragging, rect, zIndex],
+    [isDragging, rect, subMode, zIndex],
   );
 
   return (
