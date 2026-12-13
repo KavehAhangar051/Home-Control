@@ -101,6 +101,7 @@ export default function HwModulesWorkspace() {
       if (!result.ok) {
         setFormError(result.errorMessage);
         showToast(result.errorMessage, "error");
+
         return;
       }
 
@@ -142,6 +143,7 @@ export default function HwModulesWorkspace() {
   const handleRemoveModule = useCallback(
     (moduleId: number) => {
       const store = useIoTStore.getState();
+
       const plan = planRemoveHwModule({
         moduleId,
         hwModules: store.hwModules,
@@ -163,6 +165,7 @@ export default function HwModulesWorkspace() {
       syncLighting(plan.nextSegments);
 
       if (editingModuleId === moduleId) resetForm();
+
       if (expandedModuleId === moduleId) setExpandedModuleId(null);
 
       if (plan.removedModule) {
@@ -206,6 +209,7 @@ export default function HwModulesWorkspace() {
           if (seg.id !== segment.id) return seg;
 
           const current = Array.isArray(seg.extraGroups) ? seg.extraGroups : [];
+
           const nextExtra = checked
             ? current.includes(normalizedGroup)
               ? current
@@ -229,6 +233,7 @@ export default function HwModulesWorkspace() {
     for (const seg of segments) {
       if (seg.type !== "placeholder") {
         set.add(resolveSegmentGroup(seg.group));
+
         for (const eg of seg.extraGroups ?? []) {
           if (eg.trim()) set.add(eg.trim());
         }

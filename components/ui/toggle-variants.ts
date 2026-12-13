@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn, isFullWidthClassName } from "@/lib/utils";
 
 export type ToggleVariant = "default" | "outline";
 
@@ -27,7 +27,7 @@ export function toggleVariants({
   size = "default",
   className,
 }: ToggleVariantsProps = {}) {
-  const isFullWidth = typeof className === "string" && /\bw-full\b/.test(className);
+  const isFullWidth = isFullWidthClassName(className);
 
   return cn(
     "group/toggle inline-flex max-w-full items-center justify-center gap-1 rounded-lg text-sm font-medium whitespace-nowrap max-[374px]:min-w-0 max-[374px]:whitespace-normal transition-[color,background-color,border-color] outline-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 aria-pressed:bg-muted data-[state=on]:bg-muted dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",

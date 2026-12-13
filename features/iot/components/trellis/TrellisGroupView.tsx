@@ -62,6 +62,7 @@ export default function TrellisGroupView({
   );
 
   const rawGroupSegments = useIoTStore(groupSegmentsSelector);
+
   const groupSegments = React.useMemo(
     () =>
       rawGroupSegments.filter((seg) =>

@@ -251,6 +251,7 @@ export async function executeCloudflareInitSync(
           "دریافت تنظیمات ناموفق بود؛ تلاش مجدد…",
         );
       }
+
       await sleep(250);
     }
   }

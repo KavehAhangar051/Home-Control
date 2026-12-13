@@ -212,6 +212,7 @@ function MobileDockNav() {
     () => filterVisibleMacros(macros, { bridgeUser, segments, compositeDevices }),
     [bridgeUser, compositeDevices, macros, segments],
   );
+
   const activeSettingsTab = resolveSettingsTabId(rawSettingsTab, isAndroidNative);
   const [openPanel, setOpenPanel] = useState<MobileDockTabId | null>(null);
   const [recentMacroId, setRecentMacroId] = useState<string | null>(null);

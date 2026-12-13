@@ -57,9 +57,12 @@ export function ConditionActionsList({
   const hasSingleClick = actions.some((action) => action.reqHold === 0);
   const hasDoubleClick = actions.some((action) => action.reqHold === RULE_TRIGGER_DOUBLE_CLICK);
   const hasClickCoexistence = !isDigitalSensor && hasSingleClick && hasDoubleClick;
+
   const hasMixedConditionalTrigger = actions.some((candidate) => {
     const hasCond = candidate.conditions?.some((c) => c.enabled !== false) ?? false;
+
     if (!hasCond) return false;
+
     return actions.some(
       (other) =>
         other !== candidate &&
@@ -67,6 +70,7 @@ export function ConditionActionsList({
         !(other.conditions?.some((c) => c.enabled !== false) ?? false),
     );
   });
+
   const canAddMore = actions.length < MAX_RULE_ACTIONS_PER_SIDE;
 
   const addAction = (preferredHold?: number) => {
@@ -166,7 +170,9 @@ export function ConditionActionsList({
       </div>
 
       <div className="mb-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-        <span className="col-span-2 text-xs font-medium text-text-muted sm:col-span-1">افزودن سریع:</span>
+        <span className="col-span-2 text-xs font-medium text-text-muted sm:col-span-1">
+          افزودن سریع:
+        </span>
         {quickAddOptions.map((opt) => {
           const count = isHoldRepeatTrigger(opt.hold)
             ? actions.filter((a) => isHoldRepeatTrigger(a.reqHold)).length

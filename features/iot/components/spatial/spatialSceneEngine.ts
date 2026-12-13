@@ -5,7 +5,9 @@
  */
 
 export { SpatialSceneEngine } from "./spatialSceneEngine.engine";
+
 export { detectWebGLSupport } from "./spatialSceneEngine.helpers";
+
 export type {
   SpatialSceneEngineCallbacks,
   SpatialSceneEngineOptions,

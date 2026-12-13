@@ -19,6 +19,7 @@ export default function ProfileWidget({ isSidebarCollapsed = false }: ProfileWid
   const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(" ").trim();
   const label = fullName || getUserDisplayName(authUser) || "پروفایل من";
   const isActive = activeWorkspaceView === "profile";
+
   const subtitle = authUser
     ? `${getRoleDisplayLabel(authUser.role)} · @${authUser.username}`
     : fullName

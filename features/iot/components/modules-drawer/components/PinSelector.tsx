@@ -57,25 +57,33 @@ export default function PinSelector({
   const hwModules = useIoTStore((s) => s.hwModules);
   const [inspectedPin, setInspectedPin] = useState<number | null>(null);
   const trimmedPin = customPin.trim();
+
   const validation = useMemo(
     () => (trimmedPin ? validateEsp32Pin(trimmedPin, selectedType) : null),
     [trimmedPin, selectedType],
   );
+
   const isAnalogOutput = isAnalogOutputType(selectedType);
   const isAnalogInput = isAnalogInputType(selectedType);
   const isDigitalInput = selectedType === "input";
+
   const occupiedSegments = useMemo(() => {
     const pins = new Map<number, Segment>();
+
     for (const segment of segments) {
       if (segment.type === "placeholder" || segment.isVirtual || isModuleChannelSegment(segment))
         continue;
       const raw = segment.pin.trim();
+
       if (!raw) continue;
       const pin = Number(raw);
+
       if (Number.isInteger(pin)) pins.set(pin, segment);
     }
+
     return pins;
   }, [segments]);
+
   const occupiedByModules = useMemo(() => getOccupiedHwModuleLocalPins(hwModules), [hwModules]);
   const normalizedPin = trimmedPin ? Number(trimmedPin) : null;
   // Occupancy normalizes leading zeroes, but selection reflects the exact input text.
@@ -114,9 +122,11 @@ export default function PinSelector({
 
   const availableSuggestedPins = useMemo(() => {
     let free = 0;
+
     for (const pin of suggestedPins) {
       if (!occupiedSegments.has(pin) && !occupiedByModules.has(pin)) free++;
     }
+
     return free;
   }, [suggestedPins, occupiedSegments, occupiedByModules]);
 
@@ -129,6 +139,7 @@ export default function PinSelector({
         : "پایه‌های ایمن و پیشنهادی ESP32";
 
   const inspectedSegment = inspectedPin === null ? undefined : occupiedSegments.get(inspectedPin);
+
   const inspectedModulePin =
     inspectedPin === null ? undefined : occupiedByModules.get(inspectedPin);
 

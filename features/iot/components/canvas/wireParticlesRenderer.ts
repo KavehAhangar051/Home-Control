@@ -35,9 +35,13 @@ export function updateWireParticleTrackBounds(
   for (let index = 0; index < track.points.length; index += 2) {
     const x = track.points[index];
     const y = track.points[index + 1];
+
     if (x < minX) minX = x;
+
     if (y < minY) minY = y;
+
     if (x > maxX) maxX = x;
+
     if (y > maxY) maxY = y;
   }
 
@@ -59,8 +63,11 @@ export function getWireParticleCanvasMetricsFromBounds(
 
   for (const bounds of boundsList) {
     if (bounds.minX < minX) minX = bounds.minX;
+
     if (bounds.minY < minY) minY = bounds.minY;
+
     if (bounds.maxX > maxX) maxX = bounds.maxX;
+
     if (bounds.maxY > maxY) maxY = bounds.maxY;
   }
 
@@ -85,17 +92,24 @@ export function getWireParticleCanvasMetrics(
   let minY = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
   let maxY = Number.NEGATIVE_INFINITY;
+
   for (const track of tracks) {
     const points = track.points;
+
     for (let index = 0; index < points.length; index += 2) {
       const x = points[index];
       const y = points[index + 1];
+
       if (x < minX) minX = x;
+
       if (y < minY) minY = y;
+
       if (x > maxX) maxX = x;
+
       if (y > maxY) maxY = y;
     }
   }
+
   if (![minX, minY, maxX, maxY].every(Number.isFinite)) return null;
   const padding = WIRE_PARTICLE_OUTER_RADIUS + 2;
   const left = Math.floor(minX - padding);
@@ -103,6 +117,7 @@ export function getWireParticleCanvasMetrics(
   const width = Math.max(1, Math.ceil(maxX - minX + padding * 2));
   const height = Math.max(1, Math.ceil(maxY - minY + padding * 2));
   const dpr = Math.min(WIRE_PARTICLE_MAX_DPR, Math.max(1, devicePixelRatio || 1));
+
   return { left, top, width, height, dpr };
 }
 
@@ -131,6 +146,7 @@ function getSamplePositionBuffer(tracks: readonly WireParticleTrack[]): Float64A
 
   const next = new Float64Array(requiredLength);
   sampledPositions.set(tracks, next);
+
   return next;
 }
 

@@ -113,6 +113,7 @@ function useCanvasTransientNodeRect(
     (listener: () => void) => store.subscribeNode(nodeId, listener),
     [nodeId, store],
   );
+
   const getSnapshot = React.useCallback(() => store.getNodeVersion(nodeId), [nodeId, store]);
 
   React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
@@ -135,10 +136,12 @@ const CanvasWireItem = React.memo(function CanvasWireItem({
     transientNodeGeometry,
     connection.sourceId,
   );
+
   const transientTargetRect = useCanvasTransientNodeRect(
     transientNodeGeometry,
     connection.targetId,
   );
+
   const isActive = useIoTStore((state) =>
     connection.pin ? Boolean(state.pinsState[connection.pin]) : false,
   );
@@ -279,6 +282,7 @@ const CanvasActiveWireParticles = React.memo(function CanvasActiveWireParticles(
     transientNodeGeometry.getVersion,
     transientNodeGeometry.getServerVersion,
   );
+
   const transientRects = transientNodeGeometry.getRects();
 
   const selectActiveGeometries = React.useMemo(

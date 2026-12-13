@@ -403,8 +403,10 @@ export function getSafeVoiceGroupNames(
 
   for (const segment of allSegments) {
     const groupName = segment.group?.trim();
+
     if (!groupName) continue;
     const members = membersByGroup.get(groupName);
+
     if (members) members.push(segment);
     else membersByGroup.set(groupName, [segment]);
   }
@@ -413,10 +415,12 @@ export function getSafeVoiceGroupNames(
 
   for (const [groupName, members] of membersByGroup) {
     const seenPins = new Set<string>();
+
     const safe =
       members.length > 0 &&
       members.every((segment) => {
         const pin = segment.pin.trim();
+
         if (!pin || seenPins.has(pin)) return false;
         seenPins.add(pin);
 
@@ -1001,7 +1005,9 @@ function findBestMatchingOutputGroup(
     /^(?:گروه|دسته|بخش|همه|تمام|کل)\s+|\s+(?:گروه|دسته|بخش)$/u,
     "",
   );
+
   const normalizedRequest = normalizePhonetics(groupSubject);
+
   if (!normalizedRequest) return null;
 
   const normalizedRequestedWords = normalizedRequest.split(/\s+/u).filter(Boolean);
@@ -1013,27 +1019,35 @@ function findBestMatchingOutputGroup(
 
   for (const groupName of safeGroupNames) {
     const normalizedGroup = normalizePhonetics(normalizeSemanticVoicePhrase(groupName));
+
     if (!normalizedGroup) continue;
 
     // Group labels may include a redundant category word, while callers naturally
     // omit it. Compare words in either direction and score the more specific match.
     const normalizedGroupWords = normalizedGroup.split(/\s+/u).filter(Boolean);
     const normalizedGroupSet = new Set(normalizedGroupWords);
+
     const requestCoveredByGroup = normalizedRequestedWords.every((word) =>
       normalizedGroupSet.has(word),
     );
+
     const groupCoveredByRequest = normalizedGroupWords.every((word) =>
       normalizedRequestedSet.has(word),
     );
+
     const wordCoverageScore = requestCoveredByGroup
       ? normalizedRequestedWords.length / normalizedGroupWords.length
       : groupCoveredByRequest
         ? normalizedGroupWords.length / normalizedRequestedWords.length
         : 0;
+
     const minLength = Math.min(normalizedGroup.length, normalizedRequest.length);
+
     const baseThreshold =
       minLength <= 4 ? SHORT_NAME_SIMILARITY_THRESHOLD : VOICE_SIMILARITY_THRESHOLD;
+
     const threshold = conversationalMode ? Math.max(baseThreshold, 0.8) : baseThreshold;
+
     const score = Math.max(
       computeSimilarity(normalizedGroup, normalizedRequest, threshold),
       wordCoverageScore >= threshold ? wordCoverageScore : 0,
@@ -1051,6 +1065,7 @@ function findBestMatchingOutputGroup(
   if (!bestName) return null;
 
   const members = segments.filter((segment) => segment.group?.trim() === bestName);
+
   if (members.length === 0) return null;
 
   return {
@@ -1184,6 +1199,7 @@ function resolveVoiceCommandPlan(
   }
 
   const intent = extractSegmentIntent(cleanTranscript);
+
   if (intent.targetState !== null && intent.segmentName && context.safeGroupNames?.length) {
     const groupCandidate = findBestMatchingOutputGroup(
       segments,
@@ -1420,6 +1436,7 @@ export function executeVoiceCommandFromCandidates(
 
   let bestActionable: Extract<ResolvedVoicePlan, { kind: "custom" | "segment" | "group" }> | null =
     null;
+
   let primaryPlan: ResolvedVoicePlan | null = null;
 
   for (let i = 0; i < uniqueCandidates.length; i++) {

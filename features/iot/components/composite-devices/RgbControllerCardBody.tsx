@@ -65,10 +65,13 @@ function RgbControllerCardBody({ device, segmentsById }: RgbControllerCardBodyPr
   );
 
   const redDuty = redSeg?.pin ? (pinsAnalogValue[redSeg.pin] ?? redSeg.analogValue ?? 0) : 0;
+
   const greenDuty = greenSeg?.pin
     ? (pinsAnalogValue[greenSeg.pin] ?? greenSeg.analogValue ?? 0)
     : 0;
+
   const blueDuty = blueSeg?.pin ? (pinsAnalogValue[blueSeg.pin] ?? blueSeg.analogValue ?? 0) : 0;
+
   const whiteDuty = whiteSeg?.pin
     ? (pinsAnalogValue[whiteSeg.pin] ?? whiteSeg.analogValue ?? 0)
     : 0;

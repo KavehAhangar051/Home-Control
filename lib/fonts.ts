@@ -165,6 +165,7 @@ function getDashboardFontCache(): Promise<Cache | null> {
 
 function getDashboardFontContentType(path: string): string {
   if (path.endsWith(".woff2")) return "font/woff2";
+
   if (path.endsWith(".woff")) return "font/woff";
 
   return "font/octet-stream";
@@ -204,6 +205,7 @@ async function registerDashboardFontFaces(option: DashboardFontOption): Promise<
     (option.localFiles ?? []).map(async (file) => {
       const url = resolveDashboardFontAssetUrl(file.path);
       const bytes = await readDashboardFontBytes(url, getDashboardFontContentType(file.path));
+
       const face = new FontFace(file.family ?? defaultFamily, bytes, {
         weight: String(file.weight),
         style: "normal",

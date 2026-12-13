@@ -36,6 +36,7 @@ export function isNotificationVisible({
   hasAction,
 }: NotificationDecisionInput): boolean {
   if (mode === "none") return false;
+
   if (mode === "all") return true;
 
   return hasAction || IMPORTANT_TONES.has(tone);

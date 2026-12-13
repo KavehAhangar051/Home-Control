@@ -124,4 +124,3 @@ export const DEFAULT_FLASHER_CONFIG: FlasherConfig = {
   durationSec: 0,
   stopBehavior: "restore",
 };
-

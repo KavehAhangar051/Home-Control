@@ -5,7 +5,8 @@ import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { type CompositeDevice, resolveSegmentGroup, type Segment } from "@/features/iot";
+import { resolveSegmentGroup } from "@/features/iot";
+import type { CompositeDevice, Segment } from "@/features/iot";
 import type { DeviceAccessMode } from "../types";
 import type { UserDraftState } from "./UsersManagementPermissionsForm";
 import { toggleStringItem } from "./usersManagement.helpers";
@@ -39,6 +40,7 @@ export function UsersManagementDeviceAccess({
           className="min-h-11"
           onChange={(e) => {
             const rawMode = e.target.value;
+
             const mode: DeviceAccessMode =
               rawMode === "allowlist" || rawMode === "denylist" ? rawMode : "all";
 

@@ -3,8 +3,15 @@
  * @description Intent-triggered preloader for the non-home WorkspaceSection chunk.
  */
 
-export function createRetryablePreloader<T>(load: () => Promise<T>): () => Promise<T> {
-  let cachedPromise: Promise<T> | null = null;
+import { scheduleIdleWork } from "@/lib/capabilityProbe";
+
+/** The namespace shape every dynamic `import()` resolves to. */
+export type ModuleNamespace = object;
+
+export function createRetryablePreloader(
+  load: () => Promise<ModuleNamespace>,
+): () => Promise<ModuleNamespace> {
+  let cachedPromise: Promise<ModuleNamespace> | null = null;
 
   return () => {
     if (cachedPromise) return cachedPromise;
@@ -25,24 +32,31 @@ export function createRetryablePreloader<T>(load: () => Promise<T>): () => Promi
 }
 
 const preloadWorkspaceSectionOnce = createRetryablePreloader(() => import("./WorkspaceSection"));
+
 const preloadSegmentListOnce = createRetryablePreloader(
   () => import("@/features/iot/public/SegmentList"),
 );
+
 const preloadAddSegmentFormOnce = createRetryablePreloader(
   () => import("@/features/iot/public/AddSegmentForm"),
 );
+
 const preloadLightingWorkspaceOnce = createRetryablePreloader(
   () => import("@/features/lighting/public/LightingWorkspace"),
 );
+
 const preloadAutomationContextOnce = createRetryablePreloader(
   () => import("@/features/iot/public/AutomationContext"),
 );
+
 const preloadAutomationListOnce = createRetryablePreloader(
   () => import("@/features/iot/public/AutomationList"),
 );
+
 const preloadAutomationFormOnce = createRetryablePreloader(
   () => import("@/features/iot/public/AutomationForm"),
 );
+
 const preloadLayoutSectionOnce = createRetryablePreloader(
   () => import("@/features/settings/public/LayoutSection"),
 );
@@ -54,24 +68,34 @@ interface NetworkInformationLike {
   effectiveType?: string;
 }
 
+declare global {
+  interface Navigator {
+    /** Present in Chromium/Safari; absent in Firefox, hence the optional member. */
+    readonly connection?: NetworkInformationLike;
+  }
+}
+
 /**
  * Skips speculative background chunk prefetching when offline, on Save-Data,
  * or on very constrained 2G links so explicit user requests keep full priority.
  */
 export function canPrefetchOnCurrentNetwork(): boolean {
   if (typeof navigator === "undefined") return true;
+
   if (navigator.onLine === false) return false;
 
-  const connection = (navigator as Navigator & { connection?: NetworkInformationLike }).connection;
+  const connection = navigator.connection;
 
   if (!connection) return true;
+
   if (connection.saveData) return false;
+
   if (connection.effectiveType === "slow-2g" || connection.effectiveType === "2g") return false;
 
   return true;
 }
 
-function runQuietPreload(label: string, load: () => Promise<unknown>): void {
+function runQuietPreload(label: string, load: () => Promise<ModuleNamespace>): void {
   void load().catch((cause: unknown) => {
     console.warn(`[WorkspacePreload] Could not preload ${label}:`, cause);
   });
@@ -139,13 +163,7 @@ export function scheduleFrequentWorkspacePrefetch(settleDelayMs = 1600): () => v
       preloadFrequentWorkspaceSections();
     };
 
-    if (typeof window.requestIdleCallback === "function") {
-      const idleId = window.requestIdleCallback(run, { timeout: 2000 });
-      idleCancel = () => window.cancelIdleCallback(idleId);
-    } else {
-      const fallbackTimer = window.setTimeout(run, 120);
-      idleCancel = () => window.clearTimeout(fallbackTimer);
-    }
+    idleCancel = scheduleIdleWork(run, { idleTimeoutMs: 2000, fallbackDelayMs: 120 });
   }, settleDelayMs);
 
   return () => {

@@ -2,6 +2,7 @@
 
 import React from "react";
 import { DASHBOARD_EVENTS } from "@/lib/contracts/dashboardEvents";
+import { hasInstanceOf } from "@/lib/capabilityProbe";
 import type { BezierWireGeometry } from "./canvasGeometry";
 import { SHEET_INTERACTING_EVENT } from "./sheetViewportAnimator";
 import {
@@ -26,8 +27,36 @@ interface BatchedWireParticlesProps {
   geometries: readonly BezierWireGeometry[];
 }
 
+/**
+ * Reads the sheet-interaction flag a viewport gesture broadcasts.
+ *
+ * The event is app-owned but arrives through the DOM's untyped `CustomEvent.detail` channel, so
+ * the flag is decoded once here: anything other than a boolean detail is not this event.
+ */
+function readSheetInteractingFlag(event: Event): boolean | null {
+  if (!(event instanceof CustomEvent) || !("detail" in event)) return null;
+
+  return isBooleanDetail(event.detail) ? event.detail : null;
+}
+
+/** Whether a DOM event's untyped `detail` payload is the boolean flag this event carries. */
+function isBooleanDetail(detail: unknown): detail is boolean {
+  return typeof detail === "boolean";
+}
+
+/**
+ * The `ArrayBuffer` behind a geometry view the worker transferred back.
+ *
+ * `.buffer` is typed `ArrayBufferLike`, which also admits `SharedArrayBuffer`; a transferred
+ * geometry buffer is a plain `ArrayBuffer`, and anything else is simply not reusable scratch.
+ */
+function readTransferredBuffer(view: Float64Array): ArrayBuffer | null {
+  return hasInstanceOf(view.buffer, ArrayBuffer) ? view.buffer : null;
+}
+
 function isDashboardHidden(): boolean {
   const state = document.documentElement.dataset.pageHidden;
+
   return state === undefined ? document.hidden : state === "true";
 }
 
@@ -41,7 +70,9 @@ function readAccentColor(canvas: HTMLCanvasElement): string {
 
 function buildTracks(geometries: readonly BezierWireGeometry[]): WireParticleTrack[] {
   const tracks: WireParticleTrack[] = [];
+
   for (const geometry of geometries) tracks.push(buildWireParticleTrack(geometry));
+
   return tracks;
 }
 
@@ -54,6 +85,7 @@ function resolveCanvasWasmUrl(): string {
   const scriptPath = script?.getAttribute("src");
   const marker = scriptPath?.indexOf("/_next/") ?? -1;
   const basePath = marker > 0 ? (scriptPath?.slice(0, marker) ?? "") : "";
+
   return new URL(`${basePath}/wasm/canvas_engine.wasm`, window.location.origin).href;
 }
 
@@ -62,6 +94,7 @@ function createCanvasElement(): HTMLCanvasElement {
   canvas.className = "pointer-events-none absolute top-0 left-0 overflow-visible";
   canvas.style.contain = "strict";
   canvas.style.transformOrigin = "top left";
+
   return canvas;
 }
 
@@ -74,7 +107,9 @@ function applyCanvasCssGeometry(
   const height = `${metrics.height}px`;
 
   if (canvas.style.transform !== transform) canvas.style.transform = transform;
+
   if (canvas.style.width !== width) canvas.style.width = width;
+
   if (canvas.style.height !== height) canvas.style.height = height;
 }
 
@@ -84,7 +119,9 @@ function configureMainThreadCanvas(
 ): void {
   const width = Math.max(1, Math.ceil(metrics.width * metrics.dpr));
   const height = Math.max(1, Math.ceil(metrics.height * metrics.dpr));
+
   if (canvas.width !== width) canvas.width = width;
+
   if (canvas.height !== height) canvas.height = height;
   applyCanvasCssGeometry(canvas, metrics);
 }
@@ -116,6 +153,7 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
 
     if (offscreenOwnedRef.current && workerRef.current && workerReadyRef.current) {
       sendWorkerUpdateRef.current();
+
       return;
     }
 
@@ -124,6 +162,7 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
       tracksRef.current = nextTracks;
       const nextMetrics = getWireParticleCanvasMetrics(nextTracks, getDevicePixelRatio());
       metricsRef.current = nextMetrics;
+
       if (nextMetrics) configureMainThreadCanvas(canvas, nextMetrics);
     }
   }, [geometries]);
@@ -133,6 +172,7 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
   React.useEffect(() => {
     if (!hasTracks) return;
     const host = hostRef.current;
+
     if (!host) return;
 
     let disposed = false;
@@ -147,9 +187,12 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
 
     const startMainThreadLoop = (targetCanvas: HTMLCanvasElement) => {
       const context = targetCanvas.getContext("2d", { alpha: true });
+
       if (!context) return () => {};
+
       prepareMainThreadTracks();
       const initialMetrics = metricsRef.current;
+
       if (initialMetrics) configureMainThreadCanvas(targetCanvas, initialMetrics);
       accentColorRef.current = readAccentColor(targetCanvas);
 
@@ -164,10 +207,12 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
         if (!running || disposed) return;
         const metrics = metricsRef.current;
         const currentTracks = tracksRef.current;
+
         if (!metrics || currentTracks.length === 0) return;
         context.setTransform(metrics.dpr, 0, 0, metrics.dpr, 0, 0);
         context.clearRect(0, 0, metrics.width, metrics.height);
         const baseProgress = (timestamp - timeOrigin) / WIRE_PARTICLE_DURATION_MS;
+
         for (const phase of WIRE_PARTICLE_PHASE_OFFSETS) {
           drawWireParticlePhase(
             context,
@@ -177,19 +222,24 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
             accentColorRef.current,
           );
         }
+
         context.globalAlpha = 1;
         frameId = requestAnimationFrame(render);
       };
 
       const syncRunning = () => {
         const nextRunning = pageVisible && !sheetInteracting;
+
         if (nextRunning === running) return;
         running = nextRunning;
+
         if (!running) {
           pausedAt = performance.now();
           cancelAnimationFrame(frameId);
+
           return;
         }
+
         timeOrigin += performance.now() - pausedAt;
         accentColorRef.current = readAccentColor(targetCanvas);
         frameId = requestAnimationFrame(render);
@@ -199,6 +249,7 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
         pageVisible = !isDashboardHidden();
         syncRunning();
       };
+
       const handleDashboardVisibility = (event: Event) => {
         if (event instanceof CustomEvent && (event.detail === true || event.detail === false)) {
           pageVisible = event.detail;
@@ -207,20 +258,20 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
           handleVisibility();
         }
       };
+
       const handleSheetInteracting = (event: Event) => {
-        if (
-          event instanceof CustomEvent &&
-          typeof event.detail === "boolean" &&
-          event.target instanceof Node &&
-          event.target.contains(host)
-        ) {
-          sheetInteracting = event.detail;
+        const interacting = readSheetInteractingFlag(event);
+
+        if (interacting !== null && event.target instanceof Node && event.target.contains(host)) {
+          sheetInteracting = interacting;
           syncRunning();
         }
       };
+
       document.addEventListener("visibilitychange", handleVisibility);
       document.addEventListener(DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE, handleDashboardVisibility);
       document.addEventListener(SHEET_INTERACTING_EVENT, handleSheetInteracting);
+
       if (running) frameId = requestAnimationFrame(render);
 
       return () => {
@@ -253,9 +304,11 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
       try {
         const offscreen = initialCanvas.transferControlToOffscreen();
         offscreenOwnedRef.current = true;
+
         const worker = new Worker(new URL("./wireParticles.worker.ts", import.meta.url), {
           type: "module",
         });
+
         activeWorker = worker;
         workerRef.current = worker;
 
@@ -268,6 +321,7 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
           workerUpdateInFlightRef.current = false;
           geometryTransferBufferRef.current = null;
           sendWorkerUpdateRef.current = () => {};
+
           offscreenOwnedRef.current = false;
           worker.terminate();
           const replacementCanvas = createCanvasElement();
@@ -287,6 +341,7 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
           }
 
           const latestGeometries = geometriesRef.current;
+
           if (latestGeometries.length === 0) return;
 
           const requiredBytes = latestGeometries.length * 8 * Float64Array.BYTES_PER_ELEMENT;
@@ -315,7 +370,7 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
             worker.postMessage(message, [packed.buffer]);
           } catch {
             workerUpdateInFlightRef.current = false;
-            geometryTransferBufferRef.current = packed.buffer as ArrayBuffer;
+            geometryTransferBufferRef.current = buffer;
             switchToFallback();
           }
         };
@@ -325,10 +380,11 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
         worker.onmessage = (event: MessageEvent<WireParticlesWorkerResponse>) => {
           if (event.data.kind === "error") {
             switchToFallback();
+
             return;
           }
 
-          geometryTransferBufferRef.current = event.data.recycledGeometries.buffer as ArrayBuffer;
+          geometryTransferBufferRef.current = readTransferredBuffer(event.data.recycledGeometries);
           metricsRef.current = event.data.metrics;
           applyCanvasCssGeometry(initialCanvas, event.data.metrics);
           workerUpdateInFlightRef.current = false;
@@ -339,6 +395,7 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
             sendWorkerUpdateRef.current();
           }
         };
+
         worker.onerror = switchToFallback;
         worker.onmessageerror = switchToFallback;
 
@@ -360,17 +417,21 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
           running: workerPageVisible && !workerSheetInteracting,
           geometries: packed,
         };
+
         worker.postMessage(message, [offscreen, packed.buffer]);
 
         const sendVisibility = () => {
           if (disposed || workerRef.current !== worker) return;
           const nextRunning = workerPageVisible && !workerSheetInteracting;
+
           if (nextRunning) accentColorRef.current = readAccentColor(initialCanvas);
+
           const visibilityMessage: WireParticlesWorkerRequest = {
             kind: "visibility",
             running: nextRunning,
             accentColor: nextRunning ? accentColorRef.current : undefined,
           };
+
           try {
             worker.postMessage(visibilityMessage);
           } catch {
@@ -382,6 +443,7 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
           workerPageVisible = !isDashboardHidden();
           sendVisibility();
         };
+
         const handleDashboardVisibility = (event: Event) => {
           if (event instanceof CustomEvent && (event.detail === true || event.detail === false)) {
             workerPageVisible = event.detail;
@@ -390,17 +452,16 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
             handleVisibility();
           }
         };
+
         const handleSheetInteracting = (event: Event) => {
-          if (
-            event instanceof CustomEvent &&
-            typeof event.detail === "boolean" &&
-            event.target instanceof Node &&
-            event.target.contains(host)
-          ) {
-            workerSheetInteracting = event.detail;
+          const interacting = readSheetInteractingFlag(event);
+
+          if (interacting !== null && event.target instanceof Node && event.target.contains(host)) {
+            workerSheetInteracting = interacting;
             sendVisibility();
           }
         };
+
         document.addEventListener("visibilitychange", handleVisibility);
         document.addEventListener(
           DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE,
@@ -415,23 +476,28 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
           );
           document.removeEventListener(SHEET_INTERACTING_EVENT, handleSheetInteracting);
         };
+
         return true;
       } catch {
         if (activeWorker) {
           activeWorker.terminate();
           activeWorker = null;
         }
+
         workerRef.current = null;
+
         return false;
       }
     };
 
     if (!startOffscreenWorker()) {
       const fallbackCanvas = offscreenOwnedRef.current ? createCanvasElement() : initialCanvas;
+
       if (fallbackCanvas !== initialCanvas) {
         host.replaceChildren(fallbackCanvas);
         canvasRef.current = fallbackCanvas;
       }
+
       offscreenOwnedRef.current = false;
       fallbackCleanup = startMainThreadLoop(fallbackCanvas);
     }
@@ -440,20 +506,24 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
       disposed = true;
       fallbackCleanup?.();
       fallbackCleanup = null;
+
       if (activeWorker) {
         try {
           activeWorker.postMessage({ kind: "dispose" } satisfies WireParticlesWorkerRequest);
         } catch {
           // Ignore teardown postMessage failure.
         }
+
         activeWorker.terminate();
         activeWorker = null;
       }
+
       workerRef.current = null;
       workerReadyRef.current = false;
       workerUpdateInFlightRef.current = false;
       geometryTransferBufferRef.current = null;
       sendWorkerUpdateRef.current = () => {};
+
       offscreenOwnedRef.current = false;
       canvasRef.current = null;
       host.replaceChildren();
@@ -461,5 +531,6 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
   }, [hasTracks]);
 
   if (!hasTracks) return null;
+
   return <div ref={hostRef} aria-hidden="true" className="contents" />;
 });

@@ -25,7 +25,14 @@ import type { TrellisLayoutPreset } from "@/features/iot/components/trellis/trel
 import { cancelIdleStorageWrite, scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { type DashboardFontId, DEFAULT_DASHBOARD_FONT } from "@/lib/fonts";
-import { isJsonBoolean, isJsonObject, isJsonString } from "@/lib/json";
+import {
+  isJsonBoolean,
+  isJsonNumber,
+  isJsonObject,
+  isJsonString,
+  type JsonValue,
+} from "@/lib/json";
+import { type DecodedJson, isDecodedJson } from "../services/jsonBoundary";
 import { readKvSync, removeKv } from "@/lib/localDb/indexedKv";
 import {
   isNotificationDisplayMode,
@@ -45,6 +52,42 @@ import type {
 import { readSavedDisplayMode } from "./store/slices/createUiSlice";
 import type { WorkspaceDisplayMode } from "./store/types";
 
+/** Whether a value is a preferences snapshot object at all (not null, primitive or array). */
+function isPreferencesSnapshotObject(value: DecodedJson): boolean {
+  return isJsonObject(value) && !Array.isArray(value);
+}
+
+/**
+ * Admits the persisted preferences value handed to `migrate`.
+ *
+ * The stored value is app-owned, but it comes back through localStorage/IndexedDB, which a
+ * corrupted or older document can leave as `null`, a primitive or an array. Only an object is a
+ * snapshot; anything else migrates from an empty one, so every default below applies.
+ */
+function readPersistedPreferences(value: DecodedJson): PersistedPreferencesSnapshot {
+  // SAFETY: `isJsonObject` has established that the value is a plain object with JSON values;
+  // `PersistedPreferencesSnapshot` is the same object read as the store's own optional fields,
+  // and every field is re-read on its own below, so an absent or mistyped field cannot leak.
+  return isPreferencesSnapshotObject(value) ? (value as PersistedPreferencesSnapshot) : {};
+}
+
+/**
+ * The persisted preferences snapshot as `migrate` receives it.
+ *
+ * Everything is optional — older versions stored fewer fields — and the fields whose
+ * representation changed are declared as JSON so they are decoded rather than trusted.
+ */
+interface PersistedPreferencesSnapshot
+  extends Omit<
+    Partial<PreferencesStoreState>,
+    "animationsFps" | "notificationLevel" | "themeTransitionVariant" | "userProfile"
+  > {
+  animationsFps?: JsonValue;
+  notificationLevel?: JsonValue;
+  themeTransitionVariant?: JsonValue;
+  userProfile?: JsonValue;
+}
+
 export type UserProfileGender = "" | "female" | "male" | "non-binary" | "prefer-not-to-say";
 
 export interface UserProfile {
@@ -55,6 +98,55 @@ export interface UserProfile {
   age: number | null;
   gender: UserProfileGender;
   avatarDataUrl: string | null;
+}
+
+const USER_PROFILE_GENDERS = [
+  "female",
+  "male",
+  "non-binary",
+  "prefer-not-to-say",
+] as const satisfies readonly UserProfileGender[];
+
+/** Reads an optional stored age: a missing or non-numeric value means "not given". */
+function readStoredAge(value: JsonValue | undefined): number | null {
+  return isJsonNumber(value) && Number.isFinite(value) ? value : null;
+}
+
+/** Reads an optional stored avatar: only a non-empty data string is a usable avatar. */
+function readStoredAvatar(value: JsonValue | undefined): string | null {
+  return isJsonString(value) && value.length > 0 ? value : null;
+}
+
+/** Narrows a stored string to one of the genders this profile model understands. */
+function isUserProfileGender(value: string): value is UserProfileGender {
+  return USER_PROFILE_GENDERS.some((member) => member === value);
+}
+
+/** Reads one gender member from storage, falling back to "not stated". */
+function readStoredGender(value: JsonValue | undefined): UserProfileGender {
+  if (!isJsonString(value)) return "";
+
+  return isUserProfileGender(value) ? value : "";
+}
+
+/**
+ * Rebuilds the stored user profile from the persisted preferences snapshot.
+ *
+ * Zustand hands the migration an unvalidated JSON snapshot written by an older version of this
+ * store, so every field is read on its own and falls back to the live default. A snapshot that
+ * is not an object at all keeps the whole default profile.
+ */
+function readStoredUserProfile(raw: JsonValue | undefined): UserProfile {
+  if (!isJsonObject(raw)) return DEFAULT_USER_PROFILE;
+
+  return {
+    profileId: isJsonString(raw.profileId) ? raw.profileId : DEFAULT_USER_PROFILE.profileId,
+    firstName: isJsonString(raw.firstName) ? raw.firstName : DEFAULT_USER_PROFILE.firstName,
+    lastName: isJsonString(raw.lastName) ? raw.lastName : DEFAULT_USER_PROFILE.lastName,
+    age: readStoredAge(raw.age),
+    gender: readStoredGender(raw.gender),
+    avatarDataUrl: readStoredAvatar(raw.avatarDataUrl),
+  };
 }
 
 const DEFAULT_USER_PROFILE: UserProfile = {
@@ -81,6 +173,7 @@ export interface SegmentPersonalization {
 }
 
 export type GroupBackgroundPattern = "dots" | "grid" | "diagonal" | "stripes" | "crosshatch";
+
 export type AnimationToggleEffect = "grain" | "block-fill" | "standard";
 
 export interface GroupPersonalization {
@@ -246,6 +339,7 @@ const idlePreferenceStorage = {
  */
 function createLocalProfileId(): string {
   const randomId = globalThis.crypto?.randomUUID?.();
+
   return (
     "profile-" +
     (randomId ?? Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10))
@@ -277,10 +371,13 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             const resolved = resolvePersonaPlace(place);
             const recommended = getPersonaRecommendation(resolved);
 
-            set({
-              personaPlace: resolved,
-              ...(recommended ? { dashboardTheme: recommended } : {}),
-            });
+            if (!recommended) {
+              set({ personaPlace: resolved });
+
+              return;
+            }
+
+            set({ personaPlace: resolved, dashboardTheme: recommended });
           },
           resetDashboardTheme: () =>
             set({ dashboardTheme: DEFAULT_DASHBOARD_THEME, personaPlace: "" }),
@@ -393,9 +490,11 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             })),
           ensureUserProfileId: () => {
             const current = get().userProfile;
+
             if (current.profileId) return current.profileId;
             const profileId = createLocalProfileId();
             set({ userProfile: { ...current, profileId } });
+
             return profileId;
           },
           dailyIconAssignmentsByProfile: {},
@@ -407,7 +506,9 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               const profileAssignments = {
                 ...state.dailyIconAssignmentsByProfile[profileId],
               };
+
               const dayAssignments = { ...profileAssignments[day] };
+
               if (assignment) dayAssignments[kind] = assignment;
               else delete dayAssignments[kind];
 
@@ -473,15 +574,9 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           name: PREFERENCES_STORAGE_KEY,
           version: 14,
           migrate: (persistedState) => {
-            // SAFETY: Guard against null, primitive, or array snapshots from corrupted localStorage/KV payloads.
-            const persisted = (
-              isJsonObject(persistedState) ? persistedState : {}
-            ) as Partial<PreferencesStoreState> & {
-              animationsFps?: unknown;
-              notificationLevel?: unknown;
-              themeTransitionVariant?: string;
-              userProfile?: unknown;
-            };
+            const persisted = readPersistedPreferences(
+              isDecodedJson(persistedState) ? persistedState : {},
+            );
 
             const {
               animationsFps: _legacyAnimationsFps,
@@ -520,17 +615,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 ? persisted.workspaceDisplayMode
                 : readSavedDisplayMode();
 
-            // SAFETY: Zustand's persist merge overlays this migrated snapshot on the live defaults, preserving fields absent in older versions.
-            const rawProfile = persisted.userProfile;
-            const userProfile = isJsonObject(rawProfile)
-              ? {
-                  ...DEFAULT_USER_PROFILE,
-                  ...(rawProfile as Partial<UserProfile>),
-                  profileId: isJsonString((rawProfile as Partial<UserProfile>).profileId)
-                    ? ((rawProfile as Partial<UserProfile>).profileId ?? "")
-                    : "",
-                }
-              : DEFAULT_USER_PROFILE;
+            const userProfile = readStoredUserProfile(persisted.userProfile);
 
             const alwaysOnSensitivity =
               persisted.alwaysOnSensitivity === "quiet" ||

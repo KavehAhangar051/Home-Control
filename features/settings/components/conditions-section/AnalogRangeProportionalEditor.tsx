@@ -90,9 +90,11 @@ export function AnalogRangeProportionalEditor({
             const targetPin = String(item.targetPin ?? "").trim();
             const matchedTarget = analogOutputSegments.find((seg) => seg.pin.trim() === targetPin);
             const hasOrphanTarget = Boolean(targetPin) && !matchedTarget;
+
             const resolution = clampPwmResolution(
               pwmResolutions[targetPin] ?? matchedTarget?.pwmResolution,
             );
+
             const maxDuty = getAnalogMaxDuty(resolution);
             const isRaw = item.unit === "raw";
             const maxBound = isRaw ? maxDuty : 100;

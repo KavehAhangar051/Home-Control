@@ -15,13 +15,16 @@ import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 export default function BleConnectionControl() {
   const [isNative, setIsNative] = useState(false);
   const [busy, setBusy] = useState(false);
+
   const [connection, setConnection] = useState<BleConnectionSnapshot>(() =>
     getBleConnectionSnapshot(),
   );
+
   const showToast = useIoTStore((state) => state.showToast);
 
   useEffect(() => {
     setIsNative(isCapacitorNativePlatform());
+
     return subscribeBleConnection(setConnection);
   }, []);
 

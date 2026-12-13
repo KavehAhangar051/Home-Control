@@ -156,10 +156,13 @@ function compositeHexOver(color: string, backdrop: string): string {
 
   const foregroundHex = foreground.slice(1);
   const backgroundHex = background.slice(1);
+
   const foregroundAlpha =
     foregroundHex.length === 8 ? parseTwoHexDigits(foregroundHex, 6) / 255 : 1;
+
   const backgroundAlpha =
     backgroundHex.length === 8 ? parseTwoHexDigits(backgroundHex, 6) / 255 : 1;
+
   const outputAlpha = foregroundAlpha + backgroundAlpha * (1 - foregroundAlpha);
 
   if (outputAlpha <= 0) return "#000000";
@@ -199,21 +202,25 @@ function applyBackgroundIntensity(color: string, isDark: boolean, intensity: num
   if (value === 70) return color;
 
   const hex = normalized.slice(1);
+
   const source = linearRgbToOklch(
     parseTwoHexDigits(hex, 0),
     parseTwoHexDigits(hex, 2),
     parseTwoHexDigits(hex, 4),
   );
+
   const movingTowardBlack = isDark ? value > 70 : value < 70;
   const range = value > 70 ? 30 : 70;
   const shift = (Math.abs(value - 70) / range) * MAX_BACKGROUND_INTENSITY_SHIFT;
   const targetLightness = movingTowardBlack ? 0 : 1;
   const lightness = source.lightness + (targetLightness - source.lightness) * shift;
   const sourceMaximumChroma = getMaximumSrgbChroma(source.lightness, source.hue);
+
   const chromaShare =
     sourceMaximumChroma > 0.000001
       ? Math.min(1, Math.max(0, source.chroma / sourceMaximumChroma))
       : 0;
+
   const chroma = getMaximumSrgbChroma(lightness, source.hue) * chromaShare;
   const adjusted = oklchToLinearRgb(lightness, chroma, source.hue);
   const alpha = hex.length === 8 ? hex.slice(6, 8) : "";
@@ -309,12 +316,15 @@ function lightSurfaceAccent(hex: string): string {
     parseTwoHexDigits(hex, 3),
     parseTwoHexDigits(hex, 5),
   );
+
   const target = Math.min(lightness, 0.48);
+
   const adjusted = oklchToLinearRgb(
     target,
     Math.min(chroma, getMaximumSrgbChroma(target, hue)),
     hue,
   );
+
   return `#${linearChannelToHex(adjusted.red)}${linearChannelToHex(adjusted.green)}${linearChannelToHex(adjusted.blue)}`;
 }
 
@@ -369,6 +379,7 @@ export function computeThemeCssVariables({
   themeMode = DEFAULT_DASHBOARD_THEME,
 }: ThemeStylesParams) {
   const selectedFontFamily = getDashboardFontFamilyCss(selectedFont);
+
   const engineFontFamily =
     themeMode === "pixel" ? `"${PIXEL_FONT_FAMILY}", ${selectedFontFamily}` : selectedFontFamily;
 
@@ -384,13 +395,18 @@ export function computeThemeCssVariables({
   const backgroundOverride = isDark
     ? themeOverrides.darkBackground
     : themeOverrides.lightBackground;
+
   const backgroundIntensity = isDark ? darkBlackness : lightWhiteness;
+
   const shouldTintBackground =
     Boolean(backgroundOverride) || (themePreset !== "custom" && backgroundIntensity !== 70);
+
   const baseBackground = backgroundOverride ?? presetPalette.bg;
+
   const resolvedBackground = shouldTintBackground
     ? applyBackgroundIntensity(baseBackground, isDark, backgroundIntensity)
     : presetPalette.bg;
+
   const palette = shouldTintBackground
     ? createTintedSurfacePalette(resolvedBackground, isDark)
     : presetPalette;
@@ -409,16 +425,21 @@ export function computeThemeCssVariables({
     (baseAccent3.toUpperCase() === "#E5E7EB" || baseAccent3.toUpperCase() === "#EDEDED");
 
   let resolvedAccent3 = primaryAccent;
+
   if (!paletteIsDark && !themeOverrides.primaryAccent) {
     if (isDefaultAccent3) resolvedAccent3 = "#171717";
     else if (themePreset !== "custom") resolvedAccent3 = lightSurfaceAccent(baseAccent3);
   }
+
   const opaqueAccent3 = compositeHexOver(resolvedAccent3, opaquePaletteBackground);
+
   const resolvedAccent4Secondary =
     themePreset === "custom" && !themeOverrides.secondaryAccent
       ? accent4Secondary
       : secondaryAccent;
+
   const opaqueAccent4 = compositeHexOver(secondaryAccent, opaquePaletteBackground);
+
   const opaqueAccent4Secondary = compositeHexOver(
     resolvedAccent4Secondary,
     opaquePaletteBackground,
@@ -585,11 +606,13 @@ ${themeMode === "pixel" ? getPixelThemeRules(isDark) : ""}
  */
 function getPixelThemeRules(isDark: boolean): string {
   const ditherCell = isDark ? "255, 255, 255" : "0, 0, 0";
+
   const ditherSvg =
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E" +
     `%3Crect width='2' height='2' fill='rgba(${ditherCell}, 0.055)'/%3E` +
     `%3Crect x='2' y='2' width='2' height='2' fill='rgba(${ditherCell}, 0.055)'/%3E` +
     "%3C/svg%3E";
+
   const hardShadow = isDark ? "3px 3px 0 0 rgba(0, 0, 0, 0.55)" : "3px 3px 0 0 rgba(0, 0, 0, 0.3)";
 
   return `

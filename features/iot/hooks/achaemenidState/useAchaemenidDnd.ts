@@ -65,6 +65,34 @@ function resolveDragEndDecision(
   return { kind: "none" };
 }
 
+/** The dnd-kit sortable source this workspace resolves a segment id from. */
+interface SortableDragSource {
+  id: string | number;
+  data?: DraggableData;
+}
+
+/** The per-item data dnd-kit carries on a draggable. */
+interface DraggableData {
+  segmentId?: unknown;
+}
+
+/** Whether a value from dnd-kit's item data is a usable segment id. */
+function isSegmentId(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+/**
+ * Reads the segment id a dragged grid item carries.
+ *
+ * dnd-kit stores item data as an untyped record; the dashboard only ever writes `segmentId`
+ * there, so a string is the id and anything else falls through to the composite-id path.
+ */
+function readDraggedSegmentId(source: SortableDragSource): string | null {
+  const segmentId = source.data?.segmentId;
+
+  return isSegmentId(segmentId) ? segmentId : null;
+}
+
 export function useAchaemenidDnd({
   handleRemoveGroup,
   handleRemoveSegment,
@@ -77,12 +105,10 @@ export function useAchaemenidDnd({
   const setActiveSegmentId = useIoTStore((state) => state.setActiveSegmentId);
   const setActiveGroupId = useIoTStore((state) => state.setActiveGroupId);
 
-  const resolveSortableSegmentId = (source: { id: string | number; data?: unknown }): string => {
-    const data = source.data as { segmentId?: unknown } | undefined;
+  const resolveSortableSegmentId = (source: SortableDragSource): string => {
+    const segmentId = readDraggedSegmentId(source);
 
-    if (data && typeof data.segmentId === "string" && data.segmentId) {
-      return data.segmentId;
-    }
+    if (segmentId !== null) return segmentId;
 
     const rawId = String(source.id);
     const sepIdx = rawId.indexOf("::");

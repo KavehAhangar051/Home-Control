@@ -82,9 +82,11 @@ export function UsersManagementWorkspace() {
 
   useEffect(() => {
     const target = pendingMobileFocusRef.current;
+
     if (!target) return;
 
     if (target === "list" && mobileUsersView !== "list") return;
+
     if (
       target === "detail" &&
       (mobileUsersView !== "detail" ||

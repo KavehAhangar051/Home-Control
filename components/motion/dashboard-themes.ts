@@ -101,12 +101,15 @@ export const PERSONA_PLACE_OPTIONS: readonly PersonaPlaceOption[] = [
   },
 ] as const;
 
+/** Narrows a normalized id to a theme this build actually ships. */
+function isDashboardThemeId(value: string): value is DashboardThemeId {
+  return DASHBOARD_THEME_OPTIONS.some((theme) => theme.id === value);
+}
+
 export function resolveDashboardThemeId(value: string | null | undefined): DashboardThemeId {
   const normalized = (value ?? "").trim().toLowerCase();
 
-  return DASHBOARD_THEME_OPTIONS.some((theme) => theme.id === normalized)
-    ? (normalized as DashboardThemeId)
-    : DEFAULT_DASHBOARD_THEME;
+  return isDashboardThemeId(normalized) ? normalized : DEFAULT_DASHBOARD_THEME;
 }
 
 export function resolvePersonaPlace(value: string | null | undefined): string {

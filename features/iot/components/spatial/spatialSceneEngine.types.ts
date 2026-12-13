@@ -2,10 +2,7 @@
  * @file spatialSceneEngine.types.ts
  * @description Types and interfaces for SpatialSceneEngine.
  */
-import type {
-  SpatialCameraState,
-  SpatialNavMode,
-} from "./spatialTypes";
+import type { SpatialCameraState, SpatialNavMode } from "./spatialTypes";
 
 export interface WebGLCapabilityCheck {
   supported: boolean;

@@ -79,6 +79,5 @@ jobs:
             fi
           done
           exit "$FAILED"
-      - name: Report Oxlint diagnostics (non-blocking known baseline)
-        continue-on-error: true
+      - name: Enforce Oxlint (Anti-Slop) diagnostics
         run: bun run lint:ox

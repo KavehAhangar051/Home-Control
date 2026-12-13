@@ -9,7 +9,9 @@ export {
 } from "./components/conditions/ActionConditionsEditor";
 
 export { RuleEffectActionFields } from "./components/conditions/RuleEffectActionFields";
+
 export { default as DashboardStyles } from "./components/DashboardStyles";
+
 export {
   type ExecutionBoundaryKind,
   ExecutionBoundaryNotice,
@@ -27,6 +29,15 @@ export {
 export { REFRESH_CLOUDFLARE_CONFIG_EVENT } from "./hooks/achaemenidState/useCloudflareInit";
 
 export { readSavedDisplayMode } from "./hooks/store/slices/createUiSlice";
+
+export {
+  DAILY_ICON_DAYS,
+  type DailyIconAssignment,
+  type DailyIconDay,
+  type DailyIconDayAssignments,
+  type DailyIconKind,
+  type DailyIconProfileAssignments,
+} from "./hooks/store/dailyIcons";
 
 export type * from "./hooks/store/types";
 
@@ -73,7 +84,20 @@ export * from "./services/mqttService";
 export {
   applySharedPersonalizationSnapshot,
   buildSharedPersonalizationSnapshot,
+  readSharedPersonalizationSnapshot,
 } from "./services/sharedPersonalizations";
+
+export {
+  type DecodedJson,
+  isBoundedJsonString,
+  isDecodedJson,
+  isJsonBoolean,
+  isJsonFiniteNumber,
+  isJsonIntegerInRange,
+  isJsonLiteralMember,
+  isJsonRecord,
+  type JsonRecord,
+} from "./services/jsonBoundary";
 
 export * from "./utils/analogInput";
 

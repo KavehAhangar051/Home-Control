@@ -27,6 +27,7 @@ export default function FontSection() {
 
     if (font.id === DEFAULT_DASHBOARD_FONT) {
       setPendingFontId(null);
+
       return;
     }
 

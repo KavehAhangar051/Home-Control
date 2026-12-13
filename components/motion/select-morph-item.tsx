@@ -2,6 +2,8 @@
 
 import { m, type Variants } from "motion/react";
 import {
+  Children,
+  isValidElement,
   type ReactNode,
   useCallback,
   useContext,
@@ -18,14 +20,30 @@ const ITEM_VARIANTS: Variants = {
   show: { opacity: 1, y: 0 },
 };
 
+/** Whether a React child is a plain text node (string or number) whose text can be read. */
+function isTextNode(node: ReactNode): node is string | number {
+  return typeof node === "string" || typeof node === "number";
+}
+
+/**
+ * Reads the visible text of a React child tree.
+ *
+ * React's own helpers decide which children are traversable, so no member of the child is
+ * probed by hand: valid elements expose their `children` and are walked, everything else is
+ * either text or inert.
+ */
 function getText(node: ReactNode): string {
-  if (node === null || node === undefined || typeof node === "boolean") return "";
-  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (isTextNode(node)) return String(node);
+
   if (Array.isArray(node)) return node.map(getText).join("");
-  if (typeof node === "object" && "props" in node) {
-    return getText((node as { props?: { children?: ReactNode } }).props?.children);
-  }
-  return "";
+
+  let text = "";
+
+  Children.forEach(node, (child) => {
+    if (isValidElement<{ children?: ReactNode }>(child)) text += getText(child.props.children);
+  });
+
+  return text;
 }
 
 export interface MorphSelectItemProps {
@@ -46,14 +64,17 @@ export function MorphSelectItem({
   const context = useMorphContext("MorphSelectItem");
   const activeOptionStore = useContext(ActiveOptionContext);
   const registrarOnly = useContext(RegistrarContext);
+
   const subscribe = useCallback(
     (listener: () => void) => activeOptionStore.subscribe(value, listener),
     [activeOptionStore, value],
   );
+
   const getSnapshot = useCallback(
     () => activeOptionStore.getSnapshot(value),
     [activeOptionStore, value],
   );
+
   const activeSnapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const selected = context.value === value;
   const active = activeSnapshot !== "inactive";
@@ -62,6 +83,7 @@ export function MorphSelectItem({
   useLayoutEffect(() => {
     if (!registrarOnly) return;
     context.register(value, label, disabled);
+
     return () => context.unregister(value);
   }, [context.register, context.unregister, registrarOnly, value, label, disabled]);
 

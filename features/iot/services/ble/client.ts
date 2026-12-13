@@ -1,3 +1,10 @@
+import {
+  type DecodedJson,
+  isJsonFiniteNumber,
+  isJsonRecord,
+  type JsonRecord,
+} from "../jsonBoundary";
+import type { HardwareCommandPayload } from "../deviceGatewayAdapter";
 import { getIoTStoreSnapshot } from "../storeBridge";
 import { isAndroidNativePlatform } from "@/lib/capacitor/runtime";
 
@@ -22,6 +29,7 @@ const decoder = new TextDecoder();
 
 function publishConnection(next: BleConnectionSnapshot): void {
   connection = next;
+
   for (const listener of listeners) listener(connection);
 }
 
@@ -36,102 +44,206 @@ export function isBleConnected(): boolean {
 export function subscribeBleConnection(listener: BleConnectionListener): () => void {
   listeners.add(listener);
   listener(connection);
+
   return () => listeners.delete(listener);
 }
 
 function normalizeManagedPin(rawPin: string): string | null {
   if (!/^(0|[1-9]\d{0,2})$/.test(rawPin)) return null;
   const pin = Number(rawPin);
+
   return Number.isInteger(pin) && pin >= 0 && pin <= 127 ? String(pin) : null;
 }
 
-function applyStateNotification(data: Record<string, unknown>): void {
-  const store = getIoTStoreSnapshot();
+/** Decodes one GATT notification body into the JSON boundary; non-JSON throws and is dropped. */
+function decodeBleNotification(value: DataView): DecodedJson {
+  const parsed: DecodedJson = JSON.parse(decoder.decode(value));
 
-  if (data.type === "ble_ack") {
-    if (data.accepted === false) store.showToast("ESP32 فرمان بلوتوث را نپذیرفت.", "error");
-    return;
-  }
+  return parsed;
+}
 
-  if (
-    (data.type === undefined || data.type === "pin_update") &&
-    (data.state !== undefined || data.value !== undefined)
-  ) {
-    const pin = normalizeManagedPin(String(data.pin ?? ""));
-    if (pin === null) return;
-    const numericValue =
-      typeof data.value === "number" && Number.isFinite(data.value)
-        ? Math.min(4095, Math.max(0, Math.round(data.value)))
-        : undefined;
-    const state =
-      data.state !== undefined
-        ? data.state === 1 || data.state === true
-        : numericValue !== undefined && numericValue > 0;
-    store.setPinsState({ [pin]: state });
-    if (numericValue !== undefined) {
-      store.setPinsAnalogValue({ [pin]: numericValue });
-      if (numericValue > 0) store.setPinsLastNonZeroValue({ [pin]: numericValue });
-    }
-    if (typeof data.resolution === "number" && data.resolution >= 8 && data.resolution <= 12) {
-      store.setPinsPwmResolution({ [pin]: Math.round(data.resolution) });
-    }
-    return;
-  }
+/** ACK for a command the dashboard sent; `accepted === false` means the ESP32 refused it. */
+interface BleAckNotification {
+  kind: "ack";
+  accepted: boolean;
+}
 
-  if (
-    data.type !== "state_sync" ||
-    !data.states ||
-    typeof data.states !== "object" ||
-    Array.isArray(data.states)
-  ) return;
+/** Single-pin state change pushed by the ESP32. */
+interface BlePinUpdateNotification {
+  kind: "pin_update";
+  pin: string;
+  state: boolean | null;
+  value: number | null;
+  resolution: number | null;
+}
+
+/** Full state snapshot pushed after reconnect. */
+interface BleStateSyncNotification {
+  kind: "state_sync";
+  states: Record<string, boolean>;
+  values: Record<string, number>;
+  timers: Record<string, number>;
+}
+
+type BleStateNotification =
+  | BleAckNotification
+  | BlePinUpdateNotification
+  | BleStateSyncNotification;
+
+const ANALOG_MAX = 4095;
+
+function readPinValue(value: DecodedJson): number | null {
+  if (!isJsonFiniteNumber(value)) return null;
+
+  return Math.min(ANALOG_MAX, Math.max(0, Math.round(value)));
+}
+
+function readBooleanFlag(value: DecodedJson): boolean | null {
+  if (value === true || value === 1) return true;
+
+  if (value === false || value === 0) return false;
+
+  return null;
+}
+
+function readPinStates(value: DecodedJson): Record<string, boolean> | null {
+  if (!isJsonRecord(value)) return null;
 
   const states: Record<string, boolean> = {};
-  for (const [rawPin, value] of Object.entries(data.states)) {
+
+  for (const [rawPin, rawState] of Object.entries(value)) {
     const pin = normalizeManagedPin(rawPin);
-    if (pin !== null && (typeof value === "boolean" || value === 0 || value === 1)) {
-      states[pin] = value === true || value === 1;
-    }
-  }
-  if (Object.keys(states).length > 0) store.setPinsState(states);
+    const state = readBooleanFlag(rawState);
 
-  if (data.values && typeof data.values === "object" && !Array.isArray(data.values)) {
-    const values: Record<string, number> = {};
-    for (const [rawPin, value] of Object.entries(data.values)) {
-      const pin = normalizeManagedPin(rawPin);
-      const numeric = Number(value);
-      if (pin !== null && Number.isFinite(numeric)) {
-        values[pin] = Math.min(4095, Math.max(0, Math.round(numeric)));
-      }
-    }
-    if (Object.keys(values).length > 0) {
-      store.setPinsAnalogValue(values);
-      store.setPinsLastNonZeroValue((previous) => {
-        const next = { ...previous };
-        for (const [pin, value] of Object.entries(values)) {
-          if (value > 0) next[pin] = value;
-        }
-        return next;
-      });
-    }
+    if (pin !== null && state !== null) states[pin] = state;
   }
 
-  if (data.timers && typeof data.timers === "object" && !Array.isArray(data.timers)) {
-    const timers: Record<string, number> = {};
-    for (const [rawPin, value] of Object.entries(data.timers)) {
-      const pin = normalizeManagedPin(rawPin);
-      const numeric = Number(value);
-      if (pin !== null && Number.isFinite(numeric) && numeric >= 0) {
-        timers[pin] = Math.ceil(numeric);
-      }
-    }
-    store.setAutoOffRemaining(timers);
-  }
+  return Object.keys(states).length > 0 ? states : null;
 }
+
+function readPinValues(
+  value: DecodedJson,
+  field: "analog" | "timers",
+): Record<string, number> | null {
+  if (!isJsonRecord(value)) return null;
+
+  const values: Record<string, number> = {};
+
+  for (const [rawPin, rawValue] of Object.entries(value)) {
+    const pin = normalizeManagedPin(rawPin);
+    const numeric = readPinValue(rawValue);
+
+    if (pin === null || numeric === null) continue;
+
+    values[pin] = field === "timers" ? Math.ceil(numeric) : numeric;
+  }
+
+  return Object.keys(values).length > 0 ? values : null;
+}
+
+function readPinUpdateNotification(data: JsonRecord): BlePinUpdateNotification | null {
+  const pin = normalizeManagedPin(String(data.pin ?? ""));
+
+  if (pin === null) return null;
+
+  const value = readPinValue(data.value ?? null);
+  const rawResolution = data.resolution ?? null;
+
+  const resolution =
+    isJsonFiniteNumber(rawResolution) && rawResolution >= 8 && rawResolution <= 12
+      ? Math.round(rawResolution)
+      : null;
+
+  let state: boolean | null = null;
+
+  if (data.state !== undefined) {
+    state =
+      data.state === 1 || data.state === true ? true : data.state === 0 || data.state === false;
+  } else if (value !== null) {
+    state = value > 0;
+  }
+
+  return { kind: "pin_update", pin, state, value, resolution };
+}
+
+/**
+ * Decodes one BLE notification.
+ *
+ * The ESP32 wire format is JSON, so the payload is decoded at this boundary into a named
+ * notification union. Anything that does not match a known message is dropped, which keeps the
+ * GATT callback path total: callers never see a partially understood message.
+ */
+function readBleStateNotification(message: DecodedJson): BleStateNotification | null {
+  if (!isJsonRecord(message)) return null;
+
+  if (message.type === "ble_ack") {
+    return { kind: "ack", accepted: message.accepted !== false };
+  }
+
+  if (message.type === undefined || message.type === "pin_update") {
+    if (message.state === undefined && message.value === undefined) return null;
+
+    return readPinUpdateNotification(message);
+  }
+
+  if (message.type !== "state_sync") return null;
+
+  return {
+    kind: "state_sync",
+    states: readPinStates(message.states ?? null) ?? {},
+    values: readPinValues(message.values ?? null, "analog") ?? {},
+    timers: readPinValues(message.timers ?? null, "timers") ?? {},
+  };
+}
+
+function applyStateNotification(notification: BleStateNotification): void {
+  const store = getIoTStoreSnapshot();
+
+  if (notification.kind === "ack") {
+    if (!notification.accepted) store.showToast("ESP32 فرمان بلوتوث را نپذیرفت.", "error");
+
+    return;
+  }
+
+  if (notification.kind === "pin_update") {
+    const { pin, state, value, resolution } = notification;
+
+    if (state !== null) store.setPinsState({ [pin]: state });
+
+    if (value !== null) {
+      store.setPinsAnalogValue({ [pin]: value });
+
+      if (value > 0) store.setPinsLastNonZeroValue({ [pin]: value });
+    }
+
+    if (resolution !== null) store.setPinsPwmResolution({ [pin]: resolution });
+
+    return;
+  }
+
+  if (Object.keys(notification.states).length > 0) store.setPinsState(notification.states);
+
+  if (Object.keys(notification.values).length > 0) {
+    store.setPinsAnalogValue(notification.values);
+    store.setPinsLastNonZeroValue((previous) => {
+      const next = { ...previous };
+
+      for (const [pin, value] of Object.entries(notification.values)) {
+        if (value > 0) next[pin] = value;
+      }
+
+      return next;
+    });
+  }
+
+  if (Object.keys(notification.timers).length > 0) store.setAutoOffRemaining(notification.timers);
+}
+
 function handleNotification(value: DataView): void {
   try {
-    const message: unknown = JSON.parse(decoder.decode(value));
-    if (!message || typeof message !== "object" || Array.isArray(message)) return;
-    applyStateNotification(message as Record<string, unknown>);
+    const notification = readBleStateNotification(decodeBleNotification(value));
+
+    if (notification) applyStateNotification(notification);
   } catch {
     // Ignore partial or non-JSON notifications without blocking GATT callbacks.
   }
@@ -155,6 +267,7 @@ export async function connectToEsp32Ble(): Promise<string> {
     } catch {
       // A stale native GATT handle can remain after Android suspends the WebView.
     }
+
     deviceId = null;
     publishConnection({ connected: false, deviceName: null });
   }
@@ -181,9 +294,17 @@ export async function connectToEsp32Ble(): Promise<string> {
       await BleClient.createBond(device.deviceId);
     }
 
-    await BleClient.startNotifications(device.deviceId, BLE_SERVICE_UUID, BLE_DATA_UUID, handleNotification);
+    await BleClient.startNotifications(
+      device.deviceId,
+      BLE_SERVICE_UUID,
+      BLE_DATA_UUID,
+      handleNotification,
+    );
+
     if (!(await sendBleCommand({ command: "get_state" }))) {
-      throw new Error("کانال امن بلوتوث با ESP32 برقرار نشد؛ اتصال و جفت‌سازی را دوباره امتحان کنید.");
+      throw new Error(
+        "کانال امن بلوتوث با ESP32 برقرار نشد؛ اتصال و جفت‌سازی را دوباره امتحان کنید.",
+      );
     }
   } catch (error) {
     deviceId = null;
@@ -204,11 +325,13 @@ export async function disconnectBle(): Promise<void> {
 
   if (currentDeviceId) {
     const { BleClient } = await import("@capacitor-community/bluetooth-le");
+
     try {
       await BleClient.stopNotifications(currentDeviceId, BLE_SERVICE_UUID, BLE_DATA_UUID);
     } catch {
       // Notification subscription may already have been removed by the OS.
     }
+
     try {
       await BleClient.disconnect(currentDeviceId);
     } catch {
@@ -219,32 +342,49 @@ export async function disconnectBle(): Promise<void> {
   publishConnection({ connected: false, deviceName: null });
 }
 
-export async function sendBleCommand(payload: object, reportFallback = true): Promise<boolean> {
+export async function sendBleCommand(
+  payload: HardwareCommandPayload,
+  reportFallback = true,
+): Promise<boolean> {
   const currentDeviceId = deviceId;
+
   if (!currentDeviceId) return false;
 
   const bytes = encoder.encode(JSON.stringify(payload));
+
   if (bytes.length === 0) return false;
+
   if (bytes.length > MAX_COMMAND_BYTES) {
     if (reportFallback) {
-      getIoTStoreSnapshot().showToast("حجم فرمان از محدودیت BLE بیشتر است؛ از Wi-Fi استفاده می‌شود.", "error");
+      getIoTStoreSnapshot().showToast(
+        "حجم فرمان از محدودیت BLE بیشتر است؛ از Wi-Fi استفاده می‌شود.",
+        "error",
+      );
     }
+
     return false;
   }
 
   const startedAt = performance.now();
+
   try {
     const { BleClient } = await import("@capacitor-community/bluetooth-le");
     const value = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     // Write-with-response reliably triggers pairing for the ESP32 encrypted GATT characteristic.
     await BleClient.write(currentDeviceId, BLE_SERVICE_UUID, BLE_COMMAND_UUID, value);
     console.info(`[BLE] GATT write accepted in ${(performance.now() - startedAt).toFixed(1)} ms.`);
+
     return true;
   } catch (error) {
     if (reportFallback) {
-      getIoTStoreSnapshot().showToast("ارسال فرمان از طریق BLE ناموفق بود؛ مسیر Wi-Fi جایگزین شد.", "error");
+      getIoTStoreSnapshot().showToast(
+        "ارسال فرمان از طریق BLE ناموفق بود؛ مسیر Wi-Fi جایگزین شد.",
+        "error",
+      );
     }
+
     console.warn("[BLE] ESP32 command write failed; falling back to Wi-Fi transports.", error);
+
     return false;
   }
 }

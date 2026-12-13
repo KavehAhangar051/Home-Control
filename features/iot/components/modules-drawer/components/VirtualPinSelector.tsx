@@ -58,18 +58,24 @@ export default function VirtualPinSelector({
   );
 
   const chipMeta = selectedNode ? AUX_CHIP_META[selectedNode.chipType] : null;
+
   const suggestions = useMemo(() => {
     if (!chipMeta) return null;
     const recommended = new Set(chipMeta.recommendedPins);
     let available = 0;
+
     const options = chipMeta.suggestedPins.map((pinNum) => {
       const isOccupied = occupiedRemotePins.has(pinNum);
+
       if (!isOccupied) available++;
+
       const tooltipText = isOccupied
         ? `GPIO ${pinNum} روی این برد قبلاً اشغال شده است`
         : chipMeta.pinNotes?.[pinNum] || `انتخاب GPIO ${pinNum}`;
+
       return { pinNum, isOccupied, isRecommended: recommended.has(pinNum), tooltipText };
     });
+
     return { options, available };
   }, [chipMeta, occupiedRemotePins]);
 
@@ -102,6 +108,7 @@ export default function VirtualPinSelector({
   }
 
   const isNodeFull = usedCount >= selectedNode.pinCapacity;
+
   const capacityPercent =
     selectedNode.pinCapacity > 0
       ? Math.min(100, Math.round((usedCount / selectedNode.pinCapacity) * 100))

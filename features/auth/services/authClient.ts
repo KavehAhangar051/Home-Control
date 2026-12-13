@@ -2,6 +2,8 @@ import {
   getCloudflareWorkerUrl,
   isCloudflareEnabled,
   isMixedContentWorkerUrl,
+  isDecodedJson,
+  readSharedPersonalizationSnapshot,
 } from "@/features/iot";
 import {
   getActiveAuthBackend,
@@ -99,18 +101,45 @@ function sharedPersonalizationsRequireCloudflare(): AuthActionResult<never> {
   };
 }
 
+/**
+ * Headers for one Worker call.
+ *
+ * A `Headers` instance is the owner type for HTTP headers: it needs no dictionary annotation to
+ * satisfy `fetch`, it keeps the header names in one place, and `readBearerToken` can read the
+ * token back out of it to detect a session swap mid-flight.
+ */
 function buildAuthHeaders(
   includeJsonContentType = false,
   token = getActiveAuthBackend() === "cloudflare" ? getAuthBearerToken() : null,
-): { Accept: string; "Content-Type"?: string; Authorization?: string } {
-  const headers: { Accept: string; "Content-Type"?: string; Authorization?: string } = {
-    Accept: "application/json",
-  };
+): Headers {
+  const headers = new Headers({ Accept: "application/json" });
 
-  if (includeJsonContentType) headers["Content-Type"] = "application/json";
-  if (token) headers.Authorization = `Bearer ${token}`;
+  if (includeJsonContentType) headers.set("Content-Type", "application/json");
+
+  if (token) headers.set("Authorization", `Bearer ${token}`);
 
   return headers;
+}
+
+/** Reads the bearer token a request was built with, without assuming the header container kind. */
+function readBearerToken(headers: RequestInit["headers"]): string | null {
+  if (!headers) return null;
+
+  if (headers instanceof Headers) {
+    const header = headers.get("Authorization");
+
+    return header?.startsWith("Bearer ") ? header.slice("Bearer ".length) : null;
+  }
+
+  if (Array.isArray(headers)) {
+    const authorization = headers.find(([name]) => name.toLowerCase() === "authorization")?.[1];
+
+    return authorization?.startsWith("Bearer ") ? authorization.slice("Bearer ".length) : null;
+  }
+
+  const authorization = headers.Authorization;
+
+  return authorization?.startsWith("Bearer ") ? authorization.slice("Bearer ".length) : null;
 }
 
 async function fetchWithTimeout(
@@ -121,13 +150,8 @@ async function fetchWithTimeout(
 ): Promise<Response> {
   const activeWorkerUrl = getCloudflareWorkerUrl();
   const headers = init.headers;
-  const authorization =
-    headers && !(headers instanceof Headers) && !Array.isArray(headers)
-      ? (headers as Record<string, string>).Authorization
-      : undefined;
-  const requestToken = authorization?.startsWith("Bearer ")
-    ? authorization.slice("Bearer ".length)
-    : null;
+
+  const requestToken = readBearerToken(headers);
 
   if (
     requestToken &&
@@ -171,8 +195,8 @@ async function readWorkerError(
   }
 
   try {
-    // SAFETY: error payload from Worker is checked before accessing error strings
-    const json = (await res.json()) as JsonValue;
+    const payload = await res.json();
+    const json = isDecodedJson(payload) ? payload : null;
 
     if (!isJsonObject(json)) return { error: fallback };
 
@@ -237,6 +261,7 @@ function offlineAuthUnavailableError(): AuthActionResult<BackendResolution> {
 function getActiveLocalAuthVault() {
   if (isCloudflareEnabled()) {
     const baseUrl = getCloudflareWorkerUrl();
+
     if (offlineFallbackWorkerUrls.has(baseUrl)) return getRemoteOfflineAuthVault(baseUrl);
   }
 
@@ -379,6 +404,7 @@ export async function probeAuthStatus(): Promise<AuthActionResult<BackendResolut
     if (!res.ok) {
       if (res.status === 408 || res.status >= 500) {
         const offlineFallback = resolveOfflineAuthFallback(baseUrl);
+
         if (offlineFallback) return offlineFallback;
       }
 
@@ -462,6 +488,7 @@ export async function restoreAuthSession(
     const vault = status.offlineFallback
       ? getRemoteOfflineAuthVault(baseUrl)
       : defaultLocalAuthVault;
+
     const result = await vault.restoreSession(accessToken);
 
     if (result.ok && result.data) {
@@ -524,6 +551,7 @@ export async function signInAccount(
   if (!probe.ok || !probe.data) {
     return { ok: false, error: probe.error || "خطا در بررسی وضعیت سامانه." };
   }
+
   if (baseUrl !== getCloudflareWorkerUrl()) {
     return { ok: false, error: "نشانی سرور تغییر کرد؛ دوباره وارد شوید." };
   }
@@ -536,6 +564,7 @@ export async function signInAccount(
     const vault = probe.data.status.offlineFallback
       ? getRemoteOfflineAuthVault(baseUrl)
       : getActiveLocalAuthVault();
+
     return bootstrap ? vault.bootstrapOwner(input) : vault.login(input);
   }
 
@@ -557,6 +586,7 @@ export async function signInAccount(
     }
 
     const session = await readWorkerSession(res);
+
     if (!session) {
       return { ok: false, error: "پاسخ سرور برای نشست کاربری معتبر نیست." };
     }
@@ -869,9 +899,11 @@ export async function listSharedPersonalizations(): Promise<
     return { ok: false, error: "پاسخ فهرست تنظیمات اشتراکی معتبر نیست." };
   }
 
-  const personalizations = (result.data.personalizations as JsonValue[])
-    .map(parseSharedPersonalizationSummary)
-    .filter((item): item is SharedPersonalizationSummary => item !== null);
+  const personalizations = result.data.personalizations.flatMap((item) => {
+    const parsed = parseSharedPersonalizationSummary(item);
+
+    return parsed === null ? [] : [parsed];
+  });
 
   return { ok: true, data: personalizations };
 }
@@ -938,14 +970,17 @@ export async function fetchSharedPersonalization(
   const summary = parseSharedPersonalizationSummary(result.data.personalization);
   const snapshot = result.data.personalization.snapshot;
 
-  if (!summary || !isJsonObject(snapshot) || snapshot.version !== 1) {
+  if (!summary || !isJsonObject(snapshot)) {
     return { ok: false, error: "محتوای تنظیمات اشتراکی معتبر نیست." };
   }
 
-  return {
-    ok: true,
-    data: { ...summary, snapshot: snapshot as unknown as SharedPersonalizationSnapshot },
-  };
+  const decodedSnapshot = readSharedPersonalizationSnapshot(snapshot);
+
+  if (decodedSnapshot === null) {
+    return { ok: false, error: "محتوای تنظیمات اشتراکی معتبر نیست." };
+  }
+
+  return { ok: true, data: { ...summary, snapshot: decodedSnapshot } };
 }
 
 /** The Worker independently verifies ownership before deleting a published preset. */

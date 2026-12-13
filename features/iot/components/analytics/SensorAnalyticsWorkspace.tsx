@@ -256,11 +256,13 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   );
 
   const selectedSensorIdResolved = selectedSensor?.id ?? "";
+
   const allPoints = useMemo(
     () =>
       selectedSensorIdResolved ? (history[selectedSensorIdResolved] ?? EMPTY_POINTS) : EMPTY_POINTS,
     [history, selectedSensorIdResolved],
   );
+
   const sensorIds = useMemo(() => sensors.map((sensor) => sensor.id), [sensors]);
 
   // Memoize a stable revision signature so worker stats/chart recomputation only runs when

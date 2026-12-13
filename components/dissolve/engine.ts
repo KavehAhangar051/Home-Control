@@ -15,6 +15,7 @@ import {
   DASHBOARD_EVENTS,
   readDashboardPageVisibilityDetail,
 } from "@/lib/contracts/dashboardEvents";
+import { supportsImageBitmapDecoding } from "@/lib/capabilityProbe";
 import { getDisplayDpr, subscribeDisplayDpr } from "@/lib/gpuDisplay";
 import { lookupCos, lookupSin, lookupSinPi } from "@/lib/gpuLut";
 import { MAX_GRAINS } from "./engine.constants";
@@ -1713,6 +1714,7 @@ const shatter: CustomVariant = {
         const X = opts.x + offX,
           Y = opts.y + offY,
           stageDpr = getStageDpr();
+
         const srcDpr = source.width > 0 ? source.width / Math.max(1, w) : stageDpr;
 
         if (srcDpr !== patternSrcDpr) {
@@ -2158,6 +2160,7 @@ export function play(opts: PlayOptions): BurstHandle {
   const st = ensureStage();
   const useGpu = Boolean(st.gl?.isReady() && !v.goo && !v.post);
   const gpuTextures = useGpu ? st.gl!.uploadBurstTextures(opts.source, tintedCanvas) : null;
+
   const activeIndices =
     !useGpu && v !== rain
       ? collectOpaqueGrainIndices(opts.source, P.cols, P.rows, grain * srcDpr)
@@ -2188,7 +2191,7 @@ export function play(opts: PlayOptions): BurstHandle {
     manual: null,
   };
 
-  if (!useGpu && typeof createImageBitmap === "function") {
+  if (!useGpu && supportsImageBitmapDecoding()) {
     void createImageBitmap(opts.source)
       .then((bitmap) => {
         if (burst.disposed) {
@@ -2542,8 +2545,11 @@ function frame(now: number) {
           const by1 = dy + sy + sg + 2;
 
           if (bx0 < dirtyMinX) dirtyMinX = bx0;
+
           if (by0 < dirtyMinY) dirtyMinY = by0;
+
           if (bx1 > dirtyMaxX) dirtyMaxX = bx1;
+
           if (by1 > dirtyMaxY) dirtyMaxY = by1;
         }
 
@@ -2581,8 +2587,11 @@ function frame(now: number) {
         const by1 = centerPxY + halfPx;
 
         if (bx0 < dirtyMinX) dirtyMinX = bx0;
+
         if (by0 < dirtyMinY) dirtyMinY = by0;
+
         if (bx1 > dirtyMaxX) dirtyMaxX = bx1;
+
         if (by1 > dirtyMaxY) dirtyMaxY = by1;
       }
 
