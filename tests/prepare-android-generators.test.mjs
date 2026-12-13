@@ -69,10 +69,39 @@ describe("Android native source generators", () => {
       const dsp = firstPass[4];
       const closed = firstPass[6];
       const gate = firstPass[7];
+      const plugin = firstPass[0];
+      for (const method of ["getSileroVadState", "pickSileroVadModel", "deleteSileroVadModel"]) {
+        assert.ok(plugin.includes(`@PluginMethod public void ${method}(PluginCall call)`));
+      }
+      assert.match(
+        plugin,
+        /pickSileroVadModel\(PluginCall call\)[^}]*ACTION_OPEN_DOCUMENT[^}]*CATEGORY_OPENABLE[^}]*"sileroVadFilePicked"/,
+      );
+      assert.match(
+        plugin,
+        /sileroVadFilePicked\(PluginCall call,[\s\S]*?"cancelled", true[\s\S]*?speechModelExecutor.execute[\s\S]*?SileroVadGate.installModel[\s\S]*?AlwaysOnVoiceService.requestConfigReload\(\)/,
+      );
+      assert.ok(
+        plugin.includes(
+          "فایل انتخاب‌شده معتبر نیست؛ لطفاً فایل silero_vad.onnx نسخه v5.1.2 (۲٫۲ مگابایت) را انتخاب کنید.",
+        ),
+      );
+      assert.match(
+        plugin,
+        /SileroVadGate.deleteModel\(getContext\(\)\);\s+AlwaysOnVoiceService.requestConfigReload\(\);\s+call.resolve\(sileroState\(\)\)/,
+      );
+      assert.match(
+        service,
+        /requestConfigReload\(\) \{\s+if \(isRunning\(\)\) configReloadRequested.set\(true\)/,
+      );
+      assert.match(
+        gate,
+        /if \(!verified\(stream, output\)\) return false[\s\S]*?temp.renameTo\(File\(context.filesDir, MODEL\)\)[\s\S]*?finally \{\s+temp.delete/,
+      );
       assert.doesNotMatch(service, /sherpa\.onnx/);
       assert.match(
         service,
-        /nextSensitivity\.equals\(sensitivity\)[^}]*sileroVadGate\.close\(\)[^}]*new SileroVadGate/,
+        /configReloadRequested\.compareAndSet\(true, false\)[^}]*sileroVadGate\.close\(\);\s+sileroVadGate = new SileroVadGate\(this, sensitivity\)/,
       );
       assert.match(
         service,
@@ -340,10 +369,28 @@ fun main(args: Array<String>) {
     val assets = File("assets").apply { mkdir() }
     val context = Context(files, Assets(assets))
     val model = File(files, "silero_vad.onnx")
+    check(SileroVadGate.modelSource(context) == "none")
     check(!SileroVadGate(context).isAvailable())
     model.writeBytes(ByteArray(2327524))
     check(!SileroVadGate(context).isAvailable())
     val asset = File(args.single()).copyTo(File(assets, model.name))
+    check(SileroVadGate.modelSource(context) == "asset")
+    val valid = asset.readBytes()
+    fun install(bytes: ByteArray) = bytes.inputStream().use { SileroVadGate.installModel(context, it) }
+    check(install(valid))
+    check(SileroVadGate.modelSource(context) == "user")
+    for (bad in listOf(valid.copyOf(128), valid + 0.toByte(), ByteArray(valid.size))) {
+        check(!install(bad))
+        check(model.readBytes().contentEquals(valid))
+        check(files.list()!!.single() == model.name)
+    }
+    val interrupted = object : java.io.InputStream() {
+        override fun read(): Int = throw java.io.IOException("provider error")
+    }
+    check(runCatching { SileroVadGate.installModel(context, interrupted) }.exceptionOrNull() is java.io.IOException)
+    check(files.list()!!.single() == model.name && model.readBytes().contentEquals(valid))
+    SileroVadGate.deleteModel(context)
+    check(!model.exists() && SileroVadGate.modelSource(context) == "asset")
     Vad.failLoad = true
     check(!SileroVadGate(context).isAvailable())
     Vad.failLoad = false
@@ -351,7 +398,7 @@ fun main(args: Array<String>) {
     val vad = Vad.last
     check(gate.isAvailable() && vad.assetManager != null)
     check(vad.config.sileroVadModelConfig.threshold == 0.35f)
-    asset.copyTo(model, overwrite = true)
+    check(install(valid))
     val pcm = ShortArray(1026)
     pcm[1] = Short.MIN_VALUE; pcm[512] = Short.MAX_VALUE
     check(!gate.acceptPcm16(pcm, -1, 512) && !gate.acceptPcm16(pcm, 1, Int.MAX_VALUE))
@@ -372,6 +419,11 @@ fun main(args: Array<String>) {
         Vad.last.failReset = true; other.reset()
         check(!other.isAvailable() && Vad.last.releases == 1)
     }
+    asset.delete()
+    SileroVadGate.deleteModel(context)
+    SileroVadGate.deleteModel(context)
+    check(SileroVadGate.modelSource(context) == "none")
+    check(!SileroVadGate(context).isAvailable())
 }`,
       };
       for (const [file, source] of Object.entries(files))

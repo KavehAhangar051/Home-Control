@@ -25,6 +25,12 @@ export interface AndroidDeviceInfo {
 
 export type AndroidSpeechEngineStatus = "unloaded" | "loading" | "ready";
 
+export interface AndroidSileroVadState {
+  installed: boolean;
+  source: "user" | "asset" | "none";
+  sizeBytes: number;
+}
+
 export interface AndroidSpeechModel {
   id: string;
   name: string;
@@ -159,6 +165,11 @@ interface AndroidRuntimePermissionsPlugin {
   checkPermissions(): Promise<Record<AndroidPermissionAlias, string>>;
   requestPermission(options: { alias: AndroidPermissionAlias }): Promise<{ status: string }>;
   isSpeechRecognitionAvailable(): Promise<{ available: boolean }>;
+  getSileroVadState(): Promise<AndroidSileroVadState>;
+  pickSileroVadModel(): Promise<
+    { cancelled: true } | (AndroidSileroVadState & { cancelled: false })
+  >;
+  deleteSileroVadModel(): Promise<AndroidSileroVadState>;
   getSpeechModels(): Promise<AndroidSpeechModelsState>;
   warmupSpeechModel(options?: {
     force?: boolean;
@@ -265,6 +276,25 @@ export async function openAndroidAppSettings(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export async function getAndroidSileroVadState(): Promise<AndroidSileroVadState> {
+  if (!isAndroidNativeRuntime()) return { installed: false, source: "none", sizeBytes: 0 };
+
+  return AndroidRuntimePermissions.getSileroVadState();
+}
+
+export async function pickAndroidSileroVadModel(): Promise<AndroidSileroVadState | null> {
+  if (!isAndroidNativeRuntime()) return null;
+  const result = await AndroidRuntimePermissions.pickSileroVadModel();
+
+  return result.cancelled ? null : result;
+}
+
+export async function deleteAndroidSileroVadModel(): Promise<AndroidSileroVadState> {
+  if (!isAndroidNativeRuntime()) return { installed: false, source: "none", sizeBytes: 0 };
+
+  return AndroidRuntimePermissions.deleteSileroVadModel();
 }
 
 export async function getAndroidSpeechModels(): Promise<AndroidSpeechModelsState> {
