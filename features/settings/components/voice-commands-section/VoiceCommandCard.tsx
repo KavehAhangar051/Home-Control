@@ -13,10 +13,12 @@ function VoiceCommandCardFrame({
   children,
   frameRef,
   dissolving = false,
+  lazyRender = false,
 }: {
   children: React.ReactNode;
   frameRef?: React.RefObject<HTMLDivElement | null>;
   dissolving?: boolean;
+  lazyRender?: boolean;
 }) {
   const reduceMotion = useDashboardReducedMotion();
 
@@ -37,7 +39,7 @@ function VoiceCommandCardFrame({
             }
       }
       transition={reduceMotion || dissolving ? { duration: 0 } : TRANSITION_ENTER_STANDARD}
-      className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border-color bg-card-bg-solid p-3 shadow-sm sm:p-4"
+      className={`flex min-w-0 flex-col gap-3 rounded-2xl border border-border-color bg-card-bg-solid p-3 shadow-sm sm:p-4${lazyRender ? " [content-visibility:auto] [contain-intrinsic-size:auto_108px] [contain:layout_style_paint]" : ""}`}
     >
       {children}
     </m.div>
@@ -59,7 +61,7 @@ export function VoiceCommandViewCard({ cmd, onEditStart, onDelete }: VoiceComman
   };
 
   return (
-    <VoiceCommandCardFrame frameRef={ref} dissolving={dissolving}>
+    <VoiceCommandCardFrame frameRef={ref} dissolving={dissolving} lazyRender>
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-accent3 bg-accent3-transparent text-accent3">

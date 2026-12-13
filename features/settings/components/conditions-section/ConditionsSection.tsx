@@ -85,9 +85,8 @@ export default function ConditionsSection() {
       {inputSegments.length === 0 ? (
         <Effect
           fade
-          blur={{ initialBlur: 5, blur: 0 }}
           slide={{ direction: "up", offset: 6 }}
-          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
           className="space-y-1.5 rounded-xl border border-dashed border-border-color bg-card-bg-solid px-fluid-md py-fluid-lg text-center sm:rounded-2xl"
         >
           <Settings2 className="mx-auto size-5 text-text-muted opacity-50 sm:size-6" />

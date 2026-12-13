@@ -19,6 +19,7 @@ let initPromise: Promise<void> | null = null;
 let connectionGeneration = 0;
 
 export const MAX_PENDING_PIN_UPDATES = 256;
+export const MQTT_TELEMETRY_BATCH_WINDOW_MS = 85;
 
 const logMqttDebug = (...args: Parameters<typeof console.log>) => {
   if (process.env.NODE_ENV !== "production") console.log(...args);
@@ -34,6 +35,8 @@ export interface PinTelemetryPatch {
 
 export interface StateUpdateQueueDeps {
   maxPending?: number;
+  /** Coalescing buffer window (ms) for rapid ESP32 telemetry bursts when using default browser scheduling. */
+  batchWindowMs?: number;
   scheduleFrame?: (cb: () => void) => number;
   cancelFrame?: (id: number) => void;
   applyPinsState?: IoTStoreBridge["setPinsState"];
@@ -65,16 +68,27 @@ const TELEMETRY_CLEAR_ANALOG_BIT = 16;
 
 export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUpdateQueue {
   const maxPending = Math.max(1, deps.maxPending ?? MAX_PENDING_PIN_UPDATES);
+  const batchWindowMs = Math.max(0, deps.batchWindowMs ?? MQTT_TELEMETRY_BATCH_WINDOW_MS);
   const canScheduleFrame = Boolean(deps.scheduleFrame || typeof window !== "undefined");
 
   const scheduleFrame =
     deps.scheduleFrame ??
-    ((cb: () => void) => (typeof window !== "undefined" ? window.requestAnimationFrame(cb) : 0));
+    ((cb: () => void) => {
+      if (typeof window === "undefined") return 0;
+
+      return batchWindowMs > 0
+        ? window.setTimeout(cb, batchWindowMs)
+        : window.requestAnimationFrame(cb);
+    });
 
   const cancelFrame =
     deps.cancelFrame ??
     ((id: number) => {
-      if (typeof window !== "undefined") {
+      if (typeof window === "undefined") return;
+
+      if (batchWindowMs > 0) {
+        window.clearTimeout(id);
+      } else {
         window.cancelAnimationFrame(id);
       }
     });
@@ -190,13 +204,38 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
     const telemetryMask = pendingTelemetryMask;
     pendingTelemetryMask = 0;
 
-    // 1. Batch digital pin states (short-circuit when unchanged)
-    applyPinsState(applyDigitalBatch);
+    const hasAnalogUpdates =
+      (telemetryMask & (TELEMETRY_ANALOG_BIT | TELEMETRY_CLEAR_ANALOG_BIT)) !== 0;
+    const snapshot = telemetryMask !== 0 || !deps.applyPinsState ? getSnapshot() : null;
 
-    // 2. Batch analog PWM, last non-zero, resolution, and timer clears in the same frame
-    if (telemetryMask !== 0) {
-      const snapshot = getSnapshot();
+    // 1. Commit digital + analog updates atomically in a single store notification when supported
+    if (hasAnalogUpdates && !deps.applyPinsState && snapshot?.setPinsStateAndAnalogValues) {
+      const digitalPatch: Record<string, boolean> = {};
+      const analogPatch: Record<string, number> = {};
+      const prevAnalog = snapshot.pinsAnalogValue;
 
+      for (const [pinId, patch] of processingStateUpdates) {
+        digitalPatch[pinId] = patch.state;
+
+        if (patch.analogValue !== undefined) {
+          analogPatch[pinId] = patch.analogValue;
+        } else if (patch.clearAnalogOnOff && Object.hasOwn(prevAnalog, pinId)) {
+          analogPatch[pinId] = 0;
+        }
+      }
+
+      snapshot.setPinsStateAndAnalogValues(digitalPatch, analogPatch);
+    } else {
+      // Fallback: batch digital pin states separately (also preserves custom applyPinsState injection)
+      applyPinsState(applyDigitalBatch);
+
+      if (hasAnalogUpdates && snapshot) {
+        snapshot.setPinsAnalogValue(applyAnalogBatch);
+      }
+    }
+
+    // 2. Batch last non-zero, resolution, and timer clears in the same flush
+    if (telemetryMask !== 0 && snapshot) {
       if ((telemetryMask & TELEMETRY_TIMER_CLEAR_BIT) !== 0) {
         let nextTimers: Record<string, number> | null = null;
         const currentTimers = snapshot.autoOffRemaining;
@@ -211,10 +250,6 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
         if (nextTimers) {
           snapshot.setAutoOffRemaining(nextTimers);
         }
-      }
-
-      if ((telemetryMask & (TELEMETRY_ANALOG_BIT | TELEMETRY_CLEAR_ANALOG_BIT)) !== 0) {
-        snapshot.setPinsAnalogValue(applyAnalogBatch);
       }
 
       if ((telemetryMask & TELEMETRY_NONZERO_BIT) !== 0) {
@@ -475,13 +510,21 @@ export function createMqttMessageHandler(
     } else if (parsedState.kind === "state_sync") {
       const snapshot = deps.getSnapshot();
       logMqttDebug(`[MQTT] Received full state sync from ESP32:`, parsedState.states);
-      snapshot.setPinsState(parsedState.states);
+
+      if (parsedState.values && snapshot.setPinsStateAndAnalogValues) {
+        snapshot.setPinsStateAndAnalogValues(parsedState.states, parsedState.values);
+      } else {
+        snapshot.setPinsState(parsedState.states);
+
+        if (parsedState.values) {
+          snapshot.setPinsAnalogValue(parsedState.values);
+        }
+      }
 
       snapshot.setAutoOffRemaining(parsedState.timers);
 
       if (parsedState.values) {
         const syncedValues = parsedState.values;
-        snapshot.setPinsAnalogValue(syncedValues);
         snapshot.setPinsLastNonZeroValue((prev) => {
           let changed = false;
           let next = prev;

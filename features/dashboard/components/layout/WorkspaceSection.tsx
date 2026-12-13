@@ -53,7 +53,7 @@ import {
 
 const PLACEHOLDER_BANNER_SLIDE = { direction: "down", offset: 6 } as const;
 const SUBSECTION_PANEL_SLIDE = { direction: "up", offset: 10 } as const;
-const SUBSECTION_PANEL_TRANSITION = { duration: 0.2, ease: [0.22, 1, 0.36, 1] } as const;
+const SUBSECTION_PANEL_TRANSITION = { duration: 0.18, ease: [0.22, 1, 0.36, 1] } as const;
 
 const MODULES_TAB_MAP = new Map(MODULES_TABS.map((tab) => [tab.id, tab]));
 const LIGHTING_TAB_MAP = new Map(LIGHTING_TABS.map((tab) => [tab.id, tab]));
@@ -246,7 +246,7 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
               as="h1"
               text={activeSubsection.title}
               stagger={0.04}
-              blur={4}
+              blur={0}
               yOffset="20%"
               className="heading-page min-w-0"
             />
@@ -585,7 +585,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
       )}
 
       {/* React 19.2 Activity preserves in-progress AddSegmentForm inputs while checking SegmentList */}
-      <AutoHeight deps={[effectiveModulesTab]}>
+      <div className="min-w-0">
         <Activity mode={effectiveModulesTab === "add" ? "visible" : "hidden"}>
           {shouldRenderAddForm && (
             <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
@@ -649,7 +649,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
             </Effect>
           )}
         </Activity>
-      </AutoHeight>
+      </div>
     </div>
   );
 });
@@ -697,33 +697,23 @@ const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
       <ExecutionBoundaryNotice kind="cloudflare" />
 
       <AutomationProvider>
-        <AutoHeight deps={[activeAutomationsTab]}>
-          <div className="min-w-0">
-            {/* React 19.2 Activity preserves in-progress AutomationForm state when browsing existing rules */}
-            <Activity mode={activeAutomationsTab === "create" ? "visible" : "hidden"}>
-              {shouldRenderAutomationForm && (
-                <Effect
-                  fade
-                  slide={SUBSECTION_PANEL_SLIDE}
-                  transition={SUBSECTION_PANEL_TRANSITION}
-                >
-                  <AutomationForm />
-                </Effect>
-              )}
-            </Activity>
-            <Activity mode={activeAutomationsTab === "manage" ? "visible" : "hidden"}>
-              {shouldRenderAutomationList && (
-                <Effect
-                  fade
-                  slide={SUBSECTION_PANEL_SLIDE}
-                  transition={SUBSECTION_PANEL_TRANSITION}
-                >
-                  <AutomationList />
-                </Effect>
-              )}
-            </Activity>
-          </div>
-        </AutoHeight>
+        <div className="min-w-0">
+          {/* React 19.2 Activity preserves in-progress AutomationForm state when browsing existing rules */}
+          <Activity mode={activeAutomationsTab === "create" ? "visible" : "hidden"}>
+            {shouldRenderAutomationForm && (
+              <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
+                <AutomationForm />
+              </Effect>
+            )}
+          </Activity>
+          <Activity mode={activeAutomationsTab === "manage" ? "visible" : "hidden"}>
+            {shouldRenderAutomationList && (
+              <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
+                <AutomationList />
+              </Effect>
+            )}
+          </Activity>
+        </div>
       </AutomationProvider>
     </div>
   );
@@ -842,7 +832,7 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
           className="bezel-core min-w-0 !gap-0 !overflow-visible !py-0 !ring-0"
         >
           <CardContent className="@container/settings-card min-w-0 p-(--surface-padding)">
-            <AutoHeight deps={[deferredActiveTab]} className="min-w-0 py-0.5">
+            <div className="min-w-0 py-0.5">
               {/* Hidden Activity pre-renders children; gate first mount to defer unvisited panel chunks. */}
               {visibleSettingsTabs.map((tab) => {
                 const isActive = deferredActiveTab === tab.id;
@@ -867,7 +857,7 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
                   </Activity>
                 );
               })}
-            </AutoHeight>
+            </div>
           </CardContent>
         </Card>
       </div>

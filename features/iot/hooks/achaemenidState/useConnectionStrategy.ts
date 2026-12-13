@@ -252,6 +252,13 @@ export interface LocalWebSocketControllerDeps {
   setPinsState: (
     updater: Record<string, boolean> | ((prev: Record<string, boolean>) => Record<string, boolean>),
   ) => void;
+  setPinsStateAndAnalogValues?: (
+    pins: Record<string, boolean>,
+    analogValues: Record<string, number>,
+  ) => void;
+  getPinsAnalogValue?: () => Record<string, number>;
+  /** Coalescing window (ms) for rapid LocalWS pin_update bursts. Defaults to 85ms in browser, 0ms in Node tests. */
+  telemetryBatchMs?: number;
   setAutoOffRemaining?: (timers: Record<string, number>) => void;
   setPinsAnalogValue?: (
     updater: Record<string, number> | ((prev: Record<string, number>) => Record<string, number>),
@@ -326,6 +333,167 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
   let isConnected = false;
   let isMounted = true;
   let discoveryInFlight = false;
+
+  interface PendingWsPinTelemetry {
+    state: boolean;
+    analogValue?: number;
+    clearAnalogOnOff?: boolean;
+    resolution?: number;
+  }
+
+  const telemetryBatchMs = Math.max(
+    0,
+    deps.telemetryBatchMs ?? (typeof window !== "undefined" ? 85 : 0),
+  );
+  const pendingPinUpdates = new Map<string, PendingWsPinTelemetry>();
+  let telemetryFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const clearPendingTelemetry = () => {
+    if (telemetryFlushTimer !== null) {
+      clearTimeoutFn(telemetryFlushTimer);
+      telemetryFlushTimer = null;
+    }
+    pendingPinUpdates.clear();
+  };
+
+  const flushPendingPinUpdates = () => {
+    if (telemetryFlushTimer !== null) {
+      clearTimeoutFn(telemetryFlushTimer);
+      telemetryFlushTimer = null;
+    }
+
+    if (pendingPinUpdates.size === 0) return;
+
+    const batch = Array.from(pendingPinUpdates.entries());
+    pendingPinUpdates.clear();
+
+    let hasAnalogOrClear = false;
+    let hasPositiveAnalog = false;
+    let hasResolution = false;
+
+    for (const [, patch] of batch) {
+      if (patch.analogValue !== undefined) {
+        hasAnalogOrClear = true;
+        if (patch.analogValue > 0) hasPositiveAnalog = true;
+      } else if (patch.clearAnalogOnOff) {
+        hasAnalogOrClear = true;
+      }
+
+      if (patch.resolution !== undefined) {
+        hasResolution = true;
+      }
+    }
+
+    if (hasAnalogOrClear && deps.setPinsStateAndAnalogValues) {
+      const digitalPatch: Record<string, boolean> = {};
+      const analogPatch: Record<string, number> = {};
+      const currentAnalog = deps.getPinsAnalogValue?.() ?? {};
+
+      for (const [pinKey, patch] of batch) {
+        digitalPatch[pinKey] = patch.state;
+
+        if (patch.analogValue !== undefined) {
+          analogPatch[pinKey] = patch.analogValue;
+        } else if (patch.clearAnalogOnOff && Object.hasOwn(currentAnalog, pinKey)) {
+          analogPatch[pinKey] = 0;
+        }
+      }
+
+      deps.setPinsStateAndAnalogValues(digitalPatch, analogPatch);
+    } else {
+      deps.setPinsState((prev) => {
+        let next = prev;
+
+        for (const [pinKey, patch] of batch) {
+          next = withOwnRecordEntry(next, pinKey, patch.state);
+        }
+
+        return next;
+      });
+
+      if (hasAnalogOrClear) {
+        deps.setPinsAnalogValue?.((prev) => {
+          let next = prev;
+
+          for (const [pinKey, patch] of batch) {
+            if (patch.analogValue !== undefined) {
+              next = withOwnRecordEntry(next, pinKey, patch.analogValue);
+            } else if (patch.clearAnalogOnOff && Object.hasOwn(next, pinKey)) {
+              next = withOwnRecordEntry(next, pinKey, 0);
+            }
+          }
+
+          return next;
+        });
+      }
+    }
+
+    if (hasPositiveAnalog) {
+      deps.setPinsLastNonZeroValue?.((prev) => {
+        let next = prev;
+
+        for (const [pinKey, patch] of batch) {
+          if (patch.analogValue !== undefined && patch.analogValue > 0) {
+            next = withOwnRecordEntry(next, pinKey, patch.analogValue);
+          }
+        }
+
+        return next;
+      });
+    }
+
+    if (hasResolution) {
+      deps.setPinsPwmResolution?.((prev) => {
+        let next = prev;
+
+        for (const [pinKey, patch] of batch) {
+          if (patch.resolution !== undefined) {
+            next = withOwnRecordEntry(next, pinKey, patch.resolution);
+          }
+        }
+
+        return next;
+      });
+    }
+
+    for (const [pinKey] of batch) {
+      synchronizedTimers.set(pinKey, 0);
+    }
+
+    deps.setAutoOffRemaining?.(Object.fromEntries(synchronizedTimers));
+
+    for (const [pinKey, patch] of batch) {
+      dispatchLocalStateFn(pinKey, patch.state);
+    }
+  };
+
+  const queueLocalPinUpdate = (pinKey: string, patch: PendingWsPinTelemetry) => {
+    const existing = pendingPinUpdates.get(pinKey);
+
+    if (existing) {
+      existing.state = patch.state;
+
+      if (patch.analogValue !== undefined) {
+        existing.analogValue = patch.analogValue;
+        existing.clearAnalogOnOff = false;
+      } else if (patch.clearAnalogOnOff) {
+        existing.analogValue = undefined;
+        existing.clearAnalogOnOff = true;
+      }
+
+      if (patch.resolution !== undefined) {
+        existing.resolution = patch.resolution;
+      }
+    } else {
+      pendingPinUpdates.set(pinKey, patch);
+    }
+
+    if (telemetryBatchMs <= 0) {
+      flushPendingPinUpdates();
+    } else if (telemetryFlushTimer === null) {
+      telemetryFlushTimer = scheduleTimeout(flushPendingPinUpdates, telemetryBatchMs);
+    }
+  };
 
   let isPageVisible =
     typeof document === "undefined" || document.documentElement.dataset.pageHidden !== "true";
@@ -550,6 +718,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
         }
 
         if (data.type === "state_sync" && pinStates) {
+          clearPendingTelemetry();
           deps.setPinsState(pinStates);
 
           // Missing timer metadata in a full snapshot must clear any previous
@@ -674,27 +843,17 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
                 ? analogVal > 0
                 : false;
 
-          deps.setPinsState((prev) => withOwnRecordEntry(prev, pinKey, pinBool));
+          const resolution =
+            isJsonNumber(data.resolution) && data.resolution >= 8 && data.resolution <= 12
+              ? Math.round(data.resolution)
+              : undefined;
 
-          if (analogVal !== undefined) {
-            deps.setPinsAnalogValue?.((prev) => withOwnRecordEntry(prev, pinKey, analogVal));
-
-            if (analogVal > 0)
-              deps.setPinsLastNonZeroValue?.((prev) => withOwnRecordEntry(prev, pinKey, analogVal));
-          } else if (!pinBool) {
-            deps.setPinsAnalogValue?.((prev) =>
-              Object.hasOwn(prev, pinKey) ? withOwnRecordEntry(prev, pinKey, 0) : prev,
-            );
-          }
-
-          if (isJsonNumber(data.resolution) && data.resolution >= 8 && data.resolution <= 12) {
-            const res = Math.round(data.resolution);
-            deps.setPinsPwmResolution?.((prev) => withOwnRecordEntry(prev, pinKey, res));
-          }
-
-          synchronizedTimers.set(pinKey, 0);
-          deps.setAutoOffRemaining?.(Object.fromEntries(synchronizedTimers));
-          dispatchLocalStateFn(pinKey, pinBool);
+          queueLocalPinUpdate(pinKey, {
+            state: pinBool,
+            analogValue: analogVal,
+            clearAnalogOnOff: analogVal === undefined && !pinBool,
+            resolution,
+          });
         }
       } catch (e) {
         console.error("[LocalWS] Message parsing error:", e);
@@ -704,6 +863,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     socket.onclose = () => {
       if (!isMounted || ws !== socket) return;
       const wasConnected = isConnected;
+      clearPendingTelemetry();
       clearHandshakeTimer();
       clearKeepaliveTimers();
       ws = null;
@@ -919,6 +1079,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
       reconnectTimer = null;
     }
 
+    clearPendingTelemetry();
     clearHandshakeTimer();
     clearKeepaliveTimers();
 
@@ -945,6 +1106,7 @@ export function useConnectionStrategy() {
   const setIsLocal = useIoTStore((state) => state.setIsLocal);
   const setIsLocalWebSocketConnected = useIoTStore((state) => state.setIsLocalWebSocketConnected);
   const setPinsState = useIoTStore((state) => state.setPinsState);
+  const setPinsStateAndAnalogValues = useIoTStore((state) => state.setPinsStateAndAnalogValues);
   const setAutoOffRemaining = useIoTStore((state) => state.setAutoOffRemaining);
   const setPinsAnalogValue = useIoTStore((state) => state.setPinsAnalogValue);
   const setPinsLastNonZeroValue = useIoTStore((state) => state.setPinsLastNonZeroValue);
@@ -975,6 +1137,8 @@ export function useConnectionStrategy() {
         });
       },
       setPinsState,
+      setPinsStateAndAnalogValues,
+      getPinsAnalogValue: () => useIoTStore.getState().pinsAnalogValue,
       setAutoOffRemaining,
       setPinsAnalogValue,
       setPinsLastNonZeroValue,
@@ -987,6 +1151,7 @@ export function useConnectionStrategy() {
     setIsLocal,
     setIsLocalWebSocketConnected,
     setPinsState,
+    setPinsStateAndAnalogValues,
     setAutoOffRemaining,
     setPinsAnalogValue,
     setPinsLastNonZeroValue,
