@@ -13,7 +13,7 @@ import {
   UpdateNotice,
 } from "../PlatformSettingsUI";
 import { formatPackageSize } from "./formatPackageSize";
-import { type OtaRelease, summarizeReleaseNotes } from "./otaReleaseService";
+import { type OtaRelease, summarizeReleaseNotes } from "@/features/settings/services/ota/otaReleaseService";
 
 export type OtaStatus =
   | "idle"

@@ -5,7 +5,7 @@ import {
   SENSOR_HISTORY_STORAGE_KEY,
   type SensorHistory,
   type SensorHistoryPoint,
-} from "./sensorAnalytics";
+} from "../../components/analytics/sensorAnalytics";
 import {
   normalizeSensorThresholdMap,
   parseStoredSensorThresholds,
