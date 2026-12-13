@@ -1,3 +1,7 @@
+## Dashboard 1.49.0 / Native 1.13.0 (79247) — Import Silero from phone storage
+
+- Android voice settings show the verified Silero source and let users import or remove a private copy. Validate before atomic replacement and reload active listening without restarting the app. No model is required in the APK.
+
 ## Native 1.12.0 (79246) — Two-pass offline voice recognition
 
 - Gate speech with optional verified Silero VAD and fall back to the existing mathematical detector. Replay up to five seconds of audio after a wake match; armed follow-up commands bypass the wake decoder.

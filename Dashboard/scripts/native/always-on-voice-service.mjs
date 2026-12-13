@@ -128,7 +128,7 @@ public class AlwaysOnVoiceService extends Service {
     private static volatile EventListener eventListener = null;
 
     private final AtomicBoolean stopRequested = new AtomicBoolean(false);
-    private final AtomicBoolean configReloadRequested = new AtomicBoolean(false);
+    private static final AtomicBoolean configReloadRequested = new AtomicBoolean(false);
     private volatile String activeModelPath = "";
     private volatile String activeRecognizerSignature = "";
     private volatile String lastNotificationSignature = "";
@@ -198,6 +198,11 @@ public class AlwaysOnVoiceService extends Service {
 
     public static boolean isRunning() {
         return runningFlag.get();
+    }
+
+    // Same-process model changes use the reload signal directly, never starting a stopped service.
+    public static void requestConfigReload() {
+        if (isRunning()) configReloadRequested.set(true);
     }
 
     public static String getStatus() {
@@ -934,14 +939,10 @@ public class AlwaysOnVoiceService extends Service {
 
             while (!stopRequested.get() && !Thread.currentThread().isInterrupted()) {
                 if (configReloadRequested.compareAndSet(true, false)) {
-                    String nextSensitivity = prefs.getString(PREF_SENSITIVITY, "quiet");
-                    if (!nextSensitivity.equals(sensitivity)) {
-                        sileroVadGate.close();
-                        sensitivity = nextSensitivity;
-                        sileroVadGate = new SileroVadGate(this, sensitivity);
-                    } else {
-                        sileroVadGate.reset();
-                    }
+                    // The model may have been installed, replaced or deleted at the same sensitivity.
+                    sensitivity = prefs.getString(PREF_SENSITIVITY, "quiet");
+                    sileroVadGate.close();
+                    sileroVadGate = new SileroVadGate(this, sensitivity);
                     lowBatteryGuard = prefs.getBoolean(PREF_LOW_BATTERY_GUARD, true);
                     grammarEnabled = prefs.getBoolean(PREF_GRAMMAR_ENABLED, true);
                     conversationGuard = prefs.getBoolean(PREF_CONVERSATION_GUARD, true);

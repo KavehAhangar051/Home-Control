@@ -38,6 +38,7 @@ import com.k2fsa.sherpa.onnx.VadModelConfig
 import java.io.Closeable
 import java.io.File
 import java.io.InputStream
+import java.io.OutputStream
 import java.security.MessageDigest
 
 /** Construct on a worker thread. No model download, microphone access, or retained Context. */
@@ -45,15 +46,15 @@ class SileroVadGate @JvmOverloads constructor(
     context: Context,
     sensitivity: String = "balanced"
 ) : Closeable {
-    private companion object {
-        const val WINDOW = 512
+    companion object {
+        private const val WINDOW = 512
         const val MODEL = "silero_vad.onnx"
         // snakers4/silero-vad v5.1.2, src/silero_vad/data/silero_vad.onnx.
         // Reject incomplete/incompatible graphs before entering the native model loader.
         const val MODEL_BYTES = ${modelBytes}
-        const val SHA256 = "${modelHash}"
+        private const val SHA256 = "${modelHash}"
 
-        fun verified(input: InputStream): Boolean = input.use { stream ->
+        private fun verified(stream: InputStream, copy: OutputStream? = null): Boolean {
             val digest = MessageDigest.getInstance("SHA-256")
             val buffer = ByteArray(8192)
             var total = 0
@@ -63,10 +64,45 @@ class SileroVadGate @JvmOverloads constructor(
                 total += count
                 if (count == 0 || total > MODEL_BYTES) return false
                 digest.update(buffer, 0, count)
+                copy?.write(buffer, 0, count)
             }
-            total == MODEL_BYTES && digest.digest().joinToString("") {
+            return total == MODEL_BYTES && digest.digest().joinToString("") {
                 (it.toInt() and 255).toString(16).padStart(2, '0')
             } == SHA256
+        }
+
+        @JvmStatic fun modelSource(context: Context): String {
+            val file = File(context.filesDir, MODEL)
+            try {
+                if (file.isFile && file.length() == MODEL_BYTES.toLong() &&
+                    file.inputStream().use { verified(it) }) return "user"
+            } catch (_: java.io.IOException) { /* Deleted or unreadable: try assets. */ }
+            return try {
+                if (context.assets.open(MODEL).use { verified(it) }) "asset" else "none"
+            } catch (_: java.io.IOException) { "none" }
+        }
+
+        /** Caller owns the SAF stream. Never trust provider metadata or write to the live file. */
+        @JvmStatic fun installModel(context: Context, stream: InputStream): Boolean {
+            val temp = File.createTempFile("silero-", ".tmp", context.filesDir)
+            try {
+                temp.outputStream().use { output ->
+                    if (!verified(stream, output)) return false
+                    output.fd.sync()
+                }
+                // Same-directory rename on Android replaces atomically; never unlink first.
+                synchronized(this) {
+                    if (!temp.renameTo(File(context.filesDir, MODEL))) throw java.io.IOException("rename")
+                }
+                return true
+            } finally {
+                temp.delete()
+            }
+        }
+
+        @JvmStatic @Synchronized fun deleteModel(context: Context) {
+            val file = File(context.filesDir, MODEL)
+            if (file.exists() && !file.delete()) throw java.io.IOException("delete")
         }
     }
 
@@ -76,9 +112,12 @@ class SileroVadGate @JvmOverloads constructor(
 
     init {
         try {
-            val file = File(context.filesDir, MODEL)
-            val useFile = file.isFile && file.length() == MODEL_BYTES.toLong() && verified(file.inputStream())
-            if (useFile || verified(context.assets.open(MODEL))) {
+            // Keep a verified user file in place until JNI has opened it.
+            synchronized(Companion) {
+                val source = modelSource(context)
+                if (source == "none") return@synchronized
+                val useFile = source == "user"
+                val file = File(context.filesDir, MODEL)
                 val config = VadModelConfig(
                     sampleRate = 16000, numThreads = 1, provider = "cpu",
                     sileroVadModelConfig = SileroVadModelConfig(

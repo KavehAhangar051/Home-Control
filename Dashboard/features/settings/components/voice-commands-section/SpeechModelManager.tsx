@@ -1,18 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { DeleteButton } from "@/components/ui/delete-button";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { Download, HardDrive } from "@/components/ui/hugeicons-groups/media";
 import { Mic, Trash2 } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore } from "@/features/iot";
 import {
   AndroidRuntimePermissions,
+  type AndroidSileroVadState,
   type AndroidSpeechEngineStatus,
   type AndroidSpeechModel,
   type AndroidSpeechModelsState,
+  deleteAndroidSileroVadModel,
   deleteAndroidSpeechModel,
+  getAndroidSileroVadState,
   getAndroidSpeechModels,
   isAndroidNativeRuntime,
+  pickAndroidSileroVadModel,
   pickAndroidSpeechModel,
   pickAndroidSpeechModelFolder,
   setAndroidActiveSpeechModel,
@@ -84,8 +89,10 @@ export function SpeechModelManager() {
   const showToast = useIoTStore((state) => state.showToast);
   const isListening = useIoTStore((state) => state.isListening);
   const [state, setState] = useState<AndroidSpeechModelsState>({ models: [], activeModelId: "" });
+  const [silero, setSilero] = useState<AndroidSileroVadState | null>(null);
+  const [sileroError, setSileroError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [busyMode, setBusyMode] = useState<"idle" | "import" | "update">("idle");
+  const [busyMode, setBusyMode] = useState<"idle" | "import" | "silero" | "update">("idle");
   const isAndroid = isAndroidNativeRuntime();
   const busy = busyMode !== "idle";
 
@@ -128,6 +135,21 @@ export function SpeechModelManager() {
       })
       .catch(() => undefined);
 
+    // Older APKs can still manage Vosk even when the OTA exposes newer Silero controls.
+    void getAndroidSileroVadState()
+      .then((result) => {
+        if (active) setSilero(result);
+      })
+      .catch((error) => {
+        if (active)
+          setSileroError(
+            formatSpeechModelErrorMessage(
+              error instanceof Error ? error.message : "",
+              "بررسی مدل تشخیص گفتار عصبی ناموفق بود.",
+            ),
+          );
+      });
+
     void getAndroidSpeechModels()
       .then((result) => {
         if (!active) return;
@@ -157,6 +179,41 @@ export function SpeechModelManager() {
   if (!isAndroid) return null;
 
   const activeModel = state.models.find((model) => model.id === state.activeModelId) ?? null;
+
+  const handleSileroImport = async () => {
+    if (busy) return;
+    setBusyMode("silero");
+
+    try {
+      const result = await pickAndroidSileroVadModel();
+
+      if (!result) return;
+      setSilero(result);
+      showToast("مدل تشخیص گفتار عصبی نصب شد.", "success");
+    } catch (error) {
+      showToast(
+        formatSpeechModelErrorMessage(
+          error instanceof Error ? error.message : "",
+          "نصب مدل تشخیص گفتار عصبی ناموفق بود.",
+        ),
+        "error",
+      );
+    } finally {
+      setBusyMode("idle");
+    }
+  };
+
+  const handleSileroDelete = async () => {
+    if (busy || silero?.source !== "user") return;
+    setBusyMode("update");
+
+    try {
+      setSilero(await deleteAndroidSileroVadModel());
+      showToast("نسخهٔ واردشده از حافظهٔ برنامه حذف شد.", "success");
+    } finally {
+      setBusyMode("idle");
+    }
+  };
 
   const handleImport = async (source: "zip" | "folder") => {
     if (busy || isListening) return;
@@ -372,6 +429,49 @@ export function SpeechModelManager() {
           بازگشت به موتور اندروید
         </button>
       )}
+
+      <div className="grid min-w-0 gap-2 border-t border-border-color pt-3 @xl/settings-card:grid-cols-[minmax(0,1fr)_auto] @xl/settings-card:items-center">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold leading-5 text-text-primary">
+            تشخیص گفتار عصبی (<bdi dir="ltr">Silero VAD</bdi>)
+          </p>
+          <p role="status" className="mt-1 text-xs leading-5 text-text-secondary">
+            {busyMode === "silero" ? (
+              "در حال انتخاب و بررسی فایل…"
+            ) : !silero ? (
+              sileroError || "در حال بررسی مدل…"
+            ) : silero.source === "user" ? (
+              "فعال از حافظهٔ گوشی"
+            ) : silero.source === "asset" ? (
+              "فعال از فایل داخلی برنامه"
+            ) : (
+              <>
+                نصب‌نشده · استفاده از <bdi dir="ltr">VAD</bdi> ریاضی
+              </>
+            )}
+          </p>
+        </div>
+        {silero && (
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleSileroImport()}
+              className={`${secondaryAction} flex-1 flex-wrap`}
+            >
+              انتخاب فایل <bdi dir="ltr">silero_vad.onnx</bdi>
+            </button>
+            {silero.source === "user" && (
+              <DeleteButton
+                label="حذف مدل تشخیص گفتار عصبی از حافظهٔ برنامه"
+                disabled={busy}
+                onConfirm={handleSileroDelete}
+                onError={() => showToast("حذف مدل تشخیص گفتار عصبی ناموفق بود.", "error")}
+              />
+            )}
+          </div>
+        )}
+      </div>
 
       <AlwaysOnVoiceCard hasActiveModel={Boolean(activeModel)} />
     </section>
