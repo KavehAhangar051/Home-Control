@@ -1,10 +1,14 @@
 "use client";
 
-import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import { Button } from "@/components/ui/button";
+import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import type { AnalogRangeRule, Segment, SegmentRule } from "@/features/iot";
-import { clampAdcResolution, getAdcMaxValue, isAnalogInputSegment } from "@/features/iot";
-import { isDigitalSensorInput } from "@/features/iot";
+import {
+  clampAdcResolution,
+  getAdcMaxValue,
+  isAnalogInputSegment,
+  isDigitalSensorInput,
+} from "@/features/iot";
 import { AnalogRangeRuleEditor } from "./AnalogRangeRuleEditor";
 import type { ConditionAction } from "./ConditionActionItem";
 import { ConditionActionsList } from "./ConditionActionsList";
@@ -38,7 +42,7 @@ export function ConditionSegment({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-3 rounded-lg border border-border-color/70 bg-card-bg-solid p-2.5 sm:gap-5 sm:rounded-2xl sm:border-border-color sm:p-5"
+      className="flex flex-col gap-3 rounded-lg border border-border-color/70 bg-card-bg-solid p-2.5 [content-visibility:auto] [contain-intrinsic-size:auto_220px] [contain:layout_style] sm:gap-5 sm:rounded-2xl sm:border-border-color sm:p-5"
     >
       <header className="flex flex-col gap-2.5 border-b border-border-color/70 pb-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:pb-4">
         <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">

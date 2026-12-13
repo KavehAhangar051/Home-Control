@@ -108,9 +108,8 @@ export default function VoiceCommandsSection() {
             <Effect
               key="voice-empty-state"
               fade
-              blur={{ initialBlur: 5, blur: 0 }}
               slide={{ direction: "up", offset: 6 }}
-              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
               className="text-center py-fluid-lg px-fluid-md bg-card-bg-solid border border-dashed border-border-color rounded-2xl space-y-fluid-unit"
             >
               <p className="text-xs font-medium text-text-secondary">فرمانی ثبت نشده است</p>

@@ -2,12 +2,10 @@ import type { AuxNodeConfig, Segment } from "@/features/iot/hooks/store/types";
 import type { EspConfig } from "./config/types";
 
 export type PinsStateUpdater =
-  | Record<string, boolean>
-  | ((prev: Record<string, boolean>) => Record<string, boolean>);
+  Record<string, boolean> | ((prev: Record<string, boolean>) => Record<string, boolean>);
 
 export type PinsNumberUpdater =
-  | Record<string, number>
-  | ((prev: Record<string, number>) => Record<string, number>);
+  Record<string, number> | ((prev: Record<string, number>) => Record<string, number>);
 
 /**
  * Clean Architecture Dependency Inversion Bridge:
@@ -31,6 +29,10 @@ export interface IoTStoreBridge {
   setLocalIp: (ip: string | null) => void;
   setHasReceivedMqttStatus: (received: boolean) => void;
   setPinsState: (updater: PinsStateUpdater) => void;
+  setPinsStateAndAnalogValues?: (
+    pins: Record<string, boolean>,
+    analogValues: Record<string, number>,
+  ) => void;
   pinsAnalogValue: Record<string, number>;
   pinsLastNonZeroValue: Record<string, number>;
   pinsPwmResolution: Record<string, number>;

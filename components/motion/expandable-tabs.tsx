@@ -187,6 +187,20 @@ export function ExpandableTabs({
     };
   }, [visualOpenId]);
 
+  const panelRef = useRef<HTMLElement>(null);
+
+  const setPanelWillChange = useCallback((activeHint: boolean) => {
+    const el = panelRef.current;
+
+    if (el) {
+      el.style.willChange = activeHint ? "transform, opacity" : "auto";
+    }
+  }, []);
+
+  const handlePanelDragStart = useCallback(() => {
+    setPanelWillChange(true);
+  }, [setPanelWillChange]);
+
   const handlePanelDragEnd = useCallback(
     (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
       if (info.offset.y > 40 || info.velocity.y > 260) {
@@ -209,6 +223,7 @@ export function ExpandableTabs({
       <AnimatePresence mode="popLayout" initial={false}>
         {active ? (
           <m.section
+            ref={panelRef}
             key={active.id}
             id={`${panelId}-panel`}
             aria-labelledby={`${panelId}-panel-heading`}
@@ -217,7 +232,10 @@ export function ExpandableTabs({
             dragConstraints={{ top: 0, bottom: 110 }}
             dragElastic={{ top: 0.05, bottom: 0.25 }}
             dragSnapToOrigin
+            onDragStart={handlePanelDragStart}
             onDragEnd={handlePanelDragEnd}
+            onAnimationStart={() => setPanelWillChange(true)}
+            onAnimationComplete={() => setPanelWillChange(false)}
             variants={panelVariants}
             initial="enter"
             animate="center"
@@ -225,7 +243,6 @@ export function ExpandableTabs({
             style={{
               transformOrigin: "bottom center",
               backfaceVisibility: "hidden",
-              willChange: "transform, opacity",
               contain: "layout style",
               width: barWidth ?? undefined,
               minWidth: barWidth ? `min(${barWidth}px, calc(100vw - 1rem))` : undefined,
