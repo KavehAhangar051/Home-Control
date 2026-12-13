@@ -3,6 +3,7 @@ import type { SegmentRule } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { isSegmentRuleActive } from "@/features/iot/services/cloudflare/mappers";
 import { defaultDeviceSyncGateway } from "@/features/iot/services/deviceGatewayAdapter";
+import { withSegmentPublishers } from "@/features/iot/services/mqtt/lazyPublishers";
 import {
   type AnalogInputSegmentOptions,
   clampAdcResolution,
@@ -115,11 +116,9 @@ export function useSegmentUpdates() {
         setSegments((prev) => prev.map((s) => (s.id === id ? { ...s, rule: nextRule } : s)));
         const analogRanges = rule.analogRanges;
         const segmentsSnapshot = store.segments;
-        void import("@/features/iot/services/mqtt/segmentPublishers").then(
-          ({ publishUpdateAnalogRangeRulesCommand }) => {
-            publishUpdateAnalogRangeRulesCommand(inputPin, analogRanges, segmentsSnapshot);
-          },
-        );
+        withSegmentPublishers(({ publishUpdateAnalogRangeRulesCommand }) => {
+          publishUpdateAnalogRangeRulesCommand(inputPin, analogRanges, segmentsSnapshot);
+        });
 
         return;
       }
@@ -143,11 +142,9 @@ export function useSegmentUpdates() {
       const highActions = rule.highActions || [];
       const lowActions = rule.lowActions || [];
       const segmentsSnapshot = store.segments;
-      void import("@/features/iot/services/mqtt/segmentPublishers").then(
-        ({ publishUpdateRuleCommand }) => {
-          publishUpdateRuleCommand(inputPin, highActions, lowActions, segmentsSnapshot);
-        },
-      );
+      withSegmentPublishers(({ publishUpdateRuleCommand }) => {
+        publishUpdateRuleCommand(inputPin, highActions, lowActions, segmentsSnapshot);
+      });
     },
     [setSegments],
   );

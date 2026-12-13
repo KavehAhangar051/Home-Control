@@ -3,13 +3,14 @@ import { Info } from "@/components/ui/hugeicons-groups/controls";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { Segment } from "@/features/iot/hooks/store/types";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
-  ADC1_ALLOWED_PINS,
   ADC_INPUT_ONLY_PINS,
+  ADC1_ALLOWED_PINS,
   isAnalogInputType,
 } from "@/features/iot/utils/analogInput";
 import { isAnalogOutputType, RECOMMENDED_PWM_PINS } from "@/features/iot/utils/analogOutput";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { getEsp32PinMetadata } from "@/features/iot/utils/esp32PinMetadata";
 import {
   getOccupiedHwModuleLocalPins,
@@ -17,7 +18,6 @@ import {
 } from "@/features/iot/utils/hwModuleUtils";
 import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
 import { toAsciiDigits } from "@/lib/persianText";
-import type { Segment } from "../core/types";
 
 const RECOMMENDED_DIGITAL_OUTPUT_PINS = [
   4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33,

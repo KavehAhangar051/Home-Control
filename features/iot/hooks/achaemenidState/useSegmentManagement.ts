@@ -9,6 +9,7 @@ import type {
 } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
+import { withSegmentPublishers } from "@/features/iot/services/mqtt/lazyPublishers";
 import {
   type AnalogInputSegmentOptions,
   DEFAULT_ADC_RESOLUTION,
@@ -26,22 +27,21 @@ import {
   planRemoveSegmentWithAuxRestore,
   planUpdateAuxNode,
 } from "@/features/iot/utils/auxNodeUtils";
-import { findHwModuleByGroup, isModuleChannelSegment } from "@/features/iot/utils/hwModuleUtils";
 import {
   normalizeCompositeDevice,
   validateCompositeDeviceDraft,
 } from "@/features/iot/utils/compositeDevices";
+import type { DigitalInputSegmentOptions } from "@/features/iot/utils/digitalInput";
+import { findHwModuleByGroup, isModuleChannelSegment } from "@/features/iot/utils/hwModuleUtils";
 import {
   isLightingOutputSegment,
   type OutputDeviceCategory,
 } from "@/features/iot/utils/outputDevice";
-import type { DigitalInputSegmentOptions } from "@/features/iot/utils/digitalInput";
 import {
   canBridgeUserEditHardwareConfig,
   getActiveAuthUserSnapshot,
   reportAuthAuditEvent,
 } from "@/lib/authSessionBridge";
-
 import {
   createSegmentId,
   planAddSegment,
@@ -204,24 +204,20 @@ export function useSegmentManagement({
             analogInputOptions: adcMeta,
           };
 
-          void import("@/features/iot/services/mqtt/segmentPublishers").then(
-            ({ publishAddVirtualSegmentCommand }) => {
-              publishAddVirtualSegmentCommand(virtualPayload);
-            },
-          );
+          withSegmentPublishers(({ publishAddVirtualSegmentCommand }) => {
+            publishAddVirtualSegmentCommand(virtualPayload);
+          });
         } else {
-          void import("@/features/iot/services/mqtt/segmentPublishers").then(
-            ({ publishAddSegmentCommand }) => {
-              publishAddSegmentCommand(
-                created.id,
-                created.type,
-                Number(created.pin) | 0,
-                false,
-                pwmMeta,
-                adcMeta,
-              );
-            },
-          );
+          withSegmentPublishers(({ publishAddSegmentCommand }) => {
+            publishAddSegmentCommand(
+              created.id,
+              created.type,
+              Number(created.pin) | 0,
+              false,
+              pwmMeta,
+              adcMeta,
+            );
+          });
         }
       }
 
@@ -288,11 +284,9 @@ export function useSegmentManagement({
         name: plan.node.name,
       };
 
-      void import("@/features/iot/services/mqtt/segmentPublishers").then(
-        ({ publishUpsertAuxNodeCommand }) => {
-          publishUpsertAuxNodeCommand(auxPayload);
-        },
-      );
+      withSegmentPublishers(({ publishUpsertAuxNodeCommand }) => {
+        publishUpsertAuxNodeCommand(auxPayload);
+      });
 
       setAuxNodes(plan.nextAuxNodes);
       setGroupsOrder(plan.nextGroupsOrder);
@@ -341,11 +335,9 @@ export function useSegmentManagement({
         name: plan.node.name,
       };
 
-      void import("@/features/iot/services/mqtt/segmentPublishers").then(
-        ({ publishUpsertAuxNodeCommand }) => {
-          publishUpsertAuxNodeCommand(updatedAuxPayload);
-        },
-      );
+      withSegmentPublishers(({ publishUpsertAuxNodeCommand }) => {
+        publishUpsertAuxNodeCommand(updatedAuxPayload);
+      });
 
       setAuxNodes(plan.nextAuxNodes);
       setGroupsOrder(plan.nextGroupsOrder);
@@ -374,13 +366,11 @@ export function useSegmentManagement({
         );
 
         if (modSegments.length > 0) {
-          void import("@/features/iot/services/mqtt/segmentPublishers").then(
-            ({ publishDeleteSegmentCommand }) => {
-              for (const segment of modSegments) {
-                publishDeleteSegmentCommand(segment.id, segment.pin);
-              }
-            },
-          );
+          withSegmentPublishers(({ publishDeleteSegmentCommand }) => {
+            for (const segment of modSegments) {
+              publishDeleteSegmentCommand(segment.id, segment.pin);
+            }
+          });
         }
 
         removeHwModule(hwModule.moduleId);
@@ -476,11 +466,9 @@ export function useSegmentManagement({
       });
 
       if (removed && removed.type !== "placeholder") {
-        void import("@/features/iot/services/mqtt/segmentPublishers").then(
-          ({ publishDeleteSegmentCommand }) => {
-            publishDeleteSegmentCommand(removed.id, removed.pin);
-          },
-        );
+        withSegmentPublishers(({ publishDeleteSegmentCommand }) => {
+          publishDeleteSegmentCommand(removed.id, removed.pin);
+        });
       }
     },
     [setSegments],
@@ -501,13 +489,11 @@ export function useSegmentManagement({
         );
 
         if (modSegments.length > 0) {
-          void import("@/features/iot/services/mqtt/segmentPublishers").then(
-            ({ publishDeleteSegmentCommand }) => {
-              for (const segment of modSegments) {
-                publishDeleteSegmentCommand(segment.id, segment.pin);
-              }
-            },
-          );
+          withSegmentPublishers(({ publishDeleteSegmentCommand }) => {
+            for (const segment of modSegments) {
+              publishDeleteSegmentCommand(segment.id, segment.pin);
+            }
+          });
         }
 
         removeHwModule(hwModule.moduleId);
@@ -544,11 +530,9 @@ export function useSegmentManagement({
       const auxNode = findAuxNodeByGroup(store.auxNodes, groupId);
 
       if (auxNode) {
-        void import("@/features/iot/services/mqtt/segmentPublishers").then(
-          ({ publishDeleteAuxNodeCommand }) => {
-            publishDeleteAuxNodeCommand(auxNode.nodeId, true, auxNode.mac);
-          },
-        );
+        withSegmentPublishers(({ publishDeleteAuxNodeCommand }) => {
+          publishDeleteAuxNodeCommand(auxNode.nodeId, true, auxNode.mac);
+        });
         removeAuxNode(auxNode.nodeId);
         setGroupsOrder(
           (prev) => planRemoveGroup({ groupsOrder: prev, segments: [], groupId }).nextGroupsOrder,
@@ -581,13 +565,11 @@ export function useSegmentManagement({
       );
 
       if (segmentsToDelete.length > 0) {
-        void import("@/features/iot/services/mqtt/segmentPublishers").then(
-          ({ publishDeleteSegmentCommand }) => {
-            for (const segment of segmentsToDelete) {
-              publishDeleteSegmentCommand(segment.id, segment.pin);
-            }
-          },
-        );
+        withSegmentPublishers(({ publishDeleteSegmentCommand }) => {
+          for (const segment of segmentsToDelete) {
+            publishDeleteSegmentCommand(segment.id, segment.pin);
+          }
+        });
       }
 
       setGroupsOrder(

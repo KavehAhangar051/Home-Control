@@ -1,13 +1,13 @@
 "use client";
 
 import { useMemo } from "react";
-import { cn } from "@/lib/utils";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { Segment } from "@/features/iot/hooks/store/types";
 import type { AuxNodeConfig } from "@/features/iot/services/config/types";
 import {
   AUX_CHIP_META,
@@ -17,7 +17,7 @@ import {
   LOCAL_GPIO_MIN,
 } from "@/features/iot/utils/auxNodeUtils";
 import { toAsciiDigits } from "@/lib/persianText";
-import type { Segment } from "../core/types";
+import { cn } from "@/lib/utils";
 
 interface VirtualPinSelectorProps {
   auxNodes: AuxNodeConfig[];
