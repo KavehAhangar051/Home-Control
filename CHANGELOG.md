@@ -1,3 +1,7 @@
+## Native 1.12.0 (79246) — Two-pass offline voice recognition
+
+- Gate speech with optional verified Silero VAD and fall back to the existing mathematical detector. Replay up to five seconds of audio after a wake match; armed follow-up commands bypass the wake decoder.
+
 ## Native 1.11.3 (79245) — Optional Silero VAD foundation
 
 - Prepare the official Sherpa ONNX Android AAR and a standalone 16 kHz Silero gate. No activation, model download, or change to the existing Vosk listening loop.
