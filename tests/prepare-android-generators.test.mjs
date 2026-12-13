@@ -11,6 +11,7 @@ import {
   prepareDailyIconShortcutsPlugin,
 } from "../scripts/native/daily-icon-shortcuts.mjs";
 import { prepareKotlinVoiceEngine } from "../scripts/native/kotlin-voice-engine.mjs";
+import { prepareSileroVadGate } from "../scripts/native/silero-vad-gate.mjs";
 
 describe("Android native source generators", () => {
   it("generates package-scoped Java and Kotlin sources consistently across repeated runs", async () => {
@@ -24,6 +25,7 @@ describe("Android native source generators", () => {
       "VoiceAudioDsp.kt",
       "KotlinVoicePlugin.kt",
       "ClosedVoiceDispatch.java",
+      "SileroVadGate.kt",
     ];
     const generators = [
       prepareNativePermissionsPlugin,
@@ -31,6 +33,7 @@ describe("Android native source generators", () => {
       prepareDailyIconAlarmReceiver,
       prepareAlwaysOnVoiceService,
       prepareKotlinVoiceEngine,
+      prepareSileroVadGate,
     ];
 
     try {
@@ -65,6 +68,20 @@ describe("Android native source generators", () => {
       const service = firstPass[3];
       const dsp = firstPass[4];
       const closed = firstPass[6];
+      const gate = firstPass[7];
+      assert.doesNotMatch(service, /SileroVadGate|sherpa\.onnx/);
+      assert.ok(gate.includes("class SileroVadGate"));
+      assert.ok(gate.includes('const val MODEL = "silero_vad.onnx"'));
+      assert.ok(gate.includes('MessageDigest.getInstance("SHA-256")'));
+      assert.ok(gate.includes("const val WINDOW = 512"));
+      assert.ok(gate.includes("sampleRate = 16000, numThreads = 1"));
+      assert.equal(gate.match(/FloatArray\(/g)?.length, 1);
+      assert.match(
+        gate,
+        /fun acceptPcm16\(samples: ShortArray, offset: Int, length: Int\): Boolean/,
+      );
+      assert.match(gate, /vad.acceptWaveform\(frame\)[\s\S]*vad.isSpeechDetected\(\)/);
+      assert.match(gate, /detector = null[\s\S]*vad.release\(\)/);
       assert.match(dsp, /power < 40\.0 \* 40\.0/);
       assert.ok(dsp.includes("(2600.0 / sqrt(power)).coerceIn(1.0, 6.0)"));
       assert.ok(dsp.includes("kotlin.math.abs(x) - 24000.0"));
@@ -194,6 +211,117 @@ fun main() {
       execFileSync(path.join(process.env.JAVA_HOME, "bin", "java"), ["-jar", "wake.jar"], {
         cwd: dir,
       });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+}
+
+it("pins the official static Sherpa AAR without changing Vosk ABI coverage", async () => {
+  const prepare = await readFile(
+    new URL("../scripts/prepare-android.mjs", import.meta.url),
+    "utf8",
+  );
+  assert.ok(
+    prepare.includes("await prepareSileroVadGate(path.dirname(activityPath), packageName)"),
+  );
+  assert.ok(prepare.includes("await configureSherpaDependency()"));
+  assert.ok(prepare.includes("https://github.com/k2-fsa/sherpa-onnx/releases/download"));
+  assert.ok(prepare.includes('const module = "sherpa-onnx-static-link-onnxruntime"'));
+  assert.ok(prepare.includes('const version = "1.12.34"'));
+  assert.ok(prepare.includes("v[revision]/[artifact]-[revision].[ext]"));
+  assert.ok(prepare.includes("implementation 'com.k2fsa.sherpa.onnx:${module}:${version}@aar'"));
+  assert.ok(prepare.includes("pickFirsts += ['**/libc++_shared.so']"));
+  assert.ok(prepare.includes("include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'"));
+  assert.ok(prepare.includes("-keep class com.k2fsa.sherpa.onnx.*VadModelConfig"));
+});
+
+// Optional local JVM harness. No network, native binaries or model are required for generator tests.
+if (process.env.KOTLINC && process.env.JAVA_HOME && process.env.SILERO_VAD_MODEL) {
+  it("runs the generated gate against a recording Vad double and a verified Silero model", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "silero-gate-jvm-"));
+    try {
+      await prepareSileroVadGate(dir, "voice.test");
+      const files = {
+        "Context.kt": `package android.content
+import java.io.File
+class Context(val filesDir: File, val assets: Assets)
+class Assets(val dir: File) { fun open(name: String) = File(dir, name).inputStream() }`,
+        "Sherpa.kt": `package com.k2fsa.sherpa.onnx
+import android.content.Assets
+class SileroVadModelConfig(val model: String, val windowSize: Int, val threshold: Float)
+class VadModelConfig(val sampleRate: Int, val numThreads: Int, val provider: String, val sileroVadModelConfig: SileroVadModelConfig)
+class Vad(val assetManager: Assets?, val config: VadModelConfig) {
+    companion object { lateinit var last: Vad; var failLoad = false }
+    init { if (failLoad) throw UnsatisfiedLinkError(); last = this }
+    var calls = 0; var queued = false; var releases = 0; var failReset = false; var failRead = false
+    var buffer: FloatArray? = null
+    fun acceptWaveform(frame: FloatArray) {
+        if (failRead) error("inference failed")
+        check(!queued && (buffer == null || frame === buffer))
+        buffer = frame; calls++; queued = true
+    }
+    fun isSpeechDetected() = buffer!![0] == -1f
+    fun empty() = !queued
+    fun pop() { queued = false }
+    fun reset() { if (failReset) error("reset failed") }
+    fun release() { releases++ }
+}`,
+        "GateTest.kt": `package voice.test
+import android.content.*
+import java.io.File
+import com.k2fsa.sherpa.onnx.Vad
+fun main(args: Array<String>) {
+    val files = File("files").apply { mkdir() }
+    val assets = File("assets").apply { mkdir() }
+    val context = Context(files, Assets(assets))
+    val model = File(files, "silero_vad.onnx")
+    check(!SileroVadGate(context).isAvailable())
+    model.writeBytes(ByteArray(2327524))
+    check(!SileroVadGate(context).isAvailable())
+    val asset = File(args.single()).copyTo(File(assets, model.name))
+    Vad.failLoad = true
+    check(!SileroVadGate(context).isAvailable())
+    Vad.failLoad = false
+    val gate = SileroVadGate(context, "quiet")
+    val vad = Vad.last
+    check(gate.isAvailable() && vad.assetManager != null)
+    check(vad.config.sileroVadModelConfig.threshold == 0.35f)
+    asset.copyTo(model, overwrite = true)
+    val pcm = ShortArray(1026)
+    pcm[1] = Short.MIN_VALUE; pcm[512] = Short.MAX_VALUE
+    check(!gate.acceptPcm16(pcm, -1, 512) && !gate.acceptPcm16(pcm, 1, Int.MAX_VALUE))
+    check(!gate.acceptPcm16(pcm, 1, 300) && vad.calls == 0)
+    check(gate.acceptPcm16(pcm, 301, 212) && vad.calls == 1)
+    check(vad.buffer!![511] == 32767f / 32768f && !vad.queued)
+    gate.acceptPcm16(pcm, 1, 511); gate.reset()
+    check(!gate.acceptPcm16(pcm, 1, 1) && vad.calls == 1)
+    gate.reset()
+    check(gate.acceptPcm16(pcm, 1, 1024) && vad.calls == 3 && !vad.queued)
+    vad.failRead = true
+    check(!gate.acceptPcm16(pcm, 1, 512) && !gate.isAvailable())
+    gate.close(); gate.close(); check(vad.releases == 1)
+    for ((mode, threshold) in listOf("balanced" to 0.50f, "noisy" to 0.65f)) {
+        val other = SileroVadGate(context, mode)
+        check(other.isAvailable() && Vad.last.assetManager == null)
+        check(Vad.last.config.sileroVadModelConfig.threshold == threshold)
+        Vad.last.failReset = true; other.reset()
+        check(!other.isAvailable() && Vad.last.releases == 1)
+    }
+}`,
+      };
+      for (const [file, source] of Object.entries(files))
+        await writeFile(path.join(dir, file), source);
+      execFileSync(
+        process.env.KOTLINC,
+        ["SileroVadGate.kt", ...Object.keys(files), "-include-runtime", "-d", "gate.jar"],
+        { cwd: dir },
+      );
+      execFileSync(
+        path.join(process.env.JAVA_HOME, "bin", "java"),
+        ["-jar", "gate.jar", path.resolve(process.env.SILERO_VAD_MODEL)],
+        { cwd: dir },
+      );
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

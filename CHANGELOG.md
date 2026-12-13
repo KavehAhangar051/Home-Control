@@ -1,3 +1,7 @@
+## Native 1.11.3 (79245) — Optional Silero VAD foundation
+
+- Prepare the official Sherpa ONNX Android AAR and a standalone 16 kHz Silero gate. No activation, model download, or change to the existing Vosk listening loop.
+
 ## Dashboard 1.48.3 / Native 1.11.2 (79244) — Continuous voice commands
 
 - Recognize joined default and custom wake prefixes and optional Persian connectors. Reuse the verified command for closed-task dispatch instead of checking the wake word twice.
