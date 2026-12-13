@@ -1,6 +1,6 @@
 "use client";
 
-import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { memo } from "react";
 import {
   Gauge,
   GaugeArc,
@@ -11,6 +11,7 @@ import {
   GaugeZones,
   type Zone,
 } from "@/components/gauge";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { getSegmentIcon } from "@/features/iot/utils/icons";
 import type { SensorFreshness } from "./sensorAnalytics";
 import type { SensorThresholdState } from "./sensorThresholds";
@@ -53,12 +54,19 @@ const FRESHNESS_TONE: Record<SensorFreshness["state"], string> = {
   empty: "border-border-color bg-bg-main text-text-muted",
 };
 
+const GAUGE_ARIA_FORMATTERS: readonly Intl.NumberFormat[] = [
+  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 }),
+  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 }),
+  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }),
+  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 3 }),
+];
+
 /**
  * The mobile-first reading surface: one gauge that carries the live value, the
  * unit, the sensor identity and its state, so the first screen answers
  * "how much is it right now" without a scroll.
  */
-export function SensorHeroGauge({
+export const SensorHeroGauge = memo(function SensorHeroGauge({
   sensorId,
   iconKey,
   label,
@@ -78,10 +86,8 @@ export function SensorHeroGauge({
   const animate = animationsEnabled && !reduceMotion;
   const thresholdAlarm = thresholdState === "above" || thresholdState === "below";
   const Icon = getSegmentIcon(iconKey);
-  const ariaValue =
-    value === null
-      ? "بدون مقدار"
-      : `${new Intl.NumberFormat("fa-IR", { maximumFractionDigits: decimals }).format(value)} ${unit}`;
+  const formatter = GAUGE_ARIA_FORMATTERS[Math.min(3, Math.max(0, Math.round(decimals)))];
+  const ariaValue = value === null ? "بدون مقدار" : `${formatter.format(value)} ${unit}`;
 
   return (
     <section
@@ -165,4 +171,4 @@ export function SensorHeroGauge({
       </div>
     </section>
   );
-}
+});

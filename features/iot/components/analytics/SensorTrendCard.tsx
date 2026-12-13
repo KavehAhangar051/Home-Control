@@ -1,10 +1,10 @@
 "use client";
 
 import { Download, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import {
-  useSensorLineChart,
   type SensorChartPoint,
+  useSensorLineChart,
 } from "@/components/charts/use-sensor-line-chart";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -28,10 +28,15 @@ export interface SensorTrendCardProps {
   onClear: () => void;
 }
 
+const TREND_FORMATTERS: readonly Intl.NumberFormat[] = [
+  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 }),
+  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 }),
+  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }),
+  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 3 }),
+];
+
 function format(value: number, decimals: number): string {
-  return new Intl.NumberFormat("fa-IR", {
-    maximumFractionDigits: Math.min(3, Math.max(0, decimals)),
-  }).format(value);
+  return TREND_FORMATTERS[Math.min(3, Math.max(0, Math.round(decimals)))].format(value);
 }
 
 function trendTone(trend: SensorTrend | null): string {
@@ -45,7 +50,7 @@ function trendTone(trend: SensorTrend | null): string {
  * at thumb height and the statistics in one compact row under the line instead
  * of three nested cards.
  */
-export function SensorTrendCard({
+export const SensorTrendCard = memo(function SensorTrendCard({
   points,
   statistics,
   trend,
@@ -170,4 +175,4 @@ export function SensorTrendCard({
       </div>
     </section>
   );
-}
+});

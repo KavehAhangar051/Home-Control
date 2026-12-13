@@ -5,11 +5,13 @@ import { useEffect, useState } from "react";
 import AudioInitializer from "@/components/AudioInitializer";
 import DashboardBootSkeleton from "@/components/DashboardBootSkeleton";
 import { AuthGate, useAuthStore, useUserPreferencesSync } from "@/features/auth";
-import { DashboardStyles } from "@/features/iot";
-import { useIoTStore } from "@/features/iot";
-import { useMediaQuery } from "@/features/iot";
-import { usePageVisibility } from "@/features/iot";
-import { usePreferencesStore } from "@/features/iot";
+import {
+  DashboardStyles,
+  useIoTStore,
+  useMediaQuery,
+  usePageVisibility,
+  usePreferencesStore,
+} from "@/features/iot";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { useCrossTabSync } from "@/lib/hooks/use-cross-tab-sync";
 import { useGpuDisplayObserver } from "@/lib/hooks/use-gpu-display";
@@ -94,6 +96,9 @@ export default function DashboardContainer() {
   const [hasFinePointer, setHasFinePointer] = useState(false);
   const isDesktopViewport = useMediaQuery("(min-width: 768px)");
 
+  const isDrawerOrModalRequested = useIoTStore(
+    (s) => s.isAutomationsMenuOpen || s.isAuxNodeModalOpen,
+  );
   const accent3 = useIoTStore((s) => s.accent3);
   const accent4 = useIoTStore((s) => s.accent4);
   const accent4Secondary = usePreferencesStore((s) => s.accent4Secondary);
@@ -167,7 +172,7 @@ export default function DashboardContainer() {
                 </div>
               </div>
 
-              <DashboardDrawers />
+              {(isPostPaintReady || isDrawerOrModalRequested) && <DashboardDrawers />}
               {isPostPaintReady && <ScrollToTopButton />}
               {isPostPaintReady && <DeferredPlatformRuntime />}
             </>

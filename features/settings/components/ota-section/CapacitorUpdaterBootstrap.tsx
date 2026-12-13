@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { getCapacitorPlatform, isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 
 const CLEANUP_MARKER = "capacitor-sw-cleanup";
@@ -67,11 +68,10 @@ export default function CapacitorUpdaterBootstrap() {
 
     let mounted = true;
     let timeoutId: number | undefined;
+    let cancelIdleCleanup: (() => void) | null = null;
 
-    // Acknowledge the loaded bundle immediately on every native launch.
-    // Do not wait for network requests, Service Worker cleanup, or app data.
-    // The updater is a native-only dependency. Keep it out of the browser's
-    // initial JavaScript graph and load it only after the platform guard.
+    // Acknowledge the loaded bundle immediately on every native launch so Capgo never
+    // rolls back the active OTA bundle. Heavy SW/CacheStorage cleanup runs post-paint in idle time.
     const updaterModule = import("@capgo/capacitor-updater");
 
     const readiness = updaterModule.then(({ CapacitorUpdater }) =>
@@ -86,13 +86,10 @@ export default function CapacitorUpdaterBootstrap() {
     });
 
     void Promise.race([readiness, timeout])
-      .then(async () => {
+      .then(() => {
         if (!mounted) return;
-        const { CapacitorUpdater } = await updaterModule;
-        const pluginVersion = await CapacitorUpdater.getPluginVersion().catch(() => "unavailable");
         console.info("[HomeControl:OTA] Native updater acknowledged the active bundle.", {
           platform: getCapacitorPlatform(),
-          pluginVersion,
         });
       })
       .catch((cause: unknown) => {
@@ -102,18 +99,26 @@ export default function CapacitorUpdaterBootstrap() {
         if (timeoutId !== undefined) window.clearTimeout(timeoutId);
       });
 
-    // Legacy PWA cleanup runs in parallel and cannot delay the readiness
-    // handshake. A controlled page reloads once after unregistering its worker.
-    void removeLegacyPwaRuntime()
-      .then((wasControlled) => {
-        if (mounted) reloadOnceAfterWorkerRemoval(wasControlled);
-      })
-      .catch((cause: unknown) => {
-        console.warn("[HomeControl:OTA] Legacy PWA cleanup failed.", cause);
-      });
+    // Defer legacy PWA ServiceWorker/CacheStorage enumeration until after First Paint so
+    // Android WebView cold start never competes with CacheStorage IPC on the main thread.
+    const rafId = window.requestAnimationFrame(() => {
+      cancelIdleCleanup = scheduleIdleTask(() => {
+        if (!mounted) return;
+
+        void removeLegacyPwaRuntime()
+          .then((wasControlled) => {
+            if (mounted) reloadOnceAfterWorkerRemoval(wasControlled);
+          })
+          .catch((cause: unknown) => {
+            console.warn("[HomeControl:OTA] Legacy PWA cleanup failed.", cause);
+          });
+      }, 2500);
+    });
 
     return () => {
       mounted = false;
+      window.cancelAnimationFrame(rafId);
+      cancelIdleCleanup?.();
 
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);
     };

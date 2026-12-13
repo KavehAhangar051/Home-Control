@@ -24,14 +24,21 @@ function getSegmentCardStyle(
   isSettingsOpen: boolean,
   segmentSpan: number,
   dissolving: boolean,
+  isLongList: boolean,
+  isUltraCompact: boolean,
 ): SegmentCardStyle {
+  const canIsolate = !isDragging && !isSettingsOpen && !dissolving;
+
   return {
     zIndex: isDragging ? 50 : isSettingsOpen ? 40 : "auto",
     opacity: dissolving ? 0 : isDragging ? 0.35 : 1,
     pointerEvents: dissolving ? "none" : undefined,
     scale: isDragging ? 0.96 : 1,
-    willChange: isDragging ? "transform, opacity" : undefined,
-    contain: isDragging || isSettingsOpen ? undefined : "layout style",
+    willChange: isDragging ? "transform" : undefined,
+    contain: canIsolate ? "layout style paint" : undefined,
+    contentVisibility: canIsolate && isLongList ? "auto" : undefined,
+    containIntrinsicSize:
+      canIsolate && isLongList ? (isUltraCompact ? "auto 78px" : "auto 108px") : undefined,
     "--segment-span": segmentSpan,
   };
 }
@@ -54,11 +61,11 @@ function DraggingSegmentSkeleton({
       className={`touch-none relative h-full ${SEGMENT_SPAN_CLASS} ${isSettingsOpen ? "!basis-full !max-w-full" : ""}`}
     >
       <div
-        className={`size-full border-2 border-dashed border-accent3-medium/35 bg-card-bg/40 rounded-2xl transition-colors duration-200 ${
+        className={`size-full border-2 border-dashed border-accent3-medium/35 bg-card-bg/40 rounded-2xl ${
           isUltraCompact ? "min-h-[78px]" : "min-h-[108px]"
         } flex items-center justify-center`}
       >
-        <div className="size-5 rounded-full border-2 border-accent3-medium/20 border-t-accent3 animate-spin opacity-40" />
+        <div className="size-4 rounded-full border-2 border-accent3-medium/35 opacity-50" />
       </div>
     </div>
   );
@@ -129,11 +136,6 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
 
   const segmentSpan = getSegmentGridLayout(groupItemsCount, groupMaxCols).getItemSpan(index);
 
-  const style = useMemo(
-    () => getSegmentCardStyle(isDragging, isSettingsOpen, segmentSpan, dissolving),
-    [isDragging, isSettingsOpen, segmentSpan, dissolving],
-  );
-
   const { densityFactor, isUltraCompact, isCompact, isMobileTwoCol } = useSegmentDensity({
     groupMaxCols,
     groupItemsCount,
@@ -141,6 +143,21 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
     parentGroupsCols,
     isMobilePortrait: Boolean(props.isMobilePortrait),
   });
+
+  const isLongList = groupItemsCount > 6;
+
+  const style = useMemo(
+    () =>
+      getSegmentCardStyle(
+        isDragging,
+        isSettingsOpen,
+        segmentSpan,
+        dissolving,
+        isLongList,
+        isUltraCompact,
+      ),
+    [isDragging, isSettingsOpen, segmentSpan, dissolving, isLongList, isUltraCompact],
+  );
 
   if (props.isOverlayItem) {
     return (
@@ -189,6 +206,7 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
     <div
       ref={setCardRef}
       style={style}
+      data-sortable-card
       className={`relative h-full ${dissolving ? "transition-none" : "transition-opacity duration-200"} ${SEGMENT_SPAN_CLASS} ${isSettingsOpen ? "z-40" : ""}`}
     >
       <ActiveCard
@@ -208,6 +226,7 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
 export default React.memo(SortableSegmentCard, (prevProps, nextProps) => {
   return (
     prevProps.segment === nextProps.segment &&
+    prevProps.groupName === nextProps.groupName &&
     prevProps.parentGroupsCols === nextProps.parentGroupsCols &&
     prevProps.groupMaxCols === nextProps.groupMaxCols &&
     prevProps.groupItemsCount === nextProps.groupItemsCount &&

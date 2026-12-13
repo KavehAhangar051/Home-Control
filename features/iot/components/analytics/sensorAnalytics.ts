@@ -422,3 +422,62 @@ export function getRangeSummary(
     trend: buildTrendFromStats(count, minValue, maxValue, firstAt, firstValue, lastAt, lastValue),
   };
 }
+
+export const DEFAULT_CHART_MAX_POINTS = 160;
+
+/**
+ * Peak-and-valley preserving Min/Max bucketing downsampler.
+ * Keeps the first and last samples verbatim and preserves both the minimum and maximum
+ * reading within every interior bucket in chronological order so spikes and troughs
+ * stay visually identical to the full series while keeping SVG/DOM lightweight at 60FPS.
+ */
+export function downsampleSensorPoints(
+  points: readonly SensorHistoryPoint[],
+  maxPoints = DEFAULT_CHART_MAX_POINTS,
+): readonly SensorHistoryPoint[] {
+  const len = points.length;
+  const safeMax = Math.max(4, Math.floor(maxPoints));
+
+  if (len <= safeMax) return points;
+
+  const interiorCount = len - 2;
+  const bucketCount = Math.max(1, Math.floor((safeMax - 2) / 2));
+  const bucketSize = interiorCount / bucketCount;
+  const result: SensorHistoryPoint[] = [points[0]];
+
+  for (let b = 0; b < bucketCount; b += 1) {
+    const start = 1 + Math.floor(b * bucketSize);
+    const end = Math.min(len - 1, 1 + Math.floor((b + 1) * bucketSize));
+
+    if (start >= end) continue;
+
+    let minIdx = start;
+    let maxIdx = start;
+    let minVal = points[start].value;
+    let maxVal = minVal;
+
+    for (let i = start + 1; i < end; i += 1) {
+      const val = points[i].value;
+
+      if (val < minVal) {
+        minVal = val;
+        minIdx = i;
+      } else if (val > maxVal) {
+        maxVal = val;
+        maxIdx = i;
+      }
+    }
+
+    if (minIdx === maxIdx) {
+      result.push(points[minIdx]);
+    } else if (minIdx < maxIdx) {
+      result.push(points[minIdx], points[maxIdx]);
+    } else {
+      result.push(points[maxIdx], points[minIdx]);
+    }
+  }
+
+  result.push(points[len - 1]);
+
+  return result;
+}
