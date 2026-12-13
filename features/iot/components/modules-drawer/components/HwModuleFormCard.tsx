@@ -12,12 +12,23 @@ import type { HwModuleKind } from "@/features/iot/hooks/store/types";
 import {
   getHwModuleKindMeta,
   HW_MODULE_KINDS,
+  isHwModuleKind,
   MAX_SHIFT_REG_CHIPS,
   SHIFT_REG_CHANNELS_PER_CHIP,
 } from "@/features/iot/utils/hwModuleUtils";
 import { toAsciiDigits } from "@/lib/persianText";
 
 const CHIP_COUNT_OPTIONS = [1, 2, 3, 4] as const;
+
+/**
+ * Applies the module kind the user picked in the select.
+ *
+ * The select yields a plain string; only a value that is still one of the shipped module kinds is
+ * forwarded, so the form never receives an unknown kind from a stale render.
+ */
+function applySelectedKind(selected: string, onKindChange: (kind: HwModuleKind) => void): void {
+  if (isHwModuleKind(selected)) onKindChange(selected);
+}
 
 interface HwModuleFormCardProps {
   isEditMode: boolean;
@@ -138,7 +149,7 @@ export default function HwModuleFormCard({
                 id={`${formId}-kind`}
                 dir="rtl"
                 value={kind}
-                onChange={(e) => onKindChange(e.target.value as HwModuleKind)}
+                onChange={(e) => applySelectedKind(e.target.value, onKindChange)}
                 className="h-11 w-full rounded-xl"
               >
                 {HW_MODULE_KINDS.map((opt) => (
@@ -187,7 +198,7 @@ export default function HwModuleFormCard({
                 value={title}
                 onChange={(e) => onTitleChange(e.target.value)}
                 placeholder="مثال: شیفت‌رجیستر روشنایی طبقه اول"
-                className="h-11 text-sm"
+                className="h-11 text-base sm:text-sm"
               />
             </div>
 
@@ -203,7 +214,7 @@ export default function HwModuleFormCard({
                 value={groupName}
                 onChange={(e) => onGroupNameChange(e.target.value)}
                 placeholder="در صورت خالی بودن برابر نام ماژول است"
-                className="h-11 text-sm"
+                className="h-11 text-base sm:text-sm"
               />
             </div>
           </div>
@@ -224,7 +235,7 @@ export default function HwModuleFormCard({
                     pinField.onChange(toAsciiDigits(e.target.value).replace(/[^0-9]/g, ""))
                   }
                   placeholder={pinField.placeholder}
-                  className="h-11 font-mono text-sm tabular-nums"
+                  className="h-11 font-mono text-base tabular-nums sm:text-sm"
                 />
               </div>
             ))}

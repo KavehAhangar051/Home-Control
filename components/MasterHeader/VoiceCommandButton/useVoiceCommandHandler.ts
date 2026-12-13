@@ -144,6 +144,7 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
 
     const { voskGrammarBiasEnabled, alwaysOnWakeWord } = usePreferencesStore.getState();
     const initialSafeGroupNames = getSafeVoiceGroupNames(allSegments, visibleSegments);
+
     const contextualPhrases = getContextualPhrases(
       configuredCommands,
       visibleSegments,
@@ -170,14 +171,17 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
         }
 
         const { voiceCommands, macros, segments, compositeDevices } = useIoTStore.getState();
+
         const permittedSegments = segments.filter(
           (seg) =>
             isSegmentVisibleForBridgeUser(latestUser, seg.id, seg.group || "Test") &&
             canBridgeUserControlPin(latestUser, seg.pin, segments, compositeDevices),
         );
+
         const permittedMacros = macros.filter((m) =>
           canBridgeUserExecuteMacro(latestUser, m, segments, compositeDevices),
         );
+
         const safeGroupNames = getSafeVoiceGroupNames(segments, permittedSegments);
 
         const candidates =

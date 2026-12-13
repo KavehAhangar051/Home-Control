@@ -78,6 +78,36 @@ function isRetryableCloudflareError(cause: unknown): boolean {
   return true;
 }
 
+/** What one Worker call needs to say about its own request headers. */
+interface WorkerHeaderNeeds {
+  accept?: boolean;
+  jsonBody?: boolean;
+  bearerToken: string | null;
+}
+
+/**
+ * Headers for a Cloudflare Worker call.
+ *
+ * `Headers` is the platform owner type here: it needs no index-signature annotation, it keeps
+ * the header names in one place for both call sites, and the bearer token is set the same way
+ * whether or not the caller already had a token.
+ */
+function buildWorkerHeaders({
+  accept = false,
+  jsonBody = false,
+  bearerToken,
+}: WorkerHeaderNeeds): Headers {
+  const headers = new Headers();
+
+  if (accept) headers.set("Accept", "application/json");
+
+  if (jsonBody) headers.set("Content-Type", "application/json");
+
+  if (bearerToken) headers.set("Authorization", `Bearer ${bearerToken}`);
+
+  return headers;
+}
+
 async function fetchCloudflareConfigOnce(
   url: string,
   baseUrl: string,
@@ -90,15 +120,8 @@ async function fetchCloudflareConfigOnce(
     // A retry may run after a Worker switch. Never forward a new session to the old URL.
     if (baseUrl !== getCloudflareWorkerUrl()) throw new HttpStatusError(409, "Worker changed");
 
-    const headers: Record<string, string> = {
-      Accept: "application/json",
-    };
-
     const bearerToken = getActiveAuthBackend() === "cloudflare" ? getAuthBearerToken() : null;
-
-    if (bearerToken) {
-      headers.Authorization = `Bearer ${bearerToken}`;
-    }
+    const headers = buildWorkerHeaders({ accept: true, bearerToken });
 
     const fetchInit: RequestInit & { priority?: "high" | "low" | "auto" } = {
       method: "GET",
@@ -122,12 +145,14 @@ async function fetchCloudflareConfigOnce(
     }
 
     const data = await res.json();
+
     if (
       baseUrl !== getCloudflareWorkerUrl() ||
       (bearerToken && bearerToken !== getAuthBearerToken())
     ) {
       throw new HttpStatusError(409, "Worker session changed");
     }
+
     const parsed = deserializeFromCloudflare(data);
     // Keep active endpoint authoritative; older saved configs may contain legacy URL.
     parsed.worker_url = baseUrl;
@@ -260,6 +285,7 @@ async function sendWorkerPostOnce(
 
   try {
     const activeWorkerUrl = getCloudflareWorkerUrl();
+
     if (!activeWorkerUrl || !url.startsWith(`${activeWorkerUrl}/`)) {
       throw new HttpStatusError(409, "Worker changed");
     }
@@ -268,15 +294,8 @@ async function sendWorkerPostOnce(
     // Browser Fetch `keepalive` enforces a strict 64 KiB body cap; use conservative UTF-8 estimate.
     const canKeepalive = serializedBody.length * 3 < 60_000;
 
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-    };
-
     const bearerToken = getActiveAuthBackend() === "cloudflare" ? getAuthBearerToken() : null;
-
-    if (bearerToken) {
-      headers.Authorization = `Bearer ${bearerToken}`;
-    }
+    const headers = buildWorkerHeaders({ jsonBody: true, bearerToken });
 
     const fetchInit: RequestInit & { priority?: "high" | "low" | "auto" } = {
       method: "POST",

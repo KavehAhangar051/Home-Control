@@ -4,6 +4,7 @@ import { useState } from "react";
 // Source: https://microinteractions.dev/worm-dots/
 import { WormDots } from "@/components/microinteractions/worm-dots";
 import { ChromaticTextReveal } from "@/components/motion/chromatic-text-reveal";
+import DashboardBlueprintStageshow from "@/components/stageshow/DashboardBlueprintStageshow";
 import WelcomeStageshow, { type WelcomeStageScene } from "@/components/stageshow/WelcomeStageshow";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Lightbulb, Network, Workflow } from "@/components/ui/hugeicons-groups/welcome";
@@ -84,6 +85,14 @@ export default function WelcomePortal() {
               </div>
 
               <WelcomeStageshow activeScene={activeScene} />
+            </div>
+
+            <div className="space-y-2 border-t border-border-color pt-fluid-md">
+              <h3 className="heading-item">نقشهٔ فنی داشبورد</h3>
+              <p className="text-sm leading-6 text-text-secondary">
+                ساختار داشبورد را در چهار گام ببین و دلیل هر بخش را بررسی کن.
+              </p>
+              <DashboardBlueprintStageshow />
             </div>
           </CardContent>
 

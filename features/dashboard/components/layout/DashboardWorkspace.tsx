@@ -53,7 +53,10 @@ const ProfileWorkspace = createRetryableLazy(
   },
 );
 
-const UsersManagementWorkspace = createRetryableLazy<Record<string, unknown>>(
+/** `UsersManagementWorkspace` takes no props; the lazy wrapper still needs a props type. */
+type UsersManagementWorkspaceProps = Record<never, never>;
+
+const UsersManagementWorkspace = createRetryableLazy<UsersManagementWorkspaceProps>(
   () =>
     import("@/features/auth").then((mod) => ({
       default: mod.UsersManagementWorkspace,

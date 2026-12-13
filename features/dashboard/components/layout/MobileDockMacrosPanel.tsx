@@ -58,7 +58,10 @@ export default function MobileDockMacrosPanel({
                 <MacroGlyph icon={macro.icon} className="size-4" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-semibold leading-4 text-text-primary">
+                <span
+                  className="block truncate text-xs font-semibold leading-4 text-text-primary"
+                  title={macro.title}
+                >
                   {macro.title}
                 </span>
                 <span className="block truncate text-xs leading-5 tabular-nums text-text-secondary">

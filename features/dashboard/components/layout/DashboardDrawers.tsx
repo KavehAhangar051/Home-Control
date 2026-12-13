@@ -9,10 +9,7 @@ const AutomationsDrawer = dynamic(() => import("@/features/iot/public/Automation
   ssr: false,
 });
 
-const AuxNodeModal = dynamic(
-  () => import("@/features/iot/public/AuxNodeModal"),
-  { ssr: false },
-);
+const AuxNodeModal = dynamic(() => import("@/features/iot/public/AuxNodeModal"), { ssr: false });
 
 const DRAWER_UNMOUNT_DELAY_MS = 380;
 const MODAL_UNMOUNT_DELAY_MS = 320;

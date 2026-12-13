@@ -66,7 +66,9 @@ async function readPixelFontBytes(url: string): Promise<ArrayBuffer> {
  */
 export function ensureDashboardPixelFont(): Promise<boolean> {
   if (typeof document === "undefined") return Promise.resolve(false);
+
   if (typeof FontFace === "undefined" || !document.fonts) return Promise.resolve(false);
+
   if (pixelFontLoaded) return Promise.resolve(true);
 
   if (pendingPixelFontLoad) return pendingPixelFontLoad;
@@ -75,6 +77,7 @@ export function ensureDashboardPixelFont(): Promise<boolean> {
     try {
       const url = resolvePixelFontAssetUrl(PIXEL_FONT_PATH);
       const bytes = await readPixelFontBytes(url);
+
       const face = new FontFace(PIXEL_FONT_FAMILY, bytes, {
         weight: "400",
         style: "normal",

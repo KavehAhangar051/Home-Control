@@ -5,6 +5,7 @@
  */
 
 export type BridgeUserRole = "owner" | "manager" | "member";
+
 export type BridgeAuthBackend = "cloudflare" | "local";
 
 export type BridgeDeviceAccessMode = "all" | "allowlist" | "denylist";
@@ -42,6 +43,7 @@ export interface BridgeAuditEventInput {
 }
 
 type AuthSnapshotListener = () => void;
+
 type AuditReporter = (event: BridgeAuditEventInput) => void;
 
 let activeBearerToken: string | null = null;

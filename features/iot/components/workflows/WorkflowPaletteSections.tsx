@@ -171,7 +171,10 @@ export function PaletteSegmentsSection({
               className="group flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-border-color bg-bg-main/50 px-3 py-2 text-start transition-[border-color,background-color,transform] duration-150 hover:border-accent3 hover:bg-card-hover-bg [-webkit-tap-highlight-color:transparent] active:scale-[0.98]"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[11px] font-bold text-text-primary">
+                <span
+                  className="block truncate text-[11px] font-bold text-text-primary"
+                  title={seg.title}
+                >
                   {seg.title}
                 </span>
                 <span

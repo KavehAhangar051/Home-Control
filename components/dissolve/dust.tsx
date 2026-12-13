@@ -1,5 +1,6 @@
 "use client";
 
+import { scheduleIdleWork } from "@/lib/capabilityProbe";
 import {
   createContext,
   type ReactNode,
@@ -23,6 +24,7 @@ function isDashboardMotionReduced(): boolean {
 }
 
 type DissolveEngine = typeof import("./engine");
+
 type DissolveKit = typeof import("./kit");
 
 let enginePromise: Promise<DissolveEngine> | null = null;
@@ -76,11 +78,7 @@ export function preloadDissolve(options?: { immediate?: boolean }): void {
     return;
   }
 
-  if (typeof window.requestIdleCallback === "function") {
-    window.requestIdleCallback(warm, { timeout: 1500 });
-  } else {
-    window.setTimeout(warm, 150);
-  }
+  scheduleIdleWork(warm, { idleTimeoutMs: 1500, fallbackDelayMs: 150 });
 }
 
 /** Releases the shared rendering stage when its root provider leaves the application tree. */

@@ -116,6 +116,7 @@ export default function DashboardContainer() {
   const isDrawerOrModalRequested = useIoTStore(
     (s) => s.isAutomationsMenuOpen || s.isAuxNodeModalOpen,
   );
+
   const accent3 = useIoTStore((s) => s.accent3);
   const accent4 = useIoTStore((s) => s.accent4);
   const accent4Secondary = usePreferencesStore((s) => s.accent4Secondary);

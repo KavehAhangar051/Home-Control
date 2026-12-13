@@ -70,6 +70,7 @@ export function useUsersManagementEditor({
       setShowResetPassword(false);
       setResetPasswordValue("");
       setResetPasswordError("");
+
       return;
     }
 
@@ -85,20 +86,27 @@ export function useUsersManagementEditor({
 
     if (!cleanDisplayName) {
       showToast("نام نمایشی نمی‌تواند خالی باشد.", "error");
+
       return;
     }
 
     setIsSavingUser(true);
+
     const result = await updateUser(user.id, {
       displayName: cleanDisplayName,
       role: draft.role,
       status: draft.status,
       permissions: draft.permissions,
     });
+
     setIsSavingUser(false);
 
     if (!result.ok) {
-      showToast(result.error || "ذخیره دسترسی‌ها انجام نشد. اتصال به سرور را بررسی کنید و دوباره تلاش کنید.", "error");
+      showToast(
+        result.error || "ذخیره دسترسی‌ها انجام نشد. اتصال به سرور را بررسی کنید و دوباره تلاش کنید.",
+        "error",
+      );
+
       return;
     }
 
@@ -113,6 +121,7 @@ export function useUsersManagementEditor({
 
     if (passwordError) {
       setResetPasswordError(passwordError);
+
       return;
     }
 
@@ -122,6 +131,7 @@ export function useUsersManagementEditor({
 
     if (!result.ok) {
       setResetPasswordError(result.error || "بازنشانی رمز عبور ناموفق بود.");
+
       return;
     }
 
@@ -138,6 +148,7 @@ export function useUsersManagementEditor({
 
     if (!result.ok) {
       showToast(result.error || "حذف کاربر ناموفق بود.", "error");
+
       return;
     }
 

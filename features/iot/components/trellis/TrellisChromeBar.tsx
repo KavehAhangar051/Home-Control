@@ -255,7 +255,10 @@ export default function TrellisChromeBar({
                                   aria-hidden="true"
                                 />
                               )}
-                              <span className="min-w-0 flex-1 truncate text-xs font-medium text-text-primary">
+                              <span
+                                className="min-w-0 flex-1 truncate text-xs font-medium text-text-primary"
+                                title={entry.name}
+                              >
                                 {entry.name}
                               </span>
                               <span className="shrink-0 rounded border border-border-color bg-secondary px-1.5 py-0.5 text-[10px] text-text-muted">

@@ -106,7 +106,7 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
               onChange={(e) => {
                 if (isMacroHttpMethod(e.target.value)) patchRequest({ method: e.target.value });
               }}
-              className="min-h-10 bg-card-bg-solid font-mono text-[13px] sm:min-h-9 sm:text-sm"
+              className="min-h-10 bg-card-bg-solid font-mono text-base sm:min-h-9 sm:text-sm"
               dir="ltr"
             >
               {VALID_MACRO_HTTP_METHODS.map((m) => (
@@ -160,7 +160,7 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
           value={current.url}
           onChange={(e) => patchRequest({ url: e.target.value })}
           placeholder="http://192.168.1.50/json/state"
-          className="min-h-10 bg-card-bg-solid font-mono text-[13px] sm:min-h-9 sm:text-sm"
+          className="min-h-10 bg-card-bg-solid font-mono text-base sm:min-h-9 sm:text-sm"
         />
       </div>
 
@@ -202,7 +202,7 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
                   type="text"
                   value={hdr.value}
                   onChange={(e) => handleUpdateHeader(hIdx, "value", e.target.value)}
-                  placeholder="Bearer ..."
+                  placeholder="Bearer …"
                   aria-label="مقدار سربرگ"
                   className="min-h-10 bg-card-bg-solid px-2 font-mono text-base sm:min-h-9 sm:px-3 sm:text-sm"
                 />
@@ -232,7 +232,7 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
               id={contentTypeId}
               value={current.contentType ?? "application/json"}
               onChange={(e) => patchRequest({ contentType: e.target.value })}
-              className="min-h-10 bg-card-bg-solid font-mono text-[13px] sm:min-h-9 sm:text-sm"
+              className="min-h-10 bg-card-bg-solid font-mono text-base sm:min-h-9 sm:text-sm"
               dir="ltr"
             >
               {CONTENT_TYPE_PRESETS.map((ct) => (
@@ -254,7 +254,7 @@ export function MacroHttpActionFields({ index, request, onChange }: MacroHttpAct
               value={current.body ?? ""}
               onChange={(e) => patchRequest({ body: e.target.value })}
               placeholder='{"on": true}'
-              className="min-h-10 bg-card-bg-solid font-mono text-[13px] sm:min-h-9 sm:text-sm"
+              className="min-h-10 bg-card-bg-solid font-mono text-base sm:min-h-9 sm:text-sm"
             />
           </div>
         </div>

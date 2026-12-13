@@ -110,7 +110,10 @@ const MacroMenuRow = React.memo(function MacroMenuRow({
           <MacroGlyph icon={macro.icon} className="size-4" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-xs font-semibold text-text-primary">
+          <span
+            className="block truncate text-xs font-semibold text-text-primary"
+            title={macro.title}
+          >
             {macro.title}
           </span>
           <span className="block text-[11px] tabular-nums text-text-muted">
@@ -344,7 +347,9 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
                   <MacroGlyph icon={singleMacro.icon} className="size-3.5" />
                 )}
               </span>
-              <span className="max-w-[9.5rem] truncate">{singleMacro.title}</span>
+              <span className="max-w-[9.5rem] truncate" title={singleMacro.title}>
+                {singleMacro.title}
+              </span>
             </button>
           }
         />

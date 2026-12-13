@@ -270,16 +270,10 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
                   {displayRange.unit}
                 </span>
               </span>
-              <span
-                dir="ltr"
-                className="font-mono text-xs tabular-nums text-text-muted sm:text-xs"
-              >
+              <span dir="ltr" className="font-mono text-xs tabular-nums text-text-muted sm:text-xs">
                 ADC {liveValue}/{maxAdcValue} · {livePercent}%
               </span>
-              <span
-                dir="ltr"
-                className="font-mono text-xs tabular-nums text-text-muted sm:text-xs"
-              >
+              <span dir="ltr" className="font-mono text-xs tabular-nums text-text-muted sm:text-xs">
                 ~{liveVoltage}V
               </span>
             </div>

@@ -102,9 +102,11 @@ function parsePasswordHashRecord(raw: JsonValue | undefined): PasswordHashRecord
 
 function parseLocalSessions(raw: JsonValue | undefined): StoredLocalSession[] {
   const sessions: StoredLocalSession[] = [];
+
   if (!Array.isArray(raw)) return sessions;
 
   const now = Date.now();
+
   for (const entry of raw.slice(-MAX_SESSIONS_PER_USER)) {
     if (
       isJsonObject(entry) &&

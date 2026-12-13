@@ -89,7 +89,6 @@ export function useThemeToggle({
       root.classList.toggle("dark", nextIsDark);
       root.classList.toggle("light", !nextIsDark);
       root.style.colorScheme = next;
-
     }
 
     flushSync(() => {

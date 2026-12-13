@@ -14,6 +14,36 @@ import {
    (the full bundle is several times larger). */
 use([LineChart, GridComponent, TooltipComponent, MarkLineComponent, SVGRenderer]);
 
+/**
+ * The payload ECharts hands a tooltip formatter.
+ *
+ * Tooltips are configured per series here (`trigger: "axis"`), so the formatter always receives
+ * one entry for the hovered row; the value tuple is `[offsetSeconds, reading]`.
+ */
+type TooltipFormatterInput = TooltipParam | readonly TooltipParam[];
+
+interface TooltipParam {
+  value?: unknown;
+}
+
+/** Whether a value from ECharts' untyped tooltip payload is a finite numeric reading. */
+function isNumericReading(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+/** Reads the first tooltip entry's `[offset, reading]` pair, or nulls when it is not numeric. */
+function readTooltipPoint(raw: TooltipFormatterInput): [number | null, number | null] {
+  const first = Array.isArray(raw) ? raw[0] : raw;
+  const value = first?.value;
+
+  if (!Array.isArray(value)) return [null, null];
+
+  const offset = value[0];
+  const reading = value[1];
+
+  return [isNumericReading(offset) ? offset : null, isNumericReading(reading) ? reading : null];
+}
+
 export interface SensorChartPoint {
   at: number;
   value: number;
@@ -130,13 +160,10 @@ export function useSensorLineChart({
         padding: [6, 9],
         textStyle: { color: "var(--text-primary)", fontSize: 12 },
         axisPointer: { type: "line", lineStyle: { color: "var(--accent3)", width: 1 } },
-        formatter: (raw: unknown) => {
-          const list = Array.isArray(raw) ? raw : [raw];
-          const entry = list[0] as { value?: [number, number] } | undefined;
-          const offset = entry?.value?.[0];
-          const reading = entry?.value?.[1];
+        formatter: (raw: TooltipFormatterInput) => {
+          const [offset, reading] = readTooltipPoint(raw);
 
-          if (typeof offset !== "number" || typeof reading !== "number") return "";
+          if (offset === null || reading === null) return "";
 
           return `<div style="display:flex;flex-direction:column;gap:1px;text-align:start">
             <span style="font-variant-numeric:tabular-nums;color:var(--text-secondary)">${TIME_FORMATTER.format(windowStartRef.current + offset * 1000)}</span>
@@ -200,6 +227,7 @@ export function useSensorLineChart({
     });
 
     let resizeRafId: number | null = null;
+
     const resizeObserver = new ResizeObserver((entries) => {
       if (resizeRafId !== null) return;
 

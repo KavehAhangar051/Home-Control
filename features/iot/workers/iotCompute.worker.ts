@@ -141,11 +141,13 @@ self.onmessage = (event: MessageEvent<IotComputeWorkerRequest>) => {
   try {
     if (req.kind === "generate_spatial_textures") {
       void handleSpatialTexturesRequest(req.id);
+
       return;
     }
 
     if (req.kind === "compute_sensor_analytics") {
       void handleSensorAnalyticsRequest(req);
+
       return;
     }
 

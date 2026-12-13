@@ -15,6 +15,7 @@ export {
   MAX_THERMOSTAT_TARGET_C,
   MIN_THERMOSTAT_TARGET_C,
 } from "./compositeDevices.constants";
+
 export {
   type CompositeDeviceHealthSummary,
   type CompositeHealthTone,
@@ -22,6 +23,7 @@ export {
   type CompositeMemberHealthStatus,
   evaluateCompositeDeviceHealth,
 } from "./compositeDevices.health";
+
 export {
   COMPOSITE_DEVICE_KINDS,
   type CompositeDeviceKindMeta,
@@ -30,12 +32,14 @@ export {
   RGB_PRESET_COLORS,
   type RgbPresetColor,
 } from "./compositeDevices.meta";
+
 export {
   clampThermostatTargetC,
   normalizeCompositeDevice,
   normalizeCompositeDeviceList,
   normalizeHexColor,
 } from "./compositeDevices.normalize";
+
 export {
   hexToRgbDuties,
   type RgbChannelValues,
@@ -43,10 +47,12 @@ export {
   type RgbLiveColor,
   rgbDutiesToColor,
 } from "./compositeDevices.rgb";
+
 export {
   evaluateSmartDoorState,
   type SmartDoorEvaluation,
 } from "./compositeDevices.smartDoor";
+
 export {
   buildThermostatHardwareRule,
   evaluateThermostatState,
@@ -54,12 +60,14 @@ export {
   type ThermostatLiveStatus,
   type ThermostatOutputCommand,
 } from "./compositeDevices.thermostat";
+
 export {
   buildSegmentCompositeUsageMap,
   collectHiddenCompositeSegmentIds,
   getCompositeDeviceMemberIds,
   getCompositeDevicesForGroup,
 } from "./compositeDevices.usage";
+
 export {
   type CompositeValidationResult,
   validateCompositeDeviceDraft,

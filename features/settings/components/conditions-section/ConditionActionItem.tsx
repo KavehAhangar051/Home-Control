@@ -190,7 +190,7 @@ export function ConditionActionItem({
         <div>
           <Label
             htmlFor={`${baseId}-action-kind`}
-            className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+            className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
           >
             نوع عملیات
           </Label>
@@ -239,7 +239,7 @@ export function ConditionActionItem({
         <div hidden={isHttpAction}>
           <Label
             htmlFor={holdId}
-            className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+            className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
           >
             الگوی فشردن کلید
           </Label>
@@ -255,8 +255,10 @@ export function ConditionActionItem({
                   actionType: 0,
                   delay: 0,
                 });
+
                 return;
               }
+
               const val = Number.parseInt(e.target.value, 10);
               onUpdate({ reqHold: Number.isFinite(val) ? val : 0 });
             }}
@@ -279,7 +281,7 @@ export function ConditionActionItem({
             <div className="mt-2 space-y-1">
               <Label
                 htmlFor={`${baseId}-repeat-ms`}
-                className="block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+                className="block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
               >
                 بازه تکرار حین نگه‌داشتن (میلی‌ثانیه)
               </Label>
@@ -295,6 +297,7 @@ export function ConditionActionItem({
                   const raw = e.target.value;
                   setRepeatDraft(raw);
                   const parsed = Number.parseInt(raw, 10);
+
                   if (
                     Number.isFinite(parsed) &&
                     parsed >= MIN_HOLD_REPEAT_INTERVAL_MS &&
@@ -305,12 +308,14 @@ export function ConditionActionItem({
                 }}
                 onBlur={() => {
                   const parsed = Number.parseInt(repeatDraft, 10);
+
                   const clamped = Number.isFinite(parsed)
                     ? Math.min(
                         MAX_HOLD_REPEAT_INTERVAL_MS,
                         Math.max(MIN_HOLD_REPEAT_INTERVAL_MS, parsed),
                       )
                     : DEFAULT_HOLD_REPEAT_INTERVAL_MS;
+
                   setRepeatDraft(String(clamped));
                   onUpdate({ reqHold: -clamped, actionType: 0, delay: 0 });
                 }}
@@ -327,7 +332,7 @@ export function ConditionActionItem({
           <div className="min-w-0 flex-1">
             <Label
               htmlFor={pinId}
-              className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+              className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
             >
               خروجی هدف
             </Label>
@@ -361,7 +366,7 @@ export function ConditionActionItem({
             <div className="min-w-0 flex-1">
               <Label
                 htmlFor={stateId}
-                className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+                className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
               >
                 وضعیت خروجی
               </Label>
@@ -470,7 +475,7 @@ export function ConditionActionItem({
         <div hidden={needsWorker || isRepeatHold}>
           <Label
             htmlFor={typeId}
-            className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+            className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
           >
             زمان‌بندی عملیات
           </Label>
@@ -496,7 +501,7 @@ export function ConditionActionItem({
           <div>
             <Label
               htmlFor={delayId}
-              className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+              className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
             >
               {action.actionType === 1 ? "مدت تأخیر (ثانیه)" : "مدت اجرا (ثانیه)"}
             </Label>

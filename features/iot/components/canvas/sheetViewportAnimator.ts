@@ -1,3 +1,4 @@
+import { supportsElementAnimation } from "@/lib/capabilityProbe";
 import { getDisplayDpr, snapToDevicePixel } from "@/lib/gpuDisplay";
 import { lookupEaseOutCubic, lookupInertiaDecay, lookupZoomAlpha } from "@/lib/gpuLut";
 import {
@@ -186,6 +187,7 @@ function readCompositorViewport(deps: SheetViewportAnimatorDeps): CanvasViewport
       .slice(open + 1, -1)
       .split(",")
       .map(Number);
+
     const x = values[is3d ? 12 : 4];
     const y = values[is3d ? 13 : 5];
     const zoom = Math.hypot(values[0], values[1]);
@@ -259,14 +261,9 @@ export function createSheetViewportAnimator(
     const worldPlane = deps.getWorldPlane();
     const gridLayer = deps.getGridLayer();
 
-    if (
-      !worldPlane ||
-      !gridLayer ||
-      typeof worldPlane.animate !== "function" ||
-      typeof gridLayer.animate !== "function"
-    ) {
-      return false;
-    }
+    if (!worldPlane || !gridLayer) return false;
+
+    if (!supportsElementAnimation(worldPlane) || !supportsElementAnimation(gridLayer)) return false;
 
     const start = points[0];
 
@@ -312,6 +309,7 @@ export function createSheetViewportAnimator(
         easing,
         fill: "both",
       };
+
       worldAnimation = worldPlane.animate(worldKeyframes, options);
       gridAnimation = gridLayer.animate(gridKeyframes, options);
     } catch {
@@ -319,6 +317,7 @@ export function createSheetViewportAnimator(
       gridAnimation?.cancel();
       setWorldPlaneInteracting(worldPlane, false);
       deps.finishViewportAnimation?.(startViewport);
+
       return false;
     }
 
@@ -330,6 +329,7 @@ export function createSheetViewportAnimator(
       grid?.cancel();
       setWorldPlaneInteracting(worldPlane, false);
       deps.finishViewportAnimation?.(startViewport);
+
       return false;
     }
 

@@ -162,7 +162,9 @@ function AnalogInputBody({
         aria-label={`${segment.title}: ${displayText} ${displayRange.unit}`}
         className="flex size-full items-center justify-center gap-2 rounded-xl px-3 pb-2 pt-5 text-text-primary"
       >
-        <span className="min-w-0 truncate text-sm font-semibold">{segment.title}</span>
+        <span className="block min-w-0 truncate text-sm font-semibold" title={segment.title}>
+          {segment.title}
+        </span>
         <span className="shrink-0 font-mono text-base font-bold tabular-nums" dir="ltr">
           {displayText}
           <span className="ms-1 text-xs font-medium text-text-secondary">{displayRange.unit}</span>
@@ -208,7 +210,7 @@ function AnalogInputBody({
   return (
     <div
       data-animate-icon-parent
-      className={`flex flex-col justify-between size-full text-start select-none transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${radiusClass} ${density.container} ${surfaceTone}`}
+      className={`flex flex-col justify-between size-full text-start transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${radiusClass} ${density.container} ${surfaceTone}`}
     >
       <div className={`flex items-center gap-2.5 sm:gap-3 w-full min-w-0 ${topRowInsetClass}`}>
         <div

@@ -69,7 +69,9 @@ function TemperatureGauge({
           >
             {icon}
           </span>
-          <span className="truncate text-sm font-semibold">{title}</span>
+          <span className="truncate text-sm font-semibold" title={title}>
+            {title}
+          </span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {isAlertHigh ? (

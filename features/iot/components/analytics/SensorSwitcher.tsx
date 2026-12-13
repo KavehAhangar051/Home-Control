@@ -56,7 +56,10 @@ export function SensorSwitcher({ sensors, selectedId, onSelect, readings }: Sens
                 <Icon className="size-4" strokeWidth={1.75} />
               </span>
               <span className="min-w-0">
-                <span className="block max-w-32 truncate text-xs font-semibold">
+                <span
+                  className="block max-w-32 truncate text-xs font-semibold"
+                  title={sensor.title || `سنسور ${sensor.pin}`}
+                >
                   {sensor.title || `سنسور ${sensor.pin}`}
                 </span>
                 <span

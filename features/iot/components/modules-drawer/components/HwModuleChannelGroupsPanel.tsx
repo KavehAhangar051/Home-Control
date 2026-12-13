@@ -23,9 +23,11 @@ export default function HwModuleChannelGroupsPanel({
   onToggleExtraGroup,
 }: HwModuleChannelGroupsPanelProps) {
   const [customExtraGroup, setCustomExtraGroup] = useState("");
+
   const extraGroupCandidates = availableGroups.filter(
     (g) => g !== resolveSegmentGroup(moduleGroupName),
   );
+
   const trimmedCustom = customExtraGroup.trim();
 
   const handleAssignCustom = (seg: Segment) => {
@@ -42,7 +44,7 @@ export default function HwModuleChannelGroupsPanel({
           value={customExtraGroup}
           onChange={(e) => setCustomExtraGroup(e.target.value)}
           placeholder="نام گروه جدید…"
-          className="h-9 w-40 text-xs"
+          className="h-10 w-40 text-base sm:h-9 sm:text-xs"
         />
       </div>
 
@@ -69,7 +71,7 @@ export default function HwModuleChannelGroupsPanel({
                 value={seg.title}
                 onChange={(e) => onUpdateChannelTitle(seg.id, e.target.value)}
                 aria-label={`عنوان خروجی ${ch + 1}`}
-                className="h-9 text-xs"
+                className="h-10 text-base sm:h-9 sm:text-xs"
               />
 
               <div className="space-y-1.5">

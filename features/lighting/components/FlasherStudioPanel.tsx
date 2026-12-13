@@ -60,6 +60,7 @@ const LiveLampPill = memo(function LiveLampPill({
   const storedRes = useIoTStore((s) => s.pinsPwmResolution[seg.pin]);
 
   const res = clampPwmResolution(storedRes ?? seg.pwmResolution);
+
   const livePercent = preview
     ? preview.percent
     : isAnalog
@@ -67,6 +68,7 @@ const LiveLampPill = memo(function LiveLampPill({
       : pinOn
         ? 100
         : 0;
+
   const isLit = preview ? preview.on : isAnalog ? livePercent > 0 : pinOn;
   const normalizedLevel = isLit ? Math.max(0.35, livePercent / 100) : 0.3;
   const dotScale = isLit ? 0.9 + (livePercent / 100) * 0.25 : 0.85;
@@ -89,7 +91,9 @@ const LiveLampPill = memo(function LiveLampPill({
         }}
         aria-hidden="true"
       />
-      <span className="max-w-36 truncate font-medium">{seg.title}</span>
+      <span className="max-w-36 truncate font-medium" title={seg.title}>
+        {seg.title}
+      </span>
       {isAnalog && (
         <span
           dir="ltr"
@@ -280,7 +284,10 @@ export default function FlasherStudioPanel({
               >
                 <span className="flex min-w-0 items-center gap-2.5">
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-text-primary">
+                    <span
+                      className="block truncate text-xs font-semibold text-text-primary"
+                      title={seg.title}
+                    >
                       {seg.title}
                     </span>
                     <span

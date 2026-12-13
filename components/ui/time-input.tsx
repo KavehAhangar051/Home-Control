@@ -118,11 +118,14 @@ export function TimeInput({
 }: TimeInputProps) {
   const generatedId = React.useId();
   const inputId = id ?? generatedId;
+
   const { hour, minute, second } = React.useMemo(
     () => parseTimeParts(value || (showSeconds ? "08:00:00" : "08:00")),
     [showSeconds, value],
   );
+
   const formattedParts = formatTimeParts(hour, minute, second, showSeconds);
+
   const displayDraft = value
     ? showSeconds && /^\d{1,2}:\d{1,2}$/.test(value.trim())
       ? formattedParts
@@ -218,7 +221,7 @@ export function TimeInput({
         }}
         className={cn(
           "h-full min-w-0 flex-1 bg-transparent font-mono font-semibold tabular-nums text-text-primary outline-none placeholder:text-text-muted",
-          size === "xs" ? "px-2 text-xs" : "px-3 text-sm",
+          size === "xs" ? "px-2 text-base sm:text-xs" : "px-3 text-base sm:text-sm",
         )}
       />
 

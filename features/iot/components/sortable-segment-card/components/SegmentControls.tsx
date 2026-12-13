@@ -67,7 +67,7 @@ export default function SegmentControls({
               render={
                 <ToggleGroupItem
                   value="switch"
-                  className="h-6 px-2.5 text-[10px] font-sans font-bold cursor-pointer select-none aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground"
+                  className="h-6 px-2.5 text-[10px] font-sans font-bold cursor-pointer aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground"
                 >
                   سوئیچ
                 </ToggleGroupItem>
@@ -82,7 +82,7 @@ export default function SegmentControls({
                 render={
                   <ToggleGroupItem
                     value="push"
-                    className="h-6 px-2.5 text-[10px] font-sans font-bold cursor-pointer select-none aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground"
+                    className="h-6 px-2.5 text-[10px] font-sans font-bold cursor-pointer aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground"
                   >
                     شستی
                   </ToggleGroupItem>

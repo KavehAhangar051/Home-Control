@@ -75,7 +75,10 @@ function CustomBundleCardBody({
               className="space-y-1.5 rounded-xl border border-border-color bg-bg-main/70 p-2.5"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-xs font-semibold text-text-primary">
+                <span
+                  className="truncate text-xs font-semibold text-text-primary"
+                  title={seg.title}
+                >
                   {seg.title}
                 </span>
                 <div className="flex shrink-0 items-center gap-2">
@@ -137,7 +140,9 @@ function CustomBundleCardBody({
               key={seg.id}
               className="flex items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main/70 px-2.5 py-2"
             >
-              <span className="truncate text-xs font-medium text-text-primary">{seg.title}</span>
+              <span className="truncate text-xs font-medium text-text-primary" title={seg.title}>
+                {seg.title}
+              </span>
               <div className="flex shrink-0 items-center gap-2">
                 <span
                   dir="ltr"
@@ -170,7 +175,9 @@ function CustomBundleCardBody({
               key={seg.id}
               className="flex items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main/70 px-2.5 py-2"
             >
-              <span className="truncate text-xs font-medium text-text-primary">{seg.title}</span>
+              <span className="truncate text-xs font-medium text-text-primary" title={seg.title}>
+                {seg.title}
+              </span>
               <span
                 className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
                   isActive ? "text-success" : "text-text-muted"
@@ -202,7 +209,9 @@ function CustomBundleCardBody({
                 : "border-border-color bg-bg-main/70 text-text-primary hover:border-accent3/40"
             }`}
           >
-            <span className="truncate text-xs font-semibold">{seg.title}</span>
+            <span className="truncate text-xs font-semibold" title={seg.title}>
+              {seg.title}
+            </span>
             <GrainToggleEffect value={isOn} size="sm" reducedMotion={!animationsEnabled} />
           </button>
         );

@@ -196,6 +196,7 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
   const parsedPin = segment.pin !== "" ? Number(segment.pin) : Number.NaN;
   const parsedModId = Number(segment.moduleId);
   const parsedModChannel = Number(segment.moduleChannel);
+
   const isModuleChannel =
     Number.isInteger(parsedModId) &&
     parsedModId >= 1 &&
@@ -207,11 +208,15 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
   if (isModuleChannel) {
     normalized.moduleId = parsedModId;
     normalized.moduleChannel = parsedModChannel;
+
     if ("isVirtual" in normalized) delete normalized.isVirtual;
+
     if ("nodeId" in normalized) delete normalized.nodeId;
+
     if ("remotePin" in normalized) delete normalized.remotePin;
   } else {
     if ("moduleId" in normalized) delete normalized.moduleId;
+
     if ("moduleChannel" in normalized) delete normalized.moduleChannel;
 
     const inferredVirtual = segment.isVirtual === true || isVirtualPin(parsedPin);
@@ -308,8 +313,10 @@ function normalizeHwModulesList(
     }
 
     const chipCount = Math.min(4, Math.max(1, Math.round(Number(raw.chipCount) || 1)));
+
     const title =
       isJsonString(raw.title) && raw.title.trim() ? raw.title.trim() : `ماژول ${moduleId}`;
+
     const groupName =
       isJsonString(raw.groupName) && raw.groupName.trim() ? raw.groupName.trim() : title;
 

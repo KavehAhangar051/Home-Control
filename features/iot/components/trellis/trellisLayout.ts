@@ -104,6 +104,7 @@ export function buildWallPanelDocument(groupsOrder: string[], segments: Segment[
 
   for (const seg of segments) {
     if (seg.type === "placeholder") continue;
+
     for (const key of getSegmentGroups(seg)) {
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
@@ -185,6 +186,7 @@ export function buildSegmentFractalDocument(
 
     for (const seg of groupSegments) {
       const primaryGroup = seg.group || "Test";
+
       const viewId =
         primaryGroup === groupName
           ? segmentViewId(seg.id)

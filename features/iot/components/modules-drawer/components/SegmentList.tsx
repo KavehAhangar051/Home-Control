@@ -158,7 +158,9 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
     () =>
       segments.filter((seg) => {
         if (typeFilter !== "all" && getSegmentCategory(seg) !== typeFilter) return false;
+
         if (groupFilter !== "" && !isSegmentInGroup(seg, groupFilter)) return false;
+
         if (normalizedQuery === "") return true;
 
         const searchText = normalizeSearchText(
@@ -198,7 +200,7 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
             <Sliders strokeWidth={1.7} className="size-4" aria-hidden="true" />
           </span>
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <h2 id={`${id}-heading`} className="heading-panel min-w-0 leading-tight">
+            <h2 id={`${id}-heading`} className="heading-panel min-w-0">
               قطعات ثبت‌شده
             </h2>
             <span

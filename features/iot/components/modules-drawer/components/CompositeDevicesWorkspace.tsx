@@ -322,9 +322,11 @@ export default function CompositeDevicesWorkspace() {
   const [customGroupName, setCustomGroupName] = useState("");
   const [icon, setIcon] = useState<string>(getCompositeDeviceKindMeta("thermostat").defaultIcon);
   const [hideMemberSegments, setHideMemberSegments] = useState(true);
+
   const [kindDraft, setKindDraft] = useState<CompositeKindDraftState>(() =>
     createInitialKindDraft(),
   );
+
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const editingDevice = useMemo(

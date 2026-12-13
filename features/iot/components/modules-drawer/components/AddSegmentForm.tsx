@@ -157,6 +157,7 @@ export default function AddSegmentForm({
 
   const preloadNextStep = useCallback(() => {
     if (step === 0) void loadHardwareStep().catch(() => undefined);
+
     if (step === 1) void loadDetailsStep().catch(() => undefined);
   }, [step]);
 

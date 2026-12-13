@@ -48,12 +48,16 @@ export default function DashboardBreadcrumbTrail({ activeView }: DashboardBreadc
         {subSectionMeta ? (
           <span className="inline-flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1.5 font-medium text-sidebar-muted sm:px-2">
             <ActiveIcon className="size-4 shrink-0 text-sidebar-muted" aria-hidden="true" />
-            <span className="truncate">{activeMeta.title}</span>
+            <span className="truncate" title={activeMeta.title}>
+              {activeMeta.title}
+            </span>
           </span>
         ) : (
           <BreadcrumbPage className="inline-flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1.5 font-semibold text-sidebar-text sm:px-2">
             <ActiveIcon className="size-4 shrink-0 text-accent3" aria-hidden="true" />
-            <span className="truncate">{activeMeta.title}</span>
+            <span className="truncate" title={activeMeta.title}>
+              {activeMeta.title}
+            </span>
           </BreadcrumbPage>
         )}
       </BreadcrumbItem>

@@ -67,7 +67,8 @@ export default function DigitalInputSettingsPanel({
             </option>
           </Select>
           <p className="text-xs leading-5 text-text-secondary">
-            برای سنسورها فقط شرط تغییر وضعیت ورودی در دسترس است؛ حالت‌های دابل‌کلیک و نگه‌داشتن مخصوص کلیدها هستند.
+            برای سنسورها فقط شرط تغییر وضعیت ورودی در دسترس است؛ حالت‌های دابل‌کلیک و نگه‌داشتن مخصوص
+            کلیدها هستند.
           </p>
         </div>
       )}

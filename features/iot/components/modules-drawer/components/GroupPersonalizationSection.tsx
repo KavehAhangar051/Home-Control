@@ -222,7 +222,9 @@ export default function GroupPersonalizationSection() {
                 key={segment.id}
                 className="min-w-0 rounded-lg border border-border-color/60 bg-card-bg/70 px-3 py-2 text-xs font-medium text-text-primary"
               >
-                <span className="block truncate">{segment.title}</span>
+                <span className="block truncate" title={segment.title}>
+                  {segment.title}
+                </span>
               </div>
             ))}
           </div>

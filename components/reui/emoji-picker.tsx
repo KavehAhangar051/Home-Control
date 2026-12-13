@@ -2460,12 +2460,12 @@ const optionId = (listId: string, at: { row: number; col: number }) =>
    sits with its emoji: at the default size 11px above its ink, 10.5px below
    (the old centered 24px header left 7px above). */
 const SECTION_HEADER_CLASS =
-  "sticky top-0 z-1 flex h-(--emoji-picker-header) items-center bg-(--emoji-picker-surface) px-(--emoji-picker-padding) pt-1 text-xs text-muted-foreground select-none font-medium";
+  "sticky top-0 z-1 flex h-(--emoji-picker-header) items-center bg-(--emoji-picker-surface) px-(--emoji-picker-padding) pt-1 text-xs text-muted-foreground font-medium";
 
 /* The shadcn Button radius per style: a cell is a ghost icon button, and a
    highlight paints its background only; the glyph never changes size. */
 const CELL_CLASS =
-  "mx-auto flex size-(--emoji-picker-cell) cursor-default items-center justify-center text-(length:--emoji-picker-emoji) transition-colors duration-100 select-none data-active:bg-muted aria-disabled:opacity-40 data-selected:bg-primary/10 data-selected:inset-ring-1 data-selected:inset-ring-primary/30 dark:data-selected:bg-primary/20 forced-colors:data-active:outline-2 forced-colors:data-active:outline-solid rounded-lg";
+  "mx-auto flex size-(--emoji-picker-cell) cursor-default items-center justify-center text-(length:--emoji-picker-emoji) transition-colors duration-100 data-active:bg-muted aria-disabled:opacity-40 data-selected:bg-primary/10 data-selected:inset-ring-1 data-selected:inset-ring-primary/30 dark:data-selected:bg-primary/20 forced-colors:data-active:outline-2 forced-colors:data-active:outline-solid rounded-lg";
 
 /* The keyboard's cell takes the shadcn Button's focus in each style, border
    and ring, the ring no wider than the gutter so the grid's edge never cuts
@@ -2984,7 +2984,7 @@ function EmojiPickerPreview({ className, ...props }: EmojiPickerPreviewProps) {
     <div
       aria-hidden="true"
       data-slot="emoji-picker-preview"
-      className={cn("flex min-w-0 flex-1 items-center gap-2 select-none", className)}
+      className={cn("flex min-w-0 flex-1 items-center gap-2", className)}
       {...props}
     >
       {emoji ? (

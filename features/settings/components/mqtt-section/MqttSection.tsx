@@ -363,7 +363,7 @@ export default function MqttSection() {
                     className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
                     aria-hidden="true"
                   />
-                  در حال ذخیره و اتصال...
+                  در حال ذخیره و اتصال…
                 </>
               ) : (
                 <>

@@ -67,7 +67,7 @@ export function AnalogRangeProportionalEditor({
       <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
         <div className="min-w-0">
           <h6 className="heading-subgroup">نسبت و تناسب</h6>
-          <p className="text-xs leading-tight text-text-muted">
+          <p className="text-xs leading-relaxed text-text-muted">
             با تغییر مقدار ورودی در بازه ({inputMinLabel} تا {inputMaxLabel})، خروجی آنالوگ به‌صورت
             پیوسته تنظیم می‌شود.
           </p>
@@ -90,9 +90,11 @@ export function AnalogRangeProportionalEditor({
             const targetPin = String(item.targetPin ?? "").trim();
             const matchedTarget = analogOutputSegments.find((seg) => seg.pin.trim() === targetPin);
             const hasOrphanTarget = Boolean(targetPin) && !matchedTarget;
+
             const resolution = clampPwmResolution(
               pwmResolutions[targetPin] ?? matchedTarget?.pwmResolution,
             );
+
             const maxDuty = getAnalogMaxDuty(resolution);
             const isRaw = item.unit === "raw";
             const maxBound = isRaw ? maxDuty : 100;
@@ -122,7 +124,7 @@ export function AnalogRangeProportionalEditor({
                   <div>
                     <Label
                       htmlFor={`${itemBaseId}-target`}
-                      className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+                      className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
                     >
                       خروجی آنالوگ هدف
                     </Label>
@@ -151,7 +153,7 @@ export function AnalogRangeProportionalEditor({
                   <div>
                     <Label
                       htmlFor={`${itemBaseId}-unit`}
-                      className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+                      className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
                     >
                       واحد خروجی
                     </Label>
@@ -182,7 +184,7 @@ export function AnalogRangeProportionalEditor({
                   <div>
                     <Label
                       htmlFor={`${itemBaseId}-out-min`}
-                      className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+                      className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
                     >
                       مقدار خروجی در شروع بازه ({unitLabel})
                     </Label>
@@ -207,7 +209,7 @@ export function AnalogRangeProportionalEditor({
                   <div>
                     <Label
                       htmlFor={`${itemBaseId}-out-max`}
-                      className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+                      className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
                     >
                       مقدار خروجی در پایان بازه ({unitLabel})
                     </Label>

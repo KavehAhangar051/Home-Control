@@ -81,7 +81,9 @@ function InputSegmentBody({
         aria-label={`${segment.title}: ${inputStatusText}`}
         className={`flex size-full items-center justify-center gap-2 rounded-xl px-3 py-5 text-center text-text-primary ${surfaceTone}`}
       >
-        <span className="min-w-0 truncate text-sm font-semibold">{segment.title}</span>
+        <span className="block min-w-0 truncate text-sm font-semibold" title={segment.title}>
+          {segment.title}
+        </span>
         <span className="shrink-0 rounded-md border border-border-color/70 bg-secondary/70 px-2 py-1 text-xs font-medium">
           {inputStatusText}
         </span>
@@ -92,7 +94,7 @@ function InputSegmentBody({
   return (
     <div
       data-animate-icon-parent
-      className={`flex flex-col justify-between size-full text-start select-none transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${radiusClass} ${density.container} ${surfaceTone}`}
+      className={`flex flex-col justify-between size-full text-start transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${radiusClass} ${density.container} ${surfaceTone}`}
     >
       <div className={`flex items-center gap-2.5 sm:gap-3 w-full min-w-0 ${topRowInsetClass}`}>
         <div

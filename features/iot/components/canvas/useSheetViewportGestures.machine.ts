@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { readPointerEvent } from "@/lib/capabilityProbe";
 import { clampCanvasZoom } from "./canvasGeometry";
 import { setWorldPlaneInteracting } from "./sheetViewportAnimator";
 import {
@@ -199,6 +200,7 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
 
     let dx = moveEvent.clientX - gesture.startX;
     let dy = moveEvent.clientY - gesture.startY;
+
     const isVerticalTouchOnScrollArea =
       gesture.pointerType === "touch" &&
       gesture.scrollAreaEl !== null &&
@@ -403,6 +405,19 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
     };
   };
 
+  /**
+   * The pointer-move listener as the DOM delivers it.
+   *
+   * `pointerrawupdate` is registered through the generic `Event` overload (it carries no
+   * pointer-specific typing), so the payload is narrowed once here rather than casting the
+   * handler at both the add and the remove site.
+   */
+  const onRawPointerMove = (event: Event) => {
+    const pointerEvent = readPointerEvent(event);
+
+    if (pointerEvent) onWindowPointerMove(pointerEvent);
+  };
+
   const onWindowPointerMove = (moveEvent: PointerEvent) => {
     if (moveEvent.pointerType === "touch") {
       const touchPoint = touchPointers.get(moveEvent.pointerId);
@@ -599,9 +614,7 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
   el.addEventListener("touchend", onTouchEndSafety, { passive: true });
   el.addEventListener("touchcancel", onTouchEndSafety, { passive: true });
   const pointerMoveListener = "onpointerrawupdate" in window ? "pointerrawupdate" : "pointermove";
-  window.addEventListener(pointerMoveListener, onWindowPointerMove as EventListener, {
-    passive: true,
-  });
+  window.addEventListener(pointerMoveListener, onRawPointerMove, { passive: true });
   window.addEventListener("pointerup", onWindowPointerUp, { passive: true });
   window.addEventListener("pointercancel", onWindowPointerCancel, { passive: true });
   window.addEventListener("blur", resetOrphanGestures);
@@ -615,7 +628,7 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
     el.removeEventListener("pointerdown", onCapturePointerDown, { capture: true });
     el.removeEventListener("touchend", onTouchEndSafety);
     el.removeEventListener("touchcancel", onTouchEndSafety);
-    window.removeEventListener(pointerMoveListener, onWindowPointerMove as EventListener);
+    window.removeEventListener(pointerMoveListener, onRawPointerMove);
     window.removeEventListener("pointerup", onWindowPointerUp);
     window.removeEventListener("pointercancel", onWindowPointerCancel);
     window.removeEventListener("blur", resetOrphanGestures);

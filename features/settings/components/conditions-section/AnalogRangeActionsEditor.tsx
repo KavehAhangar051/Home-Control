@@ -149,7 +149,7 @@ function AnalogRangeActionCard({
       <div className="space-y-1">
         <Label
           htmlFor={`${baseId}-action-kind`}
-          className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+          className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
         >
           نوع عملیات
         </Label>
@@ -197,7 +197,7 @@ function AnalogRangeActionCard({
       <div hidden={isHttpAction}>
         <Label
           htmlFor={targetId}
-          className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+          className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
         >
           خروجی هدف
         </Label>
@@ -271,7 +271,7 @@ function AnalogRangeActionCard({
           <div>
             <Label
               htmlFor={stateId}
-              className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+              className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
             >
               وضعیت خروجی
             </Label>
@@ -336,7 +336,7 @@ function AnalogRangeActionCard({
         <div>
           <Label
             htmlFor={typeId}
-            className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+            className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
           >
             نوع عملیات
           </Label>
@@ -367,7 +367,7 @@ function AnalogRangeActionCard({
           <div>
             <Label
               htmlFor={delayId}
-              className="mb-1 block text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+              className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
             >
               {(action.actionType ?? 0) === 1
                 ? "تأخیر (۱ تا ۶۰ ثانیه)"
@@ -451,7 +451,7 @@ export function AnalogRangeActionsEditor({
       <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
         <div>
           <h6 className="heading-subgroup">{title}</h6>
-          <p className="text-xs leading-tight text-text-muted">
+          <p className="text-xs leading-relaxed text-text-muted">
             عملیات به‌ترتیب فهرست اجرا می‌شوند.
           </p>
         </div>

@@ -24,6 +24,7 @@ export const DEFAULT_ADC_RESOLUTION = GENERATED_PROTOCOL_BOUNDS.DEFAULT_ADC_RESO
 
 export const MIN_ADC_SAMPLE_INTERVAL_MS = GENERATED_PROTOCOL_BOUNDS.MIN_ADC_SAMPLE_INTERVAL_MS;
 export const MAX_ADC_SAMPLE_INTERVAL_MS = GENERATED_PROTOCOL_BOUNDS.MAX_ADC_SAMPLE_INTERVAL_MS;
+
 export const DEFAULT_ADC_SAMPLE_INTERVAL_MS =
   GENERATED_PROTOCOL_BOUNDS.DEFAULT_ADC_SAMPLE_INTERVAL_MS;
 
@@ -62,9 +63,16 @@ export const MAX_HOLD_REPEAT_INTERVAL_MS = GENERATED_PROTOCOL_BOUNDS.MAX_HOLD_RE
 export const DEFAULT_HOLD_REPEAT_INTERVAL_MS =
   GENERATED_PROTOCOL_BOUNDS.DEFAULT_HOLD_REPEAT_INTERVAL_MS;
 
-export function isHoldRepeatTrigger(holdTime?: number | null): boolean {
+/**
+ * Whether a hold time encodes a repeat trigger.
+ *
+ * The protocol encodes "hold and repeat" as a *negative* hold time within the repeat interval
+ * range, which is why the comparisons are negated rather than absolute.
+ */
+export function isHoldRepeatTrigger(holdTime?: number | null): holdTime is number {
   return (
-    typeof holdTime === "number" &&
+    holdTime !== undefined &&
+    holdTime !== null &&
     Number.isInteger(holdTime) &&
     holdTime <= -MIN_HOLD_REPEAT_INTERVAL_MS &&
     holdTime >= -MAX_HOLD_REPEAT_INTERVAL_MS
@@ -72,7 +80,7 @@ export function isHoldRepeatTrigger(holdTime?: number | null): boolean {
 }
 
 export function getHoldRepeatIntervalMs(holdTime?: number | null): number {
-  return isHoldRepeatTrigger(holdTime) ? Math.abs(holdTime!) : DEFAULT_HOLD_REPEAT_INTERVAL_MS;
+  return isHoldRepeatTrigger(holdTime) ? Math.abs(holdTime) : DEFAULT_HOLD_REPEAT_INTERVAL_MS;
 }
 
 const DEFAULT_ANALOG_HYSTERESIS_12BIT = 30;

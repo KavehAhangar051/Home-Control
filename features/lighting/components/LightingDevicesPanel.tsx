@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Toggle } from "@/components/ui/toggle";
 import { useDashboardActions } from "@/features/dashboard";
 import type { Segment } from "@/features/iot";
+import type { SetPinAnalogOptions } from "@/features/iot/public/pinOperations";
 import {
   analogDutyToPercent,
   clampPwmResolution,
@@ -40,12 +41,12 @@ const LightingDeviceCard = memo(function LightingDeviceCard({
   onSetPinAnalogValue,
 }: {
   seg: Segment;
-  onSetPinState: (pin: string, state: boolean) => Promise<unknown>;
+  onSetPinState: (pin: string, state: boolean) => Promise<boolean>;
   onSetPinAnalogValue: (
     pin: string,
     duty: number,
-    options?: { persistToCloud?: boolean },
-  ) => Promise<unknown>;
+    options?: SetPinAnalogOptions,
+  ) => Promise<boolean>;
 }) {
   const isAnalog = isAnalogOutputSegment(seg);
   const isOn = useIoTStore((s) => Boolean(s.pinsState[seg.pin]));

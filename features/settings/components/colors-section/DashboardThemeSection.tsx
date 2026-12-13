@@ -19,7 +19,7 @@ import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { usePreferencesStore } from "@/features/iot";
 import { triggerHaptic } from "@/lib/haptics";
 
-const PERSONA_ICONS: Record<string, HugeIconComponent> = {
+const PERSONA_ICONS = {
   home: createHugeIcon(Home03, "House"),
   "gaming-room": createHugeIcon(Play, "Play"),
   "game-net": createHugeIcon(ComputerTerminal01, "Server"),
@@ -27,7 +27,19 @@ const PERSONA_ICONS: Record<string, HugeIconComponent> = {
   greenhouse: createHugeIcon(Leaf, "Leaf"),
   office: createHugeIcon(Coffee02, "Coffee"),
   other: createHugeIcon(Info, "Info"),
-};
+} satisfies Record<string, HugeIconComponent>;
+
+type PersonaIconId = keyof typeof PERSONA_ICONS;
+
+/** Whether a persona place id has a dedicated icon in this build. */
+function isPersonaIconId(placeId: string): placeId is PersonaIconId {
+  return placeId in PERSONA_ICONS;
+}
+
+/** The icon for a persona place; places added without their own icon fall back to the generic one. */
+function readPersonaIcon(placeId: string): HugeIconComponent {
+  return isPersonaIconId(placeId) ? PERSONA_ICONS[placeId] : PERSONA_ICONS.other;
+}
 
 /** Mini preview of the normal theme: soft rounded panels. */
 function NormalThemePreview() {
@@ -201,7 +213,7 @@ export default function DashboardThemeSection() {
         <p className="text-xs font-medium text-text-secondary">محل شما</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           {PERSONA_PLACE_OPTIONS.map((place) => {
-            const Icon = PERSONA_ICONS[place.id] ?? PERSONA_ICONS.other;
+            const Icon = readPersonaIcon(place.id);
             const selected = personaPlace === place.id;
 
             return (

@@ -77,6 +77,7 @@ export function createActiveOptionStore(): ActiveOptionStore {
     activeId = nextId;
     glide = nextGlide;
     notify(previousId);
+
     if (nextId !== previousId) notify(nextId);
   };
 
@@ -88,8 +89,10 @@ export function createActiveOptionStore(): ActiveOptionStore {
       const optionListeners = listeners.get(value) ?? new Set<() => void>();
       optionListeners.add(listener);
       listeners.set(value, optionListeners);
+
       return () => {
         optionListeners.delete(listener);
+
         if (optionListeners.size === 0) listeners.delete(value);
       };
     },
@@ -107,7 +110,9 @@ export const ActiveOptionContext = createContext(EMPTY_ACTIVE_OPTION_STORE);
 
 export function useMorphContext(name: string) {
   const context = useContext(MorphContext);
+
   if (!context) throw new Error(`${name} must be used inside <MorphSelect>.`);
+
   return context;
 }
 
@@ -158,6 +163,7 @@ export function MorphSelect({
         disabled: isDisabled,
         count: (existing?.count ?? 0) + 1,
       });
+
       return next;
     });
   }, []);
@@ -165,10 +171,13 @@ export function MorphSelect({
   const unregister = useCallback((optionValue: string) => {
     setOptions((current) => {
       const existing = current.get(optionValue);
+
       if (!existing) return current;
       const next = new Map(current);
+
       if (existing.count <= 1) next.delete(optionValue);
       else next.set(optionValue, { ...existing, count: existing.count - 1 });
+
       return next;
     });
   }, []);

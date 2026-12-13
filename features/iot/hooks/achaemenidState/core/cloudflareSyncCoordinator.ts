@@ -174,7 +174,7 @@ export async function executeCloudflareInitSync(
       deps.onSyncStatus(
         !hasAppliedCache && !preserveCurrentStateOnFailure,
         Math.min(25 + attemptCount * 35, 95),
-        `در حال دریافت تنظیمات از سرور ابری (تلاش ${attemptCount} از ${maxAttempts})...`,
+        `در حال دریافت تنظیمات از سرور ابری (تلاش ${attemptCount} از ${maxAttempts})…`,
       );
     }
 
@@ -191,9 +191,7 @@ export async function executeCloudflareInitSync(
           deps.onWorkerUrlChange(cfConfig.worker_url);
         }
 
-        const cachePersisted = deps.configLocalCacheEnabled
-          ? deps.writeLocalCache(cfConfig)
-          : null;
+        const cachePersisted = deps.configLocalCacheEnabled ? deps.writeLocalCache(cfConfig) : null;
 
         const remoteMatchesAppliedCache =
           hasAppliedCache && appliedCacheSignature === JSON.stringify(cfConfig);
@@ -253,6 +251,7 @@ export async function executeCloudflareInitSync(
           "دریافت تنظیمات ناموفق بود؛ تلاش مجدد…",
         );
       }
+
       await sleep(250);
     }
   }

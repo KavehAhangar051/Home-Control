@@ -33,7 +33,7 @@ export default function LayoutSelector({
             <ToggleGroupItem
               value="1"
               aria-label="تک ستون"
-              className={`${parentGroupsCols === 3 ? "h-7 min-w-7 px-1.5" : "h-8 min-w-8 px-2"} cursor-pointer select-none aria-pressed:bg-accent3-transparent aria-pressed:text-accent3`}
+              className={`${parentGroupsCols === 3 ? "h-7 min-w-7 px-1.5" : "h-8 min-w-8 px-2"} cursor-pointer aria-pressed:bg-accent3-transparent aria-pressed:text-accent3`}
             >
               <svg
                 aria-hidden="true"
@@ -62,7 +62,7 @@ export default function LayoutSelector({
             <ToggleGroupItem
               value="2"
               aria-label="دو ستون"
-              className={`${parentGroupsCols === 3 ? "h-7 min-w-7 px-1.5" : "h-8 min-w-8 px-2"} cursor-pointer select-none aria-pressed:bg-accent3-transparent aria-pressed:text-accent3`}
+              className={`${parentGroupsCols === 3 ? "h-7 min-w-7 px-1.5" : "h-8 min-w-8 px-2"} cursor-pointer aria-pressed:bg-accent3-transparent aria-pressed:text-accent3`}
             >
               <svg
                 aria-hidden="true"
@@ -93,7 +93,7 @@ export default function LayoutSelector({
             <ToggleGroupItem
               value="3"
               aria-label="سه ستون"
-              className={`${parentGroupsCols === 3 ? "h-7 min-w-7 px-1.5" : "h-8 min-w-8 px-2"} cursor-pointer select-none aria-pressed:bg-accent3-transparent aria-pressed:text-accent3`}
+              className={`${parentGroupsCols === 3 ? "h-7 min-w-7 px-1.5" : "h-8 min-w-8 px-2"} cursor-pointer aria-pressed:bg-accent3-transparent aria-pressed:text-accent3`}
             >
               <svg
                 aria-hidden="true"
