@@ -98,7 +98,7 @@ function MissingPrerequisiteNotice({
   onAction: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-dashed border-warning/50 bg-warning/8 px-3.5 py-3 text-right">
+    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-dashed border-warning/50 bg-warning/8 px-3.5 py-3 text-start">
       <p className="min-w-0 flex-1 text-xs leading-5 text-text-secondary">{message}</p>
       <Button
         type="button"
@@ -399,7 +399,7 @@ function CompositeDeviceKindFields({
           role="switch"
           aria-checked={draft.syncHardwareRules}
           onClick={() => onPatchDraft({ syncHardwareRules: !draft.syncHardwareRules })}
-          className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-border-color bg-bg-main/60 px-3.5 py-3 text-right transition-colors hover:border-accent3/50"
+          className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-border-color bg-bg-main/60 px-3.5 py-3 text-start transition-colors hover:border-accent3/50"
         >
           <div className="min-w-0">
             <span className="block text-xs font-semibold text-text-primary">

@@ -198,7 +198,7 @@ const CanvasGroupHeader = React.memo(function CanvasGroupHeader({
           type="button"
           onClick={handleSelectClick}
           aria-label={`انتخاب گروه ${groupName}`}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent p-0 text-right focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent p-0 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
         >
           <div
             aria-hidden="true"
@@ -360,7 +360,7 @@ export default React.memo(function CanvasGroupNode({
         initial={animationsEnabled ? GROUP_NODE_INITIAL : false}
         animate={animateState}
         transition={isDragging ? SPRING_MOUSE : SPRING_PANEL}
-        className={`relative flex size-full flex-col rounded-2xl border bg-card-bg-solid text-right transition-colors duration-150 ease-out ${borderClass}`}
+        className={`relative flex size-full flex-col rounded-2xl border bg-card-bg-solid text-start transition-colors duration-150 ease-out ${borderClass}`}
       >
         {subMode === "graph" && (
           <CanvasGroupGraphPort active={activeCount > 0} animationsEnabled={animationsEnabled} />

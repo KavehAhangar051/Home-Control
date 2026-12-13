@@ -28,7 +28,12 @@ function parseTimeParts(value: string) {
   };
 }
 
-function formatTimeParts(hour: string, minute: string, second: string, showSeconds: boolean): string {
+function formatTimeParts(
+  hour: string,
+  minute: string,
+  second: string,
+  showSeconds: boolean,
+): string {
   return showSeconds ? `${hour}:${minute}:${second}` : `${hour}:${minute}`;
 }
 
@@ -204,15 +209,11 @@ export function TimeInput({
           } else if (e.key === "ArrowUp") {
             e.preventDefault();
             const nextMin = (Number(minute) + 5) % 60;
-            onChange(
-              formatTimeParts(hour, String(nextMin).padStart(2, "0"), second, showSeconds),
-            );
+            onChange(formatTimeParts(hour, String(nextMin).padStart(2, "0"), second, showSeconds));
           } else if (e.key === "ArrowDown") {
             e.preventDefault();
             const nextMin = (Number(minute) - 5 + 60) % 60;
-            onChange(
-              formatTimeParts(hour, String(nextMin).padStart(2, "0"), second, showSeconds),
-            );
+            onChange(formatTimeParts(hour, String(nextMin).padStart(2, "0"), second, showSeconds));
           }
         }}
         className={cn(
@@ -226,7 +227,7 @@ export function TimeInput({
           disabled={disabled}
           aria-label="باز کردن انتخاب‌گر ساعت"
           className={cn(
-            "inline-flex h-full shrink-0 cursor-pointer items-center justify-center border-l border-border-color/70 text-text-muted transition-colors hover:bg-card-hover-bg hover:text-accent3 focus-visible:bg-card-hover-bg focus-visible:text-accent3 focus-visible:outline-none data-popup-open:bg-accent3/12 data-popup-open:text-accent3",
+            "inline-flex h-full shrink-0 cursor-pointer items-center justify-center border-s border-border-color/70 text-text-muted transition-colors hover:bg-card-hover-bg hover:text-accent3 focus-visible:bg-card-hover-bg focus-visible:text-accent3 focus-visible:outline-none data-popup-open:bg-accent3/12 data-popup-open:text-accent3",
             size === "xs" ? "w-7" : "w-9",
           )}
         >
@@ -243,7 +244,7 @@ export function TimeInput({
           sideOffset={6}
           onPointerDown={(e) => e.stopPropagation()}
           className={cn(
-            "z-[120] rounded-2xl border border-border-color bg-card-bg-solid p-2.5 text-text-primary shadow-xl ring-1 ring-foreground/5",
+            "z-[120] max-w-[calc(100vw-1rem)] rounded-2xl border border-border-color bg-card-bg-solid p-2.5 text-text-primary shadow-xl ring-1 ring-foreground/5",
             showSeconds ? "w-80" : "w-64",
           )}
         >
@@ -264,7 +265,10 @@ export function TimeInput({
               </div>
             </div>
 
-            <div className={cn("grid gap-2", showSeconds ? "grid-cols-3" : "grid-cols-2")} dir="ltr">
+            <div
+              className={cn("grid gap-2", showSeconds ? "grid-cols-3" : "grid-cols-2")}
+              dir="ltr"
+            >
               <div className="space-y-1">
                 <span className="block text-center text-[10px] font-medium text-text-muted">
                   ساعت

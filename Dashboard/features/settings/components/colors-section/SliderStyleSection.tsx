@@ -120,7 +120,7 @@ export default function SliderStyleSection() {
               type="button"
               onClick={() => setSliderStyle(option.id)}
               aria-pressed={isSelected}
-              className={`group flex flex-col justify-between gap-2 p-3 rounded-lg border text-right transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+              className={`group flex flex-col justify-between gap-2 p-3 rounded-lg border text-start transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                 option.id === "auto" ? "col-span-full" : ""
               } ${
                 isSelected

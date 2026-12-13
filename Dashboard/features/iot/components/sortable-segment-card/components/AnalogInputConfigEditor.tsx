@@ -199,11 +199,15 @@ export default function AnalogInputConfigEditor({
     setDeltaThreshold(nextDeltaThreshold);
   };
 
-  const handleLdrCalibrationChange = (nextCalibration: NonNullable<typeof interpretation.ldrCalibration>) => {
+  const handleLdrCalibrationChange = (
+    nextCalibration: NonNullable<typeof interpretation.ldrCalibration>,
+  ) => {
     setInterpretation((current) => ({ ...current, ldrCalibration: nextCalibration }));
   };
 
-  const handleLdrCalibrationCommit = (nextCalibration: NonNullable<typeof interpretation.ldrCalibration>) => {
+  const handleLdrCalibrationCommit = (
+    nextCalibration: NonNullable<typeof interpretation.ldrCalibration>,
+  ) => {
     persistConfig(source, { ...interpretation, ldrCalibration: nextCalibration });
   };
 
@@ -222,7 +226,7 @@ export default function AnalogInputConfigEditor({
   };
 
   return (
-    <div className="flex flex-col gap-3 text-right" dir="rtl">
+    <div className="flex flex-col gap-3 text-start" dir="rtl">
       <div className="space-y-1.5">
         <Label
           htmlFor={`analog-source-${segment.id}`}
@@ -917,7 +921,10 @@ export default function AnalogInputConfigEditor({
           />
         </div>
         <div className="flex flex-col gap-1">
-          <Label htmlFor={`analog-delta-threshold-${segment.id}`} className="text-xs text-text-secondary">
+          <Label
+            htmlFor={`analog-delta-threshold-${segment.id}`}
+            className="text-xs text-text-secondary"
+          >
             {interpretation.model === "lm35" ? "حداقل تغییر دما (°C)" : "حداقل تغییر (ADC)"}
           </Label>
           <Input
@@ -925,13 +932,24 @@ export default function AnalogInputConfigEditor({
             type="number"
             dir="ltr"
             min={interpretation.model === "lm35" ? 0.1 : MIN_ADC_DELTA_THRESHOLD}
-            max={interpretation.model === "lm35"
-              ? Math.min(150, analogInputRawDeltaToDisplayValue(maxValue, interpretation, resolution))
-              : maxValue}
+            max={
+              interpretation.model === "lm35"
+                ? Math.min(
+                    150,
+                    analogInputRawDeltaToDisplayValue(maxValue, interpretation, resolution),
+                  )
+                : maxValue
+            }
             step={interpretation.model === "lm35" ? 0.1 : 1}
-            value={interpretation.model === "lm35"
-              ? analogInputRawDeltaToDisplayValue(deltaThreshold, interpretation, resolution).toFixed(1)
-              : deltaThreshold}
+            value={
+              interpretation.model === "lm35"
+                ? analogInputRawDeltaToDisplayValue(
+                    deltaThreshold,
+                    interpretation,
+                    resolution,
+                  ).toFixed(1)
+                : deltaThreshold
+            }
             onChange={(event) => {
               const value = Number(event.target.value);
 

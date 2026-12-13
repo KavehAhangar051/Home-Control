@@ -245,7 +245,7 @@ export default function ToastStackViewport({
                         className={cn(
                           "!grid !grid-cols-[1rem_minmax(0,1fr)_auto] !items-start !gap-x-2.5 !gap-y-0.5 !rounded-xl",
                           "!px-3 !py-2 !pe-2.5 sm:!gap-x-3 sm:!gap-y-1 sm:!px-3.5 sm:!py-3 sm:!pe-3.5",
-                          "text-right",
+                          "text-start",
                           presentation.alertVariant === "default" &&
                             "border-border-color [&>svg]:text-text-secondary",
                           cardClassName,

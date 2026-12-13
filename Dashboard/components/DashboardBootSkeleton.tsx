@@ -18,7 +18,7 @@ export default function DashboardBootSkeleton() {
       aria-label="در حال بارگذاری داشبورد خانه هوشمند"
     >
       {/* Right Vertical Sidebar Skeleton */}
-      <aside className="flex h-full w-16 shrink-0 flex-col justify-between border-l border-border bg-sidebar md:w-64">
+      <aside className="flex h-full w-16 shrink-0 flex-col justify-between border-e border-border bg-sidebar md:w-64">
         <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-2 md:px-3">
           <div className="flex min-w-0 flex-1 items-center justify-center gap-2.5 md:justify-start">
             <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-accent4/40 bg-accent4-transparent text-accent4">

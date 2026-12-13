@@ -121,7 +121,7 @@ export default function AddSegmentFormActions({
             type="submit"
             whileTap={reduceMotion ? undefined : { scale: 0.96 }}
             transition={SPRING_PRESS}
-            className="group inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent3 py-2 pr-5 pl-2.5 font-sans text-sm font-bold text-accent3-foreground pointer-fine:hover:bg-accent3-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none @xl/workspace:w-auto"
+            className="group inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent3 py-2 ps-5 pe-2.5 font-sans text-sm font-bold text-accent3-foreground pointer-fine:hover:bg-accent3-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none @xl/workspace:w-auto"
           >
             <span>ایجاد قطعه</span>
             <span

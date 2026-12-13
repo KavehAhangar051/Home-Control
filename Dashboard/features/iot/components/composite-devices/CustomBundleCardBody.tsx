@@ -57,7 +57,7 @@ function CustomBundleCardBody({
   );
 
   return (
-    <div className="flex flex-1 flex-col gap-2 px-3 pb-3 pt-1 text-right">
+    <div className="flex flex-1 flex-col gap-2 px-3 pb-3 pt-1 text-start">
       {device.customBundle.memberSegmentIds.map((segId) => {
         const seg = segmentsById.get(segId);
 
@@ -196,7 +196,7 @@ function CustomBundleCardBody({
             type="button"
             onClick={() => handleToggle(seg.pin)}
             aria-pressed={isOn}
-            className={`flex min-h-10 w-full cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-right transition-colors duration-150 ${
+            className={`flex min-h-10 w-full cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-start transition-colors duration-150 ${
               isOn
                 ? "border-accent3/60 bg-accent3/10 text-text-primary"
                 : "border-border-color bg-bg-main/70 text-text-primary hover:border-accent3/40"

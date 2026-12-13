@@ -60,7 +60,7 @@ export default function ActionBuilder({ actions, setActions }: ActionBuilderProp
                 resetAfter={0}
                 onConfirm={() => removeAction(index)}
                 label={`حذف عملیات ${index + 1}`}
-                className="absolute -top-3 -left-2 z-10"
+                className="absolute -top-3 -end-2 z-10"
               />
 
               {act.targetPin !== undefined ? (

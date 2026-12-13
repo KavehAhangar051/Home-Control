@@ -1,23 +1,10 @@
 import { cn, disabled, focusRing } from "@/lib/utils";
 
 export type ButtonVariant =
-  | "default"
-  | "accent"
-  | "secondary"
-  | "outline"
-  | "ghost"
-  | "destructive"
-  | "link";
+  "default" | "accent" | "secondary" | "outline" | "ghost" | "destructive" | "link";
 
 export type ButtonSize =
-  | "default"
-  | "xs"
-  | "sm"
-  | "lg"
-  | "icon"
-  | "icon-xs"
-  | "icon-sm"
-  | "icon-lg";
+  "default" | "xs" | "sm" | "lg" | "icon" | "icon-xs" | "icon-sm" | "icon-lg";
 
 const variants: Record<ButtonVariant, string> = {
   default: "bg-primary text-primary-foreground shadow-xs pointer-fine:hover:bg-primary/90",
@@ -33,10 +20,10 @@ const variants: Record<ButtonVariant, string> = {
 };
 
 const sizes: Record<ButtonSize, string> = {
-  default: "h-9 max-[374px]:h-auto min-h-9 px-4 py-2 has-[>svg]:ps-3.5 has-[>svg]:pe-4",
-  xs: "h-6 max-[374px]:h-auto min-h-6 gap-1 rounded-lg px-2 text-xs has-[>svg]:ps-1.5 has-[>svg]:pe-2",
-  sm: "h-8 max-[374px]:h-auto min-h-8 gap-1.5 rounded-lg px-3 has-[>svg]:ps-2.5 has-[>svg]:pe-3",
-  lg: "h-10 max-[374px]:h-auto min-h-10 rounded-lg px-6 has-[>svg]:ps-5 has-[>svg]:pe-6",
+  default: "min-h-9 px-4 py-2 has-[>svg]:ps-3.5 has-[>svg]:pe-4",
+  xs: "min-h-6 gap-1 rounded-lg px-2 py-0.5 text-xs has-[>svg]:ps-1.5 has-[>svg]:pe-2",
+  sm: "min-h-8 gap-1.5 rounded-lg px-3 py-1.5 has-[>svg]:ps-2.5 has-[>svg]:pe-3",
+  lg: "min-h-10 rounded-lg px-6 py-2 has-[>svg]:ps-5 has-[>svg]:pe-6",
   icon: "size-9",
   "icon-xs": "size-6 rounded-lg [&_svg:not([class*='size-'])]:size-3",
   "icon-sm": "size-8",

@@ -272,7 +272,7 @@ export default function FlasherStudioPanel({
                 onCheckedChange={() => toggleSegmentSelection(seg.id)}
                 aria-label={`انتخاب ${seg.title} برای رقص نور`}
                 className={cn(
-                  "flex h-auto min-h-13 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-right transition-colors duration-150",
+                  "flex h-auto min-h-13 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-start transition-colors duration-150",
                   isChecked
                     ? "border-accent3/60 bg-accent3/10 text-text-primary"
                     : "border-border-color bg-bg-main/70 text-text-secondary hover:border-text-muted/50",
@@ -319,7 +319,7 @@ export default function FlasherStudioPanel({
                 aria-pressed={isSelected}
                 onClick={() => updateFlasherConfig({ effectId: effect.id })}
                 className={cn(
-                  "flex cursor-pointer flex-col items-start gap-1.5 rounded-xl border p-3 text-right transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                  "flex cursor-pointer flex-col items-start gap-1.5 rounded-xl border p-3 text-start transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                   isSelected
                     ? "border-accent3 bg-accent3/12 ring-1 ring-accent3/30"
                     : "border-border-color bg-bg-main/70 hover:border-text-muted/50 hover:bg-card-hover-bg",

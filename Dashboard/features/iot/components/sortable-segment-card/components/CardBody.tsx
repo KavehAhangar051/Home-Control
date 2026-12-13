@@ -92,7 +92,7 @@ function InputSegmentBody({
   return (
     <div
       data-animate-icon-parent
-      className={`flex flex-col justify-between size-full text-right select-none transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${radiusClass} ${density.container} ${surfaceTone}`}
+      className={`flex flex-col justify-between size-full text-start select-none transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${radiusClass} ${density.container} ${surfaceTone}`}
     >
       <div className={`flex items-center gap-2.5 sm:gap-3 w-full min-w-0 ${topRowInsetClass}`}>
         <div
@@ -108,7 +108,7 @@ function InputSegmentBody({
           )}
         </div>
 
-        <div className="min-w-0 flex-1 text-right">
+        <div className="min-w-0 flex-1 text-start">
           <span
             className={`block font-sans font-medium text-text-primary truncate leading-snug ${density.title}`}
           >
@@ -122,7 +122,7 @@ function InputSegmentBody({
           hasExternalHeader || isSmallTrack ? "pt-1" : "pt-2"
         }`}
       >
-        <div className="flex items-center gap-1.5 min-w-0 text-right">
+        <div className="flex items-center gap-1.5 min-w-0 text-start">
           <span
             className={`size-2 rounded-full shrink-0 transition-colors duration-150 ${
               isPinOn ? "bg-success" : "bg-text-muted opacity-45"

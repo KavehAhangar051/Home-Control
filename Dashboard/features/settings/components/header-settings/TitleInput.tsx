@@ -32,7 +32,7 @@ export default function TitleInput({ headerTitle, setHeaderTitle }: TitleInputPr
         value={headerTitle}
         onChange={(e) => setHeaderTitle(e.target.value)}
         maxLength={50}
-        className="h-11 w-full px-3 text-base sm:text-sm text-right bg-bg-main border-border-color text-text-primary rounded-xl focus:border-accent3"
+        className="h-11 w-full px-3 text-base sm:text-sm text-start bg-bg-main border-border-color text-text-primary rounded-xl focus:border-accent3"
         placeholder="مثال: کنترل‌گر هوشمند خانه"
       />
     </div>

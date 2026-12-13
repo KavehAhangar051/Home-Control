@@ -62,7 +62,7 @@ export default function WorkspaceViewModeSelector() {
           aria-pressed={isGridSelected}
           onClick={() => handleSelectMode("grid")}
           className={cn(
-            "flex min-h-[6.25rem] w-full min-w-0 cursor-pointer flex-col items-stretch gap-2 rounded-xl border p-3 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+            "flex min-h-[6.25rem] w-full min-w-0 cursor-pointer flex-col items-stretch gap-2 rounded-xl border p-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
             transitionClasses,
             isGridSelected
               ? "border-accent3 bg-accent3/10"
@@ -120,7 +120,7 @@ export default function WorkspaceViewModeSelector() {
                 aria-pressed={isSelected}
                 onClick={() => handleSelectMode(option.id)}
                 className={cn(
-                  "flex min-h-[6.25rem] w-full min-w-0 cursor-pointer flex-col items-stretch gap-2 rounded-xl border p-3 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                  "flex min-h-[6.25rem] w-full min-w-0 cursor-pointer flex-col items-stretch gap-2 rounded-xl border p-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                   transitionClasses,
                   isSelected
                     ? "border-accent3 bg-accent3/10"

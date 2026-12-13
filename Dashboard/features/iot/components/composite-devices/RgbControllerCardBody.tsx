@@ -270,7 +270,7 @@ function RgbControllerCardBody({ device, segmentsById }: RgbControllerCardBodyPr
   ]);
 
   return (
-    <div className="flex flex-1 flex-col justify-between gap-3 px-3 pb-3 pt-1 text-right">
+    <div className="flex flex-1 flex-col justify-between gap-3 px-3 pb-3 pt-1 text-start">
       {/* Live Color Preview Row + Master Power Button */}
       <div className="flex items-center justify-between gap-2.5 rounded-xl border border-border-color bg-bg-main/70 p-2">
         <div className="flex min-w-0 items-center gap-2.5">

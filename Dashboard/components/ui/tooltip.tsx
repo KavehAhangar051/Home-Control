@@ -40,7 +40,7 @@ function TooltipContent({
           data-slot="tooltip-content"
           dir={dir}
           className={cn(
-            "cn-tooltip-content cn-tooltip-content-logical z-[150] inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-lg bg-foreground px-3 py-1.5 font-sans text-xs font-medium leading-relaxed text-background shadow-lg has-data-[slot=kbd]:pr-1.5 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-[150] **:data-[slot=kbd]:rounded-sm motion-reduce:transition-opacity",
+            "cn-tooltip-content cn-tooltip-content-logical z-[150] inline-flex w-fit max-w-[min(20rem,calc(100vw-1rem))] origin-(--transform-origin) items-center gap-1.5 rounded-lg bg-foreground px-3 py-1.5 font-sans text-xs font-medium leading-relaxed text-background shadow-lg has-data-[slot=kbd]:pe-1.5 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-[150] **:data-[slot=kbd]:rounded-sm motion-reduce:transition-opacity",
             className,
           )}
           {...props}

@@ -139,7 +139,7 @@ export default function AudioSection() {
         </div>
         <AudioToggleButton isMusicOn={isMusicOn} isLoading={isLoading} onToggle={handleToggle} />
         {playbackError && (
-          <p role="alert" className="text-xs text-destructive text-right" aria-live="polite">
+          <p role="alert" className="text-xs text-destructive text-start" aria-live="polite">
             {playbackError}
           </p>
         )}

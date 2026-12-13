@@ -74,7 +74,7 @@ export function ExecutionBoundaryNotice({
       role="note"
       aria-label={`محل اجرا: ${meta.badge}`}
       className={cn(
-        "flex min-w-0 items-start gap-2.5 rounded-xl border text-right",
+        "flex min-w-0 items-start gap-2.5 rounded-xl border text-start",
         compact ? "px-3 py-1.5 text-[11px] leading-5" : "px-3.5 py-2.5 text-xs leading-5",
         meta.containerClass,
         className,
@@ -87,7 +87,7 @@ export function ExecutionBoundaryNotice({
       <p className="min-w-0 flex-1 text-text-primary/90">
         <span
           className={cn(
-            "ml-1.5 inline-flex items-center rounded-md border px-1.5 py-0.5 font-semibold",
+            "me-1.5 inline-flex items-center rounded-md border px-1.5 py-0.5 font-semibold",
             compact ? "text-[10px]" : "text-[11px]",
             meta.badgeClass,
           )}

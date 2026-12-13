@@ -61,7 +61,7 @@ export default function LayoutSection({
           pressed={showSegmentSettingsMenus}
           onPressedChange={handleSegmentMenusChange}
           aria-label="نمایش منوهای تنظیمات سگمنت"
-          className={`switch-toggle flex h-auto min-h-16 w-full min-w-0 flex-col items-stretch gap-2 whitespace-normal rounded-xl border p-3 text-right transition-[background-color,border-color] duration-150 ${
+          className={`switch-toggle flex h-auto min-h-16 w-full min-w-0 flex-col items-stretch gap-2 whitespace-normal rounded-xl border p-3 text-start transition-[background-color,border-color] duration-150 ${
             showSegmentSettingsMenus
               ? "border-accent3 bg-card-hover-bg"
               : "border-border-color bg-card-bg hover:bg-card-hover-bg"
