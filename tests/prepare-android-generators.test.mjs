@@ -11,6 +11,7 @@ import {
   prepareDailyIconShortcutsPlugin,
 } from "../scripts/native/daily-icon-shortcuts.mjs";
 import { prepareKotlinVoiceEngine } from "../scripts/native/kotlin-voice-engine.mjs";
+import { prepareSherpaAsrEngine } from "../scripts/native/sherpa-asr-engine.mjs";
 import { prepareSileroAsset, prepareSileroVadGate } from "../scripts/native/silero-vad-gate.mjs";
 
 describe("Android native source generators", () => {
@@ -26,6 +27,7 @@ describe("Android native source generators", () => {
       "KotlinVoicePlugin.kt",
       "ClosedVoiceDispatch.java",
       "SileroVadGate.kt",
+      "SherpaAsrEngine.kt",
     ];
     const generators = [
       prepareNativePermissionsPlugin,
@@ -34,6 +36,7 @@ describe("Android native source generators", () => {
       prepareAlwaysOnVoiceService,
       prepareKotlinVoiceEngine,
       prepareSileroVadGate,
+      prepareSherpaAsrEngine,
     ];
 
     try {
@@ -70,6 +73,35 @@ describe("Android native source generators", () => {
       const closed = firstPass[6];
       const gate = firstPass[7];
       const plugin = firstPass[0];
+      const asr = firstPass[8];
+      for (const method of [
+        "getSherpaModelsState",
+        "pickSherpaModel",
+        "pickSherpaModelFolder",
+        "setActiveSherpaModel",
+        "deleteSherpaModel",
+        "setSpeechEngine",
+      ]) {
+        assert.ok(plugin.includes(`@PluginMethod public void ${method}(PluginCall call)`));
+      }
+      assert.match(
+        plugin,
+        /new SherpaModelStore\(getContext\(\).getFilesDir\(\), speechModelPreferences\(\)\)/,
+      );
+      assert.match(plugin, /action.run\(store\);\s+AlwaysOnVoiceService.requestConfigReload\(\)/);
+      assert.match(
+        plugin,
+        /stageModelFolder\(uri, staging\) : stageModelZip\(uri, staging\);\s+store.install\(staging,[^}]+}\s+finally \{\s+deleteRecursively\(staging\)/,
+      );
+      assert.match(asr, /File\(filesDir, "sherpa_models"\)/);
+      assert.match(asr, /require\(engine != "sherpa" \|\| valid\(activeId\(\)\)\)/);
+      assert.match(asr, /@JvmStatic fun detectModelKind\(dir: File\)/);
+      assert.match(asr, /Layout\("nemo_transducer"[\s\S]+Layout\("nemo_ctc"/);
+      assert.match(asr, /FeatureConfig\(sampleRate = 16000, featureDim = 80\)/);
+      assert.match(asr, /numThreads = 2, provider = "cpu"/);
+      assert.doesNotMatch(asr, /per_feature|normalizeType\s*=/);
+      assert.match(asr, /finally \{\s+stream.release\(\)/);
+      assert.doesNotMatch(service, /SherpaAsrEngine|OfflineRecognizer/);
       for (const method of ["getSileroVadState", "pickSileroVadModel", "deleteSileroVadModel"]) {
         assert.ok(plugin.includes(`@PluginMethod public void ${method}(PluginCall call)`));
       }
@@ -327,6 +359,24 @@ it("pins the official static Sherpa AAR without changing Vosk ABI coverage", asy
   assert.ok(prepare.includes("pickFirsts += ['**/libc++_shared.so']"));
   assert.ok(prepare.includes("include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'"));
   assert.ok(prepare.includes("-keep class com.k2fsa.sherpa.onnx.*VadModelConfig"));
+  assert.ok(
+    prepare.includes("await prepareSherpaAsrEngine(path.dirname(activityPath), packageName)"),
+  );
+  for (const name of [
+    "OfflineRecognizer",
+    "OfflineRecognizerConfig",
+    "OfflineRecognizerResult",
+    "OfflineModelConfig",
+    "OfflineTransducerModelConfig",
+    "OfflineNemoEncDecCtcModelConfig",
+    "FeatureConfig",
+    "OfflineStream",
+    "Offline*ModelConfig",
+    "HomophoneReplacerConfig",
+    "QnnConfig",
+  ]) {
+    assert.ok(prepare.includes(`-keep class com.k2fsa.sherpa.onnx.${name} { *; }`), name);
+  }
 });
 
 // Optional local JVM harness. No network, native binaries or model are required for generator tests.
@@ -461,3 +511,126 @@ it("rejects missing and wrong-hash Silero caches without blocking preparation", 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+if (process.env.KOTLINC && process.env.JAVA_HOME) {
+  it("runs Sherpa layout, PCM, lifecycle, private installation and engine preference cases", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "sherpa-asr-jvm-"));
+    try {
+      await prepareSherpaAsrEngine(dir, "voice.test");
+      const files = {
+        "Prefs.kt": `package android.content
+class SharedPreferences {
+    val all = mutableMapOf<String, Any>()
+    fun edit() = this
+    fun putString(key: String, value: String) = apply { all[key] = value }
+    fun remove(key: String) = apply { all.remove(key) }
+    fun apply() {}
+}`,
+        "Sherpa.kt": `package com.k2fsa.sherpa.onnx
+class FeatureConfig(val sampleRate: Int, val featureDim: Int)
+class OfflineTransducerModelConfig(val encoder: String, val decoder: String, val joiner: String)
+class OfflineNemoEncDecCtcModelConfig(val model: String)
+class OfflineModelConfig(val tokens: String, val modelType: String, val numThreads: Int, val provider: String) {
+    lateinit var transducer: OfflineTransducerModelConfig
+    lateinit var nemo: OfflineNemoEncDecCtcModelConfig
+}
+class OfflineRecognizerConfig(val featConfig: FeatureConfig, val modelConfig: OfflineModelConfig)
+class OfflineStream {
+    val ptr = 1L
+    var released = false
+    fun acceptWaveform(samples: FloatArray, sampleRate: Int) {
+        check(sampleRate == 16000 && samples.contentEquals(floatArrayOf(-1f, 0f, 32767f/32768f)))
+    }
+    fun release() { released = true }
+}
+class OfflineRecognizer(val config: OfflineRecognizerConfig) {
+    companion object { lateinit var last: OfflineRecognizer; var invalid = false }
+    private val ptr = if (invalid) 0L else 1L
+    init { last = this }
+    var releases = 0; var fail = false; var streams = 0
+    lateinit var current: OfflineStream
+    val text = "  چراغ روشن  "
+    fun createStream() = OfflineStream().also { current = it; streams++ }
+    fun decode(stream: OfflineStream) { check(!fail && stream === current) }
+    fun getResult(stream: OfflineStream) = this
+    fun release() { releases++ }
+}`,
+        "Test.kt": `package voice.test
+import android.content.SharedPreferences
+import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import java.io.File
+object VoiceAudioDsp { fun normalizePersianFast(text: String) = text.trim() }
+fun main() {
+    val prefs = SharedPreferences()
+    val files = File("files")
+    val store = SherpaModelStore(files, prefs)
+    check(store.activeEngine() == "vosk")
+    check(runCatching { store.setEngine("sherpa") }.isFailure)
+    check(runCatching { store.setEngine("other") }.isFailure)
+    val staging = store.staging()
+    val model = File(staging, "Shenava").apply { mkdir() }
+    fun add(name: String) = File(model, name).apply { writeText("x") }
+    add("model.onnx")
+    check(SherpaAsrEngine.detectModelKind(model) == null)
+    add("tokens.txt"); add("model.int8.onnx")
+    check(SherpaAsrEngine.detectModelKind(model) == "nemo_ctc")
+    check(store.models().isEmpty())
+    val engine = SherpaAsrEngine(model)
+    val native = OfflineRecognizer.last
+    val config = native.config.modelConfig
+    check(engine.isAvailable() && config.nemo.model.endsWith("model.int8.onnx"))
+    check(config.modelType == "nemo_ctc" && config.numThreads == 2 && config.provider == "cpu")
+    check(native.config.featConfig.let { it.sampleRate == 16000 && it.featureDim == 80 })
+    val pcm = shortArrayOf(5, Short.MIN_VALUE, 0, Short.MAX_VALUE, 6)
+    check(engine.transcribePcm16(pcm, -1, 2).isEmpty())
+    check(engine.transcribePcm16(pcm, 1, Int.MAX_VALUE).isEmpty() && native.streams == 0)
+    check(engine.transcribePcm16(pcm, 1, 3) == "چراغ روشن" && native.current.released)
+    native.fail = true
+    check(engine.transcribePcm16(pcm, 1, 3).isEmpty() && native.current.released)
+    engine.close(); engine.close(); check(!engine.isAvailable() && native.releases == 1)
+    store.install(staging, "test.zip", true)
+    val ctc = store.models().single()
+    check(ctc.name == "Shenava" && ctc.active && ctc.sizeBytes == 3L)
+    store.setEngine("sherpa")
+    check(SherpaModelStore(files, prefs).activeEngine() == "sherpa")
+    val rnnt = store.staging()
+    for (name in listOf("tokens.txt", "encoder.int8.onnx", "decoder.onnx")) File(rnnt, name).writeText("x")
+    check(runCatching { store.install(rnnt, "bad", true) }.isFailure)
+    check(store.models().single().id == ctc.id)
+    File(rnnt, "joiner-v1.onnx").writeText("x")
+    check(SherpaAsrEngine.detectModelKind(rnnt) == "nemo_transducer")
+    SherpaAsrEngine(rnnt).use {
+        val other = OfflineRecognizer.last.config.modelConfig
+        check(it.isAvailable() && other.modelType == "nemo_transducer")
+        check(other.transducer.joiner.endsWith("joiner-v1.onnx"))
+    }
+    OfflineRecognizer.invalid = true
+    check(!SherpaAsrEngine(rnnt).isAvailable() && OfflineRecognizer.last.releases == 1)
+    store.install(rnnt, "RNNT.zip", false)
+    val second = store.models().single { !it.active }
+    check(second.name == "RNNT")
+    check(runCatching { store.activate("../") }.isFailure)
+    check(runCatching { store.delete("../") }.isFailure)
+    store.activate(second.id); store.delete(ctc.id)
+    check(store.activeEngine() == "sherpa" && store.models().single().active)
+    store.delete(second.id)
+    check(store.models().isEmpty() && store.activeEngine() == "vosk")
+    prefs.all["speech_engine"] = "sherpa"; prefs.all["active_sherpa_model_id"] = 42
+    check(store.activeEngine() == "vosk")
+}`,
+      };
+      for (const [file, source] of Object.entries(files))
+        await writeFile(path.join(dir, file), source);
+      execFileSync(
+        process.env.KOTLINC,
+        ["SherpaAsrEngine.kt", ...Object.keys(files), "-include-runtime", "-d", "asr.jar"],
+        { cwd: dir },
+      );
+      execFileSync(path.join(process.env.JAVA_HOME, "bin", "java"), ["-jar", "asr.jar"], {
+        cwd: dir,
+      });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+}

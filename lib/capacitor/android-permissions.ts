@@ -25,6 +25,21 @@ export interface AndroidDeviceInfo {
 
 export type AndroidSpeechEngineStatus = "unloaded" | "loading" | "ready";
 
+export type AndroidSpeechEngine = "vosk" | "sherpa";
+
+export interface AndroidSherpaModelsState {
+  activeEngine: AndroidSpeechEngine;
+  models: Array<{
+    id: string;
+    name: string;
+    kind: "nemo_transducer" | "nemo_ctc";
+    sizeBytes: number;
+    active: boolean;
+  }>;
+}
+
+type SherpaImportResult = AndroidSherpaModelsState | { cancelled: true };
+
 export interface AndroidSileroVadState {
   installed: boolean;
   source: "user" | "asset" | "none";
@@ -165,6 +180,12 @@ interface AndroidRuntimePermissionsPlugin {
   checkPermissions(): Promise<Record<AndroidPermissionAlias, string>>;
   requestPermission(options: { alias: AndroidPermissionAlias }): Promise<{ status: string }>;
   isSpeechRecognitionAvailable(): Promise<{ available: boolean }>;
+  getSherpaModelsState(): Promise<AndroidSherpaModelsState>;
+  pickSherpaModel(options: { activate?: boolean }): Promise<SherpaImportResult>;
+  pickSherpaModelFolder(options: { activate?: boolean }): Promise<SherpaImportResult>;
+  setActiveSherpaModel(options: { modelId: string }): Promise<AndroidSherpaModelsState>;
+  deleteSherpaModel(options: { modelId: string }): Promise<AndroidSherpaModelsState>;
+  setSpeechEngine(options: { engine: AndroidSpeechEngine }): Promise<AndroidSherpaModelsState>;
   getSileroVadState(): Promise<AndroidSileroVadState>;
   pickSileroVadModel(): Promise<
     { cancelled: true } | (AndroidSileroVadState & { cancelled: false })
@@ -276,6 +297,50 @@ export async function openAndroidAppSettings(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+function requireAndroidSpeechRuntime() {
+  if (!isAndroidNativeRuntime()) {
+    throw new Error("مدیریت مدل گفتار فقط در اپ اندروید در دسترس است.");
+  }
+}
+
+export async function getAndroidSherpaModelsState(): Promise<AndroidSherpaModelsState> {
+  if (!isAndroidNativeRuntime()) return { activeEngine: "vosk", models: [] };
+
+  return AndroidRuntimePermissions.getSherpaModelsState();
+}
+
+export async function pickAndroidSherpaModel(options: { activate?: boolean } = {}) {
+  requireAndroidSpeechRuntime();
+  const result = await AndroidRuntimePermissions.pickSherpaModel(options);
+
+  return "cancelled" in result ? null : result;
+}
+
+export async function pickAndroidSherpaModelFolder(options: { activate?: boolean } = {}) {
+  requireAndroidSpeechRuntime();
+  const result = await AndroidRuntimePermissions.pickSherpaModelFolder(options);
+
+  return "cancelled" in result ? null : result;
+}
+
+export async function setAndroidActiveSherpaModel(modelId: string) {
+  requireAndroidSpeechRuntime();
+
+  return AndroidRuntimePermissions.setActiveSherpaModel({ modelId });
+}
+
+export async function deleteAndroidSherpaModel(modelId: string) {
+  requireAndroidSpeechRuntime();
+
+  return AndroidRuntimePermissions.deleteSherpaModel({ modelId });
+}
+
+export async function setAndroidSpeechEngine(engine: AndroidSpeechEngine) {
+  requireAndroidSpeechRuntime();
+
+  return AndroidRuntimePermissions.setSpeechEngine({ engine });
 }
 
 export async function getAndroidSileroVadState(): Promise<AndroidSileroVadState> {
