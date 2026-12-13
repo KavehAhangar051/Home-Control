@@ -33,7 +33,7 @@ import {
   loadSensorHistory,
   loadSensorThresholds,
   saveSensorThresholds,
-} from "./sensorHistoryDb";
+} from "@/features/iot/services/analytics/sensorHistoryDb";
 import {
   getThresholdState,
   normalizeSensorThresholdMap,

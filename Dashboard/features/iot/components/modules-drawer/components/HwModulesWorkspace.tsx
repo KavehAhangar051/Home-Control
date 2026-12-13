@@ -14,7 +14,7 @@ import {
 import type { HwModuleConfig, HwModuleKind, Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
-import { withSegmentPublishers } from "@/features/iot/services/mqtt/lazyPublishers";
+import { publishRemovedHwModuleSegments } from "@/features/iot/hooks/publishRemovedHwModuleSegments";
 import { planRemoveHwModule, planSaveHwModule } from "@/features/iot/utils/hwModulePlanner";
 import { isModuleChannelSegment, MAX_HW_MODULES } from "@/features/iot/utils/hwModuleUtils";
 import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
@@ -151,13 +151,7 @@ export default function HwModulesWorkspace() {
         groupsOrder: store.groupsOrder,
       });
 
-      if (plan.removedSegments.length > 0) {
-        withSegmentPublishers(({ publishDeleteSegmentCommand }) => {
-          for (const seg of plan.removedSegments) {
-            publishDeleteSegmentCommand(seg.id, seg.pin);
-          }
-        });
-      }
+      publishRemovedHwModuleSegments(plan.removedSegments);
 
       setHwModules(plan.nextHwModules);
       setSegments(plan.nextSegments);

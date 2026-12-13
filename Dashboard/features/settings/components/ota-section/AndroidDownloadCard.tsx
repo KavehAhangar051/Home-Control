@@ -26,7 +26,7 @@ import {
   type NativeAbi,
   type NativeApkDownload,
   type NativeRelease,
-} from "./otaReleaseService";
+} from "@/features/settings/services/ota/otaReleaseService";
 
 const RELEASES_PAGE_URL = "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases";
 

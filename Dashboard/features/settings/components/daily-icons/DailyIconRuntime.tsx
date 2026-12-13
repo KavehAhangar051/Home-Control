@@ -89,7 +89,7 @@ export default function DailyIconRuntime() {
           const [{ syncDailyIconShortcuts }, { getDailyIconBlob }, { blobToPngBase64 }] =
             await Promise.all([
               import("@/lib/capacitor/daily-icon-shortcuts"),
-              import("./dailyIconStorage"),
+              import("@/features/settings/services/daily-icons/dailyIconStorage"),
               import("./dailyIconConversion"),
             ]);
 

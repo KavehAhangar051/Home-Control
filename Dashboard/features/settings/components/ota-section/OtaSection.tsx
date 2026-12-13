@@ -13,7 +13,7 @@ import {
   fetchLatestOtaRelease,
   normalizeLegacyDashboardVersion,
   type OtaRelease,
-} from "./otaReleaseService";
+} from "@/features/settings/services/ota/otaReleaseService";
 import PwaInstallAction from "./PwaInstallAction";
 import PwaUpdateManager from "./PwaUpdateManager";
 import VersionSummary from "./VersionSummary";
