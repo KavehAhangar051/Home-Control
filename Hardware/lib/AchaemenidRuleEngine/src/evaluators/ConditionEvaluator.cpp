@@ -1,39 +1,45 @@
 #include "ConditionEvaluator.h"
+#include <Optimization/XtensaRuleAsm.h>
 
 namespace uniuno {
 namespace rules {
 
-HOT_PATH bool ConditionEvaluator::evaluateSingle(const RuleCondition& cond, const PinManager* pinManager) {
+HOT_PATH bool ConditionEvaluator::evaluateSingleWithTime(const RuleCondition& cond, const PinManager* pinManager,
+                                                         uint32_t& cachedNowMs, bool& hasNowMs) {
   if (UNLIKELY(pinManager == nullptr || !isValidManagedPin(cond.sourcePin))) {
     return false;
   }
 
-  if (UNLIKELY(!pinManager->hasPin(cond.sourcePin))) {
-    return false;
-  }
-
-  if (cond.op == COND_STATE_HIGH) {
+  const uint8_t op = cond.op;
+  // COND_STATE_HIGH: getPinState() already returns false for inactive/unregistered pins -> single lookup!
+  if (op == COND_STATE_HIGH) {
     return pinManager->getPinState(cond.sourcePin);
   }
 
-  if (cond.op == COND_STATE_LOW) {
-    return !pinManager->getPinState(cond.sourcePin);
+  // COND_STATE_LOW: must verify pin exists so unregistered pins never evaluate to true.
+  if (op == COND_STATE_LOW) {
+    return pinManager->hasPin(cond.sourcePin) && !pinManager->getPinState(cond.sourcePin);
   }
 
-  if (cond.op == COND_INPUT_EVENT_WITHIN) {
+  // COND_INPUT_EVENT_WITHIN: hasInputEventWithin() already checks entry->active -> single lookup + lazy millis()!
+  if (op == COND_INPUT_EVENT_WITHIN) {
+    if (!hasNowMs) {
+      cachedNowMs = static_cast<uint32_t>(millis());
+      hasNowMs = true;
+    }
     const bool expectedPolarity = (cond.value & 0x01U) != 0U;
     const int8_t holdTime = decodeRuleEventHoldTime(cond.value);
-    return pinManager->hasInputEventWithin(cond.sourcePin, expectedPolarity, holdTime, cond.maxValue,
-                                           static_cast<uint32_t>(millis()));
+    return pinManager->hasInputEventWithin(cond.sourcePin, expectedPolarity, holdTime, cond.maxValue, cachedNowMs);
   }
 
+  // Analog value ops: getPinAnalogValue() returns RULE_ANALOG_VALUE_UNSET (-1) if unregistered/inactive.
   const int16_t rawAnalog = pinManager->getPinAnalogValue(cond.sourcePin);
   if (UNLIKELY(rawAnalog < 0)) {
     return false;
   }
 
   const uint16_t current = static_cast<uint16_t>(rawAnalog);
-  switch (cond.op) {
+  switch (op) {
   case COND_VAL_GT:
     return current > cond.value;
   case COND_VAL_GTE:
@@ -44,24 +50,24 @@ HOT_PATH bool ConditionEvaluator::evaluateSingle(const RuleCondition& cond, cons
     return current <= cond.value;
   case COND_VAL_EQ:
     return current == cond.value;
-  case COND_VAL_BETWEEN: {
-    const uint16_t lo = (cond.value <= cond.maxValue) ? cond.value : cond.maxValue;
-    const uint16_t hi = (cond.value <= cond.maxValue) ? cond.maxValue : cond.value;
-    return current >= lo && current <= hi;
-  }
-  case COND_VAL_OUTSIDE: {
-    const uint16_t lo = (cond.value <= cond.maxValue) ? cond.value : cond.maxValue;
-    const uint16_t hi = (cond.value <= cond.maxValue) ? cond.maxValue : cond.value;
-    return current < lo || current > hi;
-  }
+  case COND_VAL_BETWEEN:
+    return uniuno::xtensa_asm::asm_in_unordered_range_u16(current, cond.value, cond.maxValue);
+  case COND_VAL_OUTSIDE:
+    return !uniuno::xtensa_asm::asm_in_unordered_range_u16(current, cond.value, cond.maxValue);
   default:
     return false;
   }
 }
 
+HOT_PATH bool ConditionEvaluator::evaluateSingle(const RuleCondition& cond, const PinManager* pinManager) {
+  uint32_t cachedNowMs = 0U;
+  bool hasNowMs = false;
+  return evaluateSingleWithTime(cond, pinManager, cachedNowMs, hasNowMs);
+}
+
 HOT_PATH bool ConditionEvaluator::evaluateAll(const RuleCondition* conditions, uint8_t count, uint8_t logic,
                                               const PinManager* pinManager) {
-  if (LIKELY(count == 0)) {
+  if (LIKELY(count == 0U)) {
     return true;
   }
 
@@ -70,18 +76,22 @@ HOT_PATH bool ConditionEvaluator::evaluateAll(const RuleCondition* conditions, u
   }
 
   const uint8_t safeCount = (count <= MAX_RULE_CONDITIONS_PER_ACTION) ? count : MAX_RULE_CONDITIONS_PER_ACTION;
+  uint32_t cachedNowMs = 0U;
+  bool hasNowMs = false;
 
   if (logic == COND_LOGIC_OR) {
+    UNROLL_LOOP(4)
     for (uint8_t i = 0; i < safeCount; ++i) {
-      if (evaluateSingle(conditions[i], pinManager)) {
+      if (evaluateSingleWithTime(conditions[i], pinManager, cachedNowMs, hasNowMs)) {
         return true;
       }
     }
     return false;
   }
 
+  UNROLL_LOOP(4)
   for (uint8_t i = 0; i < safeCount; ++i) {
-    if (!evaluateSingle(conditions[i], pinManager)) {
+    if (!evaluateSingleWithTime(conditions[i], pinManager, cachedNowMs, hasNowMs)) {
       return false;
     }
   }

@@ -1,32 +1,84 @@
 #include "ActionStrategies.h"
 #include "../evaluators/ConditionEvaluator.h"
-#include <Utilities/logging.h>
 #include <AppEvents.h>
 #include <Optimization/CompilerTraits.h>
+#include <Optimization/XtensaAnalogAsm.h>
+#include <Optimization/XtensaRuleAsm.h>
+#include <Utilities/logging.h>
 
 namespace uniuno {
 namespace rules {
 
+namespace {
+
+/**
+ * @brief Compact 8-byte payload for deferred timer lambdas so FastFunction SBO copies
+ *        minimized 8-byte pairs on timer queue inserts and shifts.
+ */
+struct DeferredActionPayload {
+  int16_t analogValue;
+  int16_t stepDelta;
+  int8_t targetPin;
+  uint8_t packedFlags; // bit0=state, bits1..2=analogMode, bit3=stepUnit, bit4=powerToggle
+
+  FORCE_INLINE bool stateToApply() const { return (packedFlags & 0x01U) != 0U; }
+  FORCE_INLINE RuleAnalogMode analogMode() const { return static_cast<RuleAnalogMode>((packedFlags >> 1) & 0x03U); }
+  FORCE_INLINE RuleAnalogStepUnit stepUnit() const {
+    return ((packedFlags & 0x08U) != 0U) ? RULE_ANALOG_STEP_RAW : RULE_ANALOG_STEP_PERCENT;
+  }
+  FORCE_INLINE bool powerToggle() const { return (packedFlags & 0x10U) != 0U; }
+
+  static FORCE_INLINE DeferredActionPayload make(int targetPin, bool state, int16_t analogVal, RuleAnalogMode mode,
+                                                 int16_t stepDelta, RuleAnalogStepUnit unit, bool powerToggle) {
+    DeferredActionPayload p;
+    p.analogValue = analogVal;
+    p.stepDelta = stepDelta;
+    p.targetPin = static_cast<int8_t>(targetPin);
+    p.packedFlags =
+        static_cast<uint8_t>((state ? 0x01U : 0x00U) | ((static_cast<uint8_t>(mode) & 0x03U) << 1) |
+                             ((unit == RULE_ANALOG_STEP_RAW) ? 0x08U : 0x00U) | (powerToggle ? 0x10U : 0x00U));
+    return p;
+  }
+};
+
+/**
+ * @brief Lightweight zero-copy view over either RuleAction or AnalogRangeAction,
+ *        eliminating 44-byte stack construction of RuleAction::conditions[4].
+ */
+struct ActionDispatchView {
+  const RuleEffectConfig* effect;
+  int16_t targetValue;
+  int8_t targetPin;
+  uint8_t delay;
+  RuleActionType actionType;
+  RuleAnalogMode analogMode;
+  RuleAnalogStepUnit stepUnit;
+  bool actionState;
+  bool powerToggle;
+};
+
 /**
  * @brief Helper to update physical pin state (digital or analog PWM) and dispatch state change event.
  */
-HOT_PATH static void applyState(int targetPin, bool stateToApply, int16_t analogValue, RuleContext& ctx) {
-  if (ctx.pinManager == nullptr) return;
+HOT_PATH void applyState(int targetPin, bool stateToApply, int16_t analogValue, RuleContext& ctx) {
+  if (UNLIKELY(ctx.pinManager == nullptr)) return;
 
   // Normal rule transition cancels any active lighting effect on this pin without overriding the new target state.
-  if (ctx.eventBus != nullptr) {
+  if (LIKELY(ctx.eventBus != nullptr)) {
     LightingEffectCommandEvent stopFx = LightingEffectCommandEvent::stopSingle(targetPin, false);
     ctx.eventBus->dispatch(stopFx);
   }
 
   // An independent automation transition supersedes any Dashboard auto-off timer.
   uniuno::TimerHandle autoOff = ctx.pinManager->getTimerIdByPin(targetPin);
-  if (autoOff.isActive()) autoOff.cancel();
-  ctx.pinManager->setTimerIdByPin(targetPin, uniuno::TimerHandle());
+  if (UNLIKELY(autoOff.isActive())) {
+    autoOff.cancel();
+    ctx.pinManager->setTimerIdByPin(targetPin, uniuno::TimerHandle());
+  }
 
   bool applied = false;
   if (analogValue >= 0) {
-    if (!ctx.pinManager->isAnalogOutputPin(targetPin)) {
+    if (UNLIKELY(!ctx.pinManager->isAnalogOutputPin(targetPin))) {
       WARNINGF("[Rule] Rejected PWM action: GPIO %d is not an analog output segment", targetPin);
       return;
     }
@@ -35,8 +87,8 @@ HOT_PATH static void applyState(int targetPin, bool stateToApply, int16_t analog
     applied = ctx.pinManager->setPinState(targetPin, stateToApply);
   }
 
-  if (applied) {
-    if (ctx.eventBus != nullptr) {
+  if (LIKELY(applied)) {
+    if (LIKELY(ctx.eventBus != nullptr)) {
       const bool actualState = ctx.pinManager->getPinState(targetPin);
       const int16_t actualAnalog = ctx.pinManager->getPinAnalogValue(targetPin);
       const uint8_t actualRes = ctx.pinManager->getPinPwmResolution(targetPin);
@@ -50,46 +102,54 @@ HOT_PATH static void applyState(int targetPin, bool stateToApply, int16_t analog
 }
 
 /**
- * @brief Resolve a signed step against the current PWM duty of an analog output.
+ * @brief Division-free, branchless-clamped signed step resolver against current PWM duty.
  */
-static int16_t resolveAnalogStepValue(PinManager* pinManager, int targetPin, int16_t stepDelta,
-                                      RuleAnalogStepUnit stepUnit, bool& stateToApply) {
-  if (pinManager == nullptr || !pinManager->isAnalogOutputPin(targetPin)) return RULE_ANALOG_VALUE_UNSET;
-
-  const uint8_t resolution = pinManager->getPinPwmResolution(targetPin);
-  if (resolution == 0 || resolution > 12) return RULE_ANALOG_VALUE_UNSET;
-
-  const uint16_t maxDuty = static_cast<uint16_t>((1UL << resolution) - 1UL);
-  if (maxDuty == 0) return RULE_ANALOG_VALUE_UNSET;
-
-  int currentDuty = pinManager->getPinAnalogValue(targetPin);
-  if (currentDuty < 0) currentDuty = 0;
-  if (currentDuty > maxDuty) currentDuty = maxDuty;
-
-  int nextDuty = currentDuty;
-  if (stepUnit == RULE_ANALOG_STEP_RAW) {
-    nextDuty += stepDelta;
-  } else {
-    const int currentPercent = (currentDuty * 100 + (maxDuty / 2)) / maxDuty;
-    int nextPercent = currentPercent + stepDelta;
-    if (nextPercent < 0) nextPercent = 0;
-    if (nextPercent > 100) nextPercent = 100;
-    nextDuty = (nextPercent * maxDuty + 50) / 100;
+HOT_PATH int16_t resolveAnalogStepValue(PinManager* pinManager, int targetPin, int16_t stepDelta,
+                                        RuleAnalogStepUnit stepUnit, bool& stateToApply) {
+  if (UNLIKELY(pinManager == nullptr || !pinManager->isAnalogOutputPin(targetPin))) {
+    return RULE_ANALOG_VALUE_UNSET;
   }
 
-  if (nextDuty < 0) nextDuty = 0;
-  if (nextDuty > maxDuty) nextDuty = maxDuty;
+  const uint8_t resolution = pinManager->getPinPwmResolution(targetPin);
+  if (UNLIKELY(resolution == 0U || resolution > MAX_PWM_RESOLUTION)) {
+    return RULE_ANALOG_VALUE_UNSET;
+  }
+
+  const uint16_t maxDuty = static_cast<uint16_t>((1UL << resolution) - 1UL);
+  if (UNLIKELY(maxDuty == 0U)) {
+    return RULE_ANALOG_VALUE_UNSET;
+  }
+
+  const int32_t currentDuty = uniuno::xtensa_asm::asm_clamp_i32(
+      static_cast<int32_t>(pinManager->getPinAnalogValue(targetPin)), 0, static_cast<int32_t>(maxDuty));
+
+  int32_t nextDuty;
+  if (stepUnit == RULE_ANALOG_STEP_RAW) {
+    nextDuty = currentDuty + static_cast<int32_t>(stepDelta);
+  } else {
+    // Exact division by maxDuty = (2^resolution - 1) and by 100 with zero hardware/software div!
+    const uint32_t currentPercent = uniuno::xtensa_asm::asm_div_pow2m1_u32(
+        static_cast<uint32_t>(currentDuty) * 100UL + (static_cast<uint32_t>(maxDuty) >> 1), resolution);
+    const int32_t nextPercent = uniuno::xtensa_asm::asm_clamp_i32(
+        static_cast<int32_t>(currentPercent) + static_cast<int32_t>(stepDelta), 0, 100);
+    nextDuty = static_cast<int32_t>(
+        uniuno::xtensa_asm::asm_div100_u32(static_cast<uint32_t>(nextPercent) * static_cast<uint32_t>(maxDuty) + 50UL));
+  }
+
+  nextDuty = uniuno::xtensa_asm::asm_clamp_i32(nextDuty, 0, static_cast<int32_t>(maxDuty));
   stateToApply = nextDuty > 0;
   return static_cast<int16_t>(nextDuty);
 }
 
-static void dispatchLightingEffectTrigger(int targetPin, const RuleEffectConfig& effectCfg, uint16_t durationSec,
-                                          RuleContext& ctx) {
-  if (ctx.pinManager == nullptr || ctx.eventBus == nullptr) return;
+void dispatchLightingEffectTrigger(int targetPin, const RuleEffectConfig& effectCfg, uint16_t durationSec,
+                                   RuleContext& ctx) {
+  if (UNLIKELY(ctx.pinManager == nullptr || ctx.eventBus == nullptr)) return;
 
   uniuno::TimerHandle autoOff = ctx.pinManager->getTimerIdByPin(targetPin);
-  if (autoOff.isActive()) autoOff.cancel();
-  ctx.pinManager->setTimerIdByPin(targetPin, uniuno::TimerHandle());
+  if (UNLIKELY(autoOff.isActive())) {
+    autoOff.cancel();
+    ctx.pinManager->setTimerIdByPin(targetPin, uniuno::TimerHandle());
+  }
 
   LightingEffectCommandEvent evt = LightingEffectCommandEvent::startSingle(targetPin, effectCfg, durationSec);
   ctx.eventBus->dispatch(evt);
@@ -97,118 +157,66 @@ static void dispatchLightingEffectTrigger(int targetPin, const RuleEffectConfig&
 
 /**
  * @brief Shared helper to schedule a deferred rule action timer (used by AFTER_DELAY and FOR_DURATION).
- *        Eliminates duplicate lambda instantiations in Flash while keeping hot-path code compact.
  */
-static void scheduleDeferredRuleAction(RuleContext& ctx, int targetPin, bool stateToApply, int16_t analogValue,
-                                       int actDelay, RuleAnalogMode analogMode = RULE_ANALOG_MODE_SET,
-                                       int16_t stepDelta = 0, RuleAnalogStepUnit stepUnit = RULE_ANALOG_STEP_PERCENT,
-                                       bool powerToggle = false) {
+void scheduleDeferredRuleAction(RuleContext& ctx, int targetPin, bool stateToApply, int16_t analogValue, int actDelay,
+                                RuleAnalogMode analogMode = RULE_ANALOG_MODE_SET, int16_t stepDelta = 0,
+                                RuleAnalogStepUnit stepUnit = RULE_ANALOG_STEP_PERCENT, bool powerToggle = false) {
   ctx.pinManager->setPendingRuleActionState(targetPin, stateToApply);
   ctx.pinManager->setPendingRuleActionAnalogValue(targetPin, analogValue);
+  const DeferredActionPayload payload =
+      DeferredActionPayload::make(targetPin, stateToApply, analogValue, analogMode, stepDelta, stepUnit, powerToggle);
   uniuno::TimerHandle newTimer = ctx.appTimer->setTimeout(
-      [ctx, targetPin, stateToApply, analogValue, analogMode, stepDelta, stepUnit, powerToggle]() mutable {
-        if (ctx.pinManager != nullptr) {
-          ctx.pinManager->setRuleActionTimerIdByPin(targetPin, uniuno::TimerHandle());
-          ctx.pinManager->setPendingRuleActionAnalogValue(targetPin, RULE_ANALOG_VALUE_UNSET);
+      [ctx, payload]() mutable {
+        const int tPin = static_cast<int>(payload.targetPin);
+        if (LIKELY(ctx.pinManager != nullptr)) {
+          ctx.pinManager->setRuleActionTimerIdByPin(tPin, uniuno::TimerHandle());
+          ctx.pinManager->setPendingRuleActionAnalogValue(tPin, RULE_ANALOG_VALUE_UNSET);
         }
 
-        bool resolvedState = stateToApply;
-        int16_t resolvedAnalog = analogValue;
-        if (analogMode == RULE_ANALOG_MODE_STEP) {
-          resolvedAnalog = resolveAnalogStepValue(ctx.pinManager, targetPin, stepDelta, stepUnit, resolvedState);
+        bool resolvedState = payload.stateToApply();
+        int16_t resolvedAnalog = payload.analogValue;
+        const RuleAnalogMode mode = payload.analogMode();
+        if (mode == RULE_ANALOG_MODE_STEP) {
+          resolvedAnalog =
+              resolveAnalogStepValue(ctx.pinManager, tPin, payload.stepDelta, payload.stepUnit(), resolvedState);
           if (resolvedAnalog < 0) return;
-        } else if (analogMode == RULE_ANALOG_MODE_POWER) {
-          if (ctx.pinManager == nullptr || !ctx.pinManager->isAnalogOutputPin(targetPin)) return;
-          resolvedState = powerToggle ? !ctx.pinManager->getPinState(targetPin) : stateToApply;
+        } else if (mode == RULE_ANALOG_MODE_POWER) {
+          if (ctx.pinManager == nullptr || !ctx.pinManager->isAnalogOutputPin(tPin)) return;
+          resolvedState = payload.powerToggle() ? !ctx.pinManager->getPinState(tPin) : payload.stateToApply();
           resolvedAnalog = RULE_ANALOG_VALUE_UNSET;
         }
 
-        applyState(targetPin, resolvedState, resolvedAnalog, ctx);
+        applyState(tPin, resolvedState, resolvedAnalog, ctx);
       },
-      actDelay * 1000);
+      static_cast<unsigned long>(actDelay) * 1000UL);
   ctx.pinManager->setRuleActionTimerIdByPin(targetPin, newTimer);
 }
 
-/**
- * @brief Execute a RuleAction with direct dispatch (no vtable overhead).
- *
- * @param act The rule action definition containing target pin, state/value, delay, and action type.
- * @param sourcePin The pin that triggered the action.
- * @param ctx System context providing timers, event bus, and pin manager.
- */
-HOT_PATH void ActionExecutor::execute(const RuleAction& act, int sourcePin, RuleContext& ctx) {
-  if (UNLIKELY(act.workerOnly || act.targetPin < 0 || ctx.pinManager == nullptr)) return;
-  if (!ConditionEvaluator::evaluateAll(act.conditions, act.conditionCount, act.conditionLogic, ctx.pinManager)) {
-    return;
-  }
-  executeUnchecked(act, sourcePin, ctx);
-}
+HOT_PATH void executeDispatchView(const ActionDispatchView& act, RuleContext& ctx) {
+  if (UNLIKELY(act.targetPin < 0 || ctx.pinManager == nullptr)) return;
 
-HOT_PATH void ActionExecutor::applyProportionalAnalog(int targetPin, uint16_t targetDuty, RuleContext& ctx) {
-  if (UNLIKELY(ctx.pinManager == nullptr || !ctx.pinManager->isAnalogOutputPin(targetPin))) return;
-  const int16_t clamped = targetDuty > MAX_ANALOG_OUTPUT_VALUE ? static_cast<int16_t>(MAX_ANALOG_OUTPUT_VALUE)
-                                                               : static_cast<int16_t>(targetDuty);
-  applyState(targetPin, clamped > 0, clamped, ctx);
-}
-
-HOT_PATH bool ActionExecutor::executeMatchingHold(const RuleAction* actions, int count, int matchHoldTime,
-                                                  int sourcePin, RuleContext& ctx) {
-  if (UNLIKELY(actions == nullptr || count <= 0 || ctx.pinManager == nullptr)) return false;
-
-  const int safeCount = (count <= MAX_RULE_ACTIONS_PER_SIDE) ? count : MAX_RULE_ACTIONS_PER_SIDE;
-  bool anyExecuted = false;
-
-  // Pass 1: Unconditional actions always execute first.
-  for (int i = 0; i < safeCount; ++i) {
-    if (!actions[i].workerOnly && actions[i].requiredHoldTime == matchHoldTime && actions[i].conditionCount == 0) {
-      executeUnchecked(actions[i], sourcePin, ctx);
-      anyExecuted = true;
-    }
-  }
-
-  // Pass 2: Evaluate conditional actions after unconditional ones, then dispatch every passing action.
-  uint16_t passMask = 0;
-  for (int i = 0; i < safeCount; ++i) {
-    if (!actions[i].workerOnly && actions[i].requiredHoldTime == matchHoldTime && actions[i].conditionCount > 0 &&
-        ConditionEvaluator::evaluateAll(actions[i].conditions, actions[i].conditionCount, actions[i].conditionLogic,
-                                        ctx.pinManager)) {
-      passMask |= static_cast<uint16_t>(1U << i);
-    }
-  }
-
-  if (passMask != 0) {
-    for (int i = 0; i < safeCount; ++i) {
-      if ((passMask & static_cast<uint16_t>(1U << i)) != 0U) {
-        executeUnchecked(actions[i], sourcePin, ctx);
-        anyExecuted = true;
-      }
-    }
-  }
-
-  return anyExecuted;
-}
-
-HOT_PATH void ActionExecutor::executeUnchecked(const RuleAction& act, int sourcePin, RuleContext& ctx) {
-  (void)sourcePin;
-  if (UNLIKELY(act.workerOnly || act.targetPin < 0 || ctx.pinManager == nullptr)) return;
-
-  const int tPin = act.targetPin;
+  const int tPin = static_cast<int>(act.targetPin);
   bool aState = act.actionState;
   int16_t aVal = act.targetValue;
-  const int actDelay = act.delay;
+  const int actDelay = static_cast<int>(act.delay);
 
-  const bool originalState = ctx.pinManager->getPinState(tPin);
-  const int16_t originalAnalog = ctx.pinManager->getPinAnalogValue(tPin);
+  bool originalState = false;
+  int16_t originalAnalog = RULE_ANALOG_VALUE_UNSET;
+  const bool needsOriginal = (act.analogMode == RULE_ANALOG_MODE_POWER) || (act.actionType == ACTION_FOR_DURATION);
+  if (needsOriginal) {
+    originalState = ctx.pinManager->getPinState(tPin);
+    originalAnalog = ctx.pinManager->getPinAnalogValue(tPin);
+  }
 
   if (act.analogMode == RULE_ANALOG_MODE_STEP) {
-    if (!ctx.pinManager->isAnalogOutputPin(tPin)) {
+    if (UNLIKELY(!ctx.pinManager->isAnalogOutputPin(tPin))) {
       WARNINGF("[Rule] Rejected step action: GPIO %d is not an analog output segment", tPin);
       return;
     }
     aVal = resolveAnalogStepValue(ctx.pinManager, tPin, act.targetValue, act.stepUnit, aState);
-    if (aVal < 0) return;
+    if (UNLIKELY(aVal < 0)) return;
   } else if (act.analogMode == RULE_ANALOG_MODE_POWER) {
-    if (!ctx.pinManager->isAnalogOutputPin(tPin)) {
+    if (UNLIKELY(!ctx.pinManager->isAnalogOutputPin(tPin))) {
       WARNINGF("[Rule] Rejected power action: GPIO %d is not an analog output segment", tPin);
       return;
     }
@@ -217,30 +225,32 @@ HOT_PATH void ActionExecutor::executeUnchecked(const RuleAction& act, int source
   }
 
   // Clear any existing rule action timer for the target pin
-  if (ctx.appTimer != nullptr) {
+  if (LIKELY(ctx.appTimer != nullptr)) {
     uniuno::TimerHandle existingTimer = ctx.pinManager->getRuleActionTimerIdByPin(tPin);
-    if (existingTimer.isActive()) {
+    if (UNLIKELY(existingTimer.isActive())) {
       existingTimer.cancel();
       ctx.pinManager->setRuleActionTimerIdByPin(tPin, uniuno::TimerHandle());
     }
   }
 
-  if (act.analogMode == RULE_ANALOG_MODE_EFFECT) {
-    const RuleEffectConfig fxCfg = act.effect;
+  if (UNLIKELY(act.analogMode == RULE_ANALOG_MODE_EFFECT)) {
+    const RuleEffectConfig fxCfg = *act.effect;
     if (act.actionType == ACTION_AFTER_DELAY && ctx.appTimer != nullptr && actDelay > 0 && actDelay <= 60) {
+      const int8_t pinByte = act.targetPin;
       uniuno::TimerHandle delayedFx = ctx.appTimer->setTimeout(
-          [ctx, tPin, fxCfg]() mutable {
-            if (ctx.pinManager != nullptr) {
-              ctx.pinManager->setRuleActionTimerIdByPin(tPin, uniuno::TimerHandle());
+          [ctx, pinByte, fxCfg]() mutable {
+            const int target = static_cast<int>(pinByte);
+            if (LIKELY(ctx.pinManager != nullptr)) {
+              ctx.pinManager->setRuleActionTimerIdByPin(target, uniuno::TimerHandle());
             }
-            dispatchLightingEffectTrigger(tPin, fxCfg, 0, ctx);
+            dispatchLightingEffectTrigger(target, fxCfg, 0U, ctx);
           },
-          actDelay * 1000);
+          static_cast<unsigned long>(actDelay) * 1000UL);
       ctx.pinManager->setRuleActionTimerIdByPin(tPin, delayedFx);
     } else {
       const uint16_t durSec = (act.actionType == ACTION_FOR_DURATION && actDelay > 0 && actDelay <= 60)
                                   ? static_cast<uint16_t>(actDelay)
-                                  : 0;
+                                  : 0U;
       dispatchLightingEffectTrigger(tPin, fxCfg, durSec, ctx);
     }
     return;
@@ -278,7 +288,7 @@ HOT_PATH void ActionExecutor::executeUnchecked(const RuleAction& act, int source
     } else {
       INFOF("[Rule] Executing FOR_DURATION action: Set Pin %d to %s for %ds", tPin, aState ? "HIGH" : "LOW", actDelay);
     }
-    applyState(tPin, aState, aVal, ctx); // Apply immediately
+    applyState(tPin, aState, aVal, ctx);
     if (ctx.appTimer != nullptr && actDelay > 0 && actDelay <= 60) {
       const bool analogTarget = ctx.pinManager->isAnalogOutputPin(tPin);
       const bool restorePrevious =
@@ -295,6 +305,98 @@ HOT_PATH void ActionExecutor::executeUnchecked(const RuleAction& act, int source
   default:
     break;
   }
+}
+
+} // namespace
+
+HOT_PATH void ActionExecutor::execute(const RuleAction& act, int sourcePin, RuleContext& ctx) {
+  if (UNLIKELY(act.workerOnly || act.targetPin < 0 || ctx.pinManager == nullptr)) return;
+  if (!ConditionEvaluator::evaluateAll(act.conditions, act.conditionCount, act.conditionLogic, ctx.pinManager)) {
+    return;
+  }
+  executeUnchecked(act, sourcePin, ctx);
+}
+
+HOT_PATH void ActionExecutor::applyProportionalAnalog(int targetPin, uint16_t targetDuty, RuleContext& ctx) {
+  if (UNLIKELY(ctx.pinManager == nullptr || !ctx.pinManager->isAnalogOutputPin(targetPin))) return;
+  const int16_t clamped = targetDuty > MAX_ANALOG_OUTPUT_VALUE ? static_cast<int16_t>(MAX_ANALOG_OUTPUT_VALUE)
+                                                               : static_cast<int16_t>(targetDuty);
+  applyState(targetPin, clamped > 0, clamped, ctx);
+}
+
+HOT_PATH bool ActionExecutor::executeFromMasks(const RuleAction* actions, uint16_t uncondMask, uint16_t condMask,
+                                               int sourcePin, RuleContext& ctx) {
+  if (UNLIKELY(actions == nullptr || ctx.pinManager == nullptr || (uncondMask | condMask) == 0U)) {
+    return false;
+  }
+
+  bool anyExecuted = false;
+
+  // Pass 1: Unconditional actions always execute first (O(popcount) via Xtensa nsau).
+  uint16_t uMask = uncondMask;
+  while (uMask != 0U) {
+    const uint8_t idx = uniuno::xtensa_asm::asm_pop_lsb16(uMask);
+    executeUnchecked(actions[idx], sourcePin, ctx);
+    anyExecuted = true;
+  }
+
+  // Pass 2: Evaluate conditional actions against one pre-action snapshot, then dispatch passing actions.
+  if (condMask != 0U) {
+    uint16_t cMask = condMask;
+    uint16_t passMask = 0U;
+    while (cMask != 0U) {
+      const uint8_t idx = uniuno::xtensa_asm::asm_pop_lsb16(cMask);
+      const RuleAction& act = actions[idx];
+      if (ConditionEvaluator::evaluateAll(act.conditions, act.conditionCount, act.conditionLogic, ctx.pinManager)) {
+        passMask |= static_cast<uint16_t>(1U << idx);
+      }
+    }
+    while (passMask != 0U) {
+      const uint8_t idx = uniuno::xtensa_asm::asm_pop_lsb16(passMask);
+      executeUnchecked(actions[idx], sourcePin, ctx);
+      anyExecuted = true;
+    }
+  }
+
+  return anyExecuted;
+}
+
+HOT_PATH bool ActionExecutor::executeMatchingHold(const RuleAction* actions, int count, int matchHoldTime,
+                                                  int sourcePin, RuleContext& ctx) {
+  if (UNLIKELY(actions == nullptr || count <= 0 || ctx.pinManager == nullptr)) return false;
+
+  const int safeCount = (count <= MAX_RULE_ACTIONS_PER_SIDE) ? count : MAX_RULE_ACTIONS_PER_SIDE;
+  uint16_t uncondMask = 0U;
+  uint16_t condMask = 0U;
+
+  // Single pass classifies matching actions into unconditional and conditional bitmasks.
+  for (int i = 0; i < safeCount; ++i) {
+    if (!actions[i].workerOnly && actions[i].requiredHoldTime == matchHoldTime) {
+      const uint16_t bit = static_cast<uint16_t>(1U << i);
+      if (actions[i].conditionCount == 0U) {
+        uncondMask |= bit;
+      } else {
+        condMask |= bit;
+      }
+    }
+  }
+
+  return executeFromMasks(actions, uncondMask, condMask, sourcePin, ctx);
+}
+
+HOT_PATH void ActionExecutor::executeUnchecked(const RuleAction& act, int sourcePin, RuleContext& ctx) {
+  (void)sourcePin;
+  if (UNLIKELY(act.workerOnly)) return;
+  const ActionDispatchView view{&act.effect,    act.targetValue, act.targetPin,   act.delay,      act.actionType,
+                                act.analogMode, act.stepUnit,    act.actionState, act.powerToggle};
+  executeDispatchView(view, ctx);
+}
+
+HOT_PATH void ActionExecutor::executeUnchecked(const AnalogRangeAction& act, int sourcePin, RuleContext& ctx) {
+  (void)sourcePin;
+  const ActionDispatchView view{&act.effect,    act.targetValue, act.targetPin,   act.delay,      act.actionType,
+                                act.analogMode, act.stepUnit,    act.actionState, act.powerToggle};
+  executeDispatchView(view, ctx);
 }
 
 } // namespace rules

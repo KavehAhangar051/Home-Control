@@ -222,6 +222,7 @@ struct PinEntry {
 
   uint16_t autoOffDelay;
   int16_t pendingRuleActionAnalogValue;
+  uint16_t ruleVersion; // Monotonic non-zero version bumped on setRule()/clearRule() for O(1) RuleEngine cache sync
 
   // Heap-allocated RuleConfig (nullptr when segment has no active rules — saves ~32KB .dram0.bss)
   RuleConfig* rule;
@@ -232,6 +233,13 @@ struct PinEntry {
   }
 
   HOT_PATH FORCE_INLINE const RuleConfig& getRuleRef() const { return (rule != nullptr) ? *rule : emptyRule(); }
+
+  void bumpRuleVersion() {
+    ++ruleVersion;
+    if (ruleVersion == 0U) {
+      ruleVersion = 1U;
+    }
+  }
 
   void setRule(const RuleConfig& nextRule) {
     if (!nextRule.hasAnyRule()) {
@@ -244,11 +252,13 @@ struct PinEntry {
     if (rule != nullptr) {
       *rule = nextRule;
     }
+    bumpRuleVersion();
   }
 
   void clearRule() {
     delete rule;
     rule = nullptr;
+    bumpRuleVersion();
   }
 
   // --- MUTUALLY EXCLUSIVE DRIVER STORAGE ---
@@ -271,7 +281,7 @@ struct PinEntry {
   // 32-byte identifier string (cold path: only for setup / config export)
   char segmentId[32];
 
-  PinEntry() : inputState(nullptr), rule(nullptr), virt{} {}
+  PinEntry() : inputState(nullptr), ruleVersion(1U), rule(nullptr), virt{} {}
   ~PinEntry() {}
 };
 

@@ -32,11 +32,23 @@ public:
   HOT_PATH bool onStateStart(int sourcePin, bool newState, const RuleAction* startActions, int startCount);
 
   /**
+   * @brief Zero-scan overload using pre-indexed double-click bitmask and caller-cached timestamp.
+   */
+  HOT_PATH bool onStateStartWithMask(int sourcePin, bool newState, const RuleAction* startActions,
+                                     uint16_t doubleClickMask, uint32_t nowMs);
+
+  /**
    * @brief Called when the digital input leaves `releasedState`.
    * @return true if the release was consumed by click #1 window arming (caller should skip hold release).
    */
   HOT_PATH bool onStateRelease(int sourcePin, bool releasedState, unsigned long durationSec,
                                const RuleAction* releaseActions, int releaseCount);
+
+  /**
+   * @brief Zero-scan overload using pre-indexed double-click flag and caller-cached timestamp.
+   */
+  HOT_PATH bool onStateReleaseFast(int sourcePin, bool releasedState, unsigned long durationSec, bool hasDoubleClick,
+                                   uint32_t nowMs);
 
 private:
   RuleContext& _ctx;
