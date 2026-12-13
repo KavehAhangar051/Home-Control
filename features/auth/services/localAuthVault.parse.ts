@@ -17,13 +17,42 @@ import type {
   UserPreferencesSnapshot,
   UserRole,
 } from "../types";
-import { MAX_AUDIT_ENTRIES, MAX_SESSIONS_PER_USER } from "./localAuthVault.constants";
-import type {
-  LocalAuthVaultDocument,
-  StoredFailedAttempt,
-  StoredLocalSession,
-  StoredVaultUser,
-} from "./localAuthVault.types";
+
+export const MAX_AUDIT_ENTRIES = 250;
+export const MAX_SESSIONS_PER_USER = 16;
+
+export interface StoredVaultUser {
+  id: string;
+  username: string;
+  role: UserRole;
+  status: UserAccountStatus;
+  profile: UserAccountProfile;
+  permissions: UserPermissions;
+  passwordHash: PasswordHashRecord;
+  sessions?: StoredLocalSession[];
+  createdAt: number;
+  updatedAt: number;
+  lastLoginAt: number | null;
+}
+
+interface StoredFailedAttempt {
+  count: number;
+  lockedUntil: number;
+}
+
+export interface LocalAuthVaultDocument {
+  version: 1;
+  workspaceName: string;
+  users: StoredVaultUser[];
+  auditLogs: AuditLogEntry[];
+  preferencesByUserId: Record<string, UserPreferencesSnapshot>;
+  failedAttempts: Record<string, StoredFailedAttempt>;
+}
+
+export interface StoredLocalSession {
+  tokenHash: string;
+  expiresAt: number;
+}
 
 function createEmptyVaultDocument(): LocalAuthVaultDocument {
   return {

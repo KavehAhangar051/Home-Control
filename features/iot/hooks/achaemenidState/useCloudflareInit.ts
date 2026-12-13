@@ -19,8 +19,8 @@ import {
   setCloudflareWorkerUrl,
   subscribeCloudflareWorkerUrl,
   syncCloudflareWorkerUrlFromStorage,
-} from "@/features/iot/services/cloudflareService";
-import type { EspConfig } from "@/features/iot/services/esp32Config";
+} from "@/features/iot/services/cloudflare";
+import type { EspConfig } from "@/features/iot/services/config/types";
 import { cancelIdleStorageWrite } from "@/lib/asyncScheduler";
 import { getActiveAuthUserSnapshot } from "@/lib/authSessionBridge";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";

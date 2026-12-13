@@ -132,7 +132,7 @@ interface WireParticleDrawContext {
   fill: () => void;
 }
 
-export const WIRE_PARTICLE_OUTER_RADIUS = 7;
+const WIRE_PARTICLE_OUTER_RADIUS = 7;
 const WIRE_PARTICLE_INNER_RADIUS = 3;
 
 const sharedSample: WireParticleSample = { x: 0, y: 0, opacity: 0 };

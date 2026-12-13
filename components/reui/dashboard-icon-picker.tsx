@@ -24,8 +24,8 @@ import {
   EASE_DRAWER,
   TRANSITION_BACKDROP_ENTER,
   TRANSITION_BACKDROP_EXIT,
-  TRANSITION_ENTER_MODAL,
-  TRANSITION_EXIT_MODAL,
+  TRANSITION_ENTER_STANDARD,
+  TRANSITION_EXIT_STANDARD,
 } from "@/lib/ease";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
 import { cn } from "@/lib/utils";
@@ -62,10 +62,17 @@ const BACKDROP_EXIT = { opacity: 0, transition: TRANSITION_BACKDROP_EXIT } as co
 const BACKDROP_EXIT_REDUCED = { opacity: 0, transition: REDUCED_TRANSITION } as const;
 const DESKTOP_INITIAL = { opacity: 0, scale: 0.96, y: 10 } as const;
 const DESKTOP_ANIMATE = { opacity: 1, scale: 1, y: 0 } as const;
-const DESKTOP_EXIT = { opacity: 0, scale: 0.97, y: 6, transition: TRANSITION_EXIT_MODAL } as const;
+
+const DESKTOP_EXIT = {
+  opacity: 0,
+  scale: 0.97,
+  y: 6,
+  transition: TRANSITION_EXIT_STANDARD,
+} as const;
+
 const MOBILE_INITIAL = { y: "100%" } as const;
 const MOBILE_ANIMATE = { y: 0 } as const;
-const MOBILE_EXIT = { y: "100%", transition: TRANSITION_EXIT_MODAL } as const;
+const MOBILE_EXIT = { y: "100%", transition: TRANSITION_EXIT_STANDARD } as const;
 
 let iconCatalogPromise: Promise<typeof import("@/features/iot/utils/iconCatalog")> | null = null;
 
@@ -405,7 +412,7 @@ export function DashboardIconPicker({
                     reduceMotion
                       ? REDUCED_TRANSITION
                       : isDesktop
-                        ? TRANSITION_ENTER_MODAL
+                        ? TRANSITION_ENTER_STANDARD
                         : DRAWER_TRANSITION
                   }
                   ref={dialogRef}

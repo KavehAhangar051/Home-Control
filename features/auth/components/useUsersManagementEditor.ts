@@ -92,11 +92,15 @@ export function useUsersManagementEditor({
 
     setIsSavingUser(true);
 
-    const result = await updateUser(user.id, {
-      displayName: cleanDisplayName,
-      role: draft.role,
-      status: draft.status,
-      permissions: draft.permissions,
+    const result = await updateUser({
+      target: "user",
+      userId: user.id,
+      input: {
+        displayName: cleanDisplayName,
+        role: draft.role,
+        status: draft.status,
+        permissions: draft.permissions,
+      },
     });
 
     setIsSavingUser(false);

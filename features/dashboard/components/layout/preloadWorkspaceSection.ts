@@ -132,7 +132,7 @@ let frequentPrefetchStarted = false;
  * Speculatively prefetches the WorkspaceSection shell and its most-used views
  * (Modules, Settings, Automations, Lighting) when network conditions allow.
  */
-export function preloadFrequentWorkspaceSections(): void {
+function preloadFrequentWorkspaceSections(): void {
   if (!canPrefetchOnCurrentNetwork()) return;
 
   preloadWorkspaceSection();

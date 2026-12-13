@@ -66,39 +66,31 @@ export interface AckResponse {
   message: string;
 }
 
-export interface SinglePinSyncOptions {
-  /** Skip device dispatch and use Worker persistence only; false when no Worker write applies. */
-  preventMqtt?: boolean;
-  autoOff?: number;
-  isPushMode?: boolean;
-  notifyOnCloudflareSave?: boolean;
-  /** Show a separate error toast when the Worker rejects or cannot complete persistence. */
-  notifyOnCloudflareFailure?: boolean;
-}
-
-export interface AnalogPinSyncOptions {
-  preventMqtt?: boolean;
-  autoOff?: number;
-  /** When false (e.g. during live slider drag), skips Cloudflare HTTP write until commit. */
-  persistToCloud?: boolean;
-  notifyOnCloudflareSave?: boolean;
-  /** Show a separate error toast when the Worker rejects or cannot complete persistence. */
-  notifyOnCloudflareFailure?: boolean;
-}
-
 export interface BatchPinSyncOptions {
-  segments?: Array<{ pin: string; auto_off?: number; mode?: string }>;
-  isCfEnabled?: boolean;
-  notifyOnCloudflareSave?: boolean;
-  /** Show a separate error toast when the Worker rejects or cannot complete persistence. */
-  notifyOnCloudflareFailure?: boolean;
+  /** Report the outcome only when persistence is attempted alongside dispatch. */
+  notifyPersistence?: boolean;
+}
+
+interface PinSyncOptions extends BatchPinSyncOptions {
+  /** Skip all device transports. Returns false if no write applies or persistence fails. */
+  persistenceOnly?: boolean;
+  autoOff?: number;
+}
+
+export interface SinglePinSyncOptions extends PinSyncOptions {
+  isPushMode?: boolean;
+}
+
+export interface AnalogPinSyncOptions extends PinSyncOptions {
+  /** Skip persistence and reconnect waits during live slider updates. */
+  persist?: boolean;
 }
 
 /**
  * Output Port: coordinates hardware-command dispatch and optional Worker persistence.
  * For normal sync calls, true means a transport accepted the send operation; it does not
  * mean MQTT PUBACK was received or the physical device applied the command. With
- * preventMqtt, true means the requested Worker persistence was acknowledged.
+ * persistenceOnly, true means the requested Worker persistence was acknowledged.
  */
 export interface IDeviceSyncPort {
   syncSinglePin(pin: string, state: boolean, options?: SinglePinSyncOptions): Promise<boolean>;

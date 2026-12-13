@@ -187,18 +187,15 @@ export async function executeSinglePinUpdate(
     const operationSucceeded =
       isAnalog && nextAnalogDuty !== undefined
         ? await syncGateway.syncAnalogPin(pin, nextAnalogDuty, {
-            preventMqtt,
+            persistenceOnly: preventMqtt,
             autoOff: effectiveTimer,
-            persistToCloud: true,
-            notifyOnCloudflareSave: !preventMqtt,
-            notifyOnCloudflareFailure: !preventMqtt,
+            notifyPersistence: true,
           })
         : await syncGateway.syncSinglePin(pin, pinState, {
-            preventMqtt,
+            persistenceOnly: preventMqtt,
             autoOff: effectiveTimer,
             isPushMode: segment?.mode === "push",
-            notifyOnCloudflareSave: !preventMqtt,
-            notifyOnCloudflareFailure: !preventMqtt,
+            notifyPersistence: true,
           });
 
     if (preventMqtt) {
@@ -306,11 +303,10 @@ async function executeAnalogPinUpdate(
       options?.timer !== undefined ? options.timer : nextBoolState ? segment?.auto_off : 0;
 
     const operationSucceeded = await syncGateway.syncAnalogPin(pin, clampedValue, {
-      preventMqtt: options?.preventMqtt,
+      persistenceOnly: options?.preventMqtt,
       autoOff: effectiveTimer,
-      persistToCloud,
-      notifyOnCloudflareSave: persistToCloud && !options?.preventMqtt,
-      notifyOnCloudflareFailure: persistToCloud && !options?.preventMqtt,
+      persist: persistToCloud,
+      notifyPersistence: true,
     });
 
     if (options?.preventMqtt) {
@@ -437,8 +433,7 @@ export async function executeBatchPinUpdate(
       if (digitalActions.length === 0) return true;
 
       const ok = await syncGateway.syncBatchPins(digitalActions, {
-        notifyOnCloudflareSave: true,
-        notifyOnCloudflareFailure: true,
+        notifyPersistence: true,
       });
 
       if (ok) clearActionTimerOverrides(digitalActions);
@@ -451,8 +446,7 @@ export async function executeBatchPinUpdate(
     if (digitalActions.length > 0) {
       dispatches.push(
         syncGateway.syncBatchPins(digitalActions, {
-          notifyOnCloudflareSave: true,
-          notifyOnCloudflareFailure: true,
+          notifyPersistence: true,
         }),
       );
     }
@@ -464,9 +458,7 @@ export async function executeBatchPinUpdate(
       dispatches.push(
         syncGateway.syncAnalogPin(action.targetPin, analogUpdates[action.targetPin] ?? 0, {
           autoOff: action.actionOn ? segment?.auto_off : 0,
-          persistToCloud: true,
-          notifyOnCloudflareSave: true,
-          notifyOnCloudflareFailure: true,
+          notifyPersistence: true,
         }),
       );
     }
