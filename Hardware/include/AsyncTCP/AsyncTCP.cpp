@@ -39,6 +39,20 @@ extern "C" {
 #include "esp_task_wdt.h"
 #endif
 
+// File-local IRAM placement for zero-log out-of-line hot paths (avoids header COMDAT l32r issues).
+// Core-0 leaf LwIP callbacks fit in <700B IRAM on all ESP32 targets; wider hot paths go in IRAM on ESP32-S3.
+#if defined(ESP32) && defined(IRAM_ATTR)
+#define ASYNCTCP_CORE0_IRAM IRAM_ATTR
+#if ACHAEMENID_TARGET_ESP32S3
+#define ASYNCTCP_S3_IRAM IRAM_ATTR
+#else
+#define ASYNCTCP_S3_IRAM
+#endif
+#else
+#define ASYNCTCP_CORE0_IRAM
+#define ASYNCTCP_S3_IRAM
+#endif
+
 /*
  * TCP/IP Event Task
  * */
@@ -46,15 +60,18 @@ extern "C" {
 static TaskHandle_t _async_service_task_handle = NULL;
 
 // ============================================================================
-// SLOT TABLE & COALESCED NON-BLOCKING RX WINDOW ACK
-// Eliminates per-packet LwIP sys_sem_new/free inside tcp_recved IPC calls.
+// SLOT TABLE & COALESCED NON-BLOCKING RX WINDOW ACK / NODELAY
+// Eliminates per-packet LwIP sys_sem_new/free inside tcp_recved & setNoDelay.
 // ============================================================================
 struct AsyncSlotEntry {
   volatile uint32_t closed_gen; // 0 = active socket, >0 = closed generation
-  tcp_pcb* volatile pcb;        // Bound PCB pointer guarded by s_slots_mux
+  tcp_pcb* volatile pcb;        // Bound PCB pointer guarded by s_slots_mux (prevents ABA)
   uint32_t pending_recved;      // Accumulated RX bytes pending tcp_recved
-  bool ack_scheduled;           // True while async callback is queued in LwIP mbox
+  uint8_t ack_scheduled;        // Non-zero while async callback is queued in LwIP mbox
+  uint8_t nodelay_pending;      // Bit 0: pending update, Bit 1: desired nodelay state
+  uint8_t _pad[2];
 };
+static_assert(sizeof(AsyncSlotEntry) == 16U, "AsyncSlotEntry must remain 16B for 1-cycle shift indexing");
 
 static portMUX_TYPE s_slots_mux = portMUX_INITIALIZER_UNLOCKED;
 const int _number_of_closed_slots = CONFIG_LWIP_MAX_ACTIVE_TCP;
@@ -64,16 +81,33 @@ static uint32_t _closed_index = []() {
     s_slots[i].closed_gen = 1U;
     s_slots[i].pcb = nullptr;
     s_slots[i].pending_recved = 0U;
-    s_slots[i].ack_scheduled = false;
+    s_slots[i].ack_scheduled = 0U;
+    s_slots[i].nodelay_pending = 0U;
+    s_slots[i]._pad[0] = 0U;
+    s_slots[i]._pad[1] = 0U;
   }
   return 1U;
 }();
+
+/**
+ * @brief ABA-safe slot validation: verifies slot bounds, active generation, and exact PCB match.
+ */
+FORCE_INLINE static bool _slot_matches_pcb(int8_t closed_slot, const tcp_pcb* pcb) {
+  if (UNLIKELY(closed_slot == -1)) {
+    return true;
+  }
+  if (UNLIKELY(static_cast<uint32_t>(closed_slot) >= static_cast<uint32_t>(_number_of_closed_slots))) {
+    return false;
+  }
+  const AsyncSlotEntry& entry = s_slots[closed_slot];
+  return LIKELY(entry.closed_gen == 0U && entry.pcb == pcb);
+}
 
 static inline bool _init_async_event_queue() {
   return uniuno::asynctcp_detail::init_event_rings();
 }
 
-HOT_PATH static void _handle_async_event(const lwip_event_packet_t* e) {
+ASYNCTCP_S3_IRAM static void _handle_async_event(const lwip_event_packet_t* e) {
   if (UNLIKELY(e->arg == NULL)) {
     if (e->event == LWIP_TCP_RECV && e->recv.pb != nullptr) {
       pbuf_free(e->recv.pb);
@@ -110,8 +144,9 @@ HOT_PATH static void _handle_async_event(const lwip_event_packet_t* e) {
   }
 }
 
-HOT_PATH static void _async_service_task(void* pvParameters) {
-  lwip_event_packet_t packet;
+static void _async_service_task(void* pvParameters) {
+  (void)pvParameters;
+  lwip_event_packet_t batch[uniuno::asynctcp_detail::kPopBatchCap];
 #if CONFIG_ASYNC_TCP_USE_WDT
   if (esp_task_wdt_add(NULL) != ESP_OK) {
     log_e("Failed to add async task to WDT");
@@ -119,11 +154,19 @@ HOT_PATH static void _async_service_task(void* pvParameters) {
   uint32_t batch_cnt = 0U;
 #endif
   for (;;) {
-    // Batch-drain all pending events before sleeping or touching WDT
-    if (LIKELY(uniuno::asynctcp_detail::pop_event(packet))) {
-      _handle_async_event(&packet);
+    // Drain up to 8 pending events per single spinlock / interrupt-mask acquisition
+    const uint32_t count = uniuno::asynctcp_detail::pop_events_batch(batch, uniuno::asynctcp_detail::kPopBatchCap);
+    if (LIKELY(count > 0U)) {
+      for (uint32_t i = 0U; i < count; ++i) {
+        void* arg = __atomic_load_n(&batch[i].arg, __ATOMIC_ACQUIRE);
+        uniuno::asynctcp_detail::mark_batch_index(i + 1U);
+        batch[i].arg = arg;
+        _handle_async_event(&batch[i]);
+      }
 #if CONFIG_ASYNC_TCP_USE_WDT
-      if (UNLIKELY((++batch_cnt & 63U) == 0U)) {
+      batch_cnt += count;
+      if (UNLIKELY(batch_cnt >= 64U)) {
+        batch_cnt = 0U;
         esp_task_wdt_reset();
       }
 #endif
@@ -141,14 +184,6 @@ HOT_PATH static void _async_service_task(void* pvParameters) {
   vTaskDelete(NULL);
   _async_service_task_handle = NULL;
 }
-/*
-static void _stop_async_task(){
-    if(_async_service_task_handle){
-        vTaskDelete(_async_service_task_handle);
-        _async_service_task_handle = NULL;
-    }
-}
-*/
 
 static bool customTaskCreateUniversal(TaskFunction_t pxTaskCode, const char* const pcName, const uint32_t usStackDepth,
                                       void* const pvParameters, UBaseType_t uxPriority,
@@ -179,7 +214,7 @@ static bool _start_async_task() {
 }
 
 /*
- * LwIP Callbacks
+ * LwIP Callbacks (executed on Core 0 tcpip_thread)
  * */
 
 static inline int8_t _tcp_clear_events(void* arg) {
@@ -197,7 +232,7 @@ static int8_t _tcp_connected(void* arg, tcp_pcb* pcb, int8_t err) {
   return ERR_OK;
 }
 
-HOT_PATH static int8_t _tcp_poll(void* arg, struct tcp_pcb* pcb) {
+ASYNCTCP_CORE0_IRAM static int8_t _tcp_poll(void* arg, struct tcp_pcb* pcb) {
   AsyncClient* client = reinterpret_cast<AsyncClient*>(arg);
   if (UNLIKELY(!client || client->pcb() != pcb)) {
     return ERR_OK;
@@ -209,11 +244,12 @@ HOT_PATH static int8_t _tcp_poll(void* arg, struct tcp_pcb* pcb) {
   e.event = LWIP_TCP_POLL;
   e.arg = arg;
   e.poll.pcb = pcb;
-  uniuno::asynctcp_detail::push_event(e, false, _async_service_task_handle);
+  // Non-blocking: never stall tcpip_thread for a periodic poll tick
+  uniuno::asynctcp_detail::try_push_event(e, false, _async_service_task_handle);
   return ERR_OK;
 }
 
-HOT_PATH static int8_t _tcp_recv(void* arg, struct tcp_pcb* pcb, struct pbuf* pb, int8_t err) {
+ASYNCTCP_CORE0_IRAM static int8_t _tcp_recv(void* arg, struct tcp_pcb* pcb, struct pbuf* pb, int8_t err) {
   lwip_event_packet_t e;
   e.arg = arg;
   if (LIKELY(pb != NULL)) {
@@ -221,21 +257,24 @@ HOT_PATH static int8_t _tcp_recv(void* arg, struct tcp_pcb* pcb, struct pbuf* pb
     e.recv.pcb = pcb;
     e.recv.pb = pb;
     e.recv.err = err;
-    if (UNLIKELY(!uniuno::asynctcp_detail::push_event(e, false, _async_service_task_handle))) {
-      // Return ERR_MEM so LwIP retains pbuf in refused_data instead of leaking/dropping
+    // Non-blocking: on ring full, return ERR_MEM immediately so LwIP parks pb in pcb->refused_data
+    // without stalling Core 0 tcpip_thread (prevents Wi-Fi/ARP/DHCP/WebSocket stalls).
+    if (UNLIKELY(!uniuno::asynctcp_detail::try_push_event(e, false, _async_service_task_handle))) {
       return ERR_MEM;
     }
   } else {
     e.event = LWIP_TCP_FIN;
     e.fin.pcb = pcb;
     e.fin.err = err;
-    AsyncClient::_s_lwip_fin(e.arg, e.fin.pcb, e.fin.err);
+    if (LIKELY(arg != nullptr)) {
+      AsyncClient::_s_lwip_fin(e.arg, e.fin.pcb, e.fin.err);
+    }
     uniuno::asynctcp_detail::push_event(e, false, _async_service_task_handle);
   }
   return ERR_OK;
 }
 
-HOT_PATH static int8_t _tcp_sent(void* arg, struct tcp_pcb* pcb, uint16_t len) {
+ASYNCTCP_CORE0_IRAM static int8_t _tcp_sent(void* arg, struct tcp_pcb* pcb, uint16_t len) {
   lwip_event_packet_t e;
   e.event = LWIP_TCP_SENT;
   e.arg = arg;
@@ -246,6 +285,11 @@ HOT_PATH static int8_t _tcp_sent(void* arg, struct tcp_pcb* pcb, uint16_t len) {
 }
 
 static void _tcp_error(void* arg, int8_t err) {
+  // LwIP has already freed the tcp_pcb before invoking _tcp_error.
+  // Immediately invalidate the slot and _pcb on tcpip_thread to close the UAF window.
+  if (LIKELY(arg != nullptr)) {
+    AsyncClient::_s_lwip_error(arg);
+  }
   lwip_event_packet_t e;
   e.event = LWIP_TCP_ERROR;
   e.arg = arg;
@@ -254,16 +298,18 @@ static void _tcp_error(void* arg, int8_t err) {
 }
 
 static void _tcp_dns_found(const char* name, struct ip_addr* ipaddr, void* arg) {
+  (void)name;
   lwip_event_packet_t e;
   e.event = LWIP_TCP_DNS;
   e.arg = arg;
-  e.dns.name = name;
+  e.dns.name = nullptr; // Avoid dangling pointer across async boundary; _dns_found ignores name
   if (LIKELY(ipaddr != nullptr)) {
     uniuno::xtensa_asm::asm_copy_words(reinterpret_cast<uint32_t*>(&e.dns.addr),
                                        reinterpret_cast<const uint32_t*>(ipaddr),
-                                       sizeof(struct ip_addr) / sizeof(uint32_t));
+                                       sizeof(e.dns.addr) / sizeof(uint32_t));
   } else {
-    uniuno::xtensa_asm::asm_zero_words(reinterpret_cast<uint32_t*>(&e.dns.addr), sizeof(e.dns.addr) / sizeof(uint32_t));
+    uniuno::xtensa_asm::asm_zero_words(reinterpret_cast<uint32_t*>(&e.dns.addr),
+                                       sizeof(e.dns.addr) / sizeof(uint32_t));
   }
   uniuno::asynctcp_detail::push_event(e, false, _async_service_task_handle);
 }
@@ -279,7 +325,7 @@ static int8_t _tcp_accept(void* arg, AsyncClient* client) {
 }
 
 /*
- * TCP/IP API Calls
+ * TCP/IP API Calls (all raw LwIP tcp_* mutations serialized on Core 0 tcpip_thread)
  * */
 
 #include "lwip/priv/tcpip_priv.h"
@@ -300,46 +346,55 @@ typedef struct {
       ip_addr_t* addr;
       uint16_t port;
       tcp_connected_fn cb;
+      void* arg;
+      tcp_pcb** client_pcb;
     } connect;
     struct {
       ip_addr_t* addr;
       uint16_t port;
-    } bind;
-    uint8_t backlog;
+      uint8_t bind_type;
+      uint8_t backlog;
+      void* arg;
+      tcp_accept_fn accept_cb;
+    } server_begin;
+    struct {
+      uint8_t abort_on_fail;
+    } close;
+    uint8_t nodelay;
   };
 } tcp_api_call_t;
 
-static err_t _tcp_output_api(struct tcpip_api_call_data* api_call_msg) {
-  tcp_api_call_t* msg = (tcp_api_call_t*)api_call_msg;
+ASYNCTCP_S3_IRAM static err_t _tcp_output_api(struct tcpip_api_call_data* api_call_msg) {
+  tcp_api_call_t* msg = reinterpret_cast<tcp_api_call_t*>(api_call_msg);
   msg->err = ERR_CONN;
-  if (msg->closed_slot == -1 || s_slots[msg->closed_slot].closed_gen == 0U) {
+  if (LIKELY(_slot_matches_pcb(msg->closed_slot, msg->pcb))) {
     msg->err = tcp_output(msg->pcb);
   }
   return msg->err;
 }
 
 static esp_err_t _tcp_output(tcp_pcb* pcb, int8_t closed_slot) {
-  if (!pcb) {
+  if (UNLIKELY(!pcb)) {
     return ERR_CONN;
   }
   tcp_api_call_t msg;
   msg.pcb = pcb;
   msg.closed_slot = closed_slot;
-  tcpip_api_call(_tcp_output_api, (struct tcpip_api_call_data*)&msg);
+  tcpip_api_call(_tcp_output_api, &msg.call);
   return msg.err;
 }
 
-static err_t _tcp_write_api(struct tcpip_api_call_data* api_call_msg) {
-  tcp_api_call_t* msg = (tcp_api_call_t*)api_call_msg;
+ASYNCTCP_S3_IRAM static err_t _tcp_write_api(struct tcpip_api_call_data* api_call_msg) {
+  tcp_api_call_t* msg = reinterpret_cast<tcp_api_call_t*>(api_call_msg);
   msg->err = ERR_CONN;
-  if (msg->closed_slot == -1 || s_slots[msg->closed_slot].closed_gen == 0U) {
+  if (LIKELY(_slot_matches_pcb(msg->closed_slot, msg->pcb))) {
     msg->err = tcp_write(msg->pcb, msg->write.data, msg->write.size, msg->write.apiflags);
   }
   return msg->err;
 }
 
 static esp_err_t _tcp_write(tcp_pcb* pcb, int8_t closed_slot, const char* data, size_t size, uint8_t apiflags) {
-  if (!pcb) {
+  if (UNLIKELY(!pcb)) {
     return ERR_CONN;
   }
   tcp_api_call_t msg;
@@ -348,15 +403,15 @@ static esp_err_t _tcp_write(tcp_pcb* pcb, int8_t closed_slot, const char* data, 
   msg.write.data = data;
   msg.write.size = size;
   msg.write.apiflags = apiflags;
-  tcpip_api_call(_tcp_write_api, (struct tcpip_api_call_data*)&msg);
+  tcpip_api_call(_tcp_write_api, &msg.call);
   return msg.err;
 }
 
 // Combined Atomic Write & Output API (Cuts 50% of IPC round-trips)
-static err_t _tcp_write_and_output_api(struct tcpip_api_call_data* api_call_msg) {
-  tcp_api_call_t* msg = (tcp_api_call_t*)api_call_msg;
+ASYNCTCP_CORE0_IRAM static err_t _tcp_write_and_output_api(struct tcpip_api_call_data* api_call_msg) {
+  tcp_api_call_t* msg = reinterpret_cast<tcp_api_call_t*>(api_call_msg);
   msg->err = ERR_CONN;
-  if (msg->closed_slot == -1 || s_slots[msg->closed_slot].closed_gen == 0U) {
+  if (LIKELY(_slot_matches_pcb(msg->closed_slot, msg->pcb))) {
     msg->err = tcp_write(msg->pcb, msg->write.data, msg->write.size, msg->write.apiflags);
     if (LIKELY(msg->err == ERR_OK)) {
       msg->err = tcp_output(msg->pcb);
@@ -376,37 +431,66 @@ static esp_err_t _tcp_write_and_output(tcp_pcb* pcb, int8_t closed_slot, const c
   msg.write.data = data;
   msg.write.size = size;
   msg.write.apiflags = apiflags;
-  tcpip_api_call(_tcp_write_and_output_api, (struct tcpip_api_call_data*)&msg);
+  tcpip_api_call(_tcp_write_and_output_api, &msg.call);
   return msg.err;
 }
 
-static void _tcp_recved_async_cb(void* ctx) {
+ASYNCTCP_CORE0_IRAM static void _tcp_slot_async_cb(void* ctx) {
   AsyncSlotEntry* slot = reinterpret_cast<AsyncSlotEntry*>(ctx);
   portENTER_CRITICAL(&s_slots_mux);
-  slot->ack_scheduled = false;
-  if (UNLIKELY(slot->closed_gen != 0U || slot->pcb == nullptr || slot->pending_recved == 0U)) {
+  slot->ack_scheduled = 0U;
+  if (UNLIKELY(slot->closed_gen != 0U || slot->pcb == nullptr)) {
     slot->pending_recved = 0U;
+    slot->nodelay_pending = 0U;
     portEXIT_CRITICAL(&s_slots_mux);
     return;
   }
   tcp_pcb* pcb = slot->pcb;
   uint32_t bytes = slot->pending_recved;
+  const uint8_t nodelay_cmd = slot->nodelay_pending;
   slot->pending_recved = 0U;
+  slot->nodelay_pending = 0U;
   portEXIT_CRITICAL(&s_slots_mux);
 
+  if (UNLIKELY((nodelay_cmd & 0x01U) != 0U)) {
+    if ((nodelay_cmd & 0x02U) != 0U) {
+      tcp_nagle_disable(pcb);
+    } else {
+      tcp_nagle_enable(pcb);
+    }
+  }
   while (bytes > 0U) {
-    const uint16_t chunk = (bytes > 0xFFFFU) ? 0xFFFFU : static_cast<uint16_t>(bytes);
+    const uint16_t chunk = uniuno::asynctcp_asm::asm_clamp_u16(bytes);
     tcp_recved(pcb, chunk);
     bytes -= chunk;
   }
 }
 
 static err_t _tcp_recved_api(struct tcpip_api_call_data* api_call_msg) {
-  tcp_api_call_t* msg = (tcp_api_call_t*)api_call_msg;
+  tcp_api_call_t* msg = reinterpret_cast<tcp_api_call_t*>(api_call_msg);
   msg->err = ERR_CONN;
-  if (msg->closed_slot == -1 || s_slots[msg->closed_slot].closed_gen == 0U) {
-    msg->err = 0;
-    tcp_recved(msg->pcb, msg->received);
+  if (LIKELY(_slot_matches_pcb(msg->closed_slot, msg->pcb))) {
+    msg->err = ERR_OK;
+    uint32_t bytes = static_cast<uint32_t>(msg->received);
+    while (bytes > 0U) {
+      const uint16_t chunk = uniuno::asynctcp_asm::asm_clamp_u16(bytes);
+      tcp_recved(msg->pcb, chunk);
+      bytes -= chunk;
+    }
+  }
+  return msg->err;
+}
+
+static err_t _tcp_nodelay_api(struct tcpip_api_call_data* api_call_msg) {
+  tcp_api_call_t* msg = reinterpret_cast<tcp_api_call_t*>(api_call_msg);
+  msg->err = ERR_CONN;
+  if (LIKELY(_slot_matches_pcb(msg->closed_slot, msg->pcb))) {
+    if (msg->nodelay) {
+      tcp_nagle_disable(msg->pcb);
+    } else {
+      tcp_nagle_enable(msg->pcb);
+    }
+    msg->err = ERR_OK;
   }
   return msg->err;
 }
@@ -415,14 +499,14 @@ static err_t _tcp_recved_api(struct tcpip_api_call_data* api_call_msg) {
  * @brief Coalesced non-blocking RX window acknowledgment on Core 0 without sys_sem allocation.
  *        Falls back to synchronous tcpip_api_call only when no slot is bound or LwIP mbox is full.
  */
-HOT_PATH static esp_err_t _tcp_recved(tcp_pcb* pcb, int8_t closed_slot, size_t len) {
+ASYNCTCP_S3_IRAM static esp_err_t _tcp_recved(tcp_pcb* pcb, int8_t closed_slot, size_t len) {
   if (UNLIKELY(!pcb)) {
     return ERR_CONN;
   }
   if (UNLIKELY(len == 0U)) {
     return ERR_OK;
   }
-  if (LIKELY(closed_slot >= 0 && closed_slot < _number_of_closed_slots)) {
+  if (LIKELY(static_cast<uint32_t>(closed_slot) < static_cast<uint32_t>(_number_of_closed_slots))) {
     AsyncSlotEntry& slot = s_slots[closed_slot];
     portENTER_CRITICAL(&s_slots_mux);
     if (UNLIKELY(slot.closed_gen != 0U || slot.pcb != pcb)) {
@@ -430,25 +514,25 @@ HOT_PATH static esp_err_t _tcp_recved(tcp_pcb* pcb, int8_t closed_slot, size_t l
       return ERR_CONN;
     }
     slot.pending_recved += static_cast<uint32_t>(len);
-    const bool need_schedule = !slot.ack_scheduled;
+    const bool need_schedule = (slot.ack_scheduled == 0U);
     if (need_schedule) {
-      slot.ack_scheduled = true;
+      slot.ack_scheduled = 1U;
     }
     portEXIT_CRITICAL(&s_slots_mux);
 
     if (need_schedule) {
-      if (UNLIKELY(tcpip_try_callback(_tcp_recved_async_cb, &slot) != ERR_OK)) {
+      if (UNLIKELY(tcpip_try_callback(_tcp_slot_async_cb, &slot) != ERR_OK)) {
         portENTER_CRITICAL(&s_slots_mux);
         const uint32_t flush_bytes = slot.pending_recved;
         slot.pending_recved = 0U;
-        slot.ack_scheduled = false;
+        slot.ack_scheduled = 0U;
         portEXIT_CRITICAL(&s_slots_mux);
         if (flush_bytes > 0U) {
           tcp_api_call_t msg;
           msg.pcb = pcb;
           msg.closed_slot = closed_slot;
           msg.received = flush_bytes;
-          tcpip_api_call(_tcp_recved_api, (struct tcpip_api_call_data*)&msg);
+          tcpip_api_call(_tcp_recved_api, &msg.call);
           return msg.err;
         }
       }
@@ -459,127 +543,202 @@ HOT_PATH static esp_err_t _tcp_recved(tcp_pcb* pcb, int8_t closed_slot, size_t l
   msg.pcb = pcb;
   msg.closed_slot = closed_slot;
   msg.received = len;
-  tcpip_api_call(_tcp_recved_api, (struct tcpip_api_call_data*)&msg);
+  tcpip_api_call(_tcp_recved_api, &msg.call);
   return msg.err;
 }
 
 static err_t _tcp_close_api(struct tcpip_api_call_data* api_call_msg) {
-  tcp_api_call_t* msg = (tcp_api_call_t*)api_call_msg;
+  tcp_api_call_t* msg = reinterpret_cast<tcp_api_call_t*>(api_call_msg);
   msg->err = ERR_CONN;
-  if (msg->closed_slot == -1 || s_slots[msg->closed_slot].closed_gen == 0U) {
+  if (_slot_matches_pcb(msg->closed_slot, msg->pcb)) {
+    tcp_pcb* const pcb = msg->pcb;
+    const bool is_listen = (pcb->state == LISTEN);
+    tcp_arg(pcb, NULL);
+    if (is_listen) {
+      tcp_accept(pcb, NULL);
+    } else {
+      tcp_sent(pcb, NULL);
+      tcp_recv(pcb, NULL);
+      tcp_err(pcb, NULL);
+      tcp_poll(pcb, NULL, 0);
+    }
+
     uint32_t rem = 0U;
-    if (msg->closed_slot >= 0 && msg->closed_slot < _number_of_closed_slots) {
+    if (static_cast<uint32_t>(msg->closed_slot) < static_cast<uint32_t>(_number_of_closed_slots)) {
       portENTER_CRITICAL(&s_slots_mux);
-      if (s_slots[msg->closed_slot].closed_gen == 0U) {
-        rem = s_slots[msg->closed_slot].pending_recved;
-        s_slots[msg->closed_slot].pending_recved = 0U;
-        s_slots[msg->closed_slot].pcb = nullptr;
+      AsyncSlotEntry& slot = s_slots[msg->closed_slot];
+      if (slot.closed_gen == 0U && slot.pcb == pcb) {
+        rem = slot.pending_recved;
+        slot.pending_recved = 0U;
+        slot.nodelay_pending = 0U;
+        slot.pcb = nullptr;
       }
       portEXIT_CRITICAL(&s_slots_mux);
     }
-    while (rem > 0U) {
-      const uint16_t chunk = (rem > 0xFFFFU) ? 0xFFFFU : static_cast<uint16_t>(rem);
-      tcp_recved(msg->pcb, chunk);
-      rem -= chunk;
+    if (!is_listen) {
+      while (rem > 0U) {
+        const uint16_t chunk = uniuno::asynctcp_asm::asm_clamp_u16(rem);
+        tcp_recved(pcb, chunk);
+        rem -= chunk;
+      }
     }
-    msg->err = tcp_close(msg->pcb);
+    msg->err = tcp_close(pcb);
+    if (UNLIKELY(msg->err != ERR_OK && msg->close.abort_on_fail != 0U)) {
+      tcp_abort(pcb);
+      msg->err = ERR_ABRT;
+    }
   }
   return msg->err;
 }
 
-static esp_err_t _tcp_close(tcp_pcb* pcb, int8_t closed_slot) {
-  if (!pcb) {
+static esp_err_t _tcp_close(tcp_pcb* pcb, int8_t closed_slot, bool abort_on_fail = false) {
+  if (UNLIKELY(!pcb)) {
     return ERR_CONN;
   }
   tcp_api_call_t msg;
   msg.pcb = pcb;
   msg.closed_slot = closed_slot;
-  tcpip_api_call(_tcp_close_api, (struct tcpip_api_call_data*)&msg);
+  msg.close.abort_on_fail = abort_on_fail ? 1U : 0U;
+  tcpip_api_call(_tcp_close_api, &msg.call);
   return msg.err;
 }
 
 static err_t _tcp_abort_api(struct tcpip_api_call_data* api_call_msg) {
-  tcp_api_call_t* msg = (tcp_api_call_t*)api_call_msg;
+  tcp_api_call_t* msg = reinterpret_cast<tcp_api_call_t*>(api_call_msg);
   msg->err = ERR_CONN;
-  if (msg->closed_slot == -1 || s_slots[msg->closed_slot].closed_gen == 0U) {
-    if (msg->closed_slot >= 0 && msg->closed_slot < _number_of_closed_slots) {
+  if (_slot_matches_pcb(msg->closed_slot, msg->pcb)) {
+    tcp_pcb* const pcb = msg->pcb;
+    tcp_arg(pcb, NULL);
+    if (pcb->state == LISTEN) {
+      tcp_accept(pcb, NULL);
+    } else {
+      tcp_sent(pcb, NULL);
+      tcp_recv(pcb, NULL);
+      tcp_err(pcb, NULL);
+      tcp_poll(pcb, NULL, 0);
+    }
+    if (static_cast<uint32_t>(msg->closed_slot) < static_cast<uint32_t>(_number_of_closed_slots)) {
       portENTER_CRITICAL(&s_slots_mux);
-      s_slots[msg->closed_slot].pending_recved = 0U;
-      s_slots[msg->closed_slot].pcb = nullptr;
+      AsyncSlotEntry& slot = s_slots[msg->closed_slot];
+      if (slot.pcb == pcb) {
+        slot.pending_recved = 0U;
+        slot.nodelay_pending = 0U;
+        slot.pcb = nullptr;
+      }
       portEXIT_CRITICAL(&s_slots_mux);
     }
-    tcp_abort(msg->pcb);
+    tcp_abort(pcb);
+    msg->err = ERR_ABRT;
   }
   return msg->err;
 }
 
 static esp_err_t _tcp_abort(tcp_pcb* pcb, int8_t closed_slot) {
-  if (!pcb) {
+  if (UNLIKELY(!pcb)) {
     return ERR_CONN;
   }
   tcp_api_call_t msg;
   msg.pcb = pcb;
   msg.closed_slot = closed_slot;
-  tcpip_api_call(_tcp_abort_api, (struct tcpip_api_call_data*)&msg);
+  tcpip_api_call(_tcp_abort_api, &msg.call);
   return msg.err;
 }
 
+// Atomic PCB creation + callback registration + slot binding + tcp_connect on Core 0 tcpip_thread
 static err_t _tcp_connect_api(struct tcpip_api_call_data* api_call_msg) {
-  tcp_api_call_t* msg = (tcp_api_call_t*)api_call_msg;
-  msg->err = tcp_connect(msg->pcb, msg->connect.addr, msg->connect.port, msg->connect.cb);
-  return msg->err;
+  tcp_api_call_t* msg = reinterpret_cast<tcp_api_call_t*>(api_call_msg);
+  tcp_pcb* pcb = tcp_new_ip_type(IPADDR_TYPE_ANY);
+  if (UNLIKELY(!pcb)) {
+    msg->pcb = nullptr;
+    msg->err = ERR_MEM;
+    return ERR_MEM;
+  }
+  tcp_arg(pcb, msg->connect.arg);
+  tcp_err(pcb, &_tcp_error);
+  tcp_recv(pcb, &_tcp_recv);
+  tcp_sent(pcb, &_tcp_sent);
+  tcp_poll(pcb, &_tcp_poll, 1);
+
+  __atomic_store_n(msg->connect.client_pcb, pcb, __ATOMIC_RELEASE);
+  if (static_cast<uint32_t>(msg->closed_slot) < static_cast<uint32_t>(_number_of_closed_slots)) {
+    portENTER_CRITICAL(&s_slots_mux);
+    s_slots[msg->closed_slot].pcb = pcb;
+    portEXIT_CRITICAL(&s_slots_mux);
+  }
+
+  const err_t err = tcp_connect(pcb, msg->connect.addr, msg->connect.port, msg->connect.cb);
+  if (UNLIKELY(err != ERR_OK)) {
+    tcp_arg(pcb, NULL);
+    tcp_err(pcb, NULL);
+    tcp_recv(pcb, NULL);
+    tcp_sent(pcb, NULL);
+    tcp_poll(pcb, NULL, 0);
+    __atomic_store_n(msg->connect.client_pcb, static_cast<tcp_pcb*>(nullptr), __ATOMIC_RELEASE);
+    if (static_cast<uint32_t>(msg->closed_slot) < static_cast<uint32_t>(_number_of_closed_slots)) {
+      portENTER_CRITICAL(&s_slots_mux);
+      s_slots[msg->closed_slot].pcb = nullptr;
+      portEXIT_CRITICAL(&s_slots_mux);
+    }
+    if (tcp_close(pcb) != ERR_OK) {
+      tcp_abort(pcb);
+    }
+    msg->pcb = nullptr;
+    msg->err = err;
+    return err;
+  }
+
+  msg->pcb = pcb;
+  msg->err = ERR_OK;
+  return ERR_OK;
 }
 
-static esp_err_t _tcp_connect(tcp_pcb* pcb, int8_t closed_slot, ip_addr_t* addr, uint16_t port, tcp_connected_fn cb) {
-  if (!pcb) {
-    return ESP_FAIL;
-  }
+static esp_err_t _tcp_connect(void* arg, tcp_pcb** client_pcb, int8_t closed_slot, ip_addr_t* addr, uint16_t port,
+                              tcp_connected_fn cb) {
   tcp_api_call_t msg;
-  msg.pcb = pcb;
+  msg.pcb = nullptr;
   msg.closed_slot = closed_slot;
   msg.connect.addr = addr;
   msg.connect.port = port;
   msg.connect.cb = cb;
-  tcpip_api_call(_tcp_connect_api, (struct tcpip_api_call_data*)&msg);
+  msg.connect.arg = arg;
+  msg.connect.client_pcb = client_pcb;
+  tcpip_api_call(_tcp_connect_api, &msg.call);
   return msg.err;
 }
 
-static err_t _tcp_bind_api(struct tcpip_api_call_data* api_call_msg) {
-  tcp_api_call_t* msg = (tcp_api_call_t*)api_call_msg;
-  msg->err = tcp_bind(msg->pcb, msg->bind.addr, msg->bind.port);
-  return msg->err;
-}
-
-static esp_err_t _tcp_bind(tcp_pcb* pcb, ip_addr_t* addr, uint16_t port) {
-  if (!pcb) {
-    return ESP_FAIL;
+// Atomic server socket creation + bind + listen + accept registration in 1 IPC round-trip
+static err_t _tcp_server_begin_api(struct tcpip_api_call_data* api_call_msg) {
+  tcp_api_call_t* msg = reinterpret_cast<tcp_api_call_t*>(api_call_msg);
+  tcp_pcb* pcb = tcp_new_ip_type(msg->server_begin.bind_type);
+  if (UNLIKELY(!pcb)) {
+    msg->pcb = nullptr;
+    msg->err = ERR_MEM;
+    return ERR_MEM;
   }
-  tcp_api_call_t msg;
-  msg.pcb = pcb;
-  msg.closed_slot = -1;
-  msg.bind.addr = addr;
-  msg.bind.port = port;
-  tcpip_api_call(_tcp_bind_api, (struct tcpip_api_call_data*)&msg);
-  return msg.err;
-}
-
-static err_t _tcp_listen_api(struct tcpip_api_call_data* api_call_msg) {
-  tcp_api_call_t* msg = (tcp_api_call_t*)api_call_msg;
-  msg->err = 0;
-  msg->pcb = tcp_listen_with_backlog(msg->pcb, msg->backlog);
-  return msg->err;
-}
-
-static tcp_pcb* _tcp_listen_with_backlog(tcp_pcb* pcb, uint8_t backlog) {
-  if (!pcb) {
-    return NULL;
+  const err_t err = tcp_bind(pcb, msg->server_begin.addr, msg->server_begin.port);
+  if (UNLIKELY(err != ERR_OK)) {
+    if (tcp_close(pcb) != ERR_OK) {
+      tcp_abort(pcb);
+    }
+    msg->pcb = nullptr;
+    msg->err = err;
+    return err;
   }
-  tcp_api_call_t msg;
-  msg.pcb = pcb;
-  msg.closed_slot = -1;
-  msg.backlog = backlog ? backlog : 0xFF;
-  tcpip_api_call(_tcp_listen_api, (struct tcpip_api_call_data*)&msg);
-  return msg.pcb;
+  const uint8_t backlog = msg->server_begin.backlog ? msg->server_begin.backlog : 0xFFU;
+  tcp_pcb* listen_pcb = tcp_listen_with_backlog(pcb, backlog);
+  if (UNLIKELY(!listen_pcb)) {
+    if (tcp_close(pcb) != ERR_OK) {
+      tcp_abort(pcb);
+    }
+    msg->pcb = nullptr;
+    msg->err = ERR_MEM;
+    return ERR_MEM;
+  }
+  tcp_arg(listen_pcb, msg->server_begin.arg);
+  tcp_accept(listen_pcb, msg->server_begin.accept_cb);
+  msg->pcb = listen_pcb;
+  msg->err = ERR_OK;
+  return ERR_OK;
 }
 
 /*
@@ -709,21 +868,15 @@ bool AsyncClient::_connect(ip_addr_t addr, uint16_t port) {
     return false;
   }
 
-  tcp_pcb* pcb = tcp_new_ip_type(IPADDR_TYPE_ANY);
-  if (!pcb) {
-    log_e("pcb == NULL");
-    return false;
-  }
-
-  _pcb = pcb;
   _allocate_closed_slot();
   _rx_last_packet = uniuno::asynctcp_asm::fast_millis();
-  tcp_arg(pcb, this);
-  tcp_err(pcb, &_tcp_error);
-  tcp_recv(pcb, &_tcp_recv);
-  tcp_sent(pcb, &_tcp_sent);
-  tcp_poll(pcb, &_tcp_poll, 1);
-  _tcp_connect(pcb, _closed_slot, &addr, port, (tcp_connected_fn)&_tcp_connected);
+  const esp_err_t err = _tcp_connect(this, &_pcb, _closed_slot, &addr, port, (tcp_connected_fn)&_tcp_connected);
+  if (UNLIKELY(err != ERR_OK)) {
+    _free_closed_slot();
+    __atomic_store_n(&_pcb, static_cast<tcp_pcb*>(nullptr), __ATOMIC_RELEASE);
+    log_e("connect failed: %d", static_cast<int>(err));
+    return false;
+  }
   return true;
 }
 
@@ -774,43 +927,50 @@ bool AsyncClient::connect(const char* host, uint16_t port) {
 }
 
 void AsyncClient::close(bool now) {
-  if (_pcb) {
-    _tcp_recved(_pcb, _closed_slot, _rx_ack_len);
+  (void)now;
+  if (_pcb && UNLIKELY(_rx_ack_len > 0U)) {
+    const size_t pending_ack = _rx_ack_len;
+    _rx_ack_len = 0U;
+    _tcp_recved(_pcb, _closed_slot, pending_ack);
   }
   _close();
 }
 
 int8_t AsyncClient::abort() {
-  if (_pcb) {
-    _tcp_abort(_pcb, _closed_slot);
-    _pcb = NULL;
+  tcp_pcb* const pcb = _pcb;
+  if (pcb) {
+    const int8_t slot = _closed_slot;
+    __atomic_store_n(&_pcb, static_cast<tcp_pcb*>(nullptr), __ATOMIC_RELEASE);
+    _tcp_abort(pcb, slot);
+    _free_closed_slot();
+    _tcp_clear_events(this);
   }
   return ERR_ABRT;
 }
 
-// hasPollInterest() and space() are FORCE_INLINE in AsyncTCP.h
-
 size_t AsyncClient::add(const char* data, size_t size, uint8_t apiflags) {
-  if (!_pcb || size == 0 || data == NULL) {
+  if (UNLIKELY(!_pcb || size == 0U || data == nullptr)) {
     return 0;
   }
-  size_t room = space();
-  if (!room) {
+  const size_t room = space();
+  if (UNLIKELY(room == 0U)) {
     return 0;
   }
-  size_t will_send = uniuno::asynctcp_asm::asm_min(room, size);
-  int8_t err = ERR_OK;
-  err = _tcp_write(_pcb, _closed_slot, data, will_send, apiflags);
-  if (err != ERR_OK) {
+  const size_t will_send = uniuno::asynctcp_asm::asm_min(room, size);
+  const int8_t err = _tcp_write(_pcb, _closed_slot, data, will_send, apiflags);
+  if (UNLIKELY(err != ERR_OK)) {
     return 0;
   }
   return will_send;
 }
 
 bool AsyncClient::send() {
-  auto backup = _tx_last_packet;
+  if (UNLIKELY(!_pcb)) {
+    return false;
+  }
+  const uint32_t backup = _tx_last_packet;
   _tx_last_packet = uniuno::asynctcp_asm::fast_millis();
-  if (_tcp_output(_pcb, _closed_slot) == ERR_OK) {
+  if (LIKELY(_tcp_output(_pcb, _closed_slot) == ERR_OK)) {
     return true;
   }
   _tx_last_packet = backup;
@@ -819,15 +979,15 @@ bool AsyncClient::send() {
 
 size_t AsyncClient::ack(size_t len) {
   len = uniuno::asynctcp_asm::asm_min(len, _rx_ack_len);
-  if (len) {
+  if (LIKELY(len > 0U)) {
     _tcp_recved(_pcb, _closed_slot, len);
+    _rx_ack_len -= len;
   }
-  _rx_ack_len -= len;
   return len;
 }
 
 void AsyncClient::ackPacket(struct pbuf* pb) {
-  if (!pb) {
+  if (UNLIKELY(!pb)) {
     return;
   }
   _tcp_recved(_pcb, _closed_slot, pb->tot_len);
@@ -839,22 +999,16 @@ void AsyncClient::ackPacket(struct pbuf* pb) {
  * */
 
 int8_t AsyncClient::_close() {
-  // ets_printf("X: 0x%08x\n", (uint32_t)this);
   int8_t err = ERR_OK;
-  if (_pcb) {
-    // log_i("");
-    tcp_arg(_pcb, NULL);
-    tcp_sent(_pcb, NULL);
-    tcp_recv(_pcb, NULL);
-    tcp_err(_pcb, NULL);
-    tcp_poll(_pcb, NULL, 0);
-    _tcp_clear_events(this);
-    err = _tcp_close(_pcb, _closed_slot);
-    if (err != ERR_OK) {
-      err = abort();
-    }
+  tcp_pcb* const pcb = _pcb;
+  if (pcb) {
+    const int8_t slot = _closed_slot;
+    __atomic_store_n(&_pcb, static_cast<tcp_pcb*>(nullptr), __ATOMIC_RELEASE);
+    // Atomically detaches LwIP callbacks, drains pending_recved, and closes (or aborts on failure)
+    // in a single tcpip_api_call before clearing queued ring events.
+    err = _tcp_close(pcb, slot, true);
     _free_closed_slot();
-    _pcb = NULL;
+    _tcp_clear_events(this);
     if (_discard_cb) {
       _discard_cb(_discard_cb_arg, this);
     }
@@ -873,7 +1027,7 @@ void AsyncClient::_allocate_closed_slot() {
   uint32_t closed_slot_min_index = 0U;
   for (int i = 0; i < _number_of_closed_slots; ++i) {
     const AsyncSlotEntry& entry = s_slots[i];
-    if (entry.closed_gen != 0U && !entry.ack_scheduled &&
+    if (entry.closed_gen != 0U && entry.ack_scheduled == 0U &&
         (_closed_slot == -1 || entry.closed_gen <= closed_slot_min_index)) {
       closed_slot_min_index = entry.closed_gen;
       _closed_slot = i;
@@ -883,22 +1037,28 @@ void AsyncClient::_allocate_closed_slot() {
     s_slots[_closed_slot].closed_gen = 0U;
     s_slots[_closed_slot].pcb = _pcb;
     s_slots[_closed_slot].pending_recved = 0U;
+    s_slots[_closed_slot].nodelay_pending = 0U;
   }
   portEXIT_CRITICAL(&s_slots_mux);
 }
 
 void AsyncClient::_free_closed_slot() {
-  if (_closed_slot != -1) {
-    portENTER_CRITICAL(&s_slots_mux);
-    s_slots[_closed_slot].closed_gen = _closed_index++;
+  if (_closed_slot == -1) {
+    return;
+  }
+  portENTER_CRITICAL(&s_slots_mux);
+  const int8_t slot = _closed_slot;
+  if (static_cast<uint32_t>(slot) < static_cast<uint32_t>(_number_of_closed_slots)) {
+    s_slots[slot].closed_gen = _closed_index++;
     if (UNLIKELY(_closed_index == 0U)) {
       _closed_index = 1U;
     }
-    s_slots[_closed_slot].pcb = nullptr;
-    s_slots[_closed_slot].pending_recved = 0U;
+    s_slots[slot].pcb = nullptr;
+    s_slots[slot].pending_recved = 0U;
+    s_slots[slot].nodelay_pending = 0U;
     _closed_slot = -1;
-    portEXIT_CRITICAL(&s_slots_mux);
   }
+  portEXIT_CRITICAL(&s_slots_mux);
 }
 
 /*
@@ -906,32 +1066,31 @@ void AsyncClient::_free_closed_slot() {
  * */
 
 int8_t AsyncClient::_connected(void* pcb, int8_t err) {
-  _pcb = reinterpret_cast<tcp_pcb*>(pcb);
-  if (_pcb) {
-    _allocate_closed_slot();
-    _rx_last_packet = uniuno::asynctcp_asm::fast_millis();
-    //        tcp_recv(_pcb, &_tcp_recv);
-    //        tcp_sent(_pcb, &_tcp_sent);
-    //        tcp_poll(_pcb, &_tcp_poll, 1);
+  (void)err;
+  tcp_pcb* const expected_pcb = reinterpret_cast<tcp_pcb*>(pcb);
+  if (UNLIKELY(expected_pcb == nullptr || __atomic_load_n(&_pcb, __ATOMIC_ACQUIRE) != expected_pcb)) {
+    // Connection was already closed/reset before LWIP_TCP_CONNECTED was dequeued; never revive freed PCB.
+    return ERR_OK;
   }
+  _allocate_closed_slot();
+  _rx_last_packet = uniuno::asynctcp_asm::fast_millis();
   if (_connect_cb) {
     _connect_cb(_connect_cb_arg, this);
   }
   return ERR_OK;
 }
 
+// Runs on Core 0 tcpip_thread immediately after LwIP has freed _pcb.
+void AsyncClient::_lwip_error() {
+  _free_closed_slot();
+  __atomic_store_n(&_pcb, static_cast<tcp_pcb*>(nullptr), __ATOMIC_RELEASE);
+}
+
 void AsyncClient::_error(int8_t err) {
-  if (_pcb) {
-    tcp_arg(_pcb, NULL);
-    if (_pcb->state == LISTEN) {
-      tcp_sent(_pcb, NULL);
-      tcp_recv(_pcb, NULL);
-      tcp_err(_pcb, NULL);
-      tcp_poll(_pcb, NULL, 0);
-    }
-    _free_closed_slot();
-    _pcb = NULL;
-  }
+  // LwIP already freed _pcb prior to _tcp_error; never dereference _pcb here.
+  _free_closed_slot();
+  __atomic_store_n(&_pcb, static_cast<tcp_pcb*>(nullptr), __ATOMIC_RELEASE);
+  _tcp_clear_events(this);
   if (_error_cb) {
     _error_cb(_error_cb_arg, this, err);
   }
@@ -942,12 +1101,14 @@ void AsyncClient::_error(int8_t err) {
 
 // In LwIP Thread
 int8_t AsyncClient::_lwip_fin(tcp_pcb* pcb, int8_t err) {
+  (void)err;
   if (!_pcb || pcb != _pcb) {
-    log_e("0x%08x != 0x%08x", (uint32_t)pcb, (uint32_t)_pcb);
+    log_e("0x%08x != 0x%08x", static_cast<unsigned int>(reinterpret_cast<uintptr_t>(pcb)),
+          static_cast<unsigned int>(reinterpret_cast<uintptr_t>(_pcb)));
     return ERR_OK;
   }
   tcp_arg(_pcb, NULL);
-  if (_pcb->state == LISTEN) {
+  if (_pcb->state != LISTEN) {
     tcp_sent(_pcb, NULL);
     tcp_recv(_pcb, NULL);
     tcp_err(_pcb, NULL);
@@ -957,12 +1118,14 @@ int8_t AsyncClient::_lwip_fin(tcp_pcb* pcb, int8_t err) {
     tcp_abort(_pcb);
   }
   _free_closed_slot();
-  _pcb = NULL;
+  __atomic_store_n(&_pcb, static_cast<tcp_pcb*>(nullptr), __ATOMIC_RELEASE);
   return ERR_OK;
 }
 
 // In Async Thread
 int8_t AsyncClient::_fin(tcp_pcb* pcb, int8_t err) {
+  (void)pcb;
+  (void)err;
   _tcp_clear_events(this);
   if (_discard_cb) {
     _discard_cb(_discard_cb_arg, this);
@@ -970,7 +1133,8 @@ int8_t AsyncClient::_fin(tcp_pcb* pcb, int8_t err) {
   return ERR_OK;
 }
 
-HOT_PATH int8_t AsyncClient::_sent(tcp_pcb* pcb, uint16_t len) {
+ASYNCTCP_S3_IRAM int8_t AsyncClient::_sent(tcp_pcb* pcb, uint16_t len) {
+  (void)pcb;
   const uint32_t now = uniuno::asynctcp_asm::fast_millis();
   _rx_last_packet = now;
   _rx_last_ack = now;
@@ -980,32 +1144,43 @@ HOT_PATH int8_t AsyncClient::_sent(tcp_pcb* pcb, uint16_t len) {
   return ERR_OK;
 }
 
-HOT_PATH int8_t AsyncClient::_recv(tcp_pcb* pcb, pbuf* pb, int8_t err) {
-  size_t total_recved = 0;
-  if (LIKELY(pb != NULL)) {
-    _rx_last_packet = uniuno::asynctcp_asm::fast_millis();
+ASYNCTCP_S3_IRAM int8_t AsyncClient::_recv(tcp_pcb* pcb, pbuf* pb, int8_t err) {
+  (void)pcb;
+  (void)err;
+  if (UNLIKELY(pb == nullptr)) {
+    return ERR_OK;
   }
-  while (LIKELY(pb != NULL)) {
-    // we should not ack before we assimilate the data
-    _ack_pcb = true;
-    pbuf* b = pb;
-    pb = b->next;
-    b->next = NULL;
-    if (UNLIKELY(static_cast<bool>(_pb_cb))) {
+  _rx_last_packet = uniuno::asynctcp_asm::fast_millis();
+
+  if (UNLIKELY(static_cast<bool>(_pb_cb))) {
+    while (pb != nullptr) {
+      pbuf* b = pb;
+      pb = b->next;
+      b->next = nullptr;
       _pb_cb(_pb_cb_arg, this, b);
-    } else {
-      if (LIKELY(static_cast<bool>(_recv_cb))) {
-        _recv_cb(_recv_cb_arg, this, b->payload, b->len);
-      }
+    }
+    return ERR_OK;
+  }
+
+  size_t total_recved = 0U;
+  pbuf* const head = pb;
+  if (LIKELY(static_cast<bool>(_recv_cb))) {
+    for (pbuf* b = head; b != nullptr; b = b->next) {
+      _ack_pcb = true;
+      _recv_cb(_recv_cb_arg, this, b->payload, b->len);
       if (UNLIKELY(!_ack_pcb)) {
         _rx_ack_len += b->len;
       } else {
         total_recved += b->len;
       }
-      pbuf_free(b);
     }
+  } else {
+    total_recved = head->tot_len;
   }
-  if (LIKELY(total_recved > 0 && _pcb != nullptr)) {
+  // Free the entire pbuf chain in a single LwIP memp release
+  pbuf_free(head);
+
+  if (LIKELY(total_recved > 0U && _pcb != nullptr)) {
     _tcp_recved(_pcb, _closed_slot, total_recved);
   }
   return ERR_OK;
@@ -1017,16 +1192,17 @@ int8_t AsyncClient::_poll(tcp_pcb* pcb) {
     return ERR_OK;
   }
   if (pcb != _pcb) {
-    log_e("0x%08x != 0x%08x", (uint32_t)pcb, (uint32_t)_pcb);
+    log_e("0x%08x != 0x%08x", static_cast<unsigned int>(reinterpret_cast<uintptr_t>(pcb)),
+          static_cast<unsigned int>(reinterpret_cast<uintptr_t>(_pcb)));
     return ERR_OK;
   }
 
-  uint32_t now = uniuno::asynctcp_asm::fast_millis();
+  const uint32_t now = uniuno::asynctcp_asm::fast_millis();
 
   // ACK Timeout (Branchless Xtensa hardware timer expiration)
-  if (UNLIKELY(_ack_timeout != 0)) {
-    const uint32_t one_day = 86400000;
-    bool last_tx_is_after_last_ack = (_rx_last_ack - _tx_last_packet + one_day) < one_day;
+  if (UNLIKELY(_ack_timeout != 0U)) {
+    const uint32_t one_day = 86400000U;
+    const bool last_tx_is_after_last_ack = (_rx_last_ack - _tx_last_packet + one_day) < one_day;
     if (last_tx_is_after_last_ack && uniuno::asm_opt::is_timer_expired(now, _tx_last_packet + _ack_timeout)) {
       log_w("ack timeout %d", pcb->state);
       if (LIKELY(static_cast<bool>(_timeout_cb))) _timeout_cb(_timeout_cb_arg, this, (now - _tx_last_packet));
@@ -1034,7 +1210,7 @@ int8_t AsyncClient::_poll(tcp_pcb* pcb) {
     }
   }
   // RX Timeout (Branchless Xtensa hardware timer expiration)
-  if (UNLIKELY(_rx_timeout != 0 && uniuno::asm_opt::is_timer_expired(now, _rx_last_packet + (_rx_timeout * 1000)))) {
+  if (UNLIKELY(_rx_timeout != 0U && uniuno::asm_opt::is_timer_expired(now, _rx_last_packet + (_rx_timeout * 1000U)))) {
     log_w("rx timeout %d", pcb->state);
     _close();
     return ERR_OK;
@@ -1071,39 +1247,25 @@ void AsyncClient::_dns_found(struct ip_addr* ipaddr) {
  * Public Helper Methods
  * */
 
-void AsyncClient::stop() {
-  close(false);
-}
-
-bool AsyncClient::free() {
-  if (!_pcb) {
-    return true;
-  }
-  if (_pcb->state == 0 || _pcb->state > 4) {
-    return true;
-  }
-  return false;
-}
-
 size_t AsyncClient::write(const char* data) {
-  if (data == NULL) {
+  if (UNLIKELY(data == NULL)) {
     return 0;
   }
   return write(data, uniuno::asynctcp_asm::asm_strlen(data));
 }
 
-HOT_PATH size_t AsyncClient::write(const char* data, size_t size, uint8_t apiflags) {
-  if (UNLIKELY(!_pcb || size == 0 || data == NULL)) {
+ASYNCTCP_S3_IRAM size_t AsyncClient::write(const char* data, size_t size, uint8_t apiflags) {
+  if (UNLIKELY(!_pcb || size == 0U || data == NULL)) {
     return 0;
   }
-  size_t room = space();
-  if (UNLIKELY(!room)) {
+  const size_t room = space();
+  if (UNLIKELY(room == 0U)) {
     return 0;
   }
-  size_t will_send = uniuno::asynctcp_asm::asm_min(room, size);
-  auto backup = _tx_last_packet;
+  const size_t will_send = uniuno::asynctcp_asm::asm_min(room, size);
+  const uint32_t backup = _tx_last_packet;
   _tx_last_packet = uniuno::asynctcp_asm::fast_millis();
-  int8_t err = _tcp_write_and_output(_pcb, _closed_slot, data, will_send, apiflags);
+  const int8_t err = _tcp_write_and_output(_pcb, _closed_slot, data, will_send, apiflags);
   if (UNLIKELY(err != ERR_OK)) {
     _tx_last_packet = backup;
     return 0;
@@ -1111,51 +1273,51 @@ HOT_PATH size_t AsyncClient::write(const char* data, size_t size, uint8_t apifla
   return will_send;
 }
 
-void AsyncClient::setRxTimeout(uint32_t timeout) {
-  _rx_timeout = timeout;
-}
-
-uint32_t AsyncClient::getRxTimeout() {
-  return _rx_timeout;
-}
-
-uint32_t AsyncClient::getAckTimeout() {
-  return _ack_timeout;
-}
-
-void AsyncClient::setAckTimeout(uint32_t timeout) {
-  _ack_timeout = timeout;
-}
-
 void AsyncClient::setNoDelay(bool nodelay) {
-  if (!_pcb) {
+  tcp_pcb* const pcb = _pcb;
+  if (UNLIKELY(!pcb)) {
     return;
   }
-  if (nodelay) {
-    tcp_nagle_disable(_pcb);
-  } else {
-    tcp_nagle_enable(_pcb);
-  }
-}
+  const int8_t slot_idx = _closed_slot;
+  if (LIKELY(static_cast<uint32_t>(slot_idx) < static_cast<uint32_t>(_number_of_closed_slots))) {
+    AsyncSlotEntry& slot = s_slots[slot_idx];
+    portENTER_CRITICAL(&s_slots_mux);
+    if (UNLIKELY(slot.closed_gen != 0U || slot.pcb != pcb)) {
+      portEXIT_CRITICAL(&s_slots_mux);
+      return;
+    }
+    slot.nodelay_pending = static_cast<uint8_t>(0x01U | (nodelay ? 0x02U : 0x00U));
+    const bool need_schedule = (slot.ack_scheduled == 0U);
+    if (need_schedule) {
+      slot.ack_scheduled = 1U;
+    }
+    portEXIT_CRITICAL(&s_slots_mux);
 
-bool AsyncClient::getNoDelay() {
-  if (!_pcb) {
-    return false;
+    if (!need_schedule) {
+      return;
+    }
+    if (LIKELY(tcpip_try_callback(_tcp_slot_async_cb, &slot) == ERR_OK)) {
+      return;
+    }
+    portENTER_CRITICAL(&s_slots_mux);
+    const uint32_t flush_bytes = slot.pending_recved;
+    slot.pending_recved = 0U;
+    slot.nodelay_pending = 0U;
+    slot.ack_scheduled = 0U;
+    portEXIT_CRITICAL(&s_slots_mux);
+    if (UNLIKELY(flush_bytes > 0U)) {
+      tcp_api_call_t ack_msg;
+      ack_msg.pcb = pcb;
+      ack_msg.closed_slot = slot_idx;
+      ack_msg.received = flush_bytes;
+      tcpip_api_call(_tcp_recved_api, &ack_msg.call);
+    }
   }
-  return tcp_nagle_disabled(_pcb);
-}
-
-// getMss() is FORCE_INLINE in AsyncTCP.h
-
-uint32_t AsyncClient::getRemoteAddress() {
-  if (!_pcb) {
-    return 0;
-  }
-#if LWIP_IPV4 && LWIP_IPV6
-  return _pcb->remote_ip.u_addr.ip4.addr;
-#else
-  return _pcb->remote_ip.addr;
-#endif
+  tcp_api_call_t msg;
+  msg.pcb = pcb;
+  msg.closed_slot = slot_idx;
+  msg.nodelay = nodelay ? 1U : 0U;
+  tcpip_api_call(_tcp_nodelay_api, &msg.call);
 }
 
 #if LWIP_IPV6
@@ -1188,68 +1350,12 @@ IPv6Address AsyncClient::localIP6() {
 #endif
 #endif
 
-uint16_t AsyncClient::getRemotePort() {
-  if (!_pcb) {
-    return 0;
-  }
-  return _pcb->remote_port;
-}
-
-uint32_t AsyncClient::getLocalAddress() {
-  if (!_pcb) {
-    return 0;
-  }
-#if LWIP_IPV4 && LWIP_IPV6
-  return _pcb->local_ip.u_addr.ip4.addr;
-#else
-  return _pcb->local_ip.addr;
-#endif
-}
-
-uint16_t AsyncClient::getLocalPort() {
-  if (!_pcb) {
-    return 0;
-  }
-  return _pcb->local_port;
-}
-
 IPAddress AsyncClient::remoteIP() {
   return IPAddress(getRemoteAddress());
 }
 
-uint16_t AsyncClient::remotePort() {
-  return getRemotePort();
-}
-
 IPAddress AsyncClient::localIP() {
   return IPAddress(getLocalAddress());
-}
-
-uint16_t AsyncClient::localPort() {
-  return getLocalPort();
-}
-
-// state(), connected(), freeable(), canSend() are FORCE_INLINE in AsyncTCP.h
-
-bool AsyncClient::connecting() {
-  if (!_pcb) {
-    return false;
-  }
-  return _pcb->state > 0 && _pcb->state < 4;
-}
-
-bool AsyncClient::disconnecting() {
-  if (!_pcb) {
-    return false;
-  }
-  return _pcb->state > 4 && _pcb->state < 10;
-}
-
-bool AsyncClient::disconnected() {
-  if (!_pcb) {
-    return true;
-  }
-  return _pcb->state == 0 || _pcb->state == 10;
 }
 
 // Static Look-Up Table for instantaneous O(1) LwIP error code translation
@@ -1311,6 +1417,7 @@ const char* AsyncClient::stateToString() {
  * */
 
 void AsyncClient::_s_dns_found(const char* name, struct ip_addr* ipaddr, void* arg) {
+  (void)name;
   reinterpret_cast<AsyncClient*>(arg)->_dns_found(ipaddr);
 }
 
@@ -1328,6 +1435,10 @@ int8_t AsyncClient::_s_fin(void* arg, struct tcp_pcb* pcb, int8_t err) {
 
 int8_t AsyncClient::_s_lwip_fin(void* arg, struct tcp_pcb* pcb, int8_t err) {
   return reinterpret_cast<AsyncClient*>(arg)->_lwip_fin(pcb, err);
+}
+
+void AsyncClient::_s_lwip_error(void* arg) {
+  reinterpret_cast<AsyncClient*>(arg)->_lwip_error();
 }
 
 int8_t AsyncClient::_s_sent(void* arg, struct tcp_pcb* pcb, uint16_t len) {
@@ -1380,8 +1491,8 @@ void AsyncServer::begin() {
     log_e("failed to start task");
     return;
   }
-  int8_t err, bind_type;
 
+  uint8_t bind_type;
   if (_bind4 && _bind6) {
     bind_type = IPADDR_TYPE_ANY;
   } else if (_bind6) {
@@ -1390,53 +1501,44 @@ void AsyncServer::begin() {
     bind_type = IPADDR_TYPE_V4;
   }
 
-  _pcb = tcp_new_ip_type(bind_type);
-  if (!_pcb) {
-    log_e("_pcb == NULL");
-    return;
-  }
-
   ip_addr_t local_addr;
   ip_addr_set_ip4_u32(&local_addr, _addr);
-  /*    local_addr.type = bind_type;
-      local_addr.u_addr.ip4.addr = (uint32_t) _addr;
-      memcpy(local_addr.u_addr.ip6.addr, static_cast<const uint32_t*>(_addr6), sizeof(uint32_t) * 4); */
-  err = _tcp_bind(_pcb, &local_addr, _port);
 
-  if (err != ERR_OK) {
-    _tcp_close(_pcb, -1);
-    log_e("bind error: %d", err);
+  tcp_api_call_t msg;
+  msg.pcb = nullptr;
+  msg.closed_slot = -1;
+  msg.server_begin.addr = &local_addr;
+  msg.server_begin.port = _port;
+  msg.server_begin.bind_type = bind_type;
+  msg.server_begin.backlog = 5U;
+  msg.server_begin.arg = static_cast<void*>(this);
+  msg.server_begin.accept_cb = &_s_accept;
+  tcpip_api_call(_tcp_server_begin_api, &msg.call);
+  if (UNLIKELY(msg.err != ERR_OK || msg.pcb == nullptr)) {
+    log_e("server begin error: %d", static_cast<int>(msg.err));
     return;
   }
-
-  static uint8_t backlog = 5;
-  _pcb = _tcp_listen_with_backlog(_pcb, backlog);
-  if (!_pcb) {
-    log_e("listen_pcb == NULL");
-    return;
-  }
-  tcp_arg(_pcb, (void*)this);
-  tcp_accept(_pcb, &_s_accept);
+  _pcb = msg.pcb;
 }
 
 void AsyncServer::end() {
-  if (_pcb) {
-    tcp_arg(_pcb, NULL);
-    tcp_accept(_pcb, NULL);
-    if (tcp_close(_pcb) != ERR_OK) {
-      _tcp_abort(_pcb, -1);
-    }
+  tcp_pcb* const pcb = _pcb;
+  if (pcb) {
     _pcb = NULL;
+    _tcp_close(pcb, -1, true);
   }
 }
 
 // runs on LwIP thread
 int8_t AsyncServer::_accept(tcp_pcb* pcb, int8_t err) {
-  // ets_printf("+A: 0x%08x\n", pcb);
+  (void)err;
   if (_connect_cb) {
     AsyncClient* c = new AsyncClient(pcb);
     if (c) {
-      c->setNoDelay(_noDelay);
+      if (_noDelay) {
+        // Already running on tcpip_thread: mutate Nagle flag directly with zero mbox overhead
+        tcp_nagle_disable(pcb);
+      }
       return _tcp_accept(this, c);
     }
   }
@@ -1452,21 +1554,6 @@ int8_t AsyncServer::_accepted(AsyncClient* client) {
     _connect_cb(_connect_cb_arg, client);
   }
   return ERR_OK;
-}
-
-void AsyncServer::setNoDelay(bool nodelay) {
-  _noDelay = nodelay;
-}
-
-bool AsyncServer::getNoDelay() {
-  return _noDelay;
-}
-
-uint8_t AsyncServer::status() {
-  if (!_pcb) {
-    return 0;
-  }
-  return _pcb->state;
 }
 
 int8_t AsyncServer::_s_accept(void* arg, tcp_pcb* pcb, int8_t err) {

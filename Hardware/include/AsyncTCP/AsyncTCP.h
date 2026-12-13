@@ -107,14 +107,15 @@ public:
 #endif
   bool connect(const char* host, uint16_t port);
   void close(bool now = false);
-  void stop();
+  FORCE_INLINE void stop() { close(false); }
   int8_t abort();
-  bool free();
+  FORCE_INLINE bool free() { return freeable(); }
 
   FORCE_INLINE bool canSend() { return space() > 0; } // ack is not pending
   FORCE_INLINE size_t space() {                       // space available in the TCP window
-    if (LIKELY((_pcb != nullptr) && (_pcb->state == 4))) {
-      return tcp_sndbuf(_pcb);
+    tcp_pcb* const p = _pcb;
+    if (LIKELY((p != nullptr) && (p->state == 4))) {
+      return tcp_sndbuf(p);
     }
     return 0;
   }
@@ -125,13 +126,29 @@ public:
   size_t write(const char* data);
   size_t write(const char* data, size_t size, uint8_t apiflags = ASYNC_WRITE_FLAG_COPY); // only when canSend() == true
 
-  FORCE_INLINE uint8_t state() { return _pcb ? _pcb->state : 0; }
-  bool connecting();
-  FORCE_INLINE bool connected() { return LIKELY(_pcb != nullptr) && (_pcb->state == 4); }
-  bool disconnecting();
-  bool disconnected();
+  FORCE_INLINE uint8_t state() {
+    tcp_pcb* const p = _pcb;
+    return p ? p->state : 0U;
+  }
+  FORCE_INLINE bool connecting() {
+    tcp_pcb* const p = _pcb;
+    return p != nullptr && (static_cast<uint8_t>(p->state - 1U) < 3U);
+  }
+  FORCE_INLINE bool connected() {
+    tcp_pcb* const p = _pcb;
+    return LIKELY(p != nullptr) && (p->state == 4);
+  }
+  FORCE_INLINE bool disconnecting() {
+    tcp_pcb* const p = _pcb;
+    return p != nullptr && (static_cast<uint8_t>(p->state - 5U) < 5U);
+  }
+  FORCE_INLINE bool disconnected() {
+    tcp_pcb* const p = _pcb;
+    return (p == nullptr) || (p->state == 0 || p->state == 10);
+  }
   FORCE_INLINE bool freeable() {
-    return (!_pcb) || (_pcb->state == 0 || _pcb->state > 4);
+    tcp_pcb* const p = _pcb;
+    return (!p) || (p->state == 0 || p->state > 4);
   } // disconnected or disconnecting
   FORCE_INLINE bool hasPollInterest() const {
     if (static_cast<bool>(_poll_cb) || _rx_timeout != 0) return true;
@@ -142,21 +159,49 @@ public:
     return false;
   }
 
-  FORCE_INLINE uint16_t getMss() { return _pcb ? tcp_mss(_pcb) : 0; }
+  FORCE_INLINE uint16_t getMss() {
+    tcp_pcb* const p = _pcb;
+    return p ? tcp_mss(p) : 0U;
+  }
 
-  uint32_t getRxTimeout();
-  void setRxTimeout(uint32_t timeout); // no RX data timeout for the connection in seconds
+  FORCE_INLINE uint32_t getRxTimeout() { return _rx_timeout; }
+  FORCE_INLINE void setRxTimeout(uint32_t timeout) { _rx_timeout = timeout; } // no RX data timeout in seconds
 
-  uint32_t getAckTimeout();
-  void setAckTimeout(uint32_t timeout); // no ACK timeout for the last sent packet in milliseconds
+  FORCE_INLINE uint32_t getAckTimeout() { return _ack_timeout; }
+  FORCE_INLINE void setAckTimeout(uint32_t timeout) { _ack_timeout = timeout; } // no ACK timeout in milliseconds
 
   void setNoDelay(bool nodelay);
-  bool getNoDelay();
+  FORCE_INLINE bool getNoDelay() {
+    tcp_pcb* const p = _pcb;
+    return (p != nullptr) && tcp_nagle_disabled(p);
+  }
 
-  uint32_t getRemoteAddress();
-  uint16_t getRemotePort();
-  uint32_t getLocalAddress();
-  uint16_t getLocalPort();
+  FORCE_INLINE uint32_t getRemoteAddress() {
+    tcp_pcb* const p = _pcb;
+    if (UNLIKELY(!p)) return 0U;
+#if LWIP_IPV4 && LWIP_IPV6
+    return p->remote_ip.u_addr.ip4.addr;
+#else
+    return p->remote_ip.addr;
+#endif
+  }
+  FORCE_INLINE uint16_t getRemotePort() {
+    tcp_pcb* const p = _pcb;
+    return LIKELY(p != nullptr) ? p->remote_port : 0U;
+  }
+  FORCE_INLINE uint32_t getLocalAddress() {
+    tcp_pcb* const p = _pcb;
+    if (UNLIKELY(!p)) return 0U;
+#if LWIP_IPV4 && LWIP_IPV6
+    return p->local_ip.u_addr.ip4.addr;
+#else
+    return p->local_ip.addr;
+#endif
+  }
+  FORCE_INLINE uint16_t getLocalPort() {
+    tcp_pcb* const p = _pcb;
+    return LIKELY(p != nullptr) ? p->local_port : 0U;
+  }
 #if LWIP_IPV6
   ip6_addr_t getRemoteAddress6();
   ip6_addr_t getLocalAddress6();
@@ -168,9 +213,9 @@ public:
 
   // compatibility
   IPAddress remoteIP();
-  uint16_t remotePort();
+  FORCE_INLINE uint16_t remotePort() { return getRemotePort(); }
   IPAddress localIP();
-  uint16_t localPort();
+  FORCE_INLINE uint16_t localPort() { return getLocalPort(); }
 
   void onConnect(AcConnectHandler cb, void* arg = 0);    // on successful connect
   void onDisconnect(AcConnectHandler cb, void* arg = 0); // disconnected
@@ -193,13 +238,14 @@ public:
   static int8_t _s_recv(void* arg, struct tcp_pcb* tpcb, struct pbuf* pb, int8_t err);
   static int8_t _s_fin(void* arg, struct tcp_pcb* tpcb, int8_t err);
   static int8_t _s_lwip_fin(void* arg, struct tcp_pcb* tpcb, int8_t err);
+  static void _s_lwip_error(void* arg);
   static void _s_error(void* arg, int8_t err);
   static int8_t _s_sent(void* arg, struct tcp_pcb* tpcb, uint16_t len);
   static int8_t _s_connected(void* arg, void* tpcb, int8_t err);
   static void _s_dns_found(const char* name, struct ip_addr* ipaddr, void* arg);
 
   int8_t _recv(tcp_pcb* pcb, pbuf* pb, int8_t err);
-  tcp_pcb* pcb() { return _pcb; }
+  FORCE_INLINE tcp_pcb* pcb() { return _pcb; }
 
 protected:
   bool _connect(ip_addr_t addr, uint16_t port);
@@ -240,6 +286,7 @@ protected:
   void _free_closed_slot();
   void _allocate_closed_slot();
   int8_t _connected(void* pcb, int8_t err);
+  void _lwip_error();
   void _error(int8_t err);
   int8_t _poll(tcp_pcb* pcb);
   int8_t _sent(tcp_pcb* pcb, uint16_t len);
@@ -263,9 +310,12 @@ public:
   void onClient(AcConnectHandler cb, void* arg);
   void begin();
   void end();
-  void setNoDelay(bool nodelay);
-  bool getNoDelay();
-  uint8_t status();
+  FORCE_INLINE void setNoDelay(bool nodelay) { _noDelay = nodelay; }
+  FORCE_INLINE bool getNoDelay() { return _noDelay; }
+  FORCE_INLINE uint8_t status() {
+    tcp_pcb* const p = _pcb;
+    return p ? p->state : 0U;
+  }
 
   // Do not use any of the functions below!
   static int8_t _s_accept(void* arg, tcp_pcb* newpcb, int8_t err);

@@ -1,13 +1,13 @@
 /**
  * @file AsyncTcpAsm.h
- * @brief Low-level Xtensa LX6 assembly and pipeline micro-optimizations for AsyncTCP.
+ * @brief Low-level Xtensa LX6/LX7 assembly and pipeline micro-optimizations for AsyncTCP.
  * @author uniuno
  *
- * PURPOSE: Accelerate AsyncTCP hot-paths using Xtensa LX6 hardware instructions.
+ * PURPOSE: Accelerate AsyncTCP hot-paths using Xtensa hardware instructions.
  * BENEFITS:
- *   - Zero-branch conditional moves (movltz) eliminating pipeline misprediction bubbles.
- *   - Single-cycle pointer bounds validation.
- *   - Pure branchless arithmetic on packet buffering and TCP window clamping.
+ *   - Single-cycle unsigned hardware minu (eliminates 2-instruction signed sub+movltz & overflow edge cases).
+ *   - Single-cycle unsigned clamping for 16-bit TCP window chunks.
+ *   - Single-cycle pointer bounds validation and division-free millisecond timestamps.
  */
 
 #pragma once
@@ -17,6 +17,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "Optimization/CompilerTraits.h"
+#include "Optimization/XtensaMemAsm.h"
 
 namespace uniuno {
 namespace asynctcp_asm {
@@ -40,56 +41,46 @@ FORCE_INLINE uint32_t fast_millis() {
  * @brief Fast 4-byte aligned string length scanner for AsyncClient::write(const char*).
  * @param str Null-terminated C-string.
  * @return size_t Number of characters before null terminator.
- * @note Uses word-wise zero-byte detection to scan 4 bytes per iteration.
  */
 FORCE_INLINE size_t asm_strlen(const char* str) {
-  if (UNLIKELY(str == nullptr)) {
-    return 0;
-  }
-  const char* p = str;
-  while ((reinterpret_cast<uintptr_t>(p) & 3U) != 0U) {
-    if (*p == '\0') {
-      return static_cast<size_t>(p - str);
-    }
-    ++p;
-  }
-  const uint32_t* wp = reinterpret_cast<const uint32_t*>(p);
-  for (;;) {
-    const uint32_t v = *wp;
-    if (UNLIKELY(((v - 0x01010101U) & ~v & 0x80808080U) != 0U)) {
-      const char* bp = reinterpret_cast<const char*>(wp);
-      if (bp[0] == '\0') return static_cast<size_t>(bp - str);
-      if (bp[1] == '\0') return static_cast<size_t>(bp + 1 - str);
-      if (bp[2] == '\0') return static_cast<size_t>(bp + 2 - str);
-      return static_cast<size_t>(bp + 3 - str);
-    }
-    ++wp;
-  }
+  return uniuno::xtensa_asm::asm_strlen(str);
 }
 
 /**
- * @brief Branchless minimum calculation using Xtensa LX6 movltz conditional move instruction.
+ * @brief Single-cycle branchless unsigned minimum using Xtensa hardware `minu`.
  *
- * @param a First value (e.g. available TCP window space).
- * @param b Second value (e.g. payload length).
- * @return size_t Minimum of a and b.
- *
- * @details On Xtensa LX6, a conditional branch misprediction costs 2-3 CPU cycles.
- *          This function subtracts b from a and conditionally moves b to res if diff < 0
- *          using the hardware movltz instruction with zero branches and zero pipeline stalls.
+ * @param a First unsigned value (e.g. available TCP window space).
+ * @param b Second unsigned value (e.g. payload length).
+ * @return size_t Minimum of a and b across the full 32-bit unsigned domain.
  */
 FORCE_INLINE size_t asm_min(size_t a, size_t b) {
-#if defined(__XTENSA__) || defined(ESP32)
-  size_t res = a;
-  int32_t diff;
-  asm volatile("sub    %[diff], %[b], %[a]    \n"
-               "movltz %[res],  %[b], %[diff] \n"
-               : [res] "+r"(res), [diff] "=&r"(diff)
-               : [a] "r"(a), [b] "r"(b));
+#if defined(__XTENSA__) && (!defined(XCHAL_HAVE_MINMAX) || XCHAL_HAVE_MINMAX)
+  size_t res;
+  asm("minu %[res], %[a], %[b]" : [res] "=r"(res) : [a] "r"(a), [b] "r"(b));
   return res;
 #else
   return (a < b) ? a : b;
 #endif
+}
+
+/**
+ * @brief Single-cycle branchless unsigned 32-bit minimum using Xtensa hardware `minu`.
+ */
+FORCE_INLINE uint32_t asm_min_u32(uint32_t a, uint32_t b) {
+#if defined(__XTENSA__) && (!defined(XCHAL_HAVE_MINMAX) || XCHAL_HAVE_MINMAX)
+  uint32_t res;
+  asm("minu %[res], %[a], %[b]" : [res] "=r"(res) : [a] "r"(a), [b] "r"(b));
+  return res;
+#else
+  return (a < b) ? a : b;
+#endif
+}
+
+/**
+ * @brief Clamps a 32-bit byte count to LwIP's 16-bit tcp_recved chunk limit (0xFFFF) in 1 cycle.
+ */
+FORCE_INLINE uint16_t asm_clamp_u16(uint32_t v) {
+  return static_cast<uint16_t>(asm_min_u32(v, 0xFFFFU));
 }
 
 /**
@@ -99,14 +90,9 @@ FORCE_INLINE size_t asm_min(size_t a, size_t b) {
  * @param base Base address of memory block.
  * @param total_bytes Total size of block in bytes.
  * @return true if ptr lies inside [base, base + total_bytes), false otherwise.
- *
- * @details Replaces two conditional branches (ptr >= base && ptr < end) with a
- *          single unsigned subtraction and comparison (offset < total_bytes).
- *          If ptr < base, the unsigned offset wraps to a huge number (> 0x80000000)
- *          failing the check automatically in 1 CPU cycle.
  */
 FORCE_INLINE bool asm_in_range(const void* ptr, const void* base, size_t total_bytes) {
-  uint32_t offset = reinterpret_cast<uintptr_t>(ptr) - reinterpret_cast<uintptr_t>(base);
+  const uintptr_t offset = reinterpret_cast<uintptr_t>(ptr) - reinterpret_cast<uintptr_t>(base);
   return LIKELY(offset < total_bytes);
 }
 
