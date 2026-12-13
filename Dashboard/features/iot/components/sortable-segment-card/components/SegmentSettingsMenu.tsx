@@ -176,7 +176,10 @@ export default function SegmentSettingsMenu({
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <span className="block font-sans font-bold text-text-primary text-xs truncate">
+                  <span
+                    className="block font-sans font-bold text-text-primary text-xs truncate"
+                    title={segment.title}
+                  >
                     {segment.title}
                   </span>
                   <span className="block text-[10px] tabular-nums text-text-muted">

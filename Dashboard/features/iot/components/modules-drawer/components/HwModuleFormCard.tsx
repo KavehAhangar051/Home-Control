@@ -187,7 +187,7 @@ export default function HwModuleFormCard({
                 value={title}
                 onChange={(e) => onTitleChange(e.target.value)}
                 placeholder="مثال: شیفت‌رجیستر روشنایی طبقه اول"
-                className="h-11 text-sm"
+                className="h-11 text-base sm:text-sm"
               />
             </div>
 
@@ -203,7 +203,7 @@ export default function HwModuleFormCard({
                 value={groupName}
                 onChange={(e) => onGroupNameChange(e.target.value)}
                 placeholder="در صورت خالی بودن برابر نام ماژول است"
-                className="h-11 text-sm"
+                className="h-11 text-base sm:text-sm"
               />
             </div>
           </div>
@@ -224,7 +224,7 @@ export default function HwModuleFormCard({
                     pinField.onChange(toAsciiDigits(e.target.value).replace(/[^0-9]/g, ""))
                   }
                   placeholder={pinField.placeholder}
-                  className="h-11 font-mono text-sm tabular-nums"
+                  className="h-11 font-mono text-base tabular-nums sm:text-sm"
                 />
               </div>
             ))}

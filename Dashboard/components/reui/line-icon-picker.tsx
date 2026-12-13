@@ -67,13 +67,13 @@ const PANEL_CLASS =
 /* A sticky heading at a fixed height, so the grid never measures: the shadcn
    Command group heading, aligned with the glyphs below it. */
 const SECTION_HEADER_CLASS =
-  "sticky top-0 z-1 flex h-(--icon-picker-header) items-center bg-(--icon-picker-surface) px-(--icon-picker-padding) pt-1 text-xs font-medium text-text-secondary select-none";
+  "sticky top-0 z-1 flex h-(--icon-picker-header) items-center bg-(--icon-picker-surface) px-(--icon-picker-padding) pt-1 text-xs font-medium text-text-secondary";
 
 /* A cell is a ghost icon button: a highlight paints its background only, the
    glyph never changes size. Selected paint matches the emoji picker's
    `bg-primary/10` + inset ring. */
 const CELL_CLASS =
-  "relative mx-auto flex size-(--icon-picker-cell) cursor-pointer items-center justify-center rounded-lg transition-[background-color,color,transform] duration-100 select-none hover:bg-card-hover-bg hover:text-text-primary data-selected:bg-accent3/10 data-selected:text-accent3 data-selected:inset-ring-1 data-selected:inset-ring-accent3/30 active:scale-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 motion-reduce:transition-none";
+  "relative mx-auto flex size-(--icon-picker-cell) cursor-pointer items-center justify-center rounded-lg transition-[background-color,color,transform] duration-100 hover:bg-card-hover-bg hover:text-text-primary data-selected:bg-accent3/10 data-selected:text-accent3 data-selected:inset-ring-1 data-selected:inset-ring-accent3/30 active:scale-92 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 motion-reduce:transition-none";
 
 /* No scrollbar; a fade at each end that has rows scrolled out of view says
    there is more, exactly as the emoji grid does. */
@@ -493,7 +493,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
         </fieldset>
       </div>
 
-      <div className="flex h-10 shrink-0 items-center gap-2 border-t px-(--icon-picker-padding) select-none">
+      <div className="flex h-10 shrink-0 items-center gap-2 border-t px-(--icon-picker-padding)">
         {previewEntry ? (
           <div aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-2">
             <span className="flex size-[22px] shrink-0 items-center justify-center">

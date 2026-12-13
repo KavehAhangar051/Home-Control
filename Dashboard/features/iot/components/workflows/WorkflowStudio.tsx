@@ -203,7 +203,7 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
               touchAction: "none",
               overscrollBehavior: "none",
             }}
-            className={`relative min-h-0 w-full flex-1 overflow-clip select-none ${
+            className={`relative min-h-0 w-full flex-1 overflow-clip ${
               studio.isPanning ? "cursor-grabbing" : "cursor-default"
             }`}
           >

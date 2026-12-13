@@ -89,7 +89,9 @@ const LiveLampPill = memo(function LiveLampPill({
         }}
         aria-hidden="true"
       />
-      <span className="max-w-36 truncate font-medium">{seg.title}</span>
+      <span className="max-w-36 truncate font-medium" title={seg.title}>
+        {seg.title}
+      </span>
       {isAnalog && (
         <span
           dir="ltr"
@@ -280,7 +282,10 @@ export default function FlasherStudioPanel({
               >
                 <span className="flex min-w-0 items-center gap-2.5">
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-text-primary">
+                    <span
+                      className="block truncate text-xs font-semibold text-text-primary"
+                      title={seg.title}
+                    >
                       {seg.title}
                     </span>
                     <span

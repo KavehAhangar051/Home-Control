@@ -51,7 +51,7 @@ export function GrainToggleEffect({
     <span
       ref={host}
       aria-hidden="true"
-      className={cn("shrink-0 pointer-events-none select-none", className)}
+      className={cn("shrink-0 pointer-events-none", className)}
       style={{ width: preset.width, height: preset.height, ...style }}
     />
   );

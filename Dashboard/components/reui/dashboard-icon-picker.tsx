@@ -535,7 +535,7 @@ export function DashboardIconPicker({
                             }
                           }}
                           placeholder="یا متن کوتاه دلخواه (مثلاً 💡 یا ON)…"
-                          className="h-11 flex-1 text-start font-sans text-sm"
+                          className="h-11 flex-1 text-start font-sans text-base sm:text-sm"
                         />
                         {customDraft.trim().length > 0 && (
                           <button

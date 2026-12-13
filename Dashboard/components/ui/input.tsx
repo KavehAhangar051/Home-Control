@@ -33,7 +33,7 @@ export function Input({
         aria-invalid={Boolean(error) || undefined}
         aria-describedby={error ? errorId : props["aria-describedby"]}
         className={cn(
-          "flex h-10 w-full rounded-xl border border-border-color bg-bg-main px-3 py-2 text-sm text-text-primary transition-[border-color,background-color] duration-150 placeholder:text-text-muted hover:border-accent3-medium/80 focus-visible:outline-none focus-visible:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/25",
+          "flex h-10 w-full rounded-xl border border-border-color bg-bg-main px-3 py-2 text-base leading-6 text-text-primary transition-[border-color,background-color] sm:text-sm duration-150 placeholder:text-text-muted hover:border-accent3-medium/80 focus-visible:outline-none focus-visible:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/25",
           type === "number" && "tabular-nums",
           type !== "range" &&
             "user-invalid:border-destructive user-invalid:focus-visible:border-destructive user-invalid:focus-visible:ring-destructive/25",
@@ -45,7 +45,11 @@ export function Input({
         {...props}
       />
       {error && (
-        <p id={errorId} className="mt-1.5 text-xs text-destructive" role="alert">
+        <p
+          id={errorId}
+          className="mt-1.5 text-xs leading-relaxed text-destructive text-pretty"
+          role="alert"
+        >
           {error}
         </p>
       )}

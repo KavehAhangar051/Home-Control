@@ -93,7 +93,7 @@ export default function AppIconPickerSection() {
       </PlatformHeading>
 
       {!platformReady ? (
-        <p className="text-xs text-text-muted">در حال آماده‌سازی...</p>
+        <p className="text-xs text-text-muted">در حال آماده‌سازی…</p>
       ) : !isAndroid ? (
         <div className="flex items-center gap-2 text-xs leading-5 text-text-muted">
           <PlatformIcon icon={Layers} />

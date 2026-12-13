@@ -107,7 +107,8 @@ export function SegmentNodeBody({
               {linkedSegment.title}
             </div>
             <div className="truncate font-mono text-[10px] tabular-nums text-text-muted">
-              {resolveSegmentGroup(linkedSegment.group)} · GPIO {linkedSegment.pin}
+              {resolveSegmentGroup(linkedSegment.group)} · GPIO{" "}
+              <bdi dir="ltr">{linkedSegment.pin}</bdi>
             </div>
           </div>
         </div>
@@ -302,7 +303,7 @@ export function GroupNodeBody({
             }}
             className="border-dashed border-accent3/50 text-[10px] font-semibold text-accent3"
           >
-            <option value="">+ افزودن قطعه به این زیرمدار...</option>
+            <option value="">+ افزودن قطعه به این زیرمدار…</option>
             {availableSegments.map((seg) => (
               <option key={seg.id} value={seg.id}>
                 {seg.title} (GPIO {seg.pin})

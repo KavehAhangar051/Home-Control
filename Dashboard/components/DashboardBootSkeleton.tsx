@@ -79,7 +79,7 @@ export default function DashboardBootSkeleton() {
               className="size-3.5 shrink-0 animate-spin text-accent3"
               aria-hidden="true"
             />
-            <span>در حال بارگذاری...</span>
+            <span>در حال بارگذاری…</span>
           </div>
         </header>
 
