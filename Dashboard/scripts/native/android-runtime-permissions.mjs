@@ -8,6 +8,9 @@ export async function prepareNativePermissionsPlugin(sourceDirectory, packageNam
   const pluginSource = String.raw`package ${packageName};
 
 import android.Manifest;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioRecord;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.ComponentCallbacks2;
@@ -107,6 +110,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     private String lastNetworkSignature = "";
     private SpeechRecognizer speechRecognizer;
     private PluginCall pendingSpeechStopCall;
+    private volatile SherpaPushToTalk manualSherpa;
     private String lastPartialSpeechTranscript = "";
     private String lastFinalSpeechTranscript = "";
     private volatile int speechSessionGeneration = 0;
@@ -147,7 +151,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             return;
         }
         File activeModelDirectory = getActiveSpeechModelDirectory();
-        if (activeModelDirectory == null || isDeviceUnderMemoryPressure()) {
+        if (activeModelDirectory == null || selectedSherpaDirectory() != null || isDeviceUnderMemoryPressure()) {
             return;
         }
         final String warmupGrammarJson = getPersistedWarmupGrammarJson();
@@ -178,7 +182,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                 return;
             }
             File activeModelDirectory = getActiveSpeechModelDirectory();
-            if (activeModelDirectory == null || (!useGrammarBias && voskModel == null)) {
+            if (activeModelDirectory == null || selectedSherpaDirectory() != null || (!useGrammarBias && voskModel == null)) {
                 return;
             }
             if (voskModel == null && isDeviceUnderMemoryPressure()) {
@@ -217,6 +221,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
 
     @Override
     protected void handleOnStop() {
+        if (manualSherpa != null) cancelActiveSpeechRecognition();
         mainHandler.removeCallbacks(delayedWarmupRunnable);
         mainHandler.removeCallbacks(backgroundReleaseRunnable);
         if (voskModel != null) {
@@ -820,8 +825,16 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         activity.runOnUiThread(action);
     }
 
+    private File selectedSherpaDirectory() {
+        return new SherpaModelStore(getContext().getFilesDir(), speechModelPreferences()).selectedDirectory();
+    }
+
+    private boolean hasActiveModel() {
+        return selectedSherpaDirectory() != null || getActiveSpeechModelDirectory() != null;
+    }
+
     private boolean hasSpeechRecognitionService() {
-        return getActiveSpeechModelDirectory() != null || SpeechRecognizer.isRecognitionAvailable(getContext()) ||
+        return hasActiveModel() || SpeechRecognizer.isRecognitionAvailable(getContext()) ||
             (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext()));
     }
 
@@ -916,6 +929,14 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         lastFinalSpeechAlternatives = new ArrayList<>();
         lastEmittedPartialTranscript = "";
         final int sessionId = ++speechSessionGeneration;
+        File sherpaDir = selectedSherpaDirectory();
+        if (sherpaDir != null) {
+            mainHandler.removeCallbacks(delayedWarmupRunnable);
+            SherpaPushToTalk session = new SherpaPushToTalk(call, sessionId, clientSessionId, sherpaDir);
+            manualSherpa = session;
+            submitVoskTask(session);
+            return;
+        }
         if (activeModelDirectory != null) {
             startVoskSpeechRecognition(call, clientSessionId, sessionId, activeModelDirectory);
             return;
@@ -1054,6 +1075,13 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     @PluginMethod
     public void stopSpeechRecognition(PluginCall call) {
         runOnMainThread(call, () -> {
+        SherpaPushToTalk manual = manualSherpa;
+        if (manual != null) {
+            if (pendingSpeechStopCall != null) { call.reject("درخواست توقف قبلاً ثبت شده است."); return; }
+            pendingSpeechStopCall = call;
+            manual.stop.set(true);
+            return;
+        }
         if (voskSpeechService != null) {
             if (pendingSpeechStopCall != null) { call.reject("A speech recognition stop request is already pending."); return; }
             pendingSpeechStopCall = call;
@@ -1151,6 +1179,9 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     }
 
     private void cancelActiveSpeechRecognition() {
+        SherpaPushToTalk manual = manualSherpa;
+        manualSherpa = null;
+        if (manual != null) manual.stop.set(true);
         speechSessionGeneration++;
         speechClientSessionId = 0;
         rejectPendingSpeechStopCall("Speech recognition was cancelled.");
@@ -1378,7 +1409,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         boolean force = Boolean.TRUE.equals(call.getBoolean("force", false));
         File activeModelDirectory = getActiveSpeechModelDirectory();
         String activeId = getActiveSpeechModelId();
-        if (activeModelDirectory == null || activeId.isEmpty()) {
+        if (activeModelDirectory == null || activeId.isEmpty() || selectedSherpaDirectory() != null) {
             JSObject result = new JSObject();
             result.put("status", "unloaded");
             result.put("activeModelId", "");
@@ -1514,7 +1545,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                 SherpaModelStore store = new SherpaModelStore(getContext().getFilesDir(), speechModelPreferences());
                 if (action != null) {
                     action.run(store);
-                    AlwaysOnVoiceService.requestConfigReload();
+                    reloadVoiceConfigIfRunning();
                 }
                 JSArray models = new JSArray();
                 for (SherpaModelStore.Model model : store.models()) {
@@ -1529,6 +1560,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                 JSObject state = new JSObject();
                 state.put("models", models);
                 state.put("activeEngine", store.activeEngine());
+                state.put("supportsRecognition", true);
                 call.resolve(state);
             } catch (IllegalArgumentException invalid) {
                 call.reject(invalid.getMessage());
@@ -1712,6 +1744,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         }
         if (activate) {
             speechModelPreferences().edit().putString(ACTIVE_SPEECH_MODEL_ID, destination.getName()).apply();
+            AlwaysOnVoiceService.requestConfigReload();
             invalidateActiveSpeechModelCache();
             cancelSpeechRecognitionOnMainThread();
             submitVoskTask(this::releaseLoadedVoskModel);
@@ -1862,7 +1895,8 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             speechModelPreferences().edit().putString(ACTIVE_SPEECH_MODEL_ID, modelId).apply();
         } else speechModelPreferences().edit().remove(ACTIVE_SPEECH_MODEL_ID).apply();
         invalidateActiveSpeechModelCache();
-        stopAlwaysOnServiceQuietly();
+        if (selectedSherpaDirectory() != null) AlwaysOnVoiceService.requestConfigReload();
+        else stopAlwaysOnServiceQuietly();
         cancelSpeechRecognitionOnMainThread();
         submitVoskTask(this::releaseLoadedVoskModel);
         if (!modelId.isEmpty()) {
@@ -1876,7 +1910,8 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         boolean wasActive = modelId.equals(getActiveSpeechModelId());
         if (wasActive) {
             speechModelPreferences().edit().remove(ACTIVE_SPEECH_MODEL_ID).apply();
-            stopAlwaysOnServiceQuietly();
+            if (selectedSherpaDirectory() != null) AlwaysOnVoiceService.requestConfigReload();
+            else stopAlwaysOnServiceQuietly();
         }
         invalidateActiveSpeechModelCache();
         cancelSpeechRecognitionOnMainThread();
@@ -2013,6 +2048,133 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             throw new IOException("Could not initialize Vosk speech model.", error);
         }
     }
+    /** Serialized with Vosk work so a failed offline decode can retry the same PCM, not reopen the mic. */
+    private final class SherpaPushToTalk implements Runnable {
+        final AtomicBoolean stop = new AtomicBoolean(false);
+        final PluginCall startCall;
+        final int generation, client;
+        final File directory;
+        final String grammar;
+        boolean started;
+
+        SherpaPushToTalk(PluginCall call, int generation, int client, File directory) {
+            this.startCall = call;
+            this.generation = generation;
+            this.client = client;
+            this.directory = directory;
+            grammar = Boolean.TRUE.equals(call.getBoolean("useGrammarBias", true))
+                ? buildVoskGrammarJson(call.getArray("grammarPhrases")) : "";
+        }
+
+        private boolean current() {
+            return manualSherpa == this && generation == speechSessionGeneration && client == speechClientSessionId;
+        }
+
+        private void capture(VoiceAudioDsp.ManualPcm pcm) throws Exception {
+            long deadline = SystemClock.elapsedRealtime() + 2000L;
+            while (current() && AlwaysOnVoiceService.microphoneBusy() && SystemClock.elapsedRealtime() < deadline) {
+                Thread.sleep(10L);
+            }
+            if (!current() || AlwaysOnVoiceService.microphoneBusy()) throw new IOException("Microphone busy");
+            AudioManager manager = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            int min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+            AudioRecord record = AlwaysOnVoiceService.createAudioRecord(Math.max(min * 4, 8192), manager, stop);
+            if (record == null) throw new IOException("Microphone unavailable");
+            try {
+                if (!current()) return;
+                JSObject result = new JSObject();
+                result.put("started", true);
+                result.put("sessionId", client);
+                started = true;
+                startCall.resolve(result);
+                short[] frame = new short[512];
+                int filled = 0;
+                long timeout = SystemClock.elapsedRealtime() + 13000L;
+                while (current() && !stop.get() && SystemClock.elapsedRealtime() < timeout) {
+                    int count = record.read(frame, filled, frame.length - filled, AudioRecord.READ_NON_BLOCKING);
+                    if (count < 0) throw new IOException("Audio read failed");
+                    if (count == 0) { Thread.sleep(8L); continue; }
+                    filled += count;
+                    if (filled == frame.length) {
+                        filled = 0;
+                        if (pcm.append(frame, frame.length)) break;
+                    }
+                }
+                if (filled > 0 && current()) pcm.append(frame, filled);
+            } finally {
+                AlwaysOnVoiceService.closeRecorder(record);
+            }
+        }
+
+        private String transcribe(short[] samples, int length) throws IOException {
+            SherpaAsrEngine engine = SherpaSessions.acquire(directory);
+            if (engine != null) {
+                try {
+                    String text = engine.transcribePcm16(samples, 0, length);
+                    if (engine.isAvailable()) return text;
+                } finally {
+                    SherpaSessions.release(engine);
+                }
+            }
+            File fallback = getActiveSpeechModelDirectory();
+            if (!current() || fallback == null) throw new IOException("Local speech engine unavailable");
+            ensureVoskModelAndRecognizerLoaded(fallback, true, grammar);
+            Recognizer full = voskRecognizer;
+            try {
+                boolean endpoint = full.acceptWaveForm(samples, length);
+                return parseVoskTranscript(endpoint ? full.getResult() : full.getFinalResult(), "text");
+            } finally {
+                full.reset();
+            }
+        }
+
+        @Override public void run() {
+            VoiceAudioDsp.ManualPcm pcm = new VoiceAudioDsp.ManualPcm();
+            try {
+                capture(pcm);
+                if (!current()) {
+                    if (!started) startCall.reject("Speech recognition start was cancelled.");
+                    return;
+                }
+                String text = pcm.getLength() == 0 ? "" : transcribe(pcm.getSamples(), pcm.getLength());
+                mainHandler.post(() -> complete(text));
+            } catch (Exception | LinkageError error) {
+                mainHandler.post(() -> complete(null));
+            } finally {
+                java.util.Arrays.fill(pcm.getSamples(), (short) 0);
+            }
+        }
+
+        private void complete(String text) {
+            if (!started) startCall.reject("راه‌اندازی میکروفون برای تشخیص گفتار ناموفق بود.");
+            if (!current()) return;
+            manualSherpa = null;
+            speechSessionGeneration++;
+            speechClientSessionId = 0;
+            JSObject event = new JSObject();
+            event.put("sessionId", client);
+            if (text == null) {
+                String message = "تشخیص گفتار ناموفق بود؛ مدل و دسترسی میکروفون را بررسی کنید.";
+                event.put("code", -1);
+                event.put("error", message);
+                if (started) notifyListeners("speechRecognitionError", event);
+                rejectPendingSpeechStopCall(message);
+                return;
+            }
+            lastFinalSpeechTranscript = text;
+            if (!text.isEmpty()) {
+                lastFinalSpeechAlternatives = java.util.Collections.singletonList(text);
+                JSArray alternatives = new JSArray();
+                alternatives.put(text);
+                event.put("transcript", text);
+                event.put("alternatives", alternatives);
+                notifyListeners("speechRecognitionResult", event);
+            }
+            resolvePendingSpeechStopCall(text);
+            AlwaysOnVoiceService.setPausedForPushToTalk(false);
+        }
+    }
+
     private void startVoskSpeechRecognition(PluginCall call, int clientSessionId, int sessionId, File modelDirectory) {
         mainHandler.removeCallbacks(backgroundReleaseRunnable);
         mainHandler.removeCallbacks(delayedWarmupRunnable);
@@ -2353,16 +2515,21 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         editor.apply();
     }
 
+    private void reloadVoiceConfigIfRunning() {
+        if (!AlwaysOnVoiceService.isRunning()) return;
+        Intent update = new Intent(getContext(), AlwaysOnVoiceService.class);
+        update.setAction(AlwaysOnVoiceService.ACTION_RELOAD_CONFIG);
+        try {
+            getContext().startService(update);
+        } catch (RuntimeException restricted) {
+            AlwaysOnVoiceService.requestConfigReload();
+        }
+    }
+
     @PluginMethod
     public void updateAlwaysOnVoiceConfig(PluginCall call) {
         persistAlwaysOnConfig(call);
-        if (AlwaysOnVoiceService.isRunning()) {
-            Intent updateIntent = new Intent(getContext(), AlwaysOnVoiceService.class);
-            updateIntent.setAction(AlwaysOnVoiceService.ACTION_RELOAD_CONFIG);
-            try {
-                getContext().startService(updateIntent);
-            } catch (RuntimeException ignored) {}
-        }
+        reloadVoiceConfigIfRunning();
         JSObject result = new JSObject();
         result.put("updated", true);
         call.resolve(result);
@@ -2375,7 +2542,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         result.put("userStopped", speechModelPreferences().getBoolean(AlwaysOnVoiceService.PREF_USER_STOP, false));
         result.put("running", AlwaysOnVoiceService.isRunning());
         result.put("status", AlwaysOnVoiceService.getStatus());
-        result.put("hasActiveModel", getActiveSpeechModelDirectory() != null);
+        result.put("hasActiveModel", hasActiveModel());
         result.put("batteryOptimizationIgnored", isBatteryOptimizationExemptInternal());
         result.put("manufacturer", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.trim());
         result.put("oemOptimizationRecommended", isAggressiveOemManufacturer());
@@ -2385,8 +2552,8 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     @PluginMethod
     public void startAlwaysOnVoice(PluginCall call) {
         runOnMainThread(call, () -> {
-            if (getActiveSpeechModelDirectory() == null) {
-                call.reject("برای فعال‌سازی گوش دادن همیشگی، ابتدا یک مدل محلی Vosk نصب و فعال کنید.");
+            if (!hasActiveModel()) {
+                call.reject("برای فعال‌سازی گوش دادن همیشگی، ابتدا یک مدل محلی نصب و فعال کنید.");
                 return;
             }
             boolean automatic = Boolean.TRUE.equals(call.getBoolean("automatic", false));
@@ -2418,8 +2585,8 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     private void startAlwaysOnVoiceServiceInternal(PluginCall call) {
         Context context = getContext();
         File modelDir = getActiveSpeechModelDirectory();
-        if (context == null || modelDir == null) {
-            call.reject("مدل فعال Vosk پیدا نشد.");
+        if (context == null || (modelDir == null && selectedSherpaDirectory() == null)) {
+            call.reject("مدل فعال تشخیص گفتار پیدا نشد.");
             return;
         }
         try {
@@ -2431,7 +2598,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             speechModelPreferences().edit().putBoolean(AlwaysOnVoiceService.PREF_USER_STOP,false).apply();
             Intent serviceIntent = new Intent(context, AlwaysOnVoiceService.class);
             serviceIntent.setAction(AlwaysOnVoiceService.ACTION_START);
-            serviceIntent.putExtra(AlwaysOnVoiceService.EXTRA_MODEL_PATH, modelDir.getCanonicalPath());
+            serviceIntent.putExtra(AlwaysOnVoiceService.EXTRA_MODEL_PATH, modelDir == null ? "" : modelDir.getCanonicalPath());
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(serviceIntent);
             } else {

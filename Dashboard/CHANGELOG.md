@@ -1,3 +1,7 @@
+## Dashboard 1.51.0 / Native 1.15.0 (79249) — Sherpa background and manual recognition
+
+- Use the selected Sherpa model for always-on and push-to-talk speech, including installations without Vosk. Share the offline recognizer, keep optional Vosk wake gating, and retry failed inference with the active Vosk model when available.
+
 ## Dashboard 1.50.0 / Native 1.14.0 (79248) — Offline Persian model management
 
 - Import NeMo CTC or RNNT Sherpa-ONNX models from ZIP or folder, manage the selected model and save the preferred speech engine. The always-on microphone loop still uses Vosk in this release.

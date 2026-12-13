@@ -20,6 +20,7 @@ import {
   getAndroidSherpaModelsState,
   getAndroidSileroVadState,
   getAndroidSpeechModels,
+  hasAndroidLocalSpeechModel,
   isAndroidNativeRuntime,
   pickAndroidSherpaModel,
   pickAndroidSherpaModelFolder,
@@ -403,7 +404,7 @@ export function SpeechModelManager() {
               برای انتخاب <bdi dir="ltr">Sherpa-ONNX</bdi> ابتدا یک مدل آن را فعال کنید.
             </p>
           )}
-          {sherpa.activeEngine === "sherpa" && (
+          {sherpa.activeEngine === "sherpa" && !sherpa.supportsRecognition && (
             <p role="status" className="text-xs leading-5 text-text-secondary">
               انتخاب شما ذخیره شد. شنود همیشگی در این نسخه همچنان از <bdi dir="ltr">Vosk</bdi>{" "}
               استفاده می‌کند.
@@ -651,7 +652,9 @@ export function SpeechModelManager() {
         )}
       </div>
 
-      <AlwaysOnVoiceCard hasActiveModel={Boolean(activeModel)} />
+      <AlwaysOnVoiceCard
+        hasActiveModel={hasAndroidLocalSpeechModel(Boolean(activeModel), sherpa)}
+      />
     </section>
   );
 }
