@@ -159,7 +159,7 @@ export default function DashboardBreadcrumb() {
     <header
       dir="rtl"
       style={{ contain: "style" }}
-      className="relative z-30 flex w-full shrink-0 flex-col border-b border-sidebar-border bg-sidebar-bg workspace-gutter [backface-visibility:hidden]"
+      className="relative z-30 flex w-full shrink-0 flex-col border-b border-sidebar-border bg-sidebar-bg pt-[env(safe-area-inset-top,0px)] workspace-gutter [backface-visibility:hidden]"
     >
       <div className="flex h-12 w-full items-center justify-between gap-2 sm:gap-3 md:h-14">
         <Breadcrumb dir="rtl" className="relative z-10 min-w-0 shrink">

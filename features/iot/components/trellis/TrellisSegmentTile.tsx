@@ -100,7 +100,7 @@ export default React.memo(function TrellisSegmentTile({
     return (
       <div className="relative h-full">
         {canEditHardware && (
-          <div className="absolute top-2 left-2 z-20 flex items-center gap-1">
+          <div className="absolute top-2 end-2 z-20 flex items-center gap-1">
             <DeleteButton
               size="xs"
               resetAfter={0}
@@ -156,7 +156,7 @@ export default React.memo(function TrellisSegmentTile({
         style={{ ...CARD_SPACING_STYLE, ...personalizationStyle }}
       >
         <div
-          className="absolute top-2 left-2 z-20 flex items-center gap-1"
+          className="absolute top-2 end-2 z-20 flex items-center gap-1"
           onPointerDown={(e) => {
             if (e.button !== 2) e.stopPropagation();
           }}

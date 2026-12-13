@@ -117,7 +117,7 @@ function CardFooter({
       }`}
     >
       {/* RTL Right: Minimal Live Status + Signature GPIO Keycap Metadata */}
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 text-right">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 text-start">
         <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
           <span
             className={`size-2 rounded-full shrink-0 transition-[background-color,transform,opacity] duration-200 ${dotClass}`}

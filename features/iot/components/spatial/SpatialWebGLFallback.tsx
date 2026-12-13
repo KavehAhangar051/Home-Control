@@ -49,7 +49,7 @@ export default React.memo(function SpatialWebGLFallback({
       role="alert"
       className="flex size-full min-h-[320px] flex-1 items-center justify-center bg-bg-main p-4 sm:p-6"
     >
-      <div className="w-full max-w-md rounded-2xl border border-border-color bg-card-bg-solid p-6 text-right shadow-lg">
+      <div className="w-full max-w-md rounded-2xl border border-border-color bg-card-bg-solid p-6 text-start shadow-lg">
         <div className="mb-4 flex items-center gap-3">
           <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-warning/35 bg-warning-soft text-warning">
             <AlertTriangle className="size-5" aria-hidden="true" />

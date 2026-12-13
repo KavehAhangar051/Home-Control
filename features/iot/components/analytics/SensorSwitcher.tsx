@@ -19,9 +19,14 @@ export interface SensorSwitcherProps {
  */
 export function SensorSwitcher({ sensors, selectedId, onSelect, readings }: SensorSwitcherProps) {
   return (
-    <fieldset className="min-w-0">
+    <fieldset className="relative min-w-0">
       <legend className="sr-only">انتخاب سنسور برای تحلیل</legend>
-      <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div
+        className={cn(
+          "flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain pb-1 scroll-px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          sensors.length > 1 && "pe-6",
+        )}
+      >
         {sensors.map((sensor) => {
           const active = sensor.id === selectedId;
           const Icon = getSegmentIcon(sensor.icon);
@@ -34,7 +39,7 @@ export function SensorSwitcher({ sensors, selectedId, onSelect, readings }: Sens
               aria-pressed={active}
               onClick={() => onSelect(sensor.id)}
               className={cn(
-                "flex min-h-11 shrink-0 snap-start cursor-pointer items-center gap-2 rounded-xl border px-2.5 text-right active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                "flex min-h-11 shrink-0 snap-start cursor-pointer items-center gap-2 rounded-xl border px-2.5 text-start active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                 "transition-[background-color,border-color,color,transform] duration-150 motion-reduce:transition-none",
                 active
                   ? "border-accent3/60 bg-accent3/10 text-text-primary"
@@ -68,6 +73,12 @@ export function SensorSwitcher({ sensors, selectedId, onSelect, readings }: Sens
           );
         })}
       </div>
+      {sensors.length > 1 && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 end-0 bottom-1 w-7 bg-gradient-to-l from-bg-main/90 to-transparent rtl:bg-gradient-to-r"
+        />
+      )}
     </fieldset>
   );
 }

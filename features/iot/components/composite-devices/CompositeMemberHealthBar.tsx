@@ -101,7 +101,7 @@ export default function CompositeMemberHealthBar({
       onPointerDown={STOP_POINTER_DOWN}
       role={health.unhealthyCount > 0 ? "status" : undefined}
       className={cn(
-        "mx-3 mb-2 rounded-xl border px-2.5 py-1.5 text-right text-[11px]",
+        "mx-3 mb-2 rounded-xl border px-2.5 py-1.5 text-start text-[11px]",
         surfaceClass,
       )}
     >
@@ -111,7 +111,7 @@ export default function CompositeMemberHealthBar({
           onClick={() => setExpanded((prev) => !prev)}
           aria-expanded={expanded}
           aria-label={`جزئیات سلامت اعضای تجهیز: ${health.headline}`}
-          className="flex min-h-7 min-w-0 flex-1 cursor-pointer items-center justify-between gap-1.5 rounded-lg text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          className="flex min-h-7 min-w-0 flex-1 cursor-pointer items-center justify-between gap-1.5 rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
         >
           <span
             className={cn(

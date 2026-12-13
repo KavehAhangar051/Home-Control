@@ -56,7 +56,7 @@ function TrellisPlaceholderView({
 }) {
   return (
     <div dir="rtl" className="relative size-full p-2">
-      <div className="absolute top-3.5 left-3.5 z-20">
+      <div className="absolute top-3.5 end-3.5 z-20">
         <DeleteButton
           size="xs"
           resetAfter={0}
@@ -138,7 +138,6 @@ export default function TrellisSegmentView({
     onSetPinState: handleSetPinStateOptimistic,
   });
 
-
   const { countdown } = useAutoOffTimer({
     isPinOn: effectivePinOn,
     autoOff: segment?.auto_off,
@@ -188,7 +187,7 @@ export default function TrellisSegmentView({
         style={{ ...CARD_SPACING_STYLE, ...personalizationStyle }}
       >
         <div
-          className="absolute top-2.5 left-2.5 z-20 flex items-center gap-1"
+          className="absolute top-2.5 end-2.5 z-20 flex items-center gap-1"
           onPointerDown={(e) => e.stopPropagation()}
         >
           <SegmentActions

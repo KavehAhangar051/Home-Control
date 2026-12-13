@@ -150,7 +150,7 @@ function CompositeDeviceCard({
               )}
             </span>
 
-            <div className="min-w-0 text-right">
+            <div className="min-w-0 text-start">
               <h3 className="heading-item truncate font-sans">{device.title}</h3>
               <span className="block truncate text-[11px] font-medium text-text-muted">
                 {meta.shortLabel}

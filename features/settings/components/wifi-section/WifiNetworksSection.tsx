@@ -173,7 +173,7 @@ export function WifiNetworksSection() {
       aria-labelledby="wifi-networks-heading"
       className="grid grid-cols-1 gap-6 lg:grid-cols-12"
     >
-      <div className="space-y-3 lg:col-span-5 text-right">
+      <div className="space-y-3 lg:col-span-5 text-start">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <h2 id="wifi-networks-heading" className="heading-panel">

@@ -350,7 +350,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
             autoCapitalize="off"
             spellCheck={false}
             enterKeyHint="search"
-            className="text-right font-sans"
+            className="text-start font-sans"
           />
           {query && (
             <InputGroupAddon align="inline-end">

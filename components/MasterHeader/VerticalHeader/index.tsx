@@ -12,7 +12,7 @@ export default function VerticalHeader(props: MasterHeaderProps) {
     <div
       id="vertical-master-header"
       style={{ contain: "style" }}
-      className="flex size-full flex-col text-right font-sans [backface-visibility:hidden] [&_span]:hidden md:[&_span]:inline [&_h1]:hidden md:[&_h1]:block [&_p]:hidden md:[&_p]:block"
+      className="flex size-full flex-col text-start font-sans [backface-visibility:hidden] [&_span]:hidden md:[&_span]:inline [&_h1]:hidden md:[&_h1]:block [&_p]:hidden md:[&_p]:block"
       dir="rtl"
     >
       <div

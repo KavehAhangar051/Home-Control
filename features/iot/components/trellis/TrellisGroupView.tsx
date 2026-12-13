@@ -132,7 +132,7 @@ export default function TrellisGroupView({
   return (
     <div
       dir="rtl"
-      className="@container/trellis-group flex size-full flex-col overflow-hidden text-right"
+      className="@container/trellis-group flex size-full flex-col overflow-hidden text-start"
     >
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-color bg-card-hover-bg/60 px-2.5 py-2 @sm/trellis-group:px-3.5">
         <div className="flex min-w-0 items-center gap-2">

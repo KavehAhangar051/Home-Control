@@ -344,7 +344,7 @@ export default function SegmentPersonalizationSection() {
           </div>
 
           {isAnalogOutput && (
-            <div className="space-y-3 border-t border-border-color pt-4">
+            <div className="space-y-3">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="size-4 text-accent3" aria-hidden="true" />
                 <h3 className="heading-group">نوع اسلایدر این قطعه</h3>
@@ -364,7 +364,7 @@ export default function SegmentPersonalizationSection() {
                         }))
                       }
                       aria-pressed={isSelected}
-                      className={`flex min-h-11 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-right transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${isSelected ? "border-accent3 bg-card-hover-bg" : "border-border-color bg-card-bg-solid hover:bg-card-hover-bg/60"}`}
+                      className={`flex min-h-11 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${isSelected ? "border-accent3 bg-card-hover-bg" : "border-border-color bg-card-bg-solid hover:bg-card-hover-bg/60"}`}
                     >
                       <span className="min-w-0">
                         <span className="block text-xs font-semibold text-text-primary">

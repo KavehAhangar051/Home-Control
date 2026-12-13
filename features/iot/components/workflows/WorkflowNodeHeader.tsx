@@ -76,7 +76,7 @@ export default function WorkflowNodeHeader({
           type="button"
           onClick={() => onSelect(node.id)}
           aria-label={`انتخاب ${node.label}`}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-right"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-start"
         >
           {!isLogicGate && (
             <span

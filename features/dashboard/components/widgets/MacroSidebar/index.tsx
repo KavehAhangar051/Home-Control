@@ -93,7 +93,7 @@ const MacroMenuRow = React.memo(function MacroMenuRow({
       transition={transition}
       onClick={handleClick}
       className={cn(
-        "group/macro flex w-full cursor-pointer touch-manipulation items-center justify-between gap-2.5 rounded-xl px-2 py-2 text-right transition-[background-color,color,transform] duration-150 focus-visible:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.98]",
+        "group/macro flex w-full cursor-pointer touch-manipulation items-center justify-between gap-2.5 rounded-xl px-2 py-2 text-start transition-[background-color,color,transform] duration-150 focus-visible:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.98]",
         isRecent ? "bg-accent3/12 text-text-primary" : "text-text-primary hover:bg-sidebar-hover",
       )}
     >
@@ -445,7 +445,7 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
             exit={menuExit}
             transition={reduceMotion ? ZERO_TRANSITION : MENU_TRANSITION}
             className={cn(
-              "absolute left-1/2 z-50 w-72 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid text-right shadow-xl ring-1 ring-foreground/5",
+              "absolute left-1/2 z-50 w-72 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid text-start shadow-xl ring-1 ring-foreground/5",
               dropup ? "bottom-full mb-2.5 origin-bottom" : "top-full mt-2.5 origin-top",
             )}
           >

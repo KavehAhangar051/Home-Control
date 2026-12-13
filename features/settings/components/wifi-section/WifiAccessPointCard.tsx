@@ -279,7 +279,7 @@ export function WifiAccessPointCard() {
 
   return (
     <section aria-labelledby="wifi-ap-heading" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div className="space-y-1.5 lg:col-span-5 text-right">
+      <div className="space-y-1.5 lg:col-span-5 text-start">
         <h2 id="wifi-ap-heading" className="heading-panel">
           اکسس‌پوینت راه‌اندازی
         </h2>
@@ -332,7 +332,7 @@ export function WifiAccessPointCard() {
               transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             >
               <div className="flex min-w-0 flex-col gap-2 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:gap-y-3">
-                <div className="min-w-0 flex-1 space-y-1 text-right">
+                <div className="min-w-0 flex-1 space-y-1 text-start">
                   <p className="break-words text-sm font-semibold text-text-primary">
                     {hasCustomAp ? wifiApConfig?.ssid : "پیش‌فرض خودکار دستگاه (بر اساس آدرس MAC)"}
                   </p>

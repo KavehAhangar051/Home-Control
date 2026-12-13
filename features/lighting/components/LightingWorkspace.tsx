@@ -90,6 +90,7 @@ export default function LightingWorkspace() {
           variant="pill"
           icons="selected"
           sound
+          className="min-w-0 max-w-full"
         >
           <TabsList aria-label="زیربخش‌های مدیریت تجهیزات روشنایی" className="shadow-xs">
             {LIGHTING_TABS.map((tab) => {
@@ -102,7 +103,7 @@ export default function LightingWorkspace() {
                   icon={
                     <TabIcon aria-hidden="true" strokeWidth={1.75} className="size-3.5 shrink-0" />
                   }
-                  className="min-h-9 px-3 py-1.5 text-xs font-semibold sm:px-3.5"
+                  className="min-h-11 px-3 py-1.5 text-xs font-semibold sm:min-h-9 sm:px-3.5"
                 >
                   {tab.compactTitle}
                 </TabsTrigger>
@@ -112,13 +113,13 @@ export default function LightingWorkspace() {
         </Tabs>
 
         <div className="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-border-color bg-card-bg px-2.5 py-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-border-color bg-card-bg px-2.5 py-1.5 tabular-nums">
             <Lightbulb className="size-3.5 text-accent3" aria-hidden="true" />
             <span>
               {activeCount} از {lightingSegments.length} روشن
             </span>
           </span>
-          <span className="rounded-lg border border-border-color bg-card-bg px-2.5 py-1.5">
+          <span className="rounded-lg border border-border-color bg-card-bg px-2.5 py-1.5 tabular-nums">
             {digitalCount} دیجیتال · {analogCount} دیمر PWM
           </span>
           {isRunning && (

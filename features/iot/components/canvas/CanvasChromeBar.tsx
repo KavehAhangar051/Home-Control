@@ -124,7 +124,7 @@ export default React.memo(function CanvasChromeBar({
           <div
             className={`flex shrink-0 items-center gap-0.5 ${
               workspaceScope === "home"
-                ? "border-r border-border-color/75 pr-0.5 min-[380px]:pr-1"
+                ? "border-s border-border-color/75 ps-0.5 min-[380px]:ps-1"
                 : ""
             }`}
           >
@@ -189,7 +189,7 @@ export default React.memo(function CanvasChromeBar({
           </div>
 
           {/* Snap, Lock, and Reset Layout */}
-          <div className="flex shrink-0 items-center gap-0.5 md:border-r md:border-border-color/75 md:pr-1">
+          <div className="flex shrink-0 items-center gap-0.5 md:border-s md:border-border-color/75 md:ps-1">
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -271,7 +271,7 @@ export default React.memo(function CanvasChromeBar({
           dir="ltr"
           data-canvas-chrome="true"
           onPointerDown={(e) => e.stopPropagation()}
-          className="pointer-events-auto fixed bottom-24 left-3 z-30 flex flex-col items-center gap-0.5 rounded-2xl border border-border-color/90 bg-card-bg-solid/95 p-1 shadow-md md:hidden"
+          className="pointer-events-auto fixed bottom-[var(--workspace-dock-clearance)] left-[max(0.75rem,env(safe-area-inset-left,0px))] z-30 flex flex-col items-center gap-0.5 rounded-2xl border border-border-color/90 bg-card-bg-solid/95 p-1 shadow-md md:hidden"
         >
           <button
             type="button"

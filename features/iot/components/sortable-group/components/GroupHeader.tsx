@@ -131,7 +131,7 @@ function GroupHeader({
             <GroupAvatar icon={icon} isDenseHeader={isDenseHeader} />
           </div>
 
-          <div className="min-w-0 flex-1 text-right leading-tight">
+          <div className="min-w-0 flex-1 text-start leading-tight">
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 @sm/group:gap-2 min-w-0">
               <h2 ref={titleTextRef} className="heading-panel min-w-0 truncate">
                 {id}

@@ -111,7 +111,7 @@ export default function AutomationsDrawer({
                 aria-labelledby="automations-drawer-title"
                 inert={gate.inert}
                 style={gate.style}
-                className="flex size-full flex-col overflow-hidden rounded-l-xl border-l border-border bg-background shadow-2xl"
+                className="flex size-full flex-col overflow-hidden rounded-e-xl border-e border-border bg-background shadow-2xl"
               >
                 {/* Header */}
                 <div className="flex shrink-0 items-center justify-between border-b border-border bg-card px-6 pb-4 pt-[max(1.5rem,env(safe-area-inset-top))]">

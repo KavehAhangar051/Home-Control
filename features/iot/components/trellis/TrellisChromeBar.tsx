@@ -197,7 +197,7 @@ export default function TrellisChromeBar({
                       }
                 }
                 transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
-                className={`absolute end-0 z-50 w-64 rounded-2xl border border-border-color bg-card-bg-solid p-2.5 text-right shadow-xl ${popoverAnchorClass}`}
+                className={`absolute end-0 z-50 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-border-color bg-card-bg-solid p-2.5 text-start shadow-xl ${popoverAnchorClass}`}
               >
                 <form onSubmit={handleSaveSubmit} className="flex items-center gap-1.5">
                   <input
@@ -242,7 +242,7 @@ export default function TrellisChromeBar({
                                 onApplySavedLayout(entry.id);
                                 setShowLayoutsMenu(false);
                               }}
-                              className="flex min-h-9 sm:min-h-7 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                              className="flex min-h-9 sm:min-h-7 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                             >
                               {isActive ? (
                                 <Check
@@ -287,109 +287,109 @@ export default function TrellisChromeBar({
             <Tooltip>
               <TooltipTrigger
                 render={
-                    <button
-                      type="button"
-                      onClick={() => ws.navigation.stepOut()}
-                      className="inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2.5 sm:px-2 text-xs sm:text-[11px] font-semibold text-text-primary transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-                    >
-                      <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
-                      <span>یک سطح عقب</span>
-                    </button>
-                  }
-                />
-                <TooltipContent>خروج یک مرحله از بزرگ‌نمایی (Esc)</TooltipContent>
-              </Tooltip>
+                  <button
+                    type="button"
+                    onClick={() => ws.navigation.stepOut()}
+                    className="inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2.5 sm:px-2 text-xs sm:text-[11px] font-semibold text-text-primary transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                  >
+                    <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>یک سطح عقب</span>
+                  </button>
+                }
+              />
+              <TooltipContent>خروج یک مرحله از بزرگ‌نمایی (Esc)</TooltipContent>
+            </Tooltip>
 
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <button
-                      type="button"
-                      onClick={() => ws.navigation.overview()}
-                      className="inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-accent3/30 bg-accent3-transparent px-2.5 sm:px-2 text-xs sm:text-[11px] font-semibold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-                    >
-                      <ZoomOut className="size-3.5 shrink-0" aria-hidden="true" />
-                      <span>نمای کلی</span>
-                    </button>
-                  }
-                />
-                <TooltipContent>بازگشت به نمای کلی همه پنل‌ها</TooltipContent>
-              </Tooltip>
-            </div>
-          )}
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    onClick={() => ws.navigation.overview()}
+                    className="inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-accent3/30 bg-accent3-transparent px-2.5 sm:px-2 text-xs sm:text-[11px] font-semibold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                  >
+                    <ZoomOut className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>نمای کلی</span>
+                  </button>
+                }
+              />
+              <TooltipContent>بازگشت به نمای کلی همه پنل‌ها</TooltipContent>
+            </Tooltip>
+          </div>
+        )}
 
-          {hiddenPanels.length > 0 && (
-            <div className="relative border-s border-border-color ps-1.5">
+        {hiddenPanels.length > 0 && (
+          <div className="relative border-s border-border-color ps-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setShowLayoutsMenu(false);
+                setShowHiddenMenu((prev) => !prev);
+              }}
+              className="inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2.5 sm:px-2 text-xs sm:text-[11px] font-semibold text-text-primary hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+            >
+              <Eye className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />
+              <span className="tabular-nums">پنهان ({hiddenPanels.length})</span>
+            </button>
+
+            <AnimatePresence>
+              {showHiddenMenu && (
+                <m.div
+                  key="trellis-hidden-menu"
+                  initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: popoverOffsetY }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={
+                    reduceMotion
+                      ? { opacity: 0, transition: { duration: 0 } }
+                      : {
+                          opacity: 0,
+                          scale: 0.96,
+                          y: popoverOffsetY,
+                          transition: TRANSITION_EXIT_QUICK,
+                        }
+                  }
+                  transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
+                  className={`absolute end-0 min-w-[180px] rounded-xl border border-border-color bg-card-bg-solid p-1.5 shadow-xl ${popoverAnchorClass}`}
+                >
+                  <span className="block px-2 py-1 text-xs font-semibold text-text-secondary">
+                    بازگردانی پنل‌های پنهان
+                  </span>
+                  {hiddenPanels.map((entry) => {
+                    const firstTitle = entry.views[0]?.title || entry.panelId;
+
+                    return (
+                      <button
+                        key={entry.panelId}
+                        type="button"
+                        onClick={() => {
+                          ws.restore(entry.panelId);
+                          setShowHiddenMenu(false);
+                        }}
+                        className="flex min-h-10 sm:min-h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-start text-xs font-medium text-text-primary hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                      >
+                        <span className="truncate">{firstTitle}</span>
+                        <span className="text-xs text-accent3">بازگردانی</span>
+                      </button>
+                    );
+                  })}
+                </m.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
+
+        <Tooltip>
+          <TooltipTrigger
+            render={
               <button
                 type="button"
-                onClick={() => {
-                  setShowLayoutsMenu(false);
-                  setShowHiddenMenu((prev) => !prev);
-                }}
-                className="inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2.5 sm:px-2 text-xs sm:text-[11px] font-semibold text-text-primary hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                onClick={onResetLayout}
+                aria-label="بازنشانی چیدمان پنجره‌ها"
+                className="inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-transparent px-2.5 sm:px-2 text-xs sm:text-[11px] font-medium text-text-secondary transition-colors hover:border-border-color hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
               >
-                <Eye className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />
-                <span className="tabular-nums">پنهان ({hiddenPanels.length})</span>
+                <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">پیش‌فرض</span>
               </button>
-
-              <AnimatePresence>
-                {showHiddenMenu && (
-                  <m.div
-                    key="trellis-hidden-menu"
-                    initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: popoverOffsetY }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={
-                      reduceMotion
-                        ? { opacity: 0, transition: { duration: 0 } }
-                        : {
-                            opacity: 0,
-                            scale: 0.96,
-                            y: popoverOffsetY,
-                            transition: TRANSITION_EXIT_QUICK,
-                          }
-                    }
-                    transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
-                    className={`absolute end-0 min-w-[180px] rounded-xl border border-border-color bg-card-bg-solid p-1.5 shadow-xl ${popoverAnchorClass}`}
-                  >
-                    <span className="block px-2 py-1 text-xs font-semibold text-text-secondary">
-                      بازگردانی پنل‌های پنهان
-                    </span>
-                    {hiddenPanels.map((entry) => {
-                      const firstTitle = entry.views[0]?.title || entry.panelId;
-
-                      return (
-                        <button
-                          key={entry.panelId}
-                          type="button"
-                          onClick={() => {
-                            ws.restore(entry.panelId);
-                            setShowHiddenMenu(false);
-                          }}
-                          className="flex min-h-10 sm:min-h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-right text-xs font-medium text-text-primary hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-                        >
-                          <span className="truncate">{firstTitle}</span>
-                          <span className="text-xs text-accent3">بازگردانی</span>
-                        </button>
-                      );
-                    })}
-                  </m.div>
-                )}
-              </AnimatePresence>
-            </div>
-          )}
-
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  onClick={onResetLayout}
-                  aria-label="بازنشانی چیدمان پنجره‌ها"
-                  className="inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-transparent px-2.5 sm:px-2 text-xs sm:text-[11px] font-medium text-text-secondary transition-colors hover:border-border-color hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-                >
-                  <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="hidden sm:inline">پیش‌فرض</span>
-                </button>
             }
           />
           <TooltipContent>چیدن مجدد پنل‌ها به حالت اولیه</TooltipContent>

@@ -40,7 +40,7 @@ export default function MobileDockMacrosPanel({
               onClick={() => onExecuteMacro(macro)}
               aria-label={`اجرای دکمه سفارشی ${macro.title}`}
               className={cn(
-                "group flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl border px-2 py-1 text-right transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.98]",
+                "group flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl border px-2 py-1 text-start transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.98]",
                 isRecent
                   ? "border-accent3/45 bg-accent3/12 text-text-primary"
                   : "border-transparent bg-bg-main/60 text-text-primary hover:border-border-color hover:bg-sidebar-hover",

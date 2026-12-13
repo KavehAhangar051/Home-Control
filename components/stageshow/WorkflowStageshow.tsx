@@ -45,7 +45,7 @@ export default function WorkflowStageshow() {
       role="img"
       aria-label="پیش‌نمایش مدار منطقی اتوماسیون: ترکیب سنسور دما و زمان‌بندی از طریق گیت AND برای روشن کردن فن تهویه"
       dir="rtl"
-      className="relative h-[288px] w-full overflow-hidden rounded-xl border border-border-color bg-bg-main/80 text-right select-none dark:bg-[#101012] dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.05)] sm:h-[300px]"
+      className="relative h-[288px] w-full overflow-hidden rounded-xl border border-border-color bg-bg-main/80 text-start select-none dark:bg-[#101012] dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.05)] sm:h-[300px]"
     >
       {/* Dot-grid ground matching the real Workflow Studio canvas */}
       <div

@@ -140,7 +140,7 @@ export function HoldConfirmButton({
       <dialog
         dir="rtl"
         aria-label={dialog.label ?? "تأیید این عملیات"}
-        className="m-auto w-[min(340px,calc(100vw-32px))] rounded-2xl border border-border-color bg-card-bg-solid p-5 text-right text-text-primary shadow-xl backdrop:bg-black/45"
+        className="m-auto w-[min(340px,calc(100vw-32px))] rounded-2xl border border-border-color bg-card-bg-solid p-5 text-start text-text-primary shadow-xl backdrop:bg-black/45"
       >
         <p className="mb-5 text-sm leading-6 text-text-secondary">
           {dialog.question ?? "آیا از انجام این عملیات مطمئن هستید؟"}
