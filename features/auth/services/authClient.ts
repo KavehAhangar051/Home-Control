@@ -667,7 +667,7 @@ export async function updateUserAccount(
         json: input,
         failure: {
           request: "به‌روزرسانی اطلاعات کاربر ناموفق بود.",
-          transport: "خطا در ذخیره تغییرات کاربر در سرور.",
+          transport: "تغییرات کاربر ذخیره نشد. اتصال به سرور را بررسی کنید و دوباره تلاش کنید.",
         },
       });
 
