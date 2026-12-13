@@ -88,7 +88,11 @@ describe("Android native source generators", () => {
         plugin,
         /new SherpaModelStore\(getContext\(\).getFilesDir\(\), speechModelPreferences\(\)\)/,
       );
-      assert.match(plugin, /action.run\(store\);\s+AlwaysOnVoiceService.requestConfigReload\(\)/);
+      assert.match(plugin, /action.run\(store\);\s+reloadVoiceConfigIfRunning\(\)/);
+      assert.match(
+        plugin,
+        /void reloadVoiceConfigIfRunning\(\)[^}]+isRunning\(\)[^}]+ACTION_RELOAD_CONFIG/,
+      );
       assert.match(
         plugin,
         /stageModelFolder\(uri, staging\) : stageModelZip\(uri, staging\);\s+store.install\(staging,[^}]+}\s+finally \{\s+deleteRecursively\(staging\)/,
@@ -101,7 +105,60 @@ describe("Android native source generators", () => {
       assert.match(asr, /numThreads = 2, provider = "cpu"/);
       assert.doesNotMatch(asr, /per_feature|normalizeType\s*=/);
       assert.match(asr, /finally \{\s+stream.release\(\)/);
-      assert.doesNotMatch(service, /SherpaAsrEngine|OfflineRecognizer/);
+      assert.doesNotMatch(service, /org\.vosk\.android\.SpeechService|OfflineRecognizer/);
+      assert.ok(plugin.includes('result.put("hasActiveModel", hasActiveModel())'));
+      assert.ok(
+        plugin.includes(
+          "return selectedSherpaDirectory() != null || getActiveSpeechModelDirectory() != null",
+        ),
+      );
+      assert.match(
+        plugin,
+        /startAlwaysOnVoice\(PluginCall call\)[^{]*\{[\s\S]*?if \(!hasActiveModel\(\)\)/,
+      );
+      assert.match(plugin, /modelDir == null && selectedSherpaDirectory\(\) == null/);
+      assert.match(
+        plugin,
+        /if \(sherpaDir != null\)[^}]*new SherpaPushToTalk[^}]*return;\s+}\s+if \(activeModelDirectory != null\) \{\s+startVoskSpeechRecognition/,
+      );
+      const manual = plugin.slice(
+        plugin.indexOf("class SherpaPushToTalk"),
+        plugin.indexOf("private void startVoskSpeechRecognition"),
+      );
+      assert.match(manual, /AudioRecord.READ_NON_BLOCKING/);
+      assert.match(manual, /finally \{\s+AlwaysOnVoiceService.closeRecorder\(record\)/);
+      assert.match(
+        manual,
+        /engine.transcribePcm16\(samples, 0, length\)[\s\S]+SherpaSessions.release\(engine\)[\s\S]+ensureVoskModelAndRecognizerLoaded/,
+      );
+      assert.match(
+        manual,
+        /if \(!current\(\)\) return;\s+manualSherpa = null;[\s\S]+event.put\("sessionId", client\)[\s\S]+notifyListeners\("speechRecognitionResult", event\)[\s\S]+resolvePendingSpeechStopCall\(text\)/,
+      );
+      assert.match(plugin, /pendingSpeechStopCall = call;\s+manual.stop.set\(true\)/);
+      assert.match(
+        dsp,
+        /class ManualPcm[\s\S]+applyDcBlockInPlace\(frame[\s\S]+gain = preGain\(frame/,
+      );
+      assert.equal(service.match(/engines.reload\(wakeLabel\)/g)?.length, 2);
+      assert.match(
+        service,
+        /void reload\(String label\)[\s\S]+SherpaSessions.release\(sherpaAsrEngine\)[\s\S]+store.selectedDirectory\(\)[\s\S]+SherpaSessions.acquire\(sherpaModelDir\)[\s\S]+if \(sherpaAsrEngine == null\) \{\s+useVosk\(\)/,
+      );
+      assert.match(service, /!label.isEmpty\(\) && engines.model != null/);
+      assert.match(
+        service,
+        /System.arraycopy\(samples, 0, utteranceBuf, utteranceLen, count\);\s+utteranceLen \+= count/,
+      );
+      assert.match(
+        service,
+        /sherpaAsrEngine.transcribePcm16\(utteranceBuf, 0, utteranceLen\);\s+if \(interrupted\(\)\) return;[\s\S]+handleRecognizedCandidates\(java.util.Collections.singletonList\(text\), wakeLabel, guard,\s+armedAtOnset,[\s\S]+engines.useVosk\(\);[\s\S]+feedCommand\(full, replayFrame/,
+      );
+      assert.match(
+        service,
+        /boolean earlyUnkAbort = engines.sherpaAsrEngine == null && grammarEnabled/,
+      );
+      assert.match(service, /probe && engines.recognizer != null && !decoder.waitingForWake/);
       for (const method of ["getSileroVadState", "pickSileroVadModel", "deleteSileroVadModel"]) {
         assert.ok(plugin.includes(`@PluginMethod public void ${method}(PluginCall call)`));
       }
@@ -144,11 +201,11 @@ describe("Android native source generators", () => {
       assert.ok(service.includes("meanSq >= (dynamicThresholdSq * 0.52) && speechLikeBand"));
       assert.match(
         service,
-        /decoder\.reset\(recognizer\);\s+sileroVadGate\.reset\(\);\s+inSpeech = false/,
+        /decoder\.reset\(engines\.recognizer\);\s+sileroVadGate\.reset\(\);\s+inSpeech = false/,
       );
       assert.match(
         service,
-        /finally \{[\s\S]*sileroVadGate\.close\(\);[\s\S]*decoder\.close\(\);[\s\S]*releaseSharedModel/,
+        /finally \{[\s\S]*sileroVadGate\.close\(\);[\s\S]*decoder\.close\(\);[\s\S]*engines\.close/,
       );
       assert.ok(service.includes("new VoiceAudioDsp.PcmRingBuffer(5 * SAMPLE_RATE)"));
       assert.ok(service.includes("VoiceAudioDsp.buildWakeGrammarJson(label)"));
@@ -201,7 +258,7 @@ describe("Android native source generators", () => {
       );
       assert.match(
         frame,
-        /VoiceAudioDsp.preGain\(preRoll\[slot\][^;]+;\s+endpointDispatchedInUtterance \|= decoder.accept\(\s+recognizer, preRoll\[slot\]/,
+        /VoiceAudioDsp.preGain\(preRoll\[slot\][^;]+;\s+endpointDispatchedInUtterance \|= decoder.accept\(\s+engines\.recognizer, preRoll\[slot\]/,
       );
       assert.ok(frame.includes("noiseFloorSq * 0.96 + rawPower * 0.04"));
       assert.equal(service.match(/\? 105\.0 :/g)?.length, 2);
@@ -290,6 +347,20 @@ fun main() {
     check(dsp.buildWakeGrammarJson("هی خانه") == """["هی خانه","هی خونه","[unk]"]""")
     check(dsp.buildWakeGrammarJson(" سارا ") == """["سارا","[unk]"]""")
     check(dsp.buildWakeGrammarJson("") == """["[unk]"]""")
+    val manual = VoiceAudioDsp.ManualPcm()
+    val silence = ShortArray(512)
+    repeat(28) { check(!manual.append(silence, 512)) }
+    repeat(3) {
+        val speech = ShortArray(512) { (300.0 * kotlin.math.sin(it * 0.4)).toInt().toShort() }
+        check(!manual.append(speech, 512))
+    }
+    check(manual.samples.max() > 300)
+    repeat(24) { check(!manual.append(silence, 512)) }
+    check(manual.append(silence, 512))
+    check(manual.length == 56 * 512)
+    val timed = VoiceAudioDsp.ManualPcm()
+    repeat(374) { check(!timed.append(ShortArray(512), 512)) }
+    check(timed.append(ShortArray(512), 512) && timed.length == 12 * 16000)
     val ring = VoiceAudioDsp.PcmRingBuffer(80000)
     val pcm = ShortArray(83001) { it.toShort() }
     for (offset in pcm.indices step 512) {
@@ -593,6 +664,26 @@ fun main() {
     check(ctc.name == "Shenava" && ctc.active && ctc.sizeBytes == 3L)
     store.setEngine("sherpa")
     check(SherpaModelStore(files, prefs).activeEngine() == "sherpa")
+    val selected = checkNotNull(store.selectedDirectory())
+    check(selected.name == ctc.id && !File(files, "speech-models").exists())
+    val worker = checkNotNull(SherpaSessions.acquire(selected))
+    val manual = checkNotNull(SherpaSessions.acquire(selected))
+    check(worker === manual)
+    SherpaSessions.release(manual)
+    check(worker.isAvailable())
+    store.setEngine("vosk")
+    check(store.selectedDirectory() == null)
+    SherpaSessions.release(worker)
+    check(!worker.isAvailable() && OfflineRecognizer.last.releases == 1)
+    store.setEngine("sherpa")
+    val reloaded = checkNotNull(SherpaSessions.acquire(selected))
+    check(reloaded !== worker)
+    OfflineRecognizer.last.fail = true
+    check(reloaded.transcribePcm16(pcm, 1, 3).isEmpty() && !reloaded.isAvailable())
+    SherpaSessions.release(reloaded)
+    OfflineRecognizer.invalid = true
+    check(SherpaSessions.acquire(selected) == null)
+    OfflineRecognizer.invalid = false
     val rnnt = store.staging()
     for (name in listOf("tokens.txt", "encoder.int8.onnx", "decoder.onnx")) File(rnnt, name).writeText("x")
     check(runCatching { store.install(rnnt, "bad", true) }.isFailure)
@@ -612,9 +703,10 @@ fun main() {
     check(runCatching { store.activate("../") }.isFailure)
     check(runCatching { store.delete("../") }.isFailure)
     store.activate(second.id); store.delete(ctc.id)
+    check(store.selectedDirectory()?.name == second.id)
     check(store.activeEngine() == "sherpa" && store.models().single().active)
     store.delete(second.id)
-    check(store.models().isEmpty() && store.activeEngine() == "vosk")
+    check(store.models().isEmpty() && store.activeEngine() == "vosk" && store.selectedDirectory() == null)
     prefs.all["speech_engine"] = "sherpa"; prefs.all["active_sherpa_model_id"] = 42
     check(store.activeEngine() == "vosk")
 }`,

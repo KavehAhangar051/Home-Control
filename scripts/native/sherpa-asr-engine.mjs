@@ -89,7 +89,37 @@ class SherpaAsrEngine(dir: File) : Closeable {
     }
 }
 
-/** Access is serialized by the plugin's speechModelExecutor. IDs never come from archive paths. */
+/** Share one synchronized native session between a paused service and manual recognition. */
+object SherpaSessions {
+    private class Entry(val engine: SherpaAsrEngine, var users: Int = 1)
+    private val sessions = mutableMapOf<File, Entry>()
+
+    @JvmStatic @Synchronized fun acquire(dir: File): SherpaAsrEngine? {
+        val existing = sessions[dir]
+        if (existing != null && existing.engine.isAvailable()) {
+            existing.users++
+            return existing.engine
+        }
+        val engine = SherpaAsrEngine(dir)
+        if (!engine.isAvailable()) {
+            engine.close()
+            return null
+        }
+        sessions[dir] = Entry(engine)
+        return engine
+    }
+
+    @JvmStatic @Synchronized fun release(engine: SherpaAsrEngine?) {
+        if (engine == null) return
+        val dir = sessions.entries.firstOrNull { it.value.engine === engine }?.key ?: return
+        if (--sessions.getValue(dir).users == 0) {
+            sessions.remove(dir)
+            engine.close()
+        }
+    }
+}
+
+/** IDs never come from archive paths. Mutations are serialized by speechModelExecutor. */
 class SherpaModelStore(filesDir: File, private val prefs: SharedPreferences) {
     private val root = File(filesDir, "sherpa_models")
     private companion object {
@@ -110,7 +140,14 @@ class SherpaModelStore(filesDir: File, private val prefs: SharedPreferences) {
     private fun activeId() = prefs.all[ACTIVE] as? String ?: ""
     private fun valid(id: String) = directory(id)?.let { SherpaAsrEngine.detectModelKind(it) } != null
 
-    fun activeEngine(): String = if (prefs.all[ENGINE] == "sherpa" && valid(activeId())) "sherpa" else "vosk"
+    fun selectedDirectory(): File? {
+        val snapshot = prefs.all
+        if (snapshot[ENGINE] != "sherpa") return null
+        return directory(snapshot[ACTIVE] as? String ?: return null)
+            ?.takeIf { SherpaAsrEngine.detectModelKind(it) != null }
+    }
+
+    fun activeEngine(): String = if (selectedDirectory() != null) "sherpa" else "vosk"
 
     fun setEngine(engine: String) {
         require(engine == "vosk" || engine == "sherpa") { "موتور تشخیص گفتار نامعتبر است." }
@@ -127,7 +164,7 @@ class SherpaModelStore(filesDir: File, private val prefs: SharedPreferences) {
         val dir = requireNotNull(directory(id)) { "مدل انتخاب‌شده پیدا نشد." }
         // Hide the entire model before cleanup, so partial deletes cannot become selectable.
         val trash = File(root, ".delete-" + id)
-        check(dir.renameTo(trash))
+        synchronized(SherpaSessions::class.java) { check(dir.renameTo(trash)) }
         if (activeId() == id) prefs.edit().remove(ACTIVE).putString(ENGINE, "vosk").apply()
         check(trash.deleteRecursively())
     }

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
-import { buildCurrentAlwaysOnConfig } from "@/features/iot/public/AlwaysOnVoiceBridge";
 import { Info, Radio, ShieldCheck, Waves } from "@/components/ui/hugeicons-groups/controls";
 import { Smartphone, Volume2 } from "@/components/ui/hugeicons-groups/media";
 import { ChevronDown, Sliders, Zap } from "@/components/ui/hugeicons-groups/shell";
@@ -11,13 +10,14 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle";
 import { useIoTStore, usePreferencesStore } from "@/features/iot";
+import { buildCurrentAlwaysOnConfig } from "@/features/iot/public/AlwaysOnVoiceBridge";
 import { soundManager } from "@/lib/audio";
 import {
-  checkAndroidPermissions,
-  openAndroidAppSettings,
   type AndroidAlwaysOnVoiceStatus,
   AndroidRuntimePermissions,
+  checkAndroidPermissions,
   getAndroidAlwaysOnVoiceState,
+  openAndroidAppSettings,
   openAndroidOemBackgroundSettings,
   requestAndroidBatteryOptimizationExemption,
   startAndroidAlwaysOnVoice,
@@ -154,7 +154,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
     if (toggling) return;
 
     if (!hasActiveModel && nextEnabled) {
-      showToast("برای گوش دادن همیشگی، ابتدا یک مدل محلی Vosk نصب و فعال کنید.", "error");
+      showToast("برای گوش دادن همیشگی، ابتدا یک مدل محلی نصب و فعال کنید.", "error");
 
       return;
     }
@@ -304,9 +304,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                 formatServiceStatus(serviceRunning, serviceStatus)
               )
             ) : (
-              <>
-                ابتدا یک مدل <bdi>Vosk</bdi> را نصب و فعال کنید.
-              </>
+              <>ابتدا یک مدل محلی برای موتور انتخاب‌شده نصب و فعال کنید.</>
             )}
           </span>
         </div>

@@ -13,6 +13,7 @@ import {
 } from "../features/iot/services/voiceCommandJournal.ts";
 import { buildVoskGrammarHints } from "../features/iot/utils/voiceIntentMatching.ts";
 import { setActiveAuthUserSnapshot } from "../lib/authSessionBridge.ts";
+import { hasAndroidLocalSpeechModel } from "../lib/capacitor/android-permissions.ts";
 import { STORAGE_KEYS } from "../lib/contracts/storageContracts.ts";
 import {
   hydrateLocalStorageVault,
@@ -375,4 +376,22 @@ test("wake replay and armed second breaths preserve the same WebView and closed 
       );
     }
   }
+});
+
+test("Sherpa-only listening is available only after engine selection on a capable APK", () => {
+  const state = {
+    activeEngine: "sherpa",
+    supportsRecognition: true,
+    models: [{ id: "rizeh", kind: "nemo_ctc", active: true }],
+  };
+  assert.equal(hasAndroidLocalSpeechModel(false, state), true);
+  assert.equal(
+    hasAndroidLocalSpeechModel(false, { ...state, supportsRecognition: undefined }),
+    false,
+  );
+  assert.equal(hasAndroidLocalSpeechModel(false, { ...state, activeEngine: "vosk" }), false);
+  assert.equal(hasAndroidLocalSpeechModel(false, { ...state, models: [{ active: false }] }), false);
+  assert.equal(hasAndroidLocalSpeechModel(false, { ...state, models: [] }), false);
+  assert.equal(hasAndroidLocalSpeechModel(true, { ...state, activeEngine: "vosk" }), true);
+  assert.equal(hasAndroidLocalSpeechModel(true, null), true);
 });

@@ -29,6 +29,8 @@ export type AndroidSpeechEngine = "vosk" | "sherpa";
 
 export interface AndroidSherpaModelsState {
   activeEngine: AndroidSpeechEngine;
+  /** Absent on Stage 2A APKs, where Sherpa selection only saved a preference. */
+  supportsRecognition?: boolean;
   models: Array<{
     id: string;
     name: string;
@@ -36,6 +38,20 @@ export interface AndroidSherpaModelsState {
     sizeBytes: number;
     active: boolean;
   }>;
+}
+
+export function hasAndroidLocalSpeechModel(
+  hasVosk: boolean,
+  sherpa: AndroidSherpaModelsState | null,
+): boolean {
+  return (
+    hasVosk ||
+    Boolean(
+      sherpa?.supportsRecognition &&
+        sherpa.activeEngine === "sherpa" &&
+        sherpa.models.some((model) => model.active),
+    )
+  );
 }
 
 type SherpaImportResult = AndroidSherpaModelsState | { cancelled: true };
