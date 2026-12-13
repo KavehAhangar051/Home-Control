@@ -318,7 +318,7 @@ function AnalogInputBody({
                 type="button"
                 onClick={handleInstantRead}
                 aria-label={`خواندن آنی ${segment.title}`}
-                className={`flex shrink-0 items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-accent3/60 hover:text-text-primary active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation ${isUltraCompact ? "size-7" : isCompact ? "size-8" : "size-9"}`}
+                className={`flex shrink-0 items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-accent3/60 hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation ${isUltraCompact ? "size-7" : isCompact ? "size-8" : "size-9"}`}
               >
                 <RefreshCw
                   className={`${isUltraCompact ? "size-3" : "size-3.5"} ${isRefreshing ? "animate-spin text-accent3" : ""}`}

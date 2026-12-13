@@ -136,7 +136,7 @@ function SmartDoorCardBody({ device, segmentsById }: SmartDoorCardBodyProps) {
           type="button"
           onClick={handlePrimaryDoorAction}
           disabled={!controlSegment?.pin || isPulsing}
-          className={`inline-flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`inline-flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-50 ${
             evaluation.isControlActive || isPulsing
               ? "border-accent3 bg-accent3 text-accent3-foreground shadow-2xs"
               : "border-accent3/50 bg-accent3-transparent text-text-primary hover:bg-accent3 hover:text-accent3-foreground"
@@ -156,7 +156,7 @@ function SmartDoorCardBody({ device, segmentsById }: SmartDoorCardBodyProps) {
             onClick={handleToggleLock}
             aria-pressed={evaluation.isLocked}
             aria-label={evaluation.isLocked ? "باز کردن قفل در" : "قفل کردن در"}
-            className={`inline-flex min-h-11 shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+            className={`inline-flex min-h-11 shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
               evaluation.isLocked
                 ? "border-accent3 bg-accent3 text-accent3-foreground"
                 : "border-border-color bg-secondary text-text-secondary hover:border-accent3/60 hover:text-text-primary"

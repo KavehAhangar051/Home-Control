@@ -86,7 +86,7 @@ function TemperatureGauge({
                   type="button"
                   onClick={onRefresh}
                   aria-label={`خواندن آنی ${title}`}
-                  className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-colors hover:text-text-primary active:scale-[0.96]"
+                  className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-colors hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.96]"
                 >
                   <RefreshCw
                     className={`size-4 ${isRefreshing ? "animate-spin" : ""}`}

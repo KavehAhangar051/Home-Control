@@ -46,7 +46,7 @@ function DashboardHeaderPlaceholder() {
         )}
       </div>
 
-      <div className="custom-scrollbar flex min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-2 py-3 md:px-3">
+      <div className="custom-scrollbar flex min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-contain px-2 py-3 md:px-3">
         {SIDEBAR_PLACEHOLDER_WIDTHS.map((width) => (
           <div
             key={width}

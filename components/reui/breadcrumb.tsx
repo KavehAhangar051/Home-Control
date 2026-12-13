@@ -49,7 +49,7 @@ export function BreadcrumbSeparator({ children, className, ...props }: React.Com
       className={cn("[&>svg]:size-3.5", className)}
       {...props}
     >
-      {children ?? <ChevronLeft />}
+      {children ?? <ChevronLeft className="ltr:-scale-x-100" />}
     </li>
   );
 }

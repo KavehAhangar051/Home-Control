@@ -35,7 +35,7 @@ export function PaletteSymbolSection({
             draggable
             onDragStart={(e) => startPaletteDrag(e, entry.payload)}
             onClick={() => onAddNode(entry.payload)}
-            className="group flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-border-color bg-bg-main/50 px-3 py-2 text-start transition-[border-color,background-color,transform] duration-150 hover:border-accent3 hover:bg-card-hover-bg active:scale-[0.98]"
+            className="group flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-border-color bg-bg-main/50 px-3 py-2 text-start transition-[border-color,background-color,transform] duration-150 hover:border-accent3 hover:bg-card-hover-bg [-webkit-tap-highlight-color:transparent] active:scale-[0.98]"
           >
             <span
               dir={monospaceTitle ? "ltr" : undefined}
@@ -85,7 +85,7 @@ export function PaletteGroupsSection({
             draggable
             onDragStart={(e) => startPaletteDrag(e, { kind: "group", isCustomGroup: true })}
             onClick={() => onAddNode({ kind: "group", isCustomGroup: true })}
-            className="group flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-dashed border-border-color bg-bg-main/40 px-3 py-2 text-start transition-[border-color,background-color,transform] duration-150 hover:border-accent3 hover:bg-card-hover-bg active:scale-[0.98]"
+            className="group flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-dashed border-border-color bg-bg-main/40 px-3 py-2 text-start transition-[border-color,background-color,transform] duration-150 hover:border-accent3 hover:bg-card-hover-bg [-webkit-tap-highlight-color:transparent] active:scale-[0.98]"
           >
             <span className="truncate text-xs font-bold text-text-primary">گروه سفارشی</span>
 
@@ -110,7 +110,7 @@ export function PaletteGroupsSection({
                 startPaletteDrag(e, { kind: "group", groupName, isCustomGroup: false })
               }
               onClick={() => onAddNode({ kind: "group", groupName, isCustomGroup: false })}
-              className="group flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-border-color bg-bg-main/50 px-3 py-2 text-start transition-[border-color,background-color,transform] duration-150 hover:border-accent3 hover:bg-card-hover-bg active:scale-[0.98]"
+              className="group flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-border-color bg-bg-main/50 px-3 py-2 text-start transition-[border-color,background-color,transform] duration-150 hover:border-accent3 hover:bg-card-hover-bg [-webkit-tap-highlight-color:transparent] active:scale-[0.98]"
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs font-bold text-text-primary">
@@ -168,7 +168,7 @@ export function PaletteSegmentsSection({
               draggable
               onDragStart={(e) => startPaletteDrag(e, { kind: "segment", segmentId: seg.id })}
               onClick={() => onAddNode({ kind: "segment", segmentId: seg.id })}
-              className="group flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-border-color bg-bg-main/50 px-3 py-2 text-start transition-[border-color,background-color,transform] duration-150 hover:border-accent3 hover:bg-card-hover-bg active:scale-[0.98]"
+              className="group flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-border-color bg-bg-main/50 px-3 py-2 text-start transition-[border-color,background-color,transform] duration-150 hover:border-accent3 hover:bg-card-hover-bg [-webkit-tap-highlight-color:transparent] active:scale-[0.98]"
             >
               <span className="min-w-0 flex-1">
                 <span

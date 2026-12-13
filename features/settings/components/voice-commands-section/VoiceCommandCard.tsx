@@ -81,7 +81,7 @@ export function VoiceCommandViewCard({ cmd, onEditStart, onDelete }: VoiceComman
           <button
             type="button"
             onClick={onEditStart}
-            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg-solid px-3 text-xs font-medium text-text-secondary transition-[border-color,color,scale] duration-150 ease-[var(--ease-out)] hover:border-accent3 hover:text-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.96] motion-reduce:transition-none"
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg-solid px-3 text-xs font-medium text-text-secondary transition-[border-color,color,scale] duration-150 ease-[var(--ease-out)] hover:border-accent3 hover:text-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 [-webkit-tap-highlight-color:transparent] active:scale-[0.96] motion-reduce:transition-none"
             aria-label={`ویرایش دستور ${cmd.phrase}`}
           >
             <Edit2 className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
