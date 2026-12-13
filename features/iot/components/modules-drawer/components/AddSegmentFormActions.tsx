@@ -3,7 +3,10 @@
 import { AnimatePresence, m } from "motion/react";
 import type { MouseEvent } from "react";
 // Source: https://microinteractions.dev/chevron-morph/
-import { CHEVRON_MORPH_HOST_CLASSES, ChevronMorphIcon } from "@/components/microinteractions";
+import {
+  CHEVRON_MORPH_HOST_CLASSES,
+  ChevronMorphIcon,
+} from "@/components/microinteractions/chevron-morph";
 import { Info } from "@/components/ui/hugeicons-groups/controls";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import {
@@ -43,7 +46,7 @@ export default function AddSegmentFormActions({
       <AnimatePresence mode="wait">
         {errorText && errorField === "form" && (
           <m.div
-            key={errorText}
+            key="add-segment-form-error"
             role="alert"
             initial={reduceMotion ? false : { opacity: 0, y: -4 }}
             animate={{
@@ -61,7 +64,7 @@ export default function AddSegmentFormActions({
                 ? { duration: 0 }
                 : {
                     ...TRANSITION_ENTER_QUICK,
-                    x: { duration: DURATION.slow, ease: EASE_IN_OUT },
+                    x: { duration: DURATION.standard, ease: EASE_IN_OUT },
                   }
             }
             className="flex items-start gap-2.5 rounded-xl border border-destructive/35 bg-destructive/10 px-4 py-3 text-sm text-destructive"

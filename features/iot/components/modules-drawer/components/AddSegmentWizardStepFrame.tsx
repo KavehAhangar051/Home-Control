@@ -5,6 +5,11 @@ import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { EASE_OUT } from "@/lib/ease";
 
+const STEP_VISIBLE = { opacity: 1, x: 0 } as const;
+const STEP_ENTER = { duration: 0.2, ease: EASE_OUT } as const;
+const STEP_EXIT = { duration: 0.14, ease: EASE_OUT } as const;
+const INSTANT = { duration: 0 } as const;
+
 interface AddSegmentWizardStepFrameProps {
   children: ReactNode;
   slideOffset: number;
@@ -47,17 +52,17 @@ export default function AddSegmentWizardStepFrame({
       tabIndex={-1}
       data-wizard-step
       initial={reduceMotion ? false : { opacity: 0, x: slideOffset }}
-      animate={{ opacity: 1, x: 0 }}
+      animate={STEP_VISIBLE}
       exit={
         reduceMotion
-          ? { opacity: 0, transition: { duration: 0 } }
+          ? { opacity: 0, transition: INSTANT }
           : {
               opacity: 0,
               x: -slideOffset,
-              transition: { duration: 0.14, ease: EASE_OUT },
+              transition: STEP_EXIT,
             }
       }
-      transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
+      transition={reduceMotion ? INSTANT : STEP_ENTER}
     >
       {children}
     </m.div>
