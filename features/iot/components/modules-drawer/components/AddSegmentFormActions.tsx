@@ -67,7 +67,7 @@ export default function AddSegmentFormActions({
                     x: { duration: DURATION.standard, ease: EASE_IN_OUT },
                   }
             }
-            className="flex items-start gap-2.5 rounded-xl border border-destructive/35 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+            className="flex items-start gap-2.5 rounded-xl border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive"
           >
             <Info className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span className="font-sans leading-6">{errorText}</span>
@@ -87,7 +87,7 @@ export default function AddSegmentFormActions({
             onClick={onPrevious}
             className={cn(
               CHEVRON_MORPH_HOST_CLASSES,
-              "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-color bg-bg-main px-4 text-sm font-semibold text-text-primary hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @xl/workspace:w-auto",
+              "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-input bg-bg-main px-4 text-sm font-semibold text-text-primary hover:bg-card-hover-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @xl/workspace:w-auto",
               animationsEnabled ? "transition-colors" : "transition-none",
               "motion-reduce:transition-none",
             )}
@@ -109,8 +109,7 @@ export default function AddSegmentFormActions({
             transition={SPRING_PRESS}
             className={cn(
               CHEVRON_MORPH_HOST_CLASSES,
-              "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent3 px-5 font-sans text-sm font-bold text-accent3-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset motion-reduce:transition-none @xl/workspace:w-auto",
-              animationsEnabled ? "transition-opacity" : "transition-none",
+              "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent3 px-5 font-sans text-sm font-bold text-accent3-foreground pointer-fine:hover:bg-accent3-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none @xl/workspace:w-auto",
             )}
           >
             <span>{step === 0 ? "ادامه: اتصال سخت‌افزاری" : "ادامه: نام‌گذاری"}</span>
@@ -122,10 +121,7 @@ export default function AddSegmentFormActions({
             type="submit"
             whileTap={reduceMotion ? undefined : { scale: 0.96 }}
             transition={SPRING_PRESS}
-            className={cn(
-              "group inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent3 py-2 pr-5 pl-2.5 font-sans text-sm font-bold text-accent3-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset motion-reduce:transition-none @xl/workspace:w-auto",
-              animationsEnabled ? "transition-opacity" : "transition-none",
-            )}
+            className="group inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent3 py-2 pr-5 pl-2.5 font-sans text-sm font-bold text-accent3-foreground pointer-fine:hover:bg-accent3-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none @xl/workspace:w-auto"
           >
             <span>ایجاد قطعه</span>
             <span
@@ -135,7 +131,7 @@ export default function AddSegmentFormActions({
                   ? "transition-transform duration-200 ease-[var(--ease-out)]"
                   : "transition-none",
                 "motion-reduce:transition-none",
-                !reduceMotion && "group-hover:scale-105",
+                !reduceMotion && "pointer-fine:group-hover:scale-105",
               )}
             >
               <Plus strokeWidth={2.25} className="size-4" aria-hidden="true" />

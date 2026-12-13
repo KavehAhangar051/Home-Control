@@ -1,8 +1,8 @@
 "use client";
 
 import { memo, useMemo } from "react";
-import { Cpu } from "@/components/ui/hugeicons-groups/controls";
-import { Plus } from "@/components/ui/hugeicons-groups/shell";
+import { Check, Cpu } from "@/components/ui/hugeicons-groups/controls";
+import { Lock, Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -89,8 +89,8 @@ export default function VirtualPinSelector({
           type="button"
           onClick={onOpenAuxNodeModal}
           className={cn(
-            "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-accent3 px-5 text-sm font-bold text-accent3-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset",
-            animationsEnabled ? "transition-opacity" : "transition-none",
+            "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-input bg-card-bg-solid px-5 text-sm font-semibold text-text-primary pointer-fine:hover:bg-card-hover-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            animationsEnabled ? "transition-colors" : "transition-none",
             "motion-reduce:transition-none",
           )}
         >
@@ -124,7 +124,7 @@ export default function VirtualPinSelector({
           <button
             type="button"
             onClick={onOpenAuxNodeModal}
-            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-lg px-3 text-xs font-semibold text-accent3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:text-[13px]"
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-lg px-3 text-xs font-semibold text-accent3 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-[13px]"
           >
             <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
             <span>برد جدید</span>
@@ -218,6 +218,7 @@ export default function VirtualPinSelector({
         {fieldError && (
           <p
             id="virtual-remote-pin-error"
+            role="alert"
             className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]"
           >
             <Cpu className="mt-1 size-4 shrink-0" aria-hidden="true" />
@@ -283,18 +284,27 @@ const RemotePinOption = memo(function RemotePinOption({
       type="button"
       disabled={isOccupied}
       aria-pressed={isSelected}
-      aria-label={tooltipText}
+      aria-label={isRecommended && !isOccupied ? `${tooltipText}، پیشنهادی` : tooltipText}
       onClick={() => onChangeRemotePin(String(pinNum))}
-      className={`inline-flex min-h-11 min-w-12 items-center justify-center rounded-xl border px-3 font-mono text-sm font-medium tabular-nums ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+      className={`relative inline-flex min-h-11 min-w-12 items-center justify-center rounded-xl border px-3 font-mono text-sm font-medium tabular-nums ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
         isOccupied
-          ? "cursor-not-allowed border-border-color/60 bg-bg-main text-text-muted/45 line-through"
+          ? "cursor-not-allowed border-input bg-bg-main text-text-muted line-through"
           : isSelected
             ? "cursor-pointer border-accent3 bg-accent3 font-bold text-accent3-foreground"
             : isRecommended
-              ? "cursor-pointer border-accent3/40 bg-accent3-transparent text-text-primary hover:border-accent3"
-              : "cursor-pointer border-border-color bg-bg-main text-text-primary hover:border-accent3/60 hover:bg-card-hover-bg"
+              ? "cursor-pointer border-accent3 bg-accent3-transparent text-text-primary hover:border-accent3"
+              : "cursor-pointer border-input bg-bg-main text-text-primary hover:border-accent3 hover:bg-card-hover-bg"
       }`}
     >
+      {isOccupied ? (
+        <Lock aria-hidden="true" className="absolute start-1 top-1 size-3" />
+      ) : isSelected ? (
+        <Check aria-hidden="true" strokeWidth={2.5} className="absolute start-1 top-1 size-3" />
+      ) : isRecommended ? (
+        <span aria-hidden="true" className="absolute start-1 top-0 text-xs text-accent3">
+          ★
+        </span>
+      ) : null}
       D{pinNum}
     </button>
   );
