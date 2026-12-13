@@ -19,6 +19,7 @@ import {
   setActiveAuthUserSnapshot,
   setAuthBearerToken,
 } from "@/lib/authSessionBridge";
+import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { hydrateLocalStorageVault, removeKv } from "@/lib/localDb/indexedKv";
 import {
   changeOwnAccountPassword,
@@ -135,7 +136,7 @@ function syncSessionToBridge(session: AuthSession | null): void {
 
 function clearProtectedWorkspaceRuntime(): void {
   if (typeof window !== "undefined") {
-    void removeKv("cached_esp_config");
+    void removeKv(STORAGE_KEYS.CACHED_ESP_CONFIG);
   }
 
   useIoTStore.setState({

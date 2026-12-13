@@ -1,6 +1,7 @@
 "use client";
 
 import { type RefObject, useEffect } from "react";
+import { subscribeDashboardPageVisibility } from "@/lib/contracts/dashboardEvents";
 import { getDisplayDpr, snapToDevicePixel } from "@/lib/gpuDisplay";
 import { lookupCursorLerpAlpha } from "@/lib/gpuLut";
 import { checkClickable, checkHoveringText } from "./utils/cursor-detection";
@@ -398,16 +399,10 @@ export function useHardwareCursorListeners({
       syncPageVisibility(readDashboardPageVisibility());
     };
 
-    const onDashboardPageVisibilityChange = (event: Event) => {
-      if (event instanceof CustomEvent) {
-        syncPageVisibility(event.detail === true);
-      }
-    };
-
     window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("blur", onWindowBlur);
     document.addEventListener("visibilitychange", onVisibilityChange);
-    document.addEventListener("dashboard:pagevisibilitychange", onDashboardPageVisibilityChange);
+    const unsubscribeDashboardVisibility = subscribeDashboardPageVisibility(syncPageVisibility);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     document.addEventListener("pointerleave", onPointerLeave, { passive: true });
     document.addEventListener("pointerenter", onPointerEnter, { passive: true });
@@ -423,10 +418,7 @@ export function useHardwareCursorListeners({
       window.removeEventListener("blur", onWindowBlur);
       setHardwareCursorHidden(false);
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      document.removeEventListener(
-        "dashboard:pagevisibilitychange",
-        onDashboardPageVisibilityChange,
-      );
+      unsubscribeDashboardVisibility();
       window.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("pointerleave", onPointerLeave);
       document.removeEventListener("pointerenter", onPointerEnter);

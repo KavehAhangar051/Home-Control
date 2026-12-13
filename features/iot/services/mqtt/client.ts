@@ -1,5 +1,6 @@
 import type { MqttClient } from "mqtt";
 import type { MqttConfig } from "@/features/iot/hooks/store/types";
+import { type MqttQosLevel, readStoredMqttSettings } from "@/lib/contracts/storageContracts";
 import { debugLog } from "@/lib/debug";
 import { resolveKvStorage } from "@/lib/localDb/indexedKv";
 import { getIoTStoreSnapshot } from "../storeBridge";
@@ -39,7 +40,7 @@ export const getMqttSettings = (deps: MqttSettingsDeps = {}): MqttResolvedSettin
 
   let storedBrokerUrl: string | null = null;
   let storedBaseTopic: string | null = null;
-  let storedQos: number | null = null;
+  let storedQos: MqttQosLevel | null = null;
 
   try {
     const storage =
@@ -49,29 +50,22 @@ export const getMqttSettings = (deps: MqttSettingsDeps = {}): MqttResolvedSettin
           ? resolveKvStorage()
           : null;
 
-    if (storage) {
-      storedBrokerUrl = storage.getItem("mqtt_broker_url");
-      storedBaseTopic = storage.getItem("mqtt_base_topic");
-      const rawQos = storage.getItem("mqtt_qos");
-
-      if (rawQos !== null) {
-        const parsed = Number.parseInt(rawQos, 10);
-
-        if (parsed === 0 || parsed === 1 || parsed === 2) {
-          storedQos = parsed;
-        }
-      }
-    }
+    const stored = readStoredMqttSettings(storage);
+    storedBrokerUrl = stored.brokerUrl;
+    storedBaseTopic = stored.baseTopic;
+    storedQos = stored.qos;
   } catch (error) {
     debugLog.warn("MQTT", "Could not read saved broker settings; using available defaults.", error);
   }
 
   const qosVal = mqttConfig?.qos ?? storedQos;
-  const qos: 0 | 1 | 2 = qosVal === 0 || qosVal === 1 || qosVal === 2 ? qosVal : 1;
+  const qos: MqttQosLevel = qosVal === 0 || qosVal === 1 || qosVal === 2 ? qosVal : 1;
+  const configuredBrokerUrl = mqttConfig?.broker_ws_url?.trim() || "";
+  const configuredBaseTopic = mqttConfig?.base_topic?.trim() || "";
 
   return {
-    brokerUrl: mqttConfig?.broker_ws_url || storedBrokerUrl || "wss://broker.mqtty.com:8884/mqtt",
-    baseTopic: mqttConfig?.base_topic || storedBaseTopic || "KamyarIoT/Achaemenid",
+    brokerUrl: configuredBrokerUrl || storedBrokerUrl || "wss://broker.mqtty.com:8884/mqtt",
+    baseTopic: configuredBaseTopic || storedBaseTopic || "KamyarIoT/Achaemenid",
     qos,
     username: mqttConfig?.username ?? "",
     password: mqttConfig?.password ?? "",

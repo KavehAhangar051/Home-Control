@@ -1,4 +1,5 @@
 import { scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
+import { parseStoredCachedTrack, STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { debugLog } from "@/lib/debug";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import { readKvSync } from "@/lib/localDb/indexedKv";
@@ -46,14 +47,9 @@ export interface AmbientManagerDeps {
 
 function tryRestoreCachedTrack(expectedSource: string): Track | null {
   try {
-    const saved = readKvSync("music_cached_track");
+    const selection = parseStoredCachedTrack(readKvSync(STORAGE_KEYS.MUSIC_CACHED_TRACK));
 
-    if (!saved) return null;
-
-    // SAFETY: music_cached_track JSON payload matches saved track shape { source?: string; track?: Track }
-    const selection = JSON.parse(saved) as { source?: string; track?: Track };
-
-    if (selection.source === expectedSource && selection.track?.url && !selection.track.isLocal) {
+    if (selection && selection.source === expectedSource && !selection.track.isLocal) {
       return selection.track;
     }
   } catch (error) {
@@ -64,11 +60,15 @@ function tryRestoreCachedTrack(expectedSource: string): Track | null {
 }
 
 function persistSelectedTrack(source: string, track: Track): void {
-  scheduleIdleStorageWrite("music_cached_track", () => JSON.stringify({ source, track }), {
-    onError: (error) => {
-      debugLog.warn("Audio", "Could not persist the current music selection.", error);
+  scheduleIdleStorageWrite(
+    STORAGE_KEYS.MUSIC_CACHED_TRACK,
+    () => JSON.stringify({ source, track }),
+    {
+      onError: (error) => {
+        debugLog.warn("Audio", "Could not persist the current music selection.", error);
+      },
     },
-  });
+  );
 }
 
 function findMatchingPlaylistIndex(

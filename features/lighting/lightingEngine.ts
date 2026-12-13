@@ -7,6 +7,7 @@ import {
   isLightingOutputSegment,
   useIoTStore,
 } from "@/features/iot";
+import { DASHBOARD_EVENTS } from "@/lib/contracts/dashboardEvents";
 import {
   dispatchLightingFrame,
   type LightingFrameEntry,
@@ -278,14 +279,17 @@ class LightingEngineController {
     if (this.visibilityAttached || typeof document === "undefined") return;
     this.visibilityAttached = true;
     document.addEventListener("visibilitychange", this.handleVisibilityChange);
-    document.addEventListener("dashboard:pagevisibilitychange", this.handleVisibilityChange);
+    document.addEventListener(DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE, this.handleVisibilityChange);
   }
 
   private detachVisibilityListeners(): void {
     if (!this.visibilityAttached || typeof document === "undefined") return;
     this.visibilityAttached = false;
     document.removeEventListener("visibilitychange", this.handleVisibilityChange);
-    document.removeEventListener("dashboard:pagevisibilitychange", this.handleVisibilityChange);
+    document.removeEventListener(
+      DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE,
+      this.handleVisibilityChange,
+    );
   }
 
   setPreviewSurfaceActive(active: boolean): void {

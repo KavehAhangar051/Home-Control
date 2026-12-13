@@ -28,6 +28,7 @@ import {
   getActiveAuthUserSnapshot,
   reportAuthAuditEvent,
 } from "@/lib/authSessionBridge";
+import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import { isJsonObject, type JsonValue } from "@/lib/json";
 import { removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
@@ -179,7 +180,7 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
   useIoTStore.getState().applyEspConfig(bundle.espConfig);
 
   if (FEATURE_FLAGS.configLocalCache && globalThis.window !== undefined) {
-    void writeKvSync("cached_esp_config", JSON.stringify(bundle.espConfig));
+    void writeKvSync(STORAGE_KEYS.CACHED_ESP_CONFIG, JSON.stringify(bundle.espConfig));
   }
 
   let layoutsCount = usePreferencesStore.getState().savedTrellisLayouts.length;

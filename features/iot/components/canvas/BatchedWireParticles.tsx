@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { DASHBOARD_EVENTS } from "@/lib/contracts/dashboardEvents";
 import type { BezierWireGeometry } from "./canvasGeometry";
 import { SHEET_INTERACTING_EVENT } from "./sheetViewportAnimator";
 import {
@@ -218,7 +219,7 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
         }
       };
       document.addEventListener("visibilitychange", handleVisibility);
-      document.addEventListener("dashboard:pagevisibilitychange", handleDashboardVisibility);
+      document.addEventListener(DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE, handleDashboardVisibility);
       document.addEventListener(SHEET_INTERACTING_EVENT, handleSheetInteracting);
       if (running) frameId = requestAnimationFrame(render);
 
@@ -226,7 +227,10 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
         running = false;
         cancelAnimationFrame(frameId);
         document.removeEventListener("visibilitychange", handleVisibility);
-        document.removeEventListener("dashboard:pagevisibilitychange", handleDashboardVisibility);
+        document.removeEventListener(
+          DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE,
+          handleDashboardVisibility,
+        );
         document.removeEventListener(SHEET_INTERACTING_EVENT, handleSheetInteracting);
         context.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
       };
@@ -398,11 +402,17 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
           }
         };
         document.addEventListener("visibilitychange", handleVisibility);
-        document.addEventListener("dashboard:pagevisibilitychange", handleDashboardVisibility);
+        document.addEventListener(
+          DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE,
+          handleDashboardVisibility,
+        );
         document.addEventListener(SHEET_INTERACTING_EVENT, handleSheetInteracting);
         fallbackCleanup = () => {
           document.removeEventListener("visibilitychange", handleVisibility);
-          document.removeEventListener("dashboard:pagevisibilitychange", handleDashboardVisibility);
+          document.removeEventListener(
+            DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE,
+            handleDashboardVisibility,
+          );
           document.removeEventListener(SHEET_INTERACTING_EVENT, handleSheetInteracting);
         };
         return true;

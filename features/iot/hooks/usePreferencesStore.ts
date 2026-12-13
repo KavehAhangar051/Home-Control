@@ -4,8 +4,8 @@ import type { LayoutDocument } from "@danfessler/trellis-react";
 import { create } from "zustand";
 import { createJSONStorage, devtools, persist, subscribeWithSelector } from "zustand/middleware";
 import {
-  DEFAULT_DASHBOARD_THEME,
   type DashboardThemeId,
+  DEFAULT_DASHBOARD_THEME,
   getPersonaRecommendation,
   resolveDashboardThemeId,
   resolvePersonaPlace,
@@ -23,7 +23,9 @@ import {
 } from "@/components/motion/theme-toggle-config";
 import type { TrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
 import { cancelIdleStorageWrite, scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
+import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { type DashboardFontId, DEFAULT_DASHBOARD_FONT } from "@/lib/fonts";
+import { isJsonBoolean, isJsonObject, isJsonString } from "@/lib/json";
 import { readKvSync, removeKv } from "@/lib/localDb/indexedKv";
 import {
   isNotificationDisplayMode,
@@ -204,7 +206,7 @@ export interface PreferencesStoreState {
   deleteTrellisLayout: (id: string) => void;
 }
 
-export const PREFERENCES_STORAGE_KEY = "home-control-preferences-v1";
+export const PREFERENCES_STORAGE_KEY = STORAGE_KEYS.PREFERENCES;
 const MAX_SAVED_TRELLIS_LAYOUTS = 12;
 
 const pendingPreferenceWrites = new Map<string, string>();
@@ -471,8 +473,10 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           name: PREFERENCES_STORAGE_KEY,
           version: 14,
           migrate: (persistedState) => {
-            // SAFETY: Zustand loads this versioned snapshot from the app-owned preferences key written by this store.
-            const persisted = persistedState as Partial<PreferencesStoreState> & {
+            // SAFETY: Guard against null, primitive, or array snapshots from corrupted localStorage/KV payloads.
+            const persisted = (
+              isJsonObject(persistedState) ? persistedState : {}
+            ) as Partial<PreferencesStoreState> & {
               animationsFps?: unknown;
               notificationLevel?: unknown;
               themeTransitionVariant?: string;
@@ -501,7 +505,9 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               persisted.themePreset ?? (hasLegacyCustomTheme ? "custom" : DEFAULT_THEME_PRESET_ID),
             );
 
-            const themeOverrides = persisted.themeOverrides ?? {};
+            const themeOverrides = isJsonObject(persisted.themeOverrides)
+              ? persisted.themeOverrides
+              : {};
 
             const dashboardTheme = resolveDashboardThemeId(persisted.dashboardTheme);
             const personaPlace = resolvePersonaPlace(persisted.personaPlace);
@@ -516,17 +522,15 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
 
             // SAFETY: Zustand's persist merge overlays this migrated snapshot on the live defaults, preserving fields absent in older versions.
             const rawProfile = persisted.userProfile;
-            const userProfile =
-              rawProfile && typeof rawProfile === "object" && !Array.isArray(rawProfile)
-                ? {
-                    ...DEFAULT_USER_PROFILE,
-                    ...(rawProfile as Partial<UserProfile>),
-                    profileId:
-                      typeof (rawProfile as Partial<UserProfile>).profileId === "string"
-                        ? (rawProfile as Partial<UserProfile>).profileId
-                        : "",
-                  }
-                : DEFAULT_USER_PROFILE;
+            const userProfile = isJsonObject(rawProfile)
+              ? {
+                  ...DEFAULT_USER_PROFILE,
+                  ...(rawProfile as Partial<UserProfile>),
+                  profileId: isJsonString((rawProfile as Partial<UserProfile>).profileId)
+                    ? ((rawProfile as Partial<UserProfile>).profileId ?? "")
+                    : "",
+                }
+              : DEFAULT_USER_PROFILE;
 
             const alwaysOnSensitivity =
               persisted.alwaysOnSensitivity === "quiet" ||
@@ -545,20 +549,51 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               themePreset,
               themeOverrides,
               userProfile,
-              dailyIconAssignmentsByProfile: persisted.dailyIconAssignmentsByProfile ?? {},
-              dailyIconsEnabledByProfile: persisted.dailyIconsEnabledByProfile ?? {},
-              animatedHomeWidgetEnabledByProfile:
-                persisted.animatedHomeWidgetEnabledByProfile ?? {},
-              alwaysOnVoiceEnabled: persisted.alwaysOnVoiceEnabled ?? false,
-              voskGrammarBiasEnabled: persisted.voskGrammarBiasEnabled ?? true,
-              alwaysOnWakeWordEnabled: persisted.alwaysOnWakeWordEnabled ?? false,
-              alwaysOnWakeWord: persisted.alwaysOnWakeWord ?? "هی خانه",
+              dailyIconAssignmentsByProfile: isJsonObject(persisted.dailyIconAssignmentsByProfile)
+                ? persisted.dailyIconAssignmentsByProfile
+                : {},
+              dailyIconsEnabledByProfile: isJsonObject(persisted.dailyIconsEnabledByProfile)
+                ? persisted.dailyIconsEnabledByProfile
+                : {},
+              animatedHomeWidgetEnabledByProfile: isJsonObject(
+                persisted.animatedHomeWidgetEnabledByProfile,
+              )
+                ? persisted.animatedHomeWidgetEnabledByProfile
+                : {},
+              alwaysOnVoiceEnabled: isJsonBoolean(persisted.alwaysOnVoiceEnabled)
+                ? persisted.alwaysOnVoiceEnabled
+                : false,
+              voskGrammarBiasEnabled: isJsonBoolean(persisted.voskGrammarBiasEnabled)
+                ? persisted.voskGrammarBiasEnabled
+                : true,
+              alwaysOnWakeWordEnabled: isJsonBoolean(persisted.alwaysOnWakeWordEnabled)
+                ? persisted.alwaysOnWakeWordEnabled
+                : false,
+              alwaysOnWakeWord:
+                isJsonString(persisted.alwaysOnWakeWord) &&
+                persisted.alwaysOnWakeWord.trim().length > 0
+                  ? persisted.alwaysOnWakeWord
+                  : "هی خانه",
               alwaysOnSensitivity,
-              alwaysOnFeedbackNotification: persisted.alwaysOnFeedbackNotification ?? true,
-              alwaysOnConversationGuardEnabled: persisted.alwaysOnConversationGuardEnabled ?? true,
-              alwaysOnLowBatteryGuardEnabled: persisted.alwaysOnLowBatteryGuardEnabled ?? true,
-              segmentPersonalizations: persisted.segmentPersonalizations ?? {},
-              groupPersonalizations: persisted.groupPersonalizations ?? {},
+              alwaysOnFeedbackNotification: isJsonBoolean(persisted.alwaysOnFeedbackNotification)
+                ? persisted.alwaysOnFeedbackNotification
+                : true,
+              alwaysOnConversationGuardEnabled: isJsonBoolean(
+                persisted.alwaysOnConversationGuardEnabled,
+              )
+                ? persisted.alwaysOnConversationGuardEnabled
+                : true,
+              alwaysOnLowBatteryGuardEnabled: isJsonBoolean(
+                persisted.alwaysOnLowBatteryGuardEnabled,
+              )
+                ? persisted.alwaysOnLowBatteryGuardEnabled
+                : true,
+              segmentPersonalizations: isJsonObject(persisted.segmentPersonalizations)
+                ? persisted.segmentPersonalizations
+                : {},
+              groupPersonalizations: isJsonObject(persisted.groupPersonalizations)
+                ? persisted.groupPersonalizations
+                : {},
               notificationsMode: isNotificationDisplayMode(persisted.notificationsMode)
                 ? persisted.notificationsMode
                 : "all",

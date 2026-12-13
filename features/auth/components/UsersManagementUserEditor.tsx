@@ -8,7 +8,7 @@ import { ShieldCheck } from "@/components/ui/hugeicons-groups/controls";
 import { Lock } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { CompositeDevice, Segment } from "@/features/iot/hooks/store/types";
+import type { CompositeDevice, Segment } from "@/features/iot";
 import { createDefaultPermissionsForRole, getUserDisplayName } from "../core/permissions";
 import type { AuthUser } from "../types";
 import { UsersManagementPermissionsForm } from "./UsersManagementPermissionsForm";

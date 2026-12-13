@@ -1,6 +1,7 @@
+import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { readKvSync, removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
 
-export const CLOUDFLARE_WORKER_URL_STORAGE_KEY = "cloudflare_worker_url";
+export const CLOUDFLARE_WORKER_URL_STORAGE_KEY = STORAGE_KEYS.CLOUDFLARE_WORKER_URL;
 
 type WorkerUrlListener = () => void;
 

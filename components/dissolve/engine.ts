@@ -11,6 +11,10 @@
  * const h = play({ source: canvas, ...rect, preset: 'dust', origin: { x, y } });
  * await h.done;
  */
+import {
+  DASHBOARD_EVENTS,
+  readDashboardPageVisibilityDetail,
+} from "@/lib/contracts/dashboardEvents";
 import { getDisplayDpr, subscribeDisplayDpr } from "@/lib/gpuDisplay";
 import { lookupCos, lookupSin, lookupSinPi } from "@/lib/gpuLut";
 import { MAX_GRAINS } from "./engine.constants";
@@ -385,10 +389,8 @@ function ensureStage(): Stage {
   };
 
   const handleVisibilityChange = (event?: Event) => {
-    const isDashboardVisibilityEvent =
-      event?.type === "dashboard:pagevisibilitychange" && event instanceof CustomEvent;
-
-    const isHidden = isDashboardVisibilityEvent ? event.detail === false : document.hidden;
+    const dashboardVisible = readDashboardPageVisibilityDetail(event);
+    const isHidden = dashboardVisible !== null ? !dashboardVisible : document.hidden;
 
     if (isHidden) {
       if (hiddenAt !== null) return;
@@ -443,7 +445,7 @@ function ensureStage(): Stage {
   addEventListener("resize", resize, { passive: true });
   window.visualViewport?.addEventListener("resize", resize);
   document.addEventListener("visibilitychange", handleVisibilityChange);
-  document.addEventListener("dashboard:pagevisibilitychange", handleVisibilityChange);
+  document.addEventListener(DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE, handleVisibilityChange);
   const unsubscribeDpr = subscribeDisplayDpr(resize);
 
   // Goo recipe: grains drawn offscreen, composited through blur + an alpha threshold
@@ -478,7 +480,7 @@ function ensureStage(): Stage {
       removeEventListener("resize", resize);
       window.visualViewport?.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-      document.removeEventListener("dashboard:pagevisibilitychange", handleVisibilityChange);
+      document.removeEventListener(DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE, handleVisibilityChange);
       unsubscribeDpr();
       svg.remove();
       shrink2dLayers();

@@ -1,11 +1,12 @@
 import { scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
+import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { readKvSync } from "@/lib/localDb/indexedKv";
 
 export type DashboardFontId = "dana" | "kalameh" | "pinar" | "shabnam" | "vazir";
 
 export const DEFAULT_DASHBOARD_FONT: DashboardFontId = "dana";
 
-const DASHBOARD_FONT_STORAGE_KEY = "dashboard_font_family";
+const DASHBOARD_FONT_STORAGE_KEY = STORAGE_KEYS.DASHBOARD_FONT;
 
 export interface DashboardFontFile {
   /**

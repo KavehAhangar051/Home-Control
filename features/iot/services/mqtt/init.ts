@@ -1,3 +1,4 @@
+import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { readKvSync } from "@/lib/localDb/indexedKv";
 import { getIoTStoreSnapshot, type IoTStoreBridge } from "../storeBridge";
 import {
@@ -761,7 +762,8 @@ export const ensureMqttFallbackStarted = () => {
   let hasStoredBroker = false;
 
   try {
-    hasStoredBroker = typeof window !== "undefined" && Boolean(readKvSync("mqtt_broker_url"));
+    hasStoredBroker =
+      typeof window !== "undefined" && Boolean(readKvSync(STORAGE_KEYS.MQTT_BROKER_URL));
   } catch {
     hasStoredBroker = false;
   }

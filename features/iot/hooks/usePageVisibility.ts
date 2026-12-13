@@ -5,13 +5,12 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { getMqttClient } from "@/features/iot/services/mqtt/client";
 import { publishPresence } from "@/features/iot/services/mqtt/systemPublishers";
 import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
+import { dispatchDashboardPageVisibility } from "@/lib/contracts/dashboardEvents";
 
 const syncDocumentPageHidden = (isVisible: boolean) => {
   if (typeof document !== "undefined") {
     document.documentElement.dataset.pageHidden = isVisible ? "false" : "true";
-    document.dispatchEvent(
-      new CustomEvent<boolean>("dashboard:pagevisibilitychange", { detail: isVisible }),
-    );
+    dispatchDashboardPageVisibility(isVisible);
   }
 };
 

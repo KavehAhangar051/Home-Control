@@ -98,6 +98,23 @@
 - If GitHub tag protection prevents an authorized release, report the ruleset/permission failure; do not bypass it.
 - Report exact version bump, expected tag, commit, and workflow/artifact status. Distinguish completed, failed, and unverified (not awaited) steps; never present an unverified step as done.
 
+## AI-First Engineering Gates
+Style, formatting, lint rules, types, and unused exports/cycles are already enforced by `biome`, `oxlint`, `tsc`, and `knip`. Human and agent engineering effort focuses on specifications, explicit boundaries, and runtime behavior.
+
+### 1. Spec-First & Acceptance Criteria (Before Non-Trivial Changes)
+Before modifying production code for any non-trivial feature, refactor, or bug fix, define a brief contract covering:
+1. **Expected Behavior**: measurable input/output outcomes and user-visible invariants.
+2. **Affected Boundaries & Contracts**: cross-feature public entry points (`features/*/index.ts` or `features/*/public/*`), typed storage keys (`lib/contracts/storageContracts.ts`), and custom DOM events (`lib/contracts/dashboardEvents.ts`). Never bypass feature boundaries with direct internal imports or introduce implicit string keys/events.
+3. **Mandatory Edge Cases & Failure Modes**: corrupted/legacy persisted state, network or Worker outages, invalid configuration values, restricted RBAC/Bridge Auth states, and listener/timer cleanup. Verify them with deterministic tests in `tests/`.
+
+### 2. 5-Axis Behavioral Review Checklist (Before Finalizing)
+Verify every non-trivial change against all five behavioral axes before committing:
+- **Behavior Regressions**: Existing workflows, store hydration, and public cross-feature contracts preserve expected behavior with deterministic test coverage.
+- **Security Assumptions**: RBAC and `lib/authSessionBridge.ts` checks fail closed for suspended or restricted users; external JSON/storage/Worker payloads are validated at I/O boundaries; no tokens, secrets, or unvalidated URLs leak across trust boundaries.
+- **Data Integrity**: Store migrations, KV/OPFS persistence, and ESP/Cloudflare mappers recover safely from `null`, malformed, incomplete, or legacy records without corrupting user data.
+- **Failure Handling**: Outages (Cloudflare 4xx/5xx/offline, throwing `Storage`, invalid MQTT settings) degrade gracefully with bounded retries/circuit breakers, and every event/store/MQTT subscription or timer cleans up idempotently.
+- **Rollout Safety**: Storage key formats, event payloads, and API envelopes remain backward-compatible with already-installed PWA/Android WebView clients and deployed Cloudflare Workers, and track version metadata is bumped only for affected tracks.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

@@ -23,6 +23,7 @@ import {
 import type { EspConfig } from "@/features/iot/services/esp32Config";
 import { cancelIdleStorageWrite } from "@/lib/asyncScheduler";
 import { getActiveAuthUserSnapshot } from "@/lib/authSessionBridge";
+import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { debugLog } from "@/lib/debug";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import {
@@ -184,8 +185,8 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
   const clearLocalCache = useCallback(() => {
     if (globalThis.window === undefined) return;
 
-    cancelIdleStorageWrite("cached_esp_config");
-    void removeKv("cached_esp_config");
+    cancelIdleStorageWrite(STORAGE_KEYS.CACHED_ESP_CONFIG);
+    void removeKv(STORAGE_KEYS.CACHED_ESP_CONFIG);
   }, []);
 
   const readLocalCache = useCallback((): EspConfig | null => {
@@ -194,7 +195,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
     if (!getActiveAuthUserSnapshot()) return null;
 
     try {
-      const cached = readKvSync("cached_esp_config");
+      const cached = readKvSync(STORAGE_KEYS.CACHED_ESP_CONFIG);
 
       if (!cached) return null;
 
@@ -297,11 +298,11 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
           writeLocalCache: (cfConfig) => {
             if (globalThis.window === undefined) return false;
 
-            cancelIdleStorageWrite("cached_esp_config");
+            cancelIdleStorageWrite(STORAGE_KEYS.CACHED_ESP_CONFIG);
 
             try {
               // writeKvSync updates the in-memory mirror atomically and persists asynchronously to IndexedDB + OPFS.
-              void writeKvSync("cached_esp_config", JSON.stringify(cfConfig));
+              void writeKvSync(STORAGE_KEYS.CACHED_ESP_CONFIG, JSON.stringify(cfConfig));
 
               return true;
             } catch (error) {

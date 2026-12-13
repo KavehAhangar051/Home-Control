@@ -6,7 +6,7 @@ import { GlobalToastProvider } from "@/components/dissolve/global-toast-provider
 import { MotionProvider } from "@/components/MotionProvider";
 import RuntimeDiagnosticsBootstrap from "@/components/RuntimeDiagnosticsBootstrap";
 import CapacitorUpdaterBootstrap from "@/features/settings/public/CapacitorUpdaterBootstrap";
-import DailyIconRuntime from "@/features/settings/components/daily-icons/DailyIconRuntime";
+import DailyIconRuntime from "@/features/settings/public/DailyIconRuntime";
 import "./globals.css"; // Global styles
 
 const dana = localFont({

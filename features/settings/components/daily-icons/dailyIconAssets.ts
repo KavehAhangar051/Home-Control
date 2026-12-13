@@ -1,4 +1,4 @@
-import type { DailyIconAssignment } from "@/features/iot/hooks/store/dailyIcons";
+import type { DailyIconAssignment } from "@/features/iot/public/DailyIcons";
 
 export const DAILY_ICON_PRESETS = [
   { id: "mandala", name: "ماندالای زرین", path: "/icons/daily-defaults/mandala.webp" },

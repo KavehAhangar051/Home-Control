@@ -1,6 +1,6 @@
 "use client";
 
-import type { DailyIconAssignment } from "@/features/iot/hooks/store/dailyIcons";
+import type { DailyIconAssignment } from "@/features/iot/public/DailyIcons";
 import { getDailyIconPresetUrl } from "./dailyIconAssets";
 
 const DATABASE_NAME = "home-control-daily-icons";
