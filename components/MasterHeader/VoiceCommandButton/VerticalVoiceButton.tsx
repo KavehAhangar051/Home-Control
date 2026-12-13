@@ -41,7 +41,7 @@ export default function VerticalVoiceButton({
             isListening ? "text-accent4" : "text-sidebar-muted"
           } ${isListening && animationsEnabled ? "animate-pulse" : ""}`}
         />
-        <span className="truncate text-sm">{isListening ? "در حال شنیدن..." : "فرمان صوتی"}</span>
+        <span className="truncate text-sm">{isListening ? "در حال شنیدن…" : "فرمان صوتی"}</span>
       </div>
       <kbd className="hidden rounded border border-sidebar-border bg-sidebar-control-bg px-1.5 py-0.5 font-mono text-[11px] font-normal text-sidebar-muted md:inline-block">
         نگه‌دارید
