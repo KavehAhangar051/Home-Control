@@ -339,7 +339,7 @@ export function ConditionActionItem({
               className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm sm:min-h-11 sm:text-sm"
             >
               <option value="">
-                {outputSegments.length === 0 ? "ابتدا یک قطعه خروجی بسازید" : "انتخاب خروجی هدف..."}
+                {outputSegments.length === 0 ? "ابتدا یک قطعه خروجی بسازید" : "انتخاب خروجی هدف…"}
               </option>
               {hasOrphanTarget && (
                 <option value={normalizedPin}>GPIO {normalizedPin} (قطعه ثبت‌شده قبلی)</option>

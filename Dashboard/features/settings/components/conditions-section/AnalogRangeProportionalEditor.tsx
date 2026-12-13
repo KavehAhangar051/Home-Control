@@ -135,7 +135,7 @@ export function AnalogRangeProportionalEditor({
                       <option value="">
                         {analogOutputSegments.length === 0
                           ? "ابتدا یک خروجی آنالوگ (PWM) بسازید"
-                          : "انتخاب خروجی آنالوگ..."}
+                          : "انتخاب خروجی آنالوگ…"}
                       </option>
                       {hasOrphanTarget && (
                         <option value={targetPin}>GPIO {targetPin} (ثبت‌شده قبلی)</option>

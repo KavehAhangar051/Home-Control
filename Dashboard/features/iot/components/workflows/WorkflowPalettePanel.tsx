@@ -145,7 +145,7 @@ export default function WorkflowPalettePanel({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             aria-label="جستجو در کتابخانه گره‌ها"
-            placeholder="جستجو..."
+            placeholder="جستجو…"
             className="h-8 w-full rounded-lg border border-border-color bg-bg-main ps-8 pe-7 text-[11px] text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-accent3 focus-visible:ring-2 focus-visible:ring-accent3/35"
           />
           {query.length > 0 && (

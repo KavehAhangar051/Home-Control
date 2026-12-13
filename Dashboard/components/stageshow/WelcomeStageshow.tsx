@@ -306,7 +306,7 @@ function ModulesScene({
                     />
                   ) : (
                     <StageRollText
-                      text={ackPending ? "همگام‌سازی..." : "آماده اتصال"}
+                      text={ackPending ? "همگام‌سازی…" : "آماده اتصال"}
                       reducedMotion={reducedMotion}
                     />
                   )}
@@ -365,7 +365,7 @@ function AutomationScene({
   const pendingAction = beat === 2;
   const triggered = beat >= 3 && beat <= 4;
 
-  const statusText = triggered ? "روشن شد" : pendingAction ? "در حال اجرا..." : "در انتظار زمان";
+  const statusText = triggered ? "روشن شد" : pendingAction ? "در حال اجرا…" : "در انتظار زمان";
 
   return (
     <div className="flex flex-col items-stretch">

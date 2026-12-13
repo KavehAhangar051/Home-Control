@@ -90,8 +90,8 @@ export default function OtaSection() {
     // Native capability is determined by the Capacitor runtime, not by the
     // optional version-inspection call. A failed current() must never leave
     // the primary update action permanently disabled.
-    setActiveVersion("در حال دریافت...");
-    setNativeVersion("در حال دریافت...");
+    setActiveVersion("در حال دریافت…");
+    setNativeVersion("در حال دریافت…");
 
     let isMounted = true;
 
@@ -402,7 +402,7 @@ export default function OtaSection() {
 
   return (
     <div className="min-w-0 space-y-fluid-sm text-start" dir="rtl">
-      {android && nativeVersion !== "در حال دریافت..." ? (
+      {android && nativeVersion !== "در حال دریافت…" ? (
         <NativeUpdateCard
           key={nativeVersion}
           currentVersion={nativeVersion}

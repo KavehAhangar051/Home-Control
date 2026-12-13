@@ -37,14 +37,14 @@ const BROKER_STATE_VIEW: Record<
     isHealthy: true,
   },
   connecting: {
-    title: "در حال اتصال...",
+    title: "در حال اتصال…",
     detail: "در حال برقراری ارتباط با بروکر.",
     toneClass: "text-warning",
     isPending: true,
     isHealthy: false,
   },
   reconnecting: {
-    title: "در حال تلاش مجدد...",
+    title: "در حال تلاش مجدد…",
     detail: "ارتباط موقتاً قطع شده و دوباره برقرار می‌شود.",
     toneClass: "text-warning",
     isPending: true,
