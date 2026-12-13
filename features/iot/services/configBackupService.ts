@@ -29,6 +29,7 @@ import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import type { JsonValue } from "@/lib/json";
 import { removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
 import { applyBackupPreferencesToLiveStore } from "./configBackup.preferences";
+import { saveVoiceEdits } from "./voiceCommandJournal";
 import { parseDashboardBackupPayload } from "./configBackup.schema";
 import {
   DASHBOARD_BACKUP_SCHEMA,
@@ -123,6 +124,7 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
     setCloudflareWorkerUrl(bundle.connection.cloudflareWorkerUrl);
   }
 
+  saveVoiceEdits(useIoTStore.getState().voiceCommands, bundle.espConfig.voiceCommands ?? []);
   useIoTStore.getState().applyEspConfig(bundle.espConfig);
 
   if (FEATURE_FLAGS.configLocalCache && globalThis.window !== undefined) {

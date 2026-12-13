@@ -25,6 +25,7 @@ import kotlin.math.sqrt
  * by AlwaysOnVoiceService, AndroidRuntimePermissionsPlugin, and KotlinVoicePlugin.
  */
 object VoiceAudioDsp {
+    const val FALLBACK_GRAMMAR = """["هی خانه","روشن کن","خاموش کن","باز کن","ببند","درصد","صفر یک دو سه چهار پنج شش هفت هشت نه ده بیست سی چهل پنجاه شصت هفتاد هشتاد نود صد","[unk]"]"""
     fun interface GrammarPrewarmListener {
         fun onGrammarConfigUpdated(grammarJson: String, useGrammarBias: Boolean)
     }
@@ -168,6 +169,29 @@ object VoiceAudioDsp {
             val rmsNorm = sqrt(meanSq) / 8192.0
             outMetrics[3] = if (rmsNorm >= 1.0) 1.0 else rmsNorm
         }
+    }
+
+    /** Raw-domain SNR gate keeps the noise estimator independent of the boosted samples.
+     * One smoothed gain per stream; silence does not enter the sample loop. */
+    @JvmStatic
+    fun preGain(buffer: ShortArray, offset: Int, length: Int, power: Double,
+                floorPower: Double, speechBand: Boolean, previous: Double): Double {
+        if (!speechBand || power < 64.0 * 64.0 || power < floorPower * 2.56) return 1.0
+        val target = (900.0 / sqrt(power)).coerceIn(1.0, 4.0)
+        val endGain = previous + (target - previous) * (if (target < previous) 0.85 else 0.35)
+        val step = (endGain - previous) / length
+        var gain = previous
+        for (i in offset until offset + length) {
+            gain += step
+            val x = buffer[i] * gain
+            val excess = kotlin.math.abs(x) - 24000.0
+            val limited = if (excess <= 0.0) x else {
+                val magnitude = 24000.0 + 8767.0 * excess / (8767.0 + excess)
+                if (x < 0) -magnitude else magnitude
+            }
+            buffer[i] = limited.toInt().toShort()
+        }
+        return endGain
     }
 
     /**
@@ -399,7 +423,7 @@ object VoiceAudioDsp {
      */
     @JvmStatic
     fun buildGrammarJson(phrases: JSONArray?): String {
-        if (phrases == null || phrases.length() == 0) return ""
+        if (phrases == null || phrases.length() == 0) return FALLBACK_GRAMMAR
         val seen = LinkedHashSet<String>(min(phrases.length(), MAX_GRAMMAR_ENTRIES))
         val limit = min(phrases.length(), MAX_GRAMMAR_ENTRIES)
         for (i in 0 until limit) {
@@ -407,7 +431,7 @@ object VoiceAudioDsp {
             if (item.isEmpty() || item == "[unk]") continue
             seen.add(item)
         }
-        if (seen.isEmpty()) return ""
+        if (seen.isEmpty()) return FALLBACK_GRAMMAR
 
         val out = StringBuilder(seen.size * 18 + 16)
         out.append('[')
@@ -527,6 +551,7 @@ class KotlinVoicePlugin : Plugin() {
         }
         editor.apply()
 
+        if (useGrammarBias && (grammarJson.isEmpty() || grammarJson == "[]")) grammarJson = VoiceAudioDsp.FALLBACK_GRAMMAR
         VoiceAudioDsp.notifyGrammarPrewarm(grammarJson, useGrammarBias)
 
         if (AlwaysOnVoiceService.isRunning()) {

@@ -36,7 +36,7 @@ export default function VoiceCommandsSection() {
       matchingMode: "semantic" as const,
     };
 
-    setVoiceCommands([...(voiceCommands || []), newCommand]);
+    setVoiceCommands((current) => [...current, newCommand]);
     setEditingCommandId(newCommand.id);
     setNewCommandPhrase(newCommand.phrase);
     setMatchingMode("semantic");
@@ -44,7 +44,7 @@ export default function VoiceCommandsSection() {
   };
 
   const handleDeleteCommand = (id: string) => {
-    setVoiceCommands((voiceCommands || []).filter((cmd) => cmd.id !== id));
+    setVoiceCommands((current) => current.filter((cmd) => cmd.id !== id));
 
     if (editingCommandId === id) setEditingCommandId(null);
   };
@@ -58,8 +58,8 @@ export default function VoiceCommandsSection() {
       return;
     }
 
-    setVoiceCommands(
-      (voiceCommands || []).map((cmd) =>
+    setVoiceCommands((current) =>
+      current.map((cmd) =>
         cmd.id === id
           ? {
               ...cmd,

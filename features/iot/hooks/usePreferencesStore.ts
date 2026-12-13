@@ -184,6 +184,7 @@ export interface GroupPersonalization {
 
 interface VoicePreferences {
   /** Local Android Vosk quality/always-on preferences (never synced to ESP32/Cloudflare). */
+  alwaysOnContinueWhenAppClosed: boolean;
   alwaysOnVoiceEnabled: boolean;
   voskGrammarBiasEnabled: boolean;
   alwaysOnWakeWordEnabled: boolean;
@@ -459,11 +460,12 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           resetSliderStyle: () => set({ sliderStyle: DEFAULT_SLIDER_STYLE }),
 
           setVoicePreference: (key, value) => set({ [key]: value }),
-          alwaysOnVoiceEnabled: false,
+          alwaysOnContinueWhenAppClosed: false,
+          alwaysOnVoiceEnabled: true,
           voskGrammarBiasEnabled: true,
-          alwaysOnWakeWordEnabled: false,
+          alwaysOnWakeWordEnabled: true,
           alwaysOnWakeWord: "هی خانه",
-          alwaysOnSensitivity: "balanced",
+          alwaysOnSensitivity: "quiet",
           alwaysOnFeedbackNotification: true,
           alwaysOnConversationGuardEnabled: true,
           alwaysOnLowBatteryGuardEnabled: true,
@@ -562,7 +564,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
         }),
         {
           name: PREFERENCES_STORAGE_KEY,
-          version: 14,
+          version: 15,
           migrate: (persistedState) => {
             const persisted = readPersistedPreferences(
               isDecodedJson(persistedState) ? persistedState : {},
@@ -612,7 +614,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               persisted.alwaysOnSensitivity === "balanced" ||
               persisted.alwaysOnSensitivity === "noisy"
                 ? persisted.alwaysOnSensitivity
-                : "balanced";
+                : "quiet";
 
             // SAFETY: Zustand persist supplies the stored partial snapshot here; merging it over current defaults reconstructs every required PreferencesStoreState field.
             return {
@@ -635,15 +637,16 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               )
                 ? persisted.animatedHomeWidgetEnabledByProfile
                 : {},
+              alwaysOnContinueWhenAppClosed: persisted.alwaysOnContinueWhenAppClosed === true,
               alwaysOnVoiceEnabled: isJsonBoolean(persisted.alwaysOnVoiceEnabled)
                 ? persisted.alwaysOnVoiceEnabled
-                : false,
+                : true,
               voskGrammarBiasEnabled: isJsonBoolean(persisted.voskGrammarBiasEnabled)
                 ? persisted.voskGrammarBiasEnabled
                 : true,
               alwaysOnWakeWordEnabled: isJsonBoolean(persisted.alwaysOnWakeWordEnabled)
                 ? persisted.alwaysOnWakeWordEnabled
-                : false,
+                : true,
               alwaysOnWakeWord:
                 isJsonString(persisted.alwaysOnWakeWord) &&
                 persisted.alwaysOnWakeWord.trim().length > 0
@@ -707,6 +710,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             hapticsEnabled: state.hapticsEnabled,
             wakeLockEnabled: state.wakeLockEnabled,
             sliderStyle: state.sliderStyle,
+            alwaysOnContinueWhenAppClosed: state.alwaysOnContinueWhenAppClosed,
             alwaysOnVoiceEnabled: state.alwaysOnVoiceEnabled,
             voskGrammarBiasEnabled: state.voskGrammarBiasEnabled,
             alwaysOnWakeWordEnabled: state.alwaysOnWakeWordEnabled,

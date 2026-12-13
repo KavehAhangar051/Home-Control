@@ -1,5 +1,8 @@
 "use client";
 
+import { subscribeActiveAuthUserSnapshot } from "@/lib/authSessionBridge";
+import { readVoiceJournal, voiceScope } from "../services/voiceCommandJournal";
+import { subscribeCloudflareWorkerUrl } from "../services/cloudflare/config";
 import { create, type StateCreator } from "zustand";
 import { devtools, subscribeWithSelector } from "zustand/middleware";
 import { registerIoTStoreBridge } from "@/features/iot/services/storeBridge";
@@ -36,6 +39,20 @@ export const useIoTStore =
         }),
       )
     : create<IoTStoreState>()(iotStoreCreator);
+
+let currentVoiceScope = voiceScope();
+
+function hydrateScopedVoiceCommands() {
+  const scope = voiceScope();
+
+  if (scope === currentVoiceScope) return;
+  currentVoiceScope = scope;
+  useIoTStore.setState({ voiceCommands: readVoiceJournal()?.commands ?? [] });
+}
+
+subscribeActiveAuthUserSnapshot(hydrateScopedVoiceCommands);
+
+subscribeCloudflareWorkerUrl(hydrateScopedVoiceCommands);
 
 /**
  * Personal presentation settings are persisted in the dedicated browser-local

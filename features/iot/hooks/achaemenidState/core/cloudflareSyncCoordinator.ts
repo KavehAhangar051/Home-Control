@@ -6,6 +6,7 @@ export interface CloudflareInitSyncDeps {
   isCloudflareEnabled: () => boolean;
   isOnline: () => boolean;
   isBypassed: () => boolean;
+  reconcileRemote?: (config: EspConfig) => EspConfig;
   fetchConfig: (timeoutMs: number) => Promise<EspConfig | null>;
   /** Snapshot of locally owned config used to reject a remote read made stale by local edits. */
   getLocalConfigSignature?: () => string;
@@ -186,7 +187,7 @@ export async function executeCloudflareInitSync(
     try {
       const timeoutMs = attemptCount === 1 ? firstAttemptTimeoutMs : 1800;
       const localSignatureBeforeFetch = deps.getLocalConfigSignature?.();
-      const cfConfig = await deps.fetchConfig(timeoutMs);
+      let cfConfig = await deps.fetchConfig(timeoutMs);
 
       if (deps.isBypassed()) return { kind: "aborted_by_bypass" };
 
@@ -221,6 +222,8 @@ export async function executeCloudflareInitSync(
         if (cfConfig.worker_url) {
           deps.onWorkerUrlChange(cfConfig.worker_url);
         }
+
+        if (deps.reconcileRemote) cfConfig = deps.reconcileRemote(cfConfig);
 
         const cachePersisted = deps.configLocalCacheEnabled ? deps.writeLocalCache(cfConfig) : null;
 

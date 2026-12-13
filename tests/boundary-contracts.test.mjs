@@ -310,7 +310,7 @@ describe("Store migration & schema guards (usePreferencesStore & useIoTStore)", 
 
     for (const corrupted of [null, undefined, "corrupted-json", 42, ["bad"]]) {
       const migrated = migrate(corrupted, 1);
-      assert.equal(migrated.alwaysOnSensitivity, "balanced");
+      assert.equal(migrated.alwaysOnSensitivity, "quiet");
       assert.equal(migrated.notificationsMode, "all");
       assert.equal(migrated.alwaysOnWakeWord, "هی خانه");
       assert.deepEqual(migrated.themeOverrides, {});
@@ -345,9 +345,12 @@ describe("Store migration & schema guards (usePreferencesStore & useIoTStore)", 
     assert.equal(migrated.workspaceDisplayMode, "grid");
     assert.deepEqual(migrated.themeOverrides, {});
     assert.deepEqual(migrated.dailyIconAssignmentsByProfile, {});
-    assert.equal(migrated.alwaysOnVoiceEnabled, false);
+    assert.equal(migrated.alwaysOnVoiceEnabled, true);
+    assert.equal(migrated.alwaysOnWakeWordEnabled, true);
+    assert.equal(migrated.alwaysOnContinueWhenAppClosed, false);
+    assert.equal(migrate({ alwaysOnVoiceEnabled: false }, 14).alwaysOnVoiceEnabled, false);
     assert.equal(migrated.alwaysOnWakeWord, "هی خانه");
-    assert.equal(migrated.alwaysOnSensitivity, "balanced");
+    assert.equal(migrated.alwaysOnSensitivity, "quiet");
     assert.equal(migrated.notificationsMode, "all");
   });
 

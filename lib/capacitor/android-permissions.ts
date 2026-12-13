@@ -80,6 +80,16 @@ export type AndroidAlwaysOnVoiceStatus =
   | "error";
 
 export interface AndroidAlwaysOnVoiceConfig {
+  continueWhenAppClosed?: boolean;
+  nativePlan?: {
+    host: string;
+    expiresAt: number;
+    routes: Array<{
+      phrase: string;
+      actions: Array<{ pin: string; state: boolean; timer?: number }>;
+    }>;
+  };
+  automatic?: boolean;
   grammarBiasEnabled?: boolean;
   grammarPhrases?: string[];
   sensitivity?: AndroidAlwaysOnVoiceSensitivity;
@@ -89,6 +99,8 @@ export interface AndroidAlwaysOnVoiceConfig {
 }
 
 export interface AndroidAlwaysOnVoiceState {
+  userStopped?: boolean;
+  supportsClosedCommands?: boolean;
   running: boolean;
   status: AndroidAlwaysOnVoiceStatus;
   hasActiveModel: boolean;
@@ -104,6 +116,7 @@ export interface AndroidAlwaysOnTranscriptEvent {
 }
 
 export interface AndroidAlwaysOnStateEvent {
+  userStopped?: boolean;
   running: boolean;
   status: AndroidAlwaysOnVoiceStatus;
   error?: string;
@@ -352,20 +365,6 @@ export async function updateAndroidAlwaysOnVoiceConfig(
     await AndroidRuntimePermissions.updateAlwaysOnVoiceConfig(options);
   } catch {
     // Ignore gracefully on older native APK builds.
-  }
-}
-
-export async function drainAndroidPendingAlwaysOnTranscripts(): Promise<
-  AndroidAlwaysOnTranscriptEvent[]
-> {
-  if (!isAndroidNativeRuntime()) return [];
-
-  try {
-    const result = await AndroidRuntimePermissions.drainPendingAlwaysOnTranscripts();
-
-    return Array.isArray(result.events) ? result.events : [];
-  } catch {
-    return [];
   }
 }
 

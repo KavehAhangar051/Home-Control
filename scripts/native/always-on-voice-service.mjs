@@ -1,9 +1,11 @@
+import { prepareClosedVoiceDispatch } from "./closed-voice-dispatch.mjs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const ALWAYS_ON_SERVICE_CLASS = "AlwaysOnVoiceService";
 
 export async function prepareAlwaysOnVoiceService(sourceDirectory, packageName) {
+  await prepareClosedVoiceDispatch(sourceDirectory, packageName);
   const servicePath = path.join(sourceDirectory, `${ALWAYS_ON_SERVICE_CLASS}.java`);
   const serviceSource = String.raw`package ${packageName};
 
@@ -99,7 +101,10 @@ public class AlwaysOnVoiceService extends Service {
     private static final long MAX_UTTERANCE_MS = 7000L;
     private static final long PARTIAL_PROBE_INTERVAL_MS = 240L;
     private static final long WAKE_ARMED_WINDOW_MS = 5000L; // Supports natural two-breath wake word + command
-    private static final long PENDING_FRESHNESS_MS = 8000L;
+    static final String PREF_CONTINUE = "always_on_continue_closed";
+    static final String PREF_USER_STOP = "always_on_user_stopped";
+    private static volatile boolean taskRemoved;
+    private volatile AudioRecord liveRecorder;
     private static final long AUDIO_MODE_CHECK_INTERVAL_MS = 1200L;
     private static final long WAKE_LOCK_TIMEOUT_MS = 10L * 60L * 1000L;
     private static final long WAKE_LOCK_RENEW_INTERVAL_MS = 5L * 60L * 1000L;
@@ -200,6 +205,7 @@ public class AlwaysOnVoiceService extends Service {
     }
 
     public static void setEventListener(EventListener listener) {
+        taskRemoved = false;
         eventListener = listener;
     }
 
@@ -217,32 +223,8 @@ public class AlwaysOnVoiceService extends Service {
         JSArray output = new JSArray();
         if (context == null) return output;
         SharedPreferences prefs = context.getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
-        String raw = prefs.getString(PREF_PENDING_TRANSCRIPTS, "");
-        if (raw == null || raw.isEmpty()) return output;
+        // Compatibility with older WebViews: discard the legacy queue, never replay it.
         prefs.edit().remove(PREF_PENDING_TRANSCRIPTS).apply();
-        long now = System.currentTimeMillis();
-        try {
-            JSONArray stored = new JSONArray(raw);
-            for (int i = 0; i < stored.length(); i++) {
-                JSONObject item = stored.optJSONObject(i);
-                if (item == null) continue;
-                long ts = item.optLong("timestamp", 0L);
-                if (now - ts > PENDING_FRESHNESS_MS) continue;
-                JSObject ev = new JSObject();
-                ev.put("transcript", item.optString("transcript", ""));
-                ev.put("timestamp", ts);
-                JSArray alts = new JSArray();
-                JSONArray storedAlts = item.optJSONArray("alternatives");
-                if (storedAlts != null) {
-                    for (int j = 0; j < storedAlts.length(); j++) {
-                        String val = storedAlts.optString(j, "").trim();
-                        if (!val.isEmpty()) alts.put(val);
-                    }
-                }
-                ev.put("alternatives", alts);
-                output.put(ev);
-            }
-        } catch (Exception ignored) {}
         return output;
     }
 
@@ -267,8 +249,13 @@ public class AlwaysOnVoiceService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        String action = intent == null ? ACTION_START : intent.getAction();
+        SharedPreferences settings = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
+        settings.edit().remove(PREF_PENDING_TRANSCRIPTS).apply();
+        String action = intent == null ? ACTION_STOP : intent.getAction();
         if (ACTION_STOP.equals(action)) {
+            if (intent != null && intent.getBooleanExtra("userStop", false)) {
+                settings.edit().putBoolean(PREF_USER_STOP,true).apply();
+            }
             stopAlwaysOnInternal("stopped", null);
             stopSelf();
             return START_NOT_STICKY;
@@ -277,8 +264,8 @@ public class AlwaysOnVoiceService extends Service {
             if (runningFlag.get()) {
                 configReloadRequested.set(true);
                 updateForegroundNotificationIfChanged();
-            }
-            return START_STICKY;
+            } else stopSelf();
+            return START_NOT_STICKY;
         }
 
         SharedPreferences prefs = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
@@ -306,7 +293,7 @@ public class AlwaysOnVoiceService extends Service {
         acquireOrRenewWakeLock(true);
         if (workerThread != null && workerThread.isAlive()) {
             configReloadRequested.set(true);
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
 
         stopRequested.set(false);
@@ -316,7 +303,20 @@ public class AlwaysOnVoiceService extends Service {
         workerThread = new Thread(this::runRecognitionLoop, "HomeControl-AlwaysOnVosk");
         workerThread.setDaemon(true);
         workerThread.start();
-        return START_STICKY;
+        return START_NOT_STICKY;
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        taskRemoved = true;
+        pausedForPushToTalk.set(false);
+        SharedPreferences prefs = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
+        prefs.edit().remove(PREF_PENDING_TRANSCRIPTS).apply();
+        if (!prefs.getBoolean(PREF_CONTINUE,false)) {
+            stopAlwaysOnInternal("stopped", null);
+            stopSelf();
+        }
+        super.onTaskRemoved(rootIntent);
     }
 
     @Override
@@ -327,6 +327,11 @@ public class AlwaysOnVoiceService extends Service {
 
     private void stopAlwaysOnInternal(String status, String error) {
         stopRequested.set(true);
+        ClosedVoiceDispatch.configure(this, null);
+        AudioRecord recorder = liveRecorder;
+        if (recorder != null) {
+            try { recorder.stop(); } catch (RuntimeException ignored) {}
+        }
         Thread thread = workerThread;
         workerThread = null;
         if (thread != null && thread != Thread.currentThread()) {
@@ -429,7 +434,7 @@ public class AlwaysOnVoiceService extends Service {
         }
 
         Intent stopIntent = new Intent(this, AlwaysOnVoiceService.class);
-        stopIntent.setAction(ACTION_STOP);
+        stopIntent.setAction(ACTION_STOP).putExtra("userStop", true);
         PendingIntent stopPending = PendingIntent.getService(
             this,
             NOTIFICATION_ID + 1,
@@ -447,7 +452,7 @@ public class AlwaysOnVoiceService extends Service {
 
     private void startForegroundWithNotification() {
         SharedPreferences prefs = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
-        String wakeLabel = safeTrim(prefs.getString(PREF_WAKE_LABEL, ""));
+        String wakeLabel = safeTrim(prefs.getString(PREF_WAKE_LABEL, "هی خانه"));
         String statusSnapshot = currentStatus;
         lastNotificationSignature = statusSnapshot + "|" + wakeLabel;
         Notification notification = buildForegroundNotification(statusSnapshot, wakeLabel);
@@ -460,7 +465,7 @@ public class AlwaysOnVoiceService extends Service {
 
     private void updateForegroundNotificationIfChanged() {
         SharedPreferences prefs = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
-        String wakeLabel = safeTrim(prefs.getString(PREF_WAKE_LABEL, ""));
+        String wakeLabel = safeTrim(prefs.getString(PREF_WAKE_LABEL, "هی خانه"));
         String statusSnapshot = currentStatus;
         String nextSignature = statusSnapshot + "|" + wakeLabel;
         if (nextSignature.equals(lastNotificationSignature)) {
@@ -601,72 +606,40 @@ public class AlwaysOnVoiceService extends Service {
 
     private void dispatchCandidates(List<String> candidates) {
         if (candidates == null || candidates.isEmpty()) return;
-        String primary = candidates.get(0);
+        final List<String> copy = new ArrayList<>(candidates);
         long now = System.currentTimeMillis();
-        EventListener listener = eventListener;
-        if (listener != null) {
-            final List<String> copy = new ArrayList<>(candidates);
-            mainHandler.post(() -> {
-                EventListener current = eventListener;
-                if (current != null) {
-                    current.onTranscript(primary, copy, now);
-                } else {
-                    storePendingTranscript(primary, copy, now);
-                }
-            });
-            return;
-        }
-        storePendingTranscript(primary, candidates, now);
+        EventListener target = eventListener;
+        mainHandler.post(() -> {
+            if (stopRequested.get() || System.currentTimeMillis() - now > 2000L) return;
+            if (!taskRemoved && target != null && target == eventListener) {
+                target.onTranscript(copy.get(0), copy, now);
+                return;
+            }
+            SharedPreferences prefs = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
+            if ((taskRemoved || eventListener == null) && prefs.getBoolean(PREF_CONTINUE, false)) {
+                ClosedVoiceDispatch.dispatch(getApplicationContext(), copy, prefs.getString(PREF_WAKE_LABEL, "هی خانه"));
+            }
+        });
     }
 
-    private void storePendingTranscript(String primary, List<String> alternatives, long timestampMs) {
-        try {
-            SharedPreferences prefs = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
-            JSONArray queue = new JSONArray();
-            String existing = prefs.getString(PREF_PENDING_TRANSCRIPTS, "");
-            if (existing != null && !existing.isEmpty()) {
-                JSONArray prev = new JSONArray(existing);
-                int start = Math.max(0, prev.length() - 2);
-                for (int i = start; i < prev.length(); i++) {
-                    JSONObject old = prev.optJSONObject(i);
-                    if (old != null && timestampMs - old.optLong("timestamp", 0L) <= PENDING_FRESHNESS_MS) {
-                        queue.put(old);
-                    }
-                }
-            }
-            JSONObject entry = new JSONObject();
-            entry.put("transcript", primary);
-            entry.put("timestamp", timestampMs);
-            JSONArray altJson = new JSONArray();
-            for (String alt : alternatives) {
-                altJson.put(alt);
-            }
-            entry.put("alternatives", altJson);
-            queue.put(entry);
-            prefs.edit().putString(PREF_PENDING_TRANSCRIPTS, queue.toString()).apply();
-        } catch (Exception ignored) {}
+    private String activeGrammar(SharedPreferences prefs, boolean enabled) {
+        if (!enabled) return "";
+        String grammar = prefs.getString(PREF_GRAMMAR_JSON, "");
+        return grammar == null || grammar.isEmpty() || "[]".equals(grammar) ? VoiceAudioDsp.FALLBACK_GRAMMAR : grammar;
     }
 
     private String computeRecognizerSignature(SharedPreferences prefs) {
         boolean useGrammar = prefs.getBoolean(PREF_GRAMMAR_ENABLED, true);
-        String grammarJson = useGrammar ? prefs.getString(PREF_GRAMMAR_JSON, "") : "";
+        String grammarJson = activeGrammar(prefs, useGrammar);
         return VoiceAudioDsp.computeGrammarSignature(useGrammar, grammarJson);
     }
 
     private Recognizer createRecognizer(Model model, SharedPreferences prefs) throws IOException {
         boolean useGrammar = prefs.getBoolean(PREF_GRAMMAR_ENABLED, true);
-        String grammarJson = useGrammar ? prefs.getString(PREF_GRAMMAR_JSON, "") : "";
-        Recognizer recognizer = null;
-        if (grammarJson != null && !grammarJson.isEmpty()) {
-            try {
-                recognizer = new Recognizer(model, (float) SAMPLE_RATE, grammarJson);
-            } catch (RuntimeException ignored) {
-                recognizer = null;
-            }
-        }
-        if (recognizer == null) {
-            recognizer = new Recognizer(model, (float) SAMPLE_RATE);
-        }
+        String grammarJson = activeGrammar(prefs, useGrammar);
+        // A grammar-incompatible model must not silently enable open vocabulary.
+        Recognizer recognizer = useGrammar ? new Recognizer(model, (float) SAMPLE_RATE, grammarJson)
+            : new Recognizer(model, (float) SAMPLE_RATE);
         recognizer.setWords(false);
         recognizer.setPartialWords(false);
         recognizer.setMaxAlternatives(3);
@@ -702,38 +675,33 @@ public class AlwaysOnVoiceService extends Service {
         return currentlyBatteryPaused ? pct < LOW_BATTERY_RESUME_PCT : pct <= LOW_BATTERY_PAUSE_PCT;
     }
 
-    private AudioRecord createAudioRecord(int bufferBytes) {
-        AudioRecord record = null;
+    private boolean speakerPlaying(AudioManager manager) {
         try {
-            record = new AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                bufferBytes
-            );
-            if (record.getState() == AudioRecord.STATE_INITIALIZED) {
-                return record;
-            }
-            record.release();
-        } catch (RuntimeException ignored) {
-            if (record != null) try { record.release(); } catch (RuntimeException ignored2) {}
-        }
+            return manager != null && manager.isMusicActive() && !manager.isWiredHeadsetOn()
+                && !manager.isBluetoothA2dpOn() && !manager.isBluetoothScoOn();
+        } catch (RuntimeException ignored) { return false; }
+    }
 
-        try {
-            record = new AudioRecord(
-                MediaRecorder.AudioSource.MIC,
-                SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                bufferBytes
-            );
-            if (record.getState() == AudioRecord.STATE_INITIALIZED) {
-                return record;
-            }
-            record.release();
-        } catch (RuntimeException ignored) {
-            if (record != null) try { record.release(); } catch (RuntimeException ignored2) {}
+    private AudioRecord createAudioRecord(int bufferBytes, AudioManager manager) {
+        boolean raw = false;
+        if (Build.VERSION.SDK_INT >= 24 && manager != null) {
+            try {
+                raw = Boolean.parseBoolean(manager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED));
+            } catch (RuntimeException ignored) {}
+        }
+        int[] sources = {MediaRecorder.AudioSource.UNPROCESSED, MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                         MediaRecorder.AudioSource.MIC};
+        for (int i = raw ? 0 : 1; i < sources.length && !stopRequested.get(); i++) {
+            AudioRecord record = null;
+            try {
+                record = new AudioRecord(sources[i], SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT, bufferBytes);
+                if (record.getState() == AudioRecord.STATE_INITIALIZED) {
+                    record.startRecording();
+                    if (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) return record;
+                }
+            } catch (RuntimeException ignored) {}
+            releaseAudioRecord(record);
         }
         return null;
     }
@@ -852,28 +820,29 @@ public class AlwaysOnVoiceService extends Service {
             boolean cachedPhoneCallActive = false;
             boolean lastAecEnabled = false;
             boolean batteryPaused = false;
-            double noiseFloorSq = 180.0 * 180.0;
+            double noiseFloorSq = 60.0 * 60.0;
+            double gain = 1.0;
 
-            String sensitivity = prefs.getString(PREF_SENSITIVITY, "balanced");
+            String sensitivity = prefs.getString(PREF_SENSITIVITY, "quiet");
             boolean lowBatteryGuard = prefs.getBoolean(PREF_LOW_BATTERY_GUARD, true);
             boolean grammarEnabled = prefs.getBoolean(PREF_GRAMMAR_ENABLED, true);
             boolean conversationGuard = prefs.getBoolean(PREF_CONVERSATION_GUARD, true);
-            String wakeLabel = safeTrim(prefs.getString(PREF_WAKE_LABEL, ""));
-            double minThreshold = "quiet".equals(sensitivity) ? 220.0 : ("noisy".equals(sensitivity) ? 580.0 : 360.0);
-            double floorMultiplier = "quiet".equals(sensitivity) ? 2.1 : ("noisy".equals(sensitivity) ? 3.2 : 2.6);
+            String wakeLabel = safeTrim(prefs.getString(PREF_WAKE_LABEL, "هی خانه"));
+            double minThreshold = "quiet".equals(sensitivity) ? 140.0 : ("noisy".equals(sensitivity) ? 580.0 : 360.0);
+            double floorMultiplier = "quiet".equals(sensitivity) ? 1.85 : ("noisy".equals(sensitivity) ? 3.2 : 2.6);
             double minThresholdSq = minThreshold * minThreshold;
             double floorMultiplierSq = floorMultiplier * floorMultiplier;
             double dynamicThresholdSq = Math.max(minThresholdSq, noiseFloorSq * floorMultiplierSq);
 
             while (!stopRequested.get() && !Thread.currentThread().isInterrupted()) {
                 if (configReloadRequested.compareAndSet(true, false)) {
-                    sensitivity = prefs.getString(PREF_SENSITIVITY, "balanced");
+                    sensitivity = prefs.getString(PREF_SENSITIVITY, "quiet");
                     lowBatteryGuard = prefs.getBoolean(PREF_LOW_BATTERY_GUARD, true);
                     grammarEnabled = prefs.getBoolean(PREF_GRAMMAR_ENABLED, true);
                     conversationGuard = prefs.getBoolean(PREF_CONVERSATION_GUARD, true);
-                    wakeLabel = safeTrim(prefs.getString(PREF_WAKE_LABEL, ""));
-                    minThreshold = "quiet".equals(sensitivity) ? 220.0 : ("noisy".equals(sensitivity) ? 580.0 : 360.0);
-                    floorMultiplier = "quiet".equals(sensitivity) ? 2.1 : ("noisy".equals(sensitivity) ? 3.2 : 2.6);
+                    wakeLabel = safeTrim(prefs.getString(PREF_WAKE_LABEL, "هی خانه"));
+                    minThreshold = "quiet".equals(sensitivity) ? 140.0 : ("noisy".equals(sensitivity) ? 580.0 : 360.0);
+                    floorMultiplier = "quiet".equals(sensitivity) ? 1.85 : ("noisy".equals(sensitivity) ? 3.2 : 2.6);
                     minThresholdSq = minThreshold * minThreshold;
                     floorMultiplierSq = floorMultiplier * floorMultiplier;
                     dynamicThresholdSq = Math.max(minThresholdSq, noiseFloorSq * floorMultiplierSq);
@@ -901,7 +870,7 @@ public class AlwaysOnVoiceService extends Service {
                     lastAudioModeCheckMs = loopNow;
                     cachedPhoneCallActive = isPhoneCallActive(audioManager);
                     if (aec != null && audioManager != null) {
-                        boolean speakerActive = audioManager.isMusicActive();
+                        boolean speakerActive = speakerPlaying(audioManager);
                         if (speakerActive != lastAecEnabled) {
                             try {
                                 aec.setEnabled(speakerActive);
@@ -949,7 +918,7 @@ public class AlwaysOnVoiceService extends Service {
 
                 if (audioRecord == null) {
                     acquireOrRenewWakeLock(true);
-                    audioRecord = createAudioRecord(recordBufferBytes);
+                    audioRecord = createAudioRecord(recordBufferBytes, audioManager);
                     if (audioRecord == null) {
                         try {
                             Thread.sleep(600L);
@@ -958,6 +927,7 @@ public class AlwaysOnVoiceService extends Service {
                         }
                         continue;
                     }
+                    liveRecorder = audioRecord;
                     int sessionId = audioRecord.getAudioSessionId();
                     try {
                         if (NoiseSuppressor.isAvailable()) {
@@ -975,7 +945,7 @@ public class AlwaysOnVoiceService extends Service {
                         if (AcousticEchoCanceler.isAvailable()) {
                             aec = AcousticEchoCanceler.create(sessionId);
                             if (aec != null) {
-                                boolean speakerActive = audioManager != null && audioManager.isMusicActive();
+                                boolean speakerActive = speakerPlaying(audioManager);
                                 aec.setEnabled(speakerActive);
                                 lastAecEnabled = speakerActive;
                             }
@@ -983,7 +953,7 @@ public class AlwaysOnVoiceService extends Service {
                     } catch (RuntimeException ignored) {}
 
                     try {
-                        audioRecord.startRecording();
+                        if (stopRequested.get()) break;
                         lastActivityMs = SystemClock.elapsedRealtime();
                         notifyState(true, "listening", null);
                         updateForegroundNotificationIfChanged();
@@ -1016,6 +986,14 @@ public class AlwaysOnVoiceService extends Service {
                 }
 
                 int totalRead = audioRecord.read(readChunk, 0, desiredReadSamples);
+                if (totalRead < 0) {
+                    releaseAudioEffects(noiseSuppressor, agc, aec);
+                    noiseSuppressor = null;
+                    agc = null;
+                    aec = null;
+                    releaseAudioRecord(audioRecord);
+                    audioRecord = null;
+                }
                 if (totalRead <= 0) {
                     try {
                         Thread.sleep(25L);
@@ -1041,6 +1019,14 @@ public class AlwaysOnVoiceService extends Service {
                         zcr >= MIN_SPEECH_ZCR && zcr <= MAX_SPEECH_ZCR &&
                         hfRatio >= MIN_SPEECH_HF_RATIO && hfRatio <= MAX_SPEECH_HF_RATIO;
 
+                    double rawPower = meanSq;
+                    if ("quiet".equals(sensitivity)) {
+                        gain = VoiceAudioDsp.preGain(readChunk, offset, subLen, rawPower, noiseFloorSq, speechLikeBand, gain);
+                        if (gain > 1.0) {
+                            computeFrameMetrics(readChunk, offset, subLen, metrics);
+                            meanSq = metrics[0];
+                        }
+                    }
                     if (!inSpeech) {
                         if (meanSq >= dynamicThresholdSq && speechLikeBand) {
                             consecutiveSpeechFrames++;
@@ -1084,7 +1070,7 @@ public class AlwaysOnVoiceService extends Service {
                         } else {
                             // Silence or non-speech hum/hiss: update squared ambient floor without Math.sqrt and skip Kaldi
                             consecutiveSpeechFrames = 0;
-                            noiseFloorSq = Math.max(3600.0, Math.min(1440000.0, noiseFloorSq * 0.96 + meanSq * 0.04));
+                            noiseFloorSq = Math.max(3600.0, Math.min(1440000.0, noiseFloorSq * 0.96 + rawPower * 0.04));
                             dynamicThresholdSq = Math.max(minThresholdSq, noiseFloorSq * floorMultiplierSq);
                             System.arraycopy(readChunk, offset, preRoll[preRollIndex], 0, subLen);
                             preRollLen[preRollIndex] = subLen;
@@ -1190,6 +1176,7 @@ public class AlwaysOnVoiceService extends Service {
 
     private void releaseAudioRecord(AudioRecord record) {
         if (record == null) return;
+        if (liveRecorder == record) liveRecorder = null;
         try {
             if (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
                 record.stop();

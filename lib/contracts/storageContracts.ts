@@ -5,6 +5,7 @@ import * as v from "valibot";
  * Centralizes persistence keys so features never guess or duplicate key strings.
  */
 export const STORAGE_KEYS = {
+  VOICE_COMMANDS: "home-control-voice-commands-v1",
   PREFERENCES: "home-control-preferences-v1",
   AUTH_VAULT: "home-control-auth-vault-v1",
   REMOTE_AUTH_VAULT: "home-control-remote-auth-vault-v1",

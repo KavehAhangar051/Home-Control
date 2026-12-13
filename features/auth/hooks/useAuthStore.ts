@@ -128,7 +128,7 @@ function syncSessionToBridge(session: AuthSession | null): void {
 
   setAuthBearerToken(session.accessToken);
   setActiveAuthBackend(session.backend);
-  setActiveAuthUserSnapshot(toBridgeSnapshot(session.user));
+  setActiveAuthUserSnapshot({ ...toBridgeSnapshot(session.user), expiresAt: session.expiresAt });
 }
 
 function clearProtectedWorkspaceRuntime(): void {

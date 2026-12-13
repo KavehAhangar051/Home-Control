@@ -22,7 +22,15 @@ import {
 } from "@/features/iot/services/cloudflare";
 import type { EspConfig } from "@/features/iot/services/config/types";
 import { cancelIdleStorageWrite } from "@/lib/asyncScheduler";
-import { getActiveAuthUserSnapshot } from "@/lib/authSessionBridge";
+import {
+  readVoiceJournal,
+  reconcileVoiceCommands,
+  voiceScope,
+} from "../../services/voiceCommandJournal";
+import {
+  canBridgeUserEditHardwareConfig,
+  getActiveAuthUserSnapshot,
+} from "@/lib/authSessionBridge";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { debugLog } from "@/lib/debug";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
@@ -33,7 +41,7 @@ import {
   writeKvSync,
 } from "@/lib/localDb/indexedKv";
 import { useBridgeAuthUser } from "../useBridgeAuthUser";
-import { buildEspConfig } from "./core/buildEspConfig";
+import { buildEspConfig, persistStoreConfigToCloudflare } from "./core/buildEspConfig";
 
 import {
   type CloudflareInitSyncOptions,
@@ -215,7 +223,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
         }
       }
 
-      return parsed;
+      return { ...parsed, voiceCommands: readVoiceJournal()?.commands ?? parsed.voiceCommands };
     } catch (error) {
       debugLog.error("ConfigSync", "Could not read optional configuration cache.", error);
 
@@ -292,7 +300,9 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       const requestGeneration = ++syncGenerationRef.current;
       await hydrateLocalStorageVault();
 
-      return executeCloudflareInitSync(
+      const scope = voiceScope();
+
+      const outcome = await executeCloudflareInitSync(
         {
           configLocalCacheEnabled: FEATURE_FLAGS.configLocalCache,
           isCloudflareEnabled,
@@ -300,7 +310,12 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
           isBypassed: () => bypassedRef.current,
           fetchConfig: (timeoutMs) => fetchConfigFromCloudflare({ timeoutMs, retryAttempts: 1 }),
           getLocalConfigSignature: () => JSON.stringify(buildEspConfig(useIoTStore.getState())),
-          isCurrentRequest: () => requestGeneration === syncGenerationRef.current,
+          isCurrentRequest: () =>
+            requestGeneration === syncGenerationRef.current && scope === voiceScope(),
+          reconcileRemote: (config) => ({
+            ...config,
+            voiceCommands: reconcileVoiceCommands(config.voiceCommands),
+          }),
           readLocalCache,
           writeLocalCache: (cfConfig) => {
             if (globalThis.window === undefined) return false;
@@ -357,6 +372,24 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
         },
         options,
       );
+
+      const user = getActiveAuthUserSnapshot();
+
+      if (
+        outcome.kind === "remote_applied" &&
+        requestGeneration === syncGenerationRef.current &&
+        scope === voiceScope() &&
+        user &&
+        canBridgeUserEditHardwareConfig(user) &&
+        readVoiceJournal()?.pending.length
+      ) {
+        const state = useIoTStore.getState();
+
+        if (state.manualSaveMode) state.incrementUnsavedChanges();
+        else await persistStoreConfigToCloudflare();
+      }
+
+      return outcome;
     },
     [
       bumpRemoteEpoch,

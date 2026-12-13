@@ -22,6 +22,7 @@ describe("Android native source generators", () => {
       "AlwaysOnVoiceService.java",
       "VoiceAudioDsp.kt",
       "KotlinVoicePlugin.kt",
+      "ClosedVoiceDispatch.java",
     ];
     const generators = [
       prepareNativePermissionsPlugin,

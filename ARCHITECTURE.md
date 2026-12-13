@@ -1482,6 +1482,10 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 
 The Android Capacitor bridge supports user-imported Vosk speech models without changing the shared voice-command domain logic.
 
+- `voiceCommandJournal` stores validated commands and pending IDs (including deletions) per Worker and account in localStorage. A fresh, non-stale Worker snapshot confirms matching IDs; unconfirmed local edits overlay it before cache and store updates. Manual save remains manual.
+- The foreground microphone service starts only with permission and a model. Quiet-mode gain precedes onset detection and gated Vosk streaming at 16 kHz. Biased recognition never retries with open vocabulary.
+- Task removal stops capture by default. Opt-in closed mode uses an in-memory, session-expiring exact route table compiled from authorized digital commands. Java-WebSocket 1.6.0 connects to the previously connected private address on the same Android network and checks `state_sync` before sending. No transcript queue, stored bearer token, or automatic retries. LocalWS send is not physical actuation confirmation. Force-stop and OEM process termination cannot be overridden.
+
 - The Voice Commands settings section exposes model import and selection only when the runtime is Capacitor Android. The Android Storage Access Framework opens a ZIP picker; the app copies and extracts the selected archive into its private files directory.
 - ZIP extraction rejects absolute paths, parent traversal, paths escaping the staging directory, excessive entry counts, and expanded archives above 1.5 GB. A model is accepted only when the Vosk acoustic model, configuration and graph files are present. Model archives are not bundled with the APK and are not uploaded.
 - The active model ID is stored in Android SharedPreferences. Model files and metadata remain in app-private storage and are removed when the user deletes the model or uninstalls the app.
