@@ -3,15 +3,16 @@
 
 #include "PinEntry.h"
 #include <Optimization/CompilerTraits.h>
+#include <Optimization/XtensaPinAsm.h>
 #include <Timer/Optimization/TimerAsm.h>
 #include <cstring>
 
 static const int MAX_PINS = MAX_SEGMENTS;
 
 /**
- * @brief High-performance registry for pin entries with O(1) bitmask operations
- * and pre-computed djb2 string hashes for accelerated ID lookup.
- * Supports local ESP32 GPIOs (0..39) and virtual auxiliary ESP pins (40..127).
+ * @brief High-performance registry for pin entries with O(1) direct pointer LUTs,
+ * Xtensa `nsau` active-slot bitmask scanning, and hardware-accelerated DJB2 ID lookup.
+ * Supports local ESP32 GPIOs (0..39) and virtual auxiliary ESP / module pins (40..127).
  */
 class PinRegistry {
 public:
@@ -54,6 +55,7 @@ public:
       _entries[i].rule = nullptr;
     }
     for (int i = 0; i < TOTAL_PIN_SLOTS; i++) {
+      _pinToEntry[i] = nullptr;
       _pinToIndex[i] = -1;
     }
   }
@@ -65,127 +67,147 @@ public:
     }
   }
 
+  /**
+   * @brief O(1) Space-for-Time direct pointer lookup (1 unsigned compare + 1 indexed load;
+   * eliminates idx<0 branch and idx*sizeof(PinEntry) multiply on every pin access).
+   */
   HOT_PATH FORCE_INLINE PinEntry* getEntryByPin(int pin) {
-    if (UNLIKELY(!isValidManagedPin(pin))) return nullptr;
-    const int8_t idx = _pinToIndex[pin];
-    return (idx < 0) ? nullptr : &_entries[idx];
+    if (UNLIKELY(static_cast<unsigned int>(pin) >= static_cast<unsigned int>(TOTAL_PIN_SLOTS))) return nullptr;
+    return _pinToEntry[pin];
   }
 
   HOT_PATH FORCE_INLINE const PinEntry* getEntryByPinConst(int pin) const {
-    if (UNLIKELY(!isValidManagedPin(pin))) return nullptr;
-    const int8_t idx = _pinToIndex[pin];
-    return (idx < 0) ? nullptr : &_entries[idx];
+    if (UNLIKELY(static_cast<unsigned int>(pin) >= static_cast<unsigned int>(TOTAL_PIN_SLOTS))) return nullptr;
+    return _pinToEntry[pin];
+  }
+
+  HOT_PATH FORCE_INLINE bool hasPin(int pin) const {
+    if (UNLIKELY(static_cast<unsigned int>(pin) >= static_cast<unsigned int>(TOTAL_PIN_SLOTS))) return false;
+    return _pinToEntry[pin] != nullptr;
   }
 
   HOT_PATH FORCE_INLINE int findIndexByPin(int pin) const {
-    if (UNLIKELY(!isValidManagedPin(pin))) return -1;
+    if (UNLIKELY(static_cast<unsigned int>(pin) >= static_cast<unsigned int>(TOTAL_PIN_SLOTS))) return -1;
     return static_cast<int>(_pinToIndex[pin]);
   }
 
   HOT_PATH FORCE_INLINE PinEntry* getEntryByIndex(int index) {
-    if (UNLIKELY(index < 0 || index >= MAX_PINS)) return nullptr;
+    if (UNLIKELY(static_cast<unsigned int>(index) >= static_cast<unsigned int>(MAX_PINS))) return nullptr;
     return &_entries[index];
   }
 
   HOT_PATH FORCE_INLINE const PinEntry* getEntryByIndexConst(int index) const {
-    if (UNLIKELY(index < 0 || index >= MAX_PINS)) return nullptr;
+    if (UNLIKELY(static_cast<unsigned int>(index) >= static_cast<unsigned int>(MAX_PINS))) return nullptr;
     return &_entries[index];
   }
 
+  HOT_PATH FORCE_INLINE PinEntry* getEntryByIndexUnchecked(uint8_t index) { return &_entries[index]; }
+
+  HOT_PATH FORCE_INLINE const PinEntry* getEntryByIndexConstUnchecked(uint8_t index) const { return &_entries[index]; }
+
+  HOT_PATH FORCE_INLINE uint64_t getActiveMask() const { return _activeMask; }
+
   /**
-   * @brief Finds an empty slot in O(1) using 64-bit trailing-zero scan.
+   * @brief Finds an empty slot in O(1) using inline Xtensa `nsau` 64-bit trailing-zero scan.
    */
   HOT_PATH FORCE_INLINE int findEmptySlot() const {
     static constexpr uint64_t kValidMask = (MAX_PINS >= 64) ? ~0ULL : ((1ULL << MAX_PINS) - 1ULL);
     const uint64_t inactive = (~_activeMask) & kValidMask;
-    if (inactive == 0ULL) return -1;
-    return __builtin_ctzll(inactive);
+    if (UNLIKELY(inactive == 0ULL)) return -1;
+    return static_cast<int>(uniuno::xtensa_asm::asm_ctz64(inactive));
   }
 
   /**
-   * @brief Returns active pin count using 64-bit hardware popcount.
+   * @brief Returns active pin count using inline branchless SWAR popcount (zero libgcc call).
    */
-  HOT_PATH FORCE_INLINE int getActiveCount() const { return __builtin_popcountll(_activeMask); }
+  HOT_PATH FORCE_INLINE int getActiveCount() const {
+    return static_cast<int>(uniuno::xtensa_asm::asm_popcount64(_activeMask));
+  }
 
   HOT_PATH FORCE_INLINE bool isSlotActive(int index) const {
-    if (UNLIKELY(index < 0 || index >= MAX_PINS)) return false;
+    if (UNLIKELY(static_cast<unsigned int>(index) >= static_cast<unsigned int>(MAX_PINS))) return false;
     return (_activeMask & (1ULL << static_cast<unsigned int>(index))) != 0ULL;
   }
 
   /**
-   * @brief O(1) hash-accelerated segment lookup, avoiding strcmp across non-matching slots.
+   * @brief O(active_pins) hash-accelerated segment lookup using Xtensa `nsau` bitmask scan
+   * and inline DJB2 hashing, skipping all inactive slots in 0 cycles.
    */
   HOT_PATH int findById(const char* id) const {
-    if (UNLIKELY(id == nullptr || id[0] == '\0')) return -1;
-    uint32_t targetHash = 5381;
-    const char* s = id;
-    while (*s)
-      targetHash = ((targetHash << 5) + targetHash) + static_cast<uint8_t>(*s++);
+    if (UNLIKELY(id == nullptr || id[0] == '\0' || _activeMask == 0ULL)) return -1;
+    const uint32_t targetHash = uniuno::xtensa_asm::asm_djb2_hash(id);
 
-    for (int i = 0; i < MAX_PINS; i++) {
-      if (isSlotActive(i) && _segmentIdHashes[i] == targetHash && strcmp(_entries[i].segmentId, id) == 0) {
-        return i;
+    uint64_t mask = _activeMask;
+    while (mask != 0ULL) {
+      const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(mask);
+      if (UNLIKELY(_segmentIdHashes[i] == targetHash) && strcmp(_entries[i].segmentId, id) == 0) {
+        return static_cast<int>(i);
       }
     }
     return -1;
   }
 
   /**
-   * @brief Finds an active virtual segment bound to the given (nodeId, remotePin) pair.
+   * @brief Finds an active virtual segment bound to the given (nodeId, remotePin) pair in O(active_pins).
    */
   int findVirtualByNodeAndRemotePin(uint8_t nodeId, uint8_t remotePin) const {
-    if (!isValidAuxNodeId(nodeId) || !isValidAuxRemotePin(remotePin)) return -1;
-    for (int i = 0; i < MAX_PINS; ++i) {
-      if (isSlotActive(i) && _entries[i].isVirtual && _entries[i].nodeId == nodeId &&
-          _entries[i].remotePin == remotePin) {
-        return i;
+    if (UNLIKELY(!isValidAuxNodeId(nodeId) || !isValidAuxRemotePin(remotePin) || _activeMask == 0ULL)) return -1;
+    uint64_t mask = _activeMask;
+    while (mask != 0ULL) {
+      const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(mask);
+      const PinEntry& e = _entries[i];
+      if (e.isVirtual && e.nodeId == nodeId && e.remotePin == remotePin) {
+        return static_cast<int>(i);
       }
     }
     return -1;
   }
 
   /**
-   * @brief Finds an active segment bound to the given (moduleId, channel) pair.
+   * @brief Finds an active segment bound to the given (moduleId, channel) pair in O(active_pins).
    */
   int findModuleChannel(uint8_t moduleId, uint8_t channel) const {
-    if (!isValidHwModuleId(moduleId) || !isValidHwModuleChannel(channel)) return -1;
-    for (int i = 0; i < MAX_PINS; ++i) {
-      if (isSlotActive(i) && _entries[i].isModuleChannel && _entries[i].nodeId == moduleId &&
-          _entries[i].remotePin == channel) {
-        return i;
+    if (UNLIKELY(!isValidHwModuleId(moduleId) || !isValidHwModuleChannel(channel) || _activeMask == 0ULL)) return -1;
+    uint64_t mask = _activeMask;
+    while (mask != 0ULL) {
+      const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(mask);
+      const PinEntry& e = _entries[i];
+      if (e.isModuleChannel && e.nodeId == moduleId && e.remotePin == channel) {
+        return static_cast<int>(i);
       }
     }
     return -1;
   }
 
   HOT_PATH FORCE_INLINE void mapPin(int pin, int index) {
-    if (isValidManagedPin(pin) && index >= 0 && index < MAX_PINS) {
+    if (LIKELY(static_cast<unsigned int>(pin) < static_cast<unsigned int>(TOTAL_PIN_SLOTS) &&
+               static_cast<unsigned int>(index) < static_cast<unsigned int>(MAX_PINS))) {
+      _pinToEntry[pin] = &_entries[index];
       _pinToIndex[pin] = static_cast<int8_t>(index);
       _activeMask |= (1ULL << static_cast<unsigned int>(index));
-      uint32_t h = 5381;
-      const char* s = _entries[index].segmentId;
-      while (*s)
-        h = ((h << 5) + h) + static_cast<uint8_t>(*s++);
-      _segmentIdHashes[index] = h;
+      _segmentIdHashes[index] = uniuno::xtensa_asm::asm_djb2_hash(_entries[index].segmentId);
     }
   }
 
   HOT_PATH FORCE_INLINE void unmapPin(int pin) {
-    if (isValidManagedPin(pin)) {
+    if (LIKELY(static_cast<unsigned int>(pin) < static_cast<unsigned int>(TOTAL_PIN_SLOTS))) {
       const int8_t idx = _pinToIndex[pin];
-      if (idx >= 0 && idx < MAX_PINS) {
+      if (LIKELY(idx >= 0 && idx < MAX_PINS)) {
         _activeMask &= ~(1ULL << static_cast<unsigned int>(idx));
         _segmentIdHashes[idx] = 0;
       }
+      _pinToEntry[pin] = nullptr;
       _pinToIndex[pin] = -1;
     }
   }
 
 private:
-  PinEntry _entries[MAX_PINS];
-  uint32_t _segmentIdHashes[MAX_PINS];
-  int8_t _pinToIndex[TOTAL_PIN_SLOTS];
+  // Hot direct pointer LUT placed first for L1 cache locality on every pin lookup
+  PinEntry* _pinToEntry[TOTAL_PIN_SLOTS];
   uint64_t _activeMask;
+  int8_t _pinToIndex[TOTAL_PIN_SLOTS];
+  uint32_t _segmentIdHashes[MAX_PINS];
+  PinEntry _entries[MAX_PINS];
 };
 
 #endif // PIN_REGISTRY_H

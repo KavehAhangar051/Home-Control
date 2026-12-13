@@ -6,6 +6,7 @@
 #include <GpioPwm.h>
 #include <GpioAdc.h>
 #include <AchaemenidConfigProtocol.h>
+#include <Optimization/XtensaPinAsm.h>
 #include <Timer/TimerHandle.h>
 #include <cstring>
 #include <new>
@@ -146,25 +147,12 @@ struct PinEntry {
   // Lazily allocated digital input history & hold action (saves ~4.3KB .dram0.bss across MAX_PINS)
   PinInputState* inputState;
 
-  static int8_t inputEventHoldToSlot(int8_t holdTime) {
-    switch (holdTime) {
-    case 0:
-      return 0;
-    case RULE_TRIGGER_DOUBLE_CLICK:
-      return 1;
-    case 3:
-      return 2;
-    case 5:
-      return 3;
-    case 10:
-      return 4;
-    default:
-      return -1;
-    }
+  HOT_PATH FORCE_INLINE static int8_t inputEventHoldToSlot(int8_t holdTime) {
+    return uniuno::xtensa_asm::asm_hold_to_slot(holdTime);
   }
 
   PinInputState* ensureInputState() {
-    if (inputState == nullptr) {
+    if (UNLIKELY(inputState == nullptr)) {
       inputState = new (std::nothrow) PinInputState();
     }
     return inputState;
@@ -181,11 +169,11 @@ struct PinEntry {
     inputState = nullptr;
   }
 
-  void recordInputEvent(bool polarity, int8_t holdTime, uint32_t nowMs) {
+  HOT_PATH void recordInputEvent(bool polarity, int8_t holdTime, uint32_t nowMs) {
     const int8_t slot = inputEventHoldToSlot(holdTime);
-    if (slot < 0) return;
+    if (UNLIKELY(slot < 0)) return;
     PinInputState* state = ensureInputState();
-    if (state == nullptr) return;
+    if (UNLIKELY(state == nullptr)) return;
     const uint8_t polIdx = polarity ? 1U : 0U;
     state->lastInputEventMs[polIdx][slot] = nowMs;
     state->inputEventValidMask |=
@@ -193,9 +181,9 @@ struct PinEntry {
   }
 
   HOT_PATH bool hasInputEventWithin(bool polarity, int8_t holdTime, uint32_t windowSec, uint32_t nowMs) const {
-    if (inputState == nullptr || windowSec == 0U || windowSec > MAX_RULE_EVENT_WINDOW_SEC) return false;
+    if (UNLIKELY(inputState == nullptr || windowSec == 0U || windowSec > MAX_RULE_EVENT_WINDOW_SEC)) return false;
     const int8_t slot = inputEventHoldToSlot(holdTime);
-    if (slot < 0) return false;
+    if (UNLIKELY(slot < 0)) return false;
     const uint8_t polIdx = polarity ? 1U : 0U;
     const uint16_t bit =
         static_cast<uint16_t>(1U << (polIdx * PinInputState::INPUT_EVENT_SLOT_COUNT + static_cast<uint8_t>(slot)));
