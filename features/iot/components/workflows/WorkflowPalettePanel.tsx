@@ -121,7 +121,7 @@ export default function WorkflowPalettePanel({
             type="button"
             onClick={onClose}
             aria-label="بستن کتابخانه گره‌ها"
-            className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-secondary hover:text-text-primary active:scale-[0.96] motion-reduce:transition-none md:hidden"
+            className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-transform duration-150 ease-[var(--ease-out)] pointer-fine:hover:bg-secondary pointer-fine:hover:text-text-primary motion-safe:active:scale-[0.96] motion-reduce:transition-none md:hidden"
           >
             <X className="size-4" />
           </button>
@@ -145,7 +145,7 @@ export default function WorkflowPalettePanel({
               type="button"
               onClick={() => setQuery("")}
               aria-label="پاک کردن جستجو"
-              className="absolute top-1/2 left-1.5 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-text-muted transition-colors hover:bg-secondary hover:text-text-primary"
+              className="absolute top-1/2 left-1.5 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-text-muted pointer-fine:hover:bg-secondary pointer-fine:hover:text-text-primary"
             >
               <X className="size-3" aria-hidden="true" />
             </button>

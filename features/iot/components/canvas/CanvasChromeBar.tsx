@@ -109,7 +109,7 @@ export default React.memo(function CanvasChromeBar({
                     aria-pressed={compactView}
                     aria-label="نمای فشرده"
                     onClick={onToggleCompactView}
-                    className={`inline-flex size-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-[11px] font-semibold transition-colors min-[380px]:w-auto min-[380px]:px-2.5 md:rounded-lg ${compactView ? "bg-accent3-transparent text-accent3" : "text-text-secondary hover:bg-secondary hover:text-text-primary"}`}
+                    className={`inline-flex size-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-[11px] font-semibold min-[380px]:w-auto min-[380px]:px-2.5 md:rounded-lg ${compactView ? "bg-accent3-transparent text-accent3" : "text-text-secondary pointer-fine:hover:bg-secondary pointer-fine:hover:text-text-primary"}`}
                   >
                     <Minimize2 className="size-3.5 shrink-0" aria-hidden="true" />
                     <span className="hidden min-[380px]:inline">فشرده</span>
@@ -135,7 +135,7 @@ export default React.memo(function CanvasChromeBar({
                     type="button"
                     onClick={onZoomOut}
                     aria-label="کوچک‌نمایی شیت"
-                    className="hidden size-8 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary md:inline-flex"
+                    className="hidden size-8 cursor-pointer items-center justify-center rounded-lg text-text-secondary pointer-fine:hover:bg-secondary pointer-fine:hover:text-text-primary md:inline-flex"
                   >
                     <Minus className="size-3.5" aria-hidden="true" />
                   </button>
@@ -149,7 +149,7 @@ export default React.memo(function CanvasChromeBar({
               data-sheet-zoom-readout="true"
               onClick={onFitView}
               aria-label="تنظیم بزرگ‌نمایی روی نمای کلی"
-              className="hidden h-8 min-w-[44px] cursor-pointer items-center justify-center rounded-lg px-1.5 text-[11px] font-bold tabular-nums text-text-primary transition-colors hover:bg-secondary md:inline-flex"
+              className="hidden h-8 min-w-[44px] cursor-pointer items-center justify-center rounded-lg px-1.5 text-[11px] font-bold tabular-nums text-text-primary pointer-fine:hover:bg-secondary md:inline-flex"
             >
               {Math.round(zoom * 100)}%
             </button>
@@ -161,7 +161,7 @@ export default React.memo(function CanvasChromeBar({
                     type="button"
                     onClick={onZoomIn}
                     aria-label="بزرگ‌نمایی شیت"
-                    className="hidden size-8 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary md:inline-flex"
+                    className="hidden size-8 cursor-pointer items-center justify-center rounded-lg text-text-secondary pointer-fine:hover:bg-secondary pointer-fine:hover:text-text-primary md:inline-flex"
                   >
                     <Plus className="size-3.5" aria-hidden="true" />
                   </button>
@@ -177,7 +177,7 @@ export default React.memo(function CanvasChromeBar({
                     type="button"
                     onClick={onFitView}
                     aria-label="نمای کلی شیت"
-                    className="inline-flex size-8 cursor-pointer items-center justify-center gap-1 rounded-full border border-border-color/80 bg-secondary/90 text-[11px] font-semibold text-text-primary transition-colors hover:border-accent3 md:h-8 md:w-auto md:rounded-lg md:bg-secondary md:px-2.5"
+                    className="inline-flex size-8 cursor-pointer items-center justify-center gap-1 rounded-full border border-border-color/80 bg-secondary/90 text-[11px] font-semibold text-text-primary pointer-fine:hover:border-accent3 md:h-8 md:w-auto md:rounded-lg md:bg-secondary md:px-2.5"
                   >
                     <Maximize className="size-3.5 shrink-0" aria-hidden="true" />
                     <span className="hidden md:inline">نمای کلی</span>
@@ -198,10 +198,10 @@ export default React.memo(function CanvasChromeBar({
                     aria-pressed={snapToGrid}
                     onClick={onToggleSnap}
                     aria-label="چسبندگی به شبکه شیت"
-                    className={`hidden size-8 cursor-pointer items-center justify-center rounded-lg transition-colors md:inline-flex ${
+                    className={`hidden size-8 cursor-pointer items-center justify-center rounded-lg md:inline-flex ${
                       snapToGrid
                         ? "bg-accent3-transparent text-accent3"
-                        : "text-text-muted hover:bg-secondary hover:text-text-primary"
+                        : "text-text-muted pointer-fine:hover:bg-secondary pointer-fine:hover:text-text-primary"
                     }`}
                   >
                     <Grid className="size-3.5" aria-hidden="true" />
@@ -223,10 +223,10 @@ export default React.memo(function CanvasChromeBar({
                     aria-label={
                       isLocked ? "باز کردن قفل جابه‌جایی" : "قفل کردن جابه‌جایی و تغییر سایز"
                     }
-                    className={`inline-flex size-8 cursor-pointer items-center justify-center gap-1 rounded-full text-[11px] font-semibold transition-colors md:h-8 md:w-auto md:rounded-lg md:px-2.5 ${
+                    className={`inline-flex size-8 cursor-pointer items-center justify-center gap-1 rounded-full text-[11px] font-semibold md:h-8 md:w-auto md:rounded-lg md:px-2.5 ${
                       isLocked
                         ? "border border-warning/35 bg-warning-soft text-warning"
-                        : "border border-border-color/80 bg-secondary/90 text-text-muted hover:bg-secondary hover:text-text-primary md:border-transparent md:bg-transparent"
+                        : "border border-border-color/80 bg-secondary/90 text-text-muted pointer-fine:hover:bg-secondary pointer-fine:hover:text-text-primary md:border-transparent md:bg-transparent"
                     }`}
                   >
                     {isLocked ? (
@@ -252,7 +252,7 @@ export default React.memo(function CanvasChromeBar({
                     type="button"
                     onClick={onResetLayout}
                     aria-label="چیدمان خودکار شیت"
-                    className="inline-flex size-8 cursor-pointer items-center justify-center gap-1 rounded-full border border-border-color/80 bg-secondary/90 text-[11px] font-medium text-text-muted transition-colors hover:bg-secondary hover:text-text-primary md:h-8 md:w-auto md:rounded-lg md:border-transparent md:bg-transparent md:px-2"
+                    className="inline-flex size-8 cursor-pointer items-center justify-center gap-1 rounded-full border border-border-color/80 bg-secondary/90 text-[11px] font-medium text-text-muted pointer-fine:hover:bg-secondary pointer-fine:hover:text-text-primary md:h-8 md:w-auto md:rounded-lg md:border-transparent md:bg-transparent md:px-2"
                   >
                     <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
                     <span className="hidden xl:inline">مرتب‌سازی</span>
@@ -277,7 +277,7 @@ export default React.memo(function CanvasChromeBar({
             type="button"
             onClick={onZoomIn}
             aria-label="بزرگ‌نمایی شیت"
-            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-xl text-text-primary transition-colors hover:bg-secondary pointer-fine:active:scale-95"
+            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-xl text-text-primary transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none pointer-fine:hover:bg-secondary motion-safe:pointer-fine:active:scale-95"
           >
             <Plus className="size-4" aria-hidden="true" />
           </button>
@@ -287,7 +287,7 @@ export default React.memo(function CanvasChromeBar({
             data-sheet-zoom-readout="true"
             onClick={onFitView}
             aria-label="نمای کلی و بازنشانی بزرگ‌نمایی"
-            className="inline-flex h-7 min-w-9 cursor-pointer items-center justify-center rounded-lg px-1 text-[10px] font-bold tabular-nums text-text-secondary transition-colors hover:bg-secondary pointer-fine:active:scale-95"
+            className="inline-flex h-7 min-w-9 cursor-pointer items-center justify-center rounded-lg px-1 text-[10px] font-bold tabular-nums text-text-secondary transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none pointer-fine:hover:bg-secondary motion-safe:pointer-fine:active:scale-95"
           >
             {Math.round(zoom * 100)}%
           </button>
@@ -296,7 +296,7 @@ export default React.memo(function CanvasChromeBar({
             type="button"
             onClick={onZoomOut}
             aria-label="کوچک‌نمایی شیت"
-            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-xl text-text-primary transition-colors hover:bg-secondary pointer-fine:active:scale-95"
+            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-xl text-text-primary transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none pointer-fine:hover:bg-secondary motion-safe:pointer-fine:active:scale-95"
           >
             <Minus className="size-4" aria-hidden="true" />
           </button>

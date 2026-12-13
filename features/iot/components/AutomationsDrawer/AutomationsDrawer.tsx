@@ -9,7 +9,8 @@ import { Info } from "@/components/ui/hugeicons-groups/controls";
 import { Clock, X } from "@/components/ui/hugeicons-groups/shell";
 import { REFRESH_CLOUDFLARE_CONFIG_EVENT } from "@/features/iot";
 import {
-  SPRING_PANEL,
+  DURATION,
+  EASE_DRAWER,
   TRANSITION_BACKDROP_ENTER,
   TRANSITION_BACKDROP_EXIT,
   TRANSITION_EXIT_MODAL,
@@ -87,7 +88,9 @@ export default function AutomationsDrawer({
               ? { opacity: 0, transition: { duration: 0 } }
               : { x: "100%", opacity: 0.9, transition: TRANSITION_EXIT_MODAL }
           }
-          transition={reduceMotion ? { duration: 0 } : SPRING_PANEL}
+          transition={
+            reduceMotion ? { duration: 0 } : { duration: DURATION.standard, ease: EASE_DRAWER }
+          }
           style={{ contain: "layout style" }}
           className="fixed top-0 right-0 size-full max-w-md z-50"
           dir="rtl"
@@ -117,7 +120,7 @@ export default function AutomationsDrawer({
                     type="button"
                     onClick={onClose}
                     aria-label="بستن مدیریت اتوماسیون‌ها"
-                    className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="p-2 text-muted-foreground pointer-fine:hover:text-foreground pointer-fine:hover:bg-accent rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <X className="size-5" />
                   </Button>

@@ -57,7 +57,7 @@ export function ResizableSidebar({
     <resizable-sidebar
       dir={dir}
       className={cn(
-        "group/rsb relative grid size-full min-h-0 grid-cols-[min(var(--rsb-width),100%-var(--rsb-main-min))_minmax(0,1fr)] overflow-hidden [--rsb-ease:cubic-bezier(0.23,1,0.32,1)] [--rsb-hit:12px] [--rsb-reveal:1] pointer-coarse:[--rsb-hit:24px] motion-safe:[--rsb-reveal:0.5]",
+        "group/rsb relative grid size-full min-h-0 grid-cols-[min(var(--rsb-width),100%-var(--rsb-main-min))_minmax(0,1fr)] overflow-hidden [--rsb-hit:12px] [--rsb-reveal:1] pointer-coarse:[--rsb-hit:24px] motion-safe:[--rsb-reveal:0.5]",
         !sidebarOpen && "!grid-cols-[0px_minmax(0,1fr)] [&>[data-handle]]:hidden",
         className,
       )}
@@ -78,7 +78,7 @@ export function ResizableSidebar({
         data-state="idle"
       >
         <span
-          className="pointer-events-none absolute top-0 left-1/2 h-8 w-1 -translate-x-[calc(50%+0.5px)] translate-y-(--rsb-grip-y) scale-y-(--rsb-reveal) rounded-full bg-text-muted opacity-0 transition-[opacity,scale,background-color,width] duration-[100ms,100ms,120ms,100ms] ease-[ease-out,var(--rsb-ease),ease-out,var(--rsb-ease)] group-focus-visible/handle:scale-y-100 group-focus-visible/handle:bg-accent3 group-focus-visible/handle:opacity-100 group-focus-visible/handle:duration-[120ms,120ms,120ms,100ms] group-focus-visible/handle:group-data-[state=idle]/handle:duration-0 group-data-[state=drag]/handle:w-1.5 group-data-[state=drag]/handle:scale-y-100 group-data-[state=drag]/handle:bg-accent3 group-data-[state=drag]/handle:opacity-100 group-data-[state=drag]/handle:duration-[120ms,120ms,120ms,100ms] group-data-[state=hover]/handle:scale-y-100 group-data-[state=hover]/handle:opacity-100 group-data-[state=hover]/handle:delay-[60ms,60ms,0s,0s] group-data-[state=hover]/handle:duration-[120ms,120ms,120ms,100ms] forced-colors:bg-[CanvasText] forced-colors:group-focus-visible/handle:bg-[Highlight] motion-reduce:transition-[opacity,scale,background-color] [@media(hover:none)]:scale-y-100 [@media(hover:none)]:opacity-100"
+          className="pointer-events-none absolute top-0 left-1/2 h-8 w-1 -translate-x-[calc(50%+0.5px)] translate-y-(--rsb-grip-y) scale-y-(--rsb-reveal) rounded-full bg-text-muted opacity-0 transition-[opacity,scale] duration-100 ease-[var(--ease-out)] group-focus-visible/handle:scale-y-100 group-focus-visible/handle:bg-accent3 group-focus-visible/handle:opacity-100 group-focus-visible/handle:duration-120 group-focus-visible/handle:group-data-[state=idle]/handle:duration-0 group-data-[state=drag]/handle:scale-x-150 group-data-[state=drag]/handle:scale-y-100 group-data-[state=drag]/handle:bg-accent3 group-data-[state=drag]/handle:opacity-100 group-data-[state=drag]/handle:duration-120 group-data-[state=hover]/handle:scale-y-100 group-data-[state=hover]/handle:opacity-100 group-data-[state=hover]/handle:delay-60 group-data-[state=hover]/handle:duration-120 forced-colors:bg-[CanvasText] forced-colors:group-focus-visible/handle:bg-[Highlight] motion-reduce:transition-opacity [@media(hover:none)]:scale-y-100 [@media(hover:none)]:opacity-100"
           data-grip
         />
       </div>
