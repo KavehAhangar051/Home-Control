@@ -1,3 +1,4 @@
+import { isJsonNumber, isJsonString } from "@/lib/json";
 import {
   parseStoredSensorHistory,
   type SensorHistory,
@@ -107,18 +108,17 @@ function resolveAllPendingWithFallback(): void {
   }
 }
 
+function isWorkerObject(value: unknown): value is object {
+  return value !== null && typeof value === "object";
+}
+
 function handleWorkerMessage(event: MessageEvent<unknown>): void {
   const rawData = event.data;
-  const isRecord = rawData !== null && typeof rawData === "object";
+  const isRecord = isWorkerObject(rawData);
   const requestId = isRecord && "id" in rawData ? rawData.id : undefined;
-  const isValidRequestId = typeof requestId === "number" && Number.isSafeInteger(requestId);
+  const isValidRequestId = isJsonNumber(requestId) && Number.isSafeInteger(requestId);
 
-  if (
-    !isRecord ||
-    !isValidRequestId ||
-    !("kind" in rawData) ||
-    typeof rawData.kind !== "string"
-  ) {
+  if (!isRecord || !isValidRequestId || !("kind" in rawData) || !isJsonString(rawData.kind)) {
     console.warn("[IoT worker] Ignored malformed response envelope.");
 
     if (isValidRequestId) {
@@ -145,6 +145,7 @@ function handleWorkerMessage(event: MessageEvent<unknown>): void {
     return;
   }
 
+  // SAFETY: The envelope has a safe id and string kind. Only matching pending kinds consume a result from our worker.
   const data = rawData as IotComputeWorkerResponse;
   const pending = pendingRequests.get(data.id);
 
@@ -154,12 +155,14 @@ function handleWorkerMessage(event: MessageEvent<unknown>): void {
 
   if (data.kind === "error") {
     resolvePendingFallback(pending);
+
     return;
   }
 
   if (data.kind !== pending.kind) {
     console.warn(`[IoT worker] Response kind mismatch for request ${data.id}.`);
     resolvePendingFallback(pending);
+
     return;
   }
 

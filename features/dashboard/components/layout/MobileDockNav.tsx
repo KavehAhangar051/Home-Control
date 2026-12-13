@@ -28,7 +28,7 @@ import {
 import { ChevronLeft, Mic, PanelRightClose, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { filterVisibleMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
-import { useMobileVoiceCommand } from "@/features/dashboard/hooks/useMobileVoiceCommand";
+import { useVoiceCommandHandler } from "@/components/MasterHeader/VoiceCommandButton/useVoiceCommandHandler";
 import {
   AUTOMATIONS_TABS,
   type AutomationsTabId,
@@ -224,7 +224,7 @@ function MobileDockNav() {
   });
 
   const { isListening, handlePointerDown, handlePointerUp, handlePointerCancel } =
-    useMobileVoiceCommand();
+    useVoiceCommandHandler({ openSettingsOnStart: false });
 
   useEffect(() => {
     if (!recentMacroId) return;

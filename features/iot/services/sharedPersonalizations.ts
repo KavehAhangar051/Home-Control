@@ -24,6 +24,7 @@ import {
   decodeJsonRecord,
   type DecodedJson,
   isBoundedJsonString,
+  isDecodedJson,
   isJsonBoolean,
   isJsonFiniteNumber,
   isJsonIntegerInRange,
@@ -432,38 +433,18 @@ export function readSharedPersonalizationSnapshot(
 }
 
 /** Validates imported data before applying it to the current browser's local stores. */
-export function applySharedPersonalizationSnapshot(raw: DecodedJson): boolean {
+export function applySharedPersonalizationSnapshot(
+  raw: SharedPersonalizationSnapshot | DecodedJson,
+): boolean {
+  if (!isDecodedJson(raw)) return false;
+
   const normalized = readSharedPersonalizationSnapshot(raw);
 
   if (!normalized) return false;
 
-  usePreferencesStore.setState({
-    groupsOrder: normalized.groupsOrder,
-    segmentOrderByGroup: normalized.segmentOrderByGroup,
-    groupConfigs: normalized.groupConfigs,
-    groupsCols: normalized.groupsCols,
-    workspaceDisplayMode: normalized.workspaceDisplayMode,
-    themePreset: normalized.themePreset,
-    themeOverrides: normalized.themeOverrides,
-    isDark: normalized.isDark,
-    accent3: normalized.accent3,
-    accent4: normalized.accent4,
-    accent4Secondary: normalized.accent4Secondary,
-    accent4CycleEnabled: normalized.accent4CycleEnabled,
-    darkBlackness: normalized.darkBlackness,
-    lightWhiteness: normalized.lightWhiteness,
-    animationsEnabled: normalized.animationsEnabled,
-    showSegmentSettingsMenus: normalized.showSegmentSettingsMenus,
-    segmentPersonalizations: normalized.segmentPersonalizations,
-    groupPersonalizations: normalized.groupPersonalizations,
-    themeTransitionVariant: normalized.themeTransitionVariant,
-    headerTitle: normalized.headerTitle,
-    selectedFont: normalized.selectedFont,
-    isSidebarCollapsed: normalized.isSidebarCollapsed,
-    manualSaveMode: normalized.manualSaveMode,
-    sliderStyle: normalized.sliderStyle,
-    savedTrellisLayouts: normalized.savedTrellisLayouts,
-  });
+  // Only spread the allow-listed decoder output, never the imported object or its metadata.
+  const { version: _version, updatedAt: _updatedAt, ...preferences } = normalized;
+  usePreferencesStore.setState(preferences);
 
   useIoTStore.setState({
     isDark: normalized.isDark,

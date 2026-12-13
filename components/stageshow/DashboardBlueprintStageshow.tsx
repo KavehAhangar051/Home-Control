@@ -4,6 +4,7 @@ import { domAnimation, LazyMotion, m } from "motion/react";
 import { memo, useMemo, useState } from "react";
 import { useStageLoop } from "@/components/stageshow/useStageLoop";
 import { Button } from "@/components/ui/button";
+import { EASE_OUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
 const MODULES = [
@@ -41,6 +42,7 @@ const BEATS = [
   900, 760, 1250, 760, 1050, 900, 760, 1250, 760, 1050, 900, 760, 1250, 760, 1050, 900, 760, 1250,
   760, 1050,
 ] as const;
+
 const PHASES = ["تمرکز", "نمای نقشه", "نشانه‌گذاری", "بازگشت رابط", "مزیت"] as const;
 
 const StaticDashboard = memo(function StaticDashboard() {
@@ -143,17 +145,20 @@ export default function DashboardBlueprintStageshow() {
   const [selectedStep, setSelectedStep] = useState(0);
   const posterBeat = selectedStep * 5 + 4;
   const durations = useMemo(() => BEATS, []);
+
   const { stageRef, beat, reducedMotion } = useStageLoop({
     durations,
     posterBeat,
     paused,
     sceneKey: "dashboard-blueprint-explain",
   });
+
   const step = Math.floor(beat / 5) % MODULES.length;
   const phase = beat % 5;
   const module = MODULES[step]!;
   const [x, y, width, height] = module.rect;
   const isBlueprint = phase === 1 || phase === 2 || phase === 3;
+
   const blueprintClip =
     phase === 1
       ? "inset(0 0 0 0)"
@@ -219,7 +224,7 @@ export default function DashboardBlueprintStageshow() {
                   clipPath: blueprintClip,
                   opacity: phase === 2 ? 0.3 : isBlueprint ? 1 : 0,
                 }}
-                transition={{ duration: reducedMotion ? 0 : 0.72, ease: "var(--ease-out)" }}
+                transition={{ duration: reducedMotion ? 0 : 0.72, ease: EASE_OUT }}
               >
                 <StaticBlueprint />
               </m.div>
@@ -236,6 +241,7 @@ export default function DashboardBlueprintStageshow() {
                   {[0, 1, 2, 3].map((corner) => {
                     const cx = corner % 2 === 0 ? x : x + width;
                     const cy = corner < 2 ? y : y + height;
+
                     return (
                       <rect key={corner} x={cx - 0.45} y={cy - 0.45} width="0.9" height="0.9" />
                     );
@@ -253,7 +259,7 @@ export default function DashboardBlueprintStageshow() {
                   transition={{
                     duration: reducedMotion ? 0 : 0.45,
                     delay: reducedMotion ? 0 : 0.1,
-                    ease: "var(--ease-out)",
+                    ease: EASE_OUT,
                   }}
                 />
                 <path
@@ -280,7 +286,7 @@ export default function DashboardBlueprintStageshow() {
                   y: phase === 1 || phase === 3 ? ["0%", "100%"] : "100%",
                   opacity: phase === 1 || phase === 3 ? 1 : 0,
                 }}
-                transition={{ duration: reducedMotion ? 0 : 0.72, ease: "var(--ease-out)" }}
+                transition={{ duration: reducedMotion ? 0 : 0.72, ease: EASE_OUT }}
               >
                 <div className="absolute inset-x-0 top-0 h-[2px] bg-[#0B8FC2]" />
               </m.div>

@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 
 const outputDirectory = resolve("public/wasm");
@@ -10,7 +11,7 @@ mkdirSync(outputDirectory, { recursive: true });
 const build = spawnSync(
   process.execPath,
   [
-    resolve("node_modules/assemblyscript/bin/asc.js"),
+    fileURLToPath(import.meta.resolve("assemblyscript/bin/asc.js")),
     sourceFile,
     "--outFile",
     outputFile,

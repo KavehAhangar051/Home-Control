@@ -12,7 +12,7 @@ import type {
   PreferencesStoreState,
   SavedTrellisLayout,
 } from "@/features/iot/hooks/usePreferencesStore";
-import type { EspConfig } from "@/features/iot/services/esp32Config";
+import type { EspConfig } from "@/features/iot/services/config/types";
 
 export const DASHBOARD_BACKUP_SCHEMA = "home-control-backup-v4";
 export const PREVIOUS_DASHBOARD_BACKUP_SCHEMA = "home-control-backup-v3";

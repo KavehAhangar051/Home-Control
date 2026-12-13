@@ -2,7 +2,7 @@
 
 import { forwardRef, type ComponentProps, useMemo } from "react";
 import { m } from "motion/react";
-import { TRANSITION_ENTER_MODAL, TRANSITION_EXIT_MODAL } from "@/lib/ease";
+import { TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
 
 const ZERO_DURATION_TRANSITION = { duration: 0 } as const;
 
@@ -36,8 +36,8 @@ export const CenterMorphModal = forwardRef<HTMLDivElement, CenterMorphModalProps
         animate: { opacity: 1, clipPath: openClip },
         exit: reducedMotion
           ? REDUCED_MOTION_EXIT
-          : { opacity: 1, clipPath: foldedClip, transition: TRANSITION_EXIT_MODAL },
-        transition: reducedMotion ? ZERO_DURATION_TRANSITION : TRANSITION_ENTER_MODAL,
+          : { opacity: 1, clipPath: foldedClip, transition: TRANSITION_EXIT_STANDARD },
+        transition: reducedMotion ? ZERO_DURATION_TRANSITION : TRANSITION_ENTER_STANDARD,
       };
     }, [cornerRadius, reducedMotion]);
 

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 import type { IoTStoreState } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { isCloudflareEnabled } from "@/features/iot/services/cloudflareService";
+import { isCloudflareEnabled } from "@/features/iot/services/cloudflare";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import {
   canBridgeUserEditHardwareConfig,
