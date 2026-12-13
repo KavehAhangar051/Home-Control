@@ -104,6 +104,10 @@ public:
     free_nodes_.clear();
     generation_counter_ = 0;
     for (size_t i = 0; i < MaxTimers; i++) {
+      if (pool_[i].state != TimerState::Inactive) {
+        pool_[i].~TimerNode();
+        new (&pool_[i]) TimerNode();
+      }
       pool_[i].state = TimerState::Inactive;
       free_nodes_.push_back(&pool_[i]);
     }

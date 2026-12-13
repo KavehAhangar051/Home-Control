@@ -53,9 +53,10 @@ public:
     TimerNode* node = storage_.allocateNode(id);
     if (!node) return INVALID_TIMER_ID;
     node->reset(id, core_->now() + interval_ms, interval_ms, true, -1);
+    node->callback.~FastFunction();
     node->is_until = true;
-    node->until.until_callback = std::move(callback);
-    node->until.until_timeout_callback = nullptr;
+    new (&node->until.until_callback) TimerCallback<bool()>(std::move(callback));
+    new (&node->until.until_timeout_callback) TimerCallback<void()>();
     node->until_timeout_ms = 0;
     finalizeNode(node, interval_ms);
     return id;
@@ -67,9 +68,10 @@ public:
     TimerNode* node = storage_.allocateNode(id);
     if (!node) return INVALID_TIMER_ID;
     node->reset(id, core_->now() + interval_ms, interval_ms, true, -1);
+    node->callback.~FastFunction();
     node->is_until = true;
-    node->until.until_callback = std::move(callback);
-    node->until.until_timeout_callback = std::move(on_timeout);
+    new (&node->until.until_callback) TimerCallback<bool()>(std::move(callback));
+    new (&node->until.until_timeout_callback) TimerCallback<void()>(std::move(on_timeout));
     node->until_timeout_ms = core_->now() + timeout_ms;
     finalizeNode(node, interval_ms);
     return id;
