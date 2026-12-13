@@ -1,3 +1,7 @@
+## Dashboard 1.50.0 / Native 1.14.0 (79248) — Offline Persian model management
+
+- Import NeMo CTC or RNNT Sherpa-ONNX models from ZIP or folder, manage the selected model and save the preferred speech engine. The always-on microphone loop still uses Vosk in this release.
+
 ## Dashboard 1.49.0 / Native 1.13.0 (79247) — Import Silero from phone storage
 
 - Android voice settings show the verified Silero source and let users import or remove a private copy. Validate before atomic replacement and reload active listening without restarting the app. No model is required in the APK.
