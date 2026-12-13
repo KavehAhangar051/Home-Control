@@ -6,6 +6,8 @@ import React from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import type { Segment } from "@/features/iot/hooks/store/types";
+import { ANDROID_BACK_PRIORITY } from "@/lib/capacitor/androidBackNavigation";
+import { useAndroidBackHandler } from "@/lib/capacitor/useAndroidBackButton";
 import { DURATION, EASE_DRAWER, EASE_OUT, EXIT_DURATION } from "@/lib/ease";
 import { normalizePersianSearch } from "@/lib/persianText";
 import { PresenceGate } from "@/lib/presence-gate";
@@ -57,6 +59,12 @@ export default function WorkflowPalettePanel({
   const dashboardReduced = useDashboardReducedMotion();
   const shouldAnimateMotion = animationsEnabled && !dashboardReduced;
   const normalizedQuery = normalizePersianSearch(query);
+
+  useAndroidBackHandler(ANDROID_BACK_PRIORITY.DRAWER, !embedded && isOpen, () => {
+    onClose();
+
+    return true;
+  });
 
   const matchesSearch = React.useCallback(
     (fields: string[]) => {
@@ -121,7 +129,7 @@ export default function WorkflowPalettePanel({
             type="button"
             onClick={onClose}
             aria-label="بستن کتابخانه گره‌ها"
-            className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-transform duration-150 ease-[var(--ease-out)] pointer-fine:hover:bg-secondary pointer-fine:hover:text-text-primary motion-safe:active:scale-[0.96] motion-reduce:transition-none md:hidden"
+            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-transform duration-150 ease-[var(--ease-out)] pointer-fine:hover:bg-secondary pointer-fine:hover:text-text-primary motion-safe:active:scale-[0.96] motion-reduce:transition-none md:hidden"
           >
             <X className="size-4" />
           </button>
@@ -176,7 +184,7 @@ export default function WorkflowPalettePanel({
 
       <div
         data-canvas-scroll-area="true"
-        className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto p-3"
+        className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
       >
         {showLogicSection && (
           <>

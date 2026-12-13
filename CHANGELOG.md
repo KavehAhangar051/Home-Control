@@ -1,4 +1,4 @@
-## Dashboard 1.47.24 — Add Segment and theme contrast audit
+## Dashboard 1.47.25 — Add Segment and theme contrast audit
 
 - Re-derives the status palette (destructive, success, warning, info) in both appearances so every solid pair, soft surface and Dissolve alias passes WCAG AA from one shared set of tokens instead of duplicated runtime values.
 - Gives light-preset accents a measured OKLCH lightness floor that keeps their hue, separates the control border token from decorative separators, and lifts muted text on the lighter Ocean/Forest dark surfaces.

@@ -29,7 +29,7 @@ export default function MobileDockMacrosPanel({
         <span className="font-mono text-xs tabular-nums text-text-muted">{macros.length} مورد</span>
       </div>
 
-      <div className="custom-scrollbar flex max-h-60 flex-col gap-1 overflow-y-auto pe-0.5">
+      <div className="custom-scrollbar flex max-h-60 flex-col gap-1 overflow-y-auto overscroll-y-contain pe-0.5">
         {macros.map((macro) => {
           const isRecent = recentMacroId === macro.id;
 
@@ -81,7 +81,7 @@ export default function MobileDockMacrosPanel({
         <button
           type="button"
           onClick={onManageMacros}
-          className="flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-text-secondary transition-colors hover:bg-sidebar-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
         >
           <Settings2 aria-hidden="true" className="size-3.5 shrink-0" />
           <span>مدیریت دکمه‌های سفارشی</span>

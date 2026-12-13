@@ -47,6 +47,8 @@ import {
   canBridgeUserView,
   filterVisibleBridgeGroups,
 } from "@/lib/authSessionBridge";
+import { ANDROID_BACK_PRIORITY } from "@/lib/capacitor/androidBackNavigation";
+import { useAndroidBackHandler } from "@/lib/capacitor/useAndroidBackButton";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { EASE_OUT } from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
@@ -213,6 +215,12 @@ function MobileDockNav() {
   const activeSettingsTab = resolveSettingsTabId(rawSettingsTab, isAndroidNative);
   const [openPanel, setOpenPanel] = useState<MobileDockTabId | null>(null);
   const [recentMacroId, setRecentMacroId] = useState<string | null>(null);
+
+  useAndroidBackHandler(ANDROID_BACK_PRIORITY.DOCK_PANEL, openPanel !== null, () => {
+    setOpenPanel(null);
+
+    return true;
+  });
 
   const { isListening, handlePointerDown, handlePointerUp, handlePointerCancel } =
     useMobileVoiceCommand();
@@ -723,7 +731,7 @@ function MobileDockNav() {
           touchAction="none"
           aria-label={isListening ? "در حال شنیدن فرمان صوتی" : "فرمان صوتی (نگه دارید)"}
           className={cn(
-            "!h-10 !w-9 min-[360px]:!size-11 rounded-[16px] min-[360px]:rounded-[18px]",
+            "!size-11 rounded-[16px] min-[360px]:rounded-[18px]",
             reduceMotion ? "transition-none" : "transition-colors duration-150",
             isListening
               ? "bg-accent3 text-accent3-foreground hover:text-accent3-foreground"

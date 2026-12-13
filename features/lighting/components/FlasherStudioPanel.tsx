@@ -283,7 +283,10 @@ export default function FlasherStudioPanel({
                     <span className="block truncate text-xs font-semibold text-text-primary">
                       {seg.title}
                     </span>
-                    <span dir="ltr" className="block font-mono text-[11px] text-text-muted">
+                    <span
+                      dir="ltr"
+                      className="block font-mono text-[11px] tabular-nums text-text-muted"
+                    >
                       {formatSegmentPinLabel(seg)}
                     </span>
                   </span>

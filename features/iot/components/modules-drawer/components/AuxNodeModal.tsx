@@ -24,6 +24,8 @@ import {
   MAX_AUX_PIN_CAPACITY,
   parseAndValidateMac,
 } from "@/features/iot/utils/auxNodeUtils";
+import { ANDROID_BACK_PRIORITY } from "@/lib/capacitor/androidBackNavigation";
+import { useAndroidBackHandler } from "@/lib/capacitor/useAndroidBackButton";
 import {
   EASE_IN_OUT,
   ERROR_SHAKE_KEYFRAMES,
@@ -96,6 +98,12 @@ export default function AuxNodeModal() {
   useEffect(() => {
     if (isOpen) setIsModalActive(true);
   }, [isOpen]);
+
+  useAndroidBackHandler(ANDROID_BACK_PRIORITY.MODAL, isOpen, () => {
+    closeAuxNodeModal();
+
+    return true;
+  });
 
   useEffect(() => {
     if (!isOpen) return;

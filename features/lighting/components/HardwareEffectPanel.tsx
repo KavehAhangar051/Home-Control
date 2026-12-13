@@ -196,7 +196,10 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
                   <Checkbox checked={checked} onCheckedChange={() => togglePin(pin)} />
                   <span className="truncate font-semibold">{seg.title}</span>
                 </span>
-                <span dir="ltr" className="shrink-0 font-mono text-[11px] text-text-muted">
+                <span
+                  dir="ltr"
+                  className="shrink-0 font-mono text-[11px] tabular-nums text-text-muted"
+                >
                   {formatSegmentPinLabel(seg)} · {isAnalogOutputSegment(seg) ? "PWM" : "GPIO"}
                 </span>
               </Label>
