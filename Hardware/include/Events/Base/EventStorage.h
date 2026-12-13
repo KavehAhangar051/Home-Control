@@ -1,8 +1,10 @@
 #pragma once
 
 #include "ListenerEntry.h"
+#include <ProjectConfig.h>
 #include <Optimization/StaticArray.h>
 #include <Optimization/CompilerTraits.h>
+#include <Optimization/PsramAlloc.h>
 #include <ErrorHandler.h>
 
 namespace uniuno {
@@ -36,10 +38,14 @@ template <size_t MaxListeners = 8> struct EventGroup {
  * Memory-for-Speed:
  * 1. 128 buckets: Load factor < 15% eliminates linear probing collisions on 99%+ events.
  * 2. Direct pointers: Buckets store EventGroup* instead of group_idx, completely
- *    eliminating runtime multiplications by sizeof(EventGroup) (~648 bytes).
- * 3. Generation tracking for Template Static Group Cache synchronization.
+ *    eliminating runtime multiplications by sizeof(EventGroup).
+ * 3. On ESP32-S3-N16R8, the large EventGroup array is lazily allocated in 8 MB PSRAM
+ *    while buckets_ stays in internal SRAM for 1-cycle lookup.
+ * 4. Generation tracking for Template Static Group Cache synchronization.
  */
 template <size_t MaxEvents = 32, size_t MaxListeners = 8> class EventStorage {
+  using GroupArray = StaticArray<EventGroup<MaxListeners>, MaxEvents>;
+
   // 64 buckets for <=20 events (~25% load factor), 128 for <=32 events
   static constexpr size_t kBuckets = (MaxEvents <= 20) ? 64 : (MaxEvents <= 32) ? 128 : (MaxEvents <= 64) ? 256 : 512;
 
@@ -51,7 +57,20 @@ template <size_t MaxEvents = 32, size_t MaxListeners = 8> class EventStorage {
 public:
   EventStorage() : generation_(1) { clear(); }
 
+#if ACHAEMENID_TARGET_ESP32S3
+  ~EventStorage() {
+    if (groups_ != nullptr) {
+      groups_->~GroupArray();
+      psramFree(groups_);
+      groups_ = nullptr;
+    }
+  }
+#else
   ~EventStorage() = default;
+#endif
+
+  EventStorage(const EventStorage&) = delete;
+  EventStorage& operator=(const EventStorage&) = delete;
 
   /**
    * @brief Fast inlined direct pointer lookup for a group by event hash.
@@ -96,18 +115,19 @@ public:
     EventGroup<MaxListeners>* existing = findGroup(event_hash);
     if (existing) return existing;
 
-    if (UNLIKELY(groups_.full())) {
+    GroupArray* groups = ensureGroups();
+    if (UNLIKELY(groups == nullptr || groups->full())) {
       ErrorHandler::getInstance().reportError("EventStorage", "Max events reached", ErrorSeverity::WARNING);
       return nullptr;
     }
 
-    uint8_t new_idx = static_cast<uint8_t>(groups_.size());
+    uint8_t new_idx = static_cast<uint8_t>(groups->size());
     EventGroup<MaxListeners> new_group;
     new_group.event_hash = event_hash;
     new_group.active = true;
     new_group.single_persistent = false;
     new_group.primary_listener = nullptr;
-    groups_.push_back(std::move(new_group));
+    groups->push_back(std::move(new_group));
 
     constexpr uint32_t mask = kBuckets - 1;
     uint32_t idx = event_hash & mask;
@@ -115,14 +135,20 @@ public:
       idx = (idx + 1) & mask;
     }
     buckets_[idx].hash = event_hash;
-    buckets_[idx].group = &groups_[new_idx];
+    buckets_[idx].group = &(*groups)[new_idx];
     generation_++;
 
-    return &groups_[new_idx];
+    return &(*groups)[new_idx];
   }
 
   void clear() {
+#if ACHAEMENID_TARGET_ESP32S3
+    if (groups_ != nullptr) {
+      groups_->clear();
+    }
+#else
     groups_.clear();
+#endif
     for (size_t i = 0; i < kBuckets; ++i) {
       buckets_[i].hash = 0;
       buckets_[i].group = nullptr;
@@ -132,11 +158,39 @@ public:
 
   FORCE_INLINE uint32_t generation() const { return generation_; }
 
-  const StaticArray<EventGroup<MaxListeners>, MaxEvents>& getAllGroups() const { return groups_; }
-  StaticArray<EventGroup<MaxListeners>, MaxEvents>& getAllGroups() { return groups_; }
+  const GroupArray* getGroupsPtr() const {
+#if ACHAEMENID_TARGET_ESP32S3
+    return groups_;
+#else
+    return &groups_;
+#endif
+  }
+
+  GroupArray* getGroupsPtr() {
+#if ACHAEMENID_TARGET_ESP32S3
+    return groups_;
+#else
+    return &groups_;
+#endif
+  }
 
 private:
-  StaticArray<EventGroup<MaxListeners>, MaxEvents> groups_;
+  GroupArray* ensureGroups() {
+#if ACHAEMENID_TARGET_ESP32S3
+    if (UNLIKELY(groups_ == nullptr)) {
+      groups_ = psramNew<GroupArray>();
+    }
+    return groups_;
+#else
+    return &groups_;
+#endif
+  }
+
+#if ACHAEMENID_TARGET_ESP32S3
+  GroupArray* groups_ = nullptr;
+#else
+  GroupArray groups_;
+#endif
   HashBucket buckets_[kBuckets];
   uint32_t generation_;
 };

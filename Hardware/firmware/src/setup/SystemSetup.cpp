@@ -1,5 +1,6 @@
 #include "SystemSetup.h"
 #include <ProjectConfig.h>
+#include <Optimization/PsramAlloc.h>
 #include <core/Globals.h>
 #include <Core/Error/ErrorHandler.h>
 #include <Utilities/SystemDiagnostics.h>
@@ -53,8 +54,9 @@ void setupWatchdog(uint32_t timeoutSec) {
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
   const uint32_t flashBytes = ESP.getFlashChipSize();
   const uint32_t psramBytes = ESP.getPsramSize();
-  INFOF("[Health] %s: flash=%lu B, PSRAM heap=%lu B", ESP.getChipModel(), static_cast<unsigned long>(flashBytes),
-        static_cast<unsigned long>(psramBytes));
+  const uint32_t freePsramBytes = ESP.getFreePsram();
+  INFOF("[Health] %s: flash=%lu B, PSRAM free=%lu/%lu B", ESP.getChipModel(), static_cast<unsigned long>(flashBytes),
+        static_cast<unsigned long>(freePsramBytes), static_cast<unsigned long>(psramBytes));
   if (flashBytes != 16UL * 1024 * 1024 || psramBytes == 0) {
     WARNING("[Health] Check N16R8 memory configuration: expected 16 MB flash and enabled octal PSRAM.");
   }
@@ -111,9 +113,15 @@ void pollWatchdogAndOtaHealth() {
 }
 
 void setupNetworkAndTime() {
+#if ACHAEMENID_TARGET_ESP32S3
+  static uniuno::ESP32WiFiAdapter* wifiAdapter = uniuno::psramNew<uniuno::ESP32WiFiAdapter>();
+  static uniuno::AchaemenidNetwork* networkInstance = uniuno::psramNew<uniuno::AchaemenidNetwork>(wifiAdapter);
+  ::network = networkInstance;
+#else
   static uniuno::ESP32WiFiAdapter wifiAdapter;
   static uniuno::AchaemenidNetwork networkInstance(&wifiAdapter);
   ::network = &networkInstance;
+#endif
 }
 
 void setupTimer() {
@@ -121,11 +129,30 @@ void setupTimer() {
   features.timeout = true;
   features.interval = true;
   features.clear = true;
+#if ACHAEMENID_TARGET_ESP32S3
+  static uniuno::Timer* timerInstance = uniuno::psramNew<uniuno::Timer>(features, millis, &eventBus);
+  appTimer = timerInstance;
+#else
   static uniuno::Timer timerInstance(features, millis, &eventBus);
   appTimer = &timerInstance;
+#endif
 }
 
 void setupMqtt() {
+#if ACHAEMENID_TARGET_ESP32S3
+  static uniuno::MqttCommandDispatcher* dispatcherInstance = uniuno::psramNew<uniuno::MqttCommandDispatcher>();
+  mqttDispatcher = dispatcherInstance;
+
+  static uniuno::StateParsers* stateHandler = uniuno::psramNew<uniuno::StateParsers>();
+  static uniuno::SegmentParsers* segmentHandler = uniuno::psramNew<uniuno::SegmentParsers>();
+  static uniuno::RuleParsers* ruleHandler = uniuno::psramNew<uniuno::RuleParsers>();
+
+  if (mqttDispatcher != nullptr) {
+    mqttDispatcher->registerHandler(stateHandler);
+    mqttDispatcher->registerHandler(segmentHandler);
+    mqttDispatcher->registerHandler(ruleHandler);
+  }
+#else
   static uniuno::MqttCommandDispatcher dispatcherInstance;
   mqttDispatcher = &dispatcherInstance;
 
@@ -136,6 +163,7 @@ void setupMqtt() {
   mqttDispatcher->registerHandler(&stateHandler);
   mqttDispatcher->registerHandler(&segmentHandler);
   mqttDispatcher->registerHandler(&ruleHandler);
+#endif
 
   mqttClient.setCallback([](const uint8_t* payload, size_t len) {
     if (mqttDispatcher) {
@@ -147,25 +175,43 @@ void setupMqtt() {
 void setupWebSocket() {
   auto stateProvider = []() -> String { return pinManager.exportStateJson(&auxNodeManager); };
 
+#if ACHAEMENID_TARGET_ESP32S3
+  static uniuno::AchaemenidWebSocketClient* wsClientInstance =
+      uniuno::psramNew<uniuno::AchaemenidWebSocketClient>(&eventBus, stateProvider);
+  static uniuno::AchaemenidWebSocketServer* wsServerInstance =
+      uniuno::psramNew<uniuno::AchaemenidWebSocketServer>(&eventBus, stateProvider);
+  wsClient = wsClientInstance;
+  wsServer = wsServerInstance;
+#else
   static uniuno::AchaemenidWebSocketClient wsClientInstance(&eventBus, stateProvider);
   static uniuno::AchaemenidWebSocketServer wsServerInstance(&eventBus, stateProvider);
   wsClient = &wsClientInstance;
   wsServer = &wsServerInstance;
+#endif
 
-  wsServer->setBinaryHandler([](const uint8_t* payload, size_t len) {
-    if (mqttDispatcher != nullptr) {
-      mqttDispatcher->handlePayload(payload, len, &eventBus);
-    }
-  });
+  if (wsServer != nullptr) {
+    wsServer->setBinaryHandler([](const uint8_t* payload, size_t len) {
+      if (mqttDispatcher != nullptr) {
+        mqttDispatcher->handlePayload(payload, len, &eventBus);
+      }
+    });
+  }
 
-  wsClient->begin(ACHAEMENID_DEFAULT_WS_URL);
+  if (wsClient != nullptr) {
+    wsClient->begin(ACHAEMENID_DEFAULT_WS_URL);
+  }
 }
 
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 void setupBle() {
+#if ACHAEMENID_TARGET_ESP32S3
+  static uniuno::AchaemenidBLE* bleServerInstance = uniuno::psramNew<uniuno::AchaemenidBLE>();
+  bleServer = bleServerInstance;
+#else
   static uniuno::AchaemenidBLE bleServerInstance;
   bleServer = &bleServerInstance;
-  if (!bleServer->begin()) {
+#endif
+  if (bleServer == nullptr || !bleServer->begin()) {
     bleServer = nullptr;
     WARNING("[BLE] BLE transport initialization failed; Wi-Fi/WebSocket remains available.");
   }
@@ -174,6 +220,11 @@ void setupBle() {
 
 void setupRuleEngine() {
   RuleContext ctx = {&mqttClient, appTimer, &executor, &eventBus, &pinManager, &isDashboardOnline};
+#if ACHAEMENID_TARGET_ESP32S3
+  static RuleEngine* ruleEngineInstance = uniuno::psramNew<RuleEngine>(ctx);
+  ruleEngine = ruleEngineInstance;
+#else
   static RuleEngine ruleEngineInstance(ctx);
   ruleEngine = &ruleEngineInstance;
+#endif
 }

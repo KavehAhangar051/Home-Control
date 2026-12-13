@@ -1,4 +1,6 @@
 #include "Optimization/ArrayBase.h"
+#include <ProjectConfig.h>
+#include <Optimization/PsramAlloc.h>
 #include <esp_attr.h>
 #ifdef ESP32
 #include <esp_heap_caps.h>
@@ -6,22 +8,46 @@
 
 namespace uniuno {
 
+namespace {
+
+constexpr std::size_t kPsramAllocThresholdBytes = 512;
+
+inline void* allocArrayBuffer(std::size_t bytes) {
+#if defined(ESP32) && ACHAEMENID_TARGET_ESP32S3
+  if (bytes >= kPsramAllocThresholdBytes) {
+    return psramPreferMalloc(bytes);
+  }
+  return heap_caps_malloc(bytes, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+#elif defined(ESP32)
+  return heap_caps_malloc(bytes, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+#else
+  return std::malloc(bytes);
+#endif
+}
+
+inline void* reallocArrayBuffer(void* ptr, std::size_t bytes) {
+#if defined(ESP32) && ACHAEMENID_TARGET_ESP32S3
+  if (bytes >= kPsramAllocThresholdBytes) {
+    return psramPreferRealloc(ptr, bytes);
+  }
+  return heap_caps_realloc(ptr, bytes, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+#elif defined(ESP32)
+  return heap_caps_realloc(ptr, bytes, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+#else
+  return std::realloc(ptr, bytes);
+#endif
+}
+
+} // namespace
+
 void* ArrayBase::mallocForGrow(std::size_t new_cap, std::size_t elem_size) const {
   if (fixed_capacity_) return nullptr;
-#ifdef ESP32
-  return heap_caps_malloc(new_cap * elem_size, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
-#else
-  return std::malloc(new_cap * elem_size);
-#endif
+  return allocArrayBuffer(new_cap * elem_size);
 }
 
 void ArrayBase::freeHeap(void* old_data) {
   if (old_data) {
-#ifdef ESP32
-    heap_caps_free(old_data);
-#else
-    std::free(old_data);
-#endif
+    psramFree(old_data);
   }
 }
 
@@ -29,20 +55,12 @@ void ArrayBase::reserve_pod(std::size_t new_cap, std::size_t elem_size) {
   if (fixed_capacity_ || UNLIKELY(new_cap <= capacity_)) return;
 
   if (is_heap_) {
-#ifdef ESP32
-    void* new_data = heap_caps_realloc(data_, new_cap * elem_size, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
-#else
-    void* new_data = std::realloc(data_, new_cap * elem_size);
-#endif
+    void* new_data = reallocArrayBuffer(data_, new_cap * elem_size);
     if (!new_data) return; // Out of memory
     data_ = new_data;
     capacity_ = new_cap;
   } else {
-#ifdef ESP32
-    void* new_data = heap_caps_malloc(new_cap * elem_size, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
-#else
-    void* new_data = std::malloc(new_cap * elem_size);
-#endif
+    void* new_data = allocArrayBuffer(new_cap * elem_size);
     if (!new_data) return; // Out of memory
 
     if (size_ > 0) {

@@ -3,6 +3,7 @@
 #include <ConfigTypes.h>
 #include <ProjectConfig.h>
 #include <Optimization/ObjectPool.h>
+#include <Optimization/PsramAlloc.h>
 
 /**
  * @file AppEvents.h
@@ -403,8 +404,14 @@ namespace uniuno {
  *        Eliminates repeated heap new/delete churn in MQTT and WebSocket rule parsers.
  */
 inline StaticObjectPool<SegmentUpdateRuleRequestEvent, ACHAEMENID_RULE_EVENT_POOL_SLOTS>& ruleEventPool() {
+#if ACHAEMENID_TARGET_ESP32S3
+  using PoolType = StaticObjectPool<SegmentUpdateRuleRequestEvent, ACHAEMENID_RULE_EVENT_POOL_SLOTS>;
+  static PoolType* pool = psramNew<PoolType>();
+  return *pool;
+#else
   static StaticObjectPool<SegmentUpdateRuleRequestEvent, ACHAEMENID_RULE_EVENT_POOL_SLOTS> pool;
   return pool;
+#endif
 }
 
 } // namespace uniuno
