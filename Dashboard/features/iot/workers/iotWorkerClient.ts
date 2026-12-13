@@ -158,9 +158,11 @@ function getIotComputeWorker(): Worker | null {
 
   try {
     const workerUrl = new URL("./iotCompute.worker.ts", import.meta.url);
+
     const basePath = window.location.pathname.startsWith("/Home-Control-Dashboard")
       ? "/Home-Control-Dashboard"
       : "";
+
     workerUrl.searchParams.set(
       "sensorStatsWasm",
       new URL(`${basePath}/wasm/sensor_stats.wasm`, window.location.origin).href,

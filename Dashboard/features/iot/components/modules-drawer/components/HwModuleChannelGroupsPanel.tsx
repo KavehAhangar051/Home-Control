@@ -23,9 +23,11 @@ export default function HwModuleChannelGroupsPanel({
   onToggleExtraGroup,
 }: HwModuleChannelGroupsPanelProps) {
   const [customExtraGroup, setCustomExtraGroup] = useState("");
+
   const extraGroupCandidates = availableGroups.filter(
     (g) => g !== resolveSegmentGroup(moduleGroupName),
   );
+
   const trimmedCustom = customExtraGroup.trim();
 
   const handleAssignCustom = (seg: Segment) => {

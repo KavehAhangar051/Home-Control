@@ -1,6 +1,7 @@
 "use client";
 
-import { Search, Shapes as IconModeGlyph, X } from "lucide-react";
+import GeometryGlyph from "lucide-react/icons/shapes";
+import { Search, X } from "lucide-react";
 import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import {
@@ -50,14 +51,24 @@ const HEADER = 36;
 const GUTTER = PADDING - (CELL - GLYPH) / 2;
 const LIST_HEIGHT = `clamp(220px, 44dvh, 340px)`;
 
-const PANEL_STYLE = {
+/** Custom properties the picker's CSS reads; one owner for the sizing contract. */
+interface IconPickerPanelStyle extends React.CSSProperties {
+  "--icon-picker-cell": string;
+  "--icon-picker-glyph": string;
+  "--icon-picker-header": string;
+  "--icon-picker-gutter": string;
+  "--icon-picker-padding": string;
+  "--icon-picker-list-height": string;
+}
+
+const PANEL_STYLE: IconPickerPanelStyle = {
   "--icon-picker-cell": `${CELL}px`,
   "--icon-picker-glyph": `${GLYPH}px`,
   "--icon-picker-header": `${HEADER}px`,
   "--icon-picker-gutter": `${GUTTER}px`,
   "--icon-picker-padding": `${PADDING}px`,
   "--icon-picker-list-height": LIST_HEIGHT,
-} as React.CSSProperties;
+};
 
 /* The panel is sized from its columns; the list hides its scrollbar, so
    nothing else takes width. */
@@ -515,7 +526,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
         ) : (
           <div className="flex min-w-0 flex-1 items-center gap-2 text-text-secondary">
             <span className="flex size-[22px] shrink-0 items-center justify-center [&_svg]:size-5">
-              <IconModeGlyph strokeWidth={1.75} aria-hidden="true" />
+              <GeometryGlyph strokeWidth={1.75} aria-hidden="true" />
             </span>
             <span className="truncate text-sm">یک آیکون انتخاب کنید</span>
           </div>

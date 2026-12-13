@@ -40,6 +40,7 @@ export const TOGGLE_SIZES = {
 } as const;
 
 export type ToggleSize = keyof typeof TOGGLE_SIZES;
+
 export type ToggleEffect = "combined" | "grain" | "block-fill" | "standard";
 
 export type ToggleProps = {
@@ -375,8 +376,10 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
 
   const paintTrack = () => {
     const o = p();
+
     const onColorCss =
       o.onColor ?? (token(host, "primary", "") ? "var(--dissolve-primary)" : "var(--accent3)");
+
     const offColorCss = o.offColor ?? "var(--dissolve-surface, var(--input))";
     const effect = o.effect ?? "combined";
     const usesDitherTrack = effect === "combined" || effect === "block-fill";
@@ -401,6 +404,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
 
   function paint() {
     const o = p();
+
     const onColorCss =
       o.onColor ?? (token(host, "primary", "") ? "var(--dissolve-primary)" : "var(--accent3)");
 
@@ -509,8 +513,10 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     animating = true;
 
     const dashboardMotionDisabled = dashboardMotionReduced();
+
     const motionDisabled =
       dashboardMotionDisabled || Boolean(p().reducedMotion) || systemMotionReduced();
+
     const reduced = motionDisabled;
     const effect = p().effect ?? "combined";
     const usesGrains = effect === "combined" || effect === "grain";
@@ -839,6 +845,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
       }
 
       if (changed.has("reducedMotion")) paintTrack();
+
       if (changed.has("value") && p().value !== undefined) set(p().value ? 1 : 0, false);
 
       if (

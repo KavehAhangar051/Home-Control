@@ -30,6 +30,7 @@ export function createCanvasSpatialIndex(
     Number.isFinite(requestedCellSize) && requestedCellSize > 0
       ? requestedCellSize
       : DEFAULT_CANVAS_SPATIAL_CELL_SIZE;
+
   const columns = new Map<number, Map<number, number[]>>();
   const visited = new Uint32Array(items.length);
   let visitStamp = 0;

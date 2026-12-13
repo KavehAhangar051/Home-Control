@@ -45,6 +45,7 @@ export default function ConditionsSection() {
     () => segments.filter((segment) => isReadOnlyInputSegment(segment)),
     [segments],
   );
+
   const normalizedSearchQuery = useMemo(
     () => normalizeConditionSearchQuery(searchQuery),
     [searchQuery],
@@ -148,6 +149,7 @@ export default function ConditionsSection() {
                 };
 
                 const isAnalogInput = isAnalogInputSegment(segment);
+
                 const isDigitalSensor = isDigitalSensorInput(
                   segment.type,
                   segment.digitalInputSource,

@@ -142,12 +142,15 @@ export function useUserPreferencesSync(): void {
   useEffect(() => {
     if (!activeUser) {
       const previousUserId = hydratedUserIdRef.current;
+
       if (previousUserId) {
         const currentProfile = usePreferencesStore.getState().userProfile;
+
         if (currentProfile.profileId === previousUserId) {
           usePreferencesStore.setState({ userProfile: { ...currentProfile, profileId: "" } });
         }
       }
+
       hydratedUserIdRef.current = null;
 
       if (saveTimerRef.current) {

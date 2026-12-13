@@ -19,11 +19,11 @@ let publishersPromise: Promise<SegmentPublishers> | null = null;
 
 function loadSegmentPublishers(): Promise<SegmentPublishers> {
   if (!publishersPromise) {
-    publishersPromise = import("./segmentPublishers").catch((error: unknown) => {
+    publishersPromise = import("./segmentPublishers").catch((cause: unknown) => {
       publishersPromise = null;
-      console.warn("[MQTT] Segment publisher chunk failed to load.", error);
+      console.warn("[MQTT] Segment publisher chunk failed to load.", cause);
 
-      throw error;
+      throw cause;
     });
   }
 

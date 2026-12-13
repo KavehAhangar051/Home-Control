@@ -9,6 +9,7 @@ import {
   validateConditionEntry,
 } from "@/features/iot/utils/macroEngine";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { isPendingTimerTimestamp } from "@/features/iot/utils/automationSchedule";
 
 interface AutomationFormDraftInput {
   editingId: string | null;
@@ -51,6 +52,7 @@ export function computeTimerSchedule(
   const totalDelayMs =
     ((Math.max(0, delayHours) * 60 + Math.max(0, delayMinutes)) * 60 + Math.max(0, delaySeconds)) *
     1000;
+
   const targetDate = new Date(now.getTime() + totalDelayMs);
 
   const formattedHours = targetDate.getHours().toString().padStart(2, "0");
@@ -128,15 +130,7 @@ function resolveDraftTimingAndCondition(
 export function inferAutomationEditType(auto: Automation): "schedule" | "timer" | "weather" {
   if (auto.intervalMinutes) return "weather";
 
-  if (
-    typeof auto.targetTimestamp === "number" &&
-    Number.isFinite(auto.targetTimestamp) &&
-    auto.targetTimestamp > 0
-  ) {
-    return "timer";
-  }
-
-  return "schedule";
+  return isPendingTimerTimestamp(auto.targetTimestamp) ? "timer" : "schedule";
 }
 
 export function buildValidatedAutomationDraft(
@@ -320,13 +314,10 @@ export function useAutomationForm() {
     const inferredType = inferAutomationEditType(auto);
     setAutoType(inferredType);
 
-    if (
-      inferredType === "timer" &&
-      typeof auto.targetTimestamp === "number" &&
-      Number.isFinite(auto.targetTimestamp) &&
-      auto.targetTimestamp > 0
-    ) {
-      const remainingSec = Math.max(0, Math.round((auto.targetTimestamp - Date.now()) / 1000));
+    const timerTimestamp = auto.targetTimestamp;
+
+    if (inferredType === "timer" && isPendingTimerTimestamp(timerTimestamp)) {
+      const remainingSec = Math.max(0, Math.round((timerTimestamp - Date.now()) / 1000));
       const h = Math.floor(remainingSec / 3600);
       const m = Math.floor((remainingSec % 3600) / 60);
       const s = remainingSec % 60;

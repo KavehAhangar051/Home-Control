@@ -207,6 +207,7 @@ export function createStateUpdateQueue(deps: StateUpdateQueueDeps = {}): StateUp
 
     const hasAnalogUpdates =
       (telemetryMask & (TELEMETRY_ANALOG_BIT | TELEMETRY_CLEAR_ANALOG_BIT)) !== 0;
+
     const snapshot = telemetryMask !== 0 || !deps.applyPinsState ? getSnapshot() : null;
 
     // 1. Commit digital + analog updates atomically in a single store notification when supported

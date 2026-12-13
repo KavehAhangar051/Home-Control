@@ -6,14 +6,14 @@
 - Repository-owned skill bundle: `agents/skills/anti-slop/assets/anti-slop/`
 - Installed source: `tools/oxlint/anti-slop/`
 - The skill bundle and installed generic plugin source were byte-identical at the 2 December 2026 audit.
-- Compatibility pair: `oxlint@1.95.0` and `@oxlint/plugins@1.95.0`, pinned exactly in `package.json` and `bun.lock`.
+- Compatibility pair: `oxlint@1.96.0` and `@oxlint/plugins@1.96.0`, pinned exactly in `package.json` and `bun.lock`.
 - `.oxlintrc.json` registers all 18 generic Anti-Slop rules at `error`, plus `oxc/no-accumulating-spread`.
 - `anti-slop/no-runtime-typeof` keeps `error` severity and enables the rule's `allowInTypeGuards` option. Runtime checks are permitted only inside explicit type-predicate functions that establish a validated contract; unguarded `typeof` narrowing remains an error. Agent directories, generated output, dependencies, and the vendored plugin are ignored.
 - The Effect source directory is retained but not registered. The root package manifest does not declare `effect` as a direct dependency, so the optional Effect rules remain disabled as required by the skill.
 
 ## Upstream provenance and merge baseline
 
-The previous record claimed compatibility with Oxlint 1.94.0 and stated that there were no intentional deviations. The dependency pair is now 1.95.0, and the previous record did not identify an immutable upstream source revision or preserve a pristine upstream snapshot. The original upstream baseline is therefore **unknown and not recoverable from the current repository history**; do not use the local skill bundle as if it were a pristine upstream base.
+The previous record claimed compatibility with Oxlint 1.94.0 and stated that there were no intentional deviations. The dependency pair has since moved from 1.95.0 to 1.96.0 (see the current snapshot below), and the previous record did not identify an immutable upstream source revision or preserve a pristine upstream snapshot. The original upstream baseline is therefore **unknown and not recoverable from the current repository history**; do not use the local skill bundle as if it were a pristine upstream base.
 
 The current upstream reference reviewed for this audit is [`dmmulroy/anti-slop@63dbb09f73438e550a6991dc6d778f979ffbf183`](https://github.com/dmmulroy/anti-slop/commit/63dbb09f73438e550a6991dc6d778f979ffbf183), dated 20 November 2026. Its README explicitly recommends `cloudflare/oxlint-config` for new adoption because it incorporates most Anti-Slop rules and is more actively maintained. This repository retains its existing Anti-Slop fork because it is explicitly requested and contains project-specific adaptations; no migration or wholesale upstream replacement was performed.
 
@@ -68,3 +68,61 @@ The upstream production implementation was not wholesale copied: no pristine com
 Since that run, the current branch has also replaced most remaining runtime narrowing with domain validators/type guards, removed or justified assertion sites in the UI/Dissolve layers, fixed the known spacing and accumulating-spread findings, and corrected the two typecheck failures. These edits are on `main` through `1019100f8b8a3d4c44e575315471f1a7be70e056`; no completed compatibility run has verified that exact head yet. Do not infer that the remaining assertion-safety findings are all resolved until Oxlint is rerun and reviewed.
 
 The diagnostic step remains `continue-on-error` by design while cleanup proceeds. Do not lower severities or suppress findings to obtain a green workflow. Completion requires a fresh run on the current head with typecheck, formatting, RuleTester, and the existing domain/protocol tests all completing successfully, plus a reviewed Oxlint report.
+
+## Current snapshot — 13 December 2026
+
+This supersedes every earlier snapshot above. All figures below are from local runs on the branch
+that introduced them, executed through the repository's Bun tooling.
+
+- Dependency pair: `oxlint@1.96.0` and `@oxlint/plugins@1.96.0` (exact pins, installed versions
+  confirmed identical). `.oxlintrc.json` is unchanged: all 18 generic rules at `error` plus
+  `oxc/no-accumulating-spread`, `allowInTypeGuards: true` for `no-runtime-typeof`, no new
+  `ignorePatterns`, no lowered severities.
+- `bun run lint:ox` over `app components features lib`: **791 files, 0 errors, 0 warnings.**
+  That is the gate condition for the CI change below.
+- `bun run typecheck` (`tsc --noEmit`): clean.
+- `bun run format:check`: passes (changed-file Biome `ci` check over 152 files, no fixes needed).
+- `bun run test:anti-slop` (19 RuleTester suites via `tools/oxlint/anti-slop/tests/run.ts`):
+  exit 0. The suites run under Node.js, not Bun: Bun 1.4.4 aborts `RuleTester` with
+  "`RuleTester` is not supported on 32-bit or big-endian systems, versions of NodeJS prior to
+  v22.0.0, ..." because Bun is not a supported runtime for oxlint's raw transfer. Node.js
+  v22.22.3 with `--experimental-strip-types` runs them silently to completion; the runner is
+  proved live (a deliberately failing probe case exits 1 and prints the mismatch).
+- The domain/protocol suite (`node --test tests/*.test.mjs`): 317 passing, 0 failing.
+- Equilibrium check: `oxlint --fix` over the same paths reports 0 diagnostics and a following
+  `biome format --write` reports "No fixes applied", so a second fix/format pass changes nothing.
+- CI: the Oxlint step in `.github/workflows/quality-validation.yml` and
+  `.github/workflows/deploy-pages.yml` is now blocking (`continue-on-error` removed) and renamed
+  "Enforce Oxlint (Anti-Slop) diagnostics", since the 0/0 condition is met.
+
+### How the remaining findings were resolved
+
+No finding was silenced. The last 82 diagnostics after the readability-autofix pass were resolved
+by introducing real contracts and moving narrowing to explicit predicates:
+
+- **Browser/platform capability probes** now live in `lib/capabilityProbe.ts`
+  (`isCallable`, `hasInstanceOf`, `readPointerEvent`, `scheduleIdleWork`,
+  `supportsImageBitmapDecoding`, `supportsElementAnimation`). Idle-callback scheduling that was
+  duplicated in the dissolve layer, the workspace preloader and the canvas culler is one helper,
+  and `typeof` no longer appears outside a named predicate.
+- **Reasoning about WebAssembly module contracts**: `wireParticles.worker.ts` and
+  `sensorStatsWasm.ts` decode the instantiated export map member by member instead of asserting
+  it into a module type.
+- **JSON/persisted-state boundaries**: the Zustand preferences migration
+  (`usePreferencesStore.ts`) reads its stored snapshot field by field through
+  `PersistedPreferencesSnapshot`, `readStoredUserProfile`, `readStoredAge`, `readStoredGender`
+  and `readStoredAvatar`; the unsafe cast and three `typeof` probes are gone.
+- **React child/ref narrowing** in `components/ui/select.tsx`, `components/motion/select-morph-item.tsx`
+  and `components/motion/select-morph-parts.tsx` uses `isValidElement`/`isCallable` predicates, and
+  the synthetic change event is built by one documented factory.
+- **Domain predicates** replaced casts in `dashboard-themes.ts` (`isDashboardThemeId`),
+  `hwModuleUtils.ts` (`isHwModuleKind`, used by the module form's select), `analogInput.ts`
+  (`isHoldRepeatTrigger` now a predicate, so the non-null assertion is gone) and
+  `automationSchedule.ts` (`isPendingTimerTimestamp`, shared by the automation list and form).
+- **Named owner contracts** replaced open dictionaries: `RequestHeaders`/`Headers` in the auth and
+  Cloudflare clients, `RemoveHwModuleInput`/`RemoveHwModulePlan` in the hardware planner,
+  `SetPinAnalogOptions` published through `features/iot/public/pinOperations.ts`,
+  `ModuleNamespace` in the workspace preloader, and `UsersManagementWorkspaceProps` for the
+  users-management lazy import.
+- The emoji search cache stores matched *indices* instead of casting its generic result list, so
+  narrowing between keystrokes stays type-safe for any item type.

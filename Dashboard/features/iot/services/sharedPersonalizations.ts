@@ -1,57 +1,75 @@
 "use client";
 
 import type { LayoutDocument } from "@danfessler/trellis-react";
+import type { SharedPersonalizationSnapshot } from "@/features/auth/public/AuthTypes";
+import { THEME_VARIANTS } from "@/components/motion/theme-toggle-config";
+import { readLayoutDocument } from "../components/trellis/trellisDocumentBoundary";
 import {
   type DashboardThemeOverrides,
   resolveDashboardThemePresetId,
 } from "@/components/motion/theme-presets";
-import { THEME_VARIANTS, type ThemeVariant } from "@/components/motion/theme-toggle-config";
-import type { SharedPersonalizationSnapshot } from "@/features/auth/public/AuthTypes";
 import { resolveDashboardFontId } from "@/lib/fonts";
 import { resolveSliderStyle } from "@/lib/sliderStyles";
 import { sanitizeTrellisDocument } from "../components/trellis/trellisLayout";
 import { isTrellisLayoutPreset } from "../components/trellis/trellisStorageKeys";
 import { useIoTStore } from "../hooks/useIoTStore";
 import {
-  type GroupBackgroundPattern,
   type GroupPersonalization,
   type SavedTrellisLayout,
   type SegmentPersonalization,
   usePreferencesStore,
 } from "../hooks/usePreferencesStore";
 import { DASHBOARD_PRESENTATION_RESTORED_EVENT } from "./dashboardPresentationEvents";
+import {
+  decodeJsonRecord,
+  type DecodedJson,
+  isBoundedJsonString,
+  isJsonBoolean,
+  isJsonFiniteNumber,
+  isJsonIntegerInRange,
+  isJsonLiteralMember,
+  isJsonRecord,
+  type JsonRecord,
+} from "./jsonBoundary";
 
 const MAX_RECORD_ENTRIES = 500;
 const SAFE_RECORD_KEYS = new Set(["__proto__", "prototype", "constructor"]);
+
 const THEME_OVERRIDE_KEYS = [
   "primaryAccent",
   "secondaryAccent",
   "darkBackground",
   "lightBackground",
 ] as const;
-const GROUP_BACKGROUND_PATTERNS = new Set<GroupBackgroundPattern>([
+
+type GroupBackgroundPatternMember = NonNullable<GroupPersonalization["backgroundPattern"]>;
+
+const GROUP_BACKGROUND_PATTERNS: readonly GroupBackgroundPatternMember[] = [
   "dots",
   "grid",
   "diagonal",
   "stripes",
   "crosshatch",
-]);
-const DISPLAY_MODES = new Set(["grid", "canvas", "trellis", "spatial"]);
+];
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
+const WORKSPACE_DISPLAY_MODES: readonly SharedPersonalizationSnapshot["workspaceDisplayMode"][] = [
+  "grid",
+  "canvas",
+  "trellis",
+  "spatial",
+];
+
+function asRecord(value: DecodedJson): JsonRecord | null {
+  return isJsonRecord(value) ? value : null;
 }
 
-function boundedString(value: unknown, maxLength = 160): string | null {
-  return typeof value === "string" && value.trim().length > 0 && value.length <= maxLength
-    ? value
-    : null;
+function boundedString(value: DecodedJson, maxLength = 160): string | null {
+  return isBoundedJsonString(value, maxLength) ? value : null;
 }
 
-function safeColor(value: unknown): string | null {
+function safeColor(value: DecodedJson): string | null {
   const color = boundedString(value, 64);
+
   if (!color) return null;
 
   if (
@@ -65,7 +83,7 @@ function safeColor(value: unknown): string | null {
   return null;
 }
 
-function boundedStringArray(value: unknown): string[] | null {
+function boundedStringArray(value: DecodedJson): string[] | null {
   if (
     !Array.isArray(value) ||
     value.length > MAX_RECORD_ENTRIES ||
@@ -74,14 +92,17 @@ function boundedStringArray(value: unknown): string[] | null {
     return null;
   }
 
+  // SAFETY: `every` above proved each element is a non-null bounded string.
   return [...value] as string[];
 }
 
-function safeEntries(value: unknown): Array<[string, unknown]> | null {
+function safeEntries(value: DecodedJson): Array<[string, DecodedJson]> | null {
   const record = asRecord(value);
+
   if (!record) return null;
 
   const entries = Object.entries(record);
+
   if (entries.length > MAX_RECORD_ENTRIES) return null;
 
   return entries.filter(
@@ -89,13 +110,16 @@ function safeEntries(value: unknown): Array<[string, unknown]> | null {
   );
 }
 
-function normalizeStringArrayMap(value: unknown): Record<string, string[]> | null {
+function normalizeStringArrayMap(value: DecodedJson): Record<string, string[]> | null {
   const entries = safeEntries(value);
+
   if (!entries) return null;
 
   const output: Record<string, string[]> = {};
+
   for (const [key, item] of entries) {
     const values = boundedStringArray(item);
+
     if (values) output[key] = values;
   }
 
@@ -103,26 +127,25 @@ function normalizeStringArrayMap(value: unknown): Record<string, string[]> | nul
 }
 
 function normalizeGroupConfigs(
-  value: unknown,
+  value: DecodedJson,
 ): Record<string, { maxCols: number; icon?: string }> | null {
   const entries = safeEntries(value);
+
   if (!entries) return null;
 
   const output: Record<string, { maxCols: number; icon?: string }> = {};
+
   for (const [key, item] of entries) {
     const config = asRecord(item);
-    const maxCols = config?.maxCols;
-    if (
-      !config ||
-      typeof maxCols !== "number" ||
-      !Number.isInteger(maxCols) ||
-      maxCols < 1 ||
-      maxCols > 8
-    ) {
-      continue;
-    }
 
-    const icon = boundedString(config.icon, 80);
+    if (!config) continue;
+
+    const maxCols = config.maxCols ?? null;
+    const iconValue = config.icon ?? null;
+
+    if (!isJsonIntegerInRange(maxCols, 1, 8)) continue;
+
+    const icon = boundedString(iconValue, 80);
     output[key] = icon ? { maxCols, icon } : { maxCols };
   }
 
@@ -130,24 +153,31 @@ function normalizeGroupConfigs(
 }
 
 function normalizeSegmentPersonalizations(
-  value: unknown,
+  value: DecodedJson,
 ): Record<string, SegmentPersonalization> | null {
   const entries = safeEntries(value);
+
   if (!entries) return null;
 
   const output: Record<string, SegmentPersonalization> = {};
+
   for (const [key, item] of entries) {
     const personalization = asRecord(item);
+
     if (!personalization) continue;
 
     const next: SegmentPersonalization = {};
     const backgroundColor = safeColor(personalization.backgroundColor);
     const accentColor = safeColor(personalization.accentColor);
+
     if (backgroundColor) next.backgroundColor = backgroundColor;
+
     if (accentColor) next.accentColor = accentColor;
-    if (typeof personalization.sliderVariant === "string") {
-      next.sliderVariant = resolveSliderStyle(personalization.sliderVariant);
-    }
+
+    // `resolveSliderStyle` accepts an unknown string and falls back to the default.
+    const sliderVariant = boundedString(personalization.sliderVariant, 64);
+
+    if (sliderVariant) next.sliderVariant = resolveSliderStyle(sliderVariant);
 
     if (Object.keys(next).length > 0) output[key] = next;
   }
@@ -156,27 +186,33 @@ function normalizeSegmentPersonalizations(
 }
 
 function normalizeGroupPersonalizations(
-  value: unknown,
+  value: DecodedJson,
 ): Record<string, GroupPersonalization> | null {
   const entries = safeEntries(value);
+
   if (!entries) return null;
 
   const output: Record<string, GroupPersonalization> = {};
+
   for (const [key, item] of entries) {
     const personalization = asRecord(item);
+
     if (!personalization) continue;
 
     const next: GroupPersonalization = {};
     const backgroundColor = safeColor(personalization.backgroundColor);
     const accentColor = safeColor(personalization.accentColor);
+    const pattern = personalization.backgroundPattern;
+
+    const backgroundPattern = isJsonLiteralMember(pattern, GROUP_BACKGROUND_PATTERNS)
+      ? pattern
+      : null;
+
     if (backgroundColor) next.backgroundColor = backgroundColor;
+
     if (accentColor) next.accentColor = accentColor;
-    if (
-      typeof personalization.backgroundPattern === "string" &&
-      GROUP_BACKGROUND_PATTERNS.has(personalization.backgroundPattern as GroupBackgroundPattern)
-    ) {
-      next.backgroundPattern = personalization.backgroundPattern as GroupBackgroundPattern;
-    }
+
+    if (backgroundPattern) next.backgroundPattern = backgroundPattern;
 
     if (Object.keys(next).length > 0) output[key] = next;
   }
@@ -184,45 +220,59 @@ function normalizeGroupPersonalizations(
   return output;
 }
 
-function normalizeThemeOverrides(value: unknown): DashboardThemeOverrides | null {
+function normalizeThemeOverrides(value: DecodedJson): DashboardThemeOverrides | null {
   const record = asRecord(value);
+
   if (!record) return null;
 
   const output: DashboardThemeOverrides = {};
+
   for (const key of THEME_OVERRIDE_KEYS) {
     const color = safeColor(record[key]);
+
     if (color) output[key] = color;
   }
 
   return output;
 }
 
-function normalizeSavedTrellisLayouts(value: unknown): SavedTrellisLayout[] | null {
+function normalizeSavedTrellisLayouts(value: DecodedJson): SavedTrellisLayout[] | null {
   if (!Array.isArray(value) || value.length > 12) return null;
 
   const output: SavedTrellisLayout[] = [];
+
   for (const item of value) {
     const layout = asRecord(item);
+
+    if (!layout) continue;
+
+    const id = boundedString(layout.id, 128);
+    const name = boundedString(layout.name, 80);
+    const preset = boundedString(layout.preset, 64);
+    const updatedAt = layout.updatedAt;
+    const document = asRecord(layout.document);
+
     if (
-      !layout ||
-      !boundedString(layout.id, 128) ||
-      !boundedString(layout.name, 80) ||
-      typeof layout.preset !== "string" ||
-      !isTrellisLayoutPreset(layout.preset) ||
-      typeof layout.updatedAt !== "number" ||
-      !Number.isFinite(layout.updatedAt) ||
-      !asRecord(layout.document)
+      !id ||
+      !name ||
+      !isTrellisLayoutPreset(preset) ||
+      !isJsonFiniteNumber(updatedAt) ||
+      !document
     ) {
       continue;
     }
 
+    const parsedDocument = parseTrellisLayoutDocument(document);
+
+    if (!parsedDocument) continue;
+
     try {
       output.push({
-        id: layout.id as string,
-        name: layout.name as string,
-        preset: layout.preset,
-        document: sanitizeTrellisDocument(layout.document as LayoutDocument),
-        updatedAt: layout.updatedAt,
+        id,
+        name,
+        preset,
+        document: parsedDocument,
+        updatedAt,
       });
     } catch {
       // Ignore malformed saved layouts; other appearance preferences remain applicable.
@@ -230,6 +280,26 @@ function normalizeSavedTrellisLayouts(value: unknown): SavedTrellisLayout[] | nu
   }
 
   return output;
+}
+
+/**
+ * Decodes a persisted Trellis document.
+ *
+ * A saved layout is only usable if it carries the schema tag, a `root` node and the
+ * collection fields the runtime indexes into; anything else is discarded instead of being
+ * repaired by assertion, so the value entering the renderer is always a real layout.
+ */
+/**
+ * Decodes a persisted Trellis document.
+ *
+ * The document arrives from IndexedDB or an imported backup, so it is decoded by the Trellis
+ * boundary predicate first; only a structurally valid document is then sanitized (which drops
+ * view kinds the workspace no longer renders). Invalid layouts are discarded, never repaired.
+ */
+function parseTrellisLayoutDocument(record: JsonRecord): LayoutDocument | null {
+  const document = readLayoutDocument(decodeJsonRecord(record));
+
+  return document === null ? null : sanitizeTrellisDocument(document);
 }
 
 /** Captures only transferable appearance/layout preferences, excluding profile and device data. */
@@ -267,10 +337,20 @@ export function buildSharedPersonalizationSnapshot(): SharedPersonalizationSnaps
   };
 }
 
-/** Validates imported data before applying it to the current browser's local stores. */
-export function applySharedPersonalizationSnapshot(raw: unknown): boolean {
+/**
+ * Normalizes an untrusted shared snapshot into the dashboard's own contract.
+ *
+ * This is the single decoder for portable appearance presets: it runs whether the payload comes
+ * from the Worker, a backup file or a published preset, and returns `null` for anything it cannot
+ * validate completely. `applySharedPersonalizationSnapshot` is the only writer, so nothing can be
+ * half-applied.
+ */
+export function readSharedPersonalizationSnapshot(
+  raw: DecodedJson,
+): SharedPersonalizationSnapshot | null {
   const value = asRecord(raw);
-  if (!value || value.version !== 1) return false;
+
+  if (!value || value.version !== 1) return null;
 
   const groupsOrder = boundedStringArray(value.groupsOrder);
   const segmentOrderByGroup = normalizeStringArrayMap(value.segmentOrderByGroup);
@@ -279,11 +359,11 @@ export function applySharedPersonalizationSnapshot(raw: unknown): boolean {
   const segmentPersonalizations = normalizeSegmentPersonalizations(value.segmentPersonalizations);
   const groupPersonalizations = normalizeGroupPersonalizations(value.groupPersonalizations);
   const savedTrellisLayouts = normalizeSavedTrellisLayouts(value.savedTrellisLayouts);
-  const groupsCols = value.groupsCols;
-  const darkBlackness = value.darkBlackness;
-  const lightWhiteness = value.lightWhiteness;
-  const workspaceDisplayMode = value.workspaceDisplayMode;
-  const themeTransitionVariant = value.themeTransitionVariant;
+  const groupsCols = value.groupsCols ?? null;
+  const darkBlackness = value.darkBlackness ?? null;
+  const lightWhiteness = value.lightWhiteness ?? null;
+  const workspaceDisplayMode = value.workspaceDisplayMode ?? null;
+  const themeTransitionVariant = value.themeTransitionVariant ?? null;
 
   if (
     !groupsOrder ||
@@ -293,50 +373,39 @@ export function applySharedPersonalizationSnapshot(raw: unknown): boolean {
     !segmentPersonalizations ||
     !groupPersonalizations ||
     !savedTrellisLayouts ||
-    typeof groupsCols !== "number" ||
-    !Number.isInteger(groupsCols) ||
-    groupsCols < 1 ||
-    groupsCols > 8 ||
-    typeof darkBlackness !== "number" ||
-    !Number.isFinite(darkBlackness) ||
-    darkBlackness < 0 ||
-    darkBlackness > 100 ||
-    typeof lightWhiteness !== "number" ||
-    !Number.isFinite(lightWhiteness) ||
-    lightWhiteness < 0 ||
-    lightWhiteness > 100 ||
-    typeof workspaceDisplayMode !== "string" ||
-    !DISPLAY_MODES.has(workspaceDisplayMode) ||
-    typeof themeTransitionVariant !== "string" ||
-    !THEME_VARIANTS.includes(themeTransitionVariant as ThemeVariant) ||
-    typeof value.isDark !== "boolean" ||
-    typeof value.accent4CycleEnabled !== "boolean" ||
-    typeof value.animationsEnabled !== "boolean" ||
-    typeof value.showSegmentSettingsMenus !== "boolean" ||
-    typeof value.isSidebarCollapsed !== "boolean" ||
-    typeof value.manualSaveMode !== "boolean" ||
-    typeof value.themePreset !== "string" ||
-    typeof value.selectedFont !== "string" ||
-    typeof value.sliderStyle !== "string"
+    !isJsonIntegerInRange(groupsCols, 1, 8) ||
+    !isJsonIntegerInRange(darkBlackness, 0, 100) ||
+    !isJsonIntegerInRange(lightWhiteness, 0, 100) ||
+    !isJsonLiteralMember(workspaceDisplayMode, WORKSPACE_DISPLAY_MODES) ||
+    !isJsonLiteralMember(themeTransitionVariant, THEME_VARIANTS) ||
+    !isJsonBoolean(value.isDark) ||
+    !isJsonBoolean(value.accent4CycleEnabled) ||
+    !isJsonBoolean(value.animationsEnabled) ||
+    !isJsonBoolean(value.showSegmentSettingsMenus) ||
+    !isJsonBoolean(value.isSidebarCollapsed) ||
+    !isJsonBoolean(value.manualSaveMode) ||
+    !isBoundedJsonString(value.themePreset, 120) ||
+    !isBoundedJsonString(value.selectedFont, 64) ||
+    !isBoundedJsonString(value.sliderStyle, 64)
   ) {
-    return false;
+    return null;
   }
 
   const accent3 = safeColor(value.accent3);
   const accent4 = safeColor(value.accent4);
   const accent4Secondary = safeColor(value.accent4Secondary);
   const headerTitle = boundedString(value.headerTitle, 120);
-  if (!accent3 || !accent4 || !accent4Secondary || !headerTitle) return false;
+
+  if (!accent3 || !accent4 || !accent4Secondary || !headerTitle) return null;
 
   const normalized: SharedPersonalizationSnapshot = {
     version: 1,
-    updatedAt: typeof value.updatedAt === "number" ? value.updatedAt : Date.now(),
+    updatedAt: isJsonFiniteNumber(value.updatedAt) ? value.updatedAt : Date.now(),
     groupsOrder,
     segmentOrderByGroup,
     groupConfigs,
     groupsCols,
-    workspaceDisplayMode:
-      workspaceDisplayMode as SharedPersonalizationSnapshot["workspaceDisplayMode"],
+    workspaceDisplayMode,
     themePreset: resolveDashboardThemePresetId(value.themePreset),
     themeOverrides,
     isDark: value.isDark,
@@ -350,7 +419,7 @@ export function applySharedPersonalizationSnapshot(raw: unknown): boolean {
     showSegmentSettingsMenus: value.showSegmentSettingsMenus,
     segmentPersonalizations,
     groupPersonalizations,
-    themeTransitionVariant: themeTransitionVariant as ThemeVariant,
+    themeTransitionVariant,
     headerTitle,
     selectedFont: resolveDashboardFontId(value.selectedFont),
     isSidebarCollapsed: value.isSidebarCollapsed,
@@ -358,6 +427,15 @@ export function applySharedPersonalizationSnapshot(raw: unknown): boolean {
     sliderStyle: resolveSliderStyle(value.sliderStyle),
     savedTrellisLayouts,
   };
+
+  return normalized;
+}
+
+/** Validates imported data before applying it to the current browser's local stores. */
+export function applySharedPersonalizationSnapshot(raw: DecodedJson): boolean {
+  const normalized = readSharedPersonalizationSnapshot(raw);
+
+  if (!normalized) return false;
 
   usePreferencesStore.setState({
     groupsOrder: normalized.groupsOrder,

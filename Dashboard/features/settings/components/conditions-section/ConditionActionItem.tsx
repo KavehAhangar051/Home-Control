@@ -255,8 +255,10 @@ export function ConditionActionItem({
                   actionType: 0,
                   delay: 0,
                 });
+
                 return;
               }
+
               const val = Number.parseInt(e.target.value, 10);
               onUpdate({ reqHold: Number.isFinite(val) ? val : 0 });
             }}
@@ -295,6 +297,7 @@ export function ConditionActionItem({
                   const raw = e.target.value;
                   setRepeatDraft(raw);
                   const parsed = Number.parseInt(raw, 10);
+
                   if (
                     Number.isFinite(parsed) &&
                     parsed >= MIN_HOLD_REPEAT_INTERVAL_MS &&
@@ -305,12 +308,14 @@ export function ConditionActionItem({
                 }}
                 onBlur={() => {
                   const parsed = Number.parseInt(repeatDraft, 10);
+
                   const clamped = Number.isFinite(parsed)
                     ? Math.min(
                         MAX_HOLD_REPEAT_INTERVAL_MS,
                         Math.max(MIN_HOLD_REPEAT_INTERVAL_MS, parsed),
                       )
                     : DEFAULT_HOLD_REPEAT_INTERVAL_MS;
+
                   setRepeatDraft(String(clamped));
                   onUpdate({ reqHold: -clamped, actionType: 0, delay: 0 });
                 }}

@@ -8,6 +8,7 @@ import { ResponsiveGrid } from "@/components/ui/grid";
 import { Edit2, Thermometer } from "@/components/ui/hugeicons-groups/controls";
 import { Clock, Layers } from "@/components/ui/hugeicons-groups/shell";
 import { Toggle } from "@/components/ui/toggle";
+import { isPendingTimerTimestamp } from "@/features/iot/utils/automationSchedule";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Automation } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
@@ -37,9 +38,7 @@ function AutomationCardItem({
 
   const isOneShotTimer =
     !auto.intervalMinutes &&
-    typeof auto.targetTimestamp === "number" &&
-    Number.isFinite(auto.targetTimestamp) &&
-    auto.targetTimestamp > 0 &&
+    isPendingTimerTimestamp(auto.targetTimestamp) &&
     auto.repeatCount === 1;
 
   const scheduleTypeLabel = auto.intervalMinutes

@@ -30,6 +30,7 @@ export async function getNativeAppIcon(): Promise<AppIconId> {
   }
 
   const result = await nativeAppIcon.getAppIcon();
+
   return isAppIconId(result.iconId) ? result.iconId : "default";
 }
 
@@ -39,6 +40,7 @@ export async function setNativeAppIcon(iconId: AppIconId): Promise<void> {
   }
 
   const result = await nativeAppIcon.setAppIcon({ iconId });
+
   if (!result.success) {
     throw new Error("Android تغییر آیکون برنامه را تأیید نکرد.");
   }

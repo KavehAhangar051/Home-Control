@@ -13,6 +13,16 @@ export interface HwModuleKindMeta {
   pinLabels: readonly [string, string, string];
 }
 
+/**
+ * Narrows a value read from a `<select>` to a module kind this build supports.
+ *
+ * The select's `onChange` hands back a plain string; the option list below is the single source
+ * of truth for which kinds exist, so membership there is the whole check.
+ */
+export function isHwModuleKind(value: string): value is HwModuleKind {
+  return HW_MODULE_KINDS.some((meta) => meta.kind === value);
+}
+
 export const HW_MODULE_KINDS: readonly HwModuleKindMeta[] = [
   {
     kind: "shift_register_74hc595",

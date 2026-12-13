@@ -14,6 +14,7 @@ import {
   useState,
 } from "react";
 import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
+import { isCallable } from "@/lib/capabilityProbe";
 import { getStaggerDelay, SPRING_MORPH } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,7 @@ const INSTANT = { duration: 0 } as const;
 const TRIGGER_RADIUS = 20;
 const PANEL_RADIUS = 16;
 const ROW = "flex w-full items-center justify-between gap-2 px-3 text-start";
+
 export interface MorphSelectValueProps {
   placeholder?: ReactNode;
   fallback?: ReactNode;
@@ -38,6 +40,7 @@ export interface MorphSelectValueProps {
 export function MorphSelectValue({ placeholder, fallback, className }: MorphSelectValueProps) {
   const context = useMorphContext("MorphSelectValue");
   const label = context.labelFor(context.value);
+
   return (
     <span
       className={cn("min-w-0 truncate", label ? "text-text-primary" : "text-text-muted", className)}
@@ -77,14 +80,17 @@ export function MorphSelectTrigger({
   ...buttonProps
 }: MorphSelectTriggerProps) {
   const context = useMorphContext("MorphSelectTrigger");
+
   const setRef = useCallback(
     (node: HTMLButtonElement | null) => {
       context.triggerRef.current = node;
-      if (typeof ref === "function") ref(node);
+
+      if (isCallable(ref)) ref(node);
       else if (ref) ref.current = node;
     },
     [context.triggerRef, ref],
   );
+
   const radiusStyle = { ...style, borderRadius: TRIGGER_RADIUS };
 
   return (
@@ -108,10 +114,12 @@ export function MorphSelectTrigger({
             {...buttonProps}
             onClick={(event) => {
               onClick?.(event);
+
               if (!event.defaultPrevented) context.setOpen(true, event.detail === 0);
             }}
             onKeyDown={(event) => {
               onKeyDown?.(event);
+
               if (
                 !event.defaultPrevented &&
                 (event.key === "ArrowDown" || event.key === "ArrowUp")
@@ -159,6 +167,7 @@ export function MorphSelectContent({
   const typed = useRef({ text: "", at: 0 });
   const label = context.labelFor(context.value);
   const enabledRows = useMemo(() => context.rows.filter((row) => !row.disabled), [context.rows]);
+
   const listVariants = useMemo<Variants>(() => {
     const lastIndex = Math.max(context.rows.length - 1, 0);
     const staggerBudget = getStaggerDelay(lastIndex, 0.035, 0.4);
@@ -178,9 +187,11 @@ export function MorphSelectContent({
     (value: string | undefined) => {
       if (value === undefined) return;
       activeOptionStore.setActive(value, false);
+
       const option = Array.from(
         listRef.current?.querySelectorAll<HTMLButtonElement>("[data-morph-option]") ?? [],
       ).find((element) => element.dataset.morphOption === value);
+
       option?.focus({ preventScroll: true });
       option?.scrollIntoView({ block: "nearest" });
     },
@@ -192,28 +203,35 @@ export function MorphSelectContent({
     const selected = enabledRows.find((row) => row.id === context.value);
     const initial = selected?.id ?? enabledRows[0]?.id;
     activeOptionStore.setActive(initial, true);
+
     if (initial === undefined) return;
+
     const frame = requestAnimationFrame(() => {
       const option = Array.from(
         listRef.current?.querySelectorAll<HTMLButtonElement>("[data-morph-option]") ?? [],
       ).find((element) => element.dataset.morphOption === initial);
+
       option?.focus({ preventScroll: true });
     });
+
     return () => cancelAnimationFrame(frame);
   }, [activeOptionStore, context.open, context.value, enabledRows]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const { key } = event;
     const activeIndex = enabledRows.findIndex((row) => row.id === activeOptionStore.getActiveId());
+
     if (key === "ArrowDown" || key === "ArrowUp") {
       event.preventDefault();
       const step = key === "ArrowDown" ? 1 : -1;
+
       const nextIndex =
         activeIndex < 0
           ? step > 0
             ? 0
             : enabledRows.length - 1
           : (activeIndex + step + enabledRows.length) % enabledRows.length;
+
       focusOption(enabledRows[nextIndex]?.id);
     } else if (key === "Home" || key === "End") {
       event.preventDefault();
@@ -227,8 +245,10 @@ export function MorphSelectContent({
       const query = now - typed.current.at < 500 ? typed.current.text + char : char;
       typed.current = { text: query, at: now };
       const from = query.length === 1 ? activeIndex + 1 : Math.max(0, activeIndex);
+
       for (let offset = 0; offset < enabledRows.length; offset += 1) {
         const row = enabledRows[(from + offset) % enabledRows.length];
+
         if (row.label.toLocaleLowerCase().startsWith(query)) {
           focusOption(row.id);
           break;

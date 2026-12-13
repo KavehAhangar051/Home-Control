@@ -118,6 +118,7 @@ function scheduleExpiry(expiresAt: number): void {
 function syncSessionToBridge(session: AuthSession | null): void {
   if (globalThis.window) {
     window.clearTimeout(expiryTimer);
+
     if (session) scheduleExpiry(session.expiresAt);
   }
 
@@ -174,6 +175,7 @@ function triggerCloudflareConfigRefresh(): void {
 }
 
 const AUTH_SYNC_CHANNEL_NAME = "home-control-auth-sync-v1";
+
 const AUTH_SYNC_SENDER_ID = globalThis.crypto?.randomUUID
   ? globalThis.crypto.randomUUID()
   : `tab-${Math.random().toString(36).slice(2)}`;
@@ -230,6 +232,7 @@ function postAuthSyncMessage(type: "auth-logout" | "auth-signed-in"): void {
       type,
       senderId: AUTH_SYNC_SENDER_ID,
     };
+
     getAuthSyncChannel()?.postMessage(payload);
   } catch {
     // Ignore BroadcastChannel errors in restricted WebViews.
@@ -523,8 +526,10 @@ registerAuthSessionExpiredHandler(() => {
 
 subscribeCloudflareWorkerUrl(() => {
   const state = useAuthStore.getState();
+
   // Ignore only the initial IndexedDB-to-memory hydration; later URL changes invalidate the gate.
   if (!hasHydratedInitialWorkerUrl) return;
+
   if (!state.session && !state.isSubmitting && !state.isCheckingStatus) return;
 
   endSession(null);

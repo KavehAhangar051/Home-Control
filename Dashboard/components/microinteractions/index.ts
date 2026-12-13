@@ -15,5 +15,3 @@ export {
   TEXT_SWAP_HOST_CLASSES,
   TextSwapLabel,
 } from "./text-swap";
-
-

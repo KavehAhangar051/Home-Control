@@ -347,6 +347,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     0,
     deps.telemetryBatchMs ?? (typeof window !== "undefined" ? 85 : 0),
   );
+
   const pendingPinUpdates = new Map<string, PendingWsPinTelemetry>();
   let telemetryFlushTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -355,6 +356,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
       clearTimeoutFn(telemetryFlushTimer);
       telemetryFlushTimer = null;
     }
+
     pendingPinUpdates.clear();
   };
 
@@ -376,6 +378,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     for (const [, patch] of batch) {
       if (patch.analogValue !== undefined) {
         hasAnalogOrClear = true;
+
         if (patch.analogValue > 0) hasPositiveAnalog = true;
       } else if (patch.clearAnalogOnOff) {
         hasAnalogOrClear = true;

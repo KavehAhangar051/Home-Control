@@ -18,6 +18,7 @@ export function useWorkspaceGrid({
 }: UseWorkspaceGridProps) {
   const isMobilePortrait = useMediaQuery("(max-width: 767px)");
   const bridgeUser = useBridgeAuthUser();
+
   const { segments, compositeDevices } = useIoTStore(
     useShallow((s) => ({
       segments: s.segments,

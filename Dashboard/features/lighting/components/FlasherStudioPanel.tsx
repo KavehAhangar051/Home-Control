@@ -60,6 +60,7 @@ const LiveLampPill = memo(function LiveLampPill({
   const storedRes = useIoTStore((s) => s.pinsPwmResolution[seg.pin]);
 
   const res = clampPwmResolution(storedRes ?? seg.pwmResolution);
+
   const livePercent = preview
     ? preview.percent
     : isAnalog
@@ -67,6 +68,7 @@ const LiveLampPill = memo(function LiveLampPill({
       : pinOn
         ? 100
         : 0;
+
   const isLit = preview ? preview.on : isAnalog ? livePercent > 0 : pinOn;
   const normalizedLevel = isLit ? Math.max(0.35, livePercent / 100) : 0.3;
   const dotScale = isLit ? 0.9 + (livePercent / 100) * 0.25 : 0.85;

@@ -50,12 +50,14 @@ let previousPackedGeometries = new Float64Array(0);
 let previousTrackCount = 0;
 let changedIndicesScratch = new Uint32Array(0);
 let changedGeometryScratch = new Float64Array(0);
+
 let wasmScratch: CanvasWasmScratch = {
   inputPointer: 0,
   inputCapacity: 0,
   outputPointer: 0,
   outputCapacity: 0,
 };
+
 let wasmEngine: CanvasWasmExports | null = null;
 let metrics: WireParticleCanvasMetrics | null = null;
 let accentColor = "#22d3ee";
@@ -68,7 +70,9 @@ let messageQueue: Promise<void> = Promise.resolve();
 function applyCanvasPixelSize(target: OffscreenCanvas, next: WireParticleCanvasMetrics): void {
   const width = Math.max(1, Math.ceil(next.width * next.dpr));
   const height = Math.max(1, Math.ceil(next.height * next.dpr));
+
   if (target.width !== width) target.width = width;
+
   if (target.height !== height) target.height = height;
 }
 
@@ -99,6 +103,7 @@ function setRunningState(nextRunning: boolean): void {
   if (!running) {
     pausedAt = performance.now();
     stopLoop();
+
     return;
   }
 
@@ -106,26 +111,50 @@ function setRunningState(nextRunning: boolean): void {
   frameId = requestAnimationFrame(renderFrame);
 }
 
+/** Narrow a WebAssembly export value to a callable export. */
+function isWasmFunction(value: WebAssembly.ExportValue): value is (...args: number[]) => number {
+  return typeof value === "function";
+}
+
+function readCanvasWasmExports(exports: WebAssembly.Exports): CanvasWasmExports | null {
+  const memory = exports.memory;
+  const allocF64 = exports.alloc_f64;
+  const allocF32 = exports.alloc_f32;
+  const deallocF64 = exports.dealloc_f64;
+  const deallocF32 = exports.dealloc_f32;
+  const sampleBezierTracks = exports.sample_bezier_tracks;
+
+  if (!(memory instanceof WebAssembly.Memory)) return null;
+
+  if (
+    !isWasmFunction(allocF64) ||
+    !isWasmFunction(allocF32) ||
+    !isWasmFunction(deallocF64) ||
+    !isWasmFunction(deallocF32) ||
+    !isWasmFunction(sampleBezierTracks)
+  ) {
+    return null;
+  }
+
+  return {
+    memory,
+    alloc_f64: allocF64,
+    alloc_f32: allocF32,
+    dealloc_f64: deallocF64,
+    dealloc_f32: deallocF32,
+    sample_bezier_tracks: sampleBezierTracks,
+  };
+}
+
 async function loadCanvasWasm(url: string): Promise<CanvasWasmExports | null> {
   try {
     const response = await fetch(url);
+
     if (!response.ok) return null;
     const bytes = await response.arrayBuffer();
     const result = await WebAssembly.instantiate(bytes, {});
-    const exports = result.instance.exports as unknown as Partial<CanvasWasmExports>;
 
-    if (
-      !(exports.memory instanceof WebAssembly.Memory) ||
-      typeof exports.alloc_f64 !== "function" ||
-      typeof exports.alloc_f32 !== "function" ||
-      typeof exports.dealloc_f64 !== "function" ||
-      typeof exports.dealloc_f32 !== "function" ||
-      typeof exports.sample_bezier_tracks !== "function"
-    ) {
-      return null;
-    }
-
-    return exports as CanvasWasmExports;
+    return readCanvasWasmExports(result.instance.exports);
   } catch {
     return null;
   }
@@ -342,6 +371,7 @@ async function handleMessage(message: WireParticlesWorkerRequest): Promise<void>
           kind: "error",
           message: "OffscreenCanvas 2D context unavailable.",
         } satisfies WireParticlesWorkerResponse);
+
         return;
       }
 
@@ -364,6 +394,7 @@ async function handleMessage(message: WireParticlesWorkerRequest): Promise<void>
       );
       break;
     }
+
     case "update": {
       accentColor = message.accentColor;
       const next = rebuildTracks(message.geometries, message.metricsDpr);
@@ -379,6 +410,7 @@ async function handleMessage(message: WireParticlesWorkerRequest): Promise<void>
       );
       break;
     }
+
     case "visibility":
       if (message.accentColor) accentColor = message.accentColor;
       setRunningState(message.running);
@@ -408,7 +440,7 @@ async function handleMessage(message: WireParticlesWorkerRequest): Promise<void>
 self.onmessage = (event: MessageEvent<WireParticlesWorkerRequest>) => {
   messageQueue = messageQueue
     .then(() => handleMessage(event.data))
-    .catch((error: unknown) => {
+    .catch((error) => {
       self.postMessage({
         kind: "error",
         message: error instanceof Error ? error.message : String(error),

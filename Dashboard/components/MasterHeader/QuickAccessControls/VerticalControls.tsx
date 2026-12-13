@@ -128,6 +128,7 @@ export default function VerticalControls({
   const dashboardReduced = useDashboardReducedMotion();
   const reduceMotion = dashboardReduced || !animationsEnabled;
   const submenuLayoutId = useId();
+
   const visiblePrimaryViews = PRIMARY_NAV_VIEWS.filter((view) =>
     canBridgeUserView(bridgeUser, view),
   );
@@ -207,9 +208,11 @@ export default function VerticalControls({
     const meta = WORKSPACE_VIEW_META[view];
     const NavIcon = meta.navIcon;
     const isDisabled = view === "lighting" && !hasLightingSegments;
+
     const subItems = isDisabled
       ? null
       : getSubItemsForView(view, canEditHardware, canUseVoice, isAndroidNative);
+
     const hasChildren = Boolean(subItems && subItems.length > 0);
     const isExpanded = hasChildren && openSection === view && !isSidebarCollapsed;
     const isParentActive = activeWorkspaceView === view;

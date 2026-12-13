@@ -24,4 +24,5 @@ export interface DailyIconAssignment {
 }
 
 export type DailyIconDayAssignments = Partial<Record<DailyIconKind, DailyIconAssignment>>;
+
 export type DailyIconProfileAssignments = Partial<Record<DailyIconDay, DailyIconDayAssignments>>;

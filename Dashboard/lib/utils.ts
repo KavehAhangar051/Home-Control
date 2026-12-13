@@ -488,3 +488,14 @@ export const focusRing =
 
 /** Shared disabled interaction utility classes. */
 export const disabled = "disabled:pointer-events-none disabled:opacity-50";
+
+/**
+ * Whether a caller-supplied class name declares a full-width control.
+ *
+ * Variant builders use this to relax the default `max-w-full`/nowrap constraints only for the
+ * callers that asked for a full-width element, so the detection lives here once instead of in
+ * every variant file.
+ */
+export function isFullWidthClassName(className: string | undefined): boolean {
+  return className !== undefined && /\bw-full\b/.test(className);
+}

@@ -38,14 +38,39 @@ function fromInternalValue(value: string): string {
   return value === EMPTY_VALUE_SENTINEL ? "" : value;
 }
 
+/** Whether a React child is a plain text node (string or number) whose text can be read. */
+function isTextNode(node: React.ReactNode): node is string | number {
+  return typeof node === "string" || typeof node === "number";
+}
+
 function extractText(node: React.ReactNode): string {
-  if (node === null || node === undefined || typeof node === "boolean") return "";
-  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (isTextNode(node)) return String(node);
+
   if (Array.isArray(node)) return node.map(extractText).join("");
+
   if (React.isValidElement<{ children?: React.ReactNode }>(node)) {
     return extractText(node.props.children);
   }
+
   return "";
+}
+
+function isFragmentElement(
+  element: React.ReactElement,
+): element is React.ReactElement<{ children?: React.ReactNode }, typeof React.Fragment> {
+  return element.type === React.Fragment;
+}
+
+function isOptionElement(
+  node: React.ReactNode,
+): node is React.ReactElement<React.OptionHTMLAttributes<HTMLOptionElement>> {
+  return React.isValidElement(node) && node.type === "option";
+}
+
+function isOptgroupElement(
+  node: React.ReactNode,
+): node is React.ReactElement<React.OptgroupHTMLAttributes<HTMLOptGroupElement>> {
+  return React.isValidElement(node) && node.type === "optgroup";
 }
 
 function parseOption(
@@ -53,6 +78,7 @@ function parseOption(
 ): ParsedSelectOption {
   const textLabel = extractText(element.props.children).trim();
   const value = String(element.props.value ?? textLabel);
+
   return {
     kind: "option",
     value,
@@ -63,6 +89,69 @@ function parseOption(
   };
 }
 
+/**
+ * Builds the change event handed to `onChange`.
+ *
+ * The dashboard's `Select` wraps a custom popup but still announces changes through a native
+ * `change` event, so the payload is assembled on a detached `<select>` that carries the same
+ * value, name and id as the visible control. React's `ChangeEvent` is the contract every caller
+ * already expects, and the detached element is exactly the `currentTarget`/`target` shape it
+ * requires — nothing about the event is synthesized beyond what a browser would report.
+ */
+function createChangeEvent(
+  nextValue: string,
+  option: ParsedSelectOption | undefined,
+  name: string | undefined,
+  selectId: string,
+): React.ChangeEvent<HTMLSelectElement> {
+  const target = document.createElement("select");
+  const optionElement = document.createElement("option");
+  optionElement.value = nextValue;
+  optionElement.textContent = option?.textLabel ?? nextValue;
+  target.add(optionElement);
+  target.value = nextValue;
+  target.name = name ?? "";
+  target.id = selectId;
+
+  const nativeEvent = new Event("change", { bubbles: true });
+  let propagationStopped = false;
+
+  // SAFETY: `React.ChangeEvent` is structurally this object for a change on a `<select>`; the
+  // members below are the full surface React's synthetic events expose to handlers, and
+  // `currentTarget`/`target` are the prepared detached element, so no member is missing.
+  return {
+    bubbles: nativeEvent.bubbles,
+    cancelable: nativeEvent.cancelable,
+    currentTarget: target,
+    get defaultPrevented() {
+      return nativeEvent.defaultPrevented;
+    },
+    eventPhase: nativeEvent.eventPhase,
+    isTrusted: nativeEvent.isTrusted,
+    nativeEvent,
+    preventDefault: () => nativeEvent.preventDefault(),
+    isDefaultPrevented: () => nativeEvent.defaultPrevented,
+    stopPropagation: () => {
+      propagationStopped = true;
+      nativeEvent.stopPropagation();
+    },
+    isPropagationStopped: () => propagationStopped,
+    persist: () => {},
+    target,
+    timeStamp: nativeEvent.timeStamp,
+    type: nativeEvent.type,
+  } as React.ChangeEvent<HTMLSelectElement>;
+}
+
+/** Returns the first parsed option without asserting the iterator's result type. */
+function firstParsedOption(
+  optionMap: Map<string, ParsedSelectOption>,
+): ParsedSelectOption | undefined {
+  for (const option of optionMap.values()) return option;
+
+  return undefined;
+}
+
 function parseChildren(children: React.ReactNode) {
   const entries: ParsedSelectEntry[] = [];
   const optionMap = new Map<string, ParsedSelectOption>();
@@ -70,36 +159,42 @@ function parseChildren(children: React.ReactNode) {
   const walk = (nodes: React.ReactNode) => {
     React.Children.forEach(nodes, (child) => {
       if (!React.isValidElement(child)) return;
-      if (child.type === React.Fragment) {
-        walk((child.props as { children?: React.ReactNode }).children);
+
+      if (isFragmentElement(child)) {
+        walk(child.props.children);
+
         return;
       }
-      if (child.type === "option") {
-        const option = parseOption(
-          child as React.ReactElement<React.OptionHTMLAttributes<HTMLOptionElement>>,
-        );
+
+      if (isOptionElement(child)) {
+        const option = parseOption(child);
+
         entries.push(option);
         optionMap.set(option.internalValue, option);
+
         return;
       }
-      if (child.type === "optgroup") {
-        const props = child.props as React.OptgroupHTMLAttributes<HTMLOptGroupElement>;
+
+      if (isOptgroupElement(child)) {
+        const props = child.props;
         const options: ParsedSelectOption[] = [];
         React.Children.forEach(props.children, (groupChild) => {
-          if (!React.isValidElement(groupChild) || groupChild.type !== "option") return;
-          const option = parseOption(
-            groupChild as React.ReactElement<React.OptionHTMLAttributes<HTMLOptionElement>>,
-          );
+          if (!isOptionElement(groupChild)) return;
+
+          const option = parseOption(groupChild);
+
           if (props.disabled) option.disabled = true;
           options.push(option);
           optionMap.set(option.internalValue, option);
         });
+
         if (options.length) entries.push({ kind: "group", label: props.label ?? "", options });
       }
     });
   };
 
   walk(children);
+
   return { entries, optionMap };
 }
 
@@ -165,13 +260,16 @@ export function Select({
   const selectId = id ?? generatedId;
   const errorId = `${selectId}-error`;
   const { entries, optionMap } = React.useMemo(() => parseChildren(children), [children]);
-  const firstOption = optionMap.values().next().value as ParsedSelectOption | undefined;
+  const firstOption = firstParsedOption(optionMap);
   const isControlled = value !== undefined;
+
   const normalizeValue = (input: string | number | readonly string[] | undefined) =>
     input === undefined ? "" : String(Array.isArray(input) ? (input[0] ?? "") : input);
+
   const [uncontrolledValue, setUncontrolledValue] = React.useState(() =>
     normalizeValue(defaultValue),
   );
+
   const selectedValue = isControlled ? normalizeValue(value) : uncontrolledValue;
   const internalValue = toInternalValue(selectedValue);
   const selectedOption = optionMap.get(internalValue);
@@ -180,43 +278,12 @@ export function Select({
 
   const handleValueChange = (nextInternalValue: string) => {
     const nextValue = fromInternalValue(nextInternalValue);
+
     if (!isControlled) setUncontrolledValue(nextValue);
+
     if (!onChange) return;
 
-    const target = document.createElement("select");
-    const option = document.createElement("option");
-    option.value = nextValue;
-    option.textContent = optionMap.get(nextInternalValue)?.textLabel ?? nextValue;
-    target.add(option);
-    target.value = nextValue;
-    target.name = name ?? "";
-    target.id = selectId;
-
-    const nativeEvent = new Event("change", { bubbles: true });
-    let propagationStopped = false;
-    const event = {
-      bubbles: nativeEvent.bubbles,
-      cancelable: nativeEvent.cancelable,
-      currentTarget: target,
-      get defaultPrevented() {
-        return nativeEvent.defaultPrevented;
-      },
-      eventPhase: nativeEvent.eventPhase,
-      isTrusted: nativeEvent.isTrusted,
-      nativeEvent,
-      preventDefault: () => nativeEvent.preventDefault(),
-      isDefaultPrevented: () => nativeEvent.defaultPrevented,
-      stopPropagation: () => {
-        propagationStopped = true;
-        nativeEvent.stopPropagation();
-      },
-      isPropagationStopped: () => propagationStopped,
-      persist: () => {},
-      target,
-      timeStamp: nativeEvent.timeStamp,
-      type: nativeEvent.type,
-    } as React.ChangeEvent<HTMLSelectElement>;
-    onChange(event);
+    onChange(createChangeEvent(nextValue, optionMap.get(nextInternalValue), name, selectId));
   };
 
   const renderOption = (option: ParsedSelectOption) => (
