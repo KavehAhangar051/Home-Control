@@ -1,3 +1,8 @@
+## Dashboard 1.48.0 / Native 1.11.0 (79242) — Android voice control
+
+- Preserve per-account offline voice edits and deletions across restarts and Worker refreshes. Default to quiet sensitivity, wake phrase «هی خانه» and permission-gated listening.
+- Add adaptive PCM gain, restricted Vosk fallback grammar and opt-in exact digital LocalWS commands after task removal. No transcript replay; requires an active session and the same LAN. Removing the task otherwise stops recording.
+
 ## Dashboard 1.47.30 — Dashboard module consolidation
 
 - Consolidates account updates, voice preferences, portable layouts and backup decoding. Device commands keep the same transport priority, wire formats and storage keys.

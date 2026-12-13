@@ -27,6 +27,7 @@ export interface BridgeUserPermissions {
 }
 
 export interface BridgeAuthUserSnapshot {
+  expiresAt?: number;
   id: string;
   username: string;
   displayName: string;

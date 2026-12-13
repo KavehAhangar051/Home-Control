@@ -405,6 +405,7 @@ async function prepareAndroidManifestPermissions() {
       "        <service",
       '            android:name=".AlwaysOnVoiceService"',
       '            android:exported="false"',
+      '            android:stopWithTask="false"',
       '            android:foregroundServiceType="microphone" />',
     ].join("\n");
     manifest =
@@ -460,6 +461,10 @@ async function prepareAndroidManifestPermissions() {
 async function configureVoskDependency() {
   let gradle = await readFile(APP_GRADLE, "utf8");
   const marker = "// Home Control: offline Vosk speech recognition.";
+  if (!gradle.includes("org.java-websocket:Java-WebSocket:")) {
+    gradle += "\ndependencies { implementation 'org.java-websocket:Java-WebSocket:1.6.0' }\n";
+    await writeFile(APP_GRADLE, gradle);
+  }
   if (gradle.includes(marker)) return;
   gradle += [
     "",

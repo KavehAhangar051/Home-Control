@@ -20,32 +20,39 @@ import {
 import {
   type AndroidAlwaysOnTranscriptEvent,
   AndroidRuntimePermissions,
-  drainAndroidPendingAlwaysOnTranscripts,
+  checkAndroidPermissions,
+  stopAndroidAlwaysOnVoice,
   getAndroidAlwaysOnVoiceState,
   isAndroidNativeRuntime,
   showAndroidNotification,
   startAndroidAlwaysOnVoice,
   updateAndroidAlwaysOnVoiceConfig,
 } from "@/lib/capacitor/android-permissions";
+import { buildNativeVoiceRoutes } from "../services/nativeVoiceRoutes";
+import { getLocalWs } from "../services/localWs/client";
 import { prewarmKotlinVoiceGrammar } from "@/lib/capacitor/kotlin-voice";
 import { debugLog } from "@/lib/debug";
 import { triggerHaptic } from "@/lib/haptics";
 
 const COMMAND_COOLDOWN_MS = 2500;
 
-function buildCurrentAlwaysOnConfig() {
+export function buildCurrentAlwaysOnConfig() {
   const bridgeUser = getActiveAuthUserSnapshot();
-  const { segments, compositeDevices, voiceCommands } = useIoTStore.getState();
 
-  const permittedSegments = canBridgeUserUseVoice(bridgeUser)
-    ? segments.filter(
-        (seg) =>
-          isSegmentVisibleForBridgeUser(bridgeUser, seg.id, seg.group || "Test") &&
-          canBridgeUserControlPin(bridgeUser, seg.pin, segments, compositeDevices),
-      )
-    : [];
+  const { segments, compositeDevices, voiceCommands, macros, isLocalWebSocketConnected } =
+    useIoTStore.getState();
+
+  const permittedSegments =
+    bridgeUser && canBridgeUserUseVoice(bridgeUser)
+      ? segments.filter(
+          (seg) =>
+            isSegmentVisibleForBridgeUser(bridgeUser, seg.id, seg.group || "Test") &&
+            canBridgeUserControlPin(bridgeUser, seg.pin, segments, compositeDevices),
+        )
+      : [];
 
   const {
+    alwaysOnContinueWhenAppClosed,
     voskGrammarBiasEnabled,
     alwaysOnSensitivity,
     alwaysOnWakeWordEnabled,
@@ -55,18 +62,42 @@ function buildCurrentAlwaysOnConfig() {
   } = usePreferencesStore.getState();
 
   const safeGroupNames = getSafeVoiceGroupNames(segments, permittedSegments);
-  const wakeWordLabel = alwaysOnWakeWordEnabled ? alwaysOnWakeWord.trim() : "";
+  const wakeWordLabel = alwaysOnWakeWordEnabled ? alwaysOnWakeWord.trim() || "هی خانه" : "";
+
+  const permittedMacros = macros.filter(
+    (m) =>
+      bridgeUser &&
+      canBridgeUserUseVoice(bridgeUser) &&
+      canBridgeUserExecuteMacro(bridgeUser, m, segments, compositeDevices),
+  );
+
+  const enabled = Boolean(
+    alwaysOnContinueWhenAppClosed && bridgeUser && canBridgeUserUseVoice(bridgeUser),
+  );
+
+  const host = isLocalWebSocketConnected
+    ? (/^ws:\/\/([0-9.]+):81\/?$/.exec(getLocalWs()?.url ?? "")?.[1] ?? "")
+    : "";
 
   const grammarPhrases = voskGrammarBiasEnabled
     ? buildVoskGrammarHints({
         segments: permittedSegments,
+        macroNames: permittedMacros.map((m) => m.title),
         groupNames: safeGroupNames,
-        voiceCommands: canBridgeUserUseVoice(bridgeUser) ? voiceCommands : [],
+        voiceCommands: bridgeUser && canBridgeUserUseVoice(bridgeUser) ? voiceCommands : [],
         wakeWord: wakeWordLabel,
       })
     : [];
 
   return {
+    continueWhenAppClosed: enabled,
+    nativePlan: {
+      host,
+      expiresAt: bridgeUser?.expiresAt ?? 0,
+      routes: enabled
+        ? buildNativeVoiceRoutes(permittedSegments, safeGroupNames, permittedMacros, voiceCommands)
+        : [],
+    },
     grammarBiasEnabled: voskGrammarBiasEnabled,
     grammarPhrases,
     sensitivity: alwaysOnSensitivity,
@@ -74,14 +105,6 @@ function buildCurrentAlwaysOnConfig() {
     lowBatteryGuardEnabled: alwaysOnLowBatteryGuardEnabled,
     conversationGuardEnabled: alwaysOnConversationGuardEnabled,
   };
-}
-
-function computeAlwaysOnConfigSignature(
-  config: ReturnType<typeof buildCurrentAlwaysOnConfig>,
-): string {
-  return `${config.grammarBiasEnabled ? 1 : 0}|${config.sensitivity}|${config.wakeWordLabel}|${
-    config.lowBatteryGuardEnabled ? 1 : 0
-  }|${config.conversationGuardEnabled ? 1 : 0}|${config.grammarPhrases.join("\u001f")}`;
 }
 
 /**
@@ -123,7 +146,13 @@ export function useAlwaysOnVoiceBridge(): void {
     };
 
     const handleTranscriptEvent = (event: AndroidAlwaysOnTranscriptEvent) => {
-      if (!active) return;
+      if (
+        !active ||
+        !usePreferencesStore.getState().alwaysOnVoiceEnabled ||
+        !getActiveAuthUserSnapshot() ||
+        Date.now() - event.timestamp > 8000
+      )
+        return;
 
       const primary = event.transcript?.trim() ?? "";
 
@@ -143,11 +172,11 @@ export function useAlwaysOnVoiceBridge(): void {
 
       let candidatesToMatch = rawCandidates;
 
-      if (alwaysOnWakeWordEnabled && alwaysOnWakeWord.trim()) {
+      if (alwaysOnWakeWordEnabled) {
         const wakeRemainderCandidates: string[] = [];
 
         for (let i = 0; i < rawCandidates.length; i++) {
-          const wakeResult = matchWakeWord(rawCandidates[i], alwaysOnWakeWord);
+          const wakeResult = matchWakeWord(rawCandidates[i], alwaysOnWakeWord.trim() || "هی خانه");
 
           if (wakeResult.matched && wakeResult.remainder) {
             wakeRemainderCandidates.push(wakeResult.remainder);
@@ -181,8 +210,11 @@ export function useAlwaysOnVoiceBridge(): void {
           canBridgeUserControlPin(bridgeUser, seg.pin, segments, compositeDevices),
       );
 
-      const permittedMacros = macros.filter((m) =>
-        canBridgeUserExecuteMacro(bridgeUser, m, segments, compositeDevices),
+      const permittedMacros = macros.filter(
+        (m) =>
+          bridgeUser &&
+          canBridgeUserUseVoice(bridgeUser) &&
+          canBridgeUserExecuteMacro(bridgeUser, m, segments, compositeDevices),
       );
 
       const safeGroupNames = getSafeVoiceGroupNames(segments, permittedSegments);
@@ -243,7 +275,7 @@ export function useAlwaysOnVoiceBridge(): void {
     };
 
     const syncConfigIfChanged = async (config = buildCurrentAlwaysOnConfig()) => {
-      const signature = computeAlwaysOnConfigSignature(config);
+      const signature = JSON.stringify(config);
 
       if (signature === lastSyncedSignature) return;
 
@@ -258,6 +290,12 @@ export function useAlwaysOnVoiceBridge(): void {
     };
 
     const scheduleConfigSync = () => {
+      if (usePreferencesStore.getState().alwaysOnContinueWhenAppClosed) {
+        void syncConfigIfChanged();
+
+        return;
+      }
+
       if (syncTimer) clearTimeout(syncTimer);
 
       syncTimer = setTimeout(() => {
@@ -265,28 +303,21 @@ export function useAlwaysOnVoiceBridge(): void {
 
         if (!active) return;
 
-        void syncConfigIfChanged();
+        void syncConfigIfChanged().catch(() => {
+          lastSyncedSignature = "";
+        });
       }, 450);
-    };
-
-    const drainPending = () => {
-      void drainAndroidPendingAlwaysOnTranscripts()
-        .then((events) => {
-          if (!active) return;
-
-          for (let i = 0; i < events.length; i++) {
-            handleTranscriptEvent(events[i]);
-          }
-        })
-        .catch(() => undefined);
     };
 
     void Promise.all([
       AndroidRuntimePermissions.addListener("alwaysOnVoiceTranscript", handleTranscriptEvent),
+      AndroidRuntimePermissions.addListener("speechModelStateChanged", (event) => {
+        if (event.status === "ready") void restore();
+      }),
       AndroidRuntimePermissions.addListener("alwaysOnVoiceStateChanged", (stateEvent) => {
         if (!active) return;
 
-        if (!stateEvent.running && stateEvent.status === "stopped") {
+        if (stateEvent.userStopped) {
           usePreferencesStore.getState().setVoicePreference("alwaysOnVoiceEnabled", false);
         }
 
@@ -308,35 +339,76 @@ export function useAlwaysOnVoiceBridge(): void {
         debugLog.warn("AlwaysOnVoice", "Failed to register AlwaysOnVoice listeners.", error);
       });
 
-    // Initial config sync + optional auto-restore if user left Always-On enabled
-    void getAndroidAlwaysOnVoiceState()
-      .then(async (nativeState) => {
-        if (!active) return;
+    let restoring = false;
+    let permissionHintShown = false;
+
+    const restore = async () => {
+      if (restoring || document.hidden || !active) return;
+      restoring = true;
+
+      try {
+        const [state, permissions] = await Promise.all([
+          getAndroidAlwaysOnVoiceState(),
+          checkAndroidPermissions(),
+        ]);
+
+        if (!active || document.hidden) return;
+        const prefs = usePreferencesStore.getState();
+
+        if (state.userStopped) prefs.setVoicePreference("alwaysOnVoiceEnabled", false);
+
+        if (
+          !usePreferencesStore.getState().alwaysOnVoiceEnabled ||
+          !canBridgeUserUseVoice(getActiveAuthUserSnapshot()) ||
+          !getActiveAuthUserSnapshot()
+        ) {
+          if (state.running) await stopAndroidAlwaysOnVoice();
+
+          return;
+        }
 
         const config = buildCurrentAlwaysOnConfig();
         await syncConfigIfChanged(config);
 
-        const wantAlwaysOn = usePreferencesStore.getState().alwaysOnVoiceEnabled;
+        if (
+          !active ||
+          document.hidden ||
+          state.running ||
+          !getActiveAuthUserSnapshot() ||
+          !canBridgeUserUseVoice(getActiveAuthUserSnapshot()) ||
+          !usePreferencesStore.getState().alwaysOnVoiceEnabled
+        )
+          return;
 
-        if (wantAlwaysOn && !nativeState.running && nativeState.hasActiveModel) {
-          await startAndroidAlwaysOnVoice(config).catch(() => {
-            if (active) {
-              usePreferencesStore.getState().setVoicePreference("alwaysOnVoiceEnabled", false);
-            }
-          });
-        } else if (!nativeState.hasActiveModel && wantAlwaysOn) {
-          usePreferencesStore.getState().setVoicePreference("alwaysOnVoiceEnabled", false);
+        if (permissions.microphone !== "granted") {
+          if (!permissionHintShown && permissions.microphone !== "unsupported") {
+            permissionHintShown = true;
+            useIoTStore
+              .getState()
+              .showToast(
+                "برای شنیدن در پس‌زمینه، از تنظیمات دستورات صوتی اجازهٔ میکروفون را بدهید.",
+                "info",
+              );
+          }
+
+          return;
         }
 
-        drainPending();
-      })
-      .catch(() => undefined);
+        if (!state.hasActiveModel) return;
 
-    const handleVisibilityChange = () => {
-      if (typeof document !== "undefined" && !document.hidden) {
-        drainPending();
+        await startAndroidAlwaysOnVoice({ ...buildCurrentAlwaysOnConfig(), automatic: true });
+      } catch (error) {
+        debugLog.warn("AlwaysOnVoice", "Could not restore microphone service.", error);
+      } finally {
+        restoring = false;
       }
     };
+
+    const handleVisibilityChange = () => {
+      void restore();
+    };
+
+    void restore();
 
     if (typeof document !== "undefined") {
       document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -345,12 +417,29 @@ export function useAlwaysOnVoiceBridge(): void {
     const unsubSegments = useIoTStore.subscribe((s) => s.segments, scheduleConfigSync);
     const unsubComposites = useIoTStore.subscribe((s) => s.compositeDevices, scheduleConfigSync);
     const unsubCommands = useIoTStore.subscribe((s) => s.voiceCommands, scheduleConfigSync);
-    const unsubAuth = subscribeActiveAuthUserSnapshot(scheduleConfigSync);
+    const unsubMacros = useIoTStore.subscribe((s) => s.macros, scheduleConfigSync);
+
+    const unsubConnection = useIoTStore.subscribe(
+      (s) => s.isLocalWebSocketConnected,
+      scheduleConfigSync,
+    );
+
+    const unsubAuth = subscribeActiveAuthUserSnapshot(() => {
+      const user = getActiveAuthUserSnapshot();
+
+      if (!user || !canBridgeUserUseVoice(user)) {
+        void updateAndroidAlwaysOnVoiceConfig({ continueWhenAppClosed: false });
+        void stopAndroidAlwaysOnVoice();
+      } else {
+        void syncConfigIfChanged();
+        void restore();
+      }
+    });
 
     const unsubPrefs = usePreferencesStore.subscribe(
       (s) =>
-        `${s.voskGrammarBiasEnabled}|${s.alwaysOnSensitivity}|${s.alwaysOnWakeWordEnabled}|${s.alwaysOnWakeWord}|${s.alwaysOnLowBatteryGuardEnabled}|${s.alwaysOnConversationGuardEnabled}`,
-      scheduleConfigSync,
+        `${s.alwaysOnContinueWhenAppClosed}|${s.voskGrammarBiasEnabled}|${s.alwaysOnSensitivity}|${s.alwaysOnWakeWordEnabled}|${s.alwaysOnWakeWord}|${s.alwaysOnLowBatteryGuardEnabled}|${s.alwaysOnConversationGuardEnabled}`,
+      () => void syncConfigIfChanged(),
     );
 
     return () => {
@@ -365,6 +454,8 @@ export function useAlwaysOnVoiceBridge(): void {
       unsubSegments();
       unsubComposites();
       unsubCommands();
+      unsubMacros();
+      unsubConnection();
       unsubAuth();
       unsubPrefs();
 

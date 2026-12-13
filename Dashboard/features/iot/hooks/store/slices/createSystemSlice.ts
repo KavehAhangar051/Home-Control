@@ -1,10 +1,15 @@
+import {
+  readVoiceJournal,
+  saveVoiceEdits,
+  voiceScope,
+} from "../../../services/voiceCommandJournal";
 import type { StateCreator } from "zustand";
 import type { IoTStoreState, SystemSlice } from "../types";
 
 export const createSystemSlice: StateCreator<IoTStoreState, [], [], SystemSlice> = (set) => ({
   automations: [],
   macros: [],
-  voiceCommands: [],
+  voiceCommands: readVoiceJournal()?.commands ?? [],
   wifiNetworks: [],
   wifiNetworksConfigured: false,
   wifiApConfig: null,
@@ -30,6 +35,10 @@ export const createSystemSlice: StateCreator<IoTStoreState, [], [], SystemSlice>
     set((state) => {
       const next =
         voiceCommands instanceof Function ? voiceCommands(state.voiceCommands) : voiceCommands;
+
+      if (voiceScope() && !saveVoiceEdits(state.voiceCommands, next)) {
+        state.showToast("ذخیرهٔ محلی فرمان‌ها ممکن نشد؛ قبل از خروج همگام‌سازی کنید.", "error");
+      }
 
       return { voiceCommands: next };
     });
