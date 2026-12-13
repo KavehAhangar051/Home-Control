@@ -10,6 +10,8 @@ interface UseStageLoopOptions {
   readonly posterBeat: number;
   /** Optional scene key that resets the loop cleanly when switched. */
   readonly sceneKey?: string;
+  /** Freeze the scene on posterBeat while keeping its presentation interactive. */
+  readonly paused?: boolean;
 }
 
 /**
@@ -17,7 +19,12 @@ interface UseStageLoopOptions {
  * Pauses timers automatically when off-screen, when the tab is hidden, or when
  * dashboard animations are disabled, always settling on the calm poster beat.
  */
-export function useStageLoop({ durations, posterBeat, sceneKey = "default" }: UseStageLoopOptions) {
+export function useStageLoop({
+  durations,
+  posterBeat,
+  sceneKey = "default",
+  paused = false,
+}: UseStageLoopOptions) {
   const reducedMotion = useDashboardReducedMotion();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [inView, setInView] = useState(false);
@@ -66,7 +73,7 @@ export function useStageLoop({ durations, posterBeat, sceneKey = "default" }: Us
   const totalBeats = durations.length;
 
   useEffect(() => {
-    if (reducedMotion || !inView || !pageVisible || totalBeats <= 1) {
+    if (paused || reducedMotion || !inView || !pageVisible || totalBeats <= 1) {
       setBeatState({ key: sceneKey, index: posterBeat });
 
       return;
@@ -90,10 +97,10 @@ export function useStageLoop({ durations, posterBeat, sceneKey = "default" }: Us
     return () => {
       window.clearTimeout(timerId);
     };
-  }, [durations, inView, pageVisible, posterBeat, reducedMotion, sceneKey, totalBeats]);
+  }, [durations, inView, pageVisible, paused, posterBeat, reducedMotion, sceneKey, totalBeats]);
 
   const activeBeat =
-    reducedMotion || !inView || !pageVisible
+    paused || reducedMotion || !inView || !pageVisible
       ? posterBeat
       : beatState.key === sceneKey
         ? beatState.index
