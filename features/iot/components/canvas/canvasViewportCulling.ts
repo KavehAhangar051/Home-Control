@@ -26,15 +26,28 @@ const CANVAS_CULL_IDLE_TIMEOUT_MS = 24;
 const SUPPORTS_CONTENT_VISIBILITY =
   typeof CSS !== "undefined" &&
   typeof CSS.supports === "function" &&
+  CSS.supports("content-visibility", "auto") &&
   CSS.supports("content-visibility", "hidden");
 
 function isNodeCulled(element: HTMLElement): boolean {
   return element.dataset.canvasCulled === "true";
 }
 
+function syncNodeIntrinsicSize(node: CanvasNodeBounds): void {
+  if (!SUPPORTS_CONTENT_VISIBILITY || node.width <= 0 || node.height <= 0) return;
+
+  const intrinsic = `${node.width}px ${node.height}px`;
+
+  if (node.element.style.containIntrinsicSize !== intrinsic) {
+    node.element.style.containIntrinsicSize = intrinsic;
+  }
+}
+
 /**
  * Hides off-screen canvas nodes without toggling `display: none`, avoiding layout
  * tree destruction and mid-gesture reflow spikes during touch pan & pinch.
+ * Active nodes keep `content-visibility: auto` paired with `contain-intrinsic-size`
+ * so browsers skip painting off-viewport overscan nodes automatically.
  */
 function setNodeCulled(element: HTMLElement, culled: boolean): void {
   if (culled) {
@@ -47,14 +60,29 @@ function setNodeCulled(element: HTMLElement, culled: boolean): void {
       element.style.contentVisibility = "hidden";
     }
   } else {
-    if (element.dataset.canvasCulled !== "true") return;
-    delete element.dataset.canvasCulled;
-    element.style.visibility = "";
-    element.style.pointerEvents = "";
-
-    if (SUPPORTS_CONTENT_VISIBILITY) {
-      element.style.contentVisibility = "";
+    if (element.dataset.canvasCulled === "true") {
+      delete element.dataset.canvasCulled;
+      element.style.visibility = "";
+      element.style.pointerEvents = "";
     }
+
+    if (SUPPORTS_CONTENT_VISIBILITY && element.style.contentVisibility !== "auto") {
+      element.style.contentVisibility = "auto";
+    }
+  }
+}
+
+function clearNodeCullingStyles(element: HTMLElement): void {
+  if (element.dataset.canvasCulled !== undefined) {
+    delete element.dataset.canvasCulled;
+  }
+
+  element.style.visibility = "";
+  element.style.pointerEvents = "";
+
+  if (SUPPORTS_CONTENT_VISIBILITY) {
+    element.style.contentVisibility = "";
+    element.style.containIntrinsicSize = "";
   }
 }
 
@@ -290,6 +318,7 @@ function createCanvasViewportCuller(
 
     for (let index = 0; index < elements.length; index++) {
       const node = readNodeBounds(elements[index]);
+      syncNodeIntrinsicSize(node);
       nextNodes.push(node);
 
       if (node.active) nextActiveNodeIndices.push(index);
@@ -302,14 +331,17 @@ function createCanvasViewportCuller(
     nextVisibleNodes.clear();
 
     for (let index = 0; index < nodes.length; index++) {
-      if (!isNodeCulled(nodes[index].element)) visibleNodes.add(index);
+      if (!isNodeCulled(nodes[index].element)) {
+        visibleNodes.add(index);
+        setNodeCulled(nodes[index].element, false);
+      }
     }
 
     for (let index = 0; index < previousNodes.length; index++) {
       const element = previousNodes[index].element;
 
       if (!element.isConnected) {
-        setNodeCulled(element, false);
+        clearNodeCullingStyles(element);
       }
     }
 
@@ -481,7 +513,7 @@ function createCanvasViewportCuller(
       }
 
       for (let index = 0; index < nodes.length; index++) {
-        setNodeCulled(nodes[index].element, false);
+        clearNodeCullingStyles(nodes[index].element);
       }
 
       nodes = [];

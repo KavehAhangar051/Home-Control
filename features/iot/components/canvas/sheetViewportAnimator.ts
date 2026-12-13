@@ -11,6 +11,8 @@ import type { CanvasViewport } from "./canvasTypes";
 import { updateCanvasNodeCulling } from "./canvasViewportCulling";
 import { areSheetAnimationsAllowed } from "./nodeMotion";
 
+export const SHEET_INTERACTING_EVENT = "canvas:sheetinteractingchange";
+
 /**
  * Promotes the transformed world plane to a dedicated GPU compositor layer ONLY while
  * actively panning, pinching, or animating the camera. Clearing the hint at rest lets
@@ -22,8 +24,10 @@ export function setWorldPlaneInteracting(
 ): void {
   if (!worldPlane) return;
 
+  const wasInteracting = worldPlane.dataset.sheetInteracting === "true";
+
   if (interacting) {
-    if (worldPlane.dataset.sheetInteracting !== "true") {
+    if (!wasInteracting) {
       worldPlane.dataset.sheetInteracting = "true";
     }
 
@@ -38,6 +42,15 @@ export function setWorldPlaneInteracting(
     if (worldPlane.style.willChange) {
       worldPlane.style.willChange = "";
     }
+  }
+
+  if (wasInteracting !== interacting && typeof CustomEvent !== "undefined") {
+    worldPlane.dispatchEvent(
+      new CustomEvent<boolean>(SHEET_INTERACTING_EVENT, {
+        detail: interacting,
+        bubbles: true,
+      }),
+    );
   }
 }
 

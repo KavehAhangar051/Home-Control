@@ -2,6 +2,7 @@
 
 import React from "react";
 import type { BezierWireGeometry } from "./canvasGeometry";
+import { SHEET_INTERACTING_EVENT } from "./sheetViewportAnimator";
 import {
   buildWireParticleTrack,
   packWireParticleGeometriesInto,
@@ -27,6 +28,10 @@ interface BatchedWireParticlesProps {
 function isDashboardHidden(): boolean {
   const state = document.documentElement.dataset.pageHidden;
   return state === undefined ? document.hidden : state === "true";
+}
+
+function isSheetInteracting(host: HTMLElement | null): boolean {
+  return Boolean(host?.closest("[data-sheet-interacting='true']"));
 }
 
 function readAccentColor(canvas: HTMLCanvasElement): string {
@@ -148,7 +153,9 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
       accentColorRef.current = readAccentColor(targetCanvas);
 
       let frameId = 0;
-      let running = !isDashboardHidden();
+      let pageVisible = !isDashboardHidden();
+      let sheetInteracting = isSheetInteracting(host);
+      let running = pageVisible && !sheetInteracting;
       let timeOrigin = performance.now();
       let pausedAt = running ? 0 : timeOrigin;
 
@@ -173,7 +180,8 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
         frameId = requestAnimationFrame(render);
       };
 
-      const setRunning = (nextRunning: boolean) => {
+      const syncRunning = () => {
+        const nextRunning = pageVisible && !sheetInteracting;
         if (nextRunning === running) return;
         running = nextRunning;
         if (!running) {
@@ -186,16 +194,32 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
         frameId = requestAnimationFrame(render);
       };
 
-      const handleVisibility = () => setRunning(!isDashboardHidden());
+      const handleVisibility = () => {
+        pageVisible = !isDashboardHidden();
+        syncRunning();
+      };
       const handleDashboardVisibility = (event: Event) => {
         if (event instanceof CustomEvent && (event.detail === true || event.detail === false)) {
-          setRunning(event.detail);
+          pageVisible = event.detail;
+          syncRunning();
         } else {
           handleVisibility();
         }
       };
+      const handleSheetInteracting = (event: Event) => {
+        if (
+          event instanceof CustomEvent &&
+          typeof event.detail === "boolean" &&
+          event.target instanceof Node &&
+          event.target.contains(host)
+        ) {
+          sheetInteracting = event.detail;
+          syncRunning();
+        }
+      };
       document.addEventListener("visibilitychange", handleVisibility);
       document.addEventListener("dashboard:pagevisibilitychange", handleDashboardVisibility);
+      document.addEventListener(SHEET_INTERACTING_EVENT, handleSheetInteracting);
       if (running) frameId = requestAnimationFrame(render);
 
       return () => {
@@ -203,6 +227,7 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
         cancelAnimationFrame(frameId);
         document.removeEventListener("visibilitychange", handleVisibility);
         document.removeEventListener("dashboard:pagevisibilitychange", handleDashboardVisibility);
+        document.removeEventListener(SHEET_INTERACTING_EVENT, handleSheetInteracting);
         context.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
       };
     };
@@ -319,19 +344,23 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
         packWireParticleGeometriesInto(initialGeometries, packed);
         sentGeometryVersionRef.current = initialVersion;
 
+        let workerPageVisible = !isDashboardHidden();
+        let workerSheetInteracting = isSheetInteracting(host);
+
         const message: WireParticlesWorkerRequest = {
           kind: "init",
           canvas: offscreen,
           wasmUrl: resolveCanvasWasmUrl(),
           metricsDpr: getDevicePixelRatio(),
           accentColor: accentColorRef.current,
-          running: !isDashboardHidden(),
+          running: workerPageVisible && !workerSheetInteracting,
           geometries: packed,
         };
         worker.postMessage(message, [offscreen, packed.buffer]);
 
-        const sendVisibility = (nextRunning: boolean) => {
+        const sendVisibility = () => {
           if (disposed || workerRef.current !== worker) return;
+          const nextRunning = workerPageVisible && !workerSheetInteracting;
           if (nextRunning) accentColorRef.current = readAccentColor(initialCanvas);
           const visibilityMessage: WireParticlesWorkerRequest = {
             kind: "visibility",
@@ -345,19 +374,36 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
           }
         };
 
-        const handleVisibility = () => sendVisibility(!isDashboardHidden());
+        const handleVisibility = () => {
+          workerPageVisible = !isDashboardHidden();
+          sendVisibility();
+        };
         const handleDashboardVisibility = (event: Event) => {
           if (event instanceof CustomEvent && (event.detail === true || event.detail === false)) {
-            sendVisibility(event.detail);
+            workerPageVisible = event.detail;
+            sendVisibility();
           } else {
             handleVisibility();
           }
         };
+        const handleSheetInteracting = (event: Event) => {
+          if (
+            event instanceof CustomEvent &&
+            typeof event.detail === "boolean" &&
+            event.target instanceof Node &&
+            event.target.contains(host)
+          ) {
+            workerSheetInteracting = event.detail;
+            sendVisibility();
+          }
+        };
         document.addEventListener("visibilitychange", handleVisibility);
         document.addEventListener("dashboard:pagevisibilitychange", handleDashboardVisibility);
+        document.addEventListener(SHEET_INTERACTING_EVENT, handleSheetInteracting);
         fallbackCleanup = () => {
           document.removeEventListener("visibilitychange", handleVisibility);
           document.removeEventListener("dashboard:pagevisibilitychange", handleDashboardVisibility);
+          document.removeEventListener(SHEET_INTERACTING_EVENT, handleSheetInteracting);
         };
         return true;
       } catch {
