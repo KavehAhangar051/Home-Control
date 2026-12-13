@@ -658,7 +658,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                   variant="ghost"
                   type="button"
                   onClick={handleRuleSave}
-                  className="group min-h-11 gap-2 rounded-xl bg-accent3 py-2 pr-5 pl-2.5 text-xs font-semibold text-accent3-foreground transition-[opacity,transform] duration-150 ease-out hover:bg-accent3 hover:text-accent3-foreground hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 active:scale-[0.96]"
+                  className="group min-h-11 gap-2 rounded-xl bg-accent3 py-2 ps-5 pe-2.5 text-xs font-semibold text-accent3-foreground transition-[opacity,transform] duration-150 ease-out hover:bg-accent3 hover:text-accent3-foreground hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 active:scale-[0.96]"
                 >
                   <span>{editingId ? "ذخیره تغییرات" : "ثبت اتوماسیون"}</span>
                   <span className="flex size-7 items-center justify-center rounded-lg bg-accent3-foreground/15 transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-105 motion-reduce:transition-none">

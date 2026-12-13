@@ -32,7 +32,7 @@ export default function ProfileWidget({ isSidebarCollapsed = false }: ProfileWid
         onClick={() => setActiveWorkspaceView("profile")}
         aria-label="باز کردن پروفایل کاربر"
         aria-current={isActive ? "page" : undefined}
-        className={`group flex h-10 w-full min-w-0 items-center gap-2.5 rounded-lg border border-sidebar-border bg-sidebar-control-bg px-2 text-right transition-colors duration-150 hover:border-accent3/50 hover:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${isSidebarCollapsed ? "justify-center px-0" : ""} ${isActive ? "border-accent3/45 bg-sidebar-hover" : ""}`}
+        className={`group flex min-h-10 w-full min-w-0 items-center gap-2.5 rounded-lg border border-sidebar-border bg-sidebar-control-bg px-2 text-start transition-colors duration-150 hover:border-accent3/50 hover:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${isSidebarCollapsed ? "justify-center px-0" : ""} ${isActive ? "border-accent3/45 bg-sidebar-hover" : ""}`}
       >
         <div className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-sidebar-border bg-sidebar-hover text-sidebar-muted">
           {profile.avatarDataUrl ? (

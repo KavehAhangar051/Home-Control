@@ -150,7 +150,7 @@ export default function VerticalControls({
   const itemClass = `relative flex items-center rounded-lg border border-transparent text-sm font-normal text-text-secondary transition-colors duration-150 hover:bg-sidebar-hover hover:text-sidebar-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
     isSidebarCollapsed
       ? "size-9 justify-center px-0 py-0"
-      : "h-9 w-full justify-between gap-2.5 px-2.5 py-0 text-right max-md:mx-auto max-md:w-9 max-md:justify-center max-md:px-0"
+      : "h-9 w-full justify-between gap-2.5 px-2.5 py-0 text-start max-md:mx-auto max-md:w-9 max-md:justify-center max-md:px-0"
   }`;
 
   const getActiveSubItemId = (view: WorkspaceView): string | null => {
@@ -279,7 +279,7 @@ export default function VerticalControls({
                 animate={reduceMotion ? { opacity: 1 } : "open"}
                 exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : "closed"}
                 aria-label={`زیرمنوی ${meta.title}`}
-                className="relative mt-1 mr-4 flex min-w-0 flex-col gap-0.5 border-r border-sidebar-border pr-2"
+                className="relative mt-1 ms-4 flex min-w-0 flex-col gap-0.5 border-s border-sidebar-border ps-2"
               >
                 {subItems.map((sub) => {
                   const isSubActive = activeSubId === sub.id;
@@ -295,7 +295,7 @@ export default function VerticalControls({
                         type="button"
                         onClick={() => handleSubItemClick(view, sub.id)}
                         aria-current={isSubActive ? "page" : undefined}
-                        className={`group/sub relative flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-right text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+                        className={`group/sub relative flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-start text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                           isSubActive
                             ? "font-medium text-sidebar-text"
                             : "font-normal text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-text"

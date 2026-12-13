@@ -97,7 +97,7 @@ function AutomationCardItem({
       </div>
 
       {/* Card Body - Time & Unboxed Metadata */}
-      <div className="flex flex-col gap-fluid-xs mb-fluid-xs pt-fluid-xs border-t border-border-color/60">
+      <div className="mt-1 mb-fluid-xs flex flex-col gap-fluid-xs">
         {auto.intervalMinutes ? (
           <div className="flex min-w-0 items-center gap-2">
             <Thermometer strokeWidth={1.5} className="size-4 text-accent3 shrink-0" />

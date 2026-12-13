@@ -401,7 +401,7 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
                 onSelect(nodeId);
               }}
               aria-label={`انتخاب ${segment.title}`}
-              className="flex min-w-0 flex-1 cursor-pointer items-center border-0 bg-transparent p-0 text-right"
+              className="flex min-w-0 flex-1 cursor-pointer items-center border-0 bg-transparent p-0 text-start"
             >
               <span className="truncate font-semibold text-text-muted">
                 {segment.group || "Test"}
@@ -659,7 +659,7 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
       className="pointer-events-auto select-none"
     >
       <div
-        className={`relative flex size-full flex-col rounded-[14px] border bg-card-bg-solid text-right transition-colors duration-150 ${borderClass}`}
+        className={`relative flex size-full flex-col rounded-[14px] border bg-card-bg-solid text-start transition-colors duration-150 ${borderClass}`}
       >
         {isResizing && <SpatialDimensionBadge transform={transform} />}
 
@@ -717,7 +717,7 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
                 onSelect(nodeId);
               }}
               aria-label={`انتخاب گروه ${groupName}`}
-              className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-right"
+              className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-start"
             >
               <div
                 aria-hidden="true"

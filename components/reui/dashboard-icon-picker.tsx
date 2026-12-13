@@ -415,7 +415,7 @@ export function DashboardIconPicker({
                   aria-labelledby={titleId}
                   tabIndex={-1}
                   onClick={(event) => event.stopPropagation()}
-                  className="flex max-h-[min(86dvh,720px)] w-full flex-col overflow-hidden overscroll-contain rounded-t-3xl border border-b-0 border-border-color bg-card-bg-solid pb-[env(safe-area-inset-bottom)] text-right shadow-2xl md:max-h-[min(82dvh,680px)] md:max-w-lg md:rounded-2xl md:border-b md:pb-0"
+                  className="flex max-h-[min(86dvh,720px)] w-full flex-col overflow-hidden overscroll-contain rounded-t-3xl border border-b-0 border-border-color bg-card-bg-solid pb-[env(safe-area-inset-bottom)] text-start shadow-2xl md:max-h-[min(82dvh,680px)] md:max-w-lg md:rounded-2xl md:border-b md:pb-0"
                 >
                   <div className="flex justify-center pt-2.5 pb-1 md:hidden" aria-hidden="true">
                     <span className="h-1 w-10 rounded-full bg-border-color" />
@@ -535,7 +535,7 @@ export function DashboardIconPicker({
                             }
                           }}
                           placeholder="یا متن کوتاه دلخواه (مثلاً 💡 یا ON)…"
-                          className="h-11 flex-1 text-right font-sans text-sm"
+                          className="h-11 flex-1 text-start font-sans text-sm"
                         />
                         {customDraft.trim().length > 0 && (
                           <button

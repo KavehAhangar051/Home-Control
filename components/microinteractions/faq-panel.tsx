@@ -94,7 +94,7 @@ export function FaqPanel({ items, defaultValue, onValueChange, className }: FaqP
       ref={root}
       dir="rtl"
       className={cn(
-        "group/fqp relative block w-full rounded-2xl border border-border-color bg-card-bg p-1.5 text-right",
+        "group/fqp relative block w-full rounded-2xl border border-border-color bg-card-bg p-1.5 text-start",
         className,
       )}
     >
@@ -111,7 +111,7 @@ export function FaqPanel({ items, defaultValue, onValueChange, className }: FaqP
         >
           <h3 className="heading-item">
             <button
-              className="group/q flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl p-3 text-right leading-[1.5] font-semibold text-text-primary [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent3 aria-[expanded=false]:pointer-fine:hover:bg-card-hover-bg/50"
+              className="group/q flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl p-3 text-start leading-[1.5] font-semibold text-text-primary [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent3 aria-[expanded=false]:pointer-fine:hover:bg-card-hover-bg/50"
               type="button"
               aria-expanded={item.value === open}
               data-trigger

@@ -123,7 +123,7 @@ export default function AddSegmentFormActions({
             whileTap={reduceMotion ? undefined : { scale: 0.96 }}
             transition={SPRING_PRESS}
             className={cn(
-              "group inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent3 py-2 pr-5 pl-2.5 font-sans text-sm font-bold text-accent3-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset motion-reduce:transition-none @xl/workspace:w-auto",
+              "group inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent3 py-2 ps-5 pe-2.5 font-sans text-sm font-bold text-accent3-foreground hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset motion-reduce:transition-none @xl/workspace:w-auto",
               animationsEnabled ? "transition-opacity" : "transition-none",
             )}
           >

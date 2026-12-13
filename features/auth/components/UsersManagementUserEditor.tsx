@@ -100,7 +100,7 @@ export function UsersManagementUserEditor({
           type="button"
           variant="outline"
           size="sm"
-          className="min-h-11 w-full whitespace-normal text-right sm:w-auto"
+          className="min-h-11 w-full whitespace-normal text-start sm:w-auto"
           onClick={() =>
             setDraft((previous) =>
               previous

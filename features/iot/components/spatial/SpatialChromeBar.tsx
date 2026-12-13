@@ -172,7 +172,7 @@ export default React.memo(function SpatialChromeBar({
           </Tabs>
 
           {/* Primary Drag Mode: Orbit | Pan */}
-          <div className="flex shrink-0 items-center gap-0.5 border-r border-border-color/75 pr-1">
+          <div className="flex shrink-0 items-center gap-0.5 border-s border-border-color/75 ps-1">
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -217,7 +217,7 @@ export default React.memo(function SpatialChromeBar({
           </div>
 
           {/* Camera Zoom & View Presets */}
-          <div className="flex shrink-0 items-center gap-0.5 border-r border-border-color/75 pr-1">
+          <div className="flex shrink-0 items-center gap-0.5 border-s border-border-color/75 ps-1">
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -302,7 +302,7 @@ export default React.memo(function SpatialChromeBar({
           </div>
 
           {/* Layout Controls: Snap, Lock, Reset Layout, Controls Guide */}
-          <div className="flex shrink-0 items-center gap-0.5 border-r border-border-color/75 pr-1">
+          <div className="flex shrink-0 items-center gap-0.5 border-s border-border-color/75 ps-1">
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -403,8 +403,8 @@ export default React.memo(function SpatialChromeBar({
             aria-label="راهنمای پیمایش فضای سه‌بعدی"
             className={
               footerSlot
-                ? "pointer-events-auto absolute bottom-12 left-0 z-50 w-72 rounded-2xl border border-border-color bg-card-bg-solid p-3.5 text-right shadow-xl"
-                : "pointer-events-auto absolute top-12 left-3 z-50 w-72 rounded-2xl border border-border-color bg-card-bg-solid p-3.5 text-right shadow-xl"
+                ? "pointer-events-auto absolute bottom-12 end-0 z-50 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-border-color bg-card-bg-solid p-3.5 text-start shadow-xl"
+                : "pointer-events-auto absolute top-12 end-3 z-50 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-border-color bg-card-bg-solid p-3.5 text-start shadow-xl"
             }
           >
             <div className="mb-2.5 flex items-center justify-between border-b border-border-color/75 pb-2">
@@ -467,7 +467,7 @@ export default React.memo(function SpatialChromeBar({
           dir="ltr"
           data-spatial-chrome="true"
           onPointerDown={STOP_POINTER_DOWN}
-          className="pointer-events-auto fixed bottom-24 left-3 z-30 flex flex-col items-center gap-0.5 rounded-2xl border border-border-color/90 bg-card-bg-solid p-1 shadow-md md:hidden"
+          className="pointer-events-auto fixed bottom-[var(--workspace-dock-clearance)] left-[max(0.75rem,env(safe-area-inset-left,0px))] z-30 flex flex-col items-center gap-0.5 rounded-2xl border border-border-color/90 bg-card-bg-solid p-1 shadow-md md:hidden"
         >
           <button
             type="button"

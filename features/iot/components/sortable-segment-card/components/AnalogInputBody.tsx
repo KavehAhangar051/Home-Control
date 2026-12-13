@@ -208,7 +208,7 @@ function AnalogInputBody({
   return (
     <div
       data-animate-icon-parent
-      className={`flex flex-col justify-between size-full text-right select-none transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${radiusClass} ${density.container} ${surfaceTone}`}
+      className={`flex flex-col justify-between size-full text-start select-none transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${radiusClass} ${density.container} ${surfaceTone}`}
     >
       <div className={`flex items-center gap-2.5 sm:gap-3 w-full min-w-0 ${topRowInsetClass}`}>
         <div
@@ -224,7 +224,7 @@ function AnalogInputBody({
           )}
         </div>
 
-        <div className="min-w-0 flex-1 text-right">
+        <div className="min-w-0 flex-1 text-start">
           <div className="flex items-center justify-between gap-2 min-w-0">
             <span
               className={`min-w-0 truncate font-sans font-medium text-text-primary leading-snug ${density.title}`}

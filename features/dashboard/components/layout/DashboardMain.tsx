@@ -90,7 +90,7 @@ function resolveScrollContainerClass(params: {
     activeWorkspaceView === "home" && workspaceDisplayMode === "trellis" && hasOrLoadingContent;
 
   if (isTrellisActive) {
-    return "overflow-hidden gap-3 p-2 pb-20 md:p-4";
+    return "overflow-hidden gap-3 p-2 pb-(--workspace-dock-clearance) md:p-4";
   }
 
   return "overflow-x-hidden overflow-y-auto overscroll-y-contain workspace-gutter gap-fluid-md pt-fluid-md pb-(--workspace-dock-clearance) md:pb-fluid-md";

@@ -125,7 +125,7 @@ export default function GroupPersonalizationSection() {
   if (!groupNames.length) {
     return (
       <section
-        className="space-y-3 text-right"
+        className="space-y-3 text-start"
         dir="rtl"
         aria-labelledby="group-personalization-title"
       >
@@ -149,7 +149,7 @@ export default function GroupPersonalizationSection() {
 
   return (
     <section
-      className="space-y-5 text-right"
+      className="space-y-6 text-start"
       dir="rtl"
       aria-labelledby="group-personalization-title"
     >
@@ -341,7 +341,7 @@ export default function GroupPersonalizationSection() {
         </div>
       </div>
 
-      <div className="space-y-3 border-t border-border-color pt-4">
+      <div className="space-y-3">
         <div className="flex items-center gap-2">
           <Palette className="size-4 text-accent3" aria-hidden="true" />
           <h3 className="heading-group">الگوی پس‌زمینه</h3>
@@ -366,7 +366,7 @@ export default function GroupPersonalizationSection() {
                   }))
                 }
                 aria-pressed={isSelected}
-                className={`flex min-h-16 items-center gap-2 rounded-lg border p-2 text-right transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${isSelected ? "border-accent3 bg-card-hover-bg" : "border-border-color bg-card-bg-solid hover:bg-card-hover-bg/60"}`}
+                className={`flex min-h-16 items-center gap-2 rounded-lg border p-2 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${isSelected ? "border-accent3 bg-card-hover-bg" : "border-border-color bg-card-bg-solid hover:bg-card-hover-bg/60"}`}
               >
                 <span
                   className="size-10 shrink-0 rounded-md border border-border-color/60 bg-card-bg"

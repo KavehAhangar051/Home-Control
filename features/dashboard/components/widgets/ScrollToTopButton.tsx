@@ -79,7 +79,7 @@ export default function ScrollToTopButton() {
           transition={
             reduceMotion ? { duration: 0 } : { duration: DURATION.standard, ease: EASE_OUT }
           }
-          className="fixed bottom-22 right-4 z-30 md:bottom-6 md:right-6 md:z-50"
+          className="fixed bottom-[var(--workspace-dock-clearance)] left-[max(1rem,env(safe-area-inset-left,0px))] rtl:left-auto rtl:right-[max(1rem,env(safe-area-inset-right,0px))] z-30 md:bottom-6 md:left-[max(1.5rem,env(safe-area-inset-left,0px))] md:rtl:left-auto md:rtl:right-[max(1.5rem,env(safe-area-inset-right,0px))] md:z-50"
         >
           <PresenceGate>
             {({ gate }) => (

@@ -137,7 +137,7 @@ export default function WorkflowPalettePanel({
 
         <div className="relative">
           <Search
-            className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-text-muted"
+            className="pointer-events-none absolute top-1/2 start-2.5 size-3.5 -translate-y-1/2 text-text-muted"
             aria-hidden="true"
           />
           <input
@@ -153,7 +153,7 @@ export default function WorkflowPalettePanel({
               type="button"
               onClick={() => setQuery("")}
               aria-label="پاک کردن جستجو"
-              className="absolute top-1/2 left-1.5 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-text-muted pointer-fine:hover:bg-secondary pointer-fine:hover:text-text-primary"
+              className="absolute top-1/2 end-1.5 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-text-muted pointer-fine:hover:bg-secondary pointer-fine:hover:text-text-primary"
             >
               <X className="size-3" aria-hidden="true" />
             </button>

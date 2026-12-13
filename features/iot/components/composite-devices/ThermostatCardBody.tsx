@@ -244,7 +244,7 @@ function ThermostatCardBody({
           : "text-success";
 
   return (
-    <div className="flex flex-1 flex-col gap-3 px-3 pb-3 pt-1 text-right">
+    <div className="flex flex-1 flex-col gap-3 px-3 pb-3 pt-1 text-start">
       {/* Live Gauge + Status Summary */}
       <div className="flex flex-col items-center gap-2.5 @xs/segment:flex-row @xs/segment:items-center @xs/segment:justify-between @xs/segment:gap-3">
         <div className={`shrink-0 ${compact ? "h-22 w-24" : "h-28 w-28"}`} dir="ltr">

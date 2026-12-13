@@ -187,7 +187,7 @@ function ThemePresetCard({
         aria-pressed={selected}
         aria-label={"تم " + title + (selected ? "؛ انتخاب‌شده" : "")}
         onClick={onClick}
-        className="group flex min-h-[104px] w-full min-w-0 flex-col items-stretch gap-3 p-(--surface-padding) text-right transition-colors hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent3"
+        className="group flex min-h-[104px] w-full min-w-0 flex-col items-stretch gap-3 p-(--surface-padding) text-start transition-colors hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent3"
       >
         <span
           className="flex h-7 w-full overflow-hidden rounded-lg border border-border-color/70"
@@ -310,7 +310,7 @@ export default function ColorsSection() {
   };
 
   return (
-    <div className="space-y-fluid-md text-start" dir="rtl">
+    <div className="space-y-fluid-lg text-start" dir="rtl">
       <section className="space-y-fluid-xs">
         <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-3">
           <div className="min-w-0 flex-1 space-y-1">
@@ -356,11 +356,11 @@ export default function ColorsSection() {
 
       <DashboardThemeSection />
 
-      <section className="space-y-fluid-xs border-b border-border-color pb-fluid-sm">
+      <section className="space-y-fluid-xs">
         <FontSection />
       </section>
 
-      <section className="space-y-fluid-xs border-b border-border-color pb-fluid-sm">
+      <section className="space-y-fluid-xs">
         <div className="space-y-1">
           <h3 className="heading-group">حالت شب و روز و رنگ پس‌زمینه</h3>
           <p className="text-xs leading-5 text-text-muted">
@@ -402,7 +402,7 @@ export default function ColorsSection() {
         />
       </section>
 
-      <div className="space-y-fluid-xs border-b border-border-color pb-fluid-sm">
+      <div className="space-y-fluid-xs">
         <h3 className="heading-group">افکت تغییر تم</h3>
         <ToggleGroup
           variant="outline"
@@ -426,7 +426,7 @@ export default function ColorsSection() {
               key={option.value}
               value={option.value}
               aria-label={`${option.title}؛ ${option.description}${option.isDefault ? "؛ پیش‌فرض" : ""}`}
-              className="group relative flex h-auto min-h-[76px] w-full min-w-0 flex-col items-start gap-2.5 whitespace-normal rounded-xl border border-border-color bg-card-bg-solid p-3 text-right text-xs transition-[border-color,background-color] duration-150 aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg aria-pressed:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 min-[360px]:flex-row min-[360px]:items-center min-[360px]:gap-3 sm:min-h-[148px] sm:flex-col sm:justify-center sm:gap-2 sm:text-center"
+              className="group relative flex h-auto min-h-[76px] w-full min-w-0 flex-col items-start gap-2.5 whitespace-normal rounded-xl border border-border-color bg-card-bg-solid p-3 text-start text-xs transition-[border-color,background-color] duration-150 aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg aria-pressed:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 min-[360px]:flex-row min-[360px]:items-center min-[360px]:gap-3 sm:min-h-[148px] sm:flex-col sm:justify-center sm:gap-2 sm:text-center"
             >
               <ThemeTransitionPreview variant={option.value} />
 
@@ -458,13 +458,13 @@ export default function ColorsSection() {
       </div>
 
       {/* انیمیشن‌های رابط کاربری */}
-      <section className="space-y-fluid-xs border-b border-border-color pb-fluid-sm">
+      <section className="space-y-fluid-xs">
         <h3 className="heading-group">انیمیشن‌های رابط کاربری</h3>
         <AnimationsToggle />
       </section>
 
       {/* ۱. سبک اسلایدرهای داشبورد */}
-      <div className="pb-fluid-sm border-b border-border-color">
+      <div>
         <SliderStyleSection />
       </div>
 

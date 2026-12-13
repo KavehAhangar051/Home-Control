@@ -158,7 +158,7 @@ export default function WorkflowHeaderBar({
           <Trash2 className="size-3.5" aria-hidden="true" />
         </button>
 
-        <div className="flex items-center gap-1 border-r border-border-color pr-1.5">
+        <div className="flex items-center gap-1 border-s border-border-color ps-1.5">
           <Tooltip>
             <TooltipTrigger
               render={

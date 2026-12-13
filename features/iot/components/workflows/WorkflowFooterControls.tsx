@@ -70,7 +70,7 @@ export default function WorkflowFooterControls({
     >
       <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-border-color bg-card-bg-solid/95 px-2 py-1 text-xs shadow-lg">
         {/* Undo / Redo */}
-        <div className="flex items-center gap-0.5 border-l border-border-color pl-1">
+        <div className="flex items-center gap-0.5 border-e border-border-color pe-1">
           <Tooltip>
             <TooltipTrigger
               render={
@@ -107,7 +107,7 @@ export default function WorkflowFooterControls({
         </div>
 
         {/* Clipboard & Sub-flow Grouping */}
-        <div className="flex items-center gap-0.5 border-l border-border-color pl-1">
+        <div className="flex items-center gap-0.5 border-e border-border-color pe-1">
           <Tooltip>
             <TooltipTrigger
               render={
@@ -230,7 +230,7 @@ export default function WorkflowFooterControls({
           <span className="hidden md:inline">نمای کلی</span>
         </button>
 
-        <div className="flex items-center gap-0.5 border-r border-border-color pr-1">
+        <div className="flex items-center gap-0.5 border-s border-border-color ps-1">
           <button
             type="button"
             aria-pressed={snapToGrid}

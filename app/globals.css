@@ -843,7 +843,7 @@
 }
 
 @utility line-t {
-  @apply relative before:absolute before:top-0 before:-left-[100vw] before:h-px before:w-[200vw] before:bg-border-color/60;
+  @apply relative before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-border-color/60;
 }
 
 @utility cv-auto {
@@ -1048,7 +1048,7 @@ html[data-perf-tier="lite"] [data-slot="drawer-content"] {
 
 .trellis-rtl-host .trellis [data-trellis-part="tab-title"] {
   direction: rtl;
-  text-align: right;
+  text-align: start;
 }
 
 .trellis-rtl-host .trellis .trellis-menu {
@@ -1056,7 +1056,7 @@ html[data-perf-tier="lite"] [data-slot="drawer-content"] {
 }
 
 .trellis-rtl-host .trellis .trellis-menu-item {
-  text-align: right;
+  text-align: start;
 }
 
 /* dissolve:theme:start */
@@ -1203,18 +1203,18 @@ html[data-perf-tier="lite"] [data-slot="drawer-content"] {
 
 /* WCAG 2.2 AA Focus Not Obscured: keep focused controls clear of fixed dock/footer chrome */
 html {
-  scroll-padding-top: 1rem;
-  scroll-padding-bottom: var(--workspace-dock-clearance);
+  scroll-padding-block-start: 1rem;
+  scroll-padding-block-end: var(--workspace-dock-clearance);
 }
 
 #dashboard-workspace-scroll {
-  scroll-padding-top: var(--space-fluid-md);
-  scroll-padding-bottom: var(--workspace-dock-clearance);
+  scroll-padding-block-start: var(--space-fluid-md);
+  scroll-padding-block-end: var(--workspace-dock-clearance);
 }
 
 @media (min-width: 768px) {
   html,
   #dashboard-workspace-scroll {
-    scroll-padding-bottom: 4.5rem;
+    scroll-padding-block-end: 4.5rem;
   }
 }

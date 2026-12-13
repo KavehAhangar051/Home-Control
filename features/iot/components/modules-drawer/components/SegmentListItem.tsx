@@ -44,7 +44,7 @@ export default function SegmentListItem({
       <Card
         ref={ref}
         style={{ opacity: dissolving ? 0 : 1, pointerEvents: dissolving ? "none" : undefined }}
-        className="group relative flex min-w-0 flex-col !gap-2.5 !rounded-xl !border-border-color !bg-bg-main/70 !p-3.5 text-right shadow-none [contain:layout_style_paint] transition-[border-color,background-color] duration-150 focus-within:!border-accent3/45 md:hover:!border-accent3/45 md:hover:!bg-card-hover-bg/70"
+        className="group relative flex min-w-0 flex-col !gap-2.5 !rounded-xl !border-border-color !bg-bg-main/70 !p-3.5 text-start shadow-none [contain:layout_style_paint] transition-[border-color,background-color] duration-150 focus-within:!border-accent3/45 md:hover:!border-accent3/45 md:hover:!bg-card-hover-bg/70"
       >
         {/* Row 1: Header — Icon + Title + Delete action */}
         <div className="flex min-w-0 items-start justify-between gap-2.5">

@@ -10,7 +10,7 @@ export default function HeaderSettingsContent({
   setHeaderTitle,
 }: HeaderSettingsContentProps) {
   return (
-    <div className="min-w-0 space-y-3 text-right font-sans">
+    <div className="min-w-0 space-y-3 text-start font-sans">
       <h3 className="heading-item">عنوان هدر</h3>
       <TitleInput headerTitle={headerTitle} setHeaderTitle={setHeaderTitle} />
     </div>

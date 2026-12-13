@@ -299,7 +299,7 @@ export default function PermissionsOnboardingModal() {
                   className="relative z-10 w-full max-w-xl"
                 >
                   <div className="bezel-shell">
-                    <Card className="bezel-core flex max-h-[calc(100dvh-1rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col overflow-hidden overscroll-contain bg-card-bg-solid text-right shadow-2xl">
+                    <Card className="bezel-core flex max-h-[calc(100dvh-1rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col overflow-hidden overscroll-contain bg-card-bg-solid text-start shadow-2xl">
                       <CardHeader className="shrink-0 border-b border-border-color px-4 pb-3 pt-4 sm:px-6 sm:pb-4">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0 space-y-1">

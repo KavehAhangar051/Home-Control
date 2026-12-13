@@ -91,7 +91,7 @@ export default function VerticalBrandBox({ headerTitle }: Omit<BrandBoxProps, "v
               <span
                 ref={measureRef}
                 aria-hidden="true"
-                className="pointer-events-none invisible absolute top-0 right-0 whitespace-nowrap md:!inline-block"
+                className="pointer-events-none invisible absolute top-0 start-0 whitespace-nowrap md:!inline-block"
               >
                 {headerTitle}
               </span>
@@ -110,7 +110,7 @@ export default function VerticalBrandBox({ headerTitle }: Omit<BrandBoxProps, "v
               >
                 <span
                   className={`shrink-0 whitespace-nowrap md:!inline-block ${
-                    marqueeState.isOverflowing ? "pl-10" : ""
+                    marqueeState.isOverflowing ? "pe-10" : ""
                   }`}
                 >
                   {headerTitle}
@@ -118,7 +118,7 @@ export default function VerticalBrandBox({ headerTitle }: Omit<BrandBoxProps, "v
                 {marqueeState.isOverflowing && (
                   <span
                     aria-hidden="true"
-                    className="shrink-0 whitespace-nowrap pl-10 md:!inline-block"
+                    className="shrink-0 whitespace-nowrap pe-10 md:!inline-block"
                   >
                     {headerTitle}
                   </span>

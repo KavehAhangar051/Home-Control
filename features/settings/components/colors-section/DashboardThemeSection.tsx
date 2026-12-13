@@ -105,7 +105,7 @@ function ThemeCard({
       aria-pressed={selected}
       aria-label={`تم ${title}${selected ? "؛ انتخاب‌شده" : ""}${isRecommended ? "؛ پیشنهاد موتور" : ""}`}
       onClick={onClick}
-      className={`group flex min-w-0 flex-col items-stretch gap-3 rounded-xl border p-3 text-right transition-[border-color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+      className={`group flex min-w-0 flex-col items-stretch gap-3 rounded-xl border p-3 text-start transition-[border-color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
         selected
           ? "border-accent3 bg-accent3-transparent"
           : "border-border-color bg-card-bg-solid hover:bg-card-hover-bg"
@@ -184,10 +184,7 @@ export default function DashboardThemeSection() {
   };
 
   return (
-    <section
-      className="space-y-fluid-xs border-b border-border-color pb-fluid-sm"
-      aria-labelledby="dashboard-theme-heading"
-    >
+    <section className="space-y-fluid-xs" aria-labelledby="dashboard-theme-heading">
       <div className="space-y-1">
         <h3 className="heading-group" id="dashboard-theme-heading">
           موتور تم داشبورد

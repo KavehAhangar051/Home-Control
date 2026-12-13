@@ -149,7 +149,7 @@ function SavedCompositeDeviceRow({
       <Card
         ref={ref}
         style={{ opacity: dissolving ? 0 : 1, pointerEvents: dissolving ? "none" : undefined }}
-        className={`flex min-w-0 flex-row items-start justify-between gap-3 !rounded-xl !p-3.5 text-right shadow-none transition-[border-color,background-color] duration-150 ${
+        className={`flex min-w-0 flex-row items-start justify-between gap-3 !rounded-xl !p-3.5 text-start shadow-none transition-[border-color,background-color] duration-150 ${
           isEditing
             ? "!border-accent3 !bg-accent3/8"
             : "!border-border-color !bg-bg-main/70 md:hover:!border-accent3/45"
@@ -604,7 +604,7 @@ export default function CompositeDevicesWorkspace() {
                       aria-pressed={isSelected}
                       disabled={Boolean(editingDevice) && !isSelected}
                       onClick={() => handleSelectKind(item.kind)}
-                      className={`flex cursor-pointer flex-col items-start gap-2 rounded-xl border p-3 text-right transition-[background-color,border-color,transform] duration-150 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45 ${
+                      className={`flex cursor-pointer flex-col items-start gap-2 rounded-xl border p-3 text-start transition-[background-color,border-color,transform] duration-150 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45 ${
                         isSelected
                           ? "border-accent3 bg-accent3/10"
                           : "border-border-color bg-bg-main/60 hover:border-accent3/45"
@@ -754,7 +754,7 @@ export default function CompositeDevicesWorkspace() {
                 role="switch"
                 aria-checked={hideMemberSegments}
                 onClick={() => setHideMemberSegments((prev) => !prev)}
-                className="flex min-h-14 cursor-pointer items-center justify-between gap-3 self-end rounded-xl border border-border-color bg-bg-main/60 px-3.5 py-2.5 text-right transition-colors hover:border-accent3/50"
+                className="flex min-h-14 cursor-pointer items-center justify-between gap-3 self-end rounded-xl border border-border-color bg-bg-main/60 px-3.5 py-2.5 text-start transition-colors hover:border-accent3/50"
               >
                 <div className="min-w-0">
                   <span className="block text-xs font-semibold text-text-primary">

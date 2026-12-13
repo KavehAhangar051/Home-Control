@@ -26,7 +26,7 @@ export default function VerticalVoiceButton({
       onPointerCancel={handlePointerCancel}
       onContextMenu={(e) => e.preventDefault()}
       style={{ touchAction: "none" }}
-      className={`flex h-9 w-full items-center justify-between gap-2.5 rounded-lg border px-2.5 py-0 text-right text-sm font-normal transition-colors duration-150 select-none max-md:mx-auto max-md:w-9 max-md:justify-center max-md:px-0 ${
+      className={`flex h-9 w-full items-center justify-between gap-2.5 rounded-lg border px-2.5 py-0 text-start text-sm font-normal transition-colors duration-150 select-none max-md:mx-auto max-md:w-9 max-md:justify-center max-md:px-0 ${
         isListening
           ? "border-accent4 bg-accent4-transparent font-medium text-accent4"
           : "border-transparent bg-transparent text-text-secondary hover:bg-sidebar-hover hover:text-sidebar-text"

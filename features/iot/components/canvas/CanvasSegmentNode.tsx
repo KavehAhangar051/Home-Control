@@ -252,7 +252,7 @@ const CanvasSegmentHeader = React.memo(function CanvasSegmentHeader({
             type="button"
             onClick={() => onSelect(nodeId)}
             aria-label={`انتخاب ${segment.title}`}
-            className="flex min-w-0 flex-1 cursor-pointer items-center border-0 bg-transparent p-0 text-right"
+            className="flex min-w-0 flex-1 cursor-pointer items-center border-0 bg-transparent p-0 text-start"
           >
             <span className="truncate font-semibold text-text-muted">
               {segment.group || "Test"}

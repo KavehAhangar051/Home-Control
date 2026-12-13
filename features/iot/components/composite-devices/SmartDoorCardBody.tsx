@@ -85,7 +85,7 @@ function SmartDoorCardBody({ device, segmentsById }: SmartDoorCardBodyProps) {
     : "border-success/35 bg-success/10 text-success";
 
   return (
-    <div className="flex flex-1 flex-col justify-between gap-3 px-3 pb-3 pt-1 text-right">
+    <div className="flex flex-1 flex-col justify-between gap-3 px-3 pb-3 pt-1 text-start">
       {/* Live Door Sensor Status Banner */}
       <div className="flex items-center justify-between gap-3 rounded-xl border border-border-color bg-bg-main/70 px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
