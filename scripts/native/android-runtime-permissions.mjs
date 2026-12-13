@@ -1436,6 +1436,74 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             }
         });
     }
+    private JSObject sileroState() {
+        String source = SileroVadGate.modelSource(getContext());
+        boolean installed = !"none".equals(source);
+        JSObject state = new JSObject();
+        state.put("installed", installed);
+        state.put("source", source);
+        state.put("sizeBytes", installed ? (long) SileroVadGate.MODEL_BYTES : 0L);
+        return state;
+    }
+
+    @PluginMethod public void getSileroVadState(PluginCall call) {
+        speechModelExecutor.execute(() -> {
+            try { call.resolve(sileroState()); }
+            catch (Exception error) { call.reject("بررسی مدل تشخیص گفتار عصبی ناموفق بود."); }
+        });
+    }
+
+    @PluginMethod public void pickSileroVadModel(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(call, intent, "sileroVadFilePicked");
+    }
+
+    @ActivityCallback private void sileroVadFilePicked(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null
+                || result.getData().getData() == null) {
+            JSObject cancelled = new JSObject();
+            cancelled.put("cancelled", true);
+            call.resolve(cancelled);
+            return;
+        }
+        Uri uri = result.getData().getData();
+        speechModelExecutor.execute(() -> {
+            InputStream stream = null;
+            try {
+                if ("content".equals(uri.getScheme())) {
+                    stream = getContext().getContentResolver().openInputStream(uri);
+                }
+                if (stream == null || !SileroVadGate.installModel(getContext(), stream)) {
+                    call.reject("فایل انتخاب‌شده معتبر نیست؛ لطفاً فایل silero_vad.onnx نسخه v5.1.2 (۲٫۲ مگابایت) را انتخاب کنید.");
+                    return;
+                }
+                AlwaysOnVoiceService.requestConfigReload();
+                JSObject state = sileroState();
+                state.put("cancelled", false);
+                call.resolve(state);
+            } catch (Exception error) {
+                call.reject("خواندن یا ذخیرهٔ فایل تشخیص گفتار عصبی ناموفق بود.");
+            } finally {
+                if (stream != null) try { stream.close(); } catch (IOException ignored) {}
+            }
+        });
+    }
+
+    @PluginMethod public void deleteSileroVadModel(PluginCall call) {
+        speechModelExecutor.execute(() -> {
+            try {
+                SileroVadGate.deleteModel(getContext());
+                AlwaysOnVoiceService.requestConfigReload();
+                call.resolve(sileroState());
+            } catch (Exception error) {
+                call.reject("حذف مدل تشخیص گفتار عصبی ناموفق بود.");
+            }
+        });
+    }
+
     @PluginMethod public void pickSpeechModel(PluginCall call) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
