@@ -8,8 +8,38 @@ import {
   getCanvasGridTransform,
 } from "./canvasGeometry";
 import type { CanvasViewport } from "./canvasTypes";
-import { areSheetAnimationsAllowed } from "./nodeMotion";
 import { updateCanvasNodeCulling } from "./canvasViewportCulling";
+import { areSheetAnimationsAllowed } from "./nodeMotion";
+
+/**
+ * Promotes the transformed world plane to a dedicated GPU compositor layer ONLY while
+ * actively panning, pinching, or animating the camera. Clearing the hint at rest lets
+ * the browser re-rasterize card text at 100% native sharpness.
+ */
+export function setWorldPlaneInteracting(
+  worldPlane: HTMLElement | null,
+  interacting: boolean,
+): void {
+  if (!worldPlane) return;
+
+  if (interacting) {
+    if (worldPlane.dataset.sheetInteracting !== "true") {
+      worldPlane.dataset.sheetInteracting = "true";
+    }
+
+    if (worldPlane.style.willChange !== "transform") {
+      worldPlane.style.willChange = "transform";
+    }
+  } else {
+    if (worldPlane.dataset.sheetInteracting !== undefined) {
+      delete worldPlane.dataset.sheetInteracting;
+    }
+
+    if (worldPlane.style.willChange) {
+      worldPlane.style.willChange = "";
+    }
+  }
+}
 
 /**
  * Directly updates the 2D-transformed world plane and dot-grid layers plus cached zoom
@@ -184,6 +214,7 @@ export function createSheetViewportAnimator(
 
       for (const animation of compositorAnimations) animation.cancel();
       compositorAnimations = [];
+      setWorldPlaneInteracting(deps.getWorldPlane(), false);
       deps.finishViewportAnimation?.(sampledViewport);
       deps.applyTransientViewport(sampledViewport);
     }
@@ -195,6 +226,10 @@ export function createSheetViewportAnimator(
 
     activeMode = "idle";
     zoomTargetViewport = null;
+
+    if (hadActiveLoop) {
+      setWorldPlaneInteracting(deps.getWorldPlane(), false);
+    }
 
     if (shouldCommit && hadActiveLoop) {
       deps.commitViewport(deps.getCurrentViewport());
@@ -253,6 +288,8 @@ export function createSheetViewportAnimator(
       return false;
     }
 
+    setWorldPlaneInteracting(worldPlane, true);
+
     let worldAnimation: Animation | null = null;
     let gridAnimation: Animation | null = null;
 
@@ -267,6 +304,7 @@ export function createSheetViewportAnimator(
     } catch {
       worldAnimation?.cancel();
       gridAnimation?.cancel();
+      setWorldPlaneInteracting(worldPlane, false);
       deps.finishViewportAnimation?.(startViewport);
       return false;
     }
@@ -277,6 +315,7 @@ export function createSheetViewportAnimator(
     if (!world || !grid) {
       world?.cancel();
       grid?.cancel();
+      setWorldPlaneInteracting(worldPlane, false);
       deps.finishViewportAnimation?.(startViewport);
       return false;
     }
@@ -290,6 +329,7 @@ export function createSheetViewportAnimator(
       for (const animation of compositorAnimations) animation.cancel();
       compositorAnimations = [];
       activeMode = "idle";
+      setWorldPlaneInteracting(worldPlane, false);
       deps.finishViewportAnimation?.(target);
       deps.applyTransientViewport(target);
       deps.commitViewport(target);
@@ -344,6 +384,7 @@ export function createSheetViewportAnimator(
     }
 
     activeMode = "flight";
+    setWorldPlaneInteracting(deps.getWorldPlane(), true);
     const startTime = performance.now();
 
     const step = (now: number) => {
@@ -354,6 +395,8 @@ export function createSheetViewportAnimator(
       if (progress >= 1) {
         activeFrameId = null;
         activeMode = "idle";
+        setWorldPlaneInteracting(deps.getWorldPlane(), false);
+        deps.finishViewportAnimation?.(safeTarget);
         deps.applyTransientViewport(safeTarget);
         deps.commitViewport(safeTarget);
 
@@ -406,6 +449,7 @@ export function createSheetViewportAnimator(
     }
 
     activeMode = "zoom";
+    setWorldPlaneInteracting(deps.getWorldPlane(), true);
     let lastTime = performance.now();
 
     const step = (now: number) => {
@@ -436,6 +480,8 @@ export function createSheetViewportAnimator(
         activeFrameId = null;
         activeMode = "idle";
         zoomTargetViewport = null;
+        setWorldPlaneInteracting(deps.getWorldPlane(), false);
+        deps.finishViewportAnimation?.(target);
         deps.applyTransientViewport(target);
         deps.commitViewport(target);
 
@@ -515,6 +561,7 @@ export function createSheetViewportAnimator(
     let floatY = initialVp.y;
     let lastTime = performance.now();
     activeMode = "inertia";
+    setWorldPlaneInteracting(deps.getWorldPlane(), true);
 
     const step = (now: number) => {
       const dt = Math.min(48, Math.max(1, now - lastTime));
@@ -536,6 +583,8 @@ export function createSheetViewportAnimator(
           zoom,
         };
 
+        setWorldPlaneInteracting(deps.getWorldPlane(), false);
+        deps.finishViewportAnimation?.(settled);
         deps.applyTransientViewport(settled);
         deps.commitViewport(settled);
 

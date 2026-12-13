@@ -394,14 +394,16 @@ export default React.memo(function CanvasSegmentNode({
     1.022,
   );
 
+  const hasOpenOverlayMenu = isSettingsOpen || showAutoOffMenu;
+
   const nodeStyle = useMemo<React.CSSProperties>(
     () => ({
       ...getCanvasNodeDomStyle(rect),
       zIndex,
-      contain: "layout style",
+      contain: hasOpenOverlayMenu || showPort || isDragging ? "layout style" : "layout style paint",
       willChange: isDragging ? "transform" : undefined,
     }),
-    [rect, zIndex, isDragging],
+    [hasOpenOverlayMenu, isDragging, rect, showPort, zIndex],
   );
 
   const handlePointerDown = useCallback(

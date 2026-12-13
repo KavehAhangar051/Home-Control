@@ -1,11 +1,13 @@
 import type * as React from "react";
 import { clampCanvasZoom } from "./canvasGeometry";
+import { setWorldPlaneInteracting } from "./sheetViewportAnimator";
 import {
   LEFT_PAN_DRAG_THRESHOLD_PX,
   MIN_PINCH_DISTANCE_PX,
   POST_PINCH_REENTRY_THRESHOLD_PX,
   POST_PINCH_SETTLE_MS,
   TOUCH_PAN_DRAG_THRESHOLD_PX,
+  TOUCH_SCROLL_AREA_DRAG_THRESHOLD_PX,
 } from "./useSheetViewportGestures.constants";
 import {
   canScrollElementVertically,
@@ -23,6 +25,7 @@ import { installSheetWheelZoom } from "./useSheetViewportGestures.wheel";
 export function installSheetGestureStateMachine(params: SheetGestureMachineParams): () => void {
   const {
     el,
+    worldPlaneRef,
     viewportRef,
     animatorRef,
     cachedReadoutsRef,
@@ -97,6 +100,7 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
     flushScrollChildMove();
     cancelFrame();
     animatorRef.current?.cancelAll();
+    setWorldPlaneInteracting(worldPlaneRef.current, true);
     primeReadoutCache();
     setIsPanning(false);
 
@@ -193,28 +197,34 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
       return;
     }
 
+    let dx = moveEvent.clientX - gesture.startX;
+    let dy = moveEvent.clientY - gesture.startY;
+    const isVerticalTouchOnScrollArea =
+      gesture.pointerType === "touch" &&
+      gesture.scrollAreaEl !== null &&
+      Math.abs(dy) >= Math.abs(dx);
+
     const threshold = gesture.isRightOrMiddle
       ? 0
       : gesture.pointerType === "touch"
         ? gesture.postPinchSettleUntil > 0
           ? POST_PINCH_REENTRY_THRESHOLD_PX
-          : TOUCH_PAN_DRAG_THRESHOLD_PX
+          : isVerticalTouchOnScrollArea
+            ? TOUCH_SCROLL_AREA_DRAG_THRESHOLD_PX
+            : TOUCH_PAN_DRAG_THRESHOLD_PX
         : LEFT_PAN_DRAG_THRESHOLD_PX;
-
-    let dx = moveEvent.clientX - gesture.startX;
-    let dy = moveEvent.clientY - gesture.startY;
 
     if (!gesture.hasExceededThreshold) {
       if (dx * dx + dy * dy < threshold * threshold) return;
 
       // Hand off vertical scroll inside overflowing group bodies to scroll-child when appropriate
       if (
-        gesture.pointerType === "touch" &&
+        isVerticalTouchOnScrollArea &&
         gesture.scrollAreaEl &&
-        Math.abs(dy) >= Math.abs(dx) &&
         canScrollElementVertically(gesture.scrollAreaEl, dy)
       ) {
         installOneShotClickSuppressor(el);
+        gesture.scrollAreaEl.scrollTop -= dy;
         gesture = {
           mode: "scroll-child",
           pointerId: gesture.pointerId,
@@ -231,13 +241,20 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
       gesture.hasExceededThreshold = true;
       gesture.initialVpX = viewportRef.current.x;
       gesture.initialVpY = viewportRef.current.y;
-      gesture.startX = moveEvent.clientX;
-      gesture.startY = moveEvent.clientY;
-      gesture.lastX = moveEvent.clientX;
-      gesture.lastY = moveEvent.clientY;
-      gesture.lastTime = now;
-      dx = 0;
-      dy = 0;
+
+      // Post-pinch re-entry uses a wide 18px guard; re-anchor only there so it never snaps.
+      // Normal touch/mouse pans keep dx/dy intact for zero-delay first-frame response.
+      if (gesture.postPinchSettleUntil > 0) {
+        gesture.startX = moveEvent.clientX;
+        gesture.startY = moveEvent.clientY;
+        gesture.lastX = moveEvent.clientX;
+        gesture.lastY = moveEvent.clientY;
+        gesture.lastTime = now;
+        dx = 0;
+        dy = 0;
+      }
+
+      setWorldPlaneInteracting(worldPlaneRef.current, true);
       primeReadoutCache();
 
       if (gesture.pointerType === "touch") {
@@ -303,10 +320,6 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
     primeReadoutCache();
 
     const scrollArea = target?.closest<HTMLElement>("[data-canvas-scroll-area='true']") ?? null;
-
-    const validScrollArea =
-      scrollArea && scrollArea.scrollHeight > scrollArea.clientHeight + 2 ? scrollArea : null;
-
     const curr = viewportRef.current;
 
     gesture = {
@@ -316,7 +329,7 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
       isRightOrMiddle: false,
       startedOnNode: Boolean(target?.closest("[data-canvas-node='true']")),
       startedOnInteractiveControl: isInteractiveControlTarget(target),
-      scrollAreaEl: validScrollArea,
+      scrollAreaEl: scrollArea,
       startX: e.clientX,
       startY: e.clientY,
       initialVpX: curr.x,
@@ -364,6 +377,7 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
     const immediateThreshold = isRightOrMiddle;
 
     if (immediateThreshold) {
+      setWorldPlaneInteracting(worldPlaneRef.current, true);
       setIsPanning(true);
     }
 
@@ -419,6 +433,14 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
       // Safety if mouse button was released outside window without pointerup
       if (moveEvent.pointerType === "mouse" && moveEvent.buttons === 0) {
         finishActivePointer(moveEvent, false);
+
+        return;
+      }
+
+      // Check drag threshold immediately on pointer move so the first frame of movement
+      // applies without waiting for an extra animation frame.
+      if (!gesture.hasExceededThreshold) {
+        applyPanMove(moveEvent);
 
         return;
       }
@@ -554,6 +576,7 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
 
     gesture = { mode: "idle" };
     setIsPanning(false);
+    setWorldPlaneInteracting(worldPlaneRef.current, false);
 
     if (wasActive) {
       commitFinalViewport(viewportRef.current);
@@ -588,6 +611,7 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
     cancelFrame();
     cancelScrollChildFrame();
     wheelZoom.detach();
+    setWorldPlaneInteracting(worldPlaneRef.current, false);
     el.removeEventListener("pointerdown", onCapturePointerDown, { capture: true });
     el.removeEventListener("touchend", onTouchEndSafety);
     el.removeEventListener("touchcancel", onTouchEndSafety);

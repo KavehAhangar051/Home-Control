@@ -927,6 +927,16 @@
   contain: layout style;
 }
 
+/* Pause decorative canvas node animations during active pan/pinch/camera motion for locked 60fps compositing */
+[data-sheet-interacting="true"] .animate-node-spark,
+[data-sheet-interacting="true"] .animate-node-spark-fast,
+[data-sheet-interacting="true"] .animate-port-wakeup,
+[data-sheet-interacting="true"] .animate-pulse,
+[data-sheet-interacting="true"] .animate-ping {
+  /* biome-ignore lint/complexity/noImportantStyles: Temporarily pauses decorative animations during active sheet gestures */
+  animation-play-state: paused !important;
+}
+
 /* Pause infinite decorative animations when the browser tab is hidden */
 html[data-page-hidden="true"] .header-title-marquee-track,
 html[data-page-hidden="true"] .beui-text-shimmer,

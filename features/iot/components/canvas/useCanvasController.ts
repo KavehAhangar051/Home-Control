@@ -25,6 +25,7 @@ import {
   writeStoredCanvasSettings,
   writeStoredCanvasViewport,
 } from "./canvasStorage";
+import { createCanvasTransientNodeGeometryStore } from "./canvasTransientNodeGeometry";
 import type {
   CanvasNodeRect,
   CanvasSubMode,
@@ -32,7 +33,6 @@ import type {
   CanvasWireConnection,
 } from "./canvasTypes";
 import { useCanvasNodeInteractions } from "./useCanvasNodeInteractions";
-import { createCanvasTransientNodeGeometryStore } from "./canvasTransientNodeGeometry";
 import { useSheetViewportGestures } from "./useSheetViewportGestures";
 
 export type { CanvasWorkspaceScope } from "./canvasStorage";
@@ -43,7 +43,7 @@ const TABLET_BREAKPOINT = 1024;
 const FIT_TABLET_PADDING = 36;
 const FIT_DESKTOP_PADDING = 52;
 const INITIAL_TOP_Z_INDEX = 30;
-const MOBILE_FIT_INSETS: CanvasViewportInsets = { top: 60, right: 16, bottom: 96, left: 16 };
+const MOBILE_FIT_INSETS: CanvasViewportInsets = { top: 60, right: 16, bottom: 96, left: 60 };
 const EMPTY_GROUP_SEGMENTS: Segment[] = [];
 
 function resolveActiveSubMode(
