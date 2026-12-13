@@ -564,8 +564,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
         }),
         {
           name: PREFERENCES_STORAGE_KEY,
-          version: 15,
-          migrate: (persistedState) => {
+          version: 16,
+          migrate: (persistedState, version) => {
             const persisted = readPersistedPreferences(
               isDecodedJson(persistedState) ? persistedState : {},
             );
@@ -653,6 +653,12 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                   ? persisted.alwaysOnWakeWord
                   : "هی خانه",
               alwaysOnSensitivity,
+              ...(version < 16 && {
+                alwaysOnVoiceEnabled: true,
+                alwaysOnWakeWordEnabled: true,
+                alwaysOnWakeWord: "هی خانه",
+                alwaysOnSensitivity: "quiet" as const,
+              }),
               alwaysOnFeedbackNotification: isJsonBoolean(persisted.alwaysOnFeedbackNotification)
                 ? persisted.alwaysOnFeedbackNotification
                 : true,

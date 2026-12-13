@@ -93,7 +93,7 @@ final class ClosedVoiceDispatch {
             && network.equals(network(context));
     }
 
-    static synchronized void dispatch(Context context, List<String> candidates, String wakeLabel) {
+    static synchronized void dispatch(Context context, List<String> candidates, String wakeLabel, boolean wakeAlreadyVerified) {
         ClosedVoiceDispatch plan = current;
         if (plan == null || !plan.valid(context) || plan.commands.isEmpty()) {
             feedback(context, "نشست یا اتصال محلی در دسترس نیست");
@@ -104,8 +104,11 @@ final class ClosedVoiceDispatch {
         for (String text : candidates) {
             String phrase = VoiceAudioDsp.normalizePersianFast(text);
             if (!wake.isEmpty()) {
-                if (!phrase.startsWith(wake + " ")) continue;
-                phrase = phrase.substring(wake.length() + 1);
+                if (phrase.startsWith(wake + " ")) {
+                    phrase = phrase.substring(wake.length() + 1);
+                } else if (!wakeAlreadyVerified) {
+                    continue;
+                }
             }
             String payload = plan.commands.get(phrase);
             if (payload == null) continue;

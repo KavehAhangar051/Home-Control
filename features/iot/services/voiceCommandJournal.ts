@@ -26,9 +26,10 @@ type Journal = v.InferOutput<typeof journalSchema>;
 export function voiceScope() {
   const user = getActiveAuthUserSnapshot();
 
-  return user
-    ? `${STORAGE_KEYS.VOICE_COMMANDS}:${encodeURIComponent(getCloudflareWorkerUrl())}:${encodeURIComponent(user.id)}`
-    : null;
+  const worker = encodeURIComponent(getCloudflareWorkerUrl());
+
+  // A literal colon cannot occur in an encoded user ID. Never assign anonymous edits to a different account.
+  return `${STORAGE_KEYS.VOICE_COMMANDS}:${worker}:${user ? encodeURIComponent(user.id) : ":local"}`;
 }
 
 // A denied/quota-limited WebView must still protect edits from an in-flight refresh.
@@ -36,8 +37,6 @@ let volatileCopy: { key: string; journal: Journal } | null = null;
 
 export function readVoiceJournal(): Journal | null {
   const key = voiceScope();
-
-  if (!key) return null;
 
   if (volatileCopy?.key === key) return volatileCopy.journal;
 
@@ -55,8 +54,6 @@ export function readVoiceJournal(): Journal | null {
 
 function write(journal: Journal): boolean {
   const key = voiceScope();
-
-  if (!key) return false;
 
   try {
     window.localStorage.setItem(key, JSON.stringify(journal));

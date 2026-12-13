@@ -61,6 +61,58 @@ describe("Android native source generators", () => {
       assert.match(firstPass[5], /class KotlinVoicePlugin/);
       assert.match(firstPass[5], /fun prewarmGrammar/);
       assert.match(firstPass[5], /fun getTelemetry/);
+      const service = firstPass[3];
+      const dsp = firstPass[4];
+      const closed = firstPass[6];
+      assert.match(dsp, /power < 40\.0 \* 40\.0/);
+      assert.ok(dsp.includes("(2600.0 / sqrt(power)).coerceIn(1.0, 6.0)"));
+      assert.ok(dsp.includes("kotlin.math.abs(x) - 24000.0"));
+      assert.ok(
+        service.includes("audioRecord.getAudioSource() == MediaRecorder.AudioSource.UNPROCESSED"),
+      );
+      for (const effect of ["NoiseSuppressor", "AutomaticGainControl"]) {
+        assert.ok(service.includes(`if (!unprocessed && ${effect}.isAvailable())`));
+      }
+      assert.match(service, /speakerPlaying\(audioManager\);\s+aec.setEnabled\(speakerActive\)/);
+      const frame = service.slice(service.indexOf("double rawPower = meanSq;"));
+      assert.match(
+        frame,
+        /preRollBand\[preRollIndex\] = speechLikeBand;[^{}]+}\s+gain = VoiceAudioDsp.preGain\(readChunk/,
+      );
+      assert.match(
+        frame,
+        /VoiceAudioDsp.preGain\(preRoll\[slot\][^;]+;\s+if \(recognizer.acceptWaveForm\(preRoll\[slot\]/,
+      );
+      assert.ok(frame.includes("noiseFloorSq * 0.96 + rawPower * 0.04"));
+      assert.equal(service.match(/\? 105\.0 :/g)?.length, 2);
+      assert.equal(service.match(/\? 1\.75 :/g)?.length, 2);
+      assert.match(
+        service,
+        /nowMs < wakeArmedUntilMs\) \{\s+wakeArmedUntilMs = 0L;[\s\S]*?nativeCandidates.add\(cand\);[\s\S]*?dispatchCandidates\(armed, wakeLabel, true, nativeCandidates\)/,
+      );
+      assert.ok(
+        service.includes("dispatchCandidates(wakeWithCommand, wakeLabel, false, wakeWithCommand)"),
+      );
+      assert.ok(
+        service.includes(
+          "ClosedVoiceDispatch.dispatch(getApplicationContext(), nativeCandidates, wakeLabel, wakeAlreadyVerified)",
+        ),
+      );
+      assert.match(
+        closed,
+        /phrase.startsWith\(wake \+ " "\)[^;]+;\s+} else if \(!wakeAlreadyVerified\) \{\s+continue;/,
+      );
+      assert.ok(
+        service.includes(
+          "settings.getBoolean(PREF_CONTINUE, false) && !settings.getBoolean(PREF_USER_STOP, false)",
+        ),
+      );
+      assert.ok(service.includes("keepAlive ? START_STICKY : START_NOT_STICKY"));
+      assert.ok(service.includes("intent == null ? (keepAlive ? ACTION_START : ACTION_STOP)"));
+      assert.match(
+        service,
+        /ACTION_STOP.equals\(action\)[\s\S]*?stopSelf\(\);\s+return START_NOT_STICKY;/,
+      );
 
       for (const generate of generators) {
         await generate(sourceDirectory, packageName);

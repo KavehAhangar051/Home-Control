@@ -176,8 +176,8 @@ object VoiceAudioDsp {
     @JvmStatic
     fun preGain(buffer: ShortArray, offset: Int, length: Int, power: Double,
                 floorPower: Double, speechBand: Boolean, previous: Double): Double {
-        if (!speechBand || power < 64.0 * 64.0 || power < floorPower * 2.56) return 1.0
-        val target = (900.0 / sqrt(power)).coerceIn(1.0, 4.0)
+        if (!speechBand || power < 40.0 * 40.0 || power < floorPower * 2.56) return 1.0
+        val target = (2600.0 / sqrt(power)).coerceIn(1.0, 6.0)
         val endGain = previous + (target - previous) * (if (target < previous) 0.85 else 0.35)
         val step = (endGain - previous) / length
         var gain = previous
