@@ -45,25 +45,33 @@ constexpr unsigned long kProvisioningIdleCheckIntervalMs = 1000UL;
 } // namespace
 
 BootManager::BootManager()
-    : ctx_{}, state_(BootState::CONNECT_WIFI), wifiFut_(uniuno::Future<void, void>::resolve()),
-      fetchConfigStartTime_(0), lastReconnectAttempt_(0), provisioningLastActivityMs_(0),
-      lastProvisioningIdleCheckMs_(0), provisioningServerStarted_(false), provisioningRoutesRegistered_(false),
-      dnsServerStarted_(false), mdnsStarted_(false), hasSavedWifiNetworks_(false) {
+    : lastConnectedCheckCycle_(0), hotPollGate_(POLL_GATE_IDLE), state_(BootState::CONNECT_WIFI), networkReady_(false),
+      hasSavedWifiNetworks_(false), provisioningServerStarted_(false), provisioningRoutesRegistered_(false),
+      dnsServerStarted_(false), mdnsStarted_(false), lastReconnectAttempt_(0), provisioningLastActivityMs_(0),
+      lastProvisioningIdleCheckMs_(0), ctx_{}, wifiFut_(uniuno::Future<void, void>::resolve()) {
   initMdnsIdentity();
 }
 
 void BootManager::initMdnsIdentity() {
-  String customHost;
+  char rawHostBuf[40];
+  rawHostBuf[0] = '\0';
   Preferences prefs;
   if (prefs.begin("AchaemenidNet", true)) {
-    customHost = prefs.getString("mdnsHost", "");
+#ifdef ESP32
+    prefs.getString("mdnsHost", rawHostBuf, sizeof(rawHostBuf));
+#else
+    const String customHost = prefs.getString("mdnsHost", "");
+    if (customHost.length() > 0) {
+      uniuno::net_config::copySafeString(rawHostBuf, sizeof(rawHostBuf), customHost.c_str());
+    }
+#endif
     prefs.end();
   }
 
-  const char* rawHost = (customHost.length() > 0) ? customHost.c_str() : uniuno::captive_portal::kDefaultMdnsHostname;
-  uniuno::captive_portal::normalizeMdnsHostname(rawHost, mdnsHostname_, sizeof(mdnsHostname_));
-  uniuno::captive_portal::buildMdnsFqdn(mdnsHostname_, mdnsFqdn_, sizeof(mdnsFqdn_));
-  uniuno::captive_portal::buildPortalUrl(mdnsHostname_, portalUrl_, sizeof(portalUrl_));
+  const char* rawHost = (rawHostBuf[0] != '\0') ? rawHostBuf : uniuno::captive_portal::kDefaultMdnsHostname;
+  const size_t hostLen = uniuno::captive_portal::normalizeMdnsHostname(rawHost, mdnsHostname_, sizeof(mdnsHostname_));
+  uniuno::captive_portal::buildMdnsFqdnFromNormalized(mdnsHostname_, hostLen, mdnsFqdn_, sizeof(mdnsFqdn_));
+  uniuno::captive_portal::buildPortalUrlFromFqdn(mdnsFqdn_, portalUrl_, sizeof(portalUrl_));
 }
 
 void BootManager::refreshMdnsIdentity() {
@@ -147,15 +155,29 @@ bool BootManager::hasSavedWifiCredentials() const {
   int count = prefs.getInt("wifiCount", 0);
   if (count > 5) count = 5;
   bool hasValid = false;
-  char keyBuf[16];
+  char keyBuf[8] = {'s', 's', 'i', 'd', '0', '\0', '\0', '\0'};
   for (int i = 0; i < count; ++i) {
-    snprintf(keyBuf, sizeof(keyBuf), "ssid%d", i);
+    keyBuf[4] = static_cast<char>('0' + i);
+#ifdef ESP32
+    char ssidBuf[36];
+    ssidBuf[0] = '\0';
+    if (prefs.getString(keyBuf, ssidBuf, sizeof(ssidBuf)) > 0) {
+      for (const char* p = ssidBuf; *p != '\0'; ++p) {
+        if (*p != ' ' && *p != '\t' && *p != '\r' && *p != '\n') {
+          hasValid = true;
+          break;
+        }
+      }
+      if (hasValid) break;
+    }
+#else
     String ssid = prefs.getString(keyBuf, "");
     ssid.trim();
     if (ssid.length() > 0) {
       hasValid = true;
       break;
     }
+#endif
   }
   prefs.end();
   return hasValid;
@@ -169,7 +191,7 @@ void BootManager::beginWifiConnectAttempt(bool initialBoot) {
   if (!networkReady_ || ctx_.network == nullptr) return;
 
   WiFi.setHostname(mdnsHostname_);
-  state_ = initialBoot ? BootState::CONNECT_WIFI : BootState::RECONNECTING;
+  setBootState(initialBoot ? BootState::CONNECT_WIFI : BootState::RECONNECTING);
   wifiFut_ = ctx_.network->connectAsync();
 
   if (bootTaskHandle_) {
@@ -202,7 +224,8 @@ uniuno::AsyncResult<void> BootManager::bootPollFn() {
       }
       // Runtime disconnect: temporary router drop. Do NOT plunge into setup AP!
       WARNING("[Network] Reconnection attempt failed. Will retry saved networks.");
-      state_ = BootState::DONE; // Reset state so loop() can retry after backoff
+      lastConnectedCheckCycle_ = uniuno::asm_opt::get_cpu_cycle_count();
+      setBootState(BootState::DONE); // Reset state so loop() can retry after backoff
       return uniuno::AsyncResult<void>::resolve();
     }
     if (LIKELY(res.is_resolved())) {
@@ -214,7 +237,8 @@ uniuno::AsyncResult<void> BootManager::bootPollFn() {
       if (ctx_.startLocalWebSocketServer) ctx_.startLocalWebSocketServer();
       NetworkStatusEvent netEvt{true};
       ctx_.eventBus->dispatch(netEvt);
-      state_ = BootState::DONE;
+      lastConnectedCheckCycle_ = uniuno::asm_opt::get_cpu_cycle_count();
+      setBootState(BootState::DONE);
       return uniuno::AsyncResult<void>::resolve();
     }
   }
@@ -795,7 +819,8 @@ void BootManager::startProvisioningPortal() {
   provisioningServerStarted_ = true;
   // Start local WebSocket even when the phone connects directly to the ESP32 SoftAP.
   if (ctx_.startLocalWebSocketServer) ctx_.startLocalWebSocketServer();
-  state_ = BootState::PROVISIONING;
+  lastConnectedCheckCycle_ = uniuno::asm_opt::get_cpu_cycle_count();
+  setBootState(BootState::PROVISIONING);
 
   touchProvisioningActivity();
   lastProvisioningIdleCheckMs_ = provisioningLastActivityMs_;
@@ -824,10 +849,30 @@ void BootManager::stopProvisioningPortal() {
 
 /**
  * @brief High-performance non-blocking loop for network monitoring and provisioning.
- * Uses 4-cycle Xtensa CCOUNT hardware throttle (500ms) — zero millis() calls while connected!
+ * Uses 4-cycle Xtensa CCOUNT hardware throttle (500ms connected / 1000ms provisioning idle)
+ * with single-byte hotPollGate_ dispatch — zero millis() calls in steady-state connected loop!
  */
 HOT_PATH void BootManager::loop() {
-  if (UNLIKELY(state_ == BootState::PROVISIONING)) {
+  const uint8_t gate = hotPollGate_;
+  if (LIKELY(gate == POLL_GATE_MONITOR_WIFI)) {
+    // 4-cycle CCOUNT hardware throttle: check WiFi status once every 500ms without calling millis()
+    if (LIKELY(
+            !uniuno::asm_opt::is_cycle_interval_elapsed(lastConnectedCheckCycle_, uniuno::asm_opt::ms_to_cycles(500)))) {
+      return;
+    }
+
+    if (LIKELY(ctx_.network->isConnected())) return;
+
+    const unsigned long now = millis();
+    if (!uniuno::asm_opt::is_timer_expired(now, lastReconnectAttempt_ + 5000)) return;
+
+    lastReconnectAttempt_ = now;
+    WARNING("[Network] WiFi disconnected. Retrying saved networks.");
+    beginWifiConnectAttempt(false);
+    return;
+  }
+
+  if (UNLIKELY(gate == POLL_GATE_PROVISIONING)) {
     if (dnsServerStarted_ && dnsServer_) {
       dnsServer_->processNextRequest();
     }
@@ -835,8 +880,17 @@ HOT_PATH void BootManager::loop() {
       provisioningServer_->handleClient();
     }
 
+#if defined(__XTENSA__) || defined(ESP32)
+    // Reuse lastConnectedCheckCycle_ as a 3-cycle 1000ms CCOUNT gate (zero extra RAM,
+    // eliminates ~100,000 millis() calls/sec during captive portal operation).
+    if (LIKELY(
+            !uniuno::asm_opt::is_cycle_interval_elapsed(lastConnectedCheckCycle_, uniuno::asm_opt::ms_to_cycles(1000)))) {
+      return;
+    }
+#endif
+
     const unsigned long now = millis();
-    if (now - lastProvisioningIdleCheckMs_ >= kProvisioningIdleCheckIntervalMs) {
+    if (static_cast<uint32_t>(now - lastProvisioningIdleCheckMs_) >= kProvisioningIdleCheckIntervalMs) {
       lastProvisioningIdleCheckMs_ = now;
       const uint8_t clients = WiFi.softAPgetStationNum();
       if (clients > 0) {
@@ -849,25 +903,7 @@ HOT_PATH void BootManager::loop() {
         beginWifiConnectAttempt(true);
       }
     }
-    return;
   }
-
-  if (UNLIKELY(state_ != BootState::DONE || !networkReady_)) return;
-
-  // 4-cycle CCOUNT hardware throttle: check WiFi status once every 500ms without calling millis()
-  if (LIKELY(
-          !uniuno::asm_opt::is_cycle_interval_elapsed(lastConnectedCheckCycle_, uniuno::asm_opt::ms_to_cycles(500)))) {
-    return;
-  }
-
-  if (LIKELY(ctx_.network->isConnected())) return;
-
-  const unsigned long now = millis();
-  if (!uniuno::asm_opt::is_timer_expired(now, lastReconnectAttempt_ + 5000)) return;
-
-  lastReconnectAttempt_ = now;
-  WARNING("[Network] WiFi disconnected. Retrying saved networks.");
-  beginWifiConnectAttempt(false);
 }
 
 /**
@@ -966,6 +1002,7 @@ __attribute__((noinline)) void BootManager::loadOfflineConfigFromNvs() const {
 void BootManager::startBootSequenceAsync(const BootContext& ctx) {
   ctx_ = ctx;
   networkReady_ = (ctx_.network != nullptr);
+  syncHotPollGate();
 
   initMdnsIdentity();
 

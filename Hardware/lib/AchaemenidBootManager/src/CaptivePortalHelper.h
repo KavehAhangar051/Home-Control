@@ -18,17 +18,20 @@ constexpr uint32_t kDnsTtlSeconds = ACHAEMENID_DNS_TTL_SECONDS;
 constexpr unsigned long kDefaultProvisioningIdleRetryMs = ACHAEMENID_PROVISIONING_IDLE_RETRY_MS;
 
 inline char toLowerAscii(char c) {
-  return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+  return (c >= 'A' && c <= 'Z') ? static_cast<char>(c + ('a' - 'A')) : c;
 }
 
-inline bool equalsIgnoreCaseN(const char* a, size_t aLen, const char* b) {
-  if (a == nullptr || b == nullptr) return false;
-  size_t bLen = strlen(b);
-  if (aLen != bLen) return false;
+inline bool equalsIgnoreCaseFixedLen(const char* a, size_t aLen, const char* b, size_t bLen) {
+  if (a == nullptr || b == nullptr || aLen != bLen) return false;
   for (size_t i = 0; i < aLen; ++i) {
     if (toLowerAscii(a[i]) != toLowerAscii(b[i])) return false;
   }
   return true;
+}
+
+inline bool equalsIgnoreCaseN(const char* a, size_t aLen, const char* b) {
+  if (a == nullptr || b == nullptr) return false;
+  return equalsIgnoreCaseFixedLen(a, aLen, b, strlen(b));
 }
 
 inline bool equalsIgnoreCase(const char* a, const char* b) {
@@ -101,21 +104,63 @@ inline size_t normalizeMdnsHostname(const char* raw, char* out, size_t outSize) 
 }
 
 /**
- * @brief Builds "<hostname>.local" from a normalized mDNS hostname.
+ * @brief Builds "<normalized>.local" directly from an already-normalized mDNS hostname.
+ */
+inline size_t buildMdnsFqdnFromNormalized(const char* clean, size_t cleanLen, char* out, size_t outSize) {
+  if (out == nullptr || outSize == 0) return 0;
+  static constexpr const char kSuffix[] = ".local";
+  static constexpr size_t kSuffixLen = 6;
+
+  size_t copyHost = (cleanLen < outSize - 1) ? cleanLen : (outSize - 1);
+  if (copyHost > 0 && clean != nullptr) {
+    memcpy(out, clean, copyHost);
+  }
+  size_t pos = copyHost;
+  size_t rem = (outSize - 1) - pos;
+  size_t copySuffix = (kSuffixLen < rem) ? kSuffixLen : rem;
+  if (copySuffix > 0) {
+    memcpy(out + pos, kSuffix, copySuffix);
+    pos += copySuffix;
+  }
+  out[pos] = '\0';
+  return pos;
+}
+
+/**
+ * @brief Builds "<hostname>.local" from a raw or normalized mDNS hostname.
  */
 inline size_t buildMdnsFqdn(const char* hostname, char* out, size_t outSize) {
   if (out == nullptr || outSize == 0) return 0;
   char clean[64];
-  size_t cleanLen = normalizeMdnsHostname(hostname, clean, sizeof(clean));
-  static constexpr const char kSuffix[] = ".local";
-  static constexpr size_t kSuffixLen = 6;
+  const size_t cleanLen = normalizeMdnsHostname(hostname, clean, sizeof(clean));
+  return buildMdnsFqdnFromNormalized(clean, cleanLen, out, outSize);
+}
+
+/**
+ * @brief Builds "http://<fqdn>/" directly from an already-built mDNS FQDN.
+ */
+inline size_t buildPortalUrlFromFqdn(const char* fqdn, char* out, size_t outSize) {
+  if (out == nullptr || outSize == 0) return 0;
+  static constexpr const char kPrefix[] = "http://";
+  static constexpr size_t kPrefixLen = 7;
 
   size_t pos = 0;
-  for (size_t i = 0; i < cleanLen && pos + 1 < outSize; ++i) {
-    out[pos++] = clean[i];
+  size_t copyPrefix = (kPrefixLen < outSize - 1) ? kPrefixLen : (outSize - 1);
+  if (copyPrefix > 0) {
+    memcpy(out, kPrefix, copyPrefix);
+    pos += copyPrefix;
   }
-  for (size_t i = 0; i < kSuffixLen && pos + 1 < outSize; ++i) {
-    out[pos++] = kSuffix[i];
+  if (fqdn != nullptr && pos + 1 < outSize) {
+    const size_t fqdnLen = strlen(fqdn);
+    const size_t rem = (outSize - 1) - pos;
+    const size_t copyFqdn = (fqdnLen < rem) ? fqdnLen : rem;
+    if (copyFqdn > 0) {
+      memcpy(out + pos, fqdn, copyFqdn);
+      pos += copyFqdn;
+    }
+  }
+  if (pos + 1 < outSize) {
+    out[pos++] = '/';
   }
   out[pos] = '\0';
   return pos;
@@ -127,27 +172,14 @@ inline size_t buildMdnsFqdn(const char* hostname, char* out, size_t outSize) {
 inline size_t buildPortalUrl(const char* hostname, char* out, size_t outSize) {
   if (out == nullptr || outSize == 0) return 0;
   char fqdn[72];
-  size_t fqdnLen = buildMdnsFqdn(hostname, fqdn, sizeof(fqdn));
-  static constexpr const char kPrefix[] = "http://";
-  static constexpr size_t kPrefixLen = 7;
-
-  size_t pos = 0;
-  for (size_t i = 0; i < kPrefixLen && pos + 1 < outSize; ++i) {
-    out[pos++] = kPrefix[i];
-  }
-  for (size_t i = 0; i < fqdnLen && pos + 1 < outSize; ++i) {
-    out[pos++] = fqdn[i];
-  }
-  if (pos + 1 < outSize) {
-    out[pos++] = '/';
-  }
-  out[pos] = '\0';
-  return pos;
+  buildMdnsFqdn(hostname, fqdn, sizeof(fqdn));
+  return buildPortalUrlFromFqdn(fqdn, out, outSize);
 }
 
 /**
  * @brief Returns true if the HTTP request path is a known OS Captive Portal connectivity probe.
  * Covers Android, iOS, macOS, Windows, Firefox, and Linux NetworkManager probes.
+ * Uses compile-time path lengths to reject non-matching routes in 1 comparison (zero strlen()).
  */
 inline bool isCaptivePortalProbePath(const char* uri) {
   if (uri == nullptr || uri[0] == '\0') return false;
@@ -158,23 +190,30 @@ inline bool isCaptivePortalProbePath(const char* uri) {
     ++pathLen;
   }
 
-  static constexpr const char* kProbePaths[] = {"/generate_204",
-                                                "/gen_204",
-                                                "/hotspot-detect.html",
-                                                "/library/test/success.html",
-                                                "/success.html",
-                                                "/connecttest.txt",
-                                                "/ncsi.txt",
-                                                "/redirect",
-                                                "/fwlink",
-                                                "/canonical.html",
-                                                "/success.txt",
-                                                "/wpad.dat",
-                                                "/mobile/status.php",
-                                                "/check_network_status.txt"};
+  // Shortest probe is "/fwlink" (7), longest is "/library/test/success.html" (26)
+  if (pathLen < 7U || pathLen > 26U) return false;
+
+  struct ProbePathEntry {
+    const char* path;
+    uint8_t len;
+  };
+  static constexpr ProbePathEntry kProbePaths[] = {{"/generate_204", 13},
+                                                   {"/gen_204", 8},
+                                                   {"/hotspot-detect.html", 20},
+                                                   {"/library/test/success.html", 26},
+                                                   {"/success.html", 13},
+                                                   {"/connecttest.txt", 16},
+                                                   {"/ncsi.txt", 9},
+                                                   {"/redirect", 9},
+                                                   {"/fwlink", 7},
+                                                   {"/canonical.html", 15},
+                                                   {"/success.txt", 12},
+                                                   {"/wpad.dat", 9},
+                                                   {"/mobile/status.php", 18},
+                                                   {"/check_network_status.txt", 25}};
 
   for (size_t i = 0; i < sizeof(kProbePaths) / sizeof(kProbePaths[0]); ++i) {
-    if (equalsIgnoreCaseN(uri, pathLen, kProbePaths[i])) {
+    if (equalsIgnoreCaseFixedLen(uri, pathLen, kProbePaths[i].path, kProbePaths[i].len)) {
       return true;
     }
   }
@@ -309,8 +348,7 @@ inline bool appendHtmlEscaped(char* out, size_t outSize, size_t& pos, const char
     return true;
   }
 
-  auto pushStr = [&](const char* s) -> bool {
-    size_t len = strlen(s);
+  auto pushStr = [&](const char* s, size_t len) -> bool {
     if (pos + len >= outSize) return false;
     memcpy(out + pos, s, len);
     pos += len;
@@ -321,19 +359,19 @@ inline bool appendHtmlEscaped(char* out, size_t outSize, size_t& pos, const char
   for (const char* p = text; *p != '\0'; ++p) {
     switch (*p) {
     case '&':
-      complete = pushStr("&amp;");
+      complete = pushStr("&amp;", 5);
       break;
     case '<':
-      complete = pushStr("&lt;");
+      complete = pushStr("&lt;", 4);
       break;
     case '>':
-      complete = pushStr("&gt;");
+      complete = pushStr("&gt;", 4);
       break;
     case '"':
-      complete = pushStr("&quot;");
+      complete = pushStr("&quot;", 6);
       break;
     case '\'':
-      complete = pushStr("&#39;");
+      complete = pushStr("&#39;", 5);
       break;
     default:
       if (pos + 1 >= outSize) {

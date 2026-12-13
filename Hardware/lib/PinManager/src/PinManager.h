@@ -107,6 +107,8 @@ public:
 
   HOT_PATH FORCE_INLINE int getActiveCount() const { return _registry.getActiveCount(); }
 
+  HOT_PATH FORCE_INLINE uint64_t getActiveSlotMask() const { return _registry.getActiveMask(); }
+
   static int extractPinFromCanonicalId(const char* id);
   bool updateSegmentRule(const char* id, const RuleConfig& rule);
   bool updateSegmentRuleByPin(int pin, const RuleConfig& rule);
