@@ -158,11 +158,15 @@ export function parseMqttStatusMessage(payload: Uint8Array): ParsedMqttStatusMes
 
   if (strPayload.charCodeAt(0) === 123) {
     try {
-      // SAFETY: strPayload starts with '{' and every accessed property is validated below
-      const data = JSON.parse(strPayload) as { status?: unknown; ip?: unknown };
+      const parsed: unknown = JSON.parse(strPayload);
 
-      if (data.status === "online") {
-        const ipText = isJsonString(data.ip) ? data.ip : "";
+      if (!isParsedJsonObject(parsed)) return { kind: "ignored" };
+
+      const status = parsed.status;
+      const ip = parsed.ip;
+
+      if (status === "online") {
+        const ipText = isJsonString(ip) ? ip : "";
 
         return {
           kind: "online",
@@ -170,7 +174,7 @@ export function parseMqttStatusMessage(payload: Uint8Array): ParsedMqttStatusMes
         };
       }
 
-      if (data.status === "offline") {
+      if (status === "offline") {
         return { kind: "offline" };
       }
     } catch (error) {
@@ -195,8 +199,12 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
     // Legacy binary 0x06 frames have no origin metadata.
     // Ignore them to prevent stale output states overwriting the current UI.
     if (cmdType === 123) {
-      // SAFETY: cmdType === 123 ('{') guarantees JSON object text parsed with field guards below
-      const data = JSON.parse(textDecoder.decode(payload)) as MqttStateSyncPayload;
+      const parsed: unknown = JSON.parse(textDecoder.decode(payload));
+
+      if (!isParsedJsonObject(parsed)) return { kind: "ignored" };
+
+      // The record shape is established here; each consumed field has its own guard below.
+      const data = parsed as MqttStateSyncPayload;
       const msgType = data.type;
 
       if (

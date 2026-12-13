@@ -74,6 +74,33 @@ function readThermostatTemperatureC(
  * Evaluates live thermostat state and desired output states with symmetric deadband
  * hysteresis (`target ± hysteresis`) to prevent relay chattering.
  */
+function evaluateThermostatOutputState(params: {
+  role: "heating" | "cooling";
+  mode: ThermostatCompositeDevice["thermostat"]["mode"];
+  temperatureC: number;
+  lowerBound: number;
+  upperBound: number;
+  currentOn: boolean;
+}): boolean {
+  const { role, mode, temperatureC, lowerBound, upperBound, currentOn } = params;
+
+  if (mode === "off") return false;
+
+  const isHeatingEnabled = role === "heating" && (mode === "heat" || mode === "auto");
+  const isCoolingEnabled = role === "cooling" && (mode === "cool" || mode === "auto");
+
+  if (!isHeatingEnabled && !isCoolingEnabled) return false;
+
+  if (temperatureC < lowerBound || temperatureC > upperBound) {
+    return isHeatingEnabled ? temperatureC < lowerBound : temperatureC > upperBound;
+  }
+
+  if (temperatureC === lowerBound) return isHeatingEnabled;
+  if (temperatureC === upperBound) return isCoolingEnabled;
+
+  return currentOn;
+}
+
 export function evaluateThermostatState(params: {
   device: ThermostatCompositeDevice;
   sensorSegment: Segment | undefined;
@@ -97,32 +124,17 @@ export function evaluateThermostatState(params: {
     const binding = outputs[i];
     const targetSeg = segmentsById.get(binding.segmentId);
 
-    if (!targetSeg || !targetSeg.pin) continue;
+    if (!targetSeg?.pin) continue;
 
     const currentOn = Boolean(pinsState[targetSeg.pin]);
-    let desiredOn = false;
-
-    if (mode === "off") {
-      desiredOn = false;
-    } else if (binding.role === "heating") {
-      if (mode === "heat" || mode === "auto") {
-        if (temperatureC <= lowerBound) {
-          desiredOn = true;
-        } else if (temperatureC >= upperBound) {
-          desiredOn = false;
-        } else {
-          desiredOn = currentOn;
-        }
-      }
-    } else if (mode === "cool" || mode === "auto") {
-      if (temperatureC >= upperBound) {
-        desiredOn = true;
-      } else if (temperatureC <= lowerBound) {
-        desiredOn = false;
-      } else {
-        desiredOn = currentOn;
-      }
-    }
+    const desiredOn = evaluateThermostatOutputState({
+      role: binding.role,
+      mode,
+      temperatureC,
+      lowerBound,
+      upperBound,
+      currentOn,
+    });
 
     if (desiredOn) {
       if (binding.role === "heating") anyHeatingOn = true;
@@ -205,7 +217,7 @@ export function buildThermostatHardwareRule(params: {
     const binding = outputs[i];
     const targetSeg = segmentsById.get(binding.segmentId);
 
-    if (!targetSeg || !targetSeg.pin) continue;
+    if (!targetSeg?.pin) continue;
 
     const isAnalog = isAnalogOutputSegment(targetSeg);
     const maxDuty = isAnalog ? getAnalogMaxDuty(targetSeg.pwmResolution) : null;

@@ -10,7 +10,7 @@ import {
   resolveBrowserAndroidAbi,
   selectNativeReleaseDownload,
   summarizeReleaseNotes,
-} from "../features/settings/components/ota-section/otaReleaseService.ts";
+} from "../features/settings/services/ota/otaReleaseService.ts";
 
 const originalFetch = globalThis.fetch;
 const digest = "a".repeat(64);

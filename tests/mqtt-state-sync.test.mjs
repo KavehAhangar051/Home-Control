@@ -50,6 +50,34 @@ describe("MQTT state snapshot parsing", () => {
   });
 });
 
+describe("malformed MQTT boundary payloads", () => {
+  it("ignores valid JSON values that are not message objects", () => {
+    for (const value of [null, [], "online", 42]) {
+      assert.deepEqual(parseMqttStateMessage(encode(value)), { kind: "ignored" });
+    }
+  });
+
+  it("rejects non-finite and out-of-range telemetry without propagating it", () => {
+    const parsed = parseMqttStateMessage(
+      encode({
+        type: "state_sync",
+        states: { 1: true, 2: true },
+        values: { 1: "NaN", 2: 99999 },
+        resolutions: { 1: 12, 2: 13 },
+        timers: { 1: "Infinity", 2: -1 },
+      }),
+    );
+
+    assert.deepEqual(parsed, {
+      kind: "state_sync",
+      states: { 1: true, 2: true },
+      timers: { 1: 0, 2: 0 },
+      values: { 2: 4095 },
+      resolutions: { 1: 12 },
+    });
+  });
+});
+
 describe("pin_update telemetry parser", () => {
   it("parses physical pin_update payloads as kind pin_update", () => {
     const parsed = parseMqttStateMessage(
