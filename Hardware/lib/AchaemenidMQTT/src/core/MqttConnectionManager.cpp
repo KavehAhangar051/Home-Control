@@ -5,50 +5,76 @@
 
 namespace uniuno {
 
+namespace {
+
+uint32_t delaySecondsToMs(float delaySeconds) {
+  if (delaySeconds <= 0.0F) {
+    return 0U;
+  }
+  return static_cast<uint32_t>(delaySeconds * 1000.0F);
+}
+
+} // namespace
+
 MqttConnectionManager::MqttConnectionManager(AchaemenidMQTT* mqttClient) : _mqttClient(mqttClient) {}
 
 void MqttConnectionManager::onConnect() {
-  _reconnectRetries = 0;
-  _reconnectTimer.detach();
+  _reconnectRetries.store(0U, std::memory_order_release);
+  _retryPending.store(false, std::memory_order_release);
 }
 
 void MqttConnectionManager::onDisconnect() {
-  if (WiFi.status() == WL_CONNECTED) {
-    if (_reconnectRetries < 255) {
-      _reconnectRetries++;
-    }
-
-    const uint32_t delayMs = net_config::computeMqttReconnectDelayMs(_reconnectRetries);
-    const float delaySeconds = static_cast<float>(delayMs) / 1000.0F;
-    Serial.printf("[MQTT] Reconnecting in %.0fs (attempt %u)...\n", delaySeconds,
-                  static_cast<unsigned int>(_reconnectRetries));
-
-    _reconnectTimer.once(delaySeconds, MqttConnectionManager::reconnectWrapper, _mqttClient);
+  uint8_t retries = _reconnectRetries.load(std::memory_order_acquire);
+  if (retries < 255U) {
+    ++retries;
+    _reconnectRetries.store(retries, std::memory_order_release);
   }
+
+  const uint32_t delayMs = net_config::computeMqttReconnectDelayMs(retries);
+  const float delaySeconds = static_cast<float>(delayMs) / 1000.0F;
+  Serial.printf("[MQTT] Reconnecting in %.0fs (attempt %u)...\n", delaySeconds, static_cast<unsigned int>(retries));
+
+  _nextRetryMs.store(static_cast<uint32_t>(millis()) + delayMs, std::memory_order_release);
+  _retryPending.store(true, std::memory_order_release);
 }
 
 void MqttConnectionManager::resetRetries() {
-  _reconnectRetries = 0;
+  _reconnectRetries.store(0U, std::memory_order_release);
 }
 
 void MqttConnectionManager::cancelReconnect() {
-  _reconnectTimer.detach();
+  _retryPending.store(false, std::memory_order_release);
 }
 
 void MqttConnectionManager::scheduleImmediateReconnect(float delaySeconds) {
-  _reconnectRetries = 0;
-  _reconnectTimer.detach();
-  _reconnectTimer.once(delaySeconds, MqttConnectionManager::reconnectWrapper, _mqttClient);
+  _reconnectRetries.store(0U, std::memory_order_release);
+  _nextRetryMs.store(static_cast<uint32_t>(millis()) + delaySecondsToMs(delaySeconds), std::memory_order_release);
+  _retryPending.store(true, std::memory_order_release);
 }
 
 void MqttConnectionManager::scheduleRetryDelay(float delaySeconds) {
-  _reconnectTimer.detach();
-  _reconnectTimer.once(delaySeconds, MqttConnectionManager::reconnectWrapper, _mqttClient);
+  _nextRetryMs.store(static_cast<uint32_t>(millis()) + delaySecondsToMs(delaySeconds), std::memory_order_release);
+  _retryPending.store(true, std::memory_order_release);
 }
 
-void MqttConnectionManager::reconnectWrapper(AchaemenidMQTT* instance) {
-  if (instance) {
-    instance->connect();
+void MqttConnectionManager::poll(uint32_t nowMs) {
+  if (!_retryPending.load(std::memory_order_acquire)) {
+    return;
+  }
+
+  const uint32_t nextMs = _nextRetryMs.load(std::memory_order_acquire);
+  if (static_cast<int32_t>(nowMs - nextMs) < 0) {
+    return;
+  }
+
+  if (WiFi.status() != WL_CONNECTED) {
+    _nextRetryMs.store(nowMs + 1000U, std::memory_order_release);
+    return;
+  }
+
+  _retryPending.store(false, std::memory_order_release);
+  if (_mqttClient != nullptr) {
+    _mqttClient->connect();
   }
 }
 

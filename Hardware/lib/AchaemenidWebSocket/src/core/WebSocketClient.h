@@ -2,19 +2,21 @@
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
-#include <freertos/semphr.h>
 #include <ArduinoWebsockets.h>
 #include <Events/IEventDispatcher.h>
 #include <Optimization/CompilerTraits.h>
+#include <Optimization/FramedSpscRing.h>
 #include <AppEvents.h>
+#include <atomic>
+#include <cstdint>
 #include "WebSocketConfig.h"
 #include "../parsers/WsClientParser.h"
 
 namespace uniuno {
 
 /**
- * @brief Manages secure TLS WebSocket connection to Cloudflare Worker with background task connecting.
- * Uses packed bitmask flags for 1-cycle status validation in loop().
+ * @brief Manages secure TLS WebSocket connection to Cloudflare Worker via a persistent Core 0 worker task.
+ *        Core 1 communicates strictly through lock-free SPSC ring buffers and std::atomic flags (zero-blocking).
  */
 class AchaemenidWebSocketClient {
 public:
@@ -25,6 +27,8 @@ public:
 
   AchaemenidWebSocketClient(IEventDispatcher* dispatcher, StateProvider stateProvider);
   ~AchaemenidWebSocketClient();
+  AchaemenidWebSocketClient(const AchaemenidWebSocketClient&) = delete;
+  AchaemenidWebSocketClient& operator=(const AchaemenidWebSocketClient&) = delete;
 
   using TlsBusyCheck = bool (*)();
 
@@ -37,10 +41,10 @@ public:
   void syncPinState(int pin, bool state, int16_t analogValue = -1, uint8_t resolution = 0);
   void reportRuleEvent(const CloudRuleEventRequestEvent& event);
   void setExternalTlsBusyCheck(TlsBusyCheck fn) { externalTlsBusy_ = fn; }
-  bool isConnecting() const { return (flags_ & FLAG_CONNECTING) != 0; }
+  bool isConnecting() const { return (flags_.load(std::memory_order_acquire) & FLAG_CONNECTING) != 0U; }
 
   void setNetworkAvailable(bool available);
-  FORCE_INLINE bool isNetworkAvailable() const { return (flags_ & FLAG_NETWORK) != 0; }
+  FORCE_INLINE bool isNetworkAvailable() const { return (flags_.load(std::memory_order_acquire) & FLAG_NETWORK) != 0U; }
 
   HOT_PATH void loop();
 
@@ -48,28 +52,31 @@ private:
   void onMessageCallback(const websockets::WebsocketsMessage& message);
   void onEventsCallback(websockets::WebsocketsEvent event, const String& data);
 
-  static void connectTask(void* param);
+  void notifyWorker();
+  void closeClientOnWorker();
+  static void workerTask(void* param);
+  void runWorkerLoop();
   void doConnect();
 
   websockets::WebsocketsClient* client_ = nullptr;
   WebSocketConfig config_;
 
-  volatile uint8_t flags_ = 0;
-  volatile bool firstConnection_;
-  volatile bool pendingOpenSync_ = false;
-  volatile bool pendingSyncIsFirst_ = false;
-  portMUX_TYPE flagsMux_ = portMUX_INITIALIZER_UNLOCKED;
-  portMUX_TYPE firstConnMux_ = portMUX_INITIALIZER_UNLOCKED;
-  portMUX_TYPE clientMux_ = portMUX_INITIALIZER_UNLOCKED;
+  std::atomic<uint8_t> flags_{0U};
+  std::atomic<bool> firstConnection_{true};
+  std::atomic<bool> pendingOpenSync_{false};
+  std::atomic<bool> pendingSyncIsFirst_{false};
+  std::atomic<bool> connected_{false};
+  std::atomic<bool> stopRequested_{false};
+  std::atomic<TaskHandle_t> workerTaskHandle_{nullptr};
   TlsBusyCheck externalTlsBusy_ = nullptr;
 
   unsigned long lastPingTime_ = 0;
-  uint32_t lastPollCycle_ = 0;
-  volatile unsigned long lastConnectAttemptTime_ = 0;
-  volatile unsigned long nextConnectAttemptTime_ = 0;
-  volatile uint8_t consecutiveFailures_ = 0;
-  volatile bool hasConnectAttempted_ = false;
-  TaskHandle_t connectTaskHandle_ = nullptr;
+  unsigned long lastConnectAttemptTime_ = 0;
+  unsigned long nextConnectAttemptTime_ = 0;
+  uint8_t consecutiveFailures_ = 0;
+  bool hasConnectAttempted_ = false;
+  FramedSpscRing<WS_TX_RING_BYTES> txRing_;
+  FramedSpscRing<WS_RX_RING_BYTES> rxRing_;
   IEventDispatcher* dispatcher_;
   StateProvider stateProvider_;
   WsClientParser parser_;

@@ -37,11 +37,22 @@ DRAM_ATTR static AnalogCb s_cachedAnalogCb;
 // ============================================================================
 // روش ۳: CCOUNT Throttles (مستقیم داخل IRAM_ATTR loop() inline می‌شوند)
 // ============================================================================
+DRAM_ATTR static uint32_t s_lastTimerCycle = 0;
 DRAM_ATTR static uint32_t s_lastWsCycle = 0;
 DRAM_ATTR static uint32_t s_lastWdtCycle = 0;
 
+static constexpr uint32_t TIMER_TICK_INTERVAL_CYCLES = asm_opt::ms_to_cycles(1);
 static constexpr uint32_t WS_POLL_INTERVAL_CYCLES = asm_opt::ms_to_cycles(ACHAEMENID_WS_POLL_INTERVAL_MS);
 static constexpr uint32_t WDT_FEED_INTERVAL_CYCLES = asm_opt::ms_to_cycles(ACHAEMENID_WDT_FEED_INTERVAL_MS);
+
+FORCE_INLINE bool isTimerTickDue() {
+  const uint32_t now = asm_opt::get_cpu_cycle_count();
+  if (LIKELY((now - s_lastTimerCycle) < TIMER_TICK_INTERVAL_CYCLES)) {
+    return false;
+  }
+  s_lastTimerCycle = now;
+  return true;
+}
 
 FORCE_INLINE bool isWsPollDue() {
   const uint32_t now = asm_opt::get_cpu_cycle_count();
