@@ -28,6 +28,8 @@ import {
 } from "lucide-react";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ANDROID_BACK_PRIORITY } from "@/lib/capacitor/androidBackNavigation";
+import { useAndroidBackHandler } from "@/lib/capacitor/useAndroidBackButton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { usePortalTarget } from "@/lib/hooks/use-portal-target";
@@ -93,6 +95,12 @@ export default React.memo(function SpatialChromeBar({
   const handleCloseGuide = useCallback(() => {
     setIsGuideOpen(false);
   }, []);
+
+  useAndroidBackHandler(ANDROID_BACK_PRIORITY.DRAWER, isGuideOpen, () => {
+    handleCloseGuide();
+
+    return true;
+  });
 
   useEffect(() => {
     if (!isGuideOpen) return;
@@ -405,7 +413,7 @@ export default React.memo(function SpatialChromeBar({
                 type="button"
                 aria-label="بستن راهنما"
                 onClick={handleCloseGuide}
-                className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-text-muted hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                className="inline-flex size-11 cursor-pointer items-center justify-center rounded-md text-text-muted hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 md:size-8"
               >
                 <X className="size-3.5" aria-hidden="true" />
               </button>
@@ -434,7 +442,7 @@ export default React.memo(function SpatialChromeBar({
               </div>
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-text-muted">تغییر ارتفاع سه‌بعدی</dt>
-                <dd className="font-medium text-text-primary">کشیدن دستگیره ↕ بالای کارت</dd>
+                <dd className="font-medium text-text-primary">کشیدن دستگیره ارتفاع بالای کارت</dd>
               </div>
               <div className="mt-2 border-t border-border-color/65 pt-2 flex items-center justify-between gap-2">
                 <dt className="text-text-muted">حرکت و چرخش با کیبورد</dt>

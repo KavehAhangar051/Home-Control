@@ -313,7 +313,7 @@ function ThermostatCardBody({
               onClick={() => handleStepTarget(-0.5)}
               disabled={activeTargetC <= MIN_THERMOSTAT_TARGET_C}
               aria-label="کاهش دمای هدف"
-              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg-solid text-text-primary transition-[background-color,border-color,transform] duration-150 hover:border-accent3/60 active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg-solid text-text-primary transition-[background-color,border-color,transform] duration-150 hover:border-accent3/60 active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-40 sm:size-9"
             >
               <Minus className="size-4" aria-hidden="true" />
             </button>
@@ -333,7 +333,7 @@ function ThermostatCardBody({
               onClick={() => handleStepTarget(0.5)}
               disabled={activeTargetC >= MAX_THERMOSTAT_TARGET_C}
               aria-label="افزایش دمای هدف"
-              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg-solid text-text-primary transition-[background-color,border-color,transform] duration-150 hover:border-accent3/60 active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg-solid text-text-primary transition-[background-color,border-color,transform] duration-150 hover:border-accent3/60 active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-40 sm:size-9"
             >
               <Plus className="size-4" aria-hidden="true" />
             </button>
