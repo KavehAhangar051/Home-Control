@@ -1482,7 +1482,8 @@ Touch scrolling inside overflowing Canvas group bodies now coalesces pointer Y u
 
 The Android Capacitor bridge supports user-imported Vosk speech models without changing the shared voice-command domain logic.
 
-- `voiceCommandJournal` stores validated commands and pending IDs (including deletions) per Worker and account in localStorage. A fresh, non-stale Worker snapshot confirms matching IDs; unconfirmed local edits overlay it before cache and store updates. Manual save remains manual.
+- The preferences adapter synchronously mirrors revisioned Zustand snapshots outside the legacy KV migration keys. Voice changes bypass idle writes. Every rehydration selects the newest valid snapshot.
+- `voiceCommandJournal` transfers pending pre-login edits to the first authenticated scope for the same Worker and restores the current journal on empty hardware fallback. It stores validated commands and pending IDs (including deletions) per Worker and account in localStorage. A fresh, non-stale Worker snapshot confirms matching IDs; unconfirmed local edits overlay it before cache and store updates. Manual save remains manual.
 - The foreground microphone service starts only with permission and a model. Adaptive gain in all sensitivity modes precedes onset detection and gated Vosk streaming at 16 kHz. Biased recognition never retries with open vocabulary.
 - Task removal stops capture by default. Opt-in closed mode uses an in-memory, session-expiring exact route table compiled from authorized digital commands. Java-WebSocket 1.6.0 connects to the previously connected private address on the same Android network and checks `state_sync` before sending. No transcript queue, stored bearer token, or automatic retries. LocalWS send is not physical actuation confirmation. Force-stop and OEM process termination cannot be overridden.
 

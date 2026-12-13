@@ -8,7 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { resetOfflineWorkspace, useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   CLOUDFLARE_WORKER_URL_STORAGE_KEY,
   fetchConfigFromCloudflare,
@@ -168,8 +168,6 @@ interface UseCloudflareInitProps {
 }
 
 export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitProps) {
-  const setSegments = useIoTStore((state) => state.setSegments);
-  const setCompositeDevices = useIoTStore((state) => state.setCompositeDevices);
   const setSyncStatus = useIoTStore((state) => state.setSyncStatus);
   const automations = useIoTStore((state) => state.automations);
   const [isFullyReady, setIsFullyReady] = useState(false);
@@ -231,13 +229,6 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
     }
   }, []);
 
-  const resetEmptyState = useCallback(() => {
-    // Only shared hardware configuration is reset here. Browser-local layout
-    // and appearance must survive a temporary Cloudflare/network failure.
-    setSegments([]);
-    setCompositeDevices([]);
-  }, [setCompositeDevices, setSegments]);
-
   const bumpRemoteEpoch = useCallback(() => {
     setRemoteSyncEpoch((prev) => prev + 1);
   }, []);
@@ -266,7 +257,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       configLocalCacheEnabled: FEATURE_FLAGS.configLocalCache,
       readLocalCache,
       applyConfig: handleApplyEspConfig,
-      onResetEmptyState: resetEmptyState,
+      onResetEmptyState: resetOfflineWorkspace,
       onBumpRemoteEpoch: bumpRemoteEpoch,
       onSyncStatus: setSyncStatus,
       onReady: markReady,
@@ -285,14 +276,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       },
       warn: debugLog.warn,
     });
-  }, [
-    bumpRemoteEpoch,
-    handleApplyEspConfig,
-    markReady,
-    readLocalCache,
-    resetEmptyState,
-    setSyncStatus,
-  ]);
+  }, [bumpRemoteEpoch, handleApplyEspConfig, markReady, readLocalCache, setSyncStatus]);
 
   const initCloudflareSync = useCallback(
     async (options?: CloudflareInitSyncOptions) => {
@@ -363,7 +347,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
           clearLocalCache,
           applyConfig: handleApplyEspConfig,
           onWorkerUrlChange: handleWorkerUrlChange,
-          onResetEmptyState: resetEmptyState,
+          onResetEmptyState: resetOfflineWorkspace,
           onSyncStatus: setSyncStatus,
           onBumpRemoteEpoch: bumpRemoteEpoch,
           onReady: markReady,
@@ -398,7 +382,6 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       handleWorkerUrlChange,
       markReady,
       readLocalCache,
-      resetEmptyState,
       setSyncStatus,
     ],
   );

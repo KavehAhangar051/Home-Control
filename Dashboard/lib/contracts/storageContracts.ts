@@ -7,6 +7,7 @@ import * as v from "valibot";
 export const STORAGE_KEYS = {
   VOICE_COMMANDS: "home-control-voice-commands-v1",
   PREFERENCES: "home-control-preferences-v1",
+  PREFERENCES_MIRROR: "home-control-preferences-sync-v1",
   AUTH_VAULT: "home-control-auth-vault-v1",
   REMOTE_AUTH_VAULT: "home-control-remote-auth-vault-v1",
   CACHED_ESP_CONFIG: "cached_esp_config",
