@@ -1,3 +1,7 @@
+## Dashboard 1.52.0 / Native 1.16.0 (79250) — Silero VAD v6.3
+
+- Recommend Silero VAD v6.3 and show the verified model version in voice settings. Keep existing v5.1.2 imports and optional assets working without replacing user files.
+
 ## Dashboard 1.51.0 / Native 1.15.0 (79249) — Sherpa background and manual recognition
 
 - Use the selected Sherpa model for always-on and push-to-talk speech, including installations without Vosk. Share the offline recognizer, keep optional Vosk wake gating, and retry failed inference with the active Vosk model when available.

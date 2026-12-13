@@ -613,6 +613,11 @@ export function SpeechModelManager() {
         <div className="min-w-0">
           <p className="text-sm font-semibold leading-5 text-text-primary">
             تشخیص گفتار عصبی (<bdi dir="ltr">Silero VAD</bdi>)
+            {silero?.version && (
+              <bdi dir="ltr" className="ms-2 text-xs text-text-secondary">
+                {silero.version}
+              </bdi>
+            )}
           </p>
           <p role="status" className="mt-1 text-xs leading-5 text-text-secondary">
             {busyMode === "silero" ? (
@@ -628,6 +633,14 @@ export function SpeechModelManager() {
                 نصب‌نشده · استفاده از <bdi dir="ltr">VAD</bdi> ریاضی
               </>
             )}
+            {busyMode !== "silero" &&
+              silero?.recommendedVersion &&
+              silero.version !== silero.recommendedVersion && (
+                <>
+                  {" "}
+                  · نسخهٔ پیشنهادی: <bdi dir="ltr">{silero.recommendedVersion}</bdi>
+                </>
+              )}
           </p>
         </div>
         {silero && (
