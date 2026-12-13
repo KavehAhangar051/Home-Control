@@ -17,7 +17,7 @@ const PERSIAN_EMOJI_PICKER_I18N: EmojiPickerI18nOverrides = {
   labels: {
     trigger: "انتخاب ایموجی",
     panel: "انتخابگر ایموجی",
-    search: "جستجوی ایموجی...",
+    search: "جستجوی ایموجی…",
     clearSearch: "پاک کردن جستجو",
     list: "فهرست ایموجی‌ها",
     categories: "دسته‌بندی ایموجی‌ها",
@@ -38,7 +38,7 @@ const PERSIAN_EMOJI_PICKER_I18N: EmojiPickerI18nOverrides = {
     skinTones: ["پیش‌فرض", "روشن", "گندمی روشن", "متوسط", "گندمی تیره", "تیره"],
     empty: "ایموجی یافت نشد",
     emptyHint: "عبارت جستجو را به انگلیسی تغییر دهید",
-    loading: "در حال بارگذاری ایموجی‌ها...",
+    loading: "در حال بارگذاری ایموجی‌ها…",
     error: "بارگذاری فهرست ایموجی‌ها ناموفق بود",
     retry: "تلاش مجدد",
     preview: "یک ایموجی انتخاب کنید",

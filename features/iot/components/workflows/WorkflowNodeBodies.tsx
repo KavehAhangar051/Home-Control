@@ -204,7 +204,7 @@ export function GroupNodeBody({
             value={node.label}
             onChange={(e) => onUpdateNode(node.id, { label: e.target.value })}
             aria-label="نام زیرمدار گروه سفارشی"
-            placeholder="نام زیرمدار گروه..."
+            placeholder="نام زیرمدار گروه…"
             className="h-7 min-w-0 flex-1 rounded-lg border border-border-color bg-bg-main px-2 text-[11px] font-bold text-text-primary outline-none focus:border-accent3"
           />
         ) : (

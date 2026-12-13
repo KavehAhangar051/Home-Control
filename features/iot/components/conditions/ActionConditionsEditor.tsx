@@ -530,7 +530,7 @@ export function ActionConditionsEditor({
                         <option value="">
                           {matchingSegments.length === 0
                             ? "قطعه متناسبی در داشبورد یافت نشد"
-                            : "انتخاب قطعه مرجع..."}
+                            : "انتخاب قطعه مرجع…"}
                         </option>
                         {matchingSegments.map((seg) => (
                           <option key={seg.id} value={seg.pin.trim()}>

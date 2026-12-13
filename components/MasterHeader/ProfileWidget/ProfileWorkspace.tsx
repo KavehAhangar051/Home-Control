@@ -299,7 +299,7 @@ export default function ProfileWorkspace() {
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Camera className="size-3.5" aria-hidden="true" />
-                  {isProcessingImage ? "در حال پردازش..." : "انتخاب تصویر"}
+                  {isProcessingImage ? "در حال پردازش…" : "انتخاب تصویر"}
                 </Button>
                 {form.avatarDataUrl && (
                   <Button
@@ -437,7 +437,7 @@ export default function ProfileWorkspace() {
             disabled={isProcessingImage || isSavingProfile}
             className="shrink-0"
           >
-            {isSavingProfile ? "در حال ذخیره..." : "ذخیره پروفایل"}
+            {isSavingProfile ? "در حال ذخیره…" : "ذخیره پروفایل"}
           </Button>
         </section>
       </form>
@@ -594,7 +594,7 @@ export default function ProfileWorkspace() {
               disabled={isChangingPassword}
               className="min-h-11"
             >
-              {isChangingPassword ? "در حال تغییر رمز..." : "ثبت رمز عبور جدید"}
+              {isChangingPassword ? "در حال تغییر رمز…" : "ثبت رمز عبور جدید"}
             </Button>
           </div>
         </form>

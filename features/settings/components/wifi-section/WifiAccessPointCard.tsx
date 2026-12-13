@@ -175,7 +175,7 @@ function WifiAccessPointEditor({
           className="min-h-11 w-full sm:w-auto"
         >
           <Save className="size-4" aria-hidden="true" />
-          {isSaving ? "در حال ذخیره..." : "ذخیره اکسس‌پوینت"}
+          {isSaving ? "در حال ذخیره…" : "ذخیره اکسس‌پوینت"}
         </Button>
       </div>
     </div>
