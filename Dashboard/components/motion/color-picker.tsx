@@ -36,7 +36,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
-  EASE_IN,
   EASE_OUT,
   EXIT_DURATION,
   getStaggerDelay,
@@ -604,7 +603,7 @@ const HUE_GRADIENT =
 // The loupe lifts with a visible overshoot so it reads as picked up, unlike
 // the critically damped glide the thumb itself rides on.
 const LOUPE_LIFT: Transition = { type: "spring", stiffness: 520, damping: 24, mass: 0.6 };
-const LOUPE_DROP: Transition = { duration: 0.1, ease: EASE_IN };
+const LOUPE_DROP: Transition = { duration: 0.1, ease: EASE_OUT };
 const LOUPE_INITIAL = { opacity: 0, scale: 0.3, y: 16 } as const;
 const LOUPE_ANIMATE = { opacity: 1, scale: 1, y: 0, transition: LOUPE_LIFT } as const;
 const LOUPE_EXIT = { opacity: 0, scale: 0.3, y: 16, transition: LOUPE_DROP } as const;
@@ -710,8 +709,8 @@ export interface ColorPickerAreaProps extends Omit<ComponentPropsWithRef<"div">,
 
 // One surface: the trigger chip grows into the area and shrinks back into it.
 const MORPH: Transition = { type: "spring", duration: 0.42, bounce: 0.16 };
-const AREA_DISSOLVE_TRANSITION: Transition = { duration: 0.34, ease: EASE_OUT, delay: 0.05 };
-const AREA_THUMB_TRANSITION: Transition = { duration: 0.18, delay: 0.18 };
+const AREA_DISSOLVE_TRANSITION: Transition = { duration: 0.25, ease: EASE_OUT };
+const AREA_THUMB_TRANSITION: Transition = { duration: 0.15, ease: EASE_OUT, delay: 0.1 };
 const AREA_RADIUS = 12;
 const CHIP_RADIUS = 6;
 const REDUCED_ZERO_TRANSITION: Transition = { duration: 0 };
@@ -977,7 +976,7 @@ function useRejectShake() {
     scope,
     shake: () => {
       if (reduce || !scope.current) return;
-      animate(scope.current, { x: [0, -5, 5, -3, 3, 0] }, { duration: 0.3 });
+      animate(scope.current, { x: [0, -5, 5, -3, 3, 0] }, { duration: 0.25 });
     },
   };
 }
@@ -1133,7 +1132,7 @@ export function ColorPickerEyeDropper({
         }
       }}
       className={cn(
-        "inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground outline-none transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground outline-none pointer-fine:hover:border-foreground/30 pointer-fine:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
         className,
       )}
     >
@@ -1218,7 +1217,7 @@ export function ColorPickerPreset({
         commit();
       }}
       className={cn(
-        "relative size-7 sm:size-6 shrink-0 cursor-pointer rounded-full outline-none transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-foreground disabled:cursor-not-allowed",
+        "relative size-7 sm:size-6 shrink-0 cursor-pointer rounded-full outline-none transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none motion-safe:pointer-fine:hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-foreground disabled:cursor-not-allowed",
         className,
       )}
     >
@@ -1322,7 +1321,7 @@ export function ColorPickerTrigger({
         if (!event.defaultPrevented) setOpen(!open);
       }}
       className={cn(
-        "inline-flex h-10 w-fit cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background pr-3.5 pl-2.5 text-sm text-foreground outline-none transition-[border-color,transform] hover:border-foreground/25 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
+        "inline-flex h-10 w-fit cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background pr-3.5 pl-2.5 text-sm text-foreground outline-none transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none pointer-fine:hover:border-foreground/25 motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
         className,
       )}
     >

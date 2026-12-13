@@ -64,7 +64,7 @@ export function HoldConfirmButton({
   const labels = (
     <span
       aria-hidden="true"
-      className="inline-grid max-w-full min-w-0 justify-items-center text-center opacity-[calc(1-var(--hold-confirmed))] transition-opacity duration-(--hold-state) ease-(--hold-ease) *:col-start-1 *:row-start-1 *:min-w-0 *:max-w-full *:break-words"
+      className="inline-grid max-w-full min-w-0 justify-items-center text-center opacity-[calc(1-var(--hold-confirmed))] transition-opacity duration-(--hold-state) ease-[var(--ease-out)] *:col-start-1 *:row-start-1 *:min-w-0 *:max-w-full *:break-words"
     >
       <span className="group-data-[state=confirmed]/hold:invisible group-data-[state=holding]/hold:invisible">
         {label}
@@ -94,10 +94,7 @@ export function HoldConfirmButton({
     <hold-to-confirm
       ref={root}
       dir="rtl"
-      className={cn(
-        "relative inline-flex max-w-full min-w-0 w-full sm:w-auto [--hold-ease:cubic-bezier(0.23,1,0.32,1)]",
-        className,
-      )}
+      className={cn("relative inline-flex max-w-full min-w-0 w-full sm:w-auto", className)}
     >
       <button
         type="button"
@@ -105,7 +102,7 @@ export function HoldConfirmButton({
         data-state="idle"
         disabled={disabled}
         className={cn(
-          "group/hold relative isolate inline-grid min-h-11 w-full sm:w-auto sm:min-w-52 max-w-full min-w-0 cursor-pointer touch-pan-y place-items-center overflow-hidden rounded-xl px-3.5 sm:px-5 py-2.5 text-center text-sm/[1.25] font-semibold whitespace-normal sm:whitespace-nowrap select-none [--hold-confirmed:0] [--hold-release:0ms] [--hold-state:0ms] [-webkit-touch-callout:none] before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:transition-[background-color,transform] before:duration-[150ms,140ms] before:ease-[ease,var(--hold-ease)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 data-[state=confirmed]:[--hold-confirmed:1] forced-colors:text-[ButtonText] forced-colors:outline-1 forced-colors:outline-offset-0 forced-colors:outline-[ButtonText] forced-colors:before:bg-[ButtonFace] forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-4 forced-colors:focus-visible:outline-[Highlight] not-forced-colors:data-pointer-focus:outline-none motion-safe:data-pressed:before:transform-[scale(0.98)] motion-safe:data-[input=pointer]:[--hold-release:180ms] motion-safe:data-[input=pointer]:[--hold-state:160ms] disabled:cursor-not-allowed disabled:opacity-50",
+          "group/hold relative isolate inline-grid min-h-11 w-full sm:w-auto sm:min-w-52 max-w-full min-w-0 cursor-pointer touch-pan-y place-items-center overflow-hidden rounded-xl px-3.5 sm:px-5 py-2.5 text-center text-sm/[1.25] font-semibold whitespace-normal sm:whitespace-nowrap select-none [--hold-confirmed:0] [--hold-release:0ms] [--hold-state:0ms] [-webkit-touch-callout:none] before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:transition-transform before:duration-140 before:ease-[var(--ease-out)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 data-[state=confirmed]:[--hold-confirmed:1] forced-colors:text-[ButtonText] forced-colors:outline-1 forced-colors:outline-offset-0 forced-colors:outline-[ButtonText] forced-colors:before:bg-[ButtonFace] forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-4 forced-colors:focus-visible:outline-[Highlight] not-forced-colors:data-pointer-focus:outline-none motion-safe:data-pressed:before:transform-[scale(0.98)] motion-safe:data-[input=pointer]:[--hold-release:180ms] motion-safe:data-[input=pointer]:[--hold-state:160ms] disabled:cursor-not-allowed disabled:opacity-50",
           idleToneClass,
           buttonClassName,
         )}
@@ -115,7 +112,7 @@ export function HoldConfirmButton({
           data-hold-progress
           aria-hidden="true"
           className={cn(
-            "pointer-events-none absolute inset-0 flex items-center justify-center rounded-[inherit] px-3.5 sm:px-5 transition-[clip-path] duration-(--hold-release) ease-(--hold-ease) [clip-path:inset(0_0_0_100%)] before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:transition-transform before:duration-140 before:ease-(--hold-ease) group-data-[state=confirmed]/hold:[clip-path:inset(0)] group-data-[state=holding]/hold:duration-(--hold-duration) group-data-[state=holding]/hold:ease-linear group-data-[state=holding]/hold:[clip-path:inset(0)] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none forced-colors:before:bg-[Highlight] forced-colors:before:forced-color-adjust-none motion-safe:group-data-pressed/hold:before:transform-[scale(0.98)]",
+            "pointer-events-none absolute inset-0 flex items-center justify-center rounded-[inherit] px-3.5 sm:px-5 transition-[clip-path] duration-(--hold-release) ease-[var(--ease-out)] [clip-path:inset(0_0_0_100%)] before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:transition-transform before:duration-140 before:ease-[var(--ease-out)] group-data-[state=confirmed]/hold:[clip-path:inset(0)] group-data-[state=holding]/hold:duration-(--hold-duration) group-data-[state=holding]/hold:ease-linear group-data-[state=holding]/hold:[clip-path:inset(0)] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none forced-colors:before:bg-[Highlight] forced-colors:before:forced-color-adjust-none motion-safe:group-data-pressed/hold:before:transform-[scale(0.98)]",
             fillToneClass,
           )}
         >
@@ -124,7 +121,7 @@ export function HoldConfirmButton({
         <span
           aria-hidden="true"
           className={cn(
-            "pointer-events-none absolute inset-0 flex transform-[translateY(calc((1-var(--hold-confirmed))*-3px))] items-center justify-center gap-2 rounded-[inherit] opacity-(--hold-confirmed) transition-[opacity,transform] duration-(--hold-state) ease-(--hold-ease) forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none",
+            "pointer-events-none absolute inset-0 flex transform-[translateY(calc((1-var(--hold-confirmed))*-3px))] items-center justify-center gap-2 rounded-[inherit] opacity-(--hold-confirmed) transition-[opacity,transform] duration-(--hold-state) ease-[var(--ease-out)] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none",
             confirmedToneClass,
           )}
         >

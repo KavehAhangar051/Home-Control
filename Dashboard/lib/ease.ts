@@ -162,15 +162,8 @@ export const TRANSITION_EXIT_STANDARD = {
   ease: EASE_OUT,
 } as const;
 
-export const TRANSITION_ENTER_MODAL = {
-  duration: DURATION.slow,
-  ease: EASE_OUT,
-} as const;
-
-export const TRANSITION_EXIT_MODAL = {
-  duration: EXIT_DURATION.slow,
-  ease: EASE_OUT,
-} as const;
+export const TRANSITION_ENTER_MODAL = TRANSITION_ENTER_STANDARD;
+export const TRANSITION_EXIT_MODAL = TRANSITION_EXIT_STANDARD;
 
 export const TRANSITION_BACKDROP_ENTER = {
   duration: 0.2,

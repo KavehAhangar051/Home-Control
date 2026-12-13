@@ -27,7 +27,7 @@ export type WormDotsProps = {
 
 /**
  * Scrubbable carousel worm dots implementing https://microinteractions.dev/worm-dots/
- * (80ms hover ring, 180ms snap, 280–360ms ease-out-quint tap, 60ms exponential scrub catch-up).
+ * (100ms hover ring, 180ms snap, distance-based ease-out tap, 60ms exponential scrub catch-up).
  */
 export function WormDots({
   slides,
@@ -125,12 +125,12 @@ export function WormDots({
           data-strip
         >
           <span
-            className="pointer-events-none absolute top-[calc(50%-var(--wd-ring)/2)] left-(--wd-reach) size-(--wd-ring) rounded-full bg-accent3/15 opacity-0 transition-[transform,width,opacity] duration-80 ease-[cubic-bezier(0.23,1,0.32,1)] data-visible:opacity-100 forced-colors:bg-transparent forced-colors:shadow-[inset_0_0_0_1px_CanvasText] motion-reduce:transition-opacity"
+            className="pointer-events-none absolute top-[calc(50%-var(--wd-ring)/2)] left-(--wd-reach) size-(--wd-ring) rounded-full bg-accent3/15 opacity-0 origin-left transition-[transform,opacity] duration-100 ease-[var(--ease-out)] data-visible:opacity-100 forced-colors:bg-transparent forced-colors:shadow-[inset_0_0_0_1px_CanvasText] motion-reduce:transition-opacity"
             aria-hidden="true"
             data-ring
           />
           <span
-            className="pointer-events-none absolute top-[calc(50%-var(--wd-dot)/2)] left-(--wd-reach) z-1 h-(--wd-dot) w-(--wd-pill) transform-[translateX(calc(var(--wd-gap)/2-var(--wd-pill)/2))] rounded-full bg-accent3 group-has-focus-visible/strip:outline-2 group-has-focus-visible/strip:outline-offset-2 group-has-focus-visible/strip:outline-accent3 forced-colors:bg-[CanvasText] forced-colors:group-has-focus-visible/strip:outline-[Highlight]"
+            className="pointer-events-none absolute top-[calc(50%-var(--wd-dot)/2)] left-(--wd-reach) z-1 h-(--wd-dot) w-(--wd-pill) origin-left transform-[translateX(calc(var(--wd-gap)/2-var(--wd-pill)/2))] rounded-full bg-accent3 group-has-focus-visible/strip:outline-2 group-has-focus-visible/strip:outline-offset-2 group-has-focus-visible/strip:outline-accent3 forced-colors:bg-[CanvasText] forced-colors:group-has-focus-visible/strip:outline-[Highlight]"
             aria-hidden="true"
             data-worm
           />
@@ -138,7 +138,7 @@ export function WormDots({
             <button
               // biome-ignore lint/suspicious/noArrayIndexKey: dots are positional indicators matching slide count
               key={index}
-              className="relative h-(--wd-hit) w-(--wd-gap) cursor-[inherit] before:absolute before:top-[calc(50%-var(--wd-dot)/2)] before:left-[calc(50%-var(--wd-dot)/2)] before:size-(--wd-dot) before:rounded-full before:bg-text-muted/55 before:transition-[background-color] before:duration-150 before:ease-[ease-out] before:content-[''] focus-visible:outline-none data-pressed:before:bg-text-primary forced-colors:before:bg-[GrayText] forced-colors:data-pressed:before:bg-[CanvasText]"
+              className="relative h-(--wd-hit) w-(--wd-gap) cursor-[inherit] before:absolute before:top-[calc(50%-var(--wd-dot)/2)] before:left-[calc(50%-var(--wd-dot)/2)] before:size-(--wd-dot) before:rounded-full before:bg-text-muted/55 before:content-[''] focus-visible:outline-none data-pressed:before:bg-text-primary forced-colors:before:bg-[GrayText] forced-colors:data-pressed:before:bg-[CanvasText]"
               type="button"
               aria-label={`اسلاید ${index + 1} از ${total}`}
               aria-current={index === 0 ? "true" : undefined}

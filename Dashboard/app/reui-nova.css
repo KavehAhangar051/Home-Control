@@ -64,7 +64,6 @@
     @apply inline-flex items-center gap-1.5;
     transform: scale3d(1, 1, 1) translate3d(0, 0, 0);
     backface-visibility: hidden;
-    will-change: transform, opacity;
     transition:
       opacity 110ms var(--ease-out),
       transform 110ms var(--ease-out);
@@ -77,27 +76,32 @@
 
   .cn-tooltip-content[data-ending-style] {
     transition-duration: 80ms;
-    transition-timing-function: var(--ease-in);
   }
 
-  .cn-tooltip-content[data-starting-style][data-side="left"],
-  .cn-tooltip-content[data-ending-style][data-side="left"] {
-    transform: scale3d(0.96, 0.96, 1) translate3d(0.35rem, 0, 0);
+  .cn-tooltip-content[data-instant] {
+    transition-duration: 0ms;
   }
 
-  .cn-tooltip-content[data-starting-style][data-side="right"],
-  .cn-tooltip-content[data-ending-style][data-side="right"] {
-    transform: scale3d(0.96, 0.96, 1) translate3d(-0.35rem, 0, 0);
-  }
+  @media (prefers-reduced-motion: no-preference) {
+    .cn-tooltip-content[data-starting-style][data-side="left"],
+    .cn-tooltip-content[data-ending-style][data-side="left"] {
+      transform: scale3d(0.96, 0.96, 1) translate3d(0.35rem, 0, 0);
+    }
 
-  .cn-tooltip-content[data-starting-style][data-side="top"],
-  .cn-tooltip-content[data-ending-style][data-side="top"] {
-    transform: scale3d(0.96, 0.96, 1) translate3d(0, 0.35rem, 0);
-  }
+    .cn-tooltip-content[data-starting-style][data-side="right"],
+    .cn-tooltip-content[data-ending-style][data-side="right"] {
+      transform: scale3d(0.96, 0.96, 1) translate3d(-0.35rem, 0, 0);
+    }
 
-  .cn-tooltip-content[data-starting-style][data-side="bottom"],
-  .cn-tooltip-content[data-ending-style][data-side="bottom"] {
-    transform: scale3d(0.96, 0.96, 1) translate3d(0, -0.35rem, 0);
+    .cn-tooltip-content[data-starting-style][data-side="top"],
+    .cn-tooltip-content[data-ending-style][data-side="top"] {
+      transform: scale3d(0.96, 0.96, 1) translate3d(0, 0.35rem, 0);
+    }
+
+    .cn-tooltip-content[data-starting-style][data-side="bottom"],
+    .cn-tooltip-content[data-ending-style][data-side="bottom"] {
+      transform: scale3d(0.96, 0.96, 1) translate3d(0, -0.35rem, 0);
+    }
   }
 
   .cn-tooltip-arrow {
