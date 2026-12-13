@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { matchWakeWord } from "../components/MasterHeader/VoiceCommandButton/utils.ts";
 import { resetOfflineWorkspace, useIoTStore } from "../features/iot/hooks/useIoTStore.ts";
 import { executeCloudflareInitSync } from "../features/iot/hooks/achaemenidState/core/cloudflareSyncCoordinator.ts";
 import { STORAGE_KEYS } from "../lib/contracts/storageContracts.ts";
@@ -298,4 +299,60 @@ test("a failed migration retains the source until a durable copy exists and isol
   assert.deepEqual(useIoTStore.getState().voiceCommands, []);
   setActiveAuthUserSnapshot({ id: "limited-storage" });
   assert.deepEqual(readVoiceJournal().commands, [command]);
+});
+
+test("continuous default and custom wake prefixes preserve the command boundary", () => {
+  for (const [text, wake, remainder] of [
+    ["هی خانهآباژور روشن", "هی خانه", "آباژور روشن"],
+    ["هیخانهچراغ", "هی خانه", "چراغ"],
+    ["هی خونهچراغ روشن", "هی خانه", "چراغ روشن"],
+    ["دستیارچراغ روشن", "دستیار", "چراغ روشن"],
+    ["سارالامپ روشن", "سارا", "لامپ روشن"],
+    ["ثارالامپ روشن", "سارا", "لامپ روشن"],
+    ["سلامسارالامپ", "سلام سارا", "لامپ"],
+    ["هی خانه و چراغ روشن", "هی خانه", "چراغ روشن"],
+    ["سارای چراغ روشن", "سارا", "چراغ روشن"],
+    ["هی خانه یک چراغ", "هی خانه", "یک چراغ"],
+    ["هی خونه", "هی خانه", ""],
+  ])
+    assert.deepEqual(matchWakeWord(text, wake), { matched: true, remainder }, text);
+  for (const [text, wake] of [
+    ["هیچیز روشن", "هی"],
+    ["ساراب روشن", "سارا"],
+    ["ناسارالامپ روشن", "سارا"],
+    ["چراغ روشن", "هی خانه"],
+  ]) {
+    assert.deepEqual(matchWakeWord(text, wake), { matched: false, remainder: "" }, text);
+  }
+});
+
+test("fuzzy and glued single breaths resolve to the same exact authorized closed route", () => {
+  const routes = buildNativeVoiceRoutes([segment], [], [], []);
+  for (const text of ["ای خانه چراغ روشن", "هی خونه چراغ روشن", "هی خانهچراغ روشن"]) {
+    const result = matchWakeWord(text, "هی خانه");
+    assert.equal(result.matched, true, text);
+    assert.deepEqual(
+      routes.find((r) => r.phrase === result.remainder)?.actions,
+      [{ pin: "5", state: true, timer: 10 }],
+      text,
+    );
+  }
+});
+
+test("continuous grammar uses spare capacity only and keeps [unk] last", () => {
+  const input = {
+    wakeWord: "سارا",
+    segments: [segment, { type: "input", title: "سنسور" }],
+    groupNames: ["اتاق"],
+    voiceCommands: [command],
+  };
+  const hints = buildVoskGrammarHints(input);
+  for (const phrase of ["سارا چراغ", "سارا اتاق", "سارا شب بخیر"])
+    assert.ok(hints.includes(phrase), phrase);
+  assert.ok(!hints.includes("سارا سنسور"));
+  const defaults = buildVoskGrammarHints({ ...input, wakeWord: "هی خانه", voiceCommands: [] });
+  assert.ok(defaults.includes("هی خانه چراغ"));
+  const capped = buildVoskGrammarHints({ ...input, maxEntries: 32 });
+  assert.equal(capped.length, 32);
+  assert.equal(capped.at(-1), "[unk]");
 });
