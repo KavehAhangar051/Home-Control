@@ -13,6 +13,11 @@ import {
   usePreferencesStore,
 } from "@/features/iot";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
+import { ANDROID_BACK_PRIORITY } from "@/lib/capacitor/androidBackNavigation";
+import {
+  useAndroidBackButtonBridge,
+  useAndroidBackHandler,
+} from "@/lib/capacitor/useAndroidBackButton";
 import { useCrossTabSync } from "@/lib/hooks/use-cross-tab-sync";
 import { useGpuDisplayObserver } from "@/lib/hooks/use-gpu-display";
 import DashboardDrawers from "./DashboardDrawers";
@@ -87,6 +92,18 @@ export default function DashboardContainer() {
   usePageVisibility();
   useCrossTabSync();
   useUserPreferencesSync();
+  useAndroidBackButtonBridge();
+
+  const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
+  const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
+
+  useAndroidBackHandler(ANDROID_BACK_PRIORITY.SUB_VIEW, activeWorkspaceView !== "home", () => {
+    if (useIoTStore.getState().activeWorkspaceView === "home") return false;
+
+    setActiveWorkspaceView("home");
+
+    return true;
+  });
 
   const session = useAuthStore((s) => s.session);
   const isRestoringSession = useAuthStore((s) => s.isCheckingStatus && !s.status);

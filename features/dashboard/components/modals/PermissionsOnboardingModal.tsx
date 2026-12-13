@@ -17,6 +17,8 @@ import { Bell, Lock, Mic, X } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIoTStore } from "@/features/iot";
 import { soundManager } from "@/lib/audio";
+import { ANDROID_BACK_PRIORITY } from "@/lib/capacitor/androidBackNavigation";
+import { useAndroidBackHandler } from "@/lib/capacitor/useAndroidBackButton";
 import {
   EASE_IN_OUT,
   EASE_OUT,
@@ -171,6 +173,14 @@ export default function PermissionsOnboardingModal() {
     setIsOpen(false);
   }, [isSubmitting, selection.audio, selection.wakeLock]);
 
+  useAndroidBackHandler(ANDROID_BACK_PRIORITY.MODAL, isOpen, () => {
+    if (isSubmitting) return true;
+
+    void handleCloseAsEssential();
+
+    return true;
+  });
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -320,7 +330,7 @@ export default function PermissionsOnboardingModal() {
                             onClick={() => void handleCloseAsEssential()}
                             disabled={isSubmitting}
                             aria-label="بستن پنجره دسترسی‌ها"
-                            className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border-color bg-card-bg text-text-secondary transition-colors hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border-color bg-card-bg text-text-secondary transition-colors hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                           >
                             <X aria-hidden="true" className="size-4" strokeWidth={2} />
                           </button>
