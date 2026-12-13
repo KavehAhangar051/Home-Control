@@ -408,6 +408,33 @@ function getCompiledWakeWord(
   return cachedWakeWord;
 }
 
+function stripWakeConnector(remainder: string): string {
+  return remainder.startsWith("ی ") || remainder.startsWith("و ") ? remainder.slice(2) : remainder;
+}
+
+/** Only split inside a token at the start of speech, never by edit-distance guessing. */
+function gluedWakeEnd(clean: string, wake: CompiledWakeWord): number {
+  const compact = wake.cleanWake.replaceAll(" ", "");
+
+  if (compact.length < 3) return -1;
+
+  let end = 0;
+  let letters = 0;
+
+  while (end < clean.length && letters < compact.length) {
+    if (clean[end++] !== " ") letters++;
+  }
+
+  if (end >= clean.length || clean[end] === " ") return -1;
+
+  const prefix = clean.slice(0, end).replaceAll(" ", "");
+
+  if (prefix !== compact && wake.normalizerRef(foldColloquialHomeWord(prefix)) !== wake.wakeCompact)
+    return -1;
+
+  return end;
+}
+
 /**
  * Fuzzy wake-word detector for Always-On listening.
  * Tolerates minor Persian ASR slips (e.g. "هی خونه" / "ای خانه" for wake word "هی خانه").
@@ -441,15 +468,30 @@ export function extractAfterWakeWord(
   ) {
     return {
       matched: true,
-      remainder: cleanTranscript.slice(compiled.cleanWake.length + 1).trim(),
+      remainder: stripWakeConnector(cleanTranscript.slice(compiled.cleanWake.length + 1)),
     };
   }
 
-  const transcriptTokens = cleanTranscript.split(" ").filter(Boolean);
+  const boundary = gluedWakeEnd(cleanTranscript, compiled);
 
-  if (compiled.tokenCount === 0 || transcriptTokens.length < compiled.tokenCount) {
-    return { matched: false, remainder: "" };
+  if (boundary >= 0) {
+    const tail = cleanTranscript.slice(boundary);
+    const remainder = stripWakeConnector(tail);
+
+    if (tail === remainder && (tail.length < 2 || tail[1] === " ")) {
+      return { matched: false, remainder: "" };
+    }
+
+    // Preserve Vosk's آ spelling without using raw offsets for normalized text.
+    const original = transcript.trim().slice(-remainder.length);
+
+    return {
+      matched: true,
+      remainder: original.replaceAll("آ", "ا") === remainder ? original : remainder,
+    };
   }
+
+  const transcriptTokens = cleanTranscript.split(" ");
 
   const foldedTokens: string[] = [];
 
@@ -494,7 +536,7 @@ export function extractAfterWakeWord(
       if (slice === compiled.wakeNormalized) {
         return {
           matched: true,
-          remainder: transcriptTokens.slice(end).join(" ").trim(),
+          remainder: stripWakeConnector(transcriptTokens.slice(end).join(" ")),
         };
       }
 
@@ -516,7 +558,7 @@ export function extractAfterWakeWord(
       if (score >= threshold) {
         return {
           matched: true,
-          remainder: transcriptTokens.slice(end).join(" ").trim(),
+          remainder: stripWakeConnector(transcriptTokens.slice(end).join(" ")),
         };
       }
     }

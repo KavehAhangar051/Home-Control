@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -86,22 +87,36 @@ describe("Android native source generators", () => {
       assert.ok(frame.includes("noiseFloorSq * 0.96 + rawPower * 0.04"));
       assert.equal(service.match(/\? 105\.0 :/g)?.length, 2);
       assert.equal(service.match(/\? 1\.75 :/g)?.length, 2);
-      assert.match(
-        service,
-        /nowMs < wakeArmedUntilMs\) \{\s+wakeArmedUntilMs = 0L;[\s\S]*?nativeCandidates.add\(cand\);[\s\S]*?dispatchCandidates\(armed, wakeLabel, true, nativeCandidates\)/,
+      assert.ok(
+        dsp.includes("val boundary = gluedWakeEnd(cleanTranscript, cleanWake, wakeCompact)"),
       );
       assert.ok(
-        service.includes("dispatchCandidates(wakeWithCommand, wakeLabel, false, wakeWithCommand)"),
+        dsp.includes("val remainder = extractAfterWakeWord(transcript, wakeLabel) ?: return 0"),
+      );
+      assert.match(service, /boolean armed = nowMs < wakeArmedUntilMs;\s+wakeArmedUntilMs = 0L;/);
+      assert.match(
+        service,
+        /if \(remainder == null\) \{\s+if \(!armed\) continue;[\s\S]*?nativeCandidates.add\(cand\)/,
+      );
+      assert.match(
+        service,
+        /String remainder = VoiceAudioDsp.extractAfterWakeWord\(cand, wakeLabel\);[\s\S]*?nativeCandidates.add\(remainder\);[\s\S]*?dispatchCandidates\(webCandidates, wakeLabel, true, nativeCandidates\)/,
       );
       assert.ok(
         service.includes(
           "ClosedVoiceDispatch.dispatch(getApplicationContext(), nativeCandidates, wakeLabel, wakeAlreadyVerified)",
         ),
       );
+      assert.ok(
+        closed.includes(
+          "wakeAlreadyVerified ? text : VoiceAudioDsp.extractAfterWakeWord(text, wakeLabel)",
+        ),
+      );
       assert.match(
         closed,
-        /phrase.startsWith\(wake \+ " "\)[^;]+;\s+} else if \(!wakeAlreadyVerified\) \{\s+continue;/,
+        /String phrase = VoiceAudioDsp.normalizePersianFast\(command\);\s+String payload = plan.commands.get\(phrase\);/,
       );
+      assert.doesNotMatch(closed, /phrase.startsWith\(wake/);
       assert.ok(
         service.includes(
           "settings.getBoolean(PREF_CONTINUE, false) && !settings.getBoolean(PREF_USER_STOP, false)",
@@ -127,3 +142,60 @@ describe("Android native source generators", () => {
     }
   });
 });
+
+// Exercise the actual generated Kotlin on hosts with a JVM toolchain, without an Android SDK.
+if (process.env.KOTLINC && process.env.JAVA_HOME) {
+  it("runs glued, custom, fuzzy and wake-only cases against generated VoiceAudioDsp", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "voice-wake-jvm-"));
+    try {
+      await prepareKotlinVoiceEngine(dir, "voice.test");
+      const files = {
+        "Context.kt": `package android.content
+class Context {
+    companion object { const val MODE_PRIVATE = 0 }
+    fun getSharedPreferences(key: String, mode: Int) = this
+    fun getString(key: String, fallback: String) = fallback
+}`,
+        "Effects.kt": `package android.media.audiofx
+object NoiseSuppressor { fun isAvailable() = false }
+object AcousticEchoCanceler { fun isAvailable() = false }`,
+        "Json.kt": `package org.json
+class JSONArray { fun length() = 0; fun optString(i: Int, fallback: String) = fallback }`,
+        "WakeTest.kt": `package voice.test
+object AlwaysOnVoiceService { const val SPEECH_MODEL_PREFS = "test" }
+fun main() {
+    val dsp = VoiceAudioDsp
+    fun expect(text: String, wake: String, command: String?) {
+        check(dsp.extractAfterWakeWord(text, wake) == command) { text }
+        check(dsp.evaluateWakeWordMatch(text, wake) == when(command) { null -> 0; "" -> 1; else -> 2 })
+    }
+    expect("هی خانهآباژور روشن", "هی خانه", "آباژور روشن")
+    expect("هیخانهچراغ", "هی خانه", "چراغ")
+    expect("سارالامپ روشن", "سارا", "لامپ روشن")
+    expect("ثارالامپ روشن", "سارا", "لامپ روشن")
+    expect("دستیارچراغ روشن", "دستیار", "چراغ روشن")
+    expect("ای خانه چراغ روشن", "هی خانه", "چراغ روشن")
+    expect("هی خونه چراغ روشن", "هی خانه", "چراغ روشن")
+    expect("هی خانه و چراغ روشن", "هی خانه", "چراغ روشن")
+    expect("سارای چراغ روشن", "سارا", "چراغ روشن")
+    expect("هی خانه", "هی خانه", "")
+    expect("هیچیز روشن", "هی", null)
+    expect("ساراب روشن", "سارا", null)
+    expect("چراغ روشن", "هی خانه", null)
+}`,
+      };
+      for (const [file, source] of Object.entries(files))
+        await writeFile(path.join(dir, file), source);
+      execFileSync(
+        process.env.KOTLINC,
+        ["VoiceAudioDsp.kt", ...Object.keys(files), "-include-runtime", "-d", "wake.jar"],
+        { cwd: dir },
+      );
+      execFileSync(path.join(process.env.JAVA_HOME, "bin", "java"), ["-jar", "wake.jar"], {
+        cwd: dir,
+      });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+}

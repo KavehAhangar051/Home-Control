@@ -1177,9 +1177,7 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
   const phrases = new Set<string>();
   const controllableSegmentTitles: string[] = [];
 
-  if (wakeWord) {
-    addColloquialGrammarVariants(phrases, wakeWord);
-  }
+  const wakeLexicon = wakeWord ? addColloquialGrammarVariants(phrases, wakeWord) : "";
 
   if (!commandsCount) {
     for (const phrase of [
@@ -1242,6 +1240,21 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
   // Add compact "<segment> روشن" / "<segment> خاموش" command bigrams while headroom remains
   // to boost Vosk's acoustic-language accuracy on real home control commands.
   const limitWithoutUnk = maxEntries - 1;
+
+  // Spend only spare capacity on wake transitions. Keep the vocabulary and [unk] ahead of them.
+  if (wakeLexicon) {
+    for (const command of voiceCommands ?? []) {
+      if (phrases.size >= limitWithoutUnk) break;
+      const phrase = cleanVoskLexiconPhrase(command.phrase);
+
+      if (phrase) phrases.add(`${wakeLexicon} ${phrase}`);
+    }
+
+    for (const title of controllableSegmentTitles) {
+      if (phrases.size >= limitWithoutUnk) break;
+      phrases.add(`${wakeLexicon} ${title}`);
+    }
+  }
 
   for (let i = 0; i < controllableSegmentTitles.length && phrases.size < limitWithoutUnk; i++) {
     const title = controllableSegmentTitles[i];
