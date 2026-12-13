@@ -1,5 +1,6 @@
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { memo, useEffect, useId, useState } from "react";
+import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -110,12 +111,15 @@ export default function FormDetailsInput({
                     aria-pressed={customTitle === suggestion}
                     aria-label={`استفاده از نام پیشنهادی ${suggestion}`}
                     onClick={() => setCustomTitle(suggestion)}
-                    className={`min-h-11 cursor-pointer rounded-lg border px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none ${
+                    className={`relative min-h-11 cursor-pointer rounded-lg border px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none ${
                       customTitle === suggestion
                         ? "border-accent3 bg-accent3/10 text-accent3"
-                        : "border-border-color bg-bg-main text-text-secondary hover:border-accent3/50 hover:text-text-primary"
+                        : "border-input bg-bg-main text-text-secondary hover:border-accent3 hover:text-text-primary"
                     }`}
                   >
+                    {customTitle === suggestion && (
+                      <Check aria-hidden="true" className="absolute start-0.5 top-0.5 size-3" />
+                    )}
                     {suggestion}
                   </button>
                 ))}
@@ -194,11 +198,11 @@ export default function FormDetailsInput({
           </div>
 
           {!lockedGroupName && existingGroups.length > 0 && (
-            <fieldset className="inline-grid grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-main p-1">
+            <fieldset className="inline-grid grid-cols-2 gap-1 rounded-xl border border-input bg-bg-main p-1">
               <legend className="sr-only">نحوه انتخاب گروه</legend>
               <label
                 className={cn(
-                  "flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-3 text-xs font-semibold whitespace-nowrap focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 sm:text-[13px]",
+                  "relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-3 text-xs font-semibold whitespace-nowrap focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring sm:text-[13px]",
                   animationsEnabled ? "transition-colors" : "transition-none",
                   "motion-reduce:transition-none",
                   !isNewGroup
@@ -214,11 +218,14 @@ export default function FormDetailsInput({
                   onChange={() => handleGroupModeChange(false)}
                   className="sr-only"
                 />
+                {!isNewGroup && (
+                  <Check aria-hidden="true" className="absolute start-0.5 top-0.5 size-3" />
+                )}
                 گروه موجود
               </label>
               <label
                 className={cn(
-                  "flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-3 text-xs font-semibold whitespace-nowrap focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 sm:text-[13px]",
+                  "relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-3 text-xs font-semibold whitespace-nowrap focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring sm:text-[13px]",
                   animationsEnabled ? "transition-colors" : "transition-none",
                   "motion-reduce:transition-none",
                   isNewGroup
@@ -234,6 +241,9 @@ export default function FormDetailsInput({
                   onChange={() => handleGroupModeChange(true)}
                   className="sr-only"
                 />
+                {isNewGroup && (
+                  <Check aria-hidden="true" className="absolute start-0.5 top-0.5 size-3" />
+                )}
                 گروه جدید
               </label>
             </fieldset>

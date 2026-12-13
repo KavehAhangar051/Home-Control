@@ -70,17 +70,18 @@
   --muted-foreground: #96969d;
   --accent: #232325;
   --accent-foreground: #ededed;
-  --destructive: oklch(62.8% 0.225 25.3);
-  --destructive-foreground: #ededed;
+  /* Status pairs are shared by runtime presets and the Dissolve aliases below. */
+  --destructive: oklch(74% 0.15 25.3);
+  --destructive-foreground: #0f0f10;
   --border: #27272a;
-  --input: #27272a;
+  --input: #898990;
   --ring: #96969d;
   --ring-offset: #141415;
   --success: oklch(72.3% 0.16 160);
   --success-foreground: #0f0f10;
-  --warning: oklch(79.5% 0.184 86.05);
-  --warning-foreground: oklch(24% 0.05 86);
-  --info: oklch(68.5% 0.169 237.32);
+  --warning: oklch(79.5% 0.16 86.05);
+  --warning-foreground: #0f0f10;
+  --info: oklch(72% 0.14 237.32);
   --info-foreground: #0f0f10;
   --invert: oklch(35% 0.01 264);
   --invert-foreground: oklch(98.5% 0 0);
@@ -197,18 +198,18 @@
   --muted-foreground: #636369;
   --accent: #f4f4f5;
   --accent-foreground: #171717;
-  --destructive: oklch(57.7% 0.245 27.3);
+  --destructive: oklch(51% 0.2 27.3);
   --destructive-foreground: #ffffff;
   --border: #e4e4e7;
-  --input: #e4e4e7;
+  --input: #797980;
   --ring: #636369;
   --ring-offset: #fafafa;
-  --success: oklch(62.7% 0.194 149.2);
+  --success: oklch(48% 0.1 161);
   --success-foreground: #ffffff;
-  --warning: oklch(79.5% 0.184 86.05);
-  --warning-foreground: oklch(24% 0.05 86);
-  --info: oklch(68.5% 0.169 237.32);
-  --info-foreground: oklch(29% 0.06 243);
+  --warning: oklch(47% 0.095 86.05);
+  --warning-foreground: #ffffff;
+  --info: oklch(48% 0.099 237.32);
+  --info-foreground: #ffffff;
   --invert: oklch(20.5% 0.01 264);
   --invert-foreground: oklch(98.5% 0 0);
   --sidebar: #f3f3f5;
@@ -987,6 +988,34 @@ html[data-dashboard-motion="reduced"] *::after {
   /* biome-ignore lint/complexity/noImportantStyles: Explicit dashboard motion-off preference must stop CSS transitions globally while keeping hold-confirm progress fill accurate. */
   transition: none !important;
   scroll-behavior: auto !important;
+}
+
+/* Add Segment: distinguish input edges from decorative separators without
+   changing the shared Input, Select, slider or icon picker in other views. */
+[data-wizard-root] :is([data-slot="input"], button[aria-haspopup]) {
+  border-color: var(--input);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-wizard-root] :is([data-slot="input"], button[aria-haspopup]):hover {
+    border-color: var(--accent3);
+  }
+}
+
+[data-wizard-root]
+  :is([data-slot="input"], button[aria-haspopup]):is([aria-invalid="true"], :user-invalid) {
+  border-color: var(--destructive);
+}
+
+[data-wizard-root]
+  :is([data-slot="input"], button[aria-haspopup], [role="slider"], [role="option"]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* The open Select clips its contents, so keyboard focus must stay inside. */
+[data-wizard-root] :is([role="option"], button[aria-haspopup][aria-expanded="true"]):focus-visible {
+  outline-offset: -2px;
 }
 
 /* Increased contrast support matching design-system MASTER.md */

@@ -434,7 +434,7 @@ export function DashboardIconPicker({
                             closePicker();
                           }}
                           className={cn(
-                            "min-h-11 cursor-pointer rounded-lg border border-border-color bg-bg-main px-3 text-xs font-medium text-text-secondary hover:border-destructive/50 hover:text-destructive active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                            "min-h-11 cursor-pointer rounded-lg border border-input bg-bg-main px-3 text-xs font-medium text-text-secondary hover:border-destructive hover:text-destructive active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                             animationsEnabled
                               ? "transition-[border-color,color,transform]"
                               : "transition-none",
@@ -450,7 +450,7 @@ export function DashboardIconPicker({
                         aria-label="بستن پنجره انتخاب آیکون"
                         data-dialog-initial-focus
                         className={cn(
-                          "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary hover:text-text-primary active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                          "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-input bg-bg-main text-text-secondary hover:text-text-primary active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                           animationsEnabled ? "transition-[color,transform]" : "transition-none",
                           "motion-reduce:transition-none",
                         )}
@@ -461,11 +461,11 @@ export function DashboardIconPicker({
                   </div>
 
                   <div className="space-y-2.5 border-b border-border-color bg-bg-main/50 px-3.5 py-2.5">
-                    <fieldset className="grid grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-main p-1">
+                    <fieldset className="grid grid-cols-2 gap-1 rounded-xl border border-input bg-bg-main p-1">
                       <legend className="sr-only">نوع آیکون</legend>
                       <label
                         className={cn(
-                          "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3",
+                          "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold focus-within:outline-2 focus-within:outline-offset-[-2px] focus-within:outline-ring",
                           animationsEnabled ? "transition-colors" : "transition-none",
                           "motion-reduce:transition-none",
                           iconMode === "hugeicons"
@@ -486,7 +486,7 @@ export function DashboardIconPicker({
                       </label>
                       <label
                         className={cn(
-                          "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3",
+                          "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold focus-within:outline-2 focus-within:outline-offset-[-2px] focus-within:outline-ring",
                           animationsEnabled ? "transition-colors" : "transition-none",
                           "motion-reduce:transition-none",
                           iconMode === "emoji"
@@ -545,9 +545,9 @@ export function DashboardIconPicker({
                               closePicker();
                             }}
                             className={cn(
-                              "min-h-11 shrink-0 cursor-pointer rounded-lg bg-accent3 px-3 text-xs font-semibold text-accent3-foreground hover:opacity-90 active:scale-[0.97]",
+                              "min-h-11 shrink-0 cursor-pointer rounded-lg bg-accent3 px-3 text-xs font-semibold text-accent3-foreground pointer-fine:hover:bg-accent3-dark active:scale-[0.97]",
                               animationsEnabled
-                                ? "transition-[opacity,transform]"
+                                ? "transition-[background-color,transform]"
                                 : "transition-none",
                               "motion-reduce:transition-none",
                             )}
@@ -617,7 +617,7 @@ export function DashboardIconPicker({
           aria-label={`${label}: ${selectedLabelText}${selectedIcon && !hasIcon(selectedIcon) ? ` ${selectedIcon}` : ""}`}
           onClick={openPicker}
           className={cn(
-            "flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 font-sans text-sm text-text-primary hover:border-accent3 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+            "flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl border border-input bg-bg-main px-3.5 font-sans text-sm text-text-primary hover:border-accent3 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
             animationsEnabled ? "transition-[border-color,transform]" : "transition-none",
             "motion-reduce:transition-none",
           )}
@@ -646,7 +646,7 @@ export function DashboardIconPicker({
                   onClick={() => onSelectIcon("")}
                   aria-label={`پاک کردن ${label}`}
                   className={cn(
-                    "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border-color bg-bg-main text-text-secondary hover:border-destructive/50 hover:text-destructive active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                    "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-input bg-bg-main text-text-secondary hover:border-destructive hover:text-destructive active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                     animationsEnabled
                       ? "transition-[border-color,color,transform]"
                       : "transition-none",

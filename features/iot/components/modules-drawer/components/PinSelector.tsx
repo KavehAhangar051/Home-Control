@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from "react";
-import { Info } from "@/components/ui/hugeicons-groups/controls";
+import { Check, Info } from "@/components/ui/hugeicons-groups/controls";
+import { Lock } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -172,6 +173,7 @@ export default function PinSelector({
         {fieldError && (
           <p
             id="esp32-hardware-pin-error"
+            role="alert"
             className="flex items-start gap-2 text-xs leading-6 text-destructive sm:text-[13px]"
           >
             <Info className="mt-1 size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -183,14 +185,17 @@ export default function PinSelector({
           <p
             id="esp32-hardware-pin-warning"
             role="status"
-            className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-xs leading-6 text-text-primary sm:text-[13px]"
+            className="flex items-start gap-2 rounded-xl border border-warning bg-warning-soft px-3.5 py-2.5 text-xs leading-6 text-text-primary sm:text-[13px]"
           >
             <Info
               className="mt-0.5 size-4 shrink-0 text-warning"
               strokeWidth={1.75}
               aria-hidden="true"
             />
-            <span>{validation.message}</span>
+            <span>
+              <strong>هشدار: </strong>
+              {validation.message}
+            </span>
           </p>
         )}
       </div>
@@ -346,9 +351,7 @@ const LocalPinOption = memo(function LocalPinOption({
   const pinInfoLabel = [
     `GPIO ${pinStr}`,
     hardwareMetadata.role,
-    usedSegment
-      ? `اشغال توسط ${usedSegment.title || "قطعه بدون نام"}، ${SEGMENT_TYPE_LABELS.get(usedSegment.type) || "قطعه ثبت‌شده"}`
-      : "در حال حاضر آزاد",
+    isUsed ? `اشغال توسط ${usedDetails}` : "در حال حاضر آزاد",
     hardwareMetadata.note,
   ]
     .filter(Boolean)
@@ -374,14 +377,19 @@ const LocalPinOption = memo(function LocalPinOption({
 
         if (!isUsed) setCustomPin(pinStr);
       }}
-      className={`min-h-11 min-w-11 rounded-xl border px-3 font-mono text-sm font-medium tabular-nums ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+      className={`relative min-h-11 min-w-11 rounded-xl border px-3 font-mono text-sm font-medium tabular-nums ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
         isUsed
-          ? "cursor-not-allowed border-border-color/60 bg-bg-main text-text-muted/45 line-through"
+          ? "cursor-not-allowed border-input bg-bg-main text-text-muted line-through"
           : isSelected
             ? "border-accent3 bg-accent3 font-bold text-accent3-foreground"
-            : "cursor-pointer border-border-color bg-bg-main text-text-primary hover:border-accent3/60 hover:bg-card-hover-bg"
+            : "cursor-pointer border-input bg-bg-main text-text-primary hover:border-accent3 hover:bg-card-hover-bg"
       }`}
     >
+      {isUsed ? (
+        <Lock aria-hidden="true" className="absolute start-1 top-1 size-3" />
+      ) : isSelected ? (
+        <Check aria-hidden="true" strokeWidth={2.5} className="absolute start-1 top-1 size-3" />
+      ) : null}
       {pinStr}
     </button>
   );
