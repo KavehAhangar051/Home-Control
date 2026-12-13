@@ -20,7 +20,7 @@ class HwModuleManager;
  */
 class PinStateManager {
 public:
-  // ESP32 has 6 WiFi-safe ADC1 channels (GPIO 32,33,34,35,36,39); configured via ProjectConfig.h.
+  // Wi-Fi-safe ADC1 channels (ESP32-S3: 10 channels GPIO 1..10; ESP32 Classic: 6..8); configured via ProjectConfig.h.
   static constexpr uint8_t MAX_ANALOG_SLOTS = ACHAEMENID_MAX_ANALOG_SLOTS;
 
   PinStateManager(PinRegistry& registry)
@@ -434,7 +434,7 @@ private:
   mutable uint32_t _lastAnalogGateCycle;
   uint32_t _activeAdcStartCycle;
   uint8_t _inputIndices[MAX_PINS];
-  // Space-for-Time direct pointer cache & LUT sized to ESP32 ADC1 hardware (8 slots -> 2 L1 cache lines!)
+  // Space-for-Time direct pointer cache & LUT sized to chip ADC1 hardware via ACHAEMENID_MAX_ANALOG_SLOTS
   PinEntry* _analogEntries[MAX_ANALOG_SLOTS];
   uint8_t _numInputs;
   uint8_t _numAnalogInputs;

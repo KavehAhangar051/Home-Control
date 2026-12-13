@@ -14,6 +14,12 @@
 // Minimum duration in milliseconds to filter mechanical button contact bounce (configured via ProjectConfig.h)
 static constexpr unsigned long DEBOUNCE_THRESHOLD_MS = ACHAEMENID_DEBOUNCE_THRESHOLD_MS;
 
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+static constexpr int MAX_HW_GPIO_PIN = 49; // ESP32-S3 GPIO 0..48 (GPIO.in1.val covers 32..48)
+#else
+static constexpr int MAX_HW_GPIO_PIN = 40; // ESP32 Classic GPIO 0..39 (GPIO.in1.val covers 32..39)
+#endif
+
 static inline uint16_t maxScaleForBits(uint8_t bits) {
   if (bits < MIN_PWM_RESOLUTION) bits = MIN_PWM_RESOLUTION;
   if (bits > MAX_PWM_RESOLUTION) bits = MAX_PWM_RESOLUTION;
@@ -305,7 +311,7 @@ void PinStateManager::rebuildInputCache() {
         const uint32_t bit = (1UL << pin);
         _inputMask0_31 |= bit;
         if (entry->lastInputState) _lastInputs0_31 |= bit;
-      } else if (pin < 40) {
+      } else if (pin < MAX_HW_GPIO_PIN) {
         const uint32_t bit = (1UL << (pin - 32));
         _inputMask32_39 |= bit;
         if (entry->lastInputState) _lastInputs32_39 |= bit;
@@ -366,7 +372,7 @@ HOT_PATH PIN_STATE_IRAM void PinStateManager::processInputsChanged(
         uniuno::asm_opt::set_bitmap_bit(_lastInputs0_31, pin);
       else
         uniuno::asm_opt::clear_bitmap_bit(_lastInputs0_31, pin);
-    } else if (pin < 40) {
+    } else if (pin < MAX_HW_GPIO_PIN) {
       if (currentState)
         uniuno::asm_opt::set_bitmap_bit(_lastInputs32_39, pin - 32);
       else

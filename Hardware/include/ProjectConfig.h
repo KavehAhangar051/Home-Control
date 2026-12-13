@@ -11,6 +11,16 @@
 #ifndef ACHAEMENID_PROJECT_CONFIG_H
 #define ACHAEMENID_PROJECT_CONFIG_H
 
+#ifdef ESP32
+#include <sdkconfig.h>
+#endif
+
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#define ACHAEMENID_TARGET_ESP32S3 1
+#else
+#define ACHAEMENID_TARGET_ESP32S3 0
+#endif
+
 // ============================================================================
 // 1. FEATURE FLAGS (0 overhead when disabled)
 // ============================================================================
@@ -57,17 +67,17 @@
 #define ACHAEMENID_ENABLE_HW_SHA1 1
 #endif
 
-/// Optional Timer library extensions (enable only if needed to save DRAM/Flash)
+/// Optional Timer library extensions (enabled on ESP32-S3-N16R8; off on constrained ESP32 Classic)
 #ifndef ACHAEMENID_ENABLE_TIMER_IMMEDIATE
-#define ACHAEMENID_ENABLE_TIMER_IMMEDIATE 0
+#define ACHAEMENID_ENABLE_TIMER_IMMEDIATE ACHAEMENID_TARGET_ESP32S3
 #endif
 
 #ifndef ACHAEMENID_ENABLE_TIMER_INTERVAL_UNTIL
-#define ACHAEMENID_ENABLE_TIMER_INTERVAL_UNTIL 0
+#define ACHAEMENID_ENABLE_TIMER_INTERVAL_UNTIL ACHAEMENID_TARGET_ESP32S3
 #endif
 
 #ifndef ACHAEMENID_ENABLE_TIMER_GROUPS
-#define ACHAEMENID_ENABLE_TIMER_GROUPS 0
+#define ACHAEMENID_ENABLE_TIMER_GROUPS ACHAEMENID_TARGET_ESP32S3
 #endif
 
 // ============================================================================
@@ -207,35 +217,59 @@
 // ============================================================================
 
 #ifndef ACHAEMENID_LOOP_TASK_STACK_SIZE
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_LOOP_TASK_STACK_SIZE 16384
+#else
 #define ACHAEMENID_LOOP_TASK_STACK_SIZE 8192
+#endif
 #endif
 
 #ifndef ACHAEMENID_ASYNC_TCP_STACK_SIZE
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_ASYNC_TCP_STACK_SIZE (8192 * 2)
+#else
 #define ACHAEMENID_ASYNC_TCP_STACK_SIZE 8192
+#endif
 #endif
 
 // ============================================================================
 // 6. MEMORY, CAPACITY & SBO BUDGET TOKENS
 // ============================================================================
 
-/// FastFunction inline SBO buffer (16B on ESP32 => 32B total = 1 L1 cache line, zero heap)
+/// FastFunction inline SBO buffer (64B on ESP32-S3-N16R8 for zero-heap large captures; 16B on Classic)
 #ifndef ACHAEMENID_CALLBACK_SBO_BYTES
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_CALLBACK_SBO_BYTES 64
+#else
 #define ACHAEMENID_CALLBACK_SBO_BYTES 16
+#endif
 #endif
 
 /// Inline capacity for AsyncMqttClient user callback vectors
 #ifndef ACHAEMENID_MQTT_USER_CB_INLINE_CAP
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_MQTT_USER_CB_INLINE_CAP 4
+#else
 #define ACHAEMENID_MQTT_USER_CB_INLINE_CAP 1
 #endif
+#endif
 
-/// Maximum concurrent tasks in the async Executor (1-cycle Xtensa bitmask)
+/// Maximum concurrent tasks in the async Executor (1-cycle Xtensa bitmask; up to 32)
 #ifndef ACHAEMENID_EXECUTOR_MAX_TASKS
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_EXECUTOR_MAX_TASKS 32
+#else
 #define ACHAEMENID_EXECUTOR_MAX_TASKS 8
+#endif
 #endif
 
 /// EventBus capacity (max distinct event types and max listeners per event)
 #ifndef ACHAEMENID_EVENT_BUS_MAX_EVENTS
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_EVENT_BUS_MAX_EVENTS 32
+#else
 #define ACHAEMENID_EVENT_BUS_MAX_EVENTS 24
+#endif
 #endif
 
 /// Max concurrent hardware lighting effect slots (static .bss, ~448B total, zero heap)
@@ -244,30 +278,55 @@
 #endif
 
 #ifndef ACHAEMENID_EVENT_BUS_MAX_LISTENERS
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_EVENT_BUS_MAX_LISTENERS 8
+#else
 #define ACHAEMENID_EVENT_BUS_MAX_LISTENERS 4
 #endif
+#endif
 
-/// Max concurrent analog input slots in PinStateManager (ESP32 has 6 Wi-Fi-safe ADC1 channels)
+/// Max concurrent analog input slots in PinStateManager (ESP32-S3 has 10 Wi-Fi-safe ADC1 channels GPIO 1..10;
+/// ESP32 Classic has 6..8)
 #ifndef ACHAEMENID_MAX_ANALOG_SLOTS
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_MAX_ANALOG_SLOTS 10
+#else
 #define ACHAEMENID_MAX_ANALOG_SLOTS 8
+#endif
 #endif
 
 /// Temporary JSON buffer size for full State Sync export
 #ifndef ACHAEMENID_STATE_SYNC_BUF_SIZE
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_STATE_SYNC_BUF_SIZE 4096
+#else
 #define ACHAEMENID_STATE_SYNC_BUF_SIZE 3072
+#endif
 #endif
 
 /// ErrorHandler internal fixed capacities
 #ifndef ACHAEMENID_ERROR_HISTORY_SIZE
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_ERROR_HISTORY_SIZE 10
+#else
 #define ACHAEMENID_ERROR_HISTORY_SIZE 4
+#endif
 #endif
 
 #ifndef ACHAEMENID_ERROR_CONTEXT_DEPTH
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_ERROR_CONTEXT_DEPTH 10
+#else
 #define ACHAEMENID_ERROR_CONTEXT_DEPTH 6
+#endif
 #endif
 
 #ifndef ACHAEMENID_ERROR_MAP_CAPACITY
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_ERROR_MAP_CAPACITY 16
+#else
 #define ACHAEMENID_ERROR_MAP_CAPACITY 8
+#endif
 #endif
 
 // ============================================================================
@@ -295,12 +354,20 @@
 
 /// Power-of-2 byte capacity for the lock-free Core 0 -> Core 1 MQTT command ring buffer
 #ifndef ACHAEMENID_MQTT_RX_RING_BYTES
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_MQTT_RX_RING_BYTES 4096
+#else
 #define ACHAEMENID_MQTT_RX_RING_BYTES 2048
+#endif
 #endif
 
 /// Pre-allocated StaticObjectPool slot count for SegmentUpdateRuleRequestEvent (~724 B/slot)
 #ifndef ACHAEMENID_RULE_EVENT_POOL_SLOTS
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_RULE_EVENT_POOL_SLOTS 4
+#else
 #define ACHAEMENID_RULE_EVENT_POOL_SLOTS 1
+#endif
 #endif
 
 #endif // ACHAEMENID_PROJECT_CONFIG_H
