@@ -192,20 +192,20 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
 
   return (
     <section aria-labelledby={`${id}-heading`} className="@container/seglist space-y-fluid-sm">
-      <div className="flex flex-wrap items-center justify-between gap-fluid-sm border-b border-border-color/80 pb-fluid-sm">
-        <div className="flex min-w-0 items-center gap-2.5">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-border-color/80 pb-fluid-sm">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-color bg-bg-main text-accent3">
             <Sliders strokeWidth={1.7} className="size-4" aria-hidden="true" />
           </span>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 id={`${id}-heading`} className="heading-panel">
+          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <h2 id={`${id}-heading`} className="heading-panel min-w-0 leading-tight">
               قطعات ثبت‌شده
             </h2>
             <span
               role="status"
               aria-live="polite"
               aria-atomic="true"
-              className="font-mono text-xs font-medium tabular-nums text-text-secondary"
+              className="shrink-0 font-mono text-xs font-medium tabular-nums text-text-secondary"
             >
               {resultLabel}
             </span>
@@ -216,7 +216,7 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
           variant="default"
           size="lg"
           onClick={onRequestAdd}
-          className="min-h-11 shrink-0 gap-2 px-3 text-xs font-semibold sm:px-4"
+          className="min-h-11 shrink-0 gap-1.5 px-2.5 text-xs font-semibold sm:gap-2 sm:px-4"
         >
           <Plus className="size-4 shrink-0" aria-hidden="true" />
           افزودن قطعه
@@ -227,11 +227,17 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
         <div
           className={
             groupOptions.length > 1
-              ? "grid grid-cols-1 gap-2 @md/seglist:grid-cols-2 @xl/seglist:grid-cols-[minmax(0,1.5fr)_minmax(10rem,0.8fr)_minmax(10rem,0.8fr)]"
+              ? "grid grid-cols-1 gap-2 min-[340px]:grid-cols-2 @xl/seglist:grid-cols-[minmax(0,1.5fr)_minmax(10rem,0.8fr)_minmax(10rem,0.8fr)]"
               : "grid grid-cols-1 gap-2 @md/seglist:grid-cols-[minmax(0,1.4fr)_minmax(10rem,0.8fr)]"
           }
         >
-          <div className="min-w-0 space-y-1.5">
+          <div
+            className={
+              groupOptions.length > 1
+                ? "min-w-0 space-y-1.5 min-[340px]:col-span-2 @xl/seglist:col-span-1"
+                : "min-w-0 space-y-1.5"
+            }
+          >
             <label htmlFor={searchId} className="block text-xs font-medium text-text-secondary">
               جست‌وجو
             </label>
@@ -266,7 +272,7 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
 
                 if (selected) setTypeFilter(selected.value);
               }}
-              className="h-11 w-full rounded-xl"
+              className="h-11 w-full min-w-0 rounded-xl"
             >
               {SEGMENT_FILTERS.map((filter) => (
                 <option key={filter.value} value={filter.value}>
@@ -290,7 +296,7 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
                 dir="rtl"
                 value={groupFilter}
                 onChange={(event) => setGroupFilter(event.target.value)}
-                className="h-11 w-full rounded-xl"
+                className="h-11 w-full min-w-0 rounded-xl"
               >
                 <option value="">همه گروه‌ها</option>
                 {groupOptions.map((group) => (
