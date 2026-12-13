@@ -1,15 +1,15 @@
 import { LayoutGroup } from "motion/react";
 import React from "react";
-import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   createGroupCompositeDevicesSelector,
   createSegmentByIdSelector,
   createVisibleGroupSegmentIdsSelector,
 } from "@/features/iot/hooks/store/segmentSelectors";
+import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import CompositeDeviceCard from "../../composite-devices/CompositeDeviceCard";
-import SortableGroup from "../../SortableGroup";
-import SortableSegmentCard from "../../SortableSegmentCard";
+import SortableGroup from "../../sortable-group";
+import SortableSegmentCard from "../../sortable-segment-card";
 import type { SortableSegmentCardProps } from "../../sortable-segment-card/core/types";
 import { getEffectiveGroupsCols } from "../core/gridUtils";
 import type { IoTWorkspaceProps } from "../core/types";

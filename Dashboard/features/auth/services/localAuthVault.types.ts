@@ -45,9 +45,3 @@ export interface StoredLocalSession {
   tokenHash: string;
   expiresAt: number;
 }
-
-/** Shared per-vault runtime state threaded through the domain operation modules. */
-export interface VaultRuntimeContext {
-  readonly storage: AuthVaultStorage;
-  readonly storageKey: string;
-}

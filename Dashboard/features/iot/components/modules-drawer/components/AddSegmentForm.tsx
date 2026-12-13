@@ -1,21 +1,21 @@
 "use client";
 
 import { AnimatePresence } from "motion/react";
-import { lazy, Suspense, useCallback, useState } from "react";
 import type { MouseEvent } from "react";
+import { lazy, Suspense, useCallback, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Card } from "@/components/ui/card";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
-import type { Segment } from "../core/types";
 import { type OnAddSegmentFn, useAddSegmentForm } from "../hooks/useAddSegmentForm";
-import AddSegmentFormActions from "./AddSegmentFormActions";
 import AddSegmentDetailsStep from "./AddSegmentDetailsStep";
+import AddSegmentFormActions from "./AddSegmentFormActions";
 import AddSegmentTypeStep from "./AddSegmentTypeStep";
 import AddSegmentWizardStepFrame from "./AddSegmentWizardStepFrame";
 import { WIZARD_STEP_LABELS } from "./segmentWizardMeta";
