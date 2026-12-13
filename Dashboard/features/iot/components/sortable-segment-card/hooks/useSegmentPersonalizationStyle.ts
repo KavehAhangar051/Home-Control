@@ -1,9 +1,10 @@
-import { useMemo } from "react";
 import type { CSSProperties } from "react";
+import { useMemo } from "react";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
-import { buildSegmentPersonalizationStyle } from "./segmentPersonalizationStyle";
-
-const EMPTY_PERSONALIZATION_STYLE: CSSProperties = {};
+import {
+  buildSegmentPersonalizationStyle,
+  EMPTY_PERSONALIZATION_STYLE,
+} from "./segmentPersonalizationStyle";
 
 /**
  * Resolves browser-local appearance overrides for every segment-card renderer.

@@ -4,7 +4,11 @@ import { LineChart } from "echarts/charts";
 import { GridComponent, MarkLineComponent, TooltipComponent } from "echarts/components";
 import { type ECharts, init, use } from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  DEFAULT_CHART_MAX_POINTS,
+  downsampleSensorPoints,
+} from "@/features/iot/components/analytics/sensorAnalytics";
 
 /* Only the modules this surface uses, so the ECharts import stays tree-shaken
    (the full bundle is several times larger). */
@@ -29,6 +33,8 @@ export interface UseSensorLineChartOptions {
 const TIME_FORMATTER = new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit" });
 const VALUE_FORMATTER = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 });
 const MARKER_ATTR = "data-sensor-chart";
+const MIN_TARGET_POINTS = 120;
+const MAX_TARGET_POINTS = 180;
 
 function formatAxis(seconds: number): string {
   const minutes = Math.round(seconds / 60);
@@ -40,14 +46,22 @@ function formatAxis(seconds: number): string {
   return Number.isInteger(hours) ? `${hours}h` : `${hours.toFixed(1)}h`;
 }
 
+function resolveTargetPoints(containerWidthPx: number): number {
+  if (!Number.isFinite(containerWidthPx) || containerWidthPx <= 0) {
+    return DEFAULT_CHART_MAX_POINTS;
+  }
+
+  return Math.max(MIN_TARGET_POINTS, Math.min(MAX_TARGET_POINTS, Math.round(containerWidthPx / 3)));
+}
+
 /**
  * Low-level ECharts adapter for the sensor history line.
  *
  * - SVG renderer: crisp at every DPR, no canvas re-allocation on resize.
- * - One instance per mount; data updates reuse it (`setOption` merge) so a new
- *   sample never rebuilds the chart or replays the intro animation.
- * - Resizes are coalesced by ECharts' own observer and the instance is
- *   disposed on unmount, which also releases its document-level listeners.
+ * - One instance per mount; live updates merge via `setOption` without ever
+ *   disposing or rebuilding the chart DOM on new telemetry samples.
+ * - Downsamples dense ranges with peak/valley-preserving bucketing sized to the
+ *   measured plot width so waveforms stay exact while SVG stays 60FPS.
  */
 export function useSensorLineChart({
   points,
@@ -61,11 +75,38 @@ export function useSensorLineChart({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<ECharts | null>(null);
   const markerId = useId();
+  const [targetPoints, setTargetPoints] = useState(DEFAULT_CHART_MAX_POINTS);
+
+  const windowStartRef = useRef(windowStart);
+  const unitRef = useRef(unit);
+  windowStartRef.current = windowStart;
+  unitRef.current = unit;
+
+  const sampledPoints = useMemo(
+    () => downsampleSensorPoints(points, targetPoints),
+    [points, targetPoints],
+  );
+
+  const seriesData = useMemo(
+    () => sampledPoints.map((point) => [(point.at - windowStart) / 1000, point.value]),
+    [sampledPoints, windowStart],
+  );
+
+  const markLineData = useMemo(
+    () => thresholdLines.map((line) => ({ yAxis: line.value, name: line.label })),
+    [thresholdLines],
+  );
 
   useEffect(() => {
     const container = containerRef.current;
 
     if (!container) return;
+
+    const initialWidth = container.clientWidth;
+
+    if (initialWidth > 0) {
+      setTargetPoints(resolveTargetPoints(initialWidth));
+    }
 
     const chart = init(container, undefined, { renderer: "svg" });
 
@@ -73,8 +114,9 @@ export function useSensorLineChart({
     container.setAttribute(MARKER_ATTR, markerId);
 
     chart.setOption({
-      animation: animationsEnabled,
-      animationDuration: 380,
+      animation: false,
+      animationDuration: 320,
+      animationDurationUpdate: 160,
       animationEasing: "cubicOut",
       backgroundColor: "transparent",
       textStyle: { fontFamily: "inherit" },
@@ -97,15 +139,14 @@ export function useSensorLineChart({
           if (typeof offset !== "number" || typeof reading !== "number") return "";
 
           return `<div style="display:flex;flex-direction:column;gap:1px;text-align:start">
-            <span style="font-variant-numeric:tabular-nums;color:var(--text-secondary)">${TIME_FORMATTER.format(windowStart + offset * 1000)}</span>
-            <span style="font-weight:600;font-variant-numeric:tabular-nums">${VALUE_FORMATTER.format(reading)} ${unit}</span>
+            <span style="font-variant-numeric:tabular-nums;color:var(--text-secondary)">${TIME_FORMATTER.format(windowStartRef.current + offset * 1000)}</span>
+            <span style="font-weight:600;font-variant-numeric:tabular-nums">${VALUE_FORMATTER.format(reading)} ${unitRef.current}</span>
           </div>`;
         },
       },
       xAxis: {
         type: "value",
         min: 0,
-        max: windowSeconds,
         axisLine: { show: false },
         axisTick: { show: false },
         splitLine: { show: false },
@@ -123,11 +164,9 @@ export function useSensorLineChart({
       series: [
         {
           type: "line",
-          name: label,
           showSymbol: false,
           symbolSize: 6,
           smooth: 0.15,
-          sampling: "lttb",
           lineStyle: { width: 2, color: "var(--accent3)", cap: "round", join: "round" },
           itemStyle: { color: "var(--accent3)" },
           areaStyle: {
@@ -154,23 +193,39 @@ export function useSensorLineChart({
               fontSize: 10,
               formatter: "{b}",
             },
-            data: thresholdLines.map((line) => ({ yAxis: line.value, name: line.label })),
+            data: [],
           },
         },
       ],
     });
 
-    const resizeObserver = new ResizeObserver(() => chart.resize());
+    let resizeRafId: number | null = null;
+    const resizeObserver = new ResizeObserver((entries) => {
+      if (resizeRafId !== null) return;
+
+      const measuredWidth = entries[0]?.contentRect.width ?? container.clientWidth;
+
+      resizeRafId = window.requestAnimationFrame(() => {
+        resizeRafId = null;
+        chart.resize();
+
+        if (measuredWidth > 0) {
+          const nextTarget = resolveTargetPoints(measuredWidth);
+          setTargetPoints((prev) => (prev === nextTarget ? prev : nextTarget));
+        }
+      });
+    });
 
     resizeObserver.observe(container);
 
     return () => {
+      if (resizeRafId !== null) window.cancelAnimationFrame(resizeRafId);
       resizeObserver.disconnect();
       chartRef.current = null;
       chart.dispose();
       container.removeAttribute(MARKER_ATTR);
     };
-  }, [animationsEnabled, label, markerId, unit, windowSeconds, windowStart, thresholdLines]);
+  }, [markerId]);
 
   useEffect(() => {
     const chart = chartRef.current;
@@ -178,13 +233,19 @@ export function useSensorLineChart({
     if (!chart) return;
 
     chart.setOption({
+      animation: animationsEnabled,
+      xAxis: { max: windowSeconds },
       series: [
         {
-          data: points.map((point) => [(point.at - windowStart) / 1000, point.value]),
+          name: label,
+          data: seriesData,
+          markLine: {
+            data: markLineData,
+          },
         },
       ],
     });
-  }, [points, windowStart]);
+  }, [animationsEnabled, label, markLineData, seriesData, windowSeconds]);
 
   return containerRef;
 }

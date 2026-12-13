@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   appendSensorHistory,
+  downsampleSensorPoints,
   getRangeSummary,
   getSensorFreshness,
   getSensorStatistics,
@@ -10,34 +11,40 @@ import {
   SENSOR_HISTORY_MAX_POINTS,
 } from "../features/iot/components/analytics/sensorAnalytics.ts";
 import {
+  createSensorCsv,
+  createSensorCsvRows,
+  escapeCsvCell,
+} from "../features/iot/components/analytics/sensorCsv.ts";
+import {
   getThresholdState,
   normalizeSensorThreshold,
   normalizeSensorThresholdMap,
   parseStoredSensorThresholds,
   upsertSensorThreshold,
 } from "../features/iot/components/analytics/sensorThresholds.ts";
-import {
-  createSensorCsv,
-  createSensorCsvRows,
-  escapeCsvCell,
-} from "../features/iot/components/analytics/sensorCsv.ts";
 
 describe("Sensor analytics history", () => {
   it("drops malformed, expired and future samples while sorting valid history", () => {
     const now = 10_000_000;
-    const history = normalizeSensorHistory({
-      sensorA: [
-        { at: now - 1000, value: 2 },
-        { at: now - 2000, value: 1 },
-        { at: now - 90_000_000, value: 9 },
-        { at: now + 120_000, value: 7 },
-        { at: now, value: Number.NaN },
-        null,
-      ],
-      sensorB: "invalid",
-    }, now);
+    const history = normalizeSensorHistory(
+      {
+        sensorA: [
+          { at: now - 1000, value: 2 },
+          { at: now - 2000, value: 1 },
+          { at: now - 90_000_000, value: 9 },
+          { at: now + 120_000, value: 7 },
+          { at: now, value: Number.NaN },
+          null,
+        ],
+        sensorB: "invalid",
+      },
+      now,
+    );
     assert.deepEqual(history, {
-      sensorA: [{ at: now - 2000, value: 1 }, { at: now - 1000, value: 2 }],
+      sensorA: [
+        { at: now - 2000, value: 1 },
+        { at: now - 1000, value: 2 },
+      ],
     });
   });
 
@@ -62,11 +69,14 @@ describe("Sensor analytics history", () => {
   });
 
   it("computes min, max, average and latest from valid readings", () => {
-    assert.deepEqual(getSensorStatistics([
-      { at: 1, value: 20 },
-      { at: 2, value: 10 },
-      { at: 3, value: 30 },
-    ]), { count: 3, min: 10, max: 30, average: 20, latest: 30 });
+    assert.deepEqual(
+      getSensorStatistics([
+        { at: 1, value: 20 },
+        { at: 2, value: 10 },
+        { at: 3, value: 30 },
+      ]),
+      { count: 3, min: 10, max: 30, average: 20, latest: 30 },
+    );
     assert.equal(getSensorStatistics([]), null);
   });
 });
@@ -86,10 +96,13 @@ describe("Sensor freshness", () => {
   });
 
   it("uses the newest timestamp even when samples are unordered", () => {
-    const freshness = getSensorFreshness([
-      { at: now - 30 * 60_000, value: 1 },
-      { at: now - 10_000, value: 2 },
-    ], now);
+    const freshness = getSensorFreshness(
+      [
+        { at: now - 30 * 60_000, value: 1 },
+        { at: now - 10_000, value: 2 },
+      ],
+      now,
+    );
     assert.equal(freshness.state, "live");
     assert.equal(freshness.lastAt, now - 10_000);
     assert.equal(freshness.ageMs, 10_000);
@@ -98,8 +111,21 @@ describe("Sensor freshness", () => {
 
 describe("Sensor trend", () => {
   it("needs at least three samples across a positive time span", () => {
-    assert.equal(getSensorTrend([{ at: 1, value: 1 }, { at: 2, value: 2 }]), null);
-    assert.equal(getSensorTrend([{ at: 5, value: 1 }, { at: 5, value: 2 }, { at: 5, value: 3 }]), null);
+    assert.equal(
+      getSensorTrend([
+        { at: 1, value: 1 },
+        { at: 2, value: 2 },
+      ]),
+      null,
+    );
+    assert.equal(
+      getSensorTrend([
+        { at: 5, value: 1 },
+        { at: 5, value: 2 },
+        { at: 5, value: 3 },
+      ]),
+      null,
+    );
   });
 
   it("reports a rising trend with signed delta and hourly rate", () => {
@@ -138,11 +164,14 @@ describe("Sensor trend", () => {
 
   it("bundles statistics, freshness and trend in one range summary", () => {
     const now = 3_600_000;
-    const summary = getRangeSummary([
-      { at: 0, value: 1 },
-      { at: 1_800_000, value: 2 },
-      { at: now, value: 3 },
-    ], now);
+    const summary = getRangeSummary(
+      [
+        { at: 0, value: 1 },
+        { at: 1_800_000, value: 2 },
+        { at: now, value: 3 },
+      ],
+      now,
+    );
     assert.equal(summary.statistics.count, 3);
     assert.equal(summary.freshness.state, "live");
     assert.equal(summary.trend.direction, "rising");
@@ -152,16 +181,22 @@ describe("Sensor trend", () => {
 describe("Sensor thresholds", () => {
   it("normalizes malformed values to null and swaps inverted bounds", () => {
     assert.deepEqual(normalizeSensorThreshold(null), { min: null, max: null });
-    assert.deepEqual(normalizeSensorThreshold({ min: "5", max: Number.NaN }), { min: null, max: null });
+    assert.deepEqual(normalizeSensorThreshold({ min: "5", max: Number.NaN }), {
+      min: null,
+      max: null,
+    });
     assert.deepEqual(normalizeSensorThreshold({ min: 30, max: 18 }), { min: 18, max: 30 });
   });
 
   it("drops empty or unnamed entries from stored maps", () => {
-    assert.deepEqual(normalizeSensorThresholdMap({
-      a: { min: 1, max: null },
-      b: { min: null, max: null },
-      " ": { min: 1, max: 2 },
-    }), { a: { min: 1, max: null } });
+    assert.deepEqual(
+      normalizeSensorThresholdMap({
+        a: { min: 1, max: null },
+        b: { min: null, max: null },
+        " ": { min: 1, max: 2 },
+      }),
+      { a: { min: 1, max: null } },
+    );
     assert.deepEqual(parseStoredSensorThresholds("[1,2]"), {});
   });
 
@@ -193,7 +228,10 @@ describe("Sensor CSV export", () => {
 
   it("serializes a header and one row per finite sample", () => {
     const rows = createSensorCsvRows({
-      points: [{ at: 0, value: 21.5 }, { at: 1000, value: Number.NaN }],
+      points: [
+        { at: 0, value: 21.5 },
+        { at: 1000, value: Number.NaN },
+      ],
       unit: "°C",
       sensorId: "s1",
       sensorName: "Living, room",
@@ -203,5 +241,40 @@ describe("Sensor CSV export", () => {
     const csv = createSensorCsv(rows).split("\n");
     assert.equal(csv[0], "timestamp_iso,timestamp_ms,sensor_id,sensor_name,gpio,value,unit");
     assert.equal(csv[1], '1970-01-01T00:00:00.000Z,0,s1,"Living, room",34,21.5,°C');
+  });
+});
+
+describe("Sensor chart peak-preserving downsampling", () => {
+  it("returns the original array untouched when length is within maxPoints", () => {
+    const points = Array.from({ length: 50 }, (_, i) => ({ at: i * 1000, value: i }));
+    assert.strictEqual(downsampleSensorPoints(points, 120), points);
+  });
+
+  it("caps dense 24h series within maxPoints while preserving exact endpoints, peaks, valleys, and chronological order", () => {
+    const points = Array.from({ length: 2400 }, (_, i) => ({
+      at: i * 30_000,
+      value: 20 + Math.sin(i / 25) * 4,
+    }));
+    // Inject sharp transient peak and valley inside interior buckets
+    points[713] = { at: 713 * 30_000, value: 99.5 };
+    points[1489] = { at: 1489 * 30_000, value: -12.25 };
+
+    const sampled = downsampleSensorPoints(points, 140);
+
+    assert.ok(sampled.length <= 140, `expected <= 140 points, got ${sampled.length}`);
+    assert.deepEqual(sampled[0], points[0]);
+    assert.deepEqual(sampled[sampled.length - 1], points[points.length - 1]);
+    assert.ok(
+      sampled.some((p) => p.value === 99.5),
+      "expected transient peak to be preserved",
+    );
+    assert.ok(
+      sampled.some((p) => p.value === -12.25),
+      "expected transient valley to be preserved",
+    );
+
+    for (let i = 1; i < sampled.length; i += 1) {
+      assert.ok(sampled[i].at >= sampled[i - 1].at, `expected monotonic timestamps at index ${i}`);
+    }
   });
 });

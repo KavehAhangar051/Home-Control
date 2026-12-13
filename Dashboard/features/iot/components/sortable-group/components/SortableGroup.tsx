@@ -10,6 +10,11 @@ import GroupHeader from "./GroupHeader";
 
 type CustomGridTracksStyle = React.CSSProperties & { "--group-grid-tracks": number };
 
+const GROUP_SORTABLE_TRANSITION = {
+  duration: 350,
+  easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+} as const;
+
 function GroupGrid({ style, children }: { style: React.CSSProperties; children: React.ReactNode }) {
   return (
     <div
@@ -41,6 +46,7 @@ function SortableGroup({
   isOverlayItem,
 }: SortableGroupProps) {
   const { ref: dissolveRef, dissolving, dissolve } = useDissolve<HTMLDivElement>();
+  const sortableData = React.useMemo(() => ({ group: id }), [id]);
 
   const {
     ref: sortableRef,
@@ -52,11 +58,9 @@ function SortableGroup({
     group: "groups",
     type: "Group",
     accept: "Group",
-    data: { group: id },
+    data: sortableData,
     disabled: isOverlayItem || dissolving,
-    transition: animationsEnabled
-      ? { duration: 350, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
-      : null,
+    transition: animationsEnabled ? GROUP_SORTABLE_TRANSITION : null,
   });
 
   const setGroupRef = useCallback(
@@ -77,11 +81,15 @@ function SortableGroup({
     [dissolve, onDeleteGroup],
   );
 
-  const style: React.CSSProperties = {
-    zIndex: isDragging ? 0 : "auto",
-    opacity: dissolving ? 0 : isDragging ? 0.35 : 1,
-    pointerEvents: dissolving ? "none" : undefined,
-  };
+  const style = React.useMemo<React.CSSProperties>(
+    () => ({
+      zIndex: isDragging ? 0 : "auto",
+      opacity: dissolving ? 0 : isDragging ? 0.35 : 1,
+      pointerEvents: dissolving ? "none" : undefined,
+      willChange: isDragging ? "transform" : undefined,
+    }),
+    [dissolving, isDragging],
+  );
 
   const { gridTracks } = getSegmentGridLayout(Math.max(items.length, segmentCount), maxCols);
 
