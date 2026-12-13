@@ -4,17 +4,18 @@ import React from "react";
 import { clampCanvasZoom, getCanvasGridStyle, getCanvasGridTransform } from "./canvasGeometry";
 import type { CanvasViewport } from "./canvasTypes";
 import {
-  applyViewportToDom,
-  createSheetViewportAnimator,
-  type SheetViewportAnimator,
-} from "./sheetViewportAnimator";
-import { installSheetGestureStateMachine } from "./useSheetViewportGestures.machine";
-import type { UseSheetViewportGesturesOptions } from "./useSheetViewportGestures.types";
-import {
   disposeCanvasNodeCulling,
   finishCanvasNodeCullingAnimation,
   prepareCanvasNodeCullingForPath,
 } from "./canvasViewportCulling";
+import {
+  applyViewportToDom,
+  createSheetViewportAnimator,
+  type SheetViewportAnimator,
+  setWorldPlaneInteracting,
+} from "./sheetViewportAnimator";
+import { installSheetGestureStateMachine } from "./useSheetViewportGestures.machine";
+import type { UseSheetViewportGesturesOptions } from "./useSheetViewportGestures.types";
 
 export type { UseSheetViewportGesturesOptions } from "./useSheetViewportGestures.types";
 
@@ -114,15 +115,19 @@ export function useSheetViewportGestures({
 
       viewportRef.current = normalized;
 
-      if (worldPlaneRef.current) {
+      const plane = worldPlaneRef.current;
+
+      if (plane) {
+        setWorldPlaneInteracting(plane, false);
         applyViewportToDom(
           containerRef.current,
-          worldPlaneRef.current,
+          plane,
           normalized,
           computeGridStyleRef.current,
           gridLayerRef.current,
           cachedReadoutsRef.current,
         );
+        finishCanvasNodeCullingAnimation(plane, normalized);
       }
 
       setViewportRef.current(normalized);
@@ -170,6 +175,7 @@ export function useSheetViewportGestures({
   React.useEffect(() => {
     return () => {
       animatorRef.current?.cancelAll();
+      setWorldPlaneInteracting(worldPlaneRef.current, false);
       disposeCanvasNodeCulling(worldPlaneRef.current);
     };
   }, [worldPlaneRef]);
@@ -262,6 +268,7 @@ export function useSheetViewportGestures({
 
     return installSheetGestureStateMachine({
       el,
+      worldPlaneRef,
       viewportRef,
       animatorRef,
       cachedReadoutsRef,
@@ -281,6 +288,7 @@ export function useSheetViewportGestures({
     isAttached,
     primeReadoutCache,
     viewportRef,
+    worldPlaneRef,
   ]);
 
   const handleCanvasPointerDown = React.useCallback((e: React.PointerEvent<HTMLDivElement>) => {

@@ -4,9 +4,9 @@ import {
   Grid,
   Layers,
   LayoutGrid,
-  Minimize2,
   Lock,
   Maximize,
+  Minimize2,
   Minus,
   Plus,
   RotateCcw,
@@ -64,10 +64,10 @@ export default React.memo(function CanvasChromeBar({
         className={
           footerSlot
             ? "pointer-events-auto flex max-w-full items-center justify-center"
-            : "pointer-events-none absolute inset-x-0 top-2 z-30 flex items-center justify-center px-2.5 md:top-2.5 md:px-2"
+            : "pointer-events-none absolute inset-x-0 top-2 z-30 flex items-center justify-center px-1.5 min-[380px]:px-2.5 md:top-2.5 md:px-2"
         }
       >
-        <div className="pointer-events-auto inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-border-color/90 bg-card-bg-solid/95 px-1.5 py-1 text-xs shadow-md md:rounded-2xl md:px-2 md:shadow-lg [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
+        <div className="pointer-events-auto inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-border-color/90 bg-card-bg-solid/95 px-1 py-1 text-xs shadow-md min-[380px]:gap-1 min-[380px]:px-1.5 md:rounded-2xl md:px-2 md:shadow-lg [&::-webkit-scrollbar]:hidden [scrollbar-width:none]">
           {/* Home Dashboard Sub-mode switcher: Group Sheets | Segment Nodes */}
           {workspaceScope === "home" && (
             <Tabs
@@ -85,14 +85,14 @@ export default React.memo(function CanvasChromeBar({
                 <TabsTrigger
                   value="groups"
                   icon={<Layers className="size-3.5 shrink-0" aria-hidden="true" />}
-                  className="min-h-8 px-3 py-1 text-[11px] font-semibold md:min-h-7 md:px-2.5"
+                  className="min-h-8 px-2 py-1 text-[11px] font-semibold min-[380px]:px-3 md:min-h-7 md:px-2.5"
                 >
                   گروه‌ها
                 </TabsTrigger>
                 <TabsTrigger
                   value="segments"
                   icon={<LayoutGrid className="size-3.5 shrink-0" aria-hidden="true" />}
-                  className="min-h-8 px-3 py-1 text-[11px] font-semibold md:min-h-7 md:px-2.5"
+                  className="min-h-8 px-2 py-1 text-[11px] font-semibold min-[380px]:px-3 md:min-h-7 md:px-2.5"
                 >
                   قطعات
                 </TabsTrigger>
@@ -109,10 +109,10 @@ export default React.memo(function CanvasChromeBar({
                     aria-pressed={compactView}
                     aria-label="نمای فشرده"
                     onClick={onToggleCompactView}
-                    className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition-colors md:rounded-lg ${compactView ? "bg-accent3-transparent text-accent3" : "text-text-secondary hover:bg-secondary hover:text-text-primary"}`}
+                    className={`inline-flex size-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-[11px] font-semibold transition-colors min-[380px]:w-auto min-[380px]:px-2.5 md:rounded-lg ${compactView ? "bg-accent3-transparent text-accent3" : "text-text-secondary hover:bg-secondary hover:text-text-primary"}`}
                   >
                     <Minimize2 className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span>فشرده</span>
+                    <span className="hidden min-[380px]:inline">فشرده</span>
                   </button>
                 }
               />
@@ -123,7 +123,9 @@ export default React.memo(function CanvasChromeBar({
           {/* Desktop & Tablet Footer Zoom +/-/% + Fit */}
           <div
             className={`flex shrink-0 items-center gap-0.5 ${
-              workspaceScope === "home" ? "border-r border-border-color/75 pr-1" : ""
+              workspaceScope === "home"
+                ? "border-r border-border-color/75 pr-0.5 min-[380px]:pr-1"
+                : ""
             }`}
           >
             <Tooltip>

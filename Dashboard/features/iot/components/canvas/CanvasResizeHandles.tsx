@@ -40,11 +40,11 @@ export default function CanvasResizeHandles({
           if (e.button === 0) onStartResize(nodeId, kind, "sw", e);
         }}
         style={{ touchAction: "none" }}
-        className="group/resize absolute -bottom-1.5 -left-1.5 z-30 size-9 cursor-nesw-resize sm:-bottom-1 sm:-left-1 sm:size-7"
+        className="group/resize absolute bottom-0 left-0 z-30 size-9 cursor-nesw-resize after:absolute after:-inset-1 after:content-['']"
       >
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute bottom-[8px] left-[8px] border-b-2 border-l-2 transition-colors sm:bottom-[6px] sm:left-[6px] ${cornerRadiusClass} ${
+          className={`pointer-events-none absolute bottom-0.5 left-0.5 border-b-2 border-l-2 transition-colors ${cornerRadiusClass} ${
             isSelected ? "border-accent3" : "border-text-muted/45 group-hover/resize:border-accent3"
           }`}
         />
@@ -56,7 +56,7 @@ export default function CanvasResizeHandles({
           if (e.button === 0) onStartResize(nodeId, kind, "se", e);
         }}
         style={{ touchAction: "none" }}
-        className="absolute -right-2 -bottom-2 z-30 size-8 cursor-nwse-resize sm:-right-1.5 sm:-bottom-1.5 sm:size-6"
+        className="absolute right-0 bottom-0 z-30 size-9 cursor-nwse-resize after:absolute after:-inset-1 after:content-['']"
       />
 
       <div
@@ -65,7 +65,7 @@ export default function CanvasResizeHandles({
           if (e.button === 0) onStartResize(nodeId, kind, "s", e);
         }}
         style={{ touchAction: "none" }}
-        className="absolute inset-x-6 -bottom-1.5 z-20 h-3.5 cursor-ns-resize sm:inset-x-5 sm:-bottom-1 sm:h-2.5"
+        className="absolute inset-x-9 bottom-0 z-20 h-5 cursor-ns-resize before:absolute before:inset-x-0 before:-bottom-2 before:h-9 before:content-[''] sm:h-3"
       />
     </>
   );

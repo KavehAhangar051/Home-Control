@@ -72,6 +72,7 @@ export interface ContainerRectSnapshot {
 /** Dependencies shared between the hook shell and the gesture state machine. */
 export interface SheetGestureMachineParams {
   el: HTMLElement;
+  worldPlaneRef: React.RefObject<HTMLDivElement | null>;
   viewportRef: React.RefObject<CanvasViewport>;
   animatorRef: React.RefObject<SheetViewportAnimator | null>;
   cachedReadoutsRef: React.RefObject<HTMLElement[] | null>;

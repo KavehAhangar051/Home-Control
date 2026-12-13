@@ -1,5 +1,5 @@
+import { type CanvasSpatialIndex, createCanvasSpatialIndex } from "./canvasSpatialIndex";
 import type { CanvasViewport } from "./canvasTypes";
-import { createCanvasSpatialIndex, type CanvasSpatialIndex } from "./canvasSpatialIndex";
 
 interface CanvasNodeBounds {
   element: HTMLElement;
@@ -22,6 +22,41 @@ const CANVAS_NODE_SELECTOR = "[data-canvas-node='true']";
 const CANVAS_CULL_OVERSCAN = 0.65;
 const CANVAS_CULL_UPDATE_SCREEN_THRESHOLD_PX = 64;
 const CANVAS_CULL_IDLE_TIMEOUT_MS = 24;
+
+const SUPPORTS_CONTENT_VISIBILITY =
+  typeof CSS !== "undefined" &&
+  typeof CSS.supports === "function" &&
+  CSS.supports("content-visibility", "hidden");
+
+function isNodeCulled(element: HTMLElement): boolean {
+  return element.dataset.canvasCulled === "true";
+}
+
+/**
+ * Hides off-screen canvas nodes without toggling `display: none`, avoiding layout
+ * tree destruction and mid-gesture reflow spikes during touch pan & pinch.
+ */
+function setNodeCulled(element: HTMLElement, culled: boolean): void {
+  if (culled) {
+    if (element.dataset.canvasCulled === "true") return;
+    element.dataset.canvasCulled = "true";
+    element.style.visibility = "hidden";
+    element.style.pointerEvents = "none";
+
+    if (SUPPORTS_CONTENT_VISIBILITY) {
+      element.style.contentVisibility = "hidden";
+    }
+  } else {
+    if (element.dataset.canvasCulled !== "true") return;
+    delete element.dataset.canvasCulled;
+    element.style.visibility = "";
+    element.style.pointerEvents = "";
+
+    if (SUPPORTS_CONTENT_VISIBILITY) {
+      element.style.contentVisibility = "";
+    }
+  }
+}
 
 function readNodeBounds(element: HTMLElement): CanvasNodeBounds {
   return {
@@ -93,6 +128,7 @@ function createCanvasViewportCuller(
   const apply = (force = false) => {
     if (!spatialIndex || nodes.length === 0) return;
 
+    const isInteracting = worldPlane.dataset.sheetInteracting === "true";
     const zoom = Math.max(0.001, latestViewport.zoom);
     const width = containerWidth / zoom;
     const height = containerHeight / zoom;
@@ -109,6 +145,38 @@ function createCanvasViewportCuller(
     lastCullTop = top;
     lastCullRight = right;
     lastCullBottom = bottom;
+
+    // While actively panning/pinching, only reveal newly-entered nodes and defer
+    // hiding off-screen nodes until interaction finishes to avoid mid-gesture churn.
+    if (isInteracting && !force) {
+      const revealEntering = (index: number) => {
+        const node = nodes[index];
+
+        if (!node || !isNodeCulled(node.element)) return;
+
+        const visible =
+          node.active ||
+          !(
+            node.x + node.width < left ||
+            node.x > right ||
+            node.y + node.height < top ||
+            node.y > bottom
+          );
+
+        if (!visible) return;
+
+        visibleNodes.add(index);
+        setNodeCulled(node.element, false);
+      };
+
+      spatialIndex.forEachCandidate(left, top, right, bottom, revealEntering);
+
+      for (let index = 0; index < activeNodeIndices.length; index++) {
+        revealEntering(activeNodeIndices[index]);
+      }
+
+      return;
+    }
 
     nextVisibleNodes.clear();
 
@@ -129,10 +197,7 @@ function createCanvasViewportCuller(
       if (!visible) return;
 
       nextVisibleNodes.add(index);
-
-      if (node.element.style.display === "none") {
-        node.element.style.display = "";
-      }
+      setNodeCulled(node.element, false);
     };
 
     spatialIndex.forEachCandidate(left, top, right, bottom, revealIfVisible);
@@ -146,8 +211,8 @@ function createCanvasViewportCuller(
 
       const node = nodes[index];
 
-      if (node && !node.active && node.element.style.display !== "none") {
-        node.element.style.display = "none";
+      if (node && !node.active) {
+        setNodeCulled(node.element, true);
       }
     }
 
@@ -183,8 +248,7 @@ function createCanvasViewportCuller(
       if (!visible) return;
 
       visibleNodes.add(index);
-
-      if (node.element.style.display === "none") node.element.style.display = "";
+      setNodeCulled(node.element, false);
     };
 
     for (let step = 0; step <= steps; step++) {
@@ -212,7 +276,7 @@ function createCanvasViewportCuller(
 
       if (node) {
         visibleNodes.add(nodeIndex);
-        if (node.element.style.display === "none") node.element.style.display = "";
+        setNodeCulled(node.element, false);
       }
     }
   };
@@ -238,14 +302,14 @@ function createCanvasViewportCuller(
     nextVisibleNodes.clear();
 
     for (let index = 0; index < nodes.length; index++) {
-      if (nodes[index].element.style.display !== "none") visibleNodes.add(index);
+      if (!isNodeCulled(nodes[index].element)) visibleNodes.add(index);
     }
 
     for (let index = 0; index < previousNodes.length; index++) {
       const element = previousNodes[index].element;
 
-      if (!element.isConnected && element.style.display === "none") {
-        element.style.display = "";
+      if (!element.isConnected) {
+        setNodeCulled(element, false);
       }
     }
 
@@ -417,9 +481,7 @@ function createCanvasViewportCuller(
       }
 
       for (let index = 0; index < nodes.length; index++) {
-        const element = nodes[index].element;
-
-        if (element.style.display === "none") element.style.display = "";
+        setNodeCulled(nodes[index].element, false);
       }
 
       nodes = [];
