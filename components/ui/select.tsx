@@ -108,13 +108,13 @@ export type SelectSize = "xs" | "sm" | "md";
 const TRIGGER_SIZE_CLASSES: Record<SelectSize, string> = {
   xs: "h-7 rounded-full px-2 text-[11px] gap-1.5",
   sm: "h-8 rounded-full px-2.5 text-xs gap-2",
-  md: "h-10 rounded-full px-3 text-sm gap-2",
+  md: "h-10 rounded-full px-3 text-base sm:text-sm gap-2",
 };
 
 const ITEM_SIZE_CLASSES: Record<SelectSize, string> = {
   xs: "min-h-8 px-2.5 py-1.5 text-[11px]",
   sm: "min-h-9 px-2.5 py-1.5 text-xs",
-  md: "min-h-10 px-3 py-2 text-xs sm:text-[13px]",
+  md: "min-h-10 px-3 py-2 text-base sm:text-[13px]",
 };
 
 export interface SelectProps
@@ -283,7 +283,11 @@ export function Select({
         </MorphSelectContent>
       </MorphSelect>
       {error ? (
-        <p id={errorId} className="mt-1.5 text-xs text-destructive" role="alert">
+        <p
+          id={errorId}
+          className="mt-1.5 text-xs leading-relaxed text-destructive text-pretty"
+          role="alert"
+        >
           {error}
         </p>
       ) : null}

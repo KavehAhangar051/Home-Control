@@ -418,7 +418,9 @@ function ThermostatCardBody({
                   aria-hidden="true"
                   className={`size-1.5 rounded-full ${isOn ? "bg-success" : "bg-text-muted/50"}`}
                 />
-                <span className="truncate max-w-28">{targetSeg.title}</span>
+                <span className="truncate max-w-28" title={targetSeg.title}>
+                  {targetSeg.title}
+                </span>
                 <span className="text-[10px] text-text-muted">
                   ({binding.role === "heating" ? "گرمایش" : "سرمایش"})
                 </span>

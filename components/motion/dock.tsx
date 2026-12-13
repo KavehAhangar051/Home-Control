@@ -99,7 +99,7 @@ export function DockItem({
         aria-pressed={active}
         style={sharedStyle}
         className={cn(
-          "cursor-pointer select-none border-0 bg-transparent p-0 outline-none",
+          "cursor-pointer border-0 bg-transparent p-0 outline-none",
           "focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main",
           sharedClass,
         )}

@@ -124,7 +124,7 @@ export function MorphSelectTrigger({
             style={radiusStyle}
             className={cn(
               ROW,
-              "absolute inset-x-0 top-0 z-10 border border-border-color bg-bg-main text-text-primary outline-none transition-colors hover:border-accent3-medium hover:bg-card-hover-bg/45 focus-visible:ring-2 focus-visible:ring-accent3/25 disabled:pointer-events-none disabled:opacity-50",
+              "absolute inset-x-0 top-0 z-10 border border-border-color bg-bg-main text-base text-text-primary outline-none transition-colors hover:border-accent3-medium hover:bg-card-hover-bg/45 focus-visible:ring-2 focus-visible:ring-accent3/25 disabled:pointer-events-none disabled:opacity-50 sm:text-sm",
               sizeClassName,
               className,
             )}
@@ -270,7 +270,7 @@ export function MorphSelectContent({
                     onClick={(event) => context.close(event.detail === 0)}
                     className={cn(
                       ROW,
-                      "pointer-events-auto h-10 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent3/40",
+                      "pointer-events-auto h-11 text-base outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent3/40 sm:h-10 sm:text-sm",
                     )}
                   >
                     <span

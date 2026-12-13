@@ -82,7 +82,10 @@ export default function FontSection() {
               }`}
             >
               <span className="flex w-full min-w-0 items-start justify-between gap-2">
-                <span className="min-w-0 truncate text-xs font-semibold text-text-primary">
+                <span
+                  className="min-w-0 truncate text-xs font-semibold text-text-primary"
+                  title={font.name}
+                >
                   {font.name}
                 </span>
                 <span

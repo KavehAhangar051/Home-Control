@@ -241,7 +241,10 @@ export default function MacrosSection() {
                   )}
                 </span>
                 <div className="min-w-0 space-y-0.5">
-                  <h3 className="heading-item truncate">
+                  <h3
+                    className="heading-item truncate"
+                    title={title.trim() || (editingId === "new" ? "دکمه جدید" : "ویرایش دکمه")}
+                  >
                     {title.trim() || (editingId === "new" ? "دکمه جدید" : "ویرایش دکمه")}
                   </h3>
                   <p className="text-xs leading-5 text-text-secondary">
@@ -256,7 +259,7 @@ export default function MacrosSection() {
                 <div className="space-y-1.5">
                   <label
                     htmlFor="custom-macro-title"
-                    className="block text-xs font-semibold leading-none text-text-primary"
+                    className="block text-xs font-semibold leading-snug text-text-primary"
                   >
                     نام دکمه
                   </label>

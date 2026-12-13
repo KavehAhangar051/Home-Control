@@ -52,7 +52,7 @@ export function VoiceTranscriptOverlay({ isListening, voiceTranscript }: Props) 
                 className={`size-2 rounded-full bg-accent4 ${reduceMotion ? "" : "animate-ping"}`}
               />
               <TextShimmer tone="accent4" duration={1.7} className="text-sm font-semibold">
-                در حال شنیدن...
+                در حال شنیدن…
               </TextShimmer>
               <div
                 className={`size-2 rounded-full bg-accent4 ${reduceMotion ? "" : "animate-ping"}`}
@@ -63,7 +63,7 @@ export function VoiceTranscriptOverlay({ isListening, voiceTranscript }: Props) 
                 dir="auto"
                 className="max-w-full break-words text-center text-xl font-bold leading-8 text-text-primary sm:text-2xl"
               >
-                {voiceTranscript ? `« ${voiceTranscript} »` : "..."}
+                {voiceTranscript ? `« ${voiceTranscript} »` : "…"}
               </p>
             </div>
             {!reduceMotion && (

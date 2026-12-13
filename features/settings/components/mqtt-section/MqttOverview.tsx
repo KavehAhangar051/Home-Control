@@ -169,7 +169,7 @@ export function MqttOverview({
                 </div>
                 <p className="text-xs text-text-secondary">{brokerView.detail}</p>
                 {activeBrokerWsUrl && (
-                  <p className="break-all font-mono text-xs leading-5 text-text-muted">
+                  <p className="max-w-full break-all font-mono text-xs leading-5 text-text-muted [overflow-wrap:anywhere]">
                     <bdi dir="ltr" className="break-all">
                       <TextScramble text={activeBrokerWsUrl} />
                     </bdi>

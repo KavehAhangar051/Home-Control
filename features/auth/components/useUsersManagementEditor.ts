@@ -98,7 +98,10 @@ export function useUsersManagementEditor({
     setIsSavingUser(false);
 
     if (!result.ok) {
-      showToast(result.error || "ذخیره دسترسی‌ها انجام نشد. اتصال به سرور را بررسی کنید و دوباره تلاش کنید.", "error");
+      showToast(
+        result.error || "ذخیره دسترسی‌ها انجام نشد. اتصال به سرور را بررسی کنید و دوباره تلاش کنید.",
+        "error",
+      );
       return;
     }
 

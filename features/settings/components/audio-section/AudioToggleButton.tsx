@@ -64,7 +64,7 @@ export function AudioToggleButton({ isMusicOn, isLoading, onToggle }: Props) {
             </span>
             <span className="block break-words text-xs leading-relaxed text-text-muted">
               {isLoading ? (
-                <TextShimmer duration={1.6}>در حال بارگذاری...</TextShimmer>
+                <TextShimmer duration={1.6}>در حال بارگذاری…</TextShimmer>
               ) : isMusicOn ? (
                 "فعال · در حال پخش"
               ) : (

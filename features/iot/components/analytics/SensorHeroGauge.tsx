@@ -102,7 +102,9 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
           <Icon className="size-4" strokeWidth={1.75} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-text-primary">{label}</p>
+          <p className="truncate text-sm font-semibold text-text-primary" title={label}>
+            {label}
+          </p>
           <p className="truncate text-[11px] text-text-muted">
             {group} · GPIO {pin}
           </p>

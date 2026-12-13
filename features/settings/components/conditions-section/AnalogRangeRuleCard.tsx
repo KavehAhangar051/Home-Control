@@ -204,7 +204,7 @@ export function AnalogRangeRuleCard({
               <div className="flex min-h-3.5 items-center justify-between gap-1">
                 <Label
                   htmlFor={minId}
-                  className="truncate text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+                  className="truncate text-xs font-medium leading-snug text-text-secondary sm:text-xs"
                 >
                   حداقل ({valueUnit})
                 </Label>
@@ -246,7 +246,7 @@ export function AnalogRangeRuleCard({
               <div className="flex min-h-3.5 items-center justify-between gap-1">
                 <Label
                   htmlFor={maxId}
-                  className="truncate text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+                  className="truncate text-xs font-medium leading-snug text-text-secondary sm:text-xs"
                 >
                   حداکثر ({valueUnit})
                 </Label>
@@ -288,7 +288,7 @@ export function AnalogRangeRuleCard({
               <div className="flex min-h-3.5 items-center justify-between gap-1">
                 <Label
                   htmlFor={hystId}
-                  className="truncate text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+                  className="truncate text-xs font-medium leading-snug text-text-secondary sm:text-xs"
                 >
                   مقدار هیسترزیس ({valueUnit})
                 </Label>
@@ -339,7 +339,7 @@ export function AnalogRangeRuleCard({
           <div className="space-y-1">
             <Label
               htmlFor={`analog-range-gauge-tone-${baseId}`}
-              className="text-xs font-medium leading-tight text-text-secondary sm:text-xs"
+              className="text-xs font-medium leading-snug text-text-secondary sm:text-xs"
             >
               رنگ Gauge هنگام فعال شدن این شرط
             </Label>

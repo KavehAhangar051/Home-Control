@@ -28,7 +28,10 @@ export function AudioTrackInfo({ trackInfo, isLoading, onNext, onPrev }: Props) 
           <Tooltip>
             <TooltipTrigger
               render={
-                <span className="block truncate text-xs font-bold text-text-primary">
+                <span
+                  className="block truncate text-xs font-bold text-text-primary"
+                  title={trackInfo.title}
+                >
                   {trackInfo.title}
                 </span>
               }

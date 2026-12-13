@@ -175,7 +175,7 @@ export function MqttMessagingFields({
                       <span className="text-xs text-text-secondary">{channel.role}</span>
                       <code
                         dir="ltr"
-                        className="break-all font-mono text-xs leading-5 text-text-primary"
+                        className="max-w-full break-all font-mono text-xs leading-5 text-text-primary [overflow-wrap:anywhere]"
                       >{`${previewTopic}/${channel.suffix}`}</code>
                     </div>
                   ))}
