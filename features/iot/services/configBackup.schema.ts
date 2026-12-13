@@ -1,6 +1,15 @@
 import * as v from "valibot";
 import { isJsonObject, type JsonObject, type JsonValue } from "@/lib/json";
+import { type CloudflareRawPayload, deserializeFromCloudflare } from "./cloudflare/mappers";
+import { parseBackupConnection, parseBackupPreferences } from "./configBackup.preferences";
+import { isWorkflowStudioState } from "./configBackup.workflows";
 import {
+  parseBackupCanvasWorkspace,
+  parseBackupSpatialWorkspace,
+  parseBackupTrellisWorkspace,
+} from "./configBackup.workspaces";
+import {
+  type DashboardBackupBundle,
   DASHBOARD_BACKUP_SCHEMA,
   LEGACY_DASHBOARD_BACKUP_SCHEMA,
   LEGACY_V2_DASHBOARD_BACKUP_SCHEMA,
@@ -46,28 +55,12 @@ const StandaloneConfigRootSchema = v.pipe(
   }, "فایل انتخاب‌شده شامل پیکربندی معتبر داشبورد نیست."),
 );
 
-type ValidatedBackupEnvelope =
-  | {
-      kind: "bundle";
-      exportedAt: string;
-      espConfig: JsonObject;
-      preferences?: JsonObject;
-      connection?: JsonObject;
-      trellisWorkspace?: JsonObject;
-      canvasWorkspace?: JsonObject;
-      spatialWorkspace?: JsonObject;
-      workflows?: JsonObject;
-    }
-  | {
-      kind: "standalone";
-      espConfig: JsonObject;
-    };
-
 /**
- * Validates raw backup JSON against Valibot envelope schemas (`home-control-backup-v1..v4`
- * or a standalone `EspConfig` / `CloudflareSerializedConfig` object).
+ * Validates and normalizes an imported JSON object via Valibot envelope schemas.
+ * Accepts full dashboard backup bundles from schemas v1 through v4, or a
+ * standalone `EspConfig` / `CloudflareSerializedConfig` file.
  */
-export function parseValidatedBackupEnvelope(raw: JsonValue): ValidatedBackupEnvelope {
+export function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBundle {
   const topObject = v.safeParse(JsonObjectSchema, raw);
 
   if (!topObject.success) {
@@ -77,18 +70,30 @@ export function parseValidatedBackupEnvelope(raw: JsonValue): ValidatedBackupEnv
   const versioned = v.safeParse(VersionedBackupEnvelopeSchema, raw);
 
   if (versioned.success) {
-    const out = versioned.output;
+    const envelope = versioned.output;
+    const exportedAt = envelope.exportedAt ?? new Date().toISOString();
+    // SAFETY: The envelope schema validated espConfig from an external JsonValue payload; the Cloudflare mapper normalizes domain fields.
+    const normalizedConfig = deserializeFromCloudflare(envelope.espConfig as CloudflareRawPayload);
 
     return {
-      kind: "bundle",
-      exportedAt: out.exportedAt ?? new Date().toISOString(),
-      espConfig: out.espConfig,
-      preferences: out.preferences,
-      connection: out.connection,
-      trellisWorkspace: out.trellisWorkspace,
-      canvasWorkspace: out.canvasWorkspace,
-      spatialWorkspace: out.spatialWorkspace,
-      workflows: out.workflows,
+      schema: DASHBOARD_BACKUP_SCHEMA,
+      exportedAt,
+      espConfig: normalizedConfig,
+      preferences: envelope.preferences ? parseBackupPreferences(envelope.preferences) : undefined,
+      connection: envelope.connection ? parseBackupConnection(envelope.connection) : undefined,
+      trellisWorkspace: envelope.trellisWorkspace
+        ? parseBackupTrellisWorkspace(envelope.trellisWorkspace)
+        : undefined,
+      canvasWorkspace: envelope.canvasWorkspace
+        ? parseBackupCanvasWorkspace(envelope.canvasWorkspace)
+        : undefined,
+      spatialWorkspace: envelope.spatialWorkspace
+        ? parseBackupSpatialWorkspace(envelope.spatialWorkspace)
+        : undefined,
+      workflows:
+        envelope.workflows !== undefined && isWorkflowStudioState(envelope.workflows)
+          ? envelope.workflows
+          : undefined,
     };
   }
 
@@ -99,7 +104,9 @@ export function parseValidatedBackupEnvelope(raw: JsonValue): ValidatedBackupEnv
   }
 
   return {
-    kind: "standalone",
-    espConfig: standalone.output,
+    schema: DASHBOARD_BACKUP_SCHEMA,
+    exportedAt: new Date().toISOString(),
+    // SAFETY: The standalone schema verified a config root; the mapper normalizes domain fields.
+    espConfig: deserializeFromCloudflare(standalone.output as CloudflareRawPayload),
   };
 }

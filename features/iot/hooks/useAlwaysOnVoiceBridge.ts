@@ -287,7 +287,7 @@ export function useAlwaysOnVoiceBridge(): void {
         if (!active) return;
 
         if (!stateEvent.running && stateEvent.status === "stopped") {
-          usePreferencesStore.getState().setAlwaysOnVoiceEnabled(false);
+          usePreferencesStore.getState().setVoicePreference("alwaysOnVoiceEnabled", false);
         }
 
         if (stateEvent.error) {
@@ -321,11 +321,11 @@ export function useAlwaysOnVoiceBridge(): void {
         if (wantAlwaysOn && !nativeState.running && nativeState.hasActiveModel) {
           await startAndroidAlwaysOnVoice(config).catch(() => {
             if (active) {
-              usePreferencesStore.getState().setAlwaysOnVoiceEnabled(false);
+              usePreferencesStore.getState().setVoicePreference("alwaysOnVoiceEnabled", false);
             }
           });
         } else if (!nativeState.hasActiveModel && wantAlwaysOn) {
-          usePreferencesStore.getState().setAlwaysOnVoiceEnabled(false);
+          usePreferencesStore.getState().setVoicePreference("alwaysOnVoiceEnabled", false);
         }
 
         drainPending();

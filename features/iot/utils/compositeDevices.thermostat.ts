@@ -96,6 +96,7 @@ function evaluateThermostatOutputState(params: {
   }
 
   if (temperatureC === lowerBound) return isHeatingEnabled;
+
   if (temperatureC === upperBound) return isCoolingEnabled;
 
   return currentOn;
@@ -127,6 +128,7 @@ export function evaluateThermostatState(params: {
     if (!targetSeg?.pin) continue;
 
     const currentOn = Boolean(pinsState[targetSeg.pin]);
+
     const desiredOn = evaluateThermostatOutputState({
       role: binding.role,
       mode,

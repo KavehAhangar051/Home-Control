@@ -58,7 +58,6 @@ export const ERROR_SHAKE_KEYFRAMES = [0, -10, 10, -6, 6, 0] as const;
 
 /** Easing curves (cubic-bezier tuples) */
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const; // Decelerating entrance & snappy UI exit curve
-export const EASE_IN = [0.7, 0, 0.84, 0] as const; // Gravity/drop acceleration curve (avoid on UI dismissals)
 export const EASE_IN_OUT = [0.65, 0, 0.35, 1] as const; // On-screen transitions
 export const EASE_AMBIENT = [0.37, 0, 0.63, 1] as const; // Continuous ambient loops
 export const EASE_DRAWER = [0.32, 0.72, 0, 1] as const; // Bottom drawer/panel reveal
@@ -161,9 +160,6 @@ export const TRANSITION_EXIT_STANDARD = {
   duration: getExitDuration(DURATION.standard),
   ease: EASE_OUT,
 } as const;
-
-export const TRANSITION_ENTER_MODAL = TRANSITION_ENTER_STANDARD;
-export const TRANSITION_EXIT_MODAL = TRANSITION_EXIT_STANDARD;
 
 export const TRANSITION_BACKDROP_ENTER = {
   duration: 0.2,

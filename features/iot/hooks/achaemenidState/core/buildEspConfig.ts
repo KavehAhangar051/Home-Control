@@ -5,13 +5,13 @@ import {
   getCloudflareWorkerUrl,
   isCloudflareEnabled,
   saveConfigToCloudflare,
-} from "@/features/iot/services/cloudflareService";
+} from "@/features/iot/services/cloudflare";
 import {
   CANONICAL_CONFIG_VERSION,
   createDefaultDeviceInfo,
 } from "@/features/iot/services/config/defaults";
 import { AUX_CHIP_CODE_MAP } from "@/features/iot/services/config/types";
-import type { EspConfig } from "@/features/iot/services/esp32Config";
+import type { EspConfig } from "@/features/iot/services/config/types";
 import { isAnalogInputType } from "@/features/iot/utils/analogInput";
 import { isAnalogOutputType } from "@/features/iot/utils/analogOutput";
 import {

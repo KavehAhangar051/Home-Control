@@ -17,7 +17,6 @@ import {
 import {
   applySharedPersonalizationSnapshot,
   buildSharedPersonalizationSnapshot,
-  isDecodedJson,
   useIoTStore,
 } from "@/features/iot";
 import { PlatformIcon } from "../PlatformSettingsUI";
@@ -106,10 +105,7 @@ export default function SharedPersonalizationsPanel() {
 
       if (!result.ok || !result.data) {
         showToast(result.error ?? "دریافت تنظیمات انتخاب‌شده ناموفق بود.", "error");
-      } else if (
-        !isDecodedJson(result.data.snapshot) ||
-        !applySharedPersonalizationSnapshot(result.data.snapshot)
-      ) {
+      } else if (!applySharedPersonalizationSnapshot(result.data.snapshot)) {
         showToast("ساختار تنظیمات دریافتی معتبر نیست و اعمال نشد.", "error");
       } else {
         showToast("تنظیمات «" + item.title + "» دریافت و اعمال شد.", "success");

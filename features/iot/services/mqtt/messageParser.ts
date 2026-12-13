@@ -203,7 +203,7 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
 
       if (!isParsedJsonObject(parsed)) return { kind: "ignored" };
 
-      // The record shape is established here; each consumed field has its own guard below.
+      // SAFETY: The record shape is established here; each consumed field has its own guard below.
       const data = parsed as MqttStateSyncPayload;
       const msgType = data.type;
 

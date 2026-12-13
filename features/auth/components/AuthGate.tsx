@@ -37,8 +37,7 @@ export function AuthGate() {
   const authError = useAuthStore((s) => s.authError);
   const initializeAuthStatus = useAuthStore((s) => s.initializeAuthStatus);
   const refreshAfterWorkerChange = useAuthStore((s) => s.refreshAfterWorkerChange);
-  const bootstrapOwner = useAuthStore((s) => s.bootstrapOwner);
-  const login = useAuthStore((s) => s.login);
+  const signIn = useAuthStore((s) => s.signIn);
   const clearAuthError = useAuthStore((s) => s.clearAuthError);
 
   const formId = useId();
@@ -136,7 +135,7 @@ export function AuthGate() {
       return;
     }
 
-    const result = await login({
+    const result = await signIn({
       username: normalizedUser,
       password,
     });
@@ -189,7 +188,7 @@ export function AuthGate() {
       return;
     }
 
-    await bootstrapOwner({
+    await signIn({
       workspaceName: cleanWorkspace,
       displayName: cleanDisplayName,
       username: normalizedUser,

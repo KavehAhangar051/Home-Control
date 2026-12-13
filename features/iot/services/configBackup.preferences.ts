@@ -2,7 +2,7 @@ import { THEME_VARIANTS } from "@/components/motion/theme-toggle-config";
 import type { IoTStoreState } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import type { SavedTrellisLayout } from "@/features/iot/hooks/usePreferencesStore";
-import { normalizeCloudflareWorkerUrl } from "@/features/iot/services/cloudflareService";
+import { normalizeCloudflareWorkerUrl } from "@/features/iot/services/cloudflare";
 import { resolveDashboardFontId } from "@/lib/fonts";
 import {
   isJsonBoolean,

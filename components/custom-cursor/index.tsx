@@ -1,5 +1,6 @@
 "use client";
 
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useRef, useSyncExternalStore } from "react";
 import { CursorSvg } from "./components/cursor-svg";
 import { useHardwareCursorListeners } from "./hooks/use-cursor-listeners";
@@ -28,10 +29,6 @@ const subscribePointerMedia = (callback: () => void) => {
 
 const getPointerClientSnapshot = () => getCoarsePointerMql()?.matches ?? false;
 const getPointerServerSnapshot = () => false;
-
-const emptySubscribe = () => () => {};
-const getMountedClientSnapshot = () => true;
-const getMountedServerSnapshot = () => false;
 
 const CURSOR_HIDE_STYLE = (
   <style
@@ -99,11 +96,7 @@ const CURSOR_HIDE_STYLE = (
  * @returns {React.ReactElement | null} Rendered custom cursor or null on touch devices.
  */
 export function CustomCursor({ enabled = true }: { enabled?: boolean } = {}) {
-  const isMounted = useSyncExternalStore(
-    emptySubscribe,
-    getMountedClientSnapshot,
-    getMountedServerSnapshot,
-  );
+  const isMounted = useHydrated();
 
   const isCoarsePointer = useSyncExternalStore(
     subscribePointerMedia,

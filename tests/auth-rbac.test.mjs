@@ -17,7 +17,6 @@ import {
   validatePasswordStrength,
   validateUsername,
 } from "../features/auth/core/permissions.ts";
-import { SESSION_TTL_MS } from "../features/auth/services/localAuthVault.constants.ts";
 import { LocalAuthVault } from "../features/auth/services/localAuthVault.ts";
 import {
   readTabSession,
@@ -758,7 +757,7 @@ describe("persistent encrypted auth session ticket (IndexedDB)", () => {
     const session = {
       backend: "cloudflare",
       accessToken: "bearer-persistent-token-123456",
-      expiresAt: Date.now() + SESSION_TTL_MS,
+      expiresAt: Date.now() + 365 * 24 * 60 * 60 * 1000,
       user: sampleUser,
     };
 

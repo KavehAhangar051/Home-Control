@@ -1,3 +1,8 @@
+## Dashboard 1.47.30 — Dashboard module consolidation
+
+- Consolidates account updates, voice preferences, portable layouts and backup decoding. Device commands keep the same transport priority, wire formats and storage keys.
+- Dashboard-only PATCH; Native and Android version code are unchanged.
+
 ## Dashboard 1.47.28 — Runtime boundary and quality hardening
 
 - Hardens JSON, persisted-preference and shared-personalization boundaries, with explicit guards for malformed snapshots and clearer capability detection.

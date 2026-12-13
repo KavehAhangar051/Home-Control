@@ -15,7 +15,7 @@ import {
   EASE_DRAWER,
   TRANSITION_BACKDROP_ENTER,
   TRANSITION_BACKDROP_EXIT,
-  TRANSITION_EXIT_MODAL,
+  TRANSITION_EXIT_STANDARD,
 } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
 import { ExecutionBoundaryNotice } from "../ExecutionBoundaryNotice";
@@ -94,7 +94,7 @@ export default function AutomationsDrawer({
           exit={
             reduceMotion
               ? { opacity: 0, transition: { duration: 0 } }
-              : { x: "100%", opacity: 0.9, transition: TRANSITION_EXIT_MODAL }
+              : { x: "100%", opacity: 0.9, transition: TRANSITION_EXIT_STANDARD }
           }
           transition={
             reduceMotion ? { duration: 0 } : { duration: DURATION.standard, ease: EASE_DRAWER }
