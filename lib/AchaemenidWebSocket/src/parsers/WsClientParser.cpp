@@ -17,12 +17,13 @@ WsClientParser::WsClientParser(IEventDispatcher* dispatcher) : _dispatcher(dispa
  * @brief Parse incoming WebSocket messages (binary automations or JSON config).
  */
 HOT_PATH void WsClientParser::parseMessage(const websockets::WebsocketsMessage& message) {
-  if (UNLIKELY(_dispatcher == nullptr)) return;
+  parseRaw(message.c_str(), message.length(), message.isBinary());
+}
 
-  if (LIKELY(message.isBinary())) {
-    const char* data = message.c_str();
-    const size_t len = message.length();
-    if (UNLIKELY(data == nullptr || len == 0)) return;
+HOT_PATH void WsClientParser::parseRaw(const char* data, size_t len, bool isBinary) {
+  if (UNLIKELY(_dispatcher == nullptr || data == nullptr || len == 0U)) return;
+
+  if (LIKELY(isBinary)) {
     const uint8_t opcode = static_cast<uint8_t>(data[0]);
 
     // Single pin binary format: [0x06][pin][state]
@@ -114,10 +115,9 @@ HOT_PATH void WsClientParser::parseMessage(const websockets::WebsocketsMessage& 
       }
     }
   } else {
-    // Zero-copy text message view directly over internal WebSocket buffer (avoids String heap copy)
-    const char* text = message.c_str();
-    const size_t textLen = message.length();
-    if (text == nullptr || textLen == 0U) return;
+    // Zero-copy text message view directly over ring/WebSocket buffer (avoids String heap copy)
+    const char* text = data;
+    const size_t textLen = len;
 
     if (textLen >= 10U && std::strncmp(text, "ESP_CFG_V2", 10U) == 0) {
       Serial.println("[WebSocket] Received Config payload");

@@ -100,6 +100,59 @@ public:
   }
 
   /**
+   * @brief Producer-only: push a frame prefixed with a 1-byte metadata tag (e.g. text/binary marker)
+   *        directly into the ring with zero intermediate buffer or heap allocation.
+   */
+  HOT_PATH bool pushPrefixed(uint8_t prefix, const uint8_t* data, size_t len) noexcept {
+    if (UNLIKELY(data == nullptr || len == 0U || len >= (kWrapSentinel - 1U))) {
+      return false;
+    }
+
+    const size_t totalLen = len + 1U;
+    const size_t recordBytes = alignUp(kHeaderSize + totalLen + 1U);
+    if (UNLIKELY(recordBytes >= CapacityBytes)) {
+      dropped_.fetch_add(1U, std::memory_order_relaxed);
+      return false;
+    }
+
+    const uint32_t tail = tail_.load(std::memory_order_relaxed);
+    const uint32_t head = head_.load(std::memory_order_acquire);
+    const size_t tailToEnd = CapacityBytes - tail;
+
+    if (tail >= head) {
+      if (LIKELY(tailToEnd >= recordBytes && (tail + recordBytes < CapacityBytes || head > 0U))) {
+        writePrefixedRecord(tail, prefix, data, static_cast<uint16_t>(len));
+        const uint32_t nextTail =
+            (tail + recordBytes == CapacityBytes) ? 0U : static_cast<uint32_t>(tail + recordBytes);
+        tail_.store(nextTail, std::memory_order_release);
+        return true;
+      }
+
+      if (UNLIKELY(head <= recordBytes)) {
+        dropped_.fetch_add(1U, std::memory_order_relaxed);
+        return false;
+      }
+
+      if (tailToEnd >= kHeaderSize) {
+        writeU16(tail, kWrapSentinel);
+      }
+      writePrefixedRecord(0U, prefix, data, static_cast<uint16_t>(len));
+      tail_.store(static_cast<uint32_t>(recordBytes), std::memory_order_release);
+      return true;
+    }
+
+    const size_t freeBetween = static_cast<size_t>(head - tail);
+    if (UNLIKELY(freeBetween <= recordBytes)) {
+      dropped_.fetch_add(1U, std::memory_order_relaxed);
+      return false;
+    }
+
+    writePrefixedRecord(tail, prefix, data, static_cast<uint16_t>(len));
+    tail_.store(static_cast<uint32_t>(tail + recordBytes), std::memory_order_release);
+    return true;
+  }
+
+  /**
    * @brief Consumer-only: invoke `fn(const uint8_t* payload, size_t len)` with zero-copy slice
    *        for the next queued frame, then advance head. Returns false if empty.
    */
@@ -172,6 +225,13 @@ private:
     writeU16(offset, len);
     std::memcpy(buffer_ + offset + kHeaderSize, data, len);
     buffer_[offset + kHeaderSize + len] = 0U;
+  }
+
+  FORCE_INLINE void writePrefixedRecord(uint32_t offset, uint8_t prefix, const uint8_t* data, uint16_t len) noexcept {
+    writeU16(offset, static_cast<uint16_t>(len + 1U));
+    buffer_[offset + kHeaderSize] = prefix;
+    std::memcpy(buffer_ + offset + kHeaderSize + 1U, data, len);
+    buffer_[offset + kHeaderSize + 1U + len] = 0U;
   }
 
   alignas(4) uint8_t buffer_[CapacityBytes];
