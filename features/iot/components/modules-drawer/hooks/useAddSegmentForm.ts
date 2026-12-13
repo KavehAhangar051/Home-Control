@@ -158,15 +158,21 @@ export function useAddSegmentForm(
     clearValidationError();
   };
 
-  const setSelectedNodeId = (next: number | null) => {
-    setSelectedNodeIdState(next);
-    clearValidationError();
-  };
+  const setSelectedNodeId = useCallback(
+    (next: number | null) => {
+      setSelectedNodeIdState(next);
+      clearValidationError();
+    },
+    [clearValidationError],
+  );
 
-  const setRemotePin = (next: string) => {
-    setRemotePinState(next);
-    clearFieldValidationError("remote-pin");
-  };
+  const setRemotePin = useCallback(
+    (next: string) => {
+      setRemotePinState(next);
+      clearFieldValidationError("remote-pin");
+    },
+    [clearFieldValidationError],
+  );
 
   const setSelectedType = (next: string) => {
     setSelectedTypeState(next);
@@ -181,10 +187,13 @@ export function useAddSegmentForm(
     clearFieldValidationError("output-category");
   };
 
-  const setTargetPin = (next: string) => {
-    setTargetPinState(next);
-    clearFieldValidationError("local-pin");
-  };
+  const setTargetPin = useCallback(
+    (next: string) => {
+      setTargetPinState(next);
+      clearFieldValidationError("local-pin");
+    },
+    [clearFieldValidationError],
+  );
 
   const placeholderId = targetPlaceholder?.id ?? null;
   const placeholderIsVirtual = Boolean(targetPlaceholder?.isVirtual);

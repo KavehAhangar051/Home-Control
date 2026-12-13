@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Info } from "@/components/ui/hugeicons-groups/controls";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +15,7 @@ import { getEsp32PinMetadata } from "@/features/iot/utils/esp32PinMetadata";
 import {
   getOccupiedHwModuleLocalPins,
   isModuleChannelSegment,
+  type OccupiedModuleLocalPin,
 } from "@/features/iot/utils/hwModuleUtils";
 import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
 import { toAsciiDigits } from "@/lib/persianText";
@@ -55,34 +56,31 @@ export default function PinSelector({
   const hwModules = useIoTStore((s) => s.hwModules);
   const [inspectedPin, setInspectedPin] = useState<number | null>(null);
   const trimmedPin = customPin.trim();
-  const validation = trimmedPin ? validateEsp32Pin(trimmedPin, selectedType) : null;
+  const validation = useMemo(
+    () => (trimmedPin ? validateEsp32Pin(trimmedPin, selectedType) : null),
+    [trimmedPin, selectedType],
+  );
   const isAnalogOutput = isAnalogOutputType(selectedType);
   const isAnalogInput = isAnalogInputType(selectedType);
   const isDigitalInput = selectedType === "input";
-  const occupiedSegments = new Map<string, Segment>();
-  const occupiedByModules = getOccupiedHwModuleLocalPins(hwModules);
-
-  for (const segment of segments) {
-    if (
-      segment.type === "placeholder" ||
-      segment.isVirtual ||
-      isModuleChannelSegment(segment) ||
-      !segment.pin.trim()
-    ) {
-      continue;
+  const occupiedSegments = useMemo(() => {
+    const pins = new Map<number, Segment>();
+    for (const segment of segments) {
+      if (segment.type === "placeholder" || segment.isVirtual || isModuleChannelSegment(segment))
+        continue;
+      const raw = segment.pin.trim();
+      if (!raw) continue;
+      const pin = Number(raw);
+      if (Number.isInteger(pin)) pins.set(pin, segment);
     }
-
-    const pinNumber = Number(segment.pin.trim());
-
-    if (Number.isInteger(pinNumber)) {
-      occupiedSegments.set(String(pinNumber), segment);
-    }
-  }
-
-  const normalizedPin = trimmedPin ? String(Number(trimmedPin)) : "";
-  const occupiedSegment = occupiedSegments.get(normalizedPin);
-  const occupiedModule =
-    normalizedPin !== "" ? occupiedByModules.get(Number(normalizedPin)) : undefined;
+    return pins;
+  }, [segments]);
+  const occupiedByModules = useMemo(() => getOccupiedHwModuleLocalPins(hwModules), [hwModules]);
+  const normalizedPin = trimmedPin ? Number(trimmedPin) : null;
+  // Occupancy normalizes leading zeroes, but selection reflects the exact input text.
+  const selectedPin = trimmedPin === String(normalizedPin) ? normalizedPin : null;
+  const occupiedSegment = normalizedPin === null ? undefined : occupiedSegments.get(normalizedPin);
+  const occupiedModule = normalizedPin === null ? undefined : occupiedByModules.get(normalizedPin);
   const isUsedPin = Boolean(occupiedSegment || occupiedModule);
   const isInvalid = Boolean(validation && !validation.isValid);
   const hasWarning = Boolean(validation?.isValid && validation.isWarning);
@@ -113,9 +111,13 @@ export default function PinSelector({
         ? RECOMMENDED_DIGITAL_INPUT_PINS
         : RECOMMENDED_DIGITAL_OUTPUT_PINS;
 
-  const availableSuggestedPins = suggestedPins.filter(
-    (pin) => !occupiedSegments.has(String(pin)) && !occupiedByModules.has(pin),
-  ).length;
+  const availableSuggestedPins = useMemo(() => {
+    let free = 0;
+    for (const pin of suggestedPins) {
+      if (!occupiedSegments.has(pin) && !occupiedByModules.has(pin)) free++;
+    }
+    return free;
+  }, [suggestedPins, occupiedSegments, occupiedByModules]);
 
   const suggestionTitle = isAnalogInput
     ? "پایه‌های مجاز ADC1 (بدون تداخل با WiFi)"
@@ -125,8 +127,7 @@ export default function PinSelector({
         ? "پایه‌های پیشنهادی ورودی دیجیتال"
         : "پایه‌های ایمن و پیشنهادی ESP32";
 
-  const inspectedSegment =
-    inspectedPin === null ? undefined : occupiedSegments.get(String(inspectedPin));
+  const inspectedSegment = inspectedPin === null ? undefined : occupiedSegments.get(inspectedPin);
   const inspectedModulePin =
     inspectedPin === null ? undefined : occupiedByModules.get(inspectedPin);
 
@@ -204,79 +205,19 @@ export default function PinSelector({
           </span>
         </div>
         <div className="flex flex-wrap gap-2" dir="ltr">
-          {suggestedPins.map((pinNum) => {
-            const pinStr = String(pinNum);
-            const isSelected = trimmedPin === pinStr;
-            const usedSegment = occupiedSegments.get(pinStr);
-            const usedModule = occupiedByModules.get(pinNum);
-            const isUsed = Boolean(usedSegment || usedModule);
-            const isInputOnly = ADC_INPUT_ONLY_PINS.has(pinNum);
-
-            const usedDetails = usedSegment
-              ? [
-                  usedSegment.title || "قطعه بدون نام",
-                  SEGMENT_TYPE_LABELS.get(usedSegment.type) || "قطعه ثبت‌شده",
-                  usedSegment.group ? `گروه ${usedSegment.group}` : "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
-              : usedModule
-                ? `ماژول ${usedModule.module.title} (${usedModule.role})`
-                : "";
-
-            const hardwareMetadata = getEsp32PinMetadata(pinNum);
-
-            const pinInfoLabel = [
-              `GPIO ${pinStr}`,
-              hardwareMetadata.role,
-              usedSegment
-                ? `اشغال توسط ${usedSegment.title || "قطعه بدون نام"}، ${SEGMENT_TYPE_LABELS.get(usedSegment.type) || "قطعه ثبت‌شده"}`
-                : "در حال حاضر آزاد",
-              hardwareMetadata.note,
-            ]
-              .filter(Boolean)
-              .join(" · ");
-
-            const tooltipText = isUsed
-              ? `GPIO ${pinStr} اشغال است — ${usedDetails}`
-              : isInputOnly
-                ? `GPIO ${pinStr} (فقط ورودی — ایده‌آل برای سنسور)`
-                : `انتخاب GPIO ${pinStr}`;
-
-            const pinButton = (
-              <button
-                key={pinNum}
-                type="button"
-                aria-disabled={isUsed || undefined}
-                aria-pressed={isSelected}
-                aria-label={pinInfoLabel}
-                aria-describedby={inspectedPin === pinNum ? "esp32-pin-inspection" : undefined}
-                onPointerEnter={() => setInspectedPin(pinNum)}
-                onFocus={() => setInspectedPin(pinNum)}
-                onClick={() => {
-                  setInspectedPin(pinNum);
-
-                  if (!isUsed) setCustomPin(pinStr);
-                }}
-                className={`min-h-11 min-w-11 rounded-xl border px-3 font-mono text-sm font-medium tabular-nums ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
-                  isUsed
-                    ? "cursor-not-allowed border-border-color/60 bg-bg-main text-text-muted/45 line-through"
-                    : isSelected
-                      ? "border-accent3 bg-accent3 font-bold text-accent3-foreground"
-                      : "cursor-pointer border-border-color bg-bg-main text-text-primary hover:border-accent3/60 hover:bg-card-hover-bg"
-                }`}
-              >
-                {pinStr}
-              </button>
-            );
-
-            return (
-              <Tooltip key={pinNum}>
-                <TooltipTrigger render={pinButton} />
-                <TooltipContent>{tooltipText}</TooltipContent>
-              </Tooltip>
-            );
-          })}
+          {suggestedPins.map((pinNum) => (
+            <LocalPinOption
+              key={pinNum}
+              pinNum={pinNum}
+              isSelected={selectedPin === pinNum}
+              usedSegment={occupiedSegments.get(pinNum)}
+              usedModule={occupiedByModules.get(pinNum)}
+              inspected={inspectedPin === pinNum}
+              setInspectedPin={setInspectedPin}
+              setCustomPin={setCustomPin}
+              animationsEnabled={animationsEnabled}
+            />
+          ))}
         </div>
         {inspectedPin !== null && (
           <div
@@ -292,11 +233,9 @@ export default function PinSelector({
                 GPIO {inspectedPin}
               </span>
               <span
-                className={`rounded-md px-2 py-1 text-xs font-semibold ${occupiedSegments.has(String(inspectedPin)) || occupiedByModules.has(inspectedPin) ? "bg-warning-soft text-warning" : "bg-success-soft text-success"}`}
+                className={`rounded-md px-2 py-1 text-xs font-semibold ${inspectedSegment || inspectedModulePin ? "bg-warning-soft text-warning" : "bg-success-soft text-success"}`}
               >
-                {occupiedSegments.has(String(inspectedPin)) || occupiedByModules.has(inspectedPin)
-                  ? "اشغال‌شده"
-                  : "آزاد"}
+                {inspectedSegment || inspectedModulePin ? "اشغال‌شده" : "آزاد"}
               </span>
             </div>
             {inspectedSegment ? (
@@ -366,3 +305,91 @@ export default function PinSelector({
     </div>
   );
 }
+
+const LocalPinOption = memo(function LocalPinOption({
+  pinNum,
+  isSelected,
+  usedSegment,
+  usedModule,
+  inspected,
+  setInspectedPin,
+  setCustomPin,
+  animationsEnabled,
+}: {
+  pinNum: number;
+  isSelected: boolean;
+  usedSegment?: Segment;
+  usedModule?: OccupiedModuleLocalPin;
+  inspected: boolean;
+  setInspectedPin: (pin: number) => void;
+  setCustomPin: (pin: string) => void;
+  animationsEnabled: boolean;
+}) {
+  const pinStr = String(pinNum);
+  const isUsed = Boolean(usedSegment || usedModule);
+  const isInputOnly = ADC_INPUT_ONLY_PINS.has(pinNum);
+
+  const usedDetails = usedSegment
+    ? [
+        usedSegment.title || "قطعه بدون نام",
+        SEGMENT_TYPE_LABELS.get(usedSegment.type) || "قطعه ثبت‌شده",
+        usedSegment.group ? `گروه ${usedSegment.group}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : usedModule
+      ? `ماژول ${usedModule.module.title} (${usedModule.role})`
+      : "";
+
+  const hardwareMetadata = getEsp32PinMetadata(pinNum);
+
+  const pinInfoLabel = [
+    `GPIO ${pinStr}`,
+    hardwareMetadata.role,
+    usedSegment
+      ? `اشغال توسط ${usedSegment.title || "قطعه بدون نام"}، ${SEGMENT_TYPE_LABELS.get(usedSegment.type) || "قطعه ثبت‌شده"}`
+      : "در حال حاضر آزاد",
+    hardwareMetadata.note,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const tooltipText = isUsed
+    ? `GPIO ${pinStr} اشغال است — ${usedDetails}`
+    : isInputOnly
+      ? `GPIO ${pinStr} (فقط ورودی — ایده‌آل برای سنسور)`
+      : `انتخاب GPIO ${pinStr}`;
+
+  const pinButton = (
+    <button
+      type="button"
+      aria-disabled={isUsed || undefined}
+      aria-pressed={isSelected}
+      aria-label={pinInfoLabel}
+      aria-describedby={inspected ? "esp32-pin-inspection" : undefined}
+      onPointerEnter={() => setInspectedPin(pinNum)}
+      onFocus={() => setInspectedPin(pinNum)}
+      onClick={() => {
+        setInspectedPin(pinNum);
+
+        if (!isUsed) setCustomPin(pinStr);
+      }}
+      className={`min-h-11 min-w-11 rounded-xl border px-3 font-mono text-sm font-medium tabular-nums ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+        isUsed
+          ? "cursor-not-allowed border-border-color/60 bg-bg-main text-text-muted/45 line-through"
+          : isSelected
+            ? "border-accent3 bg-accent3 font-bold text-accent3-foreground"
+            : "cursor-pointer border-border-color bg-bg-main text-text-primary hover:border-accent3/60 hover:bg-card-hover-bg"
+      }`}
+    >
+      {pinStr}
+    </button>
+  );
+
+  return (
+    <Tooltip>
+      <TooltipTrigger render={pinButton} />
+      <TooltipContent>{tooltipText}</TooltipContent>
+    </Tooltip>
+  );
+});
