@@ -5,22 +5,30 @@ import { DeleteButton } from "@/components/ui/delete-button";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { Download, HardDrive } from "@/components/ui/hugeicons-groups/media";
 import { Mic, Trash2 } from "@/components/ui/hugeicons-groups/shell";
+import { Select } from "@/components/ui/select";
 import { useIoTStore } from "@/features/iot";
 import {
   AndroidRuntimePermissions,
+  type AndroidSherpaModelsState,
   type AndroidSileroVadState,
   type AndroidSpeechEngineStatus,
   type AndroidSpeechModel,
   type AndroidSpeechModelsState,
+  deleteAndroidSherpaModel,
   deleteAndroidSileroVadModel,
   deleteAndroidSpeechModel,
+  getAndroidSherpaModelsState,
   getAndroidSileroVadState,
   getAndroidSpeechModels,
   isAndroidNativeRuntime,
+  pickAndroidSherpaModel,
+  pickAndroidSherpaModelFolder,
   pickAndroidSileroVadModel,
   pickAndroidSpeechModel,
   pickAndroidSpeechModelFolder,
+  setAndroidActiveSherpaModel,
   setAndroidActiveSpeechModel,
+  setAndroidSpeechEngine,
   warmupAndroidSpeechModel,
 } from "@/lib/capacitor/android-permissions";
 import {
@@ -89,10 +97,16 @@ export function SpeechModelManager() {
   const showToast = useIoTStore((state) => state.showToast);
   const isListening = useIoTStore((state) => state.isListening);
   const [state, setState] = useState<AndroidSpeechModelsState>({ models: [], activeModelId: "" });
+  const [sherpa, setSherpa] = useState<AndroidSherpaModelsState | null>(null);
+  const [sherpaError, setSherpaError] = useState("");
   const [silero, setSilero] = useState<AndroidSileroVadState | null>(null);
   const [sileroError, setSileroError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [busyMode, setBusyMode] = useState<"idle" | "import" | "silero" | "update">("idle");
+
+  const [busyMode, setBusyMode] = useState<"idle" | "import" | "sherpa" | "silero" | "update">(
+    "idle",
+  );
+
   const isAndroid = isAndroidNativeRuntime();
   const busy = busyMode !== "idle";
 
@@ -134,6 +148,20 @@ export function SpeechModelManager() {
         removeStateListener = handle.remove;
       })
       .catch(() => undefined);
+
+    void getAndroidSherpaModelsState()
+      .then((result) => {
+        if (active) setSherpa(result);
+      })
+      .catch((error) => {
+        if (active)
+          setSherpaError(
+            formatSpeechModelErrorMessage(
+              error instanceof Error ? error.message : "",
+              "خواندن فهرست مدل‌های فارسی ناموفق بود.",
+            ),
+          );
+      });
 
     // Older APKs can still manage Vosk even when the OTA exposes newer Silero controls.
     void getAndroidSileroVadState()
@@ -179,6 +207,34 @@ export function SpeechModelManager() {
   if (!isAndroid) return null;
 
   const activeModel = state.models.find((model) => model.id === state.activeModelId) ?? null;
+
+  const hasSherpaModel = sherpa?.models.some((model) => model.active) ?? false;
+  const sherpaBusy = busy || isListening;
+
+  const updateSherpa = async (action: () => Promise<AndroidSherpaModelsState | null>) => {
+    if (sherpaBusy) return;
+    setBusyMode("sherpa");
+
+    try {
+      const next = await action();
+
+      if (next) setSherpa(next);
+    } finally {
+      setBusyMode("idle");
+    }
+  };
+
+  const reportSherpaError = (error: Error) => {
+    showToast(
+      formatSpeechModelErrorMessage(error.message, "تغییر تنظیمات مدل فارسی ناموفق بود."),
+      "error",
+    );
+  };
+
+  const importSherpa = (source: "zip" | "folder") => {
+    const pick = source === "zip" ? pickAndroidSherpaModel : pickAndroidSherpaModelFolder;
+    void updateSherpa(() => pick({ activate: !hasSherpaModel })).catch(reportSherpaError);
+  };
 
   const handleSileroImport = async () => {
     if (busy) return;
@@ -316,8 +372,53 @@ export function SpeechModelManager() {
       <PlatformHeading as="h3" icon={Mic}>
         مدل صوتی آفلاین
       </PlatformHeading>
+      {sherpa ? (
+        <div className="grid min-w-0 gap-2">
+          <label
+            htmlFor="offline-speech-engine"
+            className="text-sm font-semibold text-text-primary"
+          >
+            موتور تشخیص گفتار فعال
+          </label>
+          <Select
+            id="offline-speech-engine"
+            className="min-h-11 w-full min-w-0"
+            value={sherpa.activeEngine}
+            disabled={sherpaBusy}
+            onChange={(event) => {
+              const engine = event.target.value;
+
+              if (engine === "vosk" || engine === "sherpa") {
+                void updateSherpa(() => setAndroidSpeechEngine(engine)).catch(reportSherpaError);
+              }
+            }}
+          >
+            <option value="vosk">Vosk (سبک و استریمینگ)</option>
+            <option value="sherpa" disabled={!hasSherpaModel}>
+              Sherpa-ONNX (دقیق · فارسی)
+            </option>
+          </Select>
+          {!hasSherpaModel && (
+            <p className="text-xs leading-5 text-text-secondary">
+              برای انتخاب <bdi dir="ltr">Sherpa-ONNX</bdi> ابتدا یک مدل آن را فعال کنید.
+            </p>
+          )}
+          {sherpa.activeEngine === "sherpa" && (
+            <p role="status" className="text-xs leading-5 text-text-secondary">
+              انتخاب شما ذخیره شد. شنود همیشگی در این نسخه همچنان از <bdi dir="ltr">Vosk</bdi>{" "}
+              استفاده می‌کند.
+            </p>
+          )}
+        </div>
+      ) : sherpaError ? (
+        <p role="status" className="text-xs leading-5 text-text-secondary">
+          {sherpaError}
+        </p>
+      ) : null}
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-text-secondary">
-        <span>موتور فعال:</span>
+        <span>
+          مدل <bdi dir="ltr">Vosk</bdi>:
+        </span>
         <strong className="min-w-0 wrap-anywhere font-semibold text-text-primary">
           {activeModel ? activeModel.name : "سرویس پیش‌فرض اندروید"}
         </strong>
@@ -428,6 +529,83 @@ export function SpeechModelManager() {
         >
           بازگشت به موتور اندروید
         </button>
+      )}
+
+      {sherpa && (
+        <div className="min-w-0 space-y-3 border-t border-border-color pt-3">
+          <p className="text-sm font-semibold text-text-primary">
+            مدل‌های <bdi dir="ltr">Sherpa-ONNX</bdi> (مانند <bdi dir="ltr">Shenava</bdi>)
+          </p>
+          <div className="grid min-w-0 gap-2 @md/settings-card:grid-cols-2">
+            <button
+              type="button"
+              disabled={sherpaBusy}
+              className={primaryAction}
+              onClick={() => importSherpa("zip")}
+              aria-label="افزودن فایل ZIP مدل Sherpa-ONNX"
+            >
+              <PlatformIcon icon={Download} /> افزودن فایل <bdi dir="ltr">ZIP</bdi>
+            </button>
+            <button
+              type="button"
+              disabled={sherpaBusy}
+              className={secondaryAction}
+              onClick={() => importSherpa("folder")}
+              aria-label="انتخاب پوشهٔ مدل Sherpa-ONNX"
+            >
+              <PlatformIcon icon={HardDrive} /> انتخاب پوشهٔ مدل
+            </button>
+          </div>
+          {busyMode === "sherpa" && (
+            <p role="status" className="text-xs text-text-secondary">
+              در حال بررسی مدل…
+            </p>
+          )}
+          {sherpa.models.map((model) => (
+            <div
+              key={model.id}
+              className="grid min-w-0 gap-2 border-t border-border-color pt-3 @xl/settings-card:grid-cols-[minmax(0,1fr)_auto] @xl/settings-card:items-center"
+            >
+              <div className="min-w-0">
+                <bdi className="wrap-anywhere text-sm font-semibold text-text-primary">
+                  {model.name}
+                </bdi>
+                <p className="mt-1 text-xs leading-5 text-text-secondary">
+                  <bdi dir="ltr">
+                    {model.kind === "nemo_ctc" ? "CTC" : "RNNT"} ·{" "}
+                    {formatModelSize(model.sizeBytes)}
+                  </bdi>
+                  {model.active && (
+                    <span className="ms-2 font-semibold text-accent3">مدل فعال</span>
+                  )}
+                </p>
+              </div>
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                {!model.active && (
+                  <button
+                    type="button"
+                    className={`${secondaryAction} flex-1`}
+                    disabled={sherpaBusy}
+                    aria-label={`فعال‌کردن مدل ${model.name}`}
+                    onClick={() =>
+                      void updateSherpa(() => setAndroidActiveSherpaModel(model.id)).catch(
+                        reportSherpaError,
+                      )
+                    }
+                  >
+                    <PlatformIcon icon={Check} /> فعال‌کردن مدل
+                  </button>
+                )}
+                <DeleteButton
+                  label={`حذف مدل ${model.name}`}
+                  disabled={sherpaBusy}
+                  onConfirm={() => updateSherpa(() => deleteAndroidSherpaModel(model.id))}
+                  onError={reportSherpaError}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
       )}
 
       <div className="grid min-w-0 gap-2 border-t border-border-color pt-3 @xl/settings-card:grid-cols-[minmax(0,1fr)_auto] @xl/settings-card:items-center">

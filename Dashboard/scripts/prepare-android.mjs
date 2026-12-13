@@ -9,6 +9,7 @@ import {
   prepareDailyIconShortcutsPlugin,
 } from "./native/daily-icon-shortcuts.mjs";
 import { prepareKotlinVoiceEngine } from "./native/kotlin-voice-engine.mjs";
+import { prepareSherpaAsrEngine } from "./native/sherpa-asr-engine.mjs";
 import { prepareSileroAsset, prepareSileroVadGate } from "./native/silero-vad-gate.mjs";
 
 const ANDROID_ROOT = path.resolve("android");
@@ -59,6 +60,7 @@ async function prepareMainActivity() {
 
   const packageName = packageMatch[1];
   await prepareKotlinVoiceEngine(path.dirname(activityPath), packageName);
+  await prepareSherpaAsrEngine(path.dirname(activityPath), packageName);
   await prepareSileroVadGate(path.dirname(activityPath), packageName);
   await prepareAlwaysOnVoiceService(path.dirname(activityPath), packageName);
   await prepareNativePermissionsPlugin(path.dirname(activityPath), packageName);
@@ -716,9 +718,21 @@ async function configureReleaseOptimization() {
     "-keep class com.k2fsa.sherpa.onnx.Vad { *; }",
     "-keep class com.k2fsa.sherpa.onnx.*VadModelConfig { *; }",
     "-keep class com.k2fsa.sherpa.onnx.SpeechSegment { *; }",
-  ].join("\n");
-  if (!rules.includes(sherpaRules)) {
-    rules = rules.trimEnd() + "\n\n" + sherpaRules + "\n";
+    "-keep class com.k2fsa.sherpa.onnx.OfflineRecognizer { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.OfflineRecognizerConfig { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.OfflineRecognizerResult { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.OfflineModelConfig { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.FeatureConfig { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.OfflineStream { *; }",
+    // The JNI reader also inspects nested defaults for unused model families.
+    "-keep class com.k2fsa.sherpa.onnx.Offline*ModelConfig { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.HomophoneReplacerConfig { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.QnnConfig { *; }",
+  ].filter((rule) => !rules.includes(rule));
+  if (sherpaRules.length) {
+    rules = rules.trimEnd() + "\n\n" + sherpaRules.join("\n") + "\n";
     rulesChanged = true;
   }
   if (!rules.includes(logStripRulesMarker)) {

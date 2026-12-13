@@ -1504,6 +1504,94 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         });
     }
 
+    private interface SherpaAction {
+        void run(SherpaModelStore store) throws Exception;
+    }
+
+    private void withSherpaModels(PluginCall call, SherpaAction action) {
+        speechModelExecutor.execute(() -> {
+            try {
+                SherpaModelStore store = new SherpaModelStore(getContext().getFilesDir(), speechModelPreferences());
+                if (action != null) {
+                    action.run(store);
+                    AlwaysOnVoiceService.requestConfigReload();
+                }
+                JSArray models = new JSArray();
+                for (SherpaModelStore.Model model : store.models()) {
+                    JSObject item = new JSObject();
+                    item.put("id", model.getId());
+                    item.put("name", model.getName());
+                    item.put("kind", model.getKind());
+                    item.put("sizeBytes", model.getSizeBytes());
+                    item.put("active", model.getActive());
+                    models.put(item);
+                }
+                JSObject state = new JSObject();
+                state.put("models", models);
+                state.put("activeEngine", store.activeEngine());
+                call.resolve(state);
+            } catch (IllegalArgumentException invalid) {
+                call.reject(invalid.getMessage());
+            } catch (Exception error) {
+                call.reject("مدیریت مدل Sherpa-ONNX ناموفق بود؛ فایل و فضای خالی گوشی را بررسی کنید.");
+            }
+        });
+    }
+
+    @PluginMethod public void getSherpaModelsState(PluginCall call) {
+        withSherpaModels(call, null);
+    }
+    @PluginMethod public void setSpeechEngine(PluginCall call) {
+        withSherpaModels(call, store -> store.setEngine(call.getString("engine", "")));
+    }
+    @PluginMethod public void setActiveSherpaModel(PluginCall call) {
+        withSherpaModels(call, store -> store.activate(call.getString("modelId", "")));
+    }
+    @PluginMethod public void deleteSherpaModel(PluginCall call) {
+        withSherpaModels(call, store -> store.delete(call.getString("modelId", "")));
+    }
+    @PluginMethod public void pickSherpaModel(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(call, intent, "sherpaZipPicked");
+    }
+    @PluginMethod public void pickSherpaModelFolder(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivityForResult(call, intent, "sherpaFolderPicked");
+    }
+    @ActivityCallback private void sherpaZipPicked(PluginCall call, ActivityResult result) {
+        importSherpa(call, result, false);
+    }
+    @ActivityCallback private void sherpaFolderPicked(PluginCall call, ActivityResult result) {
+        importSherpa(call, result, true);
+    }
+    private void importSherpa(PluginCall call, ActivityResult result, boolean folder) {
+        if (call == null) return;
+        if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null
+                || result.getData().getData() == null) {
+            JSObject cancelled = new JSObject();
+            cancelled.put("cancelled", true);
+            call.resolve(cancelled);
+            return;
+        }
+        Uri uri = result.getData().getData();
+        if (!"content".equals(uri.getScheme())) {
+            call.reject("مسیر مدل انتخاب‌شده معتبر نیست.");
+            return;
+        }
+        withSherpaModels(call, store -> {
+            File staging = store.staging();
+            try {
+                String name = folder ? stageModelFolder(uri, staging) : stageModelZip(uri, staging);
+                store.install(staging, name, Boolean.TRUE.equals(call.getBoolean("activate", false)));
+            } finally {
+                deleteRecursively(staging);
+            }
+        });
+    }
+
     @PluginMethod public void pickSpeechModel(PluginCall call) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -1637,6 +1725,11 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         File modelsRoot = getSpeechModelsRoot();
         File staging = new File(modelsRoot, ".import-" + UUID.randomUUID().toString());
         if (!staging.mkdirs()) throw new IOException("آماده‌سازی فضای موقت مدل ناموفق بود.");
+        try {
+            return finalizeImportedSpeechModel(modelsRoot, staging, stageModelZip(uri, staging), activate);
+        } catch (Exception error) { deleteRecursively(staging); throw error; }
+    }
+    private String stageModelZip(Uri uri, File staging) throws IOException {
         long expandedBytes = 0;
         int entryCount = 0;
         try (InputStream source = getContext().getContentResolver().openInputStream(uri)) {
@@ -1650,6 +1743,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                     while (entryName.startsWith("./")) entryName = entryName.substring(2);
                     if (entryName.isEmpty() || ".".equals(entryName)) { zip.closeEntry(); continue; }
                     if (entryName.startsWith("/") || entryName.matches("^[A-Za-z]:.*")) throw new IOException("فایل ZIP شامل مسیر ناامن است.");
+                    if (entryName.split("/", 33).length > 32) throw new IOException("مسیر مدل بیش از حد طولانی است.");
                     for (String part : entryName.split("/")) if ("..".equals(part)) throw new IOException("فایل ZIP شامل مسیر ناامن است.");
                     File target = new File(staging, entryName);
                     if (!target.getCanonicalPath().startsWith(stagingPath)) throw new IOException("فایل ZIP شامل مسیر خارج از پوشه مدل است.");
@@ -1671,10 +1765,11 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                 }
             }
             if (entryCount == 0) throw new IOException("فایل انتخاب‌شده یک آرشیو ZIP معتبر نیست یا خالی است.");
-            return finalizeImportedSpeechModel(modelsRoot, staging, getDocumentDisplayName(uri), activate);
-        } catch (Exception error) { deleteRecursively(staging); throw error; }
+            return getDocumentDisplayName(uri);
+        }
     }
-    private void copyDocumentTree(Uri treeUri, String documentId, File targetDirectory, String stagingPath, int[] counters, long[] copiedBytes) throws IOException {
+    private void copyDocumentTree(Uri treeUri, String documentId, File targetDirectory, String stagingPath, int[] counters, long[] copiedBytes, int depth) throws IOException {
+        if (depth > 32) throw new IOException("تعداد پوشه‌های تو‌در‌تو بیش از حد مجاز است.");
         Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, documentId);
         String[] projection = new String[] {
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
@@ -1697,7 +1792,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                 if (!target.getCanonicalPath().startsWith(stagingPath)) throw new IOException("پوشه انتخاب‌شده شامل مسیر نامعتبر است.");
                 if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mimeType)) {
                     if (!target.isDirectory() && !target.mkdirs()) throw new IOException("ساخت پوشه موقت برای مدل ناموفق بود.");
-                    copyDocumentTree(treeUri, childId, target, stagingPath, counters, copiedBytes);
+                    copyDocumentTree(treeUri, childId, target, stagingPath, counters, copiedBytes, depth + 1);
                 } else {
                     Uri fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId);
                     try (InputStream rawInput = getContext().getContentResolver().openInputStream(fileUri)) {
@@ -1719,20 +1814,21 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         }
     }
     private JSObject importSpeechModelFolder(Uri treeUri, boolean activate) throws Exception {
-        String rootDocumentId = DocumentsContract.getTreeDocumentId(treeUri);
-        if (rootDocumentId == null || rootDocumentId.isEmpty()) throw new IOException("پوشه انتخاب‌شده قابل خواندن نیست.");
         File modelsRoot = getSpeechModelsRoot();
         File staging = new File(modelsRoot, ".import-" + UUID.randomUUID().toString());
         if (!staging.mkdirs()) throw new IOException("آماده‌سازی فضای موقت مدل ناموفق بود.");
         try {
-            String stagingPath = staging.getCanonicalPath() + File.separator;
-            int[] counters = new int[] { 0 };
-            long[] copiedBytes = new long[] { 0L };
-            copyDocumentTree(treeUri, rootDocumentId, staging, stagingPath, counters, copiedBytes);
-            if (counters[0] == 0) throw new IOException("پوشه انتخاب‌شده خالی است.");
-            String fallbackName = getDocumentTreeDisplayName(treeUri, rootDocumentId);
-            return finalizeImportedSpeechModel(modelsRoot, staging, fallbackName, activate);
+            return finalizeImportedSpeechModel(modelsRoot, staging, stageModelFolder(treeUri, staging), activate);
         } catch (Exception error) { deleteRecursively(staging); throw error; }
+    }
+    private String stageModelFolder(Uri treeUri, File staging) throws IOException {
+        String rootDocumentId = DocumentsContract.getTreeDocumentId(treeUri);
+        if (rootDocumentId == null || rootDocumentId.isEmpty()) throw new IOException("پوشه انتخاب‌شده قابل خواندن نیست.");
+        String stagingPath = staging.getCanonicalPath() + File.separator;
+        int[] counters = new int[] { 0 };
+        copyDocumentTree(treeUri, rootDocumentId, staging, stagingPath, counters, new long[] { 0L }, 0);
+        if (counters[0] == 0) throw new IOException("پوشه انتخاب‌شده خالی است.");
+        return getDocumentTreeDisplayName(treeUri, rootDocumentId);
     }
     private void deleteRecursively(File file) {
         if (file == null || !file.exists()) return;
