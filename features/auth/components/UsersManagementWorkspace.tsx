@@ -365,7 +365,7 @@ export function UsersManagementWorkspace() {
                   onClick={handleBackToUsers}
                   className="min-h-11 px-2"
                 >
-                  <ChevronLeft className="size-4" aria-hidden="true" />
+                  <ChevronLeft className="size-4 rtl:-scale-x-100" aria-hidden="true" />
                   بازگشت به فهرست کاربران
                 </Button>
               </div>

@@ -244,7 +244,7 @@ export function TimeInput({
           sideOffset={6}
           onPointerDown={(e) => e.stopPropagation()}
           className={cn(
-            "z-[120] max-w-[calc(100vw-1rem)] rounded-2xl border border-border-color bg-card-bg-solid p-2.5 text-text-primary shadow-xl ring-1 ring-foreground/5",
+            "z-[120] max-w-[calc(100vw-1rem)] rounded-2xl border border-border-color bg-card-bg-solid p-2 text-text-primary shadow-xl ring-1 ring-foreground/5",
             showSeconds ? "w-80" : "w-64",
           )}
         >
@@ -258,7 +258,7 @@ export function TimeInput({
                 <button
                   type="button"
                   onClick={handleSelectNow}
-                  className="cursor-pointer rounded-md border border-border-color bg-bg-main px-2 py-0.5 text-[10px] font-semibold text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                  className="cursor-pointer rounded-md border border-border-color bg-bg-main px-2 py-0.5 text-[10px] font-semibold text-text-secondary [-webkit-tap-highlight-color:transparent] transition-colors hover:border-accent3 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
                   اکنون
                 </button>
@@ -273,7 +273,7 @@ export function TimeInput({
                 <span className="block text-center text-[10px] font-medium text-text-muted">
                   ساعت
                 </span>
-                <div className="custom-scrollbar grid max-h-40 grid-cols-2 gap-1 overflow-y-auto rounded-xl border border-border-color/70 bg-bg-main/60 p-1">
+                <div className="custom-scrollbar grid max-h-40 grid-cols-2 gap-1 overflow-y-auto overscroll-contain rounded-lg border border-border-color/70 bg-bg-main/60 p-1">
                   {HOURS.map((h) => {
                     const active = h === hour;
 
@@ -284,7 +284,7 @@ export function TimeInput({
                         aria-pressed={active}
                         onClick={() => handleSelectHour(h)}
                         className={cn(
-                          "h-7 cursor-pointer rounded-lg font-mono text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                          "h-7 cursor-pointer rounded-sm font-mono text-xs font-semibold tabular-nums [-webkit-tap-highlight-color:transparent] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                           active
                             ? "bg-accent3 text-accent3-foreground"
                             : "text-text-secondary hover:bg-sidebar-hover hover:text-text-primary",
@@ -301,7 +301,7 @@ export function TimeInput({
                 <span className="block text-center text-[10px] font-medium text-text-muted">
                   دقیقه
                 </span>
-                <div className="custom-scrollbar grid max-h-40 grid-cols-2 gap-1 overflow-y-auto rounded-xl border border-border-color/70 bg-bg-main/60 p-1">
+                <div className="custom-scrollbar grid max-h-40 grid-cols-2 gap-1 overflow-y-auto overscroll-contain rounded-lg border border-border-color/70 bg-bg-main/60 p-1">
                   {MINUTES.map((m) => {
                     const active = m === minute;
 
@@ -312,7 +312,7 @@ export function TimeInput({
                         aria-pressed={active}
                         onClick={() => handleSelectMinute(m)}
                         className={cn(
-                          "h-7 cursor-pointer rounded-lg font-mono text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                          "h-7 cursor-pointer rounded-sm font-mono text-xs font-semibold tabular-nums [-webkit-tap-highlight-color:transparent] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                           active
                             ? "bg-accent3 text-accent3-foreground"
                             : "text-text-secondary hover:bg-sidebar-hover hover:text-text-primary",
@@ -330,7 +330,7 @@ export function TimeInput({
                   <span className="block text-center text-[10px] font-medium text-text-muted">
                     ثانیه
                   </span>
-                  <div className="custom-scrollbar grid max-h-40 grid-cols-2 gap-1 overflow-y-auto rounded-xl border border-border-color/70 bg-bg-main/60 p-1">
+                  <div className="custom-scrollbar grid max-h-40 grid-cols-2 gap-1 overflow-y-auto overscroll-contain rounded-lg border border-border-color/70 bg-bg-main/60 p-1">
                     {SECONDS.map((s) => {
                       const active = s === second;
 
@@ -341,7 +341,7 @@ export function TimeInput({
                           aria-pressed={active}
                           onClick={() => handleSelectSecond(s)}
                           className={cn(
-                            "h-7 cursor-pointer rounded-lg font-mono text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                            "h-7 cursor-pointer rounded-sm font-mono text-xs font-semibold tabular-nums [-webkit-tap-highlight-color:transparent] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                             active
                               ? "bg-accent3 text-accent3-foreground"
                               : "text-text-secondary hover:bg-sidebar-hover hover:text-text-primary",

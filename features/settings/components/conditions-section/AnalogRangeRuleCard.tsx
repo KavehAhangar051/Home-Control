@@ -78,7 +78,7 @@ export function AnalogRangeRuleCard({
 
   return (
     <div
-      className={`rounded-lg p-2.5 ring-1 ring-inset transition-colors ${
+      className={`rounded-lg border border-transparent p-2.5 ring-1 ring-inset transition-colors ${
         isCurrentlyActive
           ? "bg-success/5 ring-success/40"
           : isEnabled

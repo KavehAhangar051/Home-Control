@@ -289,7 +289,7 @@ function ThermostatCardBody({
                       type="button"
                       onClick={handleRefreshSensor}
                       aria-label={`به‌روزرسانی دمای ${device.title}`}
-                      className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-colors hover:border-accent3/60 hover:text-text-primary active:scale-[0.96]"
+                      className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-colors hover:border-accent3/60 hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.96]"
                     >
                       <RefreshCw
                         className={`size-3.5 ${isRefreshing ? "animate-spin" : ""}`}
@@ -313,7 +313,7 @@ function ThermostatCardBody({
               onClick={() => handleStepTarget(-0.5)}
               disabled={activeTargetC <= MIN_THERMOSTAT_TARGET_C}
               aria-label="کاهش دمای هدف"
-              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg-solid text-text-primary transition-[background-color,border-color,transform] duration-150 hover:border-accent3/60 active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-40 sm:size-9"
+              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg-solid text-text-primary transition-[background-color,border-color,transform] duration-150 hover:border-accent3/60 [-webkit-tap-highlight-color:transparent] active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-40 sm:size-9"
             >
               <Minus className="size-4" aria-hidden="true" />
             </button>
@@ -333,7 +333,7 @@ function ThermostatCardBody({
               onClick={() => handleStepTarget(0.5)}
               disabled={activeTargetC >= MAX_THERMOSTAT_TARGET_C}
               aria-label="افزایش دمای هدف"
-              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg-solid text-text-primary transition-[background-color,border-color,transform] duration-150 hover:border-accent3/60 active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-40 sm:size-9"
+              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-card-bg-solid text-text-primary transition-[background-color,border-color,transform] duration-150 hover:border-accent3/60 [-webkit-tap-highlight-color:transparent] active:scale-[0.95] disabled:cursor-not-allowed disabled:opacity-40 sm:size-9"
             >
               <Plus className="size-4" aria-hidden="true" />
             </button>
@@ -377,7 +377,7 @@ function ThermostatCardBody({
               type="button"
               aria-pressed={isActive}
               onClick={() => handleModeChange(item.id)}
-              className={`min-h-8 cursor-pointer touch-manipulation rounded-lg px-1.5 text-[11px] font-semibold transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+              className={`min-h-8 cursor-pointer touch-manipulation rounded-lg px-1.5 text-[11px] font-semibold transition-[background-color,color,transform] duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                 isActive
                   ? "bg-accent3 text-accent3-foreground shadow-2xs"
                   : "text-text-secondary hover:text-text-primary"

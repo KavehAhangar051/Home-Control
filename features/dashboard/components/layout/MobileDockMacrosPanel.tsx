@@ -29,7 +29,7 @@ export default function MobileDockMacrosPanel({
         <span className="font-mono text-xs tabular-nums text-text-muted">{macros.length} مورد</span>
       </div>
 
-      <div className="custom-scrollbar flex max-h-60 flex-col gap-1 overflow-y-auto overscroll-y-contain pe-0.5">
+      <div className="custom-scrollbar flex max-h-60 flex-col gap-1 overflow-y-auto overscroll-contain pe-0.5">
         {macros.map((macro) => {
           const isRecent = recentMacroId === macro.id;
 
@@ -40,7 +40,7 @@ export default function MobileDockMacrosPanel({
               onClick={() => onExecuteMacro(macro)}
               aria-label={`اجرای دکمه سفارشی ${macro.title}`}
               className={cn(
-                "group flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl border px-2 py-1 text-start transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.98]",
+                "group flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl border px-2 py-1 text-start [-webkit-tap-highlight-color:transparent] transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.98]",
                 isRecent
                   ? "border-accent3/45 bg-accent3/12 text-text-primary"
                   : "border-transparent bg-bg-main/60 text-text-primary hover:border-border-color hover:bg-sidebar-hover",
@@ -48,7 +48,7 @@ export default function MobileDockMacrosPanel({
             >
               <span
                 className={cn(
-                  "flex size-8 shrink-0 items-center justify-center rounded-xl border transition-colors duration-150",
+                  "flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150",
                   isRecent
                     ? "border-accent3 bg-accent3 text-accent3-foreground"
                     : "border-border-color bg-card-bg-solid text-accent3 group-hover:border-accent3/40 group-hover:bg-accent3 group-hover:text-accent3-foreground",

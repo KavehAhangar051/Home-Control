@@ -306,7 +306,7 @@ export function ExpandableTabs({
                 onPointerDown={() => onTabPointerDown?.(item.id)}
                 onFocus={() => onTabFocus?.(item.id)}
                 className={cn(
-                  "relative isolate flex h-10 w-9 min-[360px]:size-11 shrink-0 touch-manipulation items-center justify-center rounded-[16px] min-[360px]:rounded-[18px] text-xs font-medium outline-none select-none transition-[transform,color] duration-100 ease-out active:scale-[0.92]",
+                  "relative isolate flex h-10 w-9 min-[360px]:size-11 shrink-0 touch-manipulation items-center justify-center rounded-[16px] min-[360px]:rounded-[18px] text-xs font-medium outline-none select-none transition-[transform,color] duration-100 ease-out [-webkit-tap-highlight-color:transparent] active:scale-[0.92]",
                   "focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-1 focus-visible:ring-offset-card-bg-solid",
                   item.disabled
                     ? "cursor-not-allowed opacity-35 text-text-muted active:scale-100"

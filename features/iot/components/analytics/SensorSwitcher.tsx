@@ -39,7 +39,7 @@ export function SensorSwitcher({ sensors, selectedId, onSelect, readings }: Sens
               aria-pressed={active}
               onClick={() => onSelect(sensor.id)}
               className={cn(
-                "flex min-h-11 shrink-0 snap-start cursor-pointer items-center gap-2 rounded-xl border px-2.5 text-start active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                "flex min-h-11 shrink-0 snap-start cursor-pointer items-center gap-2 rounded-xl border px-2.5 text-start [-webkit-tap-highlight-color:transparent] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                 "transition-[background-color,border-color,color,transform] duration-150 motion-reduce:transition-none",
                 active
                   ? "border-accent3/60 bg-accent3/10 text-text-primary"

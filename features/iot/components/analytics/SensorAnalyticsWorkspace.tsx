@@ -513,7 +513,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
                 aria-pressed={rangeId === option.id}
                 onClick={() => handleSelectRange(option.id)}
                 className={cn(
-                  "min-h-9 flex-1 cursor-pointer rounded-lg px-2 text-xs font-semibold active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                  "min-h-9 flex-1 cursor-pointer rounded-lg px-2 text-xs font-semibold [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                   "transition-colors duration-150 motion-reduce:transition-none",
                   rangeId === option.id
                     ? "bg-accent3 text-accent3-foreground"

@@ -301,7 +301,7 @@ function RgbControllerCardBody({ device, segmentsById }: RgbControllerCardBodyPr
           onClick={handleToggleMasterPower}
           aria-pressed={isAnyOn}
           aria-label={isAnyOn ? `خاموش کردن ${device.title}` : `روشن کردن ${device.title}`}
-          className={`inline-flex size-10 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-xl border transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+          className={`inline-flex size-10 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-xl border transition-[background-color,border-color,color,transform] duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
             isAnyOn
               ? "border-accent3 bg-accent3 text-accent3-foreground shadow-2xs"
               : "border-border-color bg-secondary text-text-secondary hover:border-accent3/60 hover:text-text-primary"
@@ -326,7 +326,7 @@ function RgbControllerCardBody({ device, segmentsById }: RgbControllerCardBodyPr
               onClick={() => handleApplyHex(preset.hex)}
               aria-label={`انتخاب رنگ ${preset.label}`}
               aria-pressed={isSelected}
-              className={`h-7 w-full cursor-pointer touch-manipulation rounded-lg border transition-transform duration-150 hover:scale-[1.06] active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+              className={`h-7 w-full cursor-pointer touch-manipulation rounded-lg border transition-transform duration-150 hover:scale-[1.06] [-webkit-tap-highlight-color:transparent] active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                 isSelected ? "border-text-primary ring-2 ring-accent3/70" : "border-border-color/80"
               }`}
               style={{ backgroundColor: preset.hex }}

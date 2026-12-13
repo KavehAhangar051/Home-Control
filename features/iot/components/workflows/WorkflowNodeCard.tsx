@@ -222,7 +222,7 @@ const WorkflowNodeBodyRouter = React.memo(function WorkflowNodeBodyRouter({
           <button
             type="button"
             onClick={handleTriggerPulseClick}
-            className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-success px-3 text-xs font-bold text-success-foreground transition-[background-color,transform] duration-150 hover:bg-success/90 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success"
+            className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-success px-3 text-xs font-bold text-success-foreground transition-[background-color,transform] duration-150 hover:bg-success/90 [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success"
           >
             <Play className="size-3.5" aria-hidden="true" />
             <span>ارسال پالس</span>

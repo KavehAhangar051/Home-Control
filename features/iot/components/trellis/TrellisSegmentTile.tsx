@@ -174,7 +174,7 @@ export default React.memo(function TrellisSegmentTile({
                     aria-label={`باز کردن ${segment.title} در پنجره مستقل`}
                     className="flex size-6 cursor-pointer items-center justify-center rounded-lg border border-transparent text-text-muted transition-colors md:hover:border-border-color md:hover:bg-secondary md:hover:text-text-primary"
                   >
-                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                    <ExternalLink className="size-3.5 rtl:-scale-x-100" aria-hidden="true" />
                   </button>
                 }
               />

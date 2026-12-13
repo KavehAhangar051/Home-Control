@@ -604,7 +604,7 @@ export default function CompositeDevicesWorkspace() {
                       aria-pressed={isSelected}
                       disabled={Boolean(editingDevice) && !isSelected}
                       onClick={() => handleSelectKind(item.kind)}
-                      className={`flex cursor-pointer flex-col items-start gap-2 rounded-xl border p-3 text-start transition-[background-color,border-color,transform] duration-150 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45 ${
+                      className={`flex cursor-pointer flex-col items-start gap-2 rounded-xl border p-3 text-start transition-[background-color,border-color,transform] duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45 ${
                         isSelected
                           ? "border-accent3 bg-accent3/10"
                           : "border-border-color bg-bg-main/60 hover:border-accent3/45"

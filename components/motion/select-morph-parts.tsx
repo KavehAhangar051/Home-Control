@@ -301,7 +301,7 @@ export function MorphSelectContent({
                     variants={context.reduceMotion || context.instant ? undefined : listVariants}
                     onKeyDown={onKeyDown}
                     className={cn(
-                      "pointer-events-auto custom-scrollbar max-h-[min(18rem,calc(100dvh-8rem))] overflow-y-auto p-2",
+                      "pointer-events-auto custom-scrollbar max-h-[min(18rem,calc(100dvh-8rem))] overflow-y-auto overscroll-contain p-2",
                       listClassName,
                     )}
                   >
