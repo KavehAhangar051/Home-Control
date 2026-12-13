@@ -1,4 +1,5 @@
 #include "NvsHwModuleStorage.h"
+#include "NvsStorageHelper.h"
 #include <HwModuleManager.h>
 #include <Arduino.h>
 #include <cstdio>
@@ -44,10 +45,8 @@ template <typename OutResult> bool loadModuleBank(Preferences& prefs, char bank,
   }
   out.hwModuleCount = 0;
 
-  char countKey[8];
-  char versionKey[8];
-  snprintf(countKey, sizeof(countKey), "%cCount", bank);
-  snprintf(versionKey, sizeof(versionKey), "%cVer", bank);
+  const char* countKey = nvs_helper::getBankCountKey(bank);
+  const char* versionKey = nvs_helper::getBankVersionKey(bank);
 
   const int count = prefs.getInt(countKey, -1);
   const uint8_t version = prefs.getUChar(versionKey, 0);
@@ -55,9 +54,10 @@ template <typename OutResult> bool loadModuleBank(Preferences& prefs, char bank,
     return false;
   }
 
-  char key[16];
+  uint16_t seenModMask = 0U;
+  char key[8];
   for (int i = 0; i < count; ++i) {
-    snprintf(key, sizeof(key), "%c%d", bank, i);
+    nvs_helper::formatBankIndexKey(key, bank, i);
     if (prefs.getBytesLength(key) != sizeof(StoredHwModuleV1)) {
       return false;
     }
@@ -68,12 +68,12 @@ template <typename OutResult> bool loadModuleBank(Preferences& prefs, char bank,
       return false;
     }
 
-    for (int prev = 0; prev < out.hwModuleCount; ++prev) {
-      if (out.hwModules[prev].moduleId == record.moduleId) {
-        Serial.printf("[HwModStorage] Bank %c rejected: duplicate moduleId %u\n", bank, record.moduleId);
-        return false;
-      }
+    const uint16_t modBit = static_cast<uint16_t>(1U << record.moduleId);
+    if ((seenModMask & modBit) != 0U) {
+      Serial.printf("[HwModStorage] Bank %c rejected: duplicate moduleId %u\n", bank, record.moduleId);
+      return false;
     }
+    seenModMask |= modBit;
 
     HwModuleConfig& mod = out.hwModules[out.hwModuleCount++];
     mod.reset();
@@ -92,10 +92,10 @@ template <typename OutResult> bool loadModuleBank(Preferences& prefs, char bank,
 }
 
 template <typename ModuleProvider> void writeHwModules(Preferences& prefs, ModuleProvider getSlotModule) {
-  const String currentBank = prefs.getString("active", "");
-  const char targetBank = (currentBank == "a") ? 'b' : 'a';
+  const char currentBank = nvs_helper::readActiveBankChar(prefs);
+  const char targetBank = (currentBank == 'a') ? 'b' : 'a';
   const char* bankName = (targetBank == 'a') ? "a" : "b";
-  char key[16];
+  char key[8];
   int savedCount = 0;
   bool writeOk = true;
 
@@ -118,7 +118,7 @@ template <typename ModuleProvider> void writeHwModules(Preferences& prefs, Modul
       break;
     }
 
-    snprintf(key, sizeof(key), "%c%d", targetBank, savedCount);
+    nvs_helper::formatBankIndexKey(key, targetBank, savedCount);
     if (prefs.putBytes(key, &record, sizeof(record)) != sizeof(record)) {
       writeOk = false;
       break;
@@ -127,15 +127,16 @@ template <typename ModuleProvider> void writeHwModules(Preferences& prefs, Modul
   }
 
   if (writeOk) {
-    for (int i = savedCount; i < MAX_HW_MODULES; ++i) {
-      snprintf(key, sizeof(key), "%c%d", targetBank, i);
-      if (prefs.isKey(key)) prefs.remove(key);
+    const char* countKey = nvs_helper::getBankCountKey(targetBank);
+    const char* versionKey = nvs_helper::getBankVersionKey(targetBank);
+    const int previousBankCount = prefs.getInt(countKey, 0);
+    const int cleanupLimit =
+        (previousBankCount > savedCount && previousBankCount <= MAX_HW_MODULES) ? previousBankCount : savedCount;
+    for (int i = savedCount; i < cleanupLimit; ++i) {
+      nvs_helper::formatBankIndexKey(key, targetBank, i);
+      prefs.remove(key);
     }
 
-    char countKey[8];
-    char versionKey[8];
-    snprintf(countKey, sizeof(countKey), "%cCount", targetBank);
-    snprintf(versionKey, sizeof(versionKey), "%cVer", targetBank);
     writeOk = prefs.putInt(countKey, savedCount) == sizeof(int) &&
               prefs.putUChar(versionKey, HW_MODULE_STORAGE_VERSION) == sizeof(uint8_t);
   }
@@ -164,9 +165,8 @@ template <typename OutResult> bool loadHwModulesImpl(OutResult& out) {
     return false;
   }
 
-  const String activeBank = prefs.getString("active", "");
-  if (activeBank == "a" || activeBank == "b") {
-    const char active = activeBank[0];
+  const char active = nvs_helper::readActiveBankChar(prefs);
+  if (active == 'a' || active == 'b') {
     const char backup = (active == 'a') ? 'b' : 'a';
 
     if (loadModuleBank(prefs, active, out)) {

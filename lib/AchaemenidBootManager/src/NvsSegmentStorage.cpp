@@ -1,4 +1,7 @@
 #include "NvsSegmentStorage.h"
+#include "NvsStorageHelper.h"
+#include <Optimization/XtensaAnalogAsm.h>
+#include <Optimization/XtensaPinAsm.h>
 #include <PinManager.h>
 #include <Arduino.h>
 #include <cstdio>
@@ -454,23 +457,26 @@ struct SeenSegmentKey {
   uint32_t idHash;
 };
 
-uint32_t hashSegmentIdDjb2(const char* s) {
-  uint32_t h = 5381U;
-  if (s == nullptr) return h;
-  while (*s != '\0') {
-    h = ((h << 5) + h) ^ static_cast<uint8_t>(*s++);
-  }
-  return h;
+FORCE_INLINE uint32_t hashSegmentIdDjb2(const char* s) {
+  return uniuno::xtensa_asm::asm_djb2_hash(s);
+}
+
+FORCE_INLINE bool testAndSetPinSeen(uint64_t (&seenPinMask)[2], int16_t pin) {
+  const uint32_t upin = static_cast<uint32_t>(pin);
+  if (UNLIKELY(upin >= 128U)) return true;
+  const uint64_t bit = 1ULL << (upin & 63U);
+  uint64_t& word = seenPinMask[upin >> 6];
+  if ((word & bit) != 0ULL) return true;
+  word |= bit;
+  return false;
 }
 
 bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankRecordBuf& recordBuf,
               ISegmentStorage::SegmentCallback onSegment, void* userData, int& outCount) {
   outCount = 0;
 
-  char countKey[8];
-  char versionKey[8];
-  snprintf(countKey, sizeof(countKey), "%cCount", bank);
-  snprintf(versionKey, sizeof(versionKey), "%cVer", bank);
+  const char* countKey = nvs_helper::getBankCountKey(bank);
+  const char* versionKey = nvs_helper::getBankVersionKey(bank);
 
   const int count = prefs.getInt(countKey, -1);
   const uint8_t version = prefs.getUChar(versionKey, 0);
@@ -482,10 +488,11 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
   }
 
   SeenSegmentKey seen[MAX_SEGMENTS] = {};
+  uint64_t seenPinMask[2] = {0ULL, 0ULL};
 
-  char key[16];
+  char key[8];
   for (int i = 0; i < count; ++i) {
-    snprintf(key, sizeof(key), "%c%d", bank, i);
+    nvs_helper::formatBankIndexKey(key, bank, i);
 
     if (version == STORAGE_VERSION_V2) {
       if (prefs.getBytesLength(key) != sizeof(StoredSegmentV2)) {
@@ -812,7 +819,6 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
       return false;
     }
 
-    memset(recordBuf.v8Buf, 0, blobLen);
     if (prefs.getBytes(key, recordBuf.v8Buf, blobLen) != blobLen) {
       Serial.printf("[SegStorage] Bank %c (v%u) rejected: failed reading %s\n", bank,
                     static_cast<unsigned int>(version), key);
@@ -857,9 +863,15 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
       return false;
     }
 
+    if (UNLIKELY(testAndSetPinSeen(seenPinMask, hdr.pin))) {
+      Serial.printf("[SegStorage] Bank %c (v%u) rejected: duplicate ID or pin in %s\n", bank,
+                    static_cast<unsigned int>(version), key);
+      return false;
+    }
+
     const uint32_t idHash = hashSegmentIdDjb2(hdr.id);
     for (int previous = 0; previous < outCount; ++previous) {
-      if (seen[previous].pin == hdr.pin || seen[previous].idHash == idHash) {
+      if (UNLIKELY(seen[previous].idHash == idHash)) {
         Serial.printf("[SegStorage] Bank %c (v%u) rejected: duplicate ID or pin in %s\n", bank,
                       static_cast<unsigned int>(version), key);
         return false;
@@ -1126,6 +1138,12 @@ bool loadLegacyConfig(Preferences& prefs, SegmentConfig& segment, ISegmentStorag
 /**
  * Persist the complete segment registry using two banks. The active-bank
  * pointer changes only after all records and metadata in the inactive bank exist.
+ *
+ * Optimizations (zero persistent RAM):
+ * - PinManager path iterates ONLY active slots via Xtensa `nsau` (`getActiveSlotMask()`),
+ *   skipping up to ~100KB of empty-slot SegmentConfig resets per runtime save.
+ * - ParseResult path serializes valid segments in-place without allocating/copying SegmentConfig.
+ * - Zero `snprintf` key formatting, zero `String` heap allocations, branchless `asm_clamp_u16`.
  */
 bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinManager) {
   Preferences prefs;
@@ -1134,36 +1152,31 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
     return false;
   }
 
+  const uint64_t activeSlotMask = (parsed == nullptr && pinManager != nullptr) ? pinManager->getActiveSlotMask() : 0ULL;
+  const bool needSnapshotBuf = (parsed == nullptr && activeSlotMask != 0ULL);
+
   std::unique_ptr<uint8_t[]> blobPtr(new (std::nothrow) uint8_t[MAX_V10_BLOB_SIZE]);
-  std::unique_ptr<SegmentConfig> segmentPtr(new (std::nothrow) SegmentConfig());
-  if (!blobPtr || !segmentPtr) {
+  std::unique_ptr<SegmentConfig> segmentPtr(needSnapshotBuf ? new (std::nothrow) SegmentConfig() : nullptr);
+  if (!blobPtr || (needSnapshotBuf && !segmentPtr)) {
     prefs.end();
     Serial.println("[SegStorage] Out of heap memory allocating NVS save buffers");
     return false;
   }
   uint8_t* blob = blobPtr.get();
-  SegmentConfig& segmentSnapshot = *segmentPtr;
 
-  const String currentBank = prefs.getString("active", "");
-  const char targetBank = currentBank == "a" ? 'b' : 'a';
-  const char* bankName = targetBank == 'a' ? "a" : "b";
-  char key[16];
+  const char currentBank = nvs_helper::readActiveBankChar(prefs);
+  const char targetBank = (currentBank == 'a') ? 'b' : 'a';
+  const char* bankName = (targetBank == 'a') ? "a" : "b";
+  char key[8];
   int savedCount = 0;
   bool writeOk = true;
 
-  for (int i = 0; i < MAX_SEGMENTS; ++i) {
-    if (parsed != nullptr) {
-      segmentSnapshot = parsed->segments[i];
-      if (!segmentSnapshot.valid) continue;
-    } else if (pinManager == nullptr || !pinManager->exportConfigSegmentAt(i, segmentSnapshot)) {
-      continue;
-    }
-    if (savedCount >= MAX_SEGMENTS) {
+  auto writeSingleSegment = [&](const SegmentConfig& segment, int slotIdx) -> bool {
+    if (UNLIKELY(savedCount >= MAX_SEGMENTS)) {
       writeOk = false;
-      break;
+      return false;
     }
 
-    const SegmentConfig& segment = segmentSnapshot;
     const bool isVirtual = segment.isVirtual;
     const bool isModuleChannel = !isVirtual && segment.isModuleChannel;
     const bool pinValid = (isVirtual || isModuleChannel) ? isVirtualPin(segment.pin) : isLocalGpioPin(segment.pin);
@@ -1171,13 +1184,13 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
         isModuleChannel ? (isValidHwModuleId(segment.nodeId) && isValidHwModuleChannel(segment.remotePin))
                         : (!isVirtual || (isValidAuxNodeId(segment.nodeId) && isValidAuxRemotePin(segment.remotePin)));
 
-    if (segment.id[0] == '\0' || !pinValid || !bindingValid ||
-        segment.rule.highActionCount > MAX_RULE_ACTIONS_PER_SIDE ||
-        segment.rule.lowActionCount > MAX_RULE_ACTIONS_PER_SIDE ||
-        segment.rule.analogRangeCount > MAX_ANALOG_RANGE_RULES) {
+    if (UNLIKELY(segment.id[0] == '\0' || !pinValid || !bindingValid ||
+                 segment.rule.highActionCount > MAX_RULE_ACTIONS_PER_SIDE ||
+                 segment.rule.lowActionCount > MAX_RULE_ACTIONS_PER_SIDE ||
+                 segment.rule.analogRangeCount > MAX_ANALOG_RANGE_RULES)) {
       writeOk = false;
-      Serial.printf("[SegStorage] Refusing invalid segment at slot %d\n", i);
-      break;
+      Serial.printf("[SegStorage] Refusing invalid segment at slot %d\n", slotIdx);
+      return false;
     }
 
     StoredSegmentHeaderV6 hdr{};
@@ -1186,37 +1199,23 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
     hdr.pin = static_cast<int16_t>(segment.pin);
     hdr.autoOffDelay = static_cast<uint16_t>(segment.autoOffDelay < 0 ? 0 : segment.autoOffDelay);
 
-    const uint8_t res =
-        (segment.pwmResolution < MIN_PWM_RESOLUTION)
-            ? MIN_PWM_RESOLUTION
-            : ((segment.pwmResolution > MAX_PWM_RESOLUTION) ? MAX_PWM_RESOLUTION : segment.pwmResolution);
-    const uint16_t freq = (segment.pwmFrequency < MIN_PWM_FREQUENCY)
-                              ? MIN_PWM_FREQUENCY
-                              : ((segment.pwmFrequency > MAX_PWM_FREQUENCY) ? MAX_PWM_FREQUENCY : segment.pwmFrequency);
-    hdr.pwmResolution = res;
-    hdr.pwmFrequency = freq;
+    hdr.pwmResolution = static_cast<uint8_t>(
+        uniuno::xtensa_asm::asm_clamp_u16(segment.pwmResolution, MIN_PWM_RESOLUTION, MAX_PWM_RESOLUTION));
+    hdr.pwmFrequency = uniuno::xtensa_asm::asm_clamp_u16(segment.pwmFrequency, MIN_PWM_FREQUENCY, MAX_PWM_FREQUENCY);
 
-    const uint8_t adcRes =
-        (segment.adcResolution < MIN_ADC_RESOLUTION)
-            ? MIN_ADC_RESOLUTION
-            : ((segment.adcResolution > MAX_ADC_RESOLUTION) ? MAX_ADC_RESOLUTION : segment.adcResolution);
+    const uint8_t adcRes = static_cast<uint8_t>(
+        uniuno::xtensa_asm::asm_clamp_u16(segment.adcResolution, MIN_ADC_RESOLUTION, MAX_ADC_RESOLUTION));
     const uint16_t maxAdcVal = static_cast<uint16_t>((1UL << adcRes) - 1UL);
-    const uint16_t adcSint =
-        (segment.adcSampleIntervalMs < MIN_ADC_SAMPLE_INTERVAL_MS)
-            ? MIN_ADC_SAMPLE_INTERVAL_MS
-            : ((segment.adcSampleIntervalMs > MAX_ADC_SAMPLE_INTERVAL_MS) ? MAX_ADC_SAMPLE_INTERVAL_MS
-                                                                          : segment.adcSampleIntervalMs);
-    const uint16_t adcDelta = (segment.adcDeltaThreshold < MIN_ADC_DELTA_THRESHOLD)
-                                  ? MIN_ADC_DELTA_THRESHOLD
-                                  : ((segment.adcDeltaThreshold > maxAdcVal) ? maxAdcVal : segment.adcDeltaThreshold);
-    const uint16_t adcAth = (segment.adcHighThreshold > maxAdcVal) ? maxAdcVal : segment.adcHighThreshold;
-    const uint16_t adcAtl = (adcAth == 0) ? 0 : ((segment.adcLowThreshold > adcAth) ? adcAth : segment.adcLowThreshold);
+    const uint16_t adcAth = uniuno::xtensa_asm::asm_clamp_u16(segment.adcHighThreshold, 0U, maxAdcVal);
 
     hdr.adcResolution = adcRes;
-    hdr.adcSampleIntervalMs = adcSint;
-    hdr.adcDeltaThreshold = adcDelta;
+    hdr.adcSampleIntervalMs = uniuno::xtensa_asm::asm_clamp_u16(
+        segment.adcSampleIntervalMs, MIN_ADC_SAMPLE_INTERVAL_MS, MAX_ADC_SAMPLE_INTERVAL_MS);
+    hdr.adcDeltaThreshold =
+        uniuno::xtensa_asm::asm_clamp_u16(segment.adcDeltaThreshold, MIN_ADC_DELTA_THRESHOLD, maxAdcVal);
     hdr.adcHighThreshold = adcAth;
-    hdr.adcLowThreshold = adcAtl;
+    hdr.adcLowThreshold =
+        (adcAth == 0U) ? 0U : uniuno::xtensa_asm::asm_clamp_u16(segment.adcLowThreshold, 0U, adcAth);
 
     hdr.flags = static_cast<uint8_t>((isVirtual ? 0x01U : 0x00U) | (segment.rule.active ? 0x02U : 0x00U) |
                                      (isModuleChannel ? 0x04U : 0x00U));
@@ -1261,20 +1260,20 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
           sourceRange.proportionalActionCount > MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS ||
           sourceRange.conditionCount > MAX_RULE_CONDITIONS_PER_ACTION) {
         writeOk = false;
-        break;
+        return false;
       }
-      uint16_t minValue = sourceRange.minValue > maxAdcVal ? maxAdcVal : sourceRange.minValue;
-      uint16_t maxValue = sourceRange.maxValue > maxAdcVal ? maxAdcVal : sourceRange.maxValue;
+      uint16_t minValue = uniuno::xtensa_asm::asm_clamp_u16(sourceRange.minValue, 0U, maxAdcVal);
+      uint16_t maxValue = uniuno::xtensa_asm::asm_clamp_u16(sourceRange.maxValue, 0U, maxAdcVal);
       if (minValue > maxValue) {
         const uint16_t tmp = minValue;
         minValue = maxValue;
         maxValue = tmp;
       }
-      const uint16_t maxHysteresis = static_cast<uint16_t>(maxAdcVal / 2U);
+      const uint16_t maxHysteresis = static_cast<uint16_t>(maxAdcVal >> 1);
       StoredAnalogRangeHeaderV8 rangeHeader{};
       rangeHeader.minValue = minValue;
       rangeHeader.maxValue = maxValue;
-      rangeHeader.hysteresis = sourceRange.hysteresis > maxHysteresis ? maxHysteresis : sourceRange.hysteresis;
+      rangeHeader.hysteresis = uniuno::xtensa_asm::asm_clamp_u16(sourceRange.hysteresis, 0U, maxHysteresis);
       rangeHeader.flags = static_cast<uint8_t>((sourceRange.enabled ? 0x01U : 0x00U) |
                                                (sourceRange.proportionalActionCount > 0 ? 0x02U : 0x00U));
       rangeHeader.enterActionCount = sourceRange.enterActionCount;
@@ -1288,7 +1287,7 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
         StoredAnalogRangeActionV8 action{};
         if (!copyRangeActionToStorage(sourceRange.onEnterActions[a], action)) {
           writeOk = false;
-          break;
+          return false;
         }
         memcpy(blob + offset, &action, sizeof(action));
         offset += sizeof(action);
@@ -1296,12 +1295,11 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
           offset = writeEffectToBlob(sourceRange.onEnterActions[a].effect, blob, offset);
         }
       }
-      if (!writeOk) break;
       for (uint8_t a = 0; a < sourceRange.exitActionCount; ++a) {
         StoredAnalogRangeActionV8 action{};
         if (!copyRangeActionToStorage(sourceRange.onExitActions[a], action)) {
           writeOk = false;
-          break;
+          return false;
         }
         memcpy(blob + offset, &action, sizeof(action));
         offset += sizeof(action);
@@ -1309,7 +1307,6 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
           offset = writeEffectToBlob(sourceRange.onExitActions[a].effect, blob, offset);
         }
       }
-      if (!writeOk) break;
       if (sourceRange.proportionalActionCount > 0) {
         blob[offset++] = sourceRange.proportionalActionCount;
         for (uint8_t a = 0; a < sourceRange.proportionalActionCount; ++a) {
@@ -1318,7 +1315,7 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
           const uint16_t maxBound = unitRaw == RULE_ANALOG_STEP_RAW ? MAX_ANALOG_OUTPUT_VALUE : 100U;
           if (!isValidManagedPin(srcProp.targetPin) || srcProp.outMin > maxBound || srcProp.outMax > maxBound) {
             writeOk = false;
-            break;
+            return false;
           }
           StoredAnalogRangeProportionalV10 rawProp{};
           rawProp.targetPin = srcProp.targetPin;
@@ -1328,30 +1325,42 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
           memcpy(blob + offset, &rawProp, sizeof(rawProp));
           offset += sizeof(rawProp);
         }
-        if (!writeOk) break;
       }
     }
-    if (!writeOk) break;
 
-    snprintf(key, sizeof(key), "%c%d", targetBank, savedCount);
+    nvs_helper::formatBankIndexKey(key, targetBank, savedCount);
     if (prefs.putBytes(key, blob, offset) != offset) {
       writeOk = false;
       Serial.printf("[SegStorage] Failed writing record %s\n", key);
-      break;
+      return false;
     }
     ++savedCount;
+    return true;
+  };
+
+  if (parsed != nullptr) {
+    for (int i = 0; i < MAX_SEGMENTS; ++i) {
+      if (!parsed->segments[i].valid) continue;
+      if (!writeSingleSegment(parsed->segments[i], i)) break;
+    }
+  } else if (pinManager != nullptr) {
+    // O(active_pins) via Xtensa nsau bitmask — avoids resetting/scanning inactive slots!
+    uint64_t mask = activeSlotMask;
+    while (mask != 0ULL) {
+      const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(mask);
+      if (!pinManager->exportConfigSegmentAt(static_cast<int>(i), *segmentPtr)) continue;
+      if (!writeSingleSegment(*segmentPtr, static_cast<int>(i))) break;
+    }
   }
 
   if (writeOk) {
-    char countKey[8];
-    char versionKey[8];
-    snprintf(countKey, sizeof(countKey), "%cCount", targetBank);
-    snprintf(versionKey, sizeof(versionKey), "%cVer", targetBank);
+    const char* countKey = nvs_helper::getBankCountKey(targetBank);
+    const char* versionKey = nvs_helper::getBankVersionKey(targetBank);
     const int previousBankCount = prefs.getInt(countKey, 0);
     const int cleanupLimit =
         (previousBankCount > savedCount && previousBankCount <= MAX_SEGMENTS) ? previousBankCount : savedCount;
     for (int i = savedCount; i < cleanupLimit; ++i) {
-      snprintf(key, sizeof(key), "%c%d", targetBank, i);
+      nvs_helper::formatBankIndexKey(key, targetBank, i);
       prefs.remove(key);
     }
 
@@ -1401,10 +1410,9 @@ bool NvsSegmentStorage::loadSegmentConfig(SegmentCallback onSegment, void* userD
     return false;
   }
 
-  const String activeBank = prefs.getString("active", "");
-  if (activeBank == "a" || activeBank == "b") {
-    const char active = activeBank[0];
-    const char backup = active == 'a' ? 'b' : 'a';
+  const char active = nvs_helper::readActiveBankChar(prefs);
+  if (active == 'a' || active == 'b') {
+    const char backup = (active == 'a') ? 'b' : 'a';
     int loadedCount = 0;
 
     // Pass 1 validates every record before emitting any segments downstream.

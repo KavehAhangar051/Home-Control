@@ -6,6 +6,7 @@
 #include <AuxNodeManager.h>
 #include <HwModuleManager.h>
 #include <Timer/Timer.h>
+#include <Timer/Optimization/TimerAsm.h>
 #include <Events/IEventDispatcher.h>
 #include <Core/Async/Executor.h>
 #include <Optimization/StaticFunction.h>
@@ -41,29 +42,54 @@ enum class BootState : uint8_t { CONNECT_WIFI = 0, DONE = 1, PROVISIONING = 2, R
  */
 class BootManager {
 private:
-  BootContext ctx_;
-  BootState state_;
-  uniuno::Future<void, void> wifiFut_;
-  unsigned long fetchConfigStartTime_;
-  unsigned long lastReconnectAttempt_;
-  unsigned long provisioningLastActivityMs_;
-  unsigned long lastProvisioningIdleCheckMs_;
-  uint32_t lastConnectedCheckCycle_ = 0;
+  enum : uint8_t {
+    POLL_GATE_IDLE = 0U,
+    POLL_GATE_MONITOR_WIFI = 1U,
+    POLL_GATE_PROVISIONING = 2U,
+  };
 
-  std::unique_ptr<WebServer> provisioningServer_;
-  std::unique_ptr<DNSServer> dnsServer_;
+  // --- HOT CACHE LINE 0 (bytes 0..7): 100% of isPollDue() state in ONE cache line ---
+  // Critical on ESP32-S3 where BootManager resides in PSRAM (reduces 3 cache-line touches -> 1).
+  uint32_t lastConnectedCheckCycle_;
+  uint8_t hotPollGate_;
+  BootState state_;
+  bool networkReady_;
+  bool hasSavedWifiNetworks_;
+
+  // --- WARM / COLD FIELDS (contiguous bools eliminate padding; zero RAM bloat) ---
   bool provisioningServerStarted_;
   bool provisioningRoutesRegistered_;
   bool dnsServerStarted_;
   bool mdnsStarted_;
-  bool hasSavedWifiNetworks_;
-  bool networkReady_ = false;
+  unsigned long lastReconnectAttempt_;
+  unsigned long provisioningLastActivityMs_;
+  unsigned long lastProvisioningIdleCheckMs_;
+
+  BootContext ctx_;
+  uniuno::Future<void, void> wifiFut_;
+  std::unique_ptr<WebServer> provisioningServer_;
+  std::unique_ptr<DNSServer> dnsServer_;
   uniuno::TaskHandle bootTaskHandle_;
 
   String apSsid_;
   char mdnsHostname_[33];
   char mdnsFqdn_[40];
   char portalUrl_[48];
+
+  FORCE_INLINE void syncHotPollGate() {
+    if (state_ == BootState::DONE) {
+      hotPollGate_ = networkReady_ ? POLL_GATE_MONITOR_WIFI : POLL_GATE_IDLE;
+    } else if (state_ == BootState::PROVISIONING) {
+      hotPollGate_ = POLL_GATE_PROVISIONING;
+    } else {
+      hotPollGate_ = POLL_GATE_IDLE;
+    }
+  }
+
+  FORCE_INLINE void setBootState(BootState next) {
+    state_ = next;
+    syncHotPollGate();
+  }
 
   uniuno::AsyncResult<void> bootPollFn();
   void bootErrorFn(uniuno::Error e) const;
@@ -94,12 +120,16 @@ public:
   void startBootSequenceAsync(const BootContext& ctx);
   void refreshMdnsIdentity();
   HOT_PATH FORCE_INLINE bool isPollDue() const {
-    if (LIKELY(state_ == BootState::DONE)) {
-      if (UNLIKELY(!networkReady_)) return false;
+    const uint8_t gate = hotPollGate_;
+    if (LIKELY(gate == POLL_GATE_MONITOR_WIFI)) {
+#if defined(__XTENSA__) || defined(ESP32)
       const uint32_t now = uniuno::asm_opt::get_cpu_cycle_count();
       return UNLIKELY(static_cast<uint32_t>(now - lastConnectedCheckCycle_) >= uniuno::asm_opt::ms_to_cycles(500));
+#else
+      return true;
+#endif
     }
-    return state_ == BootState::PROVISIONING;
+    return UNLIKELY(gate == POLL_GATE_PROVISIONING);
   }
   HOT_PATH void loop();
   BootState getState() const { return state_; }

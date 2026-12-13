@@ -1,4 +1,5 @@
 #include "NvsAuxNodeStorage.h"
+#include "NvsStorageHelper.h"
 #include <AuxNodeManager.h>
 #include <Arduino.h>
 #include <cstdio>
@@ -29,10 +30,8 @@ template <typename OutResult> bool loadAuxBank(Preferences& prefs, char bank, Ou
   }
   out.auxNodeCount = 0;
 
-  char countKey[8];
-  char versionKey[8];
-  snprintf(countKey, sizeof(countKey), "%cCount", bank);
-  snprintf(versionKey, sizeof(versionKey), "%cVer", bank);
+  const char* countKey = nvs_helper::getBankCountKey(bank);
+  const char* versionKey = nvs_helper::getBankVersionKey(bank);
 
   const int count = prefs.getInt(countKey, -1);
   const uint8_t version = prefs.getUChar(versionKey, 0);
@@ -40,9 +39,10 @@ template <typename OutResult> bool loadAuxBank(Preferences& prefs, char bank, Ou
     return false;
   }
 
-  char key[16];
+  uint32_t seenNodeMask = 0U;
+  char key[8];
   for (int i = 0; i < count; ++i) {
-    snprintf(key, sizeof(key), "%c%d", bank, i);
+    nvs_helper::formatBankIndexKey(key, bank, i);
     if (prefs.getBytesLength(key) != sizeof(StoredAuxNodeV1)) {
       Serial.printf("[NodeStorage] Bank %c rejected: invalid size for %s\n", bank, key);
       return false;
@@ -62,12 +62,18 @@ template <typename OutResult> bool loadAuxBank(Preferences& prefs, char bank, Ou
       return false;
     }
 
+    const uint32_t nodeBit = 1UL << record.nodeId;
+    if ((seenNodeMask & nodeBit) != 0U) {
+      Serial.printf("[NodeStorage] Bank %c rejected: duplicate nodeId or MAC in %s\n", bank, key);
+      return false;
+    }
     for (int prev = 0; prev < out.auxNodeCount; ++prev) {
-      if (out.auxNodes[prev].nodeId == record.nodeId || macEquals(out.auxNodes[prev].mac, record.mac)) {
+      if (macEquals(out.auxNodes[prev].mac, record.mac)) {
         Serial.printf("[NodeStorage] Bank %c rejected: duplicate nodeId or MAC in %s\n", bank, key);
         return false;
       }
     }
+    seenNodeMask |= nodeBit;
 
     AuxNodeConfig& node = out.auxNodes[out.auxNodeCount++];
     node.reset();
@@ -85,10 +91,10 @@ template <typename OutResult> bool loadAuxBank(Preferences& prefs, char bank, Ou
 }
 
 template <typename NodeProvider> void writeAuxNodes(Preferences& prefs, NodeProvider getSlotNode) {
-  const String currentBank = prefs.getString("active", "");
-  const char targetBank = (currentBank == "a") ? 'b' : 'a';
+  const char currentBank = nvs_helper::readActiveBankChar(prefs);
+  const char targetBank = (currentBank == 'a') ? 'b' : 'a';
   const char* bankName = (targetBank == 'a') ? "a" : "b";
-  char key[16];
+  char key[8];
   int savedCount = 0;
   bool writeOk = true;
 
@@ -117,7 +123,7 @@ template <typename NodeProvider> void writeAuxNodes(Preferences& prefs, NodeProv
     record.reserved = 0;
     strlcpy(record.name, node->name, sizeof(record.name));
 
-    snprintf(key, sizeof(key), "%c%d", targetBank, savedCount);
+    nvs_helper::formatBankIndexKey(key, targetBank, savedCount);
     if (prefs.putBytes(key, &record, sizeof(record)) != sizeof(record)) {
       writeOk = false;
       Serial.printf("[NodeStorage] Failed writing record %s\n", key);
@@ -127,15 +133,16 @@ template <typename NodeProvider> void writeAuxNodes(Preferences& prefs, NodeProv
   }
 
   if (writeOk) {
-    for (int i = savedCount; i < MAX_AUX_NODES; ++i) {
-      snprintf(key, sizeof(key), "%c%d", targetBank, i);
-      if (prefs.isKey(key)) prefs.remove(key);
+    const char* countKey = nvs_helper::getBankCountKey(targetBank);
+    const char* versionKey = nvs_helper::getBankVersionKey(targetBank);
+    const int previousBankCount = prefs.getInt(countKey, 0);
+    const int cleanupLimit =
+        (previousBankCount > savedCount && previousBankCount <= MAX_AUX_NODES) ? previousBankCount : savedCount;
+    for (int i = savedCount; i < cleanupLimit; ++i) {
+      nvs_helper::formatBankIndexKey(key, targetBank, i);
+      prefs.remove(key);
     }
 
-    char countKey[8];
-    char versionKey[8];
-    snprintf(countKey, sizeof(countKey), "%cCount", targetBank);
-    snprintf(versionKey, sizeof(versionKey), "%cVer", targetBank);
     writeOk = prefs.putInt(countKey, savedCount) == sizeof(int) &&
               prefs.putUChar(versionKey, AUX_NODE_STORAGE_VERSION) == sizeof(uint8_t);
   }
@@ -164,9 +171,8 @@ template <typename OutResult> bool loadAuxNodesImpl(OutResult& out) {
     return false;
   }
 
-  const String activeBank = prefs.getString("active", "");
-  if (activeBank == "a" || activeBank == "b") {
-    const char active = activeBank[0];
+  const char active = nvs_helper::readActiveBankChar(prefs);
+  if (active == 'a' || active == 'b') {
     const char backup = (active == 'a') ? 'b' : 'a';
 
     if (loadAuxBank(prefs, active, out)) {
