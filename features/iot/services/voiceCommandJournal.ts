@@ -23,22 +23,27 @@ const journalSchema = v.object({ commands: commandList, pending: v.array(v.strin
 
 type Journal = v.InferOutput<typeof journalSchema>;
 
+function workerScope() {
+  return `${STORAGE_KEYS.VOICE_COMMANDS}:${encodeURIComponent(getCloudflareWorkerUrl())}:`;
+}
+
 export function voiceScope() {
   const user = getActiveAuthUserSnapshot();
 
-  const worker = encodeURIComponent(getCloudflareWorkerUrl());
-
-  // A literal colon cannot occur in an encoded user ID. Never assign anonymous edits to a different account.
-  return `${STORAGE_KEYS.VOICE_COMMANDS}:${worker}:${user ? encodeURIComponent(user.id) : ":local"}`;
+  return workerScope() + (user ? encodeURIComponent(user.id) : ":local");
 }
 
-// A denied/quota-limited WebView must still protect edits from an in-flight refresh.
-let volatileCopy: { key: string; journal: Journal } | null = null;
+// Storage failures must not let a refresh replace local edits, even during auth hydration.
+const volatileCopies = new Map<string, Journal>();
 
 export function readVoiceJournal(): Journal | null {
-  const key = voiceScope();
+  return readScope(voiceScope());
+}
 
-  if (volatileCopy?.key === key) return volatileCopy.journal;
+function readScope(key: string): Journal | null {
+  const copy = volatileCopies.get(key);
+
+  if (copy) return copy;
 
   try {
     const raw = window.localStorage.getItem(key);
@@ -57,14 +62,68 @@ function write(journal: Journal): boolean {
 
   try {
     window.localStorage.setItem(key, JSON.stringify(journal));
-    volatileCopy = null;
+    volatileCopies.delete(key);
 
     return true;
   } catch {
-    volatileCopy = { key, journal };
+    volatileCopies.set(key, journal);
 
     return false;
   }
+}
+
+/** Claim only this Worker's pre-auth edits. Account switches never copy another user's commands. */
+export function hydrateVoiceScope(previousKey: string, current: VoiceCommand[]): VoiceCommand[] {
+  const target = readVoiceJournal();
+  const localKey = `${workerScope()}:local`;
+
+  if (previousKey !== localKey || !getActiveAuthUserSnapshot()) return target?.commands ?? [];
+
+  const local = readScope(localKey);
+  const edits = new Map(local?.commands.map((command) => [command.id, command]));
+  const changed = new Set(local?.pending);
+
+  if (!target) {
+    // Preserve live-only commands, but never resurrect an explicit local deletion.
+    for (const command of current) {
+      if (!changed.has(command.id)) edits.set(command.id, command);
+    }
+
+    for (const id of edits.keys()) changed.add(id);
+  }
+
+  if (!changed.size) return target?.commands ?? [];
+
+  const merged = new Map(target?.commands.map((c) => [c.id, c]));
+  const pending = new Set(target?.pending);
+
+  for (const id of changed) {
+    const command = edits.get(id);
+
+    if (command) merged.set(id, command);
+    else merged.delete(id);
+    pending.add(id);
+  }
+
+  const commands = [...merged.values()];
+
+  const saved = write({ commands, pending: [...pending] });
+
+  if (local && !saved) {
+    // Keep the disk copy for recovery, but a second sign-in must not claim it in this session.
+    volatileCopies.set(localKey, { commands: [], pending: [] });
+  } else if (local) {
+    volatileCopies.delete(localKey);
+
+    try {
+      window.localStorage.removeItem(localKey);
+    } catch {
+      // The destination is durable. Do not reapply the same edits on a later login.
+      volatileCopies.set(localKey, { commands: [], pending: [] });
+    }
+  }
+
+  return commands;
 }
 
 /** Persist before notifying Zustand subscribers, including explicit deletions. */

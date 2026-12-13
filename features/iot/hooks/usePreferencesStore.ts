@@ -2,7 +2,7 @@
 
 import type { LayoutDocument } from "@danfessler/trellis-react";
 import { create } from "zustand";
-import { createJSONStorage, devtools, persist, subscribeWithSelector } from "zustand/middleware";
+import { devtools, persist, type StorageValue, subscribeWithSelector } from "zustand/middleware";
 import {
   type DashboardThemeId,
   DEFAULT_DASHBOARD_THEME,
@@ -33,7 +33,7 @@ import {
   type JsonValue,
 } from "@/lib/json";
 import { type DecodedJson, isDecodedJson } from "../services/jsonBoundary";
-import { readKvSync, removeKv } from "@/lib/localDb/indexedKv";
+import { readKvSync, removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
 import {
   isNotificationDisplayMode,
   type NotificationDisplayMode,
@@ -303,33 +303,99 @@ export interface PreferencesStoreState extends VoicePreferences {
 export const PREFERENCES_STORAGE_KEY = STORAGE_KEYS.PREFERENCES;
 const MAX_SAVED_TRELLIS_LAYOUTS = 12;
 
-const pendingPreferenceWrites = new Map<string, string>();
+type PreferenceSnapshot = StorageValue<Partial<PreferencesStoreState>> & { revision: number };
+
+const pendingPreferenceWrites = new Map<string, PreferenceSnapshot>();
+let lastRevision = 0;
+let writingVoicePreference = false;
+
+function decodeSnapshot(raw: string | null): PreferenceSnapshot | null {
+  if (!raw) return null;
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+
+    if (!isJsonObject(parsed) || !isJsonObject(parsed.state)) return null;
+    const revision = parsed.revision ?? 0;
+
+    if (!isJsonNumber(revision) || !Number.isSafeInteger(revision) || revision < 0) return null;
+
+    if (parsed.version !== undefined && !isJsonNumber(parsed.version)) return null;
+
+    // SAFETY: The Zustand envelope and object state were checked above; older versions still run migrate.
+    return {
+      state: parsed.state as Partial<PreferencesStoreState>,
+      version: parsed.version,
+      revision,
+    };
+  } catch {
+    return null;
+  }
+}
 
 const idlePreferenceStorage = {
   getItem: (name: string) => {
     const pending = pendingPreferenceWrites.get(name);
 
-    if (pending !== undefined) return pending;
+    if (pending) return pending;
 
-    return typeof window !== "undefined" ? readKvSync(name) : null;
+    if (typeof window === "undefined") return null;
+
+    let latest = decodeSnapshot(readKvSync(name));
+
+    try {
+      // The vault can finish after Zustand's first read. Compare on every rehydrate, not just boot.
+      const mirror = decodeSnapshot(window.localStorage.getItem(STORAGE_KEYS.PREFERENCES_MIRROR));
+
+      if (mirror && (!latest || mirror.revision > latest.revision)) latest = mirror;
+    } catch {
+      // A restricted WebView may still have an available KV backend.
+    }
+
+    lastRevision = Math.max(lastRevision, latest?.revision ?? 0);
+
+    return latest;
   },
-  setItem: (name: string, value: string) => {
+  setItem: (name: string, value: StorageValue<Partial<PreferencesStoreState>>) => {
     if (typeof window === "undefined") return;
+    lastRevision = Math.max(Date.now(), lastRevision + 1);
+    const snapshot = { ...value, revision: lastRevision };
+    const serialized = JSON.stringify(snapshot);
 
-    pendingPreferenceWrites.set(name, value);
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.PREFERENCES_MIRROR, serialized);
+    } catch {
+      // A full or denied localStorage must not block IndexedDB/OPFS.
+    }
+
+    if (writingVoicePreference) {
+      cancelIdleStorageWrite(name);
+      pendingPreferenceWrites.delete(name);
+      void writeKvSync(name, serialized);
+
+      return;
+    }
+
+    pendingPreferenceWrites.set(name, snapshot);
     scheduleIdleStorageWrite(name, () => {
       pendingPreferenceWrites.delete(name);
 
-      return value;
+      return serialized;
     });
   },
   removeItem: (name: string) => {
     pendingPreferenceWrites.delete(name);
     cancelIdleStorageWrite(name);
 
-    if (typeof window !== "undefined") {
-      void removeKv(name);
+    if (typeof window === "undefined") return;
+
+    try {
+      window.localStorage.removeItem(STORAGE_KEYS.PREFERENCES_MIRROR);
+    } catch {
+      // Clear the vault even if the WebView blocks synchronous storage.
     }
+
+    void removeKv(name);
   },
 };
 
@@ -459,7 +525,15 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           setSliderStyle: (style) => set({ sliderStyle: resolveSliderStyle(style) }),
           resetSliderStyle: () => set({ sliderStyle: DEFAULT_SLIDER_STYLE }),
 
-          setVoicePreference: (key, value) => set({ [key]: value }),
+          setVoicePreference: (key, value) => {
+            writingVoicePreference = true;
+
+            try {
+              set({ [key]: value });
+            } finally {
+              writingVoicePreference = false;
+            }
+          },
           alwaysOnContinueWhenAppClosed: false,
           alwaysOnVoiceEnabled: true,
           voskGrammarBiasEnabled: true,
@@ -683,7 +757,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 : "all",
             } as PreferencesStoreState;
           },
-          storage: createJSONStorage(() => idlePreferenceStorage),
+          storage: idlePreferenceStorage,
           partialize: (state) => ({
             groupsOrder: state.groupsOrder,
             segmentOrderByGroup: state.segmentOrderByGroup,
