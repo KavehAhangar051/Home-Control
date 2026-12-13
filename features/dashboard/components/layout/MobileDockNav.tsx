@@ -51,7 +51,11 @@ import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { EASE_OUT } from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
-import { createRetryablePreloader, preloadWorkspaceSection } from "./preloadWorkspaceSection";
+import {
+  createRetryablePreloader,
+  preloadWorkspaceSection,
+  preloadWorkspaceSectionView,
+} from "./preloadWorkspaceSection";
 
 type MobileDockTabId = Exclude<WorkspaceView, "profile" | "analytics" | "users"> | "macros";
 
@@ -221,15 +225,22 @@ function MobileDockNav() {
   }, [recentMacroId]);
 
   useEffect(() => {
+    // Warm up the lazy WorkspaceSection shell during idle time after initial load
+    // so tapping any non-home dock tab responds immediately.
+    return scheduleIdleTask(preloadWorkspaceSection, 1800);
+  }, []);
+
+  useEffect(() => {
     if (openPanel !== "modules" && openPanel !== "automations" && openPanel !== "settings") {
       return;
     }
 
+    const targetPanel = openPanel;
     let cancelIdle: (() => void) | null = null;
 
     const timer = window.setTimeout(
       () => {
-        cancelIdle = scheduleIdleTask(preloadWorkspaceSection, 1200);
+        cancelIdle = scheduleIdleTask(() => preloadWorkspaceSectionView(targetPanel), 800);
       },
       animationsEnabled ? DOCK_PANEL_PRELOAD_DELAY_MS : 0,
     );
@@ -365,7 +376,15 @@ function MobileDockNav() {
   );
 
   const handleTabIntent = useCallback((id: string) => {
-    if (id === "macros") preloadMobileDockMacrosPanel();
+    if (id === "macros") {
+      preloadMobileDockMacrosPanel();
+
+      return;
+    }
+
+    if (id === "modules" || id === "lighting" || id === "automations" || id === "settings") {
+      preloadWorkspaceSectionView(id);
+    }
   }, []);
 
   const handleOpenPanelChange = useCallback((next: string | null) => {

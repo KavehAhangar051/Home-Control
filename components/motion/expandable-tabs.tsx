@@ -71,20 +71,25 @@ export interface ExpandableTabsProps {
   classNames?: ExpandableTabsClassNames;
 }
 
-const PANEL_ENTER_SPRING = { type: "spring", duration: 0.42, bounce: 0 } as const;
+const PANEL_ENTER_TRANSITION = { duration: 0.2, ease: EASE_OUT } as const;
 
 const PANEL_VARIANTS: Variants = {
   enter: {
-    y: 18,
+    opacity: 0,
+    y: 12,
+    scale: 0.98,
   },
   center: {
+    opacity: 1,
     y: 0,
-    transition: PANEL_ENTER_SPRING,
+    scale: 1,
+    transition: PANEL_ENTER_TRANSITION,
   },
   exit: {
     opacity: 0,
     y: 8,
-    transition: { duration: 0.15, ease: EASE_OUT },
+    scale: 0.98,
+    transition: { duration: 0.12, ease: EASE_OUT },
   },
 };
 
@@ -201,7 +206,7 @@ export function ExpandableTabs({
       className={cn("relative flex flex-col items-center gap-2", className, classNames?.root)}
     >
       {/* Floating contextual panel anchored cleanly above the Dock bar */}
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="popLayout" initial={false}>
         {active ? (
           <m.section
             key={active.id}
@@ -220,12 +225,13 @@ export function ExpandableTabs({
             style={{
               transformOrigin: "bottom center",
               backfaceVisibility: "hidden",
+              willChange: "transform, opacity",
               contain: "layout style",
               width: barWidth ?? undefined,
               minWidth: barWidth ? `min(${barWidth}px, calc(100vw - 1rem))` : undefined,
             }}
             className={cn(
-              "box-border max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] rounded-[22px] border border-border-color bg-card-bg-solid px-2 min-[360px]:px-2.5 pt-2 pb-2.5 shadow-2xl touch-pan-x md:bg-card-bg-solid/95 md:backdrop-blur-xl",
+              "box-border max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] rounded-[22px] border border-border-color bg-card-bg-solid px-2 min-[360px]:px-2.5 pt-2 pb-2.5 shadow-lg touch-pan-x md:bg-card-bg-solid/95 md:shadow-2xl md:backdrop-blur-xl",
               classNames?.panel,
             )}
           >
@@ -248,7 +254,7 @@ export function ExpandableTabs({
       <div
         ref={barRef}
         className={cn(
-          "relative isolate flex h-13 min-[360px]:h-14 max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] items-center justify-between gap-0.5 min-[360px]:gap-1 rounded-[24px] min-[360px]:rounded-[26px] border border-border-color bg-card-bg-solid px-1 min-[360px]:px-1.5 py-1.5 shadow-2xl md:bg-card-bg-solid/95 md:backdrop-blur-xl",
+          "relative isolate flex h-13 min-[360px]:h-14 max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] items-center justify-between gap-0.5 min-[360px]:gap-1 rounded-[24px] min-[360px]:rounded-[26px] border border-border-color bg-card-bg-solid px-1 min-[360px]:px-1.5 py-1.5 shadow-lg md:bg-card-bg-solid/95 md:shadow-2xl md:backdrop-blur-xl",
           classNames?.bar,
         )}
       >
