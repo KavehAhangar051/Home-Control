@@ -1,3 +1,8 @@
+## Dashboard 1.48.2 — WebView voice persistence
+
+- Save preferences synchronously before a WebView can be dismissed. Ignore older database snapshots on rehydration.
+- Merge pre-login voice edits and deletions into the signed-in journal for the same Worker, and restore local commands during offline or no-Worker startup.
+
 ## Dashboard 1.48.1 / Native 1.11.1 (79243) — Voice capture fixes
 
 - Apply the new voice defaults once to pre-v16 installs and keep pre-auth edits in a separate local scope.

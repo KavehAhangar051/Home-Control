@@ -1,5 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { resetOfflineWorkspace, useIoTStore } from "../features/iot/hooks/useIoTStore.ts";
+import { executeCloudflareInitSync } from "../features/iot/hooks/achaemenidState/core/cloudflareSyncCoordinator.ts";
+import { STORAGE_KEYS } from "../lib/contracts/storageContracts.ts";
+import {
+  hydrateLocalStorageVault,
+  isTrackedLocalKvKey,
+  readKvSync,
+  resetKvMemoryForTesting,
+} from "../lib/localDb/indexedKv.ts";
 import { usePreferencesStore } from "../features/iot/hooks/usePreferencesStore.ts";
 import { setActiveAuthUserSnapshot } from "../lib/authSessionBridge.ts";
 import {
@@ -119,31 +128,174 @@ test("v16 applies voice defaults once without opting into closed-task listening"
   }
 });
 
-test("pre-auth edits and tombstones survive in a deterministic isolated local scope", () => {
-  const storage = new Map();
+function installWebView(t) {
+  const values = new Map();
   const previous = globalThis.window;
-  globalThis.window = {
-    localStorage: {
-      getItem: (key) => storage.get(key),
-      setItem: (key, val) => storage.set(key, val),
+  const localStorage = {
+    get length() {
+      return values.size;
     },
+    key: (i) => [...values.keys()][i] ?? null,
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
   };
-  try {
-    setActiveAuthUserSnapshot(null);
-    const key = voiceScope();
-    assert.ok(key);
-    assert.equal(saveVoiceEdits([], [command]), true);
-    assert.deepEqual(JSON.parse(storage.get(key)).commands, [command]);
-    setActiveAuthUserSnapshot({ id: ":local" });
-    assert.notEqual(voiceScope(), key);
-    assert.equal(readVoiceJournal(), null);
-    setActiveAuthUserSnapshot(null);
-    assert.equal(voiceScope(), key);
-    assert.deepEqual(readVoiceJournal().commands, [command]);
-    assert.equal(saveVoiceEdits([command], []), true);
-    assert.deepEqual(reconcileVoiceCommands([command]), []);
-  } finally {
+  resetKvMemoryForTesting();
+  globalThis.window = {
+    localStorage,
+    addEventListener() {},
+    // Simulate process death before either idle callbacks or database opens complete.
+    requestIdleCallback: () => 1,
+    cancelIdleCallback() {},
+    indexedDB: { open: () => ({}) },
+  };
+  t.after(() => {
     setActiveAuthUserSnapshot(null);
     globalThis.window = previous;
+    resetKvMemoryForTesting();
+    useIoTStore.setState({ voiceCommands: [] });
+  });
+  return localStorage;
+}
+
+function databaseWithPreferences(value) {
+  const request = (result) => {
+    const req = { result };
+    queueMicrotask(() => req.onsuccess());
+    return req;
+  };
+  const getAll = () => request([{ key: STORAGE_KEYS.PREFERENCES, value }]);
+  return { open: () => request({ transaction: () => ({ objectStore: () => ({ getAll }) }) }) };
+}
+
+test("swipe-away before any asynchronous flush restores the synchronous preferences over stale IDB", async (t) => {
+  const storage = installWebView(t);
+  const { PREFERENCES, PREFERENCES_MIRROR } = STORAGE_KEYS;
+  const prefs = usePreferencesStore.getState();
+  assert.equal(isTrackedLocalKvKey(PREFERENCES_MIRROR), false);
+  usePreferencesStore.setState({ alwaysOnSensitivity: "balanced" });
+  const stale = storage.getItem(PREFERENCES_MIRROR);
+  assert.equal(JSON.parse(stale).state.alwaysOnSensitivity, "balanced");
+  const choices = {
+    alwaysOnWakeWord: "سلام خانه",
+    alwaysOnSensitivity: "noisy",
+    alwaysOnVoiceEnabled: false,
+    alwaysOnContinueWhenAppClosed: true,
+    voskGrammarBiasEnabled: false,
+  };
+  for (const [key, value] of Object.entries(choices)) {
+    prefs.setVoicePreference(key, value);
+    assert.equal(JSON.parse(readKvSync(PREFERENCES)).state[key], value);
+    assert.equal(readKvSync(PREFERENCES), storage.getItem(PREFERENCES_MIRROR));
   }
+  const latest = storage.getItem(PREFERENCES_MIRROR);
+  resetKvMemoryForTesting();
+  const adapter = usePreferencesStore.persist.getOptions().storage;
+  assert.equal(adapter.getItem(PREFERENCES).state.alwaysOnSensitivity, "noisy");
+  const result = await hydrateLocalStorageVault({
+    indexedDbFactory: databaseWithPreferences(stale),
+    legacyStorage: storage,
+    opfsDirectory: null,
+  });
+  assert.equal(result.hydratedCount, 1);
+  assert.equal(readKvSync(PREFERENCES), stale);
+  assert.equal(storage.getItem(PREFERENCES_MIRROR), latest);
+  await usePreferencesStore.persist.rehydrate();
+  for (const [key, value] of Object.entries(choices))
+    assert.equal(usePreferencesStore.getState()[key], value);
+  storage.setItem(PREFERENCES_MIRROR, JSON.stringify({ ...JSON.parse(latest), revision: 0 }));
+  assert.equal(adapter.getItem(PREFERENCES).state.alwaysOnSensitivity, "balanced");
+  storage.setItem(PREFERENCES_MIRROR, "{bad");
+  assert.equal(adapter.getItem(PREFERENCES).state.alwaysOnSensitivity, "balanced");
+  storage.setItem(PREFERENCES_MIRROR, latest);
+  usePreferencesStore.persist.clearStorage();
+  assert.equal(storage.getItem(PREFERENCES_MIRROR), null);
+  assert.equal(readKvSync(PREFERENCES), null);
+});
+
+test("a denied mirror still updates KV immediately without throwing", (t) => {
+  const storage = installWebView(t);
+  storage.setItem = () => {
+    throw new Error("quota");
+  };
+  usePreferencesStore.getState().setVoicePreference("alwaysOnWakeWord", "هی خانه");
+  assert.equal(JSON.parse(readKvSync(STORAGE_KEYS.PREFERENCES)).state.alwaysOnWakeWord, "هی خانه");
+});
+
+test("local to authenticated hydration merges pending edits and tombstones once without leaking to the next account", (t) => {
+  const storage = installWebView(t);
+  const existing = { ...command, id: "b" };
+  const deleted = { ...command, id: "c" };
+  const edited = { ...command, phrase: "جدید" };
+  setActiveAuthUserSnapshot({ id: ":local" });
+  const target = voiceScope();
+  reconcileVoiceCommands([command, existing, deleted]);
+  setActiveAuthUserSnapshot(null);
+  const local = voiceScope();
+  assert.notEqual(local, target);
+  saveVoiceEdits([command, deleted], [edited]);
+  assert.deepEqual(JSON.parse(storage.getItem(local)).pending, ["a", "c"]);
+  setActiveAuthUserSnapshot({ id: ":local" });
+  assert.deepEqual(useIoTStore.getState().voiceCommands, [edited, existing]);
+  assert.deepEqual(readVoiceJournal().pending, ["a", "c"]);
+  assert.equal(storage.getItem(local), null);
+  assert.deepEqual(reconcileVoiceCommands([command, existing, deleted]), [edited, existing]);
+  setActiveAuthUserSnapshot(null);
+  setActiveAuthUserSnapshot({ id: "different" });
+  assert.deepEqual(useIoTStore.getState().voiceCommands, []);
+  assert.equal(readVoiceJournal(), null);
+});
+
+test("a first login retains in-memory pre-auth commands even without a local journal", (t) => {
+  installWebView(t);
+  useIoTStore.setState({ voiceCommands: [command] });
+  setActiveAuthUserSnapshot({ id: "first" });
+  assert.deepEqual(useIoTStore.getState().voiceCommands, [command]);
+  assert.deepEqual(readVoiceJournal(), { commands: [command], pending: ["a"] });
+  setActiveAuthUserSnapshot({ id: "next" });
+  assert.deepEqual(useIoTStore.getState().voiceCommands, []);
+});
+
+for (const enabled of [true, false]) {
+  test(`empty fallback restores voice journal when ${enabled ? "offline" : "Cloudflare is disabled"}`, async (t) => {
+    installWebView(t);
+    setActiveAuthUserSnapshot({ id: "offline" });
+    useIoTStore.getState().setVoiceCommands([command]);
+    useIoTStore.setState({ voiceCommands: [], segments: [segment] });
+    const result = await executeCloudflareInitSync({
+      configLocalCacheEnabled: false,
+      isCloudflareEnabled: () => enabled,
+      isOnline: () => !enabled,
+      isBypassed: () => false,
+      clearLocalCache() {},
+      fetchConfig: assert.fail,
+      onResetEmptyState: resetOfflineWorkspace,
+      onBumpRemoteEpoch() {},
+      onSyncStatus() {},
+      onReady() {},
+    });
+    assert.equal(result.kind, "empty_fallback");
+    assert.deepEqual(useIoTStore.getState().segments, []);
+    assert.deepEqual(useIoTStore.getState().voiceCommands, [command]);
+    assert.deepEqual(readVoiceJournal().pending, ["a"]);
+  });
+}
+
+test("a failed migration retains the source until a durable copy exists and isolates the next sign-in", (t) => {
+  const storage = installWebView(t);
+  const local = voiceScope();
+  useIoTStore.getState().setVoiceCommands([command]);
+  const stored = storage.getItem(local);
+  assert.ok(stored);
+  storage.setItem = () => {
+    throw new Error("quota");
+  };
+  setActiveAuthUserSnapshot({ id: "limited-storage" });
+  assert.equal(storage.getItem(local), stored);
+  assert.deepEqual(useIoTStore.getState().voiceCommands, [command]);
+  setActiveAuthUserSnapshot(null);
+  setActiveAuthUserSnapshot({ id: "another-account" });
+  assert.deepEqual(useIoTStore.getState().voiceCommands, []);
+  setActiveAuthUserSnapshot({ id: "limited-storage" });
+  assert.deepEqual(readVoiceJournal().commands, [command]);
 });
