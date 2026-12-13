@@ -5,7 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import type { CompositeDevice, Segment } from "@/features/iot/hooks/store/types";
+import type { CompositeDevice, Segment } from "@/features/iot";
 import { ALL_WORKSPACE_ACCESS_VIEWS } from "../core/permissions";
 import type { UserAccountStatus, UserPermissions, UserRole, WorkspaceAccessView } from "../types";
 import { UsersManagementDeviceAccess } from "./UsersManagementDeviceAccess";

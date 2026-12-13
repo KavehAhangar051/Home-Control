@@ -12,6 +12,7 @@ import {
   useIoTStore,
 } from "@/features/iot";
 import { soundManager } from "@/lib/audio";
+import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { writeKvSync } from "@/lib/localDb/indexedKv";
 import { MqttFormFields } from "./MqttFormFields";
 import { MqttMessagingFields } from "./MqttMessagingFields";
@@ -251,9 +252,9 @@ export default function MqttSection() {
     const trimmedTopic = baseTopic.trim();
 
     try {
-      void writeKvSync("mqtt_broker_url", trimmedWsUrl);
-      void writeKvSync("mqtt_base_topic", trimmedTopic);
-      void writeKvSync("mqtt_qos", qos.toString());
+      void writeKvSync(STORAGE_KEYS.MQTT_BROKER_URL, trimmedWsUrl);
+      void writeKvSync(STORAGE_KEYS.MQTT_BASE_TOPIC, trimmedTopic);
+      void writeKvSync(STORAGE_KEYS.MQTT_QOS, qos.toString());
 
       const newMqttConfig = {
         broker_ws_url: trimmedWsUrl,

@@ -16,6 +16,8 @@ import {
   subscribeAndroidNetworkChanges,
 } from "@/lib/capacitor/local-network-discovery";
 import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
+import { DASHBOARD_EVENTS } from "@/lib/contracts/dashboardEvents";
+import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { debugLog } from "@/lib/debug";
 import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@/lib/json";
 import { resolveKvStorage } from "@/lib/localDb/indexedKv";
@@ -27,7 +29,7 @@ const LOCAL_WS_HANDSHAKE_TIMEOUT_MS = 5_000;
 const LOCAL_WS_DISCOVERY_RETRY_MS = 400;
 const LOCAL_WS_KEEPALIVE_INTERVAL_MS = 15_000;
 const LOCAL_WS_KEEPALIVE_TIMEOUT_MS = 5_000;
-const LOCAL_WS_HOST_STORAGE_KEY = "home-control:local-ws-host";
+const LOCAL_WS_HOST_STORAGE_KEY = STORAGE_KEYS.LOCAL_WS_HOST;
 
 // Probe the deterministic SoftAP address before mDNS: Android may not resolve .local
 // consistently on a Wi-Fi network that intentionally has no internet access.
@@ -1023,7 +1025,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
   };
 
   if (typeof document !== "undefined") {
-    document.addEventListener("dashboard:pagevisibilitychange", handlePageVisibilityChange);
+    document.addEventListener(DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE, handlePageVisibilityChange);
   }
 
   const unsubscribeNetwork = isNativeRuntime()
@@ -1067,7 +1069,10 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
   return () => {
     if (typeof document !== "undefined") {
-      document.removeEventListener("dashboard:pagevisibilitychange", handlePageVisibilityChange);
+      document.removeEventListener(
+        DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE,
+        handlePageVisibilityChange,
+      );
     }
 
     unsubscribeNetwork();

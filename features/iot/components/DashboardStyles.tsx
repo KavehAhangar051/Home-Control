@@ -3,6 +3,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { dispatchDashboardPageVisibility } from "@/lib/contracts/dashboardEvents";
 import {
   applyDashboardFontToDocument,
   type DashboardFontId,
@@ -28,8 +29,6 @@ interface DashboardStylesProps {
   lightWhiteness?: number;
   selectedFont?: DashboardFontId;
 }
-
-const DASHBOARD_PAGE_VISIBILITY_EVENT = "dashboard:pagevisibilitychange";
 
 function suppressTransitionsTemporarily() {
   if (typeof document === "undefined") return;
@@ -111,9 +110,7 @@ function DashboardStyles({
     const syncPageVisibility = () => {
       const isVisible = !document.hidden;
       root.dataset.pageHidden = String(!isVisible);
-      document.dispatchEvent(
-        new CustomEvent(DASHBOARD_PAGE_VISIBILITY_EVENT, { detail: isVisible }),
-      );
+      dispatchDashboardPageVisibility(isVisible);
     };
 
     syncPageVisibility();

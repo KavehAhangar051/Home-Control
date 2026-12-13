@@ -2,6 +2,7 @@
 
 import React, { type ErrorInfo, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { dispatchRuntimeErrorEvent } from "@/lib/contracts/dashboardEvents";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -67,17 +68,11 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error("[ErrorBoundary] Caught rendering error:", error, info.componentStack);
 
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("home-control:runtime-error", {
-          detail: {
-            message: error.message || "خطای غیرمنتظره در رندر React",
-            stack: error.stack,
-            componentStack: info.componentStack,
-          },
-        }),
-      );
-    }
+    dispatchRuntimeErrorEvent({
+      message: error.message || "خطای غیرمنتظره در رندر React",
+      stack: error.stack,
+      componentStack: info.componentStack,
+    });
   }
 
   private handleReset = (): void => {

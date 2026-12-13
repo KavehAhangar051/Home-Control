@@ -10,9 +10,9 @@ import type {
   UserProfileGender,
   WorkspaceDisplayMode,
 } from "@/features/iot";
+import type { DailyIconProfileAssignments } from "@/features/iot/public/DailyIcons";
 import type { DashboardFontId } from "@/lib/fonts";
 import type { SliderStylePreference } from "@/lib/sliderStyles";
-import type { DailyIconProfileAssignments } from "@/features/iot/hooks/store/dailyIcons";
 
 export type UserRole = "owner" | "manager" | "member";
 
@@ -21,12 +21,7 @@ export type UserAccountStatus = "active" | "suspended";
 export type AuthBackendKind = "cloudflare" | "local";
 
 export type WorkspaceAccessView =
-  | "home"
-  | "analytics"
-  | "modules"
-  | "lighting"
-  | "automations"
-  | "settings";
+  "home" | "analytics" | "modules" | "lighting" | "automations" | "settings";
 
 export type DeviceAccessMode = "all" | "allowlist" | "denylist";
 

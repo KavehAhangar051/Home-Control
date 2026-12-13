@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import { useAuthStore } from "@/features/auth/hooks/useAuthStore";
-import { DAILY_ICON_DAYS, type DailyIconDay } from "@/features/iot/hooks/store/dailyIcons";
-import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { useAuthStore } from "@/features/auth";
+import { usePreferencesStore } from "@/features/iot";
+import { DAILY_ICON_DAYS, type DailyIconDay } from "@/features/iot/public/DailyIcons";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { isAndroidNativePlatform } from "@/lib/capacitor/runtime";
 

@@ -1,3 +1,4 @@
+import { STORAGE_KEYS, STORAGE_PREFIXES } from "@/lib/contracts/storageContracts";
 import { isJsonBoolean, isJsonObject, isJsonString } from "@/lib/json";
 import {
   deleteOpfsEntry,
@@ -10,7 +11,7 @@ import {
 export const LOCAL_KV_DB_NAME = "home-control-storage";
 export const LOCAL_KV_DB_VERSION = 1;
 export const LOCAL_KV_STORE_NAME = "kv_entries";
-export const MOTION_BOOT_FLAG_KEY = "home-control:motion-boot";
+export const MOTION_BOOT_FLAG_KEY = STORAGE_KEYS.MOTION_BOOT;
 
 type KvEntryCategory = "durable" | "preference" | "cache" | "setting";
 
@@ -36,37 +37,47 @@ export interface KvHydrationBackendOptions {
   legacyStorage?: Storage | null;
 }
 
-const TRACKED_EXACT_KEYS = new Set([
-  "home-control-preferences-v1",
-  "home-control-auth-vault-v1",
-  "home-control-remote-auth-vault-v1",
-  "cached_esp_config",
-  "iot_workflows_studio_v1",
-  "mqtt_broker_url",
-  "mqtt_base_topic",
-  "mqtt_qos",
-  "cloudflare_worker_url",
-  "workspace_display_mode",
-  "home-control:local-ws-host",
-  "music_cached_track",
-  "dashboard_font_family",
-  "hc_permissions_consent_v1",
-  "dashboard_perf_diagnostics",
-  "reui-emoji-picker-recent",
-  "reui-emoji-picker-skin-tone",
+const TRACKED_EXACT_KEYS = new Set<string>([
+  STORAGE_KEYS.PREFERENCES,
+  STORAGE_KEYS.AUTH_VAULT,
+  STORAGE_KEYS.REMOTE_AUTH_VAULT,
+  STORAGE_KEYS.CACHED_ESP_CONFIG,
+  STORAGE_KEYS.WORKFLOWS,
+  STORAGE_KEYS.MQTT_BROKER_URL,
+  STORAGE_KEYS.MQTT_BASE_TOPIC,
+  STORAGE_KEYS.MQTT_QOS,
+  STORAGE_KEYS.CLOUDFLARE_WORKER_URL,
+  STORAGE_KEYS.DISPLAY_MODE,
+  STORAGE_KEYS.LOCAL_WS_HOST,
+  STORAGE_KEYS.MUSIC_CACHED_TRACK,
+  STORAGE_KEYS.DASHBOARD_FONT,
+  STORAGE_KEYS.PERMISSIONS_CONSENT,
+  STORAGE_KEYS.PERF_DIAGNOSTICS,
+  STORAGE_KEYS.EMOJI_RECENT,
+  STORAGE_KEYS.EMOJI_SKIN_TONE,
 ]);
 
-const TRACKED_PREFIXES = ["iot_canvas_", "iot_spatial_", "trellis_", "iot_trellis_"];
+const TRACKED_PREFIXES = [
+  STORAGE_PREFIXES.CANVAS,
+  STORAGE_PREFIXES.SPATIAL,
+  STORAGE_PREFIXES.TRELLIS_LEGACY,
+  STORAGE_PREFIXES.TRELLIS,
+];
 
-const OPFS_MIRRORED_EXACT_KEYS = new Set([
-  "home-control-preferences-v1",
-  "home-control-auth-vault-v1",
-  "home-control-remote-auth-vault-v1",
-  "cached_esp_config",
-  "iot_workflows_studio_v1",
+const OPFS_MIRRORED_EXACT_KEYS = new Set<string>([
+  STORAGE_KEYS.PREFERENCES,
+  STORAGE_KEYS.AUTH_VAULT,
+  STORAGE_KEYS.REMOTE_AUTH_VAULT,
+  STORAGE_KEYS.CACHED_ESP_CONFIG,
+  STORAGE_KEYS.WORKFLOWS,
 ]);
 
-const OPFS_MIRRORED_PREFIXES = ["iot_canvas_", "iot_spatial_", "trellis_", "iot_trellis_"];
+const OPFS_MIRRORED_PREFIXES = [
+  STORAGE_PREFIXES.CANVAS,
+  STORAGE_PREFIXES.SPATIAL,
+  STORAGE_PREFIXES.TRELLIS_LEGACY,
+  STORAGE_PREFIXES.TRELLIS,
+];
 
 const memoryKvCache = new Map<string, string>();
 const dirtyInSessionKeys = new Set<string>();
@@ -126,9 +137,9 @@ function shouldMirrorKeyToOpfs(key: string, byteLength: number): boolean {
 }
 
 function classifyKvKey(key: string): KvEntryCategory {
-  if (key === "home-control-preferences-v1") return "preference";
+  if (key === STORAGE_KEYS.PREFERENCES) return "preference";
 
-  if (key === "cached_esp_config") return "cache";
+  if (key === STORAGE_KEYS.CACHED_ESP_CONFIG) return "cache";
 
   if (shouldMirrorKeyToOpfs(key, 0)) return "durable";
 

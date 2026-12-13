@@ -1,24 +1,24 @@
 "use client";
 
 import type { LayoutDocument } from "@danfessler/trellis-react";
-import { THEME_VARIANTS, type ThemeVariant } from "@/components/motion/theme-toggle-config";
 import {
-  resolveDashboardThemePresetId,
   type DashboardThemeOverrides,
+  resolveDashboardThemePresetId,
 } from "@/components/motion/theme-presets";
-import type { SharedPersonalizationSnapshot } from "@/features/auth/types";
+import { THEME_VARIANTS, type ThemeVariant } from "@/components/motion/theme-toggle-config";
+import type { SharedPersonalizationSnapshot } from "@/features/auth/public/AuthTypes";
 import { resolveDashboardFontId } from "@/lib/fonts";
 import { resolveSliderStyle } from "@/lib/sliderStyles";
+import { sanitizeTrellisDocument } from "../components/trellis/trellisLayout";
+import { isTrellisLayoutPreset } from "../components/trellis/trellisStorageKeys";
+import { useIoTStore } from "../hooks/useIoTStore";
 import {
-  usePreferencesStore,
   type GroupBackgroundPattern,
   type GroupPersonalization,
   type SavedTrellisLayout,
   type SegmentPersonalization,
+  usePreferencesStore,
 } from "../hooks/usePreferencesStore";
-import { useIoTStore } from "../hooks/useIoTStore";
-import { sanitizeTrellisDocument } from "../components/trellis/trellisLayout";
-import { isTrellisLayoutPreset } from "../components/trellis/trellisStorageKeys";
 import { DASHBOARD_PRESENTATION_RESTORED_EVENT } from "./dashboardPresentationEvents";
 
 const MAX_RECORD_ENTRIES = 500;
