@@ -18,6 +18,8 @@ import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { getSegmentIcon, hasIcon, useMediaQuery } from "@/features/iot";
+import { ANDROID_BACK_PRIORITY } from "@/lib/capacitor/androidBackNavigation";
+import { useAndroidBackHandler } from "@/lib/capacitor/useAndroidBackButton";
 import {
   EASE_DRAWER,
   TRANSITION_BACKDROP_ENTER,
@@ -187,6 +189,12 @@ export function DashboardIconPicker({
   const closePicker = useCallback(() => {
     setIsOpen(false);
   }, []);
+
+  useAndroidBackHandler(ANDROID_BACK_PRIORITY.PICKER, isOpen, () => {
+    closePicker();
+
+    return true;
+  });
 
   const handleSelectLineIcon = useCallback(
     (picked: string) => {

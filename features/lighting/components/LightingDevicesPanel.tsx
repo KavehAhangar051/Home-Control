@@ -88,7 +88,7 @@ const LightingDeviceCard = memo(function LightingDeviceCard({
             </div>
             <p className="text-xs text-text-secondary">
               {seg.group || "Test"} ·{" "}
-              <span dir="ltr" className="font-mono">
+              <span dir="ltr" className="font-mono tabular-nums">
                 {formatSegmentPinLabel(seg)}
               </span>
             </p>
@@ -100,7 +100,7 @@ const LightingDeviceCard = memo(function LightingDeviceCard({
             variant={isFlashing ? "destructive" : "outline"}
             size="sm"
             onClick={() => toggleSingleSegmentFlasher(seg.id)}
-            className="min-h-9 gap-1.5 text-xs"
+            className="min-h-11 gap-1.5 text-xs sm:min-h-9"
           >
             {isFlashing ? (
               <>
@@ -124,7 +124,7 @@ const LightingDeviceCard = memo(function LightingDeviceCard({
             }}
             aria-label={`${seg.title} - ${isOn ? "خاموش کردن" : "روشن کردن"}`}
             className={cn(
-              "min-h-9 min-w-16 cursor-pointer px-3 text-xs font-semibold",
+              "min-h-11 min-w-16 cursor-pointer px-3 text-xs font-semibold sm:min-h-9",
               isOn
                 ? "border-accent3 bg-accent3 text-accent3-foreground"
                 : "border-border-color bg-bg-main text-text-secondary",
@@ -180,7 +180,7 @@ const LightingDeviceCard = memo(function LightingDeviceCard({
                   });
                 }}
                 className={cn(
-                  "min-h-8 cursor-pointer rounded-md border px-2 font-mono text-[11px] font-medium tabular-nums transition-colors",
+                  "min-h-11 cursor-pointer rounded-md border px-2 font-mono text-[11px] font-medium tabular-nums transition-colors sm:min-h-8",
                   percent === preset
                     ? "border-accent3 bg-accent3 font-semibold text-accent3-foreground"
                     : "border-border-color bg-bg-main text-text-secondary hover:text-text-primary",

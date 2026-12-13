@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Info } from "@/components/ui/hugeicons-groups/controls";
 import { Clock, X } from "@/components/ui/hugeicons-groups/shell";
 import { REFRESH_CLOUDFLARE_CONFIG_EVENT } from "@/features/iot";
+import { ANDROID_BACK_PRIORITY } from "@/lib/capacitor/androidBackNavigation";
+import { useAndroidBackHandler } from "@/lib/capacitor/useAndroidBackButton";
 import {
   SPRING_PANEL,
   TRANSITION_BACKDROP_ENTER,
@@ -36,6 +38,12 @@ export default function AutomationsDrawer({
   const dashboardReduced = useDashboardReducedMotion();
   const reduceMotion = !animationsEnabled || dashboardReduced;
   const backdropBackground = isDark ? "rgba(9, 9, 11, 0.68)" : "rgba(24, 24, 27, 0.18)";
+
+  useAndroidBackHandler(ANDROID_BACK_PRIORITY.DRAWER, isOpen, () => {
+    onClose();
+
+    return true;
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -103,7 +111,7 @@ export default function AutomationsDrawer({
                 className="flex size-full flex-col overflow-hidden rounded-l-xl border-l border-border bg-background shadow-2xl"
               >
                 {/* Header */}
-                <div className="p-6 pb-4 border-b border-border flex justify-between items-center bg-card shrink-0">
+                <div className="flex shrink-0 items-center justify-between border-b border-border bg-card px-6 pb-4 pt-[max(1.5rem,env(safe-area-inset-top))]">
                   <div className="flex items-center gap-3">
                     <div className="p-2 rounded-md bg-muted text-muted-foreground">
                       <Clock className="size-5" />
@@ -117,14 +125,14 @@ export default function AutomationsDrawer({
                     type="button"
                     onClick={onClose}
                     aria-label="بستن مدیریت اتوماسیون‌ها"
-                    className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="size-11 min-h-11 min-w-11 p-0 text-muted-foreground hover:text-foreground hover:bg-accent rounded-lg transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <X className="size-5" />
                   </Button>
                 </div>
 
                 {/* Content Body */}
-                <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [scrollbar-width:none] p-6 space-y-6">
+                <div className="flex-1 overflow-y-auto overscroll-contain [&::-webkit-scrollbar]:hidden [scrollbar-width:none] p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] space-y-6">
                   <ExecutionBoundaryNotice kind="cloudflare" />
 
                   {/* Info Box */}

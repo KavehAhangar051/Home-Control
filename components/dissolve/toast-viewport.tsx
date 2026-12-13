@@ -290,7 +290,7 @@ export default function ToastStackViewport({
                             size="icon-xs"
                             aria-label="بستن اعلان"
                             data-toast-close
-                            className="size-9 min-h-9 min-w-9 text-text-secondary hover:text-text-primary sm:size-9"
+                            className="size-11 min-h-11 min-w-11 text-text-secondary hover:text-text-primary sm:size-9 sm:min-h-9 sm:min-w-9"
                             onClick={() => onHide(toast.id)}
                           >
                             <X className="size-3.5" aria-hidden="true" />
