@@ -449,6 +449,54 @@ object VoiceAudioDsp {
         return ACTION_HINT_WORDS.contains(prevWord)
     }
 
+    /** Keep the first pass restricted even if the user disabled command grammar bias. */
+    @JvmStatic
+    fun buildWakeGrammarJson(wakeLabel: String): String {
+        val label = wakeLabel.trim()
+        val variants = linkedSetOf(label, normalizePersianFast(label))
+        for (form in variants.toList()) {
+            if (form.endsWith("خانه")) variants.add(form.dropLast(4) + "خونه")
+            if (form.endsWith("خونه")) variants.add(form.dropLast(4) + "خانه")
+        }
+        variants.remove("")
+        variants.remove("[unk]")
+        return encodeGrammar(variants)
+    }
+
+    /** Worker-owned PCM: overwrite the oldest samples and drain in chronological order. */
+    class PcmRingBuffer(capacity: Int) {
+        private val pcm = ShortArray(capacity)
+        private var start = 0
+        private var size = 0
+
+        fun append(samples: ShortArray, length: Int) {
+            val count = min(length, pcm.size)
+            val end = (start + size) % pcm.size
+            val first = min(count, pcm.size - end)
+            samples.copyInto(pcm, end, length - count, length - count + first)
+            if (first < count) samples.copyInto(pcm, 0, length - count + first, length)
+            val overflow = maxOf(0, size + count - pcm.size)
+            start = (start + overflow) % pcm.size
+            size += count - overflow
+        }
+
+        fun drainInto(frame: ShortArray): Int {
+            val count = min(size, frame.size)
+            val first = min(count, pcm.size - start)
+            pcm.copyInto(frame, 0, start, start + first)
+            if (first < count) pcm.copyInto(frame, first, 0, count - first)
+            start = (start + count) % pcm.size
+            size -= count
+            return count
+        }
+
+        fun clear() {
+            pcm.fill(0)
+            start = 0
+            size = 0
+        }
+    }
+
     /**
      * Canonical grammar JSON builder (always terminated by "[unk]") with single-pass escaping.
      */
@@ -463,7 +511,10 @@ object VoiceAudioDsp {
             seen.add(item)
         }
         if (seen.isEmpty()) return FALLBACK_GRAMMAR
+        return encodeGrammar(seen)
+    }
 
+    private fun encodeGrammar(seen: Set<String>): String {
         val out = StringBuilder(seen.size * 18 + 16)
         out.append('[')
         for (phrase in seen) {

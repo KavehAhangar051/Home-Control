@@ -548,6 +548,7 @@ public class AlwaysOnVoiceService extends Service {
         List<String> rawCandidates,
         String wakeLabel,
         boolean strictConversationGuard,
+        boolean armedAtOnset,
         long nowMs
     ) {
         if (rawCandidates == null || rawCandidates.isEmpty()) return;
@@ -565,7 +566,7 @@ public class AlwaysOnVoiceService extends Service {
             return;
         }
 
-        boolean armed = nowMs < wakeArmedUntilMs;
+        boolean armed = armedAtOnset || nowMs < wakeArmedUntilMs;
         wakeArmedUntilMs = 0L;
         boolean wakeOnlyDetected = false;
         List<String> webCandidates = new ArrayList<>(nonHuman.size());
@@ -634,6 +635,108 @@ public class AlwaysOnVoiceService extends Service {
         recognizer.setMaxAlternatives(3);
         activeRecognizerSignature = computeRecognizerSignature(prefs);
         return recognizer;
+    }
+
+    /** Per-worker two-pass decoder. Only full-grammar results can reach command dispatch. */
+    private final class UtteranceDecoder implements AutoCloseable {
+        private final String wakeLabel;
+        private final Recognizer wakeRecognizer;
+        private final VoiceAudioDsp.PcmRingBuffer ringBuffer;
+        private final short[] replayFrame = new short[FRAME_SAMPLES];
+        private boolean waitingForWake;
+        private boolean armedAtOnset;
+        private boolean sawCommandResult;
+        private boolean finalWakeOnly;
+        private boolean guard;
+
+        UtteranceDecoder(Model model, String label) throws IOException {
+            wakeLabel = label;
+            ringBuffer = label.isEmpty() ? null : new VoiceAudioDsp.PcmRingBuffer(5 * SAMPLE_RATE);
+            wakeRecognizer = label.isEmpty() ? null : new Recognizer(model, (float) SAMPLE_RATE,
+                VoiceAudioDsp.buildWakeGrammarJson(label));
+        }
+
+        void begin(long nowMs, boolean conversationGuard) {
+            guard = conversationGuard;
+            armedAtOnset = nowMs < wakeArmedUntilMs;
+            waitingForWake = wakeRecognizer != null && !armedAtOnset;
+            sawCommandResult = false;
+            finalWakeOnly = false;
+        }
+
+        private void commandResult(String json, long nowMs) {
+            List<String> candidates = parseCandidates(json);
+            if (candidates.isEmpty() || stopRequested.get() || configReloadRequested.get()) return;
+            sawCommandResult = true;
+            // A command that started inside the armed window may finish just after it.
+            handleRecognizedCandidates(candidates, wakeLabel, guard, armedAtOnset, nowMs);
+            armedAtOnset = false;
+        }
+
+        private boolean feedCommand(Recognizer full, short[] samples, int length, long nowMs) {
+            if (!full.acceptWaveForm(samples, length)) return false;
+            commandResult(full.getResult(), nowMs);
+            return true;
+        }
+
+        private boolean wakeDetected(String result) {
+            for (String text : parseCandidates(result)) {
+                int match = VoiceAudioDsp.evaluateWakeWordMatch(text, wakeLabel);
+                if (match != 0) {
+                    finalWakeOnly = match == 1 && !result.contains("[unk]");
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private boolean replay(Recognizer full, long nowMs) {
+            waitingForWake = false;
+            boolean endpoint = false;
+            int count;
+            // Includes the triggering frame: never feed it a second time after promotion.
+            while (!stopRequested.get() && !configReloadRequested.get() && (count = ringBuffer.drainInto(replayFrame)) > 0) {
+                endpoint |= feedCommand(full, replayFrame, count, nowMs);
+            }
+            return endpoint;
+        }
+
+        boolean accept(Recognizer full, short[] samples, int length, long nowMs, boolean probe) {
+            if (!waitingForWake) return feedCommand(full, samples, length, nowMs);
+            ringBuffer.append(samples, length);
+            boolean endpoint = wakeRecognizer.acceptWaveForm(samples, length);
+            boolean wake = endpoint ? wakeDetected(wakeRecognizer.getResult())
+                : probe && VoiceAudioDsp.evaluateWakeWordMatch(
+                    parsePartialText(wakeRecognizer.getPartialResult()), wakeLabel) != 0;
+            // Partials may start full decoding but can never arm the next breath or dispatch.
+            return wake && replay(full, nowMs);
+        }
+
+        void finish(Recognizer full, long nowMs, boolean earlyAbort) {
+            if (waitingForWake) {
+                if (!wakeDetected(wakeRecognizer.getFinalResult())) return;
+                replay(full, nowMs);
+            } else if (earlyAbort && (wakeRecognizer == null || armedAtOnset)) {
+                return;
+            }
+            commandResult(full.getFinalResult(), nowMs);
+            if (finalWakeOnly && !sawCommandResult && !stopRequested.get() && !configReloadRequested.get()) {
+                wakeArmedUntilMs = nowMs + WAKE_ARMED_WINDOW_MS;
+            }
+        }
+
+        void reset(Recognizer full) {
+            if (!waitingForWake) full.reset();
+            if (wakeRecognizer != null) wakeRecognizer.reset();
+            if (ringBuffer != null) ringBuffer.clear();
+            java.util.Arrays.fill(replayFrame, (short) 0);
+        }
+
+        @Override public void close() {
+            if (ringBuffer != null) ringBuffer.clear();
+            java.util.Arrays.fill(replayFrame, (short) 0);
+            if (wakeRecognizer != null) try { wakeRecognizer.close(); } catch (RuntimeException ignored) {}
+        }
     }
 
     private boolean isPhoneCallActive(AudioManager audioManager) {
@@ -716,6 +819,8 @@ public class AlwaysOnVoiceService extends Service {
 
         Model model = null;
         Recognizer recognizer = null;
+        SileroVadGate sileroVadGate = null;
+        UtteranceDecoder decoder = null;
         AudioRecord audioRecord = null;
         NoiseSuppressor noiseSuppressor = null;
         AutomaticGainControl agc = null;
@@ -819,6 +924,8 @@ public class AlwaysOnVoiceService extends Service {
             boolean grammarEnabled = prefs.getBoolean(PREF_GRAMMAR_ENABLED, true);
             boolean conversationGuard = prefs.getBoolean(PREF_CONVERSATION_GUARD, true);
             String wakeLabel = safeTrim(prefs.getString(PREF_WAKE_LABEL, "هی خانه"));
+            sileroVadGate = new SileroVadGate(this, sensitivity);
+            decoder = new UtteranceDecoder(model, wakeLabel);
             double minThreshold = "quiet".equals(sensitivity) ? 105.0 : ("noisy".equals(sensitivity) ? 580.0 : 360.0);
             double floorMultiplier = "quiet".equals(sensitivity) ? 1.75 : ("noisy".equals(sensitivity) ? 3.2 : 2.6);
             double minThresholdSq = minThreshold * minThreshold;
@@ -827,7 +934,14 @@ public class AlwaysOnVoiceService extends Service {
 
             while (!stopRequested.get() && !Thread.currentThread().isInterrupted()) {
                 if (configReloadRequested.compareAndSet(true, false)) {
-                    sensitivity = prefs.getString(PREF_SENSITIVITY, "quiet");
+                    String nextSensitivity = prefs.getString(PREF_SENSITIVITY, "quiet");
+                    if (!nextSensitivity.equals(sensitivity)) {
+                        sileroVadGate.close();
+                        sensitivity = nextSensitivity;
+                        sileroVadGate = new SileroVadGate(this, sensitivity);
+                    } else {
+                        sileroVadGate.reset();
+                    }
                     lowBatteryGuard = prefs.getBoolean(PREF_LOW_BATTERY_GUARD, true);
                     grammarEnabled = prefs.getBoolean(PREF_GRAMMAR_ENABLED, true);
                     conversationGuard = prefs.getBoolean(PREF_CONVERSATION_GUARD, true);
@@ -839,18 +953,23 @@ public class AlwaysOnVoiceService extends Service {
                     dynamicThresholdSq = Math.max(minThresholdSq, noiseFloorSq * floorMultiplierSq);
                     wakeArmedUntilMs = 0L;
 
-                    String nextSignature = computeRecognizerSignature(prefs);
-                    if (!nextSignature.equals(activeRecognizerSignature)) {
-                        if (recognizer != null) {
-                            try { recognizer.close(); } catch (RuntimeException ignored) {}
-                        }
+                    decoder.close();
+                    decoder = null;
+                    decoder = new UtteranceDecoder(model, wakeLabel);
+                    if (!computeRecognizerSignature(prefs).equals(activeRecognizerSignature)) {
+                        try { recognizer.close(); } catch (RuntimeException ignored) {}
+                        recognizer = null;
                         recognizer = createRecognizer(model, prefs);
-                        inSpeech = false;
-                        consecutiveSpeechFrames = 0;
-                        if (highPriorityActive) {
-                            applyWorkerPriority(false);
-                            highPriorityActive = false;
-                        }
+                    } else {
+                        recognizer.reset();
+                    }
+                    inSpeech = false;
+                    consecutiveSpeechFrames = preRollIndex = 0;
+                    preRollWrapped = false;
+                    gain = 1.0;
+                    if (highPriorityActive) {
+                        applyWorkerPriority(false);
+                        highPriorityActive = false;
                     }
                 }
 
@@ -878,11 +997,12 @@ public class AlwaysOnVoiceService extends Service {
                 if (pausedForAudio || batteryPaused) {
                     String pauseStatus = batteryPaused ? "battery_paused" : "paused";
                     if (audioRecord != null || !pauseStatus.equals(currentStatus)) {
-                        if (inSpeech && recognizer != null) {
-                            try { recognizer.reset(); } catch (RuntimeException ignored) {}
-                            inSpeech = false;
-                            consecutiveSpeechFrames = 0;
-                        }
+                        decoder.reset(recognizer);
+                        sileroVadGate.reset();
+                        inSpeech = false;
+                        consecutiveSpeechFrames = preRollIndex = 0;
+                        preRollWrapped = false;
+                        gain = 1.0;
                         if (highPriorityActive) {
                             applyWorkerPriority(false);
                             highPriorityActive = false;
@@ -1027,12 +1147,20 @@ public class AlwaysOnVoiceService extends Service {
                         computeFrameMetrics(readChunk, offset, subLen, metrics);
                         meanSq = metrics[0];
                     }
+                    boolean neuralSpeech = sileroVadGate.isAvailable()
+                        && sileroVadGate.acceptPcm16(readChunk, offset, subLen);
+                    // Recheck after inference: a JNI failure falls back on this very frame.
+                    boolean useSilero = sileroVadGate.isAvailable();
+                    boolean aboveFloor = rawPower >= 40.0 * 40.0 && rawPower > noiseFloorSq;
+                    boolean speechOnset = useSilero ? neuralSpeech && aboveFloor
+                        : meanSq >= dynamicThresholdSq && speechLikeBand;
                     if (!inSpeech) {
-                        if (meanSq >= dynamicThresholdSq && speechLikeBand) {
+                        if (speechOnset) {
                             consecutiveSpeechFrames++;
 
                             if (consecutiveSpeechFrames >= SPEECH_ONSET_FRAMES) {
                                 inSpeech = true;
+                                decoder.begin(subNow, conversationGuard);
                                 if (!highPriorityActive) {
                                     applyWorkerPriority(true);
                                     highPriorityActive = true;
@@ -1054,13 +1182,8 @@ public class AlwaysOnVoiceService extends Service {
                                     if (len > 0) {
                                         gain = VoiceAudioDsp.preGain(preRoll[slot], 0, len, preRollPower[slot],
                                             noiseFloorSq, preRollBand[slot], gain == 1.0 ? onsetGain : gain);
-                                        if (recognizer.acceptWaveForm(preRoll[slot], len)) {
-                                            List<String> preCands = parseCandidates(recognizer.getResult());
-                                            if (!preCands.isEmpty()) {
-                                                handleRecognizedCandidates(preCands, wakeLabel, conversationGuard, subNow);
-                                                endpointDispatchedInUtterance = true;
-                                            }
-                                        }
+                                        endpointDispatchedInUtterance |= decoder.accept(
+                                            recognizer, preRoll[slot], len, subNow, false);
                                     }
                                 }
                                 preRollIndex = 0;
@@ -1070,11 +1193,16 @@ public class AlwaysOnVoiceService extends Service {
                             // Silence or non-speech hum/hiss: update squared ambient floor without Math.sqrt and skip Kaldi
                             consecutiveSpeechFrames = 0;
                             // At 1.6x ambient RMS, a 25 RMS floor lets the 40 RMS gate work in quiet rooms.
-                            noiseFloorSq = Math.max("quiet".equals(sensitivity) ? 625.0 : 3600.0, Math.min(1440000.0, noiseFloorSq * 0.96 + rawPower * 0.04));
+                            // Do not learn the first syllable as ambient during Silero's onset delay.
+                            if (!useSilero || !speechLikeBand || rawPower < noiseFloorSq * 2.56) {
+                                noiseFloorSq = Math.max("quiet".equals(sensitivity) ? 625.0 : 3600.0,
+                                    Math.min(1440000.0, noiseFloorSq * 0.96 + rawPower * 0.04));
+                            }
                             dynamicThresholdSq = Math.max(minThresholdSq, noiseFloorSq * floorMultiplierSq);
                         }
                     } else {
-                        boolean voiceActive = meanSq >= (dynamicThresholdSq * 0.52) && speechLikeBand;
+                        boolean voiceActive = useSilero ? neuralSpeech && aboveFloor
+                            : meanSq >= (dynamicThresholdSq * 0.52) && speechLikeBand;
                         if (voiceActive) {
                             lastVoiceMs = subNow;
                             endpointDispatchedInUtterance = false;
@@ -1088,18 +1216,15 @@ public class AlwaysOnVoiceService extends Service {
                             feedBuf = activeFrame;
                         }
 
-                        boolean endpointHit = recognizer.acceptWaveForm(feedBuf, subLen);
+                        boolean probe = subNow - lastPartialProbeMs >= PARTIAL_PROBE_INTERVAL_MS;
+                        if (probe) lastPartialProbeMs = subNow;
+                        boolean endpointHit = decoder.accept(recognizer, feedBuf, subLen, subNow, probe);
                         if (endpointHit) {
-                            List<String> cands = parseCandidates(recognizer.getResult());
-                            if (!cands.isEmpty()) {
-                                handleRecognizedCandidates(cands, wakeLabel, conversationGuard, subNow);
-                            }
                             endpointDispatchedInUtterance = true;
                             speechStartMs = subNow;
                             hasRecognizedWordInUtterance = false;
                             partialLooksComplete = false;
-                        } else if ((subNow - lastPartialProbeMs) >= PARTIAL_PROBE_INTERVAL_MS) {
-                            lastPartialProbeMs = subNow;
+                        } else if (probe && !decoder.waitingForWake) {
                             String cleanPartial = parsePartialText(recognizer.getPartialResult());
                             if (!cleanPartial.isEmpty()) {
                                 hasRecognizedWordInUtterance = true;
@@ -1125,17 +1250,14 @@ public class AlwaysOnVoiceService extends Service {
                         boolean maxDurationHit = utteranceMs >= MAX_UTTERANCE_MS;
 
                         if (silenceFinished || maxDurationHit || earlyUnkAbort) {
-                            if (!earlyUnkAbort) {
-                                List<String> finalCands = parseCandidates(recognizer.getFinalResult());
-                                if (!finalCands.isEmpty()) {
-                                    handleRecognizedCandidates(finalCands, wakeLabel, conversationGuard, subNow);
-                                }
-                            } else {
+                            decoder.finish(recognizer, subNow, earlyUnkAbort);
+                            if (earlyUnkAbort && !decoder.sawCommandResult) {
                                 // Continuous pure-[unk] room noise (TV/music): nudge ambient floor up gently
                                 noiseFloorSq = Math.min(1440000.0, noiseFloorSq * 1.12);
                                 dynamicThresholdSq = Math.max(minThresholdSq, noiseFloorSq * floorMultiplierSq);
                             }
-                            recognizer.reset();
+                            decoder.reset(recognizer);
+                            sileroVadGate.reset();
                             inSpeech = false;
                             endpointDispatchedInUtterance = false;
                             hasRecognizedWordInUtterance = false;
@@ -1159,6 +1281,8 @@ public class AlwaysOnVoiceService extends Service {
             releaseAudioEffects(noiseSuppressor, agc, aec);
             releaseAudioRecord(audioRecord);
             releaseWakeLock();
+            if (sileroVadGate != null) sileroVadGate.close();
+            if (decoder != null) decoder.close();
             if (recognizer != null) try { recognizer.close(); } catch (RuntimeException ignored) {}
             releaseSharedModel(model);
         }
