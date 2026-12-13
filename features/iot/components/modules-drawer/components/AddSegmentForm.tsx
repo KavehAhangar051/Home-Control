@@ -1,27 +1,28 @@
 "use client";
 
 import { AnimatePresence } from "motion/react";
-import { lazy, Suspense, useCallback, useState } from "react";
 import type { MouseEvent } from "react";
+import { lazy, Suspense, useCallback, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Card } from "@/components/ui/card";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
-import type { Segment } from "../core/types";
 import { type OnAddSegmentFn, useAddSegmentForm } from "../hooks/useAddSegmentForm";
 import AddSegmentFormActions from "./AddSegmentFormActions";
-import AddSegmentDetailsStep from "./AddSegmentDetailsStep";
 import AddSegmentTypeStep from "./AddSegmentTypeStep";
 import AddSegmentWizardStepFrame from "./AddSegmentWizardStepFrame";
 import { WIZARD_STEP_LABELS } from "./segmentWizardMeta";
 
 const loadHardwareStep = () => import("./AddSegmentHardwareStep");
 const LazyHardwareStep = lazy(loadHardwareStep);
+const loadDetailsStep = () => import("./AddSegmentDetailsStep");
+const LazyDetailsStep = lazy(loadDetailsStep);
 
 function StepLoadingFallback({ label }: { label: string }) {
   return (
@@ -156,6 +157,7 @@ export default function AddSegmentForm({
 
   const preloadNextStep = useCallback(() => {
     if (step === 0) void loadHardwareStep().catch(() => undefined);
+    if (step === 1) void loadDetailsStep().catch(() => undefined);
   }, [step]);
 
   const slideOffset = stepDirection * -14;
@@ -172,101 +174,101 @@ export default function AddSegmentForm({
       : undefined;
 
   return (
-    <TooltipProvider delay={110}>
-      <form
-        onSubmit={handleSubmit}
-        autoComplete="off"
-        aria-label="افزودن قطعه جدید"
-        data-wizard-root
-        className="flex w-full min-w-0 scroll-mt-24 flex-col"
-      >
-        <div className="min-w-0 sm:bezel-shell">
-          <Card className="bezel-core flex w-full min-w-0 flex-col overflow-hidden !gap-0 !p-fluid-md">
-            <header className="flex flex-col gap-fluid-xs pb-fluid-sm">
-              <div className="flex flex-wrap items-center justify-between gap-fluid-xs">
-                <button
-                  type="button"
-                  onClick={() => openAuxNodeModal()}
-                  className={cn(
-                    "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-text-secondary hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
-                    animationsEnabled ? "transition-colors" : "transition-none",
-                    "motion-reduce:transition-none",
+    <form
+      onSubmit={handleSubmit}
+      autoComplete="off"
+      aria-label="افزودن قطعه جدید"
+      data-wizard-root
+      className="flex w-full min-w-0 scroll-mt-24 flex-col"
+    >
+      <div className="min-w-0 sm:bezel-shell">
+        <Card className="bezel-core flex w-full min-w-0 flex-col overflow-hidden !gap-0 !p-fluid-md">
+          <header className="flex flex-col gap-fluid-xs pb-fluid-sm">
+            <div className="flex flex-wrap items-center justify-between gap-fluid-xs">
+              <button
+                type="button"
+                onClick={() => openAuxNodeModal()}
+                className={cn(
+                  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-text-secondary hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                  animationsEnabled ? "transition-colors" : "transition-none",
+                  "motion-reduce:transition-none",
+                )}
+              >
+                <Cpu
+                  className="size-3.5 shrink-0 text-accent3"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>افزودن برد کمکی</span>
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="بستن فرم افزودن قطعه"
+                className={cn(
+                  "inline-flex shrink-0 cursor-pointer items-center rounded-lg px-2 py-1.5 text-xs font-medium text-text-secondary hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                  animationsEnabled ? "transition-colors" : "transition-none",
+                  "motion-reduce:transition-none",
+                )}
+              >
+                بستن
+              </button>
+            </div>
+
+            <ProgressSteps
+              steps={STEP_LABELS}
+              current={step}
+              variant="bars"
+              size={isSmUp ? "md" : "sm"}
+              reducedMotion={reduceMotion}
+              ariaLabel="مراحل افزودن قطعه"
+              onStepPress={handleProgressStepPress}
+              canStepPress={canNavigateToStep}
+              labelClassName="font-sans"
+            />
+
+            <p role="status" className="sr-only" aria-atomic="true">
+              مرحله {step + 1} از {STEP_LABELS.length}: {STEP_LABELS[step]}
+            </p>
+          </header>
+
+          <div className="flex min-w-0 flex-col gap-fluid-sm">
+            <div className="min-w-0">
+              {/* ResizeObserver tracks swaps and nested panels without measuring every slider text update. */}
+              <AutoHeight
+                observeContentMutations={typeof ResizeObserver === "undefined"}
+                className="py-0.5"
+              >
+                <AnimatePresence mode="wait" initial={false}>
+                  {step === 0 && (
+                    <AddSegmentWizardStepFrame
+                      key="add-segment-step-0"
+                      slideOffset={slideOffset}
+                      reduceMotion={reduceMotion}
+                      label={STEP_LABELS[0]}
+                    >
+                      <AddSegmentTypeStep
+                        selectedType={selectedType}
+                        setSelectedType={setSelectedType}
+                        sourceMode={sourceMode}
+                        setSourceMode={setSourceMode}
+                        auxNodes={auxNodes}
+                        onOpenAuxNodeModal={openAuxNodeModal}
+                        animationsEnabled={animationsEnabled}
+                      />
+                    </AddSegmentWizardStepFrame>
                   )}
-                >
-                  <Cpu
-                    className="size-3.5 shrink-0 text-accent3"
-                    strokeWidth={1.75}
-                    aria-hidden="true"
-                  />
-                  <span>افزودن برد کمکی</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="بستن فرم افزودن قطعه"
-                  className={cn(
-                    "inline-flex shrink-0 cursor-pointer items-center rounded-lg px-2 py-1.5 text-xs font-medium text-text-secondary hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
-                    animationsEnabled ? "transition-colors" : "transition-none",
-                    "motion-reduce:transition-none",
-                  )}
-                >
-                  بستن
-                </button>
-              </div>
 
-              <ProgressSteps
-                steps={STEP_LABELS}
-                current={step}
-                variant="bars"
-                size={isSmUp ? "md" : "sm"}
-                reducedMotion={reduceMotion}
-                ariaLabel="مراحل افزودن قطعه"
-                onStepPress={handleProgressStepPress}
-                canStepPress={canNavigateToStep}
-                labelClassName="font-sans"
-              />
-
-              <p role="status" className="sr-only" aria-atomic="true">
-                مرحله {step + 1} از {STEP_LABELS.length}: {STEP_LABELS[step]}
-              </p>
-            </header>
-
-            <div className="flex min-w-0 flex-col gap-fluid-sm">
-              <div className="min-w-0">
-                <AutoHeight
-                  deps={[step, selectedType, sourceMode, showPwmAdvanced]}
-                  observeContentMutations
-                  className="py-0.5"
-                >
-                  <AnimatePresence mode="wait" initial={false}>
-                    {step === 0 && (
-                      <AddSegmentWizardStepFrame
-                        key="add-segment-step-0"
-                        slideOffset={slideOffset}
-                        reduceMotion={reduceMotion}
-                        label={STEP_LABELS[0]}
-                      >
-                        <AddSegmentTypeStep
-                          selectedType={selectedType}
-                          setSelectedType={setSelectedType}
-                          sourceMode={sourceMode}
-                          setSourceMode={setSourceMode}
-                          auxNodes={auxNodes}
-                          onOpenAuxNodeModal={openAuxNodeModal}
-                          animationsEnabled={animationsEnabled}
-                        />
-                      </AddSegmentWizardStepFrame>
-                    )}
-
-                    {step === 1 && (
-                      <AddSegmentWizardStepFrame
-                        key="add-segment-step-1"
-                        slideOffset={slideOffset}
-                        reduceMotion={reduceMotion}
-                        label={STEP_LABELS[1]}
-                        focusTargetId={focusTargetId}
-                      >
-                        <Suspense fallback={<StepLoadingFallback label="تنظیمات سخت‌افزاری" />}>
+                  {step === 1 && (
+                    <AddSegmentWizardStepFrame
+                      key="add-segment-step-1"
+                      slideOffset={slideOffset}
+                      reduceMotion={reduceMotion}
+                      label={STEP_LABELS[1]}
+                      focusTargetId={focusTargetId}
+                    >
+                      <Suspense fallback={<StepLoadingFallback label="تنظیمات سخت‌افزاری" />}>
+                        <TooltipProvider delay={110}>
                           <LazyHardwareStep
                             selectedType={selectedType}
                             sourceMode={sourceMode}
@@ -309,56 +311,60 @@ export default function AddSegmentForm({
                             errorField={errorField}
                             animationsEnabled={animationsEnabled}
                           />
-                        </Suspense>
-                      </AddSegmentWizardStepFrame>
-                    )}
+                        </TooltipProvider>
+                      </Suspense>
+                    </AddSegmentWizardStepFrame>
+                  )}
 
-                    {step === 2 && (
-                      <AddSegmentWizardStepFrame
-                        key="add-segment-step-2"
-                        slideOffset={slideOffset}
-                        reduceMotion={reduceMotion}
-                        label={STEP_LABELS[2]}
-                      >
-                        <AddSegmentDetailsStep
-                          selectedType={selectedType}
-                          customTitle={customTitle}
-                          setCustomTitle={setCustomTitle}
-                          activeStateLabel={activeStateLabel}
-                          setActiveStateLabel={setActiveStateLabel}
-                          inactiveStateLabel={inactiveStateLabel}
-                          setInactiveStateLabel={setInactiveStateLabel}
-                          groupName={groupName}
-                          setGroupName={setGroupName}
-                          segmentIcon={segmentIcon}
-                          setSegmentIcon={setSegmentIcon}
-                          groupIcon={groupIcon}
-                          setGroupIcon={setGroupIcon}
-                          existingGroups={groupsOrder}
-                          lockedGroupName={
-                            sourceMode === "virtual" ? selectedAuxNode?.groupName : undefined
-                          }
-                        />
-                      </AddSegmentWizardStepFrame>
-                    )}
-                  </AnimatePresence>
-                </AutoHeight>
-              </div>
-
-              <AddSegmentFormActions
-                step={step}
-                errorText={errorText}
-                errorField={errorField}
-                reduceMotion={reduceMotion}
-                animationsEnabled={animationsEnabled}
-                onPrevious={handlePrev}
-                onNext={handleNext}
-                onNextIntent={preloadNextStep}
-              />
+                  {step === 2 && (
+                    <AddSegmentWizardStepFrame
+                      key="add-segment-step-2"
+                      slideOffset={slideOffset}
+                      reduceMotion={reduceMotion}
+                      label={STEP_LABELS[2]}
+                    >
+                      <Suspense fallback={<StepLoadingFallback label={STEP_LABELS[2]} />}>
+                        <TooltipProvider delay={110}>
+                          <LazyDetailsStep
+                            selectedType={selectedType}
+                            customTitle={customTitle}
+                            setCustomTitle={setCustomTitle}
+                            activeStateLabel={activeStateLabel}
+                            setActiveStateLabel={setActiveStateLabel}
+                            inactiveStateLabel={inactiveStateLabel}
+                            setInactiveStateLabel={setInactiveStateLabel}
+                            groupName={groupName}
+                            setGroupName={setGroupName}
+                            segmentIcon={segmentIcon}
+                            setSegmentIcon={setSegmentIcon}
+                            groupIcon={groupIcon}
+                            setGroupIcon={setGroupIcon}
+                            existingGroups={groupsOrder}
+                            lockedGroupName={
+                              sourceMode === "virtual" ? selectedAuxNode?.groupName : undefined
+                            }
+                          />
+                        </TooltipProvider>
+                      </Suspense>
+                    </AddSegmentWizardStepFrame>
+                  )}
+                </AnimatePresence>
+              </AutoHeight>
             </div>
-          </Card>
-        </div>
-      </form>
-    </TooltipProvider>
+
+            <AddSegmentFormActions
+              step={step}
+              errorText={errorText}
+              errorField={errorField}
+              reduceMotion={reduceMotion}
+              animationsEnabled={animationsEnabled}
+              onPrevious={handlePrev}
+              onNext={handleNext}
+              onNextIntent={preloadNextStep}
+            />
+          </div>
+        </Card>
+      </div>
+    </form>
   );
 }

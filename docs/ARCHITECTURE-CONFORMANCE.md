@@ -26,7 +26,7 @@ Inspected:
 - `features/iot/services/ports.ts` — `IDeviceSyncPort` and its operation contracts.
 - `features/iot/services/deviceGatewayAdapter.ts` — `LiveDeviceSyncAdapter`, injected transport dependencies, Local WebSocket/MQTT dispatch, and Cloudflare persistence coordination.
 - `features/iot/services/storeBridge.ts` — `registerIoTStoreBridge` and `getIoTStoreSnapshot`.
-- `features/dashboard/context/DashboardContext.tsx` and `features/iot/hooks/useAchaemenidState.ts` — composition and dashboard state/action/status access.
+- `features/dashboard/context/DashboardContext.tsx` and `features/iot/hooks/useDashboardState.ts` — composition and dashboard state/action/status access.
 - `features/iot/services/configBackupService.ts` and `features/settings/components/stability-section/BackupRestoreSection.tsx` — backup/restore orchestration and its UI caller.
 - `features/iot/components/workflows/workflowStorage.ts` — browser-local workflow persistence.
 - `docs/ANDROID-VOSK-SPEECH-MODELS.md` — Android model ownership and Native integration constraints.
@@ -161,7 +161,7 @@ The rule is registered in the existing Anti-Slop plugin and its focused RuleTest
 
 ### Dashboard-to-IoT public API correction
 
-The dashboard provider previously imported `useDashboardState` from the private path `features/iot/hooks/useDashboardState`. The hook is now intentionally re-exported from `features/iot/index.ts`, and `DashboardContext.tsx` consumes `@/features/iot`.
+The dashboard provider previously imported `useDashboardState` from a private path. The hook is intentionally re-exported from `features/iot/index.ts`, and `DashboardContext.tsx` consumes `@/features/iot`. The state machine now lives in `features/iot/hooks/useDashboardState.ts` under its public name; the previous `useAchaemenidState` module name and its one-line re-export shim were removed, so there is exactly one definition and one import path.
 
 ### State and context decision
 

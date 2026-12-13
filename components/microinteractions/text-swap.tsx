@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  * Must sit inside a parent carrying the `group/swap` state classes (`TEXT_SWAP_HOST_CLASSES`).
  */
 export const TEXT_SWAP_HOST_CLASSES =
-  "group/swap [--swap-state:0] pointer-fine:hover:[--swap-state:1] focus-visible:[--swap-state:1] transition-transform duration-160 ease-[cubic-bezier(0.19,1,0.22,1)] motion-safe:active:scale-[0.96]";
+  "group/swap [--swap-state:0] pointer-fine:hover:[--swap-state:1] focus-visible:[--swap-state:1] transition-transform duration-160 ease-[var(--ease-out)] motion-safe:active:scale-[0.96]";
 
 export function TextSwapLabel({
   label,
@@ -23,14 +23,14 @@ export function TextSwapLabel({
     <span
       aria-hidden="true"
       className={cn(
-        "inline-grid *:col-start-1 *:row-start-1 *:text-center *:text-balance *:transition-[opacity,transform,filter] *:duration-[calc(160ms+var(--swap-state)*60ms)] *:ease-[cubic-bezier(0.23,1,0.32,1)] group-focus-visible/swap:*:duration-0 motion-reduce:*:transform-none motion-reduce:*:filter-none motion-reduce:*:transition-opacity motion-reduce:*:duration-150",
+        "inline-grid *:col-start-1 *:row-start-1 *:text-center *:text-balance *:transition-[opacity,transform] *:duration-[calc(160ms+var(--swap-state)*60ms)] *:ease-[var(--ease-out)] group-focus-visible/swap:*:duration-0 motion-reduce:*:transform-none motion-reduce:*:transition-opacity motion-reduce:*:duration-150",
         className,
       )}
     >
-      <span className="opacity-[calc(1-var(--swap-state))] blur-[calc(var(--swap-state)*5px)] transform-[translateY(calc(var(--swap-state)*120%))]">
+      <span className="opacity-[calc(1-var(--swap-state))] transform-[translateY(calc(var(--swap-state)*120%))]">
         {label}
       </span>
-      <span className="opacity-(--swap-state) blur-[calc((1-var(--swap-state))*5px)] transform-[translateY(calc((var(--swap-state)-1)*120%))]">
+      <span className="opacity-(--swap-state) transform-[translateY(calc((var(--swap-state)-1)*120%))]">
         {nextLabel}
       </span>
     </span>

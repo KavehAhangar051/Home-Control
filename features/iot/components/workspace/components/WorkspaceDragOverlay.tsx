@@ -1,8 +1,8 @@
 import { DragOverlay } from "@dnd-kit/react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
-import SortableGroup from "../../SortableGroup";
-import SortableSegmentCard from "../../SortableSegmentCard";
+import SortableGroup from "../../sortable-group";
+import SortableSegmentCard from "../../sortable-segment-card";
 import { getEffectiveGroupsCols } from "../core/gridUtils";
 import type { IoTWorkspaceProps } from "../core/types";
 

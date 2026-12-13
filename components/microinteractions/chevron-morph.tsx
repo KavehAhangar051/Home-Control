@@ -11,7 +11,7 @@ const PATHS = {
 /**
  * Host utility classes for any button or link containing a `<ChevronMorphIcon />`.
  */
-export const CHEVRON_MORPH_HOST_CLASSES = "group/morph [--morph-ease:cubic-bezier(0.19,1,0.22,1)]";
+export const CHEVRON_MORPH_HOST_CLASSES = "group/morph";
 
 export function ChevronMorphIcon({
   direction,
@@ -34,7 +34,7 @@ export function ChevronMorphIcon({
       <path
         d={PATHS[direction].chevron}
         className={cn(
-          "transition-transform duration-190 ease-(--morph-ease) group-focus-visible/morph:duration-0 motion-reduce:transition-none",
+          "transition-transform duration-190 ease-[var(--ease-out)] group-focus-visible/morph:duration-0 motion-reduce:transition-none",
           previous
             ? "group-focus-visible/morph:transform-[translateX(-2px)] pointer-fine:group-hover/morph:transform-[translateX(-2px)]"
             : "group-focus-visible/morph:transform-[translateX(2px)] pointer-fine:group-hover/morph:transform-[translateX(2px)]",
@@ -43,7 +43,7 @@ export function ChevronMorphIcon({
       <path
         d={PATHS[direction].line}
         className={cn(
-          "transform-[scaleX(0.5)] opacity-0 transition-[opacity,transform] transform-fill duration-190 ease-(--morph-ease) group-focus-visible/morph:transform-[scaleX(1)] group-focus-visible/morph:opacity-100 group-focus-visible/morph:duration-0 pointer-fine:group-hover/morph:transform-[scaleX(1)] pointer-fine:group-hover/morph:opacity-100 motion-reduce:transition-none",
+          "transform-[scaleX(0.5)] opacity-0 transition-[opacity,transform] transform-fill duration-190 ease-[var(--ease-out)] group-focus-visible/morph:transform-[scaleX(1)] group-focus-visible/morph:opacity-100 group-focus-visible/morph:duration-0 pointer-fine:group-hover/morph:transform-[scaleX(1)] pointer-fine:group-hover/morph:opacity-100 motion-reduce:transition-none",
           previous ? "origin-right" : "origin-left",
         )}
       />

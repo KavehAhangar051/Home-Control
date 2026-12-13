@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import type { VirtualSegmentAddOptions } from "@/features/iot/hooks/achaemenidState/useSegmentManagement";
+import type { Segment, SegmentStateLabels } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   type AnalogInputInterpretationConfig,
   type AnalogInputSegmentOptions,
-  clampAdcDeltaThreshold,
   analogInputDisplayDeltaToRawValue,
   analogInputRawDeltaToDisplayValue,
+  clampAdcDeltaThreshold,
   clampAdcResolution,
   DEFAULT_ADC_DELTA_THRESHOLD,
   DEFAULT_ADC_RESOLUTION,
@@ -32,19 +33,17 @@ import {
   isValidRemotePin,
   MAX_TOTAL_SEGMENTS,
 } from "@/features/iot/utils/auxNodeUtils";
-import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
-import {
-  isOutputSegmentType,
-  type OutputDeviceCategory,
-  type OutputDeviceCategoryDraft,
-} from "@/features/iot/utils/outputDevice";
-import type { Segment } from "../core/types";
-import type { SegmentStateLabels } from "@/features/iot/hooks/store/types";
 import type {
   DigitalInputSegmentOptions,
   DigitalInputSource,
   DigitalSensorModel,
 } from "@/features/iot/utils/digitalInput";
+import {
+  isOutputSegmentType,
+  type OutputDeviceCategory,
+  type OutputDeviceCategoryDraft,
+} from "@/features/iot/utils/outputDevice";
+import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
 
 export type SegmentSourceMode = "local" | "virtual";
 
@@ -159,15 +158,21 @@ export function useAddSegmentForm(
     clearValidationError();
   };
 
-  const setSelectedNodeId = (next: number | null) => {
-    setSelectedNodeIdState(next);
-    clearValidationError();
-  };
+  const setSelectedNodeId = useCallback(
+    (next: number | null) => {
+      setSelectedNodeIdState(next);
+      clearValidationError();
+    },
+    [clearValidationError],
+  );
 
-  const setRemotePin = (next: string) => {
-    setRemotePinState(next);
-    clearFieldValidationError("remote-pin");
-  };
+  const setRemotePin = useCallback(
+    (next: string) => {
+      setRemotePinState(next);
+      clearFieldValidationError("remote-pin");
+    },
+    [clearFieldValidationError],
+  );
 
   const setSelectedType = (next: string) => {
     setSelectedTypeState(next);
@@ -182,10 +187,13 @@ export function useAddSegmentForm(
     clearFieldValidationError("output-category");
   };
 
-  const setTargetPin = (next: string) => {
-    setTargetPinState(next);
-    clearFieldValidationError("local-pin");
-  };
+  const setTargetPin = useCallback(
+    (next: string) => {
+      setTargetPinState(next);
+      clearFieldValidationError("local-pin");
+    },
+    [clearFieldValidationError],
+  );
 
   const placeholderId = targetPlaceholder?.id ?? null;
   const placeholderIsVirtual = Boolean(targetPlaceholder?.isVirtual);
@@ -238,7 +246,11 @@ export function useAddSegmentForm(
 
     const temperatureDelta =
       analogInputSource === "sensor" && analogInputInterpretation.model === "lm35"
-        ? analogInputRawDeltaToDisplayValue(adcDeltaThreshold, analogInputInterpretation, adcResolution)
+        ? analogInputRawDeltaToDisplayValue(
+            adcDeltaThreshold,
+            analogInputInterpretation,
+            adcResolution,
+          )
         : null;
 
     setAnalogInputInterpretation(nextInterpretation);

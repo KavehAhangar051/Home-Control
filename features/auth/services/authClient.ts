@@ -243,6 +243,95 @@ function getActiveLocalAuthVault() {
   return defaultLocalAuthVault;
 }
 
+/** Messages a Worker call can fail with; every caller states what it was trying to do. */
+interface WorkerCallFailure {
+  /** Fallback shown when the Worker response has no readable `error` string. */
+  request: string;
+  /** Shown when the request never completed (offline, CORS, timeout). */
+  transport: string;
+}
+
+interface WorkerRequest {
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  /** Path relative to the active Worker URL, e.g. `/users/${id}`. */
+  path: string;
+  /** When present, the body is serialized as JSON and sent with a JSON content type. */
+  json?: object;
+  /** A body already serialized by the caller (used when it must be size-checked first). */
+  rawJson?: string;
+  /** Omit the bearer token and the session-changed guard (login/bootstrap only). */
+  anonymous?: boolean;
+  timeoutMs?: number;
+  failure: WorkerCallFailure;
+}
+
+/**
+ * Sends one Cloudflare Worker request and returns its parsed JSON body.
+ *
+ * This is the module's single local/Cloudflare error boundary. Before it existed, every
+ * account operation repeated the same ceremony: `fetchWithTimeout`, `if (!res.ok)
+ * readWorkerError(...)`, and `catch { return { ok: false, error: ... } }`. Adding a field
+ * or changing how a 401 or a timeout is reported meant editing a dozen call sites; now
+ * it means editing this function. Callers only declare the request and its failure text.
+ *
+ * A `{ ok: true }` result guarantees a JSON body was received with a 2xx status; shape
+ * validation of that body stays with each caller, because only the caller knows its
+ * endpoint contract.
+ */
+async function requestWorkerJson(request: WorkerRequest): Promise<AuthActionResult<JsonValue>> {
+  const body =
+    request.rawJson ?? (request.json === undefined ? undefined : JSON.stringify(request.json));
+
+  try {
+    const res = await fetchWithTimeout(
+      `${getCloudflareWorkerUrl()}${request.path}`,
+      {
+        method: request.method,
+        headers: buildAuthHeaders(body !== undefined, request.anonymous ? null : undefined),
+        body,
+      },
+      request.timeoutMs,
+      request.anonymous ?? false,
+    );
+
+    if (!res.ok) {
+      const err = await readWorkerError(res, request.failure.request, !request.anonymous);
+
+      return { ok: false, error: err.error, retryAfterSeconds: err.retryAfterSeconds };
+    }
+
+    // SAFETY: every Worker endpoint used here answers with JSON; the caller validates the shape.
+    return { ok: true, data: (await res.json()) as JsonValue };
+  } catch {
+    return { ok: false, error: request.failure.transport };
+  }
+}
+
+/**
+ * Dispatches an account operation to the active backend.
+ *
+ * The local backend and the Worker expose the same operations, so every public function
+ * would otherwise start with the same `if (getActiveBackendKind() === "local")` branch.
+ * Keeping that decision here means the routing rule lives in one place and each operation
+ * reads as its own intent.
+ */
+function withBackend<T>(
+  local: () => Promise<AuthActionResult<T>> | AuthActionResult<T>,
+  worker: () => Promise<AuthActionResult<T>>,
+): Promise<AuthActionResult<T>> {
+  return getActiveBackendKind() === "local" ? Promise.resolve(local()) : worker();
+}
+
+/**
+ * Shared presets exist only on the Worker backend. This keeps the "requires Cloudflare"
+ * rule in one place instead of repeating it at every shared-preset entry point.
+ */
+function workerOnlyRequest(request: WorkerRequest): Promise<AuthActionResult<JsonValue>> {
+  return getActiveBackendKind() === "local"
+    ? Promise.resolve(sharedPersonalizationsRequireCloudflare())
+    : requestWorkerJson(request);
+}
+
 export async function probeAuthStatus(): Promise<AuthActionResult<BackendResolution>> {
   if (!isCloudflareEnabled()) {
     const localStatus = getActiveLocalAuthVault().getStatus();
@@ -512,350 +601,279 @@ export async function logoutAccount(): Promise<void> {
 }
 
 export async function fetchAllUsers(): Promise<AuthActionResult<AuthUser[]>> {
-  const token = getAuthBearerToken();
+  return withBackend(
+    () => getActiveLocalAuthVault().listUsers(getAuthBearerToken()),
+    async () => {
+      const result = await requestWorkerJson({
+        method: "GET",
+        path: "/users",
+        failure: {
+          request: "دریافت فهرست کاربران ناموفق بود.",
+          transport: "خطا در دریافت فهرست کاربران از سرور.",
+        },
+      });
 
-  if (getActiveBackendKind() === "local") {
-    return getActiveLocalAuthVault().listUsers(token);
-  }
+      if (!result.ok) return { ok: false, error: result.error };
 
-  const baseUrl = getCloudflareWorkerUrl();
+      // SAFETY: GET /users returns `{ users: AuthUser[] }`; other shapes degrade to an empty list.
+      const payload = result.data as WorkerUsersListResponse;
+      const users = Array.isArray(payload?.users) ? payload.users : [];
 
-  try {
-    const res = await fetchWithTimeout(`${baseUrl}/users`, {
-      method: "GET",
-      headers: buildAuthHeaders(false),
-    });
+      getRemoteOfflineAuthVault(getCloudflareWorkerUrl()).syncCachedRemoteUsers(users);
 
-    if (!res.ok) {
-      const err = await readWorkerError(res, "دریافت فهرست کاربران ناموفق بود.");
-
-      return { ok: false, error: err.error };
-    }
-
-    // SAFETY: /users returns `{ users: AuthUser[] }`
-    const payload = (await res.json()) as WorkerUsersListResponse;
-    const users = Array.isArray(payload.users) ? payload.users : [];
-    getRemoteOfflineAuthVault(baseUrl).syncCachedRemoteUsers(users);
-
-    return { ok: true, data: users };
-  } catch {
-    return { ok: false, error: "خطا در دریافت فهرست کاربران از سرور." };
-  }
+      return { ok: true, data: users };
+    },
+  );
 }
 
 export async function createUserAccount(
   input: CreateUserInput,
 ): Promise<AuthActionResult<AuthUser>> {
-  const token = getAuthBearerToken();
+  return withBackend(
+    () => getActiveLocalAuthVault().createUser(getAuthBearerToken(), input),
+    async () => {
+      const result = await requestWorkerJson({
+        method: "POST",
+        path: "/users",
+        json: input,
+        failure: {
+          request: "ایجاد کاربر جدید ناموفق بود.",
+          transport: "خطا در ایجاد کاربر جدید در سرور.",
+        },
+      });
 
-  if (getActiveBackendKind() === "local") {
-    return getActiveLocalAuthVault().createUser(token, input);
-  }
+      if (!result.ok) return { ok: false, error: result.error };
 
-  const baseUrl = getCloudflareWorkerUrl();
+      // SAFETY: POST /users returns `{ user: AuthUser }`; the envelope check below rejects anything else.
+      const payload = result.data as { user?: AuthUser };
 
-  try {
-    const res = await fetchWithTimeout(`${baseUrl}/users`, {
-      method: "POST",
-      headers: buildAuthHeaders(true),
-      body: JSON.stringify(input),
-    });
-
-    if (!res.ok) {
-      const err = await readWorkerError(res, "ایجاد کاربر جدید ناموفق بود.");
-
-      return { ok: false, error: err.error };
-    }
-
-    // SAFETY: POST /users returns `{ user: AuthUser }`
-    const payload = (await res.json()) as { user?: AuthUser };
-
-    if (!payload.user) {
-      return { ok: false, error: "پاسخ سرور برای کاربر جدید ناقص است." };
-    }
-
-    return { ok: true, data: payload.user };
-  } catch {
-    return { ok: false, error: "خطا در ایجاد کاربر جدید در سرور." };
-  }
+      return payload?.user
+        ? { ok: true, data: payload.user }
+        : { ok: false, error: "پاسخ سرور برای کاربر جدید ناقص است." };
+    },
+  );
 }
 
 export async function updateUserAccount(
   userId: string,
   input: UpdateUserInput,
 ): Promise<AuthActionResult<AuthUser>> {
-  const token = getAuthBearerToken();
+  return withBackend(
+    () => getActiveLocalAuthVault().updateUser(getAuthBearerToken(), userId, input),
+    async () => {
+      const result = await requestWorkerJson({
+        method: "PATCH",
+        path: `/users/${encodeURIComponent(userId)}`,
+        json: input,
+        failure: {
+          request: "به‌روزرسانی اطلاعات کاربر ناموفق بود.",
+          transport: "خطا در ذخیره تغییرات کاربر در سرور.",
+        },
+      });
 
-  if (getActiveBackendKind() === "local") {
-    return getActiveLocalAuthVault().updateUser(token, userId, input);
-  }
+      if (!result.ok) return { ok: false, error: result.error };
 
-  const baseUrl = getCloudflareWorkerUrl();
+      // SAFETY: PATCH /users/:id returns `{ user: AuthUser }`; the envelope check below rejects anything else.
+      const payload = result.data as { user?: AuthUser };
 
-  try {
-    const res = await fetchWithTimeout(`${baseUrl}/users/${encodeURIComponent(userId)}`, {
-      method: "PATCH",
-      headers: buildAuthHeaders(true),
-      body: JSON.stringify(input),
-    });
+      if (!payload?.user) return { ok: false, error: "پاسخ سرور برای ویرایش کاربر ناقص است." };
 
-    if (!res.ok) {
-      const err = await readWorkerError(res, "به‌روزرسانی اطلاعات کاربر ناموفق بود.");
+      getRemoteOfflineAuthVault(getCloudflareWorkerUrl()).updateCachedRemoteUser(payload.user);
 
-      return { ok: false, error: err.error };
-    }
-
-    // SAFETY: PATCH /users/:id returns `{ user: AuthUser }`
-    const payload = (await res.json()) as { user?: AuthUser };
-
-    if (!payload.user) {
-      return { ok: false, error: "پاسخ سرور برای ویرایش کاربر ناقص است." };
-    }
-
-    getRemoteOfflineAuthVault(baseUrl).updateCachedRemoteUser(payload.user);
-
-    return { ok: true, data: payload.user };
-  } catch {
-    return { ok: false, error: "خطا در ذخیره تغییرات کاربر در سرور." };
-  }
+      return { ok: true, data: payload.user };
+    },
+  );
 }
 
 export async function deleteUserAccount(userId: string): Promise<AuthActionResult<void>> {
-  const token = getAuthBearerToken();
+  return withBackend(
+    () => getActiveLocalAuthVault().deleteUser(getAuthBearerToken(), userId),
+    async () => {
+      const result = await requestWorkerJson({
+        method: "DELETE",
+        path: `/users/${encodeURIComponent(userId)}`,
+        failure: { request: "حذف کاربر ناموفق بود.", transport: "خطا در حذف کاربر از سرور." },
+      });
 
-  if (getActiveBackendKind() === "local") {
-    return getActiveLocalAuthVault().deleteUser(token, userId);
-  }
+      if (!result.ok) return { ok: false, error: result.error };
 
-  const baseUrl = getCloudflareWorkerUrl();
+      getRemoteOfflineAuthVault(getCloudflareWorkerUrl()).removeCachedRemoteUser(userId);
 
-  try {
-    const res = await fetchWithTimeout(`${baseUrl}/users/${encodeURIComponent(userId)}`, {
-      method: "DELETE",
-      headers: buildAuthHeaders(false),
-    });
-
-    if (!res.ok) {
-      const err = await readWorkerError(res, "حذف کاربر ناموفق بود.");
-
-      return { ok: false, error: err.error };
-    }
-
-    getRemoteOfflineAuthVault(baseUrl).removeCachedRemoteUser(userId);
-
-    return { ok: true };
-  } catch {
-    return { ok: false, error: "خطا در حذف کاربر از سرور." };
-  }
+      return { ok: true };
+    },
+  );
 }
 
 export async function resetUserAccountPassword(
   userId: string,
   newPassword: string,
 ): Promise<AuthActionResult<void>> {
-  const token = getAuthBearerToken();
-
-  if (getActiveBackendKind() === "local") {
-    return getActiveLocalAuthVault().resetUserPassword(token, userId, newPassword);
-  }
-
-  const baseUrl = getCloudflareWorkerUrl();
-
-  try {
-    const res = await fetchWithTimeout(
-      `${baseUrl}/users/${encodeURIComponent(userId)}/reset-password`,
-      {
+  return withBackend(
+    () => getActiveLocalAuthVault().resetUserPassword(getAuthBearerToken(), userId, newPassword),
+    async () => {
+      const result = await requestWorkerJson({
         method: "POST",
-        headers: buildAuthHeaders(true),
-        body: JSON.stringify({ newPassword }),
-      },
-    );
+        path: `/users/${encodeURIComponent(userId)}/reset-password`,
+        json: { newPassword },
+        failure: {
+          request: "بازنشانی رمز عبور ناموفق بود.",
+          transport: "خطا در بازنشانی رمز عبور در سرور.",
+        },
+      });
 
-    if (!res.ok) {
-      const err = await readWorkerError(res, "بازنشانی رمز عبور ناموفق بود.");
+      if (!result.ok) return { ok: false, error: result.error };
 
-      return { ok: false, error: err.error };
-    }
+      // Do not keep an administrator-entered replacement password as another user’s offline credential.
+      getRemoteOfflineAuthVault(getCloudflareWorkerUrl()).removeCachedRemoteUser(userId);
 
-    // Do not keep an administrator-entered replacement password as another user’s offline credential.
-    getRemoteOfflineAuthVault(baseUrl).removeCachedRemoteUser(userId);
-
-    return { ok: true };
-  } catch {
-    return { ok: false, error: "خطا در بازنشانی رمز عبور در سرور." };
-  }
+      return { ok: true };
+    },
+  );
 }
 
 export async function changeOwnAccountPassword(
   currentPassword: string,
   newPassword: string,
 ): Promise<AuthActionResult<void>> {
-  const token = getAuthBearerToken();
-
-  if (getActiveBackendKind() === "local") {
-    return getActiveLocalAuthVault().changeOwnPassword(token, currentPassword, newPassword);
-  }
-
-  const baseUrl = getCloudflareWorkerUrl();
-
-  try {
-    const res = await fetchWithTimeout(`${baseUrl}/auth/password`, {
-      method: "POST",
-      headers: buildAuthHeaders(true),
-      body: JSON.stringify({ currentPassword, newPassword }),
-    });
-
-    if (!res.ok) {
-      const err = await readWorkerError(res, "تغییر رمز عبور ناموفق بود.");
-
-      return { ok: false, error: err.error };
-    }
-
-    const activeUser = getActiveAuthUserSnapshot();
-    if (activeUser) {
-      await getRemoteOfflineAuthVault(baseUrl).updateCachedRemotePassword(
-        activeUser.id,
+  return withBackend(
+    () =>
+      getActiveLocalAuthVault().changeOwnPassword(
+        getAuthBearerToken(),
+        currentPassword,
         newPassword,
-      );
-    }
+      ),
+    () => changeOwnPasswordOnWorker(currentPassword, newPassword),
+  );
+}
 
-    return { ok: true };
-  } catch {
-    return { ok: false, error: "خطا در تغییر رمز عبور در سرور." };
+async function changeOwnPasswordOnWorker(
+  currentPassword: string,
+  newPassword: string,
+): Promise<AuthActionResult<void>> {
+  const result = await requestWorkerJson({
+    method: "POST",
+    path: "/auth/password",
+    json: { currentPassword, newPassword },
+    failure: {
+      request: "تغییر رمز عبور ناموفق بود.",
+      transport: "خطا در تغییر رمز عبور در سرور.",
+    },
+  });
+
+  if (!result.ok) return { ok: false, error: result.error };
+
+  const activeUser = getActiveAuthUserSnapshot();
+
+  if (activeUser) {
+    await getRemoteOfflineAuthVault(getCloudflareWorkerUrl()).updateCachedRemotePassword(
+      activeUser.id,
+      newPassword,
+    );
   }
+
+  return { ok: true };
 }
 
 export async function updateOwnAccountProfile(
   input: UpdateOwnProfileInput,
 ): Promise<AuthActionResult<AuthUser>> {
-  const token = getAuthBearerToken();
+  return withBackend(
+    () => getActiveLocalAuthVault().updateOwnProfile(getAuthBearerToken(), input),
+    async () => {
+      const result = await requestWorkerJson({
+        method: "PUT",
+        path: "/me/profile",
+        json: input,
+        failure: {
+          request: "ذخیره پروفایل در سرور ناموفق بود.",
+          transport: "خطا در ذخیره پروفایل کاربری در سرور.",
+        },
+      });
 
-  if (getActiveBackendKind() === "local") {
-    return getActiveLocalAuthVault().updateOwnProfile(token, input);
-  }
+      if (!result.ok) return { ok: false, error: result.error };
 
-  const baseUrl = getCloudflareWorkerUrl();
+      // SAFETY: PUT /me/profile returns `{ user: AuthUser }`; the envelope check below rejects anything else.
+      const payload = result.data as { user?: AuthUser };
 
-  try {
-    const res = await fetchWithTimeout(`${baseUrl}/me/profile`, {
-      method: "PUT",
-      headers: buildAuthHeaders(true),
-      body: JSON.stringify(input),
-    });
+      if (!payload?.user) return { ok: false, error: "پاسخ سرور برای پروفایل ناقص است." };
 
-    if (!res.ok) {
-      const err = await readWorkerError(res, "ذخیره پروفایل در سرور ناموفق بود.");
+      getRemoteOfflineAuthVault(getCloudflareWorkerUrl()).updateCachedRemoteUser(payload.user);
 
-      return { ok: false, error: err.error };
-    }
-
-    // SAFETY: PUT /me/profile returns `{ user: AuthUser }`
-    const payload = (await res.json()) as { user?: AuthUser };
-
-    if (!payload.user) {
-      return { ok: false, error: "پاسخ سرور برای پروفایل ناقص است." };
-    }
-
-    getRemoteOfflineAuthVault(baseUrl).updateCachedRemoteUser(payload.user);
-
-    return { ok: true, data: payload.user };
-  } catch {
-    return { ok: false, error: "خطا در ذخیره پروفایل کاربری در سرور." };
-  }
+      return { ok: true, data: payload.user };
+    },
+  );
 }
 
 export async function fetchOwnUserPreferences(): Promise<
   AuthActionResult<UserPreferencesSnapshot | null>
 > {
-  const token = getAuthBearerToken();
+  return withBackend(
+    () => getActiveLocalAuthVault().getUserPreferences(getAuthBearerToken()),
+    async () => {
+      const result = await requestWorkerJson({
+        method: "GET",
+        path: "/me/preferences",
+        failure: {
+          request: "دریافت تنظیمات شخصی کاربر ناموفق بود.",
+          transport: "خطا در دریافت چیدمان و تم شخصی کاربر.",
+        },
+      });
 
-  if (getActiveBackendKind() === "local") {
-    return getActiveLocalAuthVault().getUserPreferences(token);
-  }
+      if (!result.ok) return { ok: false, error: result.error };
 
-  const baseUrl = getCloudflareWorkerUrl();
+      // SAFETY: GET /me/preferences returns `{ preferences: UserPreferencesSnapshot | null }`
+      const payload = result.data as WorkerPreferencesResponse;
 
-  try {
-    const res = await fetchWithTimeout(`${baseUrl}/me/preferences`, {
-      method: "GET",
-      headers: buildAuthHeaders(false),
-    });
-
-    if (!res.ok) {
-      const err = await readWorkerError(res, "دریافت تنظیمات شخصی کاربر ناموفق بود.");
-
-      return { ok: false, error: err.error };
-    }
-
-    // SAFETY: GET /me/preferences returns `{ preferences: UserPreferencesSnapshot | null }`
-    const payload = (await res.json()) as WorkerPreferencesResponse;
-
-    return { ok: true, data: payload.preferences ?? null };
-  } catch {
-    return { ok: false, error: "خطا در دریافت چیدمان و تم شخصی کاربر." };
-  }
+      return { ok: true, data: payload?.preferences ?? null };
+    },
+  );
 }
 
 export async function saveOwnUserPreferences(
   snapshot: UserPreferencesSnapshot,
 ): Promise<AuthActionResult<void>> {
-  const token = getAuthBearerToken();
+  return withBackend(
+    () => getActiveLocalAuthVault().saveUserPreferences(getAuthBearerToken(), snapshot),
+    async () => {
+      const result = await requestWorkerJson({
+        method: "PUT",
+        path: "/me/preferences",
+        json: snapshot,
+        failure: {
+          request: "ذخیره تنظیمات شخصی کاربر ناموفق بود.",
+          transport: "خطا در ذخیره تنظیمات شخصی در سرور.",
+        },
+      });
 
-  if (getActiveBackendKind() === "local") {
-    return getActiveLocalAuthVault().saveUserPreferences(token, snapshot);
-  }
-
-  const baseUrl = getCloudflareWorkerUrl();
-
-  try {
-    const res = await fetchWithTimeout(`${baseUrl}/me/preferences`, {
-      method: "PUT",
-      headers: buildAuthHeaders(true),
-      body: JSON.stringify(snapshot),
-    });
-
-    if (!res.ok) {
-      const err = await readWorkerError(res, "ذخیره تنظیمات شخصی کاربر ناموفق بود.");
-
-      return { ok: false, error: err.error };
-    }
-
-    return { ok: true };
-  } catch {
-    return { ok: false, error: "خطا در ذخیره تنظیمات شخصی در سرور." };
-  }
+      return result.ok ? { ok: true } : { ok: false, error: result.error };
+    },
+  );
 }
 
 /** List published appearance/layout presets visible to authenticated workspace members. */
 export async function listSharedPersonalizations(): Promise<
   AuthActionResult<SharedPersonalizationSummary[]>
 > {
-  if (getActiveBackendKind() === "local") return sharedPersonalizationsRequireCloudflare();
+  const result = await workerOnlyRequest({
+    method: "GET",
+    path: SHARED_PERSONALIZATIONS_ENDPOINT,
+    failure: {
+      request: "دریافت فهرست تنظیمات اشتراکی ناموفق بود.",
+      transport: "خطا در دریافت فهرست تنظیمات اشتراکی از سرور.",
+    },
+  });
 
-  try {
-    const res = await fetchWithTimeout(
-      getCloudflareWorkerUrl() + SHARED_PERSONALIZATIONS_ENDPOINT,
-      { method: "GET", headers: buildAuthHeaders(false) },
-    );
+  if (!result.ok) return { ok: false, error: result.error };
 
-    if (!res.ok) {
-      const err = await readWorkerError(res, "دریافت فهرست تنظیمات اشتراکی ناموفق بود.");
-      return { ok: false, error: err.error };
-    }
-
-    const payload = (await res.json()) as JsonValue;
-    if (!isJsonObject(payload) || !Array.isArray(payload.personalizations)) {
-      return { ok: false, error: "پاسخ فهرست تنظیمات اشتراکی معتبر نیست." };
-    }
-
-    const personalizations = (payload.personalizations as JsonValue[])
-      .map(parseSharedPersonalizationSummary)
-      .filter((item): item is SharedPersonalizationSummary => item !== null);
-
-    return { ok: true, data: personalizations };
-  } catch {
-    return { ok: false, error: "خطا در دریافت فهرست تنظیمات اشتراکی از سرور." };
+  if (!isJsonObject(result.data) || !Array.isArray(result.data.personalizations)) {
+    return { ok: false, error: "پاسخ فهرست تنظیمات اشتراکی معتبر نیست." };
   }
+
+  const personalizations = (result.data.personalizations as JsonValue[])
+    .map(parseSharedPersonalizationSummary)
+    .filter((item): item is SharedPersonalizationSummary => item !== null);
+
+  return { ok: true, data: personalizations };
 }
 
 /** Publish a portable subset of the current user's local preferences. */
@@ -863,9 +881,8 @@ export async function createSharedPersonalization(
   title: string,
   snapshot: SharedPersonalizationSnapshot,
 ): Promise<AuthActionResult<SharedPersonalizationSummary>> {
-  if (getActiveBackendKind() === "local") return sharedPersonalizationsRequireCloudflare();
-
   let serialized: string;
+
   try {
     serialized = JSON.stringify({ title, snapshot });
   } catch {
@@ -876,126 +893,96 @@ export async function createSharedPersonalization(
     return { ok: false, error: "حجم تنظیمات برای اشتراک‌گذاری بیش از ۱۲۸ کیلوبایت است." };
   }
 
-  try {
-    const res = await fetchWithTimeout(
-      getCloudflareWorkerUrl() + SHARED_PERSONALIZATIONS_ENDPOINT,
-      {
-        method: "POST",
-        headers: buildAuthHeaders(true),
-        body: serialized,
-      },
-    );
+  const result = await workerOnlyRequest({
+    method: "POST",
+    path: SHARED_PERSONALIZATIONS_ENDPOINT,
+    rawJson: serialized,
+    failure: {
+      request: "انتشار تنظیمات اشتراکی ناموفق بود.",
+      transport: "خطا در انتشار تنظیمات اشتراکی روی سرور.",
+    },
+  });
 
-    if (!res.ok) {
-      const err = await readWorkerError(res, "انتشار تنظیمات اشتراکی ناموفق بود.");
-      return { ok: false, error: err.error };
-    }
+  if (!result.ok) return { ok: false, error: result.error };
 
-    const payload = (await res.json()) as JsonValue;
-    if (!isJsonObject(payload) || !isJsonObject(payload.personalization)) {
-      return { ok: false, error: "پاسخ انتشار تنظیمات اشتراکی معتبر نیست." };
-    }
-
-    const personalization = parseSharedPersonalizationSummary(payload.personalization);
-    if (!personalization) {
-      return { ok: false, error: "اطلاعات تنظیمات منتشرشده ناقص است." };
-    }
-
-    return { ok: true, data: personalization };
-  } catch {
-    return { ok: false, error: "خطا در انتشار تنظیمات اشتراکی روی سرور." };
+  if (!isJsonObject(result.data) || !isJsonObject(result.data.personalization)) {
+    return { ok: false, error: "پاسخ انتشار تنظیمات اشتراکی معتبر نیست." };
   }
+
+  const personalization = parseSharedPersonalizationSummary(result.data.personalization);
+
+  return personalization
+    ? { ok: true, data: personalization }
+    : { ok: false, error: "اطلاعات تنظیمات منتشرشده ناقص است." };
 }
 
 /** Retrieve one shared snapshot; it is applied only after explicit user action. */
 export async function fetchSharedPersonalization(
   id: string,
 ): Promise<AuthActionResult<SharedPersonalizationRecord>> {
-  if (getActiveBackendKind() === "local") return sharedPersonalizationsRequireCloudflare();
+  const result = await workerOnlyRequest({
+    method: "GET",
+    path: `${SHARED_PERSONALIZATIONS_ENDPOINT}/${encodeURIComponent(id)}`,
+    failure: {
+      request: "دریافت تنظیمات انتخاب‌شده ناموفق بود.",
+      transport: "خطا در دریافت تنظیمات اشتراکی از سرور.",
+    },
+  });
 
-  try {
-    const res = await fetchWithTimeout(
-      getCloudflareWorkerUrl() + SHARED_PERSONALIZATIONS_ENDPOINT + "/" + encodeURIComponent(id),
-      { method: "GET", headers: buildAuthHeaders(false) },
-    );
+  if (!result.ok) return { ok: false, error: result.error };
 
-    if (!res.ok) {
-      const err = await readWorkerError(res, "دریافت تنظیمات انتخاب‌شده ناموفق بود.");
-      return { ok: false, error: err.error };
-    }
-
-    const payload = (await res.json()) as JsonValue;
-    if (!isJsonObject(payload) || !isJsonObject(payload.personalization)) {
-      return { ok: false, error: "پاسخ تنظیمات اشتراکی معتبر نیست." };
-    }
-
-    const summary = parseSharedPersonalizationSummary(payload.personalization);
-    const snapshot = payload.personalization.snapshot;
-    if (!summary || !isJsonObject(snapshot) || snapshot.version !== 1) {
-      return { ok: false, error: "محتوای تنظیمات اشتراکی معتبر نیست." };
-    }
-
-    return {
-      ok: true,
-      data: {
-        ...summary,
-        snapshot: snapshot as unknown as SharedPersonalizationSnapshot,
-      },
-    };
-  } catch {
-    return { ok: false, error: "خطا در دریافت تنظیمات اشتراکی از سرور." };
+  if (!isJsonObject(result.data) || !isJsonObject(result.data.personalization)) {
+    return { ok: false, error: "پاسخ تنظیمات اشتراکی معتبر نیست." };
   }
+
+  const summary = parseSharedPersonalizationSummary(result.data.personalization);
+  const snapshot = result.data.personalization.snapshot;
+
+  if (!summary || !isJsonObject(snapshot) || snapshot.version !== 1) {
+    return { ok: false, error: "محتوای تنظیمات اشتراکی معتبر نیست." };
+  }
+
+  return {
+    ok: true,
+    data: { ...summary, snapshot: snapshot as unknown as SharedPersonalizationSnapshot },
+  };
 }
 
 /** The Worker independently verifies ownership before deleting a published preset. */
 export async function deleteSharedPersonalization(id: string): Promise<AuthActionResult<void>> {
-  if (getActiveBackendKind() === "local") return sharedPersonalizationsRequireCloudflare();
+  const result = await workerOnlyRequest({
+    method: "DELETE",
+    path: `${SHARED_PERSONALIZATIONS_ENDPOINT}/${encodeURIComponent(id)}`,
+    failure: {
+      request: "حذف تنظیمات اشتراکی ناموفق بود.",
+      transport: "خطا در حذف تنظیمات اشتراکی از سرور.",
+    },
+  });
 
-  try {
-    const res = await fetchWithTimeout(
-      getCloudflareWorkerUrl() + SHARED_PERSONALIZATIONS_ENDPOINT + "/" + encodeURIComponent(id),
-      { method: "DELETE", headers: buildAuthHeaders(false) },
-    );
-
-    if (!res.ok) {
-      const err = await readWorkerError(res, "حذف تنظیمات اشتراکی ناموفق بود.");
-      return { ok: false, error: err.error };
-    }
-
-    return { ok: true };
-  } catch {
-    return { ok: false, error: "خطا در حذف تنظیمات اشتراکی از سرور." };
-  }
+  return result.ok ? { ok: true } : { ok: false, error: result.error };
 }
 
 export async function fetchAuthAuditLogs(): Promise<AuthActionResult<AuditLogEntry[]>> {
-  const token = getAuthBearerToken();
+  return withBackend(
+    () => getActiveLocalAuthVault().getAuditLogs(getAuthBearerToken()),
+    async () => {
+      const result = await requestWorkerJson({
+        method: "GET",
+        path: "/audit?limit=150",
+        failure: {
+          request: "دریافت گزارش فعالیت‌ها ناموفق بود.",
+          transport: "خطا در دریافت گزارش فعالیت‌ها از سرور.",
+        },
+      });
 
-  if (getActiveBackendKind() === "local") {
-    return getActiveLocalAuthVault().getAuditLogs(token);
-  }
+      if (!result.ok) return { ok: false, error: result.error };
 
-  const baseUrl = getCloudflareWorkerUrl();
+      // SAFETY: GET /audit returns `{ entries: AuditLogEntry[] }`; other shapes degrade to an empty list.
+      const payload = result.data as WorkerAuditResponse;
 
-  try {
-    const res = await fetchWithTimeout(`${baseUrl}/audit?limit=150`, {
-      method: "GET",
-      headers: buildAuthHeaders(false),
-    });
-
-    if (!res.ok) {
-      const err = await readWorkerError(res, "دریافت گزارش فعالیت‌ها ناموفق بود.");
-
-      return { ok: false, error: err.error };
-    }
-
-    // SAFETY: GET /audit returns `{ entries: AuditLogEntry[] }`
-    const payload = (await res.json()) as WorkerAuditResponse;
-
-    return { ok: true, data: Array.isArray(payload.entries) ? payload.entries : [] };
-  } catch {
-    return { ok: false, error: "خطا در دریافت گزارش فعالیت‌ها از سرور." };
-  }
+      return { ok: true, data: Array.isArray(payload?.entries) ? payload.entries : [] };
+    },
+  );
 }
 
 export async function recordLocalAuditActivity(

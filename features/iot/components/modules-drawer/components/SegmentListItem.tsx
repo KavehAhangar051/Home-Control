@@ -4,8 +4,8 @@ import React from "react";
 import { DEFAULT_DUST_OPTIONS, preloadDissolve, useDissolve } from "@/components/dissolve/dust";
 import { Card } from "@/components/ui/card";
 import { DeleteButton } from "@/components/ui/delete-button";
+import type { Segment } from "@/features/iot/hooks/store/types";
 import { getSegmentIcon } from "@/features/iot/utils/icons";
-import type { Segment } from "../core/types";
 
 interface SegmentListItemProps {
   seg: Segment;

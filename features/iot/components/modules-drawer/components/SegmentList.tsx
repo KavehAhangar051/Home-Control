@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Sliders } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 import {
@@ -24,7 +25,6 @@ import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
 import { buildSegmentCompositeUsageMap } from "@/features/iot/utils/compositeDevices";
 import { getSegmentGroups, isSegmentInGroup } from "@/features/iot/utils/hwModuleUtils";
 import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
-import type { Segment } from "../core/types";
 import SegmentListItem from "./SegmentListItem";
 
 const SEGMENT_FILTERS = [

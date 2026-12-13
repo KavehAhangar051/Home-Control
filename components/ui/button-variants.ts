@@ -20,16 +20,16 @@ export type ButtonSize =
   | "icon-lg";
 
 const variants: Record<ButtonVariant, string> = {
-  default: "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90",
+  default: "bg-primary text-primary-foreground shadow-xs pointer-fine:hover:bg-primary/90",
   accent:
-    "bg-accent3 text-accent3-foreground shadow-xs hover:bg-accent3-dark focus-visible:ring-accent3/40",
-  secondary: "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
+    "bg-accent3 text-accent3-foreground shadow-xs pointer-fine:hover:bg-accent3-dark focus-visible:ring-accent3/40",
+  secondary: "bg-secondary text-secondary-foreground shadow-xs pointer-fine:hover:bg-secondary/80",
   outline:
-    "border border-input bg-background shadow-xs hover:bg-accent hover:text-accent-foreground",
-  ghost: "hover:bg-accent hover:text-accent-foreground",
+    "border border-input bg-background shadow-xs pointer-fine:hover:bg-accent pointer-fine:hover:text-accent-foreground",
+  ghost: "pointer-fine:hover:bg-accent pointer-fine:hover:text-accent-foreground",
   destructive:
-    "bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40",
-  link: "text-primary underline-offset-4 hover:underline",
+    "bg-destructive text-destructive-foreground shadow-xs pointer-fine:hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40",
+  link: "text-primary underline-offset-4 pointer-fine:hover:underline",
 };
 
 const sizes: Record<ButtonSize, string> = {
@@ -43,7 +43,7 @@ const sizes: Record<ButtonSize, string> = {
   "icon-lg": "size-10",
 };
 
-const tapScale = "active:not-disabled:scale-[0.96]";
+const tapScale = "motion-safe:active:not-disabled:scale-[0.96]";
 
 export interface ButtonVariantsOptions {
   variant?: ButtonVariant;
@@ -62,7 +62,7 @@ export function buttonVariants({
   const isIconSize = size.startsWith("icon");
 
   return cn(
-    "inline-flex max-w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap max-[374px]:min-w-0 max-[374px]:whitespace-normal rounded-lg text-sm font-medium transition-[scale,background-color,color,border-color,opacity] duration-150 ease-out [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
+    "inline-flex max-w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap max-[374px]:min-w-0 max-[374px]:whitespace-normal rounded-lg text-sm font-medium transition-[scale,opacity] duration-150 ease-[var(--ease-out)] motion-reduce:transition-opacity [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
     focusRing,
     disabled,
     !isStatic && variant !== "link" && tapScale,

@@ -1,19 +1,16 @@
 "use client";
 
+import { memo } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { ChevronDown, Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import type { Segment } from "@/features/iot/hooks/store/types";
 import type { AuxNodeConfig } from "@/features/iot/services/config/types";
 import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
 import { isAnalogInputType } from "@/features/iot/utils/analogInput";
-import type { DigitalInputSource, DigitalSensorModel } from "@/features/iot/utils/digitalInput";
-import {
-  isOutputSegmentType,
-  type OutputDeviceCategoryDraft,
-} from "@/features/iot/utils/outputDevice";
 import {
   getAnalogMaxDuty,
   isAnalogOutputType,
@@ -21,17 +18,29 @@ import {
   MIN_PWM_FREQUENCY,
   percentToAnalogDuty,
 } from "@/features/iot/utils/analogOutput";
+import type { DigitalInputSource, DigitalSensorModel } from "@/features/iot/utils/digitalInput";
+import {
+  isOutputSegmentType,
+  type OutputDeviceCategoryDraft,
+} from "@/features/iot/utils/outputDevice";
+import { EASE_OUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
-import type { Segment } from "../core/types";
 import type { AddSegmentErrorField, SegmentSourceMode } from "../hooks/useAddSegmentForm";
 import AnalogInputSettingsPanel from "./AnalogInputSettingsPanel";
-import DigitalInputSettingsPanel from "./DigitalInputSettingsPanel";
 import ButtonModeSelector from "./ButtonModeSelector";
+import DigitalInputSettingsPanel from "./DigitalInputSettingsPanel";
 import OutputDeviceSettingsPanel from "./OutputDeviceSettingsPanel";
 import PinSelector from "./PinSelector";
 import { formatPwmFrequency, getSegmentTypeMeta } from "./segmentWizardMeta";
 import VirtualPinSelector from "./VirtualPinSelector";
 
+// Slider updates do not change the GPIO options or selection.
+const LocalPins = memo(PinSelector);
+const RemotePins = memo(VirtualPinSelector);
+const PWM_SLIDE = { direction: "down", offset: 6 } as const;
+const PWM_TRANSITION = { duration: 0.22, ease: EASE_OUT } as const;
+const formatPercent = (value: number) => `${value}%`;
+const formatPercentText = (value: number) => `${value} درصد`;
 const PWM_FREQUENCY_PRESETS = [1000, 5000, 20000] as const;
 const PWM_INTENSITY_PRESETS = [0, 25, 50, 100] as const;
 
@@ -141,7 +150,7 @@ export default function AddSegmentHardwareStep({
       </div>
 
       {sourceMode === "virtual" ? (
-        <VirtualPinSelector
+        <RemotePins
           auxNodes={auxNodes}
           selectedNodeId={selectedNodeId}
           onSelectNodeId={onSelectNodeId}
@@ -153,7 +162,7 @@ export default function AddSegmentHardwareStep({
           animationsEnabled={animationsEnabled}
         />
       ) : (
-        <PinSelector
+        <LocalPins
           customPin={targetPin}
           setCustomPin={setTargetPin}
           selectedType={selectedType}
@@ -209,10 +218,10 @@ export default function AddSegmentHardwareStep({
               value={initialPercent}
               onValueChange={setInitialPercent}
               label="شدت اولیه"
-              format={(val) => `${val}%`}
+              format={formatPercent}
               unit="%"
               aria-label="مقدار اولیه خروجی آنالوگ"
-              formatValueText={(val) => `${val} درصد`}
+              formatValueText={formatPercentText}
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -281,14 +290,9 @@ export default function AddSegmentHardwareStep({
               </span>
             </button>
 
-            <AutoHeight id="pwm-advanced-settings" deps={[showPwmAdvanced]} className="py-0.5">
+            <AutoHeight id="pwm-advanced-settings" className="py-0.5">
               {showPwmAdvanced && (
-                <Effect
-                  key="pwm-advanced"
-                  fade
-                  slide={{ direction: "down", offset: 6 }}
-                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                >
+                <Effect key="pwm-advanced" fade slide={PWM_SLIDE} transition={PWM_TRANSITION}>
                   <div className="grid grid-cols-1 gap-fluid-sm pt-fluid-sm @min-[520px]:grid-cols-2">
                     <div className="space-y-2">
                       <Label

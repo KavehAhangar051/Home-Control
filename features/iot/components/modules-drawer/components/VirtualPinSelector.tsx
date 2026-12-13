@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
-import { cn } from "@/lib/utils";
+import { memo, useMemo } from "react";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { Segment } from "@/features/iot/hooks/store/types";
 import type { AuxNodeConfig } from "@/features/iot/services/config/types";
 import {
   AUX_CHIP_META,
@@ -17,7 +17,7 @@ import {
   LOCAL_GPIO_MIN,
 } from "@/features/iot/utils/auxNodeUtils";
 import { toAsciiDigits } from "@/lib/persianText";
-import type { Segment } from "../core/types";
+import { cn } from "@/lib/utils";
 
 interface VirtualPinSelectorProps {
   auxNodes: AuxNodeConfig[];
@@ -57,7 +57,23 @@ export default function VirtualPinSelector({
     [segments, selectedNode],
   );
 
-  if (auxNodes.length === 0 || !selectedNode) {
+  const chipMeta = selectedNode ? AUX_CHIP_META[selectedNode.chipType] : null;
+  const suggestions = useMemo(() => {
+    if (!chipMeta) return null;
+    const recommended = new Set(chipMeta.recommendedPins);
+    let available = 0;
+    const options = chipMeta.suggestedPins.map((pinNum) => {
+      const isOccupied = occupiedRemotePins.has(pinNum);
+      if (!isOccupied) available++;
+      const tooltipText = isOccupied
+        ? `GPIO ${pinNum} روی این برد قبلاً اشغال شده است`
+        : chipMeta.pinNotes?.[pinNum] || `انتخاب GPIO ${pinNum}`;
+      return { pinNum, isOccupied, isRecommended: recommended.has(pinNum), tooltipText };
+    });
+    return { options, available };
+  }, [chipMeta, occupiedRemotePins]);
+
+  if (!selectedNode || !chipMeta || !suggestions) {
     return (
       <div className="space-y-4 rounded-xl border border-dashed border-border-color bg-bg-main p-6 text-center">
         <div className="mx-auto flex size-11 items-center justify-center rounded-xl border border-border-color bg-card-bg-solid text-accent3">
@@ -85,19 +101,14 @@ export default function VirtualPinSelector({
     );
   }
 
-  const chipMeta = AUX_CHIP_META[selectedNode.chipType];
   const isNodeFull = usedCount >= selectedNode.pinCapacity;
-
-  const availableSuggestedPins = chipMeta.suggestedPins.filter(
-    (pin) => !occupiedRemotePins.has(pin),
-  ).length;
-
   const capacityPercent =
     selectedNode.pinCapacity > 0
       ? Math.min(100, Math.round((usedCount / selectedNode.pinCapacity) * 100))
       : 0;
 
-  const parsedRemote = remotePin.trim() === "" ? null : Number(remotePin.trim());
+  const trimmedRemote = remotePin.trim();
+  const parsedRemote = trimmedRemote ? Number(trimmedRemote) : null;
   const fieldError = validationMessage?.trim();
 
   return (
@@ -220,53 +231,19 @@ export default function VirtualPinSelector({
               پایه‌های پیشنهادی {chipMeta.shortLabel}
             </span>
             <span className="text-xs tabular-nums text-text-secondary">
-              {availableSuggestedPins} پایه آزاد
+              {suggestions.available} پایه آزاد
             </span>
           </div>
           <div className="flex flex-wrap gap-2" dir="ltr">
-            {chipMeta.suggestedPins.map((pinNum) => {
-              const isOccupied = occupiedRemotePins.has(pinNum);
-              const isSelected = parsedRemote === pinNum;
-              const isRecommended = chipMeta.recommendedPins?.includes(pinNum) ?? false;
-              const note = chipMeta.pinNotes?.[pinNum];
-
-              const tooltipText = isOccupied
-                ? `GPIO ${pinNum} روی این برد قبلاً اشغال شده است`
-                : note || `انتخاب GPIO ${pinNum}`;
-
-              const pinButton = (
-                <button
-                  key={pinNum}
-                  type="button"
-                  disabled={isOccupied}
-                  aria-pressed={isSelected}
-                  aria-label={tooltipText}
-                  onClick={() => onChangeRemotePin(String(pinNum))}
-                  className={`inline-flex min-h-11 min-w-12 items-center justify-center rounded-xl border px-3 font-mono text-sm font-medium tabular-nums ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
-                    isOccupied
-                      ? "cursor-not-allowed border-border-color/60 bg-bg-main text-text-muted/45 line-through"
-                      : isSelected
-                        ? "cursor-pointer border-accent3 bg-accent3 font-bold text-accent3-foreground"
-                        : isRecommended
-                          ? "cursor-pointer border-accent3/40 bg-accent3-transparent text-text-primary hover:border-accent3"
-                          : "cursor-pointer border-border-color bg-bg-main text-text-primary hover:border-accent3/60 hover:bg-card-hover-bg"
-                  }`}
-                >
-                  D{pinNum}
-                </button>
-              );
-
-              return isOccupied ? (
-                <span key={pinNum} className="inline-flex">
-                  {pinButton}
-                </span>
-              ) : (
-                <Tooltip key={pinNum}>
-                  <TooltipTrigger render={pinButton} />
-                  <TooltipContent>{tooltipText}</TooltipContent>
-                </Tooltip>
-              );
-            })}
+            {suggestions.options.map((option) => (
+              <RemotePinOption
+                key={option.pinNum}
+                {...option}
+                isSelected={parsedRemote === option.pinNum}
+                onChangeRemotePin={onChangeRemotePin}
+                animationsEnabled={animationsEnabled}
+              />
+            ))}
           </div>
           {occupiedRemotePins.size > 0 && (
             <p className="text-xs leading-5 text-text-secondary">
@@ -283,3 +260,51 @@ export default function VirtualPinSelector({
     </div>
   );
 }
+
+const RemotePinOption = memo(function RemotePinOption({
+  pinNum,
+  isOccupied,
+  isRecommended,
+  tooltipText,
+  isSelected,
+  onChangeRemotePin,
+  animationsEnabled,
+}: {
+  pinNum: number;
+  isOccupied: boolean;
+  isRecommended: boolean;
+  tooltipText: string;
+  isSelected: boolean;
+  onChangeRemotePin: (pin: string) => void;
+  animationsEnabled: boolean;
+}) {
+  const pinButton = (
+    <button
+      type="button"
+      disabled={isOccupied}
+      aria-pressed={isSelected}
+      aria-label={tooltipText}
+      onClick={() => onChangeRemotePin(String(pinNum))}
+      className={`inline-flex min-h-11 min-w-12 items-center justify-center rounded-xl border px-3 font-mono text-sm font-medium tabular-nums ${animationsEnabled ? "transition-colors" : "transition-none"} motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+        isOccupied
+          ? "cursor-not-allowed border-border-color/60 bg-bg-main text-text-muted/45 line-through"
+          : isSelected
+            ? "cursor-pointer border-accent3 bg-accent3 font-bold text-accent3-foreground"
+            : isRecommended
+              ? "cursor-pointer border-accent3/40 bg-accent3-transparent text-text-primary hover:border-accent3"
+              : "cursor-pointer border-border-color bg-bg-main text-text-primary hover:border-accent3/60 hover:bg-card-hover-bg"
+      }`}
+    >
+      D{pinNum}
+    </button>
+  );
+
+  return isOccupied ? (
+    <span className="inline-flex">{pinButton}</span>
+  ) : (
+    <Tooltip>
+      <TooltipTrigger render={pinButton} />
+      <TooltipContent>{tooltipText}</TooltipContent>
+    </Tooltip>
+  );
+});

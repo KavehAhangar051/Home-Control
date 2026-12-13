@@ -28,7 +28,7 @@ export type FaqPanelProps = {
 
 /**
  * Sliding single-panel FAQ disclosure implementing https://microinteractions.dev/faq-panel/
- * (140–300ms custom ease-in-out panel glide, directional text travel, hidden="until-found" find-in-page support).
+ * (140–250ms dashboard ease-in-out panel glide, directional text travel, hidden="until-found" find-in-page support).
  */
 export function FaqPanel({ items, defaultValue, onValueChange, className }: FaqPanelProps) {
   const root = React.useRef<HTMLElement>(null);
