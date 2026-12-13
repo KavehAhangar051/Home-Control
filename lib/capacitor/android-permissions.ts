@@ -57,6 +57,9 @@ export function hasAndroidLocalSpeechModel(
 type SherpaImportResult = AndroidSherpaModelsState | { cancelled: true };
 
 export interface AndroidSileroVadState {
+  /** Older APKs do not report verified model versions. */
+  version?: string;
+  recommendedVersion?: string;
   installed: boolean;
   source: "user" | "asset" | "none";
   sizeBytes: number;

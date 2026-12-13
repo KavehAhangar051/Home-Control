@@ -172,7 +172,7 @@ describe("Android native source generators", () => {
       );
       assert.ok(
         plugin.includes(
-          "فایل انتخاب‌شده معتبر نیست؛ لطفاً فایل silero_vad.onnx نسخه v5.1.2 (۲٫۲ مگابایت) را انتخاب کنید.",
+          "فایل انتخاب‌شده معتبر نیست؛ فایل silero_vad.onnx نسخهٔ v6.3 یا v5.1.2 را انتخاب کنید.",
         ),
       );
       assert.match(
@@ -185,7 +185,7 @@ describe("Android native source generators", () => {
       );
       assert.match(
         gate,
-        /if \(!verified\(stream, output\)\) return false[\s\S]*?temp.renameTo\(File\(context.filesDir, MODEL\)\)[\s\S]*?finally \{\s+temp.delete/,
+        /if \(verified\(stream, output\) == null\) return false[\s\S]*?temp.renameTo\(File\(context.filesDir, MODEL\)\)[\s\S]*?finally \{\s+temp.delete/,
       );
       assert.doesNotMatch(service, /sherpa\.onnx/);
       assert.match(
@@ -230,6 +230,19 @@ describe("Android native source generators", () => {
       );
       assert.match(decoder, /ringBuffer.clear\(\);[\s\S]+wakeRecognizer.close\(\)/);
       assert.ok(gate.includes("class SileroVadGate"));
+      assert.ok(gate.includes('const val RECOMMENDED_VERSION = "v6.3"'));
+      assert.ok(
+        gate.includes(
+          'Pin("v6.3", 2204103, "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31")',
+        ),
+      );
+      assert.ok(
+        gate.includes(
+          'Pin("v5.1.2", 2327524, "2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f")',
+        ),
+      );
+      assert.ok(plugin.includes('state.put("version", info.getVersion())'));
+      assert.ok(plugin.includes('state.put("sizeBytes", info.getSizeBytes())'));
       assert.ok(gate.includes('const val MODEL = "silero_vad.onnx"'));
       assert.ok(gate.includes('MessageDigest.getInstance("SHA-256")'));
       assert.ok(gate.includes("const val WINDOW = 512"));
@@ -490,16 +503,29 @@ fun main(args: Array<String>) {
     val assets = File("assets").apply { mkdir() }
     val context = Context(files, Assets(assets))
     val model = File(files, "silero_vad.onnx")
-    check(SileroVadGate.modelSource(context) == "none")
+    check(SileroVadGate.modelInfo(context).source == "none")
     check(!SileroVadGate(context).isAvailable())
     model.writeBytes(ByteArray(2327524))
     check(!SileroVadGate(context).isAvailable())
-    val asset = File(args.single()).copyTo(File(assets, model.name))
-    check(SileroVadGate.modelSource(context) == "asset")
+    val asset = File(args.first()).copyTo(File(assets, model.name))
+    fun expectInfo(source: String, size: Long) {
+        val info = SileroVadGate.modelInfo(context)
+        check(info.source == source && info.sizeBytes == size)
+        check(info.version == when (size) { 2204103L -> "v6.3"; 2327524L -> "v5.1.2"; else -> "" })
+    }
+    expectInfo("asset", asset.length())
+    check(SileroVadGate.modelInfo(context).source == "asset")
     val valid = asset.readBytes()
     fun install(bytes: ByteArray) = bytes.inputStream().use { SileroVadGate.installModel(context, it) }
+    for (path in args) {
+        val bytes = File(path).readBytes()
+        check(install(bytes))
+        expectInfo("user", bytes.size.toLong())
+        check(!install(bytes.apply { this[0] = (this[0].toInt() xor 1).toByte() }))
+        expectInfo("user", bytes.size.toLong())
+    }
     check(install(valid))
-    check(SileroVadGate.modelSource(context) == "user")
+    expectInfo("user", asset.length())
     for (bad in listOf(valid.copyOf(128), valid + 0.toByte(), ByteArray(valid.size))) {
         check(!install(bad))
         check(model.readBytes().contentEquals(valid))
@@ -511,7 +537,8 @@ fun main(args: Array<String>) {
     check(runCatching { SileroVadGate.installModel(context, interrupted) }.exceptionOrNull() is java.io.IOException)
     check(files.list()!!.single() == model.name && model.readBytes().contentEquals(valid))
     SileroVadGate.deleteModel(context)
-    check(!model.exists() && SileroVadGate.modelSource(context) == "asset")
+    check(!model.exists())
+    expectInfo("asset", asset.length())
     Vad.failLoad = true
     check(!SileroVadGate(context).isAvailable())
     Vad.failLoad = false
@@ -543,7 +570,7 @@ fun main(args: Array<String>) {
     asset.delete()
     SileroVadGate.deleteModel(context)
     SileroVadGate.deleteModel(context)
-    check(SileroVadGate.modelSource(context) == "none")
+    expectInfo("none", 0L)
     check(!SileroVadGate(context).isAvailable())
 }`,
       };
@@ -556,7 +583,14 @@ fun main(args: Array<String>) {
       );
       execFileSync(
         path.join(process.env.JAVA_HOME, "bin", "java"),
-        ["-jar", "gate.jar", path.resolve(process.env.SILERO_VAD_MODEL)],
+        [
+          "-jar",
+          "gate.jar",
+          path.resolve(process.env.SILERO_VAD_MODEL),
+          ...(process.env.SILERO_VAD_LEGACY_MODEL
+            ? [path.resolve(process.env.SILERO_VAD_LEGACY_MODEL)]
+            : []),
+        ],
         { cwd: dir },
       );
     } finally {
@@ -569,13 +603,17 @@ it("rejects missing and wrong-hash Silero caches without blocking preparation", 
   const dir = await mkdtemp(path.join(tmpdir(), "silero-assets-"));
   try {
     const bad = path.join(dir, "bad.onnx");
-    await writeFile(bad, Buffer.alloc(2327524));
+
     const asset = path.join(dir, "silero_vad.onnx");
-    assert.equal(await prepareSileroAsset(dir, ["", bad]), false);
-    await assert.rejects(readFile(asset), { code: "ENOENT" });
-    if (process.env.SILERO_VAD_MODEL) {
-      assert.equal(await prepareSileroAsset(dir, [bad, process.env.SILERO_VAD_MODEL]), true);
-      assert.deepEqual(await readFile(asset), await readFile(process.env.SILERO_VAD_MODEL));
+    for (const size of [2204103, 2327524]) {
+      await writeFile(bad, Buffer.alloc(size));
+      assert.equal(await prepareSileroAsset(dir, ["", bad]), false);
+      await assert.rejects(readFile(asset), { code: "ENOENT" });
+    }
+    for (const fixture of [process.env.SILERO_VAD_LEGACY_MODEL, process.env.SILERO_VAD_MODEL]) {
+      if (!fixture) continue;
+      assert.equal(await prepareSileroAsset(dir, [bad, fixture]), true);
+      assert.deepEqual(await readFile(asset), await readFile(fixture));
       assert.equal(await prepareSileroAsset(dir, []), true);
     }
   } finally {
