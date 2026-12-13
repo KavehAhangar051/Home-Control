@@ -189,7 +189,7 @@ export default function AddSegmentForm({
                 type="button"
                 onClick={() => openAuxNodeModal()}
                 className={cn(
-                  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-text-secondary hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-text-secondary hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                   animationsEnabled ? "transition-colors" : "transition-none",
                   "motion-reduce:transition-none",
                 )}
@@ -206,7 +206,7 @@ export default function AddSegmentForm({
                 onClick={onClose}
                 aria-label="بستن فرم افزودن قطعه"
                 className={cn(
-                  "inline-flex shrink-0 cursor-pointer items-center rounded-lg px-2 py-1.5 text-xs font-medium text-text-secondary hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                  "inline-flex shrink-0 cursor-pointer items-center rounded-lg px-2 py-1.5 text-xs font-medium text-text-secondary hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                   animationsEnabled ? "transition-colors" : "transition-none",
                   "motion-reduce:transition-none",
                 )}

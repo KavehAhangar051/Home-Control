@@ -259,7 +259,7 @@ function getContrastingForeground(hexColor: string, fallback: string): string {
   const luminance = lookupRelativeLuminance(r, g, b);
 
   const whiteContrast = 1.05 / (luminance + 0.05);
-  const darkContrast = (luminance + 0.05) / 0.05;
+  const darkContrast = (luminance + 0.05) / (lookupRelativeLuminance(15, 15, 16) + 0.05);
 
   return darkContrast >= whiteContrast ? "#0f0f10" : "#ffffff";
 }
@@ -299,6 +299,23 @@ function createTintedSurfacePalette(background: string, isDark: boolean): ThemeS
     cardHover: mix(91, "#000000", 9),
     border: mix(82, "#000000", 18),
   };
+}
+
+/** Built-in saturated accents also label controls on light cards. Preserve hue and
+ * limit only the chroma that no longer fits sRGB at the darker lightness. */
+function lightSurfaceAccent(hex: string): string {
+  const { hue, chroma, lightness } = linearRgbToOklch(
+    parseTwoHexDigits(hex, 1),
+    parseTwoHexDigits(hex, 3),
+    parseTwoHexDigits(hex, 5),
+  );
+  const target = Math.min(lightness, 0.48);
+  const adjusted = oklchToLinearRgb(
+    target,
+    Math.min(chroma, getMaximumSrgbChroma(target, hue)),
+    hue,
+  );
+  return `#${linearChannelToHex(adjusted.red)}${linearChannelToHex(adjusted.green)}${linearChannelToHex(adjusted.blue)}`;
 }
 
 function computeAccentHoverHex(
@@ -391,7 +408,11 @@ export function computeThemeCssVariables({
     !themeOverrides.primaryAccent &&
     (baseAccent3.toUpperCase() === "#E5E7EB" || baseAccent3.toUpperCase() === "#EDEDED");
 
-  const resolvedAccent3 = !paletteIsDark && isDefaultAccent3 ? "#171717" : primaryAccent;
+  let resolvedAccent3 = primaryAccent;
+  if (!paletteIsDark && !themeOverrides.primaryAccent) {
+    if (isDefaultAccent3) resolvedAccent3 = "#171717";
+    else if (themePreset !== "custom") resolvedAccent3 = lightSurfaceAccent(baseAccent3);
+  }
   const opaqueAccent3 = compositeHexOver(resolvedAccent3, opaquePaletteBackground);
   const resolvedAccent4Secondary =
     themePreset === "custom" && !themeOverrides.secondaryAccent
@@ -424,7 +445,9 @@ export function computeThemeCssVariables({
     "#ffffff",
   );
 
-  const mutedTextColor = paletteIsDark ? "#96969d" : "#636369";
+  // These raised surfaces are lighter than Graphite and need a lighter muted label.
+  const raisedDarkSurface = themePreset === "ocean" || themePreset === "forest";
+  const mutedTextColor = paletteIsDark ? (raisedDarkSurface ? "#a3a3aa" : "#96969d") : "#636369";
   const primaryTextColor = paletteIsDark ? "#ededed" : "#171717";
   const secondaryTextColor = paletteIsDark ? "#a1a1a6" : "#525252";
 
@@ -505,19 +528,11 @@ export function computeThemeCssVariables({
     "--muted-foreground": mutedTextColor,
     "--accent": palette.cardHover,
     "--accent-foreground": primaryTextColor,
-    "--destructive": isDark ? "oklch(62.8% 0.225 25.3)" : "oklch(57.7% 0.245 27.3)",
-    "--destructive-foreground": isDark ? "#ededed" : "#ffffff",
     "--border": palette.border,
-    "--input": palette.border,
+    // Status colors, their Dissolve aliases and control borders inherit the active CSS class.
     "--ring": mutedTextColor,
     "--ring-offset": palette.bg,
     "--radius": "0.5rem",
-    "--success": isDark ? "oklch(72.3% 0.16 160)" : "oklch(62.7% 0.194 149.2)",
-    "--success-foreground": isDark ? "#0f0f10" : "#ffffff",
-    "--warning": "oklch(79.5% 0.184 86.05)",
-    "--warning-foreground": "oklch(24% 0.05 86)",
-    "--info": "oklch(68.5% 0.169 237.32)",
-    "--info-foreground": isDark ? "#0f0f10" : "oklch(29% 0.06 243)",
     "--invert": isDark ? "oklch(35% 0.01 264)" : "oklch(20.5% 0.01 264)",
     "--invert-foreground": "oklch(98.5% 0 0)",
     "--shadow-border": isDark
@@ -533,9 +548,6 @@ export function computeThemeCssVariables({
     "--dissolve-muted": mutedTextColor,
     "--dissolve-primary": resolvedAccent3,
     "--dissolve-primary-foreground": resolvedAccent3Foreground,
-    "--dissolve-success": isDark ? "oklch(72.3% 0.16 160)" : "oklch(62.7% 0.194 149.2)",
-    "--dissolve-danger": isDark ? "oklch(62.8% 0.225 25.3)" : "oklch(57.7% 0.245 27.3)",
-    "--dissolve-danger-foreground": isDark ? "#ededed" : "#ffffff",
     "--dissolve-accent": resolvedAccent3,
     "--dissolve-border": palette.border,
   };

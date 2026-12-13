@@ -43,11 +43,11 @@ export default function ButtonModeSelector({
             <label
               key={option.value}
               className={cn(
-                "flex min-h-20 cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 sm:p-4",
+                "flex min-h-20 cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-start focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring sm:p-4",
                 animationsEnabled ? "transition-colors" : "transition-none",
                 isSelected
-                  ? "border-accent3 bg-accent3/10 ring-1 ring-accent3/25"
-                  : "border-border-color bg-bg-main hover:border-text-muted/50 hover:bg-card-hover-bg",
+                  ? "border-accent3 bg-accent3/10"
+                  : "border-input bg-bg-main hover:border-accent3 hover:bg-card-hover-bg",
               )}
             >
               <input
@@ -64,7 +64,7 @@ export default function ButtonModeSelector({
                   "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl border",
                   animationsEnabled ? "transition-colors" : "transition-none",
                   isSelected
-                    ? "border-accent3/30 bg-accent3 text-accent3-foreground"
+                    ? "border-accent3 bg-accent3 text-accent3-foreground"
                     : "border-border-color bg-card-bg-solid text-text-secondary",
                 )}
               >
@@ -83,7 +83,7 @@ export default function ButtonModeSelector({
                       animationsEnabled ? "transition-colors" : "transition-none",
                       isSelected
                         ? "border-accent3 bg-accent3 text-accent3-foreground"
-                        : "border-border-color bg-transparent text-transparent",
+                        : "border-input bg-transparent text-transparent",
                     )}
                   >
                     <Check className="size-3" strokeWidth={2.5} />

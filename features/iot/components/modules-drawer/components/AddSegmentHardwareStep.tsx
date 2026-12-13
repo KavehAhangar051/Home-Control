@@ -3,6 +3,7 @@
 import { memo } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
+import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { ChevronDown, Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -176,7 +177,7 @@ export default function AddSegmentHardwareStep({
         <OutputDeviceSettingsPanel
           outputCategory={outputCategory}
           setOutputCategory={setOutputCategory}
-          hasValidationError={errorField === "output-category"}
+          error={errorField === "output-category" ? errorText : undefined}
         />
       )}
 
@@ -236,14 +237,17 @@ export default function AddSegmentHardwareStep({
                     aria-pressed={initialPercent === preset}
                     onClick={() => setInitialPercent(preset)}
                     className={cn(
-                      "min-h-11 cursor-pointer rounded-lg border px-2.5 font-mono text-xs font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                      "relative min-h-11 cursor-pointer rounded-lg border px-2.5 font-mono text-xs font-medium tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       animationsEnabled ? "transition-colors" : "transition-none",
                       "motion-reduce:transition-none",
                       initialPercent === preset
                         ? "border-accent3 bg-accent3 font-semibold text-accent3-foreground"
-                        : "border-border-color bg-bg-main text-text-secondary hover:border-text-muted/60 hover:text-text-primary",
+                        : "border-input bg-bg-main text-text-secondary pointer-fine:hover:border-accent3 hover:text-text-primary",
                     )}
                   >
+                    {initialPercent === preset && (
+                      <Check aria-hidden="true" className="absolute start-0.5 top-0.5 size-3" />
+                    )}
                     {preset}%
                   </button>
                 ))}
@@ -258,7 +262,7 @@ export default function AddSegmentHardwareStep({
               aria-expanded={showPwmAdvanced}
               aria-controls="pwm-advanced-settings"
               className={cn(
-                "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3.5 py-2.5 text-sm font-semibold text-text-primary hover:border-text-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-input bg-bg-main px-3.5 py-2.5 text-sm font-semibold text-text-primary pointer-fine:hover:border-accent3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                 animationsEnabled ? "transition-colors" : "transition-none",
                 "motion-reduce:transition-none",
               )}
@@ -360,16 +364,23 @@ export default function AddSegmentHardwareStep({
                           <button
                             key={preset}
                             type="button"
+                            aria-pressed={pwmFrequency === preset}
                             onClick={() => setPwmFrequency(preset)}
                             className={cn(
-                              "min-h-11 cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-xs font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                              "relative min-h-11 cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-xs font-medium tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                               animationsEnabled ? "transition-colors" : "transition-none",
                               "motion-reduce:transition-none",
                               pwmFrequency === preset
                                 ? "border-accent3 bg-accent3 font-semibold text-accent3-foreground"
-                                : "border-border-color bg-card-bg-solid text-text-secondary hover:text-text-primary",
+                                : "border-input bg-card-bg-solid text-text-secondary hover:text-text-primary",
                             )}
                           >
+                            {pwmFrequency === preset && (
+                              <Check
+                                aria-hidden="true"
+                                className="absolute start-0.5 top-0.5 size-3"
+                              />
+                            )}
                             {formatPwmFrequency(preset)}
                           </button>
                         ))}

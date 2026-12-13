@@ -1,3 +1,10 @@
+## Dashboard 1.47.25 — Add Segment and theme contrast audit
+
+- Re-derives the status palette (destructive, success, warning, info) in both appearances so every solid pair, soft surface and Dissolve alias passes WCAG AA from one shared set of tokens instead of duplicated runtime values.
+- Gives light-preset accents a measured OKLCH lightness floor that keeps their hue, separates the control border token from decorative separators, and lifts muted text on the lighter Ocean/Forest dark surfaces.
+- Marks occupied, recommended, selected, warning and error states in Add Segment with a locked pin, check, star, textual warning prefix and inline field messages; one filled `accent3` action remains per step and focus rings are visible on every wizard control.
+- Dashboard-only color and validation-presentation change; segment payloads, pin validation and save behavior remain unchanged.
+
 ## Dashboard 1.47.12 — Settings workspace reorganization
 
 - Reorganizes Settings around clearer areas for display/layout, audio and feedback, stability and backup, updates, and Android capabilities; legacy tab aliases continue to resolve to the new destinations.
