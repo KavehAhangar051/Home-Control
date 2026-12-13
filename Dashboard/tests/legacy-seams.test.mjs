@@ -313,6 +313,20 @@ describe("Legacy Seams: Local WebSocket Connection Controller", () => {
     );
   });
 
+  it("falls back to a safe subnet prefix when native network metadata is non-finite", () => {
+    const candidates = resolveLocalWebSocketCandidates(null, null, {
+      networkInfo: {
+        isWifi: true,
+        ipv4: "192.168.1.50",
+        gateway: "192.168.1.1",
+        prefixLength: Number.NaN,
+      },
+      discoveredHosts: ["192.168.1.25"],
+    });
+
+    assert.deepEqual(candidates, ["192.168.1.25", "achaemenid.local"]);
+  });
+
   it("skips WebSocket creation outside native Capacitor runtime", () => {
     let created = 0;
     const cleanup = createLocalWebSocketController({
