@@ -591,7 +591,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     if (!isMounted || !isPageVisible) return;
 
     if (!isNativeRuntime()) {
-      console.log("[LocalWS] Skipped: not running inside a native Capacitor app.");
+      debugLog.info("LocalWS", "Skipped: not running inside a native Capacitor app.");
       deps.setIsLocalWebSocketConnected?.(false);
 
       return;
@@ -616,7 +616,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     const host = candidates[hostIndex];
     candidateIndex = (hostIndex + 1) % candidates.length;
     activeHost = host;
-    console.log(`[LocalWS] Probing ESP32 at ws://${host}:81`);
+    debugLog.info("LocalWS", `Probing ESP32 at ws://${host}:81`);
 
     let socket: LocalWebSocketLike;
 
