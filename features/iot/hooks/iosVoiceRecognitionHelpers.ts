@@ -75,7 +75,11 @@ export function createIosVoiceRecognitionSession(deps: IosSpeechRecognitionSessi
         listenerHandles = handles;
       })
       .catch((error) => {
-        debugLog.warn("VoiceCommand", "Could not register iOS speech recognition listeners.", error);
+        debugLog.warn(
+          "VoiceCommand",
+          "Could not register iOS speech recognition listeners.",
+          error,
+        );
         throw error;
       });
 

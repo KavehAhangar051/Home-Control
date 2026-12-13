@@ -11,6 +11,7 @@ const wireParticleTrackCache = new WeakMap<BezierWireGeometry, WireParticleTrack
 export interface WireParticleTrack {
   readonly points: Float32Array;
 }
+
 export interface WireParticleSample {
   x: number;
   y: number;
@@ -23,9 +24,11 @@ export function packWireParticleGeometriesInto(
   packed: Float64Array,
 ): void {
   const requiredLength = geometries.length * GEOMETRY_COMPONENTS;
+
   if (packed.length !== requiredLength) {
     throw new RangeError("Wire particle geometry buffer has an unexpected length.");
   }
+
   for (let index = 0; index < geometries.length; index++) {
     const geometry = geometries[index];
     const offset = index * GEOMETRY_COMPONENTS;
@@ -46,6 +49,7 @@ export function packWireParticleGeometries(
 ): Float64Array {
   const packed = new Float64Array(geometries.length * GEOMETRY_COMPONENTS);
   packWireParticleGeometriesInto(geometries, packed);
+
   return packed;
 }
 
@@ -55,8 +59,10 @@ export function buildWireParticleTracksFromPackedGeometry(
 ): WireParticleTrack[] {
   const trackCount = Math.floor(packed.length / GEOMETRY_COMPONENTS);
   const tracks: WireParticleTrack[] = [];
+
   for (let index = 0; index < trackCount; index++) {
     const offset = index * GEOMETRY_COMPONENTS;
+
     const geometry: BezierWireGeometry = {
       path: "",
       startX: packed[offset],
@@ -68,8 +74,10 @@ export function buildWireParticleTracksFromPackedGeometry(
       endX: packed[offset + 6],
       endY: packed[offset + 7],
     };
+
     tracks.push(buildWireParticleTrack(geometry));
   }
+
   return tracks;
 }
 
@@ -105,11 +113,13 @@ export function samplePackedWireParticleGeometryInto(
 /** Pre-sample a wire so animation frames need only interpolate adjacent points. */
 export function buildWireParticleTrack(geometry: BezierWireGeometry): WireParticleTrack {
   const cached = wireParticleTrackCache.get(geometry);
+
   if (cached) return cached;
   const points = new Float32Array((WIRE_PARTICLE_SAMPLE_STEPS + 1) * 2);
   sampleEqualArcCubicBezierInto(geometry, WIRE_PARTICLE_SAMPLE_STEPS, points);
   const track = { points };
   wireParticleTrackCache.set(geometry, track);
+
   return track;
 }
 
@@ -123,17 +133,22 @@ export function sampleWireParticleTrackInto(
 ): WireParticleSample {
   const points = track.points;
   const pointCount = points.length >> 1;
+
   if (pointCount < 2) {
     output.x = 0;
     output.y = 0;
     output.opacity = 0;
+
     return output;
   }
+
   let wrappedProgress = progress >= 0 && progress < 1 ? progress : progress - Math.floor(progress);
+
   if (wrappedProgress >= 1) wrappedProgress = 0;
   const lastSegment = pointCount - 1;
   const scaled = wrappedProgress * lastSegment;
   let lowerIndex = scaled | 0;
+
   if (lowerIndex >= lastSegment) lowerIndex = lastSegment - 1;
   const mix = scaled - lowerIndex;
   const lowerOffset = lowerIndex << 1;
@@ -147,5 +162,6 @@ export function sampleWireParticleTrackInto(
       : wrappedProgress > 0.92
         ? (1 - wrappedProgress) * INV_WIRE_FADE_EDGE
         : 1;
+
   return output;
 }

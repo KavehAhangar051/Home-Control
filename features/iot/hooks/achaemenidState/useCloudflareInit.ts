@@ -61,19 +61,19 @@ function computeNextFiniteAutomationTrigger(
   let earliest: { id: string; ts: number } | null = null;
 
   for (const auto of automations) {
-    if (!auto.enabled || typeof auto.repeatCount !== "number" || auto.repeatCount <= 0) {
+    const repeatCount = auto.repeatCount ?? null;
+
+    if (!auto.enabled || repeatCount === null || repeatCount <= 0) {
       continue;
     }
 
     let candidateTs: number | null = null;
 
-    if (
-      typeof auto.targetTimestamp === "number" &&
-      Number.isFinite(auto.targetTimestamp) &&
-      auto.targetTimestamp > 0
-    ) {
-      candidateTs = auto.targetTimestamp;
-    } else if (!auto.intervalMinutes && typeof auto.time === "string" && auto.time.trim()) {
+    const targetTimestamp = auto.targetTimestamp ?? null;
+
+    if (targetTimestamp !== null && Number.isFinite(targetTimestamp) && targetTimestamp > 0) {
+      candidateTs = targetTimestamp;
+    } else if (!auto.intervalMinutes && auto.time.trim()) {
       const parts = auto.time.trim().split(":").map(Number);
       const hours = parts[0];
       const minutes = parts[1];
@@ -89,6 +89,7 @@ function computeNextFiniteAutomationTrigger(
       ) {
         const nowTehranMs = nowMs + TEHRAN_OFFSET_MS;
         const nowTehran = new Date(nowTehranMs);
+
         const days =
           Array.isArray(auto.days) && auto.days.length > 0 ? auto.days : [nowTehran.getUTCDay()];
 
@@ -171,6 +172,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
     getCloudflareWorkerUrl,
     getServerWorkerUrlSnapshot,
   );
+
   const bridgeUser = useBridgeAuthUser();
   const activeBridgeUserId = bridgeUser?.id ?? null;
 
@@ -487,6 +489,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
     const handleVisibilityChange = () => {
       if (document.visibilityState !== "visible") return;
       const now = Date.now();
+
       if (now - lastSilentVisibilityRefreshRef.current < 2000) return;
       lastSilentVisibilityRefreshRef.current = now;
       dispatchSilentRefresh();

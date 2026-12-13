@@ -1,5 +1,3 @@
-import type { DailyIconAssignment } from "@/features/iot/public/DailyIcons";
-
 export const DAILY_ICON_PRESETS = [
   { id: "mandala", name: "ماندالای زرین", path: "/icons/daily-defaults/mandala.webp" },
   { id: "lion-compass", name: "شیر و خورشید", path: "/icons/daily-defaults/lion-compass.webp" },
@@ -24,22 +22,12 @@ function getPublicAssetUrl(path: string): string {
 
 export function getDailyIconPresetUrl(id: string): string | null {
   const preset = getDailyIconPreset(id);
+
   return preset ? getPublicAssetUrl(preset.path) : null;
 }
 
 export function getAppIconPreviewUrl(id: DailyIconPresetId | "default"): string | null {
   if (id === "default") return getPublicAssetUrl("/icons/pwa-512x512.png");
+
   return getDailyIconPresetUrl(id);
-}
-
-function createPresetAssignment(id: DailyIconPresetId): DailyIconAssignment {
-  const preset = getDailyIconPreset(id);
-  if (!preset) throw new Error("تصویر پیش‌فرض معتبر نیست.");
-
-  return {
-    assetId: id,
-    source: "preset",
-    mimeType: "image/webp",
-    name: preset.name,
-  };
 }

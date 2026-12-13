@@ -54,6 +54,7 @@ export default React.memo(function TrellisSegmentTile({
   const isPinOn = useIoTStore((s) => Boolean(s.pinsState[segment.pin]));
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
+
   const personalizationStyle = useSegmentPersonalizationStyle(
     segment.id,
     segment.group?.trim() || "Test",

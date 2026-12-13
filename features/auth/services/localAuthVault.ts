@@ -265,6 +265,7 @@ export class LocalAuthVault {
     const workspaceName = input.workspaceName.trim() || "خانه هوشمند";
     const now = Date.now();
     const { firstName, lastName } = splitDisplayName(displayName);
+
     const owner: StoredVaultUser = {
       id: `usr-${now}-${generateSecureToken(4)}`,
       username: normalizeUsername(input.username),
@@ -333,6 +334,7 @@ export class LocalAuthVault {
 
     if (!user || !passwordMatches) {
       const nextCount = (attempt?.count ?? 0) + 1;
+
       const lockedUntil =
         nextCount >= MAX_FAILED_ATTEMPTS
           ? now + Math.min(MAX_LOCKOUT_MS, BASE_LOCKOUT_MS * 2 ** (nextCount - MAX_FAILED_ATTEMPTS))
@@ -491,6 +493,7 @@ export class LocalAuthVault {
         const now = Date.now();
         const { firstName, lastName } = splitDisplayName(displayName);
         const role: UserRole = input.role === "manager" ? "manager" : "member";
+
         const newUser: StoredVaultUser = {
           id: `usr-${now}-${generateSecureToken(4)}`,
           username,
@@ -879,6 +882,7 @@ export class LocalAuthVault {
 
     if (user.status !== "active") {
       this.removeCachedRemoteUser(user.id);
+
       return;
     }
 
@@ -906,6 +910,7 @@ export class LocalAuthVault {
 
     for (let index = doc.users.length - 1; index >= 0; index -= 1) {
       const cached = doc.users[index];
+
       if (!cached) continue;
 
       const remote = byId.get(cached.id);

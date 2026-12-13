@@ -158,7 +158,9 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
     () =>
       segments.filter((seg) => {
         if (typeFilter !== "all" && getSegmentCategory(seg) !== typeFilter) return false;
+
         if (groupFilter !== "" && !isSegmentInGroup(seg, groupFilter)) return false;
+
         if (normalizedQuery === "") return true;
 
         const searchText = normalizeSearchText(

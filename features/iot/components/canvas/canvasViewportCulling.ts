@@ -1,3 +1,4 @@
+import { hasInstanceOf, scheduleIdleWork } from "@/lib/capabilityProbe";
 import { type CanvasSpatialIndex, createCanvasSpatialIndex } from "./canvasSpatialIndex";
 import type { CanvasViewport } from "./canvasTypes";
 
@@ -23,11 +24,22 @@ const CANVAS_CULL_OVERSCAN = 0.65;
 const CANVAS_CULL_UPDATE_SCREEN_THRESHOLD_PX = 64;
 const CANVAS_CULL_IDLE_TIMEOUT_MS = 24;
 
-const SUPPORTS_CONTENT_VISIBILITY =
-  typeof CSS !== "undefined" &&
-  typeof CSS.supports === "function" &&
-  CSS.supports("content-visibility", "auto") &&
-  CSS.supports("content-visibility", "hidden");
+/** Whether the DOM on this platform can report mutations at all. */
+function supportsMutationObserver(): boolean {
+  return "MutationObserver" in window;
+}
+
+/** Whether this browser can skip layout/paint for off-screen canvas nodes. */
+function supportsContentVisibility(): boolean {
+  if (!("CSS" in window) || !("supports" in window.CSS)) return false;
+
+  return (
+    window.CSS.supports("content-visibility", "auto") &&
+    window.CSS.supports("content-visibility", "hidden")
+  );
+}
+
+const SUPPORTS_CONTENT_VISIBILITY = supportsContentVisibility();
 
 function isNodeCulled(element: HTMLElement): boolean {
   return element.dataset.canvasCulled === "true";
@@ -97,10 +109,15 @@ function readNodeBounds(element: HTMLElement): CanvasNodeBounds {
   };
 }
 
-function containsCanvasNode(node: Node): boolean {
-  if (node.nodeType !== Node.ELEMENT_NODE) return false;
+/** The element a DOM node stands for, when the node is an element at all. */
+function readElement(node: Node): Element | null {
+  return hasInstanceOf(node, Element) ? node : null;
+}
 
-  const element = node as Element;
+function containsCanvasNode(node: Node): boolean {
+  const element = readElement(node);
+
+  if (element === null) return false;
 
   return (
     element.matches(CANVAS_NODE_SELECTOR) || element.querySelector(CANVAS_NODE_SELECTOR) !== null
@@ -123,8 +140,6 @@ function createCanvasViewportCuller(
   let lastCullTop = Number.NaN;
   let lastCullRight = Number.NaN;
   let lastCullBottom = Number.NaN;
-  let pendingIdleCullId: number | null = null;
-  let pendingCullTimeoutId: ReturnType<typeof setTimeout> | null = null;
   let cancelPendingCull = () => {};
   let animationRange: { start: CanvasViewport; end: CanvasViewport; steps: number } | null = null;
 
@@ -138,10 +153,12 @@ function createCanvasViewportCuller(
     const top = -latestViewport.y / zoom - overscanY;
     const right = (containerWidth - latestViewport.x) / zoom + overscanX;
     const bottom = (containerHeight - latestViewport.y) / zoom + overscanY;
+
     const thresholdScreen = Math.min(
       CANVAS_CULL_UPDATE_SCREEN_THRESHOLD_PX,
       Math.max(24, Math.min(containerWidth, containerHeight) * 0.2),
     );
+
     const thresholdWorld = thresholdScreen / zoom;
 
     return (
@@ -253,6 +270,7 @@ function createCanvasViewportCuller(
     if (!animationRange || !spatialIndex || nodes.length === 0) return;
 
     const { start, end, steps } = animationRange;
+
     const revealCandidate = (
       index: number,
       left: number,
@@ -360,35 +378,39 @@ function createCanvasViewportCuller(
     else apply(true);
   };
 
-  const observer =
-    typeof MutationObserver === "undefined"
-      ? null
-      : new MutationObserver((records) => {
-          for (const record of records) {
-            if (record.type === "attributes") {
-              if ((record.target as HTMLElement).matches(CANVAS_NODE_SELECTOR)) {
-                refresh();
-                return;
-              }
+  const observer = supportsMutationObserver()
+    ? new MutationObserver((records) => {
+        for (const record of records) {
+          const target = readElement(record.target);
 
-              continue;
+          if (record.type === "attributes") {
+            if (target?.matches(CANVAS_NODE_SELECTOR) === true) {
+              refresh();
+
+              return;
             }
 
-            for (const node of record.addedNodes) {
-              if (containsCanvasNode(node)) {
-                refresh();
-                return;
-              }
-            }
+            continue;
+          }
 
-            for (const node of record.removedNodes) {
-              if (containsCanvasNode(node)) {
-                refresh();
-                return;
-              }
+          for (const node of record.addedNodes) {
+            if (containsCanvasNode(node)) {
+              refresh();
+
+              return;
             }
           }
-        });
+
+          for (const node of record.removedNodes) {
+            if (containsCanvasNode(node)) {
+              refresh();
+
+              return;
+            }
+          }
+        }
+      })
+    : null;
 
   observer?.observe(worldPlane, {
     subtree: true,
@@ -403,41 +425,27 @@ function createCanvasViewportCuller(
     ],
   });
 
-  const idleWindow = window as Window & {
-    requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
-    cancelIdleCallback?: (handle: number) => void;
-  };
+  let cancelScheduledCull: (() => void) | null = null;
 
   cancelPendingCull = () => {
-    if (pendingIdleCullId !== null) {
-      idleWindow.cancelIdleCallback?.(pendingIdleCullId);
-      pendingIdleCullId = null;
-    }
-
-    if (pendingCullTimeoutId !== null) {
-      clearTimeout(pendingCullTimeoutId);
-      pendingCullTimeoutId = null;
-    }
+    cancelScheduledCull?.();
+    cancelScheduledCull = null;
   };
 
   const scheduleCull = (rebuildIndex: boolean) => {
-    if (pendingIdleCullId !== null || pendingCullTimeoutId !== null) return;
+    if (cancelScheduledCull !== null) return;
 
     const run = () => {
-      pendingIdleCullId = null;
-      pendingCullTimeoutId = null;
+      cancelScheduledCull = null;
 
       if (rebuildIndex) refresh();
       else apply();
     };
 
-    if (typeof idleWindow.requestIdleCallback === "function") {
-      pendingIdleCullId = idleWindow.requestIdleCallback(run, {
-        timeout: CANVAS_CULL_IDLE_TIMEOUT_MS,
-      });
-    } else {
-      pendingCullTimeoutId = setTimeout(run, 16);
-    }
+    cancelScheduledCull = scheduleIdleWork(run, {
+      idleTimeoutMs: CANVAS_CULL_IDLE_TIMEOUT_MS,
+      fallbackDelayMs: 16,
+    });
   };
 
   const prepareAnimation = (start: CanvasViewport, end: CanvasViewport): boolean => {
@@ -452,6 +460,7 @@ function createCanvasViewportCuller(
     cancelPendingCull();
     animationRange = { start, end, steps };
     revealAnimationRange();
+
     return true;
   };
 
@@ -498,6 +507,7 @@ function createCanvasViewportCuller(
       latestViewport = viewport;
 
       if (animationRange) return;
+
       if (hasCullWindowMoved()) scheduleCull(!observer);
     },
     prepareAnimation,

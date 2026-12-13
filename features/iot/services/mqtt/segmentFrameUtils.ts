@@ -8,6 +8,7 @@ import { RULE_EFFECT_TRAILER_SIZE } from "./protocol";
 
 export function dispatchSegmentBinaryCommand(buf: Uint8Array, logLabel: string): boolean {
   if (sendLocalWsBinaryFrame(buf)) return true;
+
   return publishMqttCommand(buf, logLabel);
 }
 

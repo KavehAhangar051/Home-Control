@@ -566,6 +566,7 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
 
   const { groupIcon, auxNode, auxUsedCount, openAuxNodeModal, activeCount, controllableCount } =
     useIoTStore(useShallow(selectGroupNodeState));
+
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
 

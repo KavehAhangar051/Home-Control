@@ -2,8 +2,7 @@
 
 import { useEffect } from "react";
 import { useAuthStore } from "@/features/auth";
-import { usePreferencesStore } from "@/features/iot";
-import { DAILY_ICON_DAYS, type DailyIconDay } from "@/features/iot/public/DailyIcons";
+import { DAILY_ICON_DAYS, type DailyIconDay, usePreferencesStore } from "@/features/iot";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { isAndroidNativePlatform } from "@/lib/capacitor/runtime";
 
@@ -17,12 +16,15 @@ export default function DailyIconRuntime() {
   const authenticatedUserId = useAuthStore((state) => state.session?.user.id ?? null);
   const profileId = authenticatedUserId ?? localProfileId;
   const ensureUserProfileId = usePreferencesStore((state) => state.ensureUserProfileId);
+
   const enabled = usePreferencesStore(
     (state) =>
       state.dailyIconsEnabledByProfile[authenticatedUserId ?? state.userProfile.profileId] !==
       false,
   );
+
   const assignmentsByProfile = usePreferencesStore((state) => state.dailyIconAssignmentsByProfile);
+
   const animatedWidgetEnabled = usePreferencesStore(
     (state) =>
       state.animatedHomeWidgetEnabledByProfile[
@@ -51,6 +53,7 @@ export default function DailyIconRuntime() {
           .then(async ([{ hasAnimatedIconWidgetSupport }, { syncAnimatedWidgetSchedule }]) => {
             if (cancelled) return;
             const available = await hasAnimatedIconWidgetSupport();
+
             if (!available || cancelled) return;
             const assignments = assignmentsByProfile[profileId] ?? {};
             await syncAnimatedWidgetSchedule(profileId, animatedWidgetEnabled, assignments);
@@ -97,12 +100,15 @@ export default function DailyIconRuntime() {
           if (enabled) {
             for (const { key } of DAILY_ICON_DAYS) {
               const assignment = assignments[key]?.app;
+
               if (!assignment) continue;
 
               try {
                 const blob = await getDailyIconBlob(profileId, assignment);
+
                 if (cancelled) return;
                 const pngBase64 = await blobToPngBase64(blob);
+
                 if (pngBase64) icons.push({ day: key, pngBase64 });
               } catch (error) {
                 console.warn("[DailyIcons] Could not prepare an Android shortcut image.", error);

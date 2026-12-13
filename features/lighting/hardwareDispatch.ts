@@ -6,10 +6,7 @@ import {
   updateBatchPinsOnCloudflare,
 } from "@/features/iot";
 import { getLocalWs } from "@/features/iot";
-import {
-  publishAnalogOutputCommand,
-  publishBatchPinCommand,
-} from "@/features/iot";
+import { publishAnalogOutputCommand, publishBatchPinCommand } from "@/features/iot";
 import {
   clampAnalogValue,
   clampPwmResolution,
@@ -152,4 +149,3 @@ export async function persistSettledLightingOutputs(segments: Segment[]): Promis
     await Promise.all(tasks);
   }
 }
-

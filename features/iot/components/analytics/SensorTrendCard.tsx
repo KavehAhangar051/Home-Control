@@ -79,8 +79,10 @@ export const SensorTrendCard = memo(function SensorTrendCard({
 
   const hasChart = points.length >= 2;
   const TrendIcon = trend?.direction === "falling" ? TrendingDown : TrendingUp;
+
   const trendText = useMemo(() => {
     if (trend === null) return "برای روند حداقل ۳ نمونه لازم است";
+
     if (trend.direction === "flat") return "بدون تغییر معنادار";
 
     const sign = trend.direction === "rising" ? "+" : "−";

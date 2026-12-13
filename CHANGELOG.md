@@ -1,3 +1,11 @@
+## Dashboard 1.47.28 — Runtime boundary and quality hardening
+
+- Hardens JSON, persisted-preference and shared-personalization boundaries, with explicit guards for malformed snapshots and clearer capability detection.
+- Replaces loose and unsafe runtime assumptions with domain-specific predicates and typed contracts across hardware modules, automation scheduling, worker namespaces, request headers and WebAssembly exports.
+- Improves the safety of Canvas, dissolve, motion and wire-particle code paths while preserving existing interaction and device contracts.
+- Makes the Anti-Slop Oxlint zero-finding gate blocking in CI and aligns changed source files with the repository's pinned Biome formatter.
+- Dashboard-only PATCH; the Native version and Android version code remain unchanged.
+
 ## Dashboard 1.47.27 — Typography and bidi audit
 
 - Raises every input, textarea and select control to the 16px mobile floor so iOS Safari and the WebView no longer zoom on focus, while desktop keeps the compact scale; long select menus keep a 44px row on phones.

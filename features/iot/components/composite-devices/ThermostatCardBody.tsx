@@ -229,6 +229,7 @@ function ThermostatCardBody({
           : "success";
 
   const formatTargetTemp = useCallback((val: number) => `${val.toFixed(1)}°C`, []);
+
   const formatTargetAria = useCallback(
     (val: number) => `دمای هدف ${val.toFixed(1)} درجه سانتی‌گراد`,
     [],

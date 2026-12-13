@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 
 const actionSize =
   "h-auto min-h-11 w-full min-w-0 whitespace-normal rounded-xl px-3 py-2 text-center font-semibold";
+
 export const primaryAction = buttonVariants({ variant: "accent", className: actionSize });
 export const secondaryAction = buttonVariants({ variant: "outline", className: actionSize });
 

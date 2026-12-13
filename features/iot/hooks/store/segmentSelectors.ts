@@ -162,9 +162,11 @@ export function createGroupCompositeDevicesSelector(
   return (state: CompositeGroupState): CompositeDevice[] => {
     if (state.compositeDevices === previousDevices) return previousResult;
     previousDevices = state.compositeDevices;
+
     const matched = getCompositeDevicesForGroup(state.compositeDevices, groupName).filter(
       (device) => isCompositeVisibleForBridgeUser(bridgeUser, device.id, device.group || groupName),
     );
+
     previousResult = matched.length > 0 ? matched : EMPTY_COMPOSITES;
 
     return previousResult;

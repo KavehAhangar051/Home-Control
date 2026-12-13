@@ -92,6 +92,7 @@ function normalizeTargetPin(raw: string | number | undefined): string {
 
 function normalizeAnalogTargetValue(raw: number | null | undefined): number | undefined {
   if (raw === -1) return -1;
+
   if (!hasExplicitAnalogTargetValue(raw)) return undefined;
 
   return Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(raw)));
@@ -195,6 +196,7 @@ function applyGuardConditions(
   if (normalizedConditions.length === 0) return;
 
   target.conditions = normalizedConditions;
+
   if (logic === "or" && normalizedConditions.length > 1) target.conditionLogic = "or";
 }
 
@@ -267,9 +269,11 @@ function normalizeAnalogRangeRule(
 
   const rawTargetValue = raw.targetValue ?? raw.aval;
   const targetValue = normalizeAnalogTargetValue(rawTargetValue);
+
   const actionState = hasExplicitAnalogTargetValue(rawTargetValue)
     ? rawTargetValue > 0
     : Boolean(raw.actionState ?? raw.actionOn);
+
   const delay = normalizeActionDelay(raw.delay);
   const targetPin = normalizeTargetPin(raw.targetPin);
 
@@ -352,6 +356,7 @@ function normalizeRuleAction(action: RawRuleActionInput): RuleAction {
 
   if (targetValue !== undefined) {
     normalizedAction.targetValue = targetValue;
+
     if (targetValue !== -1) normalizedAction.actionOn = targetValue > 0;
   }
 

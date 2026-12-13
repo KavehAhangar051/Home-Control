@@ -5,7 +5,7 @@ import {
   type DailyIconAssignment,
   type DailyIconDay,
   type DailyIconProfileAssignments,
-} from "@/features/iot/public/DailyIcons";
+} from "@/features/iot";
 import {
   refreshAnimatedIconWidget,
   setAnimatedIconWidgetEnabled,
@@ -35,12 +35,14 @@ export async function syncAnimatedWidgetSchedule(
   // This switch is deliberately sent before queued image work so turning the
   // feature off immediately restores the regular app icon on existing widgets.
   await setAnimatedIconWidgetEnabled(profileId, enabled);
+
   if (!enabled || generation !== syncGeneration) return;
 
   const syncSchedule = async () => {
     if (generation !== syncGeneration) return;
 
     let syncedDays = syncedAssignmentsByProfile.get(profileId);
+
     if (!syncedDays) {
       syncedDays = new Map<DailyIconDay, string>();
       syncedAssignmentsByProfile.set(profileId, syncedDays);
@@ -51,6 +53,7 @@ export async function syncAnimatedWidgetSchedule(
 
       const assignment = assignmentsByDay[day]?.app;
       const fingerprint = fingerprintAssignment(assignment);
+
       if (syncedDays.get(day) === fingerprint) continue;
 
       if (!assignment) {
@@ -63,6 +66,7 @@ export async function syncAnimatedWidgetSchedule(
         const blob = await getDailyIconBlob(profileId, assignment);
         const pngBase64 = await blobToPngBase64(blob);
         const gifBase64 = assignment.mimeType === "image/gif" ? await blobToBase64(blob) : "";
+
         if (generation !== syncGeneration) return;
 
         await syncAnimatedIconWidgetDay(profileId, day, pngBase64, gifBase64);
@@ -73,6 +77,7 @@ export async function syncAnimatedWidgetSchedule(
           day,
           error,
         );
+
         if (generation !== syncGeneration) return;
         await syncAnimatedIconWidgetDay(profileId, day, "");
       }

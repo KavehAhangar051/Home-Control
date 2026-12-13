@@ -63,6 +63,7 @@ export function UsersManagementAuditPanel({
     const names = new Set<string>();
 
     for (const user of users) names.add(user.username);
+
     for (const entry of auditLogs) {
       if (entry.actorUsername && entry.actorUsername !== "anonymous") {
         names.add(entry.actorUsername);
@@ -75,8 +76,11 @@ export function UsersManagementAuditPanel({
   const filteredAuditLogs = useMemo(() => {
     return auditLogs.filter((entry) => {
       if (outcomeFilter === "allowed" && !entry.allowed) return false;
+
       if (outcomeFilter === "denied" && entry.allowed) return false;
+
       if (actorFilter !== "all" && entry.actorUsername !== actorFilter) return false;
+
       return true;
     });
   }, [actorFilter, auditLogs, outcomeFilter]);

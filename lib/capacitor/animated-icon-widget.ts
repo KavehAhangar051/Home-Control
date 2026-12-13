@@ -23,6 +23,7 @@ export function hasAnimatedIconWidgetSupport(): Promise<boolean> {
     .getAvailability()
     .then((result) => result.available === true)
     .catch(() => false);
+
   return availabilityPromise;
 }
 
@@ -32,6 +33,7 @@ export async function setAnimatedIconWidgetEnabled(
 ): Promise<void> {
   if (!isAndroidNativePlatform() || !profileId) return;
   const result = await animatedIconWidget.setEnabled({ profileId, enabled });
+
   if (!result.success) throw new Error("ذخیره وضعیت ویجت متحرک ناموفق بود.");
 }
 
@@ -43,11 +45,13 @@ export async function syncAnimatedIconWidgetDay(
 ): Promise<void> {
   if (!isAndroidNativePlatform() || !profileId) return;
   const result = await animatedIconWidget.syncDay({ profileId, day, pngBase64, gifBase64 });
+
   if (!result.success) throw new Error("به‌روزرسانی تصویر ویجت ناموفق بود.");
 }
 
 export async function refreshAnimatedIconWidget(): Promise<void> {
   if (!isAndroidNativePlatform()) return;
   const result = await animatedIconWidget.refresh();
+
   if (!result.success) throw new Error("بازآوری ویجت متحرک ناموفق بود.");
 }

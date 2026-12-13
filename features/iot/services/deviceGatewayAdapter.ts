@@ -57,7 +57,8 @@ interface AnalogInputConfigHardwarePayload {
   res?: number;
 }
 
-interface HardwareCommandPayload {
+/** Wire payload for every hardware command this dashboard sends (BLE, WebSocket, MQTT). */
+export interface HardwareCommandPayload {
   command: string;
   pin?: number;
   state?: number;
@@ -82,7 +83,7 @@ export interface LiveDeviceSyncDependencies {
   getSegments?: () => Array<{ pin: string; title?: string; auto_off?: number; mode?: string }>;
   getLocalWs?: () => LocalWsSocketLike | null;
   isBleConnected?: () => boolean;
-  sendBleCommand?: (payload: object) => Promise<boolean>;
+  sendBleCommand?: (payload: HardwareCommandPayload) => Promise<boolean>;
   publishPinCommand?: (pinId: string, value: boolean, timer?: number) => boolean;
   publishAnalogOutputCommand?: (pinId: string, value: number, timer?: number) => boolean;
   publishBatchPinCommand?: (actions: PinAction[]) => boolean;
@@ -167,6 +168,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       void this.deps.sendBleCommand(wsPayload).then((sent) => {
         if (!sent && !this.dispatchLocalWebSocketCommand(wsPayload)) mqttSend();
       });
+
       return true;
     }
 
@@ -209,7 +211,12 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
   }
 
   private getSegmentTitle(pin: string): string {
-    return this.deps.getSegments().find((segment) => segment.pin === pin)?.title?.trim() || `پین ${pin}`;
+    return (
+      this.deps
+        .getSegments()
+        .find((segment) => segment.pin === pin)
+        ?.title?.trim() || `پین ${pin}`
+    );
   }
 
   private notifyCloudflarePersistenceFailed(message?: string, isBatch = false): void {
@@ -219,10 +226,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     const detail = message?.trim();
 
-    getIoTStoreSnapshot().showToast(
-      detail ? `${summary} ${detail}` : summary,
-      "error",
-    );
+    getIoTStoreSnapshot().showToast(detail ? `${summary} ${detail}` : summary, "error");
   }
 
   private notifyDigitalPinSaved(pin: string, state: boolean): void {
@@ -240,19 +244,14 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
   }
 
   private notifyBatchPinsSaved(actions: Array<{ pin: string; state: boolean }>): void {
-    const labels = actions.slice(0, 3).map(
-      (action) => `«${this.getSegmentTitle(action.pin)}» ${action.state ? "روشن" : "خاموش"}`,
-    );
+    const labels = actions
+      .slice(0, 3)
+      .map((action) => `«${this.getSegmentTitle(action.pin)}» ${action.state ? "روشن" : "خاموش"}`);
 
     const summary =
-      actions.length > 3
-        ? `وضعیت ${actions.length} سگمنت`
-        : `وضعیت ${labels.join("، ")}`;
+      actions.length > 3 ? `وضعیت ${actions.length} سگمنت` : `وضعیت ${labels.join("، ")}`;
 
-    getIoTStoreSnapshot().showToast(
-      `${summary} با موفقیت در پایگاه داده ذخیره شد.`,
-      "success",
-    );
+    getIoTStoreSnapshot().showToast(`${summary} با موفقیت در پایگاه داده ذخیره شد.`, "success");
   }
 
   private resolveIsPushMode(pin: string, options?: SinglePinSyncOptions): boolean {

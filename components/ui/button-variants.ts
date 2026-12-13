@@ -1,10 +1,23 @@
-import { cn, disabled, focusRing } from "@/lib/utils";
+import { cn, disabled, focusRing, isFullWidthClassName } from "@/lib/utils";
 
 export type ButtonVariant =
-  "default" | "accent" | "secondary" | "outline" | "ghost" | "destructive" | "link";
+  | "default"
+  | "accent"
+  | "secondary"
+  | "outline"
+  | "ghost"
+  | "destructive"
+  | "link";
 
 export type ButtonSize =
-  "default" | "xs" | "sm" | "lg" | "icon" | "icon-xs" | "icon-sm" | "icon-lg";
+  | "default"
+  | "xs"
+  | "sm"
+  | "lg"
+  | "icon"
+  | "icon-xs"
+  | "icon-sm"
+  | "icon-lg";
 
 const variants: Record<ButtonVariant, string> = {
   default: "bg-primary text-primary-foreground shadow-xs pointer-fine:hover:bg-primary/90",
@@ -45,7 +58,7 @@ export function buttonVariants({
   static: isStatic = false,
   className,
 }: ButtonVariantsOptions = {}): string {
-  const isFullWidth = typeof className === "string" && /\bw-full\b/.test(className);
+  const isFullWidth = isFullWidthClassName(className);
   const isIconSize = size.startsWith("icon");
 
   return cn(

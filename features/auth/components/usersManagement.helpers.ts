@@ -4,5 +4,6 @@ export function toggleStringItem<T extends string>(
   checked: boolean,
 ): T[] {
   if (checked) return list.includes(item) ? [...list] : [...list, item];
+
   return list.filter((entry) => entry !== item);
 }

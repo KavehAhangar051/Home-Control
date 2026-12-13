@@ -174,6 +174,7 @@ export function planSaveHwModule(params: {
 }): SaveHwModulePlan | SaveHwModuleError {
   const { editingModuleId, input, hwModules, segments, groupsOrder, groupConfigs, createId } =
     params;
+
   const isEdit = editingModuleId !== undefined && editingModuleId !== null;
   const existing = isEdit ? hwModules.find((m) => m.moduleId === editingModuleId) : undefined;
 
@@ -191,6 +192,7 @@ export function planSaveHwModule(params: {
     MAX_SHIFT_REG_CHIPS,
     Math.max(1, Math.round(Number(input.chipCount) || 1)),
   );
+
   const channelCount = chipCount * SHIFT_REG_CHANNELS_PER_CHIP;
   const resolvedGroupName = (input.groupName?.trim() || trimmedTitle).trim();
 
@@ -287,6 +289,7 @@ export function planSaveHwModule(params: {
         keptByChannel.set(ch, seg);
         remainingSegments.push(seg);
       }
+
       continue;
     }
 
@@ -364,22 +367,28 @@ export function planSaveHwModule(params: {
   };
 }
 
-export function planRemoveHwModule(params: {
+export interface RemoveHwModuleInput {
   moduleId: number;
   hwModules: readonly HwModuleConfig[];
   segments: readonly Segment[];
   groupsOrder: readonly string[];
-}): {
+}
+
+export interface RemoveHwModulePlan {
   removedModule: HwModuleConfig | undefined;
   removedSegments: Segment[];
   nextHwModules: HwModuleConfig[];
   nextSegments: Segment[];
   nextGroupsOrder: string[];
-} {
+}
+
+export function planRemoveHwModule(params: RemoveHwModuleInput): RemoveHwModulePlan {
   const removedModule = params.hwModules.find((m) => m.moduleId === params.moduleId);
+
   const removedSegments = params.segments.filter(
     (s) => isModuleChannelSegment(s) && s.moduleId === params.moduleId,
   );
+
   const removedIds = new Set(removedSegments.map((s) => s.id));
   const nextSegments = params.segments.filter((s) => !removedIds.has(s.id));
   const nextHwModules = params.hwModules.filter((m) => m.moduleId !== params.moduleId);

@@ -16,7 +16,14 @@ type SearchIndex = {
   shortcodes: string[];
 };
 
-type SearchCursor = { terms: string[]; matches: EmojiPickerSearchItem[] };
+/**
+ * The narrowing state kept between keystrokes of one ASCII query.
+ *
+ * Matched *indices* are cached rather than matched items: the cache is keyed by the caller's
+ * emoji array, and indices stay valid — and correctly typed — for whatever item type that array
+ * holds (`searchEmojis` is generic over the picker's item shape).
+ */
+type SearchCursor = { terms: string[]; matchedIndices: number[] };
 
 const SEARCH_SPLIT_RE = /[\s:,-]+/;
 const QUERY_COLON_RE = /:/g;
@@ -68,12 +75,14 @@ function scoreTerm(index: SearchIndex, term: string) {
     const code = index.shortcodes[item];
 
     if (code === term) return 100;
+
     if (code.startsWith(term)) {
       if (80 > best) best = 80;
     } else if (code.includes(term) && 30 > best) best = 30;
   }
 
   if (best < 75 && index.label.startsWith(term)) best = 75;
+
   if (best < 70) {
     for (let wordIndex = 0; wordIndex < index.words.length; wordIndex += 1) {
       if (index.words[wordIndex].startsWith(term)) {
@@ -91,12 +100,14 @@ function scoreTerm(index: SearchIndex, term: string) {
         best = 60;
         break;
       }
+
       if (tag.startsWith(term)) best = Math.max(best, 50);
       else if (tag.includes(term)) best = Math.max(best, 20);
     }
   }
 
   if (best === 0 && index.label.includes(term)) best = 35;
+
   return best;
 }
 
@@ -128,6 +139,7 @@ function canNarrow(previous: SearchCursor | undefined, terms: string[]) {
     const nextTerm = terms[index];
 
     if (!nextTerm.startsWith(previousTerm)) return false;
+
     if (index < previous.terms.length - 1 && nextTerm !== previousTerm) return false;
   }
 
@@ -148,6 +160,7 @@ export function searchEmojis<T extends EmojiPickerSearchItem>(
 
   if (terms.length === 0) {
     searchCursorCache.delete(emojis);
+
     return [];
   }
 
@@ -157,16 +170,18 @@ export function searchEmojis<T extends EmojiPickerSearchItem>(
   const exactBare = checkExactEmoji ? bare(exact) : "";
   const previous = asciiQuery ? searchCursorCache.get(emojis) : undefined;
   const narrowed = canNarrow(previous, terms);
-  const source = narrowed && previous ? (previous.matches as T[]) : emojis;
-  const useBuckets = source.length > BUCKET_SEARCH_THRESHOLD;
+  const candidateIndices = narrowed && previous ? previous.matchedIndices : null;
+  const sourceLength = candidateIndices ? candidateIndices.length : emojis.length;
+  const useBuckets = sourceLength > BUCKET_SEARCH_THRESHOLD;
   const canCache = asciiQuery && options.limit === undefined;
-  const matched: T[] | null = canCache ? [] : null;
+  const matchedIndices: number[] | null = canCache ? [] : null;
   const scored: Array<{ emoji: T; score: number; at: number }> = [];
   const buckets = useBuckets ? new Map<number, T[]>() : null;
   let matchCount = 0;
 
-  for (let at = 0; at < source.length; at += 1) {
-    const emoji = source[at];
+  for (let at = 0; at < sourceLength; at += 1) {
+    const emojiIndex = candidateIndices ? candidateIndices[at] : at;
+    const emoji = emojis[emojiIndex];
     let score = 0;
 
     if (checkExactEmoji && isEmojiBareMatch(emoji, exactBare)) {
@@ -190,10 +205,11 @@ export function searchEmojis<T extends EmojiPickerSearchItem>(
     }
 
     matchCount += 1;
-    matched?.push(emoji);
+    matchedIndices?.push(emojiIndex);
 
     if (buckets) {
       const bucket = buckets.get(score);
+
       if (bucket) bucket.push(emoji);
       else buckets.set(score, [emoji]);
     } else {
@@ -201,9 +217,10 @@ export function searchEmojis<T extends EmojiPickerSearchItem>(
     }
   }
 
-  if (matched) searchCursorCache.set(emojis, { terms, matches: matched });
+  if (matchedIndices) searchCursorCache.set(emojis, { terms, matchedIndices });
 
   const limit = options.limit === undefined ? matchCount : Math.min(options.limit, matchCount);
+
   if (limit <= 0 || Number.isNaN(limit)) return [];
 
   const ranked: T[] = [];
@@ -219,8 +236,10 @@ export function searchEmojis<T extends EmojiPickerSearchItem>(
   }
 
   const scores = [...buckets.keys()].sort((a, b) => b - a);
+
   for (const score of scores) {
     const bucket = buckets.get(score);
+
     if (!bucket) continue;
 
     for (const emoji of bucket) {

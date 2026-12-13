@@ -274,9 +274,12 @@ function encodeConditionListForWire(
     if (c.parameter === "input_event") {
       const polarityBit = c.expectedState !== false ? 1 : 0;
       const rawHold = Number(c.eventHoldTime ?? 0);
+
       const holdSlot =
         rawHold === -1 ? 1 : rawHold === 3 ? 2 : rawHold === 5 ? 3 : rawHold === 10 ? 4 : 0;
+
       const encodedValue = polarityBit | (holdSlot << 1);
+
       const windowSec = isJsonNumber(c.windowSec)
         ? Math.min(MAX_RULE_EVENT_WINDOW_SEC, Math.max(1, Math.round(c.windowSec)))
         : 5;
@@ -905,9 +908,11 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
 
       for (let j = 0; j < entry.propLen; j++) {
         const prop = entry.proportionalActions[j];
+
         const parsedPin = isJsonNumber(prop.targetPin)
           ? prop.targetPin
           : Number.parseInt(String(prop.targetPin).trim(), 10);
+
         const targetPin = Number.isInteger(parsedPin) ? parsedPin : -1;
         const isRaw = prop.unit === "raw";
         const maxBound = isRaw ? MAX_ANALOG_OUTPUT_VALUE : 100;

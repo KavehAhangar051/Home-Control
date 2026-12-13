@@ -90,6 +90,7 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
   const resolvedGroup = props.groupName || primaryGroup;
   const isExtraInstance = resolvedGroup !== primaryGroup;
   const sortableId = isExtraInstance ? `${resolvedGroup}::${segment.id}` : segment.id;
+
   const sortableData = useMemo(
     () => ({ group: resolvedGroup, segmentId: segment.id }),
     [resolvedGroup, segment.id],

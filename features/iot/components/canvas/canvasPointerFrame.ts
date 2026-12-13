@@ -8,9 +8,7 @@ export interface LatestFrameQueue<T> {
  * Keep only the latest pointer event and process it at most once per display
  * frame. Pointer-up can flush the final coordinates synchronously before commit.
  */
-export function createLatestFrameQueue<T>(
-  onFrame: (value: T) => void,
-): LatestFrameQueue<T> {
+export function createLatestFrameQueue<T>(onFrame: (value: T) => void): LatestFrameQueue<T> {
   let frameId: number | null = null;
   let pendingValue: T | null = null;
 
