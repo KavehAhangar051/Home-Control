@@ -1,12 +1,4 @@
-import { scheduleIdleStorageWrite, yieldToMain } from "@/lib/asyncScheduler";
-import {
-  canBridgeUserEditHardwareConfig,
-  getActiveAuthUserSnapshot,
-  reportAuthAuditEvent,
-} from "@/lib/authSessionBridge";
-import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import type { IoTStoreState } from "@/features/iot/hooks/store/types";
-import { isJsonString } from "@/lib/json";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   type AckResult,
@@ -19,7 +11,6 @@ import {
   createDefaultDeviceInfo,
 } from "@/features/iot/services/config/defaults";
 import { AUX_CHIP_CODE_MAP } from "@/features/iot/services/config/types";
-import { DEFAULT_DASHBOARD_FONT } from "@/lib/fonts";
 import type { EspConfig } from "@/features/iot/services/esp32Config";
 import { isAnalogInputType } from "@/features/iot/utils/analogInput";
 import { isAnalogOutputType } from "@/features/iot/utils/analogOutput";
@@ -28,6 +19,16 @@ import {
   isVirtualSegment,
   truncateUtf8String,
 } from "@/features/iot/utils/auxNodeUtils";
+import { scheduleIdleStorageWrite, yieldToMain } from "@/lib/asyncScheduler";
+import {
+  canBridgeUserEditHardwareConfig,
+  getActiveAuthUserSnapshot,
+  reportAuthAuditEvent,
+} from "@/lib/authSessionBridge";
+import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
+import { FEATURE_FLAGS } from "@/lib/featureFlags";
+import { DEFAULT_DASHBOARD_FONT } from "@/lib/fonts";
+import { isJsonString } from "@/lib/json";
 
 export type EspConfigBuildSource = Pick<
   IoTStoreState,
@@ -259,7 +260,7 @@ export async function persistStoreConfigToCloudflare(
         useIoTStore.getState().resetUnsavedChanges();
 
         if (FEATURE_FLAGS.configLocalCache && globalThis.window !== undefined) {
-          scheduleIdleStorageWrite("cached_esp_config", () => signature);
+          scheduleIdleStorageWrite(STORAGE_KEYS.CACHED_ESP_CONFIG, () => signature);
         }
       }
 

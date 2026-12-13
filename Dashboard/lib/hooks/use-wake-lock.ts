@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { DASHBOARD_EVENTS } from "@/lib/contracts/dashboardEvents";
 import { debugLog } from "@/lib/debug";
 
 /**
@@ -105,7 +106,10 @@ export function useScreenWakeLockObserver(): void {
 
     void acquireWakeLock();
     document.addEventListener("visibilitychange", handleReacquire);
-    document.addEventListener("dashboard:pagevisibilitychange", handleDashboardVisibilityChange);
+    document.addEventListener(
+      DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE,
+      handleDashboardVisibilityChange,
+    );
     window.addEventListener("pageshow", handleReacquire);
     window.addEventListener("focus", handleReacquire);
 
@@ -113,7 +117,7 @@ export function useScreenWakeLockObserver(): void {
       disposed = true;
       document.removeEventListener("visibilitychange", handleReacquire);
       document.removeEventListener(
-        "dashboard:pagevisibilitychange",
+        DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE,
         handleDashboardVisibilityChange,
       );
       window.removeEventListener("pageshow", handleReacquire);

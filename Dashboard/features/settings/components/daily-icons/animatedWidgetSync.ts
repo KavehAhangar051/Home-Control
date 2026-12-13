@@ -5,7 +5,7 @@ import {
   type DailyIconAssignment,
   type DailyIconDay,
   type DailyIconProfileAssignments,
-} from "@/features/iot/hooks/store/dailyIcons";
+} from "@/features/iot/public/DailyIcons";
 import {
   refreshAnimatedIconWidget,
   setAnimatedIconWidgetEnabled,
@@ -18,9 +18,7 @@ const syncedAssignmentsByProfile = new Map<string, Map<DailyIconDay, string>>();
 let syncGeneration = 0;
 let syncQueue: Promise<void> = Promise.resolve();
 
-function fingerprintAssignment(
-  assignment: DailyIconAssignment | undefined,
-): string {
+function fingerprintAssignment(assignment: DailyIconAssignment | undefined): string {
   return assignment ? assignment.source + ":" + assignment.assetId + ":" + assignment.mimeType : "";
 }
 

@@ -1,4 +1,5 @@
 import { scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
+import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { readKvSync } from "@/lib/localDb/indexedKv";
 import type {
   WorkflowDefinition,
@@ -7,7 +8,7 @@ import type {
   WorkflowViewport,
 } from "./workflowTypes";
 
-const WORKFLOWS_STORAGE_KEY = "iot_workflows_studio_v1";
+const WORKFLOWS_STORAGE_KEY = STORAGE_KEYS.WORKFLOWS;
 export const DEFAULT_WORKFLOW_VIEWPORT: WorkflowViewport = { x: 48, y: 48, zoom: 1 };
 
 export function normalizeWorkflowNodeLabel(node: WorkflowNode): string {

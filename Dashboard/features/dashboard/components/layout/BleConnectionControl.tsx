@@ -1,15 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Bluetooth, BluetoothConnected, LoaderCircle } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useIoTStore } from "@/features/iot";
 import {
+  type BleConnectionSnapshot,
   connectToEsp32Ble,
   disconnectBle,
   getBleConnectionSnapshot,
   subscribeBleConnection,
-  type BleConnectionSnapshot,
-} from "@/features/iot/services/ble/client";
+} from "@/features/iot/public/BleClient";
 import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 
 export default function BleConnectionControl() {

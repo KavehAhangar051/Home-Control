@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
+import { DASHBOARD_EVENTS } from "@/lib/contracts/dashboardEvents";
 import { FrameBudgetTracker } from "@/lib/frameBudget";
 import {
   type PerformanceTier,
@@ -206,7 +207,7 @@ export function usePerformanceTierObserver(params: { animationsEnabled: boolean 
     };
 
     document.addEventListener("visibilitychange", handleVisibility);
-    document.addEventListener("dashboard:pagevisibilitychange", handleDashboardVisibility);
+    document.addEventListener(DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE, handleDashboardVisibility);
     window.addEventListener("pointerdown", handleInteraction, { passive: true });
     window.addEventListener("wheel", handleInteraction, { passive: true });
     window.addEventListener("touchstart", handleInteraction, { passive: true });
@@ -219,7 +220,10 @@ export function usePerformanceTierObserver(params: { animationsEnabled: boolean 
     return () => {
       stopBurst();
       document.removeEventListener("visibilitychange", handleVisibility);
-      document.removeEventListener("dashboard:pagevisibilitychange", handleDashboardVisibility);
+      document.removeEventListener(
+        DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE,
+        handleDashboardVisibility,
+      );
       window.removeEventListener("pointerdown", handleInteraction);
       window.removeEventListener("wheel", handleInteraction);
       window.removeEventListener("touchstart", handleInteraction);

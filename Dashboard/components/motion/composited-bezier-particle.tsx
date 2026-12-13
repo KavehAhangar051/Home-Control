@@ -8,9 +8,13 @@
  */
 
 import React, { useEffect, useRef } from "react";
-import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
+import {
+  DASHBOARD_EVENTS,
+  readDashboardPageVisibilityDetail,
+} from "@/lib/contracts/dashboardEvents";
 import { type CubicBezierCurve, sampleEqualArcCubicBezier } from "@/lib/gpuLut";
 import { cn } from "@/lib/utils";
+import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
 
 export interface CompositedBezierParticleProps {
   curve: CubicBezierCurve;
@@ -33,10 +37,8 @@ function isPageHidden(): boolean {
 }
 
 function handleSharedVisibilityChange(event?: Event): void {
-  const isDashboardVisibilityEvent =
-    event?.type === "dashboard:pagevisibilitychange" && event instanceof CustomEvent;
-
-  const hidden = isDashboardVisibilityEvent ? event.detail === false : isPageHidden();
+  const dashboardVisible = readDashboardPageVisibilityDetail(event);
+  const hidden = dashboardVisible !== null ? !dashboardVisible : isPageHidden();
 
   for (const animation of activeAnimations) {
     try {
@@ -57,7 +59,10 @@ function registerAnimation(animation: Animation): () => void {
   if (!visibilityListenerAttached && typeof document !== "undefined") {
     visibilityListenerAttached = true;
     document.addEventListener("visibilitychange", handleSharedVisibilityChange);
-    document.addEventListener("dashboard:pagevisibilitychange", handleSharedVisibilityChange);
+    document.addEventListener(
+      DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE,
+      handleSharedVisibilityChange,
+    );
   }
 
   if (typeof document !== "undefined" && isPageHidden()) {
@@ -78,7 +83,10 @@ function registerAnimation(animation: Animation): () => void {
     ) {
       visibilityListenerAttached = false;
       document.removeEventListener("visibilitychange", handleSharedVisibilityChange);
-      document.removeEventListener("dashboard:pagevisibilitychange", handleSharedVisibilityChange);
+      document.removeEventListener(
+        DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE,
+        handleSharedVisibilityChange,
+      );
     }
   };
 }
