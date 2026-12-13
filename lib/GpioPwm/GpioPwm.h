@@ -7,19 +7,27 @@
 #include <Optimization/XtensaAnalogAsm.h>
 #include <cstdint>
 
+// The direct LEDC register fast-path below uses the ESP32-Classic two-group LEDC layout.
+// ESP32-S3 uses a single 8-channel group and the Arduino ledcWrite() path, so omitting the
+// unused direct register pointers on S3 shrinks GpioPwm from 32B -> 16B (saves DRAM in PinEntry).
+#if defined(ESP32) && __has_include(<soc/ledc_struct.h>) && !defined(CONFIG_IDF_TARGET_ESP32S3)
+#define GPIO_PWM_DIRECT_REG 1
+#else
+#define GPIO_PWM_DIRECT_REG 0
+#endif
+
 /**
  * @class GpioPwm
  * @brief Ultra-fast, zero-heap, inline-embeddable ESP32 LEDC PWM output driver.
  *
  * Optimization architecture:
  * - Zero dynamic allocation (embedded inline inside PinEntry)
- * - Dual Arduino-ESP32 Core v2.x & Core v3.x support with unified O(1) bitmask channel allocator
- *   (prioritizes High-Speed LEDC channels 0..7 for minimal hardware update latency)
- * - Direct LEDC hardware register fast-path (precomputed volatile uint32_t* pointers in RAM)
- *   bypassing periman/mutex/ledc_set_duty overhead (~10-18 cycles vs ~450-900 cycles)
- * - Hardware duty deduplication (2-cycle early exit when duty is unchanged)
- * - Branchless Xtensa LX6 ASM (MAX/MIN/MOVEQZ) for zero 5-stage pipeline flushes
- * - IRAM_ATTR placement on out-of-line hot paths (zero SPI Flash cache misses)
+ * - Dual Arduino-ESP32 Core v2.x & Core v3.x support with O(1) Xtensa `nsau` bitmask channel allocator
+ *   (prioritizes High-Speed LEDC channels 0..7 on ESP32 Classic)
+ * - Direct LEDC hardware register fast-path on ESP32 Classic (16B smaller layout on ESP32-S3)
+ * - Inline 3-cycle deduplication fast-exit on setValue()/setState() (zero Flash call8 when unchanged)
+ * - Branchless Xtensa LX6/LX7 ASM (MAX/MIN/MOVEQZ) for zero 5-stage pipeline flushes
+ * - IRAM_ATTR placement on out-of-line hardware update path (zero SPI Flash cache misses)
  */
 class GpioPwm {
 public:
@@ -82,11 +90,28 @@ public:
   // Drive output to 0, detach LEDC peripheral, and release channel
   void end();
 
-  // Set exact PWM duty cycle (branchless Xtensa clamp + direct register write)
-  HOT_PATH void setValue(uint16_t value);
+  // Set exact PWM duty cycle (branchless Xtensa clamp + 3-cycle inline fast-exit when unchanged)
+  HOT_PATH FORCE_INLINE void setValue(uint16_t value) {
+    const uint16_t clamped = uniuno::xtensa_asm::asm_clamp_u16(static_cast<int32_t>(value), 0, _maxDuty);
+    if (UNLIKELY(clamped == _value && _lastHwDuty != HW_DUTY_UNSET)) {
+      return;
+    }
+    _value = clamped;
+    if (LIKELY(clamped > 0)) {
+      _lastNonZeroValue = clamped;
+    }
+    updateHardware();
+  }
 
-  // Digital ON/OFF control: ON restores _lastNonZeroValue, OFF sets duty to 0 while retaining memory
-  HOT_PATH void setState(bool on);
+  // Digital ON/OFF control: ON restores _lastNonZeroValue (always in [1.._maxDuty]), OFF sets duty to 0
+  HOT_PATH FORCE_INLINE void setState(bool on) {
+    const uint16_t target = on ? _lastNonZeroValue : static_cast<uint16_t>(0U);
+    if (UNLIKELY(target == _value && _lastHwDuty != HW_DUTY_UNSET)) {
+      return;
+    }
+    _value = target;
+    updateHardware();
+  }
 
   HOT_PATH FORCE_INLINE void turnOn() { setState(true); }
   HOT_PATH FORCE_INLINE void turnOff() { setState(false); }
@@ -108,19 +133,27 @@ public:
   HOT_PATH FORCE_INLINE uint8_t getResolution() const { return _resolution; }
   HOT_PATH FORCE_INLINE uint16_t getFrequency() const { return _frequency; }
   HOT_PATH FORCE_INLINE bool isAttached() const { return _attached; }
-  HOT_PATH FORCE_INLINE bool isUsingDirectRegisters() const { return _regDuty != nullptr; }
+  HOT_PATH FORCE_INLINE bool isUsingDirectRegisters() const {
+#if GPIO_PWM_DIRECT_REG
+    return _regDuty != nullptr;
+#else
+    return false;
+#endif
+  }
 
   // Diagnostic / test helper: active LEDC channel mask
   static uint16_t getAllocatedChannelMask();
 
 private:
-  static constexpr uint16_t HW_DUTY_UNSET = 0xFFFFU;
+  enum : uint16_t { HW_DUTY_UNSET = 0xFFFFU };
 
-  // Precomputed ESP32 LEDC hardware register pointers (Space-for-Time optimization)
+#if GPIO_PWM_DIRECT_REG
+  // Precomputed ESP32-Classic LEDC hardware register pointers (Space-for-Time optimization)
   volatile uint32_t* _regDuty;
   volatile uint32_t* _regConf1;
   volatile uint32_t* _regConf0; // Non-null only for Low-Speed channels (8..15)
   uint32_t _conf0UpdateVal;
+#endif
 
   uint16_t _frequency;
   uint16_t _maxDuty;

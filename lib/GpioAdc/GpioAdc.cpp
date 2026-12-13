@@ -14,6 +14,7 @@
 #endif
 
 namespace {
+#if GPIO_ADC_DIRECT_SAR1
 // SENS.sar_meas_start1 bit layout (verified across ESP-IDF v4.4 & v5.x soc/sens_struct.h):
 //   bits  0..15: meas1_data_sar (12-bit result in bits 0..11)
 //   bit  16:     meas1_done_sar
@@ -27,26 +28,73 @@ constexpr uint32_t SAR1_START_FORCE_BIT = (1UL << 18);
 constexpr uint32_t SAR1_PAD_FORCE_BIT = (1UL << 31);
 constexpr uint32_t SAR1_DATA_MASK = 0x0FFFUL;
 constexpr uint32_t SAR1_TIMEOUT_CYCLES = uniuno::asm_opt::ms_to_cycles(2);
+#endif
+constexpr uint16_t OVERSAMPLE_ROUND_BIAS = GpioAdc::OVERSAMPLE_COUNT >> 1;
 } // namespace
 
 GpioAdc::GpioAdc()
-    : _sarStartLow(0), _sarStartHigh(0), _burstStartCycle(0), _lastSampleTime(0), _osSum(0),
-      _sampleIntervalMs(DEFAULT_SAMPLE_INTERVAL_MS), _deltaThreshold(DEFAULT_DELTA_THRESHOLD), _highThreshold(0),
-      _lowThreshold(0), _maxValue(maxValueForResolution(DEFAULT_RESOLUTION)), _filteredValue(0), _lastReportedValue(0),
-      _pin(-1), _adc1Channel(-1), _resolution(DEFAULT_RESOLUTION),
-      _resShift(static_cast<uint8_t>(MAX_RESOLUTION - DEFAULT_RESOLUTION)), _osCount(0), _thresholdState(false),
-      _initialized(false), _attached(false), _burstActive(false), _awaitingTrigger(false) {}
+    :
+#if GPIO_ADC_DIRECT_SAR1
+      _sarStartLow(0),
+      _sarStartHigh(0),
+      _burstStartCycle(0),
+#endif
+      _lastSampleTime(0),
+      _sampleIntervalMs(DEFAULT_SAMPLE_INTERVAL_MS),
+      _deltaThreshold(DEFAULT_DELTA_THRESHOLD),
+      _highThreshold(0),
+      _lowThreshold(0),
+      _maxValue(maxValueForResolution(DEFAULT_RESOLUTION)),
+      _filteredValue(0),
+      _lastReportedValue(0),
+      _osSum(0),
+      _pin(-1),
+      _adc1Channel(-1),
+      _resolution(DEFAULT_RESOLUTION),
+      _osTotalShift(static_cast<uint8_t>(2U + (MAX_RESOLUTION - DEFAULT_RESOLUTION))),
+      _osCount(0),
+      _thresholdState(false),
+      _initialized(false),
+      _attached(false),
+      _burstActive(false)
+#if GPIO_ADC_DIRECT_SAR1
+      ,
+      _awaitingTrigger(false)
+#endif
+{
+}
 
 GpioAdc::GpioAdc(int8_t pin, uint8_t resolution, uint16_t sampleIntervalMs, uint16_t deltaThreshold,
                  uint16_t highThreshold, uint16_t lowThreshold)
-    : _sarStartLow(0), _sarStartHigh(0), _burstStartCycle(0), _lastSampleTime(0), _osSum(0),
+    :
+#if GPIO_ADC_DIRECT_SAR1
+      _sarStartLow(0),
+      _sarStartHigh(0),
+      _burstStartCycle(0),
+#endif
+      _lastSampleTime(0),
       _sampleIntervalMs(normalizeSampleInterval(sampleIntervalMs)),
-      _deltaThreshold(normalizeDelta(deltaThreshold, resolution)), _highThreshold(highThreshold),
-      _lowThreshold(lowThreshold), _maxValue(maxValueForResolution(resolution)), _filteredValue(0),
-      _lastReportedValue(0), _pin(pin), _adc1Channel(pinToAdc1Channel(pin)),
+      _deltaThreshold(normalizeDelta(deltaThreshold, resolution)),
+      _highThreshold(highThreshold),
+      _lowThreshold(lowThreshold),
+      _maxValue(maxValueForResolution(resolution)),
+      _filteredValue(0),
+      _lastReportedValue(0),
+      _osSum(0),
+      _pin(pin),
+      _adc1Channel(pinToAdc1Channel(pin)),
       _resolution(normalizeResolution(resolution)),
-      _resShift(static_cast<uint8_t>(MAX_RESOLUTION - normalizeResolution(resolution))), _osCount(0),
-      _thresholdState(false), _initialized(false), _attached(false), _burstActive(false), _awaitingTrigger(false) {
+      _osTotalShift(static_cast<uint8_t>(2U + (MAX_RESOLUTION - normalizeResolution(resolution)))),
+      _osCount(0),
+      _thresholdState(false),
+      _initialized(false),
+      _attached(false),
+      _burstActive(false)
+#if GPIO_ADC_DIRECT_SAR1
+      ,
+      _awaitingTrigger(false)
+#endif
+{
   normalizeThresholds(_highThreshold, _lowThreshold, _resolution);
 }
 
@@ -58,8 +106,8 @@ void GpioAdc::configure(int8_t pin, uint8_t resolution, uint16_t sampleIntervalM
   _pin = pin;
   _adc1Channel = pinToAdc1Channel(pin);
   _resolution = normalizeResolution(resolution);
-  _maxValue = maxValueForResolution(_resolution);
-  _resShift = static_cast<uint8_t>(MAX_RESOLUTION - _resolution);
+  _maxValue = static_cast<uint16_t>((1UL << _resolution) - 1UL);
+  _osTotalShift = static_cast<uint8_t>(2U + (MAX_RESOLUTION - _resolution));
   _sampleIntervalMs = normalizeSampleInterval(sampleIntervalMs);
   _deltaThreshold = normalizeDelta(deltaThreshold, _resolution);
   _highThreshold = highThreshold;
@@ -70,12 +118,14 @@ void GpioAdc::configure(int8_t pin, uint8_t resolution, uint16_t sampleIntervalM
   _thresholdState = false;
   _initialized = false;
   _burstActive = false;
-  _awaitingTrigger = false;
   _osSum = 0;
   _osCount = 0;
   _lastSampleTime = 0;
+#if GPIO_ADC_DIRECT_SAR1
+  _awaitingTrigger = false;
   _sarStartLow = 0;
   _sarStartHigh = 0;
+#endif
 }
 
 void GpioAdc::updateParameters(uint16_t sampleIntervalMs, uint16_t deltaThreshold, uint16_t highThreshold,
@@ -92,8 +142,8 @@ void GpioAdc::updateParameters(uint16_t sampleIntervalMs, uint16_t deltaThreshol
       _lastReportedValue = static_cast<uint16_t>(_lastReportedValue >> shift);
     }
     _resolution = resolution;
-    _maxValue = maxValueForResolution(_resolution);
-    _resShift = static_cast<uint8_t>(MAX_RESOLUTION - _resolution);
+    _maxValue = static_cast<uint16_t>((1UL << _resolution) - 1UL);
+    _osTotalShift = static_cast<uint8_t>(2U + (MAX_RESOLUTION - _resolution));
   }
 
   _sampleIntervalMs = normalizeSampleInterval(sampleIntervalMs);
@@ -120,10 +170,12 @@ bool GpioAdc::begin() {
   }
 
   _adc1Channel = pinToAdc1Channel(_pin);
-  _maxValue = maxValueForResolution(_resolution);
-  _resShift = static_cast<uint8_t>(MAX_RESOLUTION - _resolution);
+  _maxValue = static_cast<uint16_t>((1UL << _resolution) - 1UL);
+  _osTotalShift = static_cast<uint8_t>(2U + (MAX_RESOLUTION - _resolution));
   _burstActive = false;
+#if GPIO_ADC_DIRECT_SAR1
   _awaitingTrigger = false;
+#endif
   _osSum = 0;
   _osCount = 0;
 
@@ -171,19 +223,21 @@ void GpioAdc::end() {
   _attached = false;
   _initialized = false;
   _burstActive = false;
-  _awaitingTrigger = false;
   _osSum = 0;
   _osCount = 0;
   _filteredValue = 0;
   _lastReportedValue = 0;
   _thresholdState = false;
   _lastSampleTime = 0;
+#if GPIO_ADC_DIRECT_SAR1
+  _awaitingTrigger = false;
   _sarStartLow = 0;
   _sarStartHigh = 0;
+#endif
 }
 
-HOT_PATH GPIO_ADC_IRAM bool GpioAdc::triggerSar1Conversion() {
 #if GPIO_ADC_DIRECT_SAR1
+HOT_PATH GPIO_ADC_IRAM bool GpioAdc::triggerSar1Conversion() {
   if (UNLIKELY(_sarStartHigh == 0UL)) {
     return false;
   }
@@ -195,10 +249,8 @@ HOT_PATH GPIO_ADC_IRAM bool GpioAdc::triggerSar1Conversion() {
   SENS.sar_meas_start1.val = _sarStartHigh;
   _burstStartCycle = uniuno::asm_opt::get_cpu_cycle_count();
   return true;
-#else
-  return true;
-#endif
 }
+#endif
 
 HOT_PATH GPIO_ADC_IRAM bool GpioAdc::startAsyncBurst() {
   if (UNLIKELY(!_attached || _pin < 0)) {
@@ -206,11 +258,13 @@ HOT_PATH GPIO_ADC_IRAM bool GpioAdc::startAsyncBurst() {
   }
   _osSum = 0;
   _osCount = 0;
+#if GPIO_ADC_DIRECT_SAR1
   _awaitingTrigger = false;
   if (!triggerSar1Conversion()) {
     _burstActive = false;
     return false;
   }
+#endif
   _burstActive = true;
   return true;
 }
@@ -252,7 +306,7 @@ HOT_PATH GPIO_ADC_IRAM bool GpioAdc::pollAsyncBurst(unsigned long nowMs, AdcSamp
     return true;
   }
 
-  _osSum += (reg & SAR1_DATA_MASK);
+  _osSum = static_cast<uint16_t>(_osSum + static_cast<uint16_t>(reg & SAR1_DATA_MASK));
   ++_osCount;
 
   if (_osCount < OVERSAMPLE_COUNT) {
@@ -265,13 +319,27 @@ HOT_PATH GPIO_ADC_IRAM bool GpioAdc::pollAsyncBurst(unsigned long nowMs, AdcSamp
   }
 
   _burstActive = false;
-  const uint16_t avg12 = uniuno::xtensa_asm::asm_clamp_u16(
-      static_cast<int32_t>((_osSum + (OVERSAMPLE_COUNT >> 1)) >> 2), 0, MAX_ADC_VALUE);
-  const uint16_t scaled = static_cast<uint16_t>(avg12 >> _resShift);
+  const uint16_t scaled = static_cast<uint16_t>((_osSum + OVERSAMPLE_ROUND_BIAS) >> _osTotalShift);
+  outResult = processReading(scaled, nowMs, false);
+  return true;
+#elif defined(ESP32)
+  // ESP32-S3 time-sliced non-blocking 4x oversampling:
+  // Takes 1 analogRead() per loop() tick (~40us instead of 4x back-to-back ~180us stall),
+  // keeping digital inputs, timers, and lighting effects responsive between oversamples.
+  const int raw = analogRead(static_cast<uint8_t>(_pin));
+  _osSum = static_cast<uint16_t>(_osSum + uniuno::xtensa_asm::asm_clamp_u16(raw, 0, MAX_ADC_VALUE));
+  ++_osCount;
+
+  if (_osCount < OVERSAMPLE_COUNT) {
+    return false;
+  }
+
+  _burstActive = false;
+  const uint16_t scaled = static_cast<uint16_t>((_osSum + OVERSAMPLE_ROUND_BIAS) >> _osTotalShift);
   outResult = processReading(scaled, nowMs, false);
   return true;
 #else
-  // Deterministic native mock path
+  // Deterministic single-step native mock path
   _burstActive = false;
   const uint16_t raw = readHardwareSample();
   outResult = processReading(raw, nowMs, false);
@@ -313,9 +381,7 @@ HOT_PATH GPIO_ADC_IRAM uint16_t GpioAdc::readHardwareSample() const {
     }
 
     if (LIKELY(hwOk)) {
-      const uint16_t avg12 = uniuno::xtensa_asm::asm_clamp_u16(
-          static_cast<int32_t>((sum + (OVERSAMPLE_COUNT >> 1)) >> 2), 0, MAX_ADC_VALUE);
-      return static_cast<uint16_t>(avg12 >> _resShift);
+      return static_cast<uint16_t>((sum + OVERSAMPLE_ROUND_BIAS) >> _osTotalShift);
     }
     sum = 0; // Fallback to Arduino HAL if direct guard ever tripped
   }
@@ -328,9 +394,7 @@ HOT_PATH GPIO_ADC_IRAM uint16_t GpioAdc::readHardwareSample() const {
     sum += uniuno::xtensa_asm::asm_clamp_u16(raw, 0, MAX_ADC_VALUE);
   }
 
-  const uint16_t avg12 =
-      uniuno::xtensa_asm::asm_clamp_u16(static_cast<int32_t>((sum + (OVERSAMPLE_COUNT >> 1)) >> 2), 0, MAX_ADC_VALUE);
-  return static_cast<uint16_t>(avg12 >> _resShift);
+  return static_cast<uint16_t>((sum + OVERSAMPLE_ROUND_BIAS) >> _osTotalShift);
 }
 
 HOT_PATH GPIO_ADC_IRAM AdcSampleResult GpioAdc::processReading(uint16_t rawSample, unsigned long nowMs,
@@ -339,17 +403,17 @@ HOT_PATH GPIO_ADC_IRAM AdcSampleResult GpioAdc::processReading(uint16_t rawSampl
   result.sampled = true;
   _lastSampleTime = nowMs;
 
-  if (UNLIKELY(!_initialized)) {
+  if (UNLIKELY(!_initialized || forceReport)) {
     _filteredValue = rawSample;
     _initialized = true;
   } else {
-    // Branchless Xtensa LX6 integer EMA (alpha = 0.5) with exact 0 / _maxValue rail snapping
+    // Branchless Xtensa LX6/LX7 integer EMA (alpha = 0.5) with exact 0 / _maxValue rail snapping
     _filteredValue = uniuno::xtensa_asm::asm_ema50_rail_snap(_filteredValue, rawSample, _maxValue);
   }
 
   result.value = _filteredValue;
 
-  // 1. Branchless Xtensa LX6 Schmitt-trigger hysteresis evaluation
+  // 1. Branchless Xtensa Schmitt-trigger hysteresis evaluation
   const bool nextThresholdState =
       uniuno::xtensa_asm::asm_schmitt_eval(_filteredValue, _highThreshold, _lowThreshold, _thresholdState);
   result.thresholdChanged = (nextThresholdState != _thresholdState);
@@ -361,7 +425,7 @@ HOT_PATH GPIO_ADC_IRAM AdcSampleResult GpioAdc::processReading(uint16_t rawSampl
   const bool railTransition = (_filteredValue == 0 && _lastReportedValue != 0) ||
                               (_filteredValue == _maxValue && _lastReportedValue != _maxValue);
 
-  if (forceReport || result.thresholdChanged || diff >= _deltaThreshold || railTransition) {
+  if (UNLIKELY(forceReport || result.thresholdChanged || diff >= _deltaThreshold || railTransition)) {
     _lastReportedValue = _filteredValue;
     result.valueChanged = true;
   }
@@ -395,8 +459,5 @@ HOT_PATH GPIO_ADC_IRAM AdcSampleResult GpioAdc::readNow(unsigned long nowMs) {
   abortAsyncBurst();
 
   // Immediate fresh reading bypasses EMA lag and deadband so on-demand queries reflect true live level
-  const uint16_t raw = readHardwareSample();
-  _filteredValue = raw;
-  _initialized = true;
-  return processReading(raw, nowMs, true);
+  return processReading(readHardwareSample(), nowMs, true);
 }

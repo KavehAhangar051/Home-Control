@@ -2,6 +2,7 @@
 #define APP_EVENTS_H
 #include <ConfigTypes.h>
 #include <ProjectConfig.h>
+#include <Optimization/CompilerTraits.h>
 #include <Optimization/ObjectPool.h>
 #include <Optimization/PsramAlloc.h>
 
@@ -34,23 +35,25 @@ struct MqttCommandEvent {
  * @brief Request to change a pin's state (from MQTT or HTTP).
  *
  * PinManager listens for this and applies the change to hardware.
+ * Packed to 12 bytes with zero padding.
  */
 enum class PinStateChangeOrigin : uint8_t { Local, DashboardCommand, Automation, PhysicalInput, Cloudflare };
 
 struct PinStateChangeRequestEvent {
   static constexpr const char* Name = "pin.change_request";
   int pin;                     /**< Physical GPIO pin number */
-  bool state;                  /**< Desired state (true=ON, false=OFF) */
   int auto_off;                /**< Time in seconds to auto-off, -1 for none */
-  PinStateChangeOrigin origin; /**< Prevent echoing Cloudflare commands back to Cloudflare */
   int16_t analogValue;         /**< -1 = boolean toggle/restore mode; 0..4095 = explicit PWM duty */
+  PinStateChangeOrigin origin; /**< Prevent echoing Cloudflare commands back to Cloudflare */
+  bool state;                  /**< Desired state (true=ON, false=OFF) */
 
-  PinStateChangeRequestEvent(int p, bool s, int a = -1, PinStateChangeOrigin source = PinStateChangeOrigin::Local,
-                             int16_t analogVal = RULE_ANALOG_VALUE_UNSET)
-      : pin(p), state(s), auto_off(a), origin(source), analogValue(analogVal) {}
+  HOT_PATH FORCE_INLINE PinStateChangeRequestEvent(int p, bool s, int a = -1,
+                                                   PinStateChangeOrigin source = PinStateChangeOrigin::Local,
+                                                   int16_t analogVal = RULE_ANALOG_VALUE_UNSET)
+      : pin(p), auto_off(a), analogValue(analogVal), origin(source), state(s) {}
 
-  static PinStateChangeRequestEvent analog(int p, uint16_t duty, int a = -1,
-                                           PinStateChangeOrigin source = PinStateChangeOrigin::Local) {
+  HOT_PATH FORCE_INLINE static PinStateChangeRequestEvent
+  analog(int p, uint16_t duty, int a = -1, PinStateChangeOrigin source = PinStateChangeOrigin::Local) {
     const uint16_t clamped = duty > MAX_ANALOG_OUTPUT_VALUE ? MAX_ANALOG_OUTPUT_VALUE : duty;
     return PinStateChangeRequestEvent(p, clamped > 0, a, source, static_cast<int16_t>(clamped));
   }
@@ -126,69 +129,79 @@ struct AnalogInputReadRequestEvent {
  */
 struct PinStateChangedEvent {
   static constexpr const char* Name = "pin.state_changed";
-  int pin;    /**< Physical GPIO pin number */
-  bool state; /**< New state (true=ON, false=OFF) */
-  bool syncCloudflare;
-  PinStateChangeOrigin origin;
+  int pin;             /**< Physical GPIO pin number */
   int16_t analogValue; /**< -1 for digital segments, 0..4095 for analog_output */
   uint8_t resolution;  /**< 0 for digital segments, 8..12 for analog_output */
+  PinStateChangeOrigin origin;
+  bool state; /**< New state (true=ON, false=OFF) */
+  bool syncCloudflare;
 
-  PinStateChangedEvent(int p, bool s, bool sync = true, PinStateChangeOrigin source = PinStateChangeOrigin::Local,
-                       int16_t analogVal = RULE_ANALOG_VALUE_UNSET, uint8_t res = 0)
-      : pin(p), state(s), syncCloudflare(sync), origin(source), analogValue(analogVal), resolution(res) {}
+  HOT_PATH FORCE_INLINE PinStateChangedEvent(int p, bool s, bool sync = true,
+                                             PinStateChangeOrigin source = PinStateChangeOrigin::Local,
+                                             int16_t analogVal = RULE_ANALOG_VALUE_UNSET, uint8_t res = 0)
+      : pin(p), analogValue(analogVal), resolution(res), origin(source), state(s), syncCloudflare(sync) {}
 };
 
 /**
  * @struct ConfigLoadedEvent
  * @brief Dispatched when initial configuration is loaded from server.
+ * Hot metadata pointers & counters live in Cache Line 0 before large mqtt/wifi payloads.
  */
 struct ConfigLoadedEvent {
   static constexpr const char* Name = "config.loaded";
-  int pinCount;              /**< Number of pins configured */
-  MqttConfig mqtt;           /**< MQTT configuration parsed from server */
-  WifiNetworkConfig wifi[5]; /**< WiFi configuration parsed from server */
-  int wifiCount;
   const ParseResult* parsed;
   const ConfigHeaderResult* header;
   const char* rawConfigPayload;
+  int pinCount; /**< Number of pins configured */
+  int wifiCount;
   bool hasParsedConfig;
+  MqttConfig mqtt;           /**< MQTT configuration parsed from server */
+  WifiNetworkConfig wifi[5]; /**< WiFi configuration parsed from server */
 
   ConfigLoadedEvent()
-      : pinCount(0), wifiCount(0), parsed(nullptr), header(nullptr), rawConfigPayload(nullptr), hasParsedConfig(false) {
+      : parsed(nullptr), header(nullptr), rawConfigPayload(nullptr), pinCount(0), wifiCount(0), hasParsedConfig(false) {
   }
 
-  bool isWifiProvided() const {
+  FORCE_INLINE bool isWifiProvided() const {
     return (header != nullptr && header->wifiProvided) || (parsed != nullptr && parsed->wifiProvided);
   }
-  bool isApProvided() const {
+  FORCE_INLINE bool isApProvided() const {
     return (header != nullptr && header->apProvided) || (parsed != nullptr && parsed->apProvided);
   }
-  bool isApValid() const { return header != nullptr ? header->apValid : (parsed != nullptr && parsed->apValid); }
-  const char* getApSsid() const { return header != nullptr ? header->apSsid : (parsed ? parsed->apSsid : ""); }
-  const char* getApPassword() const {
+  FORCE_INLINE bool isApValid() const {
+    return header != nullptr ? header->apValid : (parsed != nullptr && parsed->apValid);
+  }
+  FORCE_INLINE const char* getApSsid() const {
+    return header != nullptr ? header->apSsid : (parsed ? parsed->apSsid : "");
+  }
+  FORCE_INLINE const char* getApPassword() const {
     return header != nullptr ? header->apPassword : (parsed ? parsed->apPassword : "");
   }
-  bool isMdnsProvided() const {
+  FORCE_INLINE bool isMdnsProvided() const {
     return (header != nullptr && header->mdnsProvided) || (parsed != nullptr && parsed->mdnsProvided);
   }
-  const char* getMdnsHost() const { return header != nullptr ? header->mdnsHost : (parsed ? parsed->mdnsHost : ""); }
-  bool isAuxNodesProvided() const {
+  FORCE_INLINE const char* getMdnsHost() const {
+    return header != nullptr ? header->mdnsHost : (parsed ? parsed->mdnsHost : "");
+  }
+  FORCE_INLINE bool isAuxNodesProvided() const {
     return (header != nullptr && header->auxNodesProvided) || (parsed != nullptr && parsed->auxNodesProvided);
   }
-  int getAuxNodeCount() const { return header != nullptr ? header->auxNodeCount : (parsed ? parsed->auxNodeCount : 0); }
-  const AuxNodeConfig* getAuxNodes() const {
+  FORCE_INLINE int getAuxNodeCount() const {
+    return header != nullptr ? header->auxNodeCount : (parsed ? parsed->auxNodeCount : 0);
+  }
+  FORCE_INLINE const AuxNodeConfig* getAuxNodes() const {
     return header != nullptr ? header->auxNodes : (parsed ? parsed->auxNodes : nullptr);
   }
-  bool isHwModulesProvided() const {
+  FORCE_INLINE bool isHwModulesProvided() const {
     return (header != nullptr && header->hwModulesProvided) || (parsed != nullptr && parsed->hwModulesProvided);
   }
-  int getHwModuleCount() const {
+  FORCE_INLINE int getHwModuleCount() const {
     return header != nullptr ? header->hwModuleCount : (parsed ? parsed->hwModuleCount : 0);
   }
-  const HwModuleConfig* getHwModules() const {
+  FORCE_INLINE const HwModuleConfig* getHwModules() const {
     return header != nullptr ? header->hwModules : (parsed ? parsed->hwModules : nullptr);
   }
-  bool isSegmentsProvided() const {
+  FORCE_INLINE bool isSegmentsProvided() const {
     return (header != nullptr && header->segmentsProvided) || (parsed != nullptr && parsed->segmentsProvided);
   }
 };
@@ -221,15 +234,17 @@ struct StateSyncRequestEvent {
 /**
  * @struct CloudSyncRequestEvent
  * @brief Request to sync a pin's state directly to the Cloudflare WS Client.
+ * Packed to 8 bytes (zero padding; fits in two 32-bit Xtensa registers).
  */
 struct CloudSyncRequestEvent {
   static constexpr const char* Name = "cloud.sync_request";
   int pin;
-  bool state;
   int16_t analogValue;
   uint8_t resolution;
-  CloudSyncRequestEvent(int p, bool s, int16_t analogVal = RULE_ANALOG_VALUE_UNSET, uint8_t res = 0)
-      : pin(p), state(s), analogValue(analogVal), resolution(res) {}
+  bool state;
+  HOT_PATH FORCE_INLINE CloudSyncRequestEvent(int p, bool s, int16_t analogVal = RULE_ANALOG_VALUE_UNSET,
+                                              uint8_t res = 0)
+      : pin(p), analogValue(analogVal), resolution(res), state(s) {}
 };
 
 struct CloudRuleActionResult {
@@ -242,46 +257,36 @@ struct CloudRuleActionResult {
 struct CloudRuleEventRequestEvent {
   static constexpr const char* Name = "cloud.rule_event";
   int pin;
-  bool state;
   int16_t analogValue;
   uint8_t resolution;
-  bool isAnalogRange;
   uint8_t rangeId;
+  uint8_t workerActionCount;
+  bool state;
+  bool isAnalogRange;
   bool entering;
   bool conditionsPassed;
   bool hasLocalConditions;
-  uint8_t workerActionCount;
   CloudRuleActionResult workerActions[MAX_RULE_ACTIONS_PER_SIDE];
 
-  CloudRuleEventRequestEvent(int sourcePin, bool inputState, int16_t rawValue = RULE_ANALOG_VALUE_UNSET,
-                             uint8_t res = 0) {
-    pin = sourcePin;
-    state = inputState;
-    analogValue = rawValue;
-    resolution = res;
-    isAnalogRange = false;
-    rangeId = 0;
-    entering = false;
-    conditionsPassed = true;
-    hasLocalConditions = false;
-    workerActionCount = 0;
-    for (uint8_t i = 0; i < MAX_RULE_ACTIONS_PER_SIDE; ++i) {
-      workerActions[i] = {0, true, false};
-    }
-  }
+  // Skips zeroing unused workerActions[workerActionCount..N-1] slots (all readers bound by workerActionCount).
+  HOT_PATH FORCE_INLINE CloudRuleEventRequestEvent(int sourcePin, bool inputState,
+                                                   int16_t rawValue = RULE_ANALOG_VALUE_UNSET, uint8_t res = 0)
+      : pin(sourcePin), analogValue(rawValue), resolution(res), rangeId(0), workerActionCount(0), state(inputState),
+        isAnalogRange(false), entering(false), conditionsPassed(true), hasLocalConditions(false) {}
 };
 
 /**
  * @struct AuxNodeUpsertRequestEvent
  * @brief Request to register or update an auxiliary ESP node (MAC address, capacity, chip type, name).
+ * Places mac[6] at a 4-byte aligned offset for fast word+halfword copies.
  */
 struct AuxNodeUpsertRequestEvent {
   static constexpr const char* Name = "aux_node.upsert_request";
-  uint8_t nodeId;
+  const char* name;
   uint8_t mac[6];
+  uint8_t nodeId;
   uint8_t pinCapacity;
   AuxChipType chipType;
-  const char* name;
 };
 
 /**
@@ -321,17 +326,18 @@ struct VirtualSegmentAddRequestEvent {
  * @struct VirtualPinCommandEvent
  * @brief Dispatched when a virtual output/PWM segment changes state on the hub.
  * Phase 2 ESP-NOW / ESP-MESH transport subscribes to this event to transmit the command to mac[6].
+ * Places mac[6] at a 4-byte aligned offset for fast word+halfword copies.
  */
 struct VirtualPinCommandEvent {
   static constexpr const char* Name = "virtual_pin.command";
   int virtualPin;
-  uint8_t nodeId;
   uint8_t mac[6];
+  int16_t analogValue;
+  uint8_t nodeId;
   uint8_t remotePin;
   uint8_t segmentType; // Cast of SegmentType
-  bool state;
-  int16_t analogValue;
   uint8_t resolution;
+  bool state;
 };
 
 /**
@@ -365,7 +371,8 @@ struct LightingEffectCommandEvent {
   uint8_t pinCount = 0; // On stop: 0 means stop all active effects
   uint8_t pins[MAX_PINS] = {};
 
-  static LightingEffectCommandEvent startSingle(int pin, const RuleEffectConfig& cfg, uint16_t durSec = 0) {
+  HOT_PATH FORCE_INLINE static LightingEffectCommandEvent startSingle(int pin, const RuleEffectConfig& cfg,
+                                                                      uint16_t durSec = 0) {
     LightingEffectCommandEvent evt;
     evt.isStart = true;
     evt.applyEndBehavior = true;
@@ -376,20 +383,20 @@ struct LightingEffectCommandEvent {
     evt.repeatCount = cfg.repeatCount;
     evt.minPercent = cfg.minPercent;
     evt.maxPercent = cfg.maxPercent;
-    if (isValidManagedPin(pin)) {
+    if (LIKELY(isValidManagedPin(pin))) {
       evt.pinCount = 1;
       evt.pins[0] = static_cast<uint8_t>(pin);
     }
     return evt;
   }
 
-  static LightingEffectCommandEvent stopSingle(int pin, bool applyEnd = false,
-                                               LightingEffectEndBehavior behavior = LIGHT_EFFECT_END_RESTORE) {
+  HOT_PATH FORCE_INLINE static LightingEffectCommandEvent
+  stopSingle(int pin, bool applyEnd = false, LightingEffectEndBehavior behavior = LIGHT_EFFECT_END_RESTORE) {
     LightingEffectCommandEvent evt;
     evt.isStart = false;
     evt.applyEndBehavior = applyEnd;
     evt.endBehavior = behavior;
-    if (isValidManagedPin(pin)) {
+    if (LIKELY(isValidManagedPin(pin))) {
       evt.pinCount = 1;
       evt.pins[0] = static_cast<uint8_t>(pin);
     }
