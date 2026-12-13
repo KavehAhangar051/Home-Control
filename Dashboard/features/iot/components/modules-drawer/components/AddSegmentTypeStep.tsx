@@ -48,12 +48,12 @@ export default function AddSegmentTypeStep({
               <label
                 key={option.value}
                 className={cn(
-                  "group flex min-h-[68px] cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 focus-within:ring-offset-2 focus-within:ring-offset-ring-offset",
+                  "group flex min-h-[68px] cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-start focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring",
                   selectionTransition,
                   "motion-reduce:transition-none",
                   isSelected
-                    ? "border-accent3/55 bg-accent3/10"
-                    : "border-border-color/70 bg-bg-main hover:border-border-color hover:bg-card-hover-bg",
+                    ? "border-accent3 bg-accent3/10"
+                    : "border-input bg-bg-main hover:border-accent3 hover:bg-card-hover-bg",
                 )}
               >
                 <input
@@ -95,7 +95,7 @@ export default function AddSegmentTypeStep({
                     "motion-reduce:transition-none",
                     isSelected
                       ? "bg-accent3 text-accent3-foreground"
-                      : "border border-border-color/80 text-transparent",
+                      : "border border-input text-transparent",
                   )}
                 >
                   <Check className="size-3" strokeWidth={2.6} />
@@ -111,12 +111,12 @@ export default function AddSegmentTypeStep({
         <div className="grid grid-cols-1 gap-fluid-xs @min-[360px]:grid-cols-2">
           <label
             className={cn(
-              "flex min-h-[62px] cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 focus-within:ring-offset-2 focus-within:ring-offset-ring-offset",
+              "flex min-h-[62px] cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-start focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring",
               selectionTransition,
               "motion-reduce:transition-none",
               sourceMode === "local"
-                ? "border-accent3/45 bg-accent3/10"
-                : "border-border-color/70 bg-bg-main hover:bg-card-hover-bg",
+                ? "border-accent3 bg-accent3/10"
+                : "border-input bg-bg-main hover:bg-card-hover-bg",
             )}
           >
             <input
@@ -152,12 +152,12 @@ export default function AddSegmentTypeStep({
 
           <label
             className={cn(
-              "flex min-h-[62px] cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-start focus-within:outline-none focus-within:ring-2 focus-within:ring-accent3 focus-within:ring-offset-2 focus-within:ring-offset-ring-offset",
+              "flex min-h-[62px] cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-start focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring",
               selectionTransition,
               "motion-reduce:transition-none",
               sourceMode === "virtual"
-                ? "border-accent3/45 bg-accent3/10"
-                : "border-border-color/70 bg-bg-main hover:bg-card-hover-bg",
+                ? "border-accent3 bg-accent3/10"
+                : "border-input bg-bg-main hover:bg-card-hover-bg",
             )}
           >
             <input
@@ -201,7 +201,7 @@ export default function AddSegmentTypeStep({
               type="button"
               onClick={onOpenAuxNodeModal}
               className={cn(
-                "inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold text-accent3 hover:bg-accent3/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                "inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold text-accent3 hover:bg-accent3/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                 selectionTransition,
                 "motion-reduce:transition-none",
               )}

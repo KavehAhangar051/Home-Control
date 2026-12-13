@@ -6,12 +6,11 @@ import {
   OUTPUT_DEVICE_CATEGORY_OPTIONS,
   type OutputDeviceCategoryDraft,
 } from "@/features/iot/utils/outputDevice";
-import { cn } from "@/lib/utils";
 
 interface OutputDeviceSettingsPanelProps {
   outputCategory: OutputDeviceCategoryDraft;
   setOutputCategory: (value: OutputDeviceCategoryDraft) => void;
-  hasValidationError?: boolean;
+  error?: string;
 }
 
 /**
@@ -22,7 +21,7 @@ interface OutputDeviceSettingsPanelProps {
 export default function OutputDeviceSettingsPanel({
   outputCategory,
   setOutputCategory,
-  hasValidationError = false,
+  error,
 }: OutputDeviceSettingsPanelProps) {
   const helperText =
     outputCategory === "lighting"
@@ -40,7 +39,7 @@ export default function OutputDeviceSettingsPanel({
         id="output-device-category"
         name="output-device-category"
         aria-label="نوع دستگاه متصل به خروجی"
-        aria-invalid={hasValidationError || undefined}
+        error={error}
         value={outputCategory}
         onChange={(event) => {
           const next = event.target.value;
@@ -49,10 +48,7 @@ export default function OutputDeviceSettingsPanel({
             setOutputCategory(next);
           }
         }}
-        className={cn(
-          "h-11 rounded-xl font-sans text-base sm:text-sm",
-          hasValidationError && "border-destructive ring-1 ring-destructive/40",
-        )}
+        className="h-11 rounded-xl font-sans text-base sm:text-sm"
       >
         <option value="" className="bg-card-bg-solid text-text-muted">
           نوع دستگاه متصل را انتخاب کنید…
@@ -67,4 +63,3 @@ export default function OutputDeviceSettingsPanel({
     </section>
   );
 }
-

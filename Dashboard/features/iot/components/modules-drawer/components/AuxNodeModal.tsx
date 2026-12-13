@@ -433,11 +433,14 @@ export default function AuxNodeModal() {
                             id={nameCounterId}
                             className={`font-mono text-xs tabular-nums ${
                               nameByteLength > AUX_NODE_NAME_MAX_BYTES
-                                ? "text-warning-foreground"
+                                ? "font-bold text-destructive"
                                 : "text-text-muted"
                             }`}
                             dir="ltr"
                           >
+                            {nameByteLength > AUX_NODE_NAME_MAX_BYTES && (
+                              <span dir="rtl">بیش از حد مجاز: </span>
+                            )}
                             {nameByteLength}/{AUX_NODE_NAME_MAX_BYTES} B
                           </span>
                         </div>
