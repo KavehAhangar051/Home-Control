@@ -189,6 +189,7 @@ export async function executeCloudflareInitSync(
       const cfConfig = await deps.fetchConfig(timeoutMs);
 
       if (deps.isBypassed()) return { kind: "aborted_by_bypass" };
+
       if (deps.isCurrentRequest && !deps.isCurrentRequest()) return { kind: "superseded" };
 
       if (cfConfig && Array.isArray(cfConfig.segments) && cfConfig.layout) {
@@ -209,6 +210,7 @@ export async function executeCloudflareInitSync(
             "ConfigSync",
             "Discarded a stale remote snapshot after local config changed.",
           );
+
           return { kind: "local_changes_preserved" };
         }
 
