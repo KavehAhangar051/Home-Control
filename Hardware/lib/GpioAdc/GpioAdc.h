@@ -8,8 +8,8 @@
 
 // The direct SAR1 register access below uses the ESP32-Classic SENS peripheral layout
 // (sar_meas_start1 / sar_read_ctrl / sar_slave_addr1). ESP32-S3 reorganises these
-// registers, so we disable the direct path on S3 and fall back to the portable
-// analogRead() HAL, which is correct and well-supported on S3.
+// registers, so we disable the direct path on S3 and use time-sliced 1-sample/tick
+// async oversampling over the portable analogRead() HAL (4x lower loop() stall jitter).
 #if defined(ESP32) && __has_include(<soc/sens_struct.h>) && !defined(CONFIG_IDF_TARGET_ESP32S3)
 #include <soc/sens_struct.h>
 #define GPIO_ADC_DIRECT_SAR1 1
@@ -33,17 +33,16 @@ struct AdcSampleResult {
 
 /**
  * @class GpioAdc
- * @brief Ultra-fast, zero-heap, non-blocking ESP32 ADC1 analog input driver.
+ * @brief Ultra-fast, zero-heap, non-blocking ESP32 / ESP32-S3 ADC1 analog input driver.
  *
  * Optimization architecture:
- * - Zero dynamic allocation (embedded inline inside PinEntry)
- * - Strictly validates WiFi-safe ESP32 ADC1 pins (32, 33, 34, 35, 36, 39)
- * - Space-for-Time O(1) GPIO->ADC1 channel LUT + precomputed SENS.sar_meas_start1 masks
- * - Non-blocking asynchronous SAR1 hardware oversampling pipeline (startAsyncBurst / pollAsyncBurst):
- *   triggers SAR1 conversion in ~4 CPU cycles (16ns) and returns immediately to loop() while silicon
- *   converts in parallel -> eliminates ~200us blocking analogRead() stalls!
- * - Branchless Xtensa LX6 ASM DSP (EMA + rail snap, Schmitt-trigger hysteresis, abs-diff)
- *   keeping the 5-stage pipeline continuously full
+ * - Zero dynamic allocation (embedded inline inside PinEntry; 28B single cache line on ESP32-S3)
+ * - Strictly validates WiFi-safe ADC1 pins (ESP32-S3: GPIO 1..10; Classic: GPIO 32,33,34,35,36,39)
+ * - Non-blocking asynchronous 4x oversampling pipeline (startAsyncBurst / pollAsyncBurst):
+ *   * ESP32 Classic: direct SAR1 hardware trigger (~4 CPU cycles, zero stall)
+ *   * ESP32-S3: time-sliced 1-sample-per-tick oversampling (cuts peak loop() stall by 4x)
+ * - Combined single-shift oversample averaging + resolution scaling (`_osTotalShift`)
+ * - Branchless Xtensa LX6/LX7 ASM DSP (EMA + rail snap, Schmitt-trigger hysteresis, abs-diff)
  * - Compatible with both Arduino-ESP32 Core v2.x and Core v3.x
  */
 class GpioAdc {
@@ -83,12 +82,11 @@ public:
           uint16_t deltaThreshold = DEFAULT_DELTA_THRESHOLD, uint16_t highThreshold = 0, uint16_t lowThreshold = 0);
 
   /**
-   * @brief Branchless 1-cycle ESP32 / ESP32-S3 ADC1 pin safety check.
-   * The pin mask itself only encodes valid ADC1 GPIOs, so an out-of-range pin
-   * naturally yields 0 (invalid) on both targets.
+   * @brief Branchless 2-cycle ESP32 / ESP32-S3 ADC1 pin safety check (UB-safe for all int values).
    */
   HOT_PATH FORCE_INLINE static constexpr bool isValidAdcPin(int pin) {
-    return (((VALID_ADC1_PIN_MASK >> static_cast<uint8_t>(pin)) & 1ULL) != 0ULL);
+    return (static_cast<unsigned int>(pin) < 64U) &&
+           (((VALID_ADC1_PIN_MASK >> static_cast<unsigned int>(pin)) & 1ULL) != 0ULL);
   }
 
   /**
@@ -206,15 +204,14 @@ public:
   HOT_PATH AdcSampleResult readNow(unsigned long nowMs);
 
   /**
-   * @brief Kick off a non-blocking 4x oversampled SAR1 hardware burst (~4 CPU cycles, zero stall).
-   * @return true if burst was started in hardware, false if SAR1 is momentarily busy.
+   * @brief Kick off a non-blocking 4x oversampled hardware burst.
+   * @return true if burst was started, false if SAR1 is momentarily busy.
    */
   HOT_PATH bool startAsyncBurst();
 
   /**
-   * @brief Poll an active non-blocking SAR1 burst.
-   * Collects completed samples in ~3 cycles and auto-triggers the next oversample until 4/4 complete.
-   * @return true when all 4 oversamples finished and outResult is populated; false while still converting.
+   * @brief Poll an active non-blocking 4x oversampled burst.
+   * @return true when all 4 oversamples finished and outResult is populated; false while still sampling.
    */
   HOT_PATH bool pollAsyncBurst(unsigned long nowMs, AdcSampleResult& outResult);
 
@@ -223,7 +220,9 @@ public:
    */
   HOT_PATH FORCE_INLINE void abortAsyncBurst() {
     _burstActive = false;
+#if GPIO_ADC_DIRECT_SAR1
     _awaitingTrigger = false;
+#endif
     _osSum = 0;
     _osCount = 0;
   }
@@ -245,12 +244,13 @@ public:
   HOT_PATH FORCE_INLINE bool isAttached() const { return _attached; }
 
 private:
-  // Precomputed direct SAR1 register write words (Space-for-Time optimization)
+#if GPIO_ADC_DIRECT_SAR1
+  // Precomputed direct SAR1 register write words (ESP32 Classic only; omitted on ESP32-S3 to save 12B/PinEntry)
   uint32_t _sarStartLow;
   uint32_t _sarStartHigh;
   uint32_t _burstStartCycle;
+#endif
   unsigned long _lastSampleTime;
-  uint32_t _osSum;
 
   uint16_t _sampleIntervalMs;
   uint16_t _deltaThreshold;
@@ -259,18 +259,23 @@ private:
   uint16_t _maxValue;
   uint16_t _filteredValue;
   uint16_t _lastReportedValue;
+  uint16_t _osSum; // Max 4 * 4095 = 16,380 (fits uint16_t with zero overflow)
   int8_t _pin;
   int8_t _adc1Channel;
   uint8_t _resolution;
-  uint8_t _resShift;
+  uint8_t _osTotalShift; // Precomputed (2 + (MAX_RESOLUTION - _resolution)) for single-shift average+scale
   uint8_t _osCount;
   bool _thresholdState : 1;
   bool _initialized : 1;
   bool _attached : 1;
   bool _burstActive : 1;
+#if GPIO_ADC_DIRECT_SAR1
   bool _awaitingTrigger : 1;
+#endif
 
+#if GPIO_ADC_DIRECT_SAR1
   HOT_PATH bool triggerSar1Conversion();
+#endif
   HOT_PATH uint16_t readHardwareSample() const;
   HOT_PATH AdcSampleResult processReading(uint16_t rawSample, unsigned long nowMs, bool forceReport);
 };

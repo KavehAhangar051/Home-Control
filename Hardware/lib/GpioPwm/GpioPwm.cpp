@@ -1,18 +1,12 @@
 #include "GpioPwm.h"
+#include <Optimization/XtensaPinAsm.h>
 
 #if defined(ESP32) && __has_include(<esp_arduino_version.h>)
 #include <esp_arduino_version.h>
 #endif
 
-// The direct LEDC register fast-path below assumes the ESP32-Classic LEDC layout
-// (two channel groups, distinct High/Low-Speed conf0/conf1 registers). ESP32-S3 has a
-// SINGLE 8-channel group with a different duty-update mechanism, so we keep the safe,
-// well-tested ledcWrite() path on S3 and only use the register fast-path on Classic.
-#if defined(ESP32) && __has_include(<soc/ledc_struct.h>) && !defined(CONFIG_IDF_TARGET_ESP32S3)
+#if GPIO_PWM_DIRECT_REG
 #include <soc/ledc_struct.h>
-#define GPIO_PWM_DIRECT_REG 1
-#else
-#define GPIO_PWM_DIRECT_REG 0
 #endif
 
 #if (defined(ESP_ARDUINO_VERSION_MAJOR) && (ESP_ARDUINO_VERSION_MAJOR >= 3)) || defined(UNIUNO_TEST_ESP32_CORE_V3)
@@ -34,6 +28,7 @@
 #endif
 
 namespace {
+#if GPIO_PWM_DIRECT_REG
 // ESP32 LEDC conf1 constant for immediate non-fading duty latch:
 // duty_scale = 0 (bits 0..9), duty_cycle = 1 (bit 10), duty_num = 1 (bit 20),
 // duty_inc = 1 (bit 30), duty_start = 1 (bit 31).
@@ -41,21 +36,49 @@ constexpr uint32_t LEDC_CONF1_START_NOW = (1UL << 31) | (1UL << 30) | (1UL << 20
 constexpr uint32_t LEDC_CONF1_DUTY_START_MASK = (1UL << 31);
 constexpr uint32_t LEDC_CONF0_SIG_OUT_EN_MASK = (1UL << 2);
 constexpr uint32_t LEDC_CONF0_LS_UPDATE_MASK = (1UL << 4);
+#endif
 } // namespace
 
 uint16_t GpioPwm::_channelMask = 0;
 
 GpioPwm::GpioPwm()
-    : _regDuty(nullptr), _regConf1(nullptr), _regConf0(nullptr), _conf0UpdateVal(0), _frequency(DEFAULT_FREQUENCY),
-      _maxDuty(static_cast<uint16_t>((1UL << DEFAULT_RESOLUTION) - 1UL)), _value(0),
-      _lastNonZeroValue(static_cast<uint16_t>((1UL << DEFAULT_RESOLUTION) - 1UL)), _lastHwDuty(HW_DUTY_UNSET), _pin(-1),
-      _channel(-1), _resolution(DEFAULT_RESOLUTION), _activeHigh(true), _attached(false) {}
+    :
+#if GPIO_PWM_DIRECT_REG
+      _regDuty(nullptr),
+      _regConf1(nullptr),
+      _regConf0(nullptr),
+      _conf0UpdateVal(0),
+#endif
+      _frequency(DEFAULT_FREQUENCY),
+      _maxDuty(static_cast<uint16_t>((1UL << DEFAULT_RESOLUTION) - 1UL)),
+      _value(0),
+      _lastNonZeroValue(static_cast<uint16_t>((1UL << DEFAULT_RESOLUTION) - 1UL)),
+      _lastHwDuty(HW_DUTY_UNSET),
+      _pin(-1),
+      _channel(-1),
+      _resolution(DEFAULT_RESOLUTION),
+      _activeHigh(true),
+      _attached(false) {
+}
 
 GpioPwm::GpioPwm(int8_t pin, uint8_t resolution, uint16_t frequency, bool activeHigh)
-    : _regDuty(nullptr), _regConf1(nullptr), _regConf0(nullptr), _conf0UpdateVal(0),
-      _frequency(normalizeFrequency(frequency)), _maxDuty(0), _value(0), _lastNonZeroValue(0),
-      _lastHwDuty(HW_DUTY_UNSET), _pin(pin), _channel(-1), _resolution(normalizeResolution(resolution)),
-      _activeHigh(activeHigh), _attached(false) {
+    :
+#if GPIO_PWM_DIRECT_REG
+      _regDuty(nullptr),
+      _regConf1(nullptr),
+      _regConf0(nullptr),
+      _conf0UpdateVal(0),
+#endif
+      _frequency(normalizeFrequency(frequency)),
+      _maxDuty(0),
+      _value(0),
+      _lastNonZeroValue(0),
+      _lastHwDuty(HW_DUTY_UNSET),
+      _pin(pin),
+      _channel(-1),
+      _resolution(normalizeResolution(resolution)),
+      _activeHigh(activeHigh),
+      _attached(false) {
   _maxDuty = static_cast<uint16_t>((1UL << _resolution) - 1UL);
   _lastNonZeroValue = _maxDuty;
 }
@@ -79,17 +102,15 @@ uint16_t GpioPwm::getAllocatedChannelMask() {
 }
 
 int8_t GpioPwm::allocateChannel() {
-  const uint16_t freeMask = static_cast<uint16_t>(~_channelMask);
-  if (UNLIKELY(freeMask == 0)) {
+  const uint32_t validMask = (1UL << MAX_LEDC_CHANNELS) - 1UL;
+  const uint32_t freeMask = static_cast<uint32_t>(~_channelMask) & validMask;
+  if (UNLIKELY(freeMask == 0U)) {
     return -1;
   }
-  // __builtin_ctz always selects lowest free bit first -> High-Speed channels 0..7 prioritized!
-  const int8_t ch = static_cast<int8_t>(__builtin_ctz(static_cast<unsigned int>(freeMask)));
-  if (UNLIKELY(ch >= MAX_LEDC_CHANNELS)) {
-    return -1;
-  }
+  // Hardware Xtensa `nsau` always selects lowest free bit first -> High-Speed channels 0..7 prioritized!
+  const uint8_t ch = uniuno::xtensa_asm::asm_ctz32(freeMask);
   _channelMask |= static_cast<uint16_t>(1U << ch);
-  return ch;
+  return static_cast<int8_t>(ch);
 }
 
 void GpioPwm::releaseChannel(int8_t channel) {
@@ -114,10 +135,12 @@ bool GpioPwm::begin() {
     _lastNonZeroValue = _maxDuty;
   }
 
+#if GPIO_PWM_DIRECT_REG
   _regDuty = nullptr;
   _regConf1 = nullptr;
   _regConf0 = nullptr;
   _conf0UpdateVal = 0;
+#endif
 
 #if GPIO_PWM_HAS_ESP32_LEDC
   const int8_t ch = allocateChannel();
@@ -202,32 +225,14 @@ void GpioPwm::end() {
   }
 #endif
 
+#if GPIO_PWM_DIRECT_REG
   _regDuty = nullptr;
   _regConf1 = nullptr;
   _regConf0 = nullptr;
   _conf0UpdateVal = 0;
+#endif
   _lastHwDuty = HW_DUTY_UNSET;
   _attached = false;
-}
-
-HOT_PATH GPIO_PWM_IRAM void GpioPwm::setValue(uint16_t value) {
-  // 2-cycle branchless Xtensa MAX/MIN clamp
-  const uint16_t clamped = uniuno::xtensa_asm::asm_clamp_u16(static_cast<int32_t>(value), 0, _maxDuty);
-  _value = clamped;
-  if (LIKELY(clamped > 0)) {
-    _lastNonZeroValue = clamped;
-  }
-  updateHardware();
-}
-
-HOT_PATH GPIO_PWM_IRAM void GpioPwm::setState(bool on) {
-  if (on) {
-    const uint16_t restored = (_lastNonZeroValue > 0 && _lastNonZeroValue <= _maxDuty) ? _lastNonZeroValue : _maxDuty;
-    _value = restored;
-  } else {
-    _value = 0;
-  }
-  updateHardware();
 }
 
 HOT_PATH GPIO_PWM_IRAM void GpioPwm::updateHardware() {

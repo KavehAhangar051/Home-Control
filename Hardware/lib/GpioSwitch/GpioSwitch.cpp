@@ -1,54 +1,41 @@
 #include "GpioSwitch.h"
 
-GpioSwitch::GpioSwitch() : _pin(-1), _state(false), _activeHigh(true) {}
-
-GpioSwitch::GpioSwitch(int8_t pin, bool activeHigh) : _pin(pin), _state(false), _activeHigh(activeHigh) {}
-
-void GpioSwitch::setPin(int8_t pin, bool activeHigh) {
-  _pin = pin;
-  _activeHigh = activeHigh;
-}
-
 void GpioSwitch::begin() {
-  pinMode(_pin, OUTPUT);
-  updateHardware();
-}
-
-void GpioSwitch::turnOn() {
-  _state = true;
-  updateHardware();
-}
-
-void GpioSwitch::turnOff() {
-  _state = false;
-  updateHardware();
-}
-
-void GpioSwitch::toggle() {
-  _state = !_state;
-  updateHardware();
-}
-
-void GpioSwitch::setState(bool state) {
-  _state = state;
-  updateHardware();
-}
-
-bool GpioSwitch::getState() const {
-  return _state;
-}
-
-int8_t GpioSwitch::getPin() const {
-  return _pin;
-}
-
-void GpioSwitch::updateHardware() const {
-  // اگر activeHigh باشد، روشن بودن یعنی HIGH و خاموش بودن یعنی LOW
-  // اگر activeLow باشد (مانند برخی رله‌ها)، روشن بودن یعنی LOW و خاموش
-  // بودن یعنی HIGH
-  if (_activeHigh) {
-    digitalWrite(_pin, _state ? HIGH : LOW);
-  } else {
-    digitalWrite(_pin, _state ? LOW : HIGH);
+  if (UNLIKELY(_pin < 0)) {
+    return;
   }
+
+  pinMode(static_cast<uint8_t>(_pin), OUTPUT);
+
+#if GPIO_SWITCH_DIRECT_REG
+  volatile uint32_t* regHigh = nullptr;
+  volatile uint32_t* regLow = nullptr;
+  uint32_t bitMask = 0U;
+
+  if (_pin < 32) {
+#if defined(GPIO_OUT_W1TS_REG) && defined(GPIO_OUT_W1TC_REG)
+    regHigh = reinterpret_cast<volatile uint32_t*>(GPIO_OUT_W1TS_REG);
+    regLow = reinterpret_cast<volatile uint32_t*>(GPIO_OUT_W1TC_REG);
+    bitMask = 1UL << static_cast<uint8_t>(_pin);
+#endif
+  } else if (_pin < 64) {
+#if defined(GPIO_OUT1_W1TS_REG) && defined(GPIO_OUT1_W1TC_REG)
+    regHigh = reinterpret_cast<volatile uint32_t*>(GPIO_OUT1_W1TS_REG);
+    regLow = reinterpret_cast<volatile uint32_t*>(GPIO_OUT1_W1TC_REG);
+    bitMask = 1UL << static_cast<uint8_t>(_pin - 32);
+#endif
+  }
+
+  // Pre-swap set/clear pointers once here so runtime setState/turnOn/turnOff are polarity-branch-free
+  if (_activeHigh) {
+    _regOn = regHigh;
+    _regOff = regLow;
+  } else {
+    _regOn = regLow;
+    _regOff = regHigh;
+  }
+  _bitMask = bitMask;
+#endif
+
+  writeHardwareState(_state);
 }
