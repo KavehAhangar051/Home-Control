@@ -10,7 +10,7 @@ const brotliAsync = promisify(brotliCompress);
 const TEXT_EXTENSIONS = new Set([
   ".html", ".css", ".js", ".mjs", ".json", ".webmanifest", ".svg", ".txt", ".xml",
 ]);
-const MAX_DELTA_ASSETS = 900;
+const MAX_DELTA_ASSETS = 80;
 
 function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
@@ -91,7 +91,7 @@ export async function createOtaDeltaPackage({
 
   if (files.length > MAX_DELTA_ASSETS) {
     console.warn(
-      "[ota-delta] " + files.length + " files exceed the GitHub Release asset safety limit; full ZIP fallback will be used.",
+      "[ota-delta] " + files.length + " files exceed the serial delta upload budget of " + MAX_DELTA_ASSETS + "; full ZIP fallback will be used.",
     );
     return { enabled: false, fileCount: files.length, assetCount: 0, originalBytes: 0, downloadBytes: 0 };
   }
