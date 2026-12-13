@@ -463,6 +463,39 @@ object VoiceAudioDsp {
         return encodeGrammar(variants)
     }
 
+    /** Manual capture keeps its leading audio and waits for sustained voice before auto-stop. */
+    class ManualPcm {
+        val samples = ShortArray(12 * 16000)
+        var length = 0
+            private set
+        private val metrics = DoubleArray(3)
+        private val dc = FloatArray(2)
+        private var gain = 1.0
+        private var floor = 3600.0
+        private var voiced = 0
+        private var lastVoice = 0
+
+        fun append(frame: ShortArray, count: Int): Boolean {
+            val n = min(count, samples.size - length)
+            if (n <= 0) return true
+            applyDcBlockInPlace(frame, 0, n, dc)
+            analyzePcmFrame(frame, 0, n, metrics)
+            val band = metrics[1] in 0.012..0.48 && metrics[2] in 0.025..1.55
+            val power = metrics[0]
+            gain = preGain(frame, 0, n, power, floor, band, gain)
+            frame.copyInto(samples, length, 0, n)
+            length += n
+            if (band && power >= floor * 2.56 && power >= 1600.0) {
+                voiced += n
+                lastVoice = length
+            } else {
+                floor = (0.96 * floor + 0.04 * power).coerceIn(625.0, 1440000.0)
+                if (voiced < 1024) voiced = 0
+            }
+            return length == samples.size || (voiced >= 1024 && length - lastVoice >= 12800)
+        }
+    }
+
     /** Worker-owned PCM: overwrite the oldest samples and drain in chronological order. */
     class PcmRingBuffer(capacity: Int) {
         private val pcm = ShortArray(capacity)
