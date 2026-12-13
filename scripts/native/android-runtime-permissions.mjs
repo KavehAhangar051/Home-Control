@@ -184,7 +184,8 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             if (voskModel == null && isDeviceUnderMemoryPressure()) {
                 return;
             }
-            String desired = useGrammarBias && nextGrammarJson != null ? nextGrammarJson : "";
+            String desired = !useGrammarBias ? "" : nextGrammarJson == null || nextGrammarJson.isEmpty()
+                ? VoiceAudioDsp.FALLBACK_GRAMMAR : nextGrammarJson;
             String desiredKey = VoiceAudioDsp.computeGrammarSignature(useGrammarBias && !desired.isEmpty(), desired);
             if (voskRecognizer != null && desiredKey.equals(loadedVoskGrammarKey)) {
                 return;
@@ -269,6 +270,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                 if (error != null && !error.isEmpty()) {
                     event.put("error", error);
                 }
+                event.put("userStopped", speechModelPreferences().getBoolean(AlwaysOnVoiceService.PREF_USER_STOP, false));
                 notifyListeners("alwaysOnVoiceStateChanged", event);
             }
         };
@@ -1728,7 +1730,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             return "";
         }
         String stored = prefs.getString(AlwaysOnVoiceService.PREF_GRAMMAR_JSON, "");
-        return stored == null ? "" : stored;
+        return stored == null || stored.isEmpty() || "[]".equals(stored) ? VoiceAudioDsp.FALLBACK_GRAMMAR : stored;
     }
     private String cleanVoskText(String raw) {
         return VoiceAudioDsp.cleanVoskText(raw);
@@ -1775,17 +1777,8 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         return VoiceAudioDsp.buildGrammarJson(phrases);
     }
     private Recognizer createConfiguredVoskRecognizer(Model model, String grammarJson) throws IOException {
-        Recognizer recognizer = null;
-        if (grammarJson != null && !grammarJson.isEmpty()) {
-            try {
-                recognizer = new Recognizer(model, 16000.0f, grammarJson);
-            } catch (RuntimeException ignored) {
-                recognizer = null;
-            }
-        }
-        if (recognizer == null) {
-            recognizer = new Recognizer(model, 16000.0f);
-        }
+        Recognizer recognizer = grammarJson != null && !grammarJson.isEmpty()
+            ? new Recognizer(model, 16000.0f, grammarJson) : new Recognizer(model, 16000.0f);
         recognizer.setWords(false);
         recognizer.setPartialWords(false);
         recognizer.setMaxAlternatives(3);
@@ -1859,7 +1852,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     private void startVoskSpeechRecognition(PluginCall call, int clientSessionId, int sessionId, File modelDirectory) {
         mainHandler.removeCallbacks(backgroundReleaseRunnable);
         mainHandler.removeCallbacks(delayedWarmupRunnable);
-        boolean useGrammarBias = Boolean.TRUE.equals(call.getBoolean("useGrammarBias", false));
+        boolean useGrammarBias = Boolean.TRUE.equals(call.getBoolean("useGrammarBias", true));
         String grammarJson = useGrammarBias ? buildVoskGrammarJson(call.getArray("grammarPhrases")) : "";
         submitVoskTask(() -> {
             SpeechService service = null;
@@ -2170,9 +2163,14 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         if (call.hasOption("grammarBiasEnabled")) {
             editor.putBoolean(AlwaysOnVoiceService.PREF_GRAMMAR_ENABLED, Boolean.TRUE.equals(call.getBoolean("grammarBiasEnabled", true)));
         }
+        if (call.hasOption("continueWhenAppClosed")) {
+            boolean enabled = Boolean.TRUE.equals(call.getBoolean("continueWhenAppClosed", false));
+            editor.putBoolean(AlwaysOnVoiceService.PREF_CONTINUE, enabled);
+            ClosedVoiceDispatch.configure(getContext(), enabled ? call.getObject("nativePlan") : null);
+        }
         if (call.hasOption("sensitivity")) {
-            String sensitivity = call.getString("sensitivity", "balanced");
-            editor.putString(AlwaysOnVoiceService.PREF_SENSITIVITY, sensitivity == null ? "balanced" : sensitivity);
+            String sensitivity = call.getString("sensitivity", "quiet");
+            editor.putString(AlwaysOnVoiceService.PREF_SENSITIVITY, sensitivity == null ? "quiet" : sensitivity);
         }
         if (call.hasOption("wakeWordLabel")) {
             String wakeWordLabel = call.getString("wakeWordLabel", "");
@@ -2209,6 +2207,8 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     @PluginMethod
     public void getAlwaysOnVoiceState(PluginCall call) {
         JSObject result = new JSObject();
+        result.put("supportsClosedCommands", true);
+        result.put("userStopped", speechModelPreferences().getBoolean(AlwaysOnVoiceService.PREF_USER_STOP, false));
         result.put("running", AlwaysOnVoiceService.isRunning());
         result.put("status", AlwaysOnVoiceService.getStatus());
         result.put("hasActiveModel", getActiveSpeechModelDirectory() != null);
@@ -2223,6 +2223,12 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         runOnMainThread(call, () -> {
             if (getActiveSpeechModelDirectory() == null) {
                 call.reject("برای فعال‌سازی گوش دادن همیشگی، ابتدا یک مدل محلی Vosk نصب و فعال کنید.");
+                return;
+            }
+            boolean automatic = Boolean.TRUE.equals(call.getBoolean("automatic", false));
+            if (automatic && (speechModelPreferences().getBoolean(AlwaysOnVoiceService.PREF_USER_STOP,false)
+                    || getPermissionState("microphone") != PermissionState.GRANTED)) {
+                call.reject("برای شروع، دسترسی میکروفون و فعال‌سازی دستی لازم است.");
                 return;
             }
             persistAlwaysOnConfig(call);
@@ -2253,6 +2259,12 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             return;
         }
         try {
+            if (getActivity() == null || getActivity().isFinishing() || getActivity().isDestroyed()
+                    || !getActivity().getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                call.reject("برای شروع، برنامه را باز کنید.");
+                return;
+            }
+            speechModelPreferences().edit().putBoolean(AlwaysOnVoiceService.PREF_USER_STOP,false).apply();
             Intent serviceIntent = new Intent(context, AlwaysOnVoiceService.class);
             serviceIntent.setAction(AlwaysOnVoiceService.ACTION_START);
             serviceIntent.putExtra(AlwaysOnVoiceService.EXTRA_MODEL_PATH, modelDir.getCanonicalPath());
