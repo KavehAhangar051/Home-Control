@@ -293,6 +293,11 @@ public:
     return entry ? entry->rule : nullptr;
   }
 
+  HOT_PATH FORCE_INLINE uint16_t getRuleVersionByPin(int pin) const {
+    const PinEntry* entry = _registry.getEntryByPinConst(pin);
+    return entry ? entry->ruleVersion : 0U;
+  }
+
   HOT_PATH FORCE_INLINE bool getIsHandledByPin(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
     return entry ? entry->isHandled : false;

@@ -238,10 +238,105 @@ FORCE_INLINE bool asm_range_eval(uint16_t val, uint16_t minVal, uint16_t maxVal,
  * @brief Fast exact integer division by 1000 (ms -> seconds) using reciprocal multiply.
  * Avoids Xtensa's slow ~40-cycle software division (__udivsi3).
  * Exact for the entire uint32_t domain [0 .. 4,294,967,295].
- * Speed: ~4 CPU cycles on Xtensa LX6 (muluh + srli).
+ * Speed: ~4 CPU cycles on Xtensa LX6/LX7 (muluh + srli).
  */
 FORCE_INLINE uint32_t asm_div1000_u32(uint32_t ms) {
   return static_cast<uint32_t>((static_cast<uint64_t>(ms) * 0x10624DD3ULL) >> 38);
+}
+
+/**
+ * @brief Branchless signed 32-bit clamp using Xtensa single-cycle MAX/MIN instructions.
+ * Zero conditional branches -> zero 5-stage pipeline flushes.
+ * Speed: 2 CPU cycles (~8.3ns @ 240MHz).
+ */
+FORCE_INLINE int32_t asm_clamp_i32(int32_t val, int32_t lo, int32_t hi) {
+#if defined(__XTENSA__) || defined(ESP32)
+  int32_t res;
+  asm volatile("max    %[r], %[v], %[lo] \n"
+               "min    %[r], %[r], %[hi] \n"
+               : [r] "=&r"(res)
+               : [v] "r"(val), [lo] "r"(lo), [hi] "r"(hi));
+  return res;
+#else
+  if (val <= lo) return lo;
+  if (val >= hi) return hi;
+  return val;
+#endif
+}
+
+/**
+ * @brief Fast exact integer division by 100 using reciprocal multiply.
+ * Exact for the entire uint32_t domain [0 .. 4,294,967,295].
+ * Speed: ~4 CPU cycles on Xtensa LX6/LX7 (muluh + srli), zero hardware/software div.
+ */
+FORCE_INLINE uint32_t asm_div100_u32(uint32_t x) {
+  return static_cast<uint32_t>((static_cast<uint64_t>(x) * 0x51EB851FULL) >> 37);
+}
+
+/**
+ * @brief Division-free exact integer division by (2^bits - 1) (e.g. PWM maxDuty 255..4095).
+ * Mathematically exact for all num < (2^bits) * (2^bits - 1) (e.g. num < 65,280 for 8-bit,
+ * num < 16,773,120 for 12-bit).
+ * Speed: ~4 CPU cycles, zero memory lookup, zero multiplier, zero divider.
+ */
+FORCE_INLINE uint32_t asm_div_pow2m1_u32(uint32_t num, uint8_t bits) {
+  const uint32_t t = num + 1U;
+  return (t + (t >> bits)) >> bits;
+}
+
+/**
+ * @brief Precomputed Granlund-Montgomery reciprocal divisor for fast exact division by any
+ *        16-bit denominator d in [1 .. 65535] over numerators num < 2^31.
+ */
+struct FastDivU32 {
+  uint32_t mult;
+  uint8_t postShift;
+};
+
+/**
+ * @brief Precompute FastDivU32 constants once (cold path / rule compile time).
+ */
+FORCE_INLINE FastDivU32 make_fast_div_u32(uint16_t d) {
+  FastDivU32 fd{0U, 0U};
+  if (d <= 1U) {
+    return fd;
+  }
+#if defined(__GNUC__) || defined(__clang__)
+  const uint8_t k = static_cast<uint8_t>(32 - __builtin_clz(static_cast<uint32_t>(d) - 1U));
+#else
+  uint8_t k = 0;
+  uint32_t v = static_cast<uint32_t>(d) - 1U;
+  while (v > 0U) {
+    v >>= 1;
+    ++k;
+  }
+#endif
+  const uint8_t shift = static_cast<uint8_t>(31U + k);
+  fd.mult = static_cast<uint32_t>(((1ULL << shift) + static_cast<uint64_t>(d) - 1ULL) / static_cast<uint64_t>(d));
+  fd.postShift = static_cast<uint8_t>(k - 1U);
+  return fd;
+}
+
+/**
+ * @brief Branchless exact division (num / d) using precomputed FastDivU32.
+ * Pipeline-scheduled for Xtensa LX7: `ssr` precedes `muluh` to hide SAR latency.
+ * Speed: ~5 CPU cycles vs ~16-40 (32-bit div) or ~160 cycles (64-bit __divdi3).
+ */
+FORCE_INLINE uint32_t asm_fast_div_u32(uint32_t num, const FastDivU32& fd) {
+#if defined(__XTENSA__) || defined(ESP32)
+  uint32_t q;
+  const uint32_t sh = static_cast<uint32_t>(fd.postShift);
+  asm volatile("ssr    %[sh]            \n"
+               "muluh  %[q], %[n], %[m] \n"
+               "srl    %[q], %[q]       \n"
+               "moveqz %[q], %[n], %[m] \n"
+               : [q] "=&r"(q)
+               : [n] "r"(num), [m] "r"(fd.mult), [sh] "r"(sh));
+  return q;
+#else
+  if (fd.mult == 0U) return num;
+  return static_cast<uint32_t>(((static_cast<uint64_t>(num) * fd.mult) >> 32) >> fd.postShift);
+#endif
 }
 
 } // namespace xtensa_asm

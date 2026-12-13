@@ -179,6 +179,8 @@ public:
 
   HOT_PATH FORCE_INLINE const RuleConfig* getRuleByPinPtr(int pin) const { return _stateManager.getRuleByPinPtr(pin); }
 
+  HOT_PATH FORCE_INLINE uint16_t getRuleVersionByPin(int pin) const { return _stateManager.getRuleVersionByPin(pin); }
+
   HOT_PATH FORCE_INLINE bool getIsHandledByPin(int pin) const { return _stateManager.getIsHandledByPin(pin); }
 
   HOT_PATH FORCE_INLINE void setIsHandledByPin(int pin, bool handled) { _stateManager.setIsHandledByPin(pin, handled); }
