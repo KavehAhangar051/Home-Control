@@ -493,14 +493,6 @@ public class AlwaysOnVoiceService extends Service {
         return VoiceAudioDsp.shouldDropInNativeGuard(rawTranscript, strictConversationGuard);
     }
 
-    /**
-     * Native wake-word match result:
-     * 0 = no match, 1 = wake word only (arm 5s command window), 2 = wake word + command remainder.
-     */
-    private static int evaluateWakeWordMatch(String transcript, String wakeLabel) {
-        return VoiceAudioDsp.evaluateWakeWordMatch(transcript, wakeLabel);
-    }
-
     private static boolean doesPartialLookLikeCompleteCommand(String cleanPartial, String wakeLabel) {
         return VoiceAudioDsp.doesPartialLookLikeCompleteCommand(cleanPartial, wakeLabel);
     }
@@ -573,36 +565,28 @@ public class AlwaysOnVoiceService extends Service {
             return;
         }
 
-        if (nowMs < wakeArmedUntilMs) {
-            wakeArmedUntilMs = 0L;
-            // Preserve the synthetic prefix for the WebView only. Native receives the original second breath.
-            List<String> armed = new ArrayList<>(nonHuman.size());
-            List<String> nativeCandidates = new ArrayList<>(nonHuman.size());
-            for (String cand : nonHuman) {
-                int match = evaluateWakeWordMatch(cand, wakeLabel);
-                if (match == 1) continue;
-                armed.add(match == 2 ? cand : wakeLabel + " " + cand);
-                nativeCandidates.add(cand);
-            }
-            dispatchCandidates(armed, wakeLabel, true, nativeCandidates);
-            return;
-        }
-
-        List<String> wakeWithCommand = new ArrayList<>(nonHuman.size());
+        boolean armed = nowMs < wakeArmedUntilMs;
+        wakeArmedUntilMs = 0L;
         boolean wakeOnlyDetected = false;
+        List<String> webCandidates = new ArrayList<>(nonHuman.size());
+        List<String> nativeCandidates = new ArrayList<>(nonHuman.size());
         for (String cand : nonHuman) {
-            int match = evaluateWakeWordMatch(cand, wakeLabel);
-            if (match == 2) {
-                wakeWithCommand.add(cand);
-            } else if (match == 1) {
+            // Extract once: classification and the exact native command must use the same boundary.
+            String remainder = VoiceAudioDsp.extractAfterWakeWord(cand, wakeLabel);
+            if (remainder == null) {
+                if (!armed) continue;
+                webCandidates.add(wakeLabel + " " + cand);
+                nativeCandidates.add(cand);
+            } else if (remainder.isEmpty()) {
                 wakeOnlyDetected = true;
+            } else if (!shouldDropInNativeGuard(remainder, strictConversationGuard)) {
+                webCandidates.add(cand);
+                nativeCandidates.add(remainder);
             }
         }
-
-        if (!wakeWithCommand.isEmpty()) {
-            wakeArmedUntilMs = 0L;
-            dispatchCandidates(wakeWithCommand, wakeLabel, false, wakeWithCommand);
-        } else if (wakeOnlyDetected) {
+        if (!nativeCandidates.isEmpty()) {
+            dispatchCandidates(webCandidates, wakeLabel, true, nativeCandidates);
+        } else if (!armed && wakeOnlyDetected) {
             wakeArmedUntilMs = nowMs + WAKE_ARMED_WINDOW_MS;
         }
     }

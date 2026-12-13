@@ -99,17 +99,12 @@ final class ClosedVoiceDispatch {
             feedback(context, "نشست یا اتصال محلی در دسترس نیست");
             return;
         }
-        String wake = VoiceAudioDsp.normalizePersianFast(wakeLabel);
         String selected = null;
         for (String text : candidates) {
-            String phrase = VoiceAudioDsp.normalizePersianFast(text);
-            if (!wake.isEmpty()) {
-                if (phrase.startsWith(wake + " ")) {
-                    phrase = phrase.substring(wake.length() + 1);
-                } else if (!wakeAlreadyVerified) {
-                    continue;
-                }
-            }
+            // Verified candidates already contain the remainder. Do not strip a device name twice.
+            String command = wakeAlreadyVerified ? text : VoiceAudioDsp.extractAfterWakeWord(text, wakeLabel);
+            if (command == null || command.isEmpty()) continue;
+            String phrase = VoiceAudioDsp.normalizePersianFast(command);
             String payload = plan.commands.get(phrase);
             if (payload == null) continue;
             if (payload.isEmpty() || (selected != null && !selected.equals(payload))) return;

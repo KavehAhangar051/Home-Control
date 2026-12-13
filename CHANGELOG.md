@@ -1,3 +1,8 @@
+## Dashboard 1.48.3 / Native 1.11.2 (79244) — Continuous voice commands
+
+- Recognize joined default and custom wake prefixes and optional Persian connectors. Reuse the verified command for closed-task dispatch instead of checking the wake word twice.
+- Add wake-to-device, group and custom command phrases within the existing Vosk grammar budget.
+
 ## Dashboard 1.48.2 — WebView voice persistence
 
 - Save preferences synchronously before a WebView can be dismissed. Ignore older database snapshots on rehydration.

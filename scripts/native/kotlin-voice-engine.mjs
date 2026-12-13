@@ -353,21 +353,36 @@ object VoiceAudioDsp {
         return (maxLen - row[lenA]).toDouble() / maxLen.toDouble()
     }
 
-    /**
-     * Native wake-word match result:
-     * 0 = no match, 1 = wake word only (arm command window), 2 = wake word + command remainder.
-     */
+    private fun stripWakeConnector(text: String): String =
+        if (text.startsWith("ی ") || text.startsWith("و ")) text.substring(2) else text
+
+    // Only split a glued prefix at a known boundary, never by approximate edit distance.
+    private fun gluedWakeEnd(clean: String, wake: String, phonetic: String): Int {
+        val compact = wake.replace(" ", "")
+        if (compact.length < 3) return -1
+        var end = 0
+        var letters = 0
+        while (end < clean.length && letters < compact.length) {
+            if (clean[end++] != ' ') letters++
+        }
+        if (end >= clean.length || clean[end] == ' ') return -1
+        val prefix = clean.substring(0, end).replace(" ", "")
+        if (prefix != compact && foldPersianPhonetics(foldColloquialWord(prefix)) != phonetic) return -1
+        return end
+    }
+
+    /** null = no wake, empty = wake only, otherwise the actual command. */
     @JvmStatic
-    fun evaluateWakeWordMatch(transcript: String?, wakeLabel: String?): Int {
+    fun extractAfterWakeWord(transcript: String?, wakeLabel: String?): String? {
         val cleanWake = normalizePersianFast(wakeLabel)
-        if (cleanWake.isEmpty()) return 2
         val cleanTranscript = normalizePersianFast(transcript)
-        if (cleanTranscript.isEmpty()) return 0
-
-        val wakeRaw = cleanWake.split(' ').filter { it.isNotEmpty() }
-        val transRaw = cleanTranscript.split(' ').filter { it.isNotEmpty() }
-        if (wakeRaw.isEmpty() || transRaw.size < wakeRaw.size) return 0
-
+        if (cleanWake.isEmpty()) return cleanTranscript
+        if (cleanTranscript.isEmpty()) return null
+        if (cleanTranscript == cleanWake) return ""
+        if (cleanTranscript.startsWith(cleanWake + " ")) {
+            return stripWakeConnector(cleanTranscript.substring(cleanWake.length + 1))
+        }
+        val wakeRaw = cleanWake.split(' ')
         val wakeSb = StringBuilder(cleanWake.length)
         for (i in wakeRaw.indices) {
             if (i > 0) wakeSb.append(' ')
@@ -375,6 +390,15 @@ object VoiceAudioDsp {
         }
         val wakePhonetic = foldPersianPhonetics(wakeSb.toString())
         val wakeCompact = wakePhonetic.replace(" ", "")
+        val boundary = gluedWakeEnd(cleanTranscript, cleanWake, wakeCompact)
+        if (boundary >= 0) {
+            val tail = cleanTranscript.substring(boundary)
+            val remainder = stripWakeConnector(tail)
+            if (tail == remainder && (tail.length < 2 || tail[1] == ' ')) return null
+            val original = transcript.orEmpty().trim().takeLast(remainder.length)
+            return if (original.replace('آ', 'ا') == remainder) original else remainder
+        }
+        val transRaw = cleanTranscript.split(' ')
         val threshold = if (wakePhonetic.length <= 5) 0.78 else 0.80
 
         val minWindow = maxOf(1, wakeRaw.size - 1)
@@ -395,11 +419,18 @@ object VoiceAudioDsp {
                     score = boundedSimilarity(wakeCompact, sliceCompact, threshold)
                 }
                 if (score >= threshold) {
-                    return if ((start + len) < transRaw.size) 2 else 1
+                    return stripWakeConnector(transRaw.drop(start + len).joinToString(" "))
                 }
             }
         }
-        return 0
+        return null
+    }
+
+    @JvmStatic
+    fun evaluateWakeWordMatch(transcript: String?, wakeLabel: String?): Int {
+        if (wakeLabel.isNullOrBlank()) return 2
+        val remainder = extractAfterWakeWord(transcript, wakeLabel) ?: return 0
+        return if (remainder.isEmpty()) 1 else 2
     }
 
     @JvmStatic
