@@ -182,7 +182,23 @@ export interface GroupPersonalization {
   backgroundPattern?: GroupBackgroundPattern;
 }
 
-export interface PreferencesStoreState {
+interface VoicePreferences {
+  /** Local Android Vosk quality/always-on preferences (never synced to ESP32/Cloudflare). */
+  alwaysOnVoiceEnabled: boolean;
+  voskGrammarBiasEnabled: boolean;
+  alwaysOnWakeWordEnabled: boolean;
+  alwaysOnWakeWord: string;
+  alwaysOnSensitivity: "quiet" | "balanced" | "noisy";
+  alwaysOnFeedbackNotification: boolean;
+  alwaysOnConversationGuardEnabled: boolean;
+  alwaysOnLowBatteryGuardEnabled: boolean;
+}
+
+type VoicePreferenceChange = {
+  [K in keyof VoicePreferences]: [key: K, value: VoicePreferences[K]];
+}[keyof VoicePreferences];
+
+export interface PreferencesStoreState extends VoicePreferences {
   /** Browser-local dashboard layout and appearance; never synchronized to the ESP/Cloudflare config. */
   groupsOrder: string[];
   segmentOrderByGroup: Record<string, string[]>;
@@ -255,23 +271,7 @@ export interface PreferencesStoreState {
   sliderStyle: SliderStylePreference;
   setSliderStyle: (style: SliderStylePreference) => void;
   resetSliderStyle: () => void;
-  /** Local Android Vosk quality/always-on preferences (never synced to ESP32/Cloudflare). */
-  alwaysOnVoiceEnabled: boolean;
-  setAlwaysOnVoiceEnabled: (enabled: boolean) => void;
-  voskGrammarBiasEnabled: boolean;
-  setVoskGrammarBiasEnabled: (enabled: boolean) => void;
-  alwaysOnWakeWordEnabled: boolean;
-  setAlwaysOnWakeWordEnabled: (enabled: boolean) => void;
-  alwaysOnWakeWord: string;
-  setAlwaysOnWakeWord: (phrase: string) => void;
-  alwaysOnSensitivity: "quiet" | "balanced" | "noisy";
-  setAlwaysOnSensitivity: (sensitivity: "quiet" | "balanced" | "noisy") => void;
-  alwaysOnFeedbackNotification: boolean;
-  setAlwaysOnFeedbackNotification: (enabled: boolean) => void;
-  alwaysOnConversationGuardEnabled: boolean;
-  setAlwaysOnConversationGuardEnabled: (enabled: boolean) => void;
-  alwaysOnLowBatteryGuardEnabled: boolean;
-  setAlwaysOnLowBatteryGuardEnabled: (enabled: boolean) => void;
+  setVoicePreference: (...change: VoicePreferenceChange) => void;
   /** User-saved custom Trellis workspace arrangements stored locally in the browser. */
   savedTrellisLayouts: SavedTrellisLayout[];
   /** Personal profile is local to this browser and never enters IoT/Cloudflare payloads. */
@@ -458,25 +458,15 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           setSliderStyle: (style) => set({ sliderStyle: resolveSliderStyle(style) }),
           resetSliderStyle: () => set({ sliderStyle: DEFAULT_SLIDER_STYLE }),
 
+          setVoicePreference: (key, value) => set({ [key]: value }),
           alwaysOnVoiceEnabled: false,
-          setAlwaysOnVoiceEnabled: (alwaysOnVoiceEnabled) => set({ alwaysOnVoiceEnabled }),
           voskGrammarBiasEnabled: true,
-          setVoskGrammarBiasEnabled: (voskGrammarBiasEnabled) => set({ voskGrammarBiasEnabled }),
           alwaysOnWakeWordEnabled: false,
-          setAlwaysOnWakeWordEnabled: (alwaysOnWakeWordEnabled) => set({ alwaysOnWakeWordEnabled }),
           alwaysOnWakeWord: "هی خانه",
-          setAlwaysOnWakeWord: (alwaysOnWakeWord) => set({ alwaysOnWakeWord }),
           alwaysOnSensitivity: "balanced",
-          setAlwaysOnSensitivity: (alwaysOnSensitivity) => set({ alwaysOnSensitivity }),
           alwaysOnFeedbackNotification: true,
-          setAlwaysOnFeedbackNotification: (alwaysOnFeedbackNotification) =>
-            set({ alwaysOnFeedbackNotification }),
           alwaysOnConversationGuardEnabled: true,
-          setAlwaysOnConversationGuardEnabled: (alwaysOnConversationGuardEnabled) =>
-            set({ alwaysOnConversationGuardEnabled }),
           alwaysOnLowBatteryGuardEnabled: true,
-          setAlwaysOnLowBatteryGuardEnabled: (alwaysOnLowBatteryGuardEnabled) =>
-            set({ alwaysOnLowBatteryGuardEnabled }),
 
           savedTrellisLayouts: [],
           userProfile: DEFAULT_USER_PROFILE,

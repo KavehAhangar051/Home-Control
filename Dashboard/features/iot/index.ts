@@ -34,10 +34,10 @@ export {
   DAILY_ICON_DAYS,
   type DailyIconAssignment,
   type DailyIconDay,
-  type DailyIconDayAssignments,
-  type DailyIconKind,
   type DailyIconProfileAssignments,
-} from "./hooks/store/dailyIcons";
+} from "./public/DailyIcons";
+
+export type { DailyIconDayAssignments, DailyIconKind } from "./hooks/store/dailyIcons";
 
 export type * from "./hooks/store/types";
 
@@ -63,7 +63,7 @@ export { usePreferencesStore } from "./hooks/usePreferencesStore";
 
 export { useVoiceCommand } from "./hooks/useVoiceCommand";
 
-export * from "./services/cloudflareService";
+export * from "./services/cloudflare";
 
 export type * from "./services/config/types";
 
@@ -79,7 +79,15 @@ export { defaultDeviceSyncGateway } from "./services/deviceGatewayAdapter";
 
 export { getLocalWs } from "./services/localWs/client";
 
-export * from "./services/mqttService";
+export * from "./services/mqtt/client";
+
+export * from "./services/mqtt/init";
+
+export * from "./services/mqtt/pinPublishers";
+
+export * from "./services/mqtt/segmentPublishers";
+
+export * from "./services/mqtt/systemPublishers";
 
 export {
   applySharedPersonalizationSnapshot,

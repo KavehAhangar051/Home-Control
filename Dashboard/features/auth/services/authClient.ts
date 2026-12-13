@@ -376,10 +376,15 @@ async function requestWorkerJson(request: WorkerRequest): Promise<AuthActionResu
  * reads as its own intent.
  */
 function withBackend<T>(
-  local: () => Promise<AuthActionResult<T>> | AuthActionResult<T>,
+  local: (
+    vault: typeof defaultLocalAuthVault,
+    token: string | null,
+  ) => Promise<AuthActionResult<T>> | AuthActionResult<T>,
   worker: () => Promise<AuthActionResult<T>>,
 ): Promise<AuthActionResult<T>> {
-  return getActiveBackendKind() === "local" ? Promise.resolve(local()) : worker();
+  return getActiveBackendKind() === "local"
+    ? Promise.resolve(local(getActiveLocalAuthVault(), getAuthBearerToken()))
+    : worker();
 }
 
 /**
@@ -639,7 +644,7 @@ export async function logoutAccount(): Promise<void> {
 
 export async function fetchAllUsers(): Promise<AuthActionResult<AuthUser[]>> {
   return withBackend(
-    () => getActiveLocalAuthVault().listUsers(getAuthBearerToken()),
+    (vault, token) => vault.listUsers(token),
     async () => {
       const result = await requestWorkerJson({
         method: "GET",
@@ -667,7 +672,7 @@ export async function createUserAccount(
   input: CreateUserInput,
 ): Promise<AuthActionResult<AuthUser>> {
   return withBackend(
-    () => getActiveLocalAuthVault().createUser(getAuthBearerToken(), input),
+    (vault, token) => vault.createUser(token, input),
     async () => {
       const result = await requestWorkerJson({
         method: "POST",
@@ -691,29 +696,47 @@ export async function createUserAccount(
   );
 }
 
+export type AccountUpdate =
+  | { target: "profile"; input: UpdateOwnProfileInput }
+  | { target: "user"; userId: string; input: UpdateUserInput };
+
+/** Keep self-service and administrator permissions distinct, but reconcile the same user envelope. */
 export async function updateUserAccount(
-  userId: string,
-  input: UpdateUserInput,
+  change: AccountUpdate,
 ): Promise<AuthActionResult<AuthUser>> {
   return withBackend(
-    () => getActiveLocalAuthVault().updateUser(getAuthBearerToken(), userId, input),
+    (vault, token) =>
+      change.target === "profile"
+        ? vault.updateOwnProfile(token, change.input)
+        : vault.updateUser(token, change.userId, change.input),
     async () => {
+      const own = change.target === "profile";
+
       const result = await requestWorkerJson({
-        method: "PATCH",
-        path: `/users/${encodeURIComponent(userId)}`,
-        json: input,
-        failure: {
-          request: "به‌روزرسانی اطلاعات کاربر ناموفق بود.",
-          transport: "تغییرات کاربر ذخیره نشد. اتصال به سرور را بررسی کنید و دوباره تلاش کنید.",
-        },
+        method: own ? "PUT" : "PATCH",
+        path: own ? "/me/profile" : `/users/${encodeURIComponent(change.userId)}`,
+        json: change.input,
+        failure: own
+          ? {
+              request: "ذخیره پروفایل در سرور ناموفق بود.",
+              transport: "خطا در ذخیره پروفایل کاربری در سرور.",
+            }
+          : {
+              request: "به‌روزرسانی اطلاعات کاربر ناموفق بود.",
+              transport: "تغییرات کاربر ذخیره نشد. اتصال به سرور را بررسی کنید و دوباره تلاش کنید.",
+            },
       });
 
       if (!result.ok) return { ok: false, error: result.error };
 
-      // SAFETY: PATCH /users/:id returns `{ user: AuthUser }`; the envelope check below rejects anything else.
+      // SAFETY: Both Worker routes return `{ user: AuthUser }`; reject a missing user before caching.
       const payload = result.data as { user?: AuthUser };
 
-      if (!payload?.user) return { ok: false, error: "پاسخ سرور برای ویرایش کاربر ناقص است." };
+      if (!payload?.user)
+        return {
+          ok: false,
+          error: own ? "پاسخ سرور برای پروفایل ناقص است." : "پاسخ سرور برای ویرایش کاربر ناقص است.",
+        };
 
       getRemoteOfflineAuthVault(getCloudflareWorkerUrl()).updateCachedRemoteUser(payload.user);
 
@@ -724,7 +747,7 @@ export async function updateUserAccount(
 
 export async function deleteUserAccount(userId: string): Promise<AuthActionResult<void>> {
   return withBackend(
-    () => getActiveLocalAuthVault().deleteUser(getAuthBearerToken(), userId),
+    (vault, token) => vault.deleteUser(token, userId),
     async () => {
       const result = await requestWorkerJson({
         method: "DELETE",
@@ -746,7 +769,7 @@ export async function resetUserAccountPassword(
   newPassword: string,
 ): Promise<AuthActionResult<void>> {
   return withBackend(
-    () => getActiveLocalAuthVault().resetUserPassword(getAuthBearerToken(), userId, newPassword),
+    (vault, token) => vault.resetUserPassword(token, userId, newPassword),
     async () => {
       const result = await requestWorkerJson({
         method: "POST",
@@ -773,12 +796,7 @@ export async function changeOwnAccountPassword(
   newPassword: string,
 ): Promise<AuthActionResult<void>> {
   return withBackend(
-    () =>
-      getActiveLocalAuthVault().changeOwnPassword(
-        getAuthBearerToken(),
-        currentPassword,
-        newPassword,
-      ),
+    (vault, token) => vault.changeOwnPassword(token, currentPassword, newPassword),
     () => changeOwnPasswordOnWorker(currentPassword, newPassword),
   );
 }
@@ -811,41 +829,11 @@ async function changeOwnPasswordOnWorker(
   return { ok: true };
 }
 
-export async function updateOwnAccountProfile(
-  input: UpdateOwnProfileInput,
-): Promise<AuthActionResult<AuthUser>> {
-  return withBackend(
-    () => getActiveLocalAuthVault().updateOwnProfile(getAuthBearerToken(), input),
-    async () => {
-      const result = await requestWorkerJson({
-        method: "PUT",
-        path: "/me/profile",
-        json: input,
-        failure: {
-          request: "ذخیره پروفایل در سرور ناموفق بود.",
-          transport: "خطا در ذخیره پروفایل کاربری در سرور.",
-        },
-      });
-
-      if (!result.ok) return { ok: false, error: result.error };
-
-      // SAFETY: PUT /me/profile returns `{ user: AuthUser }`; the envelope check below rejects anything else.
-      const payload = result.data as { user?: AuthUser };
-
-      if (!payload?.user) return { ok: false, error: "پاسخ سرور برای پروفایل ناقص است." };
-
-      getRemoteOfflineAuthVault(getCloudflareWorkerUrl()).updateCachedRemoteUser(payload.user);
-
-      return { ok: true, data: payload.user };
-    },
-  );
-}
-
 export async function fetchOwnUserPreferences(): Promise<
   AuthActionResult<UserPreferencesSnapshot | null>
 > {
   return withBackend(
-    () => getActiveLocalAuthVault().getUserPreferences(getAuthBearerToken()),
+    (vault, token) => vault.getUserPreferences(token),
     async () => {
       const result = await requestWorkerJson({
         method: "GET",
@@ -870,7 +858,7 @@ export async function saveOwnUserPreferences(
   snapshot: UserPreferencesSnapshot,
 ): Promise<AuthActionResult<void>> {
   return withBackend(
-    () => getActiveLocalAuthVault().saveUserPreferences(getAuthBearerToken(), snapshot),
+    (vault, token) => vault.saveUserPreferences(token, snapshot),
     async () => {
       const result = await requestWorkerJson({
         method: "PUT",
@@ -1006,7 +994,7 @@ export async function deleteSharedPersonalization(id: string): Promise<AuthActio
 
 export async function fetchAuthAuditLogs(): Promise<AuthActionResult<AuditLogEntry[]>> {
   return withBackend(
-    () => getActiveLocalAuthVault().getAuditLogs(getAuthBearerToken()),
+    (vault, token) => vault.getAuditLogs(token),
     async () => {
       const result = await requestWorkerJson({
         method: "GET",

@@ -1,3 +1,4 @@
+import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { readKvSync, writeKvSync } from "@/lib/localDb/indexedKv";
 import { generateSecureToken, hashPassword, sha256Hex, verifyPassword } from "../core/crypto";
 import {
@@ -23,23 +24,26 @@ import type {
   UserRole,
 } from "../types";
 import {
-  BASE_LOCKOUT_MS,
-  LOCAL_AUTH_VAULT_STORAGE_KEY,
   MAX_AUDIT_ENTRIES,
-  MAX_FAILED_ATTEMPTS,
-  MAX_LOCKOUT_MS,
   MAX_SESSIONS_PER_USER,
-  SESSION_TTL_MS,
-} from "./localAuthVault.constants";
-import { parseVaultDocument, splitDisplayName, toPublicUser } from "./localAuthVault.parse";
-import type {
-  AuthVaultStorage,
-  LocalAuthVaultDocument,
-  StoredLocalSession,
-  StoredVaultUser,
-} from "./localAuthVault.types";
+  parseVaultDocument,
+  splitDisplayName,
+  toPublicUser,
+  type LocalAuthVaultDocument,
+  type StoredLocalSession,
+  type StoredVaultUser,
+} from "./localAuthVault.parse";
 
-export type { AuthVaultStorage } from "./localAuthVault.types";
+interface AuthVaultStorage {
+  getItem: (key: string) => string | null;
+  setItem: (key: string, value: string) => boolean | undefined | Promise<boolean>;
+}
+
+const LOCAL_AUTH_VAULT_STORAGE_KEY: string = STORAGE_KEYS.AUTH_VAULT;
+const SESSION_TTL_MS = 365 * 24 * 60 * 60 * 1000;
+const MAX_FAILED_ATTEMPTS = 5;
+const BASE_LOCKOUT_MS = 30_000;
+const MAX_LOCKOUT_MS = 5 * 60 * 1000;
 
 const INVALID_SESSION = { ok: false, error: "نشست کاربری معتبر نیست." } as const;
 const SESSION_EXPIRED = "نشست کاربری معتبر نیست؛ لطفاً دوباره وارد شوید.";

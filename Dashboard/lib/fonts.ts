@@ -250,14 +250,6 @@ export function ensureDashboardFontLoaded(id?: string | null): Promise<void> {
   return loadPromise;
 }
 
-export function isDashboardFontLoaded(id?: string | null): boolean {
-  return loadedFontIds.has(resolveDashboardFontId(id));
-}
-
-export function isDashboardFontPending(id?: string | null): boolean {
-  return pendingFontLoads.has(resolveDashboardFontId(id));
-}
-
 export function resolveDashboardFontId(value?: string | null): DashboardFontId {
   if (!value) return DEFAULT_DASHBOARD_FONT;
 

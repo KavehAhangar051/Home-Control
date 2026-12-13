@@ -53,34 +53,6 @@ export function packWireParticleGeometries(
   return packed;
 }
 
-/** Build particle lookup tables from packed geometry inside the worker. */
-export function buildWireParticleTracksFromPackedGeometry(
-  packed: Float64Array,
-): WireParticleTrack[] {
-  const trackCount = Math.floor(packed.length / GEOMETRY_COMPONENTS);
-  const tracks: WireParticleTrack[] = [];
-
-  for (let index = 0; index < trackCount; index++) {
-    const offset = index * GEOMETRY_COMPONENTS;
-
-    const geometry: BezierWireGeometry = {
-      path: "",
-      startX: packed[offset],
-      startY: packed[offset + 1],
-      control1X: packed[offset + 2],
-      control1Y: packed[offset + 3],
-      control2X: packed[offset + 4],
-      control2Y: packed[offset + 5],
-      endX: packed[offset + 6],
-      endY: packed[offset + 7],
-    };
-
-    tracks.push(buildWireParticleTrack(geometry));
-  }
-
-  return tracks;
-}
-
 const packedGeometryScratch: BezierWireGeometry = {
   path: "",
   startX: 0,

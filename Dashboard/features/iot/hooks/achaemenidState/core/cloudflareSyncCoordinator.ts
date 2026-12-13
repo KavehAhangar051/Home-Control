@@ -1,4 +1,4 @@
-import type { EspConfig } from "@/features/iot/services/esp32Config";
+import type { EspConfig } from "@/features/iot/services/config/types";
 
 export interface CloudflareInitSyncDeps {
   maxAttempts?: number;

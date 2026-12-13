@@ -2,7 +2,7 @@
 
 import { useCloudflareInit } from "./achaemenidState/useCloudflareInit";
 import { useCloudflarePush } from "./achaemenidState/useCloudflarePush";
-import { useCloudflareQuery } from "./achaemenidState/useCloudflareQuery";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useConnectionStrategy } from "./achaemenidState/useConnectionStrategy";
 import { usePinOperations } from "./achaemenidState/usePinOperations";
 import { useSegmentManagement } from "./achaemenidState/useSegmentManagement";
@@ -19,7 +19,7 @@ export function useDashboardState() {
 
   useConnectionStrategy();
 
-  const { mounted } = useCloudflareQuery();
+  const mounted = useHydrated();
 
   const {
     isFullyReady,

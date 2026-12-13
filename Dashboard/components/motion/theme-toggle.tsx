@@ -6,7 +6,8 @@
  * Supports rectangle, circle, and circle-blur animation variants.
  */
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
+import { useEffect } from "react";
 import { flushSync } from "react-dom";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
@@ -21,8 +22,6 @@ import {
 } from "./theme-toggle-config";
 
 export type { RectStart, ThemeVariant };
-
-const emptySubscribe = () => () => {};
 
 function syncMetaThemeColor(isDark: boolean) {
   const root = document.documentElement;
@@ -53,11 +52,7 @@ export function useThemeToggle({
   const setIsDark = useIoTStore((s) => s.setIsDark);
   const reduce = useDashboardReducedMotion();
 
-  const mounted = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false,
-  );
+  const mounted = useHydrated();
 
   useEffect(() => {
     if (typeof document === "undefined") return;

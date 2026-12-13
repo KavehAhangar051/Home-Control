@@ -654,9 +654,7 @@ export function useLightingEngineIsRunning(): boolean {
   return useSyncExternalStore(lightingEngine.subscribe, getEngineIsRunning, RETURN_FALSE);
 }
 
-export function setLightingPreviewActive(active: boolean): void {
-  lightingEngine.setPreviewSurfaceActive(active);
-}
+export const setLightingPreviewActive = lightingEngine.setPreviewSurfaceActive.bind(lightingEngine);
 
 /**
  * Primitive boolean subscription so individual segment cards only re-render when
@@ -671,25 +669,15 @@ export function useIsSegmentFlashing(segmentId: string): boolean {
   return useSyncExternalStore(lightingEngine.subscribe, getIsFlashing, RETURN_FALSE);
 }
 
-export function startFlasher(config?: Partial<FlasherConfig>): boolean {
-  return lightingEngine.start(config);
-}
+export const startFlasher = lightingEngine.start.bind(lightingEngine);
 
-export function stopFlasher(overrideBehavior?: FlasherStopBehavior): void {
-  lightingEngine.stop(overrideBehavior);
-}
+export const stopFlasher = lightingEngine.stop.bind(lightingEngine);
 
-export function updateFlasherConfig(partial: Partial<FlasherConfig>): void {
-  lightingEngine.updateConfig(partial);
-}
+export const updateFlasherConfig = lightingEngine.updateConfig.bind(lightingEngine);
 
-export function toggleSingleSegmentFlasher(segmentId: string): boolean {
-  return lightingEngine.toggleSingleSegment(segmentId);
-}
+export const toggleSingleSegmentFlasher = lightingEngine.toggleSingleSegment.bind(lightingEngine);
 
-export function isSegmentActiveInFlasher(segmentId: string): boolean {
-  return lightingEngine.isSegmentActive(segmentId);
-}
+export const isSegmentActiveInFlasher = lightingEngine.isSegmentActive.bind(lightingEngine);
 
 /** Keeps saved Flasher selection clean when lighting segments are added or deleted. */
 export function syncSelectedLightingSegments(lightingSegments: Segment[]): string[] {

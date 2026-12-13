@@ -410,13 +410,62 @@ describe("Phase 1 Safety Net: Cloudflare Worker Config & API Client", () => {
 });
 
 describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", () => {
+  it("reports persistence ACKs without dispatch, and skips writes during analog previews", async () => {
+    const writes = [];
+    const sent = [];
+    const adapter = new LiveDeviceSyncAdapter({
+      getSegments: () => [{ pin: "2", mode: "push" }],
+      isCloudflareEnabled: () => true,
+      isBleConnected: () => false,
+      getLocalWs: () => null,
+      getIsLocalWebSocketConnected: () => false,
+      publishPinCommand: () => assert.fail("unexpected digital command"),
+      publishAnalogOutputCommand: (pin, value) => {
+        sent.push([pin, value]);
+        return true;
+      },
+      updateAnalogPinOnCloudflare: async (pin, value) => {
+        writes.push([pin, value]);
+        return { success: true, message: "ok" };
+      },
+      updatePinOnCloudflare: async (pin, state) => {
+        writes.push([pin, state]);
+        return { success: false, message: "rejected" };
+      },
+    });
+    const only = { persistenceOnly: true };
+    assert.equal(await adapter.syncSinglePin("2", true, only), false);
+    assert.equal(await adapter.syncSinglePin("3", true, only), false);
+    assert.equal(await adapter.syncAnalogPin("5", 5000, only), true);
+    assert.equal(await adapter.syncAnalogPin("5", 20.6, { persist: false }), true);
+    assert.deepEqual(writes, [["3", true], ["5", 4095]]);
+    assert.deepEqual(sent, [["5", 21]]);
+  });
+
+  it("falls back from rejected BLE to WebSocket with the same analog frame", async () => {
+    const frames = [];
+    const adapter = new LiveDeviceSyncAdapter({
+      isBleConnected: () => true,
+      sendBleCommand: async (frame) => {
+        frames.push(frame);
+        return false;
+      },
+      getIsLocalWebSocketConnected: () => true,
+      getLocalWs: () => ({ readyState: 1, send: (raw) => frames.push(JSON.parse(raw)) }),
+      publishAnalogOutputCommand: () => assert.fail("unexpected MQTT fallback"),
+      isCloudflareEnabled: () => false,
+    });
+    assert.equal(await adapter.syncAnalogPin("6", 25, { autoOff: 42 }), true);
+    const expected = { command: "set_state", pin: 6, value: 25, timer: 42 };
+    assert.deepEqual(frames, [expected, expected]);
+  });
+
   it("routes single pin via open Local WebSocket before MQTT fallback and skips CF for push mode", async () => {
     const wsSent = [];
     const mqttSent = [];
     const cfSent = [];
 
     const adapter = new LiveDeviceSyncAdapter({
-      getIsLocal: () => false,
       getIsLocalWebSocketConnected: () => true,
       getLocalWs: () => ({ readyState: 1, send: (data) => wsSent.push(JSON.parse(data)) }),
       getSegments: () => [{ pin: "2", mode: "push" }],
@@ -442,7 +491,6 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
 
   it("does not show command-specific notifications when hardware dispatch fails", async () => {
     const adapter = new LiveDeviceSyncAdapter({
-      getIsLocal: () => true,
       getIsLocalWebSocketConnected: () => false,
       getLocalWs: () => ({
         readyState: 1,
@@ -464,7 +512,6 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
     const mqttBatches = [];
     const cfBatches = [];
     const adapter = new LiveDeviceSyncAdapter({
-      getIsLocal: () => false,
       getIsLocalWebSocketConnected: () => false,
       getLocalWs: () => null,
       getSegments: () => [

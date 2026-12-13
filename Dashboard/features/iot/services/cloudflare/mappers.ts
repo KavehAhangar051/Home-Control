@@ -1,5 +1,5 @@
 import type { RuleGuardCondition, Segment } from "@/features/iot/hooks/store/types";
-import type { EspConfig } from "@/features/iot/services/esp32Config";
+import type { EspConfig } from "@/features/iot/services/config/types";
 import {
   ANALOG_INPUT_TYPE,
   clampAdcResolution,
