@@ -12,6 +12,7 @@
 
 #include <Arduino.h>
 #include <ProjectConfig.h>
+#include <Optimization/PsramAlloc.h>
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 #include <AchaemenidBLE.h>
 #endif
@@ -139,6 +140,16 @@ void setup() {
 
   INFO("[System] Setup completed. Starting Async Boot Sequence...");
 
+#if ACHAEMENID_TARGET_ESP32S3
+  static uniuno::NvsSegmentStorage* segmentStorageInstance = uniuno::psramNew<uniuno::NvsSegmentStorage>();
+  static uniuno::NvsAuxNodeStorage* auxNodeStorageInstance = uniuno::psramNew<uniuno::NvsAuxNodeStorage>();
+  static uniuno::NvsHwModuleStorage* hwModuleStorageInstance = uniuno::psramNew<uniuno::NvsHwModuleStorage>();
+  static BootManager* bootManagerInstance = uniuno::psramNew<BootManager>();
+  segmentStorage = segmentStorageInstance;
+  auxNodeStorage = auxNodeStorageInstance;
+  hwModuleStorage = hwModuleStorageInstance;
+  bootManager = bootManagerInstance;
+#else
   static uniuno::NvsSegmentStorage segmentStorageInstance;
   static uniuno::NvsAuxNodeStorage auxNodeStorageInstance;
   static uniuno::NvsHwModuleStorage hwModuleStorageInstance;
@@ -147,6 +158,7 @@ void setup() {
   auxNodeStorage = &auxNodeStorageInstance;
   hwModuleStorage = &hwModuleStorageInstance;
   bootManager = &bootManagerInstance;
+#endif
 
   BootContext bootCtx = {::network,      &pinManager,   &executor,         &eventBus,       appTimer,
                          segmentStorage, &configLoaded, &rawConfigPayload, &auxNodeManager, auxNodeStorage};
@@ -160,6 +172,11 @@ void setup() {
   // -------------------------------------------------------------------------
   uniuno::s_cachedInputCb = uniuno::makeStaticFunction(&onInputChanged_cached);
   uniuno::s_cachedAnalogCb = uniuno::makeStaticFunction(&onAnalogChanged_cached);
+#if defined(ESP32) && ACHAEMENID_TARGET_ESP32S3
+  INFOF("[Memory] Post-setup: Internal SRAM free=%lu/%lu B | PSRAM free=%lu/%lu B",
+        static_cast<unsigned long>(ESP.getFreeHeap()), static_cast<unsigned long>(ESP.getHeapSize()),
+        static_cast<unsigned long>(ESP.getFreePsram()), static_cast<unsigned long>(ESP.getPsramSize()));
+#endif
   INFO("[Loop] Callbacks pre-cached.");
 }
 

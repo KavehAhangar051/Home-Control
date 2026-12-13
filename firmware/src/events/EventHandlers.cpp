@@ -1,5 +1,6 @@
 #include "EventHandlers.h"
 #include <ProjectConfig.h>
+#include <Optimization/PsramAlloc.h>
 #include <core/Globals.h>
 #include <AppEvents.h>
 #include <Utilities/logging.h>
@@ -553,7 +554,7 @@ auto onStateSyncRequest = [](StateSyncRequestEvent* evt) {
   if (evt == nullptr) return;
   INFO("[Event] Syncing full state to MQTT...");
   constexpr size_t kStateBufSize = ACHAEMENID_STATE_SYNC_BUF_SIZE;
-  std::unique_ptr<char[]> stateBuf(new (std::nothrow) char[kStateBufSize]);
+  std::unique_ptr<char, uniuno::PsramDeleter> stateBuf(static_cast<char*>(uniuno::psramPreferMalloc(kStateBufSize)));
   if (!stateBuf) {
     ERROR("[Event] Out of memory allocating state sync buffer");
     return;

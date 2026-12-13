@@ -121,8 +121,10 @@ public:
   inline void clear() { storage_.clear(); }
 
   inline size_t count() const {
+    const auto* groups = storage_.getGroupsPtr();
+    if (!groups) return 0;
     size_t total = 0;
-    for (const auto& group : storage_.getAllGroups()) {
+    for (const auto& group : *groups) {
       if (!group.active) continue;
       for (const auto& listener : group.listeners) {
         if (!listener.is_marked_for_removal()) total++;
