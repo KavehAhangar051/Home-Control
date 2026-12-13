@@ -1,3 +1,5 @@
+import { EASE_OUT } from "@/lib/ease";
+
 // Source: https://microinteractions.dev/worm-dots/
 // Where the trailing edge starts moving, as a fraction of a swipe. The leading edge reaches the next dot by then,
 // and each edge's move lasts the rest: halfway through, the worm spans both dots.
@@ -26,7 +28,7 @@ const TOUCH_GHOST = 50;
 // The slide is announced once the scroll has been still this long, never mid-swipe.
 const ANNOUNCE_AFTER = 250;
 
-// cubic-bezier(0.23, 1, 0.32, 1), solved for x.
+// Solve the project curve for x.
 const easeOut = (t: number) => {
   const at = (a: number, b: number, s: number) =>
     3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
@@ -36,7 +38,7 @@ const easeOut = (t: number) => {
   let s = t;
 
   for (let i = 0; i < 20; i++) {
-    const x = at(0.23, 0.32, s);
+    const x = at(EASE_OUT[0], EASE_OUT[2], s);
 
     if (Math.abs(x - t) < 1e-5) break;
 
@@ -45,7 +47,7 @@ const easeOut = (t: number) => {
     s = (lo + hi) / 2;
   }
 
-  return at(1, 1, s);
+  return at(EASE_OUT[1], EASE_OUT[3], s);
 };
 
 const clamp = (value: number, min = 0, max = 1) => Math.min(Math.max(value, min), max);
@@ -124,8 +126,7 @@ class WormDots extends HTMLElement {
       const width = index === current ? Math.max(size.ring, size.pill + pad) : size.ring;
 
       if (instant) halo.style.transition = "none";
-      halo.style.transform = `translateX(${index * size.gap + size.gap / 2 - width / 2}px)`;
-      halo.style.width = `${width}px`;
+      halo.style.transform = `translateX(${index * size.gap + size.gap / 2 - width / 2}px) scaleX(${width / size.ring})`;
 
       if (instant) {
         void halo.offsetWidth;
@@ -168,8 +169,7 @@ class WormDots extends HTMLElement {
       const left = i * size.gap + size.gap / 2 - size.pill / 2 + size.gap * trail;
       const right = i * size.gap + size.gap / 2 + size.pill / 2 + size.gap * lead;
       // A box with the dots' radius rather than a clip-path, so both snap to the same pixels on a half-pixel row.
-      worm.style.transform = `translateX(${left}px)`;
-      worm.style.width = `${right - left}px`;
+      worm.style.transform = `translateX(${left}px) scaleX(${(right - left) / size.pill})`;
 
       const nearest = Math.round(p);
 
@@ -514,5 +514,3 @@ class WormDots extends HTMLElement {
 }
 
 if (!customElements.get("worm-dots")) customElements.define("worm-dots", WormDots);
-
-export {};

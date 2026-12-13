@@ -1,11 +1,10 @@
-// Source: https://microinteractions.dev/faq-panel/
-// The panel's trip from one question to the next; the answers resize on the same clock.
-// It speeds up over the first third and brakes over the rest, so it settles into the question instead of stopping.
-const MOVE = 300;
-const EASE = "cubic-bezier(0.64, 0, 0.2, 1)";
+import { EASE_IN_OUT, EASE_OUT } from "@/lib/ease";
 
-// A question chosen mid-move starts at speed, so the panel turns without stalling.
-const RETARGET = "cubic-bezier(0.23, 1, 0.32, 1)";
+// Source: https://microinteractions.dev/faq-panel/
+// WAAPI easing needs a resolved CSS value, not a var() reference.
+const MOVE = 250;
+const EASE = `cubic-bezier(${EASE_IN_OUT.join(",")})`;
+const DECELERATE = `cubic-bezier(${EASE_OUT.join(",")})`;
 
 // Opening the first answer or closing the last isn't a trip between questions: the panel appears or leaves.
 // It runs on the ease-out, shorter, so it answers the click at once instead of easing into it.
@@ -14,8 +13,6 @@ const SHOW = 240;
 // The new text starts before the old one is gone, so the panel never travels empty.
 const TEXT_OUT = 140;
 const TEXT_IN = 210;
-const TEXT_OUT_EASE = "cubic-bezier(0.215, 0.61, 0.355, 1)";
-const TEXT_IN_EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
 const SHIFT = 6;
 const BLUR = 3;
 
@@ -200,7 +197,7 @@ class FaqPanel extends HTMLElement {
       // Read before the change: whether this opens the first answer or closes the last one.
       const shows = open < 0 || next < 0;
       const duration = shows ? SHOW : MOVE;
-      const easing = shows || interrupted ? RETARGET : EASE;
+      const easing = shows || interrupted ? DECELERATE : EASE;
 
       run++;
       const current = run;
@@ -225,7 +222,7 @@ class FaqPanel extends HTMLElement {
           moving.push(
             texts[next].animate([{ opacity: 0 }, { opacity: 1 }], {
               duration: FADE,
-              easing: TEXT_IN_EASE,
+              easing: DECELERATE,
             }),
           );
         }
@@ -306,7 +303,7 @@ class FaqPanel extends HTMLElement {
             text.animate([resuming ? textStates[i] : away(-direction), rest], {
               duration: TEXT_IN,
               delay: resuming ? 0 : duration - TEXT_IN,
-              easing: TEXT_IN_EASE,
+              easing: DECELERATE,
               fill: "backwards",
             }),
           );
@@ -314,7 +311,7 @@ class FaqPanel extends HTMLElement {
           moving.push(
             text.animate([textStates[i], away(direction)], {
               duration: TEXT_OUT,
-              easing: TEXT_OUT_EASE,
+              easing: DECELERATE,
               fill: "forwards",
             }),
           );
@@ -441,5 +438,3 @@ class FaqPanel extends HTMLElement {
 }
 
 if (!customElements.get("faq-panel")) customElements.define("faq-panel", FaqPanel);
-
-export {};

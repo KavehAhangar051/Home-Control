@@ -6,14 +6,10 @@ import { ChevronDown, Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import type { Segment } from "@/features/iot/hooks/store/types";
 import type { AuxNodeConfig } from "@/features/iot/services/config/types";
 import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
 import { isAnalogInputType } from "@/features/iot/utils/analogInput";
-import type { DigitalInputSource, DigitalSensorModel } from "@/features/iot/utils/digitalInput";
-import {
-  isOutputSegmentType,
-  type OutputDeviceCategoryDraft,
-} from "@/features/iot/utils/outputDevice";
 import {
   getAnalogMaxDuty,
   isAnalogOutputType,
@@ -21,12 +17,16 @@ import {
   MIN_PWM_FREQUENCY,
   percentToAnalogDuty,
 } from "@/features/iot/utils/analogOutput";
+import type { DigitalInputSource, DigitalSensorModel } from "@/features/iot/utils/digitalInput";
+import {
+  isOutputSegmentType,
+  type OutputDeviceCategoryDraft,
+} from "@/features/iot/utils/outputDevice";
 import { cn } from "@/lib/utils";
-import type { Segment } from "../core/types";
 import type { AddSegmentErrorField, SegmentSourceMode } from "../hooks/useAddSegmentForm";
 import AnalogInputSettingsPanel from "./AnalogInputSettingsPanel";
-import DigitalInputSettingsPanel from "./DigitalInputSettingsPanel";
 import ButtonModeSelector from "./ButtonModeSelector";
+import DigitalInputSettingsPanel from "./DigitalInputSettingsPanel";
 import OutputDeviceSettingsPanel from "./OutputDeviceSettingsPanel";
 import PinSelector from "./PinSelector";
 import { formatPwmFrequency, getSegmentTypeMeta } from "./segmentWizardMeta";
