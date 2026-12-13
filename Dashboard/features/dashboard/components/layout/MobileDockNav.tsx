@@ -55,6 +55,7 @@ import {
   createRetryablePreloader,
   preloadWorkspaceSection,
   preloadWorkspaceSectionView,
+  scheduleFrequentWorkspacePrefetch,
 } from "./preloadWorkspaceSection";
 
 type MobileDockTabId = Exclude<WorkspaceView, "profile" | "analytics" | "users"> | "macros";
@@ -225,9 +226,9 @@ function MobileDockNav() {
   }, [recentMacroId]);
 
   useEffect(() => {
-    // Warm up the lazy WorkspaceSection shell during idle time after initial load
-    // so tapping any non-home dock tab responds immediately.
-    return scheduleIdleTask(preloadWorkspaceSection, 1800);
+    // Warm up the lazy WorkspaceSection shell and frequent views during idle time
+    // after initial mount settles so first dock taps respond immediately.
+    return scheduleFrequentWorkspacePrefetch(1600);
   }, []);
 
   useEffect(() => {

@@ -251,4 +251,133 @@ describe("Rapid Toggle Race Condition — command_ack isolation", () => {
 
     cleanup();
   });
+
+  it("commits batched MQTT digital + analog telemetry atomically via setPinsStateAndAnalogValues", () => {
+    let scheduledCb = null;
+    let atomicCommits = 0;
+    let separateDigitalCalls = 0;
+    let separateAnalogCalls = 0;
+    let committedPins = null;
+    let committedAnalog = null;
+
+    const queue = createStateUpdateQueue({
+      scheduleFrame: (cb) => {
+        scheduledCb = cb;
+
+        return 1;
+      },
+      cancelFrame: () => {},
+      getSnapshot: () => ({
+        isLocal: false,
+        hasReceivedMqttStatus: true,
+        isPageVisible: true,
+        localIp: null,
+        segments: [],
+        mqttConfig: null,
+        showToast: () => {},
+        setIsLocal: () => {},
+        setLocalIp: () => {},
+        setHasReceivedMqttStatus: () => {},
+        setPinsState: () => {
+          separateDigitalCalls += 1;
+        },
+        setPinsStateAndAnalogValues: (pins, analog) => {
+          atomicCommits += 1;
+          committedPins = pins;
+          committedAnalog = analog;
+        },
+        pinsAnalogValue: { 32: 100 },
+        pinsLastNonZeroValue: {},
+        pinsPwmResolution: {},
+        setPinsAnalogValue: () => {
+          separateAnalogCalls += 1;
+        },
+        setPinsLastNonZeroValue: () => {},
+        setPinsPwmResolution: () => {},
+        autoOffRemaining: {},
+        setAutoOffRemaining: () => {},
+      }),
+      getCallbacks: () => [],
+    });
+
+    queue.queueStateUpdate("34", true, { analogValue: 1024 });
+    queue.queueStateUpdate("34", true, { analogValue: 2048 });
+    queue.queueStateUpdate("32", false, { clearAnalogOnOff: true });
+
+    assert.equal(atomicCommits, 0);
+    scheduledCb();
+
+    assert.equal(atomicCommits, 1);
+    assert.equal(separateDigitalCalls, 0);
+    assert.equal(separateAnalogCalls, 0);
+    assert.deepEqual(committedPins, { 34: true, 32: false });
+    assert.deepEqual(committedAnalog, { 34: 2048, 32: 0 });
+  });
+
+  it("batches rapid LocalWS pin_update bursts into one atomic store commit when telemetryBatchMs > 0", () => {
+    let activeSocket = null;
+    let atomicCommits = 0;
+    let lastDigital = null;
+    let lastAnalog = null;
+    const pendingTimers = new Map();
+    let nextTimerId = 1;
+
+    const cleanup = createLocalWebSocketController({
+      localIp: "192.168.1.55",
+      telemetryBatchMs: 85,
+      isNativeRuntime: () => true,
+      getLocalNetworkInfo: async () => ({ isWifi: true }),
+      discoverLocalHosts: async () => [],
+      subscribeNetworkChanges: () => () => {},
+      setIsLocal: () => {},
+      setPinsState: () => {},
+      setPinsStateAndAnalogValues: (pins, analog) => {
+        atomicCommits += 1;
+        lastDigital = pins;
+        lastAnalog = analog;
+      },
+      getPinsAnalogValue: () => ({}),
+      createWebSocket: () => {
+        activeSocket = {
+          readyState: 1,
+          onopen: null,
+          onmessage: null,
+          onclose: null,
+          onerror: null,
+          send: () => {},
+          close: () => {},
+        };
+
+        return activeSocket;
+      },
+      setLocalWs: () => {},
+      dispatchLocalState: () => {},
+      scheduleTimeout: (fn, delay) => {
+        const id = nextTimerId++;
+        pendingTimers.set(id, { fn, delay });
+
+        return id;
+      },
+      clearTimeoutFn: (id) => {
+        pendingTimers.delete(id);
+      },
+    });
+
+    activeSocket.onmessage({ data: JSON.stringify({ type: "pin_update", pin: 34, value: 400 }) });
+    activeSocket.onmessage({ data: JSON.stringify({ type: "pin_update", pin: 34, value: 900 }) });
+    activeSocket.onmessage({ data: JSON.stringify({ type: "pin_update", pin: 35, value: 1200 }) });
+
+    // Buffered until the 85ms coalescing timer fires
+    assert.equal(atomicCommits, 0);
+
+    const batchEntry = Array.from(pendingTimers.values()).find((entry) => entry.delay === 85);
+    assert.ok(batchEntry, "expected an 85ms telemetry batch timer");
+    batchEntry.fn();
+
+    assert.equal(atomicCommits, 1);
+    assert.deepEqual(lastDigital, { 34: true, 35: true });
+    assert.deepEqual(lastAnalog, { 34: 900, 35: 1200 });
+
+    cleanup();
+  });
 });

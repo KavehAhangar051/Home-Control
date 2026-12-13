@@ -326,9 +326,8 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
       {segments.length === 0 ? (
         <Effect
           fade
-          blur={{ initialBlur: 5, blur: 0 }}
           slide={{ direction: "up", offset: 6 }}
-          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
           className="space-y-2 rounded-xl border border-dashed border-border-color bg-bg-main/60 px-4 py-9 text-center"
         >
           <span className="mx-auto flex size-11 items-center justify-center rounded-xl border border-border-color bg-card-bg-solid text-accent3">

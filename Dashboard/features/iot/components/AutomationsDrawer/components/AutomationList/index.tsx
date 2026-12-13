@@ -67,7 +67,7 @@ function AutomationCardItem({
     <Card
       ref={ref}
       style={{ opacity: dissolving ? 0 : 1, pointerEvents: dissolving ? "none" : undefined }}
-      className={`!gap-0 !rounded-2xl !border-border-color !p-fluid-sm !shadow-none transition-colors ${auto.enabled ? "!bg-card-bg-solid" : "!bg-card-bg"}`}
+      className={`!gap-0 !rounded-2xl !border-border-color !p-fluid-sm !shadow-none [content-visibility:auto] [contain-intrinsic-size:auto_176px] [contain:layout_style_paint] transition-colors ${auto.enabled ? "!bg-card-bg-solid" : "!bg-card-bg"}`}
     >
       {/* Card Header */}
       <div className="mb-fluid-xs flex min-w-0 items-center justify-between gap-fluid-sm">
@@ -216,9 +216,8 @@ export default function AutomationList({
       {automations.length === 0 ? (
         <Effect
           fade
-          blur={{ initialBlur: 5, blur: 0 }}
           slide={{ direction: "up", offset: 6 }}
-          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
         >
           <Card className="!gap-fluid-xs !items-center !justify-center !rounded-2xl !border-dashed !bg-card-bg-solid !px-fluid-md !py-fluid-lg text-center shadow-none">
             <Clock strokeWidth={1.5} className="size-7 text-text-muted opacity-40" />

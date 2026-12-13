@@ -392,7 +392,7 @@ export default function MacrosSection() {
           return (
             <article
               key={macro.id}
-              className="flex min-w-0 flex-col gap-2 rounded-xl border border-border-color bg-card-bg-solid p-2.5 sm:flex-row sm:items-center sm:gap-4 sm:p-4"
+              className="flex min-w-0 flex-col gap-2 rounded-xl border border-border-color bg-card-bg-solid p-2.5 [content-visibility:auto] [contain-intrinsic-size:auto_92px] [contain:layout_style_paint] sm:flex-row sm:items-center sm:gap-4 sm:p-4"
             >
               <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center sm:gap-3">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-card-hover-bg text-accent3 sm:size-11">
@@ -453,8 +453,8 @@ export default function MacrosSection() {
         {macros.length === 0 && editingId === null && (
           <Effect
             fade
-            blur={{ initialBlur: 4, blur: 0 }}
             slide={{ direction: "up", offset: 6 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             className="sm:col-span-2"
           >
             <div className="flex items-start gap-2.5 rounded-xl border border-dashed border-border-color px-3 py-3 sm:items-center sm:px-4 sm:py-4">

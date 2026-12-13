@@ -10,10 +10,10 @@ import {
   useDashboardActions,
   useDashboardStatus,
 } from "@/features/dashboard/context/DashboardContext";
-import { WorkspaceSkeleton } from "@/features/iot";
 import type { WorkspaceDisplayMode } from "@/features/iot";
-import { useIoTStore } from "@/features/iot";
+import { useIoTStore, WorkspaceSkeleton } from "@/features/iot";
 import { useWorkspaceSwipe } from "../../hooks/useWorkspaceSwipe";
+import { scheduleFrequentWorkspacePrefetch } from "./preloadWorkspaceSection";
 import { WorkspaceSectionSkeleton } from "./WorkspaceSectionSkeletons";
 
 const WORKSPACE_VIEW_ORDER = [
@@ -228,6 +228,10 @@ export default function DashboardWorkspace() {
 
     preloadWorkspaceEngine(workspaceDisplayMode);
   }, [safeWorkspaceView, segmentsLength, workspaceDisplayMode]);
+
+  // Speculatively warm up frequent lazy workspace views during idle time after mount settles
+  // so first clicks on sidebar or dock destinations render with zero chunk load delay.
+  React.useEffect(() => scheduleFrequentWorkspacePrefetch(1600), []);
 
   const isTrellisMode =
     (displayedDisplayMode === "trellis" ||
