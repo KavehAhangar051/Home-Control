@@ -30,6 +30,7 @@ import {
   token,
   vibrate,
 } from "./kit";
+import { capturePointer } from "@/lib/touch";
 import { createToggleDitherTrack } from "./toggle-dither-track";
 
 export const TOGGLE_SIZES = {
@@ -760,9 +761,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     if (dx < 6) return;
     ptr.drag = true;
 
-    try {
-      host.setPointerCapture(e.pointerId);
-    } catch {}
+    capturePointer(host, e.pointerId);
   };
 
   const onEnd = (e: PointerEvent) => {

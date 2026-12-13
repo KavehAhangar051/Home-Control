@@ -196,6 +196,41 @@ function isAuthStatusResponse(json: JsonValue): json is {
   return isJsonBoolean(json.initialized) && isJsonBoolean(json.authEnabled);
 }
 
+function resolveAuthStatusResponse(
+  baseUrl: string,
+  json: JsonValue,
+): AuthActionResult<BackendResolution> {
+  offlineFallbackWorkerUrls.delete(baseUrl);
+
+  if (!isAuthStatusResponse(json)) {
+    resolvedBackendCache.set(baseUrl, "local");
+
+    return {
+      ok: true,
+      data: { backend: "local", status: getActiveLocalAuthVault().getStatus() },
+    };
+  }
+
+  resolvedBackendCache.set(baseUrl, "cloudflare");
+
+  return {
+    ok: true,
+    data: {
+      backend: "cloudflare",
+      status: {
+        authEnabled: json.authEnabled,
+        initialized: json.initialized,
+        workspaceName:
+          isJsonString(json.workspaceName) && json.workspaceName.trim()
+            ? json.workspaceName.trim()
+            : "خانه هوشمند",
+        requiresSetupKey: Boolean(json.requiresSetupKey),
+        backend: "cloudflare",
+      },
+    },
+  };
+}
+
 export function clearAuthBackendCache(workerUrl?: string): void {
   if (workerUrl) {
     resolvedBackendCache.delete(workerUrl);
@@ -387,38 +422,10 @@ export async function probeAuthStatus(): Promise<AuthActionResult<BackendResolut
       return { ok: false, error: err.error };
     }
 
-    // SAFETY: response status 200 JSON checked explicitly via isAuthStatusResponse guard
+    // SAFETY: the Worker payload is validated before it becomes the backend status.
     const json = (await res.json()) as JsonValue;
 
-    if (!isAuthStatusResponse(json)) {
-      offlineFallbackWorkerUrls.delete(baseUrl);
-      resolvedBackendCache.set(baseUrl, "local");
-
-      return {
-        ok: true,
-        data: { backend: "local", status: getActiveLocalAuthVault().getStatus() },
-      };
-    }
-
-    offlineFallbackWorkerUrls.delete(baseUrl);
-    resolvedBackendCache.set(baseUrl, "cloudflare");
-
-    return {
-      ok: true,
-      data: {
-        backend: "cloudflare",
-        status: {
-          authEnabled: json.authEnabled,
-          initialized: json.initialized,
-          workspaceName:
-            isJsonString(json.workspaceName) && json.workspaceName.trim()
-              ? json.workspaceName.trim()
-              : "خانه هوشمند",
-          requiresSetupKey: Boolean(json.requiresSetupKey),
-          backend: "cloudflare",
-        },
-      },
-    };
+    return resolveAuthStatusResponse(baseUrl, json);
   } catch {
     return (
       resolveOfflineAuthFallback(baseUrl) ?? {

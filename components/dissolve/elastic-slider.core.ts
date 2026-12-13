@@ -23,6 +23,7 @@ import {
   value,
   vibrate,
 } from "./kit";
+import { capturePointer } from "@/lib/touch";
 
 export const ELASTIC_SLIDER_SIZES = {
   sm: { height: 32, font: 13, pad: 12 },
@@ -479,9 +480,7 @@ export function createElasticSlider(
       if (Math.abs(dx) < 4) return;
       ptr.drag = true;
 
-      try {
-        host.setPointerCapture(e.pointerId);
-      } catch {}
+      capturePointer(host, e.pointerId);
 
       host.style.cursor = "grabbing";
     }
