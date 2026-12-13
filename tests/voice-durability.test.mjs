@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { usePreferencesStore } from "../features/iot/hooks/usePreferencesStore.ts";
 import { setActiveAuthUserSnapshot } from "../lib/authSessionBridge.ts";
 import {
   readVoiceJournal,
@@ -92,4 +93,57 @@ test("closed routes preserve digital timers and never partially dispatch unautho
   assert.ok(routes.some((r) => r.phrase === "اتاق روشن کن"));
   assert.ok(!routes.some((r) => r.phrase === invalid.phrase));
   assert.deepEqual(buildNativeVoiceRoutes([{ ...segment, type: "input" }], [], [], [command]), []);
+});
+
+test("v16 applies voice defaults once without opting into closed-task listening", () => {
+  const { migrate, version } = usePreferencesStore.persist.getOptions();
+  assert.equal(version, 16);
+  const choices = {
+    alwaysOnVoiceEnabled: false,
+    alwaysOnWakeWordEnabled: false,
+    alwaysOnWakeWord: "سلام خانه",
+    alwaysOnSensitivity: "balanced",
+    alwaysOnContinueWhenAppClosed: false,
+    voskGrammarBiasEnabled: false,
+  };
+  const upgraded = migrate(choices, 15);
+  assert.equal(upgraded.alwaysOnVoiceEnabled, true);
+  assert.equal(upgraded.alwaysOnWakeWordEnabled, true);
+  assert.equal(upgraded.alwaysOnWakeWord, "هی خانه");
+  assert.equal(upgraded.alwaysOnSensitivity, "quiet");
+  assert.equal(upgraded.alwaysOnContinueWhenAppClosed, false);
+  assert.equal(upgraded.voskGrammarBiasEnabled, false);
+  for (const v of [16, 17]) {
+    const restored = migrate(choices, v);
+    for (const [key, value] of Object.entries(choices)) assert.equal(restored[key], value);
+  }
+});
+
+test("pre-auth edits and tombstones survive in a deterministic isolated local scope", () => {
+  const storage = new Map();
+  const previous = globalThis.window;
+  globalThis.window = {
+    localStorage: {
+      getItem: (key) => storage.get(key),
+      setItem: (key, val) => storage.set(key, val),
+    },
+  };
+  try {
+    setActiveAuthUserSnapshot(null);
+    const key = voiceScope();
+    assert.ok(key);
+    assert.equal(saveVoiceEdits([], [command]), true);
+    assert.deepEqual(JSON.parse(storage.get(key)).commands, [command]);
+    setActiveAuthUserSnapshot({ id: ":local" });
+    assert.notEqual(voiceScope(), key);
+    assert.equal(readVoiceJournal(), null);
+    setActiveAuthUserSnapshot(null);
+    assert.equal(voiceScope(), key);
+    assert.deepEqual(readVoiceJournal().commands, [command]);
+    assert.equal(saveVoiceEdits([command], []), true);
+    assert.deepEqual(reconcileVoiceCommands([command]), []);
+  } finally {
+    setActiveAuthUserSnapshot(null);
+    globalThis.window = previous;
+  }
 });
