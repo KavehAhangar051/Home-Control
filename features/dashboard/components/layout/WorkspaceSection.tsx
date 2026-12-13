@@ -302,7 +302,9 @@ function SubsectionTabs<T extends string>({
       <TabsList
         aria-label={ariaLabel}
         className={
-          stretch ? "w-full shadow-none [&>div]:flex-1 [&>div>button]:w-full" : "shadow-xs"
+          stretch
+            ? "w-max min-w-full shadow-none [&>div]:min-w-fit [&>div]:flex-auto [&>div]:shrink-0 [&>div>button]:w-full"
+            : "shadow-xs"
         }
       >
         {items.map((tab) => {
@@ -315,7 +317,7 @@ function SubsectionTabs<T extends string>({
               icon={<TabIcon aria-hidden="true" strokeWidth={1.75} className="size-3.5 shrink-0" />}
               className={
                 stretch
-                  ? "min-h-11 min-w-0 flex-1 px-2 py-1.5 text-xs font-semibold"
+                  ? "min-h-11 shrink-0 px-3 py-1.5 text-xs font-semibold sm:min-h-9 sm:px-3.5"
                   : "min-h-11 sm:min-h-9 px-3 py-1.5 text-xs font-semibold sm:px-3.5 sm:text-xs"
               }
             >

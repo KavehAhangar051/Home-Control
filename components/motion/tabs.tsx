@@ -249,7 +249,7 @@ const LIST_CLASSES: Record<Variant, string> = {
 };
 
 const CONTROL_BUTTON_CLASS =
-  "absolute inset-y-1 z-20 inline-flex w-8 cursor-pointer items-center justify-center rounded-full bg-card-bg-solid/90 text-text-primary shadow-2xs ring-1 ring-border-color/60 backdrop-blur-xs transition-opacity hover:bg-card-hover-bg hover:opacity-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent3 disabled:pointer-events-none disabled:opacity-0 sm:inset-y-0 sm:w-9 sm:bg-transparent sm:shadow-none sm:ring-0 sm:backdrop-blur-none sm:hover:bg-transparent sm:hover:opacity-75";
+  "absolute inset-y-1 z-20 inline-flex w-7 cursor-pointer items-center justify-center rounded-full bg-card-bg-solid/90 text-text-primary shadow-2xs ring-1 ring-border-color/60 backdrop-blur-xs transition-opacity hover:bg-card-hover-bg hover:opacity-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent3 disabled:pointer-events-none disabled:opacity-0 sm:inset-y-0 sm:w-9 sm:bg-transparent sm:shadow-none sm:ring-0 sm:backdrop-blur-none sm:hover:bg-transparent sm:hover:opacity-75";
 
 export function TabsList({
   children,
@@ -331,8 +331,9 @@ export function TabsList({
         Math.min(max, rtl ? max + viewport.scrollLeft : viewport.scrollLeft),
       );
 
-      const left = frameRect.left + (fromLeft > 1 ? 36 : 0);
-      const right = frameRect.right - (fromLeft < max - 1 ? 36 : 0);
+      const edgeInset = viewport.clientWidth < 480 ? 28 : 36;
+      const left = frameRect.left + (fromLeft > 1 ? edgeInset : 0);
+      const right = frameRect.right - (fromLeft < max - 1 ? edgeInset : 0);
 
       const delta =
         itemRect.left < left
@@ -470,6 +471,7 @@ export function TabsList({
     place();
 
     const observer = new ResizeObserver(place);
+    observer.observe(list);
 
     for (const tab of list.querySelectorAll('[role="tab"]')) {
       if (tab.parentElement) observer.observe(tab.parentElement);
@@ -675,7 +677,7 @@ export function TabsList({
     () =>
       edges.overflow
         ? {
-            maskImage: `linear-gradient(to right, ${edges.left ? "transparent, black 36px" : "black, black 0px"}, ${edges.right ? "black calc(100% - 36px), transparent" : "black 100%"})`,
+            maskImage: `linear-gradient(to right, ${edges.left ? "transparent, black 24px" : "black, black 0px"}, ${edges.right ? "black calc(100% - 24px), transparent" : "black 100%"})`,
           }
         : undefined,
     [edges.overflow, edges.left, edges.right],
@@ -699,9 +701,9 @@ export function TabsList({
           aria-controls={viewportId}
           disabled={!edges.left}
           onClick={() => scroll(-1)}
-          className={cn(CONTROL_BUTTON_CLASS, "left-1 sm:left-0 sm:rounded-l-full")}
+          className={cn(CONTROL_BUTTON_CLASS, "left-0.5 sm:left-0 sm:rounded-l-full")}
         >
-          <ChevronLeft className="size-4" aria-hidden="true" />
+          <ChevronLeft className="size-3.5 sm:size-4" aria-hidden="true" />
         </button>
       )}
       <m.div
@@ -709,7 +711,7 @@ export function TabsList({
         id={viewportId}
         layoutScroll
         className={cn(
-          "w-full min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          "w-full min-w-0 overflow-x-auto overscroll-x-contain touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           edges.overflow && "[border-radius:inherit]",
         )}
         style={viewportMaskStyle}
@@ -732,13 +734,13 @@ export function TabsList({
       {edges.overflow && edges.left && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 rounded-l-[inherit] bg-gradient-to-r from-card-bg-solid via-card-bg-solid/80 to-transparent"
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-6 rounded-l-[inherit] bg-gradient-to-r from-card-bg-solid via-card-bg-solid/75 to-transparent sm:w-9"
         />
       )}
       {edges.overflow && edges.right && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 rounded-r-[inherit] bg-gradient-to-l from-card-bg-solid via-card-bg-solid/80 to-transparent"
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-6 rounded-r-[inherit] bg-gradient-to-l from-card-bg-solid via-card-bg-solid/75 to-transparent sm:w-9"
         />
       )}
       {edges.overflow && (
@@ -748,9 +750,9 @@ export function TabsList({
           aria-controls={viewportId}
           disabled={!edges.right}
           onClick={() => scroll(1)}
-          className={cn(CONTROL_BUTTON_CLASS, "right-1 sm:right-0 sm:rounded-r-full")}
+          className={cn(CONTROL_BUTTON_CLASS, "right-0.5 sm:right-0 sm:rounded-r-full")}
         >
-          <ChevronRight className="size-4" aria-hidden="true" />
+          <ChevronRight className="size-3.5 sm:size-4" aria-hidden="true" />
         </button>
       )}
     </div>
