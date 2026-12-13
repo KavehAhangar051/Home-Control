@@ -33,6 +33,7 @@ import {
   writeKvSync,
 } from "@/lib/localDb/indexedKv";
 import { useBridgeAuthUser } from "../useBridgeAuthUser";
+import { buildEspConfig } from "./core/buildEspConfig";
 
 import {
   type CloudflareInitSyncOptions,
@@ -177,6 +178,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
   const activeBridgeUserId = bridgeUser?.id ?? null;
 
   const bypassedRef = useRef(false);
+  const syncGenerationRef = useRef(0);
   const triggeredAutoRefreshKeysRef = useRef<Set<string>>(new Set());
   const lastSilentVisibilityRefreshRef = useRef(0);
 
@@ -287,6 +289,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
   const initCloudflareSync = useCallback(
     async (options?: CloudflareInitSyncOptions) => {
       bypassedRef.current = false;
+      const requestGeneration = ++syncGenerationRef.current;
       await hydrateLocalStorageVault();
 
       return executeCloudflareInitSync(
@@ -296,6 +299,8 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
           isOnline: () => globalThis.navigator?.onLine !== false,
           isBypassed: () => bypassedRef.current,
           fetchConfig: (timeoutMs) => fetchConfigFromCloudflare({ timeoutMs, retryAttempts: 1 }),
+          getLocalConfigSignature: () => JSON.stringify(buildEspConfig(useIoTStore.getState())),
+          isCurrentRequest: () => requestGeneration === syncGenerationRef.current,
           readLocalCache,
           writeLocalCache: (cfConfig) => {
             if (globalThis.window === undefined) return false;
