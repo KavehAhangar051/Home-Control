@@ -937,7 +937,11 @@
   animation-play-state: paused !important;
 }
 
-/* Pause infinite decorative animations when the browser tab is hidden */
+/* Pause infinite decorative animations when the browser tab is hidden or during active card drag */
+html[data-dragging="true"] .animate-pulse,
+html[data-dragging="true"] .animate-ping,
+html[data-dragging="true"] .animate-spin,
+html[data-dragging="true"] .animate-bounce,
 html[data-page-hidden="true"] .header-title-marquee-track,
 html[data-page-hidden="true"] .beui-text-shimmer,
 html[data-page-hidden="true"] .animate-node-spark,
@@ -946,8 +950,14 @@ html[data-page-hidden="true"] .animate-port-wakeup,
 html[data-page-hidden="true"] .animate-pulse,
 html[data-page-hidden="true"] .animate-ping,
 html[data-page-hidden="true"] .animate-spin {
-  /* biome-ignore lint/complexity/noImportantStyles: Pauses continuous GPU timers in hidden tabs */
+  /* biome-ignore lint/complexity/noImportantStyles: Pauses continuous GPU timers in hidden tabs and during active DnD */
   animation-play-state: paused !important;
+}
+
+/* Keep inactive cards static while dragging so mobile DnD stays locked at 60fps */
+html[data-dragging="true"] [data-sortable-card] {
+  /* biome-ignore lint/complexity/noImportantStyles: Prevents hover/shadow repaint churn on non-dragged cards during active DnD */
+  transition: none !important;
 }
 
 /* Drop explicit compositor promotion hints while hidden; the browser may reclaim idle GPU layers. */

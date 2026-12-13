@@ -1,35 +1,53 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
 import { Lightbulb, Sparkles, Square } from "lucide-react";
+import { useEffect, useMemo } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Button } from "@/components/ui/button";
 import { LIGHTING_TABS } from "@/features/dashboard";
-import { useIoTStore } from "@/features/iot";
-import { isAnalogOutputSegment } from "@/features/iot";
-import { isLightingOutputSegment } from "@/features/iot";
+import type { Segment } from "@/features/iot";
+import { isAnalogOutputSegment, isLightingOutputSegment, useIoTStore } from "@/features/iot";
 import {
+  setLightingPreviewActive,
   stopFlasher,
   syncSelectedLightingSegments,
   updateFlasherConfig,
+  useLightingEngineIsRunning,
   useLightingEngineSnapshot,
 } from "../lightingEngine";
 import FlasherStudioPanel from "./FlasherStudioPanel";
 import LightingDevicesPanel from "./LightingDevicesPanel";
 
+function FlasherStudioContainer({ lightingSegments }: { lightingSegments: Segment[] }) {
+  const snapshot = useLightingEngineSnapshot();
+
+  return <FlasherStudioPanel lightingSegments={lightingSegments} snapshot={snapshot} />;
+}
+
 export default function LightingWorkspace() {
   const segments = useIoTStore((s) => s.segments);
   const pinsState = useIoTStore((s) => s.pinsState);
+  const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const activeLightingTab = useIoTStore((s) => s.activeLightingTab);
   const setActiveLightingTab = useIoTStore((s) => s.setActiveLightingTab);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
 
-  const snapshot = useLightingEngineSnapshot();
+  const isRunning = useLightingEngineIsRunning();
 
   const lightingSegments = useMemo(
     () => segments.filter((segment) => isLightingOutputSegment(segment)),
     [segments],
   );
+
+  // Only emit live per-tick preview frames while the user is actively viewing the Flasher Studio tab.
+  useEffect(() => {
+    const isPreviewVisible = activeWorkspaceView === "lighting" && activeLightingTab === "flasher";
+    setLightingPreviewActive(isPreviewVisible);
+
+    return () => {
+      setLightingPreviewActive(false);
+    };
+  }, [activeLightingTab, activeWorkspaceView]);
 
   // Redirect cleanly back to Home if the user deletes or reclassifies their last lighting device.
   useEffect(() => {
@@ -45,16 +63,10 @@ export default function LightingWorkspace() {
 
     const validFiltered = syncSelectedLightingSegments(lightingSegments);
 
-    if (
-      snapshot.config.selectedSegmentIds.length === 0 &&
-      !snapshot.isRunning &&
-      lightingSegments.length > 0
-    ) {
+    if (validFiltered.length === 0 && !isRunning && lightingSegments.length > 0) {
       updateFlasherConfig({ selectedSegmentIds: lightingSegments.map((s) => s.id) });
-    } else if (validFiltered.length !== snapshot.config.selectedSegmentIds.length) {
-      updateFlasherConfig({ selectedSegmentIds: validFiltered });
     }
-  }, [lightingSegments, snapshot.config.selectedSegmentIds.length, snapshot.isRunning]);
+  }, [isRunning, lightingSegments]);
 
   if (lightingSegments.length === 0) {
     return null;
@@ -109,7 +121,7 @@ export default function LightingWorkspace() {
           <span className="rounded-lg border border-border-color bg-card-bg px-2.5 py-1.5">
             {digitalCount} دیجیتال · {analogCount} دیمر PWM
           </span>
-          {snapshot.isRunning && (
+          {isRunning && (
             <Button
               variant="destructive"
               size="sm"
@@ -125,9 +137,9 @@ export default function LightingWorkspace() {
       </div>
 
       {activeLightingTab === "devices" ? (
-        <LightingDevicesPanel lightingSegments={lightingSegments} snapshot={snapshot} />
+        <LightingDevicesPanel lightingSegments={lightingSegments} isFlasherRunning={isRunning} />
       ) : (
-        <FlasherStudioPanel lightingSegments={lightingSegments} snapshot={snapshot} />
+        <FlasherStudioContainer lightingSegments={lightingSegments} />
       )}
     </div>
   );

@@ -250,10 +250,36 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     };
   }, []);
 
-  const selectedRange = RANGE_OPTIONS.find((option) => option.id === rangeId) ?? RANGE_OPTIONS[0];
+  const selectedRange = useMemo(
+    () => RANGE_OPTIONS.find((option) => option.id === rangeId) ?? RANGE_OPTIONS[0],
+    [rangeId],
+  );
 
-  const allPoints = selectedSensor ? (history[selectedSensor.id] ?? EMPTY_POINTS) : EMPTY_POINTS;
+  const selectedSensorIdResolved = selectedSensor?.id ?? "";
+  const allPoints = useMemo(
+    () =>
+      selectedSensorIdResolved ? (history[selectedSensorIdResolved] ?? EMPTY_POINTS) : EMPTY_POINTS,
+    [history, selectedSensorIdResolved],
+  );
   const sensorIds = useMemo(() => sensors.map((sensor) => sensor.id), [sensors]);
+
+  // Memoize a stable revision signature so worker stats/chart recomputation only runs when
+  // the active sensor's series, range, or any tracked sensor's latest reading actually changes.
+  const activeHistoryRevision = useMemo(() => {
+    const selectedTail = allPoints.length > 0 ? allPoints[allPoints.length - 1] : null;
+    let latestSignature = `${selectedSensorIdResolved}:${allPoints.length}:${selectedTail?.at ?? 0}:${selectedTail?.value ?? 0}`;
+
+    for (let i = 0; i < sensorIds.length; i += 1) {
+      const id = sensorIds[i];
+
+      if (id === selectedSensorIdResolved) continue;
+      const list = history[id];
+      const tail = list && list.length > 0 ? list[list.length - 1] : null;
+      latestSignature += `|${id}:${tail?.at ?? 0}:${tail?.value ?? 0}`;
+    }
+
+    return latestSignature;
+  }, [allPoints, history, selectedSensorIdResolved, sensorIds]);
 
   const [analyticsSummary, setAnalyticsSummary] =
     useState<SensorAnalyticsComputeResult>(EMPTY_ANALYTICS_SUMMARY);
@@ -261,14 +287,15 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   const analyticsJobIdRef = useRef(0);
 
   useEffect(() => {
+    void activeHistoryRevision;
     let active = true;
     analyticsJobIdRef.current += 1;
     const jobId = analyticsJobIdRef.current;
 
     void computeSensorAnalyticsInWorker({
-      history,
+      history: historyRef.current,
       sensorIds,
-      selectedSensorId: selectedSensor?.id ?? "",
+      selectedSensorId: selectedSensorIdResolved,
       rangeSeconds: selectedRange.seconds,
       nowMs: referenceNow,
     }).then((result) => {
@@ -279,7 +306,13 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     return () => {
       active = false;
     };
-  }, [history, referenceNow, selectedRange.seconds, selectedSensor?.id, sensorIds]);
+  }, [
+    activeHistoryRevision,
+    referenceNow,
+    selectedRange.seconds,
+    selectedSensorIdResolved,
+    sensorIds,
+  ]);
 
   const { chartPoints, statistics, statistics24h, freshness, trend } = analyticsSummary;
   const windowStart = analyticsSummary.windowStart || referenceNow - selectedRange.seconds * 1000;

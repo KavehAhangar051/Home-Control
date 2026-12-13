@@ -53,7 +53,7 @@ function GroupAvatar({ icon, isDenseHeader }: { icon?: string; isDenseHeader: bo
  * the group drag handle and room identity on the right (RTL start)
  * and layout/segment/settings controls on the left (RTL end).
  */
-export default function GroupHeader({
+function GroupHeader({
   id,
   segmentCount,
   maxCols,
@@ -191,3 +191,5 @@ export default function GroupHeader({
     </div>
   );
 }
+
+export default React.memo(GroupHeader);

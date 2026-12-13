@@ -9,9 +9,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { Segment } from "@/features/iot";
-import { useIoTStore } from "@/features/iot";
-import { analogDutyToPercent, clampPwmResolution, isAnalogOutputSegment } from "@/features/iot";
-import { formatSegmentPinLabel } from "@/features/iot";
+import {
+  analogDutyToPercent,
+  clampPwmResolution,
+  formatSegmentPinLabel,
+  isAnalogOutputSegment,
+  useIoTStore,
+} from "@/features/iot";
 import { cn } from "@/lib/utils";
 import {
   type LightingEngineSnapshot,
@@ -43,6 +47,61 @@ function formatCountdown(seconds: number): string {
   return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
+const LiveLampPill = memo(function LiveLampPill({
+  seg,
+  preview,
+}: {
+  seg: Segment;
+  preview: LightingEngineSnapshot["livePreviewById"][string] | undefined;
+}) {
+  const isAnalog = isAnalogOutputSegment(seg);
+  const pinOn = useIoTStore((s) => Boolean(s.pinsState[seg.pin]));
+  const rawDuty = useIoTStore((s) => s.pinsAnalogValue[seg.pin] ?? 0);
+  const storedRes = useIoTStore((s) => s.pinsPwmResolution[seg.pin]);
+
+  const res = clampPwmResolution(storedRes ?? seg.pwmResolution);
+  const livePercent = preview
+    ? preview.percent
+    : isAnalog
+      ? analogDutyToPercent(rawDuty, res)
+      : pinOn
+        ? 100
+        : 0;
+  const isLit = preview ? preview.on : isAnalog ? livePercent > 0 : pinOn;
+  const normalizedLevel = isLit ? Math.max(0.35, livePercent / 100) : 0.3;
+  const dotScale = isLit ? 0.9 + (livePercent / 100) * 0.25 : 0.85;
+
+  return (
+    <div
+      className={cn(
+        "inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs [contain:layout_style_paint] transition-colors duration-150",
+        isLit
+          ? "border-accent3/50 bg-accent3/12 text-text-primary"
+          : "border-border-color bg-bg-main/70 text-text-secondary",
+      )}
+    >
+      <span
+        className="size-2.5 shrink-0 rounded-full transition-[transform,opacity] duration-100 ease-out"
+        style={{
+          backgroundColor: isLit ? "var(--accent3)" : "var(--text-muted)",
+          opacity: normalizedLevel,
+          transform: `scale(${dotScale})`,
+        }}
+        aria-hidden="true"
+      />
+      <span className="max-w-36 truncate font-medium">{seg.title}</span>
+      {isAnalog && (
+        <span
+          dir="ltr"
+          className="font-mono text-[11px] font-semibold tabular-nums text-text-secondary"
+        >
+          {livePercent}%
+        </span>
+      )}
+    </div>
+  );
+});
+
 const LiveLampMonitor = memo(function LiveLampMonitor({
   selectedSegments,
   livePreviewById,
@@ -50,63 +109,13 @@ const LiveLampMonitor = memo(function LiveLampMonitor({
   selectedSegments: Segment[];
   livePreviewById: LightingEngineSnapshot["livePreviewById"];
 }) {
-  const pinsState = useIoTStore((s) => s.pinsState);
-  const pinsAnalogValue = useIoTStore((s) => s.pinsAnalogValue);
-  const pinsPwmResolution = useIoTStore((s) => s.pinsPwmResolution);
-
   if (selectedSegments.length === 0) return null;
 
   return (
     <div className="flex flex-wrap gap-fluid-xs border-t border-border-color/70 pt-fluid-sm">
-      {selectedSegments.map((seg) => {
-        const isAnalog = isAnalogOutputSegment(seg);
-        const preview = livePreviewById[seg.id];
-        const res = clampPwmResolution(pinsPwmResolution[seg.pin] ?? seg.pwmResolution);
-
-        const livePercent = preview
-          ? preview.percent
-          : isAnalog
-            ? analogDutyToPercent(pinsAnalogValue[seg.pin] ?? 0, res)
-            : pinsState[seg.pin]
-              ? 100
-              : 0;
-
-        const isLit = preview
-          ? preview.on
-          : isAnalog
-            ? livePercent > 0
-            : Boolean(pinsState[seg.pin]);
-
-        return (
-          <div
-            key={seg.id}
-            className={cn(
-              "inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs transition-colors duration-150",
-              isLit
-                ? "border-accent3/50 bg-accent3/12 text-text-primary"
-                : "border-border-color bg-bg-main/70 text-text-secondary",
-            )}
-          >
-            <span
-              className="size-2.5 shrink-0 rounded-full transition-opacity duration-75"
-              style={{
-                backgroundColor: isLit ? "var(--accent3)" : "var(--text-muted)",
-                opacity: isLit ? Math.max(0.35, livePercent / 100) : 0.3,
-              }}
-              aria-hidden="true"
-            />
-            <span className="max-w-36 truncate font-medium">{seg.title}</span>
-            {isAnalog && (
-              <span
-                dir="ltr"
-                className="font-mono text-[11px] font-semibold tabular-nums text-text-secondary"
-              >
-                {livePercent}%
-              </span>
-            )}
-          </div>
-        );
-      })}
+      {selectedSegments.map((seg) => (
+        <LiveLampPill key={seg.id} seg={seg} preview={livePreviewById[seg.id]} />
+      ))}
     </div>
   );
 });

@@ -1,8 +1,12 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { Segment } from "@/features/iot";
-import { useIoTStore } from "@/features/iot";
-import { analogDutyToPercent, clampPwmResolution, isAnalogOutputSegment } from "@/features/iot";
-import { isLightingOutputSegment } from "@/features/iot";
+import {
+  analogDutyToPercent,
+  clampPwmResolution,
+  isAnalogOutputSegment,
+  isLightingOutputSegment,
+  useIoTStore,
+} from "@/features/iot";
 import {
   dispatchLightingFrame,
   type LightingFrameEntry,
@@ -244,6 +248,54 @@ class LightingEngineController {
   private prevAnalogDuty = new Map<string, number>();
   private prevDigitalState = new Map<string, boolean>();
   private prevRandomByPin = new Map<string, boolean>();
+  private isPagePaused = false;
+  private previewSurfaceActive = false;
+  private visibilityAttached = false;
+
+  private isDocumentHidden(): boolean {
+    if (typeof document === "undefined") return false;
+
+    return document.hidden || document.documentElement.dataset.pageHidden === "true";
+  }
+
+  private handleVisibilityChange = (): void => {
+    if (!this.snapshot.isRunning) return;
+
+    const hidden = this.isDocumentHidden();
+
+    if (hidden) {
+      if (!this.isPagePaused) {
+        this.isPagePaused = true;
+        this.clearTimers();
+      }
+    } else if (this.isPagePaused) {
+      this.isPagePaused = false;
+      this.scheduleTimers();
+    }
+  };
+
+  private attachVisibilityListeners(): void {
+    if (this.visibilityAttached || typeof document === "undefined") return;
+    this.visibilityAttached = true;
+    document.addEventListener("visibilitychange", this.handleVisibilityChange);
+    document.addEventListener("dashboard:pagevisibilitychange", this.handleVisibilityChange);
+  }
+
+  private detachVisibilityListeners(): void {
+    if (!this.visibilityAttached || typeof document === "undefined") return;
+    this.visibilityAttached = false;
+    document.removeEventListener("visibilitychange", this.handleVisibilityChange);
+    document.removeEventListener("dashboard:pagevisibilitychange", this.handleVisibilityChange);
+  }
+
+  setPreviewSurfaceActive(active: boolean): void {
+    if (this.previewSurfaceActive === active) return;
+    this.previewSurfaceActive = active;
+
+    if (active && this.snapshot.isRunning) {
+      this.emit();
+    }
+  }
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -350,6 +402,13 @@ class LightingEngineController {
 
     dispatchLightingFrame(entries, this.prevAnalogDuty, this.prevDigitalState);
 
+    if (!this.previewSurfaceActive || this.isDocumentHidden()) {
+      // Advance internal step without rebuilding livePreviewById or waking React UI off-tab.
+      this.snapshot.stepIndex = nextStep;
+
+      return;
+    }
+
     const preview: Record<string, LivePreviewEntry> = {};
 
     for (const entry of entries) {
@@ -370,6 +429,13 @@ class LightingEngineController {
   private scheduleTimers(): void {
     this.clearTimers();
 
+    if (this.isDocumentHidden()) {
+      this.isPagePaused = true;
+
+      return;
+    }
+
+    this.isPagePaused = false;
     const delayMs = resolveTickDelayMs(this.snapshot.config);
 
     this.tickTimer = setInterval(() => {
@@ -486,6 +552,7 @@ class LightingEngineController {
     };
 
     this.executeTick(0);
+    this.attachVisibilityListeners();
     this.scheduleTimers();
 
     return true;
@@ -495,6 +562,8 @@ class LightingEngineController {
     const wasRunning = this.snapshot.isRunning;
 
     this.clearTimers();
+    this.detachVisibilityListeners();
+    this.isPagePaused = false;
 
     const affectedSegments = this.resolveTargetSegments(this.snapshot.activeSegmentIds);
     const behavior = overrideBehavior ?? this.snapshot.config.stopBehavior;
@@ -573,6 +642,16 @@ export function useLightingEngineSnapshot(): LightingEngineSnapshot {
     lightingEngine.getSnapshot,
     lightingEngine.getSnapshot,
   );
+}
+
+const getEngineIsRunning = (): boolean => lightingEngine.getSnapshot().isRunning;
+
+export function useLightingEngineIsRunning(): boolean {
+  return useSyncExternalStore(lightingEngine.subscribe, getEngineIsRunning, RETURN_FALSE);
+}
+
+export function setLightingPreviewActive(active: boolean): void {
+  lightingEngine.setPreviewSurfaceActive(active);
 }
 
 /**

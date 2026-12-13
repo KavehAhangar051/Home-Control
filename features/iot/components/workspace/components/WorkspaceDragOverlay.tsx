@@ -34,6 +34,12 @@ function resolveOverlayGroupCols(
   return getEffectiveGroupsCols(Math.max(groupIndex, 0), groupsOrder.length, groupsCols);
 }
 
+const OVERLAY_WRAPPER_STYLE: React.CSSProperties = {
+  opacity: 0.85,
+  cursor: "grabbing",
+  willChange: "transform",
+};
+
 export default function WorkspaceDragOverlay({
   groupsOrder,
   groupConfigs,
@@ -48,12 +54,12 @@ export default function WorkspaceDragOverlay({
   handleUpdateSegmentRule,
 }: WorkspaceDragOverlayProps) {
   const isMobilePortrait = useMediaQuery("(max-width: 767px) and (orientation: portrait)");
-  const segments = useIoTStore((state) => state.segments);
 
   return (
     <DragOverlay>
       {(source) => {
         const sourceId = String(source.id);
+        const segments = useIoTStore.getState().segments;
 
         if (source.type === "Segment") {
           const activeSegment = segments.find((segment) => segment.id === sourceId);
@@ -67,7 +73,7 @@ export default function WorkspaceDragOverlay({
           const effectiveGroupsCols = resolveOverlayGroupCols(segments, groupId, groupsCols);
 
           return (
-            <div style={{ opacity: 0.8, cursor: "grabbing" }}>
+            <div style={OVERLAY_WRAPPER_STYLE}>
               <SortableSegmentCard
                 segment={activeSegment}
                 onRemove={handleRemoveSegment}
@@ -96,7 +102,7 @@ export default function WorkspaceDragOverlay({
           const groupMaxCols = groupConfigs[groupId]?.maxCols || 3;
 
           return (
-            <div style={{ opacity: 0.8, cursor: "grabbing" }}>
+            <div style={OVERLAY_WRAPPER_STYLE}>
               <SortableGroup
                 id={groupId}
                 index={Math.max(groupsOrder.indexOf(groupId), 0)}
