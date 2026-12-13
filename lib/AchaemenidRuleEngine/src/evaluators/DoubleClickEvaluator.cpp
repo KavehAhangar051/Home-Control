@@ -122,7 +122,7 @@ HOT_PATH bool DoubleClickEvaluator::onStateReleaseFast(int sourcePin, bool relea
       _ctx.pinManager->setDoubleClickTimerIdByPin(sourcePin, uniuno::TimerHandle());
     }
 
-    const RuleContext ctxCopy = _ctx;
+    RuleContext ctxCopy = _ctx;
     const uint16_t packedPinPol = static_cast<uint16_t>(
         (static_cast<uint16_t>(static_cast<uint8_t>(sourcePin)) & 0xFFU) | (releasedState ? 0x100U : 0x000U));
     uniuno::TimerHandle dcTimer = _ctx.appTimer->setTimeout(
