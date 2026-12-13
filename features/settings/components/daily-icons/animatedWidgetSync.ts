@@ -12,7 +12,7 @@ import {
   syncAnimatedIconWidgetDay,
 } from "@/lib/capacitor/animated-icon-widget";
 import { blobToBase64, blobToPngBase64 } from "./dailyIconConversion";
-import { getDailyIconBlob } from "./dailyIconStorage";
+import { getDailyIconBlob } from "@/features/settings/services/daily-icons/dailyIconStorage";
 
 const syncedAssignmentsByProfile = new Map<string, Map<DailyIconDay, string>>();
 let syncGeneration = 0;

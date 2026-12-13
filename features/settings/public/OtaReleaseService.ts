@@ -1,1 +1,1 @@
-export * from "../components/ota-section/otaReleaseService";
+export * from "../services/ota/otaReleaseService";
