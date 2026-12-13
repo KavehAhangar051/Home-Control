@@ -1493,6 +1493,7 @@ The Android Capacitor bridge supports user-imported Vosk speech models without c
 - The active model ID is stored in Android SharedPreferences. Model files and metadata remain in app-private storage and are removed when the user deletes the model or uninstalls the app.
 - Android voice sessions use the active Vosk model through Vosk Android SpeechService and emit the existing speech partial/result/error events. When no Vosk model is active, the existing Android SpeechRecognizer path remains the fallback.
 - The TypeScript voice-session adapter, transcript events, command matching, semantic/exact matching, macro execution, segment actions, ESP32 commands and MQTT/WebSocket contracts remain unchanged.
+- Stage 1A prepares Sherpa ONNX 1.12.34 (official static ONNX Runtime AAR) and a dormant `SileroVadGate`. To provision it, place [Silero VAD v5.1.2](https://github.com/snakers4/silero-vad/blob/v5.1.2/src/silero_vad/data/silero_vad.onnx) under `filesDir/silero_vad.onnx` or `android/app/src/main/assets/silero_vad.onnx`. The gate checks size and SHA-256 before JNI initialization; absence leaves it unavailable. The listening loop does not use the gate yet.
 - Vosk 0.3.75 and JNA 5.18.1 are included by the Android preparation script. R8 keep rules preserve Vosk/JNA reflection and native loading.
 - This implementation targets Android only. iOS continues to use its existing Apple Speech Framework plugin and is not changed by this feature.
 
