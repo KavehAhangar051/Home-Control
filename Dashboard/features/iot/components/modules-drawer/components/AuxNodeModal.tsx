@@ -379,7 +379,7 @@ export default function AuxNodeModal() {
                   tabIndex={-1}
                   className="bezel-shell relative z-10 flex max-h-[min(88dvh,720px)] w-full max-w-md flex-col overflow-hidden shadow-2xl"
                 >
-                  <div className="bezel-core flex min-h-0 flex-1 flex-col overflow-hidden rounded-[calc(var(--radius-2xl)-4px)] bg-card-bg-solid text-start">
+                  <div className="bezel-core flex min-h-0 flex-1 flex-col overflow-hidden bg-card-bg-solid text-start">
                     <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-color bg-card-hover-bg px-4 py-3.5">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-accent3/30 bg-accent3/12 text-accent3">

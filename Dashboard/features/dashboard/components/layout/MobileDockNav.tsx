@@ -142,7 +142,7 @@ const DockSubRow = React.memo(function DockSubRow({
       onClick={onClick}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-start text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+        "flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-start text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
         isActive
           ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
           : "text-text-secondary hover:bg-sidebar-hover/70 hover:text-text-primary",
@@ -423,7 +423,7 @@ function MobileDockNav() {
                   aria-pressed={isActive}
                   onClick={() => handleSelectDisplayMode(option.id)}
                   className={cn(
-                    "flex min-h-11 min-w-0 cursor-pointer touch-manipulation items-center justify-center gap-1 min-[360px]:gap-1.5 rounded-lg px-1.5 min-[360px]:px-2 text-[11px] min-[360px]:text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                    "flex min-h-11 min-w-0 cursor-pointer touch-manipulation items-center justify-center gap-1 min-[360px]:gap-1.5 rounded-lg px-1.5 min-[360px]:px-2 text-[11px] min-[360px]:text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                     isActive
                       ? "bg-accent3 text-accent3-foreground shadow-2xs"
                       : "text-text-secondary hover:text-text-primary",
@@ -446,7 +446,7 @@ function MobileDockNav() {
                 aria-pressed={selectedGroupFilter === null}
                 onClick={() => handleSelectGroupFilter(null)}
                 className={cn(
-                  "min-h-11 cursor-pointer touch-manipulation rounded-lg border px-2.5 py-1 text-xs font-medium transition-[background-color,border-color,color,transform] duration-120 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                  "min-h-11 cursor-pointer touch-manipulation rounded-lg border px-2.5 py-1 text-xs font-medium transition-[background-color,border-color,color,transform] duration-120 [-webkit-tap-highlight-color:transparent] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                   selectedGroupFilter === null
                     ? "border-accent3 bg-accent3/15 text-text-primary"
                     : "border-border-color bg-bg-main text-text-secondary hover:text-text-primary",
@@ -464,7 +464,7 @@ function MobileDockNav() {
                     aria-pressed={isSelected}
                     onClick={() => handleSelectGroupFilter(group)}
                     className={cn(
-                      "min-h-11 max-w-[11rem] cursor-pointer touch-manipulation truncate rounded-lg border px-2.5 py-1 text-xs font-medium transition-[background-color,border-color,color,transform] duration-120 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                      "min-h-11 max-w-[11rem] cursor-pointer touch-manipulation truncate rounded-lg border px-2.5 py-1 text-xs font-medium transition-[background-color,border-color,color,transform] duration-120 [-webkit-tap-highlight-color:transparent] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                       isSelected
                         ? "border-accent3 bg-accent3/15 text-text-primary"
                         : "border-border-color bg-bg-main text-text-secondary hover:text-text-primary",
@@ -482,7 +482,7 @@ function MobileDockNav() {
           <button
             type="button"
             onClick={handleOpenAnalytics}
-            className="flex min-h-11 w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3 text-start text-xs font-semibold text-text-secondary transition-[background-color,color,transform] duration-120 hover:bg-sidebar-hover hover:text-text-primary active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+            className="flex min-h-11 w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3 text-start text-xs font-semibold text-text-secondary transition-[background-color,color,transform] duration-120 hover:bg-sidebar-hover hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
           >
             <span className="flex min-w-0 items-center gap-2">
               <Activity
@@ -504,7 +504,7 @@ function MobileDockNav() {
           <button
             type="button"
             onClick={handleOpenUsers}
-            className="flex min-h-11 w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-xl border border-accent3/35 bg-accent3-transparent px-3 text-start text-xs font-semibold text-text-primary transition-[background-color,color,transform] duration-120 hover:bg-accent3/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+            className="flex min-h-11 w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-xl border border-accent3/35 bg-accent3-transparent px-3 text-start text-xs font-semibold text-text-primary transition-[background-color,color,transform] duration-120 hover:bg-accent3/20 [-webkit-tap-highlight-color:transparent] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
           >
             <span className="flex min-w-0 items-center gap-2">
               <ShieldCheck
@@ -605,7 +605,7 @@ function MobileDockNav() {
               onClick={() => handleSelectSettingsTab(tab.id)}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex min-h-11 w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-start text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                "flex min-h-11 w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-start text-xs font-medium transition-[background-color,color,transform] duration-120 ease-out [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                 isActive
                   ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                   : "text-text-secondary hover:bg-sidebar-hover/70 hover:text-text-primary",

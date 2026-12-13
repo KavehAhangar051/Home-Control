@@ -244,7 +244,7 @@ export default function SharedPersonalizationsPanel() {
                   </p>
                 )
               ) : (
-                <ul className="min-w-0 space-y-2 @xl/settings-card:max-h-[26rem] @xl/settings-card:overflow-y-auto">
+                <ul className="min-w-0 space-y-2 @xl/settings-card:max-h-[26rem] @xl/settings-card:overflow-y-auto @xl/settings-card:overscroll-contain">
                   {items.map((item) => (
                     <li
                       key={item.id}

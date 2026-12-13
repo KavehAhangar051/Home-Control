@@ -509,7 +509,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
             onClick={() => openAuxNodeModal()}
             aria-label="افزودن برد کمکی"
             className={
-              "inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-3 text-xs font-semibold text-text-secondary hover:border-accent3/60 hover:bg-card-hover-bg hover:text-text-primary active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 " +
+              "inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-3 text-xs font-semibold text-text-secondary hover:border-accent3/60 hover:bg-card-hover-bg hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 " +
               (animationsEnabled
                 ? "transition-[background-color,border-color,color,transform] duration-150"
                 : "transition-none") +
@@ -573,7 +573,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
                   <button
                     type="button"
                     onClick={handleCancelPlaceholder}
-                    className="inline-flex min-h-11 sm:min-h-9 cursor-pointer touch-manipulation items-center rounded-md border border-border-color bg-card-bg px-3 text-xs font-medium text-text-secondary transition-[color,transform] duration-150 hover:text-text-primary active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                    className="inline-flex min-h-11 sm:min-h-9 cursor-pointer touch-manipulation items-center rounded-md border border-border-color bg-card-bg px-3 text-xs font-medium text-text-secondary transition-[color,transform] duration-150 hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                   >
                     انصراف و بازگشت
                   </button>

@@ -245,7 +245,7 @@ export default function WorkflowHeaderBar({
           type="button"
           onClick={onRunTest}
           aria-label="تست مدار گردش کار"
-          className="inline-flex h-10 sm:h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-success px-3 sm:px-2.5 text-xs font-bold text-success-foreground transition-[background-color,transform] duration-150 ease-out hover:bg-success/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success active:scale-[0.96]"
+          className="inline-flex h-10 sm:h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-success px-3 sm:px-2.5 text-xs font-bold text-success-foreground transition-[background-color,transform] duration-150 ease-out hover:bg-success/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success [-webkit-tap-highlight-color:transparent] active:scale-[0.96]"
         >
           <Play className="size-3.5" aria-hidden="true" />
           <span className="hidden sm:inline">تست مدار</span>

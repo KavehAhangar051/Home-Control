@@ -167,7 +167,7 @@ function CompositeDeviceCard({
                       type="button"
                       onClick={handleEdit}
                       aria-label={`ویرایش تجهیز ${device.title}`}
-                      className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-colors hover:border-accent3/60 hover:text-text-primary active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                      className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-colors hover:border-accent3/60 hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                     >
                       <Pencil className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                     </button>

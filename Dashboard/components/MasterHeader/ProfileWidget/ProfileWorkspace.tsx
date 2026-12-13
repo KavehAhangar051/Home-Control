@@ -261,7 +261,7 @@ export default function ProfileWorkspace() {
             onClick={() => void logout()}
             className="border-destructive/35 text-destructive hover:bg-destructive/10"
           >
-            <LogOut className="size-3.5" aria-hidden="true" />
+            <LogOut className="size-3.5 rtl:-scale-x-100" aria-hidden="true" />
             خروج از حساب کاربری
           </Button>
         )}

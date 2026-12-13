@@ -695,7 +695,7 @@ export default function AnalogInputConfigEditor({
                 هنوز نقطه‌ای ثبت نشده است.
               </p>
             ) : (
-              <div className="max-h-36 space-y-1 overflow-y-auto p-1.5">
+              <div className="max-h-36 space-y-1 overflow-y-auto overscroll-contain p-1.5">
                 {calibration.points.map((point, index) => (
                   <div key={point.id} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
                     <Input
