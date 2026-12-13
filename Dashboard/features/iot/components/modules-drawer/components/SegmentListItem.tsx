@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
+import { DEFAULT_DUST_OPTIONS, preloadDissolve, useDissolve } from "@/components/dissolve/dust";
 import { Card } from "@/components/ui/card";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { getSegmentIcon } from "@/features/iot/utils/icons";
@@ -91,6 +91,11 @@ export default function SegmentListItem({
           <DeleteButton
             size="default"
             resetAfter={0}
+            onStatusChange={(status) => {
+              if (status === "armed") {
+                preloadDissolve({ immediate: true });
+              }
+            }}
             onConfirm={handleConfirmDelete}
             label={`حذف ${seg.title}`}
             classNames={{ confirmation: "shadow-md ring-1 ring-border/80" }}
