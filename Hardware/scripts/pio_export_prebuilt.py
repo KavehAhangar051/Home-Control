@@ -6,15 +6,20 @@ import json
 import os
 import shutil
 
-# Apply -fno-exceptions and -fno-rtti strictly to C++ units after framework builder runs
+# Apply C++-only flags after framework builder runs
 # (eliminates EH tables + RTTI typeinfo with zero cc1 warnings on .c files)
+_is_core3 = "core3" in str(env.get("PIOENV", ""))
 for _target_env in (env, projenv):
     for _flag_key in ("CXXFLAGS", "CCFLAGS"):
         if _flag_key in _target_env:
+            _drop = ("-fexceptions", "-frtti") if _is_core3 else ("-fexceptions", "-frtti", "-std=gnu++11")
             _target_env[_flag_key] = [
-                f for f in _target_env[_flag_key] if f not in ("-fexceptions", "-frtti")
+                f for f in _target_env[_flag_key] if f not in _drop
             ]
-    _target_env.AppendUnique(CXXFLAGS=["-fno-exceptions", "-fno-rtti"])
+    _cxx_add = ["-fno-exceptions", "-fno-rtti"]
+    if not _is_core3:
+        _cxx_add.insert(0, "-std=gnu++14")
+    _target_env.AppendUnique(CXXFLAGS=_cxx_add)
 
 
 def _sha256_file(path):

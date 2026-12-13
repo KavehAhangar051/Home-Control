@@ -57,6 +57,8 @@ if not _is_ble_enabled(env, os.path.join(include_dir, "ProjectConfig.h")):
             ignores.append(lib_name)
     env.GetProjectConfig().set(section, "lib_ignore", ignores)
 framework_dir = env.PioPlatform().get_package_dir("framework-arduinoespressif32")
+pio_frameworks = [str(fw).lower() for fw in env.get("PIOFRAMEWORK", [])]
+is_hybrid_espidf = "espidf" in pio_frameworks
 is_core3 = ("core3" in env.get("PIOENV", "")) or (
     bool(framework_dir) and os.path.isdir(os.path.join(framework_dir, "libraries", "Network"))
 )
@@ -78,7 +80,9 @@ local_includes = [
     os.path.join(include_dir, "ArduinoWebsockets"),
     os.path.join(include_dir, "ESP_NOW"),
 ]
-if is_core3:
+# In hybrid `arduino, espidf` mode, ESP-IDF's arduino component compiles WiFi/Network/NetworkClientSecure
+# directly into libarduino.a; only inject vendored Core v3 overrides on pure-Arduino builds.
+if is_core3 and not is_hybrid_espidf:
     local_includes.extend([
         os.path.join(include_dir, "WiFi"),
         os.path.join(include_dir, "NetworkCore"),
@@ -94,6 +98,10 @@ if framework_dir:
         if os.path.isdir(src_dir):
             env.Append(CPPPATH=[src_dir])
 
-# Apply -fno-rtti strictly to C++ units before lib_deps environments are cloned
-env.AppendUnique(CXXFLAGS=["-fno-rtti", "-include", os.path.join(include_dir, "AlgorithmCompat.h")])
+# Apply C++-only flags before lib_deps environments are cloned (never pollute ESP-IDF .c units).
+# Core v2 (IDF v4.4 / GCC 8.4) uses -std=gnu++14; Core v3 (IDF v5.5 / GCC 14.2) keeps its native C++ standard.
+cxx_flags = ["-fno-exceptions", "-fno-rtti", "-include", os.path.join(include_dir, "AlgorithmCompat.h")]
+if not is_core3:
+    cxx_flags.insert(0, "-std=gnu++14")
+env.AppendUnique(CXXFLAGS=cxx_flags)
 
