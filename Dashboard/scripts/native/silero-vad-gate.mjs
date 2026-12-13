@@ -1,7 +1,33 @@
-import { writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-/** Optional gate only. Stage 1A does not create a detector or change the recording loop. */
+const modelBytes = 2327524;
+const modelHash = "2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f";
+
+// Offline by design: only package the exact graph accepted by the native loader.
+export async function prepareSileroAsset(assets, sources) {
+  const target = path.join(assets, "silero_vad.onnx");
+  for (const source of [...sources, target]) {
+    if (!source) continue;
+    try {
+      if ((await stat(source)).size !== modelBytes) continue;
+      const bytes = await readFile(source);
+      if (createHash("sha256").update(bytes).digest("hex") !== modelHash) continue;
+      if (path.resolve(source) !== path.resolve(target)) {
+        await mkdir(assets, { recursive: true });
+        await writeFile(target, bytes);
+      }
+      console.info("[Android] Verified Silero VAD model in assets.");
+      return true;
+    } catch {
+      // Missing cache or read-only build directory: the runtime also validates before JNI.
+    }
+  }
+  console.info("[Android] Optional Silero model unavailable; mathematical VAD fallback enabled.");
+  return false;
+}
+
 export async function prepareSileroVadGate(sourceDirectory, packageName) {
   const source = String.raw`package ${packageName}
 
@@ -24,8 +50,8 @@ class SileroVadGate @JvmOverloads constructor(
         const val MODEL = "silero_vad.onnx"
         // snakers4/silero-vad v5.1.2, src/silero_vad/data/silero_vad.onnx.
         // Reject incomplete/incompatible graphs before entering the native model loader.
-        const val MODEL_BYTES = 2327524
-        const val SHA256 = "2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f"
+        const val MODEL_BYTES = ${modelBytes}
+        const val SHA256 = "${modelHash}"
 
         fun verified(input: InputStream): Boolean = input.use { stream ->
             val digest = MessageDigest.getInstance("SHA-256")

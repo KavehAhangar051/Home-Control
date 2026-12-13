@@ -11,7 +11,7 @@ import {
   prepareDailyIconShortcutsPlugin,
 } from "../scripts/native/daily-icon-shortcuts.mjs";
 import { prepareKotlinVoiceEngine } from "../scripts/native/kotlin-voice-engine.mjs";
-import { prepareSileroVadGate } from "../scripts/native/silero-vad-gate.mjs";
+import { prepareSileroAsset, prepareSileroVadGate } from "../scripts/native/silero-vad-gate.mjs";
 
 describe("Android native source generators", () => {
   it("generates package-scoped Java and Kotlin sources consistently across repeated runs", async () => {
@@ -69,7 +69,48 @@ describe("Android native source generators", () => {
       const dsp = firstPass[4];
       const closed = firstPass[6];
       const gate = firstPass[7];
-      assert.doesNotMatch(service, /SileroVadGate|sherpa\.onnx/);
+      assert.doesNotMatch(service, /sherpa\.onnx/);
+      assert.match(
+        service,
+        /nextSensitivity\.equals\(sensitivity\)[^}]*sileroVadGate\.close\(\)[^}]*new SileroVadGate/,
+      );
+      assert.match(
+        service,
+        /sileroVadGate\.acceptPcm16\(readChunk, offset, subLen\);\s+\/\/[^\n]+\s+boolean useSilero = sileroVadGate\.isAvailable/,
+      );
+      assert.equal(service.match(/useSilero \? neuralSpeech && aboveFloor/g)?.length, 2);
+      assert.ok(service.includes("meanSq >= dynamicThresholdSq && speechLikeBand"));
+      assert.ok(service.includes("meanSq >= (dynamicThresholdSq * 0.52) && speechLikeBand"));
+      assert.match(
+        service,
+        /decoder\.reset\(recognizer\);\s+sileroVadGate\.reset\(\);\s+inSpeech = false/,
+      );
+      assert.match(
+        service,
+        /finally \{[\s\S]*sileroVadGate\.close\(\);[\s\S]*decoder\.close\(\);[\s\S]*releaseSharedModel/,
+      );
+      assert.ok(service.includes("new VoiceAudioDsp.PcmRingBuffer(5 * SAMPLE_RATE)"));
+      assert.ok(service.includes("VoiceAudioDsp.buildWakeGrammarJson(label)"));
+      assert.ok(service.includes("waitingForWake = wakeRecognizer != null && !armedAtOnset"));
+      assert.ok(service.includes("ringBuffer.drainInto(replayFrame)"));
+      const decoder = service.slice(
+        service.indexOf("private final class UtteranceDecoder"),
+        service.indexOf("private boolean isPhoneCallActive"),
+      );
+      assert.match(decoder, /if \(!waitingForWake\) return feedCommand[^;]+;\s+ringBuffer.append/);
+      assert.match(
+        decoder,
+        /endpoint \? wakeDetected\(wakeRecognizer.getResult\(\)\)[\s\S]+wakeRecognizer.getPartialResult\(\)[\s\S]+return wake && replay/,
+      );
+      assert.match(
+        decoder,
+        /wakeDetected\(wakeRecognizer.getFinalResult\(\)\)\) return;\s+replay\(full, nowMs\)/,
+      );
+      assert.doesNotMatch(
+        decoder,
+        /dispatchCandidates|ClosedVoiceDispatch|commandResult\(wakeRecognizer/,
+      );
+      assert.match(decoder, /ringBuffer.clear\(\);[\s\S]+wakeRecognizer.close\(\)/);
       assert.ok(gate.includes("class SileroVadGate"));
       assert.ok(gate.includes('const val MODEL = "silero_vad.onnx"'));
       assert.ok(gate.includes('MessageDigest.getInstance("SHA-256")'));
@@ -99,7 +140,7 @@ describe("Android native source generators", () => {
       );
       assert.match(
         frame,
-        /VoiceAudioDsp.preGain\(preRoll\[slot\][^;]+;\s+if \(recognizer.acceptWaveForm\(preRoll\[slot\]/,
+        /VoiceAudioDsp.preGain\(preRoll\[slot\][^;]+;\s+endpointDispatchedInUtterance \|= decoder.accept\(\s+recognizer, preRoll\[slot\]/,
       );
       assert.ok(frame.includes("noiseFloorSq * 0.96 + rawPower * 0.04"));
       assert.equal(service.match(/\? 105\.0 :/g)?.length, 2);
@@ -110,7 +151,10 @@ describe("Android native source generators", () => {
       assert.ok(
         dsp.includes("val remainder = extractAfterWakeWord(transcript, wakeLabel) ?: return 0"),
       );
-      assert.match(service, /boolean armed = nowMs < wakeArmedUntilMs;\s+wakeArmedUntilMs = 0L;/);
+      assert.match(
+        service,
+        /boolean armed = armedAtOnset \|\| nowMs < wakeArmedUntilMs;\s+wakeArmedUntilMs = 0L;/,
+      );
       assert.match(
         service,
         /if \(remainder == null\) \{\s+if \(!armed\) continue;[\s\S]*?nativeCandidates.add\(cand\)/,
@@ -182,6 +226,26 @@ class JSONArray { fun length() = 0; fun optString(i: Int, fallback: String) = fa
 object AlwaysOnVoiceService { const val SPEECH_MODEL_PREFS = "test" }
 fun main() {
     val dsp = VoiceAudioDsp
+    check(dsp.buildWakeGrammarJson("هی خانه") == """["هی خانه","هی خونه","[unk]"]""")
+    check(dsp.buildWakeGrammarJson(" سارا ") == """["سارا","[unk]"]""")
+    check(dsp.buildWakeGrammarJson("") == """["[unk]"]""")
+    val ring = VoiceAudioDsp.PcmRingBuffer(80000)
+    val pcm = ShortArray(83001) { it.toShort() }
+    for (offset in pcm.indices step 512) {
+        val chunk = pcm.copyOfRange(offset, minOf(offset + 512, pcm.size))
+        ring.append(chunk, chunk.size)
+    }
+    val frame = ShortArray(512)
+    var cursor = 3001
+    while (true) {
+        val count = ring.drainInto(frame)
+        if (count == 0) break
+        repeat(count) { check(frame[it] == pcm[cursor++]) }
+    }
+    check(cursor == pcm.size)
+    ring.append(frame, 17)
+    ring.clear()
+    check(ring.drainInto(frame) == 0)
     fun expect(text: String, wake: String, command: String?) {
         check(dsp.extractAfterWakeWord(text, wake) == command) { text }
         check(dsp.evaluateWakeWordMatch(text, wake) == when(command) { null -> 0; "" -> 1; else -> 2 })
@@ -327,3 +391,21 @@ fun main(args: Array<String>) {
     }
   });
 }
+
+it("rejects missing and wrong-hash Silero caches without blocking preparation", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "silero-assets-"));
+  try {
+    const bad = path.join(dir, "bad.onnx");
+    await writeFile(bad, Buffer.alloc(2327524));
+    const asset = path.join(dir, "silero_vad.onnx");
+    assert.equal(await prepareSileroAsset(dir, ["", bad]), false);
+    await assert.rejects(readFile(asset), { code: "ENOENT" });
+    if (process.env.SILERO_VAD_MODEL) {
+      assert.equal(await prepareSileroAsset(dir, [bad, process.env.SILERO_VAD_MODEL]), true);
+      assert.deepEqual(await readFile(asset), await readFile(process.env.SILERO_VAD_MODEL));
+      assert.equal(await prepareSileroAsset(dir, []), true);
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

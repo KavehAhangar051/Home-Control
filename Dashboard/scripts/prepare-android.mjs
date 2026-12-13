@@ -9,7 +9,7 @@ import {
   prepareDailyIconShortcutsPlugin,
 } from "./native/daily-icon-shortcuts.mjs";
 import { prepareKotlinVoiceEngine } from "./native/kotlin-voice-engine.mjs";
-import { prepareSileroVadGate } from "./native/silero-vad-gate.mjs";
+import { prepareSileroAsset, prepareSileroVadGate } from "./native/silero-vad-gate.mjs";
 
 const ANDROID_ROOT = path.resolve("android");
 const ROOT_GRADLE = path.join(ANDROID_ROOT, "build.gradle");
@@ -876,6 +876,11 @@ async function main() {
   await prepareWebKitDependency();
   await configureVoskDependency();
   await configureSherpaDependency();
+  await prepareSileroAsset(path.join(ANDROID_ROOT, "app/src/main/assets"), [
+    process.env.SILERO_VAD_MODEL,
+    "silero_vad.onnx",
+    ".cache/silero_vad.onnx",
+  ]);
   await configureAbiSplits();
   await configurePackagingAndLocaleTrimming();
   await configureReleaseOptimization();

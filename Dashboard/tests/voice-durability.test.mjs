@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { matchWakeWord } from "../components/MasterHeader/VoiceCommandButton/utils.ts";
-import { resetOfflineWorkspace, useIoTStore } from "../features/iot/hooks/useIoTStore.ts";
 import { executeCloudflareInitSync } from "../features/iot/hooks/achaemenidState/core/cloudflareSyncCoordinator.ts";
+import { resetOfflineWorkspace, useIoTStore } from "../features/iot/hooks/useIoTStore.ts";
+import { usePreferencesStore } from "../features/iot/hooks/usePreferencesStore.ts";
+import { buildNativeVoiceRoutes } from "../features/iot/services/nativeVoiceRoutes.ts";
+import {
+  readVoiceJournal,
+  reconcileVoiceCommands,
+  saveVoiceEdits,
+  voiceScope,
+} from "../features/iot/services/voiceCommandJournal.ts";
+import { buildVoskGrammarHints } from "../features/iot/utils/voiceIntentMatching.ts";
+import { setActiveAuthUserSnapshot } from "../lib/authSessionBridge.ts";
 import { STORAGE_KEYS } from "../lib/contracts/storageContracts.ts";
 import {
   hydrateLocalStorageVault,
@@ -10,16 +20,6 @@ import {
   readKvSync,
   resetKvMemoryForTesting,
 } from "../lib/localDb/indexedKv.ts";
-import { usePreferencesStore } from "../features/iot/hooks/usePreferencesStore.ts";
-import { setActiveAuthUserSnapshot } from "../lib/authSessionBridge.ts";
-import {
-  readVoiceJournal,
-  reconcileVoiceCommands,
-  saveVoiceEdits,
-  voiceScope,
-} from "../features/iot/services/voiceCommandJournal.ts";
-import { buildNativeVoiceRoutes } from "../features/iot/services/nativeVoiceRoutes.ts";
-import { buildVoskGrammarHints } from "../features/iot/utils/voiceIntentMatching.ts";
 
 const segment = { pin: "5", type: "switch", title: "چراغ", group: "اتاق", auto_off: 10 };
 const command = { id: "a", phrase: "شب بخیر", actions: [{ targetPin: "5", actionOn: false }] };
@@ -355,4 +355,24 @@ test("continuous grammar uses spare capacity only and keeps [unk] last", () => {
   const capped = buildVoskGrammarHints({ ...input, maxEntries: 32 });
   assert.equal(capped.length, 32);
   assert.equal(capped.at(-1), "[unk]");
+});
+
+test("wake replay and armed second breaths preserve the same WebView and closed command", () => {
+  const routes = buildNativeVoiceRoutes([segment], [], [], []);
+  for (const label of ["هی خانه", "سارا"]) {
+    const command = "چراغ روشن";
+    assert.deepEqual(matchWakeWord(label, label), { matched: true, remainder: "" });
+    assert.equal(matchWakeWord(command, label).matched, false);
+    for (const webText of [label + command, `${label} ${command}`]) {
+      const verified = matchWakeWord(webText, label);
+      assert.deepEqual(verified, { matched: true, remainder: command });
+      assert.deepEqual(routes.find((r) => r.phrase === verified.remainder)?.actions, [
+        { pin: "5", state: true, timer: 10 },
+      ]);
+      assert.equal(
+        routes.some((r) => r.phrase === webText),
+        false,
+      );
+    }
+  }
 });
