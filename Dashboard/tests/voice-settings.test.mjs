@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { listeningState } from "../features/settings/components/voice-commands-section/listeningState.ts";
 import {
   createActionRow,
-  describeVoiceAction,
+  voiceActionPreview,
 } from "../features/settings/components/voice-commands-section/voiceActions.ts";
 
 const waiting = {
@@ -41,12 +41,55 @@ test("identical draft actions have independent identity outside the persisted pa
   assert.deepEqual(second.action, { targetPin: "12", actionOn: false });
 });
 
-test("voice action summaries describe the requested state and distinguish missing targets", () => {
-  const describe = (action) =>
-    describeVoiceAction(action, [{ pin: "12", title: "چراغ" }], [{ id: "night", title: "شب" }]);
-  assert.equal(describe({ targetPin: "12", actionOn: true }), "چراغ: روشن");
-  assert.equal(describe({ targetPin: "12", actionOn: false }), "چراغ: خاموش");
-  assert.equal(describe({ targetMacro: "night" }), "ماکرو: شب");
-  assert.match(describe({ targetPin: "9", actionOn: false }), /در دسترس نیست/);
-  assert.match(describe({ targetMacro: "gone" }), /در دسترس نیست/);
+const preview = (actions, expanded = false) =>
+  voiceActionPreview(
+    actions,
+    [{ pin: "12", title: "چراغ" }],
+    [{ id: "night", title: "شب" }],
+    expanded,
+  );
+
+test("voice cards distinguish device states, macros and empty commands", () => {
+  assert.deepEqual(preview([]), { visible: [], extraCount: 0, hiddenMissing: 0 });
+  const { visible, extraCount } = preview([
+    { targetPin: "12", actionOn: true },
+    { targetPin: "12", actionOn: false },
+    { targetMacro: "night" },
+  ]);
+  assert.equal(extraCount, 0);
+  assert.deepEqual(
+    visible.map((item) => [item.name, item.label, item.missing]),
+    [
+      ["چراغ", "روشن", false],
+      ["چراغ", "خاموش", false],
+      ["شب", "ماکرو", false],
+    ],
+  );
+});
+
+test("collapsed cards keep duplicates and flag inaccessible targets beyond the preview", () => {
+  const light = { targetPin: "12", actionOn: true };
+  const actions = [
+    light,
+    light,
+    { targetPin: "9" },
+    { targetMacro: "gone" },
+    light,
+    { targetPin: "8" },
+  ];
+  const compact = preview(actions);
+  assert.deepEqual(
+    compact.visible.map((item) => item.position),
+    [0, 1, 2],
+  );
+  assert.equal(compact.visible[2].missing, true);
+  assert.match(compact.visible[2].name, /9/);
+  assert.equal(compact.extraCount, 3);
+  assert.equal(compact.hiddenMissing, 2);
+  const full = preview(actions, true);
+  assert.equal(full.hiddenMissing, 0);
+  assert.equal(full.visible.length, 6);
+  assert.equal(full.visible[3].label, "در دسترس نیست");
+  assert.equal(full.visible[3].missing, true);
+  assert.deepEqual(full.visible.slice(0, 3), compact.visible);
 });
