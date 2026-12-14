@@ -95,7 +95,7 @@ test("closed routes preserve digital timers and never partially dispatch unautho
   const invalid = {
     ...command,
     phrase: "همه",
-    actions: [...command.actions, { targetPin: "6", actionOn: true }],
+    actions: [...command.actions, { targetPin: "26", actionOn: true }],
   };
   const routes = buildNativeVoiceRoutes([segment], ["اتاق"], [], [command, invalid]);
   assert.deepEqual(routes.find((r) => r.phrase === command.phrase).actions, [

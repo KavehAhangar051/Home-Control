@@ -6,29 +6,37 @@ export interface PinValidationResult {
   isWarning?: boolean;
 }
 
-const FLAG_FLASH_RESERVED = 1;
-const FLAG_INPUT_ONLY = 2;
-const FLAG_BOOT_OR_UART = 4;
-const FLAG_ADC1 = 8;
+const FLAG_FLASH_PSRAM_RESERVED = 1;
+const FLAG_UNAVAILABLE = 2;
+const FLAG_BOOT_STRAPPING = 4;
+const FLAG_USB_NATIVE = 8;
+const FLAG_ADC1 = 16;
 
-// Bit-packed lookup table for GPIO 0..39 capabilities
+// Bit-packed lookup table for ESP32-S3 N16R8 local GPIO 0..39 capabilities
 const PIN_FLAGS = (() => {
   const table = new Uint8Array(40);
 
-  table[0] = FLAG_BOOT_OR_UART;
-  table[1] = FLAG_BOOT_OR_UART;
-  table[3] = FLAG_BOOT_OR_UART;
+  table[0] = FLAG_BOOT_STRAPPING;
+  table[3] = FLAG_BOOT_STRAPPING | FLAG_ADC1;
 
-  for (let p = 6; p <= 11; p++) {
-    table[p] = FLAG_FLASH_RESERVED;
+  for (let p = 1; p <= 10; p++) {
+    if (p !== 3) {
+      table[p] = FLAG_ADC1;
+    }
   }
 
-  table[32] = FLAG_ADC1;
-  table[33] = FLAG_ADC1;
-  table[34] = FLAG_INPUT_ONLY | FLAG_ADC1;
-  table[35] = FLAG_INPUT_ONLY | FLAG_ADC1;
-  table[36] = FLAG_INPUT_ONLY | FLAG_ADC1;
-  table[39] = FLAG_INPUT_ONLY | FLAG_ADC1;
+  table[19] = FLAG_USB_NATIVE;
+  table[20] = FLAG_USB_NATIVE;
+
+  // GPIO 22..25 do not exist on ESP32-S3
+  for (let p = 22; p <= 25; p++) {
+    table[p] = FLAG_UNAVAILABLE;
+  }
+
+  // GPIO 26..37 carry internal SPI Flash and Octal PSRAM on ESP32-S3 N16R8
+  for (let p = 26; p <= 37; p++) {
+    table[p] = FLAG_FLASH_PSRAM_RESERVED;
+  }
 
   return table;
 })();
@@ -42,40 +50,42 @@ const RESULT_VALID: PinValidationResult = {
 
 const RESULT_OUT_OF_RANGE: PinValidationResult = {
   isValid: false,
-  message: "شماره پایه نامعتبر است (باید بین ۰ تا ۳۹ باشد).",
+  message:
+    "شماره پایه محلی نامعتبر است (باید بین ۰ تا ۳۹ باشد؛ بازه ۴۰ تا ۱۲۷ برای پایه‌های مجازی رزرو شده است).",
   isWarning: undefined,
 };
 
-const RESULT_FLASH_RESERVED: PinValidationResult = {
+const RESULT_UNAVAILABLE_S3: PinValidationResult = {
+  isValid: false,
+  message: "پایه‌های ۲۲ تا ۲۵ در میکروکنترلر ESP32-S3 وجود ندارند.",
+  isWarning: undefined,
+};
+
+const RESULT_FLASH_PSRAM_RESERVED: PinValidationResult = {
   isValid: false,
   message:
-    "این پایه‌ها برای حافظه فلش داخلی رزرو شده‌اند و استفاده از آن‌ها باعث اختلال دستگاه می‌شود.",
+    "پایه‌های ۲۶ تا ۳۷ در ESP32-S3 N16R8 برای حافظه فلش داخلی و Octal PSRAM رزرو شده‌اند و استفاده از آن‌ها باعث اختلال دستگاه می‌شود.",
   isWarning: undefined,
 };
 
-const RESULT_INPUT_ONLY_ERROR: PinValidationResult = {
-  isValid: false,
-  message: "پایه‌های ۳۴، ۳۵، ۳۶ و ۳۹ فقط ورودی هستند و نمی‌توانند خروجی باشند.",
-  isWarning: undefined,
-};
-
-const RESULT_INPUT_ONLY_WARNING: PinValidationResult = {
+const RESULT_PWM_BOOT_STRAPPING_WARNING: PinValidationResult = {
   isValid: true,
-  message: "توجه: این پایه مقاومت Pull-Up داخلی ندارد. باید مقاومت خارجی (حداقل 10k) متصل کنید.",
+  message:
+    "توجه: GPIO0 پایه انتخاب حالت راه‌اندازی (Boot) و GPIO3 پایه Strapping (JTAG) است؛ اتصال نامناسب یا کشیده‌شدن هنگام ریست می‌تواند روی بوت برد اثر بگذارد. برای PWM، پایه‌های پیشنهادی ایمن‌ترند.",
   isWarning: true,
 };
 
-const RESULT_PWM_BOOT_UART_WARNING: PinValidationResult = {
+const RESULT_USB_NATIVE_WARNING: PinValidationResult = {
   isValid: true,
   message:
-    "توجه: GPIO0 پایه انتخاب حالت راه‌اندازی (Boot Strapping) است و GPIO1 و GPIO3 به‌صورت پیش‌فرض برای UART0 (TX/RX) استفاده می‌شوند؛ ممکن است روی بوت یا ارتباط سریال اثر بگذارند. برای PWM، پایه‌های پیشنهادی ایمن‌ترند.",
+    "توجه: پایه‌های ۱۹ و ۲۰ در ESP32-S3 به درگاه USB داخلی (D-/D+) متصل‌اند؛ در صورت استفاده از پورت USB برد برای سریال یا دیباگ، پایه دیگری انتخاب کنید.",
   isWarning: true,
 };
 
 const RESULT_ADC1_ONLY_ERROR: PinValidationResult = {
   isValid: false,
   message:
-    "برای ورودی آنالوگ (ADC) فقط پایه‌های ADC1 یعنی ۳۲، ۳۳، ۳۴، ۳۵، ۳۶ و ۳۹ مجاز هستند (پایه‌های ADC2 با WiFi تداخل دارند).",
+    "برای ورودی آنالوگ (ADC) در ESP32-S3 فقط پایه‌های ADC1 یعنی ۱ تا ۱۰ مجاز هستند (پایه‌های ADC2 با WiFi تداخل دارند).",
   isWarning: undefined,
 };
 
@@ -109,28 +119,32 @@ export const validateEsp32Pin = (pinStr: string, type: string): PinValidationRes
 
   const flags = PIN_FLAGS[pin];
 
-  if ((flags & FLAG_FLASH_RESERVED) !== 0) {
-    return RESULT_FLASH_RESERVED;
+  if ((flags & FLAG_UNAVAILABLE) !== 0) {
+    return RESULT_UNAVAILABLE_S3;
+  }
+
+  if ((flags & FLAG_FLASH_PSRAM_RESERVED) !== 0) {
+    return RESULT_FLASH_PSRAM_RESERVED;
   }
 
   if (type === "analog_input") {
     return (flags & FLAG_ADC1) !== 0 ? RESULT_VALID : RESULT_ADC1_ONLY_ERROR;
   }
 
-  if ((flags & FLAG_INPUT_ONLY) !== 0) {
-    return type === "input" ? RESULT_INPUT_ONLY_WARNING : RESULT_INPUT_ONLY_ERROR;
+  if ((flags & FLAG_USB_NATIVE) !== 0) {
+    return RESULT_USB_NATIVE_WARNING;
   }
 
-  if ((flags & FLAG_BOOT_OR_UART) !== 0 && (type === "analog_output" || type === "pwm_output")) {
-    return RESULT_PWM_BOOT_UART_WARNING;
+  if ((flags & FLAG_BOOT_STRAPPING) !== 0 && (type === "analog_output" || type === "pwm_output")) {
+    return RESULT_PWM_BOOT_STRAPPING_WARNING;
   }
 
   return RESULT_VALID;
 };
 
 /**
- * Validates any managed pin in the unified space (`0..39` local ESP32 GPIO or `40..127` virtual pin).
- * Local pins enforce full ESP32 hardware rules; virtual pins (`40..127`) pass directly.
+ * Validates any managed pin in the unified space (`0..39` local ESP32-S3 GPIO or `40..127` virtual pin).
+ * Local pins enforce full ESP32-S3 N16R8 hardware rules; virtual pins (`40..127`) pass directly.
  */
 export const validateManagedPin = (pinStr: string, type: string): PinValidationResult => {
   const trimmed = pinStr.trim();
