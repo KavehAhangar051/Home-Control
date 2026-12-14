@@ -1,3 +1,7 @@
+## Dashboard 1.54.2 — Custom voice commands
+
+- Explain when custom phrases are needed and prevent duplicate phrases using the same spelling normalization as strict voice recognition.
+
 ## Dashboard 1.54.1 — Compact voice command cards
 
 - Show ordered action chips, expand long lists, and flag missing targets even when collapsed.

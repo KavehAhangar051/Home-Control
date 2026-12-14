@@ -472,6 +472,23 @@ export function normalizeStrictVoicePhrase(value: string): string {
   return result;
 }
 
+/** Compare spellings across matching modes without merging distinct semantic aliases. */
+export function validateVoiceCommandPhrase(
+  phrase: string,
+  commands: readonly { id: string; phrase: string }[],
+  editingId: string | null,
+): "empty" | "duplicate" | null {
+  const normalized = normalizeStrictVoicePhrase(phrase);
+
+  if (!normalized) return "empty";
+
+  const duplicate = commands.some(
+    (cmd) => cmd.id !== editingId && normalizeStrictVoicePhrase(cmd.phrase) === normalized,
+  );
+
+  return duplicate ? "duplicate" : null;
+}
+
 /**
  * Folds colloquial Persian spoken stems into canonical written roots
  * (e.g. "آشپزخونه" -> "اشپزخانه", "خونه" -> "خانه", "پمپ/بمب" -> "بمب").
