@@ -156,13 +156,13 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
             decimals={decimals}
           />
           <GaugeText
-            dir="auto"
             x={0}
             y={24}
             fontSize={18}
             color="var(--text-secondary)"
             font="sans"
             weight="medium"
+            className="[direction:ltr]"
           >
             {unit}
           </GaugeText>
