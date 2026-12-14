@@ -20,9 +20,11 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
+import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioRecord;
+import android.media.AudioTrack;
 import android.media.MediaRecorder;
 import android.media.audiofx.AcousticEchoCanceler;
 import android.media.audiofx.AutomaticGainControl;
@@ -35,6 +37,9 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.os.Process;
 import android.os.SystemClock;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import com.getcapacitor.JSArray;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -58,6 +63,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * - Dynamic EAS thread priority scaling (BACKGROUND when idle, AUDIO during speech)
  * - Far-field pre-gain + Silero VAD gating without rigid raw-power blocking on neural speech
  * - 384ms (12-frame) pre-roll ring buffer, fast 1-frame onset, and pause-tolerant endpointing
+ * - Offline synthesized two-note wake chime + short haptic feedback with self-trigger suppression
  */
 public class AlwaysOnVoiceService extends Service {
     public static final String ACTION_START = "com.homecontrol.dashboard.action.START_ALWAYS_ON_VOICE";
@@ -70,6 +76,7 @@ public class AlwaysOnVoiceService extends Service {
     public static final String PREF_GRAMMAR_ENABLED = "always_on_grammar_enabled";
     public static final String PREF_SENSITIVITY = "always_on_sensitivity";
     public static final String PREF_WAKE_LABEL = "always_on_wake_label";
+    public static final String PREF_WAKE_FEEDBACK_ENABLED = "always_on_wake_feedback_enabled";
     public static final String PREF_LOW_BATTERY_GUARD = "always_on_low_battery_guard";
     public static final String PREF_CONVERSATION_GUARD = "always_on_conversation_guard";
     private static final String PREF_LAST_MODEL_PATH = "always_on_last_model_path";
@@ -98,6 +105,9 @@ public class AlwaysOnVoiceService extends Service {
     private static final long MAX_UTTERANCE_MS = 8500L;
     private static final long PARTIAL_PROBE_INTERVAL_MS = 240L;
     private static final long WAKE_ARMED_WINDOW_MS = 5500L; // Supports natural two-breath wake word + command
+    private static final int CHIME_DURATION_MS = 180;
+    private static final long CHIME_ECHO_TAIL_MS = 140L;
+    private static final long WAKE_VIBRATION_MS = 28L;
     static final String PREF_CONTINUE = "always_on_continue_closed";
     static final String PREF_USER_STOP = "always_on_user_stopped";
     private static volatile boolean taskRemoved;
@@ -134,6 +144,9 @@ public class AlwaysOnVoiceService extends Service {
     private volatile boolean cachedPowerSaveMode = false;
     private volatile boolean cachedScreenOff = false;
     private volatile long wakeLockLastAcquiredMs = 0L;
+    private volatile long ignoreMicUntilMs = 0L;
+    private volatile AudioTrack activeChimeTrack = null;
+    private volatile Vibrator activeVibrator = null;
     private long wakeArmedUntilMs = 0L;
     private Thread workerThread;
     private PowerManager.WakeLock wakeLock;
@@ -316,6 +329,7 @@ public class AlwaysOnVoiceService extends Service {
 
     private void stopAlwaysOnInternal(String status, String error) {
         stopRequested.set(true);
+        releaseWakeFeedbackResources();
         ClosedVoiceDispatch.configure(this, null);
         AudioRecord recorder = liveRecorder;
         if (recorder != null) {
@@ -369,6 +383,121 @@ public class AlwaysOnVoiceService extends Service {
             try {
                 if (lock.isHeld()) lock.release();
             } catch (RuntimeException ignored) {}
+        }
+    }
+
+    private void triggerWakeFeedback() {
+        if (stopRequested.get()) return;
+        SharedPreferences prefs = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
+        if (!prefs.getBoolean(PREF_WAKE_FEEDBACK_ENABLED, true)) return;
+
+        AudioManager audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        if (audioManager == null || isPhoneCallActive(audioManager)) return;
+
+        int ringerMode = audioManager.getRingerMode();
+        if (ringerMode == AudioManager.RINGER_MODE_SILENT) return;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null && nm.getCurrentInterruptionFilter() != NotificationManager.INTERRUPTION_FILTER_ALL) {
+                return;
+            }
+        }
+
+        triggerWakeVibration();
+        if (ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+            playOfflineWakeChime();
+        }
+    }
+
+    private void triggerWakeVibration() {
+        try {
+            Vibrator vibrator = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                VibratorManager vm = (VibratorManager) getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                if (vm != null) vibrator = vm.getDefaultVibrator();
+            } else {
+                vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            }
+            if (vibrator == null || !vibrator.hasVibrator()) return;
+            activeVibrator = vibrator;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createOneShot(WAKE_VIBRATION_MS, 90));
+            } else {
+                vibrator.vibrate(WAKE_VIBRATION_MS);
+            }
+        } catch (RuntimeException ignored) {}
+    }
+
+    private void playOfflineWakeChime() {
+        releaseChimeTrack();
+        int totalSamples = (SAMPLE_RATE * CHIME_DURATION_MS) / 1000;
+        int firstNoteSamples = (SAMPLE_RATE * 75) / 1000;
+        short[] pcm = new short[totalSamples];
+
+        for (int i = 0; i < totalSamples; i++) {
+            boolean secondNote = i >= firstNoteSamples;
+            int localIdx = secondNote ? (i - firstNoteSamples) : i;
+            int noteLen = secondNote ? (totalSamples - firstNoteSamples) : firstNoteSamples;
+            double freq = secondNote ? 880.0 : 659.25;
+            double phase = (2.0 * Math.PI * freq * localIdx) / SAMPLE_RATE;
+            double env = Math.sin(Math.PI * Math.min(1.0, (double) localIdx / noteLen));
+            double wave = (Math.sin(phase) + 0.18 * Math.sin(2.0 * phase)) * env * 0.22;
+            pcm[i] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, wave * 32767.0));
+        }
+
+        try {
+            AudioAttributes attrs = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+            AudioFormat format = new AudioFormat.Builder()
+                .setSampleRate(SAMPLE_RATE)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                .build();
+            AudioTrack track = new AudioTrack(
+                attrs,
+                format,
+                pcm.length * 2,
+                AudioTrack.MODE_STATIC,
+                AudioManager.AUDIO_SESSION_ID_GENERATE
+            );
+            if (track.getState() != AudioTrack.STATE_INITIALIZED) {
+                track.release();
+                return;
+            }
+            track.write(pcm, 0, pcm.length);
+            activeChimeTrack = track;
+            ignoreMicUntilMs = SystemClock.elapsedRealtime() + CHIME_DURATION_MS + CHIME_ECHO_TAIL_MS;
+            track.play();
+        } catch (RuntimeException ignored) {
+            releaseChimeTrack();
+        }
+    }
+
+    private void releaseChimeTrack() {
+        AudioTrack track = activeChimeTrack;
+        activeChimeTrack = null;
+        if (track != null) {
+            try {
+                if (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) {
+                    track.stop();
+                }
+            } catch (RuntimeException ignored) {}
+            try {
+                track.release();
+            } catch (RuntimeException ignored) {}
+        }
+    }
+
+    private void releaseWakeFeedbackResources() {
+        ignoreMicUntilMs = 0L;
+        releaseChimeTrack();
+        Vibrator vibrator = activeVibrator;
+        activeVibrator = null;
+        if (vibrator != null) {
+            try { vibrator.cancel(); } catch (RuntimeException ignored) {}
         }
     }
 
@@ -518,14 +647,15 @@ public class AlwaysOnVoiceService extends Service {
         return out;
     }
 
-    private void handleRecognizedCandidates(
+    private boolean handleRecognizedCandidates(
         List<String> rawCandidates,
         String wakeLabel,
         boolean strictConversationGuard,
         boolean armedAtOnset,
-        long nowMs
+        long nowMs,
+        boolean wakeFeedbackAlreadyPlayed
     ) {
-        if (rawCandidates == null || rawCandidates.isEmpty()) return;
+        if (rawCandidates == null || rawCandidates.isEmpty()) return false;
 
         List<String> nonHuman = new ArrayList<String>(rawCandidates.size());
         for (String cand : rawCandidates) {
@@ -533,11 +663,11 @@ public class AlwaysOnVoiceService extends Service {
                 nonHuman.add(cand);
             }
         }
-        if (nonHuman.isEmpty()) return;
+        if (nonHuman.isEmpty()) return false;
 
         if (wakeLabel == null || wakeLabel.isEmpty()) {
             dispatchCandidates(nonHuman, wakeLabel, false, nonHuman);
-            return;
+            return false;
         }
 
         boolean armed = armedAtOnset || nowMs < wakeArmedUntilMs;
@@ -560,9 +690,15 @@ public class AlwaysOnVoiceService extends Service {
         }
         if (!nativeCandidates.isEmpty()) {
             dispatchCandidates(webCandidates, wakeLabel, true, nativeCandidates);
+            return false;
         } else if (!armed && wakeOnlyDetected) {
             wakeArmedUntilMs = nowMs + WAKE_ARMED_WINDOW_MS;
+            if (!wakeFeedbackAlreadyPlayed) {
+                triggerWakeFeedback();
+            }
+            return true;
         }
+        return false;
     }
 
     private void dispatchCandidates(List<String> candidates, String wakeLabel,
@@ -693,6 +829,7 @@ public class AlwaysOnVoiceService extends Service {
         private boolean armedAtOnset;
         private boolean sawCommandResult;
         private boolean finalWakeOnly;
+        private boolean wakeFeedbackPlayedInCycle;
         private boolean guard;
 
         UtteranceDecoder(WorkerEngines engines, String label) throws IOException {
@@ -719,13 +856,23 @@ public class AlwaysOnVoiceService extends Service {
             directPreRoll = !waitingForWake && engines.sherpaAsrEngine != null;
             sawCommandResult = false;
             finalWakeOnly = false;
+            wakeFeedbackPlayedInCycle = false;
+        }
+
+        private void triggerCycleWakeFeedbackOnce() {
+            if (!wakeFeedbackPlayedInCycle) {
+                wakeFeedbackPlayedInCycle = true;
+                triggerWakeFeedback();
+            }
         }
 
         private void commandResult(String json, long nowMs) {
             List<String> candidates = parseCandidates(json);
             if (candidates.isEmpty() || interrupted()) return;
             sawCommandResult = true;
-            handleRecognizedCandidates(candidates, wakeLabel, guard, armedAtOnset, nowMs);
+            if (handleRecognizedCandidates(candidates, wakeLabel, guard, armedAtOnset, nowMs, wakeFeedbackPlayedInCycle)) {
+                wakeFeedbackPlayedInCycle = true;
+            }
             armedAtOnset = false;
         }
 
@@ -746,6 +893,9 @@ public class AlwaysOnVoiceService extends Service {
                 int match = VoiceAudioDsp.evaluateWakeWordMatch(text, wakeLabel);
                 if (match != 0) {
                     finalWakeOnly = match == 1 && !result.contains("[unk]");
+                    if (finalWakeOnly) {
+                        triggerCycleWakeFeedbackOnce();
+                    }
                     return true;
                 }
             }
@@ -770,9 +920,13 @@ public class AlwaysOnVoiceService extends Service {
             if (!waitingForWake) return feedCommand(full, samples, length, nowMs);
             ringBuffer.append(samples, length);
             boolean endpoint = wakeRecognizer.acceptWaveForm(samples, length);
-            boolean wake = endpoint ? wakeDetected(wakeRecognizer.getResult())
-                : probe && VoiceAudioDsp.evaluateWakeWordMatch(
-                    parsePartialText(wakeRecognizer.getPartialResult()), wakeLabel) != 0;
+            int partialMatch = (!endpoint && probe)
+                ? VoiceAudioDsp.evaluateWakeWordMatch(parsePartialText(wakeRecognizer.getPartialResult()), wakeLabel)
+                : 0;
+            boolean wake = endpoint ? wakeDetected(wakeRecognizer.getResult()) : (partialMatch != 0);
+            if (!endpoint && partialMatch == 1) {
+                triggerCycleWakeFeedbackOnce();
+            }
             return wake && replay(full, nowMs);
         }
 
@@ -800,8 +954,10 @@ public class AlwaysOnVoiceService extends Service {
                 if (interrupted()) return;
                 if (sherpaAsrEngine.isAvailable()) {
                     if (!text.isEmpty()) {
-                        handleRecognizedCandidates(java.util.Collections.singletonList(text), wakeLabel, guard,
-                            armedAtOnset, SystemClock.elapsedRealtime());
+                        if (handleRecognizedCandidates(java.util.Collections.singletonList(text), wakeLabel, guard,
+                            armedAtOnset, SystemClock.elapsedRealtime(), wakeFeedbackPlayedInCycle)) {
+                            wakeFeedbackPlayedInCycle = true;
+                        }
                     }
                     return;
                 }
@@ -817,6 +973,7 @@ public class AlwaysOnVoiceService extends Service {
             commandResult(full.getFinalResult(), nowMs);
             if (finalWakeOnly && !sawCommandResult && !stopRequested.get() && !configReloadRequested.get()) {
                 wakeArmedUntilMs = nowMs + WAKE_ARMED_WINDOW_MS;
+                triggerCycleWakeFeedbackOnce();
             }
         }
 
@@ -827,6 +984,7 @@ public class AlwaysOnVoiceService extends Service {
 
         void reset(Recognizer full) {
             clearUtterance();
+            wakeFeedbackPlayedInCycle = false;
             if (!waitingForWake && full != null) full.reset();
             if (wakeRecognizer != null) wakeRecognizer.reset();
             if (ringBuffer != null) ringBuffer.clear();
@@ -1094,6 +1252,7 @@ public class AlwaysOnVoiceService extends Service {
                 if (pausedForAudio || batteryPaused) {
                     String pauseStatus = batteryPaused ? "battery_paused" : "paused";
                     if (audioRecord != null || !pauseStatus.equals(currentStatus)) {
+                        releaseWakeFeedbackResources();
                         decoder.reset(engines.recognizer);
                         sileroVadGate.reset();
                         inSpeech = false;
@@ -1225,6 +1384,11 @@ public class AlwaysOnVoiceService extends Service {
                     long subNow = totalRead <= FRAME_SAMPLES
                         ? readDoneMs
                         : readDoneMs - (((long) (totalRead - (offset + subLen)) * 1000L) / SAMPLE_RATE);
+
+                    if (subNow < ignoreMicUntilMs) {
+                        consecutiveSpeechFrames = 0;
+                        continue;
+                    }
 
                     computeFrameMetrics(readChunk, offset, subLen, metrics);
                     double meanSq = metrics[0];
@@ -1373,6 +1537,7 @@ public class AlwaysOnVoiceService extends Service {
             notifyState(false, "error", "موتور گوش دادن همیشگی متوقف شد؛ مدل فعال را بررسی کنید.");
             stopSelf();
         } finally {
+            releaseWakeFeedbackResources();
             if (systemStateReceiver != null) {
                 try { unregisterReceiver(systemStateReceiver); } catch (RuntimeException ignored) {}
             }

@@ -14,25 +14,27 @@ import {
   canBridgeUserUseVoice,
   getActiveAuthUserSnapshot,
   isSegmentVisibleForBridgeUser,
-  reportAuthAuditEvent,
   subscribeActiveAuthUserSnapshot,
 } from "@/lib/authSessionBridge";
 import {
   type AndroidAlwaysOnTranscriptEvent,
   AndroidRuntimePermissions,
   checkAndroidPermissions,
-  stopAndroidAlwaysOnVoice,
   getAndroidAlwaysOnVoiceState,
   isAndroidNativeRuntime,
   showAndroidNotification,
   startAndroidAlwaysOnVoice,
+  stopAndroidAlwaysOnVoice,
   updateAndroidAlwaysOnVoiceConfig,
 } from "@/lib/capacitor/android-permissions";
-import { buildNativeVoiceRoutes } from "../services/nativeVoiceRoutes";
-import { getLocalWs } from "../services/localWs/client";
-import { prewarmKotlinVoiceGrammar } from "@/lib/capacitor/kotlin-voice";
+import {
+  getWakeFeedbackPreference,
+  prewarmKotlinVoiceGrammar,
+} from "@/lib/capacitor/kotlin-voice";
 import { debugLog } from "@/lib/debug";
 import { triggerHaptic } from "@/lib/haptics";
+import { getLocalWs } from "../services/localWs/client";
+import { buildNativeVoiceRoutes } from "../services/nativeVoiceRoutes";
 
 const COMMAND_COOLDOWN_MS = 2500;
 
@@ -102,13 +104,14 @@ export function buildCurrentAlwaysOnConfig() {
     grammarPhrases,
     sensitivity: alwaysOnSensitivity,
     wakeWordLabel,
+    wakeFeedbackEnabled: getWakeFeedbackPreference(),
     lowBatteryGuardEnabled: alwaysOnLowBatteryGuardEnabled,
     conversationGuardEnabled: alwaysOnConversationGuardEnabled,
   };
 }
 
 /**
- * Android-only runtime bridge connecting `AlwaysOnVoiceService` (foreground microphone Vosk service)
+ * Android-only runtime bridge connecting `AlwaysOnVoiceService` (foreground microphone service)
  * with the Dashboard's conversational Persian command extractor and ESP32/MQTT action dispatchers.
  * Completely inactive (zero timers/listeners) on web and iOS.
  */
@@ -190,16 +193,7 @@ export function useAlwaysOnVoiceBridge(): void {
 
       const bridgeUser = getActiveAuthUserSnapshot();
 
-      if (!canBridgeUserUseVoice(bridgeUser)) {
-        reportAuthAuditEvent({
-          action: "access.denied",
-          target: "voice_always_on",
-          allowed: false,
-          detail: "رد فرمان صوتی پیوسته به دلیل نبود مجوز صوتی",
-        });
-
-        return;
-      }
+      if (!bridgeUser || !canBridgeUserUseVoice(bridgeUser)) return;
 
       const { voiceCommands, macros, segments, compositeDevices, showToast } =
         useIoTStore.getState();
@@ -285,6 +279,7 @@ export function useAlwaysOnVoiceBridge(): void {
         prewarmKotlinVoiceGrammar({
           grammarBiasEnabled: config.grammarBiasEnabled,
           grammarPhrases: config.grammarPhrases,
+          wakeFeedbackEnabled: config.wakeFeedbackEnabled,
         }),
       ]);
     };
