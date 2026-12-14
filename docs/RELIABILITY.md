@@ -1,8 +1,12 @@
-# Reliability Guide
+# Reliability Guide — Home-Control-Dashboard
 
-Reliability principles for **Home-Control-Dashboard** (complements `AGENTS.md` and `docs/AI-HARDWARE-ACTION-BOUNDARY.md`).
+Concise reliability and resilience guide for **Home-Control-Dashboard** (complements `AGENTS.md` and `docs/AI_ACTIONS_FAILURE_REVIEW.md`).
 
-## Core Reliability Rules
-- Handle network disconnects, WebSocket/MQTT interruptions, retries, and stale state gracefully without breaking UI responsiveness or active UI animations when enabled.
-- Keep physical actuators, relays/contactors, locks, and live hardware commands fail-safe per `docs/AI-HARDWARE-ACTION-BOUNDARY.md`.
-- Validate changes with targeted tests and checks and report exact outcomes and skipped checks.
+## 1. Resilience Principles
+- Handle transient network drops, WebSocket/MQTT disconnects, retries, and missing/stale telemetry safely with clear fallback states (`lib/resilience.ts`, `lib/dynamicRetry.ts`, `lib/asyncScheduler.ts`).
+- Keep local state/persistence (`lib/localDb/`, `lib/authSessionBridge.ts`) and UI state predictable across reconnects and reloads.
+
+## 2. Hardware & UI Safeguards
+- Follow `docs/AI-HARDWARE-ACTION-BOUNDARY.md` for physical actuators, relays/contactors, locks, and live hardware actions; fail safe when device state or interlock safety is uncertain.
+- Preserve UI animations and transitions when **UI animations** are enabled in the dashboard rather than stripping motion for performance.
+- Report observed verification results and any skipped checks.
