@@ -63,7 +63,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * - Dynamic EAS thread priority scaling (BACKGROUND when idle, AUDIO during speech)
  * - Far-field pre-gain + Silero VAD gating without rigid raw-power blocking on neural speech
  * - 384ms (12-frame) pre-roll ring buffer, fast 1-frame onset, and pause-tolerant endpointing
- * - Offline synthesized two-note wake chime + short haptic feedback with self-trigger suppression
+ * - Offline synthesized two-note wake chime + short haptic pulse with silent/DND and echo guards
  */
 public class AlwaysOnVoiceService extends Service {
     public static final String ACTION_START = "com.homecontrol.dashboard.action.START_ALWAYS_ON_VOICE";
@@ -652,8 +652,7 @@ public class AlwaysOnVoiceService extends Service {
         String wakeLabel,
         boolean strictConversationGuard,
         boolean armedAtOnset,
-        long nowMs,
-        boolean wakeFeedbackAlreadyPlayed
+        long nowMs
     ) {
         if (rawCandidates == null || rawCandidates.isEmpty()) return false;
 
@@ -693,9 +692,6 @@ public class AlwaysOnVoiceService extends Service {
             return false;
         } else if (!armed && wakeOnlyDetected) {
             wakeArmedUntilMs = nowMs + WAKE_ARMED_WINDOW_MS;
-            if (!wakeFeedbackAlreadyPlayed) {
-                triggerWakeFeedback();
-            }
             return true;
         }
         return false;
@@ -859,7 +855,7 @@ public class AlwaysOnVoiceService extends Service {
             wakeFeedbackPlayedInCycle = false;
         }
 
-        private void triggerCycleWakeFeedbackOnce() {
+        private void notifyWakeFeedbackOnce() {
             if (!wakeFeedbackPlayedInCycle) {
                 wakeFeedbackPlayedInCycle = true;
                 triggerWakeFeedback();
@@ -870,8 +866,8 @@ public class AlwaysOnVoiceService extends Service {
             List<String> candidates = parseCandidates(json);
             if (candidates.isEmpty() || interrupted()) return;
             sawCommandResult = true;
-            if (handleRecognizedCandidates(candidates, wakeLabel, guard, armedAtOnset, nowMs, wakeFeedbackPlayedInCycle)) {
-                wakeFeedbackPlayedInCycle = true;
+            if (handleRecognizedCandidates(candidates, wakeLabel, guard, armedAtOnset, nowMs)) {
+                notifyWakeFeedbackOnce();
             }
             armedAtOnset = false;
         }
@@ -894,7 +890,7 @@ public class AlwaysOnVoiceService extends Service {
                 if (match != 0) {
                     finalWakeOnly = match == 1 && !result.contains("[unk]");
                     if (finalWakeOnly) {
-                        triggerCycleWakeFeedbackOnce();
+                        notifyWakeFeedbackOnce();
                     }
                     return true;
                 }
@@ -923,10 +919,10 @@ public class AlwaysOnVoiceService extends Service {
             int partialMatch = (!endpoint && probe)
                 ? VoiceAudioDsp.evaluateWakeWordMatch(parsePartialText(wakeRecognizer.getPartialResult()), wakeLabel)
                 : 0;
-            boolean wake = endpoint ? wakeDetected(wakeRecognizer.getResult()) : (partialMatch != 0);
-            if (!endpoint && partialMatch == 1) {
-                triggerCycleWakeFeedbackOnce();
+            if (partialMatch == 1) {
+                notifyWakeFeedbackOnce();
             }
+            boolean wake = endpoint ? wakeDetected(wakeRecognizer.getResult()) : partialMatch != 0;
             return wake && replay(full, nowMs);
         }
 
@@ -953,11 +949,14 @@ public class AlwaysOnVoiceService extends Service {
                 String text = sherpaAsrEngine.transcribePcm16(utteranceBuf, 0, utteranceLen);
                 if (interrupted()) return;
                 if (sherpaAsrEngine.isAvailable()) {
-                    if (!text.isEmpty()) {
-                        if (handleRecognizedCandidates(java.util.Collections.singletonList(text), wakeLabel, guard,
-                            armedAtOnset, SystemClock.elapsedRealtime(), wakeFeedbackPlayedInCycle)) {
-                            wakeFeedbackPlayedInCycle = true;
-                        }
+                    if (!text.isEmpty() && handleRecognizedCandidates(
+                        java.util.Collections.singletonList(text),
+                        wakeLabel,
+                        guard,
+                        armedAtOnset,
+                        SystemClock.elapsedRealtime()
+                    )) {
+                        notifyWakeFeedbackOnce();
                     }
                     return;
                 }
@@ -973,7 +972,7 @@ public class AlwaysOnVoiceService extends Service {
             commandResult(full.getFinalResult(), nowMs);
             if (finalWakeOnly && !sawCommandResult && !stopRequested.get() && !configReloadRequested.get()) {
                 wakeArmedUntilMs = nowMs + WAKE_ARMED_WINDOW_MS;
-                triggerCycleWakeFeedbackOnce();
+                notifyWakeFeedbackOnce();
             }
         }
 
@@ -984,11 +983,11 @@ public class AlwaysOnVoiceService extends Service {
 
         void reset(Recognizer full) {
             clearUtterance();
-            wakeFeedbackPlayedInCycle = false;
             if (!waitingForWake && full != null) full.reset();
             if (wakeRecognizer != null) wakeRecognizer.reset();
             if (ringBuffer != null) ringBuffer.clear();
             java.util.Arrays.fill(replayFrame, (short) 0);
+            wakeFeedbackPlayedInCycle = false;
         }
 
         @Override public void close() {
@@ -1252,7 +1251,6 @@ public class AlwaysOnVoiceService extends Service {
                 if (pausedForAudio || batteryPaused) {
                     String pauseStatus = batteryPaused ? "battery_paused" : "paused";
                     if (audioRecord != null || !pauseStatus.equals(currentStatus)) {
-                        releaseWakeFeedbackResources();
                         decoder.reset(engines.recognizer);
                         sileroVadGate.reset();
                         inSpeech = false;
@@ -1537,10 +1535,10 @@ public class AlwaysOnVoiceService extends Service {
             notifyState(false, "error", "موتور گوش دادن همیشگی متوقف شد؛ مدل فعال را بررسی کنید.");
             stopSelf();
         } finally {
-            releaseWakeFeedbackResources();
             if (systemStateReceiver != null) {
                 try { unregisterReceiver(systemStateReceiver); } catch (RuntimeException ignored) {}
             }
+            releaseWakeFeedbackResources();
             releaseAudioEffects(noiseSuppressor, agc, aec);
             releaseAudioRecord(audioRecord);
             releaseWakeLock();

@@ -58,7 +58,7 @@ describe("Native voice generators — far-field room capture & utterance continu
     }
   });
 
-  it("generates offline wake chime & haptic feedback with silent/DND guard, single-cycle lock, echo suppression, and cleanup", async () => {
+  it("generates offline wake chime & haptic feedback respecting silent/DND mode, anti-self-trigger, and cleanup", async () => {
     const tmpDir = await mkdtemp(path.join(os.tmpdir(), "wake-feedback-"));
     try {
       await prepareAlwaysOnVoiceService(tmpDir, "com.example.testvoice");
