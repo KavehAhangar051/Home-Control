@@ -82,22 +82,15 @@ export function canBridgeUserControlPin(
 
 The null-user allowance is an existing shared-helper convention. Do not globally change it as part of this plan. The lighting dispatcher must deny when getActiveAuthUserSnapshot() returns null, then apply canBridgeUserControlPin to each target.
 
-### Established caller excerpt — usePinOperations.ts:151-157
+### Established authorization gate excerpt — usePinOperations.ts:151-153
 
 ~~~ts
 const bridgeUser = getActiveAuthUserSnapshot();
 
 if (!canBridgeUserControlPin(bridgeUser, pin, store.segments, store.compositeDevices)) {
-  const targetLabel = segment?.title.trim() || gpioLabel;
-  reportAuthAuditEvent({
-    action: "access.denied",
-    target: targetLabel,
-    allowed: false,
-  });
-  store.showToast(deniedMessage, "error");
-  return false;
-}
-~~~
+~~~ 
+
+The existing caller then records an access.denied audit event, displays a denial toast, and returns false. The excerpt above is the exact authorization gate; the lighting path must apply the same helper before any state mutation or transport send.
 
 ### Engine dispatch sites
 
