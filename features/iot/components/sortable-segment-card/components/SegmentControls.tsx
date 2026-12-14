@@ -1,4 +1,4 @@
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import type React from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
@@ -42,12 +42,16 @@ export default function SegmentControls({
   autoOffButtonRef,
   autoOffMenuRef,
 }: SegmentControlsProps) {
-  const reduceMotion = useDashboardReducedMotion();
+  const systemReduced = useReducedMotion();
+  const reduceMotion = useDashboardReducedMotion() || systemReduced === true;
   const autoOffValue = segment.auto_off || 0;
   const isAnalog = isAnalogOutputSegment(segment);
 
   return (
-    <div className="flex items-center gap-1.5 relative" onPointerDown={(e) => e.stopPropagation()}>
+    <div
+      className="@container/segment-controls relative flex min-w-0 flex-wrap items-center gap-1.5"
+      onPointerDown={(e) => e.stopPropagation()}
+    >
       {!isAnalog && (
         <ToggleGroup
           variant="outline"
@@ -67,7 +71,7 @@ export default function SegmentControls({
               render={
                 <ToggleGroupItem
                   value="switch"
-                  className="h-6 px-2.5 text-[10px] font-sans font-bold cursor-pointer aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground"
+                  className="min-h-11 min-w-11 px-2.5 text-[10px] font-sans font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground"
                 >
                   سوئیچ
                 </ToggleGroupItem>
@@ -82,7 +86,7 @@ export default function SegmentControls({
                 render={
                   <ToggleGroupItem
                     value="push"
-                    className="h-6 px-2.5 text-[10px] font-sans font-bold cursor-pointer aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground"
+                    className="min-h-11 min-w-11 px-2.5 text-[10px] font-sans font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground"
                   >
                     شستی
                   </ToggleGroupItem>
@@ -105,9 +109,9 @@ export default function SegmentControls({
                   ref={autoOffButtonRef}
                   pressed={showAutoOffMenu || autoOffValue > 0}
                   onPressedChange={() => setShowAutoOffMenu(!showAutoOffMenu)}
-                  aria-label="تنظیم زمان خاموشی خودکار"
+                  aria-label={`تنظیم زمان خاموشی خودکار ${segment.title}: ${countdown ?? autoOffValue} ثانیه`}
                   aria-expanded={showAutoOffMenu}
-                  className={`h-6 min-w-6 px-1.5 gap-1 rounded-md transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer group/timer-btn ${
+                  className={`min-h-11 min-w-11 px-1.5 gap-1 rounded-md transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer group/timer-btn ${
                     autoOffValue > 0
                       ? "text-accent3 bg-accent3/15 border border-accent3/30 aria-pressed:bg-accent3/15 data-[state=on]:bg-accent3/15"
                       : "text-text-muted bg-transparent aria-pressed:bg-secondary md:hover:text-text-primary md:hover:bg-secondary"
@@ -148,7 +152,12 @@ export default function SegmentControls({
                     <polyline points="12 6 12 12 16 14" />
                   </m.svg>
                   {countdown !== null && countdown !== undefined ? (
-                    <span className="text-[10px] font-bold text-accent3 tabular-nums">
+                    <span
+                      aria-live="polite"
+                      aria-atomic="true"
+                      className="text-[10px] font-bold text-accent3 tabular-nums"
+                      dir="ltr"
+                    >
                       {countdown}s
                     </span>
                   ) : autoOffValue > 0 ? (
