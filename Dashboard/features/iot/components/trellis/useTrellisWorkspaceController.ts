@@ -363,6 +363,12 @@ export function useTrellisWorkspaceController({
         document: snapshot,
       });
 
+      if (!saved) {
+        showToast("نام چیدمان را وارد کنید.", "error");
+
+        return;
+      }
+
       setActiveSavedLayoutId(saved.id);
       triggerHaptic("success");
       showToast(`چیدمان «${saved.name}» ذخیره شد`, "success");

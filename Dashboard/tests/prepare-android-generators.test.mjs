@@ -216,10 +216,10 @@ describe("Android native source generators", () => {
         service.indexOf("private boolean isPhoneCallActive"),
       );
       assert.match(decoder, /if \(!waitingForWake\) return feedCommand[^;]+;\s+ringBuffer.append/);
-      assert.match(
-        decoder,
-        /endpoint \? wakeDetected\(wakeRecognizer.getResult\(\)\)[\s\S]+wakeRecognizer.getPartialResult\(\)[\s\S]+return wake && replay/,
-      );
+      assert.match(decoder, /boolean endpoint = wakeRecognizer\.acceptWaveForm\(samples, length\)/);
+      assert.match(decoder, /int partialMatch = \(!endpoint && probe\)[\s\S]+wakeRecognizer\.getPartialResult\(\)/);
+      assert.match(decoder, /boolean wake = endpoint \? wakeDetected\(wakeRecognizer\.getResult\(\)\) : partialMatch != 0/);
+      assert.match(decoder, /return wake && replay\(full, nowMs\)/);
       assert.match(
         decoder,
         /wakeDetected\(wakeRecognizer.getFinalResult\(\)\)\) return;\s+replay\(full, nowMs\)/,
