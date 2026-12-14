@@ -37,13 +37,12 @@ import {
   isJsonNumber,
   isJsonObject,
   isJsonString,
-  type JsonValue,
 } from "@/lib/json";
 import { readKvSync, removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
 import {
   isNotificationDisplayMode,
   type NotificationDisplayMode,
-} from "@/lib/notificationPreferences";
+} from "@/lib/notifications/policy";
 import {
   DEFAULT_SLIDER_STYLE,
   resolveSliderStyle,
@@ -85,11 +84,16 @@ export interface SegmentPersonalization {
   title?: string;
   icon?: string;
   accentColor?: string;
+  backgroundColor?: string;
+  sliderVariant?: SliderStylePreference;
 }
 
 export interface GroupPersonalization {
   backgroundColor?: string;
   borderColor?: string;
+  accentColor?: string;
+  backgroundPattern?: "dots" | "grid" | "diagonal" | "stripes" | "crosshatch";
+  /** Legacy persisted alias retained for backwards compatibility. */
   pattern?: string;
 }
 
@@ -168,11 +172,14 @@ export interface PreferencesStoreState extends VoicePreferences {
   isSidebarCollapsed: boolean;
   manualSaveMode: boolean;
   hapticsEnabled: boolean;
+  setHapticsEnabled: (enabled: boolean) => void;
   wakeLockEnabled: boolean;
+  setWakeLockEnabled: (enabled: boolean) => void;
   sliderStyle: SliderStylePreference;
   setSliderStyle: (style: SliderStylePreference) => void;
   resetSliderStyle: () => void;
   userProfile: UserProfile;
+  ensureUserProfileId: () => string;
   setUserProfile: (profile: Partial<UserProfile>) => void;
   resetUserProfile: () => void;
   dailyIconAssignmentsByProfile: Record<string, DailyIconProfileAssignments>;
@@ -195,6 +202,8 @@ export interface PreferencesStoreState extends VoicePreferences {
   showSegmentSettingsMenus: boolean;
   setShowSegmentSettingsMenus: (show: boolean) => void;
   savedTrellisLayouts: SavedTrellisLayout[];
+  /** Legacy backup marker; retained as optional for old backup type compatibility. */
+  hasMigratedLegacyDashboardSettings?: boolean;
   saveTrellisLayout: (
     layout: Omit<SavedTrellisLayout, "id" | "updatedAt"> & { id?: string },
   ) => SavedTrellisLayout | null;
@@ -300,63 +309,67 @@ const idlePreferenceStorage = {
   },
 };
 
-function readPersistedPreferences(raw: DecodedJson) {
+function readPersistedPreferences(raw: DecodedJson): Partial<PreferencesStoreState> {
+  // Persisted JSON can be null, primitive, or an array after interrupted/corrupt writes.
+  // Only object payloads are eligible for field migration.
+  const record = isJsonObject(raw) ? raw : {};
+
   return {
-    groupsOrder: raw.groupsOrder,
-    segmentOrderByGroup: raw.segmentOrderByGroup,
-    groupConfigs: raw.groupConfigs,
-    groupsCols: raw.groupsCols,
-    workspaceDisplayMode: raw.workspaceDisplayMode,
-    themePreset: raw.themePreset,
-    themeOverrides: raw.themeOverrides,
-    dashboardTheme: raw.dashboardTheme,
-    personaPlace: raw.personaPlace,
-    isDark: raw.isDark,
-    accent3: raw.accent3,
-    accent4: raw.accent4,
-    accent4Secondary: raw.accent4Secondary,
-    accent4CycleEnabled: raw.accent4CycleEnabled,
-    darkBlackness: raw.darkBlackness,
-    lightWhiteness: raw.lightWhiteness,
-    animationsEnabled: raw.animationsEnabled,
-    animationToggleEffect: raw.animationToggleEffect,
-    themeTransitionVariant: raw.themeTransitionVariant,
-    headerTitle: raw.headerTitle,
-    selectedFont: raw.selectedFont,
-    headingScale: raw.headingScale,
-    bodyScale: raw.bodyScale,
-    isSidebarCollapsed: raw.isSidebarCollapsed,
-    manualSaveMode: raw.manualSaveMode,
-    hapticsEnabled: raw.hapticsEnabled,
-    wakeLockEnabled: raw.wakeLockEnabled,
-    sliderStyle: raw.sliderStyle,
-    userProfile: raw.userProfile,
-    dailyIconAssignmentsByProfile: raw.dailyIconAssignmentsByProfile,
-    dailyIconsEnabledByProfile: raw.dailyIconsEnabledByProfile,
-    animatedHomeWidgetEnabledByProfile: raw.animatedHomeWidgetEnabledByProfile,
-    alwaysOnContinueWhenAppClosed: raw.alwaysOnContinueWhenAppClosed,
-    alwaysOnVoiceEnabled: raw.alwaysOnVoiceEnabled,
-    voskGrammarBiasEnabled: raw.voskGrammarBiasEnabled,
-    alwaysOnWakeWordEnabled: raw.alwaysOnWakeWordEnabled,
-    alwaysOnWakeWord: raw.alwaysOnWakeWord,
-    alwaysOnWakeFeedbackEnabled: raw.alwaysOnWakeFeedbackEnabled,
-    alwaysOnSensitivity: raw.alwaysOnSensitivity,
-    alwaysOnFeedbackNotification: raw.alwaysOnFeedbackNotification,
-    alwaysOnConversationGuardEnabled: raw.alwaysOnConversationGuardEnabled,
-    alwaysOnLowBatteryGuardEnabled: raw.alwaysOnLowBatteryGuardEnabled,
-    segmentPersonalizations: raw.segmentPersonalizations,
-    groupPersonalizations: raw.groupPersonalizations,
-    notificationsMode: raw.notificationsMode,
-    showSegmentSettingsMenus: raw.showSegmentSettingsMenus,
-    savedTrellisLayouts: raw.savedTrellisLayouts,
-  };
+    groupsOrder: record.groupsOrder,
+    segmentOrderByGroup: record.segmentOrderByGroup,
+    groupConfigs: record.groupConfigs,
+    groupsCols: record.groupsCols,
+    workspaceDisplayMode: record.workspaceDisplayMode,
+    themePreset: record.themePreset,
+    themeOverrides: record.themeOverrides,
+    dashboardTheme: record.dashboardTheme,
+    personaPlace: record.personaPlace,
+    isDark: record.isDark,
+    accent3: record.accent3,
+    accent4: record.accent4,
+    accent4Secondary: record.accent4Secondary,
+    accent4CycleEnabled: record.accent4CycleEnabled,
+    darkBlackness: record.darkBlackness,
+    lightWhiteness: record.lightWhiteness,
+    animationsEnabled: record.animationsEnabled,
+    animationToggleEffect: record.animationToggleEffect,
+    themeTransitionVariant: record.themeTransitionVariant,
+    headerTitle: record.headerTitle,
+    selectedFont: record.selectedFont,
+    headingScale: record.headingScale,
+    bodyScale: record.bodyScale,
+    isSidebarCollapsed: record.isSidebarCollapsed,
+    manualSaveMode: record.manualSaveMode,
+    hapticsEnabled: record.hapticsEnabled,
+    wakeLockEnabled: record.wakeLockEnabled,
+    sliderStyle: record.sliderStyle,
+    userProfile: record.userProfile,
+    dailyIconAssignmentsByProfile: record.dailyIconAssignmentsByProfile,
+    dailyIconsEnabledByProfile: record.dailyIconsEnabledByProfile,
+    animatedHomeWidgetEnabledByProfile: record.animatedHomeWidgetEnabledByProfile,
+    alwaysOnContinueWhenAppClosed: record.alwaysOnContinueWhenAppClosed,
+    alwaysOnVoiceEnabled: record.alwaysOnVoiceEnabled,
+    voskGrammarBiasEnabled: record.voskGrammarBiasEnabled,
+    alwaysOnWakeWordEnabled: record.alwaysOnWakeWordEnabled,
+    alwaysOnWakeWord: record.alwaysOnWakeWord,
+    alwaysOnWakeFeedbackEnabled: record.alwaysOnWakeFeedbackEnabled,
+    alwaysOnSensitivity: record.alwaysOnSensitivity,
+    alwaysOnFeedbackNotification: record.alwaysOnFeedbackNotification,
+    alwaysOnConversationGuardEnabled: record.alwaysOnConversationGuardEnabled,
+    alwaysOnLowBatteryGuardEnabled: record.alwaysOnLowBatteryGuardEnabled,
+    segmentPersonalizations: record.segmentPersonalizations,
+    groupPersonalizations: record.groupPersonalizations,
+    notificationsMode: record.notificationsMode,
+    showSegmentSettingsMenus: record.showSegmentSettingsMenus,
+    savedTrellisLayouts: record.savedTrellisLayouts,
+  } as Partial<PreferencesStoreState>;
 }
 
 export const usePreferencesStore = create<PreferencesStoreState>()(
   devtools(
     subscribeWithSelector(
       persist(
-        (set) => ({
+        (set, get) => ({
           groupsOrder: [],
           segmentOrderByGroup: {},
           groupConfigs: {},
@@ -415,7 +428,9 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           isSidebarCollapsed: false,
           manualSaveMode: false,
           hapticsEnabled: true,
+          setHapticsEnabled: (hapticsEnabled) => set({ hapticsEnabled }),
           wakeLockEnabled: false,
+          setWakeLockEnabled: (wakeLockEnabled) => set({ wakeLockEnabled }),
           sliderStyle: DEFAULT_SLIDER_STYLE,
           setSliderStyle: (style) => set({ sliderStyle: resolveSliderStyle(style) }),
           resetSliderStyle: () => set({ sliderStyle: DEFAULT_SLIDER_STYLE }),
@@ -440,6 +455,21 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           alwaysOnConversationGuardEnabled: true,
           alwaysOnLowBatteryGuardEnabled: true,
           userProfile: DEFAULT_USER_PROFILE,
+          ensureUserProfileId: () => {
+            const existing = get().userProfile.profileId;
+            if (existing) return existing;
+
+            const profileId =
+              typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+                ? crypto.randomUUID()
+                : `profile-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+            set((state) => ({
+              userProfile: { ...state.userProfile, profileId },
+            }));
+
+            return profileId;
+          },
           setUserProfile: (profile) =>
             set((state) => ({
               userProfile: {
@@ -511,6 +541,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 if (!merged.title) delete merged.title;
                 if (!merged.icon) delete merged.icon;
                 if (!merged.accentColor) delete merged.accentColor;
+                if (!merged.backgroundColor) delete merged.backgroundColor;
+                if (!merged.sliderVariant) delete merged.sliderVariant;
 
                 if (Object.keys(merged).length === 0) delete next[segmentId];
                 else next[segmentId] = merged;
@@ -535,7 +567,9 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
 
                 if (!merged.backgroundColor) delete merged.backgroundColor;
                 if (!merged.borderColor) delete merged.borderColor;
+                if (!merged.accentColor) delete merged.accentColor;
                 if (!merged.pattern || merged.pattern === "none") delete merged.pattern;
+                if (!merged.backgroundPattern) delete merged.backgroundPattern;
 
                 if (Object.keys(merged).length === 0) delete next[key];
                 else next[key] = merged;
@@ -712,8 +746,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 persisted.animationToggleEffect === "standard"
                   ? persisted.animationToggleEffect
                   : "grain",
-              sliderStyle: resolveSliderStyle(persisted.sliderStyle as JsonValue),
-            } as PreferencesStoreState;
+              sliderStyle: resolveSliderStyle(persisted.sliderStyle),
+            } as Partial<PreferencesStoreState>;
           },
           storage: idlePreferenceStorage,
           partialize: (state) => ({

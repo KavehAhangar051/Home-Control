@@ -198,7 +198,7 @@ describe("Android native source generators", () => {
       );
       assert.equal(service.match(/useSilero \? neuralSpeech/g)?.length, 2);
       assert.ok(service.includes("meanSq >= dynamicThresholdSq && speechLikeBand"));
-      assert.ok(service.includes("meanSq >= (dynamicThresholdSq * 0.52) && speechLikeBand"));
+      assert.ok(service.includes("meanSq >= (dynamicThresholdSq * 0.45) && speechLikeBand"));
       assert.match(
         service,
         /decoder\.reset\(engines\.recognizer\);\s+sileroVadGate\.reset\(\);\s+inSpeech = false/,
@@ -207,7 +207,7 @@ describe("Android native source generators", () => {
         service,
         /finally \{[\s\S]*sileroVadGate\.close\(\);[\s\S]*decoder\.close\(\);[\s\S]*engines\.close/,
       );
-      assert.ok(service.includes("new VoiceAudioDsp.PcmRingBuffer(5 * SAMPLE_RATE)"));
+      assert.ok(service.includes("new VoiceAudioDsp.PcmRingBuffer(6 * SAMPLE_RATE)"));
       assert.ok(service.includes("VoiceAudioDsp.buildWakeGrammarJson(label)"));
       assert.ok(service.includes("waitingForWake = wakeRecognizer != null && !armedAtOnset"));
       assert.ok(service.includes("ringBuffer.drainInto(replayFrame)"));
