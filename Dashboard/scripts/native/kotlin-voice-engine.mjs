@@ -601,16 +601,258 @@ object VoiceAudioDsp {
 
   const pluginSource = String.raw`package ${packageName}
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.result.ActivityResult
+import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
+import java.util.concurrent.Executors
 
 @CapacitorPlugin(name = "KotlinVoice")
 class KotlinVoicePlugin : Plugin() {
+    private val speakerExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "HomeControl-SpeakerVerify").apply { isDaemon = true }
+    }
+
+    override fun handleOnDestroy() {
+        speakerExecutor.shutdownNow()
+        super.handleOnDestroy()
+    }
+
+    private fun buildSpeakerState(ctx: Context): JSObject {
+        val model = SpeakerVerification.modelStatus(ctx)
+        val profiles = SpeakerVerification.listProfiles(ctx)
+        val profilesJson = JSArray()
+        for (p in profiles) {
+            val item = JSObject()
+            item.put("id", p.id)
+            item.put("name", p.name)
+            item.put("sampleCount", p.samples.size)
+            item.put("ready", p.samples.isNotEmpty())
+            item.put("intraSpread", p.intraSpread.toDouble())
+            item.put("updatedAt", p.updatedAt)
+            profilesJson.put(item)
+        }
+        val modelObj = JSObject()
+        modelObj.put("installed", model.installed)
+        modelObj.put("source", model.source)
+        modelObj.put("modelName", model.modelName)
+        modelObj.put("sizeBytes", model.sizeBytes)
+        modelObj.put("embeddingDim", model.embeddingDim)
+        modelObj.put("sha256Prefix", model.sha256Prefix)
+
+        val result = JSObject()
+        result.put("enabled", SpeakerVerification.isEnabled(ctx))
+        result.put("mode", SpeakerVerification.getMode(ctx))
+        result.put("model", modelObj)
+        result.put("profiles", profilesJson)
+        val decision = SpeakerVerification.getLastDecision()
+        if (decision != null && decision.enforced) {
+            val lastObj = JSObject()
+            lastObj.put("verified", decision.verified)
+            lastObj.put("speakerName", decision.speakerName)
+            lastObj.put("score", decision.score.toDouble())
+            lastObj.put("threshold", decision.threshold.toDouble())
+            result.put("lastDecision", lastObj)
+        }
+        return result
+    }
+
+    private fun resolveDisplayName(ctx: Context, uri: Uri): String {
+        try {
+            ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) {
+                        val name = cursor.getString(idx)
+                        if (!name.isNullOrBlank()) return name
+                    }
+                }
+            }
+        } catch (_: RuntimeException) {}
+        return uri.lastPathSegment ?: "speaker_embedding.onnx"
+    }
+
+    @PluginMethod
+    fun getSpeakerVerificationState(call: PluginCall) {
+        val ctx = context ?: run {
+            call.reject("Android context is unavailable.")
+            return
+        }
+        speakerExecutor.execute {
+            try {
+                call.resolve(buildSpeakerState(ctx))
+            } catch (error: Exception) {
+                call.reject(error.message ?: "خواندن وضعیت تأیید هویت گوینده ناموفق بود.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun setSpeakerVerificationConfig(call: PluginCall) {
+        val ctx = context ?: run {
+            call.reject("Android context is unavailable.")
+            return
+        }
+        val enabled = if (call.hasOption("enabled")) call.getBoolean("enabled") else null
+        val mode = if (call.hasOption("mode")) call.getString("mode") else null
+        speakerExecutor.execute {
+            try {
+                SpeakerVerification.setConfig(ctx, enabled, mode)
+                AlwaysOnVoiceService.requestConfigReload()
+                call.resolve(buildSpeakerState(ctx))
+            } catch (error: Exception) {
+                call.reject(error.message ?: "ذخیره تنظیمات تأیید هویت گوینده ناموفق بود.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun pickSpeakerModel(call: PluginCall) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        startActivityForResult(call, intent, "speakerModelPicked")
+    }
+
+    @ActivityCallback
+    private fun speakerModelPicked(call: PluginCall?, result: ActivityResult?) {
+        if (call == null) return
+        val ctx = context ?: run {
+            call.reject("Android context is unavailable.")
+            return
+        }
+        val uri = result?.data?.data
+        if (result == null || result.resultCode != Activity.RESULT_OK || uri == null) {
+            val cancelled = JSObject()
+            cancelled.put("cancelled", true)
+            call.resolve(cancelled)
+            return
+        }
+        if ("content" != uri.scheme) {
+            call.reject("مسیر فایل مدل معتبر نیست.")
+            return
+        }
+        speakerExecutor.execute {
+            try {
+                val stream = ctx.contentResolver.openInputStream(uri)
+                    ?: throw IllegalArgumentException("باز کردن فایل مدل انتخاب‌شده ممکن نیست.")
+                val name = resolveDisplayName(ctx, uri)
+                stream.use { SpeakerVerification.installModel(ctx, it, name) }
+                AlwaysOnVoiceService.requestConfigReload()
+                val state = buildSpeakerState(ctx)
+                state.put("cancelled", false)
+                call.resolve(state)
+            } catch (error: Exception) {
+                call.reject(error.message ?: "نصب مدل تشخیص گوینده ناموفق بود.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun deleteSpeakerModel(call: PluginCall) {
+        val ctx = context ?: run {
+            call.reject("Android context is unavailable.")
+            return
+        }
+        speakerExecutor.execute {
+            try {
+                SpeakerVerification.deleteModel(ctx)
+                AlwaysOnVoiceService.requestConfigReload()
+                call.resolve(buildSpeakerState(ctx))
+            } catch (error: Exception) {
+                call.reject(error.message ?: "حذف مدل تشخیص گوینده ناموفق بود.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun createSpeakerProfile(call: PluginCall) {
+        val ctx = context ?: run {
+            call.reject("Android context is unavailable.")
+            return
+        }
+        val name = call.getString("name", "") ?: ""
+        speakerExecutor.execute {
+            try {
+                val created = SpeakerVerification.createProfile(ctx, name)
+                val state = buildSpeakerState(ctx)
+                state.put("createdProfileId", created.id)
+                call.resolve(state)
+            } catch (error: Exception) {
+                call.reject(error.message ?: "ساخت پروفایل صوتی ناموفق بود.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun enrollSpeakerSample(call: PluginCall) {
+        val ctx = context ?: run {
+            call.reject("Android context is unavailable.")
+            return
+        }
+        val profileId = call.getString("profileId", "") ?: ""
+        speakerExecutor.execute {
+            try {
+                val outcome = SpeakerVerification.enrollFromMicrophone(ctx, profileId)
+                AlwaysOnVoiceService.requestConfigReload()
+                val state = buildSpeakerState(ctx)
+                state.put("enrolledProfileId", outcome.profile.id)
+                state.put("sampleCount", outcome.profile.samples.size)
+                state.put("qualityScore", outcome.qualityScore.toDouble())
+                state.put("consistencyScore", outcome.consistencyScore.toDouble())
+                call.resolve(state)
+            } catch (error: Exception) {
+                call.reject(error.message ?: "ضبط نمونه صدا ناموفق بود.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun resetSpeakerProfile(call: PluginCall) {
+        val ctx = context ?: run {
+            call.reject("Android context is unavailable.")
+            return
+        }
+        val profileId = call.getString("profileId", "") ?: ""
+        speakerExecutor.execute {
+            try {
+                SpeakerVerification.resetProfileSamples(ctx, profileId)
+                AlwaysOnVoiceService.requestConfigReload()
+                call.resolve(buildSpeakerState(ctx))
+            } catch (error: Exception) {
+                call.reject(error.message ?: "بازنشانی نمونه‌های پروفایل ناموفق بود.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun deleteSpeakerProfile(call: PluginCall) {
+        val ctx = context ?: run {
+            call.reject("Android context is unavailable.")
+            return
+        }
+        val profileId = call.getString("profileId", "") ?: ""
+        speakerExecutor.execute {
+            try {
+                SpeakerVerification.deleteProfile(ctx, profileId)
+                AlwaysOnVoiceService.requestConfigReload()
+                call.resolve(buildSpeakerState(ctx))
+            } catch (error: Exception) {
+                call.reject(error.message ?: "حذف پروفایل صوتی ناموفق بود.")
+            }
+        }
+    }
+
     @PluginMethod
     fun prewarmGrammar(call: PluginCall) {
         val ctx = context
