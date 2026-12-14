@@ -1,6 +1,7 @@
 "use client";
 
 import { memo } from "react";
+import { useReducedMotion } from "motion/react";
 import {
   Gauge,
   GaugeArc,
@@ -82,19 +83,21 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
   thresholdState,
   animationsEnabled,
 }: SensorHeroGaugeProps) {
-  const reduceMotion = useDashboardReducedMotion();
-  const animate = animationsEnabled && !reduceMotion;
+  const dashboardReduced = useDashboardReducedMotion();
+  const systemReduced = useReducedMotion();
+  const animate = animationsEnabled && !dashboardReduced && systemReduced !== true;
   const thresholdAlarm = thresholdState === "above" || thresholdState === "below";
   const Icon = getSegmentIcon(iconKey);
   const formatter = GAUGE_ARIA_FORMATTERS[Math.min(3, Math.max(0, Math.round(decimals)))];
   const ariaValue = value === null ? "بدون مقدار" : `${formatter.format(value)} ${unit}`;
+  const gaugeSummary = `${label}: ${ariaValue}. بازه نمایش ${formatter.format(min)} تا ${formatter.format(max)} ${unit}. ${THRESHOLD_LABEL[thresholdState]}. وضعیت داده: ${FRESHNESS_LABEL[freshness.state]}.`;
 
   return (
     <section
-      aria-label={`${label}: ${ariaValue}`}
-      className="relative overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid p-3 sm:p-4"
+      aria-label={`خوانش سنسور ${label}`}
+      className="@container/sensor-gauge relative min-w-0 overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid p-3 @sm/sensor-gauge:p-4"
     >
-      <header className="flex min-w-0 items-center gap-2">
+      <header className="flex min-w-0 flex-wrap items-center gap-2 @sm/sensor-gauge:flex-nowrap">
         <span
           aria-hidden="true"
           className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-accent3/10 text-accent3"
@@ -106,7 +109,10 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
             {label}
           </p>
           <p className="truncate text-[11px] text-text-muted">
-            {group} · GPIO {pin}
+            {group} ·{" "}
+            <bdi dir="ltr" className="font-mono tabular-nums">
+              GPIO {pin}
+            </bdi>
           </p>
         </div>
         <span
@@ -116,10 +122,15 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
         </span>
       </header>
 
-      <div className="mx-auto mt-1 w-full max-w-[17rem]">
+      <div
+        role="img"
+        aria-label={gaugeSummary}
+        className="mx-auto mt-1 w-full min-w-0 max-w-[17rem]"
+      >
         <Gauge
           key={`${sensorId}-${decimals}`}
           fit="content"
+          aria-hidden="true"
           value={value ?? min}
           min={min}
           max={max}
@@ -151,15 +162,16 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
             color="var(--text-secondary)"
             font="sans"
             weight="medium"
+            className="[direction:ltr]"
           >
             {unit}
           </GaugeText>
         </Gauge>
       </div>
 
-      <div className="flex items-center justify-between gap-2 text-[11px] text-text-muted">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-[11px] text-text-muted">
         <span className="tabular-nums" dir="ltr">
-          {min} — {max}
+          {formatter.format(min)} — {formatter.format(max)} {unit} {unit}
         </span>
         <span
           className={
