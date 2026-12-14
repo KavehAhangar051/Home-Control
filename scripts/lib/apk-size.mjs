@@ -1,15 +1,3 @@
-// Pure, side-effect-free APK size analysis helpers.
-//
-// Every function here operates only on Buffer/String/number inputs and returns
-// plain values — no filesystem, no globals, no async. Keeping them in their own
-// module (rather than inline in the scripts/analyze-apk-size.mjs entry script)
-// lets profiling/porting tooling treat them as portable pure functions instead of
-// "lives in the entry script" blockers, with identical behavior.
-//
-// This module is part of the Node/Bun build-tooling surface (scripts/), NOT the
-// browser Next.js bundle (app/, components/, features/, lib/). It must never be
-// imported by client code.
-
 const EOCD_SIGNATURE = 0x06054b50;
 const CENTRAL_SIGNATURE = 0x02014b50;
 
