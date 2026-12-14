@@ -51,8 +51,30 @@ describe("Native voice generators — far-field room capture & utterance continu
       const vadCode = await readFile(path.join(tmpDir, "SileroVadGate.kt"), "utf8");
 
       assert.match(vadCode, /"quiet" -> 0\.30f/);
-      assert.match(vadCode, /"balanced" -> 0\.36f/);
+      assert.match(vadCode, /else -> 0\.36f/);
       assert.match(vadCode, /"noisy" -> 0\.55f/);
+    } finally {
+      await rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("generates offline wake chime & haptic feedback with silent/DND guard, single-cycle lock, echo suppression, and cleanup", async () => {
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), "wake-feedback-"));
+    try {
+      await prepareAlwaysOnVoiceService(tmpDir, "com.example.testvoice");
+      await prepareKotlinVoiceEngine(tmpDir, "com.example.testvoice");
+      const javaCode = await readFile(path.join(tmpDir, "AlwaysOnVoiceService.java"), "utf8");
+      const pluginCode = await readFile(path.join(tmpDir, "KotlinVoicePlugin.kt"), "utf8");
+
+      assert.match(javaCode, /PREF_WAKE_FEEDBACK_ENABLED = "always_on_wake_feedback_enabled"/);
+      assert.match(javaCode, /AudioTrack\.MODE_STATIC/);
+      assert.match(javaCode, /AudioManager\.RINGER_MODE_SILENT/);
+      assert.match(javaCode, /AudioManager\.RINGER_MODE_NORMAL/);
+      assert.match(javaCode, /INTERRUPTION_FILTER_ALL/);
+      assert.match(javaCode, /wakeFeedbackPlayedInCycle/);
+      assert.match(javaCode, /if \(subNow < ignoreMicUntilMs\)/);
+      assert.match(javaCode, /releaseWakeFeedbackResources\(\);/);
+      assert.match(pluginCode, /call\.hasOption\("wakeFeedbackEnabled"\)/);
     } finally {
       await rm(tmpDir, { recursive: true, force: true });
     }

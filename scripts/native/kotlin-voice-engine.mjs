@@ -629,6 +629,13 @@ class KotlinVoicePlugin : Plugin() {
         val editor = prefs.edit()
         editor.putBoolean(AlwaysOnVoiceService.PREF_GRAMMAR_ENABLED, useGrammarBias)
 
+        if (call.hasOption("wakeFeedbackEnabled")) {
+            editor.putBoolean(
+                AlwaysOnVoiceService.PREF_WAKE_FEEDBACK_ENABLED,
+                call.getBoolean("wakeFeedbackEnabled", true) == true
+            )
+        }
+
         var grammarJson = prefs.getString(AlwaysOnVoiceService.PREF_GRAMMAR_JSON, "") ?: ""
         if (call.hasOption("grammarPhrases")) {
             grammarJson = VoiceAudioDsp.buildGrammarJson(call.getArray("grammarPhrases"))
