@@ -1,17 +1,14 @@
-# Agent Domain Guide
+# Domain Guide for Agents — Home-Control-Dashboard
 
-This guide defines domain responsibilities and boundaries for AI/SI agents working on **Home-Control-Dashboard**.
+This guide defines domain expectations for AI/SI agents working on smart-home entities, telemetry, voice/automation controls, and device state in **Home-Control-Dashboard**.
 
 ## 1. Priority Order on Conflict
 1. Safety & hardware action boundaries (`docs/AI-HARDWARE-ACTION-BOUNDARY.md`)
 2. Architecture contract & repository conventions (`.ai-architect/architecture-contract.yaml` and `AGENTS.md`)
-3. Domain rules in this guide and task-specific skills (`agents/skills/`)
+3. Domain rules in this guide and relevant `agents/skills/`
 
-## 2. Core Domains
-- **Dashboard & UI Layer:** Next.js / React / TypeScript components, controls, and state views; keep device protocol parsing and hardware safety rules out of presentation components.
-- **Mobile & Native Layer:** Capacitor platform bridge, device APIs, and mobile build configurations; keep platform-specific guards isolated and verified.
-- **Realtime & Hardware Control:** WebSocket/MQTT transports, microcontroller/ESP32 bridges, and physical actuators; strictly enforce `docs/AI-HARDWARE-ACTION-BOUNDARY.md` (defaulting to dry-run/simulation and requiring explicit confirmation for live/physical actions).
-- **Voice, AI & Spatial Modules:** Voice recognition/intelligence, automation workflows, and 3D/spatial visualizations; validate inputs, fallback states, and test coverage.
-
-## 3. Verification & Reporting
-- Verify changes with targeted lint, typecheck, and test checks relevant to the touched domain, and report exact outcomes and any skipped checks.
+## 2. Domain Rules
+- Keep entity states, telemetry parsing, and WebSocket/MQTT protocol handling well-typed and decoupled from UI rendering components.
+- Handle missing, stale, or out-of-range sensor and device telemetry safely without assuming nominal values.
+- Treat physical actuation, power/relay/contactor switching, locks, and safety-critical commands as high-impact per `docs/AI-HARDWARE-ACTION-BOUNDARY.md`.
+- Report exact verification results and any unexecuted checks before finishing.
