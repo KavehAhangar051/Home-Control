@@ -94,9 +94,9 @@ function applySnapshotToStores(snapshot: UserPreferencesSnapshot, user: AuthUser
       profileId: user.id,
       firstName: user.profile.firstName,
       lastName: user.profile.lastName,
-      age: user.profile.age,
+      age: user.profile.age === null ? "" : String(user.profile.age),
       gender: user.profile.gender,
-      avatarDataUrl: user.profile.avatarDataUrl,
+      avatarDataUrl: user.profile.avatarDataUrl ?? "",
     },
   });
 
@@ -122,9 +122,9 @@ function syncActiveProfileToPreferencesStore(user: AuthUser): void {
       profileId: user.id,
       firstName: user.profile.firstName,
       lastName: user.profile.lastName,
-      age: user.profile.age,
+      age: user.profile.age === null ? "" : String(user.profile.age),
       gender: user.profile.gender,
-      avatarDataUrl: user.profile.avatarDataUrl,
+      avatarDataUrl: user.profile.avatarDataUrl ?? "",
     },
   });
 }

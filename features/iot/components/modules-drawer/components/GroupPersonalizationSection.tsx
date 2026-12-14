@@ -79,7 +79,6 @@ export default function GroupPersonalizationSection() {
   );
 
   const setGroupPersonalization = usePreferencesStore((state) => state.setGroupPersonalization);
-  const resetGroupPersonalization = usePreferencesStore((state) => state.resetGroupPersonalization);
 
   const groupSegments = useMemo(
     () =>
@@ -401,7 +400,7 @@ export default function GroupPersonalizationSection() {
               Boolean(draftPersonalization.backgroundPattern);
 
             if (hasAnyValue) setGroupPersonalization(selectedGroupName, draftPersonalization);
-            else resetGroupPersonalization(selectedGroupName);
+            else setGroupPersonalization(selectedGroupName, null);
           }}
           disabled={!hasUnsavedChanges}
           className="min-h-10 gap-2 text-xs"

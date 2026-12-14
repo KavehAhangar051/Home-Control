@@ -88,11 +88,13 @@ export interface SegmentPersonalization {
   sliderVariant?: SliderStylePreference;
 }
 
+export type GroupBackgroundPattern = "dots" | "grid" | "diagonal" | "stripes" | "crosshatch";
+
 export interface GroupPersonalization {
   backgroundColor?: string;
   borderColor?: string;
   accentColor?: string;
-  backgroundPattern?: "dots" | "grid" | "diagonal" | "stripes" | "crosshatch";
+  backgroundPattern?: GroupBackgroundPattern;
   /** Legacy persisted alias retained for backwards compatibility. */
   pattern?: string;
 }
@@ -362,7 +364,7 @@ function readPersistedPreferences(raw: DecodedJson): Partial<PreferencesStoreSta
     notificationsMode: record.notificationsMode,
     showSegmentSettingsMenus: record.showSegmentSettingsMenus,
     savedTrellisLayouts: record.savedTrellisLayouts,
-  } as Partial<PreferencesStoreState>;
+  } as unknown as Partial<PreferencesStoreState>;
 }
 
 export const usePreferencesStore = create<PreferencesStoreState>()(
