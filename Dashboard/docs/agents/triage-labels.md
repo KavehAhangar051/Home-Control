@@ -1,15 +1,13 @@
-# Triage labels
+# Triage Labels Guide for Agents
 
-Use these exact GitHub issue labels for triage:
+This guide defines consistent label usage when AI/SI agents categorize or triage issues and pull requests in **Home-Control-Dashboard**.
 
-| Label | Meaning |
-| --- | --- |
-| `needs-triage` | Awaiting initial review and categorization |
-| `needs-info` | More information is required before proceeding |
-| `ready-for-agent` | Clear and ready for agent implementation |
-| `ready-for-human` | Requires a human decision or action |
-| `wontfix` | Reviewed and intentionally not planned |
+## 1. Priority Order on Conflict
+1. Safety & hardware action boundaries (`docs/AI-HARDWARE-ACTION-BOUNDARY.md`)
+2. Architecture contract & repository conventions (`.ai-architect/architecture-contract.yaml` and `AGENTS.md`)
+3. Triage and labeling rules in this guide
 
-The workflow `.github/workflows/ask-matt-issue-triage.yml` creates missing labels and updates their descriptions and colors to the canonical definitions. New/reopened issues enter `needs-triage`; a reply from the original reporter moves an issue from `needs-info` back to `needs-triage`.
-
-Apply exactly one state label to represent an issue's current triage state. Category labels such as `bug` and `enhancement` are separate from state labels. Do not create aliases for the canonical state roles.
+## 2. Labeling Rules
+- Apply labels based on verified evidence in the issue/PR scope (area, severity, type, or status) rather than guesswork.
+- Avoid inventing duplicate or ambiguous labels when existing repository labels already fit.
+- Keep changes scoped to triage/metadata unless code or doc edits were requested, and report any unverified items clearly.
