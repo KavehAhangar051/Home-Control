@@ -10,17 +10,23 @@ constexpr uint16_t MIN_FADE_CYCLE_MS = 200U;
 constexpr uint32_t MIN_WORKER_INTERVAL_MS = 10UL;
 constexpr uint32_t MAX_WORKER_INTERVAL_MS = 5000UL;
 
+constexpr uint32_t VALID_SLOT_MASK = (ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS >= 32)
+                                         ? 0xFFFFFFFFUL
+                                         : ((1UL << ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS) - 1UL);
+
 uint16_t percentToScaleDuty(uint8_t percent, uint16_t maxScale) {
   if (percent == 0U) return 0U;
   if (percent >= 100U) return maxScale;
-  return static_cast<uint16_t>((static_cast<uint32_t>(percent) * maxScale + 50UL) / 100UL);
+  return static_cast<uint16_t>(xtensa_asm::asm_div100_u32(static_cast<uint32_t>(percent) * maxScale + 50UL));
 }
 } // namespace
 
 int LightingEffectManager::findSlotByPin(int pin) const {
-  for (int i = 0; i < ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS; ++i) {
-    if (_slots[i].active && _slots[i].pin == pin) {
-      return i;
+  uint32_t mask = _activeMask;
+  while (mask != 0U) {
+    const uint8_t i = xtensa_asm::asm_pop_lsb32(mask);
+    if (_slots[i].pin == pin) {
+      return static_cast<int>(i);
     }
   }
   return -1;
@@ -31,19 +37,19 @@ int LightingEffectManager::allocateSlot(int pin) {
   if (existing >= 0) {
     return existing;
   }
-  for (int i = 0; i < ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS; ++i) {
-    if (!_slots[i].active) {
-      return i;
-    }
+  const uint32_t freeMask = (~_activeMask) & VALID_SLOT_MASK;
+  if (UNLIKELY(freeMask == 0U)) {
+    return -1;
   }
-  return -1;
+  return static_cast<int>(xtensa_asm::asm_ctz32(freeMask));
 }
 
 uint32_t LightingEffectManager::computeNextDelayMs(uint32_t now) const {
   uint32_t minDelay = MAX_WORKER_INTERVAL_MS;
-  for (int i = 0; i < ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS; ++i) {
+  uint32_t mask = _activeMask;
+  while (mask != 0U) {
+    const uint8_t i = xtensa_asm::asm_pop_lsb32(mask);
     const Slot& slot = _slots[i];
-    if (!slot.active) continue;
 
     if (asm_opt::is_timer_expired(now, slot.nextStepAtMs)) {
       return MIN_WORKER_INTERVAL_MS;
@@ -66,29 +72,31 @@ uint32_t LightingEffectManager::computeNextDelayMs(uint32_t now) const {
 void LightingEffectManager::syncAsyncWorker(uint32_t now) {
   if (_executor == nullptr) return;
 
-  if (_activeCount == 0U) {
-    if (_taskHandle.isAlive()) {
-      _taskHandle.cancel();
-    }
+  if (!_taskHandle.isAlive()) {
+    if (_activeMask == 0U) return;
+    _taskHandle =
+        _executor->executeRawEventDriven(&LightingEffectManager::effectTaskThunk, this, TaskPriority::Background);
+  }
+
+  if (_activeMask == 0U) {
+    _taskHandle.sleep();
     return;
   }
 
-  const uint32_t nextDelay = computeNextDelayMs(now);
-  if (!_taskHandle.isAlive()) {
-    auto future = create_future([this]() -> AsyncResult<void> { return this->pollAsyncTask(); });
-    _taskHandle = _executor->executeInterval(std::move(future), nextDelay, [](Error) {});
-  } else {
-    _taskHandle.setInterval(nextDelay);
-  }
+  _taskHandle.scheduleAfter(computeNextDelayMs(now));
 }
 
-HOT_PATH AsyncResult<void> LightingEffectManager::pollAsyncTask() {
-  process();
-  if (_activeCount == 0U) {
-    return AsyncResult<void>::resolve();
+AsyncState LightingEffectManager::effectTaskThunk(void* ctx) {
+  auto* self = static_cast<LightingEffectManager*>(ctx);
+  if (LIKELY(self != nullptr)) {
+    self->process();
+    if (self->_activeMask != 0U) {
+      self->_taskHandle.scheduleAfter(self->computeNextDelayMs(millis()));
+    } else {
+      self->_taskHandle.sleep();
+    }
   }
-  _taskHandle.setInterval(computeNextDelayMs(millis()));
-  return AsyncResult<void>::pending();
+  return AsyncState::Pending;
 }
 
 bool LightingEffectManager::startBatch(const LightingEffectCommandEvent& cmd) {
@@ -136,9 +144,7 @@ bool LightingEffectManager::startPin(int pin, LightingEffectType type, uint16_t 
   const uint16_t preservedOrigDuty =
       wasAlreadyActive ? _slots[idx].originalDuty : (currentAnalog > 0 ? static_cast<uint16_t>(currentAnalog) : 0U);
 
-  if (!wasAlreadyActive) {
-    ++_activeCount;
-  }
+  _activeMask |= (1UL << static_cast<uint8_t>(idx));
 
   // Cancel any competing Dashboard auto-off timer while this hardware effect owns the pin.
   uniuno::TimerHandle autoOff = _pinManager->getTimerIdByPin(pin);
@@ -161,6 +167,10 @@ bool LightingEffectManager::startPin(int pin, LightingEffectType type, uint16_t 
   slot.intervalMs =
       (resolvedType == LIGHT_EFFECT_FADE && clampedInterval < MIN_FADE_CYCLE_MS) ? MIN_FADE_CYCLE_MS : clampedInterval;
   slot.durationMs = durationSec > 0 ? (static_cast<uint32_t>(durationSec) * 1000UL) : 0UL;
+  if (resolvedType == LIGHT_EFFECT_FADE) {
+    slot.invPeriod = xtensa_asm::make_fast_div_u32(slot.intervalMs);
+    slot.invHalf = xtensa_asm::make_fast_div_u32(static_cast<uint16_t>(slot.intervalMs >> 1));
+  }
 
   const uint32_t now = millis();
   slot.startedAtMs = now;
@@ -200,15 +210,16 @@ bool LightingEffectManager::startPin(int pin, LightingEffectType type, uint16_t 
 void LightingEffectManager::stopPin(int pin, bool applyEndBehavior, LightingEffectEndBehavior overrideEnd) {
   const int idx = findSlotByPin(pin);
   if (idx < 0) return;
-  finishSlot(_slots[idx], applyEndBehavior, overrideEnd);
+  finishSlot(idx, applyEndBehavior, overrideEnd);
   syncAsyncWorker(millis());
 }
 
 void LightingEffectManager::stopAll(bool applyEndBehavior, LightingEffectEndBehavior overrideEnd) {
-  for (int i = 0; i < ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS; ++i) {
-    if (_slots[i].active) {
-      finishSlot(_slots[i], applyEndBehavior, overrideEnd);
-    }
+  uint32_t mask = _activeMask;
+  while (mask != 0U) {
+    const uint8_t i = xtensa_asm::asm_pop_lsb32(mask);
+    if (!_slots[i].active) continue;
+    finishSlot(static_cast<int>(i), applyEndBehavior, overrideEnd);
   }
   syncAsyncWorker(millis());
 }
@@ -234,7 +245,8 @@ void LightingEffectManager::applyHardwareFadeDuty(Slot& slot, uint16_t duty) {
   _pinManager->setPinAnalogValue(slot.pin, duty);
 }
 
-void LightingEffectManager::finishSlot(Slot& slot, bool applyEndBehavior, LightingEffectEndBehavior endOverride) {
+void LightingEffectManager::finishSlot(int slotIdx, bool applyEndBehavior, LightingEffectEndBehavior endOverride) {
+  Slot& slot = _slots[slotIdx];
   const int pin = slot.pin;
   const bool origState = slot.originalState;
   const uint16_t origDuty = slot.originalDuty;
@@ -246,9 +258,7 @@ void LightingEffectManager::finishSlot(Slot& slot, bool applyEndBehavior, Lighti
           : LIGHT_EFFECT_END_RESTORE;
 
   slot.reset();
-  if (_activeCount > 0U) {
-    --_activeCount;
-  }
+  _activeMask &= ~(1UL << static_cast<uint8_t>(slotIdx));
 
   if (applyEndBehavior && _pinManager != nullptr) {
     const bool isAnalogOut = _pinManager->isAnalogOutputPin(pin);
@@ -289,16 +299,18 @@ void LightingEffectManager::finishSlot(Slot& slot, bool applyEndBehavior, Lighti
 }
 
 HOT_PATH void LightingEffectManager::process() {
-  if (_activeCount == 0U || _pinManager == nullptr) return;
+  uint32_t mask = _activeMask;
+  if (mask == 0U || _pinManager == nullptr) return;
 
   const uint32_t now = millis();
-  for (int i = 0; i < ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS; ++i) {
-    Slot& slot = _slots[i];
-    if (!slot.active) continue;
+  while (mask != 0U) {
+    const uint8_t idx = xtensa_asm::asm_pop_lsb32(mask);
+    Slot& slot = _slots[idx];
+    if (UNLIKELY(!slot.active)) continue;
 
     const uint32_t elapsedTotal = now - slot.startedAtMs;
     if (slot.durationMs > 0UL && elapsedTotal >= slot.durationMs) {
-      finishSlot(slot, true, static_cast<LightingEffectEndBehavior>(slot.endBehavior));
+      finishSlot(static_cast<int>(idx), true, static_cast<LightingEffectEndBehavior>(slot.endBehavior));
       continue;
     }
 
@@ -310,25 +322,31 @@ HOT_PATH void LightingEffectManager::process() {
       slot.nextStepAtMs = now + FADE_UPDATE_STEP_MS;
 
       const uint32_t periodMs = slot.intervalMs;
-      if (slot.repeatLimit > 0U && (elapsedTotal / periodMs) >= slot.repeatLimit) {
-        finishSlot(slot, true, static_cast<LightingEffectEndBehavior>(slot.endBehavior));
+      // Division-free Granlund-Montgomery reciprocal multiply (~5 cycles vs ~40-cycle div/mod)
+      const uint32_t cycles = LIKELY(elapsedTotal < 0x80000000UL)
+                                  ? xtensa_asm::asm_fast_div_u32(elapsedTotal, slot.invPeriod)
+                                  : (elapsedTotal / periodMs);
+      if (slot.repeatLimit > 0U && cycles >= slot.repeatLimit) {
+        finishSlot(static_cast<int>(idx), true, static_cast<LightingEffectEndBehavior>(slot.endBehavior));
         continue;
       }
 
-      const uint32_t cyclePos = elapsedTotal % periodMs;
+      const uint32_t cyclePos = elapsedTotal - (cycles * periodMs);
       const uint32_t half = periodMs >> 1;
       const uint32_t span = slot.maxDuty >= slot.minDuty ? static_cast<uint32_t>(slot.maxDuty - slot.minDuty) : 0UL;
       uint16_t nextDuty = slot.maxDuty;
 
       if (half > 0UL) {
         if (cyclePos <= half) {
-          // Fade down smoothly from peak (maxDuty) to minDuty
-          const uint16_t delta = static_cast<uint16_t>((span * cyclePos + (half >> 1)) / half);
+          // Fade down smoothly from peak (maxDuty) to minDuty (exact reciprocal multiply)
+          const uint16_t delta =
+              static_cast<uint16_t>(xtensa_asm::asm_fast_div_u32(span * cyclePos + (half >> 1), slot.invHalf));
           nextDuty = slot.maxDuty >= delta ? static_cast<uint16_t>(slot.maxDuty - delta) : slot.minDuty;
         } else {
-          // Fade up smoothly from minDuty back to peak (maxDuty)
+          // Fade up smoothly from minDuty back to peak (maxDuty) (exact reciprocal multiply)
           const uint32_t rise = cyclePos - half;
-          const uint16_t delta = static_cast<uint16_t>((span * rise + (half >> 1)) / half);
+          const uint16_t delta =
+              static_cast<uint16_t>(xtensa_asm::asm_fast_div_u32(span * rise + (half >> 1), slot.invHalf));
           nextDuty = static_cast<uint16_t>(slot.minDuty + delta);
           if (nextDuty > slot.maxDuty) nextDuty = slot.maxDuty;
         }
@@ -345,7 +363,7 @@ HOT_PATH void LightingEffectManager::process() {
 
     ++slot.halfStepsDone;
     if (slot.repeatLimit > 0U && slot.halfStepsDone >= static_cast<uint16_t>(slot.repeatLimit) * 2U) {
-      finishSlot(slot, true, static_cast<LightingEffectEndBehavior>(slot.endBehavior));
+      finishSlot(static_cast<int>(idx), true, static_cast<LightingEffectEndBehavior>(slot.endBehavior));
       continue;
     }
 

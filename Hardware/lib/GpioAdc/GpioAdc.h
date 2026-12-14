@@ -6,16 +6,31 @@
 #include <Optimization/XtensaAnalogAsm.h>
 #include <cstdint>
 
-// The direct SAR1 register access below uses the ESP32-Classic SENS peripheral layout
-// (sar_meas_start1 / sar_read_ctrl / sar_slave_addr1). ESP32-S3 reorganises these
-// registers, so we disable the direct path on S3 and use time-sliced 1-sample/tick
-// async oversampling over the portable analogRead() HAL (4x lower loop() stall jitter).
+// Direct non-blocking SAR1 hardware trigger (~4 CPU cycles, zero blocking analogRead() stall):
+// - ESP32 Classic: SENS.sar_meas_start1 / sar_read_ctrl / sar_slave_addr1 (<soc/sens_struct.h>)
+// - ESP32-S3:      SENS_SAR_MEAS1_CTRL2_REG / SENS_SAR_READER1_CTRL_REG (<soc/sens_reg.h>)
+// Both paths include a boot-time self-check and bounded 2ms timeout fallback to portable analogRead().
 #if defined(ESP32) && __has_include(<soc/sens_struct.h>) && !defined(CONFIG_IDF_TARGET_ESP32S3)
 #include <soc/sens_struct.h>
-#define GPIO_ADC_DIRECT_SAR1 1
+#define GPIO_ADC_DIRECT_SAR1_CLASSIC 1
+#define GPIO_ADC_DIRECT_SAR1_S3 0
+#elif defined(ESP32) && defined(CONFIG_IDF_TARGET_ESP32S3) && __has_include(<soc/sens_reg.h>)
+#include <soc/soc.h>
+#include <soc/sens_reg.h>
+#if defined(SENS_SAR_MEAS1_CTRL2_REG) && defined(SENS_MEAS1_DONE_SAR) && defined(SENS_MEAS1_START_SAR) &&              \
+    defined(SENS_MEAS1_START_FORCE) && defined(SENS_SAR1_EN_PAD_FORCE) && defined(SENS_SAR1_EN_PAD_S)
+#define GPIO_ADC_DIRECT_SAR1_CLASSIC 0
+#define GPIO_ADC_DIRECT_SAR1_S3 1
 #else
-#define GPIO_ADC_DIRECT_SAR1 0
+#define GPIO_ADC_DIRECT_SAR1_CLASSIC 0
+#define GPIO_ADC_DIRECT_SAR1_S3 0
 #endif
+#else
+#define GPIO_ADC_DIRECT_SAR1_CLASSIC 0
+#define GPIO_ADC_DIRECT_SAR1_S3 0
+#endif
+
+#define GPIO_ADC_DIRECT_SAR1 (GPIO_ADC_DIRECT_SAR1_CLASSIC || GPIO_ADC_DIRECT_SAR1_S3)
 
 /**
  * @struct AdcSampleResult
@@ -39,8 +54,8 @@ struct AdcSampleResult {
  * - Zero dynamic allocation (embedded inline inside PinEntry; 28B single cache line on ESP32-S3)
  * - Strictly validates WiFi-safe ADC1 pins (ESP32-S3: GPIO 1..10; Classic: GPIO 32,33,34,35,36,39)
  * - Non-blocking asynchronous 4x oversampling pipeline (startAsyncBurst / pollAsyncBurst):
- *   * ESP32 Classic: direct SAR1 hardware trigger (~4 CPU cycles, zero stall)
- *   * ESP32-S3: time-sliced 1-sample-per-tick oversampling (cuts peak loop() stall by 4x)
+ *   * ESP32 Classic & ESP32-S3: direct SAR1 hardware trigger (~4 CPU cycles, zero loop() stall)
+ *   * Automatic safe fallback to time-sliced 1-sample-per-tick analogRead() if needed
  * - Combined single-shift oversample averaging + resolution scaling (`_osTotalShift`)
  * - Branchless Xtensa LX6/LX7 ASM DSP (EMA + rail snap, Schmitt-trigger hysteresis, abs-diff)
  * - Compatible with both Arduino-ESP32 Core v2.x and Core v3.x
@@ -117,8 +132,10 @@ public:
    * @brief 3-cycle direct hardware check for SAR1 conversion completion (zero millis/HAL overhead).
    */
   HOT_PATH FORCE_INLINE static bool isSar1HardwareReady() {
-#if GPIO_ADC_DIRECT_SAR1
+#if GPIO_ADC_DIRECT_SAR1_CLASSIC
     return (SENS.sar_meas_start1.val & (1UL << 16)) != 0UL;
+#elif GPIO_ADC_DIRECT_SAR1_S3
+    return (REG_READ(SENS_SAR_MEAS1_CTRL2_REG) & SENS_MEAS1_DONE_SAR) != 0UL;
 #else
     return true;
 #endif
@@ -245,7 +262,7 @@ public:
 
 private:
 #if GPIO_ADC_DIRECT_SAR1
-  // Precomputed direct SAR1 register write words (ESP32 Classic only; omitted on ESP32-S3 to save 12B/PinEntry)
+  // Precomputed direct SAR1 register write words (zero RMW on trigger)
   uint32_t _sarStartLow;
   uint32_t _sarStartHigh;
   uint32_t _burstStartCycle;

@@ -6,6 +6,8 @@
 #include <AppEvents.h>
 #include <Core/Async/Executor.h>
 #include <Optimization/CompilerTraits.h>
+#include <Optimization/XtensaAnalogAsm.h>
+#include <Optimization/XtensaPinAsm.h>
 #include <PinManager.h>
 #include <Timer/Optimization/TimerAsm.h>
 #include <stdint.h>
@@ -15,27 +17,37 @@ namespace uniuno {
 /**
  * @brief Non-blocking, event-driven autonomous lighting effect engine for ESP32.
  *
- * Uses the custom `uniuno::Executor` Future scheduler (hardware CCOUNT fast-gate,
- * zero-heap static SBO slot, 0% CPU when idle) and fixed-phase deadline tracking:
+ * Uses the custom `uniuno::Executor` IRAM reactor (hardware CCOUNT fast-gate,
+ * zero-heap static slots, 0% CPU when idle), O(active) Xtensa bitmask traversal,
+ * division-free Granlund-Montgomery reciprocal math, and fixed-phase deadline tracking:
  *  - LIGHT_EFFECT_BLINK (0): Digital/binary toggling on strict phase grid `intervalMs`
  *  - LIGHT_EFFECT_FADE  (1): Smooth integer linear fade (peak -> min -> peak) on PWM pins
  */
 class LightingEffectManager {
+  static_assert(ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS > 0 && ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS <= 32,
+                "ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS must be in [1..32] for 32-bit Xtensa bitmask");
+
 public:
   using StateChangedCallback = void (*)(int pin, bool state, int16_t analogValue, uint8_t resolution,
                                         bool syncCloudflare, bool isPeriodicTick);
   using EffectStatusCallback = void (*)(int pin, bool active, LightingEffectType effectType);
 
   LightingEffectManager() = default;
+  ~LightingEffectManager() { _taskHandle.cancel(); }
 
   void begin(PinManager* pinMgr, Executor* exec, StateChangedCallback onPinState, EffectStatusCallback onEffectStatus) {
+    _taskHandle.cancel();
     _pinManager = pinMgr;
     _executor = exec;
     _onPinState = onPinState;
     _onEffectStatus = onEffectStatus;
+    if (_executor != nullptr) {
+      _taskHandle =
+          _executor->executeRawEventDriven(&LightingEffectManager::effectTaskThunk, this, TaskPriority::Background);
+    }
   }
 
-  HOT_PATH FORCE_INLINE bool hasActive() const { return _activeCount > 0; }
+  HOT_PATH FORCE_INLINE bool hasActive() const { return _activeMask != 0U; }
 
   bool startBatch(const LightingEffectCommandEvent& cmd);
   bool startPin(int pin, LightingEffectType type, uint16_t intervalMs, uint8_t repeatCount, uint16_t durationSec,
@@ -60,6 +72,8 @@ private:
     uint32_t startedAtMs = 0;
     uint32_t nextStepAtMs = 0;
     uint32_t durationMs = 0;
+    xtensa_asm::FastDivU32 invPeriod{0U, 0U};
+    xtensa_asm::FastDivU32 invHalf{0U, 0U};
     bool active : 1;
     bool originalState : 1;
     bool currentPhaseOn : 1;
@@ -78,6 +92,8 @@ private:
       startedAtMs = 0;
       nextStepAtMs = 0;
       durationMs = 0;
+      invPeriod = {0U, 0U};
+      invHalf = {0U, 0U};
       active = false;
       originalState = false;
       currentPhaseOn = false;
@@ -88,12 +104,12 @@ private:
 
   int findSlotByPin(int pin) const;
   int allocateSlot(int pin);
-  void finishSlot(Slot& slot, bool applyEndBehavior, LightingEffectEndBehavior endOverride);
+  void finishSlot(int slotIdx, bool applyEndBehavior, LightingEffectEndBehavior endOverride);
   void applyHardwareBlink(Slot& slot, bool on, bool notifyRemote, bool isPeriodicTick);
   void applyHardwareFadeDuty(Slot& slot, uint16_t duty);
   uint32_t computeNextDelayMs(uint32_t now) const;
   void syncAsyncWorker(uint32_t now);
-  HOT_PATH AsyncResult<void> pollAsyncTask();
+  static AsyncState effectTaskThunk(void* ctx);
 
   Slot _slots[ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS];
   PinManager* _pinManager = nullptr;
@@ -101,7 +117,7 @@ private:
   TaskHandle _taskHandle{};
   StateChangedCallback _onPinState = nullptr;
   EffectStatusCallback _onEffectStatus = nullptr;
-  uint8_t _activeCount = 0;
+  uint32_t _activeMask = 0U;
 };
 
 } // namespace uniuno

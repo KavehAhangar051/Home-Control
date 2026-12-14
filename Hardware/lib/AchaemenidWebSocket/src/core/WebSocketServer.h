@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ArduinoWebsockets.h>
+#include <Core/Async/Executor.h>
 #include <Events/IEventDispatcher.h>
 #include <Optimization/CompilerTraits.h>
 #include <Optimization/FastFunction.h>
@@ -19,8 +20,9 @@ public:
   using BinaryMessageHandler = FastFunction<void(const uint8_t* payload, size_t len), ACHAEMENID_CALLBACK_SBO_BYTES>;
 
   AchaemenidWebSocketServer(IEventDispatcher* dispatcher, StateProvider stateProvider);
-  ~AchaemenidWebSocketServer() = default;
+  ~AchaemenidWebSocketServer();
 
+  void attachExecutor(Executor* executor);
   void begin(uint16_t port);
   HOT_PATH void loop();
   void setBinaryHandler(BinaryMessageHandler handler);
@@ -32,6 +34,10 @@ public:
   void broadcastState(const char* stateJson);
 
 private:
+  static AsyncState serverTaskThunk(void* ctx);
+  void acceptPendingClients();
+  void pollConnectedClients();
+  void pollAsyncStep();
   void handleMessage(uint8_t idx, const websockets::WebsocketsMessage& msg);
   void handleEvent(uint8_t idx, websockets::WebsocketsEvent event, const String& data);
 
@@ -42,6 +48,8 @@ private:
   bool _isStarted = false;
   uint32_t _lastAcceptCycle = 0;
   uint32_t _lastClientPollCycle = 0;
+  uint32_t _lastAcceptMs = 0;
+  TaskHandle serverTaskHandle_;
   IEventDispatcher* dispatcher_;
   WsServerParser parser_;
   BinaryMessageHandler binaryHandler_;

@@ -1,19 +1,33 @@
-#include <new>
+#include <cstdio>
+#include <cstring>
+#include <utility>
 #include "AsyncMqttClient.hpp"
-#include "AsyncMqttAsm.h" // IWYU pragma: keep
+#include "AsyncMqttAsm.h"
+
+// File-local IRAM placement for zero-log hot paths on ESP32-S3 (preserves constrained Classic IRAM).
+#if defined(ESP32) && defined(IRAM_ATTR) && defined(ACHAEMENID_TARGET_ESP32S3) && ACHAEMENID_TARGET_ESP32S3
+#define ASYNCMQTT_S3_IRAM IRAM_ATTR
+#else
+#define ASYNCMQTT_S3_IRAM
+#endif
 
 AsyncMqttClient::AsyncMqttClient()
-    : _connected(false), _connectPacketNotEnoughSpace(false), _disconnectOnPoll(false), _tlsBadFingerprint(false),
-      _lastClientActivity(0), _lastServerActivity(0), _lastPingRequestTime(0), _host(nullptr), _useIp(false)
+    : _connected(false), _disconnectOnPoll(false), _pingInFlight(false), _connectPacketNotEnoughSpace(false),
+      _tlsBadFingerprint(false), _lastClientActivity(0U), _lastServerActivity(0U), _lastPingRequestTime(0U),
+      _keepAliveMs70(15U * 700U), _keepAliveMs200(15U * 2000U), _sessionGen(0U), _host(nullptr), _clientId(nullptr),
+      _username(nullptr), _password(nullptr), _willTopic(nullptr), _willPayload(nullptr), _willPayloadLength(0U),
+      _port(0U), _keepAlive(15U), _nextPacketId(1U), _willQos(0U), _willRetain(false), _useIp(false),
+      _cleanSession(true)
 #if ASYNC_TCP_SSL_ENABLED
       ,
       _secure(false)
 #endif
       ,
-      _port(0), _keepAlive(15), _cleanSession(true), _clientId(nullptr), _username(nullptr), _password(nullptr),
-      _willTopic(nullptr), _willPayload(nullptr), _willPayloadLength(0), _willQos(0), _willRetain(false),
-      _parsingInformation{.bufferState = AsyncMqttClientInternals::BufferState::NONE}, _currentParsedPacket(nullptr),
-      _remainingLengthBufferPosition(0), _nextPacketId(1) {
+      _parsingInformation{_inlineTopicBuffer, 0U, kInlineTopicCap, 0U, 0U, AsyncMqttClientInternals::BufferState::NONE},
+      _rx{0U, 0U, 0U, 0U, 0U, 0U, 0U, false, false, false}, _heapTopicBuffer(nullptr),
+      _remainingLengthBufferPosition(0U) {
+  _inlineTopicBuffer[0] = '\0';
+
   _client.onConnect([](void* obj, AsyncClient* c) { (static_cast<AsyncMqttClient*>(obj))->_onConnect(c); }, this);
   _client.onDisconnect([](void* obj, AsyncClient* c) { (static_cast<AsyncMqttClient*>(obj))->_onDisconnect(c); }, this);
   _client.onError(
@@ -30,34 +44,49 @@ AsyncMqttClient::AsyncMqttClient()
   _client.onPoll([](void* obj, AsyncClient* c) { (static_cast<AsyncMqttClient*>(obj))->_onPoll(c); }, this);
 
 #ifdef ESP32
-  sprintf(_generatedClientId, "esp32-%06llx", ESP.getEfuseMac());
+  std::snprintf(_generatedClientId, sizeof(_generatedClientId), "esp32-%06llx",
+                static_cast<unsigned long long>(ESP.getEfuseMac()));
   _xSemaphore = xSemaphoreCreateMutex();
 #elif defined(ESP8266)
-  sprintf(_generatedClientId, "esp8266-%06x", ESP.getChipId());
+  std::snprintf(_generatedClientId, sizeof(_generatedClientId), "esp8266-%06x", static_cast<unsigned int>(ESP.getChipId()));
 #elif defined(LIBRETINY)
-  sprintf(_generatedClientId, "%s-%06llx", lt_cpu_get_model_code(), lt_cpu_get_mac_id());
+  std::snprintf(_generatedClientId, sizeof(_generatedClientId), "%s-%06llx", lt_cpu_get_model_code(),
+                static_cast<unsigned long long>(lt_cpu_get_mac_id()));
   _xSemaphore = xSemaphoreCreateMutex();
 #endif
   _clientId = _generatedClientId;
-
-  setMaxTopicLength(128);
 }
 
 AsyncMqttClient::~AsyncMqttClient() {
-  delete _currentParsedPacket;
-  delete[] _parsingInformation.topicBuffer;
+  // Detach TCP callbacks first so no async Core-0 callback fires against a partially destroyed object.
+  _client.onConnect(nullptr, nullptr);
+  _client.onDisconnect(nullptr, nullptr);
+  _client.onError(nullptr, nullptr);
+  _client.onTimeout(nullptr, nullptr);
+  _client.onAck(nullptr, nullptr);
+  _client.onData(nullptr, nullptr);
+  _client.onPoll(nullptr, nullptr);
+
+  _clear();
+  delete[] _heapTopicBuffer;
+  _heapTopicBuffer = nullptr;
 #if defined(ESP32) || defined(LIBRETINY)
-  vSemaphoreDelete(_xSemaphore);
+  if (_xSemaphore != nullptr) {
+    vSemaphoreDelete(_xSemaphore);
+    _xSemaphore = nullptr;
+  }
 #endif
 }
 
 AsyncMqttClient& AsyncMqttClient::setKeepAlive(uint16_t keepAlive) {
   _keepAlive = keepAlive;
+  _keepAliveMs70 = static_cast<uint32_t>(keepAlive) * 700U;
+  _keepAliveMs200 = static_cast<uint32_t>(keepAlive) * 2000U;
   return *this;
 }
 
 AsyncMqttClient& AsyncMqttClient::setClientId(const char* clientId) {
-  _clientId = clientId;
+  _clientId = (clientId != nullptr) ? clientId : _generatedClientId;
   return *this;
 }
 
@@ -68,8 +97,17 @@ AsyncMqttClient& AsyncMqttClient::setCleanSession(bool cleanSession) {
 
 AsyncMqttClient& AsyncMqttClient::setMaxTopicLength(uint16_t maxTopicLength) {
   _parsingInformation.maxTopicLength = maxTopicLength;
-  delete[] _parsingInformation.topicBuffer;
-  _parsingInformation.topicBuffer = new char[maxTopicLength + 1];
+  if (maxTopicLength <= kInlineTopicCap) {
+    delete[] _heapTopicBuffer;
+    _heapTopicBuffer = nullptr;
+    _parsingInformation.topicBuffer = _inlineTopicBuffer;
+  } else {
+    char* newBuf = new char[static_cast<size_t>(maxTopicLength) + 1U];
+    delete[] _heapTopicBuffer;
+    _heapTopicBuffer = newBuf;
+    _parsingInformation.topicBuffer = _heapTopicBuffer;
+  }
+  _parsingInformation.topicBuffer[0] = '\0';
   return *this;
 }
 
@@ -85,7 +123,7 @@ AsyncMqttClient& AsyncMqttClient::setWill(const char* topic, uint8_t qos, bool r
   _willQos = qos;
   _willRetain = retain;
   _willPayload = payload;
-  _willPayloadLength = length;
+  _willPayloadLength = static_cast<uint16_t>(length);
   return *this;
 }
 
@@ -111,56 +149,67 @@ AsyncMqttClient& AsyncMqttClient::setSecure(bool secure) {
 
 AsyncMqttClient& AsyncMqttClient::addServerFingerprint(const uint8_t* fingerprint) {
   std::array<uint8_t, SHA1_SIZE> newFingerprint;
-  memcpy(newFingerprint.data(), fingerprint, SHA1_SIZE);
+  std::memcpy(newFingerprint.data(), fingerprint, SHA1_SIZE);
   _secureServerFingerprints.push_back(newFingerprint);
   return *this;
 }
 #endif
 
 AsyncMqttClient& AsyncMqttClient::onConnect(AsyncMqttClientInternals::OnConnectUserCallback callback) {
-  _onConnectUserCallbacks.push_back(callback);
+  _onConnectUserCallbacks.push_back(std::move(callback));
   return *this;
 }
 
 AsyncMqttClient& AsyncMqttClient::onDisconnect(AsyncMqttClientInternals::OnDisconnectUserCallback callback) {
-  _onDisconnectUserCallbacks.push_back(callback);
+  _onDisconnectUserCallbacks.push_back(std::move(callback));
   return *this;
 }
 
 AsyncMqttClient& AsyncMqttClient::onSubscribe(AsyncMqttClientInternals::OnSubscribeUserCallback callback) {
-  _onSubscribeUserCallbacks.push_back(callback);
+  _onSubscribeUserCallbacks.push_back(std::move(callback));
   return *this;
 }
 
 AsyncMqttClient& AsyncMqttClient::onUnsubscribe(AsyncMqttClientInternals::OnUnsubscribeUserCallback callback) {
-  _onUnsubscribeUserCallbacks.push_back(callback);
+  _onUnsubscribeUserCallbacks.push_back(std::move(callback));
   return *this;
 }
 
 AsyncMqttClient& AsyncMqttClient::onMessage(AsyncMqttClientInternals::OnMessageUserCallback callback) {
-  _onMessageUserCallbacks.push_back(callback);
+  _onMessageUserCallbacks.push_back(std::move(callback));
   return *this;
 }
 
 AsyncMqttClient& AsyncMqttClient::onPublish(AsyncMqttClientInternals::OnPublishUserCallback callback) {
-  _onPublishUserCallbacks.push_back(callback);
+  _onPublishUserCallbacks.push_back(std::move(callback));
   return *this;
 }
 
-void AsyncMqttClient::_freeCurrentParsedPacket() {
-  if (_currentParsedPacket) {
-    _currentParsedPacket->~Packet();
-    _currentParsedPacket = nullptr;
-  }
+FORCE_INLINE void AsyncMqttClient::_resetRxParser() {
+  _rx.payloadLength = 0U;
+  _rx.payloadBytesRead = 0U;
+  _rx.bytePosition = 0U;
+  _rx.topicLength = 0U;
+  _rx.packetId = 0U;
+  _rx.headerMsb = 0U;
+  _rx.qos = 0U;
+  _rx.dup = false;
+  _rx.retain = false;
+  _rx.ignore = false;
+  _remainingLengthBufferPosition = 0U;
+  _parsingInformation.remainingLength = 0U;
+  _parsingInformation.bufferState = AsyncMqttClientInternals::BufferState::NONE;
 }
 
 void AsyncMqttClient::_clear() {
-  _lastPingRequestTime = 0;
-  _connected = false;
-  _disconnectOnPoll = false;
+  ++_sessionGen;
+  _pingInFlight.store(false, std::memory_order_relaxed);
+  _lastPingRequestTime = 0U;
+  _connected.store(false, std::memory_order_release);
+  _disconnectOnPoll.store(false, std::memory_order_release);
   _connectPacketNotEnoughSpace = false;
   _tlsBadFingerprint = false;
-  _freeCurrentParsedPacket();
+  _resetRxParser();
 
   _pendingPubRels.clear();
   _pendingPubRels.shrink_to_fit();
@@ -168,8 +217,16 @@ void AsyncMqttClient::_clear() {
   _toSendAcks.clear();
   _toSendAcks.shrink_to_fit();
 
-  _nextPacketId = 1;
-  _parsingInformation.bufferState = AsyncMqttClientInternals::BufferState::NONE;
+  _nextPacketId = 1U;
+}
+
+void AsyncMqttClient::_handleProtocolError() {
+  _resetRxParser();
+  _client.close(true);
+}
+
+FORCE_INLINE void AsyncMqttClient::_queueAck(uint8_t packetType, uint8_t headerFlag, uint16_t packetId) {
+  _toSendAcks.push_back(uniuno::asyncmqtt_asm::asm_pack_ack4_u32(packetType, headerFlag, packetId));
 }
 
 /* TCP */
@@ -177,11 +234,11 @@ void AsyncMqttClient::_onConnect(AsyncClient* client) {
   (void)client;
 
 #if ASYNC_TCP_SSL_ENABLED
-  if (_secure && _secureServerFingerprints.size() > 0) {
+  if (_secure && !_secureServerFingerprints.empty()) {
     SSL* clientSsl = _client.getSSL();
 
     bool sslFoundFingerprint = false;
-    for (std::array<uint8_t, SHA1_SIZE> fingerprint : _secureServerFingerprints) {
+    for (const auto& fingerprint : _secureServerFingerprints) {
       if (ssl_match_fingerprint(clientSsl, fingerprint.data()) == SSL_OK) {
         sslFoundFingerprint = true;
         break;
@@ -196,143 +253,129 @@ void AsyncMqttClient::_onConnect(AsyncClient* client) {
   }
 #endif
 
-  char fixedHeader[5];
-  fixedHeader[0] = AsyncMqttClientInternals::PacketType.CONNECT;
-  fixedHeader[0] = fixedHeader[0] << 4;
-  fixedHeader[0] = fixedHeader[0] | AsyncMqttClientInternals::HeaderFlag.CONNECT_RESERVED;
+  const char* cid = (_clientId != nullptr) ? _clientId : _generatedClientId;
+  const uint16_t protocolNameLength = 4U;
 
-  uint16_t protocolNameLength = 4;
-  char protocolNameLengthBytes[2];
-  protocolNameLengthBytes[0] = protocolNameLength >> 8;
-  protocolNameLengthBytes[1] = protocolNameLength & 0xFF;
-
-  char connectFlags = 0;
+  uint8_t connectFlags = 0U;
   if (_cleanSession) connectFlags |= AsyncMqttClientInternals::ConnectFlag.CLEAN_SESSION;
   if (_username != nullptr) connectFlags |= AsyncMqttClientInternals::ConnectFlag.USERNAME;
   if (_password != nullptr) connectFlags |= AsyncMqttClientInternals::ConnectFlag.PASSWORD;
   if (_willTopic != nullptr) {
     connectFlags |= AsyncMqttClientInternals::ConnectFlag.WILL;
     if (_willRetain) connectFlags |= AsyncMqttClientInternals::ConnectFlag.WILL_RETAIN;
-    connectFlags |= static_cast<char>((_willQos & 0x03) << 3);
+    connectFlags |= static_cast<uint8_t>((_willQos & 0x03U) << 3);
   }
 
-  char keepAliveBytes[2];
-  keepAliveBytes[0] = _keepAlive >> 8;
-  keepAliveBytes[1] = _keepAlive & 0xFF;
+  const uint16_t clientIdLength = static_cast<uint16_t>(uniuno::asyncmqtt_asm::asm_strlen(cid));
 
-  uint16_t clientIdLength = strlen(_clientId);
-  char clientIdLengthBytes[2];
-  clientIdLengthBytes[0] = clientIdLength >> 8;
-  clientIdLengthBytes[1] = clientIdLength & 0xFF;
-
-  // Optional fields
-  uint16_t willTopicLength = 0;
-  char willTopicLengthBytes[2];
+  uint16_t willTopicLength = 0U;
   uint16_t willPayloadLength = _willPayloadLength;
-  char willPayloadLengthBytes[2];
   if (_willTopic != nullptr) {
-    willTopicLength = strlen(_willTopic);
-    willTopicLengthBytes[0] = willTopicLength >> 8;
-    willTopicLengthBytes[1] = willTopicLength & 0xFF;
-
-    if (_willPayload != nullptr && willPayloadLength == 0) willPayloadLength = strlen(_willPayload);
-
-    willPayloadLengthBytes[0] = willPayloadLength >> 8;
-    willPayloadLengthBytes[1] = willPayloadLength & 0xFF;
+    willTopicLength = static_cast<uint16_t>(uniuno::asyncmqtt_asm::asm_strlen(_willTopic));
+    if (_willPayload != nullptr && willPayloadLength == 0U) {
+      willPayloadLength = static_cast<uint16_t>(uniuno::asyncmqtt_asm::asm_strlen(_willPayload));
+    }
   }
 
-  uint16_t usernameLength = 0;
-  char usernameLengthBytes[2];
-  if (_username != nullptr) {
-    usernameLength = strlen(_username);
-    usernameLengthBytes[0] = usernameLength >> 8;
-    usernameLengthBytes[1] = usernameLength & 0xFF;
-  }
+  const uint16_t usernameLength =
+      (_username != nullptr) ? static_cast<uint16_t>(uniuno::asyncmqtt_asm::asm_strlen(_username)) : 0U;
+  const uint16_t passwordLength =
+      (_password != nullptr) ? static_cast<uint16_t>(uniuno::asyncmqtt_asm::asm_strlen(_password)) : 0U;
 
-  uint16_t passwordLength = 0;
-  char passwordLengthBytes[2];
-  if (_password != nullptr) {
-    passwordLength = strlen(_password);
-    passwordLengthBytes[0] = passwordLength >> 8;
-    passwordLengthBytes[1] = passwordLength & 0xFF;
-  }
+  uint32_t remainingLength = 2U + protocolNameLength + 1U + 1U + 2U + 2U + clientIdLength;
+  if (_willTopic != nullptr) remainingLength += 2U + willTopicLength + 2U + ((_willPayload != nullptr) ? willPayloadLength : 0U);
+  if (_username != nullptr) remainingLength += 2U + usernameLength;
+  if (_password != nullptr) remainingLength += 2U + passwordLength;
 
-  uint32_t remainingLength = 2 + protocolNameLength + 1 + 1 + 2 + 2 + clientIdLength; // always present
-  if (_willTopic != nullptr) remainingLength += 2 + willTopicLength + 2 + willPayloadLength;
-  if (_username != nullptr) remainingLength += 2 + usernameLength;
-  if (_password != nullptr) remainingLength += 2 + passwordLength;
-  uint8_t remainingLengthLength =
-      AsyncMqttClientInternals::Helpers::encodeRemainingLength(remainingLength, fixedHeader + 1);
+  alignas(4) char connectPrefix[20];
+  connectPrefix[0] = static_cast<char>((AsyncMqttClientInternals::PacketType.CONNECT << 4) |
+                                       AsyncMqttClientInternals::HeaderFlag.CONNECT_RESERVED);
+  const uint8_t remainingLengthLength =
+      AsyncMqttClientInternals::Helpers::encodeRemainingLength(remainingLength, connectPrefix + 1);
 
-  uint32_t neededSpace = 1 + remainingLengthLength;
-  neededSpace += 2;
-  neededSpace += protocolNameLength;
-  neededSpace += 1;
-  neededSpace += 1;
-  neededSpace += 2;
-  neededSpace += 2;
-  neededSpace += clientIdLength;
-  if (_willTopic != nullptr) {
-    neededSpace += 2;
-    neededSpace += willTopicLength;
+  const size_t prefixBase = static_cast<size_t>(1U + remainingLengthLength);
+  const size_t neededSpace = prefixBase + remainingLength;
 
-    neededSpace += 2;
-    if (_willPayload != nullptr) neededSpace += willPayloadLength;
-  }
-  if (_username != nullptr) {
-    neededSpace += 2;
-    neededSpace += usernameLength;
-  }
-  if (_password != nullptr) {
-    neededSpace += 2;
-    neededSpace += passwordLength;
-  }
+  // Encode protocol header + keepalive + clientId length directly into connectPrefix (zero intermediate copies)
+  uniuno::asyncmqtt_asm::asm_store_be16(connectPrefix + prefixBase + 0U, protocolNameLength);
+  connectPrefix[prefixBase + 2U] = 'M';
+  connectPrefix[prefixBase + 3U] = 'Q';
+  connectPrefix[prefixBase + 4U] = 'T';
+  connectPrefix[prefixBase + 5U] = 'T';
+  connectPrefix[prefixBase + 6U] = 0x04;
+  connectPrefix[prefixBase + 7U] = static_cast<char>(connectFlags);
+  uniuno::asyncmqtt_asm::asm_store_be16(connectPrefix + prefixBase + 8U, _keepAlive);
+  uniuno::asyncmqtt_asm::asm_store_be16(connectPrefix + prefixBase + 10U, clientIdLength);
+  const size_t prefixTotal = prefixBase + 12U;
 
   SEMAPHORE_TAKE();
-  if (_client.space() < neededSpace) {
+  if (UNLIKELY(_client.space() < neededSpace)) {
     _connectPacketNotEnoughSpace = true;
-    _client.close(true);
     SEMAPHORE_GIVE();
+    _client.close(true);
     return;
   }
 
-  // Batched connect prefix (fixed header + protocol header + keepalive + clientIdLength) into one single IPC add call
-  char connectPrefix[20];
-  size_t prefixLen = 1 + remainingLengthLength;
-  memcpy(connectPrefix, fixedHeader, prefixLen);
-  connectPrefix[prefixLen + 0] = protocolNameLengthBytes[0];
-  connectPrefix[prefixLen + 1] = protocolNameLengthBytes[1];
-  connectPrefix[prefixLen + 2] = 'M';
-  connectPrefix[prefixLen + 3] = 'Q';
-  connectPrefix[prefixLen + 4] = 'T';
-  connectPrefix[prefixLen + 5] = 'T';
-  connectPrefix[prefixLen + 6] = 0x04;
-  connectPrefix[prefixLen + 7] = connectFlags;
-  connectPrefix[prefixLen + 8] = keepAliveBytes[0];
-  connectPrefix[prefixLen + 9] = keepAliveBytes[1];
-  connectPrefix[prefixLen + 10] = clientIdLengthBytes[0];
-  connectPrefix[prefixLen + 11] = clientIdLengthBytes[1];
+  // Coalesce typical CONNECT packets (<= 256B) into one single atomic tcp_write+tcp_output IPC
+  if (LIKELY(neededSpace <= 256U)) {
+    alignas(4) char txBuf[256];
+    std::memcpy(txBuf, connectPrefix, prefixTotal);
+    size_t pos = prefixTotal;
+    std::memcpy(txBuf + pos, cid, clientIdLength);
+    pos += clientIdLength;
+    if (_willTopic != nullptr) {
+      uniuno::asyncmqtt_asm::asm_store_be16(txBuf + pos, willTopicLength);
+      pos += 2U;
+      std::memcpy(txBuf + pos, _willTopic, willTopicLength);
+      pos += willTopicLength;
+      const uint16_t effectiveWillPayloadLen = (_willPayload != nullptr) ? willPayloadLength : 0U;
+      uniuno::asyncmqtt_asm::asm_store_be16(txBuf + pos, effectiveWillPayloadLen);
+      pos += 2U;
+      if (effectiveWillPayloadLen > 0U) {
+        std::memcpy(txBuf + pos, _willPayload, effectiveWillPayloadLen);
+        pos += effectiveWillPayloadLen;
+      }
+    }
+    if (_username != nullptr) {
+      uniuno::asyncmqtt_asm::asm_store_be16(txBuf + pos, usernameLength);
+      pos += 2U;
+      std::memcpy(txBuf + pos, _username, usernameLength);
+      pos += usernameLength;
+    }
+    if (_password != nullptr) {
+      uniuno::asyncmqtt_asm::asm_store_be16(txBuf + pos, passwordLength);
+      pos += 2U;
+      std::memcpy(txBuf + pos, _password, passwordLength);
+      pos += passwordLength;
+    }
+    _client.write(txBuf, pos);
+  } else {
+    char lenBytes[2];
+    _client.add(connectPrefix, prefixTotal);
+    _client.add(cid, clientIdLength);
+    if (_willTopic != nullptr) {
+      uniuno::asyncmqtt_asm::asm_store_be16(lenBytes, willTopicLength);
+      _client.add(lenBytes, 2U);
+      _client.add(_willTopic, willTopicLength);
 
-  _client.add(connectPrefix, prefixLen + 12);
-
-  _client.add(_clientId, clientIdLength);
-  if (_willTopic != nullptr) {
-    _client.add(willTopicLengthBytes, 2);
-    _client.add(_willTopic, willTopicLength);
-
-    _client.add(willPayloadLengthBytes, 2);
-    if (_willPayload != nullptr) _client.add(_willPayload, willPayloadLength);
+      const uint16_t effectiveWillPayloadLen = (_willPayload != nullptr) ? willPayloadLength : 0U;
+      uniuno::asyncmqtt_asm::asm_store_be16(lenBytes, effectiveWillPayloadLen);
+      _client.add(lenBytes, 2U);
+      if (effectiveWillPayloadLen > 0U) _client.add(_willPayload, effectiveWillPayloadLen);
+    }
+    if (_username != nullptr) {
+      uniuno::asyncmqtt_asm::asm_store_be16(lenBytes, usernameLength);
+      _client.add(lenBytes, 2U);
+      _client.add(_username, usernameLength);
+    }
+    if (_password != nullptr) {
+      uniuno::asyncmqtt_asm::asm_store_be16(lenBytes, passwordLength);
+      _client.add(lenBytes, 2U);
+      _client.add(_password, passwordLength);
+    }
+    _client.send();
   }
-  if (_username != nullptr) {
-    _client.add(usernameLengthBytes, 2);
-    _client.add(_username, usernameLength);
-  }
-  if (_password != nullptr) {
-    _client.add(passwordLengthBytes, 2);
-    _client.add(_password, passwordLength);
-  }
-  _client.send();
-  _lastClientActivity = millis();
+  _lastClientActivity.store(uniuno::asyncmqtt_asm::fast_millis(), std::memory_order_relaxed);
   SEMAPHORE_GIVE();
 }
 
@@ -372,576 +415,800 @@ void AsyncMqttClient::_onAck(AsyncClient* client, size_t len, uint32_t time) {
   (void)time;
 }
 
-HOT_PATH void AsyncMqttClient::_onData(AsyncClient* client, uint8_t* data, size_t len) {
+FORCE_INLINE void AsyncMqttClient::_preparePublishPayload(uint32_t payloadLength) {
+  _rx.payloadLength = payloadLength;
+  _rx.payloadBytesRead = 0U;
+  if (payloadLength == 0U) {
+    _parsingInformation.bufferState = AsyncMqttClientInternals::BufferState::NONE;
+    if (LIKELY(!_rx.ignore)) {
+      _onMessage(_parsingInformation.topicBuffer, nullptr, _rx.qos, _rx.dup, _rx.retain, 0U, 0U, 0U, _rx.packetId);
+      if (_rx.qos != 0U) _onPublish(_rx.packetId, _rx.qos);
+    }
+  } else {
+    _parsingInformation.bufferState = AsyncMqttClientInternals::BufferState::PAYLOAD;
+  }
+}
+
+void AsyncMqttClient::_parseVariableHeader(uint8_t* data, size_t len, size_t& pos) {
+  using AsyncMqttClientInternals::BufferState;
+  using AsyncMqttClientInternals::PacketType;
+
+  const uint8_t ptype = _parsingInformation.packetType;
+
+  if (LIKELY(ptype == PacketType.PUBLISH)) {
+    // Fast 2-byte topic length decode when >= 2 bytes available at start of variable header
+    if (_rx.bytePosition == 0U && LIKELY((len - pos) >= 2U)) {
+      _rx.topicLength = uniuno::asyncmqtt_asm::asm_load_be16(data + pos);
+      pos += 2U;
+      _rx.bytePosition = 2U;
+      const uint32_t minVarHeader = static_cast<uint32_t>(2U) + _rx.topicLength + ((_rx.qos != 0U) ? 2U : 0U);
+      if (UNLIKELY(minVarHeader > _parsingInformation.remainingLength)) {
+        _handleProtocolError();
+        return;
+      }
+      if (UNLIKELY(_rx.topicLength > _parsingInformation.maxTopicLength)) {
+        _rx.ignore = true;
+      } else {
+        _parsingInformation.topicBuffer[_rx.topicLength] = '\0';
+      }
+      if (UNLIKELY(_rx.topicLength == 0U && _rx.qos == 0U)) {
+        _preparePublishPayload(_parsingInformation.remainingLength - 2U);
+        return;
+      }
+      if (pos >= len) return;
+    }
+
+    // Bulk topic memcpy (uses hardware minu for chunk sizing)
+    const uint32_t topicEnd = static_cast<uint32_t>(2U) + _rx.topicLength;
+    if (_rx.bytePosition >= 2U && _rx.bytePosition < topicEnd) {
+      const size_t availTopic = topicEnd - _rx.bytePosition;
+      const size_t availChunk = len - pos;
+      const size_t copyLen = uniuno::asyncmqtt_asm::asm_min(availTopic, availChunk);
+      if (LIKELY(!_rx.ignore && copyLen > 0U)) {
+        std::memcpy(_parsingInformation.topicBuffer + (_rx.bytePosition - 2U), data + pos, copyLen);
+      }
+      _rx.bytePosition += static_cast<uint32_t>(copyLen);
+      pos += copyLen;
+      if (_rx.bytePosition == topicEnd) {
+        if (_rx.qos == 0U) {
+          _preparePublishPayload(_parsingInformation.remainingLength - topicEnd);
+          return;
+        }
+        // QoS 1/2: fall through to fast 2-byte packetId decode if >= 2 bytes remain
+        if (LIKELY((len - pos) >= 2U)) {
+          _rx.packetId = uniuno::asyncmqtt_asm::asm_load_be16(data + pos);
+          pos += 2U;
+          const uint32_t varHeaderLen = topicEnd + 2U;
+          _rx.bytePosition = varHeaderLen;
+          _preparePublishPayload(_parsingInformation.remainingLength - varHeaderLen);
+        }
+      }
+      return;
+    }
+
+    // Fast 2-byte packetId decode when entering directly at topicEnd
+    if (_rx.qos != 0U && _rx.bytePosition == topicEnd && LIKELY((len - pos) >= 2U)) {
+      _rx.packetId = uniuno::asyncmqtt_asm::asm_load_be16(data + pos);
+      pos += 2U;
+      const uint32_t varHeaderLen = topicEnd + 2U;
+      _rx.bytePosition = varHeaderLen;
+      _preparePublishPayload(_parsingInformation.remainingLength - varHeaderLen);
+      return;
+    }
+
+    // Single-byte fallback for 1-byte TCP boundary splits
+    const uint8_t currentByte = data[pos++];
+    if (_rx.bytePosition == 0U) {
+      _rx.headerMsb = currentByte;
+      _rx.bytePosition = 1U;
+    } else if (_rx.bytePosition == 1U) {
+      _rx.topicLength = uniuno::asyncmqtt_asm::asm_make_uint16(_rx.headerMsb, currentByte);
+      _rx.bytePosition = 2U;
+      const uint32_t minVarHeader = static_cast<uint32_t>(2U) + _rx.topicLength + ((_rx.qos != 0U) ? 2U : 0U);
+      if (UNLIKELY(minVarHeader > _parsingInformation.remainingLength)) {
+        _handleProtocolError();
+        return;
+      }
+      if (UNLIKELY(_rx.topicLength > _parsingInformation.maxTopicLength)) {
+        _rx.ignore = true;
+      } else {
+        _parsingInformation.topicBuffer[_rx.topicLength] = '\0';
+      }
+      if (UNLIKELY(_rx.topicLength == 0U && _rx.qos == 0U)) {
+        _preparePublishPayload(_parsingInformation.remainingLength - 2U);
+      }
+    } else if (_rx.bytePosition == topicEnd) {
+      _rx.headerMsb = currentByte;
+      ++_rx.bytePosition;
+    } else {
+      _rx.packetId = uniuno::asyncmqtt_asm::asm_make_uint16(_rx.headerMsb, currentByte);
+      const uint32_t varHeaderLen = _rx.bytePosition + 1U;
+      _rx.bytePosition = varHeaderLen;
+      _preparePublishPayload(_parsingInformation.remainingLength - varHeaderLen);
+    }
+    return;
+  }
+
+  // 2-byte variable headers: PUBACK, PUBREC, PUBREL, PUBCOMP, UNSUBACK, CONNACK, SUBACK
+  uint16_t wordVal;
+  if (_rx.bytePosition == 0U && LIKELY((len - pos) >= 2U)) {
+    wordVal = uniuno::asyncmqtt_asm::asm_load_be16(data + pos);
+    pos += 2U;
+    _rx.bytePosition = 2U;
+  } else {
+    const uint8_t currentByte = data[pos++];
+    if (_rx.bytePosition == 0U) {
+      _rx.headerMsb = currentByte;
+      _rx.bytePosition = 1U;
+      return;
+    }
+    wordVal = uniuno::asyncmqtt_asm::asm_make_uint16(_rx.headerMsb, currentByte);
+    _rx.bytePosition = 2U;
+  }
+
+  if (ptype == PacketType.SUBACK) {
+    _rx.packetId = wordVal;
+    _rx.payloadLength = (_parsingInformation.remainingLength > 2U) ? (_parsingInformation.remainingLength - 2U) : 0U;
+    _rx.payloadBytesRead = 0U;
+    _parsingInformation.bufferState = (_rx.payloadLength > 0U) ? BufferState::PAYLOAD : BufferState::NONE;
+    return;
+  }
+
+  _parsingInformation.bufferState = BufferState::NONE;
+  switch (ptype) {
+  case PacketType.PUBACK:
+    _onPubAck(wordVal);
+    break;
+  case PacketType.PUBREC:
+    _onPubRec(wordVal);
+    break;
+  case PacketType.PUBREL:
+    _onPubRel(wordVal);
+    break;
+  case PacketType.PUBCOMP:
+    _onPubComp(wordVal);
+    break;
+  case PacketType.UNSUBACK:
+    _onUnsubAck(wordVal);
+    break;
+  case PacketType.CONNACK:
+    _onConnAck(((wordVal >> 8) & 0x01U) != 0U, static_cast<uint8_t>(wordVal & 0xFFU));
+    break;
+  default:
+    break;
+  }
+}
+
+void AsyncMqttClient::_parsePayload(uint8_t* data, size_t len, size_t& pos) {
+  using AsyncMqttClientInternals::BufferState;
+  using AsyncMqttClientInternals::PacketType;
+
+  if (LIKELY(_parsingInformation.packetType == PacketType.PUBLISH)) {
+    const size_t availableInPayload = _rx.payloadLength - _rx.payloadBytesRead;
+    const size_t availableInChunk = len - pos;
+    const size_t remainToRead = uniuno::asyncmqtt_asm::asm_min(availableInChunk, availableInPayload);
+    const size_t chunkIndex = _rx.payloadBytesRead;
+    const uint8_t* chunkPtr = data + pos;
+
+    _rx.payloadBytesRead += static_cast<uint32_t>(remainToRead);
+    pos += remainToRead;
+
+    const bool finished = (_rx.payloadBytesRead == _rx.payloadLength);
+    if (finished) {
+      _parsingInformation.bufferState = BufferState::NONE;
+    }
+
+    if (LIKELY(!_rx.ignore)) {
+      _onMessage(_parsingInformation.topicBuffer, reinterpret_cast<char*>(const_cast<uint8_t*>(chunkPtr)), _rx.qos,
+                 _rx.dup, _rx.retain, remainToRead, chunkIndex, _rx.payloadLength, _rx.packetId);
+      if (finished && _rx.qos != 0U) {
+        _onPublish(_rx.packetId, _rx.qos);
+      }
+    }
+    return;
+  }
+
+  if (_parsingInformation.packetType == PacketType.SUBACK) {
+    const char status = static_cast<char>(data[pos++]);
+    ++_rx.payloadBytesRead;
+    if (_rx.payloadBytesRead >= _rx.payloadLength) {
+      _parsingInformation.bufferState = BufferState::NONE;
+    }
+    _onSubAck(_rx.packetId, status);
+    return;
+  }
+
+  _parsingInformation.bufferState = BufferState::NONE;
+  pos = len;
+}
+
+HOT_PATH ASYNCMQTT_S3_IRAM void AsyncMqttClient::_onData(AsyncClient* client, uint8_t* data, size_t len) {
   (void)client;
+  if (UNLIKELY(data == nullptr || len == 0U)) return;
+
+  using AsyncMqttClientInternals::BufferState;
+  using AsyncMqttClientInternals::PacketType;
+
   const uint32_t now = uniuno::asyncmqtt_asm::fast_millis();
-  size_t currentBytePosition = 0;
-  uint8_t currentByte;
-  do {
+  const uint32_t gen = _sessionGen;
+  size_t pos = 0U;
+
+  while (pos < len) {
+    // -------------------------------------------------------------------------
+    // ZERO-VIRTUAL WHOLE-PACKET FAST PATH
+    // Handles >95% of IoT MQTT packets (single-byte remainingLength < 128 fully
+    // contained inside the current TCP segment) in one direct pass with zero
+    // state-machine transitions and zero indirect calls.
+    // -------------------------------------------------------------------------
+    if (LIKELY(_parsingInformation.bufferState == BufferState::NONE)) {
+      const size_t avail = len - pos;
+      if (LIKELY(avail >= 2U)) {
+        const uint8_t* frame = data + pos;
+        const uint8_t b0 = frame[0];
+        const uint8_t b1 = frame[1];
+        if (LIKELY((b1 & 0x80U) == 0U && avail >= static_cast<size_t>(2U) + b1)) {
+          uint8_t ptype;
+          uint8_t pflags;
+          uniuno::asyncmqtt_asm::asm_extract_header(b0, ptype, pflags);
+          _lastServerActivity.store(now, std::memory_order_relaxed);
+
+          if (LIKELY(ptype == PacketType.PUBLISH)) {
+            if (UNLIKELY(b1 < 2U)) {
+              _handleProtocolError();
+              return;
+            }
+            bool dup;
+            uint8_t qos;
+            bool retain;
+            uniuno::asyncmqtt_asm::asm_extract_publish_flags(pflags, dup, qos, retain);
+            if (UNLIKELY(qos == 3U)) {
+              _handleProtocolError();
+              return;
+            }
+            const uint16_t topicLen = uniuno::asyncmqtt_asm::asm_load_be16(frame + 2U);
+            const uint32_t varHdrLen = static_cast<uint32_t>(2U) + topicLen + ((qos != 0U) ? 2U : 0U);
+            if (UNLIKELY(varHdrLen > b1)) {
+              _handleProtocolError();
+              return;
+            }
+            pos += static_cast<size_t>(2U) + b1;
+            if (LIKELY(topicLen <= _parsingInformation.maxTopicLength)) {
+              if (LIKELY(topicLen > 0U)) {
+                std::memcpy(_parsingInformation.topicBuffer, frame + 4U, topicLen);
+              }
+              _parsingInformation.topicBuffer[topicLen] = '\0';
+              const uint16_t packetId =
+                  (qos != 0U) ? uniuno::asyncmqtt_asm::asm_load_be16(frame + 4U + topicLen) : 0U;
+              const size_t payloadLen = static_cast<size_t>(b1) - varHdrLen;
+              char* payloadPtr =
+                  (payloadLen > 0U) ? reinterpret_cast<char*>(const_cast<uint8_t*>(frame + 2U + varHdrLen)) : nullptr;
+
+              _onMessage(_parsingInformation.topicBuffer, payloadPtr, qos, dup, retain, payloadLen, 0U, payloadLen,
+                         packetId);
+              if (UNLIKELY(_sessionGen != gen)) return;
+              if (qos != 0U) {
+                _onPublish(packetId, qos);
+              }
+            }
+            continue;
+          }
+
+          if (b1 == 2U) {
+            const uint16_t wordVal = uniuno::asyncmqtt_asm::asm_load_be16(frame + 2U);
+            if (ptype == PacketType.PUBACK) {
+              pos += 4U;
+              _onPubAck(wordVal);
+              if (UNLIKELY(_sessionGen != gen)) return;
+              continue;
+            }
+            if (ptype == PacketType.PUBREC) {
+              pos += 4U;
+              _onPubRec(wordVal);
+              continue;
+            }
+            if (ptype == PacketType.PUBREL) {
+              pos += 4U;
+              _onPubRel(wordVal);
+              continue;
+            }
+            if (ptype == PacketType.PUBCOMP) {
+              pos += 4U;
+              _onPubComp(wordVal);
+              if (UNLIKELY(_sessionGen != gen)) return;
+              continue;
+            }
+            if (ptype == PacketType.UNSUBACK) {
+              pos += 4U;
+              _onUnsubAck(wordVal);
+              if (UNLIKELY(_sessionGen != gen)) return;
+              continue;
+            }
+            if (ptype == PacketType.CONNACK) {
+              pos += 4U;
+              _onConnAck((frame[2] & 0x01U) != 0U, frame[3]);
+              if (UNLIKELY(_sessionGen != gen)) return;
+              continue;
+            }
+          } else if (ptype == PacketType.PINGRESP && b1 == 0U) {
+            pos += 2U;
+            _onPingResp();
+            continue;
+          } else if (ptype == PacketType.SUBACK && b1 == 3U) {
+            const uint16_t pid = uniuno::asyncmqtt_asm::asm_load_be16(frame + 2U);
+            const char status = static_cast<char>(frame[4]);
+            pos += 5U;
+            _onSubAck(pid, status);
+            if (UNLIKELY(_sessionGen != gen)) return;
+            continue;
+          }
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // STREAMING SLOW PATH (fragmented TCP chunks or packets >= 128 B)
+    // -------------------------------------------------------------------------
     switch (_parsingInformation.bufferState) {
-    case AsyncMqttClientInternals::BufferState::NONE:
-      currentByte = data[currentBytePosition++];
+    case BufferState::NONE: {
+      const uint8_t currentByte = data[pos++];
       uniuno::asyncmqtt_asm::asm_extract_header(currentByte, _parsingInformation.packetType,
                                                 _parsingInformation.packetFlags);
-      _parsingInformation.bufferState = AsyncMqttClientInternals::BufferState::REMAINING_LENGTH;
-      _lastServerActivity = now;
-      switch (_parsingInformation.packetType) {
-      case AsyncMqttClientInternals::PacketType.CONNACK:
-        _currentParsedPacket = new (_packetStorage) AsyncMqttClientInternals::ConnAckPacket(
-            &_parsingInformation, [this](bool sessionPresent, uint8_t connectReturnCode) {
-              this->_onConnAck(sessionPresent, connectReturnCode);
-            });
-        break;
-      case AsyncMqttClientInternals::PacketType.PINGRESP:
-        // PINGRESP has remainingLength == 0 and no variable header or payload.
-        // Handled directly when remainingLength is decoded without allocating any packet object.
-        break;
-      case AsyncMqttClientInternals::PacketType.SUBACK:
-        _currentParsedPacket = new (_packetStorage) AsyncMqttClientInternals::SubAckPacket(
-            &_parsingInformation, [this](uint16_t packetId, char status) { this->_onSubAck(packetId, status); });
-        break;
-      case AsyncMqttClientInternals::PacketType.UNSUBACK:
-        _currentParsedPacket = new (_packetStorage) AsyncMqttClientInternals::UnsubAckPacket(
-            &_parsingInformation, [this](uint16_t packetId) { this->_onUnsubAck(packetId); });
-        break;
-      case AsyncMqttClientInternals::PacketType.PUBLISH:
-        _currentParsedPacket = new (_packetStorage) AsyncMqttClientInternals::PublishPacket(
-            &_parsingInformation,
-            [this](char* topic, char* payload, uint8_t qos, bool dup, bool retain, size_t len, size_t index,
-                   size_t total, uint16_t packetId) {
-              this->_onMessage(topic, payload, qos, dup, retain, len, index, total, packetId);
-            },
-            [this](uint16_t packetId, uint8_t qos) { this->_onPublish(packetId, qos); });
-        break;
-      case AsyncMqttClientInternals::PacketType.PUBREL:
-        _currentParsedPacket = new (_packetStorage) AsyncMqttClientInternals::PubRelPacket(
-            &_parsingInformation, [this](uint16_t packetId) { this->_onPubRel(packetId); });
-        break;
-      case AsyncMqttClientInternals::PacketType.PUBACK:
-        _currentParsedPacket = new (_packetStorage) AsyncMqttClientInternals::PubAckPacket(
-            &_parsingInformation, [this](uint16_t packetId) { this->_onPubAck(packetId); });
-        break;
-      case AsyncMqttClientInternals::PacketType.PUBREC:
-        _currentParsedPacket = new (_packetStorage) AsyncMqttClientInternals::PubRecPacket(
-            &_parsingInformation, [this](uint16_t packetId) { this->_onPubRec(packetId); });
-        break;
-      case AsyncMqttClientInternals::PacketType.PUBCOMP:
-        _currentParsedPacket = new (_packetStorage) AsyncMqttClientInternals::PubCompPacket(
-            &_parsingInformation, [this](uint16_t packetId) { this->_onPubComp(packetId); });
-        break;
-      default:
-        break;
+      _rx.payloadLength = 0U;
+      _rx.payloadBytesRead = 0U;
+      _rx.bytePosition = 0U;
+      _rx.topicLength = 0U;
+      _rx.packetId = 0U;
+      _rx.headerMsb = 0U;
+      _rx.ignore = false;
+      if (_parsingInformation.packetType == PacketType.PUBLISH) {
+        uniuno::asyncmqtt_asm::asm_extract_publish_flags(_parsingInformation.packetFlags, _rx.dup, _rx.qos, _rx.retain);
+        if (UNLIKELY(_rx.qos == 3U)) {
+          _handleProtocolError();
+          return;
+        }
+      } else {
+        _rx.qos = 0U;
+        _rx.dup = false;
+        _rx.retain = false;
       }
+      _remainingLengthBufferPosition = 0U;
+      _parsingInformation.bufferState = BufferState::REMAINING_LENGTH;
+      _lastServerActivity.store(now, std::memory_order_relaxed);
       break;
-    case AsyncMqttClientInternals::BufferState::REMAINING_LENGTH:
-      currentByte = data[currentBytePosition++];
-      _remainingLengthBuffer[_remainingLengthBufferPosition++] = currentByte;
-      if (currentByte >> 7 == 0) {
+    }
+
+    case BufferState::REMAINING_LENGTH: {
+      const uint8_t currentByte = data[pos++];
+      // MQTT 3.1.1 §2.2.3: Remaining Length is strictly at most 4 bytes (4th byte must have bit 7 == 0).
+      if (UNLIKELY(_remainingLengthBufferPosition >= 4U ||
+                   (_remainingLengthBufferPosition == 3U && (currentByte & 0x80U) != 0U))) {
+        _handleProtocolError();
+        return;
+      }
+      _remainingLengthBuffer[_remainingLengthBufferPosition++] = static_cast<char>(currentByte);
+      if ((currentByte & 0x80U) == 0U) {
         _parsingInformation.remainingLength =
             AsyncMqttClientInternals::Helpers::decodeRemainingLength(_remainingLengthBuffer);
-        _remainingLengthBufferPosition = 0;
-        if (_parsingInformation.remainingLength > 0) {
-          _parsingInformation.bufferState = AsyncMqttClientInternals::BufferState::VARIABLE_HEADER;
+        _remainingLengthBufferPosition = 0U;
+        if (_parsingInformation.remainingLength == 0U) {
+          _parsingInformation.bufferState = BufferState::NONE;
+          if (_parsingInformation.packetType == PacketType.PINGRESP) {
+            _onPingResp();
+          }
         } else {
-          // PINGRESP is a special case where it has no variable header, so the packet ends right here
-          _parsingInformation.bufferState = AsyncMqttClientInternals::BufferState::NONE;
-          _onPingResp();
+          const uint8_t pt = _parsingInformation.packetType;
+          if (LIKELY(pt == PacketType.PUBLISH || pt == PacketType.PUBACK || pt == PacketType.PUBREC ||
+                     pt == PacketType.PUBREL || pt == PacketType.PUBCOMP || pt == PacketType.CONNACK ||
+                     pt == PacketType.SUBACK || pt == PacketType.UNSUBACK)) {
+            _parsingInformation.bufferState = BufferState::VARIABLE_HEADER;
+          } else {
+            // Gracefully skip unknown/unsupported packet payloads without crashing
+            _rx.payloadLength = _parsingInformation.remainingLength;
+            _rx.payloadBytesRead = 0U;
+            _parsingInformation.bufferState = BufferState::SKIP_PAYLOAD;
+          }
         }
       }
       break;
-    case AsyncMqttClientInternals::BufferState::VARIABLE_HEADER:
-      _currentParsedPacket->parseVariableHeader(data, len, &currentBytePosition);
-      break;
-    case AsyncMqttClientInternals::BufferState::PAYLOAD:
-      _currentParsedPacket->parsePayload(data, len, &currentBytePosition);
-      break;
-    default:
-      currentBytePosition = len;
     }
-  } while (currentBytePosition != len);
-}
 
-HOT_PATH void AsyncMqttClient::_onPoll(AsyncClient* client) {
-  if (!_connected) return;
+    case BufferState::VARIABLE_HEADER:
+      _parseVariableHeader(data, len, pos);
+      if (UNLIKELY(_sessionGen != gen)) return;
+      break;
 
-  const uint32_t now = uniuno::asyncmqtt_asm::fast_millis();
-  const uint32_t ka2x = static_cast<uint32_t>(_keepAlive) * 2000U;
-  const uint32_t ka70 = static_cast<uint32_t>(_keepAlive) * 700U;
+    case BufferState::PAYLOAD:
+      _parsePayload(data, len, pos);
+      if (UNLIKELY(_sessionGen != gen)) return;
+      break;
 
-  // Disconnect if ping response overdue
-  if (UNLIKELY(_lastPingRequestTime != 0 && (now - _lastPingRequestTime) >= ka2x)) {
-    disconnect();
-    return;
-  } else if (_lastPingRequestTime == 0 &&
-             ((now - _lastClientActivity) >= ka70 || (now - _lastServerActivity) >= ka70)) {
-    _sendPing();
+    case BufferState::SKIP_PAYLOAD: {
+      const size_t remainToSkip =
+          uniuno::asyncmqtt_asm::asm_min(len - pos, static_cast<size_t>(_rx.payloadLength - _rx.payloadBytesRead));
+      _rx.payloadBytesRead += static_cast<uint32_t>(remainToSkip);
+      pos += remainToSkip;
+      if (_rx.payloadBytesRead >= _rx.payloadLength) {
+        _parsingInformation.bufferState = BufferState::NONE;
+      }
+      break;
+    }
+
+    default:
+      _parsingInformation.bufferState = BufferState::NONE;
+      pos = len;
+      break;
+    }
   }
 
-  _sendAcks();
+  // Coalesced end-of-segment ACK flush: sends all QoS 1/2 ACKs from this TCP segment
+  // in ONE single zero-copy tcp_write+tcp_output IPC (<1ms latency vs ~500ms poll delay).
+  if (UNLIKELY(!_toSendAcks.empty()) && LIKELY(_sessionGen == gen)) {
+    _sendAcks();
+  }
+}
 
-  // handle disconnect
+HOT_PATH ASYNCMQTT_S3_IRAM void AsyncMqttClient::_onPoll(AsyncClient* client) {
+  (void)client;
+  if (UNLIKELY(!_connected.load(std::memory_order_acquire))) return;
 
-  if (_disconnectOnPoll) {
+  if (LIKELY(_keepAlive != 0U)) {
+    const uint32_t now = uniuno::asyncmqtt_asm::fast_millis();
+    if (_pingInFlight.load(std::memory_order_relaxed)) {
+      if (UNLIKELY((now - _lastPingRequestTime) >= _keepAliveMs200)) {
+        disconnect();
+        return;
+      }
+    } else if (UNLIKELY((now - _lastClientActivity.load(std::memory_order_relaxed)) >= _keepAliveMs70 ||
+                        (now - _lastServerActivity.load(std::memory_order_relaxed)) >= _keepAliveMs70)) {
+      _sendPing();
+    }
+  }
+
+  if (UNLIKELY(!_toSendAcks.empty())) {
+    _sendAcks();
+  }
+
+  if (UNLIKELY(_disconnectOnPoll.load(std::memory_order_acquire))) {
     _sendDisconnect();
   }
 }
 
 /* MQTT */
-void AsyncMqttClient::_onPingResp() {
-  _freeCurrentParsedPacket();
-  _lastPingRequestTime = 0;
+FORCE_INLINE void AsyncMqttClient::_onPingResp() {
+  _pingInFlight.store(false, std::memory_order_relaxed);
 }
 
 void AsyncMqttClient::_onConnAck(bool sessionPresent, uint8_t connectReturnCode) {
-  (void)sessionPresent;
-  _freeCurrentParsedPacket();
-
-  if (connectReturnCode == 0) {
-    _connected = true;
+  if (LIKELY(connectReturnCode == 0U)) {
+    _connected.store(true, std::memory_order_release);
     for (const auto& callback : _onConnectUserCallbacks)
       callback(sessionPresent);
-  } else {
-    // Callbacks are handled by the ondisconnect function which is called from the AsyncTcp lib
   }
 }
 
 void AsyncMqttClient::_onSubAck(uint16_t packetId, char status) {
-  _freeCurrentParsedPacket();
-
   for (const auto& callback : _onSubscribeUserCallbacks)
     callback(packetId, status);
 }
 
 void AsyncMqttClient::_onUnsubAck(uint16_t packetId) {
-  _freeCurrentParsedPacket();
-
   for (const auto& callback : _onUnsubscribeUserCallbacks)
     callback(packetId);
 }
 
-void AsyncMqttClient::_onMessage(char* topic, char* payload, uint8_t qos, bool dup, bool retain, size_t len,
-                                 size_t index, size_t total, uint16_t packetId) {
-  bool notifyPublish = true;
-
-  if (qos == 2) {
-    for (const auto& pendingPubRel : _pendingPubRels) {
-      if (pendingPubRel.packetId == packetId) {
-        notifyPublish = false;
-        break;
-      }
+HOT_PATH void AsyncMqttClient::_onMessage(char* topic, char* payload, uint8_t qos, bool dup, bool retain, size_t len,
+                                          size_t index, size_t total, uint16_t packetId) {
+  if (UNLIKELY(qos == 2U)) {
+    const size_t n = _pendingPubRels.size();
+    if (uniuno::asyncmqtt_asm::asm_find_u16(_pendingPubRels.data(), n, packetId) < n) {
+      return;
     }
   }
 
-  if (notifyPublish) {
-    AsyncMqttClientMessageProperties properties;
-    properties.qos = qos;
-    properties.dup = dup;
-    properties.retain = retain;
+  AsyncMqttClientMessageProperties properties;
+  properties.qos = qos;
+  properties.dup = dup;
+  properties.retain = retain;
 
-    for (const auto& callback : _onMessageUserCallbacks)
-      callback(topic, payload, properties, len, index, total);
-  }
+  for (const auto& callback : _onMessageUserCallbacks)
+    callback(topic, payload, properties, len, index, total);
 }
 
-void AsyncMqttClient::_onPublish(uint16_t packetId, uint8_t qos) {
-  AsyncMqttClientInternals::PendingAck pendingAck;
+HOT_PATH void AsyncMqttClient::_onPublish(uint16_t packetId, uint8_t qos) {
+  if (LIKELY(qos == 1U)) {
+    _queueAck(AsyncMqttClientInternals::PacketType.PUBACK, AsyncMqttClientInternals::HeaderFlag.PUBACK_RESERVED,
+              packetId);
+  } else if (qos == 2U) {
+    _queueAck(AsyncMqttClientInternals::PacketType.PUBREC, AsyncMqttClientInternals::HeaderFlag.PUBREC_RESERVED,
+              packetId);
 
-  if (qos == 1) {
-    pendingAck.packetType = AsyncMqttClientInternals::PacketType.PUBACK;
-    pendingAck.headerFlag = AsyncMqttClientInternals::HeaderFlag.PUBACK_RESERVED;
-    pendingAck.packetId = packetId;
-    _toSendAcks.push_back(pendingAck);
-  } else if (qos == 2) {
-    pendingAck.packetType = AsyncMqttClientInternals::PacketType.PUBREC;
-    pendingAck.headerFlag = AsyncMqttClientInternals::HeaderFlag.PUBREC_RESERVED;
-    pendingAck.packetId = packetId;
-    _toSendAcks.push_back(pendingAck);
-
-    bool pubRelAwaiting = false;
-    for (const auto& pendingPubRel : _pendingPubRels) {
-      if (pendingPubRel.packetId == packetId) {
-        pubRelAwaiting = true;
-        break;
-      }
+    const size_t n = _pendingPubRels.size();
+    if (uniuno::asyncmqtt_asm::asm_find_u16(_pendingPubRels.data(), n, packetId) == n) {
+      _pendingPubRels.push_back(packetId);
     }
-
-    if (!pubRelAwaiting) {
-      AsyncMqttClientInternals::PendingPubRel pendingPubRel;
-      pendingPubRel.packetId = packetId;
-      _pendingPubRels.push_back(pendingPubRel);
-    }
-
-    _sendAcks();
   }
-
-  _freeCurrentParsedPacket();
 }
 
 void AsyncMqttClient::_onPubRel(uint16_t packetId) {
-  _freeCurrentParsedPacket();
+  _queueAck(AsyncMqttClientInternals::PacketType.PUBCOMP, AsyncMqttClientInternals::HeaderFlag.PUBCOMP_RESERVED,
+            packetId);
 
-  AsyncMqttClientInternals::PendingAck pendingAck;
-  pendingAck.packetType = AsyncMqttClientInternals::PacketType.PUBCOMP;
-  pendingAck.headerFlag = AsyncMqttClientInternals::HeaderFlag.PUBCOMP_RESERVED;
-  pendingAck.packetId = packetId;
-  _toSendAcks.push_back(pendingAck);
-
-  for (size_t i = 0; i < _pendingPubRels.size(); i++) {
-    if (_pendingPubRels[i].packetId == packetId) {
-      _pendingPubRels.erase_unordered(i);
-      break;
-    }
+  const size_t n = _pendingPubRels.size();
+  const size_t idx = uniuno::asyncmqtt_asm::asm_find_u16(_pendingPubRels.data(), n, packetId);
+  if (LIKELY(idx < n)) {
+    _pendingPubRels.erase_unordered(idx);
   }
-
-  _sendAcks();
 }
 
 void AsyncMqttClient::_onPubAck(uint16_t packetId) {
-  _freeCurrentParsedPacket();
-
   for (const auto& callback : _onPublishUserCallbacks)
     callback(packetId);
 }
 
 void AsyncMqttClient::_onPubRec(uint16_t packetId) {
-  _freeCurrentParsedPacket();
-
-  AsyncMqttClientInternals::PendingAck pendingAck;
-  pendingAck.packetType = AsyncMqttClientInternals::PacketType.PUBREL;
-  pendingAck.headerFlag = AsyncMqttClientInternals::HeaderFlag.PUBREL_RESERVED;
-  pendingAck.packetId = packetId;
-  _toSendAcks.push_back(pendingAck);
-
-  _sendAcks();
+  _queueAck(AsyncMqttClientInternals::PacketType.PUBREL, AsyncMqttClientInternals::HeaderFlag.PUBREL_RESERVED,
+            packetId);
 }
 
 void AsyncMqttClient::_onPubComp(uint16_t packetId) {
-  _freeCurrentParsedPacket();
-
   for (const auto& callback : _onPublishUserCallbacks)
     callback(packetId);
 }
 
 bool AsyncMqttClient::_sendPing() {
-  const char fixedHeader[2] = {static_cast<char>((AsyncMqttClientInternals::PacketType.PINGREQ << 4) |
-                                                 AsyncMqttClientInternals::HeaderFlag.PINGREQ_RESERVED),
-                               0};
+  static constexpr char kPingReqFrame[2] = {
+      static_cast<char>((AsyncMqttClientInternals::PacketType.PINGREQ << 4) |
+                        AsyncMqttClientInternals::HeaderFlag.PINGREQ_RESERVED),
+      0};
 
   SEMAPHORE_TAKE(false);
-  if (_client.space() < 2U) {
+  if (UNLIKELY(_client.space() < 2U)) {
     SEMAPHORE_GIVE();
     return false;
   }
 
-  _client.write(fixedHeader, 2U);
+  _client.write(kPingReqFrame, 2U);
   const uint32_t now = uniuno::asyncmqtt_asm::fast_millis();
-  _lastClientActivity = now;
+  _lastClientActivity.store(now, std::memory_order_relaxed);
   _lastPingRequestTime = now;
+  _pingInFlight.store(true, std::memory_order_relaxed);
 
   SEMAPHORE_GIVE();
   return true;
 }
 
-void AsyncMqttClient::_sendAcks() {
-  if (_toSendAcks.empty()) return;
+HOT_PATH ASYNCMQTT_S3_IRAM void AsyncMqttClient::_sendAcks() {
+  if (LIKELY(_toSendAcks.empty())) return;
 
   SEMAPHORE_TAKE();
   const size_t totalAcks = _toSendAcks.size();
-  const size_t availSpace = _client.space();
-  const size_t maxBySpace = availSpace >> 2;
+  const size_t maxBySpace = _client.space() >> 2;
   const size_t sendCount = uniuno::asyncmqtt_asm::asm_min(totalAcks, maxBySpace);
 
-  if (sendCount > 0U) {
-    // Batch up to 32 ACKs (128 bytes) into one atomic tcp_write+tcp_output IPC
-    char ackBuf[128];
-    size_t idx = 0U;
-    while (idx < sendCount) {
-      const size_t batch = uniuno::asyncmqtt_asm::asm_min(sendCount - idx, static_cast<size_t>(32U));
-      for (size_t j = 0U; j < batch; ++j) {
-        const auto& pendingAck = _toSendAcks[idx + j];
-        char* p = ackBuf + (j << 2);
-        p[0] = static_cast<char>((pendingAck.packetType << 4) | pendingAck.headerFlag);
-        p[1] = 2;
-        uniuno::asyncmqtt_asm::asm_split_uint16(pendingAck.packetId, p[2], p[3]);
-      }
-      _client.write(ackBuf, batch << 2);
-      idx += batch;
-    }
+  if (LIKELY(sendCount > 0U)) {
+    // Zero-copy direct transmission of pre-encoded 32-bit wire-order ACK words
+    const size_t writtenBytes =
+        _client.write(reinterpret_cast<const char*>(_toSendAcks.data()), sendCount << 2);
+    const size_t sentAcks = writtenBytes >> 2;
 
-    if (LIKELY(sendCount == totalAcks)) {
+    if (LIKELY(sentAcks == totalAcks)) {
       _toSendAcks.clear();
-    } else {
-      for (size_t rem = sendCount; rem > 0U; --rem) {
-        _toSendAcks.erase(static_cast<std::size_t>(0));
-      }
+    } else if (sentAcks > 0U) {
+      // Single O(N) hardware loopnez word shift instead of O(N^2) erase(0) loop
+      _toSendAcks.erase(_toSendAcks.begin(), _toSendAcks.begin() + sentAcks);
     }
-    _lastClientActivity = uniuno::asyncmqtt_asm::fast_millis();
+    if (LIKELY(sentAcks > 0U)) {
+      _lastClientActivity.store(uniuno::asyncmqtt_asm::fast_millis(), std::memory_order_relaxed);
+    }
   }
   SEMAPHORE_GIVE();
 }
 
 bool AsyncMqttClient::_sendDisconnect() {
-  if (!_connected) return true;
+  if (!_connected.load(std::memory_order_acquire)) return true;
 
-  const uint8_t neededSpace = 2;
+  static constexpr char kDisconnectFrame[2] = {
+      static_cast<char>((AsyncMqttClientInternals::PacketType.DISCONNECT << 4) |
+                        AsyncMqttClientInternals::HeaderFlag.DISCONNECT_RESERVED),
+      0};
 
   SEMAPHORE_TAKE(false);
-
-  if (_client.space() < neededSpace) {
+  if (UNLIKELY(_client.space() < 2U)) {
     SEMAPHORE_GIVE();
     return false;
   }
 
-  char fixedHeader[2];
-  fixedHeader[0] = AsyncMqttClientInternals::PacketType.DISCONNECT;
-  fixedHeader[0] = fixedHeader[0] << 4;
-  fixedHeader[0] = fixedHeader[0] | AsyncMqttClientInternals::HeaderFlag.DISCONNECT_RESERVED;
-  fixedHeader[1] = 0;
-
-  _client.add(fixedHeader, 2);
-  _client.send();
-  _client.close(true);
-
-  _disconnectOnPoll = false;
-
+  _client.write(kDisconnectFrame, 2U);
+  _disconnectOnPoll.store(false, std::memory_order_release);
   SEMAPHORE_GIVE();
+
+  _client.close(true);
   return true;
 }
 
-uint16_t AsyncMqttClient::_getNextPacketId() {
-  uint16_t nextPacketId = _nextPacketId;
-
-  if (_nextPacketId == 65535) _nextPacketId = 0; // 0 is forbidden
-  _nextPacketId++;
-
-  return nextPacketId;
+FORCE_INLINE uint16_t AsyncMqttClient::_getNextPacketId() {
+  return uniuno::asyncmqtt_asm::asm_next_packet_id(_nextPacketId);
 }
 
 bool AsyncMqttClient::connected() const {
-  return _connected;
+  return _connected.load(std::memory_order_acquire);
 }
 
 void AsyncMqttClient::connect() {
-  if (_connected) return;
+  if (_connected.load(std::memory_order_acquire)) return;
 
 #if ASYNC_TCP_SSL_ENABLED
   if (_useIp) {
     _client.connect(_ip, _port, _secure);
-  } else {
+  } else if (_host != nullptr) {
     _client.connect(_host, _port, _secure);
   }
 #else
   if (_useIp) {
     _client.connect(_ip, _port);
-  } else {
+  } else if (_host != nullptr) {
     _client.connect(_host, _port);
   }
 #endif
 }
 
 void AsyncMqttClient::disconnect(bool force) {
-  if (!_connected) return;
+  if (!_connected.load(std::memory_order_acquire)) return;
 
   if (force) {
+    _disconnectOnPoll.store(false, std::memory_order_release);
     _client.close(true);
   } else {
-    _sendDisconnect();
-    _disconnectOnPoll = false;
+    if (!_sendDisconnect()) {
+      _disconnectOnPoll.store(true, std::memory_order_release);
+    }
   }
 }
 
 uint16_t AsyncMqttClient::subscribe(const char* topic, uint8_t qos) {
-  if (!_connected) return 0;
+  if (UNLIKELY(!_connected.load(std::memory_order_acquire) || topic == nullptr)) return 0U;
 
-  char fixedHeader[5];
-  fixedHeader[0] = AsyncMqttClientInternals::PacketType.SUBSCRIBE;
-  fixedHeader[0] = fixedHeader[0] << 4;
-  fixedHeader[0] = fixedHeader[0] | AsyncMqttClientInternals::HeaderFlag.SUBSCRIBE_RESERVED;
+  const uint16_t topicLength = static_cast<uint16_t>(uniuno::asyncmqtt_asm::asm_strlen(topic));
+  const uint32_t remainingLength = 2U + 2U + static_cast<uint32_t>(topicLength) + 1U;
 
-  uint16_t topicLength = strlen(topic);
-  char topicLengthBytes[2];
-  uniuno::asyncmqtt_asm::asm_split_uint16(topicLength, topicLengthBytes[0], topicLengthBytes[1]);
+  alignas(4) char txBuf[256];
+  txBuf[0] = static_cast<char>((AsyncMqttClientInternals::PacketType.SUBSCRIBE << 4) |
+                               AsyncMqttClientInternals::HeaderFlag.SUBSCRIBE_RESERVED);
+  const uint8_t remLenBytes = AsyncMqttClientInternals::Helpers::encodeRemainingLength(remainingLength, txBuf + 1);
+  const size_t headerBase = static_cast<size_t>(1U + remLenBytes);
+  const size_t subHLen = headerBase + 4U;
+  const size_t neededSpace = subHLen + topicLength + 1U;
 
-  char qosByte[1];
-  qosByte[0] = qos;
-
-  uint8_t remainingLengthLength =
-      AsyncMqttClientInternals::Helpers::encodeRemainingLength(2 + 2 + topicLength + 1, fixedHeader + 1);
-
-  size_t neededSpace = 0;
-  neededSpace += 1 + remainingLengthLength;
-  neededSpace += 2;
-  neededSpace += 2;
-  neededSpace += topicLength;
-  neededSpace += 1;
-
-  SEMAPHORE_TAKE(0);
-  if (_client.space() < neededSpace) {
+  SEMAPHORE_TAKE(0U);
+  if (UNLIKELY(_client.space() < neededSpace)) {
     SEMAPHORE_GIVE();
-    return 0;
+    return 0U;
   }
 
-  uint16_t packetId = _getNextPacketId();
-  char packetIdBytes[2];
-  uniuno::asyncmqtt_asm::asm_split_uint16(packetId, packetIdBytes[0], packetIdBytes[1]);
+  const uint16_t packetId = _getNextPacketId();
+  uniuno::asyncmqtt_asm::asm_store_be16(txBuf + headerBase, packetId);
+  uniuno::asyncmqtt_asm::asm_store_be16(txBuf + headerBase + 2U, topicLength);
 
-  char subHeaderBuf[11];
-  size_t subHLen = 1 + remainingLengthLength;
-  memcpy(subHeaderBuf, fixedHeader, subHLen);
-  subHeaderBuf[subHLen++] = packetIdBytes[0];
-  subHeaderBuf[subHLen++] = packetIdBytes[1];
-  subHeaderBuf[subHLen++] = topicLengthBytes[0];
-  subHeaderBuf[subHLen++] = topicLengthBytes[1];
-
-  if (LIKELY(neededSpace <= 256U)) {
-    char txBuf[256];
-    memcpy(txBuf, subHeaderBuf, subHLen);
-    memcpy(txBuf + subHLen, topic, topicLength);
-    txBuf[subHLen + topicLength] = qosByte[0];
+  if (LIKELY(neededSpace <= sizeof(txBuf))) {
+    std::memcpy(txBuf + subHLen, topic, topicLength);
+    txBuf[subHLen + topicLength] = static_cast<char>(qos);
     _client.write(txBuf, neededSpace);
   } else {
-    _client.add(subHeaderBuf, subHLen);
+    const char qosByte = static_cast<char>(qos);
+    _client.add(txBuf, subHLen);
     _client.add(topic, topicLength);
-    _client.write(qosByte, 1);
+    _client.write(&qosByte, 1U);
   }
-  _lastClientActivity = uniuno::asyncmqtt_asm::fast_millis();
+  _lastClientActivity.store(uniuno::asyncmqtt_asm::fast_millis(), std::memory_order_relaxed);
 
   SEMAPHORE_GIVE();
   return packetId;
 }
 
 uint16_t AsyncMqttClient::unsubscribe(const char* topic) {
-  if (!_connected) return 0;
+  if (UNLIKELY(!_connected.load(std::memory_order_acquire) || topic == nullptr)) return 0U;
 
-  char fixedHeader[5];
-  fixedHeader[0] = AsyncMqttClientInternals::PacketType.UNSUBSCRIBE;
-  fixedHeader[0] = fixedHeader[0] << 4;
-  fixedHeader[0] = fixedHeader[0] | AsyncMqttClientInternals::HeaderFlag.UNSUBSCRIBE_RESERVED;
+  const uint16_t topicLength = static_cast<uint16_t>(uniuno::asyncmqtt_asm::asm_strlen(topic));
+  const uint32_t remainingLength = 2U + 2U + static_cast<uint32_t>(topicLength);
 
-  uint16_t topicLength = strlen(topic);
-  char topicLengthBytes[2];
-  uniuno::asyncmqtt_asm::asm_split_uint16(topicLength, topicLengthBytes[0], topicLengthBytes[1]);
+  alignas(4) char txBuf[256];
+  txBuf[0] = static_cast<char>((AsyncMqttClientInternals::PacketType.UNSUBSCRIBE << 4) |
+                               AsyncMqttClientInternals::HeaderFlag.UNSUBSCRIBE_RESERVED);
+  const uint8_t remLenBytes = AsyncMqttClientInternals::Helpers::encodeRemainingLength(remainingLength, txBuf + 1);
+  const size_t headerBase = static_cast<size_t>(1U + remLenBytes);
+  const size_t unsubHLen = headerBase + 4U;
+  const size_t neededSpace = unsubHLen + topicLength;
 
-  uint8_t remainingLengthLength =
-      AsyncMqttClientInternals::Helpers::encodeRemainingLength(2 + 2 + topicLength, fixedHeader + 1);
-
-  size_t neededSpace = 0;
-  neededSpace += 1 + remainingLengthLength;
-  neededSpace += 2;
-  neededSpace += 2;
-  neededSpace += topicLength;
-
-  SEMAPHORE_TAKE(0);
-  if (_client.space() < neededSpace) {
+  SEMAPHORE_TAKE(0U);
+  if (UNLIKELY(_client.space() < neededSpace)) {
     SEMAPHORE_GIVE();
-    return 0;
+    return 0U;
   }
 
-  uint16_t packetId = _getNextPacketId();
-  char packetIdBytes[2];
-  uniuno::asyncmqtt_asm::asm_split_uint16(packetId, packetIdBytes[0], packetIdBytes[1]);
+  const uint16_t packetId = _getNextPacketId();
+  uniuno::asyncmqtt_asm::asm_store_be16(txBuf + headerBase, packetId);
+  uniuno::asyncmqtt_asm::asm_store_be16(txBuf + headerBase + 2U, topicLength);
 
-  char unsubHeaderBuf[11];
-  size_t unsubHLen = 1 + remainingLengthLength;
-  memcpy(unsubHeaderBuf, fixedHeader, unsubHLen);
-  unsubHeaderBuf[unsubHLen++] = packetIdBytes[0];
-  unsubHeaderBuf[unsubHLen++] = packetIdBytes[1];
-  unsubHeaderBuf[unsubHLen++] = topicLengthBytes[0];
-  unsubHeaderBuf[unsubHLen++] = topicLengthBytes[1];
-
-  if (LIKELY(neededSpace <= 256U)) {
-    char txBuf[256];
-    memcpy(txBuf, unsubHeaderBuf, unsubHLen);
-    memcpy(txBuf + unsubHLen, topic, topicLength);
+  if (LIKELY(neededSpace <= sizeof(txBuf))) {
+    std::memcpy(txBuf + unsubHLen, topic, topicLength);
     _client.write(txBuf, neededSpace);
   } else {
-    _client.add(unsubHeaderBuf, unsubHLen);
+    _client.add(txBuf, unsubHLen);
     _client.write(topic, topicLength);
   }
-  _lastClientActivity = uniuno::asyncmqtt_asm::fast_millis();
+  _lastClientActivity.store(uniuno::asyncmqtt_asm::fast_millis(), std::memory_order_relaxed);
 
   SEMAPHORE_GIVE();
   return packetId;
 }
 
-HOT_PATH uint16_t AsyncMqttClient::publish(const char* topic, uint8_t qos, bool retain, const char* payload,
-                                           size_t length, bool dup, uint16_t message_id) {
-  if (UNLIKELY(!_connected)) return 0;
+HOT_PATH ASYNCMQTT_S3_IRAM uint16_t AsyncMqttClient::publish(const char* topic, uint8_t qos, bool retain,
+                                                             const char* payload, size_t length, bool dup,
+                                                             uint16_t message_id) {
+  if (UNLIKELY(!_connected.load(std::memory_order_acquire) || topic == nullptr)) return 0U;
 
-  char fixedHeader[5];
-  fixedHeader[0] = static_cast<char>(0x30 | ((dup & 1) << 3) | ((qos & 0x03) << 1) | (retain & 1));
-
-  const uint16_t topicLength = static_cast<uint16_t>(uniuno::xtensa_asm::asm_strlen(topic));
-  char topicLengthBytes[2];
-  uniuno::asyncmqtt_asm::asm_split_uint16(topicLength, topicLengthBytes[0], topicLengthBytes[1]);
+  const uint16_t topicLength = static_cast<uint16_t>(uniuno::asyncmqtt_asm::asm_strlen(topic));
 
   uint32_t payloadLength = static_cast<uint32_t>(length);
   if (payload != nullptr && payloadLength == 0U) {
-    payloadLength = static_cast<uint32_t>(uniuno::xtensa_asm::asm_strlen(payload));
+    payloadLength = static_cast<uint32_t>(uniuno::asyncmqtt_asm::asm_strlen(payload));
   }
+  const uint32_t effectivePayloadLen = (payload != nullptr) ? payloadLength : 0U;
+  const uint32_t remainingLength =
+      2U + static_cast<uint32_t>(topicLength) + ((qos != 0U) ? 2U : 0U) + effectivePayloadLen;
 
-  uint32_t remainingLength = 2U + topicLength + payloadLength;
-  if (qos != 0) remainingLength += 2U;
-  const uint8_t remainingLengthLength =
-      AsyncMqttClientInternals::Helpers::encodeRemainingLength(remainingLength, fixedHeader + 1);
+  // Encode fixed header + remaining length + topic length directly into aligned TX buffer
+  alignas(4) char txBuf[512];
+  txBuf[0] = static_cast<char>(0x30U | ((dup & 1U) << 3) | ((qos & 0x03U) << 1) | (retain & 1U));
+  const uint8_t remLenBytes = AsyncMqttClientInternals::Helpers::encodeRemainingLength(remainingLength, txBuf + 1);
 
-  const size_t headerLen = static_cast<size_t>(1U + remainingLengthLength);
+  const size_t headerLen = static_cast<size_t>(1U + remLenBytes);
   const size_t prefixLen = headerLen + 2U;
-  const size_t neededSpace =
-      prefixLen + topicLength + ((qos != 0) ? 2U : 0U) + ((payload != nullptr) ? payloadLength : 0U);
+  const size_t neededSpace = headerLen + remainingLength;
+  uniuno::asyncmqtt_asm::asm_store_be16(txBuf + headerLen, topicLength);
 
-  SEMAPHORE_TAKE(0);
+  SEMAPHORE_TAKE(0U);
   if (UNLIKELY(_client.space() < neededSpace)) {
     SEMAPHORE_GIVE();
-    return 0;
+    return 0U;
   }
 
-  uint16_t packetId = 0;
-  char packetIdBytes[2];
-  if (qos != 0) {
-    packetId = (dup && message_id > 0) ? message_id : _getNextPacketId();
-    uniuno::asyncmqtt_asm::asm_split_uint16(packetId, packetIdBytes[0], packetIdBytes[1]);
+  uint16_t packetId = 0U;
+  if (qos != 0U) {
+    packetId = (dup && message_id > 0U) ? message_id : _getNextPacketId();
   }
 
   // Coalesce up to 512B publishes into one single atomic tcp_write+tcp_output IPC
-  if (LIKELY(neededSpace <= 512U)) {
-    char txBuf[512];
-    memcpy(txBuf, fixedHeader, headerLen);
-    txBuf[headerLen] = topicLengthBytes[0];
-    txBuf[headerLen + 1U] = topicLengthBytes[1];
+  if (LIKELY(neededSpace <= sizeof(txBuf))) {
     size_t pos = prefixLen;
-    memcpy(txBuf + pos, topic, topicLength);
+    std::memcpy(txBuf + pos, topic, topicLength);
     pos += topicLength;
-    if (qos != 0) {
-      txBuf[pos++] = packetIdBytes[0];
-      txBuf[pos++] = packetIdBytes[1];
+    if (qos != 0U) {
+      uniuno::asyncmqtt_asm::asm_store_be16(txBuf + pos, packetId);
+      pos += 2U;
     }
-    if (payload != nullptr && payloadLength > 0U) {
-      memcpy(txBuf + pos, payload, payloadLength);
+    if (effectivePayloadLen > 0U) {
+      std::memcpy(txBuf + pos, payload, effectivePayloadLen);
     }
     _client.write(txBuf, neededSpace);
   } else {
-    char pubHeaderBuf[9];
-    memcpy(pubHeaderBuf, fixedHeader, headerLen);
-    pubHeaderBuf[headerLen] = topicLengthBytes[0];
-    pubHeaderBuf[headerLen + 1U] = topicLengthBytes[1];
-    _client.add(pubHeaderBuf, prefixLen);
+    _client.add(txBuf, prefixLen);
     _client.add(topic, topicLength);
-    if (qos != 0) _client.add(packetIdBytes, 2U);
-    if (payload != nullptr && payloadLength > 0U) {
-      _client.write(payload, payloadLength);
+    if (qos != 0U) {
+      char packetIdBytes[2];
+      uniuno::asyncmqtt_asm::asm_store_be16(packetIdBytes, packetId);
+      _client.add(packetIdBytes, 2U);
+    }
+    if (effectivePayloadLen > 0U) {
+      _client.write(payload, effectivePayloadLen);
     } else {
       _client.send();
     }
   }
-  _lastClientActivity = uniuno::asyncmqtt_asm::fast_millis();
+  _lastClientActivity.store(uniuno::asyncmqtt_asm::fast_millis(), std::memory_order_relaxed);
 
   SEMAPHORE_GIVE();
-  if (qos != 0) {
-    return packetId;
-  } else {
-    return 1;
-  }
+  return (qos != 0U) ? packetId : 1U;
 }
 
 const char* AsyncMqttClient::getClientId() {

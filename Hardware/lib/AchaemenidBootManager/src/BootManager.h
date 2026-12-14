@@ -70,6 +70,7 @@ private:
   std::unique_ptr<WebServer> provisioningServer_;
   std::unique_ptr<DNSServer> dnsServer_;
   uniuno::TaskHandle bootTaskHandle_;
+  uniuno::TaskHandle monitorTaskHandle_;
 
   String apSsid_;
   char mdnsHostname_[33];
@@ -79,10 +80,23 @@ private:
   FORCE_INLINE void syncHotPollGate() {
     if (state_ == BootState::DONE) {
       hotPollGate_ = networkReady_ ? POLL_GATE_MONITOR_WIFI : POLL_GATE_IDLE;
+      if (monitorTaskHandle_.isValid()) {
+        if (networkReady_) {
+          monitorTaskHandle_.scheduleAfter(500);
+        } else {
+          monitorTaskHandle_.sleep();
+        }
+      }
     } else if (state_ == BootState::PROVISIONING) {
       hotPollGate_ = POLL_GATE_PROVISIONING;
+      if (monitorTaskHandle_.isValid()) {
+        monitorTaskHandle_.scheduleAfter(2);
+      }
     } else {
       hotPollGate_ = POLL_GATE_IDLE;
+      if (monitorTaskHandle_.isValid()) {
+        monitorTaskHandle_.sleep();
+      }
     }
   }
 
@@ -93,6 +107,9 @@ private:
 
   uniuno::AsyncResult<void> bootPollFn();
   void bootErrorFn(uniuno::Error e) const;
+  static uniuno::AsyncState monitorTaskThunk(void* ctx);
+  void pollMonitorStep();
+  void pollProvisioningIdleCheck();
 
   void initMdnsIdentity();
   bool startMdnsResponder(bool apMode);
@@ -117,6 +134,7 @@ private:
 
 public:
   BootManager();
+  ~BootManager();
   void startBootSequenceAsync(const BootContext& ctx);
   void refreshMdnsIdentity();
   HOT_PATH FORCE_INLINE bool isPollDue() const {

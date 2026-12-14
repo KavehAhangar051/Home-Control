@@ -28,7 +28,32 @@ void preferWifiForRadioCoexistence() {
 
 } // namespace
 
-AchaemenidBLE::AchaemenidBLE() : commandCallbacks_(commandQueue_) {}
+AchaemenidBLE::AchaemenidBLE() : commandCallbacks_(commandQueue_, rxTaskHandle_) {}
+
+AchaemenidBLE::~AchaemenidBLE() {
+  rxTaskHandle_.cancel();
+}
+
+void AchaemenidBLE::attachExecutor(Executor* executor, CommandHandler handler) {
+  rxTaskHandle_.cancel();
+  commandHandler_ = handler;
+  if (executor == nullptr || commandHandler_ == nullptr) return;
+  rxTaskHandle_ = executor->executeRawEventDriven(&AchaemenidBLE::rxTaskThunk, this);
+  if (commandQueue_.hasPending()) {
+    rxTaskHandle_.wake();
+  }
+}
+
+AsyncState AchaemenidBLE::rxTaskThunk(void* ctx) {
+  auto* self = static_cast<AchaemenidBLE*>(ctx);
+  if (LIKELY(self != nullptr && self->commandHandler_ != nullptr)) {
+    self->commandQueue_.drain(self->commandHandler_, 2U);
+    if (UNLIKELY(self->commandQueue_.hasPending())) {
+      self->rxTaskHandle_.wake();
+    }
+  }
+  return AsyncState::Pending;
+}
 
 bool AchaemenidBLE::begin() {
   if (started_) return true;
@@ -145,7 +170,9 @@ void AchaemenidBLE::CommandCallbacks::onWrite(NimBLECharacteristic* characterist
   if (length == 0U || length > ACHAEMENID_BLE_MAX_COMMAND_BYTES) return;
 
   // No parsing, logging, heap allocation or GPIO access in the BLE host task.
-  queue_.push(value.data(), length);
+  if (LIKELY(queue_.push(value.data(), length))) {
+    rxTaskHandle_.wake();
+  }
 }
 
 } // namespace uniuno

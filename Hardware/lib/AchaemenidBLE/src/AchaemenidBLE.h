@@ -5,6 +5,7 @@
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 
 #include <NimBLEDevice.h>
+#include <Core/Async/Executor.h>
 #include <Optimization/FramedSpscRing.h>
 #include <cstddef>
 #include <cstdint>
@@ -15,8 +16,12 @@ namespace uniuno {
 class AchaemenidBLE {
 public:
   using CommandQueue = FramedSpscRing<ACHAEMENID_BLE_RX_RING_BYTES>;
+  using CommandHandler = void (*)(const uint8_t* payload, size_t len);
 
   AchaemenidBLE();
+  ~AchaemenidBLE();
+
+  void attachExecutor(Executor* executor, CommandHandler handler);
   bool begin();
   bool isConnected() const;
   HOT_PATH FORCE_INLINE bool hasPendingCommands() const { return commandQueue_.hasPending(); }
@@ -30,6 +35,8 @@ public:
   uint32_t droppedCommandCount() const { return commandQueue_.droppedCount(); }
 
 private:
+  static AsyncState rxTaskThunk(void* ctx);
+
   class ServerCallbacks final : public NimBLEServerCallbacks {
   public:
     void onConnect(NimBLEServer* server, NimBLEConnInfo& connInfo) override;
@@ -39,14 +46,17 @@ private:
 
   class CommandCallbacks final : public NimBLECharacteristicCallbacks {
   public:
-    explicit CommandCallbacks(CommandQueue& queue) : queue_(queue) {}
+    CommandCallbacks(CommandQueue& queue, TaskHandle& rxTaskHandle) : queue_(queue), rxTaskHandle_(rxTaskHandle) {}
     void onWrite(NimBLECharacteristic* characteristic, NimBLEConnInfo& connInfo) override;
 
   private:
     CommandQueue& queue_;
+    TaskHandle& rxTaskHandle_;
   };
 
   CommandQueue commandQueue_;
+  TaskHandle rxTaskHandle_;
+  CommandHandler commandHandler_ = nullptr;
   ServerCallbacks serverCallbacks_;
   CommandCallbacks commandCallbacks_;
   NimBLEServer* server_ = nullptr;

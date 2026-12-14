@@ -54,12 +54,12 @@ void* WiFiScanClass::_scanResult = nullptr;
 // Zero-heap SRAM scan pool for up to 16 discovered APs (~1.4 KB), avoiding calloc/free churn
 static constexpr uint16_t kStaticScanPoolCap = 16;
 static wifi_ap_record_t s_staticScanPool[kStaticScanPoolCap];
+static portMUX_TYPE s_scanMux = portMUX_INITIALIZER_UNLOCKED;
 
-static void freeScanBuffer(void*& ptr) {
+static void freeScanBuffer(void* ptr) {
   if (ptr && ptr != s_staticScanPool) {
     free(ptr);
   }
-  ptr = NULL;
 }
 
 void WiFiScanClass::setScanTimeout(uint32_t ms) {
@@ -84,7 +84,9 @@ int16_t WiFiScanClass::scanNetworks(bool async, bool show_hidden, bool passive, 
 
   WiFiScanClass::_scanAsync = async;
 
-  WiFi.enableSTA(true);
+  if (!WiFi.STA.begin()) {
+    return WIFI_SCAN_FAILED;
+  }
 
   scanDelete();
 
@@ -102,19 +104,23 @@ int16_t WiFiScanClass::scanNetworks(bool async, bool show_hidden, bool passive, 
     config.scan_time.active.min = _scanActiveMinTime;
     config.scan_time.active.max = max_ms_per_chan;
   }
+
+  // Publish scanning state BEFORE starting radio scan so a fast single-channel _scanDone() can never race ahead.
+  _scanStarted = wifi_asm::fast_millis();
+  WiFiGenericClass::clearStatusBits(WIFI_SCAN_DONE_BIT);
+  WiFiGenericClass::setStatusBits(WIFI_SCANNING_BIT);
+
   if (esp_wifi_scan_start(&config, false) == ESP_OK) {
-    _scanStarted = millis();
-
-    WiFiGenericClass::clearStatusBits(WIFI_SCAN_DONE_BIT);
-    WiFiGenericClass::setStatusBits(WIFI_SCANNING_BIT);
-
     if (WiFiScanClass::_scanAsync) {
       return WIFI_SCAN_RUNNING;
     }
     if (WiFiGenericClass::waitStatusBits(WIFI_SCAN_DONE_BIT, _scanTimeout)) {
-      return (int16_t)WiFiScanClass::_scanCount;
+      return static_cast<int16_t>(WiFiScanClass::_scanCount);
     }
+    // Synchronous scan timed out: explicitly stop hardware scan so radio is not left in scanning state
+    esp_wifi_scan_stop();
   }
+  WiFiGenericClass::clearStatusBits(WIFI_SCANNING_BIT);
   return WIFI_SCAN_FAILED;
 }
 
@@ -128,23 +134,41 @@ void WiFiScanClass::_scanDone() {
   if (!(WiFiGenericClass::getStatusBits() & WIFI_SCANNING_BIT)) {
     return; // Ignore if not scanning, scan was started by other
   }
-  esp_wifi_scan_get_ap_num(&(WiFiScanClass::_scanCount));
-  freeScanBuffer(WiFiScanClass::_scanResult);
 
-  if (WiFiScanClass::_scanCount) {
-    if (WiFiScanClass::_scanCount <= kStaticScanPoolCap) {
-      WiFiScanClass::_scanResult = s_staticScanPool;
+  // Detach any previous scan buffer before touching s_staticScanPool or heap (free strictly outside critical section)
+  void* oldBuf = nullptr;
+  portENTER_CRITICAL(&s_scanMux);
+  oldBuf = WiFiScanClass::_scanResult;
+  WiFiScanClass::_scanResult = nullptr;
+  WiFiScanClass::_scanCount = 0;
+  portEXIT_CRITICAL(&s_scanMux);
+  freeScanBuffer(oldBuf);
+
+  uint16_t apCount = 0;
+  void* newBuf = nullptr;
+  if (esp_wifi_scan_get_ap_num(&apCount) == ESP_OK && apCount > 0U) {
+    if (apCount <= kStaticScanPoolCap) {
+      newBuf = s_staticScanPool;
     } else {
-      WiFiScanClass::_scanResult = calloc(WiFiScanClass::_scanCount, sizeof(wifi_ap_record_t));
+      newBuf = calloc(apCount, sizeof(wifi_ap_record_t));
     }
 
-    if (!WiFiScanClass::_scanResult) {
-      WiFiScanClass::_scanCount = 0;
-    } else if (esp_wifi_scan_get_ap_records(&(WiFiScanClass::_scanCount), (wifi_ap_record_t*)_scanResult) != ESP_OK) {
-      freeScanBuffer(WiFiScanClass::_scanResult);
-      WiFiScanClass::_scanCount = 0;
+    if (!newBuf) {
+      apCount = 0;
+    } else if (esp_wifi_scan_get_ap_records(&apCount, static_cast<wifi_ap_record_t*>(newBuf)) != ESP_OK) {
+      freeScanBuffer(newBuf);
+      newBuf = nullptr;
+      apCount = 0;
     }
+  } else {
+    apCount = 0;
   }
+
+  portENTER_CRITICAL(&s_scanMux);
+  WiFiScanClass::_scanResult = newBuf;
+  WiFiScanClass::_scanCount = apCount;
+  portEXIT_CRITICAL(&s_scanMux);
+
   WiFiGenericClass::setStatusBits(WIFI_SCAN_DONE_BIT);
   WiFiGenericClass::clearStatusBits(WIFI_SCANNING_BIT);
 }
@@ -155,10 +179,19 @@ void WiFiScanClass::_scanDone() {
  * @return bss_info *
  */
 void* WiFiScanClass::_getScanInfoByIndex(int i) {
-  if (!WiFiScanClass::_scanResult || (size_t)i >= WiFiScanClass::_scanCount) {
-    return 0;
+  if (UNLIKELY(i < 0)) {
+    return nullptr;
   }
-  return reinterpret_cast<wifi_ap_record_t*>(WiFiScanClass::_scanResult) + i;
+  void* buf = nullptr;
+  uint16_t count = 0;
+  portENTER_CRITICAL(&s_scanMux);
+  buf = WiFiScanClass::_scanResult;
+  count = WiFiScanClass::_scanCount;
+  portEXIT_CRITICAL(&s_scanMux);
+  if (!buf || static_cast<uint32_t>(i) >= static_cast<uint32_t>(count)) {
+    return nullptr;
+  }
+  return reinterpret_cast<wifi_ap_record_t*>(buf) + i;
 }
 
 /**
@@ -168,13 +201,15 @@ void* WiFiScanClass::_getScanInfoByIndex(int i) {
  *          -2 if scan not triggered
  */
 int16_t WiFiScanClass::scanComplete() {
-  if (WiFiGenericClass::getStatusBits() & WIFI_SCAN_DONE_BIT) {
-    return WiFiScanClass::_scanCount;
+  const int bits = WiFiGenericClass::getStatusBits();
+  if (bits & WIFI_SCAN_DONE_BIT) {
+    return static_cast<int16_t>(WiFiScanClass::_scanCount);
   }
 
-  if (WiFiGenericClass::getStatusBits() & WIFI_SCANNING_BIT) {
-    // Check if the delay expired, return WIFI_SCAN_FAILED in this case
-    if ((millis() - WiFiScanClass::_scanStarted) > WiFiScanClass::_scanTimeout) {
+  if (bits & WIFI_SCANNING_BIT) {
+    // Check if the delay expired, stop hardware scan and return WIFI_SCAN_FAILED in this case
+    if ((wifi_asm::fast_millis() - WiFiScanClass::_scanStarted) > WiFiScanClass::_scanTimeout) {
+      esp_wifi_scan_stop();
       WiFiGenericClass::clearStatusBits(WIFI_SCANNING_BIT);
       return WIFI_SCAN_FAILED;
     }
@@ -188,10 +223,18 @@ int16_t WiFiScanClass::scanComplete() {
  * delete last scan result from RAM
  */
 void WiFiScanClass::scanDelete() {
-  WiFiGenericClass::clearStatusBits(WIFI_SCAN_DONE_BIT);
-  WiFiGenericClass::clearStatusBits(WIFI_SCANNING_BIT);
-  freeScanBuffer(WiFiScanClass::_scanResult);
+  if ((WiFiGenericClass::getStatusBits() & WIFI_SCANNING_BIT) != 0) {
+    esp_wifi_scan_stop();
+  }
+  WiFiGenericClass::clearStatusBits(WIFI_SCAN_DONE_BIT | WIFI_SCANNING_BIT);
+
+  void* oldBuf = nullptr;
+  portENTER_CRITICAL(&s_scanMux);
+  oldBuf = WiFiScanClass::_scanResult;
+  WiFiScanClass::_scanResult = nullptr;
   WiFiScanClass::_scanCount = 0;
+  portEXIT_CRITICAL(&s_scanMux);
+  freeScanBuffer(oldBuf);
 }
 
 /**
@@ -210,7 +253,11 @@ bool WiFiScanClass::getNetworkInfo(uint8_t i, String& ssid, uint8_t& encType, in
   if (!it) {
     return false;
   }
-  ssid = (const char*)it->ssid;
+  char ssidBuf[33];
+  const size_t len = wifi_asm::boundedStrLen(reinterpret_cast<const char*>(it->ssid), 32U);
+  memcpy(ssidBuf, it->ssid, len);
+  ssidBuf[len] = '\0';
+  ssid = ssidBuf;
   encType = it->authmode;
   rssi = it->rssi;
   bssid = it->bssid;
@@ -228,7 +275,11 @@ String WiFiScanClass::SSID(uint8_t i) {
   if (!it) {
     return String();
   }
-  return String(reinterpret_cast<const char*>(it->ssid));
+  char ssidBuf[33];
+  const size_t len = wifi_asm::boundedStrLen(reinterpret_cast<const char*>(it->ssid), 32U);
+  memcpy(ssidBuf, it->ssid, len);
+  ssidBuf[len] = '\0';
+  return String(ssidBuf);
 }
 
 /**

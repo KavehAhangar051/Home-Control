@@ -1,13 +1,12 @@
 /**
  * @file main.cpp
- * @brief Achaemenid IoT Node — Event-Driven Architecture
+ * @brief Achaemenid IoT Node — Unified Reactive Event-Driven Architecture
  *
- * بهینه‌سازی‌های اعمال‌شده روی loop() (Memory-for-Speed):
- *  1. IRAM_ATTR روی loop() — حذف flash cache miss در hot path
- *  2. Inline Fast-Gates در IRAM — حذف callx8 غیرمستقیم و فراخوانی Flash در تیک‌های
- * عادی
- *  3. Pre-cached Callbacks — حذف StaticFunction::bind() از hot path
- *  4. CCOUNT Throttle — wsServer/wsClient و Watchdog/OTA health با توکن‌های ProjectConfig.h
+ * معماری loop() اصلی (Executor v2 — 100% IRAM Priority Reactor):
+ *  1. IRAM_ATTR loop()     — فقط یک فراخوانی `executor.runSlice()` (مسیر بیکار ۶ دستوری در IRAM، بدون Flash bounce)
+ *  2. Zero Idle Polling    — BLE، MQTT، WebSocket و GPIO تماماً Event-Driven / Hardware-ISR هستند
+ *  3. Exact-Deadline Gate  — Timer، ADC1 (15µs)، BootManager و Watchdog با زمان‌بندی میکروثانیه‌ای
+ *  4. Dual Idle Policy     — قابل انتخاب در ProjectConfig.h (Mode A: حداکثر سرعت / Mode B: Spin-Then-Park)
  */
 
 #include <Arduino.h>
@@ -70,14 +69,6 @@ static void onAnalogChanged_cached(const AnalogInputChange& ch, const RuleConfig
   if (ch.thresholdChanged) {
     if (ruleEngine) ruleEngine->handleInput(ch.pin, ch.thresholdState, ch.durationSec, r);
   }
-}
-
-// ============================================================================
-// Cold out-of-line WebSocket poll slow path (runs at most once per WS interval)
-// ============================================================================
-static __attribute__((noinline)) void pollWebSocketsSlowPath() {
-  if (wsServer) wsServer->loop();
-  if (wsClient) wsClient->loop();
 }
 
 static void startLocalWebSocketServer() {
@@ -160,6 +151,14 @@ void setup() {
   bootManager = &bootManagerInstance;
 #endif
 
+  // -------------------------------------------------------------------------
+  // Pre-cache کردن callbacks و اتصال PinManager (Hardware GPIO ISR + Exact ADC)
+  // پیش از بارگذاری NVS توسط BootManager تا وقفه‌های سخت‌افزاری بلافاصله فعال شوند
+  // -------------------------------------------------------------------------
+  uniuno::s_cachedInputCb = uniuno::makeStaticFunction(&onInputChanged_cached);
+  uniuno::s_cachedAnalogCb = uniuno::makeStaticFunction(&onAnalogChanged_cached);
+  pinManager.attachExecutor(&executor, uniuno::s_cachedInputCb, uniuno::s_cachedAnalogCb);
+
   BootContext bootCtx = {::network,      &pinManager,   &executor,         &eventBus,       appTimer,
                          segmentStorage, &configLoaded, &rawConfigPayload, &auxNodeManager, auxNodeStorage};
   bootCtx.startLocalWebSocketServer = &startLocalWebSocketServer;
@@ -167,75 +166,19 @@ void setup() {
   bootCtx.hwModuleStorage = hwModuleStorage;
   bootManager->startBootSequenceAsync(bootCtx);
 
-  // -------------------------------------------------------------------------
-  // Pre-cache کردن callbacks — یکبار در setup()
-  // -------------------------------------------------------------------------
-  uniuno::s_cachedInputCb = uniuno::makeStaticFunction(&onInputChanged_cached);
-  uniuno::s_cachedAnalogCb = uniuno::makeStaticFunction(&onAnalogChanged_cached);
 #if defined(ESP32) && ACHAEMENID_TARGET_ESP32S3
   INFOF("[Memory] Post-setup: Internal SRAM free=%lu/%lu B | PSRAM free=%lu/%lu B",
         static_cast<unsigned long>(ESP.getFreeHeap()), static_cast<unsigned long>(ESP.getHeapSize()),
         static_cast<unsigned long>(ESP.getFreePsram()), static_cast<unsigned long>(ESP.getPsramSize()));
 #endif
-  INFO("[Loop] Callbacks pre-cached.");
+  INFOF("[Loop] Executor v2 IRAM Priority Reactor active (idlePolicy=%d, slice=%luus).",
+        static_cast<int>(ACHAEMENID_EXECUTOR_IDLE_POLICY), static_cast<unsigned long>(ACHAEMENID_EXECUTOR_SLICE_US));
 }
 
 // ============================================================================
-// LOOP — 100% IRAM steady-state fast-path (Zero indirect calls, zero Flash misses)
+// LOOP — Single-Call 100% IRAM Priority Reactor Slice (~6 instructions idle)
 // ============================================================================
 
 LOOP_IRAM_ATTR void loop() {
-#if defined(ESP32) && ACHAEMENID_ENABLE_BLE
-  // BLE callbacks only enqueue bytes; parse and dispatch commands here on loopTask.
-  if (UNLIKELY(bleServer != nullptr && bleServer->hasPendingCommands())) {
-    bleServer->processPendingCommands(
-        [](const uint8_t* payload, size_t) {
-          String response;
-          const bool accepted = (wsServer != nullptr) &&
-                                wsServer->handleExternalMessage(reinterpret_cast<const char*>(payload), &response);
-          if (bleServer != nullptr) {
-            if (response.length() > 0) {
-              bleServer->sendResponse(response.c_str());
-            } else {
-              bleServer->sendResponse(accepted ? "{\"type\":\"ble_ack\",\"accepted\":true}"
-                                               : "{\"type\":\"ble_ack\",\"accepted\":false}");
-            }
-          }
-        },
-        2);
-  }
-#endif
-
-  // 0. Dual-core MQTT RX drain (~2-cycle atomic head!=tail check in IRAM) + Core 1 self-healing poll
-  if (UNLIKELY(mqttClient.hasPendingCommands())) {
-    mqttClient.processQueue();
-  }
-  mqttClient.loop();
-
-  // 1. Executor poll (Xtensa NSA bitmask, ~2 cycles idle, 100% IRAM)
-  executor.poll();
-
-  // 1b. Software timers on Core 1 (~3-cycle CCOUNT 1ms fast-gate; zero cross-core race with RuleEngine/PinManager)
-  if (appTimer != nullptr && UNLIKELY(uniuno::isTimerTickDue())) {
-    appTimer->tick();
-  }
-
-  // ② BootManager WiFi health / Captive Portal — inline ~4-cycle IRAM fast-gate
-  if (UNLIKELY(bootManager->isPollDue())) {
-    bootManager->loop();
-  }
-
-  // ③ WebSocket server/client — inline 3-cycle CCOUNT 1ms fast-gate
-  if (UNLIKELY(uniuno::isWsPollDue())) {
-    pollWebSocketsSlowPath();
-  }
-
-  // ④ Task Watchdog + OTA stability — inline 3-cycle CCOUNT 500ms fast-gate
-  if (UNLIKELY(uniuno::isWatchdogFeedDue())) {
-    pollWatchdogAndOtaHealth();
-  }
-
-  // ⑤⑥ Digital & Analog inputs — single-pass APB GPIO poll + direct StaticFunction
-  pinManager.processInputs(uniuno::s_cachedInputCb);
-  pinManager.processAnalogInputs(uniuno::s_cachedAnalogCb);
+  executor.runSlice();
 }

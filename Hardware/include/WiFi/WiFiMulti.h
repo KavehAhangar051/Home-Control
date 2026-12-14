@@ -38,6 +38,7 @@
  */
 typedef struct {
   char ssid[33];
+  uint8_t ssidLen;
   char passphrase[64];
   bool hasPassphrase;
 #if CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT

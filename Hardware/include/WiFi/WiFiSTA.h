@@ -29,6 +29,7 @@
 #include "WiFiType.h"
 #include "WiFiGeneric.h"
 #include <Optimization/CompilerTraits.h>
+#include <atomic>
 #ifdef ESP_IDF_VERSION_MAJOR
 #include "esp_event.h"
 #endif
@@ -89,7 +90,7 @@ public:
   void setScanMethod(wifi_scan_method_t scanMethod); // Default is WIFI_FAST_SCAN
   void setSortMethod(wifi_sort_method_t sortMethod); // Default is WIFI_CONNECT_AP_BY_SIGNAL
 
-  FORCE_INLINE wl_status_t status() { return _status; }
+  FORCE_INLINE wl_status_t status() const { return _status.load(std::memory_order_relaxed); }
 
   String SSID() const;
   String psk() const;
@@ -108,7 +109,7 @@ protected:
   wifi_scan_method_t _scanMethod;
   wifi_sort_method_t _sortMethod;
   bool _autoReconnect;
-  volatile wl_status_t _status;
+  std::atomic<wl_status_t> _status;
   network_event_handle_t _wifi_sta_event_handle;
 
   size_t printDriverInfo(Print& out) const;
@@ -178,7 +179,7 @@ public:
   void setSortMethod(wifi_sort_method_t sortMethod); // Default is WIFI_CONNECT_AP_BY_SIGNAL
 
   // STA WiFi info (hot-path inlined for loop() status checks in MQTT/WebSocket)
-  FORCE_INLINE wl_status_t status() { return STA.status(); }
+  FORCE_INLINE wl_status_t status() const { return STA.status(); }
   String SSID() const;
   String psk() const;
 

@@ -39,12 +39,12 @@ FORCE_INLINE bool is_timer_expired(unsigned long current_time, unsigned long nex
 
 #if defined(__XTENSA__) || defined(ESP32)
   uint32_t diff;
-  asm volatile("sub    %[diff], %[curr], %[next] \n" // diff = current - next (unsigned)
-               "movi   %[res], 1                 \n" // res = 1 (fills pipeline slot, eliminates RAW hazard)
-               "extui  %[diff], %[diff], 31, 1   \n" // Extract sign bit (1 if curr < next)
-               "sub    %[res], %[res], %[diff]   \n" // res = 1 - sign (1 if curr >= next, 0 otherwise)
-               : [res] "=r"(result), [diff] "=&r"(diff)
-               : [curr] "r"(current_time), [next] "r"(next_call_ms));
+  asm("sub    %[diff], %[curr], %[next] \n" // diff = current - next (unsigned)
+      "movi   %[res], 1                 \n" // res = 1 (fills pipeline slot, eliminates RAW hazard)
+      "extui  %[diff], %[diff], 31, 1   \n" // Extract sign bit (1 if curr < next)
+      "sub    %[res], %[res], %[diff]   \n" // res = 1 - sign (1 if curr >= next, 0 otherwise)
+      : [res] "=r"(result), [diff] "=&r"(diff)
+      : [curr] "r"(current_time), [next] "r"(next_call_ms));
 #else
   result = (static_cast<long>(current_time - next_call_ms) >= 0);
 #endif
@@ -58,19 +58,49 @@ FORCE_INLINE bool is_timer_expired(unsigned long current_time, unsigned long nex
  * @return Bit index (0..31).
  *
  * OPTIMIZATION: 3 single-cycle Xtensa instructions, branchless, zero memory access.
+ * Non-volatile pure arithmetic lets GCC hoist constants and schedule pipelines optimally.
  */
-inline uint32_t bit_to_slot_index(uint32_t single_bit) {
+FORCE_INLINE uint32_t bit_to_slot_index(uint32_t single_bit) {
 #if defined(__XTENSA__) || defined(ESP32)
   uint32_t idx;
   uint32_t tmp;
-  asm volatile("nsau   %[out], %[b]           \n" // out = count leading zeros (0..31)
-               "movi   %[tmp], 31             \n" // tmp = 31
-               "sub    %[out], %[tmp], %[out] \n" // out = 31 - clz = bit position
-               : [out] "=r"(idx), [tmp] "=&r"(tmp)
-               : [b] "r"(single_bit));
+  asm("nsau   %[out], %[b]           \n" // out = count leading zeros (0..31)
+      "movi   %[tmp], 31             \n" // tmp = 31
+      "sub    %[out], %[tmp], %[out] \n" // out = 31 - clz = bit position
+      : [out] "=r"(idx), [tmp] "=&r"(tmp)
+      : [b] "r"(single_bit));
   return idx;
 #else
-  return __builtin_ctz(single_bit);
+  return static_cast<uint32_t>(__builtin_ctz(single_bit));
+#endif
+}
+
+/**
+ * @brief Extracts and clears the lowest set bit from a non-zero 32-bit mask, outputting BOTH
+ *        the isolated single bit (`out_bit`) and its slot index (`0..31`) in one Xtensa sequence.
+ * Precondition: mask != 0.
+ */
+FORCE_INLINE uint32_t pop_lsb_bit_index(uint32_t& mask, uint32_t& out_bit) {
+#if defined(__XTENSA__) || defined(ESP32)
+  uint32_t m = mask;
+  uint32_t lsb;
+  uint32_t clz;
+  uint32_t c31;
+  asm("neg   %[lsb], %[m]          \n"
+      "and   %[lsb], %[m],   %[lsb]\n"
+      "nsau  %[clz], %[lsb]        \n"
+      "xor   %[m],   %[m],   %[lsb]\n"
+      "movi  %[c31], 31            \n"
+      "sub   %[clz], %[c31], %[clz]\n"
+      : [m] "+&r"(m), [lsb] "=&r"(lsb), [clz] "=&r"(clz), [c31] "=&r"(c31));
+  mask = m;
+  out_bit = lsb;
+  return clz;
+#else
+  const uint32_t lsb = mask & (~mask + 1U);
+  mask ^= lsb;
+  out_bit = lsb;
+  return static_cast<uint32_t>(__builtin_ctz(lsb));
 #endif
 }
 
@@ -88,11 +118,11 @@ FORCE_INLINE bool test_bitmap_bit(uint32_t bitmap, size_t index) {
 #if defined(__XTENSA__) || defined(ESP32)
   uint32_t shifted;
   bool result;
-  asm volatile("ssr    %[idx]                 \n"
-               "srl    %[sh], %[bmp]          \n"
-               "extui  %[res], %[sh], 0, 1    \n"
-               : [res] "=r"(result), [sh] "=&r"(shifted)
-               : [bmp] "r"(bitmap), [idx] "r"(index));
+  asm("ssr    %[idx]                 \n"
+      "srl    %[sh], %[bmp]          \n"
+      "extui  %[res], %[sh], 0, 1    \n"
+      : [res] "=r"(result), [sh] "=&r"(shifted)
+      : [bmp] "r"(bitmap), [idx] "r"(index));
   return result;
 #else
   return (bitmap & (1UL << index)) != 0;
@@ -160,9 +190,9 @@ inline long calculate_drift(unsigned long current, unsigned long scheduled) {
   long result;
 
 #if defined(__XTENSA__) || defined(ESP32)
-  asm volatile("sub    %[res], %[curr], %[sched] \n" // result = current - scheduled
-               : [res] "=r"(result)
-               : [curr] "r"(current), [sched] "r"(scheduled));
+  asm("sub    %[res], %[curr], %[sched] \n" // result = current - scheduled
+      : [res] "=r"(result)
+      : [curr] "r"(current), [sched] "r"(scheduled));
 #else
   result = (long)(current - scheduled);
 #endif
@@ -204,18 +234,8 @@ inline unsigned long optimize_tick_cache(unsigned long cached_time) {
  * OPTIMIZATION: Keep cached_time in register across calls
  * SPEED: 1.3x faster by avoiding stack operations
  */
-template <typename ManagerType> inline void fast_process_call(ManagerType* manager, unsigned long cached_time) {
-  // ASSEMBLY: Inline process call with register hints
-  // INPUT: a2 = manager, a3 = cached_time
-  // OPTIMIZATION: Keep a3 in register for next call
-
-#if defined(__XTENSA__) || defined(ESP32)
-  // Hint to compiler: keep cached_time in register
-  register unsigned long time_reg asm("a3") = cached_time;
-  manager->process(time_reg);
-#else
+template <typename ManagerType> FORCE_INLINE void fast_process_call(ManagerType* manager, unsigned long cached_time) {
   manager->process(cached_time);
-#endif
 }
 
 /**
@@ -237,13 +257,25 @@ FORCE_INLINE uint32_t get_cpu_cycle_count() {
 
 /**
  * @brief Convert milliseconds to ESP32 CPU cycles at compile time.
- * Safe for intervals up to ~17,800ms on 240MHz 32-bit CCOUNT.
+ * Safe for intervals up to ~17,800ms on 240MHz 32-bit CCOUNT (<= 8,900ms for signed diffs).
  */
 constexpr uint32_t ms_to_cycles(uint32_t ms) {
 #if defined(F_CPU)
   return ms * (static_cast<uint32_t>(F_CPU) / 1000UL);
 #else
   return ms * 240000UL;
+#endif
+}
+
+/**
+ * @brief Convert microseconds to ESP32 CPU cycles at compile time.
+ * Safe for intervals up to ~8,940,000us (8.94s) for signed 32-bit CCOUNT modular diffs at 240MHz.
+ */
+constexpr uint32_t us_to_cycles(uint32_t us) {
+#if defined(F_CPU)
+  return us * (static_cast<uint32_t>(F_CPU) / 1000000UL);
+#else
+  return us * 240UL;
 #endif
 }
 

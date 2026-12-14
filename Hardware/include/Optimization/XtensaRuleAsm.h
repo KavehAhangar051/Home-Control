@@ -34,13 +34,13 @@ FORCE_INLINE uint8_t asm_pop_lsb16(uint16_t& mask) {
   uint32_t lsb;
   uint32_t clz;
   uint32_t c31;
-  asm volatile("neg   %[lsb], %[m]          \n"
-               "and   %[lsb], %[m],   %[lsb]\n"
-               "nsau  %[clz], %[lsb]        \n"
-               "xor   %[m],   %[m],   %[lsb]\n"
-               "movi  %[c31], 31            \n"
-               "sub   %[clz], %[c31], %[clz]\n"
-               : [m] "+&r"(m), [lsb] "=&r"(lsb), [clz] "=&r"(clz), [c31] "=&r"(c31));
+  asm("neg   %[lsb], %[m]          \n"
+      "and   %[lsb], %[m],   %[lsb]\n"
+      "nsau  %[clz], %[lsb]        \n"
+      "xor   %[m],   %[m],   %[lsb]\n"
+      "movi  %[c31], 31            \n"
+      "sub   %[clz], %[c31], %[clz]\n"
+      : [m] "+&r"(m), [lsb] "=&r"(lsb), [clz] "=&r"(clz), [c31] "=&r"(c31));
   mask = static_cast<uint16_t>(m);
   return static_cast<uint8_t>(clz);
 #else
@@ -63,19 +63,19 @@ FORCE_INLINE int8_t asm_hold_bracket(unsigned long durationSec) {
   uint32_t res;
   int32_t t0;
   uint32_t t1;
-  asm volatile("movi   %[t1],  10               \n"
-               "minu   %[d],   %[d],   %[t1]    \n"
-               "movi   %[res], 0                \n"
-               "addi   %[t0],  %[d],   -2       \n"
-               "movi   %[t1],  3                \n"
-               "movgez %[res], %[t1],  %[t0]    \n"
-               "addi   %[t0],  %[d],   -4       \n"
-               "movi   %[t1],  5                \n"
-               "movgez %[res], %[t1],  %[t0]    \n"
-               "addi   %[t0],  %[d],   -7       \n"
-               "movi   %[t1],  10               \n"
-               "movgez %[res], %[t1],  %[t0]    \n"
-               : [d] "+&r"(d), [res] "=&r"(res), [t0] "=&r"(t0), [t1] "=&r"(t1));
+  asm("movi   %[t1],  10               \n"
+      "minu   %[d],   %[d],   %[t1]    \n"
+      "movi   %[res], 0                \n"
+      "addi   %[t0],  %[d],   -2       \n"
+      "movi   %[t1],  3                \n"
+      "movgez %[res], %[t1],  %[t0]    \n"
+      "addi   %[t0],  %[d],   -4       \n"
+      "movi   %[t1],  5                \n"
+      "movgez %[res], %[t1],  %[t0]    \n"
+      "addi   %[t0],  %[d],   -7       \n"
+      "movi   %[t1],  10               \n"
+      "movgez %[res], %[t1],  %[t0]    \n"
+      : [d] "+&r"(d), [res] "=&r"(res), [t0] "=&r"(t0), [t1] "=&r"(t1));
   return static_cast<int8_t>(res);
 #else
   static const uint8_t kHoldBracketLut[11] = {0, 0, 3, 3, 5, 5, 5, 10, 10, 10, 10};
@@ -96,14 +96,14 @@ FORCE_INLINE bool asm_in_unordered_range_u16(uint16_t current, uint16_t boundA, 
   const int32_t c32 = static_cast<int32_t>(current);
   const int32_t a32 = static_cast<int32_t>(boundA);
   const int32_t b32 = static_cast<int32_t>(boundB);
-  asm volatile("min    %[lo], %[a],  %[b]    \n"
-               "max    %[hi], %[a],  %[b]    \n"
-               "sub    %[t1], %[c],  %[lo]   \n"
-               "sub    %[t2], %[hi], %[c]    \n"
-               "or     %[t1], %[t1], %[t2]   \n"
-               "extui  %[t1], %[t1], 31, 1   \n"
-               : [lo] "=&r"(lo), [hi] "=&r"(hi), [t1] "=&r"(t1), [t2] "=&r"(t2)
-               : [c] "r"(c32), [a] "r"(a32), [b] "r"(b32));
+  asm("min    %[lo], %[a],  %[b]    \n"
+      "max    %[hi], %[a],  %[b]    \n"
+      "sub    %[t1], %[c],  %[lo]   \n"
+      "sub    %[t2], %[hi], %[c]    \n"
+      "or     %[t1], %[t1], %[t2]   \n"
+      "extui  %[t1], %[t1], 31, 1   \n"
+      : [lo] "=&r"(lo), [hi] "=&r"(hi), [t1] "=&r"(t1), [t2] "=&r"(t2)
+      : [c] "r"(c32), [a] "r"(a32), [b] "r"(b32));
   return t1 == 0;
 #else
   const uint16_t lo = (boundA <= boundB) ? boundA : boundB;

@@ -21,6 +21,15 @@
 #define ACHAEMENID_TARGET_ESP32S3 0
 #endif
 
+/// Architecture L1 D-Cache line size (64 bytes on ESP32-S3 LX7, 32 bytes on ESP32 Classic LX6)
+#ifndef ACHAEMENID_CACHE_LINE_BYTES
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_CACHE_LINE_BYTES 64
+#else
+#define ACHAEMENID_CACHE_LINE_BYTES 32
+#endif
+#endif
+
 // ============================================================================
 // 1. FEATURE FLAGS (0 overhead when disabled)
 // ============================================================================
@@ -260,8 +269,35 @@
 #if ACHAEMENID_TARGET_ESP32S3
 #define ACHAEMENID_EXECUTOR_MAX_TASKS 32
 #else
-#define ACHAEMENID_EXECUTOR_MAX_TASKS 8
+#define ACHAEMENID_EXECUTOR_MAX_TASKS 16
 #endif
+#endif
+
+/// Dedicated compact Future<I,O,E> pool slots inside Executor (separate from lightweight RawTask slots).
+/// Eliminates ~6.4 KB unused DRAM on ESP32-S3 and ~2.9 KB on ESP32 Classic with full Future support.
+#ifndef ACHAEMENID_EXECUTOR_FUTURE_SLOTS
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_EXECUTOR_FUTURE_SLOTS 6
+#else
+#define ACHAEMENID_EXECUTOR_FUTURE_SLOTS 4
+#endif
+#endif
+
+/// Executor Core 1 idle policy:
+///  0 = Max-Velocity IRAM Reactor (default — ~25ns reaction, zero Arduino Flash loopTask bounce)
+///  1 = Adaptive Spin-Then-Park (~25ns IRAM spin during bursts, then FreeRTOS notification park)
+#ifndef ACHAEMENID_EXECUTOR_IDLE_POLICY
+#define ACHAEMENID_EXECUTOR_IDLE_POLICY 0
+#endif
+
+/// Max continuous IRAM reactor slice before yielding back to Arduino loopTask (us)
+#ifndef ACHAEMENID_EXECUTOR_SLICE_US
+#define ACHAEMENID_EXECUTOR_SLICE_US 20000UL
+#endif
+
+/// High-speed IRAM spin window after last activity before parking Core 1 (IDLE_POLICY == 1 only, us)
+#ifndef ACHAEMENID_EXECUTOR_SPIN_WINDOW_US
+#define ACHAEMENID_EXECUTOR_SPIN_WINDOW_US 250UL
 #endif
 
 /// EventBus capacity (max distinct event types and max listeners per event)

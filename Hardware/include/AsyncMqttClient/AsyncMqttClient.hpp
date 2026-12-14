@@ -1,18 +1,25 @@
 /**
  * @file AsyncMqttClient.hpp
- * @brief High-performance, zero-heap asynchronous MQTT 3.1.1 client for ESP32.
+ * @brief High-performance, zero-heap, dual-core-safe asynchronous MQTT 3.1.1 client for ESP32.
  * @author uniuno
  *
- * ARCHITECTURE HIGHLIGHTS:
- *   - Zero Heap Fragmentation: In-situ placement new buffer (_packetStorage) for all incoming packets.
- *   - Zero std::function Overhead: FastFunction with 64-byte SBO directly invoked without heap allocation.
- *   - Zero std::vector Heap Traffic: SmallVector inline buffers for callbacks and pending ACKs.
- *   - Hardware Accelerated: Xtensa LX6 assembly and branchless bitwise state machines.
- *   - Flash Minimized: Consolidated duplicate ACK packet classes and batched packet transmission.
+ * ARCHITECTURE HIGHLIGHTS (5-Pillar Optimization):
+ *   1. Xtensa LX6/LX7 Hardware Primitives: 1-cycle `minu`, `extui`, `l16ui` scanner, single-word
+ *      wire ACK encoder, and branchless Packet ID generator (`AsyncMqttAsm.h`).
+ *   2. Zero-Virtual Devirtualized RX Parser + Whole-Packet Fast Path: Eliminates per-packet vtable
+ *      dispatch, placement-new construction/destruction, and internal `FastFunction` closures.
+ *   3. Zero-Heap & Zero-Copy Memory Layout: Inline 128B default topic buffer, pre-encoded 32-bit
+ *      wire-word ACK queue (`SmallVector<uint32_t, 8>`), in-place TX coalescing, and O(N) `loopnez` shift.
+ *   4. Pipeline & IRAM Locality: File-local S3 IRAM placement on hot paths, unrolled 1-2 byte
+ *      variable-integer codec, precomputed keep-alive thresholds, and coalesced end-of-RX ACK flush.
+ *   5. Dual-Core Concurrency & Protocol Hardening: `std::atomic` cross-core state, safe mutex
+ *      lifecycle, session-generation callback guard, strict 4-byte remaining-length bounds, and
+ *      wraparound-safe keep-alive/ping tracking.
  */
 
 #pragma once
 
+#include <atomic>
 #include <Optimization/SmallVector.h>
 #include <Optimization/FastFunction.h>
 #include <Optimization/CompilerTraits.h>
@@ -35,6 +42,7 @@
 
 #if ASYNC_TCP_SSL_ENABLED
 #include <tcp_axtls.h>
+#include <array>
 #include <vector>
 #define SHA1_SIZE 20
 #endif
@@ -60,10 +68,13 @@
 
 #if defined(ESP32) || defined(LIBRETINY)
 #define SEMAPHORE_TAKE(X)                                                                                              \
-  if (xSemaphoreTake(_xSemaphore, 1000 / portTICK_PERIOD_MS) != pdTRUE) {                                              \
+  if (UNLIKELY(_xSemaphore == nullptr || xSemaphoreTake(_xSemaphore, pdMS_TO_TICKS(1000)) != pdTRUE)) {                \
     return X;                                                                                                          \
   }
-#define SEMAPHORE_GIVE() xSemaphoreGive(_xSemaphore);
+#define SEMAPHORE_GIVE()                                                                                               \
+  if (LIKELY(_xSemaphore != nullptr)) {                                                                                \
+    xSemaphoreGive(_xSemaphore);                                                                                       \
+  }
 #elif defined(ESP8266) || defined(USE_RP2040)
 #define SEMAPHORE_TAKE(X) void()
 #define SEMAPHORE_GIVE() void()
@@ -115,37 +126,56 @@ public:
   const char* getClientId();
 
 private:
+  // Compact 20-byte POD streaming RX parser state (replaces 164B vtable/FastFunction placement storage)
+  struct RxParserState {
+    uint32_t payloadLength;
+    uint32_t payloadBytesRead;
+    uint32_t bytePosition;
+    uint16_t topicLength;
+    uint16_t packetId;
+    uint8_t headerMsb;
+    uint8_t qos;
+    bool dup;
+    bool retain;
+    bool ignore;
+  };
+
+  static constexpr uint16_t kInlineTopicCap = 128U;
+
   AsyncClient _client;
 
-  bool _connected;
+  // Cross-core synchronized hot state (Core 0 async_tcp <-> Core 1 loop)
+  std::atomic<bool> _connected;
+  std::atomic<bool> _disconnectOnPoll;
+  std::atomic<bool> _pingInFlight;
   bool _connectPacketNotEnoughSpace;
-  bool _disconnectOnPoll;
   bool _tlsBadFingerprint;
 
-  uint32_t _lastClientActivity;
-  uint32_t _lastServerActivity;
+  std::atomic<uint32_t> _lastClientActivity;
+  std::atomic<uint32_t> _lastServerActivity;
   uint32_t _lastPingRequestTime;
+  uint32_t _keepAliveMs70;
+  uint32_t _keepAliveMs200;
+  uint32_t _sessionGen;
 
   char _generatedClientId[18 + 1];
   IPAddress _ip;
   const char* _host;
-  bool _useIp;
-#if ASYNC_TCP_SSL_ENABLED
-  bool _secure;
-#endif
-  uint16_t _port;
-  uint16_t _keepAlive;
-  bool _cleanSession;
   const char* _clientId;
   const char* _username;
   const char* _password;
   const char* _willTopic;
   const char* _willPayload;
   uint16_t _willPayloadLength;
+  uint16_t _port;
+  uint16_t _keepAlive;
+  uint16_t _nextPacketId;
   uint8_t _willQos;
   bool _willRetain;
-
+  bool _useIp;
+  bool _cleanSession;
 #if ASYNC_TCP_SSL_ENABLED
+  bool _secure;
   std::vector<std::array<uint8_t, SHA1_SIZE>> _secureServerFingerprints;
 #endif
 
@@ -163,35 +193,29 @@ private:
   uniuno::SmallVector<AsyncMqttClientInternals::OnPublishUserCallback, ACHAEMENID_MQTT_USER_CB_INLINE_CAP>
       _onPublishUserCallbacks;
 
-  // Zero-Heap Placement-New Packet Storage (exact 16-byte aligned size for largest packet)
+  // Devirtualized RX parser state + Zero-Heap default 128B inline topic buffer
   AsyncMqttClientInternals::ParsingInformation _parsingInformation;
-  AsyncMqttClientInternals::Packet* _currentParsedPacket;
-  static constexpr size_t kPacketStorageSize = (sizeof(AsyncMqttClientInternals::PublishPacket) + 15U) & ~size_t(15U);
-  static_assert(kPacketStorageSize >= sizeof(AsyncMqttClientInternals::ConnAckPacket) &&
-                    kPacketStorageSize >= sizeof(AsyncMqttClientInternals::SubAckPacket) &&
-                    kPacketStorageSize >= sizeof(AsyncMqttClientInternals::UnsubAckPacket) &&
-                    kPacketStorageSize >= sizeof(AsyncMqttClientInternals::PublishPacket) &&
-                    kPacketStorageSize >= sizeof(AsyncMqttClientInternals::PubRelPacket) &&
-                    kPacketStorageSize >= sizeof(AsyncMqttClientInternals::PubAckPacket) &&
-                    kPacketStorageSize >= sizeof(AsyncMqttClientInternals::PubRecPacket) &&
-                    kPacketStorageSize >= sizeof(AsyncMqttClientInternals::PubCompPacket),
-                "AsyncMqttClient _packetStorage must fit every packet type");
-  alignas(16) uint8_t _packetStorage[kPacketStorageSize];
+  RxParserState _rx;
+  char* _heapTopicBuffer;
   uint8_t _remainingLengthBufferPosition;
   char _remainingLengthBuffer[4];
+  alignas(4) char _inlineTopicBuffer[kInlineTopicCap + 1U];
 
-  uint16_t _nextPacketId;
-
-  // High-Speed SmallVector ACK Queues
-  uniuno::SmallVector<AsyncMqttClientInternals::PendingPubRel, 4> _pendingPubRels;
-  uniuno::SmallVector<AsyncMqttClientInternals::PendingAck, 8> _toSendAcks;
+  // Hardware-scanned QoS 2 tracking & pre-encoded 32-bit wire-word ACK queue (zero-copy TX)
+  uniuno::SmallVector<uint16_t, 4> _pendingPubRels;
+  uniuno::SmallVector<uint32_t, 8> _toSendAcks;
 
 #if defined(ESP32) || defined(LIBRETINY)
   SemaphoreHandle_t _xSemaphore = nullptr;
 #endif
 
   void _clear();
-  void _freeCurrentParsedPacket();
+  void _resetRxParser();
+  void _handleProtocolError();
+  void _parseVariableHeader(uint8_t* data, size_t len, size_t& pos);
+  void _parsePayload(uint8_t* data, size_t len, size_t& pos);
+  void _preparePublishPayload(uint32_t payloadLength);
+  void _queueAck(uint8_t packetType, uint8_t headerFlag, uint16_t packetId);
 
   // TCP Socket Callbacks
   void _onConnect(AsyncClient* client);

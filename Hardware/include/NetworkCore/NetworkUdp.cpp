@@ -18,7 +18,8 @@
 */
 
 #include "NetworkUdp.h"
-#include <new> //std::nothrow
+#include "NetworkManager.h"
+#include "NetworkAsm.h"
 #include <lwip/sockets.h>
 #include <lwip/netdb.h>
 #include <errno.h>
@@ -26,8 +27,11 @@
 #undef write
 #undef read
 
+static constexpr size_t kUdpMaxPacketSize = 1460U;
+
 NetworkUDP::NetworkUDP()
-    : udp_server(-1), server_port(0), remote_port(0), tx_buffer(0), tx_buffer_len(0), rx_buffer(0) {}
+    : udp_server(-1), multicast_ip(), remote_ip(), server_port(0), remote_port(0), tx_buffer(nullptr),
+      tx_buffer_len(0U), rx_buffer(nullptr), rx_buffer_len(0U), rx_buffer_pos(0U) {}
 
 NetworkUDP::~NetworkUDP() {
   stop();
@@ -38,12 +42,12 @@ uint8_t NetworkUDP::begin(IPAddress address, uint16_t port) {
 
   server_port = port;
 
-  tx_buffer = (char*)malloc(1460);
-  if (!tx_buffer) {
+  tx_buffer = static_cast<char*>(malloc(kUdpMaxPacketSize));
+  if (UNLIKELY(!tx_buffer)) {
     log_e("could not create tx buffer: %d", errno);
     return 0;
   }
-  tx_buffer_len = 0;
+  tx_buffer_len = 0U;
 
 #if LWIP_IPV6
   if ((udp_server = socket((address.type() == IPv6) ? AF_INET6 : AF_INET, SOCK_DGRAM, 0)) == -1) {
@@ -51,6 +55,7 @@ uint8_t NetworkUDP::begin(IPAddress address, uint16_t port) {
   if ((udp_server = socket(AF_INET, SOCK_DGRAM, 0)) == -1) {
 #endif
     log_e("could not create socket: %d", errno);
+    stop();
     return 0;
   }
 
@@ -62,13 +67,12 @@ uint8_t NetworkUDP::begin(IPAddress address, uint16_t port) {
   }
 
   struct sockaddr_storage serveraddr = {};
-  size_t sock_size = 0;
+  size_t sock_size = 0U;
 #if LWIP_IPV6
   if (address.type() == IPv6) {
-    struct sockaddr_in6* tmpaddr = (struct sockaddr_in6*)&serveraddr;
+    struct sockaddr_in6* tmpaddr = reinterpret_cast<struct sockaddr_in6*>(&serveraddr);
     ip_addr_t addr;
     address.to_ip_addr_t(&addr);
-    memset((char*)tmpaddr, 0, sizeof(struct sockaddr_in6));
     tmpaddr->sin6_family = AF_INET6;
     tmpaddr->sin6_port = htons(server_port);
     tmpaddr->sin6_scope_id = addr.u_addr.ip6.zone;
@@ -78,14 +82,13 @@ uint8_t NetworkUDP::begin(IPAddress address, uint16_t port) {
   } else
 #endif
   {
-    struct sockaddr_in* tmpaddr = (struct sockaddr_in*)&serveraddr;
-    memset((char*)tmpaddr, 0, sizeof(struct sockaddr_in));
+    struct sockaddr_in* tmpaddr = reinterpret_cast<struct sockaddr_in*>(&serveraddr);
     tmpaddr->sin_family = AF_INET;
     tmpaddr->sin_port = htons(server_port);
-    tmpaddr->sin_addr.s_addr = (in_addr_t)address;
+    tmpaddr->sin_addr.s_addr = static_cast<in_addr_t>(address);
     sock_size = sizeof(sockaddr_in);
   }
-  if (bind(udp_server, (sockaddr*)&serveraddr, sock_size) == -1) {
+  if (bind(udp_server, reinterpret_cast<sockaddr*>(&serveraddr), sock_size) == -1) {
     log_e("could not bind socket: %d", errno);
     stop();
     return 0;
@@ -105,7 +108,7 @@ uint8_t NetworkUDP::beginMulticast(IPAddress address, uint16_t p) {
     if (ip_addr_ismulticast(&addr)) {
 #if LWIP_IPV6
       if (address.type() == IPv6) {
-        struct ipv6_mreq mreq;
+        struct ipv6_mreq mreq = {};
         bool joined = false;
         inet6_addr_from_ip6addr(&mreq.ipv6mr_multiaddr, ip_2_ip6(&addr));
 
@@ -113,7 +116,7 @@ uint8_t NetworkUDP::beginMulticast(IPAddress address, uint16_t p) {
         for (netif* intf = netif_list; intf != nullptr; intf = intf->next) {
           mreq.ipv6mr_interface = intf->num + 1;
           if (intf->name[0] != 'l' || intf->name[1] != 'o') { // skip 'lo' local interface
-            int ret = setsockopt(udp_server, IPPROTO_IPV6, IPV6_JOIN_GROUP, &mreq, sizeof(mreq));
+            const int ret = setsockopt(udp_server, IPPROTO_IPV6, IPV6_JOIN_GROUP, &mreq, sizeof(mreq));
             if (ret >= 0) {
               joined = true;
             }
@@ -127,8 +130,8 @@ uint8_t NetworkUDP::beginMulticast(IPAddress address, uint16_t p) {
       } else
 #endif
       {
-        struct ip_mreq mreq;
-        mreq.imr_multiaddr.s_addr = (in_addr_t)address;
+        struct ip_mreq mreq = {};
+        mreq.imr_multiaddr.s_addr = static_cast<in_addr_t>(address);
         mreq.imr_interface.s_addr = INADDR_ANY;
         if (setsockopt(udp_server, IPPROTO_IP, IP_ADD_MEMBERSHIP, &mreq, sizeof(mreq)) < 0) {
           log_e("could not join igmp: %d", errno);
@@ -146,14 +149,15 @@ uint8_t NetworkUDP::beginMulticast(IPAddress address, uint16_t p) {
 void NetworkUDP::stop() {
   if (tx_buffer) {
     free(tx_buffer);
-    tx_buffer = NULL;
+    tx_buffer = nullptr;
   }
-  tx_buffer_len = 0;
+  tx_buffer_len = 0U;
   if (rx_buffer) {
-    cbuf* b = rx_buffer;
-    rx_buffer = NULL;
-    delete b;
+    free(rx_buffer);
+    rx_buffer = nullptr;
   }
+  rx_buffer_len = 0U;
+  rx_buffer_pos = 0U;
   if (udp_server == -1) {
     return;
   }
@@ -162,7 +166,7 @@ void NetworkUDP::stop() {
   if (!ip_addr_isany(&addr)) {
 #if LWIP_IPV6
     if (multicast_ip.type() == IPv6) {
-      struct ipv6_mreq mreq;
+      struct ipv6_mreq mreq = {};
       inet6_addr_from_ip6addr(&mreq.ipv6mr_multiaddr, ip_2_ip6(&addr));
 
       // iterate on each interface
@@ -175,12 +179,11 @@ void NetworkUDP::stop() {
     } else
 #endif
     {
-      struct ip_mreq mreq;
-      mreq.imr_multiaddr.s_addr = (in_addr_t)multicast_ip;
-      mreq.imr_interface.s_addr = (in_addr_t)0;
+      struct ip_mreq mreq = {};
+      mreq.imr_multiaddr.s_addr = static_cast<in_addr_t>(multicast_ip);
+      mreq.imr_interface.s_addr = static_cast<in_addr_t>(0);
       setsockopt(udp_server, IPPROTO_IP, IP_DROP_MEMBERSHIP, &mreq, sizeof(mreq));
     }
-    // now common code for v4/v6
     multicast_ip = IPAddress();
   }
   close(udp_server);
@@ -197,22 +200,22 @@ int NetworkUDP::beginMulticastPacket() {
 }
 
 int NetworkUDP::beginPacket() {
-  if (!remote_port) {
+  if (UNLIKELY(!remote_port)) {
     return 0;
   }
 
-  // allocate tx_buffer if is necessary
-  if (!tx_buffer) {
-    tx_buffer = (char*)malloc(1460);
-    if (!tx_buffer) {
+  // allocate tx_buffer if necessary
+  if (UNLIKELY(!tx_buffer)) {
+    tx_buffer = static_cast<char*>(malloc(kUdpMaxPacketSize));
+    if (UNLIKELY(!tx_buffer)) {
       log_e("could not create tx buffer: %d", errno);
       return 0;
     }
   }
-  tx_buffer_len = 0;
+  tx_buffer_len = 0U;
 
-  // check whereas socket is already open
-  if (udp_server != -1) {
+  // check whether socket is already open
+  if (LIKELY(udp_server != -1)) {
     return 1;
   }
 
@@ -233,39 +236,43 @@ int NetworkUDP::beginPacket(IPAddress ip, uint16_t port) {
 }
 
 int NetworkUDP::beginPacket(const char* host, uint16_t port) {
-  struct hostent* server;
-  server = gethostbyname(host);
-  if (server == NULL) {
+  IPAddress resolvedIp;
+  if (UNLIKELY(Network.hostByName(host, resolvedIp) != 1)) {
     log_e("could not get host from dns: %d", errno);
     return 0;
   }
-  return beginPacket(IPAddress((const uint8_t*)(server->h_addr_list[0])), port);
+  return beginPacket(resolvedIp, port);
 }
 
 int NetworkUDP::endPacket() {
-  ip_addr_t addr;
-  remote_ip.to_ip_addr_t(&addr);
+  if (UNLIKELY(udp_server < 0 || tx_buffer == nullptr)) {
+    return 0;
+  }
 
-  if (remote_ip.type() == IPv4) {
-    struct sockaddr_in recipient;
-    recipient.sin_addr.s_addr = (uint32_t)remote_ip;
+  if (LIKELY(remote_ip.type() == IPv4)) {
+    struct sockaddr_in recipient = {};
+    recipient.sin_addr.s_addr = static_cast<uint32_t>(remote_ip);
     recipient.sin_family = AF_INET;
     recipient.sin_port = htons(remote_port);
-    int sent = sendto(udp_server, tx_buffer, tx_buffer_len, 0, (struct sockaddr*)&recipient, sizeof(recipient));
-    if (sent < 0) {
+    const int sent =
+        sendto(udp_server, tx_buffer, tx_buffer_len, 0, reinterpret_cast<struct sockaddr*>(&recipient), sizeof(recipient));
+    if (UNLIKELY(sent < 0)) {
       log_e("could not send data: %d", errno);
       return 0;
     }
 #if LWIP_IPV6
   } else {
-    struct sockaddr_in6 recipient;
+    ip_addr_t addr;
+    remote_ip.to_ip_addr_t(&addr);
+    struct sockaddr_in6 recipient = {};
     recipient.sin6_flowinfo = 0;
-    recipient.sin6_addr = *(in6_addr*)(ip_addr_t*)(&addr);
+    inet6_addr_from_ip6addr(&recipient.sin6_addr, ip_2_ip6(&addr));
     recipient.sin6_family = AF_INET6;
     recipient.sin6_port = htons(remote_port);
     recipient.sin6_scope_id = remote_ip.zone();
-    int sent = sendto(udp_server, tx_buffer, tx_buffer_len, 0, (struct sockaddr*)&recipient, sizeof(recipient));
-    if (sent < 0) {
+    const int sent =
+        sendto(udp_server, tx_buffer, tx_buffer_len, 0, reinterpret_cast<struct sockaddr*>(&recipient), sizeof(recipient));
+    if (UNLIKELY(sent < 0)) {
       log_e("could not send data: %d", errno);
       return 0;
     }
@@ -274,70 +281,75 @@ int NetworkUDP::endPacket() {
   return 1;
 }
 
-size_t NetworkUDP::write(uint8_t data) {
-  // tx_buffer is only allocated by begin()/beginPacket(). It is NULL before the
-  // first successful beginPacket(), after stop() frees it, or when beginPacket()
-  // failed (e.g. out of memory) and its return value was ignored. Guard against
-  // dereferencing a NULL buffer, which would otherwise crash the device.
-  if (tx_buffer == NULL) {
-    return 0;
+NETWORKCORE_S3_IRAM size_t NetworkUDP::write(uint8_t data) {
+  if (UNLIKELY(tx_buffer == nullptr)) {
+    return 0U;
   }
-  if (tx_buffer_len == 1460) {
+  if (UNLIKELY(tx_buffer_len >= kUdpMaxPacketSize)) {
     endPacket();
-    tx_buffer_len = 0;
+    tx_buffer_len = 0U;
   }
-  tx_buffer[tx_buffer_len++] = data;
-  return 1;
+  tx_buffer[tx_buffer_len++] = static_cast<char>(data);
+  return 1U;
 }
 
-size_t NetworkUDP::write(const uint8_t* buffer, size_t size) {
-  size_t i;
-  for (i = 0; i < size; i++) {
-    write(buffer[i]);
+NETWORKCORE_S3_IRAM size_t NetworkUDP::write(const uint8_t* buffer, size_t size) {
+  if (UNLIKELY(tx_buffer == nullptr || buffer == nullptr || size == 0U)) {
+    return 0U;
   }
-  return i;
+  size_t total = 0U;
+  while (total < size) {
+    if (UNLIKELY(tx_buffer_len >= kUdpMaxPacketSize)) {
+      endPacket();
+      tx_buffer_len = 0U;
+    }
+    const size_t space = kUdpMaxPacketSize - tx_buffer_len;
+    const size_t chunk = network_asm::asm_min(space, size - total);
+    network_asm::fastCopySmallOrAligned(reinterpret_cast<uint8_t*>(tx_buffer) + tx_buffer_len, buffer + total, chunk);
+    tx_buffer_len += chunk;
+    total += chunk;
+  }
+  return total;
 }
 
 void NetworkUDP::flush() {
   clear();
 }
 
-int NetworkUDP::parsePacket() {
-  if (rx_buffer) {
+NETWORKCORE_S3_IRAM int NetworkUDP::parsePacket() {
+  if (UNLIKELY(udp_server < 0 || rx_buffer_pos < rx_buffer_len)) {
     return 0;
   }
-  struct sockaddr_storage si_other_storage; // enough storage for v4 and v6
+  // Allocate flat RX buffer once and reuse across all packets (zero per-packet malloc/free/cbuf)
+  if (UNLIKELY(!rx_buffer)) {
+    rx_buffer = static_cast<uint8_t*>(malloc(kUdpMaxPacketSize));
+    if (UNLIKELY(!rx_buffer)) {
+      return 0;
+    }
+  }
+
+  struct sockaddr_storage si_other_storage;
   socklen_t slen = sizeof(sockaddr_storage);
-  int len = 0;
-  if (ioctl(udp_server, FIONREAD, &len) == -1) {
-    log_e("could not check for data in buffer length: %d", errno);
-    return 0;
-  }
-  if (!len) {
-    return 0;
-  }
-  char* buf = (char*)malloc(1460);
-  if (!buf) {
-    return 0;
-  }
-  if ((len = recvfrom(udp_server, buf, 1460, MSG_DONTWAIT, (struct sockaddr*)&si_other_storage, (socklen_t*)&slen)) ==
-      -1) {
-    free(buf);
-    if (errno == EWOULDBLOCK) {
+  // Single non-blocking recvfrom eliminates redundant ioctl(FIONREAD) syscall + double copy
+  const int len = recvfrom(udp_server, rx_buffer, kUdpMaxPacketSize, MSG_DONTWAIT,
+                           reinterpret_cast<struct sockaddr*>(&si_other_storage), &slen);
+  if (len < 0) {
+    if (LIKELY(errno == EWOULDBLOCK || errno == EAGAIN)) {
       return 0;
     }
     log_e("could not receive data: %d", errno);
     return 0;
   }
-  if (si_other_storage.ss_family == AF_INET) {
-    struct sockaddr_in& si_other = (sockaddr_in&)si_other_storage;
+
+  if (LIKELY(si_other_storage.ss_family == AF_INET)) {
+    const struct sockaddr_in& si_other = reinterpret_cast<const struct sockaddr_in&>(si_other_storage);
     remote_ip = IPAddress(si_other.sin_addr.s_addr);
     remote_port = ntohs(si_other.sin_port);
   }
 #if LWIP_IPV6
   else if (si_other_storage.ss_family == AF_INET6) {
-    struct sockaddr_in6& si_other = (sockaddr_in6&)si_other_storage;
-    remote_ip = IPAddress(IPv6, (uint8_t*)&si_other.sin6_addr, si_other.sin6_scope_id); // force IPv6
+    const struct sockaddr_in6& si_other = reinterpret_cast<const struct sockaddr_in6&>(si_other_storage);
+    remote_ip = IPAddress(IPv6, reinterpret_cast<const uint8_t*>(&si_other.sin6_addr), si_other.sin6_scope_id);
     ip_addr_t addr;
     remote_ip.to_ip_addr_t(&addr);
     /* Dual-stack: Unmap IPv4 mapped IPv6 addresses */
@@ -357,77 +369,48 @@ int NetworkUDP::parsePacket() {
     remote_port = 0;
   }
 #endif // LWIP_IPV6=1
-  if (len > 0) {
-    rx_buffer = new (std::nothrow) cbuf(len);
-    if (!rx_buffer) {
-      log_e("failed to allocate %d bytes for the receive buffer", len);
-      free(buf);
-      return 0;
-    }
-    if (rx_buffer->write(buf, len) != (size_t)len) {
-      log_e("failed to buffer %d bytes of received UDP data", len);
-      cbuf* b = rx_buffer;
-      rx_buffer = NULL;
-      delete b;
-      free(buf);
-      return 0;
-    }
-  }
-  free(buf);
+
+  rx_buffer_pos = 0U;
+  rx_buffer_len = static_cast<uint16_t>(len);
   return len;
 }
 
-int NetworkUDP::available() {
-  if (!rx_buffer) {
-    return 0;
-  }
-  return rx_buffer->available();
+NETWORKCORE_S3_IRAM int NetworkUDP::available() {
+  return static_cast<int>(rx_buffer_len - rx_buffer_pos);
 }
 
-int NetworkUDP::read() {
-  if (!rx_buffer) {
+NETWORKCORE_S3_IRAM int NetworkUDP::read() {
+  if (UNLIKELY(rx_buffer_pos >= rx_buffer_len || !rx_buffer)) {
     return -1;
   }
-  int out = rx_buffer->read();
-  if (!rx_buffer->available()) {
-    cbuf* b = rx_buffer;
-    rx_buffer = 0;
-    delete b;
-  }
-  return out;
+  return rx_buffer[rx_buffer_pos++];
 }
 
 int NetworkUDP::read(unsigned char* buffer, size_t len) {
-  return read((char*)buffer, len);
+  return read(reinterpret_cast<char*>(buffer), len);
 }
 
-int NetworkUDP::read(char* buffer, size_t len) {
-  if (!rx_buffer) {
+NETWORKCORE_S3_IRAM int NetworkUDP::read(char* buffer, size_t len) {
+  const size_t avail = static_cast<size_t>(rx_buffer_len - rx_buffer_pos);
+  if (UNLIKELY(avail == 0U || !rx_buffer || !buffer || len == 0U)) {
     return 0;
   }
-  int out = rx_buffer->read(buffer, len);
-  if (!rx_buffer->available()) {
-    cbuf* b = rx_buffer;
-    rx_buffer = 0;
-    delete b;
-  }
-  return out;
+  const size_t toRead = network_asm::asm_min(avail, len);
+  network_asm::fastCopySmallOrAligned(reinterpret_cast<uint8_t*>(buffer), rx_buffer + rx_buffer_pos, toRead);
+  rx_buffer_pos = static_cast<uint16_t>(rx_buffer_pos + toRead);
+  return static_cast<int>(toRead);
 }
 
-int NetworkUDP::peek() {
-  if (!rx_buffer) {
+NETWORKCORE_S3_IRAM int NetworkUDP::peek() {
+  if (UNLIKELY(rx_buffer_pos >= rx_buffer_len || !rx_buffer)) {
     return -1;
   }
-  return rx_buffer->peek();
+  return rx_buffer[rx_buffer_pos];
 }
 
 void NetworkUDP::clear() {
-  if (!rx_buffer) {
-    return;
-  }
-  cbuf* b = rx_buffer;
-  rx_buffer = 0;
-  delete b;
+  rx_buffer_pos = 0U;
+  rx_buffer_len = 0U;
 }
 
 IPAddress NetworkUDP::remoteIP() {

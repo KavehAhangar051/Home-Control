@@ -16,10 +16,10 @@ FORCE_INLINE uint16_t asm_clamp_u16(int32_t val, uint16_t lo, uint16_t hi) {
   int32_t res;
   const int32_t lo32 = static_cast<int32_t>(lo);
   const int32_t hi32 = static_cast<int32_t>(hi);
-  asm volatile("max    %[r], %[v], %[lo] \n"
-               "min    %[r], %[r], %[hi] \n"
-               : [r] "=&r"(res)
-               : [v] "r"(val), [lo] "r"(lo32), [hi] "r"(hi32));
+  asm("max    %[r], %[v], %[lo] \n"
+      "min    %[r], %[r], %[hi] \n"
+      : [r] "=&r"(res)
+      : [v] "r"(val), [lo] "r"(lo32), [hi] "r"(hi32));
   return static_cast<uint16_t>(res);
 #else
   if (val <= static_cast<int32_t>(lo)) return lo;
@@ -37,10 +37,10 @@ FORCE_INLINE uint16_t asm_abs_diff_u16(uint16_t a, uint16_t b) {
   int32_t res;
   const int32_t a32 = static_cast<int32_t>(a);
   const int32_t b32 = static_cast<int32_t>(b);
-  asm volatile("sub    %[r], %[a], %[b] \n"
-               "abs    %[r], %[r]       \n"
-               : [r] "=&r"(res)
-               : [a] "r"(a32), [b] "r"(b32));
+  asm("sub    %[r], %[a], %[b] \n"
+      "abs    %[r], %[r]       \n"
+      : [r] "=&r"(res)
+      : [a] "r"(a32), [b] "r"(b32));
   return static_cast<uint16_t>(res);
 #else
   return (a >= b) ? static_cast<uint16_t>(a - b) : static_cast<uint16_t>(b - a);
@@ -58,10 +58,10 @@ FORCE_INLINE uint16_t asm_active_low_duty(uint16_t duty, uint16_t maxDuty, bool 
   uint32_t res = static_cast<uint32_t>(duty);
   const uint32_t max32 = static_cast<uint32_t>(maxDuty);
   const uint32_t ah = activeHigh ? 1UL : 0UL;
-  asm volatile("sub    %[inv], %[max], %[res]       \n"
-               "moveqz %[res], %[inv], %[ah]        \n"
-               : [res] "+&r"(res), [inv] "=&r"(inv)
-               : [max] "r"(max32), [ah] "r"(ah));
+  asm("sub    %[inv], %[max], %[res]       \n"
+      "moveqz %[res], %[inv], %[ah]        \n"
+      : [res] "+&r"(res), [inv] "=&r"(inv)
+      : [max] "r"(max32), [ah] "r"(ah));
   return static_cast<uint16_t>(res);
 #else
   return activeHigh ? duty : static_cast<uint16_t>(maxDuty - duty);
@@ -80,12 +80,12 @@ FORCE_INLINE uint32_t asm_ledc_duty_fixed(uint16_t hwDuty, uint16_t maxDuty) {
   const uint32_t m = static_cast<uint32_t>(maxDuty);
   uint32_t diff;
   uint32_t fullOn;
-  asm volatile("sub    %[diff], %[d], %[m]          \n"
-               "addi   %[full], %[m], 1             \n"
-               "moveqz %[d],    %[full], %[diff]    \n"
-               "slli   %[d],    %[d], 4             \n"
-               : [d] "+&r"(d), [diff] "=&r"(diff), [full] "=&r"(fullOn)
-               : [m] "r"(m));
+  asm("sub    %[diff], %[d], %[m]          \n"
+      "addi   %[full], %[m], 1             \n"
+      "moveqz %[d],    %[full], %[diff]    \n"
+      "slli   %[d],    %[d], 4             \n"
+      : [d] "+&r"(d), [diff] "=&r"(diff), [full] "=&r"(fullOn)
+      : [m] "r"(m));
   return d;
 #else
   const uint32_t adjusted =
@@ -111,7 +111,7 @@ FORCE_INLINE uint16_t asm_ema50_rail_snap(uint16_t prev, uint16_t raw, uint16_t 
   const uint32_t p32 = static_cast<uint32_t>(prev);
   const uint32_t r32 = static_cast<uint32_t>(raw);
   const uint32_t m32 = static_cast<uint32_t>(maxVal);
-  asm volatile(
+  asm(
       // ema = (prev + raw + 1) >> 1
       "add    %[ema],  %[p],   %[r]        \n"
       "addi   %[ema],  %[ema], 1           \n"
@@ -155,7 +155,7 @@ FORCE_INLINE bool asm_schmitt_eval(uint16_t val, uint16_t highTh, uint16_t lowTh
   const int32_t hi32 = static_cast<int32_t>(highTh);
   const int32_t lo32 = static_cast<int32_t>(lowTh);
   const uint32_t prev32 = prevState ? 1UL : 0UL;
-  asm volatile(
+  asm(
       // t1 = hi - 1
       "addi   %[t1],  %[hi], -1           \n"
       // res = nextFromLow = ((hi - 1) - v) < 0  <==>  v >= hi
@@ -205,7 +205,7 @@ FORCE_INLINE bool asm_range_eval(uint16_t val, uint16_t minVal, uint16_t maxVal,
   const int32_t h32 = static_cast<int32_t>(hysteresis);
   const int32_t scale32 = static_cast<int32_t>(maxScale);
   const uint32_t was32 = wasInRange ? 1UL : 0UL;
-  asm volatile(
+  asm(
       // t1 = exitMin = max(0, minVal - hysteresis)
       "sub    %[t1],   %[eMin], %[h]       \n"
       "movi   %[t2],   0                   \n"
@@ -252,10 +252,10 @@ FORCE_INLINE uint32_t asm_div1000_u32(uint32_t ms) {
 FORCE_INLINE int32_t asm_clamp_i32(int32_t val, int32_t lo, int32_t hi) {
 #if defined(__XTENSA__) || defined(ESP32)
   int32_t res;
-  asm volatile("max    %[r], %[v], %[lo] \n"
-               "min    %[r], %[r], %[hi] \n"
-               : [r] "=&r"(res)
-               : [v] "r"(val), [lo] "r"(lo), [hi] "r"(hi));
+  asm("max    %[r], %[v], %[lo] \n"
+      "min    %[r], %[r], %[hi] \n"
+      : [r] "=&r"(res)
+      : [v] "r"(val), [lo] "r"(lo), [hi] "r"(hi));
   return res;
 #else
   if (val <= lo) return lo;
@@ -326,12 +326,12 @@ FORCE_INLINE uint32_t asm_fast_div_u32(uint32_t num, const FastDivU32& fd) {
 #if defined(__XTENSA__) || defined(ESP32)
   uint32_t q;
   const uint32_t sh = static_cast<uint32_t>(fd.postShift);
-  asm volatile("ssr    %[sh]            \n"
-               "muluh  %[q], %[n], %[m] \n"
-               "srl    %[q], %[q]       \n"
-               "moveqz %[q], %[n], %[m] \n"
-               : [q] "=&r"(q)
-               : [n] "r"(num), [m] "r"(fd.mult), [sh] "r"(sh));
+  asm("ssr    %[sh]            \n"
+      "muluh  %[q], %[n], %[m] \n"
+      "srl    %[q], %[q]       \n"
+      "moveqz %[q], %[n], %[m] \n"
+      : [q] "=&r"(q)
+      : [n] "r"(num), [m] "r"(fd.mult), [sh] "r"(sh));
   return q;
 #else
   if (fd.mult == 0U) return num;

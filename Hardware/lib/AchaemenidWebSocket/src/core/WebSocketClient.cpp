@@ -30,6 +30,7 @@ AchaemenidWebSocketClient::AchaemenidWebSocketClient(IEventDispatcher* dispatche
     : dispatcher_(dispatcher), stateProvider_(std::move(stateProvider)), parser_(dispatcher_) {}
 
 AchaemenidWebSocketClient::~AchaemenidWebSocketClient() {
+  core1TaskHandle_.cancel();
   stop();
   // Wait briefly for the Core 0 worker task to exit cleanly before destroying rings/members.
   for (int i = 0; i < 100 && workerTaskHandle_.load(std::memory_order_acquire) != nullptr; ++i) {
@@ -44,6 +45,26 @@ AchaemenidWebSocketClient::~AchaemenidWebSocketClient() {
     delete client_;
     client_ = nullptr;
   }
+}
+
+void AchaemenidWebSocketClient::attachExecutor(Executor* executor) {
+  core1TaskHandle_.cancel();
+  if (executor == nullptr) return;
+  core1TaskHandle_ = executor->executeRawEventDriven(&AchaemenidWebSocketClient::core1TaskThunk, this);
+  if (pendingOpenSync_.load(std::memory_order_acquire) || rxRing_.hasPending()) {
+    core1TaskHandle_.wake();
+  }
+}
+
+AsyncState AchaemenidWebSocketClient::core1TaskThunk(void* ctx) {
+  auto* self = static_cast<AchaemenidWebSocketClient*>(ctx);
+  if (LIKELY(self != nullptr)) {
+    self->loop();
+    if (UNLIKELY(self->rxRing_.hasPending() || self->pendingOpenSync_.load(std::memory_order_acquire))) {
+      self->core1TaskHandle_.wake();
+    }
+  }
+  return AsyncState::Pending;
 }
 
 void AchaemenidWebSocketClient::notifyWorker() {
@@ -342,6 +363,7 @@ void AchaemenidWebSocketClient::doConnect() {
     }
     pendingSyncIsFirst_.store(isFirst, std::memory_order_release);
     pendingOpenSync_.store(true, std::memory_order_release);
+    core1TaskHandle_.wake();
 
     consecutiveFailures_ = 0;
     nextConnectAttemptTime_ = 0;
@@ -400,7 +422,9 @@ void AchaemenidWebSocketClient::onMessageCallback(const websockets::WebsocketsMe
   if (UNLIKELY(raw == nullptr || len == 0U)) return;
 
   const uint8_t typePrefix = message.isBinary() ? 0x01U : 0x00U;
-  if (UNLIKELY(!rxRing_.pushPrefixed(typePrefix, reinterpret_cast<const uint8_t*>(raw), len))) {
+  if (LIKELY(rxRing_.pushPrefixed(typePrefix, reinterpret_cast<const uint8_t*>(raw), len))) {
+    core1TaskHandle_.wake();
+  } else {
     Serial.printf("[WebSocket] RX ring full; dropped %u-byte %s frame (total dropped=%lu)\n",
                   static_cast<unsigned>(len), message.isBinary() ? "binary" : "text",
                   static_cast<unsigned long>(rxRing_.droppedCount()));

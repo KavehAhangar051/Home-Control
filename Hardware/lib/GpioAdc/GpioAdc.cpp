@@ -14,7 +14,7 @@
 #endif
 
 namespace {
-#if GPIO_ADC_DIRECT_SAR1
+#if GPIO_ADC_DIRECT_SAR1_CLASSIC
 // SENS.sar_meas_start1 bit layout (verified across ESP-IDF v4.4 & v5.x soc/sens_struct.h):
 //   bits  0..15: meas1_data_sar (12-bit result in bits 0..11)
 //   bit  16:     meas1_done_sar
@@ -26,6 +26,10 @@ constexpr uint32_t SAR1_DONE_MASK = (1UL << 16);
 constexpr uint32_t SAR1_START_BIT = (1UL << 17);
 constexpr uint32_t SAR1_START_FORCE_BIT = (1UL << 18);
 constexpr uint32_t SAR1_PAD_FORCE_BIT = (1UL << 31);
+constexpr uint32_t SAR1_DATA_MASK = 0x0FFFUL;
+constexpr uint32_t SAR1_TIMEOUT_CYCLES = uniuno::asm_opt::ms_to_cycles(2);
+#elif GPIO_ADC_DIRECT_SAR1_S3
+constexpr uint32_t SAR1_DONE_MASK = SENS_MEAS1_DONE_SAR;
 constexpr uint32_t SAR1_DATA_MASK = 0x0FFFUL;
 constexpr uint32_t SAR1_TIMEOUT_CYCLES = uniuno::asm_opt::ms_to_cycles(2);
 #endif
@@ -188,7 +192,7 @@ bool GpioAdc::begin() {
   analogSetPinAttenuation(static_cast<uint8_t>(_pin), ADC_11db);
 #endif
 
-#if GPIO_ADC_DIRECT_SAR1
+#if GPIO_ADC_DIRECT_SAR1_CLASSIC
   // Prime real ESP32 RTC pad analog mux & ADC1 clock via Arduino HAL once before direct SAR1 access
   (void)analogRead(static_cast<uint8_t>(_pin));
   if (LIKELY(_adc1Channel >= 0 && _adc1Channel < MAX_ADC1_CHANNELS)) {
@@ -201,6 +205,45 @@ bool GpioAdc::begin() {
     _sarStartLow = SAR1_PAD_FORCE_BIT | (static_cast<uint32_t>(1U << static_cast<uint8_t>(_adc1Channel)) << 19) |
                    SAR1_START_FORCE_BIT;
     _sarStartHigh = _sarStartLow | SAR1_START_BIT;
+  }
+#elif GPIO_ADC_DIRECT_SAR1_S3
+  // Prime ESP32-S3 RTC pad mux, attenuation, and ADC1 peripheral clock via Arduino HAL once
+  (void)analogRead(static_cast<uint8_t>(_pin));
+  if (LIKELY(_adc1Channel >= 0 && _adc1Channel < MAX_ADC1_CHANNELS)) {
+#if defined(SENS_SAR_PERI_CLK_GATE_CONF_REG) && defined(SENS_SARADC_CLK_EN)
+    REG_SET_BIT(SENS_SAR_PERI_CLK_GATE_CONF_REG, SENS_SARADC_CLK_EN);
+#endif
+#if defined(SENS_SAR_POWER_XPD_SAR_REG) && defined(SENS_FORCE_XPD_SAR_M) && defined(SENS_FORCE_XPD_SAR_S)
+    REG_WRITE(SENS_SAR_POWER_XPD_SAR_REG,
+              (REG_READ(SENS_SAR_POWER_XPD_SAR_REG) & ~static_cast<uint32_t>(SENS_FORCE_XPD_SAR_M)) |
+                  (3UL << SENS_FORCE_XPD_SAR_S));
+#endif
+#if defined(SENS_SAR_READER1_CTRL_REG)
+#if defined(SENS_SAR1_DIG_FORCE)
+    REG_CLR_BIT(SENS_SAR_READER1_CTRL_REG, SENS_SAR1_DIG_FORCE);
+#endif
+#if defined(SENS_SAR1_DATA_INV)
+    REG_SET_BIT(SENS_SAR_READER1_CTRL_REG, SENS_SAR1_DATA_INV);
+#endif
+#endif
+    const uint32_t startLow = SENS_SAR1_EN_PAD_FORCE |
+                              (static_cast<uint32_t>(1U << static_cast<uint8_t>(_adc1Channel)) << SENS_SAR1_EN_PAD_S) |
+                              SENS_MEAS1_START_FORCE;
+    const uint32_t startHigh = startLow | SENS_MEAS1_START_SAR;
+
+    // One-time hardware readiness self-check: verify direct SAR1 completes cleanly before enabling fast-path
+    REG_WRITE(SENS_SAR_MEAS1_CTRL2_REG, startLow);
+    REG_WRITE(SENS_SAR_MEAS1_CTRL2_REG, startHigh);
+    uint32_t probeGuard = 8192;
+    while ((REG_READ(SENS_SAR_MEAS1_CTRL2_REG) & SAR1_DONE_MASK) == 0UL && --probeGuard) {
+    }
+    if (LIKELY(probeGuard > 0U)) {
+      _sarStartLow = startLow;
+      _sarStartHigh = startHigh;
+    } else {
+      _sarStartLow = 0;
+      _sarStartHigh = 0;
+    }
   }
 #endif
 
@@ -241,12 +284,17 @@ HOT_PATH GPIO_ADC_IRAM bool GpioAdc::triggerSar1Conversion() {
   if (UNLIKELY(_sarStartHigh == 0UL)) {
     return false;
   }
+#if GPIO_ADC_DIRECT_SAR1_CLASSIC
   // Non-blocking busy check: if SAR1 FSM is momentarily busy, yield back to loop()!
   if (UNLIKELY(SENS.sar_slave_addr1.meas_status != 0)) {
     return false;
   }
   SENS.sar_meas_start1.val = _sarStartLow;
   SENS.sar_meas_start1.val = _sarStartHigh;
+#elif GPIO_ADC_DIRECT_SAR1_S3
+  REG_WRITE(SENS_SAR_MEAS1_CTRL2_REG, _sarStartLow);
+  REG_WRITE(SENS_SAR_MEAS1_CTRL2_REG, _sarStartHigh);
+#endif
   _burstStartCycle = uniuno::asm_opt::get_cpu_cycle_count();
   return true;
 }
@@ -260,9 +308,11 @@ HOT_PATH GPIO_ADC_IRAM bool GpioAdc::startAsyncBurst() {
   _osCount = 0;
 #if GPIO_ADC_DIRECT_SAR1
   _awaitingTrigger = false;
-  if (!triggerSar1Conversion()) {
-    _burstActive = false;
-    return false;
+  if (LIKELY(_sarStartHigh != 0UL)) {
+    if (!triggerSar1Conversion()) {
+      _burstActive = false;
+      return false;
+    }
   }
 #endif
   _burstActive = true;
@@ -275,57 +325,63 @@ HOT_PATH GPIO_ADC_IRAM bool GpioAdc::pollAsyncBurst(unsigned long nowMs, AdcSamp
   }
 
 #if GPIO_ADC_DIRECT_SAR1
-  if (UNLIKELY(_awaitingTrigger)) {
-    if (triggerSar1Conversion()) {
+  if (LIKELY(_sarStartHigh != 0UL)) {
+    if (UNLIKELY(_awaitingTrigger)) {
+      if (triggerSar1Conversion()) {
+        _awaitingTrigger = false;
+        return false;
+      }
+      const uint32_t elapsed = uniuno::asm_opt::get_cpu_cycle_count() - _burstStartCycle;
+      if (LIKELY(elapsed < SAR1_TIMEOUT_CYCLES)) {
+        return false;
+      }
+      _burstActive = false;
       _awaitingTrigger = false;
+      const uint16_t fallback = readHardwareSample();
+      outResult = processReading(fallback, nowMs, false);
+      return true;
+    }
+
+#if GPIO_ADC_DIRECT_SAR1_CLASSIC
+    const uint32_t reg = SENS.sar_meas_start1.val;
+#else
+    const uint32_t reg = REG_READ(SENS_SAR_MEAS1_CTRL2_REG);
+#endif
+    if ((reg & SAR1_DONE_MASK) == 0UL) {
+      // Still converting in silicon -> return immediately (ZERO CPU stall!) unless safety timeout trips
+      const uint32_t elapsed = uniuno::asm_opt::get_cpu_cycle_count() - _burstStartCycle;
+      if (LIKELY(elapsed < SAR1_TIMEOUT_CYCLES)) {
+        return false;
+      }
+      // Rare timeout safeguard: fall back to Arduino HAL so conversion can never stall indefinitely
+      _burstActive = false;
+      _awaitingTrigger = false;
+      const uint16_t fallback = readHardwareSample();
+      outResult = processReading(fallback, nowMs, false);
+      return true;
+    }
+
+    _osSum = static_cast<uint16_t>(_osSum + static_cast<uint16_t>(reg & SAR1_DATA_MASK));
+    ++_osCount;
+
+    if (_osCount < OVERSAMPLE_COUNT) {
+      // Immediately fire next oversample conversion (~4 cycles) and yield back to Executor
+      if (UNLIKELY(!triggerSar1Conversion())) {
+        _awaitingTrigger = true;
+        _burstStartCycle = uniuno::asm_opt::get_cpu_cycle_count();
+      }
       return false;
     }
-    const uint32_t elapsed = uniuno::asm_opt::get_cpu_cycle_count() - _burstStartCycle;
-    if (LIKELY(elapsed < SAR1_TIMEOUT_CYCLES)) {
-      return false;
-    }
+
     _burstActive = false;
-    _awaitingTrigger = false;
-    const uint16_t fallback = readHardwareSample();
-    outResult = processReading(fallback, nowMs, false);
+    const uint16_t scaled = static_cast<uint16_t>((_osSum + OVERSAMPLE_ROUND_BIAS) >> _osTotalShift);
+    outResult = processReading(scaled, nowMs, false);
     return true;
   }
+#endif
 
-  const uint32_t reg = SENS.sar_meas_start1.val;
-  if ((reg & SAR1_DONE_MASK) == 0UL) {
-    // Still converting in silicon -> return immediately (ZERO CPU stall!) unless safety timeout trips
-    const uint32_t elapsed = uniuno::asm_opt::get_cpu_cycle_count() - _burstStartCycle;
-    if (LIKELY(elapsed < SAR1_TIMEOUT_CYCLES)) {
-      return false;
-    }
-    // Rare timeout safeguard: fall back to Arduino HAL so conversion can never stall indefinitely
-    _burstActive = false;
-    _awaitingTrigger = false;
-    const uint16_t fallback = readHardwareSample();
-    outResult = processReading(fallback, nowMs, false);
-    return true;
-  }
-
-  _osSum = static_cast<uint16_t>(_osSum + static_cast<uint16_t>(reg & SAR1_DATA_MASK));
-  ++_osCount;
-
-  if (_osCount < OVERSAMPLE_COUNT) {
-    // Immediately fire next oversample conversion (~4 cycles) and yield back to loop()
-    if (UNLIKELY(!triggerSar1Conversion())) {
-      _awaitingTrigger = true;
-      _burstStartCycle = uniuno::asm_opt::get_cpu_cycle_count();
-    }
-    return false;
-  }
-
-  _burstActive = false;
-  const uint16_t scaled = static_cast<uint16_t>((_osSum + OVERSAMPLE_ROUND_BIAS) >> _osTotalShift);
-  outResult = processReading(scaled, nowMs, false);
-  return true;
-#elif defined(ESP32)
-  // ESP32-S3 time-sliced non-blocking 4x oversampling:
-  // Takes 1 analogRead() per loop() tick (~40us instead of 4x back-to-back ~180us stall),
-  // keeping digital inputs, timers, and lighting effects responsive between oversamples.
+#if defined(ESP32)
+  // Fallback time-sliced non-blocking 4x oversampling (1 analogRead() per tick)
   const int raw = analogRead(static_cast<uint8_t>(_pin));
   _osSum = static_cast<uint16_t>(_osSum + uniuno::xtensa_asm::asm_clamp_u16(raw, 0, MAX_ADC_VALUE));
   ++_osCount;
@@ -359,6 +415,7 @@ HOT_PATH GPIO_ADC_IRAM uint16_t GpioAdc::readHardwareSample() const {
     bool hwOk = true;
     UNROLL_LOOP(4)
     for (uint8_t i = 0; i < OVERSAMPLE_COUNT; ++i) {
+#if GPIO_ADC_DIRECT_SAR1_CLASSIC
       uint32_t busyGuard = 4096;
       while (UNLIKELY(SENS.sar_slave_addr1.meas_status != 0) && --busyGuard) {
       }
@@ -368,11 +425,20 @@ HOT_PATH GPIO_ADC_IRAM uint16_t GpioAdc::readHardwareSample() const {
       }
       SENS.sar_meas_start1.val = _sarStartLow;
       SENS.sar_meas_start1.val = _sarStartHigh;
+#else
+      REG_WRITE(SENS_SAR_MEAS1_CTRL2_REG, _sarStartLow);
+      REG_WRITE(SENS_SAR_MEAS1_CTRL2_REG, _sarStartHigh);
+#endif
 
       uint32_t doneGuard = 8192;
       uint32_t reg = 0;
+#if GPIO_ADC_DIRECT_SAR1_CLASSIC
       while (((reg = SENS.sar_meas_start1.val) & SAR1_DONE_MASK) == 0UL && --doneGuard) {
       }
+#else
+      while (((reg = REG_READ(SENS_SAR_MEAS1_CTRL2_REG)) & SAR1_DONE_MASK) == 0UL && --doneGuard) {
+      }
+#endif
       if (UNLIKELY(doneGuard == 0)) {
         hwOk = false;
         break;

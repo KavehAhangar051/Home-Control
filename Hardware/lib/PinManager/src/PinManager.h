@@ -19,6 +19,10 @@ public:
   ~PinManager();
 
   void setHwModuleManager(HwModuleManager* mgr) { _stateManager.setHwModuleManager(mgr); }
+  void attachExecutor(uniuno::Executor* executor, const PinStateManager::InputCb& inputCb,
+                      const PinStateManager::AnalogCb& analogCb) {
+    _stateManager.attachExecutor(executor, inputCb, analogCb);
+  }
 
   bool addSegment(const char* id, SegmentType type, int pin, int autoOffDelay = 0,
                   const RuleConfig& rule = PinEntry::emptyRule(), uint8_t pwmResolution = DEFAULT_PWM_RESOLUTION,

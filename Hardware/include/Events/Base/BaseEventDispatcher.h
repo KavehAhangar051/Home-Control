@@ -84,6 +84,7 @@ public:
 
     // Zero-overhead ultra-fast path for 1 persistent listener (95%+ of IoT events)
     if (LIKELY(group->single_persistent)) {
+      asm_prefetch_read(group->primary_listener);
       group->primary_listener->invokeDirect(event);
       return;
     }

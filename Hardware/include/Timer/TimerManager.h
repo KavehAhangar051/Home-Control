@@ -164,7 +164,7 @@ public:
   HOT_PATH FORCE_INLINE bool getNextExpiry(unsigned long& out_expiry) const {
     const auto& active = storage_.getActiveTimers();
     if (active.empty()) return false;
-    out_expiry = active[0]->next_call_ms;
+    out_expiry = active[0].next_call_ms;
     return true;
   }
 

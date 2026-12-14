@@ -11,10 +11,10 @@ class PublishPacket : public Packet {
 public:
   explicit PublishPacket(ParsingInformation* parsingInformation, OnMessageInternalCallback dataCallback,
                          OnPublishInternalCallback completeCallback);
-  ~PublishPacket();
+  ~PublishPacket() override;
 
-  void parseVariableHeader(uint8_t* data, size_t len, size_t* currentBytePosition);
-  void parsePayload(uint8_t* data, size_t len, size_t* currentBytePosition);
+  void parseVariableHeader(uint8_t* data, size_t len, size_t* currentBytePosition) override;
+  void parsePayload(uint8_t* data, size_t len, size_t* currentBytePosition) override;
 
 private:
   ParsingInformation* _parsingInformation;
@@ -23,17 +23,16 @@ private:
 
   void _preparePayloadHandling(uint32_t payloadLength);
 
-  bool _dup;
-  uint8_t _qos;
-  bool _retain;
-
-  uint8_t _bytePosition;
-  uint8_t _topicLengthMsb;
-  uint16_t _topicLength;
-  bool _ignore;
-  uint8_t _packetIdMsb;
-  uint16_t _packetId;
   uint32_t _payloadLength;
   uint32_t _payloadBytesRead;
+  uint32_t _bytePosition;
+  uint16_t _topicLength;
+  uint16_t _packetId;
+  uint8_t _qos;
+  uint8_t _topicLengthMsb;
+  uint8_t _packetIdMsb;
+  bool _dup;
+  bool _retain;
+  bool _ignore;
 };
 } // namespace AsyncMqttClientInternals

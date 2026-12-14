@@ -25,8 +25,10 @@
 
 #include "WiFiMulti.h"
 #if SOC_WIFI_SUPPORTED || CONFIG_ESP_HOSTED_ENABLED
+#include "WiFiAsm.h"
 #include <limits.h>
 #include <string.h>
+#include <esp_wifi.h>
 #include <esp32-hal.h>
 
 WiFiMulti::WiFiMulti() {
@@ -46,51 +48,70 @@ bool WiFiMulti::addAP(const char* ssid, const char* passphrase, const char* user
 #else
 bool WiFiMulti::addAP(const char* ssid, const char* passphrase) {
 #endif /* CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT */
-  if (!ssid || *ssid == '\0' || strlen(ssid) > 32) {
+  const size_t ssidLen = wifi_asm::asm_strlen(ssid);
+  if (UNLIKELY(ssidLen == 0U || ssidLen > 32U)) {
     log_e("[WIFI][APlistAdd] no ssid or ssid too long");
     return false;
   }
 
-  if (passphrase && strlen(passphrase) > 63) {
+  const size_t passLen = passphrase ? wifi_asm::asm_strlen(passphrase) : 0U;
+  if (UNLIKELY(passLen > 63U)) {
     log_e("[WIFI][APlistAdd] passphrase too long");
     return false;
   }
 
 #if CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT
-  if ((username && strlen(username) > 63) || (identity && strlen(identity) > 63)) {
+  const size_t userLen = username ? wifi_asm::asm_strlen(username) : 0U;
+  const size_t idLen = identity ? wifi_asm::asm_strlen(identity) : 0U;
+  if (UNLIKELY(userLen > 63U || idLen > 63U)) {
     log_e("[WIFI][APlistAdd] enterprise credential too long");
     return false;
   }
 #endif /* CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT */
 
   WifiAPlist_t newAP{};
-  strncpy(newAP.ssid, ssid, sizeof(newAP.ssid) - 1);
+  memcpy(newAP.ssid, ssid, ssidLen);
+  newAP.ssid[ssidLen] = '\0';
+  newAP.ssidLen = static_cast<uint8_t>(ssidLen);
 
-  if (passphrase && *passphrase != '\0') {
-    strncpy(newAP.passphrase, passphrase, sizeof(newAP.passphrase) - 1);
+  if (passLen > 0U) {
+    memcpy(newAP.passphrase, passphrase, passLen);
+    newAP.passphrase[passLen] = '\0';
     newAP.hasPassphrase = true;
   }
 
 #if CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT
-  if (username && *username != '\0') {
-    strncpy(newAP.username, username, sizeof(newAP.username) - 1);
+  if (userLen > 0U) {
+    memcpy(newAP.username, username, userLen);
+    newAP.username[userLen] = '\0';
     newAP.hasUsername = true;
   }
   if (identity) {
-    strncpy(newAP.identity, identity, sizeof(newAP.identity) - 1);
+    memcpy(newAP.identity, identity, idLen);
+    newAP.identity[idLen] = '\0';
     newAP.hasIdentity = true;
   }
 #endif /* CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT */
 
   newAP.hasFailed = false;
+
+  // Deduplicate by SSID: update existing entry in-place rather than growing APlist with stale duplicates
+  for (auto& existing : APlist) {
+    if (existing.ssidLen == newAP.ssidLen && memcmp(existing.ssid, newAP.ssid, newAP.ssidLen) == 0) {
+      existing = newAP;
+      log_i("[WIFI][APlistAdd] update SSID: %s", existing.ssid);
+      return true;
+    }
+  }
+
   APlist.push_back(newAP);
   log_i("[WIFI][APlistAdd] add SSID: %s", newAP.ssid);
   return true;
 }
 
 uint8_t WiFiMulti::run(uint32_t connectTimeout, bool scanHidden) {
-  int8_t scanResult;
-  unsigned long startTime;
+  int16_t scanResult;
+  uint32_t startTime;
   uint8_t status = WiFi.status();
   if (status == WL_CONNECTED) {
     if (!_bWFMInit && static_cast<bool>(_connectionTestCBFunc)) {
@@ -102,16 +123,20 @@ uint8_t WiFiMulti::run(uint32_t connectTimeout, bool scanHidden) {
       if (!_bStrict) {
         return status;
       } else {
-        const String currentSsid = WiFi.SSID();
-        for (const auto& ap : APlist) {
-          if (currentSsid == ap.ssid) {
-            return status;
+        // Zero-heap connected SSID check directly against driver config
+        wifi_config_t conf;
+        if (esp_wifi_get_config(WIFI_IF_STA, &conf) == ESP_OK) {
+          const size_t curLen = wifi_asm::boundedStrLen(reinterpret_cast<const char*>(conf.sta.ssid), 32U);
+          for (const auto& ap : APlist) {
+            if (ap.ssidLen == curLen && memcmp(ap.ssid, conf.sta.ssid, curLen) == 0) {
+              return status;
+            }
           }
         }
       }
     }
     WiFi.disconnect(false, false);
-    delay(10);
+    vTaskDelay(pdMS_TO_TICKS(10));
     status = WiFi.status();
   }
 
@@ -134,33 +159,37 @@ uint8_t WiFiMulti::run(uint32_t connectTimeout, bool scanHidden) {
     } else {
       log_i("[WIFI] %d networks found", scanResult);
 
-      int8_t failCount = 0;
-      int8_t foundCount = 0;
-      for (int8_t i = 0; i < scanResult; ++i) {
+      int16_t failCount = 0;
+      int16_t foundCount = 0;
+      for (int16_t i = 0; i < scanResult; ++i) {
         const wifi_ap_record_t* rec = reinterpret_cast<const wifi_ap_record_t*>(WiFi.getScanInfoByIndex(i));
         if (!rec) {
           continue;
         }
 
         const char* ssid_scan = reinterpret_cast<const char*>(rec->ssid);
+        const size_t scanSsidLen = wifi_asm::boundedStrLen(ssid_scan, 32U);
         int32_t rssi_scan = rec->rssi;
         uint8_t sec_scan = rec->authmode;
         const uint8_t* BSSID_scan = rec->bssid;
         int32_t chan_scan = rec->primary;
-        bool hidden_scan = (ssid_scan[0] == '\0') && scanHidden;
+        bool hidden_scan = (scanSsidLen == 0U) && scanHidden;
 
         // add any Open WiFi AP to the list, if allowed with setAllowOpenAP(true)
-        if (_bAllowOpenAP && sec_scan == WIFI_AUTH_OPEN && ssid_scan[0] != '\0') {
+        if (_bAllowOpenAP && sec_scan == WIFI_AUTH_OPEN && scanSsidLen > 0U) {
           bool found = false;
           for (const auto& check : APlist) {
-            if (strcmp(ssid_scan, check.ssid) == 0) {
+            if (check.ssidLen == scanSsidLen && memcmp(check.ssid, ssid_scan, scanSsidLen) == 0) {
               found = true;
               break;
             }
           }
           if (!found) {
-            log_i("[WIFI][APlistAdd] adding Open WiFi SSID: %s", ssid_scan);
-            addAP(ssid_scan);
+            char openSsid[33];
+            memcpy(openSsid, ssid_scan, scanSsidLen);
+            openSsid[scanSsidLen] = '\0';
+            log_i("[WIFI][APlistAdd] adding Open WiFi SSID: %s", openSsid);
+            addAP(openSsid);
           }
         }
 
@@ -172,7 +201,8 @@ uint8_t WiFiMulti::run(uint32_t connectTimeout, bool scanHidden) {
         for (uint32_t x = 0; x < APlist.size(); x++) {
           const WifiAPlist_t& entry = APlist[x];
 
-          if (strcmp(ssid_scan, entry.ssid) == 0 || hidden_scan) { // SSID match or hidden network found
+          if (hidden_scan ||
+              (entry.ssidLen == scanSsidLen && memcmp(entry.ssid, ssid_scan, scanSsidLen) == 0)) {
             if (!hidden_scan) {
               log_v("known ssid: %s, has failed: %s", entry.ssid, entry.hasFailed ? "yes" : "no");
               foundCount++;
@@ -180,18 +210,19 @@ uint8_t WiFiMulti::run(uint32_t connectTimeout, bool scanHidden) {
             if (!entry.hasFailed) {
               if (hidden_scan) {
                 WiFi.begin(entry.ssid, entry.hasPassphrase ? entry.passphrase : NULL, chan_scan, BSSID_scan);
-                delay(1000);
+                vTaskDelay(pdMS_TO_TICKS(100));
 
                 status = WiFi.status();
-                startTime = millis();
+                startTime = wifi_asm::fast_millis();
 
-                while (status != WL_CONNECTED && (millis() - startTime) <= connectTimeout) {
-                  delay(10);
+                while (status != WL_CONNECTED && status != WL_CONNECT_FAILED && status != WL_NO_SSID_AVAIL &&
+                       (wifi_asm::fast_millis() - startTime) <= connectTimeout) {
+                  vTaskDelay(pdMS_TO_TICKS(10));
                   status = WiFi.status();
                 }
 
                 WiFi.disconnect();
-                delay(10);
+                vTaskDelay(pdMS_TO_TICKS(10));
 
                 if (status == WL_CONNECTED) {
                   log_v("hidden ssid %s found", entry.ssid);
@@ -234,8 +265,8 @@ uint8_t WiFiMulti::run(uint32_t connectTimeout, bool scanHidden) {
               (hidden_scan) ? "hidden" : "visible");
       }
       log_v("foundCount = %d, failCount = %d", foundCount, failCount);
-      // if all the APs in the list have failed, reset the failure flags
-      if (foundCount == failCount) {
+      // if all known visible APs in the list have failed, reset the failure flags
+      if (foundCount > 0 && foundCount == failCount) {
         resetFails(); // keeps trying the APs in the list
       }
     }
@@ -254,7 +285,7 @@ uint8_t WiFiMulti::run(uint32_t connectTimeout, bool scanHidden) {
       }
 #endif
       WiFi.disconnect();
-      delay(10);
+      vTaskDelay(pdMS_TO_TICKS(10));
       const char* passArg =
           (bestNetworkSec == WIFI_AUTH_OPEN || !bestNetwork.hasPassphrase) ? NULL : bestNetwork.passphrase;
 #if CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT
@@ -270,10 +301,11 @@ uint8_t WiFiMulti::run(uint32_t connectTimeout, bool scanHidden) {
       status = WiFi.status();
       _bWFMInit = true;
 
-      startTime = millis();
-      // wait for connection, fail, or timeout
-      while (status != WL_CONNECTED && (millis() - startTime) <= connectTimeout) {
-        delay(10);
+      startTime = wifi_asm::fast_millis();
+      // wait for connection, explicit auth/SSID failure, or timeout
+      while (status != WL_CONNECTED && status != WL_CONNECT_FAILED && status != WL_NO_SSID_AVAIL &&
+             (wifi_asm::fast_millis() - startTime) <= connectTimeout) {
+        vTaskDelay(pdMS_TO_TICKS(10));
         status = WiFi.status();
       }
 
@@ -291,7 +323,7 @@ uint8_t WiFiMulti::run(uint32_t connectTimeout, bool scanHidden) {
           } else {
             markAsFailed(bestIndex);
             WiFi.disconnect();
-            delay(10);
+            vTaskDelay(pdMS_TO_TICKS(10));
             status = WiFi.status();
           }
         } else {
@@ -324,8 +356,10 @@ void WiFiMulti::enableIPv6(bool state) {
 #endif
 
 void WiFiMulti::markAsFailed(int32_t i) {
-  APlist[i].hasFailed = true;
-  log_d("[WIFI] Marked SSID %s as failed", APlist[i].ssid);
+  if (i >= 0 && static_cast<size_t>(i) < APlist.size()) {
+    APlist[i].hasFailed = true;
+    log_d("[WIFI] Marked SSID %s as failed", APlist[i].ssid);
+  }
 }
 
 void WiFiMulti::resetFails() {

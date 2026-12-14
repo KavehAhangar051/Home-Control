@@ -51,7 +51,46 @@ AchaemenidMQTT::AchaemenidMQTT()
 #endif
 }
 
-AchaemenidMQTT::~AchaemenidMQTT() {}
+AchaemenidMQTT::~AchaemenidMQTT() {
+  _rxTaskHandle.cancel();
+  _healthTaskHandle.cancel();
+}
+
+void AchaemenidMQTT::attachExecutor(Executor* executor) {
+  _rxTaskHandle.cancel();
+  _healthTaskHandle.cancel();
+  if (executor == nullptr) return;
+
+  _rxTaskHandle = executor->executeRawEventDriven(&AchaemenidMQTT::_rxTaskThunk, this, TaskPriority::Normal);
+  _healthTaskHandle =
+      executor->executeRawEventDriven(&AchaemenidMQTT::_healthTaskThunk, this, TaskPriority::Background);
+
+  if (_rxRing.hasPending()) {
+    _rxTaskHandle.wake();
+  }
+  if (_configured && !_mqttClient.connected()) {
+    _healthTaskHandle.wake();
+  }
+}
+
+AsyncState AchaemenidMQTT::_rxTaskThunk(void* ctx) {
+  auto* self = static_cast<AchaemenidMQTT*>(ctx);
+  if (LIKELY(self != nullptr)) {
+    self->processQueue();
+    if (UNLIKELY(self->_rxRing.hasPending())) {
+      self->_rxTaskHandle.wake();
+    }
+  }
+  return AsyncState::Pending;
+}
+
+AsyncState AchaemenidMQTT::_healthTaskThunk(void* ctx) {
+  auto* self = static_cast<AchaemenidMQTT*>(ctx);
+  if (LIKELY(self != nullptr)) {
+    self->_pollHealthStep();
+  }
+  return AsyncState::Pending;
+}
 
 void AchaemenidMQTT::begin(const char* server, uint16_t port, const char* baseTopic, uint8_t qos, const char* user,
                            const char* password) {
@@ -121,6 +160,9 @@ void AchaemenidMQTT::begin(const char* server, uint16_t port, const char* baseTo
                       sizeof("offline") - 1);
 #endif
   _mqttClient.setKeepAlive(30);
+  if (configChanged || !_mqttClient.connected()) {
+    _healthTaskHandle.wake();
+  }
 }
 
 void AchaemenidMQTT::begin(const String& server, uint16_t port, const String& baseTopic, uint8_t qos,
@@ -139,6 +181,7 @@ void AchaemenidMQTT::connect() {
 #ifndef UNIUNO_NATIVE_TEST
   if (_externalTlsBusy != nullptr && _externalTlsBusy()) {
     _connManager.scheduleRetryDelay(0.5F);
+    _healthTaskHandle.wake();
     return;
   }
 
@@ -184,6 +227,7 @@ void AchaemenidMQTT::connect() {
     _connecting.store(false, std::memory_order_release);
     _connManager.scheduleRetryDelay(2.0F);
   }
+  _healthTaskHandle.wake();
 #endif
 }
 
@@ -206,12 +250,9 @@ void AchaemenidMQTT::disconnect(bool force) {
 #endif
 }
 
-HOT_PATH void AchaemenidMQTT::loop() {
-  if (LIKELY(!uniuno::asm_opt::is_cycle_interval_elapsed(_lastLoopGateCycle, uniuno::asm_opt::ms_to_cycles(50)))) {
-    return;
-  }
-
+void AchaemenidMQTT::_pollHealthStep() {
   if (LIKELY(_mqttClient.connected())) {
+    // Connected: return without rescheduling so the health task sleeps at 0% CPU.
     return;
   }
 
@@ -234,11 +275,23 @@ HOT_PATH void AchaemenidMQTT::loop() {
   _connManager.poll(nowMs);
 
   // Self-Healing Guard: if configured and Wi-Fi is up, never remain idle-disconnected with no retry scheduled.
-  if (_configured && WiFi.status() == WL_CONNECTED && !_mqttClient.connected() &&
-      !_connecting.load(std::memory_order_acquire) && !_reconnectAfterDisconnect.load(std::memory_order_acquire) &&
-      !_connManager.isRetryScheduled()) {
+  const bool wifiConnected = (WiFi.status() == WL_CONNECTED);
+  if (_configured && wifiConnected && !_mqttClient.connected() && !_connecting.load(std::memory_order_acquire) &&
+      !_reconnectAfterDisconnect.load(std::memory_order_acquire) && !_connManager.isRetryScheduled()) {
     _connManager.scheduleRetryDelay(1.0F);
   }
+
+  if (_healthTaskHandle.isValid() && !_mqttClient.connected()) {
+    _healthTaskHandle.scheduleAfter(wifiConnected ? 50U : 250U);
+  }
+}
+
+HOT_PATH void AchaemenidMQTT::loop() {
+  if (LIKELY(!uniuno::asm_opt::is_cycle_interval_elapsed(_lastLoopGateCycle, uniuno::asm_opt::ms_to_cycles(50)))) {
+    return;
+  }
+
+  _pollHealthStep();
 }
 
 void AchaemenidMQTT::setCallback(MessageCallback callback) {
@@ -356,21 +409,25 @@ void AchaemenidMQTT::_onMqttDisconnect() {
   if (_reconnectAfterDisconnect.exchange(false, std::memory_order_acq_rel)) {
     Serial.println("[MQTT] Disconnected for reconfiguration; connecting with new settings...");
     _connManager.scheduleImmediateReconnect(0.15F);
+    _healthTaskHandle.wake();
     return;
   }
   Serial.println("[MQTT] Disconnected from MQTT.");
   _connManager.onDisconnect();
+  _healthTaskHandle.wake();
 }
 
-HOT_PATH IRAM_ATTR void AchaemenidMQTT::_onMqttMessage(const char* /*topic*/, const uint8_t* payload, size_t len,
-                                                       size_t index, size_t total) {
+HOT_PATH void AchaemenidMQTT::_onMqttMessage(const char* /*topic*/, const uint8_t* payload, size_t len, size_t index,
+                                             size_t total) {
   if (UNLIKELY(!_messageCallback || payload == nullptr || total == 0)) return;
 
   // Fast path: 99.9% of MQTT commands arrive in a single TCP segment (index == 0 && len == total).
   if (LIKELY(index == 0 && len == total && total <= MAX_COMMAND_PAYLOAD)) {
     const uint8_t* raw = payload;
 #if ACHAEMENID_MQTT_DUAL_CORE_QUEUE
-    if (UNLIKELY(!_rxRing.push(raw, total))) {
+    if (LIKELY(_rxRing.push(raw, total))) {
+      _rxTaskHandle.wake();
+    } else {
       Serial.printf("[MQTT] RX ring full; dropped %u-byte command (total dropped=%lu)\n", static_cast<unsigned>(total),
                     static_cast<unsigned long>(_rxRing.droppedCount()));
     }
@@ -399,7 +456,9 @@ HOT_PATH IRAM_ATTR void AchaemenidMQTT::_onMqttMessage(const char* /*topic*/, co
 
   if (_messageReceived == _messageTotal) {
 #if ACHAEMENID_MQTT_DUAL_CORE_QUEUE
-    if (UNLIKELY(!_rxRing.push(_messageBuffer, _messageTotal))) {
+    if (LIKELY(_rxRing.push(_messageBuffer, _messageTotal))) {
+      _rxTaskHandle.wake();
+    } else {
       Serial.printf("[MQTT] RX ring full; dropped %u-byte reassembled command (total dropped=%lu)\n",
                     static_cast<unsigned>(_messageTotal), static_cast<unsigned long>(_rxRing.droppedCount()));
     }

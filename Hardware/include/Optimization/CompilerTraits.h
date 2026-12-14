@@ -56,4 +56,14 @@ namespace uniuno {
 #define CPU_NOP() __asm__ volatile("nop")
 #endif
 
+// 6. Hardware L1 Data-Cache Prefetch
+// Emits hardware prefetch when supported by the target core configuration and compiles to a zero-cost no-op otherwise.
+FORCE_INLINE void asm_prefetch_read(const void* addr) {
+#if defined(__GNUC__) || defined(__clang__)
+  __builtin_prefetch(addr, 0, 3);
+#else
+  (void)addr;
+#endif
+}
+
 } // namespace uniuno

@@ -52,6 +52,11 @@ BootManager::BootManager()
   initMdnsIdentity();
 }
 
+BootManager::~BootManager() {
+  bootTaskHandle_.cancel();
+  monitorTaskHandle_.cancel();
+}
+
 void BootManager::initMdnsIdentity() {
   char rawHostBuf[40];
   rawHostBuf[0] = '\0';
@@ -197,13 +202,21 @@ void BootManager::beginWifiConnectAttempt(bool initialBoot) {
   if (bootTaskHandle_) {
     bootTaskHandle_.cancel();
   }
-  auto bootFuture = uniuno::create_future([this] { return this->bootPollFn(); });
-  bootTaskHandle_ =
-      ctx_.executor->executeInterval(bootFuture, 50, [this](uniuno::Error e) { this->bootErrorFn(std::move(e)); });
+  if (ctx_.executor != nullptr) {
+    auto bootFuture = uniuno::create_future([this] { return this->bootPollFn(); });
+    bootTaskHandle_ =
+        ctx_.executor->executeInterval(bootFuture, 50, [this](uniuno::Error e) { this->bootErrorFn(std::move(e)); });
+    if (bootTaskHandle_) {
+      bootTaskHandle_.setPriority(uniuno::TaskPriority::Background);
+    }
+  }
 }
 
 uniuno::AsyncResult<void> BootManager::bootPollFn() {
   if (state_ == BootState::PROVISIONING) {
+    if (monitorTaskHandle_.isValid()) {
+      return uniuno::AsyncResult<void>::resolve();
+    }
     if (dnsServerStarted_ && dnsServer_) {
       dnsServer_->processNextRequest();
     }
@@ -220,12 +233,12 @@ uniuno::AsyncResult<void> BootManager::bootPollFn() {
         // Initial boot (or idle AP auto-recovery): all saved APs failed -> launch Captive Portal AP
         WARNING("[Boot] Saved WiFi networks failed. Starting Captive Portal provisioning AP.");
         startProvisioningPortal();
-        return uniuno::AsyncResult<void>::pending();
+        return uniuno::AsyncResult<void>::resolve();
       }
       // Runtime disconnect: temporary router drop. Do NOT plunge into setup AP!
       WARNING("[Network] Reconnection attempt failed. Will retry saved networks.");
       lastConnectedCheckCycle_ = uniuno::asm_opt::get_cpu_cycle_count();
-      setBootState(BootState::DONE); // Reset state so loop() can retry after backoff
+      setBootState(BootState::DONE); // Reset state so monitor task / loop() can retry after backoff
       return uniuno::AsyncResult<void>::resolve();
     }
     if (LIKELY(res.is_resolved())) {
@@ -847,10 +860,70 @@ void BootManager::stopProvisioningPortal() {
   WiFi.mode(WIFI_STA);
 }
 
+void BootManager::pollProvisioningIdleCheck() {
+  const unsigned long now = millis();
+  if (static_cast<uint32_t>(now - lastProvisioningIdleCheckMs_) >= kProvisioningIdleCheckIntervalMs) {
+    lastProvisioningIdleCheckMs_ = now;
+    const uint8_t clients = WiFi.softAPgetStationNum();
+    if (clients > 0) {
+      provisioningLastActivityMs_ = now;
+    } else if (uniuno::captive_portal::shouldAutoRetrySavedWifiFromProvisioning(
+                   hasSavedWifiNetworks_, clients, now, provisioningLastActivityMs_,
+                   uniuno::captive_portal::kDefaultProvisioningIdleRetryMs)) {
+      INFO("[Provisioning] No clients connected for 3m. Retrying saved Wi-Fi networks...");
+      stopProvisioningPortal();
+      beginWifiConnectAttempt(true);
+    }
+  }
+}
+
+uniuno::AsyncState BootManager::monitorTaskThunk(void* ctx) {
+  auto* self = static_cast<BootManager*>(ctx);
+  if (LIKELY(self != nullptr)) {
+    self->pollMonitorStep();
+  }
+  return uniuno::AsyncState::Pending;
+}
+
+void BootManager::pollMonitorStep() {
+  const uint8_t gate = hotPollGate_;
+  if (LIKELY(gate == POLL_GATE_MONITOR_WIFI)) {
+    lastConnectedCheckCycle_ = uniuno::asm_opt::get_cpu_cycle_count();
+    if (LIKELY(ctx_.network != nullptr && ctx_.network->isConnected())) {
+      monitorTaskHandle_.scheduleAfter(500);
+      return;
+    }
+
+    const unsigned long now = millis();
+    if (!uniuno::asm_opt::is_timer_expired(now, lastReconnectAttempt_ + 5000)) {
+      monitorTaskHandle_.scheduleAfter(500);
+      return;
+    }
+
+    lastReconnectAttempt_ = now;
+    WARNING("[Network] WiFi disconnected. Retrying saved networks.");
+    beginWifiConnectAttempt(false);
+    return;
+  }
+
+  if (UNLIKELY(gate == POLL_GATE_PROVISIONING)) {
+    if (dnsServerStarted_ && dnsServer_) {
+      dnsServer_->processNextRequest();
+    }
+    if (provisioningServer_) {
+      provisioningServer_->handleClient();
+    }
+    pollProvisioningIdleCheck();
+    if (hotPollGate_ == POLL_GATE_PROVISIONING) {
+      monitorTaskHandle_.scheduleAfter(2);
+    }
+  }
+}
+
 /**
  * @brief High-performance non-blocking loop for network monitoring and provisioning.
- * Uses 4-cycle Xtensa CCOUNT hardware throttle (500ms connected / 1000ms provisioning idle)
- * with single-byte hotPollGate_ dispatch — zero millis() calls in steady-state connected loop!
+ * Kept for standalone / unit-test compatibility; production firmware runs BootManager
+ * directly inside the unified Executor via `monitorTaskHandle_` (0% idle CPU).
  */
 HOT_PATH void BootManager::loop() {
   const uint8_t gate = hotPollGate_;
@@ -889,20 +962,7 @@ HOT_PATH void BootManager::loop() {
     }
 #endif
 
-    const unsigned long now = millis();
-    if (static_cast<uint32_t>(now - lastProvisioningIdleCheckMs_) >= kProvisioningIdleCheckIntervalMs) {
-      lastProvisioningIdleCheckMs_ = now;
-      const uint8_t clients = WiFi.softAPgetStationNum();
-      if (clients > 0) {
-        provisioningLastActivityMs_ = now;
-      } else if (uniuno::captive_portal::shouldAutoRetrySavedWifiFromProvisioning(
-                     hasSavedWifiNetworks_, clients, now, provisioningLastActivityMs_,
-                     uniuno::captive_portal::kDefaultProvisioningIdleRetryMs)) {
-        INFO("[Provisioning] No clients connected for 3m. Retrying saved Wi-Fi networks...");
-        stopProvisioningPortal();
-        beginWifiConnectAttempt(true);
-      }
-    }
+    pollProvisioningIdleCheck();
   }
 }
 
@@ -1002,6 +1062,13 @@ __attribute__((noinline)) void BootManager::loadOfflineConfigFromNvs() const {
 void BootManager::startBootSequenceAsync(const BootContext& ctx) {
   ctx_ = ctx;
   networkReady_ = (ctx_.network != nullptr);
+  if (monitorTaskHandle_.isValid()) {
+    monitorTaskHandle_.cancel();
+  }
+  if (ctx_.executor != nullptr) {
+    monitorTaskHandle_ =
+        ctx_.executor->executeRawEventDriven(&BootManager::monitorTaskThunk, this, uniuno::TaskPriority::Background);
+  }
   syncHotPollGate();
 
   initMdnsIdentity();

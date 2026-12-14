@@ -17,20 +17,42 @@
   Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 #include "NetworkServer.h"
+#include "NetworkAsm.h"
 #include <lwip/sockets.h>
 #include <lwip/netdb.h>
 
 #undef write
 #undef close
 
+static inline void networkServerCloseFd(int fd) {
+  if (fd >= 0) {
+#ifdef ESP_IDF_VERSION_MAJOR
+    lwip_close(fd);
+#else
+    lwip_close_r(fd);
+#endif
+  }
+}
+
+static inline int networkServerAcceptRaw(int listenFd) {
+#ifdef ESP_IDF_VERSION_MAJOR
+  return lwip_accept(listenFd, nullptr, nullptr);
+#else
+  return lwip_accept_r(listenFd, nullptr, nullptr);
+#endif
+}
+
 int NetworkServer::setTimeout(uint32_t seconds) {
-  struct timeval tv;
-  tv.tv_sec = seconds;
-  tv.tv_usec = 0;
-  if (setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, (char*)&tv, sizeof(struct timeval)) < 0) {
+  if (UNLIKELY(sockfd < 0)) {
     return -1;
   }
-  return setsockopt(sockfd, SOL_SOCKET, SO_SNDTIMEO, (char*)&tv, sizeof(struct timeval));
+  struct timeval tv;
+  tv.tv_sec = static_cast<time_t>(seconds);
+  tv.tv_usec = 0;
+  if (setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<char*>(&tv), sizeof(struct timeval)) < 0) {
+    return -1;
+  }
+  return setsockopt(sockfd, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<char*>(&tv), sizeof(struct timeval));
 }
 
 NetworkClient NetworkServer::available() {
@@ -38,7 +60,7 @@ NetworkClient NetworkServer::available() {
 }
 
 NetworkClient NetworkServer::accept() {
-  if (!_listening) {
+  if (UNLIKELY(!_listening || sockfd < 0)) {
     return NetworkClient();
   }
   int client_sock;
@@ -46,27 +68,18 @@ NetworkClient NetworkServer::accept() {
     client_sock = _accepted_sockfd;
     _accepted_sockfd = -1;
   } else {
-#if CONFIG_LWIP_IPV6
-    struct sockaddr_in6 _client;
-    int cs = sizeof(struct sockaddr_in6);
-#else
-    struct sockaddr_in _client;
-    int cs = sizeof(struct sockaddr_in);
-#endif
-#ifdef ESP_IDF_VERSION_MAJOR
-    client_sock = lwip_accept(sockfd, (struct sockaddr*)&_client, (socklen_t*)&cs);
-#else
-    client_sock = lwip_accept_r(sockfd, (struct sockaddr*)&_client, (socklen_t*)&cs);
-#endif
+    client_sock = networkServerAcceptRaw(sockfd);
   }
   if (client_sock >= 0) {
     int val = 1;
-    if (setsockopt(client_sock, SOL_SOCKET, SO_KEEPALIVE, (char*)&val, sizeof(int)) == ESP_OK) {
-      val = _noDelay;
-      if (setsockopt(client_sock, IPPROTO_TCP, TCP_NODELAY, (char*)&val, sizeof(int)) == ESP_OK) {
+    if (setsockopt(client_sock, SOL_SOCKET, SO_KEEPALIVE, reinterpret_cast<char*>(&val), sizeof(int)) == ESP_OK) {
+      val = _noDelay ? 1 : 0;
+      if (setsockopt(client_sock, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<char*>(&val), sizeof(int)) == ESP_OK) {
         return NetworkClient(client_sock);
       }
     }
+    // Prevent socket FD leak if setsockopt fails on accepted client
+    networkServerCloseFd(client_sock);
   }
   return NetworkClient();
 }
@@ -79,54 +92,52 @@ void NetworkServer::begin(uint16_t port, int enable) {
   if (_listening) {
     return;
   }
-  if (port) {
+  if (port != 0U) {
     _port = port;
   }
 #if CONFIG_LWIP_IPV6
-  struct sockaddr_in6 server;
-  memset(&server, 0x0, sizeof(server));
+  struct sockaddr_in6 server = {};
   sockfd = socket(AF_INET6, SOCK_STREAM, 0);
-  if (sockfd < 0) {
+  if (UNLIKELY(sockfd < 0)) {
     return;
   }
   setsockopt(sockfd, SOL_SOCKET, SO_REUSEADDR, &enable, sizeof(int));
   server.sin6_family = AF_INET6;
   // Only fill in sin6_addr when an explicit bind address was requested; otherwise leave it
-  // all-zero so the socket binds to the "::" wildcard (listen on every interface), which is
-  // also what a plain `NetworkServer(port)` / `WiFiServer(port)` (no address argument) expects.
+  // all-zero so the socket binds to the "::" wildcard (listen on every interface).
   if (_addr != IPAddress()) {
     if (_addr.type() == IPv4) {
-      // Build an IPv4-mapped IPv6 address (::ffff:a.b.c.d) per RFC 4291: the 0xFF markers go
-      // in bytes 10-11 and the 4-byte IPv4 payload goes in bytes 12-15.
       server.sin6_addr.s6_addr[10] = 0xFF;
       server.sin6_addr.s6_addr[11] = 0xFF;
-      memcpy(server.sin6_addr.s6_addr + 12, (uint8_t*)&_addr[0], 4);
+      memcpy(server.sin6_addr.s6_addr + 12, reinterpret_cast<uint8_t*>(&_addr[0]), 4);
     } else {
-      memcpy(server.sin6_addr.s6_addr, (uint8_t*)&_addr[0], 16);
+      memcpy(server.sin6_addr.s6_addr, reinterpret_cast<uint8_t*>(&_addr[0]), 16);
     }
   }
   server.sin6_port = htons(_port);
 #else
-  struct sockaddr_in server;
-  memset(&server, 0x0, sizeof(sockaddr_in));
+  struct sockaddr_in server = {};
   server.sin_family = AF_INET;
   sockfd = socket(AF_INET, SOCK_STREAM, 0);
-  if (sockfd < 0) {
+  if (UNLIKELY(sockfd < 0)) {
     return;
   }
   setsockopt(sockfd, SOL_SOCKET, SO_REUSEADDR, &enable, sizeof(int));
-  memcpy((uint8_t*)&(server.sin_addr.s_addr), (uint8_t*)&_addr[0], 4);
+  memcpy(reinterpret_cast<uint8_t*>(&(server.sin_addr.s_addr)), reinterpret_cast<uint8_t*>(&_addr[0]), 4);
   server.sin_port = htons(_port);
 #endif
-  if (bind(sockfd, (struct sockaddr*)&server, sizeof(server)) < 0) {
+  if (bind(sockfd, reinterpret_cast<struct sockaddr*>(&server), sizeof(server)) < 0) {
+    networkServerCloseFd(sockfd);
+    sockfd = -1;
     return;
   }
   if (listen(sockfd, _max_clients) < 0) {
+    networkServerCloseFd(sockfd);
+    sockfd = -1;
     return;
   }
   fcntl(sockfd, F_SETFL, O_NONBLOCK);
   _listening = true;
-  _noDelay = false;
   _accepted_sockfd = -1;
 }
 
@@ -138,34 +149,21 @@ bool NetworkServer::getNoDelay() {
   return _noDelay;
 }
 
-bool NetworkServer::hasClient() {
+NETWORKCORE_S3_IRAM bool NetworkServer::hasClient() {
+  if (UNLIKELY(!_listening || sockfd < 0)) {
+    return false;
+  }
   if (_accepted_sockfd >= 0) {
     return true;
   }
-#if CONFIG_LWIP_IPV6
-  struct sockaddr_in6 _client;
-  int cs = sizeof(struct sockaddr_in6);
-#else
-  struct sockaddr _client;
-  int cs = sizeof(struct sockaddr);
-#endif
-#ifdef ESP_IDF_VERSION_MAJOR
-  _accepted_sockfd = lwip_accept(sockfd, (struct sockaddr*)&_client, (socklen_t*)&cs);
-#else
-  _accepted_sockfd = lwip_accept_r(sockfd, (struct sockaddr*)&_client, (socklen_t*)&cs);
-#endif
-  if (_accepted_sockfd >= 0) {
-    return true;
-  }
-  return false;
+  _accepted_sockfd = networkServerAcceptRaw(sockfd);
+  return _accepted_sockfd >= 0;
 }
 
 void NetworkServer::end() {
-#ifdef ESP_IDF_VERSION_MAJOR
-  lwip_close(sockfd);
-#else
-  lwip_close_r(sockfd);
-#endif
+  networkServerCloseFd(_accepted_sockfd);
+  _accepted_sockfd = -1;
+  networkServerCloseFd(sockfd);
   sockfd = -1;
   _listening = false;
 }

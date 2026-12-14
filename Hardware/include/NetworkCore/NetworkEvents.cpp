@@ -4,10 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+#include <algorithm>
+#include <atomic>
 #include <new> //std::nothrow
 
 #include "NetworkEvents.h"
 #include "NetworkManager.h"
+#include "NetworkAsm.h"
 #include "esp_task.h"
 #include "esp32-hal.h"
 #include <esp_heap_caps.h>
@@ -17,37 +20,60 @@
 #define ARDUINO_NETWORK_EVENT_TASK_STACK_SIZE 4096
 #endif
 
-// Memory-for-Speed: Zero-heap 16-slot internal DRAM slab for queued arduino_event_t payloads
-static constexpr size_t kEventPoolSlots = 16;
-static arduino_event_t* s_eventPoolBase = nullptr;
-static uint32_t s_eventPoolFreeMask = (1UL << kEventPoolSlots) - 1;
+// Memory-for-Speed: Zero-heap 16-slot internal DRAM slab for queued arduino_event_t payloads.
+// Allocated lazily outside critical sections (safe across Core 0/1, zero .dram0.bss impact).
+static constexpr size_t kEventPoolSlots = 16U;
+static constexpr size_t kEventPoolTotalBytes = kEventPoolSlots * sizeof(arduino_event_t);
+static std::atomic<arduino_event_t*> s_eventPoolBase{nullptr};
+static uint32_t s_eventPoolFreeMask = (1UL << kEventPoolSlots) - 1U;
 static portMUX_TYPE s_eventPoolMux = portMUX_INITIALIZER_UNLOCKED;
 
+static arduino_event_t* ensureEventPoolBase() {
+  arduino_event_t* base = s_eventPoolBase.load(std::memory_order_acquire);
+  if (LIKELY(base != nullptr)) {
+    return base;
+  }
+  // Allocate outside spinlock (heap_caps_malloc takes FreeRTOS heap mutex)
+  arduino_event_t* candidate =
+      static_cast<arduino_event_t*>(heap_caps_malloc(kEventPoolTotalBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+  if (UNLIKELY(candidate == nullptr)) {
+    return nullptr;
+  }
+  arduino_event_t* expected = nullptr;
+  if (!s_eventPoolBase.compare_exchange_strong(expected, candidate, std::memory_order_release,
+                                               std::memory_order_acquire)) {
+    heap_caps_free(candidate);
+    return expected;
+  }
+  return candidate;
+}
+
 static arduino_event_t* allocEventSlot() {
-  portENTER_CRITICAL(&s_eventPoolMux);
-  if (UNLIKELY(!s_eventPoolBase)) {
-    s_eventPoolBase = static_cast<arduino_event_t*>(
-        heap_caps_malloc(kEventPoolSlots * sizeof(arduino_event_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-  }
-  if (LIKELY(s_eventPoolBase != nullptr && s_eventPoolFreeMask != 0)) {
-    const int idx = __builtin_ctz(s_eventPoolFreeMask);
-    s_eventPoolFreeMask &= ~(1UL << idx);
+  arduino_event_t* base = ensureEventPoolBase();
+  if (LIKELY(base != nullptr)) {
+    portENTER_CRITICAL(&s_eventPoolMux);
+    const uint32_t mask = s_eventPoolFreeMask;
+    if (LIKELY(mask != 0U)) {
+      const uint32_t idx = network_asm::asm_ctz32(mask);
+      s_eventPoolFreeMask = mask & ~(1UL << idx);
+      portEXIT_CRITICAL(&s_eventPoolMux);
+      return &base[idx];
+    }
     portEXIT_CRITICAL(&s_eventPoolMux);
-    return &s_eventPoolBase[idx];
   }
-  portEXIT_CRITICAL(&s_eventPoolMux);
   return new (std::nothrow) arduino_event_t();
 }
 
 static void freeEventSlot(arduino_event_t* ptr) {
-  if (!ptr) {
+  if (UNLIKELY(!ptr)) {
     return;
   }
-  if (LIKELY(s_eventPoolBase != nullptr)) {
-    const uintptr_t base = reinterpret_cast<uintptr_t>(s_eventPoolBase);
+  arduino_event_t* basePtr = s_eventPoolBase.load(std::memory_order_acquire);
+  if (LIKELY(basePtr != nullptr)) {
+    const uintptr_t base = reinterpret_cast<uintptr_t>(basePtr);
     const uintptr_t p = reinterpret_cast<uintptr_t>(ptr);
-    if (LIKELY(p >= base && p < base + (kEventPoolSlots * sizeof(arduino_event_t)))) {
-      const size_t idx = static_cast<size_t>((p - base) / sizeof(arduino_event_t));
+    if (LIKELY(network_asm::asm_in_range(p, base, kEventPoolTotalBytes))) {
+      const uint32_t idx = static_cast<uint32_t>(ptr - basePtr);
       portENTER_CRITICAL(&s_eventPoolMux);
       s_eventPoolFreeMask |= (1UL << idx);
       portEXIT_CRITICAL(&s_eventPoolMux);
@@ -58,33 +84,33 @@ static void freeEventSlot(arduino_event_t* ptr) {
 }
 
 NetworkEvents::NetworkEvents()
-    : _arduino_event_group(NULL), _arduino_event_queue(NULL), _arduino_event_task_handle(NULL) {}
+    : _arduino_event_group(nullptr), _arduino_event_queue(nullptr), _arduino_event_task_handle(nullptr) {}
 
 NetworkEvents::~NetworkEvents() {
-  if (_arduino_event_task_handle != NULL) {
+  if (_arduino_event_task_handle != nullptr) {
     vTaskDelete(_arduino_event_task_handle);
-    _arduino_event_task_handle = NULL;
+    _arduino_event_task_handle = nullptr;
   }
-  if (_arduino_event_group != NULL) {
+  if (_arduino_event_group != nullptr) {
     vEventGroupDelete(_arduino_event_group);
-    _arduino_event_group = NULL;
+    _arduino_event_group = nullptr;
   }
-  if (_arduino_event_queue != NULL) {
-    arduino_event_t* event = NULL;
+  if (_arduino_event_queue != nullptr) {
+    arduino_event_t* event = nullptr;
     // consume queue
     while (xQueueReceive(_arduino_event_queue, &event, 0) == pdTRUE) {
       freeEventSlot(event);
     }
     vQueueDelete(_arduino_event_queue);
-    _arduino_event_queue = NULL;
+    _arduino_event_queue = nullptr;
   }
-  if (_mtx != NULL) {
+  if (_mtx != nullptr) {
     vSemaphoreDelete(_mtx);
-    _mtx = NULL;
+    _mtx = nullptr;
   }
 }
 
-static uint32_t _initial_bits = 0;
+static uint32_t s_networkEventsInitialBits = 0U;
 
 bool NetworkEvents::initNetworkEvents() {
   if (!_arduino_event_group) {
@@ -93,7 +119,7 @@ bool NetworkEvents::initNetworkEvents() {
       log_e("Network Event Group Create Failed!");
       return false;
     }
-    xEventGroupSetBits(_arduino_event_group, _initial_bits);
+    xEventGroupSetBits(_arduino_event_group, s_networkEventsInitialBits);
   }
 
   if (!_arduino_event_queue) {
@@ -112,10 +138,10 @@ bool NetworkEvents::initNetworkEvents() {
     }
   }
 
-  esp_err_t err = esp_event_loop_create_default();
+  const esp_err_t err = esp_event_loop_create_default();
   if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
     log_e("esp_event_loop_create_default failed!");
-    return err;
+    return false;
   }
 
   if (!_arduino_event_task_handle) {
@@ -132,18 +158,18 @@ bool NetworkEvents::initNetworkEvents() {
   return true;
 }
 
-bool NetworkEvents::postEvent(const arduino_event_t* data) {
-  if (data == NULL || _arduino_event_queue == NULL) {
+NETWORKCORE_S3_IRAM bool NetworkEvents::postEvent(const arduino_event_t* data) {
+  if (UNLIKELY(data == nullptr || _arduino_event_queue == nullptr)) {
     return false;
   }
   arduino_event_t* event = allocEventSlot();
-  if (event == NULL) {
+  if (UNLIKELY(event == nullptr)) {
     log_e("Arduino Event Malloc Failed!");
     return false;
   }
 
   memcpy(event, data, sizeof(arduino_event_t));
-  if (xQueueSend(_arduino_event_queue, &event, portMAX_DELAY) != pdPASS) {
+  if (UNLIKELY(xQueueSend(_arduino_event_queue, &event, portMAX_DELAY) != pdPASS)) {
     log_e("Arduino Event Send Failed!");
     freeEventSlot(event); // release slot on error
     return false;
@@ -153,51 +179,55 @@ bool NetworkEvents::postEvent(const arduino_event_t* data) {
 
 void NetworkEvents::_checkForEvent() {
   // this task can't run without the queue
-  if (_arduino_event_queue == NULL) {
-    _arduino_event_task_handle = NULL;
-    vTaskDelete(NULL);
+  if (UNLIKELY(_arduino_event_queue == nullptr)) {
+    _arduino_event_task_handle = nullptr;
+    vTaskDelete(nullptr);
     return;
   }
 
+  // Reusable stack-resident snapshot container: releases _mtx before invoking user callbacks
+  // so callbacks that call onEvent()/removeEvent() never deadlock or invalidate iterators.
+  uniuno::SmallVector<NetworkEventCbList_t, 8> dispatchSnapshot;
+
   for (;;) {
-    arduino_event_t* event = NULL;
-    // wait for an event on a queue
+    arduino_event_t* event = nullptr;
     if (xQueueReceive(_arduino_event_queue, &event, portMAX_DELAY) != pdTRUE) {
       continue;
     }
-    if (event == NULL) {
+    if (UNLIKELY(event == nullptr)) {
       continue;
     }
-    log_v("Network Event: %d - %s", event->event_id, eventName(event->event_id));
+    const arduino_event_id_t evId = event->event_id;
+    log_v("Network Event: %d - %s", evId, eventName(evId));
 
+    dispatchSnapshot.clear();
     _lock();
-
-    // iterate over registered callbacks
-    for (auto& i : _cbEventList) {
-      if (i.cb || i.fcb || i.scb) {
-        if (i.event == (arduino_event_id_t)event->event_id || i.event == ARDUINO_EVENT_MAX) {
-          if (i.cb) {
-            i.cb((arduino_event_id_t)event->event_id);
-            continue;
-          }
-
-          if (i.fcb) {
-            i.fcb((arduino_event_id_t)event->event_id, (arduino_event_info_t)event->event_info);
-            continue;
-          }
-
-          i.scb(event);
-        }
+    for (const auto& entry : _cbEventList) {
+      if ((entry.event == evId || entry.event == ARDUINO_EVENT_MAX) && (entry.cb || entry.fcb || entry.scb)) {
+        dispatchSnapshot.push_back(entry);
       }
     }
-
     _unlock();
+
+    for (auto& entry : dispatchSnapshot) {
+      if (entry.cb) {
+        entry.cb(evId);
+        continue;
+      }
+      if (entry.fcb) {
+        entry.fcb(evId, event->event_info);
+        continue;
+      }
+      if (entry.scb) {
+        entry.scb(event);
+      }
+    }
 
     // release the event slot back to pool
     freeEventSlot(event);
   }
 
-  vTaskDelete(NULL);
+  vTaskDelete(nullptr);
 }
 
 network_event_handle_t NetworkEvents::onEvent(NetworkEventCb cbEvent, arduino_event_id_t event) {
@@ -207,7 +237,7 @@ network_event_handle_t NetworkEvents::onEvent(NetworkEventCb cbEvent, arduino_ev
 
   _lock();
   _cbEventList.emplace_back(++_current_id, cbEvent, nullptr, nullptr, event);
-  network_event_handle_t id = _cbEventList.back().id;
+  const network_event_handle_t id = _cbEventList.back().id;
   _unlock();
   return id;
 }
@@ -219,7 +249,7 @@ network_event_handle_t NetworkEvents::onEvent(NetworkEventFuncCb cbEvent, arduin
 
   _lock();
   _cbEventList.emplace_back(++_current_id, nullptr, std::move(cbEvent), nullptr, event);
-  network_event_handle_t id = _cbEventList.back().id;
+  const network_event_handle_t id = _cbEventList.back().id;
   _unlock();
   return id;
 }
@@ -231,7 +261,7 @@ network_event_handle_t NetworkEvents::onEvent(NetworkEventSysCb cbEvent, arduino
 
   _lock();
   _cbEventList.emplace_back(++_current_id, nullptr, nullptr, cbEvent, event);
-  network_event_handle_t id = _cbEventList.back().id;
+  const network_event_handle_t id = _cbEventList.back().id;
   _unlock();
   return id;
 }
@@ -243,7 +273,7 @@ network_event_handle_t NetworkEvents::onSysEvent(NetworkEventCb cbEvent, arduino
 
   _lock();
   _cbEventList.insert(_cbEventList.begin(), NetworkEventCbList_t(++_current_id, cbEvent, nullptr, nullptr, event));
-  network_event_handle_t id = _cbEventList.front().id;
+  const network_event_handle_t id = _cbEventList.front().id;
   _unlock();
   return id;
 }
@@ -256,7 +286,7 @@ network_event_handle_t NetworkEvents::onSysEvent(NetworkEventFuncCb cbEvent, ard
   _lock();
   _cbEventList.insert(_cbEventList.begin(),
                       NetworkEventCbList_t(++_current_id, nullptr, std::move(cbEvent), nullptr, event));
-  network_event_handle_t id = _cbEventList.front().id;
+  const network_event_handle_t id = _cbEventList.front().id;
   _unlock();
   return id;
 }
@@ -268,7 +298,7 @@ network_event_handle_t NetworkEvents::onSysEvent(NetworkEventSysCb cbEvent, ardu
 
   _lock();
   _cbEventList.insert(_cbEventList.begin(), NetworkEventCbList_t(++_current_id, nullptr, nullptr, cbEvent, event));
-  network_event_handle_t id = _cbEventList.front().id;
+  const network_event_handle_t id = _cbEventList.front().id;
   _unlock();
   return id;
 }
@@ -321,46 +351,44 @@ void NetworkEvents::removeEvent(network_event_handle_t id) {
 }
 
 int NetworkEvents::setStatusBits(int bits) {
-  if (!_arduino_event_group) {
-    _initial_bits |= bits;
-    return _initial_bits;
+  if (UNLIKELY(!_arduino_event_group)) {
+    s_networkEventsInitialBits |= static_cast<uint32_t>(bits);
+    return static_cast<int>(s_networkEventsInitialBits);
   }
-  return xEventGroupSetBits(_arduino_event_group, bits);
+  return static_cast<int>(xEventGroupSetBits(_arduino_event_group, static_cast<EventBits_t>(bits)));
 }
 
 int NetworkEvents::clearStatusBits(int bits) {
-  if (!_arduino_event_group) {
-    _initial_bits &= ~bits;
-    return _initial_bits;
+  if (UNLIKELY(!_arduino_event_group)) {
+    s_networkEventsInitialBits &= ~static_cast<uint32_t>(bits);
+    return static_cast<int>(s_networkEventsInitialBits);
   }
-  return xEventGroupClearBits(_arduino_event_group, bits);
+  return static_cast<int>(xEventGroupClearBits(_arduino_event_group, static_cast<EventBits_t>(bits)));
 }
 
 int NetworkEvents::getStatusBits() const {
-  if (!_arduino_event_group) {
-    return _initial_bits;
+  if (UNLIKELY(!_arduino_event_group)) {
+    return static_cast<int>(s_networkEventsInitialBits);
   }
-  return xEventGroupGetBits(_arduino_event_group);
+  return static_cast<int>(xEventGroupGetBits(_arduino_event_group));
 }
 
 int NetworkEvents::waitStatusBits(int bits, uint32_t timeout_ms) {
-  if (!_arduino_event_group) {
+  if (UNLIKELY(!_arduino_event_group)) {
     return 0;
   }
-  return xEventGroupWaitBits(_arduino_event_group, // The event group being tested.
-                             bits,                 // The bits within the event group to wait for.
-                             pdFALSE,              // bits should be cleared before returning.
-                             pdTRUE,               // Don't wait for all bits, any bit will do.
-                             timeout_ms / portTICK_PERIOD_MS) &
-         bits; // Wait a maximum of timeout_ms for any bit to be set.
+  return static_cast<int>(xEventGroupWaitBits(_arduino_event_group, // The event group being tested.
+                                              static_cast<EventBits_t>(bits), // Bits to wait for.
+                                              pdFALSE,              // bits should not be cleared before returning.
+                                              pdTRUE,               // wait for all bits.
+                                              pdMS_TO_TICKS(timeout_ms)) &
+                          static_cast<EventBits_t>(bits));
 }
 
 /**
  * @brief Convert arduino_event_id_t to a C string.
  * @param [in] id The event id to be converted.
  * @return A string representation of the event id.
- * @note: arduino_event_id_t values as of Mar 2023 (arduino-esp32 r2.0.7) are: 0-39 (ARDUINO_EVENT_MAX=40) and are
- * defined in WiFiGeneric.h.
  */
 const char* NetworkEvents::eventName(arduino_event_id_t id) {
   switch (id) {
