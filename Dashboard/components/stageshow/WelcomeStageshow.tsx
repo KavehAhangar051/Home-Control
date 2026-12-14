@@ -1,5 +1,6 @@
 "use client";
 
+import { useReducedMotion } from "motion/react";
 import {
   StageBar,
   StageCheck,
@@ -66,11 +67,18 @@ export default function WelcomeStageshow({
 }: {
   readonly activeScene: WelcomeStageScene;
 }) {
-  const { stageRef, beat, reducedMotion } = useStageLoop({
+  const systemReducedMotion = useReducedMotion();
+  const {
+    stageRef,
+    beat,
+    reducedMotion: dashboardReducedMotion,
+  } = useStageLoop({
     durations: SCENE_BEATS[activeScene],
     posterBeat: SCENE_POSTER_BEAT[activeScene],
     sceneKey: activeScene,
+    paused: systemReducedMotion === true,
   });
+  const reducedMotion = dashboardReducedMotion || systemReducedMotion === true;
 
   const meta = SCENE_META[activeScene];
 
@@ -80,7 +88,7 @@ export default function WelcomeStageshow({
       role="img"
       aria-label={meta.ariaLabel}
       dir="rtl"
-      className="relative h-[284px] w-full overflow-hidden rounded-xl border border-border-color bg-bg-main/80 select-none dark:bg-[#101012] dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.05)] sm:h-[296px]"
+      className="@container/welcome-stage relative h-[284px] w-full min-w-0 overflow-hidden rounded-xl border border-border-color bg-bg-main/80 select-none dark:bg-[#101012] dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.05)] sm:h-[296px]"
     >
       {/* Subtle architectural ruling */}
       <div
@@ -247,7 +255,7 @@ function ModulesScene({
   return (
     <div className="space-y-2.5">
       {/* System transfer header: ESP32 → progressive MQTT connector → Dashboard */}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 pt-1">
+      <div className="grid min-w-0 grid-cols-1 items-center gap-2 pt-1 @sm/welcome-stage:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div className="rounded-xl border border-border-color bg-bg-main/60 p-2.5">
           <div className="flex items-center gap-2">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border-color bg-card-bg-solid text-text-primary">
@@ -270,7 +278,7 @@ function ModulesScene({
           badge={synced ? "ACK" : "MQTT"}
           tone={synced ? "success" : "accent"}
           reducedMotion={reducedMotion}
-          className="w-11 sm:w-14"
+          className="w-full @sm/welcome-stage:w-14"
         />
 
         <div
