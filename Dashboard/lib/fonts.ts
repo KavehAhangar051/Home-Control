@@ -18,7 +18,12 @@ export const DASHBOARD_BODY_SCALE_STEP = 0.02;
 
 const DASHBOARD_FONT_STORAGE_KEY = "dashboard_font_family";
 
-function clampScale(value: DecodedJson | undefined, min: number, max: number, fallback: number): number {
+function clampScale(
+  value: DecodedJson | undefined,
+  min: number,
+  max: number,
+  fallback: number,
+): number {
   if (value === undefined || !isJsonFiniteNumber(value)) return fallback;
 
   const clamped = Math.min(max, Math.max(min, value));
