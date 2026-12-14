@@ -53,27 +53,18 @@ object VoiceAudioDsp {
     private val ACTION_HINT_WORDS: Set<String> = hashSetOf(
         "روشن", "روشنش", "روشنشو", "روشنشون", "روشنه", "روشنشه",
         "خاموش", "خاموشش", "خاموششو", "خاموششون", "خاموشه", "خاموششه",
-        "خامش", "خامشه", "خامشش",
         "فعال", "فعالش", "غیرفعال", "غیرفعالش", "وصل", "وصلش", "قطع", "قطعش",
         "باز", "بازش", "بسته", "ببند", "ببندش",
         "کن", "کنی", "کنید", "کنین", "بکن", "بکنید", "بکنین",
         "بشه", "بشود", "شود", "شه", "میشه", "میشود", "بزن", "بزنید", "بزنین"
     )
 
-    private val ASR_CONFUSION_WORDS: Map<String, String> = hashMapOf(
-        "خامش" to "خاموش",
-        "خامشه" to "خاموشه",
-        "خامشش" to "خاموشش",
-        "روش" to "روشن",
-        "اشپرخانه" to "اشپزخانه",
-        "اشپرخونه" to "اشپزخانه",
-        "چراق" to "چراغ",
-        "اتاغ" to "اتاق",
-        "لامب" to "لامپ",
-        "بمب" to "پمپ",
-        "برده" to "پرده",
-        "بریز" to "پریز",
-        "بارکینگ" to "پارکینگ"
+    private val GLUED_ACTION_SUFFIXES = arrayOf(
+        "غیرفعال", "خاموش", "روشن", "ببند", "فعال", "وصل", "قطع", "بزن", "باز", "شود", "کن"
+    )
+
+    private val GLUED_ACTION_PREFIXES = arrayOf(
+        "غیرفعال", "خاموش", "روشن", "ببند", "فعال", "وصل", "قطع", "باز"
     )
 
     @Volatile
@@ -279,94 +270,73 @@ object VoiceAudioDsp {
                 '\u063a' -> sb.append('\u0642')
                 '\u0635', '\u062b' -> sb.append('\u0633')
                 '\u0636', '\u0638', '\u0630' -> sb.append('\u0632')
-                '\u0647' -> sb.append('\u062d')
+                '\u0647', '\u062d' -> sb.append('\u062d')
                 '\u0637' -> sb.append('\u062a')
-                '\u067e' -> sb.append('\u0628')
+                '\u0639', '\u0621', '\u0626', '\u0624' -> sb.append('\u0627')
+                '\u0698' -> sb.append('\u062c')
                 else -> sb.append(c)
             }
         }
         return sb.toString()
     }
 
-    private fun foldColloquialWord(word: String): String {
-        val mapped = ASR_CONFUSION_WORDS[word] ?: word
-        if (mapped == "خونه" || mapped == "خون") return "خانه"
-        if (mapped.endsWith("خونه") && mapped.length > 4) {
-            return mapped.substring(0, mapped.length - 4) + "خانه"
-        }
-        if (mapped.endsWith("خون") && mapped.length >= 6) {
-            return mapped.substring(0, mapped.length - 3) + "خانه"
-        }
-        return mapped
-    }
-
-    /**
-     * Repairs common Persian offline ASR acoustic confusions (e.g. لامب/لامپ, چراق/چراغ, خامش/خاموش)
-     * for fallback recovery when the primary transcript pass fails to match.
-     */
+    /** Splits glued Persian tokens where offline ASR omits spaces around action verbs. */
     @JvmStatic
-    fun normalizePersianAsrConfusion(raw: String?): String {
-        val normalized = normalizePersianFast(raw)
+    fun splitGluedPersianTokens(normalized: String): String {
         if (normalized.isEmpty()) return ""
-        val words = normalized.split(' ')
-        val out = StringBuilder(normalized.length)
-        var i = 0
-        while (i < words.size) {
-            val word = words[i]
-            if (word.isEmpty()) {
-                i++
+        val tokens = normalized.split(' ')
+        val out = StringBuilder(normalized.length + 8)
+        for (token in tokens) {
+            if (token.isEmpty()) continue
+            if (out.isNotEmpty()) out.append(' ')
+            if (token.length < 5) {
+                out.append(token)
                 continue
             }
-            val token: String
-            if (word == "اشپز" && i + 1 < words.size && (words[i + 1] == "خانه" || words[i + 1] == "خونه")) {
-                token = "اشپزخانه"
-                i += 2
-            } else if (
-                word == "اش" &&
-                i + 2 < words.size &&
-                words[i + 1] == "پر" &&
-                (words[i + 2] == "خانه" || words[i + 2] == "خونه")
-            ) {
-                token = "اشپزخانه"
-                i += 3
-            } else {
-                token = foldColloquialWord(word)
-                i++
+            var handled = false
+            for (suffix in GLUED_ACTION_SUFFIXES) {
+                if (token.length > suffix.length + 1 && token.endsWith(suffix)) {
+                    out.append(token, 0, token.length - suffix.length).append(' ').append(suffix)
+                    handled = true
+                    break
+                }
             }
-            if (out.isNotEmpty()) out.append(' ')
-            out.append(foldPersianPhonetics(token))
+            if (handled) continue
+            for (prefix in GLUED_ACTION_PREFIXES) {
+                if (token.length > prefix.length + 1 && token.startsWith(prefix)) {
+                    out.append(prefix).append(' ').append(token, prefix.length, token.length)
+                    handled = true
+                    break
+                }
+            }
+            if (!handled) out.append(token)
         }
         return out.toString()
     }
 
-    /**
-     * Picks the strongest command-bearing hypothesis from N-best ASR candidates.
-     */
+    /** Builds a Persian consonant skeleton to recover vowel-dropped or vowel-shifted ASR tokens. */
     @JvmStatic
-    fun extractBestVoiceCommandCandidate(candidates: List<String>?): String {
-        if (candidates.isNullOrEmpty()) return ""
-        var bestCandidate = ""
-        var bestScore = Int.MIN_VALUE
-        for (i in candidates.indices) {
-            val cleaned = cleanVoskText(candidates[i])
-            if (cleaned.isEmpty()) continue
-            if (bestCandidate.isEmpty()) bestCandidate = cleaned
-            var score = if (i == 0) 4 else 0
-            val repaired = normalizePersianAsrConfusion(cleaned)
-            val words = repaired.split(' ').filter { it.isNotEmpty() }
-            var hasAction = false
-            for (word in words) {
-                if (ACTION_HINT_WORDS.contains(word)) hasAction = true
-                if (CONVERSATION_GUARD_BLOCK_WORDS.contains(word)) score -= 8
-            }
-            if (hasAction) score += 14
-            if (words.size in 2..8) score += 4
-            if (score > bestScore) {
-                bestScore = score
-                bestCandidate = cleaned
-            }
+    fun buildConsonantSkeleton(word: String): String {
+        val folded = foldPersianPhonetics(foldColloquialWord(word)).replace(" ", "")
+        if (folded.isEmpty()) return ""
+        if (folded.length <= 2) return folded
+        val sb = StringBuilder(folded.length)
+        val first = folded[0]
+        sb.append(if (first == 'ا' || first == 'و' || first == 'ی') 'ا' else first)
+        for (i in 1 until folded.length) {
+            val ch = folded[i]
+            if (ch == 'ا' || ch == 'و' || ch == 'ی') continue
+            if (sb[sb.length - 1] != ch) sb.append(ch)
         }
-        return bestCandidate
+        return if (sb.length >= 2) sb.toString() else folded
+    }
+
+    private fun foldColloquialWord(word: String): String {
+        if (word == "خونه" || word == "خون") return "خانه"
+        if (word.endsWith("خونه") && word.length > 4) {
+            return word.substring(0, word.length - 4) + "خانه"
+        }
+        return word
     }
 
     @JvmStatic
@@ -472,7 +442,7 @@ object VoiceAudioDsp {
             val original = transcript.orEmpty().trim().takeLast(remainder.length)
             return if (original.replace('آ', 'ا') == remainder) original else remainder
         }
-        val transRaw = cleanTranscript.split(' ')
+        val transRaw = splitGluedPersianTokens(cleanTranscript).split(' ')
         val threshold = if (wakePhonetic.length <= 5) 0.78 else 0.80
 
         val minWindow = maxOf(1, wakeRaw.size - 1)
