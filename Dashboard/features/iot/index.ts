@@ -5,7 +5,7 @@
 
 export {
   ActionConditionsEditor,
-  type SegmentConditionItem,
+  RuleGuardConditionsEditor,
 } from "./components/conditions/ActionConditionsEditor";
 
 export { RuleEffectActionFields } from "./components/conditions/RuleEffectActionFields";
@@ -18,6 +18,13 @@ export {
 } from "./components/ExecutionBoundaryNotice";
 
 export { default as WorkspaceSkeleton } from "./components/workspace/components/WorkspaceSkeleton";
+
+export { persistStoreConfigToCloudflare } from "./hooks/achaemenidState/core/buildEspConfig";
+
+export {
+  validateAnalogRangeRuleList,
+  validateRuleActionList,
+} from "./hooks/achaemenidState/core/segmentOperations";
 
 export { REFRESH_CLOUDFLARE_CONFIG_EVENT } from "./hooks/achaemenidState/useCloudflareInit";
 
@@ -40,6 +47,8 @@ export { useDashboardState } from "./hooks/useDashboardState";
 
 export { useIoTStore } from "./hooks/useIoTStore";
 
+export { useMediaQuery } from "./hooks/useMediaQuery";
+
 export { usePageVisibility } from "./hooks/usePageVisibility";
 
 export type {
@@ -57,6 +66,14 @@ export { useVoiceCommand } from "./hooks/useVoiceCommand";
 export * from "./services/cloudflare";
 
 export type * from "./services/config/types";
+
+export {
+  buildDashboardBackupBundle,
+  restoreDashboardBackup,
+  WORKFLOWS_UPDATED_EVENT,
+} from "./services/configBackupService";
+
+export { DASHBOARD_PRESENTATION_RESTORED_EVENT } from "./services/dashboardPresentationEvents";
 
 export { defaultDeviceSyncGateway } from "./services/deviceGatewayAdapter";
 
