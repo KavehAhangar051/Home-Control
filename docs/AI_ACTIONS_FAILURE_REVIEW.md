@@ -1,18 +1,17 @@
 # AI Actions Failure Review Guide
 
-This document outlines how AI/SI agents analyze failed or unsafe smart-home/AI actions, prevent regressions, and update guardrails in **Home-Control-Dashboard**.
+This guide defines how AI/SI agents diagnose, review, and prevent failures in AI/automation actions and CI/workflow runs in **Home-Control-Dashboard**.
 
-## 1. Failure Triage Categories
-- **Protocol & Payload Errors:** Malformed WebSocket/MQTT messages, missing schema fields, or race conditions across device state updates.
-- **Hardware & Safety Boundary Violations:** Unconfirmed or ambiguous actions affecting physical actuators, relays/contactors, locks, power/HVAC loads, or live device states.
-- **Context & Verification Gaps:** Edits made without checking current repository contracts or running relevant checks before reporting completion.
-
-## 2. Priority Order on Conflict
+## 1. Priority Order on Conflict
 1. Safety & hardware action boundaries (`docs/AI-HARDWARE-ACTION-BOUNDARY.md`)
 2. Architecture contract & repository conventions (`.ai-architect/architecture-contract.yaml` and `AGENTS.md`)
-3. Failure analysis & task-specific skills (`agents/skills/`)
+3. Failure analysis & workflow rules in this guide
 
-## 3. Remediation & Prevention Rules
-- Reproduce or trace the failure from actual logs, schemas, and tests rather than guessing.
-- Enforce fail-safe defaults and explicit user confirmation for high-impact hardware or live device actions per `docs/AI-HARDWARE-ACTION-BOUNDARY.md`.
-- Add or update regression tests and document root causes clearly, explicitly stating any checks that could not be executed.
+## 2. Failure Review Steps
+- Reproduce or inspect exact logs, exit codes, stack traces, and failing step boundaries before proposing fixes.
+- Separate transient environment/network errors from deterministic code, configuration, or contract regressions.
+- Never apply unverified live hardware or deployment actions while diagnosing a failure; keep fixes scoped to the root cause.
+
+## 3. Prevention & Verification
+- Add or update targeted tests/checks when fixing a non-trivial failure so regressions do not recur.
+- Report observed root causes, applied fixes, and exact check results (including any skipped checks).
