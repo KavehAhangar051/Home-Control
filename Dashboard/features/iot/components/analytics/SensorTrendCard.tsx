@@ -73,6 +73,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
   const dashboardReduced = useDashboardReducedMotion();
   const systemReduced = useReducedMotion();
   const chartAnimationsEnabled = animationsEnabled && !dashboardReduced && systemReduced !== true;
+
   const chartRef = useSensorLineChart({
     points,
     windowStart,
@@ -85,6 +86,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
 
   const hasChart = points.length >= 2;
   const TrendIcon = trend?.direction === "falling" ? TrendingDown : TrendingUp;
+
   const trendText = useMemo(() => {
     if (trend === null) return "برای روند حداقل ۳ نمونه لازم است";
 
@@ -94,6 +96,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
 
     return `${sign}${format(Math.abs(trend.delta), decimals)} ${unit} · ${format(Math.abs(trend.perHour), decimals)} ${unit}/ساعت`;
   }, [decimals, trend, unit]);
+
   const chartSummary = statistics
     ? `${sensorLabel}, ${rangeLabel}: کمینه ${format(statistics.min, decimals)} ${unit}، میانگین ${format(statistics.average, decimals)} ${unit}، بیشینه ${format(statistics.max, decimals)} ${unit}. ${trendText}.`
     : `${sensorLabel}, ${rangeLabel}: داده کافی برای رسم نمودار نیست. ${trendText}.`;

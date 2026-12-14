@@ -32,8 +32,10 @@ export function SensorSwitcher({ sensors, selectedId, onSelect, readings }: Sens
     event.preventDefault();
     nextIndex = (nextIndex + sensors.length) % sensors.length;
     onSelect(sensors[nextIndex].id);
+
     const buttons =
       event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button");
+
     buttons?.[nextIndex]?.focus();
   };
 

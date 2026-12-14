@@ -35,6 +35,7 @@ const MODE_LABELS: Record<SpeakerVerificationMode, string> = {
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "";
+
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} مگابایت`;
 
   return `${Math.round(bytes / 1024)} کیلوبایت`;
@@ -83,6 +84,7 @@ export function SpeakerVerificationDisclosure() {
 
   const handleModeChange = async (value: string) => {
     if (value !== "smart" && value !== "low" && value !== "balanced" && value !== "high") return;
+
     if (busy) return;
     setBusy(true);
 
@@ -103,6 +105,7 @@ export function SpeakerVerificationDisclosure() {
 
     try {
       const updated = await pickSpeakerVerificationModel();
+
       if (updated) {
         setState(updated);
         showToast("مدل تشخیص هویت گوینده نصب شد.", "success");
@@ -132,6 +135,7 @@ export function SpeakerVerificationDisclosure() {
 
   const handleCreateProfile = async () => {
     const trimmed = newProfileName.trim();
+
     if (!trimmed || busy) return;
     setBusy(true);
 

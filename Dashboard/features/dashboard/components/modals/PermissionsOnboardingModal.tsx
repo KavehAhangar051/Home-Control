@@ -193,6 +193,7 @@ export default function PermissionsOnboardingModal() {
 
     const activeElement = document.activeElement;
     openerRef.current = activeElement instanceof HTMLElement ? activeElement : null;
+
     const focusFrame = window.requestAnimationFrame(() => {
       closeButtonRef.current?.focus({ preventScroll: true });
     });
@@ -209,6 +210,7 @@ export default function PermissionsOnboardingModal() {
       if (event.key !== "Tab") return;
 
       const dialog = dialogRef.current;
+
       if (!dialog) return;
 
       const focusable = Array.from(
@@ -216,6 +218,7 @@ export default function PermissionsOnboardingModal() {
           'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
         ),
       ).filter((element) => element.getClientRects().length > 0 && !element.closest("[inert]"));
+
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
 

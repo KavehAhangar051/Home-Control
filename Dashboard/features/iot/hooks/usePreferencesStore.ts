@@ -311,6 +311,7 @@ function readPersistedPreferences(raw: DecodedJson): Partial<PreferencesStoreSta
   // Only object payloads are eligible for field migration.
   const record = isJsonObject(raw) ? raw : {};
 
+  // SAFETY: The envelope is validated as a JSON object; this migration maps only persisted preference keys.
   return {
     groupsOrder: record.groupsOrder,
     segmentOrderByGroup: record.segmentOrderByGroup,
@@ -359,7 +360,7 @@ function readPersistedPreferences(raw: DecodedJson): Partial<PreferencesStoreSta
     notificationsMode: record.notificationsMode,
     showSegmentSettingsMenus: record.showSegmentSettingsMenus,
     savedTrellisLayouts: record.savedTrellisLayouts,
-  } as unknown as Partial<PreferencesStoreState>;
+  } as Partial<PreferencesStoreState>;
 }
 
 export const usePreferencesStore = create<PreferencesStoreState>()(
@@ -387,10 +388,11 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             const resolved = resolvePersonaPlace(place);
             const recommended = getPersonaRecommendation(resolved);
 
-            set({
+            const next: { personaPlace: string; dashboardTheme?: DashboardThemeId } = {
               personaPlace: resolved,
-              ...(recommended ? { dashboardTheme: recommended } : {}),
-            });
+            };
+            if (recommended) next.dashboardTheme = recommended;
+            set(next);
           },
           resetDashboardTheme: () =>
             set({ dashboardTheme: DEFAULT_DASHBOARD_THEME, personaPlace: "" }),
@@ -452,11 +454,12 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           alwaysOnLowBatteryGuardEnabled: true,
           userProfile: DEFAULT_USER_PROFILE,
           ensureUserProfileId: () => {
+
             const existing = get().userProfile.profileId;
             if (existing) return existing;
 
             const profileId =
-              typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+              typeof crypto !== "undefined"
                 ? crypto.randomUUID()
                 : `profile-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -483,6 +486,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             set((state) => {
               const profileAssignments = {
                 ...state.dailyIconAssignmentsByProfile[profileId],
+
               };
               const dayAssignments = { ...profileAssignments[day] };
 
@@ -535,8 +539,11 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 const merged: SegmentPersonalization = { ...current, ...patch };
 
                 if (!merged.title) delete merged.title;
+
                 if (!merged.icon) delete merged.icon;
+
                 if (!merged.accentColor) delete merged.accentColor;
+
                 if (!merged.backgroundColor) delete merged.backgroundColor;
                 if (!merged.sliderVariant) delete merged.sliderVariant;
 
@@ -562,8 +569,11 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 const merged: GroupPersonalization = { ...current, ...patch };
 
                 if (!merged.backgroundColor) delete merged.backgroundColor;
+
                 if (!merged.borderColor) delete merged.borderColor;
+
                 if (!merged.accentColor) delete merged.accentColor;
+
                 if (!merged.pattern || merged.pattern === "none") delete merged.pattern;
                 if (!merged.backgroundPattern) delete merged.backgroundPattern;
 
@@ -646,12 +656,25 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 : readSavedDisplayMode();
 
             const rawProfile = persisted.userProfile;
-            const userProfile = isJsonObject(rawProfile)
+            const userProfile: UserProfile = isJsonObject(rawProfile)
               ? {
-                  ...DEFAULT_USER_PROFILE,
-                  ...(rawProfile as Partial<UserProfile>),
-                  profileId: isJsonString((rawProfile as Partial<UserProfile>).profileId)
-                    ? ((rawProfile as Partial<UserProfile>).profileId ?? "")
+                  profileId: isJsonString(rawProfile.profileId) ? rawProfile.profileId : "",
+                  firstName: isJsonString(rawProfile.firstName) ? rawProfile.firstName : "",
+                  lastName: isJsonString(rawProfile.lastName) ? rawProfile.lastName : "",
+                  age: isJsonString(rawProfile.age)
+                    ? rawProfile.age
+                    : isJsonNumber(rawProfile.age)
+                      ? String(rawProfile.age)
+                      : "",
+                  gender:
+                    rawProfile.gender === "female" ||
+                    rawProfile.gender === "male" ||
+                    rawProfile.gender === "non-binary" ||
+                    rawProfile.gender === "prefer-not-to-say"
+                      ? rawProfile.gender
+                      : "",
+                  avatarDataUrl: isJsonString(rawProfile.avatarDataUrl)
+                    ? rawProfile.avatarDataUrl
                     : "",
                 }
               : DEFAULT_USER_PROFILE;

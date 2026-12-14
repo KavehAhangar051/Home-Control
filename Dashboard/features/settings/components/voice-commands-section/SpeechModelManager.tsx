@@ -41,6 +41,7 @@ import { VoiceDisclosure } from "./VoiceDisclosure";
 
 function formatModelLanguage(language: string): string {
   if (language === "fa-IR") return "فارسی";
+
   if (language === "en-US") return "انگلیسی";
 
   return language;
@@ -48,6 +49,7 @@ function formatModelLanguage(language: string): string {
 
 function formatModelSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "";
+
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} مگابایت`;
 
   return `${Math.round(bytes / 1024)} کیلوبایت`;
@@ -57,6 +59,7 @@ function formatActiveEngineBadge(language: string, status?: AndroidSpeechEngineS
   const languageLabel = formatModelLanguage(language);
 
   if (status === "ready") return `${languageLabel} · آماده در حافظه`;
+
   if (status === "loading") return `${languageLabel} · در حال بارگذاری…`;
 
   return `${languageLabel} · محلی روی گوشی`;
