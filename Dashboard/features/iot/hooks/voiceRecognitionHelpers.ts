@@ -1,369 +1,314 @@
-import { startWebVoiceAudioMonitor } from "@/lib/audio/voiceAudioWorklet";
-import { debugLog } from "@/lib/debug";
+import {
+  areVoiceWordsEquivalent,
+  foldPersianPhoneticFallback,
+  normalizePersianVoiceText,
+  normalizeSemanticVoicePhrase,
+  splitGluedPersianTokens,
+} from "@/features/iot/utils/voiceIntentMatching";
 
-export interface SpeechRecognitionResultEvent {
-  results: {
-    length: number;
-    [index: number]: {
-      isFinal?: boolean;
-      [alternativeIndex: number]: {
-        transcript: string;
-      };
-    };
-  };
+export interface SpeechRecognitionAlternativeLike {
+  readonly transcript: string;
+  readonly confidence?: number;
 }
 
-export interface SpeechRecognitionErrorEvent {
-  error: string;
+export interface SpeechRecognitionResultLike {
+  readonly isFinal: boolean;
+  readonly length: number;
+  readonly [index: number]: SpeechRecognitionAlternativeLike | undefined;
 }
 
-export interface SpeechRecognitionInstance {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  onstart: (() => void) | null;
-  onresult: ((event: SpeechRecognitionResultEvent) => void) | null;
-  onerror: ((event: SpeechRecognitionErrorEvent) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-  abort?: () => void;
+export interface SpeechRecognitionResultListLike {
+  readonly length: number;
+  readonly [index: number]: SpeechRecognitionResultLike | undefined;
 }
 
-export type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
-
-export function getSpeechRecognitionErrorMessage(errorCode: string): string {
-  switch (errorCode) {
-    case "not-allowed":
-    case "service-not-allowed":
-      return "دسترسی به میکروفون مسدود است. مجوز میکروفون را بررسی کنید و داشبورد را با HTTPS باز کنید.";
-    case "audio-capture":
-      return "میکروفونی روی دستگاه یافت نشد یا در دسترس نیست.";
-    case "no-speech":
-      return "صدایی دریافت نشد. میکروفون را نزدیک‌تر کنید و دوباره امتحان کنید.";
-    case "network":
-      return "سرویس تشخیص گفتار در دسترس نیست؛ اتصال اینترنت را بررسی کنید.";
-    case "language-not-supported":
-    case "language-unavailable":
-      return "تشخیص گفتار فارسی در سرویس این مرورگر در دسترس نیست.";
-    default:
-      return "شروع یا ادامه تشخیص فرمان صوتی ناموفق بود.";
-  }
-}
-
-export function resolveSpeechRecognitionConstructor(
-  win?: Partial<
-    Window & {
-      SpeechRecognition?: SpeechRecognitionConstructor;
-      webkitSpeechRecognition?: SpeechRecognitionConstructor;
-    }
-  >,
-): SpeechRecognitionConstructor | undefined {
-  const target = win ?? (typeof window !== "undefined" ? window : undefined);
-
-  if (!target) return undefined;
-
-  // SAFETY: SpeechRecognition and webkitSpeechRecognition are optional browser speech API constructors
-  return (
-    (target as { SpeechRecognition?: SpeechRecognitionConstructor }).SpeechRecognition ||
-    (target as { webkitSpeechRecognition?: SpeechRecognitionConstructor }).webkitSpeechRecognition
-  );
-}
-
-export function extractTranscriptText(event: SpeechRecognitionResultEvent): string {
-  const parts: string[] = [];
-
-  for (let i = 0; i < event.results.length; ++i) {
-    const segment = event.results[i][0]?.transcript?.trim();
-
-    if (segment) parts.push(segment);
-  }
-
-  return parts.join(" ");
-}
-
-function extractFinalTranscriptText(event: SpeechRecognitionResultEvent): string {
-  const parts: string[] = [];
-
-  for (let i = 0; i < event.results.length; ++i) {
-    const result = event.results[i];
-
-    if (result.isFinal === false) continue;
-
-    const segment = result[0]?.transcript?.trim();
-
-    if (segment) parts.push(segment);
-  }
-
-  return parts.join(" ");
-}
-
-function safelyAbortRecognition(recognition: SpeechRecognitionInstance, phase: string): void {
-  try {
-    recognition.abort?.();
-  } catch (error) {
-    debugLog.warn("VoiceCommand", `SpeechRecognition abort skipped during ${phase}.`, error);
-  }
-}
-
-export type VoiceRecognitionCompleteHandler = (text: string, alternatives?: string[]) => void;
-
-export interface VoiceRecognitionStartOptions {
-  contextualPhrases?: string[];
-  grammarPhrases?: string[];
-  useGrammarBias?: boolean;
-}
-
-export interface VoiceRecognitionSessionDeps {
-  createRecognition: () => SpeechRecognitionInstance | null;
-  getIsListening: () => boolean;
-  setIsListening: (listening: boolean) => void;
-  setTranscript: (text: string) => void;
-  showToast: (msg: string, type: "success" | "error") => void;
+export interface SpeechRecognitionResultEventLike {
+  readonly resultIndex?: number;
+  readonly results: SpeechRecognitionResultListLike;
 }
 
 /**
- * Owns one push-to-talk recognition lifecycle. Pointer release is deferred until the
- * browser confirms that microphone capture has actually started.
+ * Extracts a deduplicated list of final N-best transcripts from a Web Speech API result event,
+ * appending token-split fallback candidates when offline ASR glues Persian words together.
  */
-export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps) {
-  let finalTranscriptBuffer = "";
-  let hasError = false;
-  let sessionId = 0;
-  let activeSessionId = 0;
-  let onCommandComplete: ((text: string) => void) | null = null;
-  let recognition: SpeechRecognitionInstance | null = null;
-  let recognitionActive = false;
-  let hasStarted = false;
-  let stopRequested = false;
-  let audioMonitorSeq = 0;
-  let stopAudioMonitor: (() => void) | null = null;
+export function buildSpeechRecognitionCandidateList(
+  event: SpeechRecognitionResultEventLike,
+): string[] {
+  const seen = new Set<string>();
+  const candidates: string[] = [];
+  const fallbackCandidates: string[] = [];
 
-  const stopAudioMonitorSafely = () => {
-    audioMonitorSeq += 1;
+  const addCandidate = (raw: string) => {
+    const clean = raw.replace(/\s+/g, " ").trim();
 
-    if (stopAudioMonitor) {
-      try {
-        stopAudioMonitor();
-      } catch {
-        // Ignore teardown failures on browser audio nodes.
+    if (!clean) return;
+
+    const key = clean.toLowerCase();
+
+    if (seen.has(key)) return;
+
+    seen.add(key);
+    candidates.push(clean);
+
+    const split = splitGluedPersianTokens(clean);
+
+    if (split && split !== clean) {
+      const splitKey = split.toLowerCase();
+
+      if (!seen.has(splitKey)) {
+        seen.add(splitKey);
+        fallbackCandidates.push(split);
       }
-
-      stopAudioMonitor = null;
     }
   };
 
-  const beginAudioMonitorSafely = () => {
-    stopAudioMonitorSafely();
-    const seq = audioMonitorSeq;
+  for (let i = 0; i < event.results.length; i++) {
+    const result = event.results[i];
 
-    void startWebVoiceAudioMonitor()
-      .then((stopFn) => {
-        if (seq !== audioMonitorSeq) {
-          stopFn();
+    if (!result?.isFinal) continue;
 
-          return;
-        }
+    const primary = result[0]?.transcript;
 
-        stopAudioMonitor = stopFn;
-      })
-      .catch(() => undefined);
-  };
-
-  const stopActiveRecognition = () => {
-    if (!recognition || !recognitionActive) return;
-
-    if (!hasStarted) {
-      stopRequested = true;
-
-      return;
+    if (primary) {
+      addCandidate(primary);
     }
 
-    stopRequested = false;
+    for (let j = 1; j < result.length; j++) {
+      const alt = result[j]?.transcript;
 
-    try {
-      recognition.stop();
-    } catch (error) {
-      stopAudioMonitorSafely();
-      hasError = true;
-      onCommandComplete = null;
-      deps.setIsListening(false);
-      debugLog.warn(
-        "VoiceCommand",
-        "SpeechRecognition stop failed; aborting the active session.",
-        error,
-      );
-      deps.showToast("توقف ضبط صدا ناموفق بود. دوباره تلاش کنید.", "error");
-      safelyAbortRecognition(recognition, "stop");
+      if (alt) {
+        addCandidate(alt);
+      }
     }
-  };
+  }
 
-  const init = () => {
-    const instance = deps.createRecognition();
+  for (let i = 0; i < fallbackCandidates.length; i++) {
+    candidates.push(fallbackCandidates[i]);
+  }
 
-    if (!instance) return false;
+  return candidates;
+}
 
-    instance.continuous = true;
-    instance.interimResults = true;
-    instance.lang = "fa-IR";
+function stripLeadingWakeConnectors(text: string): string {
+  return text.replace(/^(?:ی|و)\s+/u, "").trim();
+}
 
-    instance.onstart = () => {
-      if (activeSessionId !== sessionId) return;
+function matchWakeTokensAtStart(
+  transcriptTokens: readonly string[],
+  wakeTokens: readonly string[],
+  usePhoneticFallback: boolean,
+): string | null {
+  if (transcriptTokens.length < wakeTokens.length) return null;
 
-      hasStarted = true;
-      recognitionActive = true;
+  for (let i = 0; i < wakeTokens.length; i++) {
+    const wakeToken = wakeTokens[i];
+    const spokenToken = transcriptTokens[i];
 
-      if (stopRequested) stopActiveRecognition();
-    };
-
-    instance.onresult = (event) => {
-      if (activeSessionId !== sessionId) return;
-
-      const fullTranscript = extractTranscriptText(event);
-      const finalTranscript = extractFinalTranscriptText(event);
-
-      if (finalTranscript) {
-        finalTranscriptBuffer = finalTranscript;
+    if (usePhoneticFallback) {
+      if (!areVoiceWordsEquivalent(spokenToken, wakeToken)) {
+        return null;
       }
+    } else if (spokenToken !== wakeToken && !areVoiceWordsEquivalent(spokenToken, wakeToken)) {
+      return null;
+    }
+  }
 
-      if (fullTranscript) {
-        deps.setTranscript(fullTranscript);
-      }
-    };
+  const remainder = transcriptTokens.slice(wakeTokens.length).join(" ").trim();
 
-    instance.onerror = (event) => {
-      if (activeSessionId !== sessionId) return;
+  return stripLeadingWakeConnectors(remainder);
+}
 
-      debugLog.warn("VoiceCommand", "Speech recognition reported an error.", {
-        error: event.error,
-      });
-      stopAudioMonitorSafely();
-      hasError = true;
-      finalTranscriptBuffer = "";
-      onCommandComplete = null;
-      deps.setTranscript("");
-      deps.setIsListening(false);
+/**
+ * Strips the configured wake-word prefix from a transcript if present; returns null otherwise.
+ * Supports direct matching as well as glued/phonetically garbled Persian wake phrases.
+ */
+export function extractCommandAfterWakeWord(transcript: string, wakeWord: string): string | null {
+  const cleanTranscript = normalizePersianVoiceText(transcript);
+  const cleanWake = normalizePersianVoiceText(wakeWord);
 
-      if (event.error !== "aborted") {
-        deps.showToast(getSpeechRecognitionErrorMessage(event.error), "error");
-      }
-    };
+  if (!cleanWake) return cleanTranscript;
+  if (!cleanTranscript) return null;
 
-    instance.onend = () => {
-      if (activeSessionId !== sessionId) return;
+  if (cleanTranscript === cleanWake) return "";
 
-      stopAudioMonitorSafely();
-      recognitionActive = false;
-      hasStarted = false;
-      stopRequested = false;
-      deps.setIsListening(false);
+  if (cleanTranscript.startsWith(`${cleanWake} `)) {
+    return stripLeadingWakeConnectors(cleanTranscript.slice(cleanWake.length + 1));
+  }
 
-      const finalCallback = onCommandComplete;
-      const finalTranscript = finalTranscriptBuffer;
-      const hadError = hasError;
+  const semanticTranscript = normalizeSemanticVoicePhrase(cleanTranscript);
+  const semanticWake = normalizeSemanticVoicePhrase(cleanWake);
 
-      activeSessionId = 0;
-      onCommandComplete = null;
-      hasError = false;
-      finalTranscriptBuffer = "";
-      deps.setTranscript("");
+  if (semanticTranscript === semanticWake) return "";
 
-      if (!hadError && finalTranscript && finalCallback) {
-        finalCallback(finalTranscript);
-      }
-    };
+  if (semanticTranscript.startsWith(`${semanticWake} `)) {
+    return stripLeadingWakeConnectors(semanticTranscript.slice(semanticWake.length + 1));
+  }
 
-    recognition = instance;
+  const wakeTokens = semanticWake.split(" ").filter(Boolean);
+  const transcriptTokens = semanticTranscript.split(" ").filter(Boolean);
 
-    return true;
-  };
+  const directTokenRemainder = matchWakeTokensAtStart(transcriptTokens, wakeTokens, false);
 
-  const start = (onComplete?: (text: string) => void, _options?: VoiceRecognitionStartOptions) => {
-    if (!recognition) {
-      deps.showToast("مرورگر شما از قابلیت تشخیص صدا پشتیبانی نمی‌کند.", "error");
+  if (directTokenRemainder !== null) {
+    return directTokenRemainder;
+  }
 
-      return false;
+  // Fallback recovery for glued wake words (e.g., "هیخونه چراغ روشن") or phonetic drift.
+  const splitTranscript = normalizeSemanticVoicePhrase(splitGluedPersianTokens(cleanTranscript));
+  const splitTokens = splitTranscript.split(" ").filter(Boolean);
+  const splitTokenRemainder = matchWakeTokensAtStart(splitTokens, wakeTokens, true);
+
+  if (splitTokenRemainder !== null) {
+    return splitTokenRemainder;
+  }
+
+  const compactWake = foldPersianPhoneticFallback(semanticWake).replace(/\s+/g, "");
+
+  if (compactWake.length >= 3 && splitTokens.length > 0) {
+    const firstPhonetic = foldPersianPhoneticFallback(splitTokens[0]);
+
+    if (firstPhonetic === compactWake) {
+      return stripLeadingWakeConnectors(splitTokens.slice(1).join(" "));
     }
 
-    const nextSessionId = sessionId + 1;
-    sessionId = nextSessionId;
+    if (firstPhonetic.startsWith(compactWake) && firstPhonetic.length > compactWake.length + 1) {
+      const rest = firstPhonetic.slice(compactWake.length);
+      const tail = [rest, ...splitTokens.slice(1)].join(" ").trim();
 
-    if (recognitionActive || deps.getIsListening()) {
-      safelyAbortRecognition(recognition, "restart");
-      stopAudioMonitorSafely();
-      recognitionActive = false;
-      hasStarted = false;
-      stopRequested = false;
+      return stripLeadingWakeConnectors(tail);
     }
+  }
 
-    activeSessionId = nextSessionId;
-    deps.setTranscript("");
-    finalTranscriptBuffer = "";
-    hasError = false;
-    onCommandComplete = onComplete ?? null;
-    recognitionActive = true;
-    hasStarted = false;
-    stopRequested = false;
+  return null;
+}
 
-    try {
-      recognition.start();
-      deps.setIsListening(true);
-      beginAudioMonitorSafely();
+const HUMAN_ADDRESSED_VOCATIVES = new Set([
+  "عزیزم",
+  "عزیز",
+  "عزیزیم",
+  "عزیزجان",
+  "عشقم",
+  "نفسم",
+  "گلم",
+  "جونم",
+  "جانم",
+  "فدات",
+  "قربونت",
+  "دورت",
+  "جیگرم",
+  "خوشگلم",
+  "مامان",
+  "مادر",
+  "بابا",
+  "پدر",
+  "داداش",
+  "ابجی",
+  "خواهر",
+  "برادر",
+  "همسر",
+  "خانم",
+  "اقا",
+  "رفیق",
+  "داش",
+  "پسر",
+  "دختر",
+]);
 
+const CONVERSATION_GUARD_BLOCKERS = new Set([
+  "نکن",
+  "نکنی",
+  "نکنید",
+  "نکنیم",
+  "نشه",
+  "نشو",
+  "نشود",
+  "نمیشه",
+  "نمیشود",
+  "نزن",
+  "نزنید",
+  "نبند",
+  "نبندید",
+  "نمیخوام",
+  "نمیخواهم",
+  "نباشه",
+  "نباشد",
+  "دیروز",
+  "پریروز",
+  "دیشب",
+  "پریشب",
+  "پارسال",
+  "قبلا",
+  "یادمه",
+  "کردم",
+  "کردی",
+  "کرد",
+  "کردیم",
+  "کردند",
+  "شدم",
+  "شدی",
+  "شد",
+  "شدیم",
+  "شدند",
+  "بود",
+  "بودم",
+  "بودی",
+  "بودیم",
+  "بودند",
+  "میشد",
+  "نشد",
+  "نشده",
+  "نکردم",
+  "نکردی",
+  "نکرد",
+  "نبود",
+  "گفتم",
+  "گفتی",
+  "گفت",
+  "گفتیم",
+  "اگه",
+  "اگر",
+  "شاید",
+  "احتمالا",
+  "کاش",
+  "کاشکی",
+]);
+
+/**
+ * Returns true when the transcript addresses a person rather than the smart-home assistant.
+ */
+export function isLikelyHumanAddressedSpeech(transcript: string): boolean {
+  const normalized = normalizePersianVoiceText(transcript);
+
+  if (!normalized) return false;
+
+  const tokens = normalized.split(" ");
+
+  for (let i = 0; i < tokens.length; i++) {
+    if (HUMAN_ADDRESSED_VOCATIVES.has(tokens[i])) {
       return true;
-    } catch (error) {
-      debugLog.warn("VoiceCommand", "SpeechRecognition start failed.", error);
-      stopAudioMonitorSafely();
-      recognitionActive = false;
-      hasStarted = false;
-      stopRequested = false;
-      activeSessionId = 0;
-      onCommandComplete = null;
-      deps.setIsListening(false);
-      deps.showToast(
-        "شروع ضبط صدا ناموفق بود. مجوز میکروفون و دسترسی مرورگر را بررسی کنید.",
-        "error",
-      );
-
-      return false;
     }
-  };
+  }
 
-  const stop = () => {
-    stopActiveRecognition();
-  };
+  return false;
+}
 
-  const cancel = () => {
-    const shouldAbort = recognitionActive || deps.getIsListening();
+/**
+ * Returns true when conversation guard should ignore negated, conditional, or past-tense chatter.
+ */
+export function shouldIgnoreSpeechInConversationGuard(transcript: string): boolean {
+  const normalized = normalizePersianVoiceText(transcript);
 
-    sessionId += 1;
-    activeSessionId = 0;
-    stopAudioMonitorSafely();
-    recognitionActive = false;
-    hasStarted = false;
-    stopRequested = false;
-    hasError = false;
-    finalTranscriptBuffer = "";
-    onCommandComplete = null;
-    deps.setIsListening(false);
-    deps.setTranscript("");
+  if (!normalized) return true;
 
-    if (recognition && shouldAbort) {
-      safelyAbortRecognition(recognition, "cancel");
+  if (isLikelyHumanAddressedSpeech(normalized)) return true;
+
+  const tokens = normalized.split(" ");
+
+  for (let i = 0; i < tokens.length; i++) {
+    if (CONVERSATION_GUARD_BLOCKERS.has(tokens[i])) {
+      return true;
     }
-  };
+  }
 
-  const dispose = () => {
-    cancel();
-
-    if (recognition) {
-      recognition.onstart = null;
-      recognition.onresult = null;
-      recognition.onerror = null;
-      recognition.onend = null;
-      recognition = null;
-    }
-  };
-
-  return { init, start, stop, cancel, dispose };
+  return false;
 }
