@@ -1240,9 +1240,7 @@ function stripTrailingPunctuation(trimmed: string): string {
  * Fuzzy Persian wake-word matcher for Always-On listening.
  */
 function normalizeWakeWordColloquialForm(value: string): string {
-  return value
-    .replaceAll("خونه", "خانه")
-    .replace(/(^|\s)هی(?=خانه)/g, "$1هی ");
+  return value.replaceAll("خونه", "خانه").replace(/(^|\s)هی(?=خانه)/g, "$1هی ");
 }
 
 /**

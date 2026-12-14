@@ -4,6 +4,7 @@ on:
   push:
     branches: ["main"]
     paths:
+      - ".github/workflows/codspeed.yml"
       - "benchmarks/**"
       - "features/iot/**"
       - "lib/asyncScheduler.ts"
@@ -20,6 +21,7 @@ on:
   pull_request:
     branches: ["main"]
     paths:
+      - ".github/workflows/codspeed.yml"
       - "benchmarks/**"
       - "features/iot/**"
       - "lib/asyncScheduler.ts"
@@ -49,6 +51,7 @@ jobs:
     name: Run ${{ matrix.suite }} benchmarks
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         suite: [sync, async]
     runs-on: codspeed-macro-x64-ryzen-9950x-ubuntu-24-04

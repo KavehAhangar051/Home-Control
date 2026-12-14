@@ -155,11 +155,11 @@ describe("Offline Persian voice fallback recovery & matching layer", () => {
 
     const wake = matchWakeWord("هیخونه چراغ روشن", "هی خانه");
     assert.equal(wake.matched, true);
-    assert.equal(wake.command, "چراغ روشن");
+    assert.equal(wake.remainder, "چراغ روشن");
 
     const spacedColloquialWake = matchWakeWord("هی خونه چراغ روشن", "هی خانه");
     assert.equal(spacedColloquialWake.matched, true);
-    assert.equal(spacedColloquialWake.command, "چراغ روشن");
+    assert.equal(spacedColloquialWake.remainder, "چراغ روشن");
 
     const multiResult = executeVoiceCommandFromCandidates(["نویز نامفهوم", "چراغ آشپزخانه روشن"], {
       segments: [{ pin: "15", title: "چراغ آشپزخانه", type: "output", group: "خانه" }],
