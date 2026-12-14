@@ -254,9 +254,9 @@ describe("Android native source generators", () => {
       );
       assert.match(gate, /vad.acceptWaveform\(frame\)[\s\S]*vad.isSpeechDetected\(\)/);
       assert.match(gate, /detector = null[\s\S]*vad.release\(\)/);
-      assert.match(dsp, /power < 40\.0 \* 40\.0/);
-      assert.ok(dsp.includes("(2600.0 / sqrt(power)).coerceIn(1.0, 6.0)"));
-      assert.ok(dsp.includes("kotlin.math.abs(x) - 24000.0"));
+      assert.match(dsp, /power < 10\.0 \* 10\.0/);
+      assert.ok(dsp.includes("(3000.0 / kotlin.math.sqrt(power)).coerceIn(1.0, 8.5)"));
+      assert.ok(dsp.includes("kotlin.math.abs(x) - 24576.0"));
       assert.ok(
         service.includes("audioRecord.getAudioSource() == MediaRecorder.AudioSource.UNPROCESSED"),
       );

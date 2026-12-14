@@ -32,12 +32,7 @@ import {
   resolveDashboardBodyScale,
   resolveDashboardHeadingScale,
 } from "@/lib/fonts";
-import {
-  isJsonBoolean,
-  isJsonNumber,
-  isJsonObject,
-  isJsonString,
-} from "@/lib/json";
+import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString } from "@/lib/json";
 import { readKvSync, removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
 import {
   isNotificationDisplayMode,
@@ -414,8 +409,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           setAnimationToggleEffect: (animationToggleEffect) => set({ animationToggleEffect }),
           themeTransitionVariant: DEFAULT_THEME_VARIANT,
           setThemeTransitionVariant: (themeTransitionVariant) => set({ themeTransitionVariant }),
-          resetThemeTransitionVariant: () =>
-            set({ themeTransitionVariant: DEFAULT_THEME_VARIANT }),
+          resetThemeTransitionVariant: () => set({ themeTransitionVariant: DEFAULT_THEME_VARIANT }),
           headerTitle: "کنترل هوشمند خانه",
           selectedFont: DEFAULT_DASHBOARD_FONT,
           headingScale: DEFAULT_DASHBOARD_HEADING_SCALE,
