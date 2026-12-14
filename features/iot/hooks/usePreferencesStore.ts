@@ -359,7 +359,7 @@ function readPersistedPreferences(raw: DecodedJson): JsonRecord {
     notificationsMode: record.notificationsMode,
     showSegmentSettingsMenus: record.showSegmentSettingsMenus,
     savedTrellisLayouts: record.savedTrellisLayouts,
-  } as Partial<PreferencesStoreState>;
+  };
 }
 
 export const usePreferencesStore = create<PreferencesStoreState>()(
