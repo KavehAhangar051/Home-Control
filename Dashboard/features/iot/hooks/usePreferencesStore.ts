@@ -43,7 +43,7 @@ import { readKvSync, removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
 import {
   isNotificationDisplayMode,
   type NotificationDisplayMode,
-} from "@/lib/notificationPreferences";
+} from "@/lib/notifications/policy";
 import {
   DEFAULT_SLIDER_STYLE,
   resolveSliderStyle,

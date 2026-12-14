@@ -198,7 +198,7 @@ describe("Android native source generators", () => {
       );
       assert.equal(service.match(/useSilero \? neuralSpeech/g)?.length, 2);
       assert.ok(service.includes("meanSq >= dynamicThresholdSq && speechLikeBand"));
-      assert.ok(service.includes("meanSq >= (dynamicThresholdSq * 0.52) && speechLikeBand"));
+      assert.ok(service.includes("meanSq >= (dynamicThresholdSq * 0.45) && speechLikeBand"));
       assert.match(
         service,
         /decoder\.reset\(engines\.recognizer\);\s+sileroVadGate\.reset\(\);\s+inSpeech = false/,
