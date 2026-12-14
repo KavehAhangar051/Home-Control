@@ -1242,7 +1242,7 @@ function stripTrailingPunctuation(trimmed: string): string {
 function normalizeWakeWordColloquialForm(value: string): string {
   return value
     .replaceAll("خونه", "خانه")
-    .replace(/(^|\\s)هی(?=خانه)/g, "$1هی ");
+    .replace(/(^|\s)هی(?=خانه)/g, "$1هی ");
 }
 
 /**
