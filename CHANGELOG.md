@@ -1,3 +1,8 @@
+## Dashboard 1.53.0 / Native 1.16.1 (79251) — Offline voice setup
+
+- Select Sherpa automatically when activating a model without active Vosk. Keep the preferred engine when both are available and offer a direct switch for earlier installs.
+- Separate model management, background listening, optional Silero voice detection and custom commands. New commands remain drafts until saved.
+
 ## Dashboard 1.52.0 / Native 1.16.0 (79250) — Silero VAD v6.3
 
 - Recommend Silero VAD v6.3 and show the verified model version in voice settings. Keep existing v5.1.2 imports and optional assets working without replacing user files.

@@ -697,7 +697,8 @@ fun main() {
     native.fail = true
     check(engine.transcribePcm16(pcm, 1, 3).isEmpty() && native.current.released)
     engine.close(); engine.close(); check(!engine.isAvailable() && native.releases == 1)
-    store.install(staging, "test.zip", true)
+    store.install(staging, "test.zip", true, hasActiveVosk = false)
+    check(store.activeEngine() == "sherpa")
     val ctc = store.models().single()
     check(ctc.name == "Shenava" && ctc.active && ctc.sizeBytes == 3L)
     store.setEngine("sherpa")
@@ -724,7 +725,7 @@ fun main() {
     OfflineRecognizer.invalid = false
     val rnnt = store.staging()
     for (name in listOf("tokens.txt", "encoder.int8.onnx", "decoder.onnx")) File(rnnt, name).writeText("x")
-    check(runCatching { store.install(rnnt, "bad", true) }.isFailure)
+    check(runCatching { store.install(rnnt, "bad", true, hasActiveVosk = false) }.isFailure)
     check(store.models().single().id == ctc.id)
     File(rnnt, "joiner-v1.onnx").writeText("x")
     check(SherpaAsrEngine.detectModelKind(rnnt) == "nemo_transducer")
@@ -735,12 +736,19 @@ fun main() {
     }
     OfflineRecognizer.invalid = true
     check(!SherpaAsrEngine(rnnt).isAvailable() && OfflineRecognizer.last.releases == 1)
-    store.install(rnnt, "RNNT.zip", false)
+    store.setEngine("vosk")
+    store.install(rnnt, "RNNT.zip", false, hasActiveVosk = false)
+    check(store.activeEngine() == "vosk" && store.models().single { it.active }.id == ctc.id)
     val second = store.models().single { !it.active }
     check(second.name == "RNNT")
-    check(runCatching { store.activate("../") }.isFailure)
+    check(runCatching { store.activate("../", false) }.isFailure)
     check(runCatching { store.delete("../") }.isFailure)
-    store.activate(second.id); store.delete(ctc.id)
+    store.activate(second.id, hasActiveVosk = true)
+    check(store.activeEngine() == "vosk")
+    store.activate(ctc.id, hasActiveVosk = false)
+    check(store.activeEngine() == "sherpa")
+    store.activate(second.id, hasActiveVosk = true)
+    store.delete(ctc.id)
     check(store.selectedDirectory()?.name == second.id)
     check(store.activeEngine() == "sherpa" && store.models().single().active)
     store.delete(second.id)

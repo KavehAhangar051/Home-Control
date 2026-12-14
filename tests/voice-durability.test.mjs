@@ -13,7 +13,10 @@ import {
 } from "../features/iot/services/voiceCommandJournal.ts";
 import { buildVoskGrammarHints } from "../features/iot/utils/voiceIntentMatching.ts";
 import { setActiveAuthUserSnapshot } from "../lib/authSessionBridge.ts";
-import { hasAndroidLocalSpeechModel } from "../lib/capacitor/android-permissions.ts";
+import {
+  hasAndroidLocalSpeechModel,
+  needsSherpaEngineSwitch,
+} from "../lib/capacitor/android-permissions.ts";
 import { STORAGE_KEYS } from "../lib/contracts/storageContracts.ts";
 import {
   hydrateLocalStorageVault,
@@ -394,4 +397,17 @@ test("Sherpa-only listening is available only after engine selection on a capabl
   assert.equal(hasAndroidLocalSpeechModel(false, { ...state, models: [] }), false);
   assert.equal(hasAndroidLocalSpeechModel(true, { ...state, activeEngine: "vosk" }), true);
   assert.equal(hasAndroidLocalSpeechModel(true, null), true);
+});
+
+test("Sherpa activation repairs a stranded engine only on capable APKs without active Vosk", () => {
+  const sherpa = { activeEngine: "vosk", supportsRecognition: true, models: [{ active: true }] };
+  assert.equal(needsSherpaEngineSwitch(sherpa, false), true);
+  assert.equal(needsSherpaEngineSwitch(sherpa, true), false);
+  assert.equal(needsSherpaEngineSwitch({ ...sherpa, activeEngine: "sherpa" }, false), false);
+  assert.equal(
+    needsSherpaEngineSwitch({ ...sherpa, supportsRecognition: undefined }, false),
+    false,
+  );
+  assert.equal(needsSherpaEngineSwitch({ ...sherpa, models: [{ active: false }] }, false), false);
+  assert.equal(hasAndroidLocalSpeechModel(false, { ...sherpa, models: [] }), false);
 });
