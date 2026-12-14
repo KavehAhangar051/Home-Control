@@ -21,6 +21,7 @@ describe("Offline Speaker Verification (Sherpa-ONNX 1.12.34)", () => {
       assert.match(svCode, /package com\.example\.testvoice/);
       assert.match(svCode, /SpeakerEmbeddingExtractor/);
       assert.match(svCode, /SpeakerEmbeddingManager/);
+      assert.match(svCode, /"user:" \+ f\.length\(\) \+ ":" \+ f\.lastModified\(\)/);
       assert.match(svCode, /fun isValidOnnxHeader\(/);
       assert.match(svCode, /fun installModel\(/);
       assert.match(svCode, /fun deleteModel\(/);
