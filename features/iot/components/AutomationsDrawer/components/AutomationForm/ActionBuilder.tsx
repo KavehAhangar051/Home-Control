@@ -25,10 +25,15 @@ export default function ActionBuilder({ actions, setActions }: ActionBuilderProp
   );
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between text-xs">
+    <div className="@container/action-builder min-w-0 space-y-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs">
         <span className="font-medium text-text-secondary">عملیات‌ها</span>
-        <span className="tabular-nums text-text-muted">{actions.length} مورد</span>
+        <span className="text-text-muted">
+          <bdi dir="ltr" className="tabular-nums">
+            {actions.length}
+          </bdi>{" "}
+          مورد
+        </span>
       </div>
 
       {actions.length === 0 && (
@@ -53,20 +58,30 @@ export default function ActionBuilder({ actions, setActions }: ActionBuilderProp
           return (
             <Card
               key={itemKey}
-              className="!relative !gap-2 !rounded-xl !border-border-color !bg-card-bg !p-3 group"
+              className="!relative !min-w-0 !gap-2 !rounded-xl !border-border-color !bg-card-bg !p-3 group"
             >
-              <DeleteButton
-                size="xs"
-                resetAfter={0}
-                onConfirm={() => removeAction(index)}
-                label={`حذف عملیات ${index + 1}`}
-                className="absolute -top-3 -end-2 z-10"
-              />
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <span className="min-w-0 break-words text-xs font-medium text-text-secondary">
+                  عملیات{" "}
+                  <bdi dir="ltr" className="tabular-nums">
+                    {index + 1}
+                  </bdi>
+                </span>
+                <DeleteButton
+                  size="default"
+                  resetAfter={0}
+                  onConfirm={() => removeAction(index)}
+                  label={`حذف عملیات ${index + 1}`}
+                  classNames={{
+                    confirmation: "[&_button]:min-h-11 [&_button]:min-w-11",
+                  }}
+                />
+              </div>
 
               {act.targetPin !== undefined ? (
                 <>
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="text-xs font-medium text-text-secondary bg-card-hover-bg border border-border-color px-2 py-1 rounded-md">
+                  <div className="flex min-w-0 flex-col items-stretch gap-2 @xs/action-builder:flex-row @xs/action-builder:items-center">
+                    <span className="self-start text-xs font-medium text-text-secondary bg-card-hover-bg border border-border-color px-2 py-1 rounded-md @xs/action-builder:self-auto">
                       پایه
                     </span>
                     <Select
@@ -74,41 +89,55 @@ export default function ActionBuilder({ actions, setActions }: ActionBuilderProp
                       value={act.targetPin}
                       onChange={(e) => updateAction(index, { targetPin: e.target.value })}
                       wrapperClassName="min-w-0 flex-1"
-                      className="h-9 bg-card-bg-solid p-2 rounded-lg text-xs"
+                      className="min-h-11 min-w-11 bg-card-bg-solid p-2 rounded-lg text-xs"
                     >
                       {controllableSegments.map((seg) => (
                         <option key={seg.id} value={seg.pin}>
-                          {seg.title} (GPIO {seg.pin})
+                          {seg.title} (
+                          <bdi dir="ltr" className="tabular-nums">
+                            GPIO {seg.pin}
+                          </bdi>
+                          )
                         </option>
                       ))}
                       {!controllableSegments.find((s) => s.pin === act.targetPin) && (
-                        <option value={act.targetPin}>پایه دستی: {act.targetPin}</option>
+                        <option value={act.targetPin}>
+                          پایه دستی:{" "}
+                          <bdi dir="ltr" className="tabular-nums">
+                            {act.targetPin}
+                          </bdi>
+                        </option>
                       )}
                     </Select>
                   </div>
-                  <div className="grid grid-cols-2 gap-1 p-1 bg-card-bg-solid rounded-lg border border-border-color">
+                  <fieldset
+                    aria-label={`حالت عملیات پایه ${act.targetPin}`}
+                    className="grid min-w-0 grid-cols-1 gap-1 p-1 bg-card-bg-solid rounded-lg border border-border-color @xs/action-builder:grid-cols-2"
+                  >
                     <Button
                       variant="ghost"
                       type="button"
+                      aria-pressed={act.actionOn}
                       onClick={() => updateAction(index, { actionOn: true })}
-                      className={`flex-1 min-h-9 py-1.5 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 ${act.actionOn ? "bg-accent3 text-accent3-foreground hover:bg-accent3 hover:text-accent3-foreground" : "bg-transparent text-text-secondary md:hover:bg-accent md:hover:text-foreground"}`}
+                      className={`flex-1 min-h-11 min-w-11 py-1.5 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 ${act.actionOn ? "bg-accent3 text-accent3-foreground hover:bg-accent3 hover:text-accent3-foreground" : "bg-transparent text-text-secondary md:hover:bg-accent md:hover:text-foreground"}`}
                     >
                       <Play strokeWidth={1.5} className="size-3.5" aria-hidden="true" /> روشن
                     </Button>
                     <Button
                       variant="ghost"
                       type="button"
+                      aria-pressed={!act.actionOn}
                       onClick={() => updateAction(index, { actionOn: false })}
-                      className={`flex-1 min-h-9 py-1.5 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destructive ${!act.actionOn ? "bg-destructive text-destructive-foreground hover:bg-destructive hover:text-destructive-foreground" : "bg-transparent text-text-secondary md:hover:bg-destructive/10 md:hover:text-destructive"}`}
+                      className={`flex-1 min-h-11 min-w-11 py-1.5 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destructive ${!act.actionOn ? "bg-destructive text-destructive-foreground hover:bg-destructive hover:text-destructive-foreground" : "bg-transparent text-text-secondary md:hover:bg-destructive/10 md:hover:text-destructive"}`}
                     >
                       <Square strokeWidth={1.5} className="size-3.5" aria-hidden="true" /> خاموش
                     </Button>
-                  </div>
+                  </fieldset>
                 </>
               ) : (
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-text-secondary bg-card-hover-bg border border-border-color px-2 py-1 rounded-md flex items-center gap-1">
-                    <Layers strokeWidth={1.5} className="size-3.5" />
+                <div className="flex min-w-0 flex-col items-stretch gap-2 @xs/action-builder:flex-row @xs/action-builder:items-center">
+                  <span className="flex self-start items-center gap-1 text-xs font-medium text-text-secondary bg-card-hover-bg border border-border-color px-2 py-1 rounded-md @xs/action-builder:self-auto">
+                    <Layers strokeWidth={1.5} className="size-3.5" aria-hidden="true" />
                     ماکرو
                   </span>
                   <Select
@@ -116,7 +145,7 @@ export default function ActionBuilder({ actions, setActions }: ActionBuilderProp
                     value={act.targetMacro}
                     onChange={(e) => updateAction(index, { targetMacro: e.target.value })}
                     wrapperClassName="min-w-0 flex-1"
-                    className="h-9 bg-card-bg-solid p-2 rounded-lg text-xs"
+                    className="min-h-11 min-w-11 bg-card-bg-solid p-2 rounded-lg text-xs"
                   >
                     <option value="" disabled>
                       یک ماکرو انتخاب کنید
@@ -134,22 +163,22 @@ export default function ActionBuilder({ actions, setActions }: ActionBuilderProp
         });
       })()}
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid min-w-0 grid-cols-1 gap-2 @xs/action-builder:grid-cols-2">
         <Button
           variant="ghost"
           type="button"
           onClick={() => addAction("pin")}
-          className="flex-1 min-h-11 py-2 border border-dashed border-border-color bg-card-bg rounded-lg text-xs font-medium text-text-primary hover:text-accent-foreground hover:bg-accent hover:border-accent3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 transition-colors flex items-center justify-center gap-1"
+          className="flex-1 min-h-11 min-w-11 py-2 border border-dashed border-border-color bg-card-bg rounded-lg text-xs font-medium text-text-primary hover:text-accent-foreground hover:bg-accent hover:border-accent3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 transition-colors flex items-center justify-center gap-1"
         >
-          <Plus strokeWidth={1.5} className="size-3.5" /> پایه
+          <Plus strokeWidth={1.5} className="size-3.5" aria-hidden="true" /> پایه
         </Button>
         <Button
           variant="ghost"
           type="button"
           onClick={() => addAction("macro")}
-          className="flex-1 min-h-11 py-2 border border-dashed border-border-color bg-card-bg rounded-lg text-xs font-medium text-text-primary hover:text-accent-foreground hover:bg-accent hover:border-accent3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 transition-colors flex items-center justify-center gap-1"
+          className="flex-1 min-h-11 min-w-11 py-2 border border-dashed border-border-color bg-card-bg rounded-lg text-xs font-medium text-text-primary hover:text-accent-foreground hover:bg-accent hover:border-accent3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 transition-colors flex items-center justify-center gap-1"
         >
-          <Plus strokeWidth={1.5} className="size-3.5" /> ماکرو
+          <Plus strokeWidth={1.5} className="size-3.5" aria-hidden="true" /> ماکرو
         </Button>
       </div>
     </div>
