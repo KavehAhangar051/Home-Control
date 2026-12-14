@@ -188,10 +188,12 @@ function isAstNode(value: object): value is ASTNode {
 
 function hasBlockEndingAt(node: ASTNode, end: number): boolean {
   const pending: ASTNode[] = [node];
+  const visited = new WeakSet<object>();
 
   while (pending.length > 0) {
     const current = pending.pop();
-    if (!current) continue;
+    if (!current || visited.has(current)) continue;
+    visited.add(current);
 
     const range = "range" in current ? current.range : undefined;
     if (
@@ -202,7 +204,9 @@ function hasBlockEndingAt(node: ASTNode, end: number): boolean {
       return true;
     }
 
-    for (const value of Object.values(current)) {
+    for (const [key, value] of Object.entries(current)) {
+      if (key === "parent") continue;
+
       if (Array.isArray(value)) {
         for (const child of value) {
           if (child !== null && typeof child === "object" && isAstNode(child)) {
