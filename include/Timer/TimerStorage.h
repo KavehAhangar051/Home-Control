@@ -18,7 +18,7 @@ namespace uniuno {
  */
 template <size_t MaxTimers = 32> class TimerStorage {
 public:
-  TimerStorage() : timeout_count_(0), interval_count_(0), generation_counter_(0) {
+  TimerStorage() : generation_counter_(0), timeout_count_(0), interval_count_(0) {
     for (size_t i = 0; i < MaxTimers; i++) {
       free_nodes_.push_back(&pool_[i]);
     }

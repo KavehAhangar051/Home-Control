@@ -1,4 +1,5 @@
 #include "PinTimerManager.h"
+#include <Timer/Timer.h>
 
 void PinTimerManager::clearEntryTimers(PinEntry* entry) {
   if (UNLIKELY(entry == nullptr)) return;

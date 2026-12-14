@@ -1,4 +1,5 @@
 #include "LightingEffectManager.h"
+#include <Timer/Timer.h>
 #include <Utilities/logging.h>
 
 namespace uniuno {

@@ -11,6 +11,9 @@ on:
       - "scripts/**"
       - "tools/pio.sh"
       - "platformio.ini"
+      - "CMakeLists.txt"
+      - "sdkconfig.defaults*"
+      - "partitions/**"
       - "*.csv"
       - ".github/workflows/ci.yml"
   pull_request:

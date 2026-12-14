@@ -11,7 +11,7 @@ namespace uniuno {
  */
 template <size_t MaxEvents = 32, size_t MaxListeners = 8> class BaseEventDispatcher {
 public:
-  BaseEventDispatcher() : dispatch_depth_(0), next_listener_id_(1) {}
+  BaseEventDispatcher() : next_listener_id_(1), dispatch_depth_(0) {}
   virtual ~BaseEventDispatcher() = default;
 
   uint32_t addListener(uint32_t event_hash, EventCallback callback, bool is_once = false) {

@@ -12,13 +12,17 @@ _is_core3 = "core3" in str(env.get("PIOENV", ""))
 for _target_env in (env, projenv):
     for _flag_key in ("CXXFLAGS", "CCFLAGS"):
         if _flag_key in _target_env:
-            _drop = ("-fexceptions", "-frtti") if _is_core3 else ("-fexceptions", "-frtti", "-std=gnu++11")
+            _drop = (
+                ("-fexceptions", "-frtti")
+                if _is_core3
+                else ("-fexceptions", "-frtti", "-std=gnu++11", "-std=c++11", "-std=gnu++14")
+            )
             _target_env[_flag_key] = [
                 f for f in _target_env[_flag_key] if f not in _drop
             ]
-    _cxx_add = ["-fno-exceptions", "-fno-rtti"]
+    _cxx_add = ["-fno-exceptions", "-fno-rtti", "-Wno-error=address", "-Wno-error=maybe-uninitialized"]
     if not _is_core3:
-        _cxx_add.insert(0, "-std=gnu++14")
+        _cxx_add.append("-std=gnu++14")
     _target_env.AppendUnique(CXXFLAGS=_cxx_add)
 
 
