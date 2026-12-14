@@ -45,6 +45,7 @@ export async function prewarmKotlinVoiceGrammar(
       grammarBiasEnabled: options.grammarBiasEnabled ?? true,
       grammarPhrases: options.grammarPhrases?.slice(0, 240) ?? [],
     };
+
     if (options.wakeFeedbackEnabled !== undefined) {
       grammarOptions.wakeFeedbackEnabled = options.wakeFeedbackEnabled;
     }

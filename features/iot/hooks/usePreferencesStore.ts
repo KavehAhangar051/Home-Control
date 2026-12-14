@@ -207,6 +207,9 @@ export interface PreferencesStoreState extends VoicePreferences {
   deleteTrellisLayout: (id: string) => void;
 }
 
+type PersonaPlacePatch = Pick<PreferencesStoreState, "personaPlace"> &
+  Partial<Pick<PreferencesStoreState, "dashboardTheme">>;
+
 export const PREFERENCES_STORAGE_KEY = STORAGE_KEYS.PREFERENCES;
 const MAX_SAVED_TRELLIS_LAYOUTS = 12;
 
@@ -387,9 +390,10 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             const resolved = resolvePersonaPlace(place);
             const recommended = getPersonaRecommendation(resolved);
 
-            const next: { personaPlace: string; dashboardTheme?: DashboardThemeId } = {
+            const next: PersonaPlacePatch = {
               personaPlace: resolved,
             };
+
             if (recommended) next.dashboardTheme = recommended;
             set(next);
           },
@@ -544,6 +548,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 if (!merged.accentColor) delete merged.accentColor;
 
                 if (!merged.backgroundColor) delete merged.backgroundColor;
+
                 if (!merged.sliderVariant) delete merged.sliderVariant;
 
                 if (Object.keys(merged).length === 0) delete next[segmentId];
@@ -574,6 +579,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 if (!merged.accentColor) delete merged.accentColor;
 
                 if (!merged.pattern || merged.pattern === "none") delete merged.pattern;
+
                 if (!merged.backgroundPattern) delete merged.backgroundPattern;
 
                 if (Object.keys(merged).length === 0) delete next[key];
@@ -647,6 +653,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             const dashboardTheme = resolveDashboardThemeId(
               isJsonString(persisted.dashboardTheme) ? persisted.dashboardTheme : undefined,
             );
+
             const personaPlace = resolvePersonaPlace(
               isJsonString(persisted.personaPlace) ? persisted.personaPlace : undefined,
             );
@@ -660,6 +667,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 : readSavedDisplayMode();
 
             const rawProfile = persisted.userProfile;
+
             const userProfile: UserProfile = isJsonObject(rawProfile)
               ? {
                   profileId: isJsonString(rawProfile.profileId) ? rawProfile.profileId : "",
