@@ -278,13 +278,13 @@ export default function AuxNodeModal() {
     const trimmedName = name.trim();
 
     if (!trimmedName) {
-      setFieldError("نام برد کمکی را وارد کنید.", "name");
+      setFieldError("نام برد کمکی را وارد کن.", "name");
 
       return;
     }
 
     if (duplicateGroup) {
-      setFieldError(`گروه «${trimmedName}» قبلاً وجود دارد؛ نام دیگری انتخاب کنید.`, "name");
+      setFieldError(`گروه «${trimmedName}» قبلاً وجود دارد؛ نام دیگری انتخاب کن.`, "name");
 
       return;
     }
@@ -506,7 +506,7 @@ export default function AuxNodeModal() {
                         </div>
                         <p id={macHintId} className="text-xs leading-5 text-text-secondary">
                           آدرس MAC شناسه یکتای برد در شبکه است؛ آن را از تنظیمات یا برچسب همان برد
-                          وارد کنید.
+                          وارد کن.
                         </p>
                         <Input
                           id={macId}

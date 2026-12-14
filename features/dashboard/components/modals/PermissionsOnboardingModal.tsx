@@ -281,7 +281,7 @@ export default function PermissionsOnboardingModal() {
     const opened = await openDashboardAppSettings();
 
     if (!opened) {
-      showToast("برای تغییر مجوز میکروفون، تنظیمات سایت را در مرورگر باز کنید.", "error");
+      showToast("برای تغییر مجوز میکروفون، تنظیمات سایت را در مرورگر باز کن.", "error");
     }
   };
 
@@ -371,8 +371,8 @@ export default function PermissionsOnboardingModal() {
                               />
                             </CardTitle>
                             <p className="text-xs leading-6 text-text-secondary">
-                              مجوزهای موردنیاز را انتخاب کنید؛ وضعیت سیستم و انتخاب‌های داشبورد
-                              جداگانه نگهداری می‌شوند.
+                              مجوزهای موردنیاز را انتخاب کن؛ وضعیت سیستم و انتخاب‌های داشبورد جداگانه
+                              نگهداری می‌شوند.
                             </p>
                           </div>
 
@@ -527,8 +527,8 @@ export default function PermissionsOnboardingModal() {
                                   <Info aria-hidden="true" className="size-4" />
                                   <AlertTitle>برخی دسترسی‌ها فعال نشده‌اند</AlertTitle>
                                   <AlertDescription>
-                                    در اپلیکیشن، مجوزها را از تنظیمات دستگاه فعال کنید. در نسخه وب،
-                                    تنظیمات مجوزهای سایت در مرورگر را بررسی کنید.
+                                    در اپلیکیشن، مجوزها را از تنظیمات دستگاه فعال کن. در نسخه وب،
+                                    تنظیمات مجوزهای سایت در مرورگر را بررسی کن.
                                   </AlertDescription>
                                   {blockedIds.includes("microphone") && (
                                     <Button

@@ -1,4 +1,4 @@
-> **وضعیت سند — ۳ دسامبر ۲۰۲۶:** این سند شرح تاریخی مدل قدیمیِ دو فایل JSON و فرایند Two-Phase Hydration است. نام فایل‌ها، ساختارها و نمونه payloadها لزوماً با قرارداد فعلی سازگار نیستند و مرجع پیاده‌سازی محسوب نمی‌شوند. قرارداد جاری را از سورس داشبورد، [Cloudflare Worker](https://github.com/KavehAhangar051/Home-Control-DB/blob/main/src/routes/config.route.ts) و [تولیدکنندهٔ ESP_CFG_V2](https://github.com/KavehAhangar051/Home-Control-DB/blob/main/src/utils/esp-config.ts) استخراج کنید و پیش از تغییر با Firmware تطبیق دهید.
+> **وضعیت سند — ۳ دسامبر ۲۰۲۶:** این سند شرح تاریخی مدل قدیمیِ دو فایل JSON و فرایند Two-Phase Hydration است. نام فایل‌ها، ساختارها و نمونه payloadها لزوماً با قرارداد فعلی سازگار نیستند و مرجع پیاده‌سازی محسوب نمی‌شوند. قرارداد جاری را از سورس داشبورد، [Cloudflare Worker](https://github.com/KavehAhangar051/Home-Control-DB/blob/main/src/routes/config.route.ts) و [تولیدکنندهٔ ESP_CFG_V2](https://github.com/KavehAhangar051/Home-Control-DB/blob/main/src/utils/esp-config.ts) استخراج کن و پیش از تغییر با Firmware تطبیق بده.
 
 # سند معماری و ساختار فایل‌های تنظیمات داشبورد (Dashboard Two-Phase Configuration Specs)
 

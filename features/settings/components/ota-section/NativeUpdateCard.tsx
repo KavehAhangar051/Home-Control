@@ -237,7 +237,7 @@ export default function NativeUpdateCard({
                   </p>
                   {isPlayStoreInstall ? (
                     <UpdateNotice tone="warning">
-                      برنامه را از همان فروشگاه Google Play به‌روز کنید.
+                      برنامه را از همان فروشگاه Google Play به‌روز کن.
                     </UpdateNotice>
                   ) : canDownloadDirectly ? (
                     <>
@@ -255,12 +255,11 @@ export default function NativeUpdateCard({
                       </button>
                       {opened ? (
                         <UpdateNotice tone="success">
-                          پس از دریافت، فایل را از اعلان دانلودها باز کنید. برنامهٔ قبلی را حذف
-                          نکنید.
+                          پس از دریافت، فایل را از اعلان دانلودها باز کن. برنامهٔ قبلی را حذف نکن.
                         </UpdateNotice>
                       ) : (
                         <p className="text-xs leading-5 text-text-secondary">
-                          فایل را پس از دریافت، بدون حذف برنامه نصب کنید.
+                          فایل را پس از دریافت، بدون حذف برنامه نصب کن.
                         </p>
                       )}
                     </>

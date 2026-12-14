@@ -154,7 +154,7 @@ export function VoiceCommandViewCard({
           )}
         </div>
       ) : (
-        <p className="text-xs leading-5 text-warning">بدون عملیات · فرمان را ویرایش کنید</p>
+        <p className="text-xs leading-5 text-warning">بدون عملیات · فرمان را ویرایش کن</p>
       )}
     </VoiceCommandCardFrame>
   );

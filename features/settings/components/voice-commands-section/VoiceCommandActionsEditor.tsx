@@ -58,12 +58,12 @@ export function VoiceCommandActionsEditor({
 
       {!canAdd ? (
         <p role="status" className="text-xs leading-5 text-text-secondary">
-          قطعهٔ قابل کنترل یا ماکرویی وجود ندارد. ابتدا یک خروجی یا ماکرو تعریف کنید.
+          قطعهٔ قابل کنترل یا ماکرویی وجود ندارد. ابتدا یک خروجی یا ماکرو تعریف کن.
         </p>
       ) : (
         !tempActions.length && (
           <p role="status" className="text-xs leading-5 text-text-secondary">
-            برای ذخیرهٔ فرمان، دست‌کم یک عملیات اضافه کنید.
+            برای ذخیرهٔ فرمان، دست‌کم یک عملیات اضافه کن.
           </p>
         )
       )}

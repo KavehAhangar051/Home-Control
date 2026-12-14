@@ -222,7 +222,7 @@ export default function TrellisChromeBar({
                 <div className="mt-2.5 border-t border-border-color/70 pt-2">
                   {savedLayouts.length === 0 ? (
                     <p className="px-1 py-2 text-center text-xs text-text-secondary">
-                      پنل‌ها را دلخواه بچینید و با یک نام ذخیره کنید
+                      پنل‌ها را به دلخواه بچین و با یک نام ذخیره کن
                     </p>
                   ) : (
                     <div className="flex max-h-48 flex-col gap-1 overflow-y-auto overscroll-contain">

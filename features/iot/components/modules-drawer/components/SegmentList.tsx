@@ -348,7 +348,7 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
           <p className="text-sm font-semibold text-text-primary">
             قطعه‌ای با این جست‌وجو یا فیلتر پیدا نشد
           </p>
-          <p className="text-xs text-text-secondary">عبارت جست‌وجو یا فیلترها را تغییر دهید.</p>
+          <p className="text-xs text-text-secondary">عبارت جست‌وجو یا فیلترها را تغییر بده.</p>
           <Button
             variant="outline"
             size="lg"

@@ -202,15 +202,15 @@ export default function DashboardThemeSection() {
           موتور تم داشبورد
         </h3>
         <p className="text-xs leading-5 text-text-muted">
-          موتور بر اساس محلی که هوشمند می‌کنید، تم مناسب شما را انتخاب می‌کند. می‌توانید پس از پیشنهاد،
-          تم را به‌دلخواه عوض کنید.
+          نوع فضا را انتخاب کن تا موتور تم پیشنهادی را نمایش دهد. بعد از دیدن پیشنهاد، می‌توانی تم را
+          خودت تغییر بدهی.
         </p>
       </div>
 
-      {/* ۱. محل شما → ورودی موتور */}
+      {/* ۱. موقعیت → ورودی موتور */}
       <fieldset className="space-y-2">
-        <legend className="sr-only">محل شما</legend>
-        <p className="text-xs font-medium text-text-secondary">محل شما</p>
+        <legend className="sr-only">نوع فضا</legend>
+        <p className="text-xs font-medium text-text-secondary">نوع فضا</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
           {PERSONA_PLACE_OPTIONS.map((place) => {
             const Icon = readPersonaIcon(place.id);
@@ -264,7 +264,7 @@ export default function DashboardThemeSection() {
       {personaPlace && recommendation && differsFromRecommendation && (
         <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5">
           <p className="min-w-0 flex-1 text-xs leading-5 text-text-secondary">
-            تم انتخابی شما با پیشنهاد موتور بر اساس محل («{persona?.title}») مغایرت دارد.
+            تم انتخابی‌ات با پیشنهاد موتور بر اساس محل («{persona?.title}») مغایرت دارد.
           </p>
           <button
             type="button"
@@ -278,7 +278,7 @@ export default function DashboardThemeSection() {
 
       {!personaPlace && (
         <p className="text-xs leading-5 text-text-muted">
-          برای دریافت پیشنهاد هوشمند، ابتدا محل خود را انتخاب کنید؛ موتور بر اساس آن تم مناسب را
+          برای دریافت پیشنهاد هوشمند، ابتدا محل خود را انتخاب کن؛ موتور بر اساس آن تم مناسب را
           پیشنهاد می‌دهد.
         </p>
       )}

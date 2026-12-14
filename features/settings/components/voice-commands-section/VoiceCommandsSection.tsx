@@ -60,19 +60,19 @@ export default function VoiceCommandsSection() {
     );
 
     if (phraseError === "duplicate") {
-      showToast("این عبارت قبلاً برای فرمان دیگری ثبت شده است. عبارت دیگری بنویسید.", "error");
+      showToast("این عبارت قبلاً برای فرمان دیگری ثبت شده است. عبارت دیگری بنویس.", "error");
 
       return;
     }
 
     if (phraseError === "empty") {
-      showToast("عبارت فرمان صوتی را وارد کنید.", "error");
+      showToast("عبارت فرمان صوتی را وارد کن.", "error");
 
       return;
     }
 
     if (!tempActions.length) {
-      showToast("دست‌کم یک عملیات برای فرمان اضافه کنید.", "error");
+      showToast("دست‌کم یک عملیات برای فرمان اضافه کن.", "error");
 
       return;
     }
@@ -124,7 +124,7 @@ export default function VoiceCommandsSection() {
 
         <p className="text-xs leading-6 text-text-secondary">
           برنامه فرمان‌هایی مثل «لامپ آشپزخانه را روشن کن» را از روی نام قطعه می‌فهمد و نیازی به ثبت
-          آن‌ها نیست. اینجا برای عبارت‌های کوتاه یا سفارشی مثل «حالت شب» یک یا چند عملیات تعریف کنید.
+          آن‌ها نیست. اینجا برای عبارت‌های کوتاه یا سفارشی مثل «حالت شب» یک یا چند عملیات تعریف کن.
         </p>
       </div>
 

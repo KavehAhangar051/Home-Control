@@ -185,7 +185,7 @@ export function planSaveHwModule(params: {
   const trimmedTitle = input.title.trim();
 
   if (!trimmedTitle) {
-    return { ok: false, errorMessage: "نام ماژول را وارد کنید." };
+    return { ok: false, errorMessage: "نام ماژول را وارد کن." };
   }
 
   const chipCount = Math.min(

@@ -95,7 +95,7 @@ export const useVoiceCommand = () => {
   const startListening = useCallback(
     (onComplete?: VoiceRecognitionCompleteHandler, options?: VoiceRecognitionStartOptions) => {
       if (!sessionRef.current) {
-        showToast("مرورگر شما از قابلیت تشخیص صدا پشتیبانی نمی‌کند.", "error");
+        showToast("مرورگرت از تشخیص صدا پشتیبانی نمی‌کند.", "error");
 
         return;
       }

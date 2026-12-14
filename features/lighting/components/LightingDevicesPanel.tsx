@@ -265,7 +265,7 @@ export default function LightingDevicesPanel({
           <div className="space-y-fluid-unit">
             <h2 className="heading-panel">کنترل یکپارچه روشنایی</h2>
             <p className="text-xs text-text-secondary">
-              همه تجهیزات روشنایی خانه را یکجا روشن، خاموش یا تنظیم نور کنید.
+              همه تجهیزات روشنایی خانه را یکجا روشن، خاموش یا تنظیم نور کن.
             </p>
           </div>
 

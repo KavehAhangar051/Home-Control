@@ -233,7 +233,7 @@ function isGitTagRefEntry(value: unknown): value is { ref: string } {
 
 function throwGitHubHttpError(status: number, failureLabel: string): never {
   if (status === 403) {
-    throw new Error("محدودیت درخواست GitHub API اعمال شده است. کمی بعد دوباره تلاش کنید.");
+    throw new Error("محدودیت درخواست GitHub API اعمال شده است. کمی بعد دوباره تلاش کن.");
   }
 
   throw new Error(`${failureLabel} (HTTP ${status}).`);

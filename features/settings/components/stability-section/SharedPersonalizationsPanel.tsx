@@ -39,7 +39,7 @@ export default function SharedPersonalizationsPanel() {
   const refreshItems = useCallback(async () => {
     if (!activeUserId) {
       setItems([]);
-      setLoadError("برای مشاهده و اشتراک‌گذاری تنظیمات، ابتدا وارد حساب کاربری شوید.");
+      setLoadError("برای مشاهده و اشتراک‌گذاری تنظیمات، ابتدا وارد حساب کاربری شو.");
 
       return;
     }

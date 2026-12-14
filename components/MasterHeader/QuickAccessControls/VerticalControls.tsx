@@ -219,7 +219,7 @@ export default function VerticalControls({
     const activeSubId = getActiveSubItemId(view);
 
     const tooltipLabel = isDisabled
-      ? `${meta.title} — برای فعال‌سازی، یک خروجی با نوع «تجهیزات روشنایی» اضافه کنید`
+      ? `${meta.title} — برای فعال‌سازی، یک خروجی با نوع «تجهیزات روشنایی» اضافه کن`
       : meta.title;
 
     const navButton = (

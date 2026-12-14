@@ -281,7 +281,7 @@ export function useAddSegmentForm(
 
     if (sourceMode === "virtual") {
       if (!selectedAuxNode) {
-        setValidationError("ابتدا یک برد کمکی (ESP) انتخاب یا ثبت کنید.");
+        setValidationError("ابتدا یک برد کمکی (ESP) انتخاب یا ثبت کن.");
 
         return false;
       }
@@ -300,7 +300,7 @@ export function useAddSegmentForm(
 
       if (!trimmedRemote) {
         setValidationError(
-          "شماره پایه روی برد کمکی را وارد یا از پایه‌های پیشنهادی انتخاب کنید.",
+          "شماره پایه روی برد کمکی را وارد یا از پایه‌های پیشنهادی انتخاب کن.",
           "remote-pin",
         );
 
@@ -331,7 +331,7 @@ export function useAddSegmentForm(
 
       if (isOutputSegmentType(selectedType) && outputCategory === "") {
         setValidationError(
-          "لطفاً نوع دستگاه متصل به این خروجی را انتخاب کنید (تجهیزات روشنایی یا سایر تجهیزات).",
+          "نوع دستگاه متصل به این خروجی را انتخاب کن (تجهیزات روشنایی یا سایر تجهیزات).",
           "output-category",
         );
 
@@ -345,7 +345,7 @@ export function useAddSegmentForm(
 
     if (!finalPin) {
       setValidationError(
-        "شماره پایه (GPIO) را وارد یا از پایه‌های پیشنهادی انتخاب کنید.",
+        "شماره پایه (GPIO) را وارد یا از پایه‌های پیشنهادی انتخاب کن.",
         "local-pin",
       );
 
@@ -385,7 +385,7 @@ export function useAddSegmentForm(
 
     if (isOutputSegmentType(selectedType) && outputCategory === "") {
       setValidationError(
-        "لطفاً نوع دستگاه متصل به این خروجی را انتخاب کنید (تجهیزات روشنایی یا سایر تجهیزات).",
+        "نوع دستگاه متصل به این خروجی را انتخاب کن (تجهیزات روشنایی یا سایر تجهیزات).",
         "output-category",
       );
 

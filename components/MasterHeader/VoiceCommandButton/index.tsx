@@ -22,7 +22,7 @@ export default function VoiceCommandButton(props: VoiceCommandButtonProps) {
     );
 
   return (
-    <SidebarTooltip label="فرمان صوتی (نگه دارید)" enabled>
+    <SidebarTooltip label="فرمان صوتی (نگه دار)" enabled>
       {button}
     </SidebarTooltip>
   );

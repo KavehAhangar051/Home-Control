@@ -35,7 +35,7 @@ function canEditSegmentConfig(target: string): boolean {
     allowed: false,
     detail: "تلاش برای تغییر تنظیمات سگمنت بدون مجوز پیکربندی سخت‌افزار",
   });
-  useIoTStore.getState().showToast("شما مجوز ویرایش تنظیمات قطعات را ندارید.", "error");
+  useIoTStore.getState().showToast("مجوز ویرایش تنظیمات قطعات را نداری.", "error");
 
   return false;
 }

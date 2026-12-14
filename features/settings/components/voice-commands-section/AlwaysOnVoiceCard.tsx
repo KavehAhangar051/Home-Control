@@ -166,7 +166,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel, usingSherpa }: AlwaysOnVoice
     if (toggling) return;
 
     if (!hasActiveModel && nextEnabled) {
-      showToast("برای گوش دادن همیشگی، ابتدا یک مدل محلی نصب و فعال کنید.", "error");
+      showToast("برای گوش دادن همیشگی، ابتدا یک مدل محلی نصب و فعال کن.", "error");
 
       return;
     }
@@ -400,7 +400,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel, usingSherpa }: AlwaysOnVoice
                     <span className="min-w-0 break-words">تقویت تشخیص فرمان</span>
                   </span>
                   <span className="block break-words text-xs leading-5 text-text-secondary">
-                    مدل روی نام تجهیزات و فرمان‌های شما تمرکز می‌کند.
+                    مدل روی نام تجهیزات و فرمان‌هایی که استفاده می‌کنی تمرکز می‌کند.
                   </span>
                 </div>
                 <GrainToggleEffect
@@ -601,7 +601,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel, usingSherpa }: AlwaysOnVoice
                 </Select>
                 {keepListening && (
                   <p className="text-xs leading-5 text-text-secondary">
-                    قبل از بستن، به برد در شبکهٔ محلی وصل شوید. فقط فرمان‌های دقیق روشن و خاموش و
+                    قبل از بستن، به برد در شبکهٔ محلی وصل شو. فقط فرمان‌های دقیق روشن و خاموش و
                     ماکروهای ساده تا پایان نشست ارسال می‌شوند. فرمان ناموفق برای بعد ذخیره نمی‌شود.
                   </p>
                 )}

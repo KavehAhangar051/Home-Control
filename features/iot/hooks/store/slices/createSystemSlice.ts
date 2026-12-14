@@ -37,7 +37,7 @@ export const createSystemSlice: StateCreator<IoTStoreState, [], [], SystemSlice>
         voiceCommands instanceof Function ? voiceCommands(state.voiceCommands) : voiceCommands;
 
       if (voiceScope() && !saveVoiceEdits(state.voiceCommands, next)) {
-        state.showToast("ذخیرهٔ محلی فرمان‌ها ممکن نشد؛ قبل از خروج همگام‌سازی کنید.", "error");
+        state.showToast("ذخیرهٔ محلی فرمان‌ها ممکن نشد؛ قبل از خروج همگام‌سازی کن.", "error");
       }
 
       return { voiceCommands: next };
