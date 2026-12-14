@@ -35,7 +35,7 @@ Status values: TODO, IN PROGRESS, DONE, BLOCKED (include reason), or REJECTED (i
 - Framework: Next.js App Router, React, strict TypeScript, Zustand, Tailwind CSS.
 - Package manager: Bun; bun.lock is the committed lockfile.
 - Current locked runtime versions: Next.js 16.5.1, React 19.3.1, React DOM 19.3.1.
-- Tests: 49 Node test files using node:test and tests/ts-loader.mjs; there is no dedicated lighting authorization test file.
+- Tests: 48 Node test files using node:test and tests/ts-loader.mjs; there is no dedicated lighting authorization test file.
 - GitHub Actions: 18 workflow files, 83 uses references; 18 are pinned to full commit SHAs and 65 use mutable tags.
 - Current package commands:
   - bun run dev — Next.js development server.
