@@ -54,6 +54,20 @@ export function hasAndroidLocalSpeechModel(
   );
 }
 
+/** Older recognition-capable APKs select the model without switching the engine.
+ * Only repair that split after an explicit activation, never on read or cancellation. */
+export function needsSherpaEngineSwitch(
+  state: AndroidSherpaModelsState,
+  hasActiveVosk: boolean,
+): boolean {
+  return (
+    !hasActiveVosk &&
+    state.supportsRecognition === true &&
+    state.activeEngine === "vosk" &&
+    state.models.some((model) => model.active)
+  );
+}
+
 type SherpaImportResult = AndroidSherpaModelsState | { cancelled: true };
 
 export interface AndroidSileroVadState {

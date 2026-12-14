@@ -155,9 +155,12 @@ class SherpaModelStore(filesDir: File, private val prefs: SharedPreferences) {
         prefs.edit().putString(ENGINE, engine).apply()
     }
 
-    fun activate(id: String) {
+    fun activate(id: String, hasActiveVosk: Boolean) {
         require(valid(id)) { "مدل انتخاب‌شده معتبر نیست." }
-        prefs.edit().putString(ACTIVE, id).apply()
+        // Publish the selected model and engine together before the service reloads.
+        val editor = prefs.edit().putString(ACTIVE, id)
+        if (!hasActiveVosk) editor.putString(ENGINE, "sherpa")
+        editor.apply()
     }
 
     fun delete(id: String) {
@@ -183,7 +186,7 @@ class SherpaModelStore(filesDir: File, private val prefs: SharedPreferences) {
 
     fun staging(): File = File(root, ".import-" + UUID.randomUUID()).also { check(it.mkdirs()) }
 
-    fun install(staging: File, displayName: String?, activate: Boolean) {
+    fun install(staging: File, displayName: String?, activate: Boolean, hasActiveVosk: Boolean) {
         require(staging.parentFile == root && staging.name.startsWith(".import-"))
         val candidates = staging.walkTopDown().maxDepth(4)
             .onEnter { !it.name.equals("__MACOSX") }
@@ -195,7 +198,7 @@ class SherpaModelStore(filesDir: File, private val prefs: SharedPreferences) {
         File(model, NAME).writeText(name)
         val id = UUID.randomUUID().toString().replace("-", "")
         check(model.renameTo(File(root, id)))
-        if (activate) this.activate(id)
+        if (activate) this.activate(id, hasActiveVosk)
     }
 }
 `;
