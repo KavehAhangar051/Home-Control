@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { ArrowUp } from "@/components/ui/hugeicons-groups/shell";
@@ -11,7 +11,8 @@ import { PresenceGate } from "@/lib/presence-gate";
 
 export default function ScrollToTopButton() {
   const [isVisible, setIsVisible] = useState(false);
-  const reduceMotion = useDashboardReducedMotion();
+  const systemReduced = useReducedMotion();
+  const reduceMotion = useDashboardReducedMotion() || systemReduced === true;
   const activeGroupId = useIoTStore((s) => s.activeGroupId);
   const activeSegmentId = useIoTStore((s) => s.activeSegmentId);
   const isDragging = !!activeGroupId || !!activeSegmentId;
@@ -23,13 +24,13 @@ export default function ScrollToTopButton() {
     if (scrollContainer) {
       scrollContainer.scrollTo({
         top: 0,
-        behavior: "smooth",
+        behavior: reduceMotion ? "auto" : "smooth",
       });
     }
 
     window.scrollTo({
       top: 0,
-      behavior: "smooth",
+      behavior: reduceMotion ? "auto" : "smooth",
     });
   };
 
@@ -93,7 +94,7 @@ export default function ScrollToTopButton() {
                           reduceMotion ? undefined : { scale: 0.96, transition: SPRING_PRESS }
                         }
                         onClick={scrollToTop}
-                        className="p-3 rounded-xl border border-border-color bg-card-hover-bg text-text-secondary hover:text-text-primary hover:bg-accent transition-[background-color,color,border-color] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-ring group"
+                        className="inline-flex size-11 min-h-11 min-w-11 items-center justify-center rounded-xl border border-border-color bg-card-hover-bg text-text-secondary hover:text-text-primary hover:bg-accent transition-[background-color,color,border-color] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-ring group"
                         aria-label="بازگشت به بالا"
                       >
                         <ArrowUp
