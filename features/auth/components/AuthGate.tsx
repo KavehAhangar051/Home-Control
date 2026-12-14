@@ -232,7 +232,7 @@ export function AuthGate() {
             {status?.offlineFallback && (
               <div
                 role="status"
-                className="flex items-start gap-2.5 rounded-xl border border-warning/35 bg-warning-soft px-3 py-2.5 text-xs leading-6 text-amber-800 dark:text-amber-300"
+                className="flex items-start gap-2.5 rounded-xl border border-warning/35 bg-warning-soft px-3 py-2.5 text-xs leading-6 text-warning"
               >
                 <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <p>
