@@ -28,17 +28,20 @@ export default function VoiceCommandsSection() {
     Array<{ targetPin?: string; targetMacro?: string; actionOn?: boolean }>
   >([]);
 
-  const handleAddCommand = () => {
-    const newCommand = {
-      id: `voice_${Date.now()}`,
-      phrase: "فرمان جدید",
-      actions: [],
-      matchingMode: "semantic" as const,
-    };
+  const [draftId, setDraftId] = useState<string | null>(null);
 
-    setVoiceCommands((current) => [...current, newCommand]);
-    setEditingCommandId(newCommand.id);
-    setNewCommandPhrase(newCommand.phrase);
+  const commands = draftId
+    ? [
+        { id: draftId, phrase: "", actions: [], matchingMode: "semantic" as const },
+        ...voiceCommands,
+      ]
+    : voiceCommands;
+
+  const handleAddCommand = () => {
+    const id = `voice_${Date.now()}`;
+    setDraftId(id);
+    setEditingCommandId(id);
+    setNewCommandPhrase("");
     setMatchingMode("semantic");
     setTempActions([]);
   };
@@ -58,18 +61,19 @@ export default function VoiceCommandsSection() {
       return;
     }
 
+    const saved = {
+      id,
+      phrase: trimmedPhrase,
+      matchingMode,
+      actions: tempActions.map((a) => ({ ...a })),
+    };
+
     setVoiceCommands((current) =>
-      current.map((cmd) =>
-        cmd.id === id
-          ? {
-              ...cmd,
-              phrase: trimmedPhrase,
-              matchingMode,
-              actions: tempActions.map((a) => ({ ...a })),
-            }
-          : cmd,
-      ),
+      draftId === id
+        ? [...current, saved]
+        : current.map((cmd) => (cmd.id === id ? { ...cmd, ...saved } : cmd)),
     );
+    setDraftId(null);
     setEditingCommandId(null);
   };
 
@@ -79,32 +83,33 @@ export default function VoiceCommandsSection() {
       dir="rtl"
       aria-labelledby="voice-commands-heading"
     >
-      <div className="flex flex-col gap-fluid-xs rounded-xl border border-border-color/80 bg-bg-primary/50 p-fluid-sm @xl/settings-card:flex-row @xl/settings-card:items-center @xl/settings-card:justify-between">
-        <div className="flex min-w-0 items-center justify-between gap-2 sm:justify-start">
-          <h2 id="voice-commands-heading" className="heading-panel">
-            دستورات صوتی
-          </h2>
+      <h2 id="voice-commands-heading" className="heading-panel">
+        دستورات صوتی
+      </h2>
+      {isAndroidNative && canUseVoice && <SpeechModelManager />}
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h3 className="heading-item">فرمان‌های من</h3>
           <span className="rounded-md border border-border-color bg-bg-primary px-2 py-1 text-xs font-medium tabular-nums text-text-secondary">
             {(voiceCommands || []).length} ثبت‌شده
           </span>
         </div>
         <button
           type="button"
+          disabled={Boolean(editingCommandId)}
           onClick={handleAddCommand}
-          className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent3 px-4 py-2 text-sm font-semibold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset sm:w-auto"
+          className="inline-flex min-h-11 disabled:opacity-50 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent3 px-4 py-2 text-sm font-semibold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset sm:w-auto"
         >
           <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
           <span>دستور جدید</span>
         </button>
       </div>
 
-      {isAndroidNative && canUseVoice && <SpeechModelManager />}
-
       <VoiceTranscriptOverlay isListening={isListening} voiceTranscript={voiceTranscript} />
 
       <div className="space-y-fluid-sm">
         <AnimatePresence initial={false}>
-          {(!voiceCommands || voiceCommands.length === 0) && (
+          {commands.length === 0 && (
             <Effect
               key="voice-empty-state"
               fade
@@ -119,7 +124,7 @@ export default function VoiceCommandsSection() {
             </Effect>
           )}
 
-          {(voiceCommands || []).map((cmd) =>
+          {commands.map((cmd) =>
             editingCommandId === cmd.id ? (
               <VoiceCommandEditCard
                 key={cmd.id}
@@ -130,7 +135,10 @@ export default function VoiceCommandsSection() {
                 tempActions={tempActions}
                 setTempActions={setTempActions}
                 onSave={() => handleSaveCommand(cmd.id)}
-                onCancel={() => setEditingCommandId(null)}
+                onCancel={() => {
+                  setDraftId(null);
+                  setEditingCommandId(null);
+                }}
                 segments={segments}
                 macros={macros}
               />
@@ -139,6 +147,7 @@ export default function VoiceCommandsSection() {
                 key={cmd.id}
                 cmd={cmd}
                 onEditStart={() => {
+                  setDraftId(null);
                   setEditingCommandId(cmd.id);
                   setNewCommandPhrase(cmd.phrase);
                   setMatchingMode(cmd.matchingMode ?? "semantic");

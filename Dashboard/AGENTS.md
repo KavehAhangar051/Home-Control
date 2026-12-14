@@ -25,3 +25,7 @@ Keep `CLAUDE.md` and `.github/copilot-instructions.md` concise entry points that
 ## 5. Verification & Reporting
 - Verify changes with appropriate project checks (lint, typecheck, tests, build checks) before finishing.
 - Clearly distinguish observed command outputs from assumptions or skipped checks.
+
+### Release completion contract for AI agents
+
+- The mobile updater discovers **published GitHub Releases**, not bare tags, drafts or workflow artifacts. Native updates require the persistent signing identity documented in `DESIGN.md`.
