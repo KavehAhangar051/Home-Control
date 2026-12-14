@@ -223,7 +223,7 @@ export default function SharedPersonalizationsPanel() {
 
               {loadError && (
                 <p
-                  className="wrap-anywhere border-s-2 border-destructive ps-2 text-xs leading-5 text-text-primary"
+                  className="wrap-anywhere rounded-md border border-destructive/40 bg-destructive-soft px-2 py-1.5 text-xs leading-5 text-destructive"
                   role="alert"
                 >
                   {loadError}

@@ -79,7 +79,7 @@ export function UpdateNotice({
       role={tone === "error" ? "alert" : "status"}
       aria-atomic="true"
       className={cn(
-        "flex min-w-0 items-start gap-2 rounded-lg border-s-2 px-2.5 py-2 text-xs leading-5 text-text-primary",
+        "flex min-w-0 items-start gap-2 rounded-lg border px-2.5 py-2 text-xs leading-5 text-text-primary",
         surface,
       )}
     >

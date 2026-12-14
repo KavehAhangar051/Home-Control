@@ -532,7 +532,7 @@ export function AuthGate() {
                     {retryCountdown > 0 && (
                       <div
                         role="status"
-                        className="rounded-xl border border-warning/35 bg-warning-soft px-3 py-2 text-xs leading-5 text-amber-800 tabular-nums dark:text-amber-300"
+                        className="rounded-xl border border-warning/35 bg-warning-soft px-3 py-2 text-xs leading-5 text-warning tabular-nums"
                       >
                         به دلیل تلاش‌های ناموفق متوالی، {retryCountdown} ثانیه صبر کن.
                       </div>
