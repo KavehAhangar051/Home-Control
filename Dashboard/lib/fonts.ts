@@ -1,12 +1,47 @@
 import { scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
-import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { readKvSync } from "@/lib/localDb/indexedKv";
 
 export type DashboardFontId = "dana" | "kalameh" | "pinar" | "shabnam" | "vazir";
 
 export const DEFAULT_DASHBOARD_FONT: DashboardFontId = "dana";
 
-const DASHBOARD_FONT_STORAGE_KEY = STORAGE_KEYS.DASHBOARD_FONT;
+export const DEFAULT_DASHBOARD_HEADING_SCALE = 1;
+export const MIN_DASHBOARD_HEADING_SCALE = 0.88;
+export const MAX_DASHBOARD_HEADING_SCALE = 1.22;
+export const DASHBOARD_HEADING_SCALE_STEP = 0.02;
+
+export const DEFAULT_DASHBOARD_BODY_SCALE = 1;
+export const MIN_DASHBOARD_BODY_SCALE = 0.9;
+export const MAX_DASHBOARD_BODY_SCALE = 1.18;
+export const DASHBOARD_BODY_SCALE_STEP = 0.02;
+
+const DASHBOARD_FONT_STORAGE_KEY = "dashboard_font_family";
+
+function clampScale(value: unknown, min: number, max: number, fallback: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+
+  const clamped = Math.min(max, Math.max(min, value));
+
+  return Math.round(clamped * 100) / 100;
+}
+
+export function resolveDashboardHeadingScale(value: unknown): number {
+  return clampScale(
+    value,
+    MIN_DASHBOARD_HEADING_SCALE,
+    MAX_DASHBOARD_HEADING_SCALE,
+    DEFAULT_DASHBOARD_HEADING_SCALE,
+  );
+}
+
+export function resolveDashboardBodyScale(value: unknown): number {
+  return clampScale(
+    value,
+    MIN_DASHBOARD_BODY_SCALE,
+    MAX_DASHBOARD_BODY_SCALE,
+    DEFAULT_DASHBOARD_BODY_SCALE,
+  );
+}
 
 export interface DashboardFontFile {
   /**
@@ -99,7 +134,7 @@ export const DASHBOARD_FONTS: readonly DashboardFontOption[] = [
     id: "shabnam",
     name: "شبنام",
     englishName: "Shabnam",
-    description: "نرم و فرسایشی با اعداد فارسی؛ رفتار آرام در تیترها",
+    description: "نرم و خوانا با اعداد فارسی؛ رفتار آرام در تیترها",
     cssVar: "var(--font-shabnam)",
     cssFamily: '"Dashboard Shabnam"',
     fontFaceFamily: "Dashboard Shabnam",
@@ -165,7 +200,6 @@ function getDashboardFontCache(): Promise<Cache | null> {
 
 function getDashboardFontContentType(path: string): string {
   if (path.endsWith(".woff2")) return "font/woff2";
-
   if (path.endsWith(".woff")) return "font/woff";
 
   return "font/octet-stream";
@@ -205,7 +239,6 @@ async function registerDashboardFontFaces(option: DashboardFontOption): Promise<
     (option.localFiles ?? []).map(async (file) => {
       const url = resolveDashboardFontAssetUrl(file.path);
       const bytes = await readDashboardFontBytes(url, getDashboardFontContentType(file.path));
-
       const face = new FontFace(file.family ?? defaultFamily, bytes, {
         weight: String(file.weight),
         style: "normal",
@@ -250,13 +283,18 @@ export function ensureDashboardFontLoaded(id?: string | null): Promise<void> {
   return loadPromise;
 }
 
+export function isDashboardFontLoaded(id?: string | null): boolean {
+  return loadedFontIds.has(resolveDashboardFontId(id));
+}
+
+export function isDashboardFontPending(id?: string | null): boolean {
+  return pendingFontLoads.has(resolveDashboardFontId(id));
+}
+
 export function resolveDashboardFontId(value?: string | null): DashboardFontId {
-  if (!value) return DEFAULT_DASHBOARD_FONT;
+  const normalized = (value ?? "").trim().toLowerCase();
 
-  const normalized = value.trim().toLowerCase();
-  const matched = DASHBOARD_FONTS.find((font) => font.id === normalized);
-
-  return matched ? matched.id : DEFAULT_DASHBOARD_FONT;
+  return DASHBOARD_FONTS.find((font) => font.id === normalized)?.id ?? DEFAULT_DASHBOARD_FONT;
 }
 
 /**
@@ -269,16 +307,17 @@ function getDashboardFontOption(id?: string | null): DashboardFontOption {
 }
 
 /**
- * Builds the CSS font-family stack for a given dashboard font identifier.
+ * Builds the effective CSS font-family stack for the chosen dashboard font,
+ * always falling back to the locally bundled Dana font.
  */
 export function getDashboardFontFamilyCss(id?: string | null): string {
   const option = getDashboardFontOption(id);
 
   if (option.id === DEFAULT_DASHBOARD_FONT) {
-    return `${option.cssFamily}, system-ui, -apple-system, sans-serif`;
+    return option.cssFamily;
   }
 
-  return `${option.cssFamily}, var(--font-dana), system-ui, -apple-system, sans-serif`;
+  return `${option.cssFamily}, var(--font-dana), sans-serif`;
 }
 
 /**
@@ -314,13 +353,8 @@ export function applyDashboardFontToDocument(fontId: DashboardFontId): void {
   void ensureDashboardFontLoaded(option.id).catch(() => undefined);
 
   const fontCss = getDashboardFontFamilyCss(option.id);
-
-  if (option.id !== DEFAULT_DASHBOARD_FONT) {
-    const varName = option.cssVar.slice(4, -1);
-    document.documentElement.style.setProperty(varName, option.cssFamily);
-  }
-
-  document.documentElement.dataset.font = option.id;
-  document.documentElement.style.setProperty("--selected-font", fontCss);
-  document.documentElement.style.setProperty("--font-sans", fontCss);
+  const root = document.documentElement;
+  root.dataset.font = option.id;
+  root.style.setProperty("--selected-font", fontCss);
+  root.style.setProperty("--font-sans", fontCss);
 }

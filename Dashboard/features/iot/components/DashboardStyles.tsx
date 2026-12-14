@@ -15,8 +15,8 @@ import {
   computeThemeCssVariables,
   getBaseStyles,
   getStaticThemeRules,
-  getUtilityStyles,
-} from "./styles";
+} from "./styles/themeStyles";
+import { getUtilityStyles } from "./styles/utilityStyles";
 
 interface DashboardStylesProps {
   accent3: string;
@@ -36,26 +36,22 @@ function suppressTransitionsTemporarily() {
   const root = document.documentElement;
   root.classList.add("theme-switching");
 
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
       root.classList.remove("theme-switching");
     });
   });
 }
 
 function applyChangedCssVars(
-  rootStyle: CSSStyleDeclaration,
+  style: CSSStyleDeclaration,
   nextVars: Record<string, string>,
-  appliedCache: Record<string, string>,
-): void {
-  for (const key in nextVars) {
-    if (Object.hasOwn(nextVars, key)) {
-      const value = nextVars[key];
-
-      if (appliedCache[key] !== value) {
-        rootStyle.setProperty(key, value);
-        appliedCache[key] = value;
-      }
+  appliedVars: Record<string, string>,
+) {
+  for (const [key, value] of Object.entries(nextVars)) {
+    if (appliedVars[key] !== value) {
+      style.setProperty(key, value);
+      appliedVars[key] = value;
     }
   }
 }
@@ -67,11 +63,10 @@ function DashboardStyles({
   accent4CycleEnabled,
   isDark,
   animationsEnabled,
-  darkBlackness,
-  lightWhiteness,
+  darkBlackness = 70,
+  lightWhiteness = 70,
   selectedFont = DEFAULT_DASHBOARD_FONT,
 }: DashboardStylesProps) {
-  const prevIsDarkRef = useRef(isDark);
   const appliedVarsRef = useRef<Record<string, string>>({});
   const pendingRafRef = useRef<number | null>(null);
   const hasHydratedVarsRef = useRef(false);
@@ -79,6 +74,8 @@ function DashboardStyles({
   const themePreset = usePreferencesStore((state) => state.themePreset);
   const themeOverrides = usePreferencesStore((state) => state.themeOverrides);
   const dashboardTheme = usePreferencesStore((state) => state.dashboardTheme);
+  const headingScale = usePreferencesStore((state) => state.headingScale);
+  const bodyScale = usePreferencesStore((state) => state.bodyScale);
 
   // Structural theme mode: applied on the root element so every dashboard
   // element inherits the theme's shape, type, canvas-texture and shadows.
@@ -93,14 +90,12 @@ function DashboardStyles({
   useEffect(() => {
     const storedFont = getStoredDashboardFont();
 
-    if (storedFont !== DEFAULT_DASHBOARD_FONT) {
+    if (storedFont !== selectedFont) {
       useIoTStore.getState().setSelectedFont(storedFont);
-    } else {
-      applyDashboardFontToDocument(DEFAULT_DASHBOARD_FONT);
-    }
-  }, []);
 
-  useEffect(() => {
+      return;
+    }
+
     applyDashboardFontToDocument(selectedFont);
   }, [selectedFont]);
 
@@ -151,6 +146,8 @@ function DashboardStyles({
         darkBlackness,
         lightWhiteness,
         selectedFont,
+        headingScale,
+        bodyScale,
         themePreset,
         themeOverrides,
         themeMode: dashboardTheme,
@@ -163,6 +160,8 @@ function DashboardStyles({
       darkBlackness,
       lightWhiteness,
       selectedFont,
+      headingScale,
+      bodyScale,
       themePreset,
       themeOverrides,
       dashboardTheme,
@@ -170,20 +169,10 @@ function DashboardStyles({
   );
 
   useLayoutEffect(() => {
-    if (typeof document === "undefined") return;
+    const root = document.documentElement;
 
-    const polarityChanged = prevIsDarkRef.current !== isDark;
-
-    if (polarityChanged) {
-      prevIsDarkRef.current = isDark;
-      suppressTransitionsTemporarily();
-    }
-
-    // Apply synchronously on first paint and dark/light switches (zero visual flash);
-    // coalesce rapid slider/color-picker drags to a single animation frame.
-    if (!hasHydratedVarsRef.current || polarityChanged) {
+    if (!hasHydratedVarsRef.current) {
       hasHydratedVarsRef.current = true;
-      const root = document.documentElement;
       root.classList.toggle("dark", isDark);
       root.classList.toggle("light", !isDark);
       root.style.colorScheme = isDark ? "dark" : "light";
@@ -199,16 +188,11 @@ function DashboardStyles({
         );
       }
 
-      if (pendingRafRef.current !== null) {
-        cancelAnimationFrame(pendingRafRef.current);
-        pendingRafRef.current = null;
-      }
-
       applyChangedCssVars(root.style, themeVars, appliedVarsRef.current);
-
-      return;
     }
+  }, [isDark, themeVars]);
 
+  useEffect(() => {
     if (pendingRafRef.current !== null) {
       cancelAnimationFrame(pendingRafRef.current);
     }
@@ -233,9 +217,9 @@ function DashboardStyles({
         pendingRafRef.current = null;
       }
     };
-  }, [isDark, themeVars]);
+  }, [themeVars]);
 
-  // Structural CSS only depends on dark/light polarity and animationsEnabled —
+  // Only structural polarity rules are placed inside <style> so
   // dragging darkness/whiteness/accent sliders never triggers <style> re-parsing.
   const staticCss = useMemo(
     () =>
@@ -248,7 +232,16 @@ function DashboardStyles({
           accent4CycleEnabled &&
           accent4 !== accent4Secondary,
       })}`,
-    [isDark, dashboardTheme, animationsEnabled, accent4CycleEnabled, accent4, accent4Secondary],
+    [
+      isDark,
+      dashboardTheme,
+      animationsEnabled,
+      accent4CycleEnabled,
+      accent4,
+      accent4Secondary,
+      themePreset,
+      themeOverrides.secondaryAccent,
+    ],
   );
 
   return <style>{staticCss}</style>;
