@@ -152,7 +152,7 @@ describe("Android native source generators", () => {
       );
       assert.match(
         service,
-        /sherpaAsrEngine.transcribePcm16\(utteranceBuf, 0, utteranceLen\);\s+if \(interrupted\(\)\) return;[\s\S]+handleRecognizedCandidates\(\s*java.util.Collections.singletonList\(text\), wakeLabel, guard,\s+armedAtOnset,[\s\S]+engines.useVosk\(\);[\s\S]+feedCommand\(full, replayFrame/,
+        /sherpaAsrEngine.transcribePcm16\(utteranceBuf, 0, utteranceLen\);\s+if \(interrupted\(\)\) return;[\s\S]+handleRecognizedCandidates\(\s*java.util.Collections.singletonList\(text\),\s*wakeLabel,\s*guard,\s*armedAtOnset,[\s\S]+engines.useVosk\(\);[\s\S]+feedCommand\(full, replayFrame/,
       );
       assert.match(
         service,
