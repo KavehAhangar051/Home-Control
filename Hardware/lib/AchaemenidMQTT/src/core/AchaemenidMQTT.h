@@ -8,6 +8,8 @@
 #include <espMqttClient.h>
 #endif
 #include <Core/Async/Executor.h>
+#include <Events/EventDispatcher.h>
+#include <AppEvents.h>
 #include <Optimization/FastFunction.h>
 #include <Optimization/FramedSpscRing.h>
 #include <atomic>
@@ -39,6 +41,10 @@ public:
 
   /// Attach Core 1 Executor for 100% event-driven RX drain and zero-idle-CPU reconnect supervision.
   void attachExecutor(Executor* executor);
+
+  /// Attach EventBus v2 so MQTT health supervision sleeps at 0% CPU while Wi-Fi is down
+  /// and wakes immediately via Tier-1 zero-closure NetworkStatusEvent delivery.
+  void attachEventBus(EventDispatcher* eventBus);
 
   /// Core 1 self-healing & reconnect polling (50ms CCOUNT-throttled fast gate).
   HOT_PATH void loop();
@@ -104,6 +110,8 @@ private:
   TlsBusyCheck _externalTlsBusy = nullptr;
   TaskHandle _rxTaskHandle;
   TaskHandle _healthTaskHandle;
+  ScopedEventSubscription _networkSub;
+  bool _eventBusAttached = false;
 #ifndef UNIUNO_NATIVE_TEST
   uint32_t _tlsFirstAttemptMs = 0;
   bool _tlsInsecureFallbackApplied = false;
@@ -112,6 +120,7 @@ private:
 
   static AsyncState _rxTaskThunk(void* ctx);
   static AsyncState _healthTaskThunk(void* ctx);
+  void _onNetworkStatus(const NetworkStatusEvent* evt);
   void _pollHealthStep();
   void _onMqttConnect(bool sessionPresent);
   void _onMqttDisconnect();

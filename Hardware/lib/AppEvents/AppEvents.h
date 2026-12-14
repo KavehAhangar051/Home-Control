@@ -14,21 +14,10 @@
  * components and enable a reactive, event-driven architecture.
  *
  * ARCHITECTURE:
- *   MQTT Message → MqttCommandEvent → MqttCommandHandler
- *     → PinStateChangeRequestEvent → PinManager
- *       → PinStateChangedEvent → (logging, future dashboard sync, etc.)
+ *   MQTT/WS Binary Frame → MqttCommandDispatcher → PinStateChangeRequestEvent
+ *     → Realtime Policy Guard → PinManager Actuation
+ *       → PinStateChangedEvent (Async 1-to-Many) → Virtual Bridge / LAN+MQTT / Cloudflare
  */
-
-/**
- * @struct MqttCommandEvent
- * @brief Dispatched when a raw MQTT payload arrives.
- *
- * Listeners parse the payload and take appropriate action.
- */
-struct MqttCommandEvent {
-  static constexpr const char* Name = "mqtt.command";
-  const char* payload; /**< Raw JSON payload string */
-};
 
 /**
  * @struct PinStateChangeRequestEvent
@@ -402,6 +391,29 @@ struct LightingEffectCommandEvent {
     }
     return evt;
   }
+};
+
+/**
+ * @struct LightingEffectStatusEvent
+ * @brief Compact trivially-copyable event emitted when an autonomous lighting effect starts or stops.
+ */
+struct LightingEffectStatusEvent {
+  static constexpr const char* Name = "lighting.effect_status";
+  int pin;
+  LightingEffectType effectType;
+  bool active;
+};
+
+/**
+ * @struct LightingEffectTickEvent
+ * @brief Compact trivially-copyable event emitted on periodic blink ticks (coalesced per pin).
+ */
+struct LightingEffectTickEvent {
+  static constexpr const char* Name = "lighting.effect_tick";
+  int pin;
+  int16_t analogValue;
+  uint8_t resolution;
+  bool state;
 };
 
 namespace uniuno {

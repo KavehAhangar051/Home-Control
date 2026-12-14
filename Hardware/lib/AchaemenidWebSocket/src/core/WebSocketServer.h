@@ -35,6 +35,7 @@ public:
 
 private:
   static AsyncState serverTaskThunk(void* ctx);
+  void syncTaskPriority();
   void acceptPendingClients();
   void pollConnectedClients();
   void pollAsyncStep();

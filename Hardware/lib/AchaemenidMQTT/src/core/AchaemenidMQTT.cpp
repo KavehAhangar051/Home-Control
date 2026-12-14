@@ -68,8 +68,37 @@ void AchaemenidMQTT::attachExecutor(Executor* executor) {
   if (_rxRing.hasPending()) {
     _rxTaskHandle.wake();
   }
-  if (_configured && !_mqttClient.connected()) {
+  if (_configured && !_mqttClient.connected() && (!_eventBusAttached || WiFi.status() == WL_CONNECTED)) {
     _healthTaskHandle.wake();
+  }
+}
+
+void AchaemenidMQTT::attachEventBus(EventDispatcher* eventBus) {
+  _networkSub.unsubscribe();
+  _eventBusAttached = false;
+  if (eventBus == nullptr) return;
+
+  const uint32_t id =
+      eventBus->on<NetworkStatusEvent, AchaemenidMQTT, &AchaemenidMQTT::_onNetworkStatus>(
+          this, ListenerOptions(EventPriority::Normal));
+  if (id != 0U) {
+    _networkSub = ScopedEventSubscription(eventBus->makeHandle<NetworkStatusEvent>(id));
+    _eventBusAttached = true;
+    if (WiFi.status() != WL_CONNECTED) {
+      _healthTaskHandle.sleep();
+    }
+  }
+}
+
+void AchaemenidMQTT::_onNetworkStatus(const NetworkStatusEvent* evt) {
+  if (UNLIKELY(evt == nullptr)) return;
+  if (evt->connected) {
+    if (_configured && !_mqttClient.connected()) {
+      _healthTaskHandle.wake();
+    }
+  } else {
+    _connManager.cancelReconnect();
+    _healthTaskHandle.sleep();
   }
 }
 
@@ -276,13 +305,29 @@ void AchaemenidMQTT::_pollHealthStep() {
 
   // Self-Healing Guard: if configured and Wi-Fi is up, never remain idle-disconnected with no retry scheduled.
   const bool wifiConnected = (WiFi.status() == WL_CONNECTED);
-  if (_configured && wifiConnected && !_mqttClient.connected() && !_connecting.load(std::memory_order_acquire) &&
+  if (!wifiConnected) {
+    // When EventBus is attached, sleep at 0% CPU until NetworkStatusEvent{true} wakes us!
+    if (!_eventBusAttached && _healthTaskHandle.isValid()) {
+      _healthTaskHandle.scheduleAfter(250U);
+    }
+    return;
+  }
+
+  if (_configured && !_mqttClient.connected() && !_connecting.load(std::memory_order_acquire) &&
       !_reconnectAfterDisconnect.load(std::memory_order_acquire) && !_connManager.isRetryScheduled()) {
     _connManager.scheduleRetryDelay(1.0F);
   }
 
   if (_healthTaskHandle.isValid() && !_mqttClient.connected()) {
-    _healthTaskHandle.scheduleAfter(wifiConnected ? 50U : 250U);
+    uint32_t nextDelayMs = 250U;
+    if (_connManager.isRetryScheduled()) {
+      const uint32_t remMs = _connManager.getRemainingRetryDelayMs(nowMs);
+      nextDelayMs = (remMs == 0U) ? 50U : (remMs > 5000U ? 5000U : remMs);
+    } else if (_connecting.load(std::memory_order_acquire)) {
+      // TLS handshake in progress on Core 0: check timeout at 1 Hz instead of 20 Hz.
+      nextDelayMs = 1000U;
+    }
+    _healthTaskHandle.scheduleAfter(nextDelayMs);
   }
 }
 

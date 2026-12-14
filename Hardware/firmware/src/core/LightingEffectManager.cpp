@@ -99,6 +99,19 @@ AsyncState LightingEffectManager::effectTaskThunk(void* ctx) {
   return AsyncState::Pending;
 }
 
+void LightingEffectManager::onCommand(LightingEffectCommandEvent* evt) {
+  if (evt == nullptr) return;
+  if (evt->isStart) {
+    startBatch(*evt);
+  } else if (evt->pinCount == 0U) {
+    stopAll(evt->applyEndBehavior, evt->endBehavior);
+  } else {
+    for (uint8_t i = 0; i < evt->pinCount && i < LightingEffectCommandEvent::MAX_PINS; ++i) {
+      stopPin(evt->pins[i], evt->applyEndBehavior, evt->endBehavior);
+    }
+  }
+}
+
 bool LightingEffectManager::startBatch(const LightingEffectCommandEvent& cmd) {
   bool anyStarted = false;
   for (uint8_t i = 0; i < cmd.pinCount && i < LightingEffectCommandEvent::MAX_PINS; ++i) {
@@ -197,8 +210,9 @@ bool LightingEffectManager::startPin(int pin, LightingEffectType type, uint16_t 
     applyHardwareBlink(slot, slot.currentPhaseOn, true, true);
   }
 
-  if (_onEffectStatus != nullptr) {
-    _onEffectStatus(pin, true, resolvedType);
+  if (_eventBus != nullptr) {
+    LightingEffectStatusEvent statusEvt{pin, resolvedType, true};
+    _eventBus->post(statusEvt, EventPriority::Low);
   }
   syncAsyncWorker(now);
   INFOF("[LightingFX] Started async %s on GPIO %d (interval=%ums, repeat=%u, dur=%lus)",
@@ -226,15 +240,29 @@ void LightingEffectManager::stopAll(bool applyEndBehavior, LightingEffectEndBeha
 
 void LightingEffectManager::applyHardwareBlink(Slot& slot, bool on, bool notifyRemote, bool isPeriodicTick) {
   if (_pinManager == nullptr) return;
+  bool applied = false;
+  bool reportedState = on;
+  int16_t reportedAnalog = RULE_ANALOG_VALUE_UNSET;
+  uint8_t reportedRes = 0U;
+
   if (_pinManager->isAnalogOutputPin(slot.pin)) {
     const uint16_t targetDuty = on ? slot.maxDuty : slot.minDuty;
-    if (_pinManager->setPinAnalogValue(slot.pin, targetDuty) && notifyRemote && _onPinState != nullptr) {
-      _onPinState(slot.pin, targetDuty > 0U, static_cast<int16_t>(targetDuty),
-                  _pinManager->getPinPwmResolution(slot.pin), false, isPeriodicTick);
-    }
+    applied = _pinManager->setPinAnalogValue(slot.pin, targetDuty);
+    reportedState = targetDuty > 0U;
+    reportedAnalog = static_cast<int16_t>(targetDuty);
+    reportedRes = _pinManager->getPinPwmResolution(slot.pin);
   } else {
-    if (_pinManager->setPinState(slot.pin, on) && notifyRemote && _onPinState != nullptr) {
-      _onPinState(slot.pin, on, RULE_ANALOG_VALUE_UNSET, 0U, false, isPeriodicTick);
+    applied = _pinManager->setPinState(slot.pin, on);
+  }
+
+  if (applied && notifyRemote && _eventBus != nullptr) {
+    if (isPeriodicTick) {
+      LightingEffectTickEvent tickEvt{slot.pin, reportedAnalog, reportedRes, reportedState};
+      _eventBus->postCoalesced(tickEvt, static_cast<uint32_t>(slot.pin) + 1U, EventPriority::Low);
+    } else {
+      PinStateChangedEvent changedEvt{slot.pin,      reportedState, false, PinStateChangeOrigin::Automation,
+                                      reportedAnalog, reportedRes};
+      _eventBus->dispatch(changedEvt);
     }
   }
 }
@@ -286,14 +314,20 @@ void LightingEffectManager::finishSlot(int slotIdx, bool applyEndBehavior, Light
       }
     }
 
-    if (_onPinState != nullptr) {
-      _onPinState(pin, _pinManager->getPinState(pin), _pinManager->getPinAnalogValue(pin),
-                  _pinManager->getPinPwmResolution(pin), true, false);
+    if (_eventBus != nullptr) {
+      PinStateChangedEvent changedEvt{pin,
+                                      _pinManager->getPinState(pin),
+                                      true,
+                                      PinStateChangeOrigin::Automation,
+                                      _pinManager->getPinAnalogValue(pin),
+                                      _pinManager->getPinPwmResolution(pin)};
+      _eventBus->dispatch(changedEvt);
     }
   }
 
-  if (_onEffectStatus != nullptr) {
-    _onEffectStatus(pin, false, type);
+  if (_eventBus != nullptr) {
+    LightingEffectStatusEvent statusEvt{pin, type, false};
+    _eventBus->post(statusEvt, EventPriority::Low);
   }
   INFOF("[LightingFX] Stopped on GPIO %d", pin);
 }
