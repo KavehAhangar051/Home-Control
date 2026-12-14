@@ -186,36 +186,31 @@ function isAstNode(value: object): value is ASTNode {
   return "type" in value && typeof value.type === "string";
 }
 
+function isBlockEndingAt(value: object, end: number): boolean {
+  if (!isAstNode(value)) return false;
+
+  const range = "range" in value ? value.range : undefined;
+  return (
+    (value.type === "BlockStatement" || value.type === "SwitchStatement") &&
+    Array.isArray(range) &&
+    range[1] === end
+  );
+}
+
 function hasBlockEndingAt(node: ASTNode, end: number): boolean {
-  const pending: ASTNode[] = [node];
-  const visited = new WeakSet<object>();
+  if (isBlockEndingAt(node, end)) return true;
 
-  while (pending.length > 0) {
-    const current = pending.pop();
-    if (!current || visited.has(current)) continue;
-    visited.add(current);
-
-    const range = "range" in current ? current.range : undefined;
-    if (
-      (current.type === "BlockStatement" || current.type === "SwitchStatement") &&
-      Array.isArray(range) &&
-      range[1] === end
-    ) {
-      return true;
-    }
-
-    for (const [key, value] of Object.entries(current)) {
-      if (key === "parent") continue;
-
-      if (Array.isArray(value)) {
-        for (const child of value) {
-          if (child !== null && typeof child === "object" && isAstNode(child)) {
-            pending.push(child);
-          }
-        }
-      } else if (value !== null && typeof value === "object" && isAstNode(value)) {
-        pending.push(value);
+  for (const value of Object.values(node)) {
+    if (Array.isArray(value)) {
+      if (
+        value.some(
+          (child) => child !== null && typeof child === "object" && isBlockEndingAt(child, end),
+        )
+      ) {
+        return true;
       }
+    } else if (value !== null && typeof value === "object" && isBlockEndingAt(value, end)) {
+      return true;
     }
   }
 
