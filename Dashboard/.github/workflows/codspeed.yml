@@ -51,7 +51,7 @@ jobs:
       fail-fast: false
       matrix:
         suite: [sync, async]
-    runs-on: ubuntu-latest
+    runs-on: codspeed-macro-x64-ryzen-9950x-ubuntu-24-04
     timeout-minutes: 20
     steps:
       - name: Checkout
