@@ -1,15 +1,13 @@
-# Triage labels
+# Agent Triage Labels Guide
 
-Use these exact GitHub issue labels for triage:
+This guide defines how AI/SI agents classify and label issues or tasks in **Home-Control-Dashboard**.
 
-| Label | Meaning |
-| --- | --- |
-| `needs-triage` | Awaiting initial review and categorization |
-| `needs-info` | More information is required before proceeding |
-| `ready-for-agent` | Clear and ready for agent implementation |
-| `ready-for-human` | Requires a human decision or action |
-| `wontfix` | Reviewed and intentionally not planned |
+## 1. Priority Order on Conflict
+1. Safety & hardware action boundaries (`docs/AI-HARDWARE-ACTION-BOUNDARY.md`)
+2. Architecture contract & repository conventions (`.ai-architect/architecture-contract.yaml` and `AGENTS.md`)
+3. Triage and labeling rules in this guide
 
-The workflow `.github/workflows/ask-matt-issue-triage.yml` creates missing labels and updates their descriptions and colors to the canonical definitions. New/reopened issues enter `needs-triage`; a reply from the original reporter moves an issue from `needs-info` back to `needs-triage`.
-
-Apply exactly one state label to represent an issue's current triage state. Category labels such as `bug` and `enhancement` are separate from state labels. Do not create aliases for the canonical state roles.
+## 2. Classification Rules
+- Apply labels based on verified evidence in the issue or code (affected domain, bug vs. enhancement, priority, or hardware/safety impact).
+- Flag issues touching physical actuators, relays/contactors, locks, power/HVAC controls, or live hardware bridges as high-impact per `docs/AI-HARDWARE-ACTION-BOUNDARY.md`.
+- Avoid speculative labels when reproduction or domain impact is unconfirmed; note any unverified items clearly.

@@ -1,25 +1,17 @@
-# Domain documentation
+# Agent Domain Guide
 
-This repository uses a single-context documentation layout.
+This guide defines domain responsibilities and boundaries for AI/SI agents working on **Home-Control-Dashboard**.
 
-## Sources of truth
+## 1. Priority Order on Conflict
+1. Safety & hardware action boundaries (`docs/AI-HARDWARE-ACTION-BOUNDARY.md`)
+2. Architecture contract & repository conventions (`.ai-architect/architecture-contract.yaml` and `AGENTS.md`)
+3. Domain rules in this guide and task-specific skills (`agents/skills/`)
 
-- `CONTEXT.md`: domain vocabulary, core concepts, invariants, and business rules.
-- `docs/adr/`: durable architectural decisions and their rationale.
+## 2. Core Domains
+- **Dashboard & UI Layer:** Next.js / React / TypeScript components, controls, and state views; keep device protocol parsing and hardware safety rules out of presentation components.
+- **Mobile & Native Layer:** Capacitor platform bridge, device APIs, and mobile build configurations; keep platform-specific guards isolated and verified.
+- **Realtime & Hardware Control:** WebSocket/MQTT transports, microcontroller/ESP32 bridges, and physical actuators; strictly enforce `docs/AI-HARDWARE-ACTION-BOUNDARY.md` (defaulting to dry-run/simulation and requiring explicit confirmation for live/physical actions).
+- **Voice, AI & Spatial Modules:** Voice recognition/intelligence, automation workflows, and 3D/spatial visualizations; validate inputs, fallback states, and test coverage.
 
-## Consumer rules
-
-- Read `CONTEXT.md` before domain modeling or changes that affect domain behavior.
-- Read relevant ADRs before changing an area governed by an existing decision.
-- Keep domain terms consistent with the glossary.
-- Update the relevant context or ADR when a meaningful domain concept or architectural decision changes.
-- Keep transient implementation details in code and technical documentation, not in the domain glossary.
-
-## Feature public APIs
-
-- Each feature exposes its stable, synchronous cross-feature API through `features/<feature>/index.ts`. Consumers must not import private implementation paths from another feature.
-- Demand-loaded modules use one-module facades under `features/<feature>/public/<Module>.tsx` (or `.ts` for non-UI modules). Each facade re-exports exactly one implementation module, giving callers an explicit public path without merging unrelated lazy chunks into a feature-wide barrel.
-- Keep `next/dynamic` and `React.lazy` imports as explicit string literals at module scope; do not replace them with computed paths or a shared lazy barrel. The public facade is the contract; its implementation target remains private to the owning feature.
-- Add a public facade only when a real cross-feature consumer needs it. Do not turn the `public/` directory into a second catch-all barrel.
-- These entry points are intentional public contracts, so Knip excludes their export/type surface from unused-export reporting. Internal implementation files remain subject to the normal Knip audit.
-- The Oxlint cross-feature boundary rule remains enabled with no legacy location exceptions.
+## 3. Verification & Reporting
+- Verify changes with targeted lint, typecheck, and test checks relevant to the touched domain, and report exact outcomes and any skipped checks.
