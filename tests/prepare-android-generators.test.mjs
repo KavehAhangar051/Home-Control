@@ -279,7 +279,7 @@ describe("Android native source generators", () => {
       );
       assert.match(
         frame,
-        /VoiceAudioDsp.preGain\(preRoll\[slot\][^;]+;\s+endpointDispatchedInUtterance \|= decoder.accept\(\s+engines\.recognizer, preRoll\[slot\]/,
+        /VoiceAudioDsp.preGain\(preRoll\[slot\][^;]+;\s+decoder.recordVerificationAudio\(preRoll\[slot\][^;]+;\s+endpointDispatchedInUtterance \|= decoder.accept\(\s+engines\.recognizer, preRoll\[slot\]/,
       );
       assert.ok(frame.includes("noiseFloorSq * 0.96 + rawPower * 0.04"));
       assert.equal(service.match(/\? 105\.0 :/g)?.length, 2);
