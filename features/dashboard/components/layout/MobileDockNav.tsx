@@ -7,9 +7,9 @@
  * floating voice button on screens narrower than `md` (768px).
  */
 
-import { m } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import dynamic from "next/dynamic";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DockItem, DockSeparator } from "@/components/motion/dock";
 import { ExpandableTabs, type ExpandableTabsItem } from "@/components/motion/expandable-tabs";
 import { resolveMobileDockTabAction } from "@/components/motion/expandable-tabs-layout";
@@ -86,6 +86,10 @@ const DISPLAY_MODE_OPTIONS: ReadonlyArray<{
 
 const DIRECT_NAV_VIEWS: readonly MobileDockTabId[] = ["home", "lighting"];
 const DOCK_PANEL_PRELOAD_DELAY_MS = 240;
+const MOBILE_DOCK_CLASS_NAMES = {
+  tab: "!size-11",
+  panel: "@max-xs/mobile-dock:px-1",
+} as const;
 
 const HOME_ICON = <House className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
 const MODULES_ICON = <Layers className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
@@ -192,7 +196,8 @@ function MobileDockNav() {
   const segments = useIoTStore((s) => s.segments);
   const compositeDevices = useIoTStore((s) => s.compositeDevices);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const reduceMotion = useDashboardReducedMotion();
+  const systemReduced = useReducedMotion();
+  const reduceMotion = useDashboardReducedMotion() || systemReduced === true;
   const activeGroupId = useIoTStore((s) => s.activeGroupId);
   const activeSegmentId = useIoTStore((s) => s.activeSegmentId);
   const hasLightingSegments = segments.some(isLightingOutputSegment);
@@ -216,12 +221,80 @@ function MobileDockNav() {
   const activeSettingsTab = resolveSettingsTabId(rawSettingsTab, isAndroidNative);
   const [openPanel, setOpenPanel] = useState<MobileDockTabId | null>(null);
   const [recentMacroId, setRecentMacroId] = useState<string | null>(null);
+  const dockRootRef = useRef<HTMLElement>(null);
+  const previousPanelRef = useRef<MobileDockTabId | null>(null);
 
   useAndroidBackHandler(ANDROID_BACK_PRIORITY.DOCK_PANEL, openPanel !== null, () => {
     setOpenPanel(null);
 
     return true;
   });
+
+  useEffect(() => {
+    const previousPanel = previousPanelRef.current;
+    let focusFrame: number | null = null;
+
+    if (openPanel) {
+      focusFrame = window.requestAnimationFrame(() => {
+        const panel = dockRootRef.current?.querySelector<HTMLElement>('[id$="-panel"]');
+        const firstControl = panel?.querySelector<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        );
+        firstControl?.focus({ preventScroll: true });
+      });
+    } else if (previousPanel) {
+      focusFrame = window.requestAnimationFrame(() => {
+        dockRootRef.current
+          ?.querySelector<HTMLButtonElement>(`button[id$="-${previousPanel}-trigger"]`)
+          ?.focus({ preventScroll: true });
+      });
+    }
+
+    previousPanelRef.current = openPanel;
+
+    if (!openPanel) {
+      return () => {
+        if (focusFrame !== null) window.cancelAnimationFrame(focusFrame);
+      };
+    }
+
+    const handlePanelKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        setOpenPanel(null);
+
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+
+      const focusable = Array.from(
+        dockRootRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((element) => element.getClientRects().length > 0 && !element.closest("[inert]"));
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (!first || !last) return;
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handlePanelKeyDown, true);
+
+    return () => {
+      if (focusFrame !== null) window.cancelAnimationFrame(focusFrame);
+      document.removeEventListener("keydown", handlePanelKeyDown, true);
+    };
+  }, [openPanel]);
 
   const { isListening, handlePointerDown, handlePointerUp, handlePointerCancel } =
     useVoiceCommandHandler({ openSettingsOnStart: false });
@@ -742,7 +815,10 @@ function MobileDockNav() {
           <Mic
             strokeWidth={1.75}
             aria-hidden="true"
-            className={cn("size-[18px]", isListening && animationsEnabled ? "animate-pulse" : "")}
+            className={cn(
+              "size-[18px]",
+              isListening && animationsEnabled && !reduceMotion ? "animate-pulse" : "",
+            )}
           />
         </DockItem>
       </>
@@ -761,6 +837,7 @@ function MobileDockNav() {
 
   return (
     <m.nav
+      ref={dockRootRef}
       aria-label="ناوبری پایین موبایل"
       aria-hidden={isDragging || undefined}
       inert={isDragging}
@@ -770,7 +847,7 @@ function MobileDockNav() {
         y: reduceMotion ? 0 : isDragging ? 16 : 0,
       }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
-      className="pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center px-2 min-[360px]:px-3 pb-[env(safe-area-inset-bottom)] [contain:layout_style] md:hidden"
+      className="@container/mobile-dock pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center ps-[max(0.5rem,env(safe-area-inset-right,0px))] pe-[max(0.5rem,env(safe-area-inset-left,0px))] pb-[env(safe-area-inset-bottom,0px)] [contain:layout_style] md:hidden"
     >
       <div className={isDragging ? "pointer-events-none" : "pointer-events-auto"}>
         <ExpandableTabs
@@ -781,6 +858,7 @@ function MobileDockNav() {
           onTabPointerDown={handleTabIntent}
           onTabFocus={handleTabIntent}
           activeNavId={activeWorkspaceView}
+          classNames={MOBILE_DOCK_CLASS_NAMES}
           dir="rtl"
           trailing={canUseVoice ? trailingVoiceControl : undefined}
         />

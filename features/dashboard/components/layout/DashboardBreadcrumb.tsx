@@ -159,22 +159,23 @@ export default function DashboardBreadcrumb() {
     <header
       dir="rtl"
       style={{ contain: "style" }}
-      className="relative z-30 flex w-full shrink-0 flex-col border-b border-sidebar-border bg-sidebar-bg pt-[env(safe-area-inset-top,0px)] workspace-gutter [backface-visibility:hidden]"
+      className="@container/dashboard-header relative z-30 flex w-full shrink-0 flex-col border-b border-sidebar-border bg-sidebar-bg pt-[env(safe-area-inset-top,0px)] workspace-gutter [backface-visibility:hidden]"
     >
-      <div className="flex h-12 w-full items-center justify-between gap-2 sm:gap-3 md:h-14">
-        <Breadcrumb dir="rtl" className="relative z-10 min-w-0 shrink">
-          <BreadcrumbList className="gap-1.5 text-sm text-sidebar-muted sm:gap-2">
-            <BreadcrumbItem className="hidden sm:inline-flex">
+      <div className="flex min-h-12 w-full flex-wrap items-center justify-between gap-2 @sm/dashboard-header:min-h-14 @sm/dashboard-header:flex-nowrap @sm/dashboard-header:gap-3">
+        <Breadcrumb dir="rtl" className="relative z-10 min-w-0 flex-1">
+          <BreadcrumbList className="min-w-0 flex-wrap gap-1.5 text-sm text-sidebar-muted @sm/dashboard-header:gap-2">
+            <BreadcrumbItem className="hidden @sm/dashboard-header:inline-flex">
               <button
                 type="button"
                 onClick={() => setActiveWorkspaceView("home")}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 font-medium text-sidebar-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                aria-current={activeView === "home" ? "page" : undefined}
+                className="inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 font-medium text-sidebar-muted transition-colors hover:bg-sidebar-hover hover:text-sidebar-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
               >
                 <Home className="size-4 shrink-0" aria-hidden="true" />
                 <span>خانه</span>
               </button>
             </BreadcrumbItem>
-            <BreadcrumbSeparator className="hidden text-sidebar-muted opacity-60 sm:inline-flex" />
+            <BreadcrumbSeparator className="hidden text-sidebar-muted opacity-60 @sm/dashboard-header:inline-flex" />
             {activeView === "home" ? (
               <BreadcrumbItem className="min-w-0">
                 <BreadcrumbPage className="inline-flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1.5 font-semibold text-sidebar-text sm:px-2">
@@ -200,7 +201,7 @@ export default function DashboardBreadcrumb() {
           </div>
         )}
 
-        <div className="relative z-10 flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="relative z-10 flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5 @sm/dashboard-header:gap-2">
           {availableUpdate && (
             <button
               type="button"
@@ -209,10 +210,10 @@ export default function DashboardBreadcrumb() {
                 setActiveWorkspaceView("settings");
               }}
               aria-label={`نسخه جدید داشبورد ${availableUpdate} در دسترس است؛ مشاهده به‌روزرسانی‌ها`}
-              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-accent3/40 bg-accent3/10 px-2.5 py-2 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:min-h-9 sm:gap-2 sm:px-3"
+              className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-accent3/40 bg-accent3/10 px-2.5 py-2 text-xs font-semibold text-accent3 transition-colors hover:bg-accent3/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @sm/dashboard-header:gap-2 @sm/dashboard-header:px-3"
             >
               <BellDot className="size-4 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">نسخه جدید</span>
+              <span className="hidden @sm/dashboard-header:inline">نسخه جدید</span>
               <span dir="ltr" className="tabular-nums">
                 {availableUpdate}
               </span>
