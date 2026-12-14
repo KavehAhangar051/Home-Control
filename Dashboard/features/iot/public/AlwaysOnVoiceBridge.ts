@@ -1,1 +1,1 @@
-export { useAlwaysOnVoiceBridge } from "../hooks/useAlwaysOnVoiceBridge";
+export { buildCurrentAlwaysOnConfig, useAlwaysOnVoiceBridge } from "../hooks/useAlwaysOnVoiceBridge";

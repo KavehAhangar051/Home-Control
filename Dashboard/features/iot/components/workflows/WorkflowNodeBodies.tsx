@@ -235,7 +235,7 @@ export function GroupNodeBody({
       {/* Member Segments List inside Group */}
       <div
         data-canvas-scroll-area="true"
-        className="custom-scrollbar min-h-0 flex-1 space-y-1 overflow-y-auto rounded-lg border border-border-color/70 bg-bg-main/45 p-1.5"
+        className="custom-scrollbar min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain rounded-lg border border-border-color/70 bg-bg-main/45 p-1.5"
       >
         {memberSegments.length === 0 ? (
           <div className="flex h-full min-h-[64px] flex-col items-center justify-center gap-1 p-2 text-center text-[10px] text-text-muted">

@@ -5,6 +5,7 @@ import {
   createMqttMessageHandler,
   createMqttResumeController,
   createStateUpdateQueue,
+  MQTT_TELEMETRY_BATCH_WINDOW_MS,
 } from "../features/iot/services/mqtt/init.ts";
 import {
   PRESENCE_ONLINE_FRAME,
@@ -324,7 +325,7 @@ describe("Rapid Toggle Race Condition — command_ack isolation", () => {
 
     const cleanup = createLocalWebSocketController({
       localIp: "192.168.1.55",
-      telemetryBatchMs: 85,
+      telemetryBatchMs: MQTT_TELEMETRY_BATCH_WINDOW_MS,
       isNativeRuntime: () => true,
       getLocalNetworkInfo: async () => ({ isWifi: true }),
       discoverLocalHosts: async () => [],

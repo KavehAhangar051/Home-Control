@@ -129,7 +129,7 @@ export default function WorkflowPalettePanel({
             type="button"
             onClick={onClose}
             aria-label="بستن کتابخانه گره‌ها"
-            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-transform duration-150 ease-[var(--ease-out)] pointer-fine:hover:bg-secondary pointer-fine:hover:text-text-primary motion-safe:active:scale-[0.96] motion-reduce:transition-none md:hidden"
+            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-transform duration-150 ease-[var(--ease-out)] pointer-fine:hover:bg-secondary pointer-fine:hover:text-text-primary [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.96] motion-reduce:transition-none md:hidden"
           >
             <X className="size-4" />
           </button>

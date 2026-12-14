@@ -1,4 +1,4 @@
-import type { EspConfig } from "@/features/iot/services/esp32Config";
+import type { EspConfig } from "@/features/iot/services/config/types";
 
 export interface CloudflareInitSyncDeps {
   maxAttempts?: number;
@@ -6,7 +6,11 @@ export interface CloudflareInitSyncDeps {
   isCloudflareEnabled: () => boolean;
   isOnline: () => boolean;
   isBypassed: () => boolean;
+  reconcileRemote?: (config: EspConfig) => EspConfig;
   fetchConfig: (timeoutMs: number) => Promise<EspConfig | null>;
+  /** Snapshot of locally owned config used to reject a remote read made stale by local edits. */
+  getLocalConfigSignature?: () => string;
+  isCurrentRequest?: () => boolean;
   readLocalCache: () => EspConfig | null;
   writeLocalCache: (config: EspConfig) => boolean;
   clearLocalCache: () => void;
@@ -29,6 +33,8 @@ export type CloudflareInitSyncOutcome =
   | { kind: "cache_recovered" }
   | { kind: "empty_fallback" }
   | { kind: "refresh_failed" }
+  | { kind: "local_changes_preserved" }
+  | { kind: "superseded" }
   | { kind: "aborted_by_bypass" };
 
 export function executeBypassFallback(
@@ -180,9 +186,35 @@ export async function executeCloudflareInitSync(
 
     try {
       const timeoutMs = attemptCount === 1 ? firstAttemptTimeoutMs : 1800;
-      const cfConfig = await deps.fetchConfig(timeoutMs);
+      const localSignatureBeforeFetch = deps.getLocalConfigSignature?.();
+      let cfConfig = await deps.fetchConfig(timeoutMs);
+
+      if (deps.isBypassed()) return { kind: "aborted_by_bypass" };
+
+      if (deps.isCurrentRequest && !deps.isCurrentRequest()) return { kind: "superseded" };
 
       if (cfConfig && Array.isArray(cfConfig.segments) && cfConfig.layout) {
+        const localConfigChangedDuringFetch =
+          localSignatureBeforeFetch !== undefined &&
+          deps.getLocalConfigSignature?.() !== localSignatureBeforeFetch;
+
+        if (localConfigChangedDuringFetch) {
+          deps.onSyncStatus(
+            false,
+            0,
+            "درخواست همگام‌سازی با تغییر محلی هم‌زمان شد؛ تغییرات محلی حفظ شدند.",
+          );
+
+          if (!hasAppliedCache) deps.onReady();
+
+          deps.info?.(
+            "ConfigSync",
+            "Discarded a stale remote snapshot after local config changed.",
+          );
+
+          return { kind: "local_changes_preserved" };
+        }
+
         if (deps.isBypassed()) {
           return { kind: "aborted_by_bypass" };
         }
@@ -190,6 +222,8 @@ export async function executeCloudflareInitSync(
         if (cfConfig.worker_url) {
           deps.onWorkerUrlChange(cfConfig.worker_url);
         }
+
+        if (deps.reconcileRemote) cfConfig = deps.reconcileRemote(cfConfig);
 
         const cachePersisted = deps.configLocalCacheEnabled ? deps.writeLocalCache(cfConfig) : null;
 
@@ -242,6 +276,8 @@ export async function executeCloudflareInitSync(
     if (deps.isBypassed()) {
       return { kind: "aborted_by_bypass" };
     }
+
+    if (deps.isCurrentRequest && !deps.isCurrentRequest()) return { kind: "superseded" };
 
     if (attemptCount < maxAttempts) {
       if (!silent) {

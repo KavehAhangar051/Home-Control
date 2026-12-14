@@ -25,6 +25,7 @@ import kotlin.math.sqrt
  * by AlwaysOnVoiceService, AndroidRuntimePermissionsPlugin, and KotlinVoicePlugin.
  */
 object VoiceAudioDsp {
+    const val FALLBACK_GRAMMAR = """["هی خانه","روشن کن","خاموش کن","باز کن","ببند","درصد","صفر یک دو سه چهار پنج شش هفت هشت نه ده بیست سی چهل پنجاه شصت هفتاد هشتاد نود صد","[unk]"]"""
     fun interface GrammarPrewarmListener {
         fun onGrammarConfigUpdated(grammarJson: String, useGrammarBias: Boolean)
     }
@@ -168,6 +169,29 @@ object VoiceAudioDsp {
             val rmsNorm = sqrt(meanSq) / 8192.0
             outMetrics[3] = if (rmsNorm >= 1.0) 1.0 else rmsNorm
         }
+    }
+
+    /** Raw-domain SNR gate keeps the noise estimator independent of the boosted samples.
+     * One smoothed gain per stream; silence does not enter the sample loop. */
+    @JvmStatic
+    fun preGain(buffer: ShortArray, offset: Int, length: Int, power: Double,
+                floorPower: Double, speechBand: Boolean, previous: Double): Double {
+        if (!speechBand || power < 40.0 * 40.0 || power < floorPower * 2.56) return 1.0
+        val target = (2600.0 / sqrt(power)).coerceIn(1.0, 6.0)
+        val endGain = previous + (target - previous) * (if (target < previous) 0.85 else 0.35)
+        val step = (endGain - previous) / length
+        var gain = previous
+        for (i in offset until offset + length) {
+            gain += step
+            val x = buffer[i] * gain
+            val excess = kotlin.math.abs(x) - 24000.0
+            val limited = if (excess <= 0.0) x else {
+                val magnitude = 24000.0 + 8767.0 * excess / (8767.0 + excess)
+                if (x < 0) -magnitude else magnitude
+            }
+            buffer[i] = limited.toInt().toShort()
+        }
+        return endGain
     }
 
     /**
@@ -329,21 +353,36 @@ object VoiceAudioDsp {
         return (maxLen - row[lenA]).toDouble() / maxLen.toDouble()
     }
 
-    /**
-     * Native wake-word match result:
-     * 0 = no match, 1 = wake word only (arm command window), 2 = wake word + command remainder.
-     */
+    private fun stripWakeConnector(text: String): String =
+        if (text.startsWith("ی ") || text.startsWith("و ")) text.substring(2) else text
+
+    // Only split a glued prefix at a known boundary, never by approximate edit distance.
+    private fun gluedWakeEnd(clean: String, wake: String, phonetic: String): Int {
+        val compact = wake.replace(" ", "")
+        if (compact.length < 3) return -1
+        var end = 0
+        var letters = 0
+        while (end < clean.length && letters < compact.length) {
+            if (clean[end++] != ' ') letters++
+        }
+        if (end >= clean.length || clean[end] == ' ') return -1
+        val prefix = clean.substring(0, end).replace(" ", "")
+        if (prefix != compact && foldPersianPhonetics(foldColloquialWord(prefix)) != phonetic) return -1
+        return end
+    }
+
+    /** null = no wake, empty = wake only, otherwise the actual command. */
     @JvmStatic
-    fun evaluateWakeWordMatch(transcript: String?, wakeLabel: String?): Int {
+    fun extractAfterWakeWord(transcript: String?, wakeLabel: String?): String? {
         val cleanWake = normalizePersianFast(wakeLabel)
-        if (cleanWake.isEmpty()) return 2
         val cleanTranscript = normalizePersianFast(transcript)
-        if (cleanTranscript.isEmpty()) return 0
-
-        val wakeRaw = cleanWake.split(' ').filter { it.isNotEmpty() }
-        val transRaw = cleanTranscript.split(' ').filter { it.isNotEmpty() }
-        if (wakeRaw.isEmpty() || transRaw.size < wakeRaw.size) return 0
-
+        if (cleanWake.isEmpty()) return cleanTranscript
+        if (cleanTranscript.isEmpty()) return null
+        if (cleanTranscript == cleanWake) return ""
+        if (cleanTranscript.startsWith(cleanWake + " ")) {
+            return stripWakeConnector(cleanTranscript.substring(cleanWake.length + 1))
+        }
+        val wakeRaw = cleanWake.split(' ')
         val wakeSb = StringBuilder(cleanWake.length)
         for (i in wakeRaw.indices) {
             if (i > 0) wakeSb.append(' ')
@@ -351,6 +390,15 @@ object VoiceAudioDsp {
         }
         val wakePhonetic = foldPersianPhonetics(wakeSb.toString())
         val wakeCompact = wakePhonetic.replace(" ", "")
+        val boundary = gluedWakeEnd(cleanTranscript, cleanWake, wakeCompact)
+        if (boundary >= 0) {
+            val tail = cleanTranscript.substring(boundary)
+            val remainder = stripWakeConnector(tail)
+            if (tail == remainder && (tail.length < 2 || tail[1] == ' ')) return null
+            val original = transcript.orEmpty().trim().takeLast(remainder.length)
+            return if (original.replace('آ', 'ا') == remainder) original else remainder
+        }
+        val transRaw = cleanTranscript.split(' ')
         val threshold = if (wakePhonetic.length <= 5) 0.78 else 0.80
 
         val minWindow = maxOf(1, wakeRaw.size - 1)
@@ -371,11 +419,18 @@ object VoiceAudioDsp {
                     score = boundedSimilarity(wakeCompact, sliceCompact, threshold)
                 }
                 if (score >= threshold) {
-                    return if ((start + len) < transRaw.size) 2 else 1
+                    return stripWakeConnector(transRaw.drop(start + len).joinToString(" "))
                 }
             }
         }
-        return 0
+        return null
+    }
+
+    @JvmStatic
+    fun evaluateWakeWordMatch(transcript: String?, wakeLabel: String?): Int {
+        if (wakeLabel.isNullOrBlank()) return 2
+        val remainder = extractAfterWakeWord(transcript, wakeLabel) ?: return 0
+        return if (remainder.isEmpty()) 1 else 2
     }
 
     @JvmStatic
@@ -394,12 +449,93 @@ object VoiceAudioDsp {
         return ACTION_HINT_WORDS.contains(prevWord)
     }
 
+    /** Keep the first pass restricted even if the user disabled command grammar bias. */
+    @JvmStatic
+    fun buildWakeGrammarJson(wakeLabel: String): String {
+        val label = wakeLabel.trim()
+        val variants = linkedSetOf(label, normalizePersianFast(label))
+        for (form in variants.toList()) {
+            if (form.endsWith("خانه")) variants.add(form.dropLast(4) + "خونه")
+            if (form.endsWith("خونه")) variants.add(form.dropLast(4) + "خانه")
+        }
+        variants.remove("")
+        variants.remove("[unk]")
+        return encodeGrammar(variants)
+    }
+
+    /** Manual capture keeps its leading audio and waits for sustained voice before auto-stop. */
+    class ManualPcm {
+        val samples = ShortArray(12 * 16000)
+        var length = 0
+            private set
+        private val metrics = DoubleArray(3)
+        private val dc = FloatArray(2)
+        private var gain = 1.0
+        private var floor = 3600.0
+        private var voiced = 0
+        private var lastVoice = 0
+
+        fun append(frame: ShortArray, count: Int): Boolean {
+            val n = min(count, samples.size - length)
+            if (n <= 0) return true
+            applyDcBlockInPlace(frame, 0, n, dc)
+            analyzePcmFrame(frame, 0, n, metrics)
+            val band = metrics[1] in 0.012..0.48 && metrics[2] in 0.025..1.55
+            val power = metrics[0]
+            gain = preGain(frame, 0, n, power, floor, band, gain)
+            frame.copyInto(samples, length, 0, n)
+            length += n
+            if (band && power >= floor * 2.56 && power >= 1600.0) {
+                voiced += n
+                lastVoice = length
+            } else {
+                floor = (0.96 * floor + 0.04 * power).coerceIn(625.0, 1440000.0)
+                if (voiced < 1024) voiced = 0
+            }
+            return length == samples.size || (voiced >= 1024 && length - lastVoice >= 12800)
+        }
+    }
+
+    /** Worker-owned PCM: overwrite the oldest samples and drain in chronological order. */
+    class PcmRingBuffer(capacity: Int) {
+        private val pcm = ShortArray(capacity)
+        private var start = 0
+        private var size = 0
+
+        fun append(samples: ShortArray, length: Int) {
+            val count = min(length, pcm.size)
+            val end = (start + size) % pcm.size
+            val first = min(count, pcm.size - end)
+            samples.copyInto(pcm, end, length - count, length - count + first)
+            if (first < count) samples.copyInto(pcm, 0, length - count + first, length)
+            val overflow = maxOf(0, size + count - pcm.size)
+            start = (start + overflow) % pcm.size
+            size += count - overflow
+        }
+
+        fun drainInto(frame: ShortArray): Int {
+            val count = min(size, frame.size)
+            val first = min(count, pcm.size - start)
+            pcm.copyInto(frame, 0, start, start + first)
+            if (first < count) pcm.copyInto(frame, first, 0, count - first)
+            start = (start + count) % pcm.size
+            size -= count
+            return count
+        }
+
+        fun clear() {
+            pcm.fill(0)
+            start = 0
+            size = 0
+        }
+    }
+
     /**
      * Canonical grammar JSON builder (always terminated by "[unk]") with single-pass escaping.
      */
     @JvmStatic
     fun buildGrammarJson(phrases: JSONArray?): String {
-        if (phrases == null || phrases.length() == 0) return ""
+        if (phrases == null || phrases.length() == 0) return FALLBACK_GRAMMAR
         val seen = LinkedHashSet<String>(min(phrases.length(), MAX_GRAMMAR_ENTRIES))
         val limit = min(phrases.length(), MAX_GRAMMAR_ENTRIES)
         for (i in 0 until limit) {
@@ -407,8 +543,11 @@ object VoiceAudioDsp {
             if (item.isEmpty() || item == "[unk]") continue
             seen.add(item)
         }
-        if (seen.isEmpty()) return ""
+        if (seen.isEmpty()) return FALLBACK_GRAMMAR
+        return encodeGrammar(seen)
+    }
 
+    private fun encodeGrammar(seen: Set<String>): String {
         val out = StringBuilder(seen.size * 18 + 16)
         out.append('[')
         for (phrase in seen) {
@@ -527,6 +666,7 @@ class KotlinVoicePlugin : Plugin() {
         }
         editor.apply()
 
+        if (useGrammarBias && (grammarJson.isEmpty() || grammarJson == "[]")) grammarJson = VoiceAudioDsp.FALLBACK_GRAMMAR
         VoiceAudioDsp.notifyGrammarPrewarm(grammarJson, useGrammarBias)
 
         if (AlwaysOnVoiceService.isRunning()) {

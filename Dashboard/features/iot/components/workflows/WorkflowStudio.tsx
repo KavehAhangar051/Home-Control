@@ -239,7 +239,7 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
                   <button
                     type="button"
                     onClick={() => studio.setConnectingFromId(null)}
-                    className="cursor-pointer rounded-md bg-accent3 px-2 py-0.5 text-[10px] text-accent3-foreground transition-transform duration-150 ease-[var(--ease-out)] pointer-fine:active:scale-[0.97] motion-reduce:transition-none"
+                    className="cursor-pointer rounded-md bg-accent3 px-2 py-0.5 text-[10px] text-accent3-foreground transition-transform duration-150 ease-[var(--ease-out)] pointer-fine:[-webkit-tap-highlight-color:transparent] active:scale-[0.97] motion-reduce:transition-none"
                   >
                     لغو
                   </button>

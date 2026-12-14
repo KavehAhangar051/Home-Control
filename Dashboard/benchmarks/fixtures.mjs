@@ -29,7 +29,7 @@ const PINS = [
   "39",
 ];
 
-export const SEGMENT_COUNT = PINS.length;
+const SEGMENT_COUNT = PINS.length;
 
 export function buildSegments() {
   const segments = [];

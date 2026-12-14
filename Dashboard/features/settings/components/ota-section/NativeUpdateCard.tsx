@@ -21,7 +21,7 @@ import {
   type NativeRelease,
   selectNativeReleaseDownload,
   summarizeReleaseNotes,
-} from "./otaReleaseService";
+} from "@/features/settings/services/ota/otaReleaseService";
 import VersionSummary from "./VersionSummary";
 
 type NativeUpdateStatus = "checking" | "available" | "up-to-date" | "error";

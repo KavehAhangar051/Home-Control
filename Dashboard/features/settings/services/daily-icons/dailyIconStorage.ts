@@ -9,7 +9,7 @@
  */
 
 import type { DailyIconAssignment } from "@/features/iot";
-import { getDailyIconPresetUrl } from "./dailyIconAssets";
+import { getDailyIconPresetUrl } from "../../components/daily-icons/dailyIconAssets";
 
 const DATABASE_NAME = "home-control-daily-icons";
 const DATABASE_VERSION = 1;

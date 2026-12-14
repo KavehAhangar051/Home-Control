@@ -63,7 +63,8 @@ function isSameIpv4Subnet(ipA: string, ipB: string, prefixLength = 24): boolean 
 
   if (intA === null || intB === null) return false;
 
-  const clampedPrefix = Math.max(1, Math.min(32, Math.round(prefixLength || 24)));
+  const safePrefixLength = Number.isFinite(prefixLength) ? prefixLength : 24;
+  const clampedPrefix = Math.max(1, Math.min(32, Math.round(safePrefixLength || 24)));
   const mask = (~0 << (32 - clampedPrefix)) >>> 0;
 
   return (intA & mask) === (intB & mask);
@@ -590,7 +591,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     if (!isMounted || !isPageVisible) return;
 
     if (!isNativeRuntime()) {
-      console.log("[LocalWS] Skipped: not running inside a native Capacitor app.");
+      debugLog.info("LocalWS", "Skipped: not running inside a native Capacitor app.");
       deps.setIsLocalWebSocketConnected?.(false);
 
       return;
@@ -615,7 +616,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     const host = candidates[hostIndex];
     candidateIndex = (hostIndex + 1) % candidates.length;
     activeHost = host;
-    console.log(`[LocalWS] Probing ESP32 at ws://${host}:81`);
+    debugLog.info("LocalWS", `Probing ESP32 at ws://${host}:81`);
 
     let socket: LocalWebSocketLike;
 

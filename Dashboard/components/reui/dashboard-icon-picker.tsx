@@ -24,8 +24,8 @@ import {
   EASE_DRAWER,
   TRANSITION_BACKDROP_ENTER,
   TRANSITION_BACKDROP_EXIT,
-  TRANSITION_ENTER_MODAL,
-  TRANSITION_EXIT_MODAL,
+  TRANSITION_ENTER_STANDARD,
+  TRANSITION_EXIT_STANDARD,
 } from "@/lib/ease";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
 import { cn } from "@/lib/utils";
@@ -62,10 +62,17 @@ const BACKDROP_EXIT = { opacity: 0, transition: TRANSITION_BACKDROP_EXIT } as co
 const BACKDROP_EXIT_REDUCED = { opacity: 0, transition: REDUCED_TRANSITION } as const;
 const DESKTOP_INITIAL = { opacity: 0, scale: 0.96, y: 10 } as const;
 const DESKTOP_ANIMATE = { opacity: 1, scale: 1, y: 0 } as const;
-const DESKTOP_EXIT = { opacity: 0, scale: 0.97, y: 6, transition: TRANSITION_EXIT_MODAL } as const;
+
+const DESKTOP_EXIT = {
+  opacity: 0,
+  scale: 0.97,
+  y: 6,
+  transition: TRANSITION_EXIT_STANDARD,
+} as const;
+
 const MOBILE_INITIAL = { y: "100%" } as const;
 const MOBILE_ANIMATE = { y: 0 } as const;
-const MOBILE_EXIT = { y: "100%", transition: TRANSITION_EXIT_MODAL } as const;
+const MOBILE_EXIT = { y: "100%", transition: TRANSITION_EXIT_STANDARD } as const;
 
 let iconCatalogPromise: Promise<typeof import("@/features/iot/utils/iconCatalog")> | null = null;
 
@@ -405,7 +412,7 @@ export function DashboardIconPicker({
                     reduceMotion
                       ? REDUCED_TRANSITION
                       : isDesktop
-                        ? TRANSITION_ENTER_MODAL
+                        ? TRANSITION_ENTER_STANDARD
                         : DRAWER_TRANSITION
                   }
                   ref={dialogRef}
@@ -434,7 +441,7 @@ export function DashboardIconPicker({
                             closePicker();
                           }}
                           className={cn(
-                            "min-h-11 cursor-pointer rounded-lg border border-input bg-bg-main px-3 text-xs font-medium text-text-secondary hover:border-destructive hover:text-destructive active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                            "min-h-11 cursor-pointer rounded-lg border border-input bg-bg-main px-3 text-xs font-medium text-text-secondary hover:border-destructive hover:text-destructive [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                             animationsEnabled
                               ? "transition-[border-color,color,transform]"
                               : "transition-none",
@@ -450,7 +457,7 @@ export function DashboardIconPicker({
                         aria-label="بستن پنجره انتخاب آیکون"
                         data-dialog-initial-focus
                         className={cn(
-                          "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-input bg-bg-main text-text-secondary hover:text-text-primary active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                          "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-input bg-bg-main text-text-secondary hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                           animationsEnabled ? "transition-[color,transform]" : "transition-none",
                           "motion-reduce:transition-none",
                         )}
@@ -545,7 +552,7 @@ export function DashboardIconPicker({
                               closePicker();
                             }}
                             className={cn(
-                              "min-h-11 shrink-0 cursor-pointer rounded-lg bg-accent3 px-3 text-xs font-semibold text-accent3-foreground pointer-fine:hover:bg-accent3-dark active:scale-[0.97]",
+                              "min-h-11 shrink-0 cursor-pointer rounded-lg bg-accent3 px-3 text-xs font-semibold text-accent3-foreground pointer-fine:hover:bg-accent3-dark [-webkit-tap-highlight-color:transparent] active:scale-[0.97]",
                               animationsEnabled
                                 ? "transition-[background-color,transform]"
                                 : "transition-none",
@@ -617,7 +624,7 @@ export function DashboardIconPicker({
           aria-label={`${label}: ${selectedLabelText}${selectedIcon && !hasIcon(selectedIcon) ? ` ${selectedIcon}` : ""}`}
           onClick={openPicker}
           className={cn(
-            "flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl border border-input bg-bg-main px-3.5 font-sans text-sm text-text-primary hover:border-accent3 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            "flex h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-xl border border-input bg-bg-main px-3.5 font-sans text-sm text-text-primary hover:border-accent3 [-webkit-tap-highlight-color:transparent] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
             animationsEnabled ? "transition-[border-color,transform]" : "transition-none",
             "motion-reduce:transition-none",
           )}
@@ -646,7 +653,7 @@ export function DashboardIconPicker({
                   onClick={() => onSelectIcon("")}
                   aria-label={`پاک کردن ${label}`}
                   className={cn(
-                    "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-input bg-bg-main text-text-secondary hover:border-destructive hover:text-destructive active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-input bg-bg-main text-text-secondary hover:border-destructive hover:text-destructive [-webkit-tap-highlight-color:transparent] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                     animationsEnabled
                       ? "transition-[border-color,color,transform]"
                       : "transition-none",

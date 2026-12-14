@@ -1,6 +1,7 @@
 import { getIoTStoreSnapshot } from "../storeBridge";
 
 export interface MinimalLocalSocket {
+  readonly url?: string;
   readyState: number;
   send: (data: string | ArrayBufferLike | ArrayBufferView) => void;
   close: () => void;

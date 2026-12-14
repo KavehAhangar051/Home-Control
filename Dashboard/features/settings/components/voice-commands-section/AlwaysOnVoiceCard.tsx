@@ -3,20 +3,21 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
-import { getSafeVoiceGroupNames } from "@/components/MasterHeader/VoiceCommandButton/utils";
 import { Info, Radio, ShieldCheck, Waves } from "@/components/ui/hugeicons-groups/controls";
 import { Smartphone, Volume2 } from "@/components/ui/hugeicons-groups/media";
 import { ChevronDown, Sliders, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle";
-import { buildVoskGrammarHints, useIoTStore, usePreferencesStore } from "@/features/iot";
+import { useIoTStore, usePreferencesStore } from "@/features/iot";
+import { buildCurrentAlwaysOnConfig } from "@/features/iot/public/AlwaysOnVoiceBridge";
 import { soundManager } from "@/lib/audio";
 import {
-  type AndroidAlwaysOnVoiceSensitivity,
   type AndroidAlwaysOnVoiceStatus,
   AndroidRuntimePermissions,
+  checkAndroidPermissions,
   getAndroidAlwaysOnVoiceState,
+  openAndroidAppSettings,
   openAndroidOemBackgroundSettings,
   requestAndroidBatteryOptimizationExemption,
   startAndroidAlwaysOnVoice,
@@ -65,35 +66,23 @@ function formatAlwaysOnError(rawMessage: string): string {
 export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
   const showToast = useIoTStore((s) => s.showToast);
   const animationsEnabled = usePreferencesStore((s) => s.animationsEnabled);
-  const setAlwaysOnVoiceEnabled = usePreferencesStore((s) => s.setAlwaysOnVoiceEnabled);
+  const setVoicePreference = usePreferencesStore((s) => s.setVoicePreference);
+  const desired = usePreferencesStore((s) => s.alwaysOnVoiceEnabled);
+  const keepListening = usePreferencesStore((s) => s.alwaysOnContinueWhenAppClosed);
+  const [supported, setSupported] = useState(false);
+  const [needsPermission, setNeedsPermission] = useState(false);
   const voskGrammarBiasEnabled = usePreferencesStore((s) => s.voskGrammarBiasEnabled);
-  const setVoskGrammarBiasEnabled = usePreferencesStore((s) => s.setVoskGrammarBiasEnabled);
   const alwaysOnWakeWordEnabled = usePreferencesStore((s) => s.alwaysOnWakeWordEnabled);
-  const setAlwaysOnWakeWordEnabled = usePreferencesStore((s) => s.setAlwaysOnWakeWordEnabled);
   const alwaysOnWakeWord = usePreferencesStore((s) => s.alwaysOnWakeWord);
-  const setAlwaysOnWakeWord = usePreferencesStore((s) => s.setAlwaysOnWakeWord);
   const alwaysOnSensitivity = usePreferencesStore((s) => s.alwaysOnSensitivity);
-  const setAlwaysOnSensitivity = usePreferencesStore((s) => s.setAlwaysOnSensitivity);
   const alwaysOnFeedbackNotification = usePreferencesStore((s) => s.alwaysOnFeedbackNotification);
-
-  const setAlwaysOnFeedbackNotification = usePreferencesStore(
-    (s) => s.setAlwaysOnFeedbackNotification,
-  );
 
   const alwaysOnConversationGuardEnabled = usePreferencesStore(
     (s) => s.alwaysOnConversationGuardEnabled,
   );
 
-  const setAlwaysOnConversationGuardEnabled = usePreferencesStore(
-    (s) => s.setAlwaysOnConversationGuardEnabled,
-  );
-
   const alwaysOnLowBatteryGuardEnabled = usePreferencesStore(
     (s) => s.alwaysOnLowBatteryGuardEnabled,
-  );
-
-  const setAlwaysOnLowBatteryGuardEnabled = usePreferencesStore(
-    (s) => s.setAlwaysOnLowBatteryGuardEnabled,
   );
 
   const [serviceRunning, setServiceRunning] = useState(false);
@@ -108,6 +97,8 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
 
   const refreshState = useCallback(async () => {
     const nativeState = await getAndroidAlwaysOnVoiceState();
+    setSupported(nativeState.supportsClosedCommands === true);
+    setNeedsPermission((await checkAndroidPermissions()).microphone !== "granted");
     setServiceRunning(nativeState.running);
     setServiceStatus(nativeState.status);
     setBatteryExempt(nativeState.batteryOptimizationIgnored);
@@ -159,67 +150,24 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
     };
   }, [refreshState]);
 
-  const buildPayload = useCallback(
-    (overrides?: {
-      grammarBiasEnabled?: boolean;
-      sensitivity?: AndroidAlwaysOnVoiceSensitivity;
-      wakeWordLabel?: string;
-      lowBatteryGuardEnabled?: boolean;
-      conversationGuardEnabled?: boolean;
-    }) => {
-      const { segments, voiceCommands } = useIoTStore.getState();
-      const safeGroupNames = getSafeVoiceGroupNames(segments, segments);
-      const grammarEnabled = overrides?.grammarBiasEnabled ?? voskGrammarBiasEnabled;
-
-      const resolvedWake =
-        overrides?.wakeWordLabel ??
-        (alwaysOnWakeWordEnabled ? alwaysOnWakeWord.trim() || DEFAULT_WAKE_WORD : "");
-
-      return {
-        grammarBiasEnabled: grammarEnabled,
-        grammarPhrases: grammarEnabled
-          ? buildVoskGrammarHints({
-              segments,
-              groupNames: safeGroupNames,
-              voiceCommands,
-              wakeWord: resolvedWake,
-            })
-          : [],
-        sensitivity: overrides?.sensitivity ?? alwaysOnSensitivity,
-        wakeWordLabel: resolvedWake,
-        lowBatteryGuardEnabled: overrides?.lowBatteryGuardEnabled ?? alwaysOnLowBatteryGuardEnabled,
-        conversationGuardEnabled:
-          overrides?.conversationGuardEnabled ?? alwaysOnConversationGuardEnabled,
-      };
-    },
-    [
-      alwaysOnConversationGuardEnabled,
-      alwaysOnLowBatteryGuardEnabled,
-      alwaysOnSensitivity,
-      alwaysOnWakeWord,
-      alwaysOnWakeWordEnabled,
-      voskGrammarBiasEnabled,
-    ],
-  );
-
-  const handleToggleAlwaysOn = async () => {
+  const handleToggleAlwaysOn = async (nextEnabled: boolean) => {
     if (toggling) return;
 
-    if (!hasActiveModel && !serviceRunning) {
-      showToast("برای گوش دادن همیشگی، ابتدا یک مدل محلی Vosk نصب و فعال کنید.", "error");
+    if (!hasActiveModel && nextEnabled) {
+      showToast("برای گوش دادن همیشگی، ابتدا یک مدل محلی نصب و فعال کنید.", "error");
 
       return;
     }
 
     setToggling(true);
-    const nextEnabled = !serviceRunning;
 
     try {
       if (nextEnabled) {
-        const result = await startAndroidAlwaysOnVoice(buildPayload());
+        const result = await startAndroidAlwaysOnVoice(buildCurrentAlwaysOnConfig());
+        setNeedsPermission(false);
         setServiceRunning(result.running);
         setServiceStatus(result.status);
-        setAlwaysOnVoiceEnabled(true);
+        setVoicePreference("alwaysOnVoiceEnabled", true);
         soundManager.playToggleOn();
         triggerHaptic("toggleOn");
         showToast("گوش دادن همیشگی فعال شد؛ از نوار اعلان هم قابل توقف است.", "success");
@@ -227,12 +175,12 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
         await stopAndroidAlwaysOnVoice();
         setServiceRunning(false);
         setServiceStatus("stopped");
-        setAlwaysOnVoiceEnabled(false);
+        setVoicePreference("alwaysOnVoiceEnabled", false);
         soundManager.playToggleOff();
         triggerHaptic("toggleOff");
       }
     } catch (error) {
-      setAlwaysOnVoiceEnabled(false);
+      void refreshState();
       showToast(formatAlwaysOnError(error instanceof Error ? error.message : ""), "error");
     } finally {
       setToggling(false);
@@ -241,38 +189,31 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
 
   const handleToggleGrammarBias = () => {
     const next = !voskGrammarBiasEnabled;
-    setVoskGrammarBiasEnabled(next);
+    setVoicePreference("voskGrammarBiasEnabled", next);
     triggerHaptic(next ? "toggleOn" : "toggleOff");
-    void updateAndroidAlwaysOnVoiceConfig(buildPayload({ grammarBiasEnabled: next }));
   };
 
   const handleSensitivityChange = (value: string) => {
     if (value !== "quiet" && value !== "balanced" && value !== "noisy") return;
 
-    setAlwaysOnSensitivity(value);
-    void updateAndroidAlwaysOnVoiceConfig(buildPayload({ sensitivity: value }));
+    setVoicePreference("alwaysOnSensitivity", value);
   };
 
   const handleToggleWakeWord = () => {
     const next = !alwaysOnWakeWordEnabled;
-    const effectiveWake = alwaysOnWakeWord.trim() || DEFAULT_WAKE_WORD;
 
     if (next && !alwaysOnWakeWord.trim()) {
-      setAlwaysOnWakeWord(DEFAULT_WAKE_WORD);
+      setVoicePreference("alwaysOnWakeWord", DEFAULT_WAKE_WORD);
     }
 
-    setAlwaysOnWakeWordEnabled(next);
+    setVoicePreference("alwaysOnWakeWordEnabled", next);
     triggerHaptic(next ? "toggleOn" : "toggleOff");
-    void updateAndroidAlwaysOnVoiceConfig(
-      buildPayload({ wakeWordLabel: next ? effectiveWake : "" }),
-    );
   };
 
   const handleToggleLowBatteryGuard = () => {
     const next = !alwaysOnLowBatteryGuardEnabled;
-    setAlwaysOnLowBatteryGuardEnabled(next);
+    setVoicePreference("alwaysOnLowBatteryGuardEnabled", next);
     triggerHaptic(next ? "toggleOn" : "toggleOff");
-    void updateAndroidAlwaysOnVoiceConfig(buildPayload({ lowBatteryGuardEnabled: next }));
   };
 
   const handleRequestBatteryExemption = async () => {
@@ -332,12 +273,12 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
 
       <Toggle
         variant="outline"
-        pressed={serviceRunning}
-        disabled={toggling || (!hasActiveModel && !serviceRunning)}
-        onPressedChange={() => void handleToggleAlwaysOn()}
+        pressed={desired}
+        disabled={toggling}
+        onPressedChange={() => void handleToggleAlwaysOn(!desired)}
         aria-label="شنیدن در پس‌زمینه"
         className={`switch-toggle h-auto whitespace-normal min-h-16 min-w-0 flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-start transition-[background-color,border-color] duration-150 ${
-          serviceRunning
+          desired
             ? "border-accent3 bg-card-hover-bg"
             : "border-border-color bg-card-bg hover:bg-card-hover-bg"
         }`}
@@ -352,13 +293,23 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
             <span className="min-w-0 break-words">شنیدن در پس‌زمینه</span>
           </span>
           <span className="block break-words text-xs leading-5 text-text-secondary">
-            {hasActiveModel
-              ? formatServiceStatus(serviceRunning, serviceStatus)
-              : "ابتدا یک مدل Vosk را نصب و فعال کنید."}
+            {hasActiveModel ? (
+              desired && !serviceRunning ? (
+                needsPermission ? (
+                  "برای شروع، اجازهٔ میکروفون لازم است."
+                ) : (
+                  "شنیدن فعال است، اما سرویس هنوز شروع نشده است."
+                )
+              ) : (
+                formatServiceStatus(serviceRunning, serviceStatus)
+              )
+            ) : (
+              <>ابتدا یک مدل محلی برای موتور انتخاب‌شده نصب و فعال کنید.</>
+            )}
           </span>
         </div>
         <GrainToggleEffect
-          value={serviceRunning}
+          value={desired}
           size="sm"
           onColor="var(--accent3)"
           offColor="var(--bg-main)"
@@ -367,6 +318,52 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
         />
       </Toggle>
 
+      {hasActiveModel && desired && !serviceRunning && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={toggling}
+            className={secondaryAction}
+            onClick={() => void handleToggleAlwaysOn(true)}
+          >
+            {needsPermission ? "اجازهٔ میکروفون و شروع" : "شروع دوباره"}
+          </button>
+          {needsPermission && (
+            <button
+              type="button"
+              className={secondaryAction}
+              onClick={() => void openAndroidAppSettings()}
+            >
+              مجوزهای برنامه
+            </button>
+          )}
+        </div>
+      )}
+      {hasActiveModel && supported && (
+        <div className="space-y-1.5" dir="rtl">
+          <label htmlFor="voice-on-close" className="text-xs font-medium text-text-primary">
+            بعد از بستن برنامه از فهرست برنامه‌های اخیر
+          </label>
+          <Select
+            id="voice-on-close"
+            className="min-h-11 w-full"
+            value={keepListening ? "continue" : "stop"}
+            onChange={(e) => {
+              setVoicePreference("alwaysOnContinueWhenAppClosed", e.target.value === "continue");
+              void updateAndroidAlwaysOnVoiceConfig(buildCurrentAlwaysOnConfig());
+            }}
+          >
+            <option value="stop">توقف میکروفون و شنیدن</option>
+            <option value="continue">ادامهٔ شنیدن و ارسال فوری در شبکهٔ محلی</option>
+          </Select>
+          {keepListening && (
+            <p className="text-xs leading-5 text-text-secondary">
+              قبل از بستن، به برد در شبکهٔ محلی وصل شوید. فقط فرمان‌های دقیق روشن و خاموش و ماکروهای
+              ساده تا پایان نشست ارسال می‌شوند. فرمان ناموفق برای بعد ذخیره نمی‌شود.
+            </p>
+          )}
+        </div>
+      )}
       {hasActiveModel && (
         <button
           type="button"
@@ -402,7 +399,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                 onChange={(e) => handleSensitivityChange(e.target.value)}
               >
                 <option value="quiet">محیط آرام · حساسیت بیشتر</option>
-                <option value="balanced">متعادل · پیشنهادی</option>
+                <option value="balanced">متعادل</option>
                 <option value="noisy">محیط شلوغ · کاهش نویز</option>
               </Select>
             </div>
@@ -454,7 +451,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                   {alwaysOnWakeWord.trim() !== DEFAULT_WAKE_WORD && (
                     <button
                       type="button"
-                      onClick={() => setAlwaysOnWakeWord(DEFAULT_WAKE_WORD)}
+                      onClick={() => setVoicePreference("alwaysOnWakeWord", DEFAULT_WAKE_WORD)}
                       className="min-h-11 w-full min-w-0 cursor-pointer sm:w-auto px-1.5 py-2 text-xs font-medium leading-5 text-accent3 hover:underline"
                     >
                       بازگردانی به «{DEFAULT_WAKE_WORD}»
@@ -464,7 +461,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                 <Input
                   id="always-on-wake-word"
                   value={alwaysOnWakeWord}
-                  onChange={(e) => setAlwaysOnWakeWord(e.target.value)}
+                  onChange={(e) => setVoicePreference("alwaysOnWakeWord", e.target.value)}
                   placeholder={DEFAULT_WAKE_WORD}
                   maxLength={32}
                 />
@@ -476,11 +473,8 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
               pressed={alwaysOnConversationGuardEnabled}
               onPressedChange={() => {
                 const next = !alwaysOnConversationGuardEnabled;
-                setAlwaysOnConversationGuardEnabled(next);
+                setVoicePreference("alwaysOnConversationGuardEnabled", next);
                 triggerHaptic(next ? "toggleOn" : "toggleOff");
-                void updateAndroidAlwaysOnVoiceConfig(
-                  buildPayload({ conversationGuardEnabled: next }),
-                );
               }}
               aria-label={
                 alwaysOnConversationGuardEnabled ? "محافظ مکالمه · روشن" : "محافظ مکالمه · خاموش"
@@ -543,7 +537,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
               pressed={alwaysOnFeedbackNotification}
               onPressedChange={() => {
                 const next = !alwaysOnFeedbackNotification;
-                setAlwaysOnFeedbackNotification(next);
+                setVoicePreference("alwaysOnFeedbackNotification", next);
                 triggerHaptic(next ? "toggleOn" : "toggleOff");
               }}
               aria-label={

@@ -8,6 +8,9 @@ export async function prepareNativePermissionsPlugin(sourceDirectory, packageNam
   const pluginSource = String.raw`package ${packageName};
 
 import android.Manifest;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioRecord;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.ComponentCallbacks2;
@@ -107,6 +110,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     private String lastNetworkSignature = "";
     private SpeechRecognizer speechRecognizer;
     private PluginCall pendingSpeechStopCall;
+    private volatile SherpaPushToTalk manualSherpa;
     private String lastPartialSpeechTranscript = "";
     private String lastFinalSpeechTranscript = "";
     private volatile int speechSessionGeneration = 0;
@@ -147,7 +151,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             return;
         }
         File activeModelDirectory = getActiveSpeechModelDirectory();
-        if (activeModelDirectory == null || isDeviceUnderMemoryPressure()) {
+        if (activeModelDirectory == null || selectedSherpaDirectory() != null || isDeviceUnderMemoryPressure()) {
             return;
         }
         final String warmupGrammarJson = getPersistedWarmupGrammarJson();
@@ -178,13 +182,14 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                 return;
             }
             File activeModelDirectory = getActiveSpeechModelDirectory();
-            if (activeModelDirectory == null || (!useGrammarBias && voskModel == null)) {
+            if (activeModelDirectory == null || selectedSherpaDirectory() != null || (!useGrammarBias && voskModel == null)) {
                 return;
             }
             if (voskModel == null && isDeviceUnderMemoryPressure()) {
                 return;
             }
-            String desired = useGrammarBias && nextGrammarJson != null ? nextGrammarJson : "";
+            String desired = !useGrammarBias ? "" : nextGrammarJson == null || nextGrammarJson.isEmpty()
+                ? VoiceAudioDsp.FALLBACK_GRAMMAR : nextGrammarJson;
             String desiredKey = VoiceAudioDsp.computeGrammarSignature(useGrammarBias && !desired.isEmpty(), desired);
             if (voskRecognizer != null && desiredKey.equals(loadedVoskGrammarKey)) {
                 return;
@@ -216,6 +221,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
 
     @Override
     protected void handleOnStop() {
+        if (manualSherpa != null) cancelActiveSpeechRecognition();
         mainHandler.removeCallbacks(delayedWarmupRunnable);
         mainHandler.removeCallbacks(backgroundReleaseRunnable);
         if (voskModel != null) {
@@ -269,6 +275,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                 if (error != null && !error.isEmpty()) {
                     event.put("error", error);
                 }
+                event.put("userStopped", speechModelPreferences().getBoolean(AlwaysOnVoiceService.PREF_USER_STOP, false));
                 notifyListeners("alwaysOnVoiceStateChanged", event);
             }
         };
@@ -818,8 +825,16 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         activity.runOnUiThread(action);
     }
 
+    private File selectedSherpaDirectory() {
+        return new SherpaModelStore(getContext().getFilesDir(), speechModelPreferences()).selectedDirectory();
+    }
+
+    private boolean hasActiveModel() {
+        return selectedSherpaDirectory() != null || getActiveSpeechModelDirectory() != null;
+    }
+
     private boolean hasSpeechRecognitionService() {
-        return getActiveSpeechModelDirectory() != null || SpeechRecognizer.isRecognitionAvailable(getContext()) ||
+        return hasActiveModel() || SpeechRecognizer.isRecognitionAvailable(getContext()) ||
             (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext()));
     }
 
@@ -914,6 +929,14 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         lastFinalSpeechAlternatives = new ArrayList<>();
         lastEmittedPartialTranscript = "";
         final int sessionId = ++speechSessionGeneration;
+        File sherpaDir = selectedSherpaDirectory();
+        if (sherpaDir != null) {
+            mainHandler.removeCallbacks(delayedWarmupRunnable);
+            SherpaPushToTalk session = new SherpaPushToTalk(call, sessionId, clientSessionId, sherpaDir);
+            manualSherpa = session;
+            submitVoskTask(session);
+            return;
+        }
         if (activeModelDirectory != null) {
             startVoskSpeechRecognition(call, clientSessionId, sessionId, activeModelDirectory);
             return;
@@ -1052,6 +1075,13 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     @PluginMethod
     public void stopSpeechRecognition(PluginCall call) {
         runOnMainThread(call, () -> {
+        SherpaPushToTalk manual = manualSherpa;
+        if (manual != null) {
+            if (pendingSpeechStopCall != null) { call.reject("درخواست توقف قبلاً ثبت شده است."); return; }
+            pendingSpeechStopCall = call;
+            manual.stop.set(true);
+            return;
+        }
         if (voskSpeechService != null) {
             if (pendingSpeechStopCall != null) { call.reject("A speech recognition stop request is already pending."); return; }
             pendingSpeechStopCall = call;
@@ -1149,6 +1179,9 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     }
 
     private void cancelActiveSpeechRecognition() {
+        SherpaPushToTalk manual = manualSherpa;
+        manualSherpa = null;
+        if (manual != null) manual.stop.set(true);
         speechSessionGeneration++;
         speechClientSessionId = 0;
         rejectPendingSpeechStopCall("Speech recognition was cancelled.");
@@ -1376,7 +1409,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         boolean force = Boolean.TRUE.equals(call.getBoolean("force", false));
         File activeModelDirectory = getActiveSpeechModelDirectory();
         String activeId = getActiveSpeechModelId();
-        if (activeModelDirectory == null || activeId.isEmpty()) {
+        if (activeModelDirectory == null || activeId.isEmpty() || selectedSherpaDirectory() != null) {
             JSObject result = new JSObject();
             result.put("status", "unloaded");
             result.put("activeModelId", "");
@@ -1434,6 +1467,164 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             }
         });
     }
+    private JSObject sileroState() {
+        SileroVadGate.ModelInfo info = SileroVadGate.modelInfo(getContext());
+        JSObject state = new JSObject();
+        state.put("installed", !"none".equals(info.getSource()));
+        state.put("source", info.getSource());
+        state.put("sizeBytes", info.getSizeBytes());
+        state.put("version", info.getVersion());
+        state.put("recommendedVersion", SileroVadGate.RECOMMENDED_VERSION);
+        return state;
+    }
+
+    @PluginMethod public void getSileroVadState(PluginCall call) {
+        speechModelExecutor.execute(() -> {
+            try { call.resolve(sileroState()); }
+            catch (Exception error) { call.reject("بررسی مدل تشخیص گفتار عصبی ناموفق بود."); }
+        });
+    }
+
+    @PluginMethod public void pickSileroVadModel(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(call, intent, "sileroVadFilePicked");
+    }
+
+    @ActivityCallback private void sileroVadFilePicked(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null
+                || result.getData().getData() == null) {
+            JSObject cancelled = new JSObject();
+            cancelled.put("cancelled", true);
+            call.resolve(cancelled);
+            return;
+        }
+        Uri uri = result.getData().getData();
+        speechModelExecutor.execute(() -> {
+            InputStream stream = null;
+            try {
+                if ("content".equals(uri.getScheme())) {
+                    stream = getContext().getContentResolver().openInputStream(uri);
+                }
+                if (stream == null || !SileroVadGate.installModel(getContext(), stream)) {
+                    call.reject("فایل انتخاب‌شده معتبر نیست؛ فایل silero_vad.onnx نسخهٔ v6.3 یا v5.1.2 را انتخاب کنید.");
+                    return;
+                }
+                AlwaysOnVoiceService.requestConfigReload();
+                JSObject state = sileroState();
+                state.put("cancelled", false);
+                call.resolve(state);
+            } catch (Exception error) {
+                call.reject("خواندن یا ذخیرهٔ فایل تشخیص گفتار عصبی ناموفق بود.");
+            } finally {
+                if (stream != null) try { stream.close(); } catch (IOException ignored) {}
+            }
+        });
+    }
+
+    @PluginMethod public void deleteSileroVadModel(PluginCall call) {
+        speechModelExecutor.execute(() -> {
+            try {
+                SileroVadGate.deleteModel(getContext());
+                AlwaysOnVoiceService.requestConfigReload();
+                call.resolve(sileroState());
+            } catch (Exception error) {
+                call.reject("حذف مدل تشخیص گفتار عصبی ناموفق بود.");
+            }
+        });
+    }
+
+    private interface SherpaAction {
+        void run(SherpaModelStore store) throws Exception;
+    }
+
+    private void withSherpaModels(PluginCall call, SherpaAction action) {
+        speechModelExecutor.execute(() -> {
+            try {
+                SherpaModelStore store = new SherpaModelStore(getContext().getFilesDir(), speechModelPreferences());
+                if (action != null) {
+                    action.run(store);
+                    reloadVoiceConfigIfRunning();
+                }
+                JSArray models = new JSArray();
+                for (SherpaModelStore.Model model : store.models()) {
+                    JSObject item = new JSObject();
+                    item.put("id", model.getId());
+                    item.put("name", model.getName());
+                    item.put("kind", model.getKind());
+                    item.put("sizeBytes", model.getSizeBytes());
+                    item.put("active", model.getActive());
+                    models.put(item);
+                }
+                JSObject state = new JSObject();
+                state.put("models", models);
+                state.put("activeEngine", store.activeEngine());
+                state.put("supportsRecognition", true);
+                call.resolve(state);
+            } catch (IllegalArgumentException invalid) {
+                call.reject(invalid.getMessage());
+            } catch (Exception error) {
+                call.reject("مدیریت مدل Sherpa-ONNX ناموفق بود؛ فایل و فضای خالی گوشی را بررسی کنید.");
+            }
+        });
+    }
+
+    @PluginMethod public void getSherpaModelsState(PluginCall call) {
+        withSherpaModels(call, null);
+    }
+    @PluginMethod public void setSpeechEngine(PluginCall call) {
+        withSherpaModels(call, store -> store.setEngine(call.getString("engine", "")));
+    }
+    @PluginMethod public void setActiveSherpaModel(PluginCall call) {
+        withSherpaModels(call, store -> store.activate(call.getString("modelId", "")));
+    }
+    @PluginMethod public void deleteSherpaModel(PluginCall call) {
+        withSherpaModels(call, store -> store.delete(call.getString("modelId", "")));
+    }
+    @PluginMethod public void pickSherpaModel(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(call, intent, "sherpaZipPicked");
+    }
+    @PluginMethod public void pickSherpaModelFolder(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivityForResult(call, intent, "sherpaFolderPicked");
+    }
+    @ActivityCallback private void sherpaZipPicked(PluginCall call, ActivityResult result) {
+        importSherpa(call, result, false);
+    }
+    @ActivityCallback private void sherpaFolderPicked(PluginCall call, ActivityResult result) {
+        importSherpa(call, result, true);
+    }
+    private void importSherpa(PluginCall call, ActivityResult result, boolean folder) {
+        if (call == null) return;
+        if (result == null || result.getResultCode() != Activity.RESULT_OK || result.getData() == null
+                || result.getData().getData() == null) {
+            JSObject cancelled = new JSObject();
+            cancelled.put("cancelled", true);
+            call.resolve(cancelled);
+            return;
+        }
+        Uri uri = result.getData().getData();
+        if (!"content".equals(uri.getScheme())) {
+            call.reject("مسیر مدل انتخاب‌شده معتبر نیست.");
+            return;
+        }
+        withSherpaModels(call, store -> {
+            File staging = store.staging();
+            try {
+                String name = folder ? stageModelFolder(uri, staging) : stageModelZip(uri, staging);
+                store.install(staging, name, Boolean.TRUE.equals(call.getBoolean("activate", false)));
+            } finally {
+                deleteRecursively(staging);
+            }
+        });
+    }
+
     @PluginMethod public void pickSpeechModel(PluginCall call) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -1554,6 +1745,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         }
         if (activate) {
             speechModelPreferences().edit().putString(ACTIVE_SPEECH_MODEL_ID, destination.getName()).apply();
+            AlwaysOnVoiceService.requestConfigReload();
             invalidateActiveSpeechModelCache();
             cancelSpeechRecognitionOnMainThread();
             submitVoskTask(this::releaseLoadedVoskModel);
@@ -1567,6 +1759,11 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         File modelsRoot = getSpeechModelsRoot();
         File staging = new File(modelsRoot, ".import-" + UUID.randomUUID().toString());
         if (!staging.mkdirs()) throw new IOException("آماده‌سازی فضای موقت مدل ناموفق بود.");
+        try {
+            return finalizeImportedSpeechModel(modelsRoot, staging, stageModelZip(uri, staging), activate);
+        } catch (Exception error) { deleteRecursively(staging); throw error; }
+    }
+    private String stageModelZip(Uri uri, File staging) throws IOException {
         long expandedBytes = 0;
         int entryCount = 0;
         try (InputStream source = getContext().getContentResolver().openInputStream(uri)) {
@@ -1580,6 +1777,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                     while (entryName.startsWith("./")) entryName = entryName.substring(2);
                     if (entryName.isEmpty() || ".".equals(entryName)) { zip.closeEntry(); continue; }
                     if (entryName.startsWith("/") || entryName.matches("^[A-Za-z]:.*")) throw new IOException("فایل ZIP شامل مسیر ناامن است.");
+                    if (entryName.split("/", 33).length > 32) throw new IOException("مسیر مدل بیش از حد طولانی است.");
                     for (String part : entryName.split("/")) if ("..".equals(part)) throw new IOException("فایل ZIP شامل مسیر ناامن است.");
                     File target = new File(staging, entryName);
                     if (!target.getCanonicalPath().startsWith(stagingPath)) throw new IOException("فایل ZIP شامل مسیر خارج از پوشه مدل است.");
@@ -1601,10 +1799,11 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                 }
             }
             if (entryCount == 0) throw new IOException("فایل انتخاب‌شده یک آرشیو ZIP معتبر نیست یا خالی است.");
-            return finalizeImportedSpeechModel(modelsRoot, staging, getDocumentDisplayName(uri), activate);
-        } catch (Exception error) { deleteRecursively(staging); throw error; }
+            return getDocumentDisplayName(uri);
+        }
     }
-    private void copyDocumentTree(Uri treeUri, String documentId, File targetDirectory, String stagingPath, int[] counters, long[] copiedBytes) throws IOException {
+    private void copyDocumentTree(Uri treeUri, String documentId, File targetDirectory, String stagingPath, int[] counters, long[] copiedBytes, int depth) throws IOException {
+        if (depth > 32) throw new IOException("تعداد پوشه‌های تو‌در‌تو بیش از حد مجاز است.");
         Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, documentId);
         String[] projection = new String[] {
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
@@ -1627,7 +1826,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                 if (!target.getCanonicalPath().startsWith(stagingPath)) throw new IOException("پوشه انتخاب‌شده شامل مسیر نامعتبر است.");
                 if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mimeType)) {
                     if (!target.isDirectory() && !target.mkdirs()) throw new IOException("ساخت پوشه موقت برای مدل ناموفق بود.");
-                    copyDocumentTree(treeUri, childId, target, stagingPath, counters, copiedBytes);
+                    copyDocumentTree(treeUri, childId, target, stagingPath, counters, copiedBytes, depth + 1);
                 } else {
                     Uri fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId);
                     try (InputStream rawInput = getContext().getContentResolver().openInputStream(fileUri)) {
@@ -1649,20 +1848,21 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         }
     }
     private JSObject importSpeechModelFolder(Uri treeUri, boolean activate) throws Exception {
-        String rootDocumentId = DocumentsContract.getTreeDocumentId(treeUri);
-        if (rootDocumentId == null || rootDocumentId.isEmpty()) throw new IOException("پوشه انتخاب‌شده قابل خواندن نیست.");
         File modelsRoot = getSpeechModelsRoot();
         File staging = new File(modelsRoot, ".import-" + UUID.randomUUID().toString());
         if (!staging.mkdirs()) throw new IOException("آماده‌سازی فضای موقت مدل ناموفق بود.");
         try {
-            String stagingPath = staging.getCanonicalPath() + File.separator;
-            int[] counters = new int[] { 0 };
-            long[] copiedBytes = new long[] { 0L };
-            copyDocumentTree(treeUri, rootDocumentId, staging, stagingPath, counters, copiedBytes);
-            if (counters[0] == 0) throw new IOException("پوشه انتخاب‌شده خالی است.");
-            String fallbackName = getDocumentTreeDisplayName(treeUri, rootDocumentId);
-            return finalizeImportedSpeechModel(modelsRoot, staging, fallbackName, activate);
+            return finalizeImportedSpeechModel(modelsRoot, staging, stageModelFolder(treeUri, staging), activate);
         } catch (Exception error) { deleteRecursively(staging); throw error; }
+    }
+    private String stageModelFolder(Uri treeUri, File staging) throws IOException {
+        String rootDocumentId = DocumentsContract.getTreeDocumentId(treeUri);
+        if (rootDocumentId == null || rootDocumentId.isEmpty()) throw new IOException("پوشه انتخاب‌شده قابل خواندن نیست.");
+        String stagingPath = staging.getCanonicalPath() + File.separator;
+        int[] counters = new int[] { 0 };
+        copyDocumentTree(treeUri, rootDocumentId, staging, stagingPath, counters, new long[] { 0L }, 0);
+        if (counters[0] == 0) throw new IOException("پوشه انتخاب‌شده خالی است.");
+        return getDocumentTreeDisplayName(treeUri, rootDocumentId);
     }
     private void deleteRecursively(File file) {
         if (file == null || !file.exists()) return;
@@ -1696,7 +1896,8 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             speechModelPreferences().edit().putString(ACTIVE_SPEECH_MODEL_ID, modelId).apply();
         } else speechModelPreferences().edit().remove(ACTIVE_SPEECH_MODEL_ID).apply();
         invalidateActiveSpeechModelCache();
-        stopAlwaysOnServiceQuietly();
+        if (selectedSherpaDirectory() != null) AlwaysOnVoiceService.requestConfigReload();
+        else stopAlwaysOnServiceQuietly();
         cancelSpeechRecognitionOnMainThread();
         submitVoskTask(this::releaseLoadedVoskModel);
         if (!modelId.isEmpty()) {
@@ -1710,7 +1911,8 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         boolean wasActive = modelId.equals(getActiveSpeechModelId());
         if (wasActive) {
             speechModelPreferences().edit().remove(ACTIVE_SPEECH_MODEL_ID).apply();
-            stopAlwaysOnServiceQuietly();
+            if (selectedSherpaDirectory() != null) AlwaysOnVoiceService.requestConfigReload();
+            else stopAlwaysOnServiceQuietly();
         }
         invalidateActiveSpeechModelCache();
         cancelSpeechRecognitionOnMainThread();
@@ -1728,7 +1930,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             return "";
         }
         String stored = prefs.getString(AlwaysOnVoiceService.PREF_GRAMMAR_JSON, "");
-        return stored == null ? "" : stored;
+        return stored == null || stored.isEmpty() || "[]".equals(stored) ? VoiceAudioDsp.FALLBACK_GRAMMAR : stored;
     }
     private String cleanVoskText(String raw) {
         return VoiceAudioDsp.cleanVoskText(raw);
@@ -1775,17 +1977,8 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         return VoiceAudioDsp.buildGrammarJson(phrases);
     }
     private Recognizer createConfiguredVoskRecognizer(Model model, String grammarJson) throws IOException {
-        Recognizer recognizer = null;
-        if (grammarJson != null && !grammarJson.isEmpty()) {
-            try {
-                recognizer = new Recognizer(model, 16000.0f, grammarJson);
-            } catch (RuntimeException ignored) {
-                recognizer = null;
-            }
-        }
-        if (recognizer == null) {
-            recognizer = new Recognizer(model, 16000.0f);
-        }
+        Recognizer recognizer = grammarJson != null && !grammarJson.isEmpty()
+            ? new Recognizer(model, 16000.0f, grammarJson) : new Recognizer(model, 16000.0f);
         recognizer.setWords(false);
         recognizer.setPartialWords(false);
         recognizer.setMaxAlternatives(3);
@@ -1856,10 +2049,137 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             throw new IOException("Could not initialize Vosk speech model.", error);
         }
     }
+    /** Serialized with Vosk work so a failed offline decode can retry the same PCM, not reopen the mic. */
+    private final class SherpaPushToTalk implements Runnable {
+        final AtomicBoolean stop = new AtomicBoolean(false);
+        final PluginCall startCall;
+        final int generation, client;
+        final File directory;
+        final String grammar;
+        boolean started;
+
+        SherpaPushToTalk(PluginCall call, int generation, int client, File directory) {
+            this.startCall = call;
+            this.generation = generation;
+            this.client = client;
+            this.directory = directory;
+            grammar = Boolean.TRUE.equals(call.getBoolean("useGrammarBias", true))
+                ? buildVoskGrammarJson(call.getArray("grammarPhrases")) : "";
+        }
+
+        private boolean current() {
+            return manualSherpa == this && generation == speechSessionGeneration && client == speechClientSessionId;
+        }
+
+        private void capture(VoiceAudioDsp.ManualPcm pcm) throws Exception {
+            long deadline = SystemClock.elapsedRealtime() + 2000L;
+            while (current() && AlwaysOnVoiceService.microphoneBusy() && SystemClock.elapsedRealtime() < deadline) {
+                Thread.sleep(10L);
+            }
+            if (!current() || AlwaysOnVoiceService.microphoneBusy()) throw new IOException("Microphone busy");
+            AudioManager manager = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            int min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+            AudioRecord record = AlwaysOnVoiceService.createAudioRecord(Math.max(min * 4, 8192), manager, stop);
+            if (record == null) throw new IOException("Microphone unavailable");
+            try {
+                if (!current()) return;
+                JSObject result = new JSObject();
+                result.put("started", true);
+                result.put("sessionId", client);
+                started = true;
+                startCall.resolve(result);
+                short[] frame = new short[512];
+                int filled = 0;
+                long timeout = SystemClock.elapsedRealtime() + 13000L;
+                while (current() && !stop.get() && SystemClock.elapsedRealtime() < timeout) {
+                    int count = record.read(frame, filled, frame.length - filled, AudioRecord.READ_NON_BLOCKING);
+                    if (count < 0) throw new IOException("Audio read failed");
+                    if (count == 0) { Thread.sleep(8L); continue; }
+                    filled += count;
+                    if (filled == frame.length) {
+                        filled = 0;
+                        if (pcm.append(frame, frame.length)) break;
+                    }
+                }
+                if (filled > 0 && current()) pcm.append(frame, filled);
+            } finally {
+                AlwaysOnVoiceService.closeRecorder(record);
+            }
+        }
+
+        private String transcribe(short[] samples, int length) throws IOException {
+            SherpaAsrEngine engine = SherpaSessions.acquire(directory);
+            if (engine != null) {
+                try {
+                    String text = engine.transcribePcm16(samples, 0, length);
+                    if (engine.isAvailable()) return text;
+                } finally {
+                    SherpaSessions.release(engine);
+                }
+            }
+            File fallback = getActiveSpeechModelDirectory();
+            if (!current() || fallback == null) throw new IOException("Local speech engine unavailable");
+            ensureVoskModelAndRecognizerLoaded(fallback, true, grammar);
+            Recognizer full = voskRecognizer;
+            try {
+                boolean endpoint = full.acceptWaveForm(samples, length);
+                return parseVoskTranscript(endpoint ? full.getResult() : full.getFinalResult(), "text");
+            } finally {
+                full.reset();
+            }
+        }
+
+        @Override public void run() {
+            VoiceAudioDsp.ManualPcm pcm = new VoiceAudioDsp.ManualPcm();
+            try {
+                capture(pcm);
+                if (!current()) {
+                    if (!started) startCall.reject("Speech recognition start was cancelled.");
+                    return;
+                }
+                String text = pcm.getLength() == 0 ? "" : transcribe(pcm.getSamples(), pcm.getLength());
+                mainHandler.post(() -> complete(text));
+            } catch (Exception | LinkageError error) {
+                mainHandler.post(() -> complete(null));
+            } finally {
+                java.util.Arrays.fill(pcm.getSamples(), (short) 0);
+            }
+        }
+
+        private void complete(String text) {
+            if (!started) startCall.reject("راه‌اندازی میکروفون برای تشخیص گفتار ناموفق بود.");
+            if (!current()) return;
+            manualSherpa = null;
+            speechSessionGeneration++;
+            speechClientSessionId = 0;
+            JSObject event = new JSObject();
+            event.put("sessionId", client);
+            if (text == null) {
+                String message = "تشخیص گفتار ناموفق بود؛ مدل و دسترسی میکروفون را بررسی کنید.";
+                event.put("code", -1);
+                event.put("error", message);
+                if (started) notifyListeners("speechRecognitionError", event);
+                rejectPendingSpeechStopCall(message);
+                return;
+            }
+            lastFinalSpeechTranscript = text;
+            if (!text.isEmpty()) {
+                lastFinalSpeechAlternatives = java.util.Collections.singletonList(text);
+                JSArray alternatives = new JSArray();
+                alternatives.put(text);
+                event.put("transcript", text);
+                event.put("alternatives", alternatives);
+                notifyListeners("speechRecognitionResult", event);
+            }
+            resolvePendingSpeechStopCall(text);
+            AlwaysOnVoiceService.setPausedForPushToTalk(false);
+        }
+    }
+
     private void startVoskSpeechRecognition(PluginCall call, int clientSessionId, int sessionId, File modelDirectory) {
         mainHandler.removeCallbacks(backgroundReleaseRunnable);
         mainHandler.removeCallbacks(delayedWarmupRunnable);
-        boolean useGrammarBias = Boolean.TRUE.equals(call.getBoolean("useGrammarBias", false));
+        boolean useGrammarBias = Boolean.TRUE.equals(call.getBoolean("useGrammarBias", true));
         String grammarJson = useGrammarBias ? buildVoskGrammarJson(call.getArray("grammarPhrases")) : "";
         submitVoskTask(() -> {
             SpeechService service = null;
@@ -2170,9 +2490,14 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         if (call.hasOption("grammarBiasEnabled")) {
             editor.putBoolean(AlwaysOnVoiceService.PREF_GRAMMAR_ENABLED, Boolean.TRUE.equals(call.getBoolean("grammarBiasEnabled", true)));
         }
+        if (call.hasOption("continueWhenAppClosed")) {
+            boolean enabled = Boolean.TRUE.equals(call.getBoolean("continueWhenAppClosed", false));
+            editor.putBoolean(AlwaysOnVoiceService.PREF_CONTINUE, enabled);
+            ClosedVoiceDispatch.configure(getContext(), enabled ? call.getObject("nativePlan") : null);
+        }
         if (call.hasOption("sensitivity")) {
-            String sensitivity = call.getString("sensitivity", "balanced");
-            editor.putString(AlwaysOnVoiceService.PREF_SENSITIVITY, sensitivity == null ? "balanced" : sensitivity);
+            String sensitivity = call.getString("sensitivity", "quiet");
+            editor.putString(AlwaysOnVoiceService.PREF_SENSITIVITY, sensitivity == null ? "quiet" : sensitivity);
         }
         if (call.hasOption("wakeWordLabel")) {
             String wakeWordLabel = call.getString("wakeWordLabel", "");
@@ -2191,16 +2516,21 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         editor.apply();
     }
 
+    private void reloadVoiceConfigIfRunning() {
+        if (!AlwaysOnVoiceService.isRunning()) return;
+        Intent update = new Intent(getContext(), AlwaysOnVoiceService.class);
+        update.setAction(AlwaysOnVoiceService.ACTION_RELOAD_CONFIG);
+        try {
+            getContext().startService(update);
+        } catch (RuntimeException restricted) {
+            AlwaysOnVoiceService.requestConfigReload();
+        }
+    }
+
     @PluginMethod
     public void updateAlwaysOnVoiceConfig(PluginCall call) {
         persistAlwaysOnConfig(call);
-        if (AlwaysOnVoiceService.isRunning()) {
-            Intent updateIntent = new Intent(getContext(), AlwaysOnVoiceService.class);
-            updateIntent.setAction(AlwaysOnVoiceService.ACTION_RELOAD_CONFIG);
-            try {
-                getContext().startService(updateIntent);
-            } catch (RuntimeException ignored) {}
-        }
+        reloadVoiceConfigIfRunning();
         JSObject result = new JSObject();
         result.put("updated", true);
         call.resolve(result);
@@ -2209,9 +2539,11 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     @PluginMethod
     public void getAlwaysOnVoiceState(PluginCall call) {
         JSObject result = new JSObject();
+        result.put("supportsClosedCommands", true);
+        result.put("userStopped", speechModelPreferences().getBoolean(AlwaysOnVoiceService.PREF_USER_STOP, false));
         result.put("running", AlwaysOnVoiceService.isRunning());
         result.put("status", AlwaysOnVoiceService.getStatus());
-        result.put("hasActiveModel", getActiveSpeechModelDirectory() != null);
+        result.put("hasActiveModel", hasActiveModel());
         result.put("batteryOptimizationIgnored", isBatteryOptimizationExemptInternal());
         result.put("manufacturer", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.trim());
         result.put("oemOptimizationRecommended", isAggressiveOemManufacturer());
@@ -2221,8 +2553,14 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     @PluginMethod
     public void startAlwaysOnVoice(PluginCall call) {
         runOnMainThread(call, () -> {
-            if (getActiveSpeechModelDirectory() == null) {
-                call.reject("برای فعال‌سازی گوش دادن همیشگی، ابتدا یک مدل محلی Vosk نصب و فعال کنید.");
+            if (!hasActiveModel()) {
+                call.reject("برای فعال‌سازی گوش دادن همیشگی، ابتدا یک مدل محلی نصب و فعال کنید.");
+                return;
+            }
+            boolean automatic = Boolean.TRUE.equals(call.getBoolean("automatic", false));
+            if (automatic && (speechModelPreferences().getBoolean(AlwaysOnVoiceService.PREF_USER_STOP,false)
+                    || getPermissionState("microphone") != PermissionState.GRANTED)) {
+                call.reject("برای شروع، دسترسی میکروفون و فعال‌سازی دستی لازم است.");
                 return;
             }
             persistAlwaysOnConfig(call);
@@ -2248,14 +2586,20 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     private void startAlwaysOnVoiceServiceInternal(PluginCall call) {
         Context context = getContext();
         File modelDir = getActiveSpeechModelDirectory();
-        if (context == null || modelDir == null) {
-            call.reject("مدل فعال Vosk پیدا نشد.");
+        if (context == null || (modelDir == null && selectedSherpaDirectory() == null)) {
+            call.reject("مدل فعال تشخیص گفتار پیدا نشد.");
             return;
         }
         try {
+            if (getActivity() == null || getActivity().isFinishing() || getActivity().isDestroyed()
+                    || !getActivity().getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                call.reject("برای شروع، برنامه را باز کنید.");
+                return;
+            }
+            speechModelPreferences().edit().putBoolean(AlwaysOnVoiceService.PREF_USER_STOP,false).apply();
             Intent serviceIntent = new Intent(context, AlwaysOnVoiceService.class);
             serviceIntent.setAction(AlwaysOnVoiceService.ACTION_START);
-            serviceIntent.putExtra(AlwaysOnVoiceService.EXTRA_MODEL_PATH, modelDir.getCanonicalPath());
+            serviceIntent.putExtra(AlwaysOnVoiceService.EXTRA_MODEL_PATH, modelDir == null ? "" : modelDir.getCanonicalPath());
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(serviceIntent);
             } else {

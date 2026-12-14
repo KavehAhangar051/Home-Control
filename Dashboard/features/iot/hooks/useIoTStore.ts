@@ -1,5 +1,8 @@
 "use client";
 
+import { subscribeActiveAuthUserSnapshot } from "@/lib/authSessionBridge";
+import { hydrateVoiceScope, readVoiceJournal, voiceScope } from "../services/voiceCommandJournal";
+import { subscribeCloudflareWorkerUrl } from "../services/cloudflare/config";
 import { create, type StateCreator } from "zustand";
 import { devtools, subscribeWithSelector } from "zustand/middleware";
 import { registerIoTStoreBridge } from "@/features/iot/services/storeBridge";
@@ -36,6 +39,31 @@ export const useIoTStore =
         }),
       )
     : create<IoTStoreState>()(iotStoreCreator);
+
+let currentVoiceScope = voiceScope();
+
+function hydrateScopedVoiceCommands() {
+  const scope = voiceScope();
+
+  if (scope === currentVoiceScope) return;
+  const voiceCommands = hydrateVoiceScope(currentVoiceScope, useIoTStore.getState().voiceCommands);
+  currentVoiceScope = scope;
+  useIoTStore.setState({ voiceCommands });
+}
+
+/** An empty hardware fallback is not a voice edit or an acknowledgement of pending IDs. */
+export function resetOfflineWorkspace() {
+  const journal = readVoiceJournal();
+  useIoTStore.setState({
+    segments: [],
+    compositeDevices: [],
+    ...(journal && { voiceCommands: journal.commands }),
+  });
+}
+
+subscribeActiveAuthUserSnapshot(hydrateScopedVoiceCommands);
+
+subscribeCloudflareWorkerUrl(hydrateScopedVoiceCommands);
 
 /**
  * Personal presentation settings are persisted in the dedicated browser-local

@@ -1,3 +1,4 @@
+import { isJsonNumber, isJsonString } from "@/lib/json";
 import {
   parseStoredSensorHistory,
   type SensorHistory,
@@ -107,8 +108,45 @@ function resolveAllPendingWithFallback(): void {
   }
 }
 
-function handleWorkerMessage(event: MessageEvent<IotComputeWorkerResponse>): void {
-  const data = event.data;
+function isWorkerObject(value: unknown): value is object {
+  return value !== null && typeof value === "object";
+}
+
+function handleWorkerMessage(event: MessageEvent<unknown>): void {
+  const rawData = event.data;
+  const isRecord = isWorkerObject(rawData);
+  const requestId = isRecord && "id" in rawData ? rawData.id : undefined;
+  const isValidRequestId = isJsonNumber(requestId) && Number.isSafeInteger(requestId);
+
+  if (!isRecord || !isValidRequestId || !("kind" in rawData) || !isJsonString(rawData.kind)) {
+    console.warn("[IoT worker] Ignored malformed response envelope.");
+
+    if (isValidRequestId) {
+      const pending = pendingRequests.get(requestId);
+
+      if (pending) {
+        pendingRequests.delete(requestId);
+        resolvePendingFallback(pending);
+      }
+    }
+
+    return;
+  }
+
+  if (rawData.kind !== "error" && !("result" in rawData)) {
+    console.warn(`[IoT worker] Response ${requestId} omitted its result.`);
+    const pending = pendingRequests.get(requestId);
+
+    if (pending) {
+      pendingRequests.delete(requestId);
+      resolvePendingFallback(pending);
+    }
+
+    return;
+  }
+
+  // SAFETY: The envelope has a safe id and string kind. Only matching pending kinds consume a result from our worker.
+  const data = rawData as IotComputeWorkerResponse;
   const pending = pendingRequests.get(data.id);
 
   if (!pending) return;
@@ -121,29 +159,35 @@ function handleWorkerMessage(event: MessageEvent<IotComputeWorkerResponse>): voi
     return;
   }
 
-  if (data.kind === "parse_mqtt_status" && pending.kind === "parse_mqtt_status") {
-    pending.resolve(data.result);
-  } else if (data.kind === "parse_mqtt_state" && pending.kind === "parse_mqtt_state") {
-    pending.resolve(data.result);
-  } else if (data.kind === "evaluate_macro" && pending.kind === "evaluate_macro") {
-    pending.resolve(data.result);
-  } else if (
-    data.kind === "generate_spatial_textures" &&
-    pending.kind === "generate_spatial_textures"
-  ) {
-    pending.resolve(data.result);
-  } else if (
-    data.kind === "parse_stored_sensor_history" &&
-    pending.kind === "parse_stored_sensor_history"
-  ) {
-    pending.resolve(data.result);
-  } else if (
-    data.kind === "compute_sensor_analytics" &&
-    pending.kind === "compute_sensor_analytics"
-  ) {
-    pending.resolve(data.result);
-  } else if (data.kind === "build_sensor_csv" && pending.kind === "build_sensor_csv") {
-    pending.resolve(data.result);
+  if (data.kind !== pending.kind) {
+    console.warn(`[IoT worker] Response kind mismatch for request ${data.id}.`);
+    resolvePendingFallback(pending);
+
+    return;
+  }
+
+  switch (data.kind) {
+    case "parse_mqtt_status":
+      if (pending.kind === data.kind) pending.resolve(data.result);
+      break;
+    case "parse_mqtt_state":
+      if (pending.kind === data.kind) pending.resolve(data.result);
+      break;
+    case "evaluate_macro":
+      if (pending.kind === data.kind) pending.resolve(data.result);
+      break;
+    case "generate_spatial_textures":
+      if (pending.kind === data.kind) pending.resolve(data.result);
+      break;
+    case "parse_stored_sensor_history":
+      if (pending.kind === data.kind) pending.resolve(data.result);
+      break;
+    case "compute_sensor_analytics":
+      if (pending.kind === data.kind) pending.resolve(data.result);
+      break;
+    case "build_sensor_csv":
+      if (pending.kind === data.kind) pending.resolve(data.result);
+      break;
   }
 }
 

@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import type { EspConfig } from "@/features/iot/services/esp32Config";
+import type { EspConfig } from "@/features/iot/services/config/types";
 import {
   getActiveAuthBackend,
   getAuthBearerToken,

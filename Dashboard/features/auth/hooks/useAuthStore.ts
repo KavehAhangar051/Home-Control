@@ -34,7 +34,7 @@ import {
   resetUserAccountPassword,
   restoreAuthSession,
   signInAccount,
-  updateOwnAccountProfile,
+  type AccountUpdate,
   updateUserAccount,
 } from "../services/authClient";
 import { readTabSession, saveTabSession, sealTabSession } from "../services/tabSession";
@@ -47,8 +47,6 @@ import type {
   BootstrapOwnerInput,
   CreateUserInput,
   LoginInput,
-  UpdateOwnProfileInput,
-  UpdateUserInput,
 } from "../types";
 
 export interface AuthStoreState {
@@ -64,21 +62,19 @@ export interface AuthStoreState {
 
   initializeAuthStatus: () => Promise<void>;
   refreshAfterWorkerChange: (workerUrl?: string) => Promise<void>;
-  bootstrapOwner: (input: BootstrapOwnerInput) => Promise<AuthActionResult<AuthSession>>;
-  login: (input: LoginInput) => Promise<AuthActionResult<AuthSession>>;
+  signIn: typeof signIn;
   logout: () => Promise<void>;
   clearAuthError: () => void;
 
   loadUsers: () => Promise<AuthActionResult<AuthUser[]>>;
   createUser: (input: CreateUserInput) => Promise<AuthActionResult<AuthUser>>;
-  updateUser: (userId: string, input: UpdateUserInput) => Promise<AuthActionResult<AuthUser>>;
+  updateUser: (change: AccountUpdate) => Promise<AuthActionResult<AuthUser>>;
   deleteUser: (userId: string) => Promise<AuthActionResult<void>>;
   resetUserPassword: (userId: string, newPassword: string) => Promise<AuthActionResult<void>>;
   changeOwnPassword: (
     currentPassword: string,
     newPassword: string,
   ) => Promise<AuthActionResult<void>>;
-  updateOwnProfile: (input: UpdateOwnProfileInput) => Promise<AuthActionResult<AuthUser>>;
   loadAuditLogs: () => Promise<AuthActionResult<AuditLogEntry[]>>;
 }
 
@@ -132,7 +128,7 @@ function syncSessionToBridge(session: AuthSession | null): void {
 
   setAuthBearerToken(session.accessToken);
   setActiveAuthBackend(session.backend);
-  setActiveAuthUserSnapshot(toBridgeSnapshot(session.user));
+  setActiveAuthUserSnapshot({ ...toBridgeSnapshot(session.user), expiresAt: session.expiresAt });
 }
 
 function clearProtectedWorkspaceRuntime(): void {
@@ -405,8 +401,7 @@ export const useAuthStore = create<AuthStoreState>()(
       await get().initializeAuthStatus();
     },
 
-    bootstrapOwner: signIn,
-    login: signIn,
+    signIn,
 
     logout: async () => {
       // Capture the old token for revocation, but make a reload safe before waiting for the network.
@@ -439,15 +434,16 @@ export const useAuthStore = create<AuthStoreState>()(
       return result;
     },
 
-    updateUser: async (userId, input) => {
-      const result = await updateUserAccount(userId, input);
+    updateUser: async (change) => {
+      const result = await updateUserAccount(change);
 
       if (result.ok && result.data) {
         const updated = result.data;
         set((state) => {
+          const userId = change.target === "profile" ? updated.id : change.userId;
           const nextUsers = state.users.map((item) => (item.id === userId ? updated : item));
 
-          if (state.session && state.session.user.id === userId) {
+          if (state.session && (change.target === "profile" || state.session.user.id === userId)) {
             const nextSession: AuthSession = { ...state.session, user: updated };
             syncSessionToBridge(nextSession);
 
@@ -473,35 +469,8 @@ export const useAuthStore = create<AuthStoreState>()(
       return result;
     },
 
-    resetUserPassword: async (userId, newPassword) => {
-      return resetUserAccountPassword(userId, newPassword);
-    },
-
-    changeOwnPassword: async (currentPassword, newPassword) => {
-      return changeOwnAccountPassword(currentPassword, newPassword);
-    },
-
-    updateOwnProfile: async (input) => {
-      const result = await updateOwnAccountProfile(input);
-
-      if (result.ok && result.data) {
-        const updated = result.data;
-        set((state) => {
-          const nextUsers = state.users.map((item) => (item.id === updated.id ? updated : item));
-
-          if (state.session) {
-            const nextSession: AuthSession = { ...state.session, user: updated };
-            syncSessionToBridge(nextSession);
-
-            return { users: nextUsers, session: nextSession };
-          }
-
-          return { users: nextUsers };
-        });
-      }
-
-      return result;
-    },
+    resetUserPassword: resetUserAccountPassword,
+    changeOwnPassword: changeOwnAccountPassword,
 
     loadAuditLogs: async () => {
       set({ isLoadingAudit: true });

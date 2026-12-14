@@ -14,14 +14,10 @@ import {
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import {
-  type CloudflareRawPayload,
-  deserializeFromCloudflare,
-} from "@/features/iot/services/cloudflare/mappers";
-import {
   getCloudflareWorkerUrl,
   isCloudflareEnabled,
   setCloudflareWorkerUrl,
-} from "@/features/iot/services/cloudflareService";
+} from "@/features/iot/services/cloudflare";
 import { DASHBOARD_PRESENTATION_RESTORED_EVENT } from "@/features/iot/services/dashboardPresentationEvents";
 import {
   canBridgeUserEditHardwareConfig,
@@ -30,31 +26,26 @@ import {
 } from "@/lib/authSessionBridge";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
-import { isJsonObject, type JsonValue } from "@/lib/json";
+import type { JsonValue } from "@/lib/json";
 import { removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
-import {
-  applyBackupPreferencesToLiveStore,
-  parseBackupConnection,
-  parseBackupPreferences,
-} from "./configBackup.preferences";
-import { parseValidatedBackupEnvelope } from "./configBackup.schema";
+import { applyBackupPreferencesToLiveStore } from "./configBackup.preferences";
+import { saveVoiceEdits } from "./voiceCommandJournal";
+import { parseDashboardBackupPayload } from "./configBackup.schema";
 import {
   DASHBOARD_BACKUP_SCHEMA,
   type DashboardBackupBundle,
   type RestoreDashboardResult,
   WORKFLOWS_UPDATED_EVENT,
 } from "./configBackup.types";
-import { isWorkflowStudioState } from "./configBackup.workflows";
 import {
-  parseBackupCanvasWorkspace,
-  parseBackupSpatialWorkspace,
-  parseBackupTrellisWorkspace,
   readCanvasWorkspaceBackup,
   readSpatialWorkspaceBackup,
   readTrellisWorkspaceBackup,
   restoreCanvasWorkspace,
   restoreSpatialWorkspace,
 } from "./configBackup.workspaces";
+
+export { parseDashboardBackupPayload };
 
 export {
   type DashboardBackupBundle,
@@ -110,50 +101,6 @@ export function buildDashboardBackupBundle(): DashboardBackupBundle {
 }
 
 /**
- * Validates and normalizes an imported JSON object via Valibot envelope schemas.
- * Accepts full dashboard backup bundles from schemas v1 through v4, or a
- * standalone `EspConfig` / `CloudflareSerializedConfig` file.
- */
-export function parseDashboardBackupPayload(raw: JsonValue): DashboardBackupBundle {
-  const envelope = parseValidatedBackupEnvelope(raw);
-
-  if (envelope.kind === "bundle") {
-    // SAFETY: parseValidatedBackupEnvelope validated espConfig from an external JsonValue payload; the Cloudflare mapper normalizes domain fields.
-    const normalizedConfig = deserializeFromCloudflare(envelope.espConfig as CloudflareRawPayload);
-
-    return {
-      schema: DASHBOARD_BACKUP_SCHEMA,
-      exportedAt: envelope.exportedAt,
-      espConfig: normalizedConfig,
-      preferences: envelope.preferences ? parseBackupPreferences(envelope.preferences) : undefined,
-      connection: envelope.connection ? parseBackupConnection(envelope.connection) : undefined,
-      trellisWorkspace: envelope.trellisWorkspace
-        ? parseBackupTrellisWorkspace(envelope.trellisWorkspace)
-        : undefined,
-      canvasWorkspace: envelope.canvasWorkspace
-        ? parseBackupCanvasWorkspace(envelope.canvasWorkspace)
-        : undefined,
-      spatialWorkspace: envelope.spatialWorkspace
-        ? parseBackupSpatialWorkspace(envelope.spatialWorkspace)
-        : undefined,
-      workflows:
-        envelope.workflows !== undefined && isWorkflowStudioState(envelope.workflows)
-          ? envelope.workflows
-          : undefined,
-    };
-  }
-
-  return {
-    schema: DASHBOARD_BACKUP_SCHEMA,
-    exportedAt: new Date().toISOString(),
-    // SAFETY: parseValidatedBackupEnvelope verified a standalone config root JsonObject; the mapper normalizes its fields.
-    espConfig: deserializeFromCloudflare(
-      (isJsonObject(envelope.espConfig) ? envelope.espConfig : {}) as CloudflareRawPayload,
-    ),
-  };
-}
-
-/**
  * Restores a validated backup bundle into `useIoTStore`, `usePreferencesStore`,
  * `workflowStorage`, local cache, and (when configured) Cloudflare KV.
  */
@@ -177,6 +124,7 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
     setCloudflareWorkerUrl(bundle.connection.cloudflareWorkerUrl);
   }
 
+  saveVoiceEdits(useIoTStore.getState().voiceCommands, bundle.espConfig.voiceCommands ?? []);
   useIoTStore.getState().applyEspConfig(bundle.espConfig);
 
   if (FEATURE_FLAGS.configLocalCache && globalThis.window !== undefined) {

@@ -228,7 +228,7 @@ export default function TrellisGroupView({
         )}
       </div>
 
-      <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-2.5 @sm/trellis-group:p-3">
+      <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5 @sm/trellis-group:p-3">
         {visibleGroupSegments.length === 0 && groupCompositeDevices.length === 0 ? (
           <div className="flex h-full min-h-[120px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-color p-4 text-center text-xs text-text-muted">
             <span>هنوز قطعه‌ای در این گروه نیست</span>

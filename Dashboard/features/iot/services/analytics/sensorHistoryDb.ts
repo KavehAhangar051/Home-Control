@@ -5,13 +5,13 @@ import {
   SENSOR_HISTORY_STORAGE_KEY,
   type SensorHistory,
   type SensorHistoryPoint,
-} from "./sensorAnalytics";
+} from "../../components/analytics/sensorAnalytics";
 import {
   normalizeSensorThresholdMap,
   parseStoredSensorThresholds,
   SENSOR_THRESHOLDS_STORAGE_KEY,
   type SensorThresholdMap,
-} from "./sensorThresholds";
+} from "../../components/analytics/sensorThresholds";
 
 const ANALYTICS_DB_NAME = "home-control-analytics";
 const ANALYTICS_DB_VERSION = 1;

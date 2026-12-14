@@ -412,9 +412,9 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
         currentMqtt.password !== config.mqtt.password;
 
       if (changed) {
-        import("@/features/iot/services/mqttService")
+        import("@/features/iot/services/mqtt/init")
           .then((m) => {
-            if (m.reconnectMqtt) m.reconnectMqtt();
+            m.reconnectMqtt();
           })
           .catch((e) => console.error("Failed to load mqttService for reconnect:", e));
       }

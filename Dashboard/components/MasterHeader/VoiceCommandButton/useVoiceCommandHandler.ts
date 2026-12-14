@@ -131,6 +131,7 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
     }
 
     const {
+      macros: allMacros,
       voiceCommands: configuredCommands,
       segments: allSegments,
       compositeDevices: allCompositeDevices,
@@ -154,6 +155,11 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
     const grammarPhrases = voskGrammarBiasEnabled
       ? buildVoskGrammarHints({
           segments: visibleSegments,
+          macroNames: allMacros.flatMap((m) =>
+            canBridgeUserExecuteMacro(bridgeUser, m, allSegments, allCompositeDevices)
+              ? [m.title]
+              : [],
+          ),
           voiceCommands: configuredCommands,
           groupNames: initialSafeGroupNames,
           wakeWord: alwaysOnWakeWord,

@@ -1321,7 +1321,7 @@ export function ColorPickerTrigger({
         if (!event.defaultPrevented) setOpen(!open);
       }}
       className={cn(
-        "inline-flex h-10 w-fit cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background pr-3.5 pl-2.5 text-sm text-foreground outline-none transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none pointer-fine:hover:border-foreground/25 motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
+        "inline-flex h-10 w-fit cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-background pr-3.5 pl-2.5 text-sm text-foreground outline-none transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none pointer-fine:hover:border-foreground/25 [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
         className,
       )}
     >

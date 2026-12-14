@@ -1124,6 +1124,7 @@ function addColloquialGrammarVariants(target: Set<string>, rawPhrase: string): s
 }
 
 export interface VoskGrammarHintInput {
+  macroNames?: readonly string[];
   segments?: ReadonlyArray<{ title: string; type?: string }>;
   groupNames?: ReadonlyArray<string>;
   voiceCommands?: ReadonlyArray<{ phrase: string }>;
@@ -1157,7 +1158,7 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
   const groupNames = input.groupNames;
   const voiceCommands = input.voiceCommands;
   const segmentsCount = segments?.length ?? 0;
-  const groupsKey = groupNames?.join("\u001f") ?? "";
+  const groupsKey = JSON.stringify([groupNames, input.macroNames]);
   const commandsCount = voiceCommands?.length ?? 0;
 
   if (
@@ -1176,9 +1177,25 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
   const phrases = new Set<string>();
   const controllableSegmentTitles: string[] = [];
 
-  if (wakeWord) {
-    addColloquialGrammarVariants(phrases, wakeWord);
+  const wakeLexicon = wakeWord ? addColloquialGrammarVariants(phrases, wakeWord) : "";
+
+  if (!commandsCount) {
+    for (const phrase of [
+      "روشن کن",
+      "خاموش کن",
+      "باز کن",
+      "ببند",
+      "اجرا کن",
+      "درصد",
+      "صفر یک دو سه چهار پنج شش هفت هشت نه ده",
+      "بیست سی چهل پنجاه شصت هفتاد هشتاد نود صد",
+      "نکن",
+      "نه",
+    ])
+      phrases.add(phrase);
   }
+
+  for (const name of input.macroNames ?? []) addColloquialGrammarVariants(phrases, name);
 
   if (voiceCommands) {
     for (let i = 0; i < voiceCommands.length; i++) {
@@ -1223,6 +1240,21 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
   // Add compact "<segment> روشن" / "<segment> خاموش" command bigrams while headroom remains
   // to boost Vosk's acoustic-language accuracy on real home control commands.
   const limitWithoutUnk = maxEntries - 1;
+
+  // Spend only spare capacity on wake transitions. Keep the vocabulary and [unk] ahead of them.
+  if (wakeLexicon) {
+    for (const command of voiceCommands ?? []) {
+      if (phrases.size >= limitWithoutUnk) break;
+      const phrase = cleanVoskLexiconPhrase(command.phrase);
+
+      if (phrase) phrases.add(`${wakeLexicon} ${phrase}`);
+    }
+
+    for (const title of controllableSegmentTitles) {
+      if (phrases.size >= limitWithoutUnk) break;
+      phrases.add(`${wakeLexicon} ${title}`);
+    }
+  }
 
   for (let i = 0; i < controllableSegmentTitles.length && phrases.size < limitWithoutUnk; i++) {
     const title = controllableSegmentTitles[i];

@@ -8,7 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { resetOfflineWorkspace, useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   CLOUDFLARE_WORKER_URL_STORAGE_KEY,
   fetchConfigFromCloudflare,
@@ -19,10 +19,18 @@ import {
   setCloudflareWorkerUrl,
   subscribeCloudflareWorkerUrl,
   syncCloudflareWorkerUrlFromStorage,
-} from "@/features/iot/services/cloudflareService";
-import type { EspConfig } from "@/features/iot/services/esp32Config";
+} from "@/features/iot/services/cloudflare";
+import type { EspConfig } from "@/features/iot/services/config/types";
 import { cancelIdleStorageWrite } from "@/lib/asyncScheduler";
-import { getActiveAuthUserSnapshot } from "@/lib/authSessionBridge";
+import {
+  readVoiceJournal,
+  reconcileVoiceCommands,
+  voiceScope,
+} from "../../services/voiceCommandJournal";
+import {
+  canBridgeUserEditHardwareConfig,
+  getActiveAuthUserSnapshot,
+} from "@/lib/authSessionBridge";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { debugLog } from "@/lib/debug";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
@@ -33,6 +41,7 @@ import {
   writeKvSync,
 } from "@/lib/localDb/indexedKv";
 import { useBridgeAuthUser } from "../useBridgeAuthUser";
+import { buildEspConfig, persistStoreConfigToCloudflare } from "./core/buildEspConfig";
 
 import {
   type CloudflareInitSyncOptions,
@@ -159,8 +168,6 @@ interface UseCloudflareInitProps {
 }
 
 export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitProps) {
-  const setSegments = useIoTStore((state) => state.setSegments);
-  const setCompositeDevices = useIoTStore((state) => state.setCompositeDevices);
   const setSyncStatus = useIoTStore((state) => state.setSyncStatus);
   const automations = useIoTStore((state) => state.automations);
   const [isFullyReady, setIsFullyReady] = useState(false);
@@ -177,6 +184,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
   const activeBridgeUserId = bridgeUser?.id ?? null;
 
   const bypassedRef = useRef(false);
+  const syncGenerationRef = useRef(0);
   const triggeredAutoRefreshKeysRef = useRef<Set<string>>(new Set());
   const lastSilentVisibilityRefreshRef = useRef(0);
 
@@ -213,20 +221,13 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
         }
       }
 
-      return parsed;
+      return { ...parsed, voiceCommands: readVoiceJournal()?.commands ?? parsed.voiceCommands };
     } catch (error) {
       debugLog.error("ConfigSync", "Could not read optional configuration cache.", error);
 
       return null;
     }
   }, []);
-
-  const resetEmptyState = useCallback(() => {
-    // Only shared hardware configuration is reset here. Browser-local layout
-    // and appearance must survive a temporary Cloudflare/network failure.
-    setSegments([]);
-    setCompositeDevices([]);
-  }, [setCompositeDevices, setSegments]);
 
   const bumpRemoteEpoch = useCallback(() => {
     setRemoteSyncEpoch((prev) => prev + 1);
@@ -256,7 +257,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       configLocalCacheEnabled: FEATURE_FLAGS.configLocalCache,
       readLocalCache,
       applyConfig: handleApplyEspConfig,
-      onResetEmptyState: resetEmptyState,
+      onResetEmptyState: resetOfflineWorkspace,
       onBumpRemoteEpoch: bumpRemoteEpoch,
       onSyncStatus: setSyncStatus,
       onReady: markReady,
@@ -275,27 +276,30 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       },
       warn: debugLog.warn,
     });
-  }, [
-    bumpRemoteEpoch,
-    handleApplyEspConfig,
-    markReady,
-    readLocalCache,
-    resetEmptyState,
-    setSyncStatus,
-  ]);
+  }, [bumpRemoteEpoch, handleApplyEspConfig, markReady, readLocalCache, setSyncStatus]);
 
   const initCloudflareSync = useCallback(
     async (options?: CloudflareInitSyncOptions) => {
       bypassedRef.current = false;
+      const requestGeneration = ++syncGenerationRef.current;
       await hydrateLocalStorageVault();
 
-      return executeCloudflareInitSync(
+      const scope = voiceScope();
+
+      const outcome = await executeCloudflareInitSync(
         {
           configLocalCacheEnabled: FEATURE_FLAGS.configLocalCache,
           isCloudflareEnabled,
           isOnline: () => globalThis.navigator?.onLine !== false,
           isBypassed: () => bypassedRef.current,
           fetchConfig: (timeoutMs) => fetchConfigFromCloudflare({ timeoutMs, retryAttempts: 1 }),
+          getLocalConfigSignature: () => JSON.stringify(buildEspConfig(useIoTStore.getState())),
+          isCurrentRequest: () =>
+            requestGeneration === syncGenerationRef.current && scope === voiceScope(),
+          reconcileRemote: (config) => ({
+            ...config,
+            voiceCommands: reconcileVoiceCommands(config.voiceCommands),
+          }),
           readLocalCache,
           writeLocalCache: (cfConfig) => {
             if (globalThis.window === undefined) return false;
@@ -343,7 +347,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
           clearLocalCache,
           applyConfig: handleApplyEspConfig,
           onWorkerUrlChange: handleWorkerUrlChange,
-          onResetEmptyState: resetEmptyState,
+          onResetEmptyState: resetOfflineWorkspace,
           onSyncStatus: setSyncStatus,
           onBumpRemoteEpoch: bumpRemoteEpoch,
           onReady: markReady,
@@ -352,6 +356,24 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
         },
         options,
       );
+
+      const user = getActiveAuthUserSnapshot();
+
+      if (
+        outcome.kind === "remote_applied" &&
+        requestGeneration === syncGenerationRef.current &&
+        scope === voiceScope() &&
+        user &&
+        canBridgeUserEditHardwareConfig(user) &&
+        readVoiceJournal()?.pending.length
+      ) {
+        const state = useIoTStore.getState();
+
+        if (state.manualSaveMode) state.incrementUnsavedChanges();
+        else await persistStoreConfigToCloudflare();
+      }
+
+      return outcome;
     },
     [
       bumpRemoteEpoch,
@@ -360,7 +382,6 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       handleWorkerUrlChange,
       markReady,
       readLocalCache,
-      resetEmptyState,
       setSyncStatus,
     ],
   );

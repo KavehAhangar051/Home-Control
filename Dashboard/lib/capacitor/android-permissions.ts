@@ -25,6 +25,46 @@ export interface AndroidDeviceInfo {
 
 export type AndroidSpeechEngineStatus = "unloaded" | "loading" | "ready";
 
+export type AndroidSpeechEngine = "vosk" | "sherpa";
+
+export interface AndroidSherpaModelsState {
+  activeEngine: AndroidSpeechEngine;
+  /** Absent on Stage 2A APKs, where Sherpa selection only saved a preference. */
+  supportsRecognition?: boolean;
+  models: Array<{
+    id: string;
+    name: string;
+    kind: "nemo_transducer" | "nemo_ctc";
+    sizeBytes: number;
+    active: boolean;
+  }>;
+}
+
+export function hasAndroidLocalSpeechModel(
+  hasVosk: boolean,
+  sherpa: AndroidSherpaModelsState | null,
+): boolean {
+  return (
+    hasVosk ||
+    Boolean(
+      sherpa?.supportsRecognition &&
+        sherpa.activeEngine === "sherpa" &&
+        sherpa.models.some((model) => model.active),
+    )
+  );
+}
+
+type SherpaImportResult = AndroidSherpaModelsState | { cancelled: true };
+
+export interface AndroidSileroVadState {
+  /** Older APKs do not report verified model versions. */
+  version?: string;
+  recommendedVersion?: string;
+  installed: boolean;
+  source: "user" | "asset" | "none";
+  sizeBytes: number;
+}
+
 export interface AndroidSpeechModel {
   id: string;
   name: string;
@@ -80,6 +120,16 @@ export type AndroidAlwaysOnVoiceStatus =
   | "error";
 
 export interface AndroidAlwaysOnVoiceConfig {
+  continueWhenAppClosed?: boolean;
+  nativePlan?: {
+    host: string;
+    expiresAt: number;
+    routes: Array<{
+      phrase: string;
+      actions: Array<{ pin: string; state: boolean; timer?: number }>;
+    }>;
+  };
+  automatic?: boolean;
   grammarBiasEnabled?: boolean;
   grammarPhrases?: string[];
   sensitivity?: AndroidAlwaysOnVoiceSensitivity;
@@ -89,6 +139,8 @@ export interface AndroidAlwaysOnVoiceConfig {
 }
 
 export interface AndroidAlwaysOnVoiceState {
+  userStopped?: boolean;
+  supportsClosedCommands?: boolean;
   running: boolean;
   status: AndroidAlwaysOnVoiceStatus;
   hasActiveModel: boolean;
@@ -104,6 +156,7 @@ export interface AndroidAlwaysOnTranscriptEvent {
 }
 
 export interface AndroidAlwaysOnStateEvent {
+  userStopped?: boolean;
   running: boolean;
   status: AndroidAlwaysOnVoiceStatus;
   error?: string;
@@ -146,6 +199,17 @@ interface AndroidRuntimePermissionsPlugin {
   checkPermissions(): Promise<Record<AndroidPermissionAlias, string>>;
   requestPermission(options: { alias: AndroidPermissionAlias }): Promise<{ status: string }>;
   isSpeechRecognitionAvailable(): Promise<{ available: boolean }>;
+  getSherpaModelsState(): Promise<AndroidSherpaModelsState>;
+  pickSherpaModel(options: { activate?: boolean }): Promise<SherpaImportResult>;
+  pickSherpaModelFolder(options: { activate?: boolean }): Promise<SherpaImportResult>;
+  setActiveSherpaModel(options: { modelId: string }): Promise<AndroidSherpaModelsState>;
+  deleteSherpaModel(options: { modelId: string }): Promise<AndroidSherpaModelsState>;
+  setSpeechEngine(options: { engine: AndroidSpeechEngine }): Promise<AndroidSherpaModelsState>;
+  getSileroVadState(): Promise<AndroidSileroVadState>;
+  pickSileroVadModel(): Promise<
+    { cancelled: true } | (AndroidSileroVadState & { cancelled: false })
+  >;
+  deleteSileroVadModel(): Promise<AndroidSileroVadState>;
   getSpeechModels(): Promise<AndroidSpeechModelsState>;
   warmupSpeechModel(options?: {
     force?: boolean;
@@ -254,6 +318,69 @@ export async function openAndroidAppSettings(): Promise<boolean> {
   }
 }
 
+function requireAndroidSpeechRuntime() {
+  if (!isAndroidNativeRuntime()) {
+    throw new Error("مدیریت مدل گفتار فقط در اپ اندروید در دسترس است.");
+  }
+}
+
+export async function getAndroidSherpaModelsState(): Promise<AndroidSherpaModelsState> {
+  if (!isAndroidNativeRuntime()) return { activeEngine: "vosk", models: [] };
+
+  return AndroidRuntimePermissions.getSherpaModelsState();
+}
+
+export async function pickAndroidSherpaModel(options: { activate?: boolean } = {}) {
+  requireAndroidSpeechRuntime();
+  const result = await AndroidRuntimePermissions.pickSherpaModel(options);
+
+  return "cancelled" in result ? null : result;
+}
+
+export async function pickAndroidSherpaModelFolder(options: { activate?: boolean } = {}) {
+  requireAndroidSpeechRuntime();
+  const result = await AndroidRuntimePermissions.pickSherpaModelFolder(options);
+
+  return "cancelled" in result ? null : result;
+}
+
+export async function setAndroidActiveSherpaModel(modelId: string) {
+  requireAndroidSpeechRuntime();
+
+  return AndroidRuntimePermissions.setActiveSherpaModel({ modelId });
+}
+
+export async function deleteAndroidSherpaModel(modelId: string) {
+  requireAndroidSpeechRuntime();
+
+  return AndroidRuntimePermissions.deleteSherpaModel({ modelId });
+}
+
+export async function setAndroidSpeechEngine(engine: AndroidSpeechEngine) {
+  requireAndroidSpeechRuntime();
+
+  return AndroidRuntimePermissions.setSpeechEngine({ engine });
+}
+
+export async function getAndroidSileroVadState(): Promise<AndroidSileroVadState> {
+  if (!isAndroidNativeRuntime()) return { installed: false, source: "none", sizeBytes: 0 };
+
+  return AndroidRuntimePermissions.getSileroVadState();
+}
+
+export async function pickAndroidSileroVadModel(): Promise<AndroidSileroVadState | null> {
+  if (!isAndroidNativeRuntime()) return null;
+  const result = await AndroidRuntimePermissions.pickSileroVadModel();
+
+  return result.cancelled ? null : result;
+}
+
+export async function deleteAndroidSileroVadModel(): Promise<AndroidSileroVadState> {
+  if (!isAndroidNativeRuntime()) return { installed: false, source: "none", sizeBytes: 0 };
+
+  return AndroidRuntimePermissions.deleteSileroVadModel();
+}
+
 export async function getAndroidSpeechModels(): Promise<AndroidSpeechModelsState> {
   if (!isAndroidNativeRuntime()) return { models: [], activeModelId: "" };
 
@@ -352,20 +479,6 @@ export async function updateAndroidAlwaysOnVoiceConfig(
     await AndroidRuntimePermissions.updateAlwaysOnVoiceConfig(options);
   } catch {
     // Ignore gracefully on older native APK builds.
-  }
-}
-
-export async function drainAndroidPendingAlwaysOnTranscripts(): Promise<
-  AndroidAlwaysOnTranscriptEvent[]
-> {
-  if (!isAndroidNativeRuntime()) return [];
-
-  try {
-    const result = await AndroidRuntimePermissions.drainPendingAlwaysOnTranscripts();
-
-    return Array.isArray(result.events) ? result.events : [];
-  } catch {
-    return [];
   }
 }
 

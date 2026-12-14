@@ -46,3 +46,6 @@ android/.idea/
 *.jks
 *.keystore
 android-signing/
+
+# Optional local VAD model
+silero_vad.onnx

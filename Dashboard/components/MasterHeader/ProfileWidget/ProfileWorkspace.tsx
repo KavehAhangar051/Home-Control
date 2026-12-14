@@ -56,7 +56,7 @@ function isUserProfileGender(value: string): value is UserProfileGender {
 
 export default function ProfileWorkspace() {
   const sessionUser = useAuthStore((state) => state.session?.user ?? null);
-  const updateOwnProfile = useAuthStore((state) => state.updateOwnProfile);
+  const updateUser = useAuthStore((state) => state.updateUser);
   const changeOwnPassword = useAuthStore((state) => state.changeOwnPassword);
   const logout = useAuthStore((state) => state.logout);
 
@@ -155,12 +155,15 @@ export default function ProfileWorkspace() {
       });
 
       if (sessionUser) {
-        const result = await updateOwnProfile({
-          firstName,
-          lastName,
-          age,
-          gender: form.gender,
-          avatarDataUrl: form.avatarDataUrl,
+        const result = await updateUser({
+          target: "profile",
+          input: {
+            firstName,
+            lastName,
+            age,
+            gender: form.gender,
+            avatarDataUrl: form.avatarDataUrl,
+          },
         });
 
         if (!result.ok) {
@@ -261,7 +264,7 @@ export default function ProfileWorkspace() {
             onClick={() => void logout()}
             className="border-destructive/35 text-destructive hover:bg-destructive/10"
           >
-            <LogOut className="size-3.5" aria-hidden="true" />
+            <LogOut className="size-3.5 rtl:-scale-x-100" aria-hidden="true" />
             خروج از حساب کاربری
           </Button>
         )}

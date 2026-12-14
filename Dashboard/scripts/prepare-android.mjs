@@ -9,6 +9,8 @@ import {
   prepareDailyIconShortcutsPlugin,
 } from "./native/daily-icon-shortcuts.mjs";
 import { prepareKotlinVoiceEngine } from "./native/kotlin-voice-engine.mjs";
+import { prepareSherpaAsrEngine } from "./native/sherpa-asr-engine.mjs";
+import { prepareSileroAsset, prepareSileroVadGate } from "./native/silero-vad-gate.mjs";
 
 const ANDROID_ROOT = path.resolve("android");
 const ROOT_GRADLE = path.join(ANDROID_ROOT, "build.gradle");
@@ -58,6 +60,8 @@ async function prepareMainActivity() {
 
   const packageName = packageMatch[1];
   await prepareKotlinVoiceEngine(path.dirname(activityPath), packageName);
+  await prepareSherpaAsrEngine(path.dirname(activityPath), packageName);
+  await prepareSileroVadGate(path.dirname(activityPath), packageName);
   await prepareAlwaysOnVoiceService(path.dirname(activityPath), packageName);
   await prepareNativePermissionsPlugin(path.dirname(activityPath), packageName);
   await prepareDailyIconShortcutsPlugin(path.dirname(activityPath), packageName);
@@ -405,6 +409,7 @@ async function prepareAndroidManifestPermissions() {
       "        <service",
       '            android:name=".AlwaysOnVoiceService"',
       '            android:exported="false"',
+      '            android:stopWithTask="false"',
       '            android:foregroundServiceType="microphone" />',
     ].join("\n");
     manifest =
@@ -457,9 +462,49 @@ async function prepareAndroidManifestPermissions() {
   }
 }
 
+// Upstream publishes the Android AAR as a release asset, not a JitPack module.
+// The static variant embeds ONNX Runtime in the JNI library for all four existing ABI splits.
+async function configureSherpaDependency() {
+  const gradle = await readFile(APP_GRADLE, "utf8");
+  const marker = "// Home Control: official Sherpa ONNX Android AAR.";
+  if (gradle.includes(marker)) return;
+  const module = "sherpa-onnx-static-link-onnxruntime";
+  const version = "1.12.34";
+  const block = `
+${marker}
+repositories {
+    exclusiveContent {
+        forRepository {
+            ivy {
+                name = 'SherpaOnnxReleases'
+                url = uri('https://github.com/k2-fsa/sherpa-onnx/releases/download')
+                patternLayout { artifact 'v[revision]/[artifact]-[revision].[ext]' }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeModule 'com.k2fsa.sherpa.onnx', '${module}' }
+    }
+}
+dependencies {
+    implementation 'com.k2fsa.sherpa.onnx:${module}:${version}@aar'
+}
+android {
+    packaging {
+        jniLibs { pickFirsts += ['**/libc++_shared.so'] }
+    }
+}
+`;
+  await writeFile(APP_GRADLE, gradle.trimEnd() + "\n" + block);
+  console.info(`[Android] Configured Sherpa ONNX ${version} with statically linked ONNX Runtime.`);
+}
+
 async function configureVoskDependency() {
   let gradle = await readFile(APP_GRADLE, "utf8");
   const marker = "// Home Control: offline Vosk speech recognition.";
+  if (!gradle.includes("org.java-websocket:Java-WebSocket:")) {
+    gradle += "\ndependencies { implementation 'org.java-websocket:Java-WebSocket:1.6.0' }\n";
+    await writeFile(APP_GRADLE, gradle);
+  }
   if (gradle.includes(marker)) return;
   gradle += [
     "",
@@ -493,7 +538,7 @@ async function prepareWebKitDependency() {
 async function configureAbiSplits() {
   let gradle = await readFile(APP_GRADLE, "utf8");
   const marker = "// Home Control: Vosk-compatible ABI APK variants.";
-  const previousAbis = "include 'armeabi-v7a', 'arm64-v8a', 'x86'";
+  const previousAbis = /include 'armeabi-v7a', 'arm64-v8a', 'x86'(?:, 'x86_64')*(?=[ \t]*$)/m;
   const supportedAbis = "include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'";
   const unconditionalEnable = "            enable true";
   // AGP can emit duplicate shrunk-resources outputs when ABI APK splits and
@@ -575,9 +620,9 @@ async function configureReleaseOptimization() {
       shrinkSetting[0],
       shrinkSetting[1] + "shrinkResources " + shrinkResourcesForBundle,
     );
-  } else {
+  } else if (!optimizedRelease.includes("shrinkResources " + shrinkResourcesForBundle)) {
     optimizedRelease = optimizedRelease.replace(
-      /^(\s*)minifyEnabled\s+true\s*$/m,
+      /^([ \t]*)minifyEnabled\s+true[ \t]*$/m,
       "$1minifyEnabled true\n$1shrinkResources " + shrinkResourcesForBundle,
     );
   }
@@ -668,13 +713,35 @@ async function configureReleaseOptimization() {
     rules = rules.trimEnd() + "\n\n" + voskRules + "\n";
     rulesChanged = true;
   }
+  // Sherpa JNI resolves these classes and their fields by their literal JVM names.
+  const sherpaRules = [
+    "-keep class com.k2fsa.sherpa.onnx.Vad { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.*VadModelConfig { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.SpeechSegment { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.OfflineRecognizer { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.OfflineRecognizerConfig { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.OfflineRecognizerResult { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.OfflineModelConfig { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.FeatureConfig { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.OfflineStream { *; }",
+    // The JNI reader also inspects nested defaults for unused model families.
+    "-keep class com.k2fsa.sherpa.onnx.Offline*ModelConfig { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.HomophoneReplacerConfig { *; }",
+    "-keep class com.k2fsa.sherpa.onnx.QnnConfig { *; }",
+  ].filter((rule) => !rules.includes(rule));
+  if (sherpaRules.length) {
+    rules = rules.trimEnd() + "\n\n" + sherpaRules.join("\n") + "\n";
+    rulesChanged = true;
+  }
   if (!rules.includes(logStripRulesMarker)) {
     rules = rules.trimEnd() + "\n\n" + logStripRules + "\n";
     rulesChanged = true;
   }
   if (rulesChanged) {
     await writeFile(rulesPath, rules);
-    console.info("[Android] Added Capgo, Vosk/JNA, and release log-stripping R8 rules.");
+    console.info("[Android] Added Capgo, Vosk/JNA, Sherpa JNI, and release log-stripping R8 rules.");
   }
 }
 
@@ -822,6 +889,12 @@ async function main() {
   await configureKotlinSupport();
   await prepareWebKitDependency();
   await configureVoskDependency();
+  await configureSherpaDependency();
+  await prepareSileroAsset(path.join(ANDROID_ROOT, "app/src/main/assets"), [
+    process.env.SILERO_VAD_MODEL,
+    "silero_vad.onnx",
+    ".cache/silero_vad.onnx",
+  ]);
   await configureAbiSplits();
   await configurePackagingAndLocaleTrimming();
   await configureReleaseOptimization();

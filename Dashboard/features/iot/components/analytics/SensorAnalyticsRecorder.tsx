@@ -14,7 +14,7 @@ import {
   SENSOR_HISTORY_UPDATED_EVENT,
   type SensorHistory,
 } from "./sensorAnalytics";
-import { loadSensorHistory, saveSensorHistoryEntries } from "./sensorHistoryDb";
+import { loadSensorHistory, saveSensorHistoryEntries } from "@/features/iot/services/analytics/sensorHistoryDb";
 
 const SAMPLE_INTERVAL_MS = 30_000;
 

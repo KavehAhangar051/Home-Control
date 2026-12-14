@@ -245,7 +245,3 @@ export function registerWireParticleBenchmarks(bench) {
     checksum = pointCount + warmedStableTracks.length;
   });
 }
-
-export function getWireParticleBenchmarkChecksum() {
-  return checksum;
-}

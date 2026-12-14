@@ -89,6 +89,96 @@ describe("Cloudflare SWR Init Sync", () => {
     assert.equal(writtenCache.preferences.header_title, "ابری جدید");
   });
 
+  it("discards a remote snapshot when local configuration changes while the request is in flight", async () => {
+    const cached = makeConfig("cached");
+    const remote = makeConfig("stale remote");
+    let localSignature = "cached-signature";
+    let resolveFetch;
+    const applied = [];
+    let cacheWrites = 0;
+    let epochs = 0;
+    let ready = 0;
+    const fetchPromise = new Promise((resolve) => {
+      resolveFetch = resolve;
+    });
+
+    const syncPromise = executeCloudflareInitSync({
+      maxAttempts: 1,
+      configLocalCacheEnabled: true,
+      isCloudflareEnabled: () => true,
+      isOnline: () => true,
+      isBypassed: () => false,
+      fetchConfig: () => fetchPromise,
+      getLocalConfigSignature: () => localSignature,
+      readLocalCache: () => cached,
+      writeLocalCache: () => {
+        cacheWrites += 1;
+        return true;
+      },
+      clearLocalCache: () => {},
+      applyConfig: (config) => applied.push(config),
+      onWorkerUrlChange: () => {},
+      onResetEmptyState: () => {},
+      onSyncStatus: () => {},
+      onBumpRemoteEpoch: () => {
+        epochs += 1;
+      },
+      onReady: () => {
+        ready += 1;
+      },
+      sleep: async () => {},
+    });
+
+    assert.equal(applied.length, 1);
+    localSignature = "newer local edit";
+    resolveFetch(remote);
+
+    assert.deepEqual(await syncPromise, { kind: "local_changes_preserved" });
+    assert.equal(applied.length, 1);
+    assert.equal(cacheWrites, 0);
+    assert.equal(epochs, 1);
+    assert.equal(ready, 1);
+  });
+
+  it("ignores a response from a superseded concurrent sync request", async () => {
+    let isCurrentRequest = true;
+    let resolveFetch;
+    let applyCount = 0;
+    const fetchPromise = new Promise((resolve) => {
+      resolveFetch = resolve;
+    });
+
+    const syncPromise = executeCloudflareInitSync({
+      maxAttempts: 2,
+      configLocalCacheEnabled: false,
+      isCloudflareEnabled: () => true,
+      isOnline: () => true,
+      isBypassed: () => false,
+      isCurrentRequest: () => isCurrentRequest,
+      fetchConfig: () => fetchPromise,
+      readLocalCache: () => null,
+      writeLocalCache: () => true,
+      clearLocalCache: () => {},
+      applyConfig: () => {
+        applyCount += 1;
+      },
+      onWorkerUrlChange: () => {},
+      onResetEmptyState: () => {
+        throw new Error("superseded request must not reset state");
+      },
+      onSyncStatus: () => {},
+      onBumpRemoteEpoch: () => {},
+      onReady: () => {},
+      sleep: async () => {},
+    });
+
+    isCurrentRequest = false;
+    resolveFetch(makeConfig("stale"));
+
+    assert.deepEqual(await syncPromise, { kind: "superseded" });
+    assert.equal(applyCount, 0);
+  });
+
   it("skips redundant re-apply and epoch bump when background remote matches cached config", async () => {
     const cached = makeConfig("مشابه");
     const remote = makeConfig("مشابه");

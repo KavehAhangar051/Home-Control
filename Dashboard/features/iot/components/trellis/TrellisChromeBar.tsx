@@ -225,7 +225,7 @@ export default function TrellisChromeBar({
                       پنل‌ها را دلخواه بچینید و با یک نام ذخیره کنید
                     </p>
                   ) : (
-                    <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
+                    <div className="flex max-h-48 flex-col gap-1 overflow-y-auto overscroll-contain">
                       {savedLayouts.map((entry) => {
                         const isActive = activeSavedLayoutId === entry.id;
 
@@ -295,7 +295,7 @@ export default function TrellisChromeBar({
                     onClick={() => ws.navigation.stepOut()}
                     className="inline-flex h-10 sm:h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2.5 sm:px-2 text-xs sm:text-[11px] font-semibold text-text-primary transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                   >
-                    <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
+                    <ArrowRight className="size-3.5 shrink-0 ltr:-scale-x-100" aria-hidden="true" />
                     <span>یک سطح عقب</span>
                   </button>
                 }

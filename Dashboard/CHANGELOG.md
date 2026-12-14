@@ -1,3 +1,52 @@
+## Dashboard 1.52.0 / Native 1.16.0 (79250) — Silero VAD v6.3
+
+- Recommend Silero VAD v6.3 and show the verified model version in voice settings. Keep existing v5.1.2 imports and optional assets working without replacing user files.
+
+## Dashboard 1.51.0 / Native 1.15.0 (79249) — Sherpa background and manual recognition
+
+- Use the selected Sherpa model for always-on and push-to-talk speech, including installations without Vosk. Share the offline recognizer, keep optional Vosk wake gating, and retry failed inference with the active Vosk model when available.
+
+## Dashboard 1.50.0 / Native 1.14.0 (79248) — Offline Persian model management
+
+- Import NeMo CTC or RNNT Sherpa-ONNX models from ZIP or folder, manage the selected model and save the preferred speech engine. The always-on microphone loop still uses Vosk in this release.
+
+## Dashboard 1.49.0 / Native 1.13.0 (79247) — Import Silero from phone storage
+
+- Android voice settings show the verified Silero source and let users import or remove a private copy. Validate before atomic replacement and reload active listening without restarting the app. No model is required in the APK.
+
+## Native 1.12.0 (79246) — Two-pass offline voice recognition
+
+- Gate speech with optional verified Silero VAD and fall back to the existing mathematical detector. Replay up to five seconds of audio after a wake match; armed follow-up commands bypass the wake decoder.
+
+## Native 1.11.3 (79245) — Optional Silero VAD foundation
+
+- Prepare the official Sherpa ONNX Android AAR and a standalone 16 kHz Silero gate. No activation, model download, or change to the existing Vosk listening loop.
+
+## Dashboard 1.48.3 / Native 1.11.2 (79244) — Continuous voice commands
+
+- Recognize joined default and custom wake prefixes and optional Persian connectors. Reuse the verified command for closed-task dispatch instead of checking the wake word twice.
+- Add wake-to-device, group and custom command phrases within the existing Vosk grammar budget.
+
+## Dashboard 1.48.2 — WebView voice persistence
+
+- Save preferences synchronously before a WebView can be dismissed. Ignore older database snapshots on rehydration.
+- Merge pre-login voice edits and deletions into the signed-in journal for the same Worker, and restore local commands during offline or no-Worker startup.
+
+## Dashboard 1.48.1 / Native 1.11.1 (79243) — Voice capture fixes
+
+- Apply the new voice defaults once to pre-v16 installs and keep pre-auth edits in a separate local scope.
+- Boost distant speech including pre-roll without hardware NS/AGC on raw input. Honor two-step wake commands and allow sticky restart only for opted-in listening.
+
+## Dashboard 1.48.0 / Native 1.11.0 (79242) — Android voice control
+
+- Preserve per-account offline voice edits and deletions across restarts and Worker refreshes. Default to quiet sensitivity, wake phrase «هی خانه» and permission-gated listening.
+- Add adaptive PCM gain, restricted Vosk fallback grammar and opt-in exact digital LocalWS commands after task removal. No transcript replay; requires an active session and the same LAN. Removing the task otherwise stops recording.
+
+## Dashboard 1.47.30 — Dashboard module consolidation
+
+- Consolidates account updates, voice preferences, portable layouts and backup decoding. Device commands keep the same transport priority, wire formats and storage keys.
+- Dashboard-only PATCH; Native and Android version code are unchanged.
+
 ## Dashboard 1.47.28 — Runtime boundary and quality hardening
 
 - Hardens JSON, persisted-preference and shared-personalization boundaries, with explicit guards for malformed snapshots and clearer capability detection.
