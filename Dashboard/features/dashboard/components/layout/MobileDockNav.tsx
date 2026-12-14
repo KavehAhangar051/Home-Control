@@ -751,7 +751,7 @@ function MobileDockNav() {
         label: "روشنایی",
         ariaLabel: hasLightingSegments
           ? "تجهیزات روشنایی"
-          : "تجهیزات روشنایی (برای فعال‌سازی، یک خروجی روشنایی اضافه کنید)",
+          : "تجهیزات روشنایی (برای فعال‌سازی، یک خروجی روشنایی اضافه کن)",
         icon: LIGHTING_ICON,
         disabled: !hasLightingSegments,
         content: null,
@@ -807,7 +807,7 @@ function MobileDockNav() {
           onPointerCancel={handlePointerCancel}
           onContextMenu={PREVENT_CONTEXT_MENU}
           touchAction="none"
-          aria-label={isListening ? "در حال شنیدن فرمان صوتی" : "فرمان صوتی (نگه دارید)"}
+          aria-label={isListening ? "در حال شنیدن فرمان صوتی" : "فرمان صوتی (نگه دار)"}
           className={cn(
             "!size-11 rounded-[16px] min-[360px]:rounded-[18px]",
             reduceMotion ? "transition-none" : "transition-colors duration-150",

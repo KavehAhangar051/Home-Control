@@ -72,7 +72,7 @@ export function SensorThresholdEditor({
             id={`${editorId}-min-error`}
             className={minInvalid ? "text-xs text-destructive" : "sr-only"}
           >
-            {minInvalid ? "یک عدد معتبر یا مقدار خالی وارد کنید." : ""}
+            {minInvalid ? "یک عدد معتبر یا مقدار خالی وارد کن." : ""}
           </p>
         </div>
         <div className="space-y-1.5">
@@ -92,7 +92,7 @@ export function SensorThresholdEditor({
             id={`${editorId}-max-error`}
             className={maxInvalid ? "text-xs text-destructive" : "sr-only"}
           >
-            {maxInvalid ? "یک عدد معتبر یا مقدار خالی وارد کنید." : ""}
+            {maxInvalid ? "یک عدد معتبر یا مقدار خالی وارد کن." : ""}
           </p>
         </div>
       </div>

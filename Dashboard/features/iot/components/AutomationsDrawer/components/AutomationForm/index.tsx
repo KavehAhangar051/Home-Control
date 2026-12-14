@@ -173,7 +173,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
 
   const validateTrigger = (): boolean => {
     if (!title.trim()) {
-      setFormError("عنوان اتوماسیون را وارد کنید");
+      setFormError("عنوان اتوماسیون را وارد کن");
 
       return false;
     }
@@ -184,18 +184,18 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
       const dSecs = Number(delaySeconds) || 0;
 
       if (dHours <= 0 && dMins <= 0 && dSecs <= 0) {
-        setFormError("مدت تاخیر (ساعت، دقیقه یا ثانیه) را مشخص کنید");
+        setFormError("مدت تاخیر (ساعت، دقیقه یا ثانیه) را مشخص کن");
 
         return false;
       }
     } else if (autoType === "weather") {
       if (!intervalMinutes) {
-        setFormError("بازه بررسی آب‌وهوا را مشخص کنید");
+        setFormError("بازه بررسی آب‌وهوا را مشخص کن");
 
         return false;
       }
     } else if (!time || days.length === 0) {
-      setFormError("ساعت اجرا و حداقل یک روز هفته را انتخاب کنید");
+      setFormError("ساعت اجرا و حداقل یک روز هفته را انتخاب کن");
 
       return false;
     }
@@ -210,8 +210,8 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
     ) {
       setFormError(
         autoType === "weather"
-          ? "شهر و آستانه دما را برای محرک آب‌وهوا کامل کنید"
-          : "نام شهر و آستانه دما را برای شرط آب‌وهوا وارد کنید",
+          ? "شهر و آستانه دما را برای محرک آب‌وهوا کامل کن"
+          : "نام شهر و آستانه دما را برای شرط آب‌وهوا وارد کن",
       );
 
       return false;
@@ -236,7 +236,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
 
   const validateActions = (): boolean => {
     if (actions.length === 0) {
-      setFormError("حداقل یک عملیات به لیست اضافه کنید");
+      setFormError("حداقل یک عملیات به لیست اضافه کن");
 
       return false;
     }
@@ -389,9 +389,9 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                             if (formError) setFormError("");
                           }}
                           placeholder="مثال: آبیاری صبحگاهی"
-                          aria-invalid={formError === "عنوان اتوماسیون را وارد کنید" || undefined}
+                          aria-invalid={formError === "عنوان اتوماسیون را وارد کن" || undefined}
                           aria-describedby={
-                            formError === "عنوان اتوماسیون را وارد کنید" ? formErrorId : undefined
+                            formError === "عنوان اتوماسیون را وارد کن" ? formErrorId : undefined
                           }
                           className="h-11 bg-card-bg"
                         />
@@ -449,7 +449,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                             days={days}
                             setDays={setDays}
                             daysInvalid={
-                              formError === "ساعت اجرا و حداقل یک روز هفته را انتخاب کنید" &&
+                              formError === "ساعت اجرا و حداقل یک روز هفته را انتخاب کن" &&
                               days.length === 0
                             }
                             errorMessageId={formErrorId}
@@ -463,7 +463,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                             setDelayMinutes={setDelayMinutes}
                             delaySeconds={delaySeconds}
                             setDelaySeconds={setDelaySeconds}
-                            invalid={formError === "مدت تاخیر (ساعت، دقیقه یا ثانیه) را مشخص کنید"}
+                            invalid={formError === "مدت تاخیر (ساعت، دقیقه یا ثانیه) را مشخص کن"}
                             errorMessageId={formErrorId}
                           />
                         )}
@@ -471,7 +471,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                           <WeatherIntervalFields
                             intervalMinutes={intervalMinutes}
                             setIntervalMinutes={setIntervalMinutes}
-                            invalid={formError === "بازه بررسی آب‌وهوا را مشخص کنید"}
+                            invalid={formError === "بازه بررسی آب‌وهوا را مشخص کن"}
                           />
                         )}
                       </Effect>

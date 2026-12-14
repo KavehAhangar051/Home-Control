@@ -530,14 +530,14 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
             tone="destructive"
             disabled={isResettingDevelopmentData}
             label={isResettingDevelopmentData ? "در حال پاک‌سازی…" : "پاک‌سازی داده‌های توسعه"}
-            holdingLabel="نگه دارید برای پاک‌سازی…"
+            holdingLabel="نگه دار برای پاک‌سازی…"
             confirmedLabel="در حال پاک‌سازی…"
             onConfirm={() => void handleDevelopmentReset()}
             buttonClassName="min-w-44 px-4 text-xs"
             dialog={{
               label: "تأیید پاک‌سازی داده‌های توسعه",
               question:
-                "تمام قطعات، گروه‌ها، بردهای کمکی، شرط‌ها، اتوماسیون‌ها، دکمه‌های سفارشی و فرمان‌های صوتی حذف می‌شوند. تنظیمات Wi-Fi و MQTT حفظ خواهند شد. ادامه می‌دهید؟",
+                "تمام قطعات، گروه‌ها، بردهای کمکی، شرط‌ها، اتوماسیون‌ها، دکمه‌های سفارشی و فرمان‌های صوتی حذف می‌شوند. تنظیمات Wi-Fi و MQTT حفظ خواهند شد. ادامه می‌دهی؟",
               cancel: "انصراف",
               confirm: "پاک‌سازی کامل",
             }}

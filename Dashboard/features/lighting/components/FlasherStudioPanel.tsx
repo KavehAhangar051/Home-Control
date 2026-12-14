@@ -196,7 +196,7 @@ export default function FlasherStudioPanel({
             <p className="text-xs leading-5 text-text-secondary">
               {isRunning
                 ? `${activeSegmentIds.length} تجهیز روشنایی هم‌اکنون در حال اجرای الگو هستند؛ تغییرات سرعت و الگو زنده اعمال می‌شوند.`
-                : "چراغ‌های دلخواه خود را انتخاب کنید، الگو و سرعت را تنظیم کرده و رقص نور را اجرا کنید."}
+                : "چراغ‌های دلخواه خود را انتخاب کن، الگو و سرعت را تنظیم کرده و رقص نور را اجرا کن."}
             </p>
           </div>
 

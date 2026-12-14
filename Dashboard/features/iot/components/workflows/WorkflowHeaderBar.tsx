@@ -226,7 +226,7 @@ export default function WorkflowHeaderBar({
             transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
             className="hidden items-center gap-2 rounded-lg border border-accent3/40 bg-accent3-transparent px-2.5 py-1 text-[11px] font-bold text-accent3 lg:flex"
           >
-            <span>پورت ورودی گره مقصد را انتخاب کنید</span>
+            <span>پورت ورودی گره مقصد را انتخاب کن</span>
             <button
               type="button"
               onClick={onCancelConnect}

@@ -123,7 +123,7 @@ export default function SegmentPersonalizationSection() {
             هنوز قطعه‌ای برای شخصی‌سازی وجود ندارد
           </p>
           <p className="mt-1 text-xs leading-5 text-text-secondary">
-            ابتدا یک قطعه به داشبورد اضافه کنید.
+            ابتدا یک قطعه به داشبورد اضافه کن.
           </p>
         </div>
       </section>
@@ -144,7 +144,7 @@ export default function SegmentPersonalizationSection() {
           </h2>
         </div>
         <p className="text-xs leading-5 text-text-secondary">
-          ظاهر هر قطعه را مستقل تنظیم کنید؛ این تغییرات فقط در همین مرورگر ذخیره می‌شوند.
+          ظاهر هر قطعه را مستقل تنظیم کن؛ این تغییرات فقط در همین مرورگر ذخیره می‌شوند.
         </p>
       </header>
 

@@ -618,7 +618,7 @@ export function validateRuleActionList(
         validUrl = false;
       }
 
-      if (!request || !validUrl) return `عملیات ${i + 1}: نشانی HTTP/HTTPS معتبر وارد کنید.`;
+      if (!request || !validUrl) return `عملیات ${i + 1}: نشانی HTTP/HTTPS معتبر وارد کن.`;
 
       if ((action.reqHold ?? 0) !== 0 || (action.actionType ?? 0) !== 0) {
         return `عملیات ${i + 1}: درخواست HTTP روی Worker فقط به‌صورت فوری اجرا می‌شود.`;
@@ -653,7 +653,7 @@ export function validateRuleActionList(
     const reqHold = action.reqHold ?? 0;
 
     if (needsWorker && (reqHold !== 0 || actionType !== 0 || action.analogMode === "effect")) {
-      return `عملیات ${i + 1}: اجرای ابری فقط از عملیات فوری GPIO/PWM پشتیبانی می‌کند؛ تأخیر، مدت‌دار و افکت مستقل را حذف کنید.`;
+      return `عملیات ${i + 1}: اجرای ابری فقط از عملیات فوری GPIO/PWM پشتیبانی می‌کند؛ تأخیر، مدت‌دار و افکت مستقل را حذف کن.`;
     }
 
     const matchedSeg = segmentMap
@@ -861,7 +861,7 @@ export function validateAnalogRangeRuleList(
           }
 
           if (!request || !validUrl) {
-            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: نشانی HTTP/HTTPS معتبر وارد کنید.`;
+            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: نشانی HTTP/HTTPS معتبر وارد کن.`;
           }
 
           if ((action.actionType ?? 0) !== 0) {

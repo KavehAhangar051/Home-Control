@@ -329,7 +329,7 @@ export function Select({
           )}
         >
           <MorphSelectValue
-            placeholder="انتخاب کنید"
+            placeholder="انتخاب کن"
             fallback={placeholderOption?.label}
             className={cn(
               "flex-1",

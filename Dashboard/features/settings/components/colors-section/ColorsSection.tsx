@@ -212,7 +212,7 @@ function ThemePresetCard({
             <span className="text-xs font-semibold text-text-primary">{title}</span>
             <span className="text-xs leading-5 text-text-secondary">{description}</span>
             {selected && modified && (
-              <span className="text-[11px] font-medium text-accent3">با تغییرات شما</span>
+              <span className="text-[11px] font-medium text-accent3">با تغییراتت</span>
             )}
           </span>
           {selected && (
@@ -345,7 +345,7 @@ export default function ColorsSection() {
           <ThemePresetCard
             id="custom"
             title="سفارشی"
-            description="رنگ‌بندی قبلی شما"
+            description="رنگ‌بندی قبلی‌ات"
             swatches={customSwatches}
             selected={themePreset === "custom"}
             modified={themePreset === "custom" && hasOverrides}
@@ -364,7 +364,7 @@ export default function ColorsSection() {
         <div className="space-y-1">
           <h3 className="heading-group">حالت شب و روز و رنگ پس‌زمینه</h3>
           <p className="text-xs leading-5 text-text-muted">
-            بین حالت تاریک و روشن جابه‌جا شوید یا رنگ پس‌زمینهٔ هر حالت را به‌صورت مستقل تنظیم کنید.
+            بین حالت تاریک و روشن جابه‌جا شو یا رنگ پس‌زمینهٔ هر حالت را به‌صورت مستقل تنظیم کن.
           </p>
         </div>
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border-color bg-card-bg-solid px-3 py-3 sm:gap-3">

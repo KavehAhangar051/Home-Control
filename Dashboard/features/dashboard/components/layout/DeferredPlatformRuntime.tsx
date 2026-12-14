@@ -52,7 +52,7 @@ export default function DeferredPlatformRuntime() {
         } else if (seenOnlineAtLeastOnce && prevIsLocal) {
           notifyWhenBackgrounded(
             "قطع ارتباط با ESP32",
-            "وضعیت دستگاه آفلاین شد. اتصال شبکه یا بروکر MQTT را بررسی کنید.",
+            "وضعیت دستگاه آفلاین شد. اتصال شبکه یا بروکر MQTT را بررسی کن.",
           );
         }
       },

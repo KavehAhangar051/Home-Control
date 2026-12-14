@@ -289,7 +289,7 @@ function offlineAuthUnavailableError(): AuthActionResult<BackendResolution> {
   return {
     ok: false,
     error:
-      "اتصال به سرور برقرار نیست و هنوز حسابی برای ورود آفلاین روی این دستگاه ذخیره نشده است؛ برای فعال‌سازی، ابتدا یک‌بار با اینترنت وارد حساب شوید.",
+      "اتصال به سرور برقرار نیست و هنوز حسابی برای ورود آفلاین روی این دستگاه ذخیره نشده است؛ برای فعال‌سازی، ابتدا یک‌بار با اینترنت وارد حساب شو.",
   };
 }
 
@@ -461,7 +461,7 @@ export async function probeAuthStatus(): Promise<AuthActionResult<BackendResolut
     return (
       resolveOfflineAuthFallback(baseUrl) ?? {
         ok: false,
-        error: "ارتباط با سرور احراز هویت برقرار نشد؛ نشانی Worker یا اتصال اینترنت را بررسی کنید.",
+        error: "ارتباط با سرور احراز هویت برقرار نشد؛ نشانی Worker یا اتصال اینترنت را بررسی کن.",
       }
     );
   }
@@ -565,7 +565,7 @@ export async function signInAccount(
   }
 
   if (baseUrl !== getCloudflareWorkerUrl()) {
-    return { ok: false, error: "نشانی سرور تغییر کرد؛ دوباره وارد شوید." };
+    return { ok: false, error: "نشانی سرور تغییر کرد؛ دوباره وارد شو." };
   }
 
   if (probe.data.backend === "local") {
@@ -723,7 +723,7 @@ export async function updateUserAccount(
             }
           : {
               request: "به‌روزرسانی اطلاعات کاربر ناموفق بود.",
-              transport: "تغییرات کاربر ذخیره نشد. اتصال به سرور را بررسی کنید و دوباره تلاش کنید.",
+              transport: "تغییرات کاربر ذخیره نشد. اتصال به سرور را بررسی کن و دوباره تلاش کن.",
             },
       });
 

@@ -61,7 +61,7 @@ export function createRetryableLazy<P extends object>(
           fallbackTitle={options.fallbackTitle ?? "خطا در بارگذاری این بخش"}
           fallbackDescription={
             options.fallbackDescription ??
-            "بارگذاری فایل این بخش ناموفق بود. اتصال را بررسی کنید و دوباره تلاش کنید."
+            "بارگذاری فایل این بخش ناموفق بود. اتصال را بررسی کن و دوباره تلاش کن."
           }
           onReset={this.handleRetry}
         >

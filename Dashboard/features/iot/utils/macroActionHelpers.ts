@@ -337,7 +337,7 @@ export function validateHttpMacroAction(
   const req = action.httpRequest;
 
   if (!req || !isValidHttpUrl(req.url)) {
-    return `عملیات ${indexLabel}: نشانی HTTP/HTTPS معتبر وارد کنید.`;
+    return `عملیات ${indexLabel}: نشانی HTTP/HTTPS معتبر وارد کن.`;
   }
 
   const upperMethod = String(req.method ?? "GET")

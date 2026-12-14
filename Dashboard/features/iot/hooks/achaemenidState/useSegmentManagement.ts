@@ -74,7 +74,7 @@ function ensureHardwareEditPermission(target: string): boolean {
     allowed: false,
     detail: "تلاش برای تغییر پیکربندی سخت‌افزار یا ساختار گروه‌ها بدون مجوز",
   });
-  useIoTStore.getState().showToast("شما مجوز ویرایش پیکربندی سخت‌افزار را ندارید.", "error");
+  useIoTStore.getState().showToast("مجوز ویرایش پیکربندی سخت‌افزار را نداری.", "error");
 
   return false;
 }

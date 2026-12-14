@@ -17,19 +17,19 @@ const ADVANCED_DISPLAY_MODE_OPTIONS: readonly AdvancedDisplayModeOption[] = [
   {
     id: "trellis",
     label: "ترلیس",
-    description: "چند پنجره و تب را هم‌زمان برای پایش بخش‌ها بچینید.",
+    description: "چند پنجره و تب را هم‌زمان برای پایش بخش‌ها بچین.",
     icon: PanelsTopLeft,
   },
   {
     id: "canvas",
     label: "بوم آزاد",
-    description: "قطعات را آزادانه جابه‌جا و اندازه‌گذاری کنید؛ با بزرگ‌نمایی لمسی.",
+    description: "قطعات را آزادانه جابه‌جا و اندازه‌گذاری کن؛ با بزرگ‌نمایی لمسی.",
     icon: Frame,
   },
   {
     id: "spatial",
     label: "سه‌بعدی",
-    description: "قطعات را در نمای سه‌بعدی محیط ببینید و جابه‌جا کنید.",
+    description: "قطعات را در نمای سه‌بعدی محیط ببینید و جابه‌جا کن.",
     icon: Box,
   },
 ];

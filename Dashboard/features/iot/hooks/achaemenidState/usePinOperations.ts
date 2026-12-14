@@ -158,7 +158,7 @@ export async function executeSinglePinUpdate(
       allowed: false,
       detail: `تلاش برای تغییر وضعیت «${targetLabel}» بدون مجوز`,
     });
-    store.showToast("شما مجوز کنترل این تجهیز را ندارید.", "error");
+    store.showToast("مجوز کنترل این تجهیز را نداری.", "error");
 
     return false;
   }
@@ -272,7 +272,7 @@ async function executeAnalogPinUpdate(
       allowed: false,
       detail: `تلاش برای تغییر مقدار آنالوگ «${targetLabel}» بدون مجوز`,
     });
-    store.showToast("شما مجوز کنترل این تجهیز را ندارید.", "error");
+    store.showToast("مجوز کنترل این تجهیز را نداری.", "error");
 
     return false;
   }
@@ -406,7 +406,7 @@ export async function executeBatchPinUpdate(
         allowed: false,
         detail: "تلاش برای اجرای دسته‌ای روی تجهیزات غیرمجاز",
       });
-      store.showToast("دسترسی شما به برخی از تجهیزات این فرمان محدود شده است.", "error");
+      store.showToast("به بعضی از تجهیزات این فرمان دسترسی نداری.", "error");
     }
 
     if (finalActions.size === 0) {
@@ -593,7 +593,7 @@ async function executeMacroActions(
       allowed: false,
       detail: `تلاش برای اجرای ماکرو «${macro.title}» بدون مجوز کافی`,
     });
-    showToast("شما مجوز اجرای این دکمه سفارشی یا کنترل یکی از تجهیزات آن را ندارید.", "error");
+    showToast("مجوز اجرای این دکمهٔ سفارشی یا کنترل یکی از تجهیزاتش را نداری.", "error");
 
     return {
       plan: {

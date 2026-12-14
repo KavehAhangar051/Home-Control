@@ -240,7 +240,7 @@ export function GroupNodeBody({
         {memberSegments.length === 0 ? (
           <div className="flex h-full min-h-[64px] flex-col items-center justify-center gap-1 p-2 text-center text-[10px] text-text-muted">
             <FolderPlus className="size-4 opacity-60" aria-hidden="true" />
-            <span>بدون قطعه · از فهرست پایین یا کتابخانه اضافه کنید</span>
+            <span>بدون قطعه · از فهرست پایین یا کتابخانه اضافه کن</span>
           </div>
         ) : (
           memberSegments.map((seg) => {

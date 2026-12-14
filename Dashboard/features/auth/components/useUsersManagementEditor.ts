@@ -107,7 +107,7 @@ export function useUsersManagementEditor({
 
     if (!result.ok) {
       showToast(
-        result.error || "ذخیره دسترسی‌ها انجام نشد. اتصال به سرور را بررسی کنید و دوباره تلاش کنید.",
+        result.error || "ذخیره دسترسی‌ها انجام نشد. اتصال به سرور را بررسی کن و دوباره تلاش کن.",
         "error",
       );
 

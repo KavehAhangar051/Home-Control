@@ -36,8 +36,8 @@ export type HoldConfirmButtonProps = {
  * microinteraction specification from https://microinteractions.dev/hold-confirm/.
  */
 export function HoldConfirmButton({
-  label = "نگه دارید برای تأیید",
-  holdingLabel = "همچنان نگه دارید…",
+  label = "نگه دار برای تأیید",
+  holdingLabel = "همچنان نگه دار…",
   confirmedLabel = "تأیید شد",
   tone = "accent",
   dialog = {},
@@ -143,7 +143,7 @@ export function HoldConfirmButton({
         className="m-auto w-[min(340px,calc(100vw-32px))] rounded-2xl border border-border-color bg-card-bg-solid p-5 text-start text-text-primary shadow-xl backdrop:bg-black/45"
       >
         <p className="mb-5 text-sm leading-6 text-text-secondary">
-          {dialog.question ?? "آیا از انجام این عملیات مطمئن هستید؟"}
+          {dialog.question ?? "آیا از انجام این عملیات مطمئن هستی؟"}
         </p>
         <div className="flex flex-wrap justify-end gap-2 *:min-h-11 *:cursor-pointer *:rounded-xl *:border *:border-transparent *:px-4 *:text-sm *:font-semibold *:whitespace-normal *:sm:whitespace-nowrap *:focus-visible:outline-2 *:focus-visible:outline-offset-2 *:focus-visible:outline-accent3">
           <button
