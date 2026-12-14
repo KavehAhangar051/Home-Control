@@ -309,6 +309,7 @@ const idlePreferenceStorage = {
   },
 };
 
+/** Keeps persisted values in their validated JSON domain until each preference is migrated. */
 function readPersistedPreferences(raw: DecodedJson): JsonRecord {
   // Persisted JSON can be null, primitive, or an array after interrupted/corrupt writes.
   // Only object payloads are eligible for field migration.
