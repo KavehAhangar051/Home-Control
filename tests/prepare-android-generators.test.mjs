@@ -258,10 +258,18 @@ describe("Android native source generators", () => {
       assert.ok(dsp.includes("(3000.0 / kotlin.math.sqrt(power)).coerceIn(1.0, 8.5)"));
       assert.ok(dsp.includes("kotlin.math.abs(x) - 24576.0"));
       assert.ok(
-        service.includes("audioRecord.getAudioSource() == MediaRecorder.AudioSource.UNPROCESSED"),
+        service.includes(
+          "manager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED)",
+        ),
+      );
+      assert.ok(
+        service.includes(
+          "int[] sources = {MediaRecorder.AudioSource.UNPROCESSED, MediaRecorder.AudioSource.VOICE_RECOGNITION,",
+        ),
       );
       for (const effect of ["NoiseSuppressor", "AutomaticGainControl"]) {
-        assert.ok(service.includes(`if (!unprocessed && ${effect}.isAvailable())`));
+        assert.ok(service.includes(`${effect}.isAvailable()`));
+        assert.ok(service.includes(`${effect}.create(sessionId)`));
       }
       assert.match(service, /speakerPlaying\(audioManager\);\s+aec.setEnabled\(speakerActive\)/);
       const frame = service.slice(service.indexOf("double rawPower = meanSq;"));
