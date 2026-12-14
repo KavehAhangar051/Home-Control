@@ -123,7 +123,8 @@ private:
   void _onNetworkStatus(const NetworkStatusEvent* evt);
   void _pollHealthStep();
   void _onMqttConnect(bool sessionPresent);
-  void _onMqttDisconnect();
+  void _onMqttDisconnect(const char* reason = nullptr);
+  void _onMqttSubscribe(uint16_t packetId, bool rejected, const char* grantedLabel);
   void _onMqttMessage(const char* topic, const uint8_t* payload, size_t len, size_t index, size_t total);
 };
 
