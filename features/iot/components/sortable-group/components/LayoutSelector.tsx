@@ -6,14 +6,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 interface LayoutSelectorProps {
   maxCols: number;
   onColsChange: (cols: number) => void;
-  parentGroupsCols: number;
   fullWidth?: boolean;
 }
 
 export default function LayoutSelector({
   maxCols,
   onColsChange,
-  parentGroupsCols,
   fullWidth = false,
 }: LayoutSelectorProps) {
   return (
@@ -25,7 +23,8 @@ export default function LayoutSelector({
       onValueChange={(vals) => {
         if (vals.length > 0) onColsChange(Number(vals[0]));
       }}
-      className={`flex-row ${fullWidth ? "w-full *:flex-1" : ""} shrink-0 shadow-xs`}
+      aria-label="چیدمان ستون‌های گروه"
+      className={`max-w-full flex-row ${fullWidth ? "w-full *:flex-1" : ""} shrink-0 shadow-xs`}
     >
       <Tooltip>
         <TooltipTrigger
@@ -33,7 +32,7 @@ export default function LayoutSelector({
             <ToggleGroupItem
               value="1"
               aria-label="تک ستون"
-              className={`${parentGroupsCols === 3 ? "h-7 min-w-7 px-1.5" : "h-8 min-w-8 px-2"} cursor-pointer aria-pressed:bg-accent3-transparent aria-pressed:text-accent3`}
+              className="h-11 min-w-11 px-2 cursor-pointer aria-pressed:bg-accent3-transparent aria-pressed:text-accent3"
             >
               <svg
                 aria-hidden="true"
@@ -62,7 +61,7 @@ export default function LayoutSelector({
             <ToggleGroupItem
               value="2"
               aria-label="دو ستون"
-              className={`${parentGroupsCols === 3 ? "h-7 min-w-7 px-1.5" : "h-8 min-w-8 px-2"} cursor-pointer aria-pressed:bg-accent3-transparent aria-pressed:text-accent3`}
+              className="h-11 min-w-11 px-2 cursor-pointer aria-pressed:bg-accent3-transparent aria-pressed:text-accent3"
             >
               <svg
                 aria-hidden="true"
@@ -93,7 +92,7 @@ export default function LayoutSelector({
             <ToggleGroupItem
               value="3"
               aria-label="سه ستون"
-              className={`${parentGroupsCols === 3 ? "h-7 min-w-7 px-1.5" : "h-8 min-w-8 px-2"} cursor-pointer aria-pressed:bg-accent3-transparent aria-pressed:text-accent3`}
+              className="h-11 min-w-11 px-2 cursor-pointer aria-pressed:bg-accent3-transparent aria-pressed:text-accent3"
             >
               <svg
                 aria-hidden="true"
