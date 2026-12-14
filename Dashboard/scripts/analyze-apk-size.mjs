@@ -32,8 +32,6 @@ import {
   megabytes,
 } from "./lib/apk-size.mjs";
 
-// Preserve the previous module surface so existing importers (tests, tooling) keep
-// working unchanged.
 export {
   classifyEntry,
   findBudgetViolations,
