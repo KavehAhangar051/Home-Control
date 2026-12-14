@@ -43,7 +43,7 @@ import {
   resolveSliderStyle,
   type SliderStylePreference,
 } from "@/lib/sliderStyles";
-import { type DecodedJson, isDecodedJson } from "../services/jsonBoundary";
+import { type DecodedJson, type JsonRecord, isDecodedJson } from "../services/jsonBoundary";
 import type {
   DailyIconAssignment,
   DailyIconDay,
@@ -306,12 +306,11 @@ const idlePreferenceStorage = {
   },
 };
 
-function readPersistedPreferences(raw: DecodedJson): Partial<PreferencesStoreState> {
+function readPersistedPreferences(raw: DecodedJson): JsonRecord {
   // Persisted JSON can be null, primitive, or an array after interrupted/corrupt writes.
   // Only object payloads are eligible for field migration.
   const record = isJsonObject(raw) ? raw : {};
 
-  // SAFETY: The envelope is validated as a JSON object; this migration maps only persisted preference keys.
   return {
     groupsOrder: record.groupsOrder,
     segmentOrderByGroup: record.segmentOrderByGroup,
@@ -637,15 +636,20 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               (persisted.lightWhiteness !== undefined && persisted.lightWhiteness !== 70);
 
             const themePreset = resolveDashboardThemePresetId(
-              persisted.themePreset ?? (hasLegacyCustomTheme ? "custom" : DEFAULT_THEME_PRESET_ID),
+              (isJsonString(persisted.themePreset) ? persisted.themePreset : undefined) ??
+                (hasLegacyCustomTheme ? "custom" : DEFAULT_THEME_PRESET_ID),
             );
 
             const themeOverrides = isJsonObject(persisted.themeOverrides)
               ? persisted.themeOverrides
               : {};
 
-            const dashboardTheme = resolveDashboardThemeId(persisted.dashboardTheme);
-            const personaPlace = resolvePersonaPlace(persisted.personaPlace);
+            const dashboardTheme = resolveDashboardThemeId(
+              isJsonString(persisted.dashboardTheme) ? persisted.dashboardTheme : undefined,
+            );
+            const personaPlace = resolvePersonaPlace(
+              isJsonString(persisted.personaPlace) ? persisted.personaPlace : undefined,
+            );
 
             const workspaceDisplayMode =
               persisted.workspaceDisplayMode === "grid" ||
@@ -765,7 +769,9 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 persisted.animationToggleEffect === "standard"
                   ? persisted.animationToggleEffect
                   : "grain",
-              sliderStyle: resolveSliderStyle(persisted.sliderStyle),
+              sliderStyle: resolveSliderStyle(
+                isJsonString(persisted.sliderStyle) ? persisted.sliderStyle : undefined,
+              ),
             } as Partial<PreferencesStoreState>;
           },
           storage: idlePreferenceStorage,
