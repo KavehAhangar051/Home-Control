@@ -2,7 +2,7 @@
  * @file ExecutorCore.cpp
  * @brief Out-of-line 100% IRAM Priority Reactor implementation for uniuno::ExecutorCore (Executor v2).
  *
- * Compiled automatically in ALL 4 ESP32 hybrid targets (firmware/src/**) AND ALL 3 native
+ * Compiled automatically in ALL 4 ESP32 hybrid targets (firmware/src tree) AND ALL 3 native
  * host test targets (platformio.ini: build_src_filter = -<*> +<Optimization/>).
  */
 
