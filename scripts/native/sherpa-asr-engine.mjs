@@ -1,7 +1,9 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
+import { prepareSpeakerVerification } from "./speaker-verification.mjs";
 
 export async function prepareSherpaAsrEngine(sourceDirectory, packageName) {
+  await prepareSpeakerVerification(sourceDirectory, packageName);
   const source = String.raw`package ${packageName}
 
 import android.content.SharedPreferences

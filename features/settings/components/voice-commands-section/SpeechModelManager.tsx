@@ -36,42 +36,30 @@ import {
 } from "@/lib/capacitor/android-permissions";
 import { PlatformIcon, primaryAction, secondaryAction } from "../PlatformSettingsUI";
 import { AlwaysOnVoiceCard } from "./AlwaysOnVoiceCard";
+import { SpeakerVerificationDisclosure } from "./SpeakerVerificationDisclosure";
 import { VoiceDisclosure } from "./VoiceDisclosure";
 
 function formatModelLanguage(language: string): string {
   if (language === "fa-IR") return "فارسی";
-
   if (language === "en-US") return "انگلیسی";
-
-  if (language === "und") return "نامشخص";
 
   return language;
 }
 
-function formatActiveEngineBadge(language: string, status?: AndroidSpeechEngineStatus): string {
-  const base = `آفلاین · ${formatModelLanguage(language)}`;
+function formatModelSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "";
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} مگابایت`;
 
-  if (status === "ready") return `${base} · آماده`;
-
-  if (status === "loading") return `${base} · در حال آماده‌سازی…`;
-
-  return base;
+  return `${Math.round(bytes / 1024)} کیلوبایت`;
 }
 
-function formatModelSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "—";
+function formatActiveEngineBadge(language: string, status: AndroidSpeechEngineStatus): string {
+  const languageLabel = formatModelLanguage(language);
 
-  const units = ["بایت", "کیلوبایت", "مگابایت", "گیگابایت"];
-  let size = bytes;
+  if (status === "ready") return `${languageLabel} · آماده در حافظه`;
+  if (status === "loading") return `${languageLabel} · در حال بارگذاری…`;
 
-  let unit = 0;
-
-  while (size >= 1024 && unit < units.length - 1) {
-    size /= 1024;
-    unit += 1;
-  }
-
-  return `${size.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
+  return `${languageLabel} · محلی روی گوشی`;
 }
 
 function formatSpeechModelErrorMessage(rawMessage: string, fallback: string): string {
@@ -79,14 +67,14 @@ function formatSpeechModelErrorMessage(rawMessage: string, fallback: string): st
 
   if (!message) return fallback;
 
-  const lower = message.toLowerCase();
+  const normalized = message.toLowerCase();
 
-  if (lower.includes("not implemented") || lower.includes("unimplemented")) {
-    return "این قابلیت نیازمند نصب نسخه جدید اپ اندروید (APK) است.";
-  }
-
-  if (lower.includes("not a valid vosk model")) {
-    return "نسخه فعلی اپ اندروید (APK) مدل‌های جدید Vosk بدون words.txt را نمی‌شناسد؛ لطفاً نسخه جدید APK را نصب کنید.";
+  if (
+    normalized.includes("not implemented") ||
+    normalized.includes("unimplemented") ||
+    normalized.includes("plugin does not have")
+  ) {
+    return "مدیریت مدل آفلاین در نسخه وب در دسترس نیست یا نیازمند نصب نسخه جدید اپ اندروید (APK) است.";
   }
 
   return message;
@@ -122,23 +110,18 @@ export function SpeechModelManager() {
 
   useEffect(() => {
     if (!isAndroid) return;
+
     let active = true;
     let removeStateListener: (() => Promise<void>) | null = null;
 
     void AndroidRuntimePermissions.addListener("speechModelStateChanged", (event) => {
       if (!active) return;
 
-      setState((prev) => {
-        if (event.activeModelId && event.activeModelId !== prev.activeModelId) {
-          return prev;
-        }
-
-        return {
-          ...prev,
-          engineStatus: event.status,
-          loadDurationMs: event.loadDurationMs,
-        };
-      });
+      setState((prev) => ({
+        ...prev,
+        activeModelId: event.activeModelId || prev.activeModelId,
+        engineStatus: event.status,
+      }));
     })
       .then((handle) => {
         if (!active) {
@@ -186,8 +169,8 @@ export function SpeechModelManager() {
 
         setState(result);
 
-        if (result.activeModelId && result.engineStatus === "unloaded") {
-          void warmupAndroidSpeechModel();
+        if (result.activeModelId && result.engineStatus !== "ready") {
+          void warmupAndroidSpeechModel().catch(() => undefined);
         }
       })
       .catch(() => {
@@ -567,6 +550,7 @@ export function SpeechModelManager() {
         </VoiceDisclosure>
       </div>
       <AlwaysOnVoiceCard hasActiveModel={ready} usingSherpa={usingSherpa} />
+      <SpeakerVerificationDisclosure />
       <VoiceDisclosure
         title="تشخیص صدای انسان · اختیاری"
         icon={Waves}
