@@ -1,7 +1,7 @@
 "use client";
 
-import { AnimatePresence, m } from "motion/react";
-import { useEffect } from "react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { useEffect, useRef } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Alert } from "@/components/reui/alert";
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,12 @@ export default function AutomationsDrawer({
   animationsEnabled = true,
 }: AutomationsDrawerProps) {
   const dashboardReduced = useDashboardReducedMotion();
-  const reduceMotion = !animationsEnabled || dashboardReduced;
+  const systemReduced = useReducedMotion();
+  const reduceMotion = !animationsEnabled || dashboardReduced || systemReduced === true;
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
   const backdropBackground = isDark ? "rgba(9, 9, 11, 0.68)" : "rgba(24, 24, 27, 0.18)";
 
   useAndroidBackHandler(ANDROID_BACK_PRIORITY.DRAWER, isOpen, () => {
@@ -47,7 +52,17 @@ export default function AutomationsDrawer({
   });
 
   useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
     if (!isOpen) return;
+
+    const activeElement = document.activeElement;
+    openerRef.current = activeElement instanceof HTMLElement ? activeElement : null;
+    const focusFrame = window.requestAnimationFrame(() => {
+      closeButtonRef.current?.focus({ preventScroll: true });
+    });
 
     window.dispatchEvent(
       new CustomEvent(REFRESH_CLOUDFLARE_CONFIG_EVENT, {
@@ -57,14 +72,49 @@ export default function AutomationsDrawer({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        onClose();
+        event.stopPropagation();
+        onCloseRef.current();
+
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.getClientRects().length > 0 && !element.closest("[inert]"));
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (!first || !last) {
+        event.preventDefault();
+        closeButtonRef.current?.focus({ preventScroll: true });
+      } else if (!dialog.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
 
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      window.removeEventListener("keydown", handleKeyDown);
+      openerRef.current?.focus({ preventScroll: true });
+      openerRef.current = null;
+    };
+  }, [isOpen]);
 
   return (
     <AnimatePresence>
@@ -73,6 +123,7 @@ export default function AutomationsDrawer({
           type="button"
           key="automations-backdrop"
           aria-label="بستن مدیریت اتوماسیون‌ها"
+          tabIndex={-1}
           initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={
@@ -111,15 +162,16 @@ export default function AutomationsDrawer({
                 aria-labelledby="automations-drawer-title"
                 inert={gate.inert}
                 style={gate.style}
-                className="flex size-full flex-col overflow-hidden rounded-e-xl border-e border-border bg-background shadow-2xl"
+                ref={dialogRef}
+                className="@container/drawer flex size-full min-w-0 flex-col overflow-hidden rounded-e-xl border-e border-border bg-background shadow-2xl"
               >
                 {/* Header */}
-                <div className="flex shrink-0 items-center justify-between border-b border-border bg-card px-6 pb-4 pt-[max(1.5rem,env(safe-area-inset-top))]">
-                  <div className="flex items-center gap-3">
+                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-card pb-4 pt-[max(1.5rem,env(safe-area-inset-top))] ps-[max(1rem,env(safe-area-inset-right,0px))] pe-[max(1rem,env(safe-area-inset-left,0px))] @sm/drawer:ps-[max(1.5rem,env(safe-area-inset-right,0px))] @sm/drawer:pe-[max(1.5rem,env(safe-area-inset-left,0px))]">
+                  <div className="flex min-w-0 flex-1 items-center gap-2 @sm/drawer:gap-3">
                     <div className="p-2 rounded-md bg-muted text-muted-foreground">
-                      <Clock className="size-5" />
+                      <Clock className="size-5" aria-hidden="true" />
                     </div>
-                    <h2 id="automations-drawer-title" className="heading-panel">
+                    <h2 id="automations-drawer-title" className="heading-panel min-w-0 break-words">
                       مدیریت اتوماسیون‌ها
                     </h2>
                   </div>
@@ -127,15 +179,16 @@ export default function AutomationsDrawer({
                     variant="ghost"
                     type="button"
                     onClick={onClose}
+                    ref={closeButtonRef}
                     aria-label="بستن مدیریت اتوماسیون‌ها"
-                    className="size-11 min-h-11 min-w-11 p-0 text-muted-foreground pointer-fine:hover:text-foreground pointer-fine:hover:bg-accent rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="size-11 min-h-11 min-w-11 shrink-0 p-0 text-muted-foreground pointer-fine:hover:text-foreground pointer-fine:hover:bg-accent rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
-                    <X className="size-5" />
+                    <X className="size-5" aria-hidden="true" />
                   </Button>
                 </div>
 
                 {/* Content Body */}
-                <div className="flex-1 overflow-y-auto overscroll-contain [&::-webkit-scrollbar]:hidden [scrollbar-width:none] p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] space-y-6">
+                <div className="min-w-0 flex-1 overflow-y-auto overscroll-contain [&::-webkit-scrollbar]:hidden [scrollbar-width:none] space-y-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] ps-[max(1rem,env(safe-area-inset-right,0px))] pe-[max(1rem,env(safe-area-inset-left,0px))] @sm/drawer:space-y-6 @sm/drawer:pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] @sm/drawer:ps-[max(1.5rem,env(safe-area-inset-right,0px))] @sm/drawer:pe-[max(1.5rem,env(safe-area-inset-left,0px))]">
                   <ExecutionBoundaryNotice kind="cloudflare" />
 
                   {/* Info Box */}

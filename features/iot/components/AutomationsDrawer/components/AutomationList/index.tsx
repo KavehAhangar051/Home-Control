@@ -1,4 +1,5 @@
 import { Effect } from "@/components/animate-ui/primitives/effects";
+import { useReducedMotion } from "motion/react";
 import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { Button } from "@/components/ui/button";
@@ -82,7 +83,7 @@ function AutomationCardItem({
             pressed={auto.enabled}
             onPressedChange={(pressed) => handleToggle(auto.id, pressed)}
             aria-label={`وضعیت اتوماسیون ${auto.title}`}
-            className="h-auto min-w-0 shrink-0 rounded-[7px] border-0 bg-transparent p-0 hover:bg-transparent aria-pressed:bg-transparent data-[state=on]:bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
+            className="h-auto min-h-11 min-w-11 shrink-0 rounded-[7px] border-0 bg-transparent p-0 hover:bg-transparent aria-pressed:bg-transparent data-[state=on]:bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
           >
             <GrainToggleEffect
               value={auto.enabled}
@@ -99,9 +100,14 @@ function AutomationCardItem({
       <div className="mt-1 mb-fluid-xs flex flex-col gap-fluid-xs">
         {auto.intervalMinutes ? (
           <div className="flex min-w-0 items-center gap-2">
-            <Thermometer strokeWidth={1.5} className="size-4 text-accent3 shrink-0" />
+            <Thermometer
+              strokeWidth={1.5}
+              className="size-4 text-accent3 shrink-0"
+              aria-hidden="true"
+            />
             <span className="text-sm font-medium text-text-primary tabular-nums">
-              {auto.city}: دما {auto.temperatureCondition === "greater" ? "بیشتر از" : "کمتر از"}{" "}
+              <bdi dir="auto">{auto.city}</bdi>: دما{" "}
+              {auto.temperatureCondition === "greater" ? "بیشتر از" : "کمتر از"}{" "}
               <span className="font-mono text-base tabular-nums" dir="ltr">
                 {auto.temperatureThreshold}°C
               </span>
@@ -109,7 +115,7 @@ function AutomationCardItem({
           </div>
         ) : (
           <div className="flex min-w-0 items-center gap-2">
-            <Clock strokeWidth={1.5} className="size-4 text-accent3 shrink-0" />
+            <Clock strokeWidth={1.5} className="size-4 text-accent3 shrink-0" aria-hidden="true" />
             <span
               className="text-lg font-medium font-mono tabular-nums text-text-primary"
               dir="ltr"
@@ -136,15 +142,25 @@ function AutomationCardItem({
           {auto.intervalMinutes ? (
             <>
               <span aria-hidden="true">·</span>
-              <span>هر {auto.intervalMinutes / 60} ساعت</span>
+              <span>
+                هر{" "}
+                <bdi dir="ltr" className="tabular-nums">
+                  {auto.intervalMinutes / 60}
+                </bdi>{" "}
+                ساعت
+              </span>
             </>
           ) : null}
           {!auto.intervalMinutes && auto.conditionType === "weather" && auto.city ? (
             <>
               <span aria-hidden="true">·</span>
               <span>
-                شرط {auto.city} ({auto.temperatureCondition === "greater" ? "بیشتر از" : "کمتر از"}{" "}
-                {auto.temperatureThreshold}°C)
+                شرط <bdi dir="auto">{auto.city}</bdi> (
+                {auto.temperatureCondition === "greater" ? "بیشتر از" : "کمتر از"}{" "}
+                <bdi dir="ltr" className="tabular-nums">
+                  {auto.temperatureThreshold}°C
+                </bdi>
+                )
               </span>
             </>
           ) : null}
@@ -160,8 +176,13 @@ function AutomationCardItem({
       {/* Card Footer - Actions summary & controls */}
       <div className="flex flex-wrap items-center justify-between gap-fluid-sm mt-auto pt-fluid-xs border-t border-border-color">
         <div className="text-xs tabular-nums text-text-secondary font-medium flex items-center gap-1.5">
-          <Layers className="size-3.5 opacity-70" />
-          <span>{auto.actions?.length || 0} عملیات تنظیم شده</span>
+          <Layers className="size-3.5 opacity-70" aria-hidden="true" />
+          <span>
+            <bdi dir="ltr" className="tabular-nums">
+              {auto.actions?.length || 0}
+            </bdi>{" "}
+            عملیات تنظیم شده
+          </span>
         </div>
 
         <div className="flex items-center gap-1">
@@ -173,19 +194,22 @@ function AutomationCardItem({
                   type="button"
                   onClick={() => handleEdit(auto)}
                   aria-label={`ویرایش اتوماسیون ${auto.title}`}
-                  className="inline-flex min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 sm:size-9 items-center justify-center rounded-lg text-text-primary transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
+                  className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-text-primary transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
                 >
-                  <Edit2 className="size-4" />
+                  <Edit2 className="size-4" aria-hidden="true" />
                 </Button>
               }
             />
             <TooltipContent>ویرایش</TooltipContent>
           </Tooltip>
           <DeleteButton
-            size="sm"
+            size="default"
             resetAfter={0}
             onConfirm={handleConfirmDelete}
             label={`حذف اتوماسیون ${auto.title}`}
+            classNames={{
+              confirmation: "[&_button]:min-h-11 [&_button]:min-w-11",
+            }}
           />
         </div>
       </div>
@@ -201,24 +225,39 @@ export default function AutomationList({
   const context = useOptionalAutomationContext();
   const storeAutomations = useIoTStore((state) => state.automations);
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
+  const systemReduced = useReducedMotion();
+  const shouldAnimate = animationsEnabled && systemReduced !== true;
   const automations = context?.state.automations ?? storeAutomations;
   const handleEdit = propHandleEdit ?? context?.actions.handleEdit ?? (() => {});
   const handleDelete = propHandleDelete ?? context?.actions.handleDelete ?? (() => {});
   const handleToggle = propHandleToggle ?? context?.actions.handleToggle ?? (() => {});
 
   return (
-    <div className="@container/autolist space-y-fluid-sm">
+    <div className="@container/autolist min-w-0 space-y-fluid-sm">
       {automations.length > 0 && (
-        <h2 className="heading-panel tabular-nums">{automations.length} اتوماسیون ثبت‌شده</h2>
+        <h2
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="heading-panel tabular-nums"
+        >
+          {automations.length} اتوماسیون ثبت‌شده
+        </h2>
       )}
 
       {automations.length === 0 ? (
         <Effect
           fade
+          initial={systemReduced === true ? false : undefined}
           slide={{ direction: "up", offset: 6 }}
           transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
         >
-          <Card className="!gap-fluid-xs !items-center !justify-center !rounded-2xl !border-dashed !bg-card-bg-solid !px-fluid-md !py-fluid-lg text-center shadow-none">
+          <Card
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className="!gap-fluid-xs !items-center !justify-center !rounded-2xl !border-dashed !bg-card-bg-solid !px-fluid-md !py-fluid-lg text-center shadow-none"
+          >
             <Clock strokeWidth={1.5} className="size-7 text-text-muted opacity-40" />
             <h2 className="heading-panel">اتوماسیونی ثبت نشده است</h2>
           </Card>
@@ -229,7 +268,7 @@ export default function AutomationList({
             <AutomationCardItem
               key={auto.id}
               auto={auto}
-              animationsEnabled={animationsEnabled}
+              animationsEnabled={shouldAnimate}
               handleEdit={handleEdit}
               handleDelete={handleDelete}
               handleToggle={handleToggle}
