@@ -8,6 +8,7 @@ import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { SpeechModelManager } from "./SpeechModelManager";
 import { VoiceCommandEditCard, VoiceCommandViewCard } from "./VoiceCommandCard";
 import { VoiceTranscriptOverlay } from "./VoiceTranscriptOverlay";
+import { createActionRow, describeVoiceAction, type VoiceActionRow } from "./voiceActions";
 
 export default function VoiceCommandsSection() {
   const isAndroidNative = useIsAndroidNative();
@@ -24,10 +25,7 @@ export default function VoiceCommandsSection() {
   const [newCommandPhrase, setNewCommandPhrase] = useState("");
   const [matchingMode, setMatchingMode] = useState<"semantic" | "exact">("semantic");
 
-  const [tempActions, setTempActions] = useState<
-    Array<{ targetPin?: string; targetMacro?: string; actionOn?: boolean }>
-  >([]);
-
+  const [tempActions, setTempActions] = useState<VoiceActionRow[]>([]);
   const [draftId, setDraftId] = useState<string | null>(null);
 
   const commands = draftId
@@ -61,11 +59,17 @@ export default function VoiceCommandsSection() {
       return;
     }
 
+    if (!tempActions.length) {
+      showToast("دست‌کم یک عملیات برای فرمان اضافه کنید.", "error");
+
+      return;
+    }
+
     const saved = {
       id,
       phrase: trimmedPhrase,
       matchingMode,
-      actions: tempActions.map((a) => ({ ...a })),
+      actions: tempActions.map(({ action }) => ({ ...action })),
     };
 
     setVoiceCommands((current) =>
@@ -146,12 +150,15 @@ export default function VoiceCommandsSection() {
               <VoiceCommandViewCard
                 key={cmd.id}
                 cmd={cmd}
+                summary={cmd.actions
+                  .map((action) => describeVoiceAction(action, segments, macros))
+                  .join(" · ")}
                 onEditStart={() => {
                   setDraftId(null);
                   setEditingCommandId(cmd.id);
                   setNewCommandPhrase(cmd.phrase);
                   setMatchingMode(cmd.matchingMode ?? "semantic");
-                  setTempActions(cmd.actions.map((a) => ({ ...a })));
+                  setTempActions(cmd.actions.map(createActionRow));
                 }}
                 onDelete={() => handleDeleteCommand(cmd.id)}
               />
