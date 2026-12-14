@@ -1027,6 +1027,7 @@ function findBestMatchingOutputSegment(
 
     for (let i = 0; i < outputSegments.length; i++) {
       const prepared = outputSegments[i];
+
       const score = computeFallbackPhraseScore(
         prepared.segment.title,
         normalizedSegmentName,
@@ -1254,6 +1255,7 @@ export function matchWakeWord(transcript: string, wakeWord: string): WakeWordMat
 
   const normalizedTranscript = normalizeWakeWordColloquialForm(transcript);
   const normalizedWakeWord = normalizeWakeWordColloquialForm(wakeWord);
+
   const normalized = extractAfterWakeWord(
     normalizedTranscript,
     normalizedWakeWord,

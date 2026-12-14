@@ -42,6 +42,7 @@ export function SensorThresholdEditor({
     onChange({ min: parseFieldValue(minValue), max: parseFieldValue(maxValue) });
     onSaved?.();
   };
+
   const clear = () => {
     onChange({ min: null, max: null });
     onSaved?.();

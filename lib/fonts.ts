@@ -1,5 +1,6 @@
 import { scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
 import { readKvSync } from "@/lib/localDb/indexedKv";
+import { isJsonFiniteNumber, type DecodedJson } from "@/features/iot/services/jsonBoundary";
 
 export type DashboardFontId = "dana" | "kalameh" | "pinar" | "shabnam" | "vazir";
 
@@ -17,15 +18,15 @@ export const DASHBOARD_BODY_SCALE_STEP = 0.02;
 
 const DASHBOARD_FONT_STORAGE_KEY = "dashboard_font_family";
 
-function clampScale(value: unknown, min: number, max: number, fallback: number): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+function clampScale(value: DecodedJson | undefined, min: number, max: number, fallback: number): number {
+  if (value === undefined || !isJsonFiniteNumber(value)) return fallback;
 
   const clamped = Math.min(max, Math.max(min, value));
 
   return Math.round(clamped * 100) / 100;
 }
 
-export function resolveDashboardHeadingScale(value: unknown): number {
+export function resolveDashboardHeadingScale(value: DecodedJson | undefined): number {
   return clampScale(
     value,
     MIN_DASHBOARD_HEADING_SCALE,
@@ -34,7 +35,7 @@ export function resolveDashboardHeadingScale(value: unknown): number {
   );
 }
 
-export function resolveDashboardBodyScale(value: unknown): number {
+export function resolveDashboardBodyScale(value: DecodedJson | undefined): number {
   return clampScale(
     value,
     MIN_DASHBOARD_BODY_SCALE,
@@ -199,6 +200,7 @@ function getDashboardFontCache(): Promise<Cache | null> {
 }
 
 function getDashboardFontContentType(path: string): string {
+
   if (path.endsWith(".woff2")) return "font/woff2";
   if (path.endsWith(".woff")) return "font/woff";
 
@@ -238,6 +240,7 @@ async function registerDashboardFontFaces(option: DashboardFontOption): Promise<
   await Promise.all(
     (option.localFiles ?? []).map(async (file) => {
       const url = resolveDashboardFontAssetUrl(file.path);
+
       const bytes = await readDashboardFontBytes(url, getDashboardFontContentType(file.path));
       const face = new FontFace(file.family ?? defaultFamily, bytes, {
         weight: String(file.weight),

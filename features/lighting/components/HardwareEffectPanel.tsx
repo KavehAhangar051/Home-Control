@@ -99,6 +99,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
         pins.length > 0
           ? "فرمان توقف افکت روی خروجی‌های انتخاب‌شده ارسال شد."
           : "تمام افکت‌های میکرو متوقف شدند.";
+
       setAnnouncement(message);
       showToast(message, "info");
     }

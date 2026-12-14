@@ -47,7 +47,6 @@ const HEX_6_OR_8_REGEX = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i;
 const HEX_3_OR_4_REGEX = /^#([0-9a-f]{3})([0-9a-f])?$/i;
 
 function normalizeHexColor(color: string): string | null {
-  if (typeof color !== "string") return null;
 
   const trimmed = color.trim();
 
@@ -65,12 +64,6 @@ function normalizeHexColor(color: string): string | null {
   const fullMatch = HEX_6_OR_8_REGEX.exec(trimmed);
 
   return fullMatch ? `#${fullMatch[1]}${fullMatch[2] ?? ""}` : null;
-}
-
-function toSixDigitHex(color: string, fallback: string): string {
-  const normalized = normalizeHexColor(color);
-
-  return normalized ? normalized.slice(0, 7) : fallback;
 }
 
 function parseTwoHexDigits(hex: string, offset: number): number {
@@ -218,17 +211,20 @@ function applyBackgroundIntensity(color: string, isDark: boolean, intensity: num
   );
   const movingTowardBlack = isDark ? value > 70 : value < 70;
   const range = value > 70 ? 30 : 70;
+
   const shift = (Math.abs(value - 70) / range) * MAX_BACKGROUND_INTENSITY_SHIFT;
   const targetLightness = movingTowardBlack ? 0 : 1;
   const lightness = source.lightness + (targetLightness - source.lightness) * shift;
   const sourceMaximumChroma = getMaximumSrgbChroma(source.lightness, source.hue);
   const chromaShare =
+
     sourceMaximumChroma > 0.000001
       ? Math.min(1, Math.max(0, source.chroma / sourceMaximumChroma))
       : 0;
   const chroma = getMaximumSrgbChroma(lightness, source.hue) * chromaShare;
   const adjusted = oklchToLinearRgb(lightness, chroma, source.hue);
   const alpha = hex.length === 8 ? hex.slice(6, 8) : "";
+
 
   return `#${linearChannelToHex(adjusted.red)}${linearChannelToHex(adjusted.green)}${linearChannelToHex(adjusted.blue)}${alpha}`;
 }
@@ -317,6 +313,7 @@ function lightSurfaceAccent(hex: string): string {
   );
 
   return `#${linearChannelToHex(adjusted.red)}${linearChannelToHex(adjusted.green)}${linearChannelToHex(adjusted.blue)}`;
+
 }
 
 function computeAccentHoverHex(
@@ -368,25 +365,31 @@ export function computeThemeCssVariables({
 
   const legacyPalette = isDark
     ? lookupDarkPalette(darkBlackness)
+
     : lookupLightPalette(lightWhiteness);
   const preset = getDashboardThemePreset(themePreset);
+
   const presetPalette = themePreset === "custom" ? legacyPalette : preset[isDark ? "dark" : "light"];
   const backgroundOverride = isDark ? themeOverrides.darkBackground : themeOverrides.lightBackground;
   const intensity = isDark ? darkBlackness : lightWhiteness;
   const baseBackground = backgroundOverride
     ? (normalizeHexColor(backgroundOverride) ?? presetPalette.bg)
     : presetPalette.bg;
+
   const adjustedBackground = applyBackgroundIntensity(baseBackground, isDark, intensity);
   const hasCustomSurface =
     Boolean(normalizeHexColor(backgroundOverride ?? "")) ||
     (themePreset !== "custom" && intensity !== 70);
+
   const palette = hasCustomSurface
     ? createTintedSurfacePalette(adjustedBackground, isDark)
     : presetPalette;
 
+
   const backgroundUnderlay = isDark ? "#141415" : "#ffffff";
   const opaquePaletteBackground = compositeHexOver(palette.bg, backgroundUnderlay);
   const paletteIsDark = getContrastingForeground(opaquePaletteBackground, "#ffffff") === "#ffffff";
+
 
   const baseAccent3 = themePreset === "custom" ? accent3 : preset.accent3;
   const baseAccent4 = themePreset === "custom" ? accent4 : preset.accent4;
@@ -399,6 +402,7 @@ export function computeThemeCssVariables({
   let resolvedAccent3 = primaryAccent;
 
   if (!paletteIsDark && !themeOverrides.primaryAccent) {
+
     if (isDefaultAccent3) resolvedAccent3 = "#171717";
     else if (themePreset !== "custom") resolvedAccent3 = lightSurfaceAccent(baseAccent3);
   }
@@ -412,8 +416,11 @@ export function computeThemeCssVariables({
     opaquePaletteBackground,
   );
 
+
   const resolvedAccent3Foreground = getContrastingForeground(
+
     opaqueAccent3,
+
     paletteIsDark ? "#0f0f10" : "#ffffff",
   );
 
@@ -657,6 +664,7 @@ function getPixelThemeRules(isDark: boolean): string {
     html[data-theme="pixel"] {
       --radius: 0px;
     }
+
 
     html[data-theme="pixel"] *,
     html[data-theme="pixel"] *::before,
