@@ -2,8 +2,6 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-// Official snakers4/silero-vad releases, src/silero_vad/data/silero_vad.onnx.
-// The first pin is recommended. Use the same allowlist at build time and before JNI.
 const models = [
   {
     version: "v6.3",
@@ -17,7 +15,6 @@ const models = [
   },
 ];
 
-// Offline by design: only package the exact graph accepted by the native loader.
 export async function prepareSileroAsset(assets, sources) {
   const target = path.join(assets, "silero_vad.onnx");
   for (const source of [...sources, target]) {
@@ -56,7 +53,6 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
 
-/** Construct on a worker thread. No model download, microphone access, or retained Context. */
 class SileroVadGate @JvmOverloads constructor(
     context: Context,
     sensitivity: String = "balanced"
@@ -97,16 +93,15 @@ ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${siz
                         return ModelInfo("user", it.version, it.size.toLong())
                     }
                 }
-            } catch (_: java.io.IOException) { /* Deleted or unreadable: try assets. */ }
+            } catch (_: java.io.IOException) {}
             try {
                 context.assets.open(MODEL).use { verified(it) }?.let {
                     return ModelInfo("asset", it.version, it.size.toLong())
                 }
-            } catch (_: java.io.IOException) { /* Optional asset. */ }
+            } catch (_: java.io.IOException) {}
             return ModelInfo("none", "", 0L)
         }
 
-        /** Caller owns the SAF stream. Never trust provider metadata or write to the live file. */
         @JvmStatic fun installModel(context: Context, stream: InputStream): Boolean {
             val temp = File.createTempFile("silero-", ".tmp", context.filesDir)
             try {
@@ -114,7 +109,6 @@ ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${siz
                     if (verified(stream, output) == null) return false
                     output.fd.sync()
                 }
-                // Same-directory rename on Android replaces atomically; never unlink first.
                 synchronized(this) {
                     if (!temp.renameTo(File(context.filesDir, MODEL))) throw java.io.IOException("rename")
                 }
@@ -136,7 +130,6 @@ ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${siz
 
     init {
         try {
-            // Keep a verified user file in place until JNI has opened it.
             synchronized(Companion) {
                 val source = modelInfo(context).source
                 if (source == "none") return@synchronized
@@ -148,25 +141,22 @@ ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${siz
                         model = if (useFile) file.absolutePath else MODEL,
                         windowSize = WINDOW,
                         threshold = when (sensitivity) {
-                            "quiet" -> 0.35f
-                            "noisy" -> 0.65f
-                            else -> 0.50f
+                            "quiet" -> 0.30f
+                            "noisy" -> 0.55f
+                            else -> 0.36f
                         }
                     )
                 )
                 detector = Vad(assetManager = if (useFile) null else context.assets, config = config)
-                // This version's reset validates the native pointer, unlike isSpeechDetected.
                 detector?.reset()
             }
         } catch (_: Throwable) {
-            // Includes missing ABI / JNI linkage errors as well as unavailable assets.
             close()
         }
     }
 
     @Synchronized fun isAvailable(): Boolean = detector != null
 
-    /** Retain incomplete windows; report speech in ANY completed window of this read. */
     @Synchronized fun acceptPcm16(samples: ShortArray, offset: Int, length: Int): Boolean {
         val vad = detector ?: return false
         if (offset < 0 || length <= 0 || offset > samples.size - length) return false
@@ -180,7 +170,6 @@ ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${siz
                 filled = 0
                 vad.acceptWaveform(frame)
                 if (vad.isSpeechDetected()) detected = true
-                // We consume decisions, not utterance audio. Do not retain completed segments.
                 while (!vad.empty()) vad.pop()
             }
         } catch (_: Throwable) {
@@ -207,9 +196,7 @@ ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${siz
         detector = null
         try {
             vad.release()
-        } catch (_: Throwable) {
-            // Never reuse a native handle after a failed release.
-        }
+        } catch (_: Throwable) {}
     }
 }
 `;

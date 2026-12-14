@@ -141,5 +141,6 @@ export {
   normalizeSemanticVoicePhrase,
   normalizeStrictVoicePhrase,
   shouldIgnoreConversationalSpeech,
+  validateVoiceCommandPhrase,
   type VoskGrammarHintInput,
 } from "./utils/voiceIntentMatching";

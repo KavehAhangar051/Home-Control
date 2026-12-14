@@ -474,18 +474,18 @@ describe("Legacy Seams: MQTT and Local WebSocket transport isolation", () => {
 describe("Legacy Seams: Segment Operations & Cloudflare Sync Coordinator", () => {
   it("plans segment addition with GPIO checks, placeholder replacement, group registration, and rule validation", () => {
     const rejectedFlash = planAddSegment({
-      input: { type: "relay", pin: "6" },
+      input: { type: "relay", pin: "26" },
       segments: [],
       targetPlaceholderId: null,
     });
     assert.equal(rejectedFlash.ok, false);
 
-    const rejectedInputOnly = planAddSegment({
-      input: { type: "relay", pin: "34" },
+    const rejectedUnavailable = planAddSegment({
+      input: { type: "relay", pin: "22" },
       segments: [],
       targetPlaceholderId: null,
     });
-    assert.equal(rejectedInputOnly.ok, false);
+    assert.equal(rejectedUnavailable.ok, false);
 
     const replaced = planAddSegment({
       input: { type: "relay", pin: "14", group: "آشپزخانه" },

@@ -14,7 +14,7 @@ describe("Digital input component metadata", () => {
     });
 
     const created = planAddSegment({
-      input: { type: "input", pin: "25" },
+      input: { type: "input", pin: "14" },
       segments: [],
       targetPlaceholderId: null,
     });
@@ -29,7 +29,7 @@ describe("Digital input component metadata", () => {
     const created = planAddSegment({
       input: {
         type: "input",
-        pin: "26",
+        pin: "15",
         digitalInputConfig: { source: "sensor", sensorModel: "pir" },
       },
       segments: [],
