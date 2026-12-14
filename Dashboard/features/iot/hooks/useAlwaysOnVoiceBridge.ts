@@ -27,10 +27,7 @@ import {
   stopAndroidAlwaysOnVoice,
   updateAndroidAlwaysOnVoiceConfig,
 } from "@/lib/capacitor/android-permissions";
-import {
-  getWakeFeedbackPreference,
-  prewarmKotlinVoiceGrammar,
-} from "@/lib/capacitor/kotlin-voice";
+import { prewarmKotlinVoiceGrammar } from "@/lib/capacitor/kotlin-voice";
 import { debugLog } from "@/lib/debug";
 import { triggerHaptic } from "@/lib/haptics";
 import { getLocalWs } from "../services/localWs/client";
@@ -59,6 +56,7 @@ export function buildCurrentAlwaysOnConfig() {
     alwaysOnSensitivity,
     alwaysOnWakeWordEnabled,
     alwaysOnWakeWord,
+    alwaysOnWakeFeedbackEnabled,
     alwaysOnLowBatteryGuardEnabled,
     alwaysOnConversationGuardEnabled,
   } = usePreferencesStore.getState();
@@ -104,14 +102,14 @@ export function buildCurrentAlwaysOnConfig() {
     grammarPhrases,
     sensitivity: alwaysOnSensitivity,
     wakeWordLabel,
-    wakeFeedbackEnabled: getWakeFeedbackPreference(),
+    wakeFeedbackEnabled: alwaysOnWakeFeedbackEnabled,
     lowBatteryGuardEnabled: alwaysOnLowBatteryGuardEnabled,
     conversationGuardEnabled: alwaysOnConversationGuardEnabled,
   };
 }
 
 /**
- * Android-only runtime bridge connecting `AlwaysOnVoiceService` (foreground microphone service)
+ * Android-only runtime bridge connecting `AlwaysOnVoiceService` (foreground microphone Vosk service)
  * with the Dashboard's conversational Persian command extractor and ESP32/MQTT action dispatchers.
  * Completely inactive (zero timers/listeners) on web and iOS.
  */
@@ -191,12 +189,11 @@ export function useAlwaysOnVoiceBridge(): void {
         candidatesToMatch = wakeRemainderCandidates;
       }
 
+      const { voiceCommands, macros, segments, compositeDevices, showToast } =
+        useIoTStore.getState();
       const bridgeUser = getActiveAuthUserSnapshot();
 
       if (!bridgeUser || !canBridgeUserUseVoice(bridgeUser)) return;
-
-      const { voiceCommands, macros, segments, compositeDevices, showToast } =
-        useIoTStore.getState();
 
       const permittedSegments = segments.filter(
         (seg) =>
@@ -433,7 +430,7 @@ export function useAlwaysOnVoiceBridge(): void {
 
     const unsubPrefs = usePreferencesStore.subscribe(
       (s) =>
-        `${s.alwaysOnContinueWhenAppClosed}|${s.voskGrammarBiasEnabled}|${s.alwaysOnSensitivity}|${s.alwaysOnWakeWordEnabled}|${s.alwaysOnWakeWord}|${s.alwaysOnLowBatteryGuardEnabled}|${s.alwaysOnConversationGuardEnabled}`,
+        `${s.alwaysOnContinueWhenAppClosed}|${s.voskGrammarBiasEnabled}|${s.alwaysOnSensitivity}|${s.alwaysOnWakeWordEnabled}|${s.alwaysOnWakeWord}|${s.alwaysOnWakeFeedbackEnabled}|${s.alwaysOnLowBatteryGuardEnabled}|${s.alwaysOnConversationGuardEnabled}`,
       () => void syncConfigIfChanged(),
     );
 

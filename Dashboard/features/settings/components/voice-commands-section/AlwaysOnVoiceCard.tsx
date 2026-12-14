@@ -23,11 +23,7 @@ import {
   stopAndroidAlwaysOnVoice,
   updateAndroidAlwaysOnVoiceConfig,
 } from "@/lib/capacitor/android-permissions";
-import {
-  getWakeFeedbackPreference,
-  prewarmKotlinVoiceGrammar,
-  setWakeFeedbackPreference,
-} from "@/lib/capacitor/kotlin-voice";
+import { prewarmKotlinVoiceGrammar } from "@/lib/capacitor/kotlin-voice";
 import { triggerHaptic } from "@/lib/haptics";
 import { PlatformIcon, secondaryAction } from "../PlatformSettingsUI";
 import { listeningLabels, listeningState } from "./listeningState";
@@ -43,7 +39,7 @@ interface AlwaysOnVoiceCardProps {
 function formatAlwaysOnError(rawMessage: string): string {
   const message = rawMessage.trim();
 
-  if (!message) return "تغییر وضعیت شنیدن در پس‌زمینه ناموفق بود.";
+  if (!message) return "تغییر وضعیت گوش دادن همیشگی ناموفق بود.";
 
   const lower = message.toLowerCase();
 
@@ -65,18 +61,20 @@ export function AlwaysOnVoiceCard({ hasActiveModel, usingSherpa }: AlwaysOnVoice
   const voskGrammarBiasEnabled = usePreferencesStore((s) => s.voskGrammarBiasEnabled);
   const alwaysOnWakeWordEnabled = usePreferencesStore((s) => s.alwaysOnWakeWordEnabled);
   const alwaysOnWakeWord = usePreferencesStore((s) => s.alwaysOnWakeWord);
+  const alwaysOnWakeFeedbackEnabled = usePreferencesStore(
+    (s) => s.alwaysOnWakeFeedbackEnabled ?? true,
+  );
   const alwaysOnSensitivity = usePreferencesStore((s) => s.alwaysOnSensitivity);
   const alwaysOnFeedbackNotification = usePreferencesStore((s) => s.alwaysOnFeedbackNotification);
+
   const alwaysOnConversationGuardEnabled = usePreferencesStore(
     (s) => s.alwaysOnConversationGuardEnabled,
   );
+
   const alwaysOnLowBatteryGuardEnabled = usePreferencesStore(
     (s) => s.alwaysOnLowBatteryGuardEnabled,
   );
 
-  const [wakeFeedbackEnabled, setWakeFeedbackEnabled] = useState(() =>
-    getWakeFeedbackPreference(),
-  );
   const [serviceRunning, setServiceRunning] = useState(false);
   const [serviceStatus, setServiceStatus] = useState<AndroidAlwaysOnVoiceStatus>("stopped");
   const [batteryExempt, setBatteryExempt] = useState(true);
@@ -153,6 +151,8 @@ export function AlwaysOnVoiceCard({ hasActiveModel, usingSherpa }: AlwaysOnVoice
     };
   }, [refreshState]);
 
+  // The Android start call acknowledges the request before capture begins. Recover
+  // from a missed service event without replacing a newer event with a stale read.
   useEffect(() => {
     if (serviceStatus !== "starting") return;
     const timer = window.setTimeout(() => void refreshState(), 3000);
@@ -175,12 +175,14 @@ export function AlwaysOnVoiceCard({ hasActiveModel, usingSherpa }: AlwaysOnVoice
     try {
       if (nextEnabled) {
         const config = buildCurrentAlwaysOnConfig();
-        const result = await startAndroidAlwaysOnVoice(config);
-        void prewarmKotlinVoiceGrammar({
-          grammarBiasEnabled: config.grammarBiasEnabled,
-          grammarPhrases: config.grammarPhrases,
-          wakeFeedbackEnabled: config.wakeFeedbackEnabled,
-        });
+        const [result] = await Promise.all([
+          startAndroidAlwaysOnVoice(config),
+          prewarmKotlinVoiceGrammar({
+            grammarBiasEnabled: config.grammarBiasEnabled,
+            grammarPhrases: config.grammarPhrases,
+            wakeFeedbackEnabled: config.wakeFeedbackEnabled,
+          }),
+        ]);
 
         if (request === revision.current) {
           setServiceRunning(result.running);
@@ -230,20 +232,6 @@ export function AlwaysOnVoiceCard({ hasActiveModel, usingSherpa }: AlwaysOnVoice
 
     setVoicePreference("alwaysOnWakeWordEnabled", next);
     triggerHaptic(next ? "toggleOn" : "toggleOff");
-  };
-
-  const handleToggleWakeFeedback = () => {
-    const next = !wakeFeedbackEnabled;
-    setWakeFeedbackEnabled(next);
-    setWakeFeedbackPreference(next);
-    triggerHaptic(next ? "toggleOn" : "toggleOff");
-
-    const config = buildCurrentAlwaysOnConfig();
-    void prewarmKotlinVoiceGrammar({
-      grammarBiasEnabled: config.grammarBiasEnabled,
-      grammarPhrases: config.grammarPhrases,
-      wakeFeedbackEnabled: next,
-    });
   };
 
   const handleToggleLowBatteryGuard = () => {
@@ -487,11 +475,19 @@ export function AlwaysOnVoiceCard({ hasActiveModel, usingSherpa }: AlwaysOnVoice
             {alwaysOnWakeWordEnabled && (
               <Toggle
                 variant="outline"
-                pressed={wakeFeedbackEnabled}
-                onPressedChange={handleToggleWakeFeedback}
-                aria-label={
-                  wakeFeedbackEnabled ? "بازخورد بیدارباش · روشن" : "بازخورد بیدارباش · خاموش"
-                }
+                pressed={alwaysOnWakeFeedbackEnabled}
+                onPressedChange={() => {
+                  const next = !alwaysOnWakeFeedbackEnabled;
+                  setVoicePreference("alwaysOnWakeFeedbackEnabled", next);
+                  triggerHaptic(next ? "toggleOn" : "toggleOff");
+                  const config = buildCurrentAlwaysOnConfig();
+                  void prewarmKotlinVoiceGrammar({
+                    grammarBiasEnabled: config.grammarBiasEnabled,
+                    grammarPhrases: config.grammarPhrases,
+                    wakeFeedbackEnabled: next,
+                  });
+                }}
+                aria-label="بازخورد بیدارباش"
                 className="switch-toggle h-auto whitespace-normal min-h-16 min-w-0 flex w-full items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-start"
               >
                 <div className="min-w-0 flex-1 space-y-0.5 text-start">
@@ -507,7 +503,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel, usingSherpa }: AlwaysOnVoice
                   </span>
                 </div>
                 <GrainToggleEffect
-                  value={wakeFeedbackEnabled}
+                  value={alwaysOnWakeFeedbackEnabled}
                   size="sm"
                   onColor="var(--accent3)"
                   offColor="var(--bg-main)"
