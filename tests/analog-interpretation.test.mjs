@@ -42,7 +42,7 @@ describe("Analog interpretation engine", () => {
     const created = planAddSegment({
       input: {
         type: "analog_input",
-        pin: "32",
+        pin: "4",
         analogInputConfig: {
           source: "sensor",
           adcResolution: 12,
@@ -65,7 +65,7 @@ describe("Analog interpretation engine", () => {
     const resistor = planAddSegment({
       input: {
         type: "analog_input",
-        pin: "33",
+        pin: "5",
         analogInputConfig: {
           source: "resistor",
           adcResolution: 12,

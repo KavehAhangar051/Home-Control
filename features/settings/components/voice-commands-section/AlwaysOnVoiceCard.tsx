@@ -1,11 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
-import { AutoHeight } from "@/components/animate-ui/primitives/effects";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { Info, Radio, ShieldCheck, Waves } from "@/components/ui/hugeicons-groups/controls";
 import { Smartphone, Volume2 } from "@/components/ui/hugeicons-groups/media";
-import { ChevronDown, Sliders, Zap } from "@/components/ui/hugeicons-groups/shell";
+import { Sliders, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle";
@@ -24,29 +23,17 @@ import {
   stopAndroidAlwaysOnVoice,
   updateAndroidAlwaysOnVoiceConfig,
 } from "@/lib/capacitor/android-permissions";
+import { prewarmKotlinVoiceGrammar } from "@/lib/capacitor/kotlin-voice";
 import { triggerHaptic } from "@/lib/haptics";
 import { PlatformIcon, secondaryAction } from "../PlatformSettingsUI";
+import { listeningLabels, listeningState } from "./listeningState";
+import { VoiceDisclosure } from "./VoiceDisclosure";
 
 const DEFAULT_WAKE_WORD = "هی خانه";
 
 interface AlwaysOnVoiceCardProps {
   hasActiveModel: boolean;
-}
-
-function formatServiceStatus(running: boolean, status: AndroidAlwaysOnVoiceStatus): string {
-  if (!running) return "خاموش · میکروفون فقط با دکمهٔ گفتار فعال می‌شود";
-
-  if (status === "starting") return "در حال آماده‌سازی سرویس میکروفون…";
-
-  if (status === "battery_paused") {
-    return "موقتاً متوقف برای صرفه‌جویی باتری (زیر ۱۵٪) · پس از شارژ ادامه می‌یابد";
-  }
-
-  if (status === "paused") return "موقتاً متوقف (تماس تلفنی یا ضبط دستی)";
-
-  if (status === "error") return "متوقف‌شده به‌دلیل خطا";
-
-  return "روشن · شنیدن آفلاین با صفحهٔ خاموش";
+  usingSherpa: boolean;
 }
 
 function formatAlwaysOnError(rawMessage: string): string {
@@ -63,7 +50,7 @@ function formatAlwaysOnError(rawMessage: string): string {
   return message;
 }
 
-export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
+export function AlwaysOnVoiceCard({ hasActiveModel, usingSherpa }: AlwaysOnVoiceCardProps) {
   const showToast = useIoTStore((s) => s.showToast);
   const animationsEnabled = usePreferencesStore((s) => s.animationsEnabled);
   const setVoicePreference = usePreferencesStore((s) => s.setVoicePreference);
@@ -74,6 +61,9 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
   const voskGrammarBiasEnabled = usePreferencesStore((s) => s.voskGrammarBiasEnabled);
   const alwaysOnWakeWordEnabled = usePreferencesStore((s) => s.alwaysOnWakeWordEnabled);
   const alwaysOnWakeWord = usePreferencesStore((s) => s.alwaysOnWakeWord);
+  const alwaysOnWakeFeedbackEnabled = usePreferencesStore(
+    (s) => s.alwaysOnWakeFeedbackEnabled ?? true,
+  );
   const alwaysOnSensitivity = usePreferencesStore((s) => s.alwaysOnSensitivity);
   const alwaysOnFeedbackNotification = usePreferencesStore((s) => s.alwaysOnFeedbackNotification);
 
@@ -90,17 +80,27 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
   const [batteryExempt, setBatteryExempt] = useState(true);
   const [manufacturer, setManufacturer] = useState("");
   const [oemRecommended, setOemRecommended] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(false);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  const advancedId = useId();
+  const [panel, setPanel] = useState<"speech" | "system" | null>(null);
+  const revision = useRef(0);
+
   const [toggling, setToggling] = useState(false);
 
   const refreshState = useCallback(async () => {
-    const nativeState = await getAndroidAlwaysOnVoiceState();
+    const request = ++revision.current;
+
+    const [nativeState, permissions] = await Promise.all([
+      getAndroidAlwaysOnVoiceState(),
+      checkAndroidPermissions(),
+    ]);
+
     setSupported(nativeState.supportsClosedCommands === true);
-    setNeedsPermission((await checkAndroidPermissions()).microphone !== "granted");
-    setServiceRunning(nativeState.running);
-    setServiceStatus(nativeState.status);
+    setNeedsPermission(permissions.microphone !== "granted");
+
+    if (request === revision.current) {
+      setServiceRunning(nativeState.running);
+      setServiceStatus(nativeState.status);
+    }
+
     setBatteryExempt(nativeState.batteryOptimizationIgnored);
     setManufacturer(nativeState.manufacturer ?? "");
     setOemRecommended(Boolean(nativeState.oemOptimizationRecommended));
@@ -115,6 +115,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
     void AndroidRuntimePermissions.addListener("alwaysOnVoiceStateChanged", (event) => {
       if (!active) return;
 
+      revision.current++;
       setServiceRunning(event.running);
       setServiceStatus(event.status);
     })
@@ -150,6 +151,15 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
     };
   }, [refreshState]);
 
+  // The Android start call acknowledges the request before capture begins. Recover
+  // from a missed service event without replacing a newer event with a stale read.
+  useEffect(() => {
+    if (serviceStatus !== "starting") return;
+    const timer = window.setTimeout(() => void refreshState(), 3000);
+
+    return () => window.clearTimeout(timer);
+  }, [refreshState, serviceStatus]);
+
   const handleToggleAlwaysOn = async (nextEnabled: boolean) => {
     if (toggling) return;
 
@@ -160,22 +170,36 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
     }
 
     setToggling(true);
+    const request = ++revision.current;
 
     try {
       if (nextEnabled) {
-        const result = await startAndroidAlwaysOnVoice(buildCurrentAlwaysOnConfig());
+        const config = buildCurrentAlwaysOnConfig();
+        const [result] = await Promise.all([
+          startAndroidAlwaysOnVoice(config),
+          prewarmKotlinVoiceGrammar({
+            grammarBiasEnabled: config.grammarBiasEnabled,
+            grammarPhrases: config.grammarPhrases,
+            wakeFeedbackEnabled: config.wakeFeedbackEnabled,
+          }),
+        ]);
+
+        if (request === revision.current) {
+          setServiceRunning(result.running);
+          setServiceStatus(result.status);
+        }
+
         setNeedsPermission(false);
-        setServiceRunning(result.running);
-        setServiceStatus(result.status);
         setVoicePreference("alwaysOnVoiceEnabled", true);
-        soundManager.playToggleOn();
-        triggerHaptic("toggleOn");
-        showToast("گوش دادن همیشگی فعال شد؛ از نوار اعلان هم قابل توقف است.", "success");
+
+        if (result.running && result.status === "listening" && request === revision.current) {
+          soundManager.playToggleOn();
+          triggerHaptic("toggleOn");
+        }
       } else {
-        await stopAndroidAlwaysOnVoice();
-        setServiceRunning(false);
-        setServiceStatus("stopped");
         setVoicePreference("alwaysOnVoiceEnabled", false);
+        await stopAndroidAlwaysOnVoice();
+        void refreshState();
         soundManager.playToggleOff();
         triggerHaptic("toggleOff");
       }
@@ -225,6 +249,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
         showToast("معافیت باتری از قبل فعال است.", "success");
       }
     } catch (error) {
+      void refreshState();
       showToast(formatAlwaysOnError(error instanceof Error ? error.message : ""), "error");
     }
   };
@@ -237,151 +262,102 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
     }
   };
 
+  const phase = listeningState({
+    running: serviceRunning,
+    status: serviceStatus,
+    desired,
+    hasActiveModel,
+    needsPermission,
+  });
+
+  const listening = phase === "listening";
+  const pending = !listening && (desired || serviceRunning || phase === "starting");
   const activeWakeDisplay = alwaysOnWakeWord.trim() || DEFAULT_WAKE_WORD;
 
   return (
-    <div className="min-w-0 space-y-3 border-t border-border-color pt-4 text-start">
-      <Toggle
-        variant="outline"
-        pressed={voskGrammarBiasEnabled}
-        onPressedChange={handleToggleGrammarBias}
-        aria-label="تقویت تشخیص فرمان"
-        className={`switch-toggle h-auto whitespace-normal min-h-16 min-w-0 flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-start transition-[background-color,border-color] duration-150 ${
-          voskGrammarBiasEnabled
-            ? "border-accent3/60 bg-card-bg"
-            : "border-border-color bg-card-bg hover:bg-card-hover-bg"
-        }`}
-      >
-        <div className="min-w-0 flex-1 space-y-0.5 text-start">
-          <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-text-primary">
-            <PlatformIcon icon={Waves} className="size-3.5 shrink-0 text-accent3" />
-            <span className="min-w-0 break-words">تقویت تشخیص فرمان</span>
-          </span>
-          <span className="block break-words text-xs leading-5 text-text-secondary">
-            مدل روی نام تجهیزات و فرمان‌های شما تمرکز می‌کند.
-          </span>
-        </div>
-        <GrainToggleEffect
-          value={voskGrammarBiasEnabled}
-          size="sm"
-          onColor="var(--accent3)"
-          offColor="var(--bg-main)"
-          reducedMotion={!animationsEnabled}
-          className="shrink-0"
-        />
-      </Toggle>
-
-      <Toggle
-        variant="outline"
-        pressed={desired}
-        disabled={toggling}
-        onPressedChange={() => void handleToggleAlwaysOn(!desired)}
-        aria-label="شنیدن در پس‌زمینه"
-        className={`switch-toggle h-auto whitespace-normal min-h-16 min-w-0 flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-start transition-[background-color,border-color] duration-150 ${
-          desired
-            ? "border-accent3 bg-card-hover-bg"
-            : "border-border-color bg-card-bg hover:bg-card-hover-bg"
-        }`}
-      >
-        <div className="min-w-0 flex-1 space-y-0.5 text-start">
-          <span
-            className={`flex min-w-0 items-center gap-1.5 text-xs font-semibold ${
-              serviceRunning ? "text-accent3" : "text-text-primary"
-            }`}
-          >
-            <PlatformIcon icon={Radio} className="size-3.5 shrink-0" />
-            <span className="min-w-0 break-words">شنیدن در پس‌زمینه</span>
-          </span>
-          <span className="block break-words text-xs leading-5 text-text-secondary">
-            {hasActiveModel ? (
-              desired && !serviceRunning ? (
-                needsPermission ? (
-                  "برای شروع، اجازهٔ میکروفون لازم است."
-                ) : (
-                  "شنیدن فعال است، اما سرویس هنوز شروع نشده است."
-                )
-              ) : (
-                formatServiceStatus(serviceRunning, serviceStatus)
-              )
-            ) : (
-              <>ابتدا یک مدل محلی برای موتور انتخاب‌شده نصب و فعال کنید.</>
-            )}
-          </span>
-        </div>
-        <GrainToggleEffect
-          value={desired}
-          size="sm"
-          onColor="var(--accent3)"
-          offColor="var(--bg-main)"
-          reducedMotion={!animationsEnabled}
-          className="shrink-0"
-        />
-      </Toggle>
-
-      {hasActiveModel && desired && !serviceRunning && (
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={toggling}
-            className={secondaryAction}
-            onClick={() => void handleToggleAlwaysOn(true)}
-          >
-            {needsPermission ? "اجازهٔ میکروفون و شروع" : "شروع دوباره"}
-          </button>
-          {needsPermission && (
-            <button
-              type="button"
-              className={secondaryAction}
-              onClick={() => void openAndroidAppSettings()}
-            >
-              مجوزهای برنامه
-            </button>
-          )}
-        </div>
-      )}
-      {hasActiveModel && supported && (
-        <div className="space-y-1.5" dir="rtl">
-          <label htmlFor="voice-on-close" className="text-xs font-medium text-text-primary">
-            بعد از بستن برنامه از فهرست برنامه‌های اخیر
-          </label>
-          <Select
-            id="voice-on-close"
-            className="min-h-11 w-full"
-            value={keepListening ? "continue" : "stop"}
-            onChange={(e) => {
-              setVoicePreference("alwaysOnContinueWhenAppClosed", e.target.value === "continue");
-              void updateAndroidAlwaysOnVoiceConfig(buildCurrentAlwaysOnConfig());
-            }}
-          >
-            <option value="stop">توقف میکروفون و شنیدن</option>
-            <option value="continue">ادامهٔ شنیدن و ارسال فوری در شبکهٔ محلی</option>
-          </Select>
-          {keepListening && (
-            <p className="text-xs leading-5 text-text-secondary">
-              قبل از بستن، به برد در شبکهٔ محلی وصل شوید. فقط فرمان‌های دقیق روشن و خاموش و ماکروهای
-              ساده تا پایان نشست ارسال می‌شوند. فرمان ناموفق برای بعد ذخیره نمی‌شود.
-            </p>
-          )}
-        </div>
-      )}
-      {hasActiveModel && (
-        <button
-          type="button"
-          aria-expanded={advancedOpen}
-          aria-controls={advancedId}
-          onClick={() => setAdvancedOpen((open) => !open)}
-          className={`${secondaryAction} justify-start`}
+    <div className="min-w-0 text-start">
+      <div className="space-y-2 p-3">
+        <Toggle
+          variant="outline"
+          pressed={listening}
+          disabled={
+            toggling || (!listening && (!hasActiveModel || serviceRunning || phase === "starting"))
+          }
+          onPressedChange={() => void handleToggleAlwaysOn(!listening)}
+          aria-label="شنیدن در پس‌زمینه"
+          className={`switch-toggle h-auto whitespace-normal min-h-16 min-w-0 flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-start transition-[background-color,border-color] duration-150 ${
+            listening
+              ? "border-accent3 bg-card-hover-bg"
+              : "border-border-color bg-card-bg hover:bg-card-hover-bg"
+          }`}
         >
-          <PlatformIcon icon={Sliders} />
-          تنظیمات شنیدن
-          <PlatformIcon
-            icon={ChevronDown}
-            className={`ms-auto transition-transform ${advancedOpen ? "rotate-180" : ""}`}
+          <div className="min-w-0 flex-1 space-y-0.5 text-start">
+            <span
+              className={`flex min-w-0 items-center gap-1.5 text-xs font-semibold ${
+                listening ? "text-accent3" : "text-text-primary"
+              }`}
+            >
+              <PlatformIcon icon={Radio} className="size-3.5 shrink-0" />
+              <span className="min-w-0 break-words">شنیدن در پس‌زمینه</span>
+            </span>
+            <span role="status" className="block break-words text-xs leading-5 text-text-secondary">
+              {toggling ? "در حال تغییر وضعیت…" : listeningLabels[phase]}
+            </span>
+          </div>
+          <GrainToggleEffect
+            value={listening}
+            size="sm"
+            onColor="var(--accent3)"
+            offColor="var(--bg-main)"
+            reducedMotion={!animationsEnabled}
+            className="shrink-0"
           />
-        </button>
-      )}
-      <AutoHeight id={advancedId}>
-        {hasActiveModel && advancedOpen && (
+        </Toggle>
+
+        {(pending || phase === "permission") && (
+          <div className="grid gap-2 @md/settings-card:grid-cols-2">
+            {pending && (
+              <button
+                type="button"
+                disabled={toggling}
+                className={secondaryAction}
+                onClick={() => void handleToggleAlwaysOn(false)}
+              >
+                {serviceRunning ? "توقف سرویس" : "لغو درخواست شنیدن"}
+              </button>
+            )}
+            {phase === "permission" && (
+              <button
+                type="button"
+                className={secondaryAction}
+                onClick={() => void openAndroidAppSettings()}
+              >
+                مجوزهای برنامه
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      {hasActiveModel && (
+        <VoiceDisclosure
+          title="تنظیمات شنیدن"
+          icon={Sliders}
+          open={panel === "speech"}
+          onToggle={() => setPanel(panel === "speech" ? null : "speech")}
+          detail={
+            <>
+              {alwaysOnWakeWordEnabled ? (
+                <>
+                  عبارت بیدارباش: «<bdi>{activeWakeDisplay}</bdi>»
+                </>
+              ) : (
+                "بدون عبارت بیدارباش"
+              )}
+              {" · "}
+              {alwaysOnConversationGuardEnabled ? "محافظ مکالمه روشن" : "محافظ مکالمه خاموش"}
+            </>
+          }
+        >
           <div className="min-w-0 space-y-2.5">
             <div className="space-y-1.5">
               <label
@@ -403,7 +379,37 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                 <option value="noisy">محیط شلوغ · کاهش نویز</option>
               </Select>
             </div>
-
+            {!usingSherpa && (
+              <Toggle
+                variant="outline"
+                pressed={voskGrammarBiasEnabled}
+                onPressedChange={handleToggleGrammarBias}
+                aria-label="تقویت تشخیص فرمان"
+                className={`switch-toggle h-auto whitespace-normal min-h-16 min-w-0 flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-start transition-[background-color,border-color] duration-150 ${
+                  voskGrammarBiasEnabled
+                    ? "border-accent3/60 bg-card-bg"
+                    : "border-border-color bg-card-bg hover:bg-card-hover-bg"
+                }`}
+              >
+                <div className="min-w-0 flex-1 space-y-0.5 text-start">
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-text-primary">
+                    <PlatformIcon icon={Waves} className="size-3.5 shrink-0 text-accent3" />
+                    <span className="min-w-0 break-words">تقویت تشخیص فرمان</span>
+                  </span>
+                  <span className="block break-words text-xs leading-5 text-text-secondary">
+                    مدل روی نام تجهیزات و فرمان‌های شما تمرکز می‌کند.
+                  </span>
+                </div>
+                <GrainToggleEffect
+                  value={voskGrammarBiasEnabled}
+                  size="sm"
+                  onColor="var(--accent3)"
+                  offColor="var(--bg-main)"
+                  reducedMotion={!animationsEnabled}
+                  className="shrink-0"
+                />
+              </Toggle>
+            )}{" "}
             <Toggle
               variant="outline"
               pressed={alwaysOnWakeWordEnabled}
@@ -438,7 +444,6 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                 className="shrink-0"
               />
             </Toggle>
-
             {alwaysOnWakeWordEnabled && (
               <div className="space-y-1.5">
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -467,7 +472,46 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                 />
               </div>
             )}
-
+            {alwaysOnWakeWordEnabled && (
+              <Toggle
+                variant="outline"
+                pressed={alwaysOnWakeFeedbackEnabled}
+                onPressedChange={() => {
+                  const next = !alwaysOnWakeFeedbackEnabled;
+                  setVoicePreference("alwaysOnWakeFeedbackEnabled", next);
+                  triggerHaptic(next ? "toggleOn" : "toggleOff");
+                  const config = buildCurrentAlwaysOnConfig();
+                  void prewarmKotlinVoiceGrammar({
+                    grammarBiasEnabled: config.grammarBiasEnabled,
+                    grammarPhrases: config.grammarPhrases,
+                    wakeFeedbackEnabled: next,
+                  });
+                }}
+                aria-label="بازخورد بیدارباش"
+                className="switch-toggle h-auto whitespace-normal min-h-16 min-w-0 flex w-full items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid px-3 py-2.5 text-start"
+              >
+                <div className="min-w-0 flex-1 space-y-0.5 text-start">
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-text-primary">
+                    <PlatformIcon
+                      icon={Volume2}
+                      className="size-3.5 shrink-0 text-text-secondary"
+                    />
+                    <span className="min-w-0 break-words">بازخورد بیدارباش</span>
+                  </span>
+                  <span className="block break-words text-xs leading-5 text-text-secondary">
+                    پخش نغمهٔ ملایم و لرزش کوتاه هنگام آماده شدن برای شنیدن دستور.
+                  </span>
+                </div>
+                <GrainToggleEffect
+                  value={alwaysOnWakeFeedbackEnabled}
+                  size="sm"
+                  onColor="var(--accent3)"
+                  offColor="var(--bg-main)"
+                  reducedMotion={!animationsEnabled}
+                  className="shrink-0"
+                />
+              </Toggle>
+            )}
             <Toggle
               variant="outline"
               pressed={alwaysOnConversationGuardEnabled}
@@ -502,7 +546,64 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                 className="shrink-0"
               />
             </Toggle>
-
+            <div className="flex items-start gap-2 rounded-xl bg-bg-primary p-3 text-xs leading-6 text-text-secondary">
+              <PlatformIcon icon={Info} className="mt-1 text-accent3" />
+              <p className="min-w-0 wrap-anywhere">
+                نمونهٔ فرمان: «
+                {alwaysOnWakeWordEnabled && (
+                  <>
+                    <bdi>{activeWakeDisplay}</bdi>،{" "}
+                  </>
+                )}
+                لامپ آشپزخانه را روشن کن». با محافظ مکالمه، پرسش‌ها، نقل خاطره و جمله‌های منفی مثل
+                «روشن نکن» نادیده گرفته می‌شوند.
+              </p>
+            </div>
+          </div>
+        </VoiceDisclosure>
+      )}
+      {hasActiveModel && (
+        <VoiceDisclosure
+          title="پس‌زمینه و باتری"
+          icon={Zap}
+          open={panel === "system"}
+          onToggle={() => setPanel(panel === "system" ? null : "system")}
+          detail={
+            <>
+              {supported && (keepListening ? "ادامه پس از بستن · " : "توقف پس از بستن · ")}
+              {alwaysOnLowBatteryGuardEnabled ? "محافظ باتری روشن" : "محافظ باتری خاموش"}
+            </>
+          }
+        >
+          <div className="min-w-0 space-y-2.5">
+            {supported && (
+              <div className="space-y-1.5" dir="rtl">
+                <label htmlFor="voice-on-close" className="text-xs font-medium text-text-primary">
+                  بعد از بستن برنامه از فهرست برنامه‌های اخیر
+                </label>
+                <Select
+                  id="voice-on-close"
+                  className="min-h-11 w-full"
+                  value={keepListening ? "continue" : "stop"}
+                  onChange={(e) => {
+                    setVoicePreference(
+                      "alwaysOnContinueWhenAppClosed",
+                      e.target.value === "continue",
+                    );
+                    void updateAndroidAlwaysOnVoiceConfig(buildCurrentAlwaysOnConfig());
+                  }}
+                >
+                  <option value="stop">توقف میکروفون و شنیدن</option>
+                  <option value="continue">ادامهٔ شنیدن و ارسال فوری در شبکهٔ محلی</option>
+                </Select>
+                {keepListening && (
+                  <p className="text-xs leading-5 text-text-secondary">
+                    قبل از بستن، به برد در شبکهٔ محلی وصل شوید. فقط فرمان‌های دقیق روشن و خاموش و
+                    ماکروهای ساده تا پایان نشست ارسال می‌شوند. فرمان ناموفق برای بعد ذخیره نمی‌شود.
+                  </p>
+                )}
+              </div>
+            )}
             <Toggle
               variant="outline"
               pressed={alwaysOnLowBatteryGuardEnabled}
@@ -531,7 +632,6 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                 className="shrink-0"
               />
             </Toggle>
-
             <Toggle
               variant="outline"
               pressed={alwaysOnFeedbackNotification}
@@ -561,7 +661,6 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                 className="shrink-0"
               />
             </Toggle>
-
             {!batteryExempt && (
               <button
                 type="button"
@@ -572,7 +671,6 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                 معافیت از محدودیت باتری
               </button>
             )}
-
             {oemRecommended && (
               <div className="min-w-0 space-y-1">
                 <button
@@ -590,54 +688,9 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
                 )}
               </div>
             )}
-
-            <div className="border-t border-border-color pt-2">
-              <button
-                type="button"
-                onClick={() => setGuideOpen((prev) => !prev)}
-                aria-expanded={guideOpen}
-                className="flex min-h-11 min-w-0 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2 py-2 text-start text-xs font-medium leading-5 text-text-secondary transition-colors hover:bg-card-hover-bg hover:text-text-primary"
-              >
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <PlatformIcon icon={Info} className="size-4 shrink-0" />
-                  <span className="min-w-0 break-words">راهنمای فرمان صوتی</span>
-                </span>
-                <PlatformIcon
-                  icon={ChevronDown}
-                  className={`size-4 shrink-0 transition-transform duration-150 ${
-                    guideOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-
-              {guideOpen && (
-                <div className="mt-1.5 min-w-0 space-y-2 border-s-2 border-border-color ps-3 text-xs leading-5 text-text-secondary">
-                  <p>
-                    <span className="font-semibold text-text-primary">فیلتر سکوت تطبیقی:</span> تا
-                    وقتی صدای گفتار انسان در محیط نباشد، موتور هوش مصنوعی خاموش می‌ماند؛ صدای پنکه،
-                    یخچال و ضربه‌های کوتاه نادیده گرفته می‌شوند تا باتری حفظ شود.
-                  </p>
-                  <p>
-                    <span className="font-semibold text-text-primary">
-                      چه فرمان‌هایی اجرا می‌شوند:
-                    </span>{" "}
-                    جملات دستوری مستقیم یا محاوره‌ای مانند «لامپ آشپزخونه رو روشن کن»، «لامپ آشپزخونه
-                    روشن بشه» یا «کولر پذیرایی خاموش شود».
-                  </p>
-                  <p>
-                    <span className="font-semibold text-text-primary">
-                      چه جملاتی نادیده گرفته می‌شوند:
-                    </span>{" "}
-                    جملات خطاب به افراد یا احساسی («عزیزم/مامان لامپ رو روشن کن»)، نقل خاطره («دیروز
-                    روشن کردم»)، شرطی («اگه روشن شه»)، منفی («روشن نکن») و پرسشی («چرا لامپ
-                    روشنه؟»).
-                  </p>
-                </div>
-              )}
-            </div>
           </div>
-        )}
-      </AutoHeight>
+        </VoiceDisclosure>
+      )}
     </div>
   );
 }

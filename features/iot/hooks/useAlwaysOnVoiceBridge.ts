@@ -14,25 +14,24 @@ import {
   canBridgeUserUseVoice,
   getActiveAuthUserSnapshot,
   isSegmentVisibleForBridgeUser,
-  reportAuthAuditEvent,
   subscribeActiveAuthUserSnapshot,
 } from "@/lib/authSessionBridge";
 import {
   type AndroidAlwaysOnTranscriptEvent,
   AndroidRuntimePermissions,
   checkAndroidPermissions,
-  stopAndroidAlwaysOnVoice,
   getAndroidAlwaysOnVoiceState,
   isAndroidNativeRuntime,
   showAndroidNotification,
   startAndroidAlwaysOnVoice,
+  stopAndroidAlwaysOnVoice,
   updateAndroidAlwaysOnVoiceConfig,
 } from "@/lib/capacitor/android-permissions";
-import { buildNativeVoiceRoutes } from "../services/nativeVoiceRoutes";
-import { getLocalWs } from "../services/localWs/client";
 import { prewarmKotlinVoiceGrammar } from "@/lib/capacitor/kotlin-voice";
 import { debugLog } from "@/lib/debug";
 import { triggerHaptic } from "@/lib/haptics";
+import { getLocalWs } from "../services/localWs/client";
+import { buildNativeVoiceRoutes } from "../services/nativeVoiceRoutes";
 
 const COMMAND_COOLDOWN_MS = 2500;
 
@@ -57,6 +56,7 @@ export function buildCurrentAlwaysOnConfig() {
     alwaysOnSensitivity,
     alwaysOnWakeWordEnabled,
     alwaysOnWakeWord,
+    alwaysOnWakeFeedbackEnabled,
     alwaysOnLowBatteryGuardEnabled,
     alwaysOnConversationGuardEnabled,
   } = usePreferencesStore.getState();
@@ -102,6 +102,7 @@ export function buildCurrentAlwaysOnConfig() {
     grammarPhrases,
     sensitivity: alwaysOnSensitivity,
     wakeWordLabel,
+    wakeFeedbackEnabled: alwaysOnWakeFeedbackEnabled,
     lowBatteryGuardEnabled: alwaysOnLowBatteryGuardEnabled,
     conversationGuardEnabled: alwaysOnConversationGuardEnabled,
   };
@@ -188,21 +189,11 @@ export function useAlwaysOnVoiceBridge(): void {
         candidatesToMatch = wakeRemainderCandidates;
       }
 
-      const bridgeUser = getActiveAuthUserSnapshot();
-
-      if (!canBridgeUserUseVoice(bridgeUser)) {
-        reportAuthAuditEvent({
-          action: "access.denied",
-          target: "voice_always_on",
-          allowed: false,
-          detail: "رد فرمان صوتی پیوسته به دلیل نبود مجوز صوتی",
-        });
-
-        return;
-      }
-
       const { voiceCommands, macros, segments, compositeDevices, showToast } =
         useIoTStore.getState();
+      const bridgeUser = getActiveAuthUserSnapshot();
+
+      if (!bridgeUser || !canBridgeUserUseVoice(bridgeUser)) return;
 
       const permittedSegments = segments.filter(
         (seg) =>
@@ -285,6 +276,7 @@ export function useAlwaysOnVoiceBridge(): void {
         prewarmKotlinVoiceGrammar({
           grammarBiasEnabled: config.grammarBiasEnabled,
           grammarPhrases: config.grammarPhrases,
+          wakeFeedbackEnabled: config.wakeFeedbackEnabled,
         }),
       ]);
     };
@@ -438,7 +430,7 @@ export function useAlwaysOnVoiceBridge(): void {
 
     const unsubPrefs = usePreferencesStore.subscribe(
       (s) =>
-        `${s.alwaysOnContinueWhenAppClosed}|${s.voskGrammarBiasEnabled}|${s.alwaysOnSensitivity}|${s.alwaysOnWakeWordEnabled}|${s.alwaysOnWakeWord}|${s.alwaysOnLowBatteryGuardEnabled}|${s.alwaysOnConversationGuardEnabled}`,
+        `${s.alwaysOnContinueWhenAppClosed}|${s.voskGrammarBiasEnabled}|${s.alwaysOnSensitivity}|${s.alwaysOnWakeWordEnabled}|${s.alwaysOnWakeWord}|${s.alwaysOnWakeFeedbackEnabled}|${s.alwaysOnLowBatteryGuardEnabled}|${s.alwaysOnConversationGuardEnabled}`,
       () => void syncConfigIfChanged(),
     );
 

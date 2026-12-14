@@ -4,6 +4,7 @@ import { isAndroidNativePlatform } from "./runtime";
 export interface KotlinVoicePrewarmOptions {
   grammarPhrases?: string[];
   grammarBiasEnabled?: boolean;
+  wakeFeedbackEnabled?: boolean;
 }
 
 export interface KotlinVoicePrewarmResult {
@@ -43,6 +44,9 @@ export async function prewarmKotlinVoiceGrammar(
     return await KotlinVoice.prewarmGrammar({
       grammarBiasEnabled: options.grammarBiasEnabled ?? true,
       grammarPhrases: options.grammarPhrases?.slice(0, 240) ?? [],
+      ...(options.wakeFeedbackEnabled !== undefined
+        ? { wakeFeedbackEnabled: options.wakeFeedbackEnabled }
+        : {}),
     });
   } catch {
     return null;

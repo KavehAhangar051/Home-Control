@@ -41,11 +41,13 @@ import {
 } from "../features/iot/utils/macroEngine.ts";
 import { validateEsp32Pin } from "../features/iot/utils/pinValidation.ts";
 
-describe("ESP32 Hardware Pin Validation Contracts", () => {
-  it("accepts valid general-purpose output pins", () => {
-    const res = validateEsp32Pin("2", "relay");
-    assert.equal(res.isValid, true);
-    assert.equal(res.isWarning, undefined);
+describe("ESP32-S3 N16R8 Hardware Pin Validation Contracts", () => {
+  it("accepts valid general-purpose output pins including GPIO 6..11 and 38..39", () => {
+    for (const pin of ["2", "8", "38", "39"]) {
+      const res = validateEsp32Pin(pin, "relay");
+      assert.equal(res.isValid, true, `Expected GPIO ${pin} to be valid`);
+      assert.equal(res.isWarning, undefined);
+    }
   });
 
   it("rejects out-of-range, empty, or non-integer pins and preserves monomorphic shape", () => {
@@ -57,32 +59,34 @@ describe("ESP32 Hardware Pin Validation Contracts", () => {
     }
     assert.deepEqual(Object.keys(validateEsp32Pin("2", "relay")), expectedKeys);
     assert.deepEqual(Object.keys(validateEsp32Pin("8", "relay")), expectedKeys);
-    assert.deepEqual(Object.keys(validateEsp32Pin("34", "input")), expectedKeys);
+    assert.deepEqual(Object.keys(validateEsp32Pin("19", "relay")), expectedKeys);
   });
 
-  it("rejects internal SPI flash pins (GPIO 6..11)", () => {
-    for (const pin of ["6", "7", "8", "9", "10", "11"]) {
-      const res = validateEsp32Pin(pin, "relay");
-      assert.equal(res.isValid, false, `Expected GPIO ${pin} to be rejected`);
+  it("rejects non-existent (GPIO 22..25) and internal Flash / Octal PSRAM (GPIO 26..37) pins", () => {
+    for (let pin = 22; pin <= 37; pin++) {
+      const res = validateEsp32Pin(String(pin), "relay");
+      assert.equal(res.isValid, false, `Expected GPIO ${pin} to be rejected on ESP32-S3 N16R8`);
     }
   });
 
-  it("enforces input-only constraints on GPIO 34, 35, 36, 39", () => {
-    for (const pin of ["34", "35", "36", "39"]) {
-      const outputRes = validateEsp32Pin(pin, "relay");
-      assert.equal(outputRes.isValid, false);
-
-      const inputRes = validateEsp32Pin(pin, "input");
-      assert.equal(inputRes.isValid, true);
-      assert.equal(inputRes.isWarning, true);
+  it("warns without blocking on boot strapping (0, 3) and native USB (19, 20) pins", () => {
+    for (const pin of ["0", "3", "19", "20"]) {
+      const pwmRes = validateEsp32Pin(pin, "analog_output");
+      assert.equal(pwmRes.isValid, true);
+      assert.equal(pwmRes.isWarning, true);
+    }
+    for (const pin of ["19", "20"]) {
+      const digitalRes = validateEsp32Pin(pin, "input");
+      assert.equal(digitalRes.isValid, true);
+      assert.equal(digitalRes.isWarning, true);
     }
   });
 
-  it("enforces ADC1-only constraints (GPIO 32, 33, 34, 35, 36, 39) for analog_input", () => {
+  it("enforces ESP32-S3 ADC1-only constraints (GPIO 1..10) for analog_input", () => {
     const expectedKeys = ["isValid", "message", "isWarning"];
 
-    for (const pin of ["32", "33", "34", "35", "36", "39"]) {
-      const res = validateEsp32Pin(pin, "analog_input");
+    for (let pin = 1; pin <= 10; pin++) {
+      const res = validateEsp32Pin(String(pin), "analog_input");
       assert.equal(res.isValid, true, `Expected ADC1 GPIO ${pin} to be valid`);
       assert.equal(res.isWarning, undefined);
       assert.deepEqual(Object.keys(res), expectedKeys);
@@ -90,18 +94,18 @@ describe("ESP32 Hardware Pin Validation Contracts", () => {
 
     for (const badPin of [
       "0",
-      "2",
-      "4",
-      "5",
-      "6",
+      "11",
       "12",
       "13",
       "14",
       "15",
       "18",
-      "25",
+      "21",
       "26",
-      "27",
+      "32",
+      "34",
+      "38",
+      "39",
     ]) {
       const res = validateEsp32Pin(badPin, "analog_input");
       assert.equal(res.isValid, false, `Expected non-ADC1 GPIO ${badPin} to be rejected`);
@@ -261,7 +265,7 @@ describe("Persian Voice Command Engine Contracts", () => {
           phrase: "تست پین نامعتبر",
           actions: [
             { targetPin: "34", actionOn: true },
-            { targetPin: "6", actionOn: true },
+            { targetPin: "26", actionOn: true },
             { targetPin: "12", actionOn: true },
           ],
         },
@@ -291,7 +295,7 @@ describe("Persian Voice Command Engine Contracts", () => {
     assert.equal(partial.matched, true);
     assert.equal(partial.kind, "custom");
     assert.equal(partial.dispatchedCount, 1);
-    assert.deepEqual(partial.skippedPins, ["34", "6"]);
+    assert.deepEqual(partial.skippedPins, ["34", "26"]);
     assert.deepEqual(batchCalls, [[{ targetPin: "12", actionOn: true }]]);
 
     const emptyCmd = executeVoiceCommand("فرمان خالی", context);
@@ -310,7 +314,7 @@ describe("Persian Voice Command Engine Contracts", () => {
 
     const adcRes = executeVoiceCommand("سنسور نور را روشن کن", {
       ...context,
-      segments: [{ pin: "32", title: "سنسور نور", type: "analog_input" }],
+      segments: [{ pin: "4", title: "سنسور نور", type: "analog_input" }],
     });
     assert.equal(adcRes.matched, false);
     assert.equal(adcRes.dispatchedCount, 0);

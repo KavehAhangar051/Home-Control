@@ -17,8 +17,6 @@ import org.json.JSONArray
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.floor
-import kotlin.math.min
-import kotlin.math.sqrt
 
 /**
  * High-speed, allocation-lean Kotlin DSP, Persian normalization, and telemetry core shared
@@ -102,11 +100,6 @@ object VoiceAudioDsp {
     @JvmStatic
     fun isWarmGrammarReady(): Boolean = warmGrammarReadyFlag.get() == 1
 
-    /**
-     * Applies a continuous 1-pole IIR DC-blocking high-pass filter (fc ~ 13 Hz @ 16 kHz)
-     * in place on PCM-16 audio samples to suppress mic DC bias and sub-vocal hum without
-     * allocating temporary buffers. dcState must hold at least 2 floats ([prevX, prevY]).
-     */
     @JvmStatic
     fun applyDcBlockInPlace(buffer: ShortArray, offset: Int, length: Int, dcState: FloatArray) {
         if (length <= 0 || dcState.size < 2) return
@@ -129,10 +122,6 @@ object VoiceAudioDsp {
         dcState[1] = prevY
     }
 
-    /**
-     * Single-pass frame analyzer computing [meanSq, zcr, hfRatio, normalizedLevel].
-     * outMetrics must have length >= 3 (writes index 3 if length >= 4).
-     */
     @JvmStatic
     fun analyzePcmFrame(buffer: ShortArray, offset: Int, length: Int, outMetrics: DoubleArray) {
         if (length <= 0) {
@@ -166,27 +155,30 @@ object VoiceAudioDsp {
         outMetrics[1] = if (length > 1) crossings.toDouble() / (length - 1).toDouble() else 0.0
         outMetrics[2] = if (sumSq > 0L) diffSumSq.toDouble() / sumSq.toDouble() else 0.0
         if (outMetrics.size >= 4) {
-            val rmsNorm = sqrt(meanSq) / 8192.0
+            val rmsNorm = kotlin.math.sqrt(meanSq) / 8192.0
             outMetrics[3] = if (rmsNorm >= 1.0) 1.0 else rmsNorm
         }
     }
 
-    /** Raw-domain SNR gate keeps the noise estimator independent of the boosted samples.
-     * One smoothed gain per stream; silence does not enter the sample loop. */
+    /** Far-field aware pre-gain: boosts quiet room speech before ASR/VAD without clipping peaks. */
     @JvmStatic
     fun preGain(buffer: ShortArray, offset: Int, length: Int, power: Double,
                 floorPower: Double, speechBand: Boolean, previous: Double): Double {
-        if (!speechBand || power < 40.0 * 40.0 || power < floorPower * 2.56) return 1.0
-        val target = (2600.0 / sqrt(power)).coerceIn(1.0, 6.0)
-        val endGain = previous + (target - previous) * (if (target < previous) 0.85 else 0.35)
+        if (length <= 0) return 1.0
+        val minRoomPower = 14.0 * 14.0
+        val aboveRoomFloor = power >= minRoomPower && power > floorPower * 1.15
+        if (!aboveRoomFloor && !speechBand) return 1.0
+        if (power < 10.0 * 10.0) return 1.0
+        val target = (3000.0 / kotlin.math.sqrt(power)).coerceIn(1.0, 8.5)
+        val endGain = previous + (target - previous) * (if (target < previous) 0.75 else 0.45)
         val step = (endGain - previous) / length
         var gain = previous
         for (i in offset until offset + length) {
             gain += step
             val x = buffer[i] * gain
-            val excess = kotlin.math.abs(x) - 24000.0
+            val excess = kotlin.math.abs(x) - 24576.0
             val limited = if (excess <= 0.0) x else {
-                val magnitude = 24000.0 + 8767.0 * excess / (8767.0 + excess)
+                val magnitude = 24576.0 + 8191.0 * excess / (8191.0 + excess)
                 if (x < 0) -magnitude else magnitude
             }
             buffer[i] = limited.toInt().toShort()
@@ -194,10 +186,6 @@ object VoiceAudioDsp {
         return endGain
     }
 
-    /**
-     * Zero-regex [unk] filter and whitespace normalizer for Vosk partial and final JSON strings.
-     * Drops pure-[unk] ambient noise bursts before touching the WebView bridge.
-     */
     @JvmStatic
     fun cleanVoskText(raw: String?): String {
         if (raw.isNullOrEmpty()) return ""
@@ -229,9 +217,6 @@ object VoiceAudioDsp {
         return if (sb.length < 2) "" else sb.toString()
     }
 
-    /**
-     * Zero-regex single-pass Persian normalizer matching the TypeScript intent engine.
-     */
     @JvmStatic
     fun normalizePersianFast(raw: String?): String {
         if (raw.isNullOrEmpty()) return ""
@@ -252,10 +237,10 @@ object VoiceAudioDsp {
                 continue
             }
             when (c) {
-                '\u064a', '\u0649' -> c = '\u06cc' // ي/ى -> ی
-                '\u0643' -> c = '\u06a9' // ك -> ک
-                '\u0629', '\u06c0' -> c = '\u0647' // ة/ۀ -> ه
-                '\u0623', '\u0625', '\u0622' -> c = '\u0627' // أ/إ/آ -> ا
+                '\u064a', '\u0649' -> c = '\u06cc'
+                '\u0643' -> c = '\u06a9'
+                '\u0629', '\u06c0' -> c = '\u0647'
+                '\u0623', '\u0625', '\u0622' -> c = '\u0627'
                 in 'A'..'Z' -> c = (c.code + 32).toChar()
             }
             sb.append(c)
@@ -274,11 +259,11 @@ object VoiceAudioDsp {
         val sb = StringBuilder(normalized.length)
         for (i in 0 until normalized.length) {
             when (val c = normalized[i]) {
-                '\u063a' -> sb.append('\u0642') // غ -> ق
-                '\u0635', '\u062b' -> sb.append('\u0633') // ص/ث -> س
-                '\u0636', '\u0638', '\u0630' -> sb.append('\u0632') // ض/ظ/ذ -> ز
-                '\u0647' -> sb.append('\u062d') // ه -> ح
-                '\u0637' -> sb.append('\u062a') // ط -> ت
+                '\u063a' -> sb.append('\u0642')
+                '\u0635', '\u062b' -> sb.append('\u0633')
+                '\u0636', '\u0638', '\u0630' -> sb.append('\u0632')
+                '\u0647' -> sb.append('\u062d')
+                '\u0637' -> sb.append('\u062a')
                 else -> sb.append(c)
             }
         }
@@ -342,7 +327,7 @@ object VoiceAudioDsp {
                 val cost = if (a[j - 1] == cb) prevDiag else prevDiag + 1
                 val del = temp + 1
                 val ins = prevLeft + 1
-                val best = min(cost, min(del, ins))
+                val best = kotlin.math.min(cost, kotlin.math.min(del, ins))
                 row[j] = best
                 prevLeft = best
                 prevDiag = temp
@@ -356,7 +341,6 @@ object VoiceAudioDsp {
     private fun stripWakeConnector(text: String): String =
         if (text.startsWith("ی ") || text.startsWith("و ")) text.substring(2) else text
 
-    // Only split a glued prefix at a known boundary, never by approximate edit distance.
     private fun gluedWakeEnd(clean: String, wake: String, phonetic: String): Int {
         val compact = wake.replace(" ", "")
         if (compact.length < 3) return -1
@@ -371,7 +355,6 @@ object VoiceAudioDsp {
         return end
     }
 
-    /** null = no wake, empty = wake only, otherwise the actual command. */
     @JvmStatic
     fun extractAfterWakeWord(transcript: String?, wakeLabel: String?): String? {
         val cleanWake = normalizePersianFast(wakeLabel)
@@ -449,7 +432,6 @@ object VoiceAudioDsp {
         return ACTION_HINT_WORDS.contains(prevWord)
     }
 
-    /** Keep the first pass restricted even if the user disabled command grammar bias. */
     @JvmStatic
     fun buildWakeGrammarJson(wakeLabel: String): String {
         val label = wakeLabel.trim()
@@ -463,7 +445,6 @@ object VoiceAudioDsp {
         return encodeGrammar(variants)
     }
 
-    /** Manual capture keeps its leading audio and waits for sustained voice before auto-stop. */
     class ManualPcm {
         val samples = ShortArray(12 * 16000)
         var length = 0
@@ -471,41 +452,40 @@ object VoiceAudioDsp {
         private val metrics = DoubleArray(3)
         private val dc = FloatArray(2)
         private var gain = 1.0
-        private var floor = 3600.0
+        private var floor = 900.0
         private var voiced = 0
         private var lastVoice = 0
 
         fun append(frame: ShortArray, count: Int): Boolean {
-            val n = min(count, samples.size - length)
+            val n = kotlin.math.min(count, samples.size - length)
             if (n <= 0) return true
             applyDcBlockInPlace(frame, 0, n, dc)
             analyzePcmFrame(frame, 0, n, metrics)
-            val band = metrics[1] in 0.012..0.48 && metrics[2] in 0.025..1.55
+            val band = metrics[1] in 0.010..0.52 && metrics[2] in 0.020..1.65
             val power = metrics[0]
             gain = preGain(frame, 0, n, power, floor, band, gain)
             frame.copyInto(samples, length, 0, n)
             length += n
-            if (band && power >= floor * 2.56 && power >= 1600.0) {
+            if (band && power >= floor * 1.44 && power >= 196.0) {
                 voiced += n
                 lastVoice = length
             } else {
-                floor = (0.96 * floor + 0.04 * power).coerceIn(625.0, 1440000.0)
+                floor = (0.96 * floor + 0.04 * power).coerceIn(144.0, 1440000.0)
                 if (voiced < 1024) voiced = 0
             }
-            return length == samples.size || (voiced >= 1024 && length - lastVoice >= 12800)
+            return length == samples.size || (voiced >= 1024 && length - lastVoice >= 15200)
         }
     }
 
-    /** Worker-owned PCM: overwrite the oldest samples and drain in chronological order. */
     class PcmRingBuffer(capacity: Int) {
         private val pcm = ShortArray(capacity)
         private var start = 0
         private var size = 0
 
         fun append(samples: ShortArray, length: Int) {
-            val count = min(length, pcm.size)
+            val count = kotlin.math.min(length, pcm.size)
             val end = (start + size) % pcm.size
-            val first = min(count, pcm.size - end)
+            val first = kotlin.math.min(count, pcm.size - end)
             samples.copyInto(pcm, end, length - count, length - count + first)
             if (first < count) samples.copyInto(pcm, 0, length - count + first, length)
             val overflow = maxOf(0, size + count - pcm.size)
@@ -514,8 +494,8 @@ object VoiceAudioDsp {
         }
 
         fun drainInto(frame: ShortArray): Int {
-            val count = min(size, frame.size)
-            val first = min(count, pcm.size - start)
+            val count = kotlin.math.min(size, frame.size)
+            val first = kotlin.math.min(count, pcm.size - start)
             pcm.copyInto(frame, 0, start, start + first)
             if (first < count) pcm.copyInto(frame, first, 0, count - first)
             start = (start + count) % pcm.size
@@ -530,14 +510,11 @@ object VoiceAudioDsp {
         }
     }
 
-    /**
-     * Canonical grammar JSON builder (always terminated by "[unk]") with single-pass escaping.
-     */
     @JvmStatic
     fun buildGrammarJson(phrases: JSONArray?): String {
         if (phrases == null || phrases.length() == 0) return FALLBACK_GRAMMAR
-        val seen = LinkedHashSet<String>(min(phrases.length(), MAX_GRAMMAR_ENTRIES))
-        val limit = min(phrases.length(), MAX_GRAMMAR_ENTRIES)
+        val seen = LinkedHashSet<String>(kotlin.math.min(phrases.length(), MAX_GRAMMAR_ENTRIES))
+        val limit = kotlin.math.min(phrases.length(), MAX_GRAMMAR_ENTRIES)
         for (i in 0 until limit) {
             val item = phrases.optString(i, "").trim()
             if (item.isEmpty() || item == "[unk]") continue
@@ -582,9 +559,6 @@ object VoiceAudioDsp {
         out.append('"')
     }
 
-    /**
-     * Fast 64-bit FNV-1a recognizer grammar signature key to prevent redundant FST rebuilds.
-     */
     @JvmStatic
     fun computeGrammarSignature(useGrammar: Boolean, grammarJson: String?): String {
         val text = if (useGrammar && grammarJson != null) grammarJson else ""
@@ -627,20 +601,258 @@ object VoiceAudioDsp {
 
   const pluginSource = String.raw`package ${packageName}
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.result.ActivityResult
+import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
+import java.util.concurrent.Executors
 
-/**
- * Lightweight native Kotlin Capacitor plugin exposing grammar pre-warming and real-time
- * Vosk + audio DSP telemetry without adding external runtime dependencies.
- */
 @CapacitorPlugin(name = "KotlinVoice")
 class KotlinVoicePlugin : Plugin() {
+    private val speakerExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "HomeControl-SpeakerVerify").apply { isDaemon = true }
+    }
+
+    override fun handleOnDestroy() {
+        speakerExecutor.shutdownNow()
+        super.handleOnDestroy()
+    }
+
+    private fun buildSpeakerState(ctx: Context): JSObject {
+        val model = SpeakerVerification.modelStatus(ctx)
+        val profiles = SpeakerVerification.listProfiles(ctx)
+        val profilesJson = JSArray()
+        for (p in profiles) {
+            val item = JSObject()
+            item.put("id", p.id)
+            item.put("name", p.name)
+            item.put("sampleCount", p.samples.size)
+            item.put("ready", p.samples.isNotEmpty())
+            item.put("intraSpread", p.intraSpread.toDouble())
+            item.put("updatedAt", p.updatedAt)
+            profilesJson.put(item)
+        }
+        val modelObj = JSObject()
+        modelObj.put("installed", model.installed)
+        modelObj.put("source", model.source)
+        modelObj.put("modelName", model.modelName)
+        modelObj.put("sizeBytes", model.sizeBytes)
+        modelObj.put("embeddingDim", model.embeddingDim)
+        modelObj.put("sha256Prefix", model.sha256Prefix)
+
+        val result = JSObject()
+        result.put("enabled", SpeakerVerification.isEnabled(ctx))
+        result.put("mode", SpeakerVerification.getMode(ctx))
+        result.put("model", modelObj)
+        result.put("profiles", profilesJson)
+        val decision = SpeakerVerification.getLastDecision()
+        if (decision != null && decision.enforced) {
+            val lastObj = JSObject()
+            lastObj.put("verified", decision.verified)
+            lastObj.put("speakerName", decision.speakerName)
+            lastObj.put("score", decision.score.toDouble())
+            lastObj.put("threshold", decision.threshold.toDouble())
+            result.put("lastDecision", lastObj)
+        }
+        return result
+    }
+
+    private fun resolveDisplayName(ctx: Context, uri: Uri): String {
+        try {
+            ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) {
+                        val name = cursor.getString(idx)
+                        if (!name.isNullOrBlank()) return name
+                    }
+                }
+            }
+        } catch (_: RuntimeException) {}
+        return uri.lastPathSegment ?: "speaker_embedding.onnx"
+    }
+
+    @PluginMethod
+    fun getSpeakerVerificationState(call: PluginCall) {
+        val ctx = context ?: run {
+            call.reject("Android context is unavailable.")
+            return
+        }
+        speakerExecutor.execute {
+            try {
+                call.resolve(buildSpeakerState(ctx))
+            } catch (error: Exception) {
+                call.reject(error.message ?: "خواندن وضعیت تأیید هویت گوینده ناموفق بود.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun setSpeakerVerificationConfig(call: PluginCall) {
+        val ctx = context ?: run {
+            call.reject("Android context is unavailable.")
+            return
+        }
+        val enabled = if (call.hasOption("enabled")) call.getBoolean("enabled") else null
+        val mode = if (call.hasOption("mode")) call.getString("mode") else null
+        speakerExecutor.execute {
+            try {
+                SpeakerVerification.setConfig(ctx, enabled, mode)
+                AlwaysOnVoiceService.requestConfigReload()
+                call.resolve(buildSpeakerState(ctx))
+            } catch (error: Exception) {
+                call.reject(error.message ?: "ذخیره تنظیمات تأیید هویت گوینده ناموفق بود.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun pickSpeakerModel(call: PluginCall) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        startActivityForResult(call, intent, "speakerModelPicked")
+    }
+
+    @ActivityCallback
+    private fun speakerModelPicked(call: PluginCall?, result: ActivityResult?) {
+        if (call == null) return
+        val ctx = context ?: run {
+            call.reject("Android context is unavailable.")
+            return
+        }
+        val uri = result?.data?.data
+        if (result == null || result.resultCode != Activity.RESULT_OK || uri == null) {
+            val cancelled = JSObject()
+            cancelled.put("cancelled", true)
+            call.resolve(cancelled)
+            return
+        }
+        if ("content" != uri.scheme) {
+            call.reject("مسیر فایل مدل معتبر نیست.")
+            return
+        }
+        speakerExecutor.execute {
+            try {
+                val stream = ctx.contentResolver.openInputStream(uri)
+                    ?: throw IllegalArgumentException("باز کردن فایل مدل انتخاب‌شده ممکن نیست.")
+                val name = resolveDisplayName(ctx, uri)
+                stream.use { SpeakerVerification.installModel(ctx, it, name) }
+                AlwaysOnVoiceService.requestConfigReload()
+                val state = buildSpeakerState(ctx)
+                state.put("cancelled", false)
+                call.resolve(state)
+            } catch (error: Exception) {
+                call.reject(error.message ?: "نصب مدل تشخیص گوینده ناموفق بود.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun deleteSpeakerModel(call: PluginCall) {
+        val ctx = context ?: run {
+            call.reject("Android context is unavailable.")
+            return
+        }
+        speakerExecutor.execute {
+            try {
+                SpeakerVerification.deleteModel(ctx)
+                AlwaysOnVoiceService.requestConfigReload()
+                call.resolve(buildSpeakerState(ctx))
+            } catch (error: Exception) {
+                call.reject(error.message ?: "حذف مدل تشخیص گوینده ناموفق بود.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun createSpeakerProfile(call: PluginCall) {
+        val ctx = context ?: run {
+            call.reject("Android context is unavailable.")
+            return
+        }
+        val name = call.getString("name", "") ?: ""
+        speakerExecutor.execute {
+            try {
+                val created = SpeakerVerification.createProfile(ctx, name)
+                val state = buildSpeakerState(ctx)
+                state.put("createdProfileId", created.id)
+                call.resolve(state)
+            } catch (error: Exception) {
+                call.reject(error.message ?: "ساخت پروفایل صوتی ناموفق بود.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun enrollSpeakerSample(call: PluginCall) {
+        val ctx = context ?: run {
+            call.reject("Android context is unavailable.")
+            return
+        }
+        val profileId = call.getString("profileId", "") ?: ""
+        speakerExecutor.execute {
+            try {
+                val outcome = SpeakerVerification.enrollFromMicrophone(ctx, profileId)
+                AlwaysOnVoiceService.requestConfigReload()
+                val state = buildSpeakerState(ctx)
+                state.put("enrolledProfileId", outcome.profile.id)
+                state.put("sampleCount", outcome.profile.samples.size)
+                state.put("qualityScore", outcome.qualityScore.toDouble())
+                state.put("consistencyScore", outcome.consistencyScore.toDouble())
+                call.resolve(state)
+            } catch (error: Exception) {
+                call.reject(error.message ?: "ضبط نمونه صدا ناموفق بود.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun resetSpeakerProfile(call: PluginCall) {
+        val ctx = context ?: run {
+            call.reject("Android context is unavailable.")
+            return
+        }
+        val profileId = call.getString("profileId", "") ?: ""
+        speakerExecutor.execute {
+            try {
+                SpeakerVerification.resetProfileSamples(ctx, profileId)
+                AlwaysOnVoiceService.requestConfigReload()
+                call.resolve(buildSpeakerState(ctx))
+            } catch (error: Exception) {
+                call.reject(error.message ?: "بازنشانی نمونه‌های پروفایل ناموفق بود.")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun deleteSpeakerProfile(call: PluginCall) {
+        val ctx = context ?: run {
+            call.reject("Android context is unavailable.")
+            return
+        }
+        val profileId = call.getString("profileId", "") ?: ""
+        speakerExecutor.execute {
+            try {
+                SpeakerVerification.deleteProfile(ctx, profileId)
+                AlwaysOnVoiceService.requestConfigReload()
+                call.resolve(buildSpeakerState(ctx))
+            } catch (error: Exception) {
+                call.reject(error.message ?: "حذف پروفایل صوتی ناموفق بود.")
+            }
+        }
+    }
+
     @PluginMethod
     fun prewarmGrammar(call: PluginCall) {
         val ctx = context
@@ -658,6 +870,12 @@ class KotlinVoicePlugin : Plugin() {
 
         val editor = prefs.edit()
         editor.putBoolean(AlwaysOnVoiceService.PREF_GRAMMAR_ENABLED, useGrammarBias)
+        if (call.hasOption("wakeFeedbackEnabled")) {
+            editor.putBoolean(
+                AlwaysOnVoiceService.PREF_WAKE_FEEDBACK_ENABLED,
+                call.getBoolean("wakeFeedbackEnabled", true) == true
+            )
+        }
 
         var grammarJson = prefs.getString(AlwaysOnVoiceService.PREF_GRAMMAR_JSON, "") ?: ""
         if (call.hasOption("grammarPhrases")) {

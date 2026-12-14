@@ -1578,7 +1578,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         withSherpaModels(call, store -> store.setEngine(call.getString("engine", "")));
     }
     @PluginMethod public void setActiveSherpaModel(PluginCall call) {
-        withSherpaModels(call, store -> store.activate(call.getString("modelId", "")));
+        withSherpaModels(call, store -> store.activate(call.getString("modelId", ""), getActiveSpeechModelDirectory() != null));
     }
     @PluginMethod public void deleteSherpaModel(PluginCall call) {
         withSherpaModels(call, store -> store.delete(call.getString("modelId", "")));
@@ -1618,7 +1618,8 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             File staging = store.staging();
             try {
                 String name = folder ? stageModelFolder(uri, staging) : stageModelZip(uri, staging);
-                store.install(staging, name, Boolean.TRUE.equals(call.getBoolean("activate", false)));
+                store.install(staging, name, Boolean.TRUE.equals(call.getBoolean("activate", false)),
+                    getActiveSpeechModelDirectory() != null);
             } finally {
                 deleteRecursively(staging);
             }

@@ -1,3 +1,22 @@
+## Dashboard 1.54.2 — Custom voice commands
+
+- Explain when custom phrases are needed and prevent duplicate phrases using the same spelling normalization as strict voice recognition.
+
+## Dashboard 1.54.1 — Compact voice command cards
+
+- Show ordered action chips, expand long lists, and flag missing targets even when collapsed.
+
+## Dashboard 1.54.0 — Voice settings and command editing
+
+- Activate an installed speech model and its engine together, including on import. Switch back to manual Android speech without deleting models.
+- Show live capture separately from pending microphone requests, and separate recognition settings from battery and background behavior.
+- Show command targets and states, reject empty commands, and keep duplicate draft operations independently editable.
+
+## Dashboard 1.53.0 / Native 1.16.1 (79251) — Offline voice setup
+
+- Select Sherpa automatically when activating a model without active Vosk. Keep the preferred engine when both are available and offer a direct switch for earlier installs.
+- Separate model management, background listening, optional Silero voice detection and custom commands. New commands remain drafts until saved.
+
 ## Dashboard 1.52.0 / Native 1.16.0 (79250) — Silero VAD v6.3
 
 - Recommend Silero VAD v6.3 and show the verified model version in voice settings. Keep existing v5.1.2 imports and optional assets working without replacing user files.

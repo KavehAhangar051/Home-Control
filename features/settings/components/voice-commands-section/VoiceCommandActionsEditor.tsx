@@ -1,13 +1,15 @@
+import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
-import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import type { AutomationAction, Macro, Segment } from "@/features/iot";
 import { isReadOnlyInputSegment } from "@/features/iot";
+import type { SetVoiceActionRows, VoiceActionRow } from "./voiceActions";
+import { createActionRow } from "./voiceActions";
 
 interface Props {
-  tempActions: AutomationAction[];
-  setTempActions: (actions: AutomationAction[]) => void;
+  tempActions: VoiceActionRow[];
+  setTempActions: SetVoiceActionRows;
   segments: Segment[];
   macros: Macro[];
 }
@@ -23,40 +25,18 @@ export function VoiceCommandActionsEditor({
       seg.type !== "placeholder" && !isReadOnlyInputSegment(seg) && seg.pin.trim().length > 0,
   );
 
+  const canAdd = controllableSegments.length > 0 || macros.length > 0;
+
   const handleAddAction = () => {
-    if (controllableSegments.length === 0 && macros.length === 0) return;
-
-    if (controllableSegments.length > 0) {
-      setTempActions([...tempActions, { targetPin: controllableSegments[0].pin, actionOn: true }]);
-    } else {
-      setTempActions([...tempActions, { targetMacro: macros[0].id }]);
-    }
+    if (!canAdd) return;
+    const first = controllableSegments[0];
+    const action = first ? { targetPin: first.pin, actionOn: true } : { targetMacro: macros[0].id };
+    const row = createActionRow(action);
+    setTempActions((current) => [...current, row]);
   };
 
-  const handleRemoveAction = (index: number) => {
-    const newActions = [...tempActions];
-    newActions.splice(index, 1);
-    setTempActions(newActions);
-  };
-
-  const handleUpdateAction = (
-    index: number,
-    updates: Partial<{ targetPin?: string; targetMacro?: string; actionOn?: boolean }>,
-  ) => {
-    const newActions = [...tempActions];
-
-    if (updates.targetPin !== undefined) {
-      newActions[index] = {
-        targetPin: updates.targetPin,
-        actionOn: newActions[index].actionOn ?? true,
-      };
-    } else if (updates.targetMacro !== undefined) {
-      newActions[index] = { targetMacro: updates.targetMacro };
-    } else {
-      newActions[index] = { ...newActions[index], ...updates };
-    }
-
-    setTempActions(newActions);
+  const handleUpdateAction = (key: string, action: AutomationAction) => {
+    setTempActions((current) => current.map((row) => (row.key === key ? { key, action } : row)));
   };
 
   return (
@@ -67,6 +47,7 @@ export function VoiceCommandActionsEditor({
           type="button"
           variant="outline"
           size="sm"
+          disabled={!canAdd}
           onClick={handleAddAction}
           className="min-h-11 gap-2 px-3 text-xs"
         >
@@ -75,22 +56,24 @@ export function VoiceCommandActionsEditor({
         </Button>
       </div>
 
-      {tempActions.length === 0 && (
-        <p className="text-xs text-text-tertiary opacity-80 text-center py-2">
-          عملیاتی اضافه نشده است
+      {!canAdd ? (
+        <p role="status" className="text-xs leading-5 text-text-secondary">
+          قطعهٔ قابل کنترل یا ماکرویی وجود ندارد. ابتدا یک خروجی یا ماکرو تعریف کنید.
         </p>
+      ) : (
+        !tempActions.length && (
+          <p role="status" className="text-xs leading-5 text-text-secondary">
+            برای ذخیرهٔ فرمان، دست‌کم یک عملیات اضافه کنید.
+          </p>
+        )
       )}
 
-      {tempActions.map((action, index) => {
+      {tempActions.map(({ key, action }, index) => {
         const isMacroAction = action.targetMacro !== undefined;
-
-        const actionKey = isMacroAction
-          ? `macro-${action.targetMacro ?? "empty"}`
-          : `pin-${action.targetPin ?? "empty"}-${action.actionOn ? "on" : "off"}`;
 
         return (
           <div
-            key={actionKey}
+            key={key}
             className="grid min-w-0 grid-cols-1 items-start gap-2 rounded-xl border border-border-color bg-card-bg-solid p-2 sm:flex sm:flex-wrap sm:items-center"
           >
             <Select
@@ -99,9 +82,12 @@ export function VoiceCommandActionsEditor({
               value={isMacroAction ? "macro" : "pin"}
               onChange={(e) => {
                 if (e.target.value === "macro" && macros.length > 0) {
-                  handleUpdateAction(index, { targetMacro: macros[0].id });
+                  handleUpdateAction(key, { targetMacro: macros[0].id });
                 } else if (e.target.value === "pin" && controllableSegments.length > 0) {
-                  handleUpdateAction(index, { targetPin: controllableSegments[0].pin });
+                  handleUpdateAction(key, {
+                    targetPin: controllableSegments[0].pin,
+                    actionOn: true,
+                  });
                 }
               }}
               wrapperClassName="w-full min-w-0 sm:w-auto sm:min-w-[130px]"
@@ -120,7 +106,7 @@ export function VoiceCommandActionsEditor({
                 size="sm"
                 aria-label="انتخاب ماکرو"
                 value={action.targetMacro ?? ""}
-                onChange={(e) => handleUpdateAction(index, { targetMacro: e.target.value })}
+                onChange={(e) => handleUpdateAction(key, { targetMacro: e.target.value })}
                 wrapperClassName="w-full min-w-0 sm:min-w-[140px] sm:flex-1"
                 className="min-h-11 w-full min-w-0 bg-bg-primary"
               >
@@ -136,7 +122,12 @@ export function VoiceCommandActionsEditor({
                   size="sm"
                   aria-label="انتخاب پایه قطعه"
                   value={action.targetPin ?? ""}
-                  onChange={(e) => handleUpdateAction(index, { targetPin: e.target.value })}
+                  onChange={(e) =>
+                    handleUpdateAction(key, {
+                      targetPin: e.target.value,
+                      actionOn: action.actionOn ?? true,
+                    })
+                  }
                   wrapperClassName="w-full min-w-0 sm:min-w-[150px] sm:flex-1"
                   className="min-h-11 w-full min-w-0 bg-bg-primary"
                 >
@@ -150,7 +141,9 @@ export function VoiceCommandActionsEditor({
                   size="sm"
                   aria-label="وضعیت خروجی عملیات"
                   value={action.actionOn ? "on" : "off"}
-                  onChange={(e) => handleUpdateAction(index, { actionOn: e.target.value === "on" })}
+                  onChange={(e) =>
+                    handleUpdateAction(key, { ...action, actionOn: e.target.value === "on" })
+                  }
                   wrapperClassName="w-full min-w-0 sm:w-auto sm:min-w-[110px]"
                   className="min-h-11 w-full min-w-0 bg-bg-primary sm:w-auto"
                 >
@@ -163,8 +156,10 @@ export function VoiceCommandActionsEditor({
             <DeleteButton
               size="default"
               resetAfter={0}
-              onConfirm={() => handleRemoveAction(index)}
-              label="حذف عملیات"
+              onConfirm={() =>
+                setTempActions((current) => current.filter((row) => row.key !== key))
+              }
+              label={`حذف عملیات ${index + 1}`}
             />
           </div>
         );
