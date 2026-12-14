@@ -391,8 +391,8 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
             seg.rule.workerRangeEnterMask = static_cast<uint8_t>(kvp.getInt("we", 0) & 0x3F);
             seg.rule.workerRangeExitMask = static_cast<uint8_t>(kvp.getInt("wx", 0) & 0x3F);
             seg.rule.workerRangeGuardMask = static_cast<uint8_t>(kvp.getInt("wrg", 0) & 0x3F);
-            strncpy(seg.id, idBuf, sizeof(seg.id) - 1);
-            strncpy(seg.type, typeBuf, sizeof(seg.type) - 1);
+            snprintf(seg.id, sizeof(seg.id), "%s", idBuf);
+            snprintf(seg.type, sizeof(seg.type), "%s", typeBuf);
 
             const bool isAnalogInput = (strcmp(typeBuf, "analog_input") == 0 || strcmp(typeBuf, "adc_input") == 0);
 

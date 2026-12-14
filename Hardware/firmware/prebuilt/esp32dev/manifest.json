@@ -5,13 +5,13 @@
   "flash_mode": "dio",
   "flash_freq": "40m",
   "flash_size": "4MB",
-  "built_at_utc": "2026-12-05T13:37:31Z",
+  "built_at_utc": "2026-12-14T00:54:11Z",
   "images": [
     {
       "offset": "0x1000",
       "file": "bootloader.bin",
-      "size": 17536,
-      "sha256": "3d234a7471f67b013686dabd4dee7c1fa915c9928463616a94bc9297acf1abf8"
+      "size": 25648,
+      "sha256": "d992dc883a3cfb9354cdb780a29e03cdb9f3a484bc32362a80f9f801763ed0a0"
     },
     {
       "offset": "0x8000",
@@ -21,15 +21,15 @@
     },
     {
       "offset": "0xe000",
-      "file": "boot_app0.bin",
+      "file": "ota_data_initial.bin",
       "size": 8192,
-      "sha256": "f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0"
+      "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f"
     },
     {
       "offset": "0x10000",
       "file": "firmware.bin",
-      "size": 1183040,
-      "sha256": "395f28f18b00d8bdb21aaacfe7c63622af11168d3ab14fd7a5dbd9910ce5ca53"
+      "size": 1088528,
+      "sha256": "cb335d8f36674c2fe3f74703822fbec22aaed1d95d3204249b35ccbd4fe71a5f"
     }
   ]
 }
