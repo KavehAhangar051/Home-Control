@@ -363,6 +363,7 @@ export function computeThemeCssVariables({
 
   const engineFontFamily =
     themeMode === "pixel" ? `"${PIXEL_FONT_FAMILY}", ${selectedFontFamily}` : selectedFontFamily;
+
   const resolvedHeadingScale = resolveDashboardHeadingScale(headingScale);
 
   const resolvedBodyScale = resolveDashboardBodyScale(bodyScale);
@@ -375,9 +376,11 @@ export function computeThemeCssVariables({
 
   const presetPalette =
     themePreset === "custom" ? legacyPalette : preset[isDark ? "dark" : "light"];
+
   const backgroundOverride = isDark
     ? themeOverrides.darkBackground
     : themeOverrides.lightBackground;
+
   const intensity = isDark ? darkBlackness : lightWhiteness;
 
   const baseBackground = backgroundOverride
@@ -661,6 +664,7 @@ function getFontScaleRules(): string {
  */
 function getPixelThemeRules(isDark: boolean): string {
   const ditherCell = isDark ? "255, 255, 255" : "0, 0, 0";
+
   const ditherSvg =
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E" +
     `%3Crect width='2' height='2' fill='rgba(${ditherCell}, 0.055)'/%3E` +
