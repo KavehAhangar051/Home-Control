@@ -990,6 +990,20 @@ html[data-dashboard-motion="reduced"] *::after {
   scroll-behavior: auto !important;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-dashboard-motion="reduced"]),
+  html:not([data-dashboard-motion="reduced"]) *:not([data-hold-progress]),
+  html:not([data-dashboard-motion="reduced"]) *::before,
+  html:not([data-dashboard-motion="reduced"]) *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: Honors the operating-system reduced-motion preference while preserving the dashboard's independent toggle. */
+    animation: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: Honors reduced motion without stopping hold-confirm progress feedback. */
+    transition: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: Prevents smooth scrolling under the OS reduced-motion preference. */
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Add Segment: distinguish input edges from decorative separators without
    changing the shared Input, Select, slider or icon picker in other views. */
 [data-wizard-root] :is([data-slot="input"], button[aria-haspopup]) {
