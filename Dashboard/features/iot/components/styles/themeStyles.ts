@@ -204,11 +204,13 @@ function applyBackgroundIntensity(color: string, isDark: boolean, intensity: num
   if (value === 70) return color;
 
   const hex = normalized.slice(1);
+
   const source = linearRgbToOklch(
     parseTwoHexDigits(hex, 0),
     parseTwoHexDigits(hex, 2),
     parseTwoHexDigits(hex, 4),
   );
+
   const movingTowardBlack = isDark ? value > 70 : value < 70;
   const range = value > 70 ? 30 : 70;
 
@@ -216,15 +218,15 @@ function applyBackgroundIntensity(color: string, isDark: boolean, intensity: num
   const targetLightness = movingTowardBlack ? 0 : 1;
   const lightness = source.lightness + (targetLightness - source.lightness) * shift;
   const sourceMaximumChroma = getMaximumSrgbChroma(source.lightness, source.hue);
-  const chromaShare =
 
+  const chromaShare =
     sourceMaximumChroma > 0.000001
       ? Math.min(1, Math.max(0, source.chroma / sourceMaximumChroma))
       : 0;
+
   const chroma = getMaximumSrgbChroma(lightness, source.hue) * chromaShare;
   const adjusted = oklchToLinearRgb(lightness, chroma, source.hue);
   const alpha = hex.length === 8 ? hex.slice(6, 8) : "";
-
 
   return `#${linearChannelToHex(adjusted.red)}${linearChannelToHex(adjusted.green)}${linearChannelToHex(adjusted.blue)}${alpha}`;
 }
@@ -305,7 +307,9 @@ function lightSurfaceAccent(hex: string): string {
     parseTwoHexDigits(hex, 3),
     parseTwoHexDigits(hex, 5),
   );
+
   const target = Math.min(lightness, 0.48);
+
   const adjusted = oklchToLinearRgb(
     target,
     Math.min(chroma, getMaximumSrgbChroma(target, hue)),
@@ -313,7 +317,6 @@ function lightSurfaceAccent(hex: string): string {
   );
 
   return `#${linearChannelToHex(adjusted.red)}${linearChannelToHex(adjusted.green)}${linearChannelToHex(adjusted.blue)}`;
-
 }
 
 function computeAccentHoverHex(
@@ -358,25 +361,29 @@ export function computeThemeCssVariables({
   themeMode = DEFAULT_DASHBOARD_THEME,
 }: ThemeStylesParams) {
   const selectedFontFamily = getDashboardFontFamilyCss(selectedFont);
+
   const engineFontFamily =
     themeMode === "pixel" ? `"${PIXEL_FONT_FAMILY}", ${selectedFontFamily}` : selectedFontFamily;
   const resolvedHeadingScale = resolveDashboardHeadingScale(headingScale);
+
   const resolvedBodyScale = resolveDashboardBodyScale(bodyScale);
 
   const legacyPalette = isDark
     ? lookupDarkPalette(darkBlackness)
-
     : lookupLightPalette(lightWhiteness);
+
   const preset = getDashboardThemePreset(themePreset);
 
   const presetPalette = themePreset === "custom" ? legacyPalette : preset[isDark ? "dark" : "light"];
   const backgroundOverride = isDark ? themeOverrides.darkBackground : themeOverrides.lightBackground;
   const intensity = isDark ? darkBlackness : lightWhiteness;
+
   const baseBackground = backgroundOverride
     ? (normalizeHexColor(backgroundOverride) ?? presetPalette.bg)
     : presetPalette.bg;
 
   const adjustedBackground = applyBackgroundIntensity(baseBackground, isDark, intensity);
+
   const hasCustomSurface =
     Boolean(normalizeHexColor(backgroundOverride ?? "")) ||
     (themePreset !== "custom" && intensity !== 70);
@@ -385,16 +392,15 @@ export function computeThemeCssVariables({
     ? createTintedSurfacePalette(adjustedBackground, isDark)
     : presetPalette;
 
-
   const backgroundUnderlay = isDark ? "#141415" : "#ffffff";
   const opaquePaletteBackground = compositeHexOver(palette.bg, backgroundUnderlay);
   const paletteIsDark = getContrastingForeground(opaquePaletteBackground, "#ffffff") === "#ffffff";
-
 
   const baseAccent3 = themePreset === "custom" ? accent3 : preset.accent3;
   const baseAccent4 = themePreset === "custom" ? accent4 : preset.accent4;
   const primaryAccent = themeOverrides.primaryAccent ?? baseAccent3;
   const secondaryAccent = themeOverrides.secondaryAccent ?? baseAccent4;
+
   const isDefaultAccent3 =
     !themeOverrides.primaryAccent &&
     (baseAccent3.toUpperCase() === "#E5E7EB" || baseAccent3.toUpperCase() === "#EDEDED");
@@ -402,15 +408,17 @@ export function computeThemeCssVariables({
   let resolvedAccent3 = primaryAccent;
 
   if (!paletteIsDark && !themeOverrides.primaryAccent) {
-
     if (isDefaultAccent3) resolvedAccent3 = "#171717";
     else if (themePreset !== "custom") resolvedAccent3 = lightSurfaceAccent(baseAccent3);
   }
 
   const opaqueAccent3 = compositeHexOver(resolvedAccent3, opaquePaletteBackground);
+
   const resolvedAccent4Secondary =
     themePreset === "custom" && !themeOverrides.secondaryAccent ? accent4Secondary : secondaryAccent;
+
   const opaqueAccent4 = compositeHexOver(secondaryAccent, opaquePaletteBackground);
+
   const opaqueAccent4Secondary = compositeHexOver(
     resolvedAccent4Secondary,
     opaquePaletteBackground,
@@ -657,6 +665,7 @@ function getPixelThemeRules(isDark: boolean): string {
     `%3Crect width='2' height='2' fill='rgba(${ditherCell}, 0.055)'/%3E` +
     `%3Crect x='2' y='2' width='2' height='2' fill='rgba(${ditherCell}, 0.055)'/%3E` +
     "%3C/svg%3E";
+
   const hardShadow = isDark ? "3px 3px 0 0 rgba(0, 0, 0, 0.55)" : "3px 3px 0 0 rgba(0, 0, 0, 0.3)";
 
   return `
