@@ -1,17 +1,16 @@
 import type { Segment } from "@/features/iot";
-import { useIoTStore } from "@/features/iot";
-import {
-  isCloudflareEnabled,
-  updateAnalogPinOnCloudflare,
-  updateBatchPinsOnCloudflare,
-} from "@/features/iot";
-import { getLocalWs } from "@/features/iot";
-import { publishAnalogOutputCommand, publishBatchPinCommand } from "@/features/iot";
 import {
   clampAnalogValue,
   clampPwmResolution,
+  getLocalWs,
   isAnalogOutputSegment,
+  isCloudflareEnabled,
   percentToAnalogDuty,
+  publishAnalogOutputCommand,
+  publishBatchPinCommand,
+  updateAnalogPinOnCloudflare,
+  updateBatchPinsOnCloudflare,
+  useIoTStore,
 } from "@/features/iot";
 
 export interface LightingFrameEntry {
@@ -25,6 +24,19 @@ type LocalWsCommand =
   | { command: "set_state"; pin: number; value: number };
 
 const WS_OPEN_READY_STATE = 1;
+
+async function persistWithDiagnostics(
+  operation: () => Promise<{ success: boolean; message: string }>,
+  failureContext: string,
+): Promise<void> {
+  try {
+    const result = await operation();
+
+    if (!result.success) console.warn(failureContext, result.message);
+  } catch (error) {
+    console.warn(failureContext, error);
+  }
+}
 
 function dispatchLocalWsJson(payload: LocalWsCommand): boolean {
   const store = useIoTStore.getState();
@@ -40,6 +52,7 @@ function dispatchLocalWsJson(payload: LocalWsCommand): boolean {
 
     return true;
   } catch {
+    // A failed local send selects the existing MQTT fallback in dispatchLightingFrame.
     return false;
   }
 }
@@ -133,7 +146,12 @@ export async function persistSettledLightingOutputs(segments: Segment[]): Promis
 
     if (isAnalogOutputSegment(segment)) {
       const duty = store.pinsAnalogValue[segment.pin] ?? 0;
-      analogPromises.push(updateAnalogPinOnCloudflare(segment.pin, duty).catch(() => undefined));
+      analogPromises.push(
+        persistWithDiagnostics(
+          () => updateAnalogPinOnCloudflare(segment.pin, duty),
+          `[Lighting] Failed to persist settled analog output for pin ${segment.pin} to Cloudflare.`,
+        ),
+      );
     } else {
       digitalActions.push({ pin: segment.pin, state: Boolean(store.pinsState[segment.pin]) });
     }
@@ -142,7 +160,14 @@ export async function persistSettledLightingOutputs(segments: Segment[]): Promis
   const tasks: Promise<unknown>[] = [...analogPromises];
 
   if (digitalActions.length > 0) {
-    tasks.push(updateBatchPinsOnCloudflare(digitalActions).catch(() => undefined));
+    tasks.push(
+      persistWithDiagnostics(
+        () => updateBatchPinsOnCloudflare(digitalActions),
+        `[Lighting] Failed to persist settled digital outputs to Cloudflare for pins ${digitalActions
+          .map(({ pin }) => pin)
+          .join(", ")}.`,
+      ),
+    );
   }
 
   if (tasks.length > 0) {
