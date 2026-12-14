@@ -662,23 +662,32 @@ void setupEventBus() {
     }
   }
 
-  // Register all event listeners
-  eventBus.on<PinStateChangeRequestEvent>(onPinChangeRequest);
-  eventBus.on<SegmentAddRequestEvent>(onSegmentAdd);
-  eventBus.on<SegmentRemoveRequestEvent>(onSegmentRemove);
-  eventBus.on<SegmentUpdateRuleRequestEvent>(onSegmentUpdateRule);
-  eventBus.on<SegmentUpdateAnalogInputConfigRequestEvent>(onSegmentUpdateAnalogInputConfig);
-  eventBus.on<AnalogInputReadRequestEvent>(onAnalogInputReadRequest);
-  eventBus.on<AuxNodeUpsertRequestEvent>(onAuxNodeUpsert);
-  eventBus.on<AuxNodeRemoveRequestEvent>(onAuxNodeRemove);
-  eventBus.on<VirtualSegmentAddRequestEvent>(onVirtualSegmentAdd);
-  eventBus.on<VirtualPinCommandEvent>(onVirtualPinCommand);
-  eventBus.on<AuxNodesBootstrappedEvent>(onAuxNodesBootstrapped);
-  eventBus.on<PinStateChangedEvent>(onPinChanged);
-  eventBus.on<ConfigLoadedEvent>(onConfigLoaded);
-  eventBus.on<StateSyncRequestEvent>(onStateSyncRequest);
-  eventBus.on<NetworkStatusEvent>(onNetworkStatus);
-  eventBus.on<CloudSyncRequestEvent>(onCloudSyncRequest);
-  eventBus.on<CloudRuleEventRequestEvent>(onCloudRuleEvent);
-  eventBus.on<LightingEffectCommandEvent>(onLightingEffectCommand);
+  // Attach EventBus v2 lock-free MPSC async pump directly to Executor v2 (0% idle CPU, Wake-on-Post)
+  eventBus.attachExecutor(&executor, static_cast<uint8_t>(uniuno::TaskPriority::Normal));
+
+  // Register all event listeners (Tier 1 zero-closure stateless path: 0 ClosurePool slots used!)
+  // - Hardware/Control commands: Sync + Realtime/High priority for immediate actuation
+  // - State/Cloud/Virtual telemetry: Async deferred via lock-free MPSC ring so GPIO & RuleEngine
+  //   never block on JSON formatting, WebSocket broadcasts, MQTT publishes, or TLS I/O.
+  eventBus.on<PinStateChangeRequestEvent>(onPinChangeRequest, uniuno::EventPriority::Realtime);
+  eventBus.on<LightingEffectCommandEvent>(onLightingEffectCommand, uniuno::EventPriority::High);
+  eventBus.on<SegmentAddRequestEvent>(onSegmentAdd, uniuno::EventPriority::Normal);
+  eventBus.on<SegmentRemoveRequestEvent>(onSegmentRemove, uniuno::EventPriority::Normal);
+  eventBus.on<SegmentUpdateRuleRequestEvent>(onSegmentUpdateRule, uniuno::EventPriority::Normal);
+  eventBus.on<SegmentUpdateAnalogInputConfigRequestEvent>(onSegmentUpdateAnalogInputConfig,
+                                                          uniuno::EventPriority::Normal);
+  eventBus.on<AnalogInputReadRequestEvent>(onAnalogInputReadRequest, uniuno::EventPriority::High);
+  eventBus.on<AuxNodeUpsertRequestEvent>(onAuxNodeUpsert, uniuno::EventPriority::Normal);
+  eventBus.on<AuxNodeRemoveRequestEvent>(onAuxNodeRemove, uniuno::EventPriority::Normal);
+  eventBus.on<VirtualSegmentAddRequestEvent>(onVirtualSegmentAdd, uniuno::EventPriority::Normal);
+  eventBus.on<AuxNodesBootstrappedEvent>(onAuxNodesBootstrapped, uniuno::EventPriority::Normal);
+  eventBus.on<ConfigLoadedEvent>(onConfigLoaded, uniuno::EventPriority::Normal);
+  eventBus.on<StateSyncRequestEvent>(onStateSyncRequest, uniuno::EventPriority::Low);
+  eventBus.on<NetworkStatusEvent>(onNetworkStatus, uniuno::EventPriority::High);
+  eventBus.on<CloudRuleEventRequestEvent>(onCloudRuleEvent, uniuno::EventPriority::Low);
+
+  // Non-blocking Async Deferred events (trivially-copyable <= 20B; pumped on Executor Normal tier)
+  eventBus.onAsync<PinStateChangedEvent>(onPinChanged, uniuno::EventPriority::Normal);
+  eventBus.onAsync<VirtualPinCommandEvent>(onVirtualPinCommand, uniuno::EventPriority::High);
+  eventBus.onAsync<CloudSyncRequestEvent>(onCloudSyncRequest, uniuno::EventPriority::Low);
 }

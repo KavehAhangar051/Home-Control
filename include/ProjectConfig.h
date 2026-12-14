@@ -322,6 +322,42 @@
 #endif
 #endif
 
+/// Shared SBO closure pool slots for capturing lambdas (stateless fns/lambdas & raw delegates use 0 slots)
+#ifndef ACHAEMENID_EVENT_BUS_CLOSURE_POOL_SLOTS
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_EVENT_BUS_CLOSURE_POOL_SLOTS 12
+#else
+#define ACHAEMENID_EVENT_BUS_CLOSURE_POOL_SLOTS 6
+#endif
+#endif
+
+/// Lock-free MPSC async event ring capacity (MUST be a power of two)
+#ifndef ACHAEMENID_EVENT_BUS_ASYNC_QUEUE_CAPACITY
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_EVENT_BUS_ASYNC_QUEUE_CAPACITY 32
+#else
+#define ACHAEMENID_EVENT_BUS_ASYNC_QUEUE_CAPACITY 16
+#endif
+#endif
+
+/// Maximum inline payload size (bytes) for trivially-copyable async events (post / EventDelivery::Async)
+#ifndef ACHAEMENID_EVENT_BUS_ASYNC_MAX_PAYLOAD
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_EVENT_BUS_ASYNC_MAX_PAYLOAD 64
+#else
+#define ACHAEMENID_EVENT_BUS_ASYNC_MAX_PAYLOAD 48
+#endif
+#endif
+
+/// Max async events drained per Executor slice before yielding to keep Realtime latency bounded
+#ifndef ACHAEMENID_EVENT_BUS_DRAIN_BUDGET
+#if ACHAEMENID_TARGET_ESP32S3
+#define ACHAEMENID_EVENT_BUS_DRAIN_BUDGET 8
+#else
+#define ACHAEMENID_EVENT_BUS_DRAIN_BUDGET 6
+#endif
+#endif
+
 /// Max concurrent analog input slots in PinStateManager (ESP32-S3 has 10 Wi-Fi-safe ADC1 channels GPIO 1..10;
 /// ESP32 Classic has 6..8)
 #ifndef ACHAEMENID_MAX_ANALOG_SLOTS
