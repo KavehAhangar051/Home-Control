@@ -87,7 +87,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
     const description =
       this.props.fallbackDescription ??
-      "در بارگذاری یا اجرای این قسمت مشکلی پیش آمد. می‌توانید دوباره تلاش کنید.";
+      "این بخش بارگذاری نشد. دوباره تلاش کن.";
 
     return (
       <div
