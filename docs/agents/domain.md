@@ -1,14 +1,9 @@
-# Domain Guide for Agents — Home-Control-Dashboard
+# Agent Domain Guide
 
-This guide defines domain expectations for AI/SI agents working on smart-home entities, telemetry, voice/automation controls, and device state in **Home-Control-Dashboard**.
+Domain boundaries for **Home-Control-Dashboard** (complements `AGENTS.md` and `.ai-architect/architecture-contract.yaml`).
 
-## 1. Priority Order on Conflict
-1. Safety & hardware action boundaries (`docs/AI-HARDWARE-ACTION-BOUNDARY.md`)
-2. Architecture contract & repository conventions (`.ai-architect/architecture-contract.yaml` and `AGENTS.md`)
-3. Domain rules in this guide and relevant `agents/skills/`
-
-## 2. Domain Rules
-- Keep entity states, telemetry parsing, and WebSocket/MQTT protocol handling well-typed and decoupled from UI rendering components.
-- Handle missing, stale, or out-of-range sensor and device telemetry safely without assuming nominal values.
-- Treat physical actuation, power/relay/contactor switching, locks, and safety-critical commands as high-impact per `docs/AI-HARDWARE-ACTION-BOUNDARY.md`.
-- Report exact verification results and any unexecuted checks before finishing.
+- **UI & Dashboard (`app/`, `components/`, `features/dashboard/`, `features/lighting/`):** Keep protocol/hardware logic out of UI; preserve UI animations when enabled.
+- **Mobile & Native (`capacitor.config.json`, `lib/capacitor/`, `lib/permissions.ts`, `lib/haptics.ts`):** Isolate platform guards and verify mobile build/config impact.
+- **Realtime & Hardware (`features/iot/`, `lib/`, `docs/websocket-protocol-*.md`, `rust/`, `assemblyscript/`):** Enforce `docs/AI-HARDWARE-ACTION-BOUNDARY.md`.
+- **Auth & Settings (`features/auth/`, `features/settings/`, `lib/authSessionBridge.ts`, `lib/localDb/`):** Keep session, settings, and local sync boundaries consistent.
+- **Voice & AI (`lib/audio/`, `docs/VOICE-AI-GUIDE.md`, `docs/smart-home-voice-intelligence.md`):** Handle fallbacks and voice/AI constraints cleanly.
