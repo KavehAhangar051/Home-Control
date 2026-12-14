@@ -1,3 +1,7 @@
+## Dashboard 1.54.1 — Compact voice command cards
+
+- Show ordered action chips, expand long lists, and flag missing targets even when collapsed.
+
 ## Dashboard 1.54.0 — Voice settings and command editing
 
 - Activate an installed speech model and its engine together, including on import. Switch back to manual Android speech without deleting models.

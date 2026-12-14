@@ -15,22 +15,46 @@ export function createActionRow(action: AutomationAction): VoiceActionRow {
   return { key: `voice-action-${++nextKey}`, action: { ...action } };
 }
 
-export function describeVoiceAction(
-  action: AutomationAction,
-  segments: Segment[],
-  macros: Macro[],
-) {
+const previewLimit = 3;
+
+function describeVoiceAction(action: AutomationAction, segments: Segment[], macros: Macro[]) {
   if (action.targetMacro !== undefined) {
     const macro = macros.find((item) => item.id === action.targetMacro);
 
-    return macro ? `ماکرو: ${macro.title}` : "ماکرو در دسترس نیست";
+    return {
+      name: macro?.title || "ماکرو",
+      label: macro ? "ماکرو" : "در دسترس نیست",
+      missing: !macro,
+    };
   }
 
   const segment = segments.find((item) => item.pin === action.targetPin);
-
-  if (!segment) return `قطعه در دسترس نیست (${action.targetPin || "—"})`;
-
   const state = action.actionOn === undefined ? "وضعیت نامشخص" : action.actionOn ? "روشن" : "خاموش";
 
-  return `${segment.title || segment.pin}: ${state}`;
+  return {
+    name: segment ? segment.title || segment.pin : `قطعه (${action.targetPin || "—"})`,
+    label: segment ? state : "در دسترس نیست",
+    missing: !segment,
+  };
+}
+
+export function voiceActionPreview(
+  actions: AutomationAction[],
+  segments: Segment[],
+  macros: Macro[],
+  expanded: boolean,
+) {
+  const items = actions.map((action, position) => ({
+    // Read-only slots follow execution order, including identical repeated targets.
+    position,
+    ...describeVoiceAction(action, segments, macros),
+  }));
+
+  const overflow = items.slice(previewLimit);
+
+  return {
+    visible: expanded ? items : items.slice(0, previewLimit),
+    extraCount: overflow.length,
+    hiddenMissing: expanded ? 0 : overflow.filter((item) => item.missing).length,
+  };
 }

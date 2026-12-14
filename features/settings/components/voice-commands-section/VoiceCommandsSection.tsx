@@ -8,7 +8,7 @@ import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { SpeechModelManager } from "./SpeechModelManager";
 import { VoiceCommandEditCard, VoiceCommandViewCard } from "./VoiceCommandCard";
 import { VoiceTranscriptOverlay } from "./VoiceTranscriptOverlay";
-import { createActionRow, describeVoiceAction, type VoiceActionRow } from "./voiceActions";
+import { createActionRow, type VoiceActionRow } from "./voiceActions";
 
 export default function VoiceCommandsSection() {
   const isAndroidNative = useIsAndroidNative();
@@ -150,9 +150,8 @@ export default function VoiceCommandsSection() {
               <VoiceCommandViewCard
                 key={cmd.id}
                 cmd={cmd}
-                summary={cmd.actions
-                  .map((action) => describeVoiceAction(action, segments, macros))
-                  .join(" · ")}
+                segments={segments}
+                macros={macros}
                 onEditStart={() => {
                   setDraftId(null);
                   setEditingCommandId(cmd.id);
