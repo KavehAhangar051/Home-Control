@@ -55,6 +55,14 @@ BootManager::BootManager()
 BootManager::~BootManager() {
   bootTaskHandle_.cancel();
   monitorTaskHandle_.cancel();
+  restartTaskHandle_.cancel();
+#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
+  if (wifiEventRegistered_) {
+    WiFi.removeEvent(wifiDisconnectEventId_);
+    wifiEventRegistered_ = false;
+    wifiDisconnectEventId_ = 0U;
+  }
+#endif
 }
 
 void BootManager::initMdnsIdentity() {
@@ -203,13 +211,29 @@ void BootManager::beginWifiConnectAttempt(bool initialBoot) {
     bootTaskHandle_.cancel();
   }
   if (ctx_.executor != nullptr) {
-    auto bootFuture = uniuno::create_future([this] { return this->bootPollFn(); });
     bootTaskHandle_ =
-        ctx_.executor->executeInterval(bootFuture, 50, [this](uniuno::Error e) { this->bootErrorFn(std::move(e)); });
-    if (bootTaskHandle_) {
-      bootTaskHandle_.setPriority(uniuno::TaskPriority::Background);
-    }
+        ctx_.executor->executeRawEventDriven(&BootManager::bootTaskThunk, this, uniuno::TaskPriority::Background);
+    bootTaskHandle_.scheduleAfter(50);
   }
+}
+
+uniuno::AsyncState BootManager::bootTaskThunk(void* ctx) {
+  auto* self = static_cast<BootManager*>(ctx);
+  if (UNLIKELY(self == nullptr)) return uniuno::AsyncState::Resolved;
+  return self->pollBootTaskStep();
+}
+
+uniuno::AsyncState BootManager::pollBootTaskStep() {
+  auto res = bootPollFn();
+  if (res.is_pending()) {
+    bootTaskHandle_.scheduleAfter(50);
+    return uniuno::AsyncState::Pending;
+  }
+  if (UNLIKELY(res.is_rejected())) {
+    bootErrorFn(*res.get_error());
+    return uniuno::AsyncState::Rejected;
+  }
+  return uniuno::AsyncState::Resolved;
 }
 
 uniuno::AsyncResult<void> BootManager::bootPollFn() {
@@ -245,11 +269,13 @@ uniuno::AsyncResult<void> BootManager::bootPollFn() {
       IPAddress ip = WiFi.localIP();
       INFOF("[Boot] WiFi connected (IP: %d.%d.%d.%d). Starting mDNS & network services.", ip[0], ip[1], ip[2], ip[3]);
       startMdnsResponder(false);
-      // The local WebSocket server must be available in STA mode as well as SoftAP.
-      // begin() is idempotent, so this is also safe after provisioning-mode startup.
-      if (ctx_.startLocalWebSocketServer) ctx_.startLocalWebSocketServer();
+      // Local WebSocket server, MQTT, and Cloudflare WS all subscribe to NetworkStatusEvent{true}.
       NetworkStatusEvent netEvt{true};
-      ctx_.eventBus->dispatch(netEvt);
+      if (ctx_.eventBus != nullptr) {
+        ctx_.eventBus->dispatch(netEvt);
+      } else if (ctx_.startLocalWebSocketServer) {
+        ctx_.startLocalWebSocketServer();
+      }
       lastConnectedCheckCycle_ = uniuno::asm_opt::get_cpu_cycle_count();
       setBootState(BootState::DONE);
       return uniuno::AsyncResult<void>::resolve();
@@ -262,14 +288,32 @@ void BootManager::restartFn() {
   ESP.restart();
 }
 
-void BootManager::bootErrorFn(uniuno::Error e) const {
-  ERRORF("[Boot] Critical Failure: %s. Restarting in 5s...", (const char*)e);
-  if (ctx_.appTimer != nullptr) {
-    ctx_.appTimer->setTimeout(uniuno::makeStaticFunction(&BootManager::restartFn), 5000);
-  } else {
-    delay(5000);
-    ESP.restart();
+uniuno::AsyncState BootManager::restartTaskThunk(void*) {
+  ESP.restart();
+  return uniuno::AsyncState::Resolved;
+}
+
+void BootManager::scheduleRestartAsync(uint32_t delayMs) {
+  if (ctx_.executor != nullptr) {
+    restartTaskHandle_.cancel();
+    restartTaskHandle_ =
+        ctx_.executor->executeRawEventDriven(&BootManager::restartTaskThunk, nullptr, uniuno::TaskPriority::Background);
+    if (restartTaskHandle_.isValid()) {
+      restartTaskHandle_.scheduleAfter(delayMs);
+      return;
+    }
   }
+  if (ctx_.appTimer != nullptr) {
+    ctx_.appTimer->setTimeout(uniuno::makeStaticFunction(&BootManager::restartFn), delayMs);
+    return;
+  }
+  delay(delayMs);
+  ESP.restart();
+}
+
+void BootManager::bootErrorFn(uniuno::Error e) {
+  ERRORF("[Boot] Critical Failure: %s. Restarting in 5s...", (const char*)e);
+  scheduleRestartAsync(5000U);
 }
 
 void BootManager::sendCaptiveRedirect() {
@@ -692,12 +736,7 @@ void BootManager::handleSaveWifi() {
       "شماست...</p>"
       "</body></html>");
 
-  if (ctx_.appTimer != nullptr) {
-    ctx_.appTimer->setTimeout(uniuno::makeStaticFunction(&BootManager::restartFn), 600);
-  } else {
-    delay(350);
-    ESP.restart();
-  }
+  scheduleRestartAsync(600U);
 }
 
 void BootManager::ensureProvisioningServers() {
@@ -890,17 +929,29 @@ void BootManager::pollMonitorStep() {
   if (LIKELY(gate == POLL_GATE_MONITOR_WIFI)) {
     lastConnectedCheckCycle_ = uniuno::asm_opt::get_cpu_cycle_count();
     if (LIKELY(ctx_.network != nullptr && ctx_.network->isConnected())) {
+#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
+      // Sleep at 0% CPU when Wi-Fi disconnect event hook is active; wake instantly on disconnect.
+      if (!wifiEventRegistered_) {
+        monitorTaskHandle_.scheduleAfter(500);
+      }
+#else
       monitorTaskHandle_.scheduleAfter(500);
+#endif
       return;
     }
 
     const unsigned long now = millis();
     if (!uniuno::asm_opt::is_timer_expired(now, lastReconnectAttempt_ + 5000)) {
-      monitorTaskHandle_.scheduleAfter(500);
+      const uint32_t remainingMs = static_cast<uint32_t>((lastReconnectAttempt_ + 5000UL) - now);
+      monitorTaskHandle_.scheduleAfter(remainingMs > 5000U ? 500U : (remainingMs < 50U ? 50U : remainingMs));
       return;
     }
 
     lastReconnectAttempt_ = now;
+    if (ctx_.eventBus != nullptr) {
+      NetworkStatusEvent netDownEvt{false};
+      ctx_.eventBus->dispatch(netDownEvt);
+    }
     WARNING("[Network] WiFi disconnected. Retrying saved networks.");
     beginWifiConnectAttempt(false);
     return;
@@ -1069,6 +1120,20 @@ void BootManager::startBootSequenceAsync(const BootContext& ctx) {
     monitorTaskHandle_ =
         ctx_.executor->executeRawEventDriven(&BootManager::monitorTaskThunk, this, uniuno::TaskPriority::Background);
   }
+#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
+  if (!wifiEventRegistered_ && monitorTaskHandle_.isValid()) {
+    // Wake Core 1 monitorTaskHandle_ directly from Core 0 Wi-Fi event task on STA disconnect
+    // (TaskHandle::wake() is 100% IRAM & cross-core atomic), eliminating 500ms connected polling.
+    wifiDisconnectEventId_ = static_cast<size_t>(WiFi.onEvent(
+        [this](WiFiEvent_t, WiFiEventInfo_t) {
+          if (this->hotPollGate_ == POLL_GATE_MONITOR_WIFI) {
+            this->monitorTaskHandle_.wake();
+          }
+        },
+        ARDUINO_EVENT_WIFI_STA_DISCONNECTED));
+    wifiEventRegistered_ = true;
+  }
+#endif
   syncHotPollGate();
 
   initMdnsIdentity();

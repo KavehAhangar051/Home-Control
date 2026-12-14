@@ -29,6 +29,7 @@ public:
   /// Polled on Core 1 by AchaemenidMQTT::loop().
   void poll(uint32_t nowMs);
   bool isRetryScheduled() const { return _retryPending.load(std::memory_order_acquire); }
+  uint32_t getRemainingRetryDelayMs(uint32_t nowMs) const;
 
 private:
   AchaemenidMQTT* _mqttClient;

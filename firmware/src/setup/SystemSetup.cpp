@@ -223,6 +223,7 @@ void setupMqtt() {
     }
   });
   mqttClient.attachExecutor(&executor);
+  mqttClient.attachEventBus(&eventBus);
 }
 
 void setupWebSocket() {

@@ -60,7 +60,8 @@ struct ActionDispatchView {
 /**
  * @brief Helper to update physical pin state (digital or analog PWM) and dispatch state change event.
  */
-HOT_PATH void applyState(int targetPin, bool stateToApply, int16_t analogValue, RuleContext& ctx) {
+HOT_PATH void applyState(int targetPin, bool stateToApply, int16_t analogValue, RuleContext& ctx,
+                         bool coalesceTelemetry = false) {
   if (UNLIKELY(ctx.pinManager == nullptr)) return;
 
   // Normal rule transition cancels any active lighting effect on this pin without overriding the new target state.
@@ -94,7 +95,12 @@ HOT_PATH void applyState(int targetPin, bool stateToApply, int16_t analogValue, 
       const uint8_t actualRes = ctx.pinManager->getPinPwmResolution(targetPin);
       PinStateChangedEvent changed{targetPin,    actualState, true, PinStateChangeOrigin::Automation,
                                    actualAnalog, actualRes};
-      ctx.eventBus->dispatch(changed);
+      if (coalesceTelemetry) {
+        // Collapse rapid proportional PWM tracking bursts per pin in the lock-free async ring.
+        ctx.eventBus->postCoalesced(changed, static_cast<uint32_t>(targetPin) + 1U, uniuno::EventPriority::Normal);
+      } else {
+        ctx.eventBus->dispatch(changed);
+      }
     }
   } else {
     WARNINGF("[Rule] Action failed: target GPIO %d is not registered as an output segment", targetPin);
@@ -321,7 +327,7 @@ HOT_PATH void ActionExecutor::applyProportionalAnalog(int targetPin, uint16_t ta
   if (UNLIKELY(ctx.pinManager == nullptr || !ctx.pinManager->isAnalogOutputPin(targetPin))) return;
   const int16_t clamped = targetDuty > MAX_ANALOG_OUTPUT_VALUE ? static_cast<int16_t>(MAX_ANALOG_OUTPUT_VALUE)
                                                                : static_cast<int16_t>(targetDuty);
-  applyState(targetPin, clamped > 0, clamped, ctx);
+  applyState(targetPin, clamped > 0, clamped, ctx, true);
 }
 
 HOT_PATH bool ActionExecutor::executeFromMasks(const RuleAction* actions, uint16_t uncondMask, uint16_t condMask,

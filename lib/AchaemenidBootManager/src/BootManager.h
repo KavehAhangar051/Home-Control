@@ -71,6 +71,11 @@ private:
   std::unique_ptr<DNSServer> dnsServer_;
   uniuno::TaskHandle bootTaskHandle_;
   uniuno::TaskHandle monitorTaskHandle_;
+  uniuno::TaskHandle restartTaskHandle_;
+#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
+  size_t wifiDisconnectEventId_ = 0U;
+  bool wifiEventRegistered_ = false;
+#endif
 
   String apSsid_;
   char mdnsHostname_[33];
@@ -82,7 +87,17 @@ private:
       hotPollGate_ = networkReady_ ? POLL_GATE_MONITOR_WIFI : POLL_GATE_IDLE;
       if (monitorTaskHandle_.isValid()) {
         if (networkReady_) {
+#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
+          // Event-driven Wi-Fi supervision: sleep at 0% CPU while STA is connected;
+          // ARDUINO_EVENT_WIFI_STA_DISCONNECTED wakes monitorTaskHandle_ immediately.
+          if (wifiEventRegistered_ && ctx_.network != nullptr && ctx_.network->isConnected()) {
+            monitorTaskHandle_.sleep();
+          } else {
+            monitorTaskHandle_.scheduleAfter(500);
+          }
+#else
           monitorTaskHandle_.scheduleAfter(500);
+#endif
         } else {
           monitorTaskHandle_.sleep();
         }
@@ -106,8 +121,12 @@ private:
   }
 
   uniuno::AsyncResult<void> bootPollFn();
-  void bootErrorFn(uniuno::Error e) const;
+  void bootErrorFn(uniuno::Error e);
+  static uniuno::AsyncState bootTaskThunk(void* ctx);
+  uniuno::AsyncState pollBootTaskStep();
   static uniuno::AsyncState monitorTaskThunk(void* ctx);
+  static uniuno::AsyncState restartTaskThunk(void* ctx);
+  void scheduleRestartAsync(uint32_t delayMs);
   void pollMonitorStep();
   void pollProvisioningIdleCheck();
 

@@ -18,12 +18,81 @@
 #include <IHwModuleStorage.h>
 #include <WiFi.h>
 #include <Arduino.h>
-#include <freertos/FreeRTOS.h>
-#include <freertos/semphr.h>
 #include <cstdio>
 #include <memory>
 
-static SemaphoreHandle_t segmentStorageMutex = nullptr;
+namespace {
+
+constexpr uint8_t kNvsDirtySegments = 1U << 0;
+constexpr uint8_t kNvsDirtyAuxNodes = 1U << 1;
+constexpr uint8_t kNvsDirtyHwModules = 1U << 2;
+constexpr uint32_t kNvsPersistDebounceMs = 250UL;
+
+uint8_t s_nvsDirtyMask = 0U;
+const char* s_nvsLastReason = "batch";
+uniuno::TaskHandle s_nvsPersistTask;
+uniuno::TaskHandle s_restartTask;
+
+void flushPendingNvsPersistence() {
+  const uint8_t mask = s_nvsDirtyMask;
+  if (mask == 0U) return;
+  const char* reason = (s_nvsLastReason != nullptr) ? s_nvsLastReason : "batch";
+
+  if ((mask & kNvsDirtyAuxNodes) != 0U) {
+    s_nvsDirtyMask &= static_cast<uint8_t>(~kNvsDirtyAuxNodes);
+    if (auxNodeStorage != nullptr) {
+      auxNodeStorage->saveAuxNodes(auxNodeManager);
+    } else {
+      WARNINGF("[AuxStorage] Cannot persist after %s: storage unavailable", reason);
+    }
+  }
+
+  if ((mask & kNvsDirtyHwModules) != 0U) {
+    s_nvsDirtyMask &= static_cast<uint8_t>(~kNvsDirtyHwModules);
+    if (hwModuleStorage != nullptr) {
+      hwModuleStorage->saveHwModules(hwModuleManager);
+    } else {
+      WARNINGF("[HwModStorage] Cannot persist after %s: storage unavailable", reason);
+    }
+  }
+
+  if ((mask & kNvsDirtySegments) != 0U) {
+    s_nvsDirtyMask &= static_cast<uint8_t>(~kNvsDirtySegments);
+    if (segmentStorage != nullptr) {
+      // Persist one segment at a time. Streaming from PinManager avoids large ParseResult allocations.
+      if (!segmentStorage->saveSegmentConfig(pinManager)) {
+        ERRORF("[SegStorage] Failed to persist segment configuration after %s; previous NVS bank remains active",
+               reason);
+      }
+    } else {
+      WARNINGF("[SegStorage] Cannot persist after %s: storage unavailable", reason);
+    }
+  }
+}
+
+uniuno::AsyncState nvsPersistTaskThunk(void*) {
+  flushPendingNvsPersistence();
+  return uniuno::AsyncState::Pending;
+}
+
+uniuno::AsyncState delayedRestartThunk(void*) {
+  Serial.flush();
+  ESP.restart();
+  return uniuno::AsyncState::Resolved;
+}
+
+void scheduleNvsPersist(uint8_t dirtyBit, const char* reason) {
+  s_nvsDirtyMask |= dirtyBit;
+  s_nvsLastReason = reason;
+  if (s_nvsPersistTask.isValid()) {
+    // Coalesce bursts of segment/rule/aux/hw updates into one deferred Background NVS flush.
+    s_nvsPersistTask.scheduleAfter(kNvsPersistDebounceMs);
+  } else {
+    flushPendingNvsPersistence();
+  }
+}
+
+} // namespace
 
 static void publishLocalOrMqttState(const char* payload, size_t len, bool warnOnMqttFailure = false, int pin = -1,
                                     const char* source = nullptr) {
@@ -47,62 +116,22 @@ static void publishLocalOrMqttState(const char* payload, size_t len, bool warnOn
 }
 
 static void persistCurrentSegmentConfig(const char* reason) {
-  if (segmentStorage == nullptr) {
-    WARNINGF("[SegStorage] Cannot persist after %s: storage unavailable", reason);
-    return;
-  }
-
-  if (segmentStorageMutex != nullptr) {
-    xSemaphoreTake(segmentStorageMutex, portMAX_DELAY);
-  }
-
-  // Persist one segment at a time. ParseResult embeds 48 full RuleConfig objects
-  // and can exceed the largest contiguous heap block after Wi-Fi/TLS startup.
-  // Streaming from PinManager avoids this large transient allocation entirely.
-  if (!segmentStorage->saveSegmentConfig(pinManager)) {
-    ERRORF("[SegStorage] Failed to persist segment configuration after %s; previous NVS bank remains active", reason);
-  }
-
-  if (segmentStorageMutex != nullptr) {
-    xSemaphoreGive(segmentStorageMutex);
-  }
+  scheduleNvsPersist(kNvsDirtySegments, reason);
 }
 
 static void persistCurrentAuxNodeConfig(const char* reason) {
-  if (auxNodeStorage == nullptr) {
-    WARNINGF("[AuxStorage] Cannot persist after %s: storage unavailable", reason);
-    return;
-  }
-
-  if (segmentStorageMutex != nullptr) {
-    xSemaphoreTake(segmentStorageMutex, portMAX_DELAY);
-  }
-
-  auxNodeStorage->saveAuxNodes(auxNodeManager);
-
-  if (segmentStorageMutex != nullptr) {
-    xSemaphoreGive(segmentStorageMutex);
-  }
+  scheduleNvsPersist(kNvsDirtyAuxNodes, reason);
 }
 
 static void persistCurrentHwModuleConfig(const char* reason) {
-  if (hwModuleStorage == nullptr) {
-    WARNINGF("[HwModStorage] Cannot persist after %s: storage unavailable", reason);
-    return;
-  }
-
-  if (segmentStorageMutex != nullptr) {
-    xSemaphoreTake(segmentStorageMutex, portMAX_DELAY);
-  }
-
-  hwModuleStorage->saveHwModules(hwModuleManager);
-
-  if (segmentStorageMutex != nullptr) {
-    xSemaphoreGive(segmentStorageMutex);
-  }
+  scheduleNvsPersist(kNvsDirtyHwModules, reason);
 }
 
 static void dispatchVirtualCommandIfApplicable(int pin, bool state, int16_t analogValue, uint8_t resolution) {
+  if (!eventBus.hasListeners<VirtualPinCommandEvent>()) {
+    return;
+  }
+
   uint8_t nodeId = AUX_NODE_ID_LOCAL;
   uint8_t remotePin = REMOTE_PIN_UNSET;
   if (!pinManager.getVirtualBinding(pin, nodeId, remotePin)) {
@@ -128,16 +157,23 @@ static void dispatchVirtualCommandIfApplicable(int pin, bool state, int16_t anal
 }
 
 /**
- * @brief Listener: Handles requested pin state changes (e.g. from MQTT).
+ * @brief Realtime Policy Guard: Halts external PinStateChangeRequestEvent via EventPropagation::Stop
+ *        when the target pin is currently owned by a hardware Rule (e.g., button mode).
+ */
+auto guardRuleControlledPinRequest = [](PinStateChangeRequestEvent* evt) -> uniuno::EventPropagation {
+  if (evt == nullptr) return uniuno::EventPropagation::Stop;
+  if (pinManager.getIsHandledByPin(evt->pin)) {
+    WARNINGF("[Event] Pin %d is currently handled by a Rule. Ignoring external request.", evt->pin);
+    return uniuno::EventPropagation::Stop;
+  }
+  return uniuno::EventPropagation::Continue;
+};
+
+/**
+ * @brief Listener: Applies approved pin state change requests directly to hardware.
  */
 auto onPinChangeRequest = [](PinStateChangeRequestEvent* evt) {
   if (evt == nullptr) return;
-
-  // Check if the pin is handled by a rule (e.g., button mode)
-  if (pinManager.getIsHandledByPin(evt->pin)) {
-    WARNINGF("[Event] Pin %d is currently handled by a Rule. Ignoring external request.", evt->pin);
-    return;
-  }
 
   lightingEffects.stopPin(evt->pin, false);
 
@@ -367,16 +403,18 @@ auto onAuxNodesBootstrapped = [](AuxNodesBootstrappedEvent* evt) {
 };
 
 /**
- * @brief Listener: Logs pin state changes (confirmation).
+ * @brief Async Listener 1 (High): Forwards outbound virtual segment transitions to the wireless transport hook.
  */
-auto onPinChanged = [](PinStateChangedEvent* evt) {
-  if (evt == nullptr) return;
+auto onPinChangedVirtualBridge = [](PinStateChangedEvent* evt) {
+  if (evt == nullptr || evt->origin == PinStateChangeOrigin::PhysicalInput) return;
+  dispatchVirtualCommandIfApplicable(evt->pin, evt->state, evt->analogValue, evt->resolution);
+};
 
-  // Forward outbound virtual segment transitions to the wireless transport hook (Phase 2 ESP-NOW).
-  // Never echo inbound remote PhysicalInput updates back to the auxiliary node.
-  if (evt->origin != PinStateChangeOrigin::PhysicalInput) {
-    dispatchVirtualCommandIfApplicable(evt->pin, evt->state, evt->analogValue, evt->resolution);
-  }
+/**
+ * @brief Async Listener 2 (Normal): Broadcasts command ACKs and pin updates over LAN WS / BLE / MQTT.
+ */
+auto onPinChangedLocalAndMqtt = [](PinStateChangedEvent* evt) {
+  if (evt == nullptr) return;
 
   // A command ACK must never be interpreted as a new pin state.
   if (evt->origin == PinStateChangeOrigin::DashboardCommand) {
@@ -436,10 +474,15 @@ auto onPinChanged = [](PinStateChangedEvent* evt) {
           ? (static_cast<size_t>(stateLen) < sizeof(stateBuf) ? static_cast<size_t>(stateLen) : (sizeof(stateBuf) - 1))
           : 0;
   publishLocalOrMqttState(stateBuf, safeStateLen, true, evt->pin, source);
-  // Local ESP rule actions already report their final state here. Cloudflare-originated
-  // commands are acknowledged once after the hardware applies them (sync_pin never replays commands).
-  const bool confirmCloudflareCommand = evt->origin == PinStateChangeOrigin::Cloudflare;
-  if ((evt->syncCloudflare || confirmCloudflareCommand) && wsClient) {
+};
+
+/**
+ * @brief Async Listener 3 (Low): Synchronizes durable pin state and Cloudflare command confirmations.
+ */
+auto onPinChangedCloudflareSync = [](PinStateChangedEvent* evt) {
+  if (evt == nullptr || evt->origin == PinStateChangeOrigin::DashboardCommand || wsClient == nullptr) return;
+  const bool confirmCloudflareCommand = (evt->origin == PinStateChangeOrigin::Cloudflare);
+  if (evt->syncCloudflare || confirmCloudflareCommand) {
     wsClient->syncPinState(evt->pin, evt->state, evt->analogValue, evt->resolution);
   }
 };
@@ -514,13 +557,20 @@ auto onConfigLoaded = [](ConfigLoadedEvent* evt) {
 
   if (wifiChanged && evt->hasParsedConfig) {
     WARNING("[Network] WiFi credentials changed. Restarting to apply saved networks.");
+    flushPendingNvsPersistence();
     mqttClient.disconnect(true);
     if (evt->isWifiProvided() && !hasSavedWifi) {
       WiFi.disconnect(false, true);
     }
     Serial.flush();
-    delay(250);
-    ESP.restart();
+    s_restartTask.cancel();
+    s_restartTask =
+        executor.executeRawEventDriven(&delayedRestartThunk, nullptr, uniuno::TaskPriority::Background);
+    if (s_restartTask.isValid()) {
+      s_restartTask.scheduleAfter(250U);
+    } else {
+      ESP.restart();
+    }
     return;
   }
 
@@ -579,98 +629,100 @@ auto onCloudRuleEvent = [](CloudRuleEventRequestEvent* evt) {
 };
 
 /**
- * @brief Listener: Handles network status changes
+ * @brief Decoupled NetworkStatusEvent Listener 1 (High): Starts local LAN WebSocket server.
  */
-auto onNetworkStatus = [](NetworkStatusEvent* evt) {
-  if (evt == nullptr) return;
-  if (evt->connected) {
-    if (wsServer) wsServer->begin(81);
+auto onNetworkStatusLocalWs = [](NetworkStatusEvent* evt) {
+  if (evt == nullptr || !evt->connected || wsServer == nullptr) return;
+  wsServer->begin(81);
+};
 
-    // Coordinate TLS handshakes so MQTT (RSA-2048) connects first on unfragmented
-    // DRAM and WebSocket never overlaps its TLS handshake with MQTT.
-    mqttClient.setExternalTlsBusyCheck([]() -> bool { return wsClient != nullptr && wsClient->isConnecting(); });
-    if (wsClient) {
-      wsClient->setExternalTlsBusyCheck([]() -> bool { return mqttClient.isConnecting(); });
-    }
-    mqttClient.connect();
-    if (wsClient) {
-      wsClient->setNetworkAvailable(true);
-    }
-  } else {
-    if (wsClient) {
-      wsClient->setNetworkAvailable(false);
-    }
+/**
+ * @brief Decoupled NetworkStatusEvent Listener 2 (Normal): Coordinates MQTT TLS handshake & connect.
+ */
+auto onNetworkStatusMqtt = [](NetworkStatusEvent* evt) {
+  if (evt == nullptr || !evt->connected) return;
+  // Coordinate TLS handshakes so MQTT (RSA-2048) connects first on unfragmented
+  // DRAM and WebSocket never overlaps its TLS handshake with MQTT.
+  mqttClient.setExternalTlsBusyCheck([]() -> bool { return wsClient != nullptr && wsClient->isConnecting(); });
+  mqttClient.connect();
+};
+
+/**
+ * @brief Decoupled NetworkStatusEvent Listener 3 (Low): Coordinates Cloudflare WS availability & TLS gate.
+ */
+auto onNetworkStatusCloudflare = [](NetworkStatusEvent* evt) {
+  if (evt == nullptr || wsClient == nullptr) return;
+  if (evt->connected) {
+    wsClient->setExternalTlsBusyCheck([]() -> bool { return mqttClient.isConnecting(); });
+  }
+  wsClient->setNetworkAvailable(evt->connected);
+};
+
+/**
+ * @brief Async Listener: Broadcasts periodic lighting blink ticks over LAN WS (coalesced per pin).
+ */
+auto onLightingEffectTick = [](LightingEffectTickEvent* evt) {
+  if (evt == nullptr || wsServer == nullptr || !wsServer->hasActiveDashboardClients()) return;
+  char stateBuf[144];
+  const int len =
+      (evt->analogValue >= 0)
+          ? std::snprintf(stateBuf, sizeof(stateBuf),
+                          "{\"type\":\"pin_update\",\"pin\":%d,\"state\":%s,\"value\":%d,\"resolution\":%u,"
+                          "\"source\":\"automation\"}",
+                          evt->pin, evt->state ? "true" : "false", static_cast<int>(evt->analogValue),
+                          static_cast<unsigned int>(evt->resolution))
+          : std::snprintf(stateBuf, sizeof(stateBuf),
+                          "{\"type\":\"pin_update\",\"pin\":%d,\"state\":%s,\"source\":\"automation\"}", evt->pin,
+                          evt->state ? "true" : "false");
+  if (len > 0) {
+    wsServer->broadcastState(stateBuf);
   }
 };
 
-auto onLightingEffectCommand = [](LightingEffectCommandEvent* evt) {
+/**
+ * @brief Async Listener: Publishes lighting effect start/stop status over LAN WS / BLE / MQTT.
+ */
+auto onLightingEffectStatus = [](LightingEffectStatusEvent* evt) {
   if (evt == nullptr) return;
-  if (evt->isStart) {
-    lightingEffects.startBatch(*evt);
-  } else if (evt->pinCount == 0U) {
-    lightingEffects.stopAll(evt->applyEndBehavior, evt->endBehavior);
-  } else {
-    for (uint8_t i = 0; i < evt->pinCount && i < LightingEffectCommandEvent::MAX_PINS; ++i) {
-      lightingEffects.stopPin(evt->pins[i], evt->applyEndBehavior, evt->endBehavior);
-    }
+  char fxBuf[112];
+  const int len = std::snprintf(fxBuf, sizeof(fxBuf),
+                                "{\"type\":\"lighting_effect\",\"pin\":%d,\"active\":%s,\"effect\":\"%s\"}", evt->pin,
+                                evt->active ? "true" : "false", evt->effectType == LIGHT_EFFECT_FADE ? "fade" : "blink");
+  if (len > 0) {
+    const size_t safeLen =
+        static_cast<size_t>(len) < sizeof(fxBuf) ? static_cast<size_t>(len) : (sizeof(fxBuf) - 1U);
+    publishLocalOrMqttState(fxBuf, safeLen);
   }
+};
+
+/**
+ * @brief Listener: Tracks dashboard online presence announcements.
+ */
+auto onDashboardPresence = [](DashboardPresenceEvent* evt) {
+  if (evt == nullptr) return;
+  isDashboardOnline = evt->isOnline;
 };
 
 void setupEventBus() {
-  lightingEffects.begin(
-      &pinManager, &executor,
-      [](int pin, bool state, int16_t analogValue, uint8_t resolution, bool syncCloudflare, bool isPeriodicTick) {
-        if (isPeriodicTick) {
-          // Fast periodic blink ticks broadcast over local LAN WebSocket without saturating QoS-1 MQTT TCP buffers.
-          if (wsServer != nullptr && wsServer->hasActiveDashboardClients()) {
-            char stateBuf[144];
-            const int len =
-                (analogValue >= 0)
-                    ? std::snprintf(stateBuf, sizeof(stateBuf),
-                                    "{\"type\":\"pin_update\",\"pin\":%d,\"state\":%s,\"value\":%d,\"resolution\":%u,"
-                                    "\"source\":\"automation\"}",
-                                    pin, state ? "true" : "false", static_cast<int>(analogValue),
-                                    static_cast<unsigned int>(resolution))
-                    : std::snprintf(stateBuf, sizeof(stateBuf),
-                                    "{\"type\":\"pin_update\",\"pin\":%d,\"state\":%s,\"source\":\"automation\"}", pin,
-                                    state ? "true" : "false");
-            if (len > 0) {
-              wsServer->broadcastState(stateBuf);
-            }
-          }
-          return;
-        }
-        PinStateChangedEvent changedEvt{pin,         state,     syncCloudflare, PinStateChangeOrigin::Automation,
-                                        analogValue, resolution};
-        eventBus.dispatch(changedEvt);
-      },
-      [](int pin, bool active, LightingEffectType effectType) {
-        char fxBuf[112];
-        const int len = std::snprintf(fxBuf, sizeof(fxBuf),
-                                      "{\"type\":\"lighting_effect\",\"pin\":%d,\"active\":%s,\"effect\":\"%s\"}", pin,
-                                      active ? "true" : "false", effectType == LIGHT_EFFECT_FADE ? "fade" : "blink");
-        if (len > 0) {
-          const size_t safeLen =
-              static_cast<size_t>(len) < sizeof(fxBuf) ? static_cast<size_t>(len) : (sizeof(fxBuf) - 1U);
-          publishLocalOrMqttState(fxBuf, safeLen);
-        }
-      });
-  if (segmentStorageMutex == nullptr) {
-    segmentStorageMutex = xSemaphoreCreateMutex();
-    if (segmentStorageMutex == nullptr) {
-      WARNING("[SegStorage] Could not create persistence mutex");
-    }
-  }
+  // Background deferred coalesced NVS persister (0% CPU when idle; collapses config bursts into 1 flush)
+  s_nvsPersistTask.cancel();
+  s_nvsPersistTask =
+      executor.executeRawEventDriven(&nvsPersistTaskThunk, nullptr, uniuno::TaskPriority::Background);
+
+  // Decoupled Event-Driven LightingEffectManager (zero raw C callbacks; emits via EventBus v2)
+  lightingEffects.begin(&pinManager, &executor, &eventBus);
 
   // Attach EventBus v2 lock-free MPSC async pump directly to Executor v2 (0% idle CPU, Wake-on-Post)
   eventBus.attachExecutor(&executor, static_cast<uint8_t>(uniuno::TaskPriority::Normal));
 
-  // Register all event listeners (Tier 1 zero-closure stateless path: 0 ClosurePool slots used!)
-  // - Hardware/Control commands: Sync + Realtime/High priority for immediate actuation
-  // - State/Cloud/Virtual telemetry: Async deferred via lock-free MPSC ring so GPIO & RuleEngine
-  //   never block on JSON formatting, WebSocket broadcasts, MQTT publishes, or TLS I/O.
-  eventBus.on<PinStateChangeRequestEvent>(onPinChangeRequest, uniuno::EventPriority::Realtime);
-  eventBus.on<LightingEffectCommandEvent>(onLightingEffectCommand, uniuno::EventPriority::High);
+  // Register all event listeners (Tier 1 zero-closure stateless & member delegates: 0 ClosurePool slots used!)
+  // - Realtime Policy Guard (EventPropagation::Stop) runs before High-priority hardware actuation
+  // - LightingEffectManager subscribes directly via Tier-1 member delegate (&LightingEffectManager::onCommand)
+  // - Telemetry/Network/Cloud paths use independent 1-to-Many listeners + lock-free Async MPSC ring
+  eventBus.on<PinStateChangeRequestEvent>(guardRuleControlledPinRequest, uniuno::EventPriority::Realtime);
+  eventBus.on<PinStateChangeRequestEvent>(onPinChangeRequest, uniuno::EventPriority::High);
+  eventBus.on<LightingEffectCommandEvent, uniuno::LightingEffectManager, &uniuno::LightingEffectManager::onCommand>(
+      &lightingEffects, uniuno::ListenerOptions(uniuno::EventPriority::High));
   eventBus.on<SegmentAddRequestEvent>(onSegmentAdd, uniuno::EventPriority::Normal);
   eventBus.on<SegmentRemoveRequestEvent>(onSegmentRemove, uniuno::EventPriority::Normal);
   eventBus.on<SegmentUpdateRuleRequestEvent>(onSegmentUpdateRule, uniuno::EventPriority::Normal);
@@ -683,11 +735,22 @@ void setupEventBus() {
   eventBus.on<AuxNodesBootstrappedEvent>(onAuxNodesBootstrapped, uniuno::EventPriority::Normal);
   eventBus.on<ConfigLoadedEvent>(onConfigLoaded, uniuno::EventPriority::Normal);
   eventBus.on<StateSyncRequestEvent>(onStateSyncRequest, uniuno::EventPriority::Low);
-  eventBus.on<NetworkStatusEvent>(onNetworkStatus, uniuno::EventPriority::High);
+  eventBus.on<DashboardPresenceEvent>(onDashboardPresence, uniuno::EventPriority::Normal);
   eventBus.on<CloudRuleEventRequestEvent>(onCloudRuleEvent, uniuno::EventPriority::Low);
 
-  // Non-blocking Async Deferred events (trivially-copyable <= 20B; pumped on Executor Normal tier)
-  eventBus.onAsync<PinStateChangedEvent>(onPinChanged, uniuno::EventPriority::Normal);
+  // True 1-to-Many NetworkStatusEvent fan-out (strict priority ordering: LAN WS -> MQTT TLS -> Cloudflare WS)
+  eventBus.on<NetworkStatusEvent>(onNetworkStatusLocalWs, uniuno::EventPriority::High);
+  eventBus.on<NetworkStatusEvent>(onNetworkStatusMqtt, uniuno::EventPriority::Normal);
+  eventBus.on<NetworkStatusEvent>(onNetworkStatusCloudflare, uniuno::EventPriority::Low);
+
+  // True 1-to-Many Async PinStateChangedEvent fan-out (Virtual Bridge -> LAN/BLE/MQTT -> Cloudflare Sync)
+  eventBus.onAsync<PinStateChangedEvent>(onPinChangedVirtualBridge, uniuno::EventPriority::High);
+  eventBus.onAsync<PinStateChangedEvent>(onPinChangedLocalAndMqtt, uniuno::EventPriority::Normal);
+  eventBus.onAsync<PinStateChangedEvent>(onPinChangedCloudflareSync, uniuno::EventPriority::Low);
+
+  // Non-blocking Async Lighting & Virtual/Cloud telemetry
+  eventBus.onAsync<LightingEffectTickEvent>(onLightingEffectTick, uniuno::EventPriority::Low);
+  eventBus.onAsync<LightingEffectStatusEvent>(onLightingEffectStatus, uniuno::EventPriority::Low);
   eventBus.onAsync<VirtualPinCommandEvent>(onVirtualPinCommand, uniuno::EventPriority::High);
   eventBus.onAsync<CloudSyncRequestEvent>(onCloudSyncRequest, uniuno::EventPriority::Low);
 }

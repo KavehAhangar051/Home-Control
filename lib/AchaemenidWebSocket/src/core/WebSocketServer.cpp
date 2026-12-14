@@ -17,9 +17,17 @@ AchaemenidWebSocketServer::~AchaemenidWebSocketServer() {
 void AchaemenidWebSocketServer::attachExecutor(Executor* executor) {
   serverTaskHandle_.cancel();
   if (executor == nullptr) return;
-  serverTaskHandle_ = executor->executeRawEventDriven(&AchaemenidWebSocketServer::serverTaskThunk, this);
+  serverTaskHandle_ =
+      executor->executeRawEventDriven(&AchaemenidWebSocketServer::serverTaskThunk, this,
+                                      clientCount > 0U ? TaskPriority::Normal : TaskPriority::Background);
   if (_isStarted) {
-    serverTaskHandle_.scheduleAfter(clientCount > 0 ? WS_SERVER_POLL_INTERVAL_MS : WS_SERVER_ACCEPT_INTERVAL_MS);
+    serverTaskHandle_.scheduleAfter(clientCount > 0U ? WS_SERVER_POLL_INTERVAL_MS : WS_SERVER_ACCEPT_INTERVAL_MS);
+  }
+}
+
+void AchaemenidWebSocketServer::syncTaskPriority() {
+  if (serverTaskHandle_.isValid()) {
+    serverTaskHandle_.setPriority(clientCount > 0U ? TaskPriority::Normal : TaskPriority::Background);
   }
 }
 
@@ -71,6 +79,9 @@ void AchaemenidWebSocketServer::acceptPendingClients() {
     clients[idx] = server.accept();
     clientIdentified_[idx] = false;
     clientCount++;
+    if (clientCount == 1U) {
+      syncTaskPriority();
+    }
 
     Serial.printf("[LocalWS] New client connected (slot %d/%d)\n", idx + 1, WS_SERVER_MAX_CLIENTS);
 
@@ -81,6 +92,7 @@ void AchaemenidWebSocketServer::acceptPendingClients() {
 }
 
 void AchaemenidWebSocketServer::pollConnectedClients() {
+  const uint8_t prevCount = clientCount;
   for (uint8_t i = 0; i < clientCount;) {
     if (clients[i].available()) {
       clients[i].poll();
@@ -100,6 +112,9 @@ void AchaemenidWebSocketServer::pollConnectedClients() {
       }
       clientCount--;
     }
+  }
+  if (prevCount > 0U && clientCount == 0U) {
+    syncTaskPriority();
   }
 }
 

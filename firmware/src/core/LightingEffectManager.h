@@ -5,6 +5,7 @@
 #include <AchaemenidConfigProtocol.h>
 #include <AppEvents.h>
 #include <Core/Async/Executor.h>
+#include <Events/IEventDispatcher.h>
 #include <Optimization/CompilerTraits.h>
 #include <Optimization/XtensaAnalogAsm.h>
 #include <Optimization/XtensaPinAsm.h>
@@ -19,7 +20,9 @@ namespace uniuno {
  *
  * Uses the custom `uniuno::Executor` IRAM reactor (hardware CCOUNT fast-gate,
  * zero-heap static slots, 0% CPU when idle), O(active) Xtensa bitmask traversal,
- * division-free Granlund-Montgomery reciprocal math, and fixed-phase deadline tracking:
+ * division-free Granlund-Montgomery reciprocal math, fixed-phase deadline tracking,
+ * and decoupled EventBus v2 telemetry (`LightingEffectStatusEvent`, coalesced
+ * `LightingEffectTickEvent`, and final `PinStateChangedEvent`):
  *  - LIGHT_EFFECT_BLINK (0): Digital/binary toggling on strict phase grid `intervalMs`
  *  - LIGHT_EFFECT_FADE  (1): Smooth integer linear fade (peak -> min -> peak) on PWM pins
  */
@@ -28,24 +31,22 @@ class LightingEffectManager {
                 "ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS must be in [1..32] for 32-bit Xtensa bitmask");
 
 public:
-  using StateChangedCallback = void (*)(int pin, bool state, int16_t analogValue, uint8_t resolution,
-                                        bool syncCloudflare, bool isPeriodicTick);
-  using EffectStatusCallback = void (*)(int pin, bool active, LightingEffectType effectType);
-
   LightingEffectManager() = default;
   ~LightingEffectManager() { _taskHandle.cancel(); }
 
-  void begin(PinManager* pinMgr, Executor* exec, StateChangedCallback onPinState, EffectStatusCallback onEffectStatus) {
+  void begin(PinManager* pinMgr, Executor* exec, IEventDispatcher* eventBus) {
     _taskHandle.cancel();
     _pinManager = pinMgr;
     _executor = exec;
-    _onPinState = onPinState;
-    _onEffectStatus = onEffectStatus;
+    _eventBus = eventBus;
     if (_executor != nullptr) {
       _taskHandle =
           _executor->executeRawEventDriven(&LightingEffectManager::effectTaskThunk, this, TaskPriority::Background);
     }
   }
+
+  /// Tier-1 zero-closure EventBus v2 member delegate for LightingEffectCommandEvent.
+  void onCommand(LightingEffectCommandEvent* evt);
 
   HOT_PATH FORCE_INLINE bool hasActive() const { return _activeMask != 0U; }
 
@@ -114,9 +115,8 @@ private:
   Slot _slots[ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS];
   PinManager* _pinManager = nullptr;
   Executor* _executor = nullptr;
+  IEventDispatcher* _eventBus = nullptr;
   TaskHandle _taskHandle{};
-  StateChangedCallback _onPinState = nullptr;
-  EffectStatusCallback _onEffectStatus = nullptr;
   uint32_t _activeMask = 0U;
 };
 

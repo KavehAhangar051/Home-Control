@@ -78,4 +78,13 @@ void MqttConnectionManager::poll(uint32_t nowMs) {
   }
 }
 
+uint32_t MqttConnectionManager::getRemainingRetryDelayMs(uint32_t nowMs) const {
+  if (!_retryPending.load(std::memory_order_acquire)) {
+    return 0U;
+  }
+  const uint32_t nextMs = _nextRetryMs.load(std::memory_order_acquire);
+  const int32_t remaining = static_cast<int32_t>(nextMs - nowMs);
+  return remaining > 0 ? static_cast<uint32_t>(remaining) : 0U;
+}
+
 } // namespace uniuno
