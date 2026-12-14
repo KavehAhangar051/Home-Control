@@ -219,14 +219,13 @@ export default function ConditionsSection() {
                     if (workerRequired) {
                       if (manualSaveMode) {
                         showToast(
-                          "قوانین ابری در تغییرات ذخیره‌نشده قرار گرفتند؛ برای ارسال آن‌ها تنظیمات را ثبت نهایی کنید.",
+                          "قوانین ابری در تغییرات ذخیره‌نشده قرار گرفتند؛ برای ارسال آن‌ها تنظیمات را ثبت نهایی کن.",
                           "success",
                         );
                       } else {
                         const { result } = await persistStoreConfigToCloudflare({
                           successToast: "قوانین ورودی آنالوگ ذخیره و برای ESP ارسال شدند.",
-                          errorToast:
-                            "ذخیره قوانین ابری ناموفق بود؛ اتصال Cloudflare را بررسی کنید.",
+                          errorToast: "ذخیره قوانین ابری ناموفق بود؛ اتصال Cloudflare را بررسی کن.",
                         });
 
                         if (!result.success) return;
@@ -294,13 +293,13 @@ export default function ConditionsSection() {
                   if (workerRequired) {
                     if (manualSaveMode) {
                       showToast(
-                        "قوانین ابری در تغییرات ذخیره‌نشده قرار گرفتند؛ برای ارسال آن‌ها تنظیمات را ثبت نهایی کنید.",
+                        "قوانین ابری در تغییرات ذخیره‌نشده قرار گرفتند؛ برای ارسال آن‌ها تنظیمات را ثبت نهایی کن.",
                         "success",
                       );
                     } else {
                       const { result } = await persistStoreConfigToCloudflare({
                         successToast: "قوانین ورودی دیجیتال ذخیره و برای ESP ارسال شدند.",
-                        errorToast: "ذخیره قوانین ابری ناموفق بود؛ اتصال Cloudflare را بررسی کنید.",
+                        errorToast: "ذخیره قوانین ابری ناموفق بود؛ اتصال Cloudflare را بررسی کن.",
                       });
 
                       if (!result.success) return;

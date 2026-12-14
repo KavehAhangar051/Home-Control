@@ -1422,7 +1422,7 @@ function dispatchResolvedVoicePlan(
   if (plan.kind === "ambiguous_custom") {
     if (!silentNoMatch) {
       context.showToast(
-        "این عبارت با چند فرمان ثبت‌شده مطابقت دارد؛ نام فرمان‌ها را متمایز کنید.",
+        "این عبارت با چند فرمان ثبت‌شده مطابقت دارد؛ نام فرمان‌ها را متمایز کن.",
         "error",
       );
     }
@@ -1433,7 +1433,7 @@ function dispatchResolvedVoicePlan(
   if (plan.kind === "rejected_strict") {
     if (!silentNoMatch) {
       context.showToast(
-        "این فرمان روی حالت تطبیق دقیق است؛ عبارت ثبت‌شده را کامل و بدون تغییر بگویید.",
+        "این فرمان در حالت تطبیق دقیق است؛ عبارت ثبت‌شده را کامل و بدون تغییر بگو.",
         "error",
       );
     }
@@ -1443,7 +1443,7 @@ function dispatchResolvedVoicePlan(
 
   if (plan.kind === "ambiguous_segment" || plan.kind === "ambiguous_group") {
     if (!silentNoMatch) {
-      context.showToast("نام تجهیز یا گروه با چند خروجی مطابقت دارد؛ نام دقیق‌تری بگویید.", "error");
+      context.showToast("نام تجهیز یا گروه با چند خروجی مطابقت دارد؛ نام دقیق‌تری بگو.", "error");
     }
 
     return { matched: false, kind: "none", dispatchedCount: 0, skippedPins: [] };

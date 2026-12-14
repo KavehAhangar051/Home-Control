@@ -130,7 +130,7 @@ export function AuthGate() {
     const normalizedUser = normalizeUsername(username);
 
     if (!normalizedUser || !password) {
-      setLocalError("نام کاربری و رمز عبور را وارد کنید.");
+      setLocalError("نام کاربری و رمز عبور را وارد کن.");
 
       return;
     }
@@ -155,7 +155,7 @@ export function AuthGate() {
     const normalizedUser = normalizeUsername(username);
 
     if (!cleanDisplayName) {
-      setLocalError("نام رئیس سامانه (مثلاً نام مدیر یا سرپرست) را وارد کنید.");
+      setLocalError("نام رئیس سامانه (مثلاً نام مدیر یا سرپرست) را وارد کن.");
 
       return;
     }
@@ -224,7 +224,7 @@ export function AuthGate() {
                 <p className="mt-fluid-unit text-xs leading-6 text-text-primary/85 sm:text-[13px]">
                   {isBootstrapMode
                     ? "این حساب تنها یک‌بار ساخته می‌شود و اختیار کامل مدیریت کاربران، محدودیت دسترسی‌ها و سخت‌افزار را دارد."
-                    : "برای دسترسی به داشبورد شخصی و کنترل تجهیزات مجاز وارد حساب خود شوید."}
+                    : "برای دسترسی به داشبورد شخصی و کنترل تجهیزات مجاز وارد حساب خود شو."}
                 </p>
               </div>
             </header>
@@ -534,7 +534,7 @@ export function AuthGate() {
                         role="status"
                         className="rounded-xl border border-warning/35 bg-warning-soft px-3 py-2 text-xs leading-5 text-warning tabular-nums"
                       >
-                        به دلیل تلاش‌های ناموفق متوالی، لطفاً {retryCountdown} ثانیه صبر کنید.
+                        به دلیل تلاش‌های ناموفق متوالی، {retryCountdown} ثانیه صبر کن.
                       </div>
                     )}
 

@@ -33,7 +33,7 @@ export default function PwaInstallAction({
           </h3>
           <p className="text-xs leading-5 text-text-secondary">
             برای نصب نسخهٔ وب در Safari، از منوی <bdi dir="ltr">Share</bdi> گزینهٔ{" "}
-            <bdi dir="ltr">Add to Home Screen</bdi> را انتخاب کنید.
+            <bdi dir="ltr">Add to Home Screen</bdi> را انتخاب کن.
           </p>
         </section>
       );
@@ -42,7 +42,7 @@ export default function PwaInstallAction({
     return (
       <p className="text-xs leading-5 text-text-secondary">
         برای نصب نسخهٔ وب در Safari، از منوی <bdi dir="ltr">Share</bdi> گزینهٔ{" "}
-        <bdi dir="ltr">Add to Home Screen</bdi> را انتخاب کنید.
+        <bdi dir="ltr">Add to Home Screen</bdi> را انتخاب کن.
       </p>
     );
   }
@@ -83,7 +83,7 @@ export default function PwaInstallAction({
             نصب نسخهٔ وب روی دستگاه
           </h3>
           <p className="text-xs leading-5 text-text-secondary">
-            داشبورد را به‌صورت اپلیکیشن مستقل روی صفحهٔ اصلی دستگاه نصب کنید.
+            داشبورد را به‌صورت اپلیکیشن مستقل روی صفحهٔ اصلی دستگاه نصب کن.
           </p>
         </div>
         <div className="w-full shrink-0 sm:w-auto">{button}</div>

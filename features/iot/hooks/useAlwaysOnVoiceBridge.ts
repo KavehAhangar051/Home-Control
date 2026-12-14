@@ -379,7 +379,7 @@ export function useAlwaysOnVoiceBridge(): void {
             useIoTStore
               .getState()
               .showToast(
-                "برای شنیدن در پس‌زمینه، از تنظیمات دستورات صوتی اجازهٔ میکروفون را بدهید.",
+                "برای شنیدن در پس‌زمینه، از تنظیمات دستورات صوتی اجازهٔ میکروفون را بده.",
                 "info",
               );
           }

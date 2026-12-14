@@ -152,7 +152,7 @@ export function UsersManagementWorkspace() {
     const cleanUsername = normalizeUsername(newUsername);
 
     if (!cleanDisplayName) {
-      setCreateError("نام نمایشی کاربر را وارد کنید.");
+      setCreateError("نام نمایشی کاربر را وارد کن.");
 
       return;
     }

@@ -690,7 +690,7 @@ export function planCreateAuxNode(params: {
   if (groupCollision) {
     return {
       ok: false,
-      errorMessage: `گروه «${desiredGroup}» قبلاً وجود دارد؛ لطفاً نام دیگری انتخاب کنید.`,
+      errorMessage: `گروه «${desiredGroup}» قبلاً وجود دارد؛ نام دیگری انتخاب کن.`,
     };
   }
 
@@ -819,7 +819,7 @@ export function planUpdateAuxNode(params: {
   ) {
     return {
       ok: false,
-      errorMessage: `گروه «${nextGroupName}» قبلاً وجود دارد؛ لطفاً نام دیگری انتخاب کنید.`,
+      errorMessage: `گروه «${nextGroupName}» قبلاً وجود دارد؛ نام دیگری انتخاب کن.`,
     };
   }
 

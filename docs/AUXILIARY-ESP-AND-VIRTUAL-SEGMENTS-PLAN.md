@@ -1,6 +1,6 @@
 # طرح پشتیبانی از ESPهای کمکی و سگمنت‌های مجازی در داشبورد
 
-> **وضعیت سند — ۳ دسامبر ۲۰۲۶:** این فایل، طرح و ثبت تصمیم‌های اولیهٔ قابلیت ESPهای کمکی/سگمنت‌های مجازی است؛ نه مرجع قطعی پروتکل و نه دستور اجرای دوباره. پیاده‌سازی مرتبط اکنون در داشبورد (`features/iot/components/modules-drawer/components/AuxNodeModal.tsx` و `features/iot/utils/auxNodeUtils.ts`)، Firmware (`lib/AuxNodeManager`، `lib/ConfigApplier` و `lib/PinManager`) و تولیدکنندهٔ تنظیمات Worker (`src/utils/esp-config.ts`) وجود دارد. پیش از هر تغییر، opcodeها، ظرفیت‌ها، محدودهٔ pin و payloadها را از سورس جاری هر سه بخش استخراج و تطبیق دهید؛ نمونه‌ها و مقادیر این طرح را بدون راستی‌آزمایی کپی نکنید.
+> **وضعیت سند — ۳ دسامبر ۲۰۲۶:** این فایل، طرح و ثبت تصمیم‌های اولیهٔ قابلیت ESPهای کمکی/سگمنت‌های مجازی است؛ نه مرجع قطعی پروتکل و نه دستور اجرای دوباره. پیاده‌سازی مرتبط اکنون در داشبورد (`features/iot/components/modules-drawer/components/AuxNodeModal.tsx` و `features/iot/utils/auxNodeUtils.ts`)، Firmware (`lib/AuxNodeManager`، `lib/ConfigApplier` و `lib/PinManager`) و تولیدکنندهٔ تنظیمات Worker (`src/utils/esp-config.ts`) وجود دارد. پیش از هر تغییر، opcodeها، ظرفیت‌ها، محدودهٔ pin و payloadها را از سورس جاری هر سه بخش استخراج و تطبیق بده؛ نمونه‌ها و مقادیر این طرح را بدون راستی‌آزمایی کپی نکن.
 
 > **هدف اولیهٔ سند:** مشخص‌کردن نیازمندی‌ها و تغییرات پیشنهادی داشبورد برای فاز ۱ (ثبت ESPهای کمکی و سگمنت‌های مجازی) بود. این متن یک برنامهٔ طراحی تاریخی است؛ ادعای سازگاری ۱۰۰٪ یا تضمین انطباق با نسخهٔ فعلی Firmware ندارد.
 
@@ -126,7 +126,7 @@ S id=gpio_5 type=output pin=5 val=0 ao=0
 S id=vpin_40 type=output pin=40 val=0 ao=0 virt=1 node=1 rpin=2
 ```
 - خطوط `E ` باید **قبل از** خطوط `S ` قرار بگیرند.
-- برای `name` در خط `E ` فاصله‌ها را با `_` (یا percent-encode ساده بدون فاصله) ارسال کنید زیرا پارسر خطی با فاصله توکن‌بندی می‌کند.
+- برای `name` در خط `E ` فاصله‌ها را با `_` (یا percent-encode ساده بدون فاصله) ارسال کن زیرا پارسر خطی با فاصله توکن‌بندی می‌کند.
 
 ---
 
@@ -135,7 +135,7 @@ S id=vpin_40 type=output pin=40 val=0 ao=0 virt=1 node=1 rpin=2
 ### تغییر ۱: افزودن مدل `AuxNodeConfig` و فیلدهای مجازی به Typeها و Store
 
 #### الف) `features/iot/config/types.ts` (و `features/iot/store/types.ts`)
-انواع زیر را اضافه کنید:
+انواع زیر را اضافه کن:
 ```ts
 export type AuxChipType =
   | "unknown"
@@ -181,7 +181,7 @@ export interface AuxNodeConfig {
 }
 ```
 
-در اینترفیس `Segment` (در `features/iot/config/types.ts`) سه فیلد اختیاری زیر را اضافه کنید (برای سازگاری کامل با سگمنت‌های محلی فعلی، هر سه اختیاری هستند):
+در اینترفیس `Segment` (در `features/iot/config/types.ts`) سه فیلد اختیاری زیر را اضافه کن (برای سازگاری کامل با سگمنت‌های محلی فعلی، هر سه اختیاری هستند):
 ```ts
   isVirtual?: boolean;
   /** شناسه برد کمکی (1..16) — فقط وقتی isVirtual === true (همچنین برای placeholderهای گروه ESP کمکی) */
@@ -191,7 +191,7 @@ export interface AuxNodeConfig {
 ```
 
 در `ConfigSlice` (`features/iot/store/slices/createConfigSlice.ts` و `features/iot/store/types.ts`):
-- فیلد `auxNodes: AuxNodeConfig[]` (مقدار اولیه `[]`) و اکشن‌های `setAuxNodes`, `upsertAuxNode`, `removeAuxNode` را اضافه کرده و در persist / load (Cloudflare KV و localStorage) ذخیره و بازیابی کنید.
+- فیلد `auxNodes: AuxNodeConfig[]` (مقدار اولیه `[]`) و اکشن‌های `setAuxNodes`, `upsertAuxNode`, `removeAuxNode` را اضافه کرده و در persist / load (Cloudflare KV و localStorage) ذخیره و بازیابی کن.
 
 ---
 
@@ -270,7 +270,7 @@ export function allocateNextVirtualPin(segments: Array<{ pin?: string | number }
 }
 ```
 
-همچنین در `features/iot/hooks/achaemenidState/core/segmentOperations.ts` تابع `createHardwareSegmentId` را طوری به‌روزرسانی کنید که:
+همچنین در `features/iot/hooks/achaemenidState/core/segmentOperations.ts` تابع `createHardwareSegmentId` را طوری به‌روزرسانی کن که:
 - برای `0..39` شناسه `gpio_<pin>` تولید کند.
 - برای `40..127` شناسه **`vpin_<pin>`** تولید کند!
 
@@ -279,7 +279,7 @@ export function allocateNextVirtualPin(segments: Array<{ pin?: string | number }
 ### تغییر ۳: افزودن Opcodeها و Builderهای باینری MQTT
 
 #### الف) `features/iot/services/mqtt/protocol.ts`
-سه Opcode جدید را به `MQTT_OPCODES` اضافه کنید:
+سه Opcode جدید را به `MQTT_OPCODES` اضافه کن:
 ```ts
   UPSERT_AUX_NODE: 0x0f,
   DELETE_AUX_NODE: 0x10,
@@ -288,7 +288,7 @@ export function allocateNextVirtualPin(segments: Array<{ pin?: string | number }
 
 #### ب) `features/iot/services/mqtt/segmentPublishers.ts`
 1. **باز کردن محدوده پین در Builderهای موجود:**
-   در تمام توابع موجود (`buildDeleteSegmentFrame`, `buildUpdateAnalogInputConfigFrame`, `buildReadAnalogInputFrame`, `buildUpdateRuleFrame`, `buildUpdateAnalogRangeRulesFrame`, و کنترل‌های `0x01`/`0x06`/`0x08`/`0x0A`) شرط `parsedPin >= 0 && parsedPin <= 39` را به **`parsedPin >= 0 && parsedPin <= 127`** تغییر دهید.
+   در تمام توابع موجود (`buildDeleteSegmentFrame`, `buildUpdateAnalogInputConfigFrame`, `buildReadAnalogInputFrame`, `buildUpdateRuleFrame`, `buildUpdateAnalogRangeRulesFrame`, و کنترل‌های `0x01`/`0x06`/`0x08`/`0x0A`) شرط `parsedPin >= 0 && parsedPin <= 39` را به **`parsedPin >= 0 && parsedPin <= 127`** تغییر بده.
 2. **افزودن ۳ تابع Builder/Publisher جدید:**
 ```ts
 export const buildUpsertAuxNodeFrame = (node: {
@@ -370,15 +370,15 @@ export const buildAddVirtualSegmentFrame = (params: {
   return buf;
 };
 ```
-و متناظر آن‌ها `publishUpsertAuxNodeCommand`, `publishDeleteAuxNodeCommand`, `publishAddVirtualSegmentCommand` را تعریف و در `features/iot/services/ports.ts` و `deviceGatewayAdapter.ts` متصل کنید.
+و متناظر آن‌ها `publishUpsertAuxNodeCommand`, `publishDeleteAuxNodeCommand`, `publishAddVirtualSegmentCommand` را تعریف و در `features/iot/services/ports.ts` و `deviceGatewayAdapter.ts` متصل کن.
 
 #### ج) `features/iot/services/mqtt/messageParser.ts` و `init.ts`
-1. در نوع `state_sync` دو فیلد اختیاری زیر را اضافه و پارس کنید:
+1. در نوع `state_sync` دو فیلد اختیاری زیر را اضافه و پارس کن:
    ```ts
    virtual?: Record<string, { node: number; rpin: number }>;
    nodes?: Array<{ id: number; mac: string; cap: number; chip: number; name: string; online: boolean }>;
    ```
-2. نوع پیام جدید `aux_node_ack` را پارس کنید:
+2. نوع پیام جدید `aux_node_ack` را پارس کن:
    ```ts
    | {
        kind: "aux_node_ack";
@@ -389,7 +389,7 @@ export const buildAddVirtualSegmentFrame = (params: {
        chip?: number;
      }
    ```
-3. در `init.ts` هنگام دریافت `state_sync` با `nodes`، وضعیت `online` بردهای کمکی موجود را در Store به‌روزرسانی کنید (و در صورت دریافت `aux_node_ack`، یک Toast / وضعیت تأیید ذخیره در ESP32 مرکزی نمایش دهید).
+3. در `init.ts` هنگام دریافت `state_sync` با `nodes`، وضعیت `online` بردهای کمکی موجود را در Store به‌روزرسانی کن (و در صورت دریافت `aux_node_ack`، یک Toast / وضعیت تأیید ذخیره در ESP32 مرکزی نمایش بده).
 
 ---
 
@@ -452,7 +452,7 @@ export const buildAddVirtualSegmentFrame = (params: {
 ### تغییر ۶: همگام‌سازی Cloudflare (`buildEspConfig.ts` و `mappers.ts`)
 
 1. در `features/iot/services/config/buildEspConfig.ts`:
-   - اگر `auxNodes.length > 0` (یا حتی وقتی `0` است برای پاک کردن بردهای قدیمی در sync کامل)، قبل از `C n=...` خطوط زیر را تولید کنید:
+   - اگر `auxNodes.length > 0` (یا حتی وقتی `0` است برای پاک کردن بردهای قدیمی در sync کامل)، قبل از `C n=...` خطوط زیر را تولید کن:
      ```ts
      lines.push(`E n=${auxNodes.length}`);
      for (const node of auxNodes) {
@@ -461,13 +461,13 @@ export const buildAddVirtualSegmentFrame = (params: {
        lines.push(`E id=${node.id} mac=${node.mac} cap=${node.pinCapacity} chip=${chipCode} name=${safeName}`);
      }
      ```
-   - برای هر سگمنت مجازی در خط `S ...`، سه کلید زیر را به انتهای خط اضافه کنید:
+   - برای هر سگمنت مجازی در خط `S ...`، سه کلید زیر را به انتهای خط اضافه کن:
      ```text
      virt=1 node=<segment.nodeId> rpin=<segment.remotePin>
      ```
    - قوانین `RH`، `RL` و `RR` بدون تغییر کار می‌کنند زیرا `id` (`vpin_40`) و `tgt` (`40..127`) مستقیماً توسط پارسر `ESP_CFG_V2` در فریم‌ور پشتیبانی می‌شوند.
 2. در `features/iot/config/mappers.ts` (و payload ذخیره در Cloudflare KV):
-   - آرایه `auxNodes` و فیلدهای `isVirtual`, `nodeId`, `remotePin` سگمنت‌ها را در JSON حفظ کنید تا با رفرش صفحه یا ورود از دستگاه دیگر، کل ساختار گروه‌های ESP کمکی، MACها و سگمنت‌های مجازی کاملاً بازیابی شوند.
+   - آرایه `auxNodes` و فیلدهای `isVirtual`, `nodeId`, `remotePin` سگمنت‌ها را در JSON حفظ کن تا با رفرش صفحه یا ورود از دستگاه دیگر، کل ساختار گروه‌های ESP کمکی، MACها و سگمنت‌های مجازی کاملاً بازیابی شوند.
 
 ---
 

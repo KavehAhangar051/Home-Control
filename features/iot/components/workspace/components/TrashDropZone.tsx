@@ -24,7 +24,7 @@ export default function TrashDropZone({ activeId }: { activeId: string | null })
       }`}
     >
       <Trash2 className="size-6 mx-auto mb-2" strokeWidth={1.5} />
-      <span className="text-xs font-medium font-sans">برای حذف اینجا رها کنید</span>
+      <span className="text-xs font-medium font-sans">برای حذف اینجا رها کن</span>
     </Card>
   );
 }

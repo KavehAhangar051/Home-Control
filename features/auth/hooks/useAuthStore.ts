@@ -358,7 +358,7 @@ export const useAuthStore = create<AuthStoreState>()(
           isCheckingStatus: false,
           authError: status.offlineFallback
             ? null
-            : "بررسی نشست ممکن نشد؛ اتصال سرور را دوباره بررسی کنید.",
+            : "بررسی نشست ممکن نشد؛ اتصال سرور را دوباره بررسی کن.",
         });
 
         return;
@@ -489,7 +489,7 @@ export const useAuthStore = create<AuthStoreState>()(
 
 registerAuthSessionExpiredHandler(() => {
   if (useAuthStore.getState().session) {
-    endSession("نشست کاربری منقضی شده یا نامعتبر است؛ لطفاً دوباره وارد شوید.");
+    endSession("نشست کاربری منقضی شده یا نامعتبر است؛ دوباره وارد شو.");
   }
 });
 

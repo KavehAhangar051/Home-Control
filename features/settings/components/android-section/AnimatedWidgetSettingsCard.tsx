@@ -104,7 +104,7 @@ export default function AnimatedWidgetSettingsCard() {
         <p className="text-xs text-text-muted">در حال بررسی پشتیبانی ویجت…</p>
       ) : !supported ? (
         <p className="text-xs leading-5 text-text-muted">
-          برای استفاده از ویجت متحرک، نسخهٔ جدید برنامه را نصب کنید.
+          برای استفاده از ویجت متحرک، نسخهٔ جدید برنامه را نصب کن.
         </p>
       ) : (
         <Toggle

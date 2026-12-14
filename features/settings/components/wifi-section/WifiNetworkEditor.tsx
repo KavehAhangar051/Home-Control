@@ -121,7 +121,8 @@ export function WifiNetworkEditor({
               </p>
             ) : (
               <p id={`${passwordId}-help`} className="text-xs leading-5 text-text-secondary">
-                برای شبکهٔ بدون رمز، خالی بگذارید؛ در غیر این صورت ۸ تا ۶۳ بایت.
+                برای شبکهٔ بدون رمز، این فیلد را خالی بگذار؛ در غیر این صورت، رمز باید ۸ تا ۶۳ بایت
+                باشد.
                 <span className="ms-1 tabular-nums">({passwordBytes}/۶۳)</span>
               </p>
             )}

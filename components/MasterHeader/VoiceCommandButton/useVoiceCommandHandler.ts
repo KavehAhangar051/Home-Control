@@ -118,7 +118,7 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
         allowed: false,
         detail: "تلاش برای استفاده از فرمان صوتی بدون مجوز",
       });
-      showToast("شما مجوز استفاده از فرمان صوتی را ندارید.", "error");
+      showToast("مجوز استفاده از فرمان صوتی را نداری.", "error");
 
       return;
     }
@@ -171,7 +171,7 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
         const latestUser = getActiveAuthUserSnapshot();
 
         if (!canBridgeUserUseVoice(latestUser)) {
-          showToast("شما مجوز استفاده از فرمان صوتی را ندارید.", "error");
+          showToast("مجوز استفاده از فرمان صوتی را نداری.", "error");
 
           return;
         }

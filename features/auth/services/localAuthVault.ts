@@ -46,7 +46,7 @@ const BASE_LOCKOUT_MS = 30_000;
 const MAX_LOCKOUT_MS = 5 * 60 * 1000;
 
 const INVALID_SESSION = { ok: false, error: "نشست کاربری معتبر نیست." } as const;
-const SESSION_EXPIRED = "نشست کاربری معتبر نیست؛ لطفاً دوباره وارد شوید.";
+const SESSION_EXPIRED = "نشست کاربری معتبر نیست؛ دوباره وارد شو.";
 
 /** A caller resolved from a bearer token: the stored user plus the matched session record. */
 interface VaultCaller {
@@ -248,7 +248,7 @@ export class LocalAuthVault {
     if (doc.users.length > 0) {
       return {
         ok: false,
-        error: "رئیس سامانه قبلاً ثبت شده است. برای ورود از نام کاربری و رمز عبور استفاده کنید.",
+        error: "رئیس سامانه قبلاً ثبت شده است. برای ورود از نام کاربری و رمز عبور استفاده کن.",
       };
     }
 
@@ -263,7 +263,7 @@ export class LocalAuthVault {
     const displayName = input.displayName.trim();
 
     if (!displayName) {
-      return { ok: false, error: "نام نمایشی رئیس سامانه را وارد کنید." };
+      return { ok: false, error: "نام نمایشی رئیس سامانه را وارد کن." };
     }
 
     const workspaceName = input.workspaceName.trim() || "خانه هوشمند";
@@ -310,14 +310,14 @@ export class LocalAuthVault {
     if (doc.users.length === 0) {
       return {
         ok: false,
-        error: "هنوز حسابی ایجاد نشده است. ابتدا رئیس سامانه را تعریف کنید.",
+        error: "هنوز حسابی ایجاد نشده است. ابتدا رئیس سامانه را تعریف کن.",
       };
     }
 
     const username = normalizeUsername(input.username);
 
     if (!username || !input.password) {
-      return { ok: false, error: "نام کاربری و رمز عبور را وارد کنید." };
+      return { ok: false, error: "نام کاربری و رمز عبور را وارد کن." };
     }
 
     const now = Date.now();
@@ -328,7 +328,7 @@ export class LocalAuthVault {
 
       return {
         ok: false,
-        error: `تلاش‌های ناموفق زیاد بود. لطفاً ${retryAfterSeconds} ثانیه دیگر دوباره امتحان کنید.`,
+        error: `تلاش‌های ناموفق زیاد بود. ${retryAfterSeconds} ثانیه دیگر دوباره امتحان کن.`,
         retryAfterSeconds,
       };
     }
@@ -380,7 +380,7 @@ export class LocalAuthVault {
       );
       await this.commit(doc);
 
-      return { ok: false, error: "حساب کاربری شما توسط رئیس سامانه موقتاً مسدود شده است." };
+      return { ok: false, error: "رئیس سامانه موقتاً حسابت را مسدود کرده است." };
     }
 
     delete doc.failedAttempts[username];
@@ -485,7 +485,7 @@ export class LocalAuthVault {
         const displayName = input.displayName.trim();
 
         if (!displayName) {
-          return { ok: false, error: "نام نمایشی کاربر را وارد کنید." };
+          return { ok: false, error: "نام نمایشی کاربر را وارد کن." };
         }
 
         const username = normalizeUsername(input.username);

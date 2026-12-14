@@ -36,7 +36,7 @@ export function validateUsername(raw: string): string | null {
   const normalized = normalizeUsername(raw);
 
   if (!normalized) {
-    return "نام کاربری را وارد کنید.";
+    return "نام کاربری را وارد کن.";
   }
 
   if (!USERNAME_PATTERN.test(normalized)) {

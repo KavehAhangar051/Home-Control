@@ -49,7 +49,7 @@ const ProfileWorkspace = createRetryableLazy(
     clientOnly: true,
     loading: <WorkspaceSectionSkeleton />,
     fallbackTitle: "خطا در بارگذاری پروفایل",
-    fallbackDescription: "بارگذاری بخش پروفایل ناموفق بود. دوباره وارد این بخش شوید.",
+    fallbackDescription: "بارگذاری بخش پروفایل ناموفق بود. دوباره وارد این بخش شو.",
   },
 );
 
@@ -65,7 +65,7 @@ const UsersManagementWorkspace = createRetryableLazy<UsersManagementWorkspacePro
     clientOnly: true,
     loading: <WorkspaceSectionSkeleton />,
     fallbackTitle: "خطا در بارگذاری مدیریت کاربران",
-    fallbackDescription: "بارگذاری بخش مدیریت کاربران ناموفق بود. دوباره وارد این بخش شوید.",
+    fallbackDescription: "بارگذاری بخش مدیریت کاربران ناموفق بود. دوباره وارد این بخش شو.",
   },
 );
 
@@ -74,7 +74,7 @@ const WorkspaceSection = createRetryableLazy(() => import("./WorkspaceSection"),
   loading: <WorkspaceSectionSkeleton />,
   fallbackTitle: "خطا در بارگذاری این بخش",
   fallbackDescription:
-    "دریافت فایل این بخش ناموفق بود. پس از برطرف شدن مشکل شبکه، می‌توانید بدون بارگذاری مجدد داشبورد تلاش کنید.",
+    "دریافت فایل این بخش ناموفق بود. مشکل شبکه را برطرف کن و دوباره تلاش کن؛ نیازی به بارگذاری مجدد داشبورد نیست.",
 });
 
 function preloadWorkspaceEngine(mode: WorkspaceDisplayMode) {
@@ -258,7 +258,7 @@ export default function DashboardWorkspace() {
       {safeWorkspaceView === "analytics" ? (
         <ErrorBoundary
           fallbackTitle="خطا در بارگذاری تحلیل سنسورها"
-          fallbackDescription="بارگذاری بخش تحلیل سنسورها ناموفق بود. دوباره تلاش کنید."
+          fallbackDescription="بارگذاری بخش تحلیل سنسورها ناموفق بود. دوباره تلاش کن."
           resetKeys={[safeWorkspaceView]}
         >
           <SensorAnalyticsWorkspace key="analytics" />

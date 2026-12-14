@@ -162,7 +162,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp DESC
 
 نکات عملیاتی در SQLite DO:
 - هنگام `PRAGMA foreign_keys = ON;` در `constructor` فعال شود و منقضی‌شدن `sessions` به‌صورت دوره‌ای پاکسازی گردد.
-- در `audit_logs` می‌توانید سقف نگه‌داری (مثلاً آخرین `1000` رکورد یا پاکسازی رکوردهای قدیمی‌تر) بگذارید؛ داشبورد فعلاً `GET /audit?limit=150` را می‌خواند.
+- در `audit_logs` می‌توانی سقف نگه‌داری بگذاری؛ مثلاً فقط `1000` رکورد آخر را نگه داری یا رکوردهای قدیمی‌تر را پاک کنی. داشبورد فعلاً `GET /audit?limit=150` را می‌خواند.
 
 ---
 
@@ -315,7 +315,7 @@ export interface AuthUser {
    - ایجاد یک کاربر `member` با `deviceAccess: { mode: "denylist", groups: ["حیاط"], segmentIds: ["seg-front-door"], compositeDeviceIds: [] }` توسط `owner`.
    - تلاش برای `POST /pins/<front-door-pin>` با توکن `member` -> دریافت `403` و مشاهدهٔ رخداد `access.denied` در `GET /audit` توسط `owner`.
    - ذخیره و بازیابی `PUT /me/preferences` و `GET /me/preferences` به‌صورت مجزا برای هر کاربر.
-3. قبل از `wrangler deploy`، در صورت نیاز secretها را ست کنید:
+3. قبل از `wrangler deploy`، در صورت نیاز secretها را ست کن:
    ```bash
    npx wrangler secret put ADMIN_SETUP_KEY
    npx wrangler secret put ESP_DEVICE_KEY
@@ -325,7 +325,7 @@ export interface AuthUser {
 
 ## ۹. پرامپت آماده برای هوش مصنوعی در ریپازیتوری `Home-Control-DB`
 
-می‌توانید متن زیر را همراه با فایل `docs/DB-AUTH-RBAC-SYNC.md` به هوش مصنوعی مسئول ریپازیتوری `Home-Control-DB` بدهید:
+می‌توانی متن زیر را همراه با فایل `docs/DB-AUTH-RBAC-SYNC.md` به هوش مصنوعی مسئول مخزن `Home-Control-DB` بدهی:
 
 > «ریپازیتوری `Home-Control-DB` را دقیقاً مطابق سند `DB-AUTH-RBAC-SYNC.md` به‌روزرسانی کن. نکات کلیدی:
 > ۱) در `wrangler.jsonc` migration `"v4"` را برای `AuthDurableObject` با SQLite و binding `AUTH_DURABLE_OBJECT` اضافه کن.

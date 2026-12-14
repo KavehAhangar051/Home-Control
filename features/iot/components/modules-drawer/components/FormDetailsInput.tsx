@@ -127,7 +127,7 @@ export default function FormDetailsInput({
             </fieldset>
           )}
           <p className="text-xs leading-5 text-text-secondary">
-            اگر نامی وارد نکنید، نام پیش‌فرض بر اساس نوع قطعه و شماره GPIO ساخته می‌شود.
+            اگر نامی وارد نکن، نام پیش‌فرض بر اساس نوع قطعه و شماره GPIO ساخته می‌شود.
           </p>
         </div>
 

@@ -453,7 +453,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
             </span>
             <h1 className="heading-hero">سنسور آنالوگی ثبت نشده</h1>
             <p className="max-w-sm text-sm leading-6 text-text-secondary">
-              از «پالایه و ماژول‌ها» یک ورودی آنالوگ مثل LM35 یا LDR اضافه کنید تا داده‌اش اینجا نمایش
+              از «پالایه و ماژول‌ها» یک ورودی آنالوگ مثل LM35 یا LDR اضافه کن تا داده‌اش اینجا نمایش
               داده شود.
             </p>
           </CardContent>

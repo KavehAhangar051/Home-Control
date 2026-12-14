@@ -96,7 +96,7 @@ export default function PermissionsStatusCard() {
     const opened = await openDashboardAppSettings();
 
     if (!opened) {
-      showToast("برای تغییر مجوز میکروفون، تنظیمات سایت را در مرورگر باز کنید.", "error");
+      showToast("برای تغییر مجوز میکروفون، تنظیمات سایت را در مرورگر باز کن.", "error");
     }
   };
 

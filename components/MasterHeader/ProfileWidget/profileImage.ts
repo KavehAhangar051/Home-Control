@@ -78,7 +78,7 @@ export async function prepareProfileImage(file: File): Promise<string> {
     }
 
     if (output.size > MAX_STORED_IMAGE_BYTES) {
-      throw new Error("حجم تصویر پس از فشرده‌سازی هنوز زیاد است؛ تصویر دیگری انتخاب کنید.");
+      throw new Error("حجم تصویر پس از فشرده‌سازی هنوز زیاد است؛ تصویر دیگری انتخاب کن.");
     }
 
     return await blobToDataUrl(output);

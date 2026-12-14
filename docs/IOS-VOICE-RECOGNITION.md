@@ -29,7 +29,7 @@ bun run r -- bun run ios:build:simulator
 
 ## اجرای روی iPhone
 
-پروژه `ios/App/App.xcodeproj` را در Xcode باز کنید، Team و Bundle Identifier معتبر را برای دستگاه انتخاب کنید و سپس روی iPhone نصب کنید. بار اول، iOS دو مجوز جداگانه برای میکروفون و تشخیص گفتار نمایش می‌دهد.
+پروژه `ios/App/App.xcodeproj` را در Xcode باز کن، Team و Bundle Identifier معتبر را برای دستگاه انتخاب کن و سپس روی iPhone نصب کن. بار اول، iOS دو مجوز جداگانه برای میکروفون و تشخیص گفتار نمایش می‌دهد.
 
 ## محدودیت‌های اعتبارسنجی
 

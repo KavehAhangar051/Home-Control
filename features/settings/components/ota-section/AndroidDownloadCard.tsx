@@ -285,7 +285,7 @@ export default function AndroidDownloadCard({ surface = "settings" }: AndroidDow
               )
             ) : (
               <p className="text-xs leading-5 text-text-secondary">
-                اگر معماری گوشی را نمی‌دانید، نسخهٔ عمومی را انتخاب کنید.
+                اگر معماری گوشی را نمی‌دانی، نسخهٔ عمومی را انتخاب کن.
               </p>
             )}
             {!downloadPage && (

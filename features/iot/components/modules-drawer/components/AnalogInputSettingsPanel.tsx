@@ -53,7 +53,7 @@ export default function AnalogInputSettingsPanel({
     <section className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="analog-input-source" className="text-sm font-semibold text-text-primary">
-          چه چیزی به این ورودی متصل می‌کنید؟
+          چه چیزی به این ورودی متصل می‌کنی؟
         </Label>
         <Select
           id="analog-input-source"
