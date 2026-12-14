@@ -4,19 +4,19 @@ import {
 } from "@/features/iot/services/mqtt/protocol.generated";
 import { isJsonNumber, isJsonString } from "@/lib/json";
 /**
- * Domain utilities, presets, and hardware constraints for ESP32 ADC1 (`analog_input`) segments.
- * Mirrors the firmware contract defined in ANALOG_INPUT_SPEC.md and protocol/binary-protocol.schema.json.
+ * Domain utilities, presets, and hardware constraints for ESP32-S3 ADC1 (`analog_input`) segments.
+ * Mirrors the firmware contract defined in GpioAdc.h and protocol/binary-protocol.schema.json.
  */
 
 export const ANALOG_INPUT_TYPE = "analog_input" as const;
 
-/** Hardware-enforced ADC1 GPIO pins (ADC2 pins conflict with WiFi and are rejected by firmware). */
-export const ADC1_ALLOWED_PINS: readonly number[] = [32, 33, 34, 35, 36, 39];
+/** Hardware-enforced ESP32-S3 ADC1 GPIO pins (GPIO 1..10; ADC2 pins conflict with WiFi and are rejected by firmware). */
+export const ADC1_ALLOWED_PINS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 const ADC1_ALLOWED_PIN_SET: ReadonlySet<number> = new Set(ADC1_ALLOWED_PINS);
 
-/** Input-only ADC1 pins without internal pull-up/down resistors (ideal for analog sensors). */
-export const ADC_INPUT_ONLY_PINS: ReadonlySet<number> = new Set([34, 35, 36, 39]);
+/** Input-only ADC1 pins (none in 0..39 on ESP32-S3; retained empty for shared selector compatibility). */
+export const ADC_INPUT_ONLY_PINS: ReadonlySet<number> = new Set();
 
 export const MIN_ADC_RESOLUTION = GENERATED_PROTOCOL_BOUNDS.MIN_ADC_RESOLUTION;
 export const MAX_ADC_RESOLUTION = GENERATED_PROTOCOL_BOUNDS.MAX_ADC_RESOLUTION;
@@ -1025,7 +1025,7 @@ export function isReadOnlyInputSegment(segment?: { type?: string } | null): bool
   return Boolean(segment && isReadOnlyInputType(segment.type));
 }
 
-/** Checks whether a GPIO pin is one of the 6 firmware-allowed ESP32 ADC1 channels. */
+/** Checks whether a GPIO pin is one of the 10 firmware-allowed ESP32-S3 ADC1 channels (GPIO 1..10). */
 export function isValidAdc1Pin(pin: number | string): boolean {
   const num = isJsonNumber(pin) ? pin : Number.parseInt(pin.trim(), 10);
 

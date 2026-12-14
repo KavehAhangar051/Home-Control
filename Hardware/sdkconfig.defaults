@@ -24,11 +24,16 @@ CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 
 # --- System Tasks & Watchdog (matches ACHAEMENID_WDT_TIMEOUT_SEC=15) ---
+# Core 1 runs ExecutorCore IDLE_POLICY=0 (continuous IRAM spin), so IDLE1 never executes;
+# disable Core 1 idle watchdog (matching stock Arduino sdkconfig) while keeping CPU0/loopTask WDT active.
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
 CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE=4096
 CONFIG_ESP_TASK_WDT_TIMEOUT_S=15
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0=y
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU1=n
 
-# --- LwIP (Compiled from source — baseline ready for C-level tuning) ---
+# --- LwIP (Compiled from source — pinned to Core 0 alongside Wi-Fi & MQTT) ---
+CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y
 CONFIG_LWIP_SO_REUSE=y
 CONFIG_LWIP_SO_REUSE_RXTOALL=y
 CONFIG_LWIP_SO_RCVBUF=y

@@ -48,7 +48,7 @@ const lm35Interpretation = {
 const sampleSegments = [
   {
     id: "seg-lm35",
-    pin: "34",
+    pin: "4",
     title: "سنسور LM35",
     group: "پذیرایی",
     type: "analog_input",
@@ -57,7 +57,7 @@ const sampleSegments = [
   },
   {
     id: "seg-heater",
-    pin: "25",
+    pin: "5",
     title: "رله بخاری",
     group: "پذیرایی",
     type: "gpio_toggle",
@@ -65,7 +65,7 @@ const sampleSegments = [
   },
   {
     id: "seg-cooler",
-    pin: "26",
+    pin: "6",
     title: "رله کولر",
     group: "پذیرایی",
     type: "gpio_toggle",
@@ -80,7 +80,7 @@ const sampleSegments = [
   },
   {
     id: "seg-door-relay",
-    pin: "27",
+    pin: "7",
     title: "رله دربازکن",
     group: "حیاط",
     type: "gpio_toggle",
@@ -284,38 +284,38 @@ describe("Composite Smart Devices domain engine", () => {
       device: thermostat,
       sensorSegment: segmentsById.get("seg-lm35"),
       segmentsById,
-      pinsState: { 25: false, 26: true },
-      pinsAnalogValue: { 34: 300 },
+      pinsState: { 5: false, 6: true },
+      pinsAnalogValue: { 4: 300 },
     });
     assert.equal(coldEval.currentTempC, 20);
     assert.equal(coldEval.status, "heating");
-    assert.equal(coldEval.commands.find((c) => c.pin === "25")?.desiredOn, true);
-    assert.equal(coldEval.commands.find((c) => c.pin === "26")?.desiredOn, false);
+    assert.equal(coldEval.commands.find((c) => c.pin === "5")?.desiredOn, true);
+    assert.equal(coldEval.commands.find((c) => c.pin === "6")?.desiredOn, false);
 
     // raw 340 -> 24°C (inside 23..25 deadband -> holds current state!)
     const holdEval = evaluateThermostatState({
       device: thermostat,
       sensorSegment: segmentsById.get("seg-lm35"),
       segmentsById,
-      pinsState: { 25: true, 26: false },
-      pinsAnalogValue: { 34: 340 },
+      pinsState: { 5: true, 6: false },
+      pinsAnalogValue: { 4: 340 },
     });
     assert.equal(holdEval.currentTempC, 24);
-    assert.equal(holdEval.commands.find((c) => c.pin === "25")?.desiredOn, true);
-    assert.equal(holdEval.commands.find((c) => c.pin === "26")?.desiredOn, false);
+    assert.equal(holdEval.commands.find((c) => c.pin === "5")?.desiredOn, true);
+    assert.equal(holdEval.commands.find((c) => c.pin === "6")?.desiredOn, false);
 
     // raw 380 -> 28°C (>= 25°C -> cooling ON, heating OFF)
     const hotEval = evaluateThermostatState({
       device: thermostat,
       sensorSegment: segmentsById.get("seg-lm35"),
       segmentsById,
-      pinsState: { 25: true, 26: false },
-      pinsAnalogValue: { 34: 380 },
+      pinsState: { 5: true, 6: false },
+      pinsAnalogValue: { 4: 380 },
     });
     assert.equal(hotEval.currentTempC, 28);
     assert.equal(hotEval.status, "cooling");
-    assert.equal(hotEval.commands.find((c) => c.pin === "25")?.desiredOn, false);
-    assert.equal(hotEval.commands.find((c) => c.pin === "26")?.desiredOn, true);
+    assert.equal(hotEval.commands.find((c) => c.pin === "5")?.desiredOn, false);
+    assert.equal(hotEval.commands.find((c) => c.pin === "6")?.desiredOn, true);
 
     // Hardware rule compilation produces 2 AnalogRangeRules (heating + cooling)
     const compiled = buildThermostatHardwareRule({
@@ -325,14 +325,14 @@ describe("Composite Smart Devices domain engine", () => {
     });
     assert.equal(compiled.active, true);
     assert.equal(compiled.analogRanges.length, 2);
-    assert.equal(compiled.analogRanges[0].onEnterActions[0].targetPin, "25");
+    assert.equal(compiled.analogRanges[0].onEnterActions[0].targetPin, "5");
     assert.equal(compiled.analogRanges[0].onEnterActions[0].actionState, true);
-    assert.equal(compiled.analogRanges[1].onEnterActions[0].targetPin, "26");
+    assert.equal(compiled.analogRanges[1].onEnterActions[0].targetPin, "6");
     assert.equal(compiled.analogRanges[1].onEnterActions[0].actionState, true);
 
     const validationError = validateAnalogRangeRuleList(
       compiled.analogRanges,
-      "34",
+      "4",
       12,
       sampleSegments,
     );
@@ -360,7 +360,7 @@ describe("Composite Smart Devices domain engine", () => {
       sensorSegment: segmentsById.get("seg-door-sensor"),
       controlSegment: segmentsById.get("seg-door-relay"),
       lockSegment: segmentsById.get("seg-door-lock"),
-      pinsState: { 14: true, 27: false, 12: true },
+      pinsState: { 14: true, 7: false, 12: true },
     });
     assert.equal(openState.isOpen, true);
     assert.equal(openState.hasLock, true);
@@ -535,7 +535,7 @@ describe("Composite Smart Devices domain engine", () => {
     const healthy = evaluateCompositeDeviceHealth({
       device: thermostat,
       segmentsById,
-      pinsAnalogValue: { 34: 340 },
+      pinsAnalogValue: { 4: 340 },
       hasReceivedMqttStatus: true,
       isMqttDeviceOnline: true,
     });
@@ -547,7 +547,7 @@ describe("Composite Smart Devices domain engine", () => {
     const invalidReading = evaluateCompositeDeviceHealth({
       device: thermostat,
       segmentsById,
-      pinsAnalogValue: { 34: 9999 },
+      pinsAnalogValue: { 4: 9999 },
       hasReceivedMqttStatus: true,
       isMqttDeviceOnline: true,
     });

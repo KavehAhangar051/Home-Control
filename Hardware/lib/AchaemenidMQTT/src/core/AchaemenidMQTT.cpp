@@ -44,7 +44,19 @@ AchaemenidMQTT::AchaemenidMQTT()
         this->_onMqttMessage(topic, reinterpret_cast<const uint8_t*>(payload), len, index, total);
       });
 #else
-  _mqttClient.onDisconnect([this](espMqttClientTypes::DisconnectReason) { this->_onMqttDisconnect(); });
+  _mqttClient.onDisconnect([this](espMqttClientTypes::DisconnectReason reason) {
+    this->_onMqttDisconnect(espMqttClientTypes::disconnectReasonToString(reason));
+  });
+  _mqttClient.onSubscribe(
+      [this](uint16_t packetId, const espMqttClientTypes::SubscribeReturncode* returncodes, size_t len) {
+        const bool rejected =
+            (len == 0U || returncodes == nullptr || returncodes[0] == espMqttClientTypes::SubscribeReturncode::FAIL);
+        const char* grantedLabel =
+            (len > 0U && returncodes != nullptr)
+                ? espMqttClientTypes::subscribeReturncodeToString(returncodes[0])
+                : "none";
+        this->_onMqttSubscribe(packetId, rejected, grantedLabel);
+      });
   _mqttClient.onMessage([this](const espMqttClientTypes::MessageProperties&, const char* topic, const uint8_t* payload,
                                size_t len, size_t index,
                                size_t total) { this->_onMqttMessage(topic, payload, len, index, total); });
@@ -253,8 +265,10 @@ void AchaemenidMQTT::connect() {
   _mqttClient.connect();
 #else
   if (!_mqttClient.connect()) {
-    _connecting.store(false, std::memory_order_release);
-    _connManager.scheduleRetryDelay(2.0F);
+    if (_mqttClient.disconnected()) {
+      _connecting.store(false, std::memory_order_release);
+      _connManager.scheduleRetryDelay(2.0F);
+    }
   }
   _healthTaskHandle.wake();
 #endif
@@ -349,9 +363,21 @@ void AchaemenidMQTT::subscribe(const char* topic) {
   _config.commandTopic = topic;
   if (_mqttClient.connected() && !_reconnectAfterDisconnect.load(std::memory_order_acquire) &&
       (topicChanged || !_subscribed.load(std::memory_order_acquire))) {
+#ifdef UNIUNO_NATIVE_TEST
     _mqttClient.subscribe(_config.commandTopic.c_str(), _config.qos);
     _subscribed.store(true, std::memory_order_release);
     Serial.printf("[MQTT] Subscribed to topic: %s\n", _config.commandTopic.c_str());
+#else
+    const uint16_t packetId = _mqttClient.subscribe(_config.commandTopic.c_str(), _config.qos);
+    if (packetId != 0U) {
+      _subscribed.store(true, std::memory_order_release);
+      Serial.printf("[MQTT] Subscribing to topic: %s (packetId=%u, qos=%u)\n", _config.commandTopic.c_str(),
+                    static_cast<unsigned>(packetId), static_cast<unsigned>(_config.qos));
+    } else {
+      _subscribed.store(false, std::memory_order_release);
+      Serial.printf("[MQTT] Failed to queue subscribe for topic: %s\n", _config.commandTopic.c_str());
+    }
+#endif
   }
 }
 
@@ -439,25 +465,53 @@ void AchaemenidMQTT::_onMqttConnect(bool sessionPresent) {
   char onlinePayload[160];
   const size_t payloadLen = diagnostics::formatMqttOnlineStatusJson(onlinePayload, sizeof(onlinePayload), ip[0], ip[1],
                                                                     ip[2], ip[3], resetReason, minFreeHeap);
-  publish(_config.willTopic.c_str(), reinterpret_cast<const uint8_t*>(onlinePayload), payloadLen, true);
+  const bool statusQueued =
+      publish(_config.willTopic.c_str(), reinterpret_cast<const uint8_t*>(onlinePayload), payloadLen, true);
+  if (!statusQueued) {
+    Serial.println("[MQTT] Warning: Failed to queue online status publish.");
+  }
 
   if (!_config.commandTopic.empty()) {
+#ifdef UNIUNO_NATIVE_TEST
     _mqttClient.subscribe(_config.commandTopic.c_str(), _config.qos);
     _subscribed.store(true, std::memory_order_release);
     Serial.printf("[MQTT] Subscribed to topic: %s\n", _config.commandTopic.c_str());
+#else
+    const uint16_t packetId = _mqttClient.subscribe(_config.commandTopic.c_str(), _config.qos);
+    if (packetId != 0U) {
+      _subscribed.store(true, std::memory_order_release);
+      Serial.printf("[MQTT] Subscribed to topic: %s (packetId=%u, qos=%u)\n", _config.commandTopic.c_str(),
+                    static_cast<unsigned>(packetId), static_cast<unsigned>(_config.qos));
+    } else {
+      _subscribed.store(false, std::memory_order_release);
+      Serial.printf("[MQTT] Failed to queue subscribe on connect: %s\n", _config.commandTopic.c_str());
+    }
+#endif
   }
 }
 
-void AchaemenidMQTT::_onMqttDisconnect() {
+void AchaemenidMQTT::_onMqttSubscribe(uint16_t packetId, bool rejected, const char* grantedLabel) {
+  if (rejected) {
+    _subscribed.store(false, std::memory_order_release);
+    Serial.printf("[MQTT] Subscribe REJECTED by broker (packetId=%u, topic=%s)\n", static_cast<unsigned>(packetId),
+                  _config.commandTopic.c_str());
+  } else {
+    Serial.printf("[MQTT] Subscribe ACK (packetId=%u, topic=%s, %s)\n", static_cast<unsigned>(packetId),
+                  _config.commandTopic.c_str(), grantedLabel != nullptr ? grantedLabel : "ok");
+  }
+}
+
+void AchaemenidMQTT::_onMqttDisconnect(const char* reason) {
   _connecting.store(false, std::memory_order_release);
   _subscribed.store(false, std::memory_order_release);
   if (_reconnectAfterDisconnect.exchange(false, std::memory_order_acq_rel)) {
-    Serial.println("[MQTT] Disconnected for reconfiguration; connecting with new settings...");
+    Serial.printf("[MQTT] Disconnected for reconfiguration (%s); connecting with new settings...\n",
+                  reason != nullptr ? reason : "unknown");
     _connManager.scheduleImmediateReconnect(0.15F);
     _healthTaskHandle.wake();
     return;
   }
-  Serial.println("[MQTT] Disconnected from MQTT.");
+  Serial.printf("[MQTT] Disconnected from MQTT (reason=%s).\n", reason != nullptr ? reason : "unknown");
   _connManager.onDisconnect();
   _healthTaskHandle.wake();
 }

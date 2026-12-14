@@ -22,7 +22,7 @@ import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
 import { toAsciiDigits } from "@/lib/persianText";
 
 const RECOMMENDED_DIGITAL_OUTPUT_PINS = [
-  4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33,
+  1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 38, 39,
 ] as const;
 
 const SEGMENT_TYPE_LABELS = new Map<string, string>([
@@ -34,7 +34,7 @@ const SEGMENT_TYPE_LABELS = new Map<string, string>([
 ]);
 
 const RECOMMENDED_DIGITAL_INPUT_PINS = [
-  34, 35, 36, 39, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33,
+  1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 38, 39,
 ] as const;
 
 interface PinSelectorProps {
@@ -136,7 +136,7 @@ export default function PinSelector({
       ? "پایه‌های پیشنهادی دیمر (PWM)"
       : isDigitalInput
         ? "پایه‌های پیشنهادی ورودی دیجیتال"
-        : "پایه‌های ایمن و پیشنهادی ESP32";
+        : "پایه‌های ایمن و پیشنهادی ESP32-S3";
 
   const inspectedSegment = inspectedPin === null ? undefined : occupiedSegments.get(inspectedPin);
 
@@ -169,12 +169,12 @@ export default function PinSelector({
           aria-describedby={pinDescribedBy || undefined}
           placeholder={
             isAnalogInput
-              ? "مثال: 34 یا 32…"
+              ? "مثال: 1 یا 4…"
               : isAnalogOutput
-                ? "مثال: 16 یا 25…"
+                ? "مثال: 4 یا 16…"
                 : isDigitalInput
-                  ? "مثال: 34 یا 18…"
-                  : "مثال: 14 یا 23…"
+                  ? "مثال: 18 یا 21…"
+                  : "مثال: 14 یا 21…"
           }
           value={customPin}
           onChange={(e) => setCustomPin(toAsciiDigits(e.target.value).replace(/[^0-9]/g, ""))}
@@ -313,8 +313,8 @@ export default function PinSelector({
 
         {isAnalogInput && (
           <p className="text-xs leading-6 text-text-secondary">
-            GPIOهای ۳۴، ۳۵، ۳۶ و ۳۹ فقط ورودی‌اند و مقاومت Pull-up/Pull-down داخلی ندارند. ولتاژ
-            سنسور متصل‌شده باید بین ۰ تا ۳.۳ ولت باشد.
+            در ESP32-S3 N16R8 کانال‌های ADC1 روی پایه‌های GPIO 1 تا ۱۰ قرار دارند و با WiFi تداخل
+            ندارند. ولتاژ سنسور متصل‌شده باید بین ۰ تا ۳.۳ ولت باشد.
           </p>
         )}
       </div>

@@ -12,7 +12,7 @@ export const CANONICAL_CONFIG_VERSION = "1.2.0";
  */
 const DEFAULT_DEVICE_INFO: Readonly<EspConfig["device"]> = {
   name: "سامانه مرکزی IoT",
-  chip: "ESP32-S3-WROOM-1",
+  chip: "ESP32-S3-N16R8",
   firmware: "v3.4.1-Smart-OS",
   reboot_count: 0,
   last_boot: "1970-01-01T00:00:00.000Z",
