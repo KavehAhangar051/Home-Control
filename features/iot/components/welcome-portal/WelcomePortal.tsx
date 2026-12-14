@@ -81,7 +81,7 @@ export default function WelcomePortal() {
                 )}
               </h2>
               <p className="text-sm leading-6 text-text-secondary">
-                کارت‌ها را ورق بزن یا روی نشانگرها بکش تا پیش‌نمایش هر بخش را زنده ببینی.
+                با نشانگرهای زیر پیش‌نمایش روشنایی، اتصال قطعات و اتوماسیون را مرور کن.
               </p>
             </div>
 
