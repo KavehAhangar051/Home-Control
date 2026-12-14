@@ -47,7 +47,6 @@ const HEX_6_OR_8_REGEX = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i;
 const HEX_3_OR_4_REGEX = /^#([0-9a-f]{3})([0-9a-f])?$/i;
 
 function normalizeHexColor(color: string): string | null {
-
   const trimmed = color.trim();
 
   if (trimmed.charCodeAt(0) !== 35) return null;
@@ -374,8 +373,11 @@ export function computeThemeCssVariables({
 
   const preset = getDashboardThemePreset(themePreset);
 
-  const presetPalette = themePreset === "custom" ? legacyPalette : preset[isDark ? "dark" : "light"];
-  const backgroundOverride = isDark ? themeOverrides.darkBackground : themeOverrides.lightBackground;
+  const presetPalette =
+    themePreset === "custom" ? legacyPalette : preset[isDark ? "dark" : "light"];
+  const backgroundOverride = isDark
+    ? themeOverrides.darkBackground
+    : themeOverrides.lightBackground;
   const intensity = isDark ? darkBlackness : lightWhiteness;
 
   const baseBackground = backgroundOverride
@@ -415,7 +417,9 @@ export function computeThemeCssVariables({
   const opaqueAccent3 = compositeHexOver(resolvedAccent3, opaquePaletteBackground);
 
   const resolvedAccent4Secondary =
-    themePreset === "custom" && !themeOverrides.secondaryAccent ? accent4Secondary : secondaryAccent;
+    themePreset === "custom" && !themeOverrides.secondaryAccent
+      ? accent4Secondary
+      : secondaryAccent;
 
   const opaqueAccent4 = compositeHexOver(secondaryAccent, opaquePaletteBackground);
 
@@ -424,11 +428,8 @@ export function computeThemeCssVariables({
     opaquePaletteBackground,
   );
 
-
   const resolvedAccent3Foreground = getContrastingForeground(
-
     opaqueAccent3,
-
     paletteIsDark ? "#0f0f10" : "#ffffff",
   );
 
