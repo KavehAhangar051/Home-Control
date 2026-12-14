@@ -100,6 +100,14 @@ tester.run("anti-slop/require-readable-spacing", requireReadableSpacingRule, {
   ],
 });
 
+const tsxTester = new RuleTester({ languageOptions: { parserOptions: { lang: "tsx" } } });
+tsxTester.run("anti-slop/require-readable-spacing TSX AST traversal", requireReadableSpacingRule, {
+  valid: [
+    "const Component = () => {\n  const visible = true;\n\n  if (visible) {\n    return <div />;\n  }\n\n  return <span />;\n};",
+  ],
+  invalid: [],
+});
+
 // Exercise upstream options that the opinionated public rule does not enable.
 tester.run(
   "vendored padding removal",
