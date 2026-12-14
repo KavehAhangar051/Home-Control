@@ -13,9 +13,9 @@ import {
 import { ensureDashboardPixelFont } from "@/lib/pixelFont";
 import {
   computeThemeCssVariables,
-  getBaseStyles,
   getStaticThemeRules,
 } from "./styles/themeStyles";
+import { getBaseStyles } from "./styles/baseStyles";
 import { getUtilityStyles } from "./styles/utilityStyles";
 
 interface DashboardStylesProps {
