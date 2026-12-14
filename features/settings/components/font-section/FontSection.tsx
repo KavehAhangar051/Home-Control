@@ -3,6 +3,7 @@
 import { LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore, usePreferencesStore } from "@/features/iot";
@@ -37,6 +38,7 @@ export default function FontSection() {
   const setBodyScale = usePreferencesStore((state) => state.setBodyScale);
   const resetFontScales = usePreferencesStore((state) => state.resetFontScales);
   const [pendingFontId, setPendingFontId] = useState<DashboardFontId | null>(null);
+  const reduceMotion = useDashboardReducedMotion();
 
   const hasCustomScales =
     headingScale !== DEFAULT_DASHBOARD_HEADING_SCALE || bodyScale !== DEFAULT_DASHBOARD_BODY_SCALE;
@@ -61,8 +63,8 @@ export default function FontSection() {
   };
 
   return (
-    <div className="space-y-fluid-sm">
-      <div className="space-y-fluid-xs">
+    <div className="@container/fonts min-w-0 space-y-fluid-sm">
+      <div className="min-w-0 space-y-fluid-xs">
         <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-3">
           <div className="min-w-0 flex-1 space-y-1">
             <h3 className="heading-group">فونت داشبورد</h3>
@@ -86,7 +88,7 @@ export default function FontSection() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3 sm:gap-2.5">
+        <div className="grid min-w-0 grid-cols-1 gap-2 @sm/fonts:grid-cols-2 @lg/fonts:grid-cols-3 @sm/fonts:gap-2.5">
           {DASHBOARD_FONTS.map((font) => {
             const isSelected = font.id === selectedFont;
             const isPending = pendingFontId === font.id;
@@ -102,10 +104,10 @@ export default function FontSection() {
                   isSelected
                     ? "border-accent3 bg-card-hover-bg"
                     : "border-border-color bg-card-bg-solid hover:border-accent3/50"
-                }`}
+                } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main`}
               >
                 <span className="flex w-full min-w-0 items-start justify-between gap-2">
-                  <span className="min-w-0 truncate text-xs font-semibold text-text-primary">
+                  <span className="min-w-0 flex-1 break-words text-xs font-semibold text-text-primary">
                     {font.name}
                   </span>
                   <span
@@ -122,17 +124,17 @@ export default function FontSection() {
 
                 <span
                   data-font-preview
-                  className="mt-1 block w-full min-w-0 truncate text-base leading-6 text-text-primary"
+                  className="mt-1 block w-full min-w-0 break-words text-base leading-6 text-text-primary"
                   style={{ fontFamily: font.cssFamily }}
                 >
                   {font.sampleText}
                 </span>
 
-                <span className="flex w-full items-center justify-between gap-2 text-[11px] leading-4 text-text-muted">
-                  <span className="min-w-0 truncate">{font.description}</span>
+                <span className="flex w-full min-w-0 items-center justify-between gap-2 text-[11px] leading-4 text-text-muted">
+                  <span className="min-w-0 flex-1 break-words">{font.description}</span>
                   {isPending && (
                     <LoaderCircle
-                      className="size-3 shrink-0 animate-spin text-accent3"
+                      className={`size-4 shrink-0 text-accent3 ${reduceMotion ? "" : "animate-spin"} motion-reduce:animate-none`}
                       aria-hidden="true"
                     />
                   )}
@@ -141,6 +143,11 @@ export default function FontSection() {
             );
           })}
         </div>
+        <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {pendingFontId
+            ? `در حال بارگذاری فونت ${DASHBOARD_FONTS.find((font) => font.id === pendingFontId)?.name ?? ""}`
+            : ""}
+        </p>
       </div>
 
       <div className="space-y-2.5 border-t border-border-color/70 pt-3">
@@ -195,6 +202,7 @@ export default function FontSection() {
               unit="%"
               aria-label="مقیاس اندازه تیترها"
               formatValueText={(v) => `${Math.round(v * 100)} درصد`}
+              className="min-h-11 min-w-11"
             />
           </div>
 
@@ -226,6 +234,7 @@ export default function FontSection() {
               unit="%"
               aria-label="مقیاس اندازه متن"
               formatValueText={(v) => `${Math.round(v * 100)} درصد`}
+              className="min-h-11 min-w-11"
             />
           </div>
         </div>

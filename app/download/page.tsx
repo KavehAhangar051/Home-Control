@@ -121,7 +121,7 @@ export default function DownloadPage() {
   return (
     <main
       dir="rtl"
-      className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col justify-center gap-fluid-md px-(--page-inset) py-(--surface-padding-lg)"
+      className="@container/download mx-auto flex min-h-dvh w-full max-w-5xl flex-col justify-center gap-fluid-md px-[max(var(--page-inset),env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))] pt-[max(var(--surface-padding-lg),env(safe-area-inset-top,0px))] pb-[max(var(--surface-padding-lg),env(safe-area-inset-bottom,0px))]"
     >
       <PluckedNextLink
         href="/"
@@ -131,8 +131,8 @@ export default function DownloadPage() {
         <span>بازگشت به داشبورد</span>
       </PluckedNextLink>
 
-      <div className="grid grid-cols-1 items-center gap-fluid-lg lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] lg:gap-x-fluid-xl lg:gap-y-fluid-md">
-        <header className="space-y-3 lg:col-start-1 lg:row-start-1">
+      <div className="grid min-w-0 grid-cols-1 items-center gap-fluid-lg @3xl/download:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] @3xl/download:gap-x-fluid-xl @3xl/download:gap-y-fluid-md">
+        <header className="min-w-0 space-y-3 @3xl/download:col-start-1 @3xl/download:row-start-1">
           <span className="flex size-12 items-center justify-center rounded-2xl border border-accent3/25 bg-accent3/10 text-accent3">
             <Smartphone animateOnHover={false} className="size-6" aria-hidden="true" />
           </span>
@@ -145,17 +145,17 @@ export default function DownloadPage() {
           </div>
         </header>
 
-        <div className="lg:col-start-1 lg:row-start-2">
+        <div className="min-w-0 @3xl/download:col-start-1 @3xl/download:row-start-2">
           <AndroidDownloadCard surface="download" />
         </div>
 
-        <div className="lg:row-span-3 lg:col-start-2 lg:row-start-1">
+        <div className="min-w-0 @3xl/download:row-span-3 @3xl/download:col-start-2 @3xl/download:row-start-1">
           <AndroidAppStageshow />
         </div>
 
         <section
           aria-labelledby="download-faq-heading"
-          className="space-y-3 lg:col-start-1 lg:row-start-3"
+          className="min-w-0 space-y-3 @3xl/download:col-start-1 @3xl/download:row-start-3"
         >
           <h2 id="download-faq-heading" className="heading-panel">
             سوالات متداول

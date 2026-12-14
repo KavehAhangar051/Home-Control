@@ -34,7 +34,7 @@ export default function SettingsSwitchRow({
       onPressedChange={onPressedChange}
       aria-label={label}
       aria-describedby={detailId}
-      className={`switch-toggle flex h-auto min-h-16 w-full min-w-0 items-center justify-between gap-3 whitespace-normal rounded-xl border p-3 text-start transition-[background-color,border-color] duration-150 sm:p-4 ${pressed ? "border-accent3 bg-card-hover-bg" : "border-border-color bg-card-bg hover:bg-card-hover-bg"}`}
+      className={`switch-toggle flex h-auto min-h-16 w-full min-w-0 items-center justify-between gap-3 whitespace-normal rounded-xl border p-3 text-start transition-[background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main sm:p-4 ${pressed ? "border-accent3 bg-card-hover-bg" : "border-border-color bg-card-bg hover:bg-card-hover-bg"}`}
     >
       <span className="min-w-0 flex-1 space-y-1">
         <span
