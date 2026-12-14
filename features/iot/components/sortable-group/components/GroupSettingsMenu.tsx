@@ -66,7 +66,7 @@ export default function GroupSettingsMenu({
           <div
             inert={gate.inert}
             style={gate.style}
-            className="relative w-56 max-w-[calc(100vw-1rem)] sm:w-64 bg-card-bg-solid border border-border-color rounded-2xl shadow-xl p-3.5 flex flex-col gap-3 cursor-default text-start"
+            className="relative w-56 max-w-[calc(min(100vw,100cqw)-1rem)] sm:w-64 bg-card-bg-solid border border-border-color rounded-2xl shadow-xl p-3.5 flex flex-col gap-3 cursor-default text-start"
           >
             <div className="flex items-center justify-between border-b border-border-color pb-2.5">
               <span className="text-xs font-medium text-text-secondary">تنظیمات گروه</span>
@@ -88,7 +88,6 @@ export default function GroupSettingsMenu({
                   onColsChange(cols);
                   setIsSettingsOpen(false);
                 }}
-                parentGroupsCols={3}
                 fullWidth={true}
               />
             </div>
