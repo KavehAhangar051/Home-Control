@@ -1,81 +1,205 @@
-import { isReadOnlyInputType } from "@/features/iot/utils/analogInput";
-import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
 import {
-  areVoiceWordsEquivalent,
-  buildConsonantSkeleton,
-  extractVoiceCommandCorePhrase,
-  foldPersianPhoneticFallback,
-  normalizePersianVoiceText,
+  extractBestVoiceCommandCandidate,
+  extractConversationalStateClauses,
+  extractVoiceStateIntent,
+  isReadOnlyInputType,
+  normalizePersianAsrConfusion,
   normalizeSemanticVoicePhrase,
-  splitGluedPersianTokens,
-  stripPoliteVoiceSuffix,
-} from "@/features/iot/utils/voiceIntentMatching";
+  normalizeStrictVoicePhrase,
+  shouldIgnoreConversationalSpeech,
+  validateEsp32Pin,
+} from "@/features/iot";
+import {
+  buildAnchoredSubjectSubphrases,
+  computePersianPhoneticSimilarity,
+  extractAfterWakeWord,
+  scoreSemanticCustomCommand,
+  type WakeWordMatchResult,
+} from "./conversationalMatcher";
+
+// Pre-computed character code constants for hot-path phonetic scanning
+const CODE_SPACE = 32;
+const CODE_GHAIN = 0x063a; // غ -> ق
+const CODE_QAF = 0x0642; // ق
+const CODE_SAD = 0x0635; // ص -> س
+const CODE_THEH = 0x062b; // ث -> س
+const CODE_SEEN = 0x0633; // س
+const CODE_ZAD = 0x0636; // ض -> ز
+const CODE_ZAH = 0x0638; // ظ -> ز
+const CODE_THAL = 0x0630; // ذ -> ز
+const CODE_ZEH = 0x0632; // ز
+const CODE_HEH = 0x0647; // ه -> ح
+const CODE_HAH = 0x062d; // ح
+const CODE_TAH = 0x0637; // ط -> ت
+const CODE_TEH = 0x062a; // ت
 
 /**
- * Normalizes Persian characters and numbers for voice recognition comparison.
+ * Normalizes phonetically identical Persian letters so minor ASR spelling variations
+ * still match reliably (e.g., غ/ق, ص/ث/س, ض/ظ/ذ/ز, ه/ح, ط/ت).
+ * Uses character code scanning + bounded LRU cache to avoid regex allocations in hot loops.
  */
-export function normalizePersianVoice(text: string): string {
-  return normalizePersianVoiceText(text);
-}
+const PHONETIC_CACHE_LIMIT = 256;
+const phoneticCache = new Map<string, string>();
 
-/**
- * Applies phonetic normalization for homophones in Persian speech recognition.
- */
 export function normalizePhonetics(text: string): string {
-  return text
-    .replace(/غ/g, "ق")
-    .replace(/[صث]/g, "س")
-    .replace(/[ضظذ]/g, "ز")
-    .replace(/ط/g, "ت")
-    .replace(/ح/g, "ه");
+  if (text.length === 0) return "";
+
+  const cached = phoneticCache.get(text);
+
+  if (cached !== undefined) return cached;
+
+  let result = "";
+  let prevSpace = true;
+
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+
+    if (code <= CODE_SPACE) {
+      if (!prevSpace) {
+        result += " ";
+        prevSpace = true;
+      }
+
+      continue;
+    }
+
+    prevSpace = false;
+
+    if (code === CODE_GHAIN) {
+      result += String.fromCharCode(CODE_QAF);
+    } else if (code === CODE_SAD || code === CODE_THEH) {
+      result += String.fromCharCode(CODE_SEEN);
+    } else if (code === CODE_ZAD || code === CODE_ZAH || code === CODE_THAL) {
+      result += String.fromCharCode(CODE_ZEH);
+    } else if (code === CODE_HEH) {
+      result += String.fromCharCode(CODE_HAH);
+    } else if (code === CODE_TAH) {
+      result += String.fromCharCode(CODE_TEH);
+    } else {
+      result += text[i];
+    }
+  }
+
+  if (prevSpace && result.length > 0) {
+    result = result.slice(0, -1);
+  }
+
+  if (text.length <= 96) {
+    if (phoneticCache.size >= PHONETIC_CACHE_LIMIT) {
+      phoneticCache.clear();
+    }
+
+    phoneticCache.set(text, result);
+  }
+
+  return result;
 }
 
-function computeSimilarity(a: string, b: string, minThreshold = 0): number {
-  if (a === b) return 1;
+const VOICE_SIMILARITY_THRESHOLD = 0.78;
+const SHORT_NAME_SIMILARITY_THRESHOLD = 0.86;
+const FALLBACK_THRESHOLD_RELAXATION = 0.08;
+const VOICE_MATCH_AMBIGUITY_MARGIN = 0.04;
 
-  const lenA = a.length;
-  const lenB = b.length;
+// Pre-allocated flat Int32Array buffer for zero-allocation Levenshtein distance calculation
+const MAX_LEVENSHTEIN_LEN = 256;
+const levenshteinRow = new Int32Array(MAX_LEVENSHTEIN_LEN + 1);
+
+/**
+ * Bounded similarity calculation using Levenshtein distance with early threshold exit
+ * and zero heap allocation (reuses module-level typed array buffer).
+ * Returns normalized similarity score in [0, 1].
+ */
+export function computeSimilarity(first: string, second: string, minThreshold = 0): number {
+  if (first === second) return 1;
+
+  let a = first;
+  let b = second;
+  let lenA = a.length;
+  let lenB = b.length;
 
   if (lenA === 0 || lenB === 0) return 0;
 
-  let shorter = a;
-  let longer = b;
-
   if (lenA > lenB) {
-    shorter = b;
-    longer = a;
+    const tmpStr = a;
+    a = b;
+    b = tmpStr;
+    const tmpLen = lenA;
+    lenA = lenB;
+    lenB = tmpLen;
   }
 
-  const shortLen = shorter.length;
-  const longLen = longer.length;
+  const maxLen = lenB;
 
-  if (shortLen / longLen < minThreshold) return 0;
-
-  const maxAllowedDist =
-    minThreshold > 0 ? Math.floor(longLen * (1 - minThreshold) + 1e-9) : longLen;
-
-  const row = new Int32Array(shortLen + 1);
-
-  for (let j = 0; j <= shortLen; j++) {
-    row[j] = j;
+  // Quick length-ratio bound: similarity cannot exceed lenA / lenB
+  if (minThreshold > 0 && lenA / maxLen < minThreshold) {
+    return 0;
   }
 
-  for (let i = 1; i <= longLen; i++) {
+  // Fallback for exceptionally long phrases beyond pre-allocated buffer
+  if (lenA > MAX_LEVENSHTEIN_LEN) {
+    return computeSimilarityDynamic(a, b, lenA, lenB, minThreshold);
+  }
+
+  const maxDist = minThreshold > 0 ? Math.floor(maxLen * (1 - minThreshold) + 1e-9) : maxLen;
+
+  for (let j = 0; j <= lenA; j++) {
+    levenshteinRow[j] = j;
+  }
+
+  for (let i = 1; i <= lenB; i++) {
+    let prevDiag = levenshteinRow[0];
+    levenshteinRow[0] = i;
+    let prevLeft = i;
+    let rowMin = i;
+    const charB = b.charCodeAt(i - 1);
+
+    for (let j = 1; j <= lenA; j++) {
+      const temp = levenshteinRow[j];
+      const cost = a.charCodeAt(j - 1) === charB ? prevDiag : prevDiag + 1;
+      const del = temp + 1;
+      const ins = prevLeft + 1;
+      const best = cost < del ? (cost < ins ? cost : ins) : del < ins ? del : ins;
+      levenshteinRow[j] = best;
+      prevLeft = best;
+      prevDiag = temp;
+
+      if (best < rowMin) rowMin = best;
+    }
+
+    if (rowMin > maxDist) {
+      return 0;
+    }
+  }
+
+  return (maxLen - levenshteinRow[lenA]) / maxLen;
+}
+
+function computeSimilarityDynamic(
+  a: string,
+  b: string,
+  lenA: number,
+  lenB: number,
+  minThreshold: number,
+): number {
+  const maxLen = lenB;
+  const maxDist = minThreshold > 0 ? Math.floor(maxLen * (1 - minThreshold) + 1e-9) : maxLen;
+  const row = new Int32Array(lenA + 1);
+
+  for (let j = 0; j <= lenA; j++) row[j] = j;
+
+  for (let i = 1; i <= lenB; i++) {
     let prevDiag = row[0];
     row[0] = i;
     let prevLeft = i;
     let rowMin = i;
-    const chLong = longer.charCodeAt(i - 1);
+    const charB = b.charCodeAt(i - 1);
 
-    for (let j = 1; j <= shortLen; j++) {
+    for (let j = 1; j <= lenA; j++) {
       const temp = row[j];
-      const cost = shorter.charCodeAt(j - 1) === chLong ? prevDiag : prevDiag + 1;
+      const cost = a.charCodeAt(j - 1) === charB ? prevDiag : prevDiag + 1;
       const del = temp + 1;
       const ins = prevLeft + 1;
-      let best = cost < del ? cost : del;
-
-      if (ins < best) best = ins;
-
+      const best = cost < del ? (cost < ins ? cost : ins) : del < ins ? del : ins;
       row[j] = best;
       prevLeft = best;
       prevDiag = temp;
@@ -83,403 +207,105 @@ function computeSimilarity(a: string, b: string, minThreshold = 0): number {
       if (best < rowMin) rowMin = best;
     }
 
-    if (rowMin > maxAllowedDist) return 0;
+    if (rowMin > maxDist) return 0;
   }
 
-  return (longLen - row[shortLen]) / longLen;
+  return (maxLen - row[lenA]) / maxLen;
 }
 
 /**
- * Calculates Levenshtein similarity score between two strings (0 to 1).
+ * Convenience wrapper normalizing phonetics before computing similarity.
  */
-export function getSimilarity(a: string, b: string): number {
-  return computeSimilarity(a, b, 0);
+export function getSimilarity(first: string, second: string): number {
+  const normA = normalizePhonetics(first);
+  const normB = normalizePhonetics(second);
+
+  if (!normA && !normB) return 1;
+
+  if (!normA || !normB) return 0;
+
+  return computeSimilarity(normA, normB);
+}
+
+/**
+ * Checks whether a single pin or batch dispatch succeeded and surfaces a clear
+ * status toast so the user never receives false "executed" confirmation when
+ * MQTT/WebSocket transports are offline.
+ */
+function finalizeDispatchToast(
+  dispatchResult: boolean | Promise<boolean> | undefined,
+  successMessage: string,
+  showToast: (message: string, type: "success" | "error") => void,
+): void {
+  const notifyOutcome = (succeeded: boolean) => {
+    if (succeeded) {
+      showToast(successMessage, "success");
+    } else {
+      showToast("فرمان صوتی شناسایی شد، اما ارسال به برد انجام نشد. اتصال را بررسی کنید.", "error");
+    }
+  };
+
+  if (dispatchResult instanceof Promise) {
+    void dispatchResult
+      .then((ok) => notifyOutcome(ok))
+      .catch(() => notifyOutcome(false));
+
+    return;
+  }
+
+  notifyOutcome(dispatchResult !== false);
+}
+
+export interface CustomVoiceCommandItem {
+  phrase: string;
+  matchingMode?: "semantic" | "exact";
+  actions: ReadonlyArray<{ targetPin: string; actionOn: boolean }>;
+}
+
+export interface VoiceMacroItem {
+  id: string;
+  actions: ReadonlyArray<{ targetPin: string; actionOn: boolean }>;
 }
 
 export interface VoiceCommandExecutionContext {
-  voiceCommands?: ReadonlyArray<{
-    id: string;
-    phrase: string;
-    actions: ReadonlyArray<{ targetPin: string; actionOn: boolean }>;
-    macroIds?: ReadonlyArray<string>;
-  }>;
-  macros?: ReadonlyArray<{
-    id: string;
-    title: string;
-    actions: ReadonlyArray<{ targetPin: string; actionOn: boolean }>;
-  }>;
-  segments: ReadonlyArray<{
-    id: string;
-    pin: string;
-    title: string;
-    type?: string;
-    group?: string;
-  }>;
+  voiceCommands?: ReadonlyArray<CustomVoiceCommandItem>;
+  macros?: ReadonlyArray<VoiceMacroItem>;
+  segments?: ReadonlyArray<{ id?: string; pin: string; title: string; type?: string; group?: string }>;
+  /** Group names whose member outputs are all visible, unique-pinned, and permitted for the active user. */
   safeGroupNames?: ReadonlyArray<string>;
-  conversationalMode?: boolean;
-  onSetPinState: (pin: string, targetState: boolean) => void;
-  onBatchPinState?: (actions: Array<{ targetPin: string; actionOn: boolean }>) => void;
+  handleSetPinState: (pin: string, state: boolean) => boolean | Promise<boolean> | undefined;
+  handleBatchPinState: (
+    actions: Array<{ targetPin: string; actionOn: boolean }>,
+  ) => boolean | Promise<boolean> | undefined;
+  showToast: (message: string, type: "success" | "error") => void;
+}
+
+export interface VoiceCommandExecutionOptions {
+  /** `"conversational"` applies stricter false-positive guards for Always-On listening. */
+  mode?: "direct" | "conversational";
+  /** Suppresses error toasts when no command matches (used for background conversation). */
+  silentNoMatch?: boolean;
+  /** Enforces past-tense/conditional narrative rejection even in direct/button mode. */
+  strictConversationGuard?: boolean;
 }
 
 export interface VoiceCommandExecutionResult {
   matched: boolean;
-  feedbackText?: string;
-  feedbackType?: "success" | "error";
-  matchedType?: "custom" | "segment" | "group";
-  commandTitle?: string;
-  executedCount?: number;
-  skippedCount?: number;
+  kind: "custom" | "segment" | "group" | "none";
+  dispatchedCount: number;
+  skippedPins: string[];
+  /** Stable key for deduplicating repeated Always-On triggers within a cooldown window. */
+  dedupeKey?: string;
+  /** Human-readable Persian summary of the executed command. */
+  matchedLabel?: string;
 }
 
 type VoiceSegmentItem = NonNullable<VoiceCommandExecutionContext["segments"]>[number];
 
-type CustomVoiceCommandItem = NonNullable<VoiceCommandExecutionContext["voiceCommands"]>[number];
-
-type VoiceMacroItem = NonNullable<VoiceCommandExecutionContext["macros"]>[number];
-
-interface ExtractedSegmentIntent {
-  targetState: boolean | null;
-  segmentName: string;
-}
-
-const VOICE_SIMILARITY_THRESHOLD = 0.72;
-const SHORT_NAME_SIMILARITY_THRESHOLD = 0.78;
-const FALLBACK_SIMILARITY_THRESHOLD = 0.76;
-const FALLBACK_SHORT_SIMILARITY_THRESHOLD = 0.82;
-const FALLBACK_AMBIGUITY_MARGIN = 0.06;
-
-const TURN_ON_KEYWORDS = [
-  "روشن کن",
-  "روشن کنید",
-  "روشنش کن",
-  "روشنش کنید",
-  "روشن بشه",
-  "روشن شود",
-  "روشن",
-  "باز کن",
-  "باز کنید",
-  "بازش کن",
-  "باز بشه",
-  "باز شود",
-  "باز",
-  "فعال کن",
-  "فعال کنید",
-  "فعالش کن",
-  "فعال بشه",
-  "فعال شود",
-  "فعال",
-  "بزن",
-  "وصل کن",
-  "وصل کنید",
-  "وصلش کن",
-  "وصل",
-  "turn on",
-  "switch on",
-  "open",
-  "enable",
-];
-
-const TURN_OFF_KEYWORDS = [
-  "خاموش کن",
-  "خاموش کنید",
-  "خاموشش کن",
-  "خاموشش کنید",
-  "خاموش بشه",
-  "خاموش شود",
-  "خاموش",
-  "ببند",
-  "ببندش",
-  "ببندید",
-  "بسته بشه",
-  "بسته شود",
-  "بسته",
-  "غیرفعال کن",
-  "غیرفعال کنید",
-  "غیرفعالش کن",
-  "غیرفعال بشه",
-  "غیرفعال",
-  "قطع کن",
-  "قطع کنید",
-  "قطعش کن",
-  "قطع",
-  "turn off",
-  "switch off",
-  "close",
-  "disable",
-];
-
-const ALL_ACTION_KEYWORDS: ReadonlyArray<{ keyword: string; state: boolean }> = [
-  ...TURN_ON_KEYWORDS.map((keyword) => ({ keyword, state: true })),
-  ...TURN_OFF_KEYWORDS.map((keyword) => ({ keyword, state: false })),
-].sort((a, b) => b.keyword.length - a.keyword.length);
-
-const SEGMENT_FILLER_WORDS = new Set([
-  "لطفا",
-  "لطفاً",
-  "بی",
-  "زحمت",
-  "رو",
-  "را",
-  "و",
-  "ی",
-  "یه",
-  "یک",
-  "اون",
-  "آن",
-  "این",
-  "هم",
-  "دیگه",
-  "دیگر",
-  "میشه",
-  "می",
-  "شه",
-  "شود",
-  "میشود",
-  "کن",
-  "کنید",
-  "کنی",
-  "کنین",
-  "بکن",
-  "بکنید",
-  "بکنی",
-  "بکنین",
-  "بشه",
-  "بشود",
-  "بده",
-  "بدید",
-  "بفرما",
-  "بفرمایید",
-  "دستگاه",
-  "کلید",
-  "دکمه",
-  "پایه",
-  "پین",
-  "سگمنت",
-  "قطعه",
-  "ماژول",
-  "please",
-  "the",
-  "a",
-  "an",
-  "to",
-]);
-
-function isControllableOutputPin(
-  pin: string,
-  segmentsByPin: Map<string, VoiceSegmentItem>,
-): boolean {
-  const seg = segmentsByPin.get(pin);
-
-  if (seg && (isReadOnlyInputType(seg.type) || seg.type === "placeholder")) {
-    return false;
-  }
-
-  return validateEsp32Pin(pin, "output").isValid;
-}
-
-function buildFallbackPhoneticKey(text: string): string {
-  const split = splitGluedPersianTokens(text);
-
-  return foldPersianPhoneticFallback(split);
-}
-
-function computeTokenSkeletonScore(first: string, second: string): number {
-  const tokensA = first.split(/\s+/u).filter(Boolean);
-  const tokensB = second.split(/\s+/u).filter(Boolean);
-
-  if (tokensA.length === 0 || tokensB.length === 0) return 0;
-
-  if (tokensA.length !== tokensB.length) return 0;
-
-  let matchedTokens = 0;
-
-  for (let i = 0; i < tokensA.length; i++) {
-    const wordA = tokensA[i];
-    const wordB = tokensB[i];
-
-    if (wordA === wordB) {
-      matchedTokens += 1;
-      continue;
-    }
-
-    if (
-      Math.min(wordA.length, wordB.length) >= 3 &&
-      Math.abs(wordA.length - wordB.length) <= 2 &&
-      buildConsonantSkeleton(wordA) === buildConsonantSkeleton(wordB)
-    ) {
-      matchedTokens += 1;
-      continue;
-    }
-
-    if (areVoiceWordsEquivalent(wordA, wordB)) {
-      matchedTokens += 0.9;
-    }
-  }
-
-  return matchedTokens / tokensA.length;
-}
-
-function scoreFallbackPhrase(
-  targetPhrase: string,
-  spokenPhrase: string,
-  conversationalMode: boolean,
-): { score: number; threshold: number } {
-  const fallbackTarget = buildFallbackPhoneticKey(targetPhrase);
-  const fallbackSpoken = buildFallbackPhoneticKey(spokenPhrase);
-
-  if (!fallbackTarget || !fallbackSpoken) {
-    return { score: 0, threshold: 1 };
-  }
-
-  const minLength = Math.min(fallbackTarget.length, fallbackSpoken.length);
-  const baseThreshold =
-    minLength <= 4 ? FALLBACK_SHORT_SIMILARITY_THRESHOLD : FALLBACK_SIMILARITY_THRESHOLD;
-  const threshold = conversationalMode ? Math.max(baseThreshold, 0.82) : baseThreshold;
-
-  const directSimilarity = computeSimilarity(fallbackTarget, fallbackSpoken, threshold);
-  const skeletonSimilarity = computeTokenSkeletonScore(fallbackTarget, fallbackSpoken);
-  const score = Math.max(
-    directSimilarity,
-    skeletonSimilarity >= threshold ? skeletonSimilarity : 0,
-  );
-
-  return { score, threshold };
-}
-
-function findBestCustomVoiceCommand(
-  cleanTranscript: string,
-  voiceCommands: ReadonlyArray<CustomVoiceCommandItem>,
-  conversationalMode: boolean,
-): CustomVoiceCommandItem | null {
-  const coreTranscript = extractVoiceCommandCorePhrase(cleanTranscript);
-  const semanticTranscript = normalizeSemanticVoicePhrase(coreTranscript || cleanTranscript);
-  const normalizedTranscript = normalizePhonetics(semanticTranscript);
-
-  if (!normalizedTranscript) return null;
-
-  let bestMatchCmd: CustomVoiceCommandItem | null = null;
-  let highestSimilarity = 0;
-
-  for (let i = 0; i < voiceCommands.length; i++) {
-    const cmd = voiceCommands[i];
-    const cleanCmd = normalizePhonetics(
-      normalizeSemanticVoicePhrase(extractVoiceCommandCorePhrase(cmd.phrase)),
-    );
-
-    if (!cleanCmd) continue;
-
-    const minLength = Math.min(cleanCmd.length, normalizedTranscript.length);
-    const baseThreshold =
-      minLength <= 4 ? SHORT_NAME_SIMILARITY_THRESHOLD : VOICE_SIMILARITY_THRESHOLD;
-    const threshold = conversationalMode ? Math.max(baseThreshold, 0.82) : baseThreshold;
-    const similarity = computeSimilarity(cleanCmd, normalizedTranscript, threshold);
-
-    if (similarity >= threshold && similarity > highestSimilarity) {
-      highestSimilarity = similarity;
-      bestMatchCmd = cmd;
-    }
-  }
-
-  if (bestMatchCmd) return bestMatchCmd;
-
-  // Secondary fallback recovery pass for broken/phonetically garbled Persian transcripts.
-  let fallbackBest: CustomVoiceCommandItem | null = null;
-  let fallbackBestScore = 0;
-  let fallbackSecondScore = 0;
-
-  for (let i = 0; i < voiceCommands.length; i++) {
-    const cmd = voiceCommands[i];
-    const corePhrase = extractVoiceCommandCorePhrase(cmd.phrase);
-    const { score, threshold } = scoreFallbackPhrase(
-      corePhrase,
-      coreTranscript || cleanTranscript,
-      conversationalMode,
-    );
-
-    if (score < threshold) continue;
-
-    if (score > fallbackBestScore) {
-      if (fallbackBest && fallbackBest.phrase !== cmd.phrase) {
-        fallbackSecondScore = fallbackBestScore;
-      }
-
-      fallbackBestScore = score;
-      fallbackBest = cmd;
-    } else if (fallbackBest && fallbackBest.phrase !== cmd.phrase && score > fallbackSecondScore) {
-      fallbackSecondScore = score;
-    }
-  }
-
-  if (
-    fallbackBest &&
-    fallbackSecondScore > 0 &&
-    fallbackBestScore - fallbackSecondScore < FALLBACK_AMBIGUITY_MARGIN
-  ) {
-    return null;
-  }
-
-  return fallbackBest;
-}
-
-interface CollectedVoiceCommandActions {
-  batchActions: Array<{ targetPin: string; actionOn: boolean }>;
-  skippedPins: string[];
-}
-
-function collectCustomCommandActions(
-  command: CustomVoiceCommandItem,
-  macros: ReadonlyArray<VoiceMacroItem> | undefined,
-  segmentsByPin: Map<string, VoiceSegmentItem>,
-): CollectedVoiceCommandActions {
-  const dedupedActions = new Map<string, boolean>();
-  const skippedPins: string[] = [];
-  let macroMap: Map<string, VoiceMacroItem> | null = null;
-
-  const enqueueAction = (targetPin: string, actionOn: boolean) => {
-    if (!isControllableOutputPin(targetPin, segmentsByPin)) {
-      skippedPins.push(targetPin);
-
-      return;
-    }
-
-    dedupedActions.set(targetPin, actionOn);
-  };
-
-  for (let i = 0; i < command.actions.length; i++) {
-    const act = command.actions[i];
-    enqueueAction(act.targetPin, act.actionOn);
-  }
-
-  if (command.macroIds && command.macroIds.length > 0 && macros) {
-    macroMap = new Map<string, VoiceMacroItem>();
-
-    for (let i = 0; i < macros.length; i++) {
-      macroMap.set(macros[i].id, macros[i]);
-    }
-
-    for (let i = 0; i < command.macroIds.length; i++) {
-      const macro = macroMap.get(command.macroIds[i]);
-
-      if (!macro) continue;
-
-      for (let j = 0; j < macro.actions.length; j++) {
-        const mAct = macro.actions[j];
-        enqueueAction(mAct.targetPin, mAct.actionOn);
-      }
-    }
-  }
-
-  const batchActions: Array<{ targetPin: string; actionOn: boolean }> = [];
-
-  for (const [targetPin, actionOn] of dedupedActions.entries()) {
-    batchActions.push({ targetPin, actionOn });
-  }
-
-  return { batchActions, skippedPins };
-}
-
 /**
- * Returns group names that can be controlled safely by voice without duplicate or read-only pins.
+ * Returns only those group names from `allSegments` where every member segment is
+ * present in `permittedSegments`, has a non-empty unique pin, and is a controllable
+ * output — preventing cross-user leaks or partial-group execution.
  */
 export function getSafeVoiceGroupNames(
   allSegments: ReadonlyArray<VoiceSegmentItem>,
@@ -487,7 +313,9 @@ export function getSafeVoiceGroupNames(
 ): string[] {
   const permittedIds = new Set<string>();
 
-  for (const segment of permittedSegments) permittedIds.add(segment.id);
+  for (const segment of permittedSegments) {
+    if (segment.id) permittedIds.add(segment.id);
+  }
 
   const membersByGroup = new Map<string, VoiceSegmentItem[]>();
 
@@ -495,14 +323,13 @@ export function getSafeVoiceGroupNames(
     const groupName = segment.group?.trim();
 
     if (!groupName) continue;
-
     const members = membersByGroup.get(groupName);
 
     if (members) members.push(segment);
     else membersByGroup.set(groupName, [segment]);
   }
 
-  const safeGroups: string[] = [];
+  const safeNames: string[] = [];
 
   for (const [groupName, members] of membersByGroup) {
     const seenPins = new Set<string>();
@@ -513,99 +340,225 @@ export function getSafeVoiceGroupNames(
         const pin = segment.pin.trim();
 
         if (!pin || seenPins.has(pin)) return false;
-
         seenPins.add(pin);
 
         return (
-          permittedIds.has(segment.id) &&
-          segment.type !== "placeholder" &&
+          (!segment.id || permittedIds.has(segment.id)) &&
           !isReadOnlyInputType(segment.type) &&
+          segment.type !== "placeholder" &&
           validateEsp32Pin(pin, "output").isValid
         );
       });
 
-    if (safe) safeGroups.push(groupName);
+    if (safe) safeNames.push(groupName);
   }
 
-  return safeGroups;
+  return safeNames;
 }
 
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function parseIntentFromNormalized(cleanTranscript: string): ExtractedSegmentIntent {
-  let targetState: boolean | null = null;
-  let workingText = stripPoliteVoiceSuffix(extractVoiceCommandCorePhrase(cleanTranscript));
-
-  for (let i = 0; i < ALL_ACTION_KEYWORDS.length; i++) {
-    const { keyword, state } = ALL_ACTION_KEYWORDS[i];
-    const pattern = new RegExp(`(?:^|\\s)${escapeRegex(keyword)}(?:\\s|$)`, "u");
-
-    if (pattern.test(workingText)) {
-      targetState = state;
-      workingText = workingText.replace(pattern, " ");
-      break;
-    }
-  }
-
-  if (targetState === null) {
-    const gluedOnMatch = workingText.match(/(?:^|\s)([\p{L}\p{N}]+?)(?:روشن|باز|فعال|وصل)(?:\s|$)/u);
-    const gluedOffMatch = workingText.match(
-      /(?:^|\s)([\p{L}\p{N}]+?)(?:خاموش|ببند|بسته|غیرفعال|قطع)(?:\s|$)/u,
-    );
-
-    if (gluedOnMatch?.[1]) {
-      targetState = true;
-      workingText = workingText.replace(gluedOnMatch[0], ` ${gluedOnMatch[1]} `);
-    } else if (gluedOffMatch?.[1]) {
-      targetState = false;
-      workingText = workingText.replace(gluedOffMatch[0], ` ${gluedOffMatch[1]} `);
-    }
-  }
-
-  const segmentTokens = workingText
-    .split(/\s+/u)
-    .map((word) => word.trim())
-    .filter((word) => word.length > 0 && !SEGMENT_FILLER_WORDS.has(word));
-
-  return {
-    targetState,
-    segmentName: segmentTokens.join(" ").trim(),
-  };
+interface ExtractedSegmentIntent {
+  targetState: boolean | null;
+  segmentName: string;
 }
 
 function extractSegmentIntent(cleanTranscript: string): ExtractedSegmentIntent {
-  const primary = parseIntentFromNormalized(cleanTranscript);
+  const intent = extractVoiceStateIntent(cleanTranscript);
 
-  if (primary.targetState !== null && primary.segmentName) {
-    return primary;
+  return { targetState: intent.targetState, segmentName: intent.subject };
+}
+
+interface CustomVoiceCommandMatch {
+  command: CustomVoiceCommandItem | null;
+  score: number;
+  ambiguous: boolean;
+  rejectedStrictMatch: boolean;
+}
+
+function findBestCustomVoiceCommand(
+  voiceCommands: ReadonlyArray<CustomVoiceCommandItem> | undefined,
+  transcript: string,
+  conversationalMode: boolean,
+  thresholdRelaxation = 0,
+): CustomVoiceCommandMatch {
+  if (!voiceCommands?.length) {
+    return { command: null, score: 0, ambiguous: false, rejectedStrictMatch: false };
   }
 
-  const splitTranscript = splitGluedPersianTokens(cleanTranscript);
+  let bestMatchCmd: CustomVoiceCommandItem | null = null;
+  let highestSimilarity = 0;
+  let secondHighestSimilarity = 0;
+  let rejectedStrictMatch = false;
+  let strictTranscript: string | null = null;
 
-  if (splitTranscript && splitTranscript !== cleanTranscript) {
-    const recovered = parseIntentFromNormalized(splitTranscript);
+  for (let i = 0; i < voiceCommands.length; i++) {
+    const command = voiceCommands[i];
+    const isExact = command.matchingMode === "exact";
 
-    if (recovered.targetState !== null && recovered.segmentName) {
-      return recovered;
+    let similarity = 0;
+
+    if (isExact) {
+      if (strictTranscript === null) {
+        strictTranscript = normalizeStrictVoicePhrase(transcript);
+      }
+
+      const normalizedPhrase = normalizeStrictVoicePhrase(command.phrase);
+
+      if (!normalizedPhrase || !strictTranscript) continue;
+
+      if (normalizedPhrase === strictTranscript) {
+        similarity = 1;
+      } else if (!conversationalMode && !rejectedStrictMatch) {
+        const semanticScore = scoreSemanticCustomCommand(
+          command.phrase,
+          transcript,
+          VOICE_SIMILARITY_THRESHOLD,
+          false,
+          normalizePhonetics,
+          computeSimilarity,
+        );
+
+        if (semanticScore >= VOICE_SIMILARITY_THRESHOLD) {
+          rejectedStrictMatch = true;
+        }
+      }
+    } else {
+      const normalizedPhrase = normalizeSemanticVoicePhrase(command.phrase);
+
+      if (!normalizedPhrase) continue;
+
+      const baseThreshold =
+        normalizedPhrase.length <= 4 ? SHORT_NAME_SIMILARITY_THRESHOLD : VOICE_SIMILARITY_THRESHOLD;
+      const threshold = Math.max(0.66, baseThreshold - thresholdRelaxation);
+
+      similarity = scoreSemanticCustomCommand(
+        command.phrase,
+        transcript,
+        threshold,
+        conversationalMode,
+        normalizePhonetics,
+        computeSimilarity,
+      );
+    }
+
+    if (similarity <= 0) continue;
+
+    if (similarity > highestSimilarity) {
+      secondHighestSimilarity = highestSimilarity;
+      highestSimilarity = similarity;
+      bestMatchCmd = command;
+    } else if (similarity > secondHighestSimilarity) {
+      secondHighestSimilarity = similarity;
     }
   }
 
-  return primary;
+  return {
+    command: bestMatchCmd,
+    score: highestSimilarity,
+    ambiguous:
+      bestMatchCmd !== null &&
+      secondHighestSimilarity > 0 &&
+      highestSimilarity - secondHighestSimilarity < VOICE_MATCH_AMBIGUITY_MARGIN,
+    rejectedStrictMatch,
+  };
+}
+
+function collectCustomCommandActions(
+  command: CustomVoiceCommandItem,
+  macros: ReadonlyArray<VoiceMacroItem> | undefined,
+  segments: ReadonlyArray<VoiceSegmentItem>,
+): { batchActions: Array<{ targetPin: string; actionOn: boolean }>; skippedPins: string[] } {
+  const segmentsByPin = new Map<string, VoiceSegmentItem>();
+
+  for (let i = 0; i < segments.length; i++) {
+    segmentsByPin.set(segments[i].pin, segments[i]);
+  }
+
+  const macrosById = new Map<string, VoiceMacroItem>();
+
+  if (macros) {
+    for (let i = 0; i < macros.length; i++) {
+      macrosById.set(macros[i].id, macros[i]);
+    }
+  }
+
+  const batchActions: Array<{ targetPin: string; actionOn: boolean }> = [];
+  const skippedPins: string[] = [];
+
+  for (let i = 0; i < command.actions.length; i++) {
+    const action = command.actions[i];
+
+    if (action.targetPin.startsWith("macro:")) {
+      const macroId = action.targetPin.slice(6);
+      const macro = macrosById.get(macroId);
+
+      if (macro) {
+        for (let j = 0; j < macro.actions.length; j++) {
+          const macroAction = macro.actions[j];
+          const seg = segmentsByPin.get(macroAction.targetPin);
+
+          if (
+            seg &&
+            !isReadOnlyInputType(seg.type) &&
+            seg.type !== "placeholder" &&
+            validateEsp32Pin(macroAction.targetPin, "output").isValid
+          ) {
+            batchActions.push({
+              targetPin: macroAction.targetPin,
+              actionOn: macroAction.actionOn,
+            });
+          } else {
+            skippedPins.push(macroAction.targetPin);
+          }
+        }
+      } else {
+        skippedPins.push(action.targetPin);
+      }
+    } else {
+      const seg = segmentsByPin.get(action.targetPin);
+
+      if (
+        seg &&
+        !isReadOnlyInputType(seg.type) &&
+        seg.type !== "placeholder" &&
+        validateEsp32Pin(action.targetPin, "output").isValid
+      ) {
+        batchActions.push({
+          targetPin: action.targetPin,
+          actionOn: action.actionOn,
+        });
+      } else {
+        skippedPins.push(action.targetPin);
+      }
+    }
+  }
+
+  return { batchActions, skippedPins };
+}
+
+interface OutputSegmentMatch {
+  segment: VoiceSegmentItem | null;
+  score: number;
+  ambiguous: boolean;
 }
 
 function findBestMatchingOutputSegment(
   segments: ReadonlyArray<VoiceSegmentItem>,
-  segmentName: string,
-  conversationalMode = false,
-): VoiceSegmentItem | null {
-  const normalizedSegmentName = normalizePhonetics(normalizeSemanticVoicePhrase(segmentName));
-
-  if (!normalizedSegmentName) return null;
-
+  normalizedSegmentName: string,
+  conversationalMode: boolean,
+  thresholdRelaxation = 0,
+  useAsrConfusion = false,
+): OutputSegmentMatch {
   let bestSegment: VoiceSegmentItem | null = null;
   let highestSimilarity = 0;
+  let secondHighestSimilarity = 0;
+  const effectiveQuery = useAsrConfusion
+    ? normalizePersianAsrConfusion(normalizedSegmentName)
+    : normalizedSegmentName;
+  const nameLen = effectiveQuery.length;
+
+  if (nameLen === 0) {
+    return { segment: null, score: 0, ambiguous: false };
+  }
 
   for (let i = 0; i < segments.length; i++) {
     const segment = segments[i];
@@ -614,77 +567,74 @@ function findBestMatchingOutputSegment(
       continue;
     }
 
-    const normalizedTitle = normalizePhonetics(normalizeSemanticVoicePhrase(segment.title));
+    const semanticTitle = normalizeSemanticVoicePhrase(segment.title);
+    const normalizedTitle = useAsrConfusion
+      ? normalizePersianAsrConfusion(semanticTitle)
+      : semanticTitle;
 
     if (!normalizedTitle) continue;
 
-    const minLength = Math.min(normalizedTitle.length, normalizedSegmentName.length);
+    const titleLen = normalizedTitle.length;
+    const minLen = titleLen < nameLen ? titleLen : nameLen;
     const baseThreshold =
-      minLength <= 4 ? SHORT_NAME_SIMILARITY_THRESHOLD : VOICE_SIMILARITY_THRESHOLD;
-    const threshold = conversationalMode ? Math.max(baseThreshold, 0.8) : baseThreshold;
-    const similarity = computeSimilarity(normalizedTitle, normalizedSegmentName, threshold);
+      minLen <= 4 ? SHORT_NAME_SIMILARITY_THRESHOLD : VOICE_SIMILARITY_THRESHOLD;
+    const rawThreshold = conversationalMode ? Math.max(baseThreshold, 0.8) : baseThreshold;
+    const threshold = Math.max(0.66, rawThreshold - thresholdRelaxation);
 
-    if (similarity >= threshold && similarity > highestSimilarity) {
-      highestSimilarity = similarity;
-      bestSegment = segment;
-    }
-  }
-
-  if (bestSegment) return bestSegment;
-
-  // Secondary fallback recovery pass for broken/phonetically garbled segment names.
-  let fallbackBest: VoiceSegmentItem | null = null;
-  let fallbackBestScore = 0;
-  let fallbackSecondScore = 0;
-
-  for (let i = 0; i < segments.length; i++) {
-    const segment = segments[i];
-
-    if (!segment.pin || isReadOnlyInputType(segment.type) || segment.type === "placeholder") {
-      continue;
-    }
-
-    const { score, threshold } = scoreFallbackPhrase(
-      segment.title,
-      segmentName,
-      conversationalMode,
+    const similarity = computePersianPhoneticSimilarity(
+      normalizedTitle,
+      effectiveQuery,
+      threshold,
+      normalizePhonetics,
+      computeSimilarity,
     );
 
-    if (score < threshold) continue;
+    if (similarity < threshold) continue;
 
-    if (score > fallbackBestScore) {
-      if (fallbackBest && fallbackBest.pin !== segment.pin) {
-        fallbackSecondScore = fallbackBestScore;
-      }
-
-      fallbackBestScore = score;
-      fallbackBest = segment;
-    } else if (fallbackBest && fallbackBest.pin !== segment.pin && score > fallbackSecondScore) {
-      fallbackSecondScore = score;
+    if (similarity > highestSimilarity) {
+      secondHighestSimilarity = highestSimilarity;
+      highestSimilarity = similarity;
+      bestSegment = segment;
+    } else if (similarity > secondHighestSimilarity) {
+      secondHighestSimilarity = similarity;
     }
   }
 
-  if (
-    fallbackBest &&
-    fallbackSecondScore > 0 &&
-    fallbackBestScore - fallbackSecondScore < FALLBACK_AMBIGUITY_MARGIN
-  ) {
-    return null;
-  }
+  return {
+    segment: bestSegment,
+    score: highestSimilarity,
+    ambiguous:
+      bestSegment !== null &&
+      secondHighestSimilarity > 0 &&
+      highestSimilarity - secondHighestSimilarity < VOICE_MATCH_AMBIGUITY_MARGIN,
+  };
+}
 
-  return fallbackBest;
+interface OutputGroupMatch {
+  groupName: string;
+  members: VoiceSegmentItem[];
+  score: number;
+  ambiguous: boolean;
 }
 
 function findBestMatchingOutputGroup(
   segments: ReadonlyArray<VoiceSegmentItem>,
   safeGroupNames: ReadonlyArray<string>,
-  segmentName: string,
-  conversationalMode = false,
-): { groupName: string; members: VoiceSegmentItem[] } | null {
-  if (safeGroupNames.length === 0) return null;
+  rawSubject: string,
+  conversationalMode: boolean,
+  thresholdRelaxation = 0,
+  useAsrConfusion = false,
+): OutputGroupMatch | null {
+  if (!safeGroupNames.length) return null;
 
-  const semanticRequest = normalizeSemanticVoicePhrase(segmentName);
-  const groupSubject = semanticRequest.replace(
+  const semanticSubject = normalizeSemanticVoicePhrase(rawSubject);
+  const cleanedSubject = useAsrConfusion
+    ? normalizePersianAsrConfusion(semanticSubject)
+    : semanticSubject;
+
+  if (!cleanedSubject) return null;
+
+  const groupSubject = cleanedSubject.replace(
     /^(?:گروه|دسته|بخش|همه|تمام|کل)\s+|\s+(?:گروه|دسته|بخش)$/u,
     "",
   );
@@ -695,16 +645,20 @@ function findBestMatchingOutputGroup(
 
   const normalizedRequestedWords = normalizedRequest.split(/\s+/u).filter(Boolean);
   const normalizedRequestedSet = new Set(normalizedRequestedWords);
+
   let bestName: string | null = null;
   let highestScore = 0;
+  let secondHighestScore = 0;
 
   for (const groupName of safeGroupNames) {
-    const normalizedGroup = normalizePhonetics(normalizeSemanticVoicePhrase(groupName));
+    const semanticGroup = normalizeSemanticVoicePhrase(groupName);
+    const effectiveGroup = useAsrConfusion
+      ? normalizePersianAsrConfusion(semanticGroup)
+      : semanticGroup;
+    const normalizedGroup = normalizePhonetics(effectiveGroup);
 
     if (!normalizedGroup) continue;
 
-    // Group labels may include a redundant category word, while callers naturally
-    // omit it. Compare words in either direction and score the more specific match.
     const normalizedGroupWords = normalizedGroup.split(/\s+/u).filter(Boolean);
     const normalizedGroupSet = new Set(normalizedGroupWords);
 
@@ -727,54 +681,22 @@ function findBestMatchingOutputGroup(
     const baseThreshold =
       minLength <= 4 ? SHORT_NAME_SIMILARITY_THRESHOLD : VOICE_SIMILARITY_THRESHOLD;
 
-    const threshold = conversationalMode ? Math.max(baseThreshold, 0.8) : baseThreshold;
+    const rawThreshold = conversationalMode ? Math.max(baseThreshold, 0.8) : baseThreshold;
+    const threshold = Math.max(0.66, rawThreshold - thresholdRelaxation);
 
     const score = Math.max(
       computeSimilarity(normalizedGroup, normalizedRequest, threshold),
       wordCoverageScore >= threshold ? wordCoverageScore : 0,
     );
 
-    if (score >= threshold && score > highestScore) {
+    if (score < threshold) continue;
+
+    if (score > highestScore) {
+      secondHighestScore = highestScore;
       highestScore = score;
       bestName = groupName;
-    }
-  }
-
-  if (!bestName) {
-    // Secondary fallback recovery pass for broken/phonetically garbled group names.
-    let fallbackBestName: string | null = null;
-    let fallbackBestScore = 0;
-    let fallbackSecondScore = 0;
-
-    for (const groupName of safeGroupNames) {
-      const { score, threshold } = scoreFallbackPhrase(
-        groupName,
-        groupSubject,
-        conversationalMode,
-      );
-
-      if (score < threshold) continue;
-
-      if (score > fallbackBestScore) {
-        if (fallbackBestName && fallbackBestName !== groupName) {
-          fallbackSecondScore = fallbackBestScore;
-        }
-
-        fallbackBestScore = score;
-        fallbackBestName = groupName;
-      } else if (fallbackBestName && fallbackBestName !== groupName && score > fallbackSecondScore) {
-        fallbackSecondScore = score;
-      }
-    }
-
-    if (
-      fallbackBestName &&
-      !(
-        fallbackSecondScore > 0 &&
-        fallbackBestScore - fallbackSecondScore < FALLBACK_AMBIGUITY_MARGIN
-      )
-    ) {
-      bestName = fallbackBestName;
+    } else if (score > secondHighestScore) {
+      secondHighestScore = score;
     }
   }
 
@@ -787,371 +709,514 @@ function findBestMatchingOutputGroup(
   return {
     groupName: bestName,
     members,
+    score: highestScore,
+    ambiguous:
+      secondHighestScore > 0 && highestScore - secondHighestScore < VOICE_MATCH_AMBIGUITY_MARGIN,
   };
 }
 
+interface ResolvedSegmentCandidate {
+  segment: VoiceSegmentItem;
+  targetState: boolean;
+  score: number;
+  ambiguous: boolean;
+}
+
+function findConversationalSegmentCandidate(
+  segments: ReadonlyArray<VoiceSegmentItem>,
+  cleanTranscript: string,
+  conversationalMode: boolean,
+  thresholdRelaxation = 0,
+  useAsrConfusion = false,
+): ResolvedSegmentCandidate | null {
+  const { targetState, segmentName } = extractSegmentIntent(cleanTranscript);
+
+  if (targetState !== null && segmentName) {
+    const directMatch = findBestMatchingOutputSegment(
+      segments,
+      normalizeSemanticVoicePhrase(segmentName),
+      conversationalMode,
+      thresholdRelaxation,
+      useAsrConfusion,
+    );
+
+    if (directMatch.segment) {
+      return {
+        segment: directMatch.segment,
+        targetState,
+        score: directMatch.score,
+        ambiguous: directMatch.ambiguous,
+      };
+    }
+  }
+
+  const clauses = extractConversationalStateClauses(cleanTranscript);
+  let best: ResolvedSegmentCandidate | null = null;
+
+  for (let i = 0; i < clauses.length; i++) {
+    const clause = clauses[i];
+    const subphrases = buildAnchoredSubjectSubphrases(clause.subjectTokens, "end");
+
+    for (let j = 0; j < subphrases.length; j++) {
+      const normalizedSub = normalizeSemanticVoicePhrase(subphrases[j]);
+
+      if (!normalizedSub) continue;
+
+      const match = findBestMatchingOutputSegment(
+        segments,
+        normalizedSub,
+        conversationalMode,
+        thresholdRelaxation,
+        useAsrConfusion,
+      );
+
+      if (match.segment && (!best || match.score > best.score)) {
+        best = {
+          segment: match.segment,
+          targetState: clause.targetState,
+          score: match.score,
+          ambiguous: match.ambiguous,
+        };
+
+        if (match.score >= 0.99) return best;
+      }
+    }
+  }
+
+  return best;
+}
+
+function stripTrailingPunctuation(trimmed: string): string {
+  if (trimmed.length === 0) return "";
+  const last = trimmed.charCodeAt(trimmed.length - 1);
+
+  if (last === 46 || last === 33 || last === 63 || last === 0x061f || last === 0x060c) {
+    return trimmed.slice(0, -1).trim();
+  }
+
+  return trimmed;
+}
+
+/**
+ * Fuzzy Persian wake-word matcher for Always-On listening.
+ */
+export function matchWakeWord(transcript: string, wakeWord: string): WakeWordMatchResult {
+  return extractAfterWakeWord(transcript, wakeWord, normalizePhonetics, computeSimilarity);
+}
+
 type ResolvedVoicePlan =
+  | { kind: "none"; errorMessage?: string; score?: number }
   | {
       kind: "custom";
       command: CustomVoiceCommandItem;
       batchActions: Array<{ targetPin: string; actionOn: boolean }>;
       skippedPins: string[];
+      score: number;
     }
   | {
       kind: "segment";
       segment: VoiceSegmentItem;
       targetState: boolean;
+      pinErrorMessage?: string;
+      score: number;
     }
   | {
       kind: "group";
       groupName: string;
       members: VoiceSegmentItem[];
       targetState: boolean;
-    }
-  | {
-      kind: "unmatched";
-      reasonText: string;
+      score: number;
     };
 
 function resolveVoiceCommandPlan(
-  rawTranscript: string,
+  cleanTranscript: string,
   context: VoiceCommandExecutionContext,
-  segmentsByPin: Map<string, VoiceSegmentItem>,
+  conversationalMode: boolean,
+  strictConversationGuard: boolean,
+  thresholdRelaxation = 0,
+  useAsrConfusion = false,
 ): ResolvedVoicePlan {
-  const { voiceCommands = [], macros = [], segments = [] } = context;
-  const cleanTranscript = normalizePersianVoice(rawTranscript);
+  if (shouldIgnoreConversationalSpeech(cleanTranscript, strictConversationGuard)) {
+    return { kind: "none" };
+  }
 
-  if (!cleanTranscript) {
+  const segments = context.segments ?? [];
+  const effectiveTranscript = useAsrConfusion
+    ? normalizePersianAsrConfusion(cleanTranscript)
+    : cleanTranscript;
+
+  if (!effectiveTranscript) {
+    return { kind: "none" };
+  }
+
+  // 1. Try matching configured custom voice commands
+  const customMatch = findBestCustomVoiceCommand(
+    context.voiceCommands,
+    effectiveTranscript,
+    conversationalMode,
+    thresholdRelaxation,
+  );
+
+  if (customMatch.ambiguous) {
     return {
-      kind: "unmatched",
-      reasonText: "صدایی دریافت نشد. دوباره تلاش کنید.",
+      kind: "none",
+      errorMessage: "این عبارت با چند فرمان ثبت‌شده مطابقت دارد؛ نام فرمان‌ها را متمایز کنید.",
     };
   }
 
-  const matchedCustomCmd = findBestCustomVoiceCommand(
-    cleanTranscript,
-    voiceCommands,
-    Boolean(context.conversationalMode),
-  );
+  if (customMatch.rejectedStrictMatch) {
+    return {
+      kind: "none",
+      errorMessage: "این فرمان روی حالت تطبیق دقیق است؛ عبارت ثبت‌شده را کامل و بدون تغییر بگویید.",
+    };
+  }
 
-  if (matchedCustomCmd) {
+  if (customMatch.command) {
     const { batchActions, skippedPins } = collectCustomCommandActions(
-      matchedCustomCmd,
-      macros,
-      segmentsByPin,
+      customMatch.command,
+      context.macros,
+      segments,
     );
 
     return {
       kind: "custom",
-      command: matchedCustomCmd,
+      command: customMatch.command,
       batchActions,
       skippedPins,
+      score: customMatch.score,
     };
   }
 
-  const intent = extractSegmentIntent(cleanTranscript);
+  const intent = extractSegmentIntent(effectiveTranscript);
 
   if (intent.targetState !== null && intent.segmentName && context.safeGroupNames?.length) {
     const groupCandidate = findBestMatchingOutputGroup(
       segments,
       context.safeGroupNames,
       intent.segmentName,
-      Boolean(context.conversationalMode),
+      conversationalMode,
+      thresholdRelaxation,
+      useAsrConfusion,
     );
 
     if (groupCandidate) {
+      if (groupCandidate.ambiguous) {
+        return {
+          kind: "none",
+          errorMessage: "نام گروه با چند گروه خروجی مطابقت دارد؛ نام آن‌ها را متمایز کنید.",
+        };
+      }
+
       return {
         kind: "group",
         groupName: groupCandidate.groupName,
         members: groupCandidate.members,
         targetState: intent.targetState,
+        score: groupCandidate.score,
       };
     }
+  }
+
+  // 2. Try matching controllable output segment state commands (full phrase or conversational clause)
+  const segmentCandidate = findConversationalSegmentCandidate(
+    segments,
+    effectiveTranscript,
+    conversationalMode,
+    thresholdRelaxation,
+    useAsrConfusion,
+  );
+
+  if (segmentCandidate) {
+    if (segmentCandidate.ambiguous) {
+      return {
+        kind: "none",
+        errorMessage: "نام تجهیز با چند خروجی مطابقت دارد؛ نام آن‌ها را متمایز کنید.",
+      };
+    }
+
+    const { segment: bestSegment, targetState } = segmentCandidate;
+    const pinCheck = validateEsp32Pin(bestSegment.pin, "output");
+
+    return {
+      kind: "segment",
+      segment: bestSegment,
+      targetState,
+      pinErrorMessage: pinCheck.isValid ? undefined : pinCheck.message,
+      score: segmentCandidate.score,
+    };
   }
 
   if (intent.targetState !== null && intent.segmentName) {
-    const bestSegment = findBestMatchingOutputSegment(
-      segments,
-      intent.segmentName,
-      Boolean(context.conversationalMode),
-    );
-
-    if (bestSegment) {
-      return {
-        kind: "segment",
-        segment: bestSegment,
-        targetState: intent.targetState,
-      };
-    }
+    return {
+      kind: "none",
+      errorMessage: `سگمنتی با نام مشابه «${intent.segmentName}» یافت نشد.`,
+    };
   }
 
   return {
-    kind: "unmatched",
-    reasonText: `فرمان «${rawTranscript}» شناسایی نشد.`,
+    kind: "none",
+    errorMessage: `فرمان نامعتبر: ${cleanTranscript}`,
   };
 }
 
-function applyResolvedVoicePlan(
-  plan: ResolvedVoicePlan,
+function executeResolvedVoicePlan(
+  plan: Exclude<ResolvedVoicePlan, { kind: "none" }>,
+  cleanTranscript: string,
   context: VoiceCommandExecutionContext,
+  silentNoMatch: boolean,
 ): VoiceCommandExecutionResult {
-  const { onSetPinState, onBatchPinState } = context;
-
   if (plan.kind === "custom") {
-    const { command, batchActions, skippedPins } = plan;
+    const { command: bestMatchCmd, batchActions, skippedPins } = plan;
 
-    if (batchActions.length === 0) {
+    if (batchActions.length > 0) {
+      const dispatchResult = context.handleBatchPinState(batchActions);
+
+      finalizeDispatchToast(
+        dispatchResult,
+        `فرمان صوتی اجرا شد: ${bestMatchCmd.phrase}`,
+        context.showToast,
+      );
+
       return {
         matched: true,
-        matchedType: "custom",
-        commandTitle: command.phrase,
-        executedCount: 0,
-        skippedCount: skippedPins.length,
-        feedbackText: `فرمان «${command.phrase}» عملیات خروجی معتبری ندارد.`,
-        feedbackType: "error",
+        kind: "custom",
+        dispatchedCount: batchActions.length,
+        skippedPins,
+        dedupeKey: `custom:${normalizeStrictVoicePhrase(bestMatchCmd.phrase)}`,
+        matchedLabel: bestMatchCmd.phrase,
       };
     }
 
-    if (onBatchPinState) {
-      onBatchPinState(batchActions);
-    } else {
-      for (let i = 0; i < batchActions.length; i++) {
-        onSetPinState(batchActions[i].targetPin, batchActions[i].actionOn);
-      }
+    if (!silentNoMatch) {
+      context.showToast(
+        `فرمان صوتی «${cleanTranscript}» عملیات خروجی معتبری برای اجرا ندارد.`,
+        "error",
+      );
     }
 
-    const skipNote = skippedPins.length > 0 ? ` (${skippedPins.length} پایه غیرمجاز نادیده گرفته شد)` : "";
-
-    return {
-      matched: true,
-      matchedType: "custom",
-      commandTitle: command.phrase,
-      executedCount: batchActions.length,
-      skippedCount: skippedPins.length,
-      feedbackText: `فرمان «${command.phrase}» اجرا شد${skipNote}.`,
-      feedbackType: "success",
-    };
-  }
-
-  if (plan.kind === "segment") {
-    const { segment, targetState } = plan;
-    const actionLabel = targetState ? "روشن" : "خاموش";
-
-    if (!validateEsp32Pin(segment.pin, "output").isValid) {
-      return {
-        matched: true,
-        matchedType: "segment",
-        commandTitle: `${segment.title} ${actionLabel}`,
-        executedCount: 0,
-        skippedCount: 1,
-        feedbackText: `پایه ${segment.pin} (${segment.title}) مجاز به تغییر وضعیت نیست.`,
-        feedbackType: "error",
-      };
-    }
-
-    onSetPinState(segment.pin, targetState);
-
-    return {
-      matched: true,
-      matchedType: "segment",
-      commandTitle: `${segment.title} ${actionLabel}`,
-      executedCount: 1,
-      feedbackText: `«${segment.title}» ${actionLabel} شد.`,
-      feedbackType: "success",
-    };
+    return { matched: true, kind: "custom", dispatchedCount: 0, skippedPins };
   }
 
   if (plan.kind === "group") {
     const { groupName, members, targetState } = plan;
-    const actionLabel = targetState ? "روشن" : "خاموش";
-    const actions: Array<{ targetPin: string; actionOn: boolean }> = [];
+    const batchActions: Array<{ targetPin: string; actionOn: boolean }> = [];
 
     for (const member of members) {
-      if (
-        member.pin &&
-        !isReadOnlyInputType(member.type) &&
-        member.type !== "placeholder" &&
-        validateEsp32Pin(member.pin, "output").isValid
-      ) {
-        actions.push({ targetPin: member.pin, actionOn: targetState });
-      }
+      batchActions.push({ targetPin: member.pin, actionOn: targetState });
     }
 
-    if (actions.length === 0) {
-      return {
-        matched: true,
-        matchedType: "group",
-        commandTitle: `${groupName} ${actionLabel}`,
-        executedCount: 0,
-        feedbackText: `گروه «${groupName}» خروجی مجاز ندارد.`,
-        feedbackType: "error",
-      };
-    }
+    const stateLabel = targetState ? "روشن شد" : "خاموش شد";
+    const matchedLabel = `گروه ${groupName} ${stateLabel}`;
+    const dispatchResult = context.handleBatchPinState(batchActions);
 
-    if (onBatchPinState) {
-      onBatchPinState(actions);
-    } else {
-      for (const action of actions) {
-        onSetPinState(action.targetPin, action.actionOn);
-      }
+    finalizeDispatchToast(dispatchResult, `فرمان صوتی اجرا شد: ${matchedLabel}`, context.showToast);
+
+    return {
+      matched: true,
+      kind: "group",
+      dispatchedCount: batchActions.length,
+      skippedPins: [],
+      dedupeKey: `group:${normalizeStrictVoicePhrase(groupName)}:${targetState ? "1" : "0"}`,
+      matchedLabel,
+    };
+  }
+
+  const { segment: bestSegment, targetState, pinErrorMessage } = plan;
+
+  if (pinErrorMessage) {
+    if (!silentNoMatch) {
+      context.showToast(pinErrorMessage, "error");
     }
 
     return {
       matched: true,
-      matchedType: "group",
-      commandTitle: `${groupName} ${actionLabel}`,
-      executedCount: actions.length,
-      feedbackText: `گروه «${groupName}» ${actionLabel} شد.`,
-      feedbackType: "success",
+      kind: "segment",
+      dispatchedCount: 0,
+      skippedPins: [bestSegment.pin],
     };
   }
 
+  const stateLabel = targetState ? "روشن شد" : "خاموش شد";
+  const matchedLabel = `${bestSegment.title} ${stateLabel}`;
+  const dispatchResult = context.handleSetPinState(bestSegment.pin, targetState);
+
+  finalizeDispatchToast(dispatchResult, `فرمان صوتی اجرا شد: ${matchedLabel}`, context.showToast);
+
   return {
-    matched: false,
-    feedbackText: plan.reasonText,
-    feedbackType: "error",
+    matched: true,
+    kind: "segment",
+    dispatchedCount: 1,
+    skippedPins: [],
+    dedupeKey: `seg:${bestSegment.pin}:${targetState ? "1" : "0"}`,
+    matchedLabel,
   };
 }
 
 /**
- * Matches and executes a single spoken Persian transcript against custom commands, groups, or segments.
+ * Deep voice command resolution engine:
+ * Encapsulates colloquial/phonetic Persian normalization, spaceless Levenshtein similarity,
+ * sliding-window conversational extraction, ASR confusion fallback recovery, macro action unfolding,
+ * hardware pin validation, and dispatch-verified status notifications.
  */
 export function executeVoiceCommand(
-  rawTranscript: string,
+  finalTranscript: string,
   context: VoiceCommandExecutionContext,
+  options: VoiceCommandExecutionOptions = {},
 ): VoiceCommandExecutionResult {
-  const segmentsByPin = new Map<string, VoiceSegmentItem>();
+  const cleanTranscript = stripTrailingPunctuation(finalTranscript.trim());
+  const conversationalMode = options.mode === "conversational";
+  const strictConversationGuard = options.strictConversationGuard ?? conversationalMode;
+  const silentNoMatch = options.silentNoMatch ?? conversationalMode;
 
-  for (let i = 0; i < context.segments.length; i++) {
-    const seg = context.segments[i];
-
-    if (seg.pin) segmentsByPin.set(seg.pin, seg);
+  if (!cleanTranscript) {
+    return { matched: false, kind: "none", dispatchedCount: 0, skippedPins: [] };
   }
 
-  const plan = resolveVoiceCommandPlan(rawTranscript, context, segmentsByPin);
+  const primaryPlan = resolveVoiceCommandPlan(
+    cleanTranscript,
+    context,
+    conversationalMode,
+    strictConversationGuard,
+  );
 
-  return applyResolvedVoicePlan(plan, context);
-}
-
-/**
- * Ranks N-best ASR hypotheses so actionable device matches outrank generic noise.
- */
-export function sortVoiceCommandCandidates(
-  candidates: ReadonlyArray<string>,
-  context: Omit<VoiceCommandExecutionContext, "onSetPinState" | "onBatchPinState">,
-): string[] {
-  const uniqueCandidates: string[] = [];
-  const seen = new Set<string>();
-
-  for (let i = 0; i < candidates.length; i++) {
-    const trimmed = candidates[i].replace(/\s+/g, " ").trim();
-
-    if (!trimmed) continue;
-
-    const key = normalizePersianVoice(trimmed) || trimmed.toLowerCase();
-
-    if (seen.has(key)) continue;
-
-    seen.add(key);
-    uniqueCandidates.push(trimmed);
+  if (primaryPlan.kind !== "none") {
+    return executeResolvedVoicePlan(primaryPlan, cleanTranscript, context, silentNoMatch);
   }
 
-  if (uniqueCandidates.length <= 1) return uniqueCandidates;
+  // Fallback recovery pass for minor offline ASR phonetic/stop confusions (e.g. لامب/لامپ, چراق/چراغ)
+  // only when the primary pass did not detect ambiguity or a strict-mode rejection.
+  if (
+    primaryPlan.errorMessage &&
+    !primaryPlan.errorMessage.includes("مطابقت دارد") &&
+    !primaryPlan.errorMessage.includes("تطبیق دقیق")
+  ) {
+    const fallbackPlan = resolveVoiceCommandPlan(
+      cleanTranscript,
+      context,
+      conversationalMode,
+      strictConversationGuard,
+      FALLBACK_THRESHOLD_RELAXATION,
+      true,
+    );
 
-  const segmentsByPin = new Map<string, VoiceSegmentItem>();
-
-  for (let i = 0; i < context.segments.length; i++) {
-    const seg = context.segments[i];
-
-    if (seg.pin) segmentsByPin.set(seg.pin, seg);
-  }
-
-  const evalContext: VoiceCommandExecutionContext = {
-    ...context,
-    onSetPinState: () => {},
-  };
-
-  const actionable: string[] = [];
-  const other: string[] = [];
-
-  for (let i = 0; i < uniqueCandidates.length; i++) {
-    const cand = uniqueCandidates[i];
-    const plan = resolveVoiceCommandPlan(cand, evalContext, segmentsByPin);
-
-    if (plan.kind === "custom" || plan.kind === "segment" || plan.kind === "group") {
-      actionable.push(cand);
-    } else {
-      other.push(cand);
+    if (fallbackPlan.kind !== "none") {
+      return executeResolvedVoicePlan(fallbackPlan, cleanTranscript, context, silentNoMatch);
     }
   }
 
-  return [...actionable, ...other];
+  if (!silentNoMatch && primaryPlan.errorMessage) {
+    context.showToast(primaryPlan.errorMessage, "error");
+  }
+
+  return { matched: false, kind: "none", dispatchedCount: 0, skippedPins: [] };
 }
 
 /**
- * Evaluates multiple N-best ASR candidate transcripts in confidence order and executes the first actionable match.
+ * Evaluates N-best speech recognition hypotheses (e.g. Vosk top-3 alternatives or Web Speech N-best)
+ * in order, prioritizing command-bearing candidates and running ASR confusion fallback recovery
+ * before emitting at most one user feedback toast.
  */
 export function executeVoiceCommandFromCandidates(
   candidates: ReadonlyArray<string>,
   context: VoiceCommandExecutionContext,
+  options: VoiceCommandExecutionOptions = {},
 ): VoiceCommandExecutionResult {
-  const uniqueCandidates: string[] = [];
-  const seen = new Set<string>();
+  const orderedCandidates: string[] = [];
+  const preferredPrimary = extractBestVoiceCommandCandidate(candidates);
+
+  if (preferredPrimary) {
+    orderedCandidates.push(preferredPrimary);
+  }
 
   for (let i = 0; i < candidates.length; i++) {
-    const trimmed = candidates[i].replace(/\s+/g, " ").trim();
+    const raw = candidates[i]?.trim();
 
-    if (!trimmed) continue;
-
-    const key = normalizePersianVoice(trimmed) || trimmed.toLowerCase();
-
-    if (seen.has(key)) continue;
-
-    seen.add(key);
-    uniqueCandidates.push(trimmed);
-  }
-
-  if (uniqueCandidates.length === 0) {
-    return {
-      matched: false,
-      feedbackText: "صدایی دریافت نشد. دوباره تلاش کنید.",
-      feedbackType: "error",
-    };
-  }
-
-  const segmentsByPin = new Map<string, VoiceSegmentItem>();
-
-  for (let i = 0; i < context.segments.length; i++) {
-    const seg = context.segments[i];
-
-    if (seg.pin) segmentsByPin.set(seg.pin, seg);
-  }
-
-  let bestActionable: Extract<ResolvedVoicePlan, { kind: "custom" | "segment" | "group" }> | null =
-    null;
-
-  let primaryPlan: ResolvedVoicePlan | null = null;
-
-  for (let i = 0; i < uniqueCandidates.length; i++) {
-    const plan = resolveVoiceCommandPlan(uniqueCandidates[i], context, segmentsByPin);
-
-    if (i === 0) primaryPlan = plan;
-
-    if (plan.kind === "custom" || plan.kind === "segment" || plan.kind === "group") {
-      bestActionable = plan;
-      break;
+    if (raw) {
+      orderedCandidates.push(raw);
     }
   }
 
-  if (bestActionable) {
-    return applyResolvedVoicePlan(bestActionable, context);
+  const uniqueCandidates: string[] = [];
+  const seen = new Set<string>();
+
+  for (let i = 0; i < orderedCandidates.length; i++) {
+    const cleaned = stripTrailingPunctuation(orderedCandidates[i]);
+
+    if (cleaned && !seen.has(cleaned)) {
+      seen.add(cleaned);
+      uniqueCandidates.push(cleaned);
+    }
   }
 
-  return applyResolvedVoicePlan(
-    primaryPlan ?? {
-      kind: "unmatched",
-      reasonText: `فرمان «${uniqueCandidates[0]}» شناسایی نشد.`,
-    },
-    context,
-  );
+  if (uniqueCandidates.length === 0) {
+    return { matched: false, kind: "none", dispatchedCount: 0, skippedPins: [] };
+  }
+
+  const conversationalMode = options.mode === "conversational";
+  const strictConversationGuard = options.strictConversationGuard ?? conversationalMode;
+  const silentNoMatch = options.silentNoMatch ?? conversationalMode;
+
+  let bestActionable: Extract<ResolvedVoicePlan, { kind: "custom" | "segment" | "group" }> | null =
+    null;
+  let bestActionableTranscript = uniqueCandidates[0];
+  let primaryPlan: ResolvedVoicePlan | null = null;
+
+  for (let i = 0; i < uniqueCandidates.length; i++) {
+    const candidate = uniqueCandidates[i];
+
+    const plan = resolveVoiceCommandPlan(
+      candidate,
+      context,
+      conversationalMode,
+      strictConversationGuard,
+    );
+
+    if (i === 0) primaryPlan = plan;
+
+    if (plan.kind === "none") continue;
+
+    if (!bestActionable || (plan.score ?? 0) > (bestActionable.score ?? 0)) {
+      bestActionable = plan;
+      bestActionableTranscript = candidate;
+    }
+
+    if ((plan.score ?? 0) >= 0.99) break;
+  }
+
+  if (bestActionable) {
+    return executeResolvedVoicePlan(bestActionable, bestActionableTranscript, context, silentNoMatch);
+  }
+
+  // Secondary N-best fallback recovery pass with Persian ASR confusion normalization
+  for (let i = 0; i < uniqueCandidates.length; i++) {
+    const candidate = uniqueCandidates[i];
+
+    const fallbackPlan = resolveVoiceCommandPlan(
+      candidate,
+      context,
+      conversationalMode,
+      strictConversationGuard,
+      FALLBACK_THRESHOLD_RELAXATION,
+      true,
+    );
+
+    if (fallbackPlan.kind === "none") continue;
+
+    if (!bestActionable || (fallbackPlan.score ?? 0) > (bestActionable.score ?? 0)) {
+      bestActionable = fallbackPlan;
+      bestActionableTranscript = candidate;
+    }
+
+    if ((fallbackPlan.score ?? 0) >= 0.99) break;
+  }
+
+  if (bestActionable) {
+    return executeResolvedVoicePlan(bestActionable, bestActionableTranscript, context, silentNoMatch);
+  }
+
+  if (!silentNoMatch && primaryPlan?.kind === "none" && primaryPlan.errorMessage) {
+    context.showToast(primaryPlan.errorMessage, "error");
+  }
+
+  return { matched: false, kind: "none", dispatchedCount: 0, skippedPins: [] };
 }

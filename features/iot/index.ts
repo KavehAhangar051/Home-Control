@@ -1,5 +1,5 @@
 /**
- * Public API for the IoT feature.
+ * Public API boundary for the IoT feature module.
  * Cross-feature consumers use this entry point; internal modules use local imports.
  */
 
@@ -9,9 +9,7 @@ export {
 } from "./components/conditions/ActionConditionsEditor";
 
 export { RuleEffectActionFields } from "./components/conditions/RuleEffectActionFields";
-
 export { default as DashboardStyles } from "./components/DashboardStyles";
-
 export {
   type ExecutionBoundaryKind,
   ExecutionBoundaryNotice,
@@ -30,16 +28,9 @@ export { REFRESH_CLOUDFLARE_CONFIG_EVENT } from "./hooks/achaemenidState/useClou
 
 export { readSavedDisplayMode } from "./hooks/store/slices/createUiSlice";
 
-export {
-  DAILY_ICON_DAYS,
-  type DailyIconAssignment,
-  type DailyIconDay,
-  type DailyIconProfileAssignments,
-} from "./public/DailyIcons";
-
-export type { DailyIconDayAssignments, DailyIconKind } from "./hooks/store/dailyIcons";
-
 export type * from "./hooks/store/types";
+
+export { useAlwaysOnVoiceBridge } from "./hooks/useAlwaysOnVoiceBridge";
 
 export { useBridgeAuthUser } from "./hooks/useBridgeAuthUser";
 
@@ -54,8 +45,8 @@ export { usePageVisibility } from "./hooks/usePageVisibility";
 export type {
   GroupPersonalization,
   SavedTrellisLayout,
+  SavedTrellisLayoutPreset,
   SegmentPersonalization,
-  UserProfile,
   UserProfileGender,
 } from "./hooks/usePreferencesStore";
 
@@ -63,7 +54,7 @@ export { usePreferencesStore } from "./hooks/usePreferencesStore";
 
 export { useVoiceCommand } from "./hooks/useVoiceCommand";
 
-export * from "./services/cloudflare";
+export * from "./services/cloudflareService";
 
 export type * from "./services/config/types";
 
@@ -79,51 +70,20 @@ export { defaultDeviceSyncGateway } from "./services/deviceGatewayAdapter";
 
 export { getLocalWs } from "./services/localWs/client";
 
-export * from "./services/mqtt/client";
-
-export * from "./services/mqtt/init";
-
-export * from "./services/mqtt/pinPublishers";
-
-export * from "./services/mqtt/segmentPublishers";
-
-export * from "./services/mqtt/systemPublishers";
+export * from "./services/mqttService";
 
 export {
   applySharedPersonalizationSnapshot,
   buildSharedPersonalizationSnapshot,
-  readSharedPersonalizationSnapshot,
 } from "./services/sharedPersonalizations";
-
-export {
-  type DecodedJson,
-  isBoundedJsonString,
-  isDecodedJson,
-  isJsonBoolean,
-  isJsonFiniteNumber,
-  isJsonIntegerInRange,
-  isJsonLiteralMember,
-  isJsonRecord,
-  type JsonRecord,
-} from "./services/jsonBoundary";
 
 export * from "./utils/analogInput";
 
 export * from "./utils/analogOutput";
 
-export * from "./utils/analogRangeActions";
-
-export * from "./utils/auxNodeUtils";
-
 export * from "./utils/compositeDevices";
 
-export * from "./utils/digitalInput";
-
-export * from "./utils/icons";
-
-export * from "./utils/macroActionHelpers";
-
-export * from "./utils/macroEngine";
+export * from "./utils/hwModuleUtils";
 
 export * from "./utils/outputDevice";
 
@@ -132,15 +92,16 @@ export { validateEsp32Pin } from "./utils/pinValidation";
 export {
   buildVoskGrammarHints,
   type ConversationalStateClause,
+  extractBestVoiceCommandCandidate,
   extractConversationalStateClauses,
   extractOrderedSemanticTokens,
   extractVoiceStateIntent,
   isHumanAddressedSpeech,
   isVoicePhraseNegated,
   isVoiceStatusQuestion,
+  normalizePersianAsrConfusion,
   normalizeSemanticVoicePhrase,
   normalizeStrictVoicePhrase,
   shouldIgnoreConversationalSpeech,
-  validateVoiceCommandPhrase,
   type VoskGrammarHintInput,
 } from "./utils/voiceIntentMatching";

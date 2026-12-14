@@ -7,130 +7,189 @@ import {
   executeVoiceCommand,
   executeVoiceCommandFromCandidates,
 } from "../components/MasterHeader/VoiceCommandButton/utils.ts";
+import { createVoiceRecognitionSession } from "../features/iot/hooks/voiceRecognitionHelpers.ts";
 import {
-  buildSpeechRecognitionCandidateList,
-  extractCommandAfterWakeWord,
-} from "../features/iot/hooks/voiceRecognitionHelpers.ts";
-import {
-  areVoiceWordsEquivalent,
-  buildConsonantSkeleton,
-  foldPersianPhoneticFallback,
-  splitGluedPersianTokens,
+  extractBestVoiceCommandCandidate,
+  normalizePersianAsrConfusion,
 } from "../features/iot/utils/voiceIntentMatching.ts";
 import { prepareClosedVoiceDispatch } from "../scripts/native/closed-voice-dispatch.mjs";
 import { prepareKotlinVoiceEngine } from "../scripts/native/kotlin-voice-engine.mjs";
 
-describe("Offline Persian voice fallback recovery & matching layer", () => {
-  it("recovers Persian homophones, consonant skeletons, and glued tokens while respecting exact mode", () => {
-    assert.equal(foldPersianPhoneticFallback("چراغ غرفه"), "چراق قرفه");
-    assert.equal(buildConsonantSkeleton("پروژکتور"), buildConsonantSkeleton("پرژکتور"));
-    assert.equal(splitGluedPersianTokens("چراغروشن"), "چراغ روشن");
-    assert.equal(splitGluedPersianTokens("لامپخاموش"), "لامپ خاموش");
-
-    assert.equal(areVoiceWordsEquivalent("پرژکتور", "پروژکتور"), true);
-    assert.equal(areVoiceWordsEquivalent("چراغ", "چراق"), true);
-    assert.equal(areVoiceWordsEquivalent("پرژکتور", "پروژکتور", { exact: true }), false);
+describe("Persian Voice Fallback Recovery & N-Best Candidate Selection", () => {
+  it("normalizes common Persian offline ASR acoustic confusions cleanly", () => {
+    assert.equal(normalizePersianAsrConfusion("لامب آشپزخونه"), "لامب اشبزخانه");
+    assert.equal(normalizePersianAsrConfusion("چراق اتاغ خواب"), "چراق اتاق خواب");
+    assert.equal(normalizePersianAsrConfusion("برده بذیرایی خامش کن"), "برده بزیرایی خاموش کن");
+    assert.equal(normalizePersianAsrConfusion("اش پر خانه روشن"), "اشبزخانه روشن");
   });
 
-  it("recovers broken/garbled Persian segment, group, and custom command transcripts", () => {
-    const calls = [];
-    const segments = [
-      { id: "seg-1", pin: "12", title: "پروژکتور حیاط", type: "output", group: "حیاط" },
-      { id: "seg-2", pin: "14", title: "چراغ آشپزخانه", type: "output", group: "آشپزخانه" },
-      { id: "seg-3", pin: "34", title: "سنسور دما", type: "analog_input", group: "آشپزخانه" },
-    ];
+  it("prioritizes actionable command hypotheses over fragmented or [unk] N-best candidates", () => {
+    assert.equal(
+      extractBestVoiceCommandCandidate([
+        "لامپ اش [unk]",
+        "چرا لامپ روشنه",
+        "لامپ آشپزخانه را روشن کن",
+      ]),
+      "لامپ آشپزخانه را روشن کن",
+    );
 
-    const segResult = executeVoiceCommand("پرژکتور هیات روشن کن", {
-      segments,
-      safeGroupNames: ["حیاط"],
-      onSetPinState: (pin, state) => calls.push({ pin, state }),
-    });
-    assert.equal(segResult.matched, true);
-    assert.deepEqual(calls, [{ pin: "12", state: true }]);
+    assert.equal(
+      extractBestVoiceCommandCandidate(["لامب اشپرخانه خامش کن", "اش پر خانه"]),
+      "لامب اشپرخانه خامش کن",
+    );
+  });
 
-    const gluedResult = executeVoiceCommand("چراغاشپزخانهخاموش", {
-      segments,
-      safeGroupNames: ["حیاط"],
-      onSetPinState: (pin, state) => calls.push({ pin, state }),
-    });
-    assert.equal(gluedResult.matched, true);
-    assert.deepEqual(calls[1], { pin: "14", state: false });
+  it("recovers misheard Persian segment and group commands via ASR confusion fallback pass", () => {
+    const singleCalls = [];
+    const batchCalls = [];
+    const toasts = [];
 
-    const customCalls = [];
-    const customResult = executeVoiceCommand("حالت سينمايي", {
-      segments,
+    const context = {
       voiceCommands: [
         {
-          id: "cmd-1",
-          phrase: "حالت سینمایی",
-          actions: [{ targetPin: "12", actionOn: false }],
+          phrase: "پرده پذیرایی بسته شود",
+          matchingMode: "semantic",
+          actions: [{ targetPin: "21", actionOn: false }],
         },
       ],
-      onSetPinState: (pin, state) => customCalls.push({ pin, state }),
+      macros: [],
+      segments: [
+        { id: "s1", pin: "16", title: "لامپ آشپزخانه", type: "relay", group: "آشپزخانه" },
+        { id: "s2", pin: "17", title: "چراغ اتاق", type: "relay", group: "اتاق" },
+        { id: "s3", pin: "21", title: "پرده پذیرایی", type: "relay", group: "پذیرایی" },
+      ],
+      safeGroupNames: ["آشپزخانه", "اتاق"],
+      handleSetPinState: (pin, state) => {
+        singleCalls.push({ pin, state });
+        return true;
+      },
+      handleBatchPinState: (actions) => {
+        batchCalls.push(actions);
+        return true;
+      },
+      showToast: (msg, type) => {
+        toasts.push({ msg, type });
+      },
+    };
+
+    const misheardLamp = executeVoiceCommand("لامب اشپرخانه را روشن کن", context);
+    assert.equal(misheardLamp.matched, true);
+    assert.equal(misheardLamp.kind, "segment");
+    assert.deepEqual(singleCalls[0], { pin: "16", state: true });
+
+    const misheardLight = executeVoiceCommand("چراق اتاغ خامش کن", context);
+    assert.equal(misheardLight.matched, true);
+    assert.equal(misheardLight.kind, "segment");
+    assert.deepEqual(singleCalls[1], { pin: "17", state: false });
+
+    const misheardCustom = executeVoiceCommand("برده بزیرایی خامش کن", context);
+    assert.equal(misheardCustom.matched, true);
+    assert.equal(misheardCustom.kind, "custom");
+    assert.deepEqual(batchCalls[0], [{ targetPin: "21", actionOn: false }]);
+
+    // Negation and status questions remain strictly blocked even in fallback mode
+    const negated = executeVoiceCommand("لامب اشپرخانه را روشن نکن", context, {
+      mode: "conversational",
     });
-    assert.equal(customResult.matched, true);
-    assert.equal(customResult.matchedType, "custom");
-    assert.deepEqual(customCalls, [{ pin: "12", state: false }]);
+    assert.equal(negated.matched, false);
+    assert.equal(singleCalls.length, 2);
   });
 
-  it("blocks ambiguous broken transcripts and preserves human/conversation/read-only guards", () => {
+  it("rescues misheard #1 transcript through N-best alternatives in executeVoiceCommandFromCandidates and Web Speech session", () => {
     const calls = [];
-    const ambiguousSegments = [
-      { id: "s1", pin: "12", title: "لامپ اتاق خواب", type: "output", group: "اتاق" },
-      { id: "s2", pin: "13", title: "لامپ اتاق کار", type: "output", group: "اتاق" },
-      { id: "s3", pin: "34", title: "سنسور نور", type: "analog_input", group: "اتاق" },
-    ];
+    const result = executeVoiceCommandFromCandidates(
+      ["لامپ اش", "لامب اشپرخانه خامش کن"],
+      {
+        voiceCommands: [],
+        macros: [],
+        segments: [{ pin: "16", title: "لامپ آشپزخانه", type: "relay" }],
+        handleSetPinState: (pin, state) => {
+          calls.push({ pin, state });
+          return true;
+        },
+        handleBatchPinState: () => true,
+        showToast: () => {},
+      },
+    );
 
-    const ambiguousResult = executeVoiceCommand("لامپ اتاق روشن", {
-      segments: ambiguousSegments,
-      onSetPinState: (pin, state) => calls.push({ pin, state }),
+    assert.equal(result.matched, true);
+    assert.deepEqual(calls, [{ pin: "16", state: false }]);
+
+    let fakeInstance = null;
+    let completedText = "";
+    let completedAlts = [];
+
+    const session = createVoiceRecognitionSession({
+      createRecognition: () => {
+        fakeInstance = {
+          lang: "",
+          continuous: false,
+          interimResults: false,
+          maxAlternatives: 1,
+          onresult: null,
+          onerror: null,
+          onend: null,
+          start: () => {},
+          stop: () => {},
+          abort: () => {},
+        };
+        return fakeInstance;
+      },
+      setIsListening: () => {},
+      setTranscript: () => {},
+      showToast: () => {},
     });
-    assert.equal(ambiguousResult.matched, false);
-    assert.equal(calls.length, 0);
 
-    const readOnlyResult = executeVoiceCommand("سنسور نور روشن کن", {
-      segments: ambiguousSegments,
-      onSetPinState: (pin, state) => calls.push({ pin, state }),
+    session.init();
+    assert.equal(fakeInstance.maxAlternatives, 5);
+
+    session.start((text, alternatives) => {
+      completedText = text;
+      completedAlts = alternatives ?? [];
     });
-    assert.equal(readOnlyResult.matched, false);
-    assert.equal(calls.length, 0);
 
-    const candidates = buildSpeechRecognitionCandidateList({
+    fakeInstance.onresult({
+      resultIndex: 0,
       results: {
         length: 1,
         0: {
           isFinal: true,
-          length: 1,
-          0: { transcript: "چراغروشن" },
+          length: 2,
+          0: { transcript: "لامب اشپرخانه روشن کن" },
+          1: { transcript: "لامپ آشپزخانه روشن کن" },
         },
       },
     });
-    assert.deepEqual(candidates, ["چراغروشن", "چراغ روشن"]);
+    fakeInstance.onend();
 
-    assert.equal(extractCommandAfterWakeWord("هیخونه چراغ روشن", "هی خانه"), "چراغ روشن");
-
-    const multiResult = executeVoiceCommandFromCandidates(["نویز نامفهوم", "چراغ آشپزخانه روشن"], {
-      segments: [{ id: "s4", pin: "15", title: "چراغ آشپزخانه", type: "output", group: "خانه" }],
-      onSetPinState: (pin, state) => calls.push({ pin, state }),
-    });
-    assert.equal(multiResult.matched, true);
-    assert.deepEqual(calls, [{ pin: "15", state: true }]);
+    assert.equal(completedText, "لامب اشپرخانه روشن کن");
+    assert.deepEqual(completedAlts, [
+      "لامب اشپرخانه روشن کن",
+      "لامپ آشپزخانه روشن کن",
+    ]);
   });
 
-  it("generates native Kotlin VoiceAudioDsp and ClosedVoiceDispatch with fallback recovery and ambiguity guard", async () => {
+  it("synchronizes Kotlin VoiceAudioDsp and ClosedVoiceDispatch with ASR confusion fallback recovery", async () => {
     const tmpDir = await mkdtemp(path.join(os.tmpdir(), "voice-fallback-native-"));
     try {
       await prepareKotlinVoiceEngine(tmpDir, "com.example.testvoice");
       await prepareClosedVoiceDispatch(tmpDir, "com.example.testvoice");
 
       const dspCode = await readFile(path.join(tmpDir, "VoiceAudioDsp.kt"), "utf8");
-      const dispatchCode = await readFile(path.join(tmpDir, "ClosedVoiceDispatch.kt"), "utf8");
+      const pluginCode = await readFile(path.join(tmpDir, "KotlinVoicePlugin.kt"), "utf8");
+      const closedDispatchCode = await readFile(
+        path.join(tmpDir, "ClosedVoiceDispatch.kt"),
+        "utf8",
+      );
 
-      assert.match(dspCode, /fun splitGluedPersianTokens\(/);
-      assert.match(dspCode, /fun buildConsonantSkeleton\(/);
-      assert.match(dispatchCode, /FALLBACK_AMBIGUITY_MARGIN/);
-      assert.match(dispatchCode, /fun fallbackKey\(/);
-      assert.match(dispatchCode, /fun skeletonScore\(/);
+      assert.match(dspCode, /fun normalizePersianAsrConfusion\(/);
+      assert.match(dspCode, /fun extractBestVoiceCommandCandidate\(/);
+      assert.match(dspCode, /'\\u067e' -> sb\.append\('\\u0628'\)/);
+      assert.match(pluginCode, /fun getSpeakerVerificationState\(/);
+      assert.match(pluginCode, /fun prewarmGrammar\(/);
+      assert.match(closedDispatchCode, /VoiceAudioDsp\.extractBestVoiceCommandCandidate\(/);
+      assert.match(closedDispatchCode, /VoiceAudioDsp\.normalizePersianAsrConfusion\(/);
+      assert.match(closedDispatchCode, /resolvePlan\(ordered, cfg, true\)/);
     } finally {
       await rm(tmpDir, { recursive: true, force: true });
     }
