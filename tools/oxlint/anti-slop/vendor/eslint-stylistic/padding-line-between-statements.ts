@@ -171,15 +171,8 @@ function isBlockLikeStatement(node: ASTNode, sourceCode: SourceCode): boolean {
 
   // Checks the last token is a closing brace of blocks.
   const lastToken = sourceCode.getLastToken(node, isNotSemicolonToken);
-  const belongingNode =
-    lastToken && isClosingBraceToken(lastToken)
-      ? sourceCode.getNodeByRangeIndex(lastToken.range[0])
-      : null;
-
-  return (
-    !!belongingNode &&
-    (belongingNode.type === "BlockStatement" || belongingNode.type === "SwitchStatement")
-  );
+  if (!lastToken || !isClosingBraceToken(lastToken)) return false;
+  return hasBlockEndingAt(node, lastToken.range[1]);
 }
 
 /**
@@ -188,6 +181,43 @@ function isBlockLikeStatement(node: ASTNode, sourceCode: SourceCode): boolean {
  * @param sourceCode The source code object to get tokens.
  * @returns `true` if the node is a directive.
  */
+
+function isAstNode(value: object): value is ASTNode {
+  return "type" in value && typeof value.type === "string";
+}
+
+function hasBlockEndingAt(node: ASTNode, end: number): boolean {
+  const pending: ASTNode[] = [node];
+
+  while (pending.length > 0) {
+    const current = pending.pop();
+    if (!current) continue;
+
+    const range = "range" in current ? current.range : undefined;
+    if (
+      (current.type === "BlockStatement" || current.type === "SwitchStatement") &&
+      Array.isArray(range) &&
+      range[1] === end
+    ) {
+      return true;
+    }
+
+    for (const value of Object.values(current)) {
+      if (Array.isArray(value)) {
+        for (const child of value) {
+          if (child !== null && typeof child === "object" && isAstNode(child)) {
+            pending.push(child);
+          }
+        }
+      } else if (value !== null && typeof value === "object" && isAstNode(value)) {
+        pending.push(value);
+      }
+    }
+  }
+
+  return false;
+}
+
 function isDirective(node: ASTNode, sourceCode: SourceCode): boolean {
   return (
     isTopLevelExpressionStatement(node) &&
