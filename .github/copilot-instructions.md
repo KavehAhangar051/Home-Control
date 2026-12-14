@@ -1,3 +1,9 @@
-# GitHub Copilot repository instructions
+# GitHub Copilot Instructions — Home-Control-Dashboard
 
-Before inspecting, editing, testing, committing, or publishing anything, read the repository-root `AGENTS.md` in full and follow it as the canonical project policy. For versioning or publication, also read `VERSIONING.md`. If this repository is opened inside the parent `Home-Control` workspace, read the parent root `AGENTS.md` and the relevant module instructions. Do not treat this file as a replacement for `AGENTS.md`.
+Follow `AGENTS.md` as the primary repository guide, `.ai-architect/architecture-contract.yaml` for architectural constraints, and `docs/AI-HARDWARE-ACTION-BOUNDARY.md` for hardware and smart-home safety boundaries.
+
+## Key Expectations
+- Keep edits minimal, typed, and consistent with existing Next.js / TypeScript / Capacitor / hardware-integration patterns in the repository.
+- Never introduce unverified hardware control commands or bypass safety/confirmation boundaries for physical devices.
+- Load targeted guidance from `agents/skills/` only when relevant to the task rather than reading unrelated skills.
+- Validate changes with appropriate project checks (lint, typecheck, unit/integration tests) and state exact results.
