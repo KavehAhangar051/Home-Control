@@ -6,7 +6,9 @@ import {
   DASHBOARD_FONTS,
   DEFAULT_DASHBOARD_FONT,
   getDashboardFontFamilyCss,
+  resolveDashboardBodyScale,
   resolveDashboardFontId,
+  resolveDashboardHeadingScale,
 } from "../lib/fonts.ts";
 
 const workspaceRoot = path.resolve(new URL("..", import.meta.url).pathname);
@@ -29,6 +31,20 @@ describe("dashboard font registry", () => {
     assert.equal(DASHBOARD_FONTS.find((font) => font.isDefault)?.id, "dana");
     assert.equal(resolveDashboardFontId("kalameh"), "kalameh");
     assert.equal(resolveDashboardFontId("unknown-font"), "dana");
+  });
+
+  it("validates persisted typography scales before applying them", () => {
+    assert.equal(resolveDashboardHeadingScale(1.12), 1.12);
+    assert.equal(resolveDashboardHeadingScale(2), 1.22);
+    assert.equal(resolveDashboardHeadingScale(0.1), 0.88);
+    assert.equal(resolveDashboardHeadingScale("1.1"), 1);
+    assert.equal(resolveDashboardHeadingScale(null), 1);
+
+    assert.equal(resolveDashboardBodyScale(1.08), 1.08);
+    assert.equal(resolveDashboardBodyScale(0.2), 0.9);
+    assert.equal(resolveDashboardBodyScale(2), 1.18);
+    assert.equal(resolveDashboardBodyScale("1.1"), 1);
+    assert.equal(resolveDashboardBodyScale(undefined), 1);
   });
 
   it("never references an external or Google-hosted font", () => {

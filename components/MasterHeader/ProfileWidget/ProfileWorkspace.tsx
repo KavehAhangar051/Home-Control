@@ -149,9 +149,9 @@ export default function ProfileWorkspace() {
         profileId: profile.profileId,
         firstName,
         lastName,
-        age,
+        age: age === null ? "" : String(age),
         gender: form.gender,
-        avatarDataUrl: form.avatarDataUrl,
+        avatarDataUrl: form.avatarDataUrl ?? "",
       });
 
       if (sessionUser) {

@@ -191,6 +191,7 @@ export function useAlwaysOnVoiceBridge(): void {
 
       const { voiceCommands, macros, segments, compositeDevices, showToast } =
         useIoTStore.getState();
+
       const bridgeUser = getActiveAuthUserSnapshot();
 
       if (!bridgeUser || !canBridgeUserUseVoice(bridgeUser)) return;

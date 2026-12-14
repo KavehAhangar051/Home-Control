@@ -149,7 +149,9 @@ export function computeSmartSpeakerThreshold(params: {
   speakerPlaying: boolean;
 }): number {
   if (params.mode === "low") return 0.36;
+
   if (params.mode === "balanced") return 0.46;
+
   if (params.mode === "high") return 0.58;
 
   let threshold = 0.45;

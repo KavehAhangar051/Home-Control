@@ -24,7 +24,7 @@ export default function GlobalError({
         >
           <h1 className="heading-hero">خطای بحرانی در بارگذاری برنامه</h1>
           <p className="text-xs leading-6 text-muted-foreground">
-            اجرای لایه اصلی داشبورد با خطا متوقف شد. می‌توانید صفحه را مجدداً راه‌اندازی کنید.
+            داشبورد بارگذاری نشد. برای تلاش دوباره، صفحه را راه‌اندازی کن.
           </p>
           <Button
             type="button"

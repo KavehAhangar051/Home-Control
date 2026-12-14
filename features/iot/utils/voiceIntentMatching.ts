@@ -676,6 +676,7 @@ export function areVoiceWordsEquivalent(
   const b = normalizeStrictVoicePhrase(second);
 
   if (!a || !b) return false;
+
   if (a === b) return true;
 
   if (options?.exact) return false;

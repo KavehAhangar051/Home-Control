@@ -45,6 +45,7 @@ interface SegmentActionsProps {
 export default function SegmentActions({
   segment,
   isPinOn,
+  isUltraCompact,
   inHeaderBar = false,
   onRemove,
   onUpdateSegmentMode,

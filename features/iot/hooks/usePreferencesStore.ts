@@ -32,12 +32,7 @@ import {
   resolveDashboardBodyScale,
   resolveDashboardHeadingScale,
 } from "@/lib/fonts";
-import {
-  isJsonBoolean,
-  isJsonNumber,
-  isJsonObject,
-  isJsonString,
-} from "@/lib/json";
+import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString } from "@/lib/json";
 import { readKvSync, removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
 import {
   isNotificationDisplayMode,
@@ -48,7 +43,7 @@ import {
   resolveSliderStyle,
   type SliderStylePreference,
 } from "@/lib/sliderStyles";
-import { type DecodedJson, isDecodedJson } from "../services/jsonBoundary";
+import { type DecodedJson, type JsonRecord, isDecodedJson } from "../services/jsonBoundary";
 import type {
   DailyIconAssignment,
   DailyIconDay,
@@ -88,11 +83,13 @@ export interface SegmentPersonalization {
   sliderVariant?: SliderStylePreference;
 }
 
+export type GroupBackgroundPattern = "dots" | "grid" | "diagonal" | "stripes" | "crosshatch";
+
 export interface GroupPersonalization {
   backgroundColor?: string;
   borderColor?: string;
   accentColor?: string;
-  backgroundPattern?: "dots" | "grid" | "diagonal" | "stripes" | "crosshatch";
+  backgroundPattern?: GroupBackgroundPattern;
   /** Legacy persisted alias retained for backwards compatibility. */
   pattern?: string;
 }
@@ -210,6 +207,9 @@ export interface PreferencesStoreState extends VoicePreferences {
   deleteTrellisLayout: (id: string) => void;
 }
 
+type PersonaPlacePatch = Pick<PreferencesStoreState, "personaPlace"> &
+  Partial<Pick<PreferencesStoreState, "dashboardTheme">>;
+
 export const PREFERENCES_STORAGE_KEY = STORAGE_KEYS.PREFERENCES;
 const MAX_SAVED_TRELLIS_LAYOUTS = 12;
 
@@ -309,7 +309,8 @@ const idlePreferenceStorage = {
   },
 };
 
-function readPersistedPreferences(raw: DecodedJson): Partial<PreferencesStoreState> {
+/** Keeps persisted values in their validated JSON domain until each preference is migrated. */
+function readPersistedPreferences(raw: DecodedJson): JsonRecord {
   // Persisted JSON can be null, primitive, or an array after interrupted/corrupt writes.
   // Only object payloads are eligible for field migration.
   const record = isJsonObject(raw) ? raw : {};
@@ -362,7 +363,7 @@ function readPersistedPreferences(raw: DecodedJson): Partial<PreferencesStoreSta
     notificationsMode: record.notificationsMode,
     showSegmentSettingsMenus: record.showSegmentSettingsMenus,
     savedTrellisLayouts: record.savedTrellisLayouts,
-  } as Partial<PreferencesStoreState>;
+  };
 }
 
 export const usePreferencesStore = create<PreferencesStoreState>()(
@@ -390,10 +391,12 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             const resolved = resolvePersonaPlace(place);
             const recommended = getPersonaRecommendation(resolved);
 
-            set({
+            const next: PersonaPlacePatch = {
               personaPlace: resolved,
-              ...(recommended ? { dashboardTheme: recommended } : {}),
-            });
+            };
+
+            if (recommended) next.dashboardTheme = recommended;
+            set(next);
           },
           resetDashboardTheme: () =>
             set({ dashboardTheme: DEFAULT_DASHBOARD_THEME, personaPlace: "" }),
@@ -412,8 +415,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           setAnimationToggleEffect: (animationToggleEffect) => set({ animationToggleEffect }),
           themeTransitionVariant: DEFAULT_THEME_VARIANT,
           setThemeTransitionVariant: (themeTransitionVariant) => set({ themeTransitionVariant }),
-          resetThemeTransitionVariant: () =>
-            set({ themeTransitionVariant: DEFAULT_THEME_VARIANT }),
+          resetThemeTransitionVariant: () => set({ themeTransitionVariant: DEFAULT_THEME_VARIANT }),
           headerTitle: "کنترل هوشمند خانه",
           selectedFont: DEFAULT_DASHBOARD_FONT,
           headingScale: DEFAULT_DASHBOARD_HEADING_SCALE,
@@ -457,10 +459,11 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           userProfile: DEFAULT_USER_PROFILE,
           ensureUserProfileId: () => {
             const existing = get().userProfile.profileId;
+
             if (existing) return existing;
 
             const profileId =
-              typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+              typeof crypto !== "undefined"
                 ? crypto.randomUUID()
                 : `profile-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -488,6 +491,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               const profileAssignments = {
                 ...state.dailyIconAssignmentsByProfile[profileId],
               };
+
               const dayAssignments = { ...profileAssignments[day] };
 
               if (assignment) dayAssignments[kind] = assignment;
@@ -539,9 +543,13 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 const merged: SegmentPersonalization = { ...current, ...patch };
 
                 if (!merged.title) delete merged.title;
+
                 if (!merged.icon) delete merged.icon;
+
                 if (!merged.accentColor) delete merged.accentColor;
+
                 if (!merged.backgroundColor) delete merged.backgroundColor;
+
                 if (!merged.sliderVariant) delete merged.sliderVariant;
 
                 if (Object.keys(merged).length === 0) delete next[segmentId];
@@ -566,9 +574,13 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 const merged: GroupPersonalization = { ...current, ...patch };
 
                 if (!merged.backgroundColor) delete merged.backgroundColor;
+
                 if (!merged.borderColor) delete merged.borderColor;
+
                 if (!merged.accentColor) delete merged.accentColor;
+
                 if (!merged.pattern || merged.pattern === "none") delete merged.pattern;
+
                 if (!merged.backgroundPattern) delete merged.backgroundPattern;
 
                 if (Object.keys(merged).length === 0) delete next[key];
@@ -631,15 +643,21 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               (persisted.lightWhiteness !== undefined && persisted.lightWhiteness !== 70);
 
             const themePreset = resolveDashboardThemePresetId(
-              persisted.themePreset ?? (hasLegacyCustomTheme ? "custom" : DEFAULT_THEME_PRESET_ID),
+              (isJsonString(persisted.themePreset) ? persisted.themePreset : undefined) ??
+                (hasLegacyCustomTheme ? "custom" : DEFAULT_THEME_PRESET_ID),
             );
 
             const themeOverrides = isJsonObject(persisted.themeOverrides)
               ? persisted.themeOverrides
               : {};
 
-            const dashboardTheme = resolveDashboardThemeId(persisted.dashboardTheme);
-            const personaPlace = resolvePersonaPlace(persisted.personaPlace);
+            const dashboardTheme = resolveDashboardThemeId(
+              isJsonString(persisted.dashboardTheme) ? persisted.dashboardTheme : undefined,
+            );
+
+            const personaPlace = resolvePersonaPlace(
+              isJsonString(persisted.personaPlace) ? persisted.personaPlace : undefined,
+            );
 
             const workspaceDisplayMode =
               persisted.workspaceDisplayMode === "grid" ||
@@ -650,12 +668,26 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 : readSavedDisplayMode();
 
             const rawProfile = persisted.userProfile;
-            const userProfile = isJsonObject(rawProfile)
+
+            const userProfile: UserProfile = isJsonObject(rawProfile)
               ? {
-                  ...DEFAULT_USER_PROFILE,
-                  ...(rawProfile as Partial<UserProfile>),
-                  profileId: isJsonString((rawProfile as Partial<UserProfile>).profileId)
-                    ? ((rawProfile as Partial<UserProfile>).profileId ?? "")
+                  profileId: isJsonString(rawProfile.profileId) ? rawProfile.profileId : "",
+                  firstName: isJsonString(rawProfile.firstName) ? rawProfile.firstName : "",
+                  lastName: isJsonString(rawProfile.lastName) ? rawProfile.lastName : "",
+                  age: isJsonString(rawProfile.age)
+                    ? rawProfile.age
+                    : isJsonNumber(rawProfile.age)
+                      ? String(rawProfile.age)
+                      : "",
+                  gender:
+                    rawProfile.gender === "female" ||
+                    rawProfile.gender === "male" ||
+                    rawProfile.gender === "non-binary" ||
+                    rawProfile.gender === "prefer-not-to-say"
+                      ? rawProfile.gender
+                      : "",
+                  avatarDataUrl: isJsonString(rawProfile.avatarDataUrl)
+                    ? rawProfile.avatarDataUrl
                     : "",
                 }
               : DEFAULT_USER_PROFILE;
@@ -746,7 +778,9 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 persisted.animationToggleEffect === "standard"
                   ? persisted.animationToggleEffect
                   : "grain",
-              sliderStyle: resolveSliderStyle(persisted.sliderStyle),
+              sliderStyle: resolveSliderStyle(
+                isJsonString(persisted.sliderStyle) ? persisted.sliderStyle : undefined,
+              ),
             } as Partial<PreferencesStoreState>;
           },
           storage: idlePreferenceStorage,

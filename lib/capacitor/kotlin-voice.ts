@@ -41,13 +41,16 @@ export async function prewarmKotlinVoiceGrammar(
   if (!isAndroidNativePlatform()) return null;
 
   try {
-    return await KotlinVoice.prewarmGrammar({
+    const grammarOptions: Parameters<typeof KotlinVoice.prewarmGrammar>[0] = {
       grammarBiasEnabled: options.grammarBiasEnabled ?? true,
       grammarPhrases: options.grammarPhrases?.slice(0, 240) ?? [],
-      ...(options.wakeFeedbackEnabled !== undefined
-        ? { wakeFeedbackEnabled: options.wakeFeedbackEnabled }
-        : {}),
-    });
+    };
+
+    if (options.wakeFeedbackEnabled !== undefined) {
+      grammarOptions.wakeFeedbackEnabled = options.wakeFeedbackEnabled;
+    }
+
+    return await KotlinVoice.prewarmGrammar(grammarOptions);
   } catch {
     return null;
   }

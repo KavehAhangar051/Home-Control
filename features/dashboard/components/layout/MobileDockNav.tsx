@@ -86,6 +86,7 @@ const DISPLAY_MODE_OPTIONS: ReadonlyArray<{
 
 const DIRECT_NAV_VIEWS: readonly MobileDockTabId[] = ["home", "lighting"];
 const DOCK_PANEL_PRELOAD_DELAY_MS = 240;
+
 const MOBILE_DOCK_CLASS_NAMES = {
   tab: "!size-11",
   panel: "@max-xs/mobile-dock:px-1",
@@ -237,9 +238,11 @@ function MobileDockNav() {
     if (openPanel) {
       focusFrame = window.requestAnimationFrame(() => {
         const panel = dockRootRef.current?.querySelector<HTMLElement>('[id$="-panel"]');
+
         const firstControl = panel?.querySelector<HTMLElement>(
           'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
         );
+
         firstControl?.focus({ preventScroll: true });
       });
     } else if (previousPanel) {
@@ -274,6 +277,7 @@ function MobileDockNav() {
           'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
         ) ?? [],
       ).filter((element) => element.getClientRects().length > 0 && !element.closest("[inert]"));
+
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
 

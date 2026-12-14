@@ -61,9 +61,11 @@ export function AlwaysOnVoiceCard({ hasActiveModel, usingSherpa }: AlwaysOnVoice
   const voskGrammarBiasEnabled = usePreferencesStore((s) => s.voskGrammarBiasEnabled);
   const alwaysOnWakeWordEnabled = usePreferencesStore((s) => s.alwaysOnWakeWordEnabled);
   const alwaysOnWakeWord = usePreferencesStore((s) => s.alwaysOnWakeWord);
+
   const alwaysOnWakeFeedbackEnabled = usePreferencesStore(
     (s) => s.alwaysOnWakeFeedbackEnabled ?? true,
   );
+
   const alwaysOnSensitivity = usePreferencesStore((s) => s.alwaysOnSensitivity);
   const alwaysOnFeedbackNotification = usePreferencesStore((s) => s.alwaysOnFeedbackNotification);
 
@@ -175,6 +177,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel, usingSherpa }: AlwaysOnVoice
     try {
       if (nextEnabled) {
         const config = buildCurrentAlwaysOnConfig();
+
         const [result] = await Promise.all([
           startAndroidAlwaysOnVoice(config),
           prewarmKotlinVoiceGrammar({
