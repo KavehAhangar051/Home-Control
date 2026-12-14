@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
@@ -93,7 +93,7 @@ const MacroMenuRow = React.memo(function MacroMenuRow({
       transition={transition}
       onClick={handleClick}
       className={cn(
-        "group/macro flex w-full cursor-pointer touch-manipulation items-center justify-between gap-2.5 rounded-xl px-2 py-2 text-start [-webkit-tap-highlight-color:transparent] transition-[background-color,color,transform] duration-150 focus-visible:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.98]",
+        "group/macro flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-between gap-2.5 rounded-xl px-2 py-2 text-start [-webkit-tap-highlight-color:transparent] transition-[background-color,color,transform] duration-150 focus-visible:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 active:scale-[0.98]",
         isRecent ? "bg-accent3/12 text-text-primary" : "text-text-primary hover:bg-sidebar-hover",
       )}
     >
@@ -117,7 +117,10 @@ const MacroMenuRow = React.memo(function MacroMenuRow({
             {macro.title}
           </span>
           <span className="block text-[11px] tabular-nums text-text-muted">
-            {macro.actions.length} عملیات
+            <bdi dir="ltr" className="tabular-nums">
+              {macro.actions.length}
+            </bdi>{" "}
+            عملیات
           </span>
         </span>
       </span>
@@ -154,7 +157,8 @@ interface MacroSidebarProps {
  */
 function MacroSidebar({ compact = false, dropup = false, className = "" }: MacroSidebarProps) {
   const { handleExecuteMacro } = useDashboardActions();
-  const reduceMotion = useDashboardReducedMotion();
+  const systemReduced = useReducedMotion();
+  const reduceMotion = useDashboardReducedMotion() || systemReduced === true;
   const bridgeUser = useBridgeAuthUser();
   const macros = useIoTStore((s) => s.macros);
   const segments = useIoTStore((s) => s.segments);
@@ -308,55 +312,60 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
     const isRunning = recentMacroId === singleMacro.id;
 
     return (
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <button
-              type="button"
-              onClick={() => executeMacro(singleMacro)}
-              aria-label={`اجرای دکمه سفارشی ${singleMacro.title}`}
-              className={cn(
-                "group inline-flex h-10 shrink-0 cursor-pointer touch-manipulation items-center gap-2 rounded-xl border bg-card-bg-solid text-[13px] font-semibold text-text-primary shadow-xs transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main [-webkit-tap-highlight-color:transparent] active:scale-[0.96] motion-reduce:transition-none",
-                triggerPadding,
-                isRunning
-                  ? "border-accent3/60 bg-accent3/12"
-                  : "border-border-color hover:border-accent3/50 hover:bg-card-hover-bg",
-                className,
-              )}
-            >
-              <span
+      <div className="@container/macro-sidebar relative min-w-0 shrink-0">
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                onClick={() => executeMacro(singleMacro)}
+                aria-label={`اجرای دکمه سفارشی ${singleMacro.title}`}
                 className={cn(
-                  "flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150",
+                  "group inline-flex min-h-11 shrink-0 cursor-pointer touch-manipulation items-center gap-2 rounded-xl border bg-card-bg-solid @max-xs/macro-sidebar:gap-1.5 text-[13px] font-semibold text-text-primary shadow-xs transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main [-webkit-tap-highlight-color:transparent] active:scale-[0.96] motion-reduce:transition-none",
+                  triggerPadding,
                   isRunning
-                    ? "border-accent3 bg-accent3 text-accent3-foreground"
-                    : "border-border-color/80 bg-bg-main text-accent3 group-hover:border-accent3/40 group-hover:bg-accent3 group-hover:text-accent3-foreground",
-                  isMultiCharTextIcon(singleMacro.icon) ? "min-w-7 px-1" : "w-7",
+                    ? "border-accent3/60 bg-accent3/12"
+                    : "border-border-color hover:border-accent3/50 hover:bg-card-hover-bg",
+                  className,
                 )}
               >
-                {isRunning ? (
-                  <m.span
-                    key="single-macro-check"
-                    initial={reduceMotion ? false : CHECK_INITIAL}
-                    animate={CHECK_ANIMATE}
-                    transition={reduceMotion ? ZERO_TRANSITION : CHECK_TRANSITION}
-                    className="inline-flex items-center justify-center"
-                  >
-                    <Check aria-hidden="true" strokeWidth={2.4} className="size-3.5" />
-                  </m.span>
-                ) : (
-                  <MacroGlyph icon={singleMacro.icon} className="size-3.5" />
-                )}
-              </span>
-              <span className="max-w-[9.5rem] truncate" title={singleMacro.title}>
-                {singleMacro.title}
-              </span>
-            </button>
-          }
-        />
-        <TooltipContent>
-          اجرای سریع «{singleMacro.title}» ({singleMacro.actions.length} عملیات)
-        </TooltipContent>
-      </Tooltip>
+                <span
+                  className={cn(
+                    "flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150",
+                    isRunning
+                      ? "border-accent3 bg-accent3 text-accent3-foreground"
+                      : "border-border-color/80 bg-bg-main text-accent3 group-hover:border-accent3/40 group-hover:bg-accent3 group-hover:text-accent3-foreground",
+                    isMultiCharTextIcon(singleMacro.icon) ? "min-w-7 px-1" : "w-7",
+                  )}
+                >
+                  {isRunning ? (
+                    <m.span
+                      key="single-macro-check"
+                      initial={reduceMotion ? false : CHECK_INITIAL}
+                      animate={CHECK_ANIMATE}
+                      transition={reduceMotion ? ZERO_TRANSITION : CHECK_TRANSITION}
+                      className="inline-flex items-center justify-center"
+                    >
+                      <Check aria-hidden="true" strokeWidth={2.4} className="size-3.5" />
+                    </m.span>
+                  ) : (
+                    <MacroGlyph icon={singleMacro.icon} className="size-3.5" />
+                  )}
+                </span>
+                <span
+                  className="max-w-[9.5rem] truncate @max-xs/macro-sidebar:max-w-24"
+                  title={singleMacro.title}
+                >
+                  {singleMacro.title}
+                </span>
+              </button>
+            }
+          />
+          <TooltipContent>
+            اجرای سریع «{singleMacro.title}» ({singleMacro.actions.length} عملیات)
+          </TooltipContent>
+        </Tooltip>
+      </div>
     );
   }
 
@@ -370,7 +379,11 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
       : MENU_EXIT_DROPDOWN;
 
   return (
-    <div ref={containerRef} dir="rtl" className={cn("relative shrink-0", className)}>
+    <div
+      ref={containerRef}
+      dir="rtl"
+      className={cn("@container/macro-sidebar relative min-w-0 shrink-0", className)}
+    >
       <Tooltip>
         <TooltipTrigger
           render={
@@ -382,7 +395,7 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
               aria-haspopup="menu"
               aria-label="انتخاب و اجرای دکمه‌های سفارشی"
               className={cn(
-                "group inline-flex h-10 shrink-0 cursor-pointer touch-manipulation items-center gap-2 rounded-xl border bg-card-bg-solid text-[13px] font-semibold text-text-primary shadow-xs transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main [-webkit-tap-highlight-color:transparent] active:scale-[0.96] motion-reduce:transition-none",
+                "group inline-flex min-h-11 shrink-0 cursor-pointer touch-manipulation items-center gap-2 rounded-xl border bg-card-bg-solid @max-xs/macro-sidebar:gap-1.5 text-[13px] font-semibold text-text-primary shadow-xs transition-[background-color,border-color,color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main [-webkit-tap-highlight-color:transparent] active:scale-[0.96] motion-reduce:transition-none",
                 triggerPadding,
                 isOpen || hasRecentExecution
                   ? "border-accent3/60 bg-accent3/10"
@@ -485,7 +498,7 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
                         type="button"
                         role="menuitem"
                         onClick={handleManageMacros}
-                        className="flex min-h-10 w-full cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary transition-[background-color,color,transform] duration-150 hover:bg-sidebar-hover hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.98] focus-visible:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                        className="flex min-h-11 w-full cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary transition-[background-color,color,transform] duration-150 hover:bg-sidebar-hover hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.98] focus-visible:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                       >
                         <Settings2 aria-hidden="true" className="size-3.5 shrink-0" />
                         <span>مدیریت دکمه‌های سفارشی</span>

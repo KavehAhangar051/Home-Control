@@ -1,7 +1,7 @@
 "use client";
 
-import { AnimatePresence, m } from "motion/react";
-import { useCallback, useEffect, useState } from "react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { TextReveal } from "@/components/motion/text-reveal";
@@ -102,7 +102,11 @@ function formatStatusLabel(status?: PermissionStateStatus, detail?: string) {
 
 export default function PermissionsOnboardingModal() {
   const showToast = useIoTStore((s) => s.showToast);
-  const reduceMotion = useDashboardReducedMotion();
+  const systemReduced = useReducedMotion();
+  const reduceMotion = useDashboardReducedMotion() || systemReduced === true;
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
 
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -173,6 +177,9 @@ export default function PermissionsOnboardingModal() {
     setIsOpen(false);
   }, [isSubmitting, selection.audio, selection.wakeLock]);
 
+  const closeAsEssentialRef = useRef(handleCloseAsEssential);
+  closeAsEssentialRef.current = handleCloseAsEssential;
+
   useAndroidBackHandler(ANDROID_BACK_PRIORITY.MODAL, isOpen, () => {
     if (isSubmitting) return true;
 
@@ -184,18 +191,58 @@ export default function PermissionsOnboardingModal() {
   useEffect(() => {
     if (!isOpen) return;
 
+    const activeElement = document.activeElement;
+    openerRef.current = activeElement instanceof HTMLElement ? activeElement : null;
+    const focusFrame = window.requestAnimationFrame(() => {
+      closeButtonRef.current?.focus({ preventScroll: true });
+    });
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        void handleCloseAsEssential();
+        event.preventDefault();
+        event.stopPropagation();
+        void closeAsEssentialRef.current();
+
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.getClientRects().length > 0 && !element.closest("[inert]"));
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (!first || !last) {
+        event.preventDefault();
+        closeButtonRef.current?.focus({ preventScroll: true });
+      } else if (!dialog.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
 
-    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
+      window.cancelAnimationFrame(focusFrame);
+      document.removeEventListener("keydown", handleKeyDown);
+      openerRef.current?.focus({ preventScroll: true });
+      openerRef.current = null;
     };
-  }, [handleCloseAsEssential, isOpen]);
+  }, [isOpen]);
 
   const handleToggleItem = (id: DashboardPermissionId) => {
     if (id === "storage" || isSubmitting) return;
@@ -265,9 +312,6 @@ export default function PermissionsOnboardingModal() {
         <m.div
           key="permissions-onboarding-backdrop"
           dir="rtl"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="permissions-modal-title"
           initial={reduceMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={
@@ -283,7 +327,7 @@ export default function PermissionsOnboardingModal() {
               <div
                 inert={gate.inert}
                 style={gate.style}
-                className="relative flex size-full items-end justify-center p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:items-center sm:p-5"
+                className="relative flex size-full items-end justify-center ps-[max(0.5rem,env(safe-area-inset-right,0px))] pe-[max(0.5rem,env(safe-area-inset-left,0px))] pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] sm:items-center sm:ps-[max(1.25rem,env(safe-area-inset-right,0px))] sm:pe-[max(1.25rem,env(safe-area-inset-left,0px))] sm:pt-[max(1.25rem,env(safe-area-inset-top,0px))] sm:pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]"
               >
                 <button
                   type="button"
@@ -293,19 +337,23 @@ export default function PermissionsOnboardingModal() {
                   className="fixed inset-0 cursor-default border-0 bg-transparent p-0"
                 />
                 <CenterMorphModal
+                  ref={dialogRef}
                   key="permissions-onboarding-dialog"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="permissions-modal-title"
                   reducedMotion={reduceMotion}
                   cornerRadius={30}
                   className="relative z-10 w-full max-w-xl"
                 >
                   <div className="bezel-shell">
-                    <Card className="bezel-core flex max-h-[calc(100dvh-1rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col overflow-hidden overscroll-contain bg-card-bg-solid text-start shadow-2xl">
-                      <CardHeader className="shrink-0 border-b border-border-color px-4 pb-3 pt-4 sm:px-6 sm:pb-4">
+                    <Card className="@container/permissions-modal bezel-core flex max-h-[calc(100dvh-1rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col overflow-hidden overscroll-contain bg-card-bg-solid text-start shadow-2xl">
+                      <CardHeader className="shrink-0 border-b border-border-color px-4 pb-3 pt-4 @sm/permissions-modal:px-6 @sm/permissions-modal:pb-4">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0 space-y-1">
                             <CardTitle
                               id="permissions-modal-title"
-                              className="flex items-center gap-2 text-base font-semibold text-balance text-text-primary sm:text-lg"
+                              className="flex items-center gap-2 text-base font-semibold text-balance text-text-primary @sm/permissions-modal:text-lg"
                             >
                               <ShieldCheck
                                 strokeWidth={1.8}
@@ -327,6 +375,7 @@ export default function PermissionsOnboardingModal() {
 
                           <button
                             type="button"
+                            ref={closeButtonRef}
                             onClick={() => void handleCloseAsEssential()}
                             disabled={isSubmitting}
                             aria-label="بستن پنجره دسترسی‌ها"
@@ -365,7 +414,7 @@ export default function PermissionsOnboardingModal() {
                                           delay: 0.1 + getStaggerDelay(index, 0.03, 0.16),
                                         }
                                   }
-                                  className="flex items-center justify-between gap-3 px-3 py-2.5 sm:px-6 sm:py-3.5"
+                                  className="flex min-w-0 flex-wrap items-center justify-between gap-3 px-3 py-2.5 @sm/permissions-modal:flex-nowrap @sm/permissions-modal:px-6 @sm/permissions-modal:py-3.5"
                                 >
                                   <div className="flex min-w-0 flex-1 items-start gap-3">
                                     <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-primary">
@@ -378,13 +427,16 @@ export default function PermissionsOnboardingModal() {
 
                                     <div className="min-w-0 flex-1 space-y-0.5">
                                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                        <span className="text-xs font-semibold text-text-primary sm:text-sm">
+                                        <span className="text-xs font-semibold text-text-primary @sm/permissions-modal:text-sm">
                                           {title}
                                         </span>
                                         <span aria-hidden="true" className="text-text-muted">
                                           ·
                                         </span>
                                         <span
+                                          role="status"
+                                          aria-live="polite"
+                                          aria-atomic="true"
                                           className={`inline-flex items-center gap-1 text-[11px] font-medium ${statusMeta.toneClass}`}
                                         >
                                           {snapshot?.status === "granted" && (
@@ -396,7 +448,7 @@ export default function PermissionsOnboardingModal() {
                                           {statusMeta.text}
                                         </span>
                                       </div>
-                                      <p className="text-[11px] leading-5 text-text-secondary sm:text-xs">
+                                      <p className="text-[11px] leading-5 text-text-secondary @sm/permissions-modal:text-xs">
                                         {description}
                                       </p>
                                     </div>
@@ -424,7 +476,7 @@ export default function PermissionsOnboardingModal() {
                                       aria-label={title}
                                       disabled={isUnsupported || isSubmitting}
                                       onClick={() => handleToggleItem(id)}
-                                      className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[7px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-card-bg-solid disabled:cursor-not-allowed disabled:opacity-45"
+                                      className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-[7px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-card-bg-solid disabled:cursor-not-allowed disabled:opacity-45"
                                     >
                                       <GrainToggleEffect
                                         value={isChecked}
@@ -466,7 +518,7 @@ export default function PermissionsOnboardingModal() {
                                     ? { opacity: 0, transition: { duration: 0 } }
                                     : { opacity: 0, y: -4, transition: TRANSITION_EXIT_QUICK }
                                 }
-                                className="border-t border-border-color px-4 py-3 sm:px-6"
+                                className="border-t border-border-color px-4 py-3 @sm/permissions-modal:px-6"
                               >
                                 <Alert variant="warning" dir="rtl">
                                   <Info aria-hidden="true" className="size-4" />
@@ -480,7 +532,7 @@ export default function PermissionsOnboardingModal() {
                                       type="button"
                                       variant="outline"
                                       onClick={() => void handleOpenDeviceSettings()}
-                                      className="mt-2 min-h-9"
+                                      className="mt-2 min-h-11 min-w-11"
                                     >
                                       باز کردن تنظیمات مجوزها
                                     </Button>
@@ -492,13 +544,13 @@ export default function PermissionsOnboardingModal() {
                         </AutoHeight>
                       </CardContent>
 
-                      <CardFooter className="sticky bottom-0 z-10 flex shrink-0 flex-col-reverse gap-2.5 border-t border-border-color bg-card-bg-solid px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
+                      <CardFooter className="sticky bottom-0 z-10 flex shrink-0 flex-col-reverse gap-2.5 border-t border-border-color bg-card-bg-solid px-4 py-3.5 @sm/permissions-modal:flex-row @sm/permissions-modal:items-center @sm/permissions-modal:justify-between @sm/permissions-modal:px-6 @sm/permissions-modal:py-4">
                         <Button
                           type="button"
                           variant="outline"
                           onClick={() => void handleCloseAsEssential()}
                           disabled={isSubmitting}
-                          className="min-h-11 w-full min-w-0 shrink-0 sm:w-auto sm:whitespace-nowrap"
+                          className="min-h-11 w-full min-w-0 shrink-0 @sm/permissions-modal:w-auto @sm/permissions-modal:whitespace-nowrap"
                         >
                           فقط موارد ضروری
                         </Button>
@@ -507,7 +559,7 @@ export default function PermissionsOnboardingModal() {
                           <Button
                             type="button"
                             onClick={() => setIsOpen(false)}
-                            className="min-h-11 w-full min-w-0 bg-accent3 text-accent3-foreground hover:opacity-90 shrink-0 sm:w-auto sm:whitespace-nowrap"
+                            className="min-h-11 w-full min-w-0 bg-accent3 text-accent3-foreground hover:opacity-90 shrink-0 @sm/permissions-modal:w-auto @sm/permissions-modal:whitespace-nowrap"
                           >
                             ورود به داشبورد
                           </Button>
@@ -516,7 +568,7 @@ export default function PermissionsOnboardingModal() {
                             type="button"
                             onClick={() => void handleGrantAll()}
                             disabled={isSubmitting}
-                            className="min-h-11 w-full min-w-0 bg-accent3 text-accent3-foreground hover:opacity-90 shrink-0 sm:w-auto sm:whitespace-nowrap"
+                            className="min-h-11 w-full min-w-0 bg-accent3 text-accent3-foreground hover:opacity-90 shrink-0 @sm/permissions-modal:w-auto @sm/permissions-modal:whitespace-nowrap"
                           >
                             <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
                             <span>
