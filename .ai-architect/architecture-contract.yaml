@@ -1,18 +1,19 @@
-# AI Architect — Architecture Contract
+# Home-Control-Dashboard Architecture Contract
 
-Architectural rules and boundaries for **Home-Control-Dashboard** (complements `AGENTS.md`, `ARCHITECTURE.md`, and `docs/AI-HARDWARE-ACTION-BOUNDARY.md`).
+This contract defines core architectural boundaries and invariants for **Home-Control-Dashboard**.
 
-## Precedence
-1. `docs/AI-HARDWARE-ACTION-BOUNDARY.md` (hardware safety and physical/live action limits)
-2. `.ai-architect/architecture-contract.yaml` (architectural boundaries)
-3. `AGENTS.md` (engineering rules, skills/research, UI animation rule, and `main` sync/PR workflow)
-4. Task-specific skills under `agents/skills/`
+## 1. Precedence
+1. `docs/AI-HARDWARE-ACTION-BOUNDARY.md` (hardware safety and live/physical action limits)
+2. `.ai-architect/architecture-contract.yaml` (this contract)
+3. `AGENTS.md` (primary engineering guide)
+4. `agents/skills/SKILLS-GUIDE.md` & relevant skills in `agents/skills/`
 
-## Layer & Module Boundaries
-- **UI & Presentation (`app/`, `components/`, `features/dashboard/`, `features/lighting/`):** Focus on rendering, user interaction, and visual/spatial presentation. Keep hardware/protocol/safety rules out of UI components and preserve UI animations when enabled.
-- **State, Auth, Settings & Sync (`features/auth/`, `features/settings/`, `lib/authSessionBridge.ts`, `lib/localDb/`):** Keep session state, user settings, and local persistence transitions explicit and well-typed.
-- **Realtime, Protocols & Hardware (`features/iot/`, `lib/`, `docs/websocket-protocol-*.md`, `rust/`, `assemblyscript/`):** Isolate transport/protocol logic and enforce `docs/AI-HARDWARE-ACTION-BOUNDARY.md` for live devices and physical actuators.
-- **Mobile & Platform Bridges (`capacitor.config.json`, `lib/capacitor/`, `lib/permissions.ts`, `lib/haptics.ts`):** Keep platform-specific APIs behind clean capability/permission checks.
+## 2. Layer & Module Boundaries
+- **Presentation & UI (`app/`, `components/`, `features/dashboard/`, `features/lighting/`):** Keep protocol parsing, hardware safety decisions, and low-level device state rules out of presentational UI components.
+- **Domain Features (`features/auth/`, `features/iot/`, `features/settings/`, `features/dashboard/`, `features/lighting/`):** Keep feature state, types, and actions cleanly scoped without leaking internal details across unrelated features.
+- **Shared Runtime & Bridges (`lib/`):** Centralize reusable utilities, session/auth bridges, local storage/DB, audio/notifications, and Capacitor/device capability adapters.
+- **Hardware & Realtime (`docs/websocket-protocol-*.md`, `rust/`, `assemblyscript/`, hardware bridges):** Gate physical actuators, relays/contactors, locks, power/HVAC controls, and live device actions behind `docs/AI-HARDWARE-ACTION-BOUNDARY.md`.
 
-## Verification
-- Run relevant checks before finishing and report exact results and any skipped checks.
+## 3. UI Motion & Verification Invariants
+- Preserve UI animations, transitions, and visual polish when **UI animations** are enabled in the dashboard; do not strip or degrade motion solely for performance.
+- Sync latest `main` before editing, keep changes scoped, run relevant verification checks, and report exact outcomes and skipped checks.
