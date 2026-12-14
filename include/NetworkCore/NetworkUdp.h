@@ -48,7 +48,10 @@ private:
   uint16_t remote_port;
   char* tx_buffer;
   size_t tx_buffer_len;
-  cbuf* rx_buffer;
+  // Reusable flat RX buffer eliminates per-packet malloc/free, new/delete cbuf, and double-copy
+  uint8_t* rx_buffer;
+  uint16_t rx_buffer_len;
+  uint16_t rx_buffer_pos;
 
 public:
   NetworkUDP();

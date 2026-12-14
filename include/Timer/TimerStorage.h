@@ -10,11 +10,26 @@
 namespace uniuno {
 
 /**
+ * @brief Compact 8-byte cache-line-packed min-heap entry (4/line on Classic, 8/line on ESP32-S3).
+ * Eliminates pointer chasing into TimerNode pool during push_heap / pop_heap / getNextExpiry.
+ */
+struct ActiveTimerEntry {
+  unsigned long next_call_ms;
+  TimerNode* node;
+};
+
+struct ActiveTimerMinHeapCmp {
+  FORCE_INLINE bool operator()(const ActiveTimerEntry& a, const ActiveTimerEntry& b) const {
+    return static_cast<long>(a.next_call_ms - b.next_call_ms) > 0; // Min-Heap
+  }
+};
+
+/**
  * @class TimerStorage
  * @brief Manages memory pools and O(1) id->node lookups for timers.
  *
  * Uses Generational Slot Map for absolute O(1) lookup without any Hash Maps.
- * Uses Min-Heap for O(log N) fast insertions.
+ * Uses flat cache-friendly Min-Heap for O(log N) fast insertions with zero pointer chasing.
  */
 template <size_t MaxTimers = 32> class TimerStorage {
 public:
@@ -52,9 +67,7 @@ public:
       return;
     }
 
-    HeapSortStrategy::add_sorted(active_timers_, std::move(node), [](const TimerNode* a, const TimerNode* b) {
-      return (long)(a->next_call_ms - b->next_call_ms) > 0; // Min-Heap
-    });
+    HeapSortStrategy::add_sorted(active_timers_, ActiveTimerEntry{node->next_call_ms, node}, ActiveTimerMinHeapCmp{});
   }
 
   TimerNode* lookup(TimerId id) {
@@ -77,11 +90,9 @@ public:
 
   bool removeActiveNode(TimerNode* node) {
     for (size_t i = 0; i < active_timers_.size(); i++) {
-      if (active_timers_[i] == node) {
-        active_timers_.erase(i);
-        std::make_heap(active_timers_.begin(), active_timers_.end(), [](const TimerNode* a, const TimerNode* b) {
-          return (long)(a->next_call_ms - b->next_call_ms) > 0;
-        });
+      if (active_timers_[i].node == node) {
+        active_timers_.erase_unordered(i);
+        std::make_heap(active_timers_.begin(), active_timers_.end(), ActiveTimerMinHeapCmp{});
         return true;
       }
     }
@@ -128,14 +139,14 @@ public:
     if (interval_count_ > 0) interval_count_--;
   }
 
-  StaticArray<TimerNode*, MaxTimers>& getActiveTimers() { return active_timers_; }
-  const StaticArray<TimerNode*, MaxTimers>& getActiveTimers() const { return active_timers_; }
+  StaticArray<ActiveTimerEntry, MaxTimers>& getActiveTimers() { return active_timers_; }
+  const StaticArray<ActiveTimerEntry, MaxTimers>& getActiveTimers() const { return active_timers_; }
   StaticArray<TimerNode*, MaxTimers>& getPausedTimers() { return paused_timers_; }
 
 private:
   TimerNode pool_[MaxTimers];
   StaticArray<TimerNode*, MaxTimers> free_nodes_;
-  StaticArray<TimerNode*, MaxTimers> active_timers_;
+  StaticArray<ActiveTimerEntry, MaxTimers> active_timers_;
   StaticArray<TimerNode*, MaxTimers> paused_timers_;
 
   uint16_t generation_counter_;

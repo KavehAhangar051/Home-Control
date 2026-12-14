@@ -9,6 +9,7 @@
 #include <Optimization/XtensaPinAsm.h>
 #include <Optimization/XtensaRuleAsm.h>
 #include <Timer/Optimization/TimerAsm.h>
+#include <Core/Async/Executor.h>
 
 #ifdef ESP32
 #include <soc/gpio_struct.h>
@@ -46,11 +47,14 @@ class PinStateManager {
 public:
   // Wi-Fi-safe ADC1 channels (ESP32-S3: 10 channels GPIO 1..10; ESP32 Classic: 6..8); configured via ProjectConfig.h.
   static constexpr uint8_t MAX_ANALOG_SLOTS = ACHAEMENID_MAX_ANALOG_SLOTS;
+  using InputCb = uniuno::StaticFunction<void, int, bool, unsigned long, const RuleConfig&>;
+  using AnalogCb = uniuno::StaticFunction<void, const AnalogInputChange&, const RuleConfig&>;
 
   explicit PinStateManager(PinRegistry& registry)
       : _inputMask0_31(0), _inputMask32_39(0), _lastInputs0_31(0), _lastInputs32_39(0), _lastAnalogGateCycle(0),
         _activeAdcStartCycle(0), _nextAnalogSampleTime(0), _inputBankFlags(0), _numAnalogInputs(0), _activeAdcSlot(-1),
-        _hasAnalogSchedule(0), _registry(registry), _hwModuleManager(nullptr), _numInputs(0), _analogRoundRobin(0) {
+        _hasAnalogSchedule(0), _registry(registry), _hwModuleManager(nullptr), _numInputs(0), _analogRoundRobin(0),
+        _isrAttachedMask0_31(0), _isrAttachedMask32_39(0) {
     for (int i = 0; i < MAX_PINS; ++i) {
       _inputIndices[i] = 0;
     }
@@ -62,6 +66,15 @@ public:
       }
     }
   }
+
+  ~PinStateManager();
+
+  /**
+   * @brief Binds digital inputs (hardware GPIO edge ISR + exact debounce wakeup) and
+   * analog SAR1 ADC1 sampling (exact earliest-deadline wakeup) directly to the Executor.
+   * Eliminates 100% of steady-state APB GPIO polling and idle CPU overhead from loop().
+   */
+  void attachExecutor(uniuno::Executor* executor, const InputCb& inputCb, const AnalogCb& analogCb);
 
   void setHwModuleManager(HwModuleManager* mgr) { _hwModuleManager = mgr; }
   HwModuleManager* getHwModuleManager() const { return _hwModuleManager; }
@@ -482,9 +495,16 @@ private:
   bool setEntryAnalogValue(PinEntry* entry, uint16_t value);
   static void compileAnalogRangeCache(const RuleConfig& rule, uint16_t maxScale, uint16_t ruleVersion,
                                       AnalogSlotRangeCache& out);
+#ifdef ESP32
+  static void IRAM_ATTR onGpioEdgeIsr(void* arg);
+#endif
+  void syncGpioInterrupts();
+  void detachAllGpioInterrupts();
+  static uniuno::AsyncState digitalTaskThunk(void* ctx);
+  static uniuno::AsyncState analogTaskThunk(void* ctx);
 
   // --- HOT CACHE LINE 0 (32 bytes exact on 32-bit ESP32/ESP32-S3) ---
-  // Every single field touched by pollInputsChanged() and hasAnalogInputsDue() in loop()
+  // Every single field touched by pollInputsChanged() and hasAnalogInputsDue()
   // lives together in one L1 D-Cache line (down from 4 cache lines!).
   alignas(32) uint32_t _inputMask0_31;
   uint32_t _inputMask32_39;
@@ -503,6 +523,12 @@ private:
   HwModuleManager* _hwModuleManager;
   uint8_t _numInputs;
   uint8_t _analogRoundRobin;
+  uint32_t _isrAttachedMask0_31;
+  uint32_t _isrAttachedMask32_39;
+  uniuno::TaskHandle _digitalTaskHandle;
+  uniuno::TaskHandle _analogTaskHandle;
+  InputCb _cachedInputCb;
+  AnalogCb _cachedAnalogCb;
   // Space-for-Time direct pointer cache, round-robin LUT, and 48B precompiled range bounds per ADC1 slot
   PinEntry* _analogEntries[MAX_ANALOG_SLOTS];
   uint8_t _analogSlotOrder[MAX_ANALOG_SLOTS][MAX_ANALOG_SLOTS];

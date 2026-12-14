@@ -30,30 +30,35 @@ public:
   TimerProcessor(const TimerCore* core, EventDispatcher* dispatcher) : core_(core), dispatcher_(dispatcher) {}
 
   HOT_PATH void process(TimerStorage<MaxTimers>& storage, unsigned long cached_time) {
-    StaticArray<TimerNode*, MaxTimers> execution_queue;
     auto& active_timers_ = storage.getActiveTimers();
+    // Zero-stack fast exit: check flat heap root directly before touching stack queue
+    if (active_timers_.empty() || LIKELY(!timer_due(cached_time, active_timers_[0].next_call_ms))) {
+      return;
+    }
+
+    TimerNode* execution_queue[MaxTimers];
+    size_t exec_count = 0;
 
     while (!active_timers_.empty()) {
-      TimerNode* top = active_timers_[0];
-      if (LIKELY(!timer_due(cached_time, top->next_call_ms))) break;
+      if (LIKELY(!timer_due(cached_time, active_timers_[0].next_call_ms))) break;
 
-      std::pop_heap(active_timers_.begin(), active_timers_.end(), [](const TimerNode* a, const TimerNode* b) {
-        return (long)(a->next_call_ms - b->next_call_ms) > 0;
-      });
-
+      TimerNode* top = active_timers_[0].node;
+      std::pop_heap(active_timers_.begin(), active_timers_.end(), ActiveTimerMinHeapCmp{});
       active_timers_.pop_back();
 
       top->state = TimerState::Processing;
       top->pause_requested = false;
       top->remove_requested = false;
-      execution_queue.push_back(top);
+      execution_queue[exec_count++] = top;
     }
-
-    // Active timers no longer track indices, no shifting needed
 
     auto& paused_timers_ = storage.getPausedTimers();
 
-    for (TimerNode* node : execution_queue) {
+    for (size_t i = 0; i < exec_count; ++i) {
+      TimerNode* node = execution_queue[i];
+      if (i + 1 < exec_count) {
+        asm_prefetch_read(execution_queue[i + 1]);
+      }
 #ifdef TIMER_EVENT_EXPIRED
       if (dispatcher_) {
         long drift = asm_opt::calculate_drift(cached_time, node->next_call_ms);

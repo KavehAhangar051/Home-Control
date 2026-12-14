@@ -29,6 +29,47 @@ namespace {
 
 uniuno::diagnostics::OtaHealthGate s_otaHealthGate;
 bool s_wdtRegistered = false;
+uniuno::TaskHandle s_wdtTaskHandle;
+uniuno::TaskHandle s_timerTaskHandle;
+
+uniuno::AsyncState watchdogTaskThunk(void*) {
+  pollWatchdogAndOtaHealth();
+  return uniuno::AsyncState::Pending;
+}
+
+uniuno::AsyncState timerTaskThunk(void*) {
+  if (LIKELY(appTimer != nullptr)) {
+    appTimer->tick();
+  }
+  return uniuno::AsyncState::Pending;
+}
+
+void onTimerScheduleChanged(void*, bool hasNext, unsigned long nextExpiryMs) {
+  if (!s_timerTaskHandle.isValid()) {
+    return;
+  }
+  if (hasNext) {
+    s_timerTaskHandle.scheduleAt(static_cast<uint32_t>(nextExpiryMs));
+  } else {
+    s_timerTaskHandle.sleep();
+  }
+}
+
+#if defined(ESP32) && ACHAEMENID_ENABLE_BLE
+void handleBleCommand(const uint8_t* payload, size_t) {
+  String response;
+  const bool accepted =
+      (wsServer != nullptr) && wsServer->handleExternalMessage(reinterpret_cast<const char*>(payload), &response);
+  if (bleServer != nullptr) {
+    if (response.length() > 0) {
+      bleServer->sendResponse(response.c_str());
+    } else {
+      bleServer->sendResponse(accepted ? "{\"type\":\"ble_ack\",\"accepted\":true}"
+                                       : "{\"type\":\"ble_ack\",\"accepted\":false}");
+    }
+  }
+}
+#endif
 
 } // namespace
 
@@ -88,6 +129,12 @@ void setupWatchdog(uint32_t timeoutSec) {
 #else
   (void)timeoutSec;
 #endif
+
+  if (s_wdtTaskHandle.isValid()) {
+    s_wdtTaskHandle.cancel();
+  }
+  s_wdtTaskHandle = executor.executeRawInterval(&watchdogTaskThunk, nullptr, ACHAEMENID_WDT_FEED_INTERVAL_MS,
+                                                uniuno::TaskPriority::Background);
 }
 
 void pollWatchdogAndOtaHealth() {
@@ -129,13 +176,18 @@ void setupTimer() {
   features.timeout = true;
   features.interval = true;
   features.clear = true;
-#if ACHAEMENID_TARGET_ESP32S3
-  static uniuno::Timer* timerInstance = uniuno::psramNew<uniuno::Timer>(features, millis, &eventBus);
-  appTimer = timerInstance;
-#else
+  // Keep appTimer in zero-wait-state Internal SRAM on all targets (incl. ESP32-S3)
+  // so real-time timer ticks never stall on Octal PSRAM cache misses.
   static uniuno::Timer timerInstance(features, millis, &eventBus);
   appTimer = &timerInstance;
-#endif
+
+  if (appTimer != nullptr) {
+    if (s_timerTaskHandle.isValid()) {
+      s_timerTaskHandle.cancel();
+    }
+    s_timerTaskHandle = executor.executeRawEventDriven(&timerTaskThunk, nullptr, uniuno::TaskPriority::Realtime);
+    appTimer->setScheduleHook(&onTimerScheduleChanged, nullptr);
+  }
 }
 
 void setupMqtt() {
@@ -170,6 +222,7 @@ void setupMqtt() {
       mqttDispatcher->handlePayload(payload, len, &eventBus);
     }
   });
+  mqttClient.attachExecutor(&executor);
 }
 
 void setupWebSocket() {
@@ -195,9 +248,11 @@ void setupWebSocket() {
         mqttDispatcher->handlePayload(payload, len, &eventBus);
       }
     });
+    wsServer->attachExecutor(&executor);
   }
 
   if (wsClient != nullptr) {
+    wsClient->attachExecutor(&executor);
     wsClient->begin(ACHAEMENID_DEFAULT_WS_URL);
   }
 }
@@ -211,7 +266,13 @@ void setupBle() {
   static uniuno::AchaemenidBLE bleServerInstance;
   bleServer = &bleServerInstance;
 #endif
+  if (bleServer != nullptr) {
+    bleServer->attachExecutor(&executor, &handleBleCommand);
+  }
   if (bleServer == nullptr || !bleServer->begin()) {
+    if (bleServer != nullptr) {
+      bleServer->attachExecutor(nullptr, nullptr);
+    }
     bleServer = nullptr;
     WARNING("[BLE] BLE transport initialization failed; Wi-Fi/WebSocket remains available.");
   }
@@ -220,11 +281,8 @@ void setupBle() {
 
 void setupRuleEngine() {
   RuleContext ctx = {&mqttClient, appTimer, &executor, &eventBus, &pinManager, &isDashboardOnline};
-#if ACHAEMENID_TARGET_ESP32S3
-  static RuleEngine* ruleEngineInstance = uniuno::psramNew<RuleEngine>(ctx);
-  ruleEngine = ruleEngineInstance;
-#else
+  // Keep ruleEngine in Internal SRAM on all targets (incl. ESP32-S3) so GPIO/analog triggers
+  // execute without Octal PSRAM cache-miss stalls; cold parsers/network remain in PSRAM.
   static RuleEngine ruleEngineInstance(ctx);
   ruleEngine = &ruleEngineInstance;
-#endif
 }

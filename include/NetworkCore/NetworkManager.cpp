@@ -6,26 +6,32 @@
 
 #include "Arduino.h"
 #include "NetworkManager.h"
+#include "NetworkAsm.h"
 #include "IPAddress.h"
 #include "esp_netif.h"
 #include "lwip/dns.h"
 #include "esp_mac.h"
 #include "netdb.h"
+#include <cstdio>
+#include <cstring>
 #include <freertos/FreeRTOS.h>
 #include <freertos/portmacro.h>
 
 // Memory-for-Speed: Compact 4-slot IPv4 DNS cache (60s TTL) eliminates repeated
 // blocking lwip_getaddrinfo() UDP lookups during WSS/MQTT/HTTP reconnect bursts.
-static constexpr size_t kDnsCacheSlots = 4;
+static constexpr size_t kDnsCacheSlots = 4U;
+static_assert((kDnsCacheSlots & (kDnsCacheSlots - 1U)) == 0U, "kDnsCacheSlots must be power of two");
 static constexpr uint32_t kDnsCacheTtlMs = 60000UL;
 struct DnsCacheEntry {
   char host[64];
   uint32_t ipv4;
   uint32_t timestampMs;
+  uint8_t hostLen;
   bool valid;
 };
 static DnsCacheEntry s_dnsCache[kDnsCacheSlots] = {};
-static uint8_t s_dnsCacheNext = 0;
+static uint8_t s_dnsCacheNext = 0U;
+static uint8_t s_dnsGlobalIpState = 0U; // bit 0: hasGlobalV4, bit 1: hasGlobalV6
 static portMUX_TYPE s_dnsCacheMux = portMUX_INITIALIZER_UNLOCKED;
 
 NetworkManager::NetworkManager() {}
@@ -61,26 +67,22 @@ bool NetworkManager::begin() {
  *          else error code
  */
 int NetworkManager::hostByName(const char* aHostname, IPAddress& aResult) {
-  static bool hasGlobalV6 = false;
-  static bool hasGlobalV4 = false;
-  err_t err = ERR_OK;
-  const char* servname = "0";
-  struct addrinfo* res;
-
   aResult = static_cast<uint32_t>(0);
+  if (UNLIKELY(aHostname == nullptr || aHostname[0] == '\0')) {
+    return 0;
+  }
 
   // First check if the host parses as a literal address
   if (aResult.fromString(aHostname)) {
     return 1;
   }
 
-  // This should generally check if we have a global address assigned to one of the interfaces.
-  // If such address is not assigned, there is no point in trying to get V6 from DNS as we will not be able to reach it.
+  // Check if we have a global address assigned to one of the interfaces.
   bool hasGlobalV6Now = false;
   bool hasGlobalV4Now = false;
   for (int i = 0; i < ESP_NETIF_ID_MAX; ++i) {
-    NetworkInterface* iface = getNetifByID((Network_Interface_ID)i);
-    if (iface != NULL) {
+    NetworkInterface* iface = getNetifByID(static_cast<Network_Interface_ID>(i));
+    if (iface != nullptr) {
       if (iface->hasGlobalIPv6()) {
         hasGlobalV6Now = true;
       }
@@ -93,58 +95,68 @@ int NetworkManager::hostByName(const char* aHostname, IPAddress& aResult) {
     }
   }
 
-  // If the state of IP addresses has changed, clear the DNS cache
-  if (hasGlobalV6 != hasGlobalV6Now || hasGlobalV4 != hasGlobalV4Now) {
-    hasGlobalV6 = hasGlobalV6Now;
-    hasGlobalV4 = hasGlobalV4Now;
-    dns_clear_cache();
-    portENTER_CRITICAL(&s_dnsCacheMux);
-    for (size_t i = 0; i < kDnsCacheSlots; ++i) {
+  // Synchronized global IP state transition check across cores
+  const uint8_t newState =
+      static_cast<uint8_t>((hasGlobalV4Now ? 1U : 0U) | (hasGlobalV6Now ? 2U : 0U));
+  bool stateChanged = false;
+  portENTER_CRITICAL(&s_dnsCacheMux);
+  if (UNLIKELY(s_dnsGlobalIpState != newState)) {
+    s_dnsGlobalIpState = newState;
+    for (size_t i = 0U; i < kDnsCacheSlots; ++i) {
       s_dnsCache[i].valid = false;
     }
-    portEXIT_CRITICAL(&s_dnsCacheMux);
+    stateChanged = true;
+  }
+  portEXIT_CRITICAL(&s_dnsCacheMux);
+
+  if (UNLIKELY(stateChanged)) {
+    dns_clear_cache();
     log_d("Clearing DNS cache");
   }
 
-  const size_t hostLen = (aHostname != nullptr) ? strlen(aHostname) : 0;
-  const uint32_t nowMs = millis();
-  if (!hasGlobalV6Now && hostLen > 0 && hostLen < sizeof(s_dnsCache[0].host)) {
+  const size_t hostLen = network_asm::asm_strlen(aHostname);
+  const uint32_t nowMs = network_asm::fast_millis();
+  if (LIKELY(!hasGlobalV6Now && hostLen > 0U && hostLen < sizeof(s_dnsCache[0].host))) {
+    const uint8_t targetLen = static_cast<uint8_t>(hostLen);
+    uint32_t cachedIpv4 = 0U;
+    bool cacheHit = false;
     portENTER_CRITICAL(&s_dnsCacheMux);
-    for (size_t i = 0; i < kDnsCacheSlots; ++i) {
-      if (s_dnsCache[i].valid && static_cast<uint32_t>(nowMs - s_dnsCache[i].timestampMs) < kDnsCacheTtlMs &&
-          strcmp(s_dnsCache[i].host, aHostname) == 0) {
-        aResult = IPAddress(s_dnsCache[i].ipv4);
-        portEXIT_CRITICAL(&s_dnsCacheMux);
-        return 1;
+    for (size_t i = 0U; i < kDnsCacheSlots; ++i) {
+      if (s_dnsCache[i].valid && s_dnsCache[i].hostLen == targetLen &&
+          static_cast<uint32_t>(nowMs - s_dnsCache[i].timestampMs) < kDnsCacheTtlMs &&
+          memcmp(s_dnsCache[i].host, aHostname, targetLen) == 0) {
+        cachedIpv4 = s_dnsCache[i].ipv4;
+        cacheHit = true;
+        break;
       }
     }
     portEXIT_CRITICAL(&s_dnsCacheMux);
+    if (LIKELY(cacheHit)) {
+      aResult = IPAddress(cachedIpv4);
+      return 1;
+    }
   }
 
-  struct addrinfo hints;
-  memset(&hints, 0, sizeof(hints));
+  err_t err = ERR_OK;
+  const char* servname = "0";
+  struct addrinfo* res = nullptr;
+  struct addrinfo hints = {};
   hints.ai_socktype = SOCK_STREAM;
 
 #if CONFIG_LWIP_IPV6
-  // **Workaround**
-  // LWIP AF_UNSPEC always prefers IPv4 and doesn't check what network is
-  // available. See https://github.com/espressif/esp-idf/issues/13255
-  // Until that is fixed, as a work around if we have a global scope IPv6,
-  // then we check IPv6 only first.
-  if (hasGlobalV6) {
+  // Workaround: LWIP AF_UNSPEC always prefers IPv4; query IPv6 first when global IPv6 is active.
+  if (hasGlobalV6Now) {
     hints.ai_family = AF_INET6;
     err = lwip_getaddrinfo(aHostname, servname, &hints, &res);
 
     if (err == ERR_OK) {
-      struct sockaddr_in6* ipv6 = (struct sockaddr_in6*)res->ai_addr;
-      // As an array of u8_t
+      const struct sockaddr_in6* ipv6 = reinterpret_cast<const struct sockaddr_in6*>(res->ai_addr);
       aResult = IPAddress(IPv6, ipv6->sin6_addr.s6_addr);
       log_d("DNS found IPv6 first %s", aResult.toString().c_str());
       lwip_freeaddrinfo(res);
       return 1;
     }
   }
-  // **End Workaround**
 #endif
 
   hints.ai_family = AF_UNSPEC;
@@ -153,31 +165,34 @@ int NetworkManager::hostByName(const char* aHostname, IPAddress& aResult) {
   if (err == ERR_OK) {
 #if CONFIG_LWIP_IPV6
     if (res->ai_family == AF_INET6) {
-      struct sockaddr_in6* ipv6 = (struct sockaddr_in6*)res->ai_addr;
-      // As an array of u8_t
+      const struct sockaddr_in6* ipv6 = reinterpret_cast<const struct sockaddr_in6*>(res->ai_addr);
       aResult = IPAddress(IPv6, ipv6->sin6_addr.s6_addr);
       log_d("DNS found IPv6 %s", aResult.toString().c_str());
     } else {
 #endif
-      struct sockaddr_in* ipv4 = (struct sockaddr_in*)res->ai_addr;
-      // As a single u32_t
+      const struct sockaddr_in* ipv4 = reinterpret_cast<const struct sockaddr_in*>(res->ai_addr);
       const uint32_t resolvedAddr = ipv4->sin_addr.s_addr;
       aResult = IPAddress(resolvedAddr);
-      if (hostLen > 0 && hostLen < sizeof(s_dnsCache[0].host) && resolvedAddr != 0) {
+      if (hostLen > 0U && hostLen < sizeof(s_dnsCache[0].host) && resolvedAddr != 0U) {
+        const uint8_t targetLen = static_cast<uint8_t>(hostLen);
+        // Capture timestamp outside critical section
+        const uint32_t resolvedMs = network_asm::fast_millis();
         portENTER_CRITICAL(&s_dnsCacheMux);
         size_t slot = s_dnsCacheNext;
-        for (size_t i = 0; i < kDnsCacheSlots; ++i) {
-          if (!s_dnsCache[i].valid || strcmp(s_dnsCache[i].host, aHostname) == 0) {
+        for (size_t i = 0U; i < kDnsCacheSlots; ++i) {
+          if (!s_dnsCache[i].valid ||
+              (s_dnsCache[i].hostLen == targetLen && memcmp(s_dnsCache[i].host, aHostname, targetLen) == 0)) {
             slot = i;
             break;
           }
         }
-        memcpy(s_dnsCache[slot].host, aHostname, hostLen + 1);
+        memcpy(s_dnsCache[slot].host, aHostname, targetLen + 1U);
         s_dnsCache[slot].ipv4 = resolvedAddr;
-        s_dnsCache[slot].timestampMs = millis();
+        s_dnsCache[slot].timestampMs = resolvedMs;
+        s_dnsCache[slot].hostLen = targetLen;
         s_dnsCache[slot].valid = true;
         if (slot == s_dnsCacheNext) {
-          s_dnsCacheNext = (s_dnsCacheNext + 1) % kDnsCacheSlots;
+          s_dnsCacheNext = static_cast<uint8_t>((s_dnsCacheNext + 1U) & (kDnsCacheSlots - 1U));
         }
         portEXIT_CRITICAL(&s_dnsCacheMux);
       }
@@ -195,34 +210,38 @@ int NetworkManager::hostByName(const char* aHostname, IPAddress& aResult) {
 }
 
 uint8_t* NetworkManager::macAddress(uint8_t* mac) {
+  if (UNLIKELY(!mac)) {
+    return nullptr;
+  }
   esp_base_mac_addr_get(mac);
   return mac;
 }
 
 String NetworkManager::macAddress(void) {
-  uint8_t mac[6];
-  char macStr[18] = {0};
+  uint8_t mac[6] = {0, 0, 0, 0, 0, 0};
+  char macStr[18];
   macAddress(mac);
-  snprintf(macStr, sizeof(macStr), "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+  network_asm::formatMacHex(mac, macStr);
   return String(macStr);
 }
 
-static char default_hostname[32] = {
+static char s_defaultHostname[32] = {
     0,
 };
 
 const char* NetworkManager::getHostname() {
-  if (default_hostname[0] == 0) {
-    uint8_t eth_mac[6];
+  if (s_defaultHostname[0] == '\0') {
+    uint8_t eth_mac[6] = {0, 0, 0, 0, 0, 0};
     esp_base_mac_addr_get(eth_mac);
-    snprintf(default_hostname, 32, "%s%02X%02X%02X", CONFIG_IDF_TARGET "-", eth_mac[3], eth_mac[4], eth_mac[5]);
+    snprintf(s_defaultHostname, sizeof(s_defaultHostname), "%s%02X%02X%02X", CONFIG_IDF_TARGET "-", eth_mac[3],
+             eth_mac[4], eth_mac[5]);
   }
-  return (const char*)default_hostname;
+  return static_cast<const char*>(s_defaultHostname);
 }
 
 bool NetworkManager::setHostname(const char* name) {
   if (name) {
-    snprintf(default_hostname, 32, "%s", name);
+    snprintf(s_defaultHostname, sizeof(s_defaultHostname), "%s", name);
   }
   return true;
 }
@@ -238,19 +257,19 @@ NetworkInterface* NetworkManager::getDefaultInterface() {
   esp_netif_t* netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
 #endif
   for (int i = 0; i < ESP_NETIF_ID_MAX; ++i) {
-    NetworkInterface* iface = getNetifByID((Network_Interface_ID)i);
-    if (iface != NULL && iface->netif() == netif) {
+    NetworkInterface* iface = getNetifByID(static_cast<Network_Interface_ID>(i));
+    if (iface != nullptr && iface->netif() == netif) {
       return iface;
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 bool NetworkManager::isOnline() {
   for (int i = 0; i < ESP_NETIF_ID_MAX; ++i) {
     if (i != ESP_NETIF_ID_AP) {
-      NetworkInterface* iface = getNetifByID((Network_Interface_ID)i);
-      if (iface != NULL && iface->connected() && (iface->hasIP() || iface->hasGlobalIPv6())) {
+      NetworkInterface* iface = getNetifByID(static_cast<Network_Interface_ID>(i));
+      if (iface != nullptr && iface->connected() && (iface->hasIP() || iface->hasGlobalIPv6())) {
         return true;
       }
     }
@@ -259,11 +278,11 @@ bool NetworkManager::isOnline() {
 }
 
 size_t NetworkManager::printTo(Print& out) const {
-  size_t bytes = 0;
+  size_t bytes = 0U;
 
   for (int i = 0; i < ESP_NETIF_ID_MAX; ++i) {
-    NetworkInterface* iface = getNetifByID((Network_Interface_ID)i);
-    if (iface != NULL && iface->netif() != NULL) {
+    NetworkInterface* iface = getNetifByID(static_cast<Network_Interface_ID>(i));
+    if (iface != nullptr && iface->netif() != nullptr) {
       bytes += out.println(*iface);
     }
   }

@@ -4,6 +4,7 @@
 #include <freertos/task.h>
 #include <ArduinoWebsockets.h>
 #include <Events/IEventDispatcher.h>
+#include <Core/Async/Executor.h>
 #include <Optimization/CompilerTraits.h>
 #include <Optimization/FramedSpscRing.h>
 #include <AppEvents.h>
@@ -46,9 +47,13 @@ public:
   void setNetworkAvailable(bool available);
   FORCE_INLINE bool isNetworkAvailable() const { return (flags_.load(std::memory_order_acquire) & FLAG_NETWORK) != 0U; }
 
+  /// Attach Core 1 Executor for 100% event-driven RX/open-sync dispatch (0% idle CPU on Core 1).
+  void attachExecutor(Executor* executor);
+
   HOT_PATH void loop();
 
 private:
+  static AsyncState core1TaskThunk(void* ctx);
   void onMessageCallback(const websockets::WebsocketsMessage& message);
   void onEventsCallback(websockets::WebsocketsEvent event, const String& data);
 
@@ -77,6 +82,7 @@ private:
   bool hasConnectAttempted_ = false;
   FramedSpscRing<WS_TX_RING_BYTES> txRing_;
   FramedSpscRing<WS_RX_RING_BYTES> rxRing_;
+  TaskHandle core1TaskHandle_;
   IEventDispatcher* dispatcher_;
   StateProvider stateProvider_;
   WsClientParser parser_;

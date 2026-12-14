@@ -8,6 +8,11 @@
 
 #ifdef ESP32
 #include <soc/gpio_struct.h>
+#if defined(CONFIG_IDF_TARGET_ESP32S3) && __has_include(<soc/io_mux_reg.h>) && __has_include(<soc/gpio_periph.h>)
+#include <soc/soc.h>
+#include <soc/io_mux_reg.h>
+#include <soc/gpio_periph.h>
+#endif
 #define PIN_STATE_IRAM IRAM_ATTR
 #else
 #define PIN_STATE_IRAM
@@ -21,6 +26,182 @@ static constexpr int MAX_HW_GPIO_PIN = 49; // ESP32-S3 GPIO 0..48 (GPIO.in1.val 
 #else
 static constexpr int MAX_HW_GPIO_PIN = 40; // ESP32 Classic GPIO 0..39 (GPIO.in1.val covers 32..39)
 #endif
+
+namespace {
+FORCE_INLINE void enableHardwareGlitchFilter(uint8_t pin) {
+#if defined(ESP32) && defined(CONFIG_IDF_TARGET_ESP32S3) && defined(FILTER_EN)
+  if (pin < static_cast<uint8_t>(MAX_HW_GPIO_PIN) && GPIO_PIN_MUX_REG[pin] != 0U) {
+    REG_SET_BIT(GPIO_PIN_MUX_REG[pin], FILTER_EN);
+  }
+#else
+  (void)pin;
+#endif
+}
+
+FORCE_INLINE void disableHardwareGlitchFilter(uint8_t pin) {
+#if defined(ESP32) && defined(CONFIG_IDF_TARGET_ESP32S3) && defined(FILTER_EN)
+  if (pin < static_cast<uint8_t>(MAX_HW_GPIO_PIN) && GPIO_PIN_MUX_REG[pin] != 0U) {
+    REG_CLR_BIT(GPIO_PIN_MUX_REG[pin], FILTER_EN);
+  }
+#else
+  (void)pin;
+#endif
+}
+} // namespace
+
+PinStateManager::~PinStateManager() {
+  detachAllGpioInterrupts();
+  _digitalTaskHandle.cancel();
+  _analogTaskHandle.cancel();
+}
+
+#ifdef ESP32
+void IRAM_ATTR PinStateManager::onGpioEdgeIsr(void* arg) {
+  auto* self = static_cast<PinStateManager*>(arg);
+  if (LIKELY(self != nullptr)) {
+    self->_digitalTaskHandle.wake();
+  }
+}
+#endif
+
+void PinStateManager::detachAllGpioInterrupts() {
+#ifdef ESP32
+  uint32_t mask0 = _isrAttachedMask0_31;
+  while (mask0 != 0U) {
+    const uint8_t pin = uniuno::xtensa_asm::asm_pop_lsb32(mask0);
+    detachInterrupt(pin);
+    disableHardwareGlitchFilter(pin);
+  }
+  uint32_t mask1 = _isrAttachedMask32_39;
+  while (mask1 != 0U) {
+    const uint8_t bitIdx = uniuno::xtensa_asm::asm_pop_lsb32(mask1);
+    const uint8_t pin = static_cast<uint8_t>(32U + bitIdx);
+    detachInterrupt(pin);
+    disableHardwareGlitchFilter(pin);
+  }
+  _isrAttachedMask0_31 = 0U;
+  _isrAttachedMask32_39 = 0U;
+#endif
+}
+
+void PinStateManager::syncGpioInterrupts() {
+#ifdef ESP32
+  if (!_digitalTaskHandle.isValid()) {
+    return;
+  }
+
+  // 1. Detach pins that were removed or changed away from local digital input
+  uint32_t toDetach0 = _isrAttachedMask0_31 & ~_inputMask0_31;
+  while (toDetach0 != 0U) {
+    const uint8_t pin = uniuno::xtensa_asm::asm_pop_lsb32(toDetach0);
+    detachInterrupt(pin);
+    disableHardwareGlitchFilter(pin);
+    _isrAttachedMask0_31 &= ~(1UL << pin);
+  }
+  uint32_t toDetach1 = _isrAttachedMask32_39 & ~_inputMask32_39;
+  while (toDetach1 != 0U) {
+    const uint8_t bitIdx = uniuno::xtensa_asm::asm_pop_lsb32(toDetach1);
+    const uint8_t pin = static_cast<uint8_t>(32U + bitIdx);
+    detachInterrupt(pin);
+    disableHardwareGlitchFilter(pin);
+    _isrAttachedMask32_39 &= ~(1UL << bitIdx);
+  }
+
+  // 2. Attach IRAM hardware CHANGE interrupts (+ ESP32-S3 silicon glitch filter) to new local digital inputs
+  uint32_t toAttach0 = _inputMask0_31 & ~_isrAttachedMask0_31;
+  while (toAttach0 != 0U) {
+    const uint8_t pin = uniuno::xtensa_asm::asm_pop_lsb32(toAttach0);
+    enableHardwareGlitchFilter(pin);
+    attachInterruptArg(pin, &PinStateManager::onGpioEdgeIsr, this, CHANGE);
+    _isrAttachedMask0_31 |= (1UL << pin);
+  }
+  uint32_t toAttach1 = _inputMask32_39 & ~_isrAttachedMask32_39;
+  while (toAttach1 != 0U) {
+    const uint8_t bitIdx = uniuno::xtensa_asm::asm_pop_lsb32(toAttach1);
+    const uint8_t pin = static_cast<uint8_t>(32U + bitIdx);
+    enableHardwareGlitchFilter(pin);
+    attachInterruptArg(pin, &PinStateManager::onGpioEdgeIsr, this, CHANGE);
+    _isrAttachedMask32_39 |= (1UL << bitIdx);
+  }
+#endif
+}
+
+uniuno::AsyncState PinStateManager::digitalTaskThunk(void* ctx) {
+  auto* self = static_cast<PinStateManager*>(ctx);
+  if (LIKELY(self != nullptr && self->_numInputs > 0U)) {
+    self->processInputs(self->_cachedInputCb);
+#ifndef ESP32
+    // Native host tests lack hardware GPIO edge interrupts: poll every 1ms when inputs exist
+    self->_digitalTaskHandle.scheduleAfter(1);
+#endif
+  }
+  return uniuno::AsyncState::Pending;
+}
+
+uniuno::AsyncState PinStateManager::analogTaskThunk(void* ctx) {
+  auto* self = static_cast<PinStateManager*>(ctx);
+  if (UNLIKELY(self == nullptr || self->_numAnalogInputs == 0U)) {
+    return uniuno::AsyncState::Pending;
+  }
+
+#ifdef ESP32
+  if (self->_activeAdcSlot >= 0) {
+    const bool ready = GpioAdc::isSar1HardwareReady() ||
+                       (static_cast<uint32_t>(uniuno::asm_opt::get_cpu_cycle_count() - self->_activeAdcStartCycle) >=
+                        uniuno::asm_opt::ms_to_cycles(2));
+    if (!ready) {
+      // SAR1 conversion still in-flight (~10-25us): sleep cleanly for 15us via CCOUNT gate
+      self->_analogTaskHandle.scheduleAfterUs(15);
+      return uniuno::AsyncState::Pending;
+    }
+  }
+#endif
+
+  self->processAnalogInputs(self->_cachedAnalogCb);
+
+  if (self->_activeAdcSlot >= 0) {
+    // Next oversample or back-to-back overdue ADC channel launched: wake in 15us when SAR1 finishes
+#ifdef ESP32
+    self->_analogTaskHandle.scheduleAfterUs(15);
+#else
+    self->_analogTaskHandle.wake();
+#endif
+  } else if (self->_hasAnalogSchedule != 0U) {
+    const uint32_t targetMs = static_cast<uint32_t>(self->_nextAnalogSampleTime);
+    if (UNLIKELY(uniuno::asm_opt::is_timer_expired(static_cast<uint32_t>(millis()), targetMs))) {
+      self->_analogTaskHandle.scheduleAfter(5);
+    } else {
+      self->_analogTaskHandle.scheduleAt(targetMs);
+    }
+  }
+  return uniuno::AsyncState::Pending;
+}
+
+void PinStateManager::attachExecutor(uniuno::Executor* executor, const InputCb& inputCb, const AnalogCb& analogCb) {
+  detachAllGpioInterrupts();
+  _digitalTaskHandle.cancel();
+  _analogTaskHandle.cancel();
+  _cachedInputCb = inputCb;
+  _cachedAnalogCb = analogCb;
+
+  if (executor == nullptr) {
+    return;
+  }
+
+  _digitalTaskHandle =
+      executor->executeRawEventDriven(&PinStateManager::digitalTaskThunk, this, uniuno::TaskPriority::Realtime);
+  _analogTaskHandle =
+      executor->executeRawEventDriven(&PinStateManager::analogTaskThunk, this, uniuno::TaskPriority::Realtime);
+
+  syncGpioInterrupts();
+  if (_numInputs > 0U) {
+    // Catch any edge that may have occurred before interrupts were attached
+    _digitalTaskHandle.wake();
+  }
+  if (_numAnalogInputs > 0U) {
+    _analogTaskHandle.wake();
+  }
+}
 
 static FORCE_INLINE uint16_t maxScaleForBits(uint8_t bits) {
   const uint16_t clamped = uniuno::xtensa_asm::asm_clamp_u16(bits, MIN_PWM_RESOLUTION, MAX_PWM_RESOLUTION);
@@ -201,7 +382,10 @@ bool PinStateManager::readAnalogInputNow(int pin, AdcSampleResult& outResult) {
     entry->stateStartTime = now;
   }
   entry->lastInputState = outResult.thresholdState;
-  _hasAnalogSchedule = 0U; // Recompute earliest deadline on next loop tick
+  _hasAnalogSchedule = 0U; // Recompute earliest deadline
+  if (_analogTaskHandle.isValid() && _numAnalogInputs > 0U) {
+    _analogTaskHandle.wake();
+  }
   return outResult.sampled;
 }
 
@@ -369,6 +553,22 @@ void PinStateManager::rebuildInputCache() {
           (_numAnalogInputs > 0U) ? static_cast<uint8_t>((start + step) % _numAnalogInputs) : 0U;
     }
   }
+
+  syncGpioInterrupts();
+  if (_digitalTaskHandle.isValid()) {
+    if (_numInputs > 0U) {
+      _digitalTaskHandle.wake();
+    } else {
+      _digitalTaskHandle.sleep();
+    }
+  }
+  if (_analogTaskHandle.isValid()) {
+    if (_numAnalogInputs > 0U) {
+      _analogTaskHandle.wake();
+    } else {
+      _analogTaskHandle.sleep();
+    }
+  }
 }
 
 /**
@@ -388,13 +588,20 @@ HOT_PATH PIN_STATE_IRAM void PinStateManager::processInputsChanged(
   }
 
   const unsigned long currentMillis = millis();
+  uint32_t minDebounceRemMs = 0U;
 
   auto handleTransition = [&](int pin, bool currentState) {
     PinEntry* entry = _registry.getEntryByPin(pin);
     if (UNLIKELY(!entry)) return;
 
-    // Software Debounce: Ignore mechanical bounces under threshold with branchless asm comparison
-    if (!uniuno::asm_opt::is_timer_expired(currentMillis, entry->lastDebounceTime + DEBOUNCE_THRESHOLD_MS)) {
+    // Software Debounce: Ignore mechanical bounces under threshold with branchless asm comparison.
+    // Record the earliest remaining debounce window so hardware-ISR mode re-samples once settled!
+    const unsigned long debounceExpiry = entry->lastDebounceTime + DEBOUNCE_THRESHOLD_MS;
+    if (!uniuno::asm_opt::is_timer_expired(currentMillis, debounceExpiry)) {
+      const uint32_t rem = static_cast<uint32_t>(debounceExpiry - currentMillis);
+      if (rem > 0U && (minDebounceRemMs == 0U || rem < minDebounceRemMs)) {
+        minDebounceRemMs = rem;
+      }
       return;
     }
 
@@ -429,6 +636,12 @@ HOT_PATH PIN_STATE_IRAM void PinStateManager::processInputsChanged(
   while (changed32_39 != 0U) {
     const uint8_t bitIdx = uniuno::xtensa_asm::asm_pop_lsb32(changed32_39);
     handleTransition(32 + static_cast<int>(bitIdx), uniuno::asm_opt::test_bitmap_bit(current32_39, bitIdx));
+  }
+
+  // If any edge fell inside the debounce window, arm a one-shot Executor wakeup for the exact
+  // millisecond the debounce expires so fast press+release transitions are NEVER missed.
+  if (UNLIKELY(minDebounceRemMs > 0U) && _digitalTaskHandle.isValid()) {
+    _digitalTaskHandle.scheduleAfter(minDebounceRemMs);
   }
 #else
   (void)current0_31;

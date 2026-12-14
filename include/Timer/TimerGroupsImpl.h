@@ -77,6 +77,7 @@ template <size_t MaxTimers> inline size_t TimerBase<MaxTimers>::clearGroup(const
     count++;
   }
   groups_.erase(hash);
+  if (count > 0) notifyScheduleChanged();
   return count;
 }
 

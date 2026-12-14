@@ -27,24 +27,9 @@
 #define ESP_IF_WIFI_AP WIFI_IF_AP
 #endif
 
-esp_netif_t* get_esp_interface_netif(esp_interface_t interface);
+#include "WiFiAsm.h"
 
-#ifndef _WIFI_STRNCPY_DEFINED
-#define _WIFI_STRNCPY_DEFINED
-static size_t _wifi_strncpy(char* dst, const char* src, size_t dst_len) {
-  if (!dst || !src || !dst_len) {
-    return 0;
-  }
-  size_t src_len = strlen(src);
-  if (src_len >= dst_len) {
-    src_len = dst_len;
-  } else {
-    src_len += 1;
-  }
-  memcpy(dst, src, src_len);
-  return src_len;
-}
-#endif
+esp_netif_t* get_esp_interface_netif(esp_interface_t interface);
 
 /**
  * compare two AP configurations
@@ -53,29 +38,17 @@ static size_t _wifi_strncpy(char* dst, const char* src, size_t dst_len) {
  * @return equal
  */
 static bool softap_config_equal(const wifi_config_t& lhs, const wifi_config_t& rhs) {
-  if (strncmp(reinterpret_cast<const char*>(lhs.ap.ssid), reinterpret_cast<const char*>(rhs.ap.ssid), 32) != 0) {
+  if (lhs.ap.ssid_len != rhs.ap.ssid_len || lhs.ap.channel != rhs.ap.channel || lhs.ap.authmode != rhs.ap.authmode ||
+      lhs.ap.ssid_hidden != rhs.ap.ssid_hidden || lhs.ap.max_connection != rhs.ap.max_connection ||
+      lhs.ap.pairwise_cipher != rhs.ap.pairwise_cipher || lhs.ap.ftm_responder != rhs.ap.ftm_responder) {
+    return false;
+  }
+  const size_t ssidLen = wifi_asm::asm_min(static_cast<size_t>(lhs.ap.ssid_len), 32U);
+  if (ssidLen > 0U && memcmp(lhs.ap.ssid, rhs.ap.ssid, ssidLen) != 0) {
     return false;
   }
   if (strncmp(reinterpret_cast<const char*>(lhs.ap.password), reinterpret_cast<const char*>(rhs.ap.password), 64) !=
       0) {
-    return false;
-  }
-  if (lhs.ap.channel != rhs.ap.channel) {
-    return false;
-  }
-  if (lhs.ap.authmode != rhs.ap.authmode) {
-    return false;
-  }
-  if (lhs.ap.ssid_hidden != rhs.ap.ssid_hidden) {
-    return false;
-  }
-  if (lhs.ap.max_connection != rhs.ap.max_connection) {
-    return false;
-  }
-  if (lhs.ap.pairwise_cipher != rhs.ap.pairwise_cipher) {
-    return false;
-  }
-  if (lhs.ap.ftm_responder != rhs.ap.ftm_responder) {
     return false;
   }
   return true;
@@ -177,9 +150,13 @@ bool APClass::onEnable() {
     return false;
   }
   if (_esp_netif == NULL) {
-    _wifi_ap_event_handle = Network.onSysEvent(_onApArduinoEvent);
     _esp_netif = get_esp_interface_netif(ESP_IF_WIFI_AP);
+    if (_esp_netif == NULL) {
+      log_e("AP was enabled, but netif is NULL!");
+      return false;
+    }
     /* attach to receive events */
+    _wifi_ap_event_handle = Network.onSysEvent(_onApArduinoEvent);
     initNetif(ESP_NETIF_ID_AP);
   }
   return true;
@@ -189,7 +166,7 @@ bool APClass::onDisable() {
   Network.removeEvent(_wifi_ap_event_handle);
   _wifi_ap_event_handle = 0;
   if (_ap_ev_instance != NULL) {
-    esp_event_handler_unregister(WIFI_EVENT, ESP_EVENT_ANY_ID, &_ap_event_cb);
+    esp_event_handler_instance_unregister(WIFI_EVENT, ESP_EVENT_ANY_ID, _ap_ev_instance);
     _ap_ev_instance = NULL;
   }
   // we just set _esp_netif to NULL here, so destroyNetif() does not try to destroy it.
@@ -221,13 +198,15 @@ bool APClass::end() {
 
 bool APClass::create(const char* ssid, const char* passphrase, int channel, int ssid_hidden, int max_connection,
                      bool ftm_responder, wifi_auth_mode_t auth_mode, wifi_cipher_type_t cipher) {
-  if (!ssid || *ssid == 0) {
-    log_e("SSID missing!");
+  const size_t ssidLen = wifi_asm::asm_strlen(ssid);
+  if (UNLIKELY(ssidLen == 0U || ssidLen > 32U)) {
+    log_e("SSID missing or too long!");
     return false;
   }
 
-  if (passphrase && (strlen(passphrase) > 0 && strlen(passphrase) < 8)) {
-    log_e("passphrase too short!");
+  const size_t passLen = passphrase ? wifi_asm::asm_strlen(passphrase) : 0U;
+  if (UNLIKELY((passLen > 0U && passLen < 8U) || passLen > 64U)) {
+    log_e("passphrase length invalid!");
     return false;
   }
 
@@ -242,14 +221,12 @@ bool APClass::create(const char* ssid, const char* passphrase, int channel, int 
   conf.ap.beacon_interval = 100;
   conf.ap.ssid_hidden = ssid_hidden;
   conf.ap.ftm_responder = ftm_responder;
-  if (ssid != NULL && ssid[0] != 0) {
-    _wifi_strncpy((char*)conf.ap.ssid, ssid, 32);
-    conf.ap.ssid_len = strlen(ssid);
-    if (passphrase != NULL && passphrase[0] != 0) {
-      conf.ap.authmode = auth_mode;
-      conf.ap.pairwise_cipher = cipher;
-      _wifi_strncpy((char*)conf.ap.password, passphrase, 64);
-    }
+  wifi_asm::copyWifiField(reinterpret_cast<char*>(conf.ap.ssid), ssid, 32U);
+  conf.ap.ssid_len = static_cast<uint8_t>(ssidLen);
+  if (passLen > 0U) {
+    conf.ap.authmode = auth_mode;
+    conf.ap.pairwise_cipher = cipher;
+    wifi_asm::copyWifiField(reinterpret_cast<char*>(conf.ap.password), passphrase, 64U);
   }
 
   wifi_config_t conf_current;
@@ -370,7 +347,13 @@ String APClass::SSID(void) const {
   }
   wifi_config_t info;
   if (!esp_wifi_get_config(WIFI_IF_AP, &info)) {
-    return String(reinterpret_cast<char*>(info.ap.ssid));
+    char ssidBuf[33];
+    const size_t rawLen = info.ap.ssid_len ? static_cast<size_t>(info.ap.ssid_len)
+                                           : wifi_asm::boundedStrLen(reinterpret_cast<const char*>(info.ap.ssid), 32U);
+    const size_t len = wifi_asm::asm_min(rawLen, 32U);
+    memcpy(ssidBuf, info.ap.ssid, len);
+    ssidBuf[len] = '\0';
+    return String(ssidBuf);
   }
   return String();
 }
@@ -396,8 +379,14 @@ size_t APClass::printDriverInfo(Print& out) const {
   if (esp_wifi_get_config(WIFI_IF_AP, &info) != ESP_OK) {
     return bytes;
   }
+  char ssidBuf[33];
+  const size_t rawLen = info.ap.ssid_len ? static_cast<size_t>(info.ap.ssid_len)
+                                         : wifi_asm::boundedStrLen(reinterpret_cast<const char*>(info.ap.ssid), 32U);
+  const size_t len = wifi_asm::asm_min(rawLen, 32U);
+  memcpy(ssidBuf, info.ap.ssid, len);
+  ssidBuf[len] = '\0';
   bytes += out.print(",");
-  bytes += out.print((const char*)info.ap.ssid);
+  bytes += out.print(ssidBuf);
   bytes += out.print(",CH:");
   bytes += out.print(info.ap.channel);
 

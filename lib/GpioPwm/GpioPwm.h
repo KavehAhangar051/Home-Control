@@ -7,14 +7,31 @@
 #include <Optimization/XtensaAnalogAsm.h>
 #include <cstdint>
 
-// The direct LEDC register fast-path below uses the ESP32-Classic two-group LEDC layout.
-// ESP32-S3 uses a single 8-channel group and the Arduino ledcWrite() path, so omitting the
-// unused direct register pointers on S3 shrinks GpioPwm from 32B -> 16B (saves DRAM in PinEntry).
+// Direct LEDC hardware register fast-path (~10 CPU cycles, zero Arduino HAL/Flash call):
+// - ESP32 Classic: two-group LEDC.channel_group[] (<soc/ledc_struct.h>)
+// - ESP32-S3:      single 8-channel Low-Speed group via <soc/ledc_reg.h> stride registers
 #if defined(ESP32) && __has_include(<soc/ledc_struct.h>) && !defined(CONFIG_IDF_TARGET_ESP32S3)
-#define GPIO_PWM_DIRECT_REG 1
+#define GPIO_PWM_DIRECT_REG_CLASSIC 1
+#define GPIO_PWM_DIRECT_REG_S3 0
+#elif defined(ESP32) && defined(CONFIG_IDF_TARGET_ESP32S3) && __has_include(<soc/ledc_reg.h>)
+#include <soc/soc.h>
+#include <soc/ledc_reg.h>
+#if (defined(LEDC_LSCH0_CONF0_REG) && defined(LEDC_LSCH1_CONF0_REG) && defined(LEDC_LSCH0_DUTY_REG) &&                 \
+     defined(LEDC_LSCH0_CONF1_REG) && defined(LEDC_PARA_UP_LSCH0)) ||                                                  \
+    (defined(LEDC_CH0_CONF0_REG) && defined(LEDC_CH1_CONF0_REG) && defined(LEDC_CH0_DUTY_REG) &&                       \
+     defined(LEDC_CH0_CONF1_REG) && defined(LEDC_PARA_UP_CH0))
+#define GPIO_PWM_DIRECT_REG_CLASSIC 0
+#define GPIO_PWM_DIRECT_REG_S3 1
 #else
-#define GPIO_PWM_DIRECT_REG 0
+#define GPIO_PWM_DIRECT_REG_CLASSIC 0
+#define GPIO_PWM_DIRECT_REG_S3 0
 #endif
+#else
+#define GPIO_PWM_DIRECT_REG_CLASSIC 0
+#define GPIO_PWM_DIRECT_REG_S3 0
+#endif
+
+#define GPIO_PWM_DIRECT_REG (GPIO_PWM_DIRECT_REG_CLASSIC || GPIO_PWM_DIRECT_REG_S3)
 
 /**
  * @class GpioPwm
@@ -24,7 +41,7 @@
  * - Zero dynamic allocation (embedded inline inside PinEntry)
  * - Dual Arduino-ESP32 Core v2.x & Core v3.x support with O(1) Xtensa `nsau` bitmask channel allocator
  *   (prioritizes High-Speed LEDC channels 0..7 on ESP32 Classic)
- * - Direct LEDC hardware register fast-path on ESP32 Classic (16B smaller layout on ESP32-S3)
+ * - Direct LEDC hardware register fast-path on BOTH ESP32 Classic and ESP32-S3 (~10 cycles/update)
  * - Inline 3-cycle deduplication fast-exit on setValue()/setState() (zero Flash call8 when unchanged)
  * - Branchless Xtensa LX6/LX7 ASM (MAX/MIN/MOVEQZ) for zero 5-stage pipeline flushes
  * - IRAM_ATTR placement on out-of-line hardware update path (zero SPI Flash cache misses)
@@ -148,10 +165,10 @@ private:
   enum : uint16_t { HW_DUTY_UNSET = 0xFFFFU };
 
 #if GPIO_PWM_DIRECT_REG
-  // Precomputed ESP32-Classic LEDC hardware register pointers (Space-for-Time optimization)
+  // Precomputed LEDC hardware register pointers (Space-for-Time optimization on ESP32 Classic & ESP32-S3)
   volatile uint32_t* _regDuty;
   volatile uint32_t* _regConf1;
-  volatile uint32_t* _regConf0; // Non-null only for Low-Speed channels (8..15)
+  volatile uint32_t* _regConf0; // Low-Speed channels (8..15 on Classic; all 0..7 on ESP32-S3)
   uint32_t _conf0UpdateVal;
 #endif
 

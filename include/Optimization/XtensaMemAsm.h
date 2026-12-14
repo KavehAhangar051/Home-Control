@@ -159,11 +159,15 @@ FORCE_INLINE uint32_t asm_find_word(const uint32_t* data, uint32_t count, uint32
   const uint32_t* p = data;
   const uint32_t* end = data + count;
   uint32_t val;
+  // Interleave pointer increment between l32i and beq to hide Xtensa L32I load-use latency
   asm volatile("1:                      \n"
                "l32i   %[v], %[p], 0    \n"
-               "beq    %[v], %[t], 2f   \n"
                "addi   %[p], %[p], 4    \n"
+               "beq    %[v], %[t], 3f   \n"
                "bltu   %[p], %[e], 1b   \n"
+               "j      2f               \n"
+               "3:                      \n"
+               "addi   %[p], %[p], -4   \n"
                "2:                      \n"
                : [p] "+&r"(p), [v] "=&r"(val)
                : [e] "r"(end), [t] "r"(target)
@@ -186,11 +190,11 @@ FORCE_INLINE uint32_t asm_clamp_index(uint32_t idx, uint32_t limit) {
 #if defined(__XTENSA__) || defined(ESP32)
   uint32_t diff;
   uint32_t res;
-  asm volatile("sub    %[diff], %[idx], %[lim]  \n"
-               "movi   %[res],  0               \n"
-               "movltz %[res],  %[idx], %[diff] \n"
-               : [diff] "=&r"(diff), [res] "=&r"(res)
-               : [idx] "r"(idx), [lim] "r"(limit));
+  asm("sub    %[diff], %[idx], %[lim]  \n"
+      "movi   %[res],  0               \n"
+      "movltz %[res],  %[idx], %[diff] \n"
+      : [diff] "=&r"(diff), [res] "=&r"(res)
+      : [idx] "r"(idx), [lim] "r"(limit));
   return res;
 #else
   return (idx < limit) ? idx : 0;

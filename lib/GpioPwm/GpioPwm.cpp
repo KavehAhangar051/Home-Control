@@ -5,7 +5,7 @@
 #include <esp_arduino_version.h>
 #endif
 
-#if GPIO_PWM_DIRECT_REG
+#if GPIO_PWM_DIRECT_REG_CLASSIC
 #include <soc/ledc_struct.h>
 #endif
 
@@ -29,13 +29,29 @@
 
 namespace {
 #if GPIO_PWM_DIRECT_REG
-// ESP32 LEDC conf1 constant for immediate non-fading duty latch:
+// ESP32 / ESP32-S3 LEDC conf1 constant for immediate non-fading duty latch:
 // duty_scale = 0 (bits 0..9), duty_cycle = 1 (bit 10), duty_num = 1 (bit 20),
 // duty_inc = 1 (bit 30), duty_start = 1 (bit 31).
 constexpr uint32_t LEDC_CONF1_START_NOW = (1UL << 31) | (1UL << 30) | (1UL << 20) | (1UL << 10);
 constexpr uint32_t LEDC_CONF1_DUTY_START_MASK = (1UL << 31);
 constexpr uint32_t LEDC_CONF0_SIG_OUT_EN_MASK = (1UL << 2);
 constexpr uint32_t LEDC_CONF0_LS_UPDATE_MASK = (1UL << 4);
+#endif
+#if GPIO_PWM_DIRECT_REG_S3
+#if defined(LEDC_LSCH0_CONF0_REG) && defined(LEDC_LSCH1_CONF0_REG) && defined(LEDC_LSCH0_DUTY_REG) &&                  \
+    defined(LEDC_LSCH0_CONF1_REG) && defined(LEDC_PARA_UP_LSCH0)
+constexpr uint32_t LEDC_S3_CONF0_BASE = LEDC_LSCH0_CONF0_REG;
+constexpr uint32_t LEDC_S3_STRIDE = LEDC_LSCH1_CONF0_REG - LEDC_LSCH0_CONF0_REG;
+constexpr uint32_t LEDC_S3_DUTY_BASE = LEDC_LSCH0_DUTY_REG;
+constexpr uint32_t LEDC_S3_CONF1_BASE = LEDC_LSCH0_CONF1_REG;
+constexpr uint32_t LEDC_S3_PARA_UP_MASK = LEDC_PARA_UP_LSCH0;
+#else
+constexpr uint32_t LEDC_S3_CONF0_BASE = LEDC_CH0_CONF0_REG;
+constexpr uint32_t LEDC_S3_STRIDE = LEDC_CH1_CONF0_REG - LEDC_CH0_CONF0_REG;
+constexpr uint32_t LEDC_S3_DUTY_BASE = LEDC_CH0_DUTY_REG;
+constexpr uint32_t LEDC_S3_CONF1_BASE = LEDC_CH0_CONF1_REG;
+constexpr uint32_t LEDC_S3_PARA_UP_MASK = LEDC_PARA_UP_CH0;
+#endif
 #endif
 } // namespace
 
@@ -171,7 +187,7 @@ bool GpioPwm::begin() {
   ledcWrite(static_cast<uint8_t>(_channel), initialHwDuty);
 #endif
 
-#if GPIO_PWM_DIRECT_REG
+#if GPIO_PWM_DIRECT_REG_CLASSIC
   // Precompute direct hardware register pointers (Space-for-Time optimization).
   // Channels 0..7 are High-Speed (group 0) -> only 2 register stores per duty update!
   // Channels 8..15 are Low-Speed (group 1) -> 3 register stores (adds conf0 ls_update).
@@ -184,6 +200,14 @@ bool GpioPwm::begin() {
     _regConf0 = &hwCh.conf0.val;
     _conf0UpdateVal = hwCh.conf0.val | LEDC_CONF0_SIG_OUT_EN_MASK | LEDC_CONF0_LS_UPDATE_MASK;
   }
+#elif GPIO_PWM_DIRECT_REG_S3
+  // ESP32-S3 single 8-channel Low-Speed LEDC group: direct register writes (~10 cycles)
+  // bypass Arduino ledcWrite() Flash/mutex/HAL overhead while latching double-buffered conf0.
+  const uint32_t chOffset = static_cast<uint32_t>(_channel) * LEDC_S3_STRIDE;
+  _regDuty = reinterpret_cast<volatile uint32_t*>(LEDC_S3_DUTY_BASE + chOffset);
+  _regConf1 = reinterpret_cast<volatile uint32_t*>(LEDC_S3_CONF1_BASE + chOffset);
+  _regConf0 = reinterpret_cast<volatile uint32_t*>(LEDC_S3_CONF0_BASE + chOffset);
+  _conf0UpdateVal = (*_regConf0) | LEDC_CONF0_SIG_OUT_EN_MASK | LEDC_S3_PARA_UP_MASK;
 #endif
 
   _lastHwDuty = initialHwDuty;

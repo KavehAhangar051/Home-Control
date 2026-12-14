@@ -54,7 +54,7 @@ extern "C" {
 } // extern "C"
 
 #include "esp32-hal.h"
-#include <vector>
+#include <atomic>
 #include "sdkconfig.h"
 
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
@@ -180,20 +180,37 @@ static void _arduino_event_cb(void* arg, esp_event_base_t event_base, int32_t ev
   }
 }
 
+static esp_event_handler_instance_t s_wifiEvInstance = NULL;
+#if !CONFIG_ESP_HOSTED_ENABLED
+static esp_event_handler_instance_t s_scEvInstance = NULL;
+#if CONFIG_NETWORK_PROV_NETWORK_TYPE_WIFI
+static esp_event_handler_instance_t s_provEvInstance = NULL;
+#endif
+#endif
+
+static std::atomic<wifi_mode_t> s_cachedWifiMode{WIFI_MODE_NULL};
+static network_event_handle_t s_genericEventHandle = 0;
+static uint8_t s_lrCheckedMask = 0;
+static bool s_sleepApplied = false;
+
 static bool initWiFiEvents() {
-  if (esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &_arduino_event_cb, NULL, NULL)) {
+  if (s_wifiEvInstance == NULL &&
+      esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &_arduino_event_cb, NULL, &s_wifiEvInstance)) {
     log_e("event_handler_instance_register for WIFI_EVENT Failed!");
     return false;
   }
 
 #if !CONFIG_ESP_HOSTED_ENABLED
-  if (esp_event_handler_instance_register(SC_EVENT, ESP_EVENT_ANY_ID, &_arduino_event_cb, NULL, NULL)) {
+  if (s_scEvInstance == NULL &&
+      esp_event_handler_instance_register(SC_EVENT, ESP_EVENT_ANY_ID, &_arduino_event_cb, NULL, &s_scEvInstance)) {
     log_e("event_handler_instance_register for SC_EVENT Failed!");
     return false;
   }
 
 #if CONFIG_NETWORK_PROV_NETWORK_TYPE_WIFI
-  if (esp_event_handler_instance_register(NETWORK_PROV_EVENT, ESP_EVENT_ANY_ID, &_arduino_event_cb, NULL, NULL)) {
+  if (s_provEvInstance == NULL &&
+      esp_event_handler_instance_register(NETWORK_PROV_EVENT, ESP_EVENT_ANY_ID, &_arduino_event_cb, NULL,
+                                          &s_provEvInstance)) {
     log_e("event_handler_instance_register for NETWORK_PROV_EVENT Failed!");
     return false;
   }
@@ -204,26 +221,36 @@ static bool initWiFiEvents() {
 }
 
 static bool deinitWiFiEvents() {
-  if (esp_event_handler_unregister(WIFI_EVENT, ESP_EVENT_ANY_ID, &_arduino_event_cb)) {
-    log_e("esp_event_handler_unregister for WIFI_EVENT Failed!");
-    return false;
+  bool ok = true;
+  if (s_wifiEvInstance != NULL) {
+    if (esp_event_handler_instance_unregister(WIFI_EVENT, ESP_EVENT_ANY_ID, s_wifiEvInstance)) {
+      log_e("esp_event_handler_instance_unregister for WIFI_EVENT Failed!");
+      ok = false;
+    }
+    s_wifiEvInstance = NULL;
   }
 
 #if !CONFIG_ESP_HOSTED_ENABLED
-  if (esp_event_handler_unregister(SC_EVENT, ESP_EVENT_ANY_ID, &_arduino_event_cb)) {
-    log_e("esp_event_handler_unregister for SC_EVENT Failed!");
-    return false;
+  if (s_scEvInstance != NULL) {
+    if (esp_event_handler_instance_unregister(SC_EVENT, ESP_EVENT_ANY_ID, s_scEvInstance)) {
+      log_e("esp_event_handler_instance_unregister for SC_EVENT Failed!");
+      ok = false;
+    }
+    s_scEvInstance = NULL;
   }
 
 #if CONFIG_NETWORK_PROV_NETWORK_TYPE_WIFI
-  if (esp_event_handler_unregister(NETWORK_PROV_EVENT, ESP_EVENT_ANY_ID, &_arduino_event_cb)) {
-    log_e("esp_event_handler_unregister for NETWORK_PROV_EVENT Failed!");
-    return false;
+  if (s_provEvInstance != NULL) {
+    if (esp_event_handler_instance_unregister(NETWORK_PROV_EVENT, ESP_EVENT_ANY_ID, s_provEvInstance)) {
+      log_e("esp_event_handler_instance_unregister for NETWORK_PROV_EVENT Failed!");
+      ok = false;
+    }
+    s_provEvInstance = NULL;
   }
 #endif
 #endif
 
-  return true;
+  return ok;
 }
 
 /*
@@ -376,6 +403,9 @@ static bool espWiFiStop() {
     _esp_wifi_started = true;
     return false;
   }
+  s_cachedWifiMode.store(WIFI_MODE_NULL, std::memory_order_release);
+  s_lrCheckedMask = 0;
+  s_sleepApplied = false;
   return wifiLowLevelDeinit();
 }
 
@@ -495,6 +525,9 @@ void WiFiGenericClass::persistent(bool persistent) {
  */
 void WiFiGenericClass::enableLongRange(bool enable) {
   _long_range = enable;
+  if (enable) {
+    s_lrCheckedMask = 0;
+  }
 }
 
 #if CONFIG_SOC_WIFI_HE_SUPPORT
@@ -531,8 +564,8 @@ static bool _wifi_is_lr_enabled(wifi_interface_t ifx) {
     return false;
   }
 #endif
-  uint16_t protocol_bitmap = 0;
-  esp_err_t err2 = esp_wifi_get_protocol(ifx, (uint8_t*)&protocol_bitmap);
+  uint8_t protocol_bitmap = 0;
+  esp_err_t err2 = esp_wifi_get_protocol(ifx, &protocol_bitmap);
   if (err2 != ESP_OK) {
     log_e("Failed to get Current Protocols: 0x%x: %s", err2, esp_err_to_name(err2));
     return false;
@@ -612,7 +645,9 @@ bool WiFiGenericClass::mode(wifi_mode_t m) {
     if (!wifiLowLevelInit(_persistent)) {
       return false;
     }
-    Network.onSysEvent(_eventCallback);
+    if (s_genericEventHandle == 0) {
+      s_genericEventHandle = Network.onSysEvent(_eventCallback);
+    }
   }
 
   if (((m & WIFI_MODE_STA) != 0) && ((cm & WIFI_MODE_STA) == 0)) {
@@ -637,7 +672,10 @@ bool WiFiGenericClass::mode(wifi_mode_t m) {
       // we are disabling AP interface
       WiFi.AP.onDisable();
     }
-    Network.removeEvent(_eventCallback);
+    if (s_genericEventHandle != 0) {
+      Network.removeEvent(s_genericEventHandle);
+      s_genericEventHandle = 0;
+    }
     return true;
   }
 
@@ -654,9 +692,11 @@ bool WiFiGenericClass::mode(wifi_mode_t m) {
     log_e("Could not set mode! 0x%x: %s", err, esp_err_to_name(err));
     return false;
   }
+  s_cachedWifiMode.store(m, std::memory_order_release);
 
   if (((m & WIFI_MODE_STA) == 0) && ((cm & WIFI_MODE_STA) != 0)) {
     // we are disabling STA interface (but AP is ON)
+    s_sleepApplied = false;
     WiFi.STA.onDisable();
   }
   if (((m & WIFI_MODE_AP) == 0) && ((cm & WIFI_MODE_AP) != 0)) {
@@ -664,7 +704,8 @@ bool WiFiGenericClass::mode(wifi_mode_t m) {
     WiFi.AP.onDisable();
   }
 
-  if (_long_range) {
+  if (UNLIKELY(_long_range)) {
+    s_lrCheckedMask = 0;
     if (m & WIFI_MODE_STA) {
       if (!_wifi_enable_lr(WIFI_IF_STA)) {
         log_e("Could not enable long range on STA!");
@@ -678,7 +719,7 @@ bool WiFiGenericClass::mode(wifi_mode_t m) {
       }
     }
   } else {
-    if (m & WIFI_MODE_STA) {
+    if ((m & WIFI_MODE_STA) && ((s_lrCheckedMask & 0x01U) == 0U)) {
       if (_wifi_is_lr_enabled(WIFI_IF_STA)) {
         log_v("Disabling long range on STA");
         if (!_wifi_disable_lr(WIFI_IF_STA)) {
@@ -686,8 +727,9 @@ bool WiFiGenericClass::mode(wifi_mode_t m) {
           return false;
         }
       }
+      s_lrCheckedMask |= 0x01U;
     }
-    if (m & WIFI_MODE_AP) {
+    if ((m & WIFI_MODE_AP) && ((s_lrCheckedMask & 0x02U) == 0U)) {
       if (_wifi_is_lr_enabled(WIFI_IF_AP)) {
         log_v("Disabling long range on AP");
         if (!_wifi_disable_lr(WIFI_IF_AP)) {
@@ -695,6 +737,7 @@ bool WiFiGenericClass::mode(wifi_mode_t m) {
           return false;
         }
       }
+      s_lrCheckedMask |= 0x02U;
     }
   }
   if (!espWiFiStart()) {
@@ -716,14 +759,21 @@ bool WiFiGenericClass::mode(wifi_mode_t m) {
  * @return WiFiMode
  */
 wifi_mode_t WiFiGenericClass::getMode() {
-  if (!lowLevelInitDone || !_esp_wifi_started) {
+  if (UNLIKELY(!lowLevelInitDone || !_esp_wifi_started)) {
     return WIFI_MODE_NULL;
+  }
+  if (LIKELY(!WiFi.isProvEnabled())) {
+    const wifi_mode_t cached = s_cachedWifiMode.load(std::memory_order_acquire);
+    if (LIKELY(cached != WIFI_MODE_NULL)) {
+      return cached;
+    }
   }
   wifi_mode_t mode;
   if (esp_wifi_get_mode(&mode) != ESP_OK) {
     log_w("WiFi not started");
     return WIFI_MODE_NULL;
   }
+  s_cachedWifiMode.store(mode, std::memory_order_release);
   return mode;
 }
 
@@ -786,6 +836,11 @@ bool WiFiGenericClass::setSleep(wifi_ps_type_t sleepType) {
 
   if (!WiFi.STA.started()) {
     _sleepEnabled = sleepType;
+    s_sleepApplied = false;
+    return true;
+  }
+
+  if (s_sleepApplied && _sleepEnabled == sleepType) {
     return true;
   }
 
@@ -796,6 +851,7 @@ bool WiFiGenericClass::setSleep(wifi_ps_type_t sleepType) {
   }
 
   _sleepEnabled = sleepType;
+  s_sleepApplied = true;
   return true;
 }
 

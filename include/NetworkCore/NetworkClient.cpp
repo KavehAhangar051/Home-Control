@@ -20,6 +20,7 @@
 #include "NetworkClient.h"
 #include "NetworkManager.h"
 #include "NetworkAsm.h"
+#include <atomic>
 #include <lwip/sockets.h>
 #include <lwip/netdb.h>
 #include <errno.h>
@@ -43,40 +44,73 @@
 #undef read
 
 // Memory-for-Speed: Internal DRAM buffer pool (6 x 2872B = ~17.2 KB, 2x TCP MSS)
-// Allocated once from internal DRAM heap (zero .dram0.bss impact) to eliminate malloc/free churn.
-static constexpr size_t kRxPoolSlots = 6;
-static constexpr size_t kRxPoolSlotSize = 2872;
-static uint8_t* s_rxPoolBase = nullptr;
-static uint32_t s_rxPoolFreeMask = (1UL << kRxPoolSlots) - 1;
+// Allocated lazily outside critical sections (safe across Core 0/1, zero .dram0.bss impact).
+static constexpr size_t kRxPoolSlots = 6U;
+static constexpr size_t kRxPoolSlotSize = 2872U;
+static constexpr size_t kRxPoolTotalBytes = kRxPoolSlots * kRxPoolSlotSize;
+// Exact fixed-point reciprocal for division-free slot index: (offset * 5842U) >> 24 == offset / 2872
+static constexpr uint32_t kRxPoolRecipMul = 5842U;
+static constexpr uint32_t kRxPoolRecipShift = 24U;
+static_assert(((0U * kRxPoolSlotSize) * kRxPoolRecipMul) >> kRxPoolRecipShift == 0U, "RX pool recip slot 0");
+static_assert(((1U * kRxPoolSlotSize) * kRxPoolRecipMul) >> kRxPoolRecipShift == 1U, "RX pool recip slot 1");
+static_assert(((2U * kRxPoolSlotSize) * kRxPoolRecipMul) >> kRxPoolRecipShift == 2U, "RX pool recip slot 2");
+static_assert(((3U * kRxPoolSlotSize) * kRxPoolRecipMul) >> kRxPoolRecipShift == 3U, "RX pool recip slot 3");
+static_assert(((4U * kRxPoolSlotSize) * kRxPoolRecipMul) >> kRxPoolRecipShift == 4U, "RX pool recip slot 4");
+static_assert(((5U * kRxPoolSlotSize) * kRxPoolRecipMul) >> kRxPoolRecipShift == 5U, "RX pool recip slot 5");
+
+static std::atomic<uint8_t*> s_rxPoolBase{nullptr};
+static uint32_t s_rxPoolFreeMask = (1UL << kRxPoolSlots) - 1U;
 static portMUX_TYPE s_rxPoolMux = portMUX_INITIALIZER_UNLOCKED;
+
+static uint8_t* ensureRxPoolBase() {
+  uint8_t* base = s_rxPoolBase.load(std::memory_order_acquire);
+  if (LIKELY(base != nullptr)) {
+    return base;
+  }
+  // Allocate outside spinlock (heap_caps_malloc takes FreeRTOS heap mutex)
+  uint8_t* candidate =
+      static_cast<uint8_t*>(heap_caps_malloc(kRxPoolTotalBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+  if (UNLIKELY(candidate == nullptr)) {
+    return nullptr;
+  }
+  uint8_t* expected = nullptr;
+  if (!s_rxPoolBase.compare_exchange_strong(expected, candidate, std::memory_order_release,
+                                            std::memory_order_acquire)) {
+    heap_caps_free(candidate);
+    return expected;
+  }
+  return candidate;
+}
 
 static uint8_t* allocRxBuffer(size_t size) {
   if (LIKELY(size <= kRxPoolSlotSize)) {
-    portENTER_CRITICAL(&s_rxPoolMux);
-    if (UNLIKELY(!s_rxPoolBase)) {
-      s_rxPoolBase = static_cast<uint8_t*>(
-          heap_caps_malloc(kRxPoolSlots * kRxPoolSlotSize, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-    }
-    if (LIKELY(s_rxPoolBase != nullptr && s_rxPoolFreeMask != 0)) {
-      const int idx = __builtin_ctz(s_rxPoolFreeMask);
-      s_rxPoolFreeMask &= ~(1UL << idx);
+    uint8_t* base = ensureRxPoolBase();
+    if (LIKELY(base != nullptr)) {
+      portENTER_CRITICAL(&s_rxPoolMux);
+      const uint32_t mask = s_rxPoolFreeMask;
+      if (LIKELY(mask != 0U)) {
+        const uint32_t idx = network_asm::asm_ctz32(mask);
+        s_rxPoolFreeMask = mask & ~(1UL << idx);
+        portEXIT_CRITICAL(&s_rxPoolMux);
+        return base + (static_cast<size_t>(idx) * kRxPoolSlotSize);
+      }
       portEXIT_CRITICAL(&s_rxPoolMux);
-      return s_rxPoolBase + (static_cast<size_t>(idx) * kRxPoolSlotSize);
     }
-    portEXIT_CRITICAL(&s_rxPoolMux);
   }
   return static_cast<uint8_t*>(malloc(size));
 }
 
 static void releaseRxBuffer(uint8_t* ptr) {
-  if (!ptr) {
+  if (UNLIKELY(!ptr)) {
     return;
   }
-  if (LIKELY(s_rxPoolBase != nullptr)) {
-    const uintptr_t base = reinterpret_cast<uintptr_t>(s_rxPoolBase);
+  uint8_t* basePtr = s_rxPoolBase.load(std::memory_order_acquire);
+  if (LIKELY(basePtr != nullptr)) {
+    const uintptr_t base = reinterpret_cast<uintptr_t>(basePtr);
     const uintptr_t p = reinterpret_cast<uintptr_t>(ptr);
-    if (LIKELY(p >= base && p < base + (kRxPoolSlots * kRxPoolSlotSize))) {
-      const size_t idx = static_cast<size_t>((p - base) / kRxPoolSlotSize);
+    if (LIKELY(network_asm::asm_in_range(p, base, kRxPoolTotalBytes))) {
+      const uint32_t offset = static_cast<uint32_t>(p - base);
+      const uint32_t idx = (offset * kRxPoolRecipMul) >> kRxPoolRecipShift;
       portENTER_CRITICAL(&s_rxPoolMux);
       s_rxPoolFreeMask |= (1UL << idx);
       portEXIT_CRITICAL(&s_rxPoolMux);
@@ -96,8 +130,8 @@ private:
   bool _failed;
 
   size_t r_available() {
-    if (_fd < 0) {
-      return 0;
+    if (UNLIKELY(_fd < 0)) {
+      return 0U;
     }
     int count = -1;
 #ifdef ESP_IDF_VERSION_MAJOR
@@ -105,57 +139,82 @@ private:
 #else
     int res = lwip_ioctl_r(_fd, FIONREAD, &count);
 #endif
-    if (res < 0 || count < 0) {
+    if (UNLIKELY(res < 0 || count < 0)) {
       _failed = true;
-      return 0;
+      return 0U;
     }
-    return count;
+    return static_cast<size_t>(count);
   }
 
   size_t fillBuffer() {
-    if (!_buffer) {
+    if (UNLIKELY(_fd < 0)) {
+      _failed = true;
+      return 0U;
+    }
+    if (UNLIKELY(!_buffer)) {
       _buffer = allocRxBuffer(_size);
-      if (!_buffer) {
+      if (UNLIKELY(!_buffer)) {
         log_e("Not enough memory to allocate buffer");
         _failed = true;
-        return 0;
+        return 0U;
       }
     }
-    if (_fill && _pos == _fill) {
-      _fill = 0;
-      _pos = 0;
+    if (_pos == _fill) {
+      _fill = 0U;
+      _pos = 0U;
     }
-    if (!_buffer || _size <= _fill) {
-      return 0;
+    if (UNLIKELY(_size <= _fill)) {
+      return 0U;
     }
-    int res = recv(_fd, _buffer + _fill, _size - _fill, MSG_DONTWAIT);
+    const int res = recv(_fd, _buffer + _fill, _size - _fill, MSG_DONTWAIT);
     if (res < 0) {
-      if (errno != EWOULDBLOCK && errno != EAGAIN) {
+      if (UNLIKELY(errno != EWOULDBLOCK && errno != EAGAIN)) {
         _failed = true;
       }
-      return 0;
+      return 0U;
     }
-    _fill += res;
-    return res;
+    _fill += static_cast<size_t>(res);
+    return static_cast<size_t>(res);
   }
 
 public:
   NetworkClientRxBuffer(int fd, size_t size = kRxPoolSlotSize)
-      : _size(size), _buffer(NULL), _pos(0), _fill(0), _fd(fd), _failed(false) {}
+      : _size(size), _buffer(nullptr), _pos(0U), _fill(0U), _fd(fd), _failed(false) {}
 
   ~NetworkClientRxBuffer() { releaseRxBuffer(_buffer); }
 
-  bool failed() { return _failed; }
+  FORCE_INLINE bool failed() const { return _failed; }
+  FORCE_INLINE bool hasBuffered() const { return _pos < _fill; }
+  FORCE_INLINE int readBufferedByte() { return _buffer[_pos++]; }
+
+  FORCE_INLINE int readByte() {
+    if (LIKELY(_pos < _fill)) {
+      return _buffer[_pos++];
+    }
+    if (!fillBuffer()) {
+      return -1;
+    }
+    return _buffer[_pos++];
+  }
 
   int read(uint8_t* dst, size_t len) {
-    if (!dst || !len || (_pos == _fill && !fillBuffer())) {
+    if (UNLIKELY(!dst || !len)) {
       return _failed ? -1 : 0;
     }
     size_t a = _fill - _pos;
+    if (LIKELY(a >= len)) {
+      network_asm::fastCopySmallOrAligned(dst, _buffer + _pos, len);
+      _pos += len;
+      return static_cast<int>(len);
+    }
+    if (a == 0U && !fillBuffer()) {
+      return _failed ? -1 : 0;
+    }
+    a = _fill - _pos;
     if (LIKELY(len <= a || ((len - a) <= (_size - _fill) && fillBuffer() >= (len - a)))) {
       network_asm::fastCopySmallOrAligned(dst, _buffer + _pos, len);
       _pos += len;
-      return len;
+      return static_cast<int>(len);
     }
     size_t left = len;
     size_t toRead = a;
@@ -164,44 +223,44 @@ public:
     _pos += toRead;
     left -= toRead;
     buf += toRead;
-    while (left) {
+    while (left != 0U) {
       if (!fillBuffer()) {
-        return len - left;
+        return static_cast<int>(len - left);
       }
       a = _fill - _pos;
-      toRead = (a > left) ? left : a;
+      toRead = network_asm::asm_min(a, left);
       network_asm::fastCopySmallOrAligned(buf, _buffer + _pos, toRead);
       _pos += toRead;
       left -= toRead;
       buf += toRead;
     }
-    return len;
+    return static_cast<int>(len);
   }
 
-  int peek() {
-    if (_pos == _fill && !fillBuffer()) {
+  FORCE_INLINE int peek() {
+    if (UNLIKELY(_pos == _fill) && !fillBuffer()) {
       return -1;
     }
     return _buffer[_pos];
   }
 
-  size_t available() {
+  FORCE_INLINE size_t available() {
     const size_t buffered = _fill - _pos;
-    if (LIKELY(buffered > 0)) {
+    if (LIKELY(buffered > 0U)) {
       return buffered;
     }
     return r_available();
   }
 
   void clear() {
-    if (r_available()) {
+    if (r_available() > 0U) {
       _pos = _fill;
-      while (fillBuffer()) {
+      while (fillBuffer() > 0U) {
         _pos = _fill;
       }
     }
-    _pos = 0;
-    _fill = 0;
+    _pos = 0U;
+    _fill = 0U;
   }
 };
 
@@ -210,7 +269,7 @@ private:
   int sockfd;
 
 public:
-  NetworkClientSocketHandle(int fd) : sockfd(fd) {}
+  explicit NetworkClientSocketHandle(int fd) : sockfd(fd) {}
 
   ~NetworkClientSocketHandle() { close(); }
 
@@ -221,16 +280,17 @@ public:
     }
   }
 
-  int fd() { return sockfd; }
+  FORCE_INLINE int fd() const { return sockfd; }
 };
 
 NetworkClient::NetworkClient()
-    : _rxBuffer(nullptr), _connected(false), _sse(false), _timeout(WIFI_CLIENT_DEF_CONN_TIMEOUT_MS), next(NULL) {}
+    : clientSocketHandle(nullptr), _rxBuffer(nullptr), _connected(false), _sse(false),
+      _timeout(WIFI_CLIENT_DEF_CONN_TIMEOUT_MS), _lastWriteTimeout(0), _lastReadTimeout(0), next(NULL) {}
 
-NetworkClient::NetworkClient(int fd) : _connected(true), _timeout(WIFI_CLIENT_DEF_CONN_TIMEOUT_MS), next(NULL) {
-  clientSocketHandle = std::make_shared<NetworkClientSocketHandle>(fd);
-  _rxBuffer = std::make_shared<NetworkClientRxBuffer>(fd);
-}
+NetworkClient::NetworkClient(int fd)
+    : clientSocketHandle(std::make_shared<NetworkClientSocketHandle>(fd)),
+      _rxBuffer(std::make_shared<NetworkClientRxBuffer>(fd)), _connected(true), _sse(false),
+      _timeout(WIFI_CLIENT_DEF_CONN_TIMEOUT_MS), _lastWriteTimeout(0), _lastReadTimeout(0), next(NULL) {}
 
 NetworkClient::~NetworkClient() {}
 
@@ -238,8 +298,8 @@ void NetworkClient::stop() {
   if (clientSocketHandle) {
     clientSocketHandle->close();
   }
-  clientSocketHandle = NULL;
-  _rxBuffer = NULL;
+  clientSocketHandle = nullptr;
+  _rxBuffer = nullptr;
   _connected = false;
   _lastReadTimeout = 0;
   _lastWriteTimeout = 0;
@@ -256,7 +316,7 @@ int NetworkClient::connect(IPAddress ip, uint16_t port, int32_t timeout_ms) {
 
 #if CONFIG_LWIP_IPV6
   if (ip.type() == IPv6) {
-    struct sockaddr_in6* tmpaddr = (struct sockaddr_in6*)&serveraddr;
+    struct sockaddr_in6* tmpaddr = reinterpret_cast<struct sockaddr_in6*>(&serveraddr);
     sockfd = socket(AF_INET6, SOCK_STREAM, 0);
     tmpaddr->sin6_family = AF_INET6;
     memcpy(tmpaddr->sin6_addr.un.u8_addr, &ip[0], 16);
@@ -264,7 +324,7 @@ int NetworkClient::connect(IPAddress ip, uint16_t port, int32_t timeout_ms) {
     tmpaddr->sin6_scope_id = ip.zone();
   } else {
 #endif
-    struct sockaddr_in* tmpaddr = (struct sockaddr_in*)&serveraddr;
+    struct sockaddr_in* tmpaddr = reinterpret_cast<struct sockaddr_in*>(&serveraddr);
     sockfd = socket(AF_INET, SOCK_STREAM, 0);
     tmpaddr->sin_family = AF_INET;
     tmpaddr->sin_addr.s_addr = ip;
@@ -272,23 +332,24 @@ int NetworkClient::connect(IPAddress ip, uint16_t port, int32_t timeout_ms) {
 #if CONFIG_LWIP_IPV6
   }
 #endif
-  if (sockfd < 0) {
+  if (UNLIKELY(sockfd < 0)) {
     log_e("socket: %d", errno);
     return 0;
   }
   fcntl(sockfd, F_SETFL, fcntl(sockfd, F_GETFL, 0) | O_NONBLOCK);
 
   fd_set fdset;
-  struct timeval tv;
+  struct timeval tv = {};
   FD_ZERO(&fdset);
   FD_SET(sockfd, &fdset);
-  tv.tv_sec = _timeout / 1000;
-  tv.tv_usec = (_timeout % 1000) * 1000;
+  if (_timeout >= 0) {
+    network_asm::timeoutMsToTimeval(static_cast<uint32_t>(_timeout), tv);
+  }
 
 #ifdef ESP_IDF_VERSION_MAJOR
-  int res = lwip_connect(sockfd, (struct sockaddr*)&serveraddr, sizeof(serveraddr));
+  int res = lwip_connect(sockfd, reinterpret_cast<struct sockaddr*>(&serveraddr), sizeof(serveraddr));
 #else
-  int res = lwip_connect_r(sockfd, (struct sockaddr*)&serveraddr, sizeof(serveraddr));
+  int res = lwip_connect_r(sockfd, reinterpret_cast<struct sockaddr*>(&serveraddr), sizeof(serveraddr));
 #endif
   if (res < 0 && errno != EINPROGRESS) {
     log_e("connect on fd %d, errno: %d, \"%s\"", sockfd, errno, strerror(errno));
@@ -306,8 +367,8 @@ int NetworkClient::connect(IPAddress ip, uint16_t port, int32_t timeout_ms) {
     close(sockfd);
     return 0;
   } else {
-    int sockerr;
-    socklen_t len = (socklen_t)sizeof(int);
+    int sockerr = 0;
+    socklen_t len = static_cast<socklen_t>(sizeof(int));
     res = getsockopt(sockfd, SOL_SOCKET, SO_ERROR, &sockerr, &len);
 
     if (res < 0) {
@@ -324,18 +385,23 @@ int NetworkClient::connect(IPAddress ip, uint16_t port, int32_t timeout_ms) {
   }
 
 #define ROE_WIFICLIENT(x, msg)                                                                                         \
-  {                                                                                                                    \
-    if (((x) < 0)) {                                                                                                   \
-      log_e("Setsockopt '" msg "'' on fd %d failed. errno: %d, \"%s\"", sockfd, errno, strerror(errno));               \
+  do {                                                                                                                 \
+    if (UNLIKELY((x) < 0)) {                                                                                           \
+      log_e("Setsockopt '" msg "' on fd %d failed. errno: %d, \"%s\"", sockfd, errno, strerror(errno));                \
+      close(sockfd);                                                                                                   \
       return 0;                                                                                                        \
     }                                                                                                                  \
+  } while (0)
+  if (_timeout >= 0) {
+    ROE_WIFICLIENT(setsockopt(sockfd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv)), "SO_SNDTIMEO");
+    ROE_WIFICLIENT(setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)), "SO_RCVTIMEO");
+    _lastWriteTimeout = _timeout;
+    _lastReadTimeout = _timeout;
+  } else {
+    _lastWriteTimeout = 0;
+    _lastReadTimeout = 0;
   }
-  ROE_WIFICLIENT(setsockopt(sockfd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv)), "SO_SNDTIMEO");
-  ROE_WIFICLIENT(setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)), "SO_RCVTIMEO");
-
-  // These are also set in NetworkClientSecure, should be set here too?
-  // ROE_WIFICLIENT(setsockopt(sockfd, IPPROTO_TCP, TCP_NODELAY, &enable, sizeof(enable)),"TCP_NODELAY");
-  // ROE_WIFICLIENT (setsockopt(sockfd, SOL_SOCKET, SO_KEEPALIVE, &enable, sizeof(enable)),"SO_KEEPALIVE");
+#undef ROE_WIFICLIENT
 
   fcntl(sockfd, F_SETFL, fcntl(sockfd, F_GETFL, 0) & (~O_NONBLOCK));
   clientSocketHandle = std::make_shared<NetworkClientSocketHandle>(sockfd);
@@ -350,7 +416,7 @@ int NetworkClient::connect(const char* host, uint16_t port) {
 }
 
 int NetworkClient::connect(const char* host, uint16_t port, int32_t timeout_ms) {
-  IPAddress srv((uint32_t)0);
+  IPAddress srv(static_cast<uint32_t>(0));
   if (Network.hostByName(host, srv) != 1) {
     return 0;
   }
@@ -358,102 +424,129 @@ int NetworkClient::connect(const char* host, uint16_t port, int32_t timeout_ms) 
 }
 
 int NetworkClient::setSocketOption(int option, char* value, size_t len) {
-  return setSocketOption(SOL_SOCKET, option, (const void*)value, len);
+  return setSocketOption(SOL_SOCKET, option, static_cast<const void*>(value), len);
 }
 
 int NetworkClient::setSocketOption(int level, int option, const void* value, size_t len) {
-  int res = setsockopt(fd(), level, option, value, len);
-  if (res < 0) {
-    log_e("fail on %d, errno: %d, \"%s\"", fd(), errno, strerror(errno));
+  const int sockfd = fd();
+  if (UNLIKELY(sockfd < 0)) {
+    return -1;
+  }
+  const int res = setsockopt(sockfd, level, option, value, len);
+  if (UNLIKELY(res < 0)) {
+    log_e("fail on %d, errno: %d, \"%s\"", sockfd, errno, strerror(errno));
   }
   return res;
 }
 
 int NetworkClient::getSocketOption(int level, int option, const void* value, size_t size) {
-  int res = getsockopt(fd(), level, option, (char*)value, (socklen_t*)&size);
-  if (res < 0) {
-    log_e("fail on fd %d, errno: %d, \"%s\"", fd(), errno, strerror(errno));
+  const int sockfd = fd();
+  if (UNLIKELY(sockfd < 0)) {
+    return -1;
+  }
+  socklen_t optlen = static_cast<socklen_t>(size);
+  const int res = getsockopt(sockfd, level, option, const_cast<void*>(value), &optlen);
+  if (UNLIKELY(res < 0)) {
+    log_e("fail on fd %d, errno: %d, \"%s\"", sockfd, errno, strerror(errno));
   }
   return res;
 }
 
 int NetworkClient::setOption(int option, int* value) {
-  return setSocketOption(IPPROTO_TCP, option, (const void*)value, sizeof(int));
+  return setSocketOption(IPPROTO_TCP, option, static_cast<const void*>(value), sizeof(int));
 }
 
 int NetworkClient::getOption(int option, int* value) {
+  const int sockfd = fd();
+  if (UNLIKELY(sockfd < 0)) {
+    return -1;
+  }
   socklen_t size = sizeof(int);
-  int res = getsockopt(fd(), IPPROTO_TCP, option, (char*)value, &size);
-  if (res < 0) {
-    log_e("fail on fd %d, errno: %d, \"%s\"", fd(), errno, strerror(errno));
+  const int res = getsockopt(sockfd, IPPROTO_TCP, option, reinterpret_cast<char*>(value), &size);
+  if (UNLIKELY(res < 0)) {
+    log_e("fail on fd %d, errno: %d, \"%s\"", sockfd, errno, strerror(errno));
   }
   return res;
 }
 
 void NetworkClient::setConnectionTimeout(uint32_t milliseconds) {
-  _timeout = milliseconds;
+  _timeout = static_cast<int>(milliseconds);
 }
 
 int NetworkClient::setNoDelay(bool nodelay) {
-  int flag = nodelay;
+  int flag = nodelay ? 1 : 0;
   return setOption(TCP_NODELAY, &flag);
 }
 
 bool NetworkClient::getNoDelay() {
   int flag = 0;
   getOption(TCP_NODELAY, &flag);
-  return flag;
+  return flag != 0;
 }
 
 size_t NetworkClient::write(uint8_t data) {
-  return write(&data, 1);
+  return write(&data, 1U);
 }
 
-int NetworkClient::read() {
-  uint8_t data = 0;
-  int res = read(&data, 1);
-  if (res < 0) {
-    return res;
+NETWORKCORE_S3_IRAM int NetworkClient::read() {
+  // Fast path: 1-byte cached read skips virtual fd(), setsockopt check, and memcpy dispatch
+  if (LIKELY(_rxBuffer != nullptr && _lastReadTimeout == _timeout && _rxBuffer->hasBuffered())) {
+    return _rxBuffer->readBufferedByte();
   }
-  if (res == 0) { //  No data available.
+  if (UNLIKELY(_lastReadTimeout != _timeout)) {
+    const int sockfd = fd();
+    if (sockfd >= 0 && _timeout >= 0) {
+      struct timeval timeout_tv;
+      network_asm::timeoutMsToTimeval(static_cast<uint32_t>(_timeout), timeout_tv);
+      if (setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &timeout_tv, sizeof(struct timeval)) >= 0) {
+        _lastReadTimeout = _timeout;
+      }
+    }
+  }
+  if (UNLIKELY(!_rxBuffer)) {
     return -1;
   }
-  return data;
+  const int byteVal = _rxBuffer->readByte();
+  if (UNLIKELY(_rxBuffer->failed())) {
+    log_e("fail on fd %d, errno: %d, \"%s\"", fd(), errno, strerror(errno));
+    stop();
+    return -1;
+  }
+  return byteVal;
 }
 
 void NetworkClient::flush() {
   // NetworkClient has no TX buffer; clear() is the explicit RX discard API.
 }
 
-size_t NetworkClient::write(const uint8_t* buf, size_t size) {
-  int res = 0;
-  int retry = WIFI_CLIENT_MAX_WRITE_RETRY;
-  int socketFileDescriptor = fd();
-  size_t totalBytesSent = 0;
-  size_t bytesRemaining = size;
-
-  if (UNLIKELY(!_connected || (socketFileDescriptor < 0) || !buf || size == 0)) {
-    return 0;
+NETWORKCORE_S3_IRAM size_t NetworkClient::write(const uint8_t* buf, size_t size) {
+  const int socketFileDescriptor = fd();
+  if (UNLIKELY(!_connected || (socketFileDescriptor < 0) || !buf || size == 0U)) {
+    return 0U;
   }
 
-  if (UNLIKELY(_lastWriteTimeout != _timeout)) {
+  if (UNLIKELY(_lastWriteTimeout != _timeout && _timeout >= 0)) {
     struct timeval timeout_tv;
     network_asm::timeoutMsToTimeval(static_cast<uint32_t>(_timeout), timeout_tv);
-    if (setSocketOption(SO_SNDTIMEO, (char*)&timeout_tv, sizeof(struct timeval)) >= 0) {
+    if (setsockopt(socketFileDescriptor, SOL_SOCKET, SO_SNDTIMEO, &timeout_tv, sizeof(struct timeval)) >= 0) {
       _lastWriteTimeout = _timeout;
     }
   }
 
-  while (retry) {
-    // Stage 3 Hot-Path: optimistic non-blocking send skips select() VFS/LwIP overhead on 99% of frames
-    res = send(socketFileDescriptor, (void*)buf, bytesRemaining, MSG_DONTWAIT);
+  int retry = WIFI_CLIENT_MAX_WRITE_RETRY;
+  size_t totalBytesSent = 0U;
+  size_t bytesRemaining = size;
+
+  while (retry > 0) {
+    // Hot-Path: optimistic non-blocking send skips select() VFS/LwIP overhead on 99% of frames
+    const int res = send(socketFileDescriptor, buf, bytesRemaining, MSG_DONTWAIT);
     if (LIKELY(res > 0)) {
-      totalBytesSent += res;
+      totalBytesSent += static_cast<size_t>(res);
       if (LIKELY(totalBytesSent >= size)) {
         return totalBytesSent;
       }
       buf += res;
-      bytesRemaining -= res;
+      bytesRemaining -= static_cast<size_t>(res);
       retry = WIFI_CLIENT_MAX_WRITE_RETRY;
       continue;
     }
@@ -465,7 +558,7 @@ size_t NetworkClient::write(const uint8_t* buf, size_t size) {
     }
 
     // TX buffer temporarily full -> wait for writability via select()
-    retry--;
+    --retry;
     fd_set set;
     struct timeval tv;
     FD_ZERO(&set);
@@ -473,7 +566,7 @@ size_t NetworkClient::write(const uint8_t* buf, size_t size) {
     tv.tv_sec = 0;
     tv.tv_usec = WIFI_CLIENT_SELECT_TIMEOUT_US;
 
-    if (select(socketFileDescriptor + 1, NULL, &set, NULL, &tv) < 0) {
+    if (select(socketFileDescriptor + 1, nullptr, &set, nullptr, &tv) < 0) {
       return totalBytesSent;
     }
   }
@@ -486,48 +579,56 @@ size_t NetworkClient::write_P(PGM_P buf, size_t size) {
 
 static size_t writeStreamPooled(NetworkClient& client, Stream& stream, size_t maxLen, bool bounded) {
   uint8_t* buf = allocRxBuffer(kRxPoolSlotSize);
-  if (!buf) {
-    return 0;
+  if (UNLIKELY(!buf)) {
+    return 0U;
   }
-  size_t written = 0;
-  size_t remaining = bounded ? maxLen : stream.available();
-  while (remaining > 0) {
-    const size_t toRead = (remaining > kRxPoolSlotSize) ? kRxPoolSlotSize : remaining;
+  auto availNonNeg = [&stream]() -> size_t {
+    const int avail = stream.available();
+    return (avail > 0) ? static_cast<size_t>(avail) : 0U;
+  };
+  size_t written = 0U;
+  size_t remaining = bounded ? maxLen : availNonNeg();
+  while (remaining > 0U) {
+    const size_t toRead = network_asm::asm_min(remaining, kRxPoolSlotSize);
     const size_t toWrite = stream.readBytes(buf, toRead);
-    if (!toWrite) {
+    if (UNLIKELY(toWrite == 0U)) {
       break;
     }
-    written += client.write(buf, toWrite);
-    remaining = bounded ? (remaining - toWrite) : stream.available();
+    const size_t sent = client.write(buf, toWrite);
+    written += sent;
+    if (UNLIKELY(sent == 0U)) {
+      break;
+    }
+    remaining = bounded ? (remaining - toWrite) : availNonNeg();
   }
   releaseRxBuffer(buf);
   return written;
 }
 
 size_t NetworkClient::write(Stream& stream) {
-  return writeStreamPooled(*this, stream, 0, false);
+  return writeStreamPooled(*this, stream, 0U, false);
 }
 
 size_t NetworkClient::write(Stream& stream, size_t length) {
   return writeStreamPooled(*this, stream, length, true);
 }
 
-int NetworkClient::read(uint8_t* buf, size_t size) {
-  if (_lastReadTimeout != _timeout) {
-    if (fd() >= 0) {
+NETWORKCORE_S3_IRAM int NetworkClient::read(uint8_t* buf, size_t size) {
+  if (UNLIKELY(_lastReadTimeout != _timeout && _timeout >= 0)) {
+    const int sockfd = fd();
+    if (sockfd >= 0) {
       struct timeval timeout_tv;
-      timeout_tv.tv_sec = _timeout / 1000;
-      timeout_tv.tv_usec = (_timeout % 1000) * 1000;
-      if (setSocketOption(SO_RCVTIMEO, (char*)&timeout_tv, sizeof(struct timeval)) >= 0) {
+      network_asm::timeoutMsToTimeval(static_cast<uint32_t>(_timeout), timeout_tv);
+      if (setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &timeout_tv, sizeof(struct timeval)) >= 0) {
         _lastReadTimeout = _timeout;
       }
     }
   }
 
   int res = -1;
-  if (_rxBuffer) {
+  if (LIKELY(_rxBuffer != nullptr)) {
     res = _rxBuffer->read(buf, size);
-    if (_rxBuffer->failed()) {
+    if (UNLIKELY(_rxBuffer->failed())) {
       log_e("fail on fd %d, errno: %d, \"%s\"", fd(), errno, strerror(errno));
       stop();
     }
@@ -536,52 +637,51 @@ int NetworkClient::read(uint8_t* buf, size_t size) {
 }
 
 size_t NetworkClient::readBytes(char* buffer, size_t length) {
-  size_t left = length, sofar = 0;
-  int r = 0, to = millis() + getTimeout();
-  while (left) {
-    r = read((uint8_t*)buffer + sofar, left);
-    if (r < 0) {
-      // Error has occurred
+  size_t left = length;
+  size_t sofar = 0U;
+  const uint32_t timeoutMs = static_cast<uint32_t>(getTimeout());
+  uint32_t startMs = network_asm::fast_millis();
+  while (left != 0U) {
+    const int r = read(reinterpret_cast<uint8_t*>(buffer) + sofar, left);
+    if (UNLIKELY(r < 0)) {
       break;
     }
-    if (r > 0) {
-      // We got some data
-      left -= r;
-      sofar += r;
-      to = millis() + getTimeout();
+    if (LIKELY(r > 0)) {
+      left -= static_cast<size_t>(r);
+      sofar += static_cast<size_t>(r);
+      startMs = network_asm::fast_millis();
     } else {
-      // We got no data
-      if (millis() >= to) {
-        // We have waited for data enough
+      if (static_cast<uint32_t>(network_asm::fast_millis() - startMs) >= timeoutMs) {
         log_w("Timeout waiting for data on fd %d", fd());
         break;
       }
-      // Allow other tasks to run
       delay(2);
     }
   }
   return sofar;
 }
 
-int NetworkClient::peek() {
-  int res = -1;
-  if (fd() >= 0 && _rxBuffer) {
-    res = _rxBuffer->peek();
-    if (_rxBuffer->failed()) {
-      log_e("fail on fd %d, errno: %d, \"%s\"", fd(), errno, strerror(errno));
-      stop();
-    }
+NETWORKCORE_S3_IRAM int NetworkClient::peek() {
+  const int sockfd = fd();
+  if (UNLIKELY(sockfd < 0 || !_rxBuffer)) {
+    return -1;
+  }
+  const int res = _rxBuffer->peek();
+  if (UNLIKELY(_rxBuffer->failed())) {
+    log_e("fail on fd %d, errno: %d, \"%s\"", sockfd, errno, strerror(errno));
+    stop();
   }
   return res;
 }
 
-int NetworkClient::available() {
-  if (fd() < 0 || !_rxBuffer) {
+NETWORKCORE_S3_IRAM int NetworkClient::available() {
+  const int sockfd = fd();
+  if (UNLIKELY(sockfd < 0 || !_rxBuffer)) {
     return 0;
   }
-  int res = _rxBuffer->available();
-  if (_rxBuffer->failed()) {
-    log_e("fail on fd %d, errno: %d, \"%s\"", fd(), errno, strerror(errno));
+  const int res = static_cast<int>(_rxBuffer->available());
+  if (UNLIKELY(_rxBuffer->failed())) {
+    log_e("fail on fd %d, errno: %d, \"%s\"", sockfd, errno, strerror(errno));
     stop();
   }
   return res;
@@ -593,13 +693,15 @@ void NetworkClient::clear() {
   }
 }
 
-uint8_t NetworkClient::connected() {
-  if (UNLIKELY(fd() == -1 && _connected)) {
+NETWORKCORE_S3_IRAM uint8_t NetworkClient::connected() {
+  const int sockfd = fd();
+  if (UNLIKELY(sockfd == -1 && _connected)) {
     stop();
+    return 0;
   }
   if (_connected) {
     uint8_t dummy;
-    const int res = recv(fd(), &dummy, 1, MSG_DONTWAIT | MSG_PEEK);
+    const int res = recv(sockfd, &dummy, 1U, MSG_DONTWAIT | MSG_PEEK);
     if (res < 0 && UNLIKELY(network_asm::isFatalSocketErrno(errno))) {
       _connected = false;
       log_d("Disconnected: RES: %d, ERR: %d", res, errno);
@@ -611,36 +713,50 @@ uint8_t NetworkClient::connected() {
 }
 
 IPAddress NetworkClient::remoteIP(int fd) const {
-  struct sockaddr_storage addr;
-  socklen_t len = sizeof addr;
-  getpeername(fd, (struct sockaddr*)&addr, &len);
+  if (UNLIKELY(fd < 0)) {
+    return IPAddress(0, 0, 0, 0);
+  }
+  struct sockaddr_storage addr = {};
+  socklen_t len = sizeof(addr);
+  if (UNLIKELY(getpeername(fd, reinterpret_cast<struct sockaddr*>(&addr), &len) < 0)) {
+    return IPAddress(0, 0, 0, 0);
+  }
 
-  // IPv4 socket, old way
-  if (((struct sockaddr*)&addr)->sa_family == AF_INET) {
-    struct sockaddr_in* s = (struct sockaddr_in*)&addr;
-    return IPAddress((uint32_t)(s->sin_addr.s_addr));
+  if (reinterpret_cast<struct sockaddr*>(&addr)->sa_family == AF_INET) {
+    const struct sockaddr_in* s = reinterpret_cast<const struct sockaddr_in*>(&addr);
+    return IPAddress(static_cast<uint32_t>(s->sin_addr.s_addr));
   }
 
 #if CONFIG_LWIP_IPV6
-  // IPv6, but it might be IPv4 mapped address
-  if (((struct sockaddr*)&addr)->sa_family == AF_INET6) {
-    struct sockaddr_in6* saddr6 = (struct sockaddr_in6*)&addr;
+  if (reinterpret_cast<struct sockaddr*>(&addr)->sa_family == AF_INET6) {
+    const struct sockaddr_in6* saddr6 = reinterpret_cast<const struct sockaddr_in6*>(&addr);
     if (IN6_IS_ADDR_V4MAPPED(saddr6->sin6_addr.un.u32_addr)) {
-      return IPAddress(IPv4, (uint8_t*)saddr6->sin6_addr.s6_addr + IPADDRESS_V4_BYTES_INDEX);
+      return IPAddress(IPv4, const_cast<uint8_t*>(saddr6->sin6_addr.s6_addr) + IPADDRESS_V4_BYTES_INDEX);
     } else {
-      return IPAddress(IPv6, (uint8_t*)(saddr6->sin6_addr.s6_addr), saddr6->sin6_scope_id);
+      return IPAddress(IPv6, const_cast<uint8_t*>(saddr6->sin6_addr.s6_addr), saddr6->sin6_scope_id);
     }
   }
   log_e("NetworkClient::remoteIP Not AF_INET or AF_INET6?");
 #endif
-  return (IPAddress(0, 0, 0, 0));
+  return IPAddress(0, 0, 0, 0);
 }
 
 uint16_t NetworkClient::remotePort(int fd) const {
-  struct sockaddr_storage addr;
-  socklen_t len = sizeof addr;
-  getpeername(fd, (struct sockaddr*)&addr, &len);
-  struct sockaddr_in* s = (struct sockaddr_in*)&addr;
+  if (UNLIKELY(fd < 0)) {
+    return 0;
+  }
+  struct sockaddr_storage addr = {};
+  socklen_t len = sizeof(addr);
+  if (UNLIKELY(getpeername(fd, reinterpret_cast<struct sockaddr*>(&addr), &len) < 0)) {
+    return 0;
+  }
+#if CONFIG_LWIP_IPV6
+  if (reinterpret_cast<struct sockaddr*>(&addr)->sa_family == AF_INET6) {
+    const struct sockaddr_in6* s6 = reinterpret_cast<const struct sockaddr_in6*>(&addr);
+    return ntohs(s6->sin6_port);
+  }
+#endif
+  const struct sockaddr_in* s = reinterpret_cast<const struct sockaddr_in*>(&addr);
   return ntohs(s->sin_port);
 }
 
@@ -653,36 +769,50 @@ uint16_t NetworkClient::remotePort() const {
 }
 
 IPAddress NetworkClient::localIP(int fd) const {
-  struct sockaddr_storage addr;
-  socklen_t len = sizeof addr;
-  getsockname(fd, (struct sockaddr*)&addr, &len);
+  if (UNLIKELY(fd < 0)) {
+    return IPAddress(0, 0, 0, 0);
+  }
+  struct sockaddr_storage addr = {};
+  socklen_t len = sizeof(addr);
+  if (UNLIKELY(getsockname(fd, reinterpret_cast<struct sockaddr*>(&addr), &len) < 0)) {
+    return IPAddress(0, 0, 0, 0);
+  }
 
-  // IPv4 socket, old way
-  if (((struct sockaddr*)&addr)->sa_family == AF_INET) {
-    struct sockaddr_in* s = (struct sockaddr_in*)&addr;
-    return IPAddress((uint32_t)(s->sin_addr.s_addr));
+  if (reinterpret_cast<struct sockaddr*>(&addr)->sa_family == AF_INET) {
+    const struct sockaddr_in* s = reinterpret_cast<const struct sockaddr_in*>(&addr);
+    return IPAddress(static_cast<uint32_t>(s->sin_addr.s_addr));
   }
 
 #if CONFIG_LWIP_IPV6
-  // IPv6, but it might be IPv4 mapped address
-  if (((struct sockaddr*)&addr)->sa_family == AF_INET6) {
-    struct sockaddr_in6* saddr6 = (struct sockaddr_in6*)&addr;
+  if (reinterpret_cast<struct sockaddr*>(&addr)->sa_family == AF_INET6) {
+    const struct sockaddr_in6* saddr6 = reinterpret_cast<const struct sockaddr_in6*>(&addr);
     if (IN6_IS_ADDR_V4MAPPED(saddr6->sin6_addr.un.u32_addr)) {
-      return IPAddress(IPv4, (uint8_t*)saddr6->sin6_addr.s6_addr + IPADDRESS_V4_BYTES_INDEX);
+      return IPAddress(IPv4, const_cast<uint8_t*>(saddr6->sin6_addr.s6_addr) + IPADDRESS_V4_BYTES_INDEX);
     } else {
-      return IPAddress(IPv6, (uint8_t*)(saddr6->sin6_addr.s6_addr), saddr6->sin6_scope_id);
+      return IPAddress(IPv6, const_cast<uint8_t*>(saddr6->sin6_addr.s6_addr), saddr6->sin6_scope_id);
     }
   }
   log_e("NetworkClient::localIP Not AF_INET or AF_INET6?");
 #endif
-  return (IPAddress(0, 0, 0, 0));
+  return IPAddress(0, 0, 0, 0);
 }
 
 uint16_t NetworkClient::localPort(int fd) const {
-  struct sockaddr_storage addr;
-  socklen_t len = sizeof addr;
-  getsockname(fd, (struct sockaddr*)&addr, &len);
-  struct sockaddr_in* s = (struct sockaddr_in*)&addr;
+  if (UNLIKELY(fd < 0)) {
+    return 0;
+  }
+  struct sockaddr_storage addr = {};
+  socklen_t len = sizeof(addr);
+  if (UNLIKELY(getsockname(fd, reinterpret_cast<struct sockaddr*>(&addr), &len) < 0)) {
+    return 0;
+  }
+#if CONFIG_LWIP_IPV6
+  if (reinterpret_cast<struct sockaddr*>(&addr)->sa_family == AF_INET6) {
+    const struct sockaddr_in6* s6 = reinterpret_cast<const struct sockaddr_in6*>(&addr);
+    return ntohs(s6->sin6_port);
+  }
+#endif
+  const struct sockaddr_in* s = reinterpret_cast<const struct sockaddr_in*>(&addr);
   return ntohs(s->sin_port);
 }
 
@@ -700,11 +830,10 @@ bool NetworkClient::operator==(const NetworkClient& rhs) {
 }
 
 int NetworkClient::fd() const {
-  if (clientSocketHandle == NULL) {
+  if (UNLIKELY(clientSocketHandle == nullptr)) {
     return -1;
-  } else {
-    return clientSocketHandle->fd();
   }
+  return clientSocketHandle->fd();
 }
 
 void NetworkClient::setSSE(bool sse) {

@@ -126,12 +126,24 @@ public:
    *   Timer timer(features);
    * @endcode
    */
+  using ScheduleHook = void (*)(void* ctx, bool hasNext, unsigned long nextExpiryMs);
+
   TimerBase(const TimerFeatures& features, unsigned long (*getNowInMS)() = millis,
             EventDispatcher* dispatcher = nullptr)
       : core_(getNowInMS), dispatcher_(dispatcher), manager_(&core_, dispatcher) {
     // NOTE: TimerFeatures has no runtime effect. Feature selection
     // is done at compile-time via #define flags in TimerConfig.h.
     (void)features;
+  }
+
+  /**
+   * @brief Registers an optional zero-overhead hook invoked whenever the earliest active timer
+   *        deadline changes (enables exact-deadline Executor wakeups with 0% idle CPU).
+   */
+  void setScheduleHook(ScheduleHook hook, void* ctx = nullptr) {
+    schedule_hook_ = hook;
+    schedule_hook_ctx_ = ctx;
+    notifyScheduleChanged();
   }
 
   // ============================================
@@ -175,6 +187,7 @@ public:
    */
   TimerHandle setTimeout(TimerCallback<void()> callback, unsigned long timeout_ms) {
     TimerId id = manager_.add_timeout(std::move(callback), timeout_ms);
+    if (LIKELY(id != INVALID_TIMER_ID)) notifyScheduleChanged();
     return TimerHandle(this, id, false);
   }
 #endif
@@ -192,6 +205,7 @@ public:
    */
   TimerHandle setImmediate(TimerCallback<void()> callback) {
     TimerId id = manager_.add_timeout(std::move(callback), 0);
+    if (LIKELY(id != INVALID_TIMER_ID)) notifyScheduleChanged();
     return TimerHandle(this, id, false);
   }
 #endif
@@ -249,6 +263,7 @@ public:
    */
   TimerHandle setInterval(TimerCallback<void()> callback, unsigned long interval_ms) {
     TimerId id = manager_.add_interval(std::move(callback), interval_ms);
+    if (LIKELY(id != INVALID_TIMER_ID)) notifyScheduleChanged();
     return TimerHandle(this, id, true);
   }
 
@@ -261,6 +276,7 @@ public:
    */
   TimerHandle setInterval(TimerCallback<void()> callback, unsigned long interval_ms, int repeat_count) {
     TimerId id = manager_.add_interval(std::move(callback), interval_ms, repeat_count);
+    if (LIKELY(id != INVALID_TIMER_ID)) notifyScheduleChanged();
     return TimerHandle(this, id, true);
   }
 #endif
@@ -274,7 +290,9 @@ public:
    * @brief Cancel scheduled timeout
    * @param timeoutId ID returned by set_timeout()
    */
-  void clear_timeout(TimerId timeoutId) override { manager_.remove(timeoutId); }
+  void clear_timeout(TimerId timeoutId) override {
+    if (manager_.remove(timeoutId)) notifyScheduleChanged();
+  }
 #endif
 
 #ifdef TIMER_ENABLE_INTERVAL
@@ -282,7 +300,9 @@ public:
    * @brief Stop recurring interval
    * @param interval_id ID returned by set_interval()
    */
-  void clear_interval(TimerId interval_id) override { manager_.remove(interval_id); }
+  void clear_interval(TimerId interval_id) override {
+    if (manager_.remove(interval_id)) notifyScheduleChanged();
+  }
 #endif
 #endif
 
@@ -294,11 +314,13 @@ public:
                                  TimerCallback<void()> on_timeout, unsigned long timeout_ms) {
     TimerId id =
         manager_.add_interval_until_with_timeout(std::move(callback), interval_ms, std::move(on_timeout), timeout_ms);
+    if (LIKELY(id != INVALID_TIMER_ID)) notifyScheduleChanged();
     return TimerHandle(this, id, true);
   }
 
   TimerHandle set_interval_until(TimerCallback<bool()> callback, unsigned long interval_ms) {
     TimerId id = manager_.add_interval_until(std::move(callback), interval_ms);
+    if (LIKELY(id != INVALID_TIMER_ID)) notifyScheduleChanged();
     return TimerHandle(this, id, true);
   }
 #endif
@@ -337,10 +359,18 @@ public:
     // This avoids calling millis() 99% of the time when nothing is scheduled,
     // and avoids the heavy process() loop if nothing has expired yet!
     unsigned long next_expiry;
-    if (UNLIKELY(!manager_.getNextExpiry(next_expiry))) return; // Queue empty!
+    if (UNLIKELY(!manager_.getNextExpiry(next_expiry))) {
+      notifyScheduleChanged();
+      return; // Queue empty!
+    }
 
     unsigned long cached_time = core_.now();
-    if (LIKELY(!uniuno::asm_opt::is_timer_expired(cached_time, next_expiry))) return; // Nothing expired!
+    if (LIKELY(!uniuno::asm_opt::is_timer_expired(cached_time, next_expiry))) {
+      if (schedule_hook_ != nullptr) {
+        schedule_hook_(schedule_hook_ctx_, true, next_expiry);
+      }
+      return; // Nothing expired!
+    }
 
     tick_in_progress_ = true;
     MEMORY_BARRIER();
@@ -353,6 +383,7 @@ public:
 
     MEMORY_BARRIER();
     tick_in_progress_ = false;
+    notifyScheduleChanged();
   }
 
   /**
@@ -412,9 +443,17 @@ public:
    *   timer.resume(id);  // Resume from where it stopped
    * @endcode
    */
-  bool pause(TimerId id) override { return manager_.pause(id); }
+  bool pause(TimerId id) override {
+    const bool ok = manager_.pause(id);
+    if (ok) notifyScheduleChanged();
+    return ok;
+  }
 
-  bool resume(TimerId id) override { return manager_.resume(id); }
+  bool resume(TimerId id) override {
+    const bool ok = manager_.resume(id);
+    if (ok) notifyScheduleChanged();
+    return ok;
+  }
 
   bool isPaused(TimerId id) const override { return manager_.isPaused(id); }
 
@@ -511,10 +550,20 @@ public:
 #endif
 
 private:
+  FORCE_INLINE void notifyScheduleChanged() {
+    if (LIKELY(schedule_hook_ != nullptr)) {
+      unsigned long next_expiry = 0;
+      const bool has_next = manager_.getNextExpiry(next_expiry);
+      schedule_hook_(schedule_hook_ctx_, has_next, next_expiry);
+    }
+  }
+
   TimerCore core_;                         ///< Time source manager
   EventDispatcher* dispatcher_;            ///< Event dispatcher
   volatile bool hw_timer_active_ = false;  ///< Hardware timer status
   volatile bool tick_in_progress_ = false; ///< Re-entrancy guard for tick()
+  ScheduleHook schedule_hook_ = nullptr;   ///< Optional Executor exact-deadline wake hook
+  void* schedule_hook_ctx_ = nullptr;      ///< Opaque context for schedule_hook_
 
   TimerManager<MaxTimers> manager_; ///< Unified timer manager
 

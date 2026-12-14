@@ -42,25 +42,10 @@
 
 esp_netif_t* get_esp_interface_netif(esp_interface_t interface);
 
-#ifndef _WIFI_STRNCPY_DEFINED
-#define _WIFI_STRNCPY_DEFINED
-static size_t _wifi_strncpy(char* dst, const char* src, size_t dst_len) {
-  if (!dst || !src || !dst_len) {
-    return 0;
-  }
-  size_t src_len = strlen(src);
-  if (src_len >= dst_len) {
-    src_len = dst_len;
-  } else {
-    src_len += 1;
-  }
-  memcpy(dst, src, src_len);
-  return src_len;
-}
-#endif
-
 static STAClass* _sta_network_if = NULL;
+static bool s_staFirstConnect = true;
 static bool s_retryWithoutPmf = false;
+static uint32_t s_lastAutoReconnectMs = 0;
 
 static esp_event_handler_instance_t _sta_ev_instance = NULL;
 static void _sta_event_cb(void* arg, esp_event_base_t event_base, int32_t event_id, void* event_data) {
@@ -115,15 +100,18 @@ static void _onStaArduinoEvent(arduino_event_t* ev) {
       ev->event_id > ARDUINO_EVENT_WIFI_STA_LOST_IP) {
     return;
   }
-  static bool first_connect = true;
   log_v("Arduino STA Event: %d - %s", ev->event_id, Network.eventName(ev->event_id));
 
   if (ev->event_id == ARDUINO_EVENT_WIFI_STA_START) {
+    s_staFirstConnect = true;
     _sta_network_if->_setStatus(WL_DISCONNECTED);
     if (esp_wifi_set_ps(WiFi.getSleep()) != ESP_OK) {
       log_e("esp_wifi_set_ps failed");
     }
   } else if (ev->event_id == ARDUINO_EVENT_WIFI_STA_STOP) {
+    s_staFirstConnect = true;
+    s_retryWithoutPmf = false;
+    s_lastAutoReconnectMs = 0;
     _sta_network_if->_setStatus(WL_STOPPED);
   } else if (ev->event_id == ARDUINO_EVENT_WIFI_STA_CONNECTED) {
     s_retryWithoutPmf = false;
@@ -141,13 +129,13 @@ static void _onStaArduinoEvent(arduino_event_t* ev) {
   } else if (ev->event_id == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
     uint8_t reason = ev->event_info.wifi_sta_disconnected.reason;
     // Reason 0 causes crash, use reason 1 (UNSPECIFIED) instead
-    if (!reason) {
+    if (UNLIKELY(!reason)) {
       reason = WIFI_REASON_UNSPECIFIED;
     }
     log_w("Reason: %u - %s", reason, WiFi.STA.disconnectReasonName((wifi_err_reason_t)reason));
     if (reason == WIFI_REASON_NO_AP_FOUND) {
       _sta_network_if->_setStatus(WL_NO_SSID_AVAIL);
-    } else if ((reason == WIFI_REASON_AUTH_FAIL) && !first_connect) {
+    } else if ((reason == WIFI_REASON_AUTH_FAIL) && !s_staFirstConnect) {
       _sta_network_if->_setStatus(WL_CONNECT_FAILED);
     } else if (reason == WIFI_REASON_BEACON_TIMEOUT || reason == WIFI_REASON_HANDSHAKE_TIMEOUT) {
       _sta_network_if->_setStatus(WL_CONNECTION_LOST);
@@ -163,8 +151,11 @@ static void _onStaArduinoEvent(arduino_event_t* ev) {
 
     bool DoReconnect = false;
     if (reason == WIFI_REASON_ASSOC_LEAVE) { // Voluntarily disconnected. Don't reconnect!
-    } else if (first_connect) {              // Retry once for all failure reasons
-      first_connect = false;
+    } else if ((WiFiGenericClass::getStatusBits() & WIFI_SCANNING_BIT) != 0) {
+      // Do not collide with an active Wi-Fi scan (prevents ESP_ERR_WIFI_STATE scan abort)
+      log_d("WiFi AutoReconnect deferred: scan in progress");
+    } else if (s_staFirstConnect) { // Retry once for all failure reasons
+      s_staFirstConnect = false;
       DoReconnect = true;
       log_d("WiFi Reconnect Running");
     } else if (_sta_network_if->getAutoReconnect() && _is_staReconnectableReason(reason)) {
@@ -174,7 +165,15 @@ static void _onStaArduinoEvent(arduino_event_t* ev) {
       _sta_network_if->_setStatus(WL_CONNECT_FAILED);
     }
     if (DoReconnect) {
-      _sta_network_if->disconnect();
+      // Lightweight reconnect-storm guard: prevents 0ms radio spin from starving SoftAP/event loop
+      const uint32_t nowMs = wifi_asm::fast_millis();
+      if (s_lastAutoReconnectMs != 0U && (nowMs - s_lastAutoReconnectMs) < 150U) {
+        vTaskDelay(pdMS_TO_TICKS(50));
+      }
+      s_lastAutoReconnectMs = wifi_asm::fast_millis();
+      if (_sta_network_if->connected()) {
+        _sta_network_if->disconnect();
+      }
       _sta_network_if->connect();
     }
   } else if (ev->event_id == ARDUINO_EVENT_WIFI_STA_GOT_IP) {
@@ -185,6 +184,7 @@ static void _onStaArduinoEvent(arduino_event_t* ev) {
     log_v("STA IP: %u.%u.%u.%u, MASK: %u.%u.%u.%u, GW: %u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3], mask[0], mask[1],
           mask[2], mask[3], gw[0], gw[1], gw[2], gw[3]);
 #endif
+    s_staFirstConnect = true;
     _sta_network_if->_setStatus(WL_CONNECTED);
   } else if (ev->event_id == ARDUINO_EVENT_WIFI_STA_LOST_IP) {
     _sta_network_if->_setStatus(WL_IDLE_STATUS);
@@ -254,8 +254,8 @@ STAClass::~STAClass() {
 
 // STAClass::status() is FORCE_INLINE in WiFiSTA.h
 
-void STAClass::_setStatus(wl_status_t status) {
-  _status = status;
+WIFI_S3_IRAM void STAClass::_setStatus(wl_status_t status) {
+  _status.store(status, std::memory_order_release);
 }
 
 /**
@@ -299,12 +299,15 @@ bool STAClass::onEnable() {
 bool STAClass::onDisable() {
   Network.removeEvent(_wifi_sta_event_handle);
   _wifi_sta_event_handle = 0;
+  s_staFirstConnect = true;
+  s_retryWithoutPmf = false;
+  s_lastAutoReconnectMs = 0;
   // we just set _esp_netif to NULL here, so destroyNetif() does not try to destroy it.
   // That would be done by WiFi.enableSTA(false) if AP is not enabled, or when it gets disabled
   _esp_netif = NULL;
   destroyNetif();
   if (_sta_ev_instance != NULL) {
-    esp_event_handler_unregister(WIFI_EVENT, ESP_EVENT_ANY_ID, &_sta_event_cb);
+    esp_event_handler_instance_unregister(WIFI_EVENT, ESP_EVENT_ANY_ID, _sta_ev_instance);
     _sta_ev_instance = NULL;
   }
   return true;
@@ -349,15 +352,24 @@ bool STAClass::connect() {
     log_e("STA config failed");
     return false;
   }
-  current_conf.sta.pmf_cfg.capable = !s_retryWithoutPmf;
-  if (esp_wifi_set_config(WIFI_IF_STA, &current_conf) != ESP_OK) {
-    log_e("STA config failed");
-    return false;
+  // Only write STA config when PMF capability actually changed (avoids NVS flash wear & cache stalls)
+  const bool desiredPmf = !s_retryWithoutPmf;
+  if (current_conf.sta.pmf_cfg.capable != desiredPmf) {
+    current_conf.sta.pmf_cfg.capable = desiredPmf;
+    if (esp_wifi_set_config(WIFI_IF_STA, &current_conf) != ESP_OK) {
+      log_e("STA config failed");
+      return false;
+    }
   }
 
-  if ((getStatusBits() & ESP_NETIF_HAS_STATIC_IP_BIT) == 0 && !config()) {
-    log_e("STA failed to configure dynamic IP!");
-    return false;
+  if ((getStatusBits() & ESP_NETIF_HAS_STATIC_IP_BIT) == 0) {
+    esp_netif_dhcp_status_t dhcpStatus = ESP_NETIF_DHCP_INIT;
+    if (esp_netif_dhcpc_get_status(_esp_netif, &dhcpStatus) != ESP_OK || dhcpStatus != ESP_NETIF_DHCP_STARTED) {
+      if (!config()) {
+        log_e("STA failed to configure dynamic IP!");
+        return false;
+      }
+    }
   }
 
   esp_err_t err = esp_wifi_connect();
@@ -393,15 +405,22 @@ bool STAClass::connect(const char* ssid, const char* passphrase, int32_t channel
     }
   }
 
-  if (!ssid || *ssid == 0x00 || strlen(ssid) > 32) {
+  const size_t ssidLen = wifi_asm::asm_strlen(ssid);
+  if (UNLIKELY(ssidLen == 0U || ssidLen > 32U)) {
     log_e("SSID too long or missing!");
     return false;
   }
 
-  if (passphrase && strlen(passphrase) > 64) {
+  const size_t passLen = passphrase ? wifi_asm::asm_strlen(passphrase) : 0U;
+  if (UNLIKELY(passLen > 64U)) {
     log_e("passphrase too long!");
     return false;
   }
+
+  // Fresh connection attempt resets first-retry & PMF fallback state
+  s_staFirstConnect = true;
+  s_retryWithoutPmf = false;
+  s_lastAutoReconnectMs = 0;
 
   wifi_config_t conf;
   memset(&conf, 0, sizeof(wifi_config_t));
@@ -409,20 +428,18 @@ bool STAClass::connect(const char* ssid, const char* passphrase, int32_t channel
   conf.sta.scan_method = _scanMethod;
   conf.sta.sort_method = _sortMethod;
   conf.sta.threshold.rssi = -127;
-  conf.sta.pmf_cfg.capable = !s_retryWithoutPmf;
+  conf.sta.pmf_cfg.capable = true;
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(4, 4, 0)
   conf.sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
 #endif
-  if (ssid != NULL && ssid[0] != 0) {
-    _wifi_strncpy((char*)conf.sta.ssid, ssid, 32);
-    if (passphrase != NULL && passphrase[0] != 0) {
-      conf.sta.threshold.authmode = _minSecurity;
-      _wifi_strncpy((char*)conf.sta.password, passphrase, 64);
-    }
-    if (bssid != NULL) {
-      conf.sta.bssid_set = 1;
-      memcpy(conf.sta.bssid, bssid, 6);
-    }
+  wifi_asm::copyWifiField(reinterpret_cast<char*>(conf.sta.ssid), ssid, 32U);
+  if (passLen > 0U) {
+    conf.sta.threshold.authmode = _minSecurity;
+    wifi_asm::copyWifiField(reinterpret_cast<char*>(conf.sta.password), passphrase, 64U);
+  }
+  if (bssid != NULL) {
+    conf.sta.bssid_set = 1;
+    memcpy(conf.sta.bssid, bssid, 6);
   }
 
   esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &conf);
@@ -431,13 +448,18 @@ bool STAClass::connect(const char* ssid, const char* passphrase, int32_t channel
     return false;
   }
 
-  if ((getStatusBits() & ESP_NETIF_HAS_STATIC_IP_BIT) == 0 && !config()) {
-    log_e("STA failed to configure dynamic IP!");
-    return false;
+  if ((getStatusBits() & ESP_NETIF_HAS_STATIC_IP_BIT) == 0) {
+    esp_netif_dhcp_status_t dhcpStatus = ESP_NETIF_DHCP_INIT;
+    if (esp_netif_dhcpc_get_status(_esp_netif, &dhcpStatus) != ESP_OK || dhcpStatus != ESP_NETIF_DHCP_STARTED) {
+      if (!config()) {
+        log_e("STA failed to configure dynamic IP!");
+        return false;
+      }
+    }
   }
 
   if (tryConnect) {
-    esp_err_t err = esp_wifi_connect();
+    err = esp_wifi_connect();
     if (err) {
       log_e("STA connect failed! 0x%x: %s", err, esp_err_to_name(err));
       return false;
@@ -479,22 +501,26 @@ bool STAClass::connect(const char* wpa2_ssid, wpa2_auth_method_t method, const c
     }
   }
 
-  if (!wpa2_ssid || *wpa2_ssid == 0x00 || strlen(wpa2_ssid) > 32) {
+  const size_t ssidLen = wifi_asm::asm_strlen(wpa2_ssid);
+  if (UNLIKELY(ssidLen == 0U || ssidLen > 32U)) {
     log_e("SSID too long or missing!");
     return false;
   }
 
-  if (wpa2_identity && strlen(wpa2_identity) > 64) {
+  const size_t idLen = wpa2_identity ? wifi_asm::asm_strlen(wpa2_identity) : 0U;
+  if (UNLIKELY(idLen > 64U)) {
     log_e("identity too long!");
     return false;
   }
 
-  if (wpa2_username && strlen(wpa2_username) > 64) {
+  const size_t userLen = wpa2_username ? wifi_asm::asm_strlen(wpa2_username) : 0U;
+  if (UNLIKELY(userLen > 64U)) {
     log_e("username too long!");
     return false;
   }
 
-  if (wpa2_password && strlen(wpa2_password) > 64) {
+  const size_t passLen = wpa2_password ? wifi_asm::asm_strlen(wpa2_password) : 0U;
+  if (UNLIKELY(passLen > 64U)) {
     log_e("password too long!");
     return false;
   }
@@ -508,36 +534,46 @@ bool STAClass::connect(const char* wpa2_ssid, wpa2_auth_method_t method, const c
   }
 
   if (ca_pem) {
+    const size_t caLen = wifi_asm::asm_strlen(ca_pem);
 #if __has_include("esp_eap_client.h")
-    esp_eap_client_set_ca_cert((uint8_t*)ca_pem, strlen(ca_pem));
+    esp_eap_client_set_ca_cert((uint8_t*)ca_pem, caLen);
 #else
-    esp_wifi_sta_wpa2_ent_set_ca_cert((uint8_t*)ca_pem, strlen(ca_pem));
+    esp_wifi_sta_wpa2_ent_set_ca_cert((uint8_t*)ca_pem, caLen);
 #endif
   }
 
   if (client_crt) {
+    const size_t crtLen = wifi_asm::asm_strlen(client_crt);
+    const size_t keyLen = client_key ? wifi_asm::asm_strlen(client_key) : 0U;
 #if __has_include("esp_eap_client.h")
-    esp_eap_client_set_certificate_and_key((uint8_t*)client_crt, strlen(client_crt), (uint8_t*)client_key,
-                                           strlen(client_key), NULL, 0);
+    esp_eap_client_set_certificate_and_key((uint8_t*)client_crt, crtLen, (uint8_t*)client_key, keyLen, NULL, 0);
 #else
-    esp_wifi_sta_wpa2_ent_set_cert_key((uint8_t*)client_crt, strlen(client_crt), (uint8_t*)client_key,
-                                       strlen(client_key), NULL, 0);
+    esp_wifi_sta_wpa2_ent_set_cert_key((uint8_t*)client_crt, crtLen, (uint8_t*)client_key, keyLen, NULL, 0);
 #endif
   }
 
+  if (wpa2_identity) {
 #if __has_include("esp_eap_client.h")
-  esp_eap_client_set_identity((uint8_t*)wpa2_identity, strlen(wpa2_identity));
+    esp_eap_client_set_identity((uint8_t*)wpa2_identity, idLen);
 #else
-  esp_wifi_sta_wpa2_ent_set_identity((uint8_t*)wpa2_identity, strlen(wpa2_identity));
+    esp_wifi_sta_wpa2_ent_set_identity((uint8_t*)wpa2_identity, idLen);
 #endif
+  }
   if (method == WPA2_AUTH_PEAP || method == WPA2_AUTH_TTLS) {
+    if (wpa2_username) {
 #if __has_include("esp_eap_client.h")
-    esp_eap_client_set_username((uint8_t*)wpa2_username, strlen(wpa2_username));
-    esp_eap_client_set_password((uint8_t*)wpa2_password, strlen(wpa2_password));
+      esp_eap_client_set_username((uint8_t*)wpa2_username, userLen);
 #else
-    esp_wifi_sta_wpa2_ent_set_username((uint8_t*)wpa2_username, strlen(wpa2_username));
-    esp_wifi_sta_wpa2_ent_set_password((uint8_t*)wpa2_password, strlen(wpa2_password));
+      esp_wifi_sta_wpa2_ent_set_username((uint8_t*)wpa2_username, userLen);
 #endif
+    }
+    if (wpa2_password) {
+#if __has_include("esp_eap_client.h")
+      esp_eap_client_set_password((uint8_t*)wpa2_password, passLen);
+#else
+      esp_wifi_sta_wpa2_ent_set_password((uint8_t*)wpa2_password, passLen);
+#endif
+    }
   }
 #if __has_include("esp_eap_client.h")
   esp_wifi_sta_enterprise_enable(); // set config settings to enable function
@@ -557,9 +593,9 @@ bool STAClass::disconnect(bool eraseap, unsigned long timeout) {
   }
 
   if (timeout) {
-    const unsigned long start = millis();
-    while (connected() && ((millis() - start) < timeout)) {
-      delay(5);
+    const uint32_t start = wifi_asm::fast_millis();
+    while (connected() && ((wifi_asm::fast_millis() - start) < timeout)) {
+      vTaskDelay(pdMS_TO_TICKS(5));
     }
     if (connected()) {
       return false;
@@ -573,7 +609,7 @@ bool STAClass::disconnect(bool eraseap, unsigned long timeout) {
     }
     wifi_config_t conf;
     memset(&conf, 0, sizeof(wifi_config_t));
-    esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &conf);
+    err = esp_wifi_set_config(WIFI_IF_STA, &conf);
     if (err != ESP_OK) {
       log_e("STA clear config failed! 0x%x: %s", err, esp_err_to_name(err));
       return false;
@@ -605,11 +641,27 @@ uint8_t STAClass::waitForConnectResult(unsigned long timeoutLength) {
   if ((WiFiGenericClass::getMode() & WIFI_MODE_STA) == 0) {
     return WL_DISCONNECTED;
   }
-  unsigned long start = millis();
-  while ((!status() || status() >= WL_DISCONNECTED) && (millis() - start) < timeoutLength) {
-    delay(100);
+  const uint32_t start = wifi_asm::fast_millis();
+  for (;;) {
+    const wl_status_t st = status();
+    if (st != WL_IDLE_STATUS && st < WL_DISCONNECTED) {
+      return static_cast<uint8_t>(st);
+    }
+    const uint32_t elapsed = wifi_asm::fast_millis() - start;
+    if (elapsed >= timeoutLength) {
+      return static_cast<uint8_t>(st);
+    }
+    const uint32_t remaining = static_cast<uint32_t>(timeoutLength) - elapsed;
+    const uint32_t slice = wifi_asm::asm_min_u32(remaining, 25U);
+    if (waitStatusBits(ESP_NETIF_HAS_IP_BIT, slice) != 0) {
+      const wl_status_t after = status();
+      if (after == WL_CONNECTED) {
+        return static_cast<uint8_t>(after);
+      }
+      // Allow arduino_events task to finalize WL_CONNECTED status store
+      vTaskDelay(1);
+    }
   }
-  return status();
 }
 
 bool STAClass::setAutoReconnect(bool autoReconnect) {
@@ -683,7 +735,11 @@ String STAClass::SSID() const {
   }
   wifi_config_t conf;
   if (esp_wifi_get_config(WIFI_IF_STA, &conf) == ESP_OK) {
-    return String(reinterpret_cast<char*>(conf.sta.ssid));
+    char ssidBuf[33];
+    const size_t len = wifi_asm::boundedStrLen(reinterpret_cast<const char*>(conf.sta.ssid), 32U);
+    memcpy(ssidBuf, conf.sta.ssid, len);
+    ssidBuf[len] = '\0';
+    return String(ssidBuf);
   }
   return String();
 }
@@ -693,8 +749,14 @@ String STAClass::psk() const {
     return String();
   }
   wifi_config_t conf;
-  esp_wifi_get_config((wifi_interface_t)ESP_IF_WIFI_STA, &conf);
-  return String(reinterpret_cast<char*>(conf.sta.password));
+  if (esp_wifi_get_config((wifi_interface_t)ESP_IF_WIFI_STA, &conf) == ESP_OK) {
+    char passBuf[65];
+    const size_t len = wifi_asm::boundedStrLen(reinterpret_cast<const char*>(conf.sta.password), 64U);
+    memcpy(passBuf, conf.sta.password, len);
+    passBuf[len] = '\0';
+    return String(passBuf);
+  }
+  return String();
 }
 
 uint8_t* STAClass::BSSID(uint8_t* buff) {
@@ -720,12 +782,15 @@ uint8_t* STAClass::BSSID(uint8_t* buff) {
 }
 
 String STAClass::BSSIDstr() {
-  uint8_t* bssid = BSSID();
-  if (!bssid) {
+  if (!started()) {
+    return String();
+  }
+  wifi_ap_record_t info;
+  if (esp_wifi_sta_get_ap_info(&info) != ESP_OK) {
     return String();
   }
   char mac[18];
-  wifi_asm::formatMacStr(bssid, mac);
+  wifi_asm::formatMacStr(info.bssid, mac);
   return String(mac);
 }
 
@@ -749,8 +814,12 @@ size_t STAClass::printDriverInfo(Print& out) const {
   if (esp_wifi_sta_get_ap_info(&info) != ESP_OK) {
     return bytes;
   }
+  char ssidBuf[33];
+  const size_t ssidLen = wifi_asm::boundedStrLen(reinterpret_cast<const char*>(info.ssid), 32U);
+  memcpy(ssidBuf, info.ssid, ssidLen);
+  ssidBuf[ssidLen] = '\0';
   bytes += out.print(",");
-  bytes += out.print((const char*)info.ssid);
+  bytes += out.print(ssidBuf);
   bytes += out.print(",CH:");
   bytes += out.print(info.primary);
   bytes += out.print(",RSSI:");

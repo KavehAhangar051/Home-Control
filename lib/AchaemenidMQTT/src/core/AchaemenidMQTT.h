@@ -7,6 +7,7 @@
 #else
 #include <espMqttClient.h>
 #endif
+#include <Core/Async/Executor.h>
 #include <Optimization/FastFunction.h>
 #include <Optimization/FramedSpscRing.h>
 #include <atomic>
@@ -36,6 +37,9 @@ public:
   bool isConnecting() const { return _connecting.load(std::memory_order_acquire); }
   void setExternalTlsBusyCheck(TlsBusyCheck fn) { _externalTlsBusy = fn; }
 
+  /// Attach Core 1 Executor for 100% event-driven RX drain and zero-idle-CPU reconnect supervision.
+  void attachExecutor(Executor* executor);
+
   /// Core 1 self-healing & reconnect polling (50ms CCOUNT-throttled fast gate).
   HOT_PATH void loop();
 
@@ -46,7 +50,13 @@ public:
   HOT_PATH void processQueue();
 
   /// Producer-side helper: push a raw command frame into the lock-free SPSC ring.
-  HOT_PATH bool enqueueCommand(const uint8_t* payload, size_t length) { return _rxRing.push(payload, length); }
+  HOT_PATH bool enqueueCommand(const uint8_t* payload, size_t length) {
+    const bool pushed = _rxRing.push(payload, length);
+    if (LIKELY(pushed)) {
+      _rxTaskHandle.wake();
+    }
+    return pushed;
+  }
 
   uint32_t getDroppedCommandCount() const { return _rxRing.droppedCount(); }
 
@@ -92,12 +102,17 @@ private:
   std::atomic<uint32_t> _connectStartMs{0};
   uint32_t _lastLoopGateCycle = 0;
   TlsBusyCheck _externalTlsBusy = nullptr;
+  TaskHandle _rxTaskHandle;
+  TaskHandle _healthTaskHandle;
 #ifndef UNIUNO_NATIVE_TEST
   uint32_t _tlsFirstAttemptMs = 0;
   bool _tlsInsecureFallbackApplied = false;
   bool _tlsInsecureLoggedForUnsyncedClock = false;
 #endif
 
+  static AsyncState _rxTaskThunk(void* ctx);
+  static AsyncState _healthTaskThunk(void* ctx);
+  void _pollHealthStep();
   void _onMqttConnect(bool sessionPresent);
   void _onMqttDisconnect();
   void _onMqttMessage(const char* topic, const uint8_t* payload, size_t len, size_t index, size_t total);

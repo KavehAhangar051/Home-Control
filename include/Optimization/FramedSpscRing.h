@@ -12,6 +12,7 @@
 #ifndef ACHAEMENID_OPTIMIZATION_FRAMED_SPSC_RING_H
 #define ACHAEMENID_OPTIMIZATION_FRAMED_SPSC_RING_H
 
+#include <ProjectConfig.h>
 #include <Optimization/CompilerTraits.h>
 #include <atomic>
 #include <cstddef>
@@ -235,9 +236,10 @@ private:
   }
 
   alignas(4) uint8_t buffer_[CapacityBytes];
-  // Separate cache-aligned producer/consumer indices to prevent Core 0 / Core 1 false sharing
-  alignas(32) std::atomic<uint32_t> head_;
-  alignas(32) std::atomic<uint32_t> tail_;
+  // Separate cache-line-aligned producer/consumer indices (64B on ESP32-S3, 32B on ESP32 Classic)
+  // to prevent Core 0 / Core 1 false sharing across the cache bus
+  alignas(ACHAEMENID_CACHE_LINE_BYTES) std::atomic<uint32_t> head_;
+  alignas(ACHAEMENID_CACHE_LINE_BYTES) std::atomic<uint32_t> tail_;
   std::atomic<uint32_t> dropped_;
 };
 

@@ -36,6 +36,8 @@ extern "C" {
 #include <esp_event.h>
 }
 
+#include "WiFiAsm.h"
+
 // -----------------------------------------------------------------------------------------------------------------------
 // ---------------------------------------------------------- Debug
 // ------------------------------------------------------
@@ -46,7 +48,8 @@ extern "C" {
  * @param p Print interface
  */
 void WiFiClass::printDiag(Print& p) {
-  const char* modes[] = {"NULL", "STA", "AP", "STA+AP", "NAN"};
+  static constexpr const char* const kModes[] = {"NULL", "STA", "AP", "STA+AP", "NAN"};
+  static constexpr size_t kModeCount = sizeof(kModes) / sizeof(kModes[0]);
 
   wifi_mode_t mode = WIFI_MODE_NULL;
   esp_wifi_get_mode(&mode);
@@ -55,34 +58,36 @@ void WiFiClass::printDiag(Print& p) {
   wifi_second_chan_t secondChan = WIFI_SECOND_CHAN_NONE;
   esp_wifi_get_channel(&primaryChan, &secondChan);
 
+  const size_t modeIdx = static_cast<size_t>(mode);
   p.print("Mode: ");
-  p.println(modes[mode]);
+  p.println((modeIdx < kModeCount) ? kModes[modeIdx] : "UNKNOWN");
 
   p.print("Channel: ");
   p.println(primaryChan);
-  /*
-        p.print("AP id: ");
-        p.println(wifi_station_get_current_ap_id());
-
-        p.print("Status: ");
-        p.println(wifi_station_get_connect_status());
-    */
 
   wifi_config_t conf;
   memset(&conf, 0, sizeof(wifi_config_t));
   esp_wifi_get_config((wifi_interface_t)WIFI_IF_STA, &conf);
 
-  const char* ssid = reinterpret_cast<const char*>(conf.sta.ssid);
-  p.print("SSID (");
-  p.print(strlen(ssid));
-  p.print("): ");
-  p.println(ssid);
+  char ssidBuf[33];
+  const size_t ssidLen = wifi_asm::boundedStrLen(reinterpret_cast<const char*>(conf.sta.ssid), 32U);
+  memcpy(ssidBuf, conf.sta.ssid, ssidLen);
+  ssidBuf[ssidLen] = '\0';
 
-  const char* passphrase = reinterpret_cast<const char*>(conf.sta.password);
-  p.print("Passphrase (");
-  p.print(strlen(passphrase));
+  p.print("SSID (");
+  p.print(ssidLen);
   p.print("): ");
-  p.println(passphrase);
+  p.println(ssidBuf);
+
+  char passBuf[65];
+  const size_t passLen = wifi_asm::boundedStrLen(reinterpret_cast<const char*>(conf.sta.password), 64U);
+  memcpy(passBuf, conf.sta.password, passLen);
+  passBuf[passLen] = '\0';
+
+  p.print("Passphrase (");
+  p.print(passLen);
+  p.print("): ");
+  p.println(passBuf);
 
   p.print("BSSID set: ");
   p.println(conf.sta.bssid_set);
