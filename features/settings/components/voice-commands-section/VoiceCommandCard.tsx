@@ -5,9 +5,10 @@ import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-red
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Edit2 } from "@/components/ui/hugeicons-groups/controls";
 import { Mic } from "@/components/ui/hugeicons-groups/shell";
-import type { AutomationAction, Macro, Segment, VoiceCommand } from "@/features/iot";
+import type { Macro, Segment, VoiceCommand } from "@/features/iot";
 import { TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
 import { VoiceCommandEditor } from "./VoiceCommandEditor";
+import type { SetVoiceActionRows, VoiceActionRow } from "./voiceActions";
 
 function VoiceCommandCardFrame({
   children,
@@ -48,11 +49,17 @@ function VoiceCommandCardFrame({
 
 interface VoiceCommandViewCardProps {
   cmd: VoiceCommand;
+  summary: string;
   onEditStart: () => void;
   onDelete: () => void;
 }
 
-export function VoiceCommandViewCard({ cmd, onEditStart, onDelete }: VoiceCommandViewCardProps) {
+export function VoiceCommandViewCard({
+  cmd,
+  summary,
+  onEditStart,
+  onDelete,
+}: VoiceCommandViewCardProps) {
   const { ref, dissolving, dissolve } = useDissolve<HTMLDivElement>();
 
   const handleConfirmDelete = async () => {
@@ -69,10 +76,13 @@ export function VoiceCommandViewCard({ cmd, onEditStart, onDelete }: VoiceComman
           </div>
           <div className="min-w-0 space-y-1.5">
             <span className="block break-words text-sm font-semibold leading-6 text-text-primary sm:text-base">
-              &quot;{cmd.phrase}&quot;
+              «<bdi>{cmd.phrase}</bdi>»
             </span>
+            <p className="wrap-anywhere text-sm leading-6 text-text-primary">
+              {summary || "بدون عملیات · فرمان را ویرایش کنید"}
+            </p>
             <span className="block text-xs leading-5 text-text-secondary">
-              {cmd.actions.length} عملیات ·{" "}
+              {cmd.actions.length.toLocaleString("fa-IR")} عملیات ·{" "}
               {cmd.matchingMode === "exact" ? "تطبیق دقیق" : "تطبیق هوشمند"}
             </span>
           </div>
@@ -104,8 +114,8 @@ interface VoiceCommandEditCardProps {
   setNewCommandPhrase: (val: string) => void;
   matchingMode: "semantic" | "exact";
   setMatchingMode: (val: "semantic" | "exact") => void;
-  tempActions: AutomationAction[];
-  setTempActions: (val: AutomationAction[]) => void;
+  tempActions: VoiceActionRow[];
+  setTempActions: SetVoiceActionRows;
   onSave: () => void;
   onCancel: () => void;
   segments: Segment[];

@@ -1,3 +1,9 @@
+## Dashboard 1.54.0 — Voice settings and command editing
+
+- Activate an installed speech model and its engine together, including on import. Switch back to manual Android speech without deleting models.
+- Show live capture separately from pending microphone requests, and separate recognition settings from battery and background behavior.
+- Show command targets and states, reject empty commands, and keep duplicate draft operations independently editable.
+
 ## Dashboard 1.53.0 / Native 1.16.1 (79251) — Offline voice setup
 
 - Select Sherpa automatically when activating a model without active Vosk. Keep the preferred engine when both are available and offer a direct switch for earlier installs.
