@@ -76,9 +76,7 @@ function CardHeader({
               type="button"
               ref={handleRef}
               aria-label={`جابه‌جایی کارت ${segment.title}`}
-              className={`touch-none flex items-center justify-center rounded-lg border border-transparent text-text-muted md:hover:text-text-primary md:hover:bg-secondary md:hover:border-border-color active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-grab active:cursor-grabbing transition-[color,background-color,border-color,transform] duration-150 shrink-0 ${
-                isUltraCompact ? "size-6" : "size-7"
-              }`}
+              className="touch-none flex size-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-transparent text-text-muted transition-[color,background-color,border-color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-grab active:cursor-grabbing md:hover:text-text-primary md:hover:bg-secondary md:hover:border-border-color"
             >
               <GripVertical className="size-3.5" strokeWidth={2} />
             </button>

@@ -1,5 +1,5 @@
 import { Sparkles, Square } from "lucide-react";
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import dynamic from "next/dynamic";
 import React from "react";
 import { createPortal } from "react-dom";
@@ -91,7 +91,8 @@ export default function SegmentSettingsMenu({
   const isSegmentFlashing = useIsSegmentFlashing(segment.id);
   const liveAnalogValue = useIoTStore((s) => s.pinsAnalogValue[segment.pin]);
   const livePwmResolution = useIoTStore((s) => s.pinsPwmResolution[segment.pin]);
-  const reduceMotion = useDashboardReducedMotion();
+  const systemReduced = useReducedMotion();
+  const reduceMotion = useDashboardReducedMotion() || systemReduced === true;
   const isAnalogOutput = isAnalogOutputSegment(segment);
   const isAnalogInput = isAnalogInputSegment(segment);
   const isReadOnlyInput = isReadOnlyInputSegment(segment);
@@ -183,14 +184,24 @@ export default function SegmentSettingsMenu({
                     {segment.title}
                   </span>
                   <span className="block text-[10px] tabular-nums text-text-muted">
-                    پایه {segment.pin} ·{" "}
-                    {isAnalogOutput
-                      ? `${currentPercent}% (${currentDuty}/${maxDuty})`
-                      : isAnalogInput
-                        ? `${adcPercent}% · ~${adcVoltage}V (${adcRaw}/${adcMax})`
-                        : isPinOn
-                          ? "روشن"
-                          : "خاموش"}
+                    پایه{" "}
+                    <bdi dir="ltr" className="tabular-nums">
+                      {segment.pin}
+                    </bdi>{" "}
+                    ·{" "}
+                    {isAnalogOutput ? (
+                      <bdi dir="ltr" className="tabular-nums">
+                        {currentPercent}% ({currentDuty}/{maxDuty})
+                      </bdi>
+                    ) : isAnalogInput ? (
+                      <bdi dir="ltr" className="tabular-nums">
+                        {adcPercent}% · ~{adcVoltage}V ({adcRaw}/{adcMax})
+                      </bdi>
+                    ) : isPinOn ? (
+                      "روشن"
+                    ) : (
+                      "خاموش"
+                    )}
                   </span>
                 </div>
               </div>
@@ -252,7 +263,7 @@ export default function SegmentSettingsMenu({
                       handleUpdateOutputCategory(segment.id, next);
                     }
                   }}
-                  className="h-9 rounded-xl font-sans text-xs"
+                  className="min-h-11 rounded-xl font-sans text-xs"
                 >
                   {OUTPUT_DEVICE_CATEGORY_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value} className="bg-card-bg-solid">
@@ -275,7 +286,7 @@ export default function SegmentSettingsMenu({
                     variant={isFlashingHere ? "destructive" : "accent"}
                     size="sm"
                     onClick={() => toggleSingleSegmentFlasher(segment.id)}
-                    className="min-h-8 gap-1 px-2 text-[11px] font-semibold"
+                    className="min-h-11 min-w-11 gap-1 px-2 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                   >
                     {isFlashingHere ? (
                       <>
@@ -297,7 +308,7 @@ export default function SegmentSettingsMenu({
                       setActiveLightingTab("flasher");
                       setActiveWorkspaceView("lighting");
                     }}
-                    className="min-h-8 px-2 text-[11px] font-semibold"
+                    className="min-h-11 min-w-11 px-2 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                   >
                     مدیریت روشنایی
                   </Button>
@@ -312,7 +323,7 @@ export default function SegmentSettingsMenu({
                   حذف این قطعه از داشبورد
                 </span>
                 <DeleteButton
-                  size="sm"
+                  size="default"
                   resetAfter={0}
                   onConfirm={() => {
                     onCloseMenu();

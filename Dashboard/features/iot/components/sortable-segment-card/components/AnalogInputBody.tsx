@@ -1,5 +1,6 @@
 "use client";
 
+import { useReducedMotion } from "motion/react";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
@@ -48,7 +49,8 @@ function AnalogInputBody({
 }: AnalogInputBodyProps) {
   const dashboard = useOptionalDashboardActions();
   const dashboardReduced = useDashboardReducedMotion();
-  const shouldAnimate = animationsEnabled && !dashboardReduced;
+  const systemReduced = useReducedMotion();
+  const shouldAnimate = animationsEnabled && !dashboardReduced && systemReduced !== true;
   const handleReadAnalogInput = dashboard?.handleReadAnalogInput;
   const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
   const liveAnalogValue = useIoTStore((s) => s.pinsAnalogValue[segment.pin]);
@@ -124,7 +126,7 @@ function AnalogInputBody({
   const density = getSegmentTileDensity(isUltraCompact, isCompact, hasExternalHeader);
   const showEmojiIcon = Boolean(segment.icon) && !hasIcon(segment.icon);
   const radiusClass = hasExternalHeader ? "rounded-none rounded-b-[15px]" : "rounded-xl";
-  const topRowInsetClass = hasExternalHeader ? "" : "pe-14";
+  const topRowInsetClass = hasExternalHeader ? "" : "pe-24";
   const isAlertHigh = hasThreshold && isPinOn;
 
   const gaugeIcon = useMemo(
@@ -212,7 +214,9 @@ function AnalogInputBody({
       data-animate-icon-parent
       className={`flex flex-col justify-between size-full text-start transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${radiusClass} ${density.container} ${surfaceTone}`}
     >
-      <div className={`flex items-center gap-2.5 sm:gap-3 w-full min-w-0 ${topRowInsetClass}`}>
+      <div
+        className={`flex items-center gap-2.5 @sm/segment:gap-3 w-full min-w-0 ${topRowInsetClass}`}
+      >
         <div
           aria-hidden="true"
           className={`flex items-center justify-center rounded-lg transition-colors duration-150 shrink-0 ${density.badge} ${badgeTone}`}
@@ -227,7 +231,7 @@ function AnalogInputBody({
         </div>
 
         <div className="min-w-0 flex-1 text-start">
-          <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0 @xs/segment:flex-nowrap">
             <span
               className={`min-w-0 truncate font-sans font-medium text-text-primary leading-snug ${density.title}`}
             >
@@ -318,7 +322,7 @@ function AnalogInputBody({
                 type="button"
                 onClick={handleInstantRead}
                 aria-label={`خواندن آنی ${segment.title}`}
-                className={`flex shrink-0 items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-accent3/60 hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation ${isUltraCompact ? "size-7" : isCompact ? "size-8" : "size-9"}`}
+                className={`flex shrink-0 items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-accent3/60 hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation size-11 min-h-11 min-w-11`}
               >
                 <RefreshCw
                   className={`${isUltraCompact ? "size-3" : "size-3.5"} ${isRefreshing ? "animate-spin text-accent3" : ""}`}
