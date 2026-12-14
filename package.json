@@ -15,7 +15,7 @@
     "bench": "bun run bench:sync && bun run bench:async",
     "check": "bun run version:check && bun run verify:ci",
     "clean": "node -e \"['.next', 'out', 'tsconfig.tsbuildinfo'].forEach(p => require('fs').rmSync(p, { recursive: true, force: true }))\"",
-    "lint:ox": "oxlint --deny-warnings app components features lib",
+    "lint:ox": "oxlint --deny-warnings --format json app components features lib",
     "analyze:export": "next analyze export",
     "rtk": "bash ./tools/rtk.sh",
     "rtk:gain": "bash ./tools/rtk.sh gain",
