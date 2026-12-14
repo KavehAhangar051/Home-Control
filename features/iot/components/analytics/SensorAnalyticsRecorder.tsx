@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
@@ -14,7 +14,10 @@ import {
   SENSOR_HISTORY_UPDATED_EVENT,
   type SensorHistory,
 } from "./sensorAnalytics";
-import { loadSensorHistory, saveSensorHistoryEntries } from "@/features/iot/services/analytics/sensorHistoryDb";
+import {
+  loadSensorHistory,
+  saveSensorHistoryEntries,
+} from "@/features/iot/services/analytics/sensorHistoryDb";
 
 const SAMPLE_INTERVAL_MS = 30_000;
 
@@ -40,6 +43,8 @@ function readSensorValue(segment: Segment, pinValues: Record<string, number>): n
  * and never uploads telemetry.
  */
 export default function SensorAnalyticsRecorder() {
+  const [announcement, setAnnouncement] = useState("");
+
   useEffect(() => {
     let disposed = false;
     let isHydrated = false;
@@ -99,9 +104,17 @@ export default function SensorAnalyticsRecorder() {
 
       const state = useIoTStore.getState();
 
-      if (!state.isPageVisible || document.visibilityState === "hidden") return;
+      if (!state.isPageVisible || document.visibilityState === "hidden") {
+        setAnnouncement("ثبت تاریخچه هنگام پنهان بودن صفحه مکث شده است.");
 
-      if (!state.isLocalWebSocketConnected && !state.isMqttDeviceOnline) return;
+        return;
+      }
+
+      if (!state.isLocalWebSocketConnected && !state.isMqttDeviceOnline) {
+        setAnnouncement("برای ثبت خوانش تازه، اتصال سخت‌افزار لازم است.");
+
+        return;
+      }
 
       const now = Date.now();
       let next = history;
@@ -129,6 +142,7 @@ export default function SensorAnalyticsRecorder() {
       if (!hasChanges) return;
 
       history = next;
+      setAnnouncement("خوانش تازه سنسور به‌صورت محلی ثبت شد.");
       scheduleDeltaWrite();
 
       window.dispatchEvent(
@@ -147,6 +161,7 @@ export default function SensorAnalyticsRecorder() {
 
       history = merged;
       isHydrated = true;
+      setAnnouncement("ثبت محلی تاریخچه سنسورها آماده است.");
       sample();
     });
 
@@ -173,5 +188,9 @@ export default function SensorAnalyticsRecorder() {
     };
   }, []);
 
-  return null;
+  return (
+    <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+      {announcement}
+    </p>
+  );
 }
