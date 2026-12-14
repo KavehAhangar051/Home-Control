@@ -61,7 +61,13 @@ static void onAnalogChanged_cached(const AnalogInputChange& ch, const RuleConfig
     PinStateChangedEvent changed{
         ch.pin,       ch.thresholdState, false, PinStateChangeOrigin::PhysicalInput, static_cast<int16_t>(ch.value),
         ch.resolution};
-    eventBus.dispatch(changed);
+    if (ch.thresholdChanged) {
+      eventBus.dispatch(changed);
+    } else {
+      // Pure analog value changes coalesce per-pin in the lock-free async ring to prevent
+      // rapid ADC bursts from saturating WebSocket/MQTT buffers.
+      eventBus.postCoalesced(changed, static_cast<uint32_t>(ch.pin) + 1U, uniuno::EventPriority::Low);
+    }
   }
   if ((ch.rangeMaskChanged || (ch.valueChanged && r.hasProportionalActions())) && ruleEngine) {
     ruleEngine->handleAnalogInput(ch, r);

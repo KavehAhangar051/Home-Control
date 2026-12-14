@@ -94,6 +94,9 @@ public:
   /** @brief Returns the internal slot index (0..Capacity-1). */
   FORCE_INLINE uint8_t getIndex() const { return index_; }
 
+  /** @brief Returns the slot generation token for IRAM-safe wake/cancel packing. */
+  FORCE_INLINE uint16_t getGeneration() const { return generation_; }
+
   /**
    * @brief Binds this task to an event from an EventDispatcher.
    * When the event is dispatched, this task is awakened in ~1-2 CPU cycles.
