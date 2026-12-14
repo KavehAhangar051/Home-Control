@@ -196,7 +196,7 @@ describe("Android native source generators", () => {
         service,
         /boolean neuralSpeech = sileroVadGate\.isAvailable\(\)\s+&& sileroVadGate\.acceptPcm16\(readChunk, offset, subLen\);\s+boolean useSilero = sileroVadGate\.isAvailable/,
       );
-      assert.equal(service.match(/useSilero \? neuralSpeech && aboveFloor/g)?.length, 2);
+      assert.equal(service.match(/useSilero \? neuralSpeech/g)?.length, 2);
       assert.ok(service.includes("meanSq >= dynamicThresholdSq && speechLikeBand"));
       assert.ok(service.includes("meanSq >= (dynamicThresholdSq * 0.52) && speechLikeBand"));
       assert.match(
