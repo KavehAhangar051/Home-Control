@@ -189,6 +189,7 @@ interface VoicePreferences {
   voskGrammarBiasEnabled: boolean;
   alwaysOnWakeWordEnabled: boolean;
   alwaysOnWakeWord: string;
+  alwaysOnWakeFeedbackEnabled: boolean;
   alwaysOnSensitivity: "quiet" | "balanced" | "noisy";
   alwaysOnFeedbackNotification: boolean;
   alwaysOnConversationGuardEnabled: boolean;
@@ -539,6 +540,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           voskGrammarBiasEnabled: true,
           alwaysOnWakeWordEnabled: true,
           alwaysOnWakeWord: "هی خانه",
+          alwaysOnWakeFeedbackEnabled: true,
           alwaysOnSensitivity: "quiet",
           alwaysOnFeedbackNotification: true,
           alwaysOnConversationGuardEnabled: true,
@@ -726,6 +728,9 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 persisted.alwaysOnWakeWord.trim().length > 0
                   ? persisted.alwaysOnWakeWord
                   : "هی خانه",
+              alwaysOnWakeFeedbackEnabled: isJsonBoolean(persisted.alwaysOnWakeFeedbackEnabled)
+                ? persisted.alwaysOnWakeFeedbackEnabled
+                : true,
               alwaysOnSensitivity,
               ...(version < 16 && {
                 alwaysOnVoiceEnabled: true,
@@ -795,6 +800,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             voskGrammarBiasEnabled: state.voskGrammarBiasEnabled,
             alwaysOnWakeWordEnabled: state.alwaysOnWakeWordEnabled,
             alwaysOnWakeWord: state.alwaysOnWakeWord,
+            alwaysOnWakeFeedbackEnabled: state.alwaysOnWakeFeedbackEnabled,
             alwaysOnSensitivity: state.alwaysOnSensitivity,
             alwaysOnFeedbackNotification: state.alwaysOnFeedbackNotification,
             alwaysOnConversationGuardEnabled: state.alwaysOnConversationGuardEnabled,

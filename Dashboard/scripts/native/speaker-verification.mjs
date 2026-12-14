@@ -342,7 +342,7 @@ object SpeakerVerification {
         }
         val stamp = if (status.source == "user") {
             val f = modelFile(context)
-            "user:${f.length()}:${f.lastModified()}"
+            "user:" + f.length() + ":" + f.lastModified()
         } else {
             "asset"
         }

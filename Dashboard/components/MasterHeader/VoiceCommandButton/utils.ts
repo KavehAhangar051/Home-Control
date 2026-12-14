@@ -1239,15 +1239,41 @@ function stripTrailingPunctuation(trimmed: string): string {
 /**
  * Fuzzy Persian wake-word matcher for Always-On listening.
  */
+function normalizeWakeWordColloquialForm(value: string): string {
+  return value
+    .replaceAll("خونه", "خانه")
+    .replace(/(^|\\s)هی(?=خانه)/g, "$1هی ");
+}
+
+/**
+ * Fuzzy Persian wake-word matcher for Always-On listening.
+ * Normalizes the common spoken "هیخونه" form before matching the configured "هی خانه" wake word.
+ */
 export function matchWakeWord(transcript: string, wakeWord: string): WakeWordMatchResult {
   const direct = extractAfterWakeWord(transcript, wakeWord, normalizePhonetics, computeSimilarity);
 
   if (direct.matched) return direct;
 
-  const splitTranscript = splitGluedPersianTokens(transcript);
+  const normalizedTranscript = normalizeWakeWordColloquialForm(transcript);
+  const normalizedWakeWord = normalizeWakeWordColloquialForm(wakeWord);
+  const normalized = extractAfterWakeWord(
+    normalizedTranscript,
+    normalizedWakeWord,
+    normalizePhonetics,
+    computeSimilarity,
+  );
 
-  if (splitTranscript && splitTranscript !== transcript) {
-    return extractAfterWakeWord(splitTranscript, wakeWord, normalizePhonetics, computeSimilarity);
+  if (normalized.matched) return normalized;
+
+  const splitTranscript = splitGluedPersianTokens(normalizedTranscript);
+
+  if (splitTranscript && splitTranscript !== normalizedTranscript) {
+    return extractAfterWakeWord(
+      splitTranscript,
+      normalizedWakeWord,
+      normalizePhonetics,
+      computeSimilarity,
+    );
   }
 
   return direct;

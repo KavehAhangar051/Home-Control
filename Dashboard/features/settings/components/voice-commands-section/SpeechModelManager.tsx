@@ -53,7 +53,7 @@ function formatModelSize(bytes: number): string {
   return `${Math.round(bytes / 1024)} کیلوبایت`;
 }
 
-function formatActiveEngineBadge(language: string, status: AndroidSpeechEngineStatus): string {
+function formatActiveEngineBadge(language: string, status?: AndroidSpeechEngineStatus): string {
   const languageLabel = formatModelLanguage(language);
 
   if (status === "ready") return `${languageLabel} · آماده در حافظه`;
