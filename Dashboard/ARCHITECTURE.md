@@ -1,25 +1,37 @@
-# ARCHITECTURE.md — Fast AI / SI Orientation Map
+# ARCHITECTURE.md — Fast AI / SI Repo Map
 
-Use this file at the start of a session or task to understand **Home-Control-Dashboard** quickly and open only the files relevant to your work—avoiding broad repository scans and unrelated files.
+Purpose: Give AI/SI agents a compact, accurate map of **Home-Control-Dashboard** on first read so they open only relevant files and avoid reading unrelated directories or bloated docs.
 
-## 1. System at a Glance
-- **Web Dashboard & UI:** Next.js + React + TypeScript (`app/`, `components/`, `features/`, `lib/`, `styles/`).
-- **Mobile & Native Layer:** Capacitor integration and native/mobile docs/config (`capacitor.config.json`, `docs/native/`, `docs/ANDROID-*.md`, `docs/IOS-*.md`).
-- **Realtime, Device & Hardware Bridges:** WebSocket/BLE/ESP32/device protocols and safety boundaries (`docs/websocket-protocol-*.md`, `docs/BLE-TRANSPORT.md`, `docs/AI-HARDWARE-ACTION-BOUNDARY.md`).
-- **Voice, AI & Spatial Views:** Voice recognition/intelligence, automation workflows, and 3D/spatial features (`docs/VOICE-AI-GUIDE.md`, `docs/smart-home-voice-intelligence.md`, `docs/3D-SPATIAL-VIEW-IMPLEMENTATION-PROMPT.md`).
-- **Alternative / Experimental Runtimes:** `rust/` and `assemblyscript/` (touch only when the task targets them).
+## 1. System Shape
+- **Frontend & App Shell:** Next.js App Router (`app/`), shared UI/motion/visualization building blocks (`components/`), and domain feature modules (`features/`).
+- **Shared Utilities, Protocols & Platform Bridges:** Core helpers, WebSocket/device/capability utilities, local persistence, audio/notifications, and Capacitor native bridges (`lib/`).
+- **Hardware, Embedded & Compute Modules:** Microcontroller/ESP32/sensor/transport specs and low-level modules (`docs/`, `rust/`, `assemblyscript/`).
+- **Agent & Governance Layer:** Root and `.github/` instructions, `.ai-architect/` contracts/plans, and on-demand skills (`agents/skills/`).
 
-## 2. Where to Look by Task Type
-| Task Type | Read First (Targeted) | Avoid Reading Unless Needed |
+## 2. Where To Look by Task Type
+| Task Type | Start Here | Usually Skip |
 | :--- | :--- | :--- |
-| **UI, Layout & Styling** | `app/`, `components/`, `features/`, `styles/`, `DESIGN.md` | `rust/`, `assemblyscript/`, unrelated `docs/` |
-| **WebSocket / Device Protocols** | `docs/websocket-protocol-esp32.md`, `docs/websocket-protocol-keys-events.md`, `docs/AI-HARDWARE-ACTION-BOUNDARY.md` | UI styling files, `CHANGELOG.md`, `NATIVE-APP-ROADMAP.md` |
-| **Hardware & Actuation Safety** | `docs/AI-HARDWARE-ACTION-BOUNDARY.md`, `.ai-architect/architecture-contract.yaml` | Feature/UI files unrelated to device execution |
-| **Mobile / Capacitor / Voice / 3D** | `capacitor.config.json`, relevant `docs/*` for that module, `agents/skills/` (only 1–3 matching skills) | Entire `agents/skills/` catalog or large roadmaps |
-| **Tests, Lint & Code Quality** | `package.json`, `biome.json`, `knip.json`, `tests/`, `docs/TESTING.md` | `CHANGELOG.md`, `ARCHITECTURE-CONFORMANCE.md` |
+| **Dashboard UI, layout, charts, motion** | `app/`, `components/`, `features/dashboard/`, `features/lighting/` | `rust/`, `assemblyscript/`, unrelated `agents/skills/` |
+| **IoT, devices, WebSocket, protocols** | `features/iot/`, `lib/`, `docs/websocket-protocol-esp32.md`, `docs/websocket-protocol-keys-events.md` | `components/animate-ui/`, `components/custom-cursor/`, `components/dissolve/` |
+| **Auth, user session, settings, sync** | `features/auth/`, `features/settings/`, `lib/authSessionBridge.ts`, `lib/localDb/` | `components/stageshow/`, 3D/visual skills |
+| **Mobile / Android / Capacitor** | `capacitor.config.json`, `lib/capacitor/`, `lib/permissions.ts`, `lib/haptics.ts` | unrelated `agents/skills/` |
+| **Voice / AI features** | `lib/audio/`, `docs/VOICE-AI-GUIDE.md`, `docs/smart-home-voice-intelligence.md` | unrelated feature folders |
+| **Hardware safety & live actions** | `docs/AI-HARDWARE-ACTION-BOUNDARY.md`, `.ai-architect/architecture-contract.yaml` | bulk-reading `agents/skills/` |
+| **Tests, linting, static checks** | `tests/`, `package.json`, `biome.json`, `knip.json`, `docs/TESTING.md` | large roadmap/audit docs unless requested |
 
-## 3. Rules to Prevent Context Waste & Unsafe Actions
-- **Open only relevant files:** Inspect specific directories/files for your task instead of loading large docs (`CHANGELOG.md`, `NATIVE-APP-ROADMAP.md`, `ARCHITECTURE-CONFORMANCE.md`) or scanning every skill in `agents/skills/`.
-- **Precedence:** Always respect `docs/AI-HARDWARE-ACTION-BOUNDARY.md`, `.ai-architect/architecture-contract.yaml`, and `AGENTS.md`.
-- **Hardware safety:** Default to read, simulation, or dry-run for physical actuators, relays/contactors, locks, and live device actions unless explicit confirmation and safe boundaries are established.
-- **Verify & report:** Run relevant checks and report exact results along with any skipped checks.
+## 3. Directory Map (High-Signal Paths)
+- `app/` — Next.js routes, `layout.tsx`, `page.tsx`, global/theme styles, `download/`.
+- `components/` — Reusable UI (`ui/`, `reui/`), headers/layout (`MasterHeader*`, `layout/`), charts/gauges (`charts/`, `gauge/`), motion/effects (`motion/`, `animate-ui/`, `dissolve/`, `custom-cursor/`, `stageshow/`).
+- `features/` — Domain slices: `auth/`, `dashboard/`, `iot/`, `lighting/`, `settings/`.
+- `lib/` — Shared runtime code: `audio/`, `capacitor/`, `contracts/`, `hooks/`, `localDb/`, `motion/`, `notifications/`, `versioning/`, plus capability, retry, frame/perf, and i18n/text helpers.
+- `docs/` — Protocols, testing, security, reliability, hardware boundaries, and task/feature specs.
+- `tests/` — Test suites and fixtures.
+- `scripts/` & `tools/` — Build, check, and helper scripts.
+- `rust/` & `assemblyscript/` — Native/Wasm or specialized compute modules.
+- `agents/skills/` — On-demand skills; open only 1–3 matching the active task.
+- `.ai-architect/` — `project-context.md`, `architecture-contract.yaml`, `implementation-plan.md`, `decisions/`.
+
+## 4. Reading Rules for AI / SI
+1. Check `docs/AI-HARDWARE-ACTION-BOUNDARY.md`, `.ai-architect/architecture-contract.yaml`, and `AGENTS.md` for rules and safety limits.
+2. Open 2–4 targeted files matching the task instead of scanning whole trees or reading long historical/roadmap docs upfront.
+3. Default to safe inspection/simulation for physical/hardware actions, and report exact check results before finishing.
