@@ -1,41 +1,30 @@
+import { splitGluedPersianTokens } from "@/features/iot/utils/voiceIntentMatching";
+import { startWebVoiceAudioMonitor } from "@/lib/audio/voiceAudioWorklet";
 import { debugLog } from "@/lib/debug";
 
-interface SpeechRecognitionAlternativeLike {
-  transcript?: string;
+export interface SpeechRecognitionResultEvent {
+  results: {
+    length: number;
+    [index: number]: {
+      isFinal?: boolean;
+      [alternativeIndex: number]: {
+        transcript: string;
+      };
+    };
+  };
 }
 
-interface SpeechRecognitionResultLike {
-  isFinal?: boolean;
-  length: number;
-  [index: number]: SpeechRecognitionAlternativeLike | undefined;
-}
-
-interface SpeechRecognitionResultListLike {
-  length: number;
-  [index: number]: SpeechRecognitionResultLike | undefined;
-}
-
-interface SpeechRecognitionEventLike {
-  resultIndex?: number;
-  results: SpeechRecognitionResultListLike;
-}
-
-interface SpeechRecognitionErrorEventLike {
-  error?: string;
-}
-
-interface SpeechGrammarListLike {
-  addFromString: (grammar: string, weight?: number) => void;
+export interface SpeechRecognitionErrorEvent {
+  error: string;
 }
 
 export interface SpeechRecognitionInstance {
-  lang: string;
   continuous: boolean;
   interimResults: boolean;
-  maxAlternatives: number;
-  grammars?: SpeechGrammarListLike;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  lang: string;
+  onstart: (() => void) | null;
+  onresult: ((event: SpeechRecognitionResultEvent) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEvent) => void) | null;
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
@@ -44,145 +33,125 @@ export interface SpeechRecognitionInstance {
 
 export type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
 
-export type SpeechGrammarListConstructor = new () => SpeechGrammarListLike;
+export function getSpeechRecognitionErrorMessage(errorCode: string): string {
+  switch (errorCode) {
+    case "not-allowed":
+    case "service-not-allowed":
+      return "دسترسی به میکروفون مسدود است. مجوز میکروفون را بررسی کنید و داشبورد را با HTTPS باز کنید.";
+    case "audio-capture":
+      return "میکروفونی روی دستگاه یافت نشد یا در دسترس نیست.";
+    case "no-speech":
+      return "صدایی دریافت نشد. میکروفون را نزدیک‌تر کنید و دوباره امتحان کنید.";
+    case "network":
+      return "سرویس تشخیص گفتار در دسترس نیست؛ اتصال اینترنت را بررسی کنید.";
+    case "language-not-supported":
+    case "language-unavailable":
+      return "تشخیص گفتار فارسی در سرویس این مرورگر در دسترس نیست.";
+    default:
+      return "شروع یا ادامه تشخیص فرمان صوتی ناموفق بود.";
+  }
+}
 
-const MAX_RECOGNITION_ALTERNATIVES = 5;
+export function resolveSpeechRecognitionConstructor(
+  win?: Partial<
+    Window & {
+      SpeechRecognition?: SpeechRecognitionConstructor;
+      webkitSpeechRecognition?: SpeechRecognitionConstructor;
+    }
+  >,
+): SpeechRecognitionConstructor | undefined {
+  const target = win ?? (typeof window !== "undefined" ? window : undefined);
 
-function getSpeechGrammarListConstructor(): SpeechGrammarListConstructor | null {
-  if (typeof window === "undefined") return null;
+  if (!target) return undefined;
 
-  const speechWindow = window as unknown as {
-    SpeechGrammarList?: SpeechGrammarListConstructor;
-    webkitSpeechGrammarList?: SpeechGrammarListConstructor;
+  // SAFETY: SpeechRecognition and webkitSpeechRecognition are optional browser speech API constructors
+  return (
+    (target as { SpeechRecognition?: SpeechRecognitionConstructor }).SpeechRecognition ||
+    (target as { webkitSpeechRecognition?: SpeechRecognitionConstructor }).webkitSpeechRecognition
+  );
+}
+
+export function extractTranscriptText(event: SpeechRecognitionResultEvent): string {
+  const parts: string[] = [];
+
+  for (let i = 0; i < event.results.length; ++i) {
+    const segment = event.results[i][0]?.transcript?.trim();
+
+    if (segment) parts.push(segment);
+  }
+
+  return parts.join(" ");
+}
+
+function extractFinalTranscriptText(event: SpeechRecognitionResultEvent): string {
+  const parts: string[] = [];
+
+  for (let i = 0; i < event.results.length; ++i) {
+    const result = event.results[i];
+
+    if (result.isFinal === false) continue;
+
+    const segment = result[0]?.transcript?.trim();
+
+    if (segment) parts.push(segment);
+  }
+
+  return parts.join(" ");
+}
+
+/**
+ * Extracts deduplicated N-best final alternatives and appends glued-token split
+ * fallback hypotheses when offline ASR merges Persian words together.
+ */
+export function buildSpeechRecognitionAlternatives(event: SpeechRecognitionResultEvent): string[] {
+  const seen = new Set<string>();
+  const primaryParts: string[] = [];
+  const altParts: string[] = [];
+
+  for (let i = 0; i < event.results.length; i++) {
+    const result = event.results[i];
+
+    if (result.isFinal === false) continue;
+
+    const first = result[0]?.transcript?.trim();
+
+    if (first) primaryParts.push(first);
+
+    const second = result[1]?.transcript?.trim();
+
+    if (second) altParts.push(second);
+  }
+
+  const out: string[] = [];
+
+  const pushUnique = (value: string) => {
+    const clean = value.replace(/\s+/g, " ").trim();
+
+    if (!clean || seen.has(clean)) return;
+
+    seen.add(clean);
+    out.push(clean);
+
+    const split = splitGluedPersianTokens(clean);
+
+    if (split && split !== clean && !seen.has(split)) {
+      seen.add(split);
+      out.push(split);
+    }
   };
 
-  return speechWindow.SpeechGrammarList ?? speechWindow.webkitSpeechGrammarList ?? null;
-}
+  if (primaryParts.length > 0) pushUnique(primaryParts.join(" "));
 
-function escapeJsgfToken(phrase: string): string {
-  return phrase.replace(/[\\;|<>()[\]{}*+?=/"]/g, " ").replace(/\s+/g, " ").trim();
-}
+  if (altParts.length > 0) pushUnique(altParts.join(" "));
 
-function applyContextualGrammar(
-  recognition: SpeechRecognitionInstance,
-  contextualPhrases?: string[],
-): void {
-  if (!contextualPhrases || contextualPhrases.length === 0) return;
-
-  const GrammarList = getSpeechGrammarListConstructor();
-
-  if (!GrammarList) return;
-
-  const validPhrases = Array.from(
-    new Set(contextualPhrases.map(escapeJsgfToken).filter((phrase) => phrase.length >= 2)),
-  ).slice(0, 80);
-
-  if (validPhrases.length === 0) return;
-
-  try {
-    const grammarList = new GrammarList();
-    const jsgf = `#JSGF V1.0 utf-8 fa; grammar homeControlCommands; public <command> = ${validPhrases.join(" | ")};`;
-    grammarList.addFromString(jsgf, 1);
-    recognition.grammars = grammarList;
-  } catch (error) {
-    debugLog.warn("VoiceCommand", "Could not apply contextual JSGF grammar.", error);
-  }
-}
-
-export function resolveSpeechRecognitionConstructor(): SpeechRecognitionConstructor | null {
-  if (typeof window === "undefined") return null;
-
-  const speechWindow = window as unknown as {
-    SpeechRecognition?: SpeechRecognitionConstructor;
-    webkitSpeechRecognition?: SpeechRecognitionConstructor;
-  };
-
-  return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition ?? null;
-}
-
-function collectResultAlternatives(result: SpeechRecognitionResultLike): string[] {
-  const alternatives: string[] = [];
-  const seen = new Set<string>();
-  const altLimit = Math.min(result.length, MAX_RECOGNITION_ALTERNATIVES);
-
-  for (let altIndex = 0; altIndex < altLimit; altIndex++) {
-    const transcript = result[altIndex]?.transcript?.trim();
-
-    if (transcript && !seen.has(transcript)) {
-      seen.add(transcript);
-      alternatives.push(transcript);
-    }
-  }
-
-  return alternatives;
-}
-
-function mergeFinalAlternatives(existing: string[], nextSegmentAlternatives: string[]): string[] {
-  if (nextSegmentAlternatives.length === 0) return existing;
-
-  if (existing.length === 0) return nextSegmentAlternatives.slice(0, MAX_RECOGNITION_ALTERNATIVES);
-
-  const primaryPrefix = existing[0];
-  const merged: string[] = [];
-  const seen = new Set<string>();
-
-  for (let i = 0; i < nextSegmentAlternatives.length; i++) {
-    const combined = `${primaryPrefix} ${nextSegmentAlternatives[i]}`.trim();
-
-    if (combined && !seen.has(combined)) {
-      seen.add(combined);
-      merged.push(combined);
-    }
-  }
-
-  for (let i = 1; i < existing.length && merged.length < MAX_RECOGNITION_ALTERNATIVES; i++) {
-    const combined = `${existing[i]} ${nextSegmentAlternatives[0]}`.trim();
-
-    if (combined && !seen.has(combined)) {
-      seen.add(combined);
-      merged.push(combined);
-    }
-  }
-
-  return merged.slice(0, MAX_RECOGNITION_ALTERNATIVES);
-}
-
-function extractSpeechRecognitionTranscripts(
-  results: SpeechRecognitionResultListLike,
-  startIndex: number,
-): { finalTranscript: string; interimTranscript: string; finalAlternatives: string[] } {
-  let finalTranscript = "";
-  let interimTranscript = "";
-  let finalAlternatives: string[] = [];
-
-  for (let i = startIndex; i < results.length; i++) {
-    const result = results[i];
-
-    if (!result) continue;
-
-    const transcript = result[0]?.transcript ?? "";
-
-    if (!transcript) continue;
-
-    if (result.isFinal) {
-      finalTranscript += transcript;
-      finalAlternatives = mergeFinalAlternatives(
-        finalAlternatives,
-        collectResultAlternatives(result),
-      );
-    } else {
-      interimTranscript += transcript;
-    }
-  }
-
-  return { finalTranscript, interimTranscript, finalAlternatives };
+  return out;
 }
 
 function safelyAbortRecognition(recognition: SpeechRecognitionInstance, phase: string): void {
   try {
     recognition.abort?.();
   } catch (error) {
-    debugLog.warn("VoiceCommand", `SpeechRecognition abort failed during ${phase}.`, error);
+    debugLog.warn("VoiceCommand", `SpeechRecognition abort skipped during ${phase}.`, error);
   }
 }
 
@@ -196,27 +165,76 @@ export interface VoiceRecognitionStartOptions {
 
 export interface VoiceRecognitionSessionDeps {
   createRecognition: () => SpeechRecognitionInstance | null;
+  getIsListening: () => boolean;
   setIsListening: (listening: boolean) => void;
-  setTranscript: (transcript: string) => void;
-  showToast: (message: string, type: "success" | "error") => void;
+  setTranscript: (text: string) => void;
+  showToast: (msg: string, type: "success" | "error") => void;
 }
 
+/**
+ * Owns one push-to-talk recognition lifecycle. Pointer release is deferred until the
+ * browser confirms that microphone capture has actually started.
+ */
 export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps) {
-  let recognition: SpeechRecognitionInstance | null = null;
   let finalTranscriptBuffer = "";
   let finalAlternativesBuffer: string[] = [];
-  let onCommandComplete: VoiceRecognitionCompleteHandler | null = null;
   let hasError = false;
-  let sessionCounter = 0;
+  let sessionId = 0;
   let activeSessionId = 0;
+  let onCommandComplete: VoiceRecognitionCompleteHandler | null = null;
+  let recognition: SpeechRecognitionInstance | null = null;
+  let recognitionActive = false;
+  let hasStarted = false;
+  let stopRequested = false;
+  let audioMonitorSeq = 0;
+  let stopAudioMonitor: (() => void) | null = null;
 
-  const stop = () => {
-    if (!recognition || activeSessionId === 0) return;
+  const stopAudioMonitorSafely = () => {
+    audioMonitorSeq += 1;
+
+    if (stopAudioMonitor) {
+      try {
+        stopAudioMonitor();
+      } catch {
+        // Ignore teardown failures on browser audio nodes.
+      }
+
+      stopAudioMonitor = null;
+    }
+  };
+
+  const beginAudioMonitorSafely = () => {
+    stopAudioMonitorSafely();
+    const seq = audioMonitorSeq;
+
+    void startWebVoiceAudioMonitor()
+      .then((stopFn) => {
+        if (seq !== audioMonitorSeq) {
+          stopFn();
+
+          return;
+        }
+
+        stopAudioMonitor = stopFn;
+      })
+      .catch(() => undefined);
+  };
+
+  const stopActiveRecognition = () => {
+    if (!recognition || !recognitionActive) return;
+
+    if (!hasStarted) {
+      stopRequested = true;
+
+      return;
+    }
+
+    stopRequested = false;
 
     try {
       recognition.stop();
     } catch (error) {
-      activeSessionId = 0;
+      stopAudioMonitorSafely();
       hasError = true;
       onCommandComplete = null;
       deps.setIsListening(false);
@@ -230,147 +248,180 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
     }
   };
 
-  const cancel = () => {
-    activeSessionId = 0;
-    onCommandComplete = null;
-    finalTranscriptBuffer = "";
-    finalAlternativesBuffer = [];
-    deps.setIsListening(false);
-    deps.setTranscript("");
-
-    if (recognition) {
-      safelyAbortRecognition(recognition, "cancel");
-    }
-  };
-
   const init = () => {
-    if (recognition) return;
-
     const instance = deps.createRecognition();
 
-    if (!instance) return;
+    if (!instance) return false;
 
-    instance.lang = "fa-IR";
     instance.continuous = true;
     instance.interimResults = true;
-    instance.maxAlternatives = MAX_RECOGNITION_ALTERNATIVES;
+    instance.lang = "fa-IR";
+
+    instance.onstart = () => {
+      if (activeSessionId !== sessionId) return;
+
+      hasStarted = true;
+      recognitionActive = true;
+
+      if (stopRequested) stopActiveRecognition();
+    };
 
     instance.onresult = (event) => {
-      if (activeSessionId === 0) return;
+      if (activeSessionId !== sessionId) return;
 
-      const startIndex = typeof event.resultIndex === "number" ? event.resultIndex : 0;
-      const { finalTranscript, interimTranscript, finalAlternatives } =
-        extractSpeechRecognitionTranscripts(event.results, startIndex);
+      const fullTranscript = extractTranscriptText(event);
+      const finalTranscript = extractFinalTranscriptText(event);
 
       if (finalTranscript) {
-        finalTranscriptBuffer = `${finalTranscriptBuffer} ${finalTranscript}`.trim();
-        finalAlternativesBuffer = mergeFinalAlternatives(
-          finalAlternativesBuffer,
-          finalAlternatives,
-        );
+        finalTranscriptBuffer = finalTranscript;
+        finalAlternativesBuffer = buildSpeechRecognitionAlternatives(event);
       }
 
-      const fullDisplay = (finalTranscriptBuffer + " " + interimTranscript).trim();
-      deps.setTranscript(fullDisplay);
+      if (fullTranscript) {
+        deps.setTranscript(fullTranscript);
+      }
     };
 
     instance.onerror = (event) => {
-      if (activeSessionId === 0) return;
+      if (activeSessionId !== sessionId) return;
 
       debugLog.warn("VoiceCommand", "Speech recognition reported an error.", {
         error: event.error,
       });
+      stopAudioMonitorSafely();
       hasError = true;
       finalTranscriptBuffer = "";
       finalAlternativesBuffer = [];
       onCommandComplete = null;
-      activeSessionId = 0;
-      deps.setIsListening(false);
       deps.setTranscript("");
+      deps.setIsListening(false);
 
-      if (event.error === "not-allowed") {
-        deps.showToast("دسترسی به میکروفون مسدود است. لطفا مجوز را فعال کنید.", "error");
-      } else if (event.error !== "aborted" && event.error !== "no-speech") {
-        deps.showToast("خطا در تشخیص صدا. لطفا دوباره تلاش کنید.", "error");
+      if (event.error !== "aborted") {
+        deps.showToast(getSpeechRecognitionErrorMessage(event.error), "error");
       }
     };
 
     instance.onend = () => {
-      if (activeSessionId === 0) return;
+      if (activeSessionId !== sessionId) return;
+
+      stopAudioMonitorSafely();
+      recognitionActive = false;
+      hasStarted = false;
+      stopRequested = false;
+      deps.setIsListening(false);
+
+      const finalCallback = onCommandComplete;
+      const finalTranscript = finalTranscriptBuffer;
+      const finalAlternatives = finalAlternativesBuffer;
+      const hadError = hasError;
 
       activeSessionId = 0;
-      deps.setIsListening(false);
-      const text = finalTranscriptBuffer.trim();
-      const alternatives =
-        finalAlternativesBuffer.length > 0 ? finalAlternativesBuffer : text ? [text] : [];
-      const callback = onCommandComplete;
-
+      onCommandComplete = null;
+      hasError = false;
       finalTranscriptBuffer = "";
       finalAlternativesBuffer = [];
-      onCommandComplete = null;
       deps.setTranscript("");
 
-      if (!hasError && text && callback) {
-        callback(text, alternatives);
+      if (!hadError && finalTranscript && finalCallback) {
+        finalCallback(
+          finalTranscript,
+          finalAlternatives.length > 0 ? finalAlternatives : undefined,
+        );
       }
     };
 
     recognition = instance;
+
+    return true;
   };
 
-  const start = (
-    onComplete?: VoiceRecognitionCompleteHandler,
-    options?: VoiceRecognitionStartOptions,
-  ) => {
-    if (!recognition) return false;
+  const start = (onComplete?: VoiceRecognitionCompleteHandler, _options?: VoiceRecognitionStartOptions) => {
+    if (!recognition) {
+      deps.showToast("مرورگر شما از قابلیت تشخیص صدا پشتیبانی نمی‌کند.", "error");
 
-    if (activeSessionId !== 0) {
-      cancel();
+      return false;
     }
 
-    const sessionId = ++sessionCounter;
-    activeSessionId = sessionId;
+    const nextSessionId = sessionId + 1;
+    sessionId = nextSessionId;
+
+    if (recognitionActive || deps.getIsListening()) {
+      safelyAbortRecognition(recognition, "restart");
+      stopAudioMonitorSafely();
+      recognitionActive = false;
+      hasStarted = false;
+      stopRequested = false;
+    }
+
+    activeSessionId = nextSessionId;
+    deps.setTranscript("");
     finalTranscriptBuffer = "";
     finalAlternativesBuffer = [];
     hasError = false;
     onCommandComplete = onComplete ?? null;
-    deps.setTranscript("");
-    applyContextualGrammar(recognition, options?.contextualPhrases);
+    recognitionActive = true;
+    hasStarted = false;
+    stopRequested = false;
 
     try {
       recognition.start();
       deps.setIsListening(true);
+      beginAudioMonitorSafely();
 
       return true;
     } catch (error) {
-      debugLog.warn("VoiceCommand", "Speech recognition start failed.", error);
-
-      if (activeSessionId === sessionId) {
-        activeSessionId = 0;
-        onCommandComplete = null;
-        deps.setIsListening(false);
-        deps.showToast(
-          "شروع ضبط صدا ناموفق بود. مجوز میکروفون و دسترسی مرورگر را بررسی کنید.",
-          "error",
-        );
-      }
+      debugLog.warn("VoiceCommand", "SpeechRecognition start failed.", error);
+      stopAudioMonitorSafely();
+      recognitionActive = false;
+      hasStarted = false;
+      stopRequested = false;
+      activeSessionId = 0;
+      onCommandComplete = null;
+      deps.setIsListening(false);
+      deps.showToast(
+        "شروع ضبط صدا ناموفق بود. مجوز میکروفون و دسترسی مرورگر را بررسی کنید.",
+        "error",
+      );
 
       return false;
     }
   };
 
-  const dispose = () => {
-    if (!recognition) return;
+  const stop = () => {
+    stopActiveRecognition();
+  };
 
+  const cancel = () => {
+    const shouldAbort = recognitionActive || deps.getIsListening();
+
+    sessionId += 1;
     activeSessionId = 0;
-    onCommandComplete = null;
+    stopAudioMonitorSafely();
+    recognitionActive = false;
+    hasStarted = false;
+    stopRequested = false;
+    hasError = false;
     finalTranscriptBuffer = "";
     finalAlternativesBuffer = [];
-    recognition.onresult = null;
-    recognition.onerror = null;
-    recognition.onend = null;
-    safelyAbortRecognition(recognition, "dispose");
-    recognition = null;
+    onCommandComplete = null;
+    deps.setIsListening(false);
+    deps.setTranscript("");
+
+    if (recognition && shouldAbort) {
+      safelyAbortRecognition(recognition, "cancel");
+    }
+  };
+
+  const dispose = () => {
+    cancel();
+
+    if (recognition) {
+      recognition.onstart = null;
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      recognition = null;
+    }
   };
 
   return { init, start, stop, cancel, dispose };

@@ -17,14 +17,17 @@ const FILLER_WORDS = new Set([
   "کن",
   "کنی",
   "کنید",
+  "کنین",
   "کنیم",
   "کردن",
   "بکن",
   "بکنی",
   "بکنید",
+  "بکنین",
   "بکنیم",
   "میکنی",
   "میکنید",
+  "میکنین",
   "بشه",
   "بشود",
   "شود",
@@ -34,19 +37,14 @@ const FILLER_WORDS = new Set([
   "بزن",
   "بزنی",
   "بزنید",
+  "بزنین",
   "بده",
   "بدی",
   "بدید",
+  "بدین",
   "گردد",
   "گرد",
-  // Natural colloquial / affectionate fillers common in Persian home speech
-  "عزیزم",
-  "عزیز",
-  "عزیزیم",
-  "جان",
-  "جانم",
-  "قربونت",
-  "فدات",
+  // Neutral spoken connectors/politeness fillers in Persian home commands
   "بیزحمت",
   "زحمت",
   "یه",
@@ -59,6 +57,7 @@ const FILLER_WORDS = new Set([
   "بریم",
   "میتونی",
   "میتونید",
+  "میتونین",
   "میگم",
   "بگو",
   "حالا",
@@ -72,11 +71,6 @@ const FILLER_WORDS = new Set([
   "ممنونم",
   "باشه",
   "اوکی",
-  "داداش",
-  "مامان",
-  "بابا",
-  "خانم",
-  "اقا",
   "سلام",
   "هی",
   "ببخشید",
@@ -95,28 +89,10 @@ const FILLER_WORDS = new Set([
   "و",
 ]);
 
-const NEGATION_WORDS = new Set([
-  "نکن",
-  "نکنی",
-  "نکنید",
-  "نکنیم",
-  "نشه",
-  "نشو",
-  "نشود",
-  "نمیشه",
-  "نمیشود",
-  "نزن",
-  "نزنید",
-  "نبند",
-  "نبندید",
-  "نمیخوام",
-  "نمیخواهم",
-]);
-
-const QUESTION_WORDS = new Set(["چرا", "مگه", "مگر", "ایا", "کی", "چطور", "کدوم", "کدام"]);
-
-const STATIVE_ONLY_STATE_WORDS = new Set(["روشنه", "خاموشه", "فعاله"]);
-
+/**
+ * Affectionate, emotional, or interpersonal address terms indicating human-to-human speech
+ * rather than a smart-home command (e.g. "عزیزم لامپ آشپزخونه رو روشن کن").
+ */
 const HUMAN_ADDRESSED_WORDS = new Set([
   "عزیزم",
   "عزیز",
@@ -149,18 +125,17 @@ const HUMAN_ADDRESSED_WORDS = new Set([
   "دختر",
 ]);
 
+/**
+ * Past-tense, storytelling, conditional, and uncertainty markers that appear in casual
+ * home conversation ("دیروز لامپ رو روشن کردم", "یادمه روشن بود", "اگه روشن شه خوبه")
+ * rather than direct imperative home commands.
+ */
 const NON_ACTIONABLE_NARRATIVE_WORDS = new Set([
-  "دیروز",
-  "پریروز",
-  "دیشب",
-  "پریشب",
-  "پارسال",
-  "قبلا",
-  "یادمه",
   "کردم",
   "کردی",
   "کرد",
   "کردیم",
+  "کردن",
   "کردند",
   "شدم",
   "شدی",
@@ -172,6 +147,24 @@ const NON_ACTIONABLE_NARRATIVE_WORDS = new Set([
   "بودی",
   "بودیم",
   "بودند",
+  "مونده",
+  "موند",
+  "گذاشتم",
+  "گذاشتی",
+  "زدم",
+  "زدی",
+  "میخواستم",
+  "گفتم",
+  "گفتی",
+  "گفت",
+  "گفتیم",
+  "دیروز",
+  "پریروز",
+  "دیشب",
+  "پریشب",
+  "پارسال",
+  "قبلا",
+  "یادمه",
   "میشد",
   "نشد",
   "نشده",
@@ -179,50 +172,123 @@ const NON_ACTIONABLE_NARRATIVE_WORDS = new Set([
   "نکردی",
   "نکرد",
   "نبود",
-  "گفتم",
-  "گفتی",
-  "گفت",
-  "گفتیم",
   "اگه",
   "اگر",
   "شاید",
   "احتمالا",
+  "فکر",
   "کاش",
   "کاشکی",
 ]);
+
+const NEGATION_WORDS = new Set([
+  "نکن",
+  "نکنی",
+  "نکنید",
+  "نکنیم",
+  "نشه",
+  "نشو",
+  "نشود",
+  "نمیشه",
+  "نمیشود",
+  "نزن",
+  "نزنید",
+  "نبند",
+  "نبندید",
+  "نمیخوام",
+  "نمیخواهم",
+  "نباشه",
+  "نباشد",
+  "لازم",
+]);
+
+const QUESTION_WORDS = new Set(["چرا", "مگه", "مگر", "ایا", "کی", "چطور", "کدوم", "کدام"]);
+
+const STATIVE_ONLY_STATE_WORDS = new Set(["روشنه", "خاموشه", "فعاله"]);
 
 const STATE_ALIASES = new Map<string, boolean>([
   ["روشن", true],
   ["روشنه", true],
   ["روشنش", true],
   ["روشنشه", true],
+  ["روشنشو", true],
+  ["روشنشون", true],
   ["فعال", true],
   ["فعاله", true],
   ["فعالش", true],
+  ["فعالشه", true],
   ["وصل", true],
   ["وصلش", true],
+  ["وصلشو", true],
   ["متصل", true],
   ["باز", true],
   ["بازش", true],
+  ["بازشو", true],
+  ["بازشون", true],
   ["خاموش", false],
   ["خاموشه", false],
   ["خاموشش", false],
   ["خاموششه", false],
+  ["خاموششو", false],
+  ["خاموششون", false],
   ["غیرفعال", false],
+  ["غیرفعالش", false],
+  ["غیرفعالشه", false],
   ["قطع", false],
   ["قطعش", false],
+  ["قطعشو", false],
   ["بسته", false],
   ["ببند", false],
   ["ببندش", false],
+  ["ببندشو", false],
+  ["ببندشون", false],
   ["بستش", false],
 ]);
 
+const GLUED_ACTION_SUFFIXES: readonly string[] = [
+  "غیرفعال",
+  "خاموش",
+  "روشن",
+  "ببند",
+  "فعال",
+  "وصل",
+  "قطع",
+  "بزن",
+  "باز",
+  "شود",
+  "کن",
+];
+
+const GLUED_ACTION_PREFIXES: readonly string[] = [
+  "غیرفعال",
+  "خاموش",
+  "روشن",
+  "ببند",
+  "فعال",
+  "وصل",
+  "قطع",
+  "باز",
+];
+
+const PERSIAN_VOWEL_LETTERS = new Set(["ا", "و", "ی"]);
+
+export interface VoiceWordSimilarityOptions {
+  exact?: boolean;
+}
+
+/**
+ * Compact core Persian command verbs, states, and polite connectors for Vosk dynamic grammar.
+ * Generic room/device nouns are intentionally omitted so the FST stays focused on the user's
+ * actual segments and commands (faster decoding and fewer false triggers).
+ */
 const BASE_VOSK_GRAMMAR_WORDS = [
   "روشن",
   "روشنش",
+  "روشنشو",
   "روشنه",
   "خاموش",
   "خاموشش",
+  "خاموششو",
   "خاموشه",
   "فعال",
   "غیرفعال",
@@ -235,6 +301,7 @@ const BASE_VOSK_GRAMMAR_WORDS = [
   "کن",
   "کنی",
   "کنید",
+  "کنین",
   "بکن",
   "میکنی",
   "بشه",
@@ -249,47 +316,36 @@ const BASE_VOSK_GRAMMAR_WORDS = [
   "رو",
   "را",
   "لطفا",
-  "عزیزم",
   "یه",
   "لحظه",
   "دیگه",
   "بیا",
   "همه",
-  "لامپ",
-  "چراغ",
-  "کولر",
-  "پرده",
-  "پمپ",
-  "فن",
-  "بخاری",
-  "پریز",
-  "تلویزیون",
-  "اتاق",
-  "آشپزخانه",
-  "آشپزخونه",
-  "پذیرایی",
-  "سالن",
-  "حال",
-  "حیاط",
-  "راهرو",
-  "پارکینگ",
 ];
 
-const ASR_CONFUSION_WORDS = new Map<string, string>([
-  ["خامش", "خاموش"],
-  ["خامشه", "خاموشه"],
-  ["خامشش", "خاموشش"],
-  ["روش", "روشن"],
-  ["اشپرخانه", "اشپزخانه"],
-  ["اشپرخونه", "اشپزخانه"],
-  ["چراق", "چراغ"],
-  ["اتاغ", "اتاق"],
-  ["لامب", "لامپ"],
-  ["بمب", "پمپ"],
-  ["برده", "پرده"],
-  ["بریز", "پریز"],
-  ["بارکینگ", "پارکینگ"],
-]);
+/**
+ * High-signal Persian conversation-guard anchor words kept in Vosk grammar so human-addressed
+ * or past-tense/negated room chatter is transcribed truthfully instead of collapsing to `[unk]`
+ * and bypassing the conversation guard.
+ */
+const CONVERSATION_GUARD_GRAMMAR_ANCHORS = [
+  "عزیزم",
+  "مامان",
+  "بابا",
+  "داداش",
+  "دیروز",
+  "دیشب",
+  "بود",
+  "کردم",
+  "شد",
+  "اگه",
+  "اگر",
+  "شاید",
+  "چرا",
+  "مگه",
+  "نزن",
+  "نبند",
+];
 
 const VOICE_PHRASE_CACHE_LIMIT = 256;
 const strictPhraseCache = new Map<string, string>();
@@ -305,16 +361,26 @@ function normalizeDigits(value: string): string {
 
 function normalizeStrictVoicePhraseFallback(value: string): string {
   let normalized = normalizeDigits(value.normalize("NFKC").toLowerCase());
-  normalized = normalized.replace(/[\u064B-\u065F\u0670]/g, "");
-  normalized = normalized.replace(/[يىكةۀأإآ]/g, (letter) => ARABIC_TO_PERSIAN.get(letter) ?? letter);
+  normalized = normalized.replace(/[\u064b-\u065f\u0670]/g, "");
+  normalized = normalized.replace(
+    /[يىكةۀأإآ]/g,
+    (letter) => ARABIC_TO_PERSIAN.get(letter) ?? letter,
+  );
   normalized = normalized.replace(/[\u200c\u200d]/g, " ");
   normalized = normalized.replace(/[^\p{L}\p{N}\s]/gu, " ");
 
   return normalized.replace(/\s+/g, " ").trim();
 }
 
+/**
+ * Single-pass char-code normalizer for standard Persian/Arabic/ASCII voice phrases.
+ * Falls back to full Unicode NFKC + regex pipeline only when rare combining/extended scripts appear.
+ */
 function normalizeStrictVoicePhraseUncached(value: string): string {
   const len = value.length;
+
+  if (len === 0) return "";
+
   let out = "";
   let prevSpace = true;
 
@@ -437,52 +503,21 @@ export function normalizeStrictVoicePhrase(value: string): string {
   return result;
 }
 
-/**
- * Normalizes common offline Persian ASR acoustic and orthographic confusions
- * (e.g. "لامب" -> "لامپ", "چراق" -> "چراغ", "خامش" -> "خاموش", "اشپرخانه" -> "اشپزخانه")
- * for the fallback recovery pass without weakening primary exact/semantic matching.
- */
-export function normalizePersianAsrConfusion(value: string): string {
-  const strict = normalizeStrictVoicePhrase(value);
+/** Compare spellings across matching modes without merging distinct semantic aliases. */
+export function validateVoiceCommandPhrase(
+  phrase: string,
+  commands: readonly { id: string; phrase: string }[],
+  editingId: string | null,
+): "empty" | "duplicate" | null {
+  const normalized = normalizeStrictVoicePhrase(phrase);
 
-  if (!strict) return "";
+  if (!normalized) return "empty";
 
-  const words = strict.split(" ");
-  const repaired: string[] = [];
+  const duplicate = commands.some(
+    (cmd) => cmd.id !== editingId && normalizeStrictVoicePhrase(cmd.phrase) === normalized,
+  );
 
-  for (let i = 0; i < words.length; i++) {
-    const word = words[i];
-
-    if (!word) continue;
-
-    if (word === "اشپز" && (words[i + 1] === "خانه" || words[i + 1] === "خونه")) {
-      repaired.push("اشپزخانه");
-      i++;
-      continue;
-    }
-
-    if (word === "اش" && words[i + 1] === "پر" && (words[i + 2] === "خانه" || words[i + 2] === "خونه")) {
-      repaired.push("اشپزخانه");
-      i += 2;
-      continue;
-    }
-
-    let token = ASR_CONFUSION_WORDS.get(word) ?? word;
-
-    if (token === "خونه" || token === "خون") {
-      token = "خانه";
-    } else if (token.endsWith("خونه") && token.length > 4) {
-      token = `${token.slice(0, -4)}خانه`;
-    } else if (token.endsWith("خون") && token.length >= 6) {
-      token = `${token.slice(0, -3)}خانه`;
-    }
-
-    // Fold unvoiced/voiced bilabial and uvular stop slips (پ/ب, غ/ق) across words.
-    token = token.replaceAll("پ", "ب").replaceAll("غ", "ق");
-    repaired.push(token);
-  }
-
-  return repaired.join(" ");
+  return duplicate ? "duplicate" : null;
 }
 
 /**
@@ -492,7 +527,9 @@ export function normalizePersianAsrConfusion(value: string): string {
 function normalizeSemanticWord(word: string): string {
   let normalized = word;
 
-  if (normalized === "خونه" || normalized === "خون") {
+  if (normalized === "خاب") {
+    normalized = "خواب";
+  } else if (normalized === "خونه" || normalized === "خون") {
     normalized = "خانه";
   } else if (normalized.endsWith("خونه") && normalized.length > 4) {
     normalized = `${normalized.slice(0, -4)}خانه`;
@@ -506,6 +543,228 @@ function normalizeSemanticWord(word: string): string {
   }
 
   return normalized;
+}
+
+/**
+ * Folds Persian homophones and common offline ASR acoustic confusions for fallback recovery.
+ */
+export function foldPersianPhoneticFallback(value: string): string {
+  const strict = normalizeStrictVoicePhrase(value);
+
+  if (!strict) return "";
+
+  const words = strict.split(" ");
+  const out: string[] = [];
+
+  for (let i = 0; i < words.length; i++) {
+    const rawWord = words[i];
+
+    if (!rawWord) continue;
+
+    const semanticWord = normalizeSemanticWord(rawWord);
+    const state = STATE_ALIASES.get(semanticWord);
+
+    if (state !== undefined) {
+      out.push(state ? "روشن" : "خاموش");
+      continue;
+    }
+
+    const folded = semanticWord
+      .replaceAll("غ", "ق")
+      .replace(/[صث]/g, "س")
+      .replace(/[ضظذ]/g, "ز")
+      .replaceAll("ط", "ت")
+      .replaceAll("ح", "ه")
+      .replace(/[عءئؤ]/g, "ا")
+      .replaceAll("ژ", "ج");
+
+    out.push(folded);
+  }
+
+  return out.join(" ").trim();
+}
+
+/**
+ * Builds a Persian consonant skeleton to recover vowel-dropped or vowel-shifted ASR words.
+ */
+export function buildConsonantSkeleton(word: string): string {
+  const folded = foldPersianPhoneticFallback(word).replaceAll(" ", "");
+
+  if (!folded) return "";
+
+  if (folded.length <= 2) return folded;
+
+  let skeleton = PERSIAN_VOWEL_LETTERS.has(folded[0]) ? "ا" : folded[0];
+
+  for (let i = 1; i < folded.length; i++) {
+    const ch = folded[i];
+
+    if (PERSIAN_VOWEL_LETTERS.has(ch)) continue;
+
+    if (skeleton[skeleton.length - 1] !== ch) {
+      skeleton += ch;
+    }
+  }
+
+  return skeleton.length >= 2 ? skeleton : folded;
+}
+
+/**
+ * Splits glued Persian tokens where offline ASR omits spaces around action verbs.
+ */
+export function splitGluedPersianTokens(value: string): string {
+  const strict = normalizeStrictVoicePhrase(value);
+
+  if (!strict) return "";
+
+  const tokens = strict.split(" ");
+  const output: string[] = [];
+
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+
+    if (!token) continue;
+
+    if (token.length < 5) {
+      output.push(token);
+      continue;
+    }
+
+    let splitDone = false;
+
+    for (let s = 0; s < GLUED_ACTION_SUFFIXES.length; s++) {
+      const suffix = GLUED_ACTION_SUFFIXES[s];
+
+      if (token.length > suffix.length + 1 && token.endsWith(suffix)) {
+        const stem = token.slice(0, token.length - suffix.length);
+        output.push(stem, suffix);
+        splitDone = true;
+        break;
+      }
+    }
+
+    if (splitDone) continue;
+
+    for (let p = 0; p < GLUED_ACTION_PREFIXES.length; p++) {
+      const prefix = GLUED_ACTION_PREFIXES[p];
+
+      if (token.length > prefix.length + 1 && token.startsWith(prefix)) {
+        const rest = token.slice(prefix.length);
+        output.push(prefix, rest);
+        splitDone = true;
+        break;
+      }
+    }
+
+    if (!splitDone) {
+      output.push(token);
+    }
+  }
+
+  return output.join(" ").trim();
+}
+
+/**
+ * Checks whether two Persian voice words match directly or via phonetic/consonant fallback.
+ */
+export function areVoiceWordsEquivalent(
+  first: string,
+  second: string,
+  options?: VoiceWordSimilarityOptions,
+): boolean {
+  const a = normalizeStrictVoicePhrase(first);
+  const b = normalizeStrictVoicePhrase(second);
+
+  if (!a || !b) return false;
+  if (a === b) return true;
+
+  if (options?.exact) return false;
+
+  const foldedA = foldPersianPhoneticFallback(a);
+  const foldedB = foldPersianPhoneticFallback(b);
+
+  if (foldedA && foldedB && foldedA === foldedB) {
+    return true;
+  }
+
+  const minLen = Math.min(a.length, b.length);
+
+  if (minLen >= 3 && Math.abs(a.length - b.length) <= 2) {
+    const skeletonA = buildConsonantSkeleton(a);
+    const skeletonB = buildConsonantSkeleton(b);
+
+    if (skeletonA.length >= 3 && skeletonA === skeletonB) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+type CompoundVoiceTokenMatch =
+  | { kind: "state"; state: boolean; stativeOnly: boolean; advance: number }
+  | { kind: "filler"; advance: number }
+  | { kind: "word"; token: string; advance: number };
+
+function matchCompoundVoiceToken(
+  words: readonly string[],
+  index: number,
+): CompoundVoiceTokenMatch | null {
+  const word = words[index];
+  const next = words[index + 1];
+
+  if (!next) return null;
+
+  if (word === "غیر" && next === "فعال") {
+    return { kind: "state", state: false, stativeOnly: false, advance: 2 };
+  }
+
+  if (word === "بی" && next === "زحمت") {
+    return { kind: "filler", advance: 2 };
+  }
+
+  if (word === "اشپز" && (next === "خانه" || next === "خونه" || next === "خون")) {
+    return { kind: "word", token: "اشپزخانه", advance: 2 };
+  }
+
+  const third = words[index + 2];
+
+  if (word === "اش" && next === "پز" && (third === "خانه" || third === "خونه" || third === "خون")) {
+    return { kind: "word", token: "اشپزخانه", advance: 3 };
+  }
+
+  if (word === "در" && next === "وازه") {
+    return { kind: "word", token: "دروازه", advance: 2 };
+  }
+
+  if (word === "پنج" && next === "ره") {
+    return { kind: "word", token: "پنجره", advance: 2 };
+  }
+
+  if (word === "دست" && next === "شویی") {
+    return { kind: "word", token: "دستشویی", advance: 2 };
+  }
+
+  if (
+    word === "راه" &&
+    next === "رو" &&
+    (index + 2 >= words.length ||
+      FILLER_WORDS.has(third) ||
+      STATE_ALIASES.has(third) ||
+      third === "غیر")
+  ) {
+    return { kind: "word", token: "راهرو", advance: 2 };
+  }
+
+  if (word === "رو" && (next === "شن" || next === "شنه" || next === "شنش" || next === "شنشو")) {
+    return { kind: "state", state: true, stativeOnly: next === "شنه", advance: 2 };
+  }
+
+  if (word === "خا" && (next === "موش" || next === "موشه" || next === "موشش" || next === "موشو")) {
+    return { kind: "state", state: false, stativeOnly: next === "موشه", advance: 2 };
+  }
+
+  return null;
 }
 
 /**
@@ -525,22 +784,17 @@ export function extractOrderedSemanticTokens(value: string): string[] {
 
     if (!word) continue;
 
-    if (word === "غیر" && words[i + 1] === "فعال") {
-      tokens.push("خاموش");
-      i++;
-      continue;
-    }
+    const compound = matchCompoundVoiceToken(words, i);
 
-    // Merge frequent Vosk split "اشپز خانه" / "اشپز خونه" -> "اشپزخانه"
-    if (word === "اشپز" && (words[i + 1] === "خانه" || words[i + 1] === "خونه")) {
-      tokens.push("اشپزخانه");
-      i++;
-      continue;
-    }
+    if (compound) {
+      i += compound.advance - 1;
 
-    // "بی زحمت" is stripped as filler
-    if (word === "بی" && words[i + 1] === "زحمت") {
-      i++;
+      if (compound.kind === "state") {
+        tokens.push(compound.state ? "روشن" : "خاموش");
+      } else if (compound.kind === "word") {
+        tokens.push(compound.token);
+      }
+
       continue;
     }
 
@@ -593,55 +847,6 @@ export function isVoicePhraseNegated(value: string): boolean {
   return false;
 }
 
-/**
- * Returns true when an utterance directly addresses a person/family member
- * ("لامپ آشپزخونه رو روشن عزیزم", "بابا کولر رو بزن"), used as a hard guard
- * against accidental home conversation triggers when strict conversation guard is enabled.
- */
-export function isHumanAddressedSpeech(value: string): boolean {
-  const strict = normalizeStrictVoicePhrase(value);
-
-  if (!strict) return false;
-
-  const words = strict.split(" ");
-
-  for (let i = 0; i < words.length; i++) {
-    if (HUMAN_ADDRESSED_WORDS.has(words[i])) return true;
-  }
-
-  return false;
-}
-
-function isNonActionableNarrativeSpeech(value: string): boolean {
-  const strict = normalizeStrictVoicePhrase(value);
-
-  if (!strict) return false;
-
-  const words = strict.split(" ");
-
-  for (let i = 0; i < words.length; i++) {
-    if (NON_ACTIONABLE_NARRATIVE_WORDS.has(words[i])) return true;
-  }
-
-  return false;
-}
-
-/**
- * Single-pass fast pre-filter for rejecting non-command speech before scanning custom
- * commands or segments: always rejects emotional/human-addressed speech and, when
- * `strictConversationGuard` is enabled, also rejects past-tense/conditional storytelling.
- */
-export function shouldIgnoreConversationalSpeech(
-  value: string,
-  strictConversationGuard = false,
-): boolean {
-  if (isHumanAddressedSpeech(value)) return true;
-
-  if (strictConversationGuard && isNonActionableNarrativeSpeech(value)) return true;
-
-  return false;
-}
-
 export interface ExtractedVoiceStateIntent {
   targetState: boolean | null;
   subject: string;
@@ -652,7 +857,9 @@ export interface ExtractedVoiceStateIntent {
 export function extractVoiceStateIntent(value: string): ExtractedVoiceStateIntent {
   const strict = normalizeStrictVoicePhrase(value);
 
-  if (!strict) return { targetState: null, subject: "" };
+  if (strict.length === 0) {
+    return { targetState: null, subject: "" };
+  }
 
   const words = strict.split(" ");
   const subjectWords: string[] = [];
@@ -676,25 +883,27 @@ export function extractVoiceStateIntent(value: string): ExtractedVoiceStateInten
       continue;
     }
 
-    if (word === "غیر" && words[i + 1] === "فعال") {
-      if (targetState === true) {
-        hasConflictingStates = true;
+    const compound = matchCompoundVoiceToken(words, i);
+
+    if (compound) {
+      i += compound.advance - 1;
+
+      if (compound.kind === "state") {
+        if (targetState !== null && targetState !== compound.state) {
+          hasConflictingStates = true;
+        }
+
+        targetState = compound.state;
+
+        if (compound.stativeOnly) {
+          hasStativeStateWord = true;
+        } else {
+          hasActionableStateWord = true;
+        }
+      } else if (compound.kind === "word") {
+        subjectWords.push(compound.token);
       }
 
-      targetState = false;
-      hasActionableStateWord = true;
-      i++;
-      continue;
-    }
-
-    if (word === "بی" && words[i + 1] === "زحمت") {
-      i++;
-      continue;
-    }
-
-    if (word === "اشپز" && (words[i + 1] === "خانه" || words[i + 1] === "خونه")) {
-      subjectWords.push("اشپزخانه");
-      i++;
       continue;
     }
 
@@ -734,6 +943,76 @@ export function isVoiceStatusQuestion(value: string): boolean {
   return Boolean(extractVoiceStateIntent(value).isStatusQuestion);
 }
 
+/**
+ * Returns true when an utterance contains affectionate, emotional, or family/interpersonal
+ * address words indicating the speaker is talking to another person rather than the home.
+ *
+ * @public
+ */
+export function isHumanAddressedSpeech(value: string): boolean {
+  const strict = normalizeStrictVoicePhrase(value);
+
+  if (!strict) return false;
+
+  const words = strict.split(" ");
+
+  for (let i = 0; i < words.length; i++) {
+    if (HUMAN_ADDRESSED_WORDS.has(words[i])) return true;
+  }
+
+  return false;
+}
+
+/**
+ * Single-pass fast pre-filter for rejecting non-command speech before scanning custom
+ * commands or segments: always rejects emotional/human-addressed speech and, when
+ * `strictConversationGuard` is enabled, also rejects past-tense stories, conditionals,
+ * negations, and status questions.
+ */
+export function shouldIgnoreConversationalSpeech(
+  value: string,
+  options?: { strictConversationGuard?: boolean },
+): boolean {
+  const strict = normalizeStrictVoicePhrase(value);
+
+  if (!strict) return true;
+
+  const words = strict.split(" ");
+  const strictGuard = options?.strictConversationGuard ?? true;
+  let hasQuestion = false;
+  let hasStative = false;
+  let hasActionable = false;
+
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+
+    if (!word) continue;
+
+    if (HUMAN_ADDRESSED_WORDS.has(word)) return true;
+
+    if (!strictGuard) continue;
+
+    if (NEGATION_WORDS.has(word) || NON_ACTIONABLE_NARRATIVE_WORDS.has(word)) {
+      return true;
+    }
+
+    if (QUESTION_WORDS.has(word)) {
+      hasQuestion = true;
+      continue;
+    }
+
+    if (STATE_ALIASES.has(word)) {
+      if (STATIVE_ONLY_STATE_WORDS.has(word)) {
+        hasStative = true;
+      } else {
+        hasActionable = true;
+      }
+    }
+  }
+
+  return strictGuard && hasQuestion && hasStative && !hasActionable;
+}
+
 export interface ConversationalStateClause {
   targetState: boolean;
   /** Non-filler tokens immediately surrounding the action word (for fuzzy segment lookup). */
@@ -755,6 +1034,7 @@ export function extractConversationalStateClauses(value: string): Conversational
 
   if (rawWords.length === 0) return [];
 
+  // Build normalized stream with indices preserved so negation & questions stay local to each clause.
   type StreamEntry =
     | { kind: "state"; state: boolean; stativeOnly: boolean }
     | { kind: "negation" }
@@ -777,21 +1057,19 @@ export function extractConversationalStateClauses(value: string): Conversational
       continue;
     }
 
-    if (word === "غیر" && rawWords[i + 1] === "فعال") {
-      stream.push({ kind: "state", state: false, stativeOnly: false });
-      i++;
-      continue;
-    }
+    const compound = matchCompoundVoiceToken(rawWords, i);
 
-    if (word === "بی" && rawWords[i + 1] === "زحمت") {
-      stream.push({ kind: "filler" });
-      i++;
-      continue;
-    }
+    if (compound) {
+      i += compound.advance - 1;
 
-    if (word === "اشپز" && (rawWords[i + 1] === "خانه" || rawWords[i + 1] === "خونه")) {
-      stream.push({ kind: "word", token: "اشپزخانه" });
-      i++;
+      if (compound.kind === "state") {
+        stream.push({ kind: "state", state: compound.state, stativeOnly: compound.stativeOnly });
+      } else if (compound.kind === "filler") {
+        stream.push({ kind: "filler" });
+      } else {
+        stream.push({ kind: "word", token: compound.token });
+      }
+
       continue;
     }
 
@@ -817,6 +1095,7 @@ export function extractConversationalStateClauses(value: string): Conversational
 
     if (entry.kind !== "state") continue;
 
+    // Skip if negated immediately before or within 2 tokens after the state word ("روشن نکن", "نکن روشن")
     let negated = false;
 
     for (let j = Math.max(0, i - 2); j <= Math.min(stream.length - 1, i + 2); j++) {
@@ -828,6 +1107,7 @@ export function extractConversationalStateClauses(value: string): Conversational
 
     if (negated) continue;
 
+    // Skip pure status questions ("چرا لامپ روشنه")
     if (entry.stativeOnly) {
       let asked = false;
 
@@ -841,6 +1121,7 @@ export function extractConversationalStateClauses(value: string): Conversational
       if (asked) continue;
     }
 
+    // Collect up to 5 meaningful tokens before the state word and up to 4 after it (stopping at another state word).
     const beforeTokens: string[] = [];
 
     for (let j = i - 1; j >= 0 && beforeTokens.length < 5; j--) {
@@ -865,6 +1146,7 @@ export function extractConversationalStateClauses(value: string): Conversational
       }
     }
 
+    // Prefer pre-verb subject (standard Persian SOV: "لامپ آشپزخانه روشن کن"), then post-verb ("خاموش کن لامپ آشپزخانه")
     if (beforeTokens.length > 0) {
       clauses.push({
         targetState: entry.state,
@@ -886,140 +1168,320 @@ export function extractConversationalStateClauses(value: string): Conversational
 }
 
 /**
- * Selects the strongest command-bearing hypothesis from N-best ASR candidates
- * (such as Vosk top-3 alternatives or Web Speech N-best results), scoring explicit
- * state intents and clean subjects higher than fragmented or `[unk]`-heavy outputs.
+ * Cleans Persian text for Vosk's lexicon while preserving Persian `آ` (`0x0622`), because
+ * `vosk-model-small-fa-0.42` stores words such as `آشپزخانه`, `آب`, and `آینه` with `آ`.
  */
-export function extractBestVoiceCommandCandidate(candidates: ReadonlyArray<string>): string {
-  let bestCandidate = "";
-  let bestScore = Number.NEGATIVE_INFINITY;
+function cleanVoskLexiconPhrase(raw: string): string {
+  const len = raw.length;
 
-  for (let i = 0; i < candidates.length; i++) {
-    const cleaned = (candidates[i] ?? "").replace(/\[unk\]/g, " ").replace(/\s+/g, " ").trim();
+  if (len === 0) return "";
 
-    if (!cleaned) continue;
+  let out = "";
+  let prevSpace = true;
 
-    if (!bestCandidate) {
-      bestCandidate = cleaned;
-    }
+  for (let i = 0; i < len; i++) {
+    const code = raw.charCodeAt(i);
 
-    let score = i === 0 ? 4 : 0;
-    const repaired = normalizePersianAsrConfusion(cleaned);
-
-    if (!repaired) continue;
-
-    if (isVoicePhraseNegated(cleaned) || isVoiceStatusQuestion(cleaned)) {
-      score -= 12;
-    }
-
-    const directIntent = extractVoiceStateIntent(cleaned);
-    const repairedIntent =
-      directIntent.targetState !== null ? directIntent : extractVoiceStateIntent(repaired);
-
-    if (repairedIntent.targetState !== null) {
-      score += 14;
-
-      if (repairedIntent.subject.length > 0) {
-        score += 8;
+    if (code < 0x80) {
+      if ((code >= 97 && code <= 122) || (code >= 48 && code <= 57)) {
+        out += raw[i];
+        prevSpace = false;
+      } else if (code >= 65 && code <= 90) {
+        out += String.fromCharCode(code + 32);
+        prevSpace = false;
+      } else if (!prevSpace) {
+        out += " ";
+        prevSpace = true;
       }
-    } else if (extractConversationalStateClauses(repaired).length > 0) {
-      score += 10;
+
+      continue;
     }
 
-    const tokenCount = repaired.split(" ").filter(Boolean).length;
+    if (
+      code === 0x200c ||
+      code === 0x200d ||
+      code === 0x060c ||
+      code === 0x061b ||
+      code === 0x061f
+    ) {
+      if (!prevSpace) {
+        out += " ";
+        prevSpace = true;
+      }
 
-    if (tokenCount >= 2 && tokenCount <= 8) {
-      score += 3;
+      continue;
     }
 
-    if (score > bestScore) {
-      bestScore = score;
-      bestCandidate = cleaned;
+    if ((code >= 0x064b && code <= 0x065f) || code === 0x0670) {
+      continue;
+    }
+
+    if (code >= 0x06f0 && code <= 0x06f9) {
+      out += String.fromCharCode(code - 0x06f0 + 48);
+      prevSpace = false;
+      continue;
+    }
+
+    if (code >= 0x0660 && code <= 0x0669) {
+      out += String.fromCharCode(code - 0x0660 + 48);
+      prevSpace = false;
+      continue;
+    }
+
+    if (code === 0x064a || code === 0x0649) {
+      out += "ی";
+      prevSpace = false;
+      continue;
+    }
+
+    if (code === 0x0643) {
+      out += "ک";
+      prevSpace = false;
+      continue;
+    }
+
+    if (code === 0x0629 || code === 0x06c0) {
+      out += "ه";
+      prevSpace = false;
+      continue;
+    }
+
+    if (code === 0x0623 || code === 0x0625) {
+      out += "ا";
+      prevSpace = false;
+      continue;
+    }
+
+    if (
+      code === 0x0622 ||
+      (code >= 0x0621 && code <= 0x063a) ||
+      (code >= 0x0641 && code <= 0x0648) ||
+      code === 0x067e ||
+      code === 0x0686 ||
+      code === 0x0698 ||
+      code === 0x06a9 ||
+      code === 0x06af ||
+      code === 0x06cc
+    ) {
+      out += raw[i];
+      prevSpace = false;
+      continue;
+    }
+
+    if (!prevSpace) {
+      out += " ";
+      prevSpace = true;
     }
   }
 
-  return bestCandidate;
+  return prevSpace && out.length > 0 ? out.slice(0, -1) : out;
 }
 
-function addColloquialGrammarVariants(target: Set<string>, rawPhrase: string): void {
-  const strict = normalizeStrictVoicePhrase(rawPhrase);
+function addSingleFormGrammarVariants(target: Set<string>, cleaned: string): void {
+  if (!cleaned) return;
 
-  if (!strict) return;
+  target.add(cleaned);
 
-  target.add(strict);
-
-  const words = strict.split(" ").filter(Boolean);
+  const words = cleaned.split(" ");
 
   for (let i = 0; i < words.length; i++) {
     const word = words[i];
+
+    if (!word) continue;
+
     target.add(word);
 
     if (word.endsWith("خانه")) {
-      const colloquial = `${word.slice(0, -4)}خونه`;
-      target.add(colloquial);
+      target.add(`${word.slice(0, -4)}خونه`);
 
       if (word.length > 4) {
-        const prefix = word.slice(0, -4);
-        target.add(prefix);
+        target.add(word.slice(0, -4));
         target.add("خانه");
         target.add("خونه");
       }
     } else if (word.endsWith("خونه")) {
-      const formal = `${word.slice(0, -4)}خانه`;
-      target.add(formal);
+      target.add(`${word.slice(0, -4)}خانه`);
     }
   }
 
-  if (strict.includes("خانه")) {
-    target.add(strict.replaceAll("خانه", "خونه"));
-  } else if (strict.includes("خونه")) {
-    target.add(strict.replaceAll("خونه", "خانه"));
+  if (cleaned.includes("خانه")) {
+    target.add(cleaned.replaceAll("خانه", "خونه"));
+  } else if (cleaned.includes("خونه")) {
+    target.add(cleaned.replaceAll("خونه", "خانه"));
   }
 }
 
+function addColloquialGrammarVariants(target: Set<string>, rawPhrase: string): string {
+  const lexiconForm = cleanVoskLexiconPhrase(rawPhrase);
+
+  if (!lexiconForm) return "";
+
+  addSingleFormGrammarVariants(target, lexiconForm);
+
+  const strict = normalizeStrictVoicePhrase(rawPhrase);
+
+  if (strict && strict !== lexiconForm) {
+    addSingleFormGrammarVariants(target, strict);
+  }
+
+  return lexiconForm;
+}
+
 export interface VoskGrammarHintInput {
+  macroNames?: readonly string[];
   segments?: ReadonlyArray<{ title: string; type?: string }>;
+  groupNames?: ReadonlyArray<string>;
   voiceCommands?: ReadonlyArray<{ phrase: string }>;
   wakeWord?: string;
   maxEntries?: number;
 }
 
+interface VoskGrammarMemoEntry {
+  segmentsRef: ReadonlyArray<{ title: string; type?: string }> | undefined;
+  segmentsCount: number;
+  groupsKey: string;
+  commandsRef: ReadonlyArray<{ phrase: string }> | undefined;
+  commandsCount: number;
+  wakeWord: string;
+  maxEntries: number;
+  result: string[];
+}
+
+let lastVoskGrammarMemo: VoskGrammarMemoEntry | null = null;
+
 /**
  * Generates a compact, deduplicated Persian phrase/word list for Vosk's dynamic grammar
- * mode, always ending with `"[unk]"` so out-of-vocabulary home chatter is safely absorbed.
+ * mode, preserving Persian `آ` lexicon spellings, injecting high-value command bigrams and
+ * conversation-guard anchors, and always ending with `"[unk]"` so out-of-vocabulary home
+ * chatter is safely absorbed.
  */
 export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
   const maxEntries = Math.max(32, Math.min(300, input.maxEntries ?? 220));
+  const wakeWord = input.wakeWord?.trim() ?? "";
+  const segments = input.segments;
+  const groupNames = input.groupNames;
+  const voiceCommands = input.voiceCommands;
+  const segmentsCount = segments?.length ?? 0;
+  const groupsKey = JSON.stringify([groupNames, input.macroNames]);
+  const commandsCount = voiceCommands?.length ?? 0;
+
+  if (
+    lastVoskGrammarMemo &&
+    lastVoskGrammarMemo.segmentsRef === segments &&
+    lastVoskGrammarMemo.segmentsCount === segmentsCount &&
+    lastVoskGrammarMemo.groupsKey === groupsKey &&
+    lastVoskGrammarMemo.commandsRef === voiceCommands &&
+    lastVoskGrammarMemo.commandsCount === commandsCount &&
+    lastVoskGrammarMemo.wakeWord === wakeWord &&
+    lastVoskGrammarMemo.maxEntries === maxEntries
+  ) {
+    return lastVoskGrammarMemo.result.slice();
+  }
+
   const phrases = new Set<string>();
+  const controllableSegmentTitles: string[] = [];
 
-  if (input.wakeWord?.trim()) {
-    addColloquialGrammarVariants(phrases, input.wakeWord);
+  const wakeLexicon = wakeWord ? addColloquialGrammarVariants(phrases, wakeWord) : "";
+
+  if (!commandsCount) {
+    for (const phrase of [
+      "روشن کن",
+      "خاموش کن",
+      "باز کن",
+      "ببند",
+      "اجرا کن",
+      "درصد",
+      "صفر یک دو سه چهار پنج شش هفت هشت نه ده",
+      "بیست سی چهل پنجاه شصت هفتاد هشتاد نود صد",
+      "نکن",
+      "نه",
+    ])
+      phrases.add(phrase);
   }
 
-  const voiceCommands = input.voiceCommands ?? [];
+  for (const name of input.macroNames ?? []) addColloquialGrammarVariants(phrases, name);
 
-  for (let i = 0; i < voiceCommands.length; i++) {
-    addColloquialGrammarVariants(phrases, voiceCommands[i].phrase);
-  }
-
-  const segments = input.segments ?? [];
-
-  for (let i = 0; i < segments.length; i++) {
-    const seg = segments[i];
-
-    if (seg.type === "placeholder" || seg.type === "input" || seg.type === "analog_input") {
-      continue;
+  if (voiceCommands) {
+    for (let i = 0; i < voiceCommands.length; i++) {
+      addColloquialGrammarVariants(phrases, voiceCommands[i].phrase);
     }
+  }
 
-    addColloquialGrammarVariants(phrases, seg.title);
+  if (segments) {
+    for (let i = 0; i < segments.length; i++) {
+      const seg = segments[i];
+
+      if (seg.type === "placeholder" || seg.type === "input" || seg.type === "analog_input") {
+        continue;
+      }
+
+      const lexiconTitle = addColloquialGrammarVariants(phrases, seg.title);
+
+      if (lexiconTitle) {
+        controllableSegmentTitles.push(lexiconTitle);
+      }
+    }
+  }
+
+  if (groupNames) {
+    const uniqueGroupNames = new Set(groupNames);
+
+    for (const groupName of uniqueGroupNames) {
+      const lexiconGroup = addColloquialGrammarVariants(phrases, groupName);
+
+      if (lexiconGroup) controllableSegmentTitles.push(lexiconGroup);
+    }
   }
 
   for (let i = 0; i < BASE_VOSK_GRAMMAR_WORDS.length; i++) {
     phrases.add(BASE_VOSK_GRAMMAR_WORDS[i]);
   }
 
-  const list = Array.from(phrases).slice(0, maxEntries - 1);
+  for (let i = 0; i < CONVERSATION_GUARD_GRAMMAR_ANCHORS.length; i++) {
+    phrases.add(CONVERSATION_GUARD_GRAMMAR_ANCHORS[i]);
+  }
+
+  // Add compact "<segment> روشن" / "<segment> خاموش" command bigrams while headroom remains
+  // to boost Vosk's acoustic-language accuracy on real home control commands.
+  const limitWithoutUnk = maxEntries - 1;
+
+  // Spend only spare capacity on wake transitions. Keep the vocabulary and [unk] ahead of them.
+  if (wakeLexicon) {
+    for (const command of voiceCommands ?? []) {
+      if (phrases.size >= limitWithoutUnk) break;
+      const phrase = cleanVoskLexiconPhrase(command.phrase);
+
+      if (phrase) phrases.add(`${wakeLexicon} ${phrase}`);
+    }
+
+    for (const title of controllableSegmentTitles) {
+      if (phrases.size >= limitWithoutUnk) break;
+      phrases.add(`${wakeLexicon} ${title}`);
+    }
+  }
+
+  for (let i = 0; i < controllableSegmentTitles.length && phrases.size < limitWithoutUnk; i++) {
+    const title = controllableSegmentTitles[i];
+    phrases.add(`${title} روشن`);
+
+    if (phrases.size < limitWithoutUnk) {
+      phrases.add(`${title} خاموش`);
+    }
+  }
+
+  const list = Array.from(phrases).slice(0, limitWithoutUnk);
   list.push("[unk]");
 
-  return list;
+  lastVoskGrammarMemo = {
+    segmentsRef: segments,
+    segmentsCount,
+    groupsKey,
+    commandsRef: voiceCommands,
+    commandsCount,
+    wakeWord,
+    maxEntries,
+    result: list,
+  };
+
+  return list.slice();
 }
