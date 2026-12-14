@@ -1,9 +1,11 @@
-# Development Reset Guide
+# Development Reset Guide — Home-Control-Dashboard
 
-Safe recovery steps for local environment or build/cache issues in **Home-Control-Dashboard** (complements `AGENTS.md` and `docs/AI-HARDWARE-ACTION-BOUNDARY.md`).
+Safe environment and workspace reset rules for **Home-Control-Dashboard** (complements `AGENTS.md` and `docs/AGENT-BASH-ENVIRONMENT.md`).
 
-## Safe Recovery Workflow
-1. Pull or sync latest `main` before resetting or re-running checks so parallel team changes are not lost.
-2. Prefer targeted cache/build cleanup and dependency/check commands from `package.json`, `biome.json`, and `knip.json` over destructive git commands.
-3. Never run unconfirmed live device/hardware resets or destructive repository commands without explicit approval.
-4. Report exact commands run, observed outcomes, and any skipped checks.
+## 1. Safe Reset Workflow
+- Pull latest `main` before starting work or resetting local state so parallel changes are not lost.
+- Prefer scoped resets (specific caches, build artifacts, or local dev state) over destructive git/filesystem commands unless explicitly requested.
+
+## 2. Hardware & Reporting
+- Never trigger unconfirmed live hardware commands or device flashes per `docs/AI-HARDWARE-ACTION-BOUNDARY.md`.
+- Report exact command outcomes and any skipped checks.

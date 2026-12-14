@@ -1,8 +1,14 @@
-# Testing Guide
+# Testing Guide — Home-Control-Dashboard
 
-Testing and verification rules for **Home-Control-Dashboard** (complements `AGENTS.md`, `package.json`, `biome.json`, and `knip.json`).
+Concise testing and verification guide for **Home-Control-Dashboard** (complements `AGENTS.md` and `docs/AGENT-BASH-ENVIRONMENT.md`).
 
-## Test Strategy
-- Start with targeted unit/integration tests, typecheck, and lint/static checks for touched modules before running broader suites.
-- Keep tests isolated from live physical hardware and production credentials; respect `docs/AI-HARDWARE-ACTION-BOUNDARY.md`.
-- Preserve UI animation behavior when testing animated dashboard flows, and report exact pass/fail results and skipped checks.
+## 1. Test & Check Order
+1. Start with targeted checks closest to the modified files (focused test files, typecheck, lint) before running broad or end-to-end suites.
+2. Inspect `package.json`, `biome.json`, `knip.json`, and `tests/` to confirm exact script names and fixtures before running commands.
+
+## 2. Safety & UI Motion Considerations
+- Keep tests and UI previews isolated from live physical hardware endpoints, relays/contactors, locks, and real credentials per `docs/AI-HARDWARE-ACTION-BOUNDARY.md`.
+- When **UI animations** are enabled in the dashboard, verify UI/motion behavior without removing or weakening animations solely for performance.
+
+## 3. Reporting
+- Clearly report which checks ran, what passed or failed, and any check that could not be executed in the current environment.
