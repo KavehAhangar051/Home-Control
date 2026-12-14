@@ -35,7 +35,7 @@ export default function AddSegmentTypeStep({
           <h2 className="heading-panel">نوع قطعه</h2>
         </legend>
         <p id="segment-type-hint" className="text-xs leading-5 text-text-secondary">
-          عملکرد موردنیاز را انتخاب کنید.
+          عملکرد موردنیاز را انتخاب کن.
         </p>
 
         <div className="grid grid-cols-1 gap-fluid-xs @min-[420px]:grid-cols-2">
@@ -196,7 +196,7 @@ export default function AddSegmentTypeStep({
 
         {sourceMode === "virtual" && auxNodes.length === 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border-color/80 px-3 py-2.5 text-xs text-text-secondary">
-            <p role="status">هنوز برد کمکی ثبت نشده است؛ ابتدا آن را تعریف کنید.</p>
+            <p role="status">هنوز برد کمکی ثبت نشده است؛ ابتدا آن را تعریف کن.</p>
             <button
               type="button"
               onClick={onOpenAuxNodeModal}

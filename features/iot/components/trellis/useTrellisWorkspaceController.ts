@@ -364,7 +364,7 @@ export function useTrellisWorkspaceController({
       });
 
       if (!saved) {
-        showToast("نام چیدمان را وارد کنید.", "error");
+        showToast("نام چیدمان را وارد کن.", "error");
 
         return;
       }

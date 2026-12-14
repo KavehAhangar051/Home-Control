@@ -641,9 +641,9 @@ export default function AnalogInputConfigEditor({
           </div>
 
           <p className="text-xs leading-5 text-text-secondary">
-            دمای واقعی را با دماسنج مرجع اندازه بگیرید. پس از پایدار شدن دما، مقدار ADC فعلی را
-            همراه دمای مرجع ثبت کنید. برای نتیجه بهتر، نقاط را در دماهای متفاوت و در محدوده کاری
-            موردنیاز ثبت کنید.
+            دمای واقعی را با دماسنج مرجع اندازه بگیر. پس از پایدار شدن دما، مقدار ADC فعلی را همراه
+            دمای مرجع ثبت کن. برای نتیجه بهتر، نقاط را در دماهای متفاوت و در محدوده کاری موردنیاز
+            ثبت کن.
           </p>
 
           <div className="grid grid-cols-[1fr_auto] items-end gap-2">
@@ -842,7 +842,7 @@ export default function AnalogInputConfigEditor({
               {calibrationResiduals.some((item) => item.isOutlier) && (
                 <p className="text-xs leading-5 text-warning">
                   چند نقطه با مدل اختلاف زیادی دارند؛ دمای مرجع و پایداری اندازه‌گیری آن‌ها را بررسی
-                  کنید.
+                  کن.
                 </p>
               )}
               <button
@@ -855,7 +855,7 @@ export default function AnalogInputConfigEditor({
             </div>
           ) : (
             <p className="rounded-lg bg-secondary p-2.5 text-xs leading-5 text-text-secondary">
-              برای محاسبه مدل، حداقل دو نقطه با مقدارهای ADC متفاوت ثبت کنید.
+              برای محاسبه مدل، حداقل دو نقطه با مقدارهای ADC متفاوت ثبت کن.
             </p>
           )}
 

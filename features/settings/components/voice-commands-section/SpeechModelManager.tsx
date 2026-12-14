@@ -220,7 +220,7 @@ export function SpeechModelManager() {
     setSherpa(next);
 
     if (!next.supportsRecognition || !next.models.some((model) => model.active)) {
-      throw new Error("مدل آمادهٔ استفاده نیست. نسخهٔ برنامه و فایل مدل را بررسی کنید.");
+      throw new Error("مدل آمادهٔ استفاده نیست. نسخهٔ برنامه و فایل مدل را بررسی کن.");
     }
 
     if (next.activeEngine !== "sherpa") setSherpa(await setAndroidSpeechEngine("sherpa"));
@@ -273,7 +273,7 @@ export function SpeechModelManager() {
         const next = await refresh();
         const id = result.id || next.activeModelId;
 
-        if (!id) throw new Error("مدل نصب شد. برای استفاده، آن را فعال کنید.");
+        if (!id) throw new Error("مدل نصب شد. برای استفاده، آن را فعال کن.");
         await activateVosk(id, next.activeModelId);
       }
 
@@ -374,11 +374,10 @@ export function SpeechModelManager() {
             ) : silero?.installed ? (
               <>
                 <bdi dir="ltr">Silero VAD</bdi> فقط صدای انسان را تشخیص می‌دهد. برای تبدیل گفتار به
-                متن، مدل <bdi dir="ltr">Sherpa-ONNX</bdi> یا <bdi dir="ltr">Vosk</bdi> را انتخاب
-                کنید.
+                متن، مدل <bdi dir="ltr">Sherpa-ONNX</bdi> یا <bdi dir="ltr">Vosk</bdi> را انتخاب کن.
               </>
             ) : (
-              "گفتار دستی اندروید · برای شنیدن در پس‌زمینه یک مدل فعال کنید."
+              "گفتار دستی اندروید · برای شنیدن در پس‌زمینه یک مدل فعال کن."
             )
           }
           icon={Mic}
@@ -387,7 +386,7 @@ export function SpeechModelManager() {
         >
           {isListening && (
             <p role="status" className="text-xs text-text-secondary">
-              برای تغییر مدل، ضبط دستی را متوقف کنید.
+              برای تغییر مدل، ضبط دستی را متوقف کن.
             </p>
           )}
           {sherpaError && (
@@ -402,7 +401,7 @@ export function SpeechModelManager() {
           )}
           {sherpa && !sherpa.supportsRecognition && (
             <p role="status" className="text-xs leading-5 text-text-secondary">
-              برای استفاده از <bdi dir="ltr">Sherpa-ONNX</bdi> نسخهٔ جدید برنامهٔ اندروید را نصب کنید.
+              برای استفاده از <bdi dir="ltr">Sherpa-ONNX</bdi> نسخهٔ جدید برنامهٔ اندروید را نصب کن.
             </p>
           )}
           {models.map((model) => {
@@ -517,12 +516,12 @@ export function SpeechModelManager() {
             <p className="text-xs leading-5 text-text-secondary">
               {importingSherpa ? (
                 <>
-                  برای فارسی، فایل یا پوشهٔ مدل <bdi dir="ltr">Shenava</bdi> را وارد کنید. نیازی به{" "}
+                  برای فارسی، فایل یا پوشهٔ مدل <bdi dir="ltr">Shenava</bdi> را وارد کن. نیازی به{" "}
                   <bdi dir="ltr">Vosk</bdi> نیست.
                 </>
               ) : (
                 <>
-                  برای تشخیص تدریجی گفتار، مدل سبک <bdi dir="ltr">Vosk</bdi> را وارد کنید.
+                  برای تشخیص تدریجی گفتار، مدل سبک <bdi dir="ltr">Vosk</bdi> را وارد کن.
                 </>
               )}
             </p>

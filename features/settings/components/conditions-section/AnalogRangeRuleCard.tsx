@@ -331,7 +331,7 @@ export function AnalogRangeRuleCard({
             id={boundsHintId}
             className="text-xs font-semibold leading-relaxed text-destructive sm:text-xs"
           >
-            حداقل باید کمتر یا برابر حداکثر باشد؛ یکی از دو مقدار را اصلاح کنید.
+            حداقل باید کمتر یا برابر حداکثر باشد؛ یکی از دو مقدار را اصلاح کن.
           </p>
         )}
 

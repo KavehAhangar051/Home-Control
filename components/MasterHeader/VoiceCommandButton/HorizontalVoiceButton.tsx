@@ -36,7 +36,7 @@ export default function HorizontalVoiceButton({
           ? "bg-accent4-transparent border-accent4 text-accent4"
           : "bg-card-bg-solid md:hover:bg-card-hover-bg border-border-color text-text-secondary md:hover:text-accent3 md:hover:border-accent3"
       }`}
-      aria-label="فرمان صوتی (نگه دارید)"
+      aria-label="فرمان صوتی (نگه دار)"
     >
       <Mic
         aria-hidden="true"

@@ -110,7 +110,7 @@ export default function HwModuleChannelGroupsPanel({
 
                   {extraGroupCandidates.length === 0 && trimmedCustom === "" && (
                     <span className="text-[11px] text-text-secondary">
-                      گروه دیگری وجود ندارد؛ از کادر بالا نام گروه جدید بنویسید.
+                      گروه دیگری وجود ندارد؛ نام گروه جدید را در کادر بالا بنویس.
                     </span>
                   )}
                 </div>

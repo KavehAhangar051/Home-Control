@@ -113,7 +113,7 @@ export default function LdrCalibrationEditor({
       </div>
 
       <p className="text-xs leading-5 text-text-secondary">
-        لوکس‌متر مرجع را بخوانید و ADC زنده را ثبت کنید؛ دو نقطه لازم است.
+        لوکس‌متر مرجع را بخوانید و ADC زنده را ثبت کن؛ دو نقطه لازم است.
       </p>
 
       <div className="flex items-end gap-2">

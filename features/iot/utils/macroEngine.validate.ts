@@ -18,11 +18,11 @@ export function validateMacroDraft(
   segments: readonly MacroSegmentSnapshot[],
 ): string | null {
   if (!title.trim()) {
-    return "برای دکمه سفارشی یک نام وارد کنید.";
+    return "برای دکمه سفارشی یک نام وارد کن.";
   }
 
   if (actions.length === 0) {
-    return "حداقل یک عملیات اضافه کنید.";
+    return "حداقل یک عملیات اضافه کن.";
   }
 
   const controllableByPin = new Map<string, MacroSegmentSnapshot>();

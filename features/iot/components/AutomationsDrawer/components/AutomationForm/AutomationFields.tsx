@@ -203,10 +203,10 @@ export function WeatherIntervalFields({
           setIntervalMinutes(e.target.value === "" ? "" : Number(e.target.value) * 60)
         }
         className="min-h-11 bg-card-bg"
-        error={invalid ? "بازه بررسی آب‌وهوا را مشخص کنید" : undefined}
+        error={invalid ? "بازه بررسی آب‌وهوا را مشخص کن" : undefined}
       >
         <option value="" disabled>
-          انتخاب کنید…
+          انتخاب کن…
         </option>
         {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => (
           <option key={h} value={h}>
@@ -259,7 +259,7 @@ export function WeatherConditionFields({
           نام شهر یا مختصات جغرافیایی
         </Label>
         <p className="mb-2 text-xs leading-5 text-text-secondary">
-          نام شهر را وارد کنید یا مختصات را به‌شکل عرض و طول جغرافیایی بنویسید.
+          نام شهر را وارد کن یا مختصات را به‌شکل عرض و طول جغرافیایی بنویس.
         </p>
         <div className="flex min-w-0 gap-2">
           <Input
@@ -347,7 +347,7 @@ export function WeatherConditionFields({
       <div className="col-span-2 rounded-xl border border-border-color bg-card-bg px-3 pt-3 pb-2.5">
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <span className="text-xs font-medium text-text-secondary">تنظیم دقیق آستانه دما</span>
-          <span className="text-[11px] text-text-muted">خط‌کش را بکشید یا اسکرول کنید</span>
+          <span className="text-[11px] text-text-muted">خط‌کش را بکشید یا اسکرول کن</span>
         </div>
         <RulerPicker
           value={rulerTempValue}

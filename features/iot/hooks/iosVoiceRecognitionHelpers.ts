@@ -166,7 +166,7 @@ export function createIosVoiceRecognitionSession(deps: IosSpeechRecognitionSessi
 
       debugLog.warn("VoiceCommand", "Native iOS speech recognition stop failed.", error);
       clearSession();
-      deps.showToast("توقف ضبط صدا ناموفق بود. دوباره تلاش کنید.", "error");
+      deps.showToast("توقف ضبط صدا ناموفق بود. دوباره تلاش کن.", "error");
     });
   };
 

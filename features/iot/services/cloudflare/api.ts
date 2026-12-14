@@ -364,7 +364,7 @@ async function postWorkerJson(
     return {
       success: false,
       message:
-        "صفحه با HTTPS باز شده است و مرورگر درخواست HTTP ناامن را مسدود می‌کند؛ لطفاً نشانی ورکر را با https:// ثبت کنید.",
+        "صفحه با HTTPS باز شده است و مرورگر درخواست HTTP ناامن را مسدود می‌کند؛ نشانی ورکر را با https:// ثبت کن.",
     };
   }
 
@@ -398,7 +398,7 @@ async function postWorkerJson(
 
       return {
         success: false,
-        message: "سرویس کلودفلر موقتاً در دسترس نیست؛ لطفاً کمی بعد دوباره تلاش کنید.",
+        message: "سرویس کلودفلر موقتاً در دسترس نیست؛ کمی بعد دوباره تلاش کن.",
       };
     }
 

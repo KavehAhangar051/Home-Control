@@ -37,13 +37,13 @@ export function getSpeechRecognitionErrorMessage(errorCode: string): string {
   switch (errorCode) {
     case "not-allowed":
     case "service-not-allowed":
-      return "دسترسی به میکروفون مسدود است. مجوز میکروفون را بررسی کنید و داشبورد را با HTTPS باز کنید.";
+      return "دسترسی به میکروفون مسدود است. مجوز میکروفون را بررسی کن و داشبورد را با HTTPS باز کن.";
     case "audio-capture":
       return "میکروفونی روی دستگاه یافت نشد یا در دسترس نیست.";
     case "no-speech":
-      return "صدایی دریافت نشد. میکروفون را نزدیک‌تر کنید و دوباره امتحان کنید.";
+      return "صدایی دریافت نشد. میکروفون را نزدیک‌تر کن و دوباره امتحان کن.";
     case "network":
-      return "سرویس تشخیص گفتار در دسترس نیست؛ اتصال اینترنت را بررسی کنید.";
+      return "سرویس تشخیص گفتار در دسترس نیست؛ اتصال اینترنت را بررسی کن.";
     case "language-not-supported":
     case "language-unavailable":
       return "تشخیص گفتار فارسی در سرویس این مرورگر در دسترس نیست.";
@@ -243,7 +243,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
         "SpeechRecognition stop failed; aborting the active session.",
         error,
       );
-      deps.showToast("توقف ضبط صدا ناموفق بود. دوباره تلاش کنید.", "error");
+      deps.showToast("توقف ضبط صدا ناموفق بود. دوباره تلاش کن.", "error");
       safelyAbortRecognition(recognition, "stop");
     }
   };
@@ -335,9 +335,12 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
     return true;
   };
 
-  const start = (onComplete?: VoiceRecognitionCompleteHandler, _options?: VoiceRecognitionStartOptions) => {
+  const start = (
+    onComplete?: VoiceRecognitionCompleteHandler,
+    _options?: VoiceRecognitionStartOptions,
+  ) => {
     if (!recognition) {
-      deps.showToast("مرورگر شما از قابلیت تشخیص صدا پشتیبانی نمی‌کند.", "error");
+      deps.showToast("مرورگرت از تشخیص صدا پشتیبانی نمی‌کند.", "error");
 
       return false;
     }
@@ -379,7 +382,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
       onCommandComplete = null;
       deps.setIsListening(false);
       deps.showToast(
-        "شروع ضبط صدا ناموفق بود. مجوز میکروفون و دسترسی مرورگر را بررسی کنید.",
+        "شروع ضبط صدا ناموفق بود. مجوز میکروفون و دسترسی مرورگر را بررسی کن.",
         "error",
       );
 

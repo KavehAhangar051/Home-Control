@@ -302,9 +302,7 @@ export async function connectToEsp32Ble(): Promise<string> {
     );
 
     if (!(await sendBleCommand({ command: "get_state" }))) {
-      throw new Error(
-        "کانال امن بلوتوث با ESP32 برقرار نشد؛ اتصال و جفت‌سازی را دوباره امتحان کنید.",
-      );
+      throw new Error("کانال امن بلوتوث با ESP32 برقرار نشد؛ اتصال و جفت‌سازی را دوباره امتحان کن.");
     }
   } catch (error) {
     deviceId = null;

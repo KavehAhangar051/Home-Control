@@ -508,7 +508,7 @@ export default function CompositeDevicesWorkspace() {
       const validation = validateCompositeDeviceDraft(candidate, segments);
 
       if (!validation.valid) {
-        setValidationError(validation.errorMessage ?? "لطفاً اطلاعات تجهیز را تکمیل کنید.");
+        setValidationError(validation.errorMessage ?? "اطلاعات تجهیز را تکمیل کن.");
 
         return;
       }
@@ -569,7 +569,7 @@ export default function CompositeDevicesWorkspace() {
                     {editingDevice ? `ویرایش «${editingDevice.title}»` : "ساخت تجهیز ترکیبی جدید"}
                   </h2>
                   <p className="text-xs text-text-secondary">
-                    چند پایه مرتبط را به‌صورت یک تجهیز هوشمند یکپارچه در گروه دلخواه نمایش دهید.
+                    چند پایه مرتبط را به‌صورت یک تجهیز هوشمند یکپارچه در گروه دلخواه نمایش بده.
                   </p>
                 </div>
               </div>
@@ -844,8 +844,8 @@ export default function CompositeDevicesWorkspace() {
                 هنوز تجهیز ترکیبی ساخته نشده است
               </p>
               <p className="mx-auto max-w-md text-xs leading-5 text-text-secondary">
-                از فرم بالا می‌توانید چند پایه مرتبط را به ترموستات، در هوشمند، کنترلر RGB یا تجهیز
-                سفارشی تبدیل کنید.
+                با فرم بالا چند پایه مرتبط را به ترموستات، در هوشمند، کنترلر RGB یا تجهیز سفارشی
+                تبدیل کن.
               </p>
             </Effect>
           ) : (

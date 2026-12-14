@@ -159,7 +159,7 @@ function validateMqttConnectionFields(fields: {
   const port = fields.brokerPort;
 
   if (!trimmedWs) {
-    errors.brokerWsUrl = "نشانی WebSocket را وارد کنید؛ مثال: wss://broker.emqx.io:8084/mqtt";
+    errors.brokerWsUrl = "نشانی WebSocket را وارد کن؛ مثال: wss://broker.emqx.io:8084/mqtt";
   } else {
     try {
       const parsed = new URL(trimmedWs);
@@ -174,9 +174,9 @@ function validateMqttConnectionFields(fields: {
   }
 
   if (!trimmedHost) {
-    errors.brokerHost = "نام دامنه یا آدرس IP سرور MQTT را وارد کنید.";
+    errors.brokerHost = "نام دامنه یا آدرس IP سرور MQTT را وارد کن.";
   } else if (/\s/.test(trimmedHost) || trimmedHost.includes("://") || trimmedHost.includes("/")) {
-    errors.brokerHost = "فقط نام دامنه یا آدرس IP را بدون پیشوند پروتکل و مسیر وارد کنید.";
+    errors.brokerHost = "فقط نام دامنه یا آدرس IP را بدون پیشوند پروتکل و مسیر وارد کن.";
   }
 
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -191,7 +191,7 @@ function validateMqttMessageFields(baseTopic: string): MqttValidationErrors {
   const trimmedTopic = baseTopic.trim();
 
   if (!trimmedTopic) {
-    errors.baseTopic = "پیشوند تاپیک پایه را وارد کنید؛ برای نمونه KamyarIoT/Achaemenid";
+    errors.baseTopic = "پیشوند تاپیک پایه را وارد کن؛ برای نمونه KamyarIoT/Achaemenid";
   } else if (
     /\s/.test(trimmedTopic) ||
     trimmedTopic.includes("+") ||
@@ -200,8 +200,7 @@ function validateMqttMessageFields(baseTopic: string): MqttValidationErrors {
     trimmedTopic.endsWith("/") ||
     trimmedTopic.includes("//")
   ) {
-    errors.baseTopic =
-      "در پیشوند تاپیک از فاصله، +، # یا اسلش تکراری و ابتدا/انتهایی استفاده نکنید.";
+    errors.baseTopic = "در پیشوند تاپیک از فاصله، +، # یا اسلش تکراری و ابتدا/انتهایی استفاده نکن.";
   }
 
   return errors;

@@ -15,11 +15,11 @@ export function validateCompositeDeviceDraft(
   segments: readonly Segment[],
 ): CompositeValidationResult {
   if (!device.title.trim()) {
-    return { valid: false, errorMessage: "نام تجهیز ترکیبی را وارد کنید." };
+    return { valid: false, errorMessage: "نام تجهیز ترکیبی را وارد کن." };
   }
 
   if (!device.group.trim()) {
-    return { valid: false, errorMessage: "گروه نمایش این تجهیز را مشخص کنید." };
+    return { valid: false, errorMessage: "گروه نمایش این تجهیز را مشخص کن." };
   }
 
   const byId = new Map<string, Segment>();
@@ -34,14 +34,14 @@ export function validateCompositeDeviceDraft(
     if (!sensor || !isAnalogInputSegment(sensor)) {
       return {
         valid: false,
-        errorMessage: "برای ترموستات، یک قطعه ورودی آنالوگ (سنسور دما) انتخاب کنید.",
+        errorMessage: "برای ترموستات، یک قطعه ورودی آنالوگ (سنسور دما) انتخاب کن.",
       };
     }
 
     if (device.thermostat.outputs.length === 0) {
       return {
         valid: false,
-        errorMessage: "حداقل یک خروجی گرمایش یا سرمایش برای ترموستات انتخاب کنید.",
+        errorMessage: "حداقل یک خروجی گرمایش یا سرمایش برای ترموستات انتخاب کن.",
       };
     }
 
@@ -66,14 +66,14 @@ export function validateCompositeDeviceDraft(
     if (!sensor || !isDigitalInputSegment(sensor)) {
       return {
         valid: false,
-        errorMessage: "برای در هوشمند، یک ورودی دیجیتال (سنسور باز/بسته بودن در) انتخاب کنید.",
+        errorMessage: "برای در هوشمند، یک ورودی دیجیتال (سنسور باز/بسته بودن در) انتخاب کن.",
       };
     }
 
     if (!control || control.type !== "gpio_toggle") {
       return {
         valid: false,
-        errorMessage: "برای در هوشمند، یک خروجی دیجیتال (فرمان باز/بسته کردن) انتخاب کنید.",
+        errorMessage: "برای در هوشمند، یک خروجی دیجیتال (فرمان باز/بسته کردن) انتخاب کن.",
       };
     }
 
@@ -146,7 +146,7 @@ export function validateCompositeDeviceDraft(
   if (device.customBundle.memberSegmentIds.length < 2) {
     return {
       valid: false,
-      errorMessage: "برای تجهیز ترکیبی سفارشی حداقل ۲ قطعه انتخاب کنید.",
+      errorMessage: "برای تجهیز ترکیبی سفارشی حداقل ۲ قطعه انتخاب کن.",
     };
   }
 

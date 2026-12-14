@@ -78,7 +78,7 @@ const RESULT_PWM_BOOT_STRAPPING_WARNING: PinValidationResult = {
 const RESULT_USB_NATIVE_WARNING: PinValidationResult = {
   isValid: true,
   message:
-    "توجه: پایه‌های ۱۹ و ۲۰ در ESP32-S3 به درگاه USB داخلی (D-/D+) متصل‌اند؛ در صورت استفاده از پورت USB برد برای سریال یا دیباگ، پایه دیگری انتخاب کنید.",
+    "توجه: پایه‌های ۱۹ و ۲۰ در ESP32-S3 به درگاه USB داخلی (D-/D+) متصل‌اند؛ در صورت استفاده از پورت USB برد برای سریال یا دیباگ، پایه دیگری انتخاب کن.",
   isWarning: true,
 };
 

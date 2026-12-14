@@ -148,7 +148,7 @@ export default function ActionBuilder({ actions, setActions }: ActionBuilderProp
                     className="min-h-11 min-w-11 bg-card-bg-solid p-2 rounded-lg text-xs"
                   >
                     <option value="" disabled>
-                      یک ماکرو انتخاب کنید
+                      یک ماکرو انتخاب کن
                     </option>
                     {macros.map((m) => (
                       <option key={m.id} value={m.id}>

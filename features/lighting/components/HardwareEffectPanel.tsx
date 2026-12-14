@@ -69,8 +69,8 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
     const pins = resolveManagedPins();
 
     if (pins.length === 0) {
-      setAnnouncement("حداقل یک خروجی روشنایی معتبر را انتخاب کنید.");
-      showToast("حداقل یک خروجی روشنایی معتبر را انتخاب کنید.", "error");
+      setAnnouncement("حداقل یک خروجی روشنایی معتبر را انتخاب کن.");
+      showToast("حداقل یک خروجی روشنایی معتبر را انتخاب کن.", "error");
 
       return;
     }
@@ -250,8 +250,8 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
             />
           </div>
           <p className="self-end text-[11px] leading-5 text-text-muted">
-            برای اتصال افکت به کلیدهای فیزیکی (تک‌کلیک، دابل‌کلیک یا ورودی آنالوگ) می‌توانید از بخش
-            تنظیمات کلید ← شرط‌ها نیز اقدام کنید.
+            برای اتصال افکت به کلیدهای فیزیکی (تک‌کلیک، دابل‌کلیک یا ورودی آنالوگ)، از بخش تنظیمات
+            کلید ← شرط‌ها اقدام کن.
           </p>
         </div>
       </div>
