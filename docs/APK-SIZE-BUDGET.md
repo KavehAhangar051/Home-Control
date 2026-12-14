@@ -1,15 +1,13 @@
 # APK size: where the bytes are, and the guard rails around them
 
-The Android app ships two payloads that dominate its size. They are unrelated and
-must not be argued about together:
+Two payloads account for most of the Android app's size. Track them separately:
 
 | Payload | What it is | Who controls it |
 | --- | --- | --- |
 | `assets/public/**` | the Capacitor web export (`out/`) of this dashboard | `next.config.ts`, `scripts/compress-export.mjs` |
 | `lib/<abi>/libvosk.so` | the bundled offline speech engine, one copy per ABI | `scripts/prepare-android.mjs`, `docs/ANDROID-VOSK-SPEECH-MODELS.md` |
 
-Everything else (`classes*.dex`, `res/`, fonts, icons) is a rounding error on the
-arm64 APK.
+On the arm64 APK, `classes*.dex`, `res/`, fonts, and icons contribute much less.
 
 ## Measure, don't guess
 
@@ -35,8 +33,8 @@ works on the universal APK too — that is where the ABI table is interesting.
   (6.8 MB raw / 2.2 MB gzip) and 29 eager chunks in `index.html` (1.6 MB raw).
 - `libvosk.so`: **~46% of the arm64 APK**, stored uncompressed because Android mmaps
   native libraries.
-- Universal APK = 42.8 MB vs arm64 13.6 MB: **29 MB of other-ABI copies** of the same
-  engine. Universal is never offered automatically — ABI splits are the default
+- The universal APK is 42.8 MB; the arm64 APK is 13.6 MB. The difference, 29 MB, is
+  the engine copied for the other ABIs. Downloads default to ABI-specific APKs
   (`storeFile`/`storeDirectory` in `prepare-android.mjs` `configureAbiSplits`).
 
 ## The regression that actually happened

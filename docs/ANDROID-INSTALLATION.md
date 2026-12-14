@@ -1,6 +1,6 @@
 # Android installation and verification
 
-Use only packages published on the official [Home Control Dashboard Releases page](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases). Do not install APK files copied from unverified mirrors or messaging channels.
+Download packages only from the official [Home Control Dashboard Releases page](https://github.com/KavehAhangar051/Home-Control-Dashboard/releases). Avoid APKs from mirrors or messaging channels you cannot verify.
 
 ## Choose the correct file
 
