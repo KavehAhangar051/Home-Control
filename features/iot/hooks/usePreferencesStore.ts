@@ -24,7 +24,14 @@ import {
 import type { TrellisLayoutPreset } from "@/features/iot/components/trellis/trellisLayout";
 import { cancelIdleStorageWrite, scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
-import { type DashboardFontId, DEFAULT_DASHBOARD_FONT } from "@/lib/fonts";
+import {
+  type DashboardFontId,
+  DEFAULT_DASHBOARD_BODY_SCALE,
+  DEFAULT_DASHBOARD_FONT,
+  DEFAULT_DASHBOARD_HEADING_SCALE,
+  resolveDashboardBodyScale,
+  resolveDashboardHeadingScale,
+} from "@/lib/fonts";
 import {
   isJsonBoolean,
   isJsonNumber,
@@ -32,17 +39,17 @@ import {
   isJsonString,
   type JsonValue,
 } from "@/lib/json";
-import { type DecodedJson, isDecodedJson } from "../services/jsonBoundary";
 import { readKvSync, removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
 import {
   isNotificationDisplayMode,
   type NotificationDisplayMode,
-} from "@/lib/notifications/policy";
+} from "@/lib/notificationPreferences";
 import {
   DEFAULT_SLIDER_STYLE,
   resolveSliderStyle,
   type SliderStylePreference,
 } from "@/lib/sliderStyles";
+import { type DecodedJson, isDecodedJson } from "../services/jsonBoundary";
 import type {
   DailyIconAssignment,
   DailyIconDay,
@@ -52,111 +59,39 @@ import type {
 import { readSavedDisplayMode } from "./store/slices/createUiSlice";
 import type { WorkspaceDisplayMode } from "./store/types";
 
-/** Whether a value is a preferences snapshot object at all (not null, primitive or array). */
-function isPreferencesSnapshotObject(value: DecodedJson): boolean {
-  return isJsonObject(value) && !Array.isArray(value);
-}
-
-/**
- * Admits the persisted preferences value handed to `migrate`.
- *
- * The stored value is app-owned, but it comes back through localStorage/IndexedDB, which a
- * corrupted or older document can leave as `null`, a primitive or an array. Only an object is a
- * snapshot; anything else migrates from an empty one, so every default below applies.
- */
-function readPersistedPreferences(value: DecodedJson): PersistedPreferencesSnapshot {
-  // SAFETY: `isJsonObject` has established that the value is a plain object with JSON values;
-  // `PersistedPreferencesSnapshot` is the same object read as the store's own optional fields,
-  // and every field is re-read on its own below, so an absent or mistyped field cannot leak.
-  return isPreferencesSnapshotObject(value) ? (value as PersistedPreferencesSnapshot) : {};
-}
-
-/**
- * The persisted preferences snapshot as `migrate` receives it.
- *
- * Everything is optional — older versions stored fewer fields — and the fields whose
- * representation changed are declared as JSON so they are decoded rather than trusted.
- */
-interface PersistedPreferencesSnapshot
-  extends Omit<
-    Partial<PreferencesStoreState>,
-    "animationsFps" | "notificationLevel" | "themeTransitionVariant" | "userProfile"
-  > {
-  animationsFps?: JsonValue;
-  notificationLevel?: JsonValue;
-  themeTransitionVariant?: JsonValue;
-  userProfile?: JsonValue;
-}
-
 export type UserProfileGender = "" | "female" | "male" | "non-binary" | "prefer-not-to-say";
 
+export type AnimationToggleEffect = "grain" | "block-fill" | "standard";
+
 export interface UserProfile {
-  /** Stable profile scope; authenticated sessions use the corresponding AuthUser ID. */
   profileId: string;
   firstName: string;
   lastName: string;
-  age: number | null;
+  age: string;
   gender: UserProfileGender;
-  avatarDataUrl: string | null;
+  avatarDataUrl: string;
 }
 
-const USER_PROFILE_GENDERS = [
-  "female",
-  "male",
-  "non-binary",
-  "prefer-not-to-say",
-] as const satisfies readonly UserProfileGender[];
-
-/** Reads an optional stored age: a missing or non-numeric value means "not given". */
-function readStoredAge(value: JsonValue | undefined): number | null {
-  return isJsonNumber(value) && Number.isFinite(value) ? value : null;
-}
-
-/** Reads an optional stored avatar: only a non-empty data string is a usable avatar. */
-function readStoredAvatar(value: JsonValue | undefined): string | null {
-  return isJsonString(value) && value.length > 0 ? value : null;
-}
-
-/** Narrows a stored string to one of the genders this profile model understands. */
-function isUserProfileGender(value: string): value is UserProfileGender {
-  return USER_PROFILE_GENDERS.some((member) => member === value);
-}
-
-/** Reads one gender member from storage, falling back to "not stated". */
-function readStoredGender(value: JsonValue | undefined): UserProfileGender {
-  if (!isJsonString(value)) return "";
-
-  return isUserProfileGender(value) ? value : "";
-}
-
-/**
- * Rebuilds the stored user profile from the persisted preferences snapshot.
- *
- * Zustand hands the migration an unvalidated JSON snapshot written by an older version of this
- * store, so every field is read on its own and falls back to the live default. A snapshot that
- * is not an object at all keeps the whole default profile.
- */
-function readStoredUserProfile(raw: JsonValue | undefined): UserProfile {
-  if (!isJsonObject(raw)) return DEFAULT_USER_PROFILE;
-
-  return {
-    profileId: isJsonString(raw.profileId) ? raw.profileId : DEFAULT_USER_PROFILE.profileId,
-    firstName: isJsonString(raw.firstName) ? raw.firstName : DEFAULT_USER_PROFILE.firstName,
-    lastName: isJsonString(raw.lastName) ? raw.lastName : DEFAULT_USER_PROFILE.lastName,
-    age: readStoredAge(raw.age),
-    gender: readStoredGender(raw.gender),
-    avatarDataUrl: readStoredAvatar(raw.avatarDataUrl),
-  };
-}
-
-const DEFAULT_USER_PROFILE: UserProfile = {
+export const DEFAULT_USER_PROFILE: UserProfile = {
   profileId: "",
   firstName: "",
   lastName: "",
-  age: null,
+  age: "",
   gender: "",
-  avatarDataUrl: null,
+  avatarDataUrl: "",
 };
+
+export interface SegmentPersonalization {
+  title?: string;
+  icon?: string;
+  accentColor?: string;
+}
+
+export interface GroupPersonalization {
+  backgroundColor?: string;
+  borderColor?: string;
+  pattern?: string;
+}
 
 export interface SavedTrellisLayout {
   id: string;
@@ -164,22 +99,6 @@ export interface SavedTrellisLayout {
   preset: TrellisLayoutPreset;
   document: LayoutDocument;
   updatedAt: number;
-}
-
-export interface SegmentPersonalization {
-  backgroundColor?: string;
-  accentColor?: string;
-  sliderVariant?: SliderStylePreference;
-}
-
-export type GroupBackgroundPattern = "dots" | "grid" | "diagonal" | "stripes" | "crosshatch";
-
-export type AnimationToggleEffect = "grain" | "block-fill" | "standard";
-
-export interface GroupPersonalization {
-  backgroundColor?: string;
-  accentColor?: string;
-  backgroundPattern?: GroupBackgroundPattern;
 }
 
 interface VoicePreferences {
@@ -194,14 +113,13 @@ interface VoicePreferences {
   alwaysOnFeedbackNotification: boolean;
   alwaysOnConversationGuardEnabled: boolean;
   alwaysOnLowBatteryGuardEnabled: boolean;
+  setVoicePreference: <K extends keyof Omit<VoicePreferences, "setVoicePreference">>(
+    key: K,
+    value: VoicePreferences[K],
+  ) => void;
 }
 
-type VoicePreferenceChange = {
-  [K in keyof VoicePreferences]: [key: K, value: VoicePreferences[K]];
-}[keyof VoicePreferences];
-
 export interface PreferencesStoreState extends VoicePreferences {
-  /** Browser-local dashboard layout and appearance; never synchronized to the ESP/Cloudflare config. */
   groupsOrder: string[];
   segmentOrderByGroup: Record<string, string[]>;
   groupConfigs: Record<string, { maxCols: number; icon?: string }>;
@@ -235,55 +153,30 @@ export interface PreferencesStoreState extends VoicePreferences {
   darkBlackness: number;
   lightWhiteness: number;
   animationsEnabled: boolean;
-  /**
-   * Browser-local notification visibility. `"all"` shows every in-app toast,
-   * `"important"` keeps warnings, errors and toasts that carry an action, `"none"`
-   * hides the stack entirely. Never synced to ESP32 or Cloudflare.
-   */
-  notificationsMode: NotificationDisplayMode;
-  setNotificationsMode: (mode: NotificationDisplayMode) => void;
   animationToggleEffect: AnimationToggleEffect;
   setAnimationToggleEffect: (effect: AnimationToggleEffect) => void;
-  /** Browser-local visibility preference for per-segment settings menus. */
-  showSegmentSettingsMenus: boolean;
-  setShowSegmentSettingsMenus: (enabled: boolean) => void;
-  /** Browser-local appearance overrides keyed by stable segment id; never sent to Cloudflare or ESP32. */
-  segmentPersonalizations: Record<string, SegmentPersonalization>;
-  setSegmentPersonalization: (segmentId: string, updates: Partial<SegmentPersonalization>) => void;
-  resetSegmentPersonalization: (segmentId: string) => void;
-  /** Browser-local group appearance defaults; per-segment values override matching fields. */
-  groupPersonalizations: Record<string, GroupPersonalization>;
-  setGroupPersonalization: (groupName: string, updates: Partial<GroupPersonalization>) => void;
-  resetGroupPersonalization: (groupName: string) => void;
   themeTransitionVariant: ThemeVariant;
   setThemeTransitionVariant: (variant: ThemeVariant) => void;
   resetThemeTransitionVariant: () => void;
   headerTitle: string;
   selectedFont: DashboardFontId;
+  headingScale: number;
+  bodyScale: number;
+  setHeadingScale: (scale: number) => void;
+  setBodyScale: (scale: number) => void;
+  resetFontScales: () => void;
   isSidebarCollapsed: boolean;
   manualSaveMode: boolean;
-  hasMigratedLegacyDashboardSettings: boolean;
-  /** Browser-local toggle for mobile/touch Vibration API haptic feedback. */
   hapticsEnabled: boolean;
-  setHapticsEnabled: (enabled: boolean) => void;
-  /** Browser-local toggle for Screen Wake Lock API (keeps wall-mounted tablets/phones awake). */
   wakeLockEnabled: boolean;
-  setWakeLockEnabled: (enabled: boolean) => void;
-  /** User-selected beUI motion slider design (`"auto"` picks the best variant per UI context). */
   sliderStyle: SliderStylePreference;
   setSliderStyle: (style: SliderStylePreference) => void;
   resetSliderStyle: () => void;
-  setVoicePreference: (...change: VoicePreferenceChange) => void;
-  /** User-saved custom Trellis workspace arrangements stored locally in the browser. */
-  savedTrellisLayouts: SavedTrellisLayout[];
-  /** Personal profile is local to this browser and never enters IoT/Cloudflare payloads. */
   userProfile: UserProfile;
-  setUserProfile: (profile: UserProfile) => void;
-  ensureUserProfileId: () => string;
-  /** User-scoped icon references; image/GIF binaries stay in profile-qualified IndexedDB. */
+  setUserProfile: (profile: Partial<UserProfile>) => void;
+  resetUserProfile: () => void;
   dailyIconAssignmentsByProfile: Record<string, DailyIconProfileAssignments>;
   dailyIconsEnabledByProfile: Record<string, boolean>;
-  /** Per-profile opt-in for the animated Android home-screen widget; absent entries stay disabled. */
   animatedHomeWidgetEnabledByProfile: Record<string, boolean>;
   setDailyIconAssignment: (
     profileId: string,
@@ -293,11 +186,18 @@ export interface PreferencesStoreState extends VoicePreferences {
   ) => void;
   setDailyIconsEnabled: (profileId: string, enabled: boolean) => void;
   setAnimatedHomeWidgetEnabled: (profileId: string, enabled: boolean) => void;
-  saveTrellisLayout: (input: {
-    name: string;
-    preset: TrellisLayoutPreset;
-    document: LayoutDocument;
-  }) => SavedTrellisLayout;
+  segmentPersonalizations: Record<string, SegmentPersonalization>;
+  groupPersonalizations: Record<string, GroupPersonalization>;
+  setSegmentPersonalization: (segmentId: string, patch: SegmentPersonalization | null) => void;
+  setGroupPersonalization: (groupName: string, patch: GroupPersonalization | null) => void;
+  notificationsMode: NotificationDisplayMode;
+  setNotificationsMode: (mode: NotificationDisplayMode) => void;
+  showSegmentSettingsMenus: boolean;
+  setShowSegmentSettingsMenus: (show: boolean) => void;
+  savedTrellisLayouts: SavedTrellisLayout[];
+  saveTrellisLayout: (
+    layout: Omit<SavedTrellisLayout, "id" | "updatedAt"> & { id?: string },
+  ) => SavedTrellisLayout | null;
   deleteTrellisLayout: (id: string) => void;
 }
 
@@ -400,25 +300,63 @@ const idlePreferenceStorage = {
   },
 };
 
-/**
- * Dedicated Zustand 5 persisted store for strictly browser-local UX preferences
- * (layout, appearance, haptics, wake lock, slider style, & custom Trellis workspace snapshots).
- * Kept separate from `useIoTStore` so ESP32 / Cloudflare KV payloads remain 100% pure.
- */
-function createLocalProfileId(): string {
-  const randomId = globalThis.crypto?.randomUUID?.();
-
-  return (
-    "profile-" +
-    (randomId ?? Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10))
-  );
+function readPersistedPreferences(raw: DecodedJson) {
+  return {
+    groupsOrder: raw.groupsOrder,
+    segmentOrderByGroup: raw.segmentOrderByGroup,
+    groupConfigs: raw.groupConfigs,
+    groupsCols: raw.groupsCols,
+    workspaceDisplayMode: raw.workspaceDisplayMode,
+    themePreset: raw.themePreset,
+    themeOverrides: raw.themeOverrides,
+    dashboardTheme: raw.dashboardTheme,
+    personaPlace: raw.personaPlace,
+    isDark: raw.isDark,
+    accent3: raw.accent3,
+    accent4: raw.accent4,
+    accent4Secondary: raw.accent4Secondary,
+    accent4CycleEnabled: raw.accent4CycleEnabled,
+    darkBlackness: raw.darkBlackness,
+    lightWhiteness: raw.lightWhiteness,
+    animationsEnabled: raw.animationsEnabled,
+    animationToggleEffect: raw.animationToggleEffect,
+    themeTransitionVariant: raw.themeTransitionVariant,
+    headerTitle: raw.headerTitle,
+    selectedFont: raw.selectedFont,
+    headingScale: raw.headingScale,
+    bodyScale: raw.bodyScale,
+    isSidebarCollapsed: raw.isSidebarCollapsed,
+    manualSaveMode: raw.manualSaveMode,
+    hapticsEnabled: raw.hapticsEnabled,
+    wakeLockEnabled: raw.wakeLockEnabled,
+    sliderStyle: raw.sliderStyle,
+    userProfile: raw.userProfile,
+    dailyIconAssignmentsByProfile: raw.dailyIconAssignmentsByProfile,
+    dailyIconsEnabledByProfile: raw.dailyIconsEnabledByProfile,
+    animatedHomeWidgetEnabledByProfile: raw.animatedHomeWidgetEnabledByProfile,
+    alwaysOnContinueWhenAppClosed: raw.alwaysOnContinueWhenAppClosed,
+    alwaysOnVoiceEnabled: raw.alwaysOnVoiceEnabled,
+    voskGrammarBiasEnabled: raw.voskGrammarBiasEnabled,
+    alwaysOnWakeWordEnabled: raw.alwaysOnWakeWordEnabled,
+    alwaysOnWakeWord: raw.alwaysOnWakeWord,
+    alwaysOnWakeFeedbackEnabled: raw.alwaysOnWakeFeedbackEnabled,
+    alwaysOnSensitivity: raw.alwaysOnSensitivity,
+    alwaysOnFeedbackNotification: raw.alwaysOnFeedbackNotification,
+    alwaysOnConversationGuardEnabled: raw.alwaysOnConversationGuardEnabled,
+    alwaysOnLowBatteryGuardEnabled: raw.alwaysOnLowBatteryGuardEnabled,
+    segmentPersonalizations: raw.segmentPersonalizations,
+    groupPersonalizations: raw.groupPersonalizations,
+    notificationsMode: raw.notificationsMode,
+    showSegmentSettingsMenus: raw.showSegmentSettingsMenus,
+    savedTrellisLayouts: raw.savedTrellisLayouts,
+  };
 }
 
 export const usePreferencesStore = create<PreferencesStoreState>()(
   devtools(
     subscribeWithSelector(
       persist(
-        (set, get) => ({
+        (set) => ({
           groupsOrder: [],
           segmentOrderByGroup: {},
           groupConfigs: {},
@@ -439,13 +377,10 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             const resolved = resolvePersonaPlace(place);
             const recommended = getPersonaRecommendation(resolved);
 
-            if (!recommended) {
-              set({ personaPlace: resolved });
-
-              return;
-            }
-
-            set({ personaPlace: resolved, dashboardTheme: recommended });
+            set({
+              personaPlace: resolved,
+              ...(recommended ? { dashboardTheme: recommended } : {}),
+            });
           },
           resetDashboardTheme: () =>
             set({ dashboardTheme: DEFAULT_DASHBOARD_THEME, personaPlace: "" }),
@@ -456,72 +391,31 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           accent4CycleEnabled: false,
           setAccent4Secondary: (accent4Secondary) => set({ accent4Secondary }),
           setAccent4CycleEnabled: (accent4CycleEnabled) => set({ accent4CycleEnabled }),
-          resetAccent4Cycle: () =>
-            set({
-              accent4Secondary: "#F59E0B",
-              accent4CycleEnabled: false,
-            }),
+          resetAccent4Cycle: () => set({ accent4Secondary: "#F59E0B", accent4CycleEnabled: false }),
           darkBlackness: 70,
           lightWhiteness: 70,
           animationsEnabled: true,
-          notificationsMode: "all",
-          setNotificationsMode: (notificationsMode) => set({ notificationsMode }),
           animationToggleEffect: "grain",
           setAnimationToggleEffect: (animationToggleEffect) => set({ animationToggleEffect }),
-          showSegmentSettingsMenus: true,
-          setShowSegmentSettingsMenus: (showSegmentSettingsMenus) =>
-            set({ showSegmentSettingsMenus }),
-          segmentPersonalizations: {},
-          setSegmentPersonalization: (segmentId, updates) =>
-            set((state) => ({
-              segmentPersonalizations: {
-                ...state.segmentPersonalizations,
-                [segmentId]: {
-                  ...state.segmentPersonalizations[segmentId],
-                  ...updates,
-                },
-              },
-            })),
-          resetSegmentPersonalization: (segmentId) =>
-            set((state) => {
-              const remaining = { ...state.segmentPersonalizations };
-              delete remaining[segmentId];
-
-              return { segmentPersonalizations: remaining };
-            }),
-          groupPersonalizations: {},
-          setGroupPersonalization: (groupName, updates) =>
-            set((state) => ({
-              groupPersonalizations: {
-                ...state.groupPersonalizations,
-                [groupName]: {
-                  ...state.groupPersonalizations[groupName],
-                  ...updates,
-                },
-              },
-            })),
-          resetGroupPersonalization: (groupName) =>
-            set((state) => {
-              const remaining = { ...state.groupPersonalizations };
-              delete remaining[groupName];
-
-              return { groupPersonalizations: remaining };
-            }),
           themeTransitionVariant: DEFAULT_THEME_VARIANT,
           setThemeTransitionVariant: (themeTransitionVariant) => set({ themeTransitionVariant }),
-          resetThemeTransitionVariant: () => set({ themeTransitionVariant: DEFAULT_THEME_VARIANT }),
-          headerTitle: "سامانه کنترل هوشمند IoT",
+          resetThemeTransitionVariant: () =>
+            set({ themeTransitionVariant: DEFAULT_THEME_VARIANT }),
+          headerTitle: "کنترل هوشمند خانه",
           selectedFont: DEFAULT_DASHBOARD_FONT,
+          headingScale: DEFAULT_DASHBOARD_HEADING_SCALE,
+          bodyScale: DEFAULT_DASHBOARD_BODY_SCALE,
+          setHeadingScale: (scale) => set({ headingScale: resolveDashboardHeadingScale(scale) }),
+          setBodyScale: (scale) => set({ bodyScale: resolveDashboardBodyScale(scale) }),
+          resetFontScales: () =>
+            set({
+              headingScale: DEFAULT_DASHBOARD_HEADING_SCALE,
+              bodyScale: DEFAULT_DASHBOARD_BODY_SCALE,
+            }),
           isSidebarCollapsed: false,
           manualSaveMode: false,
-          hasMigratedLegacyDashboardSettings: false,
-
           hapticsEnabled: true,
-          setHapticsEnabled: (hapticsEnabled) => set({ hapticsEnabled }),
-
           wakeLockEnabled: false,
-          setWakeLockEnabled: (wakeLockEnabled) => set({ wakeLockEnabled }),
-
           sliderStyle: DEFAULT_SLIDER_STYLE,
           setSliderStyle: (style) => set({ sliderStyle: resolveSliderStyle(style) }),
           resetSliderStyle: () => set({ sliderStyle: DEFAULT_SLIDER_STYLE }),
@@ -545,36 +439,25 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           alwaysOnFeedbackNotification: true,
           alwaysOnConversationGuardEnabled: true,
           alwaysOnLowBatteryGuardEnabled: true,
-
-          savedTrellisLayouts: [],
           userProfile: DEFAULT_USER_PROFILE,
           setUserProfile: (profile) =>
             set((state) => ({
               userProfile: {
+                ...state.userProfile,
                 ...profile,
-                profileId:
-                  profile.profileId || state.userProfile.profileId || createLocalProfileId(),
               },
             })),
-          ensureUserProfileId: () => {
-            const current = get().userProfile;
-
-            if (current.profileId) return current.profileId;
-            const profileId = createLocalProfileId();
-            set({ userProfile: { ...current, profileId } });
-
-            return profileId;
-          },
+          resetUserProfile: () => set({ userProfile: DEFAULT_USER_PROFILE }),
           dailyIconAssignmentsByProfile: {},
           dailyIconsEnabledByProfile: {},
           animatedHomeWidgetEnabledByProfile: {},
           setDailyIconAssignment: (profileId, day, kind, assignment) => {
             if (!profileId) return;
+
             set((state) => {
               const profileAssignments = {
                 ...state.dailyIconAssignmentsByProfile[profileId],
               };
-
               const dayAssignments = { ...profileAssignments[day] };
 
               if (assignment) dayAssignments[kind] = assignment;
@@ -593,6 +476,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           },
           setDailyIconsEnabled: (profileId, enabled) => {
             if (!profileId) return;
+
             set((state) => ({
               dailyIconsEnabledByProfile: {
                 ...state.dailyIconsEnabledByProfile,
@@ -602,6 +486,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           },
           setAnimatedHomeWidgetEnabled: (profileId, enabled) => {
             if (!profileId) return;
+
             set((state) => ({
               animatedHomeWidgetEnabledByProfile: {
                 ...state.animatedHomeWidgetEnabledByProfile,
@@ -609,30 +494,85 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               },
             }));
           },
-          saveTrellisLayout: ({ name, preset, document }) => {
-            const trimmed = name.trim() || "چیدمان سفارشی";
+          segmentPersonalizations: {},
+          groupPersonalizations: {},
+          setSegmentPersonalization: (segmentId, patch) => {
+            if (!segmentId) return;
 
-            const entry: SavedTrellisLayout = {
-              id: `trellis-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-              name: trimmed,
-              preset,
-              document,
+            set((state) => {
+              const next = { ...state.segmentPersonalizations };
+
+              if (!patch) {
+                delete next[segmentId];
+              } else {
+                const current = next[segmentId] ?? {};
+                const merged: SegmentPersonalization = { ...current, ...patch };
+
+                if (!merged.title) delete merged.title;
+                if (!merged.icon) delete merged.icon;
+                if (!merged.accentColor) delete merged.accentColor;
+
+                if (Object.keys(merged).length === 0) delete next[segmentId];
+                else next[segmentId] = merged;
+              }
+
+              return { segmentPersonalizations: next };
+            });
+          },
+          setGroupPersonalization: (groupName, patch) => {
+            const key = groupName.trim();
+
+            if (!key) return;
+
+            set((state) => {
+              const next = { ...state.groupPersonalizations };
+
+              if (!patch) {
+                delete next[key];
+              } else {
+                const current = next[key] ?? {};
+                const merged: GroupPersonalization = { ...current, ...patch };
+
+                if (!merged.backgroundColor) delete merged.backgroundColor;
+                if (!merged.borderColor) delete merged.borderColor;
+                if (!merged.pattern || merged.pattern === "none") delete merged.pattern;
+
+                if (Object.keys(merged).length === 0) delete next[key];
+                else next[key] = merged;
+              }
+
+              return { groupPersonalizations: next };
+            });
+          },
+          notificationsMode: "all",
+          setNotificationsMode: (notificationsMode) => set({ notificationsMode }),
+          showSegmentSettingsMenus: true,
+          setShowSegmentSettingsMenus: (showSegmentSettingsMenus) =>
+            set({ showSegmentSettingsMenus }),
+          savedTrellisLayouts: [],
+          saveTrellisLayout: (layout) => {
+            const trimmedName = layout.name.trim();
+
+            if (!trimmedName) return null;
+
+            const saved: SavedTrellisLayout = {
+              id: layout.id ?? `layout-${Date.now()}`,
+              name: trimmedName,
+              preset: layout.preset,
+              document: layout.document,
               updatedAt: Date.now(),
             };
 
             set((state) => {
-              const filtered = state.savedTrellisLayouts.filter(
-                (item) => item.name.trim() !== trimmed,
-              );
+              const filtered = state.savedTrellisLayouts.filter((item) => item.id !== saved.id);
 
               return {
-                savedTrellisLayouts: [entry, ...filtered].slice(0, MAX_SAVED_TRELLIS_LAYOUTS),
+                savedTrellisLayouts: [saved, ...filtered].slice(0, MAX_SAVED_TRELLIS_LAYOUTS),
               };
             });
 
-            return entry;
+            return saved;
           },
-
           deleteTrellisLayout: (id) =>
             set((state) => ({
               savedTrellisLayouts: state.savedTrellisLayouts.filter((item) => item.id !== id),
@@ -646,21 +586,13 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               isDecodedJson(persistedState) ? persistedState : {},
             );
 
-            const {
-              animationsFps: _legacyAnimationsFps,
-              notificationLevel: _legacyNotificationLevel,
-              ...preferences
-            } = persisted;
-
-            void [_legacyAnimationsFps, _legacyNotificationLevel];
-
             const themeTransitionVariant =
               THEME_VARIANTS.find((variant) => variant === persisted.themeTransitionVariant) ??
               DEFAULT_THEME_VARIANT;
 
             const hasLegacyCustomTheme =
-              (Boolean(persisted.accent3) && persisted.accent3?.toUpperCase() !== "#E5E7EB") ||
-              (Boolean(persisted.accent4) && persisted.accent4?.toUpperCase() !== "#3B82F6") ||
+              (isJsonString(persisted.accent3) && persisted.accent3.toUpperCase() !== "#E5E7EB") ||
+              (isJsonString(persisted.accent4) && persisted.accent4.toUpperCase() !== "#3B82F6") ||
               (persisted.darkBlackness !== undefined && persisted.darkBlackness !== 70) ||
               (persisted.lightWhiteness !== undefined && persisted.lightWhiteness !== 70);
 
@@ -683,7 +615,16 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 ? persisted.workspaceDisplayMode
                 : readSavedDisplayMode();
 
-            const userProfile = readStoredUserProfile(persisted.userProfile);
+            const rawProfile = persisted.userProfile;
+            const userProfile = isJsonObject(rawProfile)
+              ? {
+                  ...DEFAULT_USER_PROFILE,
+                  ...(rawProfile as Partial<UserProfile>),
+                  profileId: isJsonString((rawProfile as Partial<UserProfile>).profileId)
+                    ? ((rawProfile as Partial<UserProfile>).profileId ?? "")
+                    : "",
+                }
+              : DEFAULT_USER_PROFILE;
 
             const alwaysOnSensitivity =
               persisted.alwaysOnSensitivity === "quiet" ||
@@ -694,13 +635,15 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
 
             // SAFETY: Zustand persist supplies the stored partial snapshot here; merging it over current defaults reconstructs every required PreferencesStoreState field.
             return {
-              ...preferences,
+              ...persisted,
               themeTransitionVariant,
               dashboardTheme,
               personaPlace,
               workspaceDisplayMode,
               themePreset,
               themeOverrides,
+              headingScale: resolveDashboardHeadingScale(persisted.headingScale),
+              bodyScale: resolveDashboardBodyScale(persisted.bodyScale),
               userProfile,
               dailyIconAssignmentsByProfile: isJsonObject(persisted.dailyIconAssignmentsByProfile)
                 ? persisted.dailyIconAssignmentsByProfile
@@ -760,6 +703,16 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               notificationsMode: isNotificationDisplayMode(persisted.notificationsMode)
                 ? persisted.notificationsMode
                 : "all",
+              showSegmentSettingsMenus: isJsonBoolean(persisted.showSegmentSettingsMenus)
+                ? persisted.showSegmentSettingsMenus
+                : true,
+              animationToggleEffect:
+                persisted.animationToggleEffect === "grain" ||
+                persisted.animationToggleEffect === "block-fill" ||
+                persisted.animationToggleEffect === "standard"
+                  ? persisted.animationToggleEffect
+                  : "grain",
+              sliderStyle: resolveSliderStyle(persisted.sliderStyle as JsonValue),
             } as PreferencesStoreState;
           },
           storage: idlePreferenceStorage,
@@ -781,20 +734,21 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             darkBlackness: state.darkBlackness,
             lightWhiteness: state.lightWhiteness,
             animationsEnabled: state.animationsEnabled,
-            notificationsMode: state.notificationsMode,
             animationToggleEffect: state.animationToggleEffect,
-            showSegmentSettingsMenus: state.showSegmentSettingsMenus,
-            segmentPersonalizations: state.segmentPersonalizations,
-            groupPersonalizations: state.groupPersonalizations,
             themeTransitionVariant: state.themeTransitionVariant,
             headerTitle: state.headerTitle,
             selectedFont: state.selectedFont,
+            headingScale: state.headingScale,
+            bodyScale: state.bodyScale,
             isSidebarCollapsed: state.isSidebarCollapsed,
             manualSaveMode: state.manualSaveMode,
-            hasMigratedLegacyDashboardSettings: state.hasMigratedLegacyDashboardSettings,
             hapticsEnabled: state.hapticsEnabled,
             wakeLockEnabled: state.wakeLockEnabled,
             sliderStyle: state.sliderStyle,
+            userProfile: state.userProfile,
+            dailyIconAssignmentsByProfile: state.dailyIconAssignmentsByProfile,
+            dailyIconsEnabledByProfile: state.dailyIconsEnabledByProfile,
+            animatedHomeWidgetEnabledByProfile: state.animatedHomeWidgetEnabledByProfile,
             alwaysOnContinueWhenAppClosed: state.alwaysOnContinueWhenAppClosed,
             alwaysOnVoiceEnabled: state.alwaysOnVoiceEnabled,
             voskGrammarBiasEnabled: state.voskGrammarBiasEnabled,
@@ -805,18 +759,15 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             alwaysOnFeedbackNotification: state.alwaysOnFeedbackNotification,
             alwaysOnConversationGuardEnabled: state.alwaysOnConversationGuardEnabled,
             alwaysOnLowBatteryGuardEnabled: state.alwaysOnLowBatteryGuardEnabled,
+            segmentPersonalizations: state.segmentPersonalizations,
+            groupPersonalizations: state.groupPersonalizations,
+            notificationsMode: state.notificationsMode,
+            showSegmentSettingsMenus: state.showSegmentSettingsMenus,
             savedTrellisLayouts: state.savedTrellisLayouts,
-            userProfile: state.userProfile,
-            dailyIconAssignmentsByProfile: state.dailyIconAssignmentsByProfile,
-            dailyIconsEnabledByProfile: state.dailyIconsEnabledByProfile,
-            animatedHomeWidgetEnabledByProfile: state.animatedHomeWidgetEnabledByProfile,
           }),
         },
       ),
     ),
-    {
-      name: "HomeControlPreferences",
-      enabled: process.env.NODE_ENV === "development",
-    },
+    { name: "HomeControlPreferencesStore" },
   ),
 );
