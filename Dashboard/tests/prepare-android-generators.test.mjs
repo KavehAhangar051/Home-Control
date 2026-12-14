@@ -207,7 +207,7 @@ describe("Android native source generators", () => {
         service,
         /finally \{[\s\S]*sileroVadGate\.close\(\);[\s\S]*decoder\.close\(\);[\s\S]*engines\.close/,
       );
-      assert.ok(service.includes("new VoiceAudioDsp.PcmRingBuffer(5 * SAMPLE_RATE)"));
+      assert.ok(service.includes("new VoiceAudioDsp.PcmRingBuffer(6 * SAMPLE_RATE)"));
       assert.ok(service.includes("VoiceAudioDsp.buildWakeGrammarJson(label)"));
       assert.ok(service.includes("waitingForWake = wakeRecognizer != null && !armedAtOnset"));
       assert.ok(service.includes("ringBuffer.drainInto(replayFrame)"));
