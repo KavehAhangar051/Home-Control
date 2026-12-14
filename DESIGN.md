@@ -13,3 +13,5 @@ Compact design guide for **Home-Control-Dashboard** (complements `AGENTS.md` wit
 
 ## 3. Verification
 - Check visual/layout/motion behavior and relevant lint/typecheck/test commands before concluding, and report exact results and skipped checks.
+
+- Android update compatibility requires the single persistent release keystore. Verify its certificate against `docs/android-release-certificate.sha256` before releasing APKs or AABs.
