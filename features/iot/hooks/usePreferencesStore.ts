@@ -453,8 +453,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           alwaysOnLowBatteryGuardEnabled: true,
           userProfile: DEFAULT_USER_PROFILE,
           ensureUserProfileId: () => {
-
             const existing = get().userProfile.profileId;
+
             if (existing) return existing;
 
             const profileId =
