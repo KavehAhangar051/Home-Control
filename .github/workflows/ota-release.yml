@@ -721,7 +721,7 @@ jobs:
           # uncompressed - measured +4.4 MB of pure duplication in the APK.
           node scripts/verify-native-web-assets.mjs out
 
-      - name: Build signed Android Release APK
+      - name: Build standalone Android APKs and AAB
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC"
         run: |
@@ -730,12 +730,19 @@ jobs:
           node scripts/configure-android-signing.mjs
           cd android
           WORKERS="$(nproc 2>/dev/null || echo 4)"
-          # Keep the Gradle daemon warm across the two separate invocations so
-          # ABI splits stay active for assembleRelease and turn off for bundleRelease
-          # without paying a second JVM/AGP cold start (avoiding AGP 402800800).
+          GRADLE_ARGS=(--parallel --build-cache --max-workers="$WORKERS" --stacktrace)
           trap './gradlew --stop || true' EXIT
-          ./gradlew --parallel --build-cache --max-workers="$WORKERS" --stacktrace assembleRelease
-          ./gradlew --parallel --build-cache --max-workers="$WORKERS" --stacktrace bundleRelease
+
+          # Build the all-ABI fallback and Play bundle without ABI split metadata.
+          ./gradlew "${GRADLE_ARGS[@]}" assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/app-universal-release.apk
+          ./gradlew "${GRADLE_ARGS[@]}" bundleRelease
+
+          # Each downloadable ABI installer is a complete standalone APK.
+          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
+            ./gradlew "${GRADLE_ARGS[@]}" -PhomeControlAbi="$ABI" assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/app-$ABI-release.apk"
+          done
 
       - name: Report APK payload composition
         run: |
@@ -770,6 +777,28 @@ jobs:
             ABI_APK="$APK_DIR/app-$ABI-release.apk"
             test -s "$ABI_APK"
             cp "$ABI_APK" "Home-Control-Dashboard-$ABI.apk"
+          done
+
+          APKANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer | sort -V | tail -n 1)"
+          test -x "$APKANALYZER"
+          BASE_PACKAGE=""
+          BASE_VERSION_CODE=""
+          for APK in Home-Control-Dashboard*.apk; do
+            MANIFEST_XML="$("$APKANALYZER" manifest print "$APK")"
+            if grep -Eq '<manifest[^>]*[[:space:]]split=' <<< "$MANIFEST_XML" ||
+              grep -q 'android:isSplitRequired="true"' <<< "$MANIFEST_XML"; then
+              echo "::error::$APK is not a standalone APK; split-package metadata is forbidden."
+              exit 1
+            fi
+            PACKAGE_ID="$("$APKANALYZER" manifest application-id "$APK")"
+            VERSION_CODE="$("$APKANALYZER" manifest version-code "$APK")"
+            if [[ -z "$BASE_PACKAGE" ]]; then
+              BASE_PACKAGE="$PACKAGE_ID"
+              BASE_VERSION_CODE="$VERSION_CODE"
+            elif [[ "$PACKAGE_ID" != "$BASE_PACKAGE" || "$VERSION_CODE" != "$BASE_VERSION_CODE" ]]; then
+              echo "::error::$APK has inconsistent package identity or versionCode."
+              exit 1
+            fi
           done
 
           for APK in Home-Control-Dashboard*.apk; do
