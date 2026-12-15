@@ -7,6 +7,7 @@ import { MotionProvider } from "@/components/MotionProvider";
 import RuntimeDiagnosticsBootstrap from "@/components/RuntimeDiagnosticsBootstrap";
 import CapacitorUpdaterBootstrap from "@/features/settings/public/CapacitorUpdaterBootstrap";
 import DailyIconRuntime from "@/features/settings/public/DailyIconRuntime";
+import { SITE_URL } from "@/lib/siteUrl";
 import "./globals.css"; // Global styles
 
 const dana = localFont({
@@ -73,11 +74,6 @@ export const viewport: Viewport = {
 };
 
 const BASE_PATH = process.env.GITHUB_PAGES === "true" ? "/Home-Control-Dashboard" : "";
-
-const SITE_URL =
-  process.env.GITHUB_PAGES === "true"
-    ? `https://kavehahangar051.github.io${BASE_PATH}/`
-    : "http://localhost:3000/";
 
 const APP_TITLE = "سامانه هوشمند اینترنت اشیاء | Smart IoT Dashboard";
 

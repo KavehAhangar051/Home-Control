@@ -2,22 +2,24 @@
 
 Compact design guide for **Home-Control-Dashboard** (complements `AGENTS.md` without repeating global repo/git rules).
 
-## 1. Visual & Layout Principles
+## 1. Production UI system
 
-- Keep dashboard layouts clear, scannable, and consistent across desktop and mobile/Capacitor views (`app/`, `components/`, `features/dashboard/`, `features/lighting/`).
-- Separate presentation components (`components/ui/`, `components/reui/`, `components/charts/`, `components/gauge/`) from device protocol/hardware state logic.
-- Respect RTL/Persian typography and layout helpers (`lib/i18n.tsx`, `lib/persianText.ts`, `app/globals.css`) where applicable.
+- The production dashboard is dark-first and token-based. CSS source of truth: `app/globals.css` and `app/reui-nova.css`; use semantic variables (`--background`, `--card`, `--foreground`, `--muted-foreground`, `--border`, `--accent3`, `--accent4`) instead of introducing isolated color literals.
+- The baseline graphite palette is `#141415` canvas, `#19191b` card, `#ededed` primary text, `#96969d` muted text, `#27272a` border; status colors use semantic success/warning/info/destructive tokens. Runtime themes may override these values.
+- Keep layouts scannable across desktop and Capacitor/mobile. Preserve safe areas, touch targets, keyboard access, focus visibility, and responsive layouts.
+- Root document direction and Persian font are set in `app/layout.tsx`. Use logical CSS properties and localization/text helpers (`lib/i18n.tsx`, `lib/persianText.ts`) rather than hard-coded left/right assumptions.
+- Keep UI (`components/`) separate from domain state, protocol parsing, and physical-action decisions (`features/`).
 
-## 2. Motion & Animation Fidelity
+## 2. Motion and accessibility
 
-- When **UI animations** are enabled in the dashboard, preserve animations, transitions, and motion polish—never strip or degrade UI/UX motion solely for performance.
-- Keep motion smooth, intentional, and aligned with `components/motion/`, `components/animate-ui/`, and `lib/motion/`.
+- When dashboard **UI animations** are enabled, preserve transitions and motion polish; do not remove motion solely for performance. Honor reduced-motion preferences and the dashboard motion setting.
+- Reuse `components/motion/`, `components/animate-ui/`, and `lib/motion/`; avoid introducing competing animation systems.
+- Verify keyboard, contrast, focus, touch, reduced-motion, and RTL behavior for affected surfaces.
 
-## 3. Verification
+## 3. Verification and native updates
 
-- Check visual/layout/motion behavior and relevant lint/typecheck/test commands before concluding, and report exact results and skipped checks.
-
-- Android update compatibility requires the single persistent release keystore. Verify its certificate against `docs/android-release-certificate.sha256` before releasing APKs or AABs.
+- Run relevant lint, typecheck, format, and tests; report exact results and skipped checks. See `docs/TESTING.md`.
+- Android update compatibility requires the single persistent release keystore. Before releasing APKs/AABs, verify its certificate against `docs/android-release-certificate.sha256`; never commit signing material.
 
 ## 4. Editorial / Minimalist Theme
 

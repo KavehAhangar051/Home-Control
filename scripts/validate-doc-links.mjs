@@ -36,7 +36,7 @@ const packageJson = JSON.parse(read("package.json"));
 const versions = JSON.parse(read("version.json"));
 if (packageJson.version !== versions.dashboard) failures.push("package.json.version must equal version.json.dashboard");
 if (!read("AGENTS.md").includes("Release completion contract for AI agents")) failures.push("AGENTS.md is missing the AI Release completion contract");
-if (!read("CONTRIBUTING.md").includes("Work directly on `main`")) failures.push("CONTRIBUTING.md must describe the main-only workflow");
+if (!read("CONTRIBUTING.md").includes("PR targeting `main`")) failures.push("CONTRIBUTING.md must describe the assigned-branch and PR workflow");
 if (!read("DESIGN.md").includes("single persistent release keystore")) failures.push("DESIGN.md signing guidance conflicts with persistent signing policy");
 if (!read("README.md").includes("published GitHub Releases")) failures.push("README.md must distinguish published Releases from tags/drafts");
 if (!read(".github/workflows/ota-release.yml").includes("Home-Control-OTA-Bundle")) failures.push("OTA workflow must retain a verified recovery artifact");
