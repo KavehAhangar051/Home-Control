@@ -24,7 +24,10 @@ describe("optional fourth accent color cycle", () => {
     assert.match(css, /@property --accent4/);
     assert.doesNotMatch(css, /@property --accent4-(?:foreground|transparent|medium|heavy)/);
     assert.match(css, /color-mix\(in srgb, var\(--accent4\) 8\.6%, transparent\)/);
-    assert.match(css, /prefers-reduced-motion: no-preference/);
+    assert.match(
+      css,
+      /:root\[data-dashboard-motion="enabled"\]\[data-accent4-cycle-supported="true"\]/,
+    );
     assert.match(css, /animation: accent4-color-cycle 30s linear infinite/);
     assert.match(css, /49\.1667%/);
     assert.match(css, /99\.1667%/);

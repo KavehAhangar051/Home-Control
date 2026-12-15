@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import type React from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { TextCascade } from "@/components/motion/text-cascade";
@@ -83,9 +83,8 @@ export default function LowDataModeBanner({
   unsavedChangesCount = 0,
   triggerCloudflarePush,
 }: LowDataModeBannerProps) {
-  const dashboardReduced = useDashboardReducedMotion();
-  const systemReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || dashboardReduced || systemReduced === true;
+  const dashboardReducedMotion = useDashboardReducedMotion();
+  const reduceMotion = !animationsEnabled || dashboardReducedMotion;
   const showUnsavedBanner = manualSaveMode && unsavedChangesCount > 0;
 
   return (

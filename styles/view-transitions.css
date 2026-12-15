@@ -29,7 +29,7 @@ html:not([data-beui-vt])::view-transition-new(root) {
   backface-visibility: hidden;
 }
 
-/* Respect both the dashboard setting and the operating system's reduced-motion preference. */
+/* The dashboard setting is authoritative; use the OS preference only outside the dashboard. */
 html[data-dashboard-motion="reduced"]::view-transition-old(*),
 html[data-dashboard-motion="reduced"]::view-transition-new(*),
 html[data-dashboard-motion="reduced"]::view-transition-group(*) {
@@ -37,9 +37,9 @@ html[data-dashboard-motion="reduced"]::view-transition-group(*) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html::view-transition-old(*),
-  html::view-transition-new(*),
-  html::view-transition-group(*) {
+  html:not([data-dashboard-motion])::view-transition-old(*),
+  html:not([data-dashboard-motion])::view-transition-new(*),
+  html:not([data-dashboard-motion])::view-transition-group(*) {
     animation: none !important;
   }
 }

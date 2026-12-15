@@ -1,6 +1,6 @@
 "use client";
 
-import { domAnimation, LazyMotion, m, useReducedMotion } from "motion/react";
+import { domAnimation, LazyMotion, m } from "motion/react";
 import { memo, useMemo, useState } from "react";
 import { useStageLoop } from "@/components/stageshow/useStageLoop";
 import { Button } from "@/components/ui/button";
@@ -141,26 +141,19 @@ const StaticBlueprint = memo(function StaticBlueprint() {
 
 /** Four-module Explain-mode blueprint overview; presentation-only, no operational UI or data is changed. */
 export default function DashboardBlueprintStageshow() {
-  const systemReducedMotion = useReducedMotion();
   const [paused, setPaused] = useState(false);
   const [selectedStep, setSelectedStep] = useState(0);
   const [stepAnnouncement, setStepAnnouncement] = useState("");
   const posterBeat = selectedStep * 5 + 4;
   const durations = useMemo(() => BEATS, []);
 
-  const {
-    stageRef,
-    beat,
-    reducedMotion: dashboardReducedMotion,
-  } = useStageLoop({
+  const { stageRef, beat, reducedMotion } = useStageLoop({
     durations,
     posterBeat,
-    paused: paused || systemReducedMotion === true,
+    paused,
     sceneKey: "dashboard-blueprint-explain",
   });
-
-  const reducedMotion = dashboardReducedMotion || systemReducedMotion === true;
-  const isPaused = paused || systemReducedMotion === true;
+  const isPaused = paused || reducedMotion;
 
   const step = Math.floor(beat / 5) % MODULES.length;
   const phase = beat % 5;

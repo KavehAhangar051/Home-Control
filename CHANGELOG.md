@@ -1,6 +1,7 @@
-## Dashboard 1.54.4 — Motion accessibility consistency
+## Dashboard 1.54.4 — Motion preference consistency
 
-- Respect both the dashboard animation setting and the operating system’s reduced-motion preference across Motion, CSS, imperative animations, and page transitions.
+- Keep the explicit dashboard animation setting authoritative across Motion, CSS, WAAPI and page transitions; use the operating-system preference only when no dashboard setting exists.
+- Add a pause control to the automatically cycling Welcome walkthrough and stop live gauge interpolation immediately when dashboard animations are disabled.
 
 ## Dashboard 1.54.2 — Custom voice commands
 

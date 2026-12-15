@@ -71,8 +71,18 @@ describe("animation fidelity policy", () => {
     assert.doesNotMatch(observerSource, /droppedFrameRatio:\s*snapshot/);
     assert.match(observerSource, /droppedFrameRatio: null/);
 
-    assert.match(motionSource, /const reduceMotion = !animationsEnabled \|\| systemReducedMotion === true/);
+    const motionPreferenceSource = readSource("components/motion/use-dashboard-reduced-motion.ts");
+    const globalCssSource = readSource("app/globals.css");
+
+    assert.match(motionSource, /const reduceMotion = !animationsEnabled;/);
     assert.match(motionSource, /reducedMotion=\{reduceMotion \? "always" : "never"\}/);
+    assert.doesNotMatch(motionSource, /useReducedMotion/);
+    assert.match(
+      motionPreferenceSource,
+      /return !useIoTStore\(\(state\) => state\.animationsEnabled\)/,
+    );
+    assert.match(globalCssSource, /html:not\(\[data-dashboard-motion\]\)/);
+    assert.doesNotMatch(globalCssSource, /html:not\(\[data-dashboard-motion="reduced"\]\)/);
   });
 
   it("batches wire particles without reducing their count, timing or phase", () => {

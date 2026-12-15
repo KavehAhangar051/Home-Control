@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion"
 import { isJsonBoolean } from "@/lib/json"
 import {
   easingFunction,
@@ -64,6 +65,7 @@ export const useAnimatedValue = (
   { span, initial, wrap = false }: AnimatedValueOptions
 ) => {
   const enabled = Boolean(transition)
+  const reduceMotion = useDashboardReducedMotion()
   const [display, setDisplay] = useState(initial ?? target)
   const spring = useRef<SpringState>({ value: initial ?? target, velocity: 0 })
 
@@ -102,7 +104,7 @@ export const useAnimatedValue = (
     if (!config) return
 
     const precision = Math.max(span, 1e-6) * 1e-4
-    const snap = prefersReducedMotion()
+    const snap = reduceMotion
     const restAt = target
 
     if (
@@ -181,20 +183,7 @@ export const useAnimatedValue = (
 
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [goal, target, configKey, span, wrap])
+  }, [goal, target, configKey, reduceMotion, span, wrap])
 
-  return enabled ? display : target
-}
-
-const prefersReducedMotion = () => {
-  if (typeof window === "undefined") return false;
-
-  const dashboardMotion = document.documentElement.dataset.dashboardMotion;
-
-  if (dashboardMotion !== undefined) return dashboardMotion === "reduced";
-
-  return (
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
+  return enabled && !reduceMotion ? display : target
 }

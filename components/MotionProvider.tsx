@@ -1,6 +1,6 @@
 "use client";
 
-import { LazyMotion, MotionConfig, useReducedMotion } from "motion/react";
+import { LazyMotion, MotionConfig } from "motion/react";
 import { type ReactNode, useLayoutEffect } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePerformanceTierObserver } from "@/lib/hooks/use-performance-tier";
@@ -11,11 +11,10 @@ interface MotionProviderProps {
 
 const loadDomMax = () => import("@/lib/motion/domMaxFeature").then((mod) => mod.domMax);
 
-/** Keeps CSS, Motion and imperative animation engines aligned with both motion preferences. */
+/** Keeps CSS, Motion and imperative animation engines aligned with the saved dashboard preference. */
 export function MotionProvider({ children }: MotionProviderProps) {
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
-  const systemReducedMotion = useReducedMotion();
-  const reduceMotion = !animationsEnabled || systemReducedMotion === true;
+  const reduceMotion = !animationsEnabled;
 
   usePerformanceTierObserver({ animationsEnabled });
 
