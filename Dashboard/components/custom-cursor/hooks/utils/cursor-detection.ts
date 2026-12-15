@@ -9,7 +9,7 @@ const TEXT_CACHE = new WeakMap<Element, boolean>();
 /**
  * Checks if an element or its ancestors are clickable using native closest() with WeakMap memoization.
  */
-export function checkClickable(target: HTMLElement | null): boolean {
+export function checkClickable(target: Element | null): boolean {
   if (!target) return false;
   const cached = CLICKABLE_CACHE.get(target);
 
@@ -24,7 +24,7 @@ export function checkClickable(target: HTMLElement | null): boolean {
 /**
  * Checks if the element is textual content suitable for cursor tilt effect.
  */
-export function checkHoveringText(target: HTMLElement | null, isClickable: boolean): boolean {
+export function checkHoveringText(target: Element | null, isClickable: boolean): boolean {
   if (!target || isClickable) return false;
   const cached = TEXT_CACHE.get(target);
 
