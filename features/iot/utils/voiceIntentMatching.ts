@@ -350,6 +350,8 @@ const CONVERSATION_GUARD_GRAMMAR_ANCHORS = [
 const VOICE_PHRASE_CACHE_LIMIT = 256;
 const strictPhraseCache = new Map<string, string>();
 const semanticPhraseCache = new Map<string, string>();
+const foldedPhraseCache = new Map<string, string>();
+const splitGluedCache = new Map<string, string>();
 
 function normalizeDigits(value: string): string {
   return value.replace(/[۰-۹٠-٩]/g, (digit) => {
@@ -545,13 +547,70 @@ function normalizeSemanticWord(word: string): string {
   return normalized;
 }
 
+/** Single-pass charCode homophone folding; equivalent to the seven chained Persian replace passes. */
+function foldPersianWordLetters(word: string): string {
+  let folded = "";
+
+  for (let i = 0; i < word.length; i++) {
+    const code = word.charCodeAt(i);
+
+    switch (code) {
+      case 0x063a: // غ
+        folded += "ق";
+        break;
+      case 0x0635: // ص
+      case 0x062b: // ث
+        folded += "س";
+        break;
+      case 0x0636: // ض
+      case 0x0638: // ظ
+      case 0x0630: // ذ
+        folded += "ز";
+        break;
+      case 0x0637: // ط
+        folded += "ت";
+        break;
+      case 0x062d: // ح
+        folded += "ه";
+        break;
+      case 0x0639: // ع
+      case 0x0621: // ء
+      case 0x0626: // ئ
+      case 0x0624: // ؤ
+        folded += "ا";
+        break;
+      case 0x0698: // ژ
+        folded += "ج";
+        break;
+      default:
+        folded += word[i];
+    }
+  }
+
+  return folded;
+}
+
 /**
  * Folds Persian homophones and common offline ASR acoustic confusions for fallback recovery.
  */
 export function foldPersianPhoneticFallback(value: string): string {
+  const cached = foldedPhraseCache.get(value);
+
+  if (cached !== undefined) return cached;
+
   const strict = normalizeStrictVoicePhrase(value);
 
-  if (!strict) return "";
+  if (!strict) {
+    if (value.length <= 128) {
+      if (foldedPhraseCache.size >= VOICE_PHRASE_CACHE_LIMIT) {
+        foldedPhraseCache.clear();
+      }
+
+      foldedPhraseCache.set(value, "");
+    }
+
+    return "";
+  }
 
   const words = strict.split(" ");
   const out: string[] = [];
@@ -569,19 +628,20 @@ export function foldPersianPhoneticFallback(value: string): string {
       continue;
     }
 
-    const folded = semanticWord
-      .replaceAll("غ", "ق")
-      .replace(/[صث]/g, "س")
-      .replace(/[ضظذ]/g, "ز")
-      .replaceAll("ط", "ت")
-      .replaceAll("ح", "ه")
-      .replace(/[عءئؤ]/g, "ا")
-      .replaceAll("ژ", "ج");
-
-    out.push(folded);
+    out.push(foldPersianWordLetters(semanticWord));
   }
 
-  return out.join(" ").trim();
+  const result = out.join(" ").trim();
+
+  if (value.length <= 128) {
+    if (foldedPhraseCache.size >= VOICE_PHRASE_CACHE_LIMIT) {
+      foldedPhraseCache.clear();
+    }
+
+    foldedPhraseCache.set(value, result);
+  }
+
+  return result;
 }
 
 /**
@@ -613,9 +673,23 @@ export function buildConsonantSkeleton(word: string): string {
  * Splits glued Persian tokens where offline ASR omits spaces around action verbs.
  */
 export function splitGluedPersianTokens(value: string): string {
+  const cached = splitGluedCache.get(value);
+
+  if (cached !== undefined) return cached;
+
   const strict = normalizeStrictVoicePhrase(value);
 
-  if (!strict) return "";
+  if (!strict) {
+    if (value.length <= 128) {
+      if (splitGluedCache.size >= VOICE_PHRASE_CACHE_LIMIT) {
+        splitGluedCache.clear();
+      }
+
+      splitGluedCache.set(value, "");
+    }
+
+    return "";
+  }
 
   const tokens = strict.split(" ");
   const output: string[] = [];
@@ -661,7 +735,17 @@ export function splitGluedPersianTokens(value: string): string {
     }
   }
 
-  return output.join(" ").trim();
+  const result = output.join(" ").trim();
+
+  if (value.length <= 128) {
+    if (splitGluedCache.size >= VOICE_PHRASE_CACHE_LIMIT) {
+      splitGluedCache.clear();
+    }
+
+    splitGluedCache.set(value, result);
+  }
+
+  return result;
 }
 
 /**
