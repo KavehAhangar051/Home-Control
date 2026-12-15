@@ -65,7 +65,7 @@ function createCursorFixture(context) {
   };
 }
 
-test("the cursor uses the latest position on the next paced frame", (context) => {
+test("the cursor uses the latest position on the next native refresh frame", (context) => {
   const fixture = createCursorFixture(context);
   fixture.move(10, 10);
   fixture.frame();
@@ -76,7 +76,7 @@ test("the cursor uses the latest position on the next paced frame", (context) =>
   assert.equal(fixture.cursor.style.transform, "translate3d(10px,10px,0)");
 
   fixture.frame(8.33);
-  assert.equal(fixture.cursor.style.transform, "translate3d(10px,10px,0)");
+  assert.equal(fixture.cursor.style.transform, "translate3d(62px,40.5px,0)");
 
   fixture.move(72.24, 40.26);
   fixture.frame(8.33);

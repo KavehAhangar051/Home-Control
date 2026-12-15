@@ -32,6 +32,22 @@ interface ViewTransitionHandle {
   skipTransition?: () => void;
 }
 
+interface ActivePageTransition {
+  key: React.Key;
+  handle: ViewTransitionHandle | null;
+  cleanup: () => void;
+}
+
+function stopNativeTransition(activeRef: React.RefObject<ActivePageTransition | null>): void {
+  const active = activeRef.current;
+
+  if (!active) return;
+
+  activeRef.current = null;
+  active.handle?.skipTransition?.();
+  active.cleanup();
+}
+
 type DocumentWithViewTransition = Document & {
   startViewTransition?: (cb: () => void | Promise<void>) => ViewTransitionHandle;
 };
@@ -165,10 +181,9 @@ function runCompositorEntrance(
   activeWaapiRef.current = anim;
 
   const cleanup = () => {
-    if (activeWaapiRef.current === anim) {
-      activeWaapiRef.current = null;
-    }
+    if (activeWaapiRef.current && activeWaapiRef.current !== anim) return;
 
+    activeWaapiRef.current = null;
     container.style.willChange = "";
     container.style.backfaceVisibility = "";
   };
@@ -240,7 +255,7 @@ function PageTransition({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const lastCommittedNodeRef = useRef<React.ReactNode>(children);
-  const activeTransitionRef = useRef<ViewTransitionHandle | null>(null);
+  const activeTransitionRef = useRef<ActivePageTransition | null>(null);
   const activeWaapiRef = useRef<Animation | null>(null);
 
   const pendingWaapiRef = useRef<{
@@ -258,10 +273,7 @@ function PageTransition({
 
     pendingWaapiRef.current = null;
 
-    if (activeTransitionRef.current) {
-      activeTransitionRef.current.skipTransition?.();
-      activeTransitionRef.current = null;
-    }
+    stopNativeTransition(activeTransitionRef);
 
     if (activeWaapiRef.current) {
       activeWaapiRef.current.cancel();
@@ -310,20 +322,20 @@ function PageTransition({
         );
       }
     }
-  }, [children, committedKey, duration, effect, reduceMotion, resolvedKey]);
+  }, [children, committedKey, reduceMotion, resolvedKey]);
 
-  // Execute view swap synchronously before paint for zero flicker and smooth 60–120+ Hz GPU frames.
   useLayoutEffect(() => {
+    if (activeTransitionRef.current?.key !== resolvedKey) {
+      stopNativeTransition(activeTransitionRef);
+    }
+
     if (resolvedKey === committedKey) return;
 
     const doc = typeof document !== "undefined" && hasViewTransition(document) ? document : null;
-    const root = doc?.documentElement ?? null;
+    const root = typeof document !== "undefined" ? document.documentElement : null;
     const container = containerRef.current;
 
-    if (activeTransitionRef.current) {
-      activeTransitionRef.current.skipTransition?.();
-      activeTransitionRef.current = null;
-    }
+    if (activeTransitionRef.current) return;
 
     if (activeWaapiRef.current) {
       activeWaapiRef.current.cancel();
@@ -332,7 +344,7 @@ function PageTransition({
 
     const resolvedDir = resolveDirection(direction, committedKey, resolvedKey, pageOrder);
 
-    if (reduceMotion || !doc || !root || !container) {
+    if (reduceMotion || !root || !container) {
       pendingWaapiRef.current = null;
       setCommittedKey(resolvedKey);
 
@@ -353,9 +365,9 @@ function PageTransition({
       mode !== "compositor" &&
       !themeTransitionInFlight &&
       canUseNativeViewTransition &&
-      Boolean(doc.startViewTransition);
+      Boolean(doc?.startViewTransition);
 
-    if (!preferNative || !doc.startViewTransition) {
+    if (!preferNative || !doc?.startViewTransition) {
       if (holdOutgoingForSnapshot) {
         pendingWaapiRef.current = {
           key: resolvedKey,
@@ -374,13 +386,12 @@ function PageTransition({
     }
 
     const cleanup = () => {
-      if (containerRef.current) {
-        containerRef.current.style.viewTransitionName = "";
-        containerRef.current.style.contain = "";
-      }
+      container.style.viewTransitionName = "";
+      container.style.contain = "";
 
-      if (root.dataset.pageTransition === concreteEffect) {
+      if (root.dataset.pageTransitionScope === name) {
         root.removeAttribute("data-page-transition");
+        root.removeAttribute("data-page-transition-scope");
         root.removeAttribute("data-page-transition-dir");
         root.style.removeProperty("--page-transition-duration");
         root.style.removeProperty("--page-transition-exit-duration");
@@ -396,6 +407,7 @@ function PageTransition({
     container.style.viewTransitionName = name;
     container.style.contain = "layout style";
     root.dataset.pageTransition = concreteEffect;
+    root.dataset.pageTransitionScope = name;
     root.dataset.pageTransitionDir = resolvedDir;
     root.style.setProperty("--page-transition-duration", `${durationMs}ms`);
     root.style.setProperty(
@@ -408,16 +420,19 @@ function PageTransition({
       root.style.setProperty("--page-transition-y", `${lastPointerOrigin.y}%`);
     }
 
-    let transition: ViewTransitionHandle;
+    const active: ActivePageTransition = { key: resolvedKey, handle: null, cleanup };
+    activeTransitionRef.current = active;
 
     try {
-      transition = doc.startViewTransition(() => {
+      active.handle = doc.startViewTransition(() => {
+        if (activeTransitionRef.current !== active) return;
+
         flushSync(() => {
           setCommittedKey(resolvedKey);
         });
       });
     } catch {
-      cleanup();
+      stopNativeTransition(activeTransitionRef);
       pendingWaapiRef.current = {
         key: resolvedKey,
         dir: resolvedDir,
@@ -429,15 +444,13 @@ function PageTransition({
       return;
     }
 
-    activeTransitionRef.current = transition;
-    transition.ready?.catch(() => {});
-    transition.finished
+    active.handle.ready?.catch(() => {});
+    active.handle.finished
       .catch(() => {})
       .finally(() => {
-        if (activeTransitionRef.current === transition) {
-          activeTransitionRef.current = null;
-        }
+        if (activeTransitionRef.current !== active) return;
 
+        activeTransitionRef.current = null;
         cleanup();
       });
   }, [
@@ -454,26 +467,13 @@ function PageTransition({
     resolvedKey,
   ]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     return () => {
-      if (activeTransitionRef.current) {
-        activeTransitionRef.current.skipTransition?.();
-        activeTransitionRef.current = null;
-      }
+      stopNativeTransition(activeTransitionRef);
 
       if (activeWaapiRef.current) {
         activeWaapiRef.current.cancel();
         activeWaapiRef.current = null;
-      }
-
-      if (typeof document !== "undefined") {
-        const root = document.documentElement;
-        root.removeAttribute("data-page-transition");
-        root.removeAttribute("data-page-transition-dir");
-        root.style.removeProperty("--page-transition-duration");
-        root.style.removeProperty("--page-transition-exit-duration");
-        root.style.removeProperty("--page-transition-x");
-        root.style.removeProperty("--page-transition-y");
       }
     };
   }, []);
