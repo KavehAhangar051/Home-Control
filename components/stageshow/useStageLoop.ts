@@ -1,5 +1,6 @@
 "use client";
 
+import { useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 
@@ -16,8 +17,9 @@ interface UseStageLoopOptions {
 
 /**
  * Visibility- and motion-preference-aware beat scheduler for Stageshow demos.
- * Pauses timers automatically when off-screen, when the tab is hidden, or when
- * dashboard animations are disabled, always settling on the calm poster beat.
+ * Pauses timers automatically when off-screen, when the tab is hidden, when
+ * dashboard animations are disabled, or when system reduced motion is preferred,
+ * always settling on the calm poster beat.
  */
 export function useStageLoop({
   durations,
@@ -25,7 +27,8 @@ export function useStageLoop({
   sceneKey = "default",
   paused = false,
 }: UseStageLoopOptions) {
-  const reducedMotion = useDashboardReducedMotion();
+  const systemReducedMotion = useReducedMotion();
+  const reducedMotion = useDashboardReducedMotion() || systemReducedMotion === true;
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [inView, setInView] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);

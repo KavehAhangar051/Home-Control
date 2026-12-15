@@ -71,7 +71,8 @@ describe("animation fidelity policy", () => {
     assert.doesNotMatch(observerSource, /droppedFrameRatio:\s*snapshot/);
     assert.match(observerSource, /droppedFrameRatio: null/);
 
-    assert.match(motionSource, /reducedMotion=\{animationsEnabled \? "never" : "always"\}/);
+    assert.match(motionSource, /const reduceMotion = !animationsEnabled \|\| systemReducedMotion === true/);
+    assert.match(motionSource, /reducedMotion=\{reduceMotion \? "always" : "never"\}/);
   });
 
   it("batches wire particles without reducing their count, timing or phase", () => {

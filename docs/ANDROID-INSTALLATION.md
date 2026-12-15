@@ -6,7 +6,7 @@ Download packages only from the official [Home Control Dashboard Releases page](
 
 | File | Purpose | Directly installable? |
 | --- | --- | --- |
-| `Home-Control-Dashboard-arm64-v8a.apk` | Smaller installer for modern 64-bit ARM phones/tablets (recommended for most devices) | Yes |
+| `Home-Control-Dashboard-arm64-v8a.apk` | Standalone installer containing only 64-bit ARM native libraries (recommended for most devices) | Yes |
 | `Home-Control-Dashboard-armeabi-v7a.apk` | Smaller installer for older 32-bit ARM devices | Yes |
 | `Home-Control-Dashboard-x86_64.apk` | Smaller installer for 64-bit x86 Android devices and emulators | Yes |
 | `Home-Control-Dashboard-x86.apk` | Smaller installer for 32-bit x86 Android devices and emulators | Yes |
@@ -14,7 +14,7 @@ Download packages only from the official [Home Control Dashboard Releases page](
 | `Home-Control-Dashboard.aab` | Upload package for Google Play Console | No |
 | `SHA256SUMS` | Published checksums for release packages | Not applicable |
 
-Because offline speech recognition bundles native Vosk and JNA libraries for each CPU architecture, the ABI-specific APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) are roughly 65–70% smaller than the universal APK. The [Android download page](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/) automatically detects your browser's CPU architecture where supported and lets you pick any published ABI variant or the universal fallback. You do not need separate Android 9 or Android 10 downloads; the current native baseline requires Android 7 / API 24 or newer.
+Each ABI-specific download is built as a complete standalone APK with Gradle `ndk.abiFilters` (not as a configuration split that requires a base APK). Because offline speech recognition bundles native Vosk and JNA libraries for each CPU architecture, the ABI-specific APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`) are roughly 65–70% smaller than the universal APK. The [Android download page](https://KavehAhangar051.github.io/Home-Control-Dashboard/download/) automatically detects your browser's CPU architecture where supported and lets you pick any published ABI variant or the universal fallback. You do not need separate Android 9 or Android 10 downloads; the current native baseline requires Android 7 / API 24 or newer.
 
 ## Install the APK
 

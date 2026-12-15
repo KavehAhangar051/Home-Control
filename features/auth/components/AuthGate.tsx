@@ -232,7 +232,7 @@ export function AuthGate() {
             {status?.offlineFallback && (
               <div
                 role="status"
-                className="flex items-start gap-2.5 rounded-xl border border-warning/35 bg-warning-soft px-3 py-2.5 text-xs leading-6 text-amber-800 dark:text-amber-300"
+                className="flex items-start gap-2.5 rounded-xl border border-warning/35 bg-warning-soft px-3 py-2.5 text-xs leading-6 text-warning"
               >
                 <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <p>
@@ -564,6 +564,8 @@ export function AuthGate() {
               <div className="flex min-w-0 items-center justify-between gap-2">
                 <button
                   type="button"
+                  aria-expanded={showWorkerPanel}
+                  aria-controls={`${formId}-worker-panel`}
                   onClick={() => setShowWorkerPanel((prev) => !prev)}
                   className="inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg px-1 text-start text-xs font-medium text-text-primary/85 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
@@ -599,7 +601,10 @@ export function AuthGate() {
 
               <AutoHeight deps={[showWorkerPanel]}>
                 {showWorkerPanel && (
-                  <div className="mt-fluid-sm space-y-fluid-xs rounded-xl border border-border-color bg-bg-main/70 p-fluid-sm">
+                  <div
+                    id={`${formId}-worker-panel`}
+                    className="mt-fluid-sm space-y-fluid-xs rounded-xl border border-border-color bg-bg-main/70 p-fluid-sm"
+                  >
                     <div className="space-y-1.5">
                       <Label
                         htmlFor={`${formId}-worker-url`}

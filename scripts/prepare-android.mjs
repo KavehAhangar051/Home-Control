@@ -537,55 +537,64 @@ async function prepareWebKitDependency() {
 
 async function configureAbiSplits() {
   let gradle = await readFile(APP_GRADLE, "utf8");
-  const marker = "// Home Control: Vosk-compatible ABI APK variants.";
-  const previousAbis = /include 'armeabi-v7a', 'arm64-v8a', 'x86'(?:, 'x86_64')*(?=[ \t]*$)/m;
-  const supportedAbis = "include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'";
-  const unconditionalEnable = "            enable true";
-  // AGP can emit duplicate shrunk-resources outputs when ABI APK splits and
-  // resource shrinking are active in the same variant (issuetracker 402800800).
-  // Keep ABI splits for assembleRelease but disable resource shrinking there;
-  // bundleRelease disables APK splits and retains resource shrinking for the AAB.
-  const bundleSafeEnable =
-    "            enable !gradle.startParameter.taskNames.any { it.toLowerCase().contains('bundle') }";
+  const legacyMarker = "// Home Control: Vosk-compatible ABI APK variants.";
+  const marker = "// Home Control: standalone ABI-filtered APK variants.";
+  const legacyPattern =
+    /\n\/\/ Home Control: Vosk-compatible ABI APK variants\.\nandroid \{\n    splits \{\n        abi \{\n[\s\S]*?            universalApk true\n        \}\n    \}\n\}\n?/;
 
+  if (gradle.includes(legacyMarker)) {
+    if (!legacyPattern.test(gradle)) {
+      throw new Error("The legacy Android ABI split configuration is malformed; refusing to rewrite Gradle.");
+    }
+    gradle = gradle.replace(legacyPattern, "\n");
+  }
+
+  const requiredEntries = [
+    marker,
+    "def homeControlRequestedAbi = providers.gradleProperty('homeControlAbi').orNull",
+    "abiFilters.addAll(homeControlSelectedAbis)",
+    "enable false",
+  ];
   if (gradle.includes(marker)) {
-    const upgradedGradle = gradle
-      .replace(previousAbis, supportedAbis)
-      .replace(unconditionalEnable, bundleSafeEnable);
-    const configured =
-      upgradedGradle.includes(supportedAbis) &&
-      upgradedGradle.includes(bundleSafeEnable) &&
-      upgradedGradle.includes("universalApk true");
-    if (!configured)
-      throw new Error(
-        "The project-owned Android ABI split configuration is incomplete or unsupported.",
-      );
-    if (upgradedGradle !== gradle) await writeFile(APP_GRADLE, upgradedGradle);
-    console.info(
-      "[Android] Vosk ABI-specific APKs (including x86_64), bundle-safe split gating, and the universal manual-install fallback are configured.",
-    );
+    if (!requiredEntries.every((entry) => gradle.includes(entry))) {
+      throw new Error("The standalone Android ABI filter configuration is incomplete.");
+    }
+    console.info("[Android] Standalone ABI-filtered APK configuration is already current.");
     return;
   }
 
-  gradle += [
+  const block = [
     "",
     marker,
+    "def homeControlSupportedAbis = ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64']",
+    "def homeControlRequestedAbi = providers.gradleProperty('homeControlAbi').orNull",
+    "if (homeControlRequestedAbi != null && !homeControlSupportedAbis.contains(homeControlRequestedAbi)) {",
+    '    throw new GradleException("Unsupported Home Control Android ABI: ${homeControlRequestedAbi}")',
+    "}",
+    "def homeControlSelectedAbis = homeControlRequestedAbi == null ? homeControlSupportedAbis : [homeControlRequestedAbi]",
     "android {",
+    "    defaultConfig {",
+    "        ndk {",
+    "            abiFilters.clear()",
+    "            abiFilters.addAll(homeControlSelectedAbis)",
+    "        }",
+    "    }",
     "    splits {",
     "        abi {",
-    bundleSafeEnable,
-    "            reset()",
-    "            include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'",
-    "            universalApk true",
+    "            enable false",
     "        }",
     "    }",
     "}",
     "",
   ].join("\n");
+
+  gradle = gradle.trimEnd() + "\n" + block;
+  if (!requiredEntries.every((entry) => gradle.includes(entry))) {
+    throw new Error("Failed to apply the standalone Android ABI filter configuration.");
+  }
+
   await writeFile(APP_GRADLE, gradle);
-  console.info(
-    "[Android] Configured ARMv7, ARM64, x86 and x86_64 APKs plus bundle-safe split gating and the universal manual-install fallback.",
-  );
+  console.info("[Android] Configured standalone, ABI-filtered APK builds without Gradle split-package metadata.");
 }
 
 async function configureReleaseOptimization() {

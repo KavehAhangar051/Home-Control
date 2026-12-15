@@ -158,6 +158,7 @@ export default function DashboardBlueprintStageshow() {
     paused: paused || systemReducedMotion === true,
     sceneKey: "dashboard-blueprint-explain",
   });
+
   const reducedMotion = dashboardReducedMotion || systemReducedMotion === true;
   const isPaused = paused || systemReducedMotion === true;
 
