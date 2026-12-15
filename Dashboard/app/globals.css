@@ -968,7 +968,7 @@ html[data-page-hidden="true"] .will-change-transform {
   will-change: auto;
 }
 
-.header-title-marquee:hover .header-title-marquee-track {
+.header-title-marquee:is(:hover, :focus-within) .header-title-marquee-track {
   animation-play-state: paused;
 }
 
@@ -992,8 +992,8 @@ html[data-dashboard-motion="reduced"] *::after {
   scroll-behavior: auto !important;
 }
 
-html[data-dashboard-motion="reduced"] :is(button, a, [role="button"]):is(:hover, :active),
-html[data-dashboard-motion="reduced"] :is(button, a, [role="button"]):is(:hover, :active) * {
+html[data-dashboard-motion="reduced"] :is(button, a, [role]):is(:hover, :active, :focus-visible),
+html[data-dashboard-motion="reduced"] :is(button, a, [role]):is(:hover, :active, :focus-visible) * {
   /* biome-ignore lint/complexity/noImportantStyles: Reset interactive scale feedback, including nested icon scales; disabling transitions alone still permits a one-frame transform jump. */
   scale: 1 !important;
 }
@@ -1020,6 +1020,12 @@ html[data-dashboard-motion="reduced"] [data-pressed]::before {
     transition: none !important;
     /* biome-ignore lint/complexity/noImportantStyles: Prevents smooth scrolling under the OS reduced-motion preference. */
     scroll-behavior: auto !important;
+  }
+
+  html:not([data-dashboard-motion]) :is(button, a, [role]):is(:hover, :active, :focus-visible),
+  html:not([data-dashboard-motion]) :is(button, a, [role]):is(:hover, :active, :focus-visible) * {
+    /* biome-ignore lint/complexity/noImportantStyles: Reset interactive scale feedback when only the OS reduced-motion preference applies. */
+    scale: 1 !important;
   }
 }
 /* Add Segment: distinguish input edges from decorative separators without
@@ -1889,7 +1895,6 @@ html {
     opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
     transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
   transition-delay: calc(var(--index, 0) * 80ms);
-  will-change: transform, opacity;
 }
 .ed-reveal.is-visible {
   opacity: 1;

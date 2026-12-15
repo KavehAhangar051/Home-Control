@@ -53,6 +53,7 @@ html[data-dashboard-motion="reduced"]::view-transition-group(*) {
 html[data-page-transition] {
   --pt-sign: 1;
   --pt-duration: var(--page-transition-duration, 320ms);
+  --pt-exit-duration: var(--page-transition-exit-duration, 224ms);
   --pt-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --pt-ease-out-in: cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -94,6 +95,12 @@ html[data-page-transition]::view-transition-new(route-page) {
   animation-duration: var(--pt-duration);
   animation-timing-function: var(--pt-ease);
   animation-fill-mode: both;
+}
+
+html[data-page-transition]::view-transition-old(page-transition),
+html[data-page-transition]::view-transition-old(workspace-page),
+html[data-page-transition]::view-transition-old(route-page) {
+  animation-duration: var(--pt-exit-duration);
 }
 
 /* 1. fade (opacity-only compositor hint) */
