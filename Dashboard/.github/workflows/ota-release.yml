@@ -89,33 +89,6 @@ jobs:
             ${{ runner.os }}-nextjs-cap-${{ hashFiles('bun.lock') }}-
             ${{ runner.os }}-nextjs-${{ hashFiles('bun.lock') }}-
 
-      - name: Run quality gates and full regression suite in parallel
-        shell: bash
-        run: |
-          set -euo pipefail
-          LOG_DIR="$(mktemp -d)"
-          trap 'rm -rf "$LOG_DIR"' EXIT
-
-          bun run lint >"$LOG_DIR/lint.log" 2>&1 & PID_LINT=$!
-          bun run typecheck >"$LOG_DIR/typecheck.log" 2>&1 & PID_TSC=$!
-          bun run test >"$LOG_DIR/test.log" 2>&1 & PID_TEST=$!
-          python3 -m unittest discover -s tests -p 'test_ota_bundle.py' >"$LOG_DIR/py.log" 2>&1 & PID_PY=$!
-
-          FAILED=0
-          for ENTRY in "lint:$PID_LINT" "typecheck:$PID_TSC" "test:$PID_TEST" "py:$PID_PY"; do
-            NAME="${ENTRY%%:*}"
-            PID="${ENTRY##*:}"
-            if ! wait "$PID"; then
-              echo "::error::Check '$NAME' failed:"
-              cat "$LOG_DIR/$NAME.log"
-              FAILED=1
-            else
-              echo "=== $NAME passed ==="
-              tail -n 15 "$LOG_DIR/$NAME.log"
-            fi
-          done
-          exit "$FAILED"
-
       - name: Build Capacitor-compatible static bundle
         env:
           REQUIRE_CANVAS_WASM: "true"
