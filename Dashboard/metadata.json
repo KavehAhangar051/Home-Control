@@ -1,6 +1,6 @@
 {
   "name": "Home Control Dashboard",
-  "description": "A browser-based dashboard for controlling ESP32 home-automation devices, with Persian-inspired visual styling.",
+  "description": "A smart-home dashboard for web and Capacitor mobile apps, connecting home-automation devices through supported integrations.",
   "requestFramePermissions": [
     "microphone"
   ],
