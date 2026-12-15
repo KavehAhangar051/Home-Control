@@ -29,11 +29,19 @@ html:not([data-beui-vt])::view-transition-new(root) {
   backface-visibility: hidden;
 }
 
-/* Accessibility and user preference: transitions are disabled only when the dashboard setting is off. */
+/* Respect both the dashboard setting and the operating system's reduced-motion preference. */
 html[data-dashboard-motion="reduced"]::view-transition-old(*),
 html[data-dashboard-motion="reduced"]::view-transition-new(*),
 html[data-dashboard-motion="reduced"]::view-transition-group(*) {
   animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html::view-transition-old(*),
+  html::view-transition-new(*),
+  html::view-transition-group(*) {
+    animation: none !important;
+  }
 }
 
 /* ============================================================================

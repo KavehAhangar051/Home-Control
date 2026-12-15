@@ -1,3 +1,7 @@
+## Dashboard 1.54.4 — Motion accessibility consistency
+
+- Respect both the dashboard animation setting and the operating system’s reduced-motion preference across Motion, CSS, imperative animations, and page transitions.
+
 ## Dashboard 1.54.2 — Custom voice commands
 
 - Explain when custom phrases are needed and prevent duplicate phrases using the same spelling normalization as strict voice recognition.
