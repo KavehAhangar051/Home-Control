@@ -49,7 +49,11 @@
 #include "lwip/sys.h"
 #include "lwip/stats.h"
 
+#include <stdint.h>
 #include <string.h>
+#if ESP_LWIP
+#include "esp_attr.h"
+#endif
 
 /* Make sure we include everything we need for size calculation required by memp_std.h */
 #include "lwip/pbuf.h"
@@ -214,6 +218,83 @@ memp_init_pool(const struct memp_desc *desc)
 #endif /* MEMP_STATS && (defined(LWIP_DEBUG) || LWIP_STATS_DISPLAY) */
 }
 
+#if MEMP_MEM_MALLOC && !MEMP_OVERFLOW_CHECK && ESP_LWIP
+#define LWIP_FAST_SLAB_ENABLED 1
+#define LWIP_FAST_SLAB_SLOT_SIZE 32U
+#if defined(CONFIG_IDF_TARGET_ESP32S3) && CONFIG_IDF_TARGET_ESP32S3
+#define LWIP_FAST_SLAB_COUNT 96U
+#else
+#define LWIP_FAST_SLAB_COUNT 48U
+#endif
+
+struct lwip_fast_slab_node {
+  struct lwip_fast_slab_node *next;
+};
+
+static DRAM_ATTR __attribute__((aligned(4))) u8_t lwip_fast_slab_buf[LWIP_FAST_SLAB_COUNT][LWIP_FAST_SLAB_SLOT_SIZE];
+static DRAM_ATTR struct lwip_fast_slab_node *lwip_fast_slab_free_head = NULL;
+static DRAM_ATTR u8_t lwip_fast_slab_inited = 0;
+static DRAM_ATTR portMUX_TYPE lwip_fast_slab_mux = portMUX_INITIALIZER_UNLOCKED;
+
+static void
+lwip_fast_slab_init_locked(void)
+{
+  u32_t i;
+  if (lwip_fast_slab_inited) {
+    return;
+  }
+  for (i = 0; i < (LWIP_FAST_SLAB_COUNT - 1U); i++) {
+    struct lwip_fast_slab_node *cur = (struct lwip_fast_slab_node *)(void *)lwip_fast_slab_buf[i];
+    cur->next = (struct lwip_fast_slab_node *)(void *)lwip_fast_slab_buf[i + 1U];
+  }
+  ((struct lwip_fast_slab_node *)(void *)lwip_fast_slab_buf[LWIP_FAST_SLAB_COUNT - 1U])->next = NULL;
+  lwip_fast_slab_free_head = (struct lwip_fast_slab_node *)(void *)lwip_fast_slab_buf[0];
+  lwip_fast_slab_inited = 1;
+}
+
+static inline void *
+lwip_fast_slab_alloc(void)
+{
+  struct lwip_fast_slab_node *node;
+  portENTER_CRITICAL(&lwip_fast_slab_mux);
+  if (__builtin_expect(!lwip_fast_slab_inited, 0)) {
+    lwip_fast_slab_init_locked();
+  }
+  node = lwip_fast_slab_free_head;
+  if (__builtin_expect(node != NULL, 1)) {
+    lwip_fast_slab_free_head = node->next;
+  }
+  portEXIT_CRITICAL(&lwip_fast_slab_mux);
+  return (void *)node;
+}
+
+static inline int
+lwip_fast_slab_try_free(void *ptr)
+{
+  uintptr_t addr = (uintptr_t)ptr;
+  uintptr_t base = (uintptr_t)lwip_fast_slab_buf;
+  if ((addr - base) < sizeof(lwip_fast_slab_buf)) {
+    struct lwip_fast_slab_node *node = (struct lwip_fast_slab_node *)ptr;
+    LWIP_ASSERT("memp_free: invalid slab pointer alignment",
+                ((addr - base) % LWIP_FAST_SLAB_SLOT_SIZE) == 0);
+    portENTER_CRITICAL(&lwip_fast_slab_mux);
+    node->next = lwip_fast_slab_free_head;
+    lwip_fast_slab_free_head = node;
+    portEXIT_CRITICAL(&lwip_fast_slab_mux);
+    return 1;
+  }
+  return 0;
+}
+#else
+#define LWIP_FAST_SLAB_ENABLED 0
+#endif
+
+#if !MEMP_MEM_MALLOC || MEMP_STATS || MEMP_OVERFLOW_CHECK
+#define MEMP_NEEDS_SYS_PROTECT 1
+#else
+#define MEMP_NEEDS_SYS_PROTECT 0
+#endif
+
 /**
  * Initializes lwIP built-in pools.
  * Related functions: memp_malloc, memp_free
@@ -224,6 +305,12 @@ void
 memp_init(void)
 {
   u16_t i;
+
+#if LWIP_FAST_SLAB_ENABLED
+  portENTER_CRITICAL(&lwip_fast_slab_mux);
+  lwip_fast_slab_init_locked();
+  portEXIT_CRITICAL(&lwip_fast_slab_mux);
+#endif
 
   /* for every pool: */
   for (i = 0; i < LWIP_ARRAYSIZE(memp_pools); i++) {
@@ -242,6 +329,19 @@ memp_init(void)
 
 #if MEMP_MEM_MALLOC && ESP_LWIP && LWIP_TCP
 static u32_t num_tcp_pcb = 0;
+
+static inline int
+lwip_tcp_pcb_try_reserve(void)
+{
+  u32_t cur = __atomic_load_n(&num_tcp_pcb, __ATOMIC_RELAXED);
+  while (cur < MEMP_NUM_TCP_PCB) {
+    if (__atomic_compare_exchange_n(&num_tcp_pcb, &cur, cur + 1U, 1,
+                                    __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
+      return 1;
+    }
+  }
+  return 0;
+}
 #endif
 
 static void *
@@ -252,34 +352,45 @@ do_memp_malloc_pool_fn(const struct memp_desc *desc, const char *file, const int
 #endif
 {
   struct memp *memp;
+#if MEMP_NEEDS_SYS_PROTECT
   SYS_ARCH_DECL_PROTECT(old_level);
+#endif
 
 #if MEMP_MEM_MALLOC
-#if ESP_LWIP
-#if LWIP_TCP
-  if(desc == memp_pools[MEMP_TCP_PCB]){
-    if(num_tcp_pcb >= MEMP_NUM_TCP_PCB){
-        return NULL;
+#if ESP_LWIP && LWIP_TCP
+  u8_t is_tcp_pcb = (desc == memp_pools[MEMP_TCP_PCB]) ? 1U : 0U;
+  if (__builtin_expect(is_tcp_pcb != 0U, 0)) {
+    if (!lwip_tcp_pcb_try_reserve()) {
+      return NULL;
     }
   }
 #endif
-#endif
 
+#if LWIP_FAST_SLAB_ENABLED
+  {
+    mem_size_t alloc_size = (mem_size_t)(MEMP_SIZE + MEMP_ALIGN_SIZE(desc->size));
+    if (__builtin_expect(alloc_size <= LWIP_FAST_SLAB_SLOT_SIZE, 1)) {
+      memp = (struct memp *)lwip_fast_slab_alloc();
+      if (__builtin_expect(memp == NULL, 0)) {
+        memp = (struct memp *)mem_malloc(alloc_size);
+      }
+    } else {
+      memp = (struct memp *)mem_malloc(alloc_size);
+    }
+  }
+#else
   memp = (struct memp *)mem_malloc(MEMP_SIZE + MEMP_ALIGN_SIZE(desc->size));
+#endif
+#if MEMP_NEEDS_SYS_PROTECT
   SYS_ARCH_PROTECT(old_level);
+#endif
 #else /* MEMP_MEM_MALLOC */
   SYS_ARCH_PROTECT(old_level);
 
   memp = *desc->tab;
 #endif /* MEMP_MEM_MALLOC */
 
-  if (memp != NULL) {
-#if MEMP_MEM_MALLOC && ESP_LWIP && LWIP_TCP
-  if (desc == memp_pools[MEMP_TCP_PCB]) {
-    num_tcp_pcb++;
-  }
-#endif
-
+  if (__builtin_expect(memp != NULL, 1)) {
 #if !MEMP_MEM_MALLOC
 #if MEMP_OVERFLOW_CHECK == 1
     memp_overflow_check_element(memp, desc);
@@ -305,14 +416,23 @@ do_memp_malloc_pool_fn(const struct memp_desc *desc, const char *file, const int
       desc->stats->max = desc->stats->used;
     }
 #endif
+#if MEMP_NEEDS_SYS_PROTECT
     SYS_ARCH_UNPROTECT(old_level);
+#endif
     /* cast through u8_t* to get rid of alignment warnings */
     return ((u8_t *)memp + MEMP_SIZE);
   } else {
+#if MEMP_MEM_MALLOC && ESP_LWIP && LWIP_TCP
+    if (__builtin_expect(is_tcp_pcb != 0U, 0)) {
+      __atomic_sub_fetch(&num_tcp_pcb, 1U, __ATOMIC_RELAXED);
+    }
+#endif
 #if MEMP_STATS
     desc->stats->err++;
 #endif
+#if MEMP_NEEDS_SYS_PROTECT
     SYS_ARCH_UNPROTECT(old_level);
+#endif
     LWIP_DEBUGF(MEMP_DEBUG | LWIP_DBG_LEVEL_SERIOUS, ("memp_malloc: out of memory in pool %s\n", desc->desc));
   }
 
@@ -379,7 +499,9 @@ static void
 do_memp_free_pool(const struct memp_desc *desc, void *mem)
 {
   struct memp *memp;
+#if MEMP_NEEDS_SYS_PROTECT
   SYS_ARCH_DECL_PROTECT(old_level);
+#endif
 
   LWIP_ASSERT("memp_free: mem properly aligned",
               ((mem_ptr_t)mem % MEM_ALIGNMENT) == 0);
@@ -387,12 +509,14 @@ do_memp_free_pool(const struct memp_desc *desc, void *mem)
   /* cast through void* to get rid of alignment warnings */
   memp = (struct memp *)(void *)((u8_t *)mem - MEMP_SIZE);
 
-  SYS_ARCH_PROTECT(old_level);
-
 #if MEMP_MEM_MALLOC && ESP_LWIP && LWIP_TCP
-  if (desc == memp_pools[MEMP_TCP_PCB]) {
-    num_tcp_pcb--;
+  if (__builtin_expect(desc == memp_pools[MEMP_TCP_PCB], 0)) {
+    __atomic_sub_fetch(&num_tcp_pcb, 1U, __ATOMIC_RELAXED);
   }
+#endif
+
+#if MEMP_NEEDS_SYS_PROTECT
+  SYS_ARCH_PROTECT(old_level);
 #endif
 
 #if MEMP_OVERFLOW_CHECK == 1
@@ -405,8 +529,16 @@ do_memp_free_pool(const struct memp_desc *desc, void *mem)
 
 #if MEMP_MEM_MALLOC
   LWIP_UNUSED_ARG(desc);
+#if MEMP_NEEDS_SYS_PROTECT
   SYS_ARCH_UNPROTECT(old_level);
+#endif
+#if LWIP_FAST_SLAB_ENABLED
+  if (!lwip_fast_slab_try_free(memp)) {
+    mem_free(memp);
+  }
+#else
   mem_free(memp);
+#endif
 #else /* MEMP_MEM_MALLOC */
   memp->next = *desc->tab;
   *desc->tab = memp;
