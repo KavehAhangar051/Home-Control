@@ -89,9 +89,7 @@ const CURSOR_HIDE_STYLE = (
 );
 
 /**
- * Custom Kinematic Cursor Component.
- * Implements direct GPU compositor translation without React render tree overhead,
- * achieving true 120/60+ FPS zero-jitter mouse tracking.
+ * Uses compositor-friendly translation at the display's frame cadence.
  *
  * @returns {React.ReactElement | null} Rendered custom cursor or null on touch devices.
  */

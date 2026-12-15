@@ -219,7 +219,7 @@ export default function DashboardWorkspace() {
     [activeUser, compositeDevices, groupsOrder, segments],
   );
 
-  const { onTouchStart, onTouchMove, onTouchEnd } = useWorkspaceSwipe(
+  const { onTouchStart, onTouchEnd, onTouchCancel } = useWorkspaceSwipe(
     selectedGroupFilter,
     setSelectedGroupFilter,
     visibleGroupsOrder,
@@ -273,8 +273,8 @@ export default function DashboardWorkspace() {
         <div
           className={`w-full flex flex-col items-center mx-auto ${isTrellisMode ? "flex-1 min-h-0 h-full" : ""}`}
           onTouchStart={isTrellisMode ? undefined : onTouchStart}
-          onTouchMove={isTrellisMode ? undefined : onTouchMove}
           onTouchEnd={isTrellisMode ? undefined : onTouchEnd}
+          onTouchCancel={isTrellisMode ? undefined : onTouchCancel}
         >
           <div
             className={`flex-1 flex flex-col items-center text-center mx-auto w-full relative ${

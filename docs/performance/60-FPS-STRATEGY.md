@@ -81,6 +81,9 @@ References: [Chrome DevTools rendering diagnostics](https://developer.chrome.com
 
 ## Mobile lifecycle and diagnostics guardrails
 
+- The custom cursor puts the latest mouse or pen sample on the next display frame. Its secondary tilt and scale still ease separately, so the cursor tip does not trail the input. Touch never animates the custom cursor.
+- Grid group swipes compare the touch-down and release coordinates without a per-move handler. Canvas viewport bounds are not measured while scrolling a descendant or unrelated panel, since neither can move the viewport itself.
+
 - On Capacitor Android, use the App plugin `pause` event as the early `Activity.onPause` signal and `resume` to restore visibility; retain `appStateChange` as a coarse lifecycle fallback and browser `visibilitychange` for web. Coalesce duplicate signals through the shared page-visibility state so CSS keyframes, Dissolve rendering, Wake Lock, and MQTT presence do not each invent their own lifecycle.
 
 - The Dissolve WebGL stage must not reuse GPU handles after `webglcontextrestored`: restoration invalidates prior programs, shaders, VAOs, buffers and textures. Until a complete resource-rebuild path exists, hide the lost WebGL canvas and use the existing Canvas2D renderer for the remainder of the stage lifetime; keep grain visuals and animation timing intact.

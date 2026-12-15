@@ -6,15 +6,13 @@ export interface TouchPoint {
 }
 
 function resolveSwipeGroupFilter(params: {
-  touchStart: TouchPoint | null;
-  touchEnd: TouchPoint | null;
+  touchStart: TouchPoint;
+  touchEnd: TouchPoint;
   selectedGroupFilter: string | null;
   groupsOrder: readonly string[];
   minSwipeDistance?: number;
 }): string | null | undefined {
   const { touchStart, touchEnd, selectedGroupFilter, groupsOrder, minSwipeDistance = 50 } = params;
-
-  if (!touchStart || !touchEnd) return undefined;
 
   const distanceX = touchStart.x - touchEnd.x;
   const distanceY = touchStart.y - touchEnd.y;
@@ -47,33 +45,25 @@ export function useWorkspaceSwipe(
   setSelectedGroupFilter: (val: string | null) => void,
   groupsOrder: string[],
 ) {
-  const touchStart = useRef<TouchPoint | null>(null);
-  const touchEnd = useRef<TouchPoint | null>(null);
+  const touchStart = useRef<(TouchPoint & { id: number }) | null>(null);
 
-  const onTouchStart = (e: React.TouchEvent) => {
-    touchEnd.current = null;
-    touchStart.current = {
-      x: e.targetTouches[0].clientX,
-      y: e.targetTouches[0].clientY,
-    };
+  const onTouchStart = (event: React.TouchEvent) => {
+    const touch = event.touches.length === 1 ? event.changedTouches[0] : undefined;
+    touchStart.current = touch
+      ? { id: touch.identifier, x: touch.clientX, y: touch.clientY }
+      : null;
   };
 
-  const onTouchMove = (e: React.TouchEvent) => {
-    const touch = e.targetTouches[0];
-    const point = touchEnd.current;
+  const onTouchEnd = (event: React.TouchEvent) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    const touch = event.changedTouches[0];
 
-    if (point) {
-      point.x = touch.clientX;
-      point.y = touch.clientY;
-    } else {
-      touchEnd.current = { x: touch.clientX, y: touch.clientY };
-    }
-  };
+    if (!start || event.touches.length !== 0 || touch?.identifier !== start.id) return;
 
-  const onTouchEnd = () => {
     const nextFilter = resolveSwipeGroupFilter({
-      touchStart: touchStart.current,
-      touchEnd: touchEnd.current,
+      touchStart: start,
+      touchEnd: { x: touch.clientX, y: touch.clientY },
       selectedGroupFilter,
       groupsOrder,
     });
@@ -83,5 +73,9 @@ export function useWorkspaceSwipe(
     }
   };
 
-  return { onTouchStart, onTouchMove, onTouchEnd };
+  const onTouchCancel = () => {
+    touchStart.current = null;
+  };
+
+  return { onTouchStart, onTouchEnd, onTouchCancel };
 }
