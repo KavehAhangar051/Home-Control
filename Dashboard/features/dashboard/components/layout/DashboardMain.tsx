@@ -7,8 +7,7 @@ import {
   useDashboardActions,
   useDashboardStatus,
 } from "@/features/dashboard/context/DashboardContext";
-import { useIoTStore } from "@/features/iot";
-import { useMediaQuery } from "@/features/iot";
+import { useIoTStore, useMediaQuery } from "@/features/iot";
 import { setPortalTarget } from "@/lib/hooks/use-portal-target";
 import DashboardBreadcrumb from "./DashboardBreadcrumb";
 import DashboardWorkspace from "./DashboardWorkspace";
@@ -157,10 +156,10 @@ export default function DashboardMain() {
     <>
       <DashboardBreadcrumb />
 
-      <div
+      <main
         id="dashboard-workspace-scroll"
         tabIndex={-1}
-        className={`@container/workspace custom-scrollbar flex-1 min-h-0 min-w-0 flex flex-col w-full focus:outline-none ${scrollModeClass}`}
+        className={`@container/workspace custom-scrollbar flex-1 min-h-0 min-w-0 flex flex-col w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset ${scrollModeClass}`}
       >
         {showBanner && (
           <LowDataModeBanner
@@ -174,7 +173,7 @@ export default function DashboardMain() {
         )}
 
         <DashboardWorkspace />
-      </div>
+      </main>
 
       <footer
         dir="rtl"
