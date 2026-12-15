@@ -2,5 +2,5 @@
 
 Contributor workflow for **Home-Control-Dashboard** (complements `AGENTS.md` and `docs/AI-HARDWARE-ACTION-BOUNDARY.md`).
 
-- Pull latest `main` before starting edits; commit/push to `main` or open a PR to `main`, review, and merge quickly to keep parallel work conflict-free.
+- Work directly on `main`; do not create branches or pull requests. Pull the latest `main` before editing, group related changes into a meaningful commit, and push directly to `main`.
 - Keep edits scoped, respect hardware safety boundaries, and report exact check results and skipped checks.
