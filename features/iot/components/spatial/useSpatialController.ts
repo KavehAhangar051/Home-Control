@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readStoredCanvasNodes } from "@/features/iot/components/canvas/canvasStorage";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
+import { dashboardFrames } from "@/lib/dashboardFrames";
 import {
   buildDefaultSpatialNodes,
   clampSpatialDimensions,
@@ -497,7 +498,7 @@ export function useSpatialController({
         pendingClientY = moveEvent.clientY;
 
         if (!rafId) {
-          rafId = requestAnimationFrame(flushMove);
+          rafId = dashboardFrames.request(flushMove);
         }
       };
 
@@ -509,7 +510,7 @@ export function useSpatialController({
 
       const cleanup = (commit: boolean) => {
         if (rafId) {
-          cancelAnimationFrame(rafId);
+          dashboardFrames.cancel(rafId);
           rafId = 0;
         }
 
@@ -768,13 +769,13 @@ export function useSpatialController({
         pendingClientY = moveEvent.clientY;
 
         if (!rafId) {
-          rafId = requestAnimationFrame(flushResize);
+          rafId = dashboardFrames.request(flushResize);
         }
       };
 
       const cleanup = () => {
         if (rafId) {
-          cancelAnimationFrame(rafId);
+          dashboardFrames.cancel(rafId);
           rafId = 0;
         }
 
