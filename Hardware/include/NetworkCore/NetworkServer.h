@@ -58,6 +58,7 @@ public:
   void end();
   void close();
   void stop();
+  int fd() const { return sockfd; }
   operator bool() { return _listening; }
   int setTimeout(uint32_t seconds);
 };

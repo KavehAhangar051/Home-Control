@@ -9,6 +9,9 @@
  * and the L2 free function esp_netif_free_rx_buffer()
  */
 
+#include <stdint.h>
+#include "freertos/FreeRTOS.h"
+#include "esp_attr.h"
 #include "lwip/mem.h"
 #include "lwip/esp_pbuf_ref.h"
 #include "esp_netif_net_stack.h"
@@ -24,6 +27,62 @@ typedef struct esp_custom_pbuf
     void* l2_buf;
 } esp_custom_pbuf_t;
 
+/*
+ * O(1) internal-SRAM slab pool for Wi-Fi RX custom pbuf wrappers (28B each).
+ * Eliminates FreeRTOS heap lock + PSRAM cache-miss stalls on 100% of RX packets,
+ * with transparent fallback to mem_malloc/mem_free during extreme RX bursts.
+ */
+#if defined(CONFIG_IDF_TARGET_ESP32S3) && CONFIG_IDF_TARGET_ESP32S3
+#define ESP_PBUF_SLAB_COUNT 64U
+#else
+#define ESP_PBUF_SLAB_COUNT 32U
+#endif
+
+typedef union esp_pbuf_slab_slot {
+    esp_custom_pbuf_t item;
+    union esp_pbuf_slab_slot *next;
+} esp_pbuf_slab_slot_t;
+
+static DRAM_ATTR esp_pbuf_slab_slot_t s_esp_pbuf_slab[ESP_PBUF_SLAB_COUNT];
+static DRAM_ATTR esp_pbuf_slab_slot_t *s_esp_pbuf_free_head = NULL;
+static DRAM_ATTR uint8_t s_esp_pbuf_slab_inited = 0;
+static DRAM_ATTR portMUX_TYPE s_esp_pbuf_slab_mux = portMUX_INITIALIZER_UNLOCKED;
+
+static inline esp_custom_pbuf_t *esp_pbuf_slab_alloc(void)
+{
+    esp_pbuf_slab_slot_t *slot;
+    portENTER_CRITICAL(&s_esp_pbuf_slab_mux);
+    if (__builtin_expect(!s_esp_pbuf_slab_inited, 0)) {
+        for (uint32_t i = 0; i < (ESP_PBUF_SLAB_COUNT - 1U); i++) {
+            s_esp_pbuf_slab[i].next = &s_esp_pbuf_slab[i + 1U];
+        }
+        s_esp_pbuf_slab[ESP_PBUF_SLAB_COUNT - 1U].next = NULL;
+        s_esp_pbuf_free_head = &s_esp_pbuf_slab[0];
+        s_esp_pbuf_slab_inited = 1;
+    }
+    slot = s_esp_pbuf_free_head;
+    if (__builtin_expect(slot != NULL, 1)) {
+        s_esp_pbuf_free_head = slot->next;
+    }
+    portEXIT_CRITICAL(&s_esp_pbuf_slab_mux);
+    return (slot != NULL) ? &slot->item : NULL;
+}
+
+static inline void esp_pbuf_slab_free(esp_custom_pbuf_t *ptr)
+{
+    uintptr_t addr = (uintptr_t)ptr;
+    uintptr_t base = (uintptr_t)s_esp_pbuf_slab;
+    if (__builtin_expect((addr - base) < sizeof(s_esp_pbuf_slab), 1)) {
+        esp_pbuf_slab_slot_t *slot = (esp_pbuf_slab_slot_t *)(void *)ptr;
+        portENTER_CRITICAL(&s_esp_pbuf_slab_mux);
+        slot->next = s_esp_pbuf_free_head;
+        s_esp_pbuf_free_head = slot;
+        portEXIT_CRITICAL(&s_esp_pbuf_slab_mux);
+        return;
+    }
+    mem_free(ptr);
+}
+
 /**
  * @brief Free custom pbuf containing the L2 layer buffer allocated in the driver
  *
@@ -34,7 +93,7 @@ static void esp_pbuf_free(struct pbuf *pbuf)
 {
     esp_custom_pbuf_t* esp_pbuf = (esp_custom_pbuf_t*)pbuf;
     esp_netif_free_rx_buffer(esp_pbuf->esp_netif, esp_pbuf->l2_buf);
-    mem_free(pbuf);
+    esp_pbuf_slab_free(esp_pbuf);
 }
 
 /**
@@ -49,16 +108,19 @@ struct pbuf* esp_pbuf_allocate(esp_netif_t *esp_netif, void *buffer, size_t len,
 {
     struct pbuf *p;
 
-    esp_custom_pbuf_t* esp_pbuf  = mem_malloc(sizeof(esp_custom_pbuf_t));
-    if (esp_pbuf == NULL) {
-        return NULL;
+    esp_custom_pbuf_t* esp_pbuf = esp_pbuf_slab_alloc();
+    if (__builtin_expect(esp_pbuf == NULL, 0)) {
+        esp_pbuf = mem_malloc(sizeof(esp_custom_pbuf_t));
+        if (esp_pbuf == NULL) {
+            return NULL;
+        }
     }
     esp_pbuf->p.custom_free_function = esp_pbuf_free;
     esp_pbuf->esp_netif = esp_netif;
     esp_pbuf->l2_buf = l2_buff;
     p = pbuf_alloced_custom(PBUF_RAW, len, PBUF_REF, &esp_pbuf->p, buffer, len);
-    if (p == NULL) {
-        mem_free(esp_pbuf);
+    if (__builtin_expect(p == NULL, 0)) {
+        esp_pbuf_slab_free(esp_pbuf);
         return NULL;
     }
     return p;

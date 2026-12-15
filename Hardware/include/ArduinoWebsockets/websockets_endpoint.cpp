@@ -111,7 +111,7 @@ void remaskData(WSString& data, const uint8_t* const maskingKey, uint64_t payloa
 }
 
 bool WebsocketsEndpoint::stepRxFrame() {
-  if (UNLIKELY(!_client || !_client->available())) {
+  if (UNLIKELY(!_client)) {
     _rxState.reset();
     return false;
   }

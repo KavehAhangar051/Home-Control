@@ -19,6 +19,7 @@ public:
   void listen(uint16_t port);
   bool poll();
   WebsocketsClient accept();
+  int getSocket() const { return _server ? _server->getSocket() : -1; }
 
   virtual ~WebsocketsServer();
 

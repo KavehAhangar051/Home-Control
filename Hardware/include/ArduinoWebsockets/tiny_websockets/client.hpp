@@ -89,6 +89,8 @@ public:
 
   bool poll();
   bool available(const bool activeTest = false);
+  FORCE_INLINE bool isOpen() const { return _connectionOpen && static_cast<bool>(_client); }
+  int getSocket() const { return _client ? _client->getSocket() : -1; }
 
   bool send(const WSInterfaceString&& data);
   bool send(const WSInterfaceString& data);

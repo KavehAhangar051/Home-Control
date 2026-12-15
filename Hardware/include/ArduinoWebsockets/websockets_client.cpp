@@ -354,7 +354,7 @@ bool WebsocketsClient::poll() {
   bool messageReceived = false;
   static constexpr uint8_t kMaxFramesPerPoll = 8U;
   uint8_t frames = 0U;
-  while (frames < kMaxFramesPerPoll && available() && _endpoint.poll()) {
+  while (frames < kMaxFramesPerPoll && this->_connectionOpen && this->_client && _endpoint.poll()) {
     auto msg = _endpoint.recv();
     if (msg.isEmpty()) {
       // Non-blocking: partial frame waiting for remaining bytes over socket
@@ -376,6 +376,12 @@ bool WebsocketsClient::poll() {
       this->_connectionOpen = false;
       _handleClose(std::move(msg));
     }
+  }
+
+  // Only perform a recv(MSG_PEEK) liveness probe when no frames were drained
+  // (e.g., EOF/FIN wakeup or idle fallback check) to avoid redundant syscalls per command.
+  if (frames == 0U && this->_connectionOpen) {
+    available();
   }
 
   return messageReceived;
@@ -406,7 +412,7 @@ bool WebsocketsClient::send(const char* data) {
 }
 
 bool WebsocketsClient::send(const char* data, const size_t len) {
-  if (LIKELY(available())) {
+  if (LIKELY(this->_connectionOpen && this->_client)) {
     if (LIKELY(this->_sendMode == SendMode_Normal)) {
       return _endpoint.send(data, len, internals::ContentType::Text, true);
     } else if (this->_sendMode == SendMode_Streaming) {
@@ -421,7 +427,7 @@ bool WebsocketsClient::sendBinary(const WSInterfaceString& data) {
 }
 
 bool WebsocketsClient::sendBinary(const char* data, const size_t len) {
-  if (LIKELY(available())) {
+  if (LIKELY(this->_connectionOpen && this->_client)) {
     if (LIKELY(this->_sendMode == SendMode_Normal)) {
       return _endpoint.send(data, len, internals::ContentType::Binary, true);
     } else if (this->_sendMode == SendMode_Streaming) {
