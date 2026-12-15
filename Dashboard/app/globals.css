@@ -1010,11 +1010,11 @@ html[data-dashboard-motion="reduced"] [data-pressed]::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html:not([data-dashboard-motion="reduced"]),
-  html:not([data-dashboard-motion="reduced"]) *:not([data-hold-progress]),
-  html:not([data-dashboard-motion="reduced"]) *::before,
-  html:not([data-dashboard-motion="reduced"]) *::after {
-    /* biome-ignore lint/complexity/noImportantStyles: Honors the operating-system reduced-motion preference while preserving the dashboard's independent toggle. */
+  html:not([data-dashboard-motion]),
+  html:not([data-dashboard-motion]) *:not([data-hold-progress]),
+  html:not([data-dashboard-motion]) *::before,
+  html:not([data-dashboard-motion]) *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: OS reduced-motion fallback applies only when no dashboard preference is present. */
     animation: none !important;
     /* biome-ignore lint/complexity/noImportantStyles: Honors reduced motion without stopping hold-confirm progress feedback. */
     transition: none !important;
@@ -1921,14 +1921,15 @@ html {
   }
 }
 
-/* ---------- Reduced motion ---------- */
+/* Reduced-motion fallback for standalone embeds without a dashboard preference. */
 @media (prefers-reduced-motion: reduce) {
-  .ed-reveal {
+  html:not([data-dashboard-motion]) .ed-reveal {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
   }
-  .ed-ambient {
+
+  html:not([data-dashboard-motion]) .ed-ambient {
     animation: none !important;
   }
 }
