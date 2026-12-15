@@ -1,8 +1,12 @@
 "use client";
 
+import { useReducedMotion } from "motion/react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 
-/** The explicit dashboard preference is authoritative for all interface motion. */
+/** Keep React, CSS and imperative motion aligned with both motion preferences. */
 export function useDashboardReducedMotion(): boolean {
-  return !useIoTStore((state) => state.animationsEnabled);
+  const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
+  const systemReducedMotion = useReducedMotion();
+
+  return !animationsEnabled || systemReducedMotion === true;
 }
