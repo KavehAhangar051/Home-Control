@@ -70,6 +70,7 @@ After synchronization, the parent workflow checks the Dashboard child's canonica
 - Dashboard tags are deliberately withheld from ordinary push/sync runs. The Dashboard deployment workflow requests OTA publication only after Quality gates and the static build pass, and after GitHub Pages deployment succeeds when Pages is enabled.
 - When Pages is disabled, a successful Quality + static-export build is an accepted OTA release gate; this keeps Capacitor OTA publication independent of optional public Pages hosting.
 - The post-deploy request dispatches this workflow with the exact deployed Dashboard commit SHA. The parent validates that the synchronized child has the same Dashboard version and no runtime-source changes since that deployment before creating `dashboard-vX.Y.Z`.
+- Root-level contributor guidance in `CONTRIBUTING.md` is classified as release-only documentation, like `VERSIONING.md` and `README.md`; it does not count as a runtime-source change after deployment.
 - Dashboard tags (`dashboard-vX.Y.Z`) start OTA packaging; Native tags (`native-vX.Y.Z`) start Android APK/AAB packaging.
 - The existing `PARENT_SYNC_TOKEN` must dispatch this workflow and the existing `CHILD_REPOS_TOKEN` must create immutable child tags and trigger downstream release workflows.
 - If validation, synchronization, token permissions, deployment verification, or tag creation fails, no Dashboard release tag is created. Existing tags are immutable and never moved or replaced.
