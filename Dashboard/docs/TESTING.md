@@ -1,24 +1,38 @@
-# Testing Guide — Home-Control-Dashboard
+# Testing and Verification
 
-Concise testing and verification guide for **Home-Control-Dashboard** (complements `AGENTS.md` and `docs/AGENT-BASH-ENVIRONMENT.md`).
+Use [`AGENTS.md`](../AGENTS.md) for repository rules and [`package.json`](../package.json) for authoritative script definitions. CI uses Bun 1.4.4 and Node.js 24 for dashboard quality checks.
 
-## 1. Test & Check Order
-1. Start with targeted checks closest to the modified files (focused test files, typecheck, lint) before running broad or end-to-end suites.
-2. Inspect `package.json`, `biome.json`, `knip.json`, and `tests/` to confirm exact script names and fixtures before running commands.
+## Commands
 
-## 2. Safety & UI Motion Considerations
-- Keep tests and UI previews isolated from live physical hardware endpoints, relays/contactors, locks, and real credentials per `docs/AI-HARDWARE-ACTION-BOUNDARY.md`.
-- When **UI animations** are enabled in the dashboard, verify UI/motion behavior without removing or weakening animations solely for performance.
+Install exactly from the committed lockfile, then choose checks relevant to the changed surface:
 
-## 3. Reporting
-- Clearly report which checks ran, what passed or failed, and any check that could not be executed in the current environment.
+```sh
+bun ci
+bun run typecheck
+bun run lint
+bun run lint:ox
+bun run format:check
+bun run test
+bun run docs:check
+```
 
-## 4. Quality hardening verification — 14 December 2026
+`bun run build` creates production output and may compile WebAssembly; reserve it for build/deployment-impacting changes. `bun run verify:ci` aggregates broad checks, including tests and dependency/cycle analysis. Inspect `package.json` before using aggregate commands because their scope can change.
 
-- The environment has no `bun` executable on `PATH`, so direct `npm run check` and `npm run build` stop before their scripts start. The equivalent project scripts were run with `npx --yes bun@1.4.4 run ...`; this uses the repository's pinned scripts without changing dependencies or lockfiles.
-- `bun run check` passed version validation and Biome lint (89 warnings and 20 informational diagnostics remain), then stopped in the Anti-Slop RuleTester because Oxlint's test plugin could not allocate its 6.4 GB ArrayBuffer under the available memory limit. The standalone Oxlint CLI also aborted in its allocator; neither result is treated as a code pass.
-- TypeScript typecheck passed; full Node regression suite passed (386 tests / 84 suites); changed-file Biome check and `git diff --check` passed.
-- Production static build passed, including Next.js compile, typecheck, and static route generation. Optional Rust canvas build was skipped because Cargo is unavailable; the build script reports that it uses its JavaScript engine fallback. The optional export compression step reported no `out/` directory and skipped compression.
-- Knip reported existing unused candidates (`features/iot/components/styles/index.ts`, `DEFAULT_USER_PROFILE`, and two font status exports). They were not removed without a caller/public-surface review.
-- `bun run docs:check` failed its existing content assertion: `CONTRIBUTING.md must describe the main-only workflow`. No CONTRIBUTING edit was made as part of this scoped pass.
-- No physical-device, live MQTT, Local WebSocket, Cloudflare Worker, or database verification was run.
+## What each check covers
+
+| Check | Scope |
+| --- | --- |
+| `typecheck` | TypeScript, no emit |
+| `lint` | Biome lint over app, components, features, and lib |
+| `lint:ox` | Oxlint rules, including architecture/anti-slop rules |
+| `format:check` | Repository formatting contract |
+| `test` | Node regression tests in `tests/*.test.mjs` |
+| `docs:check` | Canonical documentation links and release/content contracts |
+| `knip:check` | Unused exports/files/dependencies and dependency cycles |
+| `build` | Production Next.js output plus configured WASM/export steps |
+
+## Safety and reporting
+
+- Never point automated tests or previews at production credentials, live MQTT brokers, or physical relays/locks/HVAC. Follow [`AI-HARDWARE-ACTION-BOUNDARY.md`](AI-HARDWARE-ACTION-BOUNDARY.md).
+- Use focused tests for the changed behavior, then run broader static checks as appropriate. Do not treat a skipped, unavailable, or resource-aborted command as a pass.
+- Report exact commands and outcomes. Visual changes also need RTL, keyboard, responsive, and reduced-motion review; hardware behavior still needs isolated simulation or authorized device validation.
