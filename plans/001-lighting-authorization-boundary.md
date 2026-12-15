@@ -88,7 +88,7 @@ The null-user allowance is an existing shared-helper convention. Do not globally
 const bridgeUser = getActiveAuthUserSnapshot();
 
 if (!canBridgeUserControlPin(bridgeUser, pin, store.segments, store.compositeDevices)) {
-~~~ 
+~~~
 
 The existing caller then records an access.denied audit event, displays a denial toast, and returns false. The excerpt above is the exact authorization gate; the lighting path must apply the same helper before any state mutation or transport send.
 

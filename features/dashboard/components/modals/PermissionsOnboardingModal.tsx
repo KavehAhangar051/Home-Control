@@ -1,11 +1,11 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
-import { TextReveal } from "@/components/motion/text-reveal";
 import { CenterMorphModal } from "@/components/motion/center-morph-modal";
+import { TextReveal } from "@/components/motion/text-reveal";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { Button } from "@/components/ui/button";
@@ -35,12 +35,12 @@ import {
   type DashboardPermissionSnapshot,
   DEFAULT_PERMISSION_SELECTION,
   hasDashboardConsent,
+  openDashboardAppSettings,
   type PermissionSelectionMap,
   type PermissionStateStatus,
   probeAllDashboardPermissions,
   readDashboardConsent,
   requestSelectedDashboardPermissions,
-  openDashboardAppSettings,
   subscribePermissionsModal,
 } from "@/lib/permissions";
 import { PresenceGate } from "@/lib/presence-gate";
@@ -102,8 +102,7 @@ function formatStatusLabel(status?: PermissionStateStatus, detail?: string) {
 
 export default function PermissionsOnboardingModal() {
   const showToast = useIoTStore((s) => s.showToast);
-  const systemReduced = useReducedMotion();
-  const reduceMotion = useDashboardReducedMotion() || systemReduced === true;
+  const reduceMotion = useDashboardReducedMotion();
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);

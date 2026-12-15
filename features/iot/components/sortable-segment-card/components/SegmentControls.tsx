@@ -1,4 +1,4 @@
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import type React from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
@@ -42,8 +42,7 @@ export default function SegmentControls({
   autoOffButtonRef,
   autoOffMenuRef,
 }: SegmentControlsProps) {
-  const systemReduced = useReducedMotion();
-  const reduceMotion = useDashboardReducedMotion() || systemReduced === true;
+  const reduceMotion = useDashboardReducedMotion();
   const autoOffValue = segment.auto_off || 0;
   const isAnalog = isAnalogOutputSegment(segment);
 

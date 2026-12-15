@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { ProgressSteps } from "@/components/dissolve/progress-steps";
@@ -14,13 +14,13 @@ import { Edit2, Info, Thermometer } from "@/components/ui/hugeicons-groups/contr
 import { Clock, Clock3, Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ActionConditionsEditor } from "@/features/iot";
 import type {
   MacroConditionParameter,
   SegmentConditionParameter,
 } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { validateConditionEntry } from "@/features/iot/utils/macroEngine";
-import { ActionConditionsEditor } from "@/features/iot";
 import {
   DURATION,
   EASE_IN_OUT,
@@ -98,8 +98,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
   const weatherCondId = useId();
   const segments = useIoTStore((s) => s.segments);
   const dashboardReduced = useDashboardReducedMotion();
-  const systemReduced = useReducedMotion();
-  const reduceMotion = dashboardReduced || systemReduced === true;
+  const reduceMotion = dashboardReduced;
   const formErrorId = useId();
   const context = useOptionalAutomationContext();
   const resolvedHook = propFormHook ?? context?.formHook;
@@ -434,7 +433,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
 
                       <Effect
                         key={autoType}
-                        initial={systemReduced === true ? false : undefined}
+                        initial={dashboardReduced ? false : undefined}
                         fade
                         slide={{ direction: "up", offset: 8 }}
                         blur={{ initialBlur: 3 }}
@@ -517,7 +516,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                       {(autoType === "weather" || hasWeatherCondition) && (
                         <Effect
                           key={`automation-weather-condition-${autoType}-${String(hasWeatherCondition)}`}
-                          initial={systemReduced === true ? false : undefined}
+                          initial={dashboardReduced ? false : undefined}
                           fade
                           slide={{ direction: "up", offset: 8 }}
                           blur={{ initialBlur: 3 }}

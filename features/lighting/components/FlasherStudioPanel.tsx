@@ -2,9 +2,8 @@
 
 import { Play, Sparkles, Square } from "lucide-react";
 import { memo } from "react";
-import { useReducedMotion } from "motion/react";
-import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -132,8 +131,7 @@ export default function FlasherStudioPanel({
 }: FlasherStudioPanelProps) {
   const { config, isRunning, remainingSec, livePreviewById, activeSegmentIds } = snapshot;
   const dashboardReduced = useDashboardReducedMotion();
-  const systemReduced = useReducedMotion();
-  const reducePreviewMotion = dashboardReduced || systemReduced === true;
+  const reducePreviewMotion = dashboardReduced;
   const selectedSet = new Set(config.selectedSegmentIds);
   const selectedSegments = lightingSegments.filter((seg) => selectedSet.has(seg.id));
   const hasAnalogSelected = selectedSegments.some(isAnalogOutputSegment);

@@ -47,6 +47,21 @@ function collectCurrentPreferencesSnapshot(user: AuthUser): UserPreferencesSnaps
   };
 }
 
+async function persistPreferencesSnapshot(snapshot: UserPreferencesSnapshot): Promise<void> {
+  try {
+    const result = await saveOwnUserPreferences(snapshot);
+
+    if (!result.ok) {
+      console.warn(
+        "[Auth] Failed to save the signed-in user's dashboard preferences.",
+        result.error,
+      );
+    }
+  } catch (error) {
+    console.warn("[Auth] Failed to save the signed-in user's dashboard preferences.", error);
+  }
+}
+
 function applySnapshotToStores(snapshot: UserPreferencesSnapshot, user: AuthUser): void {
   const prefs = usePreferencesStore.getState();
 
@@ -170,23 +185,28 @@ export function useUserPreferencesSync(): void {
     let cancelled = false;
     isApplyingRemoteRef.current = true;
 
-    void fetchOwnUserPreferences().then((res) => {
-      if (cancelled) return;
+    void fetchOwnUserPreferences()
+      .then((res) => {
+        if (cancelled) return;
 
-      try {
         if (res.ok && res.data) {
           applySnapshotToStores(res.data, activeUser);
         } else {
           syncActiveProfileToPreferencesStore(activeUser);
           const initialSnapshot = collectCurrentPreferencesSnapshot(activeUser);
-          void saveOwnUserPreferences(initialSnapshot);
+          void persistPreferencesSnapshot(initialSnapshot);
         }
 
         hydratedUserIdRef.current = activeUser.id;
-      } finally {
-        isApplyingRemoteRef.current = false;
-      }
-    });
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          console.warn("[Auth] Failed to load the signed-in user's dashboard preferences.", error);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) isApplyingRemoteRef.current = false;
+      });
 
     return () => {
       cancelled = true;
@@ -209,7 +229,7 @@ export function useUserPreferencesSync(): void {
       saveTimerRef.current = globalThis.setTimeout(() => {
         saveTimerRef.current = null;
         const snapshot = collectCurrentPreferencesSnapshot(activeUser);
-        void saveOwnUserPreferences(snapshot);
+        void persistPreferencesSnapshot(snapshot);
       }, PREFERENCES_SAVE_DEBOUNCE_MS);
     });
 

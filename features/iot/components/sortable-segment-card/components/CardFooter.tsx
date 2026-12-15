@@ -1,8 +1,8 @@
-import { useReducedMotion } from "motion/react";
 import { memo } from "react";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
-import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
 import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
 import { useIsSegmentFlashing } from "@/features/lighting";
 import type { SegmentData } from "../core/types";
@@ -97,8 +97,8 @@ function CardFooter({
   isUltraCompact = false,
   hasExternalHeader = false,
 }: CardFooterProps) {
-  const systemReduced = useReducedMotion();
-  const shouldAnimate = animationsEnabled && systemReduced !== true;
+  const dashboardMotionDisabled = useDashboardReducedMotion();
+  const shouldAnimate = animationsEnabled && !dashboardMotionDisabled;
   const autoOffValue = segment.auto_off || 0;
   const isSmallTrack = isCompact || isUltraCompact;
   const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);

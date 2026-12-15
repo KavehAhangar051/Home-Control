@@ -12,6 +12,7 @@
 
 import { getDisplayDpr } from "@/lib/gpuDisplay";
 import { lookupSinPi } from "@/lib/gpuLut";
+import { capturePointer } from "@/lib/touch";
 import {
   bezier,
   CALM,
@@ -30,7 +31,6 @@ import {
   token,
   vibrate,
 } from "./kit";
-import { capturePointer } from "@/lib/touch";
 import { createToggleDitherTrack } from "./toggle-dither-track";
 
 export const TOGGLE_SIZES = {
@@ -372,9 +372,6 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     ghost.style.opacity = String(ghostA);
   };
 
-  const systemMotionReduced = () =>
-    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
   const paintTrack = () => {
     const o = p();
 
@@ -384,14 +381,12 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     const offColorCss = o.offColor ?? "var(--dissolve-surface, var(--input))";
     const effect = o.effect ?? "combined";
     const usesDitherTrack = effect === "combined" || effect === "block-fill";
-    const motionEnabled = !o.reducedMotion && !dashboardMotionReduced() && !systemMotionReduced();
+    const motionEnabled = !o.reducedMotion && !dashboardMotionReduced();
 
     host.style.background = usesDitherTrack ? offColorCss : target === 1 ? onColorCss : offColorCss;
     host.style.boxShadow = "inset 0 0 0 1px var(--dissolve-border, var(--border-color))";
     host.style.transitionProperty =
-      effect === "standard" && !dashboardMotionReduced() && !systemMotionReduced()
-        ? "background-color, transform"
-        : "none";
+      effect === "standard" && !dashboardMotionReduced() ? "background-color, transform" : "none";
     host.style.transitionDuration = motionEnabled ? "220ms" : "0ms";
     host.style.transitionTimingFunction = "ease-out";
     ditherTrack.canvas.style.visibility = usesDitherTrack ? "visible" : "hidden";
@@ -515,8 +510,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
 
     const dashboardMotionDisabled = dashboardMotionReduced();
 
-    const motionDisabled =
-      dashboardMotionDisabled || Boolean(p().reducedMotion) || systemMotionReduced();
+    const motionDisabled = dashboardMotionDisabled || Boolean(p().reducedMotion);
 
     const reduced = motionDisabled;
     const effect = p().effect ?? "combined";

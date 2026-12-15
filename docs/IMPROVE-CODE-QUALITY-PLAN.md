@@ -47,3 +47,10 @@ Statuses: pending · in-progress · awaiting-evidence · done · deferred: <reas
 
 ## Next Actions
 - [x] Verify `npm run format`, `npm run check`, and `npm run build` pass with zero errors (engineering, 2026-11-15)
+
+
+## Resumed whole-dashboard review — 14 December 2026
+
+The 15 November baseline and its verified records remain intact; this follow-up does not re-date or rewrite the original phase outcomes. The recent 40-commit history and 815 TypeScript/TSX files across `app/`, shared `components/`, `features/{iot,lighting,auth,dashboard,settings}/`, and `lib/` were inventoried. Behavior-preserving hardening was applied to named semantic markup, preference-sync rejection handling, lighting-persistence diagnostics, and private spatial-engine state locality. No wire payload, dispatch ordering, Worker/KV/DB schema, persistence policy, RBAC decision, or Persian UI text was changed.
+
+Current findings and evidence are extended in place in `docs/TECH-DEBT.md`, `docs/TESTING.md`, and `docs/RELIABILITY.md`. The pending asset-fetch deadline/cancellation item is tracked rather than changed blindly because it interacts with shared font/emoji/WASM loads, retry/cache semantics, and caller lifecycle. The 2026-11-15 phase completion checkboxes describe that historical baseline only; current verification results are recorded in the dated TESTING follow-up.
