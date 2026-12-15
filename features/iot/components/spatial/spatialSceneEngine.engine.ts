@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { dashboardFrames } from "@/lib/dashboardFrames";
 import { getDisplayDpr, subscribeDisplayDpr } from "@/lib/gpuDisplay";
 import { isJsonString } from "@/lib/json";
 import { syncSpatialCss3dLayer } from "./spatialCss3dSync";
@@ -916,7 +917,7 @@ export class SpatialSceneEngine {
     }
 
     this.renderBusy = true;
-    this.frameId = requestAnimationFrame(this.executeFrame);
+    this.frameId = dashboardFrames.request(this.executeFrame);
   }
 
   private afterSoftwareDraw(cb: () => void): void {
@@ -1149,7 +1150,7 @@ export class SpatialSceneEngine {
     if (this.disposed) return;
     this.disposed = true;
 
-    if (this.frameId) cancelAnimationFrame(this.frameId);
+    if (this.frameId) dashboardFrames.cancel(this.frameId);
 
     if (this.softwareTimeoutId) window.clearTimeout(this.softwareTimeoutId);
 

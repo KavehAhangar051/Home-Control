@@ -1,3 +1,5 @@
+import { dashboardFrames } from "@/lib/dashboardFrames";
+
 export interface LatestFrameQueue<T> {
   schedule: (value: T) => void;
   flush: () => void;
@@ -5,8 +7,8 @@ export interface LatestFrameQueue<T> {
 }
 
 /**
- * Keep only the latest pointer event and process it at most once per display
- * frame. Pointer-up can flush the final coordinates synchronously before commit.
+ * Keep only the latest pointer event for the next paced dashboard frame.
+ * Pointer-up can flush the final coordinates synchronously before commit.
  */
 export function createLatestFrameQueue<T>(onFrame: (value: T) => void): LatestFrameQueue<T> {
   let frameId: number | null = null;
@@ -14,7 +16,7 @@ export function createLatestFrameQueue<T>(onFrame: (value: T) => void): LatestFr
 
   const cancel = () => {
     if (frameId !== null) {
-      cancelAnimationFrame(frameId);
+      dashboardFrames.cancel(frameId);
       frameId = null;
     }
 
@@ -23,7 +25,7 @@ export function createLatestFrameQueue<T>(onFrame: (value: T) => void): LatestFr
 
   const flush = () => {
     if (frameId !== null) {
-      cancelAnimationFrame(frameId);
+      dashboardFrames.cancel(frameId);
       frameId = null;
     }
 
@@ -38,7 +40,7 @@ export function createLatestFrameQueue<T>(onFrame: (value: T) => void): LatestFr
 
     if (frameId !== null) return;
 
-    frameId = requestAnimationFrame(() => {
+    frameId = dashboardFrames.request(() => {
       frameId = null;
       const latest = pendingValue;
       pendingValue = null;
