@@ -145,15 +145,6 @@ export default function ProfileWorkspace() {
     setFormError("");
 
     try {
-      setUserProfile({
-        profileId: profile.profileId,
-        firstName,
-        lastName,
-        age: age === null ? "" : String(age),
-        gender: form.gender,
-        avatarDataUrl: form.avatarDataUrl ?? "",
-      });
-
       if (sessionUser) {
         const result = await updateUser({
           target: "profile",
@@ -173,6 +164,15 @@ export default function ProfileWorkspace() {
           return;
         }
       }
+
+      setUserProfile({
+        profileId: profile.profileId,
+        firstName,
+        lastName,
+        age: age === null ? "" : String(age),
+        gender: form.gender,
+        avatarDataUrl: form.avatarDataUrl ?? "",
+      });
 
       showToast("پروفایل حساب کاربری ذخیره شد.", "success");
     } catch {

@@ -235,7 +235,10 @@ export default function DashboardBlueprintStageshow() {
                   clipPath: blueprintClip,
                   opacity: phase === 2 ? 0.3 : isBlueprint ? 1 : 0,
                 }}
-                transition={{ duration: reducedMotion ? 0 : 0.72, ease: EASE_OUT }}
+                transition={{
+                  clipPath: { duration: 0 },
+                  opacity: { duration: reducedMotion ? 0 : 0.2, ease: EASE_OUT },
+                }}
               >
                 <StaticBlueprint />
               </m.div>

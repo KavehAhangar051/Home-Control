@@ -80,7 +80,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
     const ok = publishStartLightingEffect({ pins, effect: normalized, durationSec });
 
     if (ok) {
-      const message = `افکت مستقل روی ${pins.length} خروجی در ESP32 فعال شد.`;
+      const message = `فرمان اجرای افکت برای ${pins.length} خروجی به ESP32 ارسال شد.`;
       setAnnouncement(message);
       showToast(message, "success");
     } else {
@@ -102,6 +102,10 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
 
       setAnnouncement(message);
       showToast(message, "info");
+    } else {
+      const message = "اتصال برقرار نیست؛ فرمان توقف افکت ارسال نشد.";
+      setAnnouncement(message);
+      showToast(message, "error");
     }
   };
 
@@ -109,9 +113,13 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
     const ok = publishStopLightingEffect([], effectConfig.endBehavior);
 
     if (ok) {
-      const message = "تمام افکت‌های فعال روی میکروکنترلر متوقف شدند.";
+      const message = "فرمان توقف همه افکت‌های فعال به میکروکنترلر ارسال شد.";
       setAnnouncement(message);
       showToast(message, "info");
+    } else {
+      const message = "اتصال برقرار نیست؛ فرمان توقف افکت‌ها ارسال نشد.";
+      setAnnouncement(message);
+      showToast(message, "error");
     }
   };
 

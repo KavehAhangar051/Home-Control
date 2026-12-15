@@ -26,11 +26,12 @@ export function ScheduleFields({
   days,
   setDays,
   daysInvalid = false,
+  timeInvalid = false,
   errorMessageId,
 }: Pick<
   AutomationFormHookValue,
   "time" | "setTime" | "repeatCount" | "setRepeatCount" | "days" | "setDays"
-> & { daysInvalid?: boolean; errorMessageId?: string }) {
+> & { daysInvalid?: boolean; timeInvalid?: boolean; errorMessageId?: string }) {
   const baseId = useId();
   const timeId = `${baseId}-time`;
   const repeatId = `${baseId}-repeat`;
@@ -48,6 +49,8 @@ export function ScheduleFields({
           showSeconds
           className="min-h-11 bg-card-bg [&_button]:min-w-11"
           aria-label="ساعت اجرا"
+          aria-invalid={timeInvalid || undefined}
+          aria-describedby={timeInvalid ? errorMessageId : undefined}
         />
       </div>
       <div className="col-span-2 min-w-0 @xl/card:col-span-1">

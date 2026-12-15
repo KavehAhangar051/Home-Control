@@ -39,6 +39,8 @@ export function SensorThresholdEditor({
   }, [threshold.min, threshold.max]);
 
   const save = () => {
+    if (minInvalid || maxInvalid) return;
+
     onChange({ min: parseFieldValue(minValue), max: parseFieldValue(maxValue) });
     onSaved?.();
   };
@@ -97,7 +99,13 @@ export function SensorThresholdEditor({
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" onClick={save} className="min-h-11 min-w-11">
+        <Button
+          type="button"
+          size="sm"
+          onClick={save}
+          disabled={minInvalid || maxInvalid}
+          className="min-h-11 min-w-11"
+        >
           ذخیره آستانه
         </Button>
         <Button

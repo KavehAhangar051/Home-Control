@@ -88,7 +88,7 @@ const LightingDeviceCard = memo(function LightingDeviceCard({
               )}
             </div>
             <p className="text-xs text-text-secondary">
-              {seg.group || "Test"} ·{" "}
+              {seg.group || "بدون گروه"} ·{" "}
               <span dir="ltr" className="font-mono tabular-nums">
                 {formatSegmentPinLabel(seg)}
               </span>

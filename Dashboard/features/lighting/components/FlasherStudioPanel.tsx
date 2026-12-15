@@ -51,9 +51,11 @@ function formatCountdown(seconds: number): string {
 const LiveLampPill = memo(function LiveLampPill({
   seg,
   preview,
+  reduceMotion = false,
 }: {
   seg: Segment;
   preview: LightingEngineSnapshot["livePreviewById"][string] | undefined;
+  reduceMotion?: boolean;
 }) {
   const isAnalog = isAnalogOutputSegment(seg);
   const pinOn = useIoTStore((s) => Boolean(s.pinsState[seg.pin]));
@@ -72,19 +74,23 @@ const LiveLampPill = memo(function LiveLampPill({
 
   const isLit = preview ? preview.on : isAnalog ? livePercent > 0 : pinOn;
   const normalizedLevel = isLit ? Math.max(0.35, livePercent / 100) : 0.3;
-  const dotScale = isLit ? 0.9 + (livePercent / 100) * 0.25 : 0.85;
+  const dotScale = reduceMotion ? 1 : isLit ? 0.9 + (livePercent / 100) * 0.25 : 0.85;
 
   return (
     <div
       className={cn(
-        "inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs [contain:layout_style_paint] transition-colors duration-150",
+        "inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs [contain:layout_style_paint]",
+        reduceMotion ? "transition-none" : "transition-colors duration-150",
         isLit
           ? "border-accent3/50 bg-accent3/12 text-text-primary"
           : "border-border-color bg-bg-main/70 text-text-secondary",
       )}
     >
       <span
-        className="size-2.5 shrink-0 rounded-full transition-[transform,opacity] duration-100 ease-out"
+        className={cn(
+          "size-2.5 shrink-0 rounded-full",
+          reduceMotion ? "transition-none" : "transition-[transform,opacity] duration-100 ease-out",
+        )}
         style={{
           backgroundColor: isLit ? "var(--accent3)" : "var(--text-muted)",
           opacity: normalizedLevel,
@@ -110,16 +116,23 @@ const LiveLampPill = memo(function LiveLampPill({
 const LiveLampMonitor = memo(function LiveLampMonitor({
   selectedSegments,
   livePreviewById,
+  reduceMotion,
 }: {
   selectedSegments: Segment[];
   livePreviewById: LightingEngineSnapshot["livePreviewById"];
+  reduceMotion: boolean;
 }) {
   if (selectedSegments.length === 0) return null;
 
   return (
     <div className="flex flex-wrap gap-fluid-xs border-t border-border-color/70 pt-fluid-sm">
       {selectedSegments.map((seg) => (
-        <LiveLampPill key={seg.id} seg={seg} preview={livePreviewById[seg.id]} />
+        <LiveLampPill
+          key={seg.id}
+          seg={seg}
+          preview={livePreviewById[seg.id]}
+          reduceMotion={reduceMotion}
+        />
       ))}
     </div>
   );
@@ -178,7 +191,8 @@ export default function FlasherStudioPanel({
               <span
                 className={cn(
                   "inline-flex size-2.5 rounded-full transition-colors",
-                  isRunning ? "bg-success animate-pulse" : "bg-text-muted/40",
+                  isRunning ? "bg-success" : "bg-text-muted/40",
+                  isRunning && !reducePreviewMotion && "animate-pulse",
                 )}
                 aria-hidden="true"
               />
@@ -225,16 +239,16 @@ export default function FlasherStudioPanel({
         </div>
 
         {/* Live Lamp Visual Monitor */}
-        {reducePreviewMotion ? (
-          <p
-            role="status"
-            className="border-t border-border-color/70 pt-fluid-sm text-xs text-text-secondary"
-          >
-            پیش‌نمایش نوری برای کاهش حرکت ثابت است؛ اجرای افکت روی تجهیزات تحت تأثیر قرار نمی‌گیرد.
+        {reducePreviewMotion && (
+          <p className="border-t border-border-color/70 pt-fluid-sm text-xs text-text-secondary">
+            پیش‌نمایش ثابت است؛ وضعیت و شدت جاری تجهیزات همچنان نمایش داده می‌شود.
           </p>
-        ) : (
-          <LiveLampMonitor selectedSegments={selectedSegments} livePreviewById={livePreviewById} />
         )}
+        <LiveLampMonitor
+          selectedSegments={selectedSegments}
+          livePreviewById={livePreviewById}
+          reduceMotion={reducePreviewMotion}
+        />
       </Card>
 
       {/* Step 1: Select Target Lighting Devices */}

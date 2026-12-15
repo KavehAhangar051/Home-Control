@@ -271,8 +271,9 @@ function MobileDockNav() {
 
       if (event.key !== "Tab") return;
 
+      const panel = dockRootRef.current?.querySelector<HTMLElement>('[id$="-panel"]');
       const focusable = Array.from(
-        dockRootRef.current?.querySelectorAll<HTMLElement>(
+        panel?.querySelectorAll<HTMLElement>(
           'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
         ) ?? [],
       ).filter((element) => element.getClientRects().length > 0 && !element.closest("[inert]"));
