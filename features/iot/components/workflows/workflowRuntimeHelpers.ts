@@ -92,6 +92,17 @@ export function scheduleUnlatchedTimers(
 ): void {
   if (triggeredTimerIds.length === 0) return;
 
+  let hasUnlatchedTimer = false;
+
+  for (let i = 0; i < triggeredTimerIds.length; i++) {
+    if (!latchedTimerInputs.has(triggeredTimerIds[i])) {
+      hasUnlatchedTimer = true;
+      break;
+    }
+  }
+
+  if (!hasUnlatchedTimer) return;
+
   const nodeById = buildWorkflowNodeMap(nodes);
 
   for (let i = 0; i < triggeredTimerIds.length; i++) {
