@@ -1,36 +1,48 @@
 # Home-Control-Dashboard
 
-A Persian RTL smart-home dashboard for the web (PWA) and native mobile apps (Capacitor Android & iOS). It connects to supported home devices through MQTT, local WebSocket, BLE, and configured service/platform bridges.
+A Persian RTL smart-home dashboard for web (PWA / static export) and Capacitor mobile apps (Android & iOS). It connects to supported home devices via MQTT, local WebSocket, Bluetooth LE, and configured service/platform bridges.
 
-> **Client boundary:** This repository is the client application. Device firmware and external backend services live in separate repositories, and live hardware actions are governed by [`docs/AI-HARDWARE-ACTION-BOUNDARY.md`](docs/AI-HARDWARE-ACTION-BOUNDARY.md).
+> The dashboard is a client application; device firmware, brokers, and external services are separate systems. Live deployment: [kavehahangar051.github.io/Home-Control-Dashboard](https://kavehahangar051.github.io/Home-Control-Dashboard/).
 
-**Live Web App:** [kavehahangar051.github.io/Home-Control-Dashboard](https://kavehahangar051.github.io/Home-Control-Dashboard/) · **License:** [MIT](LICENSE)
+## Core capabilities
 
-## Key Capabilities
+- **Multi-transport device control:** MQTT, local ESP32 WebSocket, Bluetooth LE, and optional remote sync/auth bridges.
+- **Persian RTL-first interface:** Accessible layout, customizable themes/typography, reduced-motion support, and interactive 2D/3D spatial views.
+- **Offline-capable client & voice:** Local browser/IndexedDB persistence, voice control and audio processing, and mobile Capacitor bridges.
+- **Native mobile delivery:** Capacitor 8 Android/iOS targets with OTA bundle updates backed by GitHub Releases.
 
-- **Multi-transport device control:** MQTT, local ESP32 WebSocket, BLE transport, and configured service bridges.
-- **Persian RTL & adaptive UI:** Full right-to-left layout, accessible motion with reduced-motion support, ECharts analytics, and Three.js spatial views.
-- **Offline voice intelligence:** On-device Persian voice commands, wake-word flow, and mobile speech integration.
-- **Web + Native delivery:** Static-exported Next.js PWA and Capacitor 8 Android/iOS builds with Capgo OTA updates.
-- **High-performance compute:** Optional Rust and AssemblyScript WebAssembly modules for heavy client workloads.
+## Stack and repository layout
 
-## Tech Stack & Repository Layout
-
-Built with **Next.js 16 (App Router)**, **React 19**, **TypeScript**, **Tailwind CSS v4**, **Zustand**, **Motion**, **ECharts**, **Three.js**, and **Capacitor 8**.
+Built with **Next.js (App Router)**, **React 19**, **TypeScript**, **Tailwind CSS 4**, **Zustand**, **Capacitor 8**, and optional **Rust / AssemblyScript** WebAssembly modules.
 
 | Area | Location |
 | --- | --- |
-| Next.js App Router, metadata, global styles, PWA | `app/` |
+| Next.js App Router, layout, metadata, PWA | `app/` |
 | Domain features: auth, dashboard, IoT, lighting, settings | `features/` |
 | Shared UI, charts, and motion primitives | `components/` |
-| Shared hooks, persistence, and platform bridges | `lib/` |
+| Persistence, hooks, audio, and platform bridges | `lib/` |
 | Rust and AssemblyScript WebAssembly compute | `rust/`, `assemblyscript/` |
-| Regression tests, scripts, and validation tooling | `tests/`, `scripts/`, `tools/` |
-| Architecture, protocol, safety, and operations guides | `docs/` |
+| Regression tests, build scripts, and lint tooling | `tests/`, `scripts/`, `tools/` |
+| Maintained protocols, safety, and operations docs | `docs/` |
 
-## Local Development
+## Documentation
 
-**Requirements:** Node.js 24 (CI toolchain), Bun 1.4.4, and a supported modern browser.
+| Guide | Purpose |
+| --- | --- |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Module boundaries, runtime data flow, and task entry points |
+| [`AGENTS.md`](AGENTS.md) | Engineering conventions, safety priority, and agent workflow |
+| [`DESIGN.md`](DESIGN.md) | Persian RTL, visual-system rules, and Android signing policy |
+| [`docs/AI-HARDWARE-ACTION-BOUNDARY.md`](docs/AI-HARDWARE-ACTION-BOUNDARY.md) | Physical-device safety and confirmation boundaries |
+| [`docs/TESTING.md`](docs/TESTING.md) | Verification commands, check scope, and test safety rules |
+| [`docs/ANDROID-INSTALLATION.md`](docs/ANDROID-INSTALLATION.md) | Android build and installation guide |
+| [`docs/native/RELEASE-OPERATIONS.md`](docs/native/RELEASE-OPERATIONS.md) | Native and OTA release operations |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Branching, PR workflow, and code boundary guidelines |
+| [`VERSIONING.md`](VERSIONING.md) | Dual-track versioning (`dashboard` / `native`) and tag automation |
+| [`SECURITY.md`](SECURITY.md) | Vulnerability reporting and credential handling |
+
+## Local development
+
+**Requirements:** Node.js 24 (CI toolchain), Bun 1.4.4, and a modern browser (Chrome/Edge 111+, Safari 16.4+, Firefox 113+).
 
 ```sh
 bun ci
@@ -39,57 +51,39 @@ bun run dev
 
 Open `http://localhost:3000`.
 
-### Environment Variables
+### Environment configuration
 
-Copy [`.env.example`](.env.example) to `.env.local` if needed. Never place secrets in browser-exposed `NEXT_PUBLIC_*` variables.
+Copy [`.env.example`](.env.example) to `.env.local` if you need non-default settings:
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | `localhost` (dev) / GitHub Pages (prod) | Canonical public base URL for non-default hosting (include subpath and trailing slash). |
-| `NEXT_PUBLIC_ENABLE_DEV_RESET` | `false` | Enables destructive developer reset controls; keep `false` for production builds. |
-
-## Scripts & Verification
-
-| Command | Purpose |
+| Variable | Description |
 | --- | --- |
-| `bun run dev` | Start Next.js Turbopack dev server on port `3000` |
-| `bun run build` | Compile WASM modules, build production export, and compress assets |
-| `bun run serve:static` | Preview the compressed static production export locally |
-| `bun run typecheck` | Run TypeScript type checking (`tsc --noEmit`) |
-| `bun run lint` / `bun run lint:ox` | Run Biome and Oxlint checks |
-| `bun run format:check` | Verify Biome formatting |
-| `bun run test` | Run Node-based regression and contract tests (`tests/*.test.mjs`) |
-| `bun run knip:check` | Audit unused files, exports, dependencies, and import cycles |
-| `bun run docs:check` | Validate documentation contracts and relative links |
-| `bun run check` | Run version validation plus full CI verification suite (`verify:ci`) |
+| `NEXT_PUBLIC_SITE_URL` | Canonical public base URL for non-default production hosting, including any deployment subpath and trailing slash (defaults to GitHub Pages in production). |
+| `NEXT_PUBLIC_ENABLE_DEV_RESET` | Enables the destructive developer reset utility; keep `false` for production releases. |
 
-See [`docs/TESTING.md`](docs/TESTING.md) for check scope and test conventions.
+Never place secrets, tokens, or signing material in browser-exposed `NEXT_PUBLIC_*` variables.
 
-## Mobile Builds & Releases
+## Verification and builds
 
-Prepare and sync Capacitor native platforms with `bun run android:prepare`, `bun run android:sync`, `bun run android:debug-apk`, `bun run ios:prepare`, and `bun run ios:sync`. See [`docs/ANDROID-INSTALLATION.md`](docs/ANDROID-INSTALLATION.md) and [`docs/native/RELEASE-OPERATIONS.md`](docs/native/RELEASE-OPERATIONS.md) for full native build and release workflows.
+Run the narrowest checks relevant to your change, or run the full CI suite (`bun run verify:ci`):
 
-- **Update channel:** The mobile updater consumes **published GitHub Releases**; tags, drafts, and workflow artifacts alone are not update channels.
-- **Signing policy:** Android updates must retain the persistent signing identity documented in [`DESIGN.md`](DESIGN.md) and [`docs/ANDROID-RELEASE-SIGNING.md`](docs/ANDROID-RELEASE-SIGNING.md).
-- **Release automation:** Dashboard (`dashboard-v*`) and native (`native-v*`) tags are coordinated via the parent repository workflow; see [`VERSIONING.md`](VERSIONING.md).
-
-## Documentation
-
-| Topic | Reference |
+| Command | Scope |
 | --- | --- |
-| Architecture & module boundaries | [`ARCHITECTURE.md`](ARCHITECTURE.md), [`docs/architecture/INDEX.md`](docs/architecture/INDEX.md) |
-| Contributor & AI agent rules | [`AGENTS.md`](AGENTS.md), [`CONTRIBUTING.md`](CONTRIBUTING.md) |
-| Visual system & Persian RTL | [`DESIGN.md`](DESIGN.md) |
-| Safety & security | [`docs/AI-HARDWARE-ACTION-BOUNDARY.md`](docs/AI-HARDWARE-ACTION-BOUNDARY.md), [`SECURITY.md`](SECURITY.md), [`docs/security/THREAT-MODEL.md`](docs/security/THREAT-MODEL.md) |
-| Protocols & capabilities | [`docs/websocket-protocol-esp32.md`](docs/websocket-protocol-esp32.md), [`docs/BLE-TRANSPORT.md`](docs/BLE-TRANSPORT.md), [`docs/VOICE-AI-GUIDE.md`](docs/VOICE-AI-GUIDE.md) |
-| Releases & history | [`VERSIONING.md`](VERSIONING.md), [`CHANGELOG.md`](CHANGELOG.md), [`docs/native/RELEASE-OPERATIONS.md`](docs/native/RELEASE-OPERATIONS.md) |
+| `bun run typecheck` | TypeScript type checking (`tsc --noEmit`) |
+| `bun run lint` | Biome lint across `app`, `components`, `features`, `lib` |
+| `bun run lint:ox` | Oxlint checks, including architecture and anti-slop rules |
+| `bun run format:check` | Repository formatting contract |
+| `bun run test` | Node regression tests in `tests/*.test.mjs` |
+| `bun run docs:check` | Canonical documentation links and release contracts |
+| `bun run build` | Production build (including configured WASM and export steps) |
 
-## Ecosystem
+For Android/iOS native preparation and sync (`bun run android:prepare`, `bun run android:sync`, `bun run ios:prepare`, `bun run ios:sync`), see [`docs/ANDROID-INSTALLATION.md`](docs/ANDROID-INSTALLATION.md) and [`docs/native/RELEASE-OPERATIONS.md`](docs/native/RELEASE-OPERATIONS.md).
 
-- [`Home-Control`](https://github.com/KavehAhangar051/Home-Control) — Parent workspace and release orchestration
-- [`Home-Control-Hardwar-Codes`](https://github.com/KavehAhangar051/Home-Control-Hardwar-Codes) — Device firmware and hardware code
-- [`Home-Control-DB`](https://github.com/KavehAhangar051/Home-Control-DB) — Database and backend schema
+## Releases and mobile updater
+
+- The mobile updater consumes **published GitHub Releases**; tags, drafts, and workflow artifacts alone are not update channels.
+- Android updates must retain the persistent signing identity documented in [`DESIGN.md`](DESIGN.md) and [`docs/ANDROID-RELEASE-SIGNING.md`](docs/ANDROID-RELEASE-SIGNING.md).
+- Product tags (`dashboard-vX.Y.Z` / `native-vX.Y.Z`) are managed by release automation; see [`VERSIONING.md`](VERSIONING.md).
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Licensed under the [MIT License](LICENSE).
