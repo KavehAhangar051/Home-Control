@@ -20,6 +20,12 @@ These are the three canonical parent/child module relationships. Each module has
 
 A daily reconciliation at 04:17 UTC remains only as a safety net; event-driven main-branch pushes are the primary trigger. The parent workflow is serialized so concurrent synchronization requests are queued rather than silently cancelled. A commit produced by the coordinator may queue one additional no-op request; already-integrated subtree history is detected, preventing an endless loop.
 
+## Parent Bun workspace lockfile
+
+The parent root `package.json` declares `Dashboard/` as a Bun workspace. When Bun runs inside that workspace, it resolves dependencies from the parent root `bun.lock`, not the child repository's standalone `Dashboard/bun.lock`.
+
+After reconciling child modules, `sync-modules.yml` runs `bun install --lockfile-only --ignore-scripts` at the parent root and commits any resulting root lockfile update to `main` before Dashboard validation or release-tag creation. The child `Dashboard/bun.lock` remains independently maintained for builds in `Home-Control-Dashboard`.
+
 ## Conflict policy
 
 - Non-conflicting changes are merged and propagated in both directions.
