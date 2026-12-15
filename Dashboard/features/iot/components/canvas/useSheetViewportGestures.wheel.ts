@@ -1,5 +1,4 @@
 import type * as React from "react";
-import { dashboardFrames } from "@/lib/dashboardFrames";
 import type { SheetViewportAnimator } from "./sheetViewportAnimator";
 import type { ContainerRectSnapshot, SheetWheelZoomHandle } from "./useSheetViewportGestures.types";
 
@@ -26,7 +25,7 @@ export function installSheetWheelZoom(params: SheetWheelZoomParams): SheetWheelZ
 
   const cancelWheelFrame = () => {
     if (wheelRafId !== null) {
-      dashboardFrames.cancel(wheelRafId);
+      cancelAnimationFrame(wheelRafId);
       wheelRafId = null;
     }
 
@@ -92,7 +91,7 @@ export function installSheetWheelZoom(params: SheetWheelZoomParams): SheetWheelZ
     pendingWheelClientY = e.clientY;
 
     if (wheelRafId === null) {
-      wheelRafId = dashboardFrames.request(flushWheelZoom);
+      wheelRafId = requestAnimationFrame(flushWheelZoom);
     }
   };
 

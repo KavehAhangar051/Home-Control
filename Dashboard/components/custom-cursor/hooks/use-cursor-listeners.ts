@@ -2,7 +2,6 @@
 
 import { type RefObject, useEffect } from "react";
 import { subscribeDashboardPageVisibility } from "@/lib/contracts/dashboardEvents";
-import { dashboardFrames } from "@/lib/dashboardFrames";
 import { getDisplayDpr, snapToDevicePixel } from "@/lib/gpuDisplay";
 import { lookupCursorLerpAlpha } from "@/lib/gpuLut";
 import { checkClickable, checkHoveringText } from "./utils/cursor-detection";
@@ -72,7 +71,7 @@ export function installHardwareCursorListeners(
   const refreshFrame = () => {
     if (!pageIsVisible || !hasPosition || frameId !== null) return;
 
-    frameId = dashboardFrames.request(animate);
+    frameId = requestAnimationFrame(animate);
   };
 
   const setVisible = (visible: boolean) => {
@@ -165,7 +164,7 @@ export function installHardwareCursorListeners(
     pendingHoverTarget = undefined;
     lastFrameTs = null;
 
-    if (frameId !== null) dashboardFrames.cancel(frameId);
+    if (frameId !== null) cancelAnimationFrame(frameId);
 
     frameId = null;
     setVisible(false);
