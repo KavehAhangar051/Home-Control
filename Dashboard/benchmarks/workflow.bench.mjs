@@ -3,6 +3,7 @@ import {
   createWorkflowGraphEvaluator,
   evaluateWorkflowGraph,
 } from "../features/iot/components/workflows/workflowGraphEvaluator.ts";
+import { scheduleUnlatchedTimers } from "../features/iot/components/workflows/workflowRuntimeHelpers.ts";
 import { buildPinsState, buildSegments } from "./fixtures.mjs";
 
 const node = (id, kind, extra = {}) => ({
@@ -16,6 +17,35 @@ const node = (id, kind, extra = {}) => ({
   label: id,
   ...extra,
 });
+
+function scheduleTimersWithPerCallNodeMap(
+  triggeredTimerIds,
+  nodes,
+  latchedTimerInputs,
+  scheduleTimeout,
+  startTimerNode,
+) {
+  if (triggeredTimerIds.length === 0) return;
+
+  const nodeById = new Map();
+
+  for (let i = 0; i < nodes.length; i++) {
+    nodeById.set(nodes[i].id, nodes[i]);
+  }
+
+  for (let i = 0; i < triggeredTimerIds.length; i++) {
+    const timerNodeId = triggeredTimerIds[i];
+
+    if (latchedTimerInputs.has(timerNodeId)) continue;
+
+    const timerNode = nodeById.get(timerNodeId);
+
+    if (timerNode) {
+      latchedTimerInputs.add(timerNodeId);
+      scheduleTimeout(() => startTimerNode(timerNode), 0);
+    }
+  }
+}
 
 /**
  * Layered automation graph: triggers -> AND/OR/NOT gates -> timers -> segment and group actions,
@@ -130,8 +160,54 @@ export function registerWorkflowBenchmarks(bench) {
   const nowDate = new Date(2026, 0, 5, 7, 30);
   const evaluate = createWorkflowGraphEvaluator(nodes, edges, segments);
   const input = { pinsState, manualPulseNodeIds, timerOutputs, nowDate };
+  const triggeredTimerIds = ["timer-0", "timer-1", "timer-2", "timer-3"];
+  const latchedTimers = new Set(triggeredTimerIds);
+  const newlyTriggeredTimers = new Set();
+  let timerCallbacksRun = 0;
+  const scheduleTimer = (callback) => {
+    callback();
+  };
+  const startTimer = () => {
+    timerCallbacksRun += 1;
+  };
 
   bench
+    .add("workflow timers: build node map for latched inputs (baseline)", () => {
+      scheduleTimersWithPerCallNodeMap(
+        triggeredTimerIds,
+        nodes,
+        latchedTimers,
+        scheduleTimer,
+        startTimer,
+      );
+      return timerCallbacksRun;
+    })
+    .add("workflow timers: skip map for latched inputs", () => {
+      scheduleUnlatchedTimers(triggeredTimerIds, nodes, latchedTimers, scheduleTimer, startTimer);
+      return timerCallbacksRun;
+    })
+    .add("workflow timers: schedule new inputs (baseline)", () => {
+      newlyTriggeredTimers.clear();
+      scheduleTimersWithPerCallNodeMap(
+        triggeredTimerIds,
+        nodes,
+        newlyTriggeredTimers,
+        scheduleTimer,
+        startTimer,
+      );
+      return timerCallbacksRun;
+    })
+    .add("workflow timers: schedule new inputs", () => {
+      newlyTriggeredTimers.clear();
+      scheduleUnlatchedTimers(
+        triggeredTimerIds,
+        nodes,
+        newlyTriggeredTimers,
+        scheduleTimer,
+        startTimer,
+      );
+      return timerCallbacksRun;
+    })
     .add("workflow: evaluate live tick (precompiled graph)", () => evaluate(input))
     .add("workflow: compile and evaluate graph", () =>
       evaluateWorkflowGraph({ workflow, segments, ...input }),
