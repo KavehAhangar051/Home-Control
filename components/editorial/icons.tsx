@@ -59,15 +59,6 @@ export function ThermostatIcon(props: IconProps) {
     </Svg>
   );
 }
-
-export function DropIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M12 3.5c3 3.4 5.5 6.4 5.5 9.5a5.5 5.5 0 1 1-11 0c0-3.1 2.5-6.1 5.5-9.5Z" />
-    </Svg>
-  );
-}
-
 export function GaugeIcon(props: IconProps) {
   return (
     <Svg {...props}>
@@ -106,16 +97,6 @@ export function BoltIcon(props: IconProps) {
     </Svg>
   );
 }
-
-export function ChartIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M4 4v16h16" />
-      <path d="m7 14 3-3 3 2 4-5" />
-    </Svg>
-  );
-}
-
 export function ShieldIcon(props: IconProps) {
   return (
     <Svg {...props}>
@@ -152,25 +133,6 @@ export function PlugIcon(props: IconProps) {
     </Svg>
   );
 }
-
-export function DoorIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17" />
-      <path d="M6 21h12" />
-      <circle cx="15.5" cy="12" r="1" fill="currentColor" stroke="none" />
-    </Svg>
-  );
-}
-
-export function CommandIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6Z" />
-    </Svg>
-  );
-}
-
 export function SearchIcon(props: IconProps) {
   return (
     <Svg {...props}>
@@ -179,16 +141,6 @@ export function SearchIcon(props: IconProps) {
     </Svg>
   );
 }
-
-export function SunIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-    </Svg>
-  );
-}
-
 export function PlusIcon(props: IconProps) {
   return (
     <Svg {...props}>
@@ -217,15 +169,6 @@ export function CheckIcon(props: IconProps) {
   return (
     <Svg {...props}>
       <path d="m5 12.5 4.5 4.5L19 7" />
-    </Svg>
-  );
-}
-
-export function SettingsIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
     </Svg>
   );
 }
