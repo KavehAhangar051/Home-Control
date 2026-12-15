@@ -3,22 +3,19 @@
  * @description Circle and rectangle View Transition styles and origin maps for ThemeToggle.
  */
 
+import { DURATION, EASE_IN_OUT, EASE_OUT } from "@/lib/ease";
+
 export const THEME_VARIANTS = ["circle-blur", "circle", "rectangle"] as const;
 
 export type ThemeVariant = (typeof THEME_VARIANTS)[number];
 
 export type RectStart =
-  | "top-left"
-  | "top-right"
-  | "bottom-left"
-  | "bottom-right"
-  | "center"
-  | "bottom-up";
+  "top-left" | "top-right" | "bottom-left" | "bottom-right" | "center" | "bottom-up";
 
 export const VT_STYLE_ID = "beui-theme-toggle-vt";
 export const DEFAULT_THEME_VARIANT: ThemeVariant = "circle-blur";
 
-const CIRCLE_EASE_CSS = "cubic-bezier(0.4, 0, 0.2, 1)";
+const cssEasing = (curve: readonly number[]) => `cubic-bezier(${curve.join(", ")})`;
 
 export const VT_CSS = `
 html[data-beui-vt="rect"]::view-transition-old(root) {
@@ -27,7 +24,7 @@ html[data-beui-vt="rect"]::view-transition-old(root) {
 }
 html[data-beui-vt="rect"]::view-transition-new(root) {
   mix-blend-mode: normal;
-  animation: beui-rect-reveal 400ms ease-out;
+  animation: beui-rect-reveal ${DURATION.page * 1000}ms ${cssEasing(EASE_OUT)};
 }
 html[data-beui-vt="circle"]::view-transition-old(root),
 html[data-beui-vt="circle-blur"]::view-transition-old(root) {
@@ -36,11 +33,11 @@ html[data-beui-vt="circle-blur"]::view-transition-old(root) {
 }
 html[data-beui-vt="circle"]::view-transition-new(root) {
   mix-blend-mode: normal;
-  animation: beui-circle-reveal 700ms ${CIRCLE_EASE_CSS};
+  animation: beui-circle-reveal ${DURATION.slow * 1000}ms ${cssEasing(EASE_IN_OUT)};
 }
 html[data-beui-vt="circle-blur"]::view-transition-new(root) {
   mix-blend-mode: normal;
-  animation: beui-circle-blur-reveal 700ms ${CIRCLE_EASE_CSS};
+  animation: beui-circle-blur-reveal ${DURATION.slow * 1000}ms ${cssEasing(EASE_IN_OUT)};
   /* Scoped to the short-lived full-page snapshot, never promoted at rest. */
   will-change: filter;
 }
