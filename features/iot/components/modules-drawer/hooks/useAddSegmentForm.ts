@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import type { VirtualSegmentAddOptions } from "@/features/iot/hooks/achaemenidState/useSegmentManagement";
 import type { Segment, SegmentStateLabels } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
@@ -194,37 +194,6 @@ export function useAddSegmentForm(
     },
     [clearFieldValidationError],
   );
-
-  const placeholderId = targetPlaceholder?.id ?? null;
-  const placeholderIsVirtual = Boolean(targetPlaceholder?.isVirtual);
-  const placeholderNodeId = targetPlaceholder?.nodeId ?? null;
-  const placeholderGroup = targetPlaceholder?.group ?? "";
-
-  useEffect(() => {
-    if (!placeholderId) return;
-
-    clearValidationError();
-    setStep(0);
-    setMaxUnlockedStep(0);
-
-    if (placeholderIsVirtual && placeholderNodeId !== null) {
-      setSourceModeState("virtual");
-      setSelectedNodeIdState(placeholderNodeId);
-      setRemotePinState("");
-
-      if (placeholderGroup) setGroupName(placeholderGroup);
-    } else {
-      setSourceModeState("local");
-
-      if (placeholderGroup) setGroupName(placeholderGroup);
-    }
-  }, [
-    placeholderId,
-    placeholderIsVirtual,
-    placeholderNodeId,
-    placeholderGroup,
-    clearValidationError,
-  ]);
 
   const effectiveNodeId =
     selectedNodeId !== null && auxNodes.some((n) => n.nodeId === selectedNodeId)

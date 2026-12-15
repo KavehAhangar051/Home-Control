@@ -586,6 +586,12 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
             <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
               <div className="min-w-0">
                 <AddSegmentForm
+                  key={JSON.stringify([
+                    targetPlaceholder?.id ?? null,
+                    targetPlaceholder?.isVirtual ?? false,
+                    targetPlaceholder?.nodeId ?? null,
+                    targetPlaceholder?.group ?? "",
+                  ])}
                   onAddSegment={handleAddSegment}
                   onClose={handleCloseAddForm}
                   segments={segments}
