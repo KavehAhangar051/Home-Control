@@ -1,5 +1,7 @@
 name: Deploy to GitHub Pages
 
+# Keep this workflow in the push path filter: changes to deployment and OTA handoff logic must pass the same quality/build gates.
+
 on:
   push:
     branches: ["main"]
