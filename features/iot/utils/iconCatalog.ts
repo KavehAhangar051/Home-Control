@@ -391,7 +391,8 @@ interface IndexedIconEntry {
   keyLower: string;
   labelLower: string;
   categoryLabelLower: string;
-  keywordsLower: readonly string[];
+  /** Lowercased keywords joined by spaces; search terms contain no whitespace, so a boundary match is impossible. */
+  keywordsJoinedLower: string;
 }
 
 const ICON_SEARCH_INDEX: readonly IndexedIconEntry[] = (() => {
@@ -403,10 +404,13 @@ const ICON_SEARCH_INDEX: readonly IndexedIconEntry[] = (() => {
 
     for (let i = 0; i < category.items.length; i += 1) {
       const item = category.items[i];
-      const keywordsLower: string[] = [];
+      let keywordsJoinedLower = "";
 
       for (let k = 0; k < item.keywords.length; k += 1) {
-        keywordsLower.push(item.keywords[k].toLowerCase());
+        keywordsJoinedLower =
+          k === 0
+            ? item.keywords[k].toLowerCase()
+            : `${keywordsJoinedLower} ${item.keywords[k].toLowerCase()}`;
       }
 
       index.push({
@@ -414,7 +418,7 @@ const ICON_SEARCH_INDEX: readonly IndexedIconEntry[] = (() => {
         keyLower: item.key.toLowerCase(),
         labelLower: item.label.toLowerCase(),
         categoryLabelLower,
-        keywordsLower,
+        keywordsJoinedLower,
       });
     }
   }
@@ -462,19 +466,10 @@ export function searchIconCatalog(query: string): IconCatalogEntry[] {
         termScore = 100;
       } else if (entryItem.labelLower.startsWith(term) || entryItem.keyLower.startsWith(term)) {
         termScore = 80;
-      } else {
-        const keywords = entryItem.keywordsLower;
-
-        for (let k = 0; k < keywords.length; k += 1) {
-          if (keywords[k].includes(term)) {
-            termScore = 40;
-            break;
-          }
-        }
-
-        if (termScore === 0 && entryItem.categoryLabelLower.includes(term)) {
-          termScore = 25;
-        }
+      } else if (entryItem.keywordsJoinedLower.includes(term)) {
+        termScore = 40;
+      } else if (entryItem.categoryLabelLower.includes(term)) {
+        termScore = 25;
       }
 
       if (termScore === 0) {
