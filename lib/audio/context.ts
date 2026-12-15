@@ -1,12 +1,47 @@
-class AudioContextManager {
+const IDLE_SUSPEND_DELAY_MS = 12_000;
+
+export class AudioContextManager {
   private audioCtx: AudioContext | null = null;
   private resumePromise: Promise<void> | null = null;
   private primed = false;
+  private idleSuspendTimer: ReturnType<typeof setTimeout> | null = null;
+  private canAutoSuspendFn: () => boolean = () => true;
+  private onSuspendFn: (() => void) | null = null;
+
+  public setCanAutoSuspend(guard: () => boolean): void {
+    this.canAutoSuspendFn = guard;
+  }
+
+  public setOnSuspend(callback: (() => void) | null): void {
+    this.onSuspendFn = callback;
+  }
+
+  private clearIdleSuspendTimer(): void {
+    if (this.idleSuspendTimer !== null) {
+      clearTimeout(this.idleSuspendTimer);
+      this.idleSuspendTimer = null;
+    }
+  }
+
+  private scheduleIdleSuspend(): void {
+    this.clearIdleSuspendTimer();
+
+    if (typeof window === "undefined") return;
+
+    this.idleSuspendTimer = setTimeout(() => {
+      this.idleSuspendTimer = null;
+
+      if (this.audioCtx?.state === "running" && this.canAutoSuspendFn()) {
+        this.suspend();
+      }
+    }, IDLE_SUSPEND_DELAY_MS);
+  }
 
   private ensureContext(): AudioContext | null {
     if (this.audioCtx && this.audioCtx.state === "closed") {
       this.audioCtx = null;
       this.primed = false;
+      this.clearIdleSuspendTimer();
     }
 
     if (!this.audioCtx && typeof window !== "undefined") {
@@ -51,6 +86,7 @@ class AudioContextManager {
   private resumeContext(ctx: AudioContext): Promise<void> {
     if (ctx.state === "running") {
       this.primeHardwareOutput(ctx);
+      this.scheduleIdleSuspend();
 
       return Promise.resolve();
     }
@@ -61,6 +97,7 @@ class AudioContextManager {
         .then(() => {
           if (ctx.state === "running") {
             this.primeHardwareOutput(ctx);
+            this.scheduleIdleSuspend();
           }
         })
         .catch(() => {
@@ -85,6 +122,7 @@ class AudioContextManager {
 
     if (ctx.state === "running") {
       this.primeHardwareOutput(ctx);
+      this.scheduleIdleSuspend();
 
       return;
     }
@@ -104,14 +142,16 @@ class AudioContextManager {
   }
 
   /**
-   * Suspends an active Web Audio context when backgrounded without ambient playback
+   * Suspends an active Web Audio context when backgrounded or idle without ambient playback
    * to free audio thread & DSP buffers until the next user interaction.
    */
   public suspend(): void {
+    this.clearIdleSuspendTimer();
     const ctx = this.audioCtx;
 
     if (ctx?.state !== "running") return;
     this.primed = false;
+    this.onSuspendFn?.();
     void ctx.suspend().catch(() => {
       // Ignore transient suspension failures
     });
@@ -128,6 +168,7 @@ class AudioContextManager {
 
     if (ctx.state === "running") {
       callback(ctx);
+      this.scheduleIdleSuspend();
 
       return;
     }
@@ -135,6 +176,7 @@ class AudioContextManager {
     void this.resumeContext(ctx).then(() => {
       if (this.audioCtx === ctx && ctx.state === "running") {
         callback(ctx);
+        this.scheduleIdleSuspend();
       }
     });
   }
@@ -144,6 +186,8 @@ class AudioContextManager {
 
     if (ctx && ctx.state !== "running") {
       void this.resumeContext(ctx);
+    } else if (ctx) {
+      this.scheduleIdleSuspend();
     }
 
     return ctx;

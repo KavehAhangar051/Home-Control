@@ -165,12 +165,28 @@ export default function SensorAnalyticsRecorder() {
       sample();
     });
 
-    const intervalId = window.setInterval(sample, SAMPLE_INTERVAL_MS);
+    let intervalId: number | null = null;
+
+    const startSamplingInterval = () => {
+      if (intervalId !== null || document.visibilityState === "hidden") return;
+      intervalId = window.setInterval(sample, SAMPLE_INTERVAL_MS);
+    };
+
+    const stopSamplingInterval = () => {
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+
+    startSamplingInterval();
 
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         sample();
+        startSamplingInterval();
       } else {
+        stopSamplingInterval();
         flushPendingDelta();
       }
     };
@@ -180,7 +196,7 @@ export default function SensorAnalyticsRecorder() {
 
     return () => {
       disposed = true;
-      window.clearInterval(intervalId);
+      stopSamplingInterval();
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pagehide", flushPendingDelta);
       window.removeEventListener(SENSOR_HISTORY_UPDATED_EVENT, syncExternalHistory);

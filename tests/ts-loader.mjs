@@ -1,81 +1,85 @@
-import fs from "node:fs";
-import { register } from "node:module";
-import path from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { createRequire, registerHooks } from "node:module";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-// TypeScript 7 ships without the JavaScript Compiler API; tests use the TS6 compatibility API.
-import ts from "@typescript/typescript6";
 
-const workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const CANDIDATE_EXTENSIONS = [".ts", ".tsx", ".mts", ".js", ".mjs"];
+const require = createRequire(import.meta.url);
 
-function tryResolveTsFile(candidatePath) {
-  if (fs.existsSync(candidatePath) && fs.statSync(candidatePath).isFile()) {
-    return candidatePath;
+let tsCompiler = null;
+function getTsCompiler() {
+  if (!tsCompiler) {
+    tsCompiler = require("@typescript/typescript6");
+  }
+  return tsCompiler;
+}
+
+function resolveFileCandidate(basePath) {
+  if (existsSync(basePath) && statSync(basePath).isFile()) {
+    return basePath;
   }
 
-  for (const ext of [".ts", ".tsx", "/index.ts", "/index.tsx"]) {
-    const withExt = `${candidatePath}${ext}`;
-
-    if (fs.existsSync(withExt) && fs.statSync(withExt).isFile()) {
+  for (const ext of CANDIDATE_EXTENSIONS) {
+    const withExt = `${basePath}${ext}`;
+    if (existsSync(withExt) && statSync(withExt).isFile()) {
       return withExt;
+    }
+  }
+
+  for (const ext of CANDIDATE_EXTENSIONS) {
+    const indexFile = resolve(basePath, `index${ext}`);
+    if (existsSync(indexFile) && statSync(indexFile).isFile()) {
+      return indexFile;
     }
   }
 
   return null;
 }
 
-export async function resolve(specifier, context, nextResolve) {
-  if (specifier.startsWith("@/")) {
-    const targetPath = path.join(workspaceRoot, specifier.slice(2));
-    const resolved = tryResolveTsFile(targetPath);
-
-    if (resolved) {
-      return {
-        shortCircuit: true,
-        url: pathToFileURL(resolved).href,
-      };
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith("@/")) {
+      const target = resolveFileCandidate(resolve(PROJECT_ROOT, specifier.slice(2)));
+      if (target) {
+        return { url: pathToFileURL(target).href, shortCircuit: true };
+      }
     }
-  }
 
-  if (specifier.startsWith("./") || specifier.startsWith("../")) {
-    const parentPath = context.parentURL
-      ? path.dirname(fileURLToPath(context.parentURL))
-      : workspaceRoot;
-    const targetPath = path.resolve(parentPath, specifier);
-    const resolved = tryResolveTsFile(targetPath);
-
-    if (resolved) {
-      return {
-        shortCircuit: true,
-        url: pathToFileURL(resolved).href,
-      };
+    if (
+      (specifier.startsWith("./") || specifier.startsWith("../")) &&
+      context.parentURL?.startsWith("file://")
+    ) {
+      const parentDir = dirname(fileURLToPath(context.parentURL));
+      const target = resolveFileCandidate(resolve(parentDir, specifier));
+      if (target) {
+        return { url: pathToFileURL(target).href, shortCircuit: true };
+      }
     }
-  }
 
-  return nextResolve(specifier, context);
-}
+    return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (url.startsWith("file://") && url.endsWith(".css")) {
+      return { format: "module", source: "export default {};", shortCircuit: true };
+    }
 
-export async function load(url, context, nextLoad) {
-  if (url.endsWith(".ts") || url.endsWith(".tsx")) {
-    const filePath = fileURLToPath(url);
-    const source = fs.readFileSync(filePath, "utf8");
-    const transpiled = ts.transpileModule(source, {
-      fileName: filePath,
-      compilerOptions: {
-        module: ts.ModuleKind.ESNext,
-        target: ts.ScriptTarget.ES2022,
-        jsx: ts.JsxEmit.ReactJSX,
-        esModuleInterop: true,
-      },
-    });
+    if (url.startsWith("file://") && url.endsWith(".tsx")) {
+      const ts = getTsCompiler();
+      const filePath = fileURLToPath(url);
+      const source = readFileSync(filePath, "utf8");
+      const { outputText } = ts.transpileModule(source, {
+        fileName: filePath,
+        compilerOptions: {
+          module: ts.ModuleKind.ESNext,
+          target: ts.ScriptTarget.ES2022,
+          jsx: ts.JsxEmit.ReactJSX,
+          verbatimModuleSyntax: false,
+        },
+      });
+      return { format: "module", source: outputText, shortCircuit: true };
+    }
 
-    return {
-      format: "module",
-      shortCircuit: true,
-      source: transpiled.outputText,
-    };
-  }
-
-  return nextLoad(url, context);
-}
-
-register(import.meta.url, pathToFileURL("./"));
+    return nextLoad(url, context);
+  },
+});

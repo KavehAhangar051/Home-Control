@@ -4,6 +4,7 @@ import { audioContextManager } from "./context";
 import { SoundManager } from "./SoundManager";
 
 export const soundManager = new SoundManager();
+audioContextManager.setCanAutoSuspend(() => !soundManager.isAmbientPlaying);
 
 // UI sounds may react to clicks, but ambient music is never auto-started.
 // Only AudioSection's explicit playback control can call toggleAmbient/startAmbient.
@@ -35,6 +36,7 @@ if (typeof window !== "undefined") {
   }
 
   attachUnlockListeners();
+  audioContextManager.setOnSuspend(attachUnlockListeners);
 
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", () => {

@@ -266,20 +266,34 @@ export function useAlwaysOnVoiceBridge(): void {
       }
     };
 
+    let lastGrammarSignature = "";
+
     const syncConfigIfChanged = async (config = buildCurrentAlwaysOnConfig()) => {
       const signature = JSON.stringify(config);
 
       if (signature === lastSyncedSignature) return;
 
       lastSyncedSignature = signature;
-      await Promise.all([
-        updateAndroidAlwaysOnVoiceConfig(config),
-        prewarmKotlinVoiceGrammar({
-          grammarBiasEnabled: config.grammarBiasEnabled,
-          grammarPhrases: config.grammarPhrases,
-          wakeFeedbackEnabled: config.wakeFeedbackEnabled,
-        }),
-      ]);
+      const grammarSignature = JSON.stringify({
+        grammarBiasEnabled: config.grammarBiasEnabled,
+        grammarPhrases: config.grammarPhrases,
+        wakeFeedbackEnabled: config.wakeFeedbackEnabled,
+      });
+
+      const tasks: Array<Promise<unknown>> = [updateAndroidAlwaysOnVoiceConfig(config)];
+
+      if (grammarSignature !== lastGrammarSignature) {
+        lastGrammarSignature = grammarSignature;
+        tasks.push(
+          prewarmKotlinVoiceGrammar({
+            grammarBiasEnabled: config.grammarBiasEnabled,
+            grammarPhrases: config.grammarPhrases,
+            wakeFeedbackEnabled: config.wakeFeedbackEnabled,
+          }),
+        );
+      }
+
+      await Promise.all(tasks);
     };
 
     const scheduleConfigSync = () => {
@@ -298,8 +312,9 @@ export function useAlwaysOnVoiceBridge(): void {
 
         void syncConfigIfChanged().catch(() => {
           lastSyncedSignature = "";
+          lastGrammarSignature = "";
         });
-      }, 450);
+      }, 800);
     };
 
     void Promise.all([

@@ -126,6 +126,7 @@ ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${siz
 
     private val frame = FloatArray(WINDOW)
     private var filled = 0
+    private var dirty = false
     private var detector: Vad? = null
 
     init {
@@ -141,14 +142,15 @@ ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${siz
                         model = if (useFile) file.absolutePath else MODEL,
                         windowSize = WINDOW,
                         threshold = when (sensitivity) {
-                            "quiet" -> 0.30f
-                            "noisy" -> 0.55f
-                            else -> 0.36f
+                            "quiet" -> 0.34f
+                            "noisy" -> 0.56f
+                            else -> 0.42f
                         }
                     )
                 )
                 detector = Vad(assetManager = if (useFile) null else context.assets, config = config)
                 detector?.reset()
+                dirty = false
             }
         } catch (_: Throwable) {
             close()
@@ -168,6 +170,7 @@ ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${siz
                 frame[filled++] = samples[i++].toFloat() / 32768.0f
                 if (filled != WINDOW) continue
                 filled = 0
+                dirty = true
                 vad.acceptWaveform(frame)
                 if (vad.isSpeechDetected()) detected = true
                 while (!vad.empty()) vad.pop()
@@ -180,8 +183,10 @@ ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${siz
     }
 
     @Synchronized fun reset() {
+        if (!dirty && filled == 0) return
         frame.fill(0f)
         filled = 0
+        dirty = false
         try {
             detector?.reset()
         } catch (_: Throwable) {

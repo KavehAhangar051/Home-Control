@@ -1357,7 +1357,7 @@ let lastVoskGrammarMemo: VoskGrammarMemoEntry | null = null;
  * chatter is safely absorbed.
  */
 export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
-  const maxEntries = Math.max(32, Math.min(300, input.maxEntries ?? 220));
+  const maxEntries = Math.max(32, Math.min(320, input.maxEntries ?? 260));
   const wakeWord = input.wakeWord?.trim() ?? "";
   const segments = input.segments;
   const groupNames = input.groupNames;
@@ -1384,12 +1384,25 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
 
   const wakeLexicon = wakeWord ? addColloquialGrammarVariants(phrases, wakeWord) : "";
 
+  if (wakeLexicon.startsWith("هی ")) {
+    const tail = wakeLexicon.slice(3);
+    phrases.add(`ای ${tail}`);
+    phrases.add(`های ${tail}`);
+    if (tail.endsWith("خانه")) {
+      phrases.add(`ای ${tail.slice(0, -4)}خونه`);
+    }
+  }
+
   if (!commandsCount) {
     for (const phrase of [
       "روشن کن",
       "خاموش کن",
+      "روشنش کن",
+      "خاموشش کن",
       "باز کن",
+      "بازش کن",
       "ببند",
+      "ببندش",
       "اجرا کن",
       "درصد",
       "صفر یک دو سه چهار پنج شش هفت هشت نه ده",
@@ -1442,8 +1455,8 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
     phrases.add(CONVERSATION_GUARD_GRAMMAR_ANCHORS[i]);
   }
 
-  // Add compact "<segment> روشن" / "<segment> خاموش" command bigrams while headroom remains
-  // to boost Vosk's acoustic-language accuracy on real home control commands.
+  // Add compact "<segment> روشن کن" / "<segment> خاموش کن" & "<segment> روشن/خاموش" phrases
+  // while headroom remains to boost Vosk's acoustic-language accuracy on real Persian commands.
   const limitWithoutUnk = maxEntries - 1;
 
   // Spend only spare capacity on wake transitions. Keep the vocabulary and [unk] ahead of them.
@@ -1463,11 +1476,18 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
 
   for (let i = 0; i < controllableSegmentTitles.length && phrases.size < limitWithoutUnk; i++) {
     const title = controllableSegmentTitles[i];
-    phrases.add(`${title} روشن`);
+    phrases.add(`${title} روشن کن`);
 
-    if (phrases.size < limitWithoutUnk) {
-      phrases.add(`${title} خاموش`);
-    }
+    if (phrases.size < limitWithoutUnk) phrases.add(`${title} خاموش کن`);
+    if (phrases.size < limitWithoutUnk) phrases.add(`${title} روشن`);
+    if (phrases.size < limitWithoutUnk) phrases.add(`${title} خاموش`);
+  }
+
+  for (let i = 0; i < controllableSegmentTitles.length && phrases.size < limitWithoutUnk; i++) {
+    const title = controllableSegmentTitles[i];
+    phrases.add(`${title} رو روشن کن`);
+
+    if (phrases.size < limitWithoutUnk) phrases.add(`${title} رو خاموش کن`);
   }
 
   const list = Array.from(phrases).slice(0, limitWithoutUnk);

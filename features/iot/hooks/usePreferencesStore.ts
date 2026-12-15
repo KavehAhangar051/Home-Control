@@ -454,7 +454,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           alwaysOnWakeWordEnabled: true,
           alwaysOnWakeWord: "هی خانه",
           alwaysOnWakeFeedbackEnabled: true,
-          alwaysOnSensitivity: "quiet",
+          alwaysOnSensitivity: "balanced",
           alwaysOnFeedbackNotification: true,
           alwaysOnConversationGuardEnabled: true,
           alwaysOnLowBatteryGuardEnabled: true,
@@ -699,7 +699,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               persisted.alwaysOnSensitivity === "balanced" ||
               persisted.alwaysOnSensitivity === "noisy"
                 ? persisted.alwaysOnSensitivity
-                : "quiet";
+                : "balanced";
 
             // Older builds persisted the font only in the standalone
             // `dashboard_font_family` KV entry. Carry that legacy value into the
