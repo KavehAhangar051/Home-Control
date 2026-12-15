@@ -1,6 +1,5 @@
 "use client";
 
-import { useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 
@@ -13,22 +12,23 @@ interface UseStageLoopOptions {
   readonly sceneKey?: string;
   /** Freeze the scene on posterBeat while keeping its presentation interactive. */
   readonly paused?: boolean;
+  /** Hold the current beat instead of jumping to posterBeat when manually paused. */
+  readonly holdWhenPaused?: boolean;
 }
 
 /**
  * Visibility- and motion-preference-aware beat scheduler for Stageshow demos.
- * Pauses timers automatically when off-screen, when the tab is hidden, when
- * dashboard animations are disabled, or when system reduced motion is preferred,
- * always settling on the calm poster beat.
+ * Pauses timers automatically when off-screen, when the tab is hidden, or when
+ * dashboard animations are disabled, always settling on the calm poster beat.
  */
 export function useStageLoop({
   durations,
   posterBeat,
   sceneKey = "default",
   paused = false,
+  holdWhenPaused = false,
 }: UseStageLoopOptions) {
-  const systemReducedMotion = useReducedMotion();
-  const reducedMotion = useDashboardReducedMotion() || systemReducedMotion === true;
+  const reducedMotion = useDashboardReducedMotion();
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [inView, setInView] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);
@@ -76,6 +76,8 @@ export function useStageLoop({
   const totalBeats = durations.length;
 
   useEffect(() => {
+    if (paused && holdWhenPaused && !reducedMotion && inView && pageVisible) return;
+
     if (paused || reducedMotion || !inView || !pageVisible || totalBeats <= 1) {
       setBeatState({ key: sceneKey, index: posterBeat });
 
@@ -100,14 +102,25 @@ export function useStageLoop({
     return () => {
       window.clearTimeout(timerId);
     };
-  }, [durations, inView, pageVisible, paused, posterBeat, reducedMotion, sceneKey, totalBeats]);
+  }, [
+    durations,
+    holdWhenPaused,
+    inView,
+    pageVisible,
+    paused,
+    posterBeat,
+    reducedMotion,
+    sceneKey,
+    totalBeats,
+  ]);
 
+  const canHoldCurrentBeat = paused && holdWhenPaused && !reducedMotion && inView && pageVisible;
   const activeBeat =
-    paused || reducedMotion || !inView || !pageVisible
+    reducedMotion || !inView || !pageVisible || (paused && !canHoldCurrentBeat)
       ? posterBeat
       : beatState.key === sceneKey
         ? beatState.index
-        : 0;
+        : posterBeat;
 
   return {
     stageRef,

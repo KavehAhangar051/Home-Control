@@ -1,6 +1,6 @@
 "use client";
 
-import { useReducedMotion } from "motion/react";
+import { useState } from "react";
 import {
   StageBar,
   StageCheck,
@@ -67,73 +67,87 @@ export default function WelcomeStageshow({
 }: {
   readonly activeScene: WelcomeStageScene;
 }) {
-  const systemReducedMotion = useReducedMotion();
-
-  const {
-    stageRef,
-    beat,
-    reducedMotion: dashboardReducedMotion,
-  } = useStageLoop({
+  const [paused, setPaused] = useState(false);
+  const { stageRef, beat, reducedMotion } = useStageLoop({
     durations: SCENE_BEATS[activeScene],
     posterBeat: SCENE_POSTER_BEAT[activeScene],
     sceneKey: activeScene,
-    paused: systemReducedMotion === true,
+    paused,
+    holdWhenPaused: true,
   });
-
-  const reducedMotion = dashboardReducedMotion || systemReducedMotion === true;
 
   const meta = SCENE_META[activeScene];
 
   return (
-    <div
-      ref={stageRef}
-      role="img"
-      aria-label={meta.ariaLabel}
-      dir="rtl"
-      className="@container/welcome-stage relative h-[284px] w-full min-w-0 overflow-hidden rounded-xl border border-border-color bg-bg-main/80 select-none dark:bg-[#101012] dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.05)] sm:h-[296px]"
-    >
-      {/* Subtle architectural ruling */}
+    <div className="min-w-0">
       <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-[0.032] dark:opacity-[0.05] [background-image:linear-gradient(to_right,currentColor_1px,transparent_1px),linear-gradient(to_bottom,currentColor_1px,transparent_1px)] [background-size:24px_24px]"
-      />
-
-      {/* Pinned bottom-bleed dashboard window kept steady across scene swaps */}
-      <div
-        aria-hidden="true"
-        className="absolute top-3.5 right-3.5 left-3.5 bottom-[-30px] flex flex-col overflow-hidden rounded-t-xl border border-border-color bg-card-bg-solid shadow-[0_18px_40px_-14px_rgba(0,0,0,0.35)] sm:top-4 sm:right-4 sm:left-4"
+        ref={stageRef}
+        role="img"
+        aria-label={meta.ariaLabel}
+        dir="rtl"
+        className="@container/welcome-stage relative h-[284px] w-full min-w-0 overflow-hidden rounded-xl border border-border-color bg-bg-main/80 select-none dark:bg-[#101012] dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.05)] sm:h-[296px]"
       >
-        {/* Quiet 36px chrome bar — single signal, zero decorative dots */}
-        <div className="flex h-9 shrink-0 items-center justify-between border-b border-border-color/80 px-3.5">
-          <StageRollText
-            text={meta.title}
-            reducedMotion={reducedMotion}
-            className="text-[11px] font-bold text-text-primary"
-          />
-          <span
-            className="font-mono text-[10px] font-medium text-text-secondary tabular-nums"
-            dir="ltr"
-          >
-            ESP32
-          </span>
-        </div>
-
-        {/* Scene viewport — body crossfade (200ms, 8px rise) while chrome stays locked */}
+        {/* Subtle architectural ruling */}
         <div
-          key={activeScene}
-          className={cn(
-            "relative flex-1 p-3.5 sm:p-4",
-            !reducedMotion && "[animation:stage-body-in_200ms_var(--ease-out)_both]",
-          )}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.032] dark:opacity-[0.05] [background-image:linear-gradient(to_right,currentColor_1px,transparent_1px),linear-gradient(to_bottom,currentColor_1px,transparent_1px)] [background-size:24px_24px]"
+        />
+
+        {/* Pinned bottom-bleed dashboard window kept steady across scene swaps */}
+        <div
+          aria-hidden="true"
+          className="absolute top-3.5 right-3.5 left-3.5 bottom-[-30px] flex flex-col overflow-hidden rounded-t-xl border border-border-color bg-card-bg-solid shadow-[0_18px_40px_-14px_rgba(0,0,0,0.35)] sm:top-4 sm:right-4 sm:left-4"
         >
-          {activeScene === "lighting" ? (
-            <LightingScene beat={beat} reducedMotion={reducedMotion} />
-          ) : activeScene === "modules" ? (
-            <ModulesScene beat={beat} reducedMotion={reducedMotion} />
-          ) : (
-            <AutomationScene beat={beat} reducedMotion={reducedMotion} />
-          )}
+          {/* Quiet 36px chrome bar — single signal, zero decorative dots */}
+          <div className="flex h-9 shrink-0 items-center justify-between border-b border-border-color/80 px-3.5">
+            <StageRollText
+              text={meta.title}
+              reducedMotion={reducedMotion}
+              className="text-[11px] font-bold text-text-primary"
+            />
+            <span
+              className="font-mono text-[10px] font-medium text-text-secondary tabular-nums"
+              dir="ltr"
+            >
+              ESP32
+            </span>
+          </div>
+
+          {/* Scene viewport — body crossfade (200ms, 8px rise) while chrome stays locked */}
+          <div
+            key={activeScene}
+            className={cn(
+              "relative flex-1 p-3.5 sm:p-4",
+              !reducedMotion && "[animation:stage-body-in_200ms_var(--ease-out)_both]",
+            )}
+          >
+            {activeScene === "lighting" ? (
+              <LightingScene beat={beat} reducedMotion={reducedMotion} />
+            ) : activeScene === "modules" ? (
+              <ModulesScene beat={beat} reducedMotion={reducedMotion} />
+            ) : (
+              <AutomationScene beat={beat} reducedMotion={reducedMotion} />
+            )}
+          </div>
         </div>
+      </div>
+      <div className="mt-2 flex justify-end">
+        <button
+          type="button"
+          aria-pressed={paused}
+          aria-label={
+            reducedMotion
+              ? "پخش خودکار با تنظیم حرکت فعلی غیرفعال است"
+              : paused
+                ? "ادامهٔ پیش‌نمایش"
+                : "توقف پیش‌نمایش"
+          }
+          disabled={reducedMotion}
+          className="min-h-11 rounded-lg border border-border-color px-3 text-xs font-medium text-text-secondary transition-colors duration-150 ease-[var(--ease-out)] hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-card-bg-solid disabled:cursor-not-allowed disabled:opacity-60"
+          onClick={() => setPaused((current) => !current)}
+        >
+          {reducedMotion ? "حرکت خاموش" : paused ? "ادامهٔ پیش‌نمایش" : "توقف پیش‌نمایش"}
+        </button>
       </div>
     </div>
   );

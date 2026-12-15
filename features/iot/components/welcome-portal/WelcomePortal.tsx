@@ -1,11 +1,11 @@
 "use client";
 
-import { useReducedMotion } from "motion/react";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 // Source: https://microinteractions.dev/worm-dots/
 import { WormDots } from "@/components/microinteractions/worm-dots";
 import { ChromaticTextReveal } from "@/components/motion/chromatic-text-reveal";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import type { WelcomeStageScene } from "@/components/stageshow/WelcomeStageshow";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Lightbulb, Network, Workflow } from "@/components/ui/hugeicons-groups/welcome";
@@ -55,7 +55,7 @@ const OVERVIEW_SCENES = [
 }[];
 
 export default function WelcomePortal() {
-  const systemReducedMotion = useReducedMotion();
+  const reduceMotion = useDashboardReducedMotion();
   const [activeScene, setActiveScene] = useState<WelcomeStageScene>("lighting");
 
   return (
@@ -69,14 +69,15 @@ export default function WelcomePortal() {
           <CardContent className="min-w-0 space-y-fluid-md">
             <div className="space-y-fluid-unit">
               <h2 id="welcome-portal-title" className="heading-hero">
-                {systemReducedMotion ? (
+                {reduceMotion ? (
                   "کنترل هوشمند روشنایی."
                 ) : (
                   <ChromaticTextReveal
                     prefix="کنترل هوشمند"
                     words={["روشنایی.", "تجهیزات.", "اتوماسیون."]}
                     startOnView={false}
-                    pauseDuration={2.4}
+                    pauseDuration={1.4}
+                    loop={false}
                   />
                 )}
               </h2>

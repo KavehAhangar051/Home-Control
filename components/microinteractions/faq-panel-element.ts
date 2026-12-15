@@ -363,17 +363,27 @@ class FaqPanel extends HTMLElement {
       { signal },
     );
 
-    // Turning reduced motion on mid-move lands the move at once.
-    reduceMotionMedia.addEventListener(
-      "change",
-      () => {
-        if (!reduceMotion.matches) return;
-        [...panel.getAnimations(), ...moving].forEach((animation) => {
+    // Turning the dashboard preference off mid-move lands the current state at once.
+    const finishForReducedMotion = () => {
+      if (!reduceMotion.matches) return;
+
+      for (const animation of new Set([...panel.getAnimations(), ...moving])) {
+        try {
           animation.finish();
-        });
-      },
-      { signal },
-    );
+        } catch {
+          animation.cancel();
+        }
+      }
+    };
+
+    reduceMotionMedia.addEventListener("change", finishForReducedMotion, { signal });
+
+    const dashboardMotionObserver = new MutationObserver(finishForReducedMotion);
+    dashboardMotionObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-dashboard-motion"],
+    });
+    signal.addEventListener("abort", () => dashboardMotionObserver.disconnect());
 
     // Font loading and container changes rewrap the answers; the card and the panel follow unless the panel is moving.
     // The fit runs in the next frame, since it resizes what the observer watches.

@@ -54,10 +54,29 @@ function ensureDelegatedHoverListeners() {
 
   delegatedHoverInitialized = true;
 
+  const motionPreferenceObserver = new MutationObserver(() => {
+    if (shouldEnableParentHoverListeners()) return;
+
+    setTargetIconsHovered(activeHoverTarget, false);
+    activeHoverTarget = null;
+  });
+  motionPreferenceObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-dashboard-motion"],
+  });
+
+  cachedReducedMotionMql ??= window.matchMedia("(prefers-reduced-motion: reduce)");
+  cachedReducedMotionMql.addEventListener("change", () => {
+    if (shouldEnableParentHoverListeners()) return;
+
+    setTargetIconsHovered(activeHoverTarget, false);
+    activeHoverTarget = null;
+  });
+
   document.addEventListener(
     "pointerover",
     (e: PointerEvent) => {
-      if (e.pointerType === "touch") return;
+      if (e.pointerType === "touch" || !shouldEnableParentHoverListeners()) return;
 
       const el = e.target instanceof Element ? e.target : null;
       const nextTarget = el?.closest<HTMLElement>(HOVER_TARGET_SELECTOR) ?? null;
@@ -116,7 +135,7 @@ export function createHugeIcon(
 
         localRef.current = node;
 
-        if (node && animateOnHover && shouldEnableParentHoverListeners()) {
+        if (node && animateOnHover) {
           ensureDelegatedHoverListeners();
           svgHoverListeners.set(node, setIsParentHovered);
         }
