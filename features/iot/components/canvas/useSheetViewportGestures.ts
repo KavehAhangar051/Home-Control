@@ -203,6 +203,7 @@ export function useSheetViewportGestures({
         };
         const width = Math.round(rect.width);
         const height = Math.round(rect.height);
+
         setContainerSize((prev) =>
           prev.width === width && prev.height === height ? prev : { width, height },
         );
@@ -220,18 +221,26 @@ export function useSheetViewportGestures({
       });
     };
 
+    const onScroll = (event: Event) => {
+      const target = event.target;
+
+      if (target === window || (target instanceof Node && target !== el && target.contains(el))) {
+        scheduleRectUpdate();
+      }
+    };
+
     updateRect();
     const observer = new ResizeObserver(scheduleRectUpdate);
     observer.observe(el);
     window.addEventListener("resize", scheduleRectUpdate, { passive: true });
-    window.addEventListener("scroll", scheduleRectUpdate, { passive: true, capture: true });
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
 
     return () => {
       observer.disconnect();
 
       if (rectFrameId !== null) cancelAnimationFrame(rectFrameId);
       window.removeEventListener("resize", scheduleRectUpdate);
-      window.removeEventListener("scroll", scheduleRectUpdate, true);
+      window.removeEventListener("scroll", onScroll, true);
     };
   }, [containerRef, isAttached]);
 
