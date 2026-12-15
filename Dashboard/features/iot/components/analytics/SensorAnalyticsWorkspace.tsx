@@ -482,16 +482,13 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
           className={cn(
             "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
             connectionOnline
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600"
-              : "border-amber-500/30 bg-amber-500/10 text-amber-600",
+              ? "border-success/30 bg-success/10 text-success"
+              : "border-warning/30 bg-warning/10 text-warning",
           )}
         >
           <span
             aria-hidden="true"
-            className={cn(
-              "size-1.5 rounded-full",
-              connectionOnline ? "bg-emerald-500" : "bg-amber-500",
-            )}
+            className={cn("size-1.5 rounded-full", connectionOnline ? "bg-success" : "bg-warning")}
           />
           {connectionOnline ? "زنده" : allPoints.length > 0 ? "تاریخچه" : "بدون اتصال"}
         </span>

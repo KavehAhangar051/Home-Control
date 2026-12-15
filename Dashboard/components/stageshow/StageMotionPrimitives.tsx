@@ -303,8 +303,8 @@ export function StageConnector({
   readonly reducedMotion?: boolean;
   readonly className?: string;
 }) {
-  const strokeClass = tone === "success" ? "stroke-emerald-500" : "stroke-accent3";
-  const dotClass = tone === "success" ? "bg-emerald-500" : "bg-accent3";
+  const strokeClass = tone === "success" ? "stroke-success" : "stroke-accent3";
+  const dotClass = tone === "success" ? "bg-success" : "bg-accent3";
 
   if (orientation === "vertical") {
     return (

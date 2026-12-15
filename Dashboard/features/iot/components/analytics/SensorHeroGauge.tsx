@@ -48,8 +48,8 @@ const THRESHOLD_LABEL: Record<SensorThresholdState, string> = {
 };
 
 const FRESHNESS_TONE: Record<SensorFreshness["state"], string> = {
-  live: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600",
-  stale: "border-amber-500/30 bg-amber-500/10 text-amber-600",
+  live: "border-success/30 bg-success/10 text-success",
+  stale: "border-warning/30 bg-warning/10 text-warning",
   frozen: "border-destructive/30 bg-destructive/10 text-destructive",
   empty: "border-border-color bg-bg-main text-text-muted",
 };
