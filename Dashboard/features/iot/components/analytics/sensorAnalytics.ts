@@ -237,6 +237,18 @@ function buildFreshness(newestAt: number, now: number): SensorFreshness {
   return { state, ageMs, lastAt: newestAt };
 }
 
+/** Builds freshness from a newest valid sample timestamp already found in a caller's scan. */
+export function getSensorFreshnessFromTimestamp(
+  newestAt: number | null,
+  now = Date.now(),
+): SensorFreshness {
+  if (newestAt === null || !Number.isFinite(newestAt)) {
+    return { state: "empty", ageMs: null, lastAt: null };
+  }
+
+  return buildFreshness(newestAt, now);
+}
+
 /**
  * Classifies how current the newest sample is, so the UI can distinguish a
  * genuinely stable reading from a sensor that simply stopped reporting.
@@ -260,9 +272,7 @@ export function getSensorFreshness(
     }
   }
 
-  if (!found) return { state: "empty", ageMs: null, lastAt: null };
-
-  return buildFreshness(newestAt, now);
+  return getSensorFreshnessFromTimestamp(found ? newestAt : null, now);
 }
 
 export type SensorTrendDirection = "rising" | "falling" | "flat";

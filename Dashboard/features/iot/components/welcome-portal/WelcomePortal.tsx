@@ -1,13 +1,29 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 // Source: https://microinteractions.dev/worm-dots/
 import { WormDots } from "@/components/microinteractions/worm-dots";
 import { ChromaticTextReveal } from "@/components/motion/chromatic-text-reveal";
-import DashboardBlueprintStageshow from "@/components/stageshow/DashboardBlueprintStageshow";
-import WelcomeStageshow, { type WelcomeStageScene } from "@/components/stageshow/WelcomeStageshow";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import type { WelcomeStageScene } from "@/components/stageshow/WelcomeStageshow";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Lightbulb, Network, Workflow } from "@/components/ui/hugeicons-groups/welcome";
+
+const WelcomeStageshow = dynamic(() => import("@/components/stageshow/WelcomeStageshow"), {
+  ssr: false,
+  loading: () => (
+    <div aria-hidden="true" className="h-[284px] w-full rounded-xl bg-bg-main/60 sm:h-[296px]" />
+  ),
+});
+
+const DashboardBlueprintStageshow = dynamic(
+  () => import("@/components/stageshow/DashboardBlueprintStageshow"),
+  {
+    ssr: false,
+    loading: () => <div aria-hidden="true" className="h-56 w-full rounded-2xl bg-bg-main/60" />,
+  },
+);
 
 const OVERVIEW_SCENES = [
   {
@@ -39,31 +55,42 @@ const OVERVIEW_SCENES = [
 }[];
 
 export default function WelcomePortal() {
+  const reduceMotion = useDashboardReducedMotion();
   const [activeScene, setActiveScene] = useState<WelcomeStageScene>("lighting");
 
   return (
-    <section className="@container mx-auto w-full max-w-5xl text-start" dir="rtl">
-      <div className="bezel-shell">
-        <Card className="bezel-core overflow-hidden ![--card-spacing:var(--space-fluid-md)]">
-          <CardContent className="space-y-fluid-md">
+    <section
+      aria-labelledby="welcome-portal-title"
+      className="@container/portal mx-auto w-full min-w-0 max-w-5xl text-start"
+      dir="rtl"
+    >
+      <div className="bezel-shell min-w-0">
+        <Card className="@container/card bezel-core min-w-0 overflow-hidden ![--card-spacing:var(--space-fluid-md)]">
+          <CardContent className="min-w-0 space-y-fluid-md">
             <div className="space-y-fluid-unit">
-              <h2 className="heading-hero">
-                <ChromaticTextReveal
-                  prefix="کنترل هوشمند"
-                  words={["روشنایی.", "تجهیزات.", "اتوماسیون."]}
-                  startOnView={false}
-                  pauseDuration={2.4}
-                />
+              <h2 id="welcome-portal-title" className="heading-hero">
+                {reduceMotion ? (
+                  "کنترل هوشمند روشنایی."
+                ) : (
+                  <ChromaticTextReveal
+                    prefix="کنترل هوشمند"
+                    words={["روشنایی.", "تجهیزات.", "اتوماسیون."]}
+                    startOnView={false}
+                    pauseDuration={1.4}
+                    loop={false}
+                  />
+                )}
               </h2>
               <p className="text-sm leading-6 text-text-secondary">
-                کارت‌ها را ورق بزن یا روی نشانگرها بکش تا پیش‌نمایش هر بخش را زنده ببینی.
+                با نشانگرهای زیر پیش‌نمایش روشنایی، اتصال قطعات و اتوماسیون را مرور کن.
               </p>
             </div>
 
             <div className="grid min-w-0 grid-cols-1 items-center gap-fluid-md @lg/card:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-              <div className="min-w-0">
+              <div className="@container/quick-start min-w-0">
                 <WormDots
                   aria-label="بخش‌های نمای کلی سامانه"
+                  className="![--wd-hit:44px]"
                   onSlideChange={(index) => {
                     const next = OVERVIEW_SCENES[index];
 

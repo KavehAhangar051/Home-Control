@@ -5,6 +5,12 @@ import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { TextShimmer } from "@/components/motion/text-shimmer";
 import { Download, Smartphone } from "@/components/ui/hugeicons-groups/media";
 import { ChevronDown, RefreshCw } from "@/components/ui/hugeicons-groups/shell";
+import {
+  fetchLatestNativeRelease,
+  type NativeRelease,
+  selectNativeReleaseDownload,
+  summarizeReleaseNotes,
+} from "@/features/settings/services/ota/otaReleaseService";
 import { AndroidRuntimePermissions } from "@/lib/capacitor/android-permissions";
 import { createTimeoutSignal } from "@/lib/resilience";
 import { compareSemVer } from "@/lib/versioning/semver";
@@ -16,12 +22,6 @@ import {
   UpdateNotice,
 } from "../PlatformSettingsUI";
 import { formatPackageSize } from "./formatPackageSize";
-import {
-  fetchLatestNativeRelease,
-  type NativeRelease,
-  selectNativeReleaseDownload,
-  summarizeReleaseNotes,
-} from "@/features/settings/services/ota/otaReleaseService";
 import VersionSummary from "./VersionSummary";
 
 type NativeUpdateStatus = "checking" | "available" | "up-to-date" | "error";
@@ -206,7 +206,7 @@ export default function NativeUpdateCard({
         {pendingVersion && status !== "error" && (
           <p
             role="status"
-            className="mt-2 wrap-anywhere border-s-2 border-warning ps-2 text-xs leading-5 text-text-secondary"
+            className="mt-2 wrap-anywhere rounded-md border border-warning/40 bg-warning-soft px-2 py-1.5 text-xs leading-5 text-warning"
           >
             نسخهٔ بومی <bdi dir="ltr">{pendingVersion}</bdi> در انتظار انتشار است.
           </p>
@@ -237,7 +237,7 @@ export default function NativeUpdateCard({
                   </p>
                   {isPlayStoreInstall ? (
                     <UpdateNotice tone="warning">
-                      برنامه را از همان فروشگاه Google Play به‌روز کنید.
+                      برنامه را از همان فروشگاه Google Play به‌روز کن.
                     </UpdateNotice>
                   ) : canDownloadDirectly ? (
                     <>
@@ -255,12 +255,11 @@ export default function NativeUpdateCard({
                       </button>
                       {opened ? (
                         <UpdateNotice tone="success">
-                          پس از دریافت، فایل را از اعلان دانلودها باز کنید. برنامهٔ قبلی را حذف
-                          نکنید.
+                          پس از دریافت، فایل را از اعلان دانلودها باز کن. برنامهٔ قبلی را حذف نکن.
                         </UpdateNotice>
                       ) : (
                         <p className="text-xs leading-5 text-text-secondary">
-                          فایل را پس از دریافت، بدون حذف برنامه نصب کنید.
+                          فایل را پس از دریافت، بدون حذف برنامه نصب کن.
                         </p>
                       )}
                     </>

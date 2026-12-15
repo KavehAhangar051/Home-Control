@@ -194,7 +194,7 @@ function AnalogOutputBody({
   const density = getSegmentTileDensity(isUltraCompact, isCompact, hasExternalHeader);
   const showEmojiIcon = Boolean(segment.icon) && !hasIcon(segment.icon);
   const radiusClass = hasExternalHeader ? "rounded-none rounded-b-[15px]" : "rounded-xl";
-  const topRowInsetClass = hasExternalHeader ? "" : "pe-14";
+  const topRowInsetClass = hasExternalHeader ? "" : "pe-24";
 
   const surfaceTone = effectiveOn
     ? "bg-accent3-transparent text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
@@ -240,14 +240,16 @@ function AnalogOutputBody({
       className={`flex flex-col justify-between size-full text-start transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${radiusClass} ${density.container} ${surfaceTone}`}
     >
       {/* Top Row: Power Toggle Action (Opcode 0x01) + Title + Live Percent */}
-      <div className={`flex items-center gap-2.5 sm:gap-3 w-full min-w-0 ${topRowInsetClass}`}>
+      <div
+        className={`flex items-center gap-2.5 @sm/segment:gap-3 w-full min-w-0 ${topRowInsetClass}`}
+      >
         <button
           type="button"
           onPointerDown={onPowerPointerDown}
           onClick={onTogglePower}
           aria-pressed={effectiveOn}
-          aria-label={`${segment.title} - ${effectiveOn ? "خاموش کردن" : "روشن کردن"}`}
-          className={`flex items-center justify-center rounded-lg border text-text-primary transition-[background-color,border-color,color,transform] duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.95] cursor-pointer touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${density.badge} ${effectiveOn ? "dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]" : ""}`}
+          aria-label={`${segment.title} - ${effectiveOn ? "روشن" : "خاموش"} - ${effectiveOn ? "خاموش کردن" : "روشن کردن"}`}
+          className={`min-h-11 min-w-11 flex items-center justify-center rounded-lg border text-text-primary transition-[background-color,border-color,color,transform] duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.95] cursor-pointer touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${density.badge} ${effectiveOn ? "dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]" : ""}`}
           style={iconProgressStyle}
         >
           {showEmojiIcon ? (
@@ -267,13 +269,14 @@ function AnalogOutputBody({
         </button>
 
         <div className="min-w-0 flex-1 text-start">
-          <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0 @xs/segment:flex-nowrap">
             <button
               type="button"
               onPointerDown={onPowerPointerDown}
               onClick={onTogglePower}
               title={segment.title}
-              className={`min-w-0 truncate rounded text-start font-sans font-medium text-text-primary leading-snug cursor-pointer hover:text-accent3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${density.title}`}
+              aria-label={`${segment.title} - ${effectiveOn ? "روشن" : "خاموش"} - ${effectiveOn ? "خاموش کردن" : "روشن کردن"}`}
+              className={`min-h-11 min-w-11 max-w-full truncate rounded text-start font-sans font-medium text-text-primary leading-snug cursor-pointer hover:text-accent3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${density.title}`}
             >
               {segment.title}
             </button>
@@ -328,11 +331,15 @@ function AnalogOutputBody({
 
       {/* Bottom Row: Tactile PWM Slider (Opcode 0x0A) + Power Keycap */}
       <div
-        className={`flex items-center gap-2 w-full ${
+        className={`flex flex-wrap items-center gap-2 w-full @xs/segment:flex-nowrap ${
           hasExternalHeader || isCompact || isUltraCompact ? "pt-1" : "pt-2"
         }`}
       >
-        <div className="min-w-0 flex-1" data-canvas-slider="true" onPointerDown={STOP_POINTER_DOWN}>
+        <div
+          className="min-w-0 flex-1 @max-xs/segment:basis-full"
+          data-canvas-slider="true"
+          onPointerDown={STOP_POINTER_DOWN}
+        >
           <DashboardSlider
             defaultVariant="fluid"
             variantOverride={sliderVariantOverride}
@@ -358,9 +365,7 @@ function AnalogOutputBody({
           onClick={onTogglePower}
           aria-pressed={effectiveOn}
           aria-label={effectiveOn ? `خاموش کردن ${segment.title}` : `روشن کردن ${segment.title}`}
-          className={`flex shrink-0 items-center justify-center rounded-lg border transition-[background-color,border-color,color,transform] duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.94] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
-            isUltraCompact ? "size-7" : isCompact ? "size-8" : "size-9"
-          } ${
+          className={`flex size-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border transition-[background-color,border-color,color,transform] duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.94] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
             effectiveOn
               ? "border-accent3 bg-accent3 text-accent3-foreground shadow-2xs"
               : "border-border-color bg-secondary text-text-secondary hover:border-accent3/60 hover:text-text-primary"

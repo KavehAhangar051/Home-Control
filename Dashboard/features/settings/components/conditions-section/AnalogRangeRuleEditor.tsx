@@ -1,30 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import {
   type AnalogRangeAction,
   type AnalogRangeRule,
-  type Segment,
-  useIoTStore,
-  defaultDeviceSyncGateway,
   adcValueToPercent,
   adcValueToVoltage,
   analogInputDisplayToRawValue,
   analogInputRawToDisplayValue,
   clampAdcResolution,
   clampAdcValue,
+  clampPwmResolution,
+  defaultDeviceSyncGateway,
   getAdcMaxValue,
   getAnalogInputDisplayRange,
   getMaxAnalogHysteresis,
   getSuggestedAnalogHysteresis,
-  normalizeAnalogInputInterpretation,
+  isAnalogOutputSegment,
   isReadOnlyInputSegment,
   MAX_ANALOG_RANGE_RULES,
+  normalizeAnalogInputInterpretation,
   normalizeAnalogRangeRuleActions,
-  clampPwmResolution,
-  isAnalogOutputSegment,
   percentToAnalogDuty,
+  type Segment,
+  useIoTStore,
 } from "@/features/iot";
 import { AnalogRangeRuleCard } from "./AnalogRangeRuleCard";
 
@@ -41,6 +41,14 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
   const liveResolution = useIoTStore((state) => state.pinsPwmResolution[segment.pin]);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const refreshTimerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (refreshTimerRef.current !== null) window.clearTimeout(refreshTimerRef.current);
+    },
+    [],
+  );
 
   const [rowKeys, setRowKeys] = useState<string[]>(() =>
     ranges.map((_, pos) => `range-${pos}-${Math.random().toString(36).slice(2, 8)}`),
@@ -147,7 +155,12 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
   const handleRefreshSensor = () => {
     defaultDeviceSyncGateway.readAnalogInput(segment.pin);
     setIsRefreshing(true);
-    setTimeout(() => setIsRefreshing(false), 450);
+
+    if (refreshTimerRef.current !== null) window.clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = window.setTimeout(() => {
+      refreshTimerRef.current = null;
+      setIsRefreshing(false);
+    }, 450);
   };
 
   const handleAddRange = () => {

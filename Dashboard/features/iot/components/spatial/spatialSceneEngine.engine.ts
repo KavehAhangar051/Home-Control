@@ -26,23 +26,6 @@ import {
   syncSpatialNodeMeshTransform,
   syncSpatialNodeMeshVisualState,
 } from "./spatialNodeMeshBuilder";
-import {
-  _forwardVec,
-  _hitPoint,
-  _horizontalPlane,
-  _moveVec,
-  _ndc,
-  _offsetVec,
-  _planeOrigin,
-  _raycaster,
-  _rightVec,
-  _upAxis,
-  _verticalNormal,
-  _verticalPlane,
-  KEYBOARD_ORBIT_SPEED,
-  KEYBOARD_PAN_SPEED,
-  MAX_SHADOW_NODE_COUNT,
-} from "./spatialSceneEngine.constants";
 import { detectWebGLSupport } from "./spatialSceneEngine.helpers";
 
 import type {
@@ -56,6 +39,24 @@ import type {
   SpatialNavMode,
   SpatialNodeTransform,
 } from "./spatialTypes";
+
+// Private reusable THREE scratch state and input constants belong to this engine module.
+const KEYBOARD_PAN_SPEED = 8.5;
+const KEYBOARD_ORBIT_SPEED = 1.45;
+const MAX_SHADOW_NODE_COUNT = 28;
+
+const _horizontalPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const _verticalPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+const _verticalNormal = new THREE.Vector3();
+const _planeOrigin = new THREE.Vector3();
+const _raycaster = new THREE.Raycaster();
+const _ndc = new THREE.Vector2();
+const _hitPoint = new THREE.Vector3();
+const _forwardVec = new THREE.Vector3();
+const _rightVec = new THREE.Vector3();
+const _moveVec = new THREE.Vector3();
+const _offsetVec = new THREE.Vector3();
+const _upAxis = new THREE.Vector3(0, 1, 0);
 
 export class SpatialSceneEngine {
   private readonly renderer: THREE.WebGLRenderer;

@@ -31,7 +31,7 @@ export default function VerticalVoiceButton({
           ? "border-accent4 bg-accent4-transparent font-medium text-accent4"
           : "border-transparent bg-transparent text-text-secondary hover:bg-sidebar-hover hover:text-sidebar-text"
       }`}
-      aria-label={isListening ? "در حال شنیدن فرمان صوتی" : "فرمان صوتی (نگه دارید)"}
+      aria-label={isListening ? "در حال شنیدن فرمان صوتی" : "فرمان صوتی (نگه دار)"}
     >
       <div className="flex min-w-0 items-center gap-2.5">
         <Mic
@@ -46,7 +46,7 @@ export default function VerticalVoiceButton({
         </span>
       </div>
       <kbd className="hidden rounded border border-sidebar-border bg-sidebar-control-bg px-1.5 py-0.5 font-mono text-[11px] font-normal text-sidebar-muted md:inline-block">
-        نگه‌دارید
+        نگه‌داری
       </kbd>
     </Button>
   );

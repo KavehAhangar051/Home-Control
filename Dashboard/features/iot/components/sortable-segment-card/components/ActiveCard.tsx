@@ -140,7 +140,7 @@ function ActiveCard({
           densityFactor={densityFactor}
           mode={mode}
           buttonProps={buttonProps}
-          animationsEnabled={animationsEnabled}
+          animationsEnabled={shouldAnimate}
           countdown={countdown}
         />
       </Card>

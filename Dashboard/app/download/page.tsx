@@ -50,9 +50,9 @@ const DOWNLOAD_FAQ_ITEMS: readonly FaqItem[] = [
     question: "آیا برای نصب نسخه جدید باید نسخه قبلی را حذف کنم؟",
     answer: (
       <>
-        خیر. نسخه‌های رسمی با کلید امضای پایدار پروژه منتشر می‌شوند و <LtrTerm>Android</LtrTerm> باید
-        آن‌ها را روی نسخه رسمی قبلی نصب کند. اگر خطای ناسازگاری امضا دیدید، فایل و نسخه نصب‌شده امضای
-        یکسان ندارند؛ پیش از حذف برنامه از داده‌های لازم پشتیبان بگیرید.
+        نه. نسخه‌های رسمی با کلید ثابت پروژه امضا می‌شوند و می‌توانی آن‌ها را روی نسخه رسمی قبلی نصب
+        کنی. اگر خطای ناسازگاری امضا دیدی، فایل و نسخه نصب‌شده با کلیدهای متفاوت امضا شده‌اند. پیش از
+        حذف برنامه، از داده‌های لازم پشتیبان بگیر.
       </>
     ),
   },
@@ -65,12 +65,11 @@ const DOWNLOAD_FAQ_ITEMS: readonly FaqItem[] = [
     ),
     answer: (
       <>
-        به‌خاطر کتابخانه‌های بومی تشخیص گفتار آفلاین (<LtrTerm>Vosk</LtrTerm>)، بسته عمومی (
-        <LtrTerm>Universal</LtrTerm>) شامل کتابخانه‌های هر چهار معماری است و حجم بالاتری دارد. صفحه
-        دانلود به‌صورت خودکار معماری پردازنده گوشی شما (مانند <LtrTerm>ARM64</LtrTerm> برای اکثر
-        گوشی‌های مدرن یا <LtrTerm>ARMv7</LtrTerm> برای دستگاه‌های ۳۲ بیتی) را تشخیص می‌دهد تا فقط فایل
-        کم‌حجم مخصوص همان گوشی دریافت شود. در صورت ابهام، نسخه عمومی روی تمام دستگاه‌ها نصب می‌شود.
-        فایل <LtrTerm>AAB</LtrTerm> مخصوص <LtrTerm>Google Play</LtrTerm> است و مستقیماً نصب نمی‌شود.
+        کتابخانه‌های بومی تشخیص گفتار آفلاین (<LtrTerm>Vosk</LtrTerm>) در بسته عمومی (
+        <LtrTerm>Universal</LtrTerm>) برای هر چهار معماری قرار دارند، پس حجمش بیشتر است. صفحه دانلود
+        معماری پردازنده دستگاهت را، مثل <LtrTerm>ARM64</LtrTerm> یا <LtrTerm>ARMv7</LtrTerm>، تشخیص
+        می‌دهد و فایل مناسب را پیشنهاد می‌کند. اگر معماری مشخص نباشد، نسخه عمومی را انتخاب کن. فایل
+        <LtrTerm>AAB</LtrTerm> برای <LtrTerm>Google Play</LtrTerm> است و مستقیم نصب نمی‌شود.
       </>
     ),
   },
@@ -83,8 +82,8 @@ const DOWNLOAD_FAQ_ITEMS: readonly FaqItem[] = [
     ),
     answer: (
       <>
-        خیر. همان <LtrTerm>APK</LtrTerm> عمومی روی نسخه‌های پشتیبانی‌شده اجرا می‌شود. حداقل نسخه
-        موردنیاز <LtrTerm>Android 7</LtrTerm> یا <LtrTerm>API 24</LtrTerm> است.
+        نه. همان <LtrTerm>APK</LtrTerm> عمومی روی نسخه‌های پشتیبانی‌شده اجرا می‌شود. دستگاهت باید
+        دست‌کم <LtrTerm>Android 7</LtrTerm> یا <LtrTerm>API 24</LtrTerm> داشته باشد.
       </>
     ),
   },
@@ -93,9 +92,9 @@ const DOWNLOAD_FAQ_ITEMS: readonly FaqItem[] = [
     question: "چطور از رسمی‌بودن فایل مطمئن شوم؟",
     answer: (
       <>
-        فایل را فقط از <LtrTerm>GitHub Releases</LtrTerm> همین مخزن دریافت کنید،{" "}
-        <LtrTerm>SHA-256</LtrTerm> آن را با <LtrTerm>SHA256SUMS</LtrTerm> همان انتشار تطبیق دهید و
-        در صورت نیاز گواهی منشأ ساخت <LtrTerm>GitHub</LtrTerm> را بررسی کنید.
+        فایل را فقط از <LtrTerm>GitHub Releases</LtrTerm> همین مخزن بگیر. مقدار <LtrTerm>SHA-256</LtrTerm>
+        را با <LtrTerm>SHA256SUMS</LtrTerm> همان انتشار تطبیق بده و در صورت نیاز گواهی منشأ ساخت
+        <LtrTerm>GitHub</LtrTerm> را بررسی کن.
       </>
     ),
   },
@@ -121,7 +120,7 @@ export default function DownloadPage() {
   return (
     <main
       dir="rtl"
-      className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col justify-center gap-fluid-md px-(--page-inset) py-(--surface-padding-lg)"
+      className="@container/download mx-auto flex min-h-dvh w-full max-w-5xl flex-col justify-center gap-fluid-md px-[max(var(--page-inset),env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))] pt-[max(var(--surface-padding-lg),env(safe-area-inset-top,0px))] pb-[max(var(--surface-padding-lg),env(safe-area-inset-bottom,0px))]"
     >
       <PluckedNextLink
         href="/"
@@ -131,31 +130,31 @@ export default function DownloadPage() {
         <span>بازگشت به داشبورد</span>
       </PluckedNextLink>
 
-      <div className="grid grid-cols-1 items-center gap-fluid-lg lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] lg:gap-x-fluid-xl lg:gap-y-fluid-md">
-        <header className="space-y-3 lg:col-start-1 lg:row-start-1">
+      <div className="grid min-w-0 grid-cols-1 items-center gap-fluid-lg @3xl/download:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] @3xl/download:gap-x-fluid-xl @3xl/download:gap-y-fluid-md">
+        <header className="min-w-0 space-y-3 @3xl/download:col-start-1 @3xl/download:row-start-1">
           <span className="flex size-12 items-center justify-center rounded-2xl border border-accent3/25 bg-accent3/10 text-accent3">
             <Smartphone animateOnHover={false} className="size-6" aria-hidden="true" />
           </span>
           <div className="space-y-1.5">
             <h1 className="heading-page">دانلود اپلیکیشن اندروید</h1>
             <p className="text-sm leading-7 text-text-primary/85">
-              آخرین <LtrTerm>APK</LtrTerm> رسمی را دریافت کنید و پیش از نصب، منبع و{" "}
-              <LtrTerm>SHA-256</LtrTerm> فایل را بررسی کنید.
+              آخرین <LtrTerm>APK</LtrTerm> رسمی را بگیر و پیش از نصب، منبع و <LtrTerm>SHA-256</LtrTerm>
+              فایل را بررسی کن.
             </p>
           </div>
         </header>
 
-        <div className="lg:col-start-1 lg:row-start-2">
+        <div className="min-w-0 @3xl/download:col-start-1 @3xl/download:row-start-2">
           <AndroidDownloadCard surface="download" />
         </div>
 
-        <div className="lg:row-span-3 lg:col-start-2 lg:row-start-1">
+        <div className="min-w-0 @3xl/download:row-span-3 @3xl/download:col-start-2 @3xl/download:row-start-1">
           <AndroidAppStageshow />
         </div>
 
         <section
           aria-labelledby="download-faq-heading"
-          className="space-y-3 lg:col-start-1 lg:row-start-3"
+          className="min-w-0 space-y-3 @3xl/download:col-start-1 @3xl/download:row-start-3"
         >
           <h2 id="download-faq-heading" className="heading-panel">
             سوالات متداول

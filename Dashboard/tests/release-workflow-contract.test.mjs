@@ -13,6 +13,7 @@ const knipWorkflow = read("../.github/workflows/knip-audit.yml");
 const versionPolicyWorkflow = read("../.github/workflows/version-policy.yml");
 const agents = read("../AGENTS.md");
 const design = read("../DESIGN.md");
+const androidPreparation = read("../scripts/prepare-android.mjs");
 
 test("Dashboard OTA artifact is checkpointed only after provenance verification and before Release creation", () => {
   const provenance = ota.indexOf("- name: Verify OTA bundle provenance");
@@ -80,4 +81,15 @@ test("AI release policy and Android design both require a persistent signing ide
   assert.match(agents, /published GitHub Releases/);
   assert.match(design, /single persistent release keystore/);
   assert.doesNotMatch(design, /fresh CI signing key/);
+});
+
+
+test("Native ABI downloads are complete standalone APKs, not Gradle split packages", () => {
+  assert.match(androidPreparation, /providers\.gradleProperty\('homeControlAbi'\)\.orNull/);
+  assert.match(androidPreparation, /abiFilters\.addAll\(homeControlSelectedAbis\)/);
+  assert.match(androidPreparation, /enable false/);
+  assert.match(ota, /Build standalone Android APKs and AAB/);
+  assert.match(ota, /-PhomeControlAbi="\$ABI" assembleRelease/);
+  assert.match(ota, /manifest print "\$APK"/);
+  assert.match(ota, /split-package metadata is forbidden/);
 });

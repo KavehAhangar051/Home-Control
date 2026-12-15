@@ -181,13 +181,13 @@ export function UsersManagementUserEditor({
           <HoldConfirmButton
             tone="destructive"
             label="حذف حساب کاربر"
-            holdingLabel="نگه دارید برای حذف…"
+            holdingLabel="نگه دار برای حذف…"
             confirmedLabel="در حال حذف…"
             onConfirm={() => void handleDeleteUser()}
             buttonClassName="min-h-11 w-full px-3 text-xs sm:w-auto"
             dialog={{
               label: "تأیید حذف کاربر",
-              question: `آیا از حذف کامل حساب «${getUserDisplayName(user)}» اطمینان دارید؟`,
+              question: `آیا از حذف کامل حساب «${getUserDisplayName(user)}» اطمینان داری؟`,
               cancel: "انصراف",
               confirm: "حذف کامل",
             }}

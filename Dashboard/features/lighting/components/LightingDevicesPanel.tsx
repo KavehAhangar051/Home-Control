@@ -88,7 +88,7 @@ const LightingDeviceCard = memo(function LightingDeviceCard({
               )}
             </div>
             <p className="text-xs text-text-secondary">
-              {seg.group || "Test"} ·{" "}
+              {seg.group || "بدون گروه"} ·{" "}
               <span dir="ltr" className="font-mono tabular-nums">
                 {formatSegmentPinLabel(seg)}
               </span>
@@ -101,7 +101,7 @@ const LightingDeviceCard = memo(function LightingDeviceCard({
             variant={isFlashing ? "destructive" : "outline"}
             size="sm"
             onClick={() => toggleSingleSegmentFlasher(seg.id)}
-            className="min-h-11 gap-1.5 text-xs sm:min-h-9"
+            className="min-h-11 min-w-11 gap-1.5 text-xs"
           >
             {isFlashing ? (
               <>
@@ -125,7 +125,7 @@ const LightingDeviceCard = memo(function LightingDeviceCard({
             }}
             aria-label={`${seg.title} - ${isOn ? "خاموش کردن" : "روشن کردن"}`}
             className={cn(
-              "min-h-11 min-w-16 cursor-pointer px-3 text-xs font-semibold sm:min-h-9",
+              "min-h-11 min-w-16 cursor-pointer px-3 text-xs font-semibold",
               isOn
                 ? "border-accent3 bg-accent3 text-accent3-foreground"
                 : "border-border-color bg-bg-main text-text-secondary",
@@ -167,6 +167,7 @@ const LightingDeviceCard = memo(function LightingDeviceCard({
             format={(val) => `${val}%`}
             unit="%"
             aria-label={`تنظیم شدت ${seg.title}`}
+            formatValueText={(val) => `${val}% روشنایی`}
           />
 
           <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
@@ -257,14 +258,14 @@ export default function LightingDevicesPanel({
   };
 
   return (
-    <div className="space-y-fluid-md">
+    <div className="@container/lighting-devices min-w-0 space-y-fluid-md">
       {/* Master & Mood Scene Controls */}
       <Card className="border-border-color bg-card-bg !gap-fluid-sm !p-fluid-md">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-fluid-unit">
             <h2 className="heading-panel">کنترل یکپارچه روشنایی</h2>
             <p className="text-xs text-text-secondary">
-              همه تجهیزات روشنایی خانه را یکجا روشن، خاموش یا تنظیم نور کنید.
+              همه تجهیزات روشنایی خانه را یکجا روشن، خاموش یا تنظیم نور کن.
             </p>
           </div>
 
@@ -273,7 +274,7 @@ export default function LightingDevicesPanel({
               variant="accent"
               size="default"
               onClick={() => applyAllPower(true)}
-              className="min-h-10 gap-1.5 text-xs font-semibold"
+              className="min-h-11 min-w-11 gap-1.5 text-xs font-semibold"
             >
               <Lightbulb className="size-3.5" aria-hidden="true" />
               <span>روشن کردن همه</span>
@@ -282,7 +283,7 @@ export default function LightingDevicesPanel({
               variant="outline"
               size="default"
               onClick={() => applyAllPower(false)}
-              className="min-h-10 text-xs font-semibold"
+              className="min-h-11 min-w-11 text-xs font-semibold"
             >
               خاموش کردن همه
             </Button>
@@ -311,6 +312,7 @@ export default function LightingDevicesPanel({
               format={(val) => `${val}%`}
               unit="%"
               aria-label="شدت روشنایی همه تجهیزات دیمر"
+              formatValueText={(val) => `${val}% روشنایی`}
             />
           </div>
         )}
@@ -322,7 +324,7 @@ export default function LightingDevicesPanel({
               key={scene.id}
               type="button"
               onClick={() => applyMoodScene(scene)}
-              className="min-h-9 cursor-pointer rounded-lg border border-border-color bg-bg-main px-3 text-xs font-medium text-text-primary transition-colors hover:border-accent3/60 hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              className="min-h-11 min-w-11 cursor-pointer rounded-lg border border-border-color bg-bg-main px-3 text-xs font-medium text-text-primary transition-colors hover:border-accent3/60 hover:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
             >
               {scene.label}
             </button>
@@ -331,7 +333,7 @@ export default function LightingDevicesPanel({
       </Card>
 
       {/* Individual Lighting Segment Cards */}
-      <div className="grid grid-cols-1 gap-fluid-sm @2xl/workspace:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-fluid-sm @2xl/lighting-devices:grid-cols-2">
         {lightingSegments.map((seg) => (
           <LightingDeviceCard
             key={seg.id}

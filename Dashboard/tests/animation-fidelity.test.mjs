@@ -71,7 +71,28 @@ describe("animation fidelity policy", () => {
     assert.doesNotMatch(observerSource, /droppedFrameRatio:\s*snapshot/);
     assert.match(observerSource, /droppedFrameRatio: null/);
 
-    assert.match(motionSource, /reducedMotion=\{animationsEnabled \? "never" : "always"\}/);
+    const motionPreferenceSource = readSource("components/motion/use-dashboard-reduced-motion.ts");
+    const globalCssSource = readSource("app/globals.css");
+
+    // Per the motion-design skill's project override, the saved dashboard
+    // animation setting is the single app-wide motion authority (MotionConfig is
+    // driven by one reduceMotion flag, not per-element drift), and the OS
+    // `prefers-reduced-motion` preference is wired in as the fallback only when no
+    // dashboard preference is available. Fidelity must still never adapt from
+    // frame rate, device class, or battery state.
+    assert.match(motionSource, /reducedMotion=\{reduceMotion \? "always" : "never"\}/);
+    assert.match(motionSource, /useReducedMotion/);
+    assert.match(motionSource, /animationsEnabled/);
+    assert.doesNotMatch(motionSource, /hardwareConcurrency|deviceMemory|getBattery|saveData|refreshRateHz/);
+
+    assert.match(motionPreferenceSource, /dashboardMotion/);
+    assert.match(motionPreferenceSource, /useIoTStore\(\(state\) => state\.animationsEnabled\)/);
+    assert.match(motionPreferenceSource, /useReducedMotion/);
+
+    // CSS keeps the OS preference as the pre-hydration fallback when the
+    // dashboard attribute is absent, without locking the reduced state.
+    assert.match(globalCssSource, /html:not\(\[data-dashboard-motion\]\)/);
+    assert.doesNotMatch(globalCssSource, /html:not\(\[data-dashboard-motion="reduced"\]\)/);
   });
 
   it("batches wire particles without reducing their count, timing or phase", () => {

@@ -141,7 +141,7 @@ function SpatialModeSkeleton() {
         {[0, 1, 2].map((idx) => (
           <div
             key={idx}
-            className="flex flex-col rounded-2xl border border-border-color bg-card-bg-solid p-3.5 shadow-lg"
+            className="flex flex-col rounded-2xl border border-border-color bg-card-bg-solid p-3.5"
           >
             <div className="mb-3 flex items-center justify-between border-b border-border-color/60 pb-2">
               <div className="h-3 w-16 rounded bg-text-muted/20 animate-pulse" />

@@ -1,11 +1,15 @@
 import {
+  areVoiceWordsEquivalent,
+  buildConsonantSkeleton,
   extractConversationalStateClauses,
   extractOrderedSemanticTokens,
   extractVoiceStateIntent,
+  foldPersianPhoneticFallback,
   isReadOnlyInputType,
   normalizeSemanticVoicePhrase,
   normalizeStrictVoicePhrase,
   shouldIgnoreConversationalSpeech,
+  splitGluedPersianTokens,
   validateEsp32Pin,
 } from "@/features/iot";
 import {
@@ -33,8 +37,8 @@ const TRAILING_PUNCT_REGEX = /[.،!؟]+$/;
 const VOICE_SIMILARITY_THRESHOLD = 0.8;
 const SHORT_NAME_SIMILARITY_THRESHOLD = 0.72;
 const VOICE_MATCH_AMBIGUITY_MARGIN = 0.08;
-const NBEST_FAST_ACCEPT_SCORE = 0.92;
-const NBEST_PROMOTION_MARGIN = 0.1;
+const NBEST_FAST_ACCEPT_SCORE = 0.94;
+const NBEST_PROMOTION_MARGIN = 0.06;
 
 function isWhitespaceOrZwnj(code: number): boolean {
   return code <= CODE_SPACE || code === CODE_ZWNJ || code === CODE_NBSP;
@@ -343,6 +347,62 @@ function computeSimilarity(a: string, b: string, minThreshold: number): number {
   const dist = row[trimA];
 
   return dist > maxDist ? 0 : (maxLen - dist) / maxLen;
+}
+
+function buildFallbackKey(phrase: string): string {
+  const split = splitGluedPersianTokens(phrase);
+
+  return foldPersianPhoneticFallback(split);
+}
+
+function computeFallbackPhraseScore(
+  targetPhrase: string,
+  spokenPhrase: string,
+  minThreshold: number,
+): number {
+  const fallbackTarget = buildFallbackKey(targetPhrase);
+  const fallbackSpoken = buildFallbackKey(spokenPhrase);
+
+  if (!fallbackTarget || !fallbackSpoken) return 0;
+
+  if (fallbackTarget === fallbackSpoken) return 1;
+
+  const charScore = computeSimilarity(fallbackTarget, fallbackSpoken, minThreshold);
+  const targetTokens = fallbackTarget.split(" ").filter(Boolean);
+  const spokenTokens = fallbackSpoken.split(" ").filter(Boolean);
+
+  if (targetTokens.length === 0 || targetTokens.length !== spokenTokens.length) {
+    return charScore;
+  }
+
+  let tokenHits = 0;
+
+  for (let i = 0; i < targetTokens.length; i++) {
+    const wordA = targetTokens[i];
+    const wordB = spokenTokens[i];
+
+    if (wordA === wordB) {
+      tokenHits += 1;
+      continue;
+    }
+
+    if (
+      Math.min(wordA.length, wordB.length) >= 3 &&
+      Math.abs(wordA.length - wordB.length) <= 2 &&
+      buildConsonantSkeleton(wordA) === buildConsonantSkeleton(wordB)
+    ) {
+      tokenHits += 1;
+      continue;
+    }
+
+    if (areVoiceWordsEquivalent(wordA, wordB)) {
+      tokenHits += 0.9;
+    }
+  }
+
+  const tokenScore = tokenHits / targetTokens.length;
+
+  return Math.max(charScore, tokenScore >= minThreshold ? tokenScore : 0);
 }
 
 export interface VoiceCommandExecutionContext {
@@ -683,6 +743,20 @@ function finalizeDispatchToast(
 function extractSegmentIntent(cleanTranscript: string): ExtractedSegmentIntent {
   const intent = extractVoiceStateIntent(cleanTranscript);
 
+  if (intent.targetState !== null && intent.subject) {
+    return { targetState: intent.targetState, segmentName: intent.subject };
+  }
+
+  const split = splitGluedPersianTokens(cleanTranscript);
+
+  if (split && split !== cleanTranscript) {
+    const recovered = extractVoiceStateIntent(split);
+
+    if (recovered.targetState !== null && recovered.subject) {
+      return { targetState: recovered.targetState, segmentName: recovered.subject };
+    }
+  }
+
   return { targetState: intent.targetState, segmentName: intent.subject };
 }
 
@@ -767,6 +841,38 @@ function findBestCustomVoiceCommand(
       bestMatchCmd = entry.command;
     } else if (similarity > secondHighestSimilarity) {
       secondHighestSimilarity = similarity;
+    }
+  }
+
+  if (bestMatchCmd === null && !rejectedStrictMatch) {
+    // Secondary fallback recovery pass for broken/phonetically garbled semantic custom commands.
+    let fbBest: CustomVoiceCommandItem | null = null;
+    let fbBestScore = 0;
+    let fbSecondScore = 0;
+    const threshold = conversationalMode ? 0.82 : 0.76;
+
+    for (let i = 0; i < prepared.entries.length; i++) {
+      const entry = prepared.entries[i];
+
+      if (entry.isExact) continue;
+
+      const score = computeFallbackPhraseScore(entry.command.phrase, transcript, threshold);
+
+      if (score < threshold) continue;
+
+      if (score > fbBestScore) {
+        fbSecondScore = fbBestScore;
+        fbBestScore = score;
+        fbBest = entry.command;
+      } else if (score > fbSecondScore) {
+        fbSecondScore = score;
+      }
+    }
+
+    if (fbBest !== null) {
+      bestMatchCmd = fbBest;
+      highestSimilarity = fbBestScore;
+      secondHighestSimilarity = fbSecondScore;
     }
   }
 
@@ -912,6 +1018,31 @@ function findBestMatchingOutputSegment(
       bestSegment = prepared.segment;
     } else if (similarity > secondHighestSimilarity) {
       secondHighestSimilarity = similarity;
+    }
+  }
+
+  if (bestSegment === null) {
+    // Secondary fallback recovery pass for broken/phonetically garbled Persian segment titles.
+    const threshold = conversationalMode ? 0.82 : 0.76;
+
+    for (let i = 0; i < outputSegments.length; i++) {
+      const prepared = outputSegments[i];
+
+      const score = computeFallbackPhraseScore(
+        prepared.segment.title,
+        normalizedSegmentName,
+        threshold,
+      );
+
+      if (score < threshold) continue;
+
+      if (score > highestSimilarity) {
+        secondHighestSimilarity = highestSimilarity;
+        highestSimilarity = score;
+        bestSegment = prepared.segment;
+      } else if (score > secondHighestSimilarity) {
+        secondHighestSimilarity = score;
+      }
     }
   }
 
@@ -1062,6 +1193,25 @@ function findBestMatchingOutputGroup(
     }
   }
 
+  if (!bestName) {
+    // Secondary fallback recovery pass for broken/phonetically garbled Persian group labels.
+    const threshold = conversationalMode ? 0.82 : 0.76;
+
+    for (const groupName of safeGroupNames) {
+      const score = computeFallbackPhraseScore(groupName, groupSubject, threshold);
+
+      if (score < threshold) continue;
+
+      if (score > bestScore) {
+        secondScore = bestScore;
+        bestScore = score;
+        bestName = groupName;
+      } else if (score > secondScore) {
+        secondScore = score;
+      }
+    }
+  }
+
   if (!bestName) return null;
 
   const members = segments.filter((segment) => segment.group?.trim() === bestName);
@@ -1090,8 +1240,43 @@ function stripTrailingPunctuation(trimmed: string): string {
 /**
  * Fuzzy Persian wake-word matcher for Always-On listening.
  */
+function normalizeWakeWordColloquialForm(value: string): string {
+  return value.replaceAll("خونه", "خانه").replace(/(^|\s)هی(?=خانه)/g, "$1هی ");
+}
+
+/**
+ * Fuzzy Persian wake-word matcher for Always-On listening.
+ * Normalizes the common spoken "هیخونه" form before matching the configured "هی خانه" wake word.
+ */
 export function matchWakeWord(transcript: string, wakeWord: string): WakeWordMatchResult {
-  return extractAfterWakeWord(transcript, wakeWord, normalizePhonetics, computeSimilarity);
+  const direct = extractAfterWakeWord(transcript, wakeWord, normalizePhonetics, computeSimilarity);
+
+  if (direct.matched) return direct;
+
+  const normalizedTranscript = normalizeWakeWordColloquialForm(transcript);
+  const normalizedWakeWord = normalizeWakeWordColloquialForm(wakeWord);
+
+  const normalized = extractAfterWakeWord(
+    normalizedTranscript,
+    normalizedWakeWord,
+    normalizePhonetics,
+    computeSimilarity,
+  );
+
+  if (normalized.matched) return normalized;
+
+  const splitTranscript = splitGluedPersianTokens(normalizedTranscript);
+
+  if (splitTranscript && splitTranscript !== normalizedTranscript) {
+    return extractAfterWakeWord(
+      splitTranscript,
+      normalizedWakeWord,
+      normalizePhonetics,
+      computeSimilarity,
+    );
+  }
+
+  return direct;
 }
 
 type ResolvedVoicePlan =
@@ -1237,7 +1422,7 @@ function dispatchResolvedVoicePlan(
   if (plan.kind === "ambiguous_custom") {
     if (!silentNoMatch) {
       context.showToast(
-        "این عبارت با چند فرمان ثبت‌شده مطابقت دارد؛ نام فرمان‌ها را متمایز کنید.",
+        "این عبارت با چند فرمان ثبت‌شده مطابقت دارد؛ نام فرمان‌ها را متمایز کن.",
         "error",
       );
     }
@@ -1248,7 +1433,7 @@ function dispatchResolvedVoicePlan(
   if (plan.kind === "rejected_strict") {
     if (!silentNoMatch) {
       context.showToast(
-        "این فرمان روی حالت تطبیق دقیق است؛ عبارت ثبت‌شده را کامل و بدون تغییر بگویید.",
+        "این فرمان در حالت تطبیق دقیق است؛ عبارت ثبت‌شده را کامل و بدون تغییر بگو.",
         "error",
       );
     }
@@ -1258,7 +1443,7 @@ function dispatchResolvedVoicePlan(
 
   if (plan.kind === "ambiguous_segment" || plan.kind === "ambiguous_group") {
     if (!silentNoMatch) {
-      context.showToast("نام تجهیز یا گروه با چند خروجی مطابقت دارد؛ نام دقیق‌تری بگویید.", "error");
+      context.showToast("نام تجهیز یا گروه با چند خروجی مطابقت دارد؛ نام دقیق‌تری بگو.", "error");
     }
 
     return { matched: false, kind: "none", dispatchedCount: 0, skippedPins: [] };
@@ -1405,9 +1590,9 @@ export function executeVoiceCommand(
 }
 
 /**
- * Evaluates N-best speech recognition hypotheses (e.g. Vosk top-3 alternatives) using
+ * Evaluates N-best speech recognition hypotheses (e.g. Vosk top-5 alternatives) using
  * confidence-aware ranking: executes the primary candidate immediately on high-confidence
- * matches (`>= 0.92`), or promotes a clearly stronger alternative (`>= +0.10` score) without
+ * matches (`>= 0.94`), or promotes a clearly stronger alternative (`>= +0.06` score) without
  * ever double-dispatching hardware actions or emitting duplicate toasts.
  */
 export function executeVoiceCommandFromCandidates(
@@ -1424,6 +1609,13 @@ export function executeVoiceCommandFromCandidates(
     if (cleaned && !seen.has(cleaned)) {
       seen.add(cleaned);
       uniqueCandidates.push(cleaned);
+
+      const split = splitGluedPersianTokens(cleaned);
+
+      if (split && split !== cleaned && !seen.has(split)) {
+        seen.add(split);
+        uniqueCandidates.push(split);
+      }
     }
   }
 

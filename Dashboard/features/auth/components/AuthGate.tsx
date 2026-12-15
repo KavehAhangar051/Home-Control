@@ -130,7 +130,7 @@ export function AuthGate() {
     const normalizedUser = normalizeUsername(username);
 
     if (!normalizedUser || !password) {
-      setLocalError("نام کاربری و رمز عبور را وارد کنید.");
+      setLocalError("نام کاربری و رمز عبور را وارد کن.");
 
       return;
     }
@@ -155,7 +155,7 @@ export function AuthGate() {
     const normalizedUser = normalizeUsername(username);
 
     if (!cleanDisplayName) {
-      setLocalError("نام رئیس سامانه (مثلاً نام مدیر یا سرپرست) را وارد کنید.");
+      setLocalError("نام رئیس سامانه (مثلاً نام مدیر یا سرپرست) را وارد کن.");
 
       return;
     }
@@ -224,7 +224,7 @@ export function AuthGate() {
                 <p className="mt-fluid-unit text-xs leading-6 text-text-primary/85 sm:text-[13px]">
                   {isBootstrapMode
                     ? "این حساب تنها یک‌بار ساخته می‌شود و اختیار کامل مدیریت کاربران، محدودیت دسترسی‌ها و سخت‌افزار را دارد."
-                    : "برای دسترسی به داشبورد شخصی و کنترل تجهیزات مجاز وارد حساب خود شوید."}
+                    : "برای دسترسی به داشبورد شخصی و کنترل تجهیزات مجاز وارد حساب خود شو."}
                 </p>
               </div>
             </header>
@@ -232,7 +232,7 @@ export function AuthGate() {
             {status?.offlineFallback && (
               <div
                 role="status"
-                className="flex items-start gap-2.5 rounded-xl border border-warning/35 bg-warning-soft px-3 py-2.5 text-xs leading-6 text-amber-800 dark:text-amber-300"
+                className="flex items-start gap-2.5 rounded-xl border border-warning/35 bg-warning-soft px-3 py-2.5 text-xs leading-6 text-warning"
               >
                 <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <p>
@@ -532,9 +532,9 @@ export function AuthGate() {
                     {retryCountdown > 0 && (
                       <div
                         role="status"
-                        className="rounded-xl border border-warning/35 bg-warning-soft px-3 py-2 text-xs leading-5 text-amber-800 tabular-nums dark:text-amber-300"
+                        className="rounded-xl border border-warning/35 bg-warning-soft px-3 py-2 text-xs leading-5 text-warning tabular-nums"
                       >
-                        به دلیل تلاش‌های ناموفق متوالی، لطفاً {retryCountdown} ثانیه صبر کنید.
+                        به دلیل تلاش‌های ناموفق متوالی، {retryCountdown} ثانیه صبر کن.
                       </div>
                     )}
 
@@ -564,6 +564,8 @@ export function AuthGate() {
               <div className="flex min-w-0 items-center justify-between gap-2">
                 <button
                   type="button"
+                  aria-expanded={showWorkerPanel}
+                  aria-controls={showWorkerPanel ? `${formId}-worker-panel` : undefined}
                   onClick={() => setShowWorkerPanel((prev) => !prev)}
                   className="inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg px-1 text-start text-xs font-medium text-text-primary/85 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
@@ -599,7 +601,10 @@ export function AuthGate() {
 
               <AutoHeight deps={[showWorkerPanel]}>
                 {showWorkerPanel && (
-                  <div className="mt-fluid-sm space-y-fluid-xs rounded-xl border border-border-color bg-bg-main/70 p-fluid-sm">
+                  <div
+                    id={`${formId}-worker-panel`}
+                    className="mt-fluid-sm space-y-fluid-xs rounded-xl border border-border-color bg-bg-main/70 p-fluid-sm"
+                  >
                     <div className="space-y-1.5">
                       <Label
                         htmlFor={`${formId}-worker-url`}
@@ -611,6 +616,8 @@ export function AuthGate() {
                         id={`${formId}-worker-url`}
                         dir="ltr"
                         value={workerUrlInput}
+                        aria-invalid={Boolean(workerError) || undefined}
+                        aria-describedby={workerError ? `${formId}-worker-error` : undefined}
                         onChange={(e) => {
                           setWorkerUrlInput(e.target.value);
                           setWorkerError("");
@@ -620,7 +627,11 @@ export function AuthGate() {
                       />
                     </div>
                     {workerError && (
-                      <p role="alert" className="text-xs text-destructive">
+                      <p
+                        id={`${formId}-worker-error`}
+                        role="alert"
+                        className="text-xs leading-5 text-destructive"
+                      >
                         {workerError}
                       </p>
                     )}

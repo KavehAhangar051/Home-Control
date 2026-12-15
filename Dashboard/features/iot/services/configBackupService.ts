@@ -115,7 +115,7 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
       detail: "تلاش برای بازیابی فایل پشتیبان بدون مجوز تغییر پیکربندی سخت‌افزار",
     });
 
-    throw new Error("شما مجوز بازیابی پیکربندی سخت‌افزار را ندارید.");
+    throw new Error("مجوز بازیابی پیکربندی سخت‌افزار را نداری.");
   }
 
   const bundle = parseDashboardBackupPayload(raw);

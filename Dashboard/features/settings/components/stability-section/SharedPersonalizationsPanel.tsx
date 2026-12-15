@@ -39,7 +39,7 @@ export default function SharedPersonalizationsPanel() {
   const refreshItems = useCallback(async () => {
     if (!activeUserId) {
       setItems([]);
-      setLoadError("برای مشاهده و اشتراک‌گذاری تنظیمات، ابتدا وارد حساب کاربری شوید.");
+      setLoadError("برای مشاهده و اشتراک‌گذاری تنظیمات، ابتدا وارد حساب کاربری شو.");
 
       return;
     }
@@ -168,8 +168,7 @@ export default function SharedPersonalizationsPanel() {
             <div className="space-y-1.5">
               <h4 className="heading-subgroup">انتشار تنظیمات فعلی</h4>
               <p className="text-xs leading-6 text-text-secondary">
-                یک عنوان مشخص انتخاب کنید تا سایر کاربران این محیط بتوانند چیدمان و ظاهر شما را
-                دریافت کنند.
+                عنوانی انتخاب کن تا کاربران دیگر این محیط بتوانند چیدمان و ظاهر را دریافت کنند.
               </p>
               <label htmlFor={titleInputId} className="text-xs font-medium text-text-primary">
                 عنوان تنظیمات
@@ -224,7 +223,7 @@ export default function SharedPersonalizationsPanel() {
 
               {loadError && (
                 <p
-                  className="wrap-anywhere border-s-2 border-destructive ps-2 text-xs leading-5 text-text-primary"
+                  className="wrap-anywhere rounded-md border border-destructive/40 bg-destructive-soft px-2 py-1.5 text-xs leading-5 text-destructive"
                   role="alert"
                 >
                   {loadError}
@@ -252,7 +251,7 @@ export default function SharedPersonalizationsPanel() {
                         </p>
                         <p className="wrap-anywhere text-xs text-text-muted">
                           منتشرکننده: <bdi>{item.authorDisplayName}</bdi>
-                          {item.isOwner ? " · متعلق به شما" : ""}
+                          {item.isOwner ? " · مال خودت" : ""}
                         </p>
                       </div>
                       <div className="grid min-w-0 gap-2 @xl/settings-card:grid-flow-col">
@@ -312,8 +311,8 @@ export default function SharedPersonalizationsPanel() {
               )}
 
               <p className="text-xs leading-5 text-text-secondary">
-                دریافت یک نسخه از تنظیمات را روی حساب و مرورگر شما اعمال می‌کند. این کار تنظیمات فعلی
-                ظاهر و چیدمان شما را جایگزین می‌کند، اما به پیکربندی ESP32 یا اتوماسیون‌ها دست نمی‌زند.
+                با دریافت، این تنظیمات جایگزین ظاهر و چیدمان فعلی‌ات در حساب و مرورگرت می‌شوند؛
+                پیکربندی ESP32 و اتوماسیون‌ها تغییری نمی‌کنند.
               </p>
             </div>
           </div>

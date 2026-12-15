@@ -3,6 +3,7 @@
 import { Play, Sparkles, Square } from "lucide-react";
 import { memo } from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -50,9 +51,11 @@ function formatCountdown(seconds: number): string {
 const LiveLampPill = memo(function LiveLampPill({
   seg,
   preview,
+  reduceMotion = false,
 }: {
   seg: Segment;
   preview: LightingEngineSnapshot["livePreviewById"][string] | undefined;
+  reduceMotion?: boolean;
 }) {
   const isAnalog = isAnalogOutputSegment(seg);
   const pinOn = useIoTStore((s) => Boolean(s.pinsState[seg.pin]));
@@ -71,19 +74,23 @@ const LiveLampPill = memo(function LiveLampPill({
 
   const isLit = preview ? preview.on : isAnalog ? livePercent > 0 : pinOn;
   const normalizedLevel = isLit ? Math.max(0.35, livePercent / 100) : 0.3;
-  const dotScale = isLit ? 0.9 + (livePercent / 100) * 0.25 : 0.85;
+  const dotScale = reduceMotion ? 1 : isLit ? 0.9 + (livePercent / 100) * 0.25 : 0.85;
 
   return (
     <div
       className={cn(
-        "inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs [contain:layout_style_paint] transition-colors duration-150",
+        "inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs [contain:layout_style_paint]",
+        reduceMotion ? "transition-none" : "transition-colors duration-150",
         isLit
           ? "border-accent3/50 bg-accent3/12 text-text-primary"
           : "border-border-color bg-bg-main/70 text-text-secondary",
       )}
     >
       <span
-        className="size-2.5 shrink-0 rounded-full transition-[transform,opacity] duration-100 ease-out"
+        className={cn(
+          "size-2.5 shrink-0 rounded-full",
+          reduceMotion ? "transition-none" : "transition-[transform,opacity] duration-100 ease-out",
+        )}
         style={{
           backgroundColor: isLit ? "var(--accent3)" : "var(--text-muted)",
           opacity: normalizedLevel,
@@ -109,16 +116,23 @@ const LiveLampPill = memo(function LiveLampPill({
 const LiveLampMonitor = memo(function LiveLampMonitor({
   selectedSegments,
   livePreviewById,
+  reduceMotion,
 }: {
   selectedSegments: Segment[];
   livePreviewById: LightingEngineSnapshot["livePreviewById"];
+  reduceMotion: boolean;
 }) {
   if (selectedSegments.length === 0) return null;
 
   return (
     <div className="flex flex-wrap gap-fluid-xs border-t border-border-color/70 pt-fluid-sm">
       {selectedSegments.map((seg) => (
-        <LiveLampPill key={seg.id} seg={seg} preview={livePreviewById[seg.id]} />
+        <LiveLampPill
+          key={seg.id}
+          seg={seg}
+          preview={livePreviewById[seg.id]}
+          reduceMotion={reduceMotion}
+        />
       ))}
     </div>
   );
@@ -129,6 +143,8 @@ export default function FlasherStudioPanel({
   snapshot,
 }: FlasherStudioPanelProps) {
   const { config, isRunning, remainingSec, livePreviewById, activeSegmentIds } = snapshot;
+  const dashboardReduced = useDashboardReducedMotion();
+  const reducePreviewMotion = dashboardReduced;
   const selectedSet = new Set(config.selectedSegmentIds);
   const selectedSegments = lightingSegments.filter((seg) => selectedSet.has(seg.id));
   const hasAnalogSelected = selectedSegments.some(isAnalogOutputSegment);
@@ -161,16 +177,22 @@ export default function FlasherStudioPanel({
     FLASHER_EFFECT_META.find((item) => item.id === config.effectId) ?? FLASHER_EFFECT_META[0];
 
   return (
-    <div className="space-y-fluid-md">
+    <div className="@container/flasher-studio min-w-0 space-y-fluid-md">
       {/* Live Preview & Primary Transport Controls */}
       <Card className="border-border-color bg-card-bg !gap-fluid-sm !p-fluid-md">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+          {isRunning
+            ? `افکت ${activeEffectMeta.title} روی ${activeSegmentIds.length} تجهیز در حال اجراست.`
+            : "افکت رقص نور متوقف است."}
+        </p>
+        <div className="flex min-w-0 flex-col gap-4 @lg/flasher-studio:flex-row @lg/flasher-studio:items-center @lg/flasher-studio:justify-between">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={cn(
                   "inline-flex size-2.5 rounded-full transition-colors",
-                  isRunning ? "bg-success animate-pulse" : "bg-text-muted/40",
+                  isRunning ? "bg-success" : "bg-text-muted/40",
+                  isRunning && !reducePreviewMotion && "animate-pulse",
                 )}
                 aria-hidden="true"
               />
@@ -186,17 +208,17 @@ export default function FlasherStudioPanel({
             <p className="text-xs leading-5 text-text-secondary">
               {isRunning
                 ? `${activeSegmentIds.length} تجهیز روشنایی هم‌اکنون در حال اجرای الگو هستند؛ تغییرات سرعت و الگو زنده اعمال می‌شوند.`
-                : "چراغ‌های دلخواه خود را انتخاب کنید، الگو و سرعت را تنظیم کرده و رقص نور را اجرا کنید."}
+                : "چراغ‌های دلخواه خود را انتخاب کن، الگو و سرعت را تنظیم کرده و رقص نور را اجرا کن."}
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 @lg/flasher-studio:shrink-0">
             {isRunning ? (
               <Button
                 variant="destructive"
                 size="lg"
                 onClick={() => stopFlasher()}
-                className="min-h-11 gap-2 px-5 font-semibold"
+                className="min-h-11 min-w-11 gap-2 px-5 font-semibold"
               >
                 <Square className="size-4 fill-current" aria-hidden="true" />
                 <span>توقف رقص نور</span>
@@ -207,7 +229,7 @@ export default function FlasherStudioPanel({
                 size="lg"
                 disabled={selectedSegments.length === 0}
                 onClick={() => startFlasher()}
-                className="min-h-11 gap-2 px-5 font-semibold"
+                className="min-h-11 min-w-11 gap-2 px-5 font-semibold"
               >
                 <Play className="size-4 fill-current" aria-hidden="true" />
                 <span>شروع رقص نور</span>
@@ -217,12 +239,21 @@ export default function FlasherStudioPanel({
         </div>
 
         {/* Live Lamp Visual Monitor */}
-        <LiveLampMonitor selectedSegments={selectedSegments} livePreviewById={livePreviewById} />
+        {reducePreviewMotion && (
+          <p className="border-t border-border-color/70 pt-fluid-sm text-xs text-text-secondary">
+            پیش‌نمایش ثابت است؛ وضعیت و شدت جاری تجهیزات همچنان نمایش داده می‌شود.
+          </p>
+        )}
+        <LiveLampMonitor
+          selectedSegments={selectedSegments}
+          livePreviewById={livePreviewById}
+          reduceMotion={reducePreviewMotion}
+        />
       </Card>
 
       {/* Step 1: Select Target Lighting Devices */}
       <Card className="border-border-color bg-card-bg !gap-fluid-sm !p-fluid-md">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="heading-item">
               انتخاب تجهیزات روشنایی ({selectedSegments.length} از {lightingSegments.length})
@@ -237,7 +268,7 @@ export default function FlasherStudioPanel({
               variant="outline"
               size="sm"
               onClick={selectAllSegments}
-              className="min-h-9 text-xs"
+              className="min-h-11 min-w-11 text-xs"
             >
               انتخاب همه
             </Button>
@@ -247,7 +278,7 @@ export default function FlasherStudioPanel({
                   variant="outline"
                   size="sm"
                   onClick={() => selectOnlyType(false)}
-                  className="min-h-9 text-xs"
+                  className="min-h-11 min-w-11 text-xs"
                 >
                   فقط دیجیتال
                 </Button>
@@ -255,7 +286,7 @@ export default function FlasherStudioPanel({
                   variant="outline"
                   size="sm"
                   onClick={() => selectOnlyType(true)}
-                  className="min-h-9 text-xs"
+                  className="min-h-11 min-w-11 text-xs"
                 >
                   فقط دیمر آنالوگ
                 </Button>
@@ -264,7 +295,7 @@ export default function FlasherStudioPanel({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-2 @md/flasher-studio:grid-cols-2 @2xl/flasher-studio:grid-cols-3">
           {lightingSegments.map((seg) => {
             const isChecked = selectedSet.has(seg.id);
             const isAnalog = isAnalogOutputSegment(seg);
@@ -276,7 +307,7 @@ export default function FlasherStudioPanel({
                 onCheckedChange={() => toggleSegmentSelection(seg.id)}
                 aria-label={`انتخاب ${seg.title} برای رقص نور`}
                 className={cn(
-                  "flex h-auto min-h-13 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-start transition-colors duration-150",
+                  "flex min-h-11 w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-start transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                   isChecked
                     ? "border-accent3/60 bg-accent3/10 text-text-primary"
                     : "border-border-color bg-bg-main/70 text-text-secondary hover:border-text-muted/50",
@@ -315,7 +346,7 @@ export default function FlasherStudioPanel({
           <h3 className="heading-item">انتخاب الگوی رقص نور</h3>
         </div>
 
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid min-w-0 grid-cols-1 gap-2.5 @md/flasher-studio:grid-cols-2 @3xl/flasher-studio:grid-cols-4">
           {FLASHER_EFFECT_META.map((effect) => {
             const isSelected = config.effectId === effect.id;
 
@@ -324,9 +355,10 @@ export default function FlasherStudioPanel({
                 key={effect.id}
                 type="button"
                 aria-pressed={isSelected}
+                aria-label={`${effect.title}: ${effect.description}`}
                 onClick={() => updateFlasherConfig({ effectId: effect.id })}
                 className={cn(
-                  "flex cursor-pointer flex-col items-start gap-1.5 rounded-xl border p-3 text-start transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                  "flex min-h-11 min-w-0 cursor-pointer flex-col items-start gap-1.5 rounded-xl border p-3 text-start transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                   isSelected
                     ? "border-accent3 bg-accent3/12 ring-1 ring-accent3/30"
                     : "border-border-color bg-bg-main/70 hover:border-text-muted/50 hover:bg-card-hover-bg",
@@ -357,7 +389,7 @@ export default function FlasherStudioPanel({
       {/* Step 3: Timing, Brightness Range & Stop Settings */}
       <Card className="border-border-color bg-card-bg !gap-fluid-sm !p-fluid-md">
         <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-semibold text-text-primary">سرعت تغییر الگو (تاخیر)</span>
             <span dir="ltr" className="font-mono text-xs font-semibold tabular-nums text-accent3">
               {config.intervalMs} ms
@@ -375,6 +407,7 @@ export default function FlasherStudioPanel({
             format={(val) => `${val}ms`}
             unit="ms"
             aria-label="فاصله زمانی رقص نور بر حسب میلی‌ثانیه"
+            formatValueText={(val) => `${val} میلی‌ثانیه`}
           />
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -385,7 +418,7 @@ export default function FlasherStudioPanel({
                 aria-pressed={config.intervalMs === preset.intervalMs}
                 onClick={() => updateFlasherConfig({ intervalMs: preset.intervalMs })}
                 className={cn(
-                  "min-h-9 cursor-pointer rounded-lg border px-3 text-xs font-medium transition-colors",
+                  "min-h-11 min-w-11 cursor-pointer rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                   config.intervalMs === preset.intervalMs
                     ? "border-accent3 bg-accent3 font-semibold text-accent3-foreground"
                     : "border-border-color bg-bg-main text-text-secondary hover:text-text-primary",
@@ -421,6 +454,7 @@ export default function FlasherStudioPanel({
                 format={(val) => `${val}%`}
                 unit="%"
                 aria-label="حداقل درصد روشنایی افکت"
+                formatValueText={(val) => `${val}% حداقل روشنایی`}
               />
             </div>
 
@@ -446,6 +480,7 @@ export default function FlasherStudioPanel({
                 format={(val) => `${val}%`}
                 unit="%"
                 aria-label="حداکثر درصد روشنایی افکت"
+                formatValueText={(val) => `${val}% حداکثر روشنایی`}
               />
             </div>
           </div>

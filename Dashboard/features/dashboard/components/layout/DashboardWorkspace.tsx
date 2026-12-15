@@ -49,7 +49,7 @@ const ProfileWorkspace = createRetryableLazy(
     clientOnly: true,
     loading: <WorkspaceSectionSkeleton />,
     fallbackTitle: "خطا در بارگذاری پروفایل",
-    fallbackDescription: "بارگذاری بخش پروفایل ناموفق بود. دوباره وارد این بخش شوید.",
+    fallbackDescription: "بارگذاری بخش پروفایل ناموفق بود. دوباره وارد این بخش شو.",
   },
 );
 
@@ -65,7 +65,7 @@ const UsersManagementWorkspace = createRetryableLazy<UsersManagementWorkspacePro
     clientOnly: true,
     loading: <WorkspaceSectionSkeleton />,
     fallbackTitle: "خطا در بارگذاری مدیریت کاربران",
-    fallbackDescription: "بارگذاری بخش مدیریت کاربران ناموفق بود. دوباره وارد این بخش شوید.",
+    fallbackDescription: "بارگذاری بخش مدیریت کاربران ناموفق بود. دوباره وارد این بخش شو.",
   },
 );
 
@@ -74,7 +74,7 @@ const WorkspaceSection = createRetryableLazy(() => import("./WorkspaceSection"),
   loading: <WorkspaceSectionSkeleton />,
   fallbackTitle: "خطا در بارگذاری این بخش",
   fallbackDescription:
-    "دریافت فایل این بخش ناموفق بود. پس از برطرف شدن مشکل شبکه، می‌توانید بدون بارگذاری مجدد داشبورد تلاش کنید.",
+    "دریافت فایل این بخش ناموفق بود. مشکل شبکه را برطرف کن و دوباره تلاش کن؛ نیازی به بارگذاری مجدد داشبورد نیست.",
 });
 
 function preloadWorkspaceEngine(mode: WorkspaceDisplayMode) {
@@ -219,7 +219,7 @@ export default function DashboardWorkspace() {
     [activeUser, compositeDevices, groupsOrder, segments],
   );
 
-  const { onTouchStart, onTouchMove, onTouchEnd } = useWorkspaceSwipe(
+  const { onTouchStart, onTouchEnd, onTouchCancel } = useWorkspaceSwipe(
     selectedGroupFilter,
     setSelectedGroupFilter,
     visibleGroupsOrder,
@@ -258,7 +258,7 @@ export default function DashboardWorkspace() {
       {safeWorkspaceView === "analytics" ? (
         <ErrorBoundary
           fallbackTitle="خطا در بارگذاری تحلیل سنسورها"
-          fallbackDescription="بارگذاری بخش تحلیل سنسورها ناموفق بود. دوباره تلاش کنید."
+          fallbackDescription="بارگذاری بخش تحلیل سنسورها ناموفق بود. دوباره تلاش کن."
           resetKeys={[safeWorkspaceView]}
         >
           <SensorAnalyticsWorkspace key="analytics" />
@@ -273,10 +273,10 @@ export default function DashboardWorkspace() {
         <div
           className={`w-full flex flex-col items-center mx-auto ${isTrellisMode ? "flex-1 min-h-0 h-full" : ""}`}
           onTouchStart={isTrellisMode ? undefined : onTouchStart}
-          onTouchMove={isTrellisMode ? undefined : onTouchMove}
           onTouchEnd={isTrellisMode ? undefined : onTouchEnd}
+          onTouchCancel={isTrellisMode ? undefined : onTouchCancel}
         >
-          <main
+          <div
             className={`flex-1 flex flex-col items-center text-center mx-auto w-full relative ${
               isTrellisMode ? "min-h-0 h-full justify-start gap-0" : "justify-center"
             }`}
@@ -292,7 +292,7 @@ export default function DashboardWorkspace() {
               selectedGroupFilter={selectedGroupFilter}
               animationsEnabled={animationsEnabled}
             />
-          </main>
+          </div>
         </div>
       )}
     </PageTransition>

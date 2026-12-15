@@ -2,12 +2,13 @@ import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 import { Effect } from "@/components/animate-ui/primitives/effects";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
-import { useBridgeAuthUser, useIoTStore } from "@/features/iot";
+import { useBridgeAuthUser, useIoTStore, validateVoiceCommandPhrase } from "@/features/iot";
 import { canBridgeUserUseVoice } from "@/lib/authSessionBridge";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { SpeechModelManager } from "./SpeechModelManager";
 import { VoiceCommandEditCard, VoiceCommandViewCard } from "./VoiceCommandCard";
 import { VoiceTranscriptOverlay } from "./VoiceTranscriptOverlay";
+import { createActionRow, type VoiceActionRow } from "./voiceActions";
 
 export default function VoiceCommandsSection() {
   const isAndroidNative = useIsAndroidNative();
@@ -24,10 +25,7 @@ export default function VoiceCommandsSection() {
   const [newCommandPhrase, setNewCommandPhrase] = useState("");
   const [matchingMode, setMatchingMode] = useState<"semantic" | "exact">("semantic");
 
-  const [tempActions, setTempActions] = useState<
-    Array<{ targetPin?: string; targetMacro?: string; actionOn?: boolean }>
-  >([]);
-
+  const [tempActions, setTempActions] = useState<VoiceActionRow[]>([]);
   const [draftId, setDraftId] = useState<string | null>(null);
 
   const commands = draftId
@@ -55,8 +53,26 @@ export default function VoiceCommandsSection() {
   const handleSaveCommand = (id: string) => {
     const trimmedPhrase = newCommandPhrase.trim();
 
-    if (!trimmedPhrase) {
-      showToast("عبارت فرمان صوتی را وارد کنید.", "error");
+    const phraseError = validateVoiceCommandPhrase(
+      trimmedPhrase,
+      voiceCommands,
+      draftId === id ? null : id,
+    );
+
+    if (phraseError === "duplicate") {
+      showToast("این عبارت قبلاً برای فرمان دیگری ثبت شده است. عبارت دیگری بنویس.", "error");
+
+      return;
+    }
+
+    if (phraseError === "empty") {
+      showToast("عبارت فرمان صوتی را وارد کن.", "error");
+
+      return;
+    }
+
+    if (!tempActions.length) {
+      showToast("دست‌کم یک عملیات برای فرمان اضافه کن.", "error");
 
       return;
     }
@@ -65,7 +81,7 @@ export default function VoiceCommandsSection() {
       id,
       phrase: trimmedPhrase,
       matchingMode,
-      actions: tempActions.map((a) => ({ ...a })),
+      actions: tempActions.map(({ action }) => ({ ...action })),
     };
 
     setVoiceCommands((current) =>
@@ -87,22 +103,29 @@ export default function VoiceCommandsSection() {
         دستورات صوتی
       </h2>
       {isAndroidNative && canUseVoice && <SpeechModelManager />}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h3 className="heading-item">فرمان‌های من</h3>
-          <span className="rounded-md border border-border-color bg-bg-primary px-2 py-1 text-xs font-medium tabular-nums text-text-secondary">
-            {(voiceCommands || []).length} ثبت‌شده
-          </span>
+      <div className="min-w-0 space-y-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h3 className="heading-item">فرمان‌های من</h3>
+            <span className="rounded-md border border-border-color bg-bg-primary px-2 py-1 text-xs font-medium tabular-nums text-text-secondary">
+              {(voiceCommands || []).length} ثبت‌شده
+            </span>
+          </div>
+          <button
+            type="button"
+            disabled={Boolean(editingCommandId)}
+            onClick={handleAddCommand}
+            className="inline-flex min-h-11 disabled:opacity-50 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent3 px-4 py-2 text-sm font-semibold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset sm:w-auto"
+          >
+            <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
+            <span>فرمان جدید</span>
+          </button>
         </div>
-        <button
-          type="button"
-          disabled={Boolean(editingCommandId)}
-          onClick={handleAddCommand}
-          className="inline-flex min-h-11 disabled:opacity-50 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-accent3 px-4 py-2 text-sm font-semibold text-accent3-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset sm:w-auto"
-        >
-          <Plus className="size-3.5" strokeWidth={2} aria-hidden="true" />
-          <span>دستور جدید</span>
-        </button>
+
+        <p className="text-xs leading-6 text-text-secondary">
+          برنامه فرمان‌هایی مثل «لامپ آشپزخانه را روشن کن» را از روی نام قطعه می‌فهمد و نیازی به ثبت
+          آن‌ها نیست. اینجا برای عبارت‌های کوتاه یا سفارشی مثل «حالت شب» یک یا چند عملیات تعریف کن.
+        </p>
       </div>
 
       <VoiceTranscriptOverlay isListening={isListening} voiceTranscript={voiceTranscript} />
@@ -117,10 +140,7 @@ export default function VoiceCommandsSection() {
               transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
               className="text-center py-fluid-lg px-fluid-md bg-card-bg-solid border border-dashed border-border-color rounded-2xl space-y-fluid-unit"
             >
-              <p className="text-xs font-medium text-text-secondary">فرمانی ثبت نشده است</p>
-              <p className="text-xs leading-5 text-text-muted">
-                عبارتی را که می‌خواهید بگویید وارد کنید و عملکرد آن را مشخص کنید.
-              </p>
+              <p className="text-xs font-medium text-text-secondary">هنوز فرمان سفارشی ندارید</p>
             </Effect>
           )}
 
@@ -146,12 +166,14 @@ export default function VoiceCommandsSection() {
               <VoiceCommandViewCard
                 key={cmd.id}
                 cmd={cmd}
+                segments={segments}
+                macros={macros}
                 onEditStart={() => {
                   setDraftId(null);
                   setEditingCommandId(cmd.id);
                   setNewCommandPhrase(cmd.phrase);
                   setMatchingMode(cmd.matchingMode ?? "semantic");
-                  setTempActions(cmd.actions.map((a) => ({ ...a })));
+                  setTempActions(cmd.actions.map(createActionRow));
                 }}
                 onDelete={() => handleDeleteCommand(cmd.id)}
               />

@@ -1,6 +1,7 @@
 import dynamic from "next/dynamic";
 import type React from "react";
 import { Settings } from "@/components/ui/hugeicons-groups/shell";
+import { useEffect, useRef } from "react";
 import { Toggle } from "@/components/ui/toggle";
 import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
@@ -61,9 +62,21 @@ export default function SegmentActions({
   const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
+  const wasSettingsOpenRef = useRef(isSettingsOpen);
 
-  const buttonSizeClass =
-    inHeaderBar || isUltraCompact ? "size-6 min-w-6 p-0 px-0" : "size-7 min-w-7 p-0 px-0";
+  useEffect(() => {
+    if (
+      wasSettingsOpenRef.current &&
+      !isSettingsOpen &&
+      (document.activeElement === document.body || !(document.activeElement instanceof HTMLElement))
+    ) {
+      buttonRef.current?.focus({ preventScroll: true });
+    }
+
+    wasSettingsOpenRef.current = isSettingsOpen;
+  }, [buttonRef, isSettingsOpen]);
+
+  const buttonSizeClass = "size-11 min-h-11 min-w-11 shrink-0 p-0";
 
   if (!showSegmentSettingsMenus || !canEditHardware) return null;
 

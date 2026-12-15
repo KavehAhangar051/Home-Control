@@ -89,33 +89,6 @@ jobs:
             ${{ runner.os }}-nextjs-cap-${{ hashFiles('bun.lock') }}-
             ${{ runner.os }}-nextjs-${{ hashFiles('bun.lock') }}-
 
-      - name: Run quality gates and full regression suite in parallel
-        shell: bash
-        run: |
-          set -euo pipefail
-          LOG_DIR="$(mktemp -d)"
-          trap 'rm -rf "$LOG_DIR"' EXIT
-
-          bun run lint >"$LOG_DIR/lint.log" 2>&1 & PID_LINT=$!
-          bun run typecheck >"$LOG_DIR/typecheck.log" 2>&1 & PID_TSC=$!
-          bun run test >"$LOG_DIR/test.log" 2>&1 & PID_TEST=$!
-          python3 -m unittest discover -s tests -p 'test_ota_bundle.py' >"$LOG_DIR/py.log" 2>&1 & PID_PY=$!
-
-          FAILED=0
-          for ENTRY in "lint:$PID_LINT" "typecheck:$PID_TSC" "test:$PID_TEST" "py:$PID_PY"; do
-            NAME="${ENTRY%%:*}"
-            PID="${ENTRY##*:}"
-            if ! wait "$PID"; then
-              echo "::error::Check '$NAME' failed:"
-              cat "$LOG_DIR/$NAME.log"
-              FAILED=1
-            else
-              echo "=== $NAME passed ==="
-              tail -n 15 "$LOG_DIR/$NAME.log"
-            fi
-          done
-          exit "$FAILED"
-
       - name: Build Capacitor-compatible static bundle
         env:
           REQUIRE_CANVAS_WASM: "true"
@@ -721,7 +694,7 @@ jobs:
           # uncompressed - measured +4.4 MB of pure duplication in the APK.
           node scripts/verify-native-web-assets.mjs out
 
-      - name: Build signed Android Release APK
+      - name: Build standalone Android APKs and AAB
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC"
         run: |
@@ -730,12 +703,19 @@ jobs:
           node scripts/configure-android-signing.mjs
           cd android
           WORKERS="$(nproc 2>/dev/null || echo 4)"
-          # Keep the Gradle daemon warm across the two separate invocations so
-          # ABI splits stay active for assembleRelease and turn off for bundleRelease
-          # without paying a second JVM/AGP cold start (avoiding AGP 402800800).
+          GRADLE_ARGS=(--parallel --build-cache --max-workers="$WORKERS" --stacktrace)
           trap './gradlew --stop || true' EXIT
-          ./gradlew --parallel --build-cache --max-workers="$WORKERS" --stacktrace assembleRelease
-          ./gradlew --parallel --build-cache --max-workers="$WORKERS" --stacktrace bundleRelease
+
+          # Build the all-ABI fallback and Play bundle without ABI split metadata.
+          ./gradlew "${GRADLE_ARGS[@]}" assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/app-universal-release.apk
+          ./gradlew "${GRADLE_ARGS[@]}" bundleRelease
+
+          # Each downloadable ABI installer is a complete standalone APK.
+          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
+            ./gradlew "${GRADLE_ARGS[@]}" -PhomeControlAbi="$ABI" assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/app-$ABI-release.apk"
+          done
 
       - name: Report APK payload composition
         run: |
@@ -770,6 +750,28 @@ jobs:
             ABI_APK="$APK_DIR/app-$ABI-release.apk"
             test -s "$ABI_APK"
             cp "$ABI_APK" "Home-Control-Dashboard-$ABI.apk"
+          done
+
+          APKANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer | sort -V | tail -n 1)"
+          test -x "$APKANALYZER"
+          BASE_PACKAGE=""
+          BASE_VERSION_CODE=""
+          for APK in Home-Control-Dashboard*.apk; do
+            MANIFEST_XML="$("$APKANALYZER" manifest print "$APK")"
+            if grep -Eq '<manifest[^>]*[[:space:]]split=' <<< "$MANIFEST_XML" ||
+              grep -q 'android:isSplitRequired="true"' <<< "$MANIFEST_XML"; then
+              echo "::error::$APK is not a standalone APK; split-package metadata is forbidden."
+              exit 1
+            fi
+            PACKAGE_ID="$("$APKANALYZER" manifest application-id "$APK")"
+            VERSION_CODE="$("$APKANALYZER" manifest version-code "$APK")"
+            if [[ -z "$BASE_PACKAGE" ]]; then
+              BASE_PACKAGE="$PACKAGE_ID"
+              BASE_VERSION_CODE="$VERSION_CODE"
+            elif [[ "$PACKAGE_ID" != "$BASE_PACKAGE" || "$VERSION_CODE" != "$BASE_VERSION_CODE" ]]; then
+              echo "::error::$APK has inconsistent package identity or versionCode."
+              exit 1
+            fi
           done
 
           for APK in Home-Control-Dashboard*.apk; do

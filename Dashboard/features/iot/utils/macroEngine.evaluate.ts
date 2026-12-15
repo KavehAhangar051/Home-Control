@@ -134,7 +134,7 @@ function evaluateMacroConditionInternal(
         if (interpretedRange.unit === "ADC") {
           return {
             passed: false,
-            fallbackReason: "برای شرط شدت نور یا دما، ابتدا سنسور آنالوگ را کالیبره کنید.",
+            fallbackReason: "برای شرط شدت نور یا دما، ابتدا سنسور آنالوگ را کالیبره کن.",
           };
         }
 

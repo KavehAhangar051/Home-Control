@@ -143,6 +143,7 @@ const StaticBlueprint = memo(function StaticBlueprint() {
 export default function DashboardBlueprintStageshow() {
   const [paused, setPaused] = useState(false);
   const [selectedStep, setSelectedStep] = useState(0);
+  const [stepAnnouncement, setStepAnnouncement] = useState("");
   const posterBeat = selectedStep * 5 + 4;
   const durations = useMemo(() => BEATS, []);
 
@@ -152,6 +153,7 @@ export default function DashboardBlueprintStageshow() {
     paused,
     sceneKey: "dashboard-blueprint-explain",
   });
+  const isPaused = paused || reducedMotion;
 
   const step = Math.floor(beat / 5) % MODULES.length;
   const phase = beat % 5;
@@ -170,6 +172,7 @@ export default function DashboardBlueprintStageshow() {
 
   const selectStep = (index: number) => {
     setSelectedStep(index);
+    setStepAnnouncement(`گام ${index + 1}: ${MODULES[index]?.name ?? ""}`);
     setPaused(true);
   };
 
@@ -179,7 +182,7 @@ export default function DashboardBlueprintStageshow() {
         <section
           ref={stageRef}
           aria-label="معرفی نقشه‌ای ساختار داشبورد"
-          className="relative overflow-hidden rounded-2xl border border-border-color bg-bg-main/80 p-3 dark:bg-[#101012] sm:p-4"
+          className="@container/blueprint relative min-w-0 overflow-hidden rounded-2xl border border-border-color bg-bg-main/80 p-3 dark:bg-[#101012] sm:p-4"
         >
           <div className="relative mx-auto aspect-[1.9/1] w-full max-w-3xl overflow-hidden rounded-xl border border-border-color bg-card-bg-solid">
             <StaticDashboard />
@@ -189,7 +192,8 @@ export default function DashboardBlueprintStageshow() {
                 viewBox="0 0 100 100"
                 preserveAspectRatio="none"
                 className={cn(
-                  "absolute inset-0 size-full transition-opacity duration-300",
+                  "absolute inset-0 size-full",
+                  reducedMotion ? "transition-none" : "transition-opacity duration-300",
                   phase === 0 || phase === 4 ? "opacity-100" : "opacity-0",
                 )}
               >
@@ -224,7 +228,10 @@ export default function DashboardBlueprintStageshow() {
                   clipPath: blueprintClip,
                   opacity: phase === 2 ? 0.3 : isBlueprint ? 1 : 0,
                 }}
-                transition={{ duration: reducedMotion ? 0 : 0.72, ease: EASE_OUT }}
+                transition={{
+                  clipPath: { duration: 0 },
+                  opacity: { duration: reducedMotion ? 0 : 0.2, ease: EASE_OUT },
+                }}
               >
                 <StaticBlueprint />
               </m.div>
@@ -233,7 +240,8 @@ export default function DashboardBlueprintStageshow() {
                 viewBox="0 0 100 100"
                 preserveAspectRatio="none"
                 className={cn(
-                  "absolute inset-0 size-full overflow-visible transition-opacity duration-300",
+                  "absolute inset-0 size-full overflow-visible",
+                  reducedMotion ? "transition-none" : "transition-opacity duration-300",
                   phase === 2 ? "opacity-100" : "opacity-0",
                 )}
               >
@@ -300,7 +308,7 @@ export default function DashboardBlueprintStageshow() {
             <span className="font-mono text-xs font-bold text-accent3">
               <bdi dir="ltr">{String(step + 1).padStart(2, "0")}</bdi>
             </span>
-            <strong className="text-sm text-text-primary">{module.name}</strong>
+            <h4 className="heading-item text-text-primary">{module.name}</h4>
             <span className="col-span-2 text-xs leading-5 text-text-secondary sm:col-span-1">
               {phase === 0
                 ? `چیست: ${module.what}`
@@ -310,16 +318,20 @@ export default function DashboardBlueprintStageshow() {
             </span>
           </div>
           <div className="mx-auto mt-3 flex max-w-3xl flex-wrap items-center justify-between gap-2">
-            <fieldset className="flex flex-wrap gap-1.5">
+            <fieldset className="flex min-w-0 flex-wrap gap-1.5 @sm/blueprint:flex-nowrap">
               <legend className="sr-only">انتخاب ماژول</legend>
               {MODULES.map((item, index) => (
                 <button
                   key={item.name}
                   type="button"
                   aria-pressed={step === index}
+                  aria-current={step === index ? "step" : undefined}
                   onClick={() => selectStep(index)}
                   className={cn(
-                    "min-h-9 rounded-lg border px-2.5 text-xs transition-colors duration-150 ease-[var(--ease-out)] motion-reduce:transition-none",
+                    "min-h-11 max-w-full rounded-lg border px-2.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-card-bg-solid",
+                    reducedMotion
+                      ? "transition-none"
+                      : "transition-colors duration-150 ease-[var(--ease-out)]",
                     step === index
                       ? "border-accent3 bg-accent3/10 text-accent3"
                       : "border-border-color text-text-secondary pointer-fine:hover:bg-secondary",
@@ -333,14 +345,27 @@ export default function DashboardBlueprintStageshow() {
               type="button"
               variant="outline"
               size="sm"
+              aria-pressed={isPaused}
+              aria-label={
+                reducedMotion
+                  ? "پخش خودکار با تنظیم حرکت فعلی غیرفعال است"
+                  : isPaused
+                    ? "ادامهٔ پخش معرفی نقشه"
+                    : "توقف پخش معرفی نقشه"
+              }
+              disabled={reducedMotion}
+              className="min-h-11 min-w-11 focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-card-bg-solid"
               onClick={() => {
                 setSelectedStep(step);
                 setPaused((value) => !value);
               }}
             >
-              {paused ? "پخش معرفی" : "توقف معرفی"}
+              {reducedMotion ? "حرکت خاموش" : isPaused ? "ادامهٔ معرفی" : "توقف معرفی"}
             </Button>
           </div>
+          <p className="sr-only" aria-live="polite" aria-atomic="true">
+            {stepAnnouncement}
+          </p>
         </section>
       </section>
     </LazyMotion>

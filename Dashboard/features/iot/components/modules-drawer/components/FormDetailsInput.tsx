@@ -4,6 +4,7 @@ import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { getSegmentIcon, hasIcon } from "@/features/iot";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { cn } from "@/lib/utils";
 import IconPicker from "./IconPicker";
@@ -60,6 +61,7 @@ export default function FormDetailsInput({
 
   const [newGroupDraft, setNewGroupDraft] = useState(existingGroups.length === 0 ? groupName : "");
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
+  const SummaryIcon = hasIcon(segmentIcon) ? getSegmentIcon(segmentIcon) : null;
 
   useEffect(() => {
     if (existingGroups.length === 0 || existingGroups.includes(existingGroupDraft)) return;
@@ -127,7 +129,7 @@ export default function FormDetailsInput({
             </fieldset>
           )}
           <p className="text-xs leading-5 text-text-secondary">
-            اگر نامی وارد نکنید، نام پیش‌فرض بر اساس نوع قطعه و شماره GPIO ساخته می‌شود.
+            اگر نامی وارد نکن، نام پیش‌فرض بر اساس نوع قطعه و شماره GPIO ساخته می‌شود.
           </p>
         </div>
 
@@ -307,6 +309,27 @@ export default function FormDetailsInput({
             )}
           </div>
         </AutoHeight>
+      </div>
+
+      <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border-color bg-bg-main/70 px-3.5 py-3">
+        <span
+          className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-accent3/25 bg-accent3/10 text-accent3"
+          aria-hidden="true"
+        >
+          {SummaryIcon ? (
+            <SummaryIcon className="size-5" strokeWidth={1.8} />
+          ) : (
+            <span className="max-w-full truncate text-lg leading-none">
+              {segmentIcon || "بدون آیکون"}
+            </span>
+          )}
+        </span>
+        <p className="min-w-0 text-sm leading-6 text-text-primary">
+          <span className="font-semibold">پیش‌نمایش قطعه:</span>{" "}
+          <span className="break-words">{customTitle.trim() || "نام پیش‌فرض قطعه"}</span>
+          <span className="text-text-secondary"> در گروه </span>
+          <span className="break-words font-semibold">{groupName.trim() || "نامشخص"}</span>
+        </p>
       </div>
     </div>
   );

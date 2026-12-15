@@ -29,6 +29,8 @@ import org.json.JSONObject;
 final class ClosedVoiceDispatch {
     private static volatile ClosedVoiceDispatch current;
     private static final Handler main = new Handler(Looper.getMainLooper());
+    private static final double FALLBACK_THRESHOLD = 0.78;
+    private static final double FALLBACK_AMBIGUITY_MARGIN = 0.08;
     private final Map<String, String> commands = new HashMap<>();
     private final String host;
     private final long expiresAt;
@@ -93,6 +95,56 @@ final class ClosedVoiceDispatch {
             && network.equals(network(context));
     }
 
+    private static double fallbackSimilarity(String first, String second) {
+        if (first.equals(second)) return 1.0;
+        String[] tokensA = first.split(" ");
+        String[] tokensB = second.split(" ");
+        if (tokensA.length == 0 || tokensA.length != tokensB.length) return 0.0;
+        int hits = 0;
+        for (int i = 0; i < tokensA.length; i++) {
+            String a = tokensA[i];
+            String b = tokensB[i];
+            if (a.equals(b)) {
+                hits++;
+            } else if (Math.min(a.length(), b.length()) >= 3
+                && Math.abs(a.length() - b.length()) <= 2
+                && VoiceAudioDsp.buildConsonantSkeleton(a).equals(VoiceAudioDsp.buildConsonantSkeleton(b))) {
+                hits++;
+            }
+        }
+        return (double) hits / (double) tokensA.length;
+    }
+
+    private String resolveFallbackPayload(String phrase) {
+        String split = VoiceAudioDsp.splitGluedPersianTokens(phrase);
+        String direct = commands.get(split);
+        if (direct != null) return direct.isEmpty() ? null : direct;
+        String foldedQuery = VoiceAudioDsp.foldPersianPhonetics(split);
+        String bestPayload = null;
+        double bestScore = 0.0;
+        double secondScore = 0.0;
+        for (Map.Entry<String, String> entry : commands.entrySet()) {
+            String payload = entry.getValue();
+            if (payload == null || payload.isEmpty()) continue;
+            String foldedRoute = VoiceAudioDsp.foldPersianPhonetics(VoiceAudioDsp.splitGluedPersianTokens(entry.getKey()));
+            double score = fallbackSimilarity(foldedRoute, foldedQuery);
+            if (score < FALLBACK_THRESHOLD) continue;
+            if (score > bestScore) {
+                if (bestPayload != null && !bestPayload.equals(payload)) {
+                    secondScore = bestScore;
+                }
+                bestScore = score;
+                bestPayload = payload;
+            } else if (bestPayload != null && !bestPayload.equals(payload) && score > secondScore) {
+                secondScore = score;
+            }
+        }
+        if (bestPayload != null && (secondScore == 0.0 || (bestScore - secondScore) >= FALLBACK_AMBIGUITY_MARGIN)) {
+            return bestPayload;
+        }
+        return null;
+    }
+
     static synchronized void dispatch(Context context, List<String> candidates, String wakeLabel, boolean wakeAlreadyVerified) {
         ClosedVoiceDispatch plan = current;
         if (plan == null || !plan.valid(context) || plan.commands.isEmpty()) {
@@ -106,6 +158,9 @@ final class ClosedVoiceDispatch {
             if (command == null || command.isEmpty()) continue;
             String phrase = VoiceAudioDsp.normalizePersianFast(command);
             String payload = plan.commands.get(phrase);
+            if (payload == null) {
+                payload = plan.resolveFallbackPayload(phrase);
+            }
             if (payload == null) continue;
             if (payload.isEmpty() || (selected != null && !selected.equals(payload))) return;
             selected = payload;

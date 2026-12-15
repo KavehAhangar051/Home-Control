@@ -231,7 +231,7 @@ export async function persistStoreConfigToCloudflare(
     const bridgeUser = getActiveAuthUserSnapshot();
 
     if (bridgeUser && !canBridgeUserEditHardwareConfig(bridgeUser)) {
-      const deniedMsg = "شما مجوز تغییر پیکربندی سخت‌افزار را ندارید.";
+      const deniedMsg = "مجوز تغییر پیکربندی سخت‌افزار را نداری.";
       reportAuthAuditEvent({
         action: "access.denied",
         target: "config:write",

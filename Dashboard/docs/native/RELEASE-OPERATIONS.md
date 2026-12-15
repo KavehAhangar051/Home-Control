@@ -63,7 +63,7 @@ Required published assets:
 - `Home-Control-Dashboard.aab`
 - `SHA256SUMS`
 
-All APKs/AAB must use the single persistent JKS signing key whose certificate SHA-256 is pinned in `docs/android-release-certificate.sha256`. The updater selects a device-compatible ABI APK; the universal APK remains a compatibility fallback. An AAB is not directly installable.
+Each ABI-specific APK is a complete standalone installer built with `ndk.abiFilters`, not a configuration split requiring a base APK. All APKs/AAB must use the single persistent JKS signing key whose certificate SHA-256 is pinned in `docs/android-release-certificate.sha256`. The updater selects a device-compatible ABI APK; the universal APK remains a compatibility fallback. An AAB is not directly installable.
 
 ### Native recovery
 

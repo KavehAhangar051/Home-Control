@@ -114,7 +114,7 @@ export default function ProfileWorkspace() {
     try {
       const avatarDataUrl = await prepareProfileImage(file);
       setForm((current) => ({ ...current, avatarDataUrl }));
-      showToast("تصویر پروفایل آماده شد؛ برای ذخیره، تغییرات را ثبت کنید.", "success");
+      showToast("تصویر پروفایل آماده شد؛ برای ذخیره، تغییرات را ثبت کن.", "success");
     } catch (error) {
       showToast(error instanceof Error ? error.message : "پردازش تصویر ناموفق بود.", "error");
     } finally {
@@ -130,7 +130,7 @@ export default function ProfileWorkspace() {
     const age = form.age.trim() === "" ? null : Number(form.age);
 
     if (!firstName || !lastName) {
-      setFormError("نام و نام خانوادگی را وارد کنید.");
+      setFormError("نام و نام خانوادگی را وارد کن.");
 
       return;
     }
@@ -145,15 +145,6 @@ export default function ProfileWorkspace() {
     setFormError("");
 
     try {
-      setUserProfile({
-        profileId: profile.profileId,
-        firstName,
-        lastName,
-        age,
-        gender: form.gender,
-        avatarDataUrl: form.avatarDataUrl,
-      });
-
       if (sessionUser) {
         const result = await updateUser({
           target: "profile",
@@ -174,9 +165,18 @@ export default function ProfileWorkspace() {
         }
       }
 
+      setUserProfile({
+        profileId: profile.profileId,
+        firstName,
+        lastName,
+        age: age === null ? "" : String(age),
+        gender: form.gender,
+        avatarDataUrl: form.avatarDataUrl ?? "",
+      });
+
       showToast("پروفایل حساب کاربری ذخیره شد.", "success");
     } catch {
-      showToast("ذخیره پروفایل انجام نشد؛ لطفاً دوباره تلاش کنید.", "error");
+      showToast("ذخیره پروفایل انجام نشد؛ دوباره تلاش کن.", "error");
     } finally {
       setIsSavingProfile(false);
     }
@@ -187,7 +187,7 @@ export default function ProfileWorkspace() {
     setPasswordError("");
 
     if (!currentPassword) {
-      setPasswordError("رمز عبور فعلی را وارد کنید.");
+      setPasswordError("رمز عبور فعلی را وارد کن.");
 
       return;
     }
@@ -250,7 +250,7 @@ export default function ProfileWorkspace() {
                   </span>
                 </>
               ) : (
-                <span>اطلاعات شخصی و تصویر نمایه خود را مدیریت کنید.</span>
+                <span>اطلاعات شخصی و تصویر نمایه خود را مدیریت کن.</span>
               )}
             </div>
           </div>
@@ -291,7 +291,7 @@ export default function ProfileWorkspace() {
             <div className="min-w-0 flex-1 space-y-fluid-xs">
               <h2 className="heading-panel">تصویر پروفایل</h2>
               <p className="text-xs leading-5 text-text-muted">
-                تصویر برای کاهش حجم به‌صورت خودکار بهینه شده و برای حساب شخصی شما ذخیره می‌شود.
+                تصویر برای کاهش حجم به‌صورت خودکار بهینه شده و برای حساب شخصی تو ذخیره می‌شود.
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -336,7 +336,7 @@ export default function ProfileWorkspace() {
           <div className="mb-fluid-sm">
             <h2 className="heading-panel">اطلاعات شخصی</h2>
             <p className="mt-fluid-unit text-xs text-text-muted">
-              {fullName || "نام و مشخصات خود را وارد کنید."}
+              {fullName || "نام و مشخصات خود را وارد کن."}
             </p>
           </div>
 

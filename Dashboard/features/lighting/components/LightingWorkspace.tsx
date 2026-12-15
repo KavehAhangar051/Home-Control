@@ -3,6 +3,7 @@
 import { Lightbulb, Sparkles, Square } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
 import { LIGHTING_TABS } from "@/features/dashboard";
 import type { Segment } from "@/features/iot";
@@ -33,6 +34,9 @@ export default function LightingWorkspace() {
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
 
   const isRunning = useLightingEngineIsRunning();
+  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const dashboardReduced = useDashboardReducedMotion();
+  const reduceMotion = dashboardReduced;
 
   const lightingSegments = useMemo(
     () => segments.filter((segment) => isLightingOutputSegment(segment)),
@@ -77,7 +81,7 @@ export default function LightingWorkspace() {
   const digitalCount = lightingSegments.length - analogCount;
 
   return (
-    <div className="space-y-fluid-md">
+    <div className="@container/lighting-workspace min-w-0 space-y-fluid-md">
       {/* Sub-navigation + Quick Stats Bar */}
       <div className="flex min-w-0 flex-col gap-fluid-sm @xl/workspace:flex-row @xl/workspace:flex-wrap @xl/workspace:items-center @xl/workspace:justify-between">
         <Tabs
@@ -103,7 +107,7 @@ export default function LightingWorkspace() {
                   icon={
                     <TabIcon aria-hidden="true" strokeWidth={1.75} className="size-3.5 shrink-0" />
                   }
-                  className="min-h-11 px-3 py-1.5 text-xs font-semibold sm:min-h-9 sm:px-3.5"
+                  className="min-h-11 min-w-11 px-3 py-1.5 text-xs font-semibold @sm/lighting-workspace:px-3.5"
                 >
                   {tab.compactTitle}
                 </TabsTrigger>
@@ -127,9 +131,12 @@ export default function LightingWorkspace() {
               variant="destructive"
               size="sm"
               onClick={() => stopFlasher()}
-              className="min-h-8 gap-1.5 text-xs font-semibold"
+              className="min-h-11 min-w-11 gap-1.5 text-xs font-semibold"
             >
-              <Sparkles className="size-3.5 animate-pulse" aria-hidden="true" />
+              <Sparkles
+                className={`size-3.5 ${animationsEnabled && !reduceMotion ? "animate-pulse" : ""}`}
+                aria-hidden="true"
+              />
               <Square className="size-3 fill-current" aria-hidden="true" />
               <span>توقف رقص نور</span>
             </Button>

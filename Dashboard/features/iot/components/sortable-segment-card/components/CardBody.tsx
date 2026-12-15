@@ -72,7 +72,7 @@ function InputSegmentBody({
 
   const showEmojiIcon = Boolean(segment.icon) && !hasIcon(segment.icon);
   const radiusClass = hasExternalHeader ? "rounded-none rounded-b-[15px]" : "rounded-xl";
-  const topRowInsetClass = hasExternalHeader ? "" : "pe-14";
+  const topRowInsetClass = hasExternalHeader ? "" : "pe-24";
 
   if (compactDisplay) {
     return (
@@ -96,7 +96,9 @@ function InputSegmentBody({
       data-animate-icon-parent
       className={`flex flex-col justify-between size-full text-start transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${radiusClass} ${density.container} ${surfaceTone}`}
     >
-      <div className={`flex items-center gap-2.5 sm:gap-3 w-full min-w-0 ${topRowInsetClass}`}>
+      <div
+        className={`flex items-center gap-2.5 @sm/segment:gap-3 w-full min-w-0 ${topRowInsetClass}`}
+      >
         <div
           aria-hidden="true"
           className={`flex items-center justify-center rounded-lg transition-colors duration-150 shrink-0 ${density.badge} ${badgeTone}`}

@@ -79,7 +79,6 @@ export default function GroupPersonalizationSection() {
   );
 
   const setGroupPersonalization = usePreferencesStore((state) => state.setGroupPersonalization);
-  const resetGroupPersonalization = usePreferencesStore((state) => state.resetGroupPersonalization);
 
   const groupSegments = useMemo(
     () =>
@@ -140,7 +139,7 @@ export default function GroupPersonalizationSection() {
             هنوز گروهی برای شخصی‌سازی وجود ندارد
           </p>
           <p className="mt-1 text-xs leading-5 text-text-secondary">
-            ابتدا یک قطعه به گروه موردنظر اضافه کنید.
+            ابتدا یک قطعه به گروه موردنظر اضافه کن.
           </p>
         </div>
       </section>
@@ -161,7 +160,7 @@ export default function GroupPersonalizationSection() {
           </h2>
         </div>
         <p className="text-xs leading-5 text-text-secondary">
-          رنگ و پترن را یک‌بار انتخاب کنید تا روی تمام قطعات گروه اعمال شود. تنظیمات اختصاصی هر قطعه
+          رنگ و پترن را یک‌بار انتخاب کن تا روی تمام قطعات گروه اعمال شود. تنظیمات اختصاصی هر قطعه
           برای همان ویژگی اولویت دارد.
         </p>
       </header>
@@ -401,7 +400,7 @@ export default function GroupPersonalizationSection() {
               Boolean(draftPersonalization.backgroundPattern);
 
             if (hasAnyValue) setGroupPersonalization(selectedGroupName, draftPersonalization);
-            else resetGroupPersonalization(selectedGroupName);
+            else setGroupPersonalization(selectedGroupName, null);
           }}
           disabled={!hasUnsavedChanges}
           className="min-h-10 gap-2 text-xs"

@@ -9,6 +9,13 @@ import { Download, Smartphone } from "@/components/ui/hugeicons-groups/media";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { LtrTerm } from "@/components/ui/ltr-term";
 import { Select } from "@/components/ui/select";
+import {
+  detectBrowserAndroidAbi,
+  fetchLatestNativeRelease,
+  type NativeAbi,
+  type NativeApkDownload,
+  type NativeRelease,
+} from "@/features/settings/services/ota/otaReleaseService";
 import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 import { createTimeoutSignal } from "@/lib/resilience";
 import { cn } from "@/lib/utils";
@@ -20,13 +27,6 @@ import {
   UpdateNotice,
 } from "../PlatformSettingsUI";
 import { formatPackageSize } from "./formatPackageSize";
-import {
-  detectBrowserAndroidAbi,
-  fetchLatestNativeRelease,
-  type NativeAbi,
-  type NativeApkDownload,
-  type NativeRelease,
-} from "@/features/settings/services/ota/otaReleaseService";
 
 const RELEASES_PAGE_URL = "https://github.com/KavehAhangar051/Home-Control-Dashboard/releases";
 
@@ -285,7 +285,7 @@ export default function AndroidDownloadCard({ surface = "settings" }: AndroidDow
               )
             ) : (
               <p className="text-xs leading-5 text-text-secondary">
-                اگر معماری گوشی را نمی‌دانید، نسخهٔ عمومی را انتخاب کنید.
+                اگر معماری گوشی را نمی‌دانی، نسخهٔ عمومی را انتخاب کن.
               </p>
             )}
             {!downloadPage && (
@@ -310,7 +310,7 @@ export default function AndroidDownloadCard({ surface = "settings" }: AndroidDow
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span>حجم فایل: {formatPackageSize(activeAsset.size)}</span>
                 {universalSavingsPercent !== null && universalSavingsPercent > 0 && (
-                  <span className="rounded-md border-s-2 border-success bg-success-soft px-2 py-0.5">
+                  <span className="rounded-md border border-success/40 bg-success-soft px-2 py-0.5 text-success">
                     {universalSavingsPercent}٪ کم‌حجم‌تر از نسخه عمومی
                   </span>
                 )}

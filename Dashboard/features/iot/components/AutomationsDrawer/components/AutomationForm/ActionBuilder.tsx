@@ -1,19 +1,30 @@
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DeleteButton } from "@/components/ui/delete-button";
+import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Square } from "@/components/ui/hugeicons-groups/controls";
 import { Layers, Play, Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Select } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { AutomationAction } from "@/features/iot/hooks/store/types";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
+import { useId } from "react";
 import { useAutomationActions } from "../../hooks/useAutomationActions";
 
 interface ActionBuilderProps {
   actions: AutomationAction[];
   setActions: (actions: AutomationAction[]) => void;
+  invalid?: boolean;
+  errorMessageId?: string;
 }
 
-export default function ActionBuilder({ actions, setActions }: ActionBuilderProps) {
+export default function ActionBuilder({
+  actions,
+  setActions,
+  invalid = false,
+  errorMessageId,
+}: ActionBuilderProps) {
+  const headingId = useId();
   const { addAction, updateAction, removeAction, segments, macros } = useAutomationActions(
     actions,
     setActions,
@@ -25,16 +36,30 @@ export default function ActionBuilder({ actions, setActions }: ActionBuilderProp
   );
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between text-xs">
+    <fieldset
+      aria-invalid={invalid || undefined}
+      aria-describedby={invalid ? errorMessageId : undefined}
+      className="@container/action-builder flex min-w-0 flex-col gap-3 border-0 p-0"
+    >
+      <legend
+        id={headingId}
+        className="flex w-full min-w-0 items-center justify-between gap-2 p-0 text-xs"
+      >
         <span className="font-medium text-text-secondary">عملیات‌ها</span>
-        <span className="tabular-nums text-text-muted">{actions.length} مورد</span>
-      </div>
+        <span className="text-text-muted">
+          <bdi dir="ltr" className="tabular-nums">
+            {actions.length}
+          </bdi>{" "}
+          مورد
+        </span>
+      </legend>
 
       {actions.length === 0 && (
-        <p className="rounded-xl border border-dashed border-border-color bg-card-bg/60 px-3 py-5 text-center text-xs text-text-muted">
-          عملیاتی انتخاب نشده است
-        </p>
+        <Empty className="min-h-24 gap-0 border border-dashed border-border-color bg-card-bg/60 p-3">
+          <EmptyDescription className="text-xs text-text-muted">
+            عملیاتی انتخاب نشده است
+          </EmptyDescription>
+        </Empty>
       )}
 
       {(() => {
@@ -53,20 +78,30 @@ export default function ActionBuilder({ actions, setActions }: ActionBuilderProp
           return (
             <Card
               key={itemKey}
-              className="!relative !gap-2 !rounded-xl !border-border-color !bg-card-bg !p-3 group"
+              className="!relative !min-w-0 !gap-2 !rounded-xl !border-border-color !bg-card-bg !p-3 group"
             >
-              <DeleteButton
-                size="xs"
-                resetAfter={0}
-                onConfirm={() => removeAction(index)}
-                label={`حذف عملیات ${index + 1}`}
-                className="absolute -top-3 -end-2 z-10"
-              />
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <span className="min-w-0 break-words text-xs font-medium text-text-secondary">
+                  عملیات{" "}
+                  <bdi dir="ltr" className="tabular-nums">
+                    {index + 1}
+                  </bdi>
+                </span>
+                <DeleteButton
+                  size="default"
+                  resetAfter={0}
+                  onConfirm={() => removeAction(index)}
+                  label={`حذف عملیات ${index + 1}`}
+                  classNames={{
+                    confirmation: "[&_button]:min-h-11 [&_button]:min-w-11",
+                  }}
+                />
+              </div>
 
               {act.targetPin !== undefined ? (
                 <>
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="text-xs font-medium text-text-secondary bg-card-hover-bg border border-border-color px-2 py-1 rounded-md">
+                  <div className="flex min-w-0 flex-col items-stretch gap-2 @xs/action-builder:flex-row @xs/action-builder:items-center">
+                    <span className="self-start text-xs font-medium text-text-secondary bg-card-hover-bg border border-border-color px-2 py-1 rounded-md @xs/action-builder:self-auto">
                       پایه
                     </span>
                     <Select
@@ -74,41 +109,64 @@ export default function ActionBuilder({ actions, setActions }: ActionBuilderProp
                       value={act.targetPin}
                       onChange={(e) => updateAction(index, { targetPin: e.target.value })}
                       wrapperClassName="min-w-0 flex-1"
-                      className="h-9 bg-card-bg-solid p-2 rounded-lg text-xs"
+                      className="min-h-11 min-w-11 bg-card-bg-solid p-2 rounded-lg text-xs"
                     >
                       {controllableSegments.map((seg) => (
                         <option key={seg.id} value={seg.pin}>
-                          {seg.title} (GPIO {seg.pin})
+                          {seg.title} (
+                          <bdi dir="ltr" className="tabular-nums">
+                            GPIO {seg.pin}
+                          </bdi>
+                          )
                         </option>
                       ))}
                       {!controllableSegments.find((s) => s.pin === act.targetPin) && (
-                        <option value={act.targetPin}>پایه دستی: {act.targetPin}</option>
+                        <option value={act.targetPin}>
+                          پایه دستی:{" "}
+                          <bdi dir="ltr" className="tabular-nums">
+                            {act.targetPin}
+                          </bdi>
+                        </option>
                       )}
                     </Select>
                   </div>
-                  <div className="grid grid-cols-2 gap-1 p-1 bg-card-bg-solid rounded-lg border border-border-color">
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      onClick={() => updateAction(index, { actionOn: true })}
-                      className={`flex-1 min-h-9 py-1.5 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 ${act.actionOn ? "bg-accent3 text-accent3-foreground hover:bg-accent3 hover:text-accent3-foreground" : "bg-transparent text-text-secondary md:hover:bg-accent md:hover:text-foreground"}`}
+                  <fieldset className="grid min-w-0 grid-cols-1 gap-1 rounded-lg border border-border-color bg-card-bg-solid p-1 @xs/action-builder:grid-cols-2">
+                    <legend className="sr-only">حالت عملیات پایه {act.targetPin}</legend>
+                    <ToggleGroup
+                      aria-label={`حالت عملیات پایه ${act.targetPin}`}
+                      value={[act.actionOn ? "on" : "off"]}
+                      onValueChange={(values) => {
+                        const nextValue = values[0];
+
+                        if (nextValue === "on" || nextValue === "off") {
+                          updateAction(index, { actionOn: nextValue === "on" });
+                        }
+                      }}
+                      variant="outline"
+                      size="sm"
+                      spacing={1}
+                      className="grid w-full grid-cols-2"
                     >
-                      <Play strokeWidth={1.5} className="size-3.5" aria-hidden="true" /> روشن
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      onClick={() => updateAction(index, { actionOn: false })}
-                      className={`flex-1 min-h-9 py-1.5 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destructive ${!act.actionOn ? "bg-destructive text-destructive-foreground hover:bg-destructive hover:text-destructive-foreground" : "bg-transparent text-text-secondary md:hover:bg-destructive/10 md:hover:text-destructive"}`}
-                    >
-                      <Square strokeWidth={1.5} className="size-3.5" aria-hidden="true" /> خاموش
-                    </Button>
-                  </div>
+                      <ToggleGroupItem
+                        value="on"
+                        className="min-h-11 min-w-11 rounded-md bg-transparent px-2 py-1.5 text-xs font-medium text-text-secondary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 md:hover:bg-accent md:hover:text-foreground aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground aria-pressed:hover:bg-accent3 aria-pressed:hover:text-accent3-foreground"
+                      >
+                        <Play data-icon="inline-start" strokeWidth={1.5} aria-hidden="true" /> روشن
+                      </ToggleGroupItem>
+                      <ToggleGroupItem
+                        value="off"
+                        className="min-h-11 min-w-11 rounded-md bg-transparent px-2 py-1.5 text-xs font-medium text-text-secondary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destructive md:hover:bg-destructive/10 md:hover:text-destructive aria-pressed:bg-destructive aria-pressed:text-destructive-foreground aria-pressed:hover:bg-destructive aria-pressed:hover:text-destructive-foreground"
+                      >
+                        <Square data-icon="inline-start" strokeWidth={1.5} aria-hidden="true" />
+                        خاموش
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                  </fieldset>
                 </>
               ) : (
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-text-secondary bg-card-hover-bg border border-border-color px-2 py-1 rounded-md flex items-center gap-1">
-                    <Layers strokeWidth={1.5} className="size-3.5" />
+                <div className="flex min-w-0 flex-col items-stretch gap-2 @xs/action-builder:flex-row @xs/action-builder:items-center">
+                  <span className="flex self-start items-center gap-1 text-xs font-medium text-text-secondary bg-card-hover-bg border border-border-color px-2 py-1 rounded-md @xs/action-builder:self-auto">
+                    <Layers strokeWidth={1.5} className="size-3.5" aria-hidden="true" />
                     ماکرو
                   </span>
                   <Select
@@ -116,10 +174,10 @@ export default function ActionBuilder({ actions, setActions }: ActionBuilderProp
                     value={act.targetMacro}
                     onChange={(e) => updateAction(index, { targetMacro: e.target.value })}
                     wrapperClassName="min-w-0 flex-1"
-                    className="h-9 bg-card-bg-solid p-2 rounded-lg text-xs"
+                    className="min-h-11 min-w-11 bg-card-bg-solid p-2 rounded-lg text-xs"
                   >
                     <option value="" disabled>
-                      یک ماکرو انتخاب کنید
+                      یک ماکرو انتخاب کن
                     </option>
                     {macros.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -134,24 +192,24 @@ export default function ActionBuilder({ actions, setActions }: ActionBuilderProp
         });
       })()}
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid min-w-0 grid-cols-1 gap-2 @xs/action-builder:grid-cols-2">
         <Button
           variant="ghost"
           type="button"
           onClick={() => addAction("pin")}
-          className="flex-1 min-h-11 py-2 border border-dashed border-border-color bg-card-bg rounded-lg text-xs font-medium text-text-primary hover:text-accent-foreground hover:bg-accent hover:border-accent3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 transition-colors flex items-center justify-center gap-1"
+          className="flex-1 min-h-11 min-w-11 py-2 border border-dashed border-border-color bg-card-bg rounded-lg text-xs font-medium text-text-primary hover:text-accent-foreground hover:bg-accent hover:border-accent3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 transition-colors flex items-center justify-center gap-1"
         >
-          <Plus strokeWidth={1.5} className="size-3.5" /> پایه
+          <Plus data-icon="inline-start" strokeWidth={1.5} aria-hidden="true" /> پایه
         </Button>
         <Button
           variant="ghost"
           type="button"
           onClick={() => addAction("macro")}
-          className="flex-1 min-h-11 py-2 border border-dashed border-border-color bg-card-bg rounded-lg text-xs font-medium text-text-primary hover:text-accent-foreground hover:bg-accent hover:border-accent3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 transition-colors flex items-center justify-center gap-1"
+          className="flex-1 min-h-11 min-w-11 py-2 border border-dashed border-border-color bg-card-bg rounded-lg text-xs font-medium text-text-primary hover:text-accent-foreground hover:bg-accent hover:border-accent3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 transition-colors flex items-center justify-center gap-1"
         >
-          <Plus strokeWidth={1.5} className="size-3.5" /> ماکرو
+          <Plus data-icon="inline-start" strokeWidth={1.5} aria-hidden="true" /> ماکرو
         </Button>
       </div>
-    </div>
+    </fieldset>
   );
 }

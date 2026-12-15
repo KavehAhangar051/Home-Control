@@ -71,7 +71,7 @@ export function validateConditionEntry(
       parseClockTimeMinutes(cond.startTime) === null ||
       parseClockTimeMinutes(cond.endTime) === null
     ) {
-      return `${labelPrefix}: ساعت شروع و پایان شرط زمان را به‌درستی وارد کنید.`;
+      return `${labelPrefix}: ساعت شروع و پایان شرط زمان را به‌درستی وارد کن.`;
     }
 
     return null;
@@ -80,7 +80,7 @@ export function validateConditionEntry(
   const sourcePin = String(cond.sourcePin ?? "").trim();
 
   if (!sourcePin) {
-    return `${labelPrefix}: سگمنت مرجع شرط را انتخاب کنید.`;
+    return `${labelPrefix}: سگمنت مرجع شرط را انتخاب کن.`;
   }
 
   if (excludeSourcePin && sourcePin === excludeSourcePin.trim()) {
@@ -130,7 +130,7 @@ export function validateConditionEntry(
     );
 
     if (cond.unit === "interpreted" && interpretedRange.unit === "ADC") {
-      return `${labelPrefix}: برای استفاده از واحد تفسیرشده، ابتدا سنسور را کالیبره کنید.`;
+      return `${labelPrefix}: برای استفاده از واحد تفسیرشده، ابتدا سنسور را کالیبره کن.`;
     }
 
     const minLimit = cond.unit === "interpreted" ? interpretedRange.min : 0;

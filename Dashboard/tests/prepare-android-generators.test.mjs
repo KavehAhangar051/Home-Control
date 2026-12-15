@@ -152,7 +152,7 @@ describe("Android native source generators", () => {
       );
       assert.match(
         service,
-        /sherpaAsrEngine.transcribePcm16\(utteranceBuf, 0, utteranceLen\);\s+if \(interrupted\(\)\) return;[\s\S]+handleRecognizedCandidates\(java.util.Collections.singletonList\(text\), wakeLabel, guard,\s+armedAtOnset,[\s\S]+engines.useVosk\(\);[\s\S]+feedCommand\(full, replayFrame/,
+        /sherpaAsrEngine.transcribePcm16\(utteranceBuf, 0, utteranceLen\);\s+if \(interrupted\(\)\) return;[\s\S]+handleRecognizedCandidates\(\s*java.util.Collections.singletonList\(text\),\s*wakeLabel,\s*guard,\s*armedAtOnset,[\s\S]+engines.useVosk\(\);[\s\S]+feedCommand\(full, replayFrame/,
       );
       assert.match(
         service,
@@ -194,11 +194,11 @@ describe("Android native source generators", () => {
       );
       assert.match(
         service,
-        /sileroVadGate\.acceptPcm16\(readChunk, offset, subLen\);\s+\/\/[^\n]+\s+boolean useSilero = sileroVadGate\.isAvailable/,
+        /boolean neuralSpeech = sileroVadGate\.isAvailable\(\)\s+&& sileroVadGate\.acceptPcm16\(readChunk, offset, subLen\);\s+boolean useSilero = sileroVadGate\.isAvailable/,
       );
-      assert.equal(service.match(/useSilero \? neuralSpeech && aboveFloor/g)?.length, 2);
+      assert.equal(service.match(/useSilero \? neuralSpeech/g)?.length, 2);
       assert.ok(service.includes("meanSq >= dynamicThresholdSq && speechLikeBand"));
-      assert.ok(service.includes("meanSq >= (dynamicThresholdSq * 0.52) && speechLikeBand"));
+      assert.ok(service.includes("meanSq >= (dynamicThresholdSq * 0.45) && speechLikeBand"));
       assert.match(
         service,
         /decoder\.reset\(engines\.recognizer\);\s+sileroVadGate\.reset\(\);\s+inSpeech = false/,
@@ -207,7 +207,7 @@ describe("Android native source generators", () => {
         service,
         /finally \{[\s\S]*sileroVadGate\.close\(\);[\s\S]*decoder\.close\(\);[\s\S]*engines\.close/,
       );
-      assert.ok(service.includes("new VoiceAudioDsp.PcmRingBuffer(5 * SAMPLE_RATE)"));
+      assert.ok(service.includes("new VoiceAudioDsp.PcmRingBuffer(6 * SAMPLE_RATE)"));
       assert.ok(service.includes("VoiceAudioDsp.buildWakeGrammarJson(label)"));
       assert.ok(service.includes("waitingForWake = wakeRecognizer != null && !armedAtOnset"));
       assert.ok(service.includes("ringBuffer.drainInto(replayFrame)"));
@@ -216,10 +216,10 @@ describe("Android native source generators", () => {
         service.indexOf("private boolean isPhoneCallActive"),
       );
       assert.match(decoder, /if \(!waitingForWake\) return feedCommand[^;]+;\s+ringBuffer.append/);
-      assert.match(
-        decoder,
-        /endpoint \? wakeDetected\(wakeRecognizer.getResult\(\)\)[\s\S]+wakeRecognizer.getPartialResult\(\)[\s\S]+return wake && replay/,
-      );
+      assert.match(decoder, /boolean endpoint = wakeRecognizer\.acceptWaveForm\(samples, length\)/);
+      assert.match(decoder, /int partialMatch = \(!endpoint && probe\)[\s\S]+wakeRecognizer\.getPartialResult\(\)/);
+      assert.match(decoder, /boolean wake = endpoint \? wakeDetected\(wakeRecognizer\.getResult\(\)\) : partialMatch != 0/);
+      assert.match(decoder, /return wake && replay\(full, nowMs\)/);
       assert.match(
         decoder,
         /wakeDetected\(wakeRecognizer.getFinalResult\(\)\)\) return;\s+replay\(full, nowMs\)/,
@@ -254,14 +254,22 @@ describe("Android native source generators", () => {
       );
       assert.match(gate, /vad.acceptWaveform\(frame\)[\s\S]*vad.isSpeechDetected\(\)/);
       assert.match(gate, /detector = null[\s\S]*vad.release\(\)/);
-      assert.match(dsp, /power < 40\.0 \* 40\.0/);
-      assert.ok(dsp.includes("(2600.0 / sqrt(power)).coerceIn(1.0, 6.0)"));
-      assert.ok(dsp.includes("kotlin.math.abs(x) - 24000.0"));
+      assert.match(dsp, /power < 10\.0 \* 10\.0/);
+      assert.ok(dsp.includes("(3000.0 / kotlin.math.sqrt(power)).coerceIn(1.0, 8.5)"));
+      assert.ok(dsp.includes("kotlin.math.abs(x) - 24576.0"));
       assert.ok(
-        service.includes("audioRecord.getAudioSource() == MediaRecorder.AudioSource.UNPROCESSED"),
+        service.includes(
+          "manager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED)",
+        ),
+      );
+      assert.ok(
+        service.includes(
+          "int[] sources = {MediaRecorder.AudioSource.UNPROCESSED, MediaRecorder.AudioSource.VOICE_RECOGNITION,",
+        ),
       );
       for (const effect of ["NoiseSuppressor", "AutomaticGainControl"]) {
-        assert.ok(service.includes(`if (!unprocessed && ${effect}.isAvailable())`));
+        assert.ok(service.includes(`${effect}.isAvailable()`));
+        assert.ok(service.includes(`${effect}.create(sessionId)`));
       }
       assert.match(service, /speakerPlaying\(audioManager\);\s+aec.setEnabled\(speakerActive\)/);
       const frame = service.slice(service.indexOf("double rawPower = meanSq;"));
@@ -271,11 +279,11 @@ describe("Android native source generators", () => {
       );
       assert.match(
         frame,
-        /VoiceAudioDsp.preGain\(preRoll\[slot\][^;]+;\s+endpointDispatchedInUtterance \|= decoder.accept\(\s+engines\.recognizer, preRoll\[slot\]/,
+        /VoiceAudioDsp.preGain\(preRoll\[slot\][^;]+;\s+decoder.recordVerificationAudio\(preRoll\[slot\][^;]+;\s+endpointDispatchedInUtterance \|= decoder.accept\(\s+engines\.recognizer, preRoll\[slot\]/,
       );
       assert.ok(frame.includes("noiseFloorSq * 0.96 + rawPower * 0.04"));
-      assert.equal(service.match(/\? 105\.0 :/g)?.length, 2);
-      assert.equal(service.match(/\? 1\.75 :/g)?.length, 2);
+      assert.equal(service.match(/\? 45\.0 :/g)?.length, 2);
+      assert.equal(service.match(/\? 1\.35 :/g)?.length, 2);
       assert.ok(
         dsp.includes("val boundary = gluedWakeEnd(cleanTranscript, cleanWake, wakeCompact)"),
       );

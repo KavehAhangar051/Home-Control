@@ -80,10 +80,11 @@ class WormDots extends HTMLElement {
 
     const reduceMotion = {
       get matches() {
-        return (
-          document.documentElement.dataset.dashboardMotion === "reduced" ||
-          reduceMotionMedia.matches
-        );
+        const dashboardMotion = document.documentElement.dataset.dashboardMotion;
+
+        return dashboardMotion !== undefined
+          ? dashboardMotion === "reduced"
+          : reduceMotionMedia.matches;
       },
     };
 

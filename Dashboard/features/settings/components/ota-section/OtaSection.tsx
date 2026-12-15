@@ -19,7 +19,7 @@ import PwaUpdateManager from "./PwaUpdateManager";
 import VersionSummary from "./VersionSummary";
 
 function getErrorMessage(cause: unknown): string {
-  return cause instanceof Error ? cause.message : "عملیات ناموفق بود. دوباره تلاش کنید.";
+  return cause instanceof Error ? cause.message : "عملیات ناموفق بود. دوباره تلاش کن.";
 }
 
 function withTimeout<T>(operation: Promise<T>, timeoutMs: number, message: string): Promise<T> {
@@ -58,7 +58,7 @@ async function fetchLatestReleaseWithTimeout() {
       signal.aborted
     ) {
       throw new Error(
-        "اتصال به GitHub پس از ۱۵ ثانیه پاسخ نداد. اینترنت یا دسترسی به GitHub را بررسی کنید.",
+        "اتصال به GitHub پس از ۱۵ ثانیه پاسخ نداد. اینترنت یا دسترسی به GitHub را بررسی کن.",
         { cause: reason },
       );
     }
@@ -341,7 +341,7 @@ export default function OtaSection() {
         bundle = await withTimeout(
           download,
           5 * 60 * 1000,
-          "دریافت بسته OTA بیش از ۵ دقیقه طول کشید. اتصال شبکه را بررسی و دوباره تلاش کنید.",
+          "دریافت بسته OTA بیش از ۵ دقیقه طول کشید. اتصال شبکه را بررسی و دوباره تلاش کن.",
         );
       } catch (cause) {
         const timedOut = cause instanceof Error && cause.message.includes("بیش از ۵ دقیقه");
@@ -359,7 +359,7 @@ export default function OtaSection() {
             checksum: release.sha256,
           }),
           5 * 60 * 1000,
-          "دریافت بسته کامل OTA بیش از ۵ دقیقه طول کشید. اتصال شبکه را بررسی و دوباره تلاش کنید.",
+          "دریافت بسته کامل OTA بیش از ۵ دقیقه طول کشید. اتصال شبکه را بررسی و دوباره تلاش کن.",
         );
       }
 

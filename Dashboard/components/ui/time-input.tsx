@@ -96,6 +96,8 @@ export interface TimeInputProps {
   className?: string;
   wrapperClassName?: string;
   "aria-label"?: string;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
   onPointerDown?: React.PointerEventHandler<HTMLDivElement>;
 }
 
@@ -114,6 +116,8 @@ export function TimeInput({
   className,
   wrapperClassName,
   "aria-label": ariaLabel,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
   onPointerDown,
 }: TimeInputProps) {
   const generatedId = React.useId();
@@ -188,6 +192,8 @@ export function TimeInput({
         dir="ltr"
         disabled={disabled}
         aria-label={ariaLabel}
+        aria-invalid={ariaInvalid || undefined}
+        aria-describedby={ariaDescribedBy}
         value={draft}
         placeholder={showSeconds ? "08:00:00" : "08:00"}
         maxLength={showSeconds ? 8 : 5}

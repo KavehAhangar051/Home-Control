@@ -1,3 +1,4 @@
+import { splitGluedPersianTokens } from "@/features/iot/utils/voiceIntentMatching";
 import { startWebVoiceAudioMonitor } from "@/lib/audio/voiceAudioWorklet";
 import { debugLog } from "@/lib/debug";
 
@@ -36,13 +37,13 @@ export function getSpeechRecognitionErrorMessage(errorCode: string): string {
   switch (errorCode) {
     case "not-allowed":
     case "service-not-allowed":
-      return "دسترسی به میکروفون مسدود است. مجوز میکروفون را بررسی کنید و داشبورد را با HTTPS باز کنید.";
+      return "دسترسی به میکروفون مسدود است. مجوز میکروفون را بررسی کن و داشبورد را با HTTPS باز کن.";
     case "audio-capture":
       return "میکروفونی روی دستگاه یافت نشد یا در دسترس نیست.";
     case "no-speech":
-      return "صدایی دریافت نشد. میکروفون را نزدیک‌تر کنید و دوباره امتحان کنید.";
+      return "صدایی دریافت نشد. میکروفون را نزدیک‌تر کن و دوباره امتحان کن.";
     case "network":
-      return "سرویس تشخیص گفتار در دسترس نیست؛ اتصال اینترنت را بررسی کنید.";
+      return "سرویس تشخیص گفتار در دسترس نیست؛ اتصال اینترنت را بررسی کن.";
     case "language-not-supported":
     case "language-unavailable":
       return "تشخیص گفتار فارسی در سرویس این مرورگر در دسترس نیست.";
@@ -98,6 +99,54 @@ function extractFinalTranscriptText(event: SpeechRecognitionResultEvent): string
   return parts.join(" ");
 }
 
+/**
+ * Extracts deduplicated N-best final alternatives and appends glued-token split
+ * fallback hypotheses when offline ASR merges Persian words together.
+ */
+export function buildSpeechRecognitionAlternatives(event: SpeechRecognitionResultEvent): string[] {
+  const seen = new Set<string>();
+  const primaryParts: string[] = [];
+  const altParts: string[] = [];
+
+  for (let i = 0; i < event.results.length; i++) {
+    const result = event.results[i];
+
+    if (result.isFinal === false) continue;
+
+    const first = result[0]?.transcript?.trim();
+
+    if (first) primaryParts.push(first);
+
+    const second = result[1]?.transcript?.trim();
+
+    if (second) altParts.push(second);
+  }
+
+  const out: string[] = [];
+
+  const pushUnique = (value: string) => {
+    const clean = value.replace(/\s+/g, " ").trim();
+
+    if (!clean || seen.has(clean)) return;
+
+    seen.add(clean);
+    out.push(clean);
+
+    const split = splitGluedPersianTokens(clean);
+
+    if (split && split !== clean && !seen.has(split)) {
+      seen.add(split);
+      out.push(split);
+    }
+  };
+
+  if (primaryParts.length > 0) pushUnique(primaryParts.join(" "));
+
+  if (altParts.length > 0) pushUnique(altParts.join(" "));
+
+  return out;
+}
+
 function safelyAbortRecognition(recognition: SpeechRecognitionInstance, phase: string): void {
   try {
     recognition.abort?.();
@@ -128,10 +177,11 @@ export interface VoiceRecognitionSessionDeps {
  */
 export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps) {
   let finalTranscriptBuffer = "";
+  let finalAlternativesBuffer: string[] = [];
   let hasError = false;
   let sessionId = 0;
   let activeSessionId = 0;
-  let onCommandComplete: ((text: string) => void) | null = null;
+  let onCommandComplete: VoiceRecognitionCompleteHandler | null = null;
   let recognition: SpeechRecognitionInstance | null = null;
   let recognitionActive = false;
   let hasStarted = false;
@@ -193,7 +243,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
         "SpeechRecognition stop failed; aborting the active session.",
         error,
       );
-      deps.showToast("توقف ضبط صدا ناموفق بود. دوباره تلاش کنید.", "error");
+      deps.showToast("توقف ضبط صدا ناموفق بود. دوباره تلاش کن.", "error");
       safelyAbortRecognition(recognition, "stop");
     }
   };
@@ -224,6 +274,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
 
       if (finalTranscript) {
         finalTranscriptBuffer = finalTranscript;
+        finalAlternativesBuffer = buildSpeechRecognitionAlternatives(event);
       }
 
       if (fullTranscript) {
@@ -240,6 +291,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
       stopAudioMonitorSafely();
       hasError = true;
       finalTranscriptBuffer = "";
+      finalAlternativesBuffer = [];
       onCommandComplete = null;
       deps.setTranscript("");
       deps.setIsListening(false);
@@ -260,16 +312,21 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
 
       const finalCallback = onCommandComplete;
       const finalTranscript = finalTranscriptBuffer;
+      const finalAlternatives = finalAlternativesBuffer;
       const hadError = hasError;
 
       activeSessionId = 0;
       onCommandComplete = null;
       hasError = false;
       finalTranscriptBuffer = "";
+      finalAlternativesBuffer = [];
       deps.setTranscript("");
 
       if (!hadError && finalTranscript && finalCallback) {
-        finalCallback(finalTranscript);
+        finalCallback(
+          finalTranscript,
+          finalAlternatives.length > 0 ? finalAlternatives : undefined,
+        );
       }
     };
 
@@ -278,9 +335,12 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
     return true;
   };
 
-  const start = (onComplete?: (text: string) => void, _options?: VoiceRecognitionStartOptions) => {
+  const start = (
+    onComplete?: VoiceRecognitionCompleteHandler,
+    _options?: VoiceRecognitionStartOptions,
+  ) => {
     if (!recognition) {
-      deps.showToast("مرورگر شما از قابلیت تشخیص صدا پشتیبانی نمی‌کند.", "error");
+      deps.showToast("مرورگرت از تشخیص صدا پشتیبانی نمی‌کند.", "error");
 
       return false;
     }
@@ -299,6 +359,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
     activeSessionId = nextSessionId;
     deps.setTranscript("");
     finalTranscriptBuffer = "";
+    finalAlternativesBuffer = [];
     hasError = false;
     onCommandComplete = onComplete ?? null;
     recognitionActive = true;
@@ -321,7 +382,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
       onCommandComplete = null;
       deps.setIsListening(false);
       deps.showToast(
-        "شروع ضبط صدا ناموفق بود. مجوز میکروفون و دسترسی مرورگر را بررسی کنید.",
+        "شروع ضبط صدا ناموفق بود. مجوز میکروفون و دسترسی مرورگر را بررسی کن.",
         "error",
       );
 
@@ -344,6 +405,7 @@ export function createVoiceRecognitionSession(deps: VoiceRecognitionSessionDeps)
     stopRequested = false;
     hasError = false;
     finalTranscriptBuffer = "";
+    finalAlternativesBuffer = [];
     onCommandComplete = null;
     deps.setIsListening(false);
     deps.setTranscript("");

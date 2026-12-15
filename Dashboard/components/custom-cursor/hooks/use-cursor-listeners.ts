@@ -16,15 +16,16 @@ function isPointerOverViewportScrollbar(event: PointerEvent): boolean {
   const root = document.documentElement;
   const rootRight = root.clientLeft + root.clientWidth;
   const rootBottom = root.clientTop + root.clientHeight;
-  const leftGutter = root.clientLeft;
-  const rightGutter = window.innerWidth - rootRight;
-  const bottomGutter = window.innerHeight - rootBottom;
 
   return (
-    (leftGutter > 0 && event.clientX < leftGutter) ||
-    (rightGutter > 0 && event.clientX >= rootRight) ||
-    (bottomGutter > 0 && event.clientY >= rootBottom)
+    (root.clientLeft > 0 && event.clientX < root.clientLeft) ||
+    (window.innerWidth > rootRight && event.clientX >= rootRight) ||
+    (window.innerHeight > rootBottom && event.clientY >= rootBottom)
   );
+}
+
+function isCursorPointer(event: PointerEvent): boolean {
+  return event.pointerType === "mouse" || event.pointerType === "pen";
 }
 
 export interface CursorElementsRef {
@@ -33,402 +34,243 @@ export interface CursorElementsRef {
   enabled?: boolean;
 }
 
-/**
- * Attaches a native-refresh-rate requestAnimationFrame kinematic LERP loop for the custom cursor.
- * Uses a precomputed dt->alpha LUT and physical-pixel DPR snapping so 60Hz, 120Hz, 144Hz, and
- * 240Hz displays share identical feel with zero main-thread Math.pow overhead and zero per-frame
- * CSS transition cancellations.
- *
- * @param {CursorElementsRef} refs - Direct DOM references to cursor container and inner 3D shell.
- */
+export function installHardwareCursorListeners(
+  cursor: HTMLDivElement,
+  inner: HTMLDivElement,
+): () => void {
+  const root = document.documentElement;
+  const body = document.body;
+  const controller = new AbortController();
+  const options = { passive: true, signal: controller.signal };
+  let pageIsVisible = readDashboardPageVisibility();
+  let isVisible = false;
+  let isMouseDown = false;
+  let isClickable = false;
+  let isHoveringText = false;
+  let ignoreHoverUntil = 0;
+  let pendingHoverTarget: Element | null | undefined;
+  let hasPosition = false;
+  let targetX = 0;
+  let targetY = 0;
+  let lastPointerX = 0;
+  let lastCursorX = Number.NaN;
+  let lastCursorY = Number.NaN;
+  let dpr = getDisplayDpr();
+  let frameId: number | null = null;
+  let lastFrameTs: number | null = null;
+
+  let rotX = 0;
+  let rotY = 0;
+  let rotZ = 0;
+  let scale = 1;
+  let lastPitch = Number.NaN;
+  let lastYaw = Number.NaN;
+  let lastRoll = Number.NaN;
+  let lastScale = Number.NaN;
+
+  const refreshFrame = () => {
+    if (!pageIsVisible || !hasPosition || frameId !== null) return;
+
+    frameId = requestAnimationFrame(animate);
+  };
+
+  const setVisible = (visible: boolean) => {
+    if (isVisible === visible) return;
+
+    isVisible = visible;
+    cursor.style.opacity = visible ? "1" : "0";
+    root.classList.toggle("dashboard-custom-cursor-active", visible);
+    body.classList.toggle("dashboard-custom-cursor-active", visible);
+  };
+
+  function animate(now: number) {
+    frameId = null;
+    const dt = lastFrameTs === null ? 16.6667 : Math.min(64, Math.max(1, now - lastFrameTs));
+    const deltaX = isVisible ? targetX - lastPointerX : 0;
+    lastPointerX = targetX;
+
+    const x = snapToDevicePixel(targetX, dpr);
+    const y = snapToDevicePixel(targetY, dpr);
+
+    if (x !== lastCursorX || y !== lastCursorY) {
+      lastCursorX = x;
+      lastCursorY = y;
+      cursor.style.transform = `translate3d(${x}px,${y}px,0)`;
+    }
+
+    setVisible(true);
+
+    if (pendingHoverTarget !== undefined) {
+      isClickable = checkClickable(pendingHoverTarget);
+      isHoveringText = checkHoveringText(pendingHoverTarget, isClickable);
+      pendingHoverTarget = undefined;
+    }
+
+    const targetRotX = isMouseDown ? 20 : 0;
+    const targetRotY = isMouseDown ? -20 : 0;
+
+    const movementTilt =
+      !isMouseDown && !isClickable && !isHoveringText
+        ? Math.max(-12, Math.min(12, deltaX * 0.32 * (16.6667 / dt)))
+        : 0;
+
+    const targetRotZ = isHoveringText ? 14 : isClickable ? -6 : movementTilt;
+    const targetScale = isClickable ? (isMouseDown ? 1.02 : 1.14) : isMouseDown ? 0.9 : 1;
+    const alpha = lookupCursorLerpAlpha(dt);
+
+    rotX += (targetRotX - rotX) * alpha;
+    rotY += (targetRotY - rotY) * alpha;
+    rotZ += (targetRotZ - rotZ) * alpha;
+    scale += (targetScale - scale) * alpha;
+
+    const settling =
+      movementTilt !== 0 ||
+      Math.abs(targetRotX - rotX) > 0.05 ||
+      Math.abs(targetRotY - rotY) > 0.05 ||
+      Math.abs(targetRotZ - rotZ) > 0.05 ||
+      Math.abs(targetScale - scale) > 0.001;
+
+    if (settling) {
+      lastFrameTs = now;
+      refreshFrame();
+    } else {
+      lastFrameTs = null;
+      rotX = targetRotX;
+      rotY = targetRotY;
+      rotZ = targetRotZ;
+      scale = targetScale;
+    }
+
+    const scaleStep = Math.round(scale * 1000) / 1000;
+    const pitch = Math.round(rotX * 20) / 20;
+    const yaw = Math.round(rotY * 20) / 20;
+    const roll = Math.round(rotZ * 20) / 20;
+
+    if (pitch !== lastPitch || yaw !== lastYaw || roll !== lastRoll || scaleStep !== lastScale) {
+      lastPitch = pitch;
+      lastYaw = yaw;
+      lastRoll = roll;
+      lastScale = scaleStep;
+      inner.style.transform = `perspective(600px) rotateX(${pitch}deg) rotateY(${yaw}deg) rotateZ(${roll}deg) scale3d(${scaleStep},${scaleStep},1)`;
+    }
+  }
+
+  const hide = () => {
+    hasPosition = false;
+    isMouseDown = false;
+    isClickable = false;
+    isHoveringText = false;
+    ignoreHoverUntil = 0;
+    pendingHoverTarget = undefined;
+    lastFrameTs = null;
+
+    if (frameId !== null) cancelAnimationFrame(frameId);
+
+    frameId = null;
+    setVisible(false);
+  };
+
+  const onPointerMove = (event: PointerEvent) => {
+    if (!isCursorPointer(event) || !pageIsVisible) return;
+
+    if (hasPosition && targetX === event.clientX && targetY === event.clientY) return;
+
+    targetX = event.clientX;
+    targetY = event.clientY;
+    hasPosition = true;
+    refreshFrame();
+  };
+
+  const onPointerLeave = (event: PointerEvent) => {
+    if (!isCursorPointer(event)) return;
+
+    if (isPointerOverViewportScrollbar(event)) onPointerMove(event);
+    else hide();
+  };
+
+  const onPointerDown = (event: PointerEvent) => {
+    if (event.pointerType === "touch" && hasPosition) hide();
+
+    if (!isCursorPointer(event) || !pageIsVisible) return;
+
+    isMouseDown = true;
+    onPointerMove(event);
+    refreshFrame();
+  };
+
+  const onPointerUp = (event: PointerEvent) => {
+    if (!isCursorPointer(event) || !hasPosition) return;
+
+    isMouseDown = false;
+
+    if (event.type === "pointerup") onPointerMove(event);
+
+    refreshFrame();
+  };
+
+  const onPointerOver = (event: PointerEvent) => {
+    if (!isCursorPointer(event) || !pageIsVisible || performance.now() < ignoreHoverUntil) return;
+
+    pendingHoverTarget = event.target instanceof Element ? event.target : null;
+    refreshFrame();
+  };
+
+  const onScroll = () => {
+    if (!hasPosition) return;
+
+    ignoreHoverUntil = performance.now() + 100;
+    pendingHoverTarget = undefined;
+
+    if (isClickable || isHoveringText) {
+      isClickable = false;
+      isHoveringText = false;
+      refreshFrame();
+    }
+  };
+
+  const onResize = () => {
+    dpr = getDisplayDpr();
+    refreshFrame();
+  };
+
+  const syncPageVisibility = (visible: boolean) => {
+    pageIsVisible = visible;
+
+    if (!visible) hide();
+  };
+
+  window.addEventListener("resize", onResize, options);
+  window.addEventListener("blur", hide, options);
+  const onVisibilityChange = () => syncPageVisibility(readDashboardPageVisibility());
+  document.addEventListener("visibilitychange", onVisibilityChange, options);
+  const unsubscribeVisibility = subscribeDashboardPageVisibility(syncPageVisibility);
+  window.addEventListener("pointermove", onPointerMove, options);
+  document.addEventListener("pointerleave", onPointerLeave, options);
+  document.addEventListener("pointerenter", onPointerMove, options);
+  window.addEventListener("pointerdown", onPointerDown, options);
+  window.addEventListener("pointerup", onPointerUp, options);
+  window.addEventListener("pointercancel", onPointerUp, options);
+  document.addEventListener("pointerover", onPointerOver, options);
+  window.addEventListener("scroll", onScroll, options);
+
+  return () => {
+    controller.abort();
+    unsubscribeVisibility();
+    hide();
+  };
+}
+
 export function useHardwareCursorListeners({
   cursorRef,
   innerRef,
   enabled = true,
 }: CursorElementsRef) {
   useEffect(() => {
-    if (!enabled) return;
+    const cursor = cursorRef.current;
+    const inner = innerRef.current;
 
-    let isVisible = false;
-    let pageIsVisible = readDashboardPageVisibility();
-    let isMouseDown = false;
-    let isClickable = false;
-    let isHoveringText = false;
-    let isScrolling = false;
-    let scrollTimeout: ReturnType<typeof setTimeout> | null = null;
+    if (!enabled || !cursor || !inner) return;
 
-    let targetX = -100;
-    let targetY = -100;
-    let currentX = -100;
-    let currentY = -100;
-
-    // Smooth 3D secondary-motion state driven directly in the native-FPS LUT loop
-    // (eliminates 60-240Hz CSS transition cancellation/re-creation on innerRef).
-    let currentRotX = 0;
-    let currentRotY = 0;
-    let currentRotZ = 0;
-    let currentScale = 1;
-    let targetRotX = 0;
-    let targetRotY = 0;
-    let targetRotZ = 0;
-    let targetScale = 1;
-
-    let rafId: number | null = null;
-    let isLoopRunning = false;
-    let lastFrameTs = 0;
-    let lastCursorX = Number.NaN;
-    let lastCursorY = Number.NaN;
-    let cachedDpr = getDisplayDpr();
-
-    // Cache previous written transform state to prevent redundant CSS string allocation
-    let prevRotX = -999;
-    let prevRotY = -999;
-    let prevRotZ = -999;
-    let prevScale = -999;
-
-    const refreshInnerTargets = (velX = 0) => {
-      targetRotX = isMouseDown ? 20 : 0;
-      targetRotY = isMouseDown ? -20 : 0;
-      const rawTilt = Math.max(-12, Math.min(12, velX * 0.32));
-      const dynamicTilt = ((rawTilt * 10) | 0) / 10;
-
-      targetRotZ = isHoveringText ? 14 : isClickable ? -6 : dynamicTilt;
-      targetScale = isClickable ? (isMouseDown ? 1.02 : 1.14) : isMouseDown ? 0.9 : 1;
-    };
-
-    const writeInnerTransform = (rotX: number, rotY: number, rotZ: number, scale: number) => {
-      const inner = innerRef.current;
-
-      if (!inner) return;
-
-      const qx = Math.round(rotX * 20) / 20;
-      const qy = Math.round(rotY * 20) / 20;
-      const qz = Math.round(rotZ * 20) / 20;
-      const qs = Math.round(scale * 1000) / 1000;
-
-      if (qx === prevRotX && qy === prevRotY && qz === prevRotZ && qs === prevScale) {
-        return;
-      }
-
-      prevRotX = qx;
-      prevRotY = qy;
-      prevRotZ = qz;
-      prevScale = qs;
-
-      inner.style.transform = `perspective(600px) rotateX(${qx}deg) rotateY(${qy}deg) rotateZ(${qz}deg) scale3d(${qs},${qs},1)`;
-    };
-
-    const animate = (now: number) => {
-      const dt = lastFrameTs > 0 ? Math.min(64, Math.max(1, now - lastFrameTs)) : 16.6667;
-      lastFrameTs = now;
-
-      const dx = targetX - currentX;
-      const dy = targetY - currentY;
-
-      // Frame-rate-independent kinematic interpolation via O(1) LUT
-      const alpha = lookupCursorLerpAlpha(dt);
-      // During an active pointer interaction, the custom cursor is the visible
-      // input surface: keep it on the hardware pointer so sliders and other
-      // pointer-driven controls share one coordinate instead of chasing a lagging cursor.
-      const positionAlpha = isMouseDown ? 1 : alpha;
-      currentX += dx * positionAlpha;
-      currentY += dy * positionAlpha;
-
-      const cursor = cursorRef.current;
-
-      if (cursor) {
-        const rx = snapToDevicePixel(currentX, cachedDpr);
-        const ry = snapToDevicePixel(currentY, cachedDpr);
-
-        if (rx !== lastCursorX || ry !== lastCursorY) {
-          lastCursorX = rx;
-          lastCursorY = ry;
-          cursor.style.transform = `translate3d(${rx}px,${ry}px,0)`;
-        }
-      }
-
-      // Apply subtle dynamic velocity tilt during free motion
-      if (!isMouseDown && !isClickable && !isHoveringText) {
-        refreshInnerTargets(dx);
-      }
-
-      const dRotX = targetRotX - currentRotX;
-      const dRotY = targetRotY - currentRotY;
-      const dRotZ = targetRotZ - currentRotZ;
-      const dScale = targetScale - currentScale;
-
-      currentRotX += dRotX * alpha;
-      currentRotY += dRotY * alpha;
-      currentRotZ += dRotZ * alpha;
-      currentScale += dScale * alpha;
-
-      writeInnerTransform(currentRotX, currentRotY, currentRotZ, currentScale);
-
-      // Keep loop running only while cursor position OR 3D tilt/scale is still settling
-      const distSq = dx * dx + dy * dy;
-
-      const is3DSettling =
-        Math.abs(dRotX) > 0.05 ||
-        Math.abs(dRotY) > 0.05 ||
-        Math.abs(dRotZ) > 0.05 ||
-        Math.abs(dScale) > 0.001;
-
-      if (distSq > 0.005 || is3DSettling) {
-        rafId = requestAnimationFrame(animate);
-      } else {
-        currentX = targetX;
-        currentY = targetY;
-        currentRotX = targetRotX;
-        currentRotY = targetRotY;
-        currentRotZ = targetRotZ;
-        currentScale = targetScale;
-        isLoopRunning = false;
-        lastFrameTs = 0;
-        rafId = null;
-
-        if (cursor) {
-          const rx = snapToDevicePixel(targetX, cachedDpr);
-          const ry = snapToDevicePixel(targetY, cachedDpr);
-
-          if (rx !== lastCursorX || ry !== lastCursorY) {
-            lastCursorX = rx;
-            lastCursorY = ry;
-            cursor.style.transform = `translate3d(${rx}px,${ry}px,0)`;
-          }
-        }
-
-        refreshInnerTargets(0);
-        writeInnerTransform(targetRotX, targetRotY, targetRotZ, targetScale);
-      }
-    };
-
-    const startLoop = () => {
-      if (!pageIsVisible || isLoopRunning) return;
-
-      isLoopRunning = true;
-      lastFrameTs = 0;
-
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(animate);
-    };
-
-    const onResize = () => {
-      cachedDpr = getDisplayDpr();
-    };
-
-    let hardwareCursorHidden = false;
-
-    const setHardwareCursorHidden = (hidden: boolean) => {
-      if (hardwareCursorHidden === hidden) return;
-
-      hardwareCursorHidden = hidden;
-      document.documentElement.classList.toggle("dashboard-custom-cursor-active", hidden);
-      document.body.classList.toggle("dashboard-custom-cursor-active", hidden);
-    };
-
-    const hideCustomCursor = () => {
-      isMouseDown = false;
-      refreshInnerTargets();
-      isVisible = false;
-      isLoopRunning = false;
-      lastFrameTs = 0;
-
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-      }
-
-      if (cursorRef.current) cursorRef.current.style.opacity = "0";
-      setHardwareCursorHidden(false);
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
-      setHardwareCursorHidden(true);
-
-      if (isVisible && targetX === e.clientX && targetY === e.clientY) return;
-
-      targetX = e.clientX;
-      targetY = e.clientY;
-
-      if (!isVisible) {
-        isVisible = true;
-        currentX = targetX;
-        currentY = targetY;
-        const cursor = cursorRef.current;
-
-        if (cursor) {
-          const rx = snapToDevicePixel(targetX, cachedDpr);
-          const ry = snapToDevicePixel(targetY, cachedDpr);
-          cursor.style.opacity = "1";
-          cursor.style.transform = `translate3d(${rx}px,${ry}px,0)`;
-          lastCursorX = rx;
-          lastCursorY = ry;
-        }
-      }
-
-      startLoop();
-    };
-
-    const onPointerLeave = (event: PointerEvent) => {
-      if (!isPointerOverViewportScrollbar(event)) {
-        hideCustomCursor();
-
-        return;
-      }
-
-      // The viewport scrollbar sits outside the document's content hit-test area.
-      // Keep the custom pointer active instead of restoring the OS cursor there.
-      setHardwareCursorHidden(true);
-      isVisible = true;
-      targetX = event.clientX;
-      targetY = event.clientY;
-      currentX = targetX;
-      currentY = targetY;
-
-      const cursor = cursorRef.current;
-
-      if (cursor) {
-        const rx = snapToDevicePixel(targetX, cachedDpr);
-        const ry = snapToDevicePixel(targetY, cachedDpr);
-        cursor.style.opacity = "1";
-        cursor.style.transform = `translate3d(${rx}px,${ry}px,0)`;
-        lastCursorX = rx;
-        lastCursorY = ry;
-      }
-
-      startLoop();
-    };
-
-    const onPointerEnter = (e: PointerEvent) => {
-      setHardwareCursorHidden(true);
-      isVisible = true;
-      targetX = e.clientX;
-      targetY = e.clientY;
-      currentX = targetX;
-      currentY = targetY;
-      const cursor = cursorRef.current;
-
-      if (cursor) {
-        const rx = snapToDevicePixel(targetX, cachedDpr);
-        const ry = snapToDevicePixel(targetY, cachedDpr);
-        cursor.style.opacity = "1";
-        cursor.style.transform = `translate3d(${rx}px,${ry}px,0)`;
-        lastCursorX = rx;
-        lastCursorY = ry;
-      }
-
-      startLoop();
-    };
-
-    const onPointerDown = (event: PointerEvent) => {
-      isMouseDown = true;
-      targetX = event.clientX;
-      targetY = event.clientY;
-      currentX = targetX;
-      currentY = targetY;
-
-      // Snap on press as well as on move, so the first slider value and the
-      // visible cursor already agree on the initial pointerdown frame.
-      const cursor = cursorRef.current;
-
-      if (cursor) {
-        const rx = snapToDevicePixel(targetX, cachedDpr);
-        const ry = snapToDevicePixel(targetY, cachedDpr);
-        cursor.style.transform = `translate3d(${rx}px,${ry}px,0)`;
-        lastCursorX = rx;
-        lastCursorY = ry;
-      }
-
-      refreshInnerTargets();
-      startLoop();
-    };
-
-    const onPointerUp = () => {
-      isMouseDown = false;
-      refreshInnerTargets();
-      startLoop();
-    };
-
-    const onPointerCancel = onPointerUp;
-
-    const onMouseOver = (e: MouseEvent) => {
-      if (isScrolling) return;
-      const target = e.target instanceof HTMLElement ? e.target : null;
-      const clickable = checkClickable(target);
-      const textHover = checkHoveringText(target, clickable);
-
-      if (clickable !== isClickable || textHover !== isHoveringText) {
-        isClickable = clickable;
-        isHoveringText = textHover;
-        refreshInnerTargets();
-        startLoop();
-      }
-    };
-
-    const onScroll = () => {
-      if (!isScrolling) {
-        isScrolling = true;
-        isClickable = false;
-        isHoveringText = false;
-        refreshInnerTargets();
-        startLoop();
-      }
-
-      if (scrollTimeout !== null) clearTimeout(scrollTimeout);
-      scrollTimeout = setTimeout(() => {
-        isScrolling = false;
-        scrollTimeout = null;
-      }, 100);
-    };
-
-    const onWindowBlur = () => hideCustomCursor();
-
-    const syncPageVisibility = (isPageVisible: boolean) => {
-      pageIsVisible = isPageVisible;
-
-      if (!pageIsVisible) {
-        hideCustomCursor();
-
-        return;
-      }
-
-      if (isVisible) startLoop();
-    };
-
-    const onVisibilityChange = () => {
-      syncPageVisibility(readDashboardPageVisibility());
-    };
-
-    window.addEventListener("resize", onResize, { passive: true });
-    window.addEventListener("blur", onWindowBlur);
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    const unsubscribeDashboardVisibility = subscribeDashboardPageVisibility(syncPageVisibility);
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
-    document.addEventListener("pointerleave", onPointerLeave, { passive: true });
-    document.addEventListener("pointerenter", onPointerEnter, { passive: true });
-    window.addEventListener("pointerdown", onPointerDown, { passive: true });
-    window.addEventListener("pointerup", onPointerUp, { passive: true });
-    window.addEventListener("pointercancel", onPointerCancel, { passive: true });
-    document.addEventListener("mouseover", onMouseOver, { passive: true });
-    window.addEventListener("scroll", onScroll, { passive: true });
-
-    return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", onResize);
-      window.removeEventListener("blur", onWindowBlur);
-      setHardwareCursorHidden(false);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      unsubscribeDashboardVisibility();
-      window.removeEventListener("pointermove", onPointerMove);
-      document.removeEventListener("pointerleave", onPointerLeave);
-      document.removeEventListener("pointerenter", onPointerEnter);
-      window.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("pointerup", onPointerUp);
-      window.removeEventListener("pointercancel", onPointerCancel);
-      document.removeEventListener("mouseover", onMouseOver);
-      window.removeEventListener("scroll", onScroll);
-
-      if (scrollTimeout !== null) clearTimeout(scrollTimeout);
-    };
+    return installHardwareCursorListeners(cursor, inner);
   }, [cursorRef, innerRef, enabled]);
 }

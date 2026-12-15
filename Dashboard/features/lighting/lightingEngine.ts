@@ -531,7 +531,7 @@ class LightingEngineController {
     if (targetSegments.length === 0) {
       useIoTStore
         .getState()
-        .showToast("حداقل یک تجهیز روشنایی را برای رقص نور انتخاب کنید.", "warning");
+        .showToast("حداقل یک تجهیز روشنایی را برای رقص نور انتخاب کن.", "warning");
 
       return false;
     }

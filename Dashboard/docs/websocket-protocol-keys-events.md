@@ -1,4 +1,4 @@
-> **وضعیت سند — ۳ دسامبر ۲۰۲۶:** این اطلس، فهرست تاریخی رویدادها و کلیدهای یک طراحی قدیمی JSON/WebSocket است. نام رویدادها و نمونه payloadهای آن قرارداد فعلی نیستند؛ برای توسعه یا تغییر پروتکل از آن‌ها استفاده نکنید. مرجع جاری، سورس داشبورد به‌همراه پیاده‌سازی [Firmware](https://github.com/KavehAhangar051/Home-Control-Hardwar-Codes) و [Cloudflare Worker](https://github.com/KavehAhangar051/Home-Control-DB) است.
+> **وضعیت سند — ۳ دسامبر ۲۰۲۶:** این اطلس، فهرست تاریخی رویدادها و کلیدهای یک طراحی قدیمی JSON/WebSocket است. نام رویدادها و نمونه payloadهای آن قرارداد فعلی نیستند؛ برای توسعه یا تغییر پروتکل از آن‌ها استفاده نکن. مرجع جاری، سورس داشبورد به‌همراه پیاده‌سازی [Firmware](https://github.com/KavehAhangar051/Home-Control-Hardwar-Codes) و [Cloudflare Worker](https://github.com/KavehAhangar051/Home-Control-DB) است.
 
 # سند تحلیلی رویدادها و کلیدهای تبادل پروتکل وب‌ساکت (WebSocket Keys & Events Atlas)
 

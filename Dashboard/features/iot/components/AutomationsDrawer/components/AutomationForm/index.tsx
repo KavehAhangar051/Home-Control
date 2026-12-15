@@ -14,14 +14,13 @@ import { Edit2, Info, Thermometer } from "@/components/ui/hugeicons-groups/contr
 import { Clock, Clock3, Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ActionConditionsEditor } from "@/features/iot";
 import type {
   MacroConditionParameter,
   SegmentConditionParameter,
 } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { validateConditionEntry } from "@/features/iot/utils/macroEngine";
-import { ActionConditionsEditor } from "@/features/iot";
 import {
   DURATION,
   EASE_IN_OUT,
@@ -98,8 +97,9 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
   const titleId = useId();
   const weatherCondId = useId();
   const segments = useIoTStore((s) => s.segments);
-  const reduceMotion = useDashboardReducedMotion();
-  const isSmUp = useMediaQuery("(min-width: 640px)");
+  const dashboardReduced = useDashboardReducedMotion();
+  const reduceMotion = dashboardReduced;
+  const formErrorId = useId();
   const context = useOptionalAutomationContext();
   const resolvedHook = propFormHook ?? context?.formHook;
 
@@ -163,16 +163,20 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
   useEffect(() => {
     if (!formError) return;
     const activeStep = document.querySelector<HTMLElement>(`[data-automation-step="${step}"]`);
-    activeStep
-      ?.querySelector<HTMLElement>(
-        'input:not([type="checkbox"]):not([disabled]), [role="combobox"], button:not([disabled])',
-      )
-      ?.focus();
+    const invalidField = activeStep?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const focusableSelector =
+      'input:not([type="checkbox"]):not([disabled]), [role="combobox"], button:not([disabled])';
+    const target =
+      (invalidField?.matches(focusableSelector) ? invalidField : null) ??
+      invalidField?.querySelector<HTMLElement>(focusableSelector) ??
+      activeStep?.querySelector<HTMLElement>(focusableSelector);
+
+    target?.focus({ preventScroll: true });
   }, [formError, step]);
 
   const validateTrigger = (): boolean => {
     if (!title.trim()) {
-      setFormError("عنوان اتوماسیون را وارد کنید");
+      setFormError("عنوان اتوماسیون را وارد کن");
 
       return false;
     }
@@ -183,18 +187,18 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
       const dSecs = Number(delaySeconds) || 0;
 
       if (dHours <= 0 && dMins <= 0 && dSecs <= 0) {
-        setFormError("مدت تاخیر (ساعت، دقیقه یا ثانیه) را مشخص کنید");
+        setFormError("مدت تاخیر (ساعت، دقیقه یا ثانیه) را مشخص کن");
 
         return false;
       }
     } else if (autoType === "weather") {
       if (!intervalMinutes) {
-        setFormError("بازه بررسی آب‌وهوا را مشخص کنید");
+        setFormError("بازه بررسی آب‌وهوا را مشخص کن");
 
         return false;
       }
     } else if (!time || days.length === 0) {
-      setFormError("ساعت اجرا و حداقل یک روز هفته را انتخاب کنید");
+      setFormError("ساعت اجرا و حداقل یک روز هفته را انتخاب کن");
 
       return false;
     }
@@ -209,8 +213,8 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
     ) {
       setFormError(
         autoType === "weather"
-          ? "شهر و آستانه دما را برای محرک آب‌وهوا کامل کنید"
-          : "نام شهر و آستانه دما را برای شرط آب‌وهوا وارد کنید",
+          ? "شهر و آستانه دما را برای محرک آب‌وهوا کامل کن"
+          : "نام شهر و آستانه دما را برای شرط آب‌وهوا وارد کن",
       );
 
       return false;
@@ -235,7 +239,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
 
   const validateActions = (): boolean => {
     if (actions.length === 0) {
-      setFormError("حداقل یک عملیات به لیست اضافه کنید");
+      setFormError("حداقل یک عملیات به لیست اضافه کن");
 
       return false;
     }
@@ -345,14 +349,14 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
             <ProgressSteps
               steps={[...STEP_LABELS]}
               current={step}
-              size={isSmUp ? "lg" : "md"}
+              size="md"
               reducedMotion={reduceMotion}
               ariaLabel="مراحل افزودن اتوماسیون"
               onStepPress={handleStepClick}
               canStepPress={(index) => index <= maxUnlockedStep}
               labelClassName="font-sans"
             />
-            <p role="status" className="sr-only" aria-atomic="true">
+            <p role="status" aria-live="polite" className="sr-only" aria-atomic="true">
               مرحله {step + 1} از {STEP_LABELS.length}: {STEP_LABELS[step]}
             </p>
           </header>
@@ -388,13 +392,17 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                             if (formError) setFormError("");
                           }}
                           placeholder="مثال: آبیاری صبحگاهی"
+                          aria-invalid={formError === "عنوان اتوماسیون را وارد کن" || undefined}
+                          aria-describedby={
+                            formError === "عنوان اتوماسیون را وارد کن" ? formErrorId : undefined
+                          }
                           className="h-11 bg-card-bg"
                         />
                       </div>
 
                       <fieldset className="space-y-fluid-xs">
                         <legend className="text-sm font-bold text-text-primary">نوع محرک</legend>
-                        <div className="grid grid-cols-3 gap-1 rounded-xl border border-border-color bg-bg-main p-1">
+                        <div className="grid grid-cols-1 gap-1 rounded-xl border border-border-color bg-bg-main p-1 @2xs/card:grid-cols-3">
                           {TRIGGER_MODE_OPTIONS.map((option) => {
                             const OptionIcon = option.icon;
                             const isSelected = autoType === option.value;
@@ -409,7 +417,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                                   setFormError("");
                                 }}
                                 className={cn(
-                                  "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 sm:px-3",
+                                  "inline-flex min-h-11 min-w-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @sm/card:px-3",
                                   isSelected
                                     ? "bg-accent3 text-accent3-foreground shadow-2xs"
                                     : "text-text-secondary hover:text-text-primary",
@@ -429,6 +437,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
 
                       <Effect
                         key={autoType}
+                        initial={dashboardReduced ? false : undefined}
                         fade
                         slide={{ direction: "up", offset: 8 }}
                         blur={{ initialBlur: 3 }}
@@ -442,6 +451,15 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                             setRepeatCount={setRepeatCount}
                             days={days}
                             setDays={setDays}
+                            daysInvalid={
+                              formError === "ساعت اجرا و حداقل یک روز هفته را انتخاب کن" &&
+                              days.length === 0
+                            }
+                            timeInvalid={
+                              formError === "ساعت اجرا و حداقل یک روز هفته را انتخاب کن" &&
+                              !time
+                            }
+                            errorMessageId={formErrorId}
                           />
                         )}
                         {autoType === "timer" && (
@@ -452,12 +470,15 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                             setDelayMinutes={setDelayMinutes}
                             delaySeconds={delaySeconds}
                             setDelaySeconds={setDelaySeconds}
+                            invalid={formError === "مدت تاخیر (ساعت، دقیقه یا ثانیه) را مشخص کن"}
+                            errorMessageId={formErrorId}
                           />
                         )}
                         {autoType === "weather" && (
                           <WeatherIntervalFields
                             intervalMinutes={intervalMinutes}
                             setIntervalMinutes={setIntervalMinutes}
+                            invalid={formError === "بازه بررسی آب‌وهوا را مشخص کن"}
                           />
                         )}
                       </Effect>
@@ -503,6 +524,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                       {(autoType === "weather" || hasWeatherCondition) && (
                         <Effect
                           key={`automation-weather-condition-${autoType}-${String(hasWeatherCondition)}`}
+                          initial={dashboardReduced ? false : undefined}
                           fade
                           slide={{ direction: "up", offset: 8 }}
                           blur={{ initialBlur: 3 }}
@@ -517,6 +539,17 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                             setTemperatureCondition={setTemperatureCondition}
                             temperatureThreshold={temperatureThreshold}
                             setTemperatureThreshold={setTemperatureThreshold}
+                            cityInvalid={
+                              (formError === "شهر و آستانه دما را برای محرک آب‌وهوا کامل کن" ||
+                                formError === "نام شهر و آستانه دما را برای شرط آب‌وهوا وارد کن") &&
+                              !city.trim()
+                            }
+                            temperatureInvalid={
+                              (formError === "شهر و آستانه دما را برای محرک آب‌وهوا کامل کن" ||
+                                formError === "نام شهر و آستانه دما را برای شرط آب‌وهوا وارد کن") &&
+                              temperatureThreshold === ""
+                            }
+                            errorMessageId={formErrorId}
                           />
                         </Effect>
                       )}
@@ -569,7 +602,12 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                       aria-label="عملیات اتوماسیون"
                       className="space-y-fluid-sm"
                     >
-                      <ActionBuilder actions={actions} setActions={setActions} />
+                      <ActionBuilder
+                        actions={actions}
+                        setActions={setActions}
+                        invalid={formError === "حداقل یک عملیات به لیست اضافه کن"}
+                        errorMessageId={formErrorId}
+                      />
                     </section>
                   </AutomationWizardStepFrame>
                 )}
@@ -580,7 +618,9 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
               {formError && (
                 <m.div
                   key={formError}
+                  id={formErrorId}
                   role="alert"
+                  aria-atomic="true"
                   initial={reduceMotion ? false : { opacity: 0, y: -4 }}
                   animate={{
                     opacity: 1,
@@ -610,7 +650,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
 
             <footer
               className={cn(
-                "flex flex-wrap items-center justify-between gap-fluid-xs border-t border-border-color/80 pt-fluid-sm",
+                "flex flex-wrap items-center justify-between gap-fluid-xs border-t border-border-color/80 pt-fluid-sm pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]",
                 step === 0 && !editingId && "justify-end",
               )}
             >

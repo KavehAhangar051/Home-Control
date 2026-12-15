@@ -450,7 +450,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                   </EmptyMedia>
                   <EmptyTitle className="text-sm">آیکونی یافت نشد</EmptyTitle>
                   <EmptyDescription className="text-xs">
-                    عبارت فارسی یا انگلیسی دیگری امتحان کنید
+                    عبارت فارسی یا انگلیسی دیگری امتحان کن
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>
@@ -528,7 +528,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
             <span className="flex size-[22px] shrink-0 items-center justify-center [&_svg]:size-5">
               <GeometryGlyph strokeWidth={1.75} aria-hidden="true" />
             </span>
-            <span className="truncate text-sm">یک آیکون انتخاب کنید</span>
+            <span className="truncate text-sm">یک آیکون انتخاب کن</span>
           </div>
         )}
       </div>

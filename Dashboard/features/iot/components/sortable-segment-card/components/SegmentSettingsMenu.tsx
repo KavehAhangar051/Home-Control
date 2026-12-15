@@ -10,12 +10,6 @@ import { Select } from "@/components/ui/select";
 import { useOptionalDashboardActions } from "@/features/dashboard";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
-  isLightingOutputSegment,
-  isOutputSegmentType,
-  OUTPUT_DEVICE_CATEGORY_OPTIONS,
-} from "@/features/iot/utils/outputDevice";
-import { toggleSingleSegmentFlasher, useIsSegmentFlashing } from "@/features/lighting";
-import {
   adcValueToPercent,
   adcValueToVoltage,
   clampAdcResolution,
@@ -33,6 +27,12 @@ import {
   isAnalogOutputSegment,
 } from "@/features/iot/utils/analogOutput";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
+import {
+  isLightingOutputSegment,
+  isOutputSegmentType,
+  OUTPUT_DEVICE_CATEGORY_OPTIONS,
+} from "@/features/iot/utils/outputDevice";
+import { toggleSingleSegmentFlasher, useIsSegmentFlashing } from "@/features/lighting";
 import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
 import type { SegmentData } from "../core/types";
@@ -183,14 +183,24 @@ export default function SegmentSettingsMenu({
                     {segment.title}
                   </span>
                   <span className="block text-[10px] tabular-nums text-text-muted">
-                    پایه {segment.pin} ·{" "}
-                    {isAnalogOutput
-                      ? `${currentPercent}% (${currentDuty}/${maxDuty})`
-                      : isAnalogInput
-                        ? `${adcPercent}% · ~${adcVoltage}V (${adcRaw}/${adcMax})`
-                        : isPinOn
-                          ? "روشن"
-                          : "خاموش"}
+                    پایه{" "}
+                    <bdi dir="ltr" className="tabular-nums">
+                      {segment.pin}
+                    </bdi>{" "}
+                    ·{" "}
+                    {isAnalogOutput ? (
+                      <bdi dir="ltr" className="tabular-nums">
+                        {currentPercent}% ({currentDuty}/{maxDuty})
+                      </bdi>
+                    ) : isAnalogInput ? (
+                      <bdi dir="ltr" className="tabular-nums">
+                        {adcPercent}% · ~{adcVoltage}V ({adcRaw}/{adcMax})
+                      </bdi>
+                    ) : isPinOn ? (
+                      "روشن"
+                    ) : (
+                      "خاموش"
+                    )}
                   </span>
                 </div>
               </div>
@@ -252,7 +262,7 @@ export default function SegmentSettingsMenu({
                       handleUpdateOutputCategory(segment.id, next);
                     }
                   }}
-                  className="h-9 rounded-xl font-sans text-xs"
+                  className="min-h-11 rounded-xl font-sans text-xs"
                 >
                   {OUTPUT_DEVICE_CATEGORY_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value} className="bg-card-bg-solid">
@@ -275,7 +285,7 @@ export default function SegmentSettingsMenu({
                     variant={isFlashingHere ? "destructive" : "accent"}
                     size="sm"
                     onClick={() => toggleSingleSegmentFlasher(segment.id)}
-                    className="min-h-8 gap-1 px-2 text-[11px] font-semibold"
+                    className="min-h-11 min-w-11 gap-1 px-2 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                   >
                     {isFlashingHere ? (
                       <>
@@ -297,7 +307,7 @@ export default function SegmentSettingsMenu({
                       setActiveLightingTab("flasher");
                       setActiveWorkspaceView("lighting");
                     }}
-                    className="min-h-8 px-2 text-[11px] font-semibold"
+                    className="min-h-11 min-w-11 px-2 text-[11px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                   >
                     مدیریت روشنایی
                   </Button>
@@ -312,7 +322,7 @@ export default function SegmentSettingsMenu({
                   حذف این قطعه از داشبورد
                 </span>
                 <DeleteButton
-                  size="sm"
+                  size="default"
                   resetAfter={0}
                   onConfirm={() => {
                     onCloseMenu();

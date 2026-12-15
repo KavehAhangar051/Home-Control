@@ -88,14 +88,14 @@ function GroupHeader({
 
   return (
     <div
-      className={`flex flex-wrap min-[340px]:flex-nowrap items-center justify-between w-full min-w-0 gap-x-1.5 gap-y-1.5 min-[340px]:gap-2 relative z-20 border-b border-border-color bg-card-hover-bg rounded-t-[calc(1.25rem-1px-0.375rem)] max-[374px]:rounded-t-[calc(1rem-1px-0.25rem)] ${
+      className={`flex flex-wrap items-center justify-between w-full min-w-0 gap-x-1.5 gap-y-1.5 @sm/group:flex-nowrap @sm/group:gap-2 relative z-20 border-b border-border-color bg-card-hover-bg rounded-t-[calc(1.25rem-1px-0.375rem)] max-[374px]:rounded-t-[calc(1rem-1px-0.25rem)] ${
         isDenseHeader ? "px-2.5 py-2" : "px-2 min-[340px]:px-3 py-fluid-xs @md/group:px-fluid-sm"
       }`}
     >
       {/* RTL Right: Drag Handle + Group Icon + Title & Count */}
       <div
         ref={titleContainerRef}
-        className="flex items-center gap-1.5 min-[340px]:gap-2 @sm/group:gap-2.5 min-w-[7rem] flex-1 relative"
+        className="flex items-center gap-1.5 @sm/group:gap-2.5 min-w-0 flex-1 relative"
       >
         <Tooltip>
           <TooltipTrigger
@@ -104,9 +104,7 @@ function GroupHeader({
                 type="button"
                 ref={handleRef}
                 aria-label={`جابه‌جایی گروه ${id}`}
-                className={`touch-none flex items-center justify-center rounded-lg text-text-muted md:hover:text-text-primary md:hover:bg-card-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 transition-colors duration-150 cursor-grab active:cursor-grabbing shrink-0 ${
-                  isDenseHeader ? "w-6 h-7" : "w-6 h-7 min-[340px]:w-7 min-[340px]:h-8"
-                }`}
+                className="touch-none flex size-11 shrink-0 items-center justify-center rounded-lg text-text-muted md:hover:text-text-primary md:hover:bg-card-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 transition-colors duration-150 cursor-grab active:cursor-grabbing"
               >
                 <GripVertical
                   strokeWidth={1.5}

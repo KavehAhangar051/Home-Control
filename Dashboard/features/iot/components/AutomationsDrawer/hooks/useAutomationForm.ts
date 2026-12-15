@@ -94,7 +94,7 @@ function resolveDraftTimingAndCondition(
     const dSecs = Math.max(0, Math.floor(Number(input.delaySeconds) || 0));
 
     if (dHours === 0 && dMins === 0 && dSecs === 0) {
-      return { ok: false, errorMessage: "لطفاً زمان تاخیر را مشخص کنید." };
+      return { ok: false, errorMessage: "زمان تاخیر را مشخص کن." };
     }
 
     const timerSchedule = computeTimerSchedule(dHours, dMins, dSecs, now);
@@ -103,19 +103,19 @@ function resolveDraftTimingAndCondition(
     repeatCount = timerSchedule.repeatCount;
   } else if (input.autoType === "weather") {
     if (!input.city || finalTempThresh === undefined || !finalIntervalMinutes) {
-      return { ok: false, errorMessage: "لطفاً شهر، شرط دما و دوره بررسی را مشخص کنید." };
+      return { ok: false, errorMessage: "شهر، شرط دما و دوره بررسی را مشخص کن." };
     }
 
     conditionType = "weather";
     time = "";
     days = [];
   } else if (!input.time || input.days.length === 0) {
-    return { ok: false, errorMessage: "لطفاً زمان و روزهای هفته را مشخص کنید." };
+    return { ok: false, errorMessage: "زمان و روزهای هفته را مشخص کن." };
   }
 
   if ((input.autoType === "timer" || input.autoType === "schedule") && input.hasWeatherCondition) {
     if (!input.city || finalTempThresh === undefined) {
-      return { ok: false, errorMessage: "لطفاً شهر و شرط دما را مشخص کنید." };
+      return { ok: false, errorMessage: "شهر و شرط دما را مشخص کن." };
     }
 
     conditionType = "weather";
@@ -154,11 +154,11 @@ export function buildValidatedAutomationDraft(
   }
 
   if (!input.title) {
-    return { ok: false, errorMessage: "لطفاً عنوان را وارد کنید." };
+    return { ok: false, errorMessage: "عنوان را وارد کن." };
   }
 
   if (input.actions.length === 0) {
-    return { ok: false, errorMessage: "حداقل یک عملیات مشخص کنید." };
+    return { ok: false, errorMessage: "حداقل یک عملیات مشخص کن." };
   }
 
   const { time, days, repeatCount, conditionType } = timingResult.value;
@@ -241,7 +241,7 @@ export function useAutomationForm() {
 
   const handleGetLocation = () => {
     if (!navigator.geolocation) {
-      showToast("مرورگر شما از قابلیت مکان‌یابی پشتیبانی نمی‌کند.", "error");
+      showToast("مرورگرت از مکان‌یابی پشتیبانی نمی‌کند.", "error");
 
       return;
     }
@@ -253,11 +253,11 @@ export function useAutomationForm() {
         const lon = position.coords.longitude.toFixed(4);
         setCity(`${lat},${lon}`);
         setIsGettingLocation(false);
-        showToast("مکان شما با موفقیت ثبت شد.", "success");
+        showToast("موقعیت مکانی ثبت شد.", "success");
       },
       (_error) => {
         setIsGettingLocation(false);
-        showToast("خطا در دریافت مکان. لطفاً دسترسی دستگاه را بررسی کنید.", "error");
+        showToast("خطا در دریافت مکان. دسترسی دستگاه را بررسی کن.", "error");
       },
     );
   };

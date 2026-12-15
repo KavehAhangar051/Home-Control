@@ -45,7 +45,7 @@ export function MorphSelectValue({ placeholder, fallback, className }: MorphSele
     <span
       className={cn("min-w-0 truncate", label ? "text-text-primary" : "text-text-muted", className)}
     >
-      {label ?? fallback ?? placeholder ?? "انتخاب کنید"}
+      {label ?? fallback ?? placeholder ?? "انتخاب کن"}
     </span>
   );
 }
@@ -299,7 +299,7 @@ export function MorphSelectContent({
                         label ? "font-medium text-text-primary" : "text-text-muted",
                       )}
                     >
-                      {label ?? "انتخاب کنید"}
+                      {label ?? "انتخاب کن"}
                     </span>
                     <m.span
                       aria-hidden="true"

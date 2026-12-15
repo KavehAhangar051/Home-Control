@@ -28,12 +28,12 @@ export default function OutputDeviceSettingsPanel({
       ? "این خروجی به‌عنوان تجهیز روشنایی ثبت می‌شود و به تب تجهیزات روشنایی، رقص نور و فلاشر دسترسی خواهد داشت."
       : outputCategory === "other"
         ? "برای تجهیزاتی مانند قفل برقی، قهوه‌ساز یا پمپ، قابلیت رقص نور و فلاشر در دسترس نخواهد بود."
-        : "انتخاب کنید آیا تجهیز روشنایی به این خروجی متصل است یا دستگاه دیگری (قفل برقی، قهوه‌ساز و ...).";
+        : "انتخاب کن آیا تجهیز روشنایی به این خروجی متصل است یا دستگاه دیگری (قفل برقی، قهوه‌ساز و ...).";
 
   return (
     <section className="space-y-2">
       <Label htmlFor="output-device-category" className="text-sm font-semibold text-text-primary">
-        چه چیزی به این خروجی متصل می‌کنید؟
+        چه چیزی به این خروجی متصل می‌کنی؟
       </Label>
       <Select
         id="output-device-category"
@@ -51,7 +51,7 @@ export default function OutputDeviceSettingsPanel({
         className="h-11 rounded-xl font-sans text-base sm:text-sm"
       >
         <option value="" className="bg-card-bg-solid text-text-muted">
-          نوع دستگاه متصل را انتخاب کنید…
+          نوع دستگاه متصل را انتخاب کن…
         </option>
         {OUTPUT_DEVICE_CATEGORY_OPTIONS.map((option) => (
           <option key={option.value} value={option.value} className="bg-card-bg-solid">

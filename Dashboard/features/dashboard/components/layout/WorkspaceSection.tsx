@@ -192,25 +192,25 @@ function useActiveSubsectionMeta(view: WorkspaceSectionView, isAndroidNative: bo
   if (view === "modules") {
     const found = MODULES_TAB_MAP.get(activeModulesTab) ?? MODULES_TABS[0];
 
-    return { title: found.title, icon: found.icon };
+    return { title: found.title };
   }
 
   if (view === "lighting") {
     const found = LIGHTING_TAB_MAP.get(activeLightingTab) ?? LIGHTING_TABS[0];
 
-    return { title: found.title, icon: found.icon };
+    return { title: found.title };
   }
 
   if (view === "automations") {
     const found = AUTOMATIONS_TAB_MAP.get(activeAutomationsTab) ?? AUTOMATIONS_TABS[0];
 
-    return { title: found.title, icon: found.icon };
+    return { title: found.title };
   }
 
   const resolvedSettingsTab = resolveSettingsTabId(rawActiveSettingsTab, isAndroidNative);
   const found = SETTINGS_TAB_MAP.get(resolvedSettingsTab) ?? SETTINGS_TABS[0];
 
-  return { title: found.title, icon: found.icon };
+  return { title: found.title };
 }
 
 export default function WorkspaceSection({ view }: { view: WorkspaceSectionView }) {
@@ -218,7 +218,6 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
   const meta = WORKSPACE_VIEW_META[view];
   const Icon = meta.sectionIcon;
   const activeSubsection = useActiveSubsectionMeta(view, isAndroidNative);
-  const SubsectionIcon = activeSubsection.icon;
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
 
   if (view === "automations" && activeAutomationsTab === "workflows") {
@@ -236,11 +235,7 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
           <div className="hidden size-12 shrink-0 items-center justify-center rounded-xl border border-border-color bg-card-bg text-accent3 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.08)] md:flex">
             <Icon className="size-6" aria-hidden="true" />
           </div>
-          <div className="flex min-w-0 flex-col gap-fluid-unit">
-            <span className="heading-eyebrow hidden items-center gap-1.5 md:inline-flex">
-              <SubsectionIcon className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />
-              <span>{meta.title}</span>
-            </span>
+          <div className="min-w-0">
             <TextReveal
               key={`${view}-${activeSubsection.title}`}
               as="h1"
@@ -535,14 +530,14 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
             tone="destructive"
             disabled={isResettingDevelopmentData}
             label={isResettingDevelopmentData ? "در حال پاک‌سازی…" : "پاک‌سازی داده‌های توسعه"}
-            holdingLabel="نگه دارید برای پاک‌سازی…"
+            holdingLabel="نگه دار برای پاک‌سازی…"
             confirmedLabel="در حال پاک‌سازی…"
             onConfirm={() => void handleDevelopmentReset()}
             buttonClassName="min-w-44 px-4 text-xs"
             dialog={{
               label: "تأیید پاک‌سازی داده‌های توسعه",
               question:
-                "تمام قطعات، گروه‌ها، بردهای کمکی، شرط‌ها، اتوماسیون‌ها، دکمه‌های سفارشی و فرمان‌های صوتی حذف می‌شوند. تنظیمات Wi-Fi و MQTT حفظ خواهند شد. ادامه می‌دهید؟",
+                "تمام قطعات، گروه‌ها، بردهای کمکی، شرط‌ها، اتوماسیون‌ها، دکمه‌های سفارشی و فرمان‌های صوتی حذف می‌شوند. تنظیمات Wi-Fi و MQTT حفظ خواهند شد. ادامه می‌دهی؟",
               cancel: "انصراف",
               confirm: "پاک‌سازی کامل",
             }}
@@ -591,6 +586,12 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
             <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
               <div className="min-w-0">
                 <AddSegmentForm
+                  key={JSON.stringify([
+                    targetPlaceholder?.id ?? null,
+                    targetPlaceholder?.isVirtual ?? false,
+                    targetPlaceholder?.nodeId ?? null,
+                    targetPlaceholder?.group ?? "",
+                  ])}
                   onAddSegment={handleAddSegment}
                   onClose={handleCloseAddForm}
                   segments={segments}

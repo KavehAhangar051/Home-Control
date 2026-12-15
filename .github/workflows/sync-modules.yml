@@ -52,6 +52,36 @@ jobs:
         with:
           bun-version: 1.4.4
 
+      - name: Refresh and persist the parent Bun workspace lockfile
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bun install --lockfile-only --ignore-scripts
+
+          if git diff --quiet -- bun.lock; then
+            echo "Parent workspace lockfile is already current."
+            exit 0
+          fi
+
+          git add bun.lock
+          git commit -m "chore: refresh parent workspace lockfile"
+
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            if ! git merge-base --is-ancestor origin/main HEAD; then
+              echo "[lockfile] Parent main advanced; merging before retry."
+              git merge --no-edit origin/main
+            fi
+            if git push origin HEAD:refs/heads/main; then
+              echo "Updated parent workspace bun.lock was committed to main."
+              exit 0
+            fi
+            echo "[lockfile] Push rejected; refreshing main before retry."
+          done
+
+          echo "::error::Could not persist the refreshed parent workspace lockfile after five safe attempts."
+          exit 1
+
       - name: Detect synchronized product versions that need release tags
         id: release-plan
         env:

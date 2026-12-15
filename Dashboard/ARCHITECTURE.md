@@ -1,37 +1,63 @@
-# ARCHITECTURE.md — Fast AI / SI Repo Map
+# Architecture Map
 
-Purpose: Give AI/SI agents a compact, accurate map of **Home-Control-Dashboard** on first read so they open only relevant files and avoid reading unrelated directories or bloated docs.
+A fast, implementation-oriented map of **Home-Control-Dashboard**. Open the contract and task-specific module first; avoid reading historical plans as if they described runtime behavior.
 
-## 1. System Shape
-- **Frontend & App Shell:** Next.js App Router (`app/`), shared UI/motion/visualization building blocks (`components/`), and domain feature modules (`features/`).
-- **Shared Utilities, Protocols & Platform Bridges:** Core helpers, WebSocket/device/capability utilities, local persistence, audio/notifications, and Capacitor native bridges (`lib/`).
-- **Hardware, Embedded & Compute Modules:** Microcontroller/ESP32/sensor/transport specs and low-level modules (`docs/`, `rust/`, `assemblyscript/`).
-- **Agent & Governance Layer:** Root and `.github/` instructions, `.ai-architect/` contracts/plans, and on-demand skills (`agents/skills/`).
+## Runtime and data flow
 
-## 2. Where To Look by Task Type
-| Task Type | Start Here | Usually Skip |
-| :--- | :--- | :--- |
-| **Dashboard UI, layout, charts, motion** | `app/`, `components/`, `features/dashboard/`, `features/lighting/` | `rust/`, `assemblyscript/`, unrelated `agents/skills/` |
-| **IoT, devices, WebSocket, protocols** | `features/iot/`, `lib/`, `docs/websocket-protocol-esp32.md`, `docs/websocket-protocol-keys-events.md` | `components/animate-ui/`, `components/custom-cursor/`, `components/dissolve/` |
-| **Auth, user session, settings, sync** | `features/auth/`, `features/settings/`, `lib/authSessionBridge.ts`, `lib/localDb/` | `components/stageshow/`, 3D/visual skills |
-| **Mobile / Android / Capacitor** | `capacitor.config.json`, `lib/capacitor/`, `lib/permissions.ts`, `lib/haptics.ts` | unrelated `agents/skills/` |
-| **Voice / AI features** | `lib/audio/`, `docs/VOICE-AI-GUIDE.md`, `docs/smart-home-voice-intelligence.md` | unrelated feature folders |
-| **Hardware safety & live actions** | `docs/AI-HARDWARE-ACTION-BOUNDARY.md`, `.ai-architect/architecture-contract.yaml` | bulk-reading `agents/skills/` |
-| **Tests, linting, static checks** | `tests/`, `package.json`, `biome.json`, `knip.json`, `docs/TESTING.md` | large roadmap/audit docs unless requested |
+```text
+app routes/layout
+  └─ feature screens (dashboard, settings, lighting)
+      ├─ shared UI/components + feature hooks/stores
+      └─ domain services/adapters
+           ├─ local persistence (browser storage / IndexedDB)
+           ├─ device transports (MQTT / local WebSocket / BLE bridges)
+           └─ optional remote persistence/auth service
+```
 
-## 3. Directory Map (High-Signal Paths)
-- `app/` — Next.js routes, `layout.tsx`, `page.tsx`, global/theme styles, `download/`.
-- `components/` — Reusable UI (`ui/`, `reui/`), headers/layout (`MasterHeader*`, `layout/`), charts/gauges (`charts/`, `gauge/`), motion/effects (`motion/`, `animate-ui/`, `dissolve/`, `custom-cursor/`, `stageshow/`).
-- `features/` — Domain slices: `auth/`, `dashboard/`, `iot/`, `lighting/`, `settings/`.
-- `lib/` — Shared runtime code: `audio/`, `capacitor/`, `contracts/`, `hooks/`, `localDb/`, `motion/`, `notifications/`, `versioning/`, plus capability, retry, frame/perf, and i18n/text helpers.
-- `docs/` — Protocols, testing, security, reliability, hardware boundaries, and task/feature specs.
-- `tests/` — Test suites and fixtures.
-- `scripts/` & `tools/` — Build, check, and helper scripts.
-- `rust/` & `assemblyscript/` — Native/Wasm or specialized compute modules.
-- `agents/skills/` — On-demand skills; open only 1–3 matching the active task.
-- `.ai-architect/` — `project-context.md`, `architecture-contract.yaml`, `implementation-plan.md`, `decisions/`.
+The web UI and Capacitor shell share the TypeScript app. Firmware, broker, Worker, and native platform implementations are external boundaries. An acknowledgement from one boundary is evidence only for that boundary, not proof that a physical device acted.
 
-## 4. Reading Rules for AI / SI
-1. Check `docs/AI-HARDWARE-ACTION-BOUNDARY.md`, `.ai-architect/architecture-contract.yaml`, and `AGENTS.md` for rules and safety limits.
-2. Open 2–4 targeted files matching the task instead of scanning whole trees or reading long historical/roadmap docs upfront.
-3. Default to safe inspection/simulation for physical/hardware actions, and report exact check results before finishing.
+## Module boundaries
+
+| Layer | Owns | Must not own |
+| --- | --- | --- |
+| `app/` | URL routes, root providers/layout, metadata, global styles | IoT protocol/state implementations |
+| `features/<domain>/` | Domain state, selectors, components, hooks, services | Private implementation details of another feature |
+| `components/` | Reusable presentation, accessible controls, motion, visualization | Device safety or transport policy |
+| `lib/` | Cross-feature primitives, persistence, platform adapters, shared contracts | Feature-specific orchestration unless explicitly exported as a boundary |
+| `docs/`, `rust/`, `assemblyscript/` | Specifications, operational guidance, specialized compute | Runtime behavior unless wired into app/build paths |
+
+Feature entry points (`features/*/index.ts`) and explicit `public/` modules are the supported cross-feature API. Avoid importing another feature's private implementation. `knip.json` checks dependency cycles; Oxlint's `anti-slop/no-cross-feature-private-imports` guards private feature boundaries.
+
+## Directory map
+
+- `app/` — App Router pages, root layout, PWA endpoints, global CSS, `/editorial`.
+- `features/auth/` — local/remote session and access control.
+- `features/dashboard/` — shell, runtime composition, navigation and dashboard view.
+- `features/iot/` — device models, stores, transports, workflows, spatial/canvas interfaces.
+- `features/lighting/` — lighting-specific controls and behavior.
+- `features/settings/` — user/system settings, platform features, updater UI.
+- `components/` — shared UI, charts, motion and editorial primitives.
+- `lib/` — reusable hooks, local DB, audio, notifications, Capacitor and versioning.
+- `tests/` — focused Node tests and architectural/release contracts.
+- `scripts/`, `tools/` — build, format, docs, release and lint helpers.
+- `agents/skills/` — task procedures; `docs/` — maintained specs and operational guides.
+
+## Invariants and entry points
+
+1. Hardware safety and confirmation rules: [`docs/AI-HARDWARE-ACTION-BOUNDARY.md`](docs/AI-HARDWARE-ACTION-BOUNDARY.md).
+2. Layer/ownership contract: [`.ai-architect/architecture-contract.yaml`](.ai-architect/architecture-contract.yaml).
+3. RTL root and localization helpers: `app/layout.tsx`, `lib/i18n.tsx`, `lib/persianText.ts`.
+4. Static output selection: `next.config.ts` (`GITHUB_PAGES` and `CAPACITOR_BUILD`); static exports cannot rely on request-time server behavior.
+5. Local UI state and durable remote state are separate; distinguish local save, remote persistence, transport dispatch, and physical actuation outcomes.
+6. Tests and static checks are defined in `package.json`; check their exact scope before choosing verification.
+
+## Find by task
+
+| Task | Start here |
+| --- | --- |
+| Dashboard UI/motion | `app/`, `features/dashboard/`, `components/`, `DESIGN.md` |
+| Device transports/protocols | `features/iot/`, `docs/websocket-protocol-esp32.md`, `docs/websocket-protocol-keys-events.md` |
+| Auth/settings/persistence | `features/auth/`, `features/settings/`, `lib/localDb/` |
+| Capacitor/mobile | `capacitor.config.json`, `lib/capacitor/`, `docs/native/` |
+| Voice/audio | `lib/audio/`, `docs/VOICE-AI-GUIDE.md`, `docs/smart-home-voice-intelligence.md` |
+| Tests and checks | `tests/`, `package.json`, `docs/TESTING.md` |

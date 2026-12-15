@@ -40,7 +40,7 @@ export default function LayoutSection({
           <div className="min-w-0 space-y-1">
             <h3 className="heading-group">حالت نمایش فضای کار</h3>
             <p className="text-xs leading-5 text-text-secondary">
-              نمای مناسب برای کار با گروه‌ها و قطعات را انتخاب کنید.
+              نمای مناسب برای کار با گروه‌ها و قطعات را انتخاب کن.
             </p>
           </div>
           <WorkspaceViewModeSelector />

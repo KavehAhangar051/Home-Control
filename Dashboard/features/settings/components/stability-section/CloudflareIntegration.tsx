@@ -59,7 +59,7 @@ export default function CloudflareIntegration() {
 
     if (!normalizedUrl) {
       toast.show({
-        title: "لطفاً یک نشانی معتبر (شروع با https:// یا http://) وارد کنید.",
+        title: "یک نشانی معتبر (شروع با https:// یا http://) وارد کن.",
         tone: "error",
       });
       triggerHaptic("error");
@@ -71,7 +71,7 @@ export default function CloudflareIntegration() {
       toast.show({
         title: "خطای Mixed Content در صفحه HTTPS",
         message:
-          "داشبورد با HTTPS باز شده است و مرورگر درخواست به نشانی HTTP ناامن را مسدود می‌کند. لطفاً نشانی ورکر را با https:// وارد کنید.",
+          "داشبورد با HTTPS باز شده است و مرورگر درخواست به نشانی HTTP ناامن را مسدود می‌کند. نشانی ورکر را با https:// وارد کن.",
         tone: "error",
       });
       triggerHaptic("error");
@@ -114,7 +114,7 @@ export default function CloudflareIntegration() {
 
   const handleRefreshConfig = async () => {
     if (!activeWorkerUrl) {
-      toast.show({ title: "ابتدا نشانی معتبر Cloudflare Worker را تنظیم کنید.", tone: "error" });
+      toast.show({ title: "ابتدا نشانی معتبر Cloudflare Worker را تنظیم کن.", tone: "error" });
 
       return;
     }
@@ -123,7 +123,7 @@ export default function CloudflareIntegration() {
       toast.show({
         title: "خطای Mixed Content در صفحه HTTPS",
         message:
-          "مرورگر در صفحه HTTPS اجازه ارسال درخواست به نشانی HTTP ناامن را نمی‌دهد. لطفاً نشانی ورکر را به https:// تغییر دهید.",
+          "مرورگر در صفحه HTTPS اجازه ارسال درخواست به نشانی HTTP ناامن را نمی‌دهد. نشانی ورکر را به https:// تغییر بده.",
         tone: "error",
       });
       triggerHaptic("error");

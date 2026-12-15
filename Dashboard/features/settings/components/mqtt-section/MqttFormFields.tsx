@@ -151,7 +151,7 @@ export function MqttFormFields({
           ) : warnings.mixedContent ? (
             <p id="mqtt-broker-ws-url-help" className="text-xs leading-5 text-warning">
               این صفحه با HTTPS باز شده و مرورگر اتصال ws:// را مسدود می‌کند؛ برای اتصال مرورگر از
-              wss:// استفاده کنید.
+              wss:// استفاده کن.
             </p>
           ) : warnings.missingWsPath ? (
             <p id="mqtt-broker-ws-url-help" className="text-xs leading-5 text-text-secondary">
@@ -240,7 +240,7 @@ export function MqttFormFields({
               </p>
             ) : warnings.insecureTcpPort ? (
               <p id="mqtt-broker-port-help" className="text-xs leading-5 text-warning">
-                پورت ۱۸۸۳ رمزنگاری‌نشده است؛ برای اتصال امن از پورت ۸۸۸۳ با TLS استفاده کنید.
+                پورت ۱۸۸۳ رمزنگاری‌نشده است؛ برای اتصال امن از پورت ۸۸۸۳ با TLS استفاده کن.
               </p>
             ) : null}
           </div>

@@ -1,7 +1,9 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
+import { prepareSpeakerVerification } from "./speaker-verification.mjs";
 
 export async function prepareSherpaAsrEngine(sourceDirectory, packageName) {
+  await prepareSpeakerVerification(sourceDirectory, packageName);
   const source = String.raw`package ${packageName}
 
 import android.content.SharedPreferences
@@ -34,17 +36,29 @@ class SherpaAsrEngine(dir: File) : Closeable {
         @JvmStatic fun detectModelKind(dir: File): String? = layout(dir)?.kind
 
         private fun open(model: Layout): OfflineRecognizer {
-            val config = OfflineModelConfig(tokens = model.tokens, modelType = model.kind,
-                numThreads = 2, provider = "cpu")
-            if (model.kind == "nemo_transducer") {
+            val optimalThreads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+            val config = OfflineModelConfig(
+                tokens = model.tokens,
+                modelType = model.kind,
+                numThreads = optimalThreads,
+                provider = "cpu"
+            )
+            val isTransducer = model.kind == "nemo_transducer"
+            if (isTransducer) {
                 config.transducer = OfflineTransducerModelConfig(
                     encoder = model.graphs[0], decoder = model.graphs[1], joiner = model.graphs[2])
             } else {
                 config.nemo = OfflineNemoEncDecCtcModelConfig(model = model.graphs.single())
             }
             // Leave NeMo feature normalization to the ONNX metadata (including empty normalize_type).
+            // Use modified_beam_search on Transducer models for cleaner Persian subword decoding,
+            // while keeping greedy_search on CTC models where beam search requires external LM.
             val engine = OfflineRecognizer(config = OfflineRecognizerConfig(
-                featConfig = FeatureConfig(sampleRate = 16000, featureDim = 80), modelConfig = config))
+                featConfig = FeatureConfig(sampleRate = 16000, featureDim = 80),
+                modelConfig = config,
+                decodingMethod = if (isTransducer) "modified_beam_search" else "greedy_search",
+                maxActivePaths = 4
+            ))
             try {
                 // v1.12.34 newFromFile can return zero; createStream dereferences it unchecked.
                 val handle = OfflineRecognizer::class.java.getDeclaredField("ptr")
@@ -59,14 +73,47 @@ class SherpaAsrEngine(dir: File) : Closeable {
     }
 
     private var recognizer = runCatching { layout(dir)?.let { open(it) } }.getOrNull()
+    private val trimBounds = IntArray(2)
 
     @Synchronized fun isAvailable(): Boolean = recognizer != null
 
-    @Synchronized fun transcribePcm16(samples: ShortArray, offset: Int, length: Int): String {
+    @JvmOverloads
+    @Synchronized fun transcribePcm16(
+        samples: ShortArray,
+        offset: Int,
+        length: Int,
+        noiseFloorSq: Double = 900.0
+    ): String {
         val engine = recognizer ?: return ""
         if (offset < 0 || length <= 0 || offset > samples.size - length) return ""
         return try {
-            val pcm = FloatArray(length) { samples[offset + it] / 32768.0f }
+            VoiceAudioDsp.trimSilenceBounds(samples, offset, length, noiseFloorSq, trimBounds)
+            val trimStart = trimBounds[0]
+            val trimLen = trimBounds[1]
+            if (trimLen <= 0) return ""
+
+            // Measure RMS & peak on trimmed speech to gently normalize faint far-field audio
+            // without distorting already-loud speech.
+            var sumSq = 0.0
+            var peak = 0
+            for (i in 0 until trimLen) {
+                val v = samples[trimStart + i].toInt()
+                sumSq += v.toDouble() * v.toDouble()
+                val absV = if (v < 0) -v else v
+                if (absV > peak) peak = absV
+            }
+            val rms = kotlin.math.sqrt(sumSq / trimLen.toDouble())
+            val scale = if (rms in 120.0..2600.0 && peak > 0) {
+                val targetScale = 3000.0 / rms
+                val peakLimit = 29000.0 / peak.toDouble()
+                kotlin.math.min(kotlin.math.min(targetScale, peakLimit), 3.2).toFloat() / 32768.0f
+            } else {
+                1.0f / 32768.0f
+            }
+
+            val pcm = FloatArray(trimLen) { i ->
+                (samples[trimStart + i].toFloat() * scale).coerceIn(-0.99f, 0.99f)
+            }
             val stream = engine.createStream()
             try {
                 check(stream.ptr != 0L)

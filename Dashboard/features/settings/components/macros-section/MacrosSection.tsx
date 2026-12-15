@@ -249,8 +249,8 @@ export default function MacrosSection() {
                   </h3>
                   <p className="text-xs leading-5 text-text-secondary">
                     {editingId === "new"
-                      ? "نام، آیکون و عملیات دکمه را مشخص کنید."
-                      : "مشخصات و عملیات این دکمه را ویرایش کنید."}
+                      ? "نام، آیکون و عملیات دکمه را مشخص کن."
+                      : "مشخصات و عملیات این دکمه را ویرایش کن."}
                   </p>
                 </div>
               </div>
@@ -312,8 +312,7 @@ export default function MacrosSection() {
                       <Plus className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                     </span>
                     <p className="min-w-0 text-xs leading-5 text-text-secondary">
-                      هنوز عملیاتی تعریف نشده است. برای این دکمه یک خروجی یا درخواست HTTP اضافه
-                      کنید.
+                      هنوز عملیاتی تعریف نشده است. برای این دکمه یک خروجی یا درخواست HTTP اضافه کن.
                     </p>
                   </div>
                 ) : (

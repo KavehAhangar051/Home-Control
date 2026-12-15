@@ -37,11 +37,11 @@ const PERSIAN_EMOJI_PICKER_I18N: EmojiPickerI18nOverrides = {
     skinTone: "رنگ پوست",
     skinTones: ["پیش‌فرض", "روشن", "گندمی روشن", "متوسط", "گندمی تیره", "تیره"],
     empty: "ایموجی یافت نشد",
-    emptyHint: "عبارت جستجو را به انگلیسی تغییر دهید",
+    emptyHint: "عبارت جستجو را به انگلیسی تغییر بده",
     loading: "در حال بارگذاری ایموجی‌ها…",
     error: "بارگذاری فهرست ایموجی‌ها ناموفق بود",
     retry: "تلاش مجدد",
-    preview: "یک ایموجی انتخاب کنید",
+    preview: "یک ایموجی انتخاب کن",
   },
   functions: {
     formatResultCount: (count) => `${count} نتیجه یافت شد`,

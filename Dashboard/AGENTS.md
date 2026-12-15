@@ -1,31 +1,54 @@
-# AGENTS.md — Home-Control-Dashboard Engineering Guide
+# Agent Guide
 
-## 1. Authority & Precedence
-When guidance exists across multiple files in this repository, follow this order:
-1. `docs/AI-HARDWARE-ACTION-BOUNDARY.md` (hardware safety and live/physical action limits)
-2. `.ai-architect/architecture-contract.yaml` (architectural boundaries and module rules)
-3. `AGENTS.md` (this guide)
-4. Task-specific skills under `agents/skills/`
+Engineering entry point for **Home-Control-Dashboard**: a Persian RTL smart-home dashboard built with Next.js App Router, React, TypeScript, and Capacitor.
 
-Keep `CLAUDE.md` and `.github/copilot-instructions.md` concise entry points that defer to this hierarchy rather than duplicating conflicting rules.
+## Authority and safety
 
-## 2. Project Scope & Architecture
-- **Home-Control-Dashboard** spans web dashboard UI, mobile/Capacitor integration, real-time device/WebSocket protocols, voice/AI workflows, and 3D/spatial views.
-- Consult `.ai-architect/project-context.md` and `.ai-architect/implementation-plan.md` before introducing new cross-cutting abstractions or changing data/event contracts.
-- Keep domain logic modular and well-typed; avoid scattering protocol or device-state rules across UI components.
+1. `docs/AI-HARDWARE-ACTION-BOUNDARY.md` — physical-device and live-action safety.
+2. `.ai-architect/architecture-contract.yaml` — module boundaries and invariants.
+3. This guide — repository conventions and verification.
+4. `agents/skills/SKILLS-GUIDE.md` and the matching skill — task-specific methods.
 
-## 3. Using `agents/skills/` Effectively
-- Treat `agents/skills/` as an on-demand library: open only the specific skills needed for the current task.
-- Prefer concrete engineering rules and verification steps over verbose boilerplate.
+Read the safety boundary and contract before changing live hardware behavior. Prefer simulations and read-only inspection; never imply a Worker acknowledgement proves actuation. Preserve existing device protocols and user data unless a task explicitly requires a compatible migration.
 
-## 4. Hardware & Automation Safety
-- Treat physical outputs, power/relay/contactor switching, locks, and live device mutations as high-impact per `docs/AI-HARDWARE-ACTION-BOUNDARY.md`.
-- Default to safe read/dry-run/test workflows unless explicit user confirmation is given for live or physical actions.
+## Working rules
 
-## 5. Verification & Reporting
-- Verify changes with appropriate project checks (lint, typecheck, tests, build checks) before finishing.
-- Clearly distinguish observed command outputs from assumptions or skipped checks.
+- Sync current work with the latest `main` before editing. Work on the assigned branch; push it and open a PR to `main` when direct `main` work is unavailable. Review and merge only as authorized.
+- Keep diffs scoped. Follow nearby conventions; use TypeScript types at module boundaries, feature-local code for feature-specific behavior, and `lib/` only for genuinely shared runtime helpers.
+- Keep presentation in `components/` and route composition in `app/`; device protocols, state, and actions belong in feature/domain services, not presentational components.
+- Respect Persian RTL, keyboard/accessibility behavior, and reduced-motion support. Do not remove or weaken UI motion when the user's animation setting enables it.
+- Never commit credentials, signing keys, local environment files, generated build output, or hardware dumps. `.env.example` may contain names and safe defaults only.
+- Treat historical plans, reports, and archived specs as non-authoritative unless their status says current. Prefer implementation, active contracts, and maintained guides.
 
-### Release completion contract for AI agents
+## Repository map
 
-- The mobile updater discovers **published GitHub Releases**, not bare tags, drafts or workflow artifacts. Native updates require the persistent signing identity documented in `DESIGN.md`.
+| Path | Responsibility |
+| --- | --- |
+| `app/` | Next.js routes, root layout, metadata, global styles |
+| `features/` | Auth, dashboard, IoT, lighting, and settings domains |
+| `components/` | Shared UI, motion, charts, and visual primitives |
+| `lib/` | Shared hooks, persistence, platform bridges, and utilities |
+| `tests/` | Node-based regression tests and contract checks |
+| `docs/` | Protocols, safety, architecture, operations, and testing guides |
+| `agents/skills/` | On-demand task skills; read only the relevant skill(s) |
+| `scripts/`, `tools/` | Build, validation, and maintenance utilities |
+| `rust/`, `assemblyscript/` | Optional/native and WebAssembly compute code |
+
+## Release completion contract for AI agents
+
+- The mobile updater consumes published GitHub Releases, not bare tags, drafts, or workflow artifacts. Native updates require the persistent signing identity documented in `DESIGN.md`.
+
+## Verification
+
+Install from the committed Bun lockfile (`bun ci`). Use the narrowest relevant checks, then broaden as the change warrants:
+
+```sh
+bun run typecheck
+bun run lint
+bun run lint:ox
+bun run format:check
+bun run test
+bun run docs:check
+```
+
+`bun run build` creates the production app/export and may compile WebAssembly; run it for release/deployment-impacting changes. Do not run checks against live devices or production credentials. Report exact passes, failures, and skipped checks; do not call an unavailable check successful.

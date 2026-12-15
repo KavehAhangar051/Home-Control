@@ -19,7 +19,7 @@ export const createMenuSlice: StateCreator<IoTStoreState, [], [], MenuSlice> = (
         allowed: false,
         detail: "تلاش برای ورود به بخش بدون مجوز در داشبورد",
       });
-      get().showToast("شما مجوز دسترسی به این بخش را ندارید.", "error");
+      get().showToast("مجوز دسترسی به این بخش را نداری.", "error");
       set({
         activeWorkspaceView: "home",
         isAutomationsMenuOpen: false,
@@ -63,7 +63,7 @@ export const createMenuSlice: StateCreator<IoTStoreState, [], [], MenuSlice> = (
         allowed: false,
         detail: "تلاش برای باز کردن ویرایشگر برد کمکی بدون مجوز پیکربندی",
       });
-      get().showToast("شما مجوز ویرایش پیکربندی سخت‌افزار را ندارید.", "error");
+      get().showToast("مجوز ویرایش پیکربندی سخت‌افزار را نداری.", "error");
 
       return;
     }
@@ -88,7 +88,7 @@ export const createMenuSlice: StateCreator<IoTStoreState, [], [], MenuSlice> = (
         allowed: false,
         detail: "تلاش برای باز کردن ویرایشگر تجهیز ترکیبی بدون مجوز پیکربندی",
       });
-      get().showToast("شما مجوز ویرایش پیکربندی سخت‌افزار را ندارید.", "error");
+      get().showToast("مجوز ویرایش پیکربندی سخت‌افزار را نداری.", "error");
 
       return;
     }

@@ -12,6 +12,8 @@ interface UseStageLoopOptions {
   readonly sceneKey?: string;
   /** Freeze the scene on posterBeat while keeping its presentation interactive. */
   readonly paused?: boolean;
+  /** Hold the current beat instead of jumping to posterBeat when manually paused. */
+  readonly holdWhenPaused?: boolean;
 }
 
 /**
@@ -24,6 +26,7 @@ export function useStageLoop({
   posterBeat,
   sceneKey = "default",
   paused = false,
+  holdWhenPaused = false,
 }: UseStageLoopOptions) {
   const reducedMotion = useDashboardReducedMotion();
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -73,6 +76,8 @@ export function useStageLoop({
   const totalBeats = durations.length;
 
   useEffect(() => {
+    if (paused && holdWhenPaused && !reducedMotion && inView && pageVisible) return;
+
     if (paused || reducedMotion || !inView || !pageVisible || totalBeats <= 1) {
       setBeatState({ key: sceneKey, index: posterBeat });
 
@@ -97,14 +102,25 @@ export function useStageLoop({
     return () => {
       window.clearTimeout(timerId);
     };
-  }, [durations, inView, pageVisible, paused, posterBeat, reducedMotion, sceneKey, totalBeats]);
+  }, [
+    durations,
+    holdWhenPaused,
+    inView,
+    pageVisible,
+    paused,
+    posterBeat,
+    reducedMotion,
+    sceneKey,
+    totalBeats,
+  ]);
 
+  const canHoldCurrentBeat = paused && holdWhenPaused && !reducedMotion && inView && pageVisible;
   const activeBeat =
-    paused || reducedMotion || !inView || !pageVisible
+    reducedMotion || !inView || !pageVisible || (paused && !canHoldCurrentBeat)
       ? posterBeat
       : beatState.key === sceneKey
         ? beatState.index
-        : 0;
+        : posterBeat;
 
   return {
     stageRef,

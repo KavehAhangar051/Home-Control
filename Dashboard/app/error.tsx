@@ -25,17 +25,8 @@ export default function AppError({
       <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-border bg-card p-6 sm:p-8">
         <h1 className="heading-hero">خطایی در داشبورد رخ داد</h1>
         <p className="text-xs leading-6 text-muted-foreground">
-          مشکلی در اجرای صفحه پیش آمد. برای بازیابی وضعیت، دوباره تلاش کنید یا به صفحه اصلی
-          بازگردید.
+          صفحه اجرا نشد. دوباره تلاش کن یا به صفحهٔ اصلی برگرد.
         </p>
-        {error.message && (
-          <p
-            dir="ltr"
-            className="w-full rounded-xl border border-border bg-background px-3 py-2 text-left font-mono text-xs text-muted-foreground break-words"
-          >
-            {error.message}
-          </p>
-        )}
         <div className="flex w-full flex-wrap items-center justify-center gap-2 pt-1">
           <Button
             type="button"

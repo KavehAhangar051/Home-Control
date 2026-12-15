@@ -3,16 +3,17 @@ import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { X } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import type { AutomationAction, Macro, Segment } from "@/features/iot";
+import type { Macro, Segment } from "@/features/iot";
 import { VoiceCommandActionsEditor } from "./VoiceCommandActionsEditor";
+import type { SetVoiceActionRows, VoiceActionRow } from "./voiceActions";
 
 interface Props {
   newCommandPhrase: string;
   setNewCommandPhrase: (val: string) => void;
   matchingMode: "semantic" | "exact";
   setMatchingMode: (val: "semantic" | "exact") => void;
-  tempActions: AutomationAction[];
-  setTempActions: (val: AutomationAction[]) => void;
+  tempActions: VoiceActionRow[];
+  setTempActions: SetVoiceActionRows;
   onSave: () => void;
   onCancel: () => void;
   segments: Segment[];
@@ -45,6 +46,7 @@ export function VoiceCommandEditor({
         <Button
           type="button"
           onClick={onSave}
+          disabled={!tempActions.length}
           className="min-h-11 min-w-0 w-full gap-2 px-3 text-xs"
         >
           <Check className="size-4 shrink-0" aria-hidden="true" />

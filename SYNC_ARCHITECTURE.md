@@ -20,6 +20,12 @@ These are the three canonical parent/child module relationships. Each module has
 
 A daily reconciliation at 04:17 UTC remains only as a safety net; event-driven main-branch pushes are the primary trigger. The parent workflow is serialized so concurrent synchronization requests are queued rather than silently cancelled. A commit produced by the coordinator may queue one additional no-op request; already-integrated subtree history is detected, preventing an endless loop.
 
+## Parent Bun workspace lockfile
+
+The parent root `package.json` declares `Dashboard/` as a Bun workspace. When Bun runs inside that workspace, it resolves dependencies from the parent root `bun.lock`, not the child repository's standalone `Dashboard/bun.lock`.
+
+After reconciling child modules, `sync-modules.yml` runs `bun install --lockfile-only --ignore-scripts` at the parent root and commits any resulting root lockfile update to `main` before Dashboard validation or release-tag creation. The child `Dashboard/bun.lock` remains independently maintained for builds in `Home-Control-Dashboard`.
+
 ## Conflict policy
 
 - Non-conflicting changes are merged and propagated in both directions.
@@ -64,6 +70,7 @@ After synchronization, the parent workflow checks the Dashboard child's canonica
 - Dashboard tags are deliberately withheld from ordinary push/sync runs. The Dashboard deployment workflow requests OTA publication only after Quality gates and the static build pass, and after GitHub Pages deployment succeeds when Pages is enabled.
 - When Pages is disabled, a successful Quality + static-export build is an accepted OTA release gate; this keeps Capacitor OTA publication independent of optional public Pages hosting.
 - The post-deploy request dispatches this workflow with the exact deployed Dashboard commit SHA. The parent validates that the synchronized child has the same Dashboard version and no runtime-source changes since that deployment before creating `dashboard-vX.Y.Z`.
+- Root-level contributor guidance in `CONTRIBUTING.md` is classified as release-only documentation, like `VERSIONING.md` and `README.md`; it does not count as a runtime-source change after deployment.
 - Dashboard tags (`dashboard-vX.Y.Z`) start OTA packaging; Native tags (`native-vX.Y.Z`) start Android APK/AAB packaging.
 - The existing `PARENT_SYNC_TOKEN` must dispatch this workflow and the existing `CHILD_REPOS_TOKEN` must create immutable child tags and trigger downstream release workflows.
 - If validation, synchronization, token permissions, deployment verification, or tag creation fails, no Dashboard release tag is created. Existing tags are immutable and never moved or replaced.

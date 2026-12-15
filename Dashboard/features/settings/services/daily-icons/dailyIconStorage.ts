@@ -76,7 +76,7 @@ export async function getDailyIconBlob(
     });
 
     if (!record || record.profileId !== profileId) {
-      throw new Error("فایل آیکون در حافظه محلی پیدا نشد؛ دوباره آن را بارگذاری کنید.");
+      throw new Error("فایل آیکون در حافظه محلی پیدا نشد؛ دوباره آن را بارگذاری کن.");
     }
 
     return record.blob;

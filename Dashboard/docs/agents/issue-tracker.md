@@ -1,13 +1,6 @@
-# Issue Tracker Guide for Agents
+# Agent Issue Tracker Guide
 
-This guide defines how AI/SI agents inspect, triage, and reference issues in **Home-Control-Dashboard**.
+Issue handling workflow for **Home-Control-Dashboard** (complements `AGENTS.md`).
 
-## 1. Priority Order on Conflict
-1. Safety & hardware action boundaries (`docs/AI-HARDWARE-ACTION-BOUNDARY.md`)
-2. Architecture contract & repository conventions (`.ai-architect/architecture-contract.yaml` and `AGENTS.md`)
-3. Issue tracking rules in this guide
-
-## 2. Working Rules
-- Read full issue context, reproduction steps, environment details, and linked PRs/commits before proposing fixes or closing items.
-- Keep scope focused on the issue and avoid unrequested edits to unrelated modules or live hardware states.
-- Report observed test/check results and any skipped checks clearly.
+- Ground issue summaries, repro steps, and status updates in observed code/PR/log evidence; never guess or run unconfirmed live hardware actions.
+- Report observed verification results and skipped checks.

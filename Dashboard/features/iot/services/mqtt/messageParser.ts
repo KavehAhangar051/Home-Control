@@ -237,12 +237,12 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         const normalizedStates: Record<string, boolean> = {};
         const normalizedTimers: Record<string, number> = {};
         const rawStates = data.states;
+        const stateKeys = Object.keys(rawStates);
 
-        for (const key in rawStates) {
-          if (Object.hasOwn(rawStates, key)) {
-            normalizedStates[key] = toBooleanPinState(rawStates[key]);
-            normalizedTimers[key] = 0;
-          }
+        for (let i = 0; i < stateKeys.length; i++) {
+          const key = stateKeys[i];
+          normalizedStates[key] = toBooleanPinState(rawStates[key]);
+          normalizedTimers[key] = 0;
         }
 
         // A state snapshot is authoritative: missing timer metadata means
@@ -250,14 +250,15 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
         const rawTimers = data.timers;
 
         if (rawTimers !== undefined && rawTimers !== null) {
-          for (const key in rawTimers) {
-            if (Object.hasOwn(rawTimers, key)) {
-              const seconds = toFiniteNumber(rawTimers[key]);
-              normalizedTimers[key] =
-                normalizedStates[key] === true && Number.isFinite(seconds) && seconds > 0
-                  ? Math.ceil(seconds)
-                  : 0;
-            }
+          const timerKeys = Object.keys(rawTimers);
+
+          for (let i = 0; i < timerKeys.length; i++) {
+            const key = timerKeys[i];
+            const seconds = toFiniteNumber(rawTimers[key]);
+            normalizedTimers[key] =
+              normalizedStates[key] === true && Number.isFinite(seconds) && seconds > 0
+                ? Math.ceil(seconds)
+                : 0;
           }
         }
 
@@ -266,15 +267,15 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
 
         if (rawValues && !Array.isArray(rawValues)) {
           normalizedValues = {};
+          const valueKeys = Object.keys(rawValues);
 
-          for (const key in rawValues) {
-            if (Object.hasOwn(rawValues, key)) {
-              const num = toFiniteNumber(rawValues[key]);
+          for (let i = 0; i < valueKeys.length; i++) {
+            const key = valueKeys[i];
+            const num = toFiniteNumber(rawValues[key]);
 
-              if (Number.isFinite(num)) {
-                normalizedValues[key] =
-                  num <= 0 ? 0 : num >= 4095 ? 4095 : (num | 0) === num ? num : Math.round(num);
-              }
+            if (Number.isFinite(num)) {
+              normalizedValues[key] =
+                num <= 0 ? 0 : num >= 4095 ? 4095 : (num | 0) === num ? num : Math.round(num);
             }
           }
         }
@@ -284,14 +285,14 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
 
         if (rawResolutions && !Array.isArray(rawResolutions)) {
           normalizedResolutions = {};
+          const resolutionKeys = Object.keys(rawResolutions);
 
-          for (const key in rawResolutions) {
-            if (Object.hasOwn(rawResolutions, key)) {
-              const res = toFiniteNumber(rawResolutions[key]);
+          for (let i = 0; i < resolutionKeys.length; i++) {
+            const key = resolutionKeys[i];
+            const res = toFiniteNumber(rawResolutions[key]);
 
-              if (Number.isFinite(res) && res >= 8 && res <= 12) {
-                normalizedResolutions[key] = (res | 0) === res ? res : Math.round(res);
-              }
+            if (Number.isFinite(res) && res >= 8 && res <= 12) {
+              normalizedResolutions[key] = (res | 0) === res ? res : Math.round(res);
             }
           }
         }
@@ -301,17 +302,17 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
 
         if (isParsedJsonObject(rawIds)) {
           normalizedIds = {};
+          const idKeys = Object.keys(rawIds);
 
-          for (const key in rawIds) {
-            if (Object.hasOwn(rawIds, key)) {
-              const idVal = rawIds[key];
+          for (let i = 0; i < idKeys.length; i++) {
+            const key = idKeys[i];
+            const idVal = rawIds[key];
 
-              if (isJsonString(idVal)) {
-                const trimmed = idVal.trim();
+            if (isJsonString(idVal)) {
+              const trimmed = idVal.trim();
 
-                if (trimmed.length > 0 && trimmed.length <= 31) {
-                  normalizedIds[key] = trimmed;
-                }
+              if (trimmed.length > 0 && trimmed.length <= 31) {
+                normalizedIds[key] = trimmed;
               }
             }
           }
@@ -322,9 +323,10 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
 
         if (isParsedJsonObject(rawVirtual)) {
           normalizedVirtual = {};
+          const virtualKeys = Object.keys(rawVirtual);
 
-          for (const key in rawVirtual) {
-            if (!Object.hasOwn(rawVirtual, key)) continue;
+          for (let i = 0; i < virtualKeys.length; i++) {
+            const key = virtualKeys[i];
             const rawEntry = rawVirtual[key];
 
             if (isParsedJsonObject(rawEntry)) {

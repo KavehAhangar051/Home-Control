@@ -29,7 +29,7 @@ export function validateWifiNetworkCredentials(params: {
   const passwordBytes = getUtf8ByteLength(params.password);
 
   if (!trimmedSsid) {
-    errors.ssid = "نام شبکه (SSID) را وارد کنید.";
+    errors.ssid = "نام شبکه (SSID) را وارد کن.";
   } else if (ssidBytes > MAX_SSID_BYTES) {
     errors.ssid = `نام شبکه نباید بیشتر از ${MAX_SSID_BYTES} بایت UTF-8 باشد.`;
   } else if (
@@ -41,7 +41,7 @@ export function validateWifiNetworkCredentials(params: {
   }
 
   if (passwordBytes > 0 && passwordBytes < MIN_PASSWORD_BYTES) {
-    errors.password = `رمز عبور باید حداقل ${MIN_PASSWORD_BYTES} بایت باشد (یا برای شبکهٔ باز خالی بگذارید).`;
+    errors.password = `رمز عبور باید حداقل ${MIN_PASSWORD_BYTES} بایت باشد (یا برای شبکهٔ باز خالی بگذار).`;
   } else if (passwordBytes > MAX_PASSWORD_BYTES) {
     errors.password = `رمز عبور نباید بیشتر از ${MAX_PASSWORD_BYTES} بایت باشد.`;
   }
@@ -64,7 +64,7 @@ export function validateWifiAccessPointCredentials(params: {
   }
 
   if (!trimmedSsid) {
-    errors.ssid = "برای تعیین رمز عبور سفارشی، نام شبکه (SSID) اکسس‌پوینت را هم وارد کنید.";
+    errors.ssid = "برای تعیین رمز عبور سفارشی، نام شبکه (SSID) اکسس‌پوینت را هم وارد کن.";
   } else if (ssidBytes > MAX_SSID_BYTES) {
     errors.ssid = `نام اکسس‌پوینت نباید بیشتر از ${MAX_SSID_BYTES} بایت UTF-8 باشد.`;
   }

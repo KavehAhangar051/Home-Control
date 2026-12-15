@@ -13,7 +13,10 @@ import {
   UpdateNotice,
 } from "../PlatformSettingsUI";
 import { formatPackageSize } from "./formatPackageSize";
-import { type OtaRelease, summarizeReleaseNotes } from "@/features/settings/services/ota/otaReleaseService";
+import {
+  type OtaRelease,
+  summarizeReleaseNotes,
+} from "@/features/settings/services/ota/otaReleaseService";
 
 export type OtaStatus =
   | "idle"
@@ -154,16 +157,16 @@ export default function DashboardUpdatePanel({
             >
               <div className="space-y-2">
                 <UpdateNotice tone="success">
-                  نسخه آماده است؛ برای اعمال، دکمه را نگه دارید.
+                  نسخه آماده است؛ برای اعمال، دکمه را نگه دار.
                 </UpdateNotice>
                 <HoldConfirmButton
                   label="اعمال و راه‌اندازی مجدد"
-                  holdingLabel="همچنان نگه دارید…"
+                  holdingLabel="همچنان نگه دار…"
                   confirmedLabel="در حال راه‌اندازی…"
                   dialog={{
                     label: "تأیید اعمال نسخه جدید",
                     question:
-                      "برای اعمال نسخه جدید، داشبورد یک‌بار راه‌اندازی مجدد می‌شود. پیش از ادامه، فرمان‌ها و عملیات جاری دستگاه‌ها را تمام کنید. ادامه می‌دهید؟",
+                      "برای اعمال نسخه جدید، داشبورد یک‌بار راه‌اندازی مجدد می‌شود. پیش از ادامه، فرمان‌ها و عملیات جاری دستگاه‌ها را تمام کن. ادامه می‌دهی؟",
                     cancel: "انصراف",
                     confirm: "اعمال و راه‌اندازی مجدد",
                   }}

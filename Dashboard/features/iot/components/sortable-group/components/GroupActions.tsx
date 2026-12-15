@@ -59,7 +59,7 @@ export default function GroupActions({
   const showAddLabel = !isDenseHeader && !isCompact && !isMobile;
 
   return (
-    <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
+    <div className="flex max-w-full flex-wrap items-center justify-end gap-1.5 @sm/group:flex-nowrap @sm/group:gap-2 shrink-0 relative">
       {canEditHardware && auxNode && onEditAuxNode && (
         <Tooltip>
           <TooltipTrigger
@@ -68,9 +68,7 @@ export default function GroupActions({
                 type="button"
                 onClick={onEditAuxNode}
                 aria-label={`ویرایش برد کمکی ${auxNode.name}`}
-                className={`inline-flex items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-secondary md:hover:border-accent3 md:hover:text-accent3 transition-colors duration-150 cursor-pointer ${
-                  isDenseHeader ? "size-7" : "size-8"
-                }`}
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-border-color bg-card-bg text-text-secondary md:hover:border-accent3 md:hover:text-accent3 transition-colors duration-150 cursor-pointer"
               >
                 <Pencil className="size-3.5 shrink-0" strokeWidth={1.75} />
               </button>
@@ -90,7 +88,7 @@ export default function GroupActions({
                 onClick={() => onAddPlaceholder(id)}
                 aria-label={`افزودن قطعه جدید به گروه ${id}`}
                 className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-border-color bg-card-bg text-text-primary md:hover:bg-accent3 md:hover:text-accent3-foreground md:hover:border-accent3 transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] [-webkit-tap-highlight-color:transparent] active:scale-[0.96] cursor-pointer font-sans font-medium ${
-                  isDenseHeader ? "size-7" : showAddLabel ? "h-8 px-2.5 text-xs" : "size-8"
+                  showAddLabel ? "min-h-11 px-2.5 text-xs" : "size-11"
                 }`}
               >
                 <Plus className="size-3.5 shrink-0" strokeWidth={1.75} />
@@ -107,7 +105,6 @@ export default function GroupActions({
         <LayoutSelector
           maxCols={maxCols}
           onColsChange={onColsChange}
-          parentGroupsCols={parentGroupsCols}
         />
       )}
 
@@ -125,7 +122,7 @@ export default function GroupActions({
                 aria-expanded={isSettingsOpen}
                 aria-label={`تنظیمات و مدیریت گروه ${id}`}
                 className={`rounded-lg border-border-color text-text-muted md:hover:text-text-primary cursor-pointer ${
-                  isDenseHeader ? "size-7 min-w-7 p-0" : "size-8 min-w-8 p-0"
+                  "size-11 min-w-11 p-0"
                 } ${
                   isSettingsOpen
                     ? "border-accent3 bg-accent3-transparent text-accent3 aria-pressed:bg-accent3-transparent"

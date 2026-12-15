@@ -245,6 +245,37 @@ const STATE_ALIASES = new Map<string, boolean>([
   ["بستش", false],
 ]);
 
+const GLUED_ACTION_SUFFIXES: readonly string[] = [
+  "غیرفعال",
+  "خاموش",
+  "روشن",
+  "ببند",
+  "فعال",
+  "وصل",
+  "قطع",
+  "بزن",
+  "باز",
+  "شود",
+  "کن",
+];
+
+const GLUED_ACTION_PREFIXES: readonly string[] = [
+  "غیرفعال",
+  "خاموش",
+  "روشن",
+  "ببند",
+  "فعال",
+  "وصل",
+  "قطع",
+  "باز",
+];
+
+const PERSIAN_VOWEL_LETTERS = new Set(["ا", "و", "ی"]);
+
+export interface VoiceWordSimilarityOptions {
+  exact?: boolean;
+}
+
 /**
  * Compact core Persian command verbs, states, and polite connectors for Vosk dynamic grammar.
  * Generic room/device nouns are intentionally omitted so the FST stays focused on the user's
@@ -319,6 +350,8 @@ const CONVERSATION_GUARD_GRAMMAR_ANCHORS = [
 const VOICE_PHRASE_CACHE_LIMIT = 256;
 const strictPhraseCache = new Map<string, string>();
 const semanticPhraseCache = new Map<string, string>();
+const foldedPhraseCache = new Map<string, string>();
+const splitGluedCache = new Map<string, string>();
 
 function normalizeDigits(value: string): string {
   return value.replace(/[۰-۹٠-٩]/g, (digit) => {
@@ -472,6 +505,23 @@ export function normalizeStrictVoicePhrase(value: string): string {
   return result;
 }
 
+/** Compare spellings across matching modes without merging distinct semantic aliases. */
+export function validateVoiceCommandPhrase(
+  phrase: string,
+  commands: readonly { id: string; phrase: string }[],
+  editingId: string | null,
+): "empty" | "duplicate" | null {
+  const normalized = normalizeStrictVoicePhrase(phrase);
+
+  if (!normalized) return "empty";
+
+  const duplicate = commands.some(
+    (cmd) => cmd.id !== editingId && normalizeStrictVoicePhrase(cmd.phrase) === normalized,
+  );
+
+  return duplicate ? "duplicate" : null;
+}
+
 /**
  * Folds colloquial Persian spoken stems into canonical written roots
  * (e.g. "آشپزخونه" -> "اشپزخانه", "خونه" -> "خانه", "پمپ/بمب" -> "بمب").
@@ -495,6 +545,245 @@ function normalizeSemanticWord(word: string): string {
   }
 
   return normalized;
+}
+
+/** Single-pass charCode homophone folding; equivalent to the seven chained Persian replace passes. */
+function foldPersianWordLetters(word: string): string {
+  let folded = "";
+
+  for (let i = 0; i < word.length; i++) {
+    const code = word.charCodeAt(i);
+
+    switch (code) {
+      case 0x063a: // غ
+        folded += "ق";
+        break;
+      case 0x0635: // ص
+      case 0x062b: // ث
+        folded += "س";
+        break;
+      case 0x0636: // ض
+      case 0x0638: // ظ
+      case 0x0630: // ذ
+        folded += "ز";
+        break;
+      case 0x0637: // ط
+        folded += "ت";
+        break;
+      case 0x062d: // ح
+        folded += "ه";
+        break;
+      case 0x0639: // ع
+      case 0x0621: // ء
+      case 0x0626: // ئ
+      case 0x0624: // ؤ
+        folded += "ا";
+        break;
+      case 0x0698: // ژ
+        folded += "ج";
+        break;
+      default:
+        folded += word[i];
+    }
+  }
+
+  return folded;
+}
+
+/**
+ * Folds Persian homophones and common offline ASR acoustic confusions for fallback recovery.
+ */
+export function foldPersianPhoneticFallback(value: string): string {
+  const cached = foldedPhraseCache.get(value);
+
+  if (cached !== undefined) return cached;
+
+  const strict = normalizeStrictVoicePhrase(value);
+
+  if (!strict) {
+    if (value.length <= 128) {
+      if (foldedPhraseCache.size >= VOICE_PHRASE_CACHE_LIMIT) {
+        foldedPhraseCache.clear();
+      }
+
+      foldedPhraseCache.set(value, "");
+    }
+
+    return "";
+  }
+
+  const words = strict.split(" ");
+  const out: string[] = [];
+
+  for (let i = 0; i < words.length; i++) {
+    const rawWord = words[i];
+
+    if (!rawWord) continue;
+
+    const semanticWord = normalizeSemanticWord(rawWord);
+    const state = STATE_ALIASES.get(semanticWord);
+
+    if (state !== undefined) {
+      out.push(state ? "روشن" : "خاموش");
+      continue;
+    }
+
+    out.push(foldPersianWordLetters(semanticWord));
+  }
+
+  const result = out.join(" ").trim();
+
+  if (value.length <= 128) {
+    if (foldedPhraseCache.size >= VOICE_PHRASE_CACHE_LIMIT) {
+      foldedPhraseCache.clear();
+    }
+
+    foldedPhraseCache.set(value, result);
+  }
+
+  return result;
+}
+
+/**
+ * Builds a Persian consonant skeleton to recover vowel-dropped or vowel-shifted ASR words.
+ */
+export function buildConsonantSkeleton(word: string): string {
+  const folded = foldPersianPhoneticFallback(word).replaceAll(" ", "");
+
+  if (!folded) return "";
+
+  if (folded.length <= 2) return folded;
+
+  let skeleton = PERSIAN_VOWEL_LETTERS.has(folded[0]) ? "ا" : folded[0];
+
+  for (let i = 1; i < folded.length; i++) {
+    const ch = folded[i];
+
+    if (PERSIAN_VOWEL_LETTERS.has(ch)) continue;
+
+    if (skeleton[skeleton.length - 1] !== ch) {
+      skeleton += ch;
+    }
+  }
+
+  return skeleton.length >= 2 ? skeleton : folded;
+}
+
+/**
+ * Splits glued Persian tokens where offline ASR omits spaces around action verbs.
+ */
+export function splitGluedPersianTokens(value: string): string {
+  const cached = splitGluedCache.get(value);
+
+  if (cached !== undefined) return cached;
+
+  const strict = normalizeStrictVoicePhrase(value);
+
+  if (!strict) {
+    if (value.length <= 128) {
+      if (splitGluedCache.size >= VOICE_PHRASE_CACHE_LIMIT) {
+        splitGluedCache.clear();
+      }
+
+      splitGluedCache.set(value, "");
+    }
+
+    return "";
+  }
+
+  const tokens = strict.split(" ");
+  const output: string[] = [];
+
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+
+    if (!token) continue;
+
+    if (token.length < 5) {
+      output.push(token);
+      continue;
+    }
+
+    let splitDone = false;
+
+    for (let s = 0; s < GLUED_ACTION_SUFFIXES.length; s++) {
+      const suffix = GLUED_ACTION_SUFFIXES[s];
+
+      if (token.length > suffix.length + 1 && token.endsWith(suffix)) {
+        const stem = token.slice(0, token.length - suffix.length);
+        output.push(stem, suffix);
+        splitDone = true;
+        break;
+      }
+    }
+
+    if (splitDone) continue;
+
+    for (let p = 0; p < GLUED_ACTION_PREFIXES.length; p++) {
+      const prefix = GLUED_ACTION_PREFIXES[p];
+
+      if (token.length > prefix.length + 1 && token.startsWith(prefix)) {
+        const rest = token.slice(prefix.length);
+        output.push(prefix, rest);
+        splitDone = true;
+        break;
+      }
+    }
+
+    if (!splitDone) {
+      output.push(token);
+    }
+  }
+
+  const result = output.join(" ").trim();
+
+  if (value.length <= 128) {
+    if (splitGluedCache.size >= VOICE_PHRASE_CACHE_LIMIT) {
+      splitGluedCache.clear();
+    }
+
+    splitGluedCache.set(value, result);
+  }
+
+  return result;
+}
+
+/**
+ * Checks whether two Persian voice words match directly or via phonetic/consonant fallback.
+ */
+export function areVoiceWordsEquivalent(
+  first: string,
+  second: string,
+  options?: VoiceWordSimilarityOptions,
+): boolean {
+  const a = normalizeStrictVoicePhrase(first);
+  const b = normalizeStrictVoicePhrase(second);
+
+  if (!a || !b) return false;
+
+  if (a === b) return true;
+
+  if (options?.exact) return false;
+
+  const foldedA = foldPersianPhoneticFallback(a);
+  const foldedB = foldPersianPhoneticFallback(b);
+
+  if (foldedA && foldedB && foldedA === foldedB) {
+    return true;
+  }
+
+  const minLen = Math.min(a.length, b.length);
+
+  if (minLen >= 3 && Math.abs(a.length - b.length) <= 2) {
+    const skeletonA = buildConsonantSkeleton(a);
+    const skeletonB = buildConsonantSkeleton(b);
+
+    if (skeletonA.length >= 3 && skeletonA === skeletonB) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 type CompoundVoiceTokenMatch =
@@ -1152,7 +1441,7 @@ let lastVoskGrammarMemo: VoskGrammarMemoEntry | null = null;
  * chatter is safely absorbed.
  */
 export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
-  const maxEntries = Math.max(32, Math.min(300, input.maxEntries ?? 220));
+  const maxEntries = Math.max(32, Math.min(320, input.maxEntries ?? 260));
   const wakeWord = input.wakeWord?.trim() ?? "";
   const segments = input.segments;
   const groupNames = input.groupNames;
@@ -1179,12 +1468,25 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
 
   const wakeLexicon = wakeWord ? addColloquialGrammarVariants(phrases, wakeWord) : "";
 
+  if (wakeLexicon.startsWith("هی ")) {
+    const tail = wakeLexicon.slice(3);
+    phrases.add(`ای ${tail}`);
+    phrases.add(`های ${tail}`);
+    if (tail.endsWith("خانه")) {
+      phrases.add(`ای ${tail.slice(0, -4)}خونه`);
+    }
+  }
+
   if (!commandsCount) {
     for (const phrase of [
       "روشن کن",
       "خاموش کن",
+      "روشنش کن",
+      "خاموشش کن",
       "باز کن",
+      "بازش کن",
       "ببند",
+      "ببندش",
       "اجرا کن",
       "درصد",
       "صفر یک دو سه چهار پنج شش هفت هشت نه ده",
@@ -1237,8 +1539,8 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
     phrases.add(CONVERSATION_GUARD_GRAMMAR_ANCHORS[i]);
   }
 
-  // Add compact "<segment> روشن" / "<segment> خاموش" command bigrams while headroom remains
-  // to boost Vosk's acoustic-language accuracy on real home control commands.
+  // Add compact "<segment> روشن کن" / "<segment> خاموش کن" & "<segment> روشن/خاموش" phrases
+  // while headroom remains to boost Vosk's acoustic-language accuracy on real Persian commands.
   const limitWithoutUnk = maxEntries - 1;
 
   // Spend only spare capacity on wake transitions. Keep the vocabulary and [unk] ahead of them.
@@ -1258,11 +1560,18 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
 
   for (let i = 0; i < controllableSegmentTitles.length && phrases.size < limitWithoutUnk; i++) {
     const title = controllableSegmentTitles[i];
-    phrases.add(`${title} روشن`);
+    phrases.add(`${title} روشن کن`);
 
-    if (phrases.size < limitWithoutUnk) {
-      phrases.add(`${title} خاموش`);
-    }
+    if (phrases.size < limitWithoutUnk) phrases.add(`${title} خاموش کن`);
+    if (phrases.size < limitWithoutUnk) phrases.add(`${title} روشن`);
+    if (phrases.size < limitWithoutUnk) phrases.add(`${title} خاموش`);
+  }
+
+  for (let i = 0; i < controllableSegmentTitles.length && phrases.size < limitWithoutUnk; i++) {
+    const title = controllableSegmentTitles[i];
+    phrases.add(`${title} رو روشن کن`);
+
+    if (phrases.size < limitWithoutUnk) phrases.add(`${title} رو خاموش کن`);
   }
 
   const list = Array.from(phrases).slice(0, limitWithoutUnk);

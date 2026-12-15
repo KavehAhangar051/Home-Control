@@ -158,6 +158,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   const [rangeId, setRangeId] = useState<RangeId>("6h");
   const [referenceNow, setReferenceNow] = useState(() => Date.now());
   const [thresholdsOpen, setThresholdsOpen] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
 
   const sensors = useMemo(
     () => segments.filter((segment) => segment.type === "analog_input" && !segment.isVirtual),
@@ -418,7 +419,12 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
       sensorName,
       gpio,
     }).then((csv) => {
-      downloadCsv(filename, csv);
+      const downloaded = downloadCsv(filename, csv);
+      setAnnouncement(
+        downloaded
+          ? `فایل داده‌های ${sensorName} آماده و دریافت شد.`
+          : "امکان دریافت فایل وجود ندارد.",
+      );
     });
   }, [chartPoints, rangeId, selectedSensor, unit]);
 
@@ -434,6 +440,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     setReferenceNow(Date.now());
     void clearSensorHistoryEntry(selectedSensor.id, next);
     broadcastUpdate(SENSOR_HISTORY_UPDATED_EVENT, next);
+    setAnnouncement(`تاریخچه ${selectedSensor.title || `سنسور ${selectedSensor.pin}`} پاک شد.`);
   }, [selectedSensor]);
 
   if (sensors.length === 0) {
@@ -446,7 +453,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
             </span>
             <h1 className="heading-hero">سنسور آنالوگی ثبت نشده</h1>
             <p className="max-w-sm text-sm leading-6 text-text-secondary">
-              از «پالایه و ماژول‌ها» یک ورودی آنالوگ مثل LM35 یا LDR اضافه کنید تا داده‌اش اینجا نمایش
+              از «پالایه و ماژول‌ها» یک ورودی آنالوگ مثل LM35 یا LDR اضافه کن تا داده‌اش اینجا نمایش
               داده شود.
             </p>
           </CardContent>
@@ -456,26 +463,32 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   }
 
   return (
-    <section dir="rtl" className="mx-auto w-full max-w-3xl space-y-fluid-sm">
-      <header className="flex flex-wrap items-center justify-between gap-fluid-xs">
+    <section
+      dir="rtl"
+      className="@container/sensor-analytics mx-auto min-w-0 w-full max-w-3xl space-y-fluid-sm"
+    >
+      <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {announcement}
+      </p>
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-fluid-xs @md/sensor-analytics:flex-nowrap">
         <div className="flex min-w-0 items-center gap-fluid-xs">
           <Activity className="size-5 shrink-0 text-accent3" aria-hidden="true" />
           <h1 className="heading-page">تحلیل سنسورها</h1>
         </div>
         <span
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
           className={cn(
             "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
             connectionOnline
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600"
-              : "border-amber-500/30 bg-amber-500/10 text-amber-600",
+              ? "border-success/30 bg-success/10 text-success"
+              : "border-warning/30 bg-warning/10 text-warning",
           )}
         >
           <span
             aria-hidden="true"
-            className={cn(
-              "size-1.5 rounded-full",
-              connectionOnline ? "bg-emerald-500" : "bg-amber-500",
-            )}
+            className={cn("size-1.5 rounded-full", connectionOnline ? "bg-success" : "bg-warning")}
           />
           {connectionOnline ? "زنده" : allPoints.length > 0 ? "تاریخچه" : "بدون اتصال"}
         </span>
@@ -507,15 +520,33 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
             animationsEnabled={animationsEnabled}
           />
 
-          <div className="flex min-h-11 items-center gap-1 rounded-xl border border-border-color bg-card-bg p-1">
-            {RANGE_OPTIONS.map((option) => (
+          <fieldset className="flex min-h-11 min-w-0 items-center gap-1 rounded-xl border border-border-color bg-card-bg p-1">
+            <legend className="sr-only">بازه زمانی داده‌های سنسور</legend>
+            {RANGE_OPTIONS.map((option, index) => (
               <button
                 key={option.id}
                 type="button"
                 aria-pressed={rangeId === option.id}
+                onKeyDown={(event) => {
+                  const rtl = event.currentTarget.closest("[dir=rtl]") !== null;
+                  let nextIndex = index;
+
+                  if (event.key === "ArrowRight") nextIndex = index + (rtl ? -1 : 1);
+                  else if (event.key === "ArrowLeft") nextIndex = index + (rtl ? 1 : -1);
+                  else if (event.key === "Home") nextIndex = 0;
+                  else if (event.key === "End") nextIndex = RANGE_OPTIONS.length - 1;
+                  else return;
+
+                  event.preventDefault();
+                  nextIndex = (nextIndex + RANGE_OPTIONS.length) % RANGE_OPTIONS.length;
+                  handleSelectRange(RANGE_OPTIONS[nextIndex].id);
+                  event.currentTarget.parentElement
+                    ?.querySelectorAll<HTMLButtonElement>("button")
+                    [nextIndex]?.focus();
+                }}
                 onClick={() => handleSelectRange(option.id)}
                 className={cn(
-                  "min-h-9 flex-1 cursor-pointer rounded-lg px-2 text-xs font-semibold tabular-nums [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                  "min-h-11 min-w-11 flex-1 cursor-pointer rounded-lg px-2 text-xs font-semibold tabular-nums [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
                   "transition-colors duration-150 motion-reduce:transition-none",
                   rangeId === option.id
                     ? "bg-accent3 text-accent3-foreground"
@@ -525,7 +556,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
                 {option.label}
               </button>
             ))}
-          </div>
+          </fieldset>
 
           <SensorTrendCard
             points={chartPoints}
@@ -545,24 +576,28 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
             onClear={clearSelectedHistory}
           />
 
-          <div className="overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid">
+          <div className="@container/threshold-disclosure min-w-0 overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid">
             <button
               type="button"
               aria-expanded={thresholdsOpen}
               aria-controls={panelId}
               onClick={() => setThresholdsOpen((open) => !open)}
-              className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-3 text-sm font-semibold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              className="flex min-h-11 w-full min-w-0 cursor-pointer flex-wrap items-center justify-between gap-2 px-3 text-sm font-semibold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
             >
               <span className="flex min-w-0 items-center gap-2">
                 <span className="truncate">آستانه هشدار</span>
-                <span className="truncate text-[11px] font-normal text-text-muted">
-                  {selectedThreshold?.min !== null && selectedThreshold?.min !== undefined
-                    ? `${formatValue(selectedThreshold.min, domain.decimals)}`
-                    : "—"}
+                <span className="truncate text-[11px] font-normal tabular-nums text-text-muted">
+                  <bdi dir="ltr">
+                    {selectedThreshold?.min !== null && selectedThreshold?.min !== undefined
+                      ? formatValue(selectedThreshold.min, domain.decimals)
+                      : "—"}
+                  </bdi>
                   {" تا "}
-                  {selectedThreshold?.max !== null && selectedThreshold?.max !== undefined
-                    ? `${formatValue(selectedThreshold.max, domain.decimals)}`
-                    : "—"}
+                  <bdi dir="ltr">
+                    {selectedThreshold?.max !== null && selectedThreshold?.max !== undefined
+                      ? `${formatValue(selectedThreshold.max, domain.decimals)} ${unit}`
+                      : "—"}
+                  </bdi>
                 </span>
               </span>
               <ChevronDown
@@ -573,15 +608,14 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
                 aria-hidden="true"
               />
             </button>
-            {thresholdsOpen && (
-              <div id={panelId} className="border-t border-border-color p-3">
-                <SensorThresholdEditor
-                  threshold={selectedThreshold ?? EMPTY_THRESHOLD}
-                  unit={unit}
-                  onChange={saveThreshold}
-                />
-              </div>
-            )}
+            <div id={panelId} hidden={!thresholdsOpen} className="border-t border-border-color p-3">
+              <SensorThresholdEditor
+                threshold={selectedThreshold ?? EMPTY_THRESHOLD}
+                unit={unit}
+                onChange={saveThreshold}
+                onSaved={() => setAnnouncement("تنظیم آستانه سنسور به‌روز شد.")}
+              />
+            </div>
           </div>
         </>
       )}

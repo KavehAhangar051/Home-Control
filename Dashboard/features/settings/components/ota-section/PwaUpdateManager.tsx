@@ -69,7 +69,7 @@ export default function PwaUpdateManager() {
               setError(null);
             } else if (installing.state === "redundant") {
               setState("error");
-              setError("دریافت نسخه جدید Service Worker ناموفق بود. دوباره تلاش کنید.");
+              setError("دریافت نسخه جدید Service Worker ناموفق بود. دوباره تلاش کن.");
             }
 
             if (installing.state === "installed" || installing.state === "redundant") {
@@ -139,7 +139,7 @@ export default function PwaUpdateManager() {
 
     if (!waiting) {
       setState("error");
-      setError("نسخه آماده فعال‌سازی پیدا نشد. دوباره نسخه جدید را بررسی کنید.");
+      setError("نسخه آماده فعال‌سازی پیدا نشد. دوباره نسخه جدید را بررسی کن.");
 
       return;
     }
@@ -166,16 +166,16 @@ export default function PwaUpdateManager() {
           {state === "available" && (
             <>
               <UpdateNotice tone="success">
-                نسخه آماده است؛ برای اعمال، دکمه را نگه دارید.
+                نسخه آماده است؛ برای اعمال، دکمه را نگه دار.
               </UpdateNotice>
               <HoldConfirmButton
                 label="اعمال و راه‌اندازی مجدد"
-                holdingLabel="همچنان نگه دارید…"
+                holdingLabel="همچنان نگه دار…"
                 confirmedLabel="در حال فعال‌سازی…"
                 dialog={{
                   label: "تأیید فعال‌سازی نسخه جدید",
                   question:
-                    "نسخه جدید آماده است. برای اعمال آن، داشبورد یک‌بار بارگذاری مجدد می‌شود. ابتدا عملیات جاری دستگاه‌ها را تمام کنید. ادامه می‌دهید؟",
+                    "نسخه جدید آماده است. برای اعمال آن، داشبورد یک‌بار بارگذاری مجدد می‌شود. ابتدا عملیات جاری دستگاه‌ها را تمام کن. ادامه می‌دهی؟",
                   cancel: "انصراف",
                   confirm: "اعمال نسخه جدید",
                 }}

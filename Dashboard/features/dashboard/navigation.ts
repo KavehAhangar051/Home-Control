@@ -67,7 +67,7 @@ export const WORKSPACE_VIEW_META: Record<WorkspaceView, WorkspaceViewMeta> = {
   automations: {
     id: "automations",
     title: "اتوماسیون‌ها",
-    description: "زمان‌بندی، شرط‌ها و عملیات خودکار خانه را مدیریت کنید",
+    description: "زمان‌بندی، شرط‌ها و عملیات خودکار خانه را مدیریت کن",
     navIcon: Clock3,
     sectionIcon: Clock3,
   },

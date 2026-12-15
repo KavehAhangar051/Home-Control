@@ -25,10 +25,13 @@ export function ScheduleFields({
   setRepeatCount,
   days,
   setDays,
+  daysInvalid = false,
+  timeInvalid = false,
+  errorMessageId,
 }: Pick<
   AutomationFormHookValue,
   "time" | "setTime" | "repeatCount" | "setRepeatCount" | "days" | "setDays"
->) {
+> & { daysInvalid?: boolean; timeInvalid?: boolean; errorMessageId?: string }) {
   const baseId = useId();
   const timeId = `${baseId}-time`;
   const repeatId = `${baseId}-repeat`;
@@ -44,8 +47,10 @@ export function ScheduleFields({
           value={time}
           onChange={setTime}
           showSeconds
-          className="bg-card-bg"
+          className="min-h-11 bg-card-bg [&_button]:min-w-11"
           aria-label="ساعت اجرا"
+          aria-invalid={timeInvalid || undefined}
+          aria-describedby={timeInvalid ? errorMessageId : undefined}
         />
       </div>
       <div className="col-span-2 min-w-0 @xl/card:col-span-1">
@@ -59,16 +64,20 @@ export function ScheduleFields({
           value={repeatCount}
           onChange={(e) => setRepeatCount(e.target.value === "" ? "" : Number(e.target.value))}
           placeholder="0 (بی‌نهایت)"
-          className="bg-card-bg"
+          dir="ltr"
+          className="min-h-11 bg-card-bg"
         />
         <p className="mt-1 text-xs leading-5 text-text-secondary">
           ۰ یعنی بدون محدودیت؛ مقدارهای دیگر حداکثر دفعات اجرای اتوماسیون را مشخص می‌کنند.
         </p>
       </div>
-      <div className="col-span-2">
-        <div className="block text-xs font-medium text-text-secondary mb-2">روزهای هفته</div>
+      <fieldset className="col-span-2 min-w-0">
+        <legend className="mb-2 block text-xs font-medium text-text-secondary">روزهای هفته</legend>
         <ToggleGroup
+          aria-label="روزهای هفته"
           multiple
+          aria-invalid={daysInvalid || undefined}
+          aria-describedby={daysInvalid ? errorMessageId : undefined}
           variant="outline"
           size="sm"
           spacing={2}
@@ -80,13 +89,13 @@ export function ScheduleFields({
             <ToggleGroupItem
               key={d.value}
               value={String(d.value)}
-              className="px-3 min-h-10 sm:min-h-8 rounded-lg text-xs font-medium aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground aria-pressed:border-accent3"
+              className="min-h-11 min-w-11 px-3 rounded-lg text-xs font-medium aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground aria-pressed:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
             >
               {d.label}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-      </div>
+      </fieldset>
     </>
   );
 }
@@ -98,6 +107,8 @@ export function TimerFields({
   setDelayMinutes,
   delaySeconds,
   setDelaySeconds,
+  invalid = false,
+  errorMessageId,
 }: Pick<
   AutomationFormHookValue,
   | "delayHours"
@@ -106,7 +117,7 @@ export function TimerFields({
   | "setDelayMinutes"
   | "delaySeconds"
   | "setDelaySeconds"
->) {
+> & { invalid?: boolean; errorMessageId?: string }) {
   const baseId = useId();
   const hoursId = `${baseId}-hours`;
   const minutesId = `${baseId}-minutes`;
@@ -125,7 +136,10 @@ export function TimerFields({
           value={delayHours}
           onChange={(e) => setDelayHours(e.target.value === "" ? "" : Number(e.target.value))}
           placeholder="مثال: 10"
-          className="bg-card-bg"
+          dir="ltr"
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? errorMessageId : undefined}
+          className="min-h-11 bg-card-bg"
         />
       </div>
       <div>
@@ -140,7 +154,10 @@ export function TimerFields({
           value={delayMinutes}
           onChange={(e) => setDelayMinutes(e.target.value === "" ? "" : Number(e.target.value))}
           placeholder="مثال: 30"
-          className="bg-card-bg"
+          dir="ltr"
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? errorMessageId : undefined}
+          className="min-h-11 bg-card-bg"
         />
       </div>
       <div>
@@ -155,7 +172,10 @@ export function TimerFields({
           value={delaySeconds}
           onChange={(e) => setDelaySeconds(e.target.value === "" ? "" : Number(e.target.value))}
           placeholder="مثال: 15"
-          className="bg-card-bg"
+          dir="ltr"
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? errorMessageId : undefined}
+          className="min-h-11 bg-card-bg"
         />
       </div>
     </div>
@@ -165,7 +185,10 @@ export function TimerFields({
 export function WeatherIntervalFields({
   intervalMinutes,
   setIntervalMinutes,
-}: Pick<AutomationFormHookValue, "intervalMinutes" | "setIntervalMinutes">) {
+  invalid = false,
+}: Pick<AutomationFormHookValue, "intervalMinutes" | "setIntervalMinutes"> & {
+  invalid?: boolean;
+}) {
   const intervalId = useId();
 
   return (
@@ -182,10 +205,11 @@ export function WeatherIntervalFields({
         onChange={(e) =>
           setIntervalMinutes(e.target.value === "" ? "" : Number(e.target.value) * 60)
         }
-        className="bg-card-bg"
+        className="min-h-11 bg-card-bg"
+        error={invalid ? "بازه بررسی آب‌وهوا را مشخص کن" : undefined}
       >
         <option value="" disabled>
-          انتخاب کنید…
+          انتخاب کن…
         </option>
         {Array.from({ length: 24 }, (_, i) => i + 1).map((h) => (
           <option key={h} value={h}>
@@ -206,6 +230,9 @@ export function WeatherConditionFields({
   setTemperatureCondition,
   temperatureThreshold,
   setTemperatureThreshold,
+  cityInvalid = false,
+  temperatureInvalid = false,
+  errorMessageId,
 }: Pick<
   AutomationFormHookValue,
   | "city"
@@ -216,7 +243,7 @@ export function WeatherConditionFields({
   | "setTemperatureCondition"
   | "temperatureThreshold"
   | "setTemperatureThreshold"
->) {
+> & { cityInvalid?: boolean; temperatureInvalid?: boolean; errorMessageId?: string }) {
   const baseId = useId();
   const cityId = `${baseId}-city`;
   const conditionId = `${baseId}-condition`;
@@ -235,7 +262,7 @@ export function WeatherConditionFields({
           نام شهر یا مختصات جغرافیایی
         </Label>
         <p className="mb-2 text-xs leading-5 text-text-secondary">
-          نام شهر را وارد کنید یا مختصات را به‌شکل عرض و طول جغرافیایی بنویسید.
+          نام شهر را وارد کن یا مختصات را به‌شکل عرض و طول جغرافیایی بنویس.
         </p>
         <div className="flex min-w-0 gap-2">
           <Input
@@ -245,8 +272,10 @@ export function WeatherConditionFields({
             onChange={(e) => setCity(e.target.value)}
             placeholder="مثال: Tehran یا 36.26,59.61"
             wrapperClassName="min-w-0 flex-1"
-            className="bg-card-bg"
+            className="min-h-11 bg-card-bg"
             dir="ltr"
+            aria-invalid={cityInvalid || undefined}
+            aria-describedby={cityInvalid ? errorMessageId : undefined}
           />
           <Tooltip>
             <TooltipTrigger
@@ -256,7 +285,7 @@ export function WeatherConditionFields({
                   type="button"
                   onClick={handleGetLocation}
                   disabled={isGettingLocation}
-                  className={`p-2.5 rounded-lg text-xs font-medium transition-[color,background-color,border-color,transform] duration-150 ease-out border flex items-center justify-center min-w-[44px] ${
+                  className={`p-2.5 rounded-lg text-xs font-medium transition-[color,background-color,border-color,transform] duration-150 ease-out border flex items-center justify-center min-h-11 min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                     isGettingLocation
                       ? "bg-card-bg border-border-color text-text-muted cursor-not-allowed"
                       : "bg-card-hover-bg border-border-color text-text-secondary md:hover:border-accent3 md:hover:text-accent3"
@@ -266,7 +295,7 @@ export function WeatherConditionFields({
                   {isGettingLocation ? (
                     <div className="size-5 border-2 border-accent3 border-t-transparent rounded-full animate-spin" />
                   ) : (
-                    <MapPin strokeWidth={1.5} className="size-5" />
+                    <MapPin strokeWidth={1.5} className="size-5" aria-hidden="true" />
                   )}
                 </Button>
               }
@@ -290,7 +319,7 @@ export function WeatherConditionFields({
                 setTemperatureCondition(val);
               }
             }}
-            className="bg-card-bg"
+            className="min-h-11 bg-card-bg"
           >
             <option value="greater">بیشتر از</option>
             <option value="less">کمتر از</option>
@@ -311,15 +340,17 @@ export function WeatherConditionFields({
               setTemperatureThreshold(e.target.value === "" ? "" : Number(e.target.value))
             }
             placeholder="مثال: 30"
-            className="bg-card-bg"
+            className="min-h-11 bg-card-bg"
             dir="ltr"
+            aria-invalid={temperatureInvalid || undefined}
+            aria-describedby={temperatureInvalid ? errorMessageId : undefined}
           />
         </div>
       </div>
       <div className="col-span-2 rounded-xl border border-border-color bg-card-bg px-3 pt-3 pb-2.5">
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <span className="text-xs font-medium text-text-secondary">تنظیم دقیق آستانه دما</span>
-          <span className="text-[11px] text-text-muted">خط‌کش را بکشید یا اسکرول کنید</span>
+          <span className="text-[11px] text-text-muted">خط‌کش را بکشید یا اسکرول کن</span>
         </div>
         <RulerPicker
           value={rulerTempValue}

@@ -130,16 +130,21 @@ export * from "./utils/outputDevice";
 export { validateEsp32Pin } from "./utils/pinValidation";
 
 export {
+  areVoiceWordsEquivalent,
+  buildConsonantSkeleton,
   buildVoskGrammarHints,
   type ConversationalStateClause,
   extractConversationalStateClauses,
   extractOrderedSemanticTokens,
   extractVoiceStateIntent,
+  foldPersianPhoneticFallback,
   isHumanAddressedSpeech,
   isVoicePhraseNegated,
   isVoiceStatusQuestion,
   normalizeSemanticVoicePhrase,
   normalizeStrictVoicePhrase,
   shouldIgnoreConversationalSpeech,
+  splitGluedPersianTokens,
+  validateVoiceCommandPhrase,
   type VoskGrammarHintInput,
 } from "./utils/voiceIntentMatching";

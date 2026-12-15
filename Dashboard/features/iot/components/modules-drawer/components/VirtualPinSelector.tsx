@@ -88,7 +88,7 @@ export default function VirtualPinSelector({
         <div className="space-y-1.5">
           <p className="text-base font-bold text-text-primary">هنوز برد کمکی ثبت نشده است</p>
           <p className="mx-auto max-w-sm text-xs leading-6 text-text-secondary sm:text-[13px]">
-            ابتدا یک برد کمکی با آدرس MAC ثبت کنید تا پایه‌های آن در این فهرست قابل انتخاب شوند.
+            ابتدا یک برد کمکی با آدرس MAC ثبت کن تا پایه‌های آن در این فهرست قابل انتخاب شوند.
           </p>
         </div>
         <button
@@ -189,7 +189,7 @@ export default function VirtualPinSelector({
         </div>
         {isNodeFull && (
           <p className="text-xs font-semibold leading-5 text-destructive">
-            ظرفیت این برد تکمیل شده است؛ یک برد دیگر انتخاب کنید یا ظرفیت را آزاد کنید.
+            ظرفیت این برد تکمیل شده است؛ یک برد دیگر انتخاب کن یا ظرفیت را آزاد کن.
           </p>
         )}
       </div>

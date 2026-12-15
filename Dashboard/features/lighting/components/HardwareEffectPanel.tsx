@@ -26,6 +26,7 @@ interface HardwareEffectPanelProps {
  */
 export default function HardwareEffectPanel({ lightingSegments }: HardwareEffectPanelProps) {
   const showToast = useIoTStore((s) => s.showToast);
+  const [announcement, setAnnouncement] = useState("");
 
   const [selectedPins, setSelectedPins] = useState<string[]>(() =>
     lightingSegments.slice(0, 4).map((s) => s.pin.trim()),
@@ -68,7 +69,8 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
     const pins = resolveManagedPins();
 
     if (pins.length === 0) {
-      showToast("حداقل یک خروجی روشنایی معتبر را انتخاب کنید.", "error");
+      setAnnouncement("حداقل یک خروجی روشنایی معتبر را انتخاب کن.");
+      showToast("حداقل یک خروجی روشنایی معتبر را انتخاب کن.", "error");
 
       return;
     }
@@ -78,9 +80,13 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
     const ok = publishStartLightingEffect({ pins, effect: normalized, durationSec });
 
     if (ok) {
-      showToast(`افکت مستقل روی ${pins.length} خروجی در ESP32 فعال شد.`, "success");
+      const message = `فرمان اجرای افکت برای ${pins.length} خروجی به ESP32 ارسال شد.`;
+      setAnnouncement(message);
+      showToast(message, "success");
     } else {
-      showToast("اتصال برقرار نیست؛ ارسال فرمان افکت به میکرو انجام نشد.", "error");
+      const message = "اتصال برقرار نیست؛ ارسال فرمان افکت به میکرو انجام نشد.";
+      setAnnouncement(message);
+      showToast(message, "error");
     }
   };
 
@@ -89,12 +95,17 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
     const ok = publishStopLightingEffect(pins, effectConfig.endBehavior);
 
     if (ok) {
-      showToast(
+      const message =
         pins.length > 0
           ? "فرمان توقف افکت روی خروجی‌های انتخاب‌شده ارسال شد."
-          : "تمام افکت‌های میکرو متوقف شدند.",
-        "info",
-      );
+          : "تمام افکت‌های میکرو متوقف شدند.";
+
+      setAnnouncement(message);
+      showToast(message, "info");
+    } else {
+      const message = "اتصال برقرار نیست؛ فرمان توقف افکت ارسال نشد.";
+      setAnnouncement(message);
+      showToast(message, "error");
     }
   };
 
@@ -102,15 +113,24 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
     const ok = publishStopLightingEffect([], effectConfig.endBehavior);
 
     if (ok) {
-      showToast("تمام افکت‌های فعال روی میکروکنترلر متوقف شدند.", "info");
+      const message = "فرمان توقف همه افکت‌های فعال به میکروکنترلر ارسال شد.";
+      setAnnouncement(message);
+      showToast(message, "info");
+    } else {
+      const message = "اتصال برقرار نیست؛ فرمان توقف افکت‌ها ارسال نشد.";
+      setAnnouncement(message);
+      showToast(message, "error");
     }
   };
 
   return (
-    <Card className="space-y-4 border-accent3/35 bg-card-bg p-4 sm:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <Card className="@container/hardware-effect min-w-0 space-y-4 border-accent3/35 bg-card-bg p-4 @sm/hardware-effect:p-5">
+      <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {announcement}
+      </p>
+      <div className="flex min-w-0 flex-col gap-3 @lg/hardware-effect:flex-row @lg/hardware-effect:items-center @lg/hardware-effect:justify-between">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <Cpu className="size-4 text-accent3" aria-hidden="true" />
             <h3 className="heading-item">اجرای مستقل افکت روی میکروکنترلر (دائمی)</h3>
           </div>
@@ -127,7 +147,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
             size="sm"
             disabled={lightingSegments.length === 0}
             onClick={handleStart}
-            className="gap-1.5 text-xs font-semibold"
+            className="min-h-11 min-w-11 gap-1.5 text-xs font-semibold"
           >
             <Play className="size-3.5 fill-current" aria-hidden="true" />
             <span>اجرا روی میکرو</span>
@@ -137,7 +157,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
             variant="outline"
             size="sm"
             onClick={handleStopSelected}
-            className="gap-1.5 text-xs font-semibold"
+            className="min-h-11 min-w-11 gap-1.5 text-xs font-semibold"
           >
             <Square className="size-3 fill-current" aria-hidden="true" />
             <span>توقف انتخابی</span>
@@ -147,7 +167,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
             variant="destructive"
             size="sm"
             onClick={handleStopAll}
-            className="gap-1.5 text-xs font-semibold"
+            className="min-h-11 min-w-11 gap-1.5 text-xs font-semibold"
           >
             <Square className="size-3 fill-current" aria-hidden="true" />
             <span>توقف همه افکت‌ها</span>
@@ -164,21 +184,21 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
             <button
               type="button"
               onClick={() => setSelectedPins(lightingSegments.map((s) => s.pin.trim()))}
-              className="text-xs font-semibold text-accent3 hover:underline"
+              className="min-h-11 min-w-11 rounded-md px-2 text-xs font-semibold text-accent3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
             >
               انتخاب همه
             </button>
             <button
               type="button"
               onClick={() => setSelectedPins([])}
-              className="text-xs text-text-muted hover:text-text-primary"
+              className="min-h-11 min-w-11 rounded-md px-2 text-xs text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
             >
               پاک کردن
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-2 @md/hardware-effect:grid-cols-2 @2xl/hardware-effect:grid-cols-3">
           {lightingSegments.map((seg) => {
             const pin = seg.pin.trim();
             const checked = selectedPins.includes(pin);
@@ -186,7 +206,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
             return (
               <Label
                 key={seg.id}
-                className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition-colors ${
+                className={`flex min-h-11 min-w-0 cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition-colors focus-within:ring-2 focus-within:ring-accent3 ${
                   checked
                     ? "border-accent3/60 bg-accent3/10 text-text-primary"
                     : "border-border-color bg-bg-primary/50 text-text-secondary"
@@ -194,7 +214,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
               >
                 <span className="flex items-center gap-2 min-w-0">
                   <Checkbox checked={checked} onCheckedChange={() => togglePin(pin)} />
-                  <span className="truncate font-semibold" title={seg.title}>
+                  <span className="min-w-0 truncate font-semibold" title={seg.title}>
                     {seg.title}
                   </span>
                 </span>
@@ -218,7 +238,7 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
           onChange={setEffectConfig}
         />
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-3 @lg/hardware-effect:grid-cols-2">
           <div>
             <Label htmlFor="hw-effect-duration" className="block text-xs font-semibold mb-1.5">
               حداکثر مدت اجرای زمان‌دار (ثانیه — ۰ یعنی بدون تایمر)
@@ -234,12 +254,12 @@ export default function HardwareEffectPanel({ lightingSegments }: HardwareEffect
                 const parsed = Number.parseInt(event.target.value, 10);
                 setDurationSec(Number.isFinite(parsed) ? Math.min(3600, Math.max(0, parsed)) : 0);
               }}
-              className="bg-card-bg-solid p-2 rounded-lg text-base text-left font-mono tabular-nums sm:text-xs"
+              className="min-h-11 w-full min-w-0 rounded-lg bg-card-bg-solid p-2 text-left text-base font-mono tabular-nums @sm/hardware-effect:text-xs"
             />
           </div>
           <p className="self-end text-[11px] leading-5 text-text-muted">
-            برای اتصال افکت به کلیدهای فیزیکی (تک‌کلیک، دابل‌کلیک یا ورودی آنالوگ) می‌توانید از بخش
-            تنظیمات کلید ← شرط‌ها نیز اقدام کنید.
+            برای اتصال افکت به کلیدهای فیزیکی (تک‌کلیک، دابل‌کلیک یا ورودی آنالوگ)، از بخش تنظیمات
+            کلید ← شرط‌ها اقدام کن.
           </p>
         </div>
       </div>

@@ -9,7 +9,7 @@ import { CheckCircle, XCircle } from "@/components/ui/hugeicons-groups/shell";
 import { cn } from "@/lib/utils";
 
 const actionSize =
-  "h-auto min-h-11 w-full min-w-0 whitespace-normal rounded-xl px-3 py-2 text-center font-semibold";
+  "h-auto min-h-11 w-full min-w-11 whitespace-normal rounded-xl px-3 py-2 text-center font-semibold";
 
 export const primaryAction = buttonVariants({ variant: "accent", className: actionSize });
 export const secondaryAction = buttonVariants({ variant: "outline", className: actionSize });
@@ -77,8 +77,9 @@ export function UpdateNotice({
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
+      aria-atomic="true"
       className={cn(
-        "flex min-w-0 items-start gap-2 rounded-lg border-s-2 px-2.5 py-2 text-xs leading-5 text-text-primary",
+        "flex min-w-0 items-start gap-2 rounded-lg border px-2.5 py-2 text-xs leading-5 text-text-primary",
         surface,
       )}
     >

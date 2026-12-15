@@ -107,7 +107,7 @@ function isReleaseOnlyChange(path) {
     path.startsWith(".github/") ||
     path.startsWith("docs/") ||
     path.startsWith("agents/") ||
-    ["AGENTS.md", "VERSIONING.md", "CHANGELOG.md", "README.md", "DESIGN.md", "ARCHITECTURE.md"].includes(path)
+    ["AGENTS.md", "VERSIONING.md", "CHANGELOG.md", "README.md", "DESIGN.md", "ARCHITECTURE.md", "CONTRIBUTING.md"].includes(path)
   );
 }
 
