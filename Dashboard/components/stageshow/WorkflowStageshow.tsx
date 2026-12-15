@@ -4,6 +4,7 @@ import {
   StageBar,
   StageCheck,
   StageCount,
+  StageLoopToggle,
   StageRollText,
   StageSwitch,
 } from "@/components/stageshow/StagePrimitives";
@@ -307,24 +308,7 @@ export default function WorkflowStageshow() {
           </div>
         </div>
       </div>
-      <div className="mt-2 flex justify-end">
-        <button
-          type="button"
-          aria-pressed={paused}
-          aria-label={
-            reducedMotion
-              ? "پخش خودکار با تنظیم حرکت فعلی غیرفعال است"
-              : paused
-                ? "ادامهٔ پیش‌نمایش"
-                : "توقف پیش‌نمایش"
-          }
-          disabled={reducedMotion}
-          onClick={() => setPaused((current) => !current)}
-          className="min-h-11 rounded-lg border border-border-color px-3 text-xs font-medium text-text-secondary transition-colors duration-150 ease-[var(--ease-out)] hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-card-bg-solid disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {reducedMotion ? "حرکت خاموش" : paused ? "ادامهٔ پیش‌نمایش" : "توقف پیش‌نمایش"}
-        </button>
-      </div>
+      <StageLoopToggle paused={paused} onPausedChange={setPaused} reducedMotion={reducedMotion} />
     </>
   );
 }

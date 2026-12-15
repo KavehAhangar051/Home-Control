@@ -21,7 +21,7 @@ import {
 import { validateEsp32Pin } from "@/features/iot/utils/pinValidation";
 import { toAsciiDigits } from "@/lib/persianText";
 
-const RECOMMENDED_DIGITAL_OUTPUT_PINS = [
+const RECOMMENDED_DIGITAL_PINS = [
   1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 38, 39,
 ] as const;
 
@@ -32,10 +32,6 @@ const SEGMENT_TYPE_LABELS = new Map<string, string>([
   ["input", "ورودی دیجیتال"],
   ["analog_input", "ورودی آنالوگ"],
 ]);
-
-const RECOMMENDED_DIGITAL_INPUT_PINS = [
-  1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 38, 39,
-] as const;
 
 interface PinSelectorProps {
   customPin: string;
@@ -116,9 +112,7 @@ export default function PinSelector({
     ? ADC1_ALLOWED_PINS
     : isAnalogOutput
       ? RECOMMENDED_PWM_PINS
-      : isDigitalInput
-        ? RECOMMENDED_DIGITAL_INPUT_PINS
-        : RECOMMENDED_DIGITAL_OUTPUT_PINS;
+      : RECOMMENDED_DIGITAL_PINS;
 
   const availableSuggestedPins = useMemo(() => {
     let free = 0;
