@@ -312,7 +312,6 @@ export default function FormDetailsInput({
       </div>
 
       <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border-color bg-bg-main/70 px-3.5 py-3">
-      >
         <span
           className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-accent3/25 bg-accent3/10 text-accent3"
           aria-hidden="true"
