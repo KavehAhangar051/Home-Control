@@ -1,6 +1,6 @@
 name: Deploy to GitHub Pages
 
-# Keep this workflow in the push path filter: changes to deployment and OTA handoff logic must pass the same quality/build gates.
+# Keep deployment and OTA handoff changes in this workflow's push path filter.
 
 on:
   push:
@@ -185,8 +185,8 @@ jobs:
       - name: Explain validated static-export fallback
         if: needs.deploy.result == 'skipped'
         run: |
-          echo "::notice::GitHub Pages hosting is disabled. Quality and the full static export passed, so the Capacitor OTA release may proceed."
-          echo "GitHub Pages deploy was disabled; the validated static export is eligible for the Capacitor OTA release." >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::GitHub Pages hosting is disabled. The production static export passed validation, so the Capacitor OTA release may proceed."
+          echo "GitHub Pages deploy was disabled; the validated static export is eligible for the Capacitor OTA release. Advisory quality checks run independently." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Dispatch Dashboard OTA publication after deployment
         env:
