@@ -24,7 +24,7 @@ function GroupGrid({ style, children }: { style: React.CSSProperties; children: 
       style={style}
     >
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -104,10 +104,9 @@ function SortableGroup({
   );
 
   return (
-    <div
+    <section
       ref={setGroupRef}
       style={style}
-      role="region"
       aria-label={`گروه ${id}، ${segmentCount} قطعه`}
       className="@container/group relative group/group-card w-full min-w-0 flex flex-col bezel-shell"
     >

@@ -311,7 +311,7 @@ export default function DashboardBlueprintStageshow() {
             <span className="font-mono text-xs font-bold text-accent3">
               <bdi dir="ltr">{String(step + 1).padStart(2, "0")}</bdi>
             </span>
-            <h4 className="text-sm font-semibold text-text-primary">{module.name}</h4>
+            <h4 className="heading-item">{module.name}</h4>
             <span className="col-span-2 text-xs leading-5 text-text-secondary sm:col-span-1">
               {phase === 0
                 ? `چیست: ${module.what}`
