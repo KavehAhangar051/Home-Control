@@ -1670,8 +1670,14 @@ tcp_receive(struct tcp_pcb *pcb)
 #endif /* TCP_QUEUE_OOSEQ */
 
 
-        /* Acknowledge the segment(s). */
-        tcp_ack(pcb);
+        /* Acknowledge the segment(s): send immediate ACK (piggybacked if app replies
+           in the same tcp_input cycle) for low-latency TCP_NODELAY PSH frames to
+           eliminate 250ms Delayed-ACK / Nagle stalls on interactive WebSocket traffic. */
+        if ((pcb->flags & TF_NODELAY) && (flags & TCP_PSH)) {
+          tcp_ack_now(pcb);
+        } else {
+          tcp_ack(pcb);
+        }
 
 #if LWIP_TCP_SACK_OUT
         if (LWIP_TCP_SACK_VALID(pcb, 0)) {

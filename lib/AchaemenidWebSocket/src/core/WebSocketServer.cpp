@@ -3,15 +3,52 @@
 #include "../parsers/WsServerParser.h"
 #include <Optimization/CompilerTraits.h>
 #include <Timer/Optimization/TimerAsm.h>
+#include <cstring>
 #include <utility>
+#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
+#include <lwip/sockets.h>
+#endif
 
 namespace uniuno {
+
+#if defined(ESP_LWIP_HAS_SOCK_RX_HOOK) && ESP_LWIP_HAS_SOCK_RX_HOOK
+static constexpr TaskPriority kWsActivePriority = TaskPriority::Realtime;
+#else
+static constexpr TaskPriority kWsActivePriority = TaskPriority::Normal;
+#endif
 
 AchaemenidWebSocketServer::AchaemenidWebSocketServer(IEventDispatcher* dispatcher, StateProvider stateProvider)
     : dispatcher_(dispatcher), parser_(dispatcher_, std::move(stateProvider)) {}
 
 AchaemenidWebSocketServer::~AchaemenidWebSocketServer() {
+#if defined(ESP_LWIP_HAS_SOCK_RX_HOOK) && ESP_LWIP_HAS_SOCK_RX_HOOK
+  if (serverListenFd_ >= 0) {
+    lwip_unregister_sock_rx_hook(serverListenFd_);
+    serverListenFd_ = -1;
+  }
+  for (uint8_t i = 0; i < clientCount; ++i) {
+    const int cfd = clients[i].getSocket();
+    if (cfd >= 0) {
+      lwip_unregister_sock_rx_hook(cfd);
+    }
+  }
+#endif
   serverTaskHandle_.cancel();
+}
+
+#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
+IRAM_ATTR
+#endif
+void AchaemenidWebSocketServer::onLwipSocketRx(int fd, void* ctx) {
+  auto* self = static_cast<AchaemenidWebSocketServer*>(ctx);
+  if (LIKELY(self != nullptr)) {
+    if (UNLIKELY(fd == self->serverListenFd_)) {
+      self->pendingAccept_.store(true, std::memory_order_release);
+    }
+    if (LIKELY(self->serverTaskHandle_.isValid())) {
+      self->serverTaskHandle_.wake();
+    }
+  }
 }
 
 void AchaemenidWebSocketServer::attachExecutor(Executor* executor) {
@@ -19,15 +56,19 @@ void AchaemenidWebSocketServer::attachExecutor(Executor* executor) {
   if (executor == nullptr) return;
   serverTaskHandle_ =
       executor->executeRawEventDriven(&AchaemenidWebSocketServer::serverTaskThunk, this,
-                                      clientCount > 0U ? TaskPriority::Normal : TaskPriority::Background);
+                                      clientCount > 0U ? kWsActivePriority : TaskPriority::Background);
   if (_isStarted) {
+#if defined(ESP_LWIP_HAS_SOCK_RX_HOOK) && ESP_LWIP_HAS_SOCK_RX_HOOK
+    serverTaskHandle_.scheduleAfter(WS_SERVER_FALLBACK_POLL_MS);
+#else
     serverTaskHandle_.scheduleAfter(clientCount > 0U ? WS_SERVER_POLL_INTERVAL_MS : WS_SERVER_ACCEPT_INTERVAL_MS);
+#endif
   }
 }
 
 void AchaemenidWebSocketServer::syncTaskPriority() {
   if (serverTaskHandle_.isValid()) {
-    serverTaskHandle_.setPriority(clientCount > 0U ? TaskPriority::Normal : TaskPriority::Background);
+    serverTaskHandle_.setPriority(clientCount > 0U ? kWsActivePriority : TaskPriority::Background);
   }
 }
 
@@ -63,12 +104,22 @@ void AchaemenidWebSocketServer::begin(uint16_t port) {
   if (_isStarted) return;
   server.listen(port);
   _isStarted = true;
+  serverListenFd_ = server.getSocket();
+#if defined(ESP_LWIP_HAS_SOCK_RX_HOOK) && ESP_LWIP_HAS_SOCK_RX_HOOK
+  if (serverListenFd_ >= 0) {
+    lwip_register_sock_rx_hook(serverListenFd_, &AchaemenidWebSocketServer::onLwipSocketRx, this);
+  }
+#endif
   const uint32_t nowCycles = uniuno::asm_opt::get_cpu_cycle_count();
   _lastAcceptCycle = nowCycles;
   _lastClientPollCycle = nowCycles;
   _lastAcceptMs = static_cast<uint32_t>(millis());
   if (serverTaskHandle_.isValid()) {
+#if defined(ESP_LWIP_HAS_SOCK_RX_HOOK) && ESP_LWIP_HAS_SOCK_RX_HOOK
+    serverTaskHandle_.scheduleAfter(WS_SERVER_FALLBACK_POLL_MS);
+#else
     serverTaskHandle_.scheduleAfter(WS_SERVER_ACCEPT_INTERVAL_MS);
+#endif
   }
   Serial.printf("[LocalWS] Server started on port %d\n", port);
 }
@@ -88,16 +139,35 @@ void AchaemenidWebSocketServer::acceptPendingClients() {
     clients[idx].onMessage([this, idx](const websockets::WebsocketsMessage& msg) { this->handleMessage(idx, msg); });
     clients[idx].onEvent(
         [this, idx](websockets::WebsocketsEvent event, const String& data) { this->handleEvent(idx, event, data); });
+
+#if defined(ESP_LWIP_HAS_SOCK_RX_HOOK) && ESP_LWIP_HAS_SOCK_RX_HOOK
+    const int clientFd = clients[idx].getSocket();
+    if (clientFd >= 0) {
+      lwip_register_sock_rx_hook(clientFd, &AchaemenidWebSocketServer::onLwipSocketRx, this);
+    }
+    // Drain any initial frame (e.g. client_hello) that arrived between accept() and hook registration.
+    if (clients[idx].isOpen()) {
+      clients[idx].poll();
+    }
+#endif
   }
 }
 
 void AchaemenidWebSocketServer::pollConnectedClients() {
   const uint8_t prevCount = clientCount;
   for (uint8_t i = 0; i < clientCount;) {
-    if (clients[i].available()) {
-      clients[i].poll();
+    // Poll directly without a preceding recv(MSG_PEEK) available() probe:
+    // poll() drains ready frames in zero-peek mode and only probes liveness when idle.
+    clients[i].poll();
+    if (LIKELY(clients[i].isOpen())) {
       ++i;
     } else {
+#if defined(ESP_LWIP_HAS_SOCK_RX_HOOK) && ESP_LWIP_HAS_SOCK_RX_HOOK
+      const int closedFd = clients[i].getSocket();
+      if (closedFd >= 0) {
+        lwip_unregister_sock_rx_hook(closedFd);
+      }
+#endif
       Serial.printf("[LocalWS] Client %d disconnected\n", i + 1);
       if (i < clientCount - 1) {
         const uint8_t lastIdx = clientCount - 1;
@@ -122,20 +192,26 @@ void AchaemenidWebSocketServer::pollAsyncStep() {
   if (UNLIKELY(!_isStarted)) return;
 
   const uint32_t nowMs = static_cast<uint32_t>(millis());
+  const bool acceptWoken = pendingAccept_.exchange(false, std::memory_order_acquire);
+
   if (clientCount == 0U) {
     acceptPendingClients();
     _lastAcceptMs = nowMs;
   } else {
     pollConnectedClients();
     if (clientCount < WS_SERVER_MAX_CLIENTS &&
-        uniuno::asm_opt::is_timer_expired(nowMs, _lastAcceptMs + WS_SERVER_ACCEPT_INTERVAL_MS)) {
+        (acceptWoken || uniuno::asm_opt::is_timer_expired(nowMs, _lastAcceptMs + WS_SERVER_ACCEPT_INTERVAL_MS))) {
       acceptPendingClients();
       _lastAcceptMs = nowMs;
     }
   }
 
   if (serverTaskHandle_.isValid()) {
+#if defined(ESP_LWIP_HAS_SOCK_RX_HOOK) && ESP_LWIP_HAS_SOCK_RX_HOOK
+    serverTaskHandle_.scheduleAfter(WS_SERVER_FALLBACK_POLL_MS);
+#else
     serverTaskHandle_.scheduleAfter(clientCount > 0U ? WS_SERVER_POLL_INTERVAL_MS : WS_SERVER_ACCEPT_INTERVAL_MS);
+#endif
   }
 }
 
@@ -186,13 +262,19 @@ void AchaemenidWebSocketServer::handleEvent(uint8_t idx, websockets::WebsocketsE
 }
 
 void AchaemenidWebSocketServer::broadcastState(const String& stateJson) {
-  broadcastState(stateJson.c_str());
+  broadcastState(stateJson.c_str(), stateJson.length());
 }
 
 void AchaemenidWebSocketServer::broadcastState(const char* stateJson) {
+  if (UNLIKELY(stateJson == nullptr || clientCount == 0U)) return;
+  broadcastState(stateJson, std::strlen(stateJson));
+}
+
+void AchaemenidWebSocketServer::broadcastState(const char* stateJson, size_t len) {
+  if (UNLIKELY(stateJson == nullptr || len == 0U || clientCount == 0U)) return;
   for (uint8_t i = 0; i < clientCount; ++i) {
-    if (clients[i].available()) {
-      clients[i].send(stateJson);
+    if (LIKELY(clients[i].isOpen())) {
+      clients[i].send(stateJson, len);
     }
   }
 }

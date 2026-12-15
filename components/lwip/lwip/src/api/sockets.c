@@ -68,6 +68,10 @@
 #include LWIP_HOOK_FILENAME
 #endif
 
+#if defined(ESP_LWIP) && ESP_LWIP && defined(ESP_LWIP_HAS_SOCK_RX_HOOK)
+#include "esp_attr.h"
+#endif
+
 /* If the netconn API is not required publicly, then we include the necessary
    files here to get the implementation */
 #if !LWIP_NETCONN
@@ -302,6 +306,39 @@ static void lwip_socket_drop_registered_mld6_memberships(int s);
 
 /** The global array of available sockets */
 static struct lwip_sock sockets[NUM_SOCKETS];
+
+#if defined(ESP_LWIP) && ESP_LWIP && defined(ESP_LWIP_HAS_SOCK_RX_HOOK)
+struct lwip_sock_rx_hook_entry {
+  lwip_sock_rx_hook_t fn;
+  void *ctx;
+};
+
+static DRAM_ATTR struct lwip_sock_rx_hook_entry s_sock_rx_hooks[NUM_SOCKETS];
+
+void
+lwip_register_sock_rx_hook(int s, lwip_sock_rx_hook_t fn, void *ctx)
+{
+  int idx = s - LWIP_SOCKET_OFFSET;
+  if ((idx < 0) || (idx >= NUM_SOCKETS)) {
+    return;
+  }
+  /* Store ctx before publishing fn with release semantics so tcpip_thread
+   * loading fn with acquire semantics always observes a consistent ctx. */
+  __atomic_store_n(&s_sock_rx_hooks[idx].fn, (lwip_sock_rx_hook_t)NULL, __ATOMIC_RELEASE);
+  s_sock_rx_hooks[idx].ctx = ctx;
+  __atomic_store_n(&s_sock_rx_hooks[idx].fn, fn, __ATOMIC_RELEASE);
+}
+
+void
+lwip_unregister_sock_rx_hook(int s)
+{
+  int idx = s - LWIP_SOCKET_OFFSET;
+  if ((idx < 0) || (idx >= NUM_SOCKETS)) {
+    return;
+  }
+  __atomic_store_n(&s_sock_rx_hooks[idx].fn, (lwip_sock_rx_hook_t)NULL, __ATOMIC_RELEASE);
+}
+#endif /* ESP_LWIP && ESP_LWIP_HAS_SOCK_RX_HOOK */
 
 #if LWIP_SOCKET_SELECT || LWIP_SOCKET_POLL
 #if LWIP_TCPIP_CORE_LOCKING
@@ -821,6 +858,10 @@ lwip_close(int s)
   err_t err;
 
   LWIP_DEBUGF(SOCKETS_DEBUG, ("lwip_close(%d)\n", s));
+
+#if defined(ESP_LWIP) && ESP_LWIP && defined(ESP_LWIP_HAS_SOCK_RX_HOOK)
+  lwip_unregister_sock_rx_hook(s);
+#endif
 
   sock = get_socket(s);
   if (!sock) {
@@ -2618,6 +2659,17 @@ event_callback(struct netconn *conn, enum netconn_evt evt, u16_t len)
   } else {
     SYS_ARCH_UNPROTECT(lev);
   }
+#if defined(ESP_LWIP) && ESP_LWIP && defined(ESP_LWIP_HAS_SOCK_RX_HOOK)
+  if ((evt == NETCONN_EVT_RCVPLUS) || (evt == NETCONN_EVT_ERROR)) {
+    int hook_idx = s - LWIP_SOCKET_OFFSET;
+    if ((hook_idx >= 0) && (hook_idx < NUM_SOCKETS)) {
+      lwip_sock_rx_hook_t rx_fn = __atomic_load_n(&s_sock_rx_hooks[hook_idx].fn, __ATOMIC_ACQUIRE);
+      if (rx_fn != NULL) {
+        rx_fn(s, s_sock_rx_hooks[hook_idx].ctx);
+      }
+    }
+  }
+#endif
   done_socket(sock);
 }
 

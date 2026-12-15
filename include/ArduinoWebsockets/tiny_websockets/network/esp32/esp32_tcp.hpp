@@ -55,10 +55,7 @@ public:
     if (available()) close();
   }
 
-protected:
-  int getSocket() const override {
-    return -1; // Not Implemented
-  }
+  int getSocket() const override { return server.fd(); }
 
 private:
   WiFiServer server;

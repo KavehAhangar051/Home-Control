@@ -5,6 +5,7 @@
 #include <Events/IEventDispatcher.h>
 #include <Optimization/CompilerTraits.h>
 #include <Optimization/FastFunction.h>
+#include <atomic>
 #include "WebSocketConfig.h"
 #include "../parsers/WsServerParser.h"
 
@@ -13,7 +14,8 @@
 namespace uniuno {
 
 /**
- * @brief Lightweight local WebSocket server with throttled adaptive polling.
+ * @brief Lightweight local WebSocket server with zero-latency LwIP RX wakeup
+ *        (when compiled against vendored LwIP) and adaptive fallback polling.
  */
 class AchaemenidWebSocketServer {
 public:
@@ -32,9 +34,11 @@ public:
   bool hasActiveDashboardClients() const;
   void broadcastState(const String& stateJson);
   void broadcastState(const char* stateJson);
+  void broadcastState(const char* stateJson, size_t len);
 
 private:
   static AsyncState serverTaskThunk(void* ctx);
+  static void onLwipSocketRx(int fd, void* ctx);
   void syncTaskPriority();
   void acceptPendingClients();
   void pollConnectedClients();
@@ -47,6 +51,8 @@ private:
   bool clientIdentified_[WS_SERVER_MAX_CLIENTS]{};
   uint8_t clientCount = 0;
   bool _isStarted = false;
+  int serverListenFd_ = -1;
+  std::atomic<bool> pendingAccept_{false};
   uint32_t _lastAcceptCycle = 0;
   uint32_t _lastClientPollCycle = 0;
   uint32_t _lastAcceptMs = 0;

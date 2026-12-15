@@ -19,9 +19,10 @@ static constexpr unsigned long WS_RETRY_DELAY_AFTER_MAX_FAILURES_MS = 60000UL;
 static constexpr unsigned long WS_NO_NETWORK_DELAY_MS = 1000UL;
 
 // Adaptive Polling Intervals (Eliminates continuous unthrottled socket queries and yield())
-static constexpr unsigned long WS_CLIENT_POLL_INTERVAL_MS = 15UL;   // 15ms (~66 Hz) for cloud socket
-static constexpr unsigned long WS_SERVER_ACCEPT_INTERVAL_MS = 50UL; // 50ms (~20 Hz) for server accept
-static constexpr unsigned long WS_SERVER_POLL_INTERVAL_MS = 15UL;   // 15ms (~66 Hz) for client poll
+static constexpr unsigned long WS_CLIENT_POLL_INTERVAL_MS = 15UL;    // 15ms (~66 Hz) for cloud socket
+static constexpr unsigned long WS_SERVER_ACCEPT_INTERVAL_MS = 50UL;  // 50ms (~20 Hz) for legacy accept polling
+static constexpr unsigned long WS_SERVER_POLL_INTERVAL_MS = 15UL;    // 15ms (~66 Hz) for legacy client polling
+static constexpr unsigned long WS_SERVER_FALLBACK_POLL_MS = 100UL;   // 100ms safety net when LwIP RX hook is active
 
 // FreeRTOS task parameters
 static constexpr uint32_t WS_CONNECT_TASK_STACK = 8192;

@@ -98,7 +98,7 @@ static void publishLocalOrMqttState(const char* payload, size_t len, bool warnOn
                                     const char* source = nullptr) {
   if (payload == nullptr || len == 0) return;
   if (wsServer != nullptr) {
-    wsServer->broadcastState(payload);
+    wsServer->broadcastState(payload, len);
   }
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
   if (bleServer != nullptr) {
@@ -196,18 +196,20 @@ auto onPinChangeRequest = [](PinStateChangeRequestEvent* evt) {
     const int16_t actualAnalog = pinManager.getPinAnalogValue(evt->pin);
     const uint8_t actualRes = pinManager.getPinPwmResolution(evt->pin);
 
+    // Dispatch state feedback to local WebSocket dashboard BEFORE Serial UART logging
+    // so UART TX FIFO stalls can never add latency to the command-to-UI confirmation path.
+    // Only suppress Cloudflare sync for commands that originated from Cloudflare.
+    // MQTT and local WebSocket changes must be reported to the durable state owner.
+    const bool syncCloudflare = (evt->origin != PinStateChangeOrigin::Cloudflare);
+    PinStateChangedEvent changedEvt{evt->pin, actualState, syncCloudflare, evt->origin, actualAnalog, actualRes};
+    eventBus.dispatch(changedEvt);
+
     if (actualAnalog >= 0) {
       INFOF("[Event] Pin %d PWM changed to %d (%u-bit, %s) via Request", evt->pin, static_cast<int>(actualAnalog),
             static_cast<unsigned int>(actualRes), actualState ? "ON" : "OFF");
     } else {
       INFOF("[Event] Pin %d state changed to %s via Request", evt->pin, actualState ? "ON" : "OFF");
     }
-
-    // Only suppress Cloudflare sync for commands that originated from Cloudflare.
-    // MQTT and local WebSocket changes must be reported to the durable state owner.
-    const bool syncCloudflare = (evt->origin != PinStateChangeOrigin::Cloudflare);
-    PinStateChangedEvent changedEvt{evt->pin, actualState, syncCloudflare, evt->origin, actualAnalog, actualRes};
-    eventBus.dispatch(changedEvt);
 
     // Handle Auto-Off if requested (works for both digital outputs and PWM analog_output)
     if (actualState && evt->auto_off > 0) {

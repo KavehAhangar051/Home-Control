@@ -59,10 +59,16 @@ public:
 
   virtual ~GenericEspTcpClient() { client.stop(); }
 
+  int getSocket() const override {
+#ifdef ESP32
+    return client.fd();
+#else
+    return -1;
+#endif
+  }
+
 protected:
   WifiClientImpl client;
-
-  int getSocket() const override { return -1; }
 };
 } // namespace network
 } // namespace websockets

@@ -232,10 +232,10 @@ void setupWebSocket() {
 #if ACHAEMENID_TARGET_ESP32S3
   static uniuno::AchaemenidWebSocketClient* wsClientInstance =
       uniuno::psramNew<uniuno::AchaemenidWebSocketClient>(&eventBus, stateProvider);
-  static uniuno::AchaemenidWebSocketServer* wsServerInstance =
-      uniuno::psramNew<uniuno::AchaemenidWebSocketServer>(&eventBus, stateProvider);
+  // Keep local WebSocket server in zero-wait-state internal SRAM for minimum dashboard latency.
+  static uniuno::AchaemenidWebSocketServer wsServerInstance(&eventBus, stateProvider);
   wsClient = wsClientInstance;
-  wsServer = wsServerInstance;
+  wsServer = &wsServerInstance;
 #else
   static uniuno::AchaemenidWebSocketClient wsClientInstance(&eventBus, stateProvider);
   static uniuno::AchaemenidWebSocketServer wsServerInstance(&eventBus, stateProvider);
