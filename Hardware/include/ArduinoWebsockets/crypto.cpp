@@ -4,7 +4,11 @@
 
 #if defined(ESP32) && ACHAEMENID_ENABLE_HW_SHA1
 #include <esp_idf_version.h>
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+#include <psa/crypto.h>
+#else
 #include <mbedtls/sha1.h>
+#endif
 #else
 #include <tiny_websockets/internals/wscrypto/sha1.hpp>
 #endif
@@ -29,7 +33,19 @@ WSString base64Decode(WSString data) {
 WSString websocketsHandshakeEncodeKey(WSString key) {
 #if defined(ESP32) && ACHAEMENID_ENABLE_HW_SHA1
   static constexpr char kWsGuid[] = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
-  uint8_t digest[20];
+  uint8_t digest[20] = {};
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+  (void)psa_crypto_init();
+  psa_hash_operation_t op = PSA_HASH_OPERATION_INIT;
+  size_t hashLen = 0;
+  if (psa_hash_setup(&op, PSA_ALG_SHA_1) == PSA_SUCCESS) {
+    if (psa_hash_update(&op, reinterpret_cast<const uint8_t*>(key.c_str()), key.size()) != PSA_SUCCESS ||
+        psa_hash_update(&op, reinterpret_cast<const uint8_t*>(kWsGuid), sizeof(kWsGuid) - 1) != PSA_SUCCESS ||
+        psa_hash_finish(&op, digest, sizeof(digest), &hashLen) != PSA_SUCCESS) {
+      psa_hash_abort(&op);
+    }
+  }
+#else
   mbedtls_sha1_context ctx;
   mbedtls_sha1_init(&ctx);
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
@@ -44,6 +60,7 @@ WSString websocketsHandshakeEncodeKey(WSString key) {
   mbedtls_sha1_finish_ret(&ctx, digest);
 #endif
   mbedtls_sha1_free(&ctx);
+#endif
   return internals::base64_encode(digest, sizeof(digest));
 #else
   char base64[30];
