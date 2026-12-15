@@ -255,12 +255,219 @@ lwip_standard_chksum(const void *dataptr, int len)
 }
 #endif
 
+#if (LWIP_CHKSUM_ALGORITHM == 4) /* Xtensa / 32-bit unrolled fast checksum */
+#if defined(__GNUC__)
+typedef u16_t __attribute__((may_alias)) lwip_u16_alias_t;
+typedef u32_t __attribute__((may_alias)) lwip_u32_alias_t;
+#define LWIP_CHKSUM_LIKELY(x)   __builtin_expect(!!(x), 1)
+#define LWIP_CHKSUM_UNLIKELY(x) __builtin_expect(!!(x), 0)
+#else
+typedef u16_t lwip_u16_alias_t;
+typedef u32_t lwip_u32_alias_t;
+#define LWIP_CHKSUM_LIKELY(x)   (x)
+#define LWIP_CHKSUM_UNLIKELY(x) (x)
+#endif
+
+/**
+ * High-throughput Internet checksum optimized for ESP32 / ESP32-S3 (Xtensa)
+ * with a portable 32-bit branchless fallback for RISC-V / host builds.
+ *
+ * Works for any alignment and any len up to 0x20000 (131072 bytes).
+ * Returns the exact non-inverted host-order 1's-complement sum matching
+ * LWIP_CHKSUM_ALGORITHM == 2.
+ */
+u16_t
+lwip_standard_chksum(const void *dataptr, int len)
+{
+#if BYTE_ORDER == LITTLE_ENDIAN
+  const u8_t *pb = (const u8_t *)dataptr;
+  const lwip_u16_alias_t *ps;
+  u32_t sum = 0;
+  int odd;
+
+  if (LWIP_CHKSUM_UNLIKELY(len <= 0)) {
+    return 0;
+  }
+
+  /* Fast path for standard 20-byte IPv4 / TCP headers (4-byte aligned):
+   * hit on virtually every TCP TX packet when TCP_CHECKSUM_ON_COPY==1. */
+  if (len == 20 && (((mem_ptr_t)pb & 3) == 0)) {
+    const lwip_u32_alias_t *p32 = (const lwip_u32_alias_t *)(const void *)pb;
+    u32_t w0 = p32[0];
+    u32_t w1 = p32[1];
+    u32_t w2 = p32[2];
+    u32_t w3 = p32[3];
+    u32_t w4 = p32[4];
+    sum = (w0 & 0xFFFFUL) + (w0 >> 16)
+        + (w1 & 0xFFFFUL) + (w1 >> 16)
+        + (w2 & 0xFFFFUL) + (w2 >> 16)
+        + (w3 & 0xFFFFUL) + (w3 >> 16)
+        + (w4 & 0xFFFFUL) + (w4 >> 16);
+    sum = FOLD_U32T(sum);
+    sum = FOLD_U32T(sum);
+    return (u16_t)sum;
+  }
+
+  odd = (int)((mem_ptr_t)pb & 1);
+  if (LWIP_CHKSUM_UNLIKELY(odd)) {
+    sum = ((u32_t)(*pb++)) << 8;
+    len--;
+  }
+
+  ps = (const lwip_u16_alias_t *)(const void *)pb;
+
+#if defined(__XTENSA__) && defined(__GNUC__)
+  /* 32-byte unrolled Xtensa loop (interleaved l16ui/add eliminates load-use
+   * stalls and avoids hardware LBEG/LEND/LCOUNT register hazards). */
+  if (len >= 32) {
+    u32_t blocks = (u32_t)len >> 5;
+    u32_t t0, t1;
+    __asm__ __volatile__(
+      "1:\n\t"
+      "l16ui %[t0], %[ps], 0\n\t"
+      "l16ui %[t1], %[ps], 2\n\t"
+      "add   %[sum], %[sum], %[t0]\n\t"
+      "l16ui %[t0], %[ps], 4\n\t"
+      "add   %[sum], %[sum], %[t1]\n\t"
+      "l16ui %[t1], %[ps], 6\n\t"
+      "add   %[sum], %[sum], %[t0]\n\t"
+      "l16ui %[t0], %[ps], 8\n\t"
+      "add   %[sum], %[sum], %[t1]\n\t"
+      "l16ui %[t1], %[ps], 10\n\t"
+      "add   %[sum], %[sum], %[t0]\n\t"
+      "l16ui %[t0], %[ps], 12\n\t"
+      "add   %[sum], %[sum], %[t1]\n\t"
+      "l16ui %[t1], %[ps], 14\n\t"
+      "add   %[sum], %[sum], %[t0]\n\t"
+      "l16ui %[t0], %[ps], 16\n\t"
+      "add   %[sum], %[sum], %[t1]\n\t"
+      "l16ui %[t1], %[ps], 18\n\t"
+      "add   %[sum], %[sum], %[t0]\n\t"
+      "l16ui %[t0], %[ps], 20\n\t"
+      "add   %[sum], %[sum], %[t1]\n\t"
+      "l16ui %[t1], %[ps], 22\n\t"
+      "add   %[sum], %[sum], %[t0]\n\t"
+      "l16ui %[t0], %[ps], 24\n\t"
+      "add   %[sum], %[sum], %[t1]\n\t"
+      "l16ui %[t1], %[ps], 26\n\t"
+      "add   %[sum], %[sum], %[t0]\n\t"
+      "l16ui %[t0], %[ps], 28\n\t"
+      "add   %[sum], %[sum], %[t1]\n\t"
+      "l16ui %[t1], %[ps], 30\n\t"
+      "add   %[sum], %[sum], %[t0]\n\t"
+      "addi  %[ps], %[ps], 32\n\t"
+      "add   %[sum], %[sum], %[t1]\n\t"
+      "addi  %[cnt], %[cnt], -1\n\t"
+      "bnez  %[cnt], 1b\n\t"
+      : [ps] "+r"(ps), [sum] "+r"(sum), [cnt] "+r"(blocks),
+        [t0] "=&r"(t0), [t1] "=&r"(t1)
+      :
+      : "memory"
+    );
+    len &= 31;
+  }
+
+  while (len >= 8) {
+    sum += ps[0];
+    sum += ps[1];
+    sum += ps[2];
+    sum += ps[3];
+    ps += 4;
+    len -= 8;
+  }
+#else /* Portable 32-bit branchless fallback (e.g. RISC-V / host) */
+  if ((((mem_ptr_t)ps & 3) != 0) && (len >= 2)) {
+    sum += *ps++;
+    len -= 2;
+  }
+  {
+    const lwip_u32_alias_t *pl = (const lwip_u32_alias_t *)(const void *)ps;
+    while (len >= 16) {
+      u32_t w0 = pl[0];
+      u32_t w1 = pl[1];
+      u32_t w2 = pl[2];
+      u32_t w3 = pl[3];
+      sum += (w0 & 0xFFFFUL) + (w0 >> 16);
+      sum += (w1 & 0xFFFFUL) + (w1 >> 16);
+      sum += (w2 & 0xFFFFUL) + (w2 >> 16);
+      sum += (w3 & 0xFFFFUL) + (w3 >> 16);
+      pl += 4;
+      len -= 16;
+    }
+    while (len >= 4) {
+      u32_t w = *pl++;
+      sum += (w & 0xFFFFUL) + (w >> 16);
+      len -= 4;
+    }
+    ps = (const lwip_u16_alias_t *)(const void *)pl;
+  }
+#endif
+
+  while (len >= 2) {
+    sum += *ps++;
+    len -= 2;
+  }
+
+  if (len > 0) {
+    sum += *(const u8_t *)ps;
+  }
+
+  sum = FOLD_U32T(sum);
+  sum = FOLD_U32T(sum);
+
+  if (LWIP_CHKSUM_UNLIKELY(odd)) {
+    sum = SWAP_BYTES_IN_WORD(sum);
+  }
+
+  return (u16_t)sum;
+#else /* Big-endian fallback */
+  const u8_t *pb = (const u8_t *)dataptr;
+  const u16_t *ps;
+  u16_t t = 0;
+  u32_t sum = 0;
+  int odd = ((mem_ptr_t)pb & 1);
+
+  if (odd && len > 0) {
+    ((u8_t *)&t)[1] = *pb++;
+    len--;
+  }
+  ps = (const u16_t *)(const void *)pb;
+  while (len > 1) {
+    sum += *ps++;
+    len -= 2;
+  }
+  if (len > 0) {
+    ((u8_t *)&t)[0] = *(const u8_t *)ps;
+  }
+  sum += t;
+  sum = FOLD_U32T(sum);
+  sum = FOLD_U32T(sum);
+  if (odd) {
+    sum = SWAP_BYTES_IN_WORD(sum);
+  }
+  return (u16_t)sum;
+#endif
+}
+#endif /* (LWIP_CHKSUM_ALGORITHM == 4) */
+
 /** Parts of the pseudo checksum which are common to IPv4 and IPv6 */
 static u16_t
 inet_cksum_pseudo_base(struct pbuf *p, u8_t proto, u16_t proto_len, u32_t acc)
 {
   struct pbuf *q;
   int swapped = 0;
+
+  /* Fast path: single-pbuf packet (standard on ESP-IDF Wi-Fi RX and
+   * LWIP_NETIF_TX_SINGLE_PBUF TX). Avoids chain loop and redundant swaps. */
+  if ((p != NULL) && (p->next == NULL)) {
+    acc += LWIP_CHKSUM(p->payload, p->len);
+    acc += (u32_t)lwip_htons((u16_t)proto);
+    acc += (u32_t)lwip_htons(proto_len);
+    acc = FOLD_U32T(acc);
+    acc = FOLD_U32T(acc);
+    LWIP_DEBUGF(INET_DEBUG, ("inet_chksum_pseudo(): single pbuf lwip_chksum()=%"X32_F"\n", acc));
+    return (u16_t)~(acc & 0xffffUL);
+  }
 
   /* iterate through all pbuf in chain */
   for (q = p; q != NULL; q = q->next) {
@@ -402,6 +609,20 @@ inet_cksum_pseudo_partial_base(struct pbuf *p, u8_t proto, u16_t proto_len,
   struct pbuf *q;
   int swapped = 0;
   u16_t chklen;
+
+  /* Fast path: requested partial length lies within the first pbuf (always
+   * true for TCP header checksum in tcp_output_segment with TCP_CHECKSUM_ON_COPY). */
+  if ((p != NULL) && (chksum_len <= p->len)) {
+    if (chksum_len > 0) {
+      acc += LWIP_CHKSUM(p->payload, chksum_len);
+    }
+    acc += (u32_t)lwip_htons((u16_t)proto);
+    acc += (u32_t)lwip_htons(proto_len);
+    acc = FOLD_U32T(acc);
+    acc = FOLD_U32T(acc);
+    LWIP_DEBUGF(INET_DEBUG, ("inet_chksum_pseudo(): partial single pbuf lwip_chksum()=%"X32_F"\n", acc));
+    return (u16_t)~(acc & 0xffffUL);
+  }
 
   /* iterate through all pbuf in chain */
   for (q = p; (q != NULL) && (chksum_len > 0); q = q->next) {
@@ -605,4 +826,213 @@ lwip_chksum_copy(void *dst, const void *src, u16_t len)
   MEMCPY(dst, src, len);
   return LWIP_CHKSUM(dst, len);
 }
-#endif /* (LWIP_CHKSUM_COPY_ALGORITHM == 1) */
+#elif (LWIP_CHKSUM_COPY_ALGORITHM == 2) /* Single-pass fused copy + checksum */
+#if !defined(LWIP_CHKSUM_ALGORITHM) || (LWIP_CHKSUM_ALGORITHM != 4)
+#if defined(__GNUC__)
+typedef u16_t __attribute__((may_alias)) lwip_u16_alias_t;
+typedef u32_t __attribute__((may_alias)) lwip_u32_alias_t;
+#else
+typedef u16_t lwip_u16_alias_t;
+typedef u32_t lwip_u32_alias_t;
+#endif
+#endif
+
+/**
+ * Single-pass fused copy + Internet checksum optimized for ESP32 / ESP32-S3.
+ * Eliminates the 2nd DRAM/PSRAM memory pass during tcp_write() and udp_send().
+ * Returns the exact non-inverted host-order 1's-complement sum matching LWIP_CHKSUM().
+ */
+u16_t
+lwip_chksum_copy(void *dst, const void *src, u16_t len)
+{
+#if BYTE_ORDER == LITTLE_ENDIAN
+  const u8_t *s = (const u8_t *)src;
+  u8_t *d = (u8_t *)dst;
+  u32_t sum = 0;
+  mem_ptr_t xor_align;
+  int odd;
+
+  if (len == 0) {
+    return 0;
+  }
+
+  xor_align = ((mem_ptr_t)s ^ (mem_ptr_t)d);
+
+  /* Fast Path A: src and dst share the same 4-byte alignment phase.
+   * Uses 32-bit loads/stores (halving PSRAM/DRAM store pressure). */
+  if ((xor_align & 3) == 0) {
+    odd = (int)((mem_ptr_t)s & 1);
+    if (odd) {
+      u8_t b = *s++;
+      *d++ = b;
+      sum = ((u32_t)b) << 8;
+      len--;
+    }
+
+    if ((((mem_ptr_t)s & 3) != 0) && (len >= 2)) {
+      u16_t h = *(const lwip_u16_alias_t *)(const void *)s;
+      *(lwip_u16_alias_t *)(void *)d = h;
+      sum += h;
+      s += 2;
+      d += 2;
+      len = (u16_t)(len - 2);
+    }
+
+#if defined(__XTENSA__) && defined(__GNUC__)
+    if (len >= 16) {
+      u32_t blocks = (u32_t)len >> 4;
+      u32_t w0, w1, lo, hi;
+      __asm__ __volatile__(
+        "1:\n\t"
+        "l32i  %[w0], %[s], 0\n\t"
+        "l32i  %[w1], %[s], 4\n\t"
+        "s32i  %[w0], %[d], 0\n\t"
+        "extui %[lo], %[w0], 0, 16\n\t"
+        "extui %[hi], %[w0], 16, 16\n\t"
+        "s32i  %[w1], %[d], 4\n\t"
+        "add   %[sum], %[sum], %[lo]\n\t"
+        "add   %[sum], %[sum], %[hi]\n\t"
+        "extui %[lo], %[w1], 0, 16\n\t"
+        "extui %[hi], %[w1], 16, 16\n\t"
+        "l32i  %[w0], %[s], 8\n\t"
+        "add   %[sum], %[sum], %[lo]\n\t"
+        "l32i  %[w1], %[s], 12\n\t"
+        "add   %[sum], %[sum], %[hi]\n\t"
+        "s32i  %[w0], %[d], 8\n\t"
+        "extui %[lo], %[w0], 0, 16\n\t"
+        "extui %[hi], %[w0], 16, 16\n\t"
+        "s32i  %[w1], %[d], 12\n\t"
+        "add   %[sum], %[sum], %[lo]\n\t"
+        "add   %[sum], %[sum], %[hi]\n\t"
+        "extui %[lo], %[w1], 0, 16\n\t"
+        "extui %[hi], %[w1], 16, 16\n\t"
+        "addi  %[s], %[s], 16\n\t"
+        "addi  %[d], %[d], 16\n\t"
+        "add   %[sum], %[sum], %[lo]\n\t"
+        "add   %[sum], %[sum], %[hi]\n\t"
+        "addi  %[cnt], %[cnt], -1\n\t"
+        "bnez  %[cnt], 1b\n\t"
+        : [s] "+r"(s), [d] "+r"(d), [sum] "+r"(sum), [cnt] "+r"(blocks),
+          [w0] "=&r"(w0), [w1] "=&r"(w1), [lo] "=&r"(lo), [hi] "=&r"(hi)
+        :
+        : "memory"
+      );
+      len = (u16_t)(len & 15);
+    }
+#else
+    while (len >= 16) {
+      const lwip_u32_alias_t *s32 = (const lwip_u32_alias_t *)(const void *)s;
+      lwip_u32_alias_t *d32 = (lwip_u32_alias_t *)(void *)d;
+      u32_t w0 = s32[0];
+      u32_t w1 = s32[1];
+      u32_t w2 = s32[2];
+      u32_t w3 = s32[3];
+      d32[0] = w0;
+      d32[1] = w1;
+      d32[2] = w2;
+      d32[3] = w3;
+      sum += (w0 & 0xFFFFUL) + (w0 >> 16);
+      sum += (w1 & 0xFFFFUL) + (w1 >> 16);
+      sum += (w2 & 0xFFFFUL) + (w2 >> 16);
+      sum += (w3 & 0xFFFFUL) + (w3 >> 16);
+      s += 16;
+      d += 16;
+      len = (u16_t)(len - 16);
+    }
+#endif
+
+    while (len >= 4) {
+      u32_t w = *(const lwip_u32_alias_t *)(const void *)s;
+      *(lwip_u32_alias_t *)(void *)d = w;
+      sum += (w & 0xFFFFUL) + (w >> 16);
+      s += 4;
+      d += 4;
+      len = (u16_t)(len - 4);
+    }
+
+    if (len >= 2) {
+      u16_t h = *(const lwip_u16_alias_t *)(const void *)s;
+      *(lwip_u16_alias_t *)(void *)d = h;
+      sum += h;
+      s += 2;
+      d += 2;
+      len = (u16_t)(len - 2);
+    }
+
+    if (len > 0) {
+      u8_t b = *s;
+      *d = b;
+      sum += b;
+    }
+
+    sum = FOLD_U32T(sum);
+    sum = FOLD_U32T(sum);
+    if (odd) {
+      sum = SWAP_BYTES_IN_WORD(sum);
+    }
+    return (u16_t)sum;
+  }
+
+  /* Fast Path B: same 2-byte parity (e.g. 0 mod 4 vs 2 mod 4).
+   * Single memory pass via 16-bit half-word loads/stores. */
+  if ((xor_align & 1) == 0) {
+    const lwip_u16_alias_t *s16;
+    lwip_u16_alias_t *d16;
+
+    odd = (int)((mem_ptr_t)s & 1);
+    if (odd) {
+      u8_t b = *s++;
+      *d++ = b;
+      sum = ((u32_t)b) << 8;
+      len--;
+    }
+
+    s16 = (const lwip_u16_alias_t *)(const void *)s;
+    d16 = (lwip_u16_alias_t *)(void *)d;
+
+    while (len >= 8) {
+      u16_t h0 = s16[0];
+      u16_t h1 = s16[1];
+      u16_t h2 = s16[2];
+      u16_t h3 = s16[3];
+      d16[0] = h0;
+      d16[1] = h1;
+      d16[2] = h2;
+      d16[3] = h3;
+      sum += (u32_t)h0 + (u32_t)h1 + (u32_t)h2 + (u32_t)h3;
+      s16 += 4;
+      d16 += 4;
+      len = (u16_t)(len - 8);
+    }
+
+    while (len >= 2) {
+      u16_t h = *s16++;
+      *d16++ = h;
+      sum += h;
+      len = (u16_t)(len - 2);
+    }
+
+    if (len > 0) {
+      u8_t b = *(const u8_t *)s16;
+      *(u8_t *)d16 = b;
+      sum += b;
+    }
+
+    sum = FOLD_U32T(sum);
+    sum = FOLD_U32T(sum);
+    if (odd) {
+      sum = SWAP_BYTES_IN_WORD(sum);
+    }
+    return (u16_t)sum;
+  }
+
+  /* Fallback C: opposite byte parity (src odd, dst even or vice versa).
+   * Copy via platform MEMCPY then run fast LWIP_CHKSUM on cache-hot dst. */
+  MEMCPY(dst, src, len);
+  return LWIP_CHKSUM(dst, len);
+#else
+  MEMCPY(dst, src, len);
+  return LWIP_CHKSUM(dst, len);
+#endif
+}
+#endif /* LWIP_CHKSUM_COPY_ALGORITHM */
