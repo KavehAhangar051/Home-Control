@@ -1,23 +1,22 @@
 /// <reference lib="webworker" />
 
-import { dashboardFrames } from "@/lib/dashboardFrames";
 import {
   samplePackedWireParticleGeometryInto,
   WIRE_PARTICLE_DURATION_MS,
   WIRE_PARTICLE_SAMPLE_STEPS,
   type WireParticleTrack,
 } from "./wireParticleGeometry";
-import type {
-  WireParticlesWorkerRequest,
-  WireParticlesWorkerResponse,
-} from "./wireParticles.protocol";
 import {
-  getWireParticleCanvasMetricsFromBounds,
   renderWireParticleFrame,
+  getWireParticleCanvasMetricsFromBounds,
   updateWireParticleTrackBounds,
   type WireParticleBounds,
   type WireParticleCanvasMetrics,
 } from "./wireParticlesRenderer";
+import type {
+  WireParticlesWorkerRequest,
+  WireParticlesWorkerResponse,
+} from "./wireParticles.protocol";
 
 interface CanvasWasmExports {
   memory: WebAssembly.Memory;
@@ -79,7 +78,7 @@ function applyCanvasPixelSize(target: OffscreenCanvas, next: WireParticleCanvasM
 
 function stopLoop(): void {
   if (frameId !== null) {
-    dashboardFrames.cancel(frameId);
+    cancelAnimationFrame(frameId);
     frameId = null;
   }
 }
@@ -94,7 +93,7 @@ function renderFrame(timestamp: number): void {
     metrics,
     accentColor,
   );
-  frameId = dashboardFrames.request(renderFrame);
+  frameId = requestAnimationFrame(renderFrame);
 }
 
 function setRunningState(nextRunning: boolean): void {
@@ -109,7 +108,7 @@ function setRunningState(nextRunning: boolean): void {
   }
 
   timeOrigin += performance.now() - pausedAt;
-  frameId = dashboardFrames.request(renderFrame);
+  frameId = requestAnimationFrame(renderFrame);
 }
 
 /** Narrow a WebAssembly export value to a callable export. */

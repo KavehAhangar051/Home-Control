@@ -14,7 +14,6 @@ import {
   findNodeTiltElement,
   setNodeDragTiltCssVar,
 } from "@/features/iot/components/canvas/nodeMotion";
-import { dashboardFrames } from "@/lib/dashboardFrames";
 import {
   canConnectWorkflowPorts,
   clampWorkflowNodeSize,
@@ -236,7 +235,7 @@ export function useWorkflowInteractions({
       let frameId: number | null = null;
 
       const flushPointerMove = () => {
-        if (frameId !== null) dashboardFrames.cancel(frameId);
+        if (frameId !== null) cancelAnimationFrame(frameId);
         frameId = null;
 
         const latestMove = pendingMove;
@@ -250,7 +249,7 @@ export function useWorkflowInteractions({
         pendingMove = moveEvent;
 
         if (frameId === null) {
-          frameId = dashboardFrames.request(() => {
+          frameId = requestAnimationFrame(() => {
             frameId = null;
             const latestMove = pendingMove;
             pendingMove = null;
@@ -261,7 +260,7 @@ export function useWorkflowInteractions({
       };
 
       const cleanupListeners = () => {
-        if (frameId !== null) dashboardFrames.cancel(frameId);
+        if (frameId !== null) cancelAnimationFrame(frameId);
         frameId = null;
         pendingMove = null;
         clearNodeDragTiltCssVar(tiltEl);
@@ -361,14 +360,14 @@ export function useWorkflowInteractions({
       const onCancel = (cancelEvent: PointerEvent) => {
         if (cancelEvent.pointerId !== activePointerId) return;
 
-        if (frameId !== null) dashboardFrames.cancel(frameId);
+        if (frameId !== null) cancelAnimationFrame(frameId);
         frameId = null;
         pendingMove = null;
         finishDrag();
       };
 
       const onAbort = () => {
-        if (frameId !== null) dashboardFrames.cancel(frameId);
+        if (frameId !== null) cancelAnimationFrame(frameId);
         frameId = null;
         pendingMove = null;
         finishDrag();
@@ -491,7 +490,7 @@ export function useWorkflowInteractions({
       let frameId: number | null = null;
 
       const flushPointerMove = () => {
-        if (frameId !== null) dashboardFrames.cancel(frameId);
+        if (frameId !== null) cancelAnimationFrame(frameId);
         frameId = null;
 
         const latestMove = pendingMove;
@@ -505,7 +504,7 @@ export function useWorkflowInteractions({
         pendingMove = moveEvent;
 
         if (frameId === null) {
-          frameId = dashboardFrames.request(() => {
+          frameId = requestAnimationFrame(() => {
             frameId = null;
             const latestMove = pendingMove;
             pendingMove = null;
@@ -516,7 +515,7 @@ export function useWorkflowInteractions({
       };
 
       const cleanupListeners = () => {
-        if (frameId !== null) dashboardFrames.cancel(frameId);
+        if (frameId !== null) cancelAnimationFrame(frameId);
         frameId = null;
         pendingMove = null;
         window.removeEventListener("pointermove", onMove);
@@ -565,14 +564,14 @@ export function useWorkflowInteractions({
       const onCancel = (cancelEvent: PointerEvent) => {
         if (cancelEvent.pointerId !== activePointerId) return;
 
-        if (frameId !== null) dashboardFrames.cancel(frameId);
+        if (frameId !== null) cancelAnimationFrame(frameId);
         frameId = null;
         pendingMove = null;
         finishResize();
       };
 
       const onAbort = () => {
-        if (frameId !== null) dashboardFrames.cancel(frameId);
+        if (frameId !== null) cancelAnimationFrame(frameId);
         frameId = null;
         pendingMove = null;
         finishResize();
@@ -719,7 +718,7 @@ export function useWorkflowInteractions({
         pendingMove = moveEvent;
 
         if (frameId === null) {
-          frameId = dashboardFrames.request(() => {
+          frameId = requestAnimationFrame(() => {
             frameId = null;
             const latestMove = pendingMove;
             pendingMove = null;
@@ -730,7 +729,7 @@ export function useWorkflowInteractions({
       };
 
       const cleanupListeners = () => {
-        if (frameId !== null) dashboardFrames.cancel(frameId);
+        if (frameId !== null) cancelAnimationFrame(frameId);
         frameId = null;
         pendingMove = null;
         window.removeEventListener("pointermove", onMove);

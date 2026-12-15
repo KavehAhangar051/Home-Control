@@ -1,9 +1,8 @@
 "use client";
 
 import React from "react";
-import { hasInstanceOf } from "@/lib/capabilityProbe";
 import { DASHBOARD_EVENTS } from "@/lib/contracts/dashboardEvents";
-import { dashboardFrames } from "@/lib/dashboardFrames";
+import { hasInstanceOf } from "@/lib/capabilityProbe";
 import type { BezierWireGeometry } from "./canvasGeometry";
 import { SHEET_INTERACTING_EVENT } from "./sheetViewportAnimator";
 import {
@@ -225,7 +224,7 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
         }
 
         context.globalAlpha = 1;
-        frameId = dashboardFrames.request(render);
+        frameId = requestAnimationFrame(render);
       };
 
       const syncRunning = () => {
@@ -236,14 +235,14 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
 
         if (!running) {
           pausedAt = performance.now();
-          dashboardFrames.cancel(frameId);
+          cancelAnimationFrame(frameId);
 
           return;
         }
 
         timeOrigin += performance.now() - pausedAt;
         accentColorRef.current = readAccentColor(targetCanvas);
-        frameId = dashboardFrames.request(render);
+        frameId = requestAnimationFrame(render);
       };
 
       const handleVisibility = () => {
@@ -273,11 +272,11 @@ export default React.memo(function BatchedWireParticles({ geometries }: BatchedW
       document.addEventListener(DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE, handleDashboardVisibility);
       document.addEventListener(SHEET_INTERACTING_EVENT, handleSheetInteracting);
 
-      if (running) frameId = dashboardFrames.request(render);
+      if (running) frameId = requestAnimationFrame(render);
 
       return () => {
         running = false;
-        dashboardFrames.cancel(frameId);
+        cancelAnimationFrame(frameId);
         document.removeEventListener("visibilitychange", handleVisibility);
         document.removeEventListener(
           DASHBOARD_EVENTS.PAGE_VISIBILITY_CHANGE,

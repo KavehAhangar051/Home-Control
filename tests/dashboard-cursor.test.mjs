@@ -65,7 +65,7 @@ function createCursorFixture(context) {
   };
 }
 
-test("the cursor uses the latest position on the next paced frame", (context) => {
+test("the cursor uses only the latest position on the next display frame", (context) => {
   const fixture = createCursorFixture(context);
   fixture.move(10, 10);
   fixture.frame();
@@ -76,16 +76,12 @@ test("the cursor uses the latest position on the next paced frame", (context) =>
   assert.equal(fixture.cursor.style.transform, "translate3d(10px,10px,0)");
 
   fixture.frame(8.33);
-  assert.equal(fixture.cursor.style.transform, "translate3d(10px,10px,0)");
-
-  fixture.move(72.24, 40.26);
-  fixture.frame(8.33);
-  assert.equal(fixture.cursor.style.transform, "translate3d(72px,40.5px,0)");
+  assert.equal(fixture.cursor.style.transform, "translate3d(62px,40.5px,0)");
   assert.doesNotMatch(fixture.inner.style.transform, /rotateZ\(0deg\)/);
 
   for (let step = 0; step < 45; step += 1) fixture.frame(8.33);
 
-  assert.equal(fixture.cursor.style.transform, "translate3d(72px,40.5px,0)");
+  assert.equal(fixture.cursor.style.transform, "translate3d(62px,40.5px,0)");
   assert.match(fixture.inner.style.transform, /rotateZ\(0deg\)/);
   assert.equal(fixture.frames.size, 0);
 });

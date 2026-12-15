@@ -1,6 +1,5 @@
 import type * as React from "react";
 import { readPointerEvent } from "@/lib/capabilityProbe";
-import { dashboardFrames } from "@/lib/dashboardFrames";
 import { clampCanvasZoom } from "./canvasGeometry";
 import { setWorldPlaneInteracting } from "./sheetViewportAnimator";
 import {
@@ -62,7 +61,7 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
     scrollFrameId = null;
 
     if (pendingFrameId !== null) {
-      dashboardFrames.cancel(pendingFrameId);
+      cancelAnimationFrame(pendingFrameId);
     }
 
     const nextY = pendingScrollChildY;
@@ -80,7 +79,7 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
 
   const cancelScrollChildFrame = () => {
     if (scrollFrameId !== null) {
-      dashboardFrames.cancel(scrollFrameId);
+      cancelAnimationFrame(scrollFrameId);
       scrollFrameId = null;
     }
 
@@ -89,7 +88,7 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
 
   const cancelFrame = () => {
     if (frameId !== null) {
-      dashboardFrames.cancel(frameId);
+      cancelAnimationFrame(frameId);
       frameId = null;
     }
 
@@ -295,7 +294,7 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
 
     if (scrollFrameId !== null) return;
 
-    scrollFrameId = dashboardFrames.request(() => {
+    scrollFrameId = requestAnimationFrame(() => {
       scrollFrameId = null;
       flushScrollChildMove();
     });
@@ -433,7 +432,7 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
       if (moveEvent.pointerId !== gesture.p1Id && moveEvent.pointerId !== gesture.p2Id) return;
 
       if (frameId === null) {
-        frameId = dashboardFrames.request(applyPinchFrame);
+        frameId = requestAnimationFrame(applyPinchFrame);
       }
 
       return;
@@ -464,7 +463,7 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
       pendingPanEvent = moveEvent;
 
       if (frameId === null) {
-        frameId = dashboardFrames.request(() => {
+        frameId = requestAnimationFrame(() => {
           frameId = null;
           const latest = pendingPanEvent;
           pendingPanEvent = null;
@@ -484,7 +483,7 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
       if (endEvent.pointerId !== gesture.p1Id && endEvent.pointerId !== gesture.p2Id) return;
 
       if (frameId !== null) {
-        dashboardFrames.cancel(frameId);
+        cancelAnimationFrame(frameId);
         applyPinchFrame();
       }
 
