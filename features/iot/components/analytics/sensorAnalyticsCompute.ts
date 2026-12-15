@@ -1,6 +1,7 @@
 import {
   getRangeSummary,
   getSensorFreshness,
+  getSensorFreshnessFromTimestamp,
   getSensorStatistics,
   type SensorFreshness,
   type SensorHistory,
@@ -43,23 +44,55 @@ export function computeSensorAnalyticsSummary(
   const selectedPoints = selectedSensorId ? (history[selectedSensorId] ?? []) : [];
 
   const chartPoints: SensorHistoryPoint[] = [];
-  const points24h: SensorHistoryPoint[] = [];
+  const points24h: SensorHistoryPoint[] | null = summarize ? [] : null;
+  let count24h = 0;
+  let min24h = Infinity;
+  let max24h = -Infinity;
+  let total24h = 0;
+  let latest24h = 0;
+  let newestAt: number | null = null;
 
   for (let i = 0; i < selectedPoints.length; i += 1) {
     const point = selectedPoints[i];
+    const { at, value } = point;
 
-    if (point.at >= windowStart) {
+    if (at >= windowStart) {
       chartPoints.push(point);
     }
 
-    if (point.at >= dayCutoff) {
-      points24h.push(point);
+    if (points24h) {
+      if (at >= dayCutoff) points24h.push(point);
+      continue;
     }
+
+    if (!Number.isFinite(at) || !Number.isFinite(value)) continue;
+
+    if (at >= dayCutoff) {
+      if (value < min24h) min24h = value;
+      if (value > max24h) max24h = value;
+      total24h += value;
+      latest24h = value;
+      count24h += 1;
+    }
+
+    if (newestAt === null || at > newestAt) newestAt = at;
   }
 
   const rangeSummary = getRangeSummary(chartPoints, nowMs);
-  const statistics24h = summarize ? summarize(points24h) : getSensorStatistics(points24h);
-  const freshness = getSensorFreshness(selectedPoints, nowMs);
+  const statistics24h = summarize
+    ? summarize(points24h ?? [])
+    : count24h === 0
+      ? null
+      : {
+          count: count24h,
+          min: min24h,
+          max: max24h,
+          average: total24h / count24h,
+          latest: latest24h,
+        };
+  const freshness = summarize
+    ? getSensorFreshness(selectedPoints, nowMs)
+    : getSensorFreshnessFromTimestamp(newestAt, nowMs);
   const latestBySensorId: Record<string, number | null> = {};
 
   for (let i = 0; i < sensorIds.length; i += 1) {

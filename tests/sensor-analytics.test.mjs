@@ -10,6 +10,7 @@ import {
   normalizeSensorHistory,
   SENSOR_HISTORY_MAX_POINTS,
 } from "../features/iot/components/analytics/sensorAnalytics.ts";
+import { computeSensorAnalyticsSummary } from "../features/iot/components/analytics/sensorAnalyticsCompute.ts";
 import {
   createSensorCsv,
   createSensorCsvRows,
@@ -78,6 +79,42 @@ describe("Sensor analytics history", () => {
       { count: 3, min: 10, max: 30, average: 20, latest: 30 },
     );
     assert.equal(getSensorStatistics([]), null);
+  });
+});
+
+describe("Sensor analytics summary", () => {
+  it("summarizes valid samples and freshness in a single selected-history scan", () => {
+    const now = 100_000_000;
+    const history = {
+      sensorA: [
+        { at: now - 30 * 60_000, value: 10 },
+        { at: now - 10_000, value: 20 },
+        { at: now - 20_000, value: Number.NaN },
+        { at: Number.NaN, value: 99 },
+      ],
+    };
+
+    const summary = computeSensorAnalyticsSummary({
+      history,
+      sensorIds: ["sensorA"],
+      selectedSensorId: "sensorA",
+      rangeSeconds: 60 * 60,
+      nowMs: now,
+    });
+
+    assert.deepEqual(summary.statistics24h, {
+      count: 2,
+      min: 10,
+      max: 20,
+      average: 15,
+      latest: 20,
+    });
+    assert.deepEqual(summary.freshness, {
+      state: "live",
+      ageMs: 10_000,
+      lastAt: now - 10_000,
+    });
+    assert.deepEqual(summary.latestBySensorId, { sensorA: 20 });
   });
 });
 
