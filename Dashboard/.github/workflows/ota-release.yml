@@ -706,50 +706,55 @@ jobs:
           GRADLE_ARGS=(--parallel --build-cache --max-workers="$WORKERS" --stacktrace)
           trap './gradlew --stop || true' EXIT
 
-          # Build the all-ABI fallback and Play bundle without ABI split metadata.
+          # Gradle may replace files in build/outputs on each ABI-filtered invocation.
+          # Keep finished packages in RUNNER_TEMP until every variant has been built.
+          STAGING_DIR="$RUNNER_TEMP/home-control-native-release"
+          mkdir -p "$STAGING_DIR"
+
+          # Build and preserve the all-ABI fallback and Play bundle.
           ./gradlew "${GRADLE_ARGS[@]}" assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/app-universal-release.apk
+          cp app/build/outputs/apk/release/app-release.apk "$STAGING_DIR/Home-Control-Dashboard.apk"
           ./gradlew "${GRADLE_ARGS[@]}" bundleRelease
+          cp app/build/outputs/bundle/release/app-release.aab "$STAGING_DIR/Home-Control-Dashboard.aab"
 
           # Each downloadable ABI installer is a complete standalone APK.
           for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
             ./gradlew "${GRADLE_ARGS[@]}" -PhomeControlAbi="$ABI" assembleRelease
-            cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/app-$ABI-release.apk"
+            cp app/build/outputs/apk/release/app-release.apk "$STAGING_DIR/Home-Control-Dashboard-$ABI.apk"
           done
 
+          for PACKAGE in "$STAGING_DIR"/Home-Control-Dashboard*; do
+            test -s "$PACKAGE"
+          done
+          cd ..
+          cp "$STAGING_DIR"/Home-Control-Dashboard* "$GITHUB_WORKSPACE/"
+
       - name: Report APK payload composition
+        continue-on-error: true
         run: |
           set -euo pipefail
-          APK_DIR="android/app/build/outputs/apk/release"
           {
             echo "## APK payload composition"
             echo
             echo '```'
-            node scripts/analyze-apk-size.mjs "$APK_DIR/app-arm64-v8a-release.apk"
+            node scripts/analyze-apk-size.mjs "Home-Control-Dashboard-arm64-v8a.apk"
             echo
             echo "Universal APK:"
-            node scripts/analyze-apk-size.mjs "$APK_DIR/app-universal-release.apk" | sed -n '/per ABI/,/Named/p'
+            node scripts/analyze-apk-size.mjs "Home-Control-Dashboard.apk" | sed -n '/per ABI/,/Named/p'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify and stage Android APK
         run: |
           set -euo pipefail
-          APK_DIR="android/app/build/outputs/apk/release"
-          BUNDLE_SOURCE="android/app/build/outputs/bundle/release/app-release.aab"
           BUILD_TOOLS_VERSION="$(ls -1 "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
           APKSIGNER="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner"
           ZIPALIGN="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/zipalign"
 
-          test -s "$BUNDLE_SOURCE"
-          cp "$BUNDLE_SOURCE" "Home-Control-Dashboard.aab"
-          test -s "$APK_DIR/app-universal-release.apk"
-          cp "$APK_DIR/app-universal-release.apk" "Home-Control-Dashboard.apk"
-
+          test -s "Home-Control-Dashboard.aab"
+          test -s "Home-Control-Dashboard.apk"
           for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
-            ABI_APK="$APK_DIR/app-$ABI-release.apk"
-            test -s "$ABI_APK"
-            cp "$ABI_APK" "Home-Control-Dashboard-$ABI.apk"
+            test -s "Home-Control-Dashboard-$ABI.apk"
           done
 
           APKANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer | sort -V | tail -n 1)"
