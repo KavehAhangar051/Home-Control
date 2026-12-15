@@ -311,7 +311,7 @@ function ModulesScene({
                   "flex size-7 shrink-0 items-center justify-center rounded-lg border",
                   reducedMotion ? "" : "transition-colors duration-260",
                   synced
-                    ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-500"
+                    ? "border-success/35 bg-success/15 text-success"
                     : "border-border-color bg-card-bg-solid text-text-secondary",
                 )}
               >
@@ -326,7 +326,7 @@ function ModulesScene({
                       unit="ms"
                       durationMs={520}
                       reducedMotion={reducedMotion}
-                      className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400"
+                      className="text-[10px] font-semibold text-success"
                     />
                   ) : (
                     <StageRollText

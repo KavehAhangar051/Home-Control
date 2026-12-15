@@ -340,11 +340,16 @@ export function Select({
         <MorphSelectContent className={cn("bg-card-bg-solid", contentClassName)}>
           {entries.map((entry) =>
             entry.kind === "group" ? (
-              <MorphSelectGroup key={`group-${entry.label}`} label={entry.label}>
+              <MorphSelectGroup
+                key={`group-${entry.options.map((option) => option.internalValue).join("|")}`}
+                label={entry.label}
+              >
                 {entry.options.map(renderOption)}
               </MorphSelectGroup>
             ) : (
-              renderOption(entry)
+              <MorphSelectGroup key={`group-${entry.internalValue}`} label="">
+                {renderOption(entry)}
+              </MorphSelectGroup>
             ),
           )}
         </MorphSelectContent>

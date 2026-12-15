@@ -43,7 +43,7 @@ function format(value: number, decimals: number): string {
 function trendTone(trend: SensorTrend | null): string {
   if (trend === null || trend.direction === "flat") return "text-text-secondary";
 
-  return trend.direction === "rising" ? "text-emerald-600" : "text-sky-600";
+  return trend.direction === "rising" ? "text-success" : "text-info";
 }
 
 /**

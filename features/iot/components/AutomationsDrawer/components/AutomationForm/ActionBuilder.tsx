@@ -1,9 +1,11 @@
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DeleteButton } from "@/components/ui/delete-button";
+import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Square } from "@/components/ui/hugeicons-groups/controls";
 import { Layers, Play, Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Select } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { AutomationAction } from "@/features/iot/hooks/store/types";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
 import { useId } from "react";
@@ -34,29 +36,30 @@ export default function ActionBuilder({
   );
 
   return (
-    <div
-      role="group"
-      aria-labelledby={headingId}
+    <fieldset
       aria-invalid={invalid || undefined}
       aria-describedby={invalid ? errorMessageId : undefined}
-      className="@container/action-builder min-w-0 space-y-3"
+      className="@container/action-builder flex min-w-0 flex-col gap-3 border-0 p-0"
     >
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs">
-        <span id={headingId} className="font-medium text-text-secondary">
-          عملیات‌ها
-        </span>
+      <legend
+        id={headingId}
+        className="flex w-full min-w-0 items-center justify-between gap-2 p-0 text-xs"
+      >
+        <span className="font-medium text-text-secondary">عملیات‌ها</span>
         <span className="text-text-muted">
           <bdi dir="ltr" className="tabular-nums">
             {actions.length}
           </bdi>{" "}
           مورد
         </span>
-      </div>
+      </legend>
 
       {actions.length === 0 && (
-        <p className="rounded-xl border border-dashed border-border-color bg-card-bg/60 px-3 py-5 text-center text-xs text-text-muted">
-          عملیاتی انتخاب نشده است
-        </p>
+        <Empty className="min-h-24 gap-0 border border-dashed border-border-color bg-card-bg/60 p-3">
+          <EmptyDescription className="text-xs text-text-muted">
+            عملیاتی انتخاب نشده است
+          </EmptyDescription>
+        </Empty>
       )}
 
       {(() => {
@@ -127,28 +130,37 @@ export default function ActionBuilder({
                       )}
                     </Select>
                   </div>
-                  <fieldset
-                    aria-label={`حالت عملیات پایه ${act.targetPin}`}
-                    className="grid min-w-0 grid-cols-1 gap-1 p-1 bg-card-bg-solid rounded-lg border border-border-color @xs/action-builder:grid-cols-2"
-                  >
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      aria-pressed={act.actionOn}
-                      onClick={() => updateAction(index, { actionOn: true })}
-                      className={`flex-1 min-h-11 min-w-11 py-1.5 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 ${act.actionOn ? "bg-accent3 text-accent3-foreground hover:bg-accent3 hover:text-accent3-foreground" : "bg-transparent text-text-secondary md:hover:bg-accent md:hover:text-foreground"}`}
+                  <fieldset className="grid min-w-0 grid-cols-1 gap-1 rounded-lg border border-border-color bg-card-bg-solid p-1 @xs/action-builder:grid-cols-2">
+                    <legend className="sr-only">حالت عملیات پایه {act.targetPin}</legend>
+                    <ToggleGroup
+                      aria-label={`حالت عملیات پایه ${act.targetPin}`}
+                      value={[act.actionOn ? "on" : "off"]}
+                      onValueChange={(values) => {
+                        const nextValue = values[0];
+
+                        if (nextValue === "on" || nextValue === "off") {
+                          updateAction(index, { actionOn: nextValue === "on" });
+                        }
+                      }}
+                      variant="outline"
+                      size="sm"
+                      spacing={1}
+                      className="grid w-full grid-cols-2"
                     >
-                      <Play strokeWidth={1.5} className="size-3.5" aria-hidden="true" /> روشن
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      type="button"
-                      aria-pressed={!act.actionOn}
-                      onClick={() => updateAction(index, { actionOn: false })}
-                      className={`flex-1 min-h-11 min-w-11 py-1.5 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destructive ${!act.actionOn ? "bg-destructive text-destructive-foreground hover:bg-destructive hover:text-destructive-foreground" : "bg-transparent text-text-secondary md:hover:bg-destructive/10 md:hover:text-destructive"}`}
-                    >
-                      <Square strokeWidth={1.5} className="size-3.5" aria-hidden="true" /> خاموش
-                    </Button>
+                      <ToggleGroupItem
+                        value="on"
+                        className="min-h-11 min-w-11 rounded-md bg-transparent px-2 py-1.5 text-xs font-medium text-text-secondary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 md:hover:bg-accent md:hover:text-foreground aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground aria-pressed:hover:bg-accent3 aria-pressed:hover:text-accent3-foreground"
+                      >
+                        <Play data-icon="inline-start" strokeWidth={1.5} aria-hidden="true" /> روشن
+                      </ToggleGroupItem>
+                      <ToggleGroupItem
+                        value="off"
+                        className="min-h-11 min-w-11 rounded-md bg-transparent px-2 py-1.5 text-xs font-medium text-text-secondary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-destructive md:hover:bg-destructive/10 md:hover:text-destructive aria-pressed:bg-destructive aria-pressed:text-destructive-foreground aria-pressed:hover:bg-destructive aria-pressed:hover:text-destructive-foreground"
+                      >
+                        <Square data-icon="inline-start" strokeWidth={1.5} aria-hidden="true" />
+                        خاموش
+                      </ToggleGroupItem>
+                    </ToggleGroup>
                   </fieldset>
                 </>
               ) : (
@@ -187,7 +199,7 @@ export default function ActionBuilder({
           onClick={() => addAction("pin")}
           className="flex-1 min-h-11 min-w-11 py-2 border border-dashed border-border-color bg-card-bg rounded-lg text-xs font-medium text-text-primary hover:text-accent-foreground hover:bg-accent hover:border-accent3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 transition-colors flex items-center justify-center gap-1"
         >
-          <Plus strokeWidth={1.5} className="size-3.5" aria-hidden="true" /> پایه
+          <Plus data-icon="inline-start" strokeWidth={1.5} aria-hidden="true" /> پایه
         </Button>
         <Button
           variant="ghost"
@@ -195,9 +207,9 @@ export default function ActionBuilder({
           onClick={() => addAction("macro")}
           className="flex-1 min-h-11 min-w-11 py-2 border border-dashed border-border-color bg-card-bg rounded-lg text-xs font-medium text-text-primary hover:text-accent-foreground hover:bg-accent hover:border-accent3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 transition-colors flex items-center justify-center gap-1"
         >
-          <Plus strokeWidth={1.5} className="size-3.5" aria-hidden="true" /> ماکرو
+          <Plus data-icon="inline-start" strokeWidth={1.5} aria-hidden="true" /> ماکرو
         </Button>
       </div>
-    </div>
+    </fieldset>
   );
 }
