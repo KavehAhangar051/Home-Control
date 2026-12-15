@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import type * as React from "react";
+import { DURATION } from "@/lib/ease";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
@@ -382,6 +383,7 @@ function PageTransition({
         root.removeAttribute("data-page-transition");
         root.removeAttribute("data-page-transition-dir");
         root.style.removeProperty("--page-transition-duration");
+        root.style.removeProperty("--page-transition-exit-duration");
 
         if (concreteEffect === "iris") {
           root.style.removeProperty("--page-transition-x");
@@ -396,6 +398,10 @@ function PageTransition({
     root.dataset.pageTransition = concreteEffect;
     root.dataset.pageTransitionDir = resolvedDir;
     root.style.setProperty("--page-transition-duration", `${durationMs}ms`);
+    root.style.setProperty(
+      "--page-transition-exit-duration",
+      `${Math.round(durationMs * DURATION.exitRatio)}ms`,
+    );
 
     if (concreteEffect === "iris") {
       root.style.setProperty("--page-transition-x", `${lastPointerOrigin.x}%`);
@@ -465,6 +471,7 @@ function PageTransition({
         root.removeAttribute("data-page-transition");
         root.removeAttribute("data-page-transition-dir");
         root.style.removeProperty("--page-transition-duration");
+        root.style.removeProperty("--page-transition-exit-duration");
         root.style.removeProperty("--page-transition-x");
         root.style.removeProperty("--page-transition-y");
       }

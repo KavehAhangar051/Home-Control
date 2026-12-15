@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { cn } from "@/lib/utils";
 
 interface ScrollRevealProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -21,9 +22,16 @@ export function ScrollReveal({
   ...rest
 }: ScrollRevealProps) {
   const ref = React.useRef<HTMLDivElement | null>(null);
+  const reduceMotion = useDashboardReducedMotion();
   const [visible, setVisible] = React.useState(false);
+  const isVisible = visible || reduceMotion;
 
   React.useEffect(() => {
+    if (reduceMotion) {
+      setVisible(true);
+      return;
+    }
+
     const el = ref.current;
     if (!el) return;
     if (typeof IntersectionObserver === "undefined") {
@@ -44,13 +52,13 @@ export function ScrollReveal({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [reduceMotion]);
 
   return (
     <div
       ref={ref}
-      data-reveal={visible ? "visible" : "hidden"}
-      className={cn("ed-reveal", visible && "is-visible", className)}
+      data-reveal={isVisible ? "visible" : "hidden"}
+      className={cn("ed-reveal", isVisible && "is-visible", className)}
       style={{ ...style, "--index": index } as React.CSSProperties}
       {...rest}
     >
