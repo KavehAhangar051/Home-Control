@@ -87,13 +87,7 @@ const DeferredPlatformRuntime = dynamic(() => import("./DeferredPlatformRuntime"
   ssr: false,
 });
 
-export default function DashboardContainer() {
-  useGpuDisplayObserver();
-  usePageVisibility();
-  useCrossTabSync();
-  useUserPreferencesSync();
-  useAndroidBackButtonBridge();
-
+function DashboardWorkspaceBackHandler() {
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
 
@@ -104,6 +98,16 @@ export default function DashboardContainer() {
 
     return true;
   });
+
+  return null;
+}
+
+export default function DashboardContainer() {
+  useGpuDisplayObserver();
+  usePageVisibility();
+  useCrossTabSync();
+  useUserPreferencesSync();
+  useAndroidBackButtonBridge();
 
   const session = useAuthStore((s) => s.session);
   const isRestoringSession = useAuthStore((s) => s.isCheckingStatus && !s.status);
@@ -149,6 +153,7 @@ export default function DashboardContainer() {
 
   return (
     <>
+      <DashboardWorkspaceBackHandler />
       <AudioInitializer />
       {session && isPostPaintReady && <SensorAnalyticsRecorder />}
       {session && isPostPaintReady && hasFinePointer && animationsEnabled && (

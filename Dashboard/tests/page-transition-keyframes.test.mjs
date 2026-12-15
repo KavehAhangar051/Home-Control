@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
   PAGE_TRANSITION_EFFECTS,
@@ -8,6 +9,23 @@ import {
 } from "../components/animate-ui/primitives/effects/page-transition-keyframes.ts";
 
 describe("Page transition WAAPI presets", () => {
+  it("scopes snapshot capture to the workspace without affecting the theme reveal", () => {
+    const css = readFileSync(new URL("../styles/view-transitions.css", import.meta.url), "utf8");
+
+    assert.match(
+      css,
+      /html\[data-page-transition-scope="workspace-page"\]:not\(\[data-beui-vt\]\)\s*\{\s*view-transition-name:\s*none;/,
+    );
+    assert.match(
+      css,
+      /html\[data-page-transition="flow"\]::view-transition-old\(workspace-page\)[^{]*\{[^}]*animation-name:\s*pt-flow-out;/,
+    );
+    assert.match(
+      css,
+      /html\[data-page-transition="flow"\]::view-transition-new\(workspace-page\)[^{]*\{[^}]*animation-name:\s*pt-flow-in;/,
+    );
+  });
+
   it("provides an entrance animation for every configured preset", () => {
     assert.equal(PAGE_TRANSITION_EFFECTS.length, 10);
 

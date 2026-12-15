@@ -2,9 +2,11 @@
 
 ## Goal and realistic guarantee
 
-The dashboard targets **60 FPS for its main interactive rendering paths**. A shared, demand-driven scheduler paces the custom cursor, Canvas and Workflow gestures and scripted camera motion, the Spatial view, and Canvas wire effects (including the worker renderer). Composited Canvas camera pan animations hold their 60 FPS samples without switching to main-thread animation. End-of-gesture commits still apply immediately so final positions are never lost.
+The dashboard targets **at least 60 FPS on capable hardware**, and follows the browser's native display cadence above 60 Hz. A shared, demand-driven scheduler batches the custom cursor, Canvas and Workflow gestures, scripted camera motion, the Spatial view, and Canvas wire effects into display frames. Composited Canvas pans interpolate between camera samples without a 60 FPS hold or extra main-thread animation work. End-of-gesture commits still apply immediately so final positions are never lost.
 
-This is a cap on the covered updates, not a guaranteed 60 presented frames per second. Displays such as 90 Hz or 144 Hz cannot present evenly spaced 16.67 ms samples; updates use available refresh opportunities without accumulating drift or replaying missed frames. A slow device, a blocked main thread, or a throttled browser can still fall below 60 FPS. Native browser scrolling, CSS transitions and animations outside these paths, and display diagnostics continue to use the browser's own cadence. The dashboard animation preference in Settings (پایداری) still controls whether animations play.
+The scheduler no longer skips refresh opportunities to enforce 60 FPS. It does not replay missed frames or guarantee a minimum presented frame rate on a slow device, a blocked main thread, or a throttled browser. The dashboard animation preference in Settings (پایداری) still controls whether animations play.
+
+Workspace navigation keeps its directional entry and exit motion, but only the workspace is captured; the sidebar, dock, and header stay live. Interrupted transitions release their snapshots and cannot overwrite a newer navigation choice. Browser-native snapshot support is not required for the directional entrance animation.
 
 ## Frame budgets
 
@@ -24,7 +26,7 @@ Average FPS alone is insufficient. Review dropped/partially presented frames, fr
 The Free Canvas camera path is optimized as a DOM/compositor scene, not treated as a generic GPU scene:
 
 - Pan/zoom keeps the existing `translate3d(...)` / `scale(...)` world-plane path. A world-space spatial grid narrows viewport culling to intersecting cells; container dimensions are cached by `ResizeObserver`, and the culling observer ignores nested segment-card mutations.
-- The camera transform updates on paced dashboard frames, but viewport culling is gated by a 64 CSS-pixel screen-space movement threshold (bounded for compact viewports). The 0.65-viewport overscan absorbs the small delay; geometry/active-state mutations and resizes still rebuild immediately. This avoids repeating spatial queries and DOM visibility diffs for every animation frame.
+- The camera transform updates on display frames, but viewport culling is gated by a 64 CSS-pixel screen-space movement threshold (bounded for compact viewports). The 0.65-viewport overscan absorbs the small delay; geometry/active-state mutations and resizes still rebuild immediately. This avoids repeating spatial queries and DOM visibility diffs for every animation frame.
 - Once that threshold is crossed, the spatial query and DOM visibility diff are deferred to `requestIdleCallback` with a 24ms timeout (16ms timer fallback). Only one cull job can be pending; it consumes the newest camera viewport. Node/geometry mutations and viewport resizes cancel pending work and refresh synchronously. The overscan window is preserved so deferred culling does not wait until a card reaches the viewport edge.
 - Gesture input listens to `pointerrawupdate` when supported (otherwise `pointermove`) and still coalesces camera writes to one latest input per animation frame. The event listener does no layout reads or DOM writes.
 - Do not toggle `will-change` on the full text-bearing world plane at gesture start/end. Keep its transform path stable and retain the transform hint only on the small dot-grid layer, preventing large-layer promotion/demotion work at the motion boundaries. Redundant `backface-visibility: hidden` hints were removed from the camera and grid; their transform paths remain unchanged.
@@ -81,7 +83,7 @@ References: [Chrome DevTools rendering diagnostics](https://developer.chrome.com
 
 ## Mobile lifecycle and diagnostics guardrails
 
-- The custom cursor puts the latest mouse or pen sample on the next paced frame. Its secondary tilt and scale still ease separately, so the cursor tip does not trail the input. Touch never animates the custom cursor.
+- The custom cursor puts the latest mouse or pen sample on the next display frame. Its secondary tilt and scale still ease separately, so the cursor tip does not trail the input. Touch never animates the custom cursor.
 - Grid group swipes compare the touch-down and release coordinates without a per-move handler. Canvas viewport bounds are not measured while scrolling a descendant or unrelated panel, since neither can move the viewport itself.
 
 - On Capacitor Android, use the App plugin `pause` event as the early `Activity.onPause` signal and `resume` to restore visibility; retain `appStateChange` as a coarse lifecycle fallback and browser `visibilitychange` for web. Coalesce duplicate signals through the shared page-visibility state so CSS keyframes, Dissolve rendering, Wake Lock, and MQTT presence do not each invent their own lifecycle.
@@ -105,12 +107,12 @@ Use equivalent Chromium desktop (`1440x900`) and mobile (`390x844`, 4x/6x CPU th
 - Grid, Trellis, Canvas, and Workflow workspace switching (`AnimateView` / View Transitions).
 - Canvas & Workflow node drag, resize, wheel zoom, pinch zoom, and wire connections.
 - Rapid device-state changes while wires, perimeter sparks, and UI transitions run.
-- Settings Stability (animation enable/disable and the 60 FPS cap indicator for main interactions), ThemeToggle View Transition, and `content-visibility: auto` scrolling.
+- Settings Stability (animation enable/disable and the 60+ FPS target label), ThemeToggle View Transition, and `content-visibility: auto` scrolling.
 
 ## Acceptance criteria
 
 - On a 60 Hz target device, common interaction scenarios sustain smooth ~60 FPS with minimal dropped-frame bursts, and high-frequency gestures trigger zero per-frame `localStorage` writes or forced full-DOM reflows.
-- On higher-refresh displays (`90/120/144 Hz`), covered loops run at 60 updates per second under stable conditions; on slower displays they use the available callbacks without catch-up bursts.
+- On higher-refresh displays (`90/120/144 Hz`), covered loops can use all available display callbacks without catch-up bursts.
 - Performance tiering never silently disables animations, transitions, or visual fidelity on low-end devices; `"lite"` mode activates strictly when the user disables animations (`animationsEnabled === false`).
 
 
