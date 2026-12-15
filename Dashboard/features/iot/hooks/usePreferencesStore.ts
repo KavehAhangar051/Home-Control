@@ -29,7 +29,9 @@ import {
   DEFAULT_DASHBOARD_BODY_SCALE,
   DEFAULT_DASHBOARD_FONT,
   DEFAULT_DASHBOARD_HEADING_SCALE,
+  getStoredDashboardFont,
   resolveDashboardBodyScale,
+  resolveDashboardFontId,
   resolveDashboardHeadingScale,
 } from "@/lib/fonts";
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString } from "@/lib/json";
@@ -699,6 +701,14 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                 ? persisted.alwaysOnSensitivity
                 : "quiet";
 
+            // Older builds persisted the font only in the standalone
+            // `dashboard_font_family` KV entry. Carry that legacy value into the
+            // snapshot while the dashboard no longer overwrites the live selection
+            // from storage on every render.
+            const selectedFont = isJsonString(persisted.selectedFont)
+              ? resolveDashboardFontId(persisted.selectedFont)
+              : getStoredDashboardFont();
+
             // SAFETY: Zustand persist supplies the stored partial snapshot here; merging it over current defaults reconstructs every required PreferencesStoreState field.
             return {
               ...persisted,
@@ -708,6 +718,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               workspaceDisplayMode,
               themePreset,
               themeOverrides,
+              selectedFont,
               headingScale: resolveDashboardHeadingScale(persisted.headingScale),
               bodyScale: resolveDashboardBodyScale(persisted.bodyScale),
               userProfile,

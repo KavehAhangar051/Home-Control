@@ -1,20 +1,15 @@
 "use client";
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { dispatchDashboardPageVisibility } from "@/lib/contracts/dashboardEvents";
 import {
   applyDashboardFontToDocument,
   type DashboardFontId,
   DEFAULT_DASHBOARD_FONT,
-  getStoredDashboardFont,
 } from "@/lib/fonts";
 import { ensureDashboardPixelFont } from "@/lib/pixelFont";
-import {
-  computeThemeCssVariables,
-  getStaticThemeRules,
-} from "./styles/themeStyles";
+import { computeThemeCssVariables, getStaticThemeRules } from "./styles/themeStyles";
 import { getBaseStyles } from "./styles/baseStyles";
 import { getUtilityStyles } from "./styles/utilityStyles";
 
@@ -87,15 +82,11 @@ function DashboardStyles({
     }
   }, [dashboardTheme]);
 
+  // `selectedFont` is the single source of truth (hydrated from the persisted
+  // preferences store and kept in sync across tabs). Never re-read storage here:
+  // the legacy KV write is asynchronous/idle-scheduled, so reading it right after
+  // a selection returned the previous font and immediately reverted the change.
   useEffect(() => {
-    const storedFont = getStoredDashboardFont();
-
-    if (storedFont !== selectedFont) {
-      useIoTStore.getState().setSelectedFont(storedFont);
-
-      return;
-    }
-
     applyDashboardFontToDocument(selectedFont);
   }, [selectedFont]);
 
