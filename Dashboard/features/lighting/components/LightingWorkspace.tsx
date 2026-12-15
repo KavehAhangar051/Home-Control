@@ -1,10 +1,9 @@
 "use client";
 
 import { Lightbulb, Sparkles, Square } from "lucide-react";
-import { useReducedMotion } from "motion/react";
 import { useEffect, useMemo } from "react";
-import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
 import { LIGHTING_TABS } from "@/features/dashboard";
 import type { Segment } from "@/features/iot";
@@ -37,8 +36,7 @@ export default function LightingWorkspace() {
   const isRunning = useLightingEngineIsRunning();
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const dashboardReduced = useDashboardReducedMotion();
-  const systemReduced = useReducedMotion();
-  const reduceMotion = dashboardReduced || systemReduced === true;
+  const reduceMotion = dashboardReduced;
 
   const lightingSegments = useMemo(
     () => segments.filter((segment) => isLightingOutputSegment(segment)),

@@ -12,6 +12,8 @@
 @custom-variant data-vertical (&:where([data-orientation="vertical"], [data-vertical]));
 @custom-variant data-open (&:where([data-state="open"], [data-open]));
 @custom-variant data-closed (&:where([data-state="closed"], [data-closed]));
+@custom-variant motion-reduce (&:where(html[data-dashboard-motion="reduced"] *));
+@custom-variant motion-safe (&:where(html[data-dashboard-motion="enabled"] *));
 
 /* CSS Houdini Properties & Values API: typed-OM caching for dynamic display tokens */
 @property --display-dpr {
@@ -990,6 +992,23 @@ html[data-dashboard-motion="reduced"] *::after {
   scroll-behavior: auto !important;
 }
 
+html[data-dashboard-motion="reduced"] :is(button, a, [role="button"]):is(:hover, :active),
+html[data-dashboard-motion="reduced"] :is(button, a, [role="button"]):is(:hover, :active) * {
+  /* biome-ignore lint/complexity/noImportantStyles: Reset interactive scale feedback, including nested icon scales; disabling transitions alone still permits a one-frame transform jump. */
+  scale: 1 !important;
+}
+
+html[data-dashboard-motion="reduced"] [data-starting-style],
+html[data-dashboard-motion="reduced"] [data-ending-style] {
+  /* biome-ignore lint/complexity/noImportantStyles: Popover and menu entrance states must not scale when dashboard motion is disabled. */
+  scale: 1 !important;
+}
+
+html[data-dashboard-motion="reduced"] [data-pressed]::before {
+  /* biome-ignore lint/complexity/noImportantStyles: Hold-confirm press affordance stays static when motion is disabled; progress fill remains separate. */
+  transform: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html:not([data-dashboard-motion="reduced"]),
   html:not([data-dashboard-motion="reduced"]) *:not([data-hold-progress]),
@@ -1003,7 +1022,6 @@ html[data-dashboard-motion="reduced"] *::after {
     scroll-behavior: auto !important;
   }
 }
-
 /* Add Segment: distinguish input edges from decorative separators without
    changing the shared Input, Select, slider or icon picker in other views. */
 [data-wizard-root] :is([data-slot="input"], button[aria-haspopup]) {

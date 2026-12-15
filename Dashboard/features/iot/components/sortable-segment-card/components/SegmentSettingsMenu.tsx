@@ -1,5 +1,5 @@
 import { Sparkles, Square } from "lucide-react";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import dynamic from "next/dynamic";
 import React from "react";
 import { createPortal } from "react-dom";
@@ -9,12 +9,6 @@ import { DeleteButton } from "@/components/ui/delete-button";
 import { Select } from "@/components/ui/select";
 import { useOptionalDashboardActions } from "@/features/dashboard";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
-import {
-  isLightingOutputSegment,
-  isOutputSegmentType,
-  OUTPUT_DEVICE_CATEGORY_OPTIONS,
-} from "@/features/iot/utils/outputDevice";
-import { toggleSingleSegmentFlasher, useIsSegmentFlashing } from "@/features/lighting";
 import {
   adcValueToPercent,
   adcValueToVoltage,
@@ -33,6 +27,12 @@ import {
   isAnalogOutputSegment,
 } from "@/features/iot/utils/analogOutput";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
+import {
+  isLightingOutputSegment,
+  isOutputSegmentType,
+  OUTPUT_DEVICE_CATEGORY_OPTIONS,
+} from "@/features/iot/utils/outputDevice";
+import { toggleSingleSegmentFlasher, useIsSegmentFlashing } from "@/features/lighting";
 import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
 import type { SegmentData } from "../core/types";
@@ -91,8 +91,7 @@ export default function SegmentSettingsMenu({
   const isSegmentFlashing = useIsSegmentFlashing(segment.id);
   const liveAnalogValue = useIoTStore((s) => s.pinsAnalogValue[segment.pin]);
   const livePwmResolution = useIoTStore((s) => s.pinsPwmResolution[segment.pin]);
-  const systemReduced = useReducedMotion();
-  const reduceMotion = useDashboardReducedMotion() || systemReduced === true;
+  const reduceMotion = useDashboardReducedMotion();
   const isAnalogOutput = isAnalogOutputSegment(segment);
   const isAnalogInput = isAnalogInputSegment(segment);
   const isReadOnlyInput = isReadOnlyInputSegment(segment);

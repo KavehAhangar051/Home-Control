@@ -25,7 +25,11 @@ function shouldEnableParentHoverListeners(): boolean {
   cachedHoverMql ??= window.matchMedia("(hover: none)");
   cachedReducedMotionMql ??= window.matchMedia("(prefers-reduced-motion: reduce)");
 
-  return !cachedHoverMql.matches && !cachedReducedMotionMql.matches;
+  const dashboardMotion = document.documentElement.dataset.dashboardMotion;
+  const motionDisabled =
+    dashboardMotion !== undefined ? dashboardMotion === "reduced" : cachedReducedMotionMql.matches;
+
+  return !cachedHoverMql.matches && !motionDisabled;
 }
 
 const HOVER_TARGET_SELECTOR =

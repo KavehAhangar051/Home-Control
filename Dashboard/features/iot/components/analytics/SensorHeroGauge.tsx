@@ -1,7 +1,6 @@
 "use client";
 
 import { memo } from "react";
-import { useReducedMotion } from "motion/react";
 import {
   Gauge,
   GaugeArc,
@@ -84,8 +83,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
   animationsEnabled,
 }: SensorHeroGaugeProps) {
   const dashboardReduced = useDashboardReducedMotion();
-  const systemReduced = useReducedMotion();
-  const animate = animationsEnabled && !dashboardReduced && systemReduced !== true;
+  const animate = animationsEnabled && !dashboardReduced;
   const thresholdAlarm = thresholdState === "above" || thresholdState === "below";
   const Icon = getSegmentIcon(iconKey);
   const formatter = GAUGE_ARIA_FORMATTERS[Math.min(3, Math.max(0, Math.round(decimals)))];

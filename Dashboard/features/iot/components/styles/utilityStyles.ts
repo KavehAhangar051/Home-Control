@@ -62,10 +62,8 @@ export function getUtilityStyles({
     ${
       accent4CycleEnabled && animationsEnabled
         ? `
-      @media (prefers-reduced-motion: no-preference) {
-        :root[data-accent4-cycle-supported="true"] {
-          animation: accent4-color-cycle 30s linear infinite;
-        }
+      :root[data-dashboard-motion="enabled"][data-accent4-cycle-supported="true"] {
+        animation: accent4-color-cycle 30s linear infinite;
       }
     `
         : ""

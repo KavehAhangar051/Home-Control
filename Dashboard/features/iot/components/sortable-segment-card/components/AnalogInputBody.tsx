@@ -1,6 +1,5 @@
 "use client";
 
-import { useReducedMotion } from "motion/react";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { RefreshCw } from "@/components/ui/hugeicons-groups/shell";
@@ -49,8 +48,7 @@ function AnalogInputBody({
 }: AnalogInputBodyProps) {
   const dashboard = useOptionalDashboardActions();
   const dashboardReduced = useDashboardReducedMotion();
-  const systemReduced = useReducedMotion();
-  const shouldAnimate = animationsEnabled && !dashboardReduced && systemReduced !== true;
+  const shouldAnimate = animationsEnabled && !dashboardReduced;
   const handleReadAnalogInput = dashboard?.handleReadAnalogInput;
   const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
   const liveAnalogValue = useIoTStore((s) => s.pinsAnalogValue[segment.pin]);

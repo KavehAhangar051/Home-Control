@@ -1,7 +1,6 @@
 "use client";
 
 import { Bluetooth, BluetoothConnected, LoaderCircle } from "lucide-react";
-import { useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { useIoTStore } from "@/features/iot";
@@ -18,8 +17,7 @@ export default function BleConnectionControl() {
   const [isNative, setIsNative] = useState(false);
   const [busy, setBusy] = useState(false);
   const dashboardReduced = useDashboardReducedMotion();
-  const systemReduced = useReducedMotion();
-  const reduceMotion = dashboardReduced || systemReduced === true;
+  const reduceMotion = dashboardReduced;
 
   const [connection, setConnection] = useState<BleConnectionSnapshot>(() =>
     getBleConnectionSnapshot(),
