@@ -12,6 +12,8 @@
 @custom-variant data-vertical (&:where([data-orientation="vertical"], [data-vertical]));
 @custom-variant data-open (&:where([data-state="open"], [data-open]));
 @custom-variant data-closed (&:where([data-state="closed"], [data-closed]));
+@custom-variant motion-reduce (&:where(html[data-dashboard-motion="reduced"] *));
+@custom-variant motion-safe (&:where(html[data-dashboard-motion="enabled"] *));
 
 /* CSS Houdini Properties & Values API: typed-OM caching for dynamic display tokens */
 @property --display-dpr {
@@ -988,6 +990,23 @@ html[data-dashboard-motion="reduced"] *::after {
   /* biome-ignore lint/complexity/noImportantStyles: Explicit dashboard motion-off preference must stop CSS transitions globally while keeping hold-confirm progress fill accurate. */
   transition: none !important;
   scroll-behavior: auto !important;
+}
+
+html[data-dashboard-motion="reduced"] :is(button, a, [role="button"]):is(:hover, :active),
+html[data-dashboard-motion="reduced"] :is(button, a, [role="button"]):is(:hover, :active) * {
+  /* biome-ignore lint/complexity/noImportantStyles: Reset interactive scale feedback, including nested icon scales; disabling transitions alone still permits a one-frame transform jump. */
+  scale: 1 !important;
+}
+
+html[data-dashboard-motion="reduced"] [data-starting-style],
+html[data-dashboard-motion="reduced"] [data-ending-style] {
+  /* biome-ignore lint/complexity/noImportantStyles: Popover and menu entrance states must not scale when dashboard motion is disabled. */
+  scale: 1 !important;
+}
+
+html[data-dashboard-motion="reduced"] [data-pressed]::before {
+  /* biome-ignore lint/complexity/noImportantStyles: Hold-confirm press affordance stays static when motion is disabled; progress fill remains separate. */
+  transform: none !important;
 }
 
 /* Add Segment: distinguish input edges from decorative separators without

@@ -1,13 +1,12 @@
 "use client";
 
 import { Download, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
-import { useReducedMotion } from "motion/react";
 import { memo, useId, useMemo } from "react";
-import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import {
   type SensorChartPoint,
   useSensorLineChart,
 } from "@/components/charts/use-sensor-line-chart";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { SensorStatistics, SensorTrend } from "./sensorAnalytics";
@@ -71,8 +70,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
 }: SensorTrendCardProps) {
   const chartId = useId();
   const dashboardReduced = useDashboardReducedMotion();
-  const systemReduced = useReducedMotion();
-  const chartAnimationsEnabled = animationsEnabled && !dashboardReduced && systemReduced !== true;
+  const chartAnimationsEnabled = animationsEnabled && !dashboardReduced;
 
   const chartRef = useSensorLineChart({
     points,

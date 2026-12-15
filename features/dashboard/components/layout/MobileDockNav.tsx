@@ -7,9 +7,10 @@
  * floating voice button on screens narrower than `md` (768px).
  */
 
-import { m, useReducedMotion } from "motion/react";
+import { m } from "motion/react";
 import dynamic from "next/dynamic";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useVoiceCommandHandler } from "@/components/MasterHeader/VoiceCommandButton/useVoiceCommandHandler";
 import { DockItem, DockSeparator } from "@/components/motion/dock";
 import { ExpandableTabs, type ExpandableTabsItem } from "@/components/motion/expandable-tabs";
 import { resolveMobileDockTabAction } from "@/components/motion/expandable-tabs-layout";
@@ -28,7 +29,6 @@ import {
 import { ChevronLeft, Mic, PanelRightClose, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { filterVisibleMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
-import { useVoiceCommandHandler } from "@/components/MasterHeader/VoiceCommandButton/useVoiceCommandHandler";
 import {
   AUTOMATIONS_TABS,
   type AutomationsTabId,
@@ -197,8 +197,7 @@ function MobileDockNav() {
   const segments = useIoTStore((s) => s.segments);
   const compositeDevices = useIoTStore((s) => s.compositeDevices);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const systemReduced = useReducedMotion();
-  const reduceMotion = useDashboardReducedMotion() || systemReduced === true;
+  const reduceMotion = useDashboardReducedMotion();
   const activeGroupId = useIoTStore((s) => s.activeGroupId);
   const activeSegmentId = useIoTStore((s) => s.activeSegmentId);
   const hasLightingSegments = segments.some(isLightingOutputSegment);

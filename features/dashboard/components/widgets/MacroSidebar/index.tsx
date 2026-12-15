@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
@@ -157,8 +157,7 @@ interface MacroSidebarProps {
  */
 function MacroSidebar({ compact = false, dropup = false, className = "" }: MacroSidebarProps) {
   const { handleExecuteMacro } = useDashboardActions();
-  const systemReduced = useReducedMotion();
-  const reduceMotion = useDashboardReducedMotion() || systemReduced === true;
+  const reduceMotion = useDashboardReducedMotion();
   const bridgeUser = useBridgeAuthUser();
   const macros = useIoTStore((s) => s.macros);
   const segments = useIoTStore((s) => s.segments);

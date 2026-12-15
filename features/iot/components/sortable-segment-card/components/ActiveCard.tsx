@@ -1,4 +1,4 @@
-import { m, useReducedMotion } from "motion/react";
+import { m } from "motion/react";
 import React, { useMemo } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Card } from "@/components/ui/card";
@@ -61,8 +61,7 @@ function ActiveCard({
   handleRef,
 }: ActiveCardProps) {
   const dashboardReduced = useDashboardReducedMotion();
-  const systemReduced = useReducedMotion();
-  const shouldAnimate = animationsEnabled && !dashboardReduced && systemReduced !== true;
+  const shouldAnimate = animationsEnabled && !dashboardReduced;
   const mode = segment.mode || "switch";
 
   const personalizationStyle = useSegmentPersonalizationStyle(

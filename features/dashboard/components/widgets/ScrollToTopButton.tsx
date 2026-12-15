@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { ArrowUp } from "@/components/ui/hugeicons-groups/shell";
@@ -11,8 +11,7 @@ import { PresenceGate } from "@/lib/presence-gate";
 
 export default function ScrollToTopButton() {
   const [isVisible, setIsVisible] = useState(false);
-  const systemReduced = useReducedMotion();
-  const reduceMotion = useDashboardReducedMotion() || systemReduced === true;
+  const reduceMotion = useDashboardReducedMotion();
   const activeGroupId = useIoTStore((s) => s.activeGroupId);
   const activeSegmentId = useIoTStore((s) => s.activeSegmentId);
   const isDragging = !!activeGroupId || !!activeSegmentId;

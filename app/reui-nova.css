@@ -82,28 +82,6 @@
     transition-duration: 0ms;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    .cn-tooltip-content[data-starting-style][data-side="left"],
-    .cn-tooltip-content[data-ending-style][data-side="left"] {
-      transform: scale3d(0.96, 0.96, 1) translate3d(0.35rem, 0, 0);
-    }
-
-    .cn-tooltip-content[data-starting-style][data-side="right"],
-    .cn-tooltip-content[data-ending-style][data-side="right"] {
-      transform: scale3d(0.96, 0.96, 1) translate3d(-0.35rem, 0, 0);
-    }
-
-    .cn-tooltip-content[data-starting-style][data-side="top"],
-    .cn-tooltip-content[data-ending-style][data-side="top"] {
-      transform: scale3d(0.96, 0.96, 1) translate3d(0, 0.35rem, 0);
-    }
-
-    .cn-tooltip-content[data-starting-style][data-side="bottom"],
-    .cn-tooltip-content[data-ending-style][data-side="bottom"] {
-      transform: scale3d(0.96, 0.96, 1) translate3d(0, -0.35rem, 0);
-    }
-  }
-
   .cn-tooltip-arrow {
     @apply size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px];
   }
@@ -111,4 +89,41 @@
   .cn-tooltip-arrow-logical {
     @apply data-[side=inline-end]:top-1/2! data-[side=inline-end]:-left-1 data-[side=inline-end]:-translate-y-1/2 data-[side=inline-start]:top-1/2! data-[side=inline-start]:-right-1 data-[side=inline-start]:-translate-y-1/2;
   }
+}
+
+/* Keep tooltip motion aligned with the dashboard preference, not the OS media query. */
+:root[data-dashboard-motion="enabled"]
+  .style-nova
+  .cn-tooltip-content[data-starting-style][data-side="left"],
+:root[data-dashboard-motion="enabled"]
+  .style-nova
+  .cn-tooltip-content[data-ending-style][data-side="left"] {
+  transform: scale3d(0.96, 0.96, 1) translate3d(0.35rem, 0, 0);
+}
+
+:root[data-dashboard-motion="enabled"]
+  .style-nova
+  .cn-tooltip-content[data-starting-style][data-side="right"],
+:root[data-dashboard-motion="enabled"]
+  .style-nova
+  .cn-tooltip-content[data-ending-style][data-side="right"] {
+  transform: scale3d(0.96, 0.96, 1) translate3d(-0.35rem, 0, 0);
+}
+
+:root[data-dashboard-motion="enabled"]
+  .style-nova
+  .cn-tooltip-content[data-starting-style][data-side="top"],
+:root[data-dashboard-motion="enabled"]
+  .style-nova
+  .cn-tooltip-content[data-ending-style][data-side="top"] {
+  transform: scale3d(0.96, 0.96, 1) translate3d(0, 0.35rem, 0);
+}
+
+:root[data-dashboard-motion="enabled"]
+  .style-nova
+  .cn-tooltip-content[data-starting-style][data-side="bottom"],
+:root[data-dashboard-motion="enabled"]
+  .style-nova
+  .cn-tooltip-content[data-ending-style][data-side="bottom"] {
+  transform: scale3d(0.96, 0.96, 1) translate3d(0, -0.35rem, 0);
 }

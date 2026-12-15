@@ -55,7 +55,8 @@ export type AnimatedValueOptions = {
 /**
  * Follows `target` with the given transition and returns the value to draw
  * this frame. With no transition it returns `target` as is and renders
- * nothing extra. Honours `prefers-reduced-motion` by snapping.
+ * nothing extra. Honors the dashboard motion preference, falling back to the
+ * OS preference only when used outside a dashboard with no preference set.
  */
 export const useAnimatedValue = (
   target: number,
@@ -185,7 +186,15 @@ export const useAnimatedValue = (
   return enabled ? display : target
 }
 
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" &&
-  typeof window.matchMedia === "function" &&
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches
+const prefersReducedMotion = () => {
+  if (typeof window === "undefined") return false;
+
+  const dashboardMotion = document.documentElement.dataset.dashboardMotion;
+
+  if (dashboardMotion !== undefined) return dashboardMotion === "reduced";
+
+  return (
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}

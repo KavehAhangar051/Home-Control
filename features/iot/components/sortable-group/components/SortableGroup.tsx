@@ -1,7 +1,6 @@
 "use client";
 
 import { useSortable } from "@dnd-kit/react/sortable";
-import { useReducedMotion } from "motion/react";
 import React, { useCallback } from "react";
 import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
@@ -50,8 +49,7 @@ function SortableGroup({
   const { ref: dissolveRef, dissolving, dissolve } = useDissolve<HTMLElement>();
   const sortableData = React.useMemo(() => ({ group: id }), [id]);
   const dashboardReducedMotion = useDashboardReducedMotion();
-  const systemReducedMotion = useReducedMotion();
-  const reduceMotion = dashboardReducedMotion || systemReducedMotion;
+  const reduceMotion = dashboardReducedMotion;
 
   const {
     ref: sortableRef,

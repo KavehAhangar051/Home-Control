@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect, useRef } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Alert } from "@/components/reui/alert";
@@ -37,8 +37,7 @@ export default function AutomationsDrawer({
   animationsEnabled = true,
 }: AutomationsDrawerProps) {
   const dashboardReduced = useDashboardReducedMotion();
-  const systemReduced = useReducedMotion();
-  const reduceMotion = !animationsEnabled || dashboardReduced || systemReduced === true;
+  const reduceMotion = !animationsEnabled || dashboardReduced;
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);

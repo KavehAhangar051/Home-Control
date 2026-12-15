@@ -1,7 +1,7 @@
 import { Effect } from "@/components/animate-ui/primitives/effects";
-import { useReducedMotion } from "motion/react";
 import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DeleteButton } from "@/components/ui/delete-button";
@@ -9,10 +9,10 @@ import { ResponsiveGrid } from "@/components/ui/grid";
 import { Edit2, Thermometer } from "@/components/ui/hugeicons-groups/controls";
 import { Clock, Layers } from "@/components/ui/hugeicons-groups/shell";
 import { Toggle } from "@/components/ui/toggle";
-import { isPendingTimerTimestamp } from "@/features/iot/utils/automationSchedule";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Automation } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { isPendingTimerTimestamp } from "@/features/iot/utils/automationSchedule";
 import { useOptionalAutomationContext } from "../../context/AutomationContext";
 import { DAYS_MAP } from "../AutomationForm/constants";
 
@@ -225,8 +225,8 @@ export default function AutomationList({
   const context = useOptionalAutomationContext();
   const storeAutomations = useIoTStore((state) => state.automations);
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
-  const systemReduced = useReducedMotion();
-  const shouldAnimate = animationsEnabled && systemReduced !== true;
+  const dashboardMotionDisabled = useDashboardReducedMotion();
+  const shouldAnimate = animationsEnabled && !dashboardMotionDisabled;
   const automations = context?.state.automations ?? storeAutomations;
   const handleEdit = propHandleEdit ?? context?.actions.handleEdit ?? (() => {});
   const handleDelete = propHandleDelete ?? context?.actions.handleDelete ?? (() => {});
@@ -248,7 +248,7 @@ export default function AutomationList({
       {automations.length === 0 ? (
         <Effect
           fade
-          initial={systemReduced === true ? false : undefined}
+          initial={dashboardMotionDisabled ? false : undefined}
           slide={{ direction: "up", offset: 6 }}
           transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
         >

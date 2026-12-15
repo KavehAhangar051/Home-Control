@@ -6,6 +6,7 @@ import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useOptionalDashboardActions } from "@/features/dashboard";
+import { CustomGauge } from "@/features/iot/components/sortable-segment-card/components/custom-gauge";
 import type {
   Segment,
   ThermostatCompositeDevice,
@@ -21,7 +22,6 @@ import {
   MAX_THERMOSTAT_TARGET_C,
   MIN_THERMOSTAT_TARGET_C,
 } from "@/features/iot/utils/compositeDevices";
-import { CustomGauge } from "@/features/iot/components/sortable-segment-card/components/custom-gauge";
 
 const THERMOSTAT_MODES: ReadonlyArray<{ id: ThermostatMode; label: string }> = [
   { id: "auto", label: "خودکار" },
@@ -55,8 +55,16 @@ function ThermostatCardBody({
   const pinsAnalogValue = useIoTStore((state) => state.pinsAnalogValue);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const refreshTimerRef = useRef<number | null>(null);
   const [draftTargetC, setDraftTargetC] = useState<number | null>(null);
   const lastDispatchedSignatureRef = useRef<string>("");
+
+  useEffect(
+    () => () => {
+      if (refreshTimerRef.current !== null) window.clearTimeout(refreshTimerRef.current);
+    },
+    [],
+  );
 
   const sensorSegment = segmentsById.get(device.thermostat.sensorSegmentId);
   const activeTargetC = draftTargetC ?? device.thermostat.targetTempC;
@@ -206,7 +214,12 @@ function ThermostatCardBody({
     if (!dashboard || !sensorSegment?.pin || isRefreshing) return;
     setIsRefreshing(true);
     dashboard.handleReadAnalogInput(sensorSegment.pin);
-    setTimeout(() => setIsRefreshing(false), 350);
+
+    if (refreshTimerRef.current !== null) window.clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = window.setTimeout(() => {
+      refreshTimerRef.current = null;
+      setIsRefreshing(false);
+    }, 350);
   }, [dashboard, isRefreshing, sensorSegment?.pin]);
 
   const gaugeCutoffs = useMemo(() => {
