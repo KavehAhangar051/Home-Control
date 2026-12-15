@@ -1219,6 +1219,32 @@ static inline uint32_t timeout_from_offered(uint32_t lease, uint32_t min)
 #define CHECKSUM_CHECK_ICMP             0
 #endif
 
+/**
+ * LWIP_CHECKSUM_ON_COPY==1: Compute TCP/UDP payload checksum in a single pass
+ * while copying from application buffers into pbufs (eliminates 2nd memory pass).
+ */
+#ifndef LWIP_CHECKSUM_ON_COPY
+#define LWIP_CHECKSUM_ON_COPY           1
+#endif
+
+/**
+ * LWIP_CHKSUM_ALGORITHM==4: Xtensa-accelerated 32-byte unrolled checksum with
+ * 20-byte IPv4/TCP header fast-path and portable 32-bit fallback.
+ */
+#ifndef LWIP_CHKSUM_ALGORITHM
+#define LWIP_CHKSUM_ALGORITHM           4
+#endif
+
+/**
+ * LWIP_CHKSUM_COPY_ALGORITHM==2: Single-pass fused copy+checksum using 32-bit
+ * Xtensa loads/stores when aligned, with 2-byte and unaligned fallbacks.
+ */
+#if LWIP_CHECKSUM_ON_COPY
+#ifndef LWIP_CHKSUM_COPY_ALGORITHM
+#define LWIP_CHKSUM_COPY_ALGORITHM      2
+#endif
+#endif
+
 /*
    ---------------------------------------
    ---------- IPv6 options ---------------
