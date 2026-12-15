@@ -1079,7 +1079,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         if (manual != null) {
             if (pendingSpeechStopCall != null) { call.reject("درخواست توقف قبلاً ثبت شده است."); return; }
             pendingSpeechStopCall = call;
-            manual.stop.set(true);
+            manual.requestStop();
             return;
         }
         if (voskSpeechService != null) {
@@ -1181,7 +1181,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     private void cancelActiveSpeechRecognition() {
         SherpaPushToTalk manual = manualSherpa;
         manualSherpa = null;
-        if (manual != null) manual.stop.set(true);
+        if (manual != null) manual.requestStop();
         speechSessionGeneration++;
         speechClientSessionId = 0;
         rejectPendingSpeechStopCall("Speech recognition was cancelled.");
@@ -1982,7 +1982,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             ? new Recognizer(model, 16000.0f, grammarJson) : new Recognizer(model, 16000.0f);
         recognizer.setWords(false);
         recognizer.setPartialWords(false);
-        recognizer.setMaxAlternatives(3);
+        recognizer.setMaxAlternatives(5);
         return recognizer;
     }
     private void ensureVoskModelAndRecognizerLoaded(File modelDirectory, boolean forActiveRecognition, String grammarJson) throws IOException {
@@ -2057,6 +2057,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
         final int generation, client;
         final File directory;
         final String grammar;
+        volatile AudioRecord activeRecord;
         boolean started;
 
         SherpaPushToTalk(PluginCall call, int generation, int client, File directory) {
@@ -2072,6 +2073,14 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             return manualSherpa == this && generation == speechSessionGeneration && client == speechClientSessionId;
         }
 
+        void requestStop() {
+            stop.set(true);
+            AudioRecord rec = activeRecord;
+            if (rec != null) {
+                try { rec.stop(); } catch (RuntimeException ignored) {}
+            }
+        }
+
         private void capture(VoiceAudioDsp.ManualPcm pcm) throws Exception {
             long deadline = SystemClock.elapsedRealtime() + 2000L;
             while (current() && AlwaysOnVoiceService.microphoneBusy() && SystemClock.elapsedRealtime() < deadline) {
@@ -2082,6 +2091,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             int min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
             AudioRecord record = AlwaysOnVoiceService.createAudioRecord(Math.max(min * 4, 8192), manager, stop);
             if (record == null) throw new IOException("Microphone unavailable");
+            activeRecord = record;
             try {
                 if (!current()) return;
                 JSObject result = new JSObject();
@@ -2093,9 +2103,12 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                 int filled = 0;
                 long timeout = SystemClock.elapsedRealtime() + 13000L;
                 while (current() && !stop.get() && SystemClock.elapsedRealtime() < timeout) {
-                    int count = record.read(frame, filled, frame.length - filled, AudioRecord.READ_NON_BLOCKING);
-                    if (count < 0) throw new IOException("Audio read failed");
-                    if (count == 0) { Thread.sleep(8L); continue; }
+                    int count = record.read(frame, filled, frame.length - filled);
+                    if (count < 0) {
+                        if (stop.get()) break;
+                        throw new IOException("Audio read failed");
+                    }
+                    if (count == 0) continue;
                     filled += count;
                     if (filled == frame.length) {
                         filled = 0;
@@ -2104,15 +2117,16 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                 }
                 if (filled > 0 && current()) pcm.append(frame, filled);
             } finally {
+                activeRecord = null;
                 AlwaysOnVoiceService.closeRecorder(record);
             }
         }
 
-        private String transcribe(short[] samples, int length) throws IOException {
+        private String transcribe(short[] samples, int length, double noiseFloorSq) throws IOException {
             SherpaAsrEngine engine = SherpaSessions.acquire(directory);
             if (engine != null) {
                 try {
-                    String text = engine.transcribePcm16(samples, 0, length);
+                    String text = engine.transcribePcm16(samples, 0, length, noiseFloorSq);
                     if (engine.isAvailable()) return text;
                 } finally {
                     SherpaSessions.release(engine);
@@ -2138,7 +2152,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
                     if (!started) startCall.reject("Speech recognition start was cancelled.");
                     return;
                 }
-                String text = pcm.getLength() == 0 ? "" : transcribe(pcm.getSamples(), pcm.getLength());
+                String text = pcm.getLength() == 0 ? "" : transcribe(pcm.getSamples(), pcm.getLength(), pcm.getNoiseFloorSq());
                 mainHandler.post(() -> complete(text));
             } catch (Exception | LinkageError error) {
                 mainHandler.post(() -> complete(null));

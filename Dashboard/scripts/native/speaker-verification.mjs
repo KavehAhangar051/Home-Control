@@ -637,7 +637,9 @@ object SpeakerVerification {
             synchronized(lock) {
                 require(ensureEngineLocked(context)) { "موتور تشخیص گوینده آماده نیست." }
                 val ext = extractor ?: throw IllegalStateException("موتور تشخیص گوینده در دسترس نیست.")
-                val embedding = computeEmbeddingLocked(ext, captured, 0, capturedLen)
+                val bounds = IntArray(2)
+                VoiceAudioDsp.trimSilenceBounds(captured, 0, capturedLen, floorPower, bounds)
+                val embedding = computeEmbeddingLocked(ext, captured, bounds[0], bounds[1])
                     ?: throw IllegalArgumentException("استخراج امضای صوتی انجام نشد؛ دوباره تلاش کنید.")
 
                 val current = loadProfilesLocked(context).toMutableList()
@@ -735,7 +737,10 @@ object SpeakerVerification {
                 return pass
             }
 
-            val probe = computeEmbeddingLocked(ext, pcm16, 0, min(length, pcm16.size))
+            val clampedLen = min(length, pcm16.size)
+            val bounds = IntArray(2)
+            VoiceAudioDsp.trimSilenceBounds(pcm16, 0, clampedLen, noiseFloorSq, bounds)
+            val probe = computeEmbeddingLocked(ext, pcm16, bounds[0], bounds[1])
             if (probe == null) {
                 val fail = VerificationDecision(true, false, "", "", 0f, 0.45f, mode)
                 lastDecision = fail

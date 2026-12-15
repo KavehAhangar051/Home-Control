@@ -37,8 +37,8 @@ const TRAILING_PUNCT_REGEX = /[.،!؟]+$/;
 const VOICE_SIMILARITY_THRESHOLD = 0.8;
 const SHORT_NAME_SIMILARITY_THRESHOLD = 0.72;
 const VOICE_MATCH_AMBIGUITY_MARGIN = 0.08;
-const NBEST_FAST_ACCEPT_SCORE = 0.92;
-const NBEST_PROMOTION_MARGIN = 0.1;
+const NBEST_FAST_ACCEPT_SCORE = 0.94;
+const NBEST_PROMOTION_MARGIN = 0.06;
 
 function isWhitespaceOrZwnj(code: number): boolean {
   return code <= CODE_SPACE || code === CODE_ZWNJ || code === CODE_NBSP;
@@ -1590,9 +1590,9 @@ export function executeVoiceCommand(
 }
 
 /**
- * Evaluates N-best speech recognition hypotheses (e.g. Vosk top-3 alternatives) using
+ * Evaluates N-best speech recognition hypotheses (e.g. Vosk top-5 alternatives) using
  * confidence-aware ranking: executes the primary candidate immediately on high-confidence
- * matches (`>= 0.92`), or promotes a clearly stronger alternative (`>= +0.10` score) without
+ * matches (`>= 0.94`), or promotes a clearly stronger alternative (`>= +0.06` score) without
  * ever double-dispatching hardware actions or emitting duplicate toasts.
  */
 export function executeVoiceCommandFromCandidates(
