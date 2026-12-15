@@ -68,6 +68,7 @@ export default function WelcomeStageshow({
   readonly activeScene: WelcomeStageScene;
 }) {
   const systemReducedMotion = useReducedMotion();
+
   const {
     stageRef,
     beat,
@@ -78,6 +79,7 @@ export default function WelcomeStageshow({
     sceneKey: activeScene,
     paused: systemReducedMotion === true,
   });
+
   const reducedMotion = dashboardReducedMotion || systemReducedMotion === true;
 
   const meta = SCENE_META[activeScene];
