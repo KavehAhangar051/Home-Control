@@ -1,0 +1,60 @@
+"use client";
+
+import * as React from "react";
+import { cn } from "@/lib/utils";
+
+interface ScrollRevealProps extends React.HTMLAttributes<HTMLDivElement> {
+  /** Position in a staggered list; multiplies the cascade delay (80ms steps). */
+  index?: number;
+}
+
+/**
+ * Quiet, present-but-invisible scroll entry: a 12px rise + fade over 600ms on
+ * a soft cubic-bezier, revealed via IntersectionObserver (never scroll events).
+ * Staggered lists pass `index` to cascade children.
+ */
+export function ScrollReveal({
+  index = 0,
+  className,
+  style,
+  children,
+  ...rest
+}: ScrollRevealProps) {
+  const ref = React.useRef<HTMLDivElement | null>(null);
+  const [visible, setVisible] = React.useState(false);
+
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setVisible(true);
+            observer.disconnect();
+            break;
+          }
+        }
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      data-reveal={visible ? "visible" : "hidden"}
+      className={cn("ed-reveal", visible && "is-visible", className)}
+      style={{ ...style, "--index": index } as React.CSSProperties}
+      {...rest}
+    >
+      {children}
+    </div>
+  );
+}

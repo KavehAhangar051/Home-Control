@@ -3,15 +3,40 @@
 Compact design guide for **Home-Control-Dashboard** (complements `AGENTS.md` without repeating global repo/git rules).
 
 ## 1. Visual & Layout Principles
+
 - Keep dashboard layouts clear, scannable, and consistent across desktop and mobile/Capacitor views (`app/`, `components/`, `features/dashboard/`, `features/lighting/`).
 - Separate presentation components (`components/ui/`, `components/reui/`, `components/charts/`, `components/gauge/`) from device protocol/hardware state logic.
 - Respect RTL/Persian typography and layout helpers (`lib/i18n.tsx`, `lib/persianText.ts`, `app/globals.css`) where applicable.
 
 ## 2. Motion & Animation Fidelity
+
 - When **UI animations** are enabled in the dashboard, preserve animations, transitions, and motion polish—never strip or degrade UI/UX motion solely for performance.
 - Keep motion smooth, intentional, and aligned with `components/motion/`, `components/animate-ui/`, and `lib/motion/`.
 
 ## 3. Verification
+
 - Check visual/layout/motion behavior and relevant lint/typecheck/test commands before concluding, and report exact results and skipped checks.
 
 - Android update compatibility requires the single persistent release keystore. Verify its certificate against `docs/android-release-certificate.sha256` before releasing APKs or AABs.
+
+## 4. Editorial / Minimalist Theme
+
+Implements `agents/skills/minimalist-skill` — _Premium Utilitarian Minimalism & Editorial UI_. It is a self-contained, **scoped** design system that layers on top of the production dark dashboard without altering it (all tokens and classes live under `.editorial`).
+
+- **Source of truth:** `agents/skills/minimalist-skill/SKILL.md`.
+- **Live demo:** the `/editorial` route (`app/editorial/page.tsx`).
+- **Primitives:** `components/editorial/` — `icons.tsx` (inline Phosphor-style SVG set), `ScrollReveal.tsx` (IntersectionObserver scroll-entry), `ui.tsx` (`EditorialCard`, `EditorialBadge`, `EditorialButton`, `FauxWindow`, `Kbd`, `Accordion`).
+- **Tokens & classes:** appended to `app/globals.css` under the `.editorial` scope.
+
+### Hard rules enforced by the protocol
+
+- Warm monochrome canvas (`#FBFBFA` / `#FFFFFF`), off-black ink (`#111111` / `#2F3437`), muted gray secondary (`#787774`). No pure `#000`.
+- Muted, desaturated pastels reserved for _semantic_ accents only: pale red/blue/green/yellow (see `--ed-*-bg` / `--ed-*-fg`).
+- Typography: editorial serif display (`Newsreader` / `Instrument Serif` / `Playfair Display`, falling back to `Georgia`), geometric sans body, monospace for meta/keys. Tight tracking on headings, `line-height: 1.6` on body.
+- Flat 1px `#EAEAEA` borders, crisp radii (8–12px), generous padding. No `rounded-full` on large surfaces; no heavy shadows (hover shadow is a single ultra-diffuse `0 2px 8px rgba(0,0,0,0.04)`).
+- No emojis, no generic placeholders ("John Doe", "Lorem Ipsum"), no AI clichés ("Elevate", "Seamless", "Unleash", "Next-Gen", "Game-changer", "Delve"). Icons are clean SVG primitives, not icon-font defaults.
+- Motion is near-invisible: 12px rise + fade over 600ms `cubic-bezier(0.16,1,0.3,1)` via `IntersectionObserver`, staggered at 80ms steps; one fixed ambient radial blob at `opacity ≤ 0.04`. Fully disabled under `prefers-reduced-motion`.
+
+### Adding an editorial surface
+
+Wrap any subtree in `<main className="editorial ed-root" dir="ltr">` and use the primitives above. Keep the production dark UI untouched unless explicitly re-theming a view.
