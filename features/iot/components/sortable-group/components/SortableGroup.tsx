@@ -24,7 +24,7 @@ function GroupGrid({ style, children }: { style: React.CSSProperties; children: 
       style={style}
     >
       {children}
-    </section>
+    </div>
   );
 }
 
@@ -47,7 +47,7 @@ function SortableGroup({
   children,
   isOverlayItem,
 }: SortableGroupProps) {
-  const { ref: dissolveRef, dissolving, dissolve } = useDissolve<HTMLDivElement>();
+  const { ref: dissolveRef, dissolving, dissolve } = useDissolve<HTMLElement>();
   const sortableData = React.useMemo(() => ({ group: id }), [id]);
   const dashboardReducedMotion = useDashboardReducedMotion();
   const systemReducedMotion = useReducedMotion();
@@ -69,7 +69,7 @@ function SortableGroup({
   });
 
   const setGroupRef = useCallback(
-    (node: HTMLDivElement | null) => {
+    (node: HTMLElement | null) => {
       sortableRef(node);
       dissolveRef.current = node;
     },
@@ -127,7 +127,7 @@ function SortableGroup({
           <GroupGrid style={contentStyle}>{children}</GroupGrid>
         </CardContent>
       </Card>
-    </div>
+    </section>
   );
 }
 
