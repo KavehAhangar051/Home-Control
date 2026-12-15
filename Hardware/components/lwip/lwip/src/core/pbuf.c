@@ -746,6 +746,12 @@ pbuf_free(struct pbuf *p)
    * obtain a zero reference count after decrementing*/
   while (p != NULL) {
     LWIP_PBUF_REF_T ref;
+#if defined(__GNUC__) || defined(__clang__)
+    /* Lock-free atomic decrement avoids taking the global SYS_ARCH_PROTECT
+     * FreeRTOS mutex on every single pbuf in the RX/TX hot path. */
+    LWIP_ASSERT("pbuf_free: p->ref > 0", __atomic_load_n(&p->ref, __ATOMIC_RELAXED) > 0);
+    ref = __atomic_sub_fetch(&p->ref, 1, __ATOMIC_ACQ_REL);
+#else
     SYS_ARCH_DECL_PROTECT(old_level);
     /* Since decrementing ref cannot be guaranteed to be a single machine operation
      * we must protect it. We put the new ref into a local variable to prevent
@@ -756,6 +762,7 @@ pbuf_free(struct pbuf *p)
     /* decrease reference count (number of pointers to pbuf) */
     ref = --(p->ref);
     SYS_ARCH_UNPROTECT(old_level);
+#endif
     /* this pbuf is no longer referenced to? */
     if (ref == 0) {
       /* remember next pbuf in chain for next iteration */
@@ -832,8 +839,14 @@ pbuf_ref(struct pbuf *p)
 {
   /* pbuf given? */
   if (p != NULL) {
+#if defined(__GNUC__) || defined(__clang__)
+    LWIP_PBUF_REF_T new_ref = __atomic_add_fetch(&p->ref, 1, __ATOMIC_RELAXED);
+    LWIP_ASSERT("pbuf ref overflow", new_ref > 0);
+    LWIP_UNUSED_ARG(new_ref);
+#else
     SYS_ARCH_SET(p->ref, (LWIP_PBUF_REF_T)(p->ref + 1));
     LWIP_ASSERT("pbuf ref overflow", p->ref > 0);
+#endif
   }
 }
 

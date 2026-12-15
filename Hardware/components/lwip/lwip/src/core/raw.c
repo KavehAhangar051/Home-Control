@@ -137,9 +137,17 @@ raw_input(struct pbuf *p, struct netif *inp)
   struct raw_pcb *pcb, *prev;
   s16_t proto;
   raw_input_state_t ret = RAW_INPUT_NONE;
-  u8_t broadcast = ip_addr_isbroadcast(ip_current_dest_addr(), ip_current_netif());
+  u8_t broadcast;
 
   LWIP_UNUSED_ARG(inp);
+
+  /* Fast-path exit when no RAW sockets are open (avoids broadcast check & IP header re-parse) */
+  pcb = raw_pcbs;
+  if (__builtin_expect(pcb == NULL, 1)) {
+    return RAW_INPUT_NONE;
+  }
+
+  broadcast = ip_addr_isbroadcast(ip_current_dest_addr(), ip_current_netif());
 
 #if LWIP_IPV6
 #if LWIP_IPV4
@@ -160,7 +168,6 @@ raw_input(struct pbuf *p, struct netif *inp)
 #endif /* LWIP_IPV4 */
 
   prev = NULL;
-  pcb = raw_pcbs;
   /* loop through all raw pcbs until the packet is eaten by one */
   /* this allows multiple pcbs to match against the packet by design */
   while (pcb != NULL) {

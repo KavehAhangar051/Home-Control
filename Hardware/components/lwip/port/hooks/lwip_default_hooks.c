@@ -125,6 +125,11 @@ ip4_route_src_hook(const ip4_addr_t *src,const ip4_addr_t *dest)
 
     /* destination IP is broadcast IP? */
     if ((src != NULL) && !ip4_addr_isany(src)) {
+        /* O(1) fast path: check default netif first (matches >99% of Wi-Fi STA traffic) */
+        if ((netif_default != NULL) && netif_is_up(netif_default) &&
+            netif_is_link_up(netif_default) && ip4_addr_cmp(src, netif_ip4_addr(netif_default))) {
+            return netif_default;
+        }
         /* iterate through netifs */
         for (netif = netif_list; netif != NULL; netif = netif->next) {
             /* is the netif up, does it have a link and a valid address? */

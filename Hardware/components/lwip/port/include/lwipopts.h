@@ -19,6 +19,9 @@
 #include <sys/poll.h>
 #include "esp_task.h"
 #include "esp_random.h"
+#if CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP
+#include "esp_heap_caps.h"
+#endif
 #include "sdkconfig.h"
 #include "sntp/sntp_get_set_time.h"
 #include "sockets_ext.h"
@@ -1762,13 +1765,52 @@ static inline uint32_t timeout_from_offered(uint32_t lease, uint32_t min)
 #endif
 
 /**
- * If CONFIG_ALLOC_MEMORY_IN_SPIRAM_FIRST is enabled, Try to
- * allocate memory for lwip in SPIRAM firstly. If failed, try to allocate
- * internal memory then.
+ * LWIP_NETIF_HWADDRHINT==1: Cache link-layer-address hints (ARP/ND6 table index)
+ * per PCB so TCP/UDP TX hits the ARP entry in O(1) instead of scanning etharp_table.
+ */
+#ifndef LWIP_NETIF_HWADDRHINT
+#define LWIP_NETIF_HWADDRHINT           1
+#endif
+
+/**
+ * Hybrid size-threshold allocator when CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP is enabled:
+ * - Small hot control structures (<= 256B: tcp_pcb, pbuf headers, netbuf, etc.)
+ *   prefer zero-wait-state internal SRAM first (with PSRAM fallback) to avoid
+ *   PSRAM cache-miss stalls on every ACK/RX/TX cycle.
+ * - Larger packet/socket buffers (> 256B: PBUF_RAM payloads, MSS frames) prefer
+ *   PSRAM first (with internal SRAM fallback) to preserve precious internal RAM.
  */
 #if CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP
-#define mem_clib_malloc(size)    heap_caps_malloc_prefer(size, 2, MALLOC_CAP_DEFAULT|MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT|MALLOC_CAP_INTERNAL)
-#define mem_clib_calloc(n, size) heap_caps_calloc_prefer(n, size, 2, MALLOC_CAP_DEFAULT|MALLOC_CAP_SPIRAM, MALLOC_CAP_DEFAULT|MALLOC_CAP_INTERNAL)
+#define ESP_LWIP_INTERNAL_ALLOC_THRESHOLD 256U
+
+static inline void *esp_lwip_malloc(size_t size)
+{
+    if (size <= ESP_LWIP_INTERNAL_ALLOC_THRESHOLD) {
+        return heap_caps_malloc_prefer(size, 2,
+                                       MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL,
+                                       MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM);
+    }
+    return heap_caps_malloc_prefer(size, 2,
+                                   MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM,
+                                   MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL);
+}
+
+static inline void *esp_lwip_calloc(size_t n, size_t size)
+{
+    if (n <= ESP_LWIP_INTERNAL_ALLOC_THRESHOLD &&
+        size <= ESP_LWIP_INTERNAL_ALLOC_THRESHOLD &&
+        (n * size) <= ESP_LWIP_INTERNAL_ALLOC_THRESHOLD) {
+        return heap_caps_calloc_prefer(n, size, 2,
+                                       MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL,
+                                       MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM);
+    }
+    return heap_caps_calloc_prefer(n, size, 2,
+                                   MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM,
+                                   MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL);
+}
+
+#define mem_clib_malloc(size)    esp_lwip_malloc(size)
+#define mem_clib_calloc(n, size) esp_lwip_calloc(n, size)
 #else /* !CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP */
 #define mem_clib_malloc malloc
 #define mem_clib_calloc calloc

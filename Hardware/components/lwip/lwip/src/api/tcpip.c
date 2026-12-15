@@ -123,6 +123,10 @@ again:
  *
  * @param arg unused argument
  */
+#ifndef TCPIP_BURST_DRAIN_MAX
+#define TCPIP_BURST_DRAIN_MAX 7U
+#endif
+
 static void
 tcpip_thread(void *arg)
 {
@@ -137,15 +141,26 @@ tcpip_thread(void *arg)
   }
 
   while (1) {                          /* MAIN Loop */
+    u8_t burst = 0;
     LWIP_TCPIP_THREAD_ALIVE();
     /* wait for a message, timeouts are processed while waiting */
     TCPIP_MBOX_FETCH(&tcpip_mbox, (void **)&msg);
-    if (msg == NULL) {
-      LWIP_DEBUGF(TCPIP_DEBUG, ("tcpip_thread: invalid message: NULL\n"));
-      LWIP_ASSERT("tcpip_thread: invalid message", 0);
-      continue;
+    for (;;) {
+      if (msg == NULL) {
+        LWIP_DEBUGF(TCPIP_DEBUG, ("tcpip_thread: invalid message: NULL\n"));
+        LWIP_ASSERT("tcpip_thread: invalid message", 0);
+        break;
+      }
+      tcpip_thread_handle_msg(msg);
+      if (++burst > TCPIP_BURST_DRAIN_MAX) {
+        break;
+      }
+      /* Drain immediately-ready messages while still holding LOCK_TCPIP_CORE()
+       * to skip redundant unlock / sys_timeouts_sleeptime / relock cycles. */
+      if (sys_arch_mbox_tryfetch(&tcpip_mbox, (void **)&msg) == SYS_MBOX_EMPTY) {
+        break;
+      }
     }
-    tcpip_thread_handle_msg(msg);
   }
 }
 

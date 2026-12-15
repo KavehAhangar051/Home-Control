@@ -31,6 +31,7 @@ entries:
     tcpip:tcpip_callback (noflash_text)
     tcpip:tcpip_try_callback (noflash_text)
     tcpip:tcpip_send_msg_wait_sem (noflash_text)
+    tcpip:tcpip_api_call (noflash_text)
     inet_chksum:inet_cksum_pseudo_base (noflash_text)
     inet_chksum:inet_chksum_pseudo (noflash_text)
     etharp:etharp_output_to_arp_index (noflash_text)
@@ -132,6 +133,8 @@ entries:
     sys_arch:sys_now (noflash_text)
     memp:memp_malloc (noflash_text)
     memp:memp_free (noflash_text)
+    memp:do_memp_malloc_pool (noflash_text)
+    memp:do_memp_free_pool (noflash_text)
     mem:mem_malloc (noflash_text)
     mem:mem_free (noflash_text)
     raw:raw_input (noflash_text)
@@ -142,7 +145,6 @@ entries:
       tcp_out:tcp_write_checks (noflash_text)
       raw:raw_input_local_match (noflash_text)
       tcp_out:tcp_output_alloc_header_common (noflash_text)
-      memp:do_memp_malloc_pool (noflash_text)
   if ESP_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
     * (extram_bss)
   if VFS_SELECT_IN_RAM = y:
