@@ -11,7 +11,7 @@ interface MotionProviderProps {
 
 const loadDomMax = () => import("@/lib/motion/domMaxFeature").then((mod) => mod.domMax);
 
-/** Keeps CSS, Motion and imperative animation engines on the same persisted dashboard preference. */
+/** Keeps CSS, Motion and imperative animation engines aligned with both motion preferences. */
 export function MotionProvider({ children }: MotionProviderProps) {
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
   const systemReducedMotion = useReducedMotion();
@@ -20,8 +20,8 @@ export function MotionProvider({ children }: MotionProviderProps) {
   usePerformanceTierObserver({ animationsEnabled });
 
   useLayoutEffect(() => {
-    document.documentElement.dataset.dashboardMotion = animationsEnabled ? "enabled" : "reduced";
-  }, [animationsEnabled]);
+    document.documentElement.dataset.dashboardMotion = reduceMotion ? "reduced" : "enabled";
+  }, [reduceMotion]);
 
   return (
     <MotionConfig
