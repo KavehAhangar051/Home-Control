@@ -276,7 +276,7 @@ export default function DashboardWorkspace() {
           onTouchMove={isTrellisMode ? undefined : onTouchMove}
           onTouchEnd={isTrellisMode ? undefined : onTouchEnd}
         >
-          <main
+          <div
             className={`flex-1 flex flex-col items-center text-center mx-auto w-full relative ${
               isTrellisMode ? "min-h-0 h-full justify-start gap-0" : "justify-center"
             }`}
@@ -292,7 +292,7 @@ export default function DashboardWorkspace() {
               selectedGroupFilter={selectedGroupFilter}
               animationsEnabled={animationsEnabled}
             />
-          </main>
+          </div>
         </div>
       )}
     </PageTransition>
