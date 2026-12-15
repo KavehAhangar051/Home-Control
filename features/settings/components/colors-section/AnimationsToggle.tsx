@@ -4,7 +4,7 @@ import { useId } from "react";
 import { Select } from "@/components/ui/select";
 import { useIoTStore, usePreferencesStore } from "@/features/iot";
 import { soundManager } from "@/lib/audio";
-import { DASHBOARD_FRAME_RATE } from "@/lib/dashboardFrames";
+import { DASHBOARD_TARGET_FPS } from "@/lib/dashboardFrames";
 import { triggerHaptic } from "@/lib/haptics";
 import SettingsSwitchRow from "../SettingsSwitchRow";
 
@@ -39,12 +39,14 @@ export default function AnimationsToggle() {
       />
       {animationsEnabled && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 sm:px-2">
-          <span className="text-xs font-medium text-text-secondary">سقف نرخ فریم تعاملات اصلی</span>
+          <span className="text-xs font-medium text-text-secondary">
+            هدف نرخ فریم · هماهنگ با نمایشگر، بدون سقف ۶۰
+          </span>
           <span
             className="inline-flex h-7 items-center justify-center rounded-lg border border-accent3 bg-accent3 px-2.5 text-xs font-mono font-bold tabular-nums text-accent3-foreground"
             dir="ltr"
           >
-            {DASHBOARD_FRAME_RATE} FPS
+            {DASHBOARD_TARGET_FPS}+ FPS
           </span>
         </div>
       )}

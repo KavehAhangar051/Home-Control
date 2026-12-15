@@ -70,7 +70,11 @@ html[dir="rtl"][data-page-transition][data-page-transition-dir="back"] {
   --pt-sign: 1;
 }
 
-/* Keep the stationary app shell (sidebar/header/footer) rock-solid during workspace transitions */
+html[data-page-transition-scope="workspace-page"]:not([data-beui-vt]) {
+  view-transition-name: none;
+}
+
+/* Keep the stationary app shell (sidebar/header/footer) rock-solid during page transitions */
 html[data-page-transition]::view-transition-old(root),
 html[data-page-transition]::view-transition-new(root) {
   animation: none;

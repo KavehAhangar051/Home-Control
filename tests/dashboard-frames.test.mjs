@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createDashboardFramePacer, DASHBOARD_FRAME_INTERVAL_MS } from "../lib/dashboardFrames.ts";
+import { createDashboardFrameScheduler } from "../lib/dashboardFrames.ts";
 
 function createFrameFixture() {
   const pending = new Map();
   let nextId = 0;
-  const frames = createDashboardFramePacer(
+  const frames = createDashboardFrameScheduler(
     (callback) => {
       pending.set(++nextId, callback);
       return nextId;
@@ -25,7 +25,7 @@ function createFrameFixture() {
 }
 
 for (const displayHz of [30, 50, 60, 90, 120, 144, 240]) {
-  test(`paces ${displayHz} Hz display callbacks without drift or catch-up draws`, () => {
+  test(`uses every ${displayHz} Hz display callback without catch-up draws`, () => {
     const { frames, tick } = createFrameFixture();
     const timestamps = [];
     const interval = 1000 / displayHz;
@@ -40,12 +40,12 @@ for (const displayHz of [30, 50, 60, 90, 120, 144, 240]) {
       tick(index * interval + (index % 3 === 1 ? 0.2 : 0));
     }
 
-    assert.equal(timestamps.length, Math.min(displayHz, 60) * 10);
+    assert.equal(timestamps.length, displayHz * 10);
     assert.ok(timestamps.every((value, index) => index === 0 || value > timestamps[index - 1]));
     tick(20_000);
-    assert.equal(timestamps.length, Math.min(displayHz, 60) * 10 + 1);
-    tick(20_000 + Math.min(interval, 8));
-    assert.equal(timestamps.length, Math.min(displayHz, 60) * 10 + 1);
+    assert.equal(timestamps.length, displayHz * 10 + 1);
+    tick(20_000 + interval);
+    assert.equal(timestamps.length, displayHz * 10 + 2);
   });
 }
 
@@ -63,13 +63,13 @@ test("batches frame producers, defers newly queued callbacks, and cancels idle d
 
   assert.equal(pending.size, 1);
   tick(0);
-  tick(DASHBOARD_FRAME_INTERVAL_MS / 2);
+  const nextDisplayFrame = 1000 / 120;
+  tick(nextDisplayFrame);
   assert.deepEqual(calls, [
     ["cursor", 0],
     ["camera", 0],
+    ["cursor", nextDisplayFrame],
   ]);
-  tick(DASHBOARD_FRAME_INTERVAL_MS);
-  assert.deepEqual(calls.at(-1), ["cursor", DASHBOARD_FRAME_INTERVAL_MS]);
   assert.equal(pending.size, 0);
 
   const nextId = frames.request(() => assert.fail("the cancelled callback ran"));
@@ -78,7 +78,7 @@ test("batches frame producers, defers newly queued callbacks, and cancels idle d
   assert.equal(pending.size, 0);
 });
 
-test("composited Canvas camera and grid use the same paced samples and settle exactly", async (context) => {
+test("composited Canvas camera and grid interpolate the same samples and settle exactly", async (context) => {
   globalThis.window = {};
   globalThis.document = { documentElement: { dataset: {} } };
   context.after(() => {
@@ -118,9 +118,9 @@ test("composited Canvas camera and grid use the same paced samples and settle ex
   assert.equal(tracks.length, 2);
   for (const { keyframes, options } of tracks) {
     assert.equal(options.duration, 260);
-    assert.equal(keyframes[1].offset * options.duration, DASHBOARD_FRAME_INTERVAL_MS);
+    assert.equal(keyframes[1].offset * options.duration, 1000 / 60);
     assert.equal(keyframes.at(-1).offset, 1);
-    assert.ok(keyframes.every(({ easing }) => easing === "steps(1, end)"));
+    assert.ok(keyframes.every(({ easing }) => easing === undefined || easing === "linear"));
   }
   assert.deepEqual(
     tracks[0].keyframes.map(({ offset }) => offset),
