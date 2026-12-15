@@ -124,6 +124,20 @@ describe("ESP_CFG_V2 config generator & generated binary protocol constants", ()
 				auxNodes: [
 					{ nodeId: 1, mac: "aa:bb:cc:dd:ee:ff", pinCapacity: 8, chipType: "esp32_c3", name: "Hall" },
 				],
+				hwModules: [
+					{
+						moduleId: 1,
+						kind: "shift_register_74hc595",
+						chipCount: 1,
+						pins: { data: 14, clock: 38, latch: 39 },
+					},
+					{
+						moduleId: 2,
+						kind: "shift_register_74hc595",
+						chipCount: 1,
+						pins: { data: 26, clock: 34, latch: 22 },
+					},
+				],
 				segments_definition: [
 					{ id: "relay_1", type: "gpio_toggle", pin: 2, state: true },
 					{ id: "v_relay", type: "gpio_toggle", pin: 40, isVirtual: true, nodeId: 1, remotePin: 4 },
@@ -134,6 +148,7 @@ describe("ESP_CFG_V2 config generator & generated binary protocol constants", ()
 		const cfgText = await buildEspConfigText(fakeEnv, rawConfig);
 		assert.match(cfgText, /^ESP_CFG_V2\n/);
 		assert.match(cfgText, /E id=1 mac=AA:BB:CC:DD:EE:FF cap=8 chip=4 name=Hall/);
+		assert.match(cfgText, /H n=1\nH id=1 kind=595 ch=8 p=14,38,39\n/);
 		assert.match(cfgText, /S id=v_relay type=gpio_toggle pin=40 val=1 ao=0 virt=1 node=1 rpin=4/);
 		assert.equal(BINARY_PROTOCOL_OPCODES.BATCH_PINS, 0x08);
 		assert.equal(BINARY_PROTOCOL_OPCODES.LIGHTING_EFFECT, 0x15);

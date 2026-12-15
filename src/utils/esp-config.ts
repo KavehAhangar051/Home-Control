@@ -174,7 +174,8 @@ const buildHwModuleLines = (rawHwModules: unknown): string => {
 		const ds = clampInt(raw.pins?.data, -1, LOCAL_GPIO_MAX, -1);
 		const shcp = clampInt(raw.pins?.clock, -1, LOCAL_GPIO_MAX, -1);
 		const stcp = clampInt(raw.pins?.latch, -1, LOCAL_GPIO_MAX, -1);
-		const isAllowedGpio = (p: number) => p >= 0 && p <= LOCAL_GPIO_MAX && !(p >= 34 && p <= 39);
+		// ESP32-S3 N16R8: GPIO 22..25 do not exist and GPIO 26..37 carry Flash/Octal PSRAM; GPIO 38..39 are valid outputs.
+		const isAllowedGpio = (p: number) => (p >= 0 && p <= 21) || (p >= 38 && p <= LOCAL_GPIO_MAX);
 		if (!isAllowedGpio(ds) || !isAllowedGpio(shcp) || !isAllowedGpio(stcp)) continue;
 		if (ds === shcp || shcp === stcp || ds === stcp) continue;
 
