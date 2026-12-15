@@ -565,7 +565,7 @@ export function AuthGate() {
                 <button
                   type="button"
                   aria-expanded={showWorkerPanel}
-                  aria-controls={`${formId}-worker-panel`}
+                  aria-controls={showWorkerPanel ? `${formId}-worker-panel` : undefined}
                   onClick={() => setShowWorkerPanel((prev) => !prev)}
                   className="inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg px-1 text-start text-xs font-medium text-text-primary/85 hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
@@ -616,6 +616,8 @@ export function AuthGate() {
                         id={`${formId}-worker-url`}
                         dir="ltr"
                         value={workerUrlInput}
+                        aria-invalid={Boolean(workerError) || undefined}
+                        aria-describedby={workerError ? `${formId}-worker-error` : undefined}
                         onChange={(e) => {
                           setWorkerUrlInput(e.target.value);
                           setWorkerError("");
@@ -625,7 +627,11 @@ export function AuthGate() {
                       />
                     </div>
                     {workerError && (
-                      <p role="alert" className="text-xs text-destructive">
+                      <p
+                        id={`${formId}-worker-error`}
+                        role="alert"
+                        className="text-xs leading-5 text-destructive"
+                      >
                         {workerError}
                       </p>
                     )}

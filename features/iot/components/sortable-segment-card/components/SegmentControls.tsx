@@ -108,7 +108,7 @@ export default function SegmentControls({
                   ref={autoOffButtonRef}
                   pressed={showAutoOffMenu || autoOffValue > 0}
                   onPressedChange={() => setShowAutoOffMenu(!showAutoOffMenu)}
-                  aria-label={`تنظیم زمان خاموشی خودکار ${segment.title}: ${countdown ?? autoOffValue} ثانیه`}
+                  aria-label={`تنظیم زمان خاموشی خودکار ${segment.title}`}
                   aria-expanded={showAutoOffMenu}
                   className={`min-h-11 min-w-11 px-1.5 gap-1 rounded-md transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer group/timer-btn ${
                     autoOffValue > 0
@@ -152,8 +152,6 @@ export default function SegmentControls({
                   </m.svg>
                   {countdown !== null && countdown !== undefined ? (
                     <span
-                      aria-live="polite"
-                      aria-atomic="true"
                       className="text-[10px] font-bold text-accent3 tabular-nums"
                       dir="ltr"
                     >

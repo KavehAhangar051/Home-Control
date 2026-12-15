@@ -6,14 +6,23 @@ import { Layers, Play, Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Select } from "@/components/ui/select";
 import type { AutomationAction } from "@/features/iot/hooks/store/types";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
+import { useId } from "react";
 import { useAutomationActions } from "../../hooks/useAutomationActions";
 
 interface ActionBuilderProps {
   actions: AutomationAction[];
   setActions: (actions: AutomationAction[]) => void;
+  invalid?: boolean;
+  errorMessageId?: string;
 }
 
-export default function ActionBuilder({ actions, setActions }: ActionBuilderProps) {
+export default function ActionBuilder({
+  actions,
+  setActions,
+  invalid = false,
+  errorMessageId,
+}: ActionBuilderProps) {
+  const headingId = useId();
   const { addAction, updateAction, removeAction, segments, macros } = useAutomationActions(
     actions,
     setActions,
@@ -25,9 +34,17 @@ export default function ActionBuilder({ actions, setActions }: ActionBuilderProp
   );
 
   return (
-    <div className="@container/action-builder min-w-0 space-y-3">
+    <div
+      role="group"
+      aria-labelledby={headingId}
+      aria-invalid={invalid || undefined}
+      aria-describedby={invalid ? errorMessageId : undefined}
+      className="@container/action-builder min-w-0 space-y-3"
+    >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="font-medium text-text-secondary">عملیات‌ها</span>
+        <span id={headingId} className="font-medium text-text-secondary">
+          عملیات‌ها
+        </span>
         <span className="text-text-muted">
           <bdi dir="ltr" className="tabular-nums">
             {actions.length}

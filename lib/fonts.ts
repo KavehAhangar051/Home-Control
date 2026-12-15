@@ -1,6 +1,6 @@
 import { scheduleIdleStorageWrite } from "@/lib/asyncScheduler";
 import { readKvSync } from "@/lib/localDb/indexedKv";
-import { isJsonFiniteNumber, type DecodedJson } from "@/features/iot/services/jsonBoundary";
+import { isJsonNumber, type JsonValue } from "@/lib/json";
 
 export type DashboardFontId = "dana" | "kalameh" | "pinar" | "shabnam" | "vazir";
 
@@ -19,19 +19,19 @@ export const DASHBOARD_BODY_SCALE_STEP = 0.02;
 const DASHBOARD_FONT_STORAGE_KEY = "dashboard_font_family";
 
 function clampScale(
-  value: DecodedJson | undefined,
+  value: JsonValue | undefined,
   min: number,
   max: number,
   fallback: number,
 ): number {
-  if (value === undefined || !isJsonFiniteNumber(value)) return fallback;
+  if (value === undefined || !isJsonNumber(value)) return fallback;
 
   const clamped = Math.min(max, Math.max(min, value));
 
   return Math.round(clamped * 100) / 100;
 }
 
-export function resolveDashboardHeadingScale(value: DecodedJson | undefined): number {
+export function resolveDashboardHeadingScale(value: JsonValue | undefined): number {
   return clampScale(
     value,
     MIN_DASHBOARD_HEADING_SCALE,
@@ -40,7 +40,7 @@ export function resolveDashboardHeadingScale(value: DecodedJson | undefined): nu
   );
 }
 
-export function resolveDashboardBodyScale(value: DecodedJson | undefined): number {
+export function resolveDashboardBodyScale(value: JsonValue | undefined): number {
   return clampScale(
     value,
     MIN_DASHBOARD_BODY_SCALE,

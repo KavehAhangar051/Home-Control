@@ -163,11 +163,15 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
   useEffect(() => {
     if (!formError) return;
     const activeStep = document.querySelector<HTMLElement>(`[data-automation-step="${step}"]`);
-    activeStep
-      ?.querySelector<HTMLElement>(
-        'input:not([type="checkbox"]):not([disabled]), [role="combobox"], button:not([disabled])',
-      )
-      ?.focus();
+    const invalidField = activeStep?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const focusableSelector =
+      'input:not([type="checkbox"]):not([disabled]), [role="combobox"], button:not([disabled])';
+    const target =
+      (invalidField?.matches(focusableSelector) ? invalidField : null) ??
+      invalidField?.querySelector<HTMLElement>(focusableSelector) ??
+      activeStep?.querySelector<HTMLElement>(focusableSelector);
+
+    target?.focus({ preventScroll: true });
   }, [formError, step]);
 
   const validateTrigger = (): boolean => {
@@ -451,6 +455,10 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                               formError === "ساعت اجرا و حداقل یک روز هفته را انتخاب کن" &&
                               days.length === 0
                             }
+                            timeInvalid={
+                              formError === "ساعت اجرا و حداقل یک روز هفته را انتخاب کن" &&
+                              !time
+                            }
                             errorMessageId={formErrorId}
                           />
                         )}
@@ -531,8 +539,16 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                             setTemperatureCondition={setTemperatureCondition}
                             temperatureThreshold={temperatureThreshold}
                             setTemperatureThreshold={setTemperatureThreshold}
-                            cityInvalid={Boolean(formError) && !city.trim()}
-                            temperatureInvalid={Boolean(formError) && temperatureThreshold === ""}
+                            cityInvalid={
+                              (formError === "شهر و آستانه دما را برای محرک آب‌وهوا کامل کن" ||
+                                formError === "نام شهر و آستانه دما را برای شرط آب‌وهوا وارد کن") &&
+                              !city.trim()
+                            }
+                            temperatureInvalid={
+                              (formError === "شهر و آستانه دما را برای محرک آب‌وهوا کامل کن" ||
+                                formError === "نام شهر و آستانه دما را برای شرط آب‌وهوا وارد کن") &&
+                              temperatureThreshold === ""
+                            }
                             errorMessageId={formErrorId}
                           />
                         </Effect>
@@ -586,7 +602,12 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                       aria-label="عملیات اتوماسیون"
                       className="space-y-fluid-sm"
                     >
-                      <ActionBuilder actions={actions} setActions={setActions} />
+                      <ActionBuilder
+                        actions={actions}
+                        setActions={setActions}
+                        invalid={formError === "حداقل یک عملیات به لیست اضافه کن"}
+                        errorMessageId={formErrorId}
+                      />
                     </section>
                   </AutomationWizardStepFrame>
                 )}

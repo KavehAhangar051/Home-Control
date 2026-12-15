@@ -169,7 +169,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
 
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-[11px] text-text-muted">
         <span className="tabular-nums" dir="ltr">
-          {formatter.format(min)} — {formatter.format(max)} {unit} {unit}
+          {formatter.format(min)} — {formatter.format(max)} {unit}
         </span>
         <span
           className={
