@@ -1,4 +1,5 @@
 import { supportsElementAnimation } from "@/lib/capabilityProbe";
+import { DASHBOARD_FRAME_INTERVAL_MS, dashboardFrames } from "@/lib/dashboardFrames";
 import { getDisplayDpr, snapToDevicePixel } from "@/lib/gpuDisplay";
 import { lookupEaseOutCubic, lookupInertiaDecay, lookupZoomAlpha } from "@/lib/gpuLut";
 import {
@@ -148,9 +149,7 @@ const MIN_INERTIA_SPEED_PX_PER_MS = 0.32;
 const STOP_INERTIA_SPEED_PX_PER_MS = 0.024;
 const STOP_INERTIA_SPEED_SQUARED = STOP_INERTIA_SPEED_PX_PER_MS ** 2;
 const MAX_INERTIA_SPEED_PX_PER_MS = 3.2;
-const COMPOSITOR_INERTIA_FRAME_MS = 1000 / 60;
-const MAX_COMPOSITOR_INERTIA_FRAMES = 120;
-const COMPOSITOR_EASE_OUT_CUBIC = "cubic-bezier(0.333333, 1, 0.666667, 1)";
+const MAX_COMPOSITOR_FRAMES = 120;
 
 interface CameraKeyframe {
   x: number;
@@ -235,7 +234,7 @@ export function createSheetViewportAnimator(
     }
 
     if (activeFrameId !== null) {
-      cancelAnimationFrame(activeFrameId);
+      dashboardFrames.cancel(activeFrameId);
       activeFrameId = null;
     }
 
@@ -256,7 +255,6 @@ export function createSheetViewportAnimator(
     durationMs: number,
     mode: "flight" | "inertia",
     target: CanvasViewport,
-    easing: string,
   ): boolean => {
     const worldPlane = deps.getWorldPlane();
     const gridLayer = deps.getGridLayer();
@@ -270,12 +268,13 @@ export function createSheetViewportAnimator(
     if (!start || points.length < 2) return false;
 
     const gridStart = getCanvasGridTransform(start.x, start.y, target.zoom);
-    const gridValues = gridStart.transform.match(/-?\d+(?:\.\d+)?/g);
+    const gridValues = gridStart.transform.match(/-?\d+(?:\.\d+)?(?=px)/g);
 
     if (!gridValues || gridValues.length < 2) return false;
 
     const gridX = Number(gridValues[0]);
     const gridY = Number(gridValues[1]);
+    const easing = "steps(1, end)";
     const worldKeyframes: Keyframe[] = [];
     const gridKeyframes: Keyframe[] = [];
 
@@ -284,10 +283,17 @@ export function createSheetViewportAnimator(
       const dx = point.x - start.x;
       const dy = point.y - start.y;
 
+      const offset =
+        index === points.length - 1 ? 1 : (index * DASHBOARD_FRAME_INTERVAL_MS) / durationMs;
+
       worldKeyframes.push({
+        offset,
+        easing,
         transform: `translate3d(${point.x}px, ${point.y}px, 0) scale(${target.zoom})`,
       });
       gridKeyframes.push({
+        offset,
+        easing,
         transform: `translate3d(${gridX + dx}px, ${gridY + dy}px, 0)`,
       });
     }
@@ -305,8 +311,7 @@ export function createSheetViewportAnimator(
 
     try {
       const options: KeyframeAnimationOptions = {
-        duration: Math.max(1, durationMs),
-        easing,
+        duration: durationMs,
         fill: "both",
       };
 
@@ -380,20 +385,17 @@ export function createSheetViewportAnimator(
       return;
     }
 
-    if (
-      Math.abs(dz) < 0.0005 &&
-      startCompositorPanAnimation(
-        [
-          { x: start.x, y: start.y },
-          { x: safeTarget.x, y: safeTarget.y },
-        ],
-        durationMs,
-        "flight",
-        safeTarget,
-        COMPOSITOR_EASE_OUT_CUBIC,
-      )
-    ) {
-      return;
+    const frameCount = Math.ceil(durationMs / DASHBOARD_FRAME_INTERVAL_MS);
+
+    if (Math.abs(dz) < 0.0005 && frameCount <= MAX_COMPOSITOR_FRAMES) {
+      const points = Array.from({ length: frameCount + 1 }, (_, index) => {
+        const progress = Math.min(1, (index * DASHBOARD_FRAME_INTERVAL_MS) / durationMs);
+        const eased = lookupEaseOutCubic(progress);
+
+        return { x: start.x + dx * eased, y: start.y + dy * eased };
+      });
+
+      if (startCompositorPanAnimation(points, durationMs, "flight", safeTarget)) return;
     }
 
     activeMode = "flight";
@@ -427,10 +429,10 @@ export function createSheetViewportAnimator(
         zoom: nextZoom,
       });
 
-      activeFrameId = requestAnimationFrame(step);
+      activeFrameId = dashboardFrames.request(step);
     };
 
-    activeFrameId = requestAnimationFrame(step);
+    activeFrameId = dashboardFrames.request(step);
   };
 
   const queueSmoothFocalZoom = (deltaZoom: number, anchorX: number, anchorY: number) => {
@@ -508,10 +510,10 @@ export function createSheetViewportAnimator(
         zoom: Math.round(nextZoom * 1000) / 1000,
       });
 
-      activeFrameId = requestAnimationFrame(step);
+      activeFrameId = dashboardFrames.request(step);
     };
 
-    activeFrameId = requestAnimationFrame(step);
+    activeFrameId = dashboardFrames.request(step);
   };
 
   const startPanInertia = (velocityXPerMs: number, velocityYPerMs: number) => {
@@ -539,15 +541,15 @@ export function createSheetViewportAnimator(
     let previewY = initialVp.y;
     const compositorPoints: CameraKeyframe[] = [{ x: previewX, y: previewY }];
 
-    for (let frame = 0; frame < MAX_COMPOSITOR_INERTIA_FRAMES; frame++) {
-      const decay = lookupInertiaDecay(COMPOSITOR_INERTIA_FRAME_MS);
+    for (let frame = 0; frame < MAX_COMPOSITOR_FRAMES; frame++) {
+      const decay = lookupInertiaDecay(DASHBOARD_FRAME_INTERVAL_MS);
       previewVx *= decay;
       previewVy *= decay;
 
       if (previewVx * previewVx + previewVy * previewVy < STOP_INERTIA_SPEED_SQUARED) break;
 
-      previewX += previewVx * COMPOSITOR_INERTIA_FRAME_MS;
-      previewY += previewVy * COMPOSITOR_INERTIA_FRAME_MS;
+      previewX += previewVx * DASHBOARD_FRAME_INTERVAL_MS;
+      previewY += previewVy * DASHBOARD_FRAME_INTERVAL_MS;
       compositorPoints.push({ x: previewX, y: previewY });
     }
 
@@ -561,10 +563,9 @@ export function createSheetViewportAnimator(
       compositorPoints.length > 1 &&
       startCompositorPanAnimation(
         compositorPoints,
-        (compositorPoints.length - 1) * COMPOSITOR_INERTIA_FRAME_MS,
+        (compositorPoints.length - 1) * DASHBOARD_FRAME_INTERVAL_MS,
         "inertia",
         compositorTarget,
-        "linear",
       )
     ) {
       return;
@@ -614,10 +615,10 @@ export function createSheetViewportAnimator(
         zoom,
       });
 
-      activeFrameId = requestAnimationFrame(step);
+      activeFrameId = dashboardFrames.request(step);
     };
 
-    activeFrameId = requestAnimationFrame(step);
+    activeFrameId = dashboardFrames.request(step);
   };
 
   return {
