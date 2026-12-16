@@ -1,4 +1,5 @@
 import { AnimatePresence, m } from "motion/react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import type React from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
@@ -47,6 +48,35 @@ export default function SegmentControls({
   const reduceMotion = useDashboardReducedMotion();
   const autoOffValue = segment.auto_off || 0;
   const isAnalog = isAnalogOutputSegment(segment);
+  const [autoOffDraft, setAutoOffDraft] = useState(String(autoOffValue));
+
+  useEffect(() => {
+    setAutoOffDraft(String(autoOffValue));
+  }, [autoOffValue]);
+
+  const updateAutoOffFromInput = (event: ChangeEvent<HTMLInputElement>) => {
+    const rawValue = event.currentTarget.value;
+    setAutoOffDraft(rawValue);
+    if (rawValue === "") return;
+
+    const nextValue = Math.max(0, Math.min(600, Math.round(Number(rawValue))));
+    if (!Number.isFinite(nextValue)) return;
+    onUpdateSegmentAutoOff?.(segment.id, nextValue);
+    if (nextValue > 0 && mode === "push") onUpdateSegmentMode(segment.id, "switch");
+  };
+
+  const restoreAutoOffInput = () => {
+    const parsed = Number(autoOffDraft);
+    const nextValue =
+      autoOffDraft.trim() === "" ? autoOffValue : Math.max(0, Math.min(600, Math.round(parsed)));
+    if (!Number.isFinite(nextValue)) {
+      setAutoOffDraft(String(autoOffValue));
+      return;
+    }
+    setAutoOffDraft(String(nextValue));
+    onUpdateSegmentAutoOff?.(segment.id, nextValue);
+    if (nextValue > 0 && mode === "push") onUpdateSegmentMode(segment.id, "switch");
+  };
 
   return (
     <div
@@ -111,19 +141,36 @@ export default function SegmentControls({
       {onUpdateSegmentAutoOff && inlineAutoOff ? (
         <div className="w-full min-w-0 rounded-xl border border-border-color bg-card-bg-solid p-3 sm:p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-text-secondary">
-              زمان فعلی:{" "}
-              <bdi className="font-bold text-text-primary">{formatTime(autoOffValue)}</bdi>
-            </span>
-            {autoOffValue > 0 && (
-              <button
-                type="button"
-                onClick={() => onUpdateSegmentAutoOff(segment.id, 0)}
-                className="min-h-11 rounded-lg px-3 text-xs font-semibold text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-              >
-                غیرفعال‌کردن
-              </button>
-            )}
+            <label
+              htmlFor={`auto-off-seconds-${segment.id}`}
+              className="text-xs font-medium text-text-secondary"
+            >
+              زمان خاموشی خودکار (ثانیه)
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                id={`auto-off-seconds-${segment.id}`}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={600}
+                step={1}
+                value={autoOffDraft}
+                onChange={updateAutoOffFromInput}
+                onBlur={restoreAutoOffInput}
+                aria-label={`زمان خاموشی خودکار ${segment.title} بر حسب ثانیه`}
+                className="min-h-11 w-24 rounded-lg border border-border-color bg-secondary px-3 text-center font-mono text-sm font-bold text-text-primary tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              />
+              {autoOffValue > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onUpdateSegmentAutoOff(segment.id, 0)}
+                  className="min-h-11 rounded-lg px-3 text-xs font-semibold text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                >
+                  غیرفعال‌کردن
+                </button>
+              )}
+            </div>
           </div>
           <DashboardSlider
             defaultVariant="ruler"
