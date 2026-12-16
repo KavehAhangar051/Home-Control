@@ -80,21 +80,23 @@ const PANEL_ENTER_TRANSITION = {
 
 const PANEL_VARIANTS: Variants = {
   enter: {
-    opacity: 0,
-    y: 30,
-    scale: 0.88,
+    opacity: 0.94,
+    y: 0,
+    scaleY: 0.02,
   },
   center: {
     opacity: 1,
     y: 0,
     scale: 1,
+    scaleY: 1,
     transition: PANEL_ENTER_TRANSITION,
   },
   exit: {
-    opacity: 0,
-    y: 14,
-    scale: 0.94,
-    transition: { duration: 0.16, ease: EASE_OUT },
+    opacity: 0.94,
+    y: 0,
+    scale: 1,
+    scaleY: 0.02,
+    transition: { duration: 0.2, ease: EASE_OUT },
   },
 };
 
@@ -152,6 +154,15 @@ export function ExpandableTabs({
   const activeId = controlled ? value : internal;
   const active = items.find((item) => item.id === activeId && item.content !== null) ?? null;
   const visualOpenId = active?.id ?? null;
+  const [panelJoined, setPanelJoined] = useState(Boolean(visualOpenId));
+
+  useEffect(() => {
+    if (visualOpenId) setPanelJoined(true);
+  }, [visualOpenId]);
+
+  const handlePanelExitComplete = useCallback(() => {
+    if (!visualOpenId) setPanelJoined(false);
+  }, [visualOpenId]);
 
   const setActive = useCallback(
     (next: string | null) => {
@@ -230,10 +241,15 @@ export function ExpandableTabs({
     <div
       ref={rootRef}
       dir={dir}
-      className={cn("relative flex flex-col items-center gap-3", className, classNames?.root)}
+      className={cn(
+        "relative flex flex-col items-center",
+        panelJoined ? "gap-0" : "gap-3",
+        className,
+        classNames?.root,
+      )}
     >
       {/* Floating contextual panel anchored cleanly above the Dock bar */}
-      <AnimatePresence mode="popLayout" initial={false}>
+      <AnimatePresence mode="popLayout" initial={false} onExitComplete={handlePanelExitComplete}>
         {active ? (
           <m.section
             ref={setPanelRef}
@@ -257,11 +273,11 @@ export function ExpandableTabs({
               transformOrigin: "bottom center",
               backfaceVisibility: "hidden",
               contain: "layout style",
-              width: `min(${Math.max(barWidth ?? 0, 408)}px, calc(100vw - 1rem))`,
+              width: barWidth ?? "calc(100vw - 1rem)",
               maxHeight: "min(62dvh, 34rem)",
             }}
             className={cn(
-              "box-border min-h-48 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-[28px] border border-border-color bg-card-bg-solid px-3 pt-3 pb-3 shadow-[0_18px_48px_-18px_rgba(0,0,0,0.5)] touch-pan-x md:bg-card-bg-solid/95 md:shadow-2xl md:backdrop-blur-xl",
+              "box-border min-h-48 max-h-full max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-t-[28px] rounded-b-none border border-b-0 border-border-color bg-card-bg-solid px-3 pt-3 pb-3 shadow-[0_18px_48px_-18px_rgba(0,0,0,0.5)] touch-pan-x md:bg-card-bg-solid/95 md:shadow-2xl md:backdrop-blur-xl",
               classNames?.panel,
             )}
           >
@@ -285,6 +301,7 @@ export function ExpandableTabs({
         ref={barRef}
         className={cn(
           "relative isolate flex h-13 min-[360px]:h-14 max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] items-center justify-between gap-0.5 min-[360px]:gap-1 rounded-[24px] min-[360px]:rounded-[26px] border border-border-color bg-card-bg-solid px-1 min-[360px]:px-1.5 py-1.5 shadow-lg md:bg-card-bg-solid/95 md:shadow-2xl md:backdrop-blur-xl",
+          panelJoined && "rounded-t-none border-t-0",
           classNames?.bar,
         )}
       >
