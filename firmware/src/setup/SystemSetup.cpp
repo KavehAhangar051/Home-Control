@@ -56,10 +56,18 @@ void onTimerScheduleChanged(void*, bool hasNext, unsigned long nextExpiryMs) {
 }
 
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
-void handleBleCommand(const uint8_t* payload, size_t) {
+void handleBleCommand(const uint8_t* payload, size_t len) {
+  if (payload == nullptr || len == 0U) return;
+
+  bool accepted = false;
   String response;
-  const bool accepted =
-      (wsServer != nullptr) && wsServer->handleExternalMessage(reinterpret_cast<const char*>(payload), &response);
+  if (payload[0] == '{') {
+    accepted = (wsServer != nullptr) && wsServer->handleExternalMessage(reinterpret_cast<const char*>(payload), &response);
+  } else if (mqttDispatcher != nullptr) {
+    mqttDispatcher->handlePayload(payload, len, &eventBus);
+    accepted = true;
+  }
+
   if (bleServer != nullptr) {
     if (response.length() > 0) {
       bleServer->sendResponse(response.c_str());

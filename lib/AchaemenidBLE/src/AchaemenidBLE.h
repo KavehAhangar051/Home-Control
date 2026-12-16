@@ -4,9 +4,10 @@
 
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 
-#include <NimBLEDevice.h>
 #include <Core/Async/Executor.h>
+#include <NimBLEDevice.h>
 #include <Optimization/FramedSpscRing.h>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -31,27 +32,46 @@ public:
   }
 
   void sendResponse(const char* payload);
+  void sendResponse(const uint8_t* payload, size_t length);
   void broadcastState(const char* stateJson);
   uint32_t droppedCommandCount() const { return commandQueue_.droppedCount(); }
 
 private:
+  static constexpr uint8_t kChunkMagic0 = 0xA5U;
+  static constexpr uint8_t kChunkVersion = 0x01U;
+  static constexpr uint8_t kChunkFlagStart = 0x80U;
+  static constexpr uint8_t kChunkFlagEnd = 0x40U;
+  static constexpr uint8_t kChunkSeqMask = 0x3FU;
+  static constexpr size_t kChunkHeaderSize = 3U;
+  static constexpr size_t kMaxRxMessageBytes = 1536U;
+
   static AsyncState rxTaskThunk(void* ctx);
+  void updatePeerPayloadMax(uint16_t mtu);
 
   class ServerCallbacks final : public NimBLEServerCallbacks {
   public:
+    explicit ServerCallbacks(AchaemenidBLE& owner) : owner_(owner) {}
     void onConnect(NimBLEServer* server, NimBLEConnInfo& connInfo) override;
     void onDisconnect(NimBLEServer* server, NimBLEConnInfo& connInfo, int reason) override;
-    void onAuthenticationComplete(NimBLEConnInfo& connInfo) override;
+    void onMTUChange(uint16_t mtu, NimBLEConnInfo& connInfo) override;
+
+  private:
+    AchaemenidBLE& owner_;
   };
 
   class CommandCallbacks final : public NimBLECharacteristicCallbacks {
   public:
     CommandCallbacks(CommandQueue& queue, TaskHandle& rxTaskHandle) : queue_(queue), rxTaskHandle_(rxTaskHandle) {}
     void onWrite(NimBLECharacteristic* characteristic, NimBLEConnInfo& connInfo) override;
+    void resetReassembly();
 
   private:
     CommandQueue& queue_;
     TaskHandle& rxTaskHandle_;
+    uint8_t reasmBuf_[kMaxRxMessageBytes]{};
+    size_t reasmLen_ = 0U;
+    uint8_t reasmNextSeq_ = 0U;
+    bool reasmActive_ = false;
   };
 
   CommandQueue commandQueue_;
@@ -61,6 +81,7 @@ private:
   CommandCallbacks commandCallbacks_;
   NimBLEServer* server_ = nullptr;
   NimBLECharacteristic* responseCharacteristic_ = nullptr;
+  std::atomic<size_t> peerPayloadMax_{20U};
   bool started_ = false;
 };
 
