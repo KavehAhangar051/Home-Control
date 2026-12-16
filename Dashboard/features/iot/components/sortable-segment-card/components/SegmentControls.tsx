@@ -57,7 +57,8 @@ export default function SegmentControls({
         <ToggleGroup
           variant="outline"
           size="sm"
-          spacing={0}
+          spacing={inlineAutoOff ? 1 : 0}
+          className={inlineAutoOff ? "grid w-full grid-cols-2" : undefined}
           value={[mode]}
           onValueChange={(vals) => {
             const val = vals[0];
@@ -72,9 +73,12 @@ export default function SegmentControls({
               render={
                 <ToggleGroupItem
                   value="switch"
-                  className="min-h-11 min-w-11 px-2.5 text-[10px] font-sans font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground"
+                  className={`min-h-11 min-w-11 cursor-pointer font-sans font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground ${inlineAutoOff ? "h-[4.5rem] min-w-0 flex-1 flex-col items-start justify-center gap-1 rounded-xl border px-3 text-start" : "px-2.5 text-[10px]"}`}
                 >
-                  سوئیچ
+                  <span>سوئیچ</span>
+                  {inlineAutoOff && (
+                    <span className="text-[10px] font-normal opacity-75">ماندگار تا خاموش‌کردن</span>
+                  )}
                 </ToggleGroupItem>
               }
             />
@@ -87,9 +91,14 @@ export default function SegmentControls({
                 render={
                   <ToggleGroupItem
                     value="push"
-                    className="min-h-11 min-w-11 px-2.5 text-[10px] font-sans font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground"
+                    className={`min-h-11 min-w-11 cursor-pointer font-sans font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground ${inlineAutoOff ? "h-[4.5rem] min-w-0 flex-1 flex-col items-start justify-center gap-1 rounded-xl border px-3 text-start" : "px-2.5 text-[10px]"}`}
                   >
-                    شستی
+                    <span>شستی</span>
+                    {inlineAutoOff && (
+                      <span className="text-[10px] font-normal opacity-75">
+                        فعال فقط هنگام فشردن
+                      </span>
+                    )}
                   </ToggleGroupItem>
                 }
               />
