@@ -18,6 +18,7 @@
 #include <Events/EventHash.h>
 #include <Events/Base/EventBusKernel.h>
 #include <Core/Async/Executor.h>
+#include <Optimization/XtensaMemAsm.h>
 #include <atomic>
 #include <cstring>
 
@@ -56,6 +57,32 @@ FORCE_INLINE uint8_t unpackPumpIdx(uint32_t packed) {
 
 FORCE_INLINE uint16_t unpackPumpGen(uint32_t packed) {
   return static_cast<uint16_t>((packed >> 8) & 0xFFFFU);
+}
+
+/**
+ * @brief IRAM-resident fast payload copy using Xtensa hardware `loopnez` word transfers.
+ * Eliminates `call8 memcpy` overhead inside AsyncEventRing push/pop when source is 4-byte aligned
+ * (`dst` is always `alignas(8)` in both `AsyncEventSlot` and `AsyncEventRecord`).
+ */
+FORCE_INLINE void copyEventPayload(uint8_t* __restrict__ dst, const void* __restrict__ src, uint16_t size) {
+  if (LIKELY((reinterpret_cast<std::uintptr_t>(src) & 3U) == 0U)) {
+    const uint32_t words = static_cast<uint32_t>(size) >> 2;
+    if (LIKELY(words > 0U)) {
+      uniuno::xtensa_asm::asm_copy_words(reinterpret_cast<uint32_t*>(dst),
+                                         reinterpret_cast<const uint32_t*>(src), words);
+    }
+    const uint32_t tail = static_cast<uint32_t>(size) & 3U;
+    if (UNLIKELY(tail != 0U)) {
+      const uint32_t offset = words << 2;
+      const uint8_t* src_b = static_cast<const uint8_t*>(src) + offset;
+      uint8_t* dst_b = dst + offset;
+      for (uint32_t i = 0U; i < tail; ++i) {
+        dst_b[i] = src_b[i];
+      }
+    }
+  } else {
+    std::memcpy(dst, src, size);
+  }
 }
 
 EVENT_IRAM AsyncState eventBusPumpTaskThunk(void* ctx) {
@@ -158,7 +185,7 @@ EVENT_IRAM bool asyncRingPushAndWake(AsyncEventRing* ring, uint32_t event_hash, 
         slot.priority = priority;
         slot.target_mode = target_mode;
         if (payload_size > 0U) {
-          std::memcpy(slot.payload, payload, payload_size);
+          copyEventPayload(slot.payload, payload, payload_size);
         }
         slot.seq.store(pos + 1U, std::memory_order_release);
 
@@ -242,7 +269,7 @@ EVENT_IRAM bool asyncRingPopCoalesced(AsyncEventRing* ring, AsyncEventRecord* ou
     out_record->priority = slot.priority;
     out_record->target_mode = slot.target_mode;
     if (slot.payload_size > 0U) {
-      std::memcpy(out_record->payload, slot.payload, slot.payload_size);
+      copyEventPayload(out_record->payload, slot.payload, slot.payload_size);
     }
 
     slot.seq.store(pos + static_cast<uint32_t>(kEventBusAsyncCapacity), std::memory_order_release);

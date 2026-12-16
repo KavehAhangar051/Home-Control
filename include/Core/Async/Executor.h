@@ -5,7 +5,7 @@
 #include <function_traits.h>
 #include <Optimization/FastFunction.h>
 #include <Optimization/CompilerTraits.h>
-#include <Timer/Optimization/TimerAsm.h>
+#include <Optimization/XtensaCoreAsm.h>
 #include <atomic>
 #include <cstdint>
 #include <utility>
@@ -343,7 +343,7 @@ public:
   HOT_PATH FORCE_INLINE bool poll() {
     const uint32_t ready = ready_mask_.load(std::memory_order_relaxed);
 #if defined(__XTENSA__) || defined(ESP32)
-    const uint32_t now_cycle = uniuno::asm_opt::get_cpu_cycle_count();
+    const uint32_t now_cycle = uniuno::xtensa_asm::asm_ccount();
     const bool deadline_due = (static_cast<int32_t>(now_cycle - next_deadline_cycle_) >= 0);
 #else
     const bool deadline_due = (interval_mask_ != 0U);
@@ -368,9 +368,11 @@ public:
   }
 
 private:
+  static constexpr uint8_t kNoEarliestSlot = 0xFFU;
+
   bool pollSlowPath(uint32_t ready_from_atomic, bool deadline_due);
   void recomputeDeadlineGate(uint64_t now_us);
-  void tightenDeadlineGate(uint64_t target_us, uint64_t now_us);
+  void updateDeadlineForSlot(uint8_t idx, uint64_t target_us, uint64_t now_us);
   void releaseSlotUnlocked(uint8_t idx, uint32_t bit);
   uint64_t nowUsToMs64(uint64_t now_us);
 
@@ -396,14 +398,14 @@ private:
     const uint32_t free_bits = (~active_mask_) & kValidMask;
     if (UNLIKELY(free_bits == 0U)) return 0xFF;
     const uint32_t bit = free_bits & (~free_bits + 1U);
-    return static_cast<uint8_t>(uniuno::asm_opt::bit_to_slot_index(bit));
+    return static_cast<uint8_t>(uniuno::xtensa_asm::asm_bit_to_index32(bit));
   }
 
   FORCE_INLINE uint8_t allocateFutureSlot() const {
     const uint32_t free_bits = static_cast<uint32_t>(~future_active_mask_) & static_cast<uint32_t>(kValidFutureMask);
     if (UNLIKELY(free_bits == 0U)) return 0xFF;
     const uint32_t bit = free_bits & (~free_bits + 1U);
-    return static_cast<uint8_t>(uniuno::asm_opt::bit_to_slot_index(bit));
+    return static_cast<uint8_t>(uniuno::xtensa_asm::asm_bit_to_index32(bit));
   }
 
   FORCE_INLINE TaskHandle activateSlot(uint8_t idx, bool mark_ready) {
@@ -423,10 +425,17 @@ private:
     return TaskHandle(this, idx, gen);
   }
 
-  // --- HOT CACHE LINE 0 (aligned to 64B ESP32-S3 / 32B ESP32 L1 D-Cache) ---
-  // Idle poll() touches ONLY ready_mask_ and next_deadline_cycle_ (2 words in Line 0).
+  // --- HOT CACHE LINE 0 (Cross-core / ISR atomic write line) ---
+  // Isolated on its own cache line so Core 0 (LwIP/Wi-Fi/AsyncTCP) and GPIO ISR atomic fetch_or()
+  // wakeups do not contend with Core 1 private reactor masks/deadlines.
   alignas(ACHAEMENID_CACHE_LINE_BYTES) std::atomic<uint32_t> ready_mask_;
-  uint32_t next_deadline_cycle_;
+#if defined(ESP32) && (ACHAEMENID_EXECUTOR_IDLE_POLICY == 1)
+  std::atomic<uint32_t> parked_;
+  std::atomic<TaskHandle_t> owner_task_;
+#endif
+
+  // --- HOT CACHE LINE 1 (Core 1 exclusive reactor state) ---
+  alignas(ACHAEMENID_CACHE_LINE_BYTES) uint32_t next_deadline_cycle_;
   uint32_t interval_mask_;
   uint32_t active_mask_;
   uint32_t sleep_mask_;
@@ -441,12 +450,8 @@ private:
   uint8_t rr_cursor_norm_;
   uint8_t rr_cursor_bg_;
   uint8_t future_active_mask_;
+  uint8_t earliest_slot_idx_;
   bool deadline_dirty_;
-
-#if defined(ESP32) && (ACHAEMENID_EXECUTOR_IDLE_POLICY == 1)
-  std::atomic<uint32_t> parked_;
-  std::atomic<TaskHandle_t> owner_task_;
-#endif
 
   // --- WARM DISPATCH TABLES (touched only inside pollSlowPath / control API) ---
   // 32-bit atomics guarantee inline Xtensa l32i/s32i (zero Flash libatomic calls in GPIO ISRs).

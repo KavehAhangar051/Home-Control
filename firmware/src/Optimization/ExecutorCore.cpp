@@ -1,9 +1,17 @@
 /**
  * @file ExecutorCore.cpp
- * @brief Out-of-line 100% IRAM Priority Reactor implementation for uniuno::ExecutorCore (Executor v2).
+ * @brief Out-of-line 100% IRAM Priority Reactor implementation for uniuno::ExecutorCore (Executor v2.1).
  *
  * Compiled automatically in ALL 4 ESP32 hybrid targets (firmware/src tree) AND ALL 3 native
  * host test targets (platformio.ini: build_src_filter = -<*> +<Optimization/>).
+ *
+ * Key Low-Level Upgrades (ESP32-S3 Xtensa LX7 7-Stage Pipeline):
+ *  - Merged CCOUNT Stop Gate (`asm_reactor_spin_gate`): 5-instruction register-resident idle loop
+ *    with L32I/RSR load-use interleaving (~20ns reaction, single CCOUNT read, zero DRAM deadline loads).
+ *  - O(1) `earliest_slot_idx_` Deadline Tracking: avoids `esp_timer_get_time()` APB reads and
+ *    `recomputeDeadlineGate()` scans when non-earliest tasks reschedule themselves.
+ *  - Single-Bit Fast Path + Branchless Round-Robin (`asm_pick_rr_bit`) & Next-Task Prefetch.
+ *  - Dedicated `-O3` codegen on `runSlice()` and `pollSlowPath()`.
  */
 
 #include <Core/Async/Executor.h>
@@ -21,6 +29,12 @@
 #define EXEC_IRAM
 #endif
 
+#if defined(__GNUC__) && !defined(__clang__)
+#define EXEC_HOT_O3 __attribute__((optimize("-O3")))
+#else
+#define EXEC_HOT_O3
+#endif
+
 namespace uniuno {
 
 #if __cplusplus < 201703L
@@ -29,16 +43,21 @@ constexpr size_t ExecutorCore::kFutureSlots;
 constexpr uint32_t ExecutorCore::kValidMask;
 constexpr uint8_t ExecutorCore::kValidFutureMask;
 constexpr uint32_t ExecutorCore::kMaxCcountGateUs;
+constexpr uint8_t ExecutorCore::kNoEarliestSlot;
 #endif
 
 namespace {
 
 constexpr uint64_t kInfDeadlineUs = std::numeric_limits<uint64_t>::max();
-constexpr uint32_t kMaxCcountGateCycles = uniuno::asm_opt::us_to_cycles(ExecutorCore::kMaxCcountGateUs);
+constexpr uint32_t kMaxCcountGateCycles = uniuno::xtensa_asm::us_to_cycles(ExecutorCore::kMaxCcountGateUs);
+
+static_assert(sizeof(std::atomic<uint32_t>) == sizeof(uint32_t) &&
+                  alignof(std::atomic<uint32_t>) == alignof(uint32_t),
+              "ExecutorCore requires lock-free 32-bit std::atomic<uint32_t> layout.");
 
 /**
  * @brief Exact monotonic microsecond clock.
- *  - ESP32: IRAM-resident `esp_timer_get_time()` (~15 cycles, zero 64-bit division).
+ *  - ESP32: IRAM-resident `esp_timer_get_time()` (zero 64-bit division).
  *  - Native tests: deterministic `millis() * 1000ULL` so fakeMillis tests remain exact.
  */
 FORCE_INLINE uint64_t readNowUs() {
@@ -57,24 +76,15 @@ __attribute__((noinline)) uint64_t slowDiv1000U64(uint64_t us) {
   return us / 1000ULL;
 }
 
-/**
- * @brief Fair O(1) round-robin bit picker within a non-zero priority tier mask.
- * Picks the lowest set bit >= cursor, wrapping to the lowest set bit if none exists above cursor.
- */
-FORCE_INLINE uint32_t pickNextBit(uint32_t mask, uint8_t& cursor, uint32_t& out_idx) {
-  const uint32_t upper = mask & (0xFFFFFFFFUL << cursor);
-  uint32_t pick_from = (upper != 0U) ? upper : mask;
-  uint32_t bit = 0U;
-  out_idx = uniuno::asm_opt::pop_lsb_bit_index(pick_from, bit);
-  cursor = static_cast<uint8_t>((out_idx + 1U) & 31U);
-  return bit;
-}
-
 } // namespace
 
 ExecutorCore::ExecutorCore()
     : ready_mask_(0U),
-      next_deadline_cycle_(uniuno::asm_opt::get_cpu_cycle_count() + kMaxCcountGateCycles),
+#if defined(ESP32) && (ACHAEMENID_EXECUTOR_IDLE_POLICY == 1)
+      parked_(0U),
+      owner_task_(nullptr),
+#endif
+      next_deadline_cycle_(uniuno::xtensa_asm::asm_ccount() + kMaxCcountGateCycles),
       interval_mask_(0U),
       active_mask_(0U),
       sleep_mask_(0U),
@@ -88,13 +98,8 @@ ExecutorCore::ExecutorCore()
       rr_cursor_norm_(0U),
       rr_cursor_bg_(0U),
       future_active_mask_(0U),
-      deadline_dirty_(false)
-#if defined(ESP32) && (ACHAEMENID_EXECUTOR_IDLE_POLICY == 1)
-      ,
-      parked_(0U),
-      owner_task_(nullptr)
-#endif
-{
+      earliest_slot_idx_(kNoEarliestSlot),
+      deadline_dirty_(false) {
   for (size_t i = 0; i < kMaxSlots; ++i) {
     generations_[i].store(1U, std::memory_order_relaxed);
     intervals_us_[i] = 0ULL;
@@ -129,17 +134,21 @@ EXEC_IRAM uint64_t ExecutorCore::nowUsToMs64(uint64_t now_us) {
   return ms64;
 }
 
-EXEC_IRAM void ExecutorCore::tightenDeadlineGate(uint64_t target_us, uint64_t now_us) {
+EXEC_IRAM void ExecutorCore::updateDeadlineForSlot(uint8_t idx, uint64_t target_us, uint64_t now_us) {
   if (target_us < next_deadline_us_) {
     next_deadline_us_ = target_us;
+    earliest_slot_idx_ = idx;
 #if defined(__XTENSA__) || defined(ESP32)
     const uint64_t rem_us = (target_us > now_us) ? (target_us - now_us) : 0ULL;
     const uint32_t clamped_us =
         (rem_us > static_cast<uint64_t>(kMaxCcountGateUs)) ? kMaxCcountGateUs : static_cast<uint32_t>(rem_us);
-    next_deadline_cycle_ = uniuno::asm_opt::get_cpu_cycle_count() + uniuno::asm_opt::us_to_cycles(clamped_us);
+    next_deadline_cycle_ = uniuno::xtensa_asm::asm_ccount() + uniuno::xtensa_asm::us_to_cycles(clamped_us);
 #else
     (void)now_us;
 #endif
+  } else if (earliest_slot_idx_ == idx) {
+    // Only mark dirty when the previously-earliest slot moved later; non-earliest updates stay O(1).
+    deadline_dirty_ = true;
   }
 }
 
@@ -148,28 +157,32 @@ EXEC_IRAM void ExecutorCore::recomputeDeadlineGate(uint64_t now_us) {
   uint32_t mask = interval_mask_ & active_mask_;
   if (mask == 0U) {
     next_deadline_us_ = kInfDeadlineUs;
+    earliest_slot_idx_ = kNoEarliestSlot;
 #if defined(__XTENSA__) || defined(ESP32)
-    next_deadline_cycle_ = uniuno::asm_opt::get_cpu_cycle_count() + kMaxCcountGateCycles;
+    next_deadline_cycle_ = uniuno::xtensa_asm::asm_ccount() + kMaxCcountGateCycles;
 #endif
     return;
   }
 
   uint64_t earliest_us = kInfDeadlineUs;
+  uint8_t earliest_idx = kNoEarliestSlot;
   while (mask != 0U) {
     uint32_t bit = 0U;
-    const uint32_t idx = uniuno::asm_opt::pop_lsb_bit_index(mask, bit);
+    const uint32_t idx = uniuno::xtensa_asm::asm_pop_lsb32_with_bit(mask, bit);
     const uint64_t d = next_poll_us_[idx];
     if (d < earliest_us) {
       earliest_us = d;
+      earliest_idx = static_cast<uint8_t>(idx);
     }
   }
 
   next_deadline_us_ = earliest_us;
+  earliest_slot_idx_ = earliest_idx;
 #if defined(__XTENSA__) || defined(ESP32)
   const uint64_t rem_us = (earliest_us > now_us) ? (earliest_us - now_us) : 0ULL;
   const uint32_t clamped_us =
       (rem_us > static_cast<uint64_t>(kMaxCcountGateUs)) ? kMaxCcountGateUs : static_cast<uint32_t>(rem_us);
-  next_deadline_cycle_ = uniuno::asm_opt::get_cpu_cycle_count() + uniuno::asm_opt::us_to_cycles(clamped_us);
+  next_deadline_cycle_ = uniuno::xtensa_asm::asm_ccount() + uniuno::xtensa_asm::us_to_cycles(clamped_us);
 #else
   (void)now_us;
 #endif
@@ -201,7 +214,7 @@ EXEC_IRAM void ExecutorCore::releaseSlotUnlocked(uint8_t idx, uint32_t bit) {
   if (UNLIKELY(ready_mask_.load(std::memory_order_relaxed) & bit)) {
     ready_mask_.fetch_and(inv_bit, std::memory_order_relaxed);
   }
-  if (had_deadline) {
+  if (had_deadline && earliest_slot_idx_ == idx) {
     deadline_dirty_ = true;
   }
 }
@@ -212,7 +225,7 @@ EXEC_IRAM void ExecutorCore::sleep(uint8_t idx, uint16_t gen) {
   }
   const uint32_t bit = 1UL << idx;
   const uint32_t inv_bit = ~bit;
-  if (interval_mask_ & bit) {
+  if ((interval_mask_ & bit) != 0U && earliest_slot_idx_ == idx) {
     deadline_dirty_ = true;
   }
   sleep_mask_ |= bit;
@@ -257,10 +270,9 @@ EXEC_IRAM void ExecutorCore::setIntervalUs(uint8_t idx, uint16_t gen, uint32_t i
     if (ready_mask_.load(std::memory_order_relaxed) & bit) {
       ready_mask_.fetch_and(inv_bit, std::memory_order_relaxed);
     }
-    deadline_dirty_ = true;
-    tightenDeadlineGate(target_us, now_us);
+    updateDeadlineForSlot(idx, target_us, now_us);
   } else {
-    if (interval_mask_ & bit) {
+    if ((interval_mask_ & bit) != 0U && earliest_slot_idx_ == idx) {
       deadline_dirty_ = true;
     }
     interval_mask_ &= inv_bit;
@@ -288,10 +300,9 @@ EXEC_IRAM void ExecutorCore::setInterval(uint8_t idx, uint16_t gen, uint32_t int
     if (ready_mask_.load(std::memory_order_relaxed) & bit) {
       ready_mask_.fetch_and(inv_bit, std::memory_order_relaxed);
     }
-    deadline_dirty_ = true;
-    tightenDeadlineGate(target_us, now_us);
+    updateDeadlineForSlot(idx, target_us, now_us);
   } else {
-    if (interval_mask_ & bit) {
+    if ((interval_mask_ & bit) != 0U && earliest_slot_idx_ == idx) {
       deadline_dirty_ = true;
     }
     interval_mask_ &= inv_bit;
@@ -308,7 +319,7 @@ EXEC_IRAM void ExecutorCore::scheduleAfterUs(uint8_t idx, uint16_t gen, uint32_t
   const uint32_t bit = 1UL << idx;
   const uint32_t inv_bit = ~bit;
   if (delay_us == 0U) {
-    if (interval_mask_ & bit) {
+    if ((interval_mask_ & bit) != 0U && earliest_slot_idx_ == idx) {
       deadline_dirty_ = true;
     }
     interval_mask_ &= inv_bit;
@@ -323,8 +334,7 @@ EXEC_IRAM void ExecutorCore::scheduleAfterUs(uint8_t idx, uint16_t gen, uint32_t
   interval_mask_ |= bit;
   oneshot_mask_ |= bit;
   sleep_mask_ |= bit;
-  deadline_dirty_ = true;
-  tightenDeadlineGate(target_us, now_us);
+  updateDeadlineForSlot(idx, target_us, now_us);
 }
 
 EXEC_IRAM void ExecutorCore::scheduleAfter(uint8_t idx, uint16_t gen, uint32_t delay_ms) {
@@ -334,7 +344,7 @@ EXEC_IRAM void ExecutorCore::scheduleAfter(uint8_t idx, uint16_t gen, uint32_t d
   const uint32_t bit = 1UL << idx;
   const uint32_t inv_bit = ~bit;
   if (delay_ms == 0U) {
-    if (interval_mask_ & bit) {
+    if ((interval_mask_ & bit) != 0U && earliest_slot_idx_ == idx) {
       deadline_dirty_ = true;
     }
     interval_mask_ &= inv_bit;
@@ -349,8 +359,7 @@ EXEC_IRAM void ExecutorCore::scheduleAfter(uint8_t idx, uint16_t gen, uint32_t d
   interval_mask_ |= bit;
   oneshot_mask_ |= bit;
   sleep_mask_ |= bit;
-  deadline_dirty_ = true;
-  tightenDeadlineGate(target_us, now_us);
+  updateDeadlineForSlot(idx, target_us, now_us);
 }
 
 EXEC_IRAM void ExecutorCore::scheduleAt(uint8_t idx, uint16_t gen, uint32_t target_ms) {
@@ -363,7 +372,7 @@ EXEC_IRAM void ExecutorCore::scheduleAt(uint8_t idx, uint16_t gen, uint32_t targ
   const uint64_t now_ms64 = nowUsToMs64(now_us);
   const int32_t rem_ms = static_cast<int32_t>(target_ms - static_cast<uint32_t>(now_ms64));
   if (rem_ms <= 0) {
-    if (interval_mask_ & bit) {
+    if ((interval_mask_ & bit) != 0U && earliest_slot_idx_ == idx) {
       deadline_dirty_ = true;
     }
     interval_mask_ &= inv_bit;
@@ -377,11 +386,11 @@ EXEC_IRAM void ExecutorCore::scheduleAt(uint8_t idx, uint16_t gen, uint32_t targ
   interval_mask_ |= bit;
   oneshot_mask_ |= bit;
   sleep_mask_ |= bit;
-  deadline_dirty_ = true;
-  tightenDeadlineGate(target_us, now_us);
+  updateDeadlineForSlot(idx, target_us, now_us);
 }
 
-EXEC_IRAM __attribute__((noinline)) bool ExecutorCore::pollSlowPath(uint32_t ready_from_atomic, bool deadline_due) {
+EXEC_IRAM EXEC_HOT_O3 __attribute__((noinline)) bool ExecutorCore::pollSlowPath(uint32_t ready_from_atomic,
+                                                                              bool deadline_due) {
   uint32_t to_process = ready_from_atomic & active_mask_;
   uint64_t cached_now_us = 0ULL;
   bool now_cached = false;
@@ -394,7 +403,7 @@ EXEC_IRAM __attribute__((noinline)) bool ExecutorCore::pollSlowPath(uint32_t rea
 
     while (pending_intervals != 0U) {
       uint32_t bit = 0U;
-      const uint32_t idx = uniuno::asm_opt::pop_lsb_bit_index(pending_intervals, bit);
+      const uint32_t idx = uniuno::xtensa_asm::asm_pop_lsb32_with_bit(pending_intervals, bit);
       if (cached_now_us >= next_poll_us_[idx]) {
         to_process |= bit;
         if (oneshot_mask_ & bit) {
@@ -425,7 +434,7 @@ EXEC_IRAM __attribute__((noinline)) bool ExecutorCore::pollSlowPath(uint32_t rea
     if (UNLIKELY(ready_intervals != 0U)) {
       while (ready_intervals != 0U) {
         uint32_t bit = 0U;
-        const uint32_t idx = uniuno::asm_opt::pop_lsb_bit_index(ready_intervals, bit);
+        const uint32_t idx = uniuno::xtensa_asm::asm_pop_lsb32_with_bit(ready_intervals, bit);
         if (oneshot_mask_ & bit) {
           interval_mask_ &= ~bit;
           oneshot_mask_ &= ~bit;
@@ -436,11 +445,13 @@ EXEC_IRAM __attribute__((noinline)) bool ExecutorCore::pollSlowPath(uint32_t rea
           }
           next_poll_us_[idx] = cached_now_us + intervals_us_[idx];
         }
+        if (earliest_slot_idx_ == static_cast<uint8_t>(idx)) {
+          deadline_dirty_ = true;
+        }
       }
-      deadline_dirty_ = true;
     }
 
-    // 3. 3-Tier Priority Dispatch with Fair Round-Robin + Realtime Fast-Reentry Preemption
+    // 3. 3-Tier Priority Dispatch with Single-Bit Fast Path, Branchless Round-Robin & Next-Task Prefetch
     while (to_process != 0U) {
       uint32_t tier_mask = to_process & prio_realtime_mask_;
       uint8_t* cursor_ptr = &rr_cursor_rt_;
@@ -456,19 +467,25 @@ EXEC_IRAM __attribute__((noinline)) bool ExecutorCore::pollSlowPath(uint32_t rea
       }
 
       uint32_t idx = 0U;
-      const uint32_t bit = pickNextBit(tier_mask, *cursor_ptr, idx);
+      const uint32_t bit = uniuno::xtensa_asm::asm_pick_rr_bit(tier_mask, *cursor_ptr, idx);
       to_process ^= bit;
 
       if (UNLIKELY(!(active_mask_ & bit))) {
         continue;
       }
 
-      const uint32_t gen_before = generations_[idx].load(std::memory_order_relaxed);
-      void* task_ctx = raw_tasks_[idx].ctx;
-      if (task_ctx != nullptr) {
-        uniuno::asm_prefetch_read(task_ctx);
+      // Prefetch the NEXT queued task's context BEFORE running the current task so PSRAM/L1 cache
+      // refill overlaps with execution instead of stalling 1 cycle before use.
+      if (UNLIKELY(to_process != 0U)) {
+        const uint32_t next_idx = uniuno::xtensa_asm::asm_ctz32(to_process);
+        void* next_ctx = raw_tasks_[next_idx].ctx;
+        if (next_ctx != nullptr) {
+          uniuno::asm_prefetch_read(next_ctx);
+        }
       }
-      const AsyncState state = raw_tasks_[idx].fn(task_ctx);
+
+      const uint32_t gen_before = generations_[idx].load(std::memory_order_relaxed);
+      const AsyncState state = raw_tasks_[idx].fn(raw_tasks_[idx].ctx);
       ran_any_task = true;
 
       if (LIKELY(generations_[idx].load(std::memory_order_relaxed) == gen_before && (active_mask_ & bit))) {
@@ -493,15 +510,17 @@ EXEC_IRAM __attribute__((noinline)) bool ExecutorCore::pollSlowPath(uint32_t rea
             const uint64_t rt_now = readNowUs();
             while (rt_int != 0U) {
               uint32_t rbit = 0U;
-              const uint32_t ridx = uniuno::asm_opt::pop_lsb_bit_index(rt_int, rbit);
+              const uint32_t ridx = uniuno::xtensa_asm::asm_pop_lsb32_with_bit(rt_int, rbit);
               if (oneshot_mask_ & rbit) {
                 interval_mask_ &= ~rbit;
                 oneshot_mask_ &= ~rbit;
               } else {
                 next_poll_us_[ridx] = rt_now + intervals_us_[ridx];
               }
+              if (earliest_slot_idx_ == static_cast<uint8_t>(ridx)) {
+                deadline_dirty_ = true;
+              }
             }
-            deadline_dirty_ = true;
           }
           to_process |= urgent_rt;
         }
@@ -509,8 +528,8 @@ EXEC_IRAM __attribute__((noinline)) bool ExecutorCore::pollSlowPath(uint32_t rea
     }
   }
 
-  // 4. Re-arm CCOUNT gate whenever deadlines changed or the 8-second wrap guard elapsed
-  if (deadline_dirty_ || deadline_due) {
+  // 4. Re-arm CCOUNT gate ONLY when the earliest deadline was invalidated or the CCOUNT gate elapsed
+  if (UNLIKELY(deadline_dirty_ || deadline_due)) {
     const uint64_t gate_now = (ran_any_task || !now_cached) ? readNowUs() : cached_now_us;
     recomputeDeadlineGate(gate_now);
   }
@@ -581,38 +600,65 @@ void ExecutorCore::parkUntilEventOrDeadline() {
   parked_.store(0U, std::memory_order_release);
 }
 
-EXEC_IRAM void ExecutorCore::runSlice() {
+EXEC_IRAM EXEC_HOT_O3 void ExecutorCore::runSlice() {
   if (UNLIKELY(owner_task_.load(std::memory_order_relaxed) == nullptr)) {
     owner_task_.store(xTaskGetCurrentTaskHandle(), std::memory_order_release);
   }
 
-  const uint32_t slice_start = uniuno::asm_opt::get_cpu_cycle_count();
+  const uint32_t slice_start = uniuno::xtensa_asm::asm_ccount();
+  constexpr uint32_t kSliceCycles = uniuno::xtensa_asm::us_to_cycles(ACHAEMENID_EXECUTOR_SLICE_US);
+  constexpr uint32_t kSpinCycles = uniuno::xtensa_asm::us_to_cycles(ACHAEMENID_EXECUTOR_SPIN_WINDOW_US);
+  const uint32_t slice_end = slice_start + kSliceCycles;
   uint32_t last_active = slice_start;
-  constexpr uint32_t kSliceCycles = uniuno::asm_opt::us_to_cycles(ACHAEMENID_EXECUTOR_SLICE_US);
-  constexpr uint32_t kSpinCycles = uniuno::asm_opt::us_to_cycles(ACHAEMENID_EXECUTOR_SPIN_WINDOW_US);
+  const volatile uint32_t* const ready_ptr = reinterpret_cast<const volatile uint32_t*>(&ready_mask_);
 
+  uint32_t now_cycle = slice_start;
   for (;;) {
-    if (UNLIKELY(poll())) {
-      last_active = uniuno::asm_opt::get_cpu_cycle_count();
-      if (static_cast<uint32_t>(last_active - slice_start) >= kSliceCycles) {
-        return;
+    const int32_t rem_slice = static_cast<int32_t>(slice_end - now_cycle);
+    if (UNLIKELY(rem_slice <= 0)) {
+      return;
+    }
+
+    const int32_t rem_deadline = static_cast<int32_t>(next_deadline_cycle_ - now_cycle);
+    if (UNLIKELY(rem_deadline <= 0)) {
+      const uint32_t ready = ready_mask_.load(std::memory_order_relaxed);
+      if (pollSlowPath(ready, true)) {
+        last_active = uniuno::xtensa_asm::asm_ccount();
+        now_cycle = last_active;
+      } else {
+        now_cycle = uniuno::xtensa_asm::asm_ccount();
       }
       continue;
     }
 
-    const uint32_t now_cycle = uniuno::asm_opt::get_cpu_cycle_count();
-    if (static_cast<uint32_t>(now_cycle - slice_start) >= kSliceCycles) {
-      return;
+    const uint32_t spin_end = last_active + kSpinCycles;
+    const int32_t rem_spin = static_cast<int32_t>(spin_end - now_cycle);
+    if (rem_spin <= 0) {
+      parkUntilEventOrDeadline();
+      last_active = uniuno::xtensa_asm::asm_ccount();
+      now_cycle = last_active;
+      if (poll()) {
+        last_active = uniuno::xtensa_asm::asm_ccount();
+        now_cycle = last_active;
+      }
+      continue;
     }
 
-    if (static_cast<uint32_t>(now_cycle - last_active) >= kSpinCycles) {
-      parkUntilEventOrDeadline();
-      last_active = uniuno::asm_opt::get_cpu_cycle_count();
-      if (poll()) {
-        last_active = uniuno::asm_opt::get_cpu_cycle_count();
-      }
-      if (static_cast<uint32_t>(uniuno::asm_opt::get_cpu_cycle_count() - slice_start) >= kSliceCycles) {
-        return;
+    // Merge all 3 gates into a single register-resident stop cycle for the 5-instruction LX7 spin loop
+    uint32_t stop_cycle = (rem_deadline < rem_slice) ? next_deadline_cycle_ : slice_end;
+    const int32_t rem_stop = (rem_deadline < rem_slice) ? rem_deadline : rem_slice;
+    if (rem_spin < rem_stop) {
+      stop_cycle = spin_end;
+    }
+
+    const uint32_t ready = uniuno::xtensa_asm::asm_reactor_spin_gate(ready_ptr, stop_cycle, now_cycle);
+    const bool deadline_due = (static_cast<int32_t>(now_cycle - next_deadline_cycle_) >= 0);
+    if (ready != 0U || deadline_due) {
+      if (pollSlowPath(ready, deadline_due)) {
+        last_active = uniuno::xtensa_asm::asm_ccount();
+        now_cycle = last_active;
+      } else {
+        now_cycle = uniuno::xtensa_asm::asm_ccount();
       }
     }
   }
@@ -620,12 +666,40 @@ EXEC_IRAM void ExecutorCore::runSlice() {
 
 #elif defined(ESP32)
 
-EXEC_IRAM void ExecutorCore::runSlice() {
-  const uint32_t slice_start = uniuno::asm_opt::get_cpu_cycle_count();
-  constexpr uint32_t kSliceCycles = uniuno::asm_opt::us_to_cycles(ACHAEMENID_EXECUTOR_SLICE_US);
-  do {
-    poll();
-  } while (static_cast<uint32_t>(uniuno::asm_opt::get_cpu_cycle_count() - slice_start) < kSliceCycles);
+EXEC_IRAM EXEC_HOT_O3 void ExecutorCore::runSlice() {
+  const uint32_t slice_start = uniuno::xtensa_asm::asm_ccount();
+  constexpr uint32_t kSliceCycles = uniuno::xtensa_asm::us_to_cycles(ACHAEMENID_EXECUTOR_SLICE_US);
+  const uint32_t slice_end = slice_start + kSliceCycles;
+  const volatile uint32_t* const ready_ptr = reinterpret_cast<const volatile uint32_t*>(&ready_mask_);
+
+  uint32_t now_cycle = slice_start;
+  for (;;) {
+    const int32_t rem_slice = static_cast<int32_t>(slice_end - now_cycle);
+    if (UNLIKELY(rem_slice <= 0)) {
+      return;
+    }
+
+    const int32_t rem_deadline = static_cast<int32_t>(next_deadline_cycle_ - now_cycle);
+    if (UNLIKELY(rem_deadline <= 0)) {
+      const uint32_t ready = ready_mask_.load(std::memory_order_relaxed);
+      pollSlowPath(ready, true);
+      now_cycle = uniuno::xtensa_asm::asm_ccount();
+      continue;
+    }
+
+    // Merge slice_end and next_deadline_cycle_ into one register-resident gate:
+    // eliminates redundant rsr.ccount, DRAM deadline loads, and extra branches per spin iteration.
+    const uint32_t stop_cycle = (rem_deadline < rem_slice) ? next_deadline_cycle_ : slice_end;
+    const uint32_t ready = uniuno::xtensa_asm::asm_reactor_spin_gate(ready_ptr, stop_cycle, now_cycle);
+    const bool deadline_due = (static_cast<int32_t>(now_cycle - next_deadline_cycle_) >= 0);
+    if (LIKELY(ready != 0U || deadline_due)) {
+      pollSlowPath(ready, deadline_due);
+      now_cycle = uniuno::xtensa_asm::asm_ccount();
+    } else {
+      // Neither ready_mask_ nor next_deadline_cycle_ fired -> slice_end has elapsed cleanly.
+      return;
+    }
+  }
 }
 
 #else

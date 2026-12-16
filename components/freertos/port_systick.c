@@ -36,6 +36,7 @@ BaseType_t xPortSysTickHandler(void);
 #include "soc/periph_defs.h"
 #include "hal/systimer_hal.h"
 #include "hal/systimer_ll.h"
+#include "esp_attr.h"
 #include "esp_err.h"
 #include "esp_intr_alloc.h"
 #include "esp_private/systimer.h"
@@ -48,7 +49,8 @@ _Static_assert(SOC_CPU_CORES_NUM <= SYSTIMER_LL_ALARM_NUM - 1, "the number of co
 
 void SysTickIsrHandler(void *arg);
 
-static uint32_t s_handled_systicks[configNUM_CORES] = { 0 };
+static DRAM_ATTR uint64_t s_next_tick_cnt[configNUM_CORES] = { 0 };
+static DRAM_ATTR uint32_t s_alarm_period_ticks[configNUM_CORES] = { 0 };
 
 /**
  * @brief Set up the systimer peripheral to generate the tick interrupt
@@ -133,21 +135,56 @@ void SysTickIsrHandler(void *arg)
 #endif
 
     uint32_t alarm_id = SYSTIMER_ALARM_OS_TICK_CORE0 + cpuid;
+    uint32_t period = s_alarm_period_ticks[cpuid];
+    if (__builtin_expect(period == 0U, 0)) {
+        period = systimer_ll_get_alarm_period(systimer_hal->dev, alarm_id);
+        systimer_ll_clear_alarm_int(systimer_hal->dev, alarm_id);
+
+        uint64_t now = systimer_hal_get_counter_value(systimer_hal, SYSTIMER_COUNTER_OS_TICK);
+        /* One-time boot initialization: match exact floor(now / period) phase boundary
+         * without incurring 64-bit software division (__udivdi3) on subsequent ticks. */
+        if (now >= (uint64_t)period) {
+            s_alarm_period_ticks[cpuid] = period;
+            s_next_tick_cnt[cpuid] = (now / (uint64_t)period + 1ULL) * (uint64_t)period;
+            xPortSysTickHandler();
+        }
+        if (!systimer_ll_is_alarm_int_fired(systimer_hal->dev, alarm_id)) {
+#ifdef CONFIG_PM_TRACE
+            ESP_PM_TRACE_EXIT(TICK, cpuid);
+#endif
+            return;
+        }
+        if (s_alarm_period_ticks[cpuid] == 0U) {
+            s_alarm_period_ticks[cpuid] = period;
+            s_next_tick_cnt[cpuid] = (uint64_t)period;
+        }
+    }
+
     do {
         systimer_ll_clear_alarm_int(systimer_hal->dev, alarm_id);
 
-        uint32_t diff = systimer_hal_get_counter_value(systimer_hal, SYSTIMER_COUNTER_OS_TICK) / systimer_ll_get_alarm_period(systimer_hal->dev, alarm_id) - s_handled_systicks[cpuid];
-        if (diff > 0) {
-            if (s_handled_systicks[cpuid] == 0) {
-                s_handled_systicks[cpuid] = diff;
-                diff = 1;
-            } else {
-                s_handled_systicks[cpuid] += diff;
-            }
+        uint64_t now = systimer_hal_get_counter_value(systimer_hal, SYSTIMER_COUNTER_OS_TICK);
+        uint64_t next = s_next_tick_cnt[cpuid];
 
-            do {
+        if (__builtin_expect(now >= next, 1)) {
+            uint64_t next_after = next + (uint64_t)period;
+            if (__builtin_expect(now < next_after, 1)) {
+                /* Fast path: single tick elapsed — zero 64-bit division. */
+                s_next_tick_cnt[cpuid] = next_after;
                 xPortSysTickHandler();
-            } while (--diff);
+            } else {
+                /* Rare catch-up path when ISR service was delayed across multiple ticks. */
+                uint32_t diff = 1U;
+                next = next_after;
+                while (now >= next) {
+                    next += (uint64_t)period;
+                    diff++;
+                }
+                s_next_tick_cnt[cpuid] = next;
+                do {
+                    xPortSysTickHandler();
+                } while (--diff);
+            }
         }
     } while (systimer_ll_is_alarm_int_fired(systimer_hal->dev, alarm_id));
 
