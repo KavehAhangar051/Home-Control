@@ -284,7 +284,7 @@ export default function SegmentSettingsMenu({
                     )}
                   </div>
                   <div
-                    className={`flex min-h-16 items-center rounded-2xl border border-border-color bg-secondary p-3 ${isAnalogOutput ? "justify-center" : "justify-between"}`}
+                    className={`flex min-h-16 rounded-2xl border border-border-color bg-secondary p-3 ${isAnalogOutput ? "items-center justify-center" : "flex-col items-stretch gap-3"}`}
                   >
                     <SegmentControls
                       segment={segment}
@@ -293,6 +293,7 @@ export default function SegmentSettingsMenu({
                       onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
                       countdown={countdown}
                       {...autoOffMenuProps}
+                      inlineAutoOff
                     />
                   </div>
                 </section>
