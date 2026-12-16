@@ -1,15 +1,14 @@
 "use client";
 
-import { forwardRef, type ComponentProps, useMemo } from "react";
+import { forwardRef, type ComponentProps } from "react";
 import { m } from "motion/react";
-import { TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
+import { cn } from "@/lib/utils";
 
-const ZERO_DURATION_TRANSITION = { duration: 0 } as const;
-
-const REDUCED_MOTION_EXIT = {
-  opacity: 0,
-  transition: ZERO_DURATION_TRANSITION,
-} as const;
+const CENTER_FOLDED_CLIP = "inset(48% 48% 48% 48% round 16px)";
+const CENTER_OPEN_CLIP = "inset(0% 0% 0% 0% round 16px)";
+const CENTER_UNFOLD_EASE = [0.2, 0, 0.2, 1] as const;
+const CENTER_UNFOLD_TRANSITION = { duration: 0.43, ease: CENTER_UNFOLD_EASE } as const;
+const CENTER_FOLD_TRANSITION = { duration: 0.3, ease: CENTER_UNFOLD_EASE } as const;
 
 type CenterMorphModalProps = Omit<
   ComponentProps<typeof m.div>,
@@ -17,8 +16,6 @@ type CenterMorphModalProps = Omit<
 > & {
   /** Follows the dashboard's explicit animation preference. */
   reducedMotion: boolean;
-  /** Radius used by the center-fold clip path. */
-  cornerRadius?: number;
 };
 
 /**
@@ -26,22 +23,32 @@ type CenterMorphModalProps = Omit<
  * backdrop, responsive placement, focus management and modal state to callers.
  */
 export const CenterMorphModal = forwardRef<HTMLDivElement, CenterMorphModalProps>(
-  function CenterMorphModal({ reducedMotion, cornerRadius = 30, className, ...props }, ref) {
-    const animationProps = useMemo(() => {
-      const foldedClip = `inset(48% 48% 48% 48% round ${cornerRadius}px)`;
-      const openClip = `inset(0% 0% 0% 0% round ${cornerRadius}px)`;
+  function CenterMorphModal({ reducedMotion, className, ...props }, ref) {
+    const animationProps = {
+      initial: reducedMotion
+        ? { opacity: 0, clipPath: CENTER_OPEN_CLIP }
+        : { opacity: 1, clipPath: CENTER_FOLDED_CLIP },
+      animate: { opacity: 1, clipPath: CENTER_OPEN_CLIP },
+      exit: reducedMotion
+        ? { opacity: 0, clipPath: CENTER_OPEN_CLIP }
+        : {
+            opacity: 1,
+            clipPath: CENTER_FOLDED_CLIP,
+            transition: CENTER_FOLD_TRANSITION,
+          },
+      transition: reducedMotion
+        ? { duration: 0.14, ease: CENTER_UNFOLD_EASE }
+        : CENTER_UNFOLD_TRANSITION,
+    };
 
-      return {
-        initial: reducedMotion ? false : { opacity: 1, clipPath: foldedClip },
-        animate: { opacity: 1, clipPath: openClip },
-        exit: reducedMotion
-          ? REDUCED_MOTION_EXIT
-          : { opacity: 1, clipPath: foldedClip, transition: TRANSITION_EXIT_STANDARD },
-        transition: reducedMotion ? ZERO_DURATION_TRANSITION : TRANSITION_ENTER_STANDARD,
-      };
-    }, [cornerRadius, reducedMotion]);
-
-    return <m.div ref={ref} {...animationProps} className={className} {...props} />;
+    return (
+      <m.div
+        ref={ref}
+        {...animationProps}
+        className={cn("will-change-[clip-path]", className)}
+        {...props}
+      />
+    );
   },
 );
 

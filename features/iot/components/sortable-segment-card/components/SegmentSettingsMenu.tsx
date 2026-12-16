@@ -47,6 +47,7 @@ interface SegmentSettingsMenuProps {
   segment: SegmentData;
   isSettingsOpen: boolean;
   onCloseMenu: () => void;
+  onExitComplete?: () => void;
   menuPosition: SegmentMenuPosition | null;
   menuRef: React.RefObject<HTMLDivElement | null>;
   showIconInMenu: boolean;
@@ -74,6 +75,7 @@ export default function SegmentSettingsMenu({
   segment,
   isSettingsOpen,
   onCloseMenu,
+  onExitComplete,
   menuRef,
   isPinOn,
   onRemove,
@@ -399,7 +401,9 @@ export default function SegmentSettingsMenu({
           />
         )}
       </AnimatePresence>
-      <AnimatePresence>{isSettingsOpen && menuNode}</AnimatePresence>
+      <AnimatePresence onExitComplete={onExitComplete}>
+        {isSettingsOpen && menuNode}
+      </AnimatePresence>
     </>,
     document.body,
   );
