@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, type ComponentProps } from "react";
-import { m } from "motion/react";
+import { m, useIsPresent } from "motion/react";
 import { cn } from "@/lib/utils";
 
 const CENTER_FOLDED_CLIP = "inset(48% 48% 48% 48% round 16px)";
@@ -24,21 +24,31 @@ type CenterMorphModalProps = Omit<
  */
 export const CenterMorphModal = forwardRef<HTMLDivElement, CenterMorphModalProps>(
   function CenterMorphModal({ reducedMotion, className, ...props }, ref) {
+    // Read presence explicitly so the reverse morph also runs when an ancestor
+    // AnimatePresence removes a larger overlay containing this surface.
+    const isPresent = useIsPresent();
+    const foldedState = reducedMotion
+      ? { opacity: 0, clipPath: CENTER_OPEN_CLIP }
+      : { opacity: 1, clipPath: CENTER_FOLDED_CLIP };
+    const openedState = { opacity: 1, clipPath: CENTER_OPEN_CLIP };
     const animationProps = {
       initial: reducedMotion
         ? { opacity: 0, clipPath: CENTER_OPEN_CLIP }
         : { opacity: 1, clipPath: CENTER_FOLDED_CLIP },
-      animate: { opacity: 1, clipPath: CENTER_OPEN_CLIP },
+      animate: isPresent ? openedState : foldedState,
       exit: reducedMotion
-        ? { opacity: 0, clipPath: CENTER_OPEN_CLIP }
+        ? { opacity: 0, clipPath: CENTER_OPEN_CLIP, transition: { duration: 0.14 } }
         : {
             opacity: 1,
             clipPath: CENTER_FOLDED_CLIP,
             transition: CENTER_FOLD_TRANSITION,
           },
-      transition: reducedMotion
-        ? { duration: 0.14, ease: CENTER_UNFOLD_EASE }
-        : CENTER_UNFOLD_TRANSITION,
+      transition:
+        !isPresent && !reducedMotion
+          ? CENTER_FOLD_TRANSITION
+          : reducedMotion
+            ? { duration: 0.14, ease: CENTER_UNFOLD_EASE }
+            : CENTER_UNFOLD_TRANSITION,
     };
 
     return (
