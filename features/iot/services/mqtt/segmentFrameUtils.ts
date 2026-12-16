@@ -1,3 +1,4 @@
+import { isBleConnected, sendBleBinaryFrame } from "../ble/client";
 import { sendLocalWsBinaryFrame } from "../localWs/client";
 import { publishMqttCommand } from "./client";
 import {
@@ -7,6 +8,14 @@ import {
 import { RULE_EFFECT_TRAILER_SIZE } from "./protocol";
 
 export function dispatchSegmentBinaryCommand(buf: Uint8Array, logLabel: string): boolean {
+  if (isBleConnected()) {
+    void sendBleBinaryFrame(buf).then((sent) => {
+      if (!sent && !sendLocalWsBinaryFrame(buf)) publishMqttCommand(buf, logLabel);
+    });
+
+    return true;
+  }
+
   if (sendLocalWsBinaryFrame(buf)) return true;
 
   return publishMqttCommand(buf, logLabel);
