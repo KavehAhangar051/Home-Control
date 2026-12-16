@@ -1,8 +1,9 @@
 import { Sparkles, Square, X } from "lucide-react";
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import dynamic from "next/dynamic";
 import React from "react";
 import { createPortal } from "react-dom";
+import { CenterMorphModal } from "@/components/motion/center-morph-modal";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
@@ -33,7 +34,6 @@ import {
   OUTPUT_DEVICE_CATEGORY_OPTIONS,
 } from "@/features/iot/utils/outputDevice";
 import { toggleSingleSegmentFlasher, useIsSegmentFlashing } from "@/features/lighting";
-import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
 import type { SegmentData } from "../core/types";
 import type { SegmentMenuPosition } from "../hooks/useCardHeaderLayout";
@@ -126,8 +126,6 @@ export default function SegmentSettingsMenu({
 
   if (typeof document === "undefined") return null;
 
-  const initialOffsetY = 8;
-
   const menuNode = (
     <>
       <button
@@ -136,9 +134,10 @@ export default function SegmentSettingsMenu({
         className="fixed inset-0 z-[179] cursor-default bg-black/45 backdrop-blur-[2px]"
         onClick={onCloseMenu}
       />
-      <m.div
+      <CenterMorphModal
         key="segment-settings-menu"
         ref={menuRef}
+        reducedMotion={reduceMotion}
         dir="rtl"
         role="dialog"
         aria-modal="true"
@@ -170,14 +169,6 @@ export default function SegmentSettingsMenu({
           }
         }}
         onPointerDown={(e) => e.stopPropagation()}
-        initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: initialOffsetY }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={
-          reduceMotion
-            ? { opacity: 0, transition: { duration: 0 } }
-            : { opacity: 0, scale: 0.96, y: initialOffsetY, transition: TRANSITION_EXIT_QUICK }
-        }
-        transition={reduceMotion ? { duration: 0 } : TRANSITION_ENTER_QUICK}
       >
         <PresenceGate>
           {({ gate }) => (
@@ -376,7 +367,7 @@ export default function SegmentSettingsMenu({
             </div>
           )}
         </PresenceGate>
-      </m.div>
+      </CenterMorphModal>
     </>
   );
 
