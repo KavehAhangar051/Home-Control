@@ -275,6 +275,16 @@
 
 /* uxTopReadyPriority holds the priority of the highest priority ready
  * state task. */
+#if ( configNUMBER_OF_CORES > 1 ) && ( configMAX_PRIORITIES <= 32 )
+    #define taskRECORD_READY_PRIORITY( uxPriority )                               \
+    {                                                                             \
+        uxReadyPrioritiesBitmap |= ( ( uint32_t ) 1U << ( uint32_t ) ( uxPriority ) ); \
+        if( ( uxPriority ) > uxTopReadyPriority )                                 \
+        {                                                                         \
+            uxTopReadyPriority = ( uxPriority );                                  \
+        }                                                                         \
+    } /* taskRECORD_READY_PRIORITY */
+#else
     #define taskRECORD_READY_PRIORITY( uxPriority ) \
     {                                               \
         if( ( uxPriority ) > uxTopReadyPriority )   \
@@ -282,6 +292,7 @@
             uxTopReadyPriority = ( uxPriority );    \
         }                                           \
     } /* taskRECORD_READY_PRIORITY */
+#endif
 
 /*-----------------------------------------------------------*/
 
@@ -308,11 +319,27 @@
 
 /*-----------------------------------------------------------*/
 
+#if ( configNUMBER_OF_CORES > 1 ) && ( configMAX_PRIORITIES <= 32 )
+    /* Keep uxReadyPrioritiesBitmap strictly synchronized whenever a ready list becomes empty. */
+    #define portRESET_READY_PRIORITY( uxPriority, uxTopReadyPriority ) \
+    {                                                                  \
+        uxReadyPrioritiesBitmap &= ~( ( uint32_t ) 1U << ( uint32_t ) ( uxPriority ) ); \
+    }
+
+    #define taskRESET_READY_PRIORITY( uxPriority )                                                     \
+    {                                                                                                  \
+        if( listCURRENT_LIST_LENGTH( &( pxReadyTasksLists[ ( uxPriority ) ] ) ) == ( UBaseType_t ) 0 ) \
+        {                                                                                              \
+            uxReadyPrioritiesBitmap &= ~( ( uint32_t ) 1U << ( uint32_t ) ( uxPriority ) );            \
+        }                                                                                              \
+    }
+#else
 /* Define away taskRESET_READY_PRIORITY() and portRESET_READY_PRIORITY() as
  * they are only required when a port optimised method of task selection is
  * being used. */
     #define taskRESET_READY_PRIORITY( uxPriority )
     #define portRESET_READY_PRIORITY( uxPriority, uxTopReadyPriority )
+#endif
 
 #else /* configUSE_PORT_OPTIMISED_TASK_SELECTION */
 
@@ -528,6 +555,9 @@ PRIVILEGED_DATA static List_t xPendingReadyList[ configNUMBER_OF_CORES ]; /*< Ta
 PRIVILEGED_DATA static volatile UBaseType_t uxCurrentNumberOfTasks = ( UBaseType_t ) 0U;
 PRIVILEGED_DATA static volatile TickType_t xTickCount = ( TickType_t ) configINITIAL_TICK_COUNT;
 PRIVILEGED_DATA static volatile UBaseType_t uxTopReadyPriority = tskIDLE_PRIORITY;
+#if ( configUSE_PORT_OPTIMISED_TASK_SELECTION == 0 ) && ( configNUMBER_OF_CORES > 1 ) && ( configMAX_PRIORITIES <= 32 )
+    PRIVILEGED_DATA static volatile uint32_t uxReadyPrioritiesBitmap = 0U;
+#endif
 PRIVILEGED_DATA static volatile BaseType_t xSchedulerRunning = pdFALSE;
 PRIVILEGED_DATA static volatile TickType_t xPendedTicks = ( TickType_t ) 0U;
 PRIVILEGED_DATA static volatile BaseType_t xYieldPending[ configNUMBER_OF_CORES ] = { pdFALSE };
@@ -3564,16 +3594,32 @@ BaseType_t xTaskIncrementTick( void )
         BaseType_t xNewTopPrioritySet = pdFALSE;
         BaseType_t xCurCoreID = portGET_CORE_ID();
 
-        /* Search for tasks, starting form the highest ready priority. If nothing is
-         * found, we eventually default to the IDLE tasks at priority 0 */
+        /* Search for tasks, starting from the highest ready priority. If nothing is
+         * found, we eventually default to the IDLE tasks at priority 0. */
+        #if ( configUSE_PORT_OPTIMISED_TASK_SELECTION == 0 ) && ( configMAX_PRIORITIES <= 32 )
+            uint32_t uxReadyMask = uxReadyPrioritiesBitmap;
 
-        for( uxCurPriority = uxTopReadyPriority; uxCurPriority >= 0 && xTaskScheduled == pdFALSE; uxCurPriority-- )
-        {
-            /* Check if current priority has one or more ready tasks. Skip if none */
-            if( listLIST_IS_EMPTY( &( pxReadyTasksLists[ uxCurPriority ] ) ) )
+            while( ( uxReadyMask != 0U ) && ( xTaskScheduled == pdFALSE ) )
             {
-                continue;
-            }
+                /* Single-cycle Xtensa NSAU via __builtin_clz jumps directly to the highest non-empty priority. */
+                uxCurPriority = ( BaseType_t ) ( 31 - __builtin_clz( uxReadyMask ) );
+                uxReadyMask &= ~( ( uint32_t ) 1U << ( uint32_t ) uxCurPriority );
+
+                /* Defensive sync in case a ready list was ever emptied outside standard reset macros. */
+                if( __builtin_expect( listLIST_IS_EMPTY( &( pxReadyTasksLists[ uxCurPriority ] ) ), 0 ) )
+                {
+                    uxReadyPrioritiesBitmap &= ~( ( uint32_t ) 1U << ( uint32_t ) uxCurPriority );
+                    continue;
+                }
+        #else
+            for( uxCurPriority = uxTopReadyPriority; uxCurPriority >= 0 && xTaskScheduled == pdFALSE; uxCurPriority-- )
+            {
+                /* Check if current priority has one or more ready tasks. Skip if none */
+                if( listLIST_IS_EMPTY( &( pxReadyTasksLists[ uxCurPriority ] ) ) )
+                {
+                    continue;
+                }
+        #endif
 
             /* Save a copy of highest priority that has a ready state task */
             if( xNewTopPrioritySet == pdFALSE )
@@ -3596,24 +3642,30 @@ BaseType_t xTaskIncrementTick( void )
 
             do
             {
-                /* Check if the current task is currently being executed. However, if
-                 * it's being executed by the current core, we can still schedule it.
-                 * Todo: Each task can store a xTaskRunState, instead of needing to
-                 *       check each core */
-                UBaseType_t x;
-
-                for( x = 0; x < configNUMBER_OF_CORES; x++ )
-                {
-                    if( x == xCurCoreID )
+                /* Check if the current task is currently being executed by another core.
+                 * If it's being executed by the current core, we can still schedule it. */
+                #if ( configNUMBER_OF_CORES == 2 )
+                    if( pxCurrentTCBs[ xCurCoreID ^ 1 ] == pxTCBCur )
                     {
-                        continue;
-                    }
-                    else if( pxCurrentTCBs[ x ] == pxTCBCur )
-                    {
-                        /* Current task is already being executed. Get the next task */
+                        /* Current task is already being executed on the peer core. Get the next task. */
                         goto get_next_task;
                     }
-                }
+                #else
+                    UBaseType_t x;
+
+                    for( x = 0; x < configNUMBER_OF_CORES; x++ )
+                    {
+                        if( x == xCurCoreID )
+                        {
+                            continue;
+                        }
+                        else if( pxCurrentTCBs[ x ] == pxTCBCur )
+                        {
+                            /* Current task is already being executed. Get the next task */
+                            goto get_next_task;
+                        }
+                    }
+                #endif
 
                 /* Check if the current task has a compatible affinity */
                 if( taskIS_AFFINITY_COMPATIBLE( xCurCoreID, pxTCBCur ) == pdFALSE )
@@ -3625,12 +3677,16 @@ BaseType_t xTaskIncrementTick( void )
                 pxCurrentTCBs[ xCurCoreID ] = pxTCBCur;
                 xTaskScheduled = pdTRUE;
 
-                /* Move the current tasks list item to the back of the list in order
-                 * to implement best effort round robin. To do this, we need to reset
-                 * the pxIndex to point to the tail again. */
+                /* Move the current task's list item to the back of the list in order
+                 * to implement best effort round robin. Always restore pxIndex to xListEnd
+                 * so future listINSERT_END() calls append at the true tail, but skip the
+                 * redundant unlink+relink when this priority has only a single ready task. */
                 pxReadyTasksLists[ uxCurPriority ].pxIndex = ( ListItem_t * ) &( pxReadyTasksLists[ uxCurPriority ].xListEnd );
-                listREMOVE_ITEM( &( pxTCBCur->xStateListItem ) );
-                listINSERT_END( &( pxReadyTasksLists[ uxCurPriority ] ), &( pxTCBCur->xStateListItem ) );
+                if( listCURRENT_LIST_LENGTH( &( pxReadyTasksLists[ uxCurPriority ] ) ) > ( UBaseType_t ) 1 )
+                {
+                    listREMOVE_ITEM( &( pxTCBCur->xStateListItem ) );
+                    listINSERT_END( &( pxReadyTasksLists[ uxCurPriority ] ), &( pxTCBCur->xStateListItem ) );
+                }
                 break;
 
 get_next_task:

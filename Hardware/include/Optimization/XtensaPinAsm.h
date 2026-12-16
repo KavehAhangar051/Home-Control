@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include "Optimization/CompilerTraits.h"
+#include "Optimization/XtensaCoreAsm.h"
 
 namespace uniuno {
 namespace xtensa_asm {
@@ -52,54 +53,7 @@ FORCE_INLINE bool asm_poll_gpio_banks2(uint32_t in0, uint32_t last0, uint32_t ma
 #endif
 }
 
-/**
- * @brief Extract lowest set bit index from a non-zero 32-bit mask and clear that bit.
- * Pipeline-interleaved Xtensa LX7/LX6 assembly using `nsau` (~6 CPU cycles, zero branches).
- * Precondition: mask != 0.
- */
-FORCE_INLINE uint8_t asm_pop_lsb32(uint32_t& mask) {
-#if defined(__XTENSA__) || defined(ESP32)
-  uint32_t m = mask;
-  uint32_t lsb;
-  uint32_t clz;
-  uint32_t c31;
-  asm("neg   %[lsb], %[m]          \n"
-      "and   %[lsb], %[m],   %[lsb]\n"
-      "nsau  %[clz], %[lsb]        \n"
-      "xor   %[m],   %[m],   %[lsb]\n"
-      "movi  %[c31], 31            \n"
-      "sub   %[clz], %[c31], %[clz]\n"
-      : [m] "+&r"(m), [lsb] "=&r"(lsb), [clz] "=&r"(clz), [c31] "=&r"(c31));
-  mask = m;
-  return static_cast<uint8_t>(clz);
-#else
-  const uint8_t idx = static_cast<uint8_t>(__builtin_ctz(mask));
-  mask &= (mask - 1U);
-  return idx;
-#endif
-}
-
-/**
- * @brief Hardware trailing-zero count for a non-zero 32-bit mask using Xtensa `nsau`.
- * Precondition: val != 0.
- */
-FORCE_INLINE uint8_t asm_ctz32(uint32_t val) {
-#if defined(__XTENSA__) || defined(ESP32)
-  uint32_t lsb;
-  uint32_t clz;
-  uint32_t c31;
-  asm("neg   %[lsb], %[v]          \n"
-      "and   %[lsb], %[v],   %[lsb]\n"
-      "nsau  %[clz], %[lsb]        \n"
-      "movi  %[c31], 31            \n"
-      "sub   %[clz], %[c31], %[clz]\n"
-      : [lsb] "=&r"(lsb), [clz] "=&r"(clz), [c31] "=&r"(c31)
-      : [v] "r"(val));
-  return static_cast<uint8_t>(clz);
-#else
-  return static_cast<uint8_t>(__builtin_ctz(val));
-#endif
-}
+// asm_pop_lsb32() and asm_ctz32() are provided by Optimization/XtensaCoreAsm.h in uniuno::xtensa_asm.
 
 /**
  * @brief Hardware trailing-zero count for a non-zero 64-bit mask without libgcc `__ctzdi2` calls.

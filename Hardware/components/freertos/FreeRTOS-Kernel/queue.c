@@ -30,6 +30,7 @@
  *
  */
 
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -53,6 +54,25 @@
  * for the header files above, but not in this file, in order to generate the
  * correct privileged Vs unprivileged linkage and placement. */
 #undef MPU_WRAPPERS_INCLUDED_FROM_API_FILE /*lint !e961 !e750 !e9021. */
+
+/* Fast inline copy for 4-byte aligned items (LwIP sys_mbox pointers, uint32_t messages).
+ * Inlined directly into IRAM queue copy helpers to eliminate call8 memcpy overhead inside critical sections. */
+static inline __attribute__( ( always_inline ) ) void prvCopyQueueItem( void * const pvDest,
+                                                                        const void * const pvSrc,
+                                                                        const UBaseType_t uxItemSize )
+{
+    if( __builtin_expect( ( uxItemSize == sizeof( uint32_t ) ) &&
+                          ( ( ( ( uintptr_t ) pvDest | ( uintptr_t ) pvSrc ) & ( sizeof( uint32_t ) - 1U ) ) == 0U ), 1 ) )
+    {
+        ( void ) __builtin_memcpy( __builtin_assume_aligned( pvDest, sizeof( uint32_t ) ),
+                                   __builtin_assume_aligned( pvSrc, sizeof( uint32_t ) ),
+                                   sizeof( uint32_t ) );
+    }
+    else
+    {
+        ( void ) memcpy( pvDest, pvSrc, ( size_t ) uxItemSize );
+    }
+}
 
 /* Single core FreeRTOS uses queue locks to ensure that vTaskPlaceOnEventList()
  * calls are deterministic (as queue locks use scheduler suspension instead of
@@ -2478,7 +2498,7 @@ static BaseType_t prvCopyDataToQueue( Queue_t * const pxQueue,
     }
     else if( xPosition == queueSEND_TO_BACK )
     {
-        ( void ) memcpy( ( void * ) pxQueue->pcWriteTo, pvItemToQueue, ( size_t ) pxQueue->uxItemSize ); /*lint !e961 !e418 !e9087 MISRA exception as the casts are only redundant for some ports, plus previous logic ensures a null pointer can only be passed to memcpy() if the copy size is 0.  Cast to void required by function signature and safe as no alignment requirement and copy length specified in bytes. */
+        prvCopyQueueItem( ( void * ) pxQueue->pcWriteTo, pvItemToQueue, pxQueue->uxItemSize );
         pxQueue->pcWriteTo += pxQueue->uxItemSize;                                                       /*lint !e9016 Pointer arithmetic on char types ok, especially in this use case where it is the clearest way of conveying intent. */
 
         if( pxQueue->pcWriteTo >= pxQueue->u.xQueue.pcTail )                                             /*lint !e946 MISRA exception justified as comparison of pointers is the cleanest solution. */
@@ -2492,7 +2512,7 @@ static BaseType_t prvCopyDataToQueue( Queue_t * const pxQueue,
     }
     else
     {
-        ( void ) memcpy( ( void * ) pxQueue->u.xQueue.pcReadFrom, pvItemToQueue, ( size_t ) pxQueue->uxItemSize ); /*lint !e961 !e9087 !e418 MISRA exception as the casts are only redundant for some ports.  Cast to void required by function signature and safe as no alignment requirement and copy length specified in bytes.  Assert checks null pointer only used when length is 0. */
+        prvCopyQueueItem( ( void * ) pxQueue->u.xQueue.pcReadFrom, pvItemToQueue, pxQueue->uxItemSize );
         pxQueue->u.xQueue.pcReadFrom -= pxQueue->uxItemSize;
 
         if( pxQueue->u.xQueue.pcReadFrom < pxQueue->pcHead ) /*lint !e946 MISRA exception justified as comparison of pointers is the cleanest solution. */
@@ -2547,7 +2567,7 @@ static void prvCopyDataFromQueue( Queue_t * const pxQueue,
             mtCOVERAGE_TEST_MARKER();
         }
 
-        ( void ) memcpy( ( void * ) pvBuffer, ( void * ) pxQueue->u.xQueue.pcReadFrom, ( size_t ) pxQueue->uxItemSize ); /*lint !e961 !e418 !e9087 MISRA exception as the casts are only redundant for some ports.  Also previous logic ensures a null pointer can only be passed to memcpy() when the count is 0.  Cast to void required by function signature and safe as no alignment requirement and copy length specified in bytes. */
+        prvCopyQueueItem( ( void * ) pvBuffer, ( const void * ) pxQueue->u.xQueue.pcReadFrom, pxQueue->uxItemSize );
     }
 }
 /*-----------------------------------------------------------*/

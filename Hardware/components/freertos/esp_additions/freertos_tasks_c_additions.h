@@ -92,20 +92,32 @@ _Static_assert( tskNO_AFFINITY == ( BaseType_t ) CONFIG_FREERTOS_NO_AFFINITY, "C
          * on a core other than core 0. */
         traceTASK_INCREMENT_TICK( xTickCount );
 
-        if( uxSchedulerSuspended[ xCoreID ] == ( UBaseType_t ) 0U )
+        if( __builtin_expect( uxSchedulerSuspended[ xCoreID ] == ( UBaseType_t ) 0U, 1 ) )
         {
-            /* We need take the kernel lock here as we are about to access
-             * kernel data structures. */
-            taskENTER_CRITICAL_ISR( &xKernelLock );
-
             /* Tasks of equal priority to the currently running task will share
              * processing time (time slice) if preemption is on, and the application
-             * writer has not explicitly turned time slicing off. */
+             * writer has not explicitly turned time slicing off.
+             *
+             * Fast lockless check: pxCurrentTCBs[xCoreID] is only switched by this core and
+             * uxNumberOfItems is a 32-bit volatile word read atomically on Xtensa. When only
+             * one task exists at this priority (dominant Core 1 ExecutorCore steady state),
+             * avoid contending on the global xKernelLock spinlock with Core 0 at 1000 Hz. */
             #if ( ( configUSE_PREEMPTION == 1 ) && ( configUSE_TIME_SLICING == 1 ) )
             {
-                if( listCURRENT_LIST_LENGTH( &( pxReadyTasksLists[ pxCurrentTCBs[ xCoreID ]->uxPriority ] ) ) > ( UBaseType_t ) 1 )
+                if( __builtin_expect( listCURRENT_LIST_LENGTH( &( pxReadyTasksLists[ pxCurrentTCBs[ xCoreID ]->uxPriority ] ) ) > ( UBaseType_t ) 1, 0 ) )
                 {
-                    xSwitchRequired = pdTRUE;
+                    taskENTER_CRITICAL_ISR( &xKernelLock );
+
+                    if( listCURRENT_LIST_LENGTH( &( pxReadyTasksLists[ pxCurrentTCBs[ xCoreID ]->uxPriority ] ) ) > ( UBaseType_t ) 1 )
+                    {
+                        xSwitchRequired = pdTRUE;
+                    }
+                    else
+                    {
+                        mtCOVERAGE_TEST_MARKER();
+                    }
+
+                    taskEXIT_CRITICAL_ISR( &xKernelLock );
                 }
                 else
                 {
@@ -114,13 +126,9 @@ _Static_assert( tskNO_AFFINITY == ( BaseType_t ) CONFIG_FREERTOS_NO_AFFINITY, "C
             }
             #endif /* ( ( configUSE_PREEMPTION == 1 ) && ( configUSE_TIME_SLICING == 1 ) ) */
 
-            /* Release the previously taken kernel lock as we have finished
-             * accessing the kernel data structures. */
-            taskEXIT_CRITICAL_ISR( &xKernelLock );
-
             #if ( configUSE_PREEMPTION == 1 )
             {
-                if( xYieldPending[ xCoreID ] != pdFALSE )
+                if( __builtin_expect( xYieldPending[ xCoreID ] != pdFALSE, 0 ) )
                 {
                     xSwitchRequired = pdTRUE;
                 }
