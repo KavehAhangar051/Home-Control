@@ -20,6 +20,7 @@ interface SegmentControlsProps {
   setShowAutoOffMenu: (val: boolean) => void;
   autoOffButtonRef: React.RefObject<HTMLButtonElement | null>;
   autoOffMenuRef: React.RefObject<HTMLDivElement | null>;
+  inlineAutoOff?: boolean;
 }
 
 const formatTime = (seconds: number) =>
@@ -41,6 +42,7 @@ export default function SegmentControls({
   setShowAutoOffMenu,
   autoOffButtonRef,
   autoOffMenuRef,
+  inlineAutoOff = false,
 }: SegmentControlsProps) {
   const reduceMotion = useDashboardReducedMotion();
   const autoOffValue = segment.auto_off || 0;
@@ -48,7 +50,7 @@ export default function SegmentControls({
 
   return (
     <div
-      className="@container/segment-controls relative flex min-w-0 flex-wrap items-center gap-1.5"
+      className={`@container/segment-controls relative flex min-w-0 gap-1.5 ${inlineAutoOff ? "w-full flex-col items-stretch" : "flex-wrap items-center"}`}
       onPointerDown={(e) => e.stopPropagation()}
     >
       {!isAnalog && (
@@ -97,81 +99,131 @@ export default function SegmentControls({
         </ToggleGroup>
       )}
 
-      {onUpdateSegmentAutoOff && (
-        <div
-          className={`relative flex items-center ${isAnalog ? "" : "ps-1.5 border-s border-border"}`}
-        >
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Toggle
-                  ref={autoOffButtonRef}
-                  pressed={showAutoOffMenu || autoOffValue > 0}
-                  onPressedChange={() => setShowAutoOffMenu(!showAutoOffMenu)}
-                  aria-label={`تنظیم زمان خاموشی خودکار ${segment.title}`}
-                  aria-expanded={showAutoOffMenu}
-                  className={`min-h-11 min-w-11 px-1.5 gap-1 rounded-md transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer group/timer-btn ${
-                    autoOffValue > 0
-                      ? "text-accent3 bg-accent3/15 border border-accent3/30 aria-pressed:bg-accent3/15 data-[state=on]:bg-accent3/15"
-                      : "text-text-muted bg-transparent aria-pressed:bg-secondary md:hover:text-text-primary md:hover:bg-secondary"
-                  }`}
-                >
-                  <m.svg
-                    aria-hidden="true"
-                    animate={
-                      autoOffValue > 0 && !reduceMotion
-                        ? { rotate: [0, -4, 4, -2, 0] }
-                        : { rotate: 0 }
-                    }
-                    transition={
-                      autoOffValue > 0 && !reduceMotion
-                        ? {
-                            repeat: Infinity,
-                            duration: DURATION.ambient,
-                            ease: EASE_AMBIENT,
-                            repeatDelay: 2.6,
-                          }
-                        : { duration: 0 }
-                    }
-                    style={{
-                      willChange: autoOffValue > 0 && !reduceMotion ? "transform" : undefined,
-                    }}
-                    className="size-3.5 shrink-0 transition-transform group-hover/timer-btn:rotate-12"
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <circle cx="12" cy="12" r="10" />
-                    <polyline points="12 6 12 12 16 14" />
-                  </m.svg>
-                  {countdown !== null && countdown !== undefined ? (
-                    <span
-                      className="text-[10px] font-bold text-accent3 tabular-nums"
-                      dir="ltr"
-                    >
-                      {countdown}s
-                    </span>
-                  ) : autoOffValue > 0 ? (
-                    <span className="text-[9.5px] font-bold text-accent3 tabular-nums">
-                      {autoOffValue}s
-                    </span>
-                  ) : null}
-                </Toggle>
-              }
-            />
-            <TooltipContent>تایمر خاموشی خودکار</TooltipContent>
-          </Tooltip>
+      {onUpdateSegmentAutoOff && inlineAutoOff ? (
+        <div className="w-full min-w-0 rounded-xl border border-border-color bg-card-bg-solid p-3 sm:p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-text-secondary">
+              زمان فعلی:{" "}
+              <bdi className="font-bold text-text-primary">{formatTime(autoOffValue)}</bdi>
+            </span>
+            {autoOffValue > 0 && (
+              <button
+                type="button"
+                onClick={() => onUpdateSegmentAutoOff(segment.id, 0)}
+                className="min-h-11 rounded-lg px-3 text-xs font-semibold text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              >
+                غیرفعال‌کردن
+              </button>
+            )}
+          </div>
+          <DashboardSlider
+            defaultVariant="ruler"
+            min={0}
+            max={600}
+            step={1}
+            value={autoOffValue}
+            onValueChange={(val) => {
+              onUpdateSegmentAutoOff(segment.id, val);
+              if (val > 0 && mode === "push") onUpdateSegmentMode(segment.id, "switch");
+            }}
+            label="تایمر خاموشی خودکار"
+            format={(val) => (val === 0 ? "0s" : `${val}s`)}
+            unit="s"
+            rulerScale={{
+              min: 0,
+              max: 600,
+              step: 5,
+              majorEvery: 12,
+              gap: 10,
+              unit: "ثانیه",
+              toDisplay: (raw) => Math.round(raw / 5) * 5,
+              fromDisplay: (display) => display,
+            }}
+            aria-label="زمان خاموشی خودکار بر حسب ثانیه"
+            formatValueText={formatTime}
+          />
+          <div
+            dir="ltr"
+            className="mt-2 flex justify-between px-1 text-[11px] tabular-nums text-text-muted"
+          >
+            <span>۰ ثانیه</span>
+            <span>۱۰ دقیقه</span>
+          </div>
         </div>
+      ) : (
+        onUpdateSegmentAutoOff && (
+          <div
+            className={`relative flex items-center ${isAnalog ? "" : "ps-1.5 border-s border-border"}`}
+          >
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Toggle
+                    ref={autoOffButtonRef}
+                    pressed={showAutoOffMenu || autoOffValue > 0}
+                    onPressedChange={() => setShowAutoOffMenu(!showAutoOffMenu)}
+                    aria-label={`تنظیم زمان خاموشی خودکار ${segment.title}`}
+                    aria-expanded={showAutoOffMenu}
+                    className={`min-h-11 min-w-11 px-1.5 gap-1 rounded-md transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer group/timer-btn ${
+                      autoOffValue > 0
+                        ? "text-accent3 bg-accent3/15 border border-accent3/30 aria-pressed:bg-accent3/15 data-[state=on]:bg-accent3/15"
+                        : "text-text-muted bg-transparent aria-pressed:bg-secondary md:hover:text-text-primary md:hover:bg-secondary"
+                    }`}
+                  >
+                    <m.svg
+                      aria-hidden="true"
+                      animate={
+                        autoOffValue > 0 && !reduceMotion
+                          ? { rotate: [0, -4, 4, -2, 0] }
+                          : { rotate: 0 }
+                      }
+                      transition={
+                        autoOffValue > 0 && !reduceMotion
+                          ? {
+                              repeat: Infinity,
+                              duration: DURATION.ambient,
+                              ease: EASE_AMBIENT,
+                              repeatDelay: 2.6,
+                            }
+                          : { duration: 0 }
+                      }
+                      style={{
+                        willChange: autoOffValue > 0 && !reduceMotion ? "transform" : undefined,
+                      }}
+                      className="size-3.5 shrink-0 transition-transform group-hover/timer-btn:rotate-12"
+                      xmlns="http://www.w3.org/2000/svg"
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <circle cx="12" cy="12" r="10" />
+                      <polyline points="12 6 12 12 16 14" />
+                    </m.svg>
+                    {countdown !== null && countdown !== undefined ? (
+                      <span className="text-[10px] font-bold text-accent3 tabular-nums" dir="ltr">
+                        {countdown}s
+                      </span>
+                    ) : autoOffValue > 0 ? (
+                      <span className="text-[9.5px] font-bold text-accent3 tabular-nums">
+                        {autoOffValue}s
+                      </span>
+                    ) : null}
+                  </Toggle>
+                }
+              />
+              <TooltipContent>تایمر خاموشی خودکار</TooltipContent>
+            </Tooltip>
+          </div>
+        )
       )}
 
       <AnimatePresence>
-        {onUpdateSegmentAutoOff && showAutoOffMenu && (
+        {onUpdateSegmentAutoOff && !inlineAutoOff && showAutoOffMenu && (
           <m.div
             key="auto-off-menu"
             ref={autoOffMenuRef}
