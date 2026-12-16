@@ -175,13 +175,13 @@ export default function SegmentSettingsMenu({
             <div
               inert={gate.inert}
               style={gate.style}
-              className="relative min-h-0 w-full flex-1 overflow-y-auto overscroll-contain bg-card-bg-solid p-4 text-start [scrollbar-gutter:stable]"
+              className="relative flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto overscroll-contain bg-card-bg-solid p-4 text-start [scrollbar-gutter:stable] sm:gap-5 sm:p-6"
             >
               {/* Segment Identity & Pin Metadata */}
-              <div className="flex items-center justify-between gap-2 border-b border-border-color pb-2.5">
+              <div className="flex items-center justify-between gap-3 border-b border-border-color pb-4">
                 <div className="flex min-w-0 items-center gap-2">
                   <div
-                    className={`size-7 rounded-lg flex items-center justify-center shrink-0 ${
+                    className={`size-10 rounded-xl flex items-center justify-center shrink-0 ${
                       isPinOn
                         ? "bg-accent3-transparent text-accent3"
                         : "bg-muted text-muted-foreground"
@@ -199,12 +199,12 @@ export default function SegmentSettingsMenu({
                   <div className="min-w-0 flex-1">
                     <span
                       id="segment-settings-title"
-                      className="block font-sans font-bold text-text-primary text-xs truncate"
+                      className="block truncate font-sans text-sm font-bold text-text-primary"
                       title={segment.title}
                     >
                       {segment.title}
                     </span>
-                    <span className="block text-[10px] tabular-nums text-text-muted">
+                    <span className="mt-1 block text-xs tabular-nums text-text-muted">
                       پایه{" "}
                       <bdi dir="ltr" className="tabular-nums">
                         {segment.pin}
@@ -238,20 +238,31 @@ export default function SegmentSettingsMenu({
 
               {/* PWM Hardware Metadata for analog_output */}
               {isAnalogOutput && (
-                <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-border-color bg-secondary px-2.5 py-2 text-[11px] tabular-nums">
-                  <div className="flex flex-col">
-                    <span className="text-[10px] text-text-muted">رزولوشن PWM</span>
-                    <span className="font-mono font-semibold text-text-primary" dir="ltr">
-                      {pwmRes}-bit (0..{maxDuty})
+                <section aria-label="مشخصات خروجی آنالوگ" className="grid grid-cols-2 gap-3">
+                  <div className="min-w-0 rounded-2xl border border-border-color bg-secondary p-3 sm:p-4">
+                    <span className="block text-xs font-medium text-text-muted">رزولوشن PWM</span>
+                    <span
+                      className="mt-2 block truncate font-mono text-sm font-bold text-text-primary"
+                      dir="ltr"
+                    >
+                      {pwmRes}-bit
+                    </span>
+                    <span className="mt-0.5 flex items-center gap-1 text-[11px] text-text-muted">
+                      <span>بازه</span>
+                      <bdi dir="ltr">0–{maxDuty}</bdi>
                     </span>
                   </div>
-                  <div className="flex flex-col">
-                    <span className="text-[10px] text-text-muted">فرکانس LEDC</span>
-                    <span className="font-mono font-semibold text-text-primary" dir="ltr">
+                  <div className="min-w-0 rounded-2xl border border-border-color bg-secondary p-3 sm:p-4">
+                    <span className="block text-xs font-medium text-text-muted">فرکانس LEDC</span>
+                    <span
+                      className="mt-2 block font-mono text-sm font-bold text-text-primary"
+                      dir="ltr"
+                    >
                       {pwmFreq} Hz
                     </span>
+                    <span className="mt-0.5 block text-[11px] text-text-muted">فرکانس خروجی</span>
                   </div>
-                </div>
+                </section>
               )}
 
               {/* Live ADC1 Parameter Editor for analog_input */}
@@ -261,11 +272,20 @@ export default function SegmentSettingsMenu({
 
               {/* Mode & Auto-Off Timer Controls */}
               {onUpdateSegmentMode && !isReadOnlyInput && (
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-[11px] font-semibold text-text-secondary">
-                    {isAnalogOutput ? "تایمر خاموشی خودکار" : "حالت کلید و تایمر خودکار"}
-                  </span>
-                  <div className="flex items-center justify-between bg-secondary rounded-xl p-2 border border-border-color">
+                <section className="flex flex-col gap-2.5">
+                  <div>
+                    <h3 className="text-sm font-semibold text-text-primary">
+                      {isAnalogOutput ? "تایمر خاموشی خودکار" : "حالت کلید و تایمر خودکار"}
+                    </h3>
+                    {isAnalogOutput && (
+                      <p className="mt-1 text-xs leading-relaxed text-text-muted">
+                        پس از زمان تعیین‌شده، خروجی به‌طور خودکار خاموش می‌شود.
+                      </p>
+                    )}
+                  </div>
+                  <div
+                    className={`flex min-h-16 items-center rounded-2xl border border-border-color bg-secondary p-3 ${isAnalogOutput ? "justify-center" : "justify-between"}`}
+                  >
                     <SegmentControls
                       segment={segment}
                       mode={mode}
@@ -275,7 +295,7 @@ export default function SegmentSettingsMenu({
                       {...autoOffMenuProps}
                     />
                   </div>
-                </div>
+                </section>
               )}
 
               {/* Output Device Category (Lighting vs Other) */}
