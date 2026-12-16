@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <stddef.h>
 #include "Optimization/CompilerTraits.h"
+#include "Optimization/XtensaCoreAsm.h"
 
 namespace uniuno {
 namespace asm_opt {
@@ -61,18 +62,7 @@ FORCE_INLINE bool is_timer_expired(unsigned long current_time, unsigned long nex
  * Non-volatile pure arithmetic lets GCC hoist constants and schedule pipelines optimally.
  */
 FORCE_INLINE uint32_t bit_to_slot_index(uint32_t single_bit) {
-#if defined(__XTENSA__) || defined(ESP32)
-  uint32_t idx;
-  uint32_t tmp;
-  asm("nsau   %[out], %[b]           \n" // out = count leading zeros (0..31)
-      "movi   %[tmp], 31             \n" // tmp = 31
-      "sub    %[out], %[tmp], %[out] \n" // out = 31 - clz = bit position
-      : [out] "=r"(idx), [tmp] "=&r"(tmp)
-      : [b] "r"(single_bit));
-  return idx;
-#else
-  return static_cast<uint32_t>(__builtin_ctz(single_bit));
-#endif
+  return uniuno::xtensa_asm::asm_bit_to_index32(single_bit);
 }
 
 /**
@@ -81,27 +71,7 @@ FORCE_INLINE uint32_t bit_to_slot_index(uint32_t single_bit) {
  * Precondition: mask != 0.
  */
 FORCE_INLINE uint32_t pop_lsb_bit_index(uint32_t& mask, uint32_t& out_bit) {
-#if defined(__XTENSA__) || defined(ESP32)
-  uint32_t m = mask;
-  uint32_t lsb;
-  uint32_t clz;
-  uint32_t c31;
-  asm("neg   %[lsb], %[m]          \n"
-      "and   %[lsb], %[m],   %[lsb]\n"
-      "nsau  %[clz], %[lsb]        \n"
-      "xor   %[m],   %[m],   %[lsb]\n"
-      "movi  %[c31], 31            \n"
-      "sub   %[clz], %[c31], %[clz]\n"
-      : [m] "+&r"(m), [lsb] "=&r"(lsb), [clz] "=&r"(clz), [c31] "=&r"(c31));
-  mask = m;
-  out_bit = lsb;
-  return clz;
-#else
-  const uint32_t lsb = mask & (~mask + 1U);
-  mask ^= lsb;
-  out_bit = lsb;
-  return static_cast<uint32_t>(__builtin_ctz(lsb));
-#endif
+  return uniuno::xtensa_asm::asm_pop_lsb32_with_bit(mask, out_bit);
 }
 
 /**
@@ -246,13 +216,7 @@ template <typename ManagerType> FORCE_INLINE void fast_process_call(ManagerType*
  * SPEED: 1 CPU cycle (~4.16ns at 240MHz)
  */
 FORCE_INLINE uint32_t get_cpu_cycle_count() {
-  uint32_t ccount;
-#if defined(__XTENSA__) || defined(ESP32)
-  asm volatile("rsr %0, ccount" : "=r"(ccount));
-#else
-  ccount = 0;
-#endif
-  return ccount;
+  return uniuno::xtensa_asm::asm_ccount();
 }
 
 /**
@@ -260,11 +224,7 @@ FORCE_INLINE uint32_t get_cpu_cycle_count() {
  * Safe for intervals up to ~17,800ms on 240MHz 32-bit CCOUNT (<= 8,900ms for signed diffs).
  */
 constexpr uint32_t ms_to_cycles(uint32_t ms) {
-#if defined(F_CPU)
-  return ms * (static_cast<uint32_t>(F_CPU) / 1000UL);
-#else
-  return ms * 240000UL;
-#endif
+  return uniuno::xtensa_asm::ms_to_cycles(ms);
 }
 
 /**
@@ -272,11 +232,7 @@ constexpr uint32_t ms_to_cycles(uint32_t ms) {
  * Safe for intervals up to ~8,940,000us (8.94s) for signed 32-bit CCOUNT modular diffs at 240MHz.
  */
 constexpr uint32_t us_to_cycles(uint32_t us) {
-#if defined(F_CPU)
-  return us * (static_cast<uint32_t>(F_CPU) / 1000000UL);
-#else
-  return us * 240UL;
-#endif
+  return uniuno::xtensa_asm::us_to_cycles(us);
 }
 
 /**

@@ -292,7 +292,7 @@
 
 /// Max continuous IRAM reactor slice before yielding back to Arduino loopTask (us)
 #ifndef ACHAEMENID_EXECUTOR_SLICE_US
-#define ACHAEMENID_EXECUTOR_SLICE_US 20000UL
+#define ACHAEMENID_EXECUTOR_SLICE_US 100000UL
 #endif
 
 /// High-speed IRAM spin window after last activity before parking Core 1 (IDLE_POLICY == 1 only, us)
