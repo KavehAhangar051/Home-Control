@@ -345,7 +345,6 @@ export default function PermissionsOnboardingModal() {
                   aria-modal="true"
                   aria-labelledby="permissions-modal-title"
                   reducedMotion={reduceMotion}
-                  cornerRadius={30}
                   className="relative z-10 w-full max-w-xl"
                 >
                   <div className="bezel-shell">
