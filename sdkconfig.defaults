@@ -56,6 +56,10 @@ CONFIG_ARDUINO_SELECTIVE_Ticker=n
 # --- FreeRTOS (1000 Hz tick required by Arduino millis()/delay()) ---
 CONFIG_FREERTOS_HZ=1000
 CONFIG_FREERTOS_ENABLE_BACKWARD_COMPATIBILITY=y
+# Pin Tmr Svc to Core 0 so Core 1 (ExecutorCore / WebSocket) is never preempted by software timers
+CONFIG_FREERTOS_TIMER_TASK_AFFINITY_CPU0=y
+# Use Method 1 (stack pointer bounds check) instead of Method 2 (16-byte canary scan) on every context switch
+CONFIG_FREERTOS_CHECK_STACKOVERFLOW_PTRVAL=y
 
 # --- C++ Compiler (match -fno-exceptions -fno-rtti firmware policy) ---
 CONFIG_COMPILER_CXX_EXCEPTIONS=n

@@ -193,18 +193,33 @@ void AchaemenidWebSocketServer::pollConnectedClients() {
 void AchaemenidWebSocketServer::pollAsyncStep() {
   if (UNLIKELY(!_isStarted)) return;
 
-  const uint32_t nowMs = static_cast<uint32_t>(millis());
   const bool acceptWoken = pendingAccept_.exchange(false, std::memory_order_acquire);
 
   if (clientCount == 0U) {
     acceptPendingClients();
-    _lastAcceptMs = nowMs;
+#if defined(__XTENSA__) || defined(ESP32)
+    _lastAcceptCycle = uniuno::xtensa_asm::asm_ccount();
+#else
+    _lastAcceptMs = static_cast<uint32_t>(millis());
+#endif
   } else {
     pollConnectedClients();
-    if (clientCount < WS_SERVER_MAX_CLIENTS &&
-        (acceptWoken || uniuno::asm_opt::is_timer_expired(nowMs, _lastAcceptMs + WS_SERVER_ACCEPT_INTERVAL_MS))) {
-      acceptPendingClients();
-      _lastAcceptMs = nowMs;
+    if (clientCount < WS_SERVER_MAX_CLIENTS) {
+#if defined(__XTENSA__) || defined(ESP32)
+      const uint32_t nowCycles = uniuno::xtensa_asm::asm_ccount();
+      if (UNLIKELY(acceptWoken ||
+                   static_cast<uint32_t>(nowCycles - _lastAcceptCycle) >=
+                       uniuno::xtensa_asm::ms_to_cycles(WS_SERVER_ACCEPT_INTERVAL_MS))) {
+        acceptPendingClients();
+        _lastAcceptCycle = nowCycles;
+      }
+#else
+      const uint32_t nowMs = static_cast<uint32_t>(millis());
+      if (acceptWoken || uniuno::asm_opt::is_timer_expired(nowMs, _lastAcceptMs + WS_SERVER_ACCEPT_INTERVAL_MS)) {
+        acceptPendingClients();
+        _lastAcceptMs = nowMs;
+      }
+#endif
     }
   }
 

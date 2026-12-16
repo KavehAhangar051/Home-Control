@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include "Optimization/CompilerTraits.h"
+#include "Optimization/XtensaCoreAsm.h"
 #include "Optimization/XtensaAnalogAsm.h"
 
 namespace uniuno {
@@ -19,36 +20,7 @@ struct alignas(8) RangeBoundsHot {
   uint16_t exitMax;
 };
 
-/**
- * @brief Extract the lowest set bit index from a non-zero 16-bit mask and clear that bit.
- *
- * Pipeline-interleaved Xtensa LX7/LX6 assembly:
- * - Uses `neg` + `and` to isolate LSB, `nsau` (count leading zeros) for hardware bit scan,
- *   and interleaves `xor` between `nsau` and `sub` to fill the 5-stage pipeline slot.
- * - Precondition: mask != 0.
- * - Speed: ~6 CPU cycles, zero branches.
- */
-FORCE_INLINE uint8_t asm_pop_lsb16(uint16_t& mask) {
-#if defined(__XTENSA__) || defined(ESP32)
-  uint32_t m = static_cast<uint32_t>(mask);
-  uint32_t lsb;
-  uint32_t clz;
-  uint32_t c31;
-  asm("neg   %[lsb], %[m]          \n"
-      "and   %[lsb], %[m],   %[lsb]\n"
-      "nsau  %[clz], %[lsb]        \n"
-      "xor   %[m],   %[m],   %[lsb]\n"
-      "movi  %[c31], 31            \n"
-      "sub   %[clz], %[c31], %[clz]\n"
-      : [m] "+&r"(m), [lsb] "=&r"(lsb), [clz] "=&r"(clz), [c31] "=&r"(c31));
-  mask = static_cast<uint16_t>(m);
-  return static_cast<uint8_t>(clz);
-#else
-  const uint8_t idx = static_cast<uint8_t>(__builtin_ctz(static_cast<unsigned int>(mask)));
-  mask = static_cast<uint16_t>(mask & static_cast<uint16_t>(mask - 1U));
-  return idx;
-#endif
-}
+// asm_pop_lsb16() is provided by Optimization/XtensaCoreAsm.h in uniuno::xtensa_asm.
 
 /**
  * @brief Branchless, zero-memory-access hold duration bracket classifier.

@@ -42,7 +42,11 @@ entries:
 
         # --------------------------------------------------------------------------------------------------------------
         # queue.c
+        # - Hot task-context semaphore/queue APIs placed in IRAM to avoid flash cache misses on LwIP/Wi-Fi/WS fast paths
         # --------------------------------------------------------------------------------------------------------------
+        queue:xQueueSemaphoreTake (noflash_text)
+        queue:xQueueGenericSend (noflash_text)
+        queue:xQueueReceive (noflash_text)
         if FREERTOS_PLACE_ISR_FUNCTIONS_INTO_FLASH = n:
             queue:xQueueGetMutexHolderFromISR (noflash_text)
             queue:xQueueGenericSendFromISR (noflash_text)
@@ -89,6 +93,9 @@ entries:
         tasks:vTaskSwitchContext (noflash_text)
         tasks:xTaskGetSchedulerState (noflash_text)
         tasks:xTaskGetTickCount (noflash_text)
+        tasks:xTaskGetCurrentTaskHandle (noflash_text)
+        tasks:xTaskGenericNotify (noflash_text)
+        tasks:ulTaskGenericNotifyTake (noflash_text)
         if FREERTOS_PLACE_ISR_FUNCTIONS_INTO_FLASH = n:
             if FREERTOS_UNICORE = n:
                 tasks:prvIsYieldRequiredSMP (noflash_text)
