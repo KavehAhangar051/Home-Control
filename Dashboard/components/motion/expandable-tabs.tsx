@@ -71,31 +71,16 @@ export interface ExpandableTabsProps {
   classNames?: ExpandableTabsClassNames;
 }
 
-const PANEL_ENTER_TRANSITION = {
-  type: "spring",
-  stiffness: 430,
-  damping: 32,
-  mass: 0.8,
-} as const;
+const SHELL_SPRING = { type: "spring", duration: 0.45, bounce: 0 } as const;
+const PANEL_ENTER_TRANSITION = { type: "spring", duration: 0.38, bounce: 0 } as const;
 
 const PANEL_VARIANTS: Variants = {
-  enter: {
-    opacity: 0.94,
-    y: 0,
-    scaleY: 0.02,
-  },
-  center: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    scaleY: 1,
-    transition: PANEL_ENTER_TRANSITION,
-  },
+  enter: { y: -8, scale: 0.98, opacity: 0 },
+  center: { y: 0, scale: 1, opacity: 1, transition: PANEL_ENTER_TRANSITION },
   exit: {
-    opacity: 0.94,
-    y: 0,
-    scale: 1,
-    scaleY: 0.02,
+    y: -6,
+    scale: 0.98,
+    opacity: 0,
     transition: { duration: 0.2, ease: EASE_OUT },
   },
 };
@@ -238,17 +223,25 @@ export function ExpandableTabs({
   const panelVariants = reduce ? REDUCED_PANEL_VARIANTS : PANEL_VARIANTS;
 
   return (
-    <div
+    <m.div
       ref={rootRef}
       dir={dir}
+      layout={!reduce}
+      layoutDependency={visualOpenId}
+      transition={reduce ? { duration: 0 } : { layout: SHELL_SPRING }}
+      style={{
+        transformOrigin: "bottom center",
+        backfaceVisibility: "hidden",
+        contain: "layout style",
+      }}
       className={cn(
-        "relative flex flex-col items-center",
+        "relative flex flex-col items-center overflow-hidden rounded-[26px] border border-border-color bg-card-bg-solid shadow-lg",
         panelJoined ? "gap-0" : "gap-3",
         className,
         classNames?.root,
       )}
     >
-      {/* Floating contextual panel anchored cleanly above the Dock bar */}
+      {/* Context panel and bar share one spring-morphing shell, as in the original dock motion. */}
       <AnimatePresence mode="popLayout" initial={false} onExitComplete={handlePanelExitComplete}>
         {active ? (
           <m.section
@@ -277,7 +270,7 @@ export function ExpandableTabs({
               maxHeight: "min(62dvh, 34rem)",
             }}
             className={cn(
-              "box-border min-h-48 max-h-full max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-t-[28px] rounded-b-none border border-b-0 border-border-color bg-card-bg-solid px-3 pt-3 pb-3 shadow-[0_18px_48px_-18px_rgba(0,0,0,0.5)] touch-pan-x md:bg-card-bg-solid/95 md:shadow-2xl md:backdrop-blur-xl",
+              "box-border min-h-48 max-h-full max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain bg-transparent px-3 pt-3 pb-3 touch-pan-x",
               classNames?.panel,
             )}
           >
@@ -300,8 +293,7 @@ export function ExpandableTabs({
       <div
         ref={barRef}
         className={cn(
-          "relative isolate flex h-13 min-[360px]:h-14 max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] items-center justify-between gap-0.5 min-[360px]:gap-1 rounded-[24px] min-[360px]:rounded-[26px] border border-border-color bg-card-bg-solid px-1 min-[360px]:px-1.5 py-1.5 shadow-lg md:bg-card-bg-solid/95 md:shadow-2xl md:backdrop-blur-xl",
-          panelJoined && "rounded-t-none border-t-0",
+          "relative isolate flex h-13 min-[360px]:h-14 max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] items-center justify-between gap-0.5 min-[360px]:gap-1 px-1 min-[360px]:px-1.5 py-1.5",
           classNames?.bar,
         )}
       >
@@ -375,6 +367,6 @@ export function ExpandableTabs({
 
         {trailing ? <div className="flex shrink-0 items-center gap-0.5">{trailing}</div> : null}
       </div>
-    </div>
+    </m.div>
   );
 }
