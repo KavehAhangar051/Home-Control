@@ -202,6 +202,14 @@ export function ExpandableTabs({
     }
   }, []);
 
+  const setPanelRef = useCallback(
+    (element: HTMLElement | null) => {
+      panelRef.current = element;
+      if (element && !reduce) setPanelWillChange(true);
+    },
+    [reduce, setPanelWillChange],
+  );
+
   const handlePanelDragStart = useCallback(() => {
     setPanelWillChange(true);
   }, [setPanelWillChange]);
@@ -228,7 +236,7 @@ export function ExpandableTabs({
       <AnimatePresence mode="popLayout" initial={false}>
         {active ? (
           <m.section
-            ref={panelRef}
+            ref={setPanelRef}
             key={active.id}
             id={`${panelId}-panel`}
             aria-labelledby={`${panelId}-panel-heading`}
@@ -326,7 +334,7 @@ export function ExpandableTabs({
                   <m.span
                     layoutId={pillLayoutId}
                     transition={reduce ? { duration: 0 } : SPRING_LAYOUT}
-                    style={{ backfaceVisibility: "hidden" }}
+                    style={{ backfaceVisibility: "hidden", willChange: "transform" }}
                     className={cn(
                       "absolute inset-0 -z-10 rounded-[16px] min-[360px]:rounded-[18px] border border-sidebar-border/80 bg-sidebar-hover dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
                       classNames?.pill,
