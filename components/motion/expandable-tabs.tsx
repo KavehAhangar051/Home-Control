@@ -71,13 +71,18 @@ export interface ExpandableTabsProps {
   classNames?: ExpandableTabsClassNames;
 }
 
-const PANEL_ENTER_TRANSITION = { duration: 0.2, ease: EASE_OUT } as const;
+const PANEL_ENTER_TRANSITION = {
+  type: "spring",
+  stiffness: 430,
+  damping: 32,
+  mass: 0.8,
+} as const;
 
 const PANEL_VARIANTS: Variants = {
   enter: {
     opacity: 0,
-    y: 12,
-    scale: 0.98,
+    y: 30,
+    scale: 0.88,
   },
   center: {
     opacity: 1,
@@ -87,9 +92,9 @@ const PANEL_VARIANTS: Variants = {
   },
   exit: {
     opacity: 0,
-    y: 8,
-    scale: 0.98,
-    transition: { duration: 0.12, ease: EASE_OUT },
+    y: 14,
+    scale: 0.94,
+    transition: { duration: 0.16, ease: EASE_OUT },
   },
 };
 
@@ -217,7 +222,7 @@ export function ExpandableTabs({
     <div
       ref={rootRef}
       dir={dir}
-      className={cn("relative flex flex-col items-center gap-2", className, classNames?.root)}
+      className={cn("relative flex flex-col items-center gap-3", className, classNames?.root)}
     >
       {/* Floating contextual panel anchored cleanly above the Dock bar */}
       <AnimatePresence mode="popLayout" initial={false}>
@@ -244,11 +249,11 @@ export function ExpandableTabs({
               transformOrigin: "bottom center",
               backfaceVisibility: "hidden",
               contain: "layout style",
-              width: barWidth ?? undefined,
-              minWidth: barWidth ? `min(${barWidth}px, calc(100vw - 1rem))` : undefined,
+              width: `min(${Math.max(barWidth ?? 0, 408)}px, calc(100vw - 1rem))`,
+              maxHeight: "min(62dvh, 34rem)",
             }}
             className={cn(
-              "box-border max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] rounded-[22px] border border-border-color bg-card-bg-solid px-2 min-[360px]:px-2.5 pt-2 pb-2.5 shadow-lg touch-pan-x md:bg-card-bg-solid/95 md:shadow-2xl md:backdrop-blur-xl",
+              "box-border min-h-48 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-[28px] border border-border-color bg-card-bg-solid px-3 pt-3 pb-3 shadow-[0_18px_48px_-18px_rgba(0,0,0,0.5)] touch-pan-x md:bg-card-bg-solid/95 md:shadow-2xl md:backdrop-blur-xl",
               classNames?.panel,
             )}
           >
