@@ -1,3 +1,8 @@
+## Dashboard 1.55.1 — Dock and modal motion polish
+
+- Restore the original spring-morphing unified dock shell; the bar and its expanding panel stay connected through open and close transitions.
+- Ensure Center Morph dialogs play their reverse animation on close, and keep the auto-off numeric input width stable.
+
 ## Dashboard 1.55.0 — Capacitor BLE transport completion
 
 - Support MTU-aware chunked GATT writes and notification reassembly so full `state_sync` snapshots and large command payloads arrive reliably over BLE.

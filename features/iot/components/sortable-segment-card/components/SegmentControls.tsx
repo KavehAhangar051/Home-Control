@@ -159,7 +159,7 @@ export default function SegmentControls({
                 onChange={updateAutoOffFromInput}
                 onBlur={restoreAutoOffInput}
                 aria-label={`زمان خاموشی خودکار ${segment.title} بر حسب ثانیه`}
-                className="min-h-11 w-24 rounded-lg border border-border-color bg-secondary px-3 text-center font-mono text-sm font-bold text-text-primary tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                className="box-border !w-20 !min-w-20 !max-w-20 shrink-0 min-h-11 rounded-lg border border-border-color bg-secondary px-2 text-center font-mono text-sm font-bold text-text-primary tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
               />
               {autoOffValue > 0 && (
                 <button
