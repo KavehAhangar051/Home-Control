@@ -6,7 +6,9 @@
 #include <cstring>
 #include <utility>
 #if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
-#include <lwip/opt.h>
+#if defined(__has_include) && __has_include(<lwip_sock_rx_hook.h>)
+#include <lwip_sock_rx_hook.h>
+#endif
 #endif
 
 namespace uniuno {

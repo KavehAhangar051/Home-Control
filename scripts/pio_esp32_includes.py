@@ -56,12 +56,98 @@ if not _is_ble_enabled(env, os.path.join(include_dir, "ProjectConfig.h")):
         if lib_name not in ignores:
             ignores.append(lib_name)
     env.GetProjectConfig().set(section, "lib_ignore", ignores)
+    env.Replace(LIB_IGNORE=ignores)
 framework_dir = env.PioPlatform().get_package_dir("framework-arduinoespressif32")
 pio_frameworks = [str(fw).lower() for fw in env.get("PIOFRAMEWORK", [])]
 is_hybrid_espidf = "espidf" in pio_frameworks
 is_core3 = ("core3" in env.get("PIOENV", "")) or (
     bool(framework_dir) and os.path.isdir(os.path.join(framework_dir, "libraries", "Network"))
 )
+
+
+def _iter_git_trigger_files(repo_root):
+    head_path = os.path.join(repo_root, ".git", "HEAD")
+    if not os.path.isfile(head_path):
+        return
+    yield head_path
+    try:
+        with open(head_path, "r", encoding="utf-8") as fh:
+            head_ref = fh.read().strip()
+        if head_ref.startswith("ref:"):
+            ref_rel = head_ref.split(":", 1)[1].strip()
+            ref_path = os.path.join(repo_root, ".git", ref_rel.replace("/", os.sep))
+            if os.path.isfile(ref_path):
+                yield ref_path
+    except OSError:
+        pass
+
+
+def _is_cmake_state_fresh(target_env, proj_dir, fw_dir):
+    """Return True when build.ninja and managed_components are already valid."""
+    pio_env = target_env.get("PIOENV", "")
+    build_dir = target_env.subst("$BUILD_DIR")
+    build_ninja = os.path.join(build_dir, "build.ninja")
+    cmake_cache = os.path.join(build_dir, "CMakeCache.txt")
+    sdkconfig_h = os.path.join(build_dir, "config", "sdkconfig.h")
+    deps_lock = os.path.join(proj_dir, "dependencies.lock")
+    idf_yml = os.path.join(fw_dir, "idf_component.yml")
+    idf_yml_orig = os.path.join(fw_dir, "idf_component.yml.orig")
+
+    required = (build_ninja, cmake_cache, sdkconfig_h, deps_lock, idf_yml, idf_yml_orig)
+    if not all(os.path.isfile(p) for p in required):
+        return False
+    # Only skip ComponentManager when idf_component.yml matches the restored .orig backup.
+    if os.path.getsize(idf_yml) != os.path.getsize(idf_yml_orig):
+        return False
+
+    ref_mtime = min(os.path.getmtime(build_ninja), os.path.getmtime(cmake_cache))
+    watch_files = [
+        os.path.join(proj_dir, "CMakeLists.txt"),
+        os.path.join(proj_dir, "firmware", "src", "CMakeLists.txt"),
+        deps_lock,
+        os.path.join(proj_dir, "sdkconfig.defaults"),
+        os.path.join(proj_dir, f"sdkconfig.{pio_env}"),
+    ]
+    chip_target = "esp32s3" if "esp32s3" in pio_env else "esp32dev"
+    watch_files.append(os.path.join(proj_dir, f"sdkconfig.defaults.{chip_target}"))
+
+    for folder in ("components", "managed_components", "partitions"):
+        root_dir = os.path.join(proj_dir, folder)
+        if not os.path.isdir(root_dir):
+            continue
+        for root, _, files in os.walk(root_dir):
+            for name in files:
+                if name in ("CMakeLists.txt", "idf_component.yml") or name.startswith("Kconfig") or name.endswith(".csv"):
+                    watch_files.append(os.path.join(root, name))
+
+    watch_files.extend(_iter_git_trigger_files(os.path.dirname(proj_dir)))
+    return not any(os.path.isfile(p) and os.path.getmtime(p) > ref_mtime for p in watch_files)
+
+
+def _skip_redundant_component_manager(target_env, proj_dir, fw_dir):
+    """Avoid rewriting idf_component.yml (and forcing Ninja RERUN_CMAKE) on incremental builds."""
+    section = "env:" + target_env.get("PIOENV", "")
+    cfg = target_env.GetProjectConfig()
+    if not (cfg.has_option(section, "custom_component_remove") and hasattr(cfg, "_parser")):
+        return
+    if not _is_cmake_state_fresh(target_env, proj_dir, fw_dir):
+        return
+
+    cfg._parser.remove_option(section, "custom_component_remove")
+    idf_yml = os.path.join(fw_dir, "idf_component.yml")
+    build_dir = target_env.subst("$BUILD_DIR")
+    ref_mtime = min(
+        os.path.getmtime(os.path.join(build_dir, "build.ninja")),
+        os.path.getmtime(os.path.join(build_dir, "CMakeCache.txt")),
+    )
+    st = os.stat(idf_yml)
+    if st.st_mtime >= ref_mtime:
+        # Align restored .orig mtime so Ninja does not mistake post-build restore for an edit.
+        os.utime(idf_yml, (st.st_atime, ref_mtime - 1.0))
+
+
+if is_hybrid_espidf and is_core3 and framework_dir:
+    _skip_redundant_component_manager(env, project_dir, framework_dir)
 
 local_includes = [
     include_dir,

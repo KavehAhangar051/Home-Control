@@ -68,6 +68,8 @@
 #include LWIP_HOOK_FILENAME
 #endif
 
+#include "lwip_sock_rx_hook.h"
+
 #if defined(ESP_LWIP) && ESP_LWIP && defined(ESP_LWIP_HAS_SOCK_RX_HOOK)
 #include "esp_attr.h"
 #endif
