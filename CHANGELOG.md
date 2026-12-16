@@ -1,3 +1,9 @@
+## Dashboard 1.55.0 — Capacitor BLE transport completion
+
+- Support MTU-aware chunked GATT writes and notification reassembly so full `state_sync` snapshots and large command payloads arrive reliably over BLE.
+- Route binary protocol commands (segments, rules, auxiliary nodes, and lighting effects) over active BLE connections with automatic WebSocket/MQTT fallback.
+- Synchronize `resolutions`, `nodes`, `command_ack`, and `aux_node_ack` notifications in the Capacitor BLE client without mandatory pairing blocks.
+
 ## Dashboard 1.54.4 — Motion preference consistency
 
 - Keep the explicit dashboard animation setting authoritative across Motion, CSS, WAAPI and page transitions; use the operating-system preference only when no dashboard setting exists.
