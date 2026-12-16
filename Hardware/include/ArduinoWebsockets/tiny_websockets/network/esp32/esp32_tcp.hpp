@@ -26,39 +26,22 @@ public:
 
 class Esp32TcpServer : public TcpServer {
 public:
-  Esp32TcpServer() {}
-  bool poll() override { return server.hasClient(); }
-
-  bool listen(const uint16_t port) override {
-    server = WiFiServer(port);
-    server.begin(port);
-    return available();
-  }
-
-  TcpClient* accept() override {
-    if (available()) {
-      auto client = server.accept();
-      if (client) {
-        client.setNoDelay(true);
-        client.setTimeout(150);
-        return new Esp32TcpClient{client};
-      }
-    }
-    return new Esp32TcpClient;
-  }
-
-  bool available() override { return static_cast<bool>(server); }
-
-  void close() override { server.close(); }
+  Esp32TcpServer() = default;
+  bool poll() override;
+  bool listen(const uint16_t port) override;
+  TcpClient* accept() override;
+  bool available() override { return _listenFd >= 0; }
+  void close() override;
 
   virtual ~Esp32TcpServer() {
     if (available()) close();
   }
 
-  int getSocket() const override { return server.fd(); }
+  int getSocket() const override { return _listenFd; }
 
 private:
-  WiFiServer server;
+  int _listenFd = -1;
+  int _acceptedFd = -1;
 };
 } // namespace network
 } // namespace websockets
