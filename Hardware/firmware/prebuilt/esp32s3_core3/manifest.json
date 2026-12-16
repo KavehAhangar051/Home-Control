@@ -5,13 +5,13 @@
   "flash_mode": "dio",
   "flash_freq": "80m",
   "flash_size": "16MB",
-  "built_at_utc": "2026-12-16T01:55:26Z",
+  "built_at_utc": "2026-12-16T03:19:45Z",
   "images": [
     {
       "offset": "0x0",
       "file": "bootloader.bin",
       "size": 22160,
-      "sha256": "0d0df220660531b1147c1813bae0b94fedb7c8dfebd649cc870aa0c534865433"
+      "sha256": "a7cd7ddd2805dac93c0b8a5506d7391d070a936d653e4d9ee415f184d850576d"
     },
     {
       "offset": "0x8000",
@@ -28,8 +28,8 @@
     {
       "offset": "0x10000",
       "file": "firmware.bin",
-      "size": 1445424,
-      "sha256": "7a3850ddc25cd2225e534369edeb6cdc7aa2e2c5b8c458394edfb3126c595b0e"
+      "size": 1677520,
+      "sha256": "69b7968f810cfa4b157fbde5bc9258419cd0593e3b8cbd2ee1ce905974e95c9f"
     }
   ]
 }

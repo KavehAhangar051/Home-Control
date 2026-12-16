@@ -39,15 +39,15 @@
 #define ACHAEMENID_ENABLE_ESP_NOW 0
 #endif
 
-/// Enable experimental BLE GATT transport alongside the existing Wi-Fi/WebSocket transport.
+/// Enable BLE GATT transport alongside the existing Wi-Fi/WebSocket transport.
 /// Keep 0 on constrained ESP32 targets to save IRAM/DRAM/Flash; set 1 (or -D ACHAEMENID_ENABLE_BLE=1) to re-enable.
 #ifndef ACHAEMENID_ENABLE_BLE
-#define ACHAEMENID_ENABLE_BLE 0
+#define ACHAEMENID_ENABLE_BLE 1
 #endif
 
 /// Lock-free BLE callback -> main-loop command queue (power of two, bytes).
 #ifndef ACHAEMENID_BLE_RX_RING_BYTES
-#define ACHAEMENID_BLE_RX_RING_BYTES 1024
+#define ACHAEMENID_BLE_RX_RING_BYTES 2048
 #endif
 
 /// Maximum single GATT Write payload (247-byte ATT MTU minus 3-byte ATT header).
