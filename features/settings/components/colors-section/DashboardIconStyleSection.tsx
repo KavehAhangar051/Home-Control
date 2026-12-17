@@ -17,7 +17,12 @@ function DashboardIconPreview({ style }: { style: DashboardIconStyle }) {
       aria-hidden="true"
       className="grid size-12 shrink-0 place-items-center rounded-xl border border-border-color bg-bg-main text-accent3"
     >
-      <svg viewBox="0 0 24 24" className="size-7 overflow-visible" fill="none">
+      <svg
+        viewBox="0 0 24 24"
+        className="size-7 overflow-visible"
+        fill="none"
+        data-dashboard-icon-preview="true"
+      >
         <title>نمونه‌ی خانه</title>
         {isBrushStyle && (
           <path
