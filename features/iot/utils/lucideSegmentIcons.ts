@@ -283,6 +283,8 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
   }: HugeIconProps) => {
     const dashboardIconStyle = usePreferencesStore((state) => state.dashboardIconStyle);
     const selectedIconStyle = iconStyleOverride ?? dashboardIconStyle;
+    const styleClassName =
+      selectedIconStyle === "inkbrush" ? `${className} dashboard-icon-inkbrush` : className;
     const [TablerIcon, setTablerIcon] = React.useState<TablerIcon | null>(null);
     const [hugeiconsGlyph, setHugeiconsGlyph] = React.useState<IconSvgElement | null>(null);
     const [LoadedPhosphorIcon, setPhosphorIcon] = React.useState<PhosphorIconComponent | null>(
@@ -354,7 +356,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
         ref,
         size: Number(size) || 24,
         weight: "regular",
-        className,
+        className: styleClassName,
       };
 
       if (color !== undefined) phosphorProps.color = color;
@@ -372,7 +374,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
         ref,
         size: Number(size) || 24,
         stroke: strokeWidth,
-        className,
+        className: styleClassName,
       };
 
       if (color !== undefined) tablerProps.color = color;
@@ -392,7 +394,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
       ref,
       size: Number(size) || 24,
       strokeWidth,
-      className,
+      className: styleClassName,
     };
 
     if (color !== undefined) iconProps.color = color;
@@ -411,7 +413,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
         ref,
         size: Number(size) || 24,
         strokeWidth,
-        className,
+        className: styleClassName,
       };
 
       if (color !== undefined) hugeiconsProps.color = color;
