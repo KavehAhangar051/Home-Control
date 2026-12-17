@@ -10,7 +10,7 @@
     },
     "Dashboard": {
       "name": "home-control-dashboard",
-      "version": "1.55.11",
+      "version": "1.55.12",
       "dependencies": {
         "@animate-ui/react": "^2.4.3",
         "@babel/runtime": "^7.29.17",
