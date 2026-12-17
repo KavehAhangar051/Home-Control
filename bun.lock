@@ -10,7 +10,7 @@
     },
     "Dashboard": {
       "name": "home-control-dashboard",
-      "version": "1.55.14",
+      "version": "1.55.15",
       "dependencies": {
         "@animate-ui/react": "^2.4.3",
         "@babel/runtime": "^7.29.17",
@@ -25,6 +25,7 @@
         "@dnd-kit/react": "0.5.3",
         "@hugeicons/core-free-icons": "4.5.0",
         "@hugeicons/react": "1.1.11",
+        "@phosphor-icons/react": "2.1.10",
         "@tabler/icons-react": "3.59.0",
         "@types/three": "^0.187.0",
         "echarts": "6.1.0",
@@ -287,6 +288,8 @@
     "@oxlint/binding-win32-x64-msvc": ["@oxlint/binding-win32-x64-msvc@1.97.0", "", { "os": "win32", "cpu": "x64" }, "sha512-zLJxu29XS+qosbfcKiwCap8tuHmSpGAWY3HYKSg60rd4xaEOucVqqlJaU6Ee60zPivahQGOHrfKxro5n5p59ww=="],
 
     "@oxlint/plugins": ["@oxlint/plugins@1.97.0", "", {}, "sha512-8gNwgIg89/v9asupdwKOOapwDbDBDsLO9h9YYGCbg7oUe6UECENHST/4r92L5kwOOR+y853P2SI190gWru4K4g=="],
+
+    "@phosphor-icons/react": ["@phosphor-icons/react@2.1.10", "", { "peerDependencies": { "react": ">= 16.8", "react-dom": ">= 16.8" } }, "sha512-vt8Tvq8GLjheAZZYa+YG/pW7HDbov8El/MANW8pOAz4eGxrwhnbfrQZq0Cp4q8zBEu8NIhHdnr+r8thnfRSNYA=="],
 
     "@preact/signals-core": ["@preact/signals-core@1.14.5", "", {}, "sha512-vcRv7Ityz5JVmeiVqIluLFzT/PDS/AlhHUpw3/aUWqcVUs6bDGIPXE/6RSC4evBNWYvnniozg5Syfj33al3gkg=="],
 
