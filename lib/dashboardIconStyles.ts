@@ -1,31 +1,6 @@
 /** Available icon packs for the dashboard appearance preference. */
 export type DashboardIconStyle = "hugeicons" | "lucide";
 
-export type DashboardLucideIconName =
-  | "activity"
-  | "check"
-  | "check-circle"
-  | "clock"
-  | "cpu"
-  | "download"
-  | "house"
-  | "layers"
-  | "lightbulb"
-  | "menu"
-  | "mic"
-  | "pencil"
-  | "plus"
-  | "radio"
-  | "settings"
-  | "shield-check"
-  | "sliders"
-  | "smartphone"
-  | "sun"
-  | "volume"
-  | "workflow"
-  | "wifi"
-  | "zap";
-
 export interface DashboardIconStyleOption {
   id: DashboardIconStyle;
   title: string;
@@ -45,7 +20,7 @@ export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] =
   {
     id: "lucide",
     title: "Lucide",
-    description: "آیکون‌های متن‌باز Lucide برای ناوبری داشبورد",
+    description: "آیکون‌های متن‌باز Lucide در همهٔ بخش‌های داشبورد",
   },
 ] as const;
 
