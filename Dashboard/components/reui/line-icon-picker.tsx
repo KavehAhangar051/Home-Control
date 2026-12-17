@@ -1,7 +1,7 @@
 "use client";
 
 import GeometryGlyph from "lucide-react/icons/shapes";
-import { Search, X } from "lucide-react";
+import { Search, X } from "@/components/ui/dashboard-direct-icons";
 import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import {

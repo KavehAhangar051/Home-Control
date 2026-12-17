@@ -1,6 +1,6 @@
 "use client";
 
-import { Lightbulb, Sparkles, Square } from "lucide-react";
+import { Lightbulb, Sparkles, Square } from "@/components/ui/dashboard-direct-icons";
 import { memo, useMemo, useState } from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { Button } from "@/components/ui/button";

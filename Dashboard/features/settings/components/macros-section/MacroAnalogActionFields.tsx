@@ -1,6 +1,11 @@
 "use client";
 
-import { ArrowUpDown, Power, SlidersHorizontal, Sparkles } from "lucide-react";
+import {
+  ArrowUpDown,
+  Power,
+  SlidersHorizontal,
+  Sparkles,
+} from "@/components/ui/dashboard-direct-icons";
 import { useEffect, useId, useState } from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";

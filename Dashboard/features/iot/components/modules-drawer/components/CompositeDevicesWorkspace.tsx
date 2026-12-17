@@ -1,6 +1,13 @@
 "use client";
 
-import { ArrowUpLeft, Check, Layers, Pencil, Plus, X } from "lucide-react";
+import {
+  ArrowUpLeft,
+  Check,
+  Layers,
+  Pencil,
+  Plus,
+  X,
+} from "@/components/ui/dashboard-direct-icons";
 import React, { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";

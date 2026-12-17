@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   Trash2,
   UserRound,
-} from "lucide-react";
+} from "@/components/ui/dashboard-direct-icons";
 import Image from "next/image";
 import { type ChangeEvent, type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";

@@ -1,6 +1,12 @@
 "use client";
 
-import { Box, Check, Frame, LayoutGrid, PanelsTopLeft } from "lucide-react";
+import {
+  Box,
+  Check,
+  Frame,
+  LayoutGrid,
+  PanelsTopLeft,
+} from "@/components/ui/dashboard-direct-icons";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { useIoTStore, type WorkspaceDisplayMode } from "@/features/iot";
 import { triggerHaptic } from "@/lib/haptics";

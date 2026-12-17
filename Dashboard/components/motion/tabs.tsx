@@ -1,7 +1,7 @@
 "use client";
 // Adapted from https://beui.dev/components/motion/tabs (LazyMotion, RTL & dashboard semantic tokens)
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/ui/dashboard-direct-icons";
 import {
   cancelFrame,
   frame,

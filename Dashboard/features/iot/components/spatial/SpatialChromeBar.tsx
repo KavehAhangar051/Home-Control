@@ -25,7 +25,7 @@ import {
   RotateCcw,
   Unlock,
   X,
-} from "lucide-react";
+} from "@/components/ui/dashboard-direct-icons";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ANDROID_BACK_PRIORITY } from "@/lib/capacitor/androidBackNavigation";

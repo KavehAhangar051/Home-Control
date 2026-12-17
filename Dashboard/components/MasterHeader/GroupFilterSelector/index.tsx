@@ -1,6 +1,6 @@
 "use client";
 
-import { Folder, Layers } from "lucide-react";
+import { Folder, Layers } from "@/components/ui/dashboard-direct-icons";
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";

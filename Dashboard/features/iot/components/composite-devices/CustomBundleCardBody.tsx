@@ -1,6 +1,6 @@
 "use client";
 
-import { Power, RefreshCw } from "lucide-react";
+import { Power, RefreshCw } from "@/components/ui/dashboard-direct-icons";
 import React, { useCallback } from "react";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";

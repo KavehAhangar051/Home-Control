@@ -4,21 +4,14 @@ import {
   Home,
   Layers,
   Lightbulb,
-  type LucideIcon,
   Music,
   ShieldCheck,
   Thermometer,
-} from "lucide-react";
+} from "@/components/ui/dashboard-direct-icons";
+import type { ElementType } from "react";
 
 export type IconCategoryId =
-  | "lighting"
-  | "climate"
-  | "security"
-  | "rooms"
-  | "media"
-  | "sensors"
-  | "network"
-  | "general";
+  "lighting" | "climate" | "security" | "rooms" | "media" | "sensors" | "network" | "general";
 
 export interface IconCatalogEntry {
   key: string;
@@ -30,7 +23,7 @@ export interface IconCatalogEntry {
 export interface IconCategoryMeta {
   id: IconCategoryId;
   label: string;
-  icon: LucideIcon;
+  icon: ElementType;
   items: readonly IconCatalogEntry[];
 }
 

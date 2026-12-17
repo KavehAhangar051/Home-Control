@@ -1,6 +1,13 @@
 "use client";
 
-import { Boxes, GripHorizontal, Minus, Plus, Trash2, Unlink } from "lucide-react";
+import {
+  Boxes,
+  GripHorizontal,
+  Minus,
+  Plus,
+  Trash2,
+  Unlink,
+} from "@/components/ui/dashboard-direct-icons";
 import type React from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { WorkflowSchematicSymbol } from "./WorkflowSchematicSymbols";
