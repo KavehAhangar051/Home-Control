@@ -1,8 +1,9 @@
 "use client";
 
 import { useId, useMemo } from "react";
-import { Search01 } from "@/components/animate-ui/icons/hugeicons/search-01";
+import { Search01 as SearchSource } from "@/components/animate-ui/icons/hugeicons/search-01";
 import { Button } from "@/components/ui/button";
+import { createHugeIcon } from "@/components/ui/hugeicon-factory";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import type { Segment } from "@/features/iot";
@@ -14,6 +15,8 @@ import {
   getConditionSegmentKind,
   parseConditionComponentFilter,
 } from "./conditionSegmentFilters";
+
+const Search01 = createHugeIcon(SearchSource, "Search01");
 
 interface Props {
   segments: Segment[];

@@ -3,7 +3,6 @@
 import { useId } from "react";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { House } from "@/components/ui/hugeicons-groups/navigation";
-import DashboardNavigationIcon from "@/components/ui/DashboardNavigationIcon";
 import { usePreferencesStore } from "@/features/iot";
 import { DASHBOARD_ICON_STYLE_OPTIONS, type DashboardIconStyle } from "@/lib/dashboardIconStyles";
 import { triggerHaptic } from "@/lib/haptics";
@@ -14,12 +13,7 @@ function DashboardIconPreview({ style }: { style: DashboardIconStyle }) {
       aria-hidden="true"
       className="grid size-12 shrink-0 place-items-center rounded-xl border border-border-color bg-white text-accent3"
     >
-      <DashboardNavigationIcon
-        icon={House}
-        lucideIconName="house"
-        iconStyleOverride={style}
-        className="size-7"
-      />
+      <House className="size-7" iconStyleOverride={style} />
     </span>
   );
 }
@@ -43,7 +37,7 @@ export default function DashboardIconStyleSection() {
           سبک آیکون‌های داشبورد
         </h3>
         <p id={`${groupId}-description`} className="text-xs leading-5 text-text-muted">
-          یک مجموعهٔ آیکون برای عناصر ناوبری داشبورد انتخاب کن.
+          یک مجموعهٔ آیکون برای سراسر داشبورد انتخاب کن.
         </p>
       </div>
 

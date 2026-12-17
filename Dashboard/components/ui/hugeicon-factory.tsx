@@ -2,6 +2,9 @@
 
 import type { IconProps } from "@animate-ui/react/icons";
 import React from "react";
+import { LUCIDE_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-lucide-icons";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import type { DashboardIconStyle } from "@/lib/dashboardIconStyles";
 
 export interface HugeIconProps
   extends Omit<IconProps<never>, "size" | "animate" | "animateOnHover" | "ref"> {
@@ -12,6 +15,7 @@ export interface HugeIconProps
   animateOnHover?: boolean;
   animate?: IconProps<never>["animate"];
   ref?: React.Ref<SVGSVGElement>;
+  iconStyleOverride?: DashboardIconStyle;
 }
 
 export type HugeIconComponent = React.NamedExoticComponent<HugeIconProps>;
@@ -122,8 +126,11 @@ export function createHugeIcon(
     animateOnHover = true,
     animate,
     ref: forwardedRef,
+    iconStyleOverride,
     ...props
   }: HugeIconProps) => {
+    const dashboardIconStyle = usePreferencesStore((state) => state.dashboardIconStyle);
+    const selectedIconStyle = iconStyleOverride ?? dashboardIconStyle;
     const localRef = React.useRef<SVGSVGElement | null>(null);
     const [isParentHovered, setIsParentHovered] = React.useState(false);
 
@@ -150,6 +157,20 @@ export function createHugeIcon(
     );
 
     if (!IconComponent) return null;
+
+    const LucideIcon = displayName ? LUCIDE_ICONS_BY_HUGEICON_NAME[displayName] : undefined;
+
+    if (selectedIconStyle === "lucide" && LucideIcon) {
+      const lucideProps = {
+        ...props,
+        ref: forwardedRef,
+        size: Number(size) || 24,
+        strokeWidth,
+        className,
+      };
+
+      return <LucideIcon {...(lucideProps as React.ComponentProps<typeof LucideIcon>)} />;
+    }
 
     // SAFETY: Animate UI icon wrappers forward ref and data-hugeicon-hover to the underlying motion SVG element
     const resolvedProps = {
