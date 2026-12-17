@@ -3,8 +3,9 @@
 import type { IconProps } from "@animate-ui/react/icons";
 import React from "react";
 import { LUCIDE_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-lucide-icons";
-import { TABLER_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-tabler-icons";
 import { PHOSPHOR_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-phosphor-icons";
+import { TABLER_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-tabler-icons";
+import { InkbrushIcon } from "@/components/ui/inkbrush-icon";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import type { DashboardIconStyle } from "@/lib/dashboardIconStyles";
 
@@ -174,6 +175,18 @@ export function createHugeIcon(
       } as React.ComponentPropsWithRef<typeof PhosphorIcon>;
 
       return <PhosphorIcon {...phosphorProps} />;
+    }
+
+    if (selectedIconStyle === "inkbrush" && displayName) {
+      return (
+        <InkbrushIcon
+          {...(props as React.SVGProps<SVGSVGElement>)}
+          ref={forwardedRef}
+          name={displayName}
+          size={Number(size) || 24}
+          className={styleClassName}
+        />
+      );
     }
 
     const LucideIcon = displayName ? LUCIDE_ICONS_BY_HUGEICON_NAME[displayName] : undefined;
