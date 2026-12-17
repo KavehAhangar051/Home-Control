@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useId } from "react";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { House } from "@/components/ui/hugeicons-groups/navigation";
@@ -8,30 +7,13 @@ import { usePreferencesStore } from "@/features/iot";
 import { DASHBOARD_ICON_STYLE_OPTIONS, type DashboardIconStyle } from "@/lib/dashboardIconStyles";
 import { triggerHaptic } from "@/lib/haptics";
 
-const STYLE_ICON_PREVIEW_URLS: Partial<Record<DashboardIconStyle, string>> = {
-  inkbrush: "https://koboyo.com/icons/svg/inkbrush-house.svg",
-};
-
 function DashboardIconPreview({ style }: { style: DashboardIconStyle }) {
-  const iconPreviewUrl = STYLE_ICON_PREVIEW_URLS[style];
-
   return (
     <span
       aria-hidden="true"
       className="grid size-12 shrink-0 place-items-center rounded-xl border border-border-color bg-white text-accent3"
     >
-      {iconPreviewUrl ? (
-        <Image
-          src={iconPreviewUrl}
-          alt=""
-          width={28}
-          height={28}
-          className="size-7 object-contain"
-          unoptimized
-        />
-      ) : (
-        <House className="size-7" iconStyleOverride={style} />
-      )}
+      <House className="size-7" iconStyleOverride={style} />
     </span>
   );
 }

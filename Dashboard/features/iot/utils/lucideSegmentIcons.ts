@@ -1,7 +1,9 @@
 "use client";
 
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import type { Icon as PhosphorIconComponent } from "@phosphor-icons/react";
+import type { TablerIcon } from "@tabler/icons-react";
 import type { LucideIcon } from "lucide-react";
-import { isJsonBoolean, isJsonString } from "@/lib/json";
 import {
   Accessibility,
   AirVent,
@@ -29,8 +31,8 @@ import {
   Blinds,
   BluetoothConnected,
   Bolt,
-  BookOpen,
   Bookmark,
+  BookOpen,
   Briefcase,
   Brush,
   Building,
@@ -101,9 +103,9 @@ import {
   Image,
   Images,
   Info,
+  Keyboard,
   KeyRound,
   KeySquare,
-  Keyboard,
   Lamp,
   LampCeiling,
   LampDesk,
@@ -190,8 +192,8 @@ import {
   SunDim,
   SunMedium,
   SunMoon,
-  SunSnow,
   Sunrise,
+  SunSnow,
   Sunset,
   Syringe,
   Tablet,
@@ -224,11 +226,10 @@ import {
   ZapOff,
 } from "lucide-react";
 import React from "react";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import type { Icon as PhosphorIconComponent } from "@phosphor-icons/react";
-import type { TablerIcon } from "@tabler/icons-react";
 import type { HugeIconComponent, HugeIconProps } from "@/components/ui/hugeicon-factory";
+import { InkbrushIcon } from "@/components/ui/inkbrush-icon";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import { isJsonBoolean, isJsonString } from "@/lib/json";
 
 let tablerSegmentIconsPromise: Promise<typeof import("./tablerSegmentIcons")> | null = null;
 let hugeiconsSegmentIconsPromise: Promise<typeof import("./hugeiconsSegmentIcons")> | null = null;
@@ -350,6 +351,21 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
         cancelled = true;
       };
     }, [selectedIconStyle]);
+
+    if (selectedIconStyle === "inkbrush") {
+      return React.createElement(InkbrushIcon, {
+        ref,
+        name: displayName,
+        size: Number(size) || 24,
+        color,
+        className: styleClassName,
+        ...(isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false"
+          ? { "aria-hidden": ariaHidden }
+          : {}),
+        ...(isJsonString(ariaLabel) ? { "aria-label": ariaLabel } : {}),
+        ...(isJsonString(role) ? { role } : {}),
+      });
+    }
 
     if (selectedIconStyle === "phosphor" && LoadedPhosphorIcon) {
       const phosphorProps: React.ComponentPropsWithRef<PhosphorIconComponent> = {
