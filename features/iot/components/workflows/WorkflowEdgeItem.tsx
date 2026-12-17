@@ -1,6 +1,6 @@
 "use client";
 
-import { Scissors, X } from "lucide-react";
+import { Scissors, X } from "@/components/ui/dashboard-direct-icons";
 import { m } from "motion/react";
 import React from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";

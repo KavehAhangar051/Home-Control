@@ -1,6 +1,6 @@
 "use client";
 
-import { Cpu, Play, Square } from "lucide-react";
+import { Cpu, Play, Square } from "@/components/ui/dashboard-direct-icons";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

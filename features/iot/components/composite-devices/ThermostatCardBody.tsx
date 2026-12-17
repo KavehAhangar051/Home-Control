@@ -1,6 +1,13 @@
 "use client";
 
-import { Flame, Minus, Plus, Power, RefreshCw, Snowflake } from "lucide-react";
+import {
+  Flame,
+  Minus,
+  Plus,
+  Power,
+  RefreshCw,
+  Snowflake,
+} from "@/components/ui/dashboard-direct-icons";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";

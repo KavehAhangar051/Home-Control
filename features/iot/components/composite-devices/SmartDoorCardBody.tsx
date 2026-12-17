@@ -1,6 +1,6 @@
 "use client";
 
-import { DoorClosed, DoorOpen, Lock, LockOpen } from "lucide-react";
+import { DoorClosed, DoorOpen, Lock, LockOpen } from "@/components/ui/dashboard-direct-icons";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useOptionalDashboardActions } from "@/features/dashboard";
 import type { Segment, SmartDoorCompositeDevice } from "@/features/iot/hooks/store/types";

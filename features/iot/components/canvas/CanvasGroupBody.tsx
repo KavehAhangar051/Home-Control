@@ -1,6 +1,6 @@
 "use client";
 
-import { Power, PowerOff } from "lucide-react";
+import { Power, PowerOff } from "@/components/ui/dashboard-direct-icons";
 import React from "react";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import CompositeDeviceCard from "@/features/iot/components/composite-devices/CompositeDeviceCard";

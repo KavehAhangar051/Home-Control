@@ -13,7 +13,7 @@ import {
   Redo2,
   Undo2,
   Unlock,
-} from "lucide-react";
+} from "@/components/ui/dashboard-direct-icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface WorkflowFooterControlsProps {

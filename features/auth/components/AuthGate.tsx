@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   UserPlus,
   WifiOff,
-} from "lucide-react";
+} from "@/components/ui/dashboard-direct-icons";
 import { type FormEvent, useEffect, useId, useState, useSyncExternalStore } from "react";
 import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
 import { Button } from "@/components/ui/button";

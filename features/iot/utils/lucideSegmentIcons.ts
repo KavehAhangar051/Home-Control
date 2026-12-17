@@ -428,7 +428,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
         icon: hugeiconsGlyph,
         ref,
         size: Number(size) || 24,
-        strokeWidth,
+        strokeWidth: Number(strokeWidth) || 2,
         className: styleClassName,
       };
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useView, useViewBadge, useViewTitle, useWorkspace } from "@danfessler/trellis-react";
-import { Pencil } from "lucide-react";
+import { Pencil } from "@/components/ui/dashboard-direct-icons";
 import React from "react";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";

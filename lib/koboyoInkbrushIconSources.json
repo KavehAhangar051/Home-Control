@@ -11,6 +11,11 @@
     "sourcePath": "object/home/inkbrush-air-vent.svg",
     "match": "exact"
   },
+  "Airplay": {
+    "sourcePath": "object/misc/inkbrush-airplay-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the collection’s AirPlay streaming glyph with a numbered source filename."
+  },
   "AlarmClock": {
     "sourcePath": "object/time/inkbrush-alarm-clock.svg",
     "match": "exact"
@@ -37,8 +42,24 @@
     "sourcePath": "object/home/inkbrush-armchair.svg",
     "match": "exact"
   },
+  "ArrowDown": {
+    "sourcePath": "mark/symbol/inkbrush-arrow-down.svg",
+    "match": "exact"
+  },
+  "ArrowRight": {
+    "sourcePath": "mark/symbol/inkbrush-arrow-right.svg",
+    "match": "exact"
+  },
   "ArrowUp": {
     "sourcePath": "mark/symbol/inkbrush-arrow-up.svg",
+    "match": "exact"
+  },
+  "ArrowUpDown": {
+    "sourcePath": "mark/icon/inkbrush-arrow-up-down.svg",
+    "match": "exact"
+  },
+  "ArrowUpLeft": {
+    "sourcePath": "mark/icon/inkbrush-arrow-up-left.svg",
     "match": "exact"
   },
   "AudioLines": {
@@ -65,10 +86,18 @@
     "sourcePath": "object/misc/inkbrush-bath.svg",
     "match": "exact"
   },
+  "Battery": {
+    "sourcePath": "object/science/inkbrush-battery.svg",
+    "match": "exact"
+  },
   "BatteryCharging": {
     "sourcePath": "mark/icon/inkbrush-battery-charging-icon.svg",
     "match": "closest-semantic-match",
     "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "BatteryFull": {
+    "sourcePath": "mark/status/inkbrush-battery-full.svg",
+    "match": "exact"
   },
   "BatteryLow": {
     "sourcePath": "mark/status/inkbrush-battery-low.svg",
@@ -110,6 +139,10 @@
     "sourcePath": "object/misc/inkbrush-blinds.svg",
     "match": "exact"
   },
+  "Bluetooth": {
+    "sourcePath": "object/tech/inkbrush-bluetooth.svg",
+    "match": "exact"
+  },
   "BluetoothConnected": {
     "sourcePath": "mark/icon/inkbrush-bluetooth-connected.svg",
     "match": "exact"
@@ -117,6 +150,11 @@
   "Bolt": {
     "sourcePath": "object/misc/inkbrush-bolt.svg",
     "match": "exact"
+  },
+  "Book": {
+    "sourcePath": "mark/icon/inkbrush-book-open.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses an open-book glyph as the closest match for the generic Book icon."
   },
   "BookOpen": {
     "sourcePath": "mark/icon/inkbrush-book-open.svg",
@@ -126,6 +164,14 @@
     "sourcePath": "mark/icon/inkbrush-bookmark-ribbon-hand-drawn.svg",
     "match": "closest-semantic-match",
     "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Box": {
+    "sourcePath": "object/misc/inkbrush-box.svg",
+    "match": "exact"
+  },
+  "Boxes": {
+    "sourcePath": "object/misc/inkbrush-boxes.svg",
+    "match": "exact"
   },
   "Briefcase": {
     "sourcePath": "object/workplace/inkbrush-briefcase.svg",
@@ -169,6 +215,14 @@
     "sourcePath": "mark/icon/inkbrush-calendar-days.svg",
     "match": "exact"
   },
+  "Camera": {
+    "sourcePath": "object/travel/inkbrush-camera.svg",
+    "match": "exact"
+  },
+  "Car": {
+    "sourcePath": "object/vehicle/inkbrush-car.svg",
+    "match": "exact"
+  },
   "CarFront": {
     "sourcePath": "object/vehicle/inkbrush-car-from-front.svg",
     "match": "closest-semantic-match",
@@ -191,6 +245,11 @@
     "match": "closest-semantic-match",
     "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
   },
+  "CheckCircle2": {
+    "sourcePath": "mark/icon/inkbrush-circle-check.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
   "Cherry": {
     "sourcePath": "object/food/inkbrush-cherry.svg",
     "match": "exact"
@@ -201,6 +260,14 @@
   },
   "ChevronLeft": {
     "sourcePath": "mark/icon/inkbrush-chevron-left.svg",
+    "match": "exact"
+  },
+  "ChevronRight": {
+    "sourcePath": "mark/icon/inkbrush-chevron-right.svg",
+    "match": "exact"
+  },
+  "ChevronUp": {
+    "sourcePath": "mark/symbol/inkbrush-chevron-up.svg",
     "match": "exact"
   },
   "CircuitBoard": {
@@ -215,12 +282,21 @@
     "sourcePath": "object/media/inkbrush-clapperboard.svg",
     "match": "exact"
   },
+  "ClipboardPaste": {
+    "sourcePath": "mark/icon/inkbrush-paste-clipboard.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a paste-clipboard glyph; there is no combined clipboard-paste filename."
+  },
   "Clock": {
     "sourcePath": "mark/symbol/inkbrush-clock.svg",
     "match": "exact"
   },
   "Clock3": {
     "sourcePath": "mark/symbol/inkbrush-clock-3.svg",
+    "match": "exact"
+  },
+  "Cloud": {
+    "sourcePath": "object/nature/inkbrush-cloud.svg",
     "match": "exact"
   },
   "CloudCog": {
@@ -267,6 +343,14 @@
     "sourcePath": "object/misc/inkbrush-coffee.svg",
     "match": "exact"
   },
+  "Columns2": {
+    "sourcePath": "mark/icon/inkbrush-columns-2.svg",
+    "match": "exact"
+  },
+  "Columns3": {
+    "sourcePath": "mark/icon/inkbrush-columns-3.svg",
+    "match": "exact"
+  },
   "Compass": {
     "sourcePath": "object/travel/inkbrush-compass.svg",
     "match": "exact"
@@ -277,6 +361,10 @@
   },
   "CookingPot": {
     "sourcePath": "object/food/inkbrush-cooking-pot.svg",
+    "match": "exact"
+  },
+  "Copy": {
+    "sourcePath": "object/misc/inkbrush-copy.svg",
     "match": "exact"
   },
   "Cpu": {
@@ -320,11 +408,24 @@
     "sourcePath": "object/misc/inkbrush-download.svg",
     "match": "exact"
   },
+  "Droplet": {
+    "sourcePath": "mark/symbol/inkbrush-droplet.svg",
+    "match": "exact"
+  },
+  "Droplets": {
+    "sourcePath": "object/misc/inkbrush-droplets.svg",
+    "match": "exact"
+  },
   "Dumbbell": {
     "sourcePath": "object/sport/inkbrush-dumbbell.svg",
     "match": "exact"
   },
   "Edit2": {
+    "sourcePath": "object/content/inkbrush-edit-pencil-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Edit3": {
     "sourcePath": "object/content/inkbrush-edit-pencil-2.svg",
     "match": "closest-semantic-match",
     "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
@@ -337,17 +438,39 @@
     "sourcePath": "object/tech/inkbrush-ethernet-port.svg",
     "match": "exact"
   },
+  "ExternalLink": {
+    "sourcePath": "mark/icon/inkbrush-external-link.svg",
+    "match": "exact"
+  },
+  "Eye": {
+    "sourcePath": "mark/icon/inkbrush-eye-open.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses an open-eye glyph for the presence-sensor icon; no sensor-specific eye symbol was found."
+  },
   "EyeOff": {
     "sourcePath": "mark/icon/inkbrush-eye-off.svg",
+    "match": "exact"
+  },
+  "Fan": {
+    "sourcePath": "object/home/inkbrush-fan.svg",
     "match": "exact"
   },
   "Fence": {
     "sourcePath": "object/place/inkbrush-fence.svg",
     "match": "exact"
   },
+  "Files": {
+    "sourcePath": "object/misc/inkbrush-files.svg",
+    "match": "exact"
+  },
   "Film": {
     "sourcePath": "object/misc/inkbrush-film.svg",
     "match": "exact"
+  },
+  "FilterX": {
+    "sourcePath": "mark/icon/inkbrush-filter-funnel.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the generic filter funnel; no filter-with-X variant was found."
   },
   "Fingerprint": {
     "sourcePath": "mark/icon/inkbrush-fingerprint-pattern.svg",
@@ -356,6 +479,10 @@
   },
   "Flag": {
     "sourcePath": "mark/symbol/inkbrush-flag.svg",
+    "match": "exact"
+  },
+  "Flame": {
+    "sourcePath": "object/misc/inkbrush-flame.svg",
     "match": "exact"
   },
   "FlameKindling": {
@@ -383,12 +510,34 @@
     "match": "closest-semantic-match",
     "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
   },
+  "FolderOpen": {
+    "sourcePath": "object/file/inkbrush-folder-open.svg",
+    "match": "exact"
+  },
+  "FolderPlus": {
+    "sourcePath": "object/workplace/inkbrush-folder-new.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the folder-new illustration as the closest folder-add glyph."
+  },
+  "FolderTree": {
+    "sourcePath": "object/file/inkbrush-folder-inside-folder.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a folder-inside-folder illustration for the folder hierarchy."
+  },
   "Footprints": {
     "sourcePath": "object/misc/inkbrush-footprints.svg",
     "match": "exact"
   },
+  "Frame": {
+    "sourcePath": "object/misc/inkbrush-frame.svg",
+    "match": "exact"
+  },
   "Frown": {
     "sourcePath": "face/face/inkbrush-frown.svg",
+    "match": "exact"
+  },
+  "Gamepad2": {
+    "sourcePath": "mark/icon/inkbrush-gamepad-2.svg",
     "match": "exact"
   },
   "Gauge": {
@@ -415,6 +564,14 @@
     "sourcePath": "object/education/inkbrush-graduation-cap.svg",
     "match": "exact"
   },
+  "Grid": {
+    "sourcePath": "object/media/inkbrush-grid.svg",
+    "match": "exact"
+  },
+  "GripHorizontal": {
+    "sourcePath": "mark/icon/inkbrush-grip-horizontal.svg",
+    "match": "exact"
+  },
   "GripVertical": {
     "sourcePath": "mark/icon/inkbrush-grip-vertical.svg",
     "match": "exact"
@@ -422,6 +579,11 @@
   "Hammer": {
     "sourcePath": "object/tool/inkbrush-hammer.svg",
     "match": "exact"
+  },
+  "Hand": {
+    "sourcePath": "mark/icon/inkbrush-hand-raised-stop-hand.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a raised-hand illustration as the closest hand/pan control glyph."
   },
   "HardDrive": {
     "sourcePath": "mark/icon/inkbrush-hard-drive-icon.svg",
@@ -446,6 +608,16 @@
     "sourcePath": "object/home/inkbrush-heater.svg",
     "match": "exact"
   },
+  "HelpCircle": {
+    "sourcePath": "mark/icon/inkbrush-circle-question-mark.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Home": {
+    "sourcePath": "object/place/inkbrush-house.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the house glyph as the closest Inkbrush match for Home."
+  },
   "Hourglass": {
     "sourcePath": "object/time/inkbrush-hourglass.svg",
     "match": "exact"
@@ -469,6 +641,10 @@
   },
   "Info": {
     "sourcePath": "mark/status/inkbrush-info.svg",
+    "match": "exact"
+  },
+  "Key": {
+    "sourcePath": "object/everyday/inkbrush-key.svg",
     "match": "exact"
   },
   "KeyRound": {
@@ -521,6 +697,16 @@
     "match": "closest-semantic-match",
     "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
   },
+  "Layers3": {
+    "sourcePath": "mark/icon/inkbrush-layers-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the available two-layer glyph for the generic layer-stack key."
+  },
+  "LayoutGrid": {
+    "sourcePath": "mark/icon/inkbrush-grid-2x2.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a four-cell grid glyph for the layout-grid key."
+  },
   "Leaf": {
     "sourcePath": "mark/symbol/inkbrush-leaf.svg",
     "match": "exact"
@@ -539,6 +725,15 @@
   },
   "ListMusic": {
     "sourcePath": "mark/icon/inkbrush-list-music.svg",
+    "match": "exact"
+  },
+  "Loader2": {
+    "sourcePath": "mark/icon/inkbrush-loader-circle.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "LoaderCircle": {
+    "sourcePath": "mark/icon/inkbrush-loader-circle.svg",
     "match": "exact"
   },
   "Locate": {
@@ -561,6 +756,10 @@
     "sourcePath": "mark/icon/inkbrush-lock-keyhole-open.svg",
     "match": "exact"
   },
+  "LockOpen": {
+    "sourcePath": "mark/icon/inkbrush-lock-open.svg",
+    "match": "exact"
+  },
   "LogIn": {
     "sourcePath": "mark/icon/inkbrush-log-in.svg",
     "match": "exact"
@@ -581,6 +780,10 @@
     "sourcePath": "mark/icon/inkbrush-map-pin.svg",
     "match": "exact"
   },
+  "Maximize": {
+    "sourcePath": "object/misc/inkbrush-maximize.svg",
+    "match": "exact"
+  },
   "Megaphone": {
     "sourcePath": "object/communication/inkbrush-megaphone.svg",
     "match": "exact"
@@ -599,6 +802,10 @@
   },
   "Microwave": {
     "sourcePath": "object/food/inkbrush-microwave.svg",
+    "match": "exact"
+  },
+  "Minimize2": {
+    "sourcePath": "mark/icon/inkbrush-minimize-2.svg",
     "match": "exact"
   },
   "Minus": {
@@ -626,6 +833,10 @@
     "match": "closest-semantic-match",
     "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
   },
+  "MousePointerClick": {
+    "sourcePath": "mark/icon/inkbrush-mouse-pointer-click.svg",
+    "match": "exact"
+  },
   "Music": {
     "sourcePath": "object/misc/inkbrush-music.svg",
     "match": "exact"
@@ -646,6 +857,19 @@
     "sourcePath": "object/misc/inkbrush-network.svg",
     "match": "exact"
   },
+  "Orbit": {
+    "sourcePath": "object/misc/inkbrush-orbit.svg",
+    "match": "exact"
+  },
+  "Palette": {
+    "sourcePath": "object/concept/inkbrush-paint-brush-palette.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a paintbrush-and-palette illustration."
+  },
+  "PanelLeft": {
+    "sourcePath": "mark/icon/inkbrush-panel-left.svg",
+    "match": "exact"
+  },
   "PanelLeftClose": {
     "sourcePath": "mark/icon/inkbrush-panel-left-close.svg",
     "match": "exact"
@@ -654,10 +878,18 @@
     "sourcePath": "mark/icon/inkbrush-panel-right-close.svg",
     "match": "exact"
   },
+  "PanelsTopLeft": {
+    "sourcePath": "mark/icon/inkbrush-panels-top-left.svg",
+    "match": "exact"
+  },
   "PartyPopper": {
     "sourcePath": "mark/icon/inkbrush-party-popper-drawn-lightly.svg",
     "match": "closest-semantic-match",
     "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Pause": {
+    "sourcePath": "mark/symbol/inkbrush-pause.svg",
+    "match": "exact"
   },
   "Pencil": {
     "sourcePath": "object/workplace/inkbrush-pencil.svg",
@@ -668,8 +900,16 @@
     "match": "closest-semantic-match",
     "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
   },
+  "Phone": {
+    "sourcePath": "object/misc/inkbrush-phone.svg",
+    "match": "exact"
+  },
   "Pill": {
     "sourcePath": "object/health/inkbrush-pill.svg",
+    "match": "exact"
+  },
+  "Pipette": {
+    "sourcePath": "object/science/inkbrush-pipette.svg",
     "match": "exact"
   },
   "Pizza": {
@@ -712,6 +952,10 @@
     "match": "closest-semantic-match",
     "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
   },
+  "PowerOff": {
+    "sourcePath": "mark/icon/inkbrush-power-off.svg",
+    "match": "exact"
+  },
   "Printer": {
     "sourcePath": "mark/icon/inkbrush-printer-icon.svg",
     "match": "closest-semantic-match",
@@ -738,6 +982,10 @@
     "sourcePath": "object/nature/inkbrush-rainbow.svg",
     "match": "exact"
   },
+  "Redo2": {
+    "sourcePath": "mark/icon/inkbrush-redo-2.svg",
+    "match": "exact"
+  },
   "RefreshCw": {
     "sourcePath": "mark/icon/inkbrush-refresh-cw.svg",
     "match": "exact"
@@ -754,8 +1002,16 @@
     "sourcePath": "object/science/inkbrush-rocket.svg",
     "match": "exact"
   },
+  "RotateCcw": {
+    "sourcePath": "mark/icon/inkbrush-rotate-ccw.svg",
+    "match": "exact"
+  },
   "Router": {
     "sourcePath": "object/communication/inkbrush-router.svg",
+    "match": "exact"
+  },
+  "Rows2": {
+    "sourcePath": "mark/icon/inkbrush-rows-2.svg",
     "match": "exact"
   },
   "Ruler": {
@@ -782,7 +1038,7 @@
   "Scale": {
     "sourcePath": "object/concept/inkbrush-balance-scale.svg",
     "match": "closest-semantic-match",
-    "note": "Uses a balance-scale illustration; this is semantically related to the generic weighing/comparison icon, but not an exact name match."
+    "note": "Uses a balance-scale illustration, semantically related to weighing/comparison but not an exact name match."
   },
   "ScanBarcode": {
     "sourcePath": "object/misc/inkbrush-barcode.svg",
@@ -797,10 +1053,13 @@
     "sourcePath": "mark/icon/inkbrush-scan-face.svg",
     "match": "exact"
   },
-  "Search01": {
-    "sourcePath": "mark/icon/inkbrush-search-magnifier.svg",
-    "match": "closest-semantic-match",
-    "note": "Uses the search magnifier glyph; the numeric source-pack variant has no exact counterpart."
+  "Scissors": {
+    "sourcePath": "object/tool/inkbrush-scissors.svg",
+    "match": "exact"
+  },
+  "Search": {
+    "sourcePath": "mark/symbol/inkbrush-search.svg",
+    "match": "exact"
   },
   "Send": {
     "sourcePath": "object/misc/inkbrush-send.svg",
@@ -821,6 +1080,15 @@
   "Share": {
     "sourcePath": "object/misc/inkbrush-share.svg",
     "match": "exact"
+  },
+  "Share2": {
+    "sourcePath": "mark/icon/inkbrush-share-2.svg",
+    "match": "exact"
+  },
+  "Shield": {
+    "sourcePath": "mark/icon/inkbrush-shield-check.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a shield-with-check glyph as the closest security-shield match."
   },
   "ShieldAlert": {
     "sourcePath": "mark/icon/inkbrush-shield-alert.svg",
@@ -900,6 +1168,14 @@
     "sourcePath": "face/face/inkbrush-smile.svg",
     "match": "exact"
   },
+  "SmilePlus": {
+    "sourcePath": "mark/icon/inkbrush-smile-plus.svg",
+    "match": "exact"
+  },
+  "Snowflake": {
+    "sourcePath": "object/nature/inkbrush-snowflake.svg",
+    "match": "exact"
+  },
   "Sofa": {
     "sourcePath": "object/home/inkbrush-sofa.svg",
     "match": "exact"
@@ -916,10 +1192,19 @@
     "sourcePath": "object/misc/inkbrush-sparkles.svg",
     "match": "exact"
   },
+  "Speaker": {
+    "sourcePath": "mark/icon/inkbrush-speaker-volume.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a speaker-with-volume glyph as the closest match for the generic Speaker icon."
+  },
   "SprayCan": {
     "sourcePath": "object/nature/inkbrush-spray-bottle.svg",
     "match": "closest-semantic-match",
     "note": "Closest available spray glyph is a bottle; the source collection has no aerosol spray-can drawing in the indexed Inkbrush files."
+  },
+  "Sprout": {
+    "sourcePath": "object/nature/inkbrush-sprout.svg",
+    "match": "exact"
   },
   "Square": {
     "sourcePath": "object/misc/inkbrush-square.svg",
@@ -992,6 +1277,10 @@
     "sourcePath": "mark/icon/inkbrush-thermometer-snowflake.svg",
     "match": "exact"
   },
+  "ThermometerSun": {
+    "sourcePath": "object/nature/inkbrush-thermometer-sun.svg",
+    "match": "exact"
+  },
   "ThumbsDown": {
     "sourcePath": "object/workshop/inkbrush-thumb-down-sticker.svg",
     "match": "closest-semantic-match",
@@ -1001,6 +1290,10 @@
     "sourcePath": "object/workshop/inkbrush-thumb-up-sticker.svg",
     "match": "closest-semantic-match",
     "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Timer": {
+    "sourcePath": "object/tool/inkbrush-timer.svg",
+    "match": "exact"
   },
   "ToggleLeft": {
     "sourcePath": "mark/icon/inkbrush-toggle-left.svg",
@@ -1031,10 +1324,22 @@
     "sourcePath": "object/nature/inkbrush-trees.svg",
     "match": "exact"
   },
+  "TrendingDown": {
+    "sourcePath": "mark/icon/inkbrush-trending-down.svg",
+    "match": "exact"
+  },
+  "TrendingUp": {
+    "sourcePath": "mark/icon/inkbrush-trending-up.svg",
+    "match": "exact"
+  },
   "Trophy": {
     "sourcePath": "mark/icon/inkbrush-trophy-drawn-lightly.svg",
     "match": "closest-semantic-match",
     "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
+  "Tv": {
+    "sourcePath": "object/tech/inkbrush-tv.svg",
+    "match": "exact"
   },
   "TvMinimal": {
     "sourcePath": "mark/icon/inkbrush-tv-minimal.svg",
@@ -1042,6 +1347,18 @@
   },
   "Umbrella": {
     "sourcePath": "object/fashion/inkbrush-umbrella.svg",
+    "match": "exact"
+  },
+  "Undo2": {
+    "sourcePath": "mark/icon/inkbrush-undo-2.svg",
+    "match": "exact"
+  },
+  "Unlink": {
+    "sourcePath": "object/misc/inkbrush-unlink.svg",
+    "match": "exact"
+  },
+  "Unlock": {
+    "sourcePath": "mark/symbol/inkbrush-unlock.svg",
     "match": "exact"
   },
   "Upload": {
@@ -1052,6 +1369,16 @@
     "sourcePath": "object/misc/inkbrush-usb.svg",
     "match": "exact"
   },
+  "UserPlus": {
+    "sourcePath": "mark/icon/inkbrush-user-plus-add.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a user-plus-add glyph."
+  },
+  "UserRound": {
+    "sourcePath": "mark/icon/inkbrush-person-standing-plainly.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Inkbrush glyph; the source filename differs from the project icon name."
+  },
   "Utensils": {
     "sourcePath": "object/misc/inkbrush-utensils.svg",
     "match": "exact"
@@ -1060,8 +1387,12 @@
     "sourcePath": "object/misc/inkbrush-vibrate.svg",
     "match": "exact"
   },
-  "View": {
-    "sourcePath": "object/misc/inkbrush-view.svg",
+  "Video": {
+    "sourcePath": "object/misc/inkbrush-video.svg",
+    "match": "exact"
+  },
+  "Volleyball": {
+    "sourcePath": "object/sport/inkbrush-volleyball.svg",
     "match": "exact"
   },
   "Volume2": {
@@ -1106,6 +1437,10 @@
     "sourcePath": "mark/status/inkbrush-wifi-off.svg",
     "match": "exact"
   },
+  "Wind": {
+    "sourcePath": "object/misc/inkbrush-wind.svg",
+    "match": "exact"
+  },
   "Workflow": {
     "sourcePath": "object/misc/inkbrush-workflow.svg",
     "match": "exact"
@@ -1130,5 +1465,20 @@
   "ZapOff": {
     "sourcePath": "mark/icon/inkbrush-zap-off.svg",
     "match": "exact"
+  },
+  "ZoomOut": {
+    "sourcePath": "mark/icon/inkbrush-zoom-out-minus-lens.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a magnifying-glass-minus glyph."
+  },
+  "View": {
+    "sourcePath": "mark/icon/inkbrush-eye-open.svg",
+    "match": "closest-semantic-match",
+    "note": "Alias for the existing Eye glyph used by the View icon name."
+  },
+  "Search01": {
+    "sourcePath": "mark/symbol/inkbrush-search.svg",
+    "match": "closest-semantic-match",
+    "note": "Alias for the existing Search glyph used by the Search01 icon name."
   }
 }

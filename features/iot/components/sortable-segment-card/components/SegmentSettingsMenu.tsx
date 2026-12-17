@@ -1,4 +1,4 @@
-import { Sparkles, Square, X } from "lucide-react";
+import { Sparkles, Square, X } from "@/components/ui/dashboard-direct-icons";
 import { AnimatePresence, m } from "motion/react";
 import dynamic from "next/dynamic";
 import React from "react";

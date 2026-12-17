@@ -1,6 +1,6 @@
 "use client";
 
-import { GripHorizontal, Pencil } from "lucide-react";
+import { GripHorizontal, Pencil } from "@/components/ui/dashboard-direct-icons";
 import { m } from "motion/react";
 import React from "react";
 import { useShallow } from "zustand/react/shallow";

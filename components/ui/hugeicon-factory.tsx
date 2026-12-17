@@ -1,6 +1,7 @@
 "use client";
 
 import type { IconProps } from "@animate-ui/react/icons";
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import React from "react";
 import { LUCIDE_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-lucide-icons";
 import { PHOSPHOR_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-phosphor-icons";
@@ -12,7 +13,7 @@ import type { DashboardIconStyle } from "@/lib/dashboardIconStyles";
 export interface HugeIconProps
   extends Omit<IconProps<never>, "size" | "animate" | "animateOnHover" | "ref"> {
   size?: number | string;
-  strokeWidth?: number;
+  strokeWidth?: number | string;
   color?: string;
   className?: string;
   animateOnHover?: boolean;
@@ -22,6 +23,22 @@ export interface HugeIconProps
 }
 
 export type HugeIconComponent = React.NamedExoticComponent<HugeIconProps>;
+
+let hugeiconsGlyphsPromise: Promise<
+  typeof import("@/features/iot/utils/hugeiconsSegmentIcons")
+> | null = null;
+
+function loadHugeiconsGlyphs() {
+  hugeiconsGlyphsPromise ??= import("@/features/iot/utils/hugeiconsSegmentIcons").catch(
+    (cause: unknown) => {
+      hugeiconsGlyphsPromise = null;
+      if (cause instanceof Error) throw cause;
+      throw new Error("بارگذاری آیکون‌های Hugeicons ناموفق بود.");
+    },
+  );
+
+  return hugeiconsGlyphsPromise;
+}
 
 let cachedHoverMql: MediaQueryList | null = null;
 let cachedReducedMotionMql: MediaQueryList | null = null;
@@ -121,6 +138,7 @@ function ensureDelegatedHoverListeners() {
 export function createHugeIcon(
   IconComponent: React.ComponentType<IconProps<never>>,
   displayName?: string,
+  resolveHugeiconsGlyph = false,
 ): HugeIconComponent {
   const BaseComponent = ({
     size = 24,
@@ -138,6 +156,30 @@ export function createHugeIcon(
       selectedIconStyle === "inkbrush" ? `${className} dashboard-icon-inkbrush` : className;
     const localRef = React.useRef<SVGSVGElement | null>(null);
     const [isParentHovered, setIsParentHovered] = React.useState(false);
+    const [registeredHugeiconsGlyph, setRegisteredHugeiconsGlyph] =
+      React.useState<IconSvgElement | null>(null);
+
+    React.useEffect(() => {
+      if (!resolveHugeiconsGlyph || selectedIconStyle !== "hugeicons" || !displayName) {
+        setRegisteredHugeiconsGlyph(null);
+        return;
+      }
+
+      let cancelled = false;
+      void loadHugeiconsGlyphs()
+        .then(({ HUGEICONS_SEGMENT_ICONS }) => {
+          if (!cancelled) {
+            setRegisteredHugeiconsGlyph(HUGEICONS_SEGMENT_ICONS[displayName] ?? null);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setRegisteredHugeiconsGlyph(null);
+        });
+
+      return () => {
+        cancelled = true;
+      };
+    }, [selectedIconStyle]);
 
     const setRefs = React.useCallback(
       (node: SVGSVGElement | null) => {
@@ -162,6 +204,19 @@ export function createHugeIcon(
     );
 
     if (!IconComponent) return null;
+
+    if (resolveHugeiconsGlyph && selectedIconStyle === "hugeicons" && registeredHugeiconsGlyph) {
+      return (
+        <HugeiconsIcon
+          {...(props as React.ComponentProps<typeof HugeiconsIcon>)}
+          ref={forwardedRef}
+          icon={registeredHugeiconsGlyph}
+          size={Number(size) || 24}
+          strokeWidth={Number(strokeWidth) || 2}
+          className={styleClassName}
+        />
+      );
+    }
 
     const PhosphorIcon = displayName ? PHOSPHOR_ICONS_BY_HUGEICON_NAME[displayName] : undefined;
 
