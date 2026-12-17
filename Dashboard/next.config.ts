@@ -94,6 +94,12 @@ export default function buildNextConfig(phase: string): NextConfig {
       remotePatterns: [
         {
           protocol: "https",
+          hostname: "koboyo.com",
+          port: "",
+          pathname: "/icons/svg/**",
+        },
+        {
+          protocol: "https",
           hostname: "picsum.photos",
           port: "",
           pathname: "/**", // This allows any path under the hostname
