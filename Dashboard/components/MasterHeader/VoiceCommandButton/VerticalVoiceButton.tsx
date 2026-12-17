@@ -1,5 +1,6 @@
 import type { PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
+import DashboardNavigationIcon from "@/components/ui/DashboardNavigationIcon";
 import { Mic } from "@/components/ui/hugeicons-groups/shell";
 import type { VoiceCommandButtonProps } from "./types";
 
@@ -34,8 +35,9 @@ export default function VerticalVoiceButton({
       aria-label={isListening ? "در حال شنیدن فرمان صوتی" : "فرمان صوتی (نگه دار)"}
     >
       <div className="flex min-w-0 items-center gap-2.5">
-        <Mic
-          aria-hidden="true"
+        <DashboardNavigationIcon
+          icon={Mic}
+          lucideIconName="mic"
           strokeWidth={1.5}
           className={`size-4 shrink-0 ${
             isListening ? "text-accent4" : "text-sidebar-muted"
