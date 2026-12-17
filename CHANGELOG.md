@@ -1,3 +1,7 @@
+## Dashboard 1.55.2 — Dock shutter morph
+
+- Recreate the historical unified dock morph with a clear bottom-anchored shutter reveal: the panel unfolds upward from the bar and folds back into it.
+
 ## Dashboard 1.55.1 — Dock and modal motion polish
 
 - Restore the original spring-morphing unified dock shell; the bar and its expanding panel stay connected through open and close transitions.
