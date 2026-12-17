@@ -35,10 +35,10 @@ import {
   resolveDashboardHeadingScale,
 } from "@/lib/fonts";
 import {
-  DEFAULT_DOCK_ICON_STYLE,
-  resolveDockIconStyle,
-  type DockIconStyle,
-} from "@/lib/dockIconStyles";
+  DEFAULT_DASHBOARD_ICON_STYLE,
+  resolveDashboardIconStyle,
+  type DashboardIconStyle,
+} from "@/lib/dashboardIconStyles";
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString } from "@/lib/json";
 import { readKvSync, removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
 import {
@@ -181,9 +181,9 @@ export interface PreferencesStoreState extends VoicePreferences {
   setWakeLockEnabled: (enabled: boolean) => void;
   sliderStyle: SliderStylePreference;
   setSliderStyle: (style: SliderStylePreference) => void;
-  dockIconStyle: DockIconStyle;
-  setDockIconStyle: (style: DockIconStyle) => void;
-  resetDockIconStyle: () => void;
+  dashboardIconStyle: DashboardIconStyle;
+  setDashboardIconStyle: (style: DashboardIconStyle) => void;
+  resetDashboardIconStyle: () => void;
   resetSliderStyle: () => void;
   userProfile: UserProfile;
   ensureUserProfileId: () => string;
@@ -354,7 +354,7 @@ function readPersistedPreferences(raw: DecodedJson): JsonRecord {
     hapticsEnabled: record.hapticsEnabled,
     wakeLockEnabled: record.wakeLockEnabled,
     sliderStyle: record.sliderStyle,
-    dockIconStyle: record.dockIconStyle,
+    dashboardIconStyle: record.dashboardIconStyle ?? record.dockIconStyle,
     userProfile: record.userProfile,
     dailyIconAssignmentsByProfile: record.dailyIconAssignmentsByProfile,
     dailyIconsEnabledByProfile: record.dailyIconsEnabledByProfile,
@@ -447,9 +447,10 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           sliderStyle: DEFAULT_SLIDER_STYLE,
           setSliderStyle: (style) => set({ sliderStyle: resolveSliderStyle(style) }),
           resetSliderStyle: () => set({ sliderStyle: DEFAULT_SLIDER_STYLE }),
-          dockIconStyle: DEFAULT_DOCK_ICON_STYLE,
-          setDockIconStyle: (style) => set({ dockIconStyle: resolveDockIconStyle(style) }),
-          resetDockIconStyle: () => set({ dockIconStyle: DEFAULT_DOCK_ICON_STYLE }),
+          dashboardIconStyle: DEFAULT_DASHBOARD_ICON_STYLE,
+          setDashboardIconStyle: (style) =>
+            set({ dashboardIconStyle: resolveDashboardIconStyle(style) }),
+          resetDashboardIconStyle: () => set({ dashboardIconStyle: DEFAULT_DASHBOARD_ICON_STYLE }),
 
           setVoicePreference: (key, value) => {
             writingVoicePreference = true;
@@ -804,8 +805,10 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               sliderStyle: resolveSliderStyle(
                 isJsonString(persisted.sliderStyle) ? persisted.sliderStyle : undefined,
               ),
-              dockIconStyle: resolveDockIconStyle(
-                isJsonString(persisted.dockIconStyle) ? persisted.dockIconStyle : undefined,
+              dashboardIconStyle: resolveDashboardIconStyle(
+                isJsonString(persisted.dashboardIconStyle)
+                  ? persisted.dashboardIconStyle
+                  : undefined,
               ),
             } as Partial<PreferencesStoreState>;
           },
@@ -839,7 +842,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             hapticsEnabled: state.hapticsEnabled,
             wakeLockEnabled: state.wakeLockEnabled,
             sliderStyle: state.sliderStyle,
-            dockIconStyle: state.dockIconStyle,
+            dashboardIconStyle: state.dashboardIconStyle,
             userProfile: state.userProfile,
             dailyIconAssignmentsByProfile: state.dailyIconAssignmentsByProfile,
             dailyIconsEnabledByProfile: state.dailyIconsEnabledByProfile,
