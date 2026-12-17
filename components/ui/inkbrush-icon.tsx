@@ -1,24 +1,33 @@
+import { KOBYO_BLOCKPRINT_ICON_PATHS } from "@/lib/koboyoBlockprintIcons";
 import { KOBYO_INKBRUSH_ICON_PATHS } from "@/lib/koboyoInkbrushIcons";
 
 const DASHBOARD_BASE_PATH = process.env.NEXT_PUBLIC_DASHBOARD_BASE_PATH ?? "";
 
-export interface InkbrushIconProps extends React.HTMLAttributes<HTMLSpanElement> {
+type KoboyoIconCollection = "inkbrush" | "blockprint";
+
+interface KoboyoMaskIconProps extends React.HTMLAttributes<HTMLSpanElement> {
   name: string;
   size?: number | string;
   color?: string;
+  collection: KoboyoIconCollection;
   ref?: React.Ref<HTMLSpanElement>;
 }
 
-/** Renders a locally hosted Koboyo Inkbrush glyph as a colorable CSS mask. */
-export function InkbrushIcon({
+export type InkbrushIconProps = Omit<KoboyoMaskIconProps, "collection">;
+export type BlockprintIconProps = Omit<KoboyoMaskIconProps, "collection">;
+
+function KoboyoMaskIcon({
   name,
   size = 24,
   color,
+  collection,
   style,
   className,
   ...props
-}: InkbrushIconProps) {
-  const iconPath = KOBYO_INKBRUSH_ICON_PATHS[name as keyof typeof KOBYO_INKBRUSH_ICON_PATHS];
+}: KoboyoMaskIconProps) {
+  const iconPaths =
+    collection === "blockprint" ? KOBYO_BLOCKPRINT_ICON_PATHS : KOBYO_INKBRUSH_ICON_PATHS;
+  const iconPath = iconPaths[name as keyof typeof iconPaths];
   if (!iconPath) return null;
 
   const dimension = typeof size === "number" ? `${size}px` : size;
@@ -49,4 +58,14 @@ export function InkbrushIcon({
       }}
     />
   );
+}
+
+/** Renders a locally hosted Koboyo Inkbrush glyph as a colorable CSS mask. */
+export function InkbrushIcon(props: InkbrushIconProps) {
+  return <KoboyoMaskIcon {...props} collection="inkbrush" />;
+}
+
+/** Renders a locally hosted Koboyo Blockprint glyph as a colorable CSS mask. */
+export function BlockprintIcon(props: BlockprintIconProps) {
+  return <KoboyoMaskIcon {...props} collection="blockprint" />;
 }
