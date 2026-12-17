@@ -14,7 +14,12 @@ import type { WorkspaceDisplayMode } from "@/features/iot";
 import { useIoTStore, WorkspaceSkeleton } from "@/features/iot";
 import { useWorkspaceSwipe } from "../../hooks/useWorkspaceSwipe";
 import { scheduleFrequentWorkspacePrefetch } from "./preloadWorkspaceSection";
-import { WorkspaceSectionSkeleton } from "./WorkspaceSectionSkeletons";
+import {
+  DataTableSkeleton,
+  ProfilePageSkeleton,
+  StatsRowSkeleton,
+  WorkspaceSectionSkeleton,
+} from "./WorkspaceSectionSkeletons";
 
 const WORKSPACE_VIEW_ORDER = [
   "home",
@@ -39,7 +44,7 @@ const SensorAnalyticsWorkspace = dynamic(
   () => import("@/features/iot/public/SensorAnalyticsWorkspace"),
   {
     ssr: false,
-    loading: () => <WorkspaceSectionSkeleton />,
+    loading: () => <StatsRowSkeleton />,
   },
 );
 
@@ -47,7 +52,7 @@ const ProfileWorkspace = createRetryableLazy(
   () => import("@/components/MasterHeader/ProfileWidget/ProfileWorkspace"),
   {
     clientOnly: true,
-    loading: <WorkspaceSectionSkeleton />,
+    loading: <ProfilePageSkeleton />,
     fallbackTitle: "خطا در بارگذاری پروفایل",
     fallbackDescription: "بارگذاری بخش پروفایل ناموفق بود. دوباره وارد این بخش شو.",
   },
@@ -63,7 +68,7 @@ const UsersManagementWorkspace = createRetryableLazy<UsersManagementWorkspacePro
     })),
   {
     clientOnly: true,
-    loading: <WorkspaceSectionSkeleton />,
+    loading: <DataTableSkeleton />,
     fallbackTitle: "خطا در بارگذاری مدیریت کاربران",
     fallbackDescription: "بارگذاری بخش مدیریت کاربران ناموفق بود. دوباره وارد این بخش شو.",
   },
