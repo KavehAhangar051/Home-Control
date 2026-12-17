@@ -1,6 +1,6 @@
 {
   "name": "home-control-dashboard",
-  "version": "1.55.7",
+  "version": "1.55.8",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack -p 3000 -H 0.0.0.0",
@@ -47,6 +47,7 @@
   },
   "dependencies": {
     "@animate-ui/react": "^2.4.3",
+    "@babel/runtime": "^7.29.17",
     "@base-ui/react": "^1.4.1",
     "@capacitor-community/bluetooth-le": "8.4.0",
     "@capacitor/app": "8.1.2",

@@ -7,6 +7,7 @@ import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-red
 import { Button } from "@/components/ui/button";
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { ChevronLeft } from "@/components/ui/hugeicons-groups/shell";
+import DashboardNavigationIcon from "@/components/ui/DashboardNavigationIcon";
 import { preloadWorkspaceSection } from "@/features/dashboard/components/layout/preloadWorkspaceSection";
 import {
   AUTOMATIONS_TABS,
@@ -27,6 +28,7 @@ import {
   canBridgeUserView,
 } from "@/lib/authSessionBridge";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
+import type { DashboardLucideIconName } from "@/lib/dashboardIconStyles";
 import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
 import SidebarTooltip from "../SidebarTooltip";
 import VoiceCommandButton from "../VoiceCommandButton";
@@ -36,6 +38,7 @@ interface SubMenuItem {
   id: string;
   label: string;
   icon: HugeIconComponent;
+  lucideIconName: DashboardLucideIconName;
 }
 
 const SUBMENU_VARIANTS: Variants = {
@@ -90,15 +93,25 @@ function getSubItemsForView(
     case "modules":
       return MODULES_TABS.filter(
         (t) => canEditHardware || t.id === "list" || t.id === "customize",
-      ).map((t) => ({ id: t.id, label: t.title, icon: t.icon }));
+      ).map((t) => ({ id: t.id, label: t.title, icon: t.icon, lucideIconName: t.lucideIconName }));
     case "automations":
-      return AUTOMATIONS_TABS.map((t) => ({ id: t.id, label: t.title, icon: t.icon }));
+      return AUTOMATIONS_TABS.map((t) => ({
+        id: t.id,
+        label: t.title,
+        icon: t.icon,
+        lucideIconName: t.lucideIconName,
+      }));
     case "settings":
       return getVisibleSettingsTabs({
         canEditHardware,
         canUseVoice,
         isAndroidNative,
-      }).map((t) => ({ id: t.id, label: t.compactTitle, icon: t.icon }));
+      }).map((t) => ({
+        id: t.id,
+        label: t.compactTitle,
+        icon: t.icon,
+        lucideIconName: t.lucideIconName,
+      }));
     default:
       return null;
   }
@@ -206,7 +219,6 @@ export default function VerticalControls({
 
   const renderNavItem = (view: WorkspaceView) => {
     const meta = WORKSPACE_VIEW_META[view];
-    const NavIcon = meta.navIcon;
     const isDisabled = view === "lighting" && !hasLightingSegments;
 
     const subItems = isDisabled
@@ -243,7 +255,12 @@ export default function VerticalControls({
         aria-label={tooltipLabel}
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <NavIcon className="size-4 shrink-0 text-sidebar-muted" strokeWidth={1.5} />
+          <DashboardNavigationIcon
+            icon={meta.navIcon}
+            lucideIconName={meta.navLucideIconName}
+            className="size-4 shrink-0 text-sidebar-muted"
+            strokeWidth={1.5}
+          />
           {!isSidebarCollapsed && <span className="truncate text-sm">{meta.title}</span>}
         </div>
         {!isSidebarCollapsed && hasChildren && (
@@ -311,8 +328,9 @@ export default function VerticalControls({
                             className="absolute inset-0 rounded-md border border-sidebar-border bg-sidebar-hover dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                           />
                         )}
-                        <SubIcon
-                          aria-hidden="true"
+                        <DashboardNavigationIcon
+                          icon={SubIcon}
+                          lucideIconName={sub.lucideIconName}
                           strokeWidth={1.75}
                           className={`relative z-10 size-3.5 shrink-0 transition-colors duration-150 ${
                             isSubActive

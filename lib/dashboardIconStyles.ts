@@ -1,5 +1,30 @@
 /** Available icon packs for the dashboard appearance preference. */
-export type DashboardIconStyle = "hugeicons" | "blockprint" | "inkbrush";
+export type DashboardIconStyle = "hugeicons" | "lucide";
+
+export type DashboardLucideIconName =
+  | "activity"
+  | "check"
+  | "check-circle"
+  | "clock"
+  | "cpu"
+  | "download"
+  | "house"
+  | "layers"
+  | "lightbulb"
+  | "menu"
+  | "mic"
+  | "pencil"
+  | "plus"
+  | "radio"
+  | "settings"
+  | "shield-check"
+  | "sliders"
+  | "smartphone"
+  | "sun"
+  | "volume"
+  | "workflow"
+  | "wifi"
+  | "zap";
 
 export interface DashboardIconStyleOption {
   id: DashboardIconStyle;
@@ -13,32 +38,19 @@ export const DEFAULT_DASHBOARD_ICON_STYLE: DashboardIconStyle = "hugeicons";
 export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] = [
   {
     id: "hugeicons",
-    title: "پیش‌فرض",
+    title: "Hugeicons",
     description: "مجموعهٔ فعلی آیکون‌های داشبورد",
     isDefault: true,
   },
   {
-    id: "blockprint",
-    title: "استایل چاپی",
-    description: "نمونهٔ آیکون خانه از مجموعهٔ چاپی",
-  },
-  {
-    id: "inkbrush",
-    title: "استایل قلم‌مو",
-    description: "نمونهٔ آیکون خانه از مجموعهٔ قلم‌مو",
+    id: "lucide",
+    title: "Lucide",
+    description: "آیکون‌های متن‌باز Lucide برای ناوبری داشبورد",
   },
 ] as const;
 
-const VALID_DASHBOARD_ICON_STYLES = new Set<string>(
-  DASHBOARD_ICON_STYLE_OPTIONS.map((option) => option.id),
-);
-
-/** Resolves persisted values safely, falling back to the existing project icon pack. */
+/** Resolves persisted values safely; old preview-only Koboyo choices migrate to Lucide. */
 export function resolveDashboardIconStyle(value: string | null | undefined): DashboardIconStyle {
-  if (value !== null && value !== undefined && VALID_DASHBOARD_ICON_STYLES.has(value)) {
-    // SAFETY: membership is verified against DASHBOARD_ICON_STYLE_OPTIONS ids
-    return value as DashboardIconStyle;
-  }
-
+  if (value === "lucide" || value === "blockprint" || value === "inkbrush") return "lucide";
   return DEFAULT_DASHBOARD_ICON_STYLE;
 }

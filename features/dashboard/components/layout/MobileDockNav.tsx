@@ -27,6 +27,7 @@ import {
   Settings2,
 } from "@/components/ui/hugeicons-groups/navigation";
 import { ChevronLeft, Mic, PanelRightClose, Zap } from "@/components/ui/hugeicons-groups/shell";
+import DashboardNavigationIcon from "@/components/ui/DashboardNavigationIcon";
 import { filterVisibleMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import {
@@ -52,6 +53,7 @@ import { useAndroidBackHandler } from "@/lib/capacitor/useAndroidBackButton";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { EASE_OUT } from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
+import type { DashboardLucideIconName } from "@/lib/dashboardIconStyles";
 import { cn } from "@/lib/utils";
 import {
   createRetryablePreloader,
@@ -92,12 +94,54 @@ const MOBILE_DOCK_CLASS_NAMES = {
   panel: "@max-xs/mobile-dock:px-1",
 } as const;
 
-const HOME_ICON = <House className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
-const MODULES_ICON = <Layers className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
-const LIGHTING_ICON = <Lightbulb className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
-const AUTOMATIONS_ICON = <Clock3 className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
-const SETTINGS_ICON = <Settings className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
-const MACROS_ICON = <Zap className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
+const HOME_ICON = (
+  <DashboardNavigationIcon
+    icon={House}
+    lucideIconName="house"
+    className="size-[18px]"
+    strokeWidth={1.75}
+  />
+);
+const MODULES_ICON = (
+  <DashboardNavigationIcon
+    icon={Layers}
+    lucideIconName="layers"
+    className="size-[18px]"
+    strokeWidth={1.75}
+  />
+);
+const LIGHTING_ICON = (
+  <DashboardNavigationIcon
+    icon={Lightbulb}
+    lucideIconName="lightbulb"
+    className="size-[18px]"
+    strokeWidth={1.75}
+  />
+);
+const AUTOMATIONS_ICON = (
+  <DashboardNavigationIcon
+    icon={Clock3}
+    lucideIconName="clock"
+    className="size-[18px]"
+    strokeWidth={1.75}
+  />
+);
+const SETTINGS_ICON = (
+  <DashboardNavigationIcon
+    icon={Settings}
+    lucideIconName="settings"
+    className="size-[18px]"
+    strokeWidth={1.75}
+  />
+);
+const MACROS_ICON = (
+  <DashboardNavigationIcon
+    icon={Zap}
+    lucideIconName="zap"
+    className="size-[18px]"
+    strokeWidth={1.75}
+  />
+);
 
 const PREVENT_CONTEXT_MENU = (event: React.MouseEvent) => {
   event.preventDefault();
@@ -131,6 +175,7 @@ const MobileDockMacrosPanel = dynamic(() => import("./MobileDockMacrosPanel"), {
 interface DockSubRowProps {
   label: string;
   icon: HugeIconComponent;
+  lucideIconName: DashboardLucideIconName;
   isActive: boolean;
   onClick: () => void;
 }
@@ -138,6 +183,7 @@ interface DockSubRowProps {
 const DockSubRow = React.memo(function DockSubRow({
   label,
   icon: Icon,
+  lucideIconName,
   isActive,
   onClick,
 }: DockSubRowProps) {
@@ -154,8 +200,9 @@ const DockSubRow = React.memo(function DockSubRow({
       )}
     >
       <span className="flex min-w-0 items-center gap-2">
-        <Icon
-          aria-hidden="true"
+        <DashboardNavigationIcon
+          icon={Icon}
+          lucideIconName={lucideIconName}
           strokeWidth={1.75}
           className={cn("size-3.5 shrink-0", isActive ? "text-accent3" : "text-text-muted")}
         />
@@ -629,6 +676,7 @@ function MobileDockNav() {
             key={tab.id}
             label={tab.title}
             icon={tab.icon}
+            lucideIconName={tab.lucideIconName}
             isActive={activeWorkspaceView === "modules" && activeModulesTab === tab.id}
             onClick={() => handleSelectModulesTab(tab.id)}
           />
@@ -646,6 +694,7 @@ function MobileDockNav() {
             key={tab.id}
             label={tab.title}
             icon={tab.icon}
+            lucideIconName={tab.lucideIconName}
             isActive={activeWorkspaceView === "automations" && activeAutomationsTab === tab.id}
             onClick={() => handleSelectAutomationsTab(tab.id)}
           />
@@ -689,8 +738,9 @@ function MobileDockNav() {
               )}
             >
               <span className="flex min-w-0 items-center gap-1.5">
-                <TabIcon
-                  aria-hidden="true"
+                <DashboardNavigationIcon
+                  icon={TabIcon}
+                  lucideIconName={tab.lucideIconName}
                   strokeWidth={1.75}
                   className={cn("size-3.5 shrink-0", isActive ? "text-accent3" : "text-text-muted")}
                 />
@@ -816,9 +866,10 @@ function MobileDockNav() {
               : "text-text-secondary hover:bg-sidebar-hover hover:text-text-primary",
           )}
         >
-          <Mic
+          <DashboardNavigationIcon
+            icon={Mic}
+            lucideIconName="mic"
             strokeWidth={1.75}
-            aria-hidden="true"
             className={cn(
               "size-[18px]",
               isListening && animationsEnabled && !reduceMotion ? "animate-pulse" : "",

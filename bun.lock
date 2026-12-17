@@ -6,6 +6,7 @@
       "name": "home-control-dashboard",
       "dependencies": {
         "@animate-ui/react": "^2.4.3",
+        "@babel/runtime": "^7.29.17",
         "@base-ui/react": "^1.4.1",
         "@capacitor-community/bluetooth-le": "8.4.0",
         "@capacitor/app": "8.1.2",
