@@ -10,6 +10,7 @@ import {
   ShieldCheck,
 } from "@/components/ui/hugeicons-groups/navigation";
 import type { WorkspaceView } from "@/features/iot";
+import type { DashboardLucideIconName } from "@/lib/dashboardIconStyles";
 
 export {
   AUTOMATIONS_TABS,
@@ -28,6 +29,7 @@ export interface WorkspaceViewMeta {
   title: string;
   description: string;
   navIcon: HugeIconComponent;
+  navLucideIconName: DashboardLucideIconName;
   sectionIcon: HugeIconComponent;
 }
 
@@ -41,6 +43,7 @@ export const WORKSPACE_VIEW_META: Record<WorkspaceView, WorkspaceViewMeta> = {
     title: "داشبورد خانه",
     description: "نمای کلی و کنترل مستقیم تجهیزات خانه",
     navIcon: House,
+    navLucideIconName: "house",
     sectionIcon: House,
   },
   analytics: {
@@ -48,6 +51,7 @@ export const WORKSPACE_VIEW_META: Record<WorkspaceView, WorkspaceViewMeta> = {
     title: "تحلیل سنسورها",
     description: "بررسی زنده و تاریخچه داده‌های سنسورهای آنالوگ",
     navIcon: Activity,
+    navLucideIconName: "activity",
     sectionIcon: Activity,
   },
   modules: {
@@ -55,6 +59,7 @@ export const WORKSPACE_VIEW_META: Record<WorkspaceView, WorkspaceViewMeta> = {
     title: "پالایه و ماژول‌ها",
     description: "افزودن، مشاهده و مدیریت قطعات متصل به خانه",
     navIcon: Layers,
+    navLucideIconName: "layers",
     sectionIcon: Layers,
   },
   lighting: {
@@ -62,6 +67,7 @@ export const WORKSPACE_VIEW_META: Record<WorkspaceView, WorkspaceViewMeta> = {
     title: "تجهیزات روشنایی",
     description: "مدیریت روشنایی، دیمر، رقص نور و افکت‌های چراغ‌ها",
     navIcon: Lightbulb,
+    navLucideIconName: "lightbulb",
     sectionIcon: Lightbulb,
   },
   automations: {
@@ -69,6 +75,7 @@ export const WORKSPACE_VIEW_META: Record<WorkspaceView, WorkspaceViewMeta> = {
     title: "اتوماسیون‌ها",
     description: "زمان‌بندی، شرط‌ها و عملیات خودکار خانه را مدیریت کن",
     navIcon: Clock3,
+    navLucideIconName: "clock",
     sectionIcon: Clock3,
   },
   settings: {
@@ -76,6 +83,7 @@ export const WORKSPACE_VIEW_META: Record<WorkspaceView, WorkspaceViewMeta> = {
     title: "تنظیمات اصلی",
     description: "تنظیمات ظاهری، ارتباطی و رفتار داشبورد",
     navIcon: Settings,
+    navLucideIconName: "settings",
     sectionIcon: Settings2,
   },
   users: {
@@ -83,6 +91,7 @@ export const WORKSPACE_VIEW_META: Record<WorkspaceView, WorkspaceViewMeta> = {
     title: "مدیریت کاربران و دسترسی‌ها",
     description: "تعریف کاربران، نقش‌ها، محدودیت دسترسی دستگاه‌ها و گزارش فعالیت‌ها",
     navIcon: ShieldCheck,
+    navLucideIconName: "shield-check",
     sectionIcon: ShieldCheck,
   },
   profile: {
@@ -90,6 +99,7 @@ export const WORKSPACE_VIEW_META: Record<WorkspaceView, WorkspaceViewMeta> = {
     title: "پروفایل کاربر",
     description: "مشاهده و ویرایش اطلاعات شخصی کاربر",
     navIcon: Settings2,
+    navLucideIconName: "settings",
     sectionIcon: Settings2,
   },
 };

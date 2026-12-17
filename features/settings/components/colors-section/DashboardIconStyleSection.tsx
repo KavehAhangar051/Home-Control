@@ -1,38 +1,25 @@
 "use client";
 
-import Image from "next/image";
 import { useId } from "react";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { House } from "@/components/ui/hugeicons-groups/navigation";
+import DashboardNavigationIcon from "@/components/ui/DashboardNavigationIcon";
 import { usePreferencesStore } from "@/features/iot";
 import { DASHBOARD_ICON_STYLE_OPTIONS, type DashboardIconStyle } from "@/lib/dashboardIconStyles";
 import { triggerHaptic } from "@/lib/haptics";
 
-const STYLE_ICON_PREVIEW_URLS: Partial<Record<DashboardIconStyle, string>> = {
-  blockprint: "https://koboyo.com/icons/svg/blockprint-house.svg",
-  inkbrush: "https://koboyo.com/icons/svg/inkbrush-house.svg",
-};
-
 function DashboardIconPreview({ style }: { style: DashboardIconStyle }) {
-  const koboyoIconUrl = STYLE_ICON_PREVIEW_URLS[style];
-
   return (
     <span
       aria-hidden="true"
       className="grid size-12 shrink-0 place-items-center rounded-xl border border-border-color bg-white text-accent3"
     >
-      {koboyoIconUrl ? (
-        <Image
-          src={koboyoIconUrl}
-          alt=""
-          width={28}
-          height={28}
-          className="size-7 object-contain"
-          unoptimized
-        />
-      ) : (
-        <House className="size-7" />
-      )}
+      <DashboardNavigationIcon
+        icon={House}
+        lucideIconName="house"
+        iconStyleOverride={style}
+        className="size-7"
+      />
     </span>
   );
 }
@@ -56,14 +43,13 @@ export default function DashboardIconStyleSection() {
           سبک آیکون‌های داشبورد
         </h3>
         <p id={`${groupId}-description`} className="text-xs leading-5 text-text-muted">
-          یک سبک آیکون برای سراسر داشبورد انتخاب کن؛ نمونهٔ هر گزینه مستقیماً از همان مجموعه گرفته شده
-          است.
+          یک مجموعهٔ آیکون برای عناصر ناوبری داشبورد انتخاب کن.
         </p>
       </div>
 
       <fieldset aria-describedby={`${groupId}-description`} className="min-w-0">
         <legend className="sr-only">انتخاب سبک آیکون داشبورد</legend>
-        <div className="grid min-w-0 grid-cols-1 gap-2 @sm/settings-card:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-2 @sm/settings-card:grid-cols-2">
           {DASHBOARD_ICON_STYLE_OPTIONS.map((option) => {
             const isSelected = selectedStyle === option.id;
             const inputId = `${groupId}-${option.id}`;
