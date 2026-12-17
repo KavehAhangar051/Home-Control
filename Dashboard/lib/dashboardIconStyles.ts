@@ -13,19 +13,19 @@ export const DEFAULT_DASHBOARD_ICON_STYLE: DashboardIconStyle = "hugeicons";
 export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] = [
   {
     id: "hugeicons",
-    title: "HugeIcons",
-    description: "پک فعلی پروژه",
+    title: "پیش‌فرض",
+    description: "مجموعهٔ فعلی آیکون‌های داشبورد",
     isDefault: true,
   },
   {
     id: "blockprint",
-    title: "Blockprint",
-    description: "سبک آیکون Blockprint",
+    title: "استایل چاپی",
+    description: "خطوط برجسته با حس چاپ دستی",
   },
   {
     id: "inkbrush",
-    title: "Inkbrush",
-    description: "سبک آیکون Inkbrush",
+    title: "استایل قلم‌مو",
+    description: "خطوط آزاد با حس نقاشی دستی",
   },
 ] as const;
 
