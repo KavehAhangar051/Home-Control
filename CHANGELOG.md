@@ -1,7 +1,12 @@
-## Dashboard 1.55.18 — Restore native dashboard text
+## Dashboard 1.55.19 — Restore native dashboard text
 
-- Roll back the dashboard-wide Ultra-Text overlay after it caused dashboard text and controls to render incorrectly.
-- Keep regular dashboard content native while retaining the existing Welcome Portal heading treatment.
+- Revert the dashboard-wide Ultra-Text overlay from 1.55.18 after it caused dashboard text and controls to render incorrectly.
+- Keep the existing Welcome Portal heading treatment and native rendering for all other dashboard content.
+
+## Dashboard 1.55.18 — Dashboard-wide Ultra-Text rendering
+
+- Render visible dashboard DOM text through one shared Ultra-Text WebGPU layer across workspace sections and popovers, preserving semantic HTML, native editable values, reduced-motion preferences, and plain-text fallback.
+- Keep the DOM fallback visible during scrolling and layout updates, then resnapshot before restoring the Ultra-Text overlay.
 - Rebuild every dashboard loading placeholder from the ReUI Skeleton primitives so each region shows its appropriate skeleton: form label/input rows with a short action bar, titled lists with row actions, falling-width card titles, pill filter chips, and stat-like segment tiles.
 
 ## Dashboard 1.55.17 — Ultra-Text Welcome heading
