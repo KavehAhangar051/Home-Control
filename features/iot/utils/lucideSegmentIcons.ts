@@ -224,7 +224,22 @@ import {
   ZapOff,
 } from "lucide-react";
 import React from "react";
+import type { TablerIcon } from "@tabler/icons-react";
 import type { HugeIconComponent, HugeIconProps } from "@/components/ui/hugeicon-factory";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+
+let tablerSegmentIconsPromise: Promise<typeof import("./tablerSegmentIcons")> | null = null;
+
+function loadTablerSegmentIcons() {
+  tablerSegmentIconsPromise ??= import("./tablerSegmentIcons").catch((cause: unknown) => {
+    tablerSegmentIconsPromise = null;
+
+    if (cause instanceof Error) throw cause;
+    throw new Error("بارگذاری آیکون‌های Tabler ناموفق بود.");
+  });
+
+  return tablerSegmentIconsPromise;
+}
 
 function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconComponent {
   const Wrapped = ({
@@ -239,6 +254,49 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     "aria-label": ariaLabel,
     role,
   }: HugeIconProps) => {
+    const dashboardIconStyle = usePreferencesStore((state) => state.dashboardIconStyle);
+    const [TablerIcon, setTablerIcon] = React.useState<TablerIcon | null>(null);
+
+    React.useEffect(() => {
+      if (dashboardIconStyle !== "tabler") {
+        setTablerIcon(null);
+        return;
+      }
+
+      let cancelled = false;
+      void loadTablerSegmentIcons()
+        .then(({ TABLER_SEGMENT_ICONS }) => {
+          if (!cancelled) setTablerIcon(() => TABLER_SEGMENT_ICONS[displayName] ?? null);
+        })
+        .catch(() => {
+          if (!cancelled) setTablerIcon(null);
+        });
+
+      return () => {
+        cancelled = true;
+      };
+    }, [dashboardIconStyle]);
+
+    if (dashboardIconStyle === "tabler" && TablerIcon) {
+      const tablerProps: React.ComponentPropsWithRef<TablerIcon> = {
+        ref,
+        size: Number(size) || 24,
+        stroke: strokeWidth,
+        className,
+      };
+
+      if (color !== undefined) tablerProps.color = color;
+
+      if (isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false") {
+        tablerProps["aria-hidden"] = ariaHidden;
+      }
+
+      if (isJsonString(ariaLabel)) tablerProps["aria-label"] = ariaLabel;
+      if (isJsonString(role)) tablerProps.role = role;
+
+      return React.createElement(TablerIcon, tablerProps);
+    }
+
     const iconProps: React.ComponentPropsWithRef<typeof Icon> = {
       ref,
       size: Number(size) || 24,
