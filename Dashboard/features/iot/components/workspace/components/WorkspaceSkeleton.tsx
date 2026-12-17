@@ -1,4 +1,5 @@
 import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { WorkspaceDisplayMode } from "@/features/iot/hooks/store/types";
 
 const DEFAULT_CANVAS_DOT_GRID_STYLE = {
@@ -15,23 +16,27 @@ interface WorkspaceSkeletonProps {
 const SEGMENT_TILE_SLOTS = [1, 2] as const;
 const GRID_GROUP_SLOTS = [1, 2, 3] as const;
 
+/**
+ * ReUI Card/Stats skeleton sized to a real segment tile: leading icon and label
+ * bar above a caption line and trailing action.
+ */
 function SegmentCardSkeleton() {
   return (
     <div className="flex min-h-[108px] min-w-0 flex-col justify-between rounded-xl border border-border-color bg-card-bg-solid p-3.5 shadow-2xs">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="size-9 shrink-0 rounded-xl bg-text-muted/15 animate-pulse" />
-          <div className="h-4 w-24 rounded bg-text-muted/20 animate-pulse" />
+          <Skeleton className="size-9 shrink-0 rounded-xl bg-text-muted/15" />
+          <Skeleton className="h-4 w-24 rounded bg-text-muted/20" />
         </div>
-        <div className="size-5 rounded-md bg-text-muted/15 animate-pulse" />
+        <Skeleton className="size-5 rounded-md bg-text-muted/15" />
       </div>
 
       <div className="flex items-center justify-between pt-3">
         <div className="flex min-w-0 items-center gap-1.5">
-          <div className="size-2 rounded-full bg-text-muted/30 animate-pulse" />
-          <div className="h-3 w-16 rounded bg-text-muted/15 animate-pulse" />
+          <Skeleton className="size-2 rounded-full bg-text-muted/30" />
+          <Skeleton className="h-3 w-16 rounded bg-text-muted/15" />
         </div>
-        <div className="h-6 w-11 rounded-md bg-text-muted/20 animate-pulse" />
+        <Skeleton className="h-6 w-11 rounded-md bg-text-muted/20" />
       </div>
     </div>
   );
@@ -54,16 +59,16 @@ function CanvasModeSkeleton() {
           >
             <div className="flex items-center justify-between rounded-t-2xl border-b border-border-color bg-card-hover-bg/65 px-4 py-2">
               <div className="flex items-center gap-2">
-                <div className="size-4 rounded bg-text-muted/20 animate-pulse" />
-                <div className="size-7 rounded-lg bg-text-muted/15 animate-pulse" />
+                <Skeleton className="size-4 rounded bg-text-muted/20" />
+                <Skeleton className="size-7 rounded-lg bg-text-muted/15" />
                 <div className="space-y-1">
-                  <div className="h-3.5 w-20 rounded bg-text-muted/20 animate-pulse" />
-                  <div className="h-2.5 w-14 rounded bg-text-muted/15 animate-pulse" />
+                  <Skeleton className="h-3.5 w-20 rounded bg-text-muted/20" />
+                  <Skeleton className="h-2.5 w-14 rounded bg-text-muted/15" />
                 </div>
               </div>
               <div className="flex items-center gap-1">
-                <div className="h-7 w-14 rounded-lg bg-text-muted/15 animate-pulse" />
-                <div className="size-7 rounded-lg bg-text-muted/15 animate-pulse" />
+                <Skeleton className="h-7 w-14 rounded-lg bg-text-muted/15" />
+                <Skeleton className="size-7 rounded-lg bg-text-muted/15" />
               </div>
             </div>
 
@@ -78,9 +83,9 @@ function CanvasModeSkeleton() {
 
       {/* Bottom Floating Canvas Chrome Bar Skeleton */}
       <div className="mx-auto flex items-center gap-2 rounded-xl border border-border-color bg-card-bg-solid/90 px-3 py-1.5">
-        <div className="h-7 w-28 rounded-lg bg-text-muted/15 animate-pulse" />
-        <div className="h-7 w-16 rounded-lg bg-text-muted/15 animate-pulse" />
-        <div className="h-7 w-20 rounded-lg bg-text-muted/15 animate-pulse" />
+        <Skeleton className="h-7 w-28 rounded-lg bg-text-muted/15" />
+        <Skeleton className="h-7 w-16 rounded-lg bg-text-muted/15" />
+        <Skeleton className="h-7 w-20 rounded-lg bg-text-muted/15" />
       </div>
     </section>
   );
@@ -101,10 +106,10 @@ function TrellisModeSkeleton() {
         >
           <div className="flex h-10 items-center justify-between border-b border-border-color bg-card-hover-bg/60 px-3">
             <div className="flex items-center gap-2">
-              <div className="size-6 rounded-lg bg-text-muted/20 animate-pulse" />
-              <div className="h-3.5 w-24 rounded bg-text-muted/20 animate-pulse" />
+              <Skeleton className="size-6 rounded-lg bg-text-muted/20" />
+              <Skeleton className="h-3.5 w-24 rounded bg-text-muted/20" />
             </div>
-            <div className="h-6 w-14 rounded-lg bg-text-muted/15 animate-pulse" />
+            <Skeleton className="h-6 w-14 rounded-lg bg-text-muted/15" />
           </div>
           <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2">
             {SEGMENT_TILE_SLOTS.map((slot) => (
@@ -144,8 +149,8 @@ function SpatialModeSkeleton() {
             className="flex flex-col rounded-2xl border border-border-color bg-card-bg-solid p-3.5"
           >
             <div className="mb-3 flex items-center justify-between border-b border-border-color/60 pb-2">
-              <div className="h-3 w-16 rounded bg-text-muted/20 animate-pulse" />
-              <div className="size-5 rounded-md bg-text-muted/15 animate-pulse" />
+              <Skeleton className="h-3 w-16 rounded bg-text-muted/20" />
+              <Skeleton className="size-5 rounded-md bg-text-muted/15" />
             </div>
             <SegmentCardSkeleton />
           </div>
@@ -153,9 +158,9 @@ function SpatialModeSkeleton() {
       </div>
 
       <div className="relative z-10 mx-auto flex items-center gap-2 rounded-2xl border border-border-color bg-card-bg-solid/95 px-3 py-1.5 shadow-md">
-        <div className="h-7 w-24 rounded-lg bg-text-muted/15 animate-pulse" />
-        <div className="h-7 w-20 rounded-lg bg-text-muted/15 animate-pulse" />
-        <div className="h-7 w-16 rounded-lg bg-text-muted/15 animate-pulse" />
+        <Skeleton className="h-7 w-24 rounded-lg bg-text-muted/15" />
+        <Skeleton className="h-7 w-20 rounded-lg bg-text-muted/15" />
+        <Skeleton className="h-7 w-16 rounded-lg bg-text-muted/15" />
       </div>
     </section>
   );
@@ -164,6 +169,8 @@ function SpatialModeSkeleton() {
 /**
  * Renders an element-matched workspace skeleton aligned to the active layout mode
  * (columnar grid, trellis split-pane, infinite dot-grid canvas, or 3D spatial floor).
+ *
+ * Every placeholder is a ReUI `Skeleton` sized to the workspace chrome it replaces.
  */
 export default function WorkspaceSkeleton({
   groupsCols = 2,
@@ -188,13 +195,13 @@ export default function WorkspaceSkeleton({
           <Card className="relative w-full !gap-0 !rounded-[calc(1.25rem-1px-0.375rem)] !border !border-border-color !bg-card-bg !p-0 !shadow-none !ring-0">
             <div className="flex w-full items-center justify-between gap-2 border-b border-border-color bg-card-hover-bg px-3 py-fluid-xs @md/group:px-fluid-sm">
               <div className="flex min-w-0 items-center gap-2.5">
-                <div className="size-8 shrink-0 rounded-lg bg-text-muted/20 animate-pulse" />
-                <div className="h-4 w-24 rounded bg-text-muted/20 animate-pulse" />
-                <div className="h-4 w-10 rounded bg-text-muted/15 animate-pulse" />
+                <Skeleton className="size-8 shrink-0 rounded-lg bg-text-muted/20" />
+                <Skeleton className="h-4 w-24 rounded bg-text-muted/20" />
+                <Skeleton className="h-4 w-10 rounded bg-text-muted/15" />
               </div>
               <div className="flex items-center gap-1.5">
-                <div className="h-7 w-14 rounded-lg bg-text-muted/15 animate-pulse" />
-                <div className="size-7 rounded-lg bg-text-muted/15 animate-pulse" />
+                <Skeleton className="h-7 w-14 rounded-lg bg-text-muted/15" />
+                <Skeleton className="size-7 rounded-lg bg-text-muted/15" />
               </div>
             </div>
 
