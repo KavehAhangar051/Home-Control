@@ -195,7 +195,7 @@ export function ToastProvider({
       <Toaster
         position={toasterPosition}
         dir="rtl"
-        theme="system"
+        theme="dark"
         richColors
         closeButton
         className={reducedMotion ? "hc-sonner-reduced-motion" : undefined}
@@ -204,10 +204,9 @@ export function ToastProvider({
         mobileOffset={Math.max(bottom, 96)}
         toastOptions={{
           classNames: {
-            toast:
-              "!rounded-xl !border-border-color !bg-card-bg-solid !font-sans !text-text-primary",
+            toast: "!rounded-xl !font-sans",
             title: "!text-sm !font-medium",
-            description: "!text-xs !leading-5 !text-text-secondary",
+            description: "!text-xs !leading-5",
             actionButton: "!bg-accent3 !text-accent3-foreground",
             cancelButton: "!bg-secondary !text-text-secondary",
           },
