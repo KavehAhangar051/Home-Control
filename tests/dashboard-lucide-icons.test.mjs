@@ -15,6 +15,13 @@ const GROUP_FILES = [
   "../components/ui/hugeicons-groups/welcome.tsx",
 ];
 
+const OTHER_DASHBOARD_ICON_FILES = [
+  "../features/settings/components/colors-section/DashboardThemeSection.tsx",
+  "../features/settings/components/conditions-section/ConditionSegmentFilters.tsx",
+  "../features/settings/components/mqtt-section/MqttFormFields.tsx",
+  "../features/settings/components/wifi-section/WifiPasswordInput.tsx",
+];
+
 test("every shared Hugeicons group glyph has Lucide and Tabler equivalents", async () => {
   const names = new Set();
 
@@ -33,6 +40,67 @@ test("every shared Hugeicons group glyph has Lucide and Tabler equivalents", asy
 
   assert.deepEqual(missingLucide, [], `Missing Lucide equivalents: ${missingLucide.join(", ")}`);
   assert.deepEqual(missingTabler, [], `Missing Tabler equivalents: ${missingTabler.join(", ")}`);
+});
+
+test("every dashboard and IoT glyph has a local Koboyo Inkbrush SVG", async () => {
+  const dashboardNames = new Set();
+
+  for (const path of GROUP_FILES) {
+    const source = await readFile(new URL(path, import.meta.url), "utf8");
+    for (const [, name] of source.matchAll(/createHugeIcon\([^\n]*?,\s*"([^"]+)"\)/g)) {
+      dashboardNames.add(name);
+    }
+  }
+
+  for (const path of OTHER_DASHBOARD_ICON_FILES) {
+    const source = await readFile(new URL(path, import.meta.url), "utf8");
+    for (const [, name] of source.matchAll(/createHugeIcon\([^\n]*?,\s*"([^"]+)"\)/g)) {
+      dashboardNames.add(name);
+    }
+  }
+
+  const segmentSource = await readFile(
+    new URL("../features/iot/utils/lucideSegmentIcons.ts", import.meta.url),
+    "utf8",
+  );
+  const segmentNames = [
+    ...segmentSource.matchAll(/^\s{2}([A-Za-z0-9]+): wrapLucideSegmentIcon\(/gm),
+  ].map(([, name]) => name);
+  const iconPaths = JSON.parse(
+    await readFile(new URL("../lib/koboyoInkbrushIcons.json", import.meta.url), "utf8"),
+  );
+  const sourcePaths = JSON.parse(
+    await readFile(new URL("../lib/koboyoInkbrushIconSources.json", import.meta.url), "utf8"),
+  );
+  const allNames = new Set([...dashboardNames, ...segmentNames]);
+
+  assert.ok(allNames.size >= 250, `Unexpected Inkbrush catalog size: ${allNames.size}`);
+  assert.deepEqual(
+    [...allNames].filter((name) => !iconPaths[name]),
+    [],
+    "Every dashboard and segment glyph must resolve to a local Inkbrush SVG",
+  );
+  assert.deepEqual(
+    [...allNames].filter((name) => !sourcePaths[name]?.sourcePath),
+    [],
+    "Every local glyph must record its selected source collection path",
+  );
+  assert.deepEqual(
+    [...allNames].filter(
+      (name) =>
+        !["exact", "closest-semantic-match"].includes(sourcePaths[name]?.match) ||
+        (sourcePaths[name]?.match === "closest-semantic-match" && !sourcePaths[name]?.note),
+    ),
+    [],
+    "Non-exact matches must be explicitly identified and explained",
+  );
+
+  for (const name of allNames) {
+    const svg = await readFile(new URL(`../public${iconPaths[name]}`, import.meta.url), "utf8");
+    assert.match(svg, /<svg\b[^>]*\bfill="currentColor"/, `${name} should inherit the UI color`);
+    assert.match(svg, /\bviewBox="[^"]+"/, `${name} needs a viewBox`);
+    assert.doesNotMatch(svg, /<script\b|\bon\w+=|(?:href|src)="(?:https?:|javascript:|data:)/i);
+  }
 });
 
 test("every selectable IoT component glyph has a Tabler counterpart", async () => {
