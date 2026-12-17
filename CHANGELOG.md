@@ -1,3 +1,7 @@
+## Dashboard 1.55.18 — ReUI-matched loading skeletons
+
+- Rebuild every dashboard loading placeholder from the ReUI Skeleton primitives so each region shows its appropriate skeleton: form label/input rows with a short action bar, titled lists with row actions, falling-width card titles, pill filter chips, and stat-like segment tiles.
+
 ## Dashboard 1.55.17 — Ultra-Text Welcome heading
 
 - Render the Welcome Portal heading with Ultra-Text's WebGPU text pipeline, retain the semantic HTML heading as an accessible fallback, and honor reduced-motion and page-visibility preferences.
