@@ -1939,3 +1939,10 @@ html {
     animation: none !important;
   }
 }
+
+.hc-sonner-reduced-motion [data-sonner-toast],
+.hc-sonner-reduced-motion [data-sonner-toast] * {
+  animation-duration: 0.01ms;
+  animation-iteration-count: 1;
+  transition-duration: 0.01ms;
+}
