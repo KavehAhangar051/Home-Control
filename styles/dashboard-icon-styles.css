@@ -1,5 +1,5 @@
-/* Inkbrush treatment for the currently selected SVG glyph, independent of its source pack. */
-svg.dashboard-icon-inkbrush {
+/* Inkbrush treatment for the selected glyph, independent of its source pack. */
+.dashboard-icon-inkbrush {
   filter: drop-shadow(0.35px 0.65px currentColor);
   stroke-linecap: round;
   stroke-linejoin: round;
