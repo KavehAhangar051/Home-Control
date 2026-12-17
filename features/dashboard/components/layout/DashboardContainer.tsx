@@ -22,7 +22,6 @@ import { useCrossTabSync } from "@/lib/hooks/use-cross-tab-sync";
 import { useGpuDisplayObserver } from "@/lib/hooks/use-gpu-display";
 import DashboardDrawers from "./DashboardDrawers";
 import DashboardMain from "./DashboardMain";
-import { UltraTextDashboardLayer } from "./UltraTextDashboardLayer";
 
 const SIDEBAR_PLACEHOLDER_WIDTHS = ["w-24", "w-20", "w-28", "w-16"] as const;
 
@@ -173,7 +172,6 @@ export default function DashboardContainer() {
             lightWhiteness={lightWhiteness}
             selectedFont={selectedFont}
           />
-          {session && isPostPaintReady && <UltraTextDashboardLayer />}
 
           {!session ? (
             isRestoringSession ? (
