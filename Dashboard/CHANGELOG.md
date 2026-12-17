@@ -1,3 +1,8 @@
+## Dashboard 1.55.19 — Restore native dashboard text
+
+- Revert the dashboard-wide Ultra-Text overlay from 1.55.18 after it caused dashboard text and controls to render incorrectly.
+- Keep the existing Welcome Portal heading treatment and native rendering for all other dashboard content.
+
 ## Dashboard 1.55.18 — Dashboard-wide Ultra-Text rendering
 
 - Render visible dashboard DOM text through one shared Ultra-Text WebGPU layer across workspace sections and popovers, preserving semantic HTML, native editable values, reduced-motion preferences, and plain-text fallback.
