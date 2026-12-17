@@ -110,7 +110,20 @@ export function ExpandableTabs({
   const barRef = useRef<HTMLDivElement>(null);
   const [barWidth, setBarWidth] = useState<number | null>(null);
 
+  const controlled = value !== undefined;
+  const [internal, setInternal] = useState<string | null>(defaultValue);
+  const activeId = controlled ? value : internal;
+  const active = items.find((item) => item.id === activeId && item.content !== null) ?? null;
+  const visualOpenId = active?.id ?? null;
+  const [isPanelAttached, setIsPanelAttached] = useState(Boolean(visualOpenId));
+
   useEffect(() => {
+    // Keep the closed dock's measured width as the expanded shell's fixed width.
+    // Measuring the full-width bar while it is inside that shell creates a ResizeObserver
+    // feedback loop that can make the dock grow to its max-width. Stop as soon as a panel opens,
+    // including the short interval before its attached shell is rendered.
+    if (isPanelAttached || visualOpenId) return;
+
     const bar = barRef.current;
 
     if (!bar) return;
@@ -125,14 +138,7 @@ export function ExpandableTabs({
     observer.observe(bar);
 
     return () => observer.disconnect();
-  }, []);
-
-  const controlled = value !== undefined;
-  const [internal, setInternal] = useState<string | null>(defaultValue);
-  const activeId = controlled ? value : internal;
-  const active = items.find((item) => item.id === activeId && item.content !== null) ?? null;
-  const visualOpenId = active?.id ?? null;
-  const [isPanelAttached, setIsPanelAttached] = useState(Boolean(visualOpenId));
+  }, [isPanelAttached, visualOpenId]);
 
   useEffect(() => {
     if (visualOpenId) setIsPanelAttached(true);
