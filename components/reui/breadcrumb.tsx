@@ -1,4 +1,4 @@
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@/components/ui/dashboard-direct-icons";
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 

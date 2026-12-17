@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderPlus, Minus, Plus, RefreshCw, X } from "lucide-react";
+import { FolderPlus, Minus, Plus, RefreshCw, X } from "@/components/ui/dashboard-direct-icons";
 import React from "react";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { Select } from "@/components/ui/select";

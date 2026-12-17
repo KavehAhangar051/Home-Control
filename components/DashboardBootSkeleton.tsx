@@ -1,4 +1,4 @@
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "@/components/ui/dashboard-direct-icons";
 import { HousePlug } from "@/components/ui/hugeicons-groups/shell";
 
 const SIDEBAR_NAV_SLOTS = [0, 1, 2, 3, 4] as const;

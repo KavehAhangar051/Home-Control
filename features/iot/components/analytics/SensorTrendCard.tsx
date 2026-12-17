@@ -1,6 +1,11 @@
 "use client";
 
-import { Download, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
+import {
+  Download,
+  RefreshCw,
+  TrendingDown,
+  TrendingUp,
+} from "@/components/ui/dashboard-direct-icons";
 import { memo, useId, useMemo } from "react";
 import {
   type SensorChartPoint,

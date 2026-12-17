@@ -11,7 +11,7 @@ import {
   Share2,
   Trash2,
   X,
-} from "lucide-react";
+} from "@/components/ui/dashboard-direct-icons";
 import { AnimatePresence, m } from "motion/react";
 import React from "react";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";

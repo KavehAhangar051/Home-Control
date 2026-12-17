@@ -1,7 +1,7 @@
 "use client";
 // ui.devigner.cc/components/delete-button
 
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/ui/dashboard-direct-icons";
 import { AnimatePresence, m, type Transition } from "motion/react";
 import * as React from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";

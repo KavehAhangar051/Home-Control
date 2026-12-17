@@ -8,7 +8,7 @@
  * 3D floor-grounded blocks (`Z = 0`), with graceful WebGL fallback and full GPU cleanup.
  */
 
-import { FilterX } from "lucide-react";
+import { FilterX } from "@/components/ui/dashboard-direct-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { IoTWorkspaceProps } from "@/features/iot/components/workspace/core/types";

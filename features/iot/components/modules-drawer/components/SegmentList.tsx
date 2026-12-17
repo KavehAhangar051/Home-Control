@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/ui/dashboard-direct-icons";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Effect } from "@/components/animate-ui/primitives/effects";
 import { preloadDissolve } from "@/components/dissolve/dust";

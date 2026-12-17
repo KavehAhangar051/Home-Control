@@ -3,7 +3,9 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { Book, Car, Cast, Clapperboard, HousePlug, Tv, Video } from "lucide-react";
 import { LUCIDE_ICONS_BY_HUGEICON_NAME } from "../components/ui/dashboard-lucide-icons.ts";
+import { PHOSPHOR_ICONS_BY_HUGEICON_NAME } from "../components/ui/dashboard-phosphor-icons.ts";
 import { TABLER_ICONS_BY_HUGEICON_NAME } from "../components/ui/dashboard-tabler-icons.ts";
+import { HUGEICONS_SEGMENT_ICONS } from "../features/iot/utils/hugeiconsSegmentIcons.tsx";
 import { TABLER_SEGMENT_ICONS } from "../features/iot/utils/tablerSegmentIcons.ts";
 import { resolveDashboardIconStyle } from "../lib/dashboardIconStyles.ts";
 
@@ -103,6 +105,51 @@ test("every dashboard and IoT glyph has a local Koboyo Inkbrush SVG", async () =
   }
 });
 
+test("all direct dashboard icon imports resolve through every selectable icon pack", async () => {
+  const source = await readFile(
+    new URL("../components/ui/dashboard-direct-icons.tsx", import.meta.url),
+    "utf8",
+  );
+  const names = [...source.matchAll(/^export const \w+ = wrap\(\w+, "([^"]+)"\);$/gm)].map(
+    ([, name]) => name,
+  );
+  const inkbrushPaths = JSON.parse(
+    await readFile(new URL("../lib/koboyoInkbrushIcons.json", import.meta.url), "utf8"),
+  );
+  const pickerCatalog = await readFile(
+    new URL("../features/iot/utils/iconCatalog.ts", import.meta.url),
+    "utf8",
+  );
+  const missing = {
+    Tabler: names.filter((name) => !TABLER_ICONS_BY_HUGEICON_NAME[name]),
+    Phosphor: names.filter((name) => !PHOSPHOR_ICONS_BY_HUGEICON_NAME[name]),
+    Hugeicons: names.filter((name) => !HUGEICONS_SEGMENT_ICONS[name]),
+    Inkbrush: names.filter((name) => !inkbrushPaths[name]),
+  };
+
+  assert.ok(names.length >= 110, `Expected to audit all direct imports, found ${names.length}`);
+  assert.match(source, /from "lucide-react";/, "Each direct wrapper retains its Lucide fallback");
+  assert.deepEqual(missing, {
+    Tabler: [],
+    Phosphor: [],
+    Hugeicons: [],
+    Inkbrush: [],
+  });
+  const requiredPickerNames = ["Key", "Unlock", "Eye", "Home"];
+  assert.deepEqual(
+    requiredPickerNames.filter((name) => !inkbrushPaths[name]),
+    [],
+    "Key, unlock, presence sensor and home picker glyphs must remain visible in Inkbrush",
+  );
+  assert.deepEqual(
+    requiredPickerNames.filter(
+      (name) => !new RegExp(`entry\\(\\"[^\\"]+\\", \\"${name}\\"`).test(pickerCatalog),
+    ),
+    [],
+    "Key, unlock, presence sensor and home must remain selectable in the segment icon picker",
+  );
+});
+
 test("local Inkbrush mask rendering supports SVG boxes and the GitHub Pages base path", async () => {
   const renderer = await readFile(
     new URL("../components/ui/inkbrush-icon.tsx", import.meta.url),
@@ -112,6 +159,9 @@ test("local Inkbrush mask rendering supports SVG boxes and the GitHub Pages base
 
   assert.match(renderer, /<span\b/);
   assert.match(renderer, /maskImage/);
+  assert.match(renderer, /maskSize: "84% 84%"/);
+  assert.match(renderer, /hasWidthClass/);
+  assert.match(renderer, /hasHeightClass/);
   assert.match(renderer, /NEXT_PUBLIC_DASHBOARD_BASE_PATH/);
   assert.match(
     nextConfig,

@@ -1,6 +1,6 @@
 "use client";
 
-import { Play, Sparkles, Square } from "lucide-react";
+import { Play, Sparkles, Square } from "@/components/ui/dashboard-direct-icons";
 import { memo } from "react";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";

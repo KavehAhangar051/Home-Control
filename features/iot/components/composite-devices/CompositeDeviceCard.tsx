@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil } from "lucide-react";
+import { Pencil } from "@/components/ui/dashboard-direct-icons";
 import { m } from "motion/react";
 import React, { useCallback, useMemo } from "react";
 import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";

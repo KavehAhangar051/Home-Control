@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Power } from "lucide-react";
+import { ChevronDown, Power } from "@/components/ui/dashboard-direct-icons";
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";

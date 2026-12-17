@@ -13,7 +13,7 @@ import {
   Tablet,
   Trash2,
   ZoomOut,
-} from "lucide-react";
+} from "@/components/ui/dashboard-direct-icons";
 import { AnimatePresence, m } from "motion/react";
 import type React from "react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";

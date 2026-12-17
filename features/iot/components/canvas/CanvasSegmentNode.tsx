@@ -1,6 +1,6 @@
 "use client";
 
-import { GripHorizontal } from "lucide-react";
+import { GripHorizontal } from "@/components/ui/dashboard-direct-icons";
 import { m } from "motion/react";
 import React, { useCallback, useMemo } from "react";
 import { Card } from "@/components/ui/card";

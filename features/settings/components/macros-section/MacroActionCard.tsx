@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Cpu, Globe } from "lucide-react";
+import { ArrowDown, ArrowUp, Cpu, Globe } from "@/components/ui/dashboard-direct-icons";
 import { useId } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Button } from "@/components/ui/button";

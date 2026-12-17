@@ -1,6 +1,6 @@
 "use client";
 
-import { Layers3, Palette } from "lucide-react";
+import { Layers3, Palette } from "@/components/ui/dashboard-direct-icons";
 import { Activity, useState } from "react";
 import { Button } from "@/components/ui/button";
 import GroupPersonalizationSection from "./GroupPersonalizationSection";

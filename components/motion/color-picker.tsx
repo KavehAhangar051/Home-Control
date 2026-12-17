@@ -1,7 +1,7 @@
 "use client";
 // beui.dev/components/motion/color-picker
 
-import { Pipette } from "lucide-react";
+import { Pipette } from "@/components/ui/dashboard-direct-icons";
 import {
   AnimatePresence,
   arc,

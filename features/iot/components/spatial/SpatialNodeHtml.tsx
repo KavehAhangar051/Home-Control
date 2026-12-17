@@ -8,7 +8,7 @@
  * with strict pointer isolation so controls never fight 3D OrbitControls or node drag.
  */
 
-import { ArrowUpDown, GripHorizontal, Pencil } from "lucide-react";
+import { ArrowUpDown, GripHorizontal, Pencil } from "@/components/ui/dashboard-direct-icons";
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Card } from "@/components/ui/card";

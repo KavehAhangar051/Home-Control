@@ -1,6 +1,6 @@
 "use client";
 
-import { Cpu, Plus, X } from "lucide-react";
+import { Cpu, Plus, X } from "@/components/ui/dashboard-direct-icons";
 import type React from "react";
 import { useId } from "react";
 import { Alert } from "@/components/reui/alert";

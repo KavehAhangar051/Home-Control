@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutGrid as IconModeGlyph, Smile, X } from "lucide-react";
+import { LayoutGrid as IconModeGlyph, Smile, X } from "@/components/ui/dashboard-direct-icons";
 import { AnimatePresence, m, type Transition } from "motion/react";
 import React, {
   type CSSProperties,
