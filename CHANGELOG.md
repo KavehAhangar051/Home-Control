@@ -1,3 +1,7 @@
+## Dashboard 1.55.16 — Group selector visibility
+
+- Give group selectors enough room to show seven choices on typical screens while preserving viewport limits and scrolling for longer lists.
+
 ## Dashboard 1.55.4 — Dock-to-sheet continuity
 
 - Square the dock's upper edge while its attached sheet is open, keeping the sheet and dock visually joined throughout the reverse close animation.
