@@ -1,4 +1,4 @@
-import { LoaderCircle } from "@/components/ui/dashboard-direct-icons";
+import { LoaderCircle } from "lucide-react";
 import { HousePlug } from "@/components/ui/hugeicons-groups/shell";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -10,9 +10,9 @@ const INNER_TILE_SLOTS = [0, 1] as const;
  * Renders the initial application boot skeleton matching the exact RTL sidebar,
  * breadcrumb header, group-filter strip, concentric group/segment cards, and footer chrome.
  *
- * Built from the ReUI `Skeleton` primitives sized to the real chrome: sidebar list
- * rows, falling-width card title bars, `rounded-full` pill filters, and stat-like
- * segment tiles.
+ * Built from the ReUI `Skeleton` patterns: Avatar Info group headers (circular
+ * avatar beside falling-width text bars), Stats Row metric tiles (label over a
+ * tall value bar and a caption line), and `rounded-full` pill filters.
  */
 export default function DashboardBootSkeleton() {
   return (
@@ -96,9 +96,10 @@ export default function DashboardBootSkeleton() {
                 key={groupSlot}
                 className="flex flex-col rounded-3xl border border-foreground/12 bg-card sm:rounded-[28px]"
               >
+                {/* ReUI Avatar Info header: circular avatar beside falling-width text bars */}
                 <div className="flex items-center justify-between border-b border-foreground/10 px-4 py-3">
                   <div className="flex items-center gap-2.5">
-                    <Skeleton className="size-8 rounded-xl border border-foreground/10 bg-foreground/16" />
+                    <Skeleton className="size-8 shrink-0 rounded-full bg-foreground/16" />
                     <div className="space-y-1.5">
                       <Skeleton className="h-3.5 w-24 rounded bg-foreground/20" />
                       <Skeleton className="h-2.5 w-14 rounded bg-foreground/14" />
@@ -110,24 +111,16 @@ export default function DashboardBootSkeleton() {
                   </div>
                 </div>
 
+                {/* ReUI Stats Row metric tiles: label over a tall value bar and a caption line */}
                 <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 sm:gap-4 sm:p-4">
                   {INNER_TILE_SLOTS.map((tileSlot) => (
                     <div
                       key={tileSlot}
-                      className="flex min-h-[108px] flex-col justify-between rounded-xl border border-foreground/12 bg-secondary/75 p-3.5"
+                      className="flex min-h-[108px] flex-col justify-center gap-2 rounded-xl border border-foreground/12 bg-secondary/75 p-3.5"
                     >
-                      <div className="flex items-center gap-2.5">
-                        <Skeleton className="size-10 shrink-0 rounded-xl border border-foreground/10 bg-foreground/16" />
-                        <Skeleton className="h-4 w-24 rounded bg-foreground/18" />
-                      </div>
-
-                      <div className="flex items-center justify-between pt-3">
-                        <div className="flex items-center gap-2">
-                          <Skeleton className="size-2 rounded-full bg-foreground/25" />
-                          <Skeleton className="h-3 w-16 rounded bg-foreground/14" />
-                        </div>
-                        <Skeleton className="h-6 w-11 rounded-md border border-foreground/10 bg-foreground/16" />
-                      </div>
+                      <Skeleton className="h-3 w-16 rounded bg-foreground/14" />
+                      <Skeleton className="h-8 w-24 rounded bg-foreground/20" />
+                      <Skeleton className="h-3 w-20 rounded bg-foreground/14" />
                     </div>
                   ))}
                 </div>

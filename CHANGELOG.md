@@ -1,3 +1,7 @@
+## Dashboard 1.55.20 — ReUI skeleton patterns per region
+
+- Give every dashboard loading state the ReUI skeleton pattern that matches its content: Form label/input stacks closed by a short action bar, List With Actions rows with circular avatars and dividers, Avatar Info headers with falling-width text bars, Stats Row metric tiles, and dedicated Profile Page and Data Table loaders for the profile and users sections.
+
 ## Dashboard 1.55.19 — Restore native dashboard text
 
 - Revert the dashboard-wide Ultra-Text overlay from 1.55.18 after it caused dashboard text and controls to render incorrectly.
