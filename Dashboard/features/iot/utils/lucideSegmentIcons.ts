@@ -354,7 +354,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
 
     if (selectedIconStyle === "inkbrush") {
       return React.createElement(InkbrushIcon, {
-        ref,
+        ref: ref as React.Ref<HTMLSpanElement>,
         name: displayName,
         size: Number(size) || 24,
         color,
