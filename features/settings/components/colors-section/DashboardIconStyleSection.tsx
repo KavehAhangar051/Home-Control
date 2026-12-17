@@ -3,18 +3,18 @@
 import { useId } from "react";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { usePreferencesStore } from "@/features/iot";
-import { DOCK_ICON_STYLE_OPTIONS } from "@/lib/dockIconStyles";
+import { DASHBOARD_ICON_STYLE_OPTIONS } from "@/lib/dashboardIconStyles";
 import { triggerHaptic } from "@/lib/haptics";
 
-export default function DockIconStyleSection() {
+export default function DashboardIconStyleSection() {
   const groupId = useId();
-  const selectedStyle = usePreferencesStore((state) => state.dockIconStyle);
-  const setDockIconStyle = usePreferencesStore((state) => state.setDockIconStyle);
+  const selectedStyle = usePreferencesStore((state) => state.dashboardIconStyle);
+  const setDashboardIconStyle = usePreferencesStore((state) => state.setDashboardIconStyle);
 
-  const handleSelect = (style: (typeof DOCK_ICON_STYLE_OPTIONS)[number]["id"]) => {
+  const handleSelect = (style: (typeof DASHBOARD_ICON_STYLE_OPTIONS)[number]["id"]) => {
     if (selectedStyle === style) return;
 
-    setDockIconStyle(style);
+    setDashboardIconStyle(style);
     triggerHaptic("tap");
   };
 
@@ -22,17 +22,17 @@ export default function DockIconStyleSection() {
     <section className="space-y-2.5" aria-labelledby={`${groupId}-heading`} dir="rtl">
       <div className="space-y-1">
         <h3 id={`${groupId}-heading`} className="heading-group">
-          سبک آیکون‌های داک
+          سبک آیکون‌های داشبورد
         </h3>
         <p id={`${groupId}-description`} className="text-xs leading-5 text-text-muted">
-          پک آیکون موردنظرت را برای نوار داک انتخاب کن.
+          یک پک آیکون برای استفاده در سراسر داشبورد انتخاب کن.
         </p>
       </div>
 
       <fieldset aria-describedby={`${groupId}-description`} className="min-w-0">
-        <legend className="sr-only">انتخاب پک آیکون داک</legend>
+        <legend className="sr-only">انتخاب پک آیکون داشبورد</legend>
         <div className="grid min-w-0 grid-cols-1 gap-2 @sm/settings-card:grid-cols-3">
-          {DOCK_ICON_STYLE_OPTIONS.map((option) => {
+          {DASHBOARD_ICON_STYLE_OPTIONS.map((option) => {
             const isSelected = selectedStyle === option.id;
             const inputId = `${groupId}-${option.id}`;
 
@@ -41,7 +41,7 @@ export default function DockIconStyleSection() {
                 <input
                   id={inputId}
                   type="radio"
-                  name={`${groupId}-dock-icon-style`}
+                  name={`${groupId}-dashboard-icon-style`}
                   value={option.id}
                   checked={isSelected}
                   onChange={() => handleSelect(option.id)}
