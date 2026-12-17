@@ -1,3 +1,7 @@
+## Dashboard 1.55.17 — Ultra-Text Welcome heading
+
+- Render the Welcome Portal heading with Ultra-Text's WebGPU text pipeline, retain the semantic HTML heading as an accessible fallback, and honor reduced-motion and page-visibility preferences.
+
 ## Dashboard 1.55.16 — Group selector visibility
 
 - Give group selectors enough room to show seven choices on typical screens while preserving viewport limits and scrolling for longer lists.
