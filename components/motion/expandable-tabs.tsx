@@ -134,9 +134,19 @@ export function ExpandableTabs({
   const activeId = controlled ? value : internal;
   const active = items.find((item) => item.id === activeId && item.content !== null) ?? null;
   const visualOpenId = active?.id ?? null;
+  const [isPanelAttached, setIsPanelAttached] = useState(Boolean(visualOpenId));
+
+  useEffect(() => {
+    if (visualOpenId) setIsPanelAttached(true);
+  }, [visualOpenId]);
+
+  const handlePanelExitComplete = useCallback(() => {
+    if (!visualOpenId) setIsPanelAttached(false);
+  }, [visualOpenId]);
 
   const setActive = useCallback(
     (next: string | null) => {
+      if (next) setIsPanelAttached(true);
       if (!controlled) setInternal(next);
       onValueChange?.(next);
     },
@@ -215,7 +225,7 @@ export function ExpandableTabs({
       className={cn("relative flex flex-col items-center", className, classNames?.root)}
     >
       {/* The sheet is positioned above the dock; opening never moves or resizes the bar. */}
-      <AnimatePresence mode="popLayout" initial={false}>
+      <AnimatePresence mode="popLayout" initial={false} onExitComplete={handlePanelExitComplete}>
         {active ? (
           <m.section
             ref={setPanelRef}
@@ -266,6 +276,7 @@ export function ExpandableTabs({
         ref={barRef}
         className={cn(
           "relative z-20 isolate flex h-13 min-[360px]:h-14 max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] items-center justify-between gap-0.5 min-[360px]:gap-1 rounded-[24px] min-[360px]:rounded-[26px] border border-border-color bg-card-bg-solid px-1 min-[360px]:px-1.5 py-1.5 shadow-lg md:bg-card-bg-solid/95 md:shadow-2xl md:backdrop-blur-xl",
+          isPanelAttached && "rounded-t-none border-t-0",
           classNames?.bar,
         )}
       >

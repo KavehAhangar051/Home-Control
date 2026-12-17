@@ -1,3 +1,7 @@
+## Dashboard 1.55.4 — Dock-to-sheet continuity
+
+- Square the dock's upper edge while its attached sheet is open, keeping the sheet and dock visually joined throughout the reverse close animation.
+
 ## Dashboard 1.55.3 — Fixed dock and attached sheet
 
 - Keep dock buttons and icons stationary while contextual content slides up from and closes back to the bar's top edge.
