@@ -33,6 +33,7 @@ import FontSection from "../font-section/FontSection";
 import Accent4CycleToggle from "./Accent4CycleToggle";
 import AnimationsToggle from "./AnimationsToggle";
 import DashboardThemeSection from "./DashboardThemeSection";
+import DockIconStyleSection from "./DockIconStyleSection";
 import SliderStyleSection from "./SliderStyleSection";
 
 const QUICK_SWATCHES = [
@@ -242,6 +243,7 @@ export default function ColorsSection() {
   const resetColors = useIoTStore((state) => state.resetColors);
   const resetFont = useIoTStore((state) => state.resetFont);
   const resetSliderStyle = usePreferencesStore((state) => state.resetSliderStyle);
+  const resetDockIconStyle = usePreferencesStore((state) => state.resetDockIconStyle);
   const resetDashboardTheme = usePreferencesStore((state) => state.resetDashboardTheme);
   const themeTransitionVariant = usePreferencesStore((state) => state.themeTransitionVariant);
   const setThemeTransitionVariant = usePreferencesStore((state) => state.setThemeTransitionVariant);
@@ -303,6 +305,7 @@ export default function ColorsSection() {
     usePreferencesStore.getState().resetAccent4Cycle();
     resetFont();
     resetSliderStyle();
+    resetDockIconStyle();
     resetThemeTransitionVariant();
     setThemePreset(DEFAULT_THEME_PRESET_ID);
     resetDashboardTheme();
@@ -355,6 +358,7 @@ export default function ColorsSection() {
       </section>
 
       <DashboardThemeSection />
+      <DockIconStyleSection />
 
       <section className="space-y-fluid-xs">
         <FontSection />
