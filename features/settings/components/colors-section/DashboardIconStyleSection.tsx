@@ -1,48 +1,38 @@
 "use client";
 
+import Image from "next/image";
 import { useId } from "react";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
+import { House } from "@/components/ui/hugeicons-groups/navigation";
 import { usePreferencesStore } from "@/features/iot";
 import { DASHBOARD_ICON_STYLE_OPTIONS, type DashboardIconStyle } from "@/lib/dashboardIconStyles";
 import { triggerHaptic } from "@/lib/haptics";
 
-const HOME_ICON_PATH = "M3.5 10.75 12 3.5l8.5 7.25M5.5 9.5V20.5H18.5V9.5M10 20.5v-6h4v6";
+const STYLE_ICON_PREVIEW_URLS: Partial<Record<DashboardIconStyle, string>> = {
+  blockprint: "https://koboyo.com/icons/svg/blockprint-house.svg",
+  inkbrush: "https://koboyo.com/icons/svg/inkbrush-house.svg",
+};
 
 function DashboardIconPreview({ style }: { style: DashboardIconStyle }) {
-  const isPrintStyle = style === "blockprint";
-  const isBrushStyle = style === "inkbrush";
+  const koboyoIconUrl = STYLE_ICON_PREVIEW_URLS[style];
 
   return (
     <span
       aria-hidden="true"
-      className="grid size-12 shrink-0 place-items-center rounded-xl border border-border-color bg-bg-main text-accent3"
+      className="grid size-12 shrink-0 place-items-center rounded-xl border border-border-color bg-white text-accent3"
     >
-      <svg
-        viewBox="0 0 24 24"
-        className="size-7 overflow-visible"
-        fill="none"
-        data-dashboard-icon-preview="true"
-      >
-        <title>نمونه‌ی خانه</title>
-        {isBrushStyle && (
-          <path
-            d={HOME_ICON_PATH}
-            transform="translate(0.3 -0.25)"
-            stroke="currentColor"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            opacity="0.28"
-          />
-        )}
-        <path
-          d={HOME_ICON_PATH}
-          stroke="currentColor"
-          strokeWidth={isPrintStyle ? 2.8 : isBrushStyle ? 1.9 : 1.7}
-          strokeLinecap={isPrintStyle ? "square" : "round"}
-          strokeLinejoin={isPrintStyle ? "miter" : "round"}
+      {koboyoIconUrl ? (
+        <Image
+          src={koboyoIconUrl}
+          alt=""
+          width={28}
+          height={28}
+          className="size-7 object-contain"
+          unoptimized
         />
-      </svg>
+      ) : (
+        <House className="size-7" />
+      )}
     </span>
   );
 }
@@ -66,8 +56,8 @@ export default function DashboardIconStyleSection() {
           سبک آیکون‌های داشبورد
         </h3>
         <p id={`${groupId}-description`} className="text-xs leading-5 text-text-muted">
-          یک سبک آیکون برای سراسر داشبورد انتخاب کن؛ نمونه‌ی خانه در هر گزینه یکسان است تا تفاوت
-          سبک‌ها را راحت‌تر مقایسه کنی.
+          یک سبک آیکون برای سراسر داشبورد انتخاب کن؛ نمونهٔ هر گزینه مستقیماً از همان مجموعه گرفته شده
+          است.
         </p>
       </div>
 

@@ -130,11 +130,6 @@ export default function DashboardContainer() {
   const darkBlackness = useIoTStore((s) => s.darkBlackness);
   const lightWhiteness = useIoTStore((s) => s.lightWhiteness);
   const selectedFont = useIoTStore((s) => s.selectedFont);
-  const dashboardIconStyle = usePreferencesStore((s) => s.dashboardIconStyle);
-
-  useEffect(() => {
-    document.documentElement.dataset.dashboardIconStyle = dashboardIconStyle;
-  }, [dashboardIconStyle]);
 
   useEffect(() => {
     void initializeAuthStatus();
