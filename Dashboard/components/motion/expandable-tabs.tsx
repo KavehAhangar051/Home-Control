@@ -2,9 +2,8 @@
 
 /**
  * @file components/motion/expandable-tabs.tsx
- * @description Compositor-driven floating Dock bar with a gliding active pill and a
- * spring-animated contextual panel anchored above the bar. Avoids multi-node FLIP layout
- * recalculation and per-frame backdrop-blur stalls on mobile WebViews.
+ * @description Floating Dock bar with a gliding active pill and an expandable contextual
+ * panel that grows upward from the bar as one connected surface.
  */
 
 import { AnimatePresence, m, type PanInfo, type Variants } from "motion/react";
@@ -75,21 +74,20 @@ const PANEL_ENTER_TRANSITION = { type: "spring", stiffness: 420, damping: 36, ma
 const PANEL_EXIT_TRANSITION = { duration: 0.24, ease: [0.4, 0, 1, 1] } as const;
 
 const PANEL_VARIANTS: Variants = {
-  enter: { y: "100%", opacity: 0.98 },
-  center: { y: 0, opacity: 1, transition: PANEL_ENTER_TRANSITION },
-  exit: { y: "100%", opacity: 0.98, transition: PANEL_EXIT_TRANSITION },
+  enter: { height: 0, opacity: 0 },
+  center: { height: "auto", opacity: 1, transition: PANEL_ENTER_TRANSITION },
+  exit: { height: 0, opacity: 0, transition: PANEL_EXIT_TRANSITION },
 };
 
 const REDUCED_PANEL_VARIANTS: Variants = {
-  enter: { y: 0, opacity: 0 },
-  center: { y: 0, opacity: 1, transition: { duration: 0.12 } },
-  exit: { y: 0, opacity: 0, transition: { duration: 0.12 } },
+  enter: { height: 0, opacity: 0 },
+  center: { height: "auto", opacity: 1, transition: { duration: 0.12 } },
+  exit: { height: 0, opacity: 0, transition: { duration: 0.12 } },
 };
 
 /**
  * Floating Dock + Expandable Tabs navigation surface.
- * Keeps the bottom bar geometry stable while the floating panel rises from the dock
- * as one surface, animating only compositor-friendly transform and opacity properties.
+ * The bar stays anchored to the viewport bottom while the connected panel expands upward.
  */
 export function ExpandableTabs({
   items,
@@ -184,28 +182,6 @@ export function ExpandableTabs({
     };
   }, [visualOpenId]);
 
-  const panelRef = useRef<HTMLElement>(null);
-
-  const setPanelWillChange = useCallback((activeHint: boolean) => {
-    const el = panelRef.current;
-
-    if (el) {
-      el.style.willChange = activeHint ? "transform, opacity" : "auto";
-    }
-  }, []);
-
-  const setPanelRef = useCallback(
-    (element: HTMLElement | null) => {
-      panelRef.current = element;
-      if (element && !reduce) setPanelWillChange(true);
-    },
-    [reduce, setPanelWillChange],
-  );
-
-  const handlePanelDragStart = useCallback(() => {
-    setPanelWillChange(true);
-  }, [setPanelWillChange]);
-
   const handlePanelDragEnd = useCallback(
     (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
       if (info.offset.y > 40 || info.velocity.y > 260) {
@@ -222,13 +198,21 @@ export function ExpandableTabs({
     <div
       ref={rootRef}
       dir={dir}
-      className={cn("relative flex flex-col items-center", className, classNames?.root)}
+      style={{
+        width: barWidth === null ? undefined : barWidth + (isPanelAttached ? 2 : 0),
+      }}
+      className={cn(
+        "relative flex flex-col items-center",
+        isPanelAttached &&
+          "box-border max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-[26px] border border-border-color bg-card-bg-solid shadow-lg",
+        className,
+        classNames?.root,
+      )}
     >
-      {/* The sheet is positioned above the dock; opening never moves or resizes the bar. */}
-      <AnimatePresence mode="popLayout" initial={false} onExitComplete={handlePanelExitComplete}>
+      {/* The panel participates in layout, so its height grows upward from the fixed bottom bar. */}
+      <AnimatePresence mode="wait" initial={false} onExitComplete={handlePanelExitComplete}>
         {active ? (
           <m.section
-            ref={setPanelRef}
             key={active.id}
             id={`${panelId}-panel`}
             aria-labelledby={`${panelId}-panel-heading`}
@@ -237,22 +221,17 @@ export function ExpandableTabs({
             dragConstraints={{ top: 0, bottom: 110 }}
             dragElastic={{ top: 0.05, bottom: 0.25 }}
             dragSnapToOrigin
-            onDragStart={handlePanelDragStart}
             onDragEnd={handlePanelDragEnd}
-            onAnimationStart={() => setPanelWillChange(true)}
-            onAnimationComplete={() => setPanelWillChange(false)}
             variants={panelVariants}
             initial="enter"
             animate="center"
             exit="exit"
             style={{
-              transformOrigin: "bottom center",
-              backfaceVisibility: "hidden",
-              width: barWidth ?? "100%",
+              width: "100%",
               maxHeight: "min(62dvh, 34rem)",
             }}
             className={cn(
-              "absolute inset-x-0 bottom-full z-10 box-border min-h-48 max-h-full max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-t-[26px] border border-b-0 border-border-color bg-card-bg-solid px-3 pt-3 pb-3 shadow-[0_18px_48px_-18px_rgba(0,0,0,0.5)] touch-pan-x",
+              "relative z-10 box-border shrink-0 overflow-y-auto overscroll-contain px-3 pt-3 pb-3 touch-pan-x",
               classNames?.panel,
             )}
           >
@@ -276,7 +255,7 @@ export function ExpandableTabs({
         ref={barRef}
         className={cn(
           "relative z-20 isolate flex h-13 min-[360px]:h-14 max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] items-center justify-between gap-0.5 min-[360px]:gap-1 rounded-[24px] min-[360px]:rounded-[26px] border border-border-color bg-card-bg-solid px-1 min-[360px]:px-1.5 py-1.5 shadow-lg md:bg-card-bg-solid/95 md:shadow-2xl md:backdrop-blur-xl",
-          isPanelAttached && "rounded-t-none border-t-0",
+          isPanelAttached && "w-full rounded-none border-0 bg-transparent shadow-none",
           classNames?.bar,
         )}
       >
