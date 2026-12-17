@@ -1,3 +1,7 @@
+## Dashboard 1.55.3 — Fixed dock and attached sheet
+
+- Keep dock buttons and icons stationary while contextual content slides up from and closes back to the bar's top edge.
+
 ## Dashboard 1.55.2 — Dock shutter morph
 
 - Recreate the historical unified dock morph with a clear bottom-anchored shutter reveal: the panel unfolds upward from the bar and folds back into it.

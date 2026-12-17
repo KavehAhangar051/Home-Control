@@ -71,30 +71,19 @@ export interface ExpandableTabsProps {
   classNames?: ExpandableTabsClassNames;
 }
 
-const SHELL_SPRING = { type: "spring", duration: 0.45, bounce: 0 } as const;
-const DOCK_SHUTTER_CLOSED = "inset(100% 0% 0% 0% round 26px 26px 0px 0px)";
-const DOCK_SHUTTER_OPEN = "inset(0% 0% 0% 0% round 26px 26px 0px 0px)";
-const PANEL_ENTER_TRANSITION = { duration: 0.42, ease: [0.2, 0, 0.2, 1] } as const;
-const PANEL_EXIT_TRANSITION = { duration: 0.32, ease: [0.4, 0, 1, 1] } as const;
+const PANEL_ENTER_TRANSITION = { type: "spring", stiffness: 420, damping: 36, mass: 0.9 } as const;
+const PANEL_EXIT_TRANSITION = { duration: 0.24, ease: [0.4, 0, 1, 1] } as const;
 
 const PANEL_VARIANTS: Variants = {
-  enter: { opacity: 1, clipPath: DOCK_SHUTTER_CLOSED },
-  center: {
-    opacity: 1,
-    clipPath: DOCK_SHUTTER_OPEN,
-    transition: PANEL_ENTER_TRANSITION,
-  },
-  exit: {
-    opacity: 1,
-    clipPath: DOCK_SHUTTER_CLOSED,
-    transition: PANEL_EXIT_TRANSITION,
-  },
+  enter: { y: "100%", opacity: 0.98 },
+  center: { y: 0, opacity: 1, transition: PANEL_ENTER_TRANSITION },
+  exit: { y: "100%", opacity: 0.98, transition: PANEL_EXIT_TRANSITION },
 };
 
 const REDUCED_PANEL_VARIANTS: Variants = {
-  enter: { opacity: 0 },
-  center: { opacity: 1, transition: { duration: 0 } },
-  exit: { opacity: 0, transition: { duration: 0 } },
+  enter: { y: 0, opacity: 0 },
+  center: { y: 0, opacity: 1, transition: { duration: 0.12 } },
+  exit: { y: 0, opacity: 0, transition: { duration: 0.12 } },
 };
 
 /**
@@ -145,15 +134,6 @@ export function ExpandableTabs({
   const activeId = controlled ? value : internal;
   const active = items.find((item) => item.id === activeId && item.content !== null) ?? null;
   const visualOpenId = active?.id ?? null;
-  const [panelJoined, setPanelJoined] = useState(Boolean(visualOpenId));
-
-  useEffect(() => {
-    if (visualOpenId) setPanelJoined(true);
-  }, [visualOpenId]);
-
-  const handlePanelExitComplete = useCallback(() => {
-    if (!visualOpenId) setPanelJoined(false);
-  }, [visualOpenId]);
 
   const setActive = useCallback(
     (next: string | null) => {
@@ -229,26 +209,13 @@ export function ExpandableTabs({
   const panelVariants = reduce ? REDUCED_PANEL_VARIANTS : PANEL_VARIANTS;
 
   return (
-    <m.div
+    <div
       ref={rootRef}
       dir={dir}
-      layout={!reduce}
-      layoutDependency={visualOpenId}
-      transition={reduce ? { duration: 0 } : { layout: SHELL_SPRING }}
-      style={{
-        transformOrigin: "bottom center",
-        backfaceVisibility: "hidden",
-        contain: "layout style",
-      }}
-      className={cn(
-        "relative flex flex-col items-center overflow-hidden rounded-[26px] border border-border-color bg-card-bg-solid shadow-lg",
-        panelJoined ? "gap-0" : "gap-3",
-        className,
-        classNames?.root,
-      )}
+      className={cn("relative flex flex-col items-center", className, classNames?.root)}
     >
-      {/* Context panel and bar share one spring-morphing shell, as in the original dock motion. */}
-      <AnimatePresence mode="popLayout" initial={false} onExitComplete={handlePanelExitComplete}>
+      {/* The sheet is positioned above the dock; opening never moves or resizes the bar. */}
+      <AnimatePresence mode="popLayout" initial={false}>
         {active ? (
           <m.section
             ref={setPanelRef}
@@ -271,12 +238,11 @@ export function ExpandableTabs({
             style={{
               transformOrigin: "bottom center",
               backfaceVisibility: "hidden",
-              contain: "layout style",
-              width: barWidth ?? "calc(100vw - 1rem)",
+              width: barWidth ?? "100%",
               maxHeight: "min(62dvh, 34rem)",
             }}
             className={cn(
-              "box-border min-h-48 max-h-full max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain bg-transparent px-3 pt-3 pb-3 touch-pan-x",
+              "absolute inset-x-0 bottom-full z-10 box-border min-h-48 max-h-full max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-t-[26px] border border-b-0 border-border-color bg-card-bg-solid px-3 pt-3 pb-3 shadow-[0_18px_48px_-18px_rgba(0,0,0,0.5)] touch-pan-x",
               classNames?.panel,
             )}
           >
@@ -299,7 +265,7 @@ export function ExpandableTabs({
       <div
         ref={barRef}
         className={cn(
-          "relative isolate flex h-13 min-[360px]:h-14 max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] items-center justify-between gap-0.5 min-[360px]:gap-1 px-1 min-[360px]:px-1.5 py-1.5",
+          "relative z-20 isolate flex h-13 min-[360px]:h-14 max-w-[calc(100vw-1rem)] min-[360px]:max-w-[calc(100vw-1.5rem)] items-center justify-between gap-0.5 min-[360px]:gap-1 rounded-[24px] min-[360px]:rounded-[26px] border border-border-color bg-card-bg-solid px-1 min-[360px]:px-1.5 py-1.5 shadow-lg md:bg-card-bg-solid/95 md:shadow-2xl md:backdrop-blur-xl",
           classNames?.bar,
         )}
       >
@@ -373,6 +339,6 @@ export function ExpandableTabs({
 
         {trailing ? <div className="flex shrink-0 items-center gap-0.5">{trailing}</div> : null}
       </div>
-    </m.div>
+    </div>
   );
 }
