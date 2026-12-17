@@ -17,7 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
+import { SPRING_LAYOUT } from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
@@ -72,16 +72,22 @@ export interface ExpandableTabsProps {
 }
 
 const SHELL_SPRING = { type: "spring", duration: 0.45, bounce: 0 } as const;
-const PANEL_ENTER_TRANSITION = { type: "spring", duration: 0.38, bounce: 0 } as const;
+const DOCK_SHUTTER_CLOSED = "inset(100% 0% 0% 0% round 26px 26px 0px 0px)";
+const DOCK_SHUTTER_OPEN = "inset(0% 0% 0% 0% round 26px 26px 0px 0px)";
+const PANEL_ENTER_TRANSITION = { duration: 0.42, ease: [0.2, 0, 0.2, 1] } as const;
+const PANEL_EXIT_TRANSITION = { duration: 0.32, ease: [0.4, 0, 1, 1] } as const;
 
 const PANEL_VARIANTS: Variants = {
-  enter: { y: -8, scale: 0.98, opacity: 0 },
-  center: { y: 0, scale: 1, opacity: 1, transition: PANEL_ENTER_TRANSITION },
+  enter: { opacity: 1, clipPath: DOCK_SHUTTER_CLOSED },
+  center: {
+    opacity: 1,
+    clipPath: DOCK_SHUTTER_OPEN,
+    transition: PANEL_ENTER_TRANSITION,
+  },
   exit: {
-    y: -6,
-    scale: 0.98,
-    opacity: 0,
-    transition: { duration: 0.2, ease: EASE_OUT },
+    opacity: 1,
+    clipPath: DOCK_SHUTTER_CLOSED,
+    transition: PANEL_EXIT_TRANSITION,
   },
 };
 
