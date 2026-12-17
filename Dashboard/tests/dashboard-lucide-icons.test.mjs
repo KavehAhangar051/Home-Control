@@ -7,7 +7,10 @@ import { PHOSPHOR_ICONS_BY_HUGEICON_NAME } from "../components/ui/dashboard-phos
 import { TABLER_ICONS_BY_HUGEICON_NAME } from "../components/ui/dashboard-tabler-icons.ts";
 import { HUGEICONS_SEGMENT_ICONS } from "../features/iot/utils/hugeiconsSegmentIcons.tsx";
 import { TABLER_SEGMENT_ICONS } from "../features/iot/utils/tablerSegmentIcons.ts";
-import { resolveDashboardIconStyle } from "../lib/dashboardIconStyles.ts";
+import {
+  DASHBOARD_ICON_STYLE_OPTIONS,
+  resolveDashboardIconStyle,
+} from "../lib/dashboardIconStyles.ts";
 
 const GROUP_FILES = [
   "../components/ui/hugeicons-groups/controls.tsx",
@@ -74,6 +77,12 @@ test("every dashboard and IoT glyph has a local Koboyo Inkbrush SVG", async () =
   const sourcePaths = JSON.parse(
     await readFile(new URL("../lib/koboyoInkbrushIconSources.json", import.meta.url), "utf8"),
   );
+  const blockprintPaths = JSON.parse(
+    await readFile(new URL("../lib/koboyoBlockprintIcons.json", import.meta.url), "utf8"),
+  );
+  const blockprintSourcePaths = JSON.parse(
+    await readFile(new URL("../lib/koboyoBlockprintIconSources.json", import.meta.url), "utf8"),
+  );
   const allNames = new Set([...dashboardNames, ...segmentNames]);
 
   assert.ok(allNames.size >= 250, `Unexpected Inkbrush catalog size: ${allNames.size}`);
@@ -85,23 +94,40 @@ test("every dashboard and IoT glyph has a local Koboyo Inkbrush SVG", async () =
   assert.deepEqual(
     [...allNames].filter((name) => !sourcePaths[name]?.sourcePath),
     [],
-    "Every local glyph must record its selected source collection path",
+    "Every local Inkbrush glyph must record its selected source collection path",
   );
   assert.deepEqual(
-    [...allNames].filter(
-      (name) =>
-        !["exact", "closest-semantic-match"].includes(sourcePaths[name]?.match) ||
-        (sourcePaths[name]?.match === "closest-semantic-match" && !sourcePaths[name]?.note),
-    ),
+    [...allNames].filter((name) => !blockprintPaths[name]),
     [],
-    "Non-exact matches must be explicitly identified and explained",
+    "Every dashboard and segment glyph must resolve to a local Blockprint SVG",
   );
+  assert.deepEqual(
+    [...allNames].filter((name) => !blockprintSourcePaths[name]?.sourcePath),
+    [],
+    "Every Blockprint glyph must record its selected source collection path",
+  );
+  for (const [label, records] of [
+    ["Inkbrush", sourcePaths],
+    ["Blockprint", blockprintSourcePaths],
+  ]) {
+    assert.deepEqual(
+      [...allNames].filter(
+        (name) =>
+          !["exact", "closest-semantic-match"].includes(records[name]?.match) ||
+          (records[name]?.match === "closest-semantic-match" && !records[name]?.note),
+      ),
+      [],
+      `${label} non-exact matches must be explicitly identified and explained`,
+    );
+  }
 
   for (const name of allNames) {
-    const svg = await readFile(new URL(`../public${iconPaths[name]}`, import.meta.url), "utf8");
-    assert.match(svg, /<svg\b[^>]*\bfill="currentColor"/, `${name} should inherit the UI color`);
-    assert.match(svg, /\bviewBox="[^"]+"/, `${name} needs a viewBox`);
-    assert.doesNotMatch(svg, /<script\b|\bon\w+=|(?:href|src)="(?:https?:|javascript:|data:)/i);
+    for (const paths of [iconPaths, blockprintPaths]) {
+      const svg = await readFile(new URL(`../public${paths[name]}`, import.meta.url), "utf8");
+      assert.match(svg, /<svg\b[^>]*\bfill="currentColor"/, `${name} should inherit the UI color`);
+      assert.match(svg, /\bviewBox="[^"]+"/, `${name} needs a viewBox`);
+      assert.doesNotMatch(svg, /<script\b|\bon\w+=|(?:href|src)="(?:https?:|javascript:|data:)/i);
+    }
   }
 });
 
@@ -116,6 +142,9 @@ test("all direct dashboard icon imports resolve through every selectable icon pa
   const inkbrushPaths = JSON.parse(
     await readFile(new URL("../lib/koboyoInkbrushIcons.json", import.meta.url), "utf8"),
   );
+  const blockprintPaths = JSON.parse(
+    await readFile(new URL("../lib/koboyoBlockprintIcons.json", import.meta.url), "utf8"),
+  );
   const pickerCatalog = await readFile(
     new URL("../features/iot/utils/iconCatalog.ts", import.meta.url),
     "utf8",
@@ -125,6 +154,7 @@ test("all direct dashboard icon imports resolve through every selectable icon pa
     Phosphor: names.filter((name) => !PHOSPHOR_ICONS_BY_HUGEICON_NAME[name]),
     Hugeicons: names.filter((name) => !HUGEICONS_SEGMENT_ICONS[name]),
     Inkbrush: names.filter((name) => !inkbrushPaths[name]),
+    Blockprint: names.filter((name) => !blockprintPaths[name]),
   };
 
   assert.ok(names.length >= 110, `Expected to audit all direct imports, found ${names.length}`);
@@ -134,12 +164,17 @@ test("all direct dashboard icon imports resolve through every selectable icon pa
     Phosphor: [],
     Hugeicons: [],
     Inkbrush: [],
+    Blockprint: [],
   });
   const requiredPickerNames = ["Key", "Unlock", "Eye", "Home"];
   assert.deepEqual(
-    requiredPickerNames.filter((name) => !inkbrushPaths[name]),
+    requiredPickerNames.filter((name) => !inkbrushPaths[name] || !blockprintPaths[name]),
     [],
-    "Key, unlock, presence sensor and home picker glyphs must remain visible in Inkbrush",
+    "Key, unlock, presence sensor and home picker glyphs must remain visible in both Koboyo styles",
+  );
+  assert.ok(
+    DASHBOARD_ICON_STYLE_OPTIONS.some((option) => option.id === "blockprint"),
+    "Blockprint must appear as a selectable dashboard icon pack",
   );
   assert.deepEqual(
     requiredPickerNames.filter(
@@ -159,6 +194,7 @@ test("local Inkbrush mask rendering supports SVG boxes and the GitHub Pages base
 
   assert.match(renderer, /<span\b/);
   assert.match(renderer, /maskImage/);
+  assert.match(renderer, /KOBYO_BLOCKPRINT_ICON_PATHS/);
   assert.match(renderer, /maskSize: "84% 84%"/);
   assert.match(renderer, /hasWidthClass/);
   assert.match(renderer, /hasHeightClass/);
@@ -197,11 +233,11 @@ test("device and media topics use their own semantic Lucide glyphs", () => {
   assert.notEqual(TABLER_ICONS_BY_HUGEICON_NAME.Tv, TABLER_ICONS_BY_HUGEICON_NAME.Car);
 });
 
-test("dashboard icon styles persist safely and retired Blockprint migrates", () => {
+test("dashboard icon styles persist safely including Blockprint", () => {
   assert.equal(resolveDashboardIconStyle("tabler"), "tabler");
   assert.equal(resolveDashboardIconStyle("lucide"), "lucide");
   assert.equal(resolveDashboardIconStyle("phosphor"), "phosphor");
   assert.equal(resolveDashboardIconStyle("inkbrush"), "inkbrush");
-  assert.equal(resolveDashboardIconStyle("blockprint"), "lucide");
+  assert.equal(resolveDashboardIconStyle("blockprint"), "blockprint");
   assert.equal(resolveDashboardIconStyle("unknown"), "hugeicons");
 });

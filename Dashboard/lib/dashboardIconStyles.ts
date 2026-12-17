@@ -1,5 +1,6 @@
 /** Available icon packs for the dashboard appearance preference. */
-export type DashboardIconStyle = "hugeicons" | "lucide" | "tabler" | "phosphor" | "inkbrush";
+export type DashboardIconStyle =
+  "hugeicons" | "lucide" | "tabler" | "phosphor" | "inkbrush" | "blockprint";
 
 export interface DashboardIconStyleOption {
   id: DashboardIconStyle;
@@ -37,13 +38,23 @@ export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] =
     title: "Inkbrush",
     description: "خطوط آزاد با جلوهٔ قلم‌مو از Koboyo",
   },
+  {
+    id: "blockprint",
+    title: "Blockprint",
+    description: "نقوش پرکنتراست با حس چاپ چوبی از Koboyo",
+  },
 ] as const;
 
-/** Resolves persisted values safely; the retired Blockprint choice migrates to Lucide. */
+/** Resolves persisted dashboard icon styles safely. */
 export function resolveDashboardIconStyle(value: string | null | undefined): DashboardIconStyle {
-  if (value === "lucide" || value === "tabler" || value === "phosphor" || value === "inkbrush") {
+  if (
+    value === "lucide" ||
+    value === "tabler" ||
+    value === "phosphor" ||
+    value === "inkbrush" ||
+    value === "blockprint"
+  ) {
     return value;
   }
-  if (value === "blockprint") return "lucide";
   return DEFAULT_DASHBOARD_ICON_STYLE;
 }

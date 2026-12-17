@@ -227,7 +227,7 @@ import {
 } from "lucide-react";
 import React from "react";
 import type { HugeIconComponent, HugeIconProps } from "@/components/ui/hugeicon-factory";
-import { InkbrushIcon } from "@/components/ui/inkbrush-icon";
+import { BlockprintIcon, InkbrushIcon } from "@/components/ui/inkbrush-icon";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { isJsonBoolean, isJsonString } from "@/lib/json";
 
@@ -359,6 +359,21 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
         size: Number(size) || 24,
         color,
         className: styleClassName,
+        ...(isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false"
+          ? { "aria-hidden": ariaHidden }
+          : {}),
+        ...(isJsonString(ariaLabel) ? { "aria-label": ariaLabel } : {}),
+        ...(isJsonString(role) ? { role } : {}),
+      });
+    }
+
+    if (selectedIconStyle === "blockprint") {
+      return React.createElement(BlockprintIcon, {
+        ref: ref as React.Ref<HTMLSpanElement>,
+        name: displayName,
+        size: Number(size) || 24,
+        color,
+        className,
         ...(isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false"
           ? { "aria-hidden": ariaHidden }
           : {}),

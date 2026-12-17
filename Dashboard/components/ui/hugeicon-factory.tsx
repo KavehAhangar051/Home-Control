@@ -6,7 +6,7 @@ import React from "react";
 import { LUCIDE_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-lucide-icons";
 import { PHOSPHOR_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-phosphor-icons";
 import { TABLER_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-tabler-icons";
-import { InkbrushIcon } from "@/components/ui/inkbrush-icon";
+import { BlockprintIcon, InkbrushIcon } from "@/components/ui/inkbrush-icon";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import type { DashboardIconStyle } from "@/lib/dashboardIconStyles";
 
@@ -241,6 +241,19 @@ export function createHugeIcon(
           size={Number(size) || 24}
           color={typeof props.color === "string" ? props.color : undefined}
           className={styleClassName}
+        />
+      );
+    }
+
+    if (selectedIconStyle === "blockprint" && displayName) {
+      return (
+        <BlockprintIcon
+          {...(props as React.HTMLAttributes<HTMLSpanElement>)}
+          ref={forwardedRef as React.Ref<HTMLSpanElement>}
+          name={displayName}
+          size={Number(size) || 24}
+          color={typeof props.color === "string" ? props.color : undefined}
+          className={className}
         />
       );
     }
