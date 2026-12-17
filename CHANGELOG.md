@@ -1,3 +1,13 @@
+## Dashboard 1.55.18 — Dashboard-wide Ultra-Text rendering
+
+- Render visible dashboard DOM text through one shared Ultra-Text WebGPU layer across workspace sections and popovers, preserving semantic HTML, native editable values, reduced-motion preferences, and plain-text fallback.
+- Keep the DOM fallback visible during scrolling and layout updates, then resnapshot before restoring the Ultra-Text overlay.
+- Rebuild every dashboard loading placeholder from the ReUI Skeleton primitives so each region shows its appropriate skeleton: form label/input rows with a short action bar, titled lists with row actions, falling-width card titles, pill filter chips, and stat-like segment tiles.
+
+## Dashboard 1.55.17 — Ultra-Text Welcome heading
+
+- Add Ultra-Text to the Welcome Portal heading and retain its semantic HTML fallback.
+
 ## Dashboard 1.55.16 — Group selector visibility
 
 - Give group selectors enough room to show seven choices on typical screens while preserving viewport limits and scrolling for longer lists.

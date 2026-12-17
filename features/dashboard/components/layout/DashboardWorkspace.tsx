@@ -31,9 +31,9 @@ const IoTWorkspace = dynamic(() => import("@/features/iot/public/IoTWorkspace"),
   ssr: false,
 });
 
-const WelcomePortal = dynamic(() => import("@/features/iot/public/WelcomePortal"), {
-  ssr: false,
-});
+// Keep the first-visit welcome content server-rendered so the page's primary
+// content is available before the dashboard client bundle hydrates.
+const WelcomePortal = dynamic(() => import("@/features/iot/public/WelcomePortal"));
 
 const SensorAnalyticsWorkspace = dynamic(
   () => import("@/features/iot/public/SensorAnalyticsWorkspace"),

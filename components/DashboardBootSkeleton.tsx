@@ -1,5 +1,6 @@
 import { LoaderCircle } from "@/components/ui/dashboard-direct-icons";
 import { HousePlug } from "@/components/ui/hugeicons-groups/shell";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const SIDEBAR_NAV_SLOTS = [0, 1, 2, 3, 4] as const;
 const GROUP_CARD_SLOTS = [0, 1] as const;
@@ -8,6 +9,10 @@ const INNER_TILE_SLOTS = [0, 1] as const;
 /**
  * Renders the initial application boot skeleton matching the exact RTL sidebar,
  * breadcrumb header, group-filter strip, concentric group/segment cards, and footer chrome.
+ *
+ * Built from the ReUI `Skeleton` primitives sized to the real chrome: sidebar list
+ * rows, falling-width card title bars, `rounded-full` pill filters, and stat-like
+ * segment tiles.
  */
 export default function DashboardBootSkeleton() {
   return (
@@ -28,7 +33,7 @@ export default function DashboardBootSkeleton() {
               خانه هوشمند
             </span>
           </div>
-          <div className="hidden size-8 shrink-0 rounded-md border border-foreground/10 bg-foreground/12 animate-pulse md:block" />
+          <Skeleton className="hidden size-8 shrink-0 rounded-md border border-foreground/10 bg-foreground/12 md:block" />
         </div>
 
         <div className="flex flex-1 flex-col gap-2 px-2 py-3 md:px-3">
@@ -39,15 +44,15 @@ export default function DashboardBootSkeleton() {
                 slot === 0 ? "border border-foreground/12 bg-foreground/10" : "bg-transparent"
               }`}
             >
-              <div className="size-5 shrink-0 rounded bg-foreground/18 animate-pulse" />
-              <div className="hidden h-3.5 flex-1 rounded bg-foreground/14 animate-pulse md:block" />
+              <Skeleton className="size-5 shrink-0 rounded bg-foreground/18" />
+              <Skeleton className="hidden h-3.5 flex-1 rounded bg-foreground/14 md:block" />
             </div>
           ))}
         </div>
 
         <div className="hidden h-14 shrink-0 items-center justify-between border-t border-border px-3 md:flex">
-          <div className="h-4 w-16 rounded bg-foreground/14 animate-pulse" />
-          <div className="h-3.5 w-20 rounded bg-foreground/12 animate-pulse" />
+          <Skeleton className="h-4 w-16 rounded bg-foreground/14" />
+          <Skeleton className="h-3.5 w-20 rounded bg-foreground/12" />
         </div>
       </aside>
 
@@ -58,16 +63,16 @@ export default function DashboardBootSkeleton() {
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold text-sidebar-text md:hidden">خانه هوشمند</span>
             <div className="hidden items-center gap-2 md:flex">
-              <div className="h-6 w-14 rounded-md border border-foreground/10 bg-foreground/14 animate-pulse" />
+              <Skeleton className="h-6 w-14 rounded-md border border-foreground/10 bg-foreground/14" />
               <span className="text-xs text-text-secondary">/</span>
-              <div className="h-6 w-24 rounded-md border border-foreground/10 bg-foreground/18 animate-pulse" />
+              <Skeleton className="h-6 w-24 rounded-md border border-foreground/10 bg-foreground/18" />
             </div>
           </div>
 
           <div className="hidden items-center gap-2 lg:flex">
-            <div className="h-6 w-16 rounded-lg border border-foreground/12 bg-foreground/10 animate-pulse" />
-            <div className="h-7 w-24 rounded-lg border border-foreground/15 bg-foreground/16 animate-pulse" />
-            <div className="h-6 w-16 rounded-lg border border-foreground/12 bg-foreground/10 animate-pulse" />
+            <Skeleton className="h-6 w-16 rounded-lg border border-foreground/12 bg-foreground/10" />
+            <Skeleton className="h-7 w-24 rounded-lg border border-foreground/15 bg-foreground/16" />
+            <Skeleton className="h-6 w-16 rounded-lg border border-foreground/12 bg-foreground/10" />
           </div>
 
           <div
@@ -93,15 +98,15 @@ export default function DashboardBootSkeleton() {
               >
                 <div className="flex items-center justify-between border-b border-foreground/10 px-4 py-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="size-8 rounded-xl border border-foreground/10 bg-foreground/16 animate-pulse" />
+                    <Skeleton className="size-8 rounded-xl border border-foreground/10 bg-foreground/16" />
                     <div className="space-y-1.5">
-                      <div className="h-3.5 w-24 rounded bg-foreground/20 animate-pulse" />
-                      <div className="h-2.5 w-14 rounded bg-foreground/14 animate-pulse" />
+                      <Skeleton className="h-3.5 w-24 rounded bg-foreground/20" />
+                      <Skeleton className="h-2.5 w-14 rounded bg-foreground/14" />
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <div className="h-7 w-14 rounded-lg border border-foreground/10 bg-foreground/14 animate-pulse" />
-                    <div className="size-7 rounded-lg border border-foreground/10 bg-foreground/12 animate-pulse" />
+                    <Skeleton className="h-7 w-14 rounded-lg border border-foreground/10 bg-foreground/14" />
+                    <Skeleton className="size-7 rounded-lg border border-foreground/10 bg-foreground/12" />
                   </div>
                 </div>
 
@@ -112,16 +117,16 @@ export default function DashboardBootSkeleton() {
                       className="flex min-h-[108px] flex-col justify-between rounded-xl border border-foreground/12 bg-secondary/75 p-3.5"
                     >
                       <div className="flex items-center gap-2.5">
-                        <div className="size-10 shrink-0 rounded-xl border border-foreground/10 bg-foreground/16 animate-pulse" />
-                        <div className="h-4 w-24 rounded bg-foreground/18 animate-pulse" />
+                        <Skeleton className="size-10 shrink-0 rounded-xl border border-foreground/10 bg-foreground/16" />
+                        <Skeleton className="h-4 w-24 rounded bg-foreground/18" />
                       </div>
 
                       <div className="flex items-center justify-between pt-3">
                         <div className="flex items-center gap-2">
-                          <div className="size-2 rounded-full bg-foreground/25 animate-pulse" />
-                          <div className="h-3 w-16 rounded bg-foreground/14 animate-pulse" />
+                          <Skeleton className="size-2 rounded-full bg-foreground/25" />
+                          <Skeleton className="h-3 w-16 rounded bg-foreground/14" />
                         </div>
-                        <div className="h-6 w-11 rounded-md border border-foreground/10 bg-foreground/16 animate-pulse" />
+                        <Skeleton className="h-6 w-11 rounded-md border border-foreground/10 bg-foreground/16" />
                       </div>
                     </div>
                   ))}
@@ -133,7 +138,7 @@ export default function DashboardBootSkeleton() {
 
         {/* Bottom Footer Chrome Skeleton */}
         <footer className="flex h-14 w-full shrink-0 items-center justify-end border-t border-border bg-sidebar px-4 md:px-8">
-          <div className="size-9 rounded-lg border border-foreground/12 bg-foreground/12 animate-pulse" />
+          <Skeleton className="size-9 rounded-lg border border-foreground/12 bg-foreground/12" />
         </footer>
       </div>
     </section>

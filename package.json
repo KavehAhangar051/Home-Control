@@ -1,6 +1,6 @@
 {
   "name": "home-control-dashboard",
-  "version": "1.55.16",
+  "version": "1.55.18",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack -p 3000 -H 0.0.0.0",
@@ -70,7 +70,9 @@
     "perfume.js": "^9.4.0",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
+    "sonner": "^2.0.8",
     "three": "^0.187.0",
+    "ultra-text": "1.6.0",
     "valibot": "^1.6.0",
     "web-vitals": "^6.2.3",
     "zustand": "^5.0.13"
