@@ -1946,3 +1946,79 @@ html {
   animation-iteration-count: 1;
   transition-duration: 0.01ms;
 }
+
+/* Ultra-Text replaces dashboard DOM ink visually while retaining its semantic text. */
+body.ultra-text-dashboard-active
+  > :not([data-ultra-text-dashboard-renderer]):not(nextjs-portal):not(script):not(style):not(
+    noscript
+  ),
+/* biome-ignore lint/style/noDescendingSpecificity: The scoped overlay must override the global theme-switching ink rules only while active. */
+  body.ultra-text-dashboard-active
+  > :not([data-ultra-text-dashboard-renderer]):not(nextjs-portal):not(script):not(style):not(
+    noscript
+  )
+  * {
+  /* biome-ignore lint/complexity/noImportantStyles: The semantic DOM remains; this must override arbitrary child text styles while its Ultra-Text copy is shown. */
+  -webkit-text-fill-color: transparent !important;
+  /* biome-ignore lint/complexity/noImportantStyles: Hide the native stroke while the renderer draws it. */
+  -webkit-text-stroke-color: transparent !important;
+  /* biome-ignore lint/complexity/noImportantStyles: Hide native decoration ink while the renderer draws it. */
+  text-decoration-color: transparent !important;
+  /* biome-ignore lint/complexity/noImportantStyles: Prevent a duplicate native shadow; Ultra-Text captures the original shadow. */
+  text-shadow: none !important;
+}
+
+/* Keep editable values and screen-reader-only content native and visible when focused. */
+body.ultra-text-dashboard-active
+  :is(
+    input,
+    textarea,
+    select,
+    [contenteditable]:not([contenteditable="false"]),
+    .sr-only,
+    [data-ultra-text-ignore],
+    [data-text-ignore],
+    [data-sdf-ignore]
+  ),
+/* biome-ignore lint/style/noDescendingSpecificity: Restore native form, ignored, and SVG text over the general dashboard mask. */
+  body.ultra-text-dashboard-active
+  :is(
+    input,
+    textarea,
+    select,
+    [contenteditable]:not([contenteditable="false"]),
+    .sr-only,
+    [data-ultra-text-ignore],
+    [data-text-ignore],
+    [data-sdf-ignore]
+  )
+  * {
+  /* biome-ignore lint/complexity/noImportantStyles: Restore editable and ignored DOM text over the dashboard-wide hide rule. */
+  -webkit-text-fill-color: currentColor !important;
+  /* biome-ignore lint/complexity/noImportantStyles: Restore native stroke for editable and ignored DOM text. */
+  -webkit-text-stroke-color: initial !important;
+  /* biome-ignore lint/complexity/noImportantStyles: Restore native decoration for editable and ignored DOM text. */
+  text-decoration-color: initial !important;
+  /* biome-ignore lint/complexity/noImportantStyles: Restore native shadow for editable and ignored DOM text. */
+  text-shadow: initial !important;
+}
+
+body.ultra-text-dashboard-active nextjs-portal,
+/* biome-ignore lint/style/noDescendingSpecificity: Keep excluded Next dev and SVG subtrees readable under the global text mask. */
+  body.ultra-text-dashboard-active
+  nextjs-portal
+  *,
+body.ultra-text-dashboard-active svg,
+/* biome-ignore lint/style/noDescendingSpecificity: Keep excluded Next dev and SVG subtrees readable under the global text mask. */
+  body.ultra-text-dashboard-active
+  svg
+  * {
+  /* biome-ignore lint/complexity/noImportantStyles: Keep Next dev UI and SVG text native because Ultra-Text excludes those subtrees. */
+  -webkit-text-fill-color: currentColor !important;
+  /* biome-ignore lint/complexity/noImportantStyles: Keep Next dev UI and SVG text native because Ultra-Text excludes those subtrees. */
+  -webkit-text-stroke-color: initial !important;
+  /* biome-ignore lint/complexity/noImportantStyles: Keep Next dev UI and SVG text native because Ultra-Text excludes those subtrees. */
+  text-decoration-color: initial !important;
+  /* biome-ignore lint/complexity/noImportantStyles: Keep Next dev UI and SVG text native because Ultra-Text excludes those subtrees. */
+  text-shadow: initial !important;
+}

@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 // Source: https://microinteractions.dev/worm-dots/
 import { WormDots } from "@/components/microinteractions/worm-dots";
-import { UltraTextWelcomeHeading } from "@/features/iot/components/welcome-portal/UltraTextWelcomeHeading";
+import { WelcomePortalHeading } from "@/features/iot/components/welcome-portal/WelcomePortalHeading";
 import type { WelcomeStageScene } from "@/components/stageshow/WelcomeStageshow";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Lightbulb, Network, Workflow } from "@/components/ui/hugeicons-groups/welcome";
@@ -66,7 +66,7 @@ export default function WelcomePortal() {
         <Card className="@container/card bezel-core min-w-0 overflow-hidden ![--card-spacing:var(--space-fluid-md)]">
           <CardContent className="min-w-0 space-y-fluid-md">
             <div className="space-y-fluid-unit">
-              <UltraTextWelcomeHeading />
+              <WelcomePortalHeading />
               <p className="text-sm leading-6 text-text-secondary">
                 با نشانگرهای زیر پیش‌نمایش روشنایی، اتصال قطعات و اتوماسیون را مرور کن.
               </p>

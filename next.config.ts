@@ -41,6 +41,7 @@ export default function buildNextConfig(phase: string): NextConfig {
       "**.localhost",
       "127.0.0.1",
       "**.run.app",
+      "**.e2b.app",
       "**.googleusercontent.com",
       "**.google.com",
       ...parseAllowedHosts(process.env.NG_ALLOWED_HOSTS),

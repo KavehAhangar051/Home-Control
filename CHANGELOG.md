@@ -1,6 +1,11 @@
+## Dashboard 1.55.18 — Dashboard-wide Ultra-Text rendering
+
+- Render visible dashboard DOM text through one shared Ultra-Text WebGPU layer across workspace sections and popovers, preserving semantic HTML, native editable values, reduced-motion preferences, and plain-text fallback.
+- Keep the DOM fallback visible during scrolling and layout updates, then resnapshot before restoring the Ultra-Text overlay.
+
 ## Dashboard 1.55.17 — Ultra-Text Welcome heading
 
-- Render the Welcome Portal heading with Ultra-Text's WebGPU text pipeline, retain the semantic HTML heading as an accessible fallback, and honor reduced-motion and page-visibility preferences.
+- Add Ultra-Text to the Welcome Portal heading and retain its semantic HTML fallback.
 
 ## Dashboard 1.55.16 — Group selector visibility
 
