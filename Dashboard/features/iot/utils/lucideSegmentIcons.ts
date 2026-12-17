@@ -250,15 +250,17 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     animateOnHover: _animateOnHover,
     animate: _animate,
     ref,
+    iconStyleOverride,
     "aria-hidden": ariaHidden,
     "aria-label": ariaLabel,
     role,
   }: HugeIconProps) => {
     const dashboardIconStyle = usePreferencesStore((state) => state.dashboardIconStyle);
+    const selectedIconStyle = iconStyleOverride ?? dashboardIconStyle;
     const [TablerIcon, setTablerIcon] = React.useState<TablerIcon | null>(null);
 
     React.useEffect(() => {
-      if (dashboardIconStyle !== "tabler") {
+      if (selectedIconStyle !== "tabler") {
         setTablerIcon(null);
         return;
       }
@@ -275,9 +277,9 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
       return () => {
         cancelled = true;
       };
-    }, [dashboardIconStyle]);
+    }, [selectedIconStyle]);
 
-    if (dashboardIconStyle === "tabler" && TablerIcon) {
+    if (selectedIconStyle === "tabler" && TablerIcon) {
       const tablerProps: React.ComponentPropsWithRef<TablerIcon> = {
         ref,
         size: Number(size) || 24,
@@ -297,6 +299,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
       return React.createElement(TablerIcon, tablerProps);
     }
 
+    // Lucide is this catalog's native glyph set and the fallback when Hugeicons has no equivalent.
     const iconProps: React.ComponentPropsWithRef<typeof Icon> = {
       ref,
       size: Number(size) || 24,
