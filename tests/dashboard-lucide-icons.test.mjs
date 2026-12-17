@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { Book, Car, Cast, Clapperboard, HousePlug, Tv, Video } from "lucide-react";
 import { LUCIDE_ICONS_BY_HUGEICON_NAME } from "../components/ui/dashboard-lucide-icons.ts";
+import { TABLER_ICONS_BY_HUGEICON_NAME } from "../components/ui/dashboard-tabler-icons.ts";
+import { resolveDashboardIconStyle } from "../lib/dashboardIconStyles.ts";
 
 const GROUP_FILES = [
   "../components/ui/hugeicons-groups/controls.tsx",
@@ -12,7 +14,7 @@ const GROUP_FILES = [
   "../components/ui/hugeicons-groups/welcome.tsx",
 ];
 
-test("every shared Hugeicons group glyph has a Lucide equivalent", async () => {
+test("every shared Hugeicons group glyph has Lucide and Tabler equivalents", async () => {
   const names = new Set();
 
   for (const path of GROUP_FILES) {
@@ -25,8 +27,11 @@ test("every shared Hugeicons group glyph has a Lucide equivalent", async () => {
 
   assert.ok(names.size >= 50, `Expected to audit the shared glyph catalog, found ${names.size}`);
 
-  const missing = [...names].filter((name) => !LUCIDE_ICONS_BY_HUGEICON_NAME[name]);
-  assert.deepEqual(missing, [], `Missing Lucide equivalents: ${missing.join(", ")}`);
+  const missingLucide = [...names].filter((name) => !LUCIDE_ICONS_BY_HUGEICON_NAME[name]);
+  const missingTabler = [...names].filter((name) => !TABLER_ICONS_BY_HUGEICON_NAME[name]);
+
+  assert.deepEqual(missingLucide, [], `Missing Lucide equivalents: ${missingLucide.join(", ")}`);
+  assert.deepEqual(missingTabler, [], `Missing Tabler equivalents: ${missingTabler.join(", ")}`);
 });
 
 test("device and media topics use their own semantic Lucide glyphs", () => {
@@ -38,4 +43,15 @@ test("device and media topics use their own semantic Lucide glyphs", () => {
 
   assert.notEqual(LUCIDE_ICONS_BY_HUGEICON_NAME.Video, Clapperboard);
   assert.notEqual(LUCIDE_ICONS_BY_HUGEICON_NAME.Tv, Cast);
+
+  assert.notEqual(TABLER_ICONS_BY_HUGEICON_NAME.Book, TABLER_ICONS_BY_HUGEICON_NAME.Video);
+  assert.notEqual(TABLER_ICONS_BY_HUGEICON_NAME.Tv, TABLER_ICONS_BY_HUGEICON_NAME.Car);
+});
+
+test("Tabler is a persisted dashboard icon style and legacy styles remain compatible", () => {
+  assert.equal(resolveDashboardIconStyle("tabler"), "tabler");
+  assert.equal(resolveDashboardIconStyle("lucide"), "lucide");
+  assert.equal(resolveDashboardIconStyle("blockprint"), "lucide");
+  assert.equal(resolveDashboardIconStyle("inkbrush"), "lucide");
+  assert.equal(resolveDashboardIconStyle("unknown"), "hugeicons");
 });

@@ -3,6 +3,7 @@
 import type { IconProps } from "@animate-ui/react/icons";
 import React from "react";
 import { LUCIDE_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-lucide-icons";
+import { TABLER_ICONS_BY_HUGEICON_NAME } from "@/components/ui/dashboard-tabler-icons";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import type { DashboardIconStyle } from "@/lib/dashboardIconStyles";
 
@@ -159,6 +160,22 @@ export function createHugeIcon(
     if (!IconComponent) return null;
 
     const LucideIcon = displayName ? LUCIDE_ICONS_BY_HUGEICON_NAME[displayName] : undefined;
+
+    if (selectedIconStyle === "tabler") {
+      const TablerIcon = displayName ? TABLER_ICONS_BY_HUGEICON_NAME[displayName] : undefined;
+
+      if (TablerIcon) {
+        const tablerProps = {
+          ...props,
+          ref: forwardedRef,
+          size: Number(size) || 24,
+          stroke: strokeWidth,
+          className,
+        };
+
+        return <TablerIcon {...(tablerProps as React.ComponentProps<typeof TablerIcon>)} />;
+      }
+    }
 
     if (selectedIconStyle === "lucide" && LucideIcon) {
       const lucideProps = {
