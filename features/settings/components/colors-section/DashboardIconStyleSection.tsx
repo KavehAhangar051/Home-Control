@@ -43,7 +43,7 @@ export default function DashboardIconStyleSection() {
 
       <fieldset aria-describedby={`${groupId}-description`} className="min-w-0">
         <legend className="sr-only">انتخاب سبک آیکون داشبورد</legend>
-        <div className="grid min-w-0 grid-cols-1 gap-2 @sm/settings-card:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-2 @sm/settings-card:grid-cols-4">
           {DASHBOARD_ICON_STYLE_OPTIONS.map((option) => {
             const isSelected = selectedStyle === option.id;
             const inputId = `${groupId}-${option.id}`;

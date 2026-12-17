@@ -225,12 +225,14 @@ import {
 } from "lucide-react";
 import React from "react";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import type { Icon as PhosphorIconComponent } from "@phosphor-icons/react";
 import type { TablerIcon } from "@tabler/icons-react";
 import type { HugeIconComponent, HugeIconProps } from "@/components/ui/hugeicon-factory";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 
 let tablerSegmentIconsPromise: Promise<typeof import("./tablerSegmentIcons")> | null = null;
 let hugeiconsSegmentIconsPromise: Promise<typeof import("./hugeiconsSegmentIcons")> | null = null;
+let phosphorSegmentIconsPromise: Promise<typeof import("./phosphorSegmentIcons")> | null = null;
 
 function loadTablerSegmentIcons() {
   tablerSegmentIconsPromise ??= import("./tablerSegmentIcons").catch((cause: unknown) => {
@@ -254,6 +256,17 @@ function loadHugeiconsSegmentIcons() {
   return hugeiconsSegmentIconsPromise;
 }
 
+function loadPhosphorSegmentIcons() {
+  phosphorSegmentIconsPromise ??= import("./phosphorSegmentIcons").catch((cause: unknown) => {
+    phosphorSegmentIconsPromise = null;
+
+    if (cause instanceof Error) throw cause;
+    throw new Error("بارگذاری آیکون‌های Phosphor ناموفق بود.");
+  });
+
+  return phosphorSegmentIconsPromise;
+}
+
 function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconComponent {
   const Wrapped = ({
     size = 24,
@@ -272,6 +285,29 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     const selectedIconStyle = iconStyleOverride ?? dashboardIconStyle;
     const [TablerIcon, setTablerIcon] = React.useState<TablerIcon | null>(null);
     const [hugeiconsGlyph, setHugeiconsGlyph] = React.useState<IconSvgElement | null>(null);
+    const [LoadedPhosphorIcon, setPhosphorIcon] = React.useState<PhosphorIconComponent | null>(
+      null,
+    );
+
+    React.useEffect(() => {
+      if (selectedIconStyle !== "phosphor") {
+        setPhosphorIcon(null);
+        return;
+      }
+
+      let cancelled = false;
+      void loadPhosphorSegmentIcons()
+        .then(({ PHOSPHOR_SEGMENT_ICONS }) => {
+          if (!cancelled) setPhosphorIcon(() => PHOSPHOR_SEGMENT_ICONS[displayName] ?? null);
+        })
+        .catch(() => {
+          if (!cancelled) setPhosphorIcon(null);
+        });
+
+      return () => {
+        cancelled = true;
+      };
+    }, [selectedIconStyle]);
 
     React.useEffect(() => {
       if (selectedIconStyle !== "hugeicons") {
@@ -312,6 +348,24 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
         cancelled = true;
       };
     }, [selectedIconStyle]);
+
+    if (selectedIconStyle === "phosphor" && LoadedPhosphorIcon) {
+      const phosphorProps: React.ComponentPropsWithRef<PhosphorIconComponent> = {
+        ref,
+        size: Number(size) || 24,
+        weight: "regular",
+        className,
+      };
+
+      if (color !== undefined) phosphorProps.color = color;
+      if (isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false") {
+        phosphorProps["aria-hidden"] = ariaHidden;
+      }
+      if (isJsonString(ariaLabel)) phosphorProps["aria-label"] = ariaLabel;
+      if (isJsonString(role)) phosphorProps.role = role;
+
+      return React.createElement(LoadedPhosphorIcon, phosphorProps);
+    }
 
     if (selectedIconStyle === "tabler" && TablerIcon) {
       const tablerProps: React.ComponentPropsWithRef<TablerIcon> = {
