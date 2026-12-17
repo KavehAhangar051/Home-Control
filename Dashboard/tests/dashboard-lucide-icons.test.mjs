@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { Book, Car, Cast, Clapperboard, HousePlug, Tv, Video } from "lucide-react";
 import { LUCIDE_ICONS_BY_HUGEICON_NAME } from "../components/ui/dashboard-lucide-icons.ts";
 import { TABLER_ICONS_BY_HUGEICON_NAME } from "../components/ui/dashboard-tabler-icons.ts";
+import { TABLER_SEGMENT_ICONS } from "../features/iot/utils/tablerSegmentIcons.ts";
 import { resolveDashboardIconStyle } from "../lib/dashboardIconStyles.ts";
 
 const GROUP_FILES = [
@@ -32,6 +33,20 @@ test("every shared Hugeicons group glyph has Lucide and Tabler equivalents", asy
 
   assert.deepEqual(missingLucide, [], `Missing Lucide equivalents: ${missingLucide.join(", ")}`);
   assert.deepEqual(missingTabler, [], `Missing Tabler equivalents: ${missingTabler.join(", ")}`);
+});
+
+test("every selectable IoT component glyph has a Tabler counterpart", async () => {
+  const source = await readFile(
+    new URL("../features/iot/utils/lucideSegmentIcons.ts", import.meta.url),
+    "utf8",
+  );
+  const names = [...source.matchAll(/^\s{2}([A-Za-z0-9]+): wrapLucideSegmentIcon\(/gm)].map(
+    ([, name]) => name,
+  );
+  const missing = names.filter((name) => !TABLER_SEGMENT_ICONS[name]);
+
+  assert.ok(names.length >= 200, `Unexpected IoT icon catalog size: ${names.length}`);
+  assert.deepEqual(missing, [], `Missing Tabler IoT icons: ${missing.join(", ")}`);
 });
 
 test("device and media topics use their own semantic Lucide glyphs", () => {
