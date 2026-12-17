@@ -180,10 +180,11 @@ export function createHugeIcon(
     if (selectedIconStyle === "inkbrush" && displayName) {
       return (
         <InkbrushIcon
-          {...(props as React.SVGProps<SVGSVGElement>)}
-          ref={forwardedRef}
+          {...(props as React.HTMLAttributes<HTMLSpanElement>)}
+          ref={forwardedRef as React.Ref<HTMLSpanElement>}
           name={displayName}
           size={Number(size) || 24}
+          color={typeof props.color === "string" ? props.color : undefined}
           className={styleClassName}
         />
       );

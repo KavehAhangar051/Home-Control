@@ -17,6 +17,10 @@ export default function buildNextConfig(phase: string): NextConfig {
     reactStrictMode: true,
     compress: true,
     poweredByHeader: false,
+    env: {
+      NEXT_PUBLIC_DASHBOARD_BASE_PATH:
+        process.env.GITHUB_PAGES === "true" ? "/Home-Control-Dashboard" : "",
+    },
     reactCompiler: !isDevServer
       ? {
           compilationMode: "infer",

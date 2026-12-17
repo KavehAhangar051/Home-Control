@@ -103,6 +103,22 @@ test("every dashboard and IoT glyph has a local Koboyo Inkbrush SVG", async () =
   }
 });
 
+test("local Inkbrush mask rendering supports SVG boxes and the GitHub Pages base path", async () => {
+  const renderer = await readFile(
+    new URL("../components/ui/inkbrush-icon.tsx", import.meta.url),
+    "utf8",
+  );
+  const nextConfig = await readFile(new URL("../next.config.ts", import.meta.url), "utf8");
+
+  assert.match(renderer, /<span\b/);
+  assert.match(renderer, /maskImage/);
+  assert.match(renderer, /NEXT_PUBLIC_DASHBOARD_BASE_PATH/);
+  assert.match(
+    nextConfig,
+    /NEXT_PUBLIC_DASHBOARD_BASE_PATH:[\s\S]*?process\.env\.GITHUB_PAGES === "true"/,
+  );
+});
+
 test("every selectable IoT component glyph has a Tabler counterpart", async () => {
   const source = await readFile(
     new URL("../features/iot/utils/lucideSegmentIcons.ts", import.meta.url),
