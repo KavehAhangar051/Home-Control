@@ -224,11 +224,13 @@ import {
   ZapOff,
 } from "lucide-react";
 import React from "react";
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import type { TablerIcon } from "@tabler/icons-react";
 import type { HugeIconComponent, HugeIconProps } from "@/components/ui/hugeicon-factory";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 
 let tablerSegmentIconsPromise: Promise<typeof import("./tablerSegmentIcons")> | null = null;
+let hugeiconsSegmentIconsPromise: Promise<typeof import("./hugeiconsSegmentIcons")> | null = null;
 
 function loadTablerSegmentIcons() {
   tablerSegmentIconsPromise ??= import("./tablerSegmentIcons").catch((cause: unknown) => {
@@ -239,6 +241,17 @@ function loadTablerSegmentIcons() {
   });
 
   return tablerSegmentIconsPromise;
+}
+
+function loadHugeiconsSegmentIcons() {
+  hugeiconsSegmentIconsPromise ??= import("./hugeiconsSegmentIcons").catch((cause: unknown) => {
+    hugeiconsSegmentIconsPromise = null;
+
+    if (cause instanceof Error) throw cause;
+    throw new Error("بارگذاری آیکون‌های Hugeicons ناموفق بود.");
+  });
+
+  return hugeiconsSegmentIconsPromise;
 }
 
 function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconComponent {
@@ -258,6 +271,27 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     const dashboardIconStyle = usePreferencesStore((state) => state.dashboardIconStyle);
     const selectedIconStyle = iconStyleOverride ?? dashboardIconStyle;
     const [TablerIcon, setTablerIcon] = React.useState<TablerIcon | null>(null);
+    const [hugeiconsGlyph, setHugeiconsGlyph] = React.useState<IconSvgElement | null>(null);
+
+    React.useEffect(() => {
+      if (selectedIconStyle !== "hugeicons") {
+        setHugeiconsGlyph(null);
+        return;
+      }
+
+      let cancelled = false;
+      void loadHugeiconsSegmentIcons()
+        .then(({ HUGEICONS_SEGMENT_ICONS }) => {
+          if (!cancelled) setHugeiconsGlyph(HUGEICONS_SEGMENT_ICONS[displayName] ?? null);
+        })
+        .catch(() => {
+          if (!cancelled) setHugeiconsGlyph(null);
+        });
+
+      return () => {
+        cancelled = true;
+      };
+    }, [selectedIconStyle]);
 
     React.useEffect(() => {
       if (selectedIconStyle !== "tabler") {
@@ -316,6 +350,25 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     if (isJsonString(ariaLabel)) iconProps["aria-label"] = ariaLabel;
 
     if (isJsonString(role)) iconProps.role = role;
+
+    if (selectedIconStyle === "hugeicons" && hugeiconsGlyph) {
+      const hugeiconsProps: React.ComponentProps<typeof HugeiconsIcon> = {
+        icon: hugeiconsGlyph,
+        ref,
+        size: Number(size) || 24,
+        strokeWidth,
+        className,
+      };
+
+      if (color !== undefined) hugeiconsProps.color = color;
+      if (isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false") {
+        hugeiconsProps["aria-hidden"] = ariaHidden;
+      }
+      if (isJsonString(ariaLabel)) hugeiconsProps["aria-label"] = ariaLabel;
+      if (isJsonString(role)) hugeiconsProps.role = role;
+
+      return React.createElement(HugeiconsIcon, hugeiconsProps);
+    }
 
     return React.createElement(Icon, iconProps);
   };
