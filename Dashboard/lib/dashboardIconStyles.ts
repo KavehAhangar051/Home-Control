@@ -1,5 +1,5 @@
 /** Available icon packs for the dashboard appearance preference. */
-export type DashboardIconStyle = "hugeicons" | "lucide" | "tabler";
+export type DashboardIconStyle = "hugeicons" | "lucide" | "tabler" | "phosphor";
 
 export interface DashboardIconStyleOption {
   id: DashboardIconStyle;
@@ -27,11 +27,16 @@ export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] =
     title: "Tabler Icons",
     description: "آیکون‌های دورخطی و متن‌باز Tabler",
   },
+  {
+    id: "phosphor",
+    title: "Phosphor",
+    description: "مجموعهٔ متن‌باز آیکون‌های Phosphor",
+  },
 ] as const;
 
 /** Resolves persisted values safely; old preview-only Koboyo choices migrate to Lucide. */
 export function resolveDashboardIconStyle(value: string | null | undefined): DashboardIconStyle {
-  if (value === "lucide" || value === "tabler") return value;
+  if (value === "lucide" || value === "tabler" || value === "phosphor") return value;
   if (value === "blockprint" || value === "inkbrush") return "lucide";
   return DEFAULT_DASHBOARD_ICON_STYLE;
 }
