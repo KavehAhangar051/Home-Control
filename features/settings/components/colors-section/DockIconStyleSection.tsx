@@ -1,0 +1,88 @@
+"use client";
+
+import { useId } from "react";
+import { Check } from "@/components/ui/hugeicons-groups/controls";
+import { usePreferencesStore } from "@/features/iot";
+import { DOCK_ICON_STYLE_OPTIONS } from "@/lib/dockIconStyles";
+import { triggerHaptic } from "@/lib/haptics";
+
+export default function DockIconStyleSection() {
+  const groupId = useId();
+  const selectedStyle = usePreferencesStore((state) => state.dockIconStyle);
+  const setDockIconStyle = usePreferencesStore((state) => state.setDockIconStyle);
+
+  const handleSelect = (style: (typeof DOCK_ICON_STYLE_OPTIONS)[number]["id"]) => {
+    if (selectedStyle === style) return;
+
+    setDockIconStyle(style);
+    triggerHaptic("tap");
+  };
+
+  return (
+    <section className="space-y-2.5" aria-labelledby={`${groupId}-heading`} dir="rtl">
+      <div className="space-y-1">
+        <h3 id={`${groupId}-heading`} className="heading-group">
+          سبک آیکون‌های داک
+        </h3>
+        <p id={`${groupId}-description`} className="text-xs leading-5 text-text-muted">
+          پک آیکون موردنظرت را برای نوار داک انتخاب کن.
+        </p>
+      </div>
+
+      <fieldset aria-describedby={`${groupId}-description`} className="min-w-0">
+        <legend className="sr-only">انتخاب پک آیکون داک</legend>
+        <div className="grid min-w-0 grid-cols-1 gap-2 @sm/settings-card:grid-cols-3">
+          {DOCK_ICON_STYLE_OPTIONS.map((option) => {
+            const isSelected = selectedStyle === option.id;
+            const inputId = `${groupId}-${option.id}`;
+
+            return (
+              <label key={option.id} htmlFor={inputId} className="block min-w-0 cursor-pointer">
+                <input
+                  id={inputId}
+                  type="radio"
+                  name={`${groupId}-dock-icon-style`}
+                  value={option.id}
+                  checked={isSelected}
+                  onChange={() => handleSelect(option.id)}
+                  className="peer sr-only"
+                />
+                <span
+                  className={`flex min-h-16 w-full min-w-0 items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-start transition-[border-color,background-color] duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-accent3 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-ring-offset ${
+                    isSelected
+                      ? "border-accent3 bg-accent3/10"
+                      : "border-border-color bg-card-bg-solid hover:border-text-muted/50 hover:bg-card-hover-bg"
+                  }`}
+                >
+                  <span className="flex min-w-0 flex-col gap-1">
+                    <span className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-text-primary">
+                      {option.title}
+                      {option.isDefault && (
+                        <span className="rounded-md bg-accent3-transparent px-1.5 py-0.5 text-[10px] font-medium text-accent3">
+                          پیش‌فرض
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-[11px] leading-4 text-text-muted">
+                      {option.description}
+                    </span>
+                  </span>
+                  <span
+                    className={`flex size-5 shrink-0 items-center justify-center rounded-md border ${
+                      isSelected
+                        ? "border-accent3 bg-accent3 text-accent3-foreground"
+                        : "border-border-color text-transparent"
+                    }`}
+                    aria-hidden="true"
+                  >
+                    <Check className="size-3.5" />
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+    </section>
+  );
+}
