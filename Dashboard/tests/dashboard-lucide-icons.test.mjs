@@ -63,10 +63,11 @@ test("device and media topics use their own semantic Lucide glyphs", () => {
   assert.notEqual(TABLER_ICONS_BY_HUGEICON_NAME.Tv, TABLER_ICONS_BY_HUGEICON_NAME.Car);
 });
 
-test("Tabler is a persisted dashboard icon style and legacy styles remain compatible", () => {
+test("dashboard icon styles persist safely and retired Blockprint migrates", () => {
   assert.equal(resolveDashboardIconStyle("tabler"), "tabler");
   assert.equal(resolveDashboardIconStyle("lucide"), "lucide");
+  assert.equal(resolveDashboardIconStyle("phosphor"), "phosphor");
+  assert.equal(resolveDashboardIconStyle("inkbrush"), "inkbrush");
   assert.equal(resolveDashboardIconStyle("blockprint"), "lucide");
-  assert.equal(resolveDashboardIconStyle("inkbrush"), "lucide");
   assert.equal(resolveDashboardIconStyle("unknown"), "hugeicons");
 });

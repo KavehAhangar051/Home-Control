@@ -133,6 +133,8 @@ export function createHugeIcon(
   }: HugeIconProps) => {
     const dashboardIconStyle = usePreferencesStore((state) => state.dashboardIconStyle);
     const selectedIconStyle = iconStyleOverride ?? dashboardIconStyle;
+    const styleClassName =
+      selectedIconStyle === "inkbrush" ? `${className} dashboard-icon-inkbrush` : className;
     const localRef = React.useRef<SVGSVGElement | null>(null);
     const [isParentHovered, setIsParentHovered] = React.useState(false);
 
@@ -168,7 +170,7 @@ export function createHugeIcon(
         ref: forwardedRef,
         size: Number(size) || 24,
         weight: "regular",
-        className,
+        className: styleClassName,
       } as React.ComponentPropsWithRef<typeof PhosphorIcon>;
 
       return <PhosphorIcon {...phosphorProps} />;
@@ -185,7 +187,7 @@ export function createHugeIcon(
           ref: forwardedRef,
           size: Number(size) || 24,
           stroke: strokeWidth,
-          className,
+          className: styleClassName,
         };
 
         return <TablerIcon {...(tablerProps as React.ComponentProps<typeof TablerIcon>)} />;
@@ -198,7 +200,7 @@ export function createHugeIcon(
         ref: forwardedRef,
         size: Number(size) || 24,
         strokeWidth,
-        className,
+        className: styleClassName,
       };
 
       return <LucideIcon {...(lucideProps as React.ComponentProps<typeof LucideIcon>)} />;
@@ -211,7 +213,7 @@ export function createHugeIcon(
       ref: setRefs,
       size: Number(size) || 24,
       strokeWidth,
-      className,
+      className: styleClassName,
       animateOnHover,
       animate: animate ?? (animateOnHover ? isParentHovered : undefined),
     } as IconProps<never>;
