@@ -20,12 +20,12 @@ export const DASHBOARD_ICON_STYLE_OPTIONS: readonly DashboardIconStyleOption[] =
   {
     id: "blockprint",
     title: "استایل چاپی",
-    description: "خطوط برجسته با حس چاپ دستی",
+    description: "نمونهٔ آیکون خانه از مجموعهٔ چاپی",
   },
   {
     id: "inkbrush",
     title: "استایل قلم‌مو",
-    description: "خطوط آزاد با حس نقاشی دستی",
+    description: "نمونهٔ آیکون خانه از مجموعهٔ قلم‌مو",
   },
 ] as const;
 
