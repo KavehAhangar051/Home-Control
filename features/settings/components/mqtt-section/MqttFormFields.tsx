@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { View } from "@/components/animate-ui/icons/hugeicons/view";
+import { View as ViewSource } from "@/components/animate-ui/icons/hugeicons/view";
+import { createHugeIcon } from "@/components/ui/hugeicon-factory";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +13,8 @@ import {
   type MqttBrokerPreset,
   type MqttValidationErrors,
 } from "./mqttValidation";
+
+const View = createHugeIcon(ViewSource, "View");
 
 interface MqttFormFieldsProps {
   brokerWsUrl: string;

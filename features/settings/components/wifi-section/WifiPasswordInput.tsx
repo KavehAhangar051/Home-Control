@@ -1,10 +1,13 @@
 "use client";
 
-import { View } from "@/components/animate-ui/icons/hugeicons/view";
+import { View as ViewSource } from "@/components/animate-ui/icons/hugeicons/view";
 import type { ChangeEventHandler, RefObject } from "react";
+import { createHugeIcon } from "@/components/ui/hugeicon-factory";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+
+const View = createHugeIcon(ViewSource, "View");
 
 interface WifiPasswordInputProps {
   id: string;

@@ -1,5 +1,4 @@
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
-import type { DashboardLucideIconName } from "@/lib/dashboardIconStyles";
 import { Activity, Edit2, Radio, Wifi01Icon } from "@/components/ui/hugeicons-groups/controls";
 import { Download, Smartphone, Volume2 } from "@/components/ui/hugeicons-groups/media";
 import { Cpu, Layers, Lightbulb, Settings2 } from "@/components/ui/hugeicons-groups/navigation";
@@ -21,7 +20,6 @@ export interface ModulesTabMeta {
   title: string;
   compactTitle: string;
   icon: HugeIconComponent;
-  lucideIconName: DashboardLucideIconName;
 }
 
 export const MODULES_TABS: readonly ModulesTabMeta[] = [
@@ -30,35 +28,30 @@ export const MODULES_TABS: readonly ModulesTabMeta[] = [
     title: "افزودن قطعه جدید",
     compactTitle: "افزودن قطعه",
     icon: Plus,
-    lucideIconName: "plus",
   },
   {
     id: "hw-modules",
     title: "قطعات آماده",
     compactTitle: "قطعات آماده",
     icon: Cpu,
-    lucideIconName: "cpu",
   },
   {
     id: "devices",
     title: "تجهیزات ترکیبی",
     compactTitle: "تجهیزات ترکیبی",
     icon: Layers,
-    lucideIconName: "layers",
   },
   {
     id: "list",
     title: "مدیریت و لیست قطعات",
     compactTitle: "لیست قطعات",
     icon: Menu,
-    lucideIconName: "menu",
   },
   {
     id: "customize",
     title: "شخصی‌سازی قطعات",
     compactTitle: "شخصی‌سازی",
     icon: Edit2,
-    lucideIconName: "pencil",
   },
 ] as const;
 
@@ -69,7 +62,6 @@ export interface LightingTabMeta {
   title: string;
   compactTitle: string;
   icon: HugeIconComponent;
-  lucideIconName: DashboardLucideIconName;
 }
 
 export const LIGHTING_TABS: readonly LightingTabMeta[] = [
@@ -78,14 +70,12 @@ export const LIGHTING_TABS: readonly LightingTabMeta[] = [
     title: "رقص نور و افکت‌ها",
     compactTitle: "رقص نور",
     icon: Sun,
-    lucideIconName: "sun",
   },
   {
     id: "devices",
     title: "کنترل تجهیزات روشنایی",
     compactTitle: "کنترل روشنایی",
     icon: Lightbulb,
-    lucideIconName: "lightbulb",
   },
 ] as const;
 
@@ -96,7 +86,6 @@ export interface AutomationsTabMeta {
   title: string;
   compactTitle: string;
   icon: HugeIconComponent;
-  lucideIconName: DashboardLucideIconName;
 }
 
 export const AUTOMATIONS_TABS: readonly AutomationsTabMeta[] = [
@@ -105,21 +94,18 @@ export const AUTOMATIONS_TABS: readonly AutomationsTabMeta[] = [
     title: "افزودن اتوماسیون جدید",
     compactTitle: "اتوماسیون جدید",
     icon: Plus,
-    lucideIconName: "plus",
   },
   {
     id: "manage",
     title: "مدیریت اتوماسیون‌ها",
     compactTitle: "مدیریت اتوماسیون‌ها",
     icon: CheckCircle,
-    lucideIconName: "check-circle",
   },
   {
     id: "workflows",
     title: "گردش‌های کاری",
     compactTitle: "گردش‌های کاری",
     icon: Workflow,
-    lucideIconName: "workflow",
   },
 ] as const;
 
@@ -141,7 +127,6 @@ export interface SettingsTabMeta {
   title: string;
   compactTitle: string;
   icon: HugeIconComponent;
-  lucideIconName: DashboardLucideIconName;
 }
 
 /**
@@ -153,77 +138,66 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
     title: "چیدمان و عنوان",
     compactTitle: "چیدمان",
     icon: Settings2,
-    lucideIconName: "settings",
   },
   {
     id: "colors",
     title: "شخصی‌سازی ظاهر داشبورد",
     compactTitle: "شخصی‌سازی داشبورد",
     icon: Sun,
-    lucideIconName: "sun",
   },
   {
     id: "mqtt",
     title: "ارتباط MQTT",
     compactTitle: "ارتباط MQTT",
     icon: Radio,
-    lucideIconName: "radio",
   },
   {
     id: "wifi",
     title: "شبکه‌های وای‌فای",
     compactTitle: "وای‌فای",
     icon: Wifi01Icon,
-    lucideIconName: "wifi",
   },
   {
     id: "audio",
     title: "صدا و بازخورد",
     compactTitle: "صدا و بازخورد",
     icon: Volume2,
-    lucideIconName: "volume",
   },
   {
     id: "conditions",
     title: "شرط‌ها و ورودی‌ها",
     compactTitle: "شرط‌ها",
     icon: Sliders,
-    lucideIconName: "sliders",
   },
   {
     id: "voice",
     title: "دستورات صوتی",
     compactTitle: "دستورات صوتی",
     icon: Mic,
-    lucideIconName: "mic",
   },
   {
     id: "macros",
     title: "دکمه‌های سفارشی",
     compactTitle: "دکمه‌های سفارشی",
     icon: Zap,
-    lucideIconName: "zap",
   },
   {
     id: "stability",
     title: "پایداری و پشتیبان‌گیری",
     compactTitle: "پایداری و بکاپ",
     icon: Activity,
-    lucideIconName: "activity",
   },
   {
     id: "updates",
     title: "به‌روزرسانی و دریافت",
     compactTitle: "به‌روزرسانی",
     icon: Download,
-    lucideIconName: "download",
   },
   {
     id: "android",
     title: "تنظیمات اندروید",
     compactTitle: "اپ اندروید",
     icon: Smartphone,
-    lucideIconName: "smartphone",
   },
 ] as const;
 
