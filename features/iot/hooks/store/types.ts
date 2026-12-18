@@ -31,9 +31,9 @@ export type {
   MacroHttpRequestConfig,
 } from "@/features/iot/services/config/types";
 
-import type { DashboardFontId } from "@/lib/fonts";
 import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
 import type { OutputDeviceCategory, RuleEffectConfig } from "@/features/iot/utils/outputDevice";
+import type { DashboardFontId } from "@/lib/fonts";
 
 export type {
   AuxNodeConfig,
@@ -378,7 +378,7 @@ export type ModulesSubTab = "add" | "hw-modules" | "devices" | "list" | "customi
 
 export type LightingSubTab = "flasher" | "devices";
 
-export type AutomationsSubTab = "create" | "manage" | "workflows";
+export type AutomationsSubTab = "create" | "manage" | "workflows" | "conditions";
 
 export interface MenuSlice {
   activeWorkspaceView: WorkspaceView;

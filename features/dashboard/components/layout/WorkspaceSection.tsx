@@ -24,6 +24,7 @@ import { useDashboard, useDashboardActions } from "@/features/dashboard/context/
 import {
   AUTOMATIONS_TABS,
   type AutomationsTabId,
+  getVisibleAutomationTabs,
   getVisibleSettingsTabs,
   LIGHTING_TABS,
   MODULES_TABS,
@@ -220,17 +221,11 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
   const Icon = meta.sectionIcon;
   const activeSubsection = useActiveSubsectionMeta(view, isAndroidNative);
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
-  const rawActiveSettingsTab = useIoTStore((state) => state.activeSettingsTab);
-  const isConditionsStudio =
-    view === "settings" &&
-    resolveSettingsTabId(rawActiveSettingsTab, isAndroidNative) === "conditions";
-
-  if (view === "automations" && activeAutomationsTab === "workflows") {
-    return <WorkflowsCanvasSection />;
-  }
-
-  if (isConditionsStudio) {
-    return <SettingsWorkspace fullBleedConditions />;
+  if (
+    view === "automations" &&
+    (activeAutomationsTab === "workflows" || activeAutomationsTab === "conditions")
+  ) {
+    return <AutomationCanvasSection tab={activeAutomationsTab} />;
   }
 
   return (
@@ -665,6 +660,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
 });
 
 const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
+  const bridgeUser = useBridgeAuthUser();
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
   const setActiveAutomationsTab = useIoTStore((state) => state.setActiveAutomationsTab);
 
@@ -698,7 +694,7 @@ const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
   return (
     <div className="space-y-fluid-md">
       <SubsectionTabs
-        items={AUTOMATIONS_TABS}
+        items={getVisibleAutomationTabs(canBridgeUserEditHardwareConfig(bridgeUser))}
         activeId={activeAutomationsTab}
         onSelect={handleAutomationTabSelect}
         ariaLabel="زیربخش‌های اتوماسیون‌ها"
@@ -729,15 +725,34 @@ const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
   );
 });
 
-function WorkflowsCanvasSection() {
+function AutomationCanvasSection({ tab }: { tab: "workflows" | "conditions" }) {
   const { handleTogglePin, handleSetPinState } = useDashboardActions();
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
+  const setTab = useIoTStore((state) => state.setActiveAutomationsTab);
 
   return (
-    <div className="relative flex size-full min-h-0 flex-1 flex-col overflow-hidden">
-      <WorkflowStudio
-        onTogglePin={(pin) => handleTogglePin(pin, "ui")}
-        onSetPinState={handleSetPinState}
-      />
+    <div dir="rtl" className="relative flex size-full min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="shrink-0 border-b border-border-color bg-card-bg px-3 py-1.5">
+        <SubsectionTabs
+          items={getVisibleAutomationTabs(canEditHardware)}
+          activeId={tab}
+          onSelect={setTab}
+          ariaLabel="زیربخش‌های اتوماسیون‌ها"
+        />
+      </div>
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        {tab === "conditions" ? (
+          canEditHardware ? (
+            <ConditionsSection />
+          ) : null
+        ) : (
+          <WorkflowStudio
+            onTogglePin={(pin) => handleTogglePin(pin, "ui")}
+            onSetPinState={handleSetPinState}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -763,8 +778,6 @@ const ActiveSettingsPanel = React.memo(function ActiveSettingsPanel({
       return <WifiSection />;
     case "audio":
       return <AudioSection />;
-    case "conditions":
-      return <ConditionsSection />;
     case "voice":
       return <VoiceCommandsSection />;
     case "macros":
@@ -786,11 +799,7 @@ const ActiveSettingsPanel = React.memo(function ActiveSettingsPanel({
   }
 });
 
-const SettingsWorkspace = React.memo(function SettingsWorkspace({
-  fullBleedConditions = false,
-}: {
-  fullBleedConditions?: boolean;
-}) {
+const SettingsWorkspace = React.memo(function SettingsWorkspace() {
   const isAndroidNative = useIsAndroidNative();
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
@@ -833,24 +842,6 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace({
     },
     [markSettingsTabVisited, setActiveTab],
   );
-
-  if (fullBleedConditions) {
-    return (
-      <div dir="rtl" className="relative flex size-full min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="shrink-0 border-b border-border-color bg-card-bg/85 px-2.5 py-1.5 sm:px-3">
-          <SubsectionTabs
-            items={visibleSettingsTabs}
-            activeId={activeTab}
-            onSelect={handleSettingsTabSelect}
-            ariaLabel="دسته‌بندی تنظیمات"
-          />
-        </div>
-        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-          <ConditionsSection />
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-w-0 space-y-fluid-md">
