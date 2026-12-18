@@ -1050,13 +1050,14 @@ export function isHumanAddressedSpeech(value: string): boolean {
 
 /**
  * Single-pass fast pre-filter for rejecting non-command speech before scanning custom
- * commands or segments: always rejects emotional/human-addressed speech and, when
- * `strictConversationGuard` is enabled, also rejects past-tense stories, conditionals,
- * negations, and status questions.
+ * commands or segments: rejects emotional/human-addressed speech — unless the utterance
+ * was opened by an explicit wake word (`wakeTriggered`), which proves the speaker
+ * addressed the assistant — and, when `strictConversationGuard` is enabled, also rejects
+ * past-tense stories, conditionals, negations, and status questions.
  */
 export function shouldIgnoreConversationalSpeech(
   value: string,
-  options?: { strictConversationGuard?: boolean },
+  options?: { strictConversationGuard?: boolean; wakeTriggered?: boolean },
 ): boolean {
   const strict = normalizeStrictVoicePhrase(value);
 
@@ -1073,7 +1074,7 @@ export function shouldIgnoreConversationalSpeech(
 
     if (!word) continue;
 
-    if (HUMAN_ADDRESSED_WORDS.has(word)) return true;
+    if (HUMAN_ADDRESSED_WORDS.has(word) && !options?.wakeTriggered) return true;
 
     if (!strictGuard) continue;
 

@@ -1,3 +1,15 @@
+## Native 1.16.8 (79258) — Far-field wake feedback capture
+
+- Stop the wake-chime microphone mute from clipping an active or armed command utterance, so a single-breath «هی خانه + فرمان» and an immediate follow-up spoken right after the chime are captured in full; the echo guard now only applies while idle and unarmed.
+- Align the KotlinVoice grammar prewarm cap with the native 320-entry limit so the prewarm and always-on config writes store the identical grammar; previously up to 20 device phrases were dropped and the recognizer signature could flip, forcing an unnecessary rebuild.
+
+## Dashboard 1.55.32 — First-utterance voice execution
+
+- Trust native wake verification in the Always-On bridge: when wake extraction misses on an already-verified candidate, keep the command as a last-resort candidate instead of dropping it, and mark the utterance as wake-triggered.
+- After an explicit wake word, human-addressed markers (e.g. «عزیزم»/«مامان») no longer veto an otherwise valid command; negation, question, and past-tense guards stay active.
+- Resolve near-tie custom-command/device/group ambiguity deterministically by spoken-word coverage instead of silently dropping the first utterance; true ties still require a clearer name.
+- Reuse the prepared segment match index across transcripts with identical voice-relevant content, cutting per-utterance JS handler time.
+
 ## Dashboard 1.55.31 — Offline-first local onboarding
 
 - Allow first-run setup and login with a device-local owner when the Cloudflare Worker is unreachable, keep its identity/session independent of the optional Worker URL, and switch to Worker auth only after explicit user action.
