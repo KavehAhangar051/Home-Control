@@ -229,6 +229,29 @@ export function SegmentNodeBody({
               </div>
             )}
           </div>
+          {analogCondition && (
+            <label className="mt-1 flex items-center justify-between gap-1">
+              <span>هیسترزیس (واحد درصد)</span>
+              <input
+                type="number"
+                dir="ltr"
+                min={0}
+                max={100}
+                step={1}
+                value={analogCondition.hysteresis ?? 0}
+                onPointerDown={(event) => event.stopPropagation()}
+                onChange={(event) => {
+                  const input = event.currentTarget;
+                  if (Number.isInteger(input.valueAsNumber) && input.validity.valid) {
+                    onUpdateNode(node.id, {
+                      analogInputCondition: { ...analogCondition, hysteresis: input.valueAsNumber },
+                    });
+                  }
+                }}
+                className="h-7 w-12 rounded border border-border-color bg-card-bg px-1 text-text-primary"
+              />
+            </label>
+          )}
         </div>
       ) : isReadOnlyIn ? (
         <div className="rounded-lg border border-border-color bg-bg-main px-2 py-1 text-[10px] text-text-secondary">
