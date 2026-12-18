@@ -42,7 +42,8 @@ const EMPTY_TIMER_OUTPUTS = new Map<string, boolean>();
 const EMPTY_TIMER_COUNTDOWNS = new Map<string, number>();
 
 const EMPTY_EVALUATION = {
-  matchedAnalogNodeIds: undefined,
+  conditionMatches: undefined,
+  hasConditionPulse: false,
   nodeOutputs: new Map<string, boolean>(),
   activeEdgeIds: new Set<string>(),
   pendingActions: [],
@@ -272,22 +273,28 @@ export function useWorkflowRuntime({
     return createWorkflowGraphEvaluator(workflowNodes, workflowEdges, segments);
   }, [workflowNodes, workflowEdges, segments]);
 
-  const analogHistory = React.useRef<{
+  const conditionWorkflowEnabled = activeWorkflow?.enabled;
+  const conditionHistory = React.useRef<{
     evaluator: typeof evaluateActiveWorkflow;
     workflowId: typeof activeWorkflowId;
-    matches: ReadonlySet<string> | undefined;
+    enabled: typeof conditionWorkflowEnabled;
+    matches: ReadonlyMap<string, boolean> | undefined;
   } | null>(null);
 
+  const [conditionPulseTick, clearConditionPulse] = React.useReducer((tick: number) => tick + 1, 0);
+
   const evaluation = React.useMemo(() => {
+    void conditionPulseTick;
     if (!evaluateActiveWorkflow) return EMPTY_EVALUATION;
 
     return evaluateActiveWorkflow({
       pinsState: scopedPinsState,
       analogInputPercent,
-      previousAnalogMatches:
-        analogHistory.current?.evaluator === evaluateActiveWorkflow &&
-        analogHistory.current.workflowId === activeWorkflowId
-          ? analogHistory.current.matches
+      previousConditionMatches:
+        conditionHistory.current?.evaluator === evaluateActiveWorkflow &&
+        conditionHistory.current.workflowId === activeWorkflowId &&
+        conditionHistory.current.enabled === conditionWorkflowEnabled
+          ? conditionHistory.current.matches
           : undefined,
       manualPulseNodeIds: manualPulseIds,
       timerOutputs,
@@ -295,6 +302,8 @@ export function useWorkflowRuntime({
     });
   }, [
     evaluateActiveWorkflow,
+    conditionPulseTick,
+    conditionWorkflowEnabled,
     activeWorkflowId,
     scopedPinsState,
     analogInputPercent,
@@ -304,12 +313,20 @@ export function useWorkflowRuntime({
   ]);
 
   React.useEffect(() => {
-    analogHistory.current = {
+    conditionHistory.current = {
       evaluator: evaluateActiveWorkflow,
       workflowId: activeWorkflowId,
-      matches: evaluation.matchedAnalogNodeIds,
+      enabled: conditionWorkflowEnabled,
+      matches: evaluation.conditionMatches,
     };
-  }, [activeWorkflowId, evaluateActiveWorkflow, evaluation]);
+  }, [activeWorkflowId, conditionWorkflowEnabled, evaluateActiveWorkflow, evaluation]);
+
+  React.useEffect(() => {
+    if (!evaluation.hasConditionPulse) return;
+
+    const timer = globalThis.setTimeout(clearConditionPulse, 0);
+    return () => globalThis.clearTimeout(timer);
+  }, [evaluation]);
 
   const scheduleTimeout = React.useCallback((fn: () => void, delayMs: number) => {
     if (globalThis.window === undefined) return;
@@ -658,10 +675,11 @@ export function useWorkflowRuntime({
       segments,
       pinsState: scopedPinsState,
       analogInputPercent,
-      previousAnalogMatches:
-        analogHistory.current?.evaluator === evaluateActiveWorkflow &&
-        analogHistory.current.workflowId === activeWorkflowId
-          ? analogHistory.current.matches
+      previousConditionMatches:
+        conditionHistory.current?.evaluator === evaluateActiveWorkflow &&
+        conditionHistory.current.workflowId === activeWorkflowId &&
+        conditionHistory.current.enabled === conditionWorkflowEnabled
+          ? conditionHistory.current.matches
           : undefined,
       manualPulseNodeIds: triggerIds,
       timerOutputs,
@@ -692,6 +710,7 @@ export function useWorkflowRuntime({
     analogInputPercent,
     evaluateActiveWorkflow,
     activeWorkflowId,
+    conditionWorkflowEnabled,
     schedulePulseClear,
     segments,
     showToast,

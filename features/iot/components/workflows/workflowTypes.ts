@@ -14,6 +14,8 @@ export type WorkflowGroupEvalMode = "any_on" | "all_on";
 
 export type WorkflowTimerMode = "delay" | "hold";
 
+export type WorkflowConditionOutput = "level" | "enter" | "exit" | "change";
+
 export interface WorkflowNode {
   id: string;
   kind: WorkflowNodeKind;
@@ -25,6 +27,7 @@ export interface WorkflowNode {
   label: string;
   segmentId?: string;
   digitalInputExpectedState?: boolean;
+  conditionOutput?: WorkflowConditionOutput;
   analogInputCondition?: { hysteresis?: number } & (
     | { operator: "gte" | "lte"; percent: number }
     | { operator: "between"; minPercent: number; maxPercent: number }
@@ -74,7 +77,8 @@ export interface WorkflowActionDispatch {
 
 export interface WorkflowEvaluationSummary {
   nodeOutputs: Map<string, boolean>;
-  matchedAnalogNodeIds?: ReadonlySet<string>;
+  conditionMatches?: ReadonlyMap<string, boolean>;
+  hasConditionPulse?: boolean;
   activeEdgeIds: Set<string>;
   pendingActions: WorkflowActionDispatch[];
   triggeredTimerIds: string[];
