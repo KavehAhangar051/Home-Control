@@ -1,3 +1,8 @@
+## Dashboard 1.55.22 — WebGPU Dissolve compute rendering
+
+- Move per-grain transforms, alpha, tint, and shading for 12 standard Dissolve effects into a WGSL compute pass and render through WebGPU; retain WebGL2 and Canvas2D fallbacks.
+- Skip invisible grain-step callbacks for six safe variants. The local deterministic Node benchmark measured 42.8–94.5% lower JavaScript loop cost at progress 0.90 and 70.4–94.6% at 1.10; this is not an end-to-end FPS measurement.
+
 ## Dashboard 1.55.21 — Batched wire-particle phase sampling
 
 - Batch-sample active wire tracks into reusable frame buffers, normalizing per-phase progress and fade opacity once while preserving the two-phase Canvas2D rendering.
