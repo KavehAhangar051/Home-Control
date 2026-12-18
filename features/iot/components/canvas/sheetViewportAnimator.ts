@@ -1,5 +1,5 @@
 import { supportsElementAnimation } from "@/lib/capabilityProbe";
-import { dashboardFrames, DASHBOARD_TARGET_FPS } from "@/lib/dashboardFrames";
+import { DASHBOARD_TARGET_FPS, dashboardFrames } from "@/lib/dashboardFrames";
 import { getDisplayDpr, snapToDevicePixel } from "@/lib/gpuDisplay";
 import { lookupEaseOutCubic, lookupInertiaDecay, lookupZoomAlpha } from "@/lib/gpuLut";
 import {
@@ -128,7 +128,7 @@ export function applyViewportToDom(
 }
 
 export interface SheetViewportAnimatorDeps {
-  getContainer: () => HTMLDivElement | null;
+  getContainer: () => HTMLElement | null;
   getWorldPlane: () => HTMLElement | null;
   getGridLayer: () => HTMLElement | null;
   getCurrentViewport: () => CanvasViewport;

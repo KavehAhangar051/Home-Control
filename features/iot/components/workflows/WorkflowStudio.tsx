@@ -19,7 +19,6 @@ import { useWorkflowStudio } from "./useWorkflowStudio";
 import WorkflowEmptyState from "./WorkflowEmptyState";
 import WorkflowFooterControls from "./WorkflowFooterControls";
 import WorkflowHeaderBar from "./WorkflowHeaderBar";
-import WorkflowInputRulePicker from "./WorkflowInputRulePicker";
 import WorkflowNodeCard from "./WorkflowNodeCard";
 import WorkflowPalettePanel from "./WorkflowPalettePanel";
 import WorkflowWiresSvg from "./WorkflowWiresSvg";
@@ -95,14 +94,9 @@ export default function WorkflowStudio({
     sourceRule: Segment["rule"];
   } | null>(null);
 
-  const inputRulePicker = onOpenInputRules && (
-    <WorkflowInputRulePicker segments={segments} onOpen={onOpenInputRules} />
-  );
-
   if (!studio.activeWorkflow) {
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        {inputRulePicker}
         <WorkflowEmptyState
           onStartDesigning={studio.handleStartDesigningFirstWorkflow}
           onImportWorkflow={studio.handleImportWorkflow}
@@ -179,7 +173,6 @@ export default function WorkflowStudio({
 
   return (
     <div className="relative flex size-full min-h-0 flex-1 flex-col overflow-clip bg-bg-main">
-      {inputRulePicker}
       <WorkflowHeaderBar
         workflows={studio.workflows}
         activeWorkflow={wf}

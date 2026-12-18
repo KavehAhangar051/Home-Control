@@ -347,7 +347,7 @@ export function installSheetGestureStateMachine(params: SheetGestureMachineParam
     };
   };
 
-  startSinglePanRef.current = (e: React.PointerEvent<HTMLDivElement>) => {
+  startSinglePanRef.current = (e: React.PointerEvent<HTMLElement>) => {
     if (e.pointerType === "touch") return;
 
     if (gesture.mode !== "idle") return;

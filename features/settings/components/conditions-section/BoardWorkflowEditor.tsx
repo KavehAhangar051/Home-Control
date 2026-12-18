@@ -21,7 +21,6 @@ import {
   Workflow,
 } from "@/components/ui/dashboard-direct-icons";
 import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
-import { Select } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Segment, SegmentRule } from "@/features/iot";
 import {
@@ -46,9 +45,9 @@ import {
   validateRuleActionList,
 } from "@/features/iot";
 import { EASE_OUT } from "@/lib/ease";
+import { BoardWorkflowCanvas } from "./BoardWorkflowCanvas";
 import { ConditionBlockInspector } from "./ConditionBlockInspector";
 import { ConditionInputRail } from "./ConditionInputRail";
-import { ConditionLogoCanvas } from "./ConditionLogoCanvas";
 import { ConditionNetworkMatrix } from "./ConditionNetworkMatrix";
 import { ConditionSegment } from "./ConditionSegment";
 import { ConditionSegmentFilters } from "./ConditionSegmentFilters";
@@ -222,10 +221,12 @@ function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   return Boolean(target.closest("[contenteditable='true']"));
 }
 
-export default function ConditionsSection({
+export default function BoardWorkflowEditor({
   inputRequest,
+  onActiveInputChange,
 }: {
   inputRequest?: { segmentId: string };
+  onActiveInputChange?: (id: string | null) => void;
 }) {
   const segments = useIoTStore((state) => state.segments);
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
@@ -510,6 +511,11 @@ export default function ConditionsSection({
     },
     [inputSegments, pinsAnalogValue, pinsPwmResolution],
   );
+
+  const activeInputId = activeSegment?.id ?? null;
+  useEffect(() => {
+    onActiveInputChange?.(activeInputId);
+  }, [activeInputId, onActiveInputChange]);
 
   const appliedInputRequest = useRef<typeof inputRequest>(undefined);
   useEffect(() => {
@@ -1075,11 +1081,11 @@ export default function ConditionsSection({
 
   return (
     <section
-      aria-labelledby="conditions-heading"
+      aria-labelledby="board-workflow-heading"
       className="relative flex size-full min-h-0 flex-1 flex-col overflow-clip bg-bg-main"
     >
-      <h2 id="conditions-heading" className="sr-only">
-        استودیو شرط‌ها و ورودی‌ها
+      <h2 id="board-workflow-heading" className="sr-only">
+        ویرایش گردش‌های برد
       </h2>
 
       {/* Workflows-Style Top Studio Header Bar */}
@@ -1092,21 +1098,17 @@ export default function ConditionsSection({
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:flex-initial sm:flex-nowrap sm:gap-2">
           {inputSegments.length > 0 && (
             <div className="flex min-w-[170px] flex-1 items-center gap-1 sm:min-w-0 sm:flex-initial">
-              <Select
-                size="sm"
-                aria-label="انتخاب ورودی فعال"
-                value={activeSegment?.id ?? ""}
-                onChange={(e) => handleSelectSegment(e.target.value)}
-                wrapperClassName="min-w-[160px] flex-1 sm:w-[210px] sm:min-w-0 sm:flex-initial"
-                className="font-bold"
-              >
-                {inputSegments.map((seg) => (
-                  <option key={seg.id} value={seg.id}>
-                    {dirtySegmentIds.has(seg.id) ? "• " : ""}
-                    {seg.title} (GPIO {seg.pin})
-                  </option>
-                ))}
-              </Select>
+              {activeSegment && (
+                <span className="truncate text-sm font-bold text-text-primary">
+                  {dirtySegmentIds.has(activeSegment.id) && (
+                    <>
+                      <span aria-hidden="true">• </span>
+                      <span className="sr-only">تغییرات ذخیره‌نشده: </span>
+                    </>
+                  )}
+                  <bdi>{activeSegment.title}</bdi>
+                </span>
+              )}
 
               <div className="hidden items-center gap-0.5 sm:flex">
                 <Tooltip>
@@ -1149,7 +1151,7 @@ export default function ConditionsSection({
           {/* Segmented View Switch */}
           <div
             role="tablist"
-            aria-label="حالت نمایش استودیو شرط‌ها"
+            aria-label="ابزارهای گردش برد"
             className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border-color bg-bg-main p-0.5"
           >
             {viewTabs.map((tab) => {
@@ -1401,7 +1403,7 @@ export default function ConditionsSection({
             <div dir="rtl" className="relative flex size-full min-h-0 flex-1 overflow-hidden">
               {activeSegment ? (
                 <>
-                  <ConditionLogoCanvas
+                  <BoardWorkflowCanvas
                     key={activeSegment.id}
                     segment={activeSegment}
                     flowGraph={activeFlowGraph}
