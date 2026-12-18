@@ -761,7 +761,7 @@ function AutomationCanvasSection() {
               }}
             >
               <Sliders aria-hidden="true" className="size-4" />
-              {showConditions ? "بازگشت به بوم" : "قوانین برد و ورودی‌ها"}
+              {showConditions ? "گردش‌های مرورگر" : "بوم قواعد برد"}
             </Button>
           </div>
         )}
@@ -769,7 +769,6 @@ function AutomationCanvasSection() {
       <Activity mode={showConditions ? "hidden" : "visible"}>
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           <WorkflowStudio
-            canCopyInputRules={canEditHardware}
             onOpenInputRules={canEditHardware ? openInputRules : undefined}
             onTogglePin={(pin) => handleTogglePin(pin, "ui")}
             onSetPinState={handleSetPinState}

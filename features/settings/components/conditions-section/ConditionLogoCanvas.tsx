@@ -6,13 +6,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CompositedBezierParticle } from "@/components/motion/composited-bezier-particle";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { CanvasViewportControls } from "@/components/ui/canvas-viewport-controls";
 import {
   Activity,
   ClockIcon,
   Globe,
   GripHorizontal,
   Lock,
-  Maximize,
   Minus,
   MousePointerClick,
   Plus,
@@ -754,56 +754,11 @@ export function ConditionLogoCanvas({
           </Tooltip>
         </div>
 
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                onClick={() => handleZoomBy(-0.15)}
-                aria-label="کوچک‌نمایی"
-                className="inline-flex size-8 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-              >
-                <Minus className="size-3.5" aria-hidden="true" />
-              </button>
-            }
-          />
-          <TooltipContent>کوچک‌نمایی</TooltipContent>
-        </Tooltip>
-
-        <button
-          type="button"
-          onClick={handleFitView}
-          aria-label="بازنشانی بزرگ‌نمایی"
-          className="inline-flex h-8 md:h-7 min-w-[44px] cursor-pointer items-center justify-center rounded-lg px-1.5 text-xs md:text-[11px] font-bold tabular-nums text-text-primary transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-        >
-          {Math.round(viewport.zoom * 100)}%
-        </button>
-
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                onClick={() => handleZoomBy(0.15)}
-                aria-label="بزرگ‌نمایی"
-                className="inline-flex size-8 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-              >
-                <Plus className="size-3.5" aria-hidden="true" />
-              </button>
-            }
-          />
-          <TooltipContent>بزرگ‌نمایی</TooltipContent>
-        </Tooltip>
-
-        <button
-          type="button"
-          onClick={handleFitView}
-          aria-label="نمای کلی گره‌ها"
-          className="inline-flex h-8 md:h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2 text-xs md:text-[11px] font-semibold text-text-primary transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-        >
-          <Maximize className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="hidden md:inline">نمای کلی</span>
-        </button>
+        <CanvasViewportControls
+          zoom={viewport.zoom}
+          onZoomBy={handleZoomBy}
+          onFitView={handleFitView}
+        />
 
         <div className="flex items-center border-s border-border-color ps-1">
           <button
