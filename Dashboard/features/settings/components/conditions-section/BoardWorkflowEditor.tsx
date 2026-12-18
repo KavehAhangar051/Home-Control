@@ -40,6 +40,10 @@ import {
   validateAnalogRangeRuleList,
   validateRuleActionList,
 } from "@/features/iot";
+import {
+  canBridgeUserEditHardwareConfig,
+  getActiveAuthUserSnapshot,
+} from "@/lib/authSessionBridge";
 import { EASE_OUT } from "@/lib/ease";
 import { BoardWorkflowCanvas } from "./BoardWorkflowCanvas";
 import { ConditionBlockInspector } from "./ConditionBlockInspector";
@@ -218,9 +222,11 @@ function isEditableKeyboardTarget(target: EventTarget | null): boolean {
 export default function BoardWorkflowEditor({
   inputRequest,
   onActiveInputChange,
+  onDirtyInputsChange,
 }: {
   inputRequest?: { segmentId: string };
   onActiveInputChange?: (id: string | null) => void;
+  onDirtyInputsChange?: (ids: ReadonlySet<string>) => void;
 }) {
   const segments = useIoTStore((state) => state.segments);
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
@@ -252,7 +258,8 @@ export default function BoardWorkflowEditor({
     analogDisplayValue: 0,
     guardsPass: true,
   });
-  const [isBatchSaving, setIsBatchSaving] = useState(false);
+  const [saving, setSaving] = useState<"single" | "batch" | null>(null);
+  const saveInFlight = useRef(false);
 
   // Per-segment Undo/Redo stacks
   const historyBySegmentRef = useRef<Map<string, SegmentHistoryStack>>(new Map());
@@ -283,6 +290,10 @@ export default function BoardWorkflowEditor({
     }
     return dirty;
   }, [inputSegments, localRules]);
+
+  useEffect(() => {
+    onDirtyInputsChange?.(dirtySegmentIds);
+  }, [dirtySegmentIds, onDirtyInputsChange]);
 
   const normalizedSearchQuery = useMemo(
     () => normalizeConditionSearchQuery(searchQuery),
@@ -898,67 +909,76 @@ export default function BoardWorkflowEditor({
 
   const saveSingleSegment = useCallback(
     async (segment: Segment, draftRule: SegmentRule) => {
+      if (saveInFlight.current || !canBridgeUserEditHardwareConfig(getActiveAuthUserSnapshot()))
+        return;
       const prepared = validateAndPrepareRule(segment, draftRule);
       if (prepared.error || !prepared.nextRule) {
         showToast(prepared.error ?? "خطا در اعتبارسنجی قوانین", "error");
         return;
       }
 
-      const nextRule = prepared.nextRule;
-      const inputPin = Number(segment.pin);
-      const isAnalogInput = isAnalogInputSegment(segment);
-      const workerRequired = doesSegmentRuleRequireWorker(segment, nextRule);
+      saveInFlight.current = true;
+      setSaving("single");
+      try {
+        const nextRule = prepared.nextRule;
+        const inputPin = Number(segment.pin);
+        const isAnalogInput = isAnalogInputSegment(segment);
+        const workerRequired = doesSegmentRuleRequireWorker(segment, nextRule);
 
-      updateSegmentRule(segment.id, nextRule);
-      setLocalRules((prev) => {
-        if (!(segment.id in prev)) return prev;
-        const next = { ...prev };
-        delete next[segment.id];
-        return next;
-      });
+        updateSegmentRule(segment.id, nextRule);
+        setLocalRules((prev) => {
+          if (prev[segment.id] !== draftRule) return prev;
+          const next = { ...prev };
+          delete next[segment.id];
+          return next;
+        });
 
-      if (workerRequired) {
-        if (manualSaveMode) {
+        if (workerRequired) {
+          if (manualSaveMode) {
+            showToast(
+              "قوانین ابری در تغییرات ذخیره‌نشده قرار گرفتند؛ برای ارسال آن‌ها تنظیمات را ثبت نهایی کن.",
+              "success",
+            );
+          } else {
+            await persistStoreConfigToCloudflare({
+              successToast: isAnalogInput
+                ? "پیکربندی قاعدهٔ آنالوگ در سرویس ابری ذخیره شد."
+                : "پیکربندی قاعدهٔ دیجیتال در سرویس ابری ذخیره شد.",
+              errorToast: "ذخیره قوانین ابری ناموفق بود؛ اتصال Cloudflare را بررسی کن.",
+            });
+          }
+          return;
+        }
+
+        if (isAnalogInput) {
+          const delivered = publishUpdateAnalogRangeRulesCommand(
+            inputPin,
+            nextRule.analogRanges || [],
+            segments,
+          );
           showToast(
-            "قوانین ابری در تغییرات ذخیره‌نشده قرار گرفتند؛ برای ارسال آن‌ها تنظیمات را ثبت نهایی کن.",
+            delivered
+              ? "قوانین چندبازه‌ای آنالوگ ثبت و به دستگاه ارسال شدند."
+              : "قوانین چندبازه‌ای ذخیره شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست.",
             "success",
           );
         } else {
-          await persistStoreConfigToCloudflare({
-            successToast: isAnalogInput
-              ? "قوانین ورودی آنالوگ ذخیره و برای ESP ارسال شدند."
-              : "قوانین ورودی دیجیتال ذخیره و برای ESP ارسال شدند.",
-            errorToast: "ذخیره قوانین ابری ناموفق بود؛ اتصال Cloudflare را بررسی کن.",
-          });
+          const delivered = publishUpdateRuleCommand(
+            inputPin,
+            nextRule.highActions || [],
+            nextRule.lowActions || [],
+            segments,
+          );
+          showToast(
+            delivered
+              ? "شرط‌ها با موفقیت ثبت و به دستگاه ارسال شدند."
+              : "شرط‌ها ذخیره شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست.",
+            "success",
+          );
         }
-        return;
-      }
-
-      if (isAnalogInput) {
-        const delivered = publishUpdateAnalogRangeRulesCommand(
-          inputPin,
-          nextRule.analogRanges || [],
-          segments,
-        );
-        showToast(
-          delivered
-            ? "قوانین چندبازه‌ای آنالوگ ثبت و به دستگاه ارسال شدند."
-            : "قوانین چندبازه‌ای ذخیره شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست.",
-          "success",
-        );
-      } else {
-        const delivered = publishUpdateRuleCommand(
-          inputPin,
-          nextRule.highActions || [],
-          nextRule.lowActions || [],
-          segments,
-        );
-        showToast(
-          delivered
-            ? "شرط‌ها با موفقیت ثبت و به دستگاه ارسال شدند."
-            : "شرط‌ها ذخیره شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست.",
-          "success",
-        );
+      } finally {
+        saveInFlight.current = false;
+        setSaving(null);
       }
     },
     [manualSaveMode, segments, showToast, updateSegmentRule, validateAndPrepareRule],
@@ -966,11 +986,17 @@ export default function BoardWorkflowEditor({
 
   const handleSaveAllDirty = useCallback(async () => {
     const dirtySegments = inputSegments.filter((seg) => dirtySegmentIds.has(seg.id));
-    if (dirtySegments.length === 0 || isBatchSaving) return;
+    if (
+      !dirtySegments.length ||
+      saveInFlight.current ||
+      !canBridgeUserEditHardwareConfig(getActiveAuthUserSnapshot())
+    )
+      return;
 
     const preparedList: Array<{
       segment: Segment;
       nextRule: SegmentRule;
+      draft: SegmentRule;
       workerRequired: boolean;
     }> = [];
     for (const seg of dirtySegments) {
@@ -983,12 +1009,14 @@ export default function BoardWorkflowEditor({
       }
       preparedList.push({
         segment: seg,
+        draft,
         nextRule: prepared.nextRule,
         workerRequired: doesSegmentRuleRequireWorker(seg, prepared.nextRule),
       });
     }
 
-    setIsBatchSaving(true);
+    saveInFlight.current = true;
+    setSaving("batch");
     try {
       let anyWorkerRequired = false;
       let mqttDeliveredCount = 0;
@@ -1013,7 +1041,13 @@ export default function BoardWorkflowEditor({
         if (delivered) mqttDeliveredCount += 1;
       }
 
-      setLocalRules({});
+      setLocalRules((current) => {
+        const remaining = { ...current };
+        for (const { segment, draft } of preparedList) {
+          if (current[segment.id] === draft) delete remaining[segment.id];
+        }
+        return remaining;
+      });
 
       if (anyWorkerRequired) {
         if (manualSaveMode) {
@@ -1036,12 +1070,12 @@ export default function BoardWorkflowEditor({
         );
       }
     } finally {
-      setIsBatchSaving(false);
+      saveInFlight.current = false;
+      setSaving(null);
     }
   }, [
     dirtySegmentIds,
     inputSegments,
-    isBatchSaving,
     localRules,
     manualSaveMode,
     segments,
@@ -1243,19 +1277,21 @@ export default function BoardWorkflowEditor({
             <div className="flex shrink-0 items-center gap-1 border-s border-border-color ps-1.5">
               <button
                 type="button"
-                disabled={isBatchSaving}
+                disabled={saving !== null}
                 onClick={() => void handleSaveAllDirty()}
                 className="inline-flex h-8 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg bg-warning px-2.5 text-[11px] font-bold text-black transition-opacity hover:opacity-90 disabled:opacity-50"
               >
                 <Save className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>{isBatchSaving ? "در حال ثبت…" : `ثبت همه (${dirtySegmentIds.size})`}</span>
+                <span>
+                  {saving === "batch" ? "در حال ثبت…" : `ثبت همه (${dirtySegmentIds.size})`}
+                </span>
               </button>
               <Tooltip>
                 <TooltipTrigger
                   render={
                     <button
                       type="button"
-                      disabled={isBatchSaving}
+                      disabled={saving !== null}
                       onClick={handleDiscardAllDirty}
                       aria-label="لغو همه تغییرات ذخیره‌نشده"
                       className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border-color bg-bg-main text-text-secondary hover:border-destructive/50 hover:text-destructive"
@@ -1462,6 +1498,7 @@ export default function BoardWorkflowEditor({
                     onDeleteEdge={handleDeleteEdge}
                     onAddFlowNode={(payload) => handleDropPaletteNode(payload)}
                     onUpdateRule={updateRuleFromInspector}
+                    saving={saving !== null}
                     onSaveSegment={() => void saveSingleSegment(activeSegment, activeRule)}
                     onDiscardSegment={handleDiscardActiveSegment}
                   />

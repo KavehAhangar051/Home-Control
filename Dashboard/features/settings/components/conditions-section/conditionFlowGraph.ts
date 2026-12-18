@@ -85,6 +85,7 @@ export interface FlowGuardData {
 }
 
 export interface FlowOutputData {
+  analogActionId?: string;
   actionKind: "segment" | "http";
   targetPin: string;
   actionOn: boolean;
@@ -372,6 +373,7 @@ export function hydrateFlowGraphFromRule(
               targetPin: prop.targetPin,
               actionOn: true,
               isProportional: true,
+              analogActionId: prop.id,
               outMin: prop.outMin,
               outMax: prop.outMax,
               propUnit: prop.unit,
@@ -450,6 +452,7 @@ export function hydrateFlowGraphFromRule(
             width: outDims.width,
             height: outDims.height,
             data: {
+              analogActionId: act.id,
               actionKind: act.actionKind === "http" ? "http" : "segment",
               targetPin: act.targetPin,
               actionOn: act.actionState ?? true,
@@ -523,15 +526,21 @@ export function hydrateFlowGraphFromRule(
     reqHold: number;
     actions: Array<{ action: RuleAction; actionIndex: number }>;
   }
-  const bucketMap = new Map<string, DigitalBucket>();
+  // Keep the firmware's action order. Only adjacent actions with the same
+  // trigger can share a node without reordering intervening actions.
+  const buckets: DigitalBucket[] = [];
   const appendAction = (side: "high" | "low", action: RuleAction, actionIndex: number) => {
     const reqHold = isSensor ? 0 : action.reqHold;
-    const key = `${side}:${reqHold}`;
-    const existing = bucketMap.get(key);
-    if (existing) {
-      existing.actions.push({ action, actionIndex });
+    const previous = buckets[buckets.length - 1];
+    if (previous?.side === side && previous.reqHold === reqHold) {
+      previous.actions.push({ action, actionIndex });
     } else {
-      bucketMap.set(key, { key, side, reqHold, actions: [{ action, actionIndex }] });
+      buckets.push({
+        key: `${side}:${reqHold}:${actionIndex}`,
+        side,
+        reqHold,
+        actions: [{ action, actionIndex }],
+      });
     }
   };
 
@@ -548,7 +557,7 @@ export function hydrateFlowGraphFromRule(
   const outDims = getFlowNodeDimensions("output", false);
 
   let cursorY = 36;
-  for (const bucket of bucketMap.values()) {
+  for (const bucket of buckets) {
     const stateNodeId = `ds-${bucket.key}`;
     const totalRowsH =
       bucket.actions.length * outDims.height + Math.max(0, bucket.actions.length - 1) * ROW_GAP;
@@ -986,7 +995,7 @@ export function compileFlowGraphToRule(segment: Segment, graph: ConditionFlowGra
           if (branch === "proportional") {
             if (proportionalActions.length < MAX_ANALOG_RANGE_PROPORTIONAL_ACTIONS) {
               proportionalActions.push({
-                id: node.id,
+                id: oData.analogActionId ?? node.id,
                 targetPin: oData.targetPin,
                 outMin: oData.outMin ?? 0,
                 outMax: oData.outMax ?? 100,
@@ -997,6 +1006,7 @@ export function compileFlowGraphToRule(segment: Segment, graph: ConditionFlowGra
             const targetList = branch === "enter" ? onEnterActions : onExitActions;
             if (targetList.length < MAX_ANALOG_RANGE_ACTIONS_PER_EDGE) {
               targetList.push({
+                id: oData.analogActionId,
                 targetPin: oData.targetPin,
                 actionState: oData.actionOn,
                 targetValue: oData.targetValue ?? null,
