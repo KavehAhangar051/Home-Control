@@ -1,7 +1,6 @@
 "use client";
 
 import { useId } from "react";
-import { triggerHaptic } from "@/lib/haptics";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { DeleteButton } from "@/components/ui/delete-button";
@@ -9,8 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { AnalogRangeRule, Segment } from "@/features/iot";
-import { useIoTStore } from "@/features/iot";
-import { RuleGuardConditionsEditor } from "@/features/iot";
+import { RuleGuardConditionsEditor, useIoTStore } from "@/features/iot";
+import { triggerHaptic } from "@/lib/haptics";
 import { AnalogRangeActionsEditor } from "./AnalogRangeActionsEditor";
 import { AnalogRangeProportionalEditor } from "./AnalogRangeProportionalEditor";
 

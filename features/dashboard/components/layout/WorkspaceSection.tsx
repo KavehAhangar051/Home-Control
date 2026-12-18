@@ -220,9 +220,17 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
   const Icon = meta.sectionIcon;
   const activeSubsection = useActiveSubsectionMeta(view, isAndroidNative);
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
+  const rawActiveSettingsTab = useIoTStore((state) => state.activeSettingsTab);
+  const isConditionsStudio =
+    view === "settings" &&
+    resolveSettingsTabId(rawActiveSettingsTab, isAndroidNative) === "conditions";
 
   if (view === "automations" && activeAutomationsTab === "workflows") {
     return <WorkflowsCanvasSection />;
+  }
+
+  if (isConditionsStudio) {
+    return <SettingsWorkspace fullBleedConditions />;
   }
 
   return (
@@ -778,7 +786,11 @@ const ActiveSettingsPanel = React.memo(function ActiveSettingsPanel({
   }
 });
 
-const SettingsWorkspace = React.memo(function SettingsWorkspace() {
+const SettingsWorkspace = React.memo(function SettingsWorkspace({
+  fullBleedConditions = false,
+}: {
+  fullBleedConditions?: boolean;
+}) {
   const isAndroidNative = useIsAndroidNative();
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
@@ -821,6 +833,24 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
     },
     [markSettingsTabVisited, setActiveTab],
   );
+
+  if (fullBleedConditions) {
+    return (
+      <div dir="rtl" className="relative flex size-full min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="shrink-0 border-b border-border-color bg-card-bg/85 px-2.5 py-1.5 sm:px-3">
+          <SubsectionTabs
+            items={visibleSettingsTabs}
+            activeId={activeTab}
+            onSelect={handleSettingsTabSelect}
+            ariaLabel="دسته‌بندی تنظیمات"
+          />
+        </div>
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          <ConditionsSection />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-w-0 space-y-fluid-md">

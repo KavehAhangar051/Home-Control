@@ -3,15 +3,13 @@
  * Cross-feature consumers use this entry point; internal modules use local imports.
  */
 
+export { default as NodePerimeterSpark } from "./components/canvas/NodePerimeterSpark";
 export {
   ActionConditionsEditor,
   RuleGuardConditionsEditor,
 } from "./components/conditions/ActionConditionsEditor";
-
 export { RuleEffectActionFields } from "./components/conditions/RuleEffectActionFields";
-
 export { default as DashboardStyles } from "./components/DashboardStyles";
-
 export {
   type ExecutionBoundaryKind,
   ExecutionBoundaryNotice,
@@ -27,30 +25,14 @@ export {
 } from "./hooks/achaemenidState/core/segmentOperations";
 
 export { REFRESH_CLOUDFLARE_CONFIG_EVENT } from "./hooks/achaemenidState/useCloudflareInit";
-
-export { readSavedDisplayMode } from "./hooks/store/slices/createUiSlice";
-
-export {
-  DAILY_ICON_DAYS,
-  type DailyIconAssignment,
-  type DailyIconDay,
-  type DailyIconProfileAssignments,
-} from "./public/DailyIcons";
-
 export type { DailyIconDayAssignments, DailyIconKind } from "./hooks/store/dailyIcons";
-
+export { readSavedDisplayMode } from "./hooks/store/slices/createUiSlice";
 export type * from "./hooks/store/types";
-
 export { useBridgeAuthUser } from "./hooks/useBridgeAuthUser";
-
 export { useDashboardState } from "./hooks/useDashboardState";
-
 export { useIoTStore } from "./hooks/useIoTStore";
-
 export { useMediaQuery } from "./hooks/useMediaQuery";
-
 export { usePageVisibility } from "./hooks/usePageVisibility";
-
 export type {
   GroupPersonalization,
   SavedTrellisLayout,
@@ -58,10 +40,14 @@ export type {
   UserProfile,
   UserProfileGender,
 } from "./hooks/usePreferencesStore";
-
 export { usePreferencesStore } from "./hooks/usePreferencesStore";
-
 export { useVoiceCommand } from "./hooks/useVoiceCommand";
+export {
+  DAILY_ICON_DAYS,
+  type DailyIconAssignment,
+  type DailyIconDay,
+  type DailyIconProfileAssignments,
+} from "./public/DailyIcons";
 
 export * from "./services/cloudflare";
 
@@ -76,25 +62,6 @@ export {
 export { DASHBOARD_PRESENTATION_RESTORED_EVENT } from "./services/dashboardPresentationEvents";
 
 export { defaultDeviceSyncGateway } from "./services/deviceGatewayAdapter";
-
-export { getLocalWs } from "./services/localWs/client";
-
-export * from "./services/mqtt/client";
-
-export * from "./services/mqtt/init";
-
-export * from "./services/mqtt/pinPublishers";
-
-export * from "./services/mqtt/segmentPublishers";
-
-export * from "./services/mqtt/systemPublishers";
-
-export {
-  applySharedPersonalizationSnapshot,
-  buildSharedPersonalizationSnapshot,
-  readSharedPersonalizationSnapshot,
-} from "./services/sharedPersonalizations";
-
 export {
   type DecodedJson,
   isBoundedJsonString,
@@ -106,6 +73,17 @@ export {
   isJsonRecord,
   type JsonRecord,
 } from "./services/jsonBoundary";
+export { getLocalWs } from "./services/localWs/client";
+export * from "./services/mqtt/client";
+export * from "./services/mqtt/init";
+export * from "./services/mqtt/pinPublishers";
+export * from "./services/mqtt/segmentPublishers";
+export * from "./services/mqtt/systemPublishers";
+export {
+  applySharedPersonalizationSnapshot,
+  buildSharedPersonalizationSnapshot,
+  readSharedPersonalizationSnapshot,
+} from "./services/sharedPersonalizations";
 
 export * from "./utils/analogInput";
 
@@ -145,6 +123,6 @@ export {
   normalizeStrictVoicePhrase,
   shouldIgnoreConversationalSpeech,
   splitGluedPersianTokens,
-  validateVoiceCommandPhrase,
   type VoskGrammarHintInput,
+  validateVoiceCommandPhrase,
 } from "./utils/voiceIntentMatching";
