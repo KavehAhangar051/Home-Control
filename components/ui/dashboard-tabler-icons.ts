@@ -157,7 +157,7 @@ import {
 } from "@tabler/icons-react";
 
 /** Named open-key contract for stable catalog-name lookups at the rendering boundary. */
-type TablerIconRegistry = Readonly<Record<string, TablerIcon>>;
+interface TablerIconRegistry extends Readonly<Record<string, TablerIcon>> {}
 
 /** Tabler equivalents keyed by the stable Hugeicons names used throughout the dashboard. */
 export const TABLER_ICONS_BY_HUGEICON_NAME: TablerIconRegistry = {
