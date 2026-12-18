@@ -1,6 +1,6 @@
 {
   "name": "home-control-dashboard",
-  "version": "1.55.21",
+  "version": "1.55.22",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack -p 3000 -H 0.0.0.0",
@@ -34,6 +34,7 @@
     "android:version": "node scripts/stamp-android-version.mjs",
     "bench:sync": "node --import ./tests/ts-loader.mjs benchmarks/index.bench.mjs sync",
     "bench:async": "node --import ./tests/ts-loader.mjs benchmarks/index.bench.mjs async",
+    "bench:dissolve": "node --import ./tests/ts-loader.mjs benchmarks/dissolve-grain-step.bench.mjs",
     "ios:prepare": "node scripts/prepare-ios.mjs",
     "ios:sync": "cap sync ios",
     "ios:build:simulator": "xcodebuild -project ios/App/App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build",
@@ -87,6 +88,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "^1.0.0",
+    "naga-wasm": "^31.1.0",
     "oxlint": "1.97.0",
     "tailwindcss": "4.3.5",
     "tinybench": "^6.2.5",

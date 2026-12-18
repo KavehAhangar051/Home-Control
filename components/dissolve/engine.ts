@@ -1,10 +1,9 @@
 /**
  * dissolve grain engine for the web, from dissolve-ui. This file is yours.
  *
- * Canvas 2D port of the React Native Atlas engine: the variant math (timing, prepare,
- * step) follows src/dissolve/variants/*.ts almost verbatim. Differences with native: color
- * modulation becomes a blend toward a pre tinted copy of the snapshot (o.k = tint amount), and
- * grains are drawn with drawImage on one fixed overlay canvas, created on the first burst.
+ * The CPU variant math (timing, prepare, step) follows the React Native Atlas engine. Supported
+ * grain steps are mirrored in WGSL for WebGPU compute; WebGL2 and Canvas2D keep compatible fallback
+ * paths. Complex peel and goo effects continue to use Canvas2D so their existing appearance remains.
  *
  * Safe to import during server rendering: nothing touches the DOM until play() or morph() runs.
  *
@@ -22,6 +21,12 @@ import { MAX_GRAINS } from "./engine.constants";
 import { snapshot } from "./engine.snapshot";
 import { reducedMotion } from "./kit";
 import { type BurstGpuTextures, INSTANCE_FLOATS, WebGLDissolveStage } from "./webgl-stage";
+import {
+  type WebGPUBurstResourcesHandle,
+  type WebGPUFrameParams,
+  type WebGPUGrainStep,
+  WebGPUDissolveStage,
+} from "./webgpu-stage";
 
 export { MAX_GRAINS, snapshot };
 
@@ -162,6 +167,10 @@ type GrainVariant = {
   duration?: (P: Params) => number;
   timing: (g: Grain, P: Params) => { delay: number; life: number };
   prepare?: (d: Float32Array, stride: number, count: number, P: Params) => void;
+  /** `step` cannot raise an already-invisible base alpha above the renderer's 0.01 threshold. */
+  skipInvisibleBaseAlpha?: true;
+  /** Variant math implemented by the WebGPU compute path; complex post/goo variants stay on Canvas2D. */
+  webgpuStep?: WebGPUGrainStep;
   step: (o: Out, t: number, d: Float32Array, k: number, P: Params, a0: number, a1: number) => void;
   post?: (b: GrainBurst, p: number, offX: number, offY: number) => void;
 };
@@ -202,6 +211,8 @@ type GrainBurst = BurstBase & {
   disposed?: boolean;
   srcDpr: number;
   gpuTextures?: BurstGpuTextures | null;
+  webglUploadAttempted?: boolean;
+  webgpuResources: WebGPUBurstResourcesHandle | null;
 };
 
 type DrawBurst = BurstBase & { draw: (p: number, offX: number, offY: number) => void };
@@ -231,7 +242,9 @@ type DirtyRect = { x: number; y: number; w: number; h: number };
 type Stage = {
   overlay: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
-  /** Hardware-accelerated WebGL2 instanced VRAM stage (null when WebGL2 is unavailable). */
+  /** Hardware-accelerated WebGPU compute/render stage (null when WebGPU is unavailable). */
+  gpu: WebGPUDissolveStage | null;
+  /** Hardware-accelerated WebGL2 instanced stage, retained as the compatibility fallback. */
   gl: WebGLDissolveStage | null;
   /** Liquid layer for goo variants: allocated at the overlay size while a goo burst runs. */
   goo: HTMLCanvasElement;
@@ -300,10 +313,10 @@ const canvas2d = (
 };
 
 /**
- * The full viewport stage every burst draws on: a primary WebGL2 instanced VRAM canvas for
- * GPU-accelerated grain bursts plus an on-demand 2D overlay canvas for goo/custom variants and
- * fallback. All backing stores shrink to 0x0 as soon as bursts settle and the full stage is
- * reclaimed after brief idleness or tab hide so resting VRAM/RAM usage stays at 0.
+ * The full viewport stage every burst draws on: WebGPU compute/render when available, WebGL2 as
+ * the compatibility GPU fallback, and an on-demand 2D overlay for goo/custom variants. All backing
+ * stores shrink to 0x0 as soon as bursts settle and the stage is reclaimed after brief idleness or
+ * tab hide so resting VRAM/RAM usage stays at 0.
  */
 function ensureStage(): Stage {
   cancelIdleStageDispose();
@@ -316,9 +329,9 @@ function ensureStage(): Stage {
     /Chrome\/[\d.]+/i.test(userAgent) &&
     !/(EdgA|OPR|SamsungBrowser|MiuiBrowser)/i.test(userAgent);
 
-  // Android Chrome uses the Canvas2D grain renderer to avoid the full-screen WebGL canvas
-  // that triggered compositor black screens on affected mobile GPUs.
+  // Android Chrome uses Canvas2D/WebGPU to avoid the affected full-screen WebGL compositor path.
   const gl = isAndroidChrome ? null : WebGLDissolveStage.create(MAX_GRAINS);
+  const gpu = WebGPUDissolveStage.create();
   const overlay = document.createElement("canvas");
   overlay.className = "dissolve-overlay";
   overlay.setAttribute("aria-hidden", "true");
@@ -387,6 +400,7 @@ function ensureStage(): Stage {
     }
 
     gl?.resize();
+    gpu?.resize();
   };
 
   const handleVisibilityChange = (event?: Event) => {
@@ -416,6 +430,7 @@ function ensureStage(): Stage {
       overlay.style.visibility = "hidden";
 
       if (gl) gl.canvas.style.visibility = "hidden";
+      gpu?.suspend();
       stage?.shrink2dLayers();
       gl?.clear();
 
@@ -467,6 +482,7 @@ function ensureStage(): Stage {
   stage = {
     overlay,
     ctx: canvas2d(overlay, { alpha: true, desynchronized: true }),
+    gpu,
     gl,
     goo,
     gctx: canvas2d(goo),
@@ -486,6 +502,7 @@ function ensureStage(): Stage {
       svg.remove();
       shrink2dLayers();
       overlay.remove();
+      gpu?.dispose();
       gl?.dispose();
     },
   };
@@ -571,6 +588,8 @@ function maxTargetDist(P: Params) {
 
 const dust: GrainVariant = {
   grain: 3,
+  skipInvisibleBaseAlpha: true,
+  webgpuStep: "dust",
   spread: 0.62,
   jitter: 0.1,
   timing: (g, P) => ({
@@ -588,6 +607,8 @@ const dust: GrainVariant = {
 
 const sand: GrainVariant = {
   grain: 2.5,
+  skipInvisibleBaseAlpha: true,
+  webgpuStep: "sand",
   spread: 0.5,
   jitter: 0.15,
   timing: (g, P) => ({ delay: (g.lx / P.w) * 0.5 + g.r1 * 0.15, life: 0.5 }),
@@ -601,6 +622,7 @@ const sand: GrainVariant = {
 
 const ember: GrainVariant = {
   grain: 3,
+  webgpuStep: "ember",
   spread: 0.6,
   jitter: 0.12,
   tint: "dominant",
@@ -623,6 +645,7 @@ const ember: GrainVariant = {
 
 const pixel: GrainVariant = {
   grain: 7,
+  webgpuStep: "pixel",
   spread: 0.65,
   jitter: 0.1,
   timing: (g) => ({ delay: g.r1 * 0.75, life: 0.32 }),
@@ -637,6 +660,8 @@ const pixel: GrainVariant = {
 
 const vortex: GrainVariant = {
   grain: 3,
+  skipInvisibleBaseAlpha: true,
+  webgpuStep: "vortex",
   timing: (g, P) => {
     const dx = g.lx - P.w / 2,
       dy = g.ly - P.h / 2;
@@ -663,6 +688,8 @@ const vortex: GrainVariant = {
 
 const snap: GrainVariant = {
   grain: 3,
+  skipInvisibleBaseAlpha: true,
+  webgpuStep: "snap",
   ownsOrigin: true,
   extra: 2,
   timing: (g, P) => ({
@@ -687,6 +714,8 @@ const snap: GrainVariant = {
 
 const fling: GrainVariant = {
   grain: 3,
+  skipInvisibleBaseAlpha: true,
+  webgpuStep: "fling",
   extra: 5,
   spread: 0.5,
   jitter: 0.08,
@@ -736,6 +765,7 @@ const fling: GrainVariant = {
 
 const stream: GrainVariant = {
   grain: 3.5,
+  webgpuStep: "stream",
   natural: "both",
   extra: 4,
   timing: (g, P) => ({
@@ -823,6 +853,7 @@ const stream: GrainVariant = {
 
 const gather: GrainVariant = {
   grain: 3,
+  webgpuStep: "gather",
   natural: "in",
   extra: 2,
   timing: (g, P) => ({ delay: (g.ly / P.h) * 0.4 + (g.lx / P.w) * 0.1 + g.r1 * 0.15, life: 0.5 }),
@@ -856,6 +887,7 @@ const gather: GrainVariant = {
 
 const rain: GrainVariant = {
   grain: 3,
+  webgpuStep: "rain",
   natural: "in",
   extra: 2,
   timing: (g, P) => ({ delay: (1 - g.ly / P.h) * 0.45 + g.r1 * 0.2, life: 0.5 }),
@@ -892,6 +924,7 @@ const rain: GrainVariant = {
 
 const print: GrainVariant = {
   grain: 3,
+  webgpuStep: "print",
   natural: "in",
   tint: [0.08, 0.08, 0.09], // fresh ink is black
   timing: (g, P) => ({ delay: (g.row / Math.max(1, P.rows - 1)) * 0.8 + g.r1 * 0.03, life: 0.3 }),
@@ -912,6 +945,8 @@ const print: GrainVariant = {
 
 const charge: GrainVariant = {
   grain: 3,
+  skipInvisibleBaseAlpha: true,
+  webgpuStep: "charge",
   end: 1,
   ownsOrigin: true,
   extra: 5,
@@ -2158,11 +2193,11 @@ export function play(opts: PlayOptions): BurstHandle {
 
   const tintedCanvas = v.tint ? tintLayer(opts.source, v.tint) : null;
   const st = ensureStage();
-  const useGpu = Boolean(st.gl?.isReady() && !v.goo && !v.post);
-  const gpuTextures = useGpu ? st.gl!.uploadBurstTextures(opts.source, tintedCanvas) : null;
+  const canUseGpu = !v.goo && !v.post;
+  const hasAcceleratedRenderer = canUseGpu && Boolean(st.gpu?.isReady() || st.gl?.isReady());
 
   const activeIndices =
-    !useGpu && v !== rain
+    !hasAcceleratedRenderer && v !== rain
       ? collectOpaqueGrainIndices(opts.source, P.cols, P.rows, grain * srcDpr)
       : null;
 
@@ -2182,7 +2217,9 @@ export function play(opts: PlayOptions): BurstHandle {
     tintedBitmap: null,
     disposed: false,
     srcDpr,
-    gpuTextures,
+    gpuTextures: null,
+    webglUploadAttempted: false,
+    webgpuResources: null,
     sx0: opts.fixed ? null : scrollX,
     sy0: opts.fixed ? null : scrollY,
     start: opts.hold ? null : performance.now(),
@@ -2191,7 +2228,7 @@ export function play(opts: PlayOptions): BurstHandle {
     manual: null,
   };
 
-  if (!useGpu && supportsImageBitmapDecoding()) {
+  if (!hasAcceleratedRenderer && supportsImageBitmapDecoding()) {
     void createImageBitmap(opts.source)
       .then((bitmap) => {
         if (burst.disposed) {
@@ -2235,6 +2272,11 @@ function disposeBurstResources(b: Burst) {
     b.tintedBitmap = null;
   }
 
+  if ("webgpuResources" in b && b.webgpuResources) {
+    stage?.gpu?.releaseBurstResources(b.webgpuResources);
+    b.webgpuResources = null;
+  }
+
   if ("gpuTextures" in b && b.gpuTextures) {
     stage?.gl?.releaseBurstTextures(b.gpuTextures);
     b.gpuTextures = null;
@@ -2268,6 +2310,7 @@ function launch(b: Burst, handle: BurstHandle) {
 
     if (bursts.size === 0) {
       stage?.shrink2dLayers();
+      stage?.gpu?.suspend();
       scheduleIdleStageDispose();
     }
   };
@@ -2296,11 +2339,12 @@ export function cancelAll() {
 
   bursts.clear();
   stage?.shrink2dLayers();
+  stage?.gpu?.suspend();
   stage?.gl?.clear();
   scheduleIdleStageDispose();
 }
 
-/** Cancels active work and releases all DOM, observer, Canvas2D and WebGL stage resources. */
+/** Cancels active work and releases the DOM, observers, Canvas2D, WebGPU and WebGL stage resources. */
 export function disposeEngine() {
   cancelIdleStageDispose();
   cancelAll();
@@ -2357,12 +2401,91 @@ function cascadeField(P: Params, rows: number[] | undefined, end: number) {
 
 const o: Out = { cx: 0, cy: 0, s: 1, rot: 0, a: 1, k: 0, shade: 1, dark: 0, paper: 0 };
 
+const gpuFrameParams: WebGPUFrameParams = {
+  progress: 0,
+  a0: 0,
+  a1: 0,
+  srcDpr: 1,
+  x: 0,
+  y: 0,
+  w: 0,
+  h: 0,
+  ox: 0,
+  oy: 0,
+  maxR: 0,
+  maxD: 0,
+  vx: 0,
+  vy: 0,
+  tw: 0,
+  th: 0,
+  dir: 0,
+  offX: 0,
+  offY: 0,
+};
+
+function packGrainInstances(
+  b: GrainBurst,
+  p: number,
+  offX: number,
+  offY: number,
+  buffer: Float32Array,
+): number {
+  const { P, d, stride, v } = b;
+  const g = P.grain;
+  const srcDpr = b.srcDpr;
+  const a0 = b.aux.a0;
+  const a1 = b.aux.a1;
+  const halfSg = g * srcDpr * 0.5;
+  const invSrcW = 1 / b.source.width;
+  const invSrcH = 1 / b.source.height;
+  let visible = 0;
+
+  for (let i = 0; i < b.count; i++) {
+    const k = i * stride;
+    let t = (p - d[k + 6]) / d[k + 7];
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    o.a = 1 - t * t * (3 - 2 * t);
+
+    if (v.skipInvisibleBaseAlpha && o.a <= 0.01) continue;
+
+    o.cx = P.x + d[k];
+    o.cy = P.y + d[k + 1];
+    o.s = 1;
+    o.rot = 0;
+    o.k = 0;
+    o.shade = 1;
+    o.dark = 0;
+    o.paper = 0;
+    v.step(o, t, d, k, P, a0, a1);
+
+    if (o.a <= 0.01 || o.s <= 0) continue;
+
+    const outIdx = visible * INSTANCE_FLOATS;
+    buffer[outIdx] = o.cx + offX;
+    buffer[outIdx + 1] = o.cy + offY;
+    buffer[outIdx + 2] = o.s;
+    buffer[outIdx + 3] = o.rot === 0 ? 1 : lookupCos(o.rot);
+    buffer[outIdx + 4] = o.rot === 0 ? 0 : lookupSin(o.rot);
+    buffer[outIdx + 5] = (d[k] * srcDpr - halfSg) * invSrcW;
+    buffer[outIdx + 6] = (d[k + 1] * srcDpr - halfSg) * invSrcH;
+    buffer[outIdx + 7] = o.a > 1 ? 1 : o.a;
+    buffer[outIdx + 8] = o.k > 1 ? 1 : o.k;
+    buffer[outIdx + 9] = o.dark;
+    buffer[outIdx + 10] = o.shade;
+    buffer[outIdx + 11] = o.paper;
+    visible++;
+  }
+
+  return visible;
+}
+
 function frame(now: number) {
   frameId = 0;
   const st = ensureStage();
-  const { overlay, ctx, gl, goo, gctx } = st;
+  const { overlay, ctx, gpu, gl, goo, gctx } = st;
   let stageDpr = getStageDpr();
   let used2d = false;
+  let gpuBegan = false;
   let glBegan = false;
   let dirtyMinX = Infinity;
   let dirtyMinY = Infinity;
@@ -2384,6 +2507,45 @@ function frame(now: number) {
 
     st.needsFullClear = false;
   };
+
+  if (gpu?.isReady()) {
+    try {
+      let hasGpuBurst = false;
+
+      for (const burst of bursts) {
+        if ("draw" in burst || burst.v.goo || burst.v.post) continue;
+
+        const raw =
+          burst.manual != null
+            ? burst.manual
+            : burst.start
+              ? ((now - burst.start) / burst.duration) * burst.end
+              : 0;
+        if (raw >= burst.end) continue;
+
+        if (!burst.webgpuResources) {
+          burst.webgpuResources = gpu.createBurstResources(
+            burst.source,
+            burst.tinted,
+            burst.d,
+            burst.stride,
+            burst.count,
+            burst.P.grain,
+            burst.v.webgpuStep ?? null,
+          );
+        }
+
+        if (burst.webgpuResources) hasGpuBurst = true;
+      }
+
+      if (hasGpuBurst) {
+        gpu.beginFrame();
+        gpuBegan = true;
+      }
+    } catch {
+      gpu.invalidate();
+    }
+  }
 
   for (const b of bursts) {
     const raw = b.manual != null ? b.manual : b.start ? ((now - b.start) / b.duration) * b.end : 0;
@@ -2412,63 +2574,74 @@ function frame(now: number) {
     const g = P.grain,
       sg = g * srcDpr,
       a0 = b.aux.a0,
-      a1 = b.aux.a1;
+      a1 = b.aux.a1,
+      skipInvisibleBaseAlpha = v.skipInvisibleBaseAlpha === true;
 
-    // Fast GPU/VRAM WebGL2 instanced path (1 draw call for all up to 6,000 grains)
-    if (gl && gl.isReady() && b.gpuTextures) {
-      if (!glBegan) {
-        glBegan = true;
-        gl.beginFrame();
+    // Prefer WebGPU compute + instanced rendering; unsupported bursts use the fallback below.
+    if (gpu && gpuBegan && b.webgpuResources && !v.goo && !v.post) {
+      try {
+        gpuFrameParams.progress = p;
+        gpuFrameParams.a0 = a0;
+        gpuFrameParams.a1 = a1;
+        gpuFrameParams.srcDpr = srcDpr;
+        gpuFrameParams.x = P.x;
+        gpuFrameParams.y = P.y;
+        gpuFrameParams.w = P.w;
+        gpuFrameParams.h = P.h;
+        gpuFrameParams.ox = P.ox;
+        gpuFrameParams.oy = P.oy;
+        gpuFrameParams.maxR = P.maxR;
+        gpuFrameParams.maxD = P.maxD;
+        gpuFrameParams.vx = P.vx;
+        gpuFrameParams.vy = P.vy;
+        gpuFrameParams.tw = P.tw;
+        gpuFrameParams.th = P.th;
+        gpuFrameParams.dir = P.dir;
+        gpuFrameParams.offX = offX;
+        gpuFrameParams.offY = offY;
+
+        if (v.webgpuStep) {
+          gpu.drawComputedBurst(b.webgpuResources, gpuFrameParams);
+        } else {
+          const hostInstances = b.webgpuResources.hostInstances;
+          if (!hostInstances) throw new Error("WebGPU CPU-render buffer is unavailable");
+          const visible = packGrainInstances(b, p, offX, offY, hostInstances);
+          gpu.drawCpuBurst(b.webgpuResources, gpuFrameParams, visible);
+        }
+
+        continue;
+      } catch {
+        gpu.abortFrame();
+        gpuBegan = false;
+        gpu.invalidate();
+      }
+    }
+
+    // Compatibility GPU path: upload to WebGL only when WebGPU did not draw this burst.
+    if (gl?.isReady() && !v.goo && !v.post) {
+      if (!b.webglUploadAttempted) {
+        b.webglUploadAttempted = true;
+        try {
+          b.gpuTextures = gl.uploadBurstTextures(b.source, b.tinted);
+        } catch {
+          b.gpuTextures = null;
+        }
       }
 
       const tex = b.gpuTextures;
-      const invSrcW = 1 / tex.srcWidth;
-      const invSrcH = 1 / tex.srcHeight;
-      const halfSg = sg * 0.5;
-      const uvSizeX = sg * invSrcW;
-      const uvSizeY = sg * invSrcH;
-      const buf = gl.instanceData;
-      let visible = 0;
+      if (tex) {
+        if (!glBegan) {
+          glBegan = true;
+          gl.beginFrame();
+        }
 
-      for (let i = 0; i < b.count; i++) {
-        const k = i * stride;
-        let t = (p - d[k + 6]) / d[k + 7];
-        t = t < 0 ? 0 : t > 1 ? 1 : t;
-        o.cx = P.x + d[k];
-        o.cy = P.y + d[k + 1];
-        o.s = 1;
-        o.rot = 0;
-        o.k = 0;
-        o.shade = 1;
-        o.dark = 0;
-        o.paper = 0;
-        o.a = 1 - t * t * (3 - 2 * t);
-        v.step(o, t, d, k, P, a0, a1);
+        const visible = packGrainInstances(b, p, offX, offY, gl.instanceData);
+        if (visible > 0) {
+          gl.drawBurst(tex, g, sg / tex.srcWidth, sg / tex.srcHeight, visible);
+        }
 
-        if (o.a <= 0.01 || o.s <= 0) continue;
-
-        const outIdx = visible * INSTANCE_FLOATS;
-        const rot = o.rot;
-        buf[outIdx] = o.cx + offX;
-        buf[outIdx + 1] = o.cy + offY;
-        buf[outIdx + 2] = o.s;
-        buf[outIdx + 3] = rot === 0 ? 1 : lookupCos(rot);
-        buf[outIdx + 4] = rot === 0 ? 0 : lookupSin(rot);
-        buf[outIdx + 5] = (d[k] * srcDpr - halfSg) * invSrcW;
-        buf[outIdx + 6] = (d[k + 1] * srcDpr - halfSg) * invSrcH;
-        buf[outIdx + 7] = o.a > 1 ? 1 : o.a;
-        buf[outIdx + 8] = o.k > 1 ? 1 : o.k;
-        buf[outIdx + 9] = o.dark;
-        buf[outIdx + 10] = o.shade;
-        buf[outIdx + 11] = o.paper;
-        visible++;
+        continue;
       }
-
-      if (visible > 0) {
-        gl.drawBurst(tex, g, uvSizeX, uvSizeY, visible);
-      }
-
-      continue;
     }
 
     // Canvas 2D path for goo/post custom variants or non-WebGL2 environments
@@ -2557,6 +2730,10 @@ function frame(now: number) {
       }
 
       t = t < 0 ? 0 : t > 1 ? 1 : t;
+      o.a = 1 - t * t * (3 - 2 * t);
+
+      if (skipInvisibleBaseAlpha && o.a <= 0.01) continue;
+
       o.cx = P.x + d[k];
       o.cy = P.y + d[k + 1];
       o.s = 1;
@@ -2565,7 +2742,6 @@ function frame(now: number) {
       o.shade = 1;
       o.dark = 0;
       o.paper = 0;
-      o.a = 1 - t * t * (3 - 2 * t);
       v.step(o, t, d, k, P, a0, a1);
 
       if (o.a <= 0.01 || o.s <= 0) continue;
@@ -2674,6 +2850,12 @@ function frame(now: number) {
   } else if (overlay.width > 0) {
     st.shrink2dLayers();
   }
+
+  if (gpuBegan) gpu?.endFrame();
+  else gpu?.suspend();
+
+  if (glBegan && gl) gl.canvas.style.visibility = "visible";
+  else if (gpuBegan && gl) gl.canvas.style.visibility = "hidden";
 
   if (!glBegan && gl) {
     gl.clear();
