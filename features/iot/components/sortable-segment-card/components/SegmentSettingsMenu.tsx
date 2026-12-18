@@ -87,6 +87,10 @@ export default function SegmentSettingsMenu({
 }: SegmentSettingsMenuProps) {
   const dashboard = useOptionalDashboardActions();
   const handleUpdateOutputCategory = dashboard?.handleUpdateOutputCategory;
+  const handleUpdateOutputPolarity = dashboard?.handleUpdateOutputPolarity;
+  const invertOutput = useIoTStore(
+    (state) => state.segments.find((item) => item.id === segment.id)?.invertOutput === true,
+  );
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const setActiveLightingTab = useIoTStore((s) => s.setActiveLightingTab);
   const isSegmentFlashing = useIsSegmentFlashing(segment.id);
@@ -321,6 +325,25 @@ export default function SegmentSettingsMenu({
                   ))}
                 </Select>
               </div>
+            )}
+
+            {isOutputSegment && handleUpdateOutputPolarity && (
+              <label className="flex min-h-11 items-center gap-3 rounded-xl border border-border-color bg-secondary p-3">
+                <input
+                  type="checkbox"
+                  checked={invertOutput}
+                  onChange={(event) => handleUpdateOutputPolarity(segment.id, event.target.checked)}
+                />
+                <span className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-text-primary">وارونگی خروجی</span>
+                  <span className="text-xs leading-relaxed text-text-muted">
+                    {isAnalogOutput
+                      ? "مثلاً ۷۰٪ در داشبورد، حدود ۳۰٪ برای ESP می‌فرستد."
+                      : "روشن در داشبورد، سطح پایین (۰) برای ESP می‌فرستد."}{" "}
+                    تغییر از فرمان بعدی اعمال می‌شود.
+                  </span>
+                </span>
+              </label>
             )}
 
             {/* Flasher / Light-Show Controls — strictly exposed only for lighting outputs */}
