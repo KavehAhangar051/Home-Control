@@ -33,6 +33,7 @@ export interface DashboardContextInterface {
     | "handleUpdateSegmentAutoOff"
     | "handleUpdateAnalogInputConfig"
     | "handleUpdateOutputCategory"
+    | "handleUpdateOutputPolarity"
     | "handleRemoveGroup"
     | "handleUpsertCompositeDevice"
     | "handleRemoveCompositeDevice"
@@ -112,6 +113,7 @@ export function DashboardProvider({ children, value }: DashboardProviderProps) {
       handleUpdateSegmentAutoOff: resolved.handleUpdateSegmentAutoOff,
       handleUpdateAnalogInputConfig: resolved.handleUpdateAnalogInputConfig,
       handleUpdateOutputCategory: resolved.handleUpdateOutputCategory,
+      handleUpdateOutputPolarity: resolved.handleUpdateOutputPolarity,
       handleRemoveGroup: resolved.handleRemoveGroup,
       handleUpsertCompositeDevice: resolved.handleUpsertCompositeDevice,
       handleRemoveCompositeDevice: resolved.handleRemoveCompositeDevice,
@@ -143,6 +145,7 @@ export function DashboardProvider({ children, value }: DashboardProviderProps) {
       resolved.handleUpdateSegmentAutoOff,
       resolved.handleUpdateAnalogInputConfig,
       resolved.handleUpdateOutputCategory,
+      resolved.handleUpdateOutputPolarity,
       resolved.handleRemoveGroup,
       resolved.handleUpsertCompositeDevice,
       resolved.handleRemoveCompositeDevice,
