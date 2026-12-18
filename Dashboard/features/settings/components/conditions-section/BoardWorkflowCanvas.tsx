@@ -11,7 +11,6 @@ import {
   Activity,
   ClockIcon,
   Globe,
-  GripHorizontal,
   Lock,
   Minus,
   MousePointerClick,
@@ -27,6 +26,7 @@ import {
   X,
 } from "@/components/ui/dashboard-direct-icons";
 import { GraphCanvas, GraphCanvasGrid, GraphCanvasPlane } from "@/components/ui/graph-canvas";
+import { GraphNodeDragHandle, GraphNodeHeader, GraphNodePort } from "@/components/ui/graph-node";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Segment } from "@/features/iot";
 import {
@@ -163,6 +163,8 @@ export function BoardWorkflowCanvas({
     nodeId: string;
     portId: string;
   } | null>(null);
+  const wireCleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => wireCleanupRef.current?.(), []);
   const [wireDraft, setWireDraft] = useState<{
     sourceNodeId: string;
     sourcePortId: string;
@@ -327,17 +329,20 @@ export function BoardWorkflowCanvas({
     }
   }, [computeFittedViewport, flowGraph.nodes, syncViewportToDom]);
 
+  const isWiring = Boolean(wireDraft);
+
   // Keep Escape cancelling click-to-connect mode cleanly
   useEffect(() => {
-    if (!connectingSource) return;
+    if (!connectingSource && !isWiring) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        wireCleanupRef.current?.();
         setConnectingSource(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [connectingSource]);
+  }, [connectingSource, isWiring]);
 
   const handleFitView = useCallback(() => {
     const el = viewportRef.current;
@@ -432,6 +437,8 @@ export function BoardWorkflowCanvas({
     const container = viewportRef.current;
     if (!container) return;
 
+    wireCleanupRef.current?.();
+    const pointerId = e.pointerId;
     const startX = e.clientX;
     const startY = e.clientY;
     let hasDragged = false;
@@ -472,6 +479,7 @@ export function BoardWorkflowCanvas({
     };
 
     const onMove = (moveEvent: PointerEvent) => {
+      if (moveEvent.pointerId !== pointerId) return;
       if (!hasDragged && Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 6) {
         hasDragged = true;
       }
@@ -494,17 +502,19 @@ export function BoardWorkflowCanvas({
     };
 
     const cleanup = () => {
+      wireCleanupRef.current = null;
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
       setWireDraft(null);
     };
 
-    const onCancel = () => {
-      cleanup();
+    const onCancel = (cancelEvent: PointerEvent) => {
+      if (cancelEvent.pointerId === pointerId) cleanup();
     };
 
     const onUp = (upEvent: PointerEvent) => {
+      if (upEvent.pointerId !== pointerId) return;
       cleanup();
 
       if (!hasDragged) {
@@ -527,6 +537,7 @@ export function BoardWorkflowCanvas({
       }
     };
 
+    wireCleanupRef.current = cleanup;
     window.addEventListener("pointermove", onMove, { passive: true });
     window.addEventListener("pointerup", onUp, { passive: true });
     window.addEventListener("pointercancel", onCancel, { passive: true });
@@ -1345,7 +1356,6 @@ export function BoardWorkflowCanvas({
                   width: node.width,
                   minHeight: node.height,
                 }}
-                onPointerDown={(e) => handleNodePointerDown(node, e)}
                 className={`pointer-events-auto absolute flex flex-col justify-between rounded-2xl border bg-card-bg-solid text-start transition-colors select-none ${borderClass} ${
                   isDisabledAnalogRange ? "opacity-60" : ""
                 }`}
@@ -1378,9 +1388,9 @@ export function BoardWorkflowCanvas({
                     wireDraft.magneticTarget.portId === inPort.id;
 
                   return (
-                    <button
+                    <GraphNodePort
                       key={inPort.id}
-                      type="button"
+                      side="in"
                       data-cond-port="in"
                       data-node-id={node.id}
                       data-port-id={inPort.id}
@@ -1390,7 +1400,7 @@ export function BoardWorkflowCanvas({
                       }}
                       onClick={(e) => handleCompleteInputPort(node, inPort.id, e)}
                       style={{ top: inPort.offsetY }}
-                      className={`absolute -left-2.5 z-30 flex size-5 -translate-y-1/2 cursor-crosshair items-center justify-center rounded-md border-2 bg-card-bg-solid transition-transform hover:scale-115 ${
+                      className={`size-5 bg-card-bg-solid ${
                         isMagneticPort
                           ? "scale-125 border-success bg-success text-white ring-2 ring-success/40"
                           : isCompatibleTarget
@@ -1401,9 +1411,7 @@ export function BoardWorkflowCanvas({
                                 ? "border-accent3 text-accent3"
                                 : "border-border-color text-text-muted hover:border-accent3"
                       }`}
-                    >
-                      <span className="size-1.5 rounded-[2px] bg-current" />
-                    </button>
+                    />
                   );
                 })}
 
@@ -1428,18 +1436,24 @@ export function BoardWorkflowCanvas({
                     <Tooltip key={outPort.id}>
                       <TooltipTrigger
                         render={
-                          <button
-                            type="button"
+                          <GraphNodePort
+                            side="out"
                             data-cond-port="out"
                             data-node-id={node.id}
                             data-port-id={outPort.id}
                             aria-label={`خروجی ${outPort.label} ${cardMeta.title}`}
                             onPointerDown={(e) => handleStartOutputPort(node, outPort.id, e)}
+                            onClick={(event) => {
+                              if (event.detail !== 0 || isLocked) return;
+                              setConnectingSource((current) =>
+                                current?.nodeId === node.id && current.portId === outPort.id
+                                  ? null
+                                  : { nodeId: node.id, portId: outPort.id },
+                              );
+                            }}
                             style={{ top: outPort.offsetY }}
-                            className={`absolute -right-2.5 z-30 flex size-5 -translate-y-1/2 cursor-crosshair items-center justify-center rounded-md border-2 transition-transform hover:scale-115 ${portToneClass}`}
-                          >
-                            <span className="size-1.5 rounded-[2px] bg-current" />
-                          </button>
+                            className={`size-5 ${portToneClass}`}
+                          />
                         }
                       />
                       <TooltipContent>بکشید یا کلیک کنید: {outPort.label}</TooltipContent>
@@ -1459,15 +1473,16 @@ export function BoardWorkflowCanvas({
                 />
 
                 {/* Workflows-Style Draggable Node Header */}
-                <div
-                  className={`pointer-events-none relative z-10 flex h-8 shrink-0 items-center justify-between gap-2 rounded-t-2xl border-b border-border-color/70 px-2.5 ${
-                    isSimActive ? "bg-success/12" : "bg-secondary/70"
-                  } ${isLocked ? "cursor-default" : "md:cursor-grab md:active:cursor-grabbing"}`}
+                <GraphNodeHeader
+                  locked={isLocked}
+                  active={isSimActive}
+                  className="pointer-events-none relative z-10"
                 >
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <GripHorizontal
-                      className="size-3.5 shrink-0 text-text-muted"
-                      aria-hidden="true"
+                    <GraphNodeDragHandle
+                      locked={isLocked}
+                      className={isLocked ? undefined : "pointer-events-auto"}
+                      onPointerDown={(e) => handleNodePointerDown(node, e)}
                     />
                     <IconComp
                       className={`size-3.5 shrink-0 ${
@@ -1509,7 +1524,7 @@ export function BoardWorkflowCanvas({
                       </button>
                     )}
                   </span>
-                </div>
+                </GraphNodeHeader>
 
                 {/* Node Body & Interactive Terminal Labels / Inline Quick Controls */}
                 <div className="pointer-events-none relative z-10 flex flex-1 flex-col justify-between gap-1.5 p-2.5 text-start">

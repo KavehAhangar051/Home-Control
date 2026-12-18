@@ -60,6 +60,14 @@ export default function WorkflowStudio({
     showToast,
   });
 
+  const setConnectingFromId = studio.setConnectingFromId;
+  const activateOutput = React.useCallback(
+    (nodeId: string) => {
+      setConnectingFromId((current) => (current === nodeId ? null : nodeId));
+    },
+    [setConnectingFromId],
+  );
+
   const activeEdges = studio.activeWorkflow?.edges;
   const activeNodes = studio.activeWorkflow?.nodes;
 
@@ -385,6 +393,7 @@ export default function WorkflowStudio({
                     onStartResize={studio.startNodeResize}
                     onDeleteNode={studio.handleDeleteNode}
                     onUpdateNode={studio.handleUpdateNode}
+                    onActivateOutput={activateOutput}
                     onStartPortConnect={studio.handleStartPortConnect}
                     onCompletePortConnect={studio.handleCompletePortConnect}
                     onTogglePin={onTogglePin}

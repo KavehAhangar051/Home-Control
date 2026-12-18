@@ -49,6 +49,7 @@ interface WorkflowNodeCardProps {
   onStartResize: (nodeId: string, e: React.PointerEvent<HTMLElement>) => void;
   onDeleteNode: (nodeId: string) => void;
   onUpdateNode: (nodeId: string, patch: Partial<WorkflowNode>) => void;
+  onActivateOutput: (nodeId: string) => void;
   onStartPortConnect: (nodeId: string, e: React.PointerEvent<HTMLButtonElement>) => void;
   onCompletePortConnect: (
     targetNodeId: string,
@@ -394,6 +395,7 @@ export default React.memo(function WorkflowNodeCard({
   onStartResize,
   onDeleteNode,
   onUpdateNode,
+  onActivateOutput,
   onStartPortConnect,
   onCompletePortConnect,
   onTogglePin,
@@ -528,6 +530,7 @@ export default React.memo(function WorkflowNodeCard({
           isMagneticTarget={isMagneticTarget}
           isConnectTargetHighlight={isConnectTargetHighlight}
           shouldAnimateMotion={shouldAnimateMotion}
+          onActivateOutput={onActivateOutput}
           onStartPortConnect={onStartPortConnect}
           onCompletePortConnect={onCompletePortConnect}
         />
