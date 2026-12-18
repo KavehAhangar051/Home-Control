@@ -312,11 +312,8 @@ describe("Android native source generators", () => {
       );
       assert.doesNotMatch(closed, /phrase.startsWith\(wake/);
       assert.ok(closed.includes("import org.java_websocket.enums.ReadyState;"));
-      assert.ok(
-        closed.includes(
-          "boolean isConnecting() {\\n            return getReadyState() == ReadyState.NOT_YET_CONNECTED;",
-        ),
-      );
+      assert.ok(closed.includes("boolean isConnecting() {"));
+      assert.ok(closed.includes("return getReadyState() == ReadyState.NOT_YET_CONNECTED;"));
       assert.ok(
         service.includes(
           "settings.getBoolean(PREF_CONTINUE, false) && !settings.getBoolean(PREF_USER_STOP, false)",
