@@ -22,7 +22,28 @@ interface KoboyoMaskIconProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 export type InkbrushIconProps = Omit<KoboyoMaskIconProps, "collection">;
+
 export type BlockprintIconProps = Omit<KoboyoMaskIconProps, "collection">;
+
+function isBlockprintIconName(name: string): name is keyof typeof KOBYO_BLOCKPRINT_ICON_PATHS {
+  return Object.hasOwn(KOBYO_BLOCKPRINT_ICON_PATHS, name);
+}
+
+function isInkbrushIconName(name: string): name is keyof typeof KOBYO_INKBRUSH_ICON_PATHS {
+  return Object.hasOwn(KOBYO_INKBRUSH_ICON_PATHS, name);
+}
+
+function getKoboyoIconPath(collection: KoboyoIconCollection, name: string): string | null {
+  if (collection === "blockprint" && isBlockprintIconName(name)) {
+    return KOBYO_BLOCKPRINT_ICON_PATHS[name];
+  }
+
+  if (collection === "inkbrush" && isInkbrushIconName(name)) {
+    return KOBYO_INKBRUSH_ICON_PATHS[name];
+  }
+
+  return null;
+}
 
 function KoboyoMaskIcon({
   name,
@@ -33,12 +54,13 @@ function KoboyoMaskIcon({
   className,
   ...props
 }: KoboyoMaskIconProps) {
-  const iconPaths =
-    collection === "blockprint" ? KOBYO_BLOCKPRINT_ICON_PATHS : KOBYO_INKBRUSH_ICON_PATHS;
-  const iconPath = iconPaths[name as keyof typeof iconPaths];
+  const iconPath = getKoboyoIconPath(collection, name);
+
   if (!iconPath) return null;
 
-  const dimension = typeof size === "number" ? `${size}px` : size;
+  const numericSize = Number(size);
+  const isNumericSize = Number.isFinite(numericSize) && String(numericSize) === String(size);
+  const dimension = isNumericSize ? `${numericSize}px` : String(size);
   const maskUrl = `url("${DASHBOARD_BASE_PATH}${iconPath}")`;
   const hasWidthClass = /(?:^|\s)(?:size-|w-)/.test(className ?? "");
   const hasHeightClass = /(?:^|\s)(?:size-|h-)/.test(className ?? "");

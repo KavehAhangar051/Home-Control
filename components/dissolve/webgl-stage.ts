@@ -360,6 +360,7 @@ export class WebGLDissolveStage {
 
     if (tinted && !tintedTex) {
       this.gl.deleteTexture(sourceTex);
+
       return null;
     }
 

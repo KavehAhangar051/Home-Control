@@ -65,7 +65,19 @@ describe("Always-on Vosk latency and dispatch contract", () => {
       assert.match(generated.service, /recordAlwaysOnRecognitionLatencyMs\(/);
       assert.match(generated.service, /recordAlwaysOnDispatchQueueMs\(/);
       assert.match(generated.closedDispatch, /recordAlwaysOnClosedActionSendMs\(/);
-      assert.match(generated.closedDispatch, /plan\.send\(context, selected, dispatchStartedAtMs\)/);
+      assert.match(generated.closedDispatch, /static synchronized void prewarm\(Context context\)/);
+      assert.match(generated.closedDispatch, /dispatchSocket\.attachPayload\(payload, dispatchStartedAtMs\)/);
+      assert.match(generated.closedDispatch, /states\.isNull\(pinKey\)/);
+      assert.match(generated.closedDispatch, /awaitingDispatchState/);
+      assert.match(generated.closedDispatch, /requestDispatchState\(\)/);
+      assert.match(generated.closedDispatch, /}, 4500L\)/);
+      assert.match(generated.closedDispatch, /if \(payload == null \|\| !awaitingDispatchState\) return;/);
+      const prewarmBlock = generated.closedDispatch.slice(
+        generated.closedDispatch.indexOf("private void prewarmSocket"),
+        generated.closedDispatch.indexOf("private boolean valid"),
+      );
+      assert.doesNotMatch(prewarmBlock, /send\(payload\)/);
+      assert.match(generated.service, /ClosedVoiceDispatch\.prewarm\(AlwaysOnVoiceService\.this\)/);
       assert.match(generated.plugin, /lastAlwaysOnRecognitionLatencyMs/);
       assert.match(generated.plugin, /lastAlwaysOnDispatchQueueMs/);
       assert.match(generated.plugin, /lastAlwaysOnClosedActionSendMs/);

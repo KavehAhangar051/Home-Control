@@ -115,6 +115,7 @@ export function useStageLoop({
   ]);
 
   const canHoldCurrentBeat = paused && holdWhenPaused && !reducedMotion && inView && pageVisible;
+
   const activeBeat =
     reducedMotion || !inView || !pageVisible || (paused && !canHoldCurrentBeat)
       ? posterBeat

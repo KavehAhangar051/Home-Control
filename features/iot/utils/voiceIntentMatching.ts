@@ -1471,6 +1471,7 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
   if (wakeLexicon.startsWith("هی ")) {
     const tail = wakeLexicon.slice(3);
     phrases.add(`ای ${tail}`);
+
     phrases.add(`های ${tail}`);
     if (tail.endsWith("خانه")) {
       phrases.add(`ای ${tail.slice(0, -4)}خونه`);
@@ -1563,7 +1564,9 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
     phrases.add(`${title} روشن کن`);
 
     if (phrases.size < limitWithoutUnk) phrases.add(`${title} خاموش کن`);
+
     if (phrases.size < limitWithoutUnk) phrases.add(`${title} روشن`);
+
     if (phrases.size < limitWithoutUnk) phrases.add(`${title} خاموش`);
   }
 

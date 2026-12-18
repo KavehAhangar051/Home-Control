@@ -189,7 +189,11 @@ describe("Offline Persian voice fallback recovery & matching layer", () => {
       assert.match(dispatchCode, /FALLBACK_AMBIGUITY_MARGIN/);
       assert.match(dispatchCode, /resolveFallbackPayload\(/);
       assert.match(dispatchCode, /recordAlwaysOnClosedActionSendMs\(/);
-      assert.match(dispatchCode, /plan\.send\(context, selected, dispatchStartedAtMs\)/);
+      assert.match(dispatchCode, /static synchronized void prewarm\(Context context\)/);
+      assert.match(dispatchCode, /dispatchSocket\.attachPayload\(payload, dispatchStartedAtMs\)/);
+      assert.match(dispatchCode, /states\.isNull\(pinKey\)/);
+      assert.match(dispatchCode, /awaitingDispatchState/);
+      assert.match(dispatchCode, /requestDispatchState\(\)/);
     } finally {
       await rm(tmpDir, { recursive: true, force: true });
     }

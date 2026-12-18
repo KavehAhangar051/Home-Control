@@ -156,8 +156,11 @@ import {
   IconSearch as TablerSearch01,
 } from "@tabler/icons-react";
 
+/** Named open-key contract for stable catalog-name lookups at the rendering boundary. */
+interface TablerIconRegistry extends Readonly<Record<string, TablerIcon>> {}
+
 /** Tabler equivalents keyed by the stable Hugeicons names used throughout the dashboard. */
-export const TABLER_ICONS_BY_HUGEICON_NAME: Readonly<Record<string, TablerIcon>> = {
+export const TABLER_ICONS_BY_HUGEICON_NAME: TablerIconRegistry = {
   Activity: TablerActivity,
   Check: TablerCheck,
   Edit2: TablerEdit2,

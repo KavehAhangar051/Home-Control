@@ -53,8 +53,9 @@ test("Pages cleanup stays bounded and never retires the current run", () => {
   assert.doesNotMatch(pages, /gh api --paginate[^\n]*deployments/);
   assert.match(pages, /target_url.*\/actions\/runs\/\$\{RUN_ID\}/);
   assert.ok(pages.indexOf("name: Setup Pages") > pages.indexOf("name: Upload artifact"));
-  assert.match(pages, /quality:[\s\S]*?bun run test:anti-slop[\s\S]*?bun run format:check[\s\S]*?bun run test/);
-  assert.match(pages, /needs: \[quality, build\]/);
+  assert.match(pages, /name: Install dependencies[\s\S]*?run: bun ci/);
+  assert.match(pages, /name: Build static site[\s\S]*?run: bun run build/);
+  assert.match(pages, /deploy:[\s\S]*?needs: \[build\]/);
   assert.match(pages, /deploy:[\s\S]*?name: Setup Pages[\s\S]*?name: Retire superseded in-progress Pages deployments/);
   assert.match(pages, /permissions:\n  contents: read\n/);
   assert.match(pages, /deploy:\n[\s\S]*?permissions:\n      contents: read\n      pages: write\n      deployments: write\n      id-token: write/);

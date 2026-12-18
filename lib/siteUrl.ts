@@ -2,8 +2,10 @@ const DEFAULT_PUBLIC_SITE_URL = "https://kavehahangar051.github.io/Home-Control-
 
 function resolvePublicSiteUrl(): string {
   const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+
   const fallbackUrl =
     process.env.NODE_ENV === "development" ? "http://localhost:3000/" : DEFAULT_PUBLIC_SITE_URL;
+
   const url = new URL(configuredUrl || fallbackUrl);
 
   if (url.protocol !== "https:" && url.hostname !== "localhost") {
@@ -11,6 +13,7 @@ function resolvePublicSiteUrl(): string {
   }
 
   if (!url.pathname.endsWith("/")) url.pathname += "/";
+
   return url.toString();
 }
 

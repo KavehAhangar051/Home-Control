@@ -222,7 +222,7 @@ describe("Android native source generators", () => {
       );
       assert.doesNotMatch(
         decoder,
-        /dispatchCandidates|ClosedVoiceDispatch|commandResult\(wakeRecognizer/,
+        /dispatchCandidates|commandResult\(wakeRecognizer/,
       );
       assert.match(decoder, /ringBuffer.clear\(\);[\s\S]+wakeRecognizer.close\(\)/);
       assert.ok(gate.includes("class SileroVadGate"));

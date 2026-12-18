@@ -273,6 +273,7 @@ export function UltraTextWelcomeHeading() {
       if (bounds.width <= 0 || bounds.height <= 0) return false;
 
       const nextPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+
       const changed =
         Math.abs(bounds.width - width) > 0.1 ||
         Math.abs(bounds.height - height) > 0.1 ||
@@ -298,6 +299,7 @@ export function UltraTextWelcomeHeading() {
       if (!isActive() || !text) return;
 
       const nextSignature = getSourceStyleSignature(source);
+
       if (nextSignature === lastStyleSignature) return;
 
       lastStyleSignature = nextSignature;
@@ -314,6 +316,7 @@ export function UltraTextWelcomeHeading() {
 
       const resized = resizeSurface();
       refreshTextStyle();
+
       if (resized) scheduleRender();
     }
 
@@ -359,6 +362,7 @@ export function UltraTextWelcomeHeading() {
 
       scheduleRender();
     };
+
     motionUpdaterRef.current = updateMotion;
 
     const initialize = async () => {
@@ -404,12 +408,14 @@ export function UltraTextWelcomeHeading() {
           attributes: true,
           attributeFilter: ["class", "data-theme", "style"],
         });
+
         if (document.body) {
           styleObserver.observe(document.body, {
             attributes: true,
             attributeFilter: ["class", "style"],
           });
         }
+
         document.fonts.addEventListener("loadingdone", refreshTextStyle);
         document.addEventListener("visibilitychange", syncPageVisibility);
         document.addEventListener(
@@ -423,6 +429,7 @@ export function UltraTextWelcomeHeading() {
         const sourceTextAtCapture = source.textContent ?? "";
         const sourceStyleAtCapture = getSourceStyleSignature(source);
         const sourceBoundsAtCapture = source.getBoundingClientRect();
+
         const createdText = await ultraText.DomText.create(activeRenderer, source, {
           anchor: "bottom-left",
           atlasMode: "auto",
@@ -448,14 +455,17 @@ export function UltraTextWelcomeHeading() {
         }
 
         text = createdText;
+
         if (createdText.stats.glyphs === 0) {
           fallBackToHtml();
 
           return;
         }
+
         scene.add(createdText);
 
         const latestBounds = source.getBoundingClientRect();
+
         const sourceChangedDuringCapture =
           source.textContent !== sourceTextAtCapture ||
           getSourceStyleSignature(source) !== sourceStyleAtCapture ||
@@ -480,6 +490,7 @@ export function UltraTextWelcomeHeading() {
           visibilityObserver = new IntersectionObserver(
             (entries) => {
               const entry = entries.find((item) => item.target === source);
+
               if (!entry) return;
 
               isIntersecting = entry.isIntersecting;

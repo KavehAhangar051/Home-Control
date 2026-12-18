@@ -308,8 +308,11 @@ import {
   ZoomOutIcon as GlyphDirectZoomOut,
 } from "@hugeicons/core-free-icons";
 
+/** Named open-key contract for lookup by IoT catalog display name. */
+interface HugeiconsSegmentIconRegistry extends Readonly<Record<string, IconSvgElement>> {}
+
 /** Hugeicons counterparts for all icons offered by the IoT component picker. */
-export const HUGEICONS_SEGMENT_ICONS: Readonly<Record<string, IconSvgElement>> = {
+export const HUGEICONS_SEGMENT_ICONS: HugeiconsSegmentIconRegistry = {
   LampDesk: GlyphLampDesk,
   LampFloor: GlyphLampFloor,
   LampCeiling: GlyphLampCeiling,

@@ -17,6 +17,7 @@ export function readDomDashboardMotion(): boolean | null {
   const value = document.documentElement.dataset.dashboardMotion;
 
   if (value === "reduced") return true;
+
   if (value === "enabled") return false;
 
   return null;
@@ -36,6 +37,7 @@ export function useDashboardReducedMotion(): boolean {
   const hydrated = usePreferencesHydrated();
 
   const domReduced = readDomDashboardMotion();
+
   if (domReduced !== null) return domReduced;
 
   // No dashboard preference reflected yet: use the hydrated store value once it

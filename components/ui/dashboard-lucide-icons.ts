@@ -89,8 +89,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+/** Named open-key contract for stable Hugeicons-name lookups at the icon boundary. */
+interface LucideIconRegistry extends Readonly<Record<string, LucideIcon>> {}
+
 /** Lucide equivalents for every icon exposed through the shared Hugeicons groups. */
-export const LUCIDE_ICONS_BY_HUGEICON_NAME: Readonly<Record<string, LucideIcon>> = {
+export const LUCIDE_ICONS_BY_HUGEICON_NAME: LucideIconRegistry = {
   Activity,
   Check,
   Edit2: Pencil,

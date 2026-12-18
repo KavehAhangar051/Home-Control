@@ -129,6 +129,7 @@ import type React from "react";
 import { createHugeIcon } from "@/components/ui/hugeicon-factory";
 
 function wrap(icon: LucideIcon, name: string) {
+  // SAFETY: Lucide icons implement the SVG component surface expected by the shared animated factory.
   return createHugeIcon(icon as React.ComponentType<IconProps<never>>, name, true);
 }
 

@@ -19,6 +19,7 @@ export function usePreferencesHydrated(): boolean {
   useEffect(() => {
     if (usePreferencesStore.persist.hasHydrated()) {
       setHydrated(true);
+
       return;
     }
 
