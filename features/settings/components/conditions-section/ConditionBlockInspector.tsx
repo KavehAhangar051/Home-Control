@@ -91,6 +91,7 @@ interface ConditionBlockInspectorProps {
   onDeleteEdge: (edgeId: string) => void;
   onAddFlowNode: (payload: ConditionPaletteDragPayload) => void;
   onUpdateRule: (patch: Partial<SegmentRule>) => void;
+  saving?: boolean;
   onSaveSegment: () => void;
   onDiscardSegment: () => void;
 }
@@ -126,6 +127,7 @@ export function ConditionBlockInspector({
   onDeleteEdge,
   onAddFlowNode,
   onUpdateRule,
+  saving = false,
   onSaveSegment,
   onDiscardSegment,
 }: ConditionBlockInspectorProps) {
@@ -1225,15 +1227,17 @@ export function ConditionBlockInspector({
           type="button"
           variant="accent"
           size="sm"
+          disabled={saving}
           onClick={onSaveSegment}
           className="min-h-10 flex-1 rounded-xl px-3 text-xs font-bold"
         >
-          ثبت و ارسال به ESP32
+          {saving ? "در حال ثبت…" : "ثبت قاعده"}
         </Button>
         {isDirty && (
           <button
             type="button"
             aria-label="لغو تغییرات این ورودی"
+            disabled={saving}
             onClick={onDiscardSegment}
             className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-xl border border-border-color bg-card-bg-solid px-2.5 text-xs font-semibold text-text-secondary hover:border-destructive/50 hover:text-destructive"
           >
