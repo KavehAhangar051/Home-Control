@@ -17,7 +17,12 @@ import type { WorkflowDefinition, WorkflowNode } from "./workflowTypes";
 export interface UseWorkflowRuntimeOptions {
   activeWorkflow: WorkflowDefinition | null;
   segments: Segment[];
-  dispatchPinState: (pin: string, state: boolean, preventMqtt?: boolean) => void;
+  dispatchPinState: (
+    pin: string,
+    state: boolean,
+    origin: import("@/lib/iot/safety-boundary/types").CommandOrigin,
+    preventMqtt?: boolean,
+  ) => void;
   showToast?: (msg: string, type: "success" | "error") => void;
 }
 
@@ -605,7 +610,7 @@ export function useWorkflowRuntime({
 
     for (const act of summary.pendingActions) {
       if (Boolean(scopedPinsState[act.targetPin]) !== act.actionOn) {
-        dispatchPinState(act.targetPin, act.actionOn);
+        dispatchPinState(act.targetPin, act.actionOn, "workflow");
       }
     }
 

@@ -61,16 +61,16 @@ This is an application-level guardrail, not isolation from injected JavaScript i
 | ESP32 WebSocket JSON and binary | None |
 | BLE JSON, binary and GATT characteristic | None |
 | Direct lighting and lighting effects | None |
-| Voice | None; origin not carried end to end |
-| Scenes | None; origin not carried end to end |
-| Workflows | None; origin not carried end to end |
+| Voice | None; WebView pin callbacks carry voice origin, native background is excluded |
+| Scenes | None; shared scene callbacks carry scene origin |
+| Workflows | None; shared workflow callbacks carry workflow origin |
 
 Presence, sync/get-state, subscriptions and ping are intended control-plane exclusions, but there is not yet a complete protocol-aware classifier. Atomic batches and transport fallback need one authorization per actual send without allowing double-send or partial application. Some lighting paths use 0–4095 duty values; the experimental guard now models 8- and 12-bit PWM but production lighting still bypasses it. The experimental group guard models bounded relay and 8-/12-bit PWM actions atomically per group key; it is not connected to a production group send. `LiveDeviceSyncAdapter` now starts cloud persistence only after its ordinary transport send is accepted, and does not try another transport after an ambiguous BLE/WS write; explicit persistence-only operations still persist without a send. This is not approval or proof of device actuation. Some other optimistic Zustand updates, other persistence paths, and all raw writers still need authorization ordering. **Do not interpret the modal or proof tests as transport integration.**
 
 
 ### Step 2E partial progress
 
-The experimental guard rejects missing or invalid origin values and validates mixed relay/PWM groups, but origin has **not** been threaded through the shared pin callbacks, and production voice, scene and workflow commands do not enqueue confirmations. `tests/iot-transport-wiring.test.mjs` tests the actual gateway adapter's limited persistence and fallback behavior using mock transports; it does not demonstrate guarded writes or the other requested paths. Native background voice can send even when the JavaScript UI is not running and needs its own mediated confirmation design. MQTT QoS 1 can redeliver messages; a local one-use envelope cannot guarantee exactly-once device actuation.
+The experimental guard rejects missing or invalid origin values and validates mixed relay/PWM groups, and production voice, scene and workflow commands do not enqueue confirmations. The later Step A below threads origin through shared pin callbacks. `tests/iot-transport-wiring.test.mjs` tests the actual gateway adapter's limited persistence and fallback behavior using mock transports; it does not demonstrate guarded writes or the other requested paths. Native background voice can send even when the JavaScript UI is not running and needs its own mediated confirmation design. MQTT QoS 1 can redeliver messages; a local one-use envelope cannot guarantee exactly-once device actuation.
 
 
 ### Native Background Paths (Unguarded by WebView Boundary — Requires Native Follow-up)
@@ -81,4 +81,29 @@ The experimental guard rejects missing or invalid origin values and validates mi
 
 The shared single, analog and batch pin operations now defer their local requested-state updates until the gateway reports send acceptance. A bounded per-pin attempt registry ignores older completions and preserves intervening observed state. Persistence-only requests do not mark actuator state as applied. For mixed batches, if any send fails, no batch requested-state update is committed; the physical sends are still separate and may partially complete. Acceptance is **not** device acknowledgement, user confirmation or proof of physical state. Other WebView paths, including direct lighting, may still update optimistically.
 
-`LiveDeviceSyncAdapter` rejects non-finite or out-of-range raw PWM values, malformed pin IDs and timers, duplicate group pins and batches above the protocol maximum before its transport/persistence writes. This is **not** an authorization gate: it neither preserves caller origin nor enqueues a confirmation, and other raw MQTT, WebSocket and BLE writers bypass it. In-app voice, scene, workflow and AI dispatch remain unguarded. The tests exercise this partial adapter and state ordering with mocks; they do not prove all-path coverage.
+`LiveDeviceSyncAdapter` rejects non-finite or out-of-range raw PWM values, malformed pin IDs and timers, duplicate group pins and batches above the protocol maximum before its transport/persistence writes. This is **not** an authorization gate: it does not enqueue a confirmation, and other raw MQTT, WebSocket and BLE writers bypass it. In-app voice, scene, workflow and AI dispatch remain unguarded. The tests exercise this partial adapter and state ordering with mocks; they do not prove all-path coverage.
+
+### Step A — origin metadata and isolated primitive fixes (not enforcement)
+
+The shared pin callbacks and `LiveDeviceSyncAdapter` require explicit command origin
+metadata. WebView voice parsing passes `voice`, lighting scenes and macro dispatch pass
+`scene`, workflow actions pass `workflow`, and direct controls pass `ui`. Reactive
+thermostat commands use `automation`. The tag is carried into the shared gateway and
+its pin dispatch paths; it is **not sent on the existing device protocol** and is not
+proof of user intent. The low-level generic raw transport writers and other configuration
+paths are not comprehensively origin-tagged; native `ClosedVoiceDispatch` remains
+outside this WebView work. Missing TypeScript metadata in untyped JavaScript is not
+blocked at runtime in this step.
+
+The isolated guard binds single-command timers to confirmation digests and sanitized
+envelopes. It preflights cooldowns for every mixed-group member before committing any
+member; each group member target must use exactly the same canonical cooldown key as
+single commands. Caller-selected keys do not establish physical identity. These are
+unit-tested primitives, not production authorization.
+
+**MQTT, WebSocket, BLE and raw writers outside the gateway remain UNGUARDED until
+Step B.** No production transport is Envelope-Gated; mixed production sends can still
+partially execute. The confirmation modal is not wired. Same-realm JavaScript can
+bypass client guardrails; independent ESP32 physical interlocks and broker ACLs remain
+necessary. Remote hardware health and interlock proof are not provided by current
+client protocols. Origin tags alone do not make actuation safe.

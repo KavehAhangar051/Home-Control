@@ -19,6 +19,7 @@ import {
   useIoTStore,
 } from "@/features/iot";
 import { cn } from "@/lib/utils";
+import { dispatchLightingBrightness, dispatchMoodScene } from "../lightingOriginDispatch";
 import { stopFlasher, toggleSingleSegmentFlasher, useIsSegmentFlashing } from "../lightingEngine";
 
 interface LightingDevicesPanelProps {
@@ -219,6 +220,7 @@ export default function LightingDevicesPanel({
         targetPin: seg.pin,
         actionOn: turnOn,
       })),
+      "ui",
     );
   };
 
@@ -230,31 +232,17 @@ export default function LightingDevicesPanel({
     for (const seg of analogLights) {
       const res = clampPwmResolution(pinsPwmResolution[seg.pin] ?? seg.pwmResolution);
       const duty = percentToAnalogDuty(percent, res);
-      void handleSetPinAnalogValue(seg.pin, duty, { persistToCloud: persist });
+      dispatchLightingBrightness(seg.pin, duty, persist, handleSetPinAnalogValue);
     }
   };
 
   const applyMoodScene = (scene: (typeof LIGHTING_MOOD_SCENES)[number]) => {
     if (isFlasherRunning) stopFlasher("keep");
 
-    const digitalTargets = lightingSegments.filter((seg) => !isAnalogOutputSegment(seg));
-
-    if (digitalTargets.length > 0) {
-      void handleBatchPinState(
-        digitalTargets.map((seg) => ({
-          targetPin: seg.pin,
-          actionOn: scene.digitalOn,
-        })),
-      );
-    }
-
-    const pinsPwmResolution = useIoTStore.getState().pinsPwmResolution;
-
-    for (const seg of analogLights) {
-      const res = clampPwmResolution(pinsPwmResolution[seg.pin] ?? seg.pwmResolution);
-      const duty = percentToAnalogDuty(scene.analogPercent, res);
-      void handleSetPinAnalogValue(seg.pin, duty, { persistToCloud: true });
-    }
+    dispatchMoodScene(lightingSegments, useIoTStore.getState().pinsPwmResolution, scene, {
+      batch: handleBatchPinState,
+      analog: handleSetPinAnalogValue,
+    });
   };
 
   return (
@@ -338,8 +326,10 @@ export default function LightingDevicesPanel({
           <LightingDeviceCard
             key={seg.id}
             seg={seg}
-            onSetPinState={handleSetPinState}
-            onSetPinAnalogValue={handleSetPinAnalogValue}
+            onSetPinState={(pin, state) => handleSetPinState(pin, state, "ui")}
+            onSetPinAnalogValue={(pin, value, options) =>
+              handleSetPinAnalogValue(pin, value, "ui", options)
+            }
           />
         ))}
       </div>

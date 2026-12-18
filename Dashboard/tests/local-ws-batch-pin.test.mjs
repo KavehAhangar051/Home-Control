@@ -22,7 +22,7 @@ describe("LocalWS batch_state wire payload", () => {
       isCloudflareEnabled: () => false,
     });
 
-    const ok = await adapter.syncBatchPins([{ targetPin: "2", actionOn: true }]);
+    const ok = await adapter.syncBatchPins([{ targetPin: "2", actionOn: true }], "ui");
 
     assert.equal(ok, true);
     assert.equal(sentFrames.length, 1);

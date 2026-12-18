@@ -107,19 +107,27 @@ function RgbControllerCardBody({ device, segmentsById }: RgbControllerCardBodyPr
       if (!dashboard) return;
 
       if (redSeg?.pin) {
-        void dashboard.handleSetPinAnalogValue(redSeg.pin, duties.redDuty, { persistToCloud });
+        void dashboard.handleSetPinAnalogValue(redSeg.pin, duties.redDuty, "ui", {
+          persistToCloud,
+        });
       }
 
       if (greenSeg?.pin) {
-        void dashboard.handleSetPinAnalogValue(greenSeg.pin, duties.greenDuty, { persistToCloud });
+        void dashboard.handleSetPinAnalogValue(greenSeg.pin, duties.greenDuty, "ui", {
+          persistToCloud,
+        });
       }
 
       if (blueSeg?.pin) {
-        void dashboard.handleSetPinAnalogValue(blueSeg.pin, duties.blueDuty, { persistToCloud });
+        void dashboard.handleSetPinAnalogValue(blueSeg.pin, duties.blueDuty, "ui", {
+          persistToCloud,
+        });
       }
 
       if (whiteSeg?.pin && duties.whiteDuty !== undefined) {
-        void dashboard.handleSetPinAnalogValue(whiteSeg.pin, duties.whiteDuty, { persistToCloud });
+        void dashboard.handleSetPinAnalogValue(whiteSeg.pin, duties.whiteDuty, "ui", {
+          persistToCloud,
+        });
       }
     },
     [blueSeg?.pin, dashboard, greenSeg?.pin, redSeg?.pin, whiteSeg?.pin],
@@ -397,10 +405,14 @@ function RgbControllerCardBody({ device, segmentsById }: RgbControllerCardBodyPr
                     step={1}
                     value={channel.duty}
                     onValueChange={(val) => {
-                      void dashboard?.handleSetPinAnalogValue(pin, val, { persistToCloud: false });
+                      void dashboard?.handleSetPinAnalogValue(pin, val, "ui", {
+                        persistToCloud: false,
+                      });
                     }}
                     onValueCommit={(val) => {
-                      void dashboard?.handleSetPinAnalogValue(pin, val, { persistToCloud: true });
+                      void dashboard?.handleSetPinAnalogValue(pin, val, "ui", {
+                        persistToCloud: true,
+                      });
                     }}
                     label={channel.label}
                     format={(val) => `${analogDutyToPercent(val, channel.res)}%`}

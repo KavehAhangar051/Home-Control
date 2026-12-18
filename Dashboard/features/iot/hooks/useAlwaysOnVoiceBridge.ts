@@ -214,17 +214,20 @@ export function useAlwaysOnVoiceBridge(): void {
       const safeGroupNames = getSafeVoiceGroupNames(segments, permittedSegments);
       let suppressedByCooldown = false;
 
-      const guardedSetPinState = (pin: string, state: boolean) => {
+      const guardedSetPinState = (pin: string, state: boolean, origin: "voice") => {
         if (isWithinCooldown(`pin:${pin}:${state ? "1" : "0"}`)) {
           suppressedByCooldown = true;
 
           return false;
         }
 
-        return handleSetPinState(pin, state);
+        return handleSetPinState(pin, state, origin);
       };
 
-      const guardedBatchPinState = (actions: Array<{ targetPin: string; actionOn: boolean }>) => {
+      const guardedBatchPinState = (
+        actions: Array<{ targetPin: string; actionOn: boolean }>,
+        origin: "voice",
+      ) => {
         const signature = `batch:${actions.map((a) => `${a.targetPin}:${a.actionOn ? "1" : "0"}`).join(",")}`;
 
         if (isWithinCooldown(signature)) {
@@ -233,7 +236,7 @@ export function useAlwaysOnVoiceBridge(): void {
           return false;
         }
 
-        return handleBatchPinState(actions);
+        return handleBatchPinState(actions, origin);
       };
 
       const result = executeVoiceCommandFromCandidates(

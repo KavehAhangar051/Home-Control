@@ -30,6 +30,7 @@ import type {
   SinglePinSyncOptions,
 } from "./ports";
 import { getIoTStoreSnapshot } from "./storeBridge";
+import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
 import { MAX_BATCH_ACTIONS } from "./mqtt/protocol";
 import {
   type AnalogInputSegmentOptions,
@@ -89,10 +90,20 @@ interface LiveDeviceSyncDependencies {
   getSegments?: () => Array<{ pin: string; title?: string; auto_off?: number; mode?: string }>;
   getLocalWs?: () => LocalWsSocketLike | null;
   isBleConnected?: () => boolean;
-  sendBleCommand?: (payload: HardwareCommandPayload) => Promise<boolean>;
-  publishPinCommand?: (pinId: string, value: boolean, timer?: number) => boolean;
-  publishAnalogOutputCommand?: (pinId: string, value: number, timer?: number) => boolean;
-  publishBatchPinCommand?: (actions: PinAction[]) => boolean;
+  sendBleCommand?: (payload: HardwareCommandPayload, origin?: CommandOrigin) => Promise<boolean>;
+  publishPinCommand?: (
+    pinId: string,
+    value: boolean,
+    origin: CommandOrigin,
+    timer?: number,
+  ) => boolean;
+  publishAnalogOutputCommand?: (
+    pinId: string,
+    value: number,
+    origin: CommandOrigin,
+    timer?: number,
+  ) => boolean;
+  publishBatchPinCommand?: (actions: PinAction[], origin: CommandOrigin) => boolean;
   publishReadAnalogInputCommand?: (pin: number) => boolean;
   publishUpdateAnalogInputConfigCommand?: (
     pin: number,
@@ -138,7 +149,8 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       getSegments: dependencies.getSegments ?? (() => getIoTStoreSnapshot().segments),
       getLocalWs: dependencies.getLocalWs ?? getLocalWs,
       isBleConnected: dependencies.isBleConnected ?? isBleConnected,
-      sendBleCommand: dependencies.sendBleCommand ?? sendBleCommand,
+      sendBleCommand:
+        dependencies.sendBleCommand ?? ((payload, _origin) => sendBleCommand(payload)),
       publishPinCommand: dependencies.publishPinCommand ?? mqttPublishPin,
       publishAnalogOutputCommand: dependencies.publishAnalogOutputCommand ?? mqttPublishAnalog,
       publishBatchPinCommand: dependencies.publishBatchPinCommand ?? mqttPublishBatch,
@@ -157,7 +169,9 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
   private dispatchLocalWebSocketCommand(
     wsPayload: HardwareCommandPayload,
+    origin?: CommandOrigin,
   ): "unavailable" | "sent" | "failed" {
+    void origin; // Not encoded on the existing wire protocol.
     const ws = this.deps.getLocalWs();
 
     if (!this.deps.getIsLocalWebSocketConnected() || ws?.readyState !== WS_OPEN_READY_STATE) {
@@ -196,12 +210,13 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     wsPayload: HardwareCommandPayload,
     mqttSend: () => boolean,
     waitForMqtt: boolean,
+    origin: CommandOrigin,
   ): Promise<boolean> {
     // An unsuccessful write may have partially reached the device. Never retry it on
     // another transport without a protocol-level idempotency/acknowledgement guarantee.
-    if (this.deps.isBleConnected()) return this.deps.sendBleCommand(wsPayload);
+    if (this.deps.isBleConnected()) return this.deps.sendBleCommand(wsPayload, origin);
 
-    const wsResult = this.dispatchLocalWebSocketCommand(wsPayload);
+    const wsResult = this.dispatchLocalWebSocketCommand(wsPayload, origin);
 
     if (wsResult !== "unavailable") return wsResult === "sent";
 
@@ -338,6 +353,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
   async syncSinglePin(
     pin: string,
     state: boolean,
+    origin: CommandOrigin,
     options?: SinglePinSyncOptions,
   ): Promise<boolean> {
     if (!isWirePin(pin) || (state !== true && state !== false) || !isWireTimer(options?.autoOff))
@@ -368,8 +384,9 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       () =>
         this.dispatchHardwareCommandWhenReady(
           wsPayload,
-          () => this.deps.publishPinCommand(pin, state, options?.autoOff),
+          () => this.deps.publishPinCommand(pin, state, origin, options?.autoOff),
           this.canWaitForMqtt.pin,
+          origin,
         ),
     );
   }
@@ -377,6 +394,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
   async syncAnalogPin(
     pin: string,
     value: number,
+    origin: CommandOrigin,
     options?: AnalogPinSyncOptions,
   ): Promise<boolean> {
     if (
@@ -416,14 +434,16 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       () =>
         this.dispatchHardwareCommandWhenReady(
           wsPayload,
-          () => this.deps.publishAnalogOutputCommand(pin, clampedValue, options?.autoOff),
+          () => this.deps.publishAnalogOutputCommand(pin, clampedValue, origin, options?.autoOff),
           shouldPersist && this.canWaitForMqtt.analog,
+          origin,
         ),
     );
   }
 
   async syncBatchPins(
     actions: Array<{ targetPin: string; actionOn: boolean }>,
+    origin: CommandOrigin,
     options?: BatchPinSyncOptions,
   ): Promise<boolean> {
     if (actions.length === 0 || actions.length > MAX_BATCH_ACTIONS) return false;
@@ -451,8 +471,9 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     const sent = await this.dispatchHardwareCommandWhenReady(
       { command: "batch_state", actions: wsBatchActions },
-      () => this.deps.publishBatchPinCommand(mqttActions),
+      () => this.deps.publishBatchPinCommand(mqttActions, origin),
       this.canWaitForMqtt.batch,
+      origin,
     );
 
     if (!sent) return false;
@@ -542,13 +563,14 @@ export class InMemoryDeviceSyncAdapter implements IDeviceSyncPort {
   async syncSinglePin(
     pin: string,
     state: boolean,
+    origin: CommandOrigin,
     options?: SinglePinSyncOptions,
   ): Promise<boolean> {
     if (options?.persistenceOnly) return false;
     this.pinsState.set(pin, state);
     this.appendDispatchLog({
       type: "single",
-      payload: { pin, state, options },
+      payload: { pin, state, origin, options },
       timestamp: Date.now(),
     });
 
@@ -558,6 +580,7 @@ export class InMemoryDeviceSyncAdapter implements IDeviceSyncPort {
   async syncAnalogPin(
     pin: string,
     value: number,
+    origin: CommandOrigin,
     options?: AnalogPinSyncOptions,
   ): Promise<boolean> {
     if (options?.persistenceOnly) return false;
@@ -566,7 +589,7 @@ export class InMemoryDeviceSyncAdapter implements IDeviceSyncPort {
     this.pinsState.set(pin, clamped > 0);
     this.appendDispatchLog({
       type: "analog",
-      payload: { pin, value: clamped, options },
+      payload: { pin, value: clamped, origin, options },
       timestamp: Date.now(),
     });
 
@@ -575,6 +598,7 @@ export class InMemoryDeviceSyncAdapter implements IDeviceSyncPort {
 
   async syncBatchPins(
     actions: Array<{ targetPin: string; actionOn: boolean }>,
+    origin: CommandOrigin,
     options?: BatchPinSyncOptions,
   ): Promise<boolean> {
     if (actions.length === 0) return false;
@@ -585,7 +609,7 @@ export class InMemoryDeviceSyncAdapter implements IDeviceSyncPort {
 
     this.appendDispatchLog({
       type: "batch",
-      payload: { actions, options },
+      payload: { actions, origin, options },
       timestamp: Date.now(),
     });
 

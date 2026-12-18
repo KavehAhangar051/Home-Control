@@ -734,7 +734,10 @@ function WorkflowsCanvasSection() {
 
   return (
     <div className="relative flex size-full min-h-0 flex-1 flex-col overflow-hidden">
-      <WorkflowStudio onTogglePin={handleTogglePin} onSetPinState={handleSetPinState} />
+      <WorkflowStudio
+        onTogglePin={(pin) => handleTogglePin(pin, "ui")}
+        onSetPinState={handleSetPinState}
+      />
     </div>
   );
 }

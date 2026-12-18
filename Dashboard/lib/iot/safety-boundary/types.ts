@@ -1,6 +1,6 @@
 export type HardwareTransport = "mqtt" | "esp32_ws" | "ble" | "bridge";
 
-export type CommandOrigin = "ui" | "ai_agent" | "voice" | "automation";
+export type CommandOrigin = "ui" | "ai_agent" | "voice" | "scene" | "workflow" | "automation";
 
 export type HardwareDeviceCategory =
   | "relay"
@@ -91,6 +91,7 @@ export interface HardwareCommandInput {
   deviceState?: DeviceStateSnapshot;
   nowMs?: number;
   brightnessPercent?: number;
+  timerSeconds?: number;
   pwmResolution?: 8 | 12;
   pwmDuty?: number;
   groupActions?: readonly GroupAction[];
@@ -101,6 +102,7 @@ export interface HardwareCommandInput {
 }
 
 export interface SanitizedHardwarePayload {
+  timerSeconds?: number;
   pwmByte?: number;
   pwmDuty?: number;
   groupActions?: readonly SanitizedGroupAction[];

@@ -208,7 +208,7 @@ export class HardwareActionBoundary {
     if (!base || !targetKey || targetKey.length > 512 || !Number.isSafeInteger(now) || now < 0)
       return respond(false, "non_finite_input");
 
-    if (!["ui", "voice", "ai_agent", "automation"].includes(input.origin))
+    if (!["ui", "voice", "scene", "workflow", "ai_agent", "automation"].includes(input.origin))
       return respond(false, "invalid_origin");
 
     // Only a known, explicit local fault is a block. Diagnostic absence is not evidence.
@@ -221,8 +221,19 @@ export class HardwareActionBoundary {
 
     if (!check.ready) return respond(false, check.reason, check.remainingMs);
     const sanitized: SanitizedHardwarePayload = {};
+    let cooldownKeys = [targetKey];
 
     if (input.state !== undefined) sanitized.state = input.state;
+
+    if (input.timerSeconds !== undefined) {
+      if (
+        !Number.isSafeInteger(input.timerSeconds) ||
+        input.timerSeconds < -1 ||
+        input.timerSeconds > 2147483647
+      )
+        return respond(false, "out_of_hardware_bounds");
+      sanitized.timerSeconds = input.timerSeconds;
+    }
 
     try {
       if (input.category === "dimmer") {
@@ -298,6 +309,11 @@ export class HardwareActionBoundary {
           }
         }
 
+        // Member targets are canonical cooldown keys, shared with single commands.
+        cooldownKeys = [targetKey, ...group.map((action) => action.target)];
+        const memberCheck = this.cooldowns.checkMany(cooldownKeys, now, policy.cooldownMs);
+
+        if (!memberCheck.ready) return respond(false, memberCheck.reason, memberCheck.remainingMs);
         sanitized.groupActions = group;
       } else if (input.category === "thermostat") {
         const temp = input.targetTempC;
@@ -365,7 +381,7 @@ export class HardwareActionBoundary {
     // Record before committing; audit failure must not allow dispatch.
     const verdict = respond(true, "allowed", 0, sanitized);
 
-    if (verdict.allowed) this.cooldowns.commit(targetKey, now);
+    if (verdict.allowed) this.cooldowns.commitMany(cooldownKeys, now);
 
     return verdict;
   }

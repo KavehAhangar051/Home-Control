@@ -342,7 +342,7 @@ function MobileDockNav() {
   const handleExecuteMacro = useCallback(
     (macro: Macro) => {
       triggerHaptic("macro");
-      void runMacro(macro);
+      void runMacro(macro, "scene");
       setRecentMacroId(macro.id);
       setOpenPanel(null);
     },

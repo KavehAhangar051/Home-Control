@@ -23,7 +23,12 @@ import type { WorkflowPaletteDragPayload } from "./workflowTypes";
 
 interface WorkflowStudioProps {
   onTogglePin: (pin: string) => void;
-  onSetPinState: (pin: string, state: boolean, preventMqtt?: boolean) => void;
+  onSetPinState: (
+    pin: string,
+    state: boolean,
+    origin: import("@/lib/iot/safety-boundary/types").CommandOrigin,
+    preventMqtt?: boolean,
+  ) => void;
 }
 
 const EMPTY_PINS_STATE: Record<string, boolean> = {};

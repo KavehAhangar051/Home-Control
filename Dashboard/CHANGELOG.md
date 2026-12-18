@@ -1,3 +1,7 @@
+## Dashboard 1.55.29 — Explicit command origins and guard primitives
+
+- Carry explicit origins through shared pin, voice, scene and workflow dispatch, and harden isolated timer and group-cooldown checks. Production transports remain unguarded.
+
 ## Dashboard 1.55.28 — Native release compatibility refresh
 
 - Rebuild and republish the verified OTA bundle alongside Native 1.16.7; no dashboard runtime behavior changes.

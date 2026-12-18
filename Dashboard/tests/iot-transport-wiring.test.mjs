@@ -24,7 +24,7 @@ test("actual adapter persists only after accepted async BLE send", async () => {
       return success;
     },
   });
-  const pending = adapter.syncSinglePin("2", true);
+  const pending = adapter.syncSinglePin("2", true, "ui");
   await tick();
   assert.deepEqual(events, ["ble-start"]);
   finish(true);
@@ -78,12 +78,12 @@ test("failed or ambiguous BLE/WS writes cause no fallback and no cloud write", a
       return false;
     },
   });
-  assert.equal(await ble.syncSinglePin("2", true), false);
-  assert.equal(await ble.syncAnalogPin("2", 2049), false);
-  assert.equal(await ble.syncBatchPins([{ targetPin: "2", actionOn: true }]), false);
+  assert.equal(await ble.syncSinglePin("2", true, "ui"), false);
+  assert.equal(await ble.syncAnalogPin("2", 2049, "ui"), false);
+  assert.equal(await ble.syncBatchPins([{ targetPin: "2", actionOn: true }], "ui"), false);
   assert.deepEqual(events, ["ble", "ble", "ble"]);
   const ws = new LiveDeviceSyncAdapter({ ...common, isBleConnected: () => false });
-  assert.equal(await ws.syncSinglePin("2", true), false);
+  assert.equal(await ws.syncSinglePin("2", true, "ui"), false);
   assert.deepEqual(events, ["ble", "ble", "ble", "ws"]);
 });
 
@@ -100,7 +100,7 @@ test("accepted WS batch persists afterward; control read still dispatches", asyn
       return success;
     },
   });
-  assert.equal(await adapter.syncBatchPins([{ targetPin: "2", actionOn: true }]), true);
+  assert.equal(await adapter.syncBatchPins([{ targetPin: "2", actionOn: true }], "ui"), true);
   assert.deepEqual(events, ["batch_state", "persist"]);
   assert.equal(adapter.readAnalogInput("2"), true);
   assert.equal(events[2], "read_analog");
@@ -140,20 +140,20 @@ test("actual gateway rejects invalid pin, duty, timer and groups without any wir
     },
   });
   for (const value of [-1, 4096, Infinity, NaN])
-    assert.equal(await adapter.syncAnalogPin("2", value), false);
+    assert.equal(await adapter.syncAnalogPin("2", value, "ui"), false);
   for (const pin of ["-1", "256", "not-a-pin", "1.5"])
-    assert.equal(await adapter.syncSinglePin(pin, true), false);
-  assert.equal(await adapter.syncSinglePin("2", true, { autoOff: Infinity }), false);
+    assert.equal(await adapter.syncSinglePin(pin, true, "ui"), false);
+  assert.equal(await adapter.syncSinglePin("2", true, "ui", { autoOff: Infinity }), false);
   assert.equal(
     await adapter.syncBatchPins([
       { targetPin: "2", actionOn: true },
       { targetPin: "2", actionOn: false },
-    ]),
+    ], "ui"),
     false,
   );
   assert.equal(
     await adapter.syncBatchPins(
-      Array.from({ length: 256 }, (_, i) => ({ targetPin: String(i), actionOn: true })),
+      Array.from({ length: 256 }, (_, i) => ({ targetPin: String(i), actionOn: true })), "ui",
     ),
     false,
   );
@@ -171,7 +171,7 @@ test("shared single-pin operation does not commit pending or older completions",
   const setState = useIoTStore.getState().setPinsState;
   const first = executeSinglePinUpdate(
     "21",
-    true,
+    true, "ui",
     false,
     undefined,
     setState,
@@ -182,7 +182,7 @@ test("shared single-pin operation does not commit pending or older completions",
   assert.equal(useIoTStore.getState().pinsState["21"], false);
   const second = executeSinglePinUpdate(
     "21",
-    false,
+    false, "ui",
     false,
     undefined,
     setState,
@@ -198,7 +198,7 @@ test("shared single-pin operation does not commit pending or older completions",
 
   const third = executeSinglePinUpdate(
     "21",
-    true,
+    true, "ui",
     false,
     undefined,
     setState,
