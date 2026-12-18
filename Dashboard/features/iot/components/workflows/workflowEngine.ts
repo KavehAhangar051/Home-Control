@@ -6,6 +6,7 @@ import {
 } from "@/features/iot/components/canvas/canvasGeometry";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
+import { buildCanvasBezierPath } from "@/lib/graph-canvas-geometry";
 import {
   canConnectWorkflowPorts,
   createWorkflowConnectionValidator,
@@ -310,26 +311,12 @@ export function getPortAnchor(
   };
 }
 
-interface BezierPathGeometry {
-  path: string;
-  midX: number;
-  midY: number;
-  startX: number;
-  startY: number;
-  control1X: number;
-  control1Y: number;
-  control2X: number;
-  control2Y: number;
-  endX: number;
-  endY: number;
-}
-
 export function buildWorkflowBezierPath(
   startX: number,
   startY: number,
   endX: number,
   endY: number,
-): BezierPathGeometry {
+) {
   const deltaX = Math.abs(endX - startX);
 
   const offset = Math.max(
@@ -337,22 +324,8 @@ export function buildWorkflowBezierPath(
     Math.min(BEZIER_MAX_CONTROL_OFFSET, Math.round(deltaX * 0.5)),
   );
 
-  const cp1X = startX + offset;
-  const cp2X = endX - offset;
-
-  return {
-    path: `M ${startX} ${startY} C ${cp1X} ${startY}, ${cp2X} ${endY}, ${endX} ${endY}`,
-    midX: Math.round((startX + endX) / 2),
-    midY: Math.round((startY + endY) / 2),
-    startX,
-    startY,
-    control1X: cp1X,
-    control1Y: startY,
-    control2X: cp2X,
-    control2Y: endY,
-    endX,
-    endY,
-  };
+  const geometry = buildCanvasBezierPath(startX, startY, endX, endY, offset);
+  return { ...geometry, midX: Math.round(geometry.midX), midY: Math.round(geometry.midY) };
 }
 
 export function computeFitWorkflowViewport(
