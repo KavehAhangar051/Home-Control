@@ -198,7 +198,8 @@ export function createWorkflowNode({
   segments,
   snapToGrid = true,
 }: CreateWorkflowNodeInput): WorkflowNode {
-  const dims = getDefaultNodeDimensions(payload.kind);
+  const isTimeWindow = payload.kind === "logic_and" && payload.isTimeWindow === true;
+  const dims = isTimeWindow ? { width: 256, height: 224 } : getDefaultNodeDimensions(payload.kind);
   const snappedX = snapCanvasCoordinate(x, snapToGrid);
   const snappedY = snapCanvasCoordinate(y, snapToGrid);
   const label = getDefaultNodeLabel(payload, segments);
@@ -213,7 +214,10 @@ export function createWorkflowNode({
     width: dims.width,
     height: dims.height,
     zIndex,
-    label,
+    label: isTimeWindow ? "بازهٔ زمانی" : label,
+    timeWindow: isTimeWindow
+      ? { startTime: "08:00", endTime: "18:00", mode: "inside", timeZone: "Asia/Tehran" }
+      : undefined,
     inputCount: defaultInputCount > 0 ? defaultInputCount : undefined,
     segmentId: payload.segmentId,
     actionMode: payload.kind === "segment" || payload.kind === "group" ? "turn_on" : undefined,

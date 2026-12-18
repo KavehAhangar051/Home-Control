@@ -30,7 +30,7 @@ export function PaletteSymbolSection({
       <div className="space-y-1.5">
         {entries.map((entry) => (
           <button
-            key={entry.payload.kind}
+            key={entry.payload.isTimeWindow ? "time_window" : entry.payload.kind}
             type="button"
             draggable
             onDragStart={(e) => startPaletteDrag(e, entry.payload)}

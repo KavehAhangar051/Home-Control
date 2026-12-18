@@ -12,11 +12,12 @@ import {
 } from "@/features/iot/utils/analogInput";
 import { getAnalogRangeActions } from "@/features/iot/utils/analogRangeActions";
 import { createEmptyWorkflow, createWorkflowId, createWorkflowNode } from "./workflowEngine";
-import type { WorkflowDefinition, WorkflowNode } from "./workflowTypes";
+import { compileWorkflowTimeWindow } from "./workflowTimeWindow";
+import type { WorkflowDefinition, WorkflowNode, WorkflowTimeWindow } from "./workflowTypes";
 
 interface MigrationGuard {
   logic: "and" | "or";
-  inputs: Array<{ segment: Segment; expected: boolean }>;
+  inputs: Array<{ segment: Segment; expected: boolean } | { timeWindow: WorkflowTimeWindow }>;
 }
 
 interface MigrationBranch {
@@ -69,8 +70,19 @@ function planGuard(
   const inputs: MigrationGuard["inputs"] = [];
   for (const condition of conditions ?? []) {
     if (condition.enabled === false) continue;
-    if (condition.parameter !== "digital_input")
-      return "فقط شرط تکمیلی وضعیت ورودی دیجیتال قابل کپی است";
+    if (condition.parameter === "time_range") {
+      const timeWindow: WorkflowTimeWindow = {
+        startTime: condition.startTime ?? "",
+        endTime: condition.endTime ?? "",
+        timeZone: condition.timeZone ?? "Asia/Tehran",
+        mode: condition.timeMode ?? "inside",
+        days: condition.days,
+      };
+      if (!compileWorkflowTimeWindow(timeWindow)) return "بازهٔ زمانی یا منطقهٔ زمانی نامعتبر است";
+      inputs.push({ timeWindow });
+      continue;
+    }
+    if (condition.parameter !== "digital_input") return "نوع شرط تکمیلی قابل کپی نیست";
     const segment = byPin.get(condition.sourcePin?.trim() ?? "");
     if (segment?.type !== "input" || typeof condition.expectedState !== "boolean") {
       return "ورودی مرجع شرط تکمیلی نامعتبر است";
@@ -243,17 +255,31 @@ export function makeWorkflowRuleDraft(
     if (group) draft.nodes.push({ ...group, inputCount: guard.inputs.length });
     connect(sourceId, merge.id);
     for (const [index, input] of guard.inputs.entries()) {
-      const sensor = node("segment", x, row + 192 * (index + 1), input.segment);
-      draft.nodes.push({
-        ...sensor,
-        actionMode: "condition_only",
-        digitalInputExpectedState: input.expected,
-        conditionOutput: "level",
-      });
-      connect(sensor.id, group?.id ?? merge.id, group ? index : 1);
+      const inputRow = row + 256 * (index + 1);
+      const guardNode =
+        "timeWindow" in input
+          ? {
+              ...createWorkflowNode({
+                payload: { kind: "logic_and", isTimeWindow: true },
+                x,
+                y: inputRow,
+                zIndex: 1,
+                segments: [],
+              }),
+              label: "بازهٔ زمانی",
+              timeWindow: input.timeWindow,
+            }
+          : {
+              ...node("segment", x, inputRow, input.segment),
+              actionMode: "condition_only" as const,
+              digitalInputExpectedState: input.expected,
+              conditionOutput: "level" as const,
+            };
+      draft.nodes.push(guardNode);
+      connect(guardNode.id, group?.id ?? merge.id, group ? index : 1);
     }
     if (group) connect(group.id, merge.id, 1);
-    y += 192 * guard.inputs.length;
+    y += 256 * guard.inputs.length;
     return { sourceId: merge.id, x: x + 960 };
   };
 

@@ -33,4 +33,6 @@ Delayed on/off actions (1–60 seconds) copy as a delay node followed by the out
 
 The migration list explains the first incompatibility per skipped rule and provides direct links to its original editor or copied workflow. Eligible rules can be copied individually or as a batch. If a copy still has an original rule configured, the canvas asks for a conflict review before enabling the copy or starting it manually. This acknowledgment is not a firmware check and does not stop the original rule.
 
-Additional digital-input state checks on an action or analog range copy into explicit AND/OR gates on the canvas. A guard compares an available input state when the trigger passes; an absent reading cannot satisfy that guard. Disabled guards are ignored. Time windows, event lookbacks and other unsupported checks still require the original rule editor.
+Additional digital-input state checks on an action or analog range copy into explicit AND/OR gates on the canvas. A guard compares an available input state when the trigger passes; an absent reading cannot satisfy that guard. Disabled guards are ignored. Event lookbacks and other unsupported checks still require the original rule editor.
+
+Time-window guards copy into editable canvas nodes with their original time zone, weekdays, and inside/outside mode. Overnight windows are supported. Invalid time windows block their branch. The same node is available from the palette for new workflows; it evaluates in the browser and does not replace an independent Worker schedule.
