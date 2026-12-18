@@ -1,5 +1,5 @@
 import type { Segment } from "@/features/iot/hooks/store/types";
-import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
+import { isAnalogInputSegment, isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
 import type {
   WorkflowActionDispatch,
   WorkflowDefinition,
@@ -95,6 +95,7 @@ export function canConnectWorkflowPorts(
 
 export interface WorkflowGraphEvaluationInput {
   pinsState: Record<string, boolean>;
+  analogInputPercent?: Record<string, number>;
   manualPulseNodeIds?: Set<string>;
   timerOutputs?: Map<string, boolean>;
   nowDate?: Date;
@@ -134,6 +135,7 @@ interface CompiledWorkflowNode {
   actionModeCode: number;
   segmentPin: string;
   digitalInputExpectedState?: boolean;
+  analogInputCondition?: WorkflowNode["analogInputCondition"];
   segmentActionable: boolean;
   segmentActionKey: string;
   // Group fields
@@ -318,6 +320,7 @@ export function createWorkflowGraphEvaluator(
     const actionMode = node.actionMode ?? "turn_on";
     const actionModeCode = resolveActionModeCode(actionMode);
     let segmentPin = "";
+    let analogInputCondition: WorkflowNode["analogInputCondition"];
     let digitalInputExpectedState: boolean | undefined;
     let segmentActionable = false;
     let segmentActionKey = "";
@@ -327,6 +330,7 @@ export function createWorkflowGraphEvaluator(
 
       if (segment?.pin) {
         segmentPin = segment.pin;
+        if (isAnalogInputSegment(segment)) analogInputCondition = node.analogInputCondition;
         if (segment.type === "input" && typeof node.digitalInputExpectedState === "boolean") {
           digitalInputExpectedState = node.digitalInputExpectedState;
         }
@@ -385,6 +389,7 @@ export function createWorkflowGraphEvaluator(
       actionModeCode,
       segmentPin,
       digitalInputExpectedState,
+      analogInputCondition,
       segmentActionable,
       segmentActionKey,
       validMemberCount,
@@ -400,6 +405,7 @@ export function createWorkflowGraphEvaluator(
 
   return ({
     pinsState,
+    analogInputPercent,
     manualPulseNodeIds,
     timerOutputs,
     nowDate,
@@ -494,7 +500,21 @@ export function createWorkflowGraphEvaluator(
           const currentPinState = pin.length > 0 && Boolean(pinsState[pin]);
 
           // Keep the original signal behavior for existing nodes without a configured filter.
-          if (compiled.digitalInputExpectedState !== undefined) {
+          if (compiled.analogInputCondition !== undefined) {
+            const condition = compiled.analogInputCondition;
+            const sample = analogInputPercent?.[pin];
+            output = Boolean(
+              condition &&
+                (!hasIncoming || anyIncomingTrue) &&
+                typeof sample === "number" &&
+                Number.isFinite(sample) &&
+                Number.isFinite(condition.percent) &&
+                condition.percent >= 0 &&
+                condition.percent <= 100 &&
+                ((condition.operator === "gte" && sample >= condition.percent) ||
+                  (condition.operator === "lte" && sample <= condition.percent)),
+            );
+          } else if (compiled.digitalInputExpectedState !== undefined) {
             output =
               (!hasIncoming || anyIncomingTrue) &&
               Object.hasOwn(pinsState, pin) &&

@@ -1,16 +1,22 @@
 "use client";
 
 import React from "react";
+import { useShallow } from "zustand/react/shallow";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import {
+  adcValueToPercent,
+  getAdcMaxValue,
+  isAnalogInputSegment,
+} from "@/features/iot/utils/analogInput";
 import { createWorkflowGraphEvaluator, evaluateWorkflowGraph } from "./workflowEngine";
 import {
   buildWorkflowNodeMap,
   collectTriggerNodeIds,
+  createWorkflowPinsStateSelector,
   dispatchPendingWorkflowActions,
   pruneStaleTimerLatches,
   scheduleUnlatchedTimers,
-  createWorkflowPinsStateSelector,
 } from "./workflowRuntimeHelpers";
 import type { WorkflowDefinition, WorkflowNode } from "./workflowTypes";
 
@@ -228,6 +234,35 @@ export function useWorkflowRuntime({
   const scopedPinsState = useIoTStore(selectScopedPinsState);
 
   const workflowNodes = activeWorkflow?.nodes;
+  const analogConditionPins = React.useMemo(() => {
+    const ids = new Set(
+      workflowNodes
+        ?.filter((node) => node.kind === "segment" && node.analogInputCondition !== undefined)
+        .map((node) => node.segmentId),
+    );
+    return segments.filter(
+      (segment) => ids.has(segment.id) && isAnalogInputSegment(segment) && segment.pin,
+    );
+  }, [workflowNodes, segments]);
+  const analogInputPercent = useIoTStore(
+    useShallow((state) => {
+      const values: Record<string, number> = {};
+      for (const segment of analogConditionPins) {
+        const pin = segment.pin;
+        const sample = state.pinsAnalogValue[pin];
+        const resolution = state.pinsPwmResolution[pin] ?? segment.adcResolution;
+        if (
+          Object.hasOwn(state.pinsAnalogValue, pin) &&
+          Number.isFinite(sample) &&
+          sample >= 0 &&
+          sample <= getAdcMaxValue(resolution)
+        ) {
+          values[pin] = adcValueToPercent(sample, resolution);
+        }
+      }
+      return values;
+    }),
+  );
   const workflowEdges = activeWorkflow?.edges;
 
   const evaluateActiveWorkflow = React.useMemo(() => {
@@ -241,11 +276,19 @@ export function useWorkflowRuntime({
 
     return evaluateActiveWorkflow({
       pinsState: scopedPinsState,
+      analogInputPercent,
       manualPulseNodeIds: manualPulseIds,
       timerOutputs,
       nowDate: scheduleNow,
     });
-  }, [evaluateActiveWorkflow, scopedPinsState, manualPulseIds, timerOutputs, scheduleNow]);
+  }, [
+    evaluateActiveWorkflow,
+    scopedPinsState,
+    analogInputPercent,
+    manualPulseIds,
+    timerOutputs,
+    scheduleNow,
+  ]);
 
   const scheduleTimeout = React.useCallback((fn: () => void, delayMs: number) => {
     if (globalThis.window === undefined) return;
@@ -593,6 +636,7 @@ export function useWorkflowRuntime({
       workflow: activeWorkflow,
       segments,
       pinsState: scopedPinsState,
+      analogInputPercent,
       manualPulseNodeIds: triggerIds,
       timerOutputs,
       nowDate: now,
@@ -619,6 +663,7 @@ export function useWorkflowRuntime({
     activeWorkflow,
     dispatchPinState,
     scopedPinsState,
+    analogInputPercent,
     schedulePulseClear,
     segments,
     showToast,
