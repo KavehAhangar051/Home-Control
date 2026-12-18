@@ -21,6 +21,7 @@ import { Container } from "@/components/ui/grid";
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
+import { Select } from "@/components/ui/select";
 import { useDashboard, useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import {
   AUTOMATIONS_TABS,
@@ -36,6 +37,7 @@ import {
 } from "@/features/dashboard/navigation";
 import {
   ExecutionBoundaryNotice,
+  isReadOnlyInputSegment,
   persistStoreConfigToCloudflare,
   publishDeleteAuxNodeCommand,
   publishDeleteSegmentCommand,
@@ -124,8 +126,8 @@ const ColorsSection = createRetryableLazy(
   },
 );
 
-const ConditionsSection = createRetryableLazy(
-  () => import("@/features/settings/public/ConditionsSection"),
+const BoardWorkflowEditor = createRetryableLazy(
+  () => import("@/features/settings/public/BoardWorkflowEditor"),
   {
     loading: <FormPanelSkeleton />,
   },
@@ -734,8 +736,12 @@ function AutomationCanvasSection() {
     setInputRulesOpened(true);
     setInputRulesVisible(true);
   }, []);
+  const segments = useIoTStore((state) => state.segments);
+  const boardInputs = useMemo(() => segments.filter(isReadOnlyInputSegment), [segments]);
+  const [activeBoardInput, setActiveBoardInput] = useState<string | null>(null);
   const inputRulesId = React.useId();
-  const showConditions = canEditHardware && inputRulesVisible;
+  const boardInputSelectId = React.useId();
+  const showBoardEditor = canEditHardware && inputRulesVisible;
 
   return (
     <div dir="rtl" className="relative flex size-full min-h-0 flex-1 flex-col overflow-hidden">
@@ -754,8 +760,8 @@ function AutomationCanvasSection() {
             <Button
               type="button"
               size="sm"
-              variant={showConditions ? "outline" : "secondary"}
-              aria-pressed={!showConditions}
+              variant={showBoardEditor ? "outline" : "secondary"}
+              aria-pressed={!showBoardEditor}
               onClick={() => setInputRulesVisible(false)}
             >
               گردش‌های مرورگر
@@ -763,8 +769,8 @@ function AutomationCanvasSection() {
             <Button
               type="button"
               size="sm"
-              variant={showConditions ? "secondary" : "outline"}
-              aria-pressed={showConditions}
+              variant={showBoardEditor ? "secondary" : "outline"}
+              aria-pressed={showBoardEditor}
               aria-controls={inputRulesOpened ? inputRulesId : undefined}
               onClick={() => {
                 setInputRulesOpened(true);
@@ -773,10 +779,36 @@ function AutomationCanvasSection() {
             >
               قواعد برد
             </Button>
+            {boardInputs.length > 0 && (
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <label htmlFor={boardInputSelectId} className="text-xs font-semibold">
+                  ورودی برد
+                </label>
+                <Select
+                  id={boardInputSelectId}
+                  size="sm"
+                  value={
+                    showBoardEditor ? (activeBoardInput ?? inputRuleRequest?.segmentId ?? "") : ""
+                  }
+                  onChange={(event) => {
+                    if (event.target.value) openInputRules(event.target.value);
+                  }}
+                >
+                  <option value="" disabled>
+                    انتخاب ورودی
+                  </option>
+                  {boardInputs.map((input) => (
+                    <option key={input.id} value={input.id}>
+                      {input.title} · {input.pin}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
           </fieldset>
         )}
       </div>
-      <Activity mode={showConditions ? "hidden" : "visible"}>
+      <Activity mode={showBoardEditor ? "hidden" : "visible"}>
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           <WorkflowStudio
             onOpenInputRules={canEditHardware ? openInputRules : undefined}
@@ -786,13 +818,16 @@ function AutomationCanvasSection() {
         </div>
       </Activity>
       {canEditHardware && inputRulesOpened && (
-        <Activity mode={showConditions ? "visible" : "hidden"}>
+        <Activity mode={showBoardEditor ? "visible" : "hidden"}>
           <section
             id={inputRulesId}
             aria-label="قوانین برد و ورودی‌ها"
             className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
           >
-            <ConditionsSection inputRequest={inputRuleRequest} />
+            <BoardWorkflowEditor
+              inputRequest={inputRuleRequest}
+              onActiveInputChange={setActiveBoardInput}
+            />
           </section>
         </Activity>
       )}

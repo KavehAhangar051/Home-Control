@@ -1,6 +1,6 @@
 # Input conditions on the workflow canvas
 
-In **Automations → Workflows and conditions → Workflow canvas**, add an input segment from the palette. Digital inputs can match either signal level. Analog inputs can match a minimum, maximum, or inclusive ADC percentage range, with optional hysteresis.
+In **Automations → Workflows → Browser workflows**, add an input segment from the palette. Digital inputs can match either signal level. Analog inputs can match a minimum, maximum, or inclusive ADC percentage range, with optional hysteresis.
 
 For a configured condition, choose what the output wire carries:
 
@@ -17,8 +17,8 @@ These are browser workflow signals, not firmware events. They evaluate observed 
 
 ## Edit board rules in place
 
-From the workflows workspace, use **Edit board rule directly** to pick an input and open its original rule on the board-rule canvas. You can also open **Board rules** and choose an input in the node library. Use the canvas to connect trigger, guard and action nodes; use the inspector, or the rule list for advanced settings. Saving edits the existing input rule through the same configuration path as before. Nothing is copied to a browser workflow, and this UI change does not change where rules execute.
+From the workflows workspace, use the **Board input** selector in the workspace toolbar to pick an input and open its original rule on the board-rule canvas. You can also open **Board rules** and choose an input in the node library. Use the canvas to connect trigger, guard and action nodes; use the inspector, or the rule list for advanced settings. Saving edits the existing input rule through the same configuration path as before. Nothing is copied to a browser workflow, and this UI change does not change where rules execute.
 
-The browser and board canvases share the canvas surface, wire geometry, and zoom and fit controls, but keep separate graph models and save paths. Switching views preserves editor state. The board editor remains restricted to users with hardware configuration permission.
+The browser and board canvases share the canvas surface, wire geometry, pan/pinch/wheel interaction, and zoom and fit controls, but keep separate graph models and save paths. Switching views preserves editor state. The board editor remains restricted to users with hardware configuration permission. Its matrix and list are tools within the board workflow editor, not separate dashboard sections.
 
 The old copy command is no longer offered. Any browser drafts already created remain untouched; their original-rule link and activation conflict warning still apply. This warning does not stop the original rule.

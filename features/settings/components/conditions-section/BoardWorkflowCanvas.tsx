@@ -45,6 +45,7 @@ import {
   RULE_TRIGGER_DOUBLE_CLICK,
   useIoTStore,
 } from "@/features/iot";
+import { useSheetViewportGestures } from "@/features/iot/components/canvas/useSheetViewportGestures";
 import { SPRING_BOUNCE, TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import { buildCanvasBezierPath } from "@/lib/graph-canvas-geometry";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
@@ -69,7 +70,7 @@ import {
   getFlowNodePorts,
 } from "./conditionFlowGraph";
 
-interface ConditionLogoCanvasProps {
+interface BoardWorkflowCanvasProps {
   segment: Segment;
   flowGraph: ConditionFlowGraph;
   allSegments: readonly Segment[];
@@ -111,7 +112,7 @@ const STOP_POINTER_DOWN = (e: React.PointerEvent<HTMLElement>) => {
   e.stopPropagation();
 };
 
-export function ConditionLogoCanvas({
+export function BoardWorkflowCanvas({
   segment,
   flowGraph,
   allSegments,
@@ -129,7 +130,7 @@ export function ConditionLogoCanvas({
   onRedo,
   simulation,
   onSimulationChange,
-}: ConditionLogoCanvasProps) {
+}: BoardWorkflowCanvasProps) {
   const pinsPwmResolution = useIoTStore((s) => s.pinsPwmResolution);
   const pinsAnalogValue = useIoTStore((s) => s.pinsAnalogValue);
   const pinsState = useIoTStore((s) => s.pinsState);
@@ -140,7 +141,6 @@ export function ConditionLogoCanvas({
 
   const viewportRef = useRef<HTMLElement | null>(null);
   const footerSlot = usePortalTarget("dashboard-footer-center");
-  const hasManualCameraRef = useRef(false);
   const lastFittedSegmentIdRef = useRef<string | null>(null);
   const prevNodeCountRef = useRef<number>(flowGraph.nodes.length);
 
@@ -154,7 +154,6 @@ export function ConditionLogoCanvas({
     x: number;
     y: number;
   } | null>(null);
-  const [isPanning, setIsPanning] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [isCanvasDragOver, setIsCanvasDragOver] = useState(false);
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
@@ -173,8 +172,8 @@ export function ConditionLogoCanvas({
   } | null>(null);
 
   const dragRef = useRef<{
-    type: "pan" | "node";
-    nodeId?: string;
+    pointerId: number;
+    nodeId: string;
     startClientX: number;
     startClientY: number;
     origX: number;
@@ -185,7 +184,24 @@ export function ConditionLogoCanvas({
   } | null>(null);
 
   const viewportRefState = useRef(viewport);
-  viewportRefState.current = viewport;
+  const {
+    worldPlaneRef,
+    gridLayerRef,
+    initialGridStyle,
+    isPanning,
+    handleZoomBy,
+    handleCanvasPointerDown,
+    handleCanvasContextMenu,
+    syncViewportToDom,
+    animateToViewport,
+  } = useSheetViewportGestures({
+    containerRef: viewportRef,
+    viewportRef: viewportRefState,
+    setViewport,
+    setViewportTransient: setViewport,
+    isLocked,
+    onBackgroundClick: () => setConnectingSource(null),
+  });
 
   const isAnalog = isAnalogInputSegment(segment);
   const isSensor = !isAnalog && isDigitalSensorInput(segment.type, segment.digitalInputSource);
@@ -273,16 +289,17 @@ export function ConditionLogoCanvas({
     if (lastFittedSegmentIdRef.current === segment.id) return;
     lastFittedSegmentIdRef.current = segment.id;
     prevNodeCountRef.current = flowGraph.nodes.length;
-    hasManualCameraRef.current = false;
     setConnectingSource(null);
     setWireDraft(null);
     const el = viewportRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
     if (rect.width > 120 && rect.height > 120) {
-      setViewport(computeFittedViewport(rect));
+      const fitted = computeFittedViewport(rect);
+      syncViewportToDom(fitted);
+      setViewport(fitted);
     }
-  }, [computeFittedViewport, flowGraph.nodes.length, segment.id]);
+  }, [computeFittedViewport, flowGraph.nodes.length, segment.id, syncViewportToDom]);
 
   // Auto-fit when a newly added node extends outside the visible canvas bounds
   useEffect(() => {
@@ -304,9 +321,11 @@ export function ConditionLogoCanvas({
     });
 
     if (hasOutOfBoundsNode) {
-      setViewport(computeFittedViewport(rect));
+      const fitted = computeFittedViewport(rect);
+      syncViewportToDom(fitted);
+      setViewport(fitted);
     }
-  }, [computeFittedViewport, flowGraph.nodes]);
+  }, [computeFittedViewport, flowGraph.nodes, syncViewportToDom]);
 
   // Keep Escape cancelling click-to-connect mode cleanly
   useEffect(() => {
@@ -321,61 +340,26 @@ export function ConditionLogoCanvas({
   }, [connectingSource]);
 
   const handleFitView = useCallback(() => {
-    hasManualCameraRef.current = false;
     const el = viewportRef.current;
-    if (!el) {
-      setViewport({ x: 24, y: 28, zoom: 0.85 });
-      return;
-    }
-    setViewport(computeFittedViewport(el.getBoundingClientRect()));
-  }, [computeFittedViewport]);
-
-  const handleZoomBy = useCallback((delta: number) => {
-    hasManualCameraRef.current = true;
-    setViewport((prev) => ({
-      ...prev,
-      zoom: Number(Math.max(0.35, Math.min(1.5, prev.zoom + delta)).toFixed(2)),
-    }));
-  }, []);
-
-  const handleViewportPointerDown = (e: React.PointerEvent<HTMLElement>) => {
-    if (e.button !== 0 && e.button !== 2) return;
-    if (
-      (e.target as HTMLElement).closest(
-        "[data-block-interactive='true'], [data-canvas-chrome='true']",
-      )
-    ) {
-      return;
-    }
-
-    if (e.button === 0 && connectingSource) {
-      setConnectingSource(null);
-    }
-
-    dragRef.current = {
-      type: "pan",
-      startClientX: e.clientX,
-      startClientY: e.clientY,
-      origX: viewport.x,
-      origY: viewport.y,
-      curX: viewport.x,
-      curY: viewport.y,
-      moved: false,
-    };
-    setIsPanning(true);
-  };
+    if (!el) return;
+    animateToViewport(
+      computeFittedViewport(el.getBoundingClientRect()),
+      shouldAnimateMotion ? 260 : 0,
+    );
+  }, [animateToViewport, computeFittedViewport, shouldAnimateMotion]);
 
   const handleNodePointerDown = (node: FlowNode, e: React.PointerEvent<HTMLElement>) => {
-    if (isLocked || e.button !== 0) return;
+    if (isLocked || e.button !== 0 || dragRef.current) return;
     if (
       (e.target as HTMLElement).closest("button, input, select, textarea, label, [data-cond-port]")
     ) {
       return;
     }
     e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
 
     dragRef.current = {
-      type: "node",
+      pointerId: e.pointerId,
       nodeId: node.id,
       startClientX: e.clientX,
       startClientY: e.clientY,
@@ -389,56 +373,25 @@ export function ConditionLogoCanvas({
 
   const handleViewportPointerMove = (e: React.PointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
-    if (!drag) return;
-
-    const dxScreen = e.clientX - drag.startClientX;
-    const dyScreen = e.clientY - drag.startClientY;
-    if (Math.hypot(dxScreen, dyScreen) > 4) {
-      drag.moved = true;
-      if (drag.type === "pan") hasManualCameraRef.current = true;
-    }
-
-    if (drag.type === "pan") {
-      const nextX = drag.origX + dxScreen;
-      const nextY = drag.origY + dyScreen;
-      drag.curX = nextX;
-      drag.curY = nextY;
-      setViewport((prev) => ({
-        ...prev,
-        x: nextX,
-        y: nextY,
-      }));
-      return;
-    }
-
-    if (drag.type === "node" && drag.nodeId && drag.moved) {
-      const zoom = Math.max(0.25, viewportRefState.current.zoom);
-      const nextX = Math.round(drag.origX + dxScreen / zoom);
-      const nextY = Math.round(drag.origY + dyScreen / zoom);
-      drag.curX = nextX;
-      drag.curY = nextY;
-      setTransientNodePos({ nodeId: drag.nodeId, x: nextX, y: nextY });
-    }
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const dx = e.clientX - drag.startClientX;
+    const dy = e.clientY - drag.startClientY;
+    if (!drag.moved && Math.hypot(dx, dy) <= 4) return;
+    drag.moved = true;
+    const zoom = Math.max(0.25, viewportRefState.current.zoom);
+    drag.curX = Math.round(drag.origX + dx / zoom);
+    drag.curY = Math.round(drag.origY + dy / zoom);
+    setTransientNodePos({ nodeId: drag.nodeId, x: drag.curX, y: drag.curY });
   };
 
-  const handleViewportPointerUp = () => {
+  const finishNodeDrag = (e: React.PointerEvent<HTMLElement>, commit: boolean) => {
     const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
     dragRef.current = null;
-    setIsPanning(false);
-
-    if (drag?.type === "node" && drag.nodeId && drag.moved) {
-      setTransientNodePos(null);
-      if (drag.curX !== drag.origX || drag.curY !== drag.origY) {
-        onMoveNode(drag.nodeId, drag.curX, drag.curY);
-      }
+    setTransientNodePos(null);
+    if (commit && drag.moved && (drag.curX !== drag.origX || drag.curY !== drag.origY)) {
+      onMoveNode(drag.nodeId, drag.curX, drag.curY);
     }
-  };
-
-  const handleWheelZoom = (e: React.WheelEvent<HTMLElement>) => {
-    if (!e.ctrlKey && !e.metaKey) return;
-    e.preventDefault();
-    const delta = e.deltaY > 0 ? -0.1 : 0.1;
-    handleZoomBy(delta);
   };
 
   const handleCanvasDragOver = (e: React.DragEvent<HTMLElement>) => {
@@ -736,6 +689,7 @@ export function ConditionLogoCanvas({
           zoom={viewport.zoom}
           onZoomBy={handleZoomBy}
           onFitView={handleFitView}
+          trackZoom
         />
 
         <div className="flex items-center border-s border-border-color ps-1">
@@ -761,8 +715,6 @@ export function ConditionLogoCanvas({
       </div>
     </div>
   );
-
-  const gridSpacing = 18 * viewport.zoom;
 
   return (
     <div
@@ -1052,12 +1004,12 @@ export function ConditionLogoCanvas({
       <GraphCanvas
         ref={viewportRef}
         aria-label="بوم گره‌محور طراحی شرط‌های ورودی"
-        onPointerDown={handleViewportPointerDown}
+        onPointerDown={handleCanvasPointerDown}
         onPointerMove={handleViewportPointerMove}
-        onPointerUp={handleViewportPointerUp}
-        onPointerCancel={handleViewportPointerUp}
-        onContextMenu={(e) => e.preventDefault()}
-        onWheel={handleWheelZoom}
+        onPointerUp={(e) => finishNodeDrag(e, true)}
+        onPointerCancel={(e) => finishNodeDrag(e, false)}
+        onLostPointerCapture={(e) => finishNodeDrag(e, false)}
+        onContextMenu={handleCanvasContextMenu}
         onDragOver={handleCanvasDragOver}
         onDragLeave={() => setIsCanvasDragOver(false)}
         onDrop={handleCanvasDrop}
@@ -1066,14 +1018,7 @@ export function ConditionLogoCanvas({
         } ${isCanvasDragOver ? "ring-2 ring-inset ring-accent3/50" : ""}`}
       >
         {/* GPU Dot-Grid Layer */}
-        <GraphCanvasGrid
-          className="inset-0"
-          style={{
-            backgroundImage: "radial-gradient(var(--border-color) 1.35px, transparent 1.35px)",
-            backgroundSize: `${gridSpacing}px ${gridSpacing}px`,
-            backgroundPosition: `${viewport.x}px ${viewport.y}px`,
-          }}
-        />
+        <GraphCanvasGrid ref={gridLayerRef} style={initialGridStyle} />
 
         {/* Click-to-Connect Instruction Banner */}
         <AnimatePresence>
@@ -1112,7 +1057,7 @@ export function ConditionLogoCanvas({
         </AnimatePresence>
 
         {/* Transformed Infinite Plane */}
-        <GraphCanvasPlane viewport={viewport}>
+        <GraphCanvasPlane ref={worldPlaneRef} viewport={viewport}>
           {/* Workflows-Style Cubic Bezier Wires + Live Draft Wire */}
           <svg
             aria-label="سیم‌کشی بین گره‌های مدار شرط"
@@ -1390,6 +1335,7 @@ export function ConditionLogoCanvas({
               <div
                 key={node.id}
                 dir="rtl"
+                data-canvas-drag-handle="true"
                 data-flow-node-id={node.id}
                 data-flow-node-kind={node.kind}
                 data-block-interactive="true"
