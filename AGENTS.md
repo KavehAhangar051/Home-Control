@@ -19,6 +19,7 @@ Read the safety boundary and contract before changing live hardware behavior. Pr
 - Respect Persian RTL, keyboard/accessibility behavior, and reduced-motion support. Do not remove or weaken UI motion when the user's animation setting enables it.
 - Never commit credentials, signing keys, local environment files, generated build output, or hardware dumps. `.env.example` may contain names and safe defaults only.
 - Treat historical plans, reports, and archived specs as non-authoritative unless their status says current. Prefer implementation, active contracts, and maintained guides.
+- Keep agent-facing prompt templates aligned with `docs/AGENT-INSTRUCTIONS.md`; make branch, Git, hardware, and verification permissions explicit and escalate missing or conflicting inputs.
 
 ## Repository map
 
