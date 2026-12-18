@@ -1,8 +1,12 @@
+import { computeCommandDigest, consumeVerifiedApprovalProof } from "./confirmation-challenges";
 import { DeviceCooldownRegistry } from "./cooldown-registry";
 import { getSyncIotContract, type FireIotSafetyContract } from "./fire-iot-contract";
 import { BoundedTelemetryRing } from "./telemetry-ring";
 import type {
+  AuthorizedHardwareEnvelope,
+  HardwareAuthorizationResult,
   HardwareCommandInput,
+  HardwareTransport,
   HardwareDeviceCategory,
   HardwareGuardVerdict,
   HardwareSafetyPolicy,
@@ -10,6 +14,44 @@ import type {
   SafetyBlockReason,
   SanitizedHardwarePayload,
 } from "./types";
+
+interface EnvelopeRecord {
+  deviceId: string;
+  transport: HardwareTransport;
+  expiresAtMs: number;
+  sanitized: SanitizedHardwarePayload;
+}
+
+const activeEnvelopes = new WeakMap<AuthorizedHardwareEnvelope, EnvelopeRecord>();
+
+export class SecurityBoundaryError extends Error {
+  constructor() {
+    super("Hardware authorization envelope is invalid, expired, or already consumed");
+    this.name = "SecurityBoundaryError";
+  }
+}
+
+/** Consume before the write; transport retries require a new authorization. */
+export function consumeAuthorizedEnvelope(
+  envelope: AuthorizedHardwareEnvelope,
+  expectedTransport: HardwareTransport,
+  expectedDeviceId: string,
+): SanitizedHardwarePayload {
+  const record = activeEnvelopes.get(envelope);
+
+  if (!record) throw new SecurityBoundaryError();
+  activeEnvelopes.delete(envelope);
+
+  if (
+    record.transport !== expectedTransport ||
+    record.deviceId !== expectedDeviceId ||
+    Date.now() > record.expiresAtMs
+  ) {
+    throw new SecurityBoundaryError();
+  }
+
+  return { ...record.sanitized, bleBytes: record.sanitized.bleBytes?.slice() };
+}
 
 const DEFAULTS: Record<HardwareDeviceCategory, HardwareSafetyPolicy> = {
   relay: { cooldownMs: 350, confirmOnAutonomousOrigin: true },
@@ -81,10 +123,36 @@ export class HardwareActionBoundary {
 
     if (!base || !input.deviceId?.trim() || !Number.isSafeInteger(now) || now < 0)
       return respond(false, "non_finite_input");
-    // Callers cannot disable the autonomous confirmation requirement through policy overrides.
+    // A plain boolean is never approval. This guard is still not wired to live transports.
 
-    if (input.origin !== "ui" && input.userConfirmed !== true)
-      return respond(false, "requires_explicit_user_confirmation");
+    try {
+      if (!consumeVerifiedApprovalProof(input.approvalProof, computeCommandDigest(input)))
+        return respond(false, "requires_explicit_user_confirmation");
+    } catch {
+      return respond(false, "contract_violation");
+    }
+
+    const state = input.deviceState;
+
+    if (state?.inFault || state?.lockoutReason) return respond(false, "device_in_fault");
+
+    if (state?.reachable === false) return respond(false, "device_unreachable");
+    const lastSeen = state?.lastSeenMs;
+    const maxStale = state?.maxStaleMs ?? 60_000;
+
+    if (
+      !state ||
+      state.reachable !== true ||
+      !Number.isSafeInteger(lastSeen) ||
+      lastSeen === undefined ||
+      lastSeen < 0 ||
+      lastSeen > now ||
+      !Number.isSafeInteger(maxStale) ||
+      maxStale < 0 ||
+      maxStale > 60_000 ||
+      now - lastSeen > maxStale
+    )
+      return respond(false, "stale_device_state");
 
     if (!Number.isSafeInteger(policy.cooldownMs) || policy.cooldownMs < base.cooldownMs)
       return respond(false, "out_of_hardware_bounds");
@@ -181,6 +249,31 @@ export class HardwareActionBoundary {
 
     return verdict;
   }
+  evaluateAndAuthorize(input: HardwareCommandInput): HardwareAuthorizationResult {
+    const verdict = this.evaluateAndCommit(input);
+
+    if (!verdict.allowed) return { verdict };
+    const issuedAtMs = Date.now();
+
+    const envelope = Object.freeze({
+      deviceId: input.deviceId,
+      transport: input.transport,
+      category: input.category,
+      origin: input.origin,
+      issuedAtMs,
+      auditSlot: verdict.auditSlot,
+    });
+
+    activeEnvelopes.set(envelope, {
+      deviceId: input.deviceId,
+      transport: input.transport,
+      expiresAtMs: issuedAtMs + 5_000,
+      sanitized: { ...verdict.sanitized, bleBytes: verdict.sanitized.bleBytes?.slice() },
+    });
+
+    return { verdict, envelope };
+  }
+
   getAuditLog(): SafetyAuditEntry[] {
     return this.audit.toOrderedArray();
   }
