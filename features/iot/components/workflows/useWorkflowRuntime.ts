@@ -208,8 +208,13 @@ export function useWorkflowRuntime({
     };
   }, [activeWorkflowId, clearRuntimeResources]);
 
+  const hasTimeWindow =
+    activeWorkflow?.nodes.some(
+      (node) => node.kind === "logic_and" && node.timeWindow !== undefined,
+    ) ?? false;
   const hasScheduleNode = Boolean(
-    activeWorkflow?.enabled && activeWorkflow.nodes.some((n) => n.kind === "trigger_schedule"),
+    activeWorkflow?.enabled &&
+      (hasTimeWindow || activeWorkflow.nodes.some((n) => n.kind === "trigger_schedule")),
   );
 
   React.useEffect(() => {
@@ -327,7 +332,7 @@ export function useWorkflowRuntime({
           : undefined,
       manualPulseNodeIds: manualPulseIds,
       timerOutputs,
-      nowDate: scheduleNow,
+      nowDate: hasTimeWindow ? new Date() : scheduleNow,
     });
   }, [
     evaluateActiveWorkflow,
@@ -340,6 +345,7 @@ export function useWorkflowRuntime({
     manualPulseIds,
     timerOutputs,
     scheduleNow,
+    hasTimeWindow,
   ]);
 
   React.useEffect(() => {

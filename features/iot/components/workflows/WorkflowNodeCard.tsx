@@ -1,11 +1,11 @@
 "use client";
 
-import { Play } from "@/components/ui/dashboard-direct-icons";
 import { m } from "motion/react";
 import React from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
-import NodePerimeterSpark from "@/features/iot/components/canvas/NodePerimeterSpark";
+import { Play } from "@/components/ui/dashboard-direct-icons";
 import { getCanvasNodeDomStyle } from "@/features/iot/components/canvas/canvasNodeDom";
+import NodePerimeterSpark from "@/features/iot/components/canvas/NodePerimeterSpark";
 import { resolveCanvasNodeMotionState } from "@/features/iot/components/canvas/nodeMotion";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
@@ -16,6 +16,7 @@ import {
   ScheduleNodeBody,
   SegmentNodeBody,
   TimerNodeBody,
+  TimeWindowNodeBody,
 } from "./WorkflowNodeBodies";
 import WorkflowNodeHeader from "./WorkflowNodeHeader";
 import WorkflowNodePorts, { type WorkflowInputPortSlot } from "./WorkflowNodePorts";
@@ -202,6 +203,8 @@ const WorkflowNodeBodyRouter = React.memo(function WorkflowNodeBodyRouter({
     case "logic_and":
     case "logic_or":
     case "logic_not":
+      if (node.kind === "logic_and" && node.timeWindow)
+        return <TimeWindowNodeBody node={node} onUpdateNode={onUpdateNode} />;
       return (
         <LogicNodeBody
           kind={node.kind}
