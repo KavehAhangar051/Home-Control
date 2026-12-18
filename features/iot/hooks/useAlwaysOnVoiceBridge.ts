@@ -284,6 +284,7 @@ export function useAlwaysOnVoiceBridge(): void {
       if (signature === lastSyncedSignature) return;
 
       lastSyncedSignature = signature;
+
       const grammarSignature = JSON.stringify({
         grammarBiasEnabled: config.grammarBiasEnabled,
         grammarPhrases: config.grammarPhrases,

@@ -917,6 +917,7 @@ export function validateAnalogRangeRuleList(
         }
 
         const hasPwmValue = hasExplicitAnalogTargetValue(action.targetValue);
+
         // Digital outputs use actionState; only infer the legacy PWM power mode for PWM targets.
         const analogMode =
           action.analogMode ?? (hasPwmValue ? "set" : isAnalogTarget ? "power" : undefined);

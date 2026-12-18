@@ -210,6 +210,7 @@ export default function EditorialPage() {
             <div className="ed-mock__grid">
               {devices.map((d) => {
                 const Icon = d.icon;
+
                 return (
                   <div className="ed-mock__cell" key={d.label}>
                     <Icon size={18} />
@@ -249,6 +250,7 @@ export default function EditorialPage() {
         <div className="ed-bento">
           {bento.map((cell, i) => {
             const Icon = cell.icon;
+
             return (
               <ScrollReveal key={cell.title} index={i} className={`ed-cell ${cell.span}`}>
                 <EditorialCard className="ed-cell__card">
@@ -283,6 +285,7 @@ export default function EditorialPage() {
         <div className="ed-principles">
           {principles.map((p, i) => {
             const Icon = p.icon;
+
             return (
               <ScrollReveal key={p.title} index={i} className="ed-principle">
                 <span className="ed-principle__icon">
