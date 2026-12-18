@@ -38,6 +38,7 @@ export function AuthGate() {
   const initializeAuthStatus = useAuthStore((s) => s.initializeAuthStatus);
   const refreshAfterWorkerChange = useAuthStore((s) => s.refreshAfterWorkerChange);
   const signIn = useAuthStore((s) => s.signIn);
+  const switchToCloudflareAuth = useAuthStore((s) => s.switchToCloudflareAuth);
   const clearAuthError = useAuthStore((s) => s.clearAuthError);
 
   const formId = useId();
@@ -218,12 +219,16 @@ export function AuthGate() {
               <div className="min-w-0 flex-1">
                 <h1 className="heading-hero wrap-anywhere">
                   {isBootstrapMode
-                    ? "راه‌اندازی نخستین حساب رئیس سامانه"
+                    ? status?.localOnly
+                      ? "راه‌اندازی محلی حساب رئیس سامانه"
+                      : "راه‌اندازی نخستین حساب رئیس سامانه"
                     : status?.workspaceName || "سامانه کنترل هوشمند IoT"}
                 </h1>
                 <p className="mt-fluid-unit text-xs leading-6 text-text-primary/85 sm:text-[13px]">
                   {isBootstrapMode
-                    ? "این حساب تنها یک‌بار ساخته می‌شود و اختیار کامل مدیریت کاربران، محدودیت دسترسی‌ها و سخت‌افزار را دارد."
+                    ? status?.localOnly
+                      ? "این حساب فقط روی همین دستگاه ساخته می‌شود؛ برای ورود محلی و کنترل خانه به حساب Cloudflare یا اینترنت نیاز نیست."
+                      : "این حساب تنها یک‌بار ساخته می‌شود و اختیار کامل مدیریت کاربران، محدودیت دسترسی‌ها و سخت‌افزار را دارد."
                     : "برای دسترسی به داشبورد شخصی و کنترل تجهیزات مجاز وارد حساب خود شو."}
                 </p>
               </div>
@@ -239,6 +244,20 @@ export function AuthGate() {
                   اتصال اینترنت برقرار نیست؛ ورود از حساب ذخیره‌شده روی همین دستگاه انجام می‌شود.
                   وضعیت حساب و مجوزها مربوط به آخرین همگام‌سازی آنلاین هستند و پس از اتصال مجدد
                   دوباره بررسی می‌شوند.
+                </p>
+              </div>
+            )}
+
+            {status?.localOnly && (
+              <div
+                role="status"
+                className="flex items-start gap-2.5 rounded-xl border border-accent3/30 bg-accent3-transparent px-3 py-2.5 text-xs leading-6 text-text-primary/90"
+              >
+                <WifiOff className="mt-0.5 size-4 shrink-0 text-accent3" aria-hidden="true" />
+                <p>
+                  حساب و تنظیمات در حافظه همین دستگاه ذخیره می‌شوند و به Worker نیاز ندارند. برای
+                  کنترل با LocalWS باید به شبکه محلی خانه وصل باشی؛ BLE نیز به نزدیکی دستگاه نیاز
+                  دارد. اینترنت لازم نیست.
                 </p>
               </div>
             )}
@@ -573,9 +592,11 @@ export function AuthGate() {
                   <span className="min-w-0 break-words">
                     {status?.offlineFallback
                       ? "حالت آفلاین — حساب ذخیره‌شده روی دستگاه"
-                      : status?.backend === "cloudflare"
-                        ? "متصل به Cloudflare Worker"
-                        : "اتصال به سرور Cloudflare (اختیاری)"}
+                      : status?.localOnly
+                        ? "حساب محلی — ذخیره روی همین دستگاه"
+                        : status?.backend === "cloudflare"
+                          ? "متصل به Cloudflare Worker"
+                          : "اتصال به سرور Cloudflare (اختیاری)"}
                   </span>
                   <ChevronDown
                     className={`size-3.5 shrink-0 transition-transform duration-150 ${
@@ -662,6 +683,23 @@ export function AuthGate() {
                         </Button>
                       )}
                     </div>
+                    {status?.localOnly && savedWorkerUrl && (
+                      <div className="space-y-2 border-t border-border-color/80 pt-2">
+                        <p className="text-xs leading-5 text-text-secondary">
+                          تعویض حساب، نشست محلی و کش پیکربندی را پاک می‌کند. پیش از ورود Worker، از
+                          تنظیمات محلی پشتیبان بگیر؛ تنظیمات ابری ممکن است جای آن را بگیرد.
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={isCheckingStatus || isSubmitting || isTestingWorker}
+                          onClick={() => void switchToCloudflareAuth()}
+                          className="min-h-11 w-full"
+                        >
+                          ورود با حساب Cloudflare Worker
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
               </AutoHeight>

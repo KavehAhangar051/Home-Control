@@ -20,9 +20,14 @@ import {
   truncateUtf8String,
 } from "@/features/iot/utils/auxNodeUtils";
 import { outputDuty, outputState } from "@/features/iot/utils/outputPolarity";
-import { scheduleIdleStorageWrite, yieldToMain } from "@/lib/asyncScheduler";
+import {
+  cancelIdleStorageWrite,
+  scheduleIdleStorageWrite,
+  yieldToMain,
+} from "@/lib/asyncScheduler";
 import {
   canBridgeUserEditHardwareConfig,
+  getActiveAuthBackend,
   getActiveAuthUserSnapshot,
   reportAuthAuditEvent,
 } from "@/lib/authSessionBridge";
@@ -30,6 +35,7 @@ import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import { DEFAULT_DASHBOARD_FONT } from "@/lib/fonts";
 import { isJsonString } from "@/lib/json";
+import { writeKvSync } from "@/lib/localDb/indexedKv";
 
 export type EspConfigBuildSource = Pick<
   IoTStoreState,
@@ -255,11 +261,39 @@ export async function persistStoreConfigToCloudflare(
       };
     }
 
-    if (!checkEnabled()) {
-      return {
-        result: { success: false, message: "اتصال کلودفلر غیرفعال است." },
-        signature,
-      };
+    const authBackend = getActiveAuthBackend();
+
+    if (authBackend !== "cloudflare" || !checkEnabled()) {
+      if (authBackend === null || globalThis.window === undefined) {
+        return {
+          result: { success: false, message: "برای ذخیره پیکربندی، ابتدا وارد حساب شو." },
+          signature,
+        };
+      }
+
+      cancelIdleStorageWrite(STORAGE_KEYS.CACHED_ESP_CONFIG);
+
+      let persisted = false;
+
+      try {
+        persisted = await writeKvSync(STORAGE_KEYS.CACHED_ESP_CONFIG, signature);
+      } catch {
+        persisted = false;
+      }
+
+      const localResult: AckResult = persisted
+        ? {
+            success: true,
+            message: "تنظیمات فقط روی همین دستگاه ذخیره شد؛ با Cloudflare همگام نشده است.",
+          }
+        : { success: false, message: "ذخیره تنظیمات محلی در حافظه دستگاه ناموفق بود." };
+
+      if (myGeneration === persistGeneration) {
+        if (persisted) useIoTStore.getState().resetUnsavedChanges();
+        useIoTStore.getState().showToast(localResult.message, persisted ? "success" : "error");
+      }
+
+      return { result: localResult, signature };
     }
 
     const result = await executeSave(snapshotToSave);

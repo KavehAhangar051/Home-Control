@@ -19,11 +19,13 @@ import {
   setActiveAuthUserSnapshot,
   setAuthBearerToken,
 } from "@/lib/authSessionBridge";
+import { cancelIdleStorageWrite } from "@/lib/asyncScheduler";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { hydrateLocalStorageVault, removeKv } from "@/lib/localDb/indexedKv";
 import {
   changeOwnAccountPassword,
   clearAuthBackendCache,
+  clearLocalOnlyAuthMode,
   createUserAccount,
   deleteUserAccount,
   fetchAllUsers,
@@ -62,6 +64,7 @@ export interface AuthStoreState {
 
   initializeAuthStatus: () => Promise<void>;
   refreshAfterWorkerChange: (workerUrl?: string) => Promise<void>;
+  switchToCloudflareAuth: () => Promise<void>;
   signIn: typeof signIn;
   logout: () => Promise<void>;
   clearAuthError: () => void;
@@ -128,12 +131,19 @@ function syncSessionToBridge(session: AuthSession | null): void {
 
   setAuthBearerToken(session.accessToken);
   setActiveAuthBackend(session.backend);
-  setActiveAuthUserSnapshot({ ...toBridgeSnapshot(session.user), expiresAt: session.expiresAt });
+  setActiveAuthUserSnapshot({
+    ...toBridgeSnapshot(session.user),
+    expiresAt: session.expiresAt,
+    localOnly: session.localOnly === true,
+  });
 }
 
-function clearProtectedWorkspaceRuntime(): void {
+function clearProtectedWorkspaceRuntime(): Promise<void> {
+  let cacheRemoval = Promise.resolve();
+
   if (typeof window !== "undefined") {
-    void removeKv(STORAGE_KEYS.CACHED_ESP_CONFIG);
+    cancelIdleStorageWrite(STORAGE_KEYS.CACHED_ESP_CONFIG);
+    cacheRemoval = removeKv(STORAGE_KEYS.CACHED_ESP_CONFIG).catch(() => undefined);
   }
 
   useIoTStore.setState({
@@ -158,6 +168,8 @@ function clearProtectedWorkspaceRuntime(): void {
     isEspDrawerOpen: false,
     isAutomationsMenuOpen: false,
   });
+
+  return cacheRemoval;
 }
 
 registerAuthAuditReporter((event) => {
@@ -243,7 +255,7 @@ function endSession(authError: string | null, broadcast = true): Promise<void> {
   authRevision++;
   const clearingTicket = broadcast ? saveTabSession(null) : Promise.resolve();
   syncSessionToBridge(null);
-  clearProtectedWorkspaceRuntime();
+  const clearingWorkspace = clearProtectedWorkspaceRuntime();
   useAuthStore.setState({
     session: null,
     users: [],
@@ -257,7 +269,7 @@ function endSession(authError: string | null, broadcast = true): Promise<void> {
     postAuthSyncMessage("auth-logout");
   }
 
-  return clearingTicket;
+  return Promise.all([clearingTicket, clearingWorkspace]).then(() => undefined);
 }
 
 async function signIn(
@@ -293,6 +305,7 @@ async function signIn(
         workspaceName: input.workspaceName.trim() || "خانه هوشمند",
         requiresSetupKey: false,
         backend: session.backend,
+        localOnly: session.localOnly,
       },
       users: [session.user],
     });
@@ -374,8 +387,9 @@ export const useAuthStore = create<AuthStoreState>()(
         if (
           ticket &&
           restored.backend === ticket.backend &&
-          restored.expiresAt > ticket.expiresAt
+          (restored.expiresAt > ticket.expiresAt || restored.localOnly === true)
         ) {
+          // Re-seal device-local sessions without Worker URL binding, including legacy tickets.
           const renewedSealed = await sealTabSession(restored, workerUrl);
 
           if (revision !== authRevision) return;
@@ -399,6 +413,21 @@ export const useAuthStore = create<AuthStoreState>()(
       clearAuthBackendCache(workerUrl);
       set({ status: null });
       await get().initializeAuthStatus();
+    },
+
+    switchToCloudflareAuth: async () => {
+      const revocation = logoutAccount();
+      const clearingTicket = endSession(null);
+      await Promise.all([revocation, clearingTicket]);
+      await clearLocalOnlyAuthMode();
+      await get().initializeAuthStatus();
+
+      if (get().status?.localOnly) {
+        set({
+          authError:
+            "پاسخ معتبر احراز هویت از Worker دریافت نشد؛ حساب و ترجیحات محلی روی این دستگاه حفظ شدند. اتصال یا نشانی Worker را بررسی و دوباره تلاش کن.",
+        });
+      }
     },
 
     signIn,
@@ -500,6 +529,10 @@ subscribeCloudflareWorkerUrl(() => {
   if (!hasHydratedInitialWorkerUrl) return;
 
   if (!state.session && !state.isSubmitting && !state.isCheckingStatus) return;
+
+  // A device-local identity is not scoped to a Worker URL; changing that optional endpoint must
+  // not sign it out or discard its on-device workspace.
+  if (state.session?.backend === "local" && state.session.localOnly) return;
 
   endSession(null);
   void state.refreshAfterWorkerChange();

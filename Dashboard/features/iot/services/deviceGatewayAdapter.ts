@@ -8,6 +8,7 @@ import {
   type AnalogInputSegmentOptions,
   normalizeAnalogInputConfig,
 } from "@/features/iot/utils/analogInput";
+import { getActiveAuthBackend } from "@/lib/authSessionBridge";
 import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
 import { outputDuty, outputState } from "../utils/outputPolarity";
 import { isBleConnected, sendBleCommand } from "./ble/client";
@@ -167,7 +168,9 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
         dependencies.publishReadAnalogInputCommand ?? mqttReadAnalogInput,
       publishUpdateAnalogInputConfigCommand:
         dependencies.publishUpdateAnalogInputConfigCommand ?? mqttUpdateAnalogInputConfig,
-      isCloudflareEnabled: dependencies.isCloudflareEnabled ?? isCloudflareEnabled,
+      isCloudflareEnabled:
+        dependencies.isCloudflareEnabled ??
+        (() => isCloudflareEnabled() && getActiveAuthBackend() === "cloudflare"),
       updatePinOnCloudflare: dependencies.updatePinOnCloudflare ?? updatePinOnCloudflare,
       updateAnalogPinOnCloudflare:
         dependencies.updateAnalogPinOnCloudflare ?? updateAnalogPinOnCloudflare,

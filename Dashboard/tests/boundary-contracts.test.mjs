@@ -477,6 +477,7 @@ describe("Cloudflare Worker network outage & failure-handling boundaries", () =>
 
   it("handles Cloudflare network outages, opens circuit breaker after threshold, and fast-fails", async () => {
     setCloudflareWorkerUrl("https://worker.example.workers.dev");
+    setActiveAuthBackend("cloudflare");
 
     const breaker = new CircuitBreaker({
       serviceName: "test-cloudflare",

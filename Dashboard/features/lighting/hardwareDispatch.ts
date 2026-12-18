@@ -14,6 +14,7 @@ import {
   updateBatchPinsOnCloudflare,
   useIoTStore,
 } from "@/features/iot";
+import { getActiveAuthBackend } from "@/lib/authSessionBridge";
 import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
 
 export interface LightingFrameEntry {
@@ -151,7 +152,9 @@ export function dispatchLightingFrame(
  * Persists final settled lighting pin states once after an effect stops so Cloudflare KV stays accurate.
  */
 export async function persistSettledLightingOutputs(segments: Segment[]): Promise<void> {
-  if (segments.length === 0 || !isCloudflareEnabled()) return;
+  if (segments.length === 0 || !isCloudflareEnabled() || getActiveAuthBackend() !== "cloudflare") {
+    return;
+  }
 
   const store = useIoTStore.getState();
   const digitalActions: Array<{ pin: string; state: boolean }> = [];
