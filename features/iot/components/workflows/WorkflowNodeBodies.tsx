@@ -14,10 +14,12 @@ import {
   adcValueToVoltage,
   clampAdcResolution,
   clampAdcValue,
+  getAdcMaxValue,
   isAnalogInputSegment,
   isReadOnlyInputSegment,
 } from "@/features/iot/utils/analogInput";
 import { getSegmentIcon } from "@/features/iot/utils/icons";
+import { isMacroNumericOperator } from "@/features/iot/utils/macroEngine.conditions";
 import { WorkflowCanvasGateDiagram } from "./WorkflowCanvasGateDiagram";
 import type {
   WorkflowActionMode,
@@ -170,11 +172,25 @@ export function SegmentNodeBody({
             <Select
               size="xs"
               aria-label="نوع شرط ورودی آنالوگ"
-              value={node.analogInputCondition?.operator ?? "signal"}
+              value={node.adcGuard ? "compare" : (node.analogInputCondition?.operator ?? "signal")}
               onPointerDown={(event) => event.stopPropagation()}
               onChange={(event) => {
                 const operator = event.target.value;
+                if (operator === "compare") {
+                  if (!node.adcGuard)
+                    onUpdateNode(node.id, {
+                      analogInputCondition: undefined,
+                      adcGuard: {
+                        operator: "gte",
+                        value: 50,
+                        unit: "percent",
+                        resolution: adcResolution,
+                      },
+                    });
+                  return;
+                }
                 onUpdateNode(node.id, {
+                  adcGuard: undefined,
                   analogInputCondition:
                     operator === "between"
                       ? { operator, minPercent: 25, maxPercent: 75 }
@@ -196,6 +212,7 @@ export function SegmentNodeBody({
               <option value="signal">سیگنال مستقیم</option>
               <option value="gte">حداقل</option>
               <option value="lte">حداکثر</option>
+              <option value="compare">مقایسهٔ عددی</option>
               <option value="between">داخل بازه</option>
             </Select>
             {analogCondition && "percent" in analogCondition && (
@@ -292,7 +309,12 @@ export function SegmentNodeBody({
               />
             </label>
           )}
-          {analogCondition && <ConditionOutputSelect node={node} onUpdateNode={onUpdateNode} />}
+          {node.adcGuard && (
+            <AdcGuardEditor node={node} resolution={adcResolution} onUpdateNode={onUpdateNode} />
+          )}
+          {(analogCondition || node.adcGuard) && (
+            <ConditionOutputSelect node={node} onUpdateNode={onUpdateNode} />
+          )}
         </div>
       ) : isReadOnlyIn ? (
         <div className="min-h-0 overflow-y-auto rounded-lg border border-border-color bg-bg-main px-2 py-1 text-[10px] text-text-secondary">
@@ -347,8 +369,126 @@ export function SegmentNodeBody({
             <option value="toggle">تغییر وضعیت (Toggle)</option>
             <option value="condition_only">فقط خواندن وضعیت (شرط)</option>
           </Select>
+          {linkedSegment.type === "gpio_toggle" && actionMode === "condition_only" && (
+            <Select
+              size="xs"
+              aria-label="شرط وضعیت خروجی دیجیتال"
+              value={
+                node.digitalOutputExpectedState === undefined
+                  ? "signal"
+                  : node.digitalOutputExpectedState
+                    ? "on"
+                    : "off"
+              }
+              onPointerDown={(event) => event.stopPropagation()}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (value === "signal" || value === "on" || value === "off") {
+                  onUpdateNode(node.id, {
+                    digitalOutputExpectedState: value === "signal" ? undefined : value === "on",
+                  });
+                }
+              }}
+            >
+              <option value="signal">سیگنال مستقیم</option>
+              <option value="on">شرط: خروجی روشن</option>
+              <option value="off">شرط: خروجی خاموش</option>
+            </Select>
+          )}
         </div>
       )}
+    </div>
+  );
+}
+
+const ADC_OPERATORS = {
+  gt: "بیشتر از",
+  gte: "حداقل",
+  lt: "کمتر از",
+  lte: "حداکثر",
+  eq: "برابر",
+  between: "داخل بازه",
+  outside: "خارج بازه",
+} as const;
+
+function AdcGuardEditor({
+  node,
+  resolution,
+  onUpdateNode,
+}: Pick<SegmentNodeBodyProps, "node" | "onUpdateNode"> & { resolution: number }) {
+  const guard = node.adcGuard;
+  if (!guard) return null;
+  const limit = guard.unit === "raw" ? getAdcMaxValue(guard.resolution) : 100;
+  const isRange = guard.operator === "between" || guard.operator === "outside";
+  return (
+    <div className="mt-1 space-y-1">
+      <div className="grid grid-cols-2 gap-1">
+        <Select
+          size="xs"
+          aria-label="عملگر مقایسهٔ ADC"
+          value={guard.operator}
+          onPointerDown={(event) => event.stopPropagation()}
+          onChange={(event) => {
+            const operator = event.target.value;
+            if (isMacroNumericOperator(operator))
+              onUpdateNode(node.id, {
+                adcGuard: { ...guard, operator, maxValue: guard.maxValue ?? guard.value },
+              });
+          }}
+        >
+          {Object.entries(ADC_OPERATORS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Select>
+        <Select
+          size="xs"
+          aria-label="واحد مقایسهٔ ADC"
+          value={guard.unit}
+          onPointerDown={(event) => event.stopPropagation()}
+          onChange={(event) => {
+            const unit = event.target.value;
+            if (unit !== "raw" && unit !== "percent") return;
+            const oldMax = guard.unit === "raw" ? getAdcMaxValue(guard.resolution) : 100;
+            const newMax = unit === "raw" ? getAdcMaxValue(resolution) : 100;
+            const convert = (value: number) => Math.round((value / oldMax) * newMax);
+            onUpdateNode(node.id, {
+              adcGuard: {
+                ...guard,
+                unit,
+                resolution,
+                value: convert(guard.value),
+                maxValue: guard.maxValue === undefined ? undefined : convert(guard.maxValue),
+              },
+            });
+          }}
+        >
+          <option value="percent">درصد</option>
+          <option value="raw">ADC خام</option>
+        </Select>
+      </div>
+      <div className="flex gap-1" dir="ltr">
+        {(isRange ? (["value", "maxValue"] as const) : (["value"] as const)).map((field) => (
+          <input
+            key={field}
+            type="number"
+            min={0}
+            max={limit}
+            step="any"
+            aria-label={field === "value" ? "آستانهٔ مقایسهٔ ADC" : "آستانهٔ دوم مقایسهٔ ADC"}
+            value={guard[field] ?? guard.value}
+            onPointerDown={(event) => event.stopPropagation()}
+            onChange={(event) => {
+              const value = event.currentTarget.valueAsNumber;
+              if (Number.isFinite(value) && event.currentTarget.validity.valid) {
+                onUpdateNode(node.id, { adcGuard: { ...guard, [field]: value } });
+              }
+            }}
+            className="h-7 w-16 rounded border border-border-color bg-card-bg px-1 text-text-primary"
+          />
+        ))}
+      </div>
     </div>
   );
 }

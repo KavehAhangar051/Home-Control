@@ -11,13 +11,23 @@ import {
   isAnalogInputSegment,
 } from "@/features/iot/utils/analogInput";
 import { getAnalogRangeActions } from "@/features/iot/utils/analogRangeActions";
+import { isMacroNumericOperator } from "@/features/iot/utils/macroEngine.conditions";
 import { createEmptyWorkflow, createWorkflowId, createWorkflowNode } from "./workflowEngine";
 import { compileWorkflowTimeWindow } from "./workflowTimeWindow";
-import type { WorkflowDefinition, WorkflowNode, WorkflowTimeWindow } from "./workflowTypes";
+import type {
+  WorkflowAdcGuard,
+  WorkflowDefinition,
+  WorkflowNode,
+  WorkflowTimeWindow,
+} from "./workflowTypes";
 
 interface MigrationGuard {
   logic: "and" | "or";
-  inputs: Array<{ segment: Segment; expected: boolean } | { timeWindow: WorkflowTimeWindow }>;
+  inputs: Array<
+    | { segment: Segment; expected: boolean }
+    | { segment: Segment; adcGuard: WorkflowAdcGuard }
+    | { timeWindow: WorkflowTimeWindow }
+  >;
 }
 
 interface MigrationBranch {
@@ -82,10 +92,47 @@ function planGuard(
       inputs.push({ timeWindow });
       continue;
     }
-    if (condition.parameter !== "digital_input") return "نوع شرط تکمیلی قابل کپی نیست";
     const segment = byPin.get(condition.sourcePin?.trim() ?? "");
-    if (segment?.type !== "input" || typeof condition.expectedState !== "boolean") {
-      return "ورودی مرجع شرط تکمیلی نامعتبر است";
+    if (condition.parameter === "analog_input") {
+      const unit = condition.unit ?? "percent";
+      if (
+        !segment ||
+        !isAnalogInputSegment(segment) ||
+        (unit !== "raw" && unit !== "percent") ||
+        !isMacroNumericOperator(condition.operator)
+      )
+        return "شرط آنالوگ باید از ADC خام یا درصد معتبر استفاده کند";
+      const resolution = clampAdcResolution(segment.adcResolution);
+      const limit = unit === "raw" ? getAdcMaxValue(resolution) : 100;
+      const valid = (value: unknown): value is number =>
+        typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= limit;
+      if (
+        !valid(condition.value) ||
+        ((condition.operator === "between" || condition.operator === "outside") &&
+          !valid(condition.maxValue))
+      ) {
+        return "آستانهٔ شرط آنالوگ نامعتبر است";
+      }
+      inputs.push({
+        segment,
+        adcGuard: {
+          operator: condition.operator,
+          value: condition.value,
+          maxValue: condition.maxValue,
+          unit,
+          resolution,
+        },
+      });
+      continue;
+    }
+    if (condition.parameter !== "digital_input" && condition.parameter !== "digital_output")
+      return "نوع شرط تکمیلی قابل کپی نیست";
+    if (
+      !segment ||
+      segment.type !== (condition.parameter === "digital_input" ? "input" : "gpio_toggle") ||
+      typeof condition.expectedState !== "boolean"
+    ) {
+      return "قطعهٔ مرجع شرط تکمیلی نامعتبر است";
     }
     inputs.push({ segment, expected: condition.expectedState });
   }
@@ -272,7 +319,13 @@ export function makeWorkflowRuleDraft(
           : {
               ...node("segment", x, inputRow, input.segment),
               actionMode: "condition_only" as const,
-              digitalInputExpectedState: input.expected,
+              adcGuard: "adcGuard" in input ? input.adcGuard : undefined,
+              digitalInputExpectedState:
+                "expected" in input && input.segment.type === "input" ? input.expected : undefined,
+              digitalOutputExpectedState:
+                "expected" in input && input.segment.type === "gpio_toggle"
+                  ? input.expected
+                  : undefined,
               conditionOutput: "level" as const,
             };
       draft.nodes.push(guardNode);
