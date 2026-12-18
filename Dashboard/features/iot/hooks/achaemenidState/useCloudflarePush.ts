@@ -4,11 +4,14 @@ import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 import type { IoTStoreState } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { isCloudflareEnabled } from "@/features/iot/services/cloudflare";
-import { scheduleIdleTask } from "@/lib/asyncScheduler";
+import { scheduleIdleStorageWrite, scheduleIdleTask } from "@/lib/asyncScheduler";
 import {
   canBridgeUserEditHardwareConfig,
+  getActiveAuthBackend,
   getActiveAuthUserSnapshot,
 } from "@/lib/authSessionBridge";
+import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
+import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import { buildEspConfig, persistStoreConfigToCloudflare } from "./core/buildEspConfig";
 import { evaluateCloudflarePushTransition } from "./core/cloudflareSyncCoordinator";
 
@@ -17,6 +20,14 @@ import { evaluateCloudflarePushTransition } from "./core/cloudflareSyncCoordinat
  * invalidate the durable configuration snapshot or trigger a full `/config` write.
  */
 type Segment = IoTStoreState["segments"][number];
+
+function scheduleLocalConfigPersistence(): void {
+  if (!FEATURE_FLAGS.configLocalCache || typeof window === "undefined") return;
+
+  scheduleIdleStorageWrite(STORAGE_KEYS.CACHED_ESP_CONFIG, () =>
+    JSON.stringify(buildEspConfig(useIoTStore.getState())),
+  );
+}
 
 const CONFIG_SEGMENT_FIELDS = [
   "id",
@@ -107,11 +118,15 @@ export function useCloudflarePush(isFullyReady: boolean, remoteSyncEpoch = 0) {
   const lastRemoteEpochRef = useRef(remoteSyncEpoch);
 
   const triggerCloudflarePush = useCallback(async () => {
-    if (!isCloudflareEnabled() || !isFullyReady) return;
+    if (!isFullyReady) return;
 
     const bridgeUser = getActiveAuthUserSnapshot();
 
     if (bridgeUser && !canBridgeUserEditHardwareConfig(bridgeUser)) return;
+
+    scheduleLocalConfigPersistence();
+
+    if (!isCloudflareEnabled() || getActiveAuthBackend() !== "cloudflare") return;
 
     const { result, signature } = await persistStoreConfigToCloudflare();
 
@@ -130,6 +145,13 @@ export function useCloudflarePush(isFullyReady: boolean, remoteSyncEpoch = 0) {
     }
 
     const latestState = useIoTStore.getState();
+    scheduleLocalConfigPersistence();
+
+    if (getActiveAuthBackend() !== "cloudflare") {
+      lastSyncedSignatureRef.current = configSignature;
+
+      return;
+    }
 
     if (latestState.manualSaveMode) {
       lastSyncedSignatureRef.current = configSignature;

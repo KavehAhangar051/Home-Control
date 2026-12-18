@@ -1,3 +1,8 @@
+## Dashboard 1.55.31 — Offline-first local onboarding
+
+- Allow first-run setup and login with a device-local owner when the Cloudflare Worker is unreachable, keep its identity/session independent of the optional Worker URL, and switch to Worker auth only after explicit user action.
+- Persist authorized hardware-configuration edits locally in local-auth mode, keep local-only credentials/config writes away from the Worker, and add an explicit Settings action to upload the current config from a Worker-authenticated session.
+
 ## Dashboard 1.55.30 — Grid drag-and-drop lock
 
 - Add a workspace layout option that fully disables and hides group and segment drag & drop in the network (grid) view, persisted across sessions.

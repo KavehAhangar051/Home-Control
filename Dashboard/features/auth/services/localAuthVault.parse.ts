@@ -47,6 +47,8 @@ export interface LocalAuthVaultDocument {
   auditLogs: AuditLogEntry[];
   preferencesByUserId: Record<string, UserPreferencesSnapshot>;
   failedAttempts: Record<string, StoredFailedAttempt>;
+  /** Device-local workspace choice; it never grants or implies a Cloudflare identity. */
+  localOnly?: boolean;
 }
 
 export interface StoredLocalSession {
@@ -62,6 +64,7 @@ function createEmptyVaultDocument(): LocalAuthVaultDocument {
     auditLogs: [],
     preferencesByUserId: {},
     failedAttempts: {},
+    localOnly: false,
   };
 }
 
@@ -305,6 +308,7 @@ export function parseVaultDocument(rawText: string | null): LocalAuthVaultDocume
       auditLogs: auditLogs.slice(0, MAX_AUDIT_ENTRIES),
       preferencesByUserId,
       failedAttempts,
+      ...(isJsonBoolean(parsed.localOnly) ? { localOnly: parsed.localOnly } : {}),
     };
   } catch {
     return createEmptyVaultDocument();
