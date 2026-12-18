@@ -1520,8 +1520,17 @@ public class AlwaysOnVoiceService extends Service {
                         : readDoneMs - (((long) (totalRead - (offset + subLen)) * 1000L) / SAMPLE_RATE);
 
                     if (subNow < ignoreMicUntilMs) {
-                        consecutiveSpeechFrames = 0;
-                        continue;
+                        // The wake-chime echo guard must never mute real speech: a
+                        // single-breath command («هی خانه + فرمان») or an immediate
+                        // follow-up spoken right after the chime keeps every frame, so
+                        // the first utterance is captured in full. Echo cannot
+                        // re-trigger the wake matcher while in speech or after the
+                        // wake armed window is set (armed decoders skip wake matching),
+                        // so the mute only applies while idle and unarmed.
+                        if (!inSpeech && subNow >= wakeArmedUntilMs) {
+                            consecutiveSpeechFrames = 0;
+                            continue;
+                        }
                     }
 
                     computeFrameMetrics(readChunk, offset, subLen, metrics);

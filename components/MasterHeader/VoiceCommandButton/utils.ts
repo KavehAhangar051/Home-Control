@@ -37,8 +37,57 @@ const TRAILING_PUNCT_REGEX = /[.،!؟]+$/;
 const VOICE_SIMILARITY_THRESHOLD = 0.8;
 const SHORT_NAME_SIMILARITY_THRESHOLD = 0.72;
 const VOICE_MATCH_AMBIGUITY_MARGIN = 0.08;
+/** Minimum spoken-word coverage gap required to break an ambiguity tie deterministically. */
+const AMBIGUITY_COVERAGE_MARGIN = 0.33;
+const AMBIGUITY_MIN_COVERAGE = 0.5;
 const NBEST_FAST_ACCEPT_SCORE = 0.94;
 const NBEST_PROMOTION_MARGIN = 0.06;
+
+function normalizeCoverageText(value: string): string {
+  return normalizePhonetics(normalizeStrictVoicePhrase(value))
+    .replaceAll("آ", "ا")
+    .replaceAll("خونه", "خانه");
+}
+
+/**
+ * Fraction of a candidate phrase's own words that appear in the spoken text. Used to break
+ * near-tie ambiguity deterministically so the first utterance still executes instead of
+ * being silently dropped, while true ties keep the existing safety behavior.
+ */
+function computeCandidateCoverage(candidatePhrase: string, spokenText: string): number {
+  const candidateTokens = normalizeCoverageText(candidatePhrase).split(" ").filter(Boolean);
+
+  if (candidateTokens.length === 0) return 0;
+
+  const spokenTokens = new Set(normalizeCoverageText(spokenText).split(" ").filter(Boolean));
+  let hits = 0;
+
+  for (let i = 0; i < candidateTokens.length; i++) {
+    if (spokenTokens.has(candidateTokens[i])) hits += 1;
+  }
+
+  return hits / candidateTokens.length;
+}
+
+type AmbiguityResolution = "best" | "second" | "unresolved";
+
+function resolveAmbiguityByCoverage(
+  bestPhrase: string,
+  secondPhrase: string,
+  spokenText: string,
+): AmbiguityResolution {
+  const bestCoverage = computeCandidateCoverage(bestPhrase, spokenText);
+  const secondCoverage = computeCandidateCoverage(secondPhrase, spokenText);
+  const diff = bestCoverage - secondCoverage;
+
+  if (bestCoverage >= AMBIGUITY_MIN_COVERAGE && diff >= AMBIGUITY_COVERAGE_MARGIN) return "best";
+
+  if (secondCoverage >= AMBIGUITY_MIN_COVERAGE && -diff >= AMBIGUITY_COVERAGE_MARGIN) {
+    return "second";
+  }
+
+  return "unresolved";
+}
 
 function isWhitespaceOrZwnj(code: number): boolean {
   return code <= CODE_SPACE || code === CODE_ZWNJ || code === CODE_NBSP;
@@ -434,9 +483,17 @@ export interface VoiceCommandExecutionOptions {
   silentNoMatch?: boolean;
   /**
    * Blocks past-tense stories, conditionals, questions, and negations in conversational mode.
-   * Emotional/human-addressed speech is always rejected regardless of this flag.
+   * Emotional/human-addressed speech is rejected regardless of this flag unless
+   * `wakeTriggered` proves the speaker addressed the assistant directly.
    */
   strictConversationGuard?: boolean;
+  /**
+   * Set when the utterance was opened by an explicit wake word (or by native wake
+   * verification forwarded to the bridge). Human-addressed markers such as
+   * «عزیزم»/«مامان» then no longer veto an otherwise valid command; negation,
+   * question, and past-tense guards remain active.
+   */
+  wakeTriggered?: boolean;
 }
 
 export interface VoiceCommandExecutionResult {
@@ -544,6 +601,29 @@ const preparedCommandsCache = new WeakMap<
   PreparedCustomCommandsIndex
 >();
 
+/**
+ * Content-signature fallback: the Always-On bridge filters `segments` into a fresh array
+ * for every transcript, so a ref-keyed WeakMap alone would rebuild the phonetic index on
+ * each utterance. This single-slot cache skips that work when the voice-relevant content
+ * (`pin|title|type|group`) is unchanged.
+ */
+let lastSegmentsContentSignature: string | null = null;
+let lastSegmentsContentIndex: PreparedSegmentsIndex | null = null;
+
+function buildSegmentsContentSignature(segments: ReadonlyArray<VoiceSegmentItem>): string {
+  let signature = "";
+
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+
+    if (i > 0) signature += "\u0001";
+
+    signature += `${seg.pin}\u0002${seg.title}\u0002${seg.type ?? ""}\u0002${seg.group ?? ""}`;
+  }
+
+  return signature;
+}
+
 function getPreparedSegmentsIndex(
   segments: ReadonlyArray<VoiceSegmentItem>,
 ): PreparedSegmentsIndex {
@@ -566,6 +646,18 @@ function getPreparedSegmentsIndex(
     }
 
     if (unchanged) return cached;
+  }
+
+  const contentSignature = buildSegmentsContentSignature(segments);
+
+  if (
+    lastSegmentsContentIndex &&
+    lastSegmentsContentSignature === contentSignature &&
+    lastSegmentsContentIndex.sourceLength === segments.length
+  ) {
+    preparedSegmentsCache.set(segments, lastSegmentsContentIndex);
+
+    return lastSegmentsContentIndex;
   }
 
   const rawTitles: string[] = [];
@@ -632,6 +724,8 @@ function getPreparedSegmentsIndex(
   };
 
   preparedSegmentsCache.set(segments, built);
+  lastSegmentsContentSignature = contentSignature;
+  lastSegmentsContentIndex = built;
 
   return built;
 }
@@ -780,6 +874,8 @@ function findBestCustomVoiceCommand(
 
   const prepared = getPreparedCommandsIndex(voiceCommands);
   let bestMatchCmd: CustomVoiceCommandItem | null = null;
+  let bestEntry: PreparedCustomCommandEntry | null = null;
+  let secondEntry: PreparedCustomCommandEntry | null = null;
   let highestSimilarity = 0;
   let secondHighestSimilarity = 0;
   let rejectedStrictMatch = false;
@@ -839,16 +935,21 @@ function findBestCustomVoiceCommand(
 
     if (similarity > highestSimilarity) {
       secondHighestSimilarity = highestSimilarity;
+      secondEntry = bestEntry;
       highestSimilarity = similarity;
       bestMatchCmd = entry.command;
+      bestEntry = entry;
     } else if (similarity > secondHighestSimilarity) {
       secondHighestSimilarity = similarity;
+      secondEntry = entry;
     }
   }
 
   if (bestMatchCmd === null && !rejectedStrictMatch) {
     // Secondary fallback recovery pass for broken/phonetically garbled semantic custom commands.
     let fbBest: CustomVoiceCommandItem | null = null;
+    let fbBestEntry: PreparedCustomCommandEntry | null = null;
+    let fbSecondEntry: PreparedCustomCommandEntry | null = null;
     let fbBestScore = 0;
     let fbSecondScore = 0;
     const threshold = conversationalMode ? 0.82 : 0.76;
@@ -864,27 +965,52 @@ function findBestCustomVoiceCommand(
 
       if (score > fbBestScore) {
         fbSecondScore = fbBestScore;
+        fbSecondEntry = fbBestEntry;
         fbBestScore = score;
         fbBest = entry.command;
+        fbBestEntry = entry;
       } else if (score > fbSecondScore) {
         fbSecondScore = score;
+        fbSecondEntry = entry;
       }
     }
 
     if (fbBest !== null) {
       bestMatchCmd = fbBest;
+      bestEntry = fbBestEntry;
+      secondEntry = fbSecondEntry;
       highestSimilarity = fbBestScore;
       secondHighestSimilarity = fbSecondScore;
+    }
+  }
+
+  let ambiguous =
+    bestMatchCmd !== null &&
+    secondHighestSimilarity > 0 &&
+    highestSimilarity - secondHighestSimilarity < VOICE_MATCH_AMBIGUITY_MARGIN;
+
+  // Break near-tie ambiguity with spoken-word coverage so the first utterance still
+  // executes; only a genuine tie keeps the previous drop behavior.
+  if (ambiguous && bestEntry && secondEntry) {
+    const resolution = resolveAmbiguityByCoverage(
+      bestEntry.command.phrase,
+      secondEntry.command.phrase,
+      transcript,
+    );
+
+    if (resolution === "best") {
+      ambiguous = false;
+    } else if (resolution === "second") {
+      bestMatchCmd = secondEntry.command;
+      highestSimilarity = secondHighestSimilarity;
+      ambiguous = false;
     }
   }
 
   return {
     command: bestMatchCmd,
     score: highestSimilarity,
-    ambiguous:
-      bestMatchCmd !== null &&
-      secondHighestSimilarity > 0 &&
-      highestSimilarity - secondHighestSimilarity < VOICE_MATCH_AMBIGUITY_MARGIN,
+    ambiguous,
     rejectedStrictMatch,
   };
 }
@@ -989,6 +1115,7 @@ function findBestMatchingOutputSegment(
   }
 
   let bestSegment: VoiceSegmentItem | null = null;
+  let secondSegment: VoiceSegmentItem | null = null;
   let highestSimilarity = 0;
   let secondHighestSimilarity = 0;
   const nameLen = normalizedSegmentName.length;
@@ -1016,10 +1143,12 @@ function findBestMatchingOutputSegment(
 
     if (similarity > highestSimilarity) {
       secondHighestSimilarity = highestSimilarity;
+      secondSegment = bestSegment;
       highestSimilarity = similarity;
       bestSegment = prepared.segment;
     } else if (similarity > secondHighestSimilarity) {
       secondHighestSimilarity = similarity;
+      secondSegment = prepared.segment;
     }
   }
 
@@ -1040,21 +1169,43 @@ function findBestMatchingOutputSegment(
 
       if (score > highestSimilarity) {
         secondHighestSimilarity = highestSimilarity;
+        secondSegment = bestSegment;
         highestSimilarity = score;
         bestSegment = prepared.segment;
       } else if (score > secondHighestSimilarity) {
         secondHighestSimilarity = score;
+        secondSegment = prepared.segment;
       }
+    }
+  }
+
+  let ambiguous =
+    bestSegment !== null &&
+    secondHighestSimilarity > 0 &&
+    highestSimilarity - secondHighestSimilarity < VOICE_MATCH_AMBIGUITY_MARGIN;
+
+  // Deterministic coverage tie-break: execute the device whose name actually contains the
+  // spoken words instead of silently dropping the first utterance on a near-tie.
+  if (ambiguous && bestSegment && secondSegment) {
+    const resolution = resolveAmbiguityByCoverage(
+      bestSegment.title,
+      secondSegment.title,
+      normalizedSegmentName,
+    );
+
+    if (resolution === "best") {
+      ambiguous = false;
+    } else if (resolution === "second") {
+      bestSegment = secondSegment;
+      highestSimilarity = secondHighestSimilarity;
+      ambiguous = false;
     }
   }
 
   return {
     segment: bestSegment,
     score: highestSimilarity,
-    ambiguous:
-      bestSegment !== null &&
-      secondHighestSimilarity > 0 &&
-      highestSimilarity - secondHighestSimilarity < VOICE_MATCH_AMBIGUITY_MARGIN,
+    ambiguous,
   };
 }
 
@@ -1147,6 +1298,7 @@ function findBestMatchingOutputGroup(
   const normalizedRequestedSet = new Set(normalizedRequestedWords);
 
   let bestName = "";
+  let secondName = "";
   let bestScore = 0;
   let secondScore = 0;
 
@@ -1188,10 +1340,12 @@ function findBestMatchingOutputGroup(
 
     if (score > bestScore) {
       secondScore = bestScore;
+      secondName = bestName;
       bestScore = score;
       bestName = groupName;
     } else if (score > secondScore) {
       secondScore = score;
+      secondName = groupName;
     }
   }
 
@@ -1206,15 +1360,32 @@ function findBestMatchingOutputGroup(
 
       if (score > bestScore) {
         secondScore = bestScore;
+        secondName = bestName;
         bestScore = score;
         bestName = groupName;
       } else if (score > secondScore) {
         secondScore = score;
+        secondName = groupName;
       }
     }
   }
 
   if (!bestName) return null;
+
+  let ambiguous = secondScore > 0 && bestScore - secondScore < VOICE_MATCH_AMBIGUITY_MARGIN;
+
+  // Coverage tie-break for near-tied group labels (e.g. «اتاق» vs «اتاق خواب»).
+  if (ambiguous && secondName) {
+    const resolution = resolveAmbiguityByCoverage(bestName, secondName, groupSubject);
+
+    if (resolution === "best") {
+      ambiguous = false;
+    } else if (resolution === "second") {
+      bestName = secondName;
+      bestScore = secondScore;
+      ambiguous = false;
+    }
+  }
 
   const members = segments.filter((segment) => segment.group?.trim() === bestName);
 
@@ -1224,7 +1395,7 @@ function findBestMatchingOutputGroup(
     groupName: bestName,
     segments: members,
     score: bestScore,
-    ambiguous: secondScore > 0 && bestScore - secondScore < VOICE_MATCH_AMBIGUITY_MARGIN,
+    ambiguous,
   };
 }
 
@@ -1330,9 +1501,15 @@ function resolveVoiceCommandPlan(
   }
 
   // Always ignore emotional/human-addressed speech (e.g. "عزیزم لامپ آشپزخونه رو روشن کن")
-  // and, when strictConversationGuard is active, reject past-tense stories, conditionals,
+  // — unless the utterance was opened by an explicit wake word — and, when
+  // strictConversationGuard is active, reject past-tense stories, conditionals,
   // negations, and status questions before scanning any devices or custom commands.
-  if (shouldIgnoreConversationalSpeech(cleanTranscript, { strictConversationGuard })) {
+  if (
+    shouldIgnoreConversationalSpeech(cleanTranscript, {
+      strictConversationGuard,
+      wakeTriggered: options.wakeTriggered,
+    })
+  ) {
     return { kind: "ignored", cleanTranscript };
   }
 
