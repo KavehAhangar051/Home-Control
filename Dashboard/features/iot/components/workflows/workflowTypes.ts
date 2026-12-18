@@ -16,6 +16,14 @@ export type WorkflowTimerMode = "delay" | "hold";
 
 export type WorkflowConditionOutput = "level" | "enter" | "exit" | "change";
 
+export interface WorkflowTimeWindow {
+  startTime: string;
+  endTime: string;
+  timeZone: string;
+  mode: "inside" | "outside";
+  days?: number[];
+}
+
 export interface WorkflowNode {
   id: string;
   kind: WorkflowNodeKind;
@@ -28,6 +36,7 @@ export interface WorkflowNode {
   segmentId?: string;
   digitalInputExpectedState?: boolean;
   conditionOutput?: WorkflowConditionOutput;
+  timeWindow?: WorkflowTimeWindow;
   analogInputCondition?: { hysteresis?: number } & (
     | { operator: "gte" | "lte"; percent: number }
     | { operator: "between"; minPercent: number; maxPercent: number }
@@ -93,6 +102,7 @@ export interface WorkflowStudioState {
 
 export interface WorkflowPaletteDragPayload {
   kind: WorkflowNodeKind;
+  isTimeWindow?: boolean;
   segmentId?: string;
   groupName?: string;
   isCustomGroup?: boolean;

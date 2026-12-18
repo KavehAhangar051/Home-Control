@@ -5,6 +5,7 @@ import {
   isAnalogInputSegment,
   isReadOnlyInputSegment,
 } from "@/features/iot/utils/analogInput";
+import { compileWorkflowTimeWindow } from "./workflowTimeWindow";
 import type {
   WorkflowActionDispatch,
   WorkflowDefinition,
@@ -142,6 +143,7 @@ interface CompiledWorkflowNode {
   actionModeCode: number;
   segmentPin: string;
   conditionOutput?: WorkflowNode["conditionOutput"];
+  timeWindow?: ((now: Date) => boolean) | null;
   digitalInputExpectedState?: boolean;
   analogInputCondition?: WorkflowNode["analogInputCondition"];
   segmentActionable: boolean;
@@ -397,6 +399,8 @@ export function createWorkflowGraphEvaluator(
       actionModeCode,
       segmentPin,
       conditionOutput: node.conditionOutput,
+      timeWindow:
+        node.timeWindow !== undefined ? compileWorkflowTimeWindow(node.timeWindow) : undefined,
       digitalInputExpectedState,
       analogInputCondition,
       segmentActionable,
@@ -444,12 +448,13 @@ export function createWorkflowGraphEvaluator(
     const triggeredTimerIds: string[] = [];
     const pendingActionsHolder: WorkflowPendingActionsHolder = { map: null };
 
+    let resolvedNow = nowDate;
     let nowDay = -1;
     let nowHour = -1;
     let nowMinute = -1;
 
     if (hasScheduleTrigger) {
-      const resolvedNow = nowDate ?? new Date();
+      resolvedNow ??= new Date();
       nowDay = resolvedNow.getDay();
       nowHour = resolvedNow.getHours();
       nowMinute = resolvedNow.getMinutes();
@@ -509,7 +514,12 @@ export function createWorkflowGraphEvaluator(
 
           break;
         case KIND_LOGIC_AND:
-          output = allIncomingTrue;
+          if (compiled.timeWindow === undefined) {
+            output = allIncomingTrue;
+          } else if (compiled.timeWindow && (!hasIncoming || allIncomingTrue)) {
+            resolvedNow ??= new Date();
+            output = compiled.timeWindow(resolvedNow);
+          }
           break;
         case KIND_LOGIC_OR:
           output = anyIncomingTrue;

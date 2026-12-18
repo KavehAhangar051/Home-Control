@@ -31,6 +31,11 @@ export const LOGIC_GATE_ENTRIES: readonly PaletteSymbolEntry[] = [
 
 export const CONTROL_ENTRIES: readonly PaletteSymbolEntry[] = [
   {
+    payload: { kind: "logic_and", isTimeWindow: true },
+    title: "بازهٔ زمانی",
+    searchKeywords: ["شرط زمانی", "ساعت", "روز", "time window"],
+  },
+  {
     payload: { kind: "trigger_manual" },
     title: "شستی دستی",
     searchKeywords: ["شستی", "دستی", "پالس", "manual"],

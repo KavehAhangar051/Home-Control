@@ -541,6 +541,77 @@ export interface LogicNodeBodyProps {
   onChangeInputCount: (delta: number) => void;
 }
 
+export function TimeWindowNodeBody({
+  node,
+  onUpdateNode,
+}: Pick<SegmentNodeBodyProps, "node" | "onUpdateNode">) {
+  const window = node.timeWindow;
+  if (!window) return null;
+  const days = Array.isArray(window.days) ? window.days : [];
+  return (
+    <div dir="rtl" className="min-h-0 space-y-1.5 overflow-y-auto text-[10px] text-text-secondary">
+      <div className="grid grid-cols-2 gap-1">
+        {(["startTime", "endTime"] as const).map((field) => (
+          <TimeInput
+            key={field}
+            size="xs"
+            aria-label={field === "startTime" ? "شروع بازه" : "پایان بازه"}
+            value={window[field]}
+            onPointerDown={(event) => event.stopPropagation()}
+            onChange={(value) =>
+              onUpdateNode(node.id, { timeWindow: { ...window, [field]: value } })
+            }
+          />
+        ))}
+      </div>
+      <Select
+        size="xs"
+        aria-label="نوع بازهٔ زمانی"
+        value={window.mode}
+        onPointerDown={(event) => event.stopPropagation()}
+        onChange={(event) => {
+          const mode = event.target.value;
+          if (mode === "inside" || mode === "outside")
+            onUpdateNode(node.id, { timeWindow: { ...window, mode } });
+        }}
+      >
+        <option value="inside">داخل بازه</option>
+        <option value="outside">خارج از بازه</option>
+      </Select>
+      <input
+        dir="ltr"
+        aria-label="منطقهٔ زمانی"
+        value={window.timeZone}
+        onPointerDown={(event) => event.stopPropagation()}
+        onChange={(event) =>
+          onUpdateNode(node.id, { timeWindow: { ...window, timeZone: event.target.value } })
+        }
+        className="w-full rounded-md border border-border-color bg-bg-main px-2 py-1"
+      />
+      <div className="grid grid-cols-7 gap-0.5">
+        {WEEKDAYS_PERSIAN.map(({ day, label }) => (
+          <button
+            key={day}
+            type="button"
+            aria-label={["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه", "شنبه"][day]}
+            aria-pressed={days.length === 0 || days.includes(day)}
+            onClick={() => {
+              const current = days.length ? days : [0, 1, 2, 3, 4, 5, 6];
+              const next = current.includes(day)
+                ? current.filter((value) => value !== day)
+                : [...current, day];
+              if (next.length) onUpdateNode(node.id, { timeWindow: { ...window, days: next } });
+            }}
+            className="min-h-7 rounded border border-border-color aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function LogicNodeBody({
   kind,
   incomingCount,
