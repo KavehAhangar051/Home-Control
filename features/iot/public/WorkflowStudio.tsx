@@ -1,1 +1,1 @@
-export { default } from "../components/workflows/WorkflowStudio";
+export { default, type WorkflowStudioCatalog } from "../components/workflows/WorkflowStudio";

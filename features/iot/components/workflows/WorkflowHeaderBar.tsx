@@ -1,5 +1,9 @@
 "use client";
 
+import { AnimatePresence, m } from "motion/react";
+import React from "react";
+import { GrainToggleEffect } from "@/components/dissolve/toggle";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import {
   Check,
   Download,
@@ -12,10 +16,6 @@ import {
   Trash2,
   X,
 } from "@/components/ui/dashboard-direct-icons";
-import { AnimatePresence, m } from "motion/react";
-import React from "react";
-import { GrainToggleEffect } from "@/components/dissolve/toggle";
-import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Select } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
@@ -23,6 +23,7 @@ import type { WorkflowDefinition } from "./workflowTypes";
 
 interface WorkflowHeaderBarProps {
   workflows: WorkflowDefinition[];
+  hasWorkspacePicker?: boolean;
   activeWorkflow: WorkflowDefinition;
   isPaletteOpen: boolean;
   isConnecting: boolean;
@@ -41,6 +42,7 @@ interface WorkflowHeaderBarProps {
 
 export default function WorkflowHeaderBar({
   workflows,
+  hasWorkspacePicker,
   activeWorkflow,
   isPaletteOpen,
   isConnecting,
@@ -110,20 +112,26 @@ export default function WorkflowHeaderBar({
           </div>
         ) : (
           <div className="flex min-w-0 items-center gap-1">
-            <Select
-              size="sm"
-              aria-label="انتخاب گردش کار"
-              value={activeWorkflow.id}
-              onChange={(e) => onSelectWorkflow(e.target.value)}
-              wrapperClassName="w-[140px] sm:w-[196px]"
-              className="font-bold"
-            >
-              {workflows.map((wf) => (
-                <option key={wf.id} value={wf.id}>
-                  {wf.name}
-                </option>
-              ))}
-            </Select>
+            {hasWorkspacePicker ? (
+              <bdi className="max-w-32 truncate text-xs font-bold text-text-primary sm:max-w-48">
+                {activeWorkflow.name}
+              </bdi>
+            ) : (
+              <Select
+                size="sm"
+                aria-label="انتخاب گردش کار"
+                value={activeWorkflow.id}
+                onChange={(e) => onSelectWorkflow(e.target.value)}
+                wrapperClassName="w-[140px] sm:w-[196px]"
+                className="font-bold"
+              >
+                {workflows.map((wf) => (
+                  <option key={wf.id} value={wf.id}>
+                    {wf.name}
+                  </option>
+                ))}
+              </Select>
+            )}
 
             <button
               type="button"
