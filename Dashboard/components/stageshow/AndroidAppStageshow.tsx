@@ -31,6 +31,7 @@ const DOWNLOAD_STAGE_BEATS = [1100, 640, 260, 780, 960, 2400, 820] as const;
  */
 export default function AndroidAppStageshow() {
   const [paused, setPaused] = useState(false);
+
   const { stageRef, beat, reducedMotion } = useStageLoop({
     durations: DOWNLOAD_STAGE_BEATS,
     posterBeat: 5,

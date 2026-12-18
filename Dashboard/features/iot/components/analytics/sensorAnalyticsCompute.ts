@@ -69,6 +69,7 @@ export function computeSensorAnalyticsSummary(
 
     if (at >= dayCutoff) {
       if (value < min24h) min24h = value;
+
       if (value > max24h) max24h = value;
       total24h += value;
       latest24h = value;
@@ -79,6 +80,7 @@ export function computeSensorAnalyticsSummary(
   }
 
   const rangeSummary = getRangeSummary(chartPoints, nowMs);
+
   const statistics24h = summarize
     ? summarize(points24h ?? [])
     : count24h === 0
@@ -90,9 +92,11 @@ export function computeSensorAnalyticsSummary(
           average: total24h / count24h,
           latest: latest24h,
         };
+
   const freshness = summarize
     ? getSensorFreshness(selectedPoints, nowMs)
     : getSensorFreshnessFromTimestamp(newestAt, nowMs);
+
   const latestBySensorId: Record<string, number | null> = {};
 
   for (let i = 0; i < sensorIds.length; i += 1) {

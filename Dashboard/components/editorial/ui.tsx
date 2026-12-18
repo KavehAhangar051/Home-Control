@@ -42,6 +42,7 @@ export function EditorialButton({
   ...props
 }: EditorialButtonProps) {
   const classes = cn("ed-btn", variant === "ghost" && "ed-btn--ghost", className);
+
   if (href) {
     return (
       <a href={href} className={classes}>
@@ -49,6 +50,7 @@ export function EditorialButton({
       </a>
     );
   }
+
   return (
     <button type="button" className={classes} {...props}>
       {children}
@@ -102,10 +104,12 @@ export interface AccordionItem {
 
 export function Accordion({ items }: { items: AccordionItem[] }) {
   const [open, setOpen] = React.useState<number | null>(0);
+
   return (
     <div className="ed-accordion">
       {items.map((item, i) => {
         const isOpen = open === i;
+
         return (
           <div className="ed-accordion__item" key={item.question}>
             <button

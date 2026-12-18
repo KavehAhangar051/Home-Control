@@ -153,6 +153,7 @@ export default function DashboardBlueprintStageshow() {
     paused,
     sceneKey: "dashboard-blueprint-explain",
   });
+
   const isPaused = paused || reducedMotion;
 
   const step = Math.floor(beat / 5) % MODULES.length;

@@ -1,8 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useIoTStore } from "@/features/iot";
-import { isOutputSegmentType } from "@/features/iot/utils/outputDevice";
+import { isOutputSegmentType, useIoTStore } from "@/features/iot";
 import { cn } from "@/lib/utils";
 
 const numberFormat = new Intl.NumberFormat("fa-IR");
@@ -20,7 +19,9 @@ export default function MobileStatusSummary({ className }: { className?: string 
 
     for (const segment of segments) {
       if (!isOutputSegmentType(segment.type)) continue;
+
       totalCount += 1;
+
       if (segment.state === true) activeCount += 1;
     }
 

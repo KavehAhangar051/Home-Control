@@ -37,7 +37,8 @@ final class ClosedVoiceDispatch {
     private final Network network;
     private String lastPayload = "";
     private long lastSent;
-    private volatile WebSocketClient active;
+    private volatile DispatchSocket active;
+    private volatile DispatchSocket warm;
 
     private static Network network(Context context) {
         ConnectivityManager manager = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -93,9 +94,45 @@ final class ClosedVoiceDispatch {
     static synchronized void configure(Context context, JSONObject plan) {
         ClosedVoiceDispatch old = current;
         current = null;
-        if (old != null && old.active != null) old.active.close();
+        if (old != null) {
+            if (old.active != null) old.active.cancel();
+            if (old.warm != null) old.warm.cancel();
+        }
         if (plan != null) {
             try { current = new ClosedVoiceDispatch(context, plan); } catch (Exception ignored) {}
+        }
+    }
+
+    static synchronized void prewarm(Context context) {
+        ClosedVoiceDispatch plan = current;
+        if (plan != null && plan.valid(context) && !plan.commands.isEmpty()) plan.prewarmSocket(context);
+    }
+
+    private void prewarmSocket(Context context) {
+        synchronized (ClosedVoiceDispatch.class) {
+            if (!valid(context) || active != null) return;
+            if (warm != null) {
+                if (warm.isOpen() || warm.isConnecting()) return;
+                warm.cancel();
+            }
+            DispatchSocket socket = null;
+            try {
+                socket = new DispatchSocket(context);
+                warm = socket;
+                socket.connect();
+                DispatchSocket prewarmedSocket = socket;
+                main.postDelayed(() -> {
+                    synchronized (ClosedVoiceDispatch.class) {
+                        if (warm == prewarmedSocket && prewarmedSocket.payload == null) {
+                            warm = null;
+                            prewarmedSocket.cancel();
+                        }
+                    }
+                }, 4500L);
+            } catch (RuntimeException ignored) {
+                warm = null;
+                if (socket != null) socket.cancel();
+            }
         }
     }
 
@@ -187,57 +224,150 @@ final class ClosedVoiceDispatch {
     }
 
     private void send(Context context, String payload, long dispatchStartedAtMs) {
-        AtomicBoolean finished = new AtomicBoolean();
-        WebSocketClient socket = new WebSocketClient(URI.create("ws://" + host + ":81"), new Draft_6455(), null, 2000) {
-            @Override public void onOpen(ServerHandshake response) {
-                if (finished.get() || !valid(context)) { close(); return; }
-                send("{\"command\":\"client_hello\",\"client\":\"capacitor-dashboard\"}");
-                send("{\"command\":\"get_state\"}");
+        synchronized (ClosedVoiceDispatch.class) {
+            if (!valid(context) || active != null) return;
+            DispatchSocket socket = warm;
+            if (socket != null && !socket.isOpen() && !socket.isConnecting()) {
+                socket.cancel();
+                socket = null;
+                warm = null;
             }
-            @Override public void onMessage(String message) {
+            boolean needsConnect = socket == null;
+            if (needsConnect) {
                 try {
-                    JSONObject response = new JSONObject(message);
-                    JSONObject states = response.optJSONObject("states");
-                    if (!"state_sync".equals(response.optString("type")) || states == null) return;
-                    JSONObject frame = new JSONObject(payload);
-                    JSONArray actions = frame.optJSONArray("actions");
-                    if (actions == null) actions = new JSONArray().put(frame);
-                    for (int i = 0; i < actions.length(); i++) {
-                        String pinKey = String.valueOf(actions.getJSONObject(i).get("pin"));
-                        if (states.isNull(pinKey)) return;
-                    }
-                    synchronized (ClosedVoiceDispatch.class) {
-                        if (!valid(context) || finished.get()) return;
-                        VoiceAudioDsp.recordAlwaysOnClosedActionSendMs(
-                            Math.max(0L, SystemClock.elapsedRealtime() - dispatchStartedAtMs));
-                        send(payload);
-                        finish("فرمان به اتصال محلی ارسال شد");
-                        close();
-                    }
-                } catch (Exception ignored) { close(); }
-            }
-            private void finish(String message) {
-                if (!finished.compareAndSet(false, true)) return;
-                active = null;
-                if (current == ClosedVoiceDispatch.this) feedback(context, message);
-            }
-            @Override public void onError(Exception error) { finish("اتصال به برد برقرار نشد"); }
-            @Override public void onClose(int code, String reason, boolean remote) {
-                finish("اتصال به برد بسته شد");
-            }
-        };
-        socket.setSocketFactory(network.getSocketFactory());
-        active = socket;
-        socket.connect();
-        main.postDelayed(() -> {
-            synchronized (ClosedVoiceDispatch.class) {
-                if (finished.compareAndSet(false,true)) {
-                    socket.closeConnection(1001, "timeout");
-                    active = null;
-                    if (current == this) feedback(context,"پاسخی از برد دریافت نشد");
+                    socket = new DispatchSocket(context);
+                } catch (RuntimeException error) {
+                    feedback(context, "اتصال به برد برقرار نشد");
+                    return;
                 }
             }
-        }, 3500L);
+            warm = null;
+            active = socket;
+            final DispatchSocket dispatchSocket = socket;
+            dispatchSocket.attachPayload(payload, dispatchStartedAtMs);
+            try {
+                if (needsConnect) dispatchSocket.connect();
+            } catch (RuntimeException error) {
+                dispatchSocket.cancel();
+                feedback(context, "اتصال به برد برقرار نشد");
+                return;
+            }
+            main.postDelayed(() -> {
+                synchronized (ClosedVoiceDispatch.class) {
+                    if (active == dispatchSocket) dispatchSocket.timeout();
+                }
+            }, 3500L);
+        }
+    }
+
+    private final class DispatchSocket extends WebSocketClient {
+        private final Context context;
+        private final AtomicBoolean finished = new AtomicBoolean();
+        private String payload;
+        private long dispatchStartedAtMs;
+        private boolean awaitingDispatchState;
+
+        DispatchSocket(Context context) {
+            super(URI.create("ws://" + host + ":81"), new Draft_6455(), null, 2000);
+            this.context = context;
+            setSocketFactory(network.getSocketFactory());
+        }
+
+        @Override public void onOpen(ServerHandshake response) {
+            if (finished.get() || !valid(context)) { cancel(); return; }
+            try {
+                send("{\"command\":\"client_hello\",\"client\":\"capacitor-dashboard\"}");
+                if (payload != null) requestDispatchState();
+            } catch (RuntimeException error) {
+                if (payload == null) cancel();
+                else { finish("اتصال به برد برقرار نشد"); close(); }
+            }
+        }
+
+        @Override public void onMessage(String message) {
+            try {
+                JSONObject response = new JSONObject(message);
+                JSONObject states = response.optJSONObject("states");
+                if (!"state_sync".equals(response.optString("type")) || states == null) return;
+                synchronized (ClosedVoiceDispatch.class) {
+                    if (!valid(context) || finished.get()) { cancel(); return; }
+                    if (payload == null || !awaitingDispatchState) return;
+                    awaitingDispatchState = false;
+                    sendActionIfReady(states);
+                }
+            } catch (Exception ignored) { cancel(); }
+        }
+
+        synchronized void attachPayload(String nextPayload, long startedAtMs) {
+            if (finished.get() || payload != null) return;
+            payload = nextPayload;
+            dispatchStartedAtMs = startedAtMs;
+            if (isOpen()) requestDispatchState();
+        }
+
+        private void requestDispatchState() {
+            if (finished.get() || payload == null || !isOpen()) return;
+            awaitingDispatchState = true;
+            try {
+                send("{\"command\":\"get_state\"}");
+            } catch (RuntimeException error) {
+                finish("اتصال به برد برقرار نشد");
+                close();
+            }
+        }
+
+        private void sendActionIfReady(JSONObject states) {
+            if (finished.get() || payload == null || states == null) return;
+            try {
+                JSONObject frame = new JSONObject(payload);
+                JSONArray actions = frame.optJSONArray("actions");
+                if (actions == null) actions = new JSONArray().put(frame);
+                for (int i = 0; i < actions.length(); i++) {
+                    String pinKey = String.valueOf(actions.getJSONObject(i).get("pin"));
+                    if (states.isNull(pinKey)) {
+                        finish("فرمان به دستگاه نرسید");
+                        close();
+                        return;
+                    }
+                }
+                if (!valid(context)) { finish("اتصال به برد برقرار نشد"); close(); return; }
+                VoiceAudioDsp.recordAlwaysOnClosedActionSendMs(
+                    Math.max(0L, SystemClock.elapsedRealtime() - dispatchStartedAtMs));
+                send(payload);
+                finish("فرمان به اتصال محلی ارسال شد");
+                close();
+            } catch (Exception ignored) {
+                finish("فرمان به دستگاه نرسید");
+                close();
+            }
+        }
+
+        void timeout() {
+            finish(payload == null ? "" : "پاسخی از برد دریافت نشد");
+            closeConnection(1001, "timeout");
+        }
+
+        void cancel() {
+            finish("");
+            close();
+        }
+
+        private void finish(String message) {
+            if (!finished.compareAndSet(false, true)) return;
+            synchronized (ClosedVoiceDispatch.class) {
+                if (active == this) active = null;
+                if (warm == this) warm = null;
+            }
+            if (!message.isEmpty() && current == ClosedVoiceDispatch.this) feedback(context, message);
+        }
+
+        @Override public void onError(Exception error) {
+            finish(payload == null ? "" : "اتصال به برد برقرار نشد");
+        }
+
+        @Override public void onClose(int code, String reason, boolean remote) {
+            finish(payload == null ? "" : "اتصال به برد بسته شد");
+        }
     }
 
     private static void feedback(Context context, String text) {

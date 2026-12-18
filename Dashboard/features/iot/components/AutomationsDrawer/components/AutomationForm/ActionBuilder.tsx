@@ -25,6 +25,7 @@ export default function ActionBuilder({
   errorMessageId,
 }: ActionBuilderProps) {
   const headingId = useId();
+
   const { addAction, updateAction, removeAction, segments, macros } = useAutomationActions(
     actions,
     setActions,

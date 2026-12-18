@@ -32,6 +32,7 @@ function loadHugeiconsGlyphs() {
   hugeiconsGlyphsPromise ??= import("@/features/iot/utils/hugeiconsSegmentIcons").catch(
     (cause: unknown) => {
       hugeiconsGlyphsPromise = null;
+
       if (cause instanceof Error) throw cause;
       throw new Error("بارگذاری آیکون‌های Hugeicons ناموفق بود.");
     },
@@ -50,6 +51,7 @@ function shouldEnableParentHoverListeners(): boolean {
   cachedReducedMotionMql ??= window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const dashboardMotion = document.documentElement.dataset.dashboardMotion;
+
   const motionDisabled =
     dashboardMotion !== undefined ? dashboardMotion === "reduced" : cachedReducedMotionMql.matches;
 
@@ -84,6 +86,7 @@ function ensureDelegatedHoverListeners() {
     setTargetIconsHovered(activeHoverTarget, false);
     activeHoverTarget = null;
   });
+
   motionPreferenceObserver.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ["data-dashboard-motion"],
@@ -152,9 +155,12 @@ export function createHugeIcon(
   }: HugeIconProps) => {
     const dashboardIconStyle = usePreferencesStore((state) => state.dashboardIconStyle);
     const selectedIconStyle = iconStyleOverride ?? dashboardIconStyle;
+
     const styleClassName =
       selectedIconStyle === "inkbrush" ? `${className} dashboard-icon-inkbrush` : className;
+
     const localRef = React.useRef<SVGSVGElement | null>(null);
+
     const [isParentHovered, setIsParentHovered] = React.useState(false);
     const [registeredHugeiconsGlyph, setRegisteredHugeiconsGlyph] =
       React.useState<IconSvgElement | null>(null);
@@ -162,6 +168,7 @@ export function createHugeIcon(
     React.useEffect(() => {
       if (!resolveHugeiconsGlyph || selectedIconStyle !== "hugeicons" || !displayName) {
         setRegisteredHugeiconsGlyph(null);
+
         return;
       }
 
@@ -205,10 +212,19 @@ export function createHugeIcon(
 
     if (!IconComponent) return null;
 
+    // SAFETY: HugeIconProps mirrors the supported visual and accessibility props of HugeiconsIcon.
+    const normalizedHugeiconsProps = props as React.ComponentProps<typeof HugeiconsIcon>;
+
+    // SAFETY: The custom SVG icon wrappers render spans and accept the forwarded DOM attributes.
+    const spanProps = props as React.HTMLAttributes<HTMLSpanElement>;
+
+    // SAFETY: The wrapper refs target the span elements rendered by the custom icon components.
+    const spanRef = forwardedRef as React.Ref<HTMLSpanElement>;
+
     if (resolveHugeiconsGlyph && selectedIconStyle === "hugeicons" && registeredHugeiconsGlyph) {
       return (
         <HugeiconsIcon
-          {...(props as React.ComponentProps<typeof HugeiconsIcon>)}
+          {...normalizedHugeiconsProps}
           ref={forwardedRef}
           icon={registeredHugeiconsGlyph}
           size={Number(size) || 24}
@@ -221,6 +237,7 @@ export function createHugeIcon(
     const PhosphorIcon = displayName ? PHOSPHOR_ICONS_BY_HUGEICON_NAME[displayName] : undefined;
 
     if (selectedIconStyle === "phosphor" && PhosphorIcon) {
+      // SAFETY: Props originate from HugeIconProps and are narrowed to the selected Phosphor component's contract.
       const phosphorProps = {
         ...props,
         ref: forwardedRef,
@@ -235,11 +252,11 @@ export function createHugeIcon(
     if (selectedIconStyle === "inkbrush" && displayName) {
       return (
         <InkbrushIcon
-          {...(props as React.HTMLAttributes<HTMLSpanElement>)}
-          ref={forwardedRef as React.Ref<HTMLSpanElement>}
+          {...spanProps}
+          ref={spanRef}
           name={displayName}
           size={Number(size) || 24}
-          color={typeof props.color === "string" ? props.color : undefined}
+          color={props.color}
           className={styleClassName}
         />
       );
@@ -248,11 +265,11 @@ export function createHugeIcon(
     if (selectedIconStyle === "blockprint" && displayName) {
       return (
         <BlockprintIcon
-          {...(props as React.HTMLAttributes<HTMLSpanElement>)}
-          ref={forwardedRef as React.Ref<HTMLSpanElement>}
+          {...spanProps}
+          ref={spanRef}
           name={displayName}
           size={Number(size) || 24}
-          color={typeof props.color === "string" ? props.color : undefined}
+          color={props.color}
           className={className}
         />
       );
@@ -272,7 +289,10 @@ export function createHugeIcon(
           className: styleClassName,
         };
 
-        return <TablerIcon {...(tablerProps as React.ComponentProps<typeof TablerIcon>)} />;
+        // SAFETY: tablerProps adds only the ref, size, stroke, and class name expected by Tabler's icon contract.
+        const normalizedTablerProps = tablerProps as React.ComponentProps<typeof TablerIcon>;
+
+        return <TablerIcon {...normalizedTablerProps} />;
       }
     }
 
@@ -285,7 +305,10 @@ export function createHugeIcon(
         className: styleClassName,
       };
 
-      return <LucideIcon {...(lucideProps as React.ComponentProps<typeof LucideIcon>)} />;
+      // SAFETY: lucideProps adds only the ref, size, stroke width, and class name expected by the Lucide icon contract.
+      const normalizedLucideProps = lucideProps as React.ComponentProps<typeof LucideIcon>;
+
+      return <LucideIcon {...normalizedLucideProps} />;
     }
 
     // SAFETY: Animate UI icon wrappers forward ref and data-hugeicon-hover to the underlying motion SVG element

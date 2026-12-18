@@ -27,10 +27,13 @@ export const CenterMorphModal = forwardRef<HTMLDivElement, CenterMorphModalProps
     // Read presence explicitly so the reverse morph also runs when an ancestor
     // AnimatePresence removes a larger overlay containing this surface.
     const isPresent = useIsPresent();
+
     const foldedState = reducedMotion
       ? { opacity: 0, clipPath: CENTER_OPEN_CLIP }
       : { opacity: 1, clipPath: CENTER_FOLDED_CLIP };
+
     const openedState = { opacity: 1, clipPath: CENTER_OPEN_CLIP };
+
     const animationProps = {
       initial: reducedMotion
         ? { opacity: 0, clipPath: CENTER_OPEN_CLIP }

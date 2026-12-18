@@ -909,6 +909,7 @@ public class AlwaysOnVoiceService extends Service {
         private void notifyWakeFeedbackOnce() {
             if (!wakeFeedbackPlayedInCycle) {
                 wakeFeedbackPlayedInCycle = true;
+                if (!wakeLabel.isEmpty()) ClosedVoiceDispatch.prewarm(AlwaysOnVoiceService.this);
                 triggerWakeFeedback();
             }
         }
