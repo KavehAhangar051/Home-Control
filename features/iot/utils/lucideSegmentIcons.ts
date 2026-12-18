@@ -353,33 +353,43 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     }, [selectedIconStyle]);
 
     if (selectedIconStyle === "inkbrush") {
-      return React.createElement(InkbrushIcon, {
+      // SAFETY: The factory's public ref targets the span rendered by the Inkbrush wrapper.
+      const inkbrushProps: React.ComponentProps<typeof InkbrushIcon> = {
         ref: ref as React.Ref<HTMLSpanElement>,
         name: displayName,
         size: Number(size) || 24,
         color,
         className: styleClassName,
-        ...(isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false"
-          ? { "aria-hidden": ariaHidden }
-          : {}),
-        ...(isJsonString(ariaLabel) ? { "aria-label": ariaLabel } : {}),
-        ...(isJsonString(role) ? { role } : {}),
-      });
+      };
+
+      if (isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false") {
+        inkbrushProps["aria-hidden"] = ariaHidden;
+      }
+
+      if (isJsonString(ariaLabel)) inkbrushProps["aria-label"] = ariaLabel;
+      if (isJsonString(role)) inkbrushProps.role = role;
+
+      return React.createElement(InkbrushIcon, inkbrushProps);
     }
 
     if (selectedIconStyle === "blockprint") {
-      return React.createElement(BlockprintIcon, {
+      // SAFETY: The factory's public ref targets the span rendered by the Blockprint wrapper.
+      const blockprintProps: React.ComponentProps<typeof BlockprintIcon> = {
         ref: ref as React.Ref<HTMLSpanElement>,
         name: displayName,
         size: Number(size) || 24,
         color,
         className,
-        ...(isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false"
-          ? { "aria-hidden": ariaHidden }
-          : {}),
-        ...(isJsonString(ariaLabel) ? { "aria-label": ariaLabel } : {}),
-        ...(isJsonString(role) ? { role } : {}),
-      });
+      };
+
+      if (isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false") {
+        blockprintProps["aria-hidden"] = ariaHidden;
+      }
+
+      if (isJsonString(ariaLabel)) blockprintProps["aria-label"] = ariaLabel;
+      if (isJsonString(role)) blockprintProps.role = role;
+
+      return React.createElement(BlockprintIcon, blockprintProps);
     }
 
     if (selectedIconStyle === "phosphor" && LoadedPhosphorIcon) {

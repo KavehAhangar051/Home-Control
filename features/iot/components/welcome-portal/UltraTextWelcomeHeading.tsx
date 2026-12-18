@@ -461,6 +461,7 @@ export function UltraTextWelcomeHeading() {
 
           return;
         }
+
         scene.add(createdText);
 
         const latestBounds = source.getBoundingClientRect();

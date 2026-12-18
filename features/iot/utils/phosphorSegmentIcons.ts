@@ -191,7 +191,7 @@ import {
 } from "@phosphor-icons/react";
 
 /** Named open-key contract for lookup by IoT catalog display name. */
-type PhosphorSegmentIconRegistry = Readonly<Record<string, PhosphorIcon>>;
+interface PhosphorSegmentIconRegistry extends Readonly<Record<string, PhosphorIcon>> {}
 
 /** Semantic Phosphor equivalents for the IoT component icon catalog. */
 export const PHOSPHOR_SEGMENT_ICONS: PhosphorSegmentIconRegistry = {
