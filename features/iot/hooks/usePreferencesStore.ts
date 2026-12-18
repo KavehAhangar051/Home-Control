@@ -208,6 +208,9 @@ export interface PreferencesStoreState extends VoicePreferences {
   setNotificationsMode: (mode: NotificationDisplayMode) => void;
   showSegmentSettingsMenus: boolean;
   setShowSegmentSettingsMenus: (show: boolean) => void;
+  /** When true, grid-workspace drag & drop for groups and segments is fully disabled and hidden. */
+  dragDropLockEnabled: boolean;
+  setDragDropLockEnabled: (locked: boolean) => void;
   savedTrellisLayouts: SavedTrellisLayout[];
   /** Legacy backup marker; retained as optional for old backup type compatibility. */
   hasMigratedLegacyDashboardSettings?: boolean;
@@ -373,6 +376,7 @@ function readPersistedPreferences(raw: DecodedJson): JsonRecord {
     groupPersonalizations: record.groupPersonalizations,
     notificationsMode: record.notificationsMode,
     showSegmentSettingsMenus: record.showSegmentSettingsMenus,
+    dragDropLockEnabled: record.dragDropLockEnabled,
     savedTrellisLayouts: record.savedTrellisLayouts,
   };
 }
@@ -610,6 +614,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           showSegmentSettingsMenus: true,
           setShowSegmentSettingsMenus: (showSegmentSettingsMenus) =>
             set({ showSegmentSettingsMenus }),
+          dragDropLockEnabled: false,
+          setDragDropLockEnabled: (dragDropLockEnabled) => set({ dragDropLockEnabled }),
           savedTrellisLayouts: [],
           saveTrellisLayout: (layout) => {
             const trimmedName = layout.name.trim();
@@ -796,6 +802,9 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               showSegmentSettingsMenus: isJsonBoolean(persisted.showSegmentSettingsMenus)
                 ? persisted.showSegmentSettingsMenus
                 : true,
+              dragDropLockEnabled: isJsonBoolean(persisted.dragDropLockEnabled)
+                ? persisted.dragDropLockEnabled
+                : false,
               animationToggleEffect:
                 persisted.animationToggleEffect === "grain" ||
                 persisted.animationToggleEffect === "block-fill" ||
@@ -861,6 +870,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             groupPersonalizations: state.groupPersonalizations,
             notificationsMode: state.notificationsMode,
             showSegmentSettingsMenus: state.showSegmentSettingsMenus,
+            dragDropLockEnabled: state.dragDropLockEnabled,
             savedTrellisLayouts: state.savedTrellisLayouts,
           }),
         },

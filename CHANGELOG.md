@@ -1,3 +1,7 @@
+## Dashboard 1.55.30 — Grid drag-and-drop lock
+
+- Add a workspace layout option that fully disables and hides group and segment drag & drop in the network (grid) view, persisted across sessions.
+
 ## Dashboard 1.55.29 — Explicit command origins and guard primitives
 
 - Carry explicit origins through shared pin, voice, scene and workflow dispatch, and harden isolated timer and group-cooldown checks. Production transports remain unguarded.
