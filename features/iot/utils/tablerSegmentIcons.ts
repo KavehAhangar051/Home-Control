@@ -204,9 +204,7 @@ import {
 } from "@tabler/icons-react";
 
 /** Tabler counterparts for every selectable IoT component icon. */
-type TablerSegmentIconRegistry = Readonly<Record<string, TablerIcon>>;
-
-export const TABLER_SEGMENT_ICONS: TablerSegmentIconRegistry = {
+export const TABLER_SEGMENT_ICONS = {
   LampDesk: TablerLamp,
   LampFloor: TablerLamp2,
   LampCeiling: TablerLamp,
@@ -427,3 +425,9 @@ export const TABLER_SEGMENT_ICONS: TablerSegmentIconRegistry = {
   BookOpen: TablerBook2,
   Pencil: TablerPencil,
 } satisfies Readonly<Record<string, TablerIcon>>;
+
+const tablerSegmentIconLookup = new Map<string, TablerIcon>(Object.entries(TABLER_SEGMENT_ICONS));
+
+export function getTablerSegmentIcon(name: string): TablerIcon | null {
+  return tablerSegmentIconLookup.get(name) ?? null;
+}

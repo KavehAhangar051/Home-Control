@@ -1473,6 +1473,7 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
     phrases.add(`ای ${tail}`);
 
     phrases.add(`های ${tail}`);
+
     if (tail.endsWith("خانه")) {
       phrases.add(`ای ${tail.slice(0, -4)}خونه`);
     }

@@ -76,8 +76,14 @@ const NOOP_CONTROLLER: ToastController = {
 
 const ToastContext = createContext<ToastController>(NOOP_CONTROLLER);
 
+function isToastOptions(input: ToastOptions | string): input is ToastOptions {
+  return Object.hasOwn(Object(input), "title");
+}
+
 function normalizeToastOptions(input: ToastOptions | string): ToastOptions {
-  return typeof input === "string" ? { title: input } : input;
+  if (isToastOptions(input)) return input;
+
+  return { title: String(input) };
 }
 
 function announceHidden(message: string, tone: ToastTone, hasAction: boolean): boolean {
@@ -110,37 +116,47 @@ export function ToastProvider({
 
   const hide = useCallback((id: number) => {
     const sonnerId = sonnerIdsRef.current.get(id);
+
     if (sonnerId === undefined) return;
     sonnerToast.dismiss(sonnerId);
     sonnerIdsRef.current.delete(id);
+
     if (lastToastRef.current?.id === id) lastToastRef.current = null;
   }, []);
 
   const show = useCallback((input: ToastOptions | string) => {
     const options = normalizeToastOptions(input);
     const tone = options.tone ?? "default";
+
     const hasAction = Boolean(options.action);
     const signature = [tone, options.title.trim(), options.message?.trim() ?? ""].join("\u0000");
+
     const visible = isNotificationVisible({ mode: modeRef.current, tone, hasAction });
 
     if (!visible) {
       const text = [options.title, options.message].filter(Boolean).join("، ");
+
       if (announceHidden(text, tone, hasAction)) {
         setAnnouncement({ id: ++announcementIdRef.current, text });
       }
+
       return 0;
     }
 
     if (!options.title.trim()) return 0;
 
     const previous = lastToastRef.current;
+
     const id =
       previous?.signature === signature && Date.now() - previous.createdAt < 1000
         ? previous.id
         : nextIdRef.current++;
+
     const sonnerId = sonnerIdsRef.current.get(id) ?? `dashboard-toast-${id}`;
+
     const configuredDuration =
       options.duration ?? (tone === "error" || hasAction ? Number.POSITIVE_INFINITY : 5000);
+
     const toastOptions = {
       id: sonnerId,
       description: options.message,
@@ -173,6 +189,7 @@ export function ToastProvider({
     }
 
     lastToastRef.current = { signature, id, createdAt: Date.now() };
+
     return id;
   }, []);
 
