@@ -29,6 +29,20 @@ interface EnvelopeRecord {
 
 const activeEnvelopes = new WeakMap<AuthorizedHardwareEnvelope, EnvelopeRecord>();
 
+function copySanitized(value: SanitizedHardwarePayload): SanitizedHardwarePayload {
+  const copy = { ...value, bleBytes: value.bleBytes?.slice() };
+
+  if (value.groupActions) {
+    copy.groupActions = value.groupActions.map((action) => ({
+      target: action.target,
+      state: action.state,
+      timerSeconds: action.timerSeconds,
+    }));
+  }
+
+  return copy;
+}
+
 export class SecurityBoundaryError extends Error {
   constructor() {
     super("Hardware authorization envelope is invalid, expired, or already consumed");
@@ -55,7 +69,7 @@ export function consumeAuthorizedEnvelope(
     throw new SecurityBoundaryError();
   }
 
-  return { ...record.sanitized, bleBytes: record.sanitized.bleBytes?.slice() };
+  return copySanitized(record.sanitized);
 }
 
 const DEFAULTS: Record<HardwareDeviceCategory, HardwareSafetyPolicy> = {
@@ -65,6 +79,7 @@ const DEFAULTS: Record<HardwareDeviceCategory, HardwareSafetyPolicy> = {
   lock: { cooldownMs: 2000, confirmOnAutonomousOrigin: true },
   cover: { cooldownMs: 800, confirmOnAutonomousOrigin: true },
   ble_raw: { cooldownMs: 150, confirmOnAutonomousOrigin: true },
+  group: { cooldownMs: 350, confirmOnAutonomousOrigin: true },
 };
 
 export class HardwareActionBoundary {
@@ -163,31 +178,73 @@ export class HardwareActionBoundary {
     try {
       if (input.category === "dimmer") {
         const pct = input.brightnessPercent;
-        const cap = policy.maxPwmByte ?? 255;
+        const resolution = input.pwmResolution ?? 8;
+        const max = resolution === 8 ? 255 : resolution === 12 ? 4095 : -1;
+        const cap = resolution === 8 ? (policy.maxPwmByte ?? 255) : (policy.maxPwm12 ?? 4095);
+        const duty = input.pwmDuty;
 
         if (
-          pct === undefined ||
-          !Number.isFinite(pct) ||
-          pct < 0 ||
-          pct > 100 ||
+          max < 0 ||
           !Number.isInteger(cap) ||
           cap < 0 ||
-          cap > 255
+          cap > max ||
+          (pct === undefined) === (duty === undefined) ||
+          (pct !== undefined && (!Number.isFinite(pct) || pct < 0 || pct > 100)) ||
+          (duty !== undefined && (!Number.isInteger(duty) || duty < 0 || duty > cap))
         )
           return respond(false, "out_of_hardware_bounds");
-        let pwm = this.contract.scaleDimmerU8(BigInt(Math.round(pct)), BigInt(cap));
 
-        const expected = (BigInt(Math.round(pct)) * BigInt(cap)) / 100n;
+        let pwm: bigint;
 
-        if (pwm !== expected) throw new RangeError("Invalid PWM contract result");
+        if (pct !== undefined) {
+          const percent = BigInt(Math.round(pct));
+          pwm =
+            resolution === 8
+              ? this.contract.scaleDimmerU8(percent, BigInt(cap))
+              : this.contract.scaleDimmerU12(percent, BigInt(cap));
 
-        if (policy.invertPwm) {
-          pwm = this.contract.invertPwmByte(pwm);
-
-          if (pwm !== 255n - expected) throw new RangeError("Invalid inverted PWM result");
+          if (pwm !== (percent * BigInt(cap)) / 100n)
+            throw new RangeError("Invalid PWM contract result");
+        } else {
+          // Validated integer raw duty preserves native 12-bit precision.
+          pwm = BigInt(duty ?? 0);
         }
 
-        sanitized.pwmByte = Number(pwm);
+        if (policy.invertPwm) {
+          pwm = resolution === 8 ? this.contract.invertPwmByte(pwm) : BigInt(max) - pwm;
+        }
+
+        sanitized.pwmDuty = Number(pwm);
+
+        if (resolution === 8) sanitized.pwmByte = Number(pwm);
+      } else if (input.category === "group") {
+        const actions = input.groupActions;
+        const targets = new Set<string>();
+
+        if (!actions || actions.length === 0 || actions.length > 64)
+          return respond(false, "out_of_hardware_bounds");
+
+        for (const action of actions) {
+          if (
+            !action.target ||
+            action.target.length > 128 ||
+            action.target.trim() !== action.target ||
+            targets.has(action.target) ||
+            (action.state !== "on" && action.state !== "off") ||
+            (action.timerSeconds !== undefined &&
+              (!Number.isSafeInteger(action.timerSeconds) ||
+                action.timerSeconds < -1 ||
+                action.timerSeconds > 2147483647))
+          )
+            return respond(false, "out_of_hardware_bounds");
+          targets.add(action.target);
+        }
+
+        sanitized.groupActions = actions.map((action) => ({
+          target: action.target,
+          state: action.state,
+          timerSeconds: action.timerSeconds,
+        }));
       } else if (input.category === "thermostat") {
         const temp = input.targetTempC;
         const min = policy.minTempC ?? 16;
@@ -278,7 +335,7 @@ export class HardwareActionBoundary {
       deviceId: targetKey,
       transport: input.transport,
       expiresAtMs: issuedAtMs + 5_000,
-      sanitized: { ...verdict.sanitized, bleBytes: verdict.sanitized.bleBytes?.slice() },
+      sanitized: copySanitized(verdict.sanitized),
     });
 
     return { verdict, envelope };

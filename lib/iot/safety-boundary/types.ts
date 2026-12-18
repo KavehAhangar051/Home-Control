@@ -8,7 +8,8 @@ export type HardwareDeviceCategory =
   | "thermostat"
   | "lock"
   | "cover"
-  | "ble_raw";
+  | "ble_raw"
+  | "group";
 
 export type SafetyBlockReason =
   | "allowed"
@@ -27,6 +28,7 @@ export interface HardwareSafetyPolicy {
   cooldownMs: number;
   confirmOnAutonomousOrigin: boolean;
   maxPwmByte?: number;
+  maxPwm12?: number;
   invertPwm?: boolean;
   minTempC?: number;
   maxTempC?: number;
@@ -48,6 +50,12 @@ export interface VerifiedApprovalProof {
   readonly expiresAtMs: number;
 }
 
+export interface GroupRelayAction {
+  readonly target: string;
+  readonly state: "on" | "off";
+  readonly timerSeconds?: number;
+}
+
 export interface HardwareCommandInput {
   deviceId?: string;
   targetKey?: string;
@@ -59,6 +67,9 @@ export interface HardwareCommandInput {
   deviceState?: DeviceStateSnapshot;
   nowMs?: number;
   brightnessPercent?: number;
+  pwmResolution?: 8 | 12;
+  pwmDuty?: number;
+  groupActions?: readonly GroupRelayAction[];
   targetTempC?: number;
   state?: "on" | "off" | "open" | "close" | "stop" | "lock" | "unlock";
   bleBytes?: readonly number[];
@@ -67,6 +78,8 @@ export interface HardwareCommandInput {
 
 export interface SanitizedHardwarePayload {
   pwmByte?: number;
+  pwmDuty?: number;
+  groupActions?: readonly GroupRelayAction[];
   targetDeciC?: number;
   targetTempC?: number;
   state?: HardwareCommandInput["state"];

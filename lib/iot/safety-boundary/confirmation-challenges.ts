@@ -53,6 +53,13 @@ export function computeCommandDigest(input: HardwareCommandInput): string {
     input.origin,
     input.state ?? null,
     finiteOrNull(input.brightnessPercent),
+    input.pwmResolution ?? null,
+    finiteOrNull(input.pwmDuty),
+    input.groupActions?.map((action) => [
+      action.target,
+      action.state,
+      finiteOrNull(action.timerSeconds),
+    ]) ?? null,
     finiteOrNull(input.targetTempC),
     bytes ? Array.from(bytes) : null,
     policy
@@ -60,6 +67,7 @@ export function computeCommandDigest(input: HardwareCommandInput): string {
           finiteOrNull(policy.cooldownMs),
           policy.confirmOnAutonomousOrigin ?? null,
           finiteOrNull(policy.maxPwmByte),
+          finiteOrNull(policy.maxPwm12),
           policy.invertPwm ?? null,
           finiteOrNull(policy.minTempC),
           finiteOrNull(policy.maxTempC),
@@ -92,7 +100,10 @@ export function issueConfirmationChallenge(
     transport: input.transport,
     category: input.category,
     origin: input.origin,
-    summary: `${input.category}: ${input.state ?? input.brightnessPercent ?? input.targetTempC ?? "bytes"}`,
+    summary:
+      input.category === "group"
+        ? `group: ${input.groupActions?.map((action) => `${action.target} ${action.state} (${action.timerSeconds ?? -1}s)`).join(", ") ?? ""}`
+        : `${input.category}: ${input.state ?? input.brightnessPercent ?? input.pwmDuty ?? input.targetTempC ?? "bytes"}`,
     expiresAtMs: now + ttlMs,
   });
 

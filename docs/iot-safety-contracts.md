@@ -11,12 +11,12 @@ voice dispatch.** A boolean confirmation supplied by a caller does not establish
 user intent, identity, current physical state, interlocks, or a device acknowledgement.
 Do not treat the library as a safety interlock or claim complete transport coverage.
 The application uses several bypass paths and different PWM resolutions; integration
-requires a command-bound confirmation flow, atomic batch handling, fresh device and
-interlock evidence, and explicit origin propagation across every dispatch path.
+requires a command-bound confirmation flow, atomic batch handling and explicit origin
+propagation across every dispatch path. Verified remote hardware health and interlock status are **not provided by current client protocols**.
 
 ## Experimental client-side guard and confirmation queue
 
-The isolated guard uses a deterministic target key (explicit key, device ID, or transport plus endpoint), a bounded per-target cooldown and command-bound one-use approval/envelopes. Non-UI origins and lock, cover and thermostat commands require approval; ordinary UI relay, dimmer and BLE commands do not. Known explicit faults still block. Missing, stale or offline diagnostic telemetry is advisory rather than a prerequisite. This does **not** establish verified safe state, interlock status, device identity or actual human intent. It does not meet the separate mandatory high-impact agent policy by itself. High-risk relay loads cannot currently be identified from their GPIO command alone.
+The isolated guard uses a deterministic target key (explicit key, device ID, or transport plus endpoint), a bounded per-target cooldown and command-bound one-use approval/envelopes. Non-UI origins and lock, cover and thermostat commands require approval; ordinary UI relay, dimmer and BLE commands do not. Known explicit faults still block. Missing, stale or offline diagnostic telemetry is advisory rather than a prerequisite. This does **not** establish verified safe state, interlock status, device identity or actual human intent. It does not enforce the mandatory high-impact agent policy at production writers. High-risk relay loads cannot currently be identified from their GPIO command alone.
 
 A bounded expiring FIFO and Persian dialog can collect a one-use proof, but **no production dispatch enqueues a challenge or consumes an envelope**. The app-level queue is not an isolation boundary; same-realm code can invoke authorization or bypass it. The [Web Bluetooth specification](https://bluetooth.spec.whatwg.org/) likewise warns that site compromise or XSS can grant malicious code device access. The caller-supplied clock on this experimental API is only suitable for controlled testing; real dispatch must source its own time.
 
@@ -41,8 +41,7 @@ No production transport has been connected to these primitives. Known write path
 
 Store `pinsState` can be optimistic or hydrated from persistence; hub connectivity and
 auxiliary-node online flags do not prove fresh actuator feedback or interlock safety.
-Integration needs trustworthy per-device feedback, fresh interlock evidence, a real
-interactive command-bound approval, atomic batch handling and origin propagation.
+Integration needs a real interactive command-bound approval, atomic batch handling and origin propagation. Hardware interlocks and broker ACLs must provide independent physical and access safeguards; client telemetry does not establish them.
 Until then, do not claim live transport enforcement or treat these objects as proof
 of physical state or user consent. The bounded audit ring is not yet a live stream.
 
@@ -66,4 +65,4 @@ This is an application-level guardrail, not isolation from injected JavaScript i
 | Scenes | None; origin not carried end to end |
 | Workflows | None; origin not carried end to end |
 
-Presence, sync/get-state, subscriptions and ping are intended control-plane exclusions, but there is not yet a complete protocol-aware classifier. Atomic batches and transport fallback need one authorization per actual send without allowing double-send or partial application. Some lighting paths use 0–4095 duty values, so an unconditional 8-bit conversion would change the wire protocol. Cloud persistence and optimistic UI updates also need ordering relative to approval. **Do not interpret the modal or proof tests as transport integration.**
+Presence, sync/get-state, subscriptions and ping are intended control-plane exclusions, but there is not yet a complete protocol-aware classifier. Atomic batches and transport fallback need one authorization per actual send without allowing double-send or partial application. Some lighting paths use 0–4095 duty values; the experimental guard now models 8- and 12-bit PWM but production lighting still bypasses it. The experimental group guard models bounded relay actions atomically per group key; it is not connected to a production group send. Cloud persistence and optimistic UI updates also need ordering relative to approval. **Do not interpret the modal or proof tests as transport integration.**

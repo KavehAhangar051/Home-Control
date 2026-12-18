@@ -5,6 +5,7 @@ export interface FireIotSafetyContract {
   nextTelemetrySlot(i: bigint, capacity: bigint): bigint;
   invertPwmByte(b: bigint): bigint;
   scaleDimmerU8(percent: bigint, capByte: bigint): bigint;
+  scaleDimmerU12(percent: bigint, cap12: bigint): bigint;
   validateThermostatDeciC(target: bigint, min: bigint, max: bigint): bigint;
   assertCooldownReady(last: bigint, now: bigint, cooldown: bigint): bigint;
 }
@@ -13,6 +14,7 @@ interface FireExports {
   next_telemetry_slot(i: bigint, capacity: bigint): bigint;
   invert_pwm_byte(b: bigint): bigint;
   scale_dimmer_u8(percent: bigint, cap: bigint): bigint;
+  scale_dimmer_u12(percent: bigint, cap: bigint): bigint;
   validate_thermostat_deci_c(target: bigint, min: bigint, max: bigint): bigint;
   assert_cooldown_ready(last: bigint, now: bigint, cooldown: bigint): bigint;
 }
@@ -54,6 +56,13 @@ function createContract(wasm?: FireExports): FireIotSafetyContract {
 
       return exact(wasm ? wasm.scale_dimmer_u8(percent, cap) : expected, expected);
     },
+    scaleDimmerU12(percent, cap) {
+      requireBound(percent, 100n);
+      requireBound(cap, 4095n);
+      const expected = (percent * cap) / 100n;
+
+      return exact(wasm ? wasm.scale_dimmer_u12(percent, cap) : expected, expected);
+    },
     validateThermostatDeciC(target, min, max) {
       requireBound(target, 350n);
       requireBound(min, 350n);
@@ -88,6 +97,7 @@ function isFireExports(mod: FireExports): mod is FireExports {
     typeof mod.next_telemetry_slot === "function" &&
     typeof mod.invert_pwm_byte === "function" &&
     typeof mod.scale_dimmer_u8 === "function" &&
+    typeof mod.scale_dimmer_u12 === "function" &&
     typeof mod.validate_thermostat_deci_c === "function" &&
     typeof mod.assert_cooldown_ready === "function"
   );
