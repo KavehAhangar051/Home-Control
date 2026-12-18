@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   buildWireParticleTrack,
   sampleWireParticleTrackInto,
+  sampleWireParticleTracksInto,
 } from "../features/iot/components/canvas/wireParticleGeometry.ts";
 import {
   canDegradeVisualFidelity,
@@ -153,5 +154,58 @@ describe("animation fidelity policy", () => {
     assert.ok(output.x > 0 && output.x < 100);
     assert.ok(output.y > 0 && output.y < 100);
     assert.equal(output.opacity, 1);
+  });
+
+  it("batch-samples phase positions and opacity identically to the single-track sampler", () => {
+    const tracks = [
+      buildWireParticleTrack({
+        startX: 0,
+        startY: 0,
+        control1X: 25,
+        control1Y: 0,
+        control2X: 75,
+        control2Y: 100,
+        endX: 100,
+        endY: 100,
+        path: "",
+      }),
+      buildWireParticleTrack({
+        startX: 10,
+        startY: 20,
+        control1X: 40,
+        control1Y: 15,
+        control2X: 80,
+        control2Y: 95,
+        endX: 120,
+        endY: 100,
+        path: "",
+      }),
+    ];
+    const positions = new Float64Array(tracks.length * 2);
+    const sample = { x: 0, y: 0, opacity: 0 };
+
+    for (const progress of [-0.1, 0, 0.08, 0.5, 0.92, 1, 1.125]) {
+      const opacity = sampleWireParticleTracksInto(tracks, progress, positions);
+      let expectedOpacity = 1;
+
+      for (let index = 0; index < tracks.length; index++) {
+        sampleWireParticleTrackInto(tracks[index], progress, sample);
+        assert.equal(positions[index * 2], sample.x);
+        assert.equal(positions[index * 2 + 1], sample.y);
+        expectedOpacity = sample.opacity;
+      }
+
+      assert.equal(opacity, expectedOpacity);
+    }
+
+    const emptyTrack = { points: new Float32Array(0) };
+    const mixedPositions = new Float64Array(4);
+    assert.equal(
+      sampleWireParticleTracksInto([tracks[0], emptyTrack], 0.5, mixedPositions),
+      sampleWireParticleTrackInto(emptyTrack, 0.5, sample).opacity,
+    );
+    assert.deepEqual(Array.from(mixedPositions.slice(2)), [0, 0]);
+    assert.equal(sampleWireParticleTracksInto([], 0.5, new Float64Array(0)), 1);
+    assert.throws(() => sampleWireParticleTracksInto(tracks, 0.5, new Float64Array(1)), RangeError);
   });
 });
