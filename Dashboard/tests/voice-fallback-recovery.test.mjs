@@ -188,6 +188,8 @@ describe("Offline Persian voice fallback recovery & matching layer", () => {
       assert.match(dspCode, /fun buildConsonantSkeleton\(/);
       assert.match(dispatchCode, /FALLBACK_AMBIGUITY_MARGIN/);
       assert.match(dispatchCode, /resolveFallbackPayload\(/);
+      assert.match(dispatchCode, /recordAlwaysOnClosedActionSendMs\(/);
+      assert.match(dispatchCode, /plan\.send\(context, selected, dispatchStartedAtMs\)/);
     } finally {
       await rm(tmpDir, { recursive: true, force: true });
     }

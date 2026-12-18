@@ -13,7 +13,7 @@ function readProjectFile(relPath) {
 }
 
 describe("Native voice battery & latency architecture contracts", () => {
-  it("short-circuits idle silence before Silero ONNX & preGain and uses 4-tier DMA batching", () => {
+  it("short-circuits idle silence before Silero ONNX & preGain and caps idle DMA reads", () => {
     const serviceSrc = readProjectFile("scripts/native/always-on-voice-service.mjs");
     const dspSrc = readProjectFile("scripts/native/kotlin-voice-engine.mjs");
     const vadSrc = readProjectFile("scripts/native/silero-vad-gate.mjs");
@@ -23,9 +23,10 @@ describe("Native voice battery & latency architecture contracts", () => {
     assert.match(serviceSrc, /VoiceAudioDsp\.computeBatchAcousticStats\(/);
     assert.match(serviceSrc, /batchMeanSq < batchQuietPowerSq && batchPeakAc < batchQuietPeak/);
 
-    // 4-tier adaptive DMA batching up to 384ms (12 * 32ms) during screen-off silence
-    assert.match(serviceSrc, /ULTRA_IDLE_BATCH_FRAMES = 12/);
-    assert.match(serviceSrc, /ULTRA_IDLE_DELAY_SCREEN_OFF_MS = 25_?000L/);
+    // Always-on idle microphone reads are capped at 128ms, including screen-off listening.
+    assert.match(serviceSrc, /IDLE_BATCH_FRAMES = 4; \/\/ Cap blocking idle reads at 128ms/);
+    assert.match(serviceSrc, /desiredReadSamples = FRAME_SAMPLES \* IDLE_BATCH_FRAMES/);
+    assert.doesNotMatch(serviceSrc, /DEEP_IDLE_BATCH_FRAMES|ULTRA_IDLE_BATCH_FRAMES/);
 
     // On-demand PARTIAL_WAKE_LOCK: released while screen is ON and idle
     assert.match(serviceSrc, /private synchronized void releaseWakeLock\(\)/);
@@ -44,11 +45,24 @@ describe("Native voice battery & latency architecture contracts", () => {
     const serviceSrc = readProjectFile("scripts/native/always-on-voice-service.mjs");
     const permsSrc = readProjectFile("scripts/native/android-runtime-permissions.mjs");
     const dspSrc = readProjectFile("scripts/native/kotlin-voice-engine.mjs");
+    const bridgeSrc = readProjectFile("features/iot/hooks/useAlwaysOnVoiceBridge.ts");
 
     // Faster endpointing thresholds
-    assert.match(serviceSrc, /PARTIAL_PROBE_INTERVAL_MS = 120L/);
-    assert.match(serviceSrc, /SILENCE_END_FAST_MS = 260L/);
-    assert.match(serviceSrc, /SILENCE_END_SHERPA_SHORT_MS = 520L/);
+    assert.match(serviceSrc, /COMMAND_PARTIAL_PROBE_INTERVAL_MS = 64L/);
+    assert.match(serviceSrc, /WAKE_PARTIAL_PROBE_INTERVAL_MS = 64L/);
+    assert.match(serviceSrc, /decoder\.waitingForWake\s+\? WAKE_PARTIAL_PROBE_INTERVAL_MS\s+: COMMAND_PARTIAL_PROBE_INTERVAL_MS/);
+    assert.match(serviceSrc, /SILENCE_END_FAST_MS = 200L/);
+    assert.match(serviceSrc, /SILENCE_END_STABLE_PARTIAL_MS = 160L/);
+    assert.match(serviceSrc, /stablePartialHits >= 2[\s\S]*SILENCE_END_STABLE_PARTIAL_MS/);
+    assert.match(serviceSrc, /partialMatch == 1\)[\s\S]*wakeArmedUntilMs = nowMs \+ WAKE_ARMED_WINDOW_MS/);
+    assert.match(serviceSrc, /else if \(wakeOnlyDetected\)[\s\S]*wakeArmedUntilMs = nowMs \+ WAKE_ARMED_WINDOW_MS/);
+    assert.match(serviceSrc, /recordAlwaysOnRecognitionLatencyMs\(/);
+    assert.match(serviceSrc, /recordAlwaysOnDispatchQueueMs\(/);
+    assert.match(bridgeSrc, /native-result-to-action-dispatch=/);
+    assert.match(dspSrc, /alwaysOnEngine", "vosk"/);
+    assert.match(dspSrc, /lastAlwaysOnRecognitionLatencyMs/);
+    assert.match(dspSrc, /lastAlwaysOnDispatchQueueMs/);
+    assert.doesNotMatch(serviceSrc, /SILENCE_END_SHERPA_SHORT_MS|SherpaAsrEngine|SherpaSessions/);
     assert.match(serviceSrc, /SILENCE_END_STANDARD_MS = 620L/);
 
     // Push-to-talk uses blocking AudioRecord.read with explicit requestStop() unblock instead of READ_NON_BLOCKING + sleep spin
