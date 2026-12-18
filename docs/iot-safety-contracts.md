@@ -13,3 +13,41 @@ Do not treat the library as a safety interlock or claim complete transport cover
 The application uses several bypass paths and different PWM resolutions; integration
 requires a command-bound confirmation flow, atomic batch handling, fresh device and
 interlock evidence, and explicit origin propagation across every dispatch path.
+
+## Experimental one-shot approval and snapshot checks
+
+The isolated guard now requires an object-identity proof registered in a private
+WeakSet, binds it to an exact command tuple, consumes it once, and checks a supplied
+snapshot for faults, reachability, future timestamps and staleness. An authorized
+one-use envelope is held in a private WeakMap; mutable byte payloads are copied.
+These checks are local primitives only: the snapshot and command time are supplied
+by the caller, and the exposed UI authorization function cannot prove that a human
+pressed a button. Any script with the same JavaScript authority can call it or access
+transports directly. WeakSet identity is not isolation from same-realm code. See the
+[W3C secure web workshop](https://www.w3.org/2023/03/secure-the-web-forward/report.html).
+
+### Dispatch inventory and remaining work
+
+No production transport has been connected to these primitives. Known write paths:
+
+- `features/iot/services/mqtt/client.ts` publishes binary commands, while
+  `mqtt/init.ts` also publishes presence and sync frames directly. Pin, segment and
+  rule publishers construct physical or configuration frames.
+- `features/iot/services/deviceGatewayAdapter.ts` sends JSON via WebSocket or BLE,
+  falls back to MQTT, and separately persists changes through Cloudflare.
+- `features/iot/services/mqtt/segmentFrameUtils.ts` routes binary frames through
+  BLE, WebSocket and MQTT; `localWs/client.ts` and `ble/client.ts` expose raw writers.
+- `features/lighting/hardwareDispatch.ts` writes directly to WebSocket or MQTT.
+  Voice routes through `useAlwaysOnVoiceBridge.ts` and
+  `components/MasterHeader/VoiceCommandButton/`; workflow automation routes through
+  `features/iot/components/workflows/useWorkflowRuntime.ts`. Direct controls include
+  `usePinOperations.ts` and composite thermostat, door and RGB cards.
+- Connection setup sends read-only hello, ping and state requests. Distinguishing
+  these from actuation and live configuration requires protocol-aware mediation.
+
+Store `pinsState` can be optimistic or hydrated from persistence; hub connectivity and
+auxiliary-node online flags do not prove fresh actuator feedback or interlock safety.
+Integration needs trustworthy per-device feedback, fresh interlock evidence, a real
+interactive command-bound approval, atomic batch handling and origin propagation.
+Until then, do not claim live transport enforcement or treat these objects as proof
+of physical state or user consent. The bounded audit ring is not yet a live stream.

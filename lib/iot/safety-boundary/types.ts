@@ -18,7 +18,10 @@ export type SafetyBlockReason =
   | "non_finite_input"
   | "out_of_hardware_bounds"
   | "invalid_ble_payload"
-  | "contract_violation";
+  | "contract_violation"
+  | "device_in_fault"
+  | "device_unreachable"
+  | "stale_device_state";
 
 export interface HardwareSafetyPolicy {
   cooldownMs: number;
@@ -29,12 +32,29 @@ export interface HardwareSafetyPolicy {
   maxTempC?: number;
 }
 
+export interface DeviceStateSnapshot {
+  reachable: boolean;
+  lastSeenMs?: number;
+  maxStaleMs?: number;
+  inFault?: boolean;
+  reportedState?: string;
+  lockoutReason?: string;
+}
+
+export interface VerifiedApprovalProof {
+  readonly challengeId: string;
+  readonly commandDigest: string;
+  readonly issuedAtMs: number;
+  readonly expiresAtMs: number;
+}
+
 export interface HardwareCommandInput {
   deviceId: string;
   transport: HardwareTransport;
   category: HardwareDeviceCategory;
   origin: CommandOrigin;
-  userConfirmed?: boolean;
+  approvalProof?: VerifiedApprovalProof;
+  deviceState?: DeviceStateSnapshot;
   nowMs?: number;
   brightnessPercent?: number;
   targetTempC?: number;
@@ -70,4 +90,18 @@ export interface SafetyAuditEntry {
   origin: CommandOrigin;
   allowed: boolean;
   reason: SafetyBlockReason;
+}
+
+export interface AuthorizedHardwareEnvelope {
+  readonly deviceId: string;
+  readonly transport: HardwareTransport;
+  readonly category: HardwareDeviceCategory;
+  readonly origin: CommandOrigin;
+  readonly issuedAtMs: number;
+  readonly auditSlot: number;
+}
+
+export interface HardwareAuthorizationResult {
+  verdict: HardwareGuardVerdict;
+  envelope?: AuthorizedHardwareEnvelope;
 }
