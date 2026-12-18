@@ -3,7 +3,6 @@
   "dashboard": "1.55.29",
   "native": "1.16.7",
   "androidVersionCode": 79257,
-
   "legacyBaseline": {
     "dashboard": "1.0.792",
     "native": "1.0.792",
