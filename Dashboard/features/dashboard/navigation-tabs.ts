@@ -79,7 +79,7 @@ export const LIGHTING_TABS: readonly LightingTabMeta[] = [
   },
 ] as const;
 
-export type AutomationsTabId = "create" | "manage" | "workflows";
+export type AutomationsTabId = "create" | "manage" | "workflows" | "conditions";
 
 export interface AutomationsTabMeta {
   id: AutomationsTabId;
@@ -107,7 +107,19 @@ export const AUTOMATIONS_TABS: readonly AutomationsTabMeta[] = [
     compactTitle: "گردش‌های کاری",
     icon: Workflow,
   },
+  {
+    id: "conditions",
+    title: "شرط‌ها و ورودی‌ها",
+    compactTitle: "شرط‌ها",
+    icon: Sliders,
+  },
 ] as const;
+
+export function getVisibleAutomationTabs(canEditHardware: boolean) {
+  return canEditHardware
+    ? AUTOMATIONS_TABS
+    : AUTOMATIONS_TABS.filter((tab) => tab.id !== "conditions");
+}
 
 export type SettingsTabId =
   | "layout"
@@ -115,7 +127,6 @@ export type SettingsTabId =
   | "mqtt"
   | "wifi"
   | "audio"
-  | "conditions"
   | "voice"
   | "macros"
   | "stability"
@@ -162,12 +173,6 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
     title: "صدا و بازخورد",
     compactTitle: "صدا و بازخورد",
     icon: Volume2,
-  },
-  {
-    id: "conditions",
-    title: "شرط‌ها و ورودی‌ها",
-    compactTitle: "شرط‌ها",
-    icon: Sliders,
   },
   {
     id: "voice",
@@ -223,11 +228,7 @@ export function getVisibleSettingsTabs({
 
     if (
       !canEditHardware &&
-      (tab.id === "mqtt" ||
-        tab.id === "wifi" ||
-        tab.id === "conditions" ||
-        tab.id === "macros" ||
-        tab.id === "voice")
+      (tab.id === "mqtt" || tab.id === "wifi" || tab.id === "macros" || tab.id === "voice")
     ) {
       return false;
     }
