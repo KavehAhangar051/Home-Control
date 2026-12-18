@@ -43,6 +43,27 @@ function playPinToggleSound(isOn: boolean): void {
   });
 }
 
+// Prevent an older asynchronous send completion from overwriting a newer intent.
+// Eviction fails closed: an evicted completion is no longer current and cannot update state.
+const activePinAttempts = new Map<string, symbol>();
+
+function beginPinAttempt(pin: string): symbol {
+  if (!activePinAttempts.has(pin) && activePinAttempts.size >= 512) {
+    const oldest = activePinAttempts.keys().next().value;
+
+    if (oldest !== undefined) activePinAttempts.delete(oldest);
+  }
+
+  const token = Symbol(pin);
+  activePinAttempts.set(pin, token);
+
+  return token;
+}
+
+function endPinAttempt(pin: string, token: symbol): void {
+  if (activePinAttempts.get(pin) === token) activePinAttempts.delete(pin);
+}
+
 type SetPinsStateFn = (
   updater: Record<string, boolean> | ((prev: Record<string, boolean>) => Record<string, boolean>),
 ) => void;
@@ -171,17 +192,12 @@ export async function executeSinglePinUpdate(
       : 0
     : undefined;
 
+  const initialState = store.pinsState[pin];
+  const initialAnalog = store.pinsAnalogValue[pin];
+  const attempt = beginPinAttempt(pin);
   beginLoading();
 
   try {
-    setPinsState((prev) => (prev[pin] === pinState ? prev : { ...prev, [pin]: pinState }));
-
-    if (isAnalog && nextAnalogDuty !== undefined) {
-      store.setPinsAnalogValue((prev) =>
-        prev[pin] === nextAnalogDuty ? prev : { ...prev, [pin]: nextAnalogDuty },
-      );
-    }
-
     const effectiveTimer = timer !== undefined ? timer : segment?.auto_off;
 
     const operationSucceeded =
@@ -212,7 +228,24 @@ export async function executeSinglePinUpdate(
     }
 
     if (operationSucceeded) {
-      clearSingleTimerOverride(pin);
+      const current = useIoTStore.getState();
+
+      if (
+        activePinAttempts.get(pin) === attempt &&
+        current.pinsState[pin] === initialState &&
+        (!isAnalog || current.pinsAnalogValue[pin] === initialAnalog)
+      ) {
+        setPinsState((prev) => (prev[pin] === pinState ? prev : { ...prev, [pin]: pinState }));
+
+        if (isAnalog && nextAnalogDuty !== undefined) {
+          current.setPinsAnalogValue((prev) =>
+            prev[pin] === nextAnalogDuty ? prev : { ...prev, [pin]: nextAnalogDuty },
+          );
+        }
+
+        clearSingleTimerOverride(pin);
+      }
+
       reportAuthAuditEvent({
         action: "device.pin_updated",
         target: segment?.title.trim() || `GPIO ${pin}`,
@@ -231,6 +264,7 @@ export async function executeSinglePinUpdate(
 
     return false;
   } finally {
+    endPinAttempt(pin, attempt);
     endLoading();
   }
 }
@@ -242,8 +276,8 @@ export interface SetPinAnalogOptions {
 }
 
 /**
- * Updates an `analog_output` PWM pin optimistically (updating `pinsAnalogValue`,
- * `pinsLastNonZeroValue` when > 0, and `pinsState`) and dispatches Opcode `0x0A` / Local WS.
+ * Dispatches Opcode `0x0A` / Local WS, then updates local requested state only if accepted.
+ * This is not proof that the device applied the value.
  */
 
 async function executeAnalogPinUpdate(
@@ -278,27 +312,19 @@ async function executeAnalogPinUpdate(
   }
 
   const resolution = resolveAnalogPinResolution(pin, segment, store);
+
+  if (!Number.isFinite(value) || value < 0 || value > getAnalogMaxDuty(resolution)) return false;
   const clampedValue = clampAnalogValue(value, resolution);
   const nextBoolState = clampedValue > 0;
   const persistToCloud = options?.persistToCloud !== false;
 
+  const initialState = store.pinsState[pin];
+  const initialAnalog = store.pinsAnalogValue[pin];
+  const attempt = beginPinAttempt(pin);
+
   if (persistToCloud) beginLoading();
 
   try {
-    store.setPinsAnalogValue((prev) =>
-      prev[pin] === clampedValue ? prev : { ...prev, [pin]: clampedValue },
-    );
-
-    if (clampedValue > 0) {
-      store.setPinsLastNonZeroValue((prev) =>
-        prev[pin] === clampedValue ? prev : { ...prev, [pin]: clampedValue },
-      );
-    }
-
-    setPinsState((prev) =>
-      prev[pin] === nextBoolState ? prev : { ...prev, [pin]: nextBoolState },
-    );
-
     const effectiveTimer =
       options?.timer !== undefined ? options.timer : nextBoolState ? segment?.auto_off : 0;
 
@@ -323,7 +349,28 @@ async function executeAnalogPinUpdate(
     }
 
     if (operationSucceeded) {
-      clearSingleTimerOverride(pin);
+      const current = useIoTStore.getState();
+
+      if (
+        activePinAttempts.get(pin) === attempt &&
+        current.pinsState[pin] === initialState &&
+        current.pinsAnalogValue[pin] === initialAnalog
+      ) {
+        current.setPinsAnalogValue((prev) =>
+          prev[pin] === clampedValue ? prev : { ...prev, [pin]: clampedValue },
+        );
+
+        if (clampedValue > 0) {
+          current.setPinsLastNonZeroValue((prev) =>
+            prev[pin] === clampedValue ? prev : { ...prev, [pin]: clampedValue },
+          );
+        }
+
+        setPinsState((prev) =>
+          prev[pin] === nextBoolState ? prev : { ...prev, [pin]: nextBoolState },
+        );
+        clearSingleTimerOverride(pin);
+      }
 
       if (!options?.preventMqtt) {
         reportAuthAuditEvent({
@@ -345,6 +392,8 @@ async function executeAnalogPinUpdate(
 
     return false;
   } finally {
+    endPinAttempt(pin, attempt);
+
     if (persistToCloud) endLoading();
   }
 }
@@ -359,6 +408,7 @@ export async function executeBatchPinUpdate(
 
   if (actionCount === 0) return false;
 
+  const attempts = new Map<string, symbol>();
   beginLoading();
 
   try {
@@ -415,7 +465,27 @@ export async function executeBatchPinUpdate(
 
     if (soundPlayed) playPinToggleSound(true);
 
-    store.setPinsStateAndAnalogValues(stateUpdates, analogUpdates);
+    const initialStates = { ...store.pinsState };
+    const initialAnalog = { ...store.pinsAnalogValue };
+
+    for (const pin of finalActions.keys()) attempts.set(pin, beginPinAttempt(pin));
+
+    const applyAcceptedBatch = () => {
+      const current = useIoTStore.getState();
+
+      for (const [pin, token] of attempts) {
+        if (
+          activePinAttempts.get(pin) !== token ||
+          current.pinsState[pin] !== initialStates[pin] ||
+          current.pinsAnalogValue[pin] !== initialAnalog[pin]
+        )
+          return false;
+      }
+
+      current.setPinsStateAndAnalogValues(stateUpdates, analogUpdates);
+
+      return true;
+    };
 
     const digitalActions: Array<{ targetPin: string; actionOn: boolean }> = [];
     const analogActions: Array<{ targetPin: string; actionOn: boolean }> = [];
@@ -436,7 +506,7 @@ export async function executeBatchPinUpdate(
         notifyPersistence: true,
       });
 
-      if (ok) clearActionTimerOverrides(digitalActions);
+      if (ok && applyAcceptedBatch()) clearActionTimerOverrides(digitalActions);
 
       return ok;
     }
@@ -464,28 +534,9 @@ export async function executeBatchPinUpdate(
     }
 
     const results = await Promise.all(dispatches);
-    let resultIndex = 0;
-    let allSucceeded = true;
+    const allSucceeded = results.every(Boolean);
 
-    if (digitalActions.length > 0) {
-      if (results[resultIndex]) {
-        clearActionTimerOverrides(digitalActions);
-      } else {
-        allSucceeded = false;
-      }
-
-      resultIndex += 1;
-    }
-
-    for (let i = 0; i < analogActions.length; i++) {
-      if (results[resultIndex]) {
-        clearSingleTimerOverride(analogActions[i].targetPin);
-      } else {
-        allSucceeded = false;
-      }
-
-      resultIndex += 1;
-    }
+    if (allSucceeded && applyAcceptedBatch()) clearActionTimerOverrides([...finalActions.values()]);
 
     return allSucceeded;
   } catch (error) {
@@ -493,6 +544,7 @@ export async function executeBatchPinUpdate(
 
     return false;
   } finally {
+    for (const [pin, token] of attempts) endPinAttempt(pin, token);
     endLoading();
   }
 }

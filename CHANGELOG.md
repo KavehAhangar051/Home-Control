@@ -1,3 +1,7 @@
+## Dashboard 1.55.26 — Partial pin dispatch hardening
+
+- Defer shared pin requested-state updates until transport acceptance and reject malformed gateway pin, timer, batch and PWM inputs. Production actuator writers remain unguarded; transport acceptance is not proof of actuation.
+
 ## Dashboard 1.55.25 — Passive IoT observations
 
 - Record bounded transport-scoped GPIO observations for diagnostics and add an experimental target-key guard, mixed relay/PWM group validation and confirmation queue. Defer gateway cloud persistence until transport acceptance and stop cross-transport retry after ambiguous BLE/WS writes. Production actuator writers remain unguarded; observations are not authorization evidence.
