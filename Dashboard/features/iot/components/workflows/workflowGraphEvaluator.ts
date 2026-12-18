@@ -133,6 +133,7 @@ interface CompiledWorkflowNode {
   actionMode: WorkflowActionDispatch["actionMode"];
   actionModeCode: number;
   segmentPin: string;
+  digitalInputExpectedState?: boolean;
   segmentActionable: boolean;
   segmentActionKey: string;
   // Group fields
@@ -317,6 +318,7 @@ export function createWorkflowGraphEvaluator(
     const actionMode = node.actionMode ?? "turn_on";
     const actionModeCode = resolveActionModeCode(actionMode);
     let segmentPin = "";
+    let digitalInputExpectedState: boolean | undefined;
     let segmentActionable = false;
     let segmentActionKey = "";
 
@@ -325,6 +327,9 @@ export function createWorkflowGraphEvaluator(
 
       if (segment?.pin) {
         segmentPin = segment.pin;
+        if (segment.type === "input" && typeof node.digitalInputExpectedState === "boolean") {
+          digitalInputExpectedState = node.digitalInputExpectedState;
+        }
         segmentActionable =
           actionModeCode !== ACTION_MODE_CONDITION_ONLY && !isReadOnlyInputSegment(segment);
 
@@ -379,6 +384,7 @@ export function createWorkflowGraphEvaluator(
       actionMode,
       actionModeCode,
       segmentPin,
+      digitalInputExpectedState,
       segmentActionable,
       segmentActionKey,
       validMemberCount,
@@ -487,7 +493,13 @@ export function createWorkflowGraphEvaluator(
           const pin = compiled.segmentPin;
           const currentPinState = pin.length > 0 && Boolean(pinsState[pin]);
 
-          if (hasIncoming && anyIncomingTrue && compiled.segmentActionable) {
+          // Keep the original signal behavior for existing nodes without a configured filter.
+          if (compiled.digitalInputExpectedState !== undefined) {
+            output =
+              (!hasIncoming || anyIncomingTrue) &&
+              Object.hasOwn(pinsState, pin) &&
+              pinsState[pin] === compiled.digitalInputExpectedState;
+          } else if (hasIncoming && anyIncomingTrue && compiled.segmentActionable) {
             const modeCode = compiled.actionModeCode;
 
             const desired =
