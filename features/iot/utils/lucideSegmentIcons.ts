@@ -437,6 +437,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
       }
 
       if (isJsonString(ariaLabel)) tablerProps["aria-label"] = ariaLabel;
+
       if (isJsonString(role)) tablerProps.role = role;
 
       return React.createElement(TablerIcon, tablerProps);
@@ -470,10 +471,13 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
       };
 
       if (color !== undefined) hugeiconsProps.color = color;
+
       if (isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false") {
         hugeiconsProps["aria-hidden"] = ariaHidden;
       }
+
       if (isJsonString(ariaLabel)) hugeiconsProps["aria-label"] = ariaLabel;
+
       if (isJsonString(role)) hugeiconsProps.role = role;
 
       return React.createElement(HugeiconsIcon, hugeiconsProps);
