@@ -15,7 +15,6 @@ import { HoldConfirmButton } from "@/components/microinteractions/hold-confirm";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { TextReveal } from "@/components/motion/text-reveal";
 import { Alert } from "@/components/reui/alert";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Container } from "@/components/ui/grid";
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
@@ -45,6 +44,7 @@ import {
   useBridgeAuthUser,
   useIoTStore,
 } from "@/features/iot";
+import type { WorkflowStudioCatalog } from "@/features/iot/public/WorkflowStudio";
 import { canBridgeUserEditHardwareConfig, canBridgeUserUseVoice } from "@/lib/authSessionBridge";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { EASE_OUT } from "@/lib/ease";
@@ -731,17 +731,52 @@ function AutomationCanvasSection() {
   const [inputRulesOpened, setInputRulesOpened] = React.useState(false);
   const [inputRulesVisible, setInputRulesVisible] = React.useState(false);
   const [inputRuleRequest, setInputRuleRequest] = React.useState<{ segmentId: string }>();
+  const [activeBoardInput, setActiveBoardInput] = useState<string | null>(null);
+  const [browserCatalog, setBrowserCatalog] = useState<WorkflowStudioCatalog>();
+  const [documentRequest, setDocumentRequest] = useState<{ id: string }>();
   const openInputRules = React.useCallback((segmentId: string) => {
     setInputRuleRequest({ segmentId });
+    setActiveBoardInput(segmentId);
     setInputRulesOpened(true);
     setInputRulesVisible(true);
   }, []);
   const segments = useIoTStore((state) => state.segments);
-  const boardInputs = useMemo(() => segments.filter(isReadOnlyInputSegment), [segments]);
-  const [activeBoardInput, setActiveBoardInput] = useState<string | null>(null);
-  const inputRulesId = React.useId();
-  const boardInputSelectId = React.useId();
+  const boardInputs = useMemo(
+    () => (canEditHardware ? segments.filter(isReadOnlyInputSegment) : []),
+    [canEditHardware, segments],
+  );
+  const documentPickerId = React.useId();
   const showBoardEditor = canEditHardware && inputRulesVisible;
+  const activeDocument = showBoardEditor
+    ? boardInputs.some((input) => input.id === activeBoardInput)
+      ? `board:${activeBoardInput}`
+      : "board"
+    : browserCatalog?.activeId != null
+      ? `browser:${browserCatalog.activeId}`
+      : "browser";
+
+  function selectDocument(value: string) {
+    if (value === "browser") {
+      setInputRulesVisible(false);
+      return;
+    }
+    if (value === "board") {
+      if (!canEditHardware) return;
+      setInputRulesOpened(true);
+      setInputRulesVisible(true);
+      return;
+    }
+    const id = value.slice(value.indexOf(":") + 1);
+    if (value.startsWith("board:") && boardInputs.some((input) => input.id === id)) {
+      openInputRules(id);
+    } else if (
+      value.startsWith("browser:") &&
+      browserCatalog?.documents.some((document) => document.id === id)
+    ) {
+      setDocumentRequest({ id });
+      setInputRulesVisible(false);
+    }
+  }
 
   return (
     <div dir="rtl" className="relative flex size-full min-h-0 flex-1 flex-col overflow-hidden">
@@ -752,65 +787,45 @@ function AutomationCanvasSection() {
           onSelect={setTab}
           ariaLabel="زیربخش‌های اتوماسیون‌ها"
         />
-        {canEditHardware && (
-          <fieldset
-            aria-label="نوع گردش کار"
-            className="flex flex-wrap gap-2 border-t border-border-color pt-1.5"
+        <div className="flex flex-wrap items-center gap-2 border-t border-border-color pt-1.5">
+          <label htmlFor={documentPickerId} className="text-xs font-semibold">
+            گردش کار فعال
+          </label>
+          <Select
+            id={documentPickerId}
+            size="sm"
+            value={activeDocument}
+            onChange={(event) => selectDocument(event.target.value)}
+            wrapperClassName="min-w-0 max-w-full sm:w-64"
           >
-            <Button
-              type="button"
-              size="sm"
-              variant={showBoardEditor ? "outline" : "secondary"}
-              aria-pressed={!showBoardEditor}
-              onClick={() => setInputRulesVisible(false)}
-            >
-              گردش‌های مرورگر
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={showBoardEditor ? "secondary" : "outline"}
-              aria-pressed={showBoardEditor}
-              aria-controls={inputRulesOpened ? inputRulesId : undefined}
-              onClick={() => {
-                setInputRulesOpened(true);
-                setInputRulesVisible(true);
-              }}
-            >
-              قواعد برد
-            </Button>
-            {boardInputs.length > 0 && (
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <label htmlFor={boardInputSelectId} className="text-xs font-semibold">
-                  ورودی برد
-                </label>
-                <Select
-                  id={boardInputSelectId}
-                  size="sm"
-                  value={
-                    showBoardEditor ? (activeBoardInput ?? inputRuleRequest?.segmentId ?? "") : ""
-                  }
-                  onChange={(event) => {
-                    if (event.target.value) openInputRules(event.target.value);
-                  }}
-                >
-                  <option value="" disabled>
-                    انتخاب ورودی
+            <optgroup label="گردش‌های مرورگر">
+              {!browserCatalog?.activeId && <option value="browser">بوم مرورگر</option>}
+              {browserCatalog?.documents.map(({ id, name }) => (
+                <option key={id} value={`browser:${id}`}>
+                  {name}
+                </option>
+              ))}
+            </optgroup>
+            {canEditHardware && (
+              <optgroup label="قواعد برد · ورودی‌ها">
+                {(!boardInputs.length || activeDocument === "board") && (
+                  <option value="board">بوم قواعد برد</option>
+                )}
+                {boardInputs.map((input) => (
+                  <option key={input.id} value={`board:${input.id}`}>
+                    {input.title} · {input.pin}
                   </option>
-                  {boardInputs.map((input) => (
-                    <option key={input.id} value={input.id}>
-                      {input.title} · {input.pin}
-                    </option>
-                  ))}
-                </Select>
-              </div>
+                ))}
+              </optgroup>
             )}
-          </fieldset>
-        )}
+          </Select>
+        </div>
       </div>
       <Activity mode={showBoardEditor ? "hidden" : "visible"}>
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           <WorkflowStudio
+            documentRequest={documentRequest}
+            onCatalogChange={setBrowserCatalog}
             onOpenInputRules={canEditHardware ? openInputRules : undefined}
             onTogglePin={(pin) => handleTogglePin(pin, "ui")}
             onSetPinState={handleSetPinState}
@@ -820,7 +835,6 @@ function AutomationCanvasSection() {
       {canEditHardware && inputRulesOpened && (
         <Activity mode={showBoardEditor ? "visible" : "hidden"}>
           <section
-            id={inputRulesId}
             aria-label="قوانین برد و ورودی‌ها"
             className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
           >

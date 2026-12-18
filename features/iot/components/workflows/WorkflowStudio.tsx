@@ -25,7 +25,14 @@ import WorkflowWiresSvg from "./WorkflowWiresSvg";
 import { WORKFLOW_PALETTE_MIME } from "./workflowPaletteData";
 import type { WorkflowPaletteDragPayload } from "./workflowTypes";
 
+export interface WorkflowStudioCatalog {
+  documents: readonly { id: string; name: string }[];
+  activeId: string | null;
+}
+
 interface WorkflowStudioProps {
+  documentRequest?: { id: string };
+  onCatalogChange?: (catalog: WorkflowStudioCatalog) => void;
   onOpenInputRules?: (segmentId: string) => void;
   onTogglePin: (pin: string) => void;
   onSetPinState: (
@@ -42,6 +49,8 @@ export default function WorkflowStudio({
   onTogglePin,
   onSetPinState,
   onOpenInputRules,
+  documentRequest,
+  onCatalogChange,
 }: WorkflowStudioProps) {
   const segments = useIoTStore((s) => s.segments);
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
@@ -55,10 +64,35 @@ export default function WorkflowStudio({
 
   const studio = useWorkflowStudio({
     containerRef,
+    documentRequest,
     segments,
     onSetPinState,
     showToast,
   });
+
+  const { workflows, activeWorkflow } = studio;
+  const activeId = activeWorkflow?.id ?? null;
+  const lastCatalog = React.useRef<WorkflowStudioCatalog | null>(null);
+  const lastCatalogListener = React.useRef(onCatalogChange);
+  React.useEffect(() => {
+    if (!onCatalogChange) return;
+    const prior = lastCatalog.current;
+    if (
+      lastCatalogListener.current === onCatalogChange &&
+      prior?.activeId === activeId &&
+      prior.documents.length === workflows.length &&
+      workflows.every(
+        (workflow, index) =>
+          workflow.id === prior.documents[index].id &&
+          workflow.name === prior.documents[index].name,
+      )
+    )
+      return;
+    const next = { activeId, documents: workflows.map(({ id, name }) => ({ id, name })) };
+    lastCatalog.current = next;
+    lastCatalogListener.current = onCatalogChange;
+    onCatalogChange(next);
+  }, [activeId, onCatalogChange, workflows]);
 
   const setConnectingFromId = studio.setConnectingFromId;
   const activateOutput = React.useCallback(
@@ -183,6 +217,7 @@ export default function WorkflowStudio({
     <div className="relative flex size-full min-h-0 flex-1 flex-col overflow-clip bg-bg-main">
       <WorkflowHeaderBar
         workflows={studio.workflows}
+        hasWorkspacePicker={Boolean(onCatalogChange)}
         activeWorkflow={wf}
         isPaletteOpen={studio.isPaletteOpen}
         isConnecting={Boolean(studio.connectingFromId)}
