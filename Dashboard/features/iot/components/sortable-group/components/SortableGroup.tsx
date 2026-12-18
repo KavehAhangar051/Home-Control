@@ -5,6 +5,7 @@ import React, { useCallback } from "react";
 import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Card, CardContent } from "@/components/ui/card";
+import { CSS_EASE_OUT } from "@/lib/ease";
 import { getSegmentGridLayout } from "../../workspace/core/gridUtils";
 import type { SortableGroupProps } from "../core/types";
 import GroupHeader from "./GroupHeader";
@@ -12,8 +13,8 @@ import GroupHeader from "./GroupHeader";
 type CustomGridTracksStyle = React.CSSProperties & { "--group-grid-tracks": number };
 
 const GROUP_SORTABLE_TRANSITION = {
-  duration: 350,
-  easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+  duration: 250,
+  easing: CSS_EASE_OUT,
 } as const;
 
 function GroupGrid({ style, children }: { style: React.CSSProperties; children: React.ReactNode }) {
@@ -108,7 +109,7 @@ function SortableGroup({
       aria-label={`گروه ${id}، ${segmentCount} قطعه`}
       className="@container/group relative group/group-card w-full min-w-0 flex flex-col bezel-shell"
     >
-      <Card className="w-full min-w-0 relative group/body flex-grow !gap-0 !overflow-visible !rounded-[calc(1.25rem-1px-0.375rem)] max-[374px]:!rounded-[calc(1rem-1px-0.25rem)] !border !border-border-color !bg-card-bg !py-0 !shadow-none dark:!shadow-[inset_0_1px_1px_0_oklch(1_0_0/0.08)] !ring-0 transition-colors duration-200 ease-out">
+      <Card className="w-full min-w-0 relative group/body flex-grow !gap-0 !overflow-visible !rounded-[calc(1.25rem-1px-0.375rem)] max-[374px]:!rounded-[calc(1rem-1px-0.25rem)] !border !border-border-color !bg-card-bg !py-0 !shadow-none dark:!shadow-[inset_0_1px_1px_0_oklch(1_0_0/0.08)] !ring-0 transition-colors duration-200 ease-[var(--ease-out)] motion-reduce:transition-none">
         <GroupHeader
           id={id}
           segmentCount={segmentCount}

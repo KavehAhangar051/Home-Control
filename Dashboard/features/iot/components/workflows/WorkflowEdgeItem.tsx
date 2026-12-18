@@ -45,7 +45,7 @@ function WorkflowEdgeCutBadge({
 }) {
   const visibilityClass = isSelected
     ? "pointer-events-auto scale-100 opacity-100"
-    : "pointer-events-none scale-95 opacity-0 group-hover/edge:pointer-events-auto group-hover/edge:scale-100 group-hover/edge:opacity-100";
+    : "pointer-events-none scale-95 opacity-0 can-hover:group-hover/edge:pointer-events-auto can-hover:group-hover/edge:scale-100 can-hover:group-hover/edge:opacity-100";
 
   return (
     <foreignObject x={midX - 16} y={midY - 16} width={32} height={32} className="overflow-visible">
@@ -53,7 +53,7 @@ function WorkflowEdgeCutBadge({
         initial={false}
         animate={animationsEnabled && isSelected ? { scale: 1.05 } : { scale: 1 }}
         transition={SPRING_BOUNCE}
-        className={`flex size-8 items-center justify-center transition-[transform,opacity] duration-150 ease-out ${visibilityClass}`}
+        className={`flex size-8 items-center justify-center transition-[transform,opacity] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${visibilityClass}`}
       >
         <Tooltip>
           <TooltipTrigger
@@ -66,7 +66,7 @@ function WorkflowEdgeCutBadge({
                   e.stopPropagation();
                   onDeleteEdge(edgeId);
                 }}
-                className="flex size-6 cursor-pointer items-center justify-center rounded-md border border-destructive/60 bg-card-bg-solid text-destructive shadow-lg transition-[transform,background-color,color] duration-150 ease-out hover:scale-110 hover:bg-destructive hover:text-destructive-foreground [-webkit-tap-highlight-color:transparent] active:scale-[0.96]"
+                className="flex size-6 cursor-pointer items-center justify-center rounded-md border border-destructive/60 bg-card-bg-solid text-destructive shadow-lg transition-[transform,background-color,color] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none can-hover:hover:scale-110 hover:bg-destructive hover:text-destructive-foreground [-webkit-tap-highlight-color:transparent] active:scale-[0.96]"
               >
                 {isSelected ? (
                   <X className="size-3.5" aria-hidden="true" />

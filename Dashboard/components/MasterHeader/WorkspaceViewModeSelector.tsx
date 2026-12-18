@@ -48,7 +48,7 @@ export default function WorkspaceViewModeSelector() {
 
   const transitionClasses = reduceMotion
     ? "transition-none"
-    : "transition-[background-color,border-color] duration-150 ease-out motion-reduce:transition-none";
+    : "transition-[background-color,border-color] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none";
 
   const handleSelectMode = (mode: WorkspaceDisplayMode) => {
     if (displayMode === mode) return;

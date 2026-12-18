@@ -20,7 +20,7 @@ export interface LightingFrameEntry {
 }
 
 type LocalWsCommand =
-  | { command: "batch_state"; actions: Array<{ pin: string; state: boolean }> }
+  | { command: "batch_state"; actions: Array<{ pin: number; state: boolean }> }
   | { command: "set_state"; pin: number; value: number };
 
 const WS_OPEN_READY_STATE = 1;
@@ -110,7 +110,10 @@ export function dispatchLightingFrame(
   if (digitalActions.length > 0) {
     const sentViaWs = dispatchLocalWsJson({
       command: "batch_state",
-      actions: digitalActions.map((action) => ({ pin: action.pin, state: action.state })),
+      actions: digitalActions.map((action) => ({
+        pin: Number(action.pin) | 0,
+        state: action.state,
+      })),
     });
 
     if (!sentViaWs) {

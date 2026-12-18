@@ -39,6 +39,7 @@ import {
   validateCompositeDeviceDraft,
 } from "@/features/iot/utils/compositeDevices";
 import { getSegmentIcon, hasIcon } from "@/features/iot/utils/icons";
+import { EASE_OUT } from "@/lib/ease";
 import CompositeDeviceKindFields, {
   type CompositeKindDraftState,
 } from "./CompositeDeviceKindFields";
@@ -841,7 +842,7 @@ export default function CompositeDevicesWorkspace() {
             <Effect
               fade
               slide={{ direction: "up", offset: 6 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.18, ease: EASE_OUT }}
               className="space-y-2 rounded-xl border border-dashed border-border-color bg-bg-main/60 px-4 py-8 text-center"
             >
               <span className="mx-auto flex size-11 items-center justify-center rounded-xl border border-border-color bg-card-bg-solid text-accent3">

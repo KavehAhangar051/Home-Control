@@ -2,13 +2,13 @@ import { EASE_IN_OUT, EASE_OUT } from "@/lib/ease";
 
 // Source: https://microinteractions.dev/faq-panel/
 // WAAPI easing needs a resolved CSS value, not a var() reference.
-const MOVE = 250;
+const MOVE = 200;
 const EASE = `cubic-bezier(${EASE_IN_OUT.join(",")})`;
 const DECELERATE = `cubic-bezier(${EASE_OUT.join(",")})`;
 
 // Opening the first answer or closing the last isn't a trip between questions: the panel appears or leaves.
 // It runs on the ease-out, shorter, so it answers the click at once instead of easing into it.
-const SHOW = 240;
+const SHOW = 200;
 
 // The new text starts before the old one is gone, so the panel never travels empty.
 const TEXT_OUT = 140;

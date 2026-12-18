@@ -4,6 +4,7 @@ import type { Transition } from "motion/react";
 import type * as React from "react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { CSS_EASE_OUT } from "@/lib/ease";
 import { isJsonNumber } from "@/lib/json";
 import { getDisplayDpr, snapToDevicePixel } from "@/lib/gpuDisplay";
 
@@ -15,13 +16,13 @@ export interface AutoHeightProps extends React.ComponentPropsWithoutRef<"div"> {
   observeContentMutations?: boolean;
   /** Animate from 0px on initial mount when `true`. Default: `false` (no mount flash). */
   initial?: boolean;
-  /** Optional transition duration override (seconds). Default: `0.28s` ease-out. */
+  /** Optional transition duration override (seconds). Default: `0.2s` ease-out. */
   transition?: Transition;
 }
 
-const DEFAULT_DURATION_MS = 280;
+const DEFAULT_DURATION_MS = 200;
 const HEIGHT_EPSILON_PX = 0.5;
-const HEIGHT_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+const HEIGHT_EASE = CSS_EASE_OUT;
 const AUTO_HEIGHT_SETTLED_EVENT = "dashboard:auto-height-settled";
 
 function clearAutoHeightTransitionStyles(outer: HTMLDivElement) {

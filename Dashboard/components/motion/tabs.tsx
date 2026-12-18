@@ -91,7 +91,6 @@ const TABS_TRANSITION: Transition = {
 
 const REDUCED_TRANSITION: Transition = { duration: 0 };
 const INDICATOR_RADIUS_STYLE = { borderRadius: 9999 } as const;
-const ICON_GAP = 6;
 const TAB_ID_UNSAFE_RE = /[^\w-]/g;
 
 export function Tabs<T extends string = string>({
@@ -424,30 +423,10 @@ export function TabsList({
 
       if (!target) return;
 
-      // Measure settled tab widths (selected icon open, others folded) before paint.
-      const iconSlots = list.querySelectorAll<HTMLElement>('[role="tab"] > [data-tabs-icon]');
-      const savedWidth: string[] = [];
-      const savedMargin: string[] = [];
-
-      for (let i = 0; i < iconSlots.length; i += 1) {
-        const icon = iconSlots[i];
-        savedWidth.push(icon.style.width);
-        savedMargin.push(icon.style.marginInlineEnd);
-        const open = icon.parentElement?.parentElement === target;
-        icon.style.width = open ? "auto" : "0px";
-        icon.style.marginInlineEnd = open ? `${ICON_GAP}px` : "0px";
-      }
-
       const boxX = target.offsetLeft;
       const boxY = target.offsetTop;
       const boxWidth = target.getBoundingClientRect().width;
       const boxHeight = target.offsetHeight;
-
-      for (let i = 0; i < iconSlots.length; i += 1) {
-        const icon = iconSlots[i];
-        icon.style.width = savedWidth[i] ?? "";
-        icon.style.marginInlineEnd = savedMargin[i] ?? "";
-      }
 
       const instant = reduce || track.width.get() === 0;
 
@@ -759,19 +738,20 @@ export function TabsList({
   );
 }
 
-const ICON_OPEN_ANIMATE = {
-  width: "auto",
-  marginInlineEnd: ICON_GAP,
+const ICON_ENTRANCE_INITIAL = {
+  opacity: 0,
+  scale: 0.92,
+} as const;
+
+const ICON_ENTRANCE_ANIMATE = {
   opacity: 1,
   scale: 1,
 } as const;
 
-const ICON_CLOSED_ANIMATE = {
-  width: 0,
-  marginInlineEnd: 0,
-  opacity: 0,
-  scale: 0.6,
-} as const;
+const ICON_ENTRANCE_TRANSITION: Transition = {
+  duration: 0.16,
+  ease: [0.23, 1, 0.32, 1],
+};
 
 function TriggerIcon({ icon, active }: { icon: ReactNode; active: boolean }) {
   const { icons } = useTabs();
@@ -785,14 +765,16 @@ function TriggerIcon({ icon, active }: { icon: ReactNode; active: boolean }) {
     );
   }
 
+  if (!active) return null;
+
   return (
     <m.span
       aria-hidden="true"
       data-tabs-icon=""
-      initial={false}
-      animate={active ? ICON_OPEN_ANIMATE : ICON_CLOSED_ANIMATE}
-      transition={reduce ? REDUCED_TRANSITION : TABS_TRANSITION}
-      className="inline-flex shrink-0 items-center justify-center overflow-hidden"
+      initial={reduce ? false : ICON_ENTRANCE_INITIAL}
+      animate={ICON_ENTRANCE_ANIMATE}
+      transition={reduce ? REDUCED_TRANSITION : ICON_ENTRANCE_TRANSITION}
+      className="me-1.5 inline-flex shrink-0 items-center justify-center"
     >
       {icon}
     </m.span>

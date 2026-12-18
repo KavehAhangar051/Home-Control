@@ -73,7 +73,7 @@ export function VoiceTranscriptOverlay({ isListening, voiceTranscript }: Props) 
               >
                 <div
                   ref={levelBarRef}
-                  className="h-full w-full origin-center rounded-full bg-accent4 transition-[transform,opacity] duration-75 ease-out will-change-transform"
+                  className="h-full w-full origin-center rounded-full bg-accent4 transition-[transform,opacity] duration-75 ease-[var(--ease-out)] will-change-transform"
                   style={{ transform: "scaleX(0)", opacity: 0 }}
                 />
               </div>

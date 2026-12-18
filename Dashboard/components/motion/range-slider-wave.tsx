@@ -56,8 +56,7 @@ export function WaveSlider({ bars = BARS, barClassName, className, ...options }:
               className={cn(
                 "h-14 w-full max-w-[5px] origin-center rounded-full",
                 dragging && !reduce && "will-change-transform",
-                !reduce &&
-                  "transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]",
+                !reduce && "transition-transform duration-200 ease-[var(--ease-out)]",
                 // /45 keeps the unfilled track above the 3:1 non-text contrast
                 // floor in both themes (measured 4.16 dark / 3.13 light)
                 filled ? "bg-accent3" : "bg-text-muted/45",

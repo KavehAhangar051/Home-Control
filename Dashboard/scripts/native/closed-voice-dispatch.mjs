@@ -73,7 +73,16 @@ final class ClosedVoiceDispatch {
                     .put("state", item.getBoolean("state") ? 1 : 0);
                 if (!item.isNull("timer")) frame.put("timer", item.getInt("timer"));
             } else {
-                frame.put("command", "batch_state").put("actions", actions);
+                JSONArray batchActions = new JSONArray();
+                for (int j = 0; j < actions.length(); j++) {
+                    JSONObject item = actions.getJSONObject(j);
+                    JSONObject entry = new JSONObject()
+                        .put("pin", item.getInt("pin"))
+                        .put("state", item.getBoolean("state"));
+                    if (!item.isNull("timer")) entry.put("timer", item.getInt("timer"));
+                    batchActions.put(entry);
+                }
+                frame.put("command", "batch_state").put("actions", batchActions);
             }
             String payload = frame.toString();
             String existing = commands.get(phrase);
@@ -193,7 +202,8 @@ final class ClosedVoiceDispatch {
                     JSONArray actions = frame.optJSONArray("actions");
                     if (actions == null) actions = new JSONArray().put(frame);
                     for (int i = 0; i < actions.length(); i++) {
-                        if (states.isNull(actions.getJSONObject(i).getString("pin"))) return;
+                        String pinKey = String.valueOf(actions.getJSONObject(i).get("pin"));
+                        if (states.isNull(pinKey)) return;
                     }
                     synchronized (ClosedVoiceDispatch.class) {
                         if (!valid(context) || finished.get()) return;

@@ -8,6 +8,8 @@ import {
 } from "@animate-ui/react/icons";
 import { m, type Variants } from "motion/react";
 
+import { EASE_IN_OUT } from "@/lib/ease";
+
 type BatteryFullProps = IconProps<keyof typeof animations>;
 
 const animations = {
@@ -18,32 +20,32 @@ const animations = {
       initial: { opacity: 1, scale: 1 },
       animate: {
         opacity: [1, 0.25, 1],
-        scale: [1, 0.85, 1],
-        transition: { duration: 0.5, ease: "easeInOut" },
+        scale: [1, 0.9, 1],
+        transition: { duration: 0.5, ease: EASE_IN_OUT },
       },
     },
     wave2: {
       initial: { opacity: 1, scale: 1 },
       animate: {
         opacity: [1, 0.25, 1],
-        scale: [1, 0.85, 1],
-        transition: { duration: 0.5, ease: "easeInOut", delay: 0.12 },
+        scale: [1, 0.9, 1],
+        transition: { duration: 0.5, ease: EASE_IN_OUT, delay: 0.12 },
       },
     },
     wave3: {
       initial: { opacity: 1, scale: 1 },
       animate: {
         opacity: [1, 0.25, 1],
-        scale: [1, 0.85, 1],
-        transition: { duration: 0.5, ease: "easeInOut", delay: 0.24 },
+        scale: [1, 0.9, 1],
+        transition: { duration: 0.5, ease: EASE_IN_OUT, delay: 0.24 },
       },
     },
     wave4: {
       initial: { opacity: 1, scale: 1 },
       animate: {
         opacity: [1, 0.25, 1],
-        scale: [1, 0.85, 1],
-        transition: { duration: 0.5, ease: "easeInOut", delay: 0.36 },
+        scale: [1, 0.9, 1],
+        transition: { duration: 0.5, ease: EASE_IN_OUT, delay: 0.36 },
       },
     },
   } satisfies Record<string, Variants>,
@@ -54,18 +56,18 @@ const animations = {
       initial: { opacity: 1, scale: 1 },
       animate: {
         opacity: 0,
-        scale: 0,
+        scale: 0.9,
         transition: {
           opacity: {
             duration: 0.2,
-            ease: "easeInOut",
+            ease: EASE_IN_OUT,
             repeat: 1,
             repeatType: "reverse",
             repeatDelay: 0.2,
           },
           scale: {
             duration: 0.2,
-            ease: "easeInOut",
+            ease: EASE_IN_OUT,
             repeat: 1,
             repeatType: "reverse",
             repeatDelay: 0.2,
@@ -77,11 +79,11 @@ const animations = {
       initial: { opacity: 1, scale: 1 },
       animate: {
         opacity: 0,
-        scale: 0,
+        scale: 0.9,
         transition: {
           opacity: {
             duration: 0.2,
-            ease: "easeInOut",
+            ease: EASE_IN_OUT,
             repeat: 1,
             repeatType: "reverse",
             repeatDelay: 0.2,
@@ -89,7 +91,7 @@ const animations = {
           },
           scale: {
             duration: 0.2,
-            ease: "easeInOut",
+            ease: EASE_IN_OUT,
             repeat: 1,
             repeatType: "reverse",
             repeatDelay: 0.2,
@@ -102,11 +104,11 @@ const animations = {
       initial: { opacity: 1, scale: 1 },
       animate: {
         opacity: 0,
-        scale: 0,
+        scale: 0.9,
         transition: {
           opacity: {
             duration: 0.2,
-            ease: "easeInOut",
+            ease: EASE_IN_OUT,
             repeat: 1,
             repeatType: "reverse",
             repeatDelay: 0.2,
@@ -114,7 +116,7 @@ const animations = {
           },
           scale: {
             duration: 0.2,
-            ease: "easeInOut",
+            ease: EASE_IN_OUT,
             repeat: 1,
             repeatType: "reverse",
             repeatDelay: 0.2,
@@ -127,11 +129,11 @@ const animations = {
       initial: { opacity: 1, scale: 1 },
       animate: {
         opacity: 0,
-        scale: 0,
+        scale: 0.9,
         transition: {
           opacity: {
             duration: 0.2,
-            ease: "easeInOut",
+            ease: EASE_IN_OUT,
             repeat: 1,
             repeatType: "reverse",
             repeatDelay: 0.2,
@@ -139,7 +141,7 @@ const animations = {
           },
           scale: {
             duration: 0.2,
-            ease: "easeInOut",
+            ease: EASE_IN_OUT,
             repeat: 1,
             repeatType: "reverse",
             repeatDelay: 0.2,

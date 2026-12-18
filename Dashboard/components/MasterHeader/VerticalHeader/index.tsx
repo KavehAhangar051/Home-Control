@@ -27,10 +27,10 @@ export default function VerticalHeader(props: MasterHeaderProps) {
                 aria-label="باز کردن منوی کناری"
                 className="group relative flex size-9 min-w-9 shrink-0 items-center justify-center rounded-lg bg-transparent p-0 text-sidebar-text hover:bg-sidebar-hover hover:text-sidebar-text aria-pressed:bg-transparent data-[state=on]:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
               >
-                <div className="flex items-center justify-center transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] scale-100 opacity-100 group-hover/toggle:scale-50 group-hover/toggle:opacity-0 group-focus-visible/toggle:scale-50 group-focus-visible/toggle:opacity-0">
+                <div className="flex items-center justify-center transition-[opacity,transform] duration-150 ease-[var(--ease-out)] scale-100 opacity-100 can-hover:group-hover/toggle:scale-95 can-hover:group-hover/toggle:opacity-0 group-focus-visible/toggle:scale-95 group-focus-visible/toggle:opacity-0 motion-reduce:transition-none">
                   <HousePlug className="size-4.5" aria-hidden="true" strokeWidth={1.5} />
                 </div>
-                <div className="absolute inset-0 flex items-center justify-center text-sidebar-muted scale-50 opacity-0 transition-[opacity,transform,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/toggle:scale-100 group-hover/toggle:opacity-100 group-hover/toggle:text-sidebar-text group-focus-visible/toggle:scale-100 group-focus-visible/toggle:opacity-100 group-focus-visible/toggle:text-sidebar-text">
+                <div className="absolute inset-0 flex items-center justify-center text-sidebar-muted scale-95 opacity-0 transition-[opacity,transform,color] duration-150 ease-[var(--ease-out)] can-hover:group-hover/toggle:scale-100 can-hover:group-hover/toggle:opacity-100 can-hover:group-hover/toggle:text-sidebar-text group-focus-visible/toggle:scale-100 group-focus-visible/toggle:opacity-100 group-focus-visible/toggle:text-sidebar-text motion-reduce:transition-none">
                   <PanelLeftClose
                     className="size-4.5 rotate-180"
                     aria-hidden="true"
@@ -55,7 +55,7 @@ export default function VerticalHeader(props: MasterHeaderProps) {
                   pressed={true}
                   onPressedChange={() => setIsSidebarCollapsed(true)}
                   aria-label="بستن منوی کناری"
-                  className="flex size-8 min-w-8 shrink-0 items-center justify-center rounded-lg bg-transparent p-0 text-sidebar-muted transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] hover:bg-sidebar-hover hover:text-sidebar-text aria-pressed:bg-transparent data-[state=on]:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                  className="flex size-8 min-w-8 shrink-0 items-center justify-center rounded-lg bg-transparent p-0 text-sidebar-muted transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.96] can-hover:hover:bg-sidebar-hover can-hover:hover:text-sidebar-text aria-pressed:bg-transparent data-[state=on]:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 motion-reduce:transition-none"
                 >
                   <PanelRightClose className="size-4" strokeWidth={1.5} />
                 </Toggle>

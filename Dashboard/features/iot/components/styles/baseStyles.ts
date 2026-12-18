@@ -1,3 +1,5 @@
+import { CSS_EASE_OUT } from "@/lib/ease";
+
 export function getBaseStyles(_isDark: boolean): string {
   return `
     /* Cursor semantics: interactive buttons/controls get pointer, text fields stay text */
@@ -13,7 +15,7 @@ export function getBaseStyles(_isDark: boolean): string {
 
     /* Dropdown, Input, & Form Controls — preserve visible WCAG focus rings and invalid states */
     select, input, textarea {
-      transition: border-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: border-color 0.15s ${CSS_EASE_OUT}, background-color 0.15s ${CSS_EASE_OUT};
     }
     select:focus-visible:not([aria-invalid="true"]):not(:user-invalid),
     input:focus-visible:not([aria-invalid="true"]):not(:user-invalid),

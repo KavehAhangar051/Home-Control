@@ -98,7 +98,7 @@ export default function ScrollToTopButton() {
                       >
                         <ArrowUp
                           strokeWidth={1.5}
-                          className="size-5 group-hover:-translate-y-0.5 transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transform-none motion-reduce:transition-none"
+                          className="size-5 can-hover:group-hover:-translate-y-0.5 transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transform-none motion-reduce:transition-none"
                         />
                       </m.button>
                     }

@@ -604,9 +604,9 @@ const HUE_GRADIENT =
 // the critically damped glide the thumb itself rides on.
 const LOUPE_LIFT: Transition = { type: "spring", stiffness: 520, damping: 24, mass: 0.6 };
 const LOUPE_DROP: Transition = { duration: 0.1, ease: EASE_OUT };
-const LOUPE_INITIAL = { opacity: 0, scale: 0.3, y: 16 } as const;
+const LOUPE_INITIAL = { opacity: 0, scale: 0.92, y: 16 } as const;
 const LOUPE_ANIMATE = { opacity: 1, scale: 1, y: 0, transition: LOUPE_LIFT } as const;
-const LOUPE_EXIT = { opacity: 0, scale: 0.3, y: 16, transition: LOUPE_DROP } as const;
+const LOUPE_EXIT = { opacity: 0, scale: 0.92, y: 16, transition: LOUPE_DROP } as const;
 const THUMB_SCALE_LIFTED = { scale: 0.78 } as const;
 const THUMB_SCALE_IDLE = { scale: 1 } as const;
 
@@ -1217,7 +1217,7 @@ export function ColorPickerPreset({
         commit();
       }}
       className={cn(
-        "relative size-7 sm:size-6 shrink-0 cursor-pointer rounded-full outline-none transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none motion-safe:pointer-fine:hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-foreground disabled:cursor-not-allowed",
+        "relative size-7 sm:size-6 shrink-0 cursor-pointer rounded-full outline-none transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none motion-safe:can-hover:hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-foreground disabled:cursor-not-allowed",
         className,
       )}
     >

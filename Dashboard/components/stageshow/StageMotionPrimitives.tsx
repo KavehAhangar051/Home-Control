@@ -336,7 +336,7 @@ export function StageConnector({
               transition: reducedMotion
                 ? "none"
                 : active
-                  ? "stroke-dashoffset 420ms var(--ease-stage-travel), opacity 140ms ease-out"
+                  ? "stroke-dashoffset 420ms var(--ease-stage-travel), opacity 140ms var(--ease-out)"
                   : "opacity 180ms var(--ease-out)",
             }}
           />
@@ -350,7 +350,7 @@ export function StageConnector({
               : active
                 ? "transition-[transform,opacity] duration-200 delay-340 [transition-timing-function:var(--ease-out)]"
                 : "transition-[transform,opacity] duration-150 [transition-timing-function:var(--ease-out)]",
-            active ? "scale-100 opacity-100" : "scale-50 opacity-0",
+            active ? "scale-100 opacity-100" : "scale-90 opacity-0",
           )}
         />
       </div>
@@ -381,7 +381,7 @@ export function StageConnector({
             transition: reducedMotion
               ? "none"
               : active
-                ? "stroke-dashoffset 440ms var(--ease-stage-travel), opacity 140ms ease-out"
+                ? "stroke-dashoffset 440ms var(--ease-stage-travel), opacity 140ms var(--ease-out)"
                 : "opacity 180ms var(--ease-out)",
           }}
         />
@@ -395,7 +395,7 @@ export function StageConnector({
             : active
               ? "transition-[transform,opacity] duration-200 delay-360 [transition-timing-function:var(--ease-out)]"
               : "transition-[transform,opacity] duration-150 [transition-timing-function:var(--ease-out)]",
-          active ? "scale-100 opacity-100" : "scale-50 opacity-0",
+          active ? "scale-100 opacity-100" : "scale-90 opacity-0",
         )}
       />
       {badge ? (

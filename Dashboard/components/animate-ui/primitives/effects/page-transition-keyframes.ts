@@ -1,3 +1,5 @@
+import { CSS_EASE_DRAWER, CSS_EASE_OUT } from "@/lib/ease";
+
 export const PAGE_TRANSITION_EFFECTS = [
   "fade",
   "slide",
@@ -153,6 +155,6 @@ export function buildPageTransitionEntranceKeyframes(
 
 export function getPageTransitionEntranceEasing(effect: PageTransitionEffectPreset): string {
   return effect === "slide" || effect === "push" || effect === "stack"
-    ? "cubic-bezier(0.32, 0.72, 0, 1)"
-    : "cubic-bezier(0.22, 1, 0.36, 1)";
+    ? CSS_EASE_DRAWER
+    : CSS_EASE_OUT;
 }

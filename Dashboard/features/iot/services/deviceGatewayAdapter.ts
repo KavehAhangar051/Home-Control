@@ -57,6 +57,12 @@ interface AnalogInputConfigHardwarePayload {
   res?: number;
 }
 
+export interface HardwareBatchPinAction {
+  pin: number;
+  state: boolean;
+  timer?: number;
+}
+
 /** Wire payload for every hardware command this dashboard sends (BLE, WebSocket, MQTT). */
 export interface HardwareCommandPayload {
   command: string;
@@ -64,7 +70,7 @@ export interface HardwareCommandPayload {
   state?: number;
   value?: number;
   timer?: number;
-  actions?: PinAction[];
+  actions?: HardwareBatchPinAction[];
   sint?: number;
   delta?: number;
   ath?: number;
@@ -409,8 +415,14 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       }
     });
 
+    const wsBatchActions: HardwareBatchPinAction[] = mqttActions.map((action) =>
+      action.timer !== undefined
+        ? { pin: Number(action.pin) | 0, state: action.state, timer: action.timer }
+        : { pin: Number(action.pin) | 0, state: action.state },
+    );
+
     return this.dispatchHardwareCommandWhenReady(
-      { command: "batch_state", actions: mqttActions },
+      { command: "batch_state", actions: wsBatchActions },
       () => this.deps.publishBatchPinCommand(mqttActions),
       this.canWaitForMqtt.batch,
     );
