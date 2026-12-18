@@ -2605,6 +2605,7 @@ function frame(now: number) {
           gpu.drawComputedBurst(b.webgpuResources, gpuFrameParams);
         } else {
           const hostInstances = b.webgpuResources.hostInstances;
+
           if (!hostInstances) throw new Error("WebGPU CPU-render buffer is unavailable");
 
           const visible = packGrainInstances(b, p, offX, offY, hostInstances);
