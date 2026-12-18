@@ -18,6 +18,7 @@ import type {
   SafetyAuditEntry,
   SafetyBlockReason,
   SanitizedHardwarePayload,
+  SanitizedGroupAction,
 } from "./types";
 
 interface EnvelopeRecord {
@@ -33,11 +34,17 @@ function copySanitized(value: SanitizedHardwarePayload): SanitizedHardwarePayloa
   const copy = { ...value, bleBytes: value.bleBytes?.slice() };
 
   if (value.groupActions) {
-    copy.groupActions = value.groupActions.map((action) => ({
-      target: action.target,
-      state: action.state,
-      timerSeconds: action.timerSeconds,
-    }));
+    copy.groupActions = value.groupActions.map((action) =>
+      action.kind === "dimmer"
+        ? {
+            kind: "dimmer",
+            target: action.target,
+            pwmResolution: action.pwmResolution,
+            pwmDuty: action.pwmDuty,
+            timerSeconds: action.timerSeconds,
+          }
+        : { target: action.target, state: action.state, timerSeconds: action.timerSeconds },
+    );
   }
 
   return copy;
@@ -70,6 +77,45 @@ export function consumeAuthorizedEnvelope(
   }
 
   return copySanitized(record.sanitized);
+}
+
+function sanitizePwm(
+  contract: FireIotSafetyContract,
+  resolution: number,
+  cap: number,
+  percent: number | undefined,
+  duty: number | undefined,
+  invert: boolean,
+): number | null {
+  const max = resolution === 8 ? 255 : resolution === 12 ? 4095 : -1;
+
+  if (
+    max < 0 ||
+    !Number.isInteger(cap) ||
+    cap < 0 ||
+    cap > max ||
+    (percent === undefined) === (duty === undefined) ||
+    (percent !== undefined && (!Number.isFinite(percent) || percent < 0 || percent > 100)) ||
+    (duty !== undefined && (!Number.isInteger(duty) || duty < 0 || duty > cap))
+  )
+    return null;
+  let pwm: bigint;
+
+  if (percent !== undefined) {
+    const p = BigInt(Math.round(percent));
+    pwm =
+      resolution === 8
+        ? contract.scaleDimmerU8(p, BigInt(cap))
+        : contract.scaleDimmerU12(p, BigInt(cap));
+
+    if (pwm !== (p * BigInt(cap)) / 100n) throw new RangeError("Invalid PWM contract result");
+  } else {
+    pwm = BigInt(duty ?? 0);
+  }
+
+  if (invert) pwm = resolution === 8 ? contract.invertPwmByte(pwm) : BigInt(max) - pwm;
+
+  return Number(pwm);
 }
 
 const DEFAULTS: Record<HardwareDeviceCategory, HardwareSafetyPolicy> = {
@@ -162,6 +208,9 @@ export class HardwareActionBoundary {
     if (!base || !targetKey || targetKey.length > 512 || !Number.isSafeInteger(now) || now < 0)
       return respond(false, "non_finite_input");
 
+    if (!["ui", "voice", "ai_agent", "automation"].includes(input.origin))
+      return respond(false, "invalid_origin");
+
     // Only a known, explicit local fault is a block. Diagnostic absence is not evidence.
     if (input.deviceState?.inFault || input.deviceState?.lockoutReason)
       return respond(false, "device_in_fault");
@@ -177,49 +226,26 @@ export class HardwareActionBoundary {
 
     try {
       if (input.category === "dimmer") {
-        const pct = input.brightnessPercent;
         const resolution = input.pwmResolution ?? 8;
-        const max = resolution === 8 ? 255 : resolution === 12 ? 4095 : -1;
         const cap = resolution === 8 ? (policy.maxPwmByte ?? 255) : (policy.maxPwm12 ?? 4095);
-        const duty = input.pwmDuty;
 
-        if (
-          max < 0 ||
-          !Number.isInteger(cap) ||
-          cap < 0 ||
-          cap > max ||
-          (pct === undefined) === (duty === undefined) ||
-          (pct !== undefined && (!Number.isFinite(pct) || pct < 0 || pct > 100)) ||
-          (duty !== undefined && (!Number.isInteger(duty) || duty < 0 || duty > cap))
-        )
-          return respond(false, "out_of_hardware_bounds");
+        const pwm = sanitizePwm(
+          this.contract,
+          resolution,
+          cap,
+          input.brightnessPercent,
+          input.pwmDuty,
+          policy.invertPwm === true,
+        );
 
-        let pwm: bigint;
+        if (pwm === null) return respond(false, "out_of_hardware_bounds");
+        sanitized.pwmDuty = pwm;
 
-        if (pct !== undefined) {
-          const percent = BigInt(Math.round(pct));
-          pwm =
-            resolution === 8
-              ? this.contract.scaleDimmerU8(percent, BigInt(cap))
-              : this.contract.scaleDimmerU12(percent, BigInt(cap));
-
-          if (pwm !== (percent * BigInt(cap)) / 100n)
-            throw new RangeError("Invalid PWM contract result");
-        } else {
-          // Validated integer raw duty preserves native 12-bit precision.
-          pwm = BigInt(duty ?? 0);
-        }
-
-        if (policy.invertPwm) {
-          pwm = resolution === 8 ? this.contract.invertPwmByte(pwm) : BigInt(max) - pwm;
-        }
-
-        sanitized.pwmDuty = Number(pwm);
-
-        if (resolution === 8) sanitized.pwmByte = Number(pwm);
+        if (resolution === 8) sanitized.pwmByte = pwm;
       } else if (input.category === "group") {
         const actions = input.groupActions;
         const targets = new Set<string>();
+        const group: SanitizedGroupAction[] = [];
 
         if (!actions || actions.length === 0 || actions.length > 64)
           return respond(false, "out_of_hardware_bounds");
@@ -230,7 +256,6 @@ export class HardwareActionBoundary {
             action.target.length > 128 ||
             action.target.trim() !== action.target ||
             targets.has(action.target) ||
-            (action.state !== "on" && action.state !== "off") ||
             (action.timerSeconds !== undefined &&
               (!Number.isSafeInteger(action.timerSeconds) ||
                 action.timerSeconds < -1 ||
@@ -238,13 +263,42 @@ export class HardwareActionBoundary {
           )
             return respond(false, "out_of_hardware_bounds");
           targets.add(action.target);
+
+          if (action.kind === "dimmer") {
+            const cap = action.maxPwm ?? (action.pwmResolution === 8 ? 255 : 4095);
+
+            const duty = sanitizePwm(
+              this.contract,
+              action.pwmResolution,
+              cap,
+              action.brightnessPercent,
+              action.pwmDuty,
+              false,
+            );
+
+            if (duty === null) return respond(false, "out_of_hardware_bounds");
+            group.push({
+              kind: "dimmer",
+              target: action.target,
+              pwmResolution: action.pwmResolution,
+              pwmDuty: duty,
+              timerSeconds: action.timerSeconds,
+            });
+          } else if (
+            (action.kind === undefined || action.kind === "relay") &&
+            (action.state === "on" || action.state === "off")
+          ) {
+            group.push({
+              target: action.target,
+              state: action.state,
+              timerSeconds: action.timerSeconds,
+            });
+          } else {
+            return respond(false, "out_of_hardware_bounds");
+          }
         }
 
-        sanitized.groupActions = actions.map((action) => ({
-          target: action.target,
-          state: action.state,
-          timerSeconds: action.timerSeconds,
-        }));
+        sanitized.groupActions = group;
       } else if (input.category === "thermostat") {
         const temp = input.targetTempC;
         const min = policy.minTempC ?? 16;

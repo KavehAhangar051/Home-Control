@@ -17,6 +17,7 @@ export type SafetyBlockReason =
   | "clock_moved_backwards"
   | "cooldown_active"
   | "non_finite_input"
+  | "invalid_origin"
   | "out_of_hardware_bounds"
   | "invalid_ble_payload"
   | "contract_violation"
@@ -51,10 +52,33 @@ export interface VerifiedApprovalProof {
 }
 
 export interface GroupRelayAction {
+  readonly kind?: "relay";
   readonly target: string;
   readonly state: "on" | "off";
   readonly timerSeconds?: number;
 }
+
+export interface GroupDimmerAction {
+  readonly kind: "dimmer";
+  readonly target: string;
+  readonly pwmResolution: 8 | 12;
+  readonly brightnessPercent?: number;
+  readonly pwmDuty?: number;
+  readonly maxPwm?: number;
+  readonly timerSeconds?: number;
+}
+
+export interface SanitizedGroupDimmerAction {
+  readonly kind: "dimmer";
+  readonly target: string;
+  readonly pwmResolution: 8 | 12;
+  readonly pwmDuty: number;
+  readonly timerSeconds?: number;
+}
+
+export type GroupAction = GroupRelayAction | GroupDimmerAction;
+
+export type SanitizedGroupAction = GroupRelayAction | SanitizedGroupDimmerAction;
 
 export interface HardwareCommandInput {
   deviceId?: string;
@@ -69,7 +93,7 @@ export interface HardwareCommandInput {
   brightnessPercent?: number;
   pwmResolution?: 8 | 12;
   pwmDuty?: number;
-  groupActions?: readonly GroupRelayAction[];
+  groupActions?: readonly GroupAction[];
   targetTempC?: number;
   state?: "on" | "off" | "open" | "close" | "stop" | "lock" | "unlock";
   bleBytes?: readonly number[];
@@ -79,7 +103,7 @@ export interface HardwareCommandInput {
 export interface SanitizedHardwarePayload {
   pwmByte?: number;
   pwmDuty?: number;
-  groupActions?: readonly GroupRelayAction[];
+  groupActions?: readonly SanitizedGroupAction[];
   targetDeciC?: number;
   targetTempC?: number;
   state?: HardwareCommandInput["state"];

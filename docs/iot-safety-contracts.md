@@ -33,7 +33,7 @@ No production transport has been connected to these primitives. Known write path
   BLE, WebSocket and MQTT; `localWs/client.ts` and `ble/client.ts` expose raw writers.
 - `features/lighting/hardwareDispatch.ts` writes directly to WebSocket or MQTT.
   Voice routes through `useAlwaysOnVoiceBridge.ts` and
-  `components/MasterHeader/VoiceCommandButton/`; workflow automation routes through
+  `components/MasterHeader/VoiceCommandButton/`; **native background voice also sends directly** in `scripts/native/closed-voice-dispatch.mjs` via a Java WebSocket, without entering this JavaScript guard or confirmation queue. Workflow automation routes through
   `features/iot/components/workflows/useWorkflowRuntime.ts`. Direct controls include
   `usePinOperations.ts` and composite thermostat, door and RGB cards.
 - Connection setup sends read-only hello, ping and state requests. Distinguishing
@@ -65,4 +65,9 @@ This is an application-level guardrail, not isolation from injected JavaScript i
 | Scenes | None; origin not carried end to end |
 | Workflows | None; origin not carried end to end |
 
-Presence, sync/get-state, subscriptions and ping are intended control-plane exclusions, but there is not yet a complete protocol-aware classifier. Atomic batches and transport fallback need one authorization per actual send without allowing double-send or partial application. Some lighting paths use 0–4095 duty values; the experimental guard now models 8- and 12-bit PWM but production lighting still bypasses it. The experimental group guard models bounded relay actions atomically per group key; it is not connected to a production group send. Cloud persistence and optimistic UI updates also need ordering relative to approval. **Do not interpret the modal or proof tests as transport integration.**
+Presence, sync/get-state, subscriptions and ping are intended control-plane exclusions, but there is not yet a complete protocol-aware classifier. Atomic batches and transport fallback need one authorization per actual send without allowing double-send or partial application. Some lighting paths use 0–4095 duty values; the experimental guard now models 8- and 12-bit PWM but production lighting still bypasses it. The experimental group guard models bounded relay and 8-/12-bit PWM actions atomically per group key; it is not connected to a production group send. `LiveDeviceSyncAdapter` now starts cloud persistence only after its ordinary transport send is accepted, and does not try another transport after an ambiguous BLE/WS write; explicit persistence-only operations still persist without a send. This is not approval or proof of device actuation. Optimistic Zustand updates, other persistence paths, and all raw writers still need authorization ordering. **Do not interpret the modal or proof tests as transport integration.**
+
+
+### Step 2E partial progress
+
+The experimental guard rejects missing or invalid origin values and validates mixed relay/PWM groups, but origin has **not** been threaded through the shared pin callbacks, and production voice, scene and workflow commands do not enqueue confirmations. `tests/iot-transport-wiring.test.mjs` tests the actual gateway adapter's limited persistence and fallback behavior using mock transports; it does not demonstrate guarded writes or the other requested paths. Native background voice can send even when the JavaScript UI is not running and needs its own mediated confirmation design. MQTT QoS 1 can redeliver messages; a local one-use envelope cannot guarantee exactly-once device actuation.

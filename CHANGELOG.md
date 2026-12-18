@@ -1,6 +1,6 @@
 ## Dashboard 1.55.25 — Passive IoT observations
 
-- Record bounded transport-scoped GPIO observations for diagnostics and add an experimental target-key guard, 12-bit PWM/group validation and confirmation queue. Production actuator writers remain unguarded; observations are not authorization evidence.
+- Record bounded transport-scoped GPIO observations for diagnostics and add an experimental target-key guard, mixed relay/PWM group validation and confirmation queue. Defer gateway cloud persistence until transport acceptance and stop cross-transport retry after ambiguous BLE/WS writes. Production actuator writers remain unguarded; observations are not authorization evidence.
 
 ## Dashboard 1.55.24 — Experimental approval primitives
 

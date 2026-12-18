@@ -123,3 +123,68 @@ test("group approval binds every target, value and timer", () => {
   });
   assert.equal(approveConfirmation(changed.challengeId), true);
 });
+
+test("mixed PWM and relay groups validate every member before any authorization", () => {
+  const guard = new HardwareActionBoundary();
+  const command = {
+    ...base,
+    category: "group",
+    groupActions: [
+      { target: "2", state: "on" },
+      { kind: "dimmer", target: "3", pwmResolution: 12, pwmDuty: 2049 },
+      { kind: "dimmer", target: "4", pwmResolution: 8, brightnessPercent: 100 },
+    ],
+  };
+  for (const bad of [4096, -1, NaN, Infinity, 10.5]) {
+    const changed = {
+      ...command,
+      groupActions: [command.groupActions[0], { ...command.groupActions[1], pwmDuty: bad }],
+    };
+    assert.equal(guard.evaluateAndAuthorize(changed).verdict.allowed, false);
+  }
+  const result = guard.evaluateAndAuthorize(command);
+  assert.equal(result.verdict.allowed, true);
+  command.groupActions[1].pwmDuty = 1;
+  result.verdict.sanitized.groupActions[2].pwmDuty = 3;
+  const sealed = consumeAuthorizedEnvelope(result.envelope, "mqtt", "test-group");
+  assert.equal(sealed.groupActions[1].pwmDuty, 2049);
+  assert.equal(sealed.groupActions[2].pwmDuty, 255);
+});
+
+test("missing or unknown origin fails closed even with a registered proof", () => {
+  const guard = new HardwareActionBoundary();
+  const command = { ...base, category: "relay", state: "on", origin: undefined };
+  assert.equal(guard.evaluateAndCommit(command).reason, "invalid_origin");
+  const challenge = issueConfirmationChallenge(command);
+  enqueueConfirmationChallenge(challenge, (proof) => {
+    assert.equal(
+      guard.evaluateAndCommit({ ...command, approvalProof: proof }).reason,
+      "invalid_origin",
+    );
+  });
+  assert.equal(approveConfirmation(challenge.challengeId), true);
+});
+
+test("PWM group approval cannot be reused for changed duty or resolution", () => {
+  const guard = new HardwareActionBoundary();
+  const command = {
+    ...base,
+    origin: "voice",
+    category: "group",
+    groupActions: [{ kind: "dimmer", target: "3", pwmResolution: 12, pwmDuty: 2049 }],
+  };
+  const challenge = issueConfirmationChallenge(command);
+  enqueueConfirmationChallenge(challenge, (proof) => {
+    const changed = {
+      ...command,
+      groupActions: [{ ...command.groupActions[0], pwmDuty: 2050 }],
+      approvalProof: proof,
+    };
+    assert.equal(guard.evaluateAndCommit(changed).reason, "requires_explicit_user_confirmation");
+    assert.equal(
+      guard.evaluateAndCommit({ ...command, approvalProof: proof }).reason,
+      "requires_explicit_user_confirmation",
+    );
+  });
+  assert.equal(approveConfirmation(challenge.challengeId), true);
+});
