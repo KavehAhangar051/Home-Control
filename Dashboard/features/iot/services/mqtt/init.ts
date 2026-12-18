@@ -1,6 +1,7 @@
-import { deviceTelemetryTracker } from "@/lib/iot/safety-boundary/device-telemetry-tracker";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
+import { deviceTelemetryTracker } from "@/lib/iot/safety-boundary/device-telemetry-tracker";
 import { readKvSync } from "@/lib/localDb/indexedKv";
+import { logicalOutput, logicalOutputSnapshot } from "../../utils/outputPolarity";
 import { getIoTStoreSnapshot, type IoTStoreBridge } from "../storeBridge";
 import {
   getMqttClient,
@@ -521,9 +522,16 @@ export function createMqttMessageHandler(
         `[MQTT] Received ${label} from ESP32: pin=${parsedState.pinId} state=${parsedState.state}${parsedState.value !== undefined ? ` value=${parsedState.value}` : ""}`,
       );
 
-      deps.queueStateUpdate(parsedState.pinId, parsedState.state, {
-        analogValue: parsedState.value,
-        clearAnalogOnOff: parsedState.value === undefined && !parsedState.state,
+      const snapshot = deps.getSnapshot();
+      const logical = logicalOutput(
+        snapshot.segments.find((s) => s.pin === parsedState.pinId),
+        parsedState.state,
+        parsedState.value,
+        parsedState.resolution ?? snapshot.pinsPwmResolution[parsedState.pinId],
+      );
+      deps.queueStateUpdate(parsedState.pinId, logical.state, {
+        analogValue: logical.value,
+        clearAnalogOnOff: logical.value === undefined && !logical.state,
         resolution: parsedState.resolution,
         clearAutoOffTimer: true,
       });
@@ -531,20 +539,26 @@ export function createMqttMessageHandler(
       const snapshot = deps.getSnapshot();
       logMqttDebug(`[MQTT] Received full state sync from ESP32:`, parsedState.states);
 
-      if (parsedState.values && snapshot.setPinsStateAndAnalogValues) {
-        snapshot.setPinsStateAndAnalogValues(parsedState.states, parsedState.values);
+      const { states, values } = logicalOutputSnapshot(
+        snapshot,
+        parsedState.states,
+        parsedState.values,
+        parsedState.resolutions,
+      );
+      if (values && snapshot.setPinsStateAndAnalogValues) {
+        snapshot.setPinsStateAndAnalogValues(states, values);
       } else {
-        snapshot.setPinsState(parsedState.states);
+        snapshot.setPinsState(states);
 
-        if (parsedState.values) {
-          snapshot.setPinsAnalogValue(parsedState.values);
+        if (values) {
+          snapshot.setPinsAnalogValue(values);
         }
       }
 
       snapshot.setAutoOffRemaining(parsedState.timers);
 
-      if (parsedState.values) {
-        const syncedValues = parsedState.values;
+      if (values) {
+        const syncedValues = values;
         snapshot.setPinsLastNonZeroValue((prev) => {
           let changed = false;
           let next = prev;

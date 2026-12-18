@@ -1,4 +1,3 @@
-import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
 import type { Segment } from "@/features/iot";
 import {
   clampAnalogValue,
@@ -6,6 +5,8 @@ import {
   getLocalWs,
   isAnalogOutputSegment,
   isCloudflareEnabled,
+  outputDuty,
+  outputState,
   percentToAnalogDuty,
   publishAnalogOutputCommand,
   publishBatchPinCommand,
@@ -13,6 +14,7 @@ import {
   updateBatchPinsOnCloudflare,
   useIoTStore,
 } from "@/features/iot";
+import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
 
 export interface LightingFrameEntry {
   segment: Segment;
@@ -94,16 +96,18 @@ export function dispatchLightingFrame(
       stateUpdates[pin] = targetDuty > 0;
       analogUpdates[pin] = targetDuty;
 
-      if (previousAnalogDuty.get(pin) !== targetDuty) {
-        previousAnalogDuty.set(pin, targetDuty);
-        analogActions.push({ pin, value: targetDuty });
+      const wireDuty = outputDuty(entry.segment, targetDuty, resolution);
+      if (previousAnalogDuty.get(pin) !== wireDuty) {
+        previousAnalogDuty.set(pin, wireDuty);
+        analogActions.push({ pin, value: wireDuty });
       }
     } else {
       stateUpdates[pin] = entry.state;
 
-      if (previousDigitalState.get(pin) !== entry.state) {
-        previousDigitalState.set(pin, entry.state);
-        digitalActions.push({ pin, state: entry.state });
+      const wireState = outputState(entry.segment, entry.state);
+      if (previousDigitalState.get(pin) !== wireState) {
+        previousDigitalState.set(pin, wireState);
+        digitalActions.push({ pin, state: wireState });
       }
     }
   }

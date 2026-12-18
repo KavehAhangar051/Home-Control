@@ -37,6 +37,7 @@ import {
   isLightingOutputSegment,
   type OutputDeviceCategory,
 } from "@/features/iot/utils/outputDevice";
+import { outputDuty, outputState } from "@/features/iot/utils/outputPolarity";
 import {
   canBridgeUserEditHardwareConfig,
   getActiveAuthUserSnapshot,
@@ -125,6 +126,7 @@ export function useSegmentManagement({
       stateLabels?: SegmentStateLabels,
       outputCategory?: OutputDeviceCategory,
       digitalInputConfig?: DigitalInputSegmentOptions,
+      invertOutput?: boolean,
     ) => {
       if (!ensureHardwareEditPermission(`segment:add:${title || type}`)) {
         return;
@@ -147,6 +149,7 @@ export function useSegmentManagement({
           stateLabels,
           outputCategory,
           digitalInputConfig,
+          invertOutput,
           isVirtual: virtualOptions?.isVirtual,
           nodeId: virtualOptions?.nodeId,
           remotePin: virtualOptions?.remotePin,
@@ -182,7 +185,7 @@ export function useSegmentManagement({
           ? {
               pwmResolution: created.pwmResolution,
               pwmFrequency: created.pwmFrequency,
-              initialValue: created.analogValue ?? 0,
+              initialValue: outputDuty(created, created.analogValue ?? 0),
             }
           : undefined;
 
@@ -203,7 +206,7 @@ export function useSegmentManagement({
             remotePin: created.remotePin,
             id: created.id,
             type: created.type,
-            initState: false,
+            initState: outputState(created, false),
             analogOptions: pwmMeta,
             analogInputOptions: adcMeta,
           };
@@ -217,7 +220,7 @@ export function useSegmentManagement({
               created.id,
               created.type,
               Number(created.pin) | 0,
-              false,
+              outputState(created, false),
               pwmMeta,
               adcMeta,
             );
