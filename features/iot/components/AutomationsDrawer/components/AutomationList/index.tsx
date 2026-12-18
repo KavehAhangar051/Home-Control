@@ -13,6 +13,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { Automation } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { isPendingTimerTimestamp } from "@/features/iot/utils/automationSchedule";
+import { EASE_OUT } from "@/lib/ease";
 import { useOptionalAutomationContext } from "../../context/AutomationContext";
 import { DAYS_MAP } from "../AutomationForm/constants";
 
@@ -250,7 +251,7 @@ export default function AutomationList({
           fade
           initial={dashboardMotionDisabled ? false : undefined}
           slide={{ direction: "up", offset: 6 }}
-          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.18, ease: EASE_OUT }}
         >
           <Card
             role="status"

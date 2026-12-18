@@ -7,7 +7,7 @@ import { TextCascade } from "@/components/motion/text-cascade";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { CloudUpload, WifiOff } from "@/components/ui/hugeicons-groups/shell";
-import { SPRING_PRESS } from "@/lib/ease";
+import { EASE_OUT, SPRING_PRESS } from "@/lib/ease";
 
 interface LowDataModeBannerProps {
   lowDataMode: boolean;
@@ -22,7 +22,7 @@ const ALERT_LAYOUT =
   "!grid !grid-cols-[1.25rem_minmax(0,1fr)_auto] !items-start !gap-x-3 !gap-y-1 !px-4 !py-3.5 text-start";
 
 const ACTION_BUTTON_CLASS =
-  "inline-flex min-h-11 items-center justify-center rounded-md bg-accent3 px-3 py-2 text-xs font-medium text-accent3-foreground transition-colors hover:bg-accent3-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 max-sm:w-full";
+  "inline-flex min-h-11 items-center justify-center rounded-md bg-accent3 px-3 py-2 text-xs font-medium text-accent3-foreground transition-colors duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:bg-accent3-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 max-sm:w-full";
 
 interface WarningBannerCardProps {
   icon: React.ReactNode;
@@ -47,7 +47,7 @@ function WarningBannerCard({
     <Effect
       fade
       slide={{ direction: "down", offset: 6 }}
-      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.2, ease: EASE_OUT }}
       className="w-full"
     >
       <Alert dir="rtl" variant="warning" className={ALERT_LAYOUT}>

@@ -45,7 +45,7 @@ const DEFAULT_BLUR_PX = 8;
 const MAX_BLUR_PX = 16;
 
 const DEFAULT_EFFECT_TRANSITION: Transition = {
-  duration: 0.32,
+  duration: 0.24,
   ease: EASE_OUT,
 };
 

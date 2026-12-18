@@ -77,7 +77,7 @@ function PinToggle({
         pressed={isPinOn}
         {...buttonProps}
         aria-label={ariaLabel}
-        className={`switch-toggle flex size-full items-center justify-center rounded-xl px-3 py-5 text-center font-sans text-sm font-semibold text-text-primary transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation ${surfaceTone}`}
+        className={`switch-toggle flex size-full items-center justify-center rounded-xl px-3 py-5 text-center font-sans text-sm font-semibold text-text-primary transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation ${surfaceTone}`}
       >
         <span className="min-w-0 truncate" title={segment.title}>
           {segment.title}
@@ -91,7 +91,7 @@ function PinToggle({
       pressed={isPinOn}
       {...buttonProps}
       aria-label={ariaLabel}
-      className={`switch-toggle group/tile relative flex flex-col items-stretch justify-between size-full text-start whitespace-normal font-sans transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation ${radiusClass} ${density.container} ${surfaceTone}`}
+      className={`switch-toggle group/tile relative flex flex-col items-stretch justify-between size-full text-start whitespace-normal font-sans transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation ${radiusClass} ${density.container} ${surfaceTone}`}
     >
       {/* Top Row: Device Icon Badge & Title */}
       <div

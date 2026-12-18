@@ -388,7 +388,7 @@ export function createToggle(host: HTMLElement, initial: ToggleProps = {}): Togg
     host.style.transitionProperty =
       effect === "standard" && !dashboardMotionReduced() ? "background-color, transform" : "none";
     host.style.transitionDuration = motionEnabled ? "220ms" : "0ms";
-    host.style.transitionTimingFunction = "ease-out";
+    host.style.transitionTimingFunction = "cubic-bezier(0.23, 1, 0.32, 1)";
     ditherTrack.canvas.style.visibility = usesDitherTrack ? "visible" : "hidden";
     ditherTrack.canvas.style.transform =
       usesDitherTrack &&

@@ -40,7 +40,7 @@ export default function HorizontalVoiceButton({
     >
       <Mic
         aria-hidden="true"
-        className={`size-4 transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${isListening && !reduceMotion ? "animate-pulse scale-110" : !reduceMotion ? "md:group-hover:scale-110" : ""}`}
+        className={`size-4 transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${isListening && !reduceMotion ? "animate-pulse scale-110" : !reduceMotion ? "can-hover:group-hover:scale-110" : ""}`}
       />
     </m.button>
   );

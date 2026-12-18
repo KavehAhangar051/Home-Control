@@ -4,6 +4,7 @@ import { useSortable } from "@dnd-kit/react/sortable";
 import React, { useCallback, useMemo } from "react";
 import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { CSS_EASE_OUT } from "@/lib/ease";
 import { getSegmentGridLayout } from "../../workspace/core/gridUtils";
 import type { SortableSegmentCardProps } from "../core/types";
 import { useSegmentDensity } from "../hooks/useSegmentDensity";
@@ -13,8 +14,8 @@ import PlaceholderCard from "./PlaceholderCard";
 const SEGMENT_SPAN_CLASS = "sm:[grid-column:span_var(--segment-span,1)/span_var(--segment-span,1)]";
 
 const SORTABLE_ANIMATED_TRANSITION = {
-  duration: 280,
-  easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+  duration: 240,
+  easing: CSS_EASE_OUT,
 } as const;
 
 type SegmentCardStyle = React.CSSProperties & { "--segment-span": number };
@@ -208,7 +209,7 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
       ref={setCardRef}
       style={style}
       data-sortable-card
-      className={`relative h-full ${dissolving ? "transition-none" : "transition-opacity duration-200"} ${SEGMENT_SPAN_CLASS} ${isSettingsOpen ? "z-40" : ""}`}
+      className={`relative h-full ${dissolving ? "transition-none" : "transition-opacity duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"} ${SEGMENT_SPAN_CLASS} ${isSettingsOpen ? "z-40" : ""}`}
     >
       <ActiveCard
         {...props}

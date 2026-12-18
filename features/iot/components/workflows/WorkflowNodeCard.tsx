@@ -505,7 +505,7 @@ export default React.memo(function WorkflowNodeCard({
         initial={shouldAnimateMotion ? WORKFLOW_NODE_INITIAL : false}
         animate={resolveCanvasNodeMotionState(shouldAnimateMotion, isDragging, 0, 1.018)}
         transition={isDragging ? SPRING_MOUSE : SPRING_PANEL}
-        className={`relative flex size-full flex-col rounded-2xl border bg-card-bg-solid text-start transition-colors duration-150 ease-out [backface-visibility:hidden] ${borderClass}`}
+        className={`relative flex size-full flex-col rounded-2xl border bg-card-bg-solid text-start transition-colors duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [backface-visibility:hidden] ${borderClass}`}
       >
         <NodePerimeterSpark
           active={outputSignal}

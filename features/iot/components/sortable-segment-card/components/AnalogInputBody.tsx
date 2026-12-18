@@ -210,7 +210,7 @@ function AnalogInputBody({
   return (
     <div
       data-animate-icon-parent
-      className={`flex flex-col justify-between size-full text-start transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${radiusClass} ${density.container} ${surfaceTone}`}
+      className={`flex flex-col justify-between size-full text-start transition-[background-color,border-color,color] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${radiusClass} ${density.container} ${surfaceTone}`}
     >
       <div
         className={`flex items-center gap-2.5 @sm/segment:gap-3 w-full min-w-0 ${topRowInsetClass}`}
@@ -293,7 +293,7 @@ function AnalogInputBody({
                     className={`relative w-full overflow-hidden rounded-md border border-border-color bg-secondary ${isUltraCompact ? "h-2.5" : "h-3"}`}
                   >
                     <div
-                      className={`h-full w-full origin-left transition-[transform,background-color] duration-200 ease-out ${isAlertHigh ? "bg-accent3" : "bg-accent3/75"}`}
+                      className={`h-full w-full origin-left transition-[transform,background-color] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none ${isAlertHigh ? "bg-accent3" : "bg-accent3/75"}`}
                       style={meterFillStyle}
                     />
                     {showSegmentSettingsMenus && hasThreshold && highPct > lowPct && (
@@ -320,7 +320,7 @@ function AnalogInputBody({
                 type="button"
                 onClick={handleInstantRead}
                 aria-label={`خواندن آنی ${segment.title}`}
-                className={`flex shrink-0 items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-accent3/60 hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation size-11 min-h-11 min-w-11`}
+                className={`flex shrink-0 items-center justify-center rounded-lg border border-border-color bg-secondary text-text-secondary transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:border-accent3/60 hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation size-11 min-h-11 min-w-11`}
               >
                 <RefreshCw
                   className={`${isUltraCompact ? "size-3" : "size-3.5"} ${isRefreshing ? "animate-spin text-accent3" : ""}`}

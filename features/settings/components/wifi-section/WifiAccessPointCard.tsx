@@ -13,6 +13,7 @@ import type { WifiAccessPointConfig } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
 import { isCloudflareEnabled } from "@/features/iot";
 import { soundManager } from "@/lib/audio";
+import { EASE_OUT } from "@/lib/ease";
 import { WifiPasswordInput } from "./WifiPasswordInput";
 import {
   getUtf8ByteLength,
@@ -299,7 +300,7 @@ export function WifiAccessPointCard() {
               key="wifi-ap-editor"
               fade
               slide={{ direction: "up", offset: 6 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.2, ease: EASE_OUT }}
             >
               <WifiAccessPointEditor
                 tempSsid={tempSsid}
@@ -326,11 +327,7 @@ export function WifiAccessPointCard() {
               />
             </Effect>
           ) : (
-            <Effect
-              key="wifi-ap-summary"
-              fade
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            >
+            <Effect key="wifi-ap-summary" fade transition={{ duration: 0.18, ease: EASE_OUT }}>
               <div className="flex min-w-0 flex-col gap-2 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:gap-y-3">
                 <div className="min-w-0 flex-1 space-y-1 text-start">
                   <p className="break-words text-sm font-semibold text-text-primary">

@@ -19,6 +19,7 @@ import {
   validateAnalogRangeRuleList,
   validateRuleActionList,
 } from "@/features/iot";
+import { EASE_OUT } from "@/lib/ease";
 import type { ConditionAction } from "./ConditionActionItem";
 import { ConditionSegment } from "./ConditionSegment";
 import { ConditionSegmentFilters } from "./ConditionSegmentFilters";
@@ -87,7 +88,7 @@ export default function ConditionsSection() {
         <Effect
           fade
           slide={{ direction: "up", offset: 6 }}
-          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.18, ease: EASE_OUT }}
           className="space-y-1.5 rounded-xl border border-dashed border-border-color bg-card-bg-solid px-fluid-md py-fluid-lg text-center sm:rounded-2xl"
         >
           <Settings2 className="mx-auto size-5 text-text-muted opacity-50 sm:size-6" />

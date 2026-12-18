@@ -5,6 +5,7 @@ import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { useBridgeAuthUser, useIoTStore, validateVoiceCommandPhrase } from "@/features/iot";
 import { canBridgeUserUseVoice } from "@/lib/authSessionBridge";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
+import { EASE_OUT } from "@/lib/ease";
 import { SpeechModelManager } from "./SpeechModelManager";
 import { VoiceCommandEditCard, VoiceCommandViewCard } from "./VoiceCommandCard";
 import { VoiceTranscriptOverlay } from "./VoiceTranscriptOverlay";
@@ -137,7 +138,7 @@ export default function VoiceCommandsSection() {
               key="voice-empty-state"
               fade
               slide={{ direction: "up", offset: 6 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.18, ease: EASE_OUT }}
               className="text-center py-fluid-lg px-fluid-md bg-card-bg-solid border border-dashed border-border-color rounded-2xl space-y-fluid-unit"
             >
               <p className="text-xs font-medium text-text-secondary">هنوز فرمان سفارشی ندارید</p>
