@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { ResizableSidebar } from "@/components/microinteractions";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
+import { GraphCanvas, GraphCanvasGrid, GraphCanvasPlane } from "@/components/ui/graph-canvas";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
@@ -264,9 +265,8 @@ export default function WorkflowStudio({
             ) : null
           }
         >
-          <section
+          <GraphCanvas
             ref={containerRef}
-            dir="ltr"
             aria-label="بوم طراحی گردش کار"
             onPointerDown={studio.handleCanvasPointerDown}
             onContextMenu={studio.handleCanvasContextMenu}
@@ -277,19 +277,12 @@ export default function WorkflowStudio({
             }}
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleCanvasDrop}
-            style={{
-              touchAction: "none",
-              overscrollBehavior: "none",
-            }}
-            className={`relative min-h-0 w-full flex-1 overflow-clip ${
-              studio.isPanning ? "cursor-grabbing" : "cursor-default"
-            }`}
+            className={`min-h-0 ${studio.isPanning ? "cursor-grabbing" : "cursor-default"}`}
           >
             {/* GPU-composited dot grid layer */}
-            <div
+            <GraphCanvasGrid
               ref={studio.gridLayerRef}
-              aria-hidden="true"
-              className="pointer-events-none absolute z-0 will-change-transform"
+              className="will-change-transform"
               style={studio.initialGridStyle}
             />
             {/* Mobile & Tablet Connecting Banner */}
@@ -356,16 +349,7 @@ export default function WorkflowStudio({
             </AnimatePresence>
 
             {/* Transformed Infinite Plane */}
-            <div
-              ref={studio.worldPlaneRef}
-              style={{
-                transform: `translate3d(${wf.viewport.x}px, ${wf.viewport.y}px, 0) scale3d(${wf.viewport.zoom}, ${wf.viewport.zoom}, 1)`,
-                transformOrigin: "0 0",
-                willChange: "transform",
-                backfaceVisibility: "hidden",
-              }}
-              className="pointer-events-none absolute top-0 left-0 size-0 overflow-visible"
-            >
+            <GraphCanvasPlane ref={studio.worldPlaneRef} viewport={wf.viewport}>
               <WorkflowWiresSvg
                 nodes={wf.nodes}
                 edges={wf.edges}
@@ -418,10 +402,10 @@ export default function WorkflowStudio({
                   />
                 </div>
               ))}
-            </div>
+            </GraphCanvasPlane>
 
             {footerSlot ? createPortal(footerControls, footerSlot) : footerControls}
-          </section>
+          </GraphCanvas>
         </ResizableSidebar>
       </div>
     </div>

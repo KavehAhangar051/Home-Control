@@ -20,7 +20,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Container } from "@/components/ui/grid";
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
-import { Sliders } from "@/components/ui/hugeicons-groups/shell";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { useDashboard, useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import {
@@ -748,22 +747,33 @@ function AutomationCanvasSection() {
           ariaLabel="زیربخش‌های اتوماسیون‌ها"
         />
         {canEditHardware && (
-          <div className="flex justify-end border-t border-border-color pt-1.5">
+          <fieldset
+            aria-label="نوع گردش کار"
+            className="flex flex-wrap gap-2 border-t border-border-color pt-1.5"
+          >
             <Button
               type="button"
               size="sm"
-              variant="outline"
-              aria-expanded={showConditions}
+              variant={showConditions ? "outline" : "secondary"}
+              aria-pressed={!showConditions}
+              onClick={() => setInputRulesVisible(false)}
+            >
+              گردش‌های مرورگر
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={showConditions ? "secondary" : "outline"}
+              aria-pressed={showConditions}
               aria-controls={inputRulesOpened ? inputRulesId : undefined}
               onClick={() => {
                 setInputRulesOpened(true);
-                setInputRulesVisible((visible) => !visible);
+                setInputRulesVisible(true);
               }}
             >
-              <Sliders aria-hidden="true" className="size-4" />
-              {showConditions ? "گردش‌های مرورگر" : "بوم قواعد برد"}
+              قواعد برد
             </Button>
-          </div>
+          </fieldset>
         )}
       </div>
       <Activity mode={showConditions ? "hidden" : "visible"}>
