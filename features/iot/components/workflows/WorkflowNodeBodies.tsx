@@ -36,6 +36,31 @@ const WEEKDAYS_PERSIAN = [
   { day: 5, label: "ج" },
 ] as const;
 
+function ConditionOutputSelect({
+  node,
+  onUpdateNode,
+}: Pick<SegmentNodeBodyProps, "node" | "onUpdateNode">) {
+  return (
+    <Select
+      size="xs"
+      aria-label="زمان ارسال سیگنال شرط"
+      value={node.conditionOutput ?? "level"}
+      onPointerDown={(event) => event.stopPropagation()}
+      onChange={(event) => {
+        const value = event.target.value;
+        if (value === "level" || value === "enter" || value === "exit" || value === "change") {
+          onUpdateNode(node.id, { conditionOutput: value });
+        }
+      }}
+    >
+      <option value="level">تا وقتی شرط برقرار است</option>
+      <option value="enter">هنگام برقرار شدن شرط</option>
+      <option value="exit">هنگام از بین رفتن شرط</option>
+      <option value="change">در هر دو تغییر</option>
+    </Select>
+  );
+}
+
 export interface SegmentNodeBodyProps {
   node: WorkflowNode;
   linkedSegment: Segment | undefined;
@@ -135,7 +160,7 @@ export function SegmentNodeBody({
       </div>
 
       {isAnalogIn ? (
-        <div className="rounded-lg border border-border-color bg-bg-main px-2 py-1 text-[10px] text-text-secondary">
+        <div className="min-h-0 overflow-y-auto rounded-lg border border-border-color bg-bg-main px-2 py-1 text-[10px] text-text-secondary">
           سنسور آنالوگ ADC ·{" "}
           <span dir="ltr" className="font-mono font-bold tabular-nums text-text-primary">
             {adcPercent}% (~{adcVoltage}V)
@@ -252,9 +277,10 @@ export function SegmentNodeBody({
               />
             </label>
           )}
+          {analogCondition && <ConditionOutputSelect node={node} onUpdateNode={onUpdateNode} />}
         </div>
       ) : isReadOnlyIn ? (
-        <div className="rounded-lg border border-border-color bg-bg-main px-2 py-1 text-[10px] text-text-secondary">
+        <div className="min-h-0 overflow-y-auto rounded-lg border border-border-color bg-bg-main px-2 py-1 text-[10px] text-text-secondary">
           <span>سطح سیگنال: {isPinOn ? "فعال (۱)" : "غیرفعال (۰)"}</span>
           {linkedSegment.type === "input" && (
             <Select
@@ -280,6 +306,9 @@ export function SegmentNodeBody({
               <option value="active">شرط: ورودی فعال (۱)</option>
               <option value="inactive">شرط: ورودی غیرفعال (۰)</option>
             </Select>
+          )}
+          {linkedSegment.type === "input" && node.digitalInputExpectedState !== undefined && (
+            <ConditionOutputSelect node={node} onUpdateNode={onUpdateNode} />
           )}
         </div>
       ) : (
