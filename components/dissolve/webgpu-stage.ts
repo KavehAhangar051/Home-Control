@@ -228,6 +228,7 @@ type GpuCanvasContext = {
   getCurrentTexture: () => GpuTexture;
   unconfigure?: () => void;
 };
+
 type NavigatorWithGpu = Navigator & { gpu?: GpuEntry };
 
 type WebGPUBurstResources = {
@@ -260,6 +261,7 @@ const BUFFER_USAGE = {
   UNIFORM: 0x0040,
   STORAGE: 0x0080,
 };
+
 const TEXTURE_USAGE = { COPY_DST: 0x02, TEXTURE_BINDING: 0x04, RENDER_ATTACHMENT: 0x10 };
 
 const COMPUTE_VARIANT_IDS: Record<WebGPUGrainStep, number> = {
@@ -678,6 +680,7 @@ export class WebGPUDissolveStage {
 
     // SAFETY: Chromium exposes navigator.gpu in WebGPU-capable environments; the feature check below handles absent support.
     const gpu = (navigator as NavigatorWithGpu).gpu;
+
     if (!gpu) return null;
 
     const canvas = document.createElement("canvas");
@@ -702,11 +705,13 @@ export class WebGPUDissolveStage {
         getContext(contextId: "webgpu"): GpuCanvasContext | null;
       }
     ).getContext("webgpu");
+
     if (!context) return null;
 
     document.body.appendChild(canvas);
     const stage = new WebGPUDissolveStage(canvas, context, gpu);
     void stage.initialize().catch(() => stage.disable());
+
     return stage;
   }
 
@@ -722,11 +727,14 @@ export class WebGPUDissolveStage {
 
   private async initialize(): Promise<void> {
     const adapter = await this.gpu.requestAdapter({ powerPreference: "high-performance" });
+
     if (!adapter) throw new Error("WebGPU adapter unavailable");
 
     const device = await adapter.requestDevice();
+
     if (this.disposed) {
       device.destroy();
+
       return;
     }
 
@@ -735,6 +743,7 @@ export class WebGPUDissolveStage {
 
     const computeModule = device.createShaderModule({ code: COMPUTE_WGSL });
     const renderModule = device.createShaderModule({ code: RENDER_WGSL });
+
     const [computePipeline, renderPipeline] = await Promise.all([
       device.createComputePipelineAsync({
         layout: "auto",
@@ -762,6 +771,7 @@ export class WebGPUDissolveStage {
 
     if (this.disposed) {
       device.destroy();
+
       return;
     }
 
