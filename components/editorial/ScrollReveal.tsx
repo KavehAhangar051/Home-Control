@@ -29,15 +29,20 @@ export function ScrollReveal({
   React.useEffect(() => {
     if (reduceMotion) {
       setVisible(true);
+
       return;
     }
 
     const el = ref.current;
+
     if (!el) return;
+
     if (typeof IntersectionObserver === "undefined") {
       setVisible(true);
+
       return;
     }
+
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -51,6 +56,7 @@ export function ScrollReveal({
       { threshold: 0.12, rootMargin: "0px 0px -8% 0px" },
     );
     observer.observe(el);
+
     return () => observer.disconnect();
   }, [reduceMotion]);
 
@@ -59,7 +65,10 @@ export function ScrollReveal({
       ref={ref}
       data-reveal={isVisible ? "visible" : "hidden"}
       className={cn("ed-reveal", isVisible && "is-visible", className)}
-      style={{ ...style, "--index": index } as React.CSSProperties}
+      style={
+        // SAFETY: React.CSSProperties omits CSS custom properties; the .ed-reveal styles consume --index.
+        { ...style, "--index": index } as React.CSSProperties
+      }
       {...rest}
     >
       {children}
