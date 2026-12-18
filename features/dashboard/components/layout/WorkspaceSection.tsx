@@ -15,12 +15,12 @@ import { HoldConfirmButton } from "@/components/microinteractions/hold-confirm";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { TextReveal } from "@/components/motion/text-reveal";
 import { Alert } from "@/components/reui/alert";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Container } from "@/components/ui/grid";
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { Sliders } from "@/components/ui/hugeicons-groups/shell";
-import { Workflow } from "@/components/ui/hugeicons-groups/welcome";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { useDashboard, useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import {
@@ -722,29 +722,15 @@ const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
   );
 });
 
-const WORKFLOW_EDITOR_TABS = [
-  {
-    id: "workflow",
-    title: "بوم گردش کاری",
-    compactTitle: "بوم گردش کاری",
-    icon: Workflow,
-  },
-  {
-    id: "conditions",
-    title: "شرط‌ها و ورودی‌ها",
-    compactTitle: "شرط‌ها و ورودی‌ها",
-    icon: Sliders,
-  },
-] as const;
-
 function AutomationCanvasSection() {
   const { handleTogglePin, handleSetPinState } = useDashboardActions();
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
   const setTab = useIoTStore((state) => state.setActiveAutomationsTab);
-  const [editor, setEditor] = React.useState<"workflow" | "conditions">("workflow");
-  const { visitedTabs, markVisited } = useVisitedTabs(editor);
-  const showConditions = canEditHardware && editor === "conditions";
+  const [inputRulesOpened, setInputRulesOpened] = React.useState(false);
+  const [inputRulesVisible, setInputRulesVisible] = React.useState(false);
+  const inputRulesId = React.useId();
+  const showConditions = canEditHardware && inputRulesVisible;
 
   return (
     <div dir="rtl" className="relative flex size-full min-h-0 flex-1 flex-col overflow-hidden">
@@ -756,15 +742,22 @@ function AutomationCanvasSection() {
           ariaLabel="زیربخش‌های اتوماسیون‌ها"
         />
         {canEditHardware && (
-          <SubsectionTabs
-            items={WORKFLOW_EDITOR_TABS}
-            activeId={editor}
-            onSelect={(next) => {
-              markVisited(next);
-              setEditor(next);
-            }}
-            ariaLabel="ابزارهای محیط گردش کاری"
-          />
+          <div className="flex justify-end border-t border-border-color pt-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-expanded={showConditions}
+              aria-controls={inputRulesOpened ? inputRulesId : undefined}
+              onClick={() => {
+                setInputRulesOpened(true);
+                setInputRulesVisible((visible) => !visible);
+              }}
+            >
+              <Sliders aria-hidden="true" className="size-4" />
+              {showConditions ? "بازگشت به بوم" : "قوانین برد و ورودی‌ها"}
+            </Button>
+          </div>
         )}
       </div>
       <Activity mode={showConditions ? "hidden" : "visible"}>
@@ -776,11 +769,15 @@ function AutomationCanvasSection() {
           />
         </div>
       </Activity>
-      {canEditHardware && visitedTabs.has("conditions") && (
+      {canEditHardware && inputRulesOpened && (
         <Activity mode={showConditions ? "visible" : "hidden"}>
-          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          <section
+            id={inputRulesId}
+            aria-label="قوانین برد و ورودی‌ها"
+            className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
+          >
             <ConditionsSection />
-          </div>
+          </section>
         </Activity>
       )}
     </div>
