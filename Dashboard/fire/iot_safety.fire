@@ -1,0 +1,46 @@
+-- Scalar bounds only; they do not establish physical device state or user intent.
+def next_telemetry_slot(i: u64, capacity: u64) : u64
+  requires capacity > 0
+  requires i < capacity
+  ensures result < capacity
+:= (i + 1) % capacity
+
+def invert_pwm_byte(b: u64) : u64
+  requires b <= 255
+  ensures result <= 255
+:= 255 - b
+
+def scale_dimmer_u8(percent: u64, cap_byte: u64) : u64
+  requires percent <= 100
+  requires cap_byte <= 255
+  ensures result <= 255
+  ensures result <= cap_byte
+:= (percent * cap_byte) / 100
+
+def validate_thermostat_deci_c(target_deci: u64, min_deci: u64, max_deci: u64) : u64
+  requires min_deci >= 100
+  requires max_deci <= 350
+  requires min_deci <= target_deci
+  requires target_deci <= max_deci
+  ensures result >= 100
+  ensures result <= 350
+:= target_deci
+
+def assert_cooldown_ready(last_ms: u64, now_ms: u64, cooldown_ms: u64) : u64
+  requires now_ms >= last_ms
+  requires now_ms - last_ms >= cooldown_ms
+  ensures result >= cooldown_ms
+:= now_ms - last_ms
+
+theorem telemetry_slot_wraps(c: u64) : c > 0 -> next_telemetry_slot(c - 1, c) = 0 := by decide
+theorem telemetry_slot_advances(i: u64, c: u64) : i < c -> i + 1 < c -> next_telemetry_slot(i, c) = i + 1 := by decide
+theorem pwm_invert_involutive(b: u64) : b <= 255 -> invert_pwm_byte(invert_pwm_byte(b)) = b := by decide
+theorem dimmer_zero_is_zero(cap: u64) : cap <= 255 -> scale_dimmer_u8(0, cap) = 0 := by decide
+theorem dimmer_full_hits_cap(cap: u64) : cap <= 255 -> scale_dimmer_u8(100, cap) = cap := by decide
+theorem zero_cooldown_same_tick(t: u64) : assert_cooldown_ready(t, t, 0) = 0 := by decide
+
+#eval next_telemetry_slot(7, 8)
+#eval invert_pwm_byte(213)
+#eval scale_dimmer_u8(50, 255)
+#eval validate_thermostat_deci_c(225, 160, 300)
+#eval assert_cooldown_ready(100, 135, 30)
