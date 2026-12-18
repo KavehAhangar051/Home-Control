@@ -31,6 +31,7 @@ export interface WorkflowNode {
   analogInputCondition?: { hysteresis?: number } & (
     | { operator: "gte" | "lte"; percent: number }
     | { operator: "between"; minPercent: number; maxPercent: number }
+    | { operator: "between_raw"; minValue: number; maxValue: number; resolution: number }
   );
   actionMode?: WorkflowActionMode;
   groupName?: string;
