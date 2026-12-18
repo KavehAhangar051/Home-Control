@@ -508,11 +508,18 @@ export function createWorkflowGraphEvaluator(
                 (!hasIncoming || anyIncomingTrue) &&
                 typeof sample === "number" &&
                 Number.isFinite(sample) &&
-                Number.isFinite(condition.percent) &&
-                condition.percent >= 0 &&
-                condition.percent <= 100 &&
-                ((condition.operator === "gte" && sample >= condition.percent) ||
-                  (condition.operator === "lte" && sample <= condition.percent)),
+                (condition.operator === "between"
+                  ? Number.isFinite(condition.minPercent) &&
+                    Number.isFinite(condition.maxPercent) &&
+                    condition.minPercent >= 0 &&
+                    condition.maxPercent <= 100 &&
+                    sample >= condition.minPercent &&
+                    sample <= condition.maxPercent
+                  : Number.isFinite(condition.percent) &&
+                    condition.percent >= 0 &&
+                    condition.percent <= 100 &&
+                    ((condition.operator === "gte" && sample >= condition.percent) ||
+                      (condition.operator === "lte" && sample <= condition.percent))),
             );
           } else if (compiled.digitalInputExpectedState !== undefined) {
             output =
