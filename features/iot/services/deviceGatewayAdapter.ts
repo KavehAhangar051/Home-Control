@@ -30,6 +30,7 @@ import type {
   SinglePinSyncOptions,
 } from "./ports";
 import { getIoTStoreSnapshot } from "./storeBridge";
+import { MAX_BATCH_ACTIONS } from "./mqtt/protocol";
 import {
   type AnalogInputSegmentOptions,
   normalizeAnalogInputConfig,
@@ -106,6 +107,14 @@ interface LiveDeviceSyncDependencies {
 }
 
 const WS_OPEN_READY_STATE = 1;
+
+function isWirePin(pin: string): boolean {
+  return /^(0|[1-9]\d{0,2})$/.test(pin) && Number(pin) <= 255;
+}
+
+function isWireTimer(value: number | undefined): boolean {
+  return value === undefined || (Number.isSafeInteger(value) && value >= -1 && value <= 2147483647);
+}
 
 /**
  * Deep multi-transport production adapter:
@@ -331,6 +340,9 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     state: boolean,
     options?: SinglePinSyncOptions,
   ): Promise<boolean> {
+    if (!isWirePin(pin) || (state !== true && state !== false) || !isWireTimer(options?.autoOff))
+      return false;
+
     const wsPayload = {
       command: "set_state",
       pin: Number(pin) | 0,
@@ -367,6 +379,14 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     value: number,
     options?: AnalogPinSyncOptions,
   ): Promise<boolean> {
+    if (
+      !isWirePin(pin) ||
+      !Number.isFinite(value) ||
+      value < 0 ||
+      value > 4095 ||
+      !isWireTimer(options?.autoOff)
+    )
+      return false;
     const clampedValue = Math.min(4095, Math.max(0, Math.round(value)));
 
     const wsPayload: AnalogPinHardwarePayload = {
@@ -406,9 +426,22 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     actions: Array<{ targetPin: string; actionOn: boolean }>,
     options?: BatchPinSyncOptions,
   ): Promise<boolean> {
-    if (actions.length === 0) return false;
+    if (actions.length === 0 || actions.length > MAX_BATCH_ACTIONS) return false;
+    const pins = new Set<string>();
+
+    for (const action of actions) {
+      if (
+        !isWirePin(action.targetPin) ||
+        pins.has(action.targetPin) ||
+        (action.actionOn !== true && action.actionOn !== false)
+      )
+        return false;
+      pins.add(action.targetPin);
+    }
 
     const { mqttActions, cfActions } = this.partitionBatchActions(actions);
+
+    if (mqttActions.some((action) => !isWireTimer(action.timer))) return false;
 
     const wsBatchActions: HardwareBatchPinAction[] = mqttActions.map((action) =>
       action.timer !== undefined

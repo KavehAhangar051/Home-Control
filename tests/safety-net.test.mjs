@@ -436,7 +436,8 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
     const only = { persistenceOnly: true };
     assert.equal(await adapter.syncSinglePin("2", true, only), false);
     assert.equal(await adapter.syncSinglePin("3", true, only), false);
-    assert.equal(await adapter.syncAnalogPin("5", 5000, only), true);
+    assert.equal(await adapter.syncAnalogPin("5", 5000, only), false);
+    assert.equal(await adapter.syncAnalogPin("5", 4095, only), true);
     assert.equal(await adapter.syncAnalogPin("5", 20.6, { persist: false }), true);
     assert.deepEqual(writes, [["3", true], ["5", 4095]]);
     assert.deepEqual(sent, [["5", 21]]);
@@ -675,7 +676,7 @@ describe("Phase 1 Safety Net: IoT Store, Local WS Client, Playlist & AP Validati
 });
 
 describe("Phases 2-9 Hardening: Circuit Breaker, Retries, Consistency & Sizing", () => {
-  it("keeps optimistic pin state when command dispatch fails or throws (single & batch)", async () => {
+  it("keeps existing pin state when command dispatch fails or throws (single & batch)", async () => {
     useIoTStore.getState().setPinsState({ 2: false, 4: true });
 
     const failedSingle = await executeSinglePinUpdate(
@@ -692,7 +693,7 @@ describe("Phases 2-9 Hardening: Circuit Breaker, Retries, Consistency & Sizing",
       },
     );
     assert.equal(failedSingle, false);
-    assert.equal(useIoTStore.getState().pinsState["2"], true);
+    assert.equal(useIoTStore.getState().pinsState["2"], false);
 
     const failedBatch = await executeBatchPinUpdate(
       [
@@ -709,8 +710,8 @@ describe("Phases 2-9 Hardening: Circuit Breaker, Retries, Consistency & Sizing",
       },
     );
     assert.equal(failedBatch, false);
-    assert.equal(useIoTStore.getState().pinsState["2"], true);
-    assert.equal(useIoTStore.getState().pinsState["4"], false);
+    assert.equal(useIoTStore.getState().pinsState["2"], false);
+    assert.equal(useIoTStore.getState().pinsState["4"], true);
   });
 
   it("trips CircuitBreaker OPEN after threshold failures and recovers cleanly via HALF_OPEN", async () => {
