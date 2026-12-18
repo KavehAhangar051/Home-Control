@@ -447,20 +447,26 @@ export function useWorkflowStudio({
     setSelectedEdgeId(null);
   }, []);
 
-  const handleCopyInputRules = React.useCallback(() => {
-    if (!canBridgeUserEditHardwareConfig(getActiveAuthUserSnapshot())) return;
-    const currentSegments = useIoTStore.getState().segments;
-    setStudioState((previous) => {
-      const drafts = planWorkflowRuleMigration(currentSegments, previous.workflows).flatMap(
-        (candidate) => (candidate.status === "ready" ? [makeWorkflowRuleDraft(candidate)] : []),
-      );
-      if (!drafts.length) return previous;
-      return { workflows: [...previous.workflows, ...drafts], activeWorkflowId: drafts[0].id };
-    });
-    setSelectedNodeId(null);
-    setSelectedEdgeId(null);
-    setConnectingFromId(null);
-  }, [setConnectingFromId]);
+  const handleCopyInputRules = React.useCallback(
+    (sourceId?: string) => {
+      if (!canBridgeUserEditHardwareConfig(getActiveAuthUserSnapshot())) return;
+      const currentSegments = useIoTStore.getState().segments;
+      setStudioState((previous) => {
+        const drafts = planWorkflowRuleMigration(currentSegments, previous.workflows).flatMap(
+          (candidate) =>
+            candidate.status === "ready" && (!sourceId || candidate.source.id === sourceId)
+              ? [makeWorkflowRuleDraft(candidate)]
+              : [],
+        );
+        if (!drafts.length) return previous;
+        return { workflows: [...previous.workflows, ...drafts], activeWorkflowId: drafts[0].id };
+      });
+      setSelectedNodeId(null);
+      setSelectedEdgeId(null);
+      setConnectingFromId(null);
+    },
+    [setConnectingFromId],
+  );
 
   const handleSelectWorkflow = React.useCallback(
     (id: string) => {

@@ -19,61 +19,71 @@ interface MigrationBranch {
 
 type MigrationCandidate =
   | { source: Segment; status: "ready"; branches: MigrationBranch[] }
-  | { source: Segment; status: "unsupported" | "already-copied" };
+  | { source: Segment; status: "unsupported"; reason: string }
+  | { source: Segment; status: "already-copied"; workflowId: string };
 
-function isSupportedAction(action: RuleAction): boolean {
+function getUnsupportedActionReason(action: RuleAction): string | undefined {
   const mode = action.actionType ?? 0;
   const delay = action.delay ?? 0;
-  const supportedTiming =
-    (mode === 0 && delay === 0) ||
-    (mode === 1 && Number.isInteger(delay) && delay >= 1 && delay <= 60);
-  return (
-    (action.actionKind === undefined || action.actionKind === "segment") &&
-    typeof action.actionOn === "boolean" &&
-    supportedTiming &&
-    action.reqHold === 0 &&
-    !action.conditions?.length &&
-    action.targetValue == null &&
-    action.analogMode === undefined &&
-    action.stepDelta === undefined &&
-    !action.powerToggle &&
-    !action.effectConfig &&
-    !action.httpRequest
-  );
+  if (action.actionKind === "http" || action.httpRequest) return "درخواست HTTP";
+  if (action.conditions?.length) return "شرط تکمیلی روی عملیات";
+  if (action.reqHold !== 0) return "نگه‌داشتن یا الگوی ورودی";
+  if (mode === 2) return "فرمان مدت‌دار";
+  if (
+    !(
+      (mode === 0 && delay === 0) ||
+      (mode === 1 && Number.isInteger(delay) && delay >= 1 && delay <= 60)
+    )
+  )
+    return "زمان‌بندی ناسازگار";
+  if (
+    action.targetValue != null ||
+    action.analogMode !== undefined ||
+    action.stepDelta !== undefined ||
+    action.powerToggle ||
+    action.effectConfig
+  )
+    return "عملیات آنالوگ یا افکت خروجی";
+  if (
+    typeof action.actionOn !== "boolean" ||
+    (action.actionKind !== undefined && action.actionKind !== "segment")
+  )
+    return "عملیات نامعتبر";
 }
 
 function planBranches(
   source: Segment,
   rule: SegmentRule,
   byPin: ReadonlyMap<string, Segment | null>,
-): MigrationBranch[] | null {
+): MigrationBranch[] | string {
   const branches: MigrationBranch[] = [];
   const append = (entries: readonly RuleAction[], trigger: MigrationBranch["trigger"]) => {
     const seen = new Set<string>();
     const actions: MigrationBranch["actions"] = [];
     for (const entry of entries) {
       const target = byPin.get(entry.targetPin);
-      if (
-        !isSupportedAction(entry) ||
-        !target ||
-        target.type !== "gpio_toggle" ||
-        target.mode === "push" ||
-        (target.auto_off ?? 0) !== 0 ||
-        seen.has(target.pin)
-      )
-        return false;
+      const reason = getUnsupportedActionReason(entry);
+      if (reason) return reason;
+      if (!target) return "خروجی پیدا نشد یا پایه تکراری است";
+      if (target.type !== "gpio_toggle" || target.mode === "push" || (target.auto_off ?? 0) !== 0) {
+        return "نوع یا تایمر خروجی پشتیبانی نمی‌شود";
+      }
+      if (seen.has(target.pin)) return "فرمان تکراری برای یک خروجی در همان شاخه";
       seen.add(target.pin);
       actions.push({ target, on: entry.actionOn, delay: entry.delay ?? 0 });
     }
     if (actions.length) branches.push({ trigger, actions });
-    return true;
+    return undefined;
   };
 
   if (source.type === "input" && !rule.analogRanges?.length) {
     for (const expectedState of [true, false]) {
       const actions = (expectedState ? rule.highActions : rule.lowActions) ?? [];
-      if (!append(actions, { digitalInputExpectedState: expectedState, conditionOutput: "enter" }))
-        return null;
+      const reason = append(actions, {
+        digitalInputExpectedState: expectedState,
+        conditionOutput: "enter",
+      });
+      if (reason) return reason;
     }
   } else if (
     isAnalogInputSegment(source) &&
@@ -84,10 +94,10 @@ function planBranches(
     const maxAdc = getAdcMaxValue(resolution);
     for (const range of rule.analogRanges ?? []) {
       const { minValue, maxValue, hysteresis } = range;
+      if (range.enabled === false) return "بازهٔ غیرفعال";
+      if (range.conditions?.length) return "شرط تکمیلی روی بازه";
+      if (range.proportionalActions?.length) return "کنترل تناسبی";
       if (
-        range.enabled === false ||
-        range.conditions?.length ||
-        range.proportionalActions?.length ||
         !Number.isInteger(minValue) ||
         !Number.isInteger(maxValue) ||
         minValue < 0 ||
@@ -97,7 +107,7 @@ function planBranches(
         hysteresis < 0 ||
         hysteresis > getMaxAnalogHysteresis(resolution)
       )
-        return null;
+        return "حدود بازه یا هیسترزیس نامعتبر است";
 
       for (const edge of ["enter", "exit"] as const) {
         const actions = getAnalogRangeActions(range, edge).map((action) => ({
@@ -106,30 +116,28 @@ function planBranches(
           actionOn: action.actionState ?? true,
           reqHold: 0,
         }));
-        if (
-          !append(actions, {
-            conditionOutput: edge,
-            analogInputCondition: {
-              operator: "between_raw",
-              minValue,
-              maxValue,
-              hysteresis,
-              resolution,
-            },
-          })
-        )
-          return null;
+        const reason = append(actions, {
+          conditionOutput: edge,
+          analogInputCondition: {
+            operator: "between_raw",
+            minValue,
+            maxValue,
+            hysteresis,
+            resolution,
+          },
+        });
+        if (reason) return reason;
       }
     }
   }
-  return branches;
+  return branches.length ? branches : "قانون قابل کپی برای این نوع ورودی پیدا نشد";
 }
 
 export function planWorkflowRuleMigration(
   segments: Segment[],
   workflows: readonly WorkflowDefinition[],
 ): MigrationCandidate[] {
-  const copiedIds = new Set(workflows.map((workflow) => workflow.copiedInputRuleId));
+  const copiedIds = new Map(workflows.map((workflow) => [workflow.copiedInputRuleId, workflow.id]));
   const byPin = new Map<string, Segment | null>();
   for (const segment of segments) {
     if (segment.pin && segment.type !== "placeholder") {
@@ -145,14 +153,20 @@ export function planWorkflowRuleMigration(
       !(rule.highActions?.length || rule.lowActions?.length || rule.analogRanges?.length)
     )
       continue;
-    if (copiedIds.has(source.id)) {
-      result.push({ source, status: "already-copied" });
+    const workflowId = copiedIds.get(source.id);
+    if (workflowId) {
+      result.push({ source, status: "already-copied", workflowId });
       continue;
     }
 
-    const branches = byPin.get(source.pin) === source ? planBranches(source, rule, byPin) : null;
+    const planned =
+      byPin.get(source.pin) === source
+        ? planBranches(source, rule, byPin)
+        : "پایهٔ ورودی نامعتبر یا تکراری است";
     result.push(
-      branches?.length ? { source, status: "ready", branches } : { source, status: "unsupported" },
+      typeof planned === "string"
+        ? { source, status: "unsupported", reason: planned }
+        : { source, status: "ready", branches: planned },
     );
   }
   return result;
