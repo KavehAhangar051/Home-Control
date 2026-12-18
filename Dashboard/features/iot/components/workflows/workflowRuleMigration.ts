@@ -1,4 +1,9 @@
-import type { RuleAction, Segment, SegmentRule } from "@/features/iot/hooks/store/types";
+import type {
+  RuleAction,
+  RuleGuardCondition,
+  Segment,
+  SegmentRule,
+} from "@/features/iot/hooks/store/types";
 import {
   clampAdcResolution,
   getAdcMaxValue,
@@ -9,12 +14,18 @@ import { getAnalogRangeActions } from "@/features/iot/utils/analogRangeActions";
 import { createEmptyWorkflow, createWorkflowId, createWorkflowNode } from "./workflowEngine";
 import type { WorkflowDefinition, WorkflowNode } from "./workflowTypes";
 
+interface MigrationGuard {
+  logic: "and" | "or";
+  inputs: Array<{ segment: Segment; expected: boolean }>;
+}
+
 interface MigrationBranch {
   trigger: Pick<
     WorkflowNode,
     "digitalInputExpectedState" | "analogInputCondition" | "conditionOutput"
   >;
-  actions: Array<{ target: Segment; on: boolean; delay: number }>;
+  guard?: MigrationGuard;
+  actions: Array<{ target: Segment; on: boolean; delay: number; guard?: MigrationGuard }>;
 }
 
 type MigrationCandidate =
@@ -26,7 +37,6 @@ function getUnsupportedActionReason(action: RuleAction): string | undefined {
   const mode = action.actionType ?? 0;
   const delay = action.delay ?? 0;
   if (action.actionKind === "http" || action.httpRequest) return "درخواست HTTP";
-  if (action.conditions?.length) return "شرط تکمیلی روی عملیات";
   if (action.reqHold !== 0) return "نگه‌داشتن یا الگوی ورودی";
   if (mode === 2) return "فرمان مدت‌دار";
   if (
@@ -51,13 +61,37 @@ function getUnsupportedActionReason(action: RuleAction): string | undefined {
     return "عملیات نامعتبر";
 }
 
+function planGuard(
+  conditions: readonly RuleGuardCondition[] | undefined,
+  logic: "and" | "or" | undefined,
+  byPin: ReadonlyMap<string, Segment | null>,
+): MigrationGuard | string | undefined {
+  const inputs: MigrationGuard["inputs"] = [];
+  for (const condition of conditions ?? []) {
+    if (condition.enabled === false) continue;
+    if (condition.parameter !== "digital_input")
+      return "فقط شرط تکمیلی وضعیت ورودی دیجیتال قابل کپی است";
+    const segment = byPin.get(condition.sourcePin?.trim() ?? "");
+    if (segment?.type !== "input" || typeof condition.expectedState !== "boolean") {
+      return "ورودی مرجع شرط تکمیلی نامعتبر است";
+    }
+    inputs.push({ segment, expected: condition.expectedState });
+  }
+  if (inputs.length > 8) return "تعداد شرط‌های تکمیلی بیش از ظرفیت گره منطقی است";
+  return inputs.length ? { logic: logic === "or" ? "or" : "and", inputs } : undefined;
+}
+
 function planBranches(
   source: Segment,
   rule: SegmentRule,
   byPin: ReadonlyMap<string, Segment | null>,
 ): MigrationBranch[] | string {
   const branches: MigrationBranch[] = [];
-  const append = (entries: readonly RuleAction[], trigger: MigrationBranch["trigger"]) => {
+  const append = (
+    entries: readonly RuleAction[],
+    trigger: MigrationBranch["trigger"],
+    guard?: MigrationGuard,
+  ) => {
     const seen = new Set<string>();
     const actions: MigrationBranch["actions"] = [];
     for (const entry of entries) {
@@ -70,9 +104,11 @@ function planBranches(
       }
       if (seen.has(target.pin)) return "فرمان تکراری برای یک خروجی در همان شاخه";
       seen.add(target.pin);
-      actions.push({ target, on: entry.actionOn, delay: entry.delay ?? 0 });
+      const actionGuard = planGuard(entry.conditions, entry.conditionLogic, byPin);
+      if (typeof actionGuard === "string") return actionGuard;
+      actions.push({ target, on: entry.actionOn, delay: entry.delay ?? 0, guard: actionGuard });
     }
-    if (actions.length) branches.push({ trigger, actions });
+    if (actions.length) branches.push({ trigger, actions, guard });
     return undefined;
   };
 
@@ -95,7 +131,8 @@ function planBranches(
     for (const range of rule.analogRanges ?? []) {
       const { minValue, maxValue, hysteresis } = range;
       if (range.enabled === false) return "بازهٔ غیرفعال";
-      if (range.conditions?.length) return "شرط تکمیلی روی بازه";
+      const rangeGuard = planGuard(range.conditions, range.conditionLogic, byPin);
+      if (typeof rangeGuard === "string") return rangeGuard;
       if (range.proportionalActions?.length) return "کنترل تناسبی";
       if (
         !Number.isInteger(minValue) ||
@@ -116,16 +153,20 @@ function planBranches(
           actionOn: action.actionState ?? true,
           reqHold: 0,
         }));
-        const reason = append(actions, {
-          conditionOutput: edge,
-          analogInputCondition: {
-            operator: "between_raw",
-            minValue,
-            maxValue,
-            hysteresis,
-            resolution,
+        const reason = append(
+          actions,
+          {
+            conditionOutput: edge,
+            analogInputCondition: {
+              operator: "between_raw",
+              minValue,
+              maxValue,
+              hysteresis,
+              resolution,
+            },
           },
-        });
+          rangeGuard,
+        );
         if (reason) return reason;
       }
     }
@@ -179,42 +220,60 @@ export function makeWorkflowRuleDraft(
   const draft = createEmptyWorkflow(`پیش‌نویس شرط: ${source.title}`);
   draft.copiedInputRuleId = source.id;
   let y = 0;
-  for (const branch of branches) {
-    const trigger = createWorkflowNode({
-      payload: { kind: "segment", segmentId: source.id },
-      x: 0,
-      y,
+  const node = (kind: WorkflowNode["kind"], x: number, row: number, segment?: Segment) =>
+    createWorkflowNode({
+      payload: { kind, segmentId: segment?.id },
+      x,
+      y: row,
       zIndex: 1,
-      segments: [source],
+      segments: segment ? [segment] : [],
     });
-    draft.nodes.push({
-      ...trigger,
-      ...branch.trigger,
-      actionMode: "condition_only",
-    });
-    for (const action of branch.actions) {
-      let sourceId = trigger.id;
-      if (action.delay > 0) {
-        const timer = createWorkflowNode({
-          payload: { kind: "timer" },
-          x: 320,
-          y,
-          zIndex: 1,
-          segments: [],
-        });
-        draft.nodes.push({ ...timer, timerMode: "delay", timerSeconds: action.delay });
-        draft.edges.push({ id: createWorkflowId("edge"), sourceId, targetId: timer.id });
-        sourceId = timer.id;
-      }
-      const target = createWorkflowNode({
-        payload: { kind: "segment", segmentId: action.target.id },
-        x: action.delay > 0 ? 640 : 320,
-        y,
-        zIndex: 1,
-        segments: [action.target],
+  const connect = (sourceId: string, targetId: string, targetPortIndex = 0) => {
+    draft.edges.push({ id: createWorkflowId("edge"), sourceId, targetId, targetPortIndex });
+  };
+  const addGuard = (guard: MigrationGuard | undefined, sourceId: string, x: number) => {
+    if (!guard) return { sourceId, x };
+    const row = y;
+    const merge = node("logic_and", x + 640, row);
+    const group =
+      guard.inputs.length > 1
+        ? node(guard.logic === "or" ? "logic_or" : "logic_and", x + 320, row + 192)
+        : null;
+    draft.nodes.push({ ...merge, inputCount: 2 });
+    if (group) draft.nodes.push({ ...group, inputCount: guard.inputs.length });
+    connect(sourceId, merge.id);
+    for (const [index, input] of guard.inputs.entries()) {
+      const sensor = node("segment", x, row + 192 * (index + 1), input.segment);
+      draft.nodes.push({
+        ...sensor,
+        actionMode: "condition_only",
+        digitalInputExpectedState: input.expected,
+        conditionOutput: "level",
       });
+      connect(sensor.id, group?.id ?? merge.id, group ? index : 1);
+    }
+    if (group) connect(group.id, merge.id, 1);
+    y += 192 * guard.inputs.length;
+    return { sourceId: merge.id, x: x + 960 };
+  };
+
+  for (const branch of branches) {
+    const trigger = node("segment", 0, y, source);
+    draft.nodes.push({ ...trigger, ...branch.trigger, actionMode: "condition_only" });
+    const branchInput = addGuard(branch.guard, trigger.id, 320);
+    for (const action of branch.actions) {
+      const row = y;
+      let { sourceId, x } = addGuard(action.guard, branchInput.sourceId, branchInput.x);
+      if (action.delay > 0) {
+        const timer = node("timer", x, row);
+        draft.nodes.push({ ...timer, timerMode: "delay", timerSeconds: action.delay });
+        connect(sourceId, timer.id);
+        sourceId = timer.id;
+        x += 320;
+      }
+      const target = node("segment", x, row, action.target);
       draft.nodes.push({ ...target, actionMode: action.on ? "turn_on" : "turn_off" });
-      draft.edges.push({ id: createWorkflowId("edge"), sourceId, targetId: target.id });
+      connect(sourceId, target.id);
       y += 192;
     }
   }
