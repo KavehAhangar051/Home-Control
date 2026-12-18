@@ -5,6 +5,7 @@ import React, { useCallback } from "react";
 import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Card, CardContent } from "@/components/ui/card";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { CSS_EASE_OUT } from "@/lib/ease";
 import { getSegmentGridLayout } from "../../workspace/core/gridUtils";
 import type { SortableGroupProps } from "../core/types";
@@ -51,6 +52,7 @@ function SortableGroup({
   const sortableData = React.useMemo(() => ({ group: id }), [id]);
   const dashboardReducedMotion = useDashboardReducedMotion();
   const reduceMotion = dashboardReducedMotion;
+  const dragDropLockEnabled = usePreferencesStore((state) => state.dragDropLockEnabled);
 
   const {
     ref: sortableRef,
@@ -63,7 +65,7 @@ function SortableGroup({
     type: "Group",
     accept: "Group",
     data: sortableData,
-    disabled: isOverlayItem || dissolving,
+    disabled: isOverlayItem || dissolving || dragDropLockEnabled,
     transition: animationsEnabled && !reduceMotion ? GROUP_SORTABLE_TRANSITION : null,
   });
 
