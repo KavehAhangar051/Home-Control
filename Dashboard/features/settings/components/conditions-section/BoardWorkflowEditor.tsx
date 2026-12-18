@@ -172,6 +172,22 @@ function buildInitialSimulationForSegment(
   };
 }
 
+/**
+ * Analog range nodes with no incoming wire are invisible to `compileFlowGraphToRule`
+ * and would be silently dropped when the rule is saved. Count them so the save flow
+ * can warn instead of reporting a false success.
+ */
+function countUnwiredAnalogRangeNodes(graph: ConditionFlowGraph): number {
+  const wiredTargets = new Set(graph.edges.map((edge) => edge.targetNodeId));
+  let count = 0;
+
+  for (const node of graph.nodes) {
+    if (node.kind === "analog_range" && !wiredTargets.has(node.id)) count += 1;
+  }
+
+  return count;
+}
+
 function getColumnXForKind(kind: FlowNodeKind): number {
   switch (kind) {
     case "input":
@@ -924,6 +940,7 @@ export default function BoardWorkflowEditor({
         const inputPin = Number(segment.pin);
         const isAnalogInput = isAnalogInputSegment(segment);
         const workerRequired = doesSegmentRuleRequireWorker(segment, nextRule);
+        const unwiredRangeCount = isAnalogInput ? countUnwiredAnalogRangeNodes(activeFlowGraph) : 0;
 
         updateSegmentRule(segment.id, nextRule);
         setLocalRules((prev) => {
@@ -932,6 +949,13 @@ export default function BoardWorkflowEditor({
           delete next[segment.id];
           return next;
         });
+
+        if (unwiredRangeCount > 0) {
+          showToast(
+            `${unwiredRangeCount} بازه آستانه به گره ورودی متصل نیست و در قاعده اعمال نشد؛ پورت «سیگنال آنالوگ» را به بازه‌ها وصل کنید.`,
+            "warning",
+          );
+        }
 
         if (workerRequired) {
           if (manualSaveMode) {
@@ -950,38 +974,49 @@ export default function BoardWorkflowEditor({
           return;
         }
 
-        if (isAnalogInput) {
-          const delivered = publishUpdateAnalogRangeRulesCommand(
-            inputPin,
-            nextRule.analogRanges || [],
-            segments,
-          );
+        const delivered = isAnalogInput
+          ? publishUpdateAnalogRangeRulesCommand(inputPin, nextRule.analogRanges || [], segments)
+          : publishUpdateRuleCommand(
+              inputPin,
+              nextRule.highActions || [],
+              nextRule.lowActions || [],
+              segments,
+            );
+
+        if (manualSaveMode) {
           showToast(
-            delivered
-              ? "قوانین چندبازه‌ای آنالوگ ثبت و به دستگاه ارسال شدند."
-              : "قوانین چندبازه‌ای ذخیره شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست.",
+            `ذخیره‌سازی دستی فعال است؛ ${isAnalogInput ? "قوانین چندبازه‌ای" : "شرط‌ها"} پس از «ثبت نهایی تنظیمات» به فضای ابری ارسال می‌شود${delivered ? " (به دستگاه ارسال شد)" : "؛ اتصال MQTT برای ارسال آنی برقرار نیست"}.`,
             "success",
           );
-        } else {
-          const delivered = publishUpdateRuleCommand(
-            inputPin,
-            nextRule.highActions || [],
-            nextRule.lowActions || [],
-            segments,
-          );
-          showToast(
-            delivered
-              ? "شرط‌ها با موفقیت ثبت و به دستگاه ارسال شدند."
-              : "شرط‌ها ذخیره شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست.",
-            "success",
-          );
+          return;
         }
+
+        // Persist the configuration immediately (same path as every other settings save)
+        // so the saved rule survives a refresh even when the background config push has
+        // not run yet.
+        await persistStoreConfigToCloudflare({
+          successToast: isAnalogInput
+            ? delivered
+              ? "قوانین چندبازه‌ای آنالوگ ذخیره، همگام‌سازی و به دستگاه ارسال شدند."
+              : "قوانین چندبازه‌ای ذخیره و همگام‌سازی شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست."
+            : delivered
+              ? "شرط‌ها ذخیره، همگام‌سازی و به دستگاه ارسال شدند."
+              : "شرط‌ها ذخیره و همگام‌سازی شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست.",
+          errorToast: "ذخیره قوانین ناموفق بود؛ اتصال Cloudflare را بررسی کن.",
+        });
       } finally {
         saveInFlight.current = false;
         setSaving(null);
       }
     },
-    [manualSaveMode, segments, showToast, updateSegmentRule, validateAndPrepareRule],
+    [
+      activeFlowGraph,
+      manualSaveMode,
+      segments,
+      showToast,
+      updateSegmentRule,
+      validateAndPrepareRule,
+    ],
   );
 
   const handleSaveAllDirty = useCallback(async () => {
@@ -1018,14 +1053,12 @@ export default function BoardWorkflowEditor({
     saveInFlight.current = true;
     setSaving("batch");
     try {
-      let anyWorkerRequired = false;
       let mqttDeliveredCount = 0;
       let mqttTotalCount = 0;
 
       for (const { segment, nextRule, workerRequired } of preparedList) {
         updateSegmentRule(segment.id, nextRule);
         if (workerRequired) {
-          anyWorkerRequired = true;
           continue;
         }
         mqttTotalCount += 1;
@@ -1049,25 +1082,34 @@ export default function BoardWorkflowEditor({
         return remaining;
       });
 
-      if (anyWorkerRequired) {
-        if (manualSaveMode) {
+      for (const seg of dirtySegments) {
+        if (!isAnalogInputSegment(seg)) continue;
+        const graph = draftGraphs[seg.id];
+        if (!graph) continue;
+        const unwiredRangeCount = countUnwiredAnalogRangeNodes(graph);
+        if (unwiredRangeCount > 0) {
           showToast(
-            `تغییرات ${preparedList.length} ورودی ذخیره شد؛ برای ارسال قوانین ابری تنظیمات را ثبت نهایی کن.`,
-            "success",
+            `«${seg.title}»: ${unwiredRangeCount} بازه آستانه به گره ورودی متصل نیست و در قاعده اعمال نشد؛ پورت «سیگنال آنالوگ» را به بازه‌ها وصل کنید.`,
+            "warning",
           );
-        } else {
-          await persistStoreConfigToCloudflare({
-            successToast: `قوانین ${preparedList.length} ورودی با موفقیت ذخیره و همگام‌سازی شدند.`,
-            errorToast: "ذخیره قوانین ابری ناموفق بود؛ اتصال Cloudflare را بررسی کن.",
-          });
         }
-      } else {
+      }
+
+      if (manualSaveMode) {
         showToast(
-          mqttTotalCount > 0 && mqttDeliveredCount === mqttTotalCount
-            ? `شرط‌های ${preparedList.length} ورودی ثبت و به دستگاه ارسال شدند.`
-            : `شرط‌های ${preparedList.length} ورودی ذخیره شدند؛ اتصال MQTT برای ارسال آنی برقرار نیست.`,
+          `تغییرات ${preparedList.length} ورودی ذخیره شد؛ برای ارسال قوانین ابری تنظیمات را ثبت نهایی کن.`,
           "success",
         );
+      } else {
+        // Persist immediately so batched rule saves survive a refresh even when the
+        // background config push has not run yet.
+        await persistStoreConfigToCloudflare({
+          successToast:
+            mqttTotalCount > 0 && mqttDeliveredCount === mqttTotalCount
+              ? `شرط‌های ${preparedList.length} ورودی ذخیره، همگام‌سازی و به دستگاه ارسال شدند.`
+              : `شرط‌های ${preparedList.length} ورودی ذخیره و همگام‌سازی شدند${mqttTotalCount > 0 ? "؛ اتصال MQTT برای ارسال آنی برقرار نیست" : ""}.`,
+          errorToast: "ذخیره قوانین ناموفق بود؛ اتصال Cloudflare را بررسی کن.",
+        });
       }
     } finally {
       saveInFlight.current = false;
@@ -1075,6 +1117,7 @@ export default function BoardWorkflowEditor({
     }
   }, [
     dirtySegmentIds,
+    draftGraphs,
     inputSegments,
     localRules,
     manualSaveMode,
