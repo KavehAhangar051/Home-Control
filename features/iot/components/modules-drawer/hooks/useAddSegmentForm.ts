@@ -66,6 +66,7 @@ export type OnAddSegmentFn = (
   stateLabels?: SegmentStateLabels,
   outputCategory?: OutputDeviceCategory,
   digitalInputConfig?: DigitalInputSegmentOptions,
+  invertOutput?: boolean,
 ) => void;
 
 export function useAddSegmentForm(
@@ -127,6 +128,7 @@ export function useAddSegmentForm(
   const [buttonMode, setButtonMode] = useState<"switch" | "push">("switch");
   const [digitalInputSource, setDigitalInputSource] = useState<DigitalInputSource>("switch");
   const [digitalSensorModel, setDigitalSensorModel] = useState<DigitalSensorModel>("generic");
+  const [invertOutput, setInvertOutput] = useState(false);
   const [outputCategory, setOutputCategoryState] = useState<OutputDeviceCategoryDraft>("");
   const [pwmResolution, setPwmResolution] = useState<number>(DEFAULT_PWM_RESOLUTION);
   const [pwmFrequency, setPwmFrequency] = useState<number>(DEFAULT_PWM_FREQUENCY);
@@ -177,6 +179,7 @@ export function useAddSegmentForm(
   const setSelectedType = (next: string) => {
     setSelectedTypeState(next);
     setOutputCategoryState("");
+    setInvertOutput(false);
     setActiveStateLabel("");
     setInactiveStateLabel("");
     clearValidationError();
@@ -510,6 +513,7 @@ export function useAddSegmentForm(
         stateLabels,
         resolvedOutputCategory,
         digitalInputConfig,
+        invertOutput,
       );
     } else {
       const finalPin = targetPin.trim();
@@ -538,6 +542,7 @@ export function useAddSegmentForm(
         stateLabels,
         resolvedOutputCategory,
         digitalInputConfig,
+        invertOutput,
       );
     }
 
@@ -545,6 +550,7 @@ export function useAddSegmentForm(
     setActiveStateLabel("");
     setInactiveStateLabel("");
     setOutputCategoryState("");
+    setInvertOutput(false);
     setGroupName(groupsOrder.length > 0 ? groupsOrder[0] : "Test");
     setTargetPinState("");
     setRemotePinState("");
@@ -605,6 +611,8 @@ export function useAddSegmentForm(
     setDigitalInputSource,
     digitalSensorModel,
     setDigitalSensorModel,
+    invertOutput,
+    setInvertOutput,
     outputCategory,
     setOutputCategory,
     pwmResolution,

@@ -5,18 +5,25 @@
  */
 
 import {
+  type AnalogInputSegmentOptions,
+  normalizeAnalogInputConfig,
+} from "@/features/iot/utils/analogInput";
+import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
+import { outputDuty, outputState } from "../utils/outputPolarity";
+import { isBleConnected, sendBleCommand } from "./ble/client";
+import {
   isCloudflareEnabled,
   updateAnalogPinOnCloudflare,
   updateBatchPinsOnCloudflare,
   updatePinOnCloudflare,
 } from "./cloudflare";
 import { getLocalWs } from "./localWs/client";
-import { isBleConnected, sendBleCommand } from "./ble/client";
 import {
   publishAnalogOutputCommand as mqttPublishAnalog,
   publishBatchPinCommand as mqttPublishBatch,
   publishPinCommand as mqttPublishPin,
 } from "./mqtt/pinPublishers";
+import { MAX_BATCH_ACTIONS } from "./mqtt/protocol";
 import {
   publishReadAnalogInputCommand as mqttReadAnalogInput,
   publishUpdateAnalogInputConfigCommand as mqttUpdateAnalogInputConfig,
@@ -30,12 +37,6 @@ import type {
   SinglePinSyncOptions,
 } from "./ports";
 import { getIoTStoreSnapshot } from "./storeBridge";
-import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
-import { MAX_BATCH_ACTIONS } from "./mqtt/protocol";
-import {
-  type AnalogInputSegmentOptions,
-  normalizeAnalogInputConfig,
-} from "@/features/iot/utils/analogInput";
 
 interface PartitionedBatchActions {
   mqttActions: PinAction[];
@@ -87,7 +88,15 @@ interface LocalWsSocketLike {
 
 interface LiveDeviceSyncDependencies {
   getIsLocalWebSocketConnected?: () => boolean;
-  getSegments?: () => Array<{ pin: string; title?: string; auto_off?: number; mode?: string }>;
+  getSegments?: () => Array<{
+    pin: string;
+    title?: string;
+    auto_off?: number;
+    mode?: string;
+    type?: string;
+    invertOutput?: boolean;
+    pwmResolution?: number;
+  }>;
   getLocalWs?: () => LocalWsSocketLike | null;
   isBleConnected?: () => boolean;
   sendBleCommand?: (payload: HardwareCommandPayload, origin?: CommandOrigin) => Promise<boolean>;
@@ -301,11 +310,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
   ): PartitionedBatchActions {
     const availableSegments = this.deps.getSegments();
     const cfEnabled = this.deps.isCloudflareEnabled();
-    const segmentMap = new Map<string, { auto_off?: number; mode?: string }>();
-
-    for (let i = 0; i < availableSegments.length; i++) {
-      segmentMap.set(availableSegments[i].pin, availableSegments[i]);
-    }
+    const segmentMap = new Map(availableSegments.map((segment) => [segment.pin, segment] as const));
 
     const mqttActions: PinAction[] = [];
     const cfActions: Array<{ pin: string; state: boolean }> = [];
@@ -313,7 +318,11 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     for (let i = 0; i < actions.length; i++) {
       const action = actions[i];
       const segment = segmentMap.get(action.targetPin);
-      mqttActions.push({ pin: action.targetPin, state: action.actionOn, timer: segment?.auto_off });
+      mqttActions.push({
+        pin: action.targetPin,
+        state: outputState(segment, action.actionOn),
+        timer: segment?.auto_off,
+      });
 
       if (cfEnabled && segment?.mode !== "push") {
         cfActions.push({ pin: action.targetPin, state: action.actionOn });
@@ -359,10 +368,14 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     if (!isWirePin(pin) || (state !== true && state !== false) || !isWireTimer(options?.autoOff))
       return false;
 
+    const wireState = outputState(
+      this.deps.getSegments().find((s) => s.pin === pin),
+      state,
+    );
     const wsPayload = {
       command: "set_state",
       pin: Number(pin) | 0,
-      state: state ? 1 : 0,
+      state: wireState ? 1 : 0,
       timer: options?.autoOff,
     };
 
@@ -384,7 +397,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       () =>
         this.dispatchHardwareCommandWhenReady(
           wsPayload,
-          () => this.deps.publishPinCommand(pin, state, origin, options?.autoOff),
+          () => this.deps.publishPinCommand(pin, wireState, origin, options?.autoOff),
           this.canWaitForMqtt.pin,
           origin,
         ),
@@ -407,10 +420,15 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       return false;
     const clampedValue = Math.min(4095, Math.max(0, Math.round(value)));
 
+    const wireValue = outputDuty(
+      this.deps.getSegments().find((s) => s.pin === pin),
+      clampedValue,
+      getIoTStoreSnapshot().pinsPwmResolution[pin],
+    );
     const wsPayload: AnalogPinHardwarePayload = {
       command: "set_state",
       pin: Number(pin) | 0,
-      value: clampedValue,
+      value: wireValue,
     };
 
     if (options?.autoOff !== undefined) wsPayload.timer = options.autoOff;
@@ -434,7 +452,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       () =>
         this.dispatchHardwareCommandWhenReady(
           wsPayload,
-          () => this.deps.publishAnalogOutputCommand(pin, clampedValue, origin, options?.autoOff),
+          () => this.deps.publishAnalogOutputCommand(pin, wireValue, origin, options?.autoOff),
           shouldPersist && this.canWaitForMqtt.analog,
           origin,
         ),

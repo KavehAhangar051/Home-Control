@@ -63,6 +63,8 @@ interface AddSegmentHardwareStepProps {
   digitalSensorModel: DigitalSensorModel;
   setDigitalSensorModel: (value: DigitalSensorModel) => void;
   setButtonMode: (mode: "switch" | "push") => void;
+  invertOutput: boolean;
+  setInvertOutput: (value: boolean) => void;
   outputCategory: OutputDeviceCategoryDraft;
   setOutputCategory: (val: OutputDeviceCategoryDraft) => void;
   pwmResolution: number;
@@ -110,6 +112,8 @@ export default function AddSegmentHardwareStep({
   setDigitalInputSource,
   digitalSensorModel,
   setDigitalSensorModel,
+  invertOutput,
+  setInvertOutput,
   outputCategory,
   setOutputCategory,
   pwmResolution,
@@ -179,6 +183,17 @@ export default function AddSegmentHardwareStep({
           setOutputCategory={setOutputCategory}
           error={errorField === "output-category" ? errorText : undefined}
         />
+      )}
+
+      {isOutput && (
+        <label className="flex min-h-11 items-center gap-2 text-sm text-text-primary">
+          <input
+            type="checkbox"
+            checked={invertOutput}
+            onChange={(event) => setInvertOutput(event.target.checked)}
+          />
+          وارونگی خروجی (روشن در داشبورد، سطح پایین روی پایه)
+        </label>
       )}
 
       {selectedType === "input" && (

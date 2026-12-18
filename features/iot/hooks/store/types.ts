@@ -185,6 +185,7 @@ export interface Segment {
   moduleId?: number;
   moduleChannel?: number;
   outputCategory?: OutputDeviceCategory;
+  invertOutput?: boolean;
   rule?: SegmentRule;
 }
 
