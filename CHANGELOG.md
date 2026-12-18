@@ -1,3 +1,9 @@
+## Dashboard 1.55.33 — Durable board-rule saves
+
+- Persist «ثبت قاعده» rule saves for analog and digital inputs to the dashboard configuration immediately (the same path every other settings save uses), so saved conditions survive a backup, a refresh, and Cloudflare sync instead of only living in memory until the background config push runs.
+- In manual-save mode, report honestly that rule changes are pending «ثبت نهایی تنظیمات» instead of showing a plain success message while nothing durable was written.
+- Warn when threshold-range nodes on the rule canvas are not wired to the input node, instead of silently reporting success while those ranges are dropped from the compiled and saved rule.
+
 ## Native 1.16.8 (79258) — Far-field wake feedback capture
 
 - Stop the wake-chime microphone mute from clipping an active or armed command utterance, so a single-breath «هی خانه + فرمان» and an immediate follow-up spoken right after the chime are captured in full; the echo guard now only applies while idle and unarmed.
