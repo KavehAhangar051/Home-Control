@@ -1,0 +1,1878 @@
+"use client";
+
+import { AnimatePresence, m } from "motion/react";
+import type React from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { CompositedBezierParticle } from "@/components/motion/composited-bezier-particle";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import {
+  Activity,
+  ClockIcon,
+  Globe,
+  GripHorizontal,
+  Lock,
+  Maximize,
+  Minus,
+  MousePointerClick,
+  Plus,
+  Power,
+  Redo2,
+  Scissors,
+  ShieldCheck,
+  SlidersHorizontal,
+  Trash2,
+  Undo2,
+  Unlock,
+  X,
+} from "@/components/ui/dashboard-direct-icons";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { Segment } from "@/features/iot";
+import {
+  analogInputRawToDisplayValue,
+  clampAdcResolution,
+  clampAdcValue,
+  DEFAULT_HOLD_REPEAT_INTERVAL_MS,
+  getAnalogInputDisplayRange,
+  getSegmentIcon,
+  isAnalogInputSegment,
+  isAnalogOutputSegment,
+  isDigitalSensorInput,
+  isReadOnlyInputSegment,
+  NodePerimeterSpark,
+  normalizeAnalogInputInterpretation,
+  RULE_TRIGGER_DOUBLE_CLICK,
+  useIoTStore,
+} from "@/features/iot";
+import { SPRING_BOUNCE, TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
+import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
+import { usePortalTarget } from "@/lib/hooks/use-portal-target";
+import type { CircuitSimulationInput } from "./conditionCircuitModel";
+import {
+  analyzeFlowGraph,
+  CONDITION_PALETTE_MIME,
+  type ConditionFlowGraph,
+  type ConditionPaletteDragPayload,
+  canConnectFlowPorts,
+  describeFlowNodeCard,
+  evaluateFlowGraphSimulation,
+  type FlowAnalogRangeData,
+  type FlowDigitalStateData,
+  type FlowGuardData,
+  type FlowNode,
+  type FlowOutputData,
+  type FlowSelection,
+  type FlowTimerData,
+  getFlowGraphBounds,
+  getFlowNodePorts,
+} from "./conditionFlowGraph";
+
+interface ConditionLogoCanvasProps {
+  segment: Segment;
+  flowGraph: ConditionFlowGraph;
+  allSegments: readonly Segment[];
+  selection: FlowSelection;
+  onSelect: (next: FlowSelection, openInspector?: boolean) => void;
+  onDropPaletteNode: (
+    payload: ConditionPaletteDragPayload,
+    worldX?: number,
+    worldY?: number,
+  ) => void;
+  onMoveNode: (nodeId: string, x: number, y: number) => void;
+  onUpdateNodeData: (nodeId: string, updater: (node: FlowNode) => FlowNode["data"]) => void;
+  onDeleteNode: (nodeId: string) => void;
+  onConnectPorts: (
+    sourceNodeId: string,
+    sourcePortId: string,
+    targetNodeId: string,
+    targetPortId: string,
+  ) => boolean;
+  onDeleteEdge: (edgeId: string) => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  simulation: CircuitSimulationInput;
+  onSimulationChange: (patch: Partial<CircuitSimulationInput>) => void;
+}
+
+const DIGITAL_SIM_PATTERNS: ReadonlyArray<{ hold: number; label: string }> = [
+  { hold: 0, label: "تک‌کلیک" },
+  { hold: RULE_TRIGGER_DOUBLE_CLICK, label: "دابل‌کلیک" },
+  { hold: 3, label: "۳ ثانیه" },
+  { hold: 5, label: "۵ ثانیه" },
+  { hold: 10, label: "۱۰ ثانیه" },
+  { hold: -DEFAULT_HOLD_REPEAT_INTERVAL_MS, label: "تکرار" },
+];
+
+const STOP_POINTER_DOWN = (e: React.PointerEvent<HTMLElement>) => {
+  e.stopPropagation();
+};
+
+export function ConditionLogoCanvas({
+  segment,
+  flowGraph,
+  allSegments,
+  selection,
+  onSelect,
+  onDropPaletteNode,
+  onMoveNode,
+  onUpdateNodeData,
+  onDeleteNode,
+  onConnectPorts,
+  onDeleteEdge,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+  simulation,
+  onSimulationChange,
+}: ConditionLogoCanvasProps) {
+  const pinsPwmResolution = useIoTStore((s) => s.pinsPwmResolution);
+  const pinsAnalogValue = useIoTStore((s) => s.pinsAnalogValue);
+  const pinsState = useIoTStore((s) => s.pinsState);
+  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const dashboardReduced = useDashboardReducedMotion();
+  const isLiteTier = useIsLitePerformanceTier();
+  const shouldAnimateMotion = animationsEnabled && !dashboardReduced;
+
+  const viewportRef = useRef<HTMLElement | null>(null);
+  const footerSlot = usePortalTarget("dashboard-footer-center");
+  const hasManualCameraRef = useRef(false);
+  const lastFittedSegmentIdRef = useRef<string | null>(null);
+  const prevNodeCountRef = useRef<number>(flowGraph.nodes.length);
+
+  const [viewport, setViewport] = useState<{ x: number; y: number; zoom: number }>({
+    x: 24,
+    y: 28,
+    zoom: 0.85,
+  });
+  const [transientNodePos, setTransientNodePos] = useState<{
+    nodeId: string;
+    x: number;
+    y: number;
+  } | null>(null);
+  const [isPanning, setIsPanning] = useState(false);
+  const [isLocked, setIsLocked] = useState(false);
+  const [isCanvasDragOver, setIsCanvasDragOver] = useState(false);
+  const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
+
+  // Port-to-port click or drag connection state
+  const [connectingSource, setConnectingSource] = useState<{
+    nodeId: string;
+    portId: string;
+  } | null>(null);
+  const [wireDraft, setWireDraft] = useState<{
+    sourceNodeId: string;
+    sourcePortId: string;
+    pointerWorldX: number;
+    pointerWorldY: number;
+    magneticTarget: { nodeId: string; portId: string } | null;
+  } | null>(null);
+
+  const dragRef = useRef<{
+    type: "pan" | "node";
+    nodeId?: string;
+    startClientX: number;
+    startClientY: number;
+    origX: number;
+    origY: number;
+    curX: number;
+    curY: number;
+    moved: boolean;
+  } | null>(null);
+
+  const viewportRefState = useRef(viewport);
+  viewportRefState.current = viewport;
+
+  const isAnalog = isAnalogInputSegment(segment);
+  const isSensor = !isAnalog && isDigitalSensorInput(segment.type, segment.digitalInputSource);
+
+  const renderedNodes = useMemo(() => {
+    if (!transientNodePos) return flowGraph.nodes;
+    return flowGraph.nodes.map((node) =>
+      node.id === transientNodePos.nodeId
+        ? { ...node, x: transientNodePos.x, y: transientNodePos.y }
+        : node,
+    );
+  }, [flowGraph.nodes, transientNodePos]);
+
+  const nodeMap = useMemo(() => {
+    const map = new Map<string, FlowNode>();
+    for (const n of renderedNodes) map.set(n.id, n);
+    return map;
+  }, [renderedNodes]);
+
+  const diagnostics = useMemo(() => analyzeFlowGraph(segment, flowGraph), [flowGraph, segment]);
+
+  const simResult = useMemo(
+    () =>
+      evaluateFlowGraphSimulation(segment, flowGraph, simulation, allSegments, pinsPwmResolution),
+    [allSegments, flowGraph, pinsPwmResolution, segment, simulation],
+  );
+
+  const bounds = useMemo(() => getFlowGraphBounds(flowGraph), [flowGraph]);
+
+  const analogMeta = useMemo(() => {
+    if (!isAnalog) return null;
+    const resolution = clampAdcResolution(pinsPwmResolution[segment.pin] ?? segment.adcResolution);
+    const liveRaw = clampAdcValue(
+      pinsAnalogValue[segment.pin] ?? segment.analogValue ?? 0,
+      resolution,
+    );
+    const interpretation = normalizeAnalogInputInterpretation(
+      segment.analogInterpretation,
+      segment.analogInputSource ?? "sensor",
+      resolution,
+    );
+    const displayRange = getAnalogInputDisplayRange(interpretation, resolution);
+    const liveDisp = analogInputRawToDisplayValue(liveRaw, interpretation, resolution);
+    const span = Math.max(0.0001, displayRange.max - displayRange.min);
+    const activeValue = simulation.enabled ? simulation.analogDisplayValue : liveDisp;
+    const markerPct = Math.max(0, Math.min(100, ((activeValue - displayRange.min) / span) * 100));
+    return { resolution, displayRange, liveDisp, activeValue, markerPct };
+  }, [
+    isAnalog,
+    pinsAnalogValue,
+    pinsPwmResolution,
+    segment.adcResolution,
+    segment.analogInputSource,
+    segment.analogInterpretation,
+    segment.analogValue,
+    segment.pin,
+    simulation.analogDisplayValue,
+    simulation.enabled,
+  ]);
+
+  const computeFittedViewport = useCallback(
+    (rect: { width: number; height: number }) => {
+      if (flowGraph.nodes.length <= 1) {
+        return { x: 24, y: 32, zoom: 0.88 };
+      }
+      const availW = Math.max(260, rect.width - 28);
+      const availH = Math.max(240, rect.height - 28);
+      const fitZoom = Math.max(
+        0.38,
+        Math.min(
+          1,
+          Math.min(availW / Math.max(1, bounds.width), availH / Math.max(1, bounds.height)),
+        ),
+      );
+      const zoom = Number(fitZoom.toFixed(2));
+      const x = Math.max(16, Math.round((rect.width - bounds.width * zoom) / 2));
+      const y = Math.max(16, Math.round((rect.height - bounds.height * zoom) / 2));
+      return { x, y, zoom };
+    },
+    [bounds.height, bounds.width, flowGraph.nodes.length],
+  );
+
+  // Fit on initial mount / segment switch when user hasn't manually moved camera
+  useEffect(() => {
+    if (lastFittedSegmentIdRef.current === segment.id) return;
+    lastFittedSegmentIdRef.current = segment.id;
+    prevNodeCountRef.current = flowGraph.nodes.length;
+    hasManualCameraRef.current = false;
+    setConnectingSource(null);
+    setWireDraft(null);
+    const el = viewportRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 120 && rect.height > 120) {
+      setViewport(computeFittedViewport(rect));
+    }
+  }, [computeFittedViewport, flowGraph.nodes.length, segment.id]);
+
+  // Auto-fit when a newly added node extends outside the visible canvas bounds
+  useEffect(() => {
+    const prevCount = prevNodeCountRef.current;
+    prevNodeCountRef.current = flowGraph.nodes.length;
+    if (flowGraph.nodes.length <= prevCount) return;
+
+    const el = viewportRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 120 || rect.height <= 120) return;
+
+    const vp = viewportRefState.current;
+    const hasOutOfBoundsNode = flowGraph.nodes.some((n) => {
+      const rightPx = vp.x + (n.x + n.width + 16) * vp.zoom;
+      const bottomPx = vp.y + (n.y + n.height + 16) * vp.zoom;
+      const leftPx = vp.x + (n.x - 16) * vp.zoom;
+      return leftPx < 0 || rightPx > rect.width || bottomPx > rect.height;
+    });
+
+    if (hasOutOfBoundsNode) {
+      setViewport(computeFittedViewport(rect));
+    }
+  }, [computeFittedViewport, flowGraph.nodes]);
+
+  // Keep Escape cancelling click-to-connect mode cleanly
+  useEffect(() => {
+    if (!connectingSource) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setConnectingSource(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [connectingSource]);
+
+  const handleFitView = useCallback(() => {
+    hasManualCameraRef.current = false;
+    const el = viewportRef.current;
+    if (!el) {
+      setViewport({ x: 24, y: 28, zoom: 0.85 });
+      return;
+    }
+    setViewport(computeFittedViewport(el.getBoundingClientRect()));
+  }, [computeFittedViewport]);
+
+  const handleZoomBy = useCallback((delta: number) => {
+    hasManualCameraRef.current = true;
+    setViewport((prev) => ({
+      ...prev,
+      zoom: Number(Math.max(0.35, Math.min(1.5, prev.zoom + delta)).toFixed(2)),
+    }));
+  }, []);
+
+  const handleViewportPointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0 && e.button !== 2) return;
+    if (
+      (e.target as HTMLElement).closest(
+        "[data-block-interactive='true'], [data-canvas-chrome='true']",
+      )
+    ) {
+      return;
+    }
+
+    if (e.button === 0 && connectingSource) {
+      setConnectingSource(null);
+    }
+
+    dragRef.current = {
+      type: "pan",
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origX: viewport.x,
+      origY: viewport.y,
+      curX: viewport.x,
+      curY: viewport.y,
+      moved: false,
+    };
+    setIsPanning(true);
+  };
+
+  const handleNodePointerDown = (node: FlowNode, e: React.PointerEvent<HTMLElement>) => {
+    if (isLocked || e.button !== 0) return;
+    if (
+      (e.target as HTMLElement).closest("button, input, select, textarea, label, [data-cond-port]")
+    ) {
+      return;
+    }
+    e.stopPropagation();
+
+    dragRef.current = {
+      type: "node",
+      nodeId: node.id,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origX: node.x,
+      origY: node.y,
+      curX: node.x,
+      curY: node.y,
+      moved: false,
+    };
+  };
+
+  const handleViewportPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+
+    const dxScreen = e.clientX - drag.startClientX;
+    const dyScreen = e.clientY - drag.startClientY;
+    if (Math.hypot(dxScreen, dyScreen) > 4) {
+      drag.moved = true;
+      if (drag.type === "pan") hasManualCameraRef.current = true;
+    }
+
+    if (drag.type === "pan") {
+      const nextX = drag.origX + dxScreen;
+      const nextY = drag.origY + dyScreen;
+      drag.curX = nextX;
+      drag.curY = nextY;
+      setViewport((prev) => ({
+        ...prev,
+        x: nextX,
+        y: nextY,
+      }));
+      return;
+    }
+
+    if (drag.type === "node" && drag.nodeId && drag.moved) {
+      const zoom = Math.max(0.25, viewportRefState.current.zoom);
+      const nextX = Math.round(drag.origX + dxScreen / zoom);
+      const nextY = Math.round(drag.origY + dyScreen / zoom);
+      drag.curX = nextX;
+      drag.curY = nextY;
+      setTransientNodePos({ nodeId: drag.nodeId, x: nextX, y: nextY });
+    }
+  };
+
+  const handleViewportPointerUp = () => {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    setIsPanning(false);
+
+    if (drag?.type === "node" && drag.nodeId && drag.moved) {
+      setTransientNodePos(null);
+      if (drag.curX !== drag.origX || drag.curY !== drag.origY) {
+        onMoveNode(drag.nodeId, drag.curX, drag.curY);
+      }
+    }
+  };
+
+  const handleWheelZoom = (e: React.WheelEvent<HTMLElement>) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.1 : 0.1;
+    handleZoomBy(delta);
+  };
+
+  const handleCanvasDragOver = (e: React.DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    if (!isCanvasDragOver) setIsCanvasDragOver(true);
+  };
+
+  const handleCanvasDrop = (e: React.DragEvent<HTMLElement>) => {
+    setIsCanvasDragOver(false);
+    const raw =
+      e.dataTransfer.getData(CONDITION_PALETTE_MIME) || e.dataTransfer.getData("text/plain");
+    if (!raw || !viewportRef.current) return;
+    try {
+      const payload = JSON.parse(raw) as ConditionPaletteDragPayload;
+      if (!payload || typeof payload.kind !== "string") return;
+      e.preventDefault();
+      const rect = viewportRef.current.getBoundingClientRect();
+      const vp = viewportRefState.current;
+      const worldX = Math.round((e.clientX - rect.left - vp.x) / vp.zoom - 110);
+      const worldY = Math.round((e.clientY - rect.top - vp.y) / vp.zoom - 52);
+      onDropPaletteNode(payload, worldX, worldY);
+    } catch {
+      // Ignore malformed external drops
+    }
+  };
+
+  // Workflows-style Drag-to-Wire + Magnetic Snap + Click-to-Connect on Output Ports
+  const handleStartOutputPort = (
+    sourceNode: FlowNode,
+    sourcePortId: string,
+    e: React.PointerEvent<HTMLButtonElement>,
+  ) => {
+    if (e.button !== 0 || isLocked) return;
+    e.stopPropagation();
+    e.preventDefault();
+
+    const container = viewportRef.current;
+    if (!container) return;
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let hasDragged = false;
+    let latestMagnetic: { nodeId: string; portId: string } | null = null;
+
+    const findNearestCompatibleInput = (
+      worldX: number,
+      worldY: number,
+    ): { nodeId: string; portId: string; anchorX: number; anchorY: number } | null => {
+      let best: { nodeId: string; portId: string; anchorX: number; anchorY: number } | null = null;
+      let bestDistSq = 46 * 46;
+
+      for (const candidate of renderedNodes) {
+        if (candidate.id === sourceNode.id) continue;
+        const ports = getFlowNodePorts(candidate, isAnalog);
+        for (const inPort of ports.inPorts) {
+          const check = canConnectFlowPorts(
+            flowGraph,
+            segment,
+            sourceNode.id,
+            sourcePortId,
+            candidate.id,
+            inPort.id,
+            allSegments,
+          );
+          if (!check.ok) continue;
+
+          const anchorX = candidate.x;
+          const anchorY = candidate.y + inPort.offsetY;
+          const dSq = (worldX - anchorX) ** 2 + (worldY - anchorY) ** 2;
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            best = { nodeId: candidate.id, portId: inPort.id, anchorX, anchorY };
+          }
+        }
+      }
+      return best;
+    };
+
+    const onMove = (moveEvent: PointerEvent) => {
+      if (!hasDragged && Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 6) {
+        hasDragged = true;
+      }
+      if (!hasDragged) return;
+
+      const rect = container.getBoundingClientRect();
+      const vp = viewportRefState.current;
+      const worldX = (moveEvent.clientX - rect.left - vp.x) / vp.zoom;
+      const worldY = (moveEvent.clientY - rect.top - vp.y) / vp.zoom;
+      const snap = findNearestCompatibleInput(worldX, worldY);
+      latestMagnetic = snap ? { nodeId: snap.nodeId, portId: snap.portId } : null;
+
+      setWireDraft({
+        sourceNodeId: sourceNode.id,
+        sourcePortId,
+        pointerWorldX: snap ? snap.anchorX : worldX,
+        pointerWorldY: snap ? snap.anchorY : worldY,
+        magneticTarget: latestMagnetic,
+      });
+    };
+
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      setWireDraft(null);
+    };
+
+    const onCancel = () => {
+      cleanup();
+    };
+
+    const onUp = (upEvent: PointerEvent) => {
+      cleanup();
+
+      if (!hasDragged) {
+        setConnectingSource((prev) =>
+          prev?.nodeId === sourceNode.id && prev.portId === sourcePortId
+            ? null
+            : { nodeId: sourceNode.id, portId: sourcePortId },
+        );
+        return;
+      }
+
+      const under = document.elementFromPoint(upEvent.clientX, upEvent.clientY);
+      const inPortEl = under?.closest("[data-cond-port='in']");
+      const targetNodeId = inPortEl?.getAttribute("data-node-id") ?? latestMagnetic?.nodeId;
+      const targetPortId = inPortEl?.getAttribute("data-port-id") ?? latestMagnetic?.portId ?? "in";
+
+      if (targetNodeId) {
+        onConnectPorts(sourceNode.id, sourcePortId, targetNodeId, targetPortId);
+        setConnectingSource(null);
+      }
+    };
+
+    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("pointerup", onUp, { passive: true });
+    window.addEventListener("pointercancel", onCancel, { passive: true });
+  };
+
+  const handleCompleteInputPort = (
+    targetNode: FlowNode,
+    targetPortId: string,
+    e: React.MouseEvent<HTMLButtonElement>,
+  ) => {
+    e.stopPropagation();
+    if (!connectingSource) {
+      onSelect({ kind: "node", nodeId: targetNode.id }, true);
+      return;
+    }
+    const ok = onConnectPorts(
+      connectingSource.nodeId,
+      connectingSource.portId,
+      targetNode.id,
+      targetPortId,
+    );
+    if (ok) {
+      setConnectingSource(null);
+    }
+  };
+
+  const edgeCurves = useMemo(() => {
+    return flowGraph.edges
+      .map((edge) => {
+        const src = nodeMap.get(edge.sourceNodeId);
+        const dst = nodeMap.get(edge.targetNodeId);
+        if (!src || !dst) return null;
+
+        const srcPorts = getFlowNodePorts(src, isAnalog).outPorts;
+        const dstPorts = getFlowNodePorts(dst, isAnalog).inPorts;
+        const srcPort = srcPorts.find((p) => p.id === edge.sourcePortId) ?? srcPorts[0];
+        const dstPort = dstPorts.find((p) => p.id === edge.targetPortId) ?? dstPorts[0];
+
+        const startX = src.x + src.width;
+        const startY = src.y + (srcPort?.offsetY ?? src.height / 2);
+        const endX = dst.x;
+        const endY = dst.y + (dstPort?.offsetY ?? dst.height / 2);
+        const dx = Math.max(46, Math.abs(endX - startX) * 0.48);
+        const control1X = startX + dx;
+        const control1Y = startY;
+        const control2X = endX - dx;
+        const control2Y = endY;
+        const path = `M ${startX} ${startY} C ${control1X} ${control1Y}, ${control2X} ${control2Y}, ${endX} ${endY}`;
+        const midX = (startX + endX) / 2;
+        const midY = (startY + endY) / 2;
+
+        const branchInfo = diagnostics.edgeBranchById.get(edge.id);
+        const branchLabel =
+          edge.sourcePortId === "out-high"
+            ? "HIGH"
+            : edge.sourcePortId === "out-low"
+              ? "LOW"
+              : edge.sourcePortId === "out-enter"
+                ? "ورود"
+                : edge.sourcePortId === "out-exit"
+                  ? "خروج"
+                  : edge.sourcePortId === "out-prop"
+                    ? "تناسب"
+                    : "";
+
+        return {
+          edge,
+          branchLabel,
+          isWarningTone:
+            edge.sourcePortId === "out-low" ||
+            edge.sourcePortId === "out-exit" ||
+            branchInfo?.side === "low",
+          isAccentTone:
+            edge.sourcePortId === "out-prop" || branchInfo?.analogEdge === "proportional",
+          geometry: {
+            startX,
+            startY,
+            control1X,
+            control1Y,
+            control2X,
+            control2Y,
+            endX,
+            endY,
+            path,
+            midX,
+            midY,
+          },
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+  }, [diagnostics.edgeBranchById, flowGraph.edges, isAnalog, nodeMap]);
+
+  const draftWireCurve = useMemo(() => {
+    if (!wireDraft) return null;
+    const src = nodeMap.get(wireDraft.sourceNodeId);
+    if (!src) return null;
+    const outPorts = getFlowNodePorts(src, isAnalog).outPorts;
+    const port = outPorts.find((p) => p.id === wireDraft.sourcePortId) ?? outPorts[0];
+    const startX = src.x + src.width;
+    const startY = src.y + (port?.offsetY ?? src.height / 2);
+    const endX = wireDraft.pointerWorldX;
+    const endY = wireDraft.pointerWorldY;
+    const dx = Math.max(46, Math.abs(endX - startX) * 0.48);
+    return {
+      startX,
+      startY,
+      endX,
+      endY,
+      path: `M ${startX} ${startY} C ${startX + dx} ${startY}, ${endX - dx} ${endY}, ${endX} ${endY}`,
+      snapped: Boolean(wireDraft.magneticTarget),
+    };
+  }, [isAnalog, nodeMap, wireDraft]);
+
+  const analogRangeNodes = useMemo(
+    () =>
+      flowGraph.nodes.filter(
+        (n): n is FlowNode & { data: FlowAnalogRangeData } => n.kind === "analog_range",
+      ),
+    [flowGraph.nodes],
+  );
+
+  const liveDigitalState = Boolean(pinsState[segment.pin] ?? segment.state);
+  const allOutputSegments = useMemo(
+    () =>
+      allSegments.filter(
+        (s) =>
+          s.type !== "placeholder" &&
+          !isReadOnlyInputSegment(s) &&
+          s.pin.trim().length > 0 &&
+          s.pin.trim() !== segment.pin.trim(),
+      ),
+    [allSegments, segment.pin],
+  );
+
+  const footerControls = (
+    <div
+      dir="rtl"
+      data-canvas-chrome="true"
+      onPointerDown={STOP_POINTER_DOWN}
+      className={
+        footerSlot
+          ? "pointer-events-auto flex max-w-full items-center justify-center"
+          : "pointer-events-none absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-30 flex items-center justify-center px-2 md:bottom-2.5"
+      }
+    >
+      <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-border-color bg-card-bg-solid/95 px-2 py-1 text-xs shadow-lg">
+        {/* Undo / Redo matching WorkflowsFooterControls */}
+        <div className="flex items-center gap-0.5 border-e border-border-color pe-1">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  disabled={!canUndo}
+                  onClick={onUndo}
+                  aria-label="برگشت به مرحله قبل (Ctrl+Z)"
+                  className="inline-flex size-8 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary disabled:opacity-35"
+                >
+                  <Undo2 className="size-3.5" aria-hidden="true" />
+                </button>
+              }
+            />
+            <TooltipContent>برگشت به عقب (Ctrl+Z)</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  disabled={!canRedo}
+                  onClick={onRedo}
+                  aria-label="انجام مجدد تغییر (Ctrl+Y)"
+                  className="inline-flex size-8 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary disabled:opacity-35"
+                >
+                  <Redo2 className="size-3.5" aria-hidden="true" />
+                </button>
+              }
+            />
+            <TooltipContent>رفتن به جلو (Ctrl+Y)</TooltipContent>
+          </Tooltip>
+        </div>
+
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                onClick={() => handleZoomBy(-0.15)}
+                aria-label="کوچک‌نمایی"
+                className="inline-flex size-8 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              >
+                <Minus className="size-3.5" aria-hidden="true" />
+              </button>
+            }
+          />
+          <TooltipContent>کوچک‌نمایی</TooltipContent>
+        </Tooltip>
+
+        <button
+          type="button"
+          onClick={handleFitView}
+          aria-label="بازنشانی بزرگ‌نمایی"
+          className="inline-flex h-8 md:h-7 min-w-[44px] cursor-pointer items-center justify-center rounded-lg px-1.5 text-xs md:text-[11px] font-bold tabular-nums text-text-primary transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+        >
+          {Math.round(viewport.zoom * 100)}%
+        </button>
+
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                onClick={() => handleZoomBy(0.15)}
+                aria-label="بزرگ‌نمایی"
+                className="inline-flex size-8 md:size-7 cursor-pointer items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-secondary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+              </button>
+            }
+          />
+          <TooltipContent>بزرگ‌نمایی</TooltipContent>
+        </Tooltip>
+
+        <button
+          type="button"
+          onClick={handleFitView}
+          aria-label="نمای کلی گره‌ها"
+          className="inline-flex h-8 md:h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-secondary px-2 text-xs md:text-[11px] font-semibold text-text-primary transition-colors hover:border-accent3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+        >
+          <Maximize className="size-3.5 shrink-0" aria-hidden="true" />
+          <span className="hidden md:inline">نمای کلی</span>
+        </button>
+
+        <div className="flex items-center border-s border-border-color ps-1">
+          <button
+            type="button"
+            aria-pressed={isLocked}
+            onClick={() => setIsLocked((prev) => !prev)}
+            aria-label={isLocked ? "باز کردن قفل بوم" : "قفل کردن بوم"}
+            className={`inline-flex h-8 md:h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs md:text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+              isLocked
+                ? "bg-warning-soft text-warning"
+                : "text-text-muted hover:bg-secondary hover:text-text-primary"
+            }`}
+          >
+            {isLocked ? (
+              <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <Unlock className="size-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span className="hidden lg:inline">{isLocked ? "قفل" : "آزاد"}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const gridSpacing = 18 * viewport.zoom;
+
+  return (
+    <div
+      dir="rtl"
+      className="relative flex size-full min-h-0 flex-1 flex-col overflow-clip bg-bg-main"
+    >
+      {/* Sleek Step-by-Step Canvas Quick Add Strip */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border-color bg-card-bg/85 px-3 py-1.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            dir="ltr"
+            className="rounded-md border border-border-color bg-bg-main px-1.5 py-0.5 font-mono text-[10px] font-bold text-accent3"
+          >
+            {isAnalog ? "AI" : "DI"} · GPIO {segment.pin}
+          </span>
+          <span className="truncate text-xs font-bold text-text-primary">{segment.title}</span>
+          {!isAnalog && (
+            <span
+              className={`text-[11px] font-semibold ${
+                liveDigitalState ? "text-success" : "text-text-muted"
+              }`}
+            >
+              · {liveDigitalState ? "فعال" : "عادی"}
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1">
+          {isAnalog ? (
+            <button
+              type="button"
+              onClick={() => onDropPaletteNode({ kind: "analog_range" })}
+              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-success/45 bg-success/10 px-2 text-[11px] font-bold text-success transition-colors hover:bg-success hover:text-white"
+            >
+              <Plus className="size-3" aria-hidden="true" />
+              <span>بازه آستانه</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onDropPaletteNode({ kind: "digital_state", reqHold: 0 })}
+              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-success/45 bg-success/10 px-2 text-[11px] font-bold text-success transition-colors hover:bg-success hover:text-white"
+            >
+              <Plus className="size-3" aria-hidden="true" />
+              <span>حالت محرک</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onDropPaletteNode({ kind: "timer", actionType: 1, delay: 3 })}
+            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-warning/45 bg-warning/10 px-2 text-[11px] font-bold text-warning transition-colors hover:bg-warning hover:text-black"
+          >
+            <Plus className="size-3" aria-hidden="true" />
+            <span>تایمر</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onDropPaletteNode({ kind: "guard", conditionLogic: "and" })}
+            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-bg-main px-2 text-[11px] font-semibold text-text-primary transition-colors hover:border-accent3 hover:text-accent3"
+          >
+            <Plus className="size-3" aria-hidden="true" />
+            <span>شرط کمکی</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              onDropPaletteNode({
+                kind: "output",
+                actionKind: allOutputSegments.length > 0 ? "segment" : "http",
+                targetPin: allOutputSegments[0]?.pin ?? "",
+              })
+            }
+            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-accent3/50 bg-accent3/10 px-2 text-[11px] font-bold text-accent3 transition-colors hover:bg-accent3 hover:text-accent3-foreground"
+          >
+            <Plus className="size-3" aria-hidden="true" />
+            <span>سگمنت خروجی</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Analog Spectrum Bar */}
+      {isAnalog && analogMeta && (
+        <div className="shrink-0 border-b border-border-color/70 bg-card-bg/60 px-3 py-1.5">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[10px]">
+            <span className="font-semibold text-text-secondary">
+              طیف بازه‌های مقایسه ({analogMeta.displayRange.min} تا {analogMeta.displayRange.max}{" "}
+              {analogMeta.displayRange.unit})
+            </span>
+            <span dir="ltr" className="font-mono font-bold tabular-nums text-text-primary">
+              {simulation.enabled ? "شبیه‌سازی: " : "زنده: "}
+              {analogMeta.displayRange.precision > 0
+                ? analogMeta.activeValue.toFixed(analogMeta.displayRange.precision)
+                : Math.round(analogMeta.activeValue)}{" "}
+              {analogMeta.displayRange.unit}
+            </span>
+          </div>
+
+          <div className="relative h-5 w-full overflow-hidden rounded-lg border border-border-color bg-card-bg-solid">
+            {analogRangeNodes.map((rangeNode, rIdx) => {
+              const ar = rangeNode.data;
+              const d1 = analogInputRawToDisplayValue(
+                ar.minValue,
+                normalizeAnalogInputInterpretation(
+                  segment.analogInterpretation,
+                  segment.analogInputSource ?? "sensor",
+                  analogMeta.resolution,
+                ),
+                analogMeta.resolution,
+              );
+              const d2 = analogInputRawToDisplayValue(
+                ar.maxValue,
+                normalizeAnalogInputInterpretation(
+                  segment.analogInterpretation,
+                  segment.analogInputSource ?? "sensor",
+                  analogMeta.resolution,
+                ),
+                analogMeta.resolution,
+              );
+              const minD = Math.min(d1, d2);
+              const maxD = Math.max(d1, d2);
+              const span = Math.max(
+                0.0001,
+                analogMeta.displayRange.max - analogMeta.displayRange.min,
+              );
+              const minPct = Math.max(
+                0,
+                Math.min(100, ((minD - analogMeta.displayRange.min) / span) * 100),
+              );
+              const maxPct = Math.max(
+                0,
+                Math.min(100, ((maxD - analogMeta.displayRange.min) / span) * 100),
+              );
+              const widthPct = Math.max(2, maxPct - minPct);
+              const isSelected = selection.kind === "node" && selection.nodeId === rangeNode.id;
+              const isSimHit = simulation.enabled && simResult.activeNodeIds.has(rangeNode.id);
+
+              return (
+                <button
+                  key={rangeNode.id}
+                  type="button"
+                  onClick={() => onSelect({ kind: "node", nodeId: rangeNode.id }, true)}
+                  style={{ left: `${minPct}%`, width: `${widthPct}%` }}
+                  className={`absolute inset-y-0.5 flex cursor-pointer items-center justify-center overflow-hidden rounded text-[10px] font-bold transition-all ${
+                    isSimHit
+                      ? "bg-success/85 text-white ring-1 ring-success"
+                      : isSelected
+                        ? "bg-accent3/35 text-accent3 ring-1 ring-accent3"
+                        : "bg-accent3/15 text-text-primary hover:bg-accent3/25"
+                  } ${!ar.enabled ? "opacity-40" : ""}`}
+                >
+                  B{rIdx + 1}
+                </button>
+              );
+            })}
+
+            <div
+              style={{ left: `${analogMeta.markerPct}%` }}
+              className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-destructive"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Dry-Run Offline Simulation Bar (Strictly Local — Zero Hardware Commands) */}
+      {simulation.enabled && (
+        <section
+          aria-label="کنترل شبیه‌ساز آفلاین مدار"
+          className="shrink-0 space-y-1.5 border-b border-success/35 bg-success/5 px-3 py-2"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-success">
+              <Activity className="size-3.5" aria-hidden="true" />
+              <span>تست آفلاین مدار (بدون ارسال دستور به سخت‌افزار)</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onSimulationChange({ guardsPass: !simulation.guardsPass })}
+              className={`cursor-pointer rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                simulation.guardsPass
+                  ? "border-success/50 bg-success/15 text-success"
+                  : "border-destructive/50 bg-destructive/10 text-destructive"
+              }`}
+            >
+              پیش‌شرط‌ها: {simulation.guardsPass ? "برقرار" : "مسدود"}
+            </button>
+          </div>
+
+          {isAnalog && analogMeta ? (
+            <div className="flex items-center gap-3">
+              <span className="shrink-0 text-[11px] font-semibold text-text-secondary">
+                مقدار فرضی:
+              </span>
+              <input
+                type="range"
+                aria-label="مقدار فرضی سنسور آنالوگ برای شبیه‌سازی"
+                dir="ltr"
+                min={analogMeta.displayRange.min}
+                max={analogMeta.displayRange.max}
+                step={analogMeta.displayRange.precision > 0 ? 0.1 : 1}
+                value={simulation.analogDisplayValue}
+                onChange={(e) =>
+                  onSimulationChange({ analogDisplayValue: Number.parseFloat(e.target.value) })
+                }
+                className="h-2 flex-1 cursor-pointer accent-success"
+              />
+              <span dir="ltr" className="min-w-16 font-mono text-xs font-bold tabular-nums">
+                {analogMeta.displayRange.precision > 0
+                  ? simulation.analogDisplayValue.toFixed(analogMeta.displayRange.precision)
+                  : Math.round(simulation.analogDisplayValue)}{" "}
+                {analogMeta.displayRange.unit}
+              </span>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg border border-border-color bg-card-bg-solid p-0.5">
+                <button
+                  type="button"
+                  onClick={() => onSimulationChange({ digitalEdge: "high" })}
+                  className={`cursor-pointer rounded-md px-2.5 py-0.5 text-[11px] font-bold ${
+                    simulation.digitalEdge === "high"
+                      ? "bg-success text-white"
+                      : "text-text-secondary"
+                  }`}
+                >
+                  فعال شدن (HIGH)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSimulationChange({ digitalEdge: "low" })}
+                  className={`cursor-pointer rounded-md px-2.5 py-0.5 text-[11px] font-bold ${
+                    simulation.digitalEdge === "low"
+                      ? "bg-warning text-black"
+                      : "text-text-secondary"
+                  }`}
+                >
+                  غیرفعال شدن (LOW)
+                </button>
+              </div>
+
+              {!isSensor && (
+                <div className="flex flex-wrap items-center gap-1">
+                  {DIGITAL_SIM_PATTERNS.map((pat) => (
+                    <button
+                      key={pat.hold}
+                      type="button"
+                      onClick={() => onSimulationChange({ holdPattern: pat.hold })}
+                      className={`cursor-pointer rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                        simulation.holdPattern === pat.hold
+                          ? "border-accent3 bg-accent3 text-accent3-foreground"
+                          : "border-border-color bg-card-bg-solid text-text-secondary"
+                      }`}
+                    >
+                      {pat.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {simResult.outputs.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="font-semibold text-text-secondary">خروجی‌های فعال‌شده:</span>
+              {simResult.outputs.map((out) => (
+                <span
+                  key={out.key}
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-medium ${
+                    out.active
+                      ? "border-success/50 bg-success/15 text-success"
+                      : "border-border-color bg-card-bg-solid text-text-muted"
+                  }`}
+                >
+                  <span>{out.title}:</span>
+                  <strong>{out.active ? out.proportionalText || out.summary : "غیرفعال"}</strong>
+                </span>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Infinite Workflows-Style Node Canvas with Drag-and-Drop & Port-to-Port Wiring */}
+      <section
+        ref={viewportRef}
+        dir="ltr"
+        aria-label="بوم گره‌محور طراحی شرط‌های ورودی"
+        onPointerDown={handleViewportPointerDown}
+        onPointerMove={handleViewportPointerMove}
+        onPointerUp={handleViewportPointerUp}
+        onPointerCancel={handleViewportPointerUp}
+        onContextMenu={(e) => e.preventDefault()}
+        onWheel={handleWheelZoom}
+        onDragOver={handleCanvasDragOver}
+        onDragLeave={() => setIsCanvasDragOver(false)}
+        onDrop={handleCanvasDrop}
+        style={{
+          touchAction: "none",
+          overscrollBehavior: "none",
+        }}
+        className={`relative min-h-[380px] w-full flex-1 overflow-clip select-none transition-colors ${
+          isPanning ? "cursor-grabbing" : "cursor-default"
+        } ${isCanvasDragOver ? "ring-2 ring-inset ring-accent3/50" : ""}`}
+      >
+        {/* GPU Dot-Grid Layer */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0"
+          style={{
+            backgroundImage: "radial-gradient(var(--border-color) 1.35px, transparent 1.35px)",
+            backgroundSize: `${gridSpacing}px ${gridSpacing}px`,
+            backgroundPosition: `${viewport.x}px ${viewport.y}px`,
+          }}
+        />
+
+        {/* Click-to-Connect Instruction Banner */}
+        <AnimatePresence>
+          {connectingSource && (
+            <m.div
+              key="connecting-banner"
+              dir="rtl"
+              data-canvas-chrome="true"
+              initial={shouldAnimateMotion ? { opacity: 0, scale: 0.95, y: -6 } : false}
+              animate={{
+                opacity: 1,
+                scale: 1,
+                y: 0,
+                transition: shouldAnimateMotion ? TRANSITION_ENTER_QUICK : { duration: 0 },
+              }}
+              exit={
+                shouldAnimateMotion
+                  ? { opacity: 0, scale: 0.96, y: -4, transition: TRANSITION_EXIT_QUICK }
+                  : { opacity: 0, transition: { duration: 0 } }
+              }
+              onPointerDown={STOP_POINTER_DOWN}
+              className="absolute top-3 left-1/2 z-30 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-accent3/45 bg-card-bg-solid px-3 py-1.5 text-[11px] font-bold text-accent3 shadow-lg"
+            >
+              <span className="min-w-0 break-words">
+                پورت ورودی گره مقصد را انتخاب کن (یا Esc برای لغو)
+              </span>
+              <button
+                type="button"
+                onClick={() => setConnectingSource(null)}
+                className="cursor-pointer rounded-md bg-accent3 px-2 py-0.5 text-[10px] text-accent3-foreground"
+              >
+                لغو
+              </button>
+            </m.div>
+          )}
+        </AnimatePresence>
+
+        {/* Transformed Infinite Plane */}
+        <div
+          style={{
+            transform: `translate3d(${viewport.x}px, ${viewport.y}px, 0) scale3d(${viewport.zoom}, ${viewport.zoom}, 1)`,
+            transformOrigin: "0 0",
+            willChange: "transform",
+            backfaceVisibility: "hidden",
+          }}
+          className="pointer-events-none absolute top-0 left-0 size-0 overflow-visible"
+        >
+          {/* Workflows-Style Cubic Bezier Wires + Live Draft Wire */}
+          <svg
+            aria-label="سیم‌کشی بین گره‌های مدار شرط"
+            className="pointer-events-none absolute top-0 left-0 overflow-visible"
+            style={{ width: 1, height: 1 }}
+          >
+            <title>سیم‌کشی بین گره‌های مدار شرط</title>
+
+            {edgeCurves.map(({ edge, branchLabel, isWarningTone, isAccentTone, geometry }) => {
+              const { path, midX, midY, startX, startY, endX, endY } = geometry;
+              const isSelected = selection.kind === "edge" && selection.edgeId === edge.id;
+              const isSimActive = simulation.enabled && simResult.activeEdgeIds.has(edge.id);
+              const strokeColor = isSelected
+                ? "var(--accent3)"
+                : isSimActive
+                  ? "var(--success)"
+                  : isWarningTone
+                    ? "var(--warning)"
+                    : isAccentTone
+                      ? "var(--accent3)"
+                      : "var(--border-color)";
+              const highlighted = isSimActive || isSelected;
+              const endpointFill = isSimActive ? "var(--success)" : "var(--card-bg-solid)";
+
+              return (
+                <g
+                  key={edge.id}
+                  className="group/edge pointer-events-auto"
+                  onPointerEnter={() => setHoveredEdgeId(edge.id)}
+                  onPointerLeave={() => setHoveredEdgeId(null)}
+                >
+                  <path
+                    d={path}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth={22}
+                    className="cursor-pointer"
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      onSelect({ kind: "edge", edgeId: edge.id }, true);
+                    }}
+                  />
+
+                  <path
+                    d={path}
+                    fill="none"
+                    stroke={strokeColor}
+                    strokeWidth={6}
+                    strokeLinecap="round"
+                    className={`pointer-events-none transition-opacity duration-150 ${
+                      highlighted
+                        ? "opacity-20 group-hover/edge:stroke-destructive group-hover/edge:opacity-25"
+                        : "opacity-0 group-hover/edge:stroke-destructive group-hover/edge:opacity-25"
+                    }`}
+                  />
+
+                  <path
+                    d={path}
+                    fill="none"
+                    stroke={strokeColor}
+                    strokeWidth={highlighted ? 2.75 : 2.1}
+                    strokeOpacity={highlighted ? 0.96 : 0.8}
+                    strokeDasharray={isAccentTone ? "5 4" : undefined}
+                    strokeLinecap="round"
+                    className={`pointer-events-none transition-opacity duration-150 ${
+                      !isSelected ? "group-hover/edge:opacity-0" : ""
+                    }`}
+                  />
+
+                  {!isSelected && (
+                    <path
+                      d={path}
+                      fill="none"
+                      stroke="var(--destructive)"
+                      strokeWidth={2.5}
+                      strokeOpacity={0.95}
+                      strokeDasharray="6 4"
+                      strokeLinecap="round"
+                      className="pointer-events-none opacity-0 transition-opacity duration-150 group-hover/edge:opacity-100"
+                    />
+                  )}
+
+                  {isSimActive && (
+                    <path
+                      d={path}
+                      fill="none"
+                      stroke="color-mix(in oklab, var(--success) 82%, white)"
+                      strokeWidth={2.25}
+                      strokeOpacity={0.55}
+                      strokeDasharray="6 10"
+                      strokeLinecap="round"
+                      className="pointer-events-none group-hover/edge:opacity-0"
+                    />
+                  )}
+
+                  <circle
+                    cx={startX}
+                    cy={startY}
+                    r={3.8}
+                    fill={endpointFill}
+                    stroke={strokeColor}
+                    strokeWidth={2}
+                    className="pointer-events-none"
+                  />
+                  <circle
+                    cx={endX}
+                    cy={endY}
+                    r={3.8}
+                    fill={endpointFill}
+                    stroke={strokeColor}
+                    strokeWidth={2}
+                    className="pointer-events-none"
+                  />
+
+                  <foreignObject
+                    x={midX - 52}
+                    y={midY - 16}
+                    width={104}
+                    height={32}
+                    className="overflow-visible"
+                  >
+                    <div
+                      dir="rtl"
+                      data-block-interactive="true"
+                      className="flex size-full items-center justify-center gap-1"
+                    >
+                      {branchLabel && (
+                        <button
+                          type="button"
+                          onPointerDown={STOP_POINTER_DOWN}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelect({ kind: "edge", edgeId: edge.id }, true);
+                          }}
+                          className={`cursor-pointer rounded-md border px-1.5 py-0.5 text-[10px] font-bold shadow-xs transition-colors ${
+                            isSelected
+                              ? "border-accent3 bg-accent3 text-accent3-foreground"
+                              : "border-border-color bg-card-bg-solid text-text-secondary hover:border-accent3 hover:text-text-primary"
+                          }`}
+                        >
+                          {branchLabel}
+                        </button>
+                      )}
+
+                      <m.div
+                        initial={false}
+                        animate={shouldAnimateMotion && isSelected ? { scale: 1.06 } : { scale: 1 }}
+                        transition={SPRING_BOUNCE}
+                        className={
+                          isSelected
+                            ? "pointer-events-auto scale-100 opacity-100"
+                            : "pointer-events-none scale-90 opacity-0 transition-[transform,opacity] duration-150 can-hover:group-hover/edge:pointer-events-auto can-hover:group-hover/edge:scale-100 can-hover:group-hover/edge:opacity-100"
+                        }
+                      >
+                        <button
+                          type="button"
+                          aria-label="قطع سیم"
+                          onPointerDown={STOP_POINTER_DOWN}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteEdge(edge.id);
+                          }}
+                          className="flex size-6 cursor-pointer items-center justify-center rounded-md border border-destructive/60 bg-card-bg-solid text-destructive shadow-lg transition-colors hover:bg-destructive hover:text-destructive-foreground"
+                        >
+                          {isSelected ? (
+                            <X className="size-3.5" aria-hidden="true" />
+                          ) : (
+                            <Scissors className="size-3.5" aria-hidden="true" />
+                          )}
+                        </button>
+                      </m.div>
+                    </div>
+                  </foreignObject>
+                </g>
+              );
+            })}
+
+            {/* Live Dashed Wire Preview While Dragging Output Port */}
+            {draftWireCurve && (
+              <g className="pointer-events-none">
+                <path
+                  d={draftWireCurve.path}
+                  fill="none"
+                  stroke={draftWireCurve.snapped ? "var(--success)" : "var(--accent3)"}
+                  strokeWidth={2.5}
+                  strokeDasharray="6 4"
+                  strokeLinecap="round"
+                />
+                <circle
+                  cx={draftWireCurve.endX}
+                  cy={draftWireCurve.endY}
+                  r={draftWireCurve.snapped ? 6 : 4}
+                  fill={draftWireCurve.snapped ? "var(--success)" : "var(--accent3)"}
+                />
+              </g>
+            )}
+          </svg>
+
+          {/* Signal Flow Particles During Offline Test */}
+          {shouldAnimateMotion && !isLiteTier && simulation.enabled && (
+            <div
+              aria-hidden="true"
+              style={{ contain: "layout style" }}
+              className="pointer-events-none absolute top-0 left-0 size-0 overflow-visible"
+            >
+              {edgeCurves.map(({ edge, geometry }) => {
+                if (!simResult.activeEdgeIds.has(edge.id) || hoveredEdgeId === edge.id) {
+                  return null;
+                }
+                return (
+                  <div key={`${edge.id}-particles`}>
+                    <CompositedBezierParticle
+                      curve={geometry}
+                      durationMs={1250}
+                      className="flex size-3.5 items-center justify-center rounded-full bg-success/30"
+                    >
+                      <span className="size-1.5 rounded-full bg-success" />
+                    </CompositedBezierParticle>
+                    <CompositedBezierParticle
+                      curve={geometry}
+                      durationMs={1250}
+                      delayMs={-625}
+                      className="flex size-3.5 items-center justify-center rounded-full bg-success/30"
+                    >
+                      <span className="size-1.5 rounded-full bg-success" />
+                    </CompositedBezierParticle>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Interactive Flow Node Cards */}
+          {renderedNodes.map((node) => {
+            const isSelected = selection.kind === "node" && selection.nodeId === node.id;
+            const isSimActive = simulation.enabled && simResult.activeNodeIds.has(node.id);
+            const isUnwired = diagnostics.unwiredNodeIds.has(node.id);
+            const isDangling = diagnostics.danglingNodeIds.has(node.id);
+            const ports = getFlowNodePorts(node, isAnalog);
+            const cardMeta = describeFlowNodeCard(node, segment, allSegments, pinsPwmResolution);
+            const isDisabledAnalogRange =
+              node.kind === "analog_range" && !(node.data as FlowAnalogRangeData).enabled;
+            const isMagneticTarget = wireDraft?.magneticTarget?.nodeId === node.id;
+
+            const IconComp =
+              node.kind === "input"
+                ? getSegmentIcon(segment.icon)
+                : node.kind === "digital_state"
+                  ? MousePointerClick
+                  : node.kind === "analog_range"
+                    ? SlidersHorizontal
+                    : node.kind === "timer"
+                      ? ClockIcon
+                      : node.kind === "guard"
+                        ? ShieldCheck
+                        : (node.data as FlowOutputData).actionKind === "http"
+                          ? Globe
+                          : Power;
+
+            const borderClass = isMagneticTarget
+              ? "border-success ring-2 ring-success/50 shadow-xl"
+              : isSimActive
+                ? "border-success ring-2 ring-success/40 shadow-lg"
+                : isSelected
+                  ? "border-accent3 ring-2 ring-accent3/35 shadow-lg"
+                  : isUnwired
+                    ? "border-dashed border-border-color shadow-xs hover:border-accent3"
+                    : "border-border-color shadow-xs hover:border-accent3/60";
+
+            const activeWireSource = wireDraft
+              ? { nodeId: wireDraft.sourceNodeId, portId: wireDraft.sourcePortId }
+              : connectingSource;
+
+            return (
+              <div
+                key={node.id}
+                dir="rtl"
+                data-flow-node-id={node.id}
+                data-flow-node-kind={node.kind}
+                data-block-interactive="true"
+                style={{
+                  left: node.x,
+                  top: node.y,
+                  width: node.width,
+                  minHeight: node.height,
+                }}
+                onPointerDown={(e) => handleNodePointerDown(node, e)}
+                className={`pointer-events-auto absolute flex flex-col justify-between rounded-2xl border bg-card-bg-solid text-start transition-colors select-none ${borderClass} ${
+                  isDisabledAnalogRange ? "opacity-60" : ""
+                }`}
+              >
+                <NodePerimeterSpark
+                  active={isSimActive}
+                  animationsEnabled={shouldAnimateMotion}
+                  radius={16}
+                  color="var(--success)"
+                  speed="flow"
+                />
+
+                {/* Input Ports (Left edge) */}
+                {ports.inPorts.map((inPort) => {
+                  const isCompatibleTarget =
+                    Boolean(activeWireSource) &&
+                    activeWireSource?.nodeId !== node.id &&
+                    canConnectFlowPorts(
+                      flowGraph,
+                      segment,
+                      activeWireSource!.nodeId,
+                      activeWireSource!.portId,
+                      node.id,
+                      inPort.id,
+                      allSegments,
+                    ).ok;
+
+                  const isMagneticPort =
+                    wireDraft?.magneticTarget?.nodeId === node.id &&
+                    wireDraft.magneticTarget.portId === inPort.id;
+
+                  return (
+                    <button
+                      key={inPort.id}
+                      type="button"
+                      data-cond-port="in"
+                      data-node-id={node.id}
+                      data-port-id={inPort.id}
+                      aria-label={`پورت ورودی ${cardMeta.title}`}
+                      onPointerDown={(e) => {
+                        if (connectingSource) e.stopPropagation();
+                      }}
+                      onClick={(e) => handleCompleteInputPort(node, inPort.id, e)}
+                      style={{ top: inPort.offsetY }}
+                      className={`absolute -left-2.5 z-30 flex size-5 -translate-y-1/2 cursor-crosshair items-center justify-center rounded-md border-2 bg-card-bg-solid transition-transform hover:scale-115 ${
+                        isMagneticPort
+                          ? "scale-125 border-success bg-success text-white ring-2 ring-success/40"
+                          : isCompatibleTarget
+                            ? "scale-110 border-accent3 text-accent3 ring-2 ring-accent3/35"
+                            : isSimActive
+                              ? "border-success text-success"
+                              : isSelected
+                                ? "border-accent3 text-accent3"
+                                : "border-border-color text-text-muted hover:border-accent3"
+                      }`}
+                    >
+                      <span className="size-1.5 rounded-[2px] bg-current" />
+                    </button>
+                  );
+                })}
+
+                {/* Output Ports (Right edge) */}
+                {ports.outPorts.map((outPort) => {
+                  const isSourceActive =
+                    (connectingSource?.nodeId === node.id &&
+                      connectingSource.portId === outPort.id) ||
+                    (wireDraft?.sourceNodeId === node.id && wireDraft.sourcePortId === outPort.id);
+
+                  const portToneClass = isSourceActive
+                    ? "scale-125 border-accent3 bg-accent3 text-accent3-foreground ring-2 ring-accent3/40"
+                    : isSimActive
+                      ? "border-success bg-success text-success-foreground shadow-[0_0_8px_var(--success)]"
+                      : outPort.tone === "success"
+                        ? "border-success/75 bg-card-bg-solid text-success hover:border-success"
+                        : outPort.tone === "warning"
+                          ? "border-warning/80 bg-card-bg-solid text-warning hover:border-warning"
+                          : "border-border-color bg-card-bg-solid text-accent3 hover:border-accent3";
+
+                  return (
+                    <Tooltip key={outPort.id}>
+                      <TooltipTrigger
+                        render={
+                          <button
+                            type="button"
+                            data-cond-port="out"
+                            data-node-id={node.id}
+                            data-port-id={outPort.id}
+                            aria-label={`خروجی ${outPort.label} ${cardMeta.title}`}
+                            onPointerDown={(e) => handleStartOutputPort(node, outPort.id, e)}
+                            style={{ top: outPort.offsetY }}
+                            className={`absolute -right-2.5 z-30 flex size-5 -translate-y-1/2 cursor-crosshair items-center justify-center rounded-md border-2 transition-transform hover:scale-115 ${portToneClass}`}
+                          >
+                            <span className="size-1.5 rounded-[2px] bg-current" />
+                          </button>
+                        }
+                      />
+                      <TooltipContent>بکشید یا کلیک کنید: {outPort.label}</TooltipContent>
+                    </Tooltip>
+                  );
+                })}
+
+                {/* Background Click Target */}
+                <button
+                  type="button"
+                  aria-label={`انتخاب گره ${cardMeta.title}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelect({ kind: "node", nodeId: node.id }, true);
+                  }}
+                  className="absolute inset-0 z-0 cursor-pointer rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
+                />
+
+                {/* Workflows-Style Draggable Node Header */}
+                <div
+                  className={`pointer-events-none relative z-10 flex h-8 shrink-0 items-center justify-between gap-2 rounded-t-2xl border-b border-border-color/70 px-2.5 ${
+                    isSimActive ? "bg-success/12" : "bg-secondary/70"
+                  } ${isLocked ? "cursor-default" : "md:cursor-grab md:active:cursor-grabbing"}`}
+                >
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <GripHorizontal
+                      className="size-3.5 shrink-0 text-text-muted"
+                      aria-hidden="true"
+                    />
+                    <IconComp
+                      className={`size-3.5 shrink-0 ${
+                        isSimActive ? "text-success" : "text-accent3"
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span
+                      dir="ltr"
+                      className="truncate font-mono text-[10px] font-bold text-text-secondary"
+                    >
+                      {cardMeta.code}
+                    </span>
+                  </span>
+
+                  <span className="flex shrink-0 items-center gap-1">
+                    {node.kind !== "input" && isUnwired && (
+                      <span className="rounded bg-bg-main px-1 py-0.5 text-[9px] font-bold text-text-muted">
+                        بی‌اتصال
+                      </span>
+                    )}
+                    {node.kind !== "input" && !isUnwired && isDangling && (
+                      <span className="rounded bg-warning/15 px-1 py-0.5 text-[9px] font-bold text-warning">
+                        بی‌خروجی
+                      </span>
+                    )}
+                    {node.kind !== "input" && (
+                      <button
+                        type="button"
+                        aria-label={`حذف ${cardMeta.title}`}
+                        onPointerDown={STOP_POINTER_DOWN}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteNode(node.id);
+                        }}
+                        className="pointer-events-auto inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-text-muted transition-colors hover:bg-destructive-soft hover:text-destructive"
+                      >
+                        <Trash2 className="size-3" aria-hidden="true" />
+                      </button>
+                    )}
+                  </span>
+                </div>
+
+                {/* Node Body & Interactive Terminal Labels / Inline Quick Controls */}
+                <div className="pointer-events-none relative z-10 flex flex-1 flex-col justify-between gap-1.5 p-2.5 text-start">
+                  <div>
+                    <div className="truncate text-xs font-bold text-text-primary">
+                      {cardMeta.title}
+                    </div>
+                    <div className="mt-0.5 truncate text-[10px] text-text-secondary">
+                      {cardMeta.subtitle}
+                    </div>
+                  </div>
+
+                  {/* Multi-output Port Terminal Labels directly aligned inside card */}
+                  {node.kind === "input" && !isAnalog && (
+                    <div className="space-y-1.5 pt-1 text-[10px] font-bold">
+                      <div className="flex items-center justify-end gap-1.5 text-success">
+                        <span>فعال (HIGH)</span>
+                        <span className="size-1.5 rounded-full bg-success" />
+                      </div>
+                      <div className="flex items-center justify-end gap-1.5 text-warning">
+                        <span>غیرفعال (LOW)</span>
+                        <span className="size-1.5 rounded-full bg-warning" />
+                      </div>
+                    </div>
+                  )}
+
+                  {node.kind === "input" && isAnalog && (
+                    <div className="flex items-center justify-end gap-1.5 pt-1 text-[10px] font-bold text-accent3">
+                      <span>سیگنال آنالوگ (AI)</span>
+                      <span className="size-1.5 rounded-full bg-accent3" />
+                    </div>
+                  )}
+
+                  {node.kind === "analog_range" && (
+                    <div className="space-y-1 pt-0.5 text-[10px] font-bold">
+                      <div className="flex items-center justify-end gap-1 text-success">
+                        <span>ورود</span>
+                        <span className="size-1.5 rounded-full bg-success" />
+                      </div>
+                      <div className="flex items-center justify-end gap-1 text-warning">
+                        <span>خروج</span>
+                        <span className="size-1.5 rounded-full bg-warning" />
+                      </div>
+                      <div className="flex items-center justify-end gap-1 text-accent3">
+                        <span>تناسب</span>
+                        <span className="size-1.5 rounded-full bg-accent3" />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Inline Quick Controls for Digital State */}
+                  {node.kind === "digital_state" && !isSensor && (
+                    <div className="pointer-events-auto" onPointerDown={STOP_POINTER_DOWN}>
+                      <select
+                        aria-label="الگوی محرک دیجیتال"
+                        value={(node.data as FlowDigitalStateData).reqHold}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => {
+                          const reqHold = Number.parseInt(e.target.value, 10);
+                          onUpdateNodeData(node.id, () => ({
+                            reqHold: Number.isFinite(reqHold) ? reqHold : 0,
+                          }));
+                        }}
+                        className="h-7 w-full cursor-pointer rounded-lg border border-border-color bg-bg-main px-2 text-[11px] font-semibold text-text-primary outline-none focus:border-accent3"
+                      >
+                        <option value={0}>تک‌کلیک لحظه‌ای</option>
+                        <option value={RULE_TRIGGER_DOUBLE_CLICK}>دابل‌کلیک سریع</option>
+                        <option value={3}>نگه‌داشتن ۳ ثانیه</option>
+                        <option value={5}>نگه‌داشتن ۵ ثانیه</option>
+                        <option value={10}>نگه‌داشتن ۱۰ ثانیه</option>
+                        <option value={-DEFAULT_HOLD_REPEAT_INTERVAL_MS}>تکرار دوره‌ای</option>
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Inline Quick Controls for Timer */}
+                  {node.kind === "timer" && (
+                    <div
+                      className="pointer-events-auto flex items-center justify-between gap-1.5"
+                      onPointerDown={STOP_POINTER_DOWN}
+                    >
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const prev = node.data as FlowTimerData;
+                          onUpdateNodeData(node.id, () => ({
+                            actionType: prev.actionType === 1 ? 2 : 1,
+                            delay: prev.delay,
+                          }));
+                        }}
+                        className="h-6 cursor-pointer rounded-md border border-warning/45 bg-warning/10 px-2 text-[10px] font-bold text-warning hover:bg-warning hover:text-black"
+                      >
+                        {(node.data as FlowTimerData).actionType === 1 ? "تأخیر" : "مدت‌دار"}
+                      </button>
+
+                      <div className="flex items-center gap-0.5">
+                        <button
+                          type="button"
+                          aria-label="کاهش ثانیه"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const prev = node.data as FlowTimerData;
+                            onUpdateNodeData(node.id, () => ({
+                              ...prev,
+                              delay: Math.max(1, prev.delay - 1),
+                            }));
+                          }}
+                          className="grid size-6 cursor-pointer place-items-center rounded border border-border-color bg-bg-main text-text-secondary hover:border-accent3"
+                        >
+                          <Minus className="size-3" aria-hidden="true" />
+                        </button>
+                        <span
+                          dir="ltr"
+                          className="min-w-8 text-center font-mono text-[11px] font-bold tabular-nums text-text-primary"
+                        >
+                          {(node.data as FlowTimerData).delay}s
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="افزایش ثانیه"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const prev = node.data as FlowTimerData;
+                            onUpdateNodeData(node.id, () => ({
+                              ...prev,
+                              delay: Math.min(60, prev.delay + 1),
+                            }));
+                          }}
+                          className="grid size-6 cursor-pointer place-items-center rounded border border-border-color bg-bg-main text-text-secondary hover:border-accent3"
+                        >
+                          <Plus className="size-3" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Inline Quick Controls for Guard */}
+                  {node.kind === "guard" && (
+                    <div
+                      className="pointer-events-auto flex items-center justify-between gap-1.5"
+                      onPointerDown={STOP_POINTER_DOWN}
+                    >
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const prev = node.data as FlowGuardData;
+                          onUpdateNodeData(node.id, () => ({
+                            ...prev,
+                            conditionLogic: prev.conditionLogic === "and" ? "or" : "and",
+                          }));
+                        }}
+                        className="h-6 cursor-pointer rounded-md border border-accent3/45 bg-accent3/10 px-2 font-mono text-[10px] font-bold text-accent3 hover:bg-accent3 hover:text-accent3-foreground"
+                      >
+                        {(node.data as FlowGuardData).conditionLogic.toUpperCase()}
+                      </button>
+                      <span className="text-[10px] text-text-muted">
+                        {(node.data as FlowGuardData).conditions.length === 0
+                          ? "تنظیم در بازرس"
+                          : `${(node.data as FlowGuardData).conditions.filter((c) => c.enabled !== false).length} پیش‌شرط`}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Inline Quick Controls for Digital Output Toggle */}
+                  {node.kind === "output" && (
+                    <div
+                      className="pointer-events-auto flex items-center justify-between gap-1.5"
+                      onPointerDown={STOP_POINTER_DOWN}
+                    >
+                      {(node.data as FlowOutputData).actionKind === "segment" &&
+                      !(node.data as FlowOutputData).isProportional &&
+                      !isAnalogOutputSegment(
+                        allSegments.find(
+                          (s) => s.pin.trim() === (node.data as FlowOutputData).targetPin.trim(),
+                        ),
+                      ) ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const prev = node.data as FlowOutputData;
+                            onUpdateNodeData(node.id, () => ({
+                              ...prev,
+                              actionOn: !prev.actionOn,
+                            }));
+                          }}
+                          className={`h-6 cursor-pointer rounded-md border px-2 text-[10px] font-bold ${
+                            (node.data as FlowOutputData).actionOn
+                              ? "border-success/50 bg-success/15 text-success"
+                              : "border-warning/50 bg-warning/15 text-warning"
+                          }`}
+                        >
+                          {(node.data as FlowOutputData).actionOn ? "روشن (ON)" : "خاموش (OFF)"}
+                        </button>
+                      ) : (
+                        <span className="text-[10px] text-text-muted">تنظیم در بازرس</span>
+                      )}
+                      <span className="text-[10px] font-semibold text-accent3">ویرایش ◂</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Unobtrusive Empty Starter Hint when no wires exist yet */}
+        {flowGraph.edges.length === 0 && flowGraph.nodes.length <= 1 && (
+          <div
+            dir="rtl"
+            data-block-interactive="true"
+            className="pointer-events-none absolute inset-x-4 bottom-[calc(7.75rem+env(safe-area-inset-bottom,0px))] z-20 flex justify-center md:bottom-12"
+          >
+            <div className="pointer-events-auto max-w-md rounded-2xl border border-dashed border-border-color bg-card-bg-solid/95 px-5 py-3.5 text-center shadow-sm">
+              <p className="text-xs font-bold text-text-primary">مدار مرحله‌به‌مرحله آماده سیم‌کشی</p>
+              <p className="mt-1 text-[11px] leading-5 text-text-muted">
+                {isAnalog
+                  ? "از مراحل کنار صفحه یا نوار بالا، گره «بازه آستانه»، «تایمر» و «سگمنت خروجی» را روی بوم بیاورید و خروجی پایه را به آن‌ها وصل کنید."
+                  : "خروجی «فعال (HIGH)» یا «غیرفعال (LOW)» گره ورودی را به «حالت محرک»، «تایمر» یا «سگمنت خروجی» سیم‌کشی کنید."}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {footerSlot ? createPortal(footerControls, footerSlot) : footerControls}
+      </section>
+    </div>
+  );
+}
