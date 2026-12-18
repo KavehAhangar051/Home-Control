@@ -868,12 +868,14 @@ export class WebGPUDissolveStage {
         size: count * INSTANCE_FLOATS * Float32Array.BYTES_PER_ELEMENT,
         usage: BUFFER_USAGE.STORAGE | BUFFER_USAGE.COPY_DST,
       });
+
       buffers.push(instanceBuffer);
 
       const renderUniformBuffer = device.createBuffer({
         size: 32,
         usage: BUFFER_USAGE.UNIFORM | BUFFER_USAGE.COPY_DST,
       });
+
       buffers.push(renderUniformBuffer);
 
       const renderUniformData = new Float32Array(8);
@@ -937,12 +939,14 @@ export class WebGPUDissolveStage {
         renderBindGroup,
         released: false,
       };
+
       this.burstResources.add(resources);
 
       return resources;
     } catch (error) {
       sourceTexture?.destroy();
       tintedTexture?.destroy();
+
       for (const buffer of buffers) buffer.destroy();
       throw error;
     }
@@ -1057,6 +1061,7 @@ export class WebGPUDissolveStage {
     if (!encoder || !device || !this.isReady() || this.pendingDraws.length === 0) {
       this.pendingDraws = [];
       this.suspend();
+
       return;
     }
 
@@ -1071,11 +1076,14 @@ export class WebGPUDissolveStage {
           },
         ],
       });
+
       pass.setPipeline(this.renderPipeline!);
+
       for (const draw of this.pendingDraws) {
         pass.setBindGroup(0, draw.resources.renderBindGroup);
         pass.draw(4, draw.count);
       }
+
       pass.end();
       device.queue.submit([encoder.finish()]);
       this.canvas.style.visibility = "visible";
