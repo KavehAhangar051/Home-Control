@@ -1,14 +1,8 @@
 "use client";
 
-import {
-  Boxes,
-  GripHorizontal,
-  Minus,
-  Plus,
-  Trash2,
-  Unlink,
-} from "@/components/ui/dashboard-direct-icons";
 import type React from "react";
+import { Boxes, Minus, Plus, Trash2, Unlink } from "@/components/ui/dashboard-direct-icons";
+import { GraphNodeDragHandle, GraphNodeHeader } from "@/components/ui/graph-node";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { WorkflowSchematicSymbol } from "./WorkflowSchematicSymbols";
 import type { WorkflowNode } from "./workflowTypes";
@@ -54,31 +48,21 @@ export default function WorkflowNodeHeader({
   const isSubflowContainer = node.kind === "group" && subflowChildCount > 0;
 
   return (
-    <div
+    <GraphNodeHeader
+      locked={isLocked}
       onPointerDown={(e) => {
-        if (e.button === 0 && e.pointerType !== "touch") onStartDrag(node.id, e);
+        if (!isLocked && e.button === 0 && e.pointerType !== "touch") onStartDrag(node.id, e);
       }}
-      className={`flex h-8 shrink-0 items-center justify-between gap-2 rounded-t-2xl border-b border-border-color/70 bg-secondary/70 px-2.5 ${
-        isLocked ? "cursor-default" : "md:cursor-grab md:active:cursor-grabbing"
-      }`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-1">
-        <span
-          data-canvas-drag-handle={isLocked ? undefined : "true"}
-          onPointerDown={
-            isLocked
-              ? undefined
-              : (e) => {
-                  if (e.button === 0) onStartDrag(node.id, e);
-                }
-          }
-          style={isLocked ? undefined : { touchAction: "none" }}
-          className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md text-text-muted ${
-            isLocked ? "" : "cursor-grab active:cursor-grabbing"
-          }`}
-        >
-          <GripHorizontal className="size-3.5" aria-hidden="true" />
-        </span>
+        <GraphNodeDragHandle
+          locked={isLocked}
+          onPointerDown={(e) => {
+            if (isLocked || e.button !== 0) return;
+            e.stopPropagation();
+            onStartDrag(node.id, e);
+          }}
+        />
         <button
           type="button"
           onClick={() => onSelect(node.id)}
@@ -201,6 +185,6 @@ export default function WorkflowNodeHeader({
           <Trash2 className="size-3" />
         </button>
       </div>
-    </div>
+    </GraphNodeHeader>
   );
 }
