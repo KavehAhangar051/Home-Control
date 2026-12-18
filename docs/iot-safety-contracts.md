@@ -11,20 +11,14 @@ voice dispatch.** A boolean confirmation supplied by a caller does not establish
 user intent, identity, current physical state, interlocks, or a device acknowledgement.
 Do not treat the library as a safety interlock or claim complete transport coverage.
 The application uses several bypass paths and different PWM resolutions; integration
-requires a command-bound confirmation flow, atomic batch handling, fresh device and
-interlock evidence, and explicit origin propagation across every dispatch path.
+requires a command-bound confirmation flow, atomic batch handling and explicit origin
+propagation across every dispatch path. Verified remote hardware health and interlock status are **not provided by current client protocols**.
 
-## Experimental one-shot approval and snapshot checks
+## Experimental client-side guard and confirmation queue
 
-The isolated guard now requires an object-identity proof registered in a private
-WeakSet, binds it to an exact command tuple, consumes it once, and checks a supplied
-snapshot for faults, reachability, future timestamps and staleness. An authorized
-one-use envelope is held in a private WeakMap; mutable byte payloads are copied.
-These checks are local primitives only: the snapshot and command time are supplied
-by the caller, and the exposed UI authorization function cannot prove that a human
-pressed a button. Any script with the same JavaScript authority can call it or access
-transports directly. WeakSet identity is not isolation from same-realm code. See the
-[W3C secure web workshop](https://www.w3.org/2023/03/secure-the-web-forward/report.html).
+The isolated guard uses a deterministic target key (explicit key, device ID, or transport plus endpoint), a bounded per-target cooldown and command-bound one-use approval/envelopes. Non-UI origins and lock, cover and thermostat commands require approval; ordinary UI relay, dimmer and BLE commands do not. Known explicit faults still block. Missing, stale or offline diagnostic telemetry is advisory rather than a prerequisite. This does **not** establish verified safe state, interlock status, device identity or actual human intent. It does not enforce the mandatory high-impact agent policy at production writers. High-risk relay loads cannot currently be identified from their GPIO command alone.
+
+A bounded expiring FIFO and Persian dialog can collect a one-use proof, but **no production dispatch enqueues a challenge or consumes an envelope**. The app-level queue is not an isolation boundary; same-realm code can invoke authorization or bypass it. The [Web Bluetooth specification](https://bluetooth.spec.whatwg.org/) likewise warns that site compromise or XSS can grant malicious code device access. The caller-supplied clock on this experimental API is only suitable for controlled testing; real dispatch must source its own time.
 
 ### Dispatch inventory and remaining work
 
@@ -39,7 +33,7 @@ No production transport has been connected to these primitives. Known write path
   BLE, WebSocket and MQTT; `localWs/client.ts` and `ble/client.ts` expose raw writers.
 - `features/lighting/hardwareDispatch.ts` writes directly to WebSocket or MQTT.
   Voice routes through `useAlwaysOnVoiceBridge.ts` and
-  `components/MasterHeader/VoiceCommandButton/`; workflow automation routes through
+  `components/MasterHeader/VoiceCommandButton/`; **native background voice also sends directly** in `scripts/native/closed-voice-dispatch.mjs` via a Java WebSocket, without entering this JavaScript guard or confirmation queue. Workflow automation routes through
   `features/iot/components/workflows/useWorkflowRuntime.ts`. Direct controls include
   `usePinOperations.ts` and composite thermostat, door and RGB cards.
 - Connection setup sends read-only hello, ping and state requests. Distinguishing
@@ -47,7 +41,33 @@ No production transport has been connected to these primitives. Known write path
 
 Store `pinsState` can be optimistic or hydrated from persistence; hub connectivity and
 auxiliary-node online flags do not prove fresh actuator feedback or interlock safety.
-Integration needs trustworthy per-device feedback, fresh interlock evidence, a real
-interactive command-bound approval, atomic batch handling and origin propagation.
+Integration needs a real interactive command-bound approval, atomic batch handling and origin propagation. Hardware interlocks and broker ACLs must provide independent physical and access safeguards; client telemetry does not establish them.
 Until then, do not claim live transport enforcement or treat these objects as proof
 of physical state or user consent. The bounded audit ring is not yet a live stream.
+
+### Step 2C partial observation work — not enforcement
+
+The bounded passive `device-telemetry-tracker.ts` records receipt-time, transport-scoped GPIO observations from non-retained MQTT live updates/snapshots, ESP32 WebSocket live updates/snapshots, and BLE state snapshots. MQTT asynchronous parsing preserves receipt time, rejects older/equal-time observations, and discards telemetry after connection invalidation. Disconnect/offline clears the relevant transport. BLE command acknowledgements are not used as observations. Persisted or optimistic store values are not imported into this tracker.
+
+These entries are **not verified safe state**: `gpio:<pin>` is not a unique physical device identity, the active transport is not authenticated by this tracker, upstream parsers may normalize malformed values, and the protocol does not establish fault-free state or authoritative reachability. State snapshots can themselves be delayed or replayed upstream. The tracker is not connected to the guard or used for authorization. A complete per-device fault/reachability model, safe cross-transport identity, store reconciliation, guarded dispatch, origin propagation and transport integration tests remain unimplemented. The experimental queue and modal are not connected to production writers. Every production actuator writer remains unguarded; do not use this as evidence of zero bypasses.
+
+This is an application-level guardrail, not isolation from injected JavaScript in the same realm; such code can call or bypass application APIs. It is not a substitute for an ESP32 physical interlock or broker ACLs.
+
+### Step 2D wiring status
+
+| Path | Actual guard / envelope enforcement |
+| --- | --- |
+| MQTT publishing, including pin, analog, batch, effects and config | None |
+| ESP32 WebSocket JSON and binary | None |
+| BLE JSON, binary and GATT characteristic | None |
+| Direct lighting and lighting effects | None |
+| Voice | None; origin not carried end to end |
+| Scenes | None; origin not carried end to end |
+| Workflows | None; origin not carried end to end |
+
+Presence, sync/get-state, subscriptions and ping are intended control-plane exclusions, but there is not yet a complete protocol-aware classifier. Atomic batches and transport fallback need one authorization per actual send without allowing double-send or partial application. Some lighting paths use 0–4095 duty values; the experimental guard now models 8- and 12-bit PWM but production lighting still bypasses it. The experimental group guard models bounded relay and 8-/12-bit PWM actions atomically per group key; it is not connected to a production group send. `LiveDeviceSyncAdapter` now starts cloud persistence only after its ordinary transport send is accepted, and does not try another transport after an ambiguous BLE/WS write; explicit persistence-only operations still persist without a send. This is not approval or proof of device actuation. Optimistic Zustand updates, other persistence paths, and all raw writers still need authorization ordering. **Do not interpret the modal or proof tests as transport integration.**
+
+
+### Step 2E partial progress
+
+The experimental guard rejects missing or invalid origin values and validates mixed relay/PWM groups, but origin has **not** been threaded through the shared pin callbacks, and production voice, scene and workflow commands do not enqueue confirmations. `tests/iot-transport-wiring.test.mjs` tests the actual gateway adapter's limited persistence and fallback behavior using mock transports; it does not demonstrate guarded writes or the other requested paths. Native background voice can send even when the JavaScript UI is not running and needs its own mediated confirmation design. MQTT QoS 1 can redeliver messages; a local one-use envelope cannot guarantee exactly-once device actuation.

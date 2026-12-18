@@ -17,6 +17,13 @@ def scale_dimmer_u8(percent: u64, cap_byte: u64) : u64
   ensures result <= cap_byte
 := (percent * cap_byte) / 100
 
+def scale_dimmer_u12(percent: u64, cap_12: u64) : u64
+  requires percent <= 100
+  requires cap_12 <= 4095
+  ensures result <= 4095
+  ensures result <= cap_12
+:= (percent * cap_12) / 100
+
 def validate_thermostat_deci_c(target_deci: u64, min_deci: u64, max_deci: u64) : u64
   requires min_deci >= 100
   requires max_deci <= 350
@@ -44,3 +51,5 @@ theorem zero_cooldown_same_tick(t: u64) : assert_cooldown_ready(t, t, 0) = 0 := 
 #eval scale_dimmer_u8(50, 255)
 #eval validate_thermostat_deci_c(225, 160, 300)
 #eval assert_cooldown_ready(100, 135, 30)
+
+#eval scale_dimmer_u12(100, 4095)
