@@ -551,7 +551,7 @@ export function SpeechModelManager() {
           </div>
         </VoiceDisclosure>
       </div>
-      <AlwaysOnVoiceCard hasActiveModel={ready} usingSherpa={usingSherpa} />
+      <AlwaysOnVoiceCard hasActiveModel={Boolean(activeModel)} />
       <SpeakerVerificationDisclosure />
       <VoiceDisclosure
         title="تشخیص صدای انسان · اختیاری"

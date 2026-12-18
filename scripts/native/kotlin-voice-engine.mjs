@@ -73,6 +73,9 @@ object VoiceAudioDsp {
 
     private val lastGrammarBuildMs = AtomicLong(0L)
     private val lastRecognizeLatencyMs = AtomicLong(0L)
+    private val lastAlwaysOnRecognitionLatencyMs = AtomicLong(-1L)
+    private val lastAlwaysOnDispatchQueueMs = AtomicLong(-1L)
+    private val lastAlwaysOnClosedActionSendMs = AtomicLong(-1L)
     private val warmGrammarReadyFlag = AtomicInteger(0)
 
     @JvmStatic
@@ -102,6 +105,30 @@ object VoiceAudioDsp {
 
     @JvmStatic
     fun getLastRecognizeLatencyMs(): Long = lastRecognizeLatencyMs.get()
+
+    @JvmStatic
+    fun recordAlwaysOnRecognitionLatencyMs(latencyMs: Long) {
+        if (latencyMs >= 0L) lastAlwaysOnRecognitionLatencyMs.set(latencyMs)
+    }
+
+    @JvmStatic
+    fun getLastAlwaysOnRecognitionLatencyMs(): Long = lastAlwaysOnRecognitionLatencyMs.get()
+
+    @JvmStatic
+    fun recordAlwaysOnDispatchQueueMs(latencyMs: Long) {
+        if (latencyMs >= 0L) lastAlwaysOnDispatchQueueMs.set(latencyMs)
+    }
+
+    @JvmStatic
+    fun getLastAlwaysOnDispatchQueueMs(): Long = lastAlwaysOnDispatchQueueMs.get()
+
+    @JvmStatic
+    fun recordAlwaysOnClosedActionSendMs(latencyMs: Long) {
+        if (latencyMs >= 0L) lastAlwaysOnClosedActionSendMs.set(latencyMs)
+    }
+
+    @JvmStatic
+    fun getLastAlwaysOnClosedActionSendMs(): Long = lastAlwaysOnClosedActionSendMs.get()
 
     @JvmStatic
     fun getLastGrammarBuildMs(): Long = lastGrammarBuildMs.get()
@@ -1122,11 +1149,15 @@ class KotlinVoicePlugin : Plugin() {
         result.put("kotlinEngineActive", true)
         result.put("activeModelId", if (ctx != null) VoiceAudioDsp.getActiveModelIdFromPrefs(ctx) else "")
         result.put("alwaysOnRunning", AlwaysOnVoiceService.isRunning())
+        result.put("alwaysOnEngine", "vosk")
         result.put("alwaysOnStatus", AlwaysOnVoiceService.getStatus())
         result.put("warmGrammarReady", VoiceAudioDsp.isWarmGrammarReady())
         result.put("grammarLength", grammarJson.length)
         result.put("lastGrammarBuildMs", VoiceAudioDsp.getLastGrammarBuildMs())
         result.put("lastRecognizeLatencyMs", VoiceAudioDsp.getLastRecognizeLatencyMs())
+        result.put("lastAlwaysOnRecognitionLatencyMs", VoiceAudioDsp.getLastAlwaysOnRecognitionLatencyMs())
+        result.put("lastAlwaysOnDispatchQueueMs", VoiceAudioDsp.getLastAlwaysOnDispatchQueueMs())
+        result.put("lastAlwaysOnClosedActionSendMs", VoiceAudioDsp.getLastAlwaysOnClosedActionSendMs())
         result.put("hardwareNsAvailable", VoiceAudioDsp.isHardwareNsAvailable())
         result.put("hardwareAecAvailable", VoiceAudioDsp.isHardwareAecAvailable())
         call.resolve(result)
