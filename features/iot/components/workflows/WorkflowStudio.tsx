@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { ResizableSidebar } from "@/components/microinteractions";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
+import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
@@ -90,11 +91,18 @@ export default function WorkflowStudio({
     return map;
   }, [activeNodes]);
 
+  const [migrationReview, setMigrationReview] = React.useState<{
+    workflowId: string;
+    sourceRule: Segment["rule"];
+  } | null>(null);
+
   const migrationPanel = canCopyInputRules && (
     <WorkflowRuleMigrationPanel
       segments={segments}
       workflows={studio.workflows}
       onCopy={studio.handleCopyInputRules}
+      onOpenWorkflow={studio.handleSelectWorkflow}
+      onOpenInputRules={onOpenInputRules}
     />
   );
 
@@ -118,6 +126,21 @@ export default function WorkflowStudio({
   const linkedInput = inputRuleSource
     ? segments.find((segment) => segment.id === inputRuleSource)
     : undefined;
+
+  const originalRule = segments.find((segment) => segment.id === wf.copiedInputRuleId)?.rule;
+  const hasOriginalActions = Boolean(
+    originalRule?.highActions?.length ||
+      originalRule?.lowActions?.length ||
+      originalRule?.analogRanges?.some((range) => range.enabled !== false),
+  );
+  const needsMigrationReview = Boolean(wf.copiedInputRuleId && hasOriginalActions);
+  const migrationReviewed =
+    migrationReview?.workflowId === wf.id && migrationReview.sourceRule === originalRule;
+  const allowMigrationRun = () => {
+    if (!needsMigrationReview || migrationReviewed) return true;
+    showToast("پیش از اجرا یا فعال‌سازی، تداخل با قانون اصلی را بررسی و تأیید کن.", "error");
+    return false;
+  };
 
   const handleCanvasDrop = (e: React.DragEvent<HTMLDivElement>) => {
     const raw = e.dataTransfer.getData(WORKFLOW_PALETTE_MIME);
@@ -174,8 +197,12 @@ export default function WorkflowStudio({
         onCreateWorkflow={studio.handleCreateWorkflow}
         onRenameWorkflow={studio.handleRenameWorkflow}
         onDeleteWorkflow={studio.handleDeleteWorkflow}
-        onToggleEnabled={studio.handleToggleEnabled}
-        onRunTest={studio.handleRunTest}
+        onToggleEnabled={(id, enabled) => {
+          if (!enabled || allowMigrationRun()) studio.handleToggleEnabled(id, enabled);
+        }}
+        onRunTest={() => {
+          if (allowMigrationRun()) studio.handleRunTest();
+        }}
         onCancelConnect={() => studio.setConnectingFromId(null)}
         onExportWorkflow={studio.handleExportWorkflow}
         onShareWorkflow={studio.handleShareWorkflow}
@@ -195,11 +222,19 @@ export default function WorkflowStudio({
             قوانین برد: <bdi>{linkedInput.title}</bdi>
           </Button>
         )}
-        {wf.copiedInputRuleId && (
-          <p className="mt-1 px-1 text-xs text-text-secondary">
-            این گردش کاری از یک قانون ذخیره‌شده کپی شده است. کپی، قانون اصلی را متوقف نمی‌کند؛ پیش از
-            فعال‌سازی، تداخل را در «قوانین برد و ورودی‌ها» بررسی کن.
-          </p>
+        {needsMigrationReview && (
+          <label className="mt-1 flex min-h-9 items-center gap-2 px-1 text-xs text-text-secondary">
+            <input
+              type="checkbox"
+              checked={migrationReviewed}
+              onChange={(event) =>
+                setMigrationReview(
+                  event.target.checked ? { workflowId: wf.id, sourceRule: originalRule } : null,
+                )
+              }
+            />
+            تداخل این گردش کاری با قانون اصلی را بررسی کرده‌ام.
+          </label>
         )}
       </div>
 
@@ -384,7 +419,9 @@ export default function WorkflowStudio({
                     onStartPortConnect={studio.handleStartPortConnect}
                     onCompletePortConnect={studio.handleCompletePortConnect}
                     onTogglePin={onTogglePin}
-                    onTriggerManualPulse={studio.handleTriggerManualPulse}
+                    onTriggerManualPulse={(nodeId) => {
+                      if (allowMigrationRun()) studio.handleTriggerManualPulse(nodeId);
+                    }}
                     onToggleSubflowGroup={studio.handleToggleSubflowGroup}
                   />
                 </div>

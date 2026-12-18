@@ -30,3 +30,5 @@ There is no separate Conditions tab. Open **Board and input rules** from the wor
 The batch copier does not replace the original rules. Advanced operations such as proportional output, firmware timing and external requests still use the board/input-rule editor; they have not been silently translated to browser execution. Copied workflow drafts show a reminder to check the original rule before enabling the copy.
 
 Delayed on/off actions (1–60 seconds) copy as a delay node followed by the output node. The timer is browser-scoped, not a substitute for a timer that must run independently on the board. Other timing modes are not translated. Select an input node or open an imported draft to jump to its original board rules directly from the canvas.
+
+The migration list explains the first incompatibility per skipped rule and provides direct links to its original editor or copied workflow. Eligible rules can be copied individually or as a batch. If a copy still has an original rule configured, the canvas asks for a conflict review before enabling the copy or starting it manually. This acknowledgment is not a firmware check and does not stop the original rule.
