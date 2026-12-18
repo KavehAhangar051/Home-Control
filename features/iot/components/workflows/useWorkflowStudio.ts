@@ -3,13 +3,8 @@
 import React from "react";
 import { useSheetViewportGestures } from "@/features/iot/components/canvas/useSheetViewportGestures";
 import type { Segment } from "@/features/iot/hooks/store/types";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
 import { WORKFLOWS_UPDATED_EVENT } from "@/features/iot/services/configBackupService";
-import {
-  canBridgeUserEditHardwareConfig,
-  getActiveAuthUserSnapshot,
-} from "@/lib/authSessionBridge";
 import { useWorkflowHistoryAndClipboard } from "./useWorkflowHistoryAndClipboard";
 import { type ConnectingWireDraft, useWorkflowInteractions } from "./useWorkflowInteractions";
 import { useWorkflowRuntime } from "./useWorkflowRuntime";
@@ -24,7 +19,6 @@ import {
   snapWorkflowNodeToGrid,
   writeStoredWorkflowState,
 } from "./workflowEngine";
-import { makeWorkflowRuleDraft, planWorkflowRuleMigration } from "./workflowRuleMigration";
 import { expandGroupBoundsToFitChild, findContainingGroupNode } from "./workflowSubflowHelpers";
 import { createWorkflowTransientGeometryStore } from "./workflowTransientGeometry";
 import type {
@@ -447,27 +441,6 @@ export function useWorkflowStudio({
     setSelectedEdgeId(null);
   }, []);
 
-  const handleCopyInputRules = React.useCallback(
-    (sourceId?: string) => {
-      if (!canBridgeUserEditHardwareConfig(getActiveAuthUserSnapshot())) return;
-      const currentSegments = useIoTStore.getState().segments;
-      setStudioState((previous) => {
-        const drafts = planWorkflowRuleMigration(currentSegments, previous.workflows).flatMap(
-          (candidate) =>
-            candidate.status === "ready" && (!sourceId || candidate.source.id === sourceId)
-              ? [makeWorkflowRuleDraft(candidate)]
-              : [],
-        );
-        if (!drafts.length) return previous;
-        return { workflows: [...previous.workflows, ...drafts], activeWorkflowId: drafts[0].id };
-      });
-      setSelectedNodeId(null);
-      setSelectedEdgeId(null);
-      setConnectingFromId(null);
-    },
-    [setConnectingFromId],
-  );
-
   const handleSelectWorkflow = React.useCallback(
     (id: string) => {
       setSelectedNodeId(null);
@@ -685,7 +658,6 @@ export function useWorkflowStudio({
     handleToggleSubflowGroup: historyAndClipboard.handleToggleSubflowGroup,
     handleExportWorkflow: historyAndClipboard.handleExportWorkflow,
     handleShareWorkflow: historyAndClipboard.handleShareWorkflow,
-    handleCopyInputRules,
     handleImportWorkflow: historyAndClipboard.handleImportWorkflow,
     handleStartDesigningFirstWorkflow,
     handleCreateWorkflow,
