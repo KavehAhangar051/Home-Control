@@ -267,7 +267,7 @@ export default function SegmentSettingsMenu({
             {onUpdateSegmentMode && !isReadOnlyInput && (
               <section className="flex flex-col gap-2.5">
                 <div>
-                  <h3 className="text-sm font-semibold text-text-primary">
+                  <h3 className="heading-group">
                     {isAnalogOutput ? "تایمر خاموشی خودکار" : "حالت کلید و تایمر خودکار"}
                   </h3>
                   {isAnalogOutput && (

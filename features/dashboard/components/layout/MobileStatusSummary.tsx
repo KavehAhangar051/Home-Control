@@ -1,8 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useIoTStore } from "@/features/iot";
-import { isOutputSegmentType } from "@/features/iot/utils/outputDevice";
+import { isOutputSegmentType, useIoTStore } from "@/features/iot";
 import { cn } from "@/lib/utils";
 
 const numberFormat = new Intl.NumberFormat("fa-IR");
