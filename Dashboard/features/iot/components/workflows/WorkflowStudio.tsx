@@ -18,15 +18,14 @@ import { useWorkflowStudio } from "./useWorkflowStudio";
 import WorkflowEmptyState from "./WorkflowEmptyState";
 import WorkflowFooterControls from "./WorkflowFooterControls";
 import WorkflowHeaderBar from "./WorkflowHeaderBar";
+import WorkflowInputRulePicker from "./WorkflowInputRulePicker";
 import WorkflowNodeCard from "./WorkflowNodeCard";
 import WorkflowPalettePanel from "./WorkflowPalettePanel";
-import WorkflowRuleMigrationPanel from "./WorkflowRuleMigrationPanel";
 import WorkflowWiresSvg from "./WorkflowWiresSvg";
 import { WORKFLOW_PALETTE_MIME } from "./workflowPaletteData";
 import type { WorkflowPaletteDragPayload } from "./workflowTypes";
 
 interface WorkflowStudioProps {
-  canCopyInputRules?: boolean;
   onOpenInputRules?: (segmentId: string) => void;
   onTogglePin: (pin: string) => void;
   onSetPinState: (
@@ -42,7 +41,6 @@ const EMPTY_PINS_STATE: Record<string, boolean> = {};
 export default function WorkflowStudio({
   onTogglePin,
   onSetPinState,
-  canCopyInputRules,
   onOpenInputRules,
 }: WorkflowStudioProps) {
   const segments = useIoTStore((s) => s.segments);
@@ -96,20 +94,14 @@ export default function WorkflowStudio({
     sourceRule: Segment["rule"];
   } | null>(null);
 
-  const migrationPanel = canCopyInputRules && (
-    <WorkflowRuleMigrationPanel
-      segments={segments}
-      workflows={studio.workflows}
-      onCopy={studio.handleCopyInputRules}
-      onOpenWorkflow={studio.handleSelectWorkflow}
-      onOpenInputRules={onOpenInputRules}
-    />
+  const inputRulePicker = onOpenInputRules && (
+    <WorkflowInputRulePicker segments={segments} onOpen={onOpenInputRules} />
   );
 
   if (!studio.activeWorkflow) {
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        {migrationPanel}
+        {inputRulePicker}
         <WorkflowEmptyState
           onStartDesigning={studio.handleStartDesigningFirstWorkflow}
           onImportWorkflow={studio.handleImportWorkflow}
@@ -186,7 +178,7 @@ export default function WorkflowStudio({
 
   return (
     <div className="relative flex size-full min-h-0 flex-1 flex-col overflow-clip bg-bg-main">
-      {migrationPanel}
+      {inputRulePicker}
       <WorkflowHeaderBar
         workflows={studio.workflows}
         activeWorkflow={wf}
