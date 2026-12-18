@@ -123,6 +123,7 @@ export default function SegmentSettingsMenu({
   React.useEffect(() => {
     if (!isSettingsOpen) return;
     const frame = requestAnimationFrame(() => menuRef.current?.focus({ preventScroll: true }));
+
     return () => cancelAnimationFrame(frame);
   }, [isSettingsOpen, menuRef]);
 
@@ -143,6 +144,7 @@ export default function SegmentSettingsMenu({
         if (event.key === "Escape") {
           event.stopPropagation();
           onCloseMenu();
+
           return;
         }
 
@@ -152,6 +154,7 @@ export default function SegmentSettingsMenu({
           );
           const first = focusable[0];
           const last = focusable[focusable.length - 1];
+
           if (!first || !last) {
             event.preventDefault();
           } else if (event.shiftKey && document.activeElement === first) {

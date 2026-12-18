@@ -298,6 +298,7 @@ export function UltraTextWelcomeHeading() {
       if (!isActive() || !text) return;
 
       const nextSignature = getSourceStyleSignature(source);
+
       if (nextSignature === lastStyleSignature) return;
 
       lastStyleSignature = nextSignature;
@@ -314,6 +315,7 @@ export function UltraTextWelcomeHeading() {
 
       const resized = resizeSurface();
       refreshTextStyle();
+
       if (resized) scheduleRender();
     }
 
@@ -359,6 +361,7 @@ export function UltraTextWelcomeHeading() {
 
       scheduleRender();
     };
+
     motionUpdaterRef.current = updateMotion;
 
     const initialize = async () => {
@@ -404,6 +407,7 @@ export function UltraTextWelcomeHeading() {
           attributes: true,
           attributeFilter: ["class", "data-theme", "style"],
         });
+
         if (document.body) {
           styleObserver.observe(document.body, {
             attributes: true,
