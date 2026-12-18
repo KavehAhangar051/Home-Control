@@ -51,3 +51,11 @@ Integration needs trustworthy per-device feedback, fresh interlock evidence, a r
 interactive command-bound approval, atomic batch handling and origin propagation.
 Until then, do not claim live transport enforcement or treat these objects as proof
 of physical state or user consent. The bounded audit ring is not yet a live stream.
+
+### Step 2C partial observation work — not enforcement
+
+The bounded passive `device-telemetry-tracker.ts` records receipt-time, transport-scoped GPIO observations from non-retained MQTT live updates/snapshots, ESP32 WebSocket live updates/snapshots, and BLE state snapshots. MQTT asynchronous parsing preserves receipt time, rejects older/equal-time observations, and discards telemetry after connection invalidation. Disconnect/offline clears the relevant transport. BLE command acknowledgements are not used as observations. Persisted or optimistic store values are not imported into this tracker.
+
+These entries are **not verified safe state**: `gpio:<pin>` is not a unique physical device identity, the active transport is not authenticated by this tracker, upstream parsers may normalize malformed values, and the protocol does not establish fault-free state or authoritative reachability. State snapshots can themselves be delayed or replayed upstream. The tracker is not connected to the guard or used for authorization. A complete per-device fault/reachability model, safe cross-transport identity, store reconciliation, guarded dispatch, origins, confirmation queue and modal remain unimplemented. Every production actuator writer remains unguarded; do not use this as evidence of zero bypasses.
+
+This is an application-level guardrail, not isolation from injected JavaScript in the same realm; such code can call or bypass application APIs. It is not a substitute for an ESP32 physical interlock or broker ACLs.

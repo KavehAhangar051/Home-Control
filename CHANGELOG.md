@@ -1,3 +1,7 @@
+## Dashboard 1.55.25 — Passive IoT observations
+
+- Record bounded transport-scoped GPIO observations for diagnostics; production actuator writers remain unguarded and observations are not authorization evidence.
+
 ## Dashboard 1.55.24 — Experimental approval primitives
 
 - Add one-shot local approval and snapshot checks to the experimental IoT guard. Live transports remain unguarded; this is not a physical safety interlock.

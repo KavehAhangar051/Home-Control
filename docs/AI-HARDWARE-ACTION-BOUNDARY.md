@@ -18,3 +18,7 @@ This specification governs how AI/SI agents interact with smart-home hardware, m
 
 ## 3. Verification & Traceability
 - Document any safety-relevant state machine, command validation, or permission check alongside unit/integration tests so hardware boundaries remain enforced as the codebase evolves.
+
+### Implementation limitation
+
+The current application does not yet enforce this policy at production actuator transports. Passive telemetry observations do not establish verified safe state or grant approval. Even when completed, an application-level guardrail cannot isolate same-realm injected JavaScript and is not a substitute for an ESP32 physical interlock or broker ACLs. The mandatory explicit confirmation and verified-safe-state requirements above remain unchanged; uncertainty does not create a manual override.
