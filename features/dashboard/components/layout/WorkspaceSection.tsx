@@ -223,40 +223,53 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
   const Icon = meta.sectionIcon;
   const activeSubsection = useActiveSubsectionMeta(view, isAndroidNative);
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
-  if (view === "automations" && activeAutomationsTab === "workflows") {
-    return <AutomationCanvasSection />;
-  }
+  const { visitedTabs } = useVisitedTabs(activeAutomationsTab);
+  const showCanvas = view === "automations" && activeAutomationsTab === "workflows";
+
+  const keepStandardWorkspace =
+    !showCanvas || visitedTabs.has("create") || visitedTabs.has("manage");
 
   return (
-    <Container
-      size="lg"
-      className="@container/workspace max-w-5xl space-y-fluid-sm text-start"
-      dir="rtl"
-    >
-      <header className="border-b border-border-color pb-fluid-sm">
-        <div className="flex min-w-0 items-center gap-fluid-sm">
-          <div className="hidden size-12 shrink-0 items-center justify-center rounded-xl border border-border-color bg-card-bg text-accent3 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.08)] md:flex">
-            <Icon className="size-6" aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <TextReveal
-              key={`${view}-${activeSubsection.title}`}
-              as="h1"
-              text={activeSubsection.title}
-              stagger={0.04}
-              blur={0}
-              yOffset="20%"
-              className="heading-page min-w-0"
-            />
-          </div>
-        </div>
-      </header>
+    <>
+      {view === "automations" && (showCanvas || visitedTabs.has("workflows")) && (
+        <Activity mode={showCanvas ? "visible" : "hidden"}>
+          <AutomationCanvasSection />
+        </Activity>
+      )}
+      {keepStandardWorkspace && (
+        <Activity mode={showCanvas ? "hidden" : "visible"}>
+          <Container
+            size="lg"
+            className="@container/workspace max-w-5xl space-y-fluid-sm text-start"
+            dir="rtl"
+          >
+            <header className="border-b border-border-color pb-fluid-sm">
+              <div className="flex min-w-0 items-center gap-fluid-sm">
+                <div className="hidden size-12 shrink-0 items-center justify-center rounded-xl border border-border-color bg-card-bg text-accent3 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.08)] md:flex">
+                  <Icon className="size-6" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <TextReveal
+                    key={`${view}-${activeSubsection.title}`}
+                    as="h1"
+                    text={activeSubsection.title}
+                    stagger={0.04}
+                    blur={0}
+                    yOffset="20%"
+                    className="heading-page min-w-0"
+                  />
+                </div>
+              </div>
+            </header>
 
-      {view === "modules" && <ModulesWorkspace />}
-      {view === "lighting" && <LightingWorkspace />}
-      {view === "automations" && <AutomationsWorkspace />}
-      {view === "settings" && <SettingsWorkspace />}
-    </Container>
+            {view === "modules" && <ModulesWorkspace />}
+            {view === "lighting" && <LightingWorkspace />}
+            {view === "automations" && <AutomationsWorkspace />}
+            {view === "settings" && <SettingsWorkspace />}
+          </Container>
+        </Activity>
+      )}
+    </>
   );
 }
 
@@ -731,6 +744,7 @@ function AutomationCanvasSection() {
   const [inputRulesOpened, setInputRulesOpened] = React.useState(false);
   const [inputRulesVisible, setInputRulesVisible] = React.useState(false);
   const [inputRuleRequest, setInputRuleRequest] = React.useState<{ segmentId: string }>();
+  const [dirtyBoardInputs, setDirtyBoardInputs] = useState<ReadonlySet<string>>(() => new Set());
   const [activeBoardInput, setActiveBoardInput] = useState<string | null>(null);
   const [browserCatalog, setBrowserCatalog] = useState<WorkflowStudioCatalog>();
   const [documentRequest, setDocumentRequest] = useState<{ id: string }>();
@@ -813,6 +827,7 @@ function AutomationCanvasSection() {
                 )}
                 {boardInputs.map((input) => (
                   <option key={input.id} value={`board:${input.id}`}>
+                    {dirtyBoardInputs.has(input.id) ? "• " : ""}
                     {input.title} · {input.pin}
                   </option>
                 ))}
@@ -841,6 +856,7 @@ function AutomationCanvasSection() {
             <BoardWorkflowEditor
               inputRequest={inputRuleRequest}
               onActiveInputChange={setActiveBoardInput}
+              onDirtyInputsChange={setDirtyBoardInputs}
             />
           </section>
         </Activity>
