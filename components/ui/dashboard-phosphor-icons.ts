@@ -154,7 +154,7 @@ import {
 } from "@phosphor-icons/react";
 
 /** Named open-key contract for stable catalog-name lookups at the rendering boundary. */
-type PhosphorIconRegistry = Readonly<Record<string, PhosphorIcon>>;
+interface PhosphorIconRegistry extends Readonly<Record<string, PhosphorIcon>> {}
 
 /** Phosphor equivalents keyed by stable Hugeicons names used throughout the dashboard. */
 export const PHOSPHOR_ICONS_BY_HUGEICON_NAME: PhosphorIconRegistry = {

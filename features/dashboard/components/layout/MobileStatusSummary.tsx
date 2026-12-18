@@ -19,7 +19,9 @@ export default function MobileStatusSummary({ className }: { className?: string 
 
     for (const segment of segments) {
       if (!isOutputSegmentType(segment.type)) continue;
+
       totalCount += 1;
+
       if (segment.state === true) activeCount += 1;
     }
 
