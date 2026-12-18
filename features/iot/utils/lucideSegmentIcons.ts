@@ -347,10 +347,8 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
 
       let cancelled = false;
       void loadTablerSegmentIcons()
-        .then(({ TABLER_SEGMENT_ICONS }) => {
-          const icon = Object.entries(TABLER_SEGMENT_ICONS).find(
-            ([name]) => name === displayName,
-          )?.[1];
+        .then(({ getTablerSegmentIcon }) => {
+          const icon = getTablerSegmentIcon(displayName);
 
           if (!cancelled) setTablerIcon(() => icon ?? null);
         })

@@ -61,7 +61,7 @@ export type ToastProviderProps = ToastProps & {
 };
 
 export interface ToastController {
-  show: (options: ToastOptions) => number;
+  show: (options: ToastOptions | string) => number;
   hide: (id: number) => void;
   dismiss: (id: number) => void;
   clear: () => void;
@@ -75,6 +75,13 @@ const NOOP_CONTROLLER: ToastController = {
 };
 
 const ToastContext = createContext<ToastController>(NOOP_CONTROLLER);
+
+function normalizeToastOptions(input: ToastOptions | string): ToastOptions {
+  // SAFETY: ToastOptions requires an own title field; primitive strings cannot have one.
+  if (Object.hasOwn(Object(input), "title")) return input as ToastOptions;
+
+  return { title: String(input) };
+}
 
 function announceHidden(message: string, tone: ToastTone, hasAction: boolean): boolean {
   return shouldAnnounceHiddenNotification({ tone, hasAction }) && Boolean(message.trim());
@@ -114,7 +121,8 @@ export function ToastProvider({
     if (lastToastRef.current?.id === id) lastToastRef.current = null;
   }, []);
 
-  const show = useCallback((options: ToastOptions) => {
+  const show = useCallback((input: ToastOptions | string) => {
+    const options = normalizeToastOptions(input);
     const tone = options.tone ?? "default";
 
     const hasAction = Boolean(options.action);

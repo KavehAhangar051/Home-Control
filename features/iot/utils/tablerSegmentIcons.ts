@@ -425,3 +425,9 @@ export const TABLER_SEGMENT_ICONS = {
   BookOpen: TablerBook2,
   Pencil: TablerPencil,
 } satisfies Readonly<Record<string, TablerIcon>>;
+
+const tablerSegmentIconLookup = new Map<string, TablerIcon>(Object.entries(TABLER_SEGMENT_ICONS));
+
+export function getTablerSegmentIcon(name: string): TablerIcon | null {
+  return tablerSegmentIconLookup.get(name) ?? null;
+}
