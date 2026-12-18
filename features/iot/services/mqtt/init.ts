@@ -1,3 +1,4 @@
+import { deviceTelemetryTracker } from "@/lib/iot/safety-boundary/device-telemetry-tracker";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { readKvSync } from "@/lib/localDb/indexedKv";
 import { getIoTStoreSnapshot, type IoTStoreBridge } from "../storeBridge";
@@ -435,7 +436,7 @@ export function createMqttConnectHandler(deps: {
 
 export function createMqttMessageHandler(
   deps: MqttMessageHandlerDeps,
-): (topic: string, payload: Uint8Array) => void {
+): (topic: string, payload: Uint8Array, packet?: { retain?: boolean }) => void {
   const schedule = deps.scheduleMicrotask ?? queueMicrotask;
 
   const markEspStatus = (isOnline: boolean) => {
@@ -447,6 +448,7 @@ export function createMqttMessageHandler(
     if (isOnline) {
       logMqttDebug("[MQTT] ESP32 is ONLINE.");
     } else {
+      deviceTelemetryTracker.clearSource("mqtt");
       console.warn("[MQTT] ESP32 is OFFLINE (LWT triggered).");
     }
   };
@@ -469,7 +471,12 @@ export function createMqttMessageHandler(
     }
   };
 
-  const applyParsedState = (parsedState: ParsedMqttStateMessage) => {
+  const applyParsedState = (
+    parsedState: ParsedMqttStateMessage,
+    receivedAt: number,
+    nonRetained: boolean,
+    epoch: number,
+  ) => {
     if (!deps.isCurrentGeneration()) return;
 
     const localWebSocketActive = deps.getSnapshot().isLocalWebSocketConnected === true;
@@ -483,6 +490,17 @@ export function createMqttMessageHandler(
         parsedState.kind === "aux_node_ack")
     ) {
       return;
+    }
+
+    // MQTT retained packets and packet metadata with unknown retain status are not fresh evidence.
+    const currentObservation = nonRetained && epoch === deviceTelemetryTracker.getEpoch("mqtt");
+
+    if (currentObservation && parsedState.kind === "pin_update") {
+      deviceTelemetryTracker.recordPin("mqtt", parsedState.pinId, parsedState.state, receivedAt);
+    } else if (currentObservation && parsedState.kind === "state_sync") {
+      for (const [pin, state] of Object.entries(parsedState.states)) {
+        deviceTelemetryTracker.recordPin("mqtt", pin, state, receivedAt);
+      }
     }
 
     if (parsedState.kind === "aux_node_ack") {
@@ -585,8 +603,10 @@ export function createMqttMessageHandler(
     }
   };
 
-  return (topic: string, payload: Uint8Array) => {
+  return (topic: string, payload: Uint8Array, packet?: { retain?: boolean }) => {
     if (!deps.isCurrentGeneration()) return;
+    const receivedAt = Date.now();
+    const observationEpoch = deviceTelemetryTracker.getEpoch("mqtt");
 
     if (topic === deps.statusTopic) {
       if (deps.parseStatusAsync) {
@@ -596,9 +616,18 @@ export function createMqttMessageHandler(
       }
     } else if (topic === deps.stateTopic) {
       if (deps.parseStateAsync) {
-        void deps.parseStateAsync(payload).then(applyParsedState);
+        void deps
+          .parseStateAsync(payload)
+          .then((state) =>
+            applyParsedState(state, receivedAt, packet?.retain === false, observationEpoch),
+          );
       } else {
-        applyParsedState(parseMqttStateMessage(payload));
+        applyParsedState(
+          parseMqttStateMessage(payload),
+          receivedAt,
+          packet?.retain === false,
+          observationEpoch,
+        );
       }
     }
   };
@@ -686,6 +715,7 @@ export const initMqtt = (): Promise<void> => {
 
       const markConnectionStatusUnknown = () => {
         if (!isCurrentGeneration()) return;
+        deviceTelemetryTracker.clearSource("mqtt");
         markMqttStatusUnknown(getIoTStoreSnapshot());
       };
 

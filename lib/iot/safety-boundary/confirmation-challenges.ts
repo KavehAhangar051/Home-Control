@@ -11,6 +11,14 @@ export interface ConfirmationChallenge {
   readonly expiresAtMs: number;
 }
 
+export function resolveTargetKey(input: HardwareCommandInput): string {
+  const explicit = input.targetKey?.trim();
+  const device = input.deviceId?.trim();
+  const target = input.target?.trim();
+
+  return explicit || device || (target ? `${input.transport}:${target}` : "");
+}
+
 const pendingChallenges = new Map<string, ConfirmationChallenge>();
 const verifiedProofs = new WeakSet<VerifiedApprovalProof>();
 const MAX_PENDING = 256;
@@ -37,12 +45,26 @@ export function computeCommandDigest(input: HardwareCommandInput): string {
   const policy = input.policy;
 
   return JSON.stringify([
-    input.deviceId,
+    resolveTargetKey(input),
+    input.deviceId ?? null,
+    input.target ?? null,
     input.transport,
     input.category,
     input.origin,
     input.state ?? null,
     finiteOrNull(input.brightnessPercent),
+    input.pwmResolution ?? null,
+    finiteOrNull(input.pwmDuty),
+    input.groupActions?.map((action) => [
+      action.kind ?? "relay",
+      action.target,
+      action.kind === "dimmer" ? null : action.state,
+      action.kind === "dimmer" ? action.pwmResolution : null,
+      action.kind === "dimmer" ? finiteOrNull(action.brightnessPercent) : null,
+      action.kind === "dimmer" ? finiteOrNull(action.pwmDuty) : null,
+      action.kind === "dimmer" ? finiteOrNull(action.maxPwm) : null,
+      finiteOrNull(action.timerSeconds),
+    ]) ?? null,
     finiteOrNull(input.targetTempC),
     bytes ? Array.from(bytes) : null,
     policy
@@ -50,6 +72,7 @@ export function computeCommandDigest(input: HardwareCommandInput): string {
           finiteOrNull(policy.cooldownMs),
           policy.confirmOnAutonomousOrigin ?? null,
           finiteOrNull(policy.maxPwmByte),
+          finiteOrNull(policy.maxPwm12),
           policy.invertPwm ?? null,
           finiteOrNull(policy.minTempC),
           finiteOrNull(policy.maxTempC),
@@ -65,7 +88,7 @@ export function issueConfirmationChallenge(
 ): ConfirmationChallenge {
   const now = Date.now();
 
-  if (!Number.isSafeInteger(ttlMs) || ttlMs <= 0 || ttlMs > 30_000 || !input.deviceId.trim()) {
+  if (!Number.isSafeInteger(ttlMs) || ttlMs <= 0 || ttlMs > 30_000 || !resolveTargetKey(input)) {
     throw new RangeError("Invalid challenge request");
   }
 
@@ -78,11 +101,14 @@ export function issueConfirmationChallenge(
   const challenge = Object.freeze({
     challengeId,
     commandDigest: computeCommandDigest(input),
-    deviceId: input.deviceId,
+    deviceId: resolveTargetKey(input),
     transport: input.transport,
     category: input.category,
     origin: input.origin,
-    summary: `${input.category}: ${input.state ?? input.brightnessPercent ?? input.targetTempC ?? "bytes"}`,
+    summary:
+      input.category === "group"
+        ? `group: ${input.groupActions?.map((action) => `${action.target} ${action.kind === "dimmer" ? `PWM ${action.pwmDuty ?? `${action.brightnessPercent}%`} / ${action.pwmResolution}bit` : action.state} (${action.timerSeconds ?? -1}s)`).join(", ") ?? ""}`
+        : `${input.category}: ${input.state ?? input.brightnessPercent ?? input.pwmDuty ?? input.targetTempC ?? "bytes"}`,
     expiresAtMs: now + ttlMs,
   });
 
@@ -140,4 +166,14 @@ export function consumeVerifiedApprovalProof(
     actualNow <= proof.expiresAtMs &&
     proof.commandDigest === expectedDigest
   );
+}
+
+/** Revocation also prevents a removed queue entry from being approved later. */
+export function revokeConfirmationChallenge(challengeId: string): void {
+  pendingChallenges.delete(challengeId);
+}
+
+/** Discard a proof when evaluation itself cannot compute a command digest. */
+export function discardVerifiedApprovalProof(proof: VerifiedApprovalProof): void {
+  verifiedProofs.delete(proof);
 }

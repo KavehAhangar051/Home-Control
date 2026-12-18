@@ -3,6 +3,7 @@
 - Pre-opens the private-LAN WebSocket after a confident custom wake-word detection when closed-app routing is enabled, overlapping socket setup with command recognition.
 - Keeps the connection only briefly and still requests a fresh state snapshot, validates every mapped pin, and rechecks the active network and session before sending a command.
 - The prewarm sends no device action. Its latency and battery effects remain unmeasured on physical Android devices.
+- Record bounded transport-scoped GPIO observations for diagnostics and add an experimental target-key guard, mixed relay/PWM group validation and confirmation queue. Defer gateway cloud persistence until transport acceptance and stop cross-transport retry after ambiguous BLE/WS writes. Production actuator writers remain unguarded; observations are not authorization evidence.
 
 ## Native 1.16.6 (79256) — Wake-gated closed voice WebSocket prewarm
 

@@ -1,4 +1,9 @@
-import { computeCommandDigest, consumeVerifiedApprovalProof } from "./confirmation-challenges";
+import {
+  computeCommandDigest,
+  consumeVerifiedApprovalProof,
+  discardVerifiedApprovalProof,
+  resolveTargetKey,
+} from "./confirmation-challenges";
 import { DeviceCooldownRegistry } from "./cooldown-registry";
 import { getSyncIotContract, type FireIotSafetyContract } from "./fire-iot-contract";
 import { BoundedTelemetryRing } from "./telemetry-ring";
@@ -13,6 +18,7 @@ import type {
   SafetyAuditEntry,
   SafetyBlockReason,
   SanitizedHardwarePayload,
+  SanitizedGroupAction,
 } from "./types";
 
 interface EnvelopeRecord {
@@ -23,6 +29,26 @@ interface EnvelopeRecord {
 }
 
 const activeEnvelopes = new WeakMap<AuthorizedHardwareEnvelope, EnvelopeRecord>();
+
+function copySanitized(value: SanitizedHardwarePayload): SanitizedHardwarePayload {
+  const copy = { ...value, bleBytes: value.bleBytes?.slice() };
+
+  if (value.groupActions) {
+    copy.groupActions = value.groupActions.map((action) =>
+      action.kind === "dimmer"
+        ? {
+            kind: "dimmer",
+            target: action.target,
+            pwmResolution: action.pwmResolution,
+            pwmDuty: action.pwmDuty,
+            timerSeconds: action.timerSeconds,
+          }
+        : { target: action.target, state: action.state, timerSeconds: action.timerSeconds },
+    );
+  }
+
+  return copy;
+}
 
 export class SecurityBoundaryError extends Error {
   constructor() {
@@ -50,7 +76,46 @@ export function consumeAuthorizedEnvelope(
     throw new SecurityBoundaryError();
   }
 
-  return { ...record.sanitized, bleBytes: record.sanitized.bleBytes?.slice() };
+  return copySanitized(record.sanitized);
+}
+
+function sanitizePwm(
+  contract: FireIotSafetyContract,
+  resolution: number,
+  cap: number,
+  percent: number | undefined,
+  duty: number | undefined,
+  invert: boolean,
+): number | null {
+  const max = resolution === 8 ? 255 : resolution === 12 ? 4095 : -1;
+
+  if (
+    max < 0 ||
+    !Number.isInteger(cap) ||
+    cap < 0 ||
+    cap > max ||
+    (percent === undefined) === (duty === undefined) ||
+    (percent !== undefined && (!Number.isFinite(percent) || percent < 0 || percent > 100)) ||
+    (duty !== undefined && (!Number.isInteger(duty) || duty < 0 || duty > cap))
+  )
+    return null;
+  let pwm: bigint;
+
+  if (percent !== undefined) {
+    const p = BigInt(Math.round(percent));
+    pwm =
+      resolution === 8
+        ? contract.scaleDimmerU8(p, BigInt(cap))
+        : contract.scaleDimmerU12(p, BigInt(cap));
+
+    if (pwm !== (p * BigInt(cap)) / 100n) throw new RangeError("Invalid PWM contract result");
+  } else {
+    pwm = BigInt(duty ?? 0);
+  }
+
+  if (invert) pwm = resolution === 8 ? contract.invertPwmByte(pwm) : BigInt(max) - pwm;
+
+  return Number(pwm);
 }
 
 const DEFAULTS: Record<HardwareDeviceCategory, HardwareSafetyPolicy> = {
@@ -60,6 +125,7 @@ const DEFAULTS: Record<HardwareDeviceCategory, HardwareSafetyPolicy> = {
   lock: { cooldownMs: 2000, confirmOnAutonomousOrigin: true },
   cover: { cooldownMs: 800, confirmOnAutonomousOrigin: true },
   ble_raw: { cooldownMs: 150, confirmOnAutonomousOrigin: true },
+  group: { cooldownMs: 350, confirmOnAutonomousOrigin: true },
 };
 
 export class HardwareActionBoundary {
@@ -73,6 +139,7 @@ export class HardwareActionBoundary {
   }
   evaluateAndCommit(input: HardwareCommandInput): HardwareGuardVerdict {
     const now = input.nowMs ?? Date.now();
+    const targetKey = resolveTargetKey(input);
     const base = DEFAULTS[input.category];
     const policy = { ...base, ...input.policy };
 
@@ -85,7 +152,8 @@ export class HardwareActionBoundary {
       const entry: SafetyAuditEntry = {
         slot: 0,
         timestampMs: Number.isSafeInteger(now) && now >= 0 ? now : 0,
-        deviceId: input.deviceId,
+        deviceId: input.deviceId?.trim() || targetKey,
+        targetKey,
         transport: input.transport,
         category: input.category,
         origin: input.origin,
@@ -121,42 +189,35 @@ export class HardwareActionBoundary {
       };
     };
 
-    if (!base || !input.deviceId?.trim() || !Number.isSafeInteger(now) || now < 0)
-      return respond(false, "non_finite_input");
-    // A plain boolean is never approval. This guard is still not wired to live transports.
+    // A presented proof is single-use even if a later cooldown or bounds check fails.
+    let approvalValid = false;
 
-    try {
-      if (!consumeVerifiedApprovalProof(input.approvalProof, computeCommandDigest(input)))
-        return respond(false, "requires_explicit_user_confirmation");
-    } catch {
-      return respond(false, "contract_violation");
+    if (input.approvalProof) {
+      try {
+        approvalValid = consumeVerifiedApprovalProof(
+          input.approvalProof,
+          computeCommandDigest(input),
+        );
+      } catch {
+        discardVerifiedApprovalProof(input.approvalProof);
+
+        return respond(false, "contract_violation");
+      }
     }
 
-    const state = input.deviceState;
+    if (!base || !targetKey || targetKey.length > 512 || !Number.isSafeInteger(now) || now < 0)
+      return respond(false, "non_finite_input");
 
-    if (state?.inFault || state?.lockoutReason) return respond(false, "device_in_fault");
+    if (!["ui", "voice", "ai_agent", "automation"].includes(input.origin))
+      return respond(false, "invalid_origin");
 
-    if (state?.reachable === false) return respond(false, "device_unreachable");
-    const lastSeen = state?.lastSeenMs;
-    const maxStale = state?.maxStaleMs ?? 60_000;
-
-    if (
-      !state ||
-      state.reachable !== true ||
-      !Number.isSafeInteger(lastSeen) ||
-      lastSeen === undefined ||
-      lastSeen < 0 ||
-      lastSeen > now ||
-      !Number.isSafeInteger(maxStale) ||
-      maxStale < 0 ||
-      maxStale > 60_000 ||
-      now - lastSeen > maxStale
-    )
-      return respond(false, "stale_device_state");
+    // Only a known, explicit local fault is a block. Diagnostic absence is not evidence.
+    if (input.deviceState?.inFault || input.deviceState?.lockoutReason)
+      return respond(false, "device_in_fault");
 
     if (!Number.isSafeInteger(policy.cooldownMs) || policy.cooldownMs < base.cooldownMs)
       return respond(false, "out_of_hardware_bounds");
-    const check = this.cooldowns.check(input.deviceId, now, policy.cooldownMs);
+    const check = this.cooldowns.check(targetKey, now, policy.cooldownMs);
 
     if (!check.ready) return respond(false, check.reason, check.remainingMs);
     const sanitized: SanitizedHardwarePayload = {};
@@ -165,32 +226,79 @@ export class HardwareActionBoundary {
 
     try {
       if (input.category === "dimmer") {
-        const pct = input.brightnessPercent;
-        const cap = policy.maxPwmByte ?? 255;
+        const resolution = input.pwmResolution ?? 8;
+        const cap = resolution === 8 ? (policy.maxPwmByte ?? 255) : (policy.maxPwm12 ?? 4095);
 
-        if (
-          pct === undefined ||
-          !Number.isFinite(pct) ||
-          pct < 0 ||
-          pct > 100 ||
-          !Number.isInteger(cap) ||
-          cap < 0 ||
-          cap > 255
-        )
+        const pwm = sanitizePwm(
+          this.contract,
+          resolution,
+          cap,
+          input.brightnessPercent,
+          input.pwmDuty,
+          policy.invertPwm === true,
+        );
+
+        if (pwm === null) return respond(false, "out_of_hardware_bounds");
+        sanitized.pwmDuty = pwm;
+
+        if (resolution === 8) sanitized.pwmByte = pwm;
+      } else if (input.category === "group") {
+        const actions = input.groupActions;
+        const targets = new Set<string>();
+        const group: SanitizedGroupAction[] = [];
+
+        if (!actions || actions.length === 0 || actions.length > 64)
           return respond(false, "out_of_hardware_bounds");
-        let pwm = this.contract.scaleDimmerU8(BigInt(Math.round(pct)), BigInt(cap));
 
-        const expected = (BigInt(Math.round(pct)) * BigInt(cap)) / 100n;
+        for (const action of actions) {
+          if (
+            !action.target ||
+            action.target.length > 128 ||
+            action.target.trim() !== action.target ||
+            targets.has(action.target) ||
+            (action.timerSeconds !== undefined &&
+              (!Number.isSafeInteger(action.timerSeconds) ||
+                action.timerSeconds < -1 ||
+                action.timerSeconds > 2147483647))
+          )
+            return respond(false, "out_of_hardware_bounds");
+          targets.add(action.target);
 
-        if (pwm !== expected) throw new RangeError("Invalid PWM contract result");
+          if (action.kind === "dimmer") {
+            const cap = action.maxPwm ?? (action.pwmResolution === 8 ? 255 : 4095);
 
-        if (policy.invertPwm) {
-          pwm = this.contract.invertPwmByte(pwm);
+            const duty = sanitizePwm(
+              this.contract,
+              action.pwmResolution,
+              cap,
+              action.brightnessPercent,
+              action.pwmDuty,
+              false,
+            );
 
-          if (pwm !== 255n - expected) throw new RangeError("Invalid inverted PWM result");
+            if (duty === null) return respond(false, "out_of_hardware_bounds");
+            group.push({
+              kind: "dimmer",
+              target: action.target,
+              pwmResolution: action.pwmResolution,
+              pwmDuty: duty,
+              timerSeconds: action.timerSeconds,
+            });
+          } else if (
+            (action.kind === undefined || action.kind === "relay") &&
+            (action.state === "on" || action.state === "off")
+          ) {
+            group.push({
+              target: action.target,
+              state: action.state,
+              timerSeconds: action.timerSeconds,
+            });
+          } else {
+            return respond(false, "out_of_hardware_bounds");
+          }
         }
 
-        sanitized.pwmByte = Number(pwm);
+        sanitized.groupActions = group;
       } else if (input.category === "thermostat") {
         const temp = input.targetTempC;
         const min = policy.minTempC ?? 16;
@@ -242,10 +350,22 @@ export class HardwareActionBoundary {
     } catch {
       return respond(false, "contract_violation");
     }
+
+    // High-risk categories and all non-UI origins require command-bound approval.
+    // confirmOnAutonomousOrigin cannot be disabled by callers.
+    const needsConfirmation =
+      input.origin !== "ui" ||
+      input.category === "lock" ||
+      input.category === "cover" ||
+      input.category === "thermostat";
+
+    if (needsConfirmation && !approvalValid)
+      return respond(false, "requires_explicit_user_confirmation", 0, sanitized);
+
     // Record before committing; audit failure must not allow dispatch.
     const verdict = respond(true, "allowed", 0, sanitized);
 
-    if (verdict.allowed) this.cooldowns.commit(input.deviceId, now);
+    if (verdict.allowed) this.cooldowns.commit(targetKey, now);
 
     return verdict;
   }
@@ -254,9 +374,10 @@ export class HardwareActionBoundary {
 
     if (!verdict.allowed) return { verdict };
     const issuedAtMs = Date.now();
+    const targetKey = resolveTargetKey(input);
 
     const envelope = Object.freeze({
-      deviceId: input.deviceId,
+      deviceId: targetKey,
       transport: input.transport,
       category: input.category,
       origin: input.origin,
@@ -265,10 +386,10 @@ export class HardwareActionBoundary {
     });
 
     activeEnvelopes.set(envelope, {
-      deviceId: input.deviceId,
+      deviceId: targetKey,
       transport: input.transport,
       expiresAtMs: issuedAtMs + 5_000,
-      sanitized: { ...verdict.sanitized, bleBytes: verdict.sanitized.bleBytes?.slice() },
+      sanitized: copySanitized(verdict.sanitized),
     });
 
     return { verdict, envelope };
