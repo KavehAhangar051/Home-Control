@@ -729,6 +729,12 @@ function AutomationCanvasSection() {
   const setTab = useIoTStore((state) => state.setActiveAutomationsTab);
   const [inputRulesOpened, setInputRulesOpened] = React.useState(false);
   const [inputRulesVisible, setInputRulesVisible] = React.useState(false);
+  const [inputRuleRequest, setInputRuleRequest] = React.useState<{ segmentId: string }>();
+  const openInputRules = React.useCallback((segmentId: string) => {
+    setInputRuleRequest({ segmentId });
+    setInputRulesOpened(true);
+    setInputRulesVisible(true);
+  }, []);
   const inputRulesId = React.useId();
   const showConditions = canEditHardware && inputRulesVisible;
 
@@ -764,6 +770,7 @@ function AutomationCanvasSection() {
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           <WorkflowStudio
             canCopyInputRules={canEditHardware}
+            onOpenInputRules={canEditHardware ? openInputRules : undefined}
             onTogglePin={(pin) => handleTogglePin(pin, "ui")}
             onSetPinState={handleSetPinState}
           />
@@ -776,7 +783,7 @@ function AutomationCanvasSection() {
             aria-label="قوانین برد و ورودی‌ها"
             className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
           >
-            <ConditionsSection />
+            <ConditionsSection inputRequest={inputRuleRequest} />
           </section>
         </Activity>
       )}

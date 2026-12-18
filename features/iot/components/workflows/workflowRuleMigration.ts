@@ -14,19 +14,23 @@ interface MigrationBranch {
     WorkflowNode,
     "digitalInputExpectedState" | "analogInputCondition" | "conditionOutput"
   >;
-  actions: Array<{ target: Segment; on: boolean }>;
+  actions: Array<{ target: Segment; on: boolean; delay: number }>;
 }
 
 type MigrationCandidate =
   | { source: Segment; status: "ready"; branches: MigrationBranch[] }
   | { source: Segment; status: "unsupported" | "already-copied" };
 
-function isSimpleAction(action: RuleAction): boolean {
+function isSupportedAction(action: RuleAction): boolean {
+  const mode = action.actionType ?? 0;
+  const delay = action.delay ?? 0;
+  const supportedTiming =
+    (mode === 0 && delay === 0) ||
+    (mode === 1 && Number.isInteger(delay) && delay >= 1 && delay <= 60);
   return (
     (action.actionKind === undefined || action.actionKind === "segment") &&
     typeof action.actionOn === "boolean" &&
-    (action.actionType ?? 0) === 0 &&
-    (action.delay ?? 0) === 0 &&
+    supportedTiming &&
     action.reqHold === 0 &&
     !action.conditions?.length &&
     action.targetValue == null &&
@@ -50,7 +54,7 @@ function planBranches(
     for (const entry of entries) {
       const target = byPin.get(entry.targetPin);
       if (
-        !isSimpleAction(entry) ||
+        !isSupportedAction(entry) ||
         !target ||
         target.type !== "gpio_toggle" ||
         target.mode === "push" ||
@@ -59,7 +63,7 @@ function planBranches(
       )
         return false;
       seen.add(target.pin);
-      actions.push({ target, on: entry.actionOn });
+      actions.push({ target, on: entry.actionOn, delay: entry.delay ?? 0 });
     }
     if (actions.length) branches.push({ trigger, actions });
     return true;
@@ -175,15 +179,28 @@ export function makeWorkflowRuleDraft(
       actionMode: "condition_only",
     });
     for (const action of branch.actions) {
+      let sourceId = trigger.id;
+      if (action.delay > 0) {
+        const timer = createWorkflowNode({
+          payload: { kind: "timer" },
+          x: 320,
+          y,
+          zIndex: 1,
+          segments: [],
+        });
+        draft.nodes.push({ ...timer, timerMode: "delay", timerSeconds: action.delay });
+        draft.edges.push({ id: createWorkflowId("edge"), sourceId, targetId: timer.id });
+        sourceId = timer.id;
+      }
       const target = createWorkflowNode({
         payload: { kind: "segment", segmentId: action.target.id },
-        x: 320,
+        x: action.delay > 0 ? 640 : 320,
         y,
         zIndex: 1,
         segments: [action.target],
       });
       draft.nodes.push({ ...target, actionMode: action.on ? "turn_on" : "turn_off" });
-      draft.edges.push({ id: createWorkflowId("edge"), sourceId: trigger.id, targetId: target.id });
+      draft.edges.push({ id: createWorkflowId("edge"), sourceId, targetId: target.id });
       y += 192;
     }
   }
