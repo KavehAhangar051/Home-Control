@@ -103,7 +103,7 @@ export const AUTOMATIONS_TABS: readonly AutomationsTabMeta[] = [
   },
   {
     id: "workflows",
-    title: "گردش‌های کاری و شرط‌ها",
+    title: "گردش‌های کاری",
     compactTitle: "گردش‌های کاری",
     icon: Workflow,
   },

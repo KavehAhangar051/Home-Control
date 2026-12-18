@@ -4,7 +4,7 @@ import type { CanvasViewport } from "./canvasTypes";
 import type { SheetViewportAnimator } from "./sheetViewportAnimator";
 
 export interface UseSheetViewportGesturesOptions {
-  containerRef: React.RefObject<HTMLDivElement | null>;
+  containerRef: React.RefObject<HTMLElement | null>;
   worldPlaneRef?: React.RefObject<HTMLDivElement | null>;
   gridLayerRef?: React.RefObject<HTMLDivElement | null>;
   viewportRef: React.RefObject<CanvasViewport>;
@@ -83,7 +83,7 @@ export interface SheetGestureMachineParams {
   applyFastTransientViewport: (next: CanvasViewport) => void;
   commitFinalViewport: (finalVp: CanvasViewport) => void;
   setIsPanning: (value: boolean) => void;
-  startSinglePanRef: React.RefObject<(e: React.PointerEvent<HTMLDivElement>) => void>;
+  startSinglePanRef: React.RefObject<(e: React.PointerEvent<HTMLElement>) => void>;
 }
 
 export interface SheetWheelZoomHandle {

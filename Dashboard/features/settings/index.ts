@@ -6,8 +6,6 @@ export { default as AudioSection } from "./components/audio-section/AudioSection
 
 export { default as ColorsSection } from "./components/colors-section/ColorsSection";
 
-export { default as ConditionsSection } from "./components/conditions-section/ConditionsSection";
-
 export { default as LayoutSection } from "./components/layout-section/LayoutSection";
 
 export { default as MacrosSection } from "./components/macros-section/MacrosSection";
