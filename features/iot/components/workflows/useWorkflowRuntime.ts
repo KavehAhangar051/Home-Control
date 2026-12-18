@@ -42,6 +42,7 @@ const EMPTY_TIMER_OUTPUTS = new Map<string, boolean>();
 const EMPTY_TIMER_COUNTDOWNS = new Map<string, number>();
 
 const EMPTY_EVALUATION = {
+  matchedAnalogNodeIds: undefined,
   nodeOutputs: new Map<string, boolean>(),
   activeEdgeIds: new Set<string>(),
   pendingActions: [],
@@ -271,24 +272,44 @@ export function useWorkflowRuntime({
     return createWorkflowGraphEvaluator(workflowNodes, workflowEdges, segments);
   }, [workflowNodes, workflowEdges, segments]);
 
+  const analogHistory = React.useRef<{
+    evaluator: typeof evaluateActiveWorkflow;
+    workflowId: typeof activeWorkflowId;
+    matches: ReadonlySet<string> | undefined;
+  } | null>(null);
+
   const evaluation = React.useMemo(() => {
     if (!evaluateActiveWorkflow) return EMPTY_EVALUATION;
 
     return evaluateActiveWorkflow({
       pinsState: scopedPinsState,
       analogInputPercent,
+      previousAnalogMatches:
+        analogHistory.current?.evaluator === evaluateActiveWorkflow &&
+        analogHistory.current.workflowId === activeWorkflowId
+          ? analogHistory.current.matches
+          : undefined,
       manualPulseNodeIds: manualPulseIds,
       timerOutputs,
       nowDate: scheduleNow,
     });
   }, [
     evaluateActiveWorkflow,
+    activeWorkflowId,
     scopedPinsState,
     analogInputPercent,
     manualPulseIds,
     timerOutputs,
     scheduleNow,
   ]);
+
+  React.useEffect(() => {
+    analogHistory.current = {
+      evaluator: evaluateActiveWorkflow,
+      workflowId: activeWorkflowId,
+      matches: evaluation.matchedAnalogNodeIds,
+    };
+  }, [activeWorkflowId, evaluateActiveWorkflow, evaluation]);
 
   const scheduleTimeout = React.useCallback((fn: () => void, delayMs: number) => {
     if (globalThis.window === undefined) return;
@@ -637,6 +658,11 @@ export function useWorkflowRuntime({
       segments,
       pinsState: scopedPinsState,
       analogInputPercent,
+      previousAnalogMatches:
+        analogHistory.current?.evaluator === evaluateActiveWorkflow &&
+        analogHistory.current.workflowId === activeWorkflowId
+          ? analogHistory.current.matches
+          : undefined,
       manualPulseNodeIds: triggerIds,
       timerOutputs,
       nowDate: now,
@@ -664,6 +690,8 @@ export function useWorkflowRuntime({
     dispatchPinState,
     scopedPinsState,
     analogInputPercent,
+    evaluateActiveWorkflow,
+    activeWorkflowId,
     schedulePulseClear,
     segments,
     showToast,

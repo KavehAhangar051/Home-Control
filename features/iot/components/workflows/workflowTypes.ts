@@ -25,9 +25,10 @@ export interface WorkflowNode {
   label: string;
   segmentId?: string;
   digitalInputExpectedState?: boolean;
-  analogInputCondition?:
+  analogInputCondition?: { hysteresis?: number } & (
     | { operator: "gte" | "lte"; percent: number }
-    | { operator: "between"; minPercent: number; maxPercent: number };
+    | { operator: "between"; minPercent: number; maxPercent: number }
+  );
   actionMode?: WorkflowActionMode;
   groupName?: string;
   isCustomGroup?: boolean;
@@ -73,6 +74,7 @@ export interface WorkflowActionDispatch {
 
 export interface WorkflowEvaluationSummary {
   nodeOutputs: Map<string, boolean>;
+  matchedAnalogNodeIds?: ReadonlySet<string>;
   activeEdgeIds: Set<string>;
   pendingActions: WorkflowActionDispatch[];
   triggeredTimerIds: string[];

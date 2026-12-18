@@ -96,6 +96,7 @@ export function canConnectWorkflowPorts(
 export interface WorkflowGraphEvaluationInput {
   pinsState: Record<string, boolean>;
   analogInputPercent?: Record<string, number>;
+  previousAnalogMatches?: ReadonlySet<string>;
   manualPulseNodeIds?: Set<string>;
   timerOutputs?: Map<string, boolean>;
   nowDate?: Date;
@@ -406,12 +407,14 @@ export function createWorkflowGraphEvaluator(
   return ({
     pinsState,
     analogInputPercent,
+    previousAnalogMatches,
     manualPulseNodeIds,
     timerOutputs,
     nowDate,
   }: WorkflowGraphEvaluationInput): WorkflowEvaluationSummary => {
     nodeState.fill(NODE_UNVISITED);
     const nodeOutputs = new Map<string, boolean>();
+    let matchedAnalogNodeIds: Set<string> | undefined;
     const triggeredTimerIds: string[] = [];
     const pendingActionsHolder: WorkflowPendingActionsHolder = { map: null };
 
@@ -503,24 +506,36 @@ export function createWorkflowGraphEvaluator(
           if (compiled.analogInputCondition !== undefined) {
             const condition = compiled.analogInputCondition;
             const sample = analogInputPercent?.[pin];
-            output = Boolean(
+            const margin = condition?.hysteresis ?? 0;
+            const validMargin = Number.isInteger(margin) && margin >= 0 && margin <= 100;
+            const hold = validMargin && previousAnalogMatches?.has(compiled.id) ? margin : 0;
+            const matches = Boolean(
               condition &&
-                (!hasIncoming || anyIncomingTrue) &&
+                validMargin &&
                 typeof sample === "number" &&
                 Number.isFinite(sample) &&
+                sample >= 0 &&
+                sample <= 100 &&
                 (condition.operator === "between"
                   ? Number.isFinite(condition.minPercent) &&
                     Number.isFinite(condition.maxPercent) &&
                     condition.minPercent >= 0 &&
                     condition.maxPercent <= 100 &&
-                    sample >= condition.minPercent &&
-                    sample <= condition.maxPercent
+                    condition.minPercent <= condition.maxPercent &&
+                    sample >= condition.minPercent - hold &&
+                    sample <= condition.maxPercent + hold
                   : Number.isFinite(condition.percent) &&
                     condition.percent >= 0 &&
                     condition.percent <= 100 &&
-                    ((condition.operator === "gte" && sample >= condition.percent) ||
-                      (condition.operator === "lte" && sample <= condition.percent))),
+                    ((condition.operator === "gte" && sample >= condition.percent - hold) ||
+                      (condition.operator === "lte" && sample <= condition.percent + hold))),
             );
+            // Track the sensor comparison independently of pulses on the incoming wire.
+            if (matches && margin > 0) {
+              matchedAnalogNodeIds ??= new Set();
+              matchedAnalogNodeIds.add(compiled.id);
+            }
+            output = matches && (!hasIncoming || anyIncomingTrue);
           } else if (compiled.digitalInputExpectedState !== undefined) {
             output =
               (!hasIncoming || anyIncomingTrue) &&
@@ -644,6 +659,7 @@ export function createWorkflowGraphEvaluator(
 
     return {
       nodeOutputs,
+      matchedAnalogNodeIds,
       activeEdgeIds,
       pendingActions:
         pendingActionsHolder.map !== null ? Array.from(pendingActionsHolder.map.values()) : [],
