@@ -44,7 +44,9 @@
     "verify:ci": "npm run lint && npm run test:anti-slop && npm run lint:ox && npm run typecheck && npm run format:check && npm run test && npm run knip:check",
     "docs:check": "node scripts/validate-doc-links.mjs",
     "build:canvas-wasm": "node scripts/build-canvas-wasm.mjs",
-    "build:assemblyscript-wasm": "node scripts/build-assemblyscript-wasm.mjs"
+    "build:assemblyscript-wasm": "node scripts/build-assemblyscript-wasm.mjs",
+    "fire:check": "node scripts/build-fire-wasm.mjs --check",
+    "fire:wasm": "node scripts/build-fire-wasm.mjs"
   },
   "dependencies": {
     "@animate-ui/react": "^2.4.3",
