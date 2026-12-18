@@ -76,9 +76,12 @@ const NOOP_CONTROLLER: ToastController = {
 
 const ToastContext = createContext<ToastController>(NOOP_CONTROLLER);
 
+function isToastOptions(input: ToastOptions | string): input is ToastOptions {
+  return Object.hasOwn(Object(input), "title");
+}
+
 function normalizeToastOptions(input: ToastOptions | string): ToastOptions {
-  // SAFETY: ToastOptions requires an own title field; primitive strings cannot have one.
-  if (Object.hasOwn(Object(input), "title")) return input as ToastOptions;
+  if (isToastOptions(input)) return input;
 
   return { title: String(input) };
 }
