@@ -30,8 +30,8 @@ import { ChevronLeft, Mic, PanelRightClose, Zap } from "@/components/ui/hugeicon
 import { filterVisibleMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import {
-  AUTOMATIONS_TABS,
   type AutomationsTabId,
+  getVisibleAutomationTabs,
   getVisibleSettingsTabs,
   MODULES_TABS,
   type ModulesTabId,
@@ -642,7 +642,7 @@ function MobileDockNav() {
   const automationsPanelContent = useMemo(
     () => (
       <div className="flex w-full min-w-0 flex-col gap-0.5 p-0.5" dir="rtl">
-        {AUTOMATIONS_TABS.map((tab) => (
+        {getVisibleAutomationTabs(canEditHardware).map((tab) => (
           <DockSubRow
             key={tab.id}
             label={tab.title}
@@ -653,7 +653,7 @@ function MobileDockNav() {
         ))}
       </div>
     ),
-    [activeAutomationsTab, activeWorkspaceView, handleSelectAutomationsTab],
+    [activeAutomationsTab, activeWorkspaceView, canEditHardware, handleSelectAutomationsTab],
   );
 
   const visibleSettingsTabs = useMemo(
