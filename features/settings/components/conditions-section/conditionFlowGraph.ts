@@ -42,7 +42,12 @@ import {
 export const CONDITION_PALETTE_MIME = "application/x-hc-condition-node";
 
 export type FlowNodeKind =
-  "input" | "digital_state" | "analog_range" | "timer" | "guard" | "output";
+  | "input"
+  | "digital_state"
+  | "analog_range"
+  | "timer"
+  | "guard"
+  | "output";
 
 export type FlowTone = "accent" | "success" | "warning" | "danger" | "neutral";
 
@@ -130,7 +135,9 @@ export interface ConditionFlowGraph {
 }
 
 export type FlowSelection =
-  { kind: "none" } | { kind: "node"; nodeId: string } | { kind: "edge"; edgeId: string };
+  | { kind: "none" }
+  | { kind: "node"; nodeId: string }
+  | { kind: "edge"; edgeId: string };
 
 export type ConditionPaletteDragPayload =
   | { kind: "input"; segmentId: string }
@@ -290,8 +297,7 @@ export function hydrateFlowGraphFromRule(
       const rangeNodeId = `ar-${rangeIdx}`;
       const rangeDims = getFlowNodeDimensions("analog_range", true);
 
-      const rangeGuards = (range.conditions ?? []).filter((c) => c.enabled !== false);
-      const hasGuards = (range.conditions?.length ?? 0) > 0 && rangeGuards.length > 0;
+      const hasGuards = Boolean(range.conditions?.length);
       const guardNodeId = `guard-ar-${rangeIdx}`;
       const guardDims = getFlowNodeDimensions("guard", true);
 

@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import type { AnalogRangeRule, Segment, SegmentRule } from "@/features/iot";
 import {
@@ -19,16 +18,9 @@ interface Props {
   rule: SegmentRule;
   updateLocalRule: (type: "high" | "low", newActions: ConditionAction[]) => void;
   updateAnalogRanges: (newRanges: AnalogRangeRule[]) => void;
-  onSave: () => void;
 }
 
-export function ConditionSegment({
-  segment,
-  rule,
-  updateLocalRule,
-  updateAnalogRanges,
-  onSave,
-}: Props) {
+export function ConditionSegment({ segment, rule, updateLocalRule, updateAnalogRanges }: Props) {
   const isAnalogInput = isAnalogInputSegment(segment);
 
   const isDigitalSensor = isDigitalSensorInput(segment.type, segment.digitalInputSource);
@@ -42,7 +34,7 @@ export function ConditionSegment({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-3 rounded-lg border border-border-color/70 bg-card-bg-solid p-2.5 [content-visibility:auto] [contain-intrinsic-size:auto_220px] [contain:layout_style] sm:gap-5 sm:rounded-2xl sm:border-border-color sm:p-5"
+      className="flex flex-col gap-3 rounded-lg border border-border-color/70 bg-card-bg-solid p-2.5 [content-visibility:auto] [contain-intrinsic-size:auto_220px] [contain:layout_style] sm:gap-4 sm:rounded-xl sm:border-border-color"
     >
       <header className="flex flex-col gap-2.5 border-b border-border-color/70 pb-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:pb-4">
         <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
@@ -82,7 +74,7 @@ export function ConditionSegment({
           onUpdate={updateAnalogRanges}
         />
       ) : (
-        <div className="grid grid-cols-1 gap-2.5 sm:gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2.5 sm:gap-3">
           <ConditionActionsList
             type="high"
             inputPin={segment.pin}
@@ -99,18 +91,6 @@ export function ConditionSegment({
           />
         </div>
       )}
-
-      <div className="flex justify-stretch pt-0.5 sm:justify-end">
-        <Button
-          type="button"
-          variant="accent"
-          size="lg"
-          onClick={onSave}
-          className="min-h-11 w-full rounded-xl px-4 py-2.5 text-xs font-bold sm:w-auto sm:min-w-40 sm:px-5 sm:text-sm"
-        >
-          ثبت و ارسال
-        </Button>
-      </div>
     </section>
   );
 }

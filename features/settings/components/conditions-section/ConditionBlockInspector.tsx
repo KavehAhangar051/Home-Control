@@ -57,6 +57,7 @@ import { ANDROID_BACK_PRIORITY } from "@/lib/capacitor/androidBackNavigation";
 import { useAndroidBackHandler } from "@/lib/capacitor/useAndroidBackButton";
 import { DURATION, EASE_DRAWER, EASE_OUT, EXIT_DURATION } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
+import { ConditionSegment } from "./ConditionSegment";
 import { summarizeSegmentRule } from "./conditionCircuitModel";
 import {
   type ConditionFlowGraph,
@@ -89,6 +90,7 @@ interface ConditionBlockInspectorProps {
   onDeleteNode: (nodeId: string) => void;
   onDeleteEdge: (edgeId: string) => void;
   onAddFlowNode: (payload: ConditionPaletteDragPayload) => void;
+  onUpdateRule: (patch: Partial<SegmentRule>) => void;
   onSaveSegment: () => void;
   onDiscardSegment: () => void;
 }
@@ -123,10 +125,12 @@ export function ConditionBlockInspector({
   onDeleteNode,
   onDeleteEdge,
   onAddFlowNode,
+  onUpdateRule,
   onSaveSegment,
   onDiscardSegment,
 }: ConditionBlockInspectorProps) {
   const baseId = useId();
+  const [showRuleFields, setShowRuleFields] = useState(false);
   const reduceMotion = useDashboardReducedMotion();
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const shouldAnimateMotion = animationsEnabled && !reduceMotion;
@@ -1134,7 +1138,9 @@ export function ConditionBlockInspector({
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
             <SlidersHorizontal className="size-4 shrink-0 text-accent3" aria-hidden="true" />
-            <h3 className="truncate text-xs font-bold text-text-primary">تنظیمات گره</h3>
+            <h3 className="truncate text-xs font-bold text-text-primary">
+              {showRuleFields ? "تنظیمات کامل قاعده" : "تنظیمات گره"}
+            </h3>
             {isDirty && (
               <span className="shrink-0 text-[10px] font-bold text-warning">· ذخیره‌نشده</span>
             )}
@@ -1151,38 +1157,61 @@ export function ConditionBlockInspector({
           )}
         </div>
 
+        <Button
+          size="sm"
+          variant="outline"
+          type="button"
+          aria-pressed={showRuleFields}
+          onClick={() => setShowRuleFields((value) => !value)}
+        >
+          {showRuleFields ? "بازگشت به تنظیمات گره" : "تنظیمات کامل قاعده"}
+        </Button>
+
         {/* 4-Stage Pipeline Indicator */}
-        <div className="grid grid-cols-4 gap-1 rounded-lg border border-border-color bg-bg-main p-0.5 text-[10px] font-semibold">
-          {stageLabels.map((label, idx) => {
-            const isCurrent = activeStageIndex === idx;
-            const isPast = idx < activeStageIndex;
-            return (
-              <button
-                key={label}
-                type="button"
-                onClick={() => {
-                  if (idx === 0) onSelect({ kind: "node", nodeId: "input-root" });
-                }}
-                className={`cursor-pointer truncate rounded-md px-1 py-1 text-center transition-colors ${
-                  isCurrent
-                    ? "bg-accent3 text-accent3-foreground shadow-2xs"
-                    : isPast
-                      ? "text-accent3 hover:bg-card-bg-solid"
-                      : "text-text-muted"
-                }`}
-              >
-                {idx + 1}. {label}
-              </button>
-            );
-          })}
-        </div>
+        {!showRuleFields && (
+          <div className="grid grid-cols-4 gap-1 rounded-lg border border-border-color bg-bg-main p-0.5 text-[10px] font-semibold">
+            {stageLabels.map((label, idx) => {
+              const isCurrent = activeStageIndex === idx;
+              const isPast = idx < activeStageIndex;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => {
+                    if (idx === 0) onSelect({ kind: "node", nodeId: "input-root" });
+                  }}
+                  className={`cursor-pointer truncate rounded-md px-1 py-1 text-center transition-colors ${
+                    isCurrent
+                      ? "bg-accent3 text-accent3-foreground shadow-2xs"
+                      : isPast
+                        ? "text-accent3 hover:bg-card-bg-solid"
+                        : "text-text-muted"
+                  }`}
+                >
+                  {idx + 1}. {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div
         data-canvas-scroll-area="true"
         className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-3"
       >
-        {renderInspectorBody()}
+        {showRuleFields ? (
+          <ConditionSegment
+            segment={segment}
+            rule={rule}
+            updateLocalRule={(type, actions) =>
+              onUpdateRule({ [type === "high" ? "highActions" : "lowActions"]: actions })
+            }
+            updateAnalogRanges={(ranges) => onUpdateRule({ analogRanges: ranges })}
+          />
+        ) : (
+          renderInspectorBody()
+        )}
       </div>
 
       <div
