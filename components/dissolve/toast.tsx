@@ -76,8 +76,58 @@ const NOOP_CONTROLLER: ToastController = {
 
 const ToastContext = createContext<ToastController>(NOOP_CONTROLLER);
 
+type ParsedToastInput =
+  | { kind: "title"; title: string }
+  | { kind: "options"; options: ToastOptions };
+
+function isToastOptions(value: unknown): value is ToastOptions {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+
+  // SAFETY: The object-shape check above establishes a string-keyed record for validating external options.
+  const options = value as Record<string, unknown>;
+  if (typeof options.title !== "string") return false;
+  if (options.message !== undefined && typeof options.message !== "string") return false;
+
+  const tones: readonly string[] = ["default", "neutral", "info", "success", "warning", "error"];
+  if (
+    options.tone !== undefined &&
+    (typeof options.tone !== "string" || !tones.includes(options.tone))
+  ) {
+    return false;
+  }
+  if (options.duration !== undefined && typeof options.duration !== "number") return false;
+  if (options.enter !== undefined && typeof options.enter !== "string") return false;
+  if (options.exit !== undefined && typeof options.exit !== "string") return false;
+
+  if (options.action !== undefined) {
+    const action = options.action;
+    if (typeof action !== "object" || action === null || Array.isArray(action)) return false;
+
+    // SAFETY: The non-null object check above permits key lookup for the action's runtime contract.
+    const actionOptions = action as Record<string, unknown>;
+    if (typeof actionOptions.label !== "string") return false;
+    if (actionOptions.onPress !== undefined && typeof actionOptions.onPress !== "function")
+      return false;
+    if (actionOptions.onClick !== undefined && typeof actionOptions.onClick !== "function")
+      return false;
+  }
+
+  return true;
+}
+
+function parseToastInput(input: unknown): ParsedToastInput {
+  if (typeof input === "string") return { kind: "title", title: input };
+  if (isToastOptions(input)) return { kind: "options", options: input };
+
+  return { kind: "options", options: { title: "" } };
+}
+
 function normalizeToastOptions(input: ToastOptions | string): ToastOptions {
-  return typeof input === "string" ? { title: input } : input;
+  const parsed = parseToastInput(input);
+
+  if (parsed.kind === "title") return { title: parsed.title };
+
+  return parsed.options;
 }
 
 function announceHidden(message: string, tone: ToastTone, hasAction: boolean): boolean {

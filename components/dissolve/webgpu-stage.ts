@@ -1143,7 +1143,9 @@ export class WebGPUDissolveStage {
     this.encoder = null;
     this.pendingDraws = [];
     this.canvas.style.visibility = "hidden";
+
     for (const resources of this.burstResources) this.releaseBurstResources(resources);
+
     try {
       this.context.unconfigure?.();
       this.device?.destroy();
@@ -1162,7 +1164,9 @@ export class WebGPUDissolveStage {
     this.active = false;
     this.encoder = null;
     this.pendingDraws = [];
+
     for (const resources of this.burstResources) this.releaseBurstResources(resources);
+
     try {
       this.context.unconfigure?.();
       this.device?.destroy();
