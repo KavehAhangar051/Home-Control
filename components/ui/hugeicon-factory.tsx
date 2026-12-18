@@ -32,6 +32,7 @@ function loadHugeiconsGlyphs() {
   hugeiconsGlyphsPromise ??= import("@/features/iot/utils/hugeiconsSegmentIcons").catch(
     (cause: unknown) => {
       hugeiconsGlyphsPromise = null;
+
       if (cause instanceof Error) throw cause;
       throw new Error("بارگذاری آیکون‌های Hugeicons ناموفق بود.");
     },
@@ -50,6 +51,7 @@ function shouldEnableParentHoverListeners(): boolean {
   cachedReducedMotionMql ??= window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const dashboardMotion = document.documentElement.dataset.dashboardMotion;
+
   const motionDisabled =
     dashboardMotion !== undefined ? dashboardMotion === "reduced" : cachedReducedMotionMql.matches;
 
@@ -84,6 +86,7 @@ function ensureDelegatedHoverListeners() {
     setTargetIconsHovered(activeHoverTarget, false);
     activeHoverTarget = null;
   });
+
   motionPreferenceObserver.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ["data-dashboard-motion"],
@@ -152,9 +155,12 @@ export function createHugeIcon(
   }: HugeIconProps) => {
     const dashboardIconStyle = usePreferencesStore((state) => state.dashboardIconStyle);
     const selectedIconStyle = iconStyleOverride ?? dashboardIconStyle;
+
     const styleClassName =
       selectedIconStyle === "inkbrush" ? `${className} dashboard-icon-inkbrush` : className;
+
     const localRef = React.useRef<SVGSVGElement | null>(null);
+
     const [isParentHovered, setIsParentHovered] = React.useState(false);
     const [registeredHugeiconsGlyph, setRegisteredHugeiconsGlyph] =
       React.useState<IconSvgElement | null>(null);
@@ -162,6 +168,7 @@ export function createHugeIcon(
     React.useEffect(() => {
       if (!resolveHugeiconsGlyph || selectedIconStyle !== "hugeicons" || !displayName) {
         setRegisteredHugeiconsGlyph(null);
+
         return;
       }
 
