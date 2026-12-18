@@ -311,10 +311,11 @@ describe("Android native source generators", () => {
         /String phrase = VoiceAudioDsp.normalizePersianFast\(command\);\s+String payload = plan.commands.get\(phrase\);/,
       );
       assert.doesNotMatch(closed, /phrase.startsWith\(wake/);
-      assert.match(closed, /import org\\.java_websocket\\.enums\\.ReadyState;/);
-      assert.match(
-        closed,
-        /boolean isConnecting\\(\\) \\{\\s+return getReadyState\\(\\) == ReadyState\\.NOT_YET_CONNECTED;\\s+\\}/,
+      assert.ok(closed.includes("import org.java_websocket.enums.ReadyState;"));
+      assert.ok(
+        closed.includes(
+          "boolean isConnecting() {\\n            return getReadyState() == ReadyState.NOT_YET_CONNECTED;",
+        ),
       );
       assert.ok(
         service.includes(
