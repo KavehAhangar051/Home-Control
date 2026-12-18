@@ -147,6 +147,8 @@ export function useAlwaysOnVoiceBridge(): void {
     };
 
     const handleTranscriptEvent = (event: AndroidAlwaysOnTranscriptEvent) => {
+      const jsStartedAtMs = globalThis.performance?.now?.() ?? Date.now();
+
       if (
         !active ||
         !usePreferencesStore.getState().alwaysOnVoiceEnabled ||
@@ -253,6 +255,14 @@ export function useAlwaysOnVoiceBridge(): void {
       );
 
       if (result.matched && result.dispatchedCount > 0 && !suppressedByCooldown) {
+        const jsFinishedAtMs = globalThis.performance?.now?.() ?? Date.now();
+        const jsResolutionMs = Math.max(0, jsFinishedAtMs - jsStartedAtMs);
+        const nativeToDispatchMs = Math.max(0, Date.now() - event.timestamp);
+        debugLog.debug(
+          "VoiceLatency",
+          `native-result-to-action-dispatch=${nativeToDispatchMs.toFixed(1)}ms; js-handler=${jsResolutionMs.toFixed(1)}ms; actions=${result.dispatchedCount}`,
+        );
+
         if (typeof document !== "undefined" && document.hidden) {
           if (alwaysOnFeedbackNotification) {
             void showAndroidNotification(
