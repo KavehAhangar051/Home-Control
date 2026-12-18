@@ -1,3 +1,14 @@
+## Dashboard 1.55.25 — Wake-gated local voice dispatch prewarm
+
+- Pre-opens the private-LAN WebSocket after a confident custom wake-word detection when closed-app routing is enabled, overlapping socket setup with command recognition.
+- Keeps the connection only briefly and still requests a fresh state snapshot, validates every mapped pin, and rechecks the active network and session before sending a command.
+- The prewarm sends no device action. Its latency and battery effects remain unmeasured on physical Android devices.
+
+## Native 1.16.6 (79256) — Wake-gated closed voice WebSocket prewarm
+
+- Add an expiring WebSocket prewarm after wake-word verification, reusing it for an action only after a fresh state_sync confirms required pins.
+- Preserve route matching, private-address, session-expiry, active-network and duplicate-action checks; no action is emitted during prewarm.
+
 ## Dashboard 1.55.24 — Experimental approval primitives
 
 - Add one-shot local approval and snapshot checks to the experimental IoT guard. Live transports remain unguarded; this is not a physical safety interlock.
