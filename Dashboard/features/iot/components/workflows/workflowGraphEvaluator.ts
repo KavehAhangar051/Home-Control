@@ -5,6 +5,10 @@ import {
   isAnalogInputSegment,
   isReadOnlyInputSegment,
 } from "@/features/iot/utils/analogInput";
+import {
+  compareNumericValue,
+  isMacroNumericOperator,
+} from "@/features/iot/utils/macroEngine.conditions";
 import { compileWorkflowTimeWindow } from "./workflowTimeWindow";
 import type {
   WorkflowActionDispatch,
@@ -145,6 +149,7 @@ interface CompiledWorkflowNode {
   conditionOutput?: WorkflowNode["conditionOutput"];
   timeWindow?: ((now: Date) => boolean) | null;
   digitalInputExpectedState?: boolean;
+  adcGuard?: WorkflowNode["adcGuard"];
   analogInputCondition?: WorkflowNode["analogInputCondition"];
   segmentActionable: boolean;
   segmentActionKey: string;
@@ -330,6 +335,7 @@ export function createWorkflowGraphEvaluator(
     const actionMode = node.actionMode ?? "turn_on";
     const actionModeCode = resolveActionModeCode(actionMode);
     let segmentPin = "";
+    let adcGuard: WorkflowNode["adcGuard"];
     let analogInputCondition: WorkflowNode["analogInputCondition"];
     let digitalInputExpectedState: boolean | undefined;
     let segmentActionable = false;
@@ -340,9 +346,18 @@ export function createWorkflowGraphEvaluator(
 
       if (segment?.pin) {
         segmentPin = segment.pin;
-        if (isAnalogInputSegment(segment)) analogInputCondition = node.analogInputCondition;
+        if (isAnalogInputSegment(segment)) {
+          analogInputCondition = node.analogInputCondition;
+          adcGuard = node.adcGuard;
+        }
         if (segment.type === "input" && typeof node.digitalInputExpectedState === "boolean") {
           digitalInputExpectedState = node.digitalInputExpectedState;
+        } else if (
+          segment.type === "gpio_toggle" &&
+          actionModeCode === ACTION_MODE_CONDITION_ONLY &&
+          typeof node.digitalOutputExpectedState === "boolean"
+        ) {
+          digitalInputExpectedState = node.digitalOutputExpectedState;
         }
         segmentActionable =
           actionModeCode !== ACTION_MODE_CONDITION_ONLY && !isReadOnlyInputSegment(segment);
@@ -402,6 +417,7 @@ export function createWorkflowGraphEvaluator(
       timeWindow:
         node.timeWindow !== undefined ? compileWorkflowTimeWindow(node.timeWindow) : undefined,
       digitalInputExpectedState,
+      adcGuard,
       analogInputCondition,
       segmentActionable,
       segmentActionKey,
@@ -539,7 +555,35 @@ export function createWorkflowGraphEvaluator(
           const currentPinState = pin.length > 0 && Boolean(pinsState[pin]);
 
           // Keep the original signal behavior for existing nodes without a configured filter.
-          if (compiled.analogInputCondition !== undefined) {
+          if (compiled.adcGuard !== undefined) {
+            const guard = compiled.adcGuard;
+            if (
+              !guard ||
+              !isMacroNumericOperator(guard.operator) ||
+              (guard.unit !== "raw" && guard.unit !== "percent")
+            )
+              break;
+            const raw = guard.unit === "raw";
+            const max = raw ? getAdcMaxValue(guard.resolution) : 100;
+            const sample = raw
+              ? analogInputRaw?.[`${pin}:${guard.resolution}`]
+              : analogInputPercent?.[pin];
+            const valid = (value: unknown): value is number =>
+              typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= max;
+            if (
+              (!raw || clampAdcResolution(guard.resolution) === guard.resolution) &&
+              valid(sample) &&
+              valid(guard.value) &&
+              ((guard.operator !== "between" && guard.operator !== "outside") ||
+                valid(guard.maxValue))
+            ) {
+              output = resolveConditionOutput(
+                compiled,
+                compareNumericValue(sample, guard.operator, guard.value, guard.maxValue),
+                !hasIncoming || anyIncomingTrue,
+              );
+            }
+          } else if (compiled.analogInputCondition !== undefined) {
             const condition = compiled.analogInputCondition;
             const sample = analogInputPercent?.[pin];
             const margin = condition?.hysteresis ?? 0;

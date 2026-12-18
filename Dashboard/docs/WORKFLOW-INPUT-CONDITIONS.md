@@ -36,3 +36,5 @@ The migration list explains the first incompatibility per skipped rule and provi
 Additional digital-input state checks on an action or analog range copy into explicit AND/OR gates on the canvas. A guard compares an available input state when the trigger passes; an absent reading cannot satisfy that guard. Disabled guards are ignored. Event lookbacks and other unsupported checks still require the original rule editor.
 
 Time-window guards copy into editable canvas nodes with their original time zone, weekdays, and inside/outside mode. Overnight windows are supported. Invalid time windows block their branch. The same node is available from the palette for new workflows; it evaluates in the browser and does not replace an independent Worker schedule.
+
+Raw ADC and percentage comparisons also copy into editable analog nodes, including equality and inside/outside range checks. Raw checks require a reading at the configured resolution. Digital GPIO toggle output guards copy into read-only condition nodes that compare the dashboard’s logical on/off state. Neither check can pass without a valid reading. Interpreted ADC and non-GPIO output guards are not copied.
