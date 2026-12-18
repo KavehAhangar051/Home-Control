@@ -801,6 +801,7 @@ export class WebGPUDissolveStage {
 
       this.canvas.style.width = "0px";
       this.canvas.style.height = "0px";
+
       return;
     }
 
@@ -845,12 +846,14 @@ export class WebGPUDissolveStage {
           format: "rgba8unorm",
           usage: TEXTURE_USAGE.TEXTURE_BINDING | TEXTURE_USAGE.COPY_DST,
         });
+
         try {
           device.queue.copyExternalImageToTexture(
             { source: canvas, flipY: false },
             { texture, premultipliedAlpha: false },
             { width: canvas.width, height: canvas.height, depthOrArrayLayers: 1 },
           );
+
           return texture;
         } catch (error) {
           texture.destroy();
@@ -866,12 +869,15 @@ export class WebGPUDissolveStage {
         usage: BUFFER_USAGE.STORAGE | BUFFER_USAGE.COPY_DST,
       });
       buffers.push(instanceBuffer);
+
       const renderUniformBuffer = device.createBuffer({
         size: 32,
         usage: BUFFER_USAGE.UNIFORM | BUFFER_USAGE.COPY_DST,
       });
       buffers.push(renderUniformBuffer);
+
       const renderUniformData = new Float32Array(8);
+
       const renderBindGroup = device.createBindGroup({
         layout: this.renderPipeline!.getBindGroupLayout(0),
         entries: [
