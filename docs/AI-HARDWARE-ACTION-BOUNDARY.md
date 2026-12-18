@@ -22,3 +22,5 @@ This specification governs how AI/SI agents interact with smart-home hardware, m
 ### Implementation limitation
 
 The current application does not yet enforce this policy at production actuator transports. Passive telemetry observations do not establish verified safe state or grant approval. Even when completed, an application-level guardrail cannot isolate same-realm injected JavaScript and is not a substitute for an ESP32 physical interlock or broker ACLs. The mandatory explicit confirmation and verified-safe-state requirements above remain unchanged; uncertainty does not create a manual override.
+
+The experimental client-side payload/cooldown/confirmation primitive does not verify physical state, and production transports are not yet wired to it. Diagnostic telemetry is advisory and is not proof of safe state. The primitive's permissive manual-control mode therefore must not be interpreted as satisfying the verified-safe-state policy for AI or other high-impact actions.

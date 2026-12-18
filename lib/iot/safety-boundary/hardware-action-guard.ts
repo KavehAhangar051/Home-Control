@@ -1,4 +1,9 @@
-import { computeCommandDigest, consumeVerifiedApprovalProof } from "./confirmation-challenges";
+import {
+  computeCommandDigest,
+  consumeVerifiedApprovalProof,
+  discardVerifiedApprovalProof,
+  resolveTargetKey,
+} from "./confirmation-challenges";
 import { DeviceCooldownRegistry } from "./cooldown-registry";
 import { getSyncIotContract, type FireIotSafetyContract } from "./fire-iot-contract";
 import { BoundedTelemetryRing } from "./telemetry-ring";
@@ -73,6 +78,7 @@ export class HardwareActionBoundary {
   }
   evaluateAndCommit(input: HardwareCommandInput): HardwareGuardVerdict {
     const now = input.nowMs ?? Date.now();
+    const targetKey = resolveTargetKey(input);
     const base = DEFAULTS[input.category];
     const policy = { ...base, ...input.policy };
 
@@ -85,7 +91,8 @@ export class HardwareActionBoundary {
       const entry: SafetyAuditEntry = {
         slot: 0,
         timestampMs: Number.isSafeInteger(now) && now >= 0 ? now : 0,
-        deviceId: input.deviceId,
+        deviceId: input.deviceId?.trim() || targetKey,
+        targetKey,
         transport: input.transport,
         category: input.category,
         origin: input.origin,
@@ -121,42 +128,32 @@ export class HardwareActionBoundary {
       };
     };
 
-    if (!base || !input.deviceId?.trim() || !Number.isSafeInteger(now) || now < 0)
-      return respond(false, "non_finite_input");
-    // A plain boolean is never approval. This guard is still not wired to live transports.
+    // A presented proof is single-use even if a later cooldown or bounds check fails.
+    let approvalValid = false;
 
-    try {
-      if (!consumeVerifiedApprovalProof(input.approvalProof, computeCommandDigest(input)))
-        return respond(false, "requires_explicit_user_confirmation");
-    } catch {
-      return respond(false, "contract_violation");
+    if (input.approvalProof) {
+      try {
+        approvalValid = consumeVerifiedApprovalProof(
+          input.approvalProof,
+          computeCommandDigest(input),
+        );
+      } catch {
+        discardVerifiedApprovalProof(input.approvalProof);
+
+        return respond(false, "contract_violation");
+      }
     }
 
-    const state = input.deviceState;
+    if (!base || !targetKey || targetKey.length > 512 || !Number.isSafeInteger(now) || now < 0)
+      return respond(false, "non_finite_input");
 
-    if (state?.inFault || state?.lockoutReason) return respond(false, "device_in_fault");
-
-    if (state?.reachable === false) return respond(false, "device_unreachable");
-    const lastSeen = state?.lastSeenMs;
-    const maxStale = state?.maxStaleMs ?? 60_000;
-
-    if (
-      !state ||
-      state.reachable !== true ||
-      !Number.isSafeInteger(lastSeen) ||
-      lastSeen === undefined ||
-      lastSeen < 0 ||
-      lastSeen > now ||
-      !Number.isSafeInteger(maxStale) ||
-      maxStale < 0 ||
-      maxStale > 60_000 ||
-      now - lastSeen > maxStale
-    )
-      return respond(false, "stale_device_state");
+    // Only a known, explicit local fault is a block. Diagnostic absence is not evidence.
+    if (input.deviceState?.inFault || input.deviceState?.lockoutReason)
+      return respond(false, "device_in_fault");
 
     if (!Number.isSafeInteger(policy.cooldownMs) || policy.cooldownMs < base.cooldownMs)
       return respond(false, "out_of_hardware_bounds");
-    const check = this.cooldowns.check(input.deviceId, now, policy.cooldownMs);
+    const check = this.cooldowns.check(targetKey, now, policy.cooldownMs);
 
     if (!check.ready) return respond(false, check.reason, check.remainingMs);
     const sanitized: SanitizedHardwarePayload = {};
@@ -242,10 +239,22 @@ export class HardwareActionBoundary {
     } catch {
       return respond(false, "contract_violation");
     }
+
+    // High-risk categories and all non-UI origins require command-bound approval.
+    // confirmOnAutonomousOrigin cannot be disabled by callers.
+    const needsConfirmation =
+      input.origin !== "ui" ||
+      input.category === "lock" ||
+      input.category === "cover" ||
+      input.category === "thermostat";
+
+    if (needsConfirmation && !approvalValid)
+      return respond(false, "requires_explicit_user_confirmation", 0, sanitized);
+
     // Record before committing; audit failure must not allow dispatch.
     const verdict = respond(true, "allowed", 0, sanitized);
 
-    if (verdict.allowed) this.cooldowns.commit(input.deviceId, now);
+    if (verdict.allowed) this.cooldowns.commit(targetKey, now);
 
     return verdict;
   }
@@ -254,9 +263,10 @@ export class HardwareActionBoundary {
 
     if (!verdict.allowed) return { verdict };
     const issuedAtMs = Date.now();
+    const targetKey = resolveTargetKey(input);
 
     const envelope = Object.freeze({
-      deviceId: input.deviceId,
+      deviceId: targetKey,
       transport: input.transport,
       category: input.category,
       origin: input.origin,
@@ -265,7 +275,7 @@ export class HardwareActionBoundary {
     });
 
     activeEnvelopes.set(envelope, {
-      deviceId: input.deviceId,
+      deviceId: targetKey,
       transport: input.transport,
       expiresAtMs: issuedAtMs + 5_000,
       sanitized: { ...verdict.sanitized, bleBytes: verdict.sanitized.bleBytes?.slice() },

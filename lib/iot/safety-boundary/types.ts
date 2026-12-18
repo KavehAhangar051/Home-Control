@@ -49,7 +49,9 @@ export interface VerifiedApprovalProof {
 }
 
 export interface HardwareCommandInput {
-  deviceId: string;
+  deviceId?: string;
+  targetKey?: string;
+  target?: string;
   transport: HardwareTransport;
   category: HardwareDeviceCategory;
   origin: CommandOrigin;
@@ -85,6 +87,7 @@ export interface SafetyAuditEntry {
   slot: number;
   timestampMs: number;
   deviceId: string;
+  targetKey: string;
   transport: HardwareTransport;
   category: HardwareDeviceCategory;
   origin: CommandOrigin;

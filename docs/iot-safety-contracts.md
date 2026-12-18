@@ -14,17 +14,11 @@ The application uses several bypass paths and different PWM resolutions; integra
 requires a command-bound confirmation flow, atomic batch handling, fresh device and
 interlock evidence, and explicit origin propagation across every dispatch path.
 
-## Experimental one-shot approval and snapshot checks
+## Experimental client-side guard and confirmation queue
 
-The isolated guard now requires an object-identity proof registered in a private
-WeakSet, binds it to an exact command tuple, consumes it once, and checks a supplied
-snapshot for faults, reachability, future timestamps and staleness. An authorized
-one-use envelope is held in a private WeakMap; mutable byte payloads are copied.
-These checks are local primitives only: the snapshot and command time are supplied
-by the caller, and the exposed UI authorization function cannot prove that a human
-pressed a button. Any script with the same JavaScript authority can call it or access
-transports directly. WeakSet identity is not isolation from same-realm code. See the
-[W3C secure web workshop](https://www.w3.org/2023/03/secure-the-web-forward/report.html).
+The isolated guard uses a deterministic target key (explicit key, device ID, or transport plus endpoint), a bounded per-target cooldown and command-bound one-use approval/envelopes. Non-UI origins and lock, cover and thermostat commands require approval; ordinary UI relay, dimmer and BLE commands do not. Known explicit faults still block. Missing, stale or offline diagnostic telemetry is advisory rather than a prerequisite. This does **not** establish verified safe state, interlock status, device identity or actual human intent. It does not meet the separate mandatory high-impact agent policy by itself. High-risk relay loads cannot currently be identified from their GPIO command alone.
+
+A bounded expiring FIFO and Persian dialog can collect a one-use proof, but **no production dispatch enqueues a challenge or consumes an envelope**. The app-level queue is not an isolation boundary; same-realm code can invoke authorization or bypass it. The [Web Bluetooth specification](https://bluetooth.spec.whatwg.org/) likewise warns that site compromise or XSS can grant malicious code device access. The caller-supplied clock on this experimental API is only suitable for controlled testing; real dispatch must source its own time.
 
 ### Dispatch inventory and remaining work
 
@@ -56,6 +50,20 @@ of physical state or user consent. The bounded audit ring is not yet a live stre
 
 The bounded passive `device-telemetry-tracker.ts` records receipt-time, transport-scoped GPIO observations from non-retained MQTT live updates/snapshots, ESP32 WebSocket live updates/snapshots, and BLE state snapshots. MQTT asynchronous parsing preserves receipt time, rejects older/equal-time observations, and discards telemetry after connection invalidation. Disconnect/offline clears the relevant transport. BLE command acknowledgements are not used as observations. Persisted or optimistic store values are not imported into this tracker.
 
-These entries are **not verified safe state**: `gpio:<pin>` is not a unique physical device identity, the active transport is not authenticated by this tracker, upstream parsers may normalize malformed values, and the protocol does not establish fault-free state or authoritative reachability. State snapshots can themselves be delayed or replayed upstream. The tracker is not connected to the guard or used for authorization. A complete per-device fault/reachability model, safe cross-transport identity, store reconciliation, guarded dispatch, origins, confirmation queue and modal remain unimplemented. Every production actuator writer remains unguarded; do not use this as evidence of zero bypasses.
+These entries are **not verified safe state**: `gpio:<pin>` is not a unique physical device identity, the active transport is not authenticated by this tracker, upstream parsers may normalize malformed values, and the protocol does not establish fault-free state or authoritative reachability. State snapshots can themselves be delayed or replayed upstream. The tracker is not connected to the guard or used for authorization. A complete per-device fault/reachability model, safe cross-transport identity, store reconciliation, guarded dispatch, origin propagation and transport integration tests remain unimplemented. The experimental queue and modal are not connected to production writers. Every production actuator writer remains unguarded; do not use this as evidence of zero bypasses.
 
 This is an application-level guardrail, not isolation from injected JavaScript in the same realm; such code can call or bypass application APIs. It is not a substitute for an ESP32 physical interlock or broker ACLs.
+
+### Step 2D wiring status
+
+| Path | Actual guard / envelope enforcement |
+| --- | --- |
+| MQTT publishing, including pin, analog, batch, effects and config | None |
+| ESP32 WebSocket JSON and binary | None |
+| BLE JSON, binary and GATT characteristic | None |
+| Direct lighting and lighting effects | None |
+| Voice | None; origin not carried end to end |
+| Scenes | None; origin not carried end to end |
+| Workflows | None; origin not carried end to end |
+
+Presence, sync/get-state, subscriptions and ping are intended control-plane exclusions, but there is not yet a complete protocol-aware classifier. Atomic batches and transport fallback need one authorization per actual send without allowing double-send or partial application. Some lighting paths use 0–4095 duty values, so an unconditional 8-bit conversion would change the wire protocol. Cloud persistence and optimistic UI updates also need ordering relative to approval. **Do not interpret the modal or proof tests as transport integration.**
