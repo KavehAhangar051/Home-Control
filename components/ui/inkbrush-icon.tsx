@@ -3,6 +3,14 @@ import { KOBYO_INKBRUSH_ICON_PATHS } from "@/lib/koboyoInkbrushIcons";
 
 const DASHBOARD_BASE_PATH = process.env.NEXT_PUBLIC_DASHBOARD_BASE_PATH ?? "";
 
+/**
+ * Optical live area of the Koboyo glyphs inside their square box.
+ * Koboyo sources are cropped tightly to the artwork, so they need a smaller inset than the
+ * default 20/24 (83%) live area to look the same size next to the other dashboard packs;
+ * 92% keeps them close to Lucide/Hugeicons/Phosphor while staying inside the box.
+ */
+const KOBYO_MASK_SIZE = "92% 92%";
+
 type KoboyoIconCollection = "inkbrush" | "blockprint";
 
 interface KoboyoMaskIconProps extends React.HTMLAttributes<HTMLSpanElement> {
@@ -50,11 +58,11 @@ function KoboyoMaskIcon({
         maskMode: "alpha",
         maskPosition: "center",
         maskRepeat: "no-repeat",
-        maskSize: "84% 84%",
+        maskSize: KOBYO_MASK_SIZE,
         WebkitMaskImage: maskUrl,
         WebkitMaskPosition: "center",
         WebkitMaskRepeat: "no-repeat",
-        WebkitMaskSize: "84% 84%",
+        WebkitMaskSize: KOBYO_MASK_SIZE,
       }}
     />
   );
