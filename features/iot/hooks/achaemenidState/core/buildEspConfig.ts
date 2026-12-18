@@ -10,15 +10,16 @@ import {
   CANONICAL_CONFIG_VERSION,
   createDefaultDeviceInfo,
 } from "@/features/iot/services/config/defaults";
-import { AUX_CHIP_CODE_MAP } from "@/features/iot/services/config/types";
 import type { EspConfig } from "@/features/iot/services/config/types";
+import { AUX_CHIP_CODE_MAP } from "@/features/iot/services/config/types";
 import { isAnalogInputType } from "@/features/iot/utils/analogInput";
-import { isAnalogOutputType } from "@/features/iot/utils/analogOutput";
+import { getAnalogMaxDuty, isAnalogOutputType } from "@/features/iot/utils/analogOutput";
 import {
   AUX_NODE_NAME_MAX_BYTES,
   isVirtualSegment,
   truncateUtf8String,
 } from "@/features/iot/utils/auxNodeUtils";
+import { outputDuty, outputState } from "@/features/iot/utils/outputPolarity";
 import { scheduleIdleStorageWrite, yieldToMain } from "@/lib/asyncScheduler";
 import {
   canBridgeUserEditHardwareConfig,
@@ -162,14 +163,22 @@ export function buildEspCfgV2Text(
     }
 
     activeCount += 1;
-    let line = `\nS id=${seg.id} type=${seg.type} pin=${pin} state=${seg.state ? 1 : 0}`;
+    const duty =
+      isAnalogOutputType(seg.type) && seg.invertOutput === true
+        ? outputDuty(seg, seg.analogValue ?? (seg.state ? getAnalogMaxDuty(seg.pwmResolution) : 0))
+        : seg.analogValue;
+    const state =
+      isAnalogOutputType(seg.type) && seg.invertOutput === true && duty !== undefined
+        ? duty > 0
+        : outputState(seg, Boolean(seg.state));
+    let line = `\nS id=${seg.id} type=${seg.type} pin=${pin} state=${state ? 1 : 0}`;
 
     if (isAnalogOutputType(seg.type)) {
       if (seg.pwmResolution !== undefined) line += ` res=${seg.pwmResolution}`;
 
       if (seg.pwmFrequency !== undefined) line += ` freq=${seg.pwmFrequency}`;
 
-      if (seg.analogValue !== undefined) line += ` val=${seg.analogValue}`;
+      if (duty !== undefined) line += ` val=${duty}`;
     } else if (isAnalogInputType(seg.type)) {
       if (seg.adcResolution !== undefined) line += ` res=${seg.adcResolution}`;
 

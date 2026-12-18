@@ -44,6 +44,7 @@ const CONFIG_SEGMENT_FIELDS = [
   "moduleId",
   "moduleChannel",
   "outputCategory",
+  "invertOutput",
   "rule",
 ] as const satisfies ReadonlyArray<keyof Segment>;
 

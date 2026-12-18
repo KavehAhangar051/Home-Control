@@ -183,6 +183,10 @@ export function normalizeSegmentRecord(segment: Segment): Segment {
     normalized.rule = normalizedRule;
   }
 
+  if (normalized.invertOutput !== true || !isOutputSegmentType(normalized.type)) {
+    delete normalized.invertOutput;
+  }
+
   if (segment.outputCategory !== undefined) {
     const normalizedCategory = normalizeOutputDeviceCategory(segment.outputCategory);
 

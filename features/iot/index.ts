@@ -105,6 +105,8 @@ export * from "./utils/macroEngine";
 
 export * from "./utils/outputDevice";
 
+export { outputDuty, outputState } from "./utils/outputPolarity";
+
 export { validateEsp32Pin } from "./utils/pinValidation";
 
 export {

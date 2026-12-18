@@ -82,6 +82,7 @@ export interface AddSegmentInput {
   digitalInputConfig?: DigitalInputSegmentOptions;
   stateLabels?: SegmentStateLabels;
   outputCategory?: OutputDeviceCategory;
+  invertOutput?: boolean;
   isVirtual?: boolean;
   nodeId?: number;
   remotePin?: number;
@@ -450,6 +451,10 @@ export function planAddSegment(params: {
     );
     newSegment.analogValue = 0;
     newSegment.state = false;
+  }
+
+  if (input.invertOutput === true && isOutputSegmentType(input.type)) {
+    newSegment.invertOutput = true;
   }
 
   const resolvedCategory = isOutputSegmentType(input.type)
