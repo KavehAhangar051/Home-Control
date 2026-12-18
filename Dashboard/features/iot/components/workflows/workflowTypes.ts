@@ -25,6 +25,7 @@ export interface WorkflowNode {
   label: string;
   segmentId?: string;
   digitalInputExpectedState?: boolean;
+  analogInputCondition?: { operator: "gte" | "lte"; percent: number };
   actionMode?: WorkflowActionMode;
   groupName?: string;
   isCustomGroup?: boolean;

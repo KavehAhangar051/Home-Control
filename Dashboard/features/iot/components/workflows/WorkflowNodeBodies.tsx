@@ -1,8 +1,8 @@
 "use client";
 
-import { FolderPlus, Minus, Plus, RefreshCw, X } from "@/components/ui/dashboard-direct-icons";
 import React from "react";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
+import { FolderPlus, Minus, Plus, RefreshCw, X } from "@/components/ui/dashboard-direct-icons";
 import { Select } from "@/components/ui/select";
 import { TimeInput } from "@/components/ui/time-input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -140,6 +140,48 @@ export function SegmentNodeBody({
             {adcPercent}% (~{adcVoltage}V)
           </span>{" "}
           · {isPinOn ? "HIGH" : "LOW"}
+          <div className="mt-1 flex items-center gap-1">
+            <Select
+              size="xs"
+              aria-label="نوع شرط ورودی آنالوگ"
+              value={node.analogInputCondition?.operator ?? "signal"}
+              onPointerDown={(event) => event.stopPropagation()}
+              onChange={(event) => {
+                const operator = event.target.value;
+                onUpdateNode(node.id, {
+                  analogInputCondition:
+                    operator === "gte" || operator === "lte"
+                      ? { operator, percent: node.analogInputCondition?.percent ?? 50 }
+                      : undefined,
+                });
+              }}
+            >
+              <option value="signal">سیگنال مستقیم</option>
+              <option value="gte">حداقل</option>
+              <option value="lte">حداکثر</option>
+            </Select>
+            {node.analogInputCondition && (
+              <input
+                type="number"
+                dir="ltr"
+                min={0}
+                max={100}
+                step={1}
+                aria-label="آستانه ورودی آنالوگ به درصد"
+                value={node.analogInputCondition.percent}
+                onPointerDown={(event) => event.stopPropagation()}
+                onChange={(event) => {
+                  const percent = event.currentTarget.valueAsNumber;
+                  const condition = node.analogInputCondition;
+                  if (condition && Number.isInteger(percent) && percent >= 0 && percent <= 100) {
+                    onUpdateNode(node.id, { analogInputCondition: { ...condition, percent } });
+                  }
+                }}
+                className="h-7 w-14 rounded border border-border-color bg-card-bg px-1 text-text-primary"
+              />
+            )}
+            {node.analogInputCondition && <span aria-hidden="true">٪</span>}
+          </div>
         </div>
       ) : isReadOnlyIn ? (
         <div className="rounded-lg border border-border-color bg-bg-main px-2 py-1 text-[10px] text-text-secondary">
