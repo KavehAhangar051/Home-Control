@@ -171,24 +171,29 @@ type GpuTexture = {
   createView: (descriptor?: GpuTextureViewDescriptor) => GpuTextureView;
   destroy: () => void;
 };
+
 type GpuPipeline = { getBindGroupLayout: (index: number) => GpuBindGroupLayout };
+
 type GpuComputePass = {
   setPipeline: (pipeline: GpuPipeline) => void;
   setBindGroup: (index: number, group: GpuBindGroup) => void;
   dispatchWorkgroups: (count: number) => void;
   end: () => void;
 };
+
 type GpuRenderPass = {
   setPipeline: (pipeline: GpuPipeline) => void;
   setBindGroup: (index: number, group: GpuBindGroup) => void;
   draw: (vertexCount: number, instanceCount: number) => void;
   end: () => void;
 };
+
 type GpuCommandEncoder = {
   beginComputePass: () => GpuComputePass;
   beginRenderPass: (descriptor: GpuRenderPassDescriptor) => GpuRenderPass;
   finish: () => GpuCommandBuffer;
 };
+
 type GpuDevice = {
   queue: {
     writeBuffer: (buffer: GpuBuffer, offset: number, data: ArrayBufferView) => void;
@@ -210,11 +215,14 @@ type GpuDevice = {
   createCommandEncoder: () => GpuCommandEncoder;
   destroy: () => void;
 };
+
 type GpuAdapter = { requestDevice: () => Promise<GpuDevice> };
+
 type GpuEntry = {
   requestAdapter: (options: { powerPreference: "high-performance" }) => Promise<GpuAdapter | null>;
   getPreferredCanvasFormat: () => string;
 };
+
 type GpuCanvasContext = {
   configure: (options: GpuCanvasConfiguration) => void;
   getCurrentTexture: () => GpuTexture;
@@ -668,6 +676,7 @@ export class WebGPUDissolveStage {
   static create(): WebGPUDissolveStage | null {
     if (typeof document === "undefined" || typeof navigator === "undefined") return null;
 
+    // SAFETY: Chromium exposes navigator.gpu in WebGPU-capable environments; the feature check below handles absent support.
     const gpu = (navigator as NavigatorWithGpu).gpu;
     if (!gpu) return null;
 
@@ -687,7 +696,12 @@ export class WebGPUDissolveStage {
       visibility: "hidden",
     });
 
-    const context = canvas.getContext("webgpu" as "2d") as unknown as GpuCanvasContext | null;
+    // SAFETY: WebGPU browsers implement the "webgpu" canvas context with the methods represented by GpuCanvasContext.
+    const context = (
+      canvas as HTMLCanvasElement & {
+        getContext(contextId: "webgpu"): GpuCanvasContext | null;
+      }
+    ).getContext("webgpu");
     if (!context) return null;
 
     document.body.appendChild(canvas);
