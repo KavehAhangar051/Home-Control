@@ -79,7 +79,7 @@ export const LIGHTING_TABS: readonly LightingTabMeta[] = [
   },
 ] as const;
 
-export type AutomationsTabId = "create" | "manage" | "workflows" | "conditions";
+export type AutomationsTabId = "create" | "manage" | "workflows";
 
 export interface AutomationsTabMeta {
   id: AutomationsTabId;
@@ -103,23 +103,11 @@ export const AUTOMATIONS_TABS: readonly AutomationsTabMeta[] = [
   },
   {
     id: "workflows",
-    title: "گردش‌های کاری",
+    title: "گردش‌های کاری و شرط‌ها",
     compactTitle: "گردش‌های کاری",
     icon: Workflow,
   },
-  {
-    id: "conditions",
-    title: "شرط‌ها و ورودی‌ها",
-    compactTitle: "شرط‌ها",
-    icon: Sliders,
-  },
 ] as const;
-
-export function getVisibleAutomationTabs(canEditHardware: boolean) {
-  return canEditHardware
-    ? AUTOMATIONS_TABS
-    : AUTOMATIONS_TABS.filter((tab) => tab.id !== "conditions");
-}
 
 export type SettingsTabId =
   | "layout"

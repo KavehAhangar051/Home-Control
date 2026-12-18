@@ -378,7 +378,7 @@ export type ModulesSubTab = "add" | "hw-modules" | "devices" | "list" | "customi
 
 export type LightingSubTab = "flasher" | "devices";
 
-export type AutomationsSubTab = "create" | "manage" | "workflows" | "conditions";
+export type AutomationsSubTab = "create" | "manage" | "workflows";
 
 export interface MenuSlice {
   activeWorkspaceView: WorkspaceView;
