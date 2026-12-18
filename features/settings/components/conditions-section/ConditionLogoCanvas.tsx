@@ -26,6 +26,7 @@ import {
   Unlock,
   X,
 } from "@/components/ui/dashboard-direct-icons";
+import { GraphCanvas, GraphCanvasGrid, GraphCanvasPlane } from "@/components/ui/graph-canvas";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Segment } from "@/features/iot";
 import {
@@ -45,6 +46,7 @@ import {
   useIoTStore,
 } from "@/features/iot";
 import { SPRING_BOUNCE, TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
+import { buildCanvasBezierPath } from "@/lib/graph-canvas-geometry";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
 import { usePortalTarget } from "@/lib/hooks/use-portal-target";
 import type { CircuitSimulationInput } from "./conditionCircuitModel";
@@ -615,14 +617,6 @@ export function ConditionLogoCanvas({
         const endX = dst.x;
         const endY = dst.y + (dstPort?.offsetY ?? dst.height / 2);
         const dx = Math.max(46, Math.abs(endX - startX) * 0.48);
-        const control1X = startX + dx;
-        const control1Y = startY;
-        const control2X = endX - dx;
-        const control2Y = endY;
-        const path = `M ${startX} ${startY} C ${control1X} ${control1Y}, ${control2X} ${control2Y}, ${endX} ${endY}`;
-        const midX = (startX + endX) / 2;
-        const midY = (startY + endY) / 2;
-
         const branchInfo = diagnostics.edgeBranchById.get(edge.id);
         const branchLabel =
           edge.sourcePortId === "out-high"
@@ -646,19 +640,7 @@ export function ConditionLogoCanvas({
             branchInfo?.side === "low",
           isAccentTone:
             edge.sourcePortId === "out-prop" || branchInfo?.analogEdge === "proportional",
-          geometry: {
-            startX,
-            startY,
-            control1X,
-            control1Y,
-            control2X,
-            control2Y,
-            endX,
-            endY,
-            path,
-            midX,
-            midY,
-          },
+          geometry: buildCanvasBezierPath(startX, startY, endX, endY, dx),
         };
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);
@@ -676,11 +658,7 @@ export function ConditionLogoCanvas({
     const endY = wireDraft.pointerWorldY;
     const dx = Math.max(46, Math.abs(endX - startX) * 0.48);
     return {
-      startX,
-      startY,
-      endX,
-      endY,
-      path: `M ${startX} ${startY} C ${startX + dx} ${startY}, ${endX - dx} ${endY}, ${endX} ${endY}`,
+      ...buildCanvasBezierPath(startX, startY, endX, endY, dx),
       snapped: Boolean(wireDraft.magneticTarget),
     };
   }, [isAnalog, nodeMap, wireDraft]);
@@ -1071,9 +1049,8 @@ export function ConditionLogoCanvas({
       )}
 
       {/* Infinite Workflows-Style Node Canvas with Drag-and-Drop & Port-to-Port Wiring */}
-      <section
+      <GraphCanvas
         ref={viewportRef}
-        dir="ltr"
         aria-label="بوم گره‌محور طراحی شرط‌های ورودی"
         onPointerDown={handleViewportPointerDown}
         onPointerMove={handleViewportPointerMove}
@@ -1084,18 +1061,13 @@ export function ConditionLogoCanvas({
         onDragOver={handleCanvasDragOver}
         onDragLeave={() => setIsCanvasDragOver(false)}
         onDrop={handleCanvasDrop}
-        style={{
-          touchAction: "none",
-          overscrollBehavior: "none",
-        }}
-        className={`relative min-h-[380px] w-full flex-1 overflow-clip select-none transition-colors ${
+        className={`min-h-[380px] select-none transition-colors ${
           isPanning ? "cursor-grabbing" : "cursor-default"
         } ${isCanvasDragOver ? "ring-2 ring-inset ring-accent3/50" : ""}`}
       >
         {/* GPU Dot-Grid Layer */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0"
+        <GraphCanvasGrid
+          className="inset-0"
           style={{
             backgroundImage: "radial-gradient(var(--border-color) 1.35px, transparent 1.35px)",
             backgroundSize: `${gridSpacing}px ${gridSpacing}px`,
@@ -1140,15 +1112,7 @@ export function ConditionLogoCanvas({
         </AnimatePresence>
 
         {/* Transformed Infinite Plane */}
-        <div
-          style={{
-            transform: `translate3d(${viewport.x}px, ${viewport.y}px, 0) scale3d(${viewport.zoom}, ${viewport.zoom}, 1)`,
-            transformOrigin: "0 0",
-            willChange: "transform",
-            backfaceVisibility: "hidden",
-          }}
-          className="pointer-events-none absolute top-0 left-0 size-0 overflow-visible"
-        >
+        <GraphCanvasPlane viewport={viewport}>
           {/* Workflows-Style Cubic Bezier Wires + Live Draft Wire */}
           <svg
             aria-label="سیم‌کشی بین گره‌های مدار شرط"
@@ -1806,7 +1770,7 @@ export function ConditionLogoCanvas({
               </div>
             );
           })}
-        </div>
+        </GraphCanvasPlane>
 
         {/* Unobtrusive Empty Starter Hint when no wires exist yet */}
         {flowGraph.edges.length === 0 && flowGraph.nodes.length <= 1 && (
@@ -1827,7 +1791,7 @@ export function ConditionLogoCanvas({
         )}
 
         {footerSlot ? createPortal(footerControls, footerSlot) : footerControls}
-      </section>
+      </GraphCanvas>
     </div>
   );
 }
