@@ -276,8 +276,8 @@ describe("Android native source generators", () => {
         /VoiceAudioDsp\.preGain\(\s+preRoll\[slot\][^;]+;\s+decoder\.recordVerificationAudio\(preRoll\[slot\][^;]+;\s+endpointDispatchedInUtterance \|= decoder\.accept\(\s+engines\.recognizer, preRoll\[slot\]/,
       );
       assert.ok(frame.includes("noiseFloorSq * 0.96 + rawPower * 0.04"));
-      assert.equal(service.match(/\? 45\.0 :/g)?.length, 2);
-      assert.equal(service.match(/\? 1\.35 :/g)?.length, 2);
+      assert.match(service, /SILERO_WARM_HOLD_MS = 450L/);
+      assert.match(service, /floorMultiplier = "quiet"\.equals\(sensitivity\) \? 1\.45/);
       assert.ok(
         dsp.includes("val boundary = gluedWakeEnd(cleanTranscript, cleanWake, wakeCompact)"),
       );
