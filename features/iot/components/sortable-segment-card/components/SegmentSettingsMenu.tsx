@@ -123,6 +123,7 @@ export default function SegmentSettingsMenu({
   React.useEffect(() => {
     if (!isSettingsOpen) return;
     const frame = requestAnimationFrame(() => menuRef.current?.focus({ preventScroll: true }));
+
     return () => cancelAnimationFrame(frame);
   }, [isSettingsOpen, menuRef]);
 
@@ -143,6 +144,7 @@ export default function SegmentSettingsMenu({
         if (event.key === "Escape") {
           event.stopPropagation();
           onCloseMenu();
+
           return;
         }
 
@@ -150,8 +152,10 @@ export default function SegmentSettingsMenu({
           const focusable = event.currentTarget.querySelectorAll<HTMLElement>(
             'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
           );
+
           const first = focusable[0];
           const last = focusable[focusable.length - 1];
+
           if (!first || !last) {
             event.preventDefault();
           } else if (event.shiftKey && document.activeElement === first) {
@@ -267,7 +271,7 @@ export default function SegmentSettingsMenu({
             {onUpdateSegmentMode && !isReadOnlyInput && (
               <section className="flex flex-col gap-2.5">
                 <div>
-                  <h3 className="text-sm font-semibold text-text-primary">
+                  <h3 className="heading-group">
                     {isAnalogOutput ? "تایمر خاموشی خودکار" : "حالت کلید و تایمر خودکار"}
                   </h3>
                   {isAnalogOutput && (

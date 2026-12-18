@@ -164,8 +164,10 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
     if (!formError) return;
     const activeStep = document.querySelector<HTMLElement>(`[data-automation-step="${step}"]`);
     const invalidField = activeStep?.querySelector<HTMLElement>('[aria-invalid="true"]');
+
     const focusableSelector =
       'input:not([type="checkbox"]):not([disabled]), [role="combobox"], button:not([disabled])';
+
     const target =
       (invalidField?.matches(focusableSelector) ? invalidField : null) ??
       invalidField?.querySelector<HTMLElement>(focusableSelector) ??
@@ -456,8 +458,7 @@ export default function AutomationForm({ formHook: propFormHook }: AutomationFor
                               days.length === 0
                             }
                             timeInvalid={
-                              formError === "ساعت اجرا و حداقل یک روز هفته را انتخاب کن" &&
-                              !time
+                              formError === "ساعت اجرا و حداقل یک روز هفته را انتخاب کن" && !time
                             }
                             errorMessageId={formErrorId}
                           />

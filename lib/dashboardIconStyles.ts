@@ -1,6 +1,11 @@
 /** Available icon packs for the dashboard appearance preference. */
 export type DashboardIconStyle =
-  "hugeicons" | "lucide" | "tabler" | "phosphor" | "inkbrush" | "blockprint";
+  | "hugeicons"
+  | "lucide"
+  | "tabler"
+  | "phosphor"
+  | "inkbrush"
+  | "blockprint";
 
 export interface DashboardIconStyleOption {
   id: DashboardIconStyle;
@@ -56,5 +61,6 @@ export function resolveDashboardIconStyle(value: string | null | undefined): Das
   ) {
     return value;
   }
+
   return DEFAULT_DASHBOARD_ICON_STYLE;
 }

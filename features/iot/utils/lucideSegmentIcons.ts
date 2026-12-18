@@ -284,10 +284,14 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
   }: HugeIconProps) => {
     const dashboardIconStyle = usePreferencesStore((state) => state.dashboardIconStyle);
     const selectedIconStyle = iconStyleOverride ?? dashboardIconStyle;
+
     const styleClassName =
       selectedIconStyle === "inkbrush" ? `${className} dashboard-icon-inkbrush` : className;
+
     const [TablerIcon, setTablerIcon] = React.useState<TablerIcon | null>(null);
+
     const [hugeiconsGlyph, setHugeiconsGlyph] = React.useState<IconSvgElement | null>(null);
+
     const [LoadedPhosphorIcon, setPhosphorIcon] = React.useState<PhosphorIconComponent | null>(
       null,
     );
@@ -295,6 +299,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     React.useEffect(() => {
       if (selectedIconStyle !== "phosphor") {
         setPhosphorIcon(null);
+
         return;
       }
 
@@ -315,6 +320,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     React.useEffect(() => {
       if (selectedIconStyle !== "hugeicons") {
         setHugeiconsGlyph(null);
+
         return;
       }
 
@@ -335,6 +341,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     React.useEffect(() => {
       if (selectedIconStyle !== "tabler") {
         setTablerIcon(null);
+
         return;
       }
 
@@ -353,33 +360,45 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
     }, [selectedIconStyle]);
 
     if (selectedIconStyle === "inkbrush") {
-      return React.createElement(InkbrushIcon, {
+      // SAFETY: The factory's public ref targets the span rendered by the Inkbrush wrapper.
+      const inkbrushProps: React.ComponentProps<typeof InkbrushIcon> = {
         ref: ref as React.Ref<HTMLSpanElement>,
         name: displayName,
         size: Number(size) || 24,
         color,
         className: styleClassName,
-        ...(isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false"
-          ? { "aria-hidden": ariaHidden }
-          : {}),
-        ...(isJsonString(ariaLabel) ? { "aria-label": ariaLabel } : {}),
-        ...(isJsonString(role) ? { role } : {}),
-      });
+      };
+
+      if (isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false") {
+        inkbrushProps["aria-hidden"] = ariaHidden;
+      }
+
+      if (isJsonString(ariaLabel)) inkbrushProps["aria-label"] = ariaLabel;
+
+      if (isJsonString(role)) inkbrushProps.role = role;
+
+      return React.createElement(InkbrushIcon, inkbrushProps);
     }
 
     if (selectedIconStyle === "blockprint") {
-      return React.createElement(BlockprintIcon, {
+      // SAFETY: The factory's public ref targets the span rendered by the Blockprint wrapper.
+      const blockprintProps: React.ComponentProps<typeof BlockprintIcon> = {
         ref: ref as React.Ref<HTMLSpanElement>,
         name: displayName,
         size: Number(size) || 24,
         color,
         className,
-        ...(isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false"
-          ? { "aria-hidden": ariaHidden }
-          : {}),
-        ...(isJsonString(ariaLabel) ? { "aria-label": ariaLabel } : {}),
-        ...(isJsonString(role) ? { role } : {}),
-      });
+      };
+
+      if (isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false") {
+        blockprintProps["aria-hidden"] = ariaHidden;
+      }
+
+      if (isJsonString(ariaLabel)) blockprintProps["aria-label"] = ariaLabel;
+
+      if (isJsonString(role)) blockprintProps.role = role;
+
+      return React.createElement(BlockprintIcon, blockprintProps);
     }
 
     if (selectedIconStyle === "phosphor" && LoadedPhosphorIcon) {
@@ -391,10 +410,13 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
       };
 
       if (color !== undefined) phosphorProps.color = color;
+
       if (isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false") {
         phosphorProps["aria-hidden"] = ariaHidden;
       }
+
       if (isJsonString(ariaLabel)) phosphorProps["aria-label"] = ariaLabel;
+
       if (isJsonString(role)) phosphorProps.role = role;
 
       return React.createElement(LoadedPhosphorIcon, phosphorProps);
@@ -415,6 +437,7 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
       }
 
       if (isJsonString(ariaLabel)) tablerProps["aria-label"] = ariaLabel;
+
       if (isJsonString(role)) tablerProps.role = role;
 
       return React.createElement(TablerIcon, tablerProps);
@@ -448,10 +471,13 @@ function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconC
       };
 
       if (color !== undefined) hugeiconsProps.color = color;
+
       if (isJsonBoolean(ariaHidden) || ariaHidden === "true" || ariaHidden === "false") {
         hugeiconsProps["aria-hidden"] = ariaHidden;
       }
+
       if (isJsonString(ariaLabel)) hugeiconsProps["aria-label"] = ariaLabel;
+
       if (isJsonString(role)) hugeiconsProps.role = role;
 
       return React.createElement(HugeiconsIcon, hugeiconsProps);

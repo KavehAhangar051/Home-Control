@@ -4,6 +4,7 @@ import { audioContextManager } from "./context";
 import { SoundManager } from "./SoundManager";
 
 export const soundManager = new SoundManager();
+
 audioContextManager.setCanAutoSuspend(() => !soundManager.isAmbientPlaying);
 
 // UI sounds may react to clicks, but ambient music is never auto-started.

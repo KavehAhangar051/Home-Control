@@ -59,6 +59,7 @@ export function ThermostatIcon(props: IconProps) {
     </Svg>
   );
 }
+
 export function GaugeIcon(props: IconProps) {
   return (
     <Svg {...props}>
@@ -97,6 +98,7 @@ export function BoltIcon(props: IconProps) {
     </Svg>
   );
 }
+
 export function ShieldIcon(props: IconProps) {
   return (
     <Svg {...props}>
@@ -133,6 +135,7 @@ export function PlugIcon(props: IconProps) {
     </Svg>
   );
 }
+
 export function SearchIcon(props: IconProps) {
   return (
     <Svg {...props}>
@@ -141,6 +144,7 @@ export function SearchIcon(props: IconProps) {
     </Svg>
   );
 }
+
 export function PlusIcon(props: IconProps) {
   return (
     <Svg {...props}>

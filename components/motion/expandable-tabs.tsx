@@ -151,6 +151,7 @@ export function ExpandableTabs({
   const setActive = useCallback(
     (next: string | null) => {
       if (next) setIsPanelAttached(true);
+
       if (!controlled) setInternal(next);
       onValueChange?.(next);
     },

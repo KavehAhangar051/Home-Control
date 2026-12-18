@@ -57,11 +57,15 @@ export default function SegmentControls({
   const updateAutoOffFromInput = (event: ChangeEvent<HTMLInputElement>) => {
     const rawValue = event.currentTarget.value;
     setAutoOffDraft(rawValue);
+
     if (rawValue === "") return;
 
     const nextValue = Math.max(0, Math.min(600, Math.round(Number(rawValue))));
+
     if (!Number.isFinite(nextValue)) return;
+
     onUpdateSegmentAutoOff?.(segment.id, nextValue);
+
     if (nextValue > 0 && mode === "push") onUpdateSegmentMode(segment.id, "switch");
   };
 
@@ -69,12 +73,16 @@ export default function SegmentControls({
     const parsed = Number(autoOffDraft);
     const nextValue =
       autoOffDraft.trim() === "" ? autoOffValue : Math.max(0, Math.min(600, Math.round(parsed)));
+
     if (!Number.isFinite(nextValue)) {
       setAutoOffDraft(String(autoOffValue));
+
       return;
     }
+
     setAutoOffDraft(String(nextValue));
     onUpdateSegmentAutoOff?.(segment.id, nextValue);
+
     if (nextValue > 0 && mode === "push") onUpdateSegmentMode(segment.id, "switch");
   };
 
