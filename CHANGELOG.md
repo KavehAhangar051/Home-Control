@@ -1,3 +1,7 @@
+## Dashboard 1.55.23 — Spatial rendering and safety primitives
+
+- Add the dual-backend spatial status overview and experimental scalar IoT safety primitives. The primitives do not yet enforce transport authorization or interlocks.
+
 ## Dashboard 1.55.22 — WebGPU Dissolve compute rendering
 
 - Move per-grain transforms, alpha, tint, and shading for 12 standard Dissolve effects into a WGSL compute pass and render through WebGPU; retain WebGL2 and Canvas2D fallbacks.
