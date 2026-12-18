@@ -1,3 +1,7 @@
+## Dashboard 1.55.24 — Experimental approval primitives
+
+- Add one-shot local approval and snapshot checks to the experimental IoT guard. Live transports remain unguarded; this is not a physical safety interlock.
+
 ## Dashboard 1.55.23 — Spatial rendering and safety primitives
 
 - Add the dual-backend spatial status overview and experimental scalar IoT safety primitives. The primitives do not yet enforce transport authorization or interlocks.
