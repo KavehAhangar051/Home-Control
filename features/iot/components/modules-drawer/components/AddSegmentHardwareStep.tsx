@@ -8,6 +8,7 @@ import { ChevronDown, Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import OutputInversionSwitch from "@/features/iot/components/OutputInversionSwitch";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import type { AuxNodeConfig } from "@/features/iot/services/config/types";
 import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
@@ -186,14 +187,7 @@ export default function AddSegmentHardwareStep({
       )}
 
       {isOutput && (
-        <label className="flex min-h-11 items-center gap-2 text-sm text-text-primary">
-          <input
-            type="checkbox"
-            checked={invertOutput}
-            onChange={(event) => setInvertOutput(event.target.checked)}
-          />
-          وارونگی خروجی (روشن در داشبورد، سطح پایین روی پایه)
-        </label>
+        <OutputInversionSwitch checked={invertOutput} onCheckedChange={setInvertOutput} />
       )}
 
       {selectedType === "input" && (
