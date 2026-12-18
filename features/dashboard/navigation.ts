@@ -14,7 +14,6 @@ import type { WorkspaceView } from "@/features/iot";
 export {
   AUTOMATIONS_TABS,
   type AutomationsTabId,
-  getVisibleAutomationTabs,
   getVisibleSettingsTabs,
   LIGHTING_TABS,
   MODULES_TABS,

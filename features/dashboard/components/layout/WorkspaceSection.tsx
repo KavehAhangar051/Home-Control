@@ -19,12 +19,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Container } from "@/components/ui/grid";
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
+import { Sliders } from "@/components/ui/hugeicons-groups/shell";
+import { Workflow } from "@/components/ui/hugeicons-groups/welcome";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { useDashboard, useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import {
   AUTOMATIONS_TABS,
   type AutomationsTabId,
-  getVisibleAutomationTabs,
   getVisibleSettingsTabs,
   LIGHTING_TABS,
   MODULES_TABS,
@@ -221,11 +222,8 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
   const Icon = meta.sectionIcon;
   const activeSubsection = useActiveSubsectionMeta(view, isAndroidNative);
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
-  if (
-    view === "automations" &&
-    (activeAutomationsTab === "workflows" || activeAutomationsTab === "conditions")
-  ) {
-    return <AutomationCanvasSection tab={activeAutomationsTab} />;
+  if (view === "automations" && activeAutomationsTab === "workflows") {
+    return <AutomationCanvasSection />;
   }
 
   return (
@@ -660,7 +658,6 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
 });
 
 const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
-  const bridgeUser = useBridgeAuthUser();
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
   const setActiveAutomationsTab = useIoTStore((state) => state.setActiveAutomationsTab);
 
@@ -694,7 +691,7 @@ const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
   return (
     <div className="space-y-fluid-md">
       <SubsectionTabs
-        items={getVisibleAutomationTabs(canBridgeUserEditHardwareConfig(bridgeUser))}
+        items={AUTOMATIONS_TABS}
         activeId={activeAutomationsTab}
         onSelect={handleAutomationTabSelect}
         ariaLabel="زیربخش‌های اتوماسیون‌ها"
@@ -725,34 +722,66 @@ const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
   );
 });
 
-function AutomationCanvasSection({ tab }: { tab: "workflows" | "conditions" }) {
+const WORKFLOW_EDITOR_TABS = [
+  {
+    id: "workflow",
+    title: "بوم گردش کاری",
+    compactTitle: "بوم گردش کاری",
+    icon: Workflow,
+  },
+  {
+    id: "conditions",
+    title: "شرط‌ها و ورودی‌ها",
+    compactTitle: "شرط‌ها و ورودی‌ها",
+    icon: Sliders,
+  },
+] as const;
+
+function AutomationCanvasSection() {
   const { handleTogglePin, handleSetPinState } = useDashboardActions();
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
   const setTab = useIoTStore((state) => state.setActiveAutomationsTab);
+  const [editor, setEditor] = React.useState<"workflow" | "conditions">("workflow");
+  const { visitedTabs, markVisited } = useVisitedTabs(editor);
+  const showConditions = canEditHardware && editor === "conditions";
 
   return (
     <div dir="rtl" className="relative flex size-full min-h-0 flex-1 flex-col overflow-hidden">
       <div className="shrink-0 border-b border-border-color bg-card-bg px-3 py-1.5">
         <SubsectionTabs
-          items={getVisibleAutomationTabs(canEditHardware)}
-          activeId={tab}
+          items={AUTOMATIONS_TABS}
+          activeId="workflows"
           onSelect={setTab}
           ariaLabel="زیربخش‌های اتوماسیون‌ها"
         />
+        {canEditHardware && (
+          <SubsectionTabs
+            items={WORKFLOW_EDITOR_TABS}
+            activeId={editor}
+            onSelect={(next) => {
+              markVisited(next);
+              setEditor(next);
+            }}
+            ariaLabel="ابزارهای محیط گردش کاری"
+          />
+        )}
       </div>
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        {tab === "conditions" ? (
-          canEditHardware ? (
-            <ConditionsSection />
-          ) : null
-        ) : (
+      <Activity mode={showConditions ? "hidden" : "visible"}>
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           <WorkflowStudio
             onTogglePin={(pin) => handleTogglePin(pin, "ui")}
             onSetPinState={handleSetPinState}
           />
-        )}
-      </div>
+        </div>
+      </Activity>
+      {canEditHardware && visitedTabs.has("conditions") && (
+        <Activity mode={showConditions ? "visible" : "hidden"}>
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+            <ConditionsSection />
+          </div>
+        </Activity>
+      )}
     </div>
   );
 }

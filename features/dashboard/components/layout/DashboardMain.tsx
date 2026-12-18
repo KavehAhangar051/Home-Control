@@ -80,8 +80,7 @@ function resolveScrollContainerClass(params: {
     hasOrLoadingContent;
 
   const isWorkflowCanvas =
-    activeWorkspaceView === "automations" &&
-    (activeAutomationsTab === "workflows" || activeAutomationsTab === "conditions");
+    activeWorkspaceView === "automations" && activeAutomationsTab === "workflows";
 
   if (isHomeCanvas || isWorkflowCanvas) {
     return "overflow-clip overscroll-none gap-0 p-0";

@@ -250,8 +250,7 @@ export default function DashboardWorkspace() {
     (isCheckingCloudConfig || segmentsLength > 0);
 
   const isWorkflowCanvas =
-    safeWorkspaceView === "automations" &&
-    (activeAutomationsTab === "workflows" || activeAutomationsTab === "conditions");
+    safeWorkspaceView === "automations" && activeAutomationsTab === "workflows";
 
   const isFullHeightWorkspace = isWorkflowCanvas || (safeWorkspaceView === "home" && isTrellisMode);
 
