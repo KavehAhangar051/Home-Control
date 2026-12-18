@@ -1,3 +1,4 @@
+import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
 import { MAX_ANALOG_OUTPUT_VALUE } from "@/features/iot/utils/analogOutput";
 import { getIoTStoreSnapshot } from "../storeBridge";
 import { publishMqttCommand } from "./client";
@@ -33,7 +34,13 @@ export const buildPinCommandFrame = (pinId: string, value: boolean, timer?: numb
   return buf;
 };
 
-export const publishPinCommand = (pinId: string, value: boolean, timer?: number): boolean => {
+export const publishPinCommand = (
+  pinId: string,
+  value: boolean,
+  origin: CommandOrigin,
+  timer?: number,
+): boolean => {
+  void origin; // Metadata is not sent on the existing device protocol.
   const buf = buildPinCommandFrame(pinId, value, timer);
 
   const published = publishMqttCommand(
@@ -73,8 +80,10 @@ const buildAnalogOutputCommandFrame = (
 export const publishAnalogOutputCommand = (
   pinId: string,
   value: number,
+  origin: CommandOrigin,
   timer?: number,
 ): boolean => {
+  void origin;
   const buf = buildAnalogOutputCommandFrame(pinId, value, timer);
 
   const published = publishMqttCommand(
@@ -119,7 +128,9 @@ export const buildBatchPinCommandFrame = (
 
 export const publishBatchPinCommand = (
   actions: Array<{ pin: string; state: boolean; timer?: number }>,
+  origin: CommandOrigin,
 ): boolean => {
+  void origin;
   const buf = buildBatchPinCommandFrame(actions);
 
   if (!buf) return false;

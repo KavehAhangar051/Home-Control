@@ -121,12 +121,12 @@ function AnalogOutputBody({
         }
 
         lastSentAtRef.current = now;
-        void handleSetPinAnalogValue(segment.pin, clamped, { persistToCloud: false });
+        void handleSetPinAnalogValue(segment.pin, clamped, "ui", { persistToCloud: false });
       } else if (pendingTimerRef.current === null) {
         pendingTimerRef.current = setTimeout(() => {
           pendingTimerRef.current = null;
           lastSentAtRef.current = Date.now();
-          void handleSetPinAnalogValue(segment.pin, latestDraftRef.current, {
+          void handleSetPinAnalogValue(segment.pin, latestDraftRef.current, "ui", {
             persistToCloud: false,
           });
         }, ANALOG_SLIDER_THROTTLE_MS - elapsed);
@@ -148,7 +148,7 @@ function AnalogOutputBody({
       setDraftDuty(null);
 
       if (handleSetPinAnalogValue && segment.pin) {
-        void handleSetPinAnalogValue(segment.pin, clamped, { persistToCloud: true });
+        void handleSetPinAnalogValue(segment.pin, clamped, "ui", { persistToCloud: true });
       }
     },
     [handleSetPinAnalogValue, resolution, segment.pin],

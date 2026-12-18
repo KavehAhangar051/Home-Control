@@ -53,6 +53,7 @@ export function computeCommandDigest(input: HardwareCommandInput): string {
     input.origin,
     input.state ?? null,
     finiteOrNull(input.brightnessPercent),
+    finiteOrNull(input.timerSeconds),
     input.pwmResolution ?? null,
     finiteOrNull(input.pwmDuty),
     input.groupActions?.map((action) => [
@@ -108,7 +109,7 @@ export function issueConfirmationChallenge(
     summary:
       input.category === "group"
         ? `group: ${input.groupActions?.map((action) => `${action.target} ${action.kind === "dimmer" ? `PWM ${action.pwmDuty ?? `${action.brightnessPercent}%`} / ${action.pwmResolution}bit` : action.state} (${action.timerSeconds ?? -1}s)`).join(", ") ?? ""}`
-        : `${input.category}: ${input.state ?? input.brightnessPercent ?? input.pwmDuty ?? input.targetTempC ?? "bytes"}`,
+        : `${input.category}: ${input.state ?? input.brightnessPercent ?? input.pwmDuty ?? input.targetTempC ?? "bytes"}${input.timerSeconds === undefined ? "" : ` (${input.timerSeconds}s)`}`,
     expiresAtMs: now + ttlMs,
   });
 

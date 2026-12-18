@@ -1387,7 +1387,7 @@ describe("IDeviceSyncPort In-Memory Boundary Contract", () => {
   it("records single and batch pin synchronization without network side effects", async () => {
     const adapter = new InMemoryDeviceSyncAdapter();
 
-    const singleOk = await adapter.syncSinglePin("14", true);
+    const singleOk = await adapter.syncSinglePin("14", true, "ui");
     assert.equal(singleOk, true);
     assert.equal(adapter.pinsState.get("14"), true);
     assert.equal(adapter.dispatchLog.length, 1);
@@ -1395,7 +1395,7 @@ describe("IDeviceSyncPort In-Memory Boundary Contract", () => {
     const batchOk = await adapter.syncBatchPins([
       { targetPin: "14", actionOn: false },
       { targetPin: "27", actionOn: true },
-    ]);
+    ], "ui");
 
     assert.equal(batchOk, true);
     assert.equal(adapter.pinsState.get("14"), false);

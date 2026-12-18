@@ -23,6 +23,8 @@ import {
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { readKvSync } from "@/lib/localDb/indexedKv";
 
+import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
+
 type AudioModule = typeof import("@/lib/audio");
 
 let cachedAudioModule: AudioModule | null = null;
@@ -155,6 +157,7 @@ function resolveRestoredAnalogDuty(
 export async function executeSinglePinUpdate(
   pin: string,
   pinState: boolean,
+  origin: CommandOrigin,
   preventMqtt: boolean,
   timer: number | undefined,
   setPinsState: SetPinsStateFn,
@@ -202,12 +205,12 @@ export async function executeSinglePinUpdate(
 
     const operationSucceeded =
       isAnalog && nextAnalogDuty !== undefined
-        ? await syncGateway.syncAnalogPin(pin, nextAnalogDuty, {
+        ? await syncGateway.syncAnalogPin(pin, nextAnalogDuty, origin, {
             persistenceOnly: preventMqtt,
             autoOff: effectiveTimer,
             notifyPersistence: true,
           })
-        : await syncGateway.syncSinglePin(pin, pinState, {
+        : await syncGateway.syncSinglePin(pin, pinState, origin, {
             persistenceOnly: preventMqtt,
             autoOff: effectiveTimer,
             isPushMode: segment?.mode === "push",
@@ -283,6 +286,7 @@ export interface SetPinAnalogOptions {
 async function executeAnalogPinUpdate(
   pin: string,
   value: number,
+  origin: CommandOrigin,
   options: SetPinAnalogOptions | undefined,
   setPinsState: SetPinsStateFn,
   beginLoading: () => void,
@@ -328,7 +332,7 @@ async function executeAnalogPinUpdate(
     const effectiveTimer =
       options?.timer !== undefined ? options.timer : nextBoolState ? segment?.auto_off : 0;
 
-    const operationSucceeded = await syncGateway.syncAnalogPin(pin, clampedValue, {
+    const operationSucceeded = await syncGateway.syncAnalogPin(pin, clampedValue, origin, {
       persistenceOnly: options?.preventMqtt,
       autoOff: effectiveTimer,
       persist: persistToCloud,
@@ -400,6 +404,7 @@ async function executeAnalogPinUpdate(
 
 export async function executeBatchPinUpdate(
   actions: Array<{ targetPin: string; actionOn: boolean }>,
+  origin: CommandOrigin,
   beginLoading: () => void,
   endLoading: () => void,
   syncGateway: IDeviceSyncPort = defaultDeviceSyncGateway,
@@ -502,7 +507,7 @@ export async function executeBatchPinUpdate(
     if (analogActions.length === 0) {
       if (digitalActions.length === 0) return true;
 
-      const ok = await syncGateway.syncBatchPins(digitalActions, {
+      const ok = await syncGateway.syncBatchPins(digitalActions, origin, {
         notifyPersistence: true,
       });
 
@@ -515,7 +520,7 @@ export async function executeBatchPinUpdate(
 
     if (digitalActions.length > 0) {
       dispatches.push(
-        syncGateway.syncBatchPins(digitalActions, {
+        syncGateway.syncBatchPins(digitalActions, origin, {
           notifyPersistence: true,
         }),
       );
@@ -526,7 +531,7 @@ export async function executeBatchPinUpdate(
       const segment = segmentByPin.get(action.targetPin);
 
       dispatches.push(
-        syncGateway.syncAnalogPin(action.targetPin, analogUpdates[action.targetPin] ?? 0, {
+        syncGateway.syncAnalogPin(action.targetPin, analogUpdates[action.targetPin] ?? 0, origin, {
           autoOff: action.actionOn ? segment?.auto_off : 0,
           notifyPersistence: true,
         }),
@@ -629,6 +634,7 @@ export interface MacroExecutionOutcome {
  */
 async function executeMacroActions(
   macro: Macro,
+  origin: CommandOrigin,
   setPinsState: SetPinsStateFn,
   showToast: ShowToastFn,
   beginLoading: () => void,
@@ -676,7 +682,7 @@ async function executeMacroActions(
 
   if (plan.digitalActions.length > 0) {
     dispatchPromises.push(
-      executeBatchPinUpdate(plan.digitalActions, beginLoading, endLoading, syncGateway),
+      executeBatchPinUpdate(plan.digitalActions, origin, beginLoading, endLoading, syncGateway),
     );
   }
 
@@ -691,6 +697,7 @@ async function executeMacroActions(
         executeAnalogPinUpdate(
           act.targetPin,
           act.targetValue,
+          origin,
           { persistToCloud: true },
           setPinsState,
           beginLoading,
@@ -833,10 +840,17 @@ export function usePinOperations() {
   }, [hasSegments, hasConfiguredBroker, isSettingsView]);
 
   const updatePinOnServer = useCallback(
-    async (pin: string, pinState: boolean, preventMqtt: boolean = false, timer?: number) => {
+    async (
+      pin: string,
+      pinState: boolean,
+      origin: CommandOrigin,
+      preventMqtt: boolean = false,
+      timer?: number,
+    ) => {
       return executeSinglePinUpdate(
         pin,
         pinState,
+        origin,
         preventMqtt,
         timer,
         setPinsState,
@@ -848,47 +862,61 @@ export function usePinOperations() {
   );
 
   const handleTogglePin = useCallback(
-    async (pin: string) => {
+    async (pin: string, origin: CommandOrigin) => {
       const currentState = useIoTStore.getState().pinsState[pin];
       const nextState = !currentState;
 
       playPinToggleSound(nextState);
 
-      return updatePinOnServer(pin, nextState, false);
+      return updatePinOnServer(pin, nextState, origin, false);
     },
     [updatePinOnServer],
   );
 
   const handleSetPinState = useCallback(
-    async (pin: string, state: boolean, preventMqtt: boolean = false) => {
+    async (pin: string, state: boolean, origin: CommandOrigin, preventMqtt: boolean = false) => {
       const currentState = useIoTStore.getState().pinsState[pin];
 
       if (state !== currentState) {
         playPinToggleSound(state);
       }
 
-      return updatePinOnServer(pin, state, preventMqtt);
+      return updatePinOnServer(pin, state, origin, preventMqtt);
     },
     [updatePinOnServer],
   );
 
   const handleSetPinAnalogValue = useCallback(
-    async (pin: string, value: number, options?: SetPinAnalogOptions) => {
-      return executeAnalogPinUpdate(pin, value, options, setPinsState, beginLoading, endLoading);
+    async (pin: string, value: number, origin: CommandOrigin, options?: SetPinAnalogOptions) => {
+      return executeAnalogPinUpdate(
+        pin,
+        value,
+        origin,
+        options,
+        setPinsState,
+        beginLoading,
+        endLoading,
+      );
     },
     [setPinsState, showToast, beginLoading, endLoading],
   );
 
   const handleBatchPinState = useCallback(
-    async (actions: Array<{ targetPin: string; actionOn: boolean }>) => {
-      return executeBatchPinUpdate(actions, beginLoading, endLoading, defaultDeviceSyncGateway);
+    async (actions: Array<{ targetPin: string; actionOn: boolean }>, origin: CommandOrigin) => {
+      return executeBatchPinUpdate(
+        actions,
+        origin,
+        beginLoading,
+        endLoading,
+        defaultDeviceSyncGateway,
+      );
     },
     [beginLoading, endLoading],
   );
 
   const handleExecuteMacro = useCallback(
-    async (macro: Macro) => {
-      return executeMacroActions(macro, setPinsState, showToast, beginLoading, endLoading);
+    async (macro: Macro, origin: CommandOrigin) => {
+      return executeMacroActions(macro, origin, setPinsState, showToast, beginLoading, endLoading);
     },
     [setPinsState, showToast, beginLoading, endLoading],
   );

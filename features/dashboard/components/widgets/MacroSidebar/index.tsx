@@ -282,7 +282,7 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
   const executeMacro = useCallback(
     (macro: Macro) => {
       triggerHaptic("macro");
-      void handleExecuteMacro(macro);
+      void handleExecuteMacro(macro, "scene");
       setRecentMacroId(macro.id);
       setIsOpen(false);
     },

@@ -4,6 +4,7 @@
  * external delivery, hardware protocols (MQTT / WebSocket), and cloud APIs.
  */
 
+import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
 import type { ConditionLogic, RuleGuardCondition } from "@/features/iot/services/config/types";
 import type { AnalogInputSegmentOptions } from "@/features/iot/utils/analogInput";
 import type { AnalogSegmentOptions } from "@/features/iot/utils/analogOutput";
@@ -93,10 +94,21 @@ export interface AnalogPinSyncOptions extends PinSyncOptions {
  * persistenceOnly, true means the requested Worker persistence was acknowledged.
  */
 export interface IDeviceSyncPort {
-  syncSinglePin(pin: string, state: boolean, options?: SinglePinSyncOptions): Promise<boolean>;
-  syncAnalogPin(pin: string, value: number, options?: AnalogPinSyncOptions): Promise<boolean>;
+  syncSinglePin(
+    pin: string,
+    state: boolean,
+    origin: CommandOrigin,
+    options?: SinglePinSyncOptions,
+  ): Promise<boolean>;
+  syncAnalogPin(
+    pin: string,
+    value: number,
+    origin: CommandOrigin,
+    options?: AnalogPinSyncOptions,
+  ): Promise<boolean>;
   syncBatchPins(
     actions: Array<{ targetPin: string; actionOn: boolean }>,
+    origin: CommandOrigin,
     options?: BatchPinSyncOptions,
   ): Promise<boolean>;
   /** Returns transport-send acceptance, not a device-side acknowledgement. */

@@ -54,10 +54,42 @@ export class DeviceCooldownRegistry {
       return { ready: false, reason: "contract_violation", remainingMs: 0 };
     }
   }
-  commit(deviceId: string, nowMs: number): void {
-    if (!deviceId || !Number.isSafeInteger(nowMs) || nowMs < 0)
+  /** Preflight the whole set before any cooldown is committed. Keys must be canonical. */
+  checkMany(deviceIds: readonly string[], nowMs: number, cooldownMs: number): CooldownCheckResult {
+    const keys = new Set(deviceIds);
+
+    if (keys.size === 0 || [...keys].some((key) => !key))
+      return { ready: false, reason: "contract_violation", remainingMs: 0 };
+    let additions = 0;
+
+    for (const key of keys) if (!this.lastTriggerMs.has(key)) additions++;
+
+    if (this.lastTriggerMs.size + additions > 4096)
+      return { ready: false, reason: "contract_violation", remainingMs: 0 };
+
+    for (const key of keys) {
+      const result = this.check(key, nowMs, cooldownMs);
+
+      if (!result.ready) return result;
+    }
+
+    return { ready: true, reason: "allowed", remainingMs: 0 };
+  }
+  commitMany(deviceIds: readonly string[], nowMs: number): void {
+    const keys = new Set(deviceIds);
+
+    if (!keys.size || [...keys].some((key) => !key) || !Number.isSafeInteger(nowMs) || nowMs < 0)
       throw new RangeError("Invalid cooldown commit");
-    this.lastTriggerMs.set(deviceId, nowMs);
+    let additions = 0;
+
+    for (const key of keys) if (!this.lastTriggerMs.has(key)) additions++;
+
+    if (this.lastTriggerMs.size + additions > 4096) throw new RangeError("Cooldown registry full");
+
+    for (const key of keys) this.lastTriggerMs.set(key, nowMs);
+  }
+  commit(deviceId: string, nowMs: number): void {
+    this.commitMany([deviceId], nowMs);
   }
   reset(deviceId?: string): void {
     if (deviceId === undefined) this.lastTriggerMs.clear();
