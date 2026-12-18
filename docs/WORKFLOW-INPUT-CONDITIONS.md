@@ -15,8 +15,10 @@ For example, add the same analog input to the canvas twice with identical range 
 
 These are browser workflow signals, not firmware events. They evaluate observed dashboard state and do not guarantee delivery of every physical transition. Existing saved input rules are not converted or removed; their editor remains available.
 
-## Copy existing digital rules as drafts
+## Copy existing input rules as drafts
 
 Use **Copy saved conditions to workflows** above the canvas to see which rules can be copied. The batch creates one disabled draft per eligible input. The high and low actions are modeled as separate input transitions and connected to the corresponding on/off output nodes. Existing drafts aren't overwritten or duplicated while the original draft remains in the workflow list.
 
-The copier skips an entire rule if either branch contains a feature it cannot map, such as a delay, hold, extra guard, HTTP request, analog action, repeated target in one branch, or missing target. Analog range rules aren't copied in this step. Original rules remain active or inactive as before. Review and resolve conflicts with the original before enabling a copied workflow; copying does not migrate firmware execution into the browser automatically.
+The copier skips an entire rule if either branch contains a feature it cannot map, such as a delay, hold, extra guard, HTTP request, analog action, repeated target in one branch, or missing target. Original rules remain active or inactive as before. Review and resolve conflicts with the original before enabling a copied workflow; copying does not migrate firmware execution into the browser automatically.
+
+Compatible analog ranges copy their raw ADC boundaries, resolution and hysteresis without converting to rounded percentages. Enter and exit actions get separate nodes on the canvas. A mismatched ADC resolution cannot fire a raw range. Rules with disabled ranges, additional guards, proportional actions, or unsupported target actions are skipped as a whole.

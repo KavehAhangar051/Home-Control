@@ -1,9 +1,19 @@
-import type { RuleAction, Segment } from "@/features/iot/hooks/store/types";
+import type { RuleAction, Segment, SegmentRule } from "@/features/iot/hooks/store/types";
+import {
+  clampAdcResolution,
+  getAdcMaxValue,
+  getMaxAnalogHysteresis,
+  isAnalogInputSegment,
+} from "@/features/iot/utils/analogInput";
+import { getAnalogRangeActions } from "@/features/iot/utils/analogRangeActions";
 import { createEmptyWorkflow, createWorkflowId, createWorkflowNode } from "./workflowEngine";
-import type { WorkflowDefinition } from "./workflowTypes";
+import type { WorkflowDefinition, WorkflowNode } from "./workflowTypes";
 
 interface MigrationBranch {
-  expectedState: boolean;
+  trigger: Pick<
+    WorkflowNode,
+    "digitalInputExpectedState" | "analogInputCondition" | "conditionOutput"
+  >;
   actions: Array<{ target: Segment; on: boolean }>;
 }
 
@@ -26,6 +36,89 @@ function isSimpleAction(action: RuleAction): boolean {
     !action.effectConfig &&
     !action.httpRequest
   );
+}
+
+function planBranches(
+  source: Segment,
+  rule: SegmentRule,
+  byPin: ReadonlyMap<string, Segment | null>,
+): MigrationBranch[] | null {
+  const branches: MigrationBranch[] = [];
+  const append = (entries: readonly RuleAction[], trigger: MigrationBranch["trigger"]) => {
+    const seen = new Set<string>();
+    const actions: MigrationBranch["actions"] = [];
+    for (const entry of entries) {
+      const target = byPin.get(entry.targetPin);
+      if (
+        !isSimpleAction(entry) ||
+        !target ||
+        target.type !== "gpio_toggle" ||
+        target.mode === "push" ||
+        (target.auto_off ?? 0) !== 0 ||
+        seen.has(target.pin)
+      )
+        return false;
+      seen.add(target.pin);
+      actions.push({ target, on: entry.actionOn });
+    }
+    if (actions.length) branches.push({ trigger, actions });
+    return true;
+  };
+
+  if (source.type === "input" && !rule.analogRanges?.length) {
+    for (const expectedState of [true, false]) {
+      const actions = (expectedState ? rule.highActions : rule.lowActions) ?? [];
+      if (!append(actions, { digitalInputExpectedState: expectedState, conditionOutput: "enter" }))
+        return null;
+    }
+  } else if (
+    isAnalogInputSegment(source) &&
+    !rule.highActions?.length &&
+    !rule.lowActions?.length
+  ) {
+    const resolution = clampAdcResolution(source.adcResolution);
+    const maxAdc = getAdcMaxValue(resolution);
+    for (const range of rule.analogRanges ?? []) {
+      const { minValue, maxValue, hysteresis } = range;
+      if (
+        range.enabled === false ||
+        range.conditions?.length ||
+        range.proportionalActions?.length ||
+        !Number.isInteger(minValue) ||
+        !Number.isInteger(maxValue) ||
+        minValue < 0 ||
+        minValue > maxValue ||
+        maxValue > maxAdc ||
+        !Number.isInteger(hysteresis) ||
+        hysteresis < 0 ||
+        hysteresis > getMaxAnalogHysteresis(resolution)
+      )
+        return null;
+
+      for (const edge of ["enter", "exit"] as const) {
+        const actions = getAnalogRangeActions(range, edge).map((action) => ({
+          ...action,
+          targetPin: String(action.targetPin),
+          actionOn: action.actionState ?? true,
+          reqHold: 0,
+        }));
+        if (
+          !append(actions, {
+            conditionOutput: edge,
+            analogInputCondition: {
+              operator: "between_raw",
+              minValue,
+              maxValue,
+              hysteresis,
+              resolution,
+            },
+          })
+        )
+          return null;
+      }
+    }
+  }
+  return branches;
 }
 
 export function planWorkflowRuleMigration(
@@ -53,36 +146,9 @@ export function planWorkflowRuleMigration(
       continue;
     }
 
-    const branches: MigrationBranch[] = [];
-    let supported =
-      source.type === "input" && byPin.get(source.pin) === source && !rule.analogRanges?.length;
-    for (const expectedState of [true, false]) {
-      const entries = (expectedState ? rule.highActions : rule.lowActions) ?? [];
-      const seen = new Set<string>();
-      const actions: MigrationBranch["actions"] = [];
-      for (const entry of entries) {
-        const target = byPin.get(entry.targetPin);
-        if (
-          !isSimpleAction(entry) ||
-          !target ||
-          target.type !== "gpio_toggle" ||
-          target.mode === "push" ||
-          (target.auto_off ?? 0) !== 0 ||
-          seen.has(target.pin)
-        ) {
-          supported = false;
-          break;
-        }
-        seen.add(target.pin);
-        actions.push({ target, on: entry.actionOn });
-      }
-      if (actions.length) branches.push({ expectedState, actions });
-    }
-
+    const branches = byPin.get(source.pin) === source ? planBranches(source, rule, byPin) : null;
     result.push(
-      supported && branches.length
-        ? { source, status: "ready", branches }
-        : { source, status: "unsupported" },
+      branches?.length ? { source, status: "ready", branches } : { source, status: "unsupported" },
     );
   }
   return result;
@@ -105,8 +171,7 @@ export function makeWorkflowRuleDraft(
     });
     draft.nodes.push({
       ...trigger,
-      digitalInputExpectedState: branch.expectedState,
-      conditionOutput: "enter",
+      ...branch.trigger,
       actionMode: "condition_only",
     });
     for (const action of branch.actions) {

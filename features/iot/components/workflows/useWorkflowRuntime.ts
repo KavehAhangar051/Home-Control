@@ -6,6 +6,7 @@ import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   adcValueToPercent,
+  clampAdcResolution,
   getAdcMaxValue,
   isAnalogInputSegment,
 } from "@/features/iot/utils/analogInput";
@@ -236,20 +237,26 @@ export function useWorkflowRuntime({
   const scopedPinsState = useIoTStore(selectScopedPinsState);
 
   const workflowNodes = activeWorkflow?.nodes;
-  const analogConditionPins = React.useMemo(() => {
-    const ids = new Set(
-      workflowNodes
-        ?.filter((node) => node.kind === "segment" && node.analogInputCondition !== undefined)
-        .map((node) => node.segmentId),
+  const { percentConditionPins, rawConditionPins } = React.useMemo(() => {
+    const percentIds = new Set<string>();
+    const rawIds = new Set<string>();
+    for (const node of workflowNodes ?? []) {
+      if (node.kind !== "segment" || !node.segmentId || !node.analogInputCondition) continue;
+      const ids = node.analogInputCondition.operator === "between_raw" ? rawIds : percentIds;
+      ids.add(node.segmentId);
+    }
+    const analogSegments = segments.filter(
+      (segment) => isAnalogInputSegment(segment) && segment.pin,
     );
-    return segments.filter(
-      (segment) => ids.has(segment.id) && isAnalogInputSegment(segment) && segment.pin,
-    );
+    return {
+      percentConditionPins: analogSegments.filter((segment) => percentIds.has(segment.id)),
+      rawConditionPins: analogSegments.filter((segment) => rawIds.has(segment.id)),
+    };
   }, [workflowNodes, segments]);
   const analogInputPercent = useIoTStore(
     useShallow((state) => {
       const values: Record<string, number> = {};
-      for (const segment of analogConditionPins) {
+      for (const segment of percentConditionPins) {
         const pin = segment.pin;
         const sample = state.pinsAnalogValue[pin];
         const resolution = state.pinsPwmResolution[pin] ?? segment.adcResolution;
@@ -260,6 +267,27 @@ export function useWorkflowRuntime({
           sample <= getAdcMaxValue(resolution)
         ) {
           values[pin] = adcValueToPercent(sample, resolution);
+        }
+      }
+      return values;
+    }),
+  );
+  const analogInputRaw = useIoTStore(
+    useShallow((state) => {
+      const values: Record<string, number> = {};
+      for (const segment of rawConditionPins) {
+        const pin = segment.pin;
+        const resolution = clampAdcResolution(
+          state.pinsPwmResolution[pin] ?? segment.adcResolution,
+        );
+        const sample = state.pinsAnalogValue[pin];
+        if (
+          Object.hasOwn(state.pinsAnalogValue, pin) &&
+          Number.isInteger(sample) &&
+          sample >= 0 &&
+          sample <= getAdcMaxValue(resolution)
+        ) {
+          values[`${pin}:${resolution}`] = sample;
         }
       }
       return values;
@@ -290,6 +318,7 @@ export function useWorkflowRuntime({
     return evaluateActiveWorkflow({
       pinsState: scopedPinsState,
       analogInputPercent,
+      analogInputRaw,
       previousConditionMatches:
         conditionHistory.current?.evaluator === evaluateActiveWorkflow &&
         conditionHistory.current.workflowId === activeWorkflowId &&
@@ -307,6 +336,7 @@ export function useWorkflowRuntime({
     activeWorkflowId,
     scopedPinsState,
     analogInputPercent,
+    analogInputRaw,
     manualPulseIds,
     timerOutputs,
     scheduleNow,
@@ -675,6 +705,7 @@ export function useWorkflowRuntime({
       segments,
       pinsState: scopedPinsState,
       analogInputPercent,
+      analogInputRaw,
       previousConditionMatches:
         conditionHistory.current?.evaluator === evaluateActiveWorkflow &&
         conditionHistory.current.workflowId === activeWorkflowId &&
@@ -708,6 +739,7 @@ export function useWorkflowRuntime({
     dispatchPinState,
     scopedPinsState,
     analogInputPercent,
+    analogInputRaw,
     evaluateActiveWorkflow,
     activeWorkflowId,
     conditionWorkflowEnabled,

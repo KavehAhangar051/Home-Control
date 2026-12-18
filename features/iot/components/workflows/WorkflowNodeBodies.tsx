@@ -190,12 +190,15 @@ export function SegmentNodeBody({
                 });
               }}
             >
+              {analogCondition?.operator === "between_raw" && (
+                <option value="between_raw">بازهٔ خام ADC</option>
+              )}
               <option value="signal">سیگنال مستقیم</option>
               <option value="gte">حداقل</option>
               <option value="lte">حداکثر</option>
               <option value="between">داخل بازه</option>
             </Select>
-            {analogCondition && analogCondition.operator !== "between" && (
+            {analogCondition && "percent" in analogCondition && (
               <input
                 type="number"
                 dir="ltr"
@@ -210,7 +213,7 @@ export function SegmentNodeBody({
                   const condition = node.analogInputCondition;
                   if (
                     condition &&
-                    condition.operator !== "between" &&
+                    "percent" in condition &&
                     Number.isInteger(percent) &&
                     percent >= 0 &&
                     percent <= 100
@@ -221,9 +224,7 @@ export function SegmentNodeBody({
                 className="h-7 w-14 rounded border border-border-color bg-card-bg px-1 text-text-primary"
               />
             )}
-            {analogCondition && analogCondition.operator !== "between" && (
-              <span aria-hidden="true">٪</span>
-            )}
+            {analogCondition && "percent" in analogCondition && <span aria-hidden="true">٪</span>}
             {analogCondition?.operator === "between" && (
               <div className="flex items-center gap-1" dir="ltr">
                 {(["minPercent", "maxPercent"] as const).map((field) => (
@@ -254,14 +255,28 @@ export function SegmentNodeBody({
               </div>
             )}
           </div>
+          {analogCondition?.operator === "between_raw" && (
+            <p dir="ltr" className="font-mono text-text-primary">
+              {analogCondition.minValue}–{analogCondition.maxValue} ADC ·{" "}
+              {analogCondition.resolution} bit
+            </p>
+          )}
           {analogCondition && (
             <label className="mt-1 flex items-center justify-between gap-1">
-              <span>هیسترزیس (واحد درصد)</span>
+              <span>
+                {analogCondition.operator === "between_raw"
+                  ? "هیسترزیس (ADC)"
+                  : "هیسترزیس (واحد درصد)"}
+              </span>
               <input
                 type="number"
                 dir="ltr"
                 min={0}
-                max={100}
+                max={
+                  analogCondition.operator === "between_raw"
+                    ? Math.floor((2 ** analogCondition.resolution - 1) / 2)
+                    : 100
+                }
                 step={1}
                 value={analogCondition.hysteresis ?? 0}
                 onPointerDown={(event) => event.stopPropagation()}
