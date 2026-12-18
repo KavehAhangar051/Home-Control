@@ -33,7 +33,6 @@ const DEFAULT_WAKE_WORD = "هی خانه";
 
 interface AlwaysOnVoiceCardProps {
   hasActiveModel: boolean;
-  usingSherpa: boolean;
 }
 
 function formatAlwaysOnError(rawMessage: string): string {
@@ -50,7 +49,7 @@ function formatAlwaysOnError(rawMessage: string): string {
   return message;
 }
 
-export function AlwaysOnVoiceCard({ hasActiveModel, usingSherpa }: AlwaysOnVoiceCardProps) {
+export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
   const showToast = useIoTStore((s) => s.showToast);
   const animationsEnabled = usePreferencesStore((s) => s.animationsEnabled);
   const setVoicePreference = usePreferencesStore((s) => s.setVoicePreference);
@@ -341,6 +340,9 @@ export function AlwaysOnVoiceCard({ hasActiveModel, usingSherpa }: AlwaysOnVoice
           </div>
         )}
       </div>
+      <p className="px-3 pb-2 text-xs leading-5 text-text-secondary">
+        شنیدن همیشگی با <bdi dir="ltr">Vosk</bdi> اجرا می‌شود؛ مدل‌های دیگر فقط روی تشخیص دستی اثر دارند.
+      </p>
       {hasActiveModel && (
         <VoiceDisclosure
           title="تنظیمات شنیدن"
@@ -382,37 +384,35 @@ export function AlwaysOnVoiceCard({ hasActiveModel, usingSherpa }: AlwaysOnVoice
                 <option value="noisy">محیط شلوغ · کاهش نویز</option>
               </Select>
             </div>
-            {!usingSherpa && (
-              <Toggle
-                variant="outline"
-                pressed={voskGrammarBiasEnabled}
-                onPressedChange={handleToggleGrammarBias}
-                aria-label="تقویت تشخیص فرمان"
-                className={`switch-toggle h-auto whitespace-normal min-h-16 min-w-0 flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-start transition-[background-color,border-color] duration-150 ${
-                  voskGrammarBiasEnabled
-                    ? "border-accent3/60 bg-card-bg"
-                    : "border-border-color bg-card-bg hover:bg-card-hover-bg"
-                }`}
-              >
-                <div className="min-w-0 flex-1 space-y-0.5 text-start">
-                  <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-text-primary">
-                    <PlatformIcon icon={Waves} className="size-3.5 shrink-0 text-accent3" />
-                    <span className="min-w-0 break-words">تقویت تشخیص فرمان</span>
-                  </span>
-                  <span className="block break-words text-xs leading-5 text-text-secondary">
-                    مدل روی نام تجهیزات و فرمان‌هایی که استفاده می‌کنی تمرکز می‌کند.
-                  </span>
-                </div>
-                <GrainToggleEffect
-                  value={voskGrammarBiasEnabled}
-                  size="sm"
-                  onColor="var(--accent3)"
-                  offColor="var(--bg-main)"
-                  reducedMotion={!animationsEnabled}
-                  className="shrink-0"
-                />
-              </Toggle>
-            )}{" "}
+            <Toggle
+              variant="outline"
+              pressed={voskGrammarBiasEnabled}
+              onPressedChange={handleToggleGrammarBias}
+              aria-label="تقویت تشخیص فرمان"
+              className={`switch-toggle h-auto whitespace-normal min-h-16 min-w-0 flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-start transition-[background-color,border-color] duration-150 ${
+                voskGrammarBiasEnabled
+                  ? "border-accent3/60 bg-card-bg"
+                  : "border-border-color bg-card-bg hover:bg-card-hover-bg"
+              }`}
+            >
+              <div className="min-w-0 flex-1 space-y-0.5 text-start">
+                <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-text-primary">
+                  <PlatformIcon icon={Waves} className="size-3.5 shrink-0 text-accent3" />
+                  <span className="min-w-0 break-words">تقویت تشخیص فرمان</span>
+                </span>
+                <span className="block break-words text-xs leading-5 text-text-secondary">
+                  مدل روی نام تجهیزات و فرمان‌هایی که استفاده می‌کنی تمرکز می‌کند.
+                </span>
+              </div>
+              <GrainToggleEffect
+                value={voskGrammarBiasEnabled}
+                size="sm"
+                onColor="var(--accent3)"
+                offColor="var(--bg-main)"
+                reducedMotion={!animationsEnabled}
+                className="shrink-0"
+              />
+            </Toggle>
             <Toggle
               variant="outline"
               pressed={alwaysOnWakeWordEnabled}

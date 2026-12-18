@@ -160,6 +160,7 @@ final class ClosedVoiceDispatch {
             feedback(context, "نشست یا اتصال محلی در دسترس نیست");
             return;
         }
+        long dispatchStartedAtMs = SystemClock.elapsedRealtime();
         String selected = null;
         for (String text : candidates) {
             // Verified candidates already contain the remainder. Do not strip a device name twice.
@@ -179,13 +180,13 @@ final class ClosedVoiceDispatch {
         if (selected.equals(plan.lastPayload) && now - plan.lastSent < 2500L) return;
         plan.lastPayload = selected;
         plan.lastSent = now;
-        try { plan.send(context, selected); } catch (RuntimeException error) {
+        try { plan.send(context, selected, dispatchStartedAtMs); } catch (RuntimeException error) {
             plan.active = null;
             feedback(context, "اتصال به برد برقرار نشد");
         }
     }
 
-    private void send(Context context, String payload) {
+    private void send(Context context, String payload, long dispatchStartedAtMs) {
         AtomicBoolean finished = new AtomicBoolean();
         WebSocketClient socket = new WebSocketClient(URI.create("ws://" + host + ":81"), new Draft_6455(), null, 2000) {
             @Override public void onOpen(ServerHandshake response) {
@@ -207,6 +208,8 @@ final class ClosedVoiceDispatch {
                     }
                     synchronized (ClosedVoiceDispatch.class) {
                         if (!valid(context) || finished.get()) return;
+                        VoiceAudioDsp.recordAlwaysOnClosedActionSendMs(
+                            Math.max(0L, SystemClock.elapsedRealtime() - dispatchStartedAtMs));
                         send(payload);
                         finish("فرمان به اتصال محلی ارسال شد");
                         close();
