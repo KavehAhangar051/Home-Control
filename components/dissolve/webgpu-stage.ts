@@ -38,46 +38,55 @@ export type WebGPUFrameParams = {
 };
 
 type GpuBuffer = { destroy: () => void };
+type GpuTextureView = object;
+type GpuBindGroupLayout = object;
+type GpuBindGroup = object;
+type GpuShaderModule = object;
+type GpuSampler = object;
+type GpuCommandBuffer = object;
+type GpuDeviceLostInfo = { reason: string; message: string };
+type GpuDescriptorValue = string | number | boolean | null | undefined | object;
+type GpuDescriptor = Record<string, GpuDescriptorValue>;
 type GpuTexture = {
-  createView: (descriptor?: Record<string, unknown>) => unknown;
+  createView: (descriptor?: GpuDescriptor) => GpuTextureView;
   destroy: () => void;
 };
-type GpuPipeline = { getBindGroupLayout: (index: number) => unknown };
+type GpuPipeline = { getBindGroupLayout: (index: number) => GpuBindGroupLayout };
 type GpuComputePass = {
-  setPipeline: (pipeline: unknown) => void;
-  setBindGroup: (index: number, group: unknown) => void;
+  setPipeline: (pipeline: GpuPipeline) => void;
+  setBindGroup: (index: number, group: GpuBindGroup) => void;
   dispatchWorkgroups: (count: number) => void;
   end: () => void;
 };
 type GpuRenderPass = {
-  setPipeline: (pipeline: unknown) => void;
-  setBindGroup: (index: number, group: unknown) => void;
+  setPipeline: (pipeline: GpuPipeline) => void;
+  setBindGroup: (index: number, group: GpuBindGroup) => void;
   draw: (vertexCount: number, instanceCount: number) => void;
   end: () => void;
 };
 type GpuCommandEncoder = {
   beginComputePass: () => GpuComputePass;
-  beginRenderPass: (descriptor: Record<string, unknown>) => GpuRenderPass;
-  finish: () => unknown;
+  beginRenderPass: (descriptor: GpuDescriptor) => GpuRenderPass;
+  finish: () => GpuCommandBuffer;
 };
 type GpuDevice = {
   queue: {
     writeBuffer: (buffer: GpuBuffer, offset: number, data: ArrayBufferView) => void;
     copyExternalImageToTexture: (
-      source: Record<string, unknown>,
-      destination: Record<string, unknown>,
+      source: GpuDescriptor,
+      destination: GpuDescriptor,
       size: Record<string, number>,
     ) => void;
-    submit: (commands: unknown[]) => void;
+    submit: (commands: GpuCommandBuffer[]) => void;
   };
-  lost: Promise<unknown>;
-  createShaderModule: (descriptor: { code: string }) => unknown;
-  createComputePipelineAsync: (descriptor: Record<string, unknown>) => Promise<GpuPipeline>;
-  createRenderPipelineAsync: (descriptor: Record<string, unknown>) => Promise<GpuPipeline>;
-  createBuffer: (descriptor: Record<string, unknown>) => GpuBuffer;
-  createTexture: (descriptor: Record<string, unknown>) => GpuTexture;
-  createBindGroup: (descriptor: Record<string, unknown>) => unknown;
-  createSampler: (descriptor: Record<string, unknown>) => unknown;
+  lost: Promise<GpuDeviceLostInfo>;
+  createShaderModule: (descriptor: { code: string }) => GpuShaderModule;
+  createComputePipelineAsync: (descriptor: GpuDescriptor) => Promise<GpuPipeline>;
+  createRenderPipelineAsync: (descriptor: GpuDescriptor) => Promise<GpuPipeline>;
+  createBuffer: (descriptor: GpuDescriptor) => GpuBuffer;
+  createTexture: (descriptor: GpuDescriptor) => GpuTexture;
+  createBindGroup: (descriptor: GpuDescriptor) => GpuBindGroup;
+  createSampler: (descriptor: GpuDescriptor) => GpuSampler;
   createCommandEncoder: () => GpuCommandEncoder;
   destroy: () => void;
 };
@@ -87,7 +96,7 @@ type GpuEntry = {
   getPreferredCanvasFormat: () => string;
 };
 type GpuCanvasContext = {
-  configure: (options: Record<string, unknown>) => void;
+  configure: (options: GpuDescriptor) => void;
   getCurrentTexture: () => GpuTexture;
   unconfigure?: () => void;
 };
@@ -107,10 +116,10 @@ type WebGPUBurstResources = {
   hostInstances: Float32Array | null;
   computeUniformBuffer: GpuBuffer | null;
   computeUniformData: Float32Array | null;
-  computeBindGroup: unknown | null;
+  computeBindGroup: GpuBindGroup | null;
   renderUniformBuffer: GpuBuffer;
   renderUniformData: Float32Array;
-  renderBindGroup: unknown;
+  renderBindGroup: GpuBindGroup;
   released: boolean;
 };
 
@@ -523,7 +532,7 @@ export class WebGPUDissolveStage {
   private device: GpuDevice | null = null;
   private computePipeline: GpuPipeline | null = null;
   private renderPipeline: GpuPipeline | null = null;
-  private sampler: unknown = null;
+  private sampler: GpuSampler | null = null;
   private encoder: GpuCommandEncoder | null = null;
   private pendingDraws: PendingDraw[] = [];
   private readonly burstResources = new Set<WebGPUBurstResources>();
@@ -729,7 +738,7 @@ export class WebGPUDissolveStage {
       let dataBuffer: GpuBuffer | null = null;
       let computeUniformBuffer: GpuBuffer | null = null;
       let computeUniformData: Float32Array | null = null;
-      let computeBindGroup: unknown | null = null;
+      let computeBindGroup: GpuBindGroup | null = null;
 
       if (variant) {
         dataBuffer = device.createBuffer({
