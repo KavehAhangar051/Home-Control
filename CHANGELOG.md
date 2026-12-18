@@ -2,6 +2,10 @@
 
 - Batch-sample active wire tracks into reusable frame buffers, normalizing per-phase progress and fade opacity once while preserving the two-phase Canvas2D rendering.
 
+## Native 1.16.5 (79255) — Closed voice batch-action compatibility
+
+- Normalize batched closed-voice pin actions and GPIO-state lookups to match the expected command payloads.
+
 ## Dashboard 1.55.20 — ReUI skeleton patterns per region
 
 - Give every dashboard loading state the ReUI skeleton pattern that matches its content: Form label/input stacks closed by a short action bar, List With Actions rows with circular avatars and dividers, Avatar Info headers with falling-width text bars, Stats Row metric tiles, and dedicated Profile Page and Data Table loaders for the profile and users sections.
