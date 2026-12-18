@@ -17,11 +17,13 @@ import WorkflowFooterControls from "./WorkflowFooterControls";
 import WorkflowHeaderBar from "./WorkflowHeaderBar";
 import WorkflowNodeCard from "./WorkflowNodeCard";
 import WorkflowPalettePanel from "./WorkflowPalettePanel";
+import WorkflowRuleMigrationPanel from "./WorkflowRuleMigrationPanel";
 import WorkflowWiresSvg from "./WorkflowWiresSvg";
 import { WORKFLOW_PALETTE_MIME } from "./workflowPaletteData";
 import type { WorkflowPaletteDragPayload } from "./workflowTypes";
 
 interface WorkflowStudioProps {
+  canCopyInputRules?: boolean;
   onTogglePin: (pin: string) => void;
   onSetPinState: (
     pin: string,
@@ -33,7 +35,11 @@ interface WorkflowStudioProps {
 
 const EMPTY_PINS_STATE: Record<string, boolean> = {};
 
-export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowStudioProps) {
+export default function WorkflowStudio({
+  onTogglePin,
+  onSetPinState,
+  canCopyInputRules,
+}: WorkflowStudioProps) {
   const segments = useIoTStore((s) => s.segments);
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
@@ -80,12 +86,23 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
     return map;
   }, [activeNodes]);
 
+  const migrationPanel = canCopyInputRules && (
+    <WorkflowRuleMigrationPanel
+      segments={segments}
+      workflows={studio.workflows}
+      onCopy={studio.handleCopyInputRules}
+    />
+  );
+
   if (!studio.activeWorkflow) {
     return (
-      <WorkflowEmptyState
-        onStartDesigning={studio.handleStartDesigningFirstWorkflow}
-        onImportWorkflow={studio.handleImportWorkflow}
-      />
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        {migrationPanel}
+        <WorkflowEmptyState
+          onStartDesigning={studio.handleStartDesigningFirstWorkflow}
+          onImportWorkflow={studio.handleImportWorkflow}
+        />
+      </div>
     );
   }
 
@@ -135,6 +152,7 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
 
   return (
     <div className="relative flex size-full min-h-0 flex-1 flex-col overflow-clip bg-bg-main">
+      {migrationPanel}
       <WorkflowHeaderBar
         workflows={studio.workflows}
         activeWorkflow={wf}

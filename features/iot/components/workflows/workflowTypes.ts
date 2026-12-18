@@ -62,6 +62,7 @@ export interface WorkflowDefinition {
   id: string;
   name: string;
   enabled: boolean;
+  copiedInputRuleId?: string;
   nodes: WorkflowNode[];
   edges: WorkflowEdge[];
   viewport: WorkflowViewport;
