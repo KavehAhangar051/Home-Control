@@ -1,3 +1,7 @@
+## Dashboard 1.55.27 — WebGPU and icon registry quality follow-up
+
+- Tighten WebGPU resource contracts, keep toast and icon lookup APIs type-safe, and resolve the latest quality gate diagnostics.
+
 ## Dashboard 1.55.26 — Partial pin dispatch hardening
 
 - Defer shared pin requested-state updates until transport acceptance and reject malformed gateway pin, timer, batch and PWM inputs. Production actuator writers remain unguarded; transport acceptance is not proof of actuation.
