@@ -55,7 +55,7 @@ function SmartDoorCardBody({ device, segmentsById }: SmartDoorCardBodyProps) {
       if (isPulsing) return;
 
       setIsPulsing(true);
-      void dashboard.handleSetPinState(controlSegment.pin, true);
+      void dashboard.handleSetPinState(controlSegment.pin, true, "ui");
 
       const hasHardwareAutoOff = (controlSegment.auto_off ?? 0) > 0;
 
@@ -64,20 +64,20 @@ function SmartDoorCardBody({ device, segmentsById }: SmartDoorCardBodyProps) {
         setIsPulsing(false);
 
         if (!hasHardwareAutoOff) {
-          void dashboard.handleSetPinState(controlSegment.pin, false);
+          void dashboard.handleSetPinState(controlSegment.pin, false, "ui");
         }
       }, DOOR_PULSE_DURATION_MS);
 
       return;
     }
 
-    void dashboard.handleTogglePin(controlSegment.pin);
+    void dashboard.handleTogglePin(controlSegment.pin, "ui");
   }, [controlSegment, dashboard, device.smartDoor.actionMode, isPulsing]);
 
   const handleToggleLock = useCallback(() => {
     if (!dashboard || !lockSegment?.pin) return;
 
-    void dashboard.handleTogglePin(lockSegment.pin);
+    void dashboard.handleTogglePin(lockSegment.pin, "ui");
   }, [dashboard, lockSegment?.pin]);
 
   const statusSurfaceClass = evaluation.isOpen

@@ -58,7 +58,11 @@ export interface VirtualSegmentAddOptions {
 
 interface UseSegmentManagementProps {
   setActiveWorkspaceView: (view: WorkspaceView) => void;
-  updatePinOnServer: (pin: string, state: boolean) => Promise<boolean>;
+  updatePinOnServer: (
+    pin: string,
+    state: boolean,
+    origin: import("@/lib/iot/safety-boundary/types").CommandOrigin,
+  ) => Promise<boolean>;
 }
 
 function ensureHardwareEditPermission(target: string): boolean {
@@ -246,7 +250,7 @@ export function useSegmentManagement({
           // 0x11 ADD_VIRTUAL_SEGMENT already carries initState=false; initialize local state without redundant 0x01
           storeSnapshot.setPinsState((prev) => ({ ...prev, [createdPin]: false }));
         } else {
-          void updatePinOnServer(createdPin, false);
+          void updatePinOnServer(createdPin, false, "ui");
         }
       }
     },

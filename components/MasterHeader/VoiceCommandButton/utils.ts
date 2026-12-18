@@ -418,9 +418,11 @@ export interface VoiceCommandExecutionContext {
   handleSetPinState: (
     pin: string,
     state: boolean,
+    origin: "voice",
   ) => boolean | undefined | Promise<boolean | undefined>;
   handleBatchPinState: (
     actions: Array<{ targetPin: string; actionOn: boolean }>,
+    origin: "voice",
   ) => boolean | undefined | Promise<boolean | undefined>;
   showToast: (message: string, type: "success" | "error") => void;
 }
@@ -1457,7 +1459,7 @@ function dispatchResolvedVoicePlan(
     );
 
     if (batchActions.length > 0) {
-      const dispatchResult = context.handleBatchPinState(batchActions);
+      const dispatchResult = context.handleBatchPinState(batchActions, "voice");
 
       finalizeDispatchToast(
         dispatchResult,
@@ -1508,7 +1510,7 @@ function dispatchResolvedVoicePlan(
       return { matched: false, kind: "none", dispatchedCount: 0, skippedPins: [] };
     }
 
-    const dispatchResult = context.handleBatchPinState(actions);
+    const dispatchResult = context.handleBatchPinState(actions, "voice");
     finalizeDispatchToast(
       dispatchResult,
       `فرمان صوتی اجرا شد: گروه ${plan.groupName} ${plan.targetState ? "روشن شد" : "خاموش شد"}`,
@@ -1544,7 +1546,7 @@ function dispatchResolvedVoicePlan(
 
     const stateLabel = targetState ? "روشن شد" : "خاموش شد";
     const matchedLabel = `${bestSegment.title} ${stateLabel}`;
-    const dispatchResult = context.handleSetPinState(bestSegment.pin, targetState);
+    const dispatchResult = context.handleSetPinState(bestSegment.pin, targetState, "voice");
 
     finalizeDispatchToast(dispatchResult, `فرمان صوتی اجرا شد: ${matchedLabel}`, context.showToast);
 

@@ -404,7 +404,7 @@ class LightingEngineController {
       prevRandomByPin: this.prevRandomByPin,
     });
 
-    dispatchLightingFrame(entries, this.prevAnalogDuty, this.prevDigitalState);
+    dispatchLightingFrame(entries, this.prevAnalogDuty, this.prevDigitalState, "scene");
 
     if (!this.previewSurfaceActive || this.isDocumentHidden()) {
       // Advance internal step without rebuilding livePreviewById or waking React UI off-tab.
@@ -594,7 +594,7 @@ class LightingEngineController {
 
       this.prevAnalogDuty.clear();
       this.prevDigitalState.clear();
-      dispatchLightingFrame(offEntries, this.prevAnalogDuty, this.prevDigitalState);
+      dispatchLightingFrame(offEntries, this.prevAnalogDuty, this.prevDigitalState, "scene");
     } else if (behavior === "restore" && this.savedBeforeStart.length > 0) {
       const savedById = new Map(this.savedBeforeStart.map((item) => [item.segmentId, item]));
 
@@ -610,7 +610,7 @@ class LightingEngineController {
 
       this.prevAnalogDuty.clear();
       this.prevDigitalState.clear();
-      dispatchLightingFrame(restoreEntries, this.prevAnalogDuty, this.prevDigitalState);
+      dispatchLightingFrame(restoreEntries, this.prevAnalogDuty, this.prevDigitalState, "scene");
     }
 
     this.savedBeforeStart = [];

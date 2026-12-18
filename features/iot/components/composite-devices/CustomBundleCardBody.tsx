@@ -43,7 +43,7 @@ function CustomBundleCardBody({
   const handleToggle = useCallback(
     (pin: string) => {
       if (!dashboard || !pin) return;
-      void dashboard.handleTogglePin(pin);
+      void dashboard.handleTogglePin(pin, "ui");
     },
     [dashboard],
   );
@@ -51,7 +51,7 @@ function CustomBundleCardBody({
   const handleAnalogChange = useCallback(
     (pin: string, value: number, persistToCloud: boolean) => {
       if (!dashboard || !pin) return;
-      void dashboard.handleSetPinAnalogValue(pin, value, { persistToCloud });
+      void dashboard.handleSetPinAnalogValue(pin, value, "ui", { persistToCloud });
     },
     [dashboard],
   );

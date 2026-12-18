@@ -188,3 +188,87 @@ test("PWM group approval cannot be reused for changed duty or resolution", () =>
   });
   assert.equal(approveConfirmation(challenge.challengeId), true);
 });
+
+test("overlapping mixed groups and single targets preflight all cooldowns without partial commits", () => {
+  const guard = new HardwareActionBoundary();
+  const single = {
+    transport: "mqtt",
+    origin: "ui",
+    category: "relay",
+    state: "on",
+    targetKey: "mqtt:pin:2",
+    nowMs: 1000,
+  };
+  assert.equal(guard.evaluateAndCommit(single).allowed, true);
+  const group = {
+    ...base,
+    category: "group",
+    targetKey: "mqtt:group:1",
+    nowMs: 1100,
+    groupActions: [
+      { target: "mqtt:pin:1", state: "on" },
+      { target: "mqtt:pin:2", kind: "dimmer", pwmResolution: 12, pwmDuty: 100 },
+    ],
+  };
+  assert.equal(guard.evaluateAndAuthorize(group).verdict.reason, "cooldown_active");
+  // The failed group must not reserve its other member or group key.
+  assert.equal(
+    guard.evaluateAndCommit({ ...single, targetKey: "mqtt:pin:1", nowMs: 1100 }).allowed,
+    true,
+  );
+  assert.equal(guard.evaluateAndAuthorize({ ...group, nowMs: 1450 }).verdict.allowed, true);
+  const overlap = {
+    ...group,
+    targetKey: "mqtt:group:2",
+    nowMs: 1451,
+    groupActions: [
+      { target: "mqtt:pin:3", state: "off" },
+      { target: "mqtt:pin:2", kind: "dimmer", pwmResolution: 8, pwmDuty: 255 },
+    ],
+  };
+  assert.equal(guard.evaluateAndAuthorize(overlap).verdict.reason, "cooldown_active");
+  assert.equal(
+    guard.evaluateAndCommit({ ...single, targetKey: "mqtt:pin:3", nowMs: 1451 }).allowed,
+    true,
+  );
+  assert.equal(
+    guard.evaluateAndCommit({ ...single, targetKey: "mqtt:pin:2", nowMs: 1449 }).reason,
+    "clock_moved_backwards",
+  );
+});
+
+test("single timer is validated, copied into envelopes and bound to approval", () => {
+  const guard = new HardwareActionBoundary();
+  const command = { ...base, category: "relay", state: "on", timerSeconds: 12 };
+  for (const timerSeconds of [-2, 1.5, Infinity, 2147483648]) {
+    assert.equal(guard.evaluateAndAuthorize({ ...command, timerSeconds }).verdict.allowed, false);
+  }
+  const result = guard.evaluateAndAuthorize(command);
+  assert.equal(consumeAuthorizedEnvelope(result.envelope, "mqtt", "test-group").timerSeconds, 12);
+  const autonomous = { ...command, origin: "voice", nowMs: 2000 };
+  const challenge = issueConfirmationChallenge(autonomous);
+  enqueueConfirmationChallenge(challenge, (proof) => {
+    assert.equal(
+      guard.evaluateAndAuthorize({ ...autonomous, timerSeconds: 13, approvalProof: proof }).verdict
+        .reason,
+      "requires_explicit_user_confirmation",
+    );
+  });
+  assert.equal(approveConfirmation(challenge.challengeId), true);
+});
+
+test("cooldown registry checks batch capacity before committing any key", async () => {
+  const { DeviceCooldownRegistry } = await import(
+    "../lib/iot/safety-boundary/cooldown-registry.ts"
+  );
+  const registry = new DeviceCooldownRegistry();
+  for (let i = 0; i < 4095; i++) registry.commit(`existing:${i}`, 1000);
+  assert.equal(registry.checkMany(["new:1", "new:2"], 1000, 350).reason, "contract_violation");
+  assert.throws(() => registry.commitMany(["new:1", "new:2"], 1000), RangeError);
+  assert.equal(registry.check("new:1", 1000, 350).ready, true);
+  assert.equal(registry.checkMany(["new:1"], 1000, 350).ready, true);
+  registry.commitMany(["new:1"], 1000);
+  assert.equal(registry.check("new:1", 1001, 350).reason, "cooldown_active");
+  assert.equal(registry.check("new:2", 1001, 350).reason, "contract_violation");
+  assert.throws(() => registry.commit("new:2", 1001), RangeError);
+});

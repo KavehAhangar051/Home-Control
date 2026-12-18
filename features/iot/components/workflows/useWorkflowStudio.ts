@@ -105,7 +105,12 @@ function normalizeStoredStudioState(state: WorkflowStudioState): WorkflowStudioS
 interface UseWorkflowStudioOptions {
   containerRef: React.RefObject<HTMLDivElement | null>;
   segments: Segment[];
-  onSetPinState: (pin: string, state: boolean, preventMqtt?: boolean) => void;
+  onSetPinState: (
+    pin: string,
+    state: boolean,
+    origin: import("@/lib/iot/safety-boundary/types").CommandOrigin,
+    preventMqtt?: boolean,
+  ) => void;
   showToast?: (msg: string, type: "success" | "error") => void;
 }
 

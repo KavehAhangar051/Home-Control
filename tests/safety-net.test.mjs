@@ -434,11 +434,11 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
       },
     });
     const only = { persistenceOnly: true };
-    assert.equal(await adapter.syncSinglePin("2", true, only), false);
-    assert.equal(await adapter.syncSinglePin("3", true, only), false);
-    assert.equal(await adapter.syncAnalogPin("5", 5000, only), false);
-    assert.equal(await adapter.syncAnalogPin("5", 4095, only), true);
-    assert.equal(await adapter.syncAnalogPin("5", 20.6, { persist: false }), true);
+    assert.equal(await adapter.syncSinglePin("2", true, "ui", only), false);
+    assert.equal(await adapter.syncSinglePin("3", true, "ui", only), false);
+    assert.equal(await adapter.syncAnalogPin("5", 5000, "ui", only), false);
+    assert.equal(await adapter.syncAnalogPin("5", 4095, "ui", only), true);
+    assert.equal(await adapter.syncAnalogPin("5", 20.6, "ui", { persist: false }), true);
     assert.deepEqual(writes, [["3", true], ["5", 4095]]);
     assert.deepEqual(sent, [["5", 21]]);
   });
@@ -456,7 +456,7 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
       publishAnalogOutputCommand: () => assert.fail("unexpected MQTT fallback"),
       isCloudflareEnabled: () => false,
     });
-    assert.equal(await adapter.syncAnalogPin("6", 25, { autoOff: 42 }), false);
+    assert.equal(await adapter.syncAnalogPin("6", 25, "ui", { autoOff: 42 }), false);
     const expected = { command: "set_state", pin: 6, value: 25, timer: 42 };
     assert.deepEqual(frames, [expected]);
   });
@@ -483,7 +483,7 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
       publishBatchPinCommand: () => true,
     });
 
-    const delivered = await adapter.syncSinglePin("2", true, { autoOff: 3000 });
+    const delivered = await adapter.syncSinglePin("2", true, "ui", { autoOff: 3000 });
     assert.equal(delivered, true);
     assert.deepEqual(wsSent, [{ command: "set_state", pin: 2, state: 1, timer: 3000 }]);
     assert.equal(mqttSent.length, 0);
@@ -505,7 +505,7 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
       publishBatchPinCommand: () => false,
     });
 
-    const delivered = await adapter.syncSinglePin("4", true);
+    const delivered = await adapter.syncSinglePin("4", true, "ui");
     assert.equal(delivered, false);
   });
 
@@ -535,7 +535,7 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
     const delivered = await adapter.syncBatchPins([
       { targetPin: "2", actionOn: true },
       { targetPin: "4", actionOn: false },
-    ]);
+    ], "ui");
     assert.equal(delivered, true);
     assert.deepEqual(mqttBatches[0], [
       { pin: "2", state: true, timer: 1000 },
@@ -681,7 +681,7 @@ describe("Phases 2-9 Hardening: Circuit Breaker, Retries, Consistency & Sizing",
 
     const failedSingle = await executeSinglePinUpdate(
       "2",
-      true,
+      true, "ui",
       false,
       undefined,
       useIoTStore.getState().setPinsState,
@@ -699,7 +699,7 @@ describe("Phases 2-9 Hardening: Circuit Breaker, Retries, Consistency & Sizing",
       [
         { targetPin: "2", actionOn: true },
         { targetPin: "4", actionOn: false },
-      ],
+      ], "ui",
       () => { },
       () => { },
       {
@@ -874,7 +874,7 @@ describe("Phases 2-9 Hardening: Circuit Breaker, Retries, Consistency & Sizing",
     const sim = new InMemoryDeviceSyncAdapter();
 
     for (let i = 0; i < 520; i++) {
-      await sim.syncSinglePin("2", i % 2 === 0);
+      await sim.syncSinglePin("2", i % 2 === 0, "ui");
     }
 
     assert.equal(sim.dispatchLog.length, 500);

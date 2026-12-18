@@ -15,6 +15,8 @@ const ORIGINS = {
   voice: "فرمان صوتی",
   ai_agent: "دستیار هوش مصنوعی",
   automation: "صحنه یا گردش‌کار",
+  scene: "صحنه",
+  workflow: "گردش‌کار",
 } as const;
 
 export function HardwareActionConfirmModal() {

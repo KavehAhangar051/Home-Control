@@ -170,8 +170,10 @@ const HomeWorkspaceMainContent = React.memo(function HomeWorkspaceMainContent({
             handleAddPlaceholder={handleAddPlaceholder}
             handleRemoveGroup={handleRemoveGroup}
             handleRemoveSegment={handleRemoveSegment}
-            handleTogglePin={handleTogglePin}
-            handleSetPinState={handleSetPinState}
+            handleTogglePin={(pin) => handleTogglePin(pin, "ui")}
+            handleSetPinState={(pin, state, preventMqtt) =>
+              handleSetPinState(pin, state, "ui", preventMqtt)
+            }
             handleUpdateSegmentMode={handleUpdateSegmentMode}
             handleUpdateSegmentAutoOff={handleUpdateSegmentAutoOff}
             handleUpdateSegmentRule={handleUpdateSegmentRule}

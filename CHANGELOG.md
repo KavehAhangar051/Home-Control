@@ -1,3 +1,7 @@
+## Dashboard 1.55.28 — Explicit command origins and guard primitives
+
+- Carry explicit origins through shared pin, voice, scene and workflow dispatch, and harden isolated timer and group-cooldown checks. Production transports remain unguarded.
+
 ## Dashboard 1.55.27 — WebGPU and icon registry quality follow-up
 
 - Tighten WebGPU resource contracts, keep toast and icon lookup APIs type-safe, and resolve the latest quality gate diagnostics.

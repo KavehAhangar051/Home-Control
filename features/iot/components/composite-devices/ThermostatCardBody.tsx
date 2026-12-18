@@ -124,9 +124,11 @@ function ThermostatCardBody({
 
         if (cmd.isAnalogOutput) {
           const targetDuty = cmd.desiredOn ? getAnalogMaxDuty(cmd.pwmResolution) : 0;
-          void dashboard.handleSetPinAnalogValue(cmd.pin, targetDuty, { persistToCloud: true });
+          void dashboard.handleSetPinAnalogValue(cmd.pin, targetDuty, "ui", {
+            persistToCloud: true,
+          });
         } else {
-          void dashboard.handleSetPinState(cmd.pin, cmd.desiredOn);
+          void dashboard.handleSetPinState(cmd.pin, cmd.desiredOn, "ui");
         }
       }
 
@@ -163,9 +165,11 @@ function ThermostatCardBody({
 
       if (cmd.isAnalogOutput) {
         const targetDuty = cmd.desiredOn ? getAnalogMaxDuty(cmd.pwmResolution) : 0;
-        void dashboard.handleSetPinAnalogValue(cmd.pin, targetDuty, { persistToCloud: false });
+        void dashboard.handleSetPinAnalogValue(cmd.pin, targetDuty, "automation", {
+          persistToCloud: false,
+        });
       } else {
-        void dashboard.handleSetPinState(cmd.pin, cmd.desiredOn);
+        void dashboard.handleSetPinState(cmd.pin, cmd.desiredOn, "automation");
       }
     }
   }, [
@@ -427,7 +431,7 @@ function ThermostatCardBody({
                 aria-pressed={isOn}
                 onClick={() => {
                   if (!dashboard || !targetSeg.pin) return;
-                  void dashboard.handleTogglePin(targetSeg.pin);
+                  void dashboard.handleTogglePin(targetSeg.pin, "ui");
                 }}
                 className={`inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-medium transition-colors duration-150 ${
                   isOn

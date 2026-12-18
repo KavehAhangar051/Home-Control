@@ -1,3 +1,4 @@
+import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
 import type { Segment } from "@/features/iot";
 import {
   clampAnalogValue,
@@ -38,7 +39,8 @@ async function persistWithDiagnostics(
   }
 }
 
-function dispatchLocalWsJson(payload: LocalWsCommand): boolean {
+function dispatchLocalWsJson(payload: LocalWsCommand, origin: CommandOrigin): boolean {
+  void origin; // Not encoded on the existing wire protocol.
   const store = useIoTStore.getState();
 
   if (!store.isLocalWebSocketConnected) return false;
@@ -65,6 +67,7 @@ export function dispatchLightingFrame(
   entries: LightingFrameEntry[],
   previousAnalogDuty: Map<string, number>,
   previousDigitalState: Map<string, boolean>,
+  origin: CommandOrigin,
 ): void {
   if (entries.length === 0) return;
 
@@ -108,28 +111,34 @@ export function dispatchLightingFrame(
   store.setPinsStateAndAnalogValues(stateUpdates, analogUpdates);
 
   if (digitalActions.length > 0) {
-    const sentViaWs = dispatchLocalWsJson({
-      command: "batch_state",
-      actions: digitalActions.map((action) => ({
-        pin: Number(action.pin) | 0,
-        state: action.state,
-      })),
-    });
+    const sentViaWs = dispatchLocalWsJson(
+      {
+        command: "batch_state",
+        actions: digitalActions.map((action) => ({
+          pin: Number(action.pin) | 0,
+          state: action.state,
+        })),
+      },
+      origin,
+    );
 
     if (!sentViaWs) {
-      publishBatchPinCommand(digitalActions);
+      publishBatchPinCommand(digitalActions, origin);
     }
   }
 
   for (const analogAction of analogActions) {
-    const sentViaWs = dispatchLocalWsJson({
-      command: "set_state",
-      pin: Number(analogAction.pin) | 0,
-      value: analogAction.value,
-    });
+    const sentViaWs = dispatchLocalWsJson(
+      {
+        command: "set_state",
+        pin: Number(analogAction.pin) | 0,
+        value: analogAction.value,
+      },
+      origin,
+    );
 
     if (!sentViaWs) {
-      publishAnalogOutputCommand(analogAction.pin, analogAction.value);
+      publishAnalogOutputCommand(analogAction.pin, analogAction.value, origin);
     }
   }
 }

@@ -206,3 +206,65 @@ test("scalar preconditions and contract faults fail closed", () => {
     "contract_violation",
   );
 });
+
+test("single timers are bound to approval and copied into the one-use envelope", () => {
+  const guard = new HardwareActionBoundary();
+  const command = input("relay", { state: "on", timerSeconds: 12, origin: "voice" });
+  const proof = approved(command).approvalProof;
+  assert.equal(
+    guard.evaluateAndAuthorize({ ...command, timerSeconds: 13, approvalProof: proof }).verdict
+      .reason,
+    "requires_explicit_user_confirmation",
+  );
+  const result = guard.evaluateAndAuthorize(approved(command));
+  assert.equal(consumeAuthorizedEnvelope(result.envelope, "mqtt", "gpio:1").timerSeconds, 12);
+  assert.throws(
+    () => consumeAuthorizedEnvelope(result.envelope, "mqtt", "gpio:1"),
+    SecurityBoundaryError,
+  );
+  guard.resetDeviceCooldown();
+  assert.equal(
+    guard.evaluateAndAuthorize({ ...command, origin: "ui", timerSeconds: Infinity }).verdict
+      .allowed,
+    false,
+  );
+});
+
+test("mixed groups preflight member cooldowns and never commit a failed group", () => {
+  const guard = new HardwareActionBoundary();
+  const relay = input("relay", { deviceId: "pin:2", state: "on" });
+  assert.equal(guard.evaluateAndCommit(relay).allowed, true);
+  const group = input("group", {
+    deviceId: "group:1",
+    nowMs: 1100,
+    groupActions: [
+      { target: "pin:1", state: "on" },
+      { kind: "dimmer", target: "pin:2", pwmResolution: 12, pwmDuty: 100 },
+    ],
+  });
+  assert.equal(guard.evaluateAndAuthorize(group).verdict.reason, "cooldown_active");
+  assert.equal(guard.evaluateAndCommit({ ...relay, deviceId: "pin:1", nowMs: 1100 }).allowed, true);
+  assert.equal(guard.evaluateAndAuthorize({ ...group, nowMs: 1450 }).verdict.allowed, true);
+  const other = {
+    ...group,
+    deviceId: "group:2",
+    nowMs: 1451,
+    groupActions: [
+      { target: "pin:3", state: "off" },
+      { kind: "dimmer", target: "pin:2", pwmResolution: 8, pwmDuty: 255 },
+    ],
+  };
+  assert.equal(guard.evaluateAndAuthorize(other).verdict.reason, "cooldown_active");
+  assert.equal(guard.evaluateAndCommit({ ...relay, deviceId: "pin:3", nowMs: 1451 }).allowed, true);
+  assert.equal(guard.evaluateAndCommit({ ...relay, nowMs: 1449 }).reason, "clock_moved_backwards");
+});
+
+test("scene and workflow origins require confirmation in the isolated guard", () => {
+  for (const origin of ["scene", "workflow"]) {
+    assert.equal(
+      new HardwareActionBoundary().evaluateAndCommit(input("relay", { state: "on", origin }))
+        .reason,
+      "requires_explicit_user_confirmation",
+    );
+  }
+});
