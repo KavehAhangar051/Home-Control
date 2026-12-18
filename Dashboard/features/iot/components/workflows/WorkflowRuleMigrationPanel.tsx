@@ -10,10 +10,14 @@ export default function WorkflowRuleMigrationPanel({
   segments,
   workflows,
   onCopy,
+  onOpenWorkflow,
+  onOpenInputRules,
 }: {
   segments: Segment[];
   workflows: WorkflowDefinition[];
-  onCopy: () => void;
+  onCopy: (sourceId?: string) => void;
+  onOpenWorkflow: (workflowId: string) => void;
+  onOpenInputRules?: (sourceId: string) => void;
 }) {
   const candidates = useMemo(
     () => planWorkflowRuleMigration(segments, workflows),
@@ -40,13 +44,52 @@ export default function WorkflowRuleMigrationPanel({
         غیرفعال‌اند و قوانین قبلی تغییر نمی‌کنند. قبل از فعال‌سازی، تداخل با قانون اصلی را بررسی کن.
       </p>
       <ul className="my-2 max-h-28 space-y-1 overflow-auto text-text-secondary">
-        {candidates.map(({ source, status }) => (
-          <li key={source.id}>
-            <bdi>{source.title}</bdi> — {labels[status]}
+        {candidates.map((item) => (
+          <li key={item.source.id} className="flex items-center justify-between gap-2">
+            <span>
+              <bdi>{item.source.title}</bdi> —{" "}
+              {item.status === "unsupported" ? item.reason : labels[item.status]}
+            </span>
+            {item.status === "ready" ? (
+              <Button
+                size="sm"
+                type="button"
+                variant="ghost"
+                onClick={() => onCopy(item.source.id)}
+              >
+                کپی
+              </Button>
+            ) : item.status === "already-copied" ? (
+              <Button
+                size="sm"
+                type="button"
+                variant="ghost"
+                onClick={() => onOpenWorkflow(item.workflowId)}
+              >
+                بازکردن
+              </Button>
+            ) : (
+              onOpenInputRules && (
+                <Button
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                  onClick={() => onOpenInputRules(item.source.id)}
+                >
+                  قانون اصلی
+                </Button>
+              )
+            )}
           </li>
         ))}
       </ul>
-      <Button type="button" size="sm" variant="outline" disabled={!readyCount} onClick={onCopy}>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={!readyCount}
+        onClick={() => onCopy()}
+      >
         ساخت پیش‌نویس‌ها ({readyCount.toLocaleString("fa-IR")})
       </Button>
     </details>
