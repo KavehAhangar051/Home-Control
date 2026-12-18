@@ -18,6 +18,7 @@ import {
 import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 import { DASHBOARD_EVENTS } from "@/lib/contracts/dashboardEvents";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
+import { deviceTelemetryTracker } from "@/lib/iot/safety-boundary/device-telemetry-tracker";
 import { debugLog } from "@/lib/debug";
 import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@/lib/json";
 import { resolveKvStorage } from "@/lib/localDb/indexedKv";
@@ -724,6 +725,19 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
         }
 
         if (data.type === "state_sync" && pinStates) {
+          if (isJsonObject(data.states)) {
+            for (const [rawPin, state] of Object.entries(data.states)) {
+              const pin = normalizeManagedPinIdentifier(rawPin);
+
+              if (
+                pin !== null &&
+                (state === true || state === false || state === 1 || state === 0)
+              ) {
+                deviceTelemetryTracker.recordPin("esp32_ws", pin, state === true || state === 1);
+              }
+            }
+          }
+
           clearPendingTelemetry();
           deps.setPinsState(pinStates);
 
@@ -854,6 +868,13 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
               ? Math.round(data.resolution)
               : undefined;
 
+          if (
+            data.type === "pin_update" &&
+            (data.state === true || data.state === false || data.state === 1 || data.state === 0)
+          ) {
+            deviceTelemetryTracker.recordPin("esp32_ws", pinKey, pinBool);
+          }
+
           queueLocalPinUpdate(pinKey, {
             state: pinBool,
             analogValue: analogVal,
@@ -869,6 +890,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     socket.onclose = () => {
       if (!isMounted || ws !== socket) return;
       const wasConnected = isConnected;
+      deviceTelemetryTracker.clearSource("esp32_ws");
       clearPendingTelemetry();
       clearHandshakeTimer();
       clearKeepaliveTimers();

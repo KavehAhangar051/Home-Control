@@ -442,7 +442,7 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
     assert.deepEqual(sent, [["5", 21]]);
   });
 
-  it("falls back from rejected BLE to WebSocket with the same analog frame", async () => {
+  it("does not retry an unsuccessful BLE write on WebSocket", async () => {
     const frames = [];
     const adapter = new LiveDeviceSyncAdapter({
       isBleConnected: () => true,
@@ -455,9 +455,9 @@ describe("Phase 1 Safety Net: LiveDeviceSyncAdapter Multi-Transport Routing", ()
       publishAnalogOutputCommand: () => assert.fail("unexpected MQTT fallback"),
       isCloudflareEnabled: () => false,
     });
-    assert.equal(await adapter.syncAnalogPin("6", 25, { autoOff: 42 }), true);
+    assert.equal(await adapter.syncAnalogPin("6", 25, { autoOff: 42 }), false);
     const expected = { command: "set_state", pin: 6, value: 25, timer: 42 };
-    assert.deepEqual(frames, [expected, expected]);
+    assert.deepEqual(frames, [expected]);
   });
 
   it("routes single pin via open Local WebSocket before MQTT fallback and skips CF for push mode", async () => {
