@@ -5,16 +5,13 @@ import { Effect } from "@/components/animate-ui/primitives/effects";
 import { ResizableSidebar } from "@/components/microinteractions";
 import { Button } from "@/components/ui/button";
 import {
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Network,
   PanelLeft,
   Play,
   Redo2,
   RotateCcw,
-  Rows2,
   Save,
   SlidersHorizontal,
   Undo2,
@@ -29,7 +26,6 @@ import {
   clampAdcValue,
   ExecutionBoundaryNotice,
   getAnalogInputDisplayRange,
-  getSegmentIcon,
   isAnalogInputSegment,
   isDigitalSensorInput,
   isReadOnlyInputSegment,
@@ -49,7 +45,6 @@ import { BoardWorkflowCanvas } from "./BoardWorkflowCanvas";
 import { ConditionBlockInspector } from "./ConditionBlockInspector";
 import { ConditionInputRail } from "./ConditionInputRail";
 import { ConditionNetworkMatrix } from "./ConditionNetworkMatrix";
-import { ConditionSegment } from "./ConditionSegment";
 import { ConditionSegmentFilters } from "./ConditionSegmentFilters";
 import {
   areSegmentRulesEqual,
@@ -76,7 +71,6 @@ import {
 import {
   type ConditionComponentFilter,
   type ConditionSegmentKindFilter,
-  getConditionComponentLabel,
   matchesConditionSegment,
   normalizeConditionSearchQuery,
 } from "./conditionSegmentFilters";
@@ -258,7 +252,6 @@ export default function BoardWorkflowEditor({
     analogDisplayValue: 0,
     guardsPass: true,
   });
-  const [expandedListId, setExpandedListId] = useState<string | null>(null);
   const [isBatchSaving, setIsBatchSaving] = useState(false);
 
   // Per-segment Undo/Redo stacks
@@ -422,12 +415,16 @@ export default function BoardWorkflowEditor({
         pushHistorySnapshot(segment.id, currentGraph, currentRule);
       }
 
-      const nextRule = compileFlowGraphToRule(segment, nextGraph);
+      const nextCompiledRule = compileFlowGraphToRule(segment, nextGraph);
+      const previousCompiledRule = compileFlowGraphToRule(segment, currentGraph);
       setDraftGraphs((prev) => ({
         ...prev,
         [segment.id]: nextGraph,
       }));
-      setSegmentDraftRule(segment, nextRule);
+      // Layout and unwired-node edits must not reserialize the saved rule.
+      if (!areSegmentRulesEqual(previousCompiledRule, nextCompiledRule)) {
+        setSegmentDraftRule(segment, { ...currentRule, ...nextCompiledRule });
+      }
 
       if (options?.nextSelection) {
         setSelection(options.nextSelection);
@@ -612,15 +609,41 @@ export default function BoardWorkflowEditor({
   const handleMoveNode = useCallback(
     (nodeId: string, x: number, y: number) => {
       if (!activeSegment) return;
-      commitGraphEdit(activeSegment, activeFlowGraph, activeRule, (draft) => {
-        const idx = draft.nodes.findIndex((n) => n.id === nodeId);
-        if (idx < 0) return null;
-        if (draft.nodes[idx].x === x && draft.nodes[idx].y === y) return null;
-        draft.nodes[idx] = { ...draft.nodes[idx], x, y };
-        return draft;
-      });
+      const node = activeFlowGraph.nodes.find((candidate) => candidate.id === nodeId);
+      if (!node || (node.x === x && node.y === y)) return;
+      pushHistorySnapshot(activeSegment.id, activeFlowGraph, activeRule);
+      setDraftGraphs((prev) => ({
+        ...prev,
+        [activeSegment.id]: {
+          ...activeFlowGraph,
+          nodes: activeFlowGraph.nodes.map((candidate) =>
+            candidate.id === nodeId ? { ...candidate, x, y } : candidate,
+          ),
+        },
+      }));
     },
-    [activeFlowGraph, activeRule, activeSegment, commitGraphEdit],
+    [activeFlowGraph, activeRule, activeSegment, pushHistorySnapshot],
+  );
+
+  const updateRuleFromInspector = useCallback(
+    (patch: Partial<SegmentRule>) => {
+      if (!activeSegment) return;
+      const nextRule = { ...activeRule, ...patch };
+      if (areSegmentRulesEqual(activeRule, nextRule)) return;
+      pushHistorySnapshot(activeSegment.id, activeFlowGraph, activeRule);
+      const nextGraph = hydrateFlowGraphFromRule(activeSegment, nextRule, segments);
+      setDraftGraphs((prev) => ({ ...prev, [activeSegment.id]: nextGraph }));
+      setSegmentDraftRule(activeSegment, nextRule);
+      setSelection({ kind: "node", nodeId: "input-root" });
+    },
+    [
+      activeFlowGraph,
+      activeRule,
+      activeSegment,
+      pushHistorySnapshot,
+      segments,
+      setSegmentDraftRule,
+    ],
   );
 
   const handleUpdateNodeData = useCallback(
@@ -1071,7 +1094,6 @@ export default function BoardWorkflowEditor({
   }> = [
     { id: "circuit", label: "مدار گره‌محور", icon: Workflow },
     { id: "matrix", label: "نقشه ۲۰×N", icon: Network },
-    { id: "list", label: "فهرست", icon: Rows2 },
   ];
 
   const handleSelectBlock = useCallback((next: FlowSelection, openInspector = false) => {
@@ -1425,6 +1447,7 @@ export default function BoardWorkflowEditor({
                   />
 
                   <ConditionBlockInspector
+                    key={activeSegment.id}
                     embedded={isWideInspector}
                     isOpen={isInspectorOpen}
                     onClose={() => setIsInspectorOpen(false)}
@@ -1438,6 +1461,7 @@ export default function BoardWorkflowEditor({
                     onDeleteNode={handleDeleteNode}
                     onDeleteEdge={handleDeleteEdge}
                     onAddFlowNode={(payload) => handleDropPaletteNode(payload)}
+                    onUpdateRule={updateRuleFromInspector}
                     onSaveSegment={() => void saveSingleSegment(activeSegment, activeRule)}
                     onDiscardSegment={handleDiscardActiveSegment}
                   />
@@ -1493,153 +1517,6 @@ export default function BoardWorkflowEditor({
                 setViewMode("circuit");
               }}
             />
-          )}
-
-          {/* Mode 3: Compact Collapsible List */}
-          {viewMode === "list" && (
-            <div className="space-y-2">
-              {filteredSegments.length === 0 ? (
-                <div
-                  role="status"
-                  className="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-border-color bg-card-bg-solid px-fluid-md py-fluid-lg text-center"
-                >
-                  <p className="text-xs font-semibold text-text-primary sm:text-sm">
-                    ورودی‌ای با این جست‌وجو یا فیلتر پیدا نشد
-                  </p>
-                  <p className="text-xs text-text-secondary">
-                    عبارت جست‌وجو یا وضعیت شرط را تغییر دهید.
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={clearFilters}
-                    className="mt-1.5 min-h-9 px-3 text-xs font-semibold"
-                  >
-                    پاک‌کردن فیلترها
-                  </Button>
-                </div>
-              ) : (
-                filteredSegments.map((segment) => {
-                  const rule = localRules[segment.id] ?? getOriginalSegmentRule(segment);
-                  const summary = summarizeSegmentRule(segment, rule);
-                  const isExpanded = expandedListId === segment.id;
-                  const isDirty = dirtySegmentIds.has(segment.id);
-                  const IconComp = getSegmentIcon(segment.icon);
-                  const isAnalog = isAnalogInputSegment(segment);
-
-                  return (
-                    <div
-                      key={segment.id}
-                      className={`overflow-hidden rounded-xl border bg-card-bg-solid transition-colors ${
-                        isExpanded ? "border-accent3/60" : "border-border-color"
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
-                        <button
-                          type="button"
-                          aria-expanded={isExpanded}
-                          onClick={() =>
-                            setExpandedListId((prev) => (prev === segment.id ? null : segment.id))
-                          }
-                          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-start"
-                        >
-                          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent3-transparent text-accent3">
-                            <IconComp className="size-4" aria-hidden="true" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                              <span className="truncate text-xs font-bold text-text-primary sm:text-sm">
-                                {segment.title}
-                              </span>
-                              <span
-                                dir="ltr"
-                                className="font-mono text-[11px] tabular-nums text-text-muted"
-                              >
-                                GPIO {segment.pin}
-                              </span>
-                              {isDirty && (
-                                <span className="text-[11px] font-semibold text-warning">
-                                  ذخیره‌نشده
-                                </span>
-                              )}
-                            </div>
-                            <p className="truncate text-[11px] text-text-secondary">
-                              {getConditionComponentLabel(segment)} ·{" "}
-                              {summary.hasRules
-                                ? isAnalog
-                                  ? `${summary.rangeCount} بازه · ${summary.totalOutputs} خروجی`
-                                  : `${summary.highCount} فعال · ${summary.lowCount} غیرفعال`
-                                : "بدون شرط"}
-                              {summary.requiresWorker ? " · ابری" : ""}
-                            </p>
-                          </div>
-                          {isExpanded ? (
-                            <ChevronUp
-                              className="size-4 shrink-0 text-text-muted"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <ChevronDown
-                              className="size-4 shrink-0 text-text-muted"
-                              aria-hidden="true"
-                            />
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            handleSelectSegment(segment.id);
-                            setViewMode("circuit");
-                          }}
-                          className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-bg-main px-2.5 py-1 text-[11px] font-semibold text-text-secondary hover:border-accent3 hover:text-accent3"
-                        >
-                          <Workflow className="size-3" aria-hidden="true" />
-                          <span>نمای مدار</span>
-                        </button>
-                      </div>
-
-                      {isExpanded && (
-                        <div className="border-t border-border-color/70 bg-bg-main/40 p-2 sm:p-3">
-                          <ConditionSegment
-                            segment={segment}
-                            rule={rule}
-                            updateLocalRule={(type, newActions) => {
-                              const nextRule = {
-                                ...rule,
-                                [type === "high" ? "highActions" : "lowActions"]: newActions,
-                              };
-                              setSegmentDraftRule(segment, nextRule);
-                              setDraftGraphs((prev) => {
-                                if (!(segment.id in prev)) return prev;
-                                const next = { ...prev };
-                                delete next[segment.id];
-                                return next;
-                              });
-                            }}
-                            updateAnalogRanges={(newRanges) => {
-                              const nextRule = {
-                                ...rule,
-                                analogRanges: newRanges,
-                              };
-                              setSegmentDraftRule(segment, nextRule);
-                              setDraftGraphs((prev) => {
-                                if (!(segment.id in prev)) return prev;
-                                const next = { ...prev };
-                                delete next[segment.id];
-                                return next;
-                              });
-                            }}
-                            onSave={() => void saveSingleSegment(segment, rule)}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </div>
           )}
         </div>
       )}

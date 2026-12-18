@@ -26,7 +26,7 @@ import {
   RULE_TRIGGER_DOUBLE_CLICK,
 } from "@/features/iot";
 
-export type ConditionStudioViewMode = "circuit" | "matrix" | "list";
+export type ConditionStudioViewMode = "circuit" | "matrix";
 export type ConditionRuleStatusFilter = "all" | "configured" | "unconfigured" | "dirty";
 
 export type ConditionSelection =
@@ -61,7 +61,12 @@ export interface CircuitPort {
 }
 
 export type CircuitNodeKind =
-  "input" | "digital_trigger" | "analog_range" | "logic_guard" | "timing_fx" | "output_action";
+  | "input"
+  | "digital_trigger"
+  | "analog_range"
+  | "logic_guard"
+  | "timing_fx"
+  | "output_action";
 
 export interface CircuitNode {
   id: string;
@@ -103,7 +108,13 @@ export interface CircuitNode {
 }
 
 export type CircuitEdgeKind =
-  "high" | "low" | "enter" | "exit" | "proportional" | "guard" | "timing";
+  | "high"
+  | "low"
+  | "enter"
+  | "exit"
+  | "proportional"
+  | "guard"
+  | "timing";
 
 export interface CircuitEdge {
   id: string;
