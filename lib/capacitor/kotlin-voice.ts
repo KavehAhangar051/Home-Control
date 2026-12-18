@@ -50,7 +50,11 @@ export async function prewarmKotlinVoiceGrammar(
   try {
     const grammarOptions: Parameters<typeof KotlinVoice.prewarmGrammar>[0] = {
       grammarBiasEnabled: options.grammarBiasEnabled ?? true,
-      grammarPhrases: options.grammarPhrases?.slice(0, 240) ?? [],
+      // Match the native MAX_GRAMMAR_ENTRIES (320) so the prewarm write and the
+      // always-on config write store the identical grammar. The previous 240-entry
+      // slice dropped up to 20 device phrases and could race the config write,
+      // flipping the recognizer signature and forcing an unnecessary rebuild.
+      grammarPhrases: options.grammarPhrases?.slice(0, 320) ?? [],
     };
 
     if (options.wakeFeedbackEnabled !== undefined) {

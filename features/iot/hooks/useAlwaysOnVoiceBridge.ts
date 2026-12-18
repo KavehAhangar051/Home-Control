@@ -174,21 +174,43 @@ export function useAlwaysOnVoiceBridge(): void {
       } = usePreferencesStore.getState();
 
       let candidatesToMatch = rawCandidates;
+      let wakeTriggered = false;
 
       if (alwaysOnWakeWordEnabled) {
         const wakeRemainderCandidates: string[] = [];
+        const extractionMisses: string[] = [];
+        let wakeSeen = false;
 
         for (let i = 0; i < rawCandidates.length; i++) {
           const wakeResult = matchWakeWord(rawCandidates[i], alwaysOnWakeWord.trim() || "هی خانه");
 
-          if (wakeResult.matched && wakeResult.remainder) {
-            wakeRemainderCandidates.push(wakeResult.remainder);
+          if (wakeResult.matched) {
+            wakeSeen = true;
+
+            if (wakeResult.remainder) {
+              wakeRemainderCandidates.push(wakeResult.remainder);
+            }
+          } else {
+            extractionMisses.push(rawCandidates[i]);
           }
         }
 
-        if (wakeRemainderCandidates.length === 0) return;
+        if (wakeRemainderCandidates.length > 0 || extractionMisses.length > 0) {
+          // The native service only forwards wake-verified candidates while the wake
+          // filter is active, so an extraction miss must not drop the command — keep
+          // the raw text as a last-resort candidate instead of forcing the user to
+          // repeat the first utterance. Wake-only candidates contribute nothing.
+          candidatesToMatch = [...wakeRemainderCandidates, ...extractionMisses];
+        } else if (wakeSeen) {
+          // Wake-only utterance: the command (if any) arrives as the next candidate.
+          return;
+        } else {
+          // Defensive: native ran with an empty wake label while this side still has
+          // the wake word enabled (settings race). Treat everything as wake-opened.
+          candidatesToMatch = rawCandidates;
+        }
 
-        candidatesToMatch = wakeRemainderCandidates;
+        wakeTriggered = true;
       }
 
       const { voiceCommands, macros, segments, compositeDevices, showToast } =
@@ -254,6 +276,7 @@ export function useAlwaysOnVoiceBridge(): void {
           mode: "conversational",
           silentNoMatch: true,
           strictConversationGuard: alwaysOnConversationGuardEnabled,
+          wakeTriggered,
         },
       );
 
