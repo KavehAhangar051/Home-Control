@@ -1,0 +1,16 @@
+# Input conditions on the workflow canvas
+
+In **Automations → Workflows and conditions → Workflow canvas**, add an input segment from the palette. Digital inputs can match either signal level. Analog inputs can match a minimum, maximum, or inclusive ADC percentage range, with optional hysteresis.
+
+For a configured condition, choose what the output wire carries:
+
+| Output mode | Signal |
+| --- | --- |
+| While matched | Active for as long as the condition matches. This is the default for existing graphs. |
+| On match | One evaluation pulse when the comparison changes from false to true. |
+| On mismatch | One evaluation pulse when the comparison changes from true to false. |
+| On either change | One pulse for either transition. |
+
+For example, add the same analog input to the canvas twice with identical range and hysteresis settings. Set one node to **On match** and the other to **On mismatch**, and connect each to its own downstream branch. The first valid reading establishes a baseline and does not emit an edge. An unavailable reading clears that baseline rather than producing an exit. If an incoming wire is connected, it gates the outgoing signal; a transition blocked by that wire is not queued for later.
+
+These are browser workflow signals, not firmware events. They evaluate observed dashboard state and do not guarantee delivery of every physical transition. Existing saved input rules are not converted or removed; their editor remains available.

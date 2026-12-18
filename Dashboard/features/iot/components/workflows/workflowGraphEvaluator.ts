@@ -96,7 +96,7 @@ export function canConnectWorkflowPorts(
 export interface WorkflowGraphEvaluationInput {
   pinsState: Record<string, boolean>;
   analogInputPercent?: Record<string, number>;
-  previousAnalogMatches?: ReadonlySet<string>;
+  previousConditionMatches?: ReadonlyMap<string, boolean>;
   manualPulseNodeIds?: Set<string>;
   timerOutputs?: Map<string, boolean>;
   nowDate?: Date;
@@ -135,6 +135,7 @@ interface CompiledWorkflowNode {
   actionMode: WorkflowActionDispatch["actionMode"];
   actionModeCode: number;
   segmentPin: string;
+  conditionOutput?: WorkflowNode["conditionOutput"];
   digitalInputExpectedState?: boolean;
   analogInputCondition?: WorkflowNode["analogInputCondition"];
   segmentActionable: boolean;
@@ -389,6 +390,7 @@ export function createWorkflowGraphEvaluator(
       actionMode,
       actionModeCode,
       segmentPin,
+      conditionOutput: node.conditionOutput,
       digitalInputExpectedState,
       analogInputCondition,
       segmentActionable,
@@ -407,14 +409,31 @@ export function createWorkflowGraphEvaluator(
   return ({
     pinsState,
     analogInputPercent,
-    previousAnalogMatches,
+    previousConditionMatches,
     manualPulseNodeIds,
     timerOutputs,
     nowDate,
   }: WorkflowGraphEvaluationInput): WorkflowEvaluationSummary => {
     nodeState.fill(NODE_UNVISITED);
     const nodeOutputs = new Map<string, boolean>();
-    let matchedAnalogNodeIds: Set<string> | undefined;
+    let conditionMatches: Map<string, boolean> | undefined;
+    let hasConditionPulse = false;
+
+    const resolveConditionOutput = (
+      node: CompiledWorkflowNode,
+      matches: boolean,
+      gate: boolean,
+    ) => {
+      conditionMatches ??= new Map();
+      conditionMatches.set(node.id, matches);
+      const previous = previousConditionMatches?.get(node.id);
+      const mode = node.conditionOutput;
+      if (mode === undefined || mode === "level") return gate && matches;
+      if (!gate || previous === undefined || previous === matches) return false;
+      const pulse = mode === "change" || (matches ? mode === "enter" : mode === "exit");
+      hasConditionPulse ||= pulse;
+      return pulse;
+    };
     const triggeredTimerIds: string[] = [];
     const pendingActionsHolder: WorkflowPendingActionsHolder = { map: null };
 
@@ -507,40 +526,50 @@ export function createWorkflowGraphEvaluator(
             const condition = compiled.analogInputCondition;
             const sample = analogInputPercent?.[pin];
             const margin = condition?.hysteresis ?? 0;
+            const hold = previousConditionMatches?.get(compiled.id) === true ? margin : 0;
+            const validSample =
+              typeof sample === "number" && Number.isFinite(sample) && sample >= 0 && sample <= 100;
             const validMargin = Number.isInteger(margin) && margin >= 0 && margin <= 100;
-            const hold = validMargin && previousAnalogMatches?.has(compiled.id) ? margin : 0;
-            const matches = Boolean(
-              condition &&
-                validMargin &&
-                typeof sample === "number" &&
-                Number.isFinite(sample) &&
-                sample >= 0 &&
-                sample <= 100 &&
-                (condition.operator === "between"
-                  ? Number.isFinite(condition.minPercent) &&
-                    Number.isFinite(condition.maxPercent) &&
-                    condition.minPercent >= 0 &&
-                    condition.maxPercent <= 100 &&
-                    condition.minPercent <= condition.maxPercent &&
-                    sample >= condition.minPercent - hold &&
-                    sample <= condition.maxPercent + hold
-                  : Number.isFinite(condition.percent) &&
-                    condition.percent >= 0 &&
-                    condition.percent <= 100 &&
-                    ((condition.operator === "gte" && sample >= condition.percent - hold) ||
-                      (condition.operator === "lte" && sample <= condition.percent + hold))),
-            );
-            // Track the sensor comparison independently of pulses on the incoming wire.
-            if (matches && margin > 0) {
-              matchedAnalogNodeIds ??= new Set();
-              matchedAnalogNodeIds.add(compiled.id);
+            if (condition && validSample && validMargin) {
+              if (condition.operator === "between") {
+                const { minPercent, maxPercent } = condition;
+                if (
+                  Number.isFinite(minPercent) &&
+                  Number.isFinite(maxPercent) &&
+                  minPercent >= 0 &&
+                  maxPercent <= 100 &&
+                  minPercent <= maxPercent
+                ) {
+                  output = resolveConditionOutput(
+                    compiled,
+                    sample >= minPercent - hold && sample <= maxPercent + hold,
+                    !hasIncoming || anyIncomingTrue,
+                  );
+                }
+              } else if (
+                (condition.operator === "gte" || condition.operator === "lte") &&
+                Number.isFinite(condition.percent) &&
+                condition.percent >= 0 &&
+                condition.percent <= 100
+              ) {
+                output = resolveConditionOutput(
+                  compiled,
+                  condition.operator === "gte"
+                    ? sample >= condition.percent - hold
+                    : sample <= condition.percent + hold,
+                  !hasIncoming || anyIncomingTrue,
+                );
+              }
             }
-            output = matches && (!hasIncoming || anyIncomingTrue);
           } else if (compiled.digitalInputExpectedState !== undefined) {
-            output =
-              (!hasIncoming || anyIncomingTrue) &&
-              Object.hasOwn(pinsState, pin) &&
-              pinsState[pin] === compiled.digitalInputExpectedState;
+            const sample = pinsState[pin];
+            if (Object.hasOwn(pinsState, pin) && typeof sample === "boolean") {
+              output = resolveConditionOutput(
+                compiled,
+                sample === compiled.digitalInputExpectedState,
+                !hasIncoming || anyIncomingTrue,
+              );
+            }
           } else if (hasIncoming && anyIncomingTrue && compiled.segmentActionable) {
             const modeCode = compiled.actionModeCode;
 
@@ -659,7 +688,8 @@ export function createWorkflowGraphEvaluator(
 
     return {
       nodeOutputs,
-      matchedAnalogNodeIds,
+      conditionMatches,
+      hasConditionPulse,
       activeEdgeIds,
       pendingActions:
         pendingActionsHolder.map !== null ? Array.from(pendingActionsHolder.map.values()) : [],
