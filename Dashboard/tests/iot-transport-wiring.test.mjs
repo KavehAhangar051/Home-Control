@@ -105,3 +105,108 @@ test("accepted WS batch persists afterward; control read still dispatches", asyn
   assert.equal(adapter.readAnalogInput("2"), true);
   assert.equal(events[2], "read_analog");
 });
+
+test("actual gateway rejects invalid pin, duty, timer and groups without any wire or persistence", async () => {
+  const events = [];
+  const adapter = new LiveDeviceSyncAdapter({
+    isBleConnected: () => false,
+    getSegments: () => [],
+    isCloudflareEnabled: () => true,
+    getIsLocalWebSocketConnected: () => false,
+    getLocalWs: () => null,
+    publishPinCommand: () => {
+      events.push("mqtt");
+      return true;
+    },
+    publishAnalogOutputCommand: () => {
+      events.push("mqtt");
+      return true;
+    },
+    publishBatchPinCommand: () => {
+      events.push("mqtt");
+      return true;
+    },
+    updatePinOnCloudflare: async () => {
+      events.push("persist");
+      return success;
+    },
+    updateAnalogPinOnCloudflare: async () => {
+      events.push("persist");
+      return success;
+    },
+    updateBatchPinsOnCloudflare: async () => {
+      events.push("persist");
+      return success;
+    },
+  });
+  for (const value of [-1, 4096, Infinity, NaN])
+    assert.equal(await adapter.syncAnalogPin("2", value), false);
+  for (const pin of ["-1", "256", "not-a-pin", "1.5"])
+    assert.equal(await adapter.syncSinglePin(pin, true), false);
+  assert.equal(await adapter.syncSinglePin("2", true, { autoOff: Infinity }), false);
+  assert.equal(
+    await adapter.syncBatchPins([
+      { targetPin: "2", actionOn: true },
+      { targetPin: "2", actionOn: false },
+    ]),
+    false,
+  );
+  assert.equal(
+    await adapter.syncBatchPins(
+      Array.from({ length: 256 }, (_, i) => ({ targetPin: String(i), actionOn: true })),
+    ),
+    false,
+  );
+  assert.deepEqual(events, []);
+});
+
+test("shared single-pin operation does not commit pending or older completions", async () => {
+  const { useIoTStore } = await import("../features/iot/hooks/useIoTStore.ts");
+  const { executeSinglePinUpdate } = await import(
+    "../features/iot/hooks/achaemenidState/usePinOperations.ts"
+  );
+  useIoTStore.getState().setPinsState({ 21: false });
+  const pending = [];
+  const gateway = { syncSinglePin: () => new Promise((resolve) => pending.push(resolve)) };
+  const setState = useIoTStore.getState().setPinsState;
+  const first = executeSinglePinUpdate(
+    "21",
+    true,
+    false,
+    undefined,
+    setState,
+    () => {},
+    () => {},
+    gateway,
+  );
+  assert.equal(useIoTStore.getState().pinsState["21"], false);
+  const second = executeSinglePinUpdate(
+    "21",
+    false,
+    false,
+    undefined,
+    setState,
+    () => {},
+    () => {},
+    gateway,
+  );
+  pending[1](true);
+  assert.equal(await second, true);
+  pending[0](true);
+  assert.equal(await first, true);
+  assert.equal(useIoTStore.getState().pinsState["21"], false);
+
+  const third = executeSinglePinUpdate(
+    "21",
+    true,
+    false,
+    undefined,
+    setState,
+    () => {},
+    () => {},
+    gateway,
+  );
+  pending[2](false);
+  assert.equal(await third, false);
+  assert.equal(useIoTStore.getState().pinsState["21"], false);
+});

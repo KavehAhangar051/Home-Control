@@ -1,4 +1,8 @@
-## Dashboard 1.55.25 — Wake-gated local voice dispatch prewarm
+## Dashboard 1.55.26 — Partial pin dispatch hardening
+
+- Defer shared pin requested-state updates until transport acceptance and reject malformed gateway pin, timer, batch and PWM inputs. Production actuator writers remain unguarded; transport acceptance is not proof of actuation.
+
+## Dashboard 1.55.25 — Wake-gated local voice dispatch prewarm & Passive IoT observations
 
 - Pre-opens the private-LAN WebSocket after a confident custom wake-word detection when closed-app routing is enabled, overlapping socket setup with command recognition.
 - Keeps the connection only briefly and still requests a fresh state snapshot, validates every mapped pin, and rechecks the active network and session before sending a command.
