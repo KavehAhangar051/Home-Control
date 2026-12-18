@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { GripVertical, Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { SPRING_LAYOUT, TRANSITION_ENTER_STANDARD, TRANSITION_EXIT_STANDARD } from "@/lib/ease";
 import type { SegmentData } from "../core/types";
 
@@ -34,6 +35,7 @@ export default function PlaceholderCard({
 }: PlaceholderCardProps) {
   const dashboardReduced = useDashboardReducedMotion();
   const shouldAnimate = animationsEnabled && !dashboardReduced;
+  const dragDropLockEnabled = usePreferencesStore((state) => state.dragDropLockEnabled);
 
   return (
     <m.div
@@ -54,21 +56,23 @@ export default function PlaceholderCard({
       }
     >
       <div className="absolute top-2 end-2 z-20 flex items-center gap-1">
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                ref={handleRef}
-                aria-label="جابه‌جایی جایگاه خالی"
-                className="touch-none size-6 flex items-center justify-center bg-secondary/80 border border-border md:hover:bg-accent text-muted-foreground md:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-grab active:cursor-grabbing transition-colors rounded-lg"
-              >
-                <GripVertical className="size-3.5" aria-hidden="true" />
-              </button>
-            }
-          />
-          <TooltipContent>کشیدن جایگاه</TooltipContent>
-        </Tooltip>
+        {!dragDropLockEnabled && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  ref={handleRef}
+                  aria-label="جابه‌جایی جایگاه خالی"
+                  className="touch-none size-6 flex items-center justify-center bg-secondary/80 border border-border md:hover:bg-accent text-muted-foreground md:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-grab active:cursor-grabbing transition-colors rounded-lg"
+                >
+                  <GripVertical className="size-3.5" aria-hidden="true" />
+                </button>
+              }
+            />
+            <TooltipContent>کشیدن جایگاه</TooltipContent>
+          </Tooltip>
+        )}
 
         <DeleteButton
           size="xs"

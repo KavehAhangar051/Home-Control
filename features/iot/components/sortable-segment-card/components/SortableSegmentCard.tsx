@@ -4,6 +4,7 @@ import { useSortable } from "@dnd-kit/react/sortable";
 import React, { useCallback, useMemo } from "react";
 import { DEFAULT_DUST_OPTIONS, useDissolve } from "@/components/dissolve/dust";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import { CSS_EASE_OUT } from "@/lib/ease";
 import { getSegmentGridLayout } from "../../workspace/core/gridUtils";
 import type { SortableSegmentCardProps } from "../core/types";
@@ -85,6 +86,7 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
 
   const isSettingsOpen = useIoTStore((s) => s.openSegmentMenuId === segment.id);
   const isPinOn = useIoTStore((s) => Boolean(s.pinsState[segment.pin]));
+  const dragDropLockEnabled = usePreferencesStore((state) => state.dragDropLockEnabled);
   const { ref: dissolveRef, dissolving, dissolve } = useDissolve<HTMLDivElement>();
 
   const primaryGroup = segment.group || "Test";
@@ -114,7 +116,7 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
     type: "Segment",
     accept: acceptSortable,
     data: sortableData,
-    disabled: props.isOverlayItem || dissolving,
+    disabled: props.isOverlayItem || dissolving || dragDropLockEnabled,
     transition: animationsEnabled ? SORTABLE_ANIMATED_TRANSITION : null,
   });
 

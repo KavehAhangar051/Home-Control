@@ -1,6 +1,7 @@
 import React, { type RefCallback, useMemo } from "react";
 import { GripVertical } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import type { SegmentData } from "../core/types";
 import { useCardHeaderLayout } from "../hooks/useCardHeaderLayout";
 import SegmentActions from "./SegmentActions";
@@ -51,6 +52,7 @@ function CardHeader({
     autoOffButtonRef,
     autoOffMenuRef,
   } = useCardHeaderLayout(segment.id);
+  const dragDropLockEnabled = usePreferencesStore((state) => state.dragDropLockEnabled);
 
   const autoOffMenuProps = useMemo(
     () => ({
@@ -69,21 +71,23 @@ function CardHeader({
       }`}
       onPointerDown={STOP_POINTER_DOWN}
     >
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <button
-              type="button"
-              ref={handleRef}
-              aria-label={`جابه‌جایی کارت ${segment.title}`}
-              className="touch-none flex size-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-transparent text-text-muted transition-[color,background-color,border-color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-grab active:cursor-grabbing md:hover:text-text-primary md:hover:bg-secondary md:hover:border-border-color"
-            >
-              <GripVertical className="size-3.5" strokeWidth={2} />
-            </button>
-          }
-        />
-        <TooltipContent>کشیدن برای جابه‌جایی</TooltipContent>
-      </Tooltip>
+      {!dragDropLockEnabled && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                ref={handleRef}
+                aria-label={`جابه‌جایی کارت ${segment.title}`}
+                className="touch-none flex size-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-transparent text-text-muted transition-[color,background-color,border-color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-grab active:cursor-grabbing md:hover:text-text-primary md:hover:bg-secondary md:hover:border-border-color"
+              >
+                <GripVertical className="size-3.5" strokeWidth={2} />
+              </button>
+            }
+          />
+          <TooltipContent>کشیدن برای جابه‌جایی</TooltipContent>
+        </Tooltip>
+      )}
 
       <SegmentActions
         segment={segment}
