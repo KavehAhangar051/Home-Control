@@ -83,6 +83,7 @@ export function SegmentNodeBody({
     : 0;
 
   const adcPercent = isAnalogIn ? adcValueToPercent(adcRaw, adcResolution) : 0;
+  const analogCondition = node.analogInputCondition;
   const adcVoltage = isAnalogIn ? adcValueToVoltage(adcRaw, adcResolution) : "0.00";
 
   return (
@@ -150,17 +151,26 @@ export function SegmentNodeBody({
                 const operator = event.target.value;
                 onUpdateNode(node.id, {
                   analogInputCondition:
-                    operator === "gte" || operator === "lte"
-                      ? { operator, percent: node.analogInputCondition?.percent ?? 50 }
-                      : undefined,
+                    operator === "between"
+                      ? { operator, minPercent: 25, maxPercent: 75 }
+                      : operator === "gte" || operator === "lte"
+                        ? {
+                            operator,
+                            percent:
+                              analogCondition && "percent" in analogCondition
+                                ? analogCondition.percent
+                                : 50,
+                          }
+                        : undefined,
                 });
               }}
             >
               <option value="signal">سیگنال مستقیم</option>
               <option value="gte">حداقل</option>
               <option value="lte">حداکثر</option>
+              <option value="between">داخل بازه</option>
             </Select>
-            {node.analogInputCondition && (
+            {analogCondition && analogCondition.operator !== "between" && (
               <input
                 type="number"
                 dir="ltr"
@@ -168,19 +178,56 @@ export function SegmentNodeBody({
                 max={100}
                 step={1}
                 aria-label="آستانه ورودی آنالوگ به درصد"
-                value={node.analogInputCondition.percent}
+                value={analogCondition.percent}
                 onPointerDown={(event) => event.stopPropagation()}
                 onChange={(event) => {
                   const percent = event.currentTarget.valueAsNumber;
                   const condition = node.analogInputCondition;
-                  if (condition && Number.isInteger(percent) && percent >= 0 && percent <= 100) {
+                  if (
+                    condition &&
+                    condition.operator !== "between" &&
+                    Number.isInteger(percent) &&
+                    percent >= 0 &&
+                    percent <= 100
+                  ) {
                     onUpdateNode(node.id, { analogInputCondition: { ...condition, percent } });
                   }
                 }}
                 className="h-7 w-14 rounded border border-border-color bg-card-bg px-1 text-text-primary"
               />
             )}
-            {node.analogInputCondition && <span aria-hidden="true">٪</span>}
+            {analogCondition && analogCondition.operator !== "between" && (
+              <span aria-hidden="true">٪</span>
+            )}
+            {analogCondition?.operator === "between" && (
+              <div className="flex items-center gap-1" dir="ltr">
+                {(["minPercent", "maxPercent"] as const).map((field) => (
+                  <input
+                    key={field}
+                    type="number"
+                    min={field === "minPercent" ? 0 : analogCondition.minPercent}
+                    max={field === "maxPercent" ? 100 : analogCondition.maxPercent}
+                    step={1}
+                    aria-label={
+                      field === "minPercent" ? "حد پایین بازه به درصد" : "حد بالای بازه به درصد"
+                    }
+                    value={analogCondition[field]}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onChange={(event) => {
+                      const input = event.currentTarget;
+                      const value = input.valueAsNumber;
+                      if (Number.isInteger(value) && input.validity.valid) {
+                        onUpdateNode(node.id, {
+                          analogInputCondition: { ...analogCondition, [field]: value },
+                        });
+                      }
+                    }}
+                    className="h-7 w-12 rounded border border-border-color bg-card-bg px-1 text-text-primary"
+                  />
+                ))}
+                <span aria-hidden="true">٪</span>
+              </div>
+            )}
           </div>
         </div>
       ) : isReadOnlyIn ? (
