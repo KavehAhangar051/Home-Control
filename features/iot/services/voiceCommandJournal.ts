@@ -23,14 +23,16 @@ const journalSchema = v.object({ commands: commandList, pending: v.array(v.strin
 
 type Journal = v.InferOutput<typeof journalSchema>;
 
-function workerScope() {
-  return `${STORAGE_KEYS.VOICE_COMMANDS}:${encodeURIComponent(getCloudflareWorkerUrl())}:`;
+function workerScope(localOnly = getActiveAuthUserSnapshot()?.localOnly === true) {
+  const endpointScope = localOnly ? "device-local" : encodeURIComponent(getCloudflareWorkerUrl());
+
+  return `${STORAGE_KEYS.VOICE_COMMANDS}:${endpointScope}:`;
 }
 
 export function voiceScope() {
   const user = getActiveAuthUserSnapshot();
 
-  return workerScope() + (user ? encodeURIComponent(user.id) : ":local");
+  return workerScope(user?.localOnly === true) + (user ? encodeURIComponent(user.id) : ":local");
 }
 
 // Storage failures must not let a refresh replace local edits, even during auth hydration.

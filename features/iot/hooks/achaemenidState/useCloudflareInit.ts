@@ -29,6 +29,7 @@ import {
 } from "../../services/voiceCommandJournal";
 import {
   canBridgeUserEditHardwareConfig,
+  getActiveAuthBackend,
   getActiveAuthUserSnapshot,
 } from "@/lib/authSessionBridge";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
@@ -162,6 +163,10 @@ function isRefreshConfigEvent(event: Event): event is RefreshConfigEvent {
 
 const getServerWorkerUrlSnapshot = () => "";
 
+function isCloudflareAuthEnabled(): boolean {
+  return isCloudflareEnabled() && getActiveAuthBackend() === "cloudflare";
+}
+
 interface UseCloudflareInitProps {
   mounted: boolean;
   handleApplyEspConfig: (config: EspConfig) => void;
@@ -202,7 +207,9 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
   const readLocalCache = useCallback((): EspConfig | null => {
     if (globalThis.window === undefined) return null;
 
-    if (!getActiveAuthUserSnapshot()) return null;
+    const activeUser = getActiveAuthUserSnapshot();
+
+    if (!activeUser) return null;
 
     try {
       const cached = readKvSync(STORAGE_KEYS.CACHED_ESP_CONFIG);
@@ -213,7 +220,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       const parsed = JSON.parse(cached) as EspConfig;
       const activeUrl = getCloudflareWorkerUrl();
 
-      if (activeUrl && parsed.worker_url) {
+      if (!activeUser.localOnly && activeUrl && parsed.worker_url) {
         const cachedWorkerUrl = normalizeCloudflareWorkerUrl(parsed.worker_url);
 
         if (cachedWorkerUrl && cachedWorkerUrl !== activeUrl) {
@@ -246,7 +253,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       return;
     }
 
-    if (!isFullyReady && isCloudflareEnabled()) {
+    if (!isFullyReady && isCloudflareAuthEnabled()) {
       setIsCheckingCloudConfig(true);
     }
   }, [activeBridgeUserId, isFullyReady]);
@@ -262,11 +269,15 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       onSyncStatus: setSyncStatus,
       onReady: markReady,
       onCacheRecovered: () => {
+        if (!isCloudflareAuthEnabled()) return;
+
         useIoTStore
           .getState()
           .showToast("تنظیمات از حافظه محلی بارگذاری شد؛ دریافت از سرور انجام نشد.", "error");
       },
       onEmptyFallback: () => {
+        if (!isCloudflareAuthEnabled()) return;
+
         useIoTStore
           .getState()
           .showToast(
@@ -289,7 +300,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
       const outcome = await executeCloudflareInitSync(
         {
           configLocalCacheEnabled: FEATURE_FLAGS.configLocalCache,
-          isCloudflareEnabled,
+          isCloudflareEnabled: isCloudflareAuthEnabled,
           isOnline: () => globalThis.navigator?.onLine !== false,
           isBypassed: () => bypassedRef.current,
           fetchConfig: (timeoutMs) => fetchConfigFromCloudflare({ timeoutMs, retryAttempts: 1 }),
@@ -335,7 +346,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
               .showToast("تنظیمات از حافظه محلی بارگذاری شد؛ دریافت از سرور انجام نشد.", "error");
           },
           onEmptyFallback: () => {
-            if (!isCloudflareEnabled()) return;
+            if (!isCloudflareAuthEnabled()) return;
 
             useIoTStore
               .getState()
@@ -467,7 +478,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
   // Keep finite-repeat automations and one-shot timers synchronized with the Worker
   // after they execute so exhausted entries disappear without a manual reload.
   useEffect(() => {
-    if (!isFullyReady || !activeBridgeUserId || !isCloudflareEnabled()) return;
+    if (!isFullyReady || !activeBridgeUserId || !isCloudflareAuthEnabled()) return;
 
     const nowMs = Date.now();
     const nextTrigger = computeNextFiniteAutomationTrigger(automations, nowMs);
@@ -481,7 +492,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
 
     const dispatchSilentRefresh = () => {
       if (
-        !isCloudflareEnabled() ||
+        !isCloudflareAuthEnabled() ||
         globalThis.navigator?.onLine === false ||
         useIoTStore.getState().unsavedChangesCount > 0
       ) {

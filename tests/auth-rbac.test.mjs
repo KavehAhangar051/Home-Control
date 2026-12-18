@@ -324,6 +324,50 @@ describe("LocalAuthVault security & multi-user isolation", () => {
     );
   });
 
+  it("persists a device-local workspace choice and can explicitly clear it", async () => {
+    const storage = createMemoryVaultStorage();
+    const vault = new LocalAuthVault(storage);
+    const bootstrap = await vault.bootstrapOwner(
+      {
+        workspaceName: "خانه محلی",
+        displayName: "مدیر محلی",
+        username: "local-owner",
+        password: "LocalOwner123",
+      },
+      { localOnly: true },
+    );
+
+    assert.equal(bootstrap.ok, true);
+    assert.equal(bootstrap.data?.localOnly, true);
+    assert.equal(new LocalAuthVault(storage).getStatus().localOnly, true);
+
+    await new LocalAuthVault(storage).setLocalOnlyMode(false);
+    assert.equal(new LocalAuthVault(storage).getStatus().localOnly, false);
+  });
+
+  it("keeps a legacy device vault local-only unless the user explicitly selects Worker auth", async () => {
+    const storage = createMemoryVaultStorage();
+    const storageKey = "legacy-device-auth-vault";
+    const legacyVault = new LocalAuthVault(storage, storageKey);
+    const bootstrap = await legacyVault.bootstrapOwner({
+      workspaceName: "خانه قدیمی",
+      displayName: "مدیر خانه",
+      username: "legacy-owner",
+      password: "LegacyOwner123",
+    });
+    assert.equal(bootstrap.ok, true);
+
+    const legacyDocument = JSON.parse(storage.getItem(storageKey));
+    delete legacyDocument.localOnly;
+    storage.setItem(storageKey, JSON.stringify(legacyDocument));
+
+    const deviceVault = new LocalAuthVault(storage, storageKey, true);
+    assert.equal(deviceVault.getStatus().localOnly, true);
+
+    await deviceVault.setLocalOnlyMode(false);
+    assert.equal(new LocalAuthVault(storage, storageKey, true).getStatus().localOnly, false);
+  });
+
   it("enforces login brute-force lockout, account suspension, and per-user preferences isolation", async () => {
     const vault = new LocalAuthVault(createMemoryVaultStorage());
     const bootRes = await vault.bootstrapOwner({
@@ -804,6 +848,17 @@ describe("persistent encrypted auth session ticket (IndexedDB)", () => {
     assert.ok(expiredSealed);
     await saveTabSession(expiredSealed, overrides);
     assert.equal(await readTabSession(workerA, overrides), null);
+
+    const localOnlySession = { ...session, backend: "local", localOnly: true };
+    const localOnlySealed = await sealTabSession(localOnlySession, workerA, overrides);
+    assert.ok(localOnlySealed);
+    await saveTabSession(localOnlySealed, overrides);
+    assert.deepEqual(await readTabSession(workerB, overrides), {
+      backend: "local",
+      accessToken: localOnlySession.accessToken,
+      expiresAt: localOnlySession.expiresAt,
+      userId: sampleUser.id,
+    });
   });
 });
 

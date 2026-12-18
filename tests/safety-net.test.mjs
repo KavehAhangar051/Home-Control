@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { afterEach, describe, it } from "node:test";
 import {
   buildEspConfig,
   persistStoreConfigToCloudflare,
@@ -33,6 +33,7 @@ import {
   LiveDeviceSyncAdapter,
 } from "../features/iot/services/deviceGatewayAdapter.ts";
 import { dispatchLocalState, onLocalStateUpdate } from "../features/iot/services/localWs/client.ts";
+import { setActiveAuthBackend } from "../lib/authSessionBridge.ts";
 import {
   parseMqttStateMessage,
   parseMqttStatusMessage,
@@ -71,6 +72,10 @@ import {
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
+
+afterEach(() => {
+  setActiveAuthBackend(null);
+});
 
 describe("Phase 1 Safety Net: MQTT Binary Wire Encoders", () => {
   it("encodes single pin toggle frame with signed 32-bit LE timer", () => {
@@ -263,6 +268,7 @@ describe("Phase 1 Safety Net: Cloudflare Worker Config & API Client", () => {
 
   it("fetches exact <workerUrl>/config, stamps active worker_url, and resets circuit breaker on URL change", async () => {
     const originalUrl = getCloudflareWorkerUrl();
+    setActiveAuthBackend("cloudflare");
     setCloudflareWorkerUrl("https://broken-worker.example.workers.dev");
 
     try {
@@ -349,8 +355,37 @@ describe("Phase 1 Safety Net: Cloudflare Worker Config & API Client", () => {
     }
   });
 
+  it("does not issue configuration or hardware requests from a local-auth session", async () => {
+    const originalUrl = getCloudflareWorkerUrl();
+    let fetchCalls = 0;
+    setCloudflareWorkerUrl("https://custom-worker.example.workers.dev");
+    setActiveAuthBackend("local");
+
+    try {
+      const config = await fetchConfigFromCloudflare({
+        fetchFn: async () => {
+          fetchCalls += 1;
+          return new Response("{}", { status: 200 });
+        },
+      });
+      const pinResult = await updatePinOnCloudflare("4", true, {
+        fetchFn: async () => {
+          fetchCalls += 1;
+          return new Response(JSON.stringify({ ack: true }), { status: 200 });
+        },
+      });
+
+      assert.equal(config, null);
+      assert.equal(pinResult.success, false);
+      assert.equal(fetchCalls, 0);
+    } finally {
+      setCloudflareWorkerUrl(originalUrl);
+    }
+  });
+
   it("handles POST ACK success, non-JSON error responses, and empty batch short-circuit", async () => {
     const originalUrl = getCloudflareWorkerUrl();
+    setActiveAuthBackend("cloudflare");
     setCloudflareWorkerUrl("https://custom-worker.example.workers.dev");
     const breaker = new CircuitBreaker({ serviceName: "test-post" });
 
@@ -782,6 +817,7 @@ describe("Phases 2-9 Hardening: Circuit Breaker, Retries, Consistency & Sizing",
     assert.deepEqual(observedDelays, [50, 100]);
 
     const originalUrl = getCloudflareWorkerUrl();
+    setActiveAuthBackend("cloudflare");
     setCloudflareWorkerUrl("https://custom-worker.example.workers.dev");
     let fourHundredHits = 0;
     try {
@@ -798,6 +834,7 @@ describe("Phases 2-9 Hardening: Circuit Breaker, Retries, Consistency & Sizing",
       assert.equal(fourHundredHits, 1);
     } finally {
       setCloudflareWorkerUrl(originalUrl);
+      setActiveAuthBackend(null);
     }
   });
 
@@ -839,6 +876,7 @@ describe("Phases 2-9 Hardening: Circuit Breaker, Retries, Consistency & Sizing",
 
   it("serializes overlapping Cloudflare writes using the freshest shared device config", async () => {
     const persistedSegmentTitles = [];
+    setActiveAuthBackend("cloudflare");
     useIoTStore.getState().setSegments([
       { id: "s1", type: "relay", pin: "2", title: "عنوان اول", group: "Test" },
     ]);

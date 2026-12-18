@@ -134,10 +134,17 @@ export async function executeCloudflareInitSync(
   }
 
   if (!deps.isCloudflareEnabled()) {
-    deps.warn?.("ConfigSync", "Cloudflare is disabled; no default configuration will be applied.");
+    deps.warn?.(
+      "ConfigSync",
+      "Cloudflare sync is inactive for the current authentication session; no Worker config will be applied.",
+    );
 
     if (preserveCurrentStateOnFailure) {
-      deps.onSyncStatus(false, 0, "نشانی Cloudflare Worker تنظیم نشده است.");
+      deps.onSyncStatus(
+        false,
+        0,
+        "همگام‌سازی Cloudflare برای نشست فعلی فعال نیست؛ نسخه محلی حفظ شد.",
+      );
 
       return { kind: "refresh_failed" };
     }

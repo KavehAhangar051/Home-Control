@@ -2,8 +2,10 @@
 
 import { type FormEvent, useState, useSyncExternalStore } from "react";
 import { useToast } from "@/components/dissolve/toast";
-import { Button } from "@/components/ui/button";
 import { CloudLightning, Save } from "@/components/ui/hugeicons-groups/controls";
+import { Button } from "@/components/ui/button";
+import { useAuthStore } from "@/features/auth";
+import { persistStoreConfigToCloudflare } from "@/features/iot/hooks/achaemenidState/core/buildEspConfig";
 import { Globe } from "@/components/ui/hugeicons-groups/media";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -44,8 +46,14 @@ export default function CloudflareIntegration() {
   const toast = useToast();
   const manualSaveMode = useIoTStore((s) => s.manualSaveMode);
   const setManualSaveMode = useIoTStore((s) => s.setManualSaveMode);
+  const localOnlyAuth = useAuthStore(
+    (s) => s.status?.localOnly === true && s.session?.backend === "local",
+  );
+  const cloudflareAuth = useAuthStore((s) => s.session?.backend === "cloudflare");
+  const switchToCloudflareAuth = useAuthStore((s) => s.switchToCloudflareAuth);
   const [isRefreshingConfig, setIsRefreshingConfig] = useState(false);
   const [isSavingUrl, setIsSavingUrl] = useState(false);
+  const [isPushingConfig, setIsPushingConfig] = useState(false);
 
   const handleManualSaveModeChange = (enabled: boolean) => {
     setManualSaveMode(enabled);
@@ -87,6 +95,16 @@ export default function CloudflareIntegration() {
     setCfUrl(savedUrl);
 
     try {
+      if (!cloudflareAuth) {
+        toast.show({
+          title: "نشانی ذخیره شد؛ نشست فعلی محلی است.",
+          message: "برای همگام‌سازی ابری، با حساب Cloudflare Worker وارد شو.",
+          tone: "success",
+        });
+
+        return;
+      }
+
       // A different Worker first needs its own authenticated session. Sign-in triggers /config.
       if (urlChanged) return;
 
@@ -113,6 +131,18 @@ export default function CloudflareIntegration() {
   };
 
   const handleRefreshConfig = async () => {
+    if (!cloudflareAuth) {
+      toast.show({
+        title: localOnlyAuth
+          ? "حساب فعلی فقط روی این دستگاه فعال است."
+          : "اتصال Worker احراز هویت نشده است.",
+        message: "برای دریافت یا ذخیره تنظیمات در Worker، ابتدا با حساب Cloudflare وارد شو.",
+        tone: "error",
+      });
+
+      return;
+    }
+
     if (!activeWorkerUrl) {
       toast.show({ title: "ابتدا نشانی معتبر Cloudflare Worker را تنظیم کن.", tone: "error" });
 
@@ -147,6 +177,35 @@ export default function CloudflareIntegration() {
       triggerHaptic("success");
     } finally {
       setIsRefreshingConfig(false);
+    }
+  };
+
+  const handlePushConfigToWorker = async () => {
+    if (!cloudflareAuth) {
+      toast.show({
+        title: "برای ذخیره ابری، ابتدا با حساب Cloudflare Worker وارد شو.",
+        tone: "error",
+      });
+
+      return;
+    }
+
+    if (!activeWorkerUrl || isMixedContentWorkerUrl(activeWorkerUrl)) {
+      toast.show({ title: "ابتدا نشانی معتبر HTTPS برای Worker تنظیم کن.", tone: "error" });
+
+      return;
+    }
+
+    setIsPushingConfig(true);
+
+    try {
+      const { result } = await persistStoreConfigToCloudflare({
+        successToast: "پیکربندی فعلی به Cloudflare Worker همگام شد.",
+        errorToast: "ذخیره پیکربندی در Worker ناموفق بود؛ تنظیمات محلی حفظ شدند.",
+      });
+      triggerHaptic(result.success ? "success" : "error");
+    } finally {
+      setIsPushingConfig(false);
     }
   };
 
@@ -187,7 +246,7 @@ export default function CloudflareIntegration() {
             type="submit"
             variant="accent"
             size="lg"
-            disabled={isSavingUrl || isRefreshingConfig}
+            disabled={isSavingUrl || isRefreshingConfig || isPushingConfig}
             aria-busy={isSavingUrl}
             className="h-auto min-h-11 w-full @xl/settings-card:w-auto"
           >
@@ -212,19 +271,57 @@ export default function CloudflareIntegration() {
           )}
         </p>
       </form>
+      {localOnlyAuth && (
+        <div className="space-y-2 rounded-xl border border-warning/30 bg-warning-soft p-3">
+          <p className="text-xs leading-5 text-warning">
+            تعویض حساب، نشست محلی و کش پیکربندی را پاک می‌کند. پیش از ورود Worker، نسخهٔ پشتیبان محلی
+            را ذخیره کن؛ پس از ورود، تنظیمات ابری می‌تواند جای نسخهٔ فعلی را بگیرد.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            disabled={!activeWorkerUrl || isSavingUrl || isRefreshingConfig}
+            onClick={() => void switchToCloudflareAuth()}
+            className="h-auto min-h-11 w-full"
+          >
+            <PlatformIcon icon={CloudLightning} />
+            ورود با حساب Cloudflare Worker
+          </Button>
+        </div>
+      )}
       <SettingsSwitchRow
         label="ذخیره دستی چیدمان"
         pressed={manualSaveMode}
         onPressedChange={handleManualSaveModeChange}
         description="وقتی روشن است، چیدمان فقط با «ذخیره تغییرات» ارسال می‌شود."
       />
+      {cloudflareAuth && (
+        <div className="space-y-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={() => void handlePushConfigToWorker()}
+            disabled={!activeWorkerUrl || isPushingConfig || isSavingUrl || isRefreshingConfig}
+            aria-busy={isPushingConfig}
+            className="h-auto min-h-11 w-full"
+          >
+            <PlatformIcon icon={CloudLightning} />
+            {isPushingConfig ? "در حال همگام‌سازی…" : "همگام‌سازی پیکربندی فعلی با Worker"}
+          </Button>
+          <p className="text-xs leading-5 text-text-secondary">
+            این دکمه نسخهٔ فعلی را به Worker می‌فرستد؛ درخواست فقط با نشست Cloudflare انجام می‌شود.
+          </p>
+        </div>
+      )}
       <div className="space-y-1.5">
         <Button
           type="button"
           variant="outline"
           size="lg"
           onClick={handleRefreshConfig}
-          disabled={isRefreshingConfig || isSavingUrl || !activeWorkerUrl}
+          disabled={isRefreshingConfig || isSavingUrl || isPushingConfig || !activeWorkerUrl}
           aria-busy={isRefreshingConfig}
           aria-describedby="cloudflare-refresh-note"
           className="h-auto min-h-11 w-full"
