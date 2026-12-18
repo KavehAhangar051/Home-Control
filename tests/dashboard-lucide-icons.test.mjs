@@ -195,7 +195,9 @@ test("local Inkbrush mask rendering supports SVG boxes and the GitHub Pages base
   assert.match(renderer, /<span\b/);
   assert.match(renderer, /maskImage/);
   assert.match(renderer, /KOBYO_BLOCKPRINT_ICON_PATHS/);
-  assert.match(renderer, /maskSize: "84% 84%"/);
+  assert.match(renderer, /const KOBYO_MASK_SIZE = "92% 92%"/);
+  assert.match(renderer, /maskSize: KOBYO_MASK_SIZE/);
+  assert.match(renderer, /WebkitMaskSize: KOBYO_MASK_SIZE/);
   assert.match(renderer, /hasWidthClass/);
   assert.match(renderer, /hasHeightClass/);
   assert.match(renderer, /NEXT_PUBLIC_DASHBOARD_BASE_PATH/);
