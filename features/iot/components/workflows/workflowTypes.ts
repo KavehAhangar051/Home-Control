@@ -24,6 +24,7 @@ export interface WorkflowNode {
   zIndex: number;
   label: string;
   segmentId?: string;
+  digitalInputExpectedState?: boolean;
   actionMode?: WorkflowActionMode;
   groupName?: string;
   isCustomGroup?: boolean;

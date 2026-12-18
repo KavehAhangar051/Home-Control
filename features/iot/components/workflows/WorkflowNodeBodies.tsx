@@ -143,7 +143,32 @@ export function SegmentNodeBody({
         </div>
       ) : isReadOnlyIn ? (
         <div className="rounded-lg border border-border-color bg-bg-main px-2 py-1 text-[10px] text-text-secondary">
-          سنسور ورودی · سطح سیگنال: {isPinOn ? "فعال (۱)" : "غیرفعال (۰)"}
+          <span>سطح سیگنال: {isPinOn ? "فعال (۱)" : "غیرفعال (۰)"}</span>
+          {linkedSegment.type === "input" && (
+            <Select
+              size="xs"
+              aria-label="شرط وضعیت ورودی دیجیتال"
+              value={
+                node.digitalInputExpectedState === undefined
+                  ? "signal"
+                  : node.digitalInputExpectedState
+                    ? "active"
+                    : "inactive"
+              }
+              onPointerDown={(event) => event.stopPropagation()}
+              onChange={(event) => {
+                const value = event.target.value;
+                onUpdateNode(node.id, {
+                  digitalInputExpectedState: value === "signal" ? undefined : value === "active",
+                });
+              }}
+              className="text-[10px] font-semibold"
+            >
+              <option value="signal">سیگنال مستقیم</option>
+              <option value="active">شرط: ورودی فعال (۱)</option>
+              <option value="inactive">شرط: ورودی غیرفعال (۰)</option>
+            </Select>
+          )}
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-1.5">
