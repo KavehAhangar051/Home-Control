@@ -71,6 +71,7 @@ export default function SegmentControls({
 
   const restoreAutoOffInput = () => {
     const parsed = Number(autoOffDraft);
+
     const nextValue =
       autoOffDraft.trim() === "" ? autoOffValue : Math.max(0, Math.min(600, Math.round(parsed)));
 
@@ -188,6 +189,7 @@ export default function SegmentControls({
             value={autoOffValue}
             onValueChange={(val) => {
               onUpdateSegmentAutoOff(segment.id, val);
+
               if (val > 0 && mode === "push") onUpdateSegmentMode(segment.id, "switch");
             }}
             label="تایمر خاموشی خودکار"

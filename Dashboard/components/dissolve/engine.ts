@@ -2521,6 +2521,7 @@ function frame(now: number) {
             : burst.start
               ? ((now - burst.start) / burst.duration) * burst.end
               : 0;
+
         if (raw >= burst.end) continue;
 
         if (!burst.webgpuResources) {
@@ -2604,7 +2605,9 @@ function frame(now: number) {
           gpu.drawComputedBurst(b.webgpuResources, gpuFrameParams);
         } else {
           const hostInstances = b.webgpuResources.hostInstances;
+
           if (!hostInstances) throw new Error("WebGPU CPU-render buffer is unavailable");
+
           const visible = packGrainInstances(b, p, offX, offY, hostInstances);
           gpu.drawCpuBurst(b.webgpuResources, gpuFrameParams, visible);
         }
@@ -2621,6 +2624,7 @@ function frame(now: number) {
     if (gl?.isReady() && !v.goo && !v.post) {
       if (!b.webglUploadAttempted) {
         b.webglUploadAttempted = true;
+
         try {
           b.gpuTextures = gl.uploadBurstTextures(b.source, b.tinted);
         } catch {
@@ -2629,6 +2633,7 @@ function frame(now: number) {
       }
 
       const tex = b.gpuTextures;
+
       if (tex) {
         if (!glBegan) {
           glBegan = true;
@@ -2636,6 +2641,7 @@ function frame(now: number) {
         }
 
         const visible = packGrainInstances(b, p, offX, offY, gl.instanceData);
+
         if (visible > 0) {
           gl.drawBurst(tex, g, sg / tex.srcWidth, sg / tex.srcHeight, visible);
         }

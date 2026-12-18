@@ -228,6 +228,7 @@ type GpuCanvasContext = {
   getCurrentTexture: () => GpuTexture;
   unconfigure?: () => void;
 };
+
 type NavigatorWithGpu = Navigator & { gpu?: GpuEntry };
 
 type WebGPUBurstResources = {
@@ -260,6 +261,7 @@ const BUFFER_USAGE = {
   UNIFORM: 0x0040,
   STORAGE: 0x0080,
 };
+
 const TEXTURE_USAGE = { COPY_DST: 0x02, TEXTURE_BINDING: 0x04, RENDER_ATTACHMENT: 0x10 };
 
 const COMPUTE_VARIANT_IDS: Record<WebGPUGrainStep, number> = {
@@ -678,6 +680,7 @@ export class WebGPUDissolveStage {
 
     // SAFETY: Chromium exposes navigator.gpu in WebGPU-capable environments; the feature check below handles absent support.
     const gpu = (navigator as NavigatorWithGpu).gpu;
+
     if (!gpu) return null;
 
     const canvas = document.createElement("canvas");
@@ -702,11 +705,13 @@ export class WebGPUDissolveStage {
         getContext(contextId: "webgpu"): GpuCanvasContext | null;
       }
     ).getContext("webgpu");
+
     if (!context) return null;
 
     document.body.appendChild(canvas);
     const stage = new WebGPUDissolveStage(canvas, context, gpu);
     void stage.initialize().catch(() => stage.disable());
+
     return stage;
   }
 
@@ -722,11 +727,14 @@ export class WebGPUDissolveStage {
 
   private async initialize(): Promise<void> {
     const adapter = await this.gpu.requestAdapter({ powerPreference: "high-performance" });
+
     if (!adapter) throw new Error("WebGPU adapter unavailable");
 
     const device = await adapter.requestDevice();
+
     if (this.disposed) {
       device.destroy();
+
       return;
     }
 
@@ -735,6 +743,7 @@ export class WebGPUDissolveStage {
 
     const computeModule = device.createShaderModule({ code: COMPUTE_WGSL });
     const renderModule = device.createShaderModule({ code: RENDER_WGSL });
+
     const [computePipeline, renderPipeline] = await Promise.all([
       device.createComputePipelineAsync({
         layout: "auto",
@@ -762,6 +771,7 @@ export class WebGPUDissolveStage {
 
     if (this.disposed) {
       device.destroy();
+
       return;
     }
 
@@ -791,6 +801,7 @@ export class WebGPUDissolveStage {
 
       this.canvas.style.width = "0px";
       this.canvas.style.height = "0px";
+
       return;
     }
 
@@ -835,12 +846,14 @@ export class WebGPUDissolveStage {
           format: "rgba8unorm",
           usage: TEXTURE_USAGE.TEXTURE_BINDING | TEXTURE_USAGE.COPY_DST,
         });
+
         try {
           device.queue.copyExternalImageToTexture(
             { source: canvas, flipY: false },
             { texture, premultipliedAlpha: false },
             { width: canvas.width, height: canvas.height, depthOrArrayLayers: 1 },
           );
+
           return texture;
         } catch (error) {
           texture.destroy();
@@ -855,13 +868,18 @@ export class WebGPUDissolveStage {
         size: count * INSTANCE_FLOATS * Float32Array.BYTES_PER_ELEMENT,
         usage: BUFFER_USAGE.STORAGE | BUFFER_USAGE.COPY_DST,
       });
+
       buffers.push(instanceBuffer);
+
       const renderUniformBuffer = device.createBuffer({
         size: 32,
         usage: BUFFER_USAGE.UNIFORM | BUFFER_USAGE.COPY_DST,
       });
+
       buffers.push(renderUniformBuffer);
+
       const renderUniformData = new Float32Array(8);
+
       const renderBindGroup = device.createBindGroup({
         layout: this.renderPipeline!.getBindGroupLayout(0),
         entries: [
@@ -921,12 +939,14 @@ export class WebGPUDissolveStage {
         renderBindGroup,
         released: false,
       };
+
       this.burstResources.add(resources);
 
       return resources;
     } catch (error) {
       sourceTexture?.destroy();
       tintedTexture?.destroy();
+
       for (const buffer of buffers) buffer.destroy();
       throw error;
     }
@@ -1041,6 +1061,7 @@ export class WebGPUDissolveStage {
     if (!encoder || !device || !this.isReady() || this.pendingDraws.length === 0) {
       this.pendingDraws = [];
       this.suspend();
+
       return;
     }
 
@@ -1055,11 +1076,14 @@ export class WebGPUDissolveStage {
           },
         ],
       });
+
       pass.setPipeline(this.renderPipeline!);
+
       for (const draw of this.pendingDraws) {
         pass.setBindGroup(0, draw.resources.renderBindGroup);
         pass.draw(4, draw.count);
       }
+
       pass.end();
       device.queue.submit([encoder.finish()]);
       this.canvas.style.visibility = "visible";
@@ -1119,7 +1143,9 @@ export class WebGPUDissolveStage {
     this.encoder = null;
     this.pendingDraws = [];
     this.canvas.style.visibility = "hidden";
+
     for (const resources of this.burstResources) this.releaseBurstResources(resources);
+
     try {
       this.context.unconfigure?.();
       this.device?.destroy();
@@ -1138,7 +1164,9 @@ export class WebGPUDissolveStage {
     this.active = false;
     this.encoder = null;
     this.pendingDraws = [];
+
     for (const resources of this.burstResources) this.releaseBurstResources(resources);
+
     try {
       this.context.unconfigure?.();
       this.device?.destroy();

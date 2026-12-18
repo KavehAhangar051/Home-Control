@@ -162,6 +162,7 @@ export function createHugeIcon(
     const localRef = React.useRef<SVGSVGElement | null>(null);
 
     const [isParentHovered, setIsParentHovered] = React.useState(false);
+
     const [registeredHugeiconsGlyph, setRegisteredHugeiconsGlyph] =
       React.useState<IconSvgElement | null>(null);
 
