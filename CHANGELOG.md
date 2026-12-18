@@ -1,6 +1,14 @@
-## Dashboard 1.55.28 — Explicit command origins and guard primitives
+## Dashboard 1.55.29 — Explicit command origins and guard primitives
 
 - Carry explicit origins through shared pin, voice, scene and workflow dispatch, and harden isolated timer and group-cooldown checks. Production transports remain unguarded.
+
+## Dashboard 1.55.28 — Native release compatibility refresh
+
+- Rebuild and republish the verified OTA bundle alongside Native 1.16.7; no dashboard runtime behavior changes.
+
+## Native 1.16.7 (79257) — Closed voice WebSocket build fix
+
+- Use Java-WebSocket's documented ReadyState API when checking whether the prewarmed local connection is still connecting, fixing Android release compilation.
 
 ## Dashboard 1.55.27 — WebGPU and icon registry quality follow-up
 

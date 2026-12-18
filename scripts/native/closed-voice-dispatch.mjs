@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.drafts.Draft_6455;
+import org.java_websocket.enums.ReadyState;
 import org.java_websocket.handshake.ServerHandshake;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -271,6 +272,10 @@ final class ClosedVoiceDispatch {
             super(URI.create("ws://" + host + ":81"), new Draft_6455(), null, 2000);
             this.context = context;
             setSocketFactory(network.getSocketFactory());
+        }
+
+        boolean isConnecting() {
+            return getReadyState() == ReadyState.NOT_YET_CONNECTED;
         }
 
         @Override public void onOpen(ServerHandshake response) {
