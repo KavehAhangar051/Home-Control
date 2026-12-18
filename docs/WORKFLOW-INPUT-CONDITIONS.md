@@ -14,3 +14,9 @@ For a configured condition, choose what the output wire carries:
 For example, add the same analog input to the canvas twice with identical range and hysteresis settings. Set one node to **On match** and the other to **On mismatch**, and connect each to its own downstream branch. The first valid reading establishes a baseline and does not emit an edge. An unavailable reading clears that baseline rather than producing an exit. If an incoming wire is connected, it gates the outgoing signal; a transition blocked by that wire is not queued for later.
 
 These are browser workflow signals, not firmware events. They evaluate observed dashboard state and do not guarantee delivery of every physical transition. Existing saved input rules are not converted or removed; their editor remains available.
+
+## Copy existing digital rules as drafts
+
+Use **Copy saved conditions to workflows** above the canvas to see which rules can be copied. The batch creates one disabled draft per eligible input. The high and low actions are modeled as separate input transitions and connected to the corresponding on/off output nodes. Existing drafts aren't overwritten or duplicated while the original draft remains in the workflow list.
+
+The copier skips an entire rule if either branch contains a feature it cannot map, such as a delay, hold, extra guard, HTTP request, analog action, repeated target in one branch, or missing target. Analog range rules aren't copied in this step. Original rules remain active or inactive as before. Review and resolve conflicts with the original before enabling a copied workflow; copying does not migrate firmware execution into the browser automatically.
