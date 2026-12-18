@@ -1,4 +1,3 @@
-import { Sparkles, Square, X } from "@/components/ui/dashboard-direct-icons";
 import { AnimatePresence, m } from "motion/react";
 import dynamic from "next/dynamic";
 import React from "react";
@@ -6,9 +5,11 @@ import { createPortal } from "react-dom";
 import { CenterMorphModal } from "@/components/motion/center-morph-modal";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Button } from "@/components/ui/button";
+import { Sparkles, Square, X } from "@/components/ui/dashboard-direct-icons";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Select } from "@/components/ui/select";
 import { useOptionalDashboardActions } from "@/features/dashboard";
+import OutputInversionSwitch from "@/features/iot/components/OutputInversionSwitch";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   adcValueToPercent,
@@ -328,22 +329,10 @@ export default function SegmentSettingsMenu({
             )}
 
             {isOutputSegment && handleUpdateOutputPolarity && (
-              <label className="flex min-h-11 items-center gap-3 rounded-xl border border-border-color bg-secondary p-3">
-                <input
-                  type="checkbox"
-                  checked={invertOutput}
-                  onChange={(event) => handleUpdateOutputPolarity(segment.id, event.target.checked)}
-                />
-                <span className="flex flex-col gap-1">
-                  <span className="text-xs font-semibold text-text-primary">وارونگی خروجی</span>
-                  <span className="text-xs leading-relaxed text-text-muted">
-                    {isAnalogOutput
-                      ? "مثلاً ۷۰٪ در داشبورد، حدود ۳۰٪ برای ESP می‌فرستد."
-                      : "روشن در داشبورد، سطح پایین (۰) برای ESP می‌فرستد."}{" "}
-                    تغییر از فرمان بعدی اعمال می‌شود.
-                  </span>
-                </span>
-              </label>
+              <OutputInversionSwitch
+                checked={invertOutput}
+                onCheckedChange={(checked) => handleUpdateOutputPolarity(segment.id, checked)}
+              />
             )}
 
             {/* Flasher / Light-Show Controls — strictly exposed only for lighting outputs */}
