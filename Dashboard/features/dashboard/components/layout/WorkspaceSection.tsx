@@ -770,6 +770,7 @@ function AutomationCanvasSection() {
       <Activity mode={showConditions ? "hidden" : "visible"}>
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           <WorkflowStudio
+            canCopyInputRules={canEditHardware}
             onTogglePin={(pin) => handleTogglePin(pin, "ui")}
             onSetPinState={handleSetPinState}
           />

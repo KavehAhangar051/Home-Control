@@ -49,6 +49,8 @@ export function hydrateWorkflowDefinition(
     id: String(rawWorkflow.id),
     name: String(rawWorkflow.name),
     enabled: Boolean(rawWorkflow.enabled),
+    copiedInputRuleId:
+      typeof rawWorkflow.copiedInputRuleId === "string" ? rawWorkflow.copiedInputRuleId : undefined,
     nodes: rawWorkflow.nodes.map((node) => ({
       ...node,
       label: normalizeWorkflowNodeLabel(node),
