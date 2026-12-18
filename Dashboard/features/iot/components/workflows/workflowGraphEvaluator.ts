@@ -1,5 +1,10 @@
 import type { Segment } from "@/features/iot/hooks/store/types";
-import { isAnalogInputSegment, isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
+import {
+  clampAdcResolution,
+  getAdcMaxValue,
+  isAnalogInputSegment,
+  isReadOnlyInputSegment,
+} from "@/features/iot/utils/analogInput";
 import type {
   WorkflowActionDispatch,
   WorkflowDefinition,
@@ -96,6 +101,7 @@ export function canConnectWorkflowPorts(
 export interface WorkflowGraphEvaluationInput {
   pinsState: Record<string, boolean>;
   analogInputPercent?: Record<string, number>;
+  analogInputRaw?: Record<string, number>;
   previousConditionMatches?: ReadonlyMap<string, boolean>;
   manualPulseNodeIds?: Set<string>;
   timerOutputs?: Map<string, boolean>;
@@ -409,6 +415,7 @@ export function createWorkflowGraphEvaluator(
   return ({
     pinsState,
     analogInputPercent,
+    analogInputRaw,
     previousConditionMatches,
     manualPulseNodeIds,
     timerOutputs,
@@ -530,7 +537,32 @@ export function createWorkflowGraphEvaluator(
             const validSample =
               typeof sample === "number" && Number.isFinite(sample) && sample >= 0 && sample <= 100;
             const validMargin = Number.isInteger(margin) && margin >= 0 && margin <= 100;
-            if (condition && validSample && validMargin) {
+            if (condition?.operator === "between_raw") {
+              const { resolution, minValue, maxValue } = condition;
+              const maxAdc = getAdcMaxValue(resolution);
+              const raw = analogInputRaw?.[`${pin}:${resolution}`];
+              if (
+                resolution === clampAdcResolution(resolution) &&
+                typeof raw === "number" &&
+                Number.isInteger(raw) &&
+                raw >= 0 &&
+                raw <= maxAdc &&
+                Number.isInteger(minValue) &&
+                Number.isInteger(maxValue) &&
+                minValue >= 0 &&
+                minValue <= maxValue &&
+                maxValue <= maxAdc &&
+                Number.isInteger(margin) &&
+                margin >= 0 &&
+                margin <= Math.floor(maxAdc / 2)
+              ) {
+                output = resolveConditionOutput(
+                  compiled,
+                  raw >= minValue - hold && raw <= maxValue + hold,
+                  !hasIncoming || anyIncomingTrue,
+                );
+              }
+            } else if (condition && validSample && validMargin) {
               if (condition.operator === "between") {
                 const { minPercent, maxPercent } = condition;
                 if (
