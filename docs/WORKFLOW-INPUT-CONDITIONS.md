@@ -22,3 +22,9 @@ Use **Copy saved conditions to workflows** above the canvas to see which rules c
 The copier skips an entire rule if either branch contains a feature it cannot map, such as a delay, hold, extra guard, HTTP request, analog action, repeated target in one branch, or missing target. Original rules remain active or inactive as before. Review and resolve conflicts with the original before enabling a copied workflow; copying does not migrate firmware execution into the browser automatically.
 
 Compatible analog ranges copy their raw ADC boundaries, resolution and hysteresis without converting to rounded percentages. Enter and exit actions get separate nodes on the canvas. A mismatched ADC resolution cannot fire a raw range. Rules with disabled ranges, additional guards, proportional actions, or unsupported target actions are skipped as a whole.
+
+## One workspace, two execution locations
+
+There is no separate Conditions tab. Open **Board and input rules** from the workflow toolbar for setup and rules that still run outside the browser graph. Use **Back to canvas** to resume your workflow draft. Switching views preserves editor state and suspends the hidden view's browser effects.
+
+The batch copier does not replace the original rules. Advanced operations such as proportional output, firmware timing and external requests still use the board/input-rule editor; they have not been silently translated to browser execution. Copied workflow drafts show a reminder to check the original rule before enabling the copy.

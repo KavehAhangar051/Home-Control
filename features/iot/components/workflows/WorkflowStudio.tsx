@@ -173,6 +173,12 @@ export default function WorkflowStudio({
 
       <div className="border-b border-border-color bg-card-bg/85 px-2.5 py-1.5 sm:px-3">
         <ExecutionBoundaryNotice kind="browser-tab" compact className="rounded-lg" />
+        {wf.copiedInputRuleId && (
+          <p className="mt-1 px-1 text-xs text-text-secondary">
+            این گردش کاری از یک قانون ذخیره‌شده کپی شده است. کپی، قانون اصلی را متوقف نمی‌کند؛ پیش از
+            فعال‌سازی، تداخل را در «قوانین برد و ورودی‌ها» بررسی کن.
+          </p>
+        )}
       </div>
 
       {/* Mobile & Tablet Overlay Node Palette Drawer */}
