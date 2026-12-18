@@ -106,9 +106,11 @@ export function ToastProvider({
 
   const hide = useCallback((id: number) => {
     const sonnerId = sonnerIdsRef.current.get(id);
+
     if (sonnerId === undefined) return;
     sonnerToast.dismiss(sonnerId);
     sonnerIdsRef.current.delete(id);
+
     if (lastToastRef.current?.id === id) lastToastRef.current = null;
   }, []);
 
@@ -122,6 +124,7 @@ export function ToastProvider({
 
     if (!visible) {
       const text = [options.title, options.message].filter(Boolean).join("، ");
+
       if (announceHidden(text, tone, hasAction)) {
         setAnnouncement({ id: ++announcementIdRef.current, text });
       }
@@ -132,12 +135,14 @@ export function ToastProvider({
     if (!options.title.trim()) return 0;
 
     const previous = lastToastRef.current;
+
     const id =
       previous?.signature === signature && Date.now() - previous.createdAt < 1000
         ? previous.id
         : nextIdRef.current++;
 
     const sonnerId = sonnerIdsRef.current.get(id) ?? `dashboard-toast-${id}`;
+
     const configuredDuration =
       options.duration ?? (tone === "error" || hasAction ? Number.POSITIVE_INFINITY : 5000);
 
