@@ -6,8 +6,10 @@ import { createPortal } from "react-dom";
 // Source: https://microinteractions.dev/resize-handle/
 import { ResizableSidebar } from "@/components/microinteractions";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { Button } from "@/components/ui/button";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
+import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
 import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import { usePortalTarget } from "@/lib/hooks/use-portal-target";
 import { ExecutionBoundaryNotice } from "../ExecutionBoundaryNotice";
@@ -24,6 +26,7 @@ import type { WorkflowPaletteDragPayload } from "./workflowTypes";
 
 interface WorkflowStudioProps {
   canCopyInputRules?: boolean;
+  onOpenInputRules?: (segmentId: string) => void;
   onTogglePin: (pin: string) => void;
   onSetPinState: (
     pin: string,
@@ -39,6 +42,7 @@ export default function WorkflowStudio({
   onTogglePin,
   onSetPinState,
   canCopyInputRules,
+  onOpenInputRules,
 }: WorkflowStudioProps) {
   const segments = useIoTStore((s) => s.segments);
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
@@ -108,6 +112,13 @@ export default function WorkflowStudio({
 
   const wf = studio.activeWorkflow;
 
+  const selectedNode = wf.nodes.find((node) => node.id === studio.selectedNodeId);
+  const inputRuleSource =
+    selectedNode?.kind === "segment" ? selectedNode.segmentId : wf.copiedInputRuleId;
+  const linkedInput = inputRuleSource
+    ? segments.find((segment) => segment.id === inputRuleSource)
+    : undefined;
+
   const handleCanvasDrop = (e: React.DragEvent<HTMLDivElement>) => {
     const raw = e.dataTransfer.getData(WORKFLOW_PALETTE_MIME);
 
@@ -173,6 +184,17 @@ export default function WorkflowStudio({
 
       <div className="border-b border-border-color bg-card-bg/85 px-2.5 py-1.5 sm:px-3">
         <ExecutionBoundaryNotice kind="browser-tab" compact className="rounded-lg" />
+        {onOpenInputRules && linkedInput && isReadOnlyInputSegment(linkedInput) && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="mt-1"
+            onClick={() => onOpenInputRules(linkedInput.id)}
+          >
+            قوانین برد: <bdi>{linkedInput.title}</bdi>
+          </Button>
+        )}
         {wf.copiedInputRuleId && (
           <p className="mt-1 px-1 text-xs text-text-secondary">
             این گردش کاری از یک قانون ذخیره‌شده کپی شده است. کپی، قانون اصلی را متوقف نمی‌کند؛ پیش از

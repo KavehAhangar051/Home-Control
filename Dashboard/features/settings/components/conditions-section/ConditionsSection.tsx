@@ -222,7 +222,11 @@ function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   return Boolean(target.closest("[contenteditable='true']"));
 }
 
-export default function ConditionsSection() {
+export default function ConditionsSection({
+  inputRequest,
+}: {
+  inputRequest?: { segmentId: string };
+}) {
   const segments = useIoTStore((state) => state.segments);
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
   const pinsAnalogValue = useIoTStore((state) => state.pinsAnalogValue);
@@ -506,6 +510,23 @@ export default function ConditionsSection() {
     },
     [inputSegments, pinsAnalogValue, pinsPwmResolution],
   );
+
+  const appliedInputRequest = useRef<typeof inputRequest>(undefined);
+  useEffect(() => {
+    if (
+      !inputRequest ||
+      appliedInputRequest.current === inputRequest ||
+      !inputSegments.some((segment) => segment.id === inputRequest.segmentId)
+    )
+      return;
+    appliedInputRequest.current = inputRequest;
+    setSearchQuery("");
+    setKindFilter("all");
+    setComponentFilter("all");
+    setStatusFilter("all");
+    setViewMode("circuit");
+    handleSelectSegment(inputRequest.segmentId);
+  }, [inputRequest, inputSegments, handleSelectSegment]);
 
   const handleDropPaletteNode = useCallback(
     (payload: ConditionPaletteDragPayload, worldX?: number, worldY?: number) => {

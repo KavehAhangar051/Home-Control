@@ -19,7 +19,7 @@ These are browser workflow signals, not firmware events. They evaluate observed 
 
 Use **Copy saved conditions to workflows** above the canvas to see which rules can be copied. The batch creates one disabled draft per eligible input. The high and low actions are modeled as separate input transitions and connected to the corresponding on/off output nodes. Existing drafts aren't overwritten or duplicated while the original draft remains in the workflow list.
 
-The copier skips an entire rule if either branch contains a feature it cannot map, such as a delay, hold, extra guard, HTTP request, analog action, repeated target in one branch, or missing target. Original rules remain active or inactive as before. Review and resolve conflicts with the original before enabling a copied workflow; copying does not migrate firmware execution into the browser automatically.
+The copier skips an entire rule if either branch contains a feature it cannot map, such as a timed hold, extra guard, HTTP request, analog action, repeated target in one branch, or missing target. Original rules remain active or inactive as before. Review and resolve conflicts with the original before enabling a copied workflow; copying does not migrate firmware execution into the browser automatically.
 
 Compatible analog ranges copy their raw ADC boundaries, resolution and hysteresis without converting to rounded percentages. Enter and exit actions get separate nodes on the canvas. A mismatched ADC resolution cannot fire a raw range. Rules with disabled ranges, additional guards, proportional actions, or unsupported target actions are skipped as a whole.
 
@@ -28,3 +28,5 @@ Compatible analog ranges copy their raw ADC boundaries, resolution and hysteresi
 There is no separate Conditions tab. Open **Board and input rules** from the workflow toolbar for setup and rules that still run outside the browser graph. Use **Back to canvas** to resume your workflow draft. Switching views preserves editor state and suspends the hidden view's browser effects.
 
 The batch copier does not replace the original rules. Advanced operations such as proportional output, firmware timing and external requests still use the board/input-rule editor; they have not been silently translated to browser execution. Copied workflow drafts show a reminder to check the original rule before enabling the copy.
+
+Delayed on/off actions (1–60 seconds) copy as a delay node followed by the output node. The timer is browser-scoped, not a substitute for a timer that must run independently on the board. Other timing modes are not translated. Select an input node or open an imported draft to jump to its original board rules directly from the canvas.
