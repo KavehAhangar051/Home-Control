@@ -309,7 +309,7 @@ import {
 } from "@hugeicons/core-free-icons";
 
 /** Named open-key contract for lookup by IoT catalog display name. */
-type HugeiconsSegmentIconRegistry = Readonly<Record<string, IconSvgElement>>;
+interface HugeiconsSegmentIconRegistry extends Readonly<Record<string, IconSvgElement>> {}
 
 /** Hugeicons counterparts for all icons offered by the IoT component picker. */
 export const HUGEICONS_SEGMENT_ICONS: HugeiconsSegmentIconRegistry = {

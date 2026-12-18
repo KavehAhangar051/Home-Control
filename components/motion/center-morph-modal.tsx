@@ -30,7 +30,9 @@ export const CenterMorphModal = forwardRef<HTMLDivElement, CenterMorphModalProps
     const foldedState = reducedMotion
       ? { opacity: 0, clipPath: CENTER_OPEN_CLIP }
       : { opacity: 1, clipPath: CENTER_FOLDED_CLIP };
+
     const openedState = { opacity: 1, clipPath: CENTER_OPEN_CLIP };
+
     const animationProps = {
       initial: reducedMotion
         ? { opacity: 0, clipPath: CENTER_OPEN_CLIP }
