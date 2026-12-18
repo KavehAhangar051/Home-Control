@@ -246,8 +246,16 @@ export function useWorkflowRuntime({
     const percentIds = new Set<string>();
     const rawIds = new Set<string>();
     for (const node of workflowNodes ?? []) {
-      if (node.kind !== "segment" || !node.segmentId || !node.analogInputCondition) continue;
-      const ids = node.analogInputCondition.operator === "between_raw" ? rawIds : percentIds;
+      if (
+        node.kind !== "segment" ||
+        !node.segmentId ||
+        (!node.analogInputCondition && !node.adcGuard)
+      )
+        continue;
+      const raw = node.adcGuard
+        ? node.adcGuard.unit === "raw"
+        : node.analogInputCondition?.operator === "between_raw";
+      const ids = raw ? rawIds : percentIds;
       ids.add(node.segmentId);
     }
     const analogSegments = segments.filter(

@@ -1,3 +1,5 @@
+import type { MacroNumericOperator } from "@/features/iot/services/config/types";
+
 export type WorkflowNodeKind =
   | "trigger_manual"
   | "trigger_schedule"
@@ -24,6 +26,14 @@ export interface WorkflowTimeWindow {
   days?: number[];
 }
 
+export interface WorkflowAdcGuard {
+  operator: MacroNumericOperator;
+  value: number;
+  maxValue?: number;
+  unit: "percent" | "raw";
+  resolution: number;
+}
+
 export interface WorkflowNode {
   id: string;
   kind: WorkflowNodeKind;
@@ -35,6 +45,8 @@ export interface WorkflowNode {
   label: string;
   segmentId?: string;
   digitalInputExpectedState?: boolean;
+  digitalOutputExpectedState?: boolean;
+  adcGuard?: WorkflowAdcGuard;
   conditionOutput?: WorkflowConditionOutput;
   timeWindow?: WorkflowTimeWindow;
   analogInputCondition?: { hysteresis?: number } & (
