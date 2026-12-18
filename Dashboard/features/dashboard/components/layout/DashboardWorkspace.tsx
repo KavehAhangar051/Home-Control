@@ -190,6 +190,7 @@ export default function DashboardWorkspace() {
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);
+  const rawActiveSettingsTab = useIoTStore((s) => s.activeSettingsTab);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const shouldAnimateWorkspace = animationsEnabled;
 
@@ -250,7 +251,11 @@ export default function DashboardWorkspace() {
   const isWorkflowCanvas =
     safeWorkspaceView === "automations" && activeAutomationsTab === "workflows";
 
-  const isFullHeightWorkspace = isWorkflowCanvas || (safeWorkspaceView === "home" && isTrellisMode);
+  const isConditionsStudio =
+    safeWorkspaceView === "settings" && rawActiveSettingsTab === "conditions";
+
+  const isFullHeightWorkspace =
+    isWorkflowCanvas || isConditionsStudio || (safeWorkspaceView === "home" && isTrellisMode);
 
   return (
     <PageTransition

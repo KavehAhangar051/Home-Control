@@ -92,39 +92,31 @@ export function ConditionSegmentFilters({
   return (
     <section
       aria-label="جست‌وجو و فیلتر ورودی‌ها"
-      className="@container/condition-filters space-y-2.5 sm:space-y-3"
+      className="@container/condition-filters flex flex-col gap-2 @2xl/condition-filters:flex-row @2xl/condition-filters:items-center @2xl/condition-filters:justify-between"
     >
-      <div className="grid grid-cols-1 gap-2.5 @md/condition-filters:grid-cols-[minmax(0,1.4fr)_minmax(12rem,0.8fr)] sm:gap-3">
-        <div className="min-w-0 space-y-1.5">
-          <label
-            htmlFor={searchId}
-            className="block text-xs font-medium text-text-secondary sm:text-xs"
-          >
+      <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 @md/condition-filters:grid-cols-[minmax(0,1.4fr)_minmax(11rem,0.85fr)]">
+        <div className="relative min-w-0">
+          <label htmlFor={searchId} className="sr-only">
             جست‌وجوی ورودی
           </label>
-          <div className="relative">
-            <Search01
-              aria-hidden="true"
-              className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-text-muted"
-            />
-            <Input
-              id={searchId}
-              type="search"
-              value={searchQuery}
-              onChange={(event) => onSearchQueryChange(event.target.value)}
-              placeholder="نام ورودی، GPIO یا قطعه…"
-              autoComplete="off"
-              spellCheck={false}
-              className="h-11 pe-10 text-base sm:text-sm"
-            />
-          </div>
+          <Search01
+            aria-hidden="true"
+            className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-text-muted"
+          />
+          <Input
+            id={searchId}
+            type="search"
+            value={searchQuery}
+            onChange={(event) => onSearchQueryChange(event.target.value)}
+            placeholder="جست‌وجوی نام ورودی، GPIO یا قطعه…"
+            autoComplete="off"
+            spellCheck={false}
+            className="h-9.5 pe-9 text-xs sm:text-sm"
+          />
         </div>
 
-        <div className="min-w-0 space-y-1.5">
-          <span
-            id={componentLabelId}
-            className="block text-xs font-medium text-text-secondary sm:text-xs"
-          >
+        <div className="min-w-0">
+          <span id={componentLabelId} className="sr-only">
             نوع قطعه
           </span>
           <Select
@@ -135,7 +127,7 @@ export function ConditionSegmentFilters({
             onChange={(event) =>
               onComponentFilterChange(parseConditionComponentFilter(event.target.value))
             }
-            className="h-11 w-full"
+            className="h-9.5 w-full text-xs"
           >
             <option value="all">همه قطعات ({formatCount(segments.length)})</option>
             {visibleComponentFilters.map((option) => (
@@ -147,12 +139,10 @@ export function ConditionSegmentFilters({
         </div>
       </div>
 
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <fieldset className="m-0 min-w-0 border-0 p-0">
-          <legend className="mb-1.5 text-xs font-medium text-text-secondary sm:mb-0 sm:me-1 sm:inline sm:text-xs">
-            نوع ورودی
-          </legend>
-          <div className="grid grid-cols-1 gap-1.5 min-[360px]:grid-cols-3 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+          <legend className="sr-only">نوع ورودی</legend>
+          <div className="grid grid-cols-3 gap-1 sm:inline-flex sm:items-center">
             {kindOptions.map((option) => {
               const isActive = kindFilter === option.value;
 
@@ -160,18 +150,18 @@ export function ConditionSegmentFilters({
                 <Button
                   key={option.value}
                   type="button"
-                  size="lg"
+                  size="sm"
                   variant={isActive ? "secondary" : "outline"}
                   aria-pressed={isActive}
                   onClick={() => onKindFilterChange(option.value)}
                   className={
                     isActive
-                      ? "min-h-11 justify-center gap-1.5 border border-accent3/35 bg-accent3/10 px-2 text-xs text-accent3 sm:gap-2 sm:px-3 sm:text-xs"
-                      : "min-h-11 justify-center gap-1.5 px-2 text-xs sm:gap-2 sm:px-3 sm:text-xs"
+                      ? "min-h-9.5 justify-center gap-1.5 border border-accent3/40 bg-accent3/12 px-2.5 text-xs font-bold text-accent3"
+                      : "min-h-9.5 justify-center gap-1.5 px-2.5 text-xs"
                   }
                 >
                   {option.label}
-                  <span className="font-mono text-xs tabular-nums opacity-75 sm:text-xs">
+                  <span className="font-mono text-[11px] tabular-nums opacity-80">
                     {formatCount(option.count)}
                   </span>
                 </Button>
@@ -180,22 +170,22 @@ export function ConditionSegmentFilters({
           </div>
         </fieldset>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+        <div className="flex items-center gap-2">
           <span
             role="status"
             aria-live="polite"
             aria-atomic="true"
-            className="text-xs font-medium tabular-nums text-text-secondary sm:text-xs"
+            className="whitespace-nowrap text-xs font-medium tabular-nums text-text-muted"
           >
-            {formatCount(filteredCount)} از {formatCount(segments.length)} ورودی
+            {formatCount(filteredCount)} از {formatCount(segments.length)}
           </span>
           {hasActiveFilters && (
             <Button
               type="button"
               variant="ghost"
-              size="lg"
+              size="sm"
               onClick={onClearFilters}
-              className="min-h-11 px-2.5 text-xs font-semibold sm:px-3 sm:text-xs"
+              className="min-h-9.5 px-2.5 text-xs font-semibold"
             >
               پاک‌کردن فیلترها
             </Button>

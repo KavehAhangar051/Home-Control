@@ -5,31 +5,27 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { ConditionLogic, MacroHttpRequestConfig, RuleGuardCondition } from "@/features/iot";
-import { useIoTStore } from "@/features/iot";
-import {
-  DEFAULT_HOLD_REPEAT_INTERVAL_MS,
-  getHoldRepeatIntervalMs,
-  isHoldRepeatTrigger,
-  isReadOnlyInputSegment,
-  MAX_HOLD_REPEAT_INTERVAL_MS,
-  MIN_HOLD_REPEAT_INTERVAL_MS,
-} from "@/features/iot";
 import {
   clampAnalogValue,
   clampPwmResolution,
+  DEFAULT_HOLD_REPEAT_INTERVAL_MS,
+  getHoldRepeatIntervalMs,
   hasExplicitAnalogTargetValue,
   isAnalogOutputSegment,
-  percentToAnalogDuty,
-} from "@/features/iot";
-import {
+  isHoldRepeatTrigger,
   isLightingOutputSegment,
+  isReadOnlyInputSegment,
+  MAX_HOLD_REPEAT_INTERVAL_MS,
+  MIN_HOLD_REPEAT_INTERVAL_MS,
   normalizeRuleEffectConfig,
+  percentToAnalogDuty,
+  RuleEffectActionFields,
   type RuleEffectConfig,
+  RuleGuardConditionsEditor,
+  useIoTStore,
 } from "@/features/iot";
 import { MacroAnalogActionFields } from "@/features/settings/components/macros-section/MacroAnalogActionFields";
 import { MacroHttpActionFields } from "@/features/settings/components/macros-section/MacroHttpActionFields";
-import { RuleEffectActionFields } from "@/features/iot";
-import { RuleGuardConditionsEditor } from "@/features/iot";
 
 export interface ConditionAction {
   reqHold: number;
