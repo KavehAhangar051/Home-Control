@@ -49,3 +49,7 @@ android-signing/
 
 # Optional local VAD model
 silero_vad.onnx
+
+# Optional locally generated Fire artifacts
+/lib/fire-wasm/
+/public/wasm/render_bounds.mjs
