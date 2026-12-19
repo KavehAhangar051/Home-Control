@@ -411,7 +411,7 @@ export function MacroNodeInspector({
                 }}
                 className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-border-color bg-bg-main px-2 py-1 text-[10px] font-semibold text-text-secondary hover:border-accent3 hover:text-accent3"
               >
-                <Plus className="size-3" />
+                <Plus className="size-3" aria-hidden="true" />
                 <span>{seg.title}</span>
               </button>
             ))}
@@ -579,7 +579,7 @@ export function VoiceNodeInspector({
               }
               className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-accent3/50 bg-accent3/5 px-2 py-1 text-[10px] font-semibold text-accent3"
             >
-              <Plus className="size-3" />
+              <Plus className="size-3" aria-hidden="true" />
               <span>دکمه: {m.title}</span>
             </button>
           ))}

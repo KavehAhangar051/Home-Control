@@ -5,7 +5,6 @@ import { useToast } from "@/components/dissolve/toast";
 import { CloudLightning, Save } from "@/components/ui/hugeicons-groups/controls";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/features/auth";
-import { persistStoreConfigToCloudflare } from "@/features/iot/hooks/achaemenidState/core/buildEspConfig";
 import { Globe } from "@/components/ui/hugeicons-groups/media";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +13,7 @@ import {
   getCloudflareWorkerUrl,
   isMixedContentWorkerUrl,
   normalizeCloudflareWorkerUrl,
+  persistStoreConfigToCloudflare,
   REFRESH_CLOUDFLARE_CONFIG_EVENT,
   setCloudflareWorkerUrl,
   subscribeCloudflareWorkerUrl,

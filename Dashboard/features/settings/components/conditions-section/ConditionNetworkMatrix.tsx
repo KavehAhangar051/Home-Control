@@ -140,7 +140,7 @@ export function ConditionNetworkMatrix({
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
             <Network className="size-4 text-accent3" aria-hidden="true" />
-            <h3 className="text-sm font-bold text-text-primary">
+            <h3 className="heading-group text-text-primary">
               نقشه سراسری اتصالات (ورودی‌ها به خروجی‌ها)
             </h3>
           </div>

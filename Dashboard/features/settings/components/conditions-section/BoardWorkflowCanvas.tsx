@@ -45,8 +45,8 @@ import {
   normalizeAnalogInputInterpretation,
   RULE_TRIGGER_DOUBLE_CLICK,
   useIoTStore,
+  useSheetViewportGestures,
 } from "@/features/iot";
-import { useSheetViewportGestures } from "@/features/iot/components/canvas/useSheetViewportGestures";
 import { SPRING_BOUNCE, TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import { buildCanvasBezierPath } from "@/lib/graph-canvas-geometry";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
