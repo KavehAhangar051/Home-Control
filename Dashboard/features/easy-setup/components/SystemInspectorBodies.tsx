@@ -56,7 +56,7 @@ interface SegmentInspectorProps {
   onUpdateSegmentMode: (segmentId: string, mode: "switch" | "push") => void;
   onUpdateOutputCategory: (segmentId: string, category: OutputDeviceCategory) => void;
   onOpenBoardRules: (segmentId: string) => void;
-  onRemoveSegment: (segment: Segment) => void;
+  onRemoveSegment: (id: string) => void;
 }
 
 export function SegmentNodeInspector({
@@ -215,7 +215,7 @@ export function SegmentNodeInspector({
         <DeleteButton
           size="sm"
           resetAfter={0}
-          onConfirm={() => onRemoveSegment(segment)}
+          onConfirm={() => onRemoveSegment(segment.id)}
           label={`حذف ${segment.title}`}
         />
       </div>

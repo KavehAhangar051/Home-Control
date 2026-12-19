@@ -20,10 +20,11 @@ export interface UserDraftState {
 
 const VIEW_LABELS: Record<WorkspaceAccessView, string> = {
   home: "داشبورد خانه (همیشه فعال)",
+  easy_setup: "راه‌اندازی آسوده سیستم",
   analytics: "تحلیل سنسورها",
   modules: "ماژول‌ها و قطعات",
   lighting: "تجهیزات روشنایی",
-  automations: "اتوماسیون و گردش کار",
+  automations: "اتوماسیون‌ها",
   settings: "تنظیمات داشبورد",
 };
 

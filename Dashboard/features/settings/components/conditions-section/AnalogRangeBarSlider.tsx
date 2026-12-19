@@ -345,7 +345,7 @@ export function AnalogRangeBarSlider({
 
           {/* Draggable Active Window Band */}
           <div
-            role="presentation"
+            aria-hidden="true"
             title="برای جابه‌جایی کل بازه بکشید"
             onPointerDown={handleWindowPointerDown}
             onPointerMove={handleTrackPointerMove}
