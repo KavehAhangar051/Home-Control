@@ -26,12 +26,14 @@ const CANVAS_CULL_IDLE_TIMEOUT_MS = 24;
 
 /** Whether the DOM on this platform can report mutations at all. */
 function supportsMutationObserver(): boolean {
-  return "MutationObserver" in window;
+  return typeof MutationObserver !== "undefined";
 }
 
 /** Whether this browser can skip layout/paint for off-screen canvas nodes. */
 function supportsContentVisibility(): boolean {
-  if (!("CSS" in window) || !("supports" in window.CSS)) return false;
+  if (typeof window === "undefined" || !("CSS" in window) || !("supports" in window.CSS)) {
+    return false;
+  }
 
   return (
     window.CSS.supports("content-visibility", "auto") &&
@@ -39,14 +41,12 @@ function supportsContentVisibility(): boolean {
   );
 }
 
-const SUPPORTS_CONTENT_VISIBILITY = supportsContentVisibility();
-
 function isNodeCulled(element: HTMLElement): boolean {
   return element.dataset.canvasCulled === "true";
 }
 
 function syncNodeIntrinsicSize(node: CanvasNodeBounds): void {
-  if (!SUPPORTS_CONTENT_VISIBILITY || node.width <= 0 || node.height <= 0) return;
+  if (!contentVisibilitySupported || node.width <= 0 || node.height <= 0) return;
 
   const intrinsic = `${node.width}px ${node.height}px`;
 
@@ -68,7 +68,7 @@ function setNodeCulled(element: HTMLElement, culled: boolean): void {
     element.style.visibility = "hidden";
     element.style.pointerEvents = "none";
 
-    if (SUPPORTS_CONTENT_VISIBILITY) {
+    if (contentVisibilitySupported) {
       element.style.contentVisibility = "hidden";
     }
   } else {
@@ -78,7 +78,7 @@ function setNodeCulled(element: HTMLElement, culled: boolean): void {
       element.style.pointerEvents = "";
     }
 
-    if (SUPPORTS_CONTENT_VISIBILITY && element.style.contentVisibility !== "auto") {
+    if (contentVisibilitySupported && element.style.contentVisibility !== "auto") {
       element.style.contentVisibility = "auto";
     }
   }
@@ -92,7 +92,7 @@ function clearNodeCullingStyles(element: HTMLElement): void {
   element.style.visibility = "";
   element.style.pointerEvents = "";
 
-  if (SUPPORTS_CONTENT_VISIBILITY) {
+  if (contentVisibilitySupported) {
     element.style.contentVisibility = "";
     element.style.containIntrinsicSize = "";
   }
@@ -128,6 +128,8 @@ function createCanvasViewportCuller(
   container: HTMLElement,
   worldPlane: HTMLElement,
 ): CanvasViewportCuller {
+  // Browser capabilities are resolved only when a real canvas is initialized.
+  const contentVisibilitySupported = supportsContentVisibility();
   let nodes: CanvasNodeBounds[] = [];
   let spatialIndex: CanvasSpatialIndex | null = null;
   let activeNodeIndices: number[] = [];
