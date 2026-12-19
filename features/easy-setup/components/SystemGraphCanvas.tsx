@@ -22,16 +22,17 @@ import {
   Unlock,
   X,
 } from "@/components/ui/dashboard-direct-icons";
-import { Settings2 } from "@/components/ui/hugeicons-groups/navigation";
-import { Mic, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { GraphCanvas, GraphCanvasGrid, GraphCanvasPlane } from "@/components/ui/graph-canvas";
 import { GraphNodeDragHandle, GraphNodeHeader, GraphNodePort } from "@/components/ui/graph-node";
+import { Settings2 } from "@/components/ui/hugeicons-groups/navigation";
+import { Mic, Zap } from "@/components/ui/hugeicons-groups/shell";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { NodePerimeterSpark, useIoTStore, useSheetViewportGestures } from "@/features/iot";
 import { SPRING_BOUNCE } from "@/lib/ease";
 import { buildCanvasBezierPath } from "@/lib/graph-canvas-geometry";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
-import { canConnectEasySetupPorts } from "../model/systemGraphBuilder";
 import type { EasySetupEdge, EasySetupGraph, EasySetupNode } from "../model/easySetupTypes";
+import { canConnectEasySetupPorts } from "../model/systemGraphBuilder";
 
 interface SystemGraphCanvasProps {
   graph: EasySetupGraph;
@@ -57,6 +58,14 @@ interface WireDraftState {
 }
 
 const STOP_POINTER_DOWN = (e: React.PointerEvent) => e.stopPropagation();
+
+function buildEdgeCurve(startX: number, startY: number, endX: number, endY: number) {
+  const dx = Math.abs(endX - startX);
+  const dir = endX >= startX ? 1 : -1;
+  const offset = dir * Math.max(48, Math.round(dx * 0.45));
+
+  return buildCanvasBezierPath(startX, startY, endX, endY, offset);
+}
 
 function resolveNodeIcon(node: EasySetupNode) {
   switch (node.kind) {
@@ -103,8 +112,8 @@ export function SystemGraphCanvas({
   const shouldAnimateMotion = animationsEnabled && !reduceMotion && !isLiteTier;
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
-  const [viewportRefState, setViewportRefState] = useState<HTMLDivElement | null>(null);
   const [viewport, setViewport] = useState({ x: 24, y: 24, zoom: 0.88 });
+  const viewportRefState = useRef(viewport);
   const [isLocked, setIsLocked] = useState(false);
 
   const [transientPos, setTransientPos] = useState<{ id: string; x: number; y: number } | null>(
@@ -125,10 +134,12 @@ export function SystemGraphCanvas({
 
   const {
     worldPlaneRef,
-    handleWheel,
+    gridLayerRef,
+    initialGridStyle,
+    isPanning,
+    handleZoomBy,
     handleCanvasPointerDown,
     handleCanvasContextMenu,
-    syncViewportToDom,
     animateToViewport,
   } = useSheetViewportGestures({
     containerRef: viewportRef,
@@ -250,9 +261,7 @@ export function SystemGraphCanvas({
         }
 
         setWireDraft((prev) =>
-          prev
-            ? { ...prev, worldX: pt.x, worldY: pt.y, snappedTargetId }
-            : null,
+          prev ? { ...prev, worldX: pt.x, worldY: pt.y, snappedTargetId } : null,
         );
       }
     };
@@ -271,7 +280,11 @@ export function SystemGraphCanvas({
 
       if (wireDraft) {
         const source = nodeMap.get(wireDraft.sourceNodeId);
-        const target = wireDraft.snappedTargetId ? nodeMap.get(wireDraft.snappedTargetId) : undefined;
+
+        const target = wireDraft.snappedTargetId
+          ? nodeMap.get(wireDraft.snappedTargetId)
+          : undefined;
+
         setWireDraft(null);
         setConnectingSourceId(null);
 
@@ -288,21 +301,7 @@ export function SystemGraphCanvas({
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleUp);
     };
-  }, [
-    nodeMap,
-    nodes,
-    onConnect,
-    onMoveNode,
-    toWorldPoint,
-    transientPos,
-    viewport.zoom,
-    wireDraft,
-  ]);
-
-  const setViewportContainerRef = useCallback((el: HTMLDivElement | null) => {
-    viewportRef.current = el;
-    setViewportRefState(el);
-  }, []);
+  }, [nodeMap, nodes, onConnect, onMoveNode, toWorldPoint, transientPos, viewport.zoom, wireDraft]);
 
   const draftCurve = useMemo(() => {
     if (!wireDraft) return null;
@@ -325,7 +324,7 @@ export function SystemGraphCanvas({
       : wireDraft.worldY;
 
     return {
-      path: buildCanvasBezierPath(startX, startY, endX, endY).path,
+      path: buildEdgeCurve(startX, startY, endX, endY).path,
       snapped: Boolean(snappedTarget),
     };
   }, [nodeMap, wireDraft]);
@@ -446,24 +445,17 @@ export function SystemGraphCanvas({
 
   return (
     <GraphCanvas
-      ref={setViewportContainerRef}
+      ref={viewportRef}
       dir="ltr"
       tabIndex={0}
       aria-label="بوم گره‌محور راه‌اندازی آسوده سیستم"
-      onWheel={handleWheel}
       onPointerDown={handleCanvasPointerDown}
       onContextMenu={handleCanvasContextMenu}
-      className="h-full min-h-0 flex-1 bg-bg-primary/50"
+      className={`h-full min-h-0 flex-1 bg-bg-primary/50 ${
+        isPanning ? "cursor-grabbing" : "cursor-default"
+      }`}
     >
-      <GraphCanvasGrid
-        zoom={viewport.zoom}
-        offsetX={viewport.x}
-        offsetY={viewport.y}
-        dotSize={1.4}
-        gap={24}
-        dotColor="var(--border-color)"
-        className="opacity-70"
-      />
+      <GraphCanvasGrid ref={gridLayerRef} style={initialGridStyle} className="opacity-70" />
 
       {/* Top Controls Overlay */}
       <div
@@ -495,41 +487,41 @@ export function SystemGraphCanvas({
               : "border-border-color bg-card-bg/95 text-text-secondary hover:border-accent3 hover:text-text-primary"
           }`}
         >
-          {isLocked ? <Lock className="size-3.5" /> : <Unlock className="size-3.5" />}
+          {isLocked ? (
+            <Lock className="size-3.5" aria-hidden="true" />
+          ) : (
+            <Unlock className="size-3.5" aria-hidden="true" />
+          )}
           <span>{isLocked ? "قفل" : "آزاد"}</span>
         </button>
       </div>
 
       {/* Bottom Viewport Zoom Controls */}
-      <CanvasViewportControls
-        dir="rtl"
-        zoom={viewport.zoom}
-        onZoomOut={() =>
-          animateToViewport({
-            ...viewport,
-            zoom: Number(Math.max(0.35, viewport.zoom - 0.14).toFixed(2)),
-          })
-        }
-        onZoomIn={() =>
-          animateToViewport({
-            ...viewport,
-            zoom: Number(Math.min(1.6, viewport.zoom + 0.14).toFixed(2)),
-          })
-        }
-        onFitView={fitCanvasView}
-        onResetView={() => syncViewportToDom({ x: 24, y: 24, zoom: 0.88 })}
-        className="right-3 bottom-3 z-20"
-      />
+      <TooltipProvider>
+        <div
+          dir="rtl"
+          data-canvas-chrome="true"
+          data-block-interactive="true"
+          onPointerDown={STOP_POINTER_DOWN}
+          className="absolute right-3 bottom-3 z-20 flex items-center gap-0.5 rounded-xl border border-border-color bg-card-bg/95 p-1 shadow-md backdrop-blur-md"
+        >
+          <CanvasViewportControls
+            zoom={viewport.zoom}
+            onZoomBy={handleZoomBy}
+            onFitView={fitCanvasView}
+            trackZoom
+          />
+        </div>
+      </TooltipProvider>
 
       {/* World Plane */}
-      <GraphCanvasPlane
-        ref={worldPlaneRef}
-        transformX={viewport.x}
-        transformY={viewport.y}
-        zoom={viewport.zoom}
-      >
+      <GraphCanvasPlane ref={worldPlaneRef} viewport={viewport}>
         {/* SVG Edges Layer */}
-        <svg className="pointer-events-none absolute top-0 left-0 size-[4000px] overflow-visible">
+        <svg
+          aria-label="سیم‌کشی بین گره‌های سیستم"
+          className="pointer-events-none absolute top-0 left-0 size-[4000px] overflow-visible"
+        >
+          <title>سیم‌کشی بین گره‌های سیستم</title>
           {graph.edges.map((edge) => {
             const src = nodeMap.get(edge.sourceNodeId);
             const dst = nodeMap.get(edge.targetNodeId);
@@ -540,7 +532,7 @@ export function SystemGraphCanvas({
             const sy = src.y + Math.round(src.height / 2);
             const tx = dst.x;
             const ty = dst.y + Math.round(dst.height / 2);
-            const curve = buildCanvasBezierPath(sx, sy, tx, ty);
+            const curve = buildEdgeCurve(sx, sy, tx, ty);
             const isSelected = selectedEdgeId === edge.id;
 
             const strokeColor = isSelected
@@ -612,7 +604,9 @@ export function SystemGraphCanvas({
                       {edge.deletable && (
                         <m.div
                           initial={false}
-                          animate={shouldAnimateMotion && isSelected ? { scale: 1.05 } : { scale: 1 }}
+                          animate={
+                            shouldAnimateMotion && isSelected ? { scale: 1.05 } : { scale: 1 }
+                          }
                           transition={SPRING_BOUNCE}
                           className={
                             isSelected
@@ -630,7 +624,11 @@ export function SystemGraphCanvas({
                             }}
                             className="flex size-5 cursor-pointer items-center justify-center rounded border border-destructive/60 bg-card-bg-solid text-destructive hover:bg-destructive hover:text-destructive-foreground"
                           >
-                            {isSelected ? <X className="size-3" /> : <Scissors className="size-3" />}
+                            {isSelected ? (
+                              <X className="size-3" aria-hidden="true" />
+                            ) : (
+                              <Scissors className="size-3" aria-hidden="true" />
+                            )}
                           </button>
                         </m.div>
                       )}
@@ -664,7 +662,7 @@ export function SystemGraphCanvas({
 
             if (!src || !dst) return null;
 
-            const curve = buildCanvasBezierPath(
+            const curve = buildEdgeCurve(
               src.x + src.width,
               src.y + Math.round(src.height / 2),
               dst.x,
@@ -674,12 +672,12 @@ export function SystemGraphCanvas({
             return (
               <CompositedBezierParticle
                 key={`${edge.id}-spark`}
-                pathD={curve.path}
-                color="var(--success)"
-                size={6}
-                duration={1.35}
-                animationsEnabled
-              />
+                curve={curve}
+                durationMs={1350}
+                className="flex size-3 items-center justify-center rounded-full bg-success/30"
+              >
+                <span className="size-1.5 rounded-full bg-success" />
+              </CompositedBezierParticle>
             );
           })}
 
@@ -689,8 +687,7 @@ export function SystemGraphCanvas({
           const isSelected = selectedNodeId === node.id;
 
           const isCompatibleTarget =
-            Boolean(activeSourceNode) &&
-            canConnectEasySetupPorts(activeSourceNode, node).ok;
+            Boolean(activeSourceNode) && canConnectEasySetupPorts(activeSourceNode, node).ok;
 
           const isSnapped = wireDraft?.snappedTargetId === node.id;
           const midY = Math.round(node.height / 2);
@@ -814,9 +811,7 @@ export function SystemGraphCanvas({
                     }}
                   />
                   <IconComp
-                    className={`size-3.5 shrink-0 ${
-                      node.active ? "text-success" : "text-accent3"
-                    }`}
+                    className={`size-3.5 shrink-0 ${node.active ? "text-success" : "text-accent3"}`}
                     aria-hidden="true"
                   />
                   <span className="truncate text-[10px] font-bold text-text-secondary">
