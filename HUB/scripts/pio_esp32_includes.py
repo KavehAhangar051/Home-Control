@@ -29,30 +29,37 @@ def _neutralize_vendored_libdeps(target_env):
 _neutralize_vendored_libdeps(env)
 
 
-def _is_ble_enabled(target_env, config_path):
+def _is_feature_enabled(target_env, config_path, flag_name, default_val=True):
     for item in target_env.get("CPPDEFINES", []):
-        if isinstance(item, (tuple, list)) and len(item) >= 2 and item[0] == "ACHAEMENID_ENABLE_BLE":
+        if isinstance(item, (tuple, list)) and len(item) >= 2 and item[0] == flag_name:
             return str(item[1]).strip() not in ("0", "false", "FALSE", "")
-        if item == "ACHAEMENID_ENABLE_BLE":
+        if item == flag_name:
             return True
     for raw_flag in target_env.GetProjectOption("build_flags", []):
-        match = re.search(r"-D\s*ACHAEMENID_ENABLE_BLE(?:=(\S+))?", str(raw_flag))
+        match = re.search(rf"-D\s*{re.escape(flag_name)}(?:=(\S+))?", str(raw_flag))
         if match:
             val = match.group(1)
             return True if val is None else val.strip() not in ("0", "false", "FALSE", "")
     if os.path.isfile(config_path):
         with open(config_path, "r", encoding="utf-8") as fh:
             for line in fh:
-                match = re.match(r"^\s*#\s*define\s+ACHAEMENID_ENABLE_BLE\s+(\S+)", line)
+                match = re.match(rf"^\s*#\s*define\s+{re.escape(flag_name)}\s+(\S+)", line)
                 if match:
                     return match.group(1).strip() not in ("0", "false", "FALSE")
-    return True
+    return default_val
 
 
-if not _is_ble_enabled(env, os.path.join(include_dir, "ProjectConfig.h")):
+_proj_cfg_h = os.path.join(include_dir, "ProjectConfig.h")
+_ignore_extra = []
+if not _is_feature_enabled(env, _proj_cfg_h, "ACHAEMENID_ENABLE_BLE", True):
+    _ignore_extra.extend(["NimBLE-Arduino", "AchaemenidBLE"])
+if not _is_feature_enabled(env, _proj_cfg_h, "ACHAEMENID_ENABLE_ESP_NOW", True):
+    _ignore_extra.append("AchaemenidEspNow")
+
+if _ignore_extra:
     section = "env:" + env["PIOENV"]
     ignores = list(env.GetProjectOption("lib_ignore", []))
-    for lib_name in ("NimBLE-Arduino", "AchaemenidBLE"):
+    for lib_name in _ignore_extra:
         if lib_name not in ignores:
             ignores.append(lib_name)
     env.GetProjectConfig().set(section, "lib_ignore", ignores)
@@ -66,9 +73,14 @@ is_core3 = ("core3" in env.get("PIOENV", "")) or (
 
 
 def _iter_git_trigger_files(repo_root):
-    head_path = os.path.join(repo_root, ".git", "HEAD")
-    if not os.path.isfile(head_path):
+    for candidate in (repo_root, os.path.dirname(repo_root)):
+        head_path = os.path.join(candidate, ".git", "HEAD")
+        if os.path.isfile(head_path):
+            repo_root = candidate
+            break
+    else:
         return
+    head_path = os.path.join(repo_root, ".git", "HEAD")
     yield head_path
     try:
         with open(head_path, "r", encoding="utf-8") as fh:
@@ -165,6 +177,7 @@ local_includes = [
     os.path.join(include_dir, "AsyncMqttClient"),
     os.path.join(include_dir, "ArduinoWebsockets"),
     os.path.join(include_dir, "ESP_NOW"),
+    os.path.normpath(os.path.join(project_dir, "..", "Shared")),
 ]
 # In hybrid `arduino, espidf` mode, ESP-IDF's arduino component compiles WiFi/Network/NetworkClientSecure
 # directly into libarduino.a; only inject vendored Core v3 overrides on pure-Arduino builds.

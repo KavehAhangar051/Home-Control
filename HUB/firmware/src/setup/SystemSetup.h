@@ -14,6 +14,9 @@ void setupWebSocket();
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 void setupBle();
 #endif
+#if defined(ESP32) && ACHAEMENID_ENABLE_ESP_NOW
+void setupEspNow();
+#endif
 void setupRuleEngine();
 
 #endif // SYSTEM_SETUP_H

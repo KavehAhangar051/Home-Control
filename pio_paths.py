@@ -30,7 +30,7 @@ def _is_ble_enabled(target_env, config_path):
     return True
 
 
-if not _is_ble_enabled(env, os.path.join(project_dir, "Hardware", "include", "ProjectConfig.h")):
+if not _is_ble_enabled(env, os.path.join(project_dir, "Hardware", "HUB", "include", "ProjectConfig.h")):
     section = "env:" + env["PIOENV"]
     ignores = list(env.GetProjectOption("lib_ignore", []))
     for lib_name in ("NimBLE-Arduino", "AchaemenidBLE"):
@@ -40,7 +40,7 @@ if not _is_ble_enabled(env, os.path.join(project_dir, "Hardware", "include", "Pr
 
 # Keep local vendored overrides ahead of framework library headers
 local_overrides = [
-    os.path.join(project_dir, "Hardware", "include", name)
+    os.path.join(project_dir, "Hardware", "HUB", "include", name)
     for name in ("WiFi", "NetworkCore", "NetworkClientSecure", "ESP_NOW")
 ]
 local_overrides = [p for p in local_overrides if os.path.isdir(p)]

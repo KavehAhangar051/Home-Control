@@ -15,6 +15,9 @@
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 #include <AchaemenidBLE.h>
 #endif
+#if defined(ESP32) && ACHAEMENID_ENABLE_ESP_NOW
+#include <AchaemenidEspNow.h>
+#endif
 #include <core/Globals.h>
 #include <setup/SystemSetup.h>
 #include <BootManager.h>
@@ -104,6 +107,9 @@ void setup() {
   setupWebSocket();
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
   setupBle();
+#endif
+#if defined(ESP32) && ACHAEMENID_ENABLE_ESP_NOW
+  setupEspNow();
 #endif
   setupRuleEngine();
 

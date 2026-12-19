@@ -11,6 +11,9 @@
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 #include <AchaemenidBLE.h>
 #endif
+#if defined(ESP32) && ACHAEMENID_ENABLE_ESP_NOW
+#include <AchaemenidEspNow.h>
+#endif
 #include <BootManager.h>
 #include <ConfigApplier.h>
 #include <ISegmentStorage.h>
@@ -326,6 +329,12 @@ auto onAuxNodeUpsert = [](AuxNodeUpsertRequestEvent* evt) {
   if (evt == nullptr) return;
   if (auxNodeManager.upsertNode(evt->nodeId, evt->mac, evt->pinCapacity, evt->chipType, evt->name)) {
     persistCurrentAuxNodeConfig("aux node upsert");
+#if defined(ESP32) && ACHAEMENID_ENABLE_ESP_NOW
+    if (espNow != nullptr) {
+      espNow->syncAllPeers();
+      espNow->sendStateSync(evt->nodeId);
+    }
+#endif
     char macText[18];
     formatMacAddress(evt->mac, macText, sizeof(macText));
     char ackBuf[160];
@@ -354,6 +363,11 @@ auto onAuxNodeRemove = [](AuxNodeRemoveRequestEvent* evt) {
       }
     }
     persistCurrentAuxNodeConfig("aux node remove");
+#if defined(ESP32) && ACHAEMENID_ENABLE_ESP_NOW
+    if (espNow != nullptr) {
+      espNow->syncAllPeers();
+    }
+#endif
     char ackBuf[96];
     const int ackLen =
         std::snprintf(ackBuf, sizeof(ackBuf), "{\"type\":\"aux_node_ack\",\"action\":\"delete\",\"id\":%u}", removedId);
@@ -385,23 +399,36 @@ auto onVirtualSegmentAdd = [](VirtualSegmentAddRequestEvent* evt) {
     INFOF("[Event] Virtual segment '%s' (%s) active on vpin %d -> node #%u rpin %u", evt->id,
           segmentTypeToString(sType), evt->virtualPin, evt->nodeId, evt->remotePin);
     persistCurrentSegmentConfig("virtual segment add");
+#if defined(ESP32) && ACHAEMENID_ENABLE_ESP_NOW
+    if (espNow != nullptr) {
+      espNow->sendStateSync(evt->nodeId);
+    }
+#endif
   }
 };
 
 auto onVirtualPinCommand = [](VirtualPinCommandEvent* evt) {
   if (evt == nullptr) return;
+#if defined(ESP32) && ACHAEMENID_ENABLE_ESP_NOW
+  if (espNow != nullptr) {
+    espNow->sendPinCommand(*evt);
+    return;
+  }
+#endif
   char macText[18];
   formatMacAddress(evt->mac, macText, sizeof(macText));
-  INFOF("[VirtualBus] Queued wireless cmd -> node#%u (%s) rpin=%u vpin=%d state=%s val=%d (Phase 2 ESP-NOW hook)",
-        evt->nodeId, macText, evt->remotePin, evt->virtualPin, evt->state ? "ON" : "OFF",
-        static_cast<int>(evt->analogValue));
+  INFOF("[VirtualBus] Queued wireless cmd -> node#%u (%s) rpin=%u vpin=%d state=%s val=%d", evt->nodeId, macText,
+        evt->remotePin, evt->virtualPin, evt->state ? "ON" : "OFF", static_cast<int>(evt->analogValue));
 };
 
 auto onAuxNodesBootstrapped = [](AuxNodesBootstrappedEvent* evt) {
   if (evt == nullptr) return;
-  INFOF("[VirtualBus] Restored %d auxiliary ESP node(s) from NVS (ready for Phase 2 ESP-NOW peer init & boot "
-        "announcement)",
-        evt->nodeCount);
+#if defined(ESP32) && ACHAEMENID_ENABLE_ESP_NOW
+  if (espNow != nullptr) {
+    espNow->syncAllPeers();
+  }
+#endif
+  INFOF("[VirtualBus] Restored %d auxiliary ESP node(s) from NVS (ESP-NOW peers synced)", evt->nodeCount);
 };
 
 /**

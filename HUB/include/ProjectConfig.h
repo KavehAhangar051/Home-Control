@@ -36,7 +36,7 @@
 
 /// Compile and link ESP_NOW runtime (keep 0 when unused to save Flash & DRAM)
 #ifndef ACHAEMENID_ENABLE_ESP_NOW
-#define ACHAEMENID_ENABLE_ESP_NOW 0
+#define ACHAEMENID_ENABLE_ESP_NOW 1
 #endif
 
 /// Enable BLE GATT transport alongside the existing Wi-Fi/WebSocket transport.

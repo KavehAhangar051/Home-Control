@@ -18,6 +18,9 @@ class AchaemenidWebSocketServer;
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 class AchaemenidBLE;
 #endif
+#if defined(ESP32) && ACHAEMENID_ENABLE_ESP_NOW
+class AchaemenidEspNow;
+#endif
 class MqttCommandDispatcher;
 class ISegmentStorage;
 class IAuxNodeStorage;
@@ -48,6 +51,9 @@ extern uniuno::AchaemenidWebSocketClient* wsClient;
 extern uniuno::AchaemenidWebSocketServer* wsServer;
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 extern uniuno::AchaemenidBLE* bleServer;
+#endif
+#if defined(ESP32) && ACHAEMENID_ENABLE_ESP_NOW
+extern uniuno::AchaemenidEspNow* espNow;
 #endif
 extern uniuno::MqttCommandDispatcher* mqttDispatcher;
 extern RuleEngine* ruleEngine;

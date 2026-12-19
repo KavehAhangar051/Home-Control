@@ -107,9 +107,9 @@ ensure_cpp_tools_installed() {
 }
 
 cpp_source_files() {
-  find "$ROOT_DIR/firmware" "$ROOT_DIR/include" "$ROOT_DIR/lib" "$ROOT_DIR/test" \
+  find "$ROOT_DIR/HUB/firmware" "$ROOT_DIR/HUB/include" "$ROOT_DIR/HUB/lib" "$ROOT_DIR/HUB/test" "$ROOT_DIR/Shared" "$ROOT_DIR/AuxNodes" \
     -type f \( -name '*.c' -o -name '*.cc' -o -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \) \
-    ! -path '*/test/mocks/*' ! -path '*/original/*' 2>/dev/null | sort
+    ! -path '*/.pio/*' ! -path '*/test/mocks/*' ! -path '*/original/*' 2>/dev/null | sort
 }
 
 generate_compiledb() {
@@ -117,7 +117,7 @@ generate_compiledb() {
   if [ ! -x "$PIO_BIN" ]; then
     bash "$ROOT_DIR/tools/pio.sh" ensure
   fi
-  "$PIO_BIN" run -e "$env_name" -t compiledb
+  "$PIO_BIN" run -d "$ROOT_DIR/HUB" -e "$env_name" -t compiledb
   python3 - "$ROOT_DIR/compile_commands.json" "$PIO_STATE_ROOT" "$env_name" <<'PY'
 import json
 import os
@@ -344,7 +344,7 @@ for entry in entries:
         rel = p.relative_to(root).as_posix()
     except ValueError:
         continue
-    if not (rel.startswith("firmware/") or rel.startswith("lib/")):
+    if not (rel.startswith("HUB/firmware/") or rel.startswith("HUB/lib/") or rel.startswith("AuxNodes/")):
         continue
     if "/original/" in rel or rel.startswith("test/mocks/"):
         continue
@@ -363,7 +363,7 @@ PY
       generate_compiledb esp32dev >/dev/null
     fi
     clangd_bin="$(find_clangd_bin)"
-    local_target="${1:-$ROOT_DIR/firmware/src/main.cpp}"
+    local_target="${1:-$ROOT_DIR/HUB/firmware/src/main.cpp}"
     exec "$clangd_bin" \
       --query-driver="/usr/bin/g++,/usr/bin/gcc,$PIO_STATE_ROOT/packages/**/bin/*g++*,$PIO_STATE_ROOT/packages/**/bin/*gcc*" \
       --check="$local_target"
