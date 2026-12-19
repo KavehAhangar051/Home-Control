@@ -105,7 +105,7 @@ bool PinManager::addSegment(const char* id, SegmentType type, int pin, int autoO
     uint8_t mask = 0;
     for (uint8_t r = 0; r < count; ++r) {
       const AnalogRangeRule& rr = rule.analogRanges[r];
-      if (rr.enabled &&
+      if (rr.enabled && !rr.triggerOnBoot &&
           uniuno::xtensa_asm::asm_range_eval(baseline, rr.minValue, rr.maxValue, rr.hysteresis, maxScale, false)) {
         mask |= static_cast<uint8_t>(1U << r);
       }

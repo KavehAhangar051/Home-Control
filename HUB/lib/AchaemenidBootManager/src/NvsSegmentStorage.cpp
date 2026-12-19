@@ -971,7 +971,7 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
         StoredAnalogRangeHeaderV8 rawHeader{};
         memcpy(&rawHeader, recordBuf.v8Buf + offset, sizeof(rawHeader));
         offset += sizeof(rawHeader);
-        if ((rawHeader.flags & (isV10 ? 0xFCU : 0xFEU)) != 0U ||
+        if ((rawHeader.flags & (isV10 ? 0xF8U : 0xFEU)) != 0U ||
             rawHeader.enterActionCount > MAX_ANALOG_RANGE_ACTIONS_PER_EDGE ||
             rawHeader.exitActionCount > MAX_ANALOG_RANGE_ACTIONS_PER_EDGE || rawHeader.minValue > maxAdcVal ||
             rawHeader.maxValue > maxAdcVal || rawHeader.minValue > rawHeader.maxValue ||
@@ -985,6 +985,7 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
         range.maxValue = rawHeader.maxValue;
         range.hysteresis = rawHeader.hysteresis;
         range.enabled = (rawHeader.flags & 0x01U) != 0U;
+        range.triggerOnBoot = isV10 && ((rawHeader.flags & 0x04U) != 0U);
         if (!readConditionsFromBlob(recordBuf.v8Buf, blobLen, offset, rawHeader.conditionMeta, range.conditions,
                                     range.conditionCount, range.conditionLogic)) {
           Serial.printf("[SegStorage] Bank %c (v8) rejected: invalid range conditions in %s\n", bank, key);
@@ -1275,7 +1276,8 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
       rangeHeader.maxValue = maxValue;
       rangeHeader.hysteresis = uniuno::xtensa_asm::asm_clamp_u16(sourceRange.hysteresis, 0U, maxHysteresis);
       rangeHeader.flags = static_cast<uint8_t>((sourceRange.enabled ? 0x01U : 0x00U) |
-                                               (sourceRange.proportionalActionCount > 0 ? 0x02U : 0x00U));
+                                               (sourceRange.proportionalActionCount > 0 ? 0x02U : 0x00U) |
+                                               (sourceRange.triggerOnBoot ? 0x04U : 0x00U));
       rangeHeader.enterActionCount = sourceRange.enterActionCount;
       rangeHeader.exitActionCount = sourceRange.exitActionCount;
       rangeHeader.conditionMeta = encodeConditionMeta(sourceRange.conditionCount, sourceRange.conditionLogic);

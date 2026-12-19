@@ -46,6 +46,7 @@ constexpr uint8_t RULE_CONDITION_LOGIC_AND_MASK = 0x00;
 constexpr uint8_t RULE_CONDITION_LOGIC_OR_MASK = 0x10;
 constexpr uint8_t ANALOG_RANGE_FLAG_ENABLED = 0x01;
 constexpr uint8_t ANALOG_RANGE_FLAG_HAS_PROPORTIONAL = 0x02;
+constexpr uint8_t ANALOG_RANGE_FLAG_TRIGGER_ON_BOOT = 0x04;
 
 // Frame, Record, Header & Trailer Sizes (bytes)
 constexpr size_t PIN_COMMAND_BUFFER_SIZE = 7;

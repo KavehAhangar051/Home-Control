@@ -465,6 +465,7 @@ struct AnalogRangeRule {
   uint8_t conditionCount;
   uint8_t conditionLogic;
   bool enabled : 1;
+  bool triggerOnBoot : 1;
   RuleCondition conditions[MAX_RULE_CONDITIONS_PER_ACTION];
   AnalogRangeAction onEnterActions[MAX_ANALOG_RANGE_ACTIONS_PER_EDGE];
   AnalogRangeAction onExitActions[MAX_ANALOG_RANGE_ACTIONS_PER_EDGE];
@@ -480,6 +481,7 @@ struct AnalogRangeRule {
     conditionCount = 0;
     conditionLogic = COND_LOGIC_AND;
     enabled = false;
+    triggerOnBoot = false;
     for (uint8_t i = 0; i < MAX_RULE_CONDITIONS_PER_ACTION; ++i) {
       conditions[i].reset();
     }
