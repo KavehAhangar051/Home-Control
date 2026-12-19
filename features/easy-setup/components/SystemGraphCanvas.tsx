@@ -13,18 +13,17 @@ import {
   Globe,
   Lightbulb,
   Lock,
-  Mic,
   Play,
   Power,
   Scissors,
-  Settings2,
   SlidersHorizontal,
   Sparkles,
   Square,
   Unlock,
   X,
-  Zap,
 } from "@/components/ui/dashboard-direct-icons";
+import { Settings2 } from "@/components/ui/hugeicons-groups/navigation";
+import { Mic, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { GraphCanvas, GraphCanvasGrid, GraphCanvasPlane } from "@/components/ui/graph-canvas";
 import { GraphNodeDragHandle, GraphNodeHeader, GraphNodePort } from "@/components/ui/graph-node";
 import { NodePerimeterSpark, useIoTStore, useSheetViewportGestures } from "@/features/iot";
@@ -558,8 +557,7 @@ export function SystemGraphCanvas({
                   stroke="transparent"
                   strokeWidth={18}
                   className="cursor-pointer"
-                  onPointerDown={STOP_POINTER_DOWN}
-                  onClick={(e) => {
+                  onPointerDown={(e) => {
                     e.stopPropagation();
                     onSelectEdge(edge.id);
                     onSelectNode(null);

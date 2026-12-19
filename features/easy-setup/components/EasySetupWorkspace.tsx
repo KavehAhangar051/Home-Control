@@ -1,5 +1,6 @@
 "use client";
 
+import type React from "react";
 import { Activity, useCallback, useEffect, useMemo, useState } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Button } from "@/components/ui/button";
@@ -7,7 +8,7 @@ import { Cpu, Plus, RefreshCw, X } from "@/components/ui/dashboard-direct-icons"
 import { Input } from "@/components/ui/input";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { EASY_SETUP_TABS, type EasySetupTabId } from "@/features/dashboard";
-import type { OutputDeviceCategory, Segment } from "@/features/iot";
+import type { Macro, OutputDeviceCategory } from "@/features/iot";
 import {
   isReadOnlyInputSegment,
   persistStoreConfigToCloudflare,
@@ -47,13 +48,22 @@ const AddSegmentLazyForm = createRetryableLazy(
 
 export interface EasySetupWorkspaceProps {
   onAddSegment: React.ComponentProps<typeof AddSegmentForm>["onAddSegment"];
-  onRemoveSegment: (segment: Segment) => void;
+  onRemoveSegment: (id: string) => void;
   onTogglePin: (pin: string, origin: CommandOrigin) => void;
-  onSetPinState: (pin: string, state: boolean, origin: CommandOrigin, preventMqtt?: boolean) => void;
-  onSetPinAnalogValue: (pin: string, value: number, origin: CommandOrigin) => void;
+  onSetPinState: (
+    pin: string,
+    state: boolean,
+    origin: CommandOrigin,
+    preventMqtt?: boolean,
+  ) => void;
+  onSetPinAnalogValue: (
+    pin: string,
+    value: number,
+    origin: CommandOrigin,
+  ) => void;
   onUpdateSegmentMode: (segmentId: string, mode: "switch" | "push") => void;
   onUpdateOutputCategory: (segmentId: string, category: OutputDeviceCategory) => void;
-  onExecuteMacro: React.ComponentProps<typeof SystemNodeInspector>["onExecuteMacro"];
+  onExecuteMacro: (macro: Macro, origin: CommandOrigin) => void;
 }
 
 function isGraphLens(tab: EasySetupTabId): tab is EasySetupCanvasLens {
@@ -471,8 +481,8 @@ export default function EasySetupWorkspace({
                 }
                 onUpdateSegmentMode={onUpdateSegmentMode}
                 onUpdateOutputCategory={onUpdateOutputCategory}
-                onRemoveSegment={(seg) => {
-                  onRemoveSegment(seg);
+                onRemoveSegment={(segId) => {
+                  onRemoveSegment(segId);
                   setSelectedNodeId(null);
                 }}
                 onExecuteMacro={(macro) => void onExecuteMacro(macro, "scene")}

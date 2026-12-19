@@ -42,7 +42,7 @@ interface SystemNodeInspectorProps {
   onUpdateSegmentTitle: (segmentId: string, title: string) => void;
   onUpdateSegmentMode: (segmentId: string, mode: "switch" | "push") => void;
   onUpdateOutputCategory: (segmentId: string, category: OutputDeviceCategory) => void;
-  onRemoveSegment: (segment: Segment) => void;
+  onRemoveSegment: (id: string) => void;
   onExecuteMacro: (macro: Macro) => void;
   onUpdateMacro: (macroId: string, updater: (prev: Macro) => Macro) => void;
   onDeleteMacro: (macroId: string) => void;
