@@ -48,6 +48,7 @@ export const createMenuSlice: StateCreator<IoTStoreState, [], [], MenuSlice> = (
   activeModulesTab: "add",
   activeLightingTab: "flasher",
   activeAutomationsTab: "create",
+  activeEasySetupTab: "all",
   openSegmentMenuId: null,
 
   setIsMenuOpen: (o) => set({ isMenuOpen: o }),
