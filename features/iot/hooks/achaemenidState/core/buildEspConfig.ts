@@ -99,9 +99,9 @@ export function buildEspConfig(params: EspConfigBuildSource): EspConfig {
     wifi:
       params.wifiNetworksConfigured || accessPoint
         ? {
-            networks: params.wifiNetworksConfigured ? params.wifiNetworks : undefined,
-            access_point: accessPoint || undefined,
-          }
+          networks: params.wifiNetworksConfigured ? params.wifiNetworks : undefined,
+          access_point: accessPoint || undefined,
+        }
         : undefined,
     mqtt: params.mqttConfig || undefined,
     worker_url: getCloudflareWorkerUrl(),
@@ -221,6 +221,32 @@ let persistGeneration = 0;
 let configSaveQueue: Promise<void> = Promise.resolve();
 
 /**
+ * Synchronously updates the local IndexedDB/OPFS config cache mirror with the current
+ * store snapshot so locally committed rule/config edits survive immediate tab switches
+ * or reloads even when manual-save mode or offline state defers Cloudflare sync.
+ */
+export function persistLocalEspConfigSnapshot(): Promise<boolean> {
+  if (!FEATURE_FLAGS.configLocalCache || globalThis.window === undefined) {
+    return Promise.resolve(false);
+  }
+
+  const authBackend = getActiveAuthBackend();
+
+  if (authBackend === null) {
+    return Promise.resolve(false);
+  }
+
+  const signature = JSON.stringify(buildEspConfig(useIoTStore.getState()));
+  cancelIdleStorageWrite(STORAGE_KEYS.CACHED_ESP_CONFIG);
+
+  try {
+    return writeKvSync(STORAGE_KEYS.CACHED_ESP_CONFIG, signature);
+  } catch {
+    return Promise.resolve(false);
+  }
+}
+
+/**
  * Serialized, monotonic configuration persistence operation (DDIA lost-update guard):
  * Builds the canonical EspConfig from the freshest store snapshot at execution time,
  * serializes overlapping HTTP writes so out-of-order responses never overwrite newer KV state,
@@ -283,9 +309,9 @@ export async function persistStoreConfigToCloudflare(
 
       const localResult: AckResult = persisted
         ? {
-            success: true,
-            message: "تنظیمات فقط روی همین دستگاه ذخیره شد؛ با Cloudflare همگام نشده است.",
-          }
+          success: true,
+          message: "تنظیمات فقط روی همین دستگاه ذخیره شد؛ با Cloudflare همگام نشده است.",
+        }
         : { success: false, message: "ذخیره تنظیمات محلی در حافظه دستگاه ناموفق بود." };
 
       if (myGeneration === persistGeneration) {
@@ -294,6 +320,16 @@ export async function persistStoreConfigToCloudflare(
       }
 
       return { result: localResult, signature };
+    }
+
+    if (FEATURE_FLAGS.configLocalCache && globalThis.window !== undefined) {
+      cancelIdleStorageWrite(STORAGE_KEYS.CACHED_ESP_CONFIG);
+
+      try {
+        void writeKvSync(STORAGE_KEYS.CACHED_ESP_CONFIG, signature);
+      } catch {
+        // Ignore local cache write errors while continuing remote Cloudflare save.
+      }
     }
 
     const result = await executeSave(snapshotToSave);

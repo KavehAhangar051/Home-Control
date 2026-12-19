@@ -34,6 +34,7 @@ import {
   clampAdcResolution,
   clampAdcValue,
   DEFAULT_HOLD_REPEAT_INTERVAL_MS,
+  getAdcMaxValue,
   getAnalogInputDisplayRange,
   getSegmentIcon,
   isAnalogInputSegment,
@@ -69,6 +70,7 @@ import {
   getFlowGraphBounds,
   getFlowNodePorts,
 } from "./conditionFlowGraph";
+import { computeRangeTrackGeometry } from "./rangeSliderMath";
 
 interface BoardWorkflowCanvasProps {
   segment: Segment;
@@ -246,11 +248,12 @@ export function BoardWorkflowCanvas({
       resolution,
     );
     const displayRange = getAnalogInputDisplayRange(interpretation, resolution);
-    const liveDisp = analogInputRawToDisplayValue(liveRaw, interpretation, resolution);
+    const toDisp = (raw: number) => analogInputRawToDisplayValue(raw, interpretation, resolution);
+    const liveDisp = toDisp(liveRaw);
     const span = Math.max(0.0001, displayRange.max - displayRange.min);
     const activeValue = simulation.enabled ? simulation.analogDisplayValue : liveDisp;
     const markerPct = Math.max(0, Math.min(100, ((activeValue - displayRange.min) / span) * 100));
-    return { resolution, displayRange, liveDisp, activeValue, markerPct };
+    return { resolution, displayRange, toDisp, liveDisp, activeValue, markerPct };
   }, [
     isAnalog,
     pinsAnalogValue,
@@ -1558,22 +1561,79 @@ export function BoardWorkflowCanvas({
                     </div>
                   )}
 
-                  {node.kind === "analog_range" && (
-                    <div className="space-y-1 pt-0.5 text-[10px] font-bold">
-                      <div className="flex items-center justify-end gap-1 text-success">
-                        <span>ورود</span>
-                        <span className="size-1.5 rounded-full bg-success" />
+                  {node.kind === "analog_range" && (() => {
+                    const ar = node.data as FlowAnalogRangeData;
+                    const maxAdc = getAdcMaxValue(analogMeta?.resolution ?? 12);
+                    const dispD1 = analogMeta ? analogMeta.toDisp(ar.minValue) : ar.minValue;
+                    const dispD2 = analogMeta ? analogMeta.toDisp(ar.maxValue) : ar.maxValue;
+                    const miniGeom = computeRangeTrackGeometry({
+                      domainMin: analogMeta?.displayRange.min ?? 0,
+                      domainMax: analogMeta?.displayRange.max ?? maxAdc,
+                      minValue: Math.min(dispD1, dispD2),
+                      maxValue: Math.max(dispD1, dispD2),
+                      hysteresis: ar.hysteresis,
+                    });
+
+                    return (
+                      <div className="space-y-1.5 pt-0.5">
+                        <div className="space-y-1 text-[10px] font-bold">
+                          <div className="flex items-center justify-end gap-1 text-success">
+                            <span>{ar.triggerOnBoot ? "ورود / درون بازه" : "ورود"}</span>
+                            <span className="size-1.5 rounded-full bg-success" />
+                          </div>
+                          <div className="flex items-center justify-end gap-1 text-warning">
+                            <span>خروج</span>
+                            <span className="size-1.5 rounded-full bg-warning" />
+                          </div>
+                          <div className="flex items-center justify-end gap-1 text-accent3">
+                            <span>تناسب</span>
+                            <span className="size-1.5 rounded-full bg-accent3" />
+                          </div>
+                        </div>
+
+                        <div
+                          dir="ltr"
+                          aria-hidden="true"
+                          className="relative h-2 w-full overflow-hidden rounded-full border border-border-color bg-bg-main"
+                        >
+                          <div
+                            className={`absolute inset-y-0 rounded-full ${
+                              isSimActive ? "bg-success/85" : "bg-accent3/65"
+                            }`}
+                            style={{
+                              left: `${miniGeom.minPct}%`,
+                              width: `${Math.max(3, miniGeom.bandWidthPct)}%`,
+                            }}
+                          />
+                          {analogMeta && (
+                            <span
+                              className="absolute inset-y-[-1px] w-0.5 bg-text-primary"
+                              style={{ left: `${analogMeta.markerPct}%` }}
+                            />
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onPointerDown={STOP_POINTER_DOWN}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onUpdateNodeData(node.id, () => ({
+                              ...ar,
+                              triggerOnBoot: !ar.triggerOnBoot,
+                            }));
+                          }}
+                          className={`pointer-events-auto flex h-5 w-full cursor-pointer items-center justify-center rounded-md border text-[9px] font-bold transition-colors ${
+                            ar.triggerOnBoot
+                              ? "border-success/55 bg-success/15 text-success"
+                              : "border-border-color bg-bg-main text-text-muted hover:border-accent3 hover:text-text-primary"
+                          }`}
+                        >
+                          {ar.triggerOnBoot ? "شروع درون بازه: فعال" : "شروع درون بازه: خاموش"}
+                        </button>
                       </div>
-                      <div className="flex items-center justify-end gap-1 text-warning">
-                        <span>خروج</span>
-                        <span className="size-1.5 rounded-full bg-warning" />
-                      </div>
-                      <div className="flex items-center justify-end gap-1 text-accent3">
-                        <span>تناسب</span>
-                        <span className="size-1.5 rounded-full bg-accent3" />
-                      </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   {/* Inline Quick Controls for Digital State */}
                   {node.kind === "digital_state" && !isSensor && (

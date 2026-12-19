@@ -29,6 +29,7 @@ import {
 import {
   ANALOG_RANGE_ACTION_SIZE,
   ANALOG_RANGE_FLAG_HAS_PROPORTIONAL,
+  ANALOG_RANGE_FLAG_TRIGGER_ON_BOOT,
   ANALOG_RANGE_HEADER_SIZE,
   ANALOG_RANGE_PROPORTIONAL_ACTION_SIZE,
   ANALOG_RANGE_RECORD_SIZE,
@@ -874,10 +875,10 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
     writeUint16LE(buffer, offset, minValue);
     writeUint16LE(buffer, offset + 2, maxValue);
     writeUint16LE(buffer, offset + 4, hysteresis);
-    buffer[offset + 6] = range.enabled === false ? 0 : 1;
     buffer[offset + 6] =
       (range.enabled === false ? 0 : 1) |
-      (entry.propLen > 0 ? ANALOG_RANGE_FLAG_HAS_PROPORTIONAL : 0);
+      (entry.propLen > 0 ? ANALOG_RANGE_FLAG_HAS_PROPORTIONAL : 0) |
+      (range.triggerOnBoot === true ? ANALOG_RANGE_FLAG_TRIGGER_ON_BOOT : 0);
     buffer[offset + 7] = entry.enterLen;
     buffer[offset + 8] = entry.exitLen;
     buffer[offset + 9] = entry.conditions.metaByte;

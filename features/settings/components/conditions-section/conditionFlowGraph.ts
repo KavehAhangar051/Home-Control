@@ -71,6 +71,7 @@ export interface FlowAnalogRangeData {
   maxValue: number;
   hysteresis: number;
   enabled: boolean;
+  triggerOnBoot?: boolean;
   gaugeTone: FlowTone;
 }
 
@@ -206,7 +207,7 @@ export function getFlowNodeDimensions(
     case "digital_state":
       return { width: 232, height: 108 };
     case "analog_range":
-      return { width: 244, height: 142 };
+      return { width: 248, height: 174 };
     case "timer":
       return { width: 210, height: 106 };
     case "guard":
@@ -240,15 +241,22 @@ export function getFlowNodePorts(
         outPorts: [{ id: "out", label: "حالت", offsetY: midY, tone: "success" }],
       };
 
-    case "analog_range":
+    case "analog_range": {
+      const arData = node.data as FlowAnalogRangeData;
       return {
         inPorts: [{ id: "in", label: "AI", offsetY: midY, tone: "accent" }],
         outPorts: [
-          { id: "out-enter", label: "ورود", offsetY: 50, tone: "success" },
-          { id: "out-exit", label: "خروج", offsetY: 84, tone: "warning" },
-          { id: "out-prop", label: "تناسب", offsetY: 118, tone: "accent" },
+          {
+            id: "out-enter",
+            label: arData.triggerOnBoot ? "ورود / درون بازه" : "ورود",
+            offsetY: 68,
+            tone: "success",
+          },
+          { id: "out-exit", label: "خروج", offsetY: 94, tone: "warning" },
+          { id: "out-prop", label: "تناسب", offsetY: 120, tone: "accent" },
         ],
       };
+    }
 
     case "timer":
       return {
@@ -341,6 +349,7 @@ export function hydrateFlowGraphFromRule(
           maxValue: range.maxValue,
           hysteresis: range.hysteresis,
           enabled: range.enabled !== false,
+          triggerOnBoot: range.triggerOnBoot === true,
           gaugeTone: range.gaugeTone ?? "success",
         } satisfies FlowAnalogRangeData,
       });
@@ -1045,6 +1054,7 @@ export function compileFlowGraphToRule(segment: Segment, graph: ConditionFlowGra
         maxValue: Math.max(rData.minValue, rData.maxValue),
         hysteresis: Math.max(0, rData.hysteresis),
         enabled: rData.enabled,
+        ...(rData.triggerOnBoot ? { triggerOnBoot: true } : {}),
         gaugeTone: rData.gaugeTone,
         onEnterActions,
         onExitActions,
@@ -1433,6 +1443,7 @@ export function createFlowNodeFromPayload(
           maxValue,
           hysteresis,
           enabled: true,
+          triggerOnBoot: false,
           gaugeTone: "success",
         } satisfies FlowAnalogRangeData,
       };
@@ -1588,7 +1599,9 @@ export function describeFlowNodeCard(
       return {
         code: "CMP · بازه",
         title: `بازه (${fmt(minD)} تا ${fmt(maxD)} ${dispRange.unit})`,
-        subtitle: `هیسترزیس: ±${fmt(hystD)} ${dispRange.unit}`,
+        subtitle: `هیسترزیس: ±${fmt(hystD)} ${dispRange.unit}${
+          ar.triggerOnBoot ? " · درون بازه در شروع" : ""
+        }`,
         tone: ar.gaugeTone,
       };
     }

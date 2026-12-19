@@ -17,6 +17,7 @@ import type {
 
 export const ALL_WORKSPACE_ACCESS_VIEWS: readonly WorkspaceAccessView[] = [
   "home",
+  "easy_setup",
   "analytics",
   "modules",
   "lighting",
@@ -88,7 +89,7 @@ export function createDefaultPermissionsForRole(role: UserRole): UserPermissions
 
   if (role === "manager") {
     return {
-      allowedViews: ["home", "analytics", "lighting", "automations"],
+      allowedViews: ["home", "easy_setup", "analytics", "lighting", "automations"],
       deviceAccess: {
         mode: "all",
         groups: [],

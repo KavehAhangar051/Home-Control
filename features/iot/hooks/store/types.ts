@@ -124,6 +124,7 @@ export interface AnalogRangeRule {
   onExitActions?: AnalogRangeAction[];
   proportionalActions?: AnalogRangeProportionalAction[];
   enabled?: boolean;
+  triggerOnBoot?: boolean;
   conditions?: RuleGuardCondition[];
   conditionLogic?: ConditionLogic;
   /** Legacy single-action fields; normalized to onEnterActions/onExitActions on edit. */
@@ -366,6 +367,7 @@ export interface UiSlice {
 
 export type WorkspaceView =
   | "home"
+  | "easy_setup"
   | "analytics"
   | "modules"
   | "lighting"
@@ -374,11 +376,21 @@ export type WorkspaceView =
   | "users"
   | "profile";
 
+export type EasySetupSubTab =
+  | "all"
+  | "segments"
+  | "board_rules"
+  | "workflows"
+  | "macros"
+  | "voice"
+  | "lighting"
+  | "system";
+
 export type ModulesSubTab = "add" | "hw-modules" | "devices" | "list" | "customize";
 
 export type LightingSubTab = "flasher" | "devices";
 
-export type AutomationsSubTab = "create" | "manage" | "workflows";
+export type AutomationsSubTab = "create" | "manage";
 
 export interface MenuSlice {
   activeWorkspaceView: WorkspaceView;
@@ -391,6 +403,7 @@ export interface MenuSlice {
   editingCompositeDeviceId: string | null;
   compositeDraftGroup: string | null;
   activeSettingsTab: string;
+  activeEasySetupTab: EasySetupSubTab;
   activeModulesTab: ModulesSubTab;
   activeLightingTab: LightingSubTab;
   activeAutomationsTab: AutomationsSubTab;
@@ -406,6 +419,7 @@ export interface MenuSlice {
   }) => void;
   clearCompositeDeviceEditor: () => void;
   setActiveSettingsTab: (t: string) => void;
+  setActiveEasySetupTab: (tab: EasySetupSubTab) => void;
   setActiveModulesTab: (tab: ModulesSubTab) => void;
   setActiveLightingTab: (tab: LightingSubTab) => void;
   setActiveAutomationsTab: (tab: AutomationsSubTab) => void;

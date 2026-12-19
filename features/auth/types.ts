@@ -22,6 +22,7 @@ export type AuthBackendKind = "cloudflare" | "local";
 
 export type WorkspaceAccessView =
   | "home"
+  | "easy_setup"
   | "analytics"
   | "modules"
   | "lighting"

@@ -6,6 +6,11 @@ import * as v from "valibot";
  */
 export const STORAGE_KEYS = {
   VOICE_COMMANDS: "home-control-voice-commands-v1",
+  SEGMENT_RULES: "home-control-segment-rules-v1",
+  BOARD_WORKFLOW_DRAFTS: "home-control-board-workflow-drafts-v1",
+  AUTOMATION_CANVAS_SESSION: "home-control-automation-canvas-session-v1",
+  EASY_SETUP_SESSION: "home-control-easy-setup-session-v1",
+  EASY_SETUP_LAYOUT: "home-control-easy-setup-layout-v1",
   PREFERENCES: "home-control-preferences-v1",
   PREFERENCES_MIRROR: "home-control-preferences-sync-v1",
   AUTH_VAULT: "home-control-auth-vault-v1",

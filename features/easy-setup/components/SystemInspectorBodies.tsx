@@ -1,0 +1,961 @@
+"use client";
+
+import { useId } from "react";
+import { GrainToggleEffect } from "@/components/dissolve/toggle";
+import { DashboardSlider } from "@/components/motion/dashboard-slider";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { DashboardIconPicker } from "@/components/reui/dashboard-icon-picker";
+import { Button } from "@/components/ui/button";
+import {
+  Play,
+  Plus,
+  RefreshCw,
+  SlidersHorizontal,
+  Square,
+  Trash2,
+} from "@/components/ui/dashboard-direct-icons";
+import { DeleteButton } from "@/components/ui/delete-button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  analogDutyToPercent,
+  clampPwmResolution,
+  formatSegmentPinLabel,
+  getAnalogMaxDuty,
+  isAnalogInputSegment,
+  isAnalogOutputSegment,
+  isControllableMacroOutput,
+  isLightingOutputSegment,
+  isReadOnlyInputSegment,
+  type Automation,
+  type Macro,
+  type OutputDeviceCategory,
+  type Segment,
+  type VoiceCommand,
+  percentToAnalogDuty,
+  useIoTStore,
+} from "@/features/iot";
+import {
+  FLASHER_EFFECT_META,
+  MAX_FLASHER_INTERVAL_MS,
+  MIN_FLASHER_INTERVAL_MS,
+  SPEED_PRESETS,
+  STOP_BEHAVIOR_OPTIONS,
+  startFlasher,
+  stopFlasher,
+  updateFlasherConfig,
+  type LightingEngineSnapshot,
+} from "@/features/lighting";
+import { AnalogRangeBarSlider } from "@/features/settings/public/AnalogRangeBarSlider";
+
+interface SegmentInspectorProps {
+  segment: Segment;
+  onTogglePin: (pin: string) => void;
+  onSetPinAnalog: (pin: string, rawDuty: number) => void;
+  onUpdateSegmentTitle: (segmentId: string, title: string) => void;
+  onUpdateSegmentMode: (segmentId: string, mode: "switch" | "push") => void;
+  onUpdateOutputCategory: (segmentId: string, category: OutputDeviceCategory) => void;
+  onOpenBoardRules: (segmentId: string) => void;
+  onRemoveSegment: (segment: Segment) => void;
+}
+
+export function SegmentNodeInspector({
+  segment,
+  onTogglePin,
+  onSetPinAnalog,
+  onUpdateSegmentTitle,
+  onUpdateSegmentMode,
+  onUpdateOutputCategory,
+  onOpenBoardRules,
+  onRemoveSegment,
+}: SegmentInspectorProps) {
+  const baseId = useId();
+  const isInput = isReadOnlyInputSegment(segment);
+  const isAnalogIn = isAnalogInputSegment(segment);
+  const isAnalogOut = isAnalogOutputSegment(segment);
+  const isPinOn = useIoTStore((s) => Boolean(s.pinsState[segment.pin]));
+  const rawAnalog = useIoTStore((s) => s.pinsAnalogValue[segment.pin] ?? segment.analogValue ?? 0);
+  const storedRes = useIoTStore((s) => s.pinsPwmResolution[segment.pin]);
+  const pwmRes = clampPwmResolution(storedRes ?? segment.pwmResolution);
+  const pwmMaxDuty = getAnalogMaxDuty(pwmRes);
+  const livePercent = isAnalogOut ? analogDutyToPercent(rawAnalog, pwmRes) : isPinOn ? 100 : 0;
+
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1">
+        <Label htmlFor={`${baseId}-title`} className="text-xs font-semibold text-text-secondary">
+          نام قطعه
+        </Label>
+        <Input
+          id={`${baseId}-title`}
+          value={segment.title}
+          onChange={(e) => onUpdateSegmentTitle(segment.id, e.target.value)}
+          className="h-9 bg-bg-primary text-xs"
+        />
+      </div>
+
+      <div className="rounded-lg border border-border-color/70 bg-bg-primary/60 p-2.5 text-xs">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-text-muted">پایه سخت‌افزاری:</span>
+          <span dir="ltr" className="font-mono font-bold text-accent3">
+            {formatSegmentPinLabel(segment)}
+          </span>
+        </div>
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <span className="text-text-muted">گروه:</span>
+          <span className="font-semibold text-text-primary">{segment.group || "عمومی"}</span>
+        </div>
+      </div>
+
+      {!isInput && (
+        <div className="space-y-2.5 rounded-xl border border-border-color/80 bg-bg-primary/45 p-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-text-primary">کنترل زنده</span>
+            <Button
+              type="button"
+              size="sm"
+              variant={isPinOn ? "accent" : "outline"}
+              onClick={() => onTogglePin(segment.pin)}
+              className="h-8 text-xs"
+            >
+              {isPinOn ? "روشن (کلیک برای خاموش)" : "خاموش (کلیک برای روشن)"}
+            </Button>
+          </div>
+
+          {isAnalogOut && (
+            <div className="space-y-1 pt-1">
+              <DashboardSlider
+                defaultVariant="fluid"
+                label="شدت خروجی PWM"
+                value={livePercent}
+                min={0}
+                max={100}
+                step={1}
+                format={(val) => `${Math.round(val)}%`}
+                onChange={(pct) => onSetPinAnalog(segment.pin, percentToAnalogDuty(pct, pwmRes))}
+              />
+            </div>
+          )}
+
+          {!isAnalogOut && (
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <span className="text-[11px] text-text-secondary">حالت عملکرد:</span>
+              <div className="flex gap-1">
+                {(["switch", "push"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => onUpdateSegmentMode(segment.id, mode)}
+                    className={`cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
+                      (segment.mode ?? "switch") === mode
+                        ? "border-accent3 bg-accent3/15 text-accent3"
+                        : "border-border-color bg-bg-primary text-text-muted"
+                    }`}
+                  >
+                    {mode === "switch" ? "کلید (Switch)" : "لحظه‌ای (Push)"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <span className="text-[11px] text-text-secondary">دسته‌بندی:</span>
+            <div className="flex gap-1">
+              {(["other", "lighting"] as const).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => onUpdateOutputCategory(segment.id, cat)}
+                  className={`cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
+                    (segment.outputCategory ?? (isLightingOutputSegment(segment) ? "lighting" : "other")) === cat
+                      ? "border-accent3 bg-accent3/15 text-accent3"
+                      : "border-border-color bg-bg-primary text-text-muted"
+                  }`}
+                >
+                  {cat === "lighting" ? "تجهیز روشنایی" : "سایر خروجی‌ها"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {isAnalogOut && (
+            <p className="text-[10px] text-text-muted">
+              رزولوشن: {pwmRes}-بیتی (بیشینه خام: {pwmMaxDuty})
+            </p>
+          )}
+        </div>
+      )}
+
+      {isInput && (
+        <div className="space-y-2 rounded-xl border border-accent3/35 bg-accent3/5 p-2.5">
+          <div className="text-xs font-bold text-text-primary">
+            {isAnalogIn ? "سنسور / ورودی آنالوگ" : "ورودی دیجیتال برد"}
+          </div>
+          <p className="text-[11px] leading-relaxed text-text-secondary">
+            {isAnalogIn
+              ? `مقدار زنده: ${rawAnalog} · تعداد بازه‌های فعال: ${segment.rule?.analogRanges?.length ?? 0}`
+              : `تعداد اکشن‌ها: ${(segment.rule?.highActions?.length ?? 0) + (segment.rule?.lowActions?.length ?? 0)}`}
+          </p>
+          <Button
+            type="button"
+            variant="accent"
+            size="sm"
+            onClick={() => onOpenBoardRules(segment.id)}
+            className="w-full gap-1.5 text-xs"
+          >
+            <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+            <span>ویرایش گرافیکی شرط‌های برد این قطعه</span>
+          </Button>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between border-t border-border-color pt-3">
+        <span className="text-[11px] text-text-muted">حذف قطعه از سخت‌افزار و داشبورد</span>
+        <DeleteButton
+          size="sm"
+          resetAfter={0}
+          onConfirm={() => onRemoveSegment(segment)}
+          label={`حذف ${segment.title}`}
+        />
+      </div>
+    </div>
+  );
+}
+
+interface MacroInspectorProps {
+  macro: Macro;
+  segments: readonly Segment[];
+  pinsPwmResolution: Readonly<Record<string, number>>;
+  onExecuteMacro: (macro: Macro) => void;
+  onUpdateMacro: (macroId: string, updater: (prev: Macro) => Macro) => void;
+  onDeleteMacro: (macroId: string) => void;
+}
+
+export function MacroNodeInspector({
+  macro,
+  segments,
+  pinsPwmResolution,
+  onExecuteMacro,
+  onUpdateMacro,
+  onDeleteMacro,
+}: MacroInspectorProps) {
+  const baseId = useId();
+  const controllableOutputs = segments.filter(isControllableMacroOutput);
+
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1">
+        <Label htmlFor={`${baseId}-mtitle`} className="text-xs font-semibold text-text-secondary">
+          عنوان دکمه سفارشی
+        </Label>
+        <Input
+          id={`${baseId}-mtitle`}
+          value={macro.title}
+          maxLength={40}
+          onChange={(e) =>
+            onUpdateMacro(macro.id, (cur) => ({ ...cur, title: e.target.value }))
+          }
+          className="h-9 bg-bg-primary text-xs"
+        />
+      </div>
+
+      <DashboardIconPicker
+        label="آیکون یا ایموجی دکمه"
+        isOptional
+        selectedIcon={macro.icon ?? ""}
+        onSelectIcon={(icon) => onUpdateMacro(macro.id, (cur) => ({ ...cur, icon }))}
+        allowCustomText
+        inputId={`${baseId}-micon`}
+      />
+
+      <Button
+        type="button"
+        variant="accent"
+        size="sm"
+        onClick={() => onExecuteMacro(macro)}
+        className="w-full gap-1.5 text-xs font-bold"
+      >
+        <Play className="size-3.5" aria-hidden="true" />
+        <span>اجرای آزمایشی این دکمه</span>
+      </Button>
+
+      <div className="space-y-2 border-t border-border-color pt-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold text-text-primary">
+            خروجی‌های متصل ({macro.actions.length})
+          </span>
+          <span className="text-[10px] text-text-muted">یا با سیم از بوم وصل کن</span>
+        </div>
+
+        {macro.actions.map((act, idx) => {
+          const targetSeg = segments.find((s) => s.pin.trim() === act.targetPin.trim());
+          const isAnalog = Boolean(targetSeg && isAnalogOutputSegment(targetSeg));
+
+          const res = clampPwmResolution(
+            pinsPwmResolution[act.targetPin] ?? targetSeg?.pwmResolution,
+          );
+
+          const pct =
+            act.targetValue !== null &&
+            act.targetValue !== undefined &&
+            Number.isFinite(act.targetValue)
+              ? analogDutyToPercent(act.targetValue, res)
+              : act.actionOn
+                ? 100
+                : 0;
+
+          return (
+            <div
+              key={`${act.targetPin}-${idx}`}
+              className="space-y-1.5 rounded-lg border border-border-color bg-bg-primary/60 p-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-xs font-semibold text-text-primary">
+                  {act.actionKind === "http"
+                    ? `HTTP: ${act.httpRequest?.url ?? ""}`
+                    : targetSeg?.title ?? `GPIO ${act.targetPin}`}
+                </span>
+                <div className="flex items-center gap-1">
+                  {act.actionKind !== "http" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateMacro(macro.id, (cur) => ({
+                          ...cur,
+                          actions: cur.actions.map((item, aIdx) =>
+                            aIdx === idx ? { ...item, actionOn: !item.actionOn } : item,
+                          ),
+                        }))
+                      }
+                      className={`cursor-pointer rounded px-2 py-0.5 text-[10px] font-bold ${
+                        act.actionOn
+                          ? "bg-success/15 text-success"
+                          : "bg-warning/15 text-warning"
+                      }`}
+                    >
+                      {act.actionOn ? "روشن" : "خاموش"}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="حذف عملیات"
+                    onClick={() =>
+                      onUpdateMacro(macro.id, (cur) => ({
+                        ...cur,
+                        actions: cur.actions.filter((_, aIdx) => aIdx !== idx),
+                      }))
+                    }
+                    className="grid size-6 cursor-pointer place-items-center rounded text-text-muted hover:bg-destructive-soft hover:text-destructive"
+                  >
+                    <Trash2 className="size-3" />
+                  </button>
+                </div>
+              </div>
+
+              {isAnalog && act.actionKind !== "http" && (
+                <DashboardSlider
+                  defaultVariant="fluid"
+                  value={pct}
+                  min={0}
+                  max={100}
+                  step={1}
+                  format={(val) => `${Math.round(val)}%`}
+                  onChange={(nextPct) =>
+                    onUpdateMacro(macro.id, (cur) => ({
+                      ...cur,
+                      actions: cur.actions.map((item, aIdx) =>
+                        aIdx === idx
+                          ? {
+                              ...item,
+                              analogMode: "set",
+                              actionOn: nextPct > 0,
+                              targetValue: percentToAnalogDuty(nextPct, res),
+                            }
+                          : item,
+                      ),
+                    }))
+                  }
+                />
+              )}
+            </div>
+          );
+        })}
+
+        {controllableOutputs.length > 0 && (
+          <div className="flex flex-wrap gap-1 pt-1">
+            {controllableOutputs.map((seg) => (
+              <button
+                key={seg.id}
+                type="button"
+                onClick={() => {
+                  const cleanPin = seg.pin.trim();
+                  const isAnalog = isAnalogOutputSegment(seg);
+
+                  const res = clampPwmResolution(
+                    pinsPwmResolution[cleanPin] ?? seg.pwmResolution,
+                  );
+
+                  onUpdateMacro(macro.id, (cur) => ({
+                    ...cur,
+                    actions: [
+                      ...cur.actions,
+                      {
+                        actionKind: "segment",
+                        targetPin: cleanPin,
+                        actionOn: true,
+                        analogMode: isAnalog ? "set" : undefined,
+                        targetValue: isAnalog ? percentToAnalogDuty(80, res) : null,
+                      },
+                    ],
+                  }));
+                }}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-border-color bg-bg-main px-2 py-1 text-[10px] font-semibold text-text-secondary hover:border-accent3 hover:text-accent3"
+              >
+                <Plus className="size-3" />
+                <span>{seg.title}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center justify-between border-t border-border-color pt-3">
+        <span className="text-[11px] text-text-muted">حذف این دکمه سفارشی</span>
+        <DeleteButton
+          size="sm"
+          resetAfter={0}
+          onConfirm={() => onDeleteMacro(macro.id)}
+          label={`حذف ${macro.title}`}
+        />
+      </div>
+    </div>
+  );
+}
+
+interface VoiceInspectorProps {
+  command: VoiceCommand;
+  segments: readonly Segment[];
+  macros: readonly Macro[];
+  onUpdateCommand: (id: string, updater: (prev: VoiceCommand) => VoiceCommand) => void;
+  onDeleteCommand: (id: string) => void;
+}
+
+export function VoiceNodeInspector({
+  command,
+  segments,
+  macros,
+  onUpdateCommand,
+  onDeleteCommand,
+}: VoiceInspectorProps) {
+  const baseId = useId();
+  const outputs = segments.filter((s) => !isReadOnlyInputSegment(s) && s.type !== "placeholder");
+
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1">
+        <Label htmlFor={`${baseId}-vphrase`} className="text-xs font-semibold text-text-secondary">
+          عبارت فرمان صوتی
+        </Label>
+        <Input
+          id={`${baseId}-vphrase`}
+          value={command.phrase}
+          onChange={(e) =>
+            onUpdateCommand(command.id, (cur) => ({ ...cur, phrase: e.target.value }))
+          }
+          placeholder="مثال: چراغ حال را روشن کن"
+          className="h-9 bg-bg-primary text-xs"
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-text-secondary">نوع تطابق:</span>
+        <div className="flex gap-1">
+          {(["semantic", "exact"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() =>
+                onUpdateCommand(command.id, (cur) => ({ ...cur, matchingMode: mode }))
+              }
+              className={`cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
+                (command.matchingMode ?? "semantic") === mode
+                  ? "border-accent3 bg-accent3/15 text-accent3"
+                  : "border-border-color bg-bg-primary text-text-muted"
+              }`}
+            >
+              {mode === "semantic" ? "هوشمند / معنایی" : "تطابق دقیق"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-2 border-t border-border-color pt-2.5">
+        <span className="block text-xs font-bold text-text-primary">
+          عملیات فرمان ({command.actions.length})
+        </span>
+
+        {command.actions.map((act, idx) => {
+          const macroTarget = act.targetMacro
+            ? macros.find((m) => m.id === act.targetMacro)
+            : undefined;
+
+          const segTarget = act.targetPin
+            ? segments.find((s) => s.pin.trim() === act.targetPin?.trim())
+            : undefined;
+
+          return (
+            <div
+              key={`${act.targetPin ?? act.targetMacro ?? "act"}-${idx}`}
+              className="flex items-center justify-between gap-2 rounded-lg border border-border-color bg-bg-primary/60 p-2 text-xs"
+            >
+              <span className="truncate font-semibold text-text-primary">
+                {macroTarget
+                  ? `دکمه: ${macroTarget.title}`
+                  : segTarget?.title ?? `GPIO ${act.targetPin ?? "?"}`}
+              </span>
+              <div className="flex items-center gap-1">
+                {!macroTarget && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateCommand(command.id, (cur) => ({
+                        ...cur,
+                        actions: cur.actions.map((item, aIdx) =>
+                          aIdx === idx
+                            ? { ...item, actionOn: item.actionOn === false }
+                            : item,
+                        ),
+                      }))
+                    }
+                    className={`cursor-pointer rounded px-2 py-0.5 text-[10px] font-bold ${
+                      act.actionOn === false
+                        ? "bg-warning/15 text-warning"
+                        : "bg-success/15 text-success"
+                    }`}
+                  >
+                    {act.actionOn === false ? "خاموش" : "روشن"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label="حذف عملیات فرمان"
+                  onClick={() =>
+                    onUpdateCommand(command.id, (cur) => ({
+                      ...cur,
+                      actions: cur.actions.filter((_, aIdx) => aIdx !== idx),
+                    }))
+                  }
+                  className="grid size-6 cursor-pointer place-items-center rounded text-text-muted hover:bg-destructive-soft hover:text-destructive"
+                >
+                  <Trash2 className="size-3" />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+
+        <div className="flex flex-wrap gap-1 pt-1">
+          {outputs.map((seg) => (
+            <button
+              key={seg.id}
+              type="button"
+              onClick={() =>
+                onUpdateCommand(command.id, (cur) => ({
+                  ...cur,
+                  actions: [...cur.actions, { targetPin: seg.pin.trim(), actionOn: true }],
+                }))
+              }
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-border-color bg-bg-main px-2 py-1 text-[10px] font-semibold text-text-secondary hover:border-accent3 hover:text-accent3"
+            >
+              <Plus className="size-3" />
+              <span>{seg.title}</span>
+            </button>
+          ))}
+          {macros.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() =>
+                onUpdateCommand(command.id, (cur) => ({
+                  ...cur,
+                  actions: [...cur.actions, { targetMacro: m.id }],
+                }))
+              }
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-accent3/50 bg-accent3/5 px-2 py-1 text-[10px] font-semibold text-accent3"
+            >
+              <Plus className="size-3" />
+              <span>دکمه: {m.title}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between border-t border-border-color pt-3">
+        <span className="text-[11px] text-text-muted">حذف این فرمان صوتی</span>
+        <DeleteButton
+          size="sm"
+          resetAfter={0}
+          onConfirm={() => onDeleteCommand(command.id)}
+          label={`حذف ${command.phrase}`}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function LightingNodeInspector({
+  snapshot,
+  segments,
+}: {
+  snapshot: LightingEngineSnapshot;
+  segments: readonly Segment[];
+}) {
+  const lightingSegments = segments.filter((s) => isLightingOutputSegment(s));
+  const { config, isRunning } = snapshot;
+
+  return (
+    <div className="space-y-3">
+      <Button
+        type="button"
+        variant={isRunning ? "destructive" : "accent"}
+        size="sm"
+        disabled={!isRunning && config.selectedSegmentIds.length === 0}
+        onClick={() => (isRunning ? stopFlasher() : startFlasher())}
+        className="w-full gap-1.5 text-xs font-bold"
+      >
+        {isRunning ? (
+          <>
+            <Square className="size-3.5" aria-hidden="true" />
+            <span>توقف رقص نور</span>
+          </>
+        ) : (
+          <>
+            <Play className="size-3.5" aria-hidden="true" />
+            <span>شروع رقص نور</span>
+          </>
+        )}
+      </Button>
+
+      <div className="space-y-1.5">
+        <span className="block text-xs font-bold text-text-primary">الگوی افکت</span>
+        <div className="grid grid-cols-2 gap-1.5">
+          {FLASHER_EFFECT_META.map((effect) => {
+            const active = config.effectId === effect.id;
+
+            return (
+              <button
+                key={effect.id}
+                type="button"
+                onClick={() => updateFlasherConfig({ effectId: effect.id })}
+                className={`cursor-pointer rounded-lg border px-2 py-1.5 text-start transition-colors ${
+                  active
+                    ? "border-accent3 bg-accent3/15 text-accent3"
+                    : "border-border-color bg-bg-primary text-text-secondary hover:border-accent3/50"
+                }`}
+              >
+                <div className="text-[11px] font-bold">{effect.title}</div>
+                <div className="text-[9px] text-text-muted">{effect.badge}</div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <span className="block text-xs font-bold text-text-primary">بازه شدت نور (%)</span>
+        <AnalogRangeBarSlider
+          compact
+          domainMin={0}
+          domainMax={100}
+          minValue={config.minPercent}
+          maxValue={config.maxPercent}
+          unit="%"
+          precision={0}
+          tone="warning"
+          ariaLabelPrefix="بازه شدت رقص نور"
+          onRangeChange={(minPercent, maxPercent) => updateFlasherConfig({ minPercent, maxPercent })}
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <span className="block text-xs font-bold text-text-primary">سرعت (میلی‌ثانیه)</span>
+        <DashboardSlider
+          defaultVariant="fluid"
+          value={config.intervalMs}
+          min={MIN_FLASHER_INTERVAL_MS}
+          max={MAX_FLASHER_INTERVAL_MS}
+          step={50}
+          format={(ms) => `${Math.round(ms)}ms`}
+          onChange={(intervalMs) => updateFlasherConfig({ intervalMs })}
+        />
+        <div className="flex flex-wrap gap-1">
+          {SPEED_PRESETS.map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              onClick={() => updateFlasherConfig({ intervalMs: preset.intervalMs })}
+              className={`cursor-pointer rounded-md border px-2 py-0.5 text-[10px] font-semibold ${
+                config.intervalMs === preset.intervalMs
+                  ? "border-accent3 bg-accent3/15 text-accent3"
+                  : "border-border-color bg-bg-primary text-text-muted"
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-1.5 border-t border-border-color pt-2">
+        <span className="block text-xs font-bold text-text-primary">
+          چراغ‌های متصل ({config.selectedSegmentIds.length})
+        </span>
+        {lightingSegments.length === 0 ? (
+          <p className="text-[11px] text-text-muted">
+            هیچ سگمنت با دسته‌بندی «روشنایی» تعریف نشده است. روی یک خروجی کلیک کن و دسته‌بندی آن را به روشنایی تغییر بده.
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-1">
+            {lightingSegments.map((seg) => {
+              const selected = config.selectedSegmentIds.includes(seg.id);
+
+              return (
+                <button
+                  key={seg.id}
+                  type="button"
+                  onClick={() => {
+                    const next = selected
+                      ? config.selectedSegmentIds.filter((id) => id !== seg.id)
+                      : [...config.selectedSegmentIds, seg.id];
+
+                    updateFlasherConfig({ selectedSegmentIds: next });
+                  }}
+                  className={`cursor-pointer rounded-md border px-2 py-1 text-[11px] font-semibold ${
+                    selected
+                      ? "border-success/60 bg-success/15 text-success"
+                      : "border-border-color bg-bg-primary text-text-muted"
+                  }`}
+                >
+                  {seg.title}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-1 border-t border-border-color pt-2">
+        <span className="block text-[11px] text-text-secondary">رفتار هنگام توقف</span>
+        <div className="grid grid-cols-3 gap-1">
+          {STOP_BEHAVIOR_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => updateFlasherConfig({ stopBehavior: opt.value })}
+              className={`cursor-pointer rounded-md border px-1.5 py-1 text-[10px] font-semibold ${
+                config.stopBehavior === opt.value
+                  ? "border-accent3 bg-accent3/15 text-accent3"
+                  : "border-border-color bg-bg-primary text-text-muted"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function SystemSettingsNodeInspector({
+  onSyncCloud,
+  onOpenSettingsTab,
+}: {
+  onSyncCloud: () => void;
+  onOpenSettingsTab: (tab: string) => void;
+}) {
+  const isDark = useIoTStore((s) => s.isDark);
+  const toggleTheme = useIoTStore((s) => s.toggleTheme);
+  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
+  const setAnimationsEnabled = useIoTStore((s) => s.setAnimationsEnabled);
+  const manualSaveMode = useIoTStore((s) => s.manualSaveMode);
+  const setManualSaveMode = useIoTStore((s) => s.setManualSaveMode);
+  const headerTitle = useIoTStore((s) => s.headerTitle);
+  const setHeaderTitle = useIoTStore((s) => s.setHeaderTitle);
+  const workspaceDisplayMode = useIoTStore((s) => s.workspaceDisplayMode);
+  const setWorkspaceDisplayMode = useIoTStore((s) => s.setWorkspaceDisplayMode);
+  const reduceMotion = useDashboardReducedMotion();
+  const titleId = useId();
+
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1">
+        <Label htmlFor={titleId} className="text-xs font-semibold text-text-secondary">
+          عنوان داشبورد
+        </Label>
+        <Input
+          id={titleId}
+          value={headerTitle}
+          onChange={(e) => setHeaderTitle(e.target.value)}
+          className="h-9 bg-bg-primary text-xs"
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <span className="block text-xs font-semibold text-text-secondary">فرم نمایش خانه</span>
+        <div className="grid grid-cols-2 gap-1.5">
+          {(
+            [
+              { id: "grid", label: "شبکه‌ای" },
+              { id: "trellis", label: "ترلیس" },
+              { id: "canvas", label: "بوم آزاد" },
+              { id: "spatial", label: "سه‌بعدی" },
+            ] as const
+          ).map((mode) => (
+            <button
+              key={mode.id}
+              type="button"
+              onClick={() => setWorkspaceDisplayMode(mode.id)}
+              className={`cursor-pointer rounded-md border px-2 py-1.5 text-[11px] font-semibold ${
+                workspaceDisplayMode === mode.id
+                  ? "border-accent3 bg-accent3/15 text-accent3"
+                  : "border-border-color bg-bg-primary text-text-muted"
+              }`}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-2 rounded-xl border border-border-color bg-bg-primary/60 p-2.5">
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="flex w-full cursor-pointer items-center justify-between text-xs font-semibold text-text-primary"
+        >
+          <span>تم تیره</span>
+          <GrainToggleEffect
+            value={isDark}
+            size="xs"
+            onColor="var(--accent3)"
+            offColor="var(--bg-main)"
+            reducedMotion={reduceMotion}
+          />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setAnimationsEnabled(!animationsEnabled)}
+          className="flex w-full cursor-pointer items-center justify-between text-xs font-semibold text-text-primary"
+        >
+          <span>انیمیشن‌های رابط کاربری</span>
+          <GrainToggleEffect
+            value={animationsEnabled}
+            size="xs"
+            onColor="var(--accent3)"
+            offColor="var(--bg-main)"
+            reducedMotion={reduceMotion}
+          />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setManualSaveMode(!manualSaveMode)}
+          className="flex w-full cursor-pointer items-center justify-between text-xs font-semibold text-text-primary"
+        >
+          <span>حالت ذخیره دستی</span>
+          <GrainToggleEffect
+            value={manualSaveMode}
+            size="xs"
+            onColor="var(--warning)"
+            offColor="var(--bg-main)"
+            reducedMotion={reduceMotion}
+          />
+        </button>
+      </div>
+
+      <Button
+        type="button"
+        variant="accent"
+        size="sm"
+        onClick={onSyncCloud}
+        className="w-full gap-1.5 text-xs font-bold"
+      >
+        <RefreshCw className="size-3.5" aria-hidden="true" />
+        <span>ذخیره و همگام‌سازی فوری تنظیمات</span>
+      </Button>
+
+      <div className="grid grid-cols-2 gap-1.5 border-t border-border-color pt-2">
+        <button
+          type="button"
+          onClick={() => onOpenSettingsTab("mqtt")}
+          className="cursor-pointer rounded-md border border-border-color bg-bg-primary px-2 py-1.5 text-[11px] font-semibold text-text-secondary hover:border-accent3 hover:text-accent3"
+        >
+          تنظیمات MQTT
+        </button>
+        <button
+          type="button"
+          onClick={() => onOpenSettingsTab("wifi")}
+          className="cursor-pointer rounded-md border border-border-color bg-bg-primary px-2 py-1.5 text-[11px] font-semibold text-text-secondary hover:border-accent3 hover:text-accent3"
+        >
+          تنظیمات Wi-Fi
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function AutomationSummaryInspector({
+  automation,
+  onToggleEnabled,
+  onOpenWorkflows,
+  onDeleteAutomation,
+}: {
+  automation: Automation;
+  onToggleEnabled: () => void;
+  onOpenWorkflows: () => void;
+  onDeleteAutomation: () => void;
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="rounded-lg border border-border-color bg-bg-primary/60 p-2.5 text-xs">
+        <div className="font-bold text-text-primary">{automation.title}</div>
+        <div className="mt-1 text-text-muted">
+          زمان: {automation.time} · {automation.actions.length} عملیات
+        </div>
+      </div>
+
+      <Button
+        type="button"
+        variant={automation.enabled ? "outline" : "accent"}
+        size="sm"
+        onClick={onToggleEnabled}
+        className="w-full text-xs"
+      >
+        {automation.enabled ? "غیرفعال کردن اتوماسیون" : "فعال کردن اتوماسیون"}
+      </Button>
+
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={onOpenWorkflows}
+        className="w-full text-xs"
+      >
+        باز کردن بوم گردش‌های کاری
+      </Button>
+
+      <div className="flex items-center justify-between border-t border-border-color pt-3">
+        <span className="text-[11px] text-text-muted">حذف اتوماسیون</span>
+        <DeleteButton
+          size="sm"
+          resetAfter={0}
+          onConfirm={onDeleteAutomation}
+          label={`حذف ${automation.title}`}
+        />
+      </div>
+    </div>
+  );
+}

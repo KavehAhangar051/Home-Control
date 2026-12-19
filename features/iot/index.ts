@@ -4,6 +4,7 @@
  */
 
 export { default as NodePerimeterSpark } from "./components/canvas/NodePerimeterSpark";
+export { useSheetViewportGestures } from "./components/canvas/useSheetViewportGestures";
 export {
   ActionConditionsEditor,
   RuleGuardConditionsEditor,
@@ -17,7 +18,10 @@ export {
 
 export { default as WorkspaceSkeleton } from "./components/workspace/components/WorkspaceSkeleton";
 
-export { persistStoreConfigToCloudflare } from "./hooks/achaemenidState/core/buildEspConfig";
+export {
+  persistLocalEspConfigSnapshot,
+  persistStoreConfigToCloudflare,
+} from "./hooks/achaemenidState/core/buildEspConfig";
 
 export {
   validateAnalogRangeRuleList,
@@ -79,6 +83,10 @@ export * from "./services/mqtt/init";
 export * from "./services/mqtt/pinPublishers";
 export * from "./services/mqtt/segmentPublishers";
 export * from "./services/mqtt/systemPublishers";
+export {
+  saveSegmentRuleEdits,
+  segmentRuleScope,
+} from "./services/segmentRuleJournal";
 export {
   applySharedPersonalizationSnapshot,
   buildSharedPersonalizationSnapshot,

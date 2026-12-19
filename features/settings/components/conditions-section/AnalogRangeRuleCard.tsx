@@ -4,13 +4,13 @@ import { useId } from "react";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { DeleteButton } from "@/components/ui/delete-button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { AnalogRangeRule, Segment } from "@/features/iot";
 import { RuleGuardConditionsEditor, useIoTStore } from "@/features/iot";
 import { triggerHaptic } from "@/lib/haptics";
 import { AnalogRangeActionsEditor } from "./AnalogRangeActionsEditor";
+import { AnalogRangeBarSlider } from "./AnalogRangeBarSlider";
 import { AnalogRangeProportionalEditor } from "./AnalogRangeProportionalEditor";
 
 const GAUGE_TONES = ["accent", "success", "warning", "danger", "neutral"] as const;
@@ -19,6 +19,7 @@ interface AnalogRangeRuleCardProps {
   rule: AnalogRangeRule;
   index: number;
   inputPin: string;
+  minAdcValue?: number;
   maxAdcValue: number;
   liveValue: number;
   valueUnit?: string;
@@ -33,6 +34,7 @@ export function AnalogRangeRuleCard({
   rule,
   index,
   inputPin,
+  minAdcValue = 0,
   maxAdcValue,
   liveValue,
   valueUnit = "ADC",
@@ -44,46 +46,34 @@ export function AnalogRangeRuleCard({
 }: AnalogRangeRuleCardProps) {
   const baseId = useId();
   const reduceMotion = useDashboardReducedMotion();
-  const minId = `${baseId}-min`;
-  const maxId = `${baseId}-max`;
-  const hystId = `${baseId}-hyst`;
-  const boundsHintId = `${baseId}-bounds-hint`;
 
   const segments = useIoTStore((state) => state.segments);
 
   const isEnabled = rule.enabled !== false;
+  const triggerOnBoot = rule.triggerOnBoot === true;
 
   const workerGuard =
     rule.conditions?.some(
       (condition) => condition.enabled !== false && condition.parameter === "time_range",
     ) ?? false;
 
+  const domainSpan = Math.max(1, maxAdcValue - minAdcValue);
+
   const maxHysteresis =
-    maxHysteresisOverride ?? (valuePrecision > 0 ? maxAdcValue / 2 : Math.floor(maxAdcValue / 2));
+    maxHysteresisOverride ?? (valuePrecision > 0 ? domainSpan / 2 : Math.floor(domainSpan / 2));
 
   const lowBound = Math.min(rule.minValue, rule.maxValue);
   const highBound = Math.max(rule.minValue, rule.maxValue);
-  const isInvertedBounds = rule.minValue > rule.maxValue;
   const isCurrentlyActive = isEnabled && liveValue >= lowBound && liveValue <= highBound;
-
-  const minPercent = Math.round((rule.minValue / maxAdcValue) * 100);
-  const maxPercent = Math.round((rule.maxValue / maxAdcValue) * 100);
-  const leftTrackPct = Math.min(100, Math.max(0, (lowBound / maxAdcValue) * 100));
-
-  const widthTrackPct = Math.max(
-    2,
-    Math.min(100 - leftTrackPct, ((highBound - lowBound) / maxAdcValue) * 100),
-  );
 
   return (
     <div
-      className={`rounded-lg border border-transparent p-2.5 ring-1 ring-inset transition-colors ${
-        isCurrentlyActive
+      className={`rounded-lg border border-transparent p-2.5 ring-1 ring-inset transition-colors ${isCurrentlyActive
           ? "bg-success/5 ring-success/40"
           : isEnabled
             ? "bg-bg-primary/45 ring-border-color/60"
             : "bg-bg-primary/25 ring-border-color/40"
-      }`}
+        }`}
     >
       {/* Header Row: Index, Live Range Status, Enable Toggle, Delete */}
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 sm:mb-4 sm:gap-3">
@@ -98,11 +88,10 @@ export function AnalogRangeRuleCard({
             </span>
           ) : (
             <span
-              className={`inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium sm:text-xs ${
-                isEnabled
+              className={`inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium sm:text-xs ${isEnabled
                   ? "border-border-color bg-bg-primary text-text-muted"
                   : "border-border-color/70 bg-bg-primary/60 text-text-muted"
-              }`}
+                }`}
             >
               {isEnabled ? "در انتظار ورود به بازه" : "این بازه غیرفعال است"}
             </span>
@@ -126,11 +115,10 @@ export function AnalogRangeRuleCard({
               onUpdate({ enabled: nextEnabled });
               triggerHaptic(nextEnabled ? "toggleOn" : "toggleOff");
             }}
-            className={`inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 sm:text-xs ${
-              isEnabled
+            className={`inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 sm:text-xs ${isEnabled
                 ? "border-accent3/50 bg-accent3/15 text-accent3"
                 : "border-border-color bg-bg-primary text-text-muted"
-            }`}
+              }`}
           >
             <span>{isEnabled ? "فعال" : "غیرفعال"}</span>
             <GrainToggleEffect
@@ -150,189 +138,61 @@ export function AnalogRangeRuleCard({
         </div>
       </div>
 
-      <div className="mb-2 space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:gap-x-3">
-          <span className="text-xs font-semibold text-text-secondary sm:text-xs">
-            محدوده اندازه‌گیری
-          </span>
-          <span className="text-xs text-text-muted sm:text-xs">
-            مقدار فعلی:
-            <b dir="ltr" className="ms-1 font-mono tabular-nums text-text-primary">
-              {liveValue.toFixed(valuePrecision)} {valueUnit}
-            </b>
-          </span>
-        </div>
-        <div
-          dir="ltr"
-          aria-hidden="true"
-          className="relative h-3 w-full overflow-hidden rounded-full border border-border-color bg-card-bg-solid"
-        >
-          <div
-            className={`absolute inset-y-0 rounded-full transition-colors ${
-              isCurrentlyActive ? "bg-success/80" : "bg-accent3/65"
-            }`}
-            style={{
-              left: `${leftTrackPct}%`,
-              width: `${widthTrackPct}%`,
+      <div className="mb-2.5 space-y-2">
+        <AnalogRangeBarSlider
+          domainMin={minAdcValue}
+          domainMax={maxAdcValue}
+          minValue={rule.minValue}
+          maxValue={rule.maxValue}
+          hysteresis={rule.hysteresis}
+          maxHysteresis={maxHysteresis}
+          liveValue={liveValue}
+          unit={valueUnit}
+          precision={valuePrecision}
+          tone={rule.gaugeTone ?? "success"}
+          ariaLabelPrefix={`بازه ${index + 1}`}
+          onRangeChange={(minValue, maxValue) => onUpdate({ minValue, maxValue })}
+          onHysteresisChange={(hysteresis) => onUpdate({ hysteresis })}
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-color/60 bg-card-bg-solid/55 px-2.5 py-2">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <span className="block text-xs font-semibold text-text-primary">
+              شرط درون بازه در شروع / ریست
+            </span>
+            <p className="text-[11px] leading-snug text-text-muted">
+              اگر دستگاه هنگام روشن‌شدن یا ریست از قبل داخل این بازه باشد، عملیات ورود بلافاصله اجرا
+              شود.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={triggerOnBoot}
+            aria-label={`شرط درون بازه در شروع برای بازه ${index + 1}`}
+            onClick={() => {
+              const nextBoot = !triggerOnBoot;
+              onUpdate({ triggerOnBoot: nextBoot });
+              triggerHaptic(nextBoot ? "toggleOn" : "toggleOff");
             }}
-          />
-          <span
-            className="absolute inset-y-[-2px] z-10 w-0.5 rounded-full bg-text-primary shadow-[0_0_0_1px_var(--bg-main)]"
-            style={{ left: `${Math.min(99.5, Math.max(0, (liveValue / maxAdcValue) * 100))}%` }}
-          />
-        </div>
-        <div
-          dir="ltr"
-          className="flex items-center justify-between font-mono text-xs tabular-nums text-text-muted"
-        >
-          <span>0 {valueUnit}</span>
-          <span>
-            {maxAdcValue} {valueUnit}
-          </span>
+            className={`inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-semibold transition-colors ${triggerOnBoot
+                ? "border-success/50 bg-success/15 text-success"
+                : "border-border-color bg-bg-primary text-text-muted"
+              }`}
+          >
+            <span>{triggerOnBoot ? "فعال" : "خاموش"}</span>
+            <GrainToggleEffect
+              value={triggerOnBoot}
+              size="xs"
+              onColor="var(--success)"
+              offColor="var(--bg-main)"
+              reducedMotion={reduceMotion}
+            />
+          </button>
         </div>
       </div>
 
       <div className="grid gap-2 text-xs sm:gap-2.5 sm:text-xs">
-        <section aria-label="تنظیم محدوده شرط" className="space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
-            <h5 className="heading-subgroup">حدود فعال شدن شرط</h5>
-            <span className="text-xs text-text-muted">{valueUnit}</span>
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2">
-            <div className="min-w-0 space-y-1">
-              <div className="flex min-h-3.5 items-center justify-between gap-1">
-                <Label
-                  htmlFor={minId}
-                  className="truncate text-xs font-medium leading-snug text-text-secondary sm:text-xs"
-                >
-                  حداقل ({valueUnit})
-                </Label>
-                <span
-                  dir="ltr"
-                  className="font-mono text-xs tabular-nums text-text-muted sm:text-xs"
-                >
-                  {minPercent}%
-                </span>
-              </div>
-              <Input
-                id={minId}
-                aria-label={`حداقل مقدار بازه ${index + 1}`}
-                aria-invalid={isInvertedBounds}
-                aria-describedby={isInvertedBounds ? boundsHintId : undefined}
-                type="number"
-                dir="ltr"
-                min={0}
-                max={maxAdcValue}
-                step={valuePrecision > 0 ? 0.1 : 1}
-                value={Number(rule.minValue.toFixed(valuePrecision))}
-                onChange={(e) => {
-                  const parsed =
-                    valuePrecision > 0
-                      ? Number.parseFloat(e.target.value)
-                      : Number.parseInt(e.target.value, 10);
-
-                  const next = Number.isFinite(parsed)
-                    ? Math.min(maxAdcValue, Math.max(0, parsed))
-                    : 0;
-
-                  onUpdate({ minValue: next });
-                }}
-                className="min-h-11 rounded-lg bg-card-bg-solid px-2 text-left font-mono text-base tabular-nums sm:min-h-11 sm:text-sm"
-              />
-            </div>
-
-            <div className="min-w-0 space-y-1">
-              <div className="flex min-h-3.5 items-center justify-between gap-1">
-                <Label
-                  htmlFor={maxId}
-                  className="truncate text-xs font-medium leading-snug text-text-secondary sm:text-xs"
-                >
-                  حداکثر ({valueUnit})
-                </Label>
-                <span
-                  dir="ltr"
-                  className="font-mono text-xs tabular-nums text-text-muted sm:text-xs"
-                >
-                  {maxPercent}%
-                </span>
-              </div>
-              <Input
-                id={maxId}
-                aria-label={`حداکثر مقدار بازه ${index + 1}`}
-                aria-invalid={isInvertedBounds}
-                aria-describedby={isInvertedBounds ? boundsHintId : undefined}
-                type="number"
-                dir="ltr"
-                min={0}
-                max={maxAdcValue}
-                step={valuePrecision > 0 ? 0.1 : 1}
-                value={Number(rule.maxValue.toFixed(valuePrecision))}
-                onChange={(e) => {
-                  const parsed =
-                    valuePrecision > 0
-                      ? Number.parseFloat(e.target.value)
-                      : Number.parseInt(e.target.value, 10);
-
-                  const next = Number.isFinite(parsed)
-                    ? Math.min(maxAdcValue, Math.max(0, parsed))
-                    : 0;
-
-                  onUpdate({ maxValue: next });
-                }}
-                className="min-h-11 rounded-lg bg-card-bg-solid px-2 text-left font-mono text-base tabular-nums sm:min-h-11 sm:text-sm"
-              />
-            </div>
-
-            <div className="col-span-2 min-w-0 space-y-1 sm:col-span-1">
-              <div className="flex min-h-3.5 items-center justify-between gap-1">
-                <Label
-                  htmlFor={hystId}
-                  className="truncate text-xs font-medium leading-snug text-text-secondary sm:text-xs"
-                >
-                  مقدار هیسترزیس ({valueUnit})
-                </Label>
-                <span
-                  dir="ltr"
-                  className="font-mono text-xs tabular-nums text-text-muted sm:text-xs"
-                >
-                  0..{maxHysteresis.toFixed(valuePrecision)}
-                </span>
-              </div>
-              <Input
-                id={hystId}
-                aria-label={`هیسترزیس بازه ${index + 1}`}
-                type="number"
-                dir="ltr"
-                min={0}
-                max={maxHysteresis}
-                step={valuePrecision > 0 ? 0.1 : 1}
-                value={Number(rule.hysteresis.toFixed(valuePrecision))}
-                onChange={(e) => {
-                  const parsed =
-                    valuePrecision > 0
-                      ? Number.parseFloat(e.target.value)
-                      : Number.parseInt(e.target.value, 10);
-
-                  const next = Number.isFinite(parsed)
-                    ? Math.min(maxHysteresis, Math.max(0, parsed))
-                    : 0;
-
-                  onUpdate({ hysteresis: next });
-                }}
-                className="min-h-11 rounded-lg bg-card-bg-solid px-2 text-left font-mono text-base tabular-nums sm:min-h-11 sm:text-sm"
-              />
-            </div>
-          </div>
-        </section>
-
-        {isInvertedBounds && (
-          <p
-            id={boundsHintId}
-            className="text-xs font-semibold leading-relaxed text-destructive sm:text-xs"
-          >
-            حداقل باید کمتر یا برابر حداکثر باشد؛ یکی از دو مقدار را اصلاح کن.
-          </p>
-        )}
 
         <div className="space-y-2">
           <div className="space-y-1">
@@ -362,7 +222,9 @@ export function AnalogRangeRuleCard({
             </Select>
           </div>
           <AnalogRangeActionsEditor
-            title="هنگام ورود به بازه"
+            title={
+              triggerOnBoot ? "هنگام ورود یا حضور اولیه درون بازه" : "هنگام ورود به بازه"
+            }
             edge="enter"
             inputPin={inputPin}
             actions={rule.onEnterActions ?? []}

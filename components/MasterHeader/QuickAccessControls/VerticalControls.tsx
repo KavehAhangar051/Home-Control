@@ -10,6 +10,7 @@ import { ChevronLeft } from "@/components/ui/hugeicons-groups/shell";
 import { preloadWorkspaceSection } from "@/features/dashboard/components/layout/preloadWorkspaceSection";
 import {
   AUTOMATIONS_TABS,
+  EASY_SETUP_TABS,
   getVisibleSettingsTabs,
   MODULES_TABS,
   resolveSettingsTabId,
@@ -74,11 +75,26 @@ const SUBMENU_ITEM_VARIANTS: Variants = {
 
 const PRIMARY_NAV_VIEWS: readonly WorkspaceView[] = [
   "home",
+  "easy_setup",
   "analytics",
   "modules",
   "lighting",
   "automations",
 ];
+
+function resolveVisibleEasySetupTabs(canEditHardware: boolean, canUseVoice: boolean) {
+  return EASY_SETUP_TABS.filter((tab) => {
+    if ((tab.id === "segments" || tab.id === "board_rules") && !canEditHardware) {
+      return false;
+    }
+
+    if (tab.id === "voice" && !canUseVoice) {
+      return false;
+    }
+
+    return true;
+  });
+}
 
 function getSubItemsForView(
   view: WorkspaceView,
@@ -87,6 +103,12 @@ function getSubItemsForView(
   isAndroidNative: boolean,
 ): readonly SubMenuItem[] | null {
   switch (view) {
+    case "easy_setup": {
+      const tabs = resolveVisibleEasySetupTabs(canEditHardware, canUseVoice);
+
+      return tabs.map((t) => ({ id: t.id, label: t.compactTitle, icon: t.icon }));
+    }
+
     case "modules":
       return MODULES_TABS.filter(
         (t) => canEditHardware || t.id === "list" || t.id === "customize",
@@ -116,6 +138,8 @@ export default function VerticalControls({
   const canUseVoice = canBridgeUserUseVoice(bridgeUser);
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
+  const activeEasySetupTab = useIoTStore((s) => s.activeEasySetupTab);
+  const setActiveEasySetupTab = useIoTStore((s) => s.setActiveEasySetupTab);
   const activeModulesTab = useIoTStore((s) => s.activeModulesTab);
   const setActiveModulesTab = useIoTStore((s) => s.setActiveModulesTab);
   const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);
@@ -148,14 +172,15 @@ export default function VerticalControls({
         ? activeWorkspaceView
         : null;
 
-  const itemClass = `relative flex items-center rounded-lg border border-transparent text-sm font-normal text-text-secondary transition-colors duration-150 hover:bg-sidebar-hover hover:text-sidebar-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
-    isSidebarCollapsed
+  const itemClass = `relative flex items-center rounded-lg border border-transparent text-sm font-normal text-text-secondary transition-colors duration-150 hover:bg-sidebar-hover hover:text-sidebar-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${isSidebarCollapsed
       ? "size-9 justify-center px-0 py-0"
       : "h-9 w-full justify-between gap-2.5 px-2.5 py-0 text-start max-md:mx-auto max-md:w-9 max-md:justify-center max-md:px-0"
-  }`;
+    }`;
 
   const getActiveSubItemId = (view: WorkspaceView): string | null => {
     if (activeWorkspaceView !== view) return null;
+
+    if (view === "easy_setup") return activeEasySetupTab;
 
     if (view === "modules") return activeModulesTab;
 
@@ -190,12 +215,16 @@ export default function VerticalControls({
   };
 
   const handleSubItemClick = (view: WorkspaceView, subId: string) => {
-    if (view === "modules") {
-      setActiveModulesTab(subId === "list" ? "list" : "add");
+    if (view === "easy_setup") {
+      const matched = EASY_SETUP_TABS.find((tab) => tab.id === subId);
+
+      if (matched) setActiveEasySetupTab(matched.id);
+    } else if (view === "modules") {
+      const matched = MODULES_TABS.find((tab) => tab.id === subId);
+
+      if (matched) setActiveModulesTab(matched.id);
     } else if (view === "automations") {
-      setActiveAutomationsTab(
-        subId === "manage" ? "manage" : subId === "workflows" ? "workflows" : "create",
-      );
+      setActiveAutomationsTab(subId === "manage" ? "manage" : "create");
     } else if (view === "settings") {
       setActiveSettingsTab(subId);
     }
@@ -231,13 +260,12 @@ export default function VerticalControls({
         onPointerEnter={!isDisabled && view !== "home" ? preloadWorkspaceSection : undefined}
         onFocus={!isDisabled && view !== "home" ? preloadWorkspaceSection : undefined}
         onClick={() => handleParentClick(view, hasChildren, isDisabled)}
-        className={`${itemClass} ${
-          isDisabled
+        className={`${itemClass} ${isDisabled
             ? "cursor-not-allowed opacity-40 hover:bg-transparent hover:text-text-secondary"
             : isParentActive
               ? "border-sidebar-border bg-sidebar-hover font-medium text-sidebar-text dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
               : ""
-        }`}
+          }`}
         aria-current={isParentActive && !hasChildren ? "page" : undefined}
         aria-expanded={hasChildren ? isExpanded : undefined}
         aria-label={tooltipLabel}
@@ -250,9 +278,8 @@ export default function VerticalControls({
           <ChevronLeft
             aria-hidden="true"
             strokeWidth={1.5}
-            className={`hidden size-3.5 shrink-0 text-sidebar-muted transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none md:block ${
-              isExpanded ? "-rotate-90 text-sidebar-text" : "rotate-0"
-            }`}
+            className={`hidden size-3.5 shrink-0 text-sidebar-muted transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none md:block ${isExpanded ? "-rotate-90 text-sidebar-text" : "rotate-0"
+              }`}
           />
         )}
       </Button>
@@ -298,11 +325,10 @@ export default function VerticalControls({
                         type="button"
                         onClick={() => handleSubItemClick(view, sub.id)}
                         aria-current={isSubActive ? "page" : undefined}
-                        className={`group/sub relative flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-start text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
-                          isSubActive
+                        className={`group/sub relative flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-start text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${isSubActive
                             ? "font-medium text-sidebar-text"
                             : "font-normal text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-text"
-                        }`}
+                          }`}
                       >
                         {isSubActive && (
                           <m.div
@@ -314,11 +340,10 @@ export default function VerticalControls({
                         <SubIcon
                           aria-hidden="true"
                           strokeWidth={1.75}
-                          className={`relative z-10 size-3.5 shrink-0 transition-colors duration-150 ${
-                            isSubActive
+                          className={`relative z-10 size-3.5 shrink-0 transition-colors duration-150 ${isSubActive
                               ? "text-accent3"
                               : "text-sidebar-muted group-hover/sub:text-sidebar-text"
-                          }`}
+                            }`}
                         />
                         <span className="relative z-10 truncate leading-5">{sub.label}</span>
                       </button>

@@ -57,6 +57,7 @@ import { ANDROID_BACK_PRIORITY } from "@/lib/capacitor/androidBackNavigation";
 import { useAndroidBackHandler } from "@/lib/capacitor/useAndroidBackButton";
 import { DURATION, EASE_DRAWER, EASE_OUT, EXIT_DURATION } from "@/lib/ease";
 import { PresenceGate } from "@/lib/presence-gate";
+import { AnalogRangeBarSlider } from "./AnalogRangeBarSlider";
 import { ConditionSegment } from "./ConditionSegment";
 import { summarizeSegmentRule } from "./conditionCircuitModel";
 import {
@@ -435,78 +436,55 @@ export function ConditionBlockInspector({
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            <div className="space-y-1">
-              <Label htmlFor={`${baseId}-rmin`} className="text-[11px] text-text-secondary">
-                حداقل ({displayRange.unit})
-              </Label>
-              <Input
-                id={`${baseId}-rmin`}
-                type="number"
-                dir="ltr"
-                min={displayRange.min}
-                max={displayRange.max}
-                step={displayRange.precision > 0 ? 0.1 : 1}
-                value={Number(dispMin.toFixed(displayRange.precision))}
-                onChange={(e) => {
-                  const v = Number.parseFloat(e.target.value);
-                  if (Number.isFinite(v)) {
-                    updateRange({
-                      minValue: Math.min(displayRange.max, Math.max(displayRange.min, v)),
-                    });
-                  }
-                }}
-                className="h-9 bg-bg-primary font-mono text-xs tabular-nums"
-              />
-            </div>
+          <AnalogRangeBarSlider
+            compact
+            domainMin={displayRange.min}
+            domainMax={displayRange.max}
+            minValue={dispMin}
+            maxValue={dispMax}
+            hysteresis={dispHyst}
+            maxHysteresis={maxHysteresisDisplay}
+            liveValue={displayLiveValue}
+            unit={displayRange.unit}
+            precision={displayRange.precision}
+            tone={range.gaugeTone}
+            ariaLabelPrefix="بازه آستانه"
+            onRangeChange={(nextMin, nextMax) =>
+              updateRange({ minValue: nextMin, maxValue: nextMax })
+            }
+            onHysteresisChange={(hysteresis) => updateRange({ hysteresis })}
+          />
 
-            <div className="space-y-1">
-              <Label htmlFor={`${baseId}-rmax`} className="text-[11px] text-text-secondary">
-                حداکثر ({displayRange.unit})
-              </Label>
-              <Input
-                id={`${baseId}-rmax`}
-                type="number"
-                dir="ltr"
-                min={displayRange.min}
-                max={displayRange.max}
-                step={displayRange.precision > 0 ? 0.1 : 1}
-                value={Number(dispMax.toFixed(displayRange.precision))}
-                onChange={(e) => {
-                  const v = Number.parseFloat(e.target.value);
-                  if (Number.isFinite(v)) {
-                    updateRange({
-                      maxValue: Math.min(displayRange.max, Math.max(displayRange.min, v)),
-                    });
-                  }
-                }}
-                className="h-9 bg-bg-primary font-mono text-xs tabular-nums"
-              />
+          <div className="flex items-start justify-between gap-2 rounded-lg border border-border-color/70 bg-bg-primary/60 p-2">
+            <div className="min-w-0 space-y-0.5">
+              <span className="block text-[11px] font-semibold text-text-primary">
+                شرط درون بازه در شروع / ریست
+              </span>
+              <p className="text-[10px] leading-relaxed text-text-muted">
+                وقتی میکرو روشن یا ریست می‌شود و مقدار از قبل درون بازه است، عملیات ورود اجرا شود.
+              </p>
             </div>
-
-            <div className="space-y-1">
-              <Label htmlFor={`${baseId}-rhyst`} className="text-[11px] text-text-secondary">
-                هیسترزیس
-              </Label>
-              <Input
-                id={`${baseId}-rhyst`}
-                type="number"
-                dir="ltr"
-                min={0}
-                max={maxHysteresisDisplay}
-                step={displayRange.precision > 0 ? 0.1 : 1}
-                value={Number(dispHyst.toFixed(displayRange.precision))}
-                onChange={(e) => {
-                  const v = Number.parseFloat(e.target.value);
-                  if (Number.isFinite(v)) {
-                    updateRange({
-                      hysteresis: Math.min(maxHysteresisDisplay, Math.max(0, v)),
-                    });
-                  }
-                }}
-                className="h-9 bg-bg-primary font-mono text-xs tabular-nums"
+            <button
+              type="button"
+              role="switch"
+              aria-checked={range.triggerOnBoot === true}
+              aria-label="شرط درون بازه در شروع و ریست"
+              onClick={() => updateRange({ triggerOnBoot: !(range.triggerOnBoot === true) })}
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                range.triggerOnBoot === true
+                  ? "border-success/50 bg-success/15 text-success"
+                  : "border-border-color bg-bg-main text-text-muted"
+              }`}
+            >
+              <span>{range.triggerOnBoot === true ? "فعال" : "خاموش"}</span>
+              <GrainToggleEffect
+                value={range.triggerOnBoot === true}
+                size="xs"
+                onColor="var(--success)"
+                offColor="var(--bg-main)"
+                reducedMotion={reduceMotion}
               />
-            </div>
+            </button>
           </div>
 
           <div className="space-y-1">
