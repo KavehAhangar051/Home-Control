@@ -289,6 +289,10 @@ function normalizeAnalogRangeRule(
     enabled: raw.enabled !== false,
   };
 
+  if (raw.triggerOnBoot === true) {
+    normalizedRange.triggerOnBoot = true;
+  }
+
   applySharedActionMetadata(normalizedRange, raw, raw.effectConfig?.effectType === "fade");
 
   if (Array.isArray(raw.onEnterActions)) {

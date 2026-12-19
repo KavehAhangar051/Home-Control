@@ -23,6 +23,7 @@ import {
 
 const WORKSPACE_VIEW_ORDER = [
   "home",
+  "easy_setup",
   "analytics",
   "modules",
   "lighting",
@@ -191,7 +192,6 @@ export default function DashboardWorkspace() {
   const activeUser = useAuthStore((s) => s.session?.user ?? null);
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
-  const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const shouldAnimateWorkspace = animationsEnabled;
 
@@ -249,10 +249,8 @@ export default function DashboardWorkspace() {
       displayedDisplayMode === "spatial") &&
     (isCheckingCloudConfig || segmentsLength > 0);
 
-  const isWorkflowCanvas =
-    safeWorkspaceView === "automations" && activeAutomationsTab === "workflows";
-
-  const isFullHeightWorkspace = isWorkflowCanvas || (safeWorkspaceView === "home" && isTrellisMode);
+  const isFullHeightWorkspace =
+    safeWorkspaceView === "easy_setup" || (safeWorkspaceView === "home" && isTrellisMode);
 
   return (
     <PageTransition
@@ -284,9 +282,8 @@ export default function DashboardWorkspace() {
           onTouchCancel={isTrellisMode ? undefined : onTouchCancel}
         >
           <div
-            className={`flex-1 flex flex-col items-center text-center mx-auto w-full relative ${
-              isTrellisMode ? "min-h-0 h-full justify-start gap-0" : "justify-center"
-            }`}
+            className={`flex-1 flex flex-col items-center text-center mx-auto w-full relative ${isTrellisMode ? "min-h-0 h-full justify-start gap-0" : "justify-center"
+              }`}
           >
             <h1 className="sr-only">نمای خانه و کنترل تجهیزات هوشمند</h1>
             <HomeWorkspaceMainContent

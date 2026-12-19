@@ -32,9 +32,11 @@ import {
   isSegmentRuleActive,
   isValidManagedPin,
   normalizeAnalogInputInterpretation,
+  persistLocalEspConfigSnapshot,
   persistStoreConfigToCloudflare,
   publishUpdateAnalogRangeRulesCommand,
   publishUpdateRuleCommand,
+  saveSegmentRuleEdits,
   useIoTStore,
   useMediaQuery,
   validateAnalogRangeRuleList,
@@ -46,6 +48,11 @@ import {
 } from "@/lib/authSessionBridge";
 import { EASE_OUT } from "@/lib/ease";
 import { BoardWorkflowCanvas } from "./BoardWorkflowCanvas";
+import {
+  readStoredBoardRuleDrafts,
+  type StoredBoardRuleDraft,
+  writeStoredBoardRuleDrafts,
+} from "./boardRuleDraftStorage";
 import { ConditionBlockInspector } from "./ConditionBlockInspector";
 import { ConditionInputRail } from "./ConditionInputRail";
 import { ConditionNetworkMatrix } from "./ConditionNetworkMatrix";
@@ -255,8 +262,28 @@ export default function BoardWorkflowEditor({
   const isWideInspector = useMediaQuery("(min-width: 1180px)");
 
   const [viewMode, setViewMode] = useState<ConditionStudioViewMode>("circuit");
-  const [localRules, setLocalRules] = useState<Record<string, SegmentRule>>({});
-  const [draftGraphs, setDraftGraphs] = useState<Record<string, ConditionFlowGraph>>({});
+  const [localRules, setLocalRules] = useState<Record<string, SegmentRule>>(() => {
+    const stored = readStoredBoardRuleDrafts();
+    const entries: Array<[string, SegmentRule]> = [];
+
+    for (const [id, entry] of stored) {
+      entries.push([id, entry.rule]);
+    }
+
+    return Object.fromEntries(entries);
+  });
+  const [draftGraphs, setDraftGraphs] = useState<Record<string, ConditionFlowGraph>>(() => {
+    const stored = readStoredBoardRuleDrafts();
+    const entries: Array<[string, ConditionFlowGraph]> = [];
+
+    for (const [id, entry] of stored) {
+      if (entry.graph) {
+        entries.push([id, entry.graph]);
+      }
+    }
+
+    return Object.fromEntries(entries);
+  });
   const [searchQuery, setSearchQuery] = useState("");
   const [kindFilter, setKindFilter] = useState<ConditionSegmentKindFilter>("all");
   const [componentFilter, setComponentFilter] = useState<ConditionComponentFilter>("all");
@@ -310,6 +337,23 @@ export default function BoardWorkflowEditor({
   useEffect(() => {
     onDirtyInputsChange?.(dirtySegmentIds);
   }, [dirtySegmentIds, onDirtyInputsChange]);
+
+  useEffect(() => {
+    const nextDrafts = new Map<string, StoredBoardRuleDraft>();
+
+    for (const segId of dirtySegmentIds) {
+      const rule = localRules[segId];
+
+      if (!rule) continue;
+
+      nextDrafts.set(segId, {
+        rule,
+        graph: draftGraphs[segId],
+      });
+    }
+
+    writeStoredBoardRuleDrafts(nextDrafts);
+  }, [dirtySegmentIds, draftGraphs, localRules]);
 
   const normalizedSearchQuery = useMemo(
     () => normalizeConditionSearchQuery(searchQuery),
@@ -942,7 +986,17 @@ export default function BoardWorkflowEditor({
         const workerRequired = doesSegmentRuleRequireWorker(segment, nextRule);
         const unwiredRangeCount = isAnalogInput ? countUnwiredAnalogRangeNodes(activeFlowGraph) : 0;
 
+        saveSegmentRuleEdits([
+          { segmentId: segment.id, rule: nextRule, adcResolution: segment.adcResolution },
+        ]);
         updateSegmentRule(segment.id, nextRule);
+        void persistLocalEspConfigSnapshot();
+        const storedDrafts = readStoredBoardRuleDrafts();
+
+        if (storedDrafts.delete(segment.id)) {
+          writeStoredBoardRuleDrafts(storedDrafts);
+        }
+
         setLocalRules((prev) => {
           if (prev[segment.id] !== draftRule) return prev;
           const next = { ...prev };
@@ -1056,6 +1110,14 @@ export default function BoardWorkflowEditor({
       let mqttDeliveredCount = 0;
       let mqttTotalCount = 0;
 
+      saveSegmentRuleEdits(
+        preparedList.map(({ segment, nextRule }) => ({
+          segmentId: segment.id,
+          rule: nextRule,
+          adcResolution: segment.adcResolution,
+        })),
+      );
+
       for (const { segment, nextRule, workerRequired } of preparedList) {
         updateSegmentRule(segment.id, nextRule);
         if (workerRequired) {
@@ -1072,6 +1134,20 @@ export default function BoardWorkflowEditor({
               segments,
             );
         if (delivered) mqttDeliveredCount += 1;
+      }
+
+      void persistLocalEspConfigSnapshot();
+      const storedDrafts = readStoredBoardRuleDrafts();
+      let draftsChanged = false;
+
+      for (const { segment } of preparedList) {
+        if (storedDrafts.delete(segment.id)) {
+          draftsChanged = true;
+        }
+      }
+
+      if (draftsChanged) {
+        writeStoredBoardRuleDrafts(storedDrafts);
       }
 
       setLocalRules((current) => {
@@ -1128,6 +1204,7 @@ export default function BoardWorkflowEditor({
   ]);
 
   const handleDiscardAllDirty = useCallback(() => {
+    writeStoredBoardRuleDrafts(new Map());
     setLocalRules({});
     setDraftGraphs({});
     historyBySegmentRef.current.clear();
@@ -1138,6 +1215,12 @@ export default function BoardWorkflowEditor({
 
   const handleDiscardActiveSegment = useCallback(() => {
     if (!activeSegment) return;
+    const storedDrafts = readStoredBoardRuleDrafts();
+
+    if (storedDrafts.delete(activeSegment.id)) {
+      writeStoredBoardRuleDrafts(storedDrafts);
+    }
+
     setLocalRules((prev) => {
       const next = { ...prev };
       delete next[activeSegment.id];

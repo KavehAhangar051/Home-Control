@@ -27,11 +27,14 @@ import {
   Settings2,
 } from "@/components/ui/hugeicons-groups/navigation";
 import { ChevronLeft, Mic, PanelRightClose, Zap } from "@/components/ui/hugeicons-groups/shell";
+import { Workflow } from "@/components/ui/hugeicons-groups/welcome";
 import { filterVisibleMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import {
   AUTOMATIONS_TABS,
   type AutomationsTabId,
+  EASY_SETUP_TABS,
+  type EasySetupTabId,
   getVisibleSettingsTabs,
   MODULES_TABS,
   type ModulesTabId,
@@ -65,6 +68,7 @@ type MobileDockTabId = Exclude<WorkspaceView, "profile" | "analytics" | "users">
 function isMobileDockTabId(value: string | null): value is MobileDockTabId {
   return (
     value === "home" ||
+    value === "easy_setup" ||
     value === "modules" ||
     value === "lighting" ||
     value === "automations" ||
@@ -93,6 +97,11 @@ const MOBILE_DOCK_CLASS_NAMES = {
 } as const;
 
 const HOME_ICON = <House className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
+
+const EASY_SETUP_ICON = (
+  <Workflow className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+);
+
 const MODULES_ICON = <Layers className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
 const LIGHTING_ICON = <Lightbulb className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
 const AUTOMATIONS_ICON = <Clock3 className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
@@ -182,6 +191,8 @@ function MobileDockNav() {
   const { handleExecuteMacro: runMacro } = useDashboardActions();
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
+  const activeEasySetupTab = useIoTStore((s) => s.activeEasySetupTab);
+  const setActiveEasySetupTab = useIoTStore((s) => s.setActiveEasySetupTab);
   const activeModulesTab = useIoTStore((s) => s.activeModulesTab);
   const setActiveModulesTab = useIoTStore((s) => s.setActiveModulesTab);
   const activeAutomationsTab = useIoTStore((s) => s.activeAutomationsTab);
@@ -319,7 +330,12 @@ function MobileDockNav() {
   }, []);
 
   useEffect(() => {
-    if (openPanel !== "modules" && openPanel !== "automations" && openPanel !== "settings") {
+    if (
+      openPanel !== "easy_setup" &&
+      openPanel !== "modules" &&
+      openPanel !== "automations" &&
+      openPanel !== "settings"
+    ) {
       return;
     }
 
@@ -355,6 +371,16 @@ function MobileDockNav() {
     setActiveWorkspaceView("settings");
     setOpenPanel(null);
   }, [setActiveSettingsTab, setActiveWorkspaceView]);
+
+  const handleSelectEasySetupTab = useCallback(
+    (tabId: EasySetupTabId) => {
+      triggerHaptic("tap");
+      setActiveEasySetupTab(tabId);
+      setActiveWorkspaceView("easy_setup");
+      setOpenPanel(null);
+    },
+    [setActiveEasySetupTab, setActiveWorkspaceView],
+  );
 
   const handleSelectModulesTab = useCallback(
     (tabId: ModulesTabId) => {
@@ -470,7 +496,13 @@ function MobileDockNav() {
       return;
     }
 
-    if (id === "modules" || id === "lighting" || id === "automations" || id === "settings") {
+    if (
+      id === "easy_setup" ||
+      id === "modules" ||
+      id === "lighting" ||
+      id === "automations" ||
+      id === "settings"
+    ) {
       preloadWorkspaceSectionView(id);
     }
   }, []);
@@ -639,6 +671,68 @@ function MobileDockNav() {
     [activeModulesTab, activeWorkspaceView, handleSelectModulesTab, visibleModulesTabs],
   );
 
+  const easySetupPanelContent = useMemo(
+    () => (
+      <div
+        className="custom-scrollbar grid max-h-[min(45dvh,19rem)] w-full min-w-0 grid-cols-1 gap-1 overflow-y-auto overscroll-y-contain p-0.5 min-[360px]:grid-cols-2"
+        dir="rtl"
+      >
+        {EASY_SETUP_TABS.filter((tab) => {
+          if ((tab.id === "segments" || tab.id === "board_rules") && !canEditHardware) {
+            return false;
+          }
+
+          if (tab.id === "voice" && !canUseVoice) {
+            return false;
+          }
+
+          return true;
+        }).map((tab) => {
+          const isActive = activeWorkspaceView === "easy_setup" && activeEasySetupTab === tab.id;
+          const TabIcon = tab.icon;
+
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => handleSelectEasySetupTab(tab.id)}
+              aria-current={isActive ? "page" : undefined}
+              className={cn(
+                "flex min-h-11 w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-start text-xs font-medium transition-[background-color,color,transform] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+                isActive
+                  ? "bg-sidebar-hover text-text-primary dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                  : "text-text-secondary hover:bg-sidebar-hover/70 hover:text-text-primary",
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                <TabIcon
+                  aria-hidden="true"
+                  strokeWidth={1.75}
+                  className={cn("size-3.5 shrink-0", isActive ? "text-accent3" : "text-text-muted")}
+                />
+                <span className="min-w-0 break-words min-[360px]:truncate">{tab.compactTitle}</span>
+              </span>
+              {isActive && (
+                <Check
+                  className="size-3.5 shrink-0 text-accent3"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
+    ),
+    [
+      activeEasySetupTab,
+      activeWorkspaceView,
+      canEditHardware,
+      canUseVoice,
+      handleSelectEasySetupTab,
+    ],
+  );
+
   const automationsPanelContent = useMemo(
     () => (
       <div className="flex w-full min-w-0 flex-col gap-0.5 p-0.5" dir="rtl">
@@ -737,6 +831,15 @@ function MobileDockNav() {
       });
     }
 
+    if (canBridgeUserView(bridgeUser, "easy_setup")) {
+      baseItems.push({
+        id: "easy_setup",
+        label: "راه‌اندازی آسوده",
+        icon: EASY_SETUP_ICON,
+        content: easySetupPanelContent,
+      });
+    }
+
     if (canBridgeUserView(bridgeUser, "modules")) {
       baseItems.push({
         id: "modules",
@@ -790,6 +893,7 @@ function MobileDockNav() {
   }, [
     automationsPanelContent,
     bridgeUser,
+    easySetupPanelContent,
     hasLightingSegments,
     homePanelContent,
     macrosPanelContent,

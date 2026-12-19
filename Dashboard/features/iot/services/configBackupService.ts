@@ -30,6 +30,7 @@ import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import type { JsonValue } from "@/lib/json";
 import { removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
 import { applyBackupPreferencesToLiveStore } from "./configBackup.preferences";
+import { saveSegmentRuleEdits } from "./segmentRuleJournal";
 import { saveVoiceEdits } from "./voiceCommandJournal";
 import { parseDashboardBackupPayload } from "./configBackup.schema";
 import {
@@ -126,6 +127,13 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
   }
 
   saveVoiceEdits(useIoTStore.getState().voiceCommands, bundle.espConfig.voiceCommands ?? []);
+  saveSegmentRuleEdits(
+    (bundle.espConfig.segments ?? []).map((segment) => ({
+      segmentId: segment.id,
+      rule: segment.rule ?? { highActions: [], lowActions: [], analogRanges: [] },
+      adcResolution: segment.adcResolution,
+    })),
+  );
   useIoTStore.getState().applyEspConfig(bundle.espConfig);
 
   if (FEATURE_FLAGS.configLocalCache && globalThis.window !== undefined) {

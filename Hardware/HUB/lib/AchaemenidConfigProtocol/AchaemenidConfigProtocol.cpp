@@ -583,6 +583,7 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
           range.maxValue = static_cast<uint16_t>(rawMax);
           range.hysteresis = static_cast<uint16_t>(rawHyst);
           range.enabled = true;
+          range.triggerOnBoot = kvp.getInt("tb", 0) > 0;
           parseTextConditions(kvp, range.conditions, range.conditionCount, range.conditionLogic);
           rule.analogRangeCount = static_cast<uint8_t>(c + 1);
           rule.active = true;
@@ -1141,7 +1142,7 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
       offset += binary_protocol::ANALOG_RANGE_V3_RECORD_HEADER_SIZE;
 
       if (minVal > MAX_ANALOG_INPUT_VALUE || maxVal > MAX_ANALOG_INPUT_VALUE ||
-          hysteresis > (MAX_ANALOG_INPUT_VALUE / 2U) || (rangeFlags & 0xFCU) != 0U ||
+          hysteresis > (MAX_ANALOG_INPUT_VALUE / 2U) || (rangeFlags & 0xF8U) != 0U ||
           enterCount > MAX_ANALOG_RANGE_ACTIONS_PER_EDGE || exitCount > MAX_ANALOG_RANGE_ACTIONS_PER_EDGE ||
           (conditionMeta & 0xE0U) != 0U) {
         return false;
@@ -1158,6 +1159,7 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
       range.maxValue = maxVal;
       range.hysteresis = hysteresis;
       range.enabled = (rangeFlags & binary_protocol::ANALOG_RANGE_FLAG_ENABLED) != 0U;
+      range.triggerOnBoot = (rangeFlags & binary_protocol::ANALOG_RANGE_FLAG_TRIGGER_ON_BOOT) != 0U;
       if (!readConditions(payload, len, offset, conditionMeta, range.conditions, range.conditionCount,
                           range.conditionLogic)) {
         return false;

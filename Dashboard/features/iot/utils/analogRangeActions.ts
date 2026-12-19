@@ -29,6 +29,8 @@ export interface AnalogRangeRuleLike {
   minValue: number;
   maxValue: number;
   gaugeTone?: "accent" | "success" | "warning" | "danger" | "neutral";
+  enabled?: boolean;
+  triggerOnBoot?: boolean;
   onEnterActions?: AnalogRangeActionLike[];
   onExitActions?: AnalogRangeActionLike[];
   proportionalActions?: AnalogRangeProportionalActionLike[];

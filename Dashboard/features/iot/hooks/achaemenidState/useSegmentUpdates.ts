@@ -22,6 +22,8 @@ import {
   getActiveAuthUserSnapshot,
   reportAuthAuditEvent,
 } from "@/lib/authSessionBridge";
+import { persistLocalEspConfigSnapshot } from "./core/buildEspConfig";
+import { saveSegmentRuleEdits } from "@/features/iot/services/segmentRuleJournal";
 import { validateAnalogRangeRuleList, validateRuleActionList } from "./core/segmentOperations";
 
 function canEditSegmentConfig(target: string): boolean {
@@ -113,7 +115,11 @@ export function useSegmentUpdates() {
           active: isSegmentRuleActive(rule),
         };
 
+        saveSegmentRuleEdits([
+          { segmentId: id, rule: nextRule, adcResolution: targetSegment.adcResolution },
+        ]);
         setSegments((prev) => prev.map((s) => (s.id === id ? { ...s, rule: nextRule } : s)));
+        void persistLocalEspConfigSnapshot();
         const analogRanges = rule.analogRanges;
         const segmentsSnapshot = store.segments;
         withSegmentPublishers(({ publishUpdateAnalogRangeRulesCommand }) => {
@@ -138,7 +144,11 @@ export function useSegmentUpdates() {
         active: isSegmentRuleActive(rule),
       };
 
+      saveSegmentRuleEdits([
+        { segmentId: id, rule: nextRule, adcResolution: targetSegment.adcResolution },
+      ]);
       setSegments((prev) => prev.map((s) => (s.id === id ? { ...s, rule: nextRule } : s)));
+      void persistLocalEspConfigSnapshot();
       const highActions = rule.highActions || [];
       const lowActions = rule.lowActions || [];
       const segmentsSnapshot = store.segments;

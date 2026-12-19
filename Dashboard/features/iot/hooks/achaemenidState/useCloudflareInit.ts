@@ -28,6 +28,11 @@ import {
   voiceScope,
 } from "../../services/voiceCommandJournal";
 import {
+  applyPendingSegmentRules,
+  readSegmentRuleJournal,
+  reconcileSegmentRules,
+} from "../../services/segmentRuleJournal";
+import {
   canBridgeUserEditHardwareConfig,
   getActiveAuthBackend,
   getActiveAuthUserSnapshot,
@@ -228,7 +233,11 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
         }
       }
 
-      return { ...parsed, voiceCommands: readVoiceJournal()?.commands ?? parsed.voiceCommands };
+      return {
+        ...parsed,
+        segments: applyPendingSegmentRules(parsed.segments),
+        voiceCommands: readVoiceJournal()?.commands ?? parsed.voiceCommands,
+      };
     } catch (error) {
       debugLog.error("ConfigSync", "Could not read optional configuration cache.", error);
 
@@ -309,6 +318,7 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
             requestGeneration === syncGenerationRef.current && scope === voiceScope(),
           reconcileRemote: (config) => ({
             ...config,
+            segments: reconcileSegmentRules(config.segments),
             voiceCommands: reconcileVoiceCommands(config.voiceCommands),
           }),
           readLocalCache,
@@ -370,18 +380,29 @@ export function useCloudflareInit({ handleApplyEspConfig }: UseCloudflareInitPro
 
       const user = getActiveAuthUserSnapshot();
 
+      const hasPendingVoice = Boolean(readVoiceJournal()?.pending.length);
+
+      const hasPendingRules =
+        !options?.silent &&
+        Object.keys(readSegmentRuleJournal()?.rules ?? {}).length > 0;
+
       if (
         outcome.kind === "remote_applied" &&
         requestGeneration === syncGenerationRef.current &&
         scope === voiceScope() &&
         user &&
         canBridgeUserEditHardwareConfig(user) &&
-        readVoiceJournal()?.pending.length
+        (hasPendingVoice || hasPendingRules)
       ) {
         const state = useIoTStore.getState();
 
-        if (state.manualSaveMode) state.incrementUnsavedChanges();
-        else await persistStoreConfigToCloudflare();
+        if (state.manualSaveMode) {
+          if (hasPendingVoice || state.unsavedChangesCount === 0) {
+            state.incrementUnsavedChanges();
+          }
+        } else {
+          await persistStoreConfigToCloudflare();
+        }
       }
 
       return outcome;

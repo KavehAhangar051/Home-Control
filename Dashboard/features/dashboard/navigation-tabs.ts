@@ -79,7 +79,75 @@ export const LIGHTING_TABS: readonly LightingTabMeta[] = [
   },
 ] as const;
 
-export type AutomationsTabId = "create" | "manage" | "workflows";
+export type EasySetupTabId =
+  | "all"
+  | "segments"
+  | "board_rules"
+  | "workflows"
+  | "macros"
+  | "voice"
+  | "lighting"
+  | "system";
+
+export interface EasySetupTabMeta {
+  id: EasySetupTabId;
+  title: string;
+  compactTitle: string;
+  icon: HugeIconComponent;
+}
+
+export const EASY_SETUP_TABS: readonly EasySetupTabMeta[] = [
+  {
+    id: "all",
+    title: "بوم جامع کل سیستم",
+    compactTitle: "کل سیستم",
+    icon: Workflow,
+  },
+  {
+    id: "segments",
+    title: "سگمنت‌ها و قطعات",
+    compactTitle: "سگمنت‌ها",
+    icon: Cpu,
+  },
+  {
+    id: "board_rules",
+    title: "شرط‌های روی برد",
+    compactTitle: "شرط‌های برد",
+    icon: Sliders,
+  },
+  {
+    id: "workflows",
+    title: "گردش‌های کاری",
+    compactTitle: "گردش کار",
+    icon: Activity,
+  },
+  {
+    id: "macros",
+    title: "دکمه‌های سفارشی",
+    compactTitle: "دکمه سفارشی",
+    icon: Zap,
+  },
+  {
+    id: "voice",
+    title: "فرمان‌های صوتی",
+    compactTitle: "فرمان صوتی",
+    icon: Mic,
+  },
+  {
+    id: "lighting",
+    title: "رقص نور و افکت‌ها",
+    compactTitle: "رقص نور",
+    icon: Sun,
+  },
+  {
+    id: "system",
+    title: "تنظیمات و سیستم",
+    compactTitle: "سیستم",
+    icon: Settings2,
+  },
+] as const;
+
+export type AutomationsTabId = "create" | "manage";
 
 export interface AutomationsTabMeta {
   id: AutomationsTabId;
@@ -100,12 +168,6 @@ export const AUTOMATIONS_TABS: readonly AutomationsTabMeta[] = [
     title: "مدیریت اتوماسیون‌ها",
     compactTitle: "مدیریت اتوماسیون‌ها",
     icon: CheckCircle,
-  },
-  {
-    id: "workflows",
-    title: "گردش‌های کاری",
-    compactTitle: "گردش‌های کاری",
-    icon: Workflow,
   },
 ] as const;
 

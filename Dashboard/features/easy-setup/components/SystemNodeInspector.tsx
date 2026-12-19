@@ -1,0 +1,259 @@
+"use client";
+
+import { SlidersHorizontal, Scissors, X } from "@/components/ui/dashboard-direct-icons";
+import type {
+  Automation,
+  AuxNodeConfig,
+  CompositeDevice,
+  HwModuleConfig,
+  Macro,
+  OutputDeviceCategory,
+  Segment,
+  VoiceCommand,
+} from "@/features/iot";
+import { useIoTStore } from "@/features/iot";
+import type { LightingEngineSnapshot } from "@/features/lighting";
+import type { EasySetupEdge, EasySetupNode } from "../model/easySetupTypes";
+import {
+  AutomationSummaryInspector,
+  LightingNodeInspector,
+  MacroNodeInspector,
+  SegmentNodeInspector,
+  SystemSettingsNodeInspector,
+  VoiceNodeInspector,
+} from "./SystemInspectorBodies";
+
+interface SystemNodeInspectorProps {
+  selectedNode: EasySetupNode | null;
+  selectedEdge: EasySetupEdge | null;
+  segments: readonly Segment[];
+  auxNodes: readonly AuxNodeConfig[];
+  hwModules: readonly HwModuleConfig[];
+  compositeDevices: readonly CompositeDevice[];
+  macros: readonly Macro[];
+  voiceCommands: readonly VoiceCommand[];
+  automations: readonly Automation[];
+  flasher: LightingEngineSnapshot;
+  pinsPwmResolution: Readonly<Record<string, number>>;
+  onClose: () => void;
+  onDisconnectEdge: (edge: EasySetupEdge) => void;
+  onTogglePin: (pin: string) => void;
+  onSetPinAnalog: (pin: string, rawDuty: number) => void;
+  onUpdateSegmentTitle: (segmentId: string, title: string) => void;
+  onUpdateSegmentMode: (segmentId: string, mode: "switch" | "push") => void;
+  onUpdateOutputCategory: (segmentId: string, category: OutputDeviceCategory) => void;
+  onRemoveSegment: (segment: Segment) => void;
+  onExecuteMacro: (macro: Macro) => void;
+  onUpdateMacro: (macroId: string, updater: (prev: Macro) => Macro) => void;
+  onDeleteMacro: (macroId: string) => void;
+  onUpdateVoice: (id: string, updater: (prev: VoiceCommand) => VoiceCommand) => void;
+  onDeleteVoice: (id: string) => void;
+  onToggleAutomation: (id: string) => void;
+  onDeleteAutomation: (id: string) => void;
+  onOpenBoardRules: (segmentId: string) => void;
+  onOpenWorkflows: () => void;
+  onSyncCloud: () => void;
+  onOpenSettingsTab: (tab: string) => void;
+}
+
+export function SystemNodeInspector(props: SystemNodeInspectorProps) {
+  const { selectedNode, selectedEdge } = props;
+  const openAuxNodeModal = useIoTStore((s) => s.openAuxNodeModal);
+  const openCompositeDeviceEditor = useIoTStore((s) => s.openCompositeDeviceEditor);
+
+  if (!selectedNode && !selectedEdge) {
+    return null;
+  }
+
+  const renderContent = () => {
+    if (selectedEdge) {
+      return (
+        <div className="space-y-3 text-xs">
+          <div className="rounded-lg border border-border-color bg-bg-primary/60 p-2.5">
+            <div className="text-text-muted">نوع اتصال:</div>
+            <div className="mt-0.5 font-bold text-text-primary">{selectedEdge.bindingKind}</div>
+            {selectedEdge.label && (
+              <div className="mt-1 text-accent3">برچسب: {selectedEdge.label}</div>
+            )}
+          </div>
+          {selectedEdge.deletable && (
+            <button
+              type="button"
+              onClick={() => props.onDisconnectEdge(selectedEdge)}
+              className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-destructive/50 bg-destructive-soft px-3 py-2 text-xs font-bold text-destructive hover:bg-destructive hover:text-destructive-foreground"
+            >
+              <Scissors className="size-3.5" aria-hidden="true" />
+              <span>قطع این اتصال</span>
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    if (!selectedNode) return null;
+
+    switch (selectedNode.kind) {
+      case "segment_input":
+      case "segment_output": {
+        const segment = props.segments.find((s) => s.id === selectedNode.entityId);
+
+        if (!segment) return null;
+
+        return (
+          <SegmentNodeInspector
+            segment={segment}
+            onTogglePin={props.onTogglePin}
+            onSetPinAnalog={props.onSetPinAnalog}
+            onUpdateSegmentTitle={props.onUpdateSegmentTitle}
+            onUpdateSegmentMode={props.onUpdateSegmentMode}
+            onUpdateOutputCategory={props.onUpdateOutputCategory}
+            onOpenBoardRules={props.onOpenBoardRules}
+            onRemoveSegment={props.onRemoveSegment}
+          />
+        );
+      }
+
+      case "macro": {
+        const macro = props.macros.find((m) => m.id === selectedNode.entityId);
+
+        if (!macro) return null;
+
+        return (
+          <MacroNodeInspector
+            macro={macro}
+            segments={props.segments}
+            pinsPwmResolution={props.pinsPwmResolution}
+            onExecuteMacro={props.onExecuteMacro}
+            onUpdateMacro={props.onUpdateMacro}
+            onDeleteMacro={props.onDeleteMacro}
+          />
+        );
+      }
+
+      case "voice": {
+        const cmd = props.voiceCommands.find((v) => v.id === selectedNode.entityId);
+
+        if (!cmd) return null;
+
+        return (
+          <VoiceNodeInspector
+            command={cmd}
+            segments={props.segments}
+            macros={props.macros}
+            onUpdateCommand={props.onUpdateVoice}
+            onDeleteCommand={props.onDeleteVoice}
+          />
+        );
+      }
+
+      case "lighting":
+        return <LightingNodeInspector snapshot={props.flasher} segments={props.segments} />;
+
+      case "automation": {
+        const auto = props.automations.find((a) => a.id === selectedNode.entityId);
+
+        if (!auto) return null;
+
+        return (
+          <AutomationSummaryInspector
+            automation={auto}
+            onToggleEnabled={() => props.onToggleAutomation(auto.id)}
+            onOpenWorkflows={props.onOpenWorkflows}
+            onDeleteAutomation={() => props.onDeleteAutomation(auto.id)}
+          />
+        );
+      }
+
+      case "system_settings":
+        return (
+          <SystemSettingsNodeInspector
+            onSyncCloud={props.onSyncCloud}
+            onOpenSettingsTab={props.onOpenSettingsTab}
+          />
+        );
+
+      case "aux_node": {
+        const aux = props.auxNodes.find((n) => String(n.nodeId) === selectedNode.entityId);
+
+        return (
+          <div className="space-y-3 text-xs">
+            <div className="rounded-lg border border-border-color bg-bg-primary/60 p-2.5">
+              <div className="font-bold text-text-primary">{aux?.name ?? selectedNode.title}</div>
+              <div className="mt-1 font-mono text-text-muted">{aux?.mac}</div>
+            </div>
+            {aux && (
+              <button
+                type="button"
+                onClick={() => openAuxNodeModal(aux.nodeId)}
+                className="inline-flex min-h-9 w-full cursor-pointer items-center justify-center rounded-xl border border-accent3/60 bg-accent3/10 px-3 py-1.5 text-xs font-bold text-accent3 hover:bg-accent3 hover:text-accent3-foreground"
+              >
+                ویرایش تنظیمات برد کمکی
+              </button>
+            )}
+          </div>
+        );
+      }
+
+      case "composite_device": {
+        const dev = props.compositeDevices.find((d) => d.id === selectedNode.entityId);
+
+        return (
+          <div className="space-y-3 text-xs">
+            <div className="rounded-lg border border-border-color bg-bg-primary/60 p-2.5">
+              <div className="font-bold text-text-primary">{dev?.title ?? selectedNode.title}</div>
+              <div className="mt-1 text-text-muted">{selectedNode.subtitle}</div>
+            </div>
+            {dev && (
+              <button
+                type="button"
+                onClick={() => openCompositeDeviceEditor({ deviceId: dev.id })}
+                className="inline-flex min-h-9 w-full cursor-pointer items-center justify-center rounded-xl border border-accent3/60 bg-accent3/10 px-3 py-1.5 text-xs font-bold text-accent3 hover:bg-accent3 hover:text-accent3-foreground"
+              >
+                ویرایش تجهیز ترکیبی
+              </button>
+            )}
+          </div>
+        );
+      }
+
+      case "hw_module": {
+        const hw = props.hwModules.find((m) => m.id === selectedNode.entityId);
+
+        return (
+          <div className="rounded-lg border border-border-color bg-bg-primary/60 p-2.5 text-xs">
+            <div className="font-bold text-text-primary">{hw?.title ?? selectedNode.title}</div>
+            <div className="mt-1 text-text-muted">{selectedNode.subtitle}</div>
+          </div>
+        );
+      }
+    }
+  };
+
+  return (
+    <aside
+      dir="rtl"
+      aria-label="تنظیمات گره انتخاب‌شده"
+      className="flex h-full w-full flex-col border-s border-border-color bg-card-bg md:w-84"
+    >
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-color px-3 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <SlidersHorizontal className="size-4 shrink-0 text-accent3" aria-hidden="true" />
+          <span className="truncate text-xs font-bold text-text-primary">
+            {selectedNode ? selectedNode.title : "تنظیمات اتصال"}
+          </span>
+        </div>
+        <button
+          type="button"
+          aria-label="بستن پنل تنظیمات"
+          onClick={props.onClose}
+          className="grid size-8 cursor-pointer place-items-center rounded-lg text-text-muted hover:bg-bg-primary hover:text-text-primary"
+        >
+          <X className="size-4" aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-3">{renderContent()}</div>
+    </aside>
+  );
+}
+

@@ -9,11 +9,14 @@ import {
   Settings2,
   ShieldCheck,
 } from "@/components/ui/hugeicons-groups/navigation";
+import { Workflow } from "@/components/ui/hugeicons-groups/welcome";
 import type { WorkspaceView } from "@/features/iot";
 
 export {
   AUTOMATIONS_TABS,
   type AutomationsTabId,
+  EASY_SETUP_TABS,
+  type EasySetupTabId,
   getVisibleSettingsTabs,
   LIGHTING_TABS,
   MODULES_TABS,
@@ -42,6 +45,14 @@ export const WORKSPACE_VIEW_META: Record<WorkspaceView, WorkspaceViewMeta> = {
     description: "نمای کلی و کنترل مستقیم تجهیزات خانه",
     navIcon: House,
     sectionIcon: House,
+  },
+  easy_setup: {
+    id: "easy_setup",
+    title: "راه‌اندازی آسوده سیستم",
+    description:
+      "مدیریت گرافیکی و گره‌محور کل قابلیت‌ها: سگمنت‌ها، شرط‌های برد، دکمه‌های سفارشی، صدا و رقص نور",
+    navIcon: Workflow,
+    sectionIcon: Workflow,
   },
   analytics: {
     id: "analytics",

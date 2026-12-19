@@ -396,6 +396,7 @@ export function AnalogRangeRuleEditor({ segment, ranges, onUpdate }: AnalogRange
               rule={displayRanges[pos]}
               index={pos}
               inputPin={segment.pin}
+              minAdcValue={displayRange.min}
               maxAdcValue={displayRange.max}
               liveValue={displayLiveValue}
               valueUnit={displayRange.unit}

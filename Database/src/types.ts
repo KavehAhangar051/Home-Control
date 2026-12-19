@@ -99,6 +99,7 @@ export interface AnalogRangeRule {
 	onExitActions?: AnalogRangeAction[];
 	proportionalActions?: AnalogRangeProportionalAction[];
 	enabled?: boolean;
+	triggerOnBoot?: boolean;
 	conditions?: RuleGuardCondition[];
 	conditionLogic?: ConditionLogic;
 	/** Legacy single-action fields retained for older persisted configurations. */

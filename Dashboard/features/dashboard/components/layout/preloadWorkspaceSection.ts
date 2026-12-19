@@ -61,7 +61,16 @@ const preloadLayoutSectionOnce = createRetryablePreloader(
   () => import("@/features/settings/public/LayoutSection"),
 );
 
-export type PreloadableWorkspaceView = "modules" | "lighting" | "automations" | "settings";
+const preloadEasySetupOnce = createRetryablePreloader(
+  () => import("@/features/easy-setup/public/EasySetupWorkspace"),
+);
+
+export type PreloadableWorkspaceView =
+  | "easy_setup"
+  | "modules"
+  | "lighting"
+  | "automations"
+  | "settings";
 
 interface NetworkInformationLike {
   saveData?: boolean;
@@ -112,7 +121,9 @@ export function preloadWorkspaceSection(): void {
 export function preloadWorkspaceSectionView(view: PreloadableWorkspaceView): void {
   preloadWorkspaceSection();
 
-  if (view === "modules") {
+  if (view === "easy_setup") {
+    runQuietPreload("easy setup workspace", preloadEasySetupOnce);
+  } else if (view === "modules") {
     runQuietPreload("segment list", preloadSegmentListOnce);
     runQuietPreload("add segment form", preloadAddSegmentFormOnce);
   } else if (view === "lighting") {

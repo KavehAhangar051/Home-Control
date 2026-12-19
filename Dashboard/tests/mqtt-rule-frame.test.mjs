@@ -514,5 +514,33 @@ describe("Rule Engine V2 binary frame (0x0E) and validators", () => {
       null,
     );
   });
+
+  it("encodes ANALOG_RANGE_FLAG_TRIGGER_ON_BOOT (0x04) in 0x14 range flags byte when triggerOnBoot is enabled", () => {
+    const frameWithBoot = encodeUpdateAnalogRangeRulesV3Frame(34, [
+      {
+        minValue: 1024,
+        maxValue: 4000,
+        hysteresis: 40,
+        enabled: true,
+        triggerOnBoot: true,
+        onEnterActions: [{ targetPin: "2", actionState: true }],
+        onExitActions: [],
+      },
+    ]);
+    assert.equal(frameWithBoot[0], 0x14);
+    assert.equal((frameWithBoot[9] & 0x04) !== 0, true);
+
+    const frameWithoutBoot = encodeUpdateAnalogRangeRulesV3Frame(34, [
+      {
+        minValue: 1024,
+        maxValue: 4000,
+        hysteresis: 40,
+        enabled: true,
+        onEnterActions: [{ targetPin: "2", actionState: true }],
+        onExitActions: [],
+      },
+    ]);
+    assert.equal((frameWithoutBoot[9] & 0x04) === 0, true);
+  });
 });
 

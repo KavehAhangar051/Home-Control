@@ -457,7 +457,8 @@ const buildAnalogRangeRuleLines = (
 	// buildConditionSuffix already omits time_range entries (they have no GPIO source pin),
 	// while preserving every locally evaluable guard beside the Worker-owned time guard.
 	const condSuffix = buildConditionSuffix(range.conditions, range.conditionLogic, segmentByPin);
-	let lines = `RG rid=${rangeId} min=${minVal} max=${maxVal} hyst=${hyst}${condSuffix}\n`;
+	const triggerBootPart = range.triggerOnBoot === true ? " tb=1" : "";
+	let lines = `RG rid=${rangeId} min=${minVal} max=${maxVal} hyst=${hyst}${triggerBootPart}${condSuffix}\n`;
 
 	for (const edge of ["enter", "exit"] as const) {
 		if (workerRangeGuard) continue;
