@@ -16,20 +16,13 @@ import {
   useBridgeAuthUser,
   useIoTStore,
 } from "@/features/iot";
-import AddSegmentForm from "@/features/iot/public/AddSegmentForm";
+import type AddSegmentForm from "@/features/iot/public/AddSegmentForm";
 import WorkflowStudio from "@/features/iot/public/WorkflowStudio";
-import {
-  startFlasher,
-  stopFlasher,
-  useLightingEngineSnapshot,
-} from "@/features/lighting";
+import { startFlasher, stopFlasher, useLightingEngineSnapshot } from "@/features/lighting";
 import BoardWorkflowEditor from "@/features/settings/public/BoardWorkflowEditor";
 import { canBridgeUserEditHardwareConfig, canBridgeUserUseVoice } from "@/lib/authSessionBridge";
 import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
-import {
-  buildEasySetupGraph,
-  LIGHTING_STUDIO_NODE_ID,
-} from "../model/systemGraphBuilder";
+import { buildEasySetupGraph, LIGHTING_STUDIO_NODE_ID } from "../model/systemGraphBuilder";
 import {
   clearEasySetupPositions,
   connectEasySetupNodes,
@@ -43,7 +36,7 @@ import { SystemGraphCanvas } from "./SystemGraphCanvas";
 import { SystemNodeInspector } from "./SystemNodeInspector";
 
 const AddSegmentLazyForm = createRetryableLazy(
-  () => Promise.resolve({ default: AddSegmentForm }),
+  () => import("@/features/iot/public/AddSegmentForm"),
 );
 
 export interface EasySetupWorkspaceProps {
@@ -56,11 +49,7 @@ export interface EasySetupWorkspaceProps {
     origin: CommandOrigin,
     preventMqtt?: boolean,
   ) => void;
-  onSetPinAnalogValue: (
-    pin: string,
-    value: number,
-    origin: CommandOrigin,
-  ) => void;
+  onSetPinAnalogValue: (pin: string, value: number, origin: CommandOrigin) => void;
   onUpdateSegmentMode: (segmentId: string, mode: "switch" | "push") => void;
   onUpdateOutputCategory: (segmentId: string, category: OutputDeviceCategory) => void;
   onExecuteMacro: (macro: Macro, origin: CommandOrigin) => void;
@@ -475,9 +464,7 @@ export default function EasySetupWorkspace({
                 onTogglePin={(pin) => onTogglePin(pin, "ui")}
                 onSetPinAnalog={(pin, rawDuty) => onSetPinAnalogValue(pin, rawDuty, "ui")}
                 onUpdateSegmentTitle={(segmentId, title) =>
-                  setSegments((prev) =>
-                    prev.map((s) => (s.id === segmentId ? { ...s, title } : s)),
-                  )
+                  setSegments((prev) => prev.map((s) => (s.id === segmentId ? { ...s, title } : s)))
                 }
                 onUpdateSegmentMode={onUpdateSegmentMode}
                 onUpdateOutputCategory={onUpdateOutputCategory}
@@ -558,7 +545,7 @@ export default function EasySetupWorkspace({
         >
           <div className="custom-scrollbar relative max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border-color bg-bg-primary p-4 shadow-2xl">
             <div className="mb-3 flex items-center justify-between border-b border-border-color pb-2">
-              <h2 className="text-sm font-bold text-text-primary">افزودن قطعه / سگمنت جدید</h2>
+              <h2 className="heading-group text-text-primary">افزودن قطعه / سگمنت جدید</h2>
               <button
                 type="button"
                 aria-label="بستن"
@@ -571,7 +558,9 @@ export default function EasySetupWorkspace({
             <AddSegmentLazyForm
               onAddSegment={onAddSegment}
               onClose={() => setShowAddSegmentModal(false)}
-              segments={segments.filter((s) => !isReadOnlyInputSegment(s) || s.type !== "placeholder")}
+              segments={segments.filter(
+                (s) => !isReadOnlyInputSegment(s) || s.type !== "placeholder",
+              )}
               animationsEnabled={animationsEnabled}
             />
           </div>

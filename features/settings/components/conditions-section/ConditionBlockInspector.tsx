@@ -973,7 +973,7 @@ export function ConditionBlockInspector({
       <div className="space-y-3">
         <div className="space-y-1 border-b border-border-color/60 pb-2.5">
           <div className="flex items-center justify-between gap-2">
-            <h4 className="text-xs font-bold text-text-primary">{segment.title}</h4>
+            <h4 className="heading-subgroup text-text-primary">{segment.title}</h4>
             <span dir="ltr" className="font-mono text-[11px] tabular-nums text-text-muted">
               GPIO {segment.pin}
             </span>
@@ -1118,7 +1118,7 @@ export function ConditionBlockInspector({
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
             <SlidersHorizontal className="size-4 shrink-0 text-accent3" aria-hidden="true" />
-            <h3 className="truncate text-xs font-bold text-text-primary">
+            <h3 className="heading-group truncate text-text-primary">
               {showRuleFields ? "تنظیمات کامل قاعده" : "تنظیمات گره"}
             </h3>
             {isDirty && (
