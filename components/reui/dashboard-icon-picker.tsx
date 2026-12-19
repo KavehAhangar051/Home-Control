@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutGrid as IconModeGlyph, Smile, X } from "lucide-react";
+import { LayoutGrid as IconModeGlyph, Smile, X } from "@/components/ui/dashboard-direct-icons";
 import { AnimatePresence, m, type Transition } from "motion/react";
 import React, {
   type CSSProperties,
@@ -17,7 +17,7 @@ import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-red
 import { ChevronDown } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { getSegmentIcon, hasIcon, useMediaQuery } from "@/features/iot";
+import { getSegmentIcon, hasIcon, useMediaQuery, usePreferencesStore } from "@/features/iot";
 import { ANDROID_BACK_PRIORITY } from "@/lib/capacitor/androidBackNavigation";
 import { useAndroidBackHandler } from "@/lib/capacitor/useAndroidBackButton";
 import {
@@ -29,6 +29,7 @@ import {
 } from "@/lib/ease";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
 import { cn } from "@/lib/utils";
+import type { DashboardIconStyle } from "@/lib/dashboardIconStyles";
 
 export interface DashboardIconPickerProps {
   label: string;
@@ -101,11 +102,12 @@ function isCustomAsciiTag(value: string): boolean {
   return trimmed.length > 2 && CUSTOM_KEY_RE.test(trimmed);
 }
 
-function renderSelectedGlyph(selectedIcon: string) {
+function renderSelectedGlyph(selectedIcon: string, iconStyle: DashboardIconStyle) {
   if (!selectedIcon) return null;
 
   if (hasIcon(selectedIcon)) {
     return React.createElement(getSegmentIcon(selectedIcon), {
+      iconStyleOverride: iconStyle,
       strokeWidth: 1.75,
       className: "size-4.5 text-accent3",
       "aria-hidden": true,
@@ -155,6 +157,7 @@ export function DashboardIconPicker({
   inputId,
   className,
 }: DashboardIconPickerProps) {
+  const dashboardIconStyle = usePreferencesStore((state) => state.dashboardIconStyle);
   const reduceMotion = useDashboardReducedMotion();
   const isLiteTier = useIsLitePerformanceTier();
   const animationsEnabled = !reduceMotion;
@@ -630,7 +633,7 @@ export function DashboardIconPicker({
           )}
         >
           <span className="flex min-w-0 items-center gap-2.5">
-            {renderSelectedGlyph(selectedIcon)}
+            {renderSelectedGlyph(selectedIcon, dashboardIconStyle)}
             <span
               className={selectedIcon ? "truncate font-medium" : "truncate text-text-secondary"}
             >

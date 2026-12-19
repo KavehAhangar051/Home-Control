@@ -1,5 +1,15 @@
 import type { Segment } from "@/features/iot/hooks/store/types";
-import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
+import {
+  clampAdcResolution,
+  getAdcMaxValue,
+  isAnalogInputSegment,
+  isReadOnlyInputSegment,
+} from "@/features/iot/utils/analogInput";
+import {
+  compareNumericValue,
+  isMacroNumericOperator,
+} from "@/features/iot/utils/macroEngine.conditions";
+import { compileWorkflowTimeWindow } from "./workflowTimeWindow";
 import type {
   WorkflowActionDispatch,
   WorkflowDefinition,
@@ -95,6 +105,9 @@ export function canConnectWorkflowPorts(
 
 export interface WorkflowGraphEvaluationInput {
   pinsState: Record<string, boolean>;
+  analogInputPercent?: Record<string, number>;
+  analogInputRaw?: Record<string, number>;
+  previousConditionMatches?: ReadonlyMap<string, boolean>;
   manualPulseNodeIds?: Set<string>;
   timerOutputs?: Map<string, boolean>;
   nowDate?: Date;
@@ -133,6 +146,11 @@ interface CompiledWorkflowNode {
   actionMode: WorkflowActionDispatch["actionMode"];
   actionModeCode: number;
   segmentPin: string;
+  conditionOutput?: WorkflowNode["conditionOutput"];
+  timeWindow?: ((now: Date) => boolean) | null;
+  digitalInputExpectedState?: boolean;
+  adcGuard?: WorkflowNode["adcGuard"];
+  analogInputCondition?: WorkflowNode["analogInputCondition"];
   segmentActionable: boolean;
   segmentActionKey: string;
   // Group fields
@@ -317,6 +335,9 @@ export function createWorkflowGraphEvaluator(
     const actionMode = node.actionMode ?? "turn_on";
     const actionModeCode = resolveActionModeCode(actionMode);
     let segmentPin = "";
+    let adcGuard: WorkflowNode["adcGuard"];
+    let analogInputCondition: WorkflowNode["analogInputCondition"];
+    let digitalInputExpectedState: boolean | undefined;
     let segmentActionable = false;
     let segmentActionKey = "";
 
@@ -325,6 +346,19 @@ export function createWorkflowGraphEvaluator(
 
       if (segment?.pin) {
         segmentPin = segment.pin;
+        if (isAnalogInputSegment(segment)) {
+          analogInputCondition = node.analogInputCondition;
+          adcGuard = node.adcGuard;
+        }
+        if (segment.type === "input" && typeof node.digitalInputExpectedState === "boolean") {
+          digitalInputExpectedState = node.digitalInputExpectedState;
+        } else if (
+          segment.type === "gpio_toggle" &&
+          actionModeCode === ACTION_MODE_CONDITION_ONLY &&
+          typeof node.digitalOutputExpectedState === "boolean"
+        ) {
+          digitalInputExpectedState = node.digitalOutputExpectedState;
+        }
         segmentActionable =
           actionModeCode !== ACTION_MODE_CONDITION_ONLY && !isReadOnlyInputSegment(segment);
 
@@ -379,6 +413,12 @@ export function createWorkflowGraphEvaluator(
       actionMode,
       actionModeCode,
       segmentPin,
+      conditionOutput: node.conditionOutput,
+      timeWindow:
+        node.timeWindow !== undefined ? compileWorkflowTimeWindow(node.timeWindow) : undefined,
+      digitalInputExpectedState,
+      adcGuard,
+      analogInputCondition,
       segmentActionable,
       segmentActionKey,
       validMemberCount,
@@ -394,21 +434,43 @@ export function createWorkflowGraphEvaluator(
 
   return ({
     pinsState,
+    analogInputPercent,
+    analogInputRaw,
+    previousConditionMatches,
     manualPulseNodeIds,
     timerOutputs,
     nowDate,
   }: WorkflowGraphEvaluationInput): WorkflowEvaluationSummary => {
     nodeState.fill(NODE_UNVISITED);
     const nodeOutputs = new Map<string, boolean>();
+    let conditionMatches: Map<string, boolean> | undefined;
+    let hasConditionPulse = false;
+
+    const resolveConditionOutput = (
+      node: CompiledWorkflowNode,
+      matches: boolean,
+      gate: boolean,
+    ) => {
+      conditionMatches ??= new Map();
+      conditionMatches.set(node.id, matches);
+      const previous = previousConditionMatches?.get(node.id);
+      const mode = node.conditionOutput;
+      if (mode === undefined || mode === "level") return gate && matches;
+      if (!gate || previous === undefined || previous === matches) return false;
+      const pulse = mode === "change" || (matches ? mode === "enter" : mode === "exit");
+      hasConditionPulse ||= pulse;
+      return pulse;
+    };
     const triggeredTimerIds: string[] = [];
     const pendingActionsHolder: WorkflowPendingActionsHolder = { map: null };
 
+    let resolvedNow = nowDate;
     let nowDay = -1;
     let nowHour = -1;
     let nowMinute = -1;
 
     if (hasScheduleTrigger) {
-      const resolvedNow = nowDate ?? new Date();
+      resolvedNow ??= new Date();
       nowDay = resolvedNow.getDay();
       nowHour = resolvedNow.getHours();
       nowMinute = resolvedNow.getMinutes();
@@ -468,7 +530,12 @@ export function createWorkflowGraphEvaluator(
 
           break;
         case KIND_LOGIC_AND:
-          output = allIncomingTrue;
+          if (compiled.timeWindow === undefined) {
+            output = allIncomingTrue;
+          } else if (compiled.timeWindow && (!hasIncoming || allIncomingTrue)) {
+            resolvedNow ??= new Date();
+            output = compiled.timeWindow(resolvedNow);
+          }
           break;
         case KIND_LOGIC_OR:
           output = anyIncomingTrue;
@@ -487,7 +554,109 @@ export function createWorkflowGraphEvaluator(
           const pin = compiled.segmentPin;
           const currentPinState = pin.length > 0 && Boolean(pinsState[pin]);
 
-          if (hasIncoming && anyIncomingTrue && compiled.segmentActionable) {
+          // Keep the original signal behavior for existing nodes without a configured filter.
+          if (compiled.adcGuard !== undefined) {
+            const guard = compiled.adcGuard;
+            if (
+              !guard ||
+              !isMacroNumericOperator(guard.operator) ||
+              (guard.unit !== "raw" && guard.unit !== "percent")
+            )
+              break;
+            const raw = guard.unit === "raw";
+            const max = raw ? getAdcMaxValue(guard.resolution) : 100;
+            const sample = raw
+              ? analogInputRaw?.[`${pin}:${guard.resolution}`]
+              : analogInputPercent?.[pin];
+            const valid = (value: unknown): value is number =>
+              typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= max;
+            if (
+              (!raw || clampAdcResolution(guard.resolution) === guard.resolution) &&
+              valid(sample) &&
+              valid(guard.value) &&
+              ((guard.operator !== "between" && guard.operator !== "outside") ||
+                valid(guard.maxValue))
+            ) {
+              output = resolveConditionOutput(
+                compiled,
+                compareNumericValue(sample, guard.operator, guard.value, guard.maxValue),
+                !hasIncoming || anyIncomingTrue,
+              );
+            }
+          } else if (compiled.analogInputCondition !== undefined) {
+            const condition = compiled.analogInputCondition;
+            const sample = analogInputPercent?.[pin];
+            const margin = condition?.hysteresis ?? 0;
+            const hold = previousConditionMatches?.get(compiled.id) === true ? margin : 0;
+            const validSample =
+              typeof sample === "number" && Number.isFinite(sample) && sample >= 0 && sample <= 100;
+            const validMargin = Number.isInteger(margin) && margin >= 0 && margin <= 100;
+            if (condition?.operator === "between_raw") {
+              const { resolution, minValue, maxValue } = condition;
+              const maxAdc = getAdcMaxValue(resolution);
+              const raw = analogInputRaw?.[`${pin}:${resolution}`];
+              if (
+                resolution === clampAdcResolution(resolution) &&
+                typeof raw === "number" &&
+                Number.isInteger(raw) &&
+                raw >= 0 &&
+                raw <= maxAdc &&
+                Number.isInteger(minValue) &&
+                Number.isInteger(maxValue) &&
+                minValue >= 0 &&
+                minValue <= maxValue &&
+                maxValue <= maxAdc &&
+                Number.isInteger(margin) &&
+                margin >= 0 &&
+                margin <= Math.floor(maxAdc / 2)
+              ) {
+                output = resolveConditionOutput(
+                  compiled,
+                  raw >= minValue - hold && raw <= maxValue + hold,
+                  !hasIncoming || anyIncomingTrue,
+                );
+              }
+            } else if (condition && validSample && validMargin) {
+              if (condition.operator === "between") {
+                const { minPercent, maxPercent } = condition;
+                if (
+                  Number.isFinite(minPercent) &&
+                  Number.isFinite(maxPercent) &&
+                  minPercent >= 0 &&
+                  maxPercent <= 100 &&
+                  minPercent <= maxPercent
+                ) {
+                  output = resolveConditionOutput(
+                    compiled,
+                    sample >= minPercent - hold && sample <= maxPercent + hold,
+                    !hasIncoming || anyIncomingTrue,
+                  );
+                }
+              } else if (
+                (condition.operator === "gte" || condition.operator === "lte") &&
+                Number.isFinite(condition.percent) &&
+                condition.percent >= 0 &&
+                condition.percent <= 100
+              ) {
+                output = resolveConditionOutput(
+                  compiled,
+                  condition.operator === "gte"
+                    ? sample >= condition.percent - hold
+                    : sample <= condition.percent + hold,
+                  !hasIncoming || anyIncomingTrue,
+                );
+              }
+            }
+          } else if (compiled.digitalInputExpectedState !== undefined) {
+            const sample = pinsState[pin];
+            if (Object.hasOwn(pinsState, pin) && typeof sample === "boolean") {
+              output = resolveConditionOutput(
+                compiled,
+                sample === compiled.digitalInputExpectedState,
+                !hasIncoming || anyIncomingTrue,
+              );
+            }
+          } else if (hasIncoming && anyIncomingTrue && compiled.segmentActionable) {
             const modeCode = compiled.actionModeCode;
 
             const desired =
@@ -605,6 +774,8 @@ export function createWorkflowGraphEvaluator(
 
     return {
       nodeOutputs,
+      conditionMatches,
+      hasConditionPulse,
       activeEdgeIds,
       pendingActions:
         pendingActionsHolder.map !== null ? Array.from(pendingActionsHolder.map.values()) : [],

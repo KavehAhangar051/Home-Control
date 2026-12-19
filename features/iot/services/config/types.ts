@@ -344,6 +344,7 @@ export interface EspConfig {
     moduleChannel?: number;
     /** Dashboard-only output device category (`lighting` vs `other`). */
     outputCategory?: OutputDeviceCategory;
+    invertOutput?: boolean;
     rule?: {
       active?: boolean;
       highActions?: Array<{

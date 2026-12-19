@@ -1,4 +1,4 @@
-import { Pencil } from "lucide-react";
+import { Pencil } from "@/components/ui/dashboard-direct-icons";
 import { AnimatePresence } from "motion/react";
 import dynamic from "next/dynamic";
 import type React from "react";
@@ -87,7 +87,7 @@ export default function GroupActions({
                 type="button"
                 onClick={() => onAddPlaceholder(id)}
                 aria-label={`افزودن قطعه جدید به گروه ${id}`}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-border-color bg-card-bg text-text-primary md:hover:bg-accent3 md:hover:text-accent3-foreground md:hover:border-accent3 transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] [-webkit-tap-highlight-color:transparent] active:scale-[0.96] cursor-pointer font-sans font-medium ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-border-color bg-card-bg text-text-primary md:hover:bg-accent3 md:hover:text-accent3-foreground md:hover:border-accent3 transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.96] cursor-pointer font-sans font-medium ${
                   showAddLabel ? "min-h-11 px-2.5 text-xs" : "size-11"
                 }`}
               >
@@ -101,12 +101,7 @@ export default function GroupActions({
       )}
 
       {/* Inline Column Layout Selector on spacious viewports */}
-      {!(isCompact || isMobile) && (
-        <LayoutSelector
-          maxCols={maxCols}
-          onColsChange={onColsChange}
-        />
-      )}
+      {!(isCompact || isMobile) && <LayoutSelector maxCols={maxCols} onColsChange={onColsChange} />}
 
       {/* Group Settings & Delete Menu Trigger */}
       <div className="relative flex items-center">
@@ -121,9 +116,7 @@ export default function GroupActions({
                 onPressedChange={() => setIsSettingsOpen(!isSettingsOpen)}
                 aria-expanded={isSettingsOpen}
                 aria-label={`تنظیمات و مدیریت گروه ${id}`}
-                className={`rounded-lg border-border-color text-text-muted md:hover:text-text-primary cursor-pointer ${
-                  "size-11 min-w-11 p-0"
-                } ${
+                className={`rounded-lg border-border-color text-text-muted md:hover:text-text-primary cursor-pointer ${"size-11 min-w-11 p-0"} ${
                   isSettingsOpen
                     ? "border-accent3 bg-accent3-transparent text-accent3 aria-pressed:bg-accent3-transparent"
                     : "bg-card-bg"

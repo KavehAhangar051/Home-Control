@@ -31,9 +31,9 @@ export type {
   MacroHttpRequestConfig,
 } from "@/features/iot/services/config/types";
 
-import type { DashboardFontId } from "@/lib/fonts";
 import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
 import type { OutputDeviceCategory, RuleEffectConfig } from "@/features/iot/utils/outputDevice";
+import type { DashboardFontId } from "@/lib/fonts";
 
 export type {
   AuxNodeConfig,
@@ -185,6 +185,7 @@ export interface Segment {
   moduleId?: number;
   moduleChannel?: number;
   outputCategory?: OutputDeviceCategory;
+  invertOutput?: boolean;
   rule?: SegmentRule;
 }
 

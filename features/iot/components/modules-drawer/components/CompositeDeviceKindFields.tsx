@@ -1,6 +1,6 @@
 "use client";
 
-import { Flame, Plus, Snowflake } from "lucide-react";
+import { Flame, Plus, Snowflake } from "@/components/ui/dashboard-direct-icons";
 import React, { useCallback, useId } from "react";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";

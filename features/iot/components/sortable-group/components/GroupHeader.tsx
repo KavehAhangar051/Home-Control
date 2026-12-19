@@ -5,6 +5,7 @@ import { GripVertical } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
+import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
 import {
   AUX_CHIP_META,
   findAuxNodeByGroup,
@@ -65,6 +66,7 @@ function GroupHeader({
   handleRef,
 }: GroupHeaderProps) {
   const isMobile = useMediaQuery("(max-width: 639px)");
+  const dragDropLockEnabled = usePreferencesStore((state) => state.dragDropLockEnabled);
   const auxNode = useIoTStore((state) => findAuxNodeByGroup(state.auxNodes, id));
 
   const auxUsedCount = useIoTStore((state) =>
@@ -97,24 +99,26 @@ function GroupHeader({
         ref={titleContainerRef}
         className="flex items-center gap-1.5 @sm/group:gap-2.5 min-w-0 flex-1 relative"
       >
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                ref={handleRef}
-                aria-label={`جابه‌جایی گروه ${id}`}
-                className="touch-none flex size-11 shrink-0 items-center justify-center rounded-lg text-text-muted md:hover:text-text-primary md:hover:bg-card-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 transition-colors duration-150 cursor-grab active:cursor-grabbing"
-              >
-                <GripVertical
-                  strokeWidth={1.5}
-                  className={isDenseHeader ? "size-4" : "size-4 @md/group:size-4.5"}
-                />
-              </button>
-            }
-          />
-          <TooltipContent>کشیدن کل گروه برای جابه‌جایی</TooltipContent>
-        </Tooltip>
+        {!dragDropLockEnabled && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  ref={handleRef}
+                  aria-label={`جابه‌جایی گروه ${id}`}
+                  className="touch-none flex size-11 shrink-0 items-center justify-center rounded-lg text-text-muted md:hover:text-text-primary md:hover:bg-card-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 transition-colors duration-150 cursor-grab active:cursor-grabbing"
+                >
+                  <GripVertical
+                    strokeWidth={1.5}
+                    className={isDenseHeader ? "size-4" : "size-4 @md/group:size-4.5"}
+                  />
+                </button>
+              }
+            />
+            <TooltipContent>کشیدن کل گروه برای جابه‌جایی</TooltipContent>
+          </Tooltip>
+        )}
 
         <div
           data-animate-icon-parent

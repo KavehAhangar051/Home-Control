@@ -11,7 +11,7 @@ import {
   Plus,
   RotateCcw,
   Unlock,
-} from "lucide-react";
+} from "@/components/ui/dashboard-direct-icons";
 import React from "react";
 import { createPortal } from "react-dom";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";

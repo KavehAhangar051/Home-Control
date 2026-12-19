@@ -280,11 +280,36 @@ export function useSegmentUpdates() {
     [setSegments],
   );
 
+  const handleUpdateOutputPolarity = useCallback(
+    (id: string, invertOutput: boolean) => {
+      if (!canEditSegmentConfig(`segment:polarity:${id}`)) return;
+
+      // Update configuration only. The next output command uses the new polarity.
+      setSegments((previous) => {
+        const target = previous.find((segment) => segment.id === id);
+
+        if (
+          !target ||
+          !isOutputSegmentType(target.type) ||
+          (target.invertOutput === true) === invertOutput
+        ) {
+          return previous;
+        }
+
+        return previous.map((segment) =>
+          segment.id === id ? { ...segment, invertOutput } : segment,
+        );
+      });
+    },
+    [setSegments],
+  );
+
   return {
     handleUpdateSegmentMode,
     handleUpdateSegmentAutoOff,
     handleUpdateSegmentRule,
     handleUpdateAnalogInputConfig,
     handleUpdateOutputCategory,
+    handleUpdateOutputPolarity,
   };
 }

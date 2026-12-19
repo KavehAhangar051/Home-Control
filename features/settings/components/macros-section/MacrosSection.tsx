@@ -23,6 +23,7 @@ import {
   useIoTStore,
   validateMacroDraft,
 } from "@/features/iot";
+import { EASE_OUT } from "@/lib/ease";
 import { MacroActionCard } from "./MacroActionCard";
 
 type DraftMacroAction = MacroAction & { draftId: string };
@@ -227,7 +228,7 @@ export default function MacrosSection() {
             className="pt-fluid-md"
             fade
             slide={{ direction: "down", offset: 8 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.22, ease: EASE_OUT }}
           >
             <div className="space-y-fluid-sm rounded-2xl border border-accent3/35 bg-card-bg-solid p-fluid-sm">
               <div className="flex min-w-0 items-center gap-fluid-xs border-b border-border-color/80 pb-fluid-sm">
@@ -456,7 +457,7 @@ export default function MacrosSection() {
           <Effect
             fade
             slide={{ direction: "up", offset: 6 }}
-            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.18, ease: EASE_OUT }}
             className="sm:col-span-2"
           >
             <div className="flex items-start gap-2.5 rounded-xl border border-dashed border-border-color px-3 py-3 sm:items-center sm:px-4 sm:py-4">

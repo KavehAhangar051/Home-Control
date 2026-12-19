@@ -5,6 +5,7 @@ import {
   packWireParticleGeometriesInto,
   samplePackedWireParticleGeometryInto,
   sampleWireParticleTrackInto,
+  sampleWireParticleTracksInto,
   WIRE_PARTICLE_PHASE_OFFSETS,
 } from "../features/iot/components/canvas/wireParticleGeometry.ts";
 import {
@@ -128,8 +129,9 @@ const tracksByDensity = new Map(
 export function registerWireParticleBenchmarks(bench) {
   for (const density of DENSITIES) {
     const tracks = tracksByDensity.get(density);
+    const positions = new Float64Array(density * 2);
 
-    bench.add(`wire particles: sample one frame (${density} active wires)`, () => {
+    bench.add(`wire particles: sample one frame per-track (${density} active wires)`, () => {
       const progress = (frame++ % 1300) / 1300;
       let localChecksum = 0;
 
@@ -137,6 +139,22 @@ export function registerWireParticleBenchmarks(bench) {
         for (const track of tracks) {
           sampleWireParticleTrackInto(track, progress + phase, sample);
           localChecksum += sample.x + sample.y + sample.opacity;
+        }
+      }
+
+      checksum = localChecksum;
+    });
+
+    bench.add(`wire particles: sample one frame batched (${density} active wires)`, () => {
+      const progress = (frame++ % 1300) / 1300;
+      let localChecksum = 0;
+
+      for (const phase of WIRE_PARTICLE_PHASE_OFFSETS) {
+        const opacity = sampleWireParticleTracksInto(tracks, progress + phase, positions);
+
+        for (let index = 0; index < tracks.length; index++) {
+          const offset = index * 2;
+          localChecksum += positions[offset] + positions[offset + 1] + opacity;
         }
       }
 

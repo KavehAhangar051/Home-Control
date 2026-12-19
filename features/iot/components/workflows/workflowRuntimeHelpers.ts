@@ -124,7 +124,12 @@ export function dispatchPendingWorkflowActions(
   activeToggleNodesRef: { current: Set<string> },
   lastDispatchedSignatureRef: { current: string },
   pinsState: Readonly<Record<string, boolean>>,
-  dispatchPinState: (pin: string, state: boolean, preventMqtt?: boolean) => void,
+  dispatchPinState: (
+    pin: string,
+    state: boolean,
+    origin: import("@/lib/iot/safety-boundary/types").CommandOrigin,
+    preventMqtt?: boolean,
+  ) => void,
 ): void {
   if (pendingActions.length === 0) {
     lastDispatchedSignatureRef.current = "";
@@ -143,7 +148,7 @@ export function dispatchPendingWorkflowActions(
       nextActiveToggles.add(action.nodeId);
 
       if (!activeToggleNodesRef.current.has(action.nodeId)) {
-        dispatchPinState(action.targetPin, action.actionOn);
+        dispatchPinState(action.targetPin, action.actionOn, "workflow");
       }
     } else {
       signatureParts.push(`${action.targetPin}:${action.actionOn ? "1" : "0"}`);
@@ -171,7 +176,7 @@ export function dispatchPendingWorkflowActions(
       action.actionMode !== "toggle" &&
       Boolean(pinsState[action.targetPin]) !== action.actionOn
     ) {
-      dispatchPinState(action.targetPin, action.actionOn);
+      dispatchPinState(action.targetPin, action.actionOn, "workflow");
     }
   }
 }

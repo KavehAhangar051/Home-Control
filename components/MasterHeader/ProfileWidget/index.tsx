@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { UserRound } from "lucide-react";
+import { UserRound } from "@/components/ui/dashboard-direct-icons";
 import { getRoleDisplayLabel, getUserDisplayName, useAuthStore } from "@/features/auth";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";

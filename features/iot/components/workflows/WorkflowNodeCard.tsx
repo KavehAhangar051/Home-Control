@@ -1,11 +1,11 @@
 "use client";
 
-import { Play } from "lucide-react";
 import { m } from "motion/react";
 import React from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
-import NodePerimeterSpark from "@/features/iot/components/canvas/NodePerimeterSpark";
+import { Play } from "@/components/ui/dashboard-direct-icons";
 import { getCanvasNodeDomStyle } from "@/features/iot/components/canvas/canvasNodeDom";
+import NodePerimeterSpark from "@/features/iot/components/canvas/NodePerimeterSpark";
 import { resolveCanvasNodeMotionState } from "@/features/iot/components/canvas/nodeMotion";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
@@ -16,6 +16,7 @@ import {
   ScheduleNodeBody,
   SegmentNodeBody,
   TimerNodeBody,
+  TimeWindowNodeBody,
 } from "./WorkflowNodeBodies";
 import WorkflowNodeHeader from "./WorkflowNodeHeader";
 import WorkflowNodePorts, { type WorkflowInputPortSlot } from "./WorkflowNodePorts";
@@ -48,6 +49,7 @@ interface WorkflowNodeCardProps {
   onStartResize: (nodeId: string, e: React.PointerEvent<HTMLElement>) => void;
   onDeleteNode: (nodeId: string) => void;
   onUpdateNode: (nodeId: string, patch: Partial<WorkflowNode>) => void;
+  onActivateOutput: (nodeId: string) => void;
   onStartPortConnect: (nodeId: string, e: React.PointerEvent<HTMLButtonElement>) => void;
   onCompletePortConnect: (
     targetNodeId: string,
@@ -202,6 +204,8 @@ const WorkflowNodeBodyRouter = React.memo(function WorkflowNodeBodyRouter({
     case "logic_and":
     case "logic_or":
     case "logic_not":
+      if (node.kind === "logic_and" && node.timeWindow)
+        return <TimeWindowNodeBody node={node} onUpdateNode={onUpdateNode} />;
       return (
         <LogicNodeBody
           kind={node.kind}
@@ -391,6 +395,7 @@ export default React.memo(function WorkflowNodeCard({
   onStartResize,
   onDeleteNode,
   onUpdateNode,
+  onActivateOutput,
   onStartPortConnect,
   onCompletePortConnect,
   onTogglePin,
@@ -505,7 +510,7 @@ export default React.memo(function WorkflowNodeCard({
         initial={shouldAnimateMotion ? WORKFLOW_NODE_INITIAL : false}
         animate={resolveCanvasNodeMotionState(shouldAnimateMotion, isDragging, 0, 1.018)}
         transition={isDragging ? SPRING_MOUSE : SPRING_PANEL}
-        className={`relative flex size-full flex-col rounded-2xl border bg-card-bg-solid text-start transition-colors duration-150 ease-out [backface-visibility:hidden] ${borderClass}`}
+        className={`relative flex size-full flex-col rounded-2xl border bg-card-bg-solid text-start transition-colors duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [backface-visibility:hidden] ${borderClass}`}
       >
         <NodePerimeterSpark
           active={outputSignal}
@@ -525,6 +530,7 @@ export default React.memo(function WorkflowNodeCard({
           isMagneticTarget={isMagneticTarget}
           isConnectTargetHighlight={isConnectTargetHighlight}
           shouldAnimateMotion={shouldAnimateMotion}
+          onActivateOutput={onActivateOutput}
           onStartPortConnect={onStartPortConnect}
           onCompletePortConnect={onCompletePortConnect}
         />

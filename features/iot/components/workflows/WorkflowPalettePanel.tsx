@@ -1,6 +1,13 @@
 "use client";
 
-import { Cpu, FolderTree, LayoutGrid, Search, Workflow, X } from "lucide-react";
+import {
+  Cpu,
+  FolderTree,
+  LayoutGrid,
+  Search,
+  Workflow,
+  X,
+} from "@/components/ui/dashboard-direct-icons";
 import { AnimatePresence, m } from "motion/react";
 import React from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";

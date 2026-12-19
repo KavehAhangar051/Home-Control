@@ -197,12 +197,12 @@ export function BubbleSlider({ format, className, ...options }: BubbleSliderProp
                 <m.div
                   key="slider-bubble"
                   ref={bubbleRef}
-                  initial={reduce ? false : { opacity: 0, scale: 0.4, y: 10 }}
+                  initial={reduce ? false : { opacity: 0, scale: 0.92, y: 10 }}
                   animate={reduce ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
                   exit={
                     reduce
                       ? { opacity: 0, transition: { duration: 0 } }
-                      : { opacity: 0, scale: 0.5, y: 8, transition: TRANSITION_EXIT_QUICK }
+                      : { opacity: 0, scale: 0.92, y: 10, transition: TRANSITION_EXIT_QUICK }
                   }
                   transition={reduce ? { duration: 0 } : SPRING_PANEL}
                   style={

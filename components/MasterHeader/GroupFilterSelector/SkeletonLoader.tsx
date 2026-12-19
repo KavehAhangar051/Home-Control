@@ -1,3 +1,9 @@
+import { Skeleton } from "@/components/ui/skeleton";
+
+/**
+ * Group-filter chip strip placeholder built from ReUI `Skeleton` pills
+ * (`rounded-full`, sized to the real chips).
+ */
 export default function SkeletonLoader({ isCompact }: { isCompact: boolean }) {
   return (
     <div
@@ -7,24 +13,24 @@ export default function SkeletonLoader({ isCompact }: { isCompact: boolean }) {
       <div
         className={`flex max-w-full flex-row items-center justify-center ${isCompact ? "gap-1" : "gap-1.5"}`}
       >
-        <div
-          className={`${isCompact ? "size-4" : "size-5"} animate-pulse rounded-full bg-text-muted opacity-20`}
+        <Skeleton
+          className={`${isCompact ? "size-4" : "size-5"} rounded-full bg-text-muted opacity-20`}
         />
         <div
           className={`relative flex flex-row items-center justify-center ${isCompact ? "max-w-[300px] gap-1 p-0.5" : "max-w-[420px] gap-1.5 p-1"}`}
         >
-          <div
-            className={`${isCompact ? "h-8 w-[80px]" : "h-11 w-[112px]"} animate-pulse rounded-full border border-border-color bg-card-bg-solid opacity-40`}
+          <Skeleton
+            className={`${isCompact ? "h-8 w-[80px]" : "h-11 w-[112px]"} rounded-full border border-border-color bg-card-bg-solid opacity-40`}
           />
-          <div
-            className={`${isCompact ? "h-8 w-[80px]" : "h-11 w-[112px]"} animate-pulse rounded-full border border-accent3 bg-card-bg-solid opacity-80`}
+          <Skeleton
+            className={`${isCompact ? "h-8 w-[80px]" : "h-11 w-[112px]"} rounded-full border border-accent3 bg-card-bg-solid opacity-80`}
           />
-          <div
-            className={`${isCompact ? "h-8 w-[80px]" : "h-11 w-[112px]"} animate-pulse rounded-full border border-border-color bg-card-bg-solid opacity-40`}
+          <Skeleton
+            className={`${isCompact ? "h-8 w-[80px]" : "h-11 w-[112px]"} rounded-full border border-border-color bg-card-bg-solid opacity-40`}
           />
         </div>
-        <div
-          className={`${isCompact ? "size-4" : "size-5"} animate-pulse rounded-full bg-text-muted opacity-20`}
+        <Skeleton
+          className={`${isCompact ? "size-4" : "size-5"} rounded-full bg-text-muted opacity-20`}
         />
       </div>
     </div>

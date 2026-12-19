@@ -1,6 +1,6 @@
 "use client";
 
-import { BellDot, Home } from "lucide-react";
+import { BellDot, Home } from "@/components/ui/dashboard-direct-icons";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { useShallow } from "zustand/react/shallow";

@@ -72,6 +72,8 @@ export interface AuthSession {
   expiresAt: number;
   user: AuthUser;
   backend: AuthBackendKind;
+  /** True for a device-only account; it is not a Cloudflare Worker identity. */
+  localOnly?: boolean;
 }
 
 export interface AuthStatusSnapshot {
@@ -82,6 +84,8 @@ export interface AuthStatusSnapshot {
   backend: AuthBackendKind;
   /** True when a Cloudflare-backed account is being authenticated from this device’s offline cache. */
   offlineFallback?: boolean;
+  /** True when this device's local workspace is the selected identity source. */
+  localOnly?: boolean;
 }
 
 export type AuditEventAction =

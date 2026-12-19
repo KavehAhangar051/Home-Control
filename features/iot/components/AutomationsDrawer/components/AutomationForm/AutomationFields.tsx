@@ -285,7 +285,7 @@ export function WeatherConditionFields({
                   type="button"
                   onClick={handleGetLocation}
                   disabled={isGettingLocation}
-                  className={`p-2.5 rounded-lg text-xs font-medium transition-[color,background-color,border-color,transform] duration-150 ease-out border flex items-center justify-center min-h-11 min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+                  className={`p-2.5 rounded-lg text-xs font-medium transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none border flex items-center justify-center min-h-11 min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
                     isGettingLocation
                       ? "bg-card-bg border-border-color text-text-muted cursor-not-allowed"
                       : "bg-card-hover-bg border-border-color text-text-secondary md:hover:border-accent3 md:hover:text-accent3"

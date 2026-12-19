@@ -7,7 +7,7 @@ import {
   SlidersHorizontal,
   WifiOff,
   XCircle,
-} from "lucide-react";
+} from "@/components/ui/dashboard-direct-icons";
 import type React from "react";
 import { useState } from "react";
 import { AutoHeight } from "@/components/animate-ui/primitives/effects";

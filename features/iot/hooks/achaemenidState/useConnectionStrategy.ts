@@ -8,6 +8,7 @@ import {
   setLocalWs,
 } from "@/features/iot/services/localWs/client";
 import { getMqttClient } from "@/features/iot/services/mqtt/client";
+import { logicalOutput, logicalOutputSnapshot } from "@/features/iot/utils/outputPolarity";
 import {
   type AndroidDiscoveredEspHost,
   type AndroidLocalNetworkInfo,
@@ -19,6 +20,7 @@ import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
 import { DASHBOARD_EVENTS } from "@/lib/contracts/dashboardEvents";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { debugLog } from "@/lib/debug";
+import { deviceTelemetryTracker } from "@/lib/iot/safety-boundary/device-telemetry-tracker";
 import { isJsonNumber, isJsonObject, isJsonString, type JsonValue } from "@/lib/json";
 import { resolveKvStorage } from "@/lib/localDb/indexedKv";
 import { computeFullJitterDelayMs } from "@/lib/resilience";
@@ -724,8 +726,40 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
         }
 
         if (data.type === "state_sync" && pinStates) {
+          if (isJsonObject(data.states)) {
+            for (const [rawPin, state] of Object.entries(data.states)) {
+              const pin = normalizeManagedPinIdentifier(rawPin);
+
+              if (
+                pin !== null &&
+                (state === true || state === false || state === 1 || state === 0)
+              ) {
+                deviceTelemetryTracker.recordPin("esp32_ws", pin, state === true || state === 1);
+              }
+            }
+          }
+
           clearPendingTelemetry();
-          deps.setPinsState(pinStates);
+          const snapshot = useIoTStore.getState();
+          const rawValues: Record<string, number> = {};
+          if (isJsonObject(data.values)) {
+            for (const [rawPin, value] of Object.entries(data.values)) {
+              const pin = normalizeManagedPinIdentifier(rawPin);
+              const num = Number(value);
+              if (pin !== null && Number.isFinite(num))
+                rawValues[pin] = Math.min(4095, Math.max(0, Math.round(num)));
+            }
+          }
+          const resolutions: Record<string, number> = {};
+          if (isJsonObject(data.resolutions)) {
+            for (const [rawPin, value] of Object.entries(data.resolutions)) {
+              const pin = normalizeManagedPinIdentifier(rawPin);
+              if (pin !== null && isJsonNumber(value) && value >= 8 && value <= 12)
+                resolutions[pin] = Math.round(value);
+            }
+          }
+          const logical = logicalOutputSnapshot(snapshot, pinStates, rawValues, resolutions);
+          deps.setPinsState(logical.states);
 
           // Missing timer metadata in a full snapshot must clear any previous
           // countdown instead of falling back to the configured full duration.
@@ -742,7 +776,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
               if (pin === null) continue;
 
               const seconds = Number(value);
-              const pinState = pinStates[pin];
+              const pinState = logical.states[pin];
 
               const isPinOn = pinState;
 
@@ -756,21 +790,8 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           deps.setAutoOffRemaining?.(Object.fromEntries(synchronizedTimers));
 
           if (isJsonObject(data.values)) {
-            const syncedValueEntries: Array<[string, number]> = [];
-
-            for (const [rawPin, val] of Object.entries(data.values)) {
-              const pin = normalizeManagedPinIdentifier(rawPin);
-
-              if (pin === null) continue;
-
-              const num = Number(val);
-
-              if (Number.isFinite(num)) {
-                syncedValueEntries.push([pin, Math.min(4095, Math.max(0, Math.round(num)))]);
-              }
-            }
-
-            const syncedValues = Object.fromEntries(syncedValueEntries);
+            const syncedValues = logical.values ?? {};
+            const syncedValueEntries = Object.entries(syncedValues);
             deps.setPinsAnalogValue?.(syncedValues);
             deps.setPinsLastNonZeroValue?.((prev) => {
               let next = prev;
@@ -854,10 +875,24 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
               ? Math.round(data.resolution)
               : undefined;
 
+          if (
+            data.type === "pin_update" &&
+            (data.state === true || data.state === false || data.state === 1 || data.state === 0)
+          ) {
+            deviceTelemetryTracker.recordPin("esp32_ws", pinKey, pinBool);
+          }
+
+          const snapshot = useIoTStore.getState();
+          const logical = logicalOutput(
+            snapshot.segments.find((s) => s.pin === pinKey),
+            pinBool,
+            analogVal,
+            resolution ?? snapshot.pinsPwmResolution[pinKey],
+          );
           queueLocalPinUpdate(pinKey, {
-            state: pinBool,
-            analogValue: analogVal,
-            clearAnalogOnOff: analogVal === undefined && !pinBool,
+            state: logical.state,
+            analogValue: logical.value,
+            clearAnalogOnOff: logical.value === undefined && !logical.state,
             resolution,
           });
         }
@@ -869,6 +904,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     socket.onclose = () => {
       if (!isMounted || ws !== socket) return;
       const wasConnected = isConnected;
+      deviceTelemetryTracker.clearSource("esp32_ws");
       clearPendingTelemetry();
       clearHandshakeTimer();
       clearKeepaliveTimers();

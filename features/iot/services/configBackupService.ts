@@ -21,6 +21,7 @@ import {
 import { DASHBOARD_PRESENTATION_RESTORED_EVENT } from "@/features/iot/services/dashboardPresentationEvents";
 import {
   canBridgeUserEditHardwareConfig,
+  getActiveAuthBackend,
   getActiveAuthUserSnapshot,
   reportAuthAuditEvent,
 } from "@/lib/authSessionBridge";
@@ -190,7 +191,7 @@ export async function restoreDashboardBackup(raw: JsonValue): Promise<RestoreDas
     }
   }
 
-  if (isCloudflareEnabled()) {
+  if (isCloudflareEnabled() && getActiveAuthBackend() === "cloudflare") {
     await persistStoreConfigToCloudflare({
       successToast: "پشتیبان بازیابی و با فضای ابری همگام‌سازی شد.",
     });

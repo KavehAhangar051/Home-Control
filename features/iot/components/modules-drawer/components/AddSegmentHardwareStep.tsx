@@ -8,6 +8,7 @@ import { ChevronDown, Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import OutputInversionSwitch from "@/features/iot/components/OutputInversionSwitch";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import type { AuxNodeConfig } from "@/features/iot/services/config/types";
 import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
@@ -63,6 +64,8 @@ interface AddSegmentHardwareStepProps {
   digitalSensorModel: DigitalSensorModel;
   setDigitalSensorModel: (value: DigitalSensorModel) => void;
   setButtonMode: (mode: "switch" | "push") => void;
+  invertOutput: boolean;
+  setInvertOutput: (value: boolean) => void;
   outputCategory: OutputDeviceCategoryDraft;
   setOutputCategory: (val: OutputDeviceCategoryDraft) => void;
   pwmResolution: number;
@@ -110,6 +113,8 @@ export default function AddSegmentHardwareStep({
   setDigitalInputSource,
   digitalSensorModel,
   setDigitalSensorModel,
+  invertOutput,
+  setInvertOutput,
   outputCategory,
   setOutputCategory,
   pwmResolution,
@@ -179,6 +184,10 @@ export default function AddSegmentHardwareStep({
           setOutputCategory={setOutputCategory}
           error={errorField === "output-category" ? errorText : undefined}
         />
+      )}
+
+      {isOutput && (
+        <OutputInversionSwitch checked={invertOutput} onCheckedChange={setInvertOutput} />
       )}
 
       {selectedType === "input" && (

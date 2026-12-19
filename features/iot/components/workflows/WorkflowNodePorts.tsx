@@ -1,6 +1,7 @@
 "use client";
 
 import type React from "react";
+import { GraphNodePort } from "@/components/ui/graph-node";
 
 export interface WorkflowInputPortSlot {
   key: string;
@@ -18,6 +19,7 @@ interface WorkflowNodePortsProps {
   isMagneticTarget: boolean;
   isConnectTargetHighlight: boolean;
   shouldAnimateMotion: boolean;
+  onActivateOutput: (nodeId: string) => void;
   onStartPortConnect: (nodeId: string, e: React.PointerEvent<HTMLButtonElement>) => void;
   onCompletePortConnect: (
     targetNodeId: string,
@@ -71,6 +73,7 @@ export default function WorkflowNodePorts({
   isMagneticTarget,
   isConnectTargetHighlight,
   shouldAnimateMotion,
+  onActivateOutput,
   onStartPortConnect,
   onCompletePortConnect,
 }: WorkflowNodePortsProps) {
@@ -88,9 +91,9 @@ export default function WorkflowNodePorts({
         );
 
         return (
-          <button
+          <GraphNodePort
             key={slot.key}
-            type="button"
+            side="in"
             data-workflow-port="in"
             data-node-id={nodeId}
             data-port-index={slot.index}
@@ -100,35 +103,36 @@ export default function WorkflowNodePorts({
             }}
             onClick={(e) => onCompletePortConnect(nodeId, e, slot.index)}
             style={{ top: inputPortSlots.length === 1 ? "50%" : `${slot.offsetY}px` }}
-            className={`absolute -left-2.5 z-30 flex size-4.5 -translate-y-1/2 cursor-crosshair items-center justify-center rounded-md border-2 transition-[transform,border-color,background-color] duration-150 ease-out hover:scale-115 active:scale-95 ${inputClass}`}
+            className={`size-4.5 ${inputClass}`}
           >
-            <span className="size-1.5 rounded-[2px] bg-current opacity-80" />
             {isMagneticTarget && shouldAnimateMotion && (
               <span
                 aria-hidden="true"
                 className="animate-port-wakeup pointer-events-none absolute inset-0 rounded-md border border-success"
               />
             )}
-          </button>
+          </GraphNodePort>
         );
       })}
 
-      <button
-        type="button"
+      <GraphNodePort
+        side="out"
         data-workflow-port="out"
         data-node-id={nodeId}
         aria-label={`پورت خروجی ${nodeLabel}`}
         onPointerDown={(e) => onStartPortConnect(nodeId, e)}
-        className={`absolute top-1/2 -right-2.5 z-30 flex size-5 -translate-y-1/2 cursor-crosshair items-center justify-center rounded-md border-2 transition-[transform,border-color,background-color] duration-150 ease-out hover:scale-115 active:scale-95 ${outputClass}`}
+        onClick={(e) => {
+          if (e.detail === 0) onActivateOutput(nodeId);
+        }}
+        className={`top-1/2 size-5 ${outputClass}`}
       >
-        <span className="size-1.5 rounded-[2px] bg-current" />
         {outputSignal && shouldAnimateMotion && (
           <span
             aria-hidden="true"
             className="animate-port-wakeup pointer-events-none absolute inset-0 rounded-md border border-success"
           />
         )}
-      </button>
+      </GraphNodePort>
     </>
   );
 }

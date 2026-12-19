@@ -1,3 +1,5 @@
+import { deviceTelemetryTracker } from "@/lib/iot/safety-boundary/device-telemetry-tracker";
+import { logicalOutput, logicalOutputSnapshot } from "../../utils/outputPolarity";
 import type { HardwareCommandPayload } from "../deviceGatewayAdapter";
 import { getIoTStoreSnapshot } from "../storeBridge";
 import {
@@ -31,6 +33,7 @@ const encoder = new TextEncoder();
 const reassembler = new BleChunkReassembler();
 
 function publishConnection(next: BleConnectionSnapshot): void {
+  if (!next.connected) deviceTelemetryTracker.clearSource("ble");
   connection = next;
 
   for (const listener of listeners) listener(connection);
@@ -89,12 +92,18 @@ function applyStateNotification(notification: BleStateNotification): void {
   if (notification.kind === "pin_update") {
     const { pin, state, value, resolution } = notification;
 
-    if (state !== null) store.setPinsState({ [pin]: state });
+    const logical = logicalOutput(
+      store.segments.find((s) => s.pin === pin),
+      state ?? false,
+      value ?? undefined,
+      resolution ?? store.pinsPwmResolution[pin],
+    );
+    if (state !== null) store.setPinsState({ [pin]: logical.state });
 
-    if (value !== null) {
-      store.setPinsAnalogValue({ [pin]: value });
+    if (logical.value !== undefined) {
+      store.setPinsAnalogValue({ [pin]: logical.value });
 
-      if (value > 0) store.setPinsLastNonZeroValue({ [pin]: value });
+      if (logical.value > 0) store.setPinsLastNonZeroValue({ [pin]: logical.value });
     }
 
     if (resolution !== null) store.setPinsPwmResolution({ [pin]: resolution });
@@ -102,14 +111,25 @@ function applyStateNotification(notification: BleStateNotification): void {
     return;
   }
 
-  if (Object.keys(notification.states).length > 0) store.setPinsState(notification.states);
+  // The parser also maps command_ack to pin_update; only full state snapshots are observed here.
+  for (const [pin, state] of Object.entries(notification.states)) {
+    deviceTelemetryTracker.recordPin("ble", pin, state);
+  }
 
-  if (Object.keys(notification.values).length > 0) {
-    store.setPinsAnalogValue(notification.values);
+  const { states, values } = logicalOutputSnapshot(
+    store,
+    notification.states,
+    notification.values,
+    notification.resolutions,
+  );
+  if (Object.keys(states).length > 0) store.setPinsState(states);
+
+  if (values && Object.keys(values).length > 0) {
+    store.setPinsAnalogValue(values);
     store.setPinsLastNonZeroValue((previous) => {
       const next = { ...previous };
 
-      for (const [pin, value] of Object.entries(notification.values)) {
+      for (const [pin, value] of Object.entries(values)) {
         if (value > 0) next[pin] = value;
       }
 

@@ -121,12 +121,12 @@ function AnalogOutputBody({
         }
 
         lastSentAtRef.current = now;
-        void handleSetPinAnalogValue(segment.pin, clamped, { persistToCloud: false });
+        void handleSetPinAnalogValue(segment.pin, clamped, "ui", { persistToCloud: false });
       } else if (pendingTimerRef.current === null) {
         pendingTimerRef.current = setTimeout(() => {
           pendingTimerRef.current = null;
           lastSentAtRef.current = Date.now();
-          void handleSetPinAnalogValue(segment.pin, latestDraftRef.current, {
+          void handleSetPinAnalogValue(segment.pin, latestDraftRef.current, "ui", {
             persistToCloud: false,
           });
         }, ANALOG_SLIDER_THROTTLE_MS - elapsed);
@@ -148,7 +148,7 @@ function AnalogOutputBody({
       setDraftDuty(null);
 
       if (handleSetPinAnalogValue && segment.pin) {
-        void handleSetPinAnalogValue(segment.pin, clamped, { persistToCloud: true });
+        void handleSetPinAnalogValue(segment.pin, clamped, "ui", { persistToCloud: true });
       }
     },
     [handleSetPinAnalogValue, resolution, segment.pin],
@@ -237,7 +237,7 @@ function AnalogOutputBody({
   return (
     <div
       data-animate-icon-parent
-      className={`flex flex-col justify-between size-full text-start transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${radiusClass} ${density.container} ${surfaceTone}`}
+      className={`flex flex-col justify-between size-full text-start transition-[background-color,border-color,color] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${radiusClass} ${density.container} ${surfaceTone}`}
     >
       {/* Top Row: Power Toggle Action (Opcode 0x01) + Title + Live Percent */}
       <div
@@ -249,7 +249,7 @@ function AnalogOutputBody({
           onClick={onTogglePower}
           aria-pressed={effectiveOn}
           aria-label={`${segment.title} - ${effectiveOn ? "روشن" : "خاموش"} - ${effectiveOn ? "خاموش کردن" : "روشن کردن"}`}
-          className={`min-h-11 min-w-11 flex items-center justify-center rounded-lg border text-text-primary transition-[background-color,border-color,color,transform] duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.95] cursor-pointer touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${density.badge} ${effectiveOn ? "dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]" : ""}`}
+          className={`min-h-11 min-w-11 flex items-center justify-center rounded-lg border text-text-primary transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.95] cursor-pointer touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${density.badge} ${effectiveOn ? "dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]" : ""}`}
           style={iconProgressStyle}
         >
           {showEmojiIcon ? (
@@ -294,7 +294,7 @@ function AnalogOutputBody({
             <div className="mt-0.5 flex items-center gap-1.5 min-w-0 text-[11px] text-text-muted">
               <span
                 aria-hidden="true"
-                className={`size-1.5 rounded-full shrink-0 transition-[background-color,transform,opacity] duration-200 ${statusDotClass}`}
+                className={`size-1.5 rounded-full shrink-0 transition-[background-color,transform,opacity] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none ${statusDotClass}`}
               />
               <span className="truncate tabular-nums">
                 {countdown !== null && countdown !== undefined
@@ -365,7 +365,7 @@ function AnalogOutputBody({
           onClick={onTogglePower}
           aria-pressed={effectiveOn}
           aria-label={effectiveOn ? `خاموش کردن ${segment.title}` : `روشن کردن ${segment.title}`}
-          className={`flex size-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border transition-[background-color,border-color,color,transform] duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.94] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+          className={`flex size-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.94] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
             effectiveOn
               ? "border-accent3 bg-accent3 text-accent3-foreground shadow-2xs"
               : "border-border-color bg-secondary text-text-secondary hover:border-accent3/60 hover:text-text-primary"

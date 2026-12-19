@@ -24,6 +24,8 @@ export default function LayoutSection({
   const setOpenSegmentMenuId = useIoTStore((s) => s.setOpenSegmentMenuId);
   const showSegmentSettingsMenus = usePreferencesStore((s) => s.showSegmentSettingsMenus);
   const setShowSegmentSettingsMenus = usePreferencesStore((s) => s.setShowSegmentSettingsMenus);
+  const dragDropLockEnabled = usePreferencesStore((s) => s.dragDropLockEnabled);
+  const setDragDropLockEnabled = usePreferencesStore((s) => s.setDragDropLockEnabled);
 
   const handleSegmentMenusChange = (enabled: boolean) => {
     setShowSegmentSettingsMenus(enabled);
@@ -47,13 +49,47 @@ export default function LayoutSection({
         </div>
 
         {workspaceDisplayMode === "grid" && (
-          <div className="flex min-w-0 flex-col items-stretch gap-fluid-xs rounded-lg border border-border-color bg-card-bg-solid p-fluid-sm @xl/settings-card:flex-row @xl/settings-card:items-center @xl/settings-card:justify-between">
-            <span className="text-xs font-medium text-text-primary">تعداد ستون گروه‌ها</span>
+          <>
+            <div className="flex min-w-0 flex-col items-stretch gap-fluid-xs rounded-lg border border-border-color bg-card-bg-solid p-fluid-sm @xl/settings-card:flex-row @xl/settings-card:items-center @xl/settings-card:justify-between">
+              <span className="text-xs font-medium text-text-primary">تعداد ستون گروه‌ها</span>
 
-            <div className="w-full min-w-0 @xl/settings-card:w-auto">
-              <GroupColsSelector />
+              <div className="w-full min-w-0 @xl/settings-card:w-auto">
+                <GroupColsSelector />
+              </div>
             </div>
-          </div>
+
+            <Toggle
+              variant="outline"
+              pressed={dragDropLockEnabled}
+              onPressedChange={setDragDropLockEnabled}
+              aria-label="قفل کشیدن و رها کردن المان‌ها و گروه‌ها"
+              className={`switch-toggle flex h-auto min-h-16 w-full min-w-0 flex-col items-stretch gap-2 whitespace-normal rounded-xl border p-3 text-start transition-[background-color,border-color] duration-150 ${
+                dragDropLockEnabled
+                  ? "border-accent3 bg-card-hover-bg"
+                  : "border-border-color bg-card-bg hover:bg-card-hover-bg"
+              }`}
+            >
+              <span className="flex min-w-0 w-full items-center justify-between gap-3">
+                <span
+                  className={`min-w-0 flex-1 break-words font-sans text-sm font-semibold leading-5 transition-colors duration-150 ${
+                    dragDropLockEnabled ? "text-accent3" : "text-text-primary"
+                  }`}
+                >
+                  قفل کشیدن و رها کردن
+                </span>
+                <GrainToggleEffect
+                  value={dragDropLockEnabled}
+                  size="sm"
+                  onColor="var(--accent3)"
+                  offColor="var(--bg-main)"
+                  className="shrink-0"
+                />
+              </span>
+              <span className="block w-full break-words font-sans text-xs leading-relaxed text-text-secondary">
+                درگ و دراپ گروه‌ها و قطعات را در نمای شبکه‌ای به‌طور کامل غیرفعال می‌کند
+              </span>
+            </Toggle>
+          </>
         )}
 
         <Toggle

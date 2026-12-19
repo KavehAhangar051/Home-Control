@@ -1,4 +1,4 @@
-import { Layers, Pencil } from "lucide-react";
+import { Layers, Pencil } from "@/components/ui/dashboard-direct-icons";
 import { m } from "motion/react";
 import type React from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";

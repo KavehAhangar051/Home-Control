@@ -23,6 +23,7 @@ import {
   value,
   vibrate,
 } from "./kit";
+import { CSS_EASE_OUT } from "@/lib/ease";
 import { capturePointer } from "@/lib/touch";
 
 export const ELASTIC_SLIDER_SIZES = {
@@ -129,7 +130,7 @@ const CSS = `
 :where(.dissolve-es-value) > span { display: block; }
 :where(.dissolve-es-value[hidden]) { display: none; }
 :where(.dissolve-es-digit) { display: inline-block; overflow: hidden; }
-:where(.dissolve-es-digit) > span { display: flex; flex-direction: column; transition: transform .26s cubic-bezier(0.22, 1, 0.36, 1); backface-visibility: hidden; }
+:where(.dissolve-es-digit) > span { display: flex; flex-direction: column; transition: transform .24s ${CSS_EASE_OUT}; backface-visibility: hidden; }
 `;
 
 const ASCII_DIGITS = Array.from({ length: 10 }, (_, i) => `<span>${i}</span>`).join("");

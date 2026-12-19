@@ -103,14 +103,21 @@ function normalizeStoredStudioState(state: WorkflowStudioState): WorkflowStudioS
 }
 
 interface UseWorkflowStudioOptions {
+  documentRequest?: { id: string };
   containerRef: React.RefObject<HTMLDivElement | null>;
   segments: Segment[];
-  onSetPinState: (pin: string, state: boolean, preventMqtt?: boolean) => void;
+  onSetPinState: (
+    pin: string,
+    state: boolean,
+    origin: import("@/lib/iot/safety-boundary/types").CommandOrigin,
+    preventMqtt?: boolean,
+  ) => void;
   showToast?: (msg: string, type: "success" | "error") => void;
 }
 
 export function useWorkflowStudio({
   containerRef,
+  documentRequest,
   segments,
   onSetPinState,
   showToast,
@@ -401,6 +408,14 @@ export function useWorkflowStudio({
     },
   });
 
+  const appliedDocumentRequest = React.useRef<typeof documentRequest>(undefined);
+  const pendingDocumentId =
+    documentRequest &&
+    documentRequest !== appliedDocumentRequest.current &&
+    studioState.workflows.some((workflow) => workflow.id === documentRequest.id)
+      ? documentRequest.id
+      : undefined;
+
   const {
     evaluation,
     timerCountdowns,
@@ -408,7 +423,9 @@ export function useWorkflowStudio({
     handleTriggerManualPulse,
     handleRunTest,
   } = useWorkflowRuntime({
-    activeWorkflow,
+    // Do not resume the previous browser graph while the workspace is opening another document.
+    activeWorkflow:
+      pendingDocumentId && pendingDocumentId !== activeWorkflow?.id ? null : activeWorkflow,
     segments,
     dispatchPinState: onSetPinState,
     showToast,
@@ -448,6 +465,12 @@ export function useWorkflowStudio({
     },
     [setConnectingFromId],
   );
+
+  React.useEffect(() => {
+    if (!pendingDocumentId) return;
+    appliedDocumentRequest.current = documentRequest;
+    if (pendingDocumentId !== activeWorkflow?.id) handleSelectWorkflow(pendingDocumentId);
+  }, [activeWorkflow?.id, documentRequest, handleSelectWorkflow, pendingDocumentId]);
 
   const handleRenameWorkflow = React.useCallback((id: string, name: string) => {
     setStudioState((prev) => ({

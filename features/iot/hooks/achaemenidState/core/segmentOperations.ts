@@ -82,6 +82,7 @@ export interface AddSegmentInput {
   digitalInputConfig?: DigitalInputSegmentOptions;
   stateLabels?: SegmentStateLabels;
   outputCategory?: OutputDeviceCategory;
+  invertOutput?: boolean;
   isVirtual?: boolean;
   nodeId?: number;
   remotePin?: number;
@@ -450,6 +451,10 @@ export function planAddSegment(params: {
     );
     newSegment.analogValue = 0;
     newSegment.state = false;
+  }
+
+  if (input.invertOutput === true && isOutputSegmentType(input.type)) {
+    newSegment.invertOutput = true;
   }
 
   const resolvedCategory = isOutputSegmentType(input.type)
@@ -917,7 +922,10 @@ export function validateAnalogRangeRuleList(
         }
 
         const hasPwmValue = hasExplicitAnalogTargetValue(action.targetValue);
-        const analogMode = action.analogMode ?? (hasPwmValue ? "set" : "power");
+
+        // Digital outputs use actionState; only infer the legacy PWM power mode for PWM targets.
+        const analogMode =
+          action.analogMode ?? (hasPwmValue ? "set" : isAnalogTarget ? "power" : undefined);
 
         if (isAnalogTarget && analogMode === "set" && !hasPwmValue) {
           return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: برای حالت مقدار دقیق باید مقدار PWM مشخص شود.`;

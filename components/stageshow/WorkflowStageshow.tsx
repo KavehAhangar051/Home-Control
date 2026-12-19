@@ -29,6 +29,7 @@ const WORKFLOW_STAGE_BEATS = [1050, 760, 760, 820, 2300, 780] as const;
  */
 export default function WorkflowStageshow() {
   const [paused, setPaused] = useState(false);
+
   const { stageRef, beat, reducedMotion } = useStageLoop({
     durations: WORKFLOW_STAGE_BEATS,
     posterBeat: 4,

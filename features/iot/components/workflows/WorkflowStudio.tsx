@@ -6,8 +6,12 @@ import { createPortal } from "react-dom";
 // Source: https://microinteractions.dev/resize-handle/
 import { ResizableSidebar } from "@/components/microinteractions";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { Button } from "@/components/ui/button";
+import { GraphCanvas, GraphCanvasGrid, GraphCanvasPlane } from "@/components/ui/graph-canvas";
+import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { useMediaQuery } from "@/features/iot/hooks/useMediaQuery";
+import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
 import { TRANSITION_ENTER_QUICK, TRANSITION_EXIT_QUICK } from "@/lib/ease";
 import { usePortalTarget } from "@/lib/hooks/use-portal-target";
 import { ExecutionBoundaryNotice } from "../ExecutionBoundaryNotice";
@@ -21,14 +25,33 @@ import WorkflowWiresSvg from "./WorkflowWiresSvg";
 import { WORKFLOW_PALETTE_MIME } from "./workflowPaletteData";
 import type { WorkflowPaletteDragPayload } from "./workflowTypes";
 
+export interface WorkflowStudioCatalog {
+  documents: readonly { id: string; name: string }[];
+  activeId: string | null;
+}
+
 interface WorkflowStudioProps {
+  documentRequest?: { id: string };
+  onCatalogChange?: (catalog: WorkflowStudioCatalog) => void;
+  onOpenInputRules?: (segmentId: string) => void;
   onTogglePin: (pin: string) => void;
-  onSetPinState: (pin: string, state: boolean, preventMqtt?: boolean) => void;
+  onSetPinState: (
+    pin: string,
+    state: boolean,
+    origin: import("@/lib/iot/safety-boundary/types").CommandOrigin,
+    preventMqtt?: boolean,
+  ) => void;
 }
 
 const EMPTY_PINS_STATE: Record<string, boolean> = {};
 
-export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowStudioProps) {
+export default function WorkflowStudio({
+  onTogglePin,
+  onSetPinState,
+  onOpenInputRules,
+  documentRequest,
+  onCatalogChange,
+}: WorkflowStudioProps) {
   const segments = useIoTStore((s) => s.segments);
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
@@ -41,10 +64,43 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
 
   const studio = useWorkflowStudio({
     containerRef,
+    documentRequest,
     segments,
     onSetPinState,
     showToast,
   });
+
+  const { workflows, activeWorkflow } = studio;
+  const activeId = activeWorkflow?.id ?? null;
+  const lastCatalog = React.useRef<WorkflowStudioCatalog | null>(null);
+  const lastCatalogListener = React.useRef(onCatalogChange);
+  React.useEffect(() => {
+    if (!onCatalogChange) return;
+    const prior = lastCatalog.current;
+    if (
+      lastCatalogListener.current === onCatalogChange &&
+      prior?.activeId === activeId &&
+      prior.documents.length === workflows.length &&
+      workflows.every(
+        (workflow, index) =>
+          workflow.id === prior.documents[index].id &&
+          workflow.name === prior.documents[index].name,
+      )
+    )
+      return;
+    const next = { activeId, documents: workflows.map(({ id, name }) => ({ id, name })) };
+    lastCatalog.current = next;
+    lastCatalogListener.current = onCatalogChange;
+    onCatalogChange(next);
+  }, [activeId, onCatalogChange, workflows]);
+
+  const setConnectingFromId = studio.setConnectingFromId;
+  const activateOutput = React.useCallback(
+    (nodeId: string) => {
+      setConnectingFromId((current) => (current === nodeId ? null : nodeId));
+    },
+    [setConnectingFromId],
+  );
 
   const activeEdges = studio.activeWorkflow?.edges;
   const activeNodes = studio.activeWorkflow?.nodes;
@@ -75,16 +131,45 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
     return map;
   }, [activeNodes]);
 
+  const [migrationReview, setMigrationReview] = React.useState<{
+    workflowId: string;
+    sourceRule: Segment["rule"];
+  } | null>(null);
+
   if (!studio.activeWorkflow) {
     return (
-      <WorkflowEmptyState
-        onStartDesigning={studio.handleStartDesigningFirstWorkflow}
-        onImportWorkflow={studio.handleImportWorkflow}
-      />
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <WorkflowEmptyState
+          onStartDesigning={studio.handleStartDesigningFirstWorkflow}
+          onImportWorkflow={studio.handleImportWorkflow}
+        />
+      </div>
     );
   }
 
   const wf = studio.activeWorkflow;
+
+  const selectedNode = wf.nodes.find((node) => node.id === studio.selectedNodeId);
+  const inputRuleSource =
+    selectedNode?.kind === "segment" ? selectedNode.segmentId : wf.copiedInputRuleId;
+  const linkedInput = inputRuleSource
+    ? segments.find((segment) => segment.id === inputRuleSource)
+    : undefined;
+
+  const originalRule = segments.find((segment) => segment.id === wf.copiedInputRuleId)?.rule;
+  const hasOriginalActions = Boolean(
+    originalRule?.highActions?.length ||
+      originalRule?.lowActions?.length ||
+      originalRule?.analogRanges?.some((range) => range.enabled !== false),
+  );
+  const needsMigrationReview = Boolean(wf.copiedInputRuleId && hasOriginalActions);
+  const migrationReviewed =
+    migrationReview?.workflowId === wf.id && migrationReview.sourceRule === originalRule;
+  const allowMigrationRun = () => {
+    if (!needsMigrationReview || migrationReviewed) return true;
+    showToast("پیش از اجرا یا فعال‌سازی، تداخل با قانون اصلی را بررسی و تأیید کن.", "error");
+    return false;
+  };
 
   const handleCanvasDrop = (e: React.DragEvent<HTMLDivElement>) => {
     const raw = e.dataTransfer.getData(WORKFLOW_PALETTE_MIME);
@@ -132,6 +217,7 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
     <div className="relative flex size-full min-h-0 flex-1 flex-col overflow-clip bg-bg-main">
       <WorkflowHeaderBar
         workflows={studio.workflows}
+        hasWorkspacePicker={Boolean(onCatalogChange)}
         activeWorkflow={wf}
         isPaletteOpen={studio.isPaletteOpen}
         isConnecting={Boolean(studio.connectingFromId)}
@@ -140,8 +226,12 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
         onCreateWorkflow={studio.handleCreateWorkflow}
         onRenameWorkflow={studio.handleRenameWorkflow}
         onDeleteWorkflow={studio.handleDeleteWorkflow}
-        onToggleEnabled={studio.handleToggleEnabled}
-        onRunTest={studio.handleRunTest}
+        onToggleEnabled={(id, enabled) => {
+          if (!enabled || allowMigrationRun()) studio.handleToggleEnabled(id, enabled);
+        }}
+        onRunTest={() => {
+          if (allowMigrationRun()) studio.handleRunTest();
+        }}
         onCancelConnect={() => studio.setConnectingFromId(null)}
         onExportWorkflow={studio.handleExportWorkflow}
         onShareWorkflow={studio.handleShareWorkflow}
@@ -150,6 +240,31 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
 
       <div className="border-b border-border-color bg-card-bg/85 px-2.5 py-1.5 sm:px-3">
         <ExecutionBoundaryNotice kind="browser-tab" compact className="rounded-lg" />
+        {onOpenInputRules && linkedInput && isReadOnlyInputSegment(linkedInput) && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="mt-1"
+            onClick={() => onOpenInputRules(linkedInput.id)}
+          >
+            قوانین برد: <bdi>{linkedInput.title}</bdi>
+          </Button>
+        )}
+        {needsMigrationReview && (
+          <label className="mt-1 flex min-h-9 items-center gap-2 px-1 text-xs text-text-secondary">
+            <input
+              type="checkbox"
+              checked={migrationReviewed}
+              onChange={(event) =>
+                setMigrationReview(
+                  event.target.checked ? { workflowId: wf.id, sourceRule: originalRule } : null,
+                )
+              }
+            />
+            تداخل این گردش کاری با قانون اصلی را بررسی کرده‌ام.
+          </label>
+        )}
       </div>
 
       {/* Mobile & Tablet Overlay Node Palette Drawer */}
@@ -186,9 +301,8 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
             ) : null
           }
         >
-          <section
+          <GraphCanvas
             ref={containerRef}
-            dir="ltr"
             aria-label="بوم طراحی گردش کار"
             onPointerDown={studio.handleCanvasPointerDown}
             onContextMenu={studio.handleCanvasContextMenu}
@@ -199,19 +313,12 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
             }}
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleCanvasDrop}
-            style={{
-              touchAction: "none",
-              overscrollBehavior: "none",
-            }}
-            className={`relative min-h-0 w-full flex-1 overflow-clip ${
-              studio.isPanning ? "cursor-grabbing" : "cursor-default"
-            }`}
+            className={`min-h-0 ${studio.isPanning ? "cursor-grabbing" : "cursor-default"}`}
           >
             {/* GPU-composited dot grid layer */}
-            <div
+            <GraphCanvasGrid
               ref={studio.gridLayerRef}
-              aria-hidden="true"
-              className="pointer-events-none absolute z-0 will-change-transform"
+              className="will-change-transform"
               style={studio.initialGridStyle}
             />
             {/* Mobile & Tablet Connecting Banner */}
@@ -278,16 +385,7 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
             </AnimatePresence>
 
             {/* Transformed Infinite Plane */}
-            <div
-              ref={studio.worldPlaneRef}
-              style={{
-                transform: `translate3d(${wf.viewport.x}px, ${wf.viewport.y}px, 0) scale3d(${wf.viewport.zoom}, ${wf.viewport.zoom}, 1)`,
-                transformOrigin: "0 0",
-                willChange: "transform",
-                backfaceVisibility: "hidden",
-              }}
-              className="pointer-events-none absolute top-0 left-0 size-0 overflow-visible"
-            >
+            <GraphCanvasPlane ref={studio.worldPlaneRef} viewport={wf.viewport}>
               <WorkflowWiresSvg
                 nodes={wf.nodes}
                 edges={wf.edges}
@@ -330,18 +428,21 @@ export default function WorkflowStudio({ onTogglePin, onSetPinState }: WorkflowS
                     onStartResize={studio.startNodeResize}
                     onDeleteNode={studio.handleDeleteNode}
                     onUpdateNode={studio.handleUpdateNode}
+                    onActivateOutput={activateOutput}
                     onStartPortConnect={studio.handleStartPortConnect}
                     onCompletePortConnect={studio.handleCompletePortConnect}
                     onTogglePin={onTogglePin}
-                    onTriggerManualPulse={studio.handleTriggerManualPulse}
+                    onTriggerManualPulse={(nodeId) => {
+                      if (allowMigrationRun()) studio.handleTriggerManualPulse(nodeId);
+                    }}
                     onToggleSubflowGroup={studio.handleToggleSubflowGroup}
                   />
                 </div>
               ))}
-            </div>
+            </GraphCanvasPlane>
 
             {footerSlot ? createPortal(footerControls, footerSlot) : footerControls}
-          </section>
+          </GraphCanvas>
         </ResizableSidebar>
       </div>
     </div>

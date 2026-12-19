@@ -6,6 +6,7 @@ import {
 } from "@/features/iot/components/canvas/canvasGeometry";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
+import { buildCanvasBezierPath } from "@/lib/graph-canvas-geometry";
 import {
   canConnectWorkflowPorts,
   createWorkflowConnectionValidator,
@@ -198,7 +199,8 @@ export function createWorkflowNode({
   segments,
   snapToGrid = true,
 }: CreateWorkflowNodeInput): WorkflowNode {
-  const dims = getDefaultNodeDimensions(payload.kind);
+  const isTimeWindow = payload.kind === "logic_and" && payload.isTimeWindow === true;
+  const dims = isTimeWindow ? { width: 256, height: 224 } : getDefaultNodeDimensions(payload.kind);
   const snappedX = snapCanvasCoordinate(x, snapToGrid);
   const snappedY = snapCanvasCoordinate(y, snapToGrid);
   const label = getDefaultNodeLabel(payload, segments);
@@ -213,7 +215,10 @@ export function createWorkflowNode({
     width: dims.width,
     height: dims.height,
     zIndex,
-    label,
+    label: isTimeWindow ? "بازهٔ زمانی" : label,
+    timeWindow: isTimeWindow
+      ? { startTime: "08:00", endTime: "18:00", mode: "inside", timeZone: "Asia/Tehran" }
+      : undefined,
     inputCount: defaultInputCount > 0 ? defaultInputCount : undefined,
     segmentId: payload.segmentId,
     actionMode: payload.kind === "segment" || payload.kind === "group" ? "turn_on" : undefined,
@@ -306,26 +311,12 @@ export function getPortAnchor(
   };
 }
 
-interface BezierPathGeometry {
-  path: string;
-  midX: number;
-  midY: number;
-  startX: number;
-  startY: number;
-  control1X: number;
-  control1Y: number;
-  control2X: number;
-  control2Y: number;
-  endX: number;
-  endY: number;
-}
-
 export function buildWorkflowBezierPath(
   startX: number,
   startY: number,
   endX: number,
   endY: number,
-): BezierPathGeometry {
+) {
   const deltaX = Math.abs(endX - startX);
 
   const offset = Math.max(
@@ -333,22 +324,8 @@ export function buildWorkflowBezierPath(
     Math.min(BEZIER_MAX_CONTROL_OFFSET, Math.round(deltaX * 0.5)),
   );
 
-  const cp1X = startX + offset;
-  const cp2X = endX - offset;
-
-  return {
-    path: `M ${startX} ${startY} C ${cp1X} ${startY}, ${cp2X} ${endY}, ${endX} ${endY}`,
-    midX: Math.round((startX + endX) / 2),
-    midY: Math.round((startY + endY) / 2),
-    startX,
-    startY,
-    control1X: cp1X,
-    control1Y: startY,
-    control2X: cp2X,
-    control2Y: endY,
-    endX,
-    endY,
-  };
+  const geometry = buildCanvasBezierPath(startX, startY, endX, endY, offset);
+  return { ...geometry, midX: Math.round(geometry.midX), midY: Math.round(geometry.midY) };
 }
 
 export function computeFitWorkflowViewport(

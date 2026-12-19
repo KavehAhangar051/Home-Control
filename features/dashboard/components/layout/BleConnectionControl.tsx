@@ -1,6 +1,10 @@
 "use client";
 
-import { Bluetooth, BluetoothConnected, LoaderCircle } from "lucide-react";
+import {
+  Bluetooth,
+  BluetoothConnected,
+  LoaderCircle,
+} from "@/components/ui/dashboard-direct-icons";
 import { useEffect, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { useIoTStore } from "@/features/iot";

@@ -131,7 +131,7 @@ export default function AddSegmentFormActions({
                   ? "transition-transform duration-200 ease-[var(--ease-out)]"
                   : "transition-none",
                 "motion-reduce:transition-none",
-                !reduceMotion && "pointer-fine:group-hover:scale-105",
+                !reduceMotion && "can-hover:group-hover:scale-105",
               )}
             >
               <Plus strokeWidth={2.25} className="size-4" aria-hidden="true" />

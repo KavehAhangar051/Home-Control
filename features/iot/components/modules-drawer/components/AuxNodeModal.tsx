@@ -371,7 +371,6 @@ export default function AuxNodeModal() {
                 <CenterMorphModal
                   key="aux-node-modal-panel"
                   reducedMotion={reduceMotion}
-                  cornerRadius={30}
                   ref={dialogRef}
                   role="dialog"
                   aria-modal="true"

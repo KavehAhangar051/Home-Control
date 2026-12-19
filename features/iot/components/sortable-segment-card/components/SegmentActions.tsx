@@ -1,7 +1,7 @@
 import dynamic from "next/dynamic";
 import type React from "react";
 import { Settings } from "@/components/ui/hugeicons-groups/shell";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Toggle } from "@/components/ui/toggle";
 import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
@@ -63,6 +63,15 @@ export default function SegmentActions({
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
   const wasSettingsOpenRef = useRef(isSettingsOpen);
+  const [retainSettingsMenu, setRetainSettingsMenu] = useState(false);
+
+  useEffect(() => {
+    if (isSettingsOpen) setRetainSettingsMenu(true);
+  }, [isSettingsOpen]);
+
+  const handleSettingsExitComplete = useCallback(() => {
+    if (!isSettingsOpen) setRetainSettingsMenu(false);
+  }, [isSettingsOpen]);
 
   useEffect(() => {
     if (
@@ -108,10 +117,11 @@ export default function SegmentActions({
         <TooltipContent>تنظیمات و مدیریت قطعه</TooltipContent>
       </Tooltip>
 
-      {isSettingsOpen && (
+      {(isSettingsOpen || retainSettingsMenu) && (
         <SegmentSettingsMenu
           segment={segment}
           isSettingsOpen={isSettingsOpen}
+          onExitComplete={handleSettingsExitComplete}
           onCloseMenu={() => setIsSettingsOpen(false)}
           menuPosition={menuPosition}
           menuRef={menuRef}

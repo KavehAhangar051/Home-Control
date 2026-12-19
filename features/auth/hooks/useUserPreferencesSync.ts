@@ -199,9 +199,13 @@ export function useUserPreferencesSync(): void {
 
         hydratedUserIdRef.current = activeUser.id;
       })
-      .catch((error: unknown) => {
+      .catch((cause: unknown) => {
         if (!cancelled) {
-          console.warn("[Auth] Failed to load the signed-in user's dashboard preferences.", error);
+          const errorMessage = cause instanceof Error ? cause.message : String(cause);
+          console.warn(
+            "[Auth] Failed to load the signed-in user's dashboard preferences.",
+            errorMessage,
+          );
         }
       })
       .finally(() => {

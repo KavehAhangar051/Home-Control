@@ -10,6 +10,7 @@ import type { WifiNetwork } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
 import { isCloudflareEnabled } from "@/features/iot";
 import { soundManager } from "@/lib/audio";
+import { EASE_OUT } from "@/lib/ease";
 import { WifiNetworkEditCard, WifiNetworkViewCard } from "./WifiNetworkCard";
 import {
   MAX_WIFI_NETWORKS,
@@ -245,7 +246,7 @@ export function WifiNetworksSection() {
                     key={`edit-${net.id}`}
                     fade
                     slide={{ direction: "up", offset: 6 }}
-                    transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                    transition={{ duration: 0.2, ease: EASE_OUT }}
                   >
                     <WifiNetworkEditCard
                       title={`ویرایش شبکه «${net.ssid}»`}
@@ -284,7 +285,7 @@ export function WifiNetworksSection() {
                   key="wifi-add-card"
                   fade
                   slide={{ direction: "down", offset: 6 }}
-                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ duration: 0.2, ease: EASE_OUT }}
                 >
                   <WifiNetworkEditCard
                     title="افزودن شبکه وای‌فای جدید"

@@ -17,7 +17,7 @@ import {
   UserRoundIcon,
   VolleyballIcon,
   XIcon,
-} from "lucide-react";
+} from "@/components/ui/dashboard-direct-icons";
 import type {
   ComponentProps,
   CSSProperties,

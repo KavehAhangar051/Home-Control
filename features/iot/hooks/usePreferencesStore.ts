@@ -34,6 +34,11 @@ import {
   resolveDashboardFontId,
   resolveDashboardHeadingScale,
 } from "@/lib/fonts";
+import {
+  DEFAULT_DASHBOARD_ICON_STYLE,
+  resolveDashboardIconStyle,
+  type DashboardIconStyle,
+} from "@/lib/dashboardIconStyles";
 import { isJsonBoolean, isJsonNumber, isJsonObject, isJsonString } from "@/lib/json";
 import { readKvSync, removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
 import {
@@ -176,6 +181,9 @@ export interface PreferencesStoreState extends VoicePreferences {
   setWakeLockEnabled: (enabled: boolean) => void;
   sliderStyle: SliderStylePreference;
   setSliderStyle: (style: SliderStylePreference) => void;
+  dashboardIconStyle: DashboardIconStyle;
+  setDashboardIconStyle: (style: DashboardIconStyle) => void;
+  resetDashboardIconStyle: () => void;
   resetSliderStyle: () => void;
   userProfile: UserProfile;
   ensureUserProfileId: () => string;
@@ -200,6 +208,9 @@ export interface PreferencesStoreState extends VoicePreferences {
   setNotificationsMode: (mode: NotificationDisplayMode) => void;
   showSegmentSettingsMenus: boolean;
   setShowSegmentSettingsMenus: (show: boolean) => void;
+  /** When true, grid-workspace drag & drop for groups and segments is fully disabled and hidden. */
+  dragDropLockEnabled: boolean;
+  setDragDropLockEnabled: (locked: boolean) => void;
   savedTrellisLayouts: SavedTrellisLayout[];
   /** Legacy backup marker; retained as optional for old backup type compatibility. */
   hasMigratedLegacyDashboardSettings?: boolean;
@@ -346,6 +357,7 @@ function readPersistedPreferences(raw: DecodedJson): JsonRecord {
     hapticsEnabled: record.hapticsEnabled,
     wakeLockEnabled: record.wakeLockEnabled,
     sliderStyle: record.sliderStyle,
+    dashboardIconStyle: record.dashboardIconStyle ?? record.dockIconStyle,
     userProfile: record.userProfile,
     dailyIconAssignmentsByProfile: record.dailyIconAssignmentsByProfile,
     dailyIconsEnabledByProfile: record.dailyIconsEnabledByProfile,
@@ -364,6 +376,7 @@ function readPersistedPreferences(raw: DecodedJson): JsonRecord {
     groupPersonalizations: record.groupPersonalizations,
     notificationsMode: record.notificationsMode,
     showSegmentSettingsMenus: record.showSegmentSettingsMenus,
+    dragDropLockEnabled: record.dragDropLockEnabled,
     savedTrellisLayouts: record.savedTrellisLayouts,
   };
 }
@@ -438,6 +451,10 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           sliderStyle: DEFAULT_SLIDER_STYLE,
           setSliderStyle: (style) => set({ sliderStyle: resolveSliderStyle(style) }),
           resetSliderStyle: () => set({ sliderStyle: DEFAULT_SLIDER_STYLE }),
+          dashboardIconStyle: DEFAULT_DASHBOARD_ICON_STYLE,
+          setDashboardIconStyle: (style) =>
+            set({ dashboardIconStyle: resolveDashboardIconStyle(style) }),
+          resetDashboardIconStyle: () => set({ dashboardIconStyle: DEFAULT_DASHBOARD_ICON_STYLE }),
 
           setVoicePreference: (key, value) => {
             writingVoicePreference = true;
@@ -597,6 +614,8 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
           showSegmentSettingsMenus: true,
           setShowSegmentSettingsMenus: (showSegmentSettingsMenus) =>
             set({ showSegmentSettingsMenus }),
+          dragDropLockEnabled: false,
+          setDragDropLockEnabled: (dragDropLockEnabled) => set({ dragDropLockEnabled }),
           savedTrellisLayouts: [],
           saveTrellisLayout: (layout) => {
             const trimmedName = layout.name.trim();
@@ -783,6 +802,9 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               showSegmentSettingsMenus: isJsonBoolean(persisted.showSegmentSettingsMenus)
                 ? persisted.showSegmentSettingsMenus
                 : true,
+              dragDropLockEnabled: isJsonBoolean(persisted.dragDropLockEnabled)
+                ? persisted.dragDropLockEnabled
+                : false,
               animationToggleEffect:
                 persisted.animationToggleEffect === "grain" ||
                 persisted.animationToggleEffect === "block-fill" ||
@@ -791,6 +813,11 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
                   : "grain",
               sliderStyle: resolveSliderStyle(
                 isJsonString(persisted.sliderStyle) ? persisted.sliderStyle : undefined,
+              ),
+              dashboardIconStyle: resolveDashboardIconStyle(
+                isJsonString(persisted.dashboardIconStyle)
+                  ? persisted.dashboardIconStyle
+                  : undefined,
               ),
             } as Partial<PreferencesStoreState>;
           },
@@ -824,6 +851,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             hapticsEnabled: state.hapticsEnabled,
             wakeLockEnabled: state.wakeLockEnabled,
             sliderStyle: state.sliderStyle,
+            dashboardIconStyle: state.dashboardIconStyle,
             userProfile: state.userProfile,
             dailyIconAssignmentsByProfile: state.dailyIconAssignmentsByProfile,
             dailyIconsEnabledByProfile: state.dailyIconsEnabledByProfile,
@@ -842,6 +870,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             groupPersonalizations: state.groupPersonalizations,
             notificationsMode: state.notificationsMode,
             showSegmentSettingsMenus: state.showSegmentSettingsMenus,
+            dragDropLockEnabled: state.dragDropLockEnabled,
             savedTrellisLayouts: state.savedTrellisLayouts,
           }),
         },

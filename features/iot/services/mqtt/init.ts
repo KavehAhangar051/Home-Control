@@ -1,5 +1,7 @@
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
+import { deviceTelemetryTracker } from "@/lib/iot/safety-boundary/device-telemetry-tracker";
 import { readKvSync } from "@/lib/localDb/indexedKv";
+import { logicalOutput, logicalOutputSnapshot } from "../../utils/outputPolarity";
 import { getIoTStoreSnapshot, type IoTStoreBridge } from "../storeBridge";
 import {
   getMqttClient,
@@ -435,7 +437,7 @@ export function createMqttConnectHandler(deps: {
 
 export function createMqttMessageHandler(
   deps: MqttMessageHandlerDeps,
-): (topic: string, payload: Uint8Array) => void {
+): (topic: string, payload: Uint8Array, packet?: { retain?: boolean }) => void {
   const schedule = deps.scheduleMicrotask ?? queueMicrotask;
 
   const markEspStatus = (isOnline: boolean) => {
@@ -447,6 +449,7 @@ export function createMqttMessageHandler(
     if (isOnline) {
       logMqttDebug("[MQTT] ESP32 is ONLINE.");
     } else {
+      deviceTelemetryTracker.clearSource("mqtt");
       console.warn("[MQTT] ESP32 is OFFLINE (LWT triggered).");
     }
   };
@@ -469,7 +472,12 @@ export function createMqttMessageHandler(
     }
   };
 
-  const applyParsedState = (parsedState: ParsedMqttStateMessage) => {
+  const applyParsedState = (
+    parsedState: ParsedMqttStateMessage,
+    receivedAt: number,
+    nonRetained: boolean,
+    epoch: number,
+  ) => {
     if (!deps.isCurrentGeneration()) return;
 
     const localWebSocketActive = deps.getSnapshot().isLocalWebSocketConnected === true;
@@ -483,6 +491,17 @@ export function createMqttMessageHandler(
         parsedState.kind === "aux_node_ack")
     ) {
       return;
+    }
+
+    // MQTT retained packets and packet metadata with unknown retain status are not fresh evidence.
+    const currentObservation = nonRetained && epoch === deviceTelemetryTracker.getEpoch("mqtt");
+
+    if (currentObservation && parsedState.kind === "pin_update") {
+      deviceTelemetryTracker.recordPin("mqtt", parsedState.pinId, parsedState.state, receivedAt);
+    } else if (currentObservation && parsedState.kind === "state_sync") {
+      for (const [pin, state] of Object.entries(parsedState.states)) {
+        deviceTelemetryTracker.recordPin("mqtt", pin, state, receivedAt);
+      }
     }
 
     if (parsedState.kind === "aux_node_ack") {
@@ -503,9 +522,16 @@ export function createMqttMessageHandler(
         `[MQTT] Received ${label} from ESP32: pin=${parsedState.pinId} state=${parsedState.state}${parsedState.value !== undefined ? ` value=${parsedState.value}` : ""}`,
       );
 
-      deps.queueStateUpdate(parsedState.pinId, parsedState.state, {
-        analogValue: parsedState.value,
-        clearAnalogOnOff: parsedState.value === undefined && !parsedState.state,
+      const snapshot = deps.getSnapshot();
+      const logical = logicalOutput(
+        snapshot.segments.find((s) => s.pin === parsedState.pinId),
+        parsedState.state,
+        parsedState.value,
+        parsedState.resolution ?? snapshot.pinsPwmResolution[parsedState.pinId],
+      );
+      deps.queueStateUpdate(parsedState.pinId, logical.state, {
+        analogValue: logical.value,
+        clearAnalogOnOff: logical.value === undefined && !logical.state,
         resolution: parsedState.resolution,
         clearAutoOffTimer: true,
       });
@@ -513,20 +539,26 @@ export function createMqttMessageHandler(
       const snapshot = deps.getSnapshot();
       logMqttDebug(`[MQTT] Received full state sync from ESP32:`, parsedState.states);
 
-      if (parsedState.values && snapshot.setPinsStateAndAnalogValues) {
-        snapshot.setPinsStateAndAnalogValues(parsedState.states, parsedState.values);
+      const { states, values } = logicalOutputSnapshot(
+        snapshot,
+        parsedState.states,
+        parsedState.values,
+        parsedState.resolutions,
+      );
+      if (values && snapshot.setPinsStateAndAnalogValues) {
+        snapshot.setPinsStateAndAnalogValues(states, values);
       } else {
-        snapshot.setPinsState(parsedState.states);
+        snapshot.setPinsState(states);
 
-        if (parsedState.values) {
-          snapshot.setPinsAnalogValue(parsedState.values);
+        if (values) {
+          snapshot.setPinsAnalogValue(values);
         }
       }
 
       snapshot.setAutoOffRemaining(parsedState.timers);
 
-      if (parsedState.values) {
-        const syncedValues = parsedState.values;
+      if (values) {
+        const syncedValues = values;
         snapshot.setPinsLastNonZeroValue((prev) => {
           let changed = false;
           let next = prev;
@@ -585,8 +617,10 @@ export function createMqttMessageHandler(
     }
   };
 
-  return (topic: string, payload: Uint8Array) => {
+  return (topic: string, payload: Uint8Array, packet?: { retain?: boolean }) => {
     if (!deps.isCurrentGeneration()) return;
+    const receivedAt = Date.now();
+    const observationEpoch = deviceTelemetryTracker.getEpoch("mqtt");
 
     if (topic === deps.statusTopic) {
       if (deps.parseStatusAsync) {
@@ -596,9 +630,18 @@ export function createMqttMessageHandler(
       }
     } else if (topic === deps.stateTopic) {
       if (deps.parseStateAsync) {
-        void deps.parseStateAsync(payload).then(applyParsedState);
+        void deps
+          .parseStateAsync(payload)
+          .then((state) =>
+            applyParsedState(state, receivedAt, packet?.retain === false, observationEpoch),
+          );
       } else {
-        applyParsedState(parseMqttStateMessage(payload));
+        applyParsedState(
+          parseMqttStateMessage(payload),
+          receivedAt,
+          packet?.retain === false,
+          observationEpoch,
+        );
       }
     }
   };
@@ -686,6 +729,7 @@ export const initMqtt = (): Promise<void> => {
 
       const markConnectionStatusUnknown = () => {
         if (!isCurrentGeneration()) return;
+        deviceTelemetryTracker.clearSource("mqtt");
         markMqttStatusUnknown(getIoTStoreSnapshot());
       };
 

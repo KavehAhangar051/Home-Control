@@ -17,6 +17,10 @@ export default function buildNextConfig(phase: string): NextConfig {
     reactStrictMode: true,
     compress: true,
     poweredByHeader: false,
+    env: {
+      NEXT_PUBLIC_DASHBOARD_BASE_PATH:
+        process.env.GITHUB_PAGES === "true" ? "/Home-Control-Dashboard" : "",
+    },
     reactCompiler: !isDevServer
       ? {
           compilationMode: "infer",
@@ -37,6 +41,7 @@ export default function buildNextConfig(phase: string): NextConfig {
       "**.localhost",
       "127.0.0.1",
       "**.run.app",
+      "**.e2b.app",
       "**.googleusercontent.com",
       "**.google.com",
       ...parseAllowedHosts(process.env.NG_ALLOWED_HOSTS),
@@ -92,6 +97,12 @@ export default function buildNextConfig(phase: string): NextConfig {
     images: {
       unoptimized: true,
       remotePatterns: [
+        {
+          protocol: "https",
+          hostname: "koboyo.com",
+          port: "",
+          pathname: "/icons/svg/**",
+        },
         {
           protocol: "https",
           hostname: "picsum.photos",

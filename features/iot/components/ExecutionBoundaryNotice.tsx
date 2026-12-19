@@ -1,6 +1,6 @@
 "use client";
 
-import { Cloud, Cpu, Monitor, MousePointerClick } from "lucide-react";
+import { Cloud, Cpu, Monitor, MousePointerClick } from "@/components/ui/dashboard-direct-icons";
 import { cn } from "@/lib/utils";
 
 export type ExecutionBoundaryKind = "esp32" | "cloudflare" | "dashboard-manual" | "browser-tab";

@@ -37,6 +37,7 @@ import {
   isLightingOutputSegment,
   type OutputDeviceCategory,
 } from "@/features/iot/utils/outputDevice";
+import { outputDuty, outputState } from "@/features/iot/utils/outputPolarity";
 import {
   canBridgeUserEditHardwareConfig,
   getActiveAuthUserSnapshot,
@@ -58,7 +59,11 @@ export interface VirtualSegmentAddOptions {
 
 interface UseSegmentManagementProps {
   setActiveWorkspaceView: (view: WorkspaceView) => void;
-  updatePinOnServer: (pin: string, state: boolean) => Promise<boolean>;
+  updatePinOnServer: (
+    pin: string,
+    state: boolean,
+    origin: import("@/lib/iot/safety-boundary/types").CommandOrigin,
+  ) => Promise<boolean>;
 }
 
 function ensureHardwareEditPermission(target: string): boolean {
@@ -121,6 +126,7 @@ export function useSegmentManagement({
       stateLabels?: SegmentStateLabels,
       outputCategory?: OutputDeviceCategory,
       digitalInputConfig?: DigitalInputSegmentOptions,
+      invertOutput?: boolean,
     ) => {
       if (!ensureHardwareEditPermission(`segment:add:${title || type}`)) {
         return;
@@ -143,6 +149,7 @@ export function useSegmentManagement({
           stateLabels,
           outputCategory,
           digitalInputConfig,
+          invertOutput,
           isVirtual: virtualOptions?.isVirtual,
           nodeId: virtualOptions?.nodeId,
           remotePin: virtualOptions?.remotePin,
@@ -178,7 +185,7 @@ export function useSegmentManagement({
           ? {
               pwmResolution: created.pwmResolution,
               pwmFrequency: created.pwmFrequency,
-              initialValue: created.analogValue ?? 0,
+              initialValue: outputDuty(created, created.analogValue ?? 0),
             }
           : undefined;
 
@@ -199,7 +206,7 @@ export function useSegmentManagement({
             remotePin: created.remotePin,
             id: created.id,
             type: created.type,
-            initState: false,
+            initState: outputState(created, false),
             analogOptions: pwmMeta,
             analogInputOptions: adcMeta,
           };
@@ -213,7 +220,7 @@ export function useSegmentManagement({
               created.id,
               created.type,
               Number(created.pin) | 0,
-              false,
+              outputState(created, false),
               pwmMeta,
               adcMeta,
             );
@@ -246,7 +253,7 @@ export function useSegmentManagement({
           // 0x11 ADD_VIRTUAL_SEGMENT already carries initState=false; initialize local state without redundant 0x01
           storeSnapshot.setPinsState((prev) => ({ ...prev, [createdPin]: false }));
         } else {
-          void updatePinOnServer(createdPin, false);
+          void updatePinOnServer(createdPin, false, "ui");
         }
       }
     },

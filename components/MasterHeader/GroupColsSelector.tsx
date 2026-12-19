@@ -1,6 +1,6 @@
 "use client";
 
-import { Columns2, Columns3, Rows2 } from "lucide-react";
+import { Columns2, Columns3, Rows2 } from "@/components/ui/dashboard-direct-icons";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";

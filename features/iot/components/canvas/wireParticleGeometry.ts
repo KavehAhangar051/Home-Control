@@ -97,6 +97,22 @@ export function buildWireParticleTrack(geometry: BezierWireGeometry): WirePartic
 
 const INV_WIRE_FADE_EDGE = 12.5;
 
+function wrapWireParticleProgress(progress: number): number {
+  let wrappedProgress = progress >= 0 && progress < 1 ? progress : progress - Math.floor(progress);
+
+  if (wrappedProgress >= 1) wrappedProgress = 0;
+
+  return wrappedProgress;
+}
+
+function getWireParticleOpacity(wrappedProgress: number): number {
+  return wrappedProgress < 0.08
+    ? wrappedProgress * INV_WIRE_FADE_EDGE
+    : wrappedProgress > 0.92
+      ? (1 - wrappedProgress) * INV_WIRE_FADE_EDGE
+      : 1;
+}
+
 /** Write into a reusable output object so the animation loop creates no garbage. */
 export function sampleWireParticleTrackInto(
   track: WireParticleTrack,
@@ -114,9 +130,7 @@ export function sampleWireParticleTrackInto(
     return output;
   }
 
-  let wrappedProgress = progress >= 0 && progress < 1 ? progress : progress - Math.floor(progress);
-
-  if (wrappedProgress >= 1) wrappedProgress = 0;
+  const wrappedProgress = wrapWireParticleProgress(progress);
   const lastSegment = pointCount - 1;
   const scaled = wrappedProgress * lastSegment;
   let lowerIndex = scaled | 0;
@@ -128,12 +142,57 @@ export function sampleWireParticleTrackInto(
   const lowerY = points[lowerOffset + 1];
   output.x = lowerX + (points[lowerOffset + 2] - lowerX) * mix;
   output.y = lowerY + (points[lowerOffset + 3] - lowerY) * mix;
-  output.opacity =
-    wrappedProgress < 0.08
-      ? wrappedProgress * INV_WIRE_FADE_EDGE
-      : wrappedProgress > 0.92
-        ? (1 - wrappedProgress) * INV_WIRE_FADE_EDGE
-        : 1;
+  output.opacity = getWireParticleOpacity(wrappedProgress);
 
   return output;
+}
+
+/**
+ * Sample a full phase into reusable interleaved x/y storage. Progress wrapping and
+ * the shared fade envelope are evaluated once, rather than once per active track.
+ */
+export function sampleWireParticleTracksInto(
+  tracks: readonly WireParticleTrack[],
+  progress: number,
+  positions: Float64Array,
+): number {
+  const requiredLength = tracks.length * 2;
+
+  if (positions.length < requiredLength) {
+    throw new RangeError(
+      `Wire particle position buffer requires at least ${requiredLength} values.`,
+    );
+  }
+
+  const wrappedProgress = wrapWireParticleProgress(progress);
+  const phaseOpacity = getWireParticleOpacity(wrappedProgress);
+  let opacity = 1;
+
+  for (let index = 0; index < tracks.length; index++) {
+    const points = tracks[index].points;
+    const pointCount = points.length >> 1;
+    const offset = index * 2;
+
+    if (pointCount < 2) {
+      positions[offset] = 0;
+      positions[offset + 1] = 0;
+      opacity = 0;
+      continue;
+    }
+
+    const lastSegment = pointCount - 1;
+    const scaled = wrappedProgress * lastSegment;
+    let lowerIndex = scaled | 0;
+
+    if (lowerIndex >= lastSegment) lowerIndex = lastSegment - 1;
+    const mix = scaled - lowerIndex;
+    const lowerOffset = lowerIndex << 1;
+    const lowerX = points[lowerOffset];
+    const lowerY = points[lowerOffset + 1];
+    positions[offset] = lowerX + (points[lowerOffset + 2] - lowerX) * mix;
+    positions[offset + 1] = lowerY + (points[lowerOffset + 3] - lowerY) * mix;
+    opacity = phaseOpacity;
+  }
+
+  return opacity;
 }

@@ -4,14 +4,7 @@ import { isAnalogInputSegment, isDigitalSensorInput } from "@/features/iot";
 export type ConditionSegmentKindFilter = "all" | "digital" | "analog";
 
 export type ConditionComponentFilter =
-  | "all"
-  | "switch"
-  | "pir"
-  | "digital-generic"
-  | "lm35"
-  | "ldr"
-  | "analog-sensor"
-  | "resistor";
+  "all" | "switch" | "pir" | "digital-generic" | "lm35" | "ldr" | "analog-sensor" | "resistor";
 
 export const CONDITION_COMPONENT_FILTERS: Array<{
   value: Exclude<ConditionComponentFilter, "all">;

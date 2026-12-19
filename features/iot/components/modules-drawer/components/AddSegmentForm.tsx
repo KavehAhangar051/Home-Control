@@ -97,6 +97,8 @@ export default function AddSegmentForm({
     setDigitalInputSource,
     digitalSensorModel,
     setDigitalSensorModel,
+    invertOutput,
+    setInvertOutput,
     outputCategory,
     setOutputCategory,
     pwmResolution,
@@ -288,6 +290,8 @@ export default function AddSegmentForm({
                             setDigitalInputSource={setDigitalInputSource}
                             digitalSensorModel={digitalSensorModel}
                             setDigitalSensorModel={setDigitalSensorModel}
+                            invertOutput={invertOutput}
+                            setInvertOutput={setInvertOutput}
                             outputCategory={outputCategory}
                             setOutputCategory={setOutputCategory}
                             pwmResolution={pwmResolution}

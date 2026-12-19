@@ -102,7 +102,8 @@ describe("Android native source generators", () => {
       assert.match(asr, /@JvmStatic fun detectModelKind\(dir: File\)/);
       assert.match(asr, /Layout\("nemo_transducer"[\s\S]+Layout\("nemo_ctc"/);
       assert.match(asr, /FeatureConfig\(sampleRate = 16000, featureDim = 80\)/);
-      assert.match(asr, /numThreads = 2, provider = "cpu"/);
+      assert.match(asr, /val optimalThreads = Runtime\.getRuntime\(\)\.availableProcessors\(\)\.coerceIn\(2, 4\)/);
+      assert.match(asr, /numThreads = optimalThreads,\s+provider = "cpu"/);
       assert.doesNotMatch(asr, /per_feature|normalizeType\s*=/);
       assert.match(asr, /finally \{\s+stream.release\(\)/);
       assert.doesNotMatch(service, /org\.vosk\.android\.SpeechService|OfflineRecognizer/);
@@ -125,38 +126,32 @@ describe("Android native source generators", () => {
         plugin.indexOf("class SherpaPushToTalk"),
         plugin.indexOf("private void startVoskSpeechRecognition"),
       );
-      assert.match(manual, /AudioRecord.READ_NON_BLOCKING/);
-      assert.match(manual, /finally \{\s+AlwaysOnVoiceService.closeRecorder\(record\)/);
+      assert.match(manual, /record\.read\(frame, filled, frame\.length - filled\)/);
+      assert.doesNotMatch(manual, /AudioRecord\.READ_NON_BLOCKING/);
       assert.match(
         manual,
-        /engine.transcribePcm16\(samples, 0, length\)[\s\S]+SherpaSessions.release\(engine\)[\s\S]+ensureVoskModelAndRecognizerLoaded/,
+        /finally \{\s+activeRecord = null;\s+AlwaysOnVoiceService\.closeRecorder\(record\)/,
+      );
+      assert.match(
+        manual,
+        /String text = engine\.transcribePcm16\(samples, 0, length, noiseFloorSq\);\s+if \(engine\.isAvailable\(\)\) return text;[\s\S]+SherpaSessions\.release\(engine\)[\s\S]+ensureVoskModelAndRecognizerLoaded/,
       );
       assert.match(
         manual,
         /if \(!current\(\)\) return;\s+manualSherpa = null;[\s\S]+event.put\("sessionId", client\)[\s\S]+notifyListeners\("speechRecognitionResult", event\)[\s\S]+resolvePendingSpeechStopCall\(text\)/,
       );
-      assert.match(plugin, /pendingSpeechStopCall = call;\s+manual.stop.set\(true\)/);
+      assert.match(plugin, /pendingSpeechStopCall = call;\s+manual\.requestStop\(\)/);
       assert.match(
         dsp,
         /class ManualPcm[\s\S]+applyDcBlockInPlace\(frame[\s\S]+gain = preGain\(frame/,
       );
-      assert.equal(service.match(/engines.reload\(wakeLabel\)/g)?.length, 2);
-      assert.match(
-        service,
-        /void reload\(String label\)[\s\S]+SherpaSessions.release\(sherpaAsrEngine\)[\s\S]+store.selectedDirectory\(\)[\s\S]+SherpaSessions.acquire\(sherpaModelDir\)[\s\S]+if \(sherpaAsrEngine == null\) \{\s+useVosk\(\)/,
-      );
+      assert.equal(service.match(/engines.reload\(\)/g)?.length, 2);
+      assert.match(service, /void reload\(\)[\s\S]+useVosk\(\)/);
+      assert.doesNotMatch(service, /SherpaAsrEngine|SherpaSessions|SherpaModelStore|selectedDirectory\(\)/);
       assert.match(service, /!label.isEmpty\(\) && engines.model != null/);
       assert.match(
         service,
-        /System.arraycopy\(samples, 0, utteranceBuf, utteranceLen, count\);\s+utteranceLen \+= count/,
-      );
-      assert.match(
-        service,
-        /sherpaAsrEngine.transcribePcm16\(utteranceBuf, 0, utteranceLen\);\s+if \(interrupted\(\)\) return;[\s\S]+handleRecognizedCandidates\(\s*java.util.Collections.singletonList\(text\),\s*wakeLabel,\s*guard,\s*armedAtOnset,[\s\S]+engines.useVosk\(\);[\s\S]+feedCommand\(full, replayFrame/,
-      );
-      assert.match(
-        service,
-        /boolean earlyUnkAbort = engines.sherpaAsrEngine == null && grammarEnabled/,
+        /boolean earlyUnkAbort = grammarEnabled && !hasRecognizedWordInUtterance/,
       );
       assert.match(service, /probe && engines.recognizer != null && !decoder.waitingForWake/);
       for (const method of ["getSileroVadState", "pickSileroVadModel", "deleteSileroVadModel"]) {
@@ -192,16 +187,15 @@ describe("Android native source generators", () => {
         service,
         /configReloadRequested\.compareAndSet\(true, false\)[^}]*sileroVadGate\.close\(\);\s+sileroVadGate = new SileroVadGate\(this, sensitivity\)/,
       );
+      assert.match(service, /boolean useSilero = sileroVadGate\.isAvailable\(\)/);
       assert.match(
         service,
-        /boolean neuralSpeech = sileroVadGate\.isAvailable\(\)\s+&& sileroVadGate\.acceptPcm16\(readChunk, offset, subLen\);\s+boolean useSilero = sileroVadGate\.isAvailable/,
+        /if \(useSilero\) \{\s+sileroNeedsReset = true;\s+voiceActive = sileroVadGate\.acceptPcm16\(readChunk, offset, subLen\);\s+\} else \{[\s\S]+voiceActive = gainedPower >= \(dynamicThresholdSq \* 0\.45\) && speechLikeBand/,
       );
-      assert.equal(service.match(/useSilero \? neuralSpeech/g)?.length, 2);
-      assert.ok(service.includes("meanSq >= dynamicThresholdSq && speechLikeBand"));
-      assert.ok(service.includes("meanSq >= (dynamicThresholdSq * 0.45) && speechLikeBand"));
+      assert.match(service, /gainedPower >= dynamicThresholdSq && speechLikeBand/);
       assert.match(
         service,
-        /decoder\.reset\(engines\.recognizer\);\s+sileroVadGate\.reset\(\);\s+inSpeech = false/,
+        /decoder\.reset\(engines\.recognizer\);\s+sileroVadGate\.reset\(\);\s+sileroNeedsReset = false;\s+inSpeech = false/,
       );
       assert.match(
         service,
@@ -217,8 +211,10 @@ describe("Android native source generators", () => {
       );
       assert.match(decoder, /if \(!waitingForWake\) return feedCommand[^;]+;\s+ringBuffer.append/);
       assert.match(decoder, /boolean endpoint = wakeRecognizer\.acceptWaveForm\(samples, length\)/);
-      assert.match(decoder, /int partialMatch = \(!endpoint && probe\)[\s\S]+wakeRecognizer\.getPartialResult\(\)/);
-      assert.match(decoder, /boolean wake = endpoint \? wakeDetected\(wakeRecognizer\.getResult\(\)\) : partialMatch != 0/);
+      assert.match(decoder, /String partialText = \(!endpoint && probe\)[\s\S]+wakeRecognizer\.getPartialResult\(\)/);
+      assert.match(decoder, /stableWakeOnlyPartialHits >= 2/);
+      assert.match(decoder, /partialMatch == 2 \|\| stableWakeOnly/);
+      assert.match(decoder, /finalWakeOnly = match == 1/);
       assert.match(decoder, /return wake && replay\(full, nowMs\)/);
       assert.match(
         decoder,
@@ -226,7 +222,7 @@ describe("Android native source generators", () => {
       );
       assert.doesNotMatch(
         decoder,
-        /dispatchCandidates|ClosedVoiceDispatch|commandResult\(wakeRecognizer/,
+        /dispatchCandidates|commandResult\(wakeRecognizer/,
       );
       assert.match(decoder, /ringBuffer.clear\(\);[\s\S]+wakeRecognizer.close\(\)/);
       assert.ok(gate.includes("class SileroVadGate"));
@@ -254,8 +250,8 @@ describe("Android native source generators", () => {
       );
       assert.match(gate, /vad.acceptWaveform\(frame\)[\s\S]*vad.isSpeechDetected\(\)/);
       assert.match(gate, /detector = null[\s\S]*vad.release\(\)/);
-      assert.match(dsp, /power < 10\.0 \* 10\.0/);
-      assert.ok(dsp.includes("(3000.0 / kotlin.math.sqrt(power)).coerceIn(1.0, 8.5)"));
+      assert.match(dsp, /power < 12\.0 \* 12\.0/);
+      assert.ok(dsp.includes("(targetRms / kotlin.math.sqrt(power)).coerceIn(1.0, maxGain)"));
       assert.ok(dsp.includes("kotlin.math.abs(x) - 24576.0"));
       assert.ok(
         service.includes(
@@ -272,18 +268,16 @@ describe("Android native source generators", () => {
         assert.ok(service.includes(`${effect}.create(sessionId)`));
       }
       assert.match(service, /speakerPlaying\(audioManager\);\s+aec.setEnabled\(speakerActive\)/);
-      const frame = service.slice(service.indexOf("double rawPower = meanSq;"));
+      const frame = service.slice(service.indexOf("double rawPower = metrics[0];"));
+      assert.match(frame, /preRollBand\[preRollIndex\] = speechLikeBand;[\s\S]+boolean acousticallyAwake/);
+      assert.match(frame, /VoiceAudioDsp\.preGain\(\s+vadFrame, 0, subLen, rawPower/);
       assert.match(
         frame,
-        /preRollBand\[preRollIndex\] = speechLikeBand;[^{}]+}\s+gain = VoiceAudioDsp.preGain\(readChunk/,
-      );
-      assert.match(
-        frame,
-        /VoiceAudioDsp.preGain\(preRoll\[slot\][^;]+;\s+decoder.recordVerificationAudio\(preRoll\[slot\][^;]+;\s+endpointDispatchedInUtterance \|= decoder.accept\(\s+engines\.recognizer, preRoll\[slot\]/,
+        /VoiceAudioDsp\.preGain\(\s+preRoll\[slot\][^;]+;\s+decoder\.recordVerificationAudio\(preRoll\[slot\][^;]+;\s+endpointDispatchedInUtterance \|= decoder\.accept\(\s+engines\.recognizer, preRoll\[slot\]/,
       );
       assert.ok(frame.includes("noiseFloorSq * 0.96 + rawPower * 0.04"));
-      assert.equal(service.match(/\? 45\.0 :/g)?.length, 2);
-      assert.equal(service.match(/\? 1\.35 :/g)?.length, 2);
+      assert.match(service, /SILERO_WARM_HOLD_MS = 450L/);
+      assert.match(service, /floorMultiplier = "quiet"\.equals\(sensitivity\) \? 1\.45/);
       assert.ok(
         dsp.includes("val boundary = gluedWakeEnd(cleanTranscript, cleanWake, wakeCompact)"),
       );
@@ -317,6 +311,9 @@ describe("Android native source generators", () => {
         /String phrase = VoiceAudioDsp.normalizePersianFast\(command\);\s+String payload = plan.commands.get\(phrase\);/,
       );
       assert.doesNotMatch(closed, /phrase.startsWith\(wake/);
+      assert.ok(closed.includes("import org.java_websocket.enums.ReadyState;"));
+      assert.ok(closed.includes("boolean isConnecting() {"));
+      assert.ok(closed.includes("return getReadyState() == ReadyState.NOT_YET_CONNECTED;"));
       assert.ok(
         service.includes(
           "settings.getBoolean(PREF_CONTINUE, false) && !settings.getBoolean(PREF_USER_STOP, false)",
@@ -449,7 +446,8 @@ it("pins the official static Sherpa AAR without changing Vosk ABI coverage", asy
   assert.ok(prepare.includes("v[revision]/[artifact]-[revision].[ext]"));
   assert.ok(prepare.includes("implementation 'com.k2fsa.sherpa.onnx:${module}:${version}@aar'"));
   assert.ok(prepare.includes("pickFirsts += ['**/libc++_shared.so']"));
-  assert.ok(prepare.includes("include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'"));
+  assert.ok(prepare.includes("def homeControlSupportedAbis = ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64']"));
+  assert.ok(prepare.includes("abiFilters.addAll(homeControlSelectedAbis)"));
   assert.ok(prepare.includes("-keep class com.k2fsa.sherpa.onnx.*VadModelConfig"));
   assert.ok(
     prepare.includes("await prepareSherpaAsrEngine(path.dirname(activityPath), packageName)"),

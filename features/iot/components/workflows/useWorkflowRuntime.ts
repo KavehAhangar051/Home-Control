@@ -1,23 +1,35 @@
 "use client";
 
 import React from "react";
+import { useShallow } from "zustand/react/shallow";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import {
+  adcValueToPercent,
+  clampAdcResolution,
+  getAdcMaxValue,
+  isAnalogInputSegment,
+} from "@/features/iot/utils/analogInput";
 import { createWorkflowGraphEvaluator, evaluateWorkflowGraph } from "./workflowEngine";
 import {
   buildWorkflowNodeMap,
   collectTriggerNodeIds,
+  createWorkflowPinsStateSelector,
   dispatchPendingWorkflowActions,
   pruneStaleTimerLatches,
   scheduleUnlatchedTimers,
-  createWorkflowPinsStateSelector,
 } from "./workflowRuntimeHelpers";
 import type { WorkflowDefinition, WorkflowNode } from "./workflowTypes";
 
 export interface UseWorkflowRuntimeOptions {
   activeWorkflow: WorkflowDefinition | null;
   segments: Segment[];
-  dispatchPinState: (pin: string, state: boolean, preventMqtt?: boolean) => void;
+  dispatchPinState: (
+    pin: string,
+    state: boolean,
+    origin: import("@/lib/iot/safety-boundary/types").CommandOrigin,
+    preventMqtt?: boolean,
+  ) => void;
   showToast?: (msg: string, type: "success" | "error") => void;
 }
 
@@ -31,6 +43,8 @@ const EMPTY_TIMER_OUTPUTS = new Map<string, boolean>();
 const EMPTY_TIMER_COUNTDOWNS = new Map<string, number>();
 
 const EMPTY_EVALUATION = {
+  conditionMatches: undefined,
+  hasConditionPulse: false,
   nodeOutputs: new Map<string, boolean>(),
   activeEdgeIds: new Set<string>(),
   pendingActions: [],
@@ -194,8 +208,13 @@ export function useWorkflowRuntime({
     };
   }, [activeWorkflowId, clearRuntimeResources]);
 
+  const hasTimeWindow =
+    activeWorkflow?.nodes.some(
+      (node) => node.kind === "logic_and" && node.timeWindow !== undefined,
+    ) ?? false;
   const hasScheduleNode = Boolean(
-    activeWorkflow?.enabled && activeWorkflow.nodes.some((n) => n.kind === "trigger_schedule"),
+    activeWorkflow?.enabled &&
+      (hasTimeWindow || activeWorkflow.nodes.some((n) => n.kind === "trigger_schedule")),
   );
 
   React.useEffect(() => {
@@ -223,6 +242,70 @@ export function useWorkflowRuntime({
   const scopedPinsState = useIoTStore(selectScopedPinsState);
 
   const workflowNodes = activeWorkflow?.nodes;
+  const { percentConditionPins, rawConditionPins } = React.useMemo(() => {
+    const percentIds = new Set<string>();
+    const rawIds = new Set<string>();
+    for (const node of workflowNodes ?? []) {
+      if (
+        node.kind !== "segment" ||
+        !node.segmentId ||
+        (!node.analogInputCondition && !node.adcGuard)
+      )
+        continue;
+      const raw = node.adcGuard
+        ? node.adcGuard.unit === "raw"
+        : node.analogInputCondition?.operator === "between_raw";
+      const ids = raw ? rawIds : percentIds;
+      ids.add(node.segmentId);
+    }
+    const analogSegments = segments.filter(
+      (segment) => isAnalogInputSegment(segment) && segment.pin,
+    );
+    return {
+      percentConditionPins: analogSegments.filter((segment) => percentIds.has(segment.id)),
+      rawConditionPins: analogSegments.filter((segment) => rawIds.has(segment.id)),
+    };
+  }, [workflowNodes, segments]);
+  const analogInputPercent = useIoTStore(
+    useShallow((state) => {
+      const values: Record<string, number> = {};
+      for (const segment of percentConditionPins) {
+        const pin = segment.pin;
+        const sample = state.pinsAnalogValue[pin];
+        const resolution = state.pinsPwmResolution[pin] ?? segment.adcResolution;
+        if (
+          Object.hasOwn(state.pinsAnalogValue, pin) &&
+          Number.isFinite(sample) &&
+          sample >= 0 &&
+          sample <= getAdcMaxValue(resolution)
+        ) {
+          values[pin] = adcValueToPercent(sample, resolution);
+        }
+      }
+      return values;
+    }),
+  );
+  const analogInputRaw = useIoTStore(
+    useShallow((state) => {
+      const values: Record<string, number> = {};
+      for (const segment of rawConditionPins) {
+        const pin = segment.pin;
+        const resolution = clampAdcResolution(
+          state.pinsPwmResolution[pin] ?? segment.adcResolution,
+        );
+        const sample = state.pinsAnalogValue[pin];
+        if (
+          Object.hasOwn(state.pinsAnalogValue, pin) &&
+          Number.isInteger(sample) &&
+          sample >= 0 &&
+          sample <= getAdcMaxValue(resolution)
+        ) {
+          values[`${pin}:${resolution}`] = sample;
+        }
+      }
+      return values;
+    }),
+  );
   const workflowEdges = activeWorkflow?.edges;
 
   const evaluateActiveWorkflow = React.useMemo(() => {
@@ -231,16 +314,63 @@ export function useWorkflowRuntime({
     return createWorkflowGraphEvaluator(workflowNodes, workflowEdges, segments);
   }, [workflowNodes, workflowEdges, segments]);
 
+  const conditionWorkflowEnabled = activeWorkflow?.enabled;
+  const conditionHistory = React.useRef<{
+    evaluator: typeof evaluateActiveWorkflow;
+    workflowId: typeof activeWorkflowId;
+    enabled: typeof conditionWorkflowEnabled;
+    matches: ReadonlyMap<string, boolean> | undefined;
+  } | null>(null);
+
+  const [conditionPulseTick, clearConditionPulse] = React.useReducer((tick: number) => tick + 1, 0);
+
   const evaluation = React.useMemo(() => {
+    void conditionPulseTick;
     if (!evaluateActiveWorkflow) return EMPTY_EVALUATION;
 
     return evaluateActiveWorkflow({
       pinsState: scopedPinsState,
+      analogInputPercent,
+      analogInputRaw,
+      previousConditionMatches:
+        conditionHistory.current?.evaluator === evaluateActiveWorkflow &&
+        conditionHistory.current.workflowId === activeWorkflowId &&
+        conditionHistory.current.enabled === conditionWorkflowEnabled
+          ? conditionHistory.current.matches
+          : undefined,
       manualPulseNodeIds: manualPulseIds,
       timerOutputs,
-      nowDate: scheduleNow,
+      nowDate: hasTimeWindow ? new Date() : scheduleNow,
     });
-  }, [evaluateActiveWorkflow, scopedPinsState, manualPulseIds, timerOutputs, scheduleNow]);
+  }, [
+    evaluateActiveWorkflow,
+    conditionPulseTick,
+    conditionWorkflowEnabled,
+    activeWorkflowId,
+    scopedPinsState,
+    analogInputPercent,
+    analogInputRaw,
+    manualPulseIds,
+    timerOutputs,
+    scheduleNow,
+    hasTimeWindow,
+  ]);
+
+  React.useEffect(() => {
+    conditionHistory.current = {
+      evaluator: evaluateActiveWorkflow,
+      workflowId: activeWorkflowId,
+      enabled: conditionWorkflowEnabled,
+      matches: evaluation.conditionMatches,
+    };
+  }, [activeWorkflowId, conditionWorkflowEnabled, evaluateActiveWorkflow, evaluation]);
+
+  React.useEffect(() => {
+    if (!evaluation.hasConditionPulse) return;
+
+    const timer = globalThis.setTimeout(clearConditionPulse, 0);
+    return () => globalThis.clearTimeout(timer);
+  }, [evaluation]);
 
   const scheduleTimeout = React.useCallback((fn: () => void, delayMs: number) => {
     if (globalThis.window === undefined) return;
@@ -588,6 +718,14 @@ export function useWorkflowRuntime({
       workflow: activeWorkflow,
       segments,
       pinsState: scopedPinsState,
+      analogInputPercent,
+      analogInputRaw,
+      previousConditionMatches:
+        conditionHistory.current?.evaluator === evaluateActiveWorkflow &&
+        conditionHistory.current.workflowId === activeWorkflowId &&
+        conditionHistory.current.enabled === conditionWorkflowEnabled
+          ? conditionHistory.current.matches
+          : undefined,
       manualPulseNodeIds: triggerIds,
       timerOutputs,
       nowDate: now,
@@ -605,7 +743,7 @@ export function useWorkflowRuntime({
 
     for (const act of summary.pendingActions) {
       if (Boolean(scopedPinsState[act.targetPin]) !== act.actionOn) {
-        dispatchPinState(act.targetPin, act.actionOn);
+        dispatchPinState(act.targetPin, act.actionOn, "workflow");
       }
     }
 
@@ -614,6 +752,11 @@ export function useWorkflowRuntime({
     activeWorkflow,
     dispatchPinState,
     scopedPinsState,
+    analogInputPercent,
+    analogInputRaw,
+    evaluateActiveWorkflow,
+    activeWorkflowId,
+    conditionWorkflowEnabled,
     schedulePulseClear,
     segments,
     showToast,

@@ -1,6 +1,6 @@
 "use client";
 
-import { GripHorizontal, Pencil } from "lucide-react";
+import { GripHorizontal, Pencil } from "@/components/ui/dashboard-direct-icons";
 import { m } from "motion/react";
 import React from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -360,7 +360,7 @@ export default React.memo(function CanvasGroupNode({
         initial={animationsEnabled ? GROUP_NODE_INITIAL : false}
         animate={animateState}
         transition={isDragging ? SPRING_MOUSE : SPRING_PANEL}
-        className={`relative flex size-full flex-col rounded-2xl border bg-card-bg-solid text-start transition-colors duration-150 ease-out ${borderClass}`}
+        className={`relative flex size-full flex-col rounded-2xl border bg-card-bg-solid text-start transition-colors duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${borderClass}`}
       >
         {subMode === "graph" && (
           <CanvasGroupGraphPort active={activeCount > 0} animationsEnabled={animationsEnabled} />

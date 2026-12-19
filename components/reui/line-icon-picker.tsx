@@ -1,7 +1,7 @@
 "use client";
 
 import GeometryGlyph from "lucide-react/icons/shapes";
-import { Search, X } from "lucide-react";
+import { Search, X } from "@/components/ui/dashboard-direct-icons";
 import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import {
@@ -19,7 +19,8 @@ import {
 } from "@/components/ui/input-group";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { getSegmentIcon, hasIcon } from "@/features/iot";
+import { getSegmentIcon, hasIcon, usePreferencesStore } from "@/features/iot";
+import type { DashboardIconStyle } from "@/lib/dashboardIconStyles";
 import {
   getIconCatalogEntry,
   ICON_CATEGORIES,
@@ -108,6 +109,7 @@ interface IconCellProps {
   groupName: string;
   isSelected: boolean;
   isRendered: boolean;
+  iconStyle: DashboardIconStyle;
   onSelect: (iconKey: string) => void;
   onCommit?: (iconKey: string) => void;
   onHover: (entry: IconCatalogEntry | null) => void;
@@ -118,6 +120,7 @@ const IconCell = memo(function IconCell({
   groupName,
   isSelected,
   isRendered,
+  iconStyle,
   onSelect,
   onCommit,
   onHover,
@@ -150,6 +153,7 @@ const IconCell = memo(function IconCell({
       />
       {isRendered ? (
         React.createElement(getSegmentIcon(item.key), {
+          iconStyleOverride: iconStyle,
           strokeWidth: 1.75,
           className: "size-(--icon-picker-glyph)",
           "aria-hidden": true,
@@ -167,6 +171,7 @@ const IconCell = memo(function IconCell({
  * `@reui/emoji-picker`, so switching modes never changes the panel's rhythm.
  */
 export function LineIconPicker({ value, onSelect, onCommit, className }: LineIconPickerProps) {
+  const dashboardIconStyle = usePreferencesStore((state) => state.dashboardIconStyle);
   const reduceMotion = useDashboardReducedMotion();
   const iconRadioGroupName = useId();
   const listId = `${iconRadioGroupName}-list`;
@@ -435,6 +440,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                       groupName={iconRadioGroupName}
                       isSelected={value === item.key}
                       isRendered
+                      iconStyle={dashboardIconStyle}
                       onSelect={onSelect}
                       onCommit={onCommit}
                       onHover={handleHover}
@@ -491,6 +497,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
                         groupName={iconRadioGroupName}
                         isSelected={value === item.key}
                         isRendered={isCategoryVisible}
+                        iconStyle={dashboardIconStyle}
                         onSelect={onSelect}
                         onCommit={onCommit}
                         onHover={handleHover}
@@ -509,6 +516,7 @@ export function LineIconPicker({ value, onSelect, onCommit, className }: LineIco
           <div aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-2">
             <span className="flex size-[22px] shrink-0 items-center justify-center">
               {React.createElement(getSegmentIcon(previewEntry.key), {
+                iconStyleOverride: dashboardIconStyle,
                 strokeWidth: 1.75,
                 className: "size-5",
                 "aria-hidden": true,

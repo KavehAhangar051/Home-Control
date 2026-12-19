@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, ChevronDown, Thermometer } from "lucide-react";
+import { Activity, ChevronDown, Thermometer } from "@/components/ui/dashboard-direct-icons";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Zone } from "@/components/gauge";
 import { Card, CardContent } from "@/components/ui/card";

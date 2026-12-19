@@ -12,7 +12,7 @@ const WORKFLOWS_STORAGE_KEY = STORAGE_KEYS.WORKFLOWS;
 export const DEFAULT_WORKFLOW_VIEWPORT: WorkflowViewport = { x: 48, y: 48, zoom: 1 };
 
 export function normalizeWorkflowNodeLabel(node: WorkflowNode): string {
-  if (node.kind === "logic_and") return "AND";
+  if (node.kind === "logic_and") return node.timeWindow ? "بازهٔ زمانی" : "AND";
 
   if (node.kind === "logic_or") return "OR";
 
@@ -49,6 +49,8 @@ export function hydrateWorkflowDefinition(
     id: String(rawWorkflow.id),
     name: String(rawWorkflow.name),
     enabled: Boolean(rawWorkflow.enabled),
+    copiedInputRuleId:
+      typeof rawWorkflow.copiedInputRuleId === "string" ? rawWorkflow.copiedInputRuleId : undefined,
     nodes: rawWorkflow.nodes.map((node) => ({
       ...node,
       label: normalizeWorkflowNodeLabel(node),
