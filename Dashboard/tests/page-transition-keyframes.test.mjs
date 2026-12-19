@@ -56,7 +56,7 @@ describe("Page transition WAAPI presets", () => {
     assert.equal(bands.length, 3);
     assert.equal(bands[1].offset, 0.5);
     assert.equal(slide, "cubic-bezier(0.32, 0.72, 0, 1)");
-    assert.equal(flow, "cubic-bezier(0.22, 1, 0.36, 1)");
+    assert.equal(flow, "cubic-bezier(0.23, 1, 0.32, 1)");
   });
 
   it("maps viewport pointer coordinates into the local transition container", () => {

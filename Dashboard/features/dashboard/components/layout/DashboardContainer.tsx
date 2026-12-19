@@ -31,7 +31,7 @@ function DashboardHeaderPlaceholder() {
   return (
     <aside
       aria-hidden="true"
-      className={`sticky top-0 z-20 hidden h-dvh shrink-0 flex-col overflow-hidden border-e border-sidebar-border bg-sidebar-bg transition-[width] duration-200 ease-out md:flex [&::-webkit-scrollbar]:hidden [scrollbar-width:none] ${isSidebarCollapsed ? "w-16 md:w-16" : "w-16 md:w-64"}`}
+      className={`sticky top-0 z-20 hidden h-dvh shrink-0 flex-col overflow-hidden border-e border-sidebar-border bg-sidebar-bg md:flex [&::-webkit-scrollbar]:hidden [scrollbar-width:none] ${isSidebarCollapsed ? "w-16 md:w-16" : "w-16 md:w-64"}`}
     >
       <div
         className={`flex h-14 shrink-0 items-center gap-2 border-b border-sidebar-border px-2 md:px-3 ${isSidebarCollapsed ? "justify-center" : "justify-between"}`}

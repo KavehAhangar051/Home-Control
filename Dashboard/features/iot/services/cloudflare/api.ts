@@ -37,6 +37,10 @@ export function resetCloudflareCircuitBreaker(): void {
   cloudflareCircuitBreaker.reset();
 }
 
+function isCloudflareAuthActive(): boolean {
+  return isCloudflareEnabled() && getActiveAuthBackend() === "cloudflare";
+}
+
 subscribeCloudflareWorkerUrl(() => {
   cloudflareCircuitBreaker.reset();
 });
@@ -117,8 +121,10 @@ async function fetchCloudflareConfigOnce(
   const timeout = createTimeoutSignal(timeoutMs);
 
   try {
-    // A retry may run after a Worker switch. Never forward a new session to the old URL.
-    if (baseUrl !== getCloudflareWorkerUrl()) throw new HttpStatusError(409, "Worker changed");
+    // A retry may run after a Worker/account switch. Never issue a request from local-only auth.
+    if (baseUrl !== getCloudflareWorkerUrl() || !isCloudflareAuthActive()) {
+      throw new HttpStatusError(409, "Worker session changed");
+    }
 
     const bearerToken = getActiveAuthBackend() === "cloudflare" ? getAuthBearerToken() : null;
     const headers = buildWorkerHeaders({ accept: true, bearerToken });
@@ -148,6 +154,7 @@ async function fetchCloudflareConfigOnce(
 
     if (
       baseUrl !== getCloudflareWorkerUrl() ||
+      !isCloudflareAuthActive() ||
       (bearerToken && bearerToken !== getAuthBearerToken())
     ) {
       throw new HttpStatusError(409, "Worker session changed");
@@ -170,7 +177,7 @@ async function fetchCloudflareConfigOnce(
 export async function fetchConfigFromCloudflare(
   options?: CloudflareRequestOptions,
 ): Promise<EspConfig | null> {
-  if (!isCloudflareEnabled()) return null;
+  if (!isCloudflareAuthActive()) return null;
 
   const baseUrl = getCloudflareWorkerUrl();
 
@@ -286,8 +293,8 @@ async function sendWorkerPostOnce(
   try {
     const activeWorkerUrl = getCloudflareWorkerUrl();
 
-    if (!activeWorkerUrl || !url.startsWith(`${activeWorkerUrl}/`)) {
-      throw new HttpStatusError(409, "Worker changed");
+    if (!activeWorkerUrl || !url.startsWith(`${activeWorkerUrl}/`) || !isCloudflareAuthActive()) {
+      throw new HttpStatusError(409, "Worker session changed");
     }
 
     const serializedBody = JSON.stringify(payload);
@@ -311,6 +318,7 @@ async function sendWorkerPostOnce(
 
     if (
       activeWorkerUrl !== getCloudflareWorkerUrl() ||
+      !isCloudflareAuthActive() ||
       (bearerToken && bearerToken !== getAuthBearerToken())
     ) {
       throw new HttpStatusError(409, "Worker session changed");
@@ -354,8 +362,11 @@ async function postWorkerJson(
   errorContextLabel: string,
   options?: CloudflareRequestOptions,
 ): Promise<AckResult> {
-  if (!isCloudflareEnabled()) {
-    return { success: false, message: "اتصال کلودفلر غیرفعال است." };
+  if (!isCloudflareAuthActive()) {
+    return {
+      success: false,
+      message: "برای ذخیره یا همگام‌سازی ابری، نشست احراز هویت Cloudflare لازم است.",
+    };
   }
 
   const baseUrl = getCloudflareWorkerUrl();

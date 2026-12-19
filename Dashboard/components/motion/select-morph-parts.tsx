@@ -25,7 +25,7 @@ import {
   useMorphContext,
 } from "./select-morph-root";
 
-const MORPH_CLOSE = { type: "spring", duration: 0.35, bounce: 0 } as const;
+const MORPH_CLOSE = { type: "spring", duration: 0.22, bounce: 0 } as const;
 const INSTANT = { duration: 0 } as const;
 const TRIGGER_RADIUS = 20;
 const PANEL_RADIUS = 16;
@@ -170,13 +170,13 @@ export function MorphSelectContent({
 
   const listVariants = useMemo<Variants>(() => {
     const lastIndex = Math.max(context.rows.length - 1, 0);
-    const staggerBudget = getStaggerDelay(lastIndex, 0.035, 0.4);
+    const staggerBudget = getStaggerDelay(lastIndex, 0.03, 0.18);
 
     return {
       hidden: {},
       show: {
         transition: {
-          delayChildren: 0.08,
+          delayChildren: 0.03,
           staggerChildren: lastIndex > 0 ? staggerBudget / lastIndex : 0,
         },
       },
@@ -321,7 +321,7 @@ export function MorphSelectContent({
                     variants={context.reduceMotion || context.instant ? undefined : listVariants}
                     onKeyDown={onKeyDown}
                     className={cn(
-                      "pointer-events-auto custom-scrollbar max-h-[min(18rem,calc(100dvh-8rem))] overflow-y-auto overscroll-contain p-2",
+                      "pointer-events-auto custom-scrollbar max-h-[min(20rem,calc(100dvh-8rem))] overflow-y-auto overscroll-contain p-2",
                       listClassName,
                     )}
                   >

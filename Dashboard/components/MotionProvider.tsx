@@ -30,6 +30,7 @@ export function MotionProvider({ children }: MotionProviderProps) {
   // whenever it is available. The OS preference is the fallback only when it is
   // not (e.g. the boot script could not determine one yet).
   const domReduced = readDomDashboardMotion();
+
   const reduceMotion = hydrated
     ? !animationsEnabled
     : (domReduced ?? osReduced ?? !animationsEnabled);

@@ -6,7 +6,12 @@
  * fails initialization, or loses its GPU context in 3D Spatial View.
  */
 
-import { AlertTriangle, LayoutGrid, Network, RefreshCw } from "lucide-react";
+import {
+  AlertTriangle,
+  LayoutGrid,
+  Network,
+  RefreshCw,
+} from "@/components/ui/dashboard-direct-icons";
 import React from "react";
 import type { WorkspaceDisplayMode } from "@/features/iot/hooks/store/types";
 

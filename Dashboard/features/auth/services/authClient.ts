@@ -227,12 +227,7 @@ function resolveAuthStatusResponse(
   offlineFallbackWorkerUrls.delete(baseUrl);
 
   if (!isAuthStatusResponse(json)) {
-    resolvedBackendCache.set(baseUrl, "local");
-
-    return {
-      ok: true,
-      data: { backend: "local", status: getActiveLocalAuthVault().getStatus() },
-    };
+    return resolveLocalAuthFallback(baseUrl);
   }
 
   resolvedBackendCache.set(baseUrl, "cloudflare");
@@ -267,6 +262,11 @@ export function clearAuthBackendCache(workerUrl?: string): void {
   offlineFallbackWorkerUrls.clear();
 }
 
+export async function clearLocalOnlyAuthMode(): Promise<void> {
+  await defaultLocalAuthVault.setLocalOnlyMode(false);
+  clearAuthBackendCache();
+}
+
 function resolveOfflineAuthFallback(baseUrl: string): AuthActionResult<BackendResolution> | null {
   const vault = getRemoteOfflineAuthVault(baseUrl);
   const status = vault.getStatus();
@@ -285,11 +285,20 @@ function resolveOfflineAuthFallback(baseUrl: string): AuthActionResult<BackendRe
   };
 }
 
-function offlineAuthUnavailableError(): AuthActionResult<BackendResolution> {
+function resolveLocalAuthFallback(baseUrl?: string): AuthActionResult<BackendResolution> {
+  if (baseUrl) {
+    offlineFallbackWorkerUrls.delete(baseUrl);
+    resolvedBackendCache.set(baseUrl, "local");
+  }
+
+  const status = defaultLocalAuthVault.getStatus();
+
   return {
-    ok: false,
-    error:
-      "اتصال به سرور برقرار نیست و هنوز حسابی برای ورود آفلاین روی این دستگاه ذخیره نشده است؛ برای فعال‌سازی، ابتدا یک‌بار با اینترنت وارد حساب شو.",
+    ok: true,
+    data: {
+      backend: "local",
+      status: { ...status, backend: "local", localOnly: true },
+    },
   };
 }
 
@@ -398,26 +407,20 @@ function workerOnlyRequest(request: WorkerRequest): Promise<AuthActionResult<Jso
 }
 
 export async function probeAuthStatus(): Promise<AuthActionResult<BackendResolution>> {
-  if (!isCloudflareEnabled()) {
-    const localStatus = getActiveLocalAuthVault().getStatus();
+  const localStatus = defaultLocalAuthVault.getStatus();
+  const baseUrl = isCloudflareEnabled() ? getCloudflareWorkerUrl() : "";
 
-    return {
-      ok: true,
-      data: { backend: "local", status: localStatus },
-    };
-  }
+  // An explicitly local-only workspace never uses or probes the configured Worker.
+  if (localStatus.localOnly) return resolveLocalAuthFallback(baseUrl || undefined);
 
-  const baseUrl = getCloudflareWorkerUrl();
+  if (!isCloudflareEnabled()) return resolveLocalAuthFallback();
 
   if (globalThis.navigator?.onLine === false) {
-    return resolveOfflineAuthFallback(baseUrl) ?? offlineAuthUnavailableError();
+    return resolveOfflineAuthFallback(baseUrl) ?? resolveLocalAuthFallback(baseUrl);
   }
 
   if (isMixedContentWorkerUrl(baseUrl)) {
-    return {
-      ok: false,
-      error: "نشانی Cloudflare Worker روی صفحه HTTPS باید با https:// ثبت شود.",
-    };
+    return resolveOfflineAuthFallback(baseUrl) ?? resolveLocalAuthFallback(baseUrl);
   }
 
   try {
@@ -431,26 +434,13 @@ export async function probeAuthStatus(): Promise<AuthActionResult<BackendResolut
     );
 
     if (res.status === 404 || res.status === 501) {
-      offlineFallbackWorkerUrls.delete(baseUrl);
-      resolvedBackendCache.set(baseUrl, "local");
-      const localStatus = getActiveLocalAuthVault().getStatus();
-
-      return {
-        ok: true,
-        data: { backend: "local", status: localStatus },
-      };
+      return resolveLocalAuthFallback(baseUrl);
     }
 
     if (!res.ok) {
-      if (res.status === 408 || res.status >= 500) {
-        const offlineFallback = resolveOfflineAuthFallback(baseUrl);
-
-        if (offlineFallback) return offlineFallback;
-      }
-
-      const err = await readWorkerError(res, "خطا در بررسی وضعیت احراز هویت سرور.");
-
-      return { ok: false, error: err.error };
+      // Auth/status may be unavailable or protected by an upstream access policy. That
+      // must never block the device-local workspace or make local control require Worker auth.
+      return resolveOfflineAuthFallback(baseUrl) ?? resolveLocalAuthFallback(baseUrl);
     }
 
     // SAFETY: the Worker payload is validated before it becomes the backend status.
@@ -458,12 +448,7 @@ export async function probeAuthStatus(): Promise<AuthActionResult<BackendResolut
 
     return resolveAuthStatusResponse(baseUrl, json);
   } catch {
-    return (
-      resolveOfflineAuthFallback(baseUrl) ?? {
-        ok: false,
-        error: "ارتباط با سرور احراز هویت برقرار نشد؛ نشانی Worker یا اتصال اینترنت را بررسی کن.",
-      }
-    );
+    return resolveOfflineAuthFallback(baseUrl) ?? resolveLocalAuthFallback(baseUrl);
   }
 }
 
@@ -550,7 +535,13 @@ export async function restoreAuthSession(
 
   if (user.status !== "active") return null;
 
-  return { backend, accessToken, expiresAt: nextExpiresAt, user };
+  return {
+    backend,
+    accessToken,
+    expiresAt: nextExpiresAt,
+    user,
+    ...(backend === "local" && status.localOnly ? { localOnly: true } : {}),
+  };
 }
 
 export async function signInAccount(
@@ -573,11 +564,21 @@ export async function signInAccount(
       return { ok: false, error: "در حالت آفلاین امکان ایجاد حساب سرور وجود ندارد." };
     }
 
+    const isDeviceLocal = !probe.data.status.offlineFallback;
     const vault = probe.data.status.offlineFallback
       ? getRemoteOfflineAuthVault(baseUrl)
       : getActiveLocalAuthVault();
+    const result = bootstrap
+      ? await vault.bootstrapOwner(input, { localOnly: isDeviceLocal })
+      : await vault.login(input);
 
-    return bootstrap ? vault.bootstrapOwner(input) : vault.login(input);
+    if (result.ok && result.data && isDeviceLocal) {
+      await vault.setLocalOnlyMode(true);
+
+      return { ...result, data: { ...result.data, localOnly: true } };
+    }
+
+    return result;
   }
 
   try {

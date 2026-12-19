@@ -5,6 +5,8 @@ import {
   getLocalWs,
   isAnalogOutputSegment,
   isCloudflareEnabled,
+  outputDuty,
+  outputState,
   percentToAnalogDuty,
   publishAnalogOutputCommand,
   publishBatchPinCommand,
@@ -12,6 +14,8 @@ import {
   updateBatchPinsOnCloudflare,
   useIoTStore,
 } from "@/features/iot";
+import { getActiveAuthBackend } from "@/lib/authSessionBridge";
+import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
 
 export interface LightingFrameEntry {
   segment: Segment;
@@ -20,7 +24,7 @@ export interface LightingFrameEntry {
 }
 
 type LocalWsCommand =
-  | { command: "batch_state"; actions: Array<{ pin: string; state: boolean }> }
+  | { command: "batch_state"; actions: Array<{ pin: number; state: boolean }> }
   | { command: "set_state"; pin: number; value: number };
 
 const WS_OPEN_READY_STATE = 1;
@@ -38,7 +42,8 @@ async function persistWithDiagnostics(
   }
 }
 
-function dispatchLocalWsJson(payload: LocalWsCommand): boolean {
+function dispatchLocalWsJson(payload: LocalWsCommand, origin: CommandOrigin): boolean {
+  void origin; // Not encoded on the existing wire protocol.
   const store = useIoTStore.getState();
 
   if (!store.isLocalWebSocketConnected) return false;
@@ -65,6 +70,7 @@ export function dispatchLightingFrame(
   entries: LightingFrameEntry[],
   previousAnalogDuty: Map<string, number>,
   previousDigitalState: Map<string, boolean>,
+  origin: CommandOrigin,
 ): void {
   if (entries.length === 0) return;
 
@@ -91,16 +97,18 @@ export function dispatchLightingFrame(
       stateUpdates[pin] = targetDuty > 0;
       analogUpdates[pin] = targetDuty;
 
-      if (previousAnalogDuty.get(pin) !== targetDuty) {
-        previousAnalogDuty.set(pin, targetDuty);
-        analogActions.push({ pin, value: targetDuty });
+      const wireDuty = outputDuty(entry.segment, targetDuty, resolution);
+      if (previousAnalogDuty.get(pin) !== wireDuty) {
+        previousAnalogDuty.set(pin, wireDuty);
+        analogActions.push({ pin, value: wireDuty });
       }
     } else {
       stateUpdates[pin] = entry.state;
 
-      if (previousDigitalState.get(pin) !== entry.state) {
-        previousDigitalState.set(pin, entry.state);
-        digitalActions.push({ pin, state: entry.state });
+      const wireState = outputState(entry.segment, entry.state);
+      if (previousDigitalState.get(pin) !== wireState) {
+        previousDigitalState.set(pin, wireState);
+        digitalActions.push({ pin, state: wireState });
       }
     }
   }
@@ -108,25 +116,34 @@ export function dispatchLightingFrame(
   store.setPinsStateAndAnalogValues(stateUpdates, analogUpdates);
 
   if (digitalActions.length > 0) {
-    const sentViaWs = dispatchLocalWsJson({
-      command: "batch_state",
-      actions: digitalActions.map((action) => ({ pin: action.pin, state: action.state })),
-    });
+    const sentViaWs = dispatchLocalWsJson(
+      {
+        command: "batch_state",
+        actions: digitalActions.map((action) => ({
+          pin: Number(action.pin) | 0,
+          state: action.state,
+        })),
+      },
+      origin,
+    );
 
     if (!sentViaWs) {
-      publishBatchPinCommand(digitalActions);
+      publishBatchPinCommand(digitalActions, origin);
     }
   }
 
   for (const analogAction of analogActions) {
-    const sentViaWs = dispatchLocalWsJson({
-      command: "set_state",
-      pin: Number(analogAction.pin) | 0,
-      value: analogAction.value,
-    });
+    const sentViaWs = dispatchLocalWsJson(
+      {
+        command: "set_state",
+        pin: Number(analogAction.pin) | 0,
+        value: analogAction.value,
+      },
+      origin,
+    );
 
     if (!sentViaWs) {
-      publishAnalogOutputCommand(analogAction.pin, analogAction.value);
+      publishAnalogOutputCommand(analogAction.pin, analogAction.value, origin);
     }
   }
 }
@@ -135,7 +152,9 @@ export function dispatchLightingFrame(
  * Persists final settled lighting pin states once after an effect stops so Cloudflare KV stays accurate.
  */
 export async function persistSettledLightingOutputs(segments: Segment[]): Promise<void> {
-  if (segments.length === 0 || !isCloudflareEnabled()) return;
+  if (segments.length === 0 || !isCloudflareEnabled() || getActiveAuthBackend() !== "cloudflare") {
+    return;
+  }
 
   const store = useIoTStore.getState();
   const digitalActions: Array<{ pin: string; state: boolean }> = [];

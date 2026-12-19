@@ -28,6 +28,8 @@ export interface BridgeUserPermissions {
 
 export interface BridgeAuthUserSnapshot {
   expiresAt?: number;
+  /** True only for an explicitly device-local account, never a cached Worker account. */
+  localOnly?: boolean;
   id: string;
   username: string;
   displayName: string;

@@ -33,7 +33,7 @@ export const EXIT_DURATION = {
  * Choreography & Stagger Budget Rules:
  * Total stagger delay across a group must never exceed 500ms (capped at 400ms).
  */
-const MAX_STAGGER_BUDGET = 0.4;
+const MAX_STAGGER_BUDGET = 0.2;
 const DEFAULT_STAGGER_STEP = 0.04;
 
 /**
@@ -57,15 +57,16 @@ export function getStaggerDelay(
 export const ERROR_SHAKE_KEYFRAMES = [0, -10, 10, -6, 6, 0] as const;
 
 /** Easing curves (cubic-bezier tuples) */
-export const EASE_OUT = [0.22, 1, 0.36, 1] as const; // Decelerating entrance & snappy UI exit curve
-export const EASE_IN_OUT = [0.65, 0, 0.35, 1] as const; // On-screen transitions
+export const EASE_OUT = [0.23, 1, 0.32, 1] as const; // Strong ease-out for UI entrances & exits
+export const EASE_IN_OUT = [0.77, 0, 0.175, 1] as const; // Strong ease-in-out for on-screen movement
 export const EASE_AMBIENT = [0.37, 0, 0.63, 1] as const; // Continuous ambient loops
 export const EASE_DRAWER = [0.32, 0.72, 0, 1] as const; // Bottom drawer/panel reveal
 
-// MD3 Emphasized entrance
-export const EASE_OUT_BACK = [0.34, 1.3, 0.64, 1] as const; // Controlled 5-10% overshoot
+/** CSS string representations for inline styles, WAAPI keyframes, and dynamic stylesheets */
+export const CSS_EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+export const CSS_EASE_IN_OUT = "cubic-bezier(0.77, 0, 0.175, 1)";
+export const CSS_EASE_DRAWER = "cubic-bezier(0.32, 0.72, 0, 1)";
 
-/** CSS string representations for inline styles and transitions */
 /**
  * Physics-based spring configurations
  */
@@ -102,11 +103,11 @@ export const SPRING_LAYOUT = {
   mass: 0.6,
 } as const;
 
-/** Morph Select surface transition, matching the shared-surface unfold interaction. */
+/** Morph Select surface transition, tuned for snappy < 300ms dropdown unfolds. */
 export const SPRING_MORPH = {
   type: "spring",
-  duration: 0.5,
-  bounce: 0.22,
+  duration: 0.25,
+  bounce: 0.12,
 } as const;
 
 /** Dock magnification physics matching Apple HIG spring guidelines */

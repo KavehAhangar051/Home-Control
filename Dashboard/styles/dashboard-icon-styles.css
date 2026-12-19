@@ -1,0 +1,12 @@
+/* Inkbrush treatment for the selected glyph, independent of its source pack. */
+.dashboard-icon-inkbrush {
+  filter: drop-shadow(0.35px 0.65px currentColor);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+svg.dashboard-icon-inkbrush :is(path, line, polyline, polygon, rect, circle, ellipse) {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.65;
+}

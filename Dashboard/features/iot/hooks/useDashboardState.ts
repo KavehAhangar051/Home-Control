@@ -72,6 +72,7 @@ export function useDashboardState() {
     handleUpdateSegmentAutoOff,
     handleUpdateAnalogInputConfig,
     handleUpdateOutputCategory,
+    handleUpdateOutputPolarity,
   } = useSegmentUpdates();
 
   return {
@@ -96,6 +97,7 @@ export function useDashboardState() {
     handleUpdateSegmentAutoOff,
     handleUpdateAnalogInputConfig,
     handleUpdateOutputCategory,
+    handleUpdateOutputPolarity,
     handleRemoveGroup,
     handleUpsertCompositeDevice,
     handleRemoveCompositeDevice,

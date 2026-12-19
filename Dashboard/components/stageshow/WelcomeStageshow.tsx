@@ -69,6 +69,7 @@ export default function WelcomeStageshow({
   readonly activeScene: WelcomeStageScene;
 }) {
   const [paused, setPaused] = useState(false);
+
   const { stageRef, beat, reducedMotion } = useStageLoop({
     durations: SCENE_BEATS[activeScene],
     posterBeat: SCENE_POSTER_BEAT[activeScene],

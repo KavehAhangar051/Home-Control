@@ -1,6 +1,12 @@
 "use client";
 
-import { Box, Check, Frame, LayoutGrid, PanelsTopLeft } from "lucide-react";
+import {
+  Box,
+  Check,
+  Frame,
+  LayoutGrid,
+  PanelsTopLeft,
+} from "@/components/ui/dashboard-direct-icons";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { useIoTStore, type WorkspaceDisplayMode } from "@/features/iot";
 import { triggerHaptic } from "@/lib/haptics";
@@ -42,7 +48,7 @@ export default function WorkspaceViewModeSelector() {
 
   const transitionClasses = reduceMotion
     ? "transition-none"
-    : "transition-[background-color,border-color] duration-150 ease-out motion-reduce:transition-none";
+    : "transition-[background-color,border-color] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none";
 
   const handleSelectMode = (mode: WorkspaceDisplayMode) => {
     if (displayMode === mode) return;

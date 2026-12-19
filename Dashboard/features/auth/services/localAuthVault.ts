@@ -95,13 +95,16 @@ const defaultBrowserStorage: AuthVaultStorage = {
 export class LocalAuthVault {
   private readonly storage: AuthVaultStorage;
   private readonly storageKey: string;
+  private readonly defaultLocalOnly: boolean;
 
   constructor(
     storage: AuthVaultStorage = defaultBrowserStorage,
     storageKey = LOCAL_AUTH_VAULT_STORAGE_KEY,
+    defaultLocalOnly = false,
   ) {
     this.storage = storage;
     this.storageKey = storageKey;
+    this.defaultLocalOnly = defaultLocalOnly;
   }
 
   // ---------------------------------------------------------------------------
@@ -182,7 +185,13 @@ export class LocalAuthVault {
     );
     await this.commit(doc);
 
-    return { accessToken, expiresAt, user: toPublicUser(user), backend: "local" };
+    return {
+      accessToken,
+      expiresAt,
+      user: toPublicUser(user),
+      backend: "local",
+      ...(doc.localOnly ? { localOnly: true } : {}),
+    };
   }
 
   /** Runs an owner-only operation after authentication, recording denied attempts. */
@@ -239,10 +248,23 @@ export class LocalAuthVault {
       workspaceName: doc.workspaceName,
       requiresSetupKey: false,
       backend: "local",
+      localOnly: doc.localOnly ?? (this.defaultLocalOnly && doc.users.length > 0),
     };
   }
 
-  async bootstrapOwner(input: BootstrapOwnerInput): Promise<AuthActionResult<AuthSession>> {
+  async setLocalOnlyMode(localOnly: boolean): Promise<void> {
+    const doc = this.readDocument();
+
+    if (doc.users.length === 0) return;
+
+    doc.localOnly = localOnly;
+    await this.commit(doc);
+  }
+
+  async bootstrapOwner(
+    input: BootstrapOwnerInput,
+    options?: { localOnly?: boolean },
+  ): Promise<AuthActionResult<AuthSession>> {
     const doc = this.readDocument();
 
     if (doc.users.length > 0) {
@@ -292,6 +314,7 @@ export class LocalAuthVault {
 
     doc.workspaceName = workspaceName;
     doc.users = [owner];
+    doc.localOnly = options?.localOnly === true;
     this.appendAudit(
       doc,
       owner,
@@ -1007,4 +1030,8 @@ export function getRemoteOfflineAuthVault(workerUrl: string): LocalAuthVault {
   return vault;
 }
 
-export const defaultLocalAuthVault = new LocalAuthVault();
+export const defaultLocalAuthVault = new LocalAuthVault(
+  defaultBrowserStorage,
+  LOCAL_AUTH_VAULT_STORAGE_KEY,
+  true,
+);

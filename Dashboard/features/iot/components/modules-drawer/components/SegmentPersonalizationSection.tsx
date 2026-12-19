@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Palette, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { Palette, RefreshCw, SlidersHorizontal } from "@/components/ui/dashboard-direct-icons";
 import {
   ColorPicker,
   ColorPickerArea,

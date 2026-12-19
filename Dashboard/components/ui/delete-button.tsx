@@ -1,7 +1,7 @@
 "use client";
 // ui.devigner.cc/components/delete-button
 
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/ui/dashboard-direct-icons";
 import { AnimatePresence, m, type Transition } from "motion/react";
 import * as React from "react";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
@@ -373,7 +373,7 @@ function ActionButton({
       whileTap={reduced ? undefined : TAP_PRESS_96}
       transition={reduced ? REDUCED_TRANSITION : SPRING_SWAP}
       className={cn(
-        "inline-grid shrink-0 cursor-pointer place-items-center rounded-full bg-background text-foreground shadow-sm ring-1 ring-border/70 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        "inline-grid shrink-0 cursor-pointer place-items-center rounded-full bg-background text-foreground shadow-sm ring-1 ring-border/70 transition-colors duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         className,
       )}
       {...rest}
@@ -599,7 +599,7 @@ export const DeleteButton = React.memo(function DeleteButton({
         whileTap={reduced || disabled ? undefined : TAP_PRESS_96}
         style={innerRadiusStyle}
         className={cn(
-          "relative grid shrink-0 cursor-pointer place-items-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+          "relative grid shrink-0 cursor-pointer place-items-center transition-colors duration-150 ease-[var(--ease-out)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
           metrics.tile,
           tileTone,
           classNames?.tile,

@@ -1,0 +1,35 @@
+-- Portable scalar frame invariants. Inputs are bounded before entering Wasm.
+def next_frame_slot(frame: u64, period: u64) : u64
+  requires frame < period
+  ensures result < period
+:= (frame + 1) % period
+
+def safe_luminance_milli(base_milli: u64, pulse_milli: u64, motion_scale_milli: u64) : u64
+  requires base_milli <= 1000
+  requires pulse_milli <= 1000
+  requires motion_scale_milli <= 1000
+  ensures result <= 1000
+:= (base_milli * (1000 - motion_scale_milli) + pulse_milli * motion_scale_milli) / 1000
+
+def lerp_coord_milli(start_milli: u64, target_milli: u64, t_milli: u64) : u64
+  requires start_milli <= 100000
+  requires target_milli <= 100000
+  requires t_milli <= 1000
+  ensures result <= 100000
+:= (start_milli * (1000 - t_milli) + target_milli * t_milli) / 1000
+
+def blend_byte(a: u64, b: u64, t_milli: u64) : u64
+  requires a <= 255
+  requires b <= 255
+  requires t_milli <= 1000
+  ensures result <= 255
+:= (a * (1000 - t_milli) + b * t_milli) / 1000
+
+theorem frame_wraps(p: u64) : p > 0 -> next_frame_slot(p - 1, p) = 0 := by decide
+theorem frame_advances(f: u64, p: u64) : f < p -> f + 1 < p -> next_frame_slot(f, p) = f + 1 := by decide
+theorem reduced_motion_locks_base(b: u64, p: u64) : b <= 1000 -> p <= 1000 -> safe_luminance_milli(b, p, 0) = b := by decide
+
+#eval next_frame_slot(59, 60)
+#eval safe_luminance_milli(650, 950, 0)
+#eval lerp_coord_milli(20000, 80000, 500)
+#eval blend_byte(40, 220, 500)

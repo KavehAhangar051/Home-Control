@@ -268,7 +268,7 @@ export function useSheetViewportGestures({
     [containerRef, containerSize, primeReadoutCache],
   );
 
-  const startSinglePanRef = React.useRef<(e: React.PointerEvent<HTMLDivElement>) => void>(() => {});
+  const startSinglePanRef = React.useRef<(e: React.PointerEvent<HTMLElement>) => void>(() => {});
 
   React.useEffect(() => {
     const el = containerRef.current;
@@ -300,7 +300,7 @@ export function useSheetViewportGestures({
     worldPlaneRef,
   ]);
 
-  const handleCanvasPointerDown = React.useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+  const handleCanvasPointerDown = React.useCallback((e: React.PointerEvent<HTMLElement>) => {
     startSinglePanRef.current(e);
   }, []);
 

@@ -1,7 +1,6 @@
 import {
-  sampleWireParticleTrackInto,
+  sampleWireParticleTracksInto,
   WIRE_PARTICLE_PHASE_OFFSETS,
-  type WireParticleSample,
   type WireParticleTrack,
 } from "./wireParticleGeometry";
 
@@ -135,7 +134,6 @@ interface WireParticleDrawContext {
 const WIRE_PARTICLE_OUTER_RADIUS = 7;
 const WIRE_PARTICLE_INNER_RADIUS = 3;
 
-const sharedSample: WireParticleSample = { x: 0, y: 0, opacity: 0 };
 const sampledPositions = new WeakMap<readonly WireParticleTrack[], Float64Array>();
 
 function getSamplePositionBuffer(tracks: readonly WireParticleTrack[]): Float64Array {
@@ -174,17 +172,19 @@ export function drawWireParticlePhase(
   accentColor: string,
 ): void {
   const positions = getSamplePositionBuffer(tracks);
-  let opacity = 1;
+  const opacity = sampleWireParticleTracksInto(tracks, progress, positions);
 
   context.beginPath();
 
   for (let index = 0; index < tracks.length; index++) {
-    const sample = sampleWireParticleTrackInto(tracks[index], progress, sharedSample);
     const offset = index * 2;
-    positions[offset] = sample.x;
-    positions[offset + 1] = sample.y;
-    opacity = sample.opacity;
-    appendParticleArc(context, sample.x, sample.y, metrics, WIRE_PARTICLE_OUTER_RADIUS);
+    appendParticleArc(
+      context,
+      positions[offset],
+      positions[offset + 1],
+      metrics,
+      WIRE_PARTICLE_OUTER_RADIUS,
+    );
   }
 
   context.globalAlpha = opacity * 0.3;

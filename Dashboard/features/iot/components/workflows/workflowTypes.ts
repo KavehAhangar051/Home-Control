@@ -1,3 +1,5 @@
+import type { MacroNumericOperator } from "@/features/iot/services/config/types";
+
 export type WorkflowNodeKind =
   | "trigger_manual"
   | "trigger_schedule"
@@ -14,6 +16,24 @@ export type WorkflowGroupEvalMode = "any_on" | "all_on";
 
 export type WorkflowTimerMode = "delay" | "hold";
 
+export type WorkflowConditionOutput = "level" | "enter" | "exit" | "change";
+
+export interface WorkflowTimeWindow {
+  startTime: string;
+  endTime: string;
+  timeZone: string;
+  mode: "inside" | "outside";
+  days?: number[];
+}
+
+export interface WorkflowAdcGuard {
+  operator: MacroNumericOperator;
+  value: number;
+  maxValue?: number;
+  unit: "percent" | "raw";
+  resolution: number;
+}
+
 export interface WorkflowNode {
   id: string;
   kind: WorkflowNodeKind;
@@ -24,6 +44,16 @@ export interface WorkflowNode {
   zIndex: number;
   label: string;
   segmentId?: string;
+  digitalInputExpectedState?: boolean;
+  digitalOutputExpectedState?: boolean;
+  adcGuard?: WorkflowAdcGuard;
+  conditionOutput?: WorkflowConditionOutput;
+  timeWindow?: WorkflowTimeWindow;
+  analogInputCondition?: { hysteresis?: number } & (
+    | { operator: "gte" | "lte"; percent: number }
+    | { operator: "between"; minPercent: number; maxPercent: number }
+    | { operator: "between_raw"; minValue: number; maxValue: number; resolution: number }
+  );
   actionMode?: WorkflowActionMode;
   groupName?: string;
   isCustomGroup?: boolean;
@@ -54,6 +84,7 @@ export interface WorkflowDefinition {
   id: string;
   name: string;
   enabled: boolean;
+  copiedInputRuleId?: string;
   nodes: WorkflowNode[];
   edges: WorkflowEdge[];
   viewport: WorkflowViewport;
@@ -69,6 +100,8 @@ export interface WorkflowActionDispatch {
 
 export interface WorkflowEvaluationSummary {
   nodeOutputs: Map<string, boolean>;
+  conditionMatches?: ReadonlyMap<string, boolean>;
+  hasConditionPulse?: boolean;
   activeEdgeIds: Set<string>;
   pendingActions: WorkflowActionDispatch[];
   triggeredTimerIds: string[];
@@ -81,6 +114,7 @@ export interface WorkflowStudioState {
 
 export interface WorkflowPaletteDragPayload {
   kind: WorkflowNodeKind;
+  isTimeWindow?: boolean;
   segmentId?: string;
   groupName?: string;
   isCustomGroup?: boolean;

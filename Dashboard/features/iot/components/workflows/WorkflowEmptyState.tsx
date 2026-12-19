@@ -46,10 +46,10 @@ export default function WorkflowEmptyState({
               <button
                 type="button"
                 onClick={onStartDesigning}
-                className="group inline-flex min-h-11 cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent3 py-2 ps-5 pe-2 text-sm font-bold text-accent3-foreground shadow-xs transition-[transform,opacity] duration-200 ease-out hover:opacity-95 [-webkit-tap-highlight-color:transparent] active:scale-[0.98]"
+                className="group inline-flex min-h-11 cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent3 py-2 ps-5 pe-2 text-sm font-bold text-accent3-foreground shadow-xs transition-[transform,opacity] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none hover:opacity-95 [-webkit-tap-highlight-color:transparent] active:scale-[0.98]"
               >
                 <span>ایجاد مدار جدید</span>
-                <span className="flex size-7 items-center justify-center rounded-lg bg-accent3-foreground/15 transition-transform duration-200 ease-out group-hover:scale-105">
+                <span className="flex size-7 items-center justify-center rounded-lg bg-accent3-foreground/15 transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none can-hover:group-hover:scale-105">
                   <Plus className="size-4 shrink-0" aria-hidden="true" />
                 </span>
               </button>

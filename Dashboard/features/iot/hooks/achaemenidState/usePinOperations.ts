@@ -23,6 +23,8 @@ import {
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { readKvSync } from "@/lib/localDb/indexedKv";
 
+import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
+
 type AudioModule = typeof import("@/lib/audio");
 
 let cachedAudioModule: AudioModule | null = null;
@@ -41,6 +43,27 @@ function playPinToggleSound(isOn: boolean): void {
     if (isOn) mod.soundManager.playToggleOn();
     else mod.soundManager.playToggleOff();
   });
+}
+
+// Prevent an older asynchronous send completion from overwriting a newer intent.
+// Eviction fails closed: an evicted completion is no longer current and cannot update state.
+const activePinAttempts = new Map<string, symbol>();
+
+function beginPinAttempt(pin: string): symbol {
+  if (!activePinAttempts.has(pin) && activePinAttempts.size >= 512) {
+    const oldest = activePinAttempts.keys().next().value;
+
+    if (oldest !== undefined) activePinAttempts.delete(oldest);
+  }
+
+  const token = Symbol(pin);
+  activePinAttempts.set(pin, token);
+
+  return token;
+}
+
+function endPinAttempt(pin: string, token: symbol): void {
+  if (activePinAttempts.get(pin) === token) activePinAttempts.delete(pin);
 }
 
 type SetPinsStateFn = (
@@ -134,6 +157,7 @@ function resolveRestoredAnalogDuty(
 export async function executeSinglePinUpdate(
   pin: string,
   pinState: boolean,
+  origin: CommandOrigin,
   preventMqtt: boolean,
   timer: number | undefined,
   setPinsState: SetPinsStateFn,
@@ -171,27 +195,22 @@ export async function executeSinglePinUpdate(
       : 0
     : undefined;
 
+  const initialState = store.pinsState[pin];
+  const initialAnalog = store.pinsAnalogValue[pin];
+  const attempt = beginPinAttempt(pin);
   beginLoading();
 
   try {
-    setPinsState((prev) => (prev[pin] === pinState ? prev : { ...prev, [pin]: pinState }));
-
-    if (isAnalog && nextAnalogDuty !== undefined) {
-      store.setPinsAnalogValue((prev) =>
-        prev[pin] === nextAnalogDuty ? prev : { ...prev, [pin]: nextAnalogDuty },
-      );
-    }
-
     const effectiveTimer = timer !== undefined ? timer : segment?.auto_off;
 
     const operationSucceeded =
       isAnalog && nextAnalogDuty !== undefined
-        ? await syncGateway.syncAnalogPin(pin, nextAnalogDuty, {
+        ? await syncGateway.syncAnalogPin(pin, nextAnalogDuty, origin, {
             persistenceOnly: preventMqtt,
             autoOff: effectiveTimer,
             notifyPersistence: true,
           })
-        : await syncGateway.syncSinglePin(pin, pinState, {
+        : await syncGateway.syncSinglePin(pin, pinState, origin, {
             persistenceOnly: preventMqtt,
             autoOff: effectiveTimer,
             isPushMode: segment?.mode === "push",
@@ -212,7 +231,24 @@ export async function executeSinglePinUpdate(
     }
 
     if (operationSucceeded) {
-      clearSingleTimerOverride(pin);
+      const current = useIoTStore.getState();
+
+      if (
+        activePinAttempts.get(pin) === attempt &&
+        current.pinsState[pin] === initialState &&
+        (!isAnalog || current.pinsAnalogValue[pin] === initialAnalog)
+      ) {
+        setPinsState((prev) => (prev[pin] === pinState ? prev : { ...prev, [pin]: pinState }));
+
+        if (isAnalog && nextAnalogDuty !== undefined) {
+          current.setPinsAnalogValue((prev) =>
+            prev[pin] === nextAnalogDuty ? prev : { ...prev, [pin]: nextAnalogDuty },
+          );
+        }
+
+        clearSingleTimerOverride(pin);
+      }
+
       reportAuthAuditEvent({
         action: "device.pin_updated",
         target: segment?.title.trim() || `GPIO ${pin}`,
@@ -231,6 +267,7 @@ export async function executeSinglePinUpdate(
 
     return false;
   } finally {
+    endPinAttempt(pin, attempt);
     endLoading();
   }
 }
@@ -242,13 +279,14 @@ export interface SetPinAnalogOptions {
 }
 
 /**
- * Updates an `analog_output` PWM pin optimistically (updating `pinsAnalogValue`,
- * `pinsLastNonZeroValue` when > 0, and `pinsState`) and dispatches Opcode `0x0A` / Local WS.
+ * Dispatches Opcode `0x0A` / Local WS, then updates local requested state only if accepted.
+ * This is not proof that the device applied the value.
  */
 
 async function executeAnalogPinUpdate(
   pin: string,
   value: number,
+  origin: CommandOrigin,
   options: SetPinAnalogOptions | undefined,
   setPinsState: SetPinsStateFn,
   beginLoading: () => void,
@@ -278,31 +316,23 @@ async function executeAnalogPinUpdate(
   }
 
   const resolution = resolveAnalogPinResolution(pin, segment, store);
+
+  if (!Number.isFinite(value) || value < 0 || value > getAnalogMaxDuty(resolution)) return false;
   const clampedValue = clampAnalogValue(value, resolution);
   const nextBoolState = clampedValue > 0;
   const persistToCloud = options?.persistToCloud !== false;
 
+  const initialState = store.pinsState[pin];
+  const initialAnalog = store.pinsAnalogValue[pin];
+  const attempt = beginPinAttempt(pin);
+
   if (persistToCloud) beginLoading();
 
   try {
-    store.setPinsAnalogValue((prev) =>
-      prev[pin] === clampedValue ? prev : { ...prev, [pin]: clampedValue },
-    );
-
-    if (clampedValue > 0) {
-      store.setPinsLastNonZeroValue((prev) =>
-        prev[pin] === clampedValue ? prev : { ...prev, [pin]: clampedValue },
-      );
-    }
-
-    setPinsState((prev) =>
-      prev[pin] === nextBoolState ? prev : { ...prev, [pin]: nextBoolState },
-    );
-
     const effectiveTimer =
       options?.timer !== undefined ? options.timer : nextBoolState ? segment?.auto_off : 0;
 
-    const operationSucceeded = await syncGateway.syncAnalogPin(pin, clampedValue, {
+    const operationSucceeded = await syncGateway.syncAnalogPin(pin, clampedValue, origin, {
       persistenceOnly: options?.preventMqtt,
       autoOff: effectiveTimer,
       persist: persistToCloud,
@@ -323,7 +353,28 @@ async function executeAnalogPinUpdate(
     }
 
     if (operationSucceeded) {
-      clearSingleTimerOverride(pin);
+      const current = useIoTStore.getState();
+
+      if (
+        activePinAttempts.get(pin) === attempt &&
+        current.pinsState[pin] === initialState &&
+        current.pinsAnalogValue[pin] === initialAnalog
+      ) {
+        current.setPinsAnalogValue((prev) =>
+          prev[pin] === clampedValue ? prev : { ...prev, [pin]: clampedValue },
+        );
+
+        if (clampedValue > 0) {
+          current.setPinsLastNonZeroValue((prev) =>
+            prev[pin] === clampedValue ? prev : { ...prev, [pin]: clampedValue },
+          );
+        }
+
+        setPinsState((prev) =>
+          prev[pin] === nextBoolState ? prev : { ...prev, [pin]: nextBoolState },
+        );
+        clearSingleTimerOverride(pin);
+      }
 
       if (!options?.preventMqtt) {
         reportAuthAuditEvent({
@@ -345,12 +396,15 @@ async function executeAnalogPinUpdate(
 
     return false;
   } finally {
+    endPinAttempt(pin, attempt);
+
     if (persistToCloud) endLoading();
   }
 }
 
 export async function executeBatchPinUpdate(
   actions: Array<{ targetPin: string; actionOn: boolean }>,
+  origin: CommandOrigin,
   beginLoading: () => void,
   endLoading: () => void,
   syncGateway: IDeviceSyncPort = defaultDeviceSyncGateway,
@@ -359,6 +413,7 @@ export async function executeBatchPinUpdate(
 
   if (actionCount === 0) return false;
 
+  const attempts = new Map<string, symbol>();
   beginLoading();
 
   try {
@@ -415,7 +470,27 @@ export async function executeBatchPinUpdate(
 
     if (soundPlayed) playPinToggleSound(true);
 
-    store.setPinsStateAndAnalogValues(stateUpdates, analogUpdates);
+    const initialStates = { ...store.pinsState };
+    const initialAnalog = { ...store.pinsAnalogValue };
+
+    for (const pin of finalActions.keys()) attempts.set(pin, beginPinAttempt(pin));
+
+    const applyAcceptedBatch = () => {
+      const current = useIoTStore.getState();
+
+      for (const [pin, token] of attempts) {
+        if (
+          activePinAttempts.get(pin) !== token ||
+          current.pinsState[pin] !== initialStates[pin] ||
+          current.pinsAnalogValue[pin] !== initialAnalog[pin]
+        )
+          return false;
+      }
+
+      current.setPinsStateAndAnalogValues(stateUpdates, analogUpdates);
+
+      return true;
+    };
 
     const digitalActions: Array<{ targetPin: string; actionOn: boolean }> = [];
     const analogActions: Array<{ targetPin: string; actionOn: boolean }> = [];
@@ -432,11 +507,11 @@ export async function executeBatchPinUpdate(
     if (analogActions.length === 0) {
       if (digitalActions.length === 0) return true;
 
-      const ok = await syncGateway.syncBatchPins(digitalActions, {
+      const ok = await syncGateway.syncBatchPins(digitalActions, origin, {
         notifyPersistence: true,
       });
 
-      if (ok) clearActionTimerOverrides(digitalActions);
+      if (ok && applyAcceptedBatch()) clearActionTimerOverrides(digitalActions);
 
       return ok;
     }
@@ -445,7 +520,7 @@ export async function executeBatchPinUpdate(
 
     if (digitalActions.length > 0) {
       dispatches.push(
-        syncGateway.syncBatchPins(digitalActions, {
+        syncGateway.syncBatchPins(digitalActions, origin, {
           notifyPersistence: true,
         }),
       );
@@ -456,7 +531,7 @@ export async function executeBatchPinUpdate(
       const segment = segmentByPin.get(action.targetPin);
 
       dispatches.push(
-        syncGateway.syncAnalogPin(action.targetPin, analogUpdates[action.targetPin] ?? 0, {
+        syncGateway.syncAnalogPin(action.targetPin, analogUpdates[action.targetPin] ?? 0, origin, {
           autoOff: action.actionOn ? segment?.auto_off : 0,
           notifyPersistence: true,
         }),
@@ -464,28 +539,9 @@ export async function executeBatchPinUpdate(
     }
 
     const results = await Promise.all(dispatches);
-    let resultIndex = 0;
-    let allSucceeded = true;
+    const allSucceeded = results.every(Boolean);
 
-    if (digitalActions.length > 0) {
-      if (results[resultIndex]) {
-        clearActionTimerOverrides(digitalActions);
-      } else {
-        allSucceeded = false;
-      }
-
-      resultIndex += 1;
-    }
-
-    for (let i = 0; i < analogActions.length; i++) {
-      if (results[resultIndex]) {
-        clearSingleTimerOverride(analogActions[i].targetPin);
-      } else {
-        allSucceeded = false;
-      }
-
-      resultIndex += 1;
-    }
+    if (allSucceeded && applyAcceptedBatch()) clearActionTimerOverrides([...finalActions.values()]);
 
     return allSucceeded;
   } catch (error) {
@@ -493,6 +549,7 @@ export async function executeBatchPinUpdate(
 
     return false;
   } finally {
+    for (const [pin, token] of attempts) endPinAttempt(pin, token);
     endLoading();
   }
 }
@@ -577,6 +634,7 @@ export interface MacroExecutionOutcome {
  */
 async function executeMacroActions(
   macro: Macro,
+  origin: CommandOrigin,
   setPinsState: SetPinsStateFn,
   showToast: ShowToastFn,
   beginLoading: () => void,
@@ -624,7 +682,7 @@ async function executeMacroActions(
 
   if (plan.digitalActions.length > 0) {
     dispatchPromises.push(
-      executeBatchPinUpdate(plan.digitalActions, beginLoading, endLoading, syncGateway),
+      executeBatchPinUpdate(plan.digitalActions, origin, beginLoading, endLoading, syncGateway),
     );
   }
 
@@ -639,6 +697,7 @@ async function executeMacroActions(
         executeAnalogPinUpdate(
           act.targetPin,
           act.targetValue,
+          origin,
           { persistToCloud: true },
           setPinsState,
           beginLoading,
@@ -781,10 +840,17 @@ export function usePinOperations() {
   }, [hasSegments, hasConfiguredBroker, isSettingsView]);
 
   const updatePinOnServer = useCallback(
-    async (pin: string, pinState: boolean, preventMqtt: boolean = false, timer?: number) => {
+    async (
+      pin: string,
+      pinState: boolean,
+      origin: CommandOrigin,
+      preventMqtt: boolean = false,
+      timer?: number,
+    ) => {
       return executeSinglePinUpdate(
         pin,
         pinState,
+        origin,
         preventMqtt,
         timer,
         setPinsState,
@@ -796,47 +862,61 @@ export function usePinOperations() {
   );
 
   const handleTogglePin = useCallback(
-    async (pin: string) => {
+    async (pin: string, origin: CommandOrigin) => {
       const currentState = useIoTStore.getState().pinsState[pin];
       const nextState = !currentState;
 
       playPinToggleSound(nextState);
 
-      return updatePinOnServer(pin, nextState, false);
+      return updatePinOnServer(pin, nextState, origin, false);
     },
     [updatePinOnServer],
   );
 
   const handleSetPinState = useCallback(
-    async (pin: string, state: boolean, preventMqtt: boolean = false) => {
+    async (pin: string, state: boolean, origin: CommandOrigin, preventMqtt: boolean = false) => {
       const currentState = useIoTStore.getState().pinsState[pin];
 
       if (state !== currentState) {
         playPinToggleSound(state);
       }
 
-      return updatePinOnServer(pin, state, preventMqtt);
+      return updatePinOnServer(pin, state, origin, preventMqtt);
     },
     [updatePinOnServer],
   );
 
   const handleSetPinAnalogValue = useCallback(
-    async (pin: string, value: number, options?: SetPinAnalogOptions) => {
-      return executeAnalogPinUpdate(pin, value, options, setPinsState, beginLoading, endLoading);
+    async (pin: string, value: number, origin: CommandOrigin, options?: SetPinAnalogOptions) => {
+      return executeAnalogPinUpdate(
+        pin,
+        value,
+        origin,
+        options,
+        setPinsState,
+        beginLoading,
+        endLoading,
+      );
     },
     [setPinsState, showToast, beginLoading, endLoading],
   );
 
   const handleBatchPinState = useCallback(
-    async (actions: Array<{ targetPin: string; actionOn: boolean }>) => {
-      return executeBatchPinUpdate(actions, beginLoading, endLoading, defaultDeviceSyncGateway);
+    async (actions: Array<{ targetPin: string; actionOn: boolean }>, origin: CommandOrigin) => {
+      return executeBatchPinUpdate(
+        actions,
+        origin,
+        beginLoading,
+        endLoading,
+        defaultDeviceSyncGateway,
+      );
     },
     [beginLoading, endLoading],
   );
 
   const handleExecuteMacro = useCallback(
-    async (macro: Macro) => {
-      return executeMacroActions(macro, setPinsState, showToast, beginLoading, endLoading);
+    async (macro: Macro, origin: CommandOrigin) => {
+      return executeMacroActions(macro, origin, setPinsState, showToast, beginLoading, endLoading);
     },
     [setPinsState, showToast, beginLoading, endLoading],
   );

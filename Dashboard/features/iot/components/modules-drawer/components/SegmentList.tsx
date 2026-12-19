@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/ui/dashboard-direct-icons";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Effect } from "@/components/animate-ui/primitives/effects";
 import { preloadDissolve } from "@/components/dissolve/dust";
@@ -25,6 +25,7 @@ import { formatSegmentPinLabel } from "@/features/iot/utils/auxNodeUtils";
 import { buildSegmentCompositeUsageMap } from "@/features/iot/utils/compositeDevices";
 import { getSegmentGroups, isSegmentInGroup } from "@/features/iot/utils/hwModuleUtils";
 import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
+import { EASE_OUT } from "@/lib/ease";
 import SegmentListItem from "./SegmentListItem";
 
 const SEGMENT_FILTERS = [
@@ -329,7 +330,7 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
         <Effect
           fade
           slide={{ direction: "up", offset: 6 }}
-          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.18, ease: EASE_OUT }}
           className="space-y-2 rounded-xl border border-dashed border-border-color bg-bg-main/60 px-4 py-9 text-center"
         >
           <span className="mx-auto flex size-11 items-center justify-center rounded-xl border border-border-color bg-card-bg-solid text-accent3">

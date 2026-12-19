@@ -1,8 +1,8 @@
 "use client";
 
-import { FolderPlus, Minus, Plus, RefreshCw, X } from "lucide-react";
 import React from "react";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
+import { FolderPlus, Minus, Plus, RefreshCw, X } from "@/components/ui/dashboard-direct-icons";
 import { Select } from "@/components/ui/select";
 import { TimeInput } from "@/components/ui/time-input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -14,10 +14,12 @@ import {
   adcValueToVoltage,
   clampAdcResolution,
   clampAdcValue,
+  getAdcMaxValue,
   isAnalogInputSegment,
   isReadOnlyInputSegment,
 } from "@/features/iot/utils/analogInput";
 import { getSegmentIcon } from "@/features/iot/utils/icons";
+import { isMacroNumericOperator } from "@/features/iot/utils/macroEngine.conditions";
 import { WorkflowCanvasGateDiagram } from "./WorkflowCanvasGateDiagram";
 import type {
   WorkflowActionMode,
@@ -35,6 +37,31 @@ const WEEKDAYS_PERSIAN = [
   { day: 4, label: "پ" },
   { day: 5, label: "ج" },
 ] as const;
+
+function ConditionOutputSelect({
+  node,
+  onUpdateNode,
+}: Pick<SegmentNodeBodyProps, "node" | "onUpdateNode">) {
+  return (
+    <Select
+      size="xs"
+      aria-label="زمان ارسال سیگنال شرط"
+      value={node.conditionOutput ?? "level"}
+      onPointerDown={(event) => event.stopPropagation()}
+      onChange={(event) => {
+        const value = event.target.value;
+        if (value === "level" || value === "enter" || value === "exit" || value === "change") {
+          onUpdateNode(node.id, { conditionOutput: value });
+        }
+      }}
+    >
+      <option value="level">تا وقتی شرط برقرار است</option>
+      <option value="enter">هنگام برقرار شدن شرط</option>
+      <option value="exit">هنگام از بین رفتن شرط</option>
+      <option value="change">در هر دو تغییر</option>
+    </Select>
+  );
+}
 
 export interface SegmentNodeBodyProps {
   node: WorkflowNode;
@@ -83,6 +110,7 @@ export function SegmentNodeBody({
     : 0;
 
   const adcPercent = isAnalogIn ? adcValueToPercent(adcRaw, adcResolution) : 0;
+  const analogCondition = node.analogInputCondition;
   const adcVoltage = isAnalogIn ? adcValueToVoltage(adcRaw, adcResolution) : "0.00";
 
   return (
@@ -134,16 +162,191 @@ export function SegmentNodeBody({
       </div>
 
       {isAnalogIn ? (
-        <div className="rounded-lg border border-border-color bg-bg-main px-2 py-1 text-[10px] text-text-secondary">
+        <div className="min-h-0 overflow-y-auto rounded-lg border border-border-color bg-bg-main px-2 py-1 text-[10px] text-text-secondary">
           سنسور آنالوگ ADC ·{" "}
           <span dir="ltr" className="font-mono font-bold tabular-nums text-text-primary">
             {adcPercent}% (~{adcVoltage}V)
           </span>{" "}
           · {isPinOn ? "HIGH" : "LOW"}
+          <div className="mt-1 flex items-center gap-1">
+            <Select
+              size="xs"
+              aria-label="نوع شرط ورودی آنالوگ"
+              value={node.adcGuard ? "compare" : (node.analogInputCondition?.operator ?? "signal")}
+              onPointerDown={(event) => event.stopPropagation()}
+              onChange={(event) => {
+                const operator = event.target.value;
+                if (operator === "compare") {
+                  if (!node.adcGuard)
+                    onUpdateNode(node.id, {
+                      analogInputCondition: undefined,
+                      adcGuard: {
+                        operator: "gte",
+                        value: 50,
+                        unit: "percent",
+                        resolution: adcResolution,
+                      },
+                    });
+                  return;
+                }
+                onUpdateNode(node.id, {
+                  adcGuard: undefined,
+                  analogInputCondition:
+                    operator === "between"
+                      ? { operator, minPercent: 25, maxPercent: 75 }
+                      : operator === "gte" || operator === "lte"
+                        ? {
+                            operator,
+                            percent:
+                              analogCondition && "percent" in analogCondition
+                                ? analogCondition.percent
+                                : 50,
+                          }
+                        : undefined,
+                });
+              }}
+            >
+              {analogCondition?.operator === "between_raw" && (
+                <option value="between_raw">بازهٔ خام ADC</option>
+              )}
+              <option value="signal">سیگنال مستقیم</option>
+              <option value="gte">حداقل</option>
+              <option value="lte">حداکثر</option>
+              <option value="compare">مقایسهٔ عددی</option>
+              <option value="between">داخل بازه</option>
+            </Select>
+            {analogCondition && "percent" in analogCondition && (
+              <input
+                type="number"
+                dir="ltr"
+                min={0}
+                max={100}
+                step={1}
+                aria-label="آستانه ورودی آنالوگ به درصد"
+                value={analogCondition.percent}
+                onPointerDown={(event) => event.stopPropagation()}
+                onChange={(event) => {
+                  const percent = event.currentTarget.valueAsNumber;
+                  const condition = node.analogInputCondition;
+                  if (
+                    condition &&
+                    "percent" in condition &&
+                    Number.isInteger(percent) &&
+                    percent >= 0 &&
+                    percent <= 100
+                  ) {
+                    onUpdateNode(node.id, { analogInputCondition: { ...condition, percent } });
+                  }
+                }}
+                className="h-7 w-14 rounded border border-border-color bg-card-bg px-1 text-text-primary"
+              />
+            )}
+            {analogCondition && "percent" in analogCondition && <span aria-hidden="true">٪</span>}
+            {analogCondition?.operator === "between" && (
+              <div className="flex items-center gap-1" dir="ltr">
+                {(["minPercent", "maxPercent"] as const).map((field) => (
+                  <input
+                    key={field}
+                    type="number"
+                    min={field === "minPercent" ? 0 : analogCondition.minPercent}
+                    max={field === "maxPercent" ? 100 : analogCondition.maxPercent}
+                    step={1}
+                    aria-label={
+                      field === "minPercent" ? "حد پایین بازه به درصد" : "حد بالای بازه به درصد"
+                    }
+                    value={analogCondition[field]}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onChange={(event) => {
+                      const input = event.currentTarget;
+                      const value = input.valueAsNumber;
+                      if (Number.isInteger(value) && input.validity.valid) {
+                        onUpdateNode(node.id, {
+                          analogInputCondition: { ...analogCondition, [field]: value },
+                        });
+                      }
+                    }}
+                    className="h-7 w-12 rounded border border-border-color bg-card-bg px-1 text-text-primary"
+                  />
+                ))}
+                <span aria-hidden="true">٪</span>
+              </div>
+            )}
+          </div>
+          {analogCondition?.operator === "between_raw" && (
+            <p dir="ltr" className="font-mono text-text-primary">
+              {analogCondition.minValue}–{analogCondition.maxValue} ADC ·{" "}
+              {analogCondition.resolution} bit
+            </p>
+          )}
+          {analogCondition && (
+            <label className="mt-1 flex items-center justify-between gap-1">
+              <span>
+                {analogCondition.operator === "between_raw"
+                  ? "هیسترزیس (ADC)"
+                  : "هیسترزیس (واحد درصد)"}
+              </span>
+              <input
+                type="number"
+                dir="ltr"
+                min={0}
+                max={
+                  analogCondition.operator === "between_raw"
+                    ? Math.floor((2 ** analogCondition.resolution - 1) / 2)
+                    : 100
+                }
+                step={1}
+                value={analogCondition.hysteresis ?? 0}
+                onPointerDown={(event) => event.stopPropagation()}
+                onChange={(event) => {
+                  const input = event.currentTarget;
+                  if (Number.isInteger(input.valueAsNumber) && input.validity.valid) {
+                    onUpdateNode(node.id, {
+                      analogInputCondition: { ...analogCondition, hysteresis: input.valueAsNumber },
+                    });
+                  }
+                }}
+                className="h-7 w-12 rounded border border-border-color bg-card-bg px-1 text-text-primary"
+              />
+            </label>
+          )}
+          {node.adcGuard && (
+            <AdcGuardEditor node={node} resolution={adcResolution} onUpdateNode={onUpdateNode} />
+          )}
+          {(analogCondition || node.adcGuard) && (
+            <ConditionOutputSelect node={node} onUpdateNode={onUpdateNode} />
+          )}
         </div>
       ) : isReadOnlyIn ? (
-        <div className="rounded-lg border border-border-color bg-bg-main px-2 py-1 text-[10px] text-text-secondary">
-          سنسور ورودی · سطح سیگنال: {isPinOn ? "فعال (۱)" : "غیرفعال (۰)"}
+        <div className="min-h-0 overflow-y-auto rounded-lg border border-border-color bg-bg-main px-2 py-1 text-[10px] text-text-secondary">
+          <span>سطح سیگنال: {isPinOn ? "فعال (۱)" : "غیرفعال (۰)"}</span>
+          {linkedSegment.type === "input" && (
+            <Select
+              size="xs"
+              aria-label="شرط وضعیت ورودی دیجیتال"
+              value={
+                node.digitalInputExpectedState === undefined
+                  ? "signal"
+                  : node.digitalInputExpectedState
+                    ? "active"
+                    : "inactive"
+              }
+              onPointerDown={(event) => event.stopPropagation()}
+              onChange={(event) => {
+                const value = event.target.value;
+                onUpdateNode(node.id, {
+                  digitalInputExpectedState: value === "signal" ? undefined : value === "active",
+                });
+              }}
+              className="text-[10px] font-semibold"
+            >
+              <option value="signal">سیگنال مستقیم</option>
+              <option value="active">شرط: ورودی فعال (۱)</option>
+              <option value="inactive">شرط: ورودی غیرفعال (۰)</option>
+            </Select>
+          )}
+          {linkedSegment.type === "input" && node.digitalInputExpectedState !== undefined && (
+            <ConditionOutputSelect node={node} onUpdateNode={onUpdateNode} />
+          )}
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -166,8 +369,126 @@ export function SegmentNodeBody({
             <option value="toggle">تغییر وضعیت (Toggle)</option>
             <option value="condition_only">فقط خواندن وضعیت (شرط)</option>
           </Select>
+          {linkedSegment.type === "gpio_toggle" && actionMode === "condition_only" && (
+            <Select
+              size="xs"
+              aria-label="شرط وضعیت خروجی دیجیتال"
+              value={
+                node.digitalOutputExpectedState === undefined
+                  ? "signal"
+                  : node.digitalOutputExpectedState
+                    ? "on"
+                    : "off"
+              }
+              onPointerDown={(event) => event.stopPropagation()}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (value === "signal" || value === "on" || value === "off") {
+                  onUpdateNode(node.id, {
+                    digitalOutputExpectedState: value === "signal" ? undefined : value === "on",
+                  });
+                }
+              }}
+            >
+              <option value="signal">سیگنال مستقیم</option>
+              <option value="on">شرط: خروجی روشن</option>
+              <option value="off">شرط: خروجی خاموش</option>
+            </Select>
+          )}
         </div>
       )}
+    </div>
+  );
+}
+
+const ADC_OPERATORS = {
+  gt: "بیشتر از",
+  gte: "حداقل",
+  lt: "کمتر از",
+  lte: "حداکثر",
+  eq: "برابر",
+  between: "داخل بازه",
+  outside: "خارج بازه",
+} as const;
+
+function AdcGuardEditor({
+  node,
+  resolution,
+  onUpdateNode,
+}: Pick<SegmentNodeBodyProps, "node" | "onUpdateNode"> & { resolution: number }) {
+  const guard = node.adcGuard;
+  if (!guard) return null;
+  const limit = guard.unit === "raw" ? getAdcMaxValue(guard.resolution) : 100;
+  const isRange = guard.operator === "between" || guard.operator === "outside";
+  return (
+    <div className="mt-1 space-y-1">
+      <div className="grid grid-cols-2 gap-1">
+        <Select
+          size="xs"
+          aria-label="عملگر مقایسهٔ ADC"
+          value={guard.operator}
+          onPointerDown={(event) => event.stopPropagation()}
+          onChange={(event) => {
+            const operator = event.target.value;
+            if (isMacroNumericOperator(operator))
+              onUpdateNode(node.id, {
+                adcGuard: { ...guard, operator, maxValue: guard.maxValue ?? guard.value },
+              });
+          }}
+        >
+          {Object.entries(ADC_OPERATORS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Select>
+        <Select
+          size="xs"
+          aria-label="واحد مقایسهٔ ADC"
+          value={guard.unit}
+          onPointerDown={(event) => event.stopPropagation()}
+          onChange={(event) => {
+            const unit = event.target.value;
+            if (unit !== "raw" && unit !== "percent") return;
+            const oldMax = guard.unit === "raw" ? getAdcMaxValue(guard.resolution) : 100;
+            const newMax = unit === "raw" ? getAdcMaxValue(resolution) : 100;
+            const convert = (value: number) => Math.round((value / oldMax) * newMax);
+            onUpdateNode(node.id, {
+              adcGuard: {
+                ...guard,
+                unit,
+                resolution,
+                value: convert(guard.value),
+                maxValue: guard.maxValue === undefined ? undefined : convert(guard.maxValue),
+              },
+            });
+          }}
+        >
+          <option value="percent">درصد</option>
+          <option value="raw">ADC خام</option>
+        </Select>
+      </div>
+      <div className="flex gap-1" dir="ltr">
+        {(isRange ? (["value", "maxValue"] as const) : (["value"] as const)).map((field) => (
+          <input
+            key={field}
+            type="number"
+            min={0}
+            max={limit}
+            step="any"
+            aria-label={field === "value" ? "آستانهٔ مقایسهٔ ADC" : "آستانهٔ دوم مقایسهٔ ADC"}
+            value={guard[field] ?? guard.value}
+            onPointerDown={(event) => event.stopPropagation()}
+            onChange={(event) => {
+              const value = event.currentTarget.valueAsNumber;
+              if (Number.isFinite(value) && event.currentTarget.validity.valid) {
+                onUpdateNode(node.id, { adcGuard: { ...guard, [field]: value } });
+              }
+            }}
+            className="h-7 w-16 rounded border border-border-color bg-card-bg px-1 text-text-primary"
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -358,6 +679,77 @@ export interface LogicNodeBodyProps {
   minInputCount: number;
   outputSignal: boolean;
   onChangeInputCount: (delta: number) => void;
+}
+
+export function TimeWindowNodeBody({
+  node,
+  onUpdateNode,
+}: Pick<SegmentNodeBodyProps, "node" | "onUpdateNode">) {
+  const window = node.timeWindow;
+  if (!window) return null;
+  const days = Array.isArray(window.days) ? window.days : [];
+  return (
+    <div dir="rtl" className="min-h-0 space-y-1.5 overflow-y-auto text-[10px] text-text-secondary">
+      <div className="grid grid-cols-2 gap-1">
+        {(["startTime", "endTime"] as const).map((field) => (
+          <TimeInput
+            key={field}
+            size="xs"
+            aria-label={field === "startTime" ? "شروع بازه" : "پایان بازه"}
+            value={window[field]}
+            onPointerDown={(event) => event.stopPropagation()}
+            onChange={(value) =>
+              onUpdateNode(node.id, { timeWindow: { ...window, [field]: value } })
+            }
+          />
+        ))}
+      </div>
+      <Select
+        size="xs"
+        aria-label="نوع بازهٔ زمانی"
+        value={window.mode}
+        onPointerDown={(event) => event.stopPropagation()}
+        onChange={(event) => {
+          const mode = event.target.value;
+          if (mode === "inside" || mode === "outside")
+            onUpdateNode(node.id, { timeWindow: { ...window, mode } });
+        }}
+      >
+        <option value="inside">داخل بازه</option>
+        <option value="outside">خارج از بازه</option>
+      </Select>
+      <input
+        dir="ltr"
+        aria-label="منطقهٔ زمانی"
+        value={window.timeZone}
+        onPointerDown={(event) => event.stopPropagation()}
+        onChange={(event) =>
+          onUpdateNode(node.id, { timeWindow: { ...window, timeZone: event.target.value } })
+        }
+        className="w-full rounded-md border border-border-color bg-bg-main px-2 py-1"
+      />
+      <div className="grid grid-cols-7 gap-0.5">
+        {WEEKDAYS_PERSIAN.map(({ day, label }) => (
+          <button
+            key={day}
+            type="button"
+            aria-label={["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه", "شنبه"][day]}
+            aria-pressed={days.length === 0 || days.includes(day)}
+            onClick={() => {
+              const current = days.length ? days : [0, 1, 2, 3, 4, 5, 6];
+              const next = current.includes(day)
+                ? current.filter((value) => value !== day)
+                : [...current, day];
+              if (next.length) onUpdateNode(node.id, { timeWindow: { ...window, days: next } });
+            }}
+            className="min-h-7 rounded border border-border-color aria-pressed:bg-accent3 aria-pressed:text-accent3-foreground"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function LogicNodeBody({

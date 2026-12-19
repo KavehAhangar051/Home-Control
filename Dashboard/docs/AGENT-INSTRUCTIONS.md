@@ -21,6 +21,12 @@ For release decisions, also read [`VERSIONING.md`](../VERSIONING.md). For struct
 
 If an adapter conflicts with `AGENTS.md`, follow `AGENTS.md`. An adapter should point to the canonical policy rather than duplicate it.
 
+## Prompt template contract
+
+Reusable agent prompts must not override canonical policy. Each prompt must state its role, objective, context, inputs, constraints, process, output format, and quality checks. Branch, Git, hardware, and verification permissions must be explicit; missing or conflicting inputs must produce a short clarifying question or a blocked/needs-context status rather than invented facts.
+
+The subagent skill's [Prompt Quality and Evaluation guide](../agents/skills/subagent-driven-development/PROMPT-QUALITY.md) is the maintained example. It contains the audit, short and long prompt forms, three manual evaluation cases, and a pass/fail checklist.
+
 ## Parent repository context
 
 `Dashboard/` is synchronised with the parent `Home-Control` repository through subtree history. When this repository is opened inside the parent repository, agents must also read the parent root `AGENTS.md` and `SYNC_ARCHITECTURE.md`. Do not independently edit both copies of the same module.
@@ -33,3 +39,4 @@ When adding another assistant integration:
 2. Redirect it to `AGENTS.md`.
 3. Document its path and purpose in this file.
 4. Do not copy the full canonical policy into the adapter.
+5. Check new or changed prompt templates against the prompt template contract and its pass/fail checklist.

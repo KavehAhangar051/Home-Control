@@ -8,7 +8,9 @@
  * 3D floor-grounded blocks (`Z = 0`), with graceful WebGL fallback and full GPU cleanup.
  */
 
-import { FilterX } from "lucide-react";
+import DualSpatialCanvas from "@/components/spatial/DualSpatialCanvas";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { FilterX } from "@/components/ui/dashboard-direct-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { IoTWorkspaceProps } from "@/features/iot/components/workspace/core/types";
@@ -80,6 +82,7 @@ export default function SpatialWorkspace({
   );
 
   const bridgeUser = useBridgeAuthUser();
+  const reducedMotion = useDashboardReducedMotion();
 
   const visibleGroupsOrder = useMemo(
     () => filterVisibleBridgeGroups(bridgeUser, groupsOrder, segments, compositeDevices),
@@ -134,6 +137,40 @@ export default function SpatialWorkspace({
     selectedGroupFilter,
     engineRef,
   });
+
+  // A read-only top-down overview uses the same permitted, visible layout as the 3D scene.
+  // It is intentionally independent of the interactive Three.js camera and controls.
+  const overviewNodes = useMemo(() => {
+    const activeSegments = new Map(
+      visibleSegments.map((segment) => [spatialSegmentNodeId(segment.id), Boolean(segment.state)]),
+    );
+
+    return visibleNodeIds.flatMap((id, index) => {
+      const transform = nodes[id];
+
+      if (!transform) return [];
+
+      const active = id.startsWith("group:")
+        ? (segmentsByGroup.get(id.slice(6)) ?? EMPTY_GROUP_SEGMENTS).some(
+            (segment) => segment.state,
+          )
+        : (activeSegments.get(id) ?? false);
+
+      return [
+        {
+          id,
+          x: 0.5 + transform.x / 40,
+          y: 0.5 + transform.y / 40,
+          radius: Math.max(0.04, Math.min(0.18, Math.max(transform.width, transform.height) / 40)),
+          intensity: active ? 0.95 : 0.24,
+          r: 1,
+          g: active ? 0.65 : 0.7,
+          b: active ? 0.25 : 0.85,
+          phase: (index % 16) / 16,
+        },
+      ];
+    });
+  }, [nodes, visibleNodeIds, visibleSegments, segmentsByGroup]);
 
   // Stable refs so engine lifecycle mount effect never tears down the WebGL context on prop updates
   const callbacksRef = useRef({
@@ -340,6 +377,21 @@ export default function SpatialWorkspace({
     >
       {/* Dedicated WebGL Canvas Mount Container (isolated from React children) */}
       <div ref={canvasMountRef} className="absolute inset-0 z-0 size-full overflow-hidden" />
+
+      {/* Non-interactive status overview; the 3D scene remains the authoritative workspace. */}
+      <div
+        dir="rtl"
+        className="pointer-events-none absolute start-3 top-3 z-20 overflow-hidden rounded-xl border border-border-color bg-card-bg-solid shadow-sm"
+      >
+        <p className="px-2 py-1 text-[10px] text-text-secondary">نمای کلی وضعیت</p>
+        <DualSpatialCanvas
+          nodes={overviewNodes}
+          reducedMotion={reducedMotion}
+          isDarkTheme={isDark}
+          ambientHeat={0.2}
+          className="relative h-20 w-36 sm:h-24 sm:w-40"
+        />
+      </div>
 
       {/* Perspective-Synchronized CSS3D Overlay Hosting Real Interactive Dashboard Cards */}
       <div

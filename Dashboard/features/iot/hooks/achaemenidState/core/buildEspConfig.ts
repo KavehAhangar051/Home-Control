@@ -10,18 +10,24 @@ import {
   CANONICAL_CONFIG_VERSION,
   createDefaultDeviceInfo,
 } from "@/features/iot/services/config/defaults";
-import { AUX_CHIP_CODE_MAP } from "@/features/iot/services/config/types";
 import type { EspConfig } from "@/features/iot/services/config/types";
+import { AUX_CHIP_CODE_MAP } from "@/features/iot/services/config/types";
 import { isAnalogInputType } from "@/features/iot/utils/analogInput";
-import { isAnalogOutputType } from "@/features/iot/utils/analogOutput";
+import { getAnalogMaxDuty, isAnalogOutputType } from "@/features/iot/utils/analogOutput";
 import {
   AUX_NODE_NAME_MAX_BYTES,
   isVirtualSegment,
   truncateUtf8String,
 } from "@/features/iot/utils/auxNodeUtils";
-import { scheduleIdleStorageWrite, yieldToMain } from "@/lib/asyncScheduler";
+import { outputDuty, outputState } from "@/features/iot/utils/outputPolarity";
+import {
+  cancelIdleStorageWrite,
+  scheduleIdleStorageWrite,
+  yieldToMain,
+} from "@/lib/asyncScheduler";
 import {
   canBridgeUserEditHardwareConfig,
+  getActiveAuthBackend,
   getActiveAuthUserSnapshot,
   reportAuthAuditEvent,
 } from "@/lib/authSessionBridge";
@@ -29,6 +35,7 @@ import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import { DEFAULT_DASHBOARD_FONT } from "@/lib/fonts";
 import { isJsonString } from "@/lib/json";
+import { writeKvSync } from "@/lib/localDb/indexedKv";
 
 export type EspConfigBuildSource = Pick<
   IoTStoreState,
@@ -162,14 +169,22 @@ export function buildEspCfgV2Text(
     }
 
     activeCount += 1;
-    let line = `\nS id=${seg.id} type=${seg.type} pin=${pin} state=${seg.state ? 1 : 0}`;
+    const duty =
+      isAnalogOutputType(seg.type) && seg.invertOutput === true
+        ? outputDuty(seg, seg.analogValue ?? (seg.state ? getAnalogMaxDuty(seg.pwmResolution) : 0))
+        : seg.analogValue;
+    const state =
+      isAnalogOutputType(seg.type) && seg.invertOutput === true && duty !== undefined
+        ? duty > 0
+        : outputState(seg, Boolean(seg.state));
+    let line = `\nS id=${seg.id} type=${seg.type} pin=${pin} state=${state ? 1 : 0}`;
 
     if (isAnalogOutputType(seg.type)) {
       if (seg.pwmResolution !== undefined) line += ` res=${seg.pwmResolution}`;
 
       if (seg.pwmFrequency !== undefined) line += ` freq=${seg.pwmFrequency}`;
 
-      if (seg.analogValue !== undefined) line += ` val=${seg.analogValue}`;
+      if (duty !== undefined) line += ` val=${duty}`;
     } else if (isAnalogInputType(seg.type)) {
       if (seg.adcResolution !== undefined) line += ` res=${seg.adcResolution}`;
 
@@ -246,11 +261,39 @@ export async function persistStoreConfigToCloudflare(
       };
     }
 
-    if (!checkEnabled()) {
-      return {
-        result: { success: false, message: "اتصال کلودفلر غیرفعال است." },
-        signature,
-      };
+    const authBackend = getActiveAuthBackend();
+
+    if (authBackend !== "cloudflare" || !checkEnabled()) {
+      if (authBackend === null || globalThis.window === undefined) {
+        return {
+          result: { success: false, message: "برای ذخیره پیکربندی، ابتدا وارد حساب شو." },
+          signature,
+        };
+      }
+
+      cancelIdleStorageWrite(STORAGE_KEYS.CACHED_ESP_CONFIG);
+
+      let persisted = false;
+
+      try {
+        persisted = await writeKvSync(STORAGE_KEYS.CACHED_ESP_CONFIG, signature);
+      } catch {
+        persisted = false;
+      }
+
+      const localResult: AckResult = persisted
+        ? {
+            success: true,
+            message: "تنظیمات فقط روی همین دستگاه ذخیره شد؛ با Cloudflare همگام نشده است.",
+          }
+        : { success: false, message: "ذخیره تنظیمات محلی در حافظه دستگاه ناموفق بود." };
+
+      if (myGeneration === persistGeneration) {
+        if (persisted) useIoTStore.getState().resetUnsavedChanges();
+        useIoTStore.getState().showToast(localResult.message, persisted ? "success" : "error");
+      }
+
+      return { result: localResult, signature };
     }
 
     const result = await executeSave(snapshotToSave);

@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @import "./reui-nova.css";
 @import "../styles/view-transitions.css";
+@import "../styles/dashboard-icon-styles.css";
 
 @source "../app";
 @source "../components";
@@ -1937,4 +1938,11 @@ html {
   html:not([data-dashboard-motion]) .ed-ambient {
     animation: none !important;
   }
+}
+
+.hc-sonner-reduced-motion [data-sonner-toast],
+.hc-sonner-reduced-motion [data-sonner-toast] * {
+  animation-duration: 0.01ms;
+  animation-iteration-count: 1;
+  transition-duration: 0.01ms;
 }

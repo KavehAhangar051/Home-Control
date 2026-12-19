@@ -260,7 +260,7 @@ function encodeBase64Bytes(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** Bind the original token and deadline to the exact normalized endpoint, never to a cached role. */
+/** Bind Worker sessions to the exact endpoint; device-local sessions remain independent of it. */
 export async function sealTabSession(
   session: AuthSession,
   workerUrl: string,
@@ -282,8 +282,9 @@ export async function sealTabSession(
     const iv = cryptoApi.getRandomValues(new Uint8Array(IV_LENGTH));
     const key = await getSessionKey(indexedDbFactory, cryptoApi);
 
+    const sessionBinding = session.backend === "local" && session.localOnly ? "" : workerUrl;
     const encrypted = await cryptoApi.subtle.encrypt(
-      { name: "AES-GCM", iv, additionalData: encoder.encode(workerUrl) },
+      { name: "AES-GCM", iv, additionalData: encoder.encode(sessionBinding) },
       key,
       encoder.encode(JSON.stringify(ticket)),
     );
@@ -346,16 +347,31 @@ export async function readTabSession(
 
     const bytes = Uint8Array.from(atob(sealed), (char) => char.charCodeAt(0));
     const key = await getSessionKey(indexedDbFactory, cryptoApi);
+    const bindings = [...new Set([workerUrl, ""])];
 
-    const decrypted = await cryptoApi.subtle.decrypt(
-      { name: "AES-GCM", iv: bytes.slice(0, IV_LENGTH), additionalData: encoder.encode(workerUrl) },
-      key,
-      bytes.slice(IV_LENGTH),
-    );
+    for (const binding of bindings) {
+      try {
+        const decrypted = await cryptoApi.subtle.decrypt(
+          {
+            name: "AES-GCM",
+            iv: bytes.slice(0, IV_LENGTH),
+            additionalData: encoder.encode(binding),
+          },
+          key,
+          bytes.slice(IV_LENGTH),
+        );
+        const parsed = v.safeParse(ticketSchema, JSON.parse(new TextDecoder().decode(decrypted)));
 
-    const parsed = v.safeParse(ticketSchema, JSON.parse(new TextDecoder().decode(decrypted)));
+        if (!parsed.success || parsed.output.expiresAt <= Date.now()) continue;
+        if (binding === "" && parsed.output.backend !== "local") continue;
 
-    return parsed.success && parsed.output.expiresAt > Date.now() ? parsed.output : null;
+        return parsed.output;
+      } catch {
+        // A different endpoint binding is expected for local-only sessions; try the next one.
+      }
+    }
+
+    return null;
   } catch {
     // A changed Worker, damaged data or unavailable storage must never unlock the workspace.
     return null;

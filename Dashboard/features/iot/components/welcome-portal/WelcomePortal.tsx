@@ -4,8 +4,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 // Source: https://microinteractions.dev/worm-dots/
 import { WormDots } from "@/components/microinteractions/worm-dots";
-import { ChromaticTextReveal } from "@/components/motion/chromatic-text-reveal";
-import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { UltraTextWelcomeHeading } from "@/features/iot/components/welcome-portal/UltraTextWelcomeHeading";
 import type { WelcomeStageScene } from "@/components/stageshow/WelcomeStageshow";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Lightbulb, Network, Workflow } from "@/components/ui/hugeicons-groups/welcome";
@@ -55,7 +54,6 @@ const OVERVIEW_SCENES = [
 }[];
 
 export default function WelcomePortal() {
-  const reduceMotion = useDashboardReducedMotion();
   const [activeScene, setActiveScene] = useState<WelcomeStageScene>("lighting");
 
   return (
@@ -68,19 +66,7 @@ export default function WelcomePortal() {
         <Card className="@container/card bezel-core min-w-0 overflow-hidden ![--card-spacing:var(--space-fluid-md)]">
           <CardContent className="min-w-0 space-y-fluid-md">
             <div className="space-y-fluid-unit">
-              <h2 id="welcome-portal-title" className="heading-hero">
-                {reduceMotion ? (
-                  "کنترل هوشمند روشنایی."
-                ) : (
-                  <ChromaticTextReveal
-                    prefix="کنترل هوشمند"
-                    words={["روشنایی.", "تجهیزات.", "اتوماسیون."]}
-                    startOnView={false}
-                    pauseDuration={1.4}
-                    loop={false}
-                  />
-                )}
-              </h2>
+              <UltraTextWelcomeHeading />
               <p className="text-sm leading-6 text-text-secondary">
                 با نشانگرهای زیر پیش‌نمایش روشنایی، اتصال قطعات و اتوماسیون را مرور کن.
               </p>

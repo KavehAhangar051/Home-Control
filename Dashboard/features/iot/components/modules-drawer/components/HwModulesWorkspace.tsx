@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronUp, Pencil } from "lucide-react";
+import { ChevronDown, ChevronUp, Pencil } from "@/components/ui/dashboard-direct-icons";
 import type React from "react";
 import { useCallback, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";

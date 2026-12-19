@@ -5,18 +5,26 @@
  */
 
 import {
+  type AnalogInputSegmentOptions,
+  normalizeAnalogInputConfig,
+} from "@/features/iot/utils/analogInput";
+import { getActiveAuthBackend } from "@/lib/authSessionBridge";
+import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
+import { outputDuty, outputState } from "../utils/outputPolarity";
+import { isBleConnected, sendBleCommand } from "./ble/client";
+import {
   isCloudflareEnabled,
   updateAnalogPinOnCloudflare,
   updateBatchPinsOnCloudflare,
   updatePinOnCloudflare,
 } from "./cloudflare";
 import { getLocalWs } from "./localWs/client";
-import { isBleConnected, sendBleCommand } from "./ble/client";
 import {
   publishAnalogOutputCommand as mqttPublishAnalog,
   publishBatchPinCommand as mqttPublishBatch,
   publishPinCommand as mqttPublishPin,
 } from "./mqtt/pinPublishers";
+import { MAX_BATCH_ACTIONS } from "./mqtt/protocol";
 import {
   publishReadAnalogInputCommand as mqttReadAnalogInput,
   publishUpdateAnalogInputConfigCommand as mqttUpdateAnalogInputConfig,
@@ -30,10 +38,6 @@ import type {
   SinglePinSyncOptions,
 } from "./ports";
 import { getIoTStoreSnapshot } from "./storeBridge";
-import {
-  type AnalogInputSegmentOptions,
-  normalizeAnalogInputConfig,
-} from "@/features/iot/utils/analogInput";
 
 interface PartitionedBatchActions {
   mqttActions: PinAction[];
@@ -57,6 +61,12 @@ interface AnalogInputConfigHardwarePayload {
   res?: number;
 }
 
+export interface HardwareBatchPinAction {
+  pin: number;
+  state: boolean;
+  timer?: number;
+}
+
 /** Wire payload for every hardware command this dashboard sends (BLE, WebSocket, MQTT). */
 export interface HardwareCommandPayload {
   command: string;
@@ -64,7 +74,7 @@ export interface HardwareCommandPayload {
   state?: number;
   value?: number;
   timer?: number;
-  actions?: PinAction[];
+  actions?: HardwareBatchPinAction[];
   sint?: number;
   delta?: number;
   ath?: number;
@@ -79,13 +89,31 @@ interface LocalWsSocketLike {
 
 interface LiveDeviceSyncDependencies {
   getIsLocalWebSocketConnected?: () => boolean;
-  getSegments?: () => Array<{ pin: string; title?: string; auto_off?: number; mode?: string }>;
+  getSegments?: () => Array<{
+    pin: string;
+    title?: string;
+    auto_off?: number;
+    mode?: string;
+    type?: string;
+    invertOutput?: boolean;
+    pwmResolution?: number;
+  }>;
   getLocalWs?: () => LocalWsSocketLike | null;
   isBleConnected?: () => boolean;
-  sendBleCommand?: (payload: HardwareCommandPayload) => Promise<boolean>;
-  publishPinCommand?: (pinId: string, value: boolean, timer?: number) => boolean;
-  publishAnalogOutputCommand?: (pinId: string, value: number, timer?: number) => boolean;
-  publishBatchPinCommand?: (actions: PinAction[]) => boolean;
+  sendBleCommand?: (payload: HardwareCommandPayload, origin?: CommandOrigin) => Promise<boolean>;
+  publishPinCommand?: (
+    pinId: string,
+    value: boolean,
+    origin: CommandOrigin,
+    timer?: number,
+  ) => boolean;
+  publishAnalogOutputCommand?: (
+    pinId: string,
+    value: number,
+    origin: CommandOrigin,
+    timer?: number,
+  ) => boolean;
+  publishBatchPinCommand?: (actions: PinAction[], origin: CommandOrigin) => boolean;
   publishReadAnalogInputCommand?: (pin: number) => boolean;
   publishUpdateAnalogInputConfigCommand?: (
     pin: number,
@@ -100,6 +128,14 @@ interface LiveDeviceSyncDependencies {
 }
 
 const WS_OPEN_READY_STATE = 1;
+
+function isWirePin(pin: string): boolean {
+  return /^(0|[1-9]\d{0,2})$/.test(pin) && Number(pin) <= 255;
+}
+
+function isWireTimer(value: number | undefined): boolean {
+  return value === undefined || (Number.isSafeInteger(value) && value >= -1 && value <= 2147483647);
+}
 
 /**
  * Deep multi-transport production adapter:
@@ -123,7 +159,8 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       getSegments: dependencies.getSegments ?? (() => getIoTStoreSnapshot().segments),
       getLocalWs: dependencies.getLocalWs ?? getLocalWs,
       isBleConnected: dependencies.isBleConnected ?? isBleConnected,
-      sendBleCommand: dependencies.sendBleCommand ?? sendBleCommand,
+      sendBleCommand:
+        dependencies.sendBleCommand ?? ((payload, _origin) => sendBleCommand(payload)),
       publishPinCommand: dependencies.publishPinCommand ?? mqttPublishPin,
       publishAnalogOutputCommand: dependencies.publishAnalogOutputCommand ?? mqttPublishAnalog,
       publishBatchPinCommand: dependencies.publishBatchPinCommand ?? mqttPublishBatch,
@@ -131,7 +168,9 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
         dependencies.publishReadAnalogInputCommand ?? mqttReadAnalogInput,
       publishUpdateAnalogInputConfigCommand:
         dependencies.publishUpdateAnalogInputConfigCommand ?? mqttUpdateAnalogInputConfig,
-      isCloudflareEnabled: dependencies.isCloudflareEnabled ?? isCloudflareEnabled,
+      isCloudflareEnabled:
+        dependencies.isCloudflareEnabled ??
+        (() => isCloudflareEnabled() && getActiveAuthBackend() === "cloudflare"),
       updatePinOnCloudflare: dependencies.updatePinOnCloudflare ?? updatePinOnCloudflare,
       updateAnalogPinOnCloudflare:
         dependencies.updateAnalogPinOnCloudflare ?? updateAnalogPinOnCloudflare,
@@ -140,21 +179,25 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     };
   }
 
-  private dispatchLocalWebSocketCommand(wsPayload: HardwareCommandPayload): boolean {
+  private dispatchLocalWebSocketCommand(
+    wsPayload: HardwareCommandPayload,
+    origin?: CommandOrigin,
+  ): "unavailable" | "sent" | "failed" {
+    void origin; // Not encoded on the existing wire protocol.
     const ws = this.deps.getLocalWs();
 
     if (!this.deps.getIsLocalWebSocketConnected() || ws?.readyState !== WS_OPEN_READY_STATE) {
-      return false;
+      return "unavailable";
     }
 
     try {
       ws.send(JSON.stringify(wsPayload));
 
-      return true;
+      return "sent";
     } catch (error) {
-      console.warn("[DeviceSync] Local WebSocket send failed; falling back to MQTT.", error);
+      console.warn("[DeviceSync] Local WebSocket send failed; no transport retry.", error);
 
-      return false;
+      return "failed";
     }
   }
 
@@ -163,24 +206,31 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     mqttSend: () => boolean,
   ): boolean {
     if (this.deps.isBleConnected()) {
-      void this.deps.sendBleCommand(wsPayload).then((sent) => {
-        if (!sent && !this.dispatchLocalWebSocketCommand(wsPayload)) mqttSend();
-      });
+      void this.deps.sendBleCommand(wsPayload);
 
       return true;
     }
 
-    return this.dispatchLocalWebSocketCommand(wsPayload) || mqttSend();
+    const wsResult = this.dispatchLocalWebSocketCommand(wsPayload);
+
+    if (wsResult !== "unavailable") return wsResult === "sent";
+
+    return mqttSend();
   }
 
   private async dispatchHardwareCommandWhenReady(
     wsPayload: HardwareCommandPayload,
     mqttSend: () => boolean,
     waitForMqtt: boolean,
+    origin: CommandOrigin,
   ): Promise<boolean> {
-    if (this.deps.isBleConnected() && (await this.deps.sendBleCommand(wsPayload))) return true;
+    // An unsuccessful write may have partially reached the device. Never retry it on
+    // another transport without a protocol-level idempotency/acknowledgement guarantee.
+    if (this.deps.isBleConnected()) return this.deps.sendBleCommand(wsPayload, origin);
 
-    if (this.dispatchLocalWebSocketCommand(wsPayload)) return true;
+    const wsResult = this.dispatchLocalWebSocketCommand(wsPayload, origin);
+
+    if (wsResult !== "unavailable") return wsResult === "sent";
 
     if (mqttSend()) return true;
 
@@ -188,11 +238,9 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
 
     const { waitForMqttConnection } = await import("./mqtt/client");
 
-    if (await waitForMqttConnection()) {
-      return mqttSend();
-    }
+    if (await waitForMqttConnection()) return mqttSend();
 
-    return this.dispatchLocalWebSocketCommand(wsPayload);
+    return false;
   }
 
   private async persistToCloudflare(
@@ -265,11 +313,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
   ): PartitionedBatchActions {
     const availableSegments = this.deps.getSegments();
     const cfEnabled = this.deps.isCloudflareEnabled();
-    const segmentMap = new Map<string, { auto_off?: number; mode?: string }>();
-
-    for (let i = 0; i < availableSegments.length; i++) {
-      segmentMap.set(availableSegments[i].pin, availableSegments[i]);
-    }
+    const segmentMap = new Map(availableSegments.map((segment) => [segment.pin, segment] as const));
 
     const mqttActions: PinAction[] = [];
     const cfActions: Array<{ pin: string; state: boolean }> = [];
@@ -277,7 +321,11 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     for (let i = 0; i < actions.length; i++) {
       const action = actions[i];
       const segment = segmentMap.get(action.targetPin);
-      mqttActions.push({ pin: action.targetPin, state: action.actionOn, timer: segment?.auto_off });
+      mqttActions.push({
+        pin: action.targetPin,
+        state: outputState(segment, action.actionOn),
+        timer: segment?.auto_off,
+      });
 
       if (cfEnabled && segment?.mode !== "push") {
         cfActions.push({ pin: action.targetPin, state: action.actionOn });
@@ -287,38 +335,50 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     return { mqttActions, cfActions };
   }
 
-  /** Persistence runs concurrently with dispatch. Only persistence-only callers await its ACK. */
-  private syncOutput(
+  /** Persist only after a transport accepted the send, or for explicit persistence-only calls. */
+  private async syncOutput(
     options: SinglePinSyncOptions | AnalogPinSyncOptions | undefined,
-    persistence: Promise<AckResponse | null> | null,
+    persist: (() => Promise<AckResponse | null>) | null,
     onSaved: () => void,
     dispatch: () => Promise<boolean>,
   ): Promise<boolean> {
-    if (options?.persistenceOnly) {
-      return persistence
-        ? persistence.then((result) => result?.success === true)
-        : Promise.resolve(false);
+    if (options?.persistenceOnly) return persist ? (await persist())?.success === true : false;
+
+    const sent = await dispatch();
+
+    if (!sent) return false;
+
+    if (persist) {
+      const persistence = persist();
+
+      if (options?.notifyPersistence) {
+        void persistence.then((result) => {
+          if (result?.success) onSaved();
+          else this.notifyCloudflarePersistenceFailed(result?.message);
+        });
+      }
     }
 
-    if (options?.notifyPersistence) {
-      void persistence?.then((result) => {
-        if (result?.success) onSaved();
-        else this.notifyCloudflarePersistenceFailed(result?.message);
-      });
-    }
-
-    return dispatch();
+    return true;
   }
 
   async syncSinglePin(
     pin: string,
     state: boolean,
+    origin: CommandOrigin,
     options?: SinglePinSyncOptions,
   ): Promise<boolean> {
+    if (!isWirePin(pin) || (state !== true && state !== false) || !isWireTimer(options?.autoOff))
+      return false;
+
+    const wireState = outputState(
+      this.deps.getSegments().find((s) => s.pin === pin),
+      state,
+    );
     const wsPayload = {
       command: "set_state",
       pin: Number(pin) | 0,
-      state: state ? 1 : 0,
+      state: wireState ? 1 : 0,
       timer: options?.autoOff,
     };
 
@@ -326,10 +386,11 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     const shouldPersist = this.deps.isCloudflareEnabled() && !isPushMode;
 
     const persistence = shouldPersist
-      ? this.persistToCloudflare(
-          () => this.deps.updatePinOnCloudflare(pin, state),
-          `Failed to sync pin ${pin} value to Cloudflare:`,
-        )
+      ? () =>
+          this.persistToCloudflare(
+            () => this.deps.updatePinOnCloudflare(pin, state),
+            `Failed to sync pin ${pin} value to Cloudflare:`,
+          )
       : null;
 
     return this.syncOutput(
@@ -339,8 +400,9 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       () =>
         this.dispatchHardwareCommandWhenReady(
           wsPayload,
-          () => this.deps.publishPinCommand(pin, state, options?.autoOff),
+          () => this.deps.publishPinCommand(pin, wireState, origin, options?.autoOff),
           this.canWaitForMqtt.pin,
+          origin,
         ),
     );
   }
@@ -348,14 +410,28 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
   async syncAnalogPin(
     pin: string,
     value: number,
+    origin: CommandOrigin,
     options?: AnalogPinSyncOptions,
   ): Promise<boolean> {
+    if (
+      !isWirePin(pin) ||
+      !Number.isFinite(value) ||
+      value < 0 ||
+      value > 4095 ||
+      !isWireTimer(options?.autoOff)
+    )
+      return false;
     const clampedValue = Math.min(4095, Math.max(0, Math.round(value)));
 
+    const wireValue = outputDuty(
+      this.deps.getSegments().find((s) => s.pin === pin),
+      clampedValue,
+      getIoTStoreSnapshot().pinsPwmResolution[pin],
+    );
     const wsPayload: AnalogPinHardwarePayload = {
       command: "set_state",
       pin: Number(pin) | 0,
-      value: clampedValue,
+      value: wireValue,
     };
 
     if (options?.autoOff !== undefined) wsPayload.timer = options.autoOff;
@@ -365,10 +441,11 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     const shouldPersistToCloudflare = shouldPersist && this.deps.isCloudflareEnabled();
 
     const persistence = shouldPersistToCloudflare
-      ? this.persistToCloudflare(
-          () => this.deps.updateAnalogPinOnCloudflare(pin, clampedValue),
-          `Failed to sync analog pin ${pin} value to Cloudflare:`,
-        )
+      ? () =>
+          this.persistToCloudflare(
+            () => this.deps.updateAnalogPinOnCloudflare(pin, clampedValue),
+            `Failed to sync analog pin ${pin} value to Cloudflare:`,
+          )
       : null;
 
     return this.syncOutput(
@@ -378,42 +455,65 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       () =>
         this.dispatchHardwareCommandWhenReady(
           wsPayload,
-          () => this.deps.publishAnalogOutputCommand(pin, clampedValue, options?.autoOff),
+          () => this.deps.publishAnalogOutputCommand(pin, wireValue, origin, options?.autoOff),
           shouldPersist && this.canWaitForMqtt.analog,
+          origin,
         ),
     );
   }
 
   async syncBatchPins(
     actions: Array<{ targetPin: string; actionOn: boolean }>,
+    origin: CommandOrigin,
     options?: BatchPinSyncOptions,
   ): Promise<boolean> {
-    if (actions.length === 0) return false;
+    if (actions.length === 0 || actions.length > MAX_BATCH_ACTIONS) return false;
+    const pins = new Set<string>();
+
+    for (const action of actions) {
+      if (
+        !isWirePin(action.targetPin) ||
+        pins.has(action.targetPin) ||
+        (action.actionOn !== true && action.actionOn !== false)
+      )
+        return false;
+      pins.add(action.targetPin);
+    }
 
     const { mqttActions, cfActions } = this.partitionBatchActions(actions);
 
-    const shouldPersist = cfActions.length > 0;
+    if (mqttActions.some((action) => !isWireTimer(action.timer))) return false;
 
-    const persistence = shouldPersist
-      ? this.persistToCloudflare(
-          () => this.deps.updateBatchPinsOnCloudflare(cfActions),
-          "Failed to batch sync pins to Cloudflare:",
-        )
-      : Promise.resolve(null);
-
-    void persistence.then((result) => {
-      if (result?.success && options?.notifyPersistence) {
-        this.notifyBatchPinsSaved(cfActions);
-      } else if (shouldPersist && options?.notifyPersistence) {
-        this.notifyCloudflarePersistenceFailed(result?.message, true);
-      }
-    });
-
-    return this.dispatchHardwareCommandWhenReady(
-      { command: "batch_state", actions: mqttActions },
-      () => this.deps.publishBatchPinCommand(mqttActions),
-      this.canWaitForMqtt.batch,
+    const wsBatchActions: HardwareBatchPinAction[] = mqttActions.map((action) =>
+      action.timer !== undefined
+        ? { pin: Number(action.pin) | 0, state: action.state, timer: action.timer }
+        : { pin: Number(action.pin) | 0, state: action.state },
     );
+
+    const sent = await this.dispatchHardwareCommandWhenReady(
+      { command: "batch_state", actions: wsBatchActions },
+      () => this.deps.publishBatchPinCommand(mqttActions, origin),
+      this.canWaitForMqtt.batch,
+      origin,
+    );
+
+    if (!sent) return false;
+
+    if (cfActions.length > 0) {
+      const persistence = this.persistToCloudflare(
+        () => this.deps.updateBatchPinsOnCloudflare(cfActions),
+        "Failed to batch sync pins to Cloudflare:",
+      );
+
+      if (options?.notifyPersistence) {
+        void persistence.then((result) => {
+          if (result?.success) this.notifyBatchPinsSaved(cfActions);
+          else this.notifyCloudflarePersistenceFailed(result?.message, true);
+        });
+      }
+    }
+
+    return true;
   }
 
   readAnalogInput(pin: string): boolean {
@@ -484,13 +584,14 @@ export class InMemoryDeviceSyncAdapter implements IDeviceSyncPort {
   async syncSinglePin(
     pin: string,
     state: boolean,
+    origin: CommandOrigin,
     options?: SinglePinSyncOptions,
   ): Promise<boolean> {
     if (options?.persistenceOnly) return false;
     this.pinsState.set(pin, state);
     this.appendDispatchLog({
       type: "single",
-      payload: { pin, state, options },
+      payload: { pin, state, origin, options },
       timestamp: Date.now(),
     });
 
@@ -500,6 +601,7 @@ export class InMemoryDeviceSyncAdapter implements IDeviceSyncPort {
   async syncAnalogPin(
     pin: string,
     value: number,
+    origin: CommandOrigin,
     options?: AnalogPinSyncOptions,
   ): Promise<boolean> {
     if (options?.persistenceOnly) return false;
@@ -508,7 +610,7 @@ export class InMemoryDeviceSyncAdapter implements IDeviceSyncPort {
     this.pinsState.set(pin, clamped > 0);
     this.appendDispatchLog({
       type: "analog",
-      payload: { pin, value: clamped, options },
+      payload: { pin, value: clamped, origin, options },
       timestamp: Date.now(),
     });
 
@@ -517,6 +619,7 @@ export class InMemoryDeviceSyncAdapter implements IDeviceSyncPort {
 
   async syncBatchPins(
     actions: Array<{ targetPin: string; actionOn: boolean }>,
+    origin: CommandOrigin,
     options?: BatchPinSyncOptions,
   ): Promise<boolean> {
     if (actions.length === 0) return false;
@@ -527,7 +630,7 @@ export class InMemoryDeviceSyncAdapter implements IDeviceSyncPort {
 
     this.appendDispatchLog({
       type: "batch",
-      payload: { actions, options },
+      payload: { actions, origin, options },
       timestamp: Date.now(),
     });
 

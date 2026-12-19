@@ -20,6 +20,7 @@ import { Container } from "@/components/ui/grid";
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { Cpu } from "@/components/ui/hugeicons-groups/controls";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
+import { Select } from "@/components/ui/select";
 import { useDashboard, useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import {
   AUTOMATIONS_TABS,
@@ -35,6 +36,7 @@ import {
 } from "@/features/dashboard/navigation";
 import {
   ExecutionBoundaryNotice,
+  isReadOnlyInputSegment,
   persistStoreConfigToCloudflare,
   publishDeleteAuxNodeCommand,
   publishDeleteSegmentCommand,
@@ -42,8 +44,10 @@ import {
   useBridgeAuthUser,
   useIoTStore,
 } from "@/features/iot";
+import type { WorkflowStudioCatalog } from "@/features/iot/public/WorkflowStudio";
 import { canBridgeUserEditHardwareConfig, canBridgeUserUseVoice } from "@/lib/authSessionBridge";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
+import { EASE_OUT } from "@/lib/ease";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
 import {
   FormPanelSkeleton,
@@ -53,7 +57,7 @@ import {
 
 const PLACEHOLDER_BANNER_SLIDE = { direction: "down", offset: 6 } as const;
 const SUBSECTION_PANEL_SLIDE = { direction: "up", offset: 10 } as const;
-const SUBSECTION_PANEL_TRANSITION = { duration: 0.18, ease: [0.22, 1, 0.36, 1] } as const;
+const SUBSECTION_PANEL_TRANSITION = { duration: 0.18, ease: EASE_OUT } as const;
 
 const MODULES_TAB_MAP = new Map(MODULES_TABS.map((tab) => [tab.id, tab]));
 const LIGHTING_TAB_MAP = new Map(LIGHTING_TABS.map((tab) => [tab.id, tab]));
@@ -122,8 +126,8 @@ const ColorsSection = createRetryableLazy(
   },
 );
 
-const ConditionsSection = createRetryableLazy(
-  () => import("@/features/settings/public/ConditionsSection"),
+const BoardWorkflowEditor = createRetryableLazy(
+  () => import("@/features/settings/public/BoardWorkflowEditor"),
   {
     loading: <FormPanelSkeleton />,
   },
@@ -219,41 +223,53 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
   const Icon = meta.sectionIcon;
   const activeSubsection = useActiveSubsectionMeta(view, isAndroidNative);
   const activeAutomationsTab = useIoTStore((state) => state.activeAutomationsTab);
+  const { visitedTabs } = useVisitedTabs(activeAutomationsTab);
+  const showCanvas = view === "automations" && activeAutomationsTab === "workflows";
 
-  if (view === "automations" && activeAutomationsTab === "workflows") {
-    return <WorkflowsCanvasSection />;
-  }
+  const keepStandardWorkspace =
+    !showCanvas || visitedTabs.has("create") || visitedTabs.has("manage");
 
   return (
-    <Container
-      size="lg"
-      className="@container/workspace max-w-5xl space-y-fluid-sm text-start"
-      dir="rtl"
-    >
-      <header className="border-b border-border-color pb-fluid-sm">
-        <div className="flex min-w-0 items-center gap-fluid-sm">
-          <div className="hidden size-12 shrink-0 items-center justify-center rounded-xl border border-border-color bg-card-bg text-accent3 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.08)] md:flex">
-            <Icon className="size-6" aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <TextReveal
-              key={`${view}-${activeSubsection.title}`}
-              as="h1"
-              text={activeSubsection.title}
-              stagger={0.04}
-              blur={0}
-              yOffset="20%"
-              className="heading-page min-w-0"
-            />
-          </div>
-        </div>
-      </header>
+    <>
+      {view === "automations" && (showCanvas || visitedTabs.has("workflows")) && (
+        <Activity mode={showCanvas ? "visible" : "hidden"}>
+          <AutomationCanvasSection />
+        </Activity>
+      )}
+      {keepStandardWorkspace && (
+        <Activity mode={showCanvas ? "hidden" : "visible"}>
+          <Container
+            size="lg"
+            className="@container/workspace max-w-5xl space-y-fluid-sm text-start"
+            dir="rtl"
+          >
+            <header className="border-b border-border-color pb-fluid-sm">
+              <div className="flex min-w-0 items-center gap-fluid-sm">
+                <div className="hidden size-12 shrink-0 items-center justify-center rounded-xl border border-border-color bg-card-bg text-accent3 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.08)] md:flex">
+                  <Icon className="size-6" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <TextReveal
+                    key={`${view}-${activeSubsection.title}`}
+                    as="h1"
+                    text={activeSubsection.title}
+                    stagger={0.04}
+                    blur={0}
+                    yOffset="20%"
+                    className="heading-page min-w-0"
+                  />
+                </div>
+              </div>
+            </header>
 
-      {view === "modules" && <ModulesWorkspace />}
-      {view === "lighting" && <LightingWorkspace />}
-      {view === "automations" && <AutomationsWorkspace />}
-      {view === "settings" && <SettingsWorkspace />}
-    </Container>
+            {view === "modules" && <ModulesWorkspace />}
+            {view === "lighting" && <LightingWorkspace />}
+            {view === "automations" && <AutomationsWorkspace />}
+            {view === "settings" && <SettingsWorkspace />}
+          </Container>
+        </Activity>
+      )}
+    </>
   );
 }
 
@@ -506,7 +522,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
             className={
               "inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-3 text-xs font-semibold text-text-secondary hover:border-accent3/60 hover:bg-card-hover-bg hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 " +
               (animationsEnabled
-                ? "transition-[background-color,border-color,color,transform] duration-150"
+                ? "transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)]"
                 : "transition-none") +
               " motion-reduce:transition-none self-start sm:self-auto sm:w-auto sm:text-sm"
             }
@@ -568,7 +584,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
                   <button
                     type="button"
                     onClick={handleCancelPlaceholder}
-                    className="inline-flex min-h-11 sm:min-h-9 cursor-pointer touch-manipulation items-center rounded-md border border-border-color bg-card-bg px-3 text-xs font-medium text-text-secondary transition-[color,transform] duration-150 hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                    className="inline-flex min-h-11 sm:min-h-9 cursor-pointer touch-manipulation items-center rounded-md border border-border-color bg-card-bg px-3 text-xs font-medium text-text-secondary transition-[color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                   >
                     انصراف و بازگشت
                   </button>
@@ -720,12 +736,131 @@ const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
   );
 });
 
-function WorkflowsCanvasSection() {
+function AutomationCanvasSection() {
   const { handleTogglePin, handleSetPinState } = useDashboardActions();
+  const bridgeUser = useBridgeAuthUser();
+  const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
+  const setTab = useIoTStore((state) => state.setActiveAutomationsTab);
+  const [inputRulesOpened, setInputRulesOpened] = React.useState(false);
+  const [inputRulesVisible, setInputRulesVisible] = React.useState(false);
+  const [inputRuleRequest, setInputRuleRequest] = React.useState<{ segmentId: string }>();
+  const [dirtyBoardInputs, setDirtyBoardInputs] = useState<ReadonlySet<string>>(() => new Set());
+  const [activeBoardInput, setActiveBoardInput] = useState<string | null>(null);
+  const [browserCatalog, setBrowserCatalog] = useState<WorkflowStudioCatalog>();
+  const [documentRequest, setDocumentRequest] = useState<{ id: string }>();
+  const openInputRules = React.useCallback((segmentId: string) => {
+    setInputRuleRequest({ segmentId });
+    setActiveBoardInput(segmentId);
+    setInputRulesOpened(true);
+    setInputRulesVisible(true);
+  }, []);
+  const segments = useIoTStore((state) => state.segments);
+  const boardInputs = useMemo(
+    () => (canEditHardware ? segments.filter(isReadOnlyInputSegment) : []),
+    [canEditHardware, segments],
+  );
+  const documentPickerId = React.useId();
+  const showBoardEditor = canEditHardware && inputRulesVisible;
+  const activeDocument = showBoardEditor
+    ? boardInputs.some((input) => input.id === activeBoardInput)
+      ? `board:${activeBoardInput}`
+      : "board"
+    : browserCatalog?.activeId != null
+      ? `browser:${browserCatalog.activeId}`
+      : "browser";
+
+  function selectDocument(value: string) {
+    if (value === "browser") {
+      setInputRulesVisible(false);
+      return;
+    }
+    if (value === "board") {
+      if (!canEditHardware) return;
+      setInputRulesOpened(true);
+      setInputRulesVisible(true);
+      return;
+    }
+    const id = value.slice(value.indexOf(":") + 1);
+    if (value.startsWith("board:") && boardInputs.some((input) => input.id === id)) {
+      openInputRules(id);
+    } else if (
+      value.startsWith("browser:") &&
+      browserCatalog?.documents.some((document) => document.id === id)
+    ) {
+      setDocumentRequest({ id });
+      setInputRulesVisible(false);
+    }
+  }
 
   return (
-    <div className="relative flex size-full min-h-0 flex-1 flex-col overflow-hidden">
-      <WorkflowStudio onTogglePin={handleTogglePin} onSetPinState={handleSetPinState} />
+    <div dir="rtl" className="relative flex size-full min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="shrink-0 border-b border-border-color bg-card-bg px-3 py-1.5">
+        <SubsectionTabs
+          items={AUTOMATIONS_TABS}
+          activeId="workflows"
+          onSelect={setTab}
+          ariaLabel="زیربخش‌های اتوماسیون‌ها"
+        />
+        <div className="flex flex-wrap items-center gap-2 border-t border-border-color pt-1.5">
+          <label htmlFor={documentPickerId} className="text-xs font-semibold">
+            گردش کار فعال
+          </label>
+          <Select
+            id={documentPickerId}
+            size="sm"
+            value={activeDocument}
+            onChange={(event) => selectDocument(event.target.value)}
+            wrapperClassName="min-w-0 max-w-full sm:w-64"
+          >
+            <optgroup label="گردش‌های مرورگر">
+              {!browserCatalog?.activeId && <option value="browser">بوم مرورگر</option>}
+              {browserCatalog?.documents.map(({ id, name }) => (
+                <option key={id} value={`browser:${id}`}>
+                  {name}
+                </option>
+              ))}
+            </optgroup>
+            {canEditHardware && (
+              <optgroup label="قواعد برد · ورودی‌ها">
+                {(!boardInputs.length || activeDocument === "board") && (
+                  <option value="board">بوم قواعد برد</option>
+                )}
+                {boardInputs.map((input) => (
+                  <option key={input.id} value={`board:${input.id}`}>
+                    {dirtyBoardInputs.has(input.id) ? "• " : ""}
+                    {input.title} · {input.pin}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </Select>
+        </div>
+      </div>
+      <Activity mode={showBoardEditor ? "hidden" : "visible"}>
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          <WorkflowStudio
+            documentRequest={documentRequest}
+            onCatalogChange={setBrowserCatalog}
+            onOpenInputRules={canEditHardware ? openInputRules : undefined}
+            onTogglePin={(pin) => handleTogglePin(pin, "ui")}
+            onSetPinState={handleSetPinState}
+          />
+        </div>
+      </Activity>
+      {canEditHardware && inputRulesOpened && (
+        <Activity mode={showBoardEditor ? "visible" : "hidden"}>
+          <section
+            aria-label="قوانین برد و ورودی‌ها"
+            className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
+          >
+            <BoardWorkflowEditor
+              inputRequest={inputRuleRequest}
+              onActiveInputChange={setActiveBoardInput}
+              onDirtyInputsChange={setDirtyBoardInputs}
+            />
+          </section>
+        </Activity>
+      )}
     </div>
   );
 }
@@ -751,8 +886,6 @@ const ActiveSettingsPanel = React.memo(function ActiveSettingsPanel({
       return <WifiSection />;
     case "audio":
       return <AudioSection />;
-    case "conditions":
-      return <ConditionsSection />;
     case "voice":
       return <VoiceCommandsSection />;
     case "macros":

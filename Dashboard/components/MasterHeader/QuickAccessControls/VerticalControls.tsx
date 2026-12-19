@@ -250,7 +250,7 @@ export default function VerticalControls({
           <ChevronLeft
             aria-hidden="true"
             strokeWidth={1.5}
-            className={`hidden size-3.5 shrink-0 text-sidebar-muted transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] md:block ${
+            className={`hidden size-3.5 shrink-0 text-sidebar-muted transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none md:block ${
               isExpanded ? "-rotate-90 text-sidebar-text" : "rotate-0"
             }`}
           />
@@ -270,7 +270,7 @@ export default function VerticalControls({
 
         <AutoHeight
           deps={[isExpanded, view]}
-          transition={{ duration: 0.24 }}
+          transition={{ duration: 0.2 }}
           className="hidden md:block"
         >
           <AnimatePresence initial={false}>

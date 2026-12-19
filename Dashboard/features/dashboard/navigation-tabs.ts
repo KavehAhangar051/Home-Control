@@ -23,11 +23,36 @@ export interface ModulesTabMeta {
 }
 
 export const MODULES_TABS: readonly ModulesTabMeta[] = [
-  { id: "add", title: "افزودن قطعه جدید", compactTitle: "افزودن قطعه", icon: Plus },
-  { id: "hw-modules", title: "قطعات آماده", compactTitle: "قطعات آماده", icon: Cpu },
-  { id: "devices", title: "تجهیزات ترکیبی", compactTitle: "تجهیزات ترکیبی", icon: Layers },
-  { id: "list", title: "مدیریت و لیست قطعات", compactTitle: "لیست قطعات", icon: Menu },
-  { id: "customize", title: "شخصی‌سازی قطعات", compactTitle: "شخصی‌سازی", icon: Edit2 },
+  {
+    id: "add",
+    title: "افزودن قطعه جدید",
+    compactTitle: "افزودن قطعه",
+    icon: Plus,
+  },
+  {
+    id: "hw-modules",
+    title: "قطعات آماده",
+    compactTitle: "قطعات آماده",
+    icon: Cpu,
+  },
+  {
+    id: "devices",
+    title: "تجهیزات ترکیبی",
+    compactTitle: "تجهیزات ترکیبی",
+    icon: Layers,
+  },
+  {
+    id: "list",
+    title: "مدیریت و لیست قطعات",
+    compactTitle: "لیست قطعات",
+    icon: Menu,
+  },
+  {
+    id: "customize",
+    title: "شخصی‌سازی قطعات",
+    compactTitle: "شخصی‌سازی",
+    icon: Edit2,
+  },
 ] as const;
 
 export type LightingTabId = "flasher" | "devices";
@@ -40,7 +65,12 @@ export interface LightingTabMeta {
 }
 
 export const LIGHTING_TABS: readonly LightingTabMeta[] = [
-  { id: "flasher", title: "رقص نور و افکت‌ها", compactTitle: "رقص نور", icon: Sun },
+  {
+    id: "flasher",
+    title: "رقص نور و افکت‌ها",
+    compactTitle: "رقص نور",
+    icon: Sun,
+  },
   {
     id: "devices",
     title: "کنترل تجهیزات روشنایی",
@@ -71,7 +101,12 @@ export const AUTOMATIONS_TABS: readonly AutomationsTabMeta[] = [
     compactTitle: "مدیریت اتوماسیون‌ها",
     icon: CheckCircle,
   },
-  { id: "workflows", title: "گردش‌های کاری", compactTitle: "گردش‌های کاری", icon: Workflow },
+  {
+    id: "workflows",
+    title: "گردش‌های کاری",
+    compactTitle: "گردش‌های کاری",
+    icon: Workflow,
+  },
 ] as const;
 
 export type SettingsTabId =
@@ -80,7 +115,6 @@ export type SettingsTabId =
   | "mqtt"
   | "wifi"
   | "audio"
-  | "conditions"
   | "voice"
   | "macros"
   | "stability"
@@ -98,26 +132,60 @@ export interface SettingsTabMeta {
  * Authoritative registry of settings tabs and their display labels.
  */
 export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
-  { id: "layout", title: "چیدمان و عنوان", compactTitle: "چیدمان", icon: Settings2 },
+  {
+    id: "layout",
+    title: "چیدمان و عنوان",
+    compactTitle: "چیدمان",
+    icon: Settings2,
+  },
   {
     id: "colors",
     title: "شخصی‌سازی ظاهر داشبورد",
     compactTitle: "شخصی‌سازی داشبورد",
     icon: Sun,
   },
-  { id: "mqtt", title: "ارتباط MQTT", compactTitle: "ارتباط MQTT", icon: Radio },
-  { id: "wifi", title: "شبکه‌های وای‌فای", compactTitle: "وای‌فای", icon: Wifi01Icon },
-  { id: "audio", title: "صدا و بازخورد", compactTitle: "صدا و بازخورد", icon: Volume2 },
-  { id: "conditions", title: "شرط‌ها و ورودی‌ها", compactTitle: "شرط‌ها", icon: Sliders },
-  { id: "voice", title: "دستورات صوتی", compactTitle: "دستورات صوتی", icon: Mic },
-  { id: "macros", title: "دکمه‌های سفارشی", compactTitle: "دکمه‌های سفارشی", icon: Zap },
+  {
+    id: "mqtt",
+    title: "ارتباط MQTT",
+    compactTitle: "ارتباط MQTT",
+    icon: Radio,
+  },
+  {
+    id: "wifi",
+    title: "شبکه‌های وای‌فای",
+    compactTitle: "وای‌فای",
+    icon: Wifi01Icon,
+  },
+  {
+    id: "audio",
+    title: "صدا و بازخورد",
+    compactTitle: "صدا و بازخورد",
+    icon: Volume2,
+  },
+  {
+    id: "voice",
+    title: "دستورات صوتی",
+    compactTitle: "دستورات صوتی",
+    icon: Mic,
+  },
+  {
+    id: "macros",
+    title: "دکمه‌های سفارشی",
+    compactTitle: "دکمه‌های سفارشی",
+    icon: Zap,
+  },
   {
     id: "stability",
     title: "پایداری و پشتیبان‌گیری",
     compactTitle: "پایداری و بکاپ",
     icon: Activity,
   },
-  { id: "updates", title: "به‌روزرسانی و دریافت", compactTitle: "به‌روزرسانی", icon: Download },
+  {
+    id: "updates",
+    title: "به‌روزرسانی و دریافت",
+    compactTitle: "به‌روزرسانی",
+    icon: Download,
+  },
   {
     id: "android",
     title: "تنظیمات اندروید",
@@ -148,11 +216,7 @@ export function getVisibleSettingsTabs({
 
     if (
       !canEditHardware &&
-      (tab.id === "mqtt" ||
-        tab.id === "wifi" ||
-        tab.id === "conditions" ||
-        tab.id === "macros" ||
-        tab.id === "voice")
+      (tab.id === "mqtt" || tab.id === "wifi" || tab.id === "macros" || tab.id === "voice")
     ) {
       return false;
     }

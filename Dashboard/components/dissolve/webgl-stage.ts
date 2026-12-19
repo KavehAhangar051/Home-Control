@@ -358,6 +358,12 @@ export class WebGLDissolveStage {
     if (!sourceTex) return null;
     const tintedTex = tinted ? uploadCanvasTexture(this.gl, tinted) : null;
 
+    if (tinted && !tintedTex) {
+      this.gl.deleteTexture(sourceTex);
+
+      return null;
+    }
+
     return {
       sourceTex,
       tintedTex,

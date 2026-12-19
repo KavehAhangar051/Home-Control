@@ -35,7 +35,6 @@ export function GlobalToastProvider({ children }: { children: ReactNode }) {
     <ToastProvider
       position="bottom-right"
       bottom={20}
-      inset={20}
       max={3}
       reducedMotion={!animationsEnabled}
       // Applied here, not at the ~40 call sites: one preference silences every

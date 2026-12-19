@@ -1,3 +1,123 @@
+## Dashboard 1.55.33 — Durable board-rule saves
+
+- Persist «ثبت قاعده» rule saves for analog and digital inputs to the dashboard configuration immediately (the same path every other settings save uses), so saved conditions survive a backup, a refresh, and Cloudflare sync instead of only living in memory until the background config push runs.
+- In manual-save mode, report honestly that rule changes are pending «ثبت نهایی تنظیمات» instead of showing a plain success message while nothing durable was written.
+- Warn when threshold-range nodes on the rule canvas are not wired to the input node, instead of silently reporting success while those ranges are dropped from the compiled and saved rule.
+
+## Native 1.16.8 (79258) — Far-field wake feedback capture
+
+- Stop the wake-chime microphone mute from clipping an active or armed command utterance, so a single-breath «هی خانه + فرمان» and an immediate follow-up spoken right after the chime are captured in full; the echo guard now only applies while idle and unarmed.
+- Align the KotlinVoice grammar prewarm cap with the native 320-entry limit so the prewarm and always-on config writes store the identical grammar; previously up to 20 device phrases were dropped and the recognizer signature could flip, forcing an unnecessary rebuild.
+
+## Dashboard 1.55.32 — First-utterance voice execution
+
+- Trust native wake verification in the Always-On bridge: when wake extraction misses on an already-verified candidate, keep the command as a last-resort candidate instead of dropping it, and mark the utterance as wake-triggered.
+- After an explicit wake word, human-addressed markers (e.g. «عزیزم»/«مامان») no longer veto an otherwise valid command; negation, question, and past-tense guards stay active.
+- Resolve near-tie custom-command/device/group ambiguity deterministically by spoken-word coverage instead of silently dropping the first utterance; true ties still require a clearer name.
+- Reuse the prepared segment match index across transcripts with identical voice-relevant content, cutting per-utterance JS handler time.
+
+## Dashboard 1.55.31 — Offline-first local onboarding
+
+- Allow first-run setup and login with a device-local owner when the Cloudflare Worker is unreachable, keep its identity/session independent of the optional Worker URL, and switch to Worker auth only after explicit user action.
+- Persist authorized hardware-configuration edits locally in local-auth mode, keep local-only credentials/config writes away from the Worker, and add an explicit Settings action to upload the current config from a Worker-authenticated session.
+
+## Dashboard 1.55.30 — Grid drag-and-drop lock
+
+- Add a workspace layout option that fully disables and hides group and segment drag & drop in the network (grid) view, persisted across sessions.
+
+## Dashboard 1.55.29 — Explicit command origins and guard primitives
+
+- Carry explicit origins through shared pin, voice, scene and workflow dispatch, and harden isolated timer and group-cooldown checks. Production transports remain unguarded.
+
+## Dashboard 1.55.28 — Native release compatibility refresh
+
+- Rebuild and republish the verified OTA bundle alongside Native 1.16.7; no dashboard runtime behavior changes.
+
+## Native 1.16.7 (79257) — Closed voice WebSocket build fix
+
+- Use Java-WebSocket's documented ReadyState API when checking whether the prewarmed local connection is still connecting, fixing Android release compilation.
+
+## Dashboard 1.55.27 — WebGPU and icon registry quality follow-up
+
+- Tighten WebGPU resource contracts, keep toast and icon lookup APIs type-safe, and resolve the latest quality gate diagnostics.
+
+## Dashboard 1.55.26 — Partial pin dispatch hardening
+
+- Defer shared pin requested-state updates until transport acceptance and reject malformed gateway pin, timer, batch and PWM inputs. Production actuator writers remain unguarded; transport acceptance is not proof of actuation.
+
+## Dashboard 1.55.25 — Wake-gated local voice dispatch prewarm & Passive IoT observations
+
+- Pre-opens the private-LAN WebSocket after a confident custom wake-word detection when closed-app routing is enabled, overlapping socket setup with command recognition.
+- Keeps the connection only briefly and still requests a fresh state snapshot, validates every mapped pin, and rechecks the active network and session before sending a command.
+- The prewarm sends no device action. Its latency and battery effects remain unmeasured on physical Android devices.
+- Record bounded transport-scoped GPIO observations for diagnostics and add an experimental target-key guard, mixed relay/PWM group validation and confirmation queue. Defer gateway cloud persistence until transport acceptance and stop cross-transport retry after ambiguous BLE/WS writes. Production actuator writers remain unguarded; observations are not authorization evidence.
+
+## Native 1.16.6 (79256) — Wake-gated closed voice WebSocket prewarm
+
+- Add an expiring WebSocket prewarm after wake-word verification, reusing it for an action only after a fresh state_sync confirms required pins.
+- Preserve route matching, private-address, session-expiry, active-network and duplicate-action checks; no action is emitted during prewarm.
+
+## Dashboard 1.55.24 — Experimental approval primitives
+
+- Add one-shot local approval and snapshot checks to the experimental IoT guard. Live transports remain unguarded; this is not a physical safety interlock.
+
+## Dashboard 1.55.23 — Spatial rendering and safety primitives
+
+- Add the dual-backend spatial status overview and experimental scalar IoT safety primitives. The primitives do not yet enforce transport authorization or interlocks.
+
+## Dashboard 1.55.22 — WebGPU Dissolve compute rendering
+
+- Move per-grain transforms, alpha, tint, and shading for 12 standard Dissolve effects into a WGSL compute pass and render through WebGPU; retain WebGL2 and Canvas2D fallbacks.
+- Skip invisible grain-step callbacks for six safe variants. The local deterministic Node benchmark measured 42.8–94.5% lower JavaScript loop cost at progress 0.90 and 70.4–94.6% at 1.10; this is not an end-to-end FPS measurement.
+
+## Dashboard 1.55.21 — Batched wire-particle phase sampling
+
+- Batch-sample active wire tracks into reusable frame buffers, normalizing per-phase progress and fade opacity once while preserving the two-phase Canvas2D rendering.
+
+## Native 1.16.5 (79255) — Closed voice batch-action compatibility
+
+- Normalize batched closed-voice pin actions and GPIO-state lookups to match the expected command payloads.
+
+## Dashboard 1.55.20 — ReUI skeleton patterns per region
+
+- Give every dashboard loading state the ReUI skeleton pattern that matches its content: Form label/input stacks closed by a short action bar, List With Actions rows with circular avatars and dividers, Avatar Info headers with falling-width text bars, Stats Row metric tiles, and dedicated Profile Page and Data Table loaders for the profile and users sections.
+
+## Dashboard 1.55.19 — Restore native dashboard text
+
+- Revert the dashboard-wide Ultra-Text overlay from 1.55.18 after it caused dashboard text and controls to render incorrectly.
+- Keep the existing Welcome Portal heading treatment and native rendering for all other dashboard content.
+
+## Dashboard 1.55.18 — Dashboard-wide Ultra-Text rendering
+
+- Render visible dashboard DOM text through one shared Ultra-Text WebGPU layer across workspace sections and popovers, preserving semantic HTML, native editable values, reduced-motion preferences, and plain-text fallback.
+- Keep the DOM fallback visible during scrolling and layout updates, then resnapshot before restoring the Ultra-Text overlay.
+- Rebuild every dashboard loading placeholder from the ReUI Skeleton primitives so each region shows its appropriate skeleton: form label/input rows with a short action bar, titled lists with row actions, falling-width card titles, pill filter chips, and stat-like segment tiles.
+
+## Dashboard 1.55.17 — Ultra-Text Welcome heading
+
+- Add Ultra-Text to the Welcome Portal heading and retain its semantic HTML fallback.
+
+## Dashboard 1.55.16 — Group selector visibility
+
+- Give group selectors enough room to show seven choices on typical screens while preserving viewport limits and scrolling for longer lists.
+
+## Dashboard 1.55.4 — Dock-to-sheet continuity
+
+- Square the dock's upper edge while its attached sheet is open, keeping the sheet and dock visually joined throughout the reverse close animation.
+
+## Dashboard 1.55.3 — Fixed dock and attached sheet
+
+- Keep dock buttons and icons stationary while contextual content slides up from and closes back to the bar's top edge.
+
+## Dashboard 1.55.2 — Dock shutter morph
+
+- Recreate the historical unified dock morph with a clear bottom-anchored shutter reveal: the panel unfolds upward from the bar and folds back into it.
+
+## Dashboard 1.55.1 — Dock and modal motion polish
+
+- Restore the original spring-morphing unified dock shell; the bar and its expanding panel stay connected through open and close transitions.
+- Ensure Center Morph dialogs play their reverse animation on close, and keep the auto-off numeric input width stable.
+
 ## Dashboard 1.55.0 — Capacitor BLE transport completion
 
 - Support MTU-aware chunked GATT writes and notification reassembly so full `state_sync` snapshots and large command payloads arrive reliably over BLE.

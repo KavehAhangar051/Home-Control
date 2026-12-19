@@ -14,7 +14,12 @@ import type { WorkspaceDisplayMode } from "@/features/iot";
 import { useIoTStore, WorkspaceSkeleton } from "@/features/iot";
 import { useWorkspaceSwipe } from "../../hooks/useWorkspaceSwipe";
 import { scheduleFrequentWorkspacePrefetch } from "./preloadWorkspaceSection";
-import { WorkspaceSectionSkeleton } from "./WorkspaceSectionSkeletons";
+import {
+  DataTableSkeleton,
+  ProfilePageSkeleton,
+  StatsRowSkeleton,
+  WorkspaceSectionSkeleton,
+} from "./WorkspaceSectionSkeletons";
 
 const WORKSPACE_VIEW_ORDER = [
   "home",
@@ -31,15 +36,15 @@ const IoTWorkspace = dynamic(() => import("@/features/iot/public/IoTWorkspace"),
   ssr: false,
 });
 
-const WelcomePortal = dynamic(() => import("@/features/iot/public/WelcomePortal"), {
-  ssr: false,
-});
+// Keep the first-visit welcome content server-rendered so the page's primary
+// content is available before the dashboard client bundle hydrates.
+const WelcomePortal = dynamic(() => import("@/features/iot/public/WelcomePortal"));
 
 const SensorAnalyticsWorkspace = dynamic(
   () => import("@/features/iot/public/SensorAnalyticsWorkspace"),
   {
     ssr: false,
-    loading: () => <WorkspaceSectionSkeleton />,
+    loading: () => <StatsRowSkeleton />,
   },
 );
 
@@ -47,7 +52,7 @@ const ProfileWorkspace = createRetryableLazy(
   () => import("@/components/MasterHeader/ProfileWidget/ProfileWorkspace"),
   {
     clientOnly: true,
-    loading: <WorkspaceSectionSkeleton />,
+    loading: <ProfilePageSkeleton />,
     fallbackTitle: "خطا در بارگذاری پروفایل",
     fallbackDescription: "بارگذاری بخش پروفایل ناموفق بود. دوباره وارد این بخش شو.",
   },
@@ -63,7 +68,7 @@ const UsersManagementWorkspace = createRetryableLazy<UsersManagementWorkspacePro
     })),
   {
     clientOnly: true,
-    loading: <WorkspaceSectionSkeleton />,
+    loading: <DataTableSkeleton />,
     fallbackTitle: "خطا در بارگذاری مدیریت کاربران",
     fallbackDescription: "بارگذاری بخش مدیریت کاربران ناموفق بود. دوباره وارد این بخش شو.",
   },
@@ -165,8 +170,10 @@ const HomeWorkspaceMainContent = React.memo(function HomeWorkspaceMainContent({
             handleAddPlaceholder={handleAddPlaceholder}
             handleRemoveGroup={handleRemoveGroup}
             handleRemoveSegment={handleRemoveSegment}
-            handleTogglePin={handleTogglePin}
-            handleSetPinState={handleSetPinState}
+            handleTogglePin={(pin) => handleTogglePin(pin, "ui")}
+            handleSetPinState={(pin, state, preventMqtt) =>
+              handleSetPinState(pin, state, "ui", preventMqtt)
+            }
             handleUpdateSegmentMode={handleUpdateSegmentMode}
             handleUpdateSegmentAutoOff={handleUpdateSegmentAutoOff}
             handleUpdateSegmentRule={handleUpdateSegmentRule}

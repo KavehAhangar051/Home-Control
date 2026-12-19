@@ -1,0 +1,1484 @@
+{
+  "Accessibility": {
+    "sourcePath": "object/misc/blockprint-accessibility.svg",
+    "match": "exact"
+  },
+  "Activity": {
+    "sourcePath": "object/health/blockprint-activity.svg",
+    "match": "exact"
+  },
+  "AirVent": {
+    "sourcePath": "object/home/blockprint-air-vent.svg",
+    "match": "exact"
+  },
+  "Airplay": {
+    "sourcePath": "object/misc/blockprint-airplay-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the collection’s AirPlay streaming glyph with a numbered source filename."
+  },
+  "AlarmClock": {
+    "sourcePath": "object/time/blockprint-alarm-clock.svg",
+    "match": "exact"
+  },
+  "AlertTriangle": {
+    "sourcePath": "mark/icon/blockprint-triangle-alert.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Antenna": {
+    "sourcePath": "object/communication/blockprint-antenna-mast.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Aperture": {
+    "sourcePath": "object/media/blockprint-aperture.svg",
+    "match": "exact"
+  },
+  "Apple": {
+    "sourcePath": "object/food/blockprint-apple.svg",
+    "match": "exact"
+  },
+  "Armchair": {
+    "sourcePath": "object/home/blockprint-armchair.svg",
+    "match": "exact"
+  },
+  "ArrowDown": {
+    "sourcePath": "mark/symbol/blockprint-arrow-down.svg",
+    "match": "exact"
+  },
+  "ArrowRight": {
+    "sourcePath": "mark/symbol/blockprint-arrow-right.svg",
+    "match": "exact"
+  },
+  "ArrowUp": {
+    "sourcePath": "mark/symbol/blockprint-arrow-up.svg",
+    "match": "exact"
+  },
+  "ArrowUpDown": {
+    "sourcePath": "mark/icon/blockprint-arrow-up-down.svg",
+    "match": "exact"
+  },
+  "ArrowUpLeft": {
+    "sourcePath": "mark/icon/blockprint-arrow-up-left.svg",
+    "match": "exact"
+  },
+  "AudioLines": {
+    "sourcePath": "mark/icon/blockprint-audio-lines.svg",
+    "match": "exact"
+  },
+  "AudioWaveform": {
+    "sourcePath": "mark/icon/blockprint-audio-waveform.svg",
+    "match": "exact"
+  },
+  "Award": {
+    "sourcePath": "object/misc/blockprint-award.svg",
+    "match": "exact"
+  },
+  "Baby": {
+    "sourcePath": "object/misc/blockprint-baby.svg",
+    "match": "exact"
+  },
+  "Banana": {
+    "sourcePath": "object/food/blockprint-banana.svg",
+    "match": "exact"
+  },
+  "Bath": {
+    "sourcePath": "object/misc/blockprint-bath.svg",
+    "match": "exact"
+  },
+  "Battery": {
+    "sourcePath": "object/science/blockprint-battery.svg",
+    "match": "exact"
+  },
+  "BatteryCharging": {
+    "sourcePath": "mark/icon/blockprint-battery-charging-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "BatteryFull": {
+    "sourcePath": "mark/status/blockprint-battery-full.svg",
+    "match": "exact"
+  },
+  "BatteryLow": {
+    "sourcePath": "mark/status/blockprint-battery-low.svg",
+    "match": "exact"
+  },
+  "BatteryMedium": {
+    "sourcePath": "mark/icon/blockprint-battery-medium.svg",
+    "match": "exact"
+  },
+  "BedDouble": {
+    "sourcePath": "object/home/blockprint-bed-double.svg",
+    "match": "exact"
+  },
+  "BedSingle": {
+    "sourcePath": "object/home/blockprint-bed-single.svg",
+    "match": "exact"
+  },
+  "Bell": {
+    "sourcePath": "mark/symbol/blockprint-bell.svg",
+    "match": "exact"
+  },
+  "BellDot": {
+    "sourcePath": "mark/icon/blockprint-bell-dot.svg",
+    "match": "exact"
+  },
+  "BellOff": {
+    "sourcePath": "mark/icon/blockprint-bell-off.svg",
+    "match": "exact"
+  },
+  "BellPlus": {
+    "sourcePath": "mark/icon/blockprint-bell-plus.svg",
+    "match": "exact"
+  },
+  "BellRing": {
+    "sourcePath": "mark/icon/blockprint-bell-ring.svg",
+    "match": "exact"
+  },
+  "Blinds": {
+    "sourcePath": "object/misc/blockprint-blinds.svg",
+    "match": "exact"
+  },
+  "Bluetooth": {
+    "sourcePath": "object/tech/blockprint-bluetooth.svg",
+    "match": "exact"
+  },
+  "BluetoothConnected": {
+    "sourcePath": "mark/icon/blockprint-bluetooth-connected.svg",
+    "match": "exact"
+  },
+  "Bolt": {
+    "sourcePath": "object/misc/blockprint-bolt.svg",
+    "match": "exact"
+  },
+  "Book": {
+    "sourcePath": "mark/icon/blockprint-book-open.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses an open-book glyph as the closest match for the generic Book icon."
+  },
+  "BookOpen": {
+    "sourcePath": "mark/icon/blockprint-book-open.svg",
+    "match": "exact"
+  },
+  "Bookmark": {
+    "sourcePath": "mark/icon/blockprint-bookmark-ribbon-hand-drawn.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Box": {
+    "sourcePath": "object/misc/blockprint-box.svg",
+    "match": "exact"
+  },
+  "Boxes": {
+    "sourcePath": "object/misc/blockprint-boxes.svg",
+    "match": "exact"
+  },
+  "Briefcase": {
+    "sourcePath": "object/workplace/blockprint-briefcase.svg",
+    "match": "exact"
+  },
+  "Brush": {
+    "sourcePath": "object/misc/blockprint-brush.svg",
+    "match": "exact"
+  },
+  "Building": {
+    "sourcePath": "object/place/blockprint-office-block.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Building2": {
+    "sourcePath": "object/place/blockprint-office-tower.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Bus": {
+    "sourcePath": "object/vehicle/blockprint-bus.svg",
+    "match": "exact"
+  },
+  "Cable": {
+    "sourcePath": "object/misc/blockprint-cable.svg",
+    "match": "exact"
+  },
+  "Cake": {
+    "sourcePath": "object/misc/blockprint-cake.svg",
+    "match": "exact"
+  },
+  "Calendar": {
+    "sourcePath": "object/stationery/blockprint-calendar.svg",
+    "match": "exact"
+  },
+  "CalendarCheck": {
+    "sourcePath": "mark/icon/blockprint-calendar-check.svg",
+    "match": "exact"
+  },
+  "CalendarDays": {
+    "sourcePath": "mark/icon/blockprint-calendar-days.svg",
+    "match": "exact"
+  },
+  "Camera": {
+    "sourcePath": "object/travel/blockprint-camera.svg",
+    "match": "exact"
+  },
+  "Car": {
+    "sourcePath": "object/vehicle/blockprint-car.svg",
+    "match": "exact"
+  },
+  "CarFront": {
+    "sourcePath": "object/vehicle/blockprint-car-from-front.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Cast": {
+    "sourcePath": "object/media/blockprint-cast.svg",
+    "match": "exact"
+  },
+  "Cctv": {
+    "sourcePath": "object/security/blockprint-cctv.svg",
+    "match": "exact"
+  },
+  "Check": {
+    "sourcePath": "mark/status/blockprint-check.svg",
+    "match": "exact"
+  },
+  "CheckCircle": {
+    "sourcePath": "mark/icon/blockprint-circle-check.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "CheckCircle2": {
+    "sourcePath": "mark/icon/blockprint-circle-check.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Cherry": {
+    "sourcePath": "object/food/blockprint-cherry.svg",
+    "match": "exact"
+  },
+  "ChevronDown": {
+    "sourcePath": "mark/symbol/blockprint-chevron-down.svg",
+    "match": "exact"
+  },
+  "ChevronLeft": {
+    "sourcePath": "mark/icon/blockprint-chevron-left.svg",
+    "match": "exact"
+  },
+  "ChevronRight": {
+    "sourcePath": "mark/icon/blockprint-chevron-right.svg",
+    "match": "exact"
+  },
+  "ChevronUp": {
+    "sourcePath": "mark/symbol/blockprint-chevron-up.svg",
+    "match": "exact"
+  },
+  "CircuitBoard": {
+    "sourcePath": "object/tech/blockprint-circuit-board.svg",
+    "match": "exact"
+  },
+  "Citrus": {
+    "sourcePath": "object/misc/blockprint-citrus.svg",
+    "match": "exact"
+  },
+  "Clapperboard": {
+    "sourcePath": "object/media/blockprint-clapperboard.svg",
+    "match": "exact"
+  },
+  "ClipboardPaste": {
+    "sourcePath": "mark/icon/blockprint-paste-clipboard.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a paste-clipboard glyph; there is no combined clipboard-paste filename."
+  },
+  "Clock": {
+    "sourcePath": "mark/symbol/blockprint-clock.svg",
+    "match": "exact"
+  },
+  "Clock3": {
+    "sourcePath": "mark/symbol/blockprint-clock-3.svg",
+    "match": "exact"
+  },
+  "Cloud": {
+    "sourcePath": "object/nature/blockprint-cloud.svg",
+    "match": "exact"
+  },
+  "CloudCog": {
+    "sourcePath": "mark/icon/blockprint-cloud-cog.svg",
+    "match": "exact"
+  },
+  "CloudDrizzle": {
+    "sourcePath": "mark/icon/blockprint-cloud-drizzle.svg",
+    "match": "exact"
+  },
+  "CloudFog": {
+    "sourcePath": "mark/icon/blockprint-cloud-fog.svg",
+    "match": "exact"
+  },
+  "CloudHail": {
+    "sourcePath": "mark/icon/blockprint-cloud-hail.svg",
+    "match": "exact"
+  },
+  "CloudLightning": {
+    "sourcePath": "mark/icon/blockprint-cloud-lightning.svg",
+    "match": "exact"
+  },
+  "CloudMoon": {
+    "sourcePath": "mark/icon/blockprint-cloud-moon.svg",
+    "match": "exact"
+  },
+  "CloudRain": {
+    "sourcePath": "mark/icon/blockprint-cloud-rain.svg",
+    "match": "exact"
+  },
+  "CloudSnow": {
+    "sourcePath": "mark/icon/blockprint-cloud-snow.svg",
+    "match": "exact"
+  },
+  "CloudSun": {
+    "sourcePath": "mark/icon/blockprint-cloud-sun.svg",
+    "match": "exact"
+  },
+  "CloudUpload": {
+    "sourcePath": "mark/icon/blockprint-cloud-upload.svg",
+    "match": "exact"
+  },
+  "Coffee": {
+    "sourcePath": "object/misc/blockprint-coffee.svg",
+    "match": "exact"
+  },
+  "Columns2": {
+    "sourcePath": "mark/icon/blockprint-columns-2.svg",
+    "match": "exact"
+  },
+  "Columns3": {
+    "sourcePath": "mark/icon/blockprint-columns-3.svg",
+    "match": "exact"
+  },
+  "Compass": {
+    "sourcePath": "object/travel/blockprint-compass.svg",
+    "match": "exact"
+  },
+  "Cookie": {
+    "sourcePath": "object/food/blockprint-cookie.svg",
+    "match": "exact"
+  },
+  "CookingPot": {
+    "sourcePath": "object/food/blockprint-cooking-pot.svg",
+    "match": "exact"
+  },
+  "Copy": {
+    "sourcePath": "object/misc/blockprint-copy.svg",
+    "match": "exact"
+  },
+  "Cpu": {
+    "sourcePath": "object/tech/blockprint-cpu.svg",
+    "match": "exact"
+  },
+  "Crown": {
+    "sourcePath": "mark/icon/blockprint-crown-points.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Database": {
+    "sourcePath": "object/data/blockprint-database.svg",
+    "match": "exact"
+  },
+  "Disc": {
+    "sourcePath": "object/media/blockprint-disc.svg",
+    "match": "exact"
+  },
+  "Disc2": {
+    "sourcePath": "mark/icon/blockprint-disc-2.svg",
+    "match": "exact"
+  },
+  "Disc3": {
+    "sourcePath": "mark/icon/blockprint-disc-3.svg",
+    "match": "exact"
+  },
+  "DiscAlbum": {
+    "sourcePath": "object/media/blockprint-disc-album.svg",
+    "match": "exact"
+  },
+  "DoorClosed": {
+    "sourcePath": "mark/icon/blockprint-door-closed.svg",
+    "match": "exact"
+  },
+  "DoorOpen": {
+    "sourcePath": "mark/icon/blockprint-door-open.svg",
+    "match": "exact"
+  },
+  "Download": {
+    "sourcePath": "object/misc/blockprint-download.svg",
+    "match": "exact"
+  },
+  "Droplet": {
+    "sourcePath": "mark/symbol/blockprint-droplet.svg",
+    "match": "exact"
+  },
+  "Droplets": {
+    "sourcePath": "object/misc/blockprint-droplets.svg",
+    "match": "exact"
+  },
+  "Dumbbell": {
+    "sourcePath": "object/sport/blockprint-dumbbell.svg",
+    "match": "exact"
+  },
+  "Edit2": {
+    "sourcePath": "object/content/blockprint-edit-pencil-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Edit3": {
+    "sourcePath": "object/content/blockprint-edit-pencil-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Egg": {
+    "sourcePath": "object/misc/blockprint-egg.svg",
+    "match": "exact"
+  },
+  "EthernetPort": {
+    "sourcePath": "object/tech/blockprint-ethernet-port.svg",
+    "match": "exact"
+  },
+  "ExternalLink": {
+    "sourcePath": "mark/icon/blockprint-external-link.svg",
+    "match": "exact"
+  },
+  "Eye": {
+    "sourcePath": "mark/icon/blockprint-eye-open.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses an open-eye glyph for the presence-sensor icon; no sensor-specific eye symbol was found."
+  },
+  "EyeOff": {
+    "sourcePath": "mark/icon/blockprint-eye-off.svg",
+    "match": "exact"
+  },
+  "Fan": {
+    "sourcePath": "object/home/blockprint-fan.svg",
+    "match": "exact"
+  },
+  "Fence": {
+    "sourcePath": "object/place/blockprint-fence.svg",
+    "match": "exact"
+  },
+  "Files": {
+    "sourcePath": "object/misc/blockprint-files.svg",
+    "match": "exact"
+  },
+  "Film": {
+    "sourcePath": "object/misc/blockprint-film.svg",
+    "match": "exact"
+  },
+  "FilterX": {
+    "sourcePath": "mark/icon/blockprint-filter-funnel.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the generic filter funnel; no filter-with-X variant was found."
+  },
+  "Fingerprint": {
+    "sourcePath": "mark/icon/blockprint-fingerprint-pattern.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Flag": {
+    "sourcePath": "mark/symbol/blockprint-flag.svg",
+    "match": "exact"
+  },
+  "Flame": {
+    "sourcePath": "object/misc/blockprint-flame.svg",
+    "match": "exact"
+  },
+  "FlameKindling": {
+    "sourcePath": "mark/icon/blockprint-flame-kindling.svg",
+    "match": "exact"
+  },
+  "Flashlight": {
+    "sourcePath": "object/misc/blockprint-flashlight.svg",
+    "match": "exact"
+  },
+  "FlashlightOff": {
+    "sourcePath": "mark/icon/blockprint-flashlight-off.svg",
+    "match": "exact"
+  },
+  "Flower": {
+    "sourcePath": "object/nature/blockprint-flower.svg",
+    "match": "exact"
+  },
+  "Flower2": {
+    "sourcePath": "object/nature/blockprint-flower-2.svg",
+    "match": "exact"
+  },
+  "Folder": {
+    "sourcePath": "mark/icon/blockprint-folder-outline.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "FolderOpen": {
+    "sourcePath": "object/file/blockprint-folder-open.svg",
+    "match": "exact"
+  },
+  "FolderPlus": {
+    "sourcePath": "object/workplace/blockprint-folder-new.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the folder-new illustration as the closest folder-add glyph."
+  },
+  "FolderTree": {
+    "sourcePath": "object/file/blockprint-folder-inside-folder.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a folder-inside-folder illustration for the folder hierarchy."
+  },
+  "Footprints": {
+    "sourcePath": "object/misc/blockprint-footprints.svg",
+    "match": "exact"
+  },
+  "Frame": {
+    "sourcePath": "object/misc/blockprint-frame.svg",
+    "match": "exact"
+  },
+  "Frown": {
+    "sourcePath": "face/face/blockprint-frown.svg",
+    "match": "exact"
+  },
+  "Gamepad2": {
+    "sourcePath": "mark/icon/blockprint-gamepad-2.svg",
+    "match": "exact"
+  },
+  "Gauge": {
+    "sourcePath": "object/business/blockprint-gauge.svg",
+    "match": "exact"
+  },
+  "Gem": {
+    "sourcePath": "object/misc/blockprint-gem.svg",
+    "match": "exact"
+  },
+  "Gift": {
+    "sourcePath": "object/misc/blockprint-gift.svg",
+    "match": "exact"
+  },
+  "GlassWater": {
+    "sourcePath": "object/food/blockprint-glass-water.svg",
+    "match": "exact"
+  },
+  "Globe": {
+    "sourcePath": "object/travel/blockprint-globe.svg",
+    "match": "exact"
+  },
+  "GraduationCap": {
+    "sourcePath": "object/education/blockprint-graduation-cap.svg",
+    "match": "exact"
+  },
+  "Grid": {
+    "sourcePath": "object/media/blockprint-grid.svg",
+    "match": "exact"
+  },
+  "GripHorizontal": {
+    "sourcePath": "mark/icon/blockprint-grip-horizontal.svg",
+    "match": "exact"
+  },
+  "GripVertical": {
+    "sourcePath": "mark/icon/blockprint-grip-vertical.svg",
+    "match": "exact"
+  },
+  "Hammer": {
+    "sourcePath": "object/tool/blockprint-hammer.svg",
+    "match": "exact"
+  },
+  "Hand": {
+    "sourcePath": "mark/icon/blockprint-hand-raised-stop-hand.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a raised-hand illustration as the closest hand/pan control glyph."
+  },
+  "HardDrive": {
+    "sourcePath": "mark/icon/blockprint-hard-drive-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Headphones": {
+    "sourcePath": "object/tech/blockprint-headphones-3.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Heart": {
+    "sourcePath": "object/concept/blockprint-heart-outline-3.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "HeartPulse": {
+    "sourcePath": "mark/icon/blockprint-heart-pulse.svg",
+    "match": "exact"
+  },
+  "Heater": {
+    "sourcePath": "object/home/blockprint-heater.svg",
+    "match": "exact"
+  },
+  "HelpCircle": {
+    "sourcePath": "mark/icon/blockprint-circle-question-mark.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Home": {
+    "sourcePath": "object/place/blockprint-house.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the house glyph as the closest Blockprint match for Home."
+  },
+  "Hourglass": {
+    "sourcePath": "object/time/blockprint-hourglass.svg",
+    "match": "exact"
+  },
+  "House": {
+    "sourcePath": "object/place/blockprint-house.svg",
+    "match": "exact"
+  },
+  "HousePlug": {
+    "sourcePath": "mark/icon/blockprint-house-plug.svg",
+    "match": "exact"
+  },
+  "Image": {
+    "sourcePath": "object/file/blockprint-image-file.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Images": {
+    "sourcePath": "object/media/blockprint-images.svg",
+    "match": "exact"
+  },
+  "Info": {
+    "sourcePath": "mark/status/blockprint-info.svg",
+    "match": "exact"
+  },
+  "Key": {
+    "sourcePath": "object/everyday/blockprint-key.svg",
+    "match": "exact"
+  },
+  "KeyRound": {
+    "sourcePath": "mark/icon/blockprint-key-round.svg",
+    "match": "exact"
+  },
+  "KeySquare": {
+    "sourcePath": "mark/icon/blockprint-key-square.svg",
+    "match": "exact"
+  },
+  "Keyboard": {
+    "sourcePath": "mark/icon/blockprint-keyboard-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Lamp": {
+    "sourcePath": "object/home/blockprint-lamp.svg",
+    "match": "exact"
+  },
+  "LampCeiling": {
+    "sourcePath": "object/home/blockprint-lamp-ceiling.svg",
+    "match": "exact"
+  },
+  "LampDesk": {
+    "sourcePath": "object/home/blockprint-lamp-desk.svg",
+    "match": "exact"
+  },
+  "LampFloor": {
+    "sourcePath": "object/home/blockprint-lamp-floor.svg",
+    "match": "exact"
+  },
+  "LampWallDown": {
+    "sourcePath": "mark/icon/blockprint-lamp-wall-down.svg",
+    "match": "exact"
+  },
+  "LampWallUp": {
+    "sourcePath": "mark/icon/blockprint-lamp-wall-up.svg",
+    "match": "exact"
+  },
+  "Laptop": {
+    "sourcePath": "object/tech/blockprint-laptop.svg",
+    "match": "exact"
+  },
+  "Laugh": {
+    "sourcePath": "mark/symbol/blockprint-laugh.svg",
+    "match": "exact"
+  },
+  "Layers": {
+    "sourcePath": "mark/icon/blockprint-layers-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Layers3": {
+    "sourcePath": "mark/icon/blockprint-layers-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the available two-layer glyph for the generic layer-stack key."
+  },
+  "LayoutGrid": {
+    "sourcePath": "mark/icon/blockprint-grid-2x2.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a four-cell grid glyph for the layout-grid key."
+  },
+  "Leaf": {
+    "sourcePath": "mark/symbol/blockprint-leaf.svg",
+    "match": "exact"
+  },
+  "Lightbulb": {
+    "sourcePath": "object/science/blockprint-lightbulb.svg",
+    "match": "exact"
+  },
+  "LightbulbOff": {
+    "sourcePath": "mark/icon/blockprint-lightbulb-off.svg",
+    "match": "exact"
+  },
+  "Link2": {
+    "sourcePath": "mark/icon/blockprint-link-2.svg",
+    "match": "exact"
+  },
+  "ListMusic": {
+    "sourcePath": "mark/icon/blockprint-list-music.svg",
+    "match": "exact"
+  },
+  "Loader2": {
+    "sourcePath": "mark/icon/blockprint-loader-circle.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "LoaderCircle": {
+    "sourcePath": "mark/icon/blockprint-loader-circle.svg",
+    "match": "exact"
+  },
+  "Locate": {
+    "sourcePath": "object/misc/blockprint-locate.svg",
+    "match": "exact"
+  },
+  "LocateFixed": {
+    "sourcePath": "mark/icon/blockprint-locate-fixed.svg",
+    "match": "exact"
+  },
+  "Lock": {
+    "sourcePath": "mark/symbol/blockprint-lock.svg",
+    "match": "exact"
+  },
+  "LockKeyhole": {
+    "sourcePath": "mark/icon/blockprint-lock-keyhole.svg",
+    "match": "exact"
+  },
+  "LockKeyholeOpen": {
+    "sourcePath": "mark/icon/blockprint-lock-keyhole-open.svg",
+    "match": "exact"
+  },
+  "LockOpen": {
+    "sourcePath": "mark/icon/blockprint-lock-open.svg",
+    "match": "exact"
+  },
+  "LogIn": {
+    "sourcePath": "mark/icon/blockprint-log-in.svg",
+    "match": "exact"
+  },
+  "LogOut": {
+    "sourcePath": "mark/icon/blockprint-log-out.svg",
+    "match": "exact"
+  },
+  "Magnet": {
+    "sourcePath": "object/science/blockprint-magnet.svg",
+    "match": "exact"
+  },
+  "Map": {
+    "sourcePath": "object/misc/blockprint-map.svg",
+    "match": "exact"
+  },
+  "MapPin": {
+    "sourcePath": "mark/icon/blockprint-map-pin.svg",
+    "match": "exact"
+  },
+  "Maximize": {
+    "sourcePath": "object/misc/blockprint-maximize.svg",
+    "match": "exact"
+  },
+  "Megaphone": {
+    "sourcePath": "object/communication/blockprint-megaphone.svg",
+    "match": "exact"
+  },
+  "MemoryStick": {
+    "sourcePath": "object/tech/blockprint-memory-stick.svg",
+    "match": "exact"
+  },
+  "Menu": {
+    "sourcePath": "object/misc/blockprint-menu.svg",
+    "match": "exact"
+  },
+  "Mic": {
+    "sourcePath": "object/misc/blockprint-mic.svg",
+    "match": "exact"
+  },
+  "Microwave": {
+    "sourcePath": "object/food/blockprint-microwave.svg",
+    "match": "exact"
+  },
+  "Minimize2": {
+    "sourcePath": "mark/icon/blockprint-minimize-2.svg",
+    "match": "exact"
+  },
+  "Minus": {
+    "sourcePath": "mark/symbol/blockprint-minus.svg",
+    "match": "exact"
+  },
+  "Monitor": {
+    "sourcePath": "object/tech/blockprint-monitor.svg",
+    "match": "exact"
+  },
+  "MonitorSmartphone": {
+    "sourcePath": "mark/icon/blockprint-monitor-smartphone.svg",
+    "match": "exact"
+  },
+  "Moon": {
+    "sourcePath": "object/nature/blockprint-moon.svg",
+    "match": "exact"
+  },
+  "Mountain": {
+    "sourcePath": "object/nature/blockprint-mountain.svg",
+    "match": "exact"
+  },
+  "Mouse": {
+    "sourcePath": "object/tech/blockprint-mouse-from-above.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "MousePointerClick": {
+    "sourcePath": "mark/icon/blockprint-mouse-pointer-click.svg",
+    "match": "exact"
+  },
+  "Music": {
+    "sourcePath": "object/misc/blockprint-music.svg",
+    "match": "exact"
+  },
+  "Music2": {
+    "sourcePath": "mark/icon/blockprint-music-2.svg",
+    "match": "exact"
+  },
+  "Music3": {
+    "sourcePath": "mark/icon/blockprint-music-3.svg",
+    "match": "exact"
+  },
+  "Navigation": {
+    "sourcePath": "object/misc/blockprint-navigation.svg",
+    "match": "exact"
+  },
+  "Network": {
+    "sourcePath": "object/misc/blockprint-network.svg",
+    "match": "exact"
+  },
+  "Orbit": {
+    "sourcePath": "object/misc/blockprint-orbit.svg",
+    "match": "exact"
+  },
+  "Palette": {
+    "sourcePath": "object/concept/blockprint-paint-brush-palette.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a paintbrush-and-palette illustration."
+  },
+  "PanelLeft": {
+    "sourcePath": "mark/icon/blockprint-panel-left.svg",
+    "match": "exact"
+  },
+  "PanelLeftClose": {
+    "sourcePath": "mark/icon/blockprint-panel-left-close.svg",
+    "match": "exact"
+  },
+  "PanelRightClose": {
+    "sourcePath": "mark/icon/blockprint-panel-right-close.svg",
+    "match": "exact"
+  },
+  "PanelsTopLeft": {
+    "sourcePath": "mark/icon/blockprint-panels-top-left.svg",
+    "match": "exact"
+  },
+  "PartyPopper": {
+    "sourcePath": "object/event/blockprint-party-popper.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the closest Blockprint counterpart for PartyPopper; the selected source filename differs from the original Inkbrush mapping."
+  },
+  "Pause": {
+    "sourcePath": "mark/symbol/blockprint-pause.svg",
+    "match": "exact"
+  },
+  "Pencil": {
+    "sourcePath": "object/workplace/blockprint-pencil.svg",
+    "match": "exact"
+  },
+  "PersonStanding": {
+    "sourcePath": "mark/icon/blockprint-person-standing-plainly.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Phone": {
+    "sourcePath": "object/misc/blockprint-phone.svg",
+    "match": "exact"
+  },
+  "Pill": {
+    "sourcePath": "object/health/blockprint-pill.svg",
+    "match": "exact"
+  },
+  "Pipette": {
+    "sourcePath": "object/science/blockprint-pipette.svg",
+    "match": "exact"
+  },
+  "Pizza": {
+    "sourcePath": "object/food/blockprint-pizza.svg",
+    "match": "exact"
+  },
+  "Plane": {
+    "sourcePath": "object/aviation/blockprint-plane.svg",
+    "match": "exact"
+  },
+  "Play": {
+    "sourcePath": "mark/symbol/blockprint-play.svg",
+    "match": "exact"
+  },
+  "Plug": {
+    "sourcePath": "mark/icon/blockprint-plug-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Plug2": {
+    "sourcePath": "object/home/blockprint-plug-socket.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "PlugZap": {
+    "sourcePath": "mark/icon/blockprint-plug-zap.svg",
+    "match": "exact"
+  },
+  "Plus": {
+    "sourcePath": "mark/symbol/blockprint-plus.svg",
+    "match": "exact"
+  },
+  "Podcast": {
+    "sourcePath": "object/media/blockprint-podcast-microphone.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Power": {
+    "sourcePath": "mark/icon/blockprint-power-button-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "PowerOff": {
+    "sourcePath": "mark/icon/blockprint-power-off.svg",
+    "match": "exact"
+  },
+  "Printer": {
+    "sourcePath": "mark/icon/blockprint-printer-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Projector": {
+    "sourcePath": "object/workplace/blockprint-projector.svg",
+    "match": "exact"
+  },
+  "Radar": {
+    "sourcePath": "object/misc/blockprint-radar.svg",
+    "match": "exact"
+  },
+  "Radio": {
+    "sourcePath": "mark/icon/blockprint-radio-receiver.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "RadioTower": {
+    "sourcePath": "object/media/blockprint-radio-tower.svg",
+    "match": "exact"
+  },
+  "Rainbow": {
+    "sourcePath": "object/nature/blockprint-rainbow.svg",
+    "match": "exact"
+  },
+  "Redo2": {
+    "sourcePath": "mark/icon/blockprint-redo-2.svg",
+    "match": "exact"
+  },
+  "RefreshCw": {
+    "sourcePath": "mark/icon/blockprint-refresh-cw.svg",
+    "match": "exact"
+  },
+  "Refrigerator": {
+    "sourcePath": "object/home/blockprint-refrigerator.svg",
+    "match": "exact"
+  },
+  "Repeat": {
+    "sourcePath": "object/misc/blockprint-repeat.svg",
+    "match": "exact"
+  },
+  "Rocket": {
+    "sourcePath": "object/science/blockprint-rocket.svg",
+    "match": "exact"
+  },
+  "RotateCcw": {
+    "sourcePath": "mark/icon/blockprint-rotate-ccw.svg",
+    "match": "exact"
+  },
+  "Router": {
+    "sourcePath": "object/communication/blockprint-router.svg",
+    "match": "exact"
+  },
+  "Rows2": {
+    "sourcePath": "mark/icon/blockprint-rows-2.svg",
+    "match": "exact"
+  },
+  "Ruler": {
+    "sourcePath": "object/tool/blockprint-ruler.svg",
+    "match": "exact"
+  },
+  "Salad": {
+    "sourcePath": "object/food/blockprint-salad.svg",
+    "match": "exact"
+  },
+  "Sandwich": {
+    "sourcePath": "object/food/blockprint-sandwich.svg",
+    "match": "exact"
+  },
+  "SatelliteDish": {
+    "sourcePath": "object/communication/blockprint-satellite-dish.svg",
+    "match": "exact"
+  },
+  "Save": {
+    "sourcePath": "mark/icon/blockprint-save-disk.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Scale": {
+    "sourcePath": "object/concept/blockprint-balance-scale.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a balance-scale illustration, semantically related to weighing/comparison but not an exact name match."
+  },
+  "ScanBarcode": {
+    "sourcePath": "object/misc/blockprint-barcode.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "ScanEye": {
+    "sourcePath": "mark/icon/blockprint-scan-eye.svg",
+    "match": "exact"
+  },
+  "ScanFace": {
+    "sourcePath": "mark/icon/blockprint-scan-face.svg",
+    "match": "exact"
+  },
+  "Scissors": {
+    "sourcePath": "object/tool/blockprint-scissors.svg",
+    "match": "exact"
+  },
+  "Search": {
+    "sourcePath": "mark/symbol/blockprint-search.svg",
+    "match": "exact"
+  },
+  "Send": {
+    "sourcePath": "object/misc/blockprint-send.svg",
+    "match": "exact"
+  },
+  "Server": {
+    "sourcePath": "object/tech/blockprint-server.svg",
+    "match": "exact"
+  },
+  "Settings": {
+    "sourcePath": "object/misc/blockprint-settings.svg",
+    "match": "exact"
+  },
+  "Settings2": {
+    "sourcePath": "mark/icon/blockprint-settings-2.svg",
+    "match": "exact"
+  },
+  "Share": {
+    "sourcePath": "object/misc/blockprint-share.svg",
+    "match": "exact"
+  },
+  "Share2": {
+    "sourcePath": "mark/icon/blockprint-share-2.svg",
+    "match": "exact"
+  },
+  "Shield": {
+    "sourcePath": "mark/icon/blockprint-shield-check.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a shield-with-check glyph as the closest security-shield match."
+  },
+  "ShieldAlert": {
+    "sourcePath": "mark/icon/blockprint-shield-alert.svg",
+    "match": "exact"
+  },
+  "ShieldCheck": {
+    "sourcePath": "mark/icon/blockprint-shield-check.svg",
+    "match": "exact"
+  },
+  "ShieldOff": {
+    "sourcePath": "mark/icon/blockprint-shield-off.svg",
+    "match": "exact"
+  },
+  "ShieldQuestion": {
+    "sourcePath": "mark/icon/blockprint-shield-question-mark.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Shirt": {
+    "sourcePath": "object/fashion/blockprint-shirt.svg",
+    "match": "exact"
+  },
+  "ShowerHead": {
+    "sourcePath": "object/home/blockprint-shower-head.svg",
+    "match": "exact"
+  },
+  "Shuffle": {
+    "sourcePath": "mark/icon/blockprint-shuffle-arrows.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Signal": {
+    "sourcePath": "mark/icon/blockprint-signal-medium.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the medium-strength signal glyph for the generic Signal name."
+  },
+  "SignalHigh": {
+    "sourcePath": "mark/icon/blockprint-signal-high.svg",
+    "match": "exact"
+  },
+  "SignalLow": {
+    "sourcePath": "mark/icon/blockprint-signal-low.svg",
+    "match": "exact"
+  },
+  "Siren": {
+    "sourcePath": "object/tech/blockprint-alert-siren.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "SkipBack": {
+    "sourcePath": "mark/icon/blockprint-skip-back.svg",
+    "match": "exact"
+  },
+  "SkipForward": {
+    "sourcePath": "mark/icon/blockprint-skip-forward.svg",
+    "match": "exact"
+  },
+  "Sliders": {
+    "sourcePath": "mark/icon/blockprint-sliders-vertical.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "SlidersHorizontal": {
+    "sourcePath": "mark/icon/blockprint-sliders-horizontal.svg",
+    "match": "exact"
+  },
+  "SlidersVertical": {
+    "sourcePath": "mark/icon/blockprint-sliders-vertical.svg",
+    "match": "exact"
+  },
+  "Smartphone": {
+    "sourcePath": "object/communication/blockprint-smartphone-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Smile": {
+    "sourcePath": "face/face/blockprint-smile.svg",
+    "match": "exact"
+  },
+  "SmilePlus": {
+    "sourcePath": "mark/icon/blockprint-smile-plus.svg",
+    "match": "exact"
+  },
+  "Snowflake": {
+    "sourcePath": "object/nature/blockprint-snowflake.svg",
+    "match": "exact"
+  },
+  "Sofa": {
+    "sourcePath": "object/home/blockprint-sofa.svg",
+    "match": "exact"
+  },
+  "Soup": {
+    "sourcePath": "object/food/blockprint-soup.svg",
+    "match": "exact"
+  },
+  "Sparkle": {
+    "sourcePath": "object/misc/blockprint-sparkle.svg",
+    "match": "exact"
+  },
+  "Sparkles": {
+    "sourcePath": "object/misc/blockprint-sparkles.svg",
+    "match": "exact"
+  },
+  "Speaker": {
+    "sourcePath": "mark/icon/blockprint-speaker-volume.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a speaker-with-volume glyph as the closest match for the generic Speaker icon."
+  },
+  "SprayCan": {
+    "sourcePath": "object/nature/blockprint-spray-bottle.svg",
+    "match": "closest-semantic-match",
+    "note": "Closest available spray glyph is a bottle; the source collection has no aerosol spray-can drawing in the indexed Blockprint files."
+  },
+  "Sprout": {
+    "sourcePath": "object/nature/blockprint-sprout.svg",
+    "match": "exact"
+  },
+  "Square": {
+    "sourcePath": "object/misc/blockprint-square.svg",
+    "match": "exact"
+  },
+  "SquareStop": {
+    "sourcePath": "mark/icon/blockprint-square-stop.svg",
+    "match": "exact"
+  },
+  "Star": {
+    "sourcePath": "mark/symbol/blockprint-star-filled-2.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Stethoscope": {
+    "sourcePath": "object/health/blockprint-stethoscope.svg",
+    "match": "exact"
+  },
+  "Sun": {
+    "sourcePath": "object/nature/blockprint-sun.svg",
+    "match": "exact"
+  },
+  "SunDim": {
+    "sourcePath": "mark/icon/blockprint-sun-dim.svg",
+    "match": "exact"
+  },
+  "SunMedium": {
+    "sourcePath": "mark/icon/blockprint-sun-medium.svg",
+    "match": "exact"
+  },
+  "SunMoon": {
+    "sourcePath": "mark/icon/blockprint-sun-moon.svg",
+    "match": "exact"
+  },
+  "SunSnow": {
+    "sourcePath": "mark/icon/blockprint-sun-snow.svg",
+    "match": "exact"
+  },
+  "Sunrise": {
+    "sourcePath": "object/nature/blockprint-sunrise.svg",
+    "match": "exact"
+  },
+  "Sunset": {
+    "sourcePath": "object/nature/blockprint-sunset.svg",
+    "match": "exact"
+  },
+  "Syringe": {
+    "sourcePath": "object/health/blockprint-syringe.svg",
+    "match": "exact"
+  },
+  "Tablet": {
+    "sourcePath": "mark/icon/blockprint-tablet-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Tag": {
+    "sourcePath": "mark/icon/blockprint-tag-outline.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Tent": {
+    "sourcePath": "object/place/blockprint-tent.svg",
+    "match": "exact"
+  },
+  "Thermometer": {
+    "sourcePath": "object/science/blockprint-thermometer.svg",
+    "match": "exact"
+  },
+  "ThermometerSnowflake": {
+    "sourcePath": "mark/icon/blockprint-thermometer-snowflake.svg",
+    "match": "exact"
+  },
+  "ThermometerSun": {
+    "sourcePath": "object/nature/blockprint-thermometer-sun.svg",
+    "match": "exact"
+  },
+  "ThumbsDown": {
+    "sourcePath": "object/workshop/blockprint-thumb-down-sticker.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "ThumbsUp": {
+    "sourcePath": "object/workshop/blockprint-thumb-up-sticker.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Timer": {
+    "sourcePath": "object/tool/blockprint-timer.svg",
+    "match": "exact"
+  },
+  "ToggleLeft": {
+    "sourcePath": "mark/icon/blockprint-toggle-left.svg",
+    "match": "exact"
+  },
+  "ToggleRight": {
+    "sourcePath": "mark/icon/blockprint-toggle-right.svg",
+    "match": "exact"
+  },
+  "Toilet": {
+    "sourcePath": "object/home/blockprint-toilet.svg",
+    "match": "exact"
+  },
+  "TrainFront": {
+    "sourcePath": "object/vehicle/blockprint-train-from-front.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Trash2": {
+    "sourcePath": "mark/icon/blockprint-trash-2.svg",
+    "match": "exact"
+  },
+  "TreePine": {
+    "sourcePath": "object/nature/blockprint-tree-pine.svg",
+    "match": "exact"
+  },
+  "Trees": {
+    "sourcePath": "object/nature/blockprint-trees.svg",
+    "match": "exact"
+  },
+  "TrendingDown": {
+    "sourcePath": "mark/icon/blockprint-trending-down.svg",
+    "match": "exact"
+  },
+  "TrendingUp": {
+    "sourcePath": "mark/icon/blockprint-trending-up.svg",
+    "match": "exact"
+  },
+  "Trophy": {
+    "sourcePath": "mark/icon/blockprint-trophy-drawn-lightly.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Tv": {
+    "sourcePath": "object/tech/blockprint-tv.svg",
+    "match": "exact"
+  },
+  "TvMinimal": {
+    "sourcePath": "mark/icon/blockprint-tv-minimal.svg",
+    "match": "exact"
+  },
+  "Umbrella": {
+    "sourcePath": "object/fashion/blockprint-umbrella.svg",
+    "match": "exact"
+  },
+  "Undo2": {
+    "sourcePath": "mark/icon/blockprint-undo-2.svg",
+    "match": "exact"
+  },
+  "Unlink": {
+    "sourcePath": "object/misc/blockprint-unlink.svg",
+    "match": "exact"
+  },
+  "Unlock": {
+    "sourcePath": "mark/symbol/blockprint-unlock.svg",
+    "match": "exact"
+  },
+  "Upload": {
+    "sourcePath": "object/misc/blockprint-upload.svg",
+    "match": "exact"
+  },
+  "Usb": {
+    "sourcePath": "object/misc/blockprint-usb.svg",
+    "match": "exact"
+  },
+  "UserPlus": {
+    "sourcePath": "mark/icon/blockprint-user-plus-add.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses a user-plus-add glyph."
+  },
+  "UserRound": {
+    "sourcePath": "mark/icon/blockprint-person-standing-plainly.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Utensils": {
+    "sourcePath": "object/misc/blockprint-utensils.svg",
+    "match": "exact"
+  },
+  "Vibrate": {
+    "sourcePath": "object/misc/blockprint-vibrate.svg",
+    "match": "exact"
+  },
+  "Video": {
+    "sourcePath": "object/misc/blockprint-video.svg",
+    "match": "exact"
+  },
+  "Volleyball": {
+    "sourcePath": "object/sport/blockprint-volleyball.svg",
+    "match": "exact"
+  },
+  "Volume2": {
+    "sourcePath": "mark/icon/blockprint-volume-2.svg",
+    "match": "exact"
+  },
+  "VolumeOff": {
+    "sourcePath": "mark/icon/blockprint-volume-off.svg",
+    "match": "exact"
+  },
+  "VolumeX": {
+    "sourcePath": "mark/icon/blockprint-volume-x.svg",
+    "match": "exact"
+  },
+  "Warehouse": {
+    "sourcePath": "object/place/blockprint-warehouse.svg",
+    "match": "exact"
+  },
+  "WashingMachine": {
+    "sourcePath": "object/home/blockprint-washing-machine.svg",
+    "match": "exact"
+  },
+  "Watch": {
+    "sourcePath": "object/time/blockprint-watch.svg",
+    "match": "exact"
+  },
+  "Waves": {
+    "sourcePath": "mark/icon/blockprint-waves-horizontal.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Webcam": {
+    "sourcePath": "mark/icon/blockprint-webcam-icon.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Wifi": {
+    "sourcePath": "object/tech/blockprint-wifi.svg",
+    "match": "exact"
+  },
+  "WifiOff": {
+    "sourcePath": "mark/status/blockprint-wifi-off.svg",
+    "match": "exact"
+  },
+  "Wind": {
+    "sourcePath": "object/misc/blockprint-wind.svg",
+    "match": "exact"
+  },
+  "Workflow": {
+    "sourcePath": "object/misc/blockprint-workflow.svg",
+    "match": "exact"
+  },
+  "Wrench": {
+    "sourcePath": "object/tool/blockprint-wrench.svg",
+    "match": "exact"
+  },
+  "X": {
+    "sourcePath": "object/misc/blockprint-x.svg",
+    "match": "exact"
+  },
+  "XCircle": {
+    "sourcePath": "mark/icon/blockprint-circle-x.svg",
+    "match": "closest-semantic-match",
+    "note": "Selected the closest semantically related Blockprint glyph; the source filename differs from the project icon name."
+  },
+  "Zap": {
+    "sourcePath": "object/misc/blockprint-zap.svg",
+    "match": "exact"
+  },
+  "ZapOff": {
+    "sourcePath": "mark/icon/blockprint-zap-off.svg",
+    "match": "exact"
+  },
+  "ZoomOut": {
+    "sourcePath": "mark/solid/blockprint-zoom-out.svg",
+    "match": "closest-semantic-match",
+    "note": "Uses the closest Blockprint counterpart for ZoomOut; the selected source filename differs from the original Inkbrush mapping."
+  },
+  "View": {
+    "sourcePath": "mark/icon/blockprint-eye-open.svg",
+    "match": "closest-semantic-match",
+    "note": "Alias for the Eye glyph used by the View icon name."
+  },
+  "Search01": {
+    "sourcePath": "mark/symbol/blockprint-search.svg",
+    "match": "closest-semantic-match",
+    "note": "Alias for the Search glyph used by the Search01 icon name."
+  }
+}
