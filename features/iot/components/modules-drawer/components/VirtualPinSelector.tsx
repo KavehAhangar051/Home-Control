@@ -165,9 +165,27 @@ export default function VirtualPinSelector({
         </Select>
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
-          <span className="font-mono" dir="ltr">
-            {chipMeta.label} · {selectedNode.mac}
-          </span>
+          <div className="flex items-center gap-2">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                selectedNode.online
+                  ? "bg-success/15 text-success"
+                  : "bg-secondary text-text-secondary",
+              )}
+            >
+              <span
+                className={cn(
+                  "size-1.5 rounded-full",
+                  selectedNode.online ? "bg-success" : "bg-text-muted/60",
+                )}
+              />
+              {selectedNode.online ? "آنلاین" : "آفلاین"}
+            </span>
+            <span className="font-mono" dir="ltr">
+              {chipMeta.label} · {selectedNode.mac}
+            </span>
+          </div>
           <span className={isNodeFull ? "font-semibold text-destructive" : "tabular-nums"}>
             {usedCount} از {selectedNode.pinCapacity} پایه استفاده شده
           </span>
