@@ -18,6 +18,7 @@ import { DeleteButton } from "@/components/ui/delete-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  type Automation,
   analogDutyToPercent,
   clampPwmResolution,
   formatSegmentPinLabel,
@@ -27,16 +28,16 @@ import {
   isControllableMacroOutput,
   isLightingOutputSegment,
   isReadOnlyInputSegment,
-  type Automation,
   type Macro,
   type OutputDeviceCategory,
-  type Segment,
-  type VoiceCommand,
   percentToAnalogDuty,
+  type Segment,
   useIoTStore,
+  type VoiceCommand,
 } from "@/features/iot";
 import {
   FLASHER_EFFECT_META,
+  type LightingEngineSnapshot,
   MAX_FLASHER_INTERVAL_MS,
   MIN_FLASHER_INTERVAL_MS,
   SPEED_PRESETS,
@@ -44,7 +45,6 @@ import {
   startFlasher,
   stopFlasher,
   updateFlasherConfig,
-  type LightingEngineSnapshot,
 } from "@/features/lighting";
 import { AnalogRangeBarSlider } from "@/features/settings/public/AnalogRangeBarSlider";
 
@@ -132,7 +132,9 @@ export function SegmentNodeInspector({
                 max={100}
                 step={1}
                 format={(val) => `${Math.round(val)}%`}
-                onChange={(pct) => onSetPinAnalog(segment.pin, percentToAnalogDuty(pct, pwmRes))}
+                onValueChange={(pct) =>
+                  onSetPinAnalog(segment.pin, percentToAnalogDuty(pct, pwmRes))
+                }
               />
             </div>
           )}
@@ -168,7 +170,10 @@ export function SegmentNodeInspector({
                   type="button"
                   onClick={() => onUpdateOutputCategory(segment.id, cat)}
                   className={`cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
-                    (segment.outputCategory ?? (isLightingOutputSegment(segment) ? "lighting" : "other")) === cat
+                    (
+                      segment.outputCategory ??
+                        (isLightingOutputSegment(segment) ? "lighting" : "other")
+                    ) === cat
                       ? "border-accent3 bg-accent3/15 text-accent3"
                       : "border-border-color bg-bg-primary text-text-muted"
                   }`}
@@ -253,9 +258,7 @@ export function MacroNodeInspector({
           id={`${baseId}-mtitle`}
           value={macro.title}
           maxLength={40}
-          onChange={(e) =>
-            onUpdateMacro(macro.id, (cur) => ({ ...cur, title: e.target.value }))
-          }
+          onChange={(e) => onUpdateMacro(macro.id, (cur) => ({ ...cur, title: e.target.value }))}
           className="h-9 bg-bg-primary text-xs"
         />
       </div>
@@ -314,7 +317,7 @@ export function MacroNodeInspector({
                 <span className="truncate text-xs font-semibold text-text-primary">
                   {act.actionKind === "http"
                     ? `HTTP: ${act.httpRequest?.url ?? ""}`
-                    : targetSeg?.title ?? `GPIO ${act.targetPin}`}
+                    : (targetSeg?.title ?? `GPIO ${act.targetPin}`)}
                 </span>
                 <div className="flex items-center gap-1">
                   {act.actionKind !== "http" && (
@@ -329,9 +332,7 @@ export function MacroNodeInspector({
                         }))
                       }
                       className={`cursor-pointer rounded px-2 py-0.5 text-[10px] font-bold ${
-                        act.actionOn
-                          ? "bg-success/15 text-success"
-                          : "bg-warning/15 text-warning"
+                        act.actionOn ? "bg-success/15 text-success" : "bg-warning/15 text-warning"
                       }`}
                     >
                       {act.actionOn ? "روشن" : "خاموش"}
@@ -348,7 +349,7 @@ export function MacroNodeInspector({
                     }
                     className="grid size-6 cursor-pointer place-items-center rounded text-text-muted hover:bg-destructive-soft hover:text-destructive"
                   >
-                    <Trash2 className="size-3" />
+                    <Trash2 className="size-3" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -361,7 +362,7 @@ export function MacroNodeInspector({
                   max={100}
                   step={1}
                   format={(val) => `${Math.round(val)}%`}
-                  onChange={(nextPct) =>
+                  onValueChange={(nextPct) =>
                     onUpdateMacro(macro.id, (cur) => ({
                       ...cur,
                       actions: cur.actions.map((item, aIdx) =>
@@ -392,9 +393,7 @@ export function MacroNodeInspector({
                   const cleanPin = seg.pin.trim();
                   const isAnalog = isAnalogOutputSegment(seg);
 
-                  const res = clampPwmResolution(
-                    pinsPwmResolution[cleanPin] ?? seg.pwmResolution,
-                  );
+                  const res = clampPwmResolution(pinsPwmResolution[cleanPin] ?? seg.pwmResolution);
 
                   onUpdateMacro(macro.id, (cur) => ({
                     ...cur,
@@ -475,9 +474,7 @@ export function VoiceNodeInspector({
             <button
               key={mode}
               type="button"
-              onClick={() =>
-                onUpdateCommand(command.id, (cur) => ({ ...cur, matchingMode: mode }))
-              }
+              onClick={() => onUpdateCommand(command.id, (cur) => ({ ...cur, matchingMode: mode }))}
               className={`cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
                 (command.matchingMode ?? "semantic") === mode
                   ? "border-accent3 bg-accent3/15 text-accent3"
@@ -512,7 +509,7 @@ export function VoiceNodeInspector({
               <span className="truncate font-semibold text-text-primary">
                 {macroTarget
                   ? `دکمه: ${macroTarget.title}`
-                  : segTarget?.title ?? `GPIO ${act.targetPin ?? "?"}`}
+                  : (segTarget?.title ?? `GPIO ${act.targetPin ?? "?"}`)}
               </span>
               <div className="flex items-center gap-1">
                 {!macroTarget && (
@@ -522,9 +519,7 @@ export function VoiceNodeInspector({
                       onUpdateCommand(command.id, (cur) => ({
                         ...cur,
                         actions: cur.actions.map((item, aIdx) =>
-                          aIdx === idx
-                            ? { ...item, actionOn: item.actionOn === false }
-                            : item,
+                          aIdx === idx ? { ...item, actionOn: item.actionOn === false } : item,
                         ),
                       }))
                     }
@@ -674,7 +669,9 @@ export function LightingNodeInspector({
           precision={0}
           tone="warning"
           ariaLabelPrefix="بازه شدت رقص نور"
-          onRangeChange={(minPercent, maxPercent) => updateFlasherConfig({ minPercent, maxPercent })}
+          onRangeChange={(minPercent, maxPercent) =>
+            updateFlasherConfig({ minPercent, maxPercent })
+          }
         />
       </div>
 
@@ -687,7 +684,7 @@ export function LightingNodeInspector({
           max={MAX_FLASHER_INTERVAL_MS}
           step={50}
           format={(ms) => `${Math.round(ms)}ms`}
-          onChange={(intervalMs) => updateFlasherConfig({ intervalMs })}
+          onValueChange={(intervalMs) => updateFlasherConfig({ intervalMs })}
         />
         <div className="flex flex-wrap gap-1">
           {SPEED_PRESETS.map((preset) => (
@@ -713,7 +710,8 @@ export function LightingNodeInspector({
         </span>
         {lightingSegments.length === 0 ? (
           <p className="text-[11px] text-text-muted">
-            هیچ سگمنت با دسته‌بندی «روشنایی» تعریف نشده است. روی یک خروجی کلیک کن و دسته‌بندی آن را به روشنایی تغییر بده.
+            هیچ سگمنت با دسته‌بندی «روشنایی» تعریف نشده است. روی یک خروجی کلیک کن و دسته‌بندی آن را به
+            روشنایی تغییر بده.
           </p>
         ) : (
           <div className="flex flex-wrap gap-1">
