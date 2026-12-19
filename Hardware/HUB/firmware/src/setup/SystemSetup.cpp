@@ -17,6 +17,9 @@
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 #include <AchaemenidBLE.h>
 #endif
+#if defined(ESP32) && ACHAEMENID_ENABLE_ESP_NOW
+#include <AchaemenidEspNow.h>
+#endif
 
 #ifdef ESP32
 #include <esp_idf_version.h>
@@ -284,6 +287,21 @@ void setupBle() {
     }
     bleServer = nullptr;
     WARNING("[BLE] BLE transport initialization failed; Wi-Fi/WebSocket remains available.");
+  }
+}
+#endif
+
+#if defined(ESP32) && ACHAEMENID_ENABLE_ESP_NOW
+void setupEspNow() {
+#if ACHAEMENID_TARGET_ESP32S3
+  static uniuno::AchaemenidEspNow* espNowInstance = uniuno::psramNew<uniuno::AchaemenidEspNow>();
+  espNow = espNowInstance;
+#else
+  static uniuno::AchaemenidEspNow espNowInstance;
+  espNow = &espNowInstance;
+#endif
+  if (espNow != nullptr) {
+    espNow->begin(&auxNodeManager, &pinManager, &executor, &eventBus);
   }
 }
 #endif

@@ -25,6 +25,8 @@ export interface AuxChipMeta {
   defaultCapacity: number;
   suggestedPins: readonly number[];
   recommendedPins?: readonly number[];
+  validRemotePins?: readonly number[];
+  supportedSegmentTypes?: readonly string[];
   pinNotes?: Readonly<Record<number, string>>;
 }
 
@@ -45,6 +47,8 @@ export const AUX_CHIP_META: Readonly<Record<AuxChipType, AuxChipMeta>> = {
     defaultCapacity: 2,
     suggestedPins: [0, 2, 1, 3],
     recommendedPins: [0, 2],
+    validRemotePins: [0, 2, 1, 3],
+    supportedSegmentTypes: ["gpio_toggle"],
     pinNotes: {
       0: "پیشنهادی (GPIO0)",
       2: "پیشنهادی (GPIO2)",

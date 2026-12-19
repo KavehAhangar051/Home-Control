@@ -74,8 +74,9 @@ if [ "$CMD" = "ensure" ]; then
   exit 0
 elif [ "$CMD" = "setup" ]; then
   configure_pio
-  echo "[pio] Installing native, ESP32-S3 N16R8 and ESP32 Classic environments (Core v2/v3)..." >&2
-  "$PIO_BIN" pkg install -e native -e native_core3 -e native_esp32s3 -e esp32s3 -e esp32s3_core3 -e esp32dev -e esp32dev_core3
+  echo "[pio] Installing native, HUB (ESP32-S3 / Classic) and AuxNode (ESP8266-01) environments..." >&2
+  "$PIO_BIN" pkg install -d "$ROOT_DIR/HUB" -e native -e native_core3 -e native_esp32s3 -e esp32s3 -e esp32s3_core3 -e esp32dev -e esp32dev_core3
+  "$PIO_BIN" pkg install -d "$ROOT_DIR/AuxNodes/esp8266_01" -e esp8266_01
   touch "$PIO_CONTAINER_MARKER"
   exec "$PIO_BIN" --version
 else
