@@ -37,13 +37,13 @@ export default function MobileStatusSummary({ className }: { className?: string 
       aria-label="خلاصه وضعیت خانه"
       dir="rtl"
       className={cn(
-        "sticky top-0 z-20 flex min-h-11 w-full items-center justify-between gap-3 border-b border-sidebar-border bg-sidebar-bg/95 px-3 py-2 backdrop-blur-md md:hidden",
+        "sticky top-0 z-20 flex min-h-10 w-full items-center justify-between gap-3 border-b border-sidebar-border/60 bg-sidebar-bg/95 px-4 py-1.5 backdrop-blur-md md:hidden",
         className,
       )}
     >
-      <span className="text-sm font-semibold text-sidebar-text">وضعیت خانه</span>
+      <span className="text-sm font-semibold text-sidebar-text">داشبورد خانه</span>
       <span
-        className="inline-flex min-h-8 items-center gap-2 rounded-full border border-border-color bg-card-bg px-3 text-xs font-medium text-text-secondary tabular-nums"
+        className="inline-flex min-h-8 items-center gap-2 text-xs font-medium text-text-secondary tabular-nums"
         role="status"
         aria-live="polite"
       >
