@@ -1,3 +1,9 @@
+## Dashboard 1.56.7 — Sensor analytics reliability
+
+- Use fresh analog-input readings received from MQTT or local WebSocket instead of treating saved segment configuration values as live ADC readings.
+- Start local sensor-history collection as soon as real telemetry arrives and show the first confirmed sample in the chart.
+- Make ECharts initialization resilient to hidden/zero-sized workspaces and resize when the analytics view becomes visible.
+
 ## Dashboard 1.56.3 — Workspace transitions and release quality
 
 - Restore animated content-height transitions when switching Modules and Automations tabs, using the existing motion primitives.

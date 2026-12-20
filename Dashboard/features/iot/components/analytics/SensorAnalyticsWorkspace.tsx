@@ -93,7 +93,7 @@ function readSensorValue(segment: Segment, liveRawValue: number | undefined): nu
     segment.adcResolution,
   );
 
-  const value = analogInputRawToDisplayValue(rawValue, interpretation, segment.adcResolution);
+  const value = analogInputRawToDisplayValue(liveRawValue, interpretation, segment.adcResolution);
 
   return Number.isFinite(value) ? value : null;
 }
