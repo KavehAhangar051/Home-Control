@@ -218,11 +218,11 @@ export function ToastProvider({
         richColors
         closeButton
         className={`hc-sonner-toaster${reducedMotion ? " hc-sonner-reduced-motion" : ""}`}
-        closeButtonAriaLabel="بستن اعلان"
         visibleToasts={max}
         offset={toasterOffset}
         mobileOffset={isTopPosition ? toasterOffset : Math.max(bottom, 96)}
         toastOptions={{
+          closeButtonAriaLabel: "بستن اعلان",
           classNames: {
             toast: "hc-sonner-toast !rounded-xl !font-sans",
             title: "hc-sonner-title font-medium",
