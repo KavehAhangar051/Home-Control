@@ -33,26 +33,23 @@ export default function MobileStatusSummary({ className }: { className?: string 
   const allOff = active === 0;
 
   return (
-    <section
-      aria-label="خلاصه وضعیت خانه"
+    <span
+      aria-label={`وضعیت خانه: ${numberFormat.format(active)} از ${numberFormat.format(total)} روشن`}
       dir="rtl"
       className={cn(
-        "sticky top-0 z-20 flex min-h-10 w-full items-center justify-between gap-3 border-b border-sidebar-border/60 bg-sidebar-bg/95 px-4 py-1.5 backdrop-blur-md md:hidden",
+        "inline-flex min-w-0 shrink-0 items-center gap-1.5 border-s border-sidebar-border/70 ps-2 text-[11px] font-medium text-text-secondary tabular-nums",
         className,
       )}
+      role="status"
+      aria-live="polite"
     >
-      <span className="text-sm font-semibold text-sidebar-text">داشبورد خانه</span>
       <span
-        className="inline-flex min-h-8 items-center gap-2 text-xs font-medium text-text-secondary tabular-nums"
-        role="status"
-        aria-live="polite"
-      >
-        <span
-          aria-hidden="true"
-          className={cn("size-2 rounded-full", allOff ? "bg-text-muted" : "bg-accent3")}
-        />
+        aria-hidden="true"
+        className={cn("size-1.5 shrink-0 rounded-full", allOff ? "bg-text-muted" : "bg-accent3")}
+      />
+      <span className="truncate">
         {`${numberFormat.format(active)} از ${numberFormat.format(total)} روشن`}
       </span>
-    </section>
+    </span>
   );
 }
