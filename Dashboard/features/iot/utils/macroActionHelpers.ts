@@ -235,6 +235,7 @@ function attachNormalizedConditions(
 
 function attachNormalizedTiming(target: MacroAction, source: MacroAction): MacroAction {
   const rawType = source.actionType;
+
   let actionType: NonNullable<MacroAction["actionType"]> =
     rawType === 1 || rawType === 2 || rawType === 3 ? rawType : 0;
 
@@ -256,9 +257,11 @@ function attachNormalizedTiming(target: MacroAction, source: MacroAction): Macro
 
   if (actionType === 3) {
     const rawInterval = Number(source.periodicIntervalSec);
+
     const interval = Number.isFinite(rawInterval)
       ? Math.min(3600, Math.max(1, Math.round(rawInterval)))
       : 1;
+
     target.periodicIntervalSec = interval;
     target.delay = Math.max(interval, target.delay ?? 10);
   }
@@ -302,6 +305,7 @@ export function normalizeExtendedMacroAction(
       action.notifyTone === "error"
         ? action.notifyTone
         : "info";
+
     const normalized: MacroAction = {
       actionKind: "notify",
       targetPin: "",

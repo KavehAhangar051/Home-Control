@@ -80,12 +80,14 @@ export function validateMacroDraft(
       }
 
       const notifyConditions = getMacroActionConditions(action);
+
       for (let cIdx = 0; cIdx < notifyConditions.length; cIdx++) {
         const conditionError = validateConditionEntry(
           notifyConditions[cIdx],
           `عملیات ${indexLabel} (شرط ${cIdx + 1})`,
           segments,
         );
+
         if (conditionError) return conditionError;
       }
 

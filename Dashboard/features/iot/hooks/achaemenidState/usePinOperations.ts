@@ -29,6 +29,7 @@ import {
   getActiveAuthUserSnapshot,
   reportAuthAuditEvent,
 } from "@/lib/authSessionBridge";
+import { isJsonNumber } from "@/lib/json";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { readKvSync } from "@/lib/localDb/indexedKv";
 
@@ -70,6 +71,7 @@ function cancelDashboardMacroRun(run: DashboardMacroRun): void {
 
 function cancelDashboardMacroRunForPin(pin: string, exceptRunId?: string): void {
   const run = activeDashboardMacroRunsByPin.get(pin);
+
   if (run && run.id !== exceptRunId) cancelDashboardMacroRun(run);
 }
 
@@ -78,13 +80,17 @@ function createDashboardMacroRun(
   actions: readonly { action: MacroAction }[],
 ): DashboardMacroRun {
   const previous = activeDashboardMacroRuns.get(macroId);
+
   if (previous) cancelDashboardMacroRun(previous);
 
   const pins = new Set(
-    actions
-      .filter(({ action }) => action.actionKind !== "http" && action.actionKind !== "notify")
-      .map(({ action }) => String(action.targetPin ?? "").trim())
-      .filter(Boolean),
+    actions.flatMap(({ action }) => {
+      if (action.actionKind === "http" || action.actionKind === "notify") return [];
+
+      const pin = String(action.targetPin ?? "").trim();
+
+      return pin ? [pin] : [];
+    }),
   );
 
   for (const pin of pins) cancelDashboardMacroRunForPin(pin);
@@ -98,13 +104,16 @@ function createDashboardMacroRun(
   };
 
   activeDashboardMacroRuns.set(macroId, run);
+
   for (const pin of pins) activeDashboardMacroRunsByPin.set(pin, run);
+
   return run;
 }
 
 function completeDashboardMacroTask(run: DashboardMacroRun): void {
   if (run.cancelled) return;
   run.pendingTasks = Math.max(0, run.pendingTasks - 1);
+
   if (run.pendingTasks === 0) cleanupDashboardMacroRun(run);
 }
 
@@ -117,6 +126,7 @@ function scheduleDashboardMacroTimeout(
 
   const timer = setTimeout(() => {
     run.timers.delete(timer);
+
     if (run.cancelled) return;
     void Promise.resolve(callback()).catch((error) => {
       console.error("[Dashboard macro] Scheduled action failed:", error);
@@ -530,6 +540,7 @@ export async function executeBatchPinUpdate(
   if (actionCount === 0) return false;
 
   const attempts = new Map<string, symbol>();
+
   if (persistToCloud) beginLoading();
 
   try {
@@ -673,6 +684,7 @@ export async function executeBatchPinUpdate(
     return false;
   } finally {
     for (const [pin, token] of attempts) endPinAttempt(pin, token);
+
     if (persistToCloud) endLoading();
   }
 }
@@ -769,35 +781,44 @@ async function executeMacroActionNow(
 
   if (action.actionKind === "notify") {
     const message = String(action.notifyMessage ?? "").trim().slice(0, 200);
+
     if (!message) return { delivered: false };
     useIoTStore.getState().showToast(message, action.notifyTone ?? "info");
+
     return { delivered: true };
   }
 
   if (action.actionKind === "http") {
     const request = normalizeMacroHttpRequest(action.httpRequest);
+
     if (!request?.url) return { delivered: false };
     const delivered = await executeHttpMacroRequests([{ index, request }], showToast);
+
     return { delivered };
   }
 
   const pin = String(action.targetPin ?? "").trim();
+
   if (!pin) return { delivered: false };
 
   const store = useIoTStore.getState();
   const segment = findSegmentByPin(store.segments, pin);
+
   if (!segment || isReadOnlyInputSegment(segment)) return { delivered: false };
 
   const currentState = Boolean(store.pinsState[pin] ?? segment.state);
+
   const currentDuty = clampAnalogValue(
     store.pinsAnalogValue[pin] ?? segment.analogValue ?? 0,
     clampPwmResolution(store.pinsPwmResolution[pin] ?? segment.pwmResolution),
   );
+
   const analog = isAnalogOutputSegment(segment);
-  const explicitTargetValue =
-    typeof action.targetValue === "number" && Number.isFinite(action.targetValue)
-      ? action.targetValue
-      : undefined;
+
+  const explicitTargetValue = isJsonNumber(action.targetValue)
+    ? action.targetValue
+    : undefined;
+
   let nextState = action.powerToggle ? !currentState : Boolean(action.actionOn);
   let nextDuty = currentDuty;
 
@@ -818,10 +839,12 @@ async function executeMacroActionNow(
       }
     } else if (mode === "power") {
       nextState = action.powerToggle ? !currentState : Boolean(action.actionOn);
+
       const restoredDuty =
         store.pinsLastNonZeroValue[pin] ??
         segment.lastNonZeroValue ??
         maxDuty;
+
       nextDuty = nextState ? clampAnalogValue(restoredDuty, resolution) : 0;
     } else if (explicitTargetValue !== undefined) {
       nextDuty = clampAnalogValue(explicitTargetValue, resolution);
@@ -926,12 +949,15 @@ async function runMacroLightingEffect(
 
   if (!pin) {
     completeDashboardMacroTask(run);
+
     return false;
   }
 
   const segment = findSegmentByPin(store.segments, pin);
+
   if (!segment || isReadOnlyInputSegment(segment)) {
     completeDashboardMacroTask(run);
+
     return false;
   }
 
@@ -942,29 +968,37 @@ async function runMacroLightingEffect(
   const initialDuty = store.pinsAnalogValue[pin] ?? segment.analogValue ?? 0;
   const fx = normalizeRuleEffectConfig(action.effectConfig, analog);
   const currentPeak = initialDuty > 0 ? initialDuty : percentToAnalogDuty(50, resolution);
+
   const maxPercent =
     fx.maxPercent === EFFECT_PEAK_CURRENT
       ? analogDutyToPercent(currentPeak, resolution)
       : fx.maxPercent;
+
   const minDuty = analog ? percentToAnalogDuty(fx.minPercent, resolution) : 0;
   const maxEffectDuty = analog ? percentToAnalogDuty(maxPercent, resolution) : maxDuty;
   const startAt = Date.now();
   const effectCycleMs = fx.effectType === "fade" && analog ? fx.intervalMs : fx.intervalMs * 2;
   const repeatLimit = fx.repeatCount > 0 ? effectCycleMs * fx.repeatCount : Number.POSITIVE_INFINITY;
+
   const durationLimit =
     action.actionType === 2 ? Math.max(1, action.delay ?? 1) * 1000 : Number.POSITIVE_INFINITY;
+
   const stopAtMs = Math.min(repeatLimit, durationLimit);
+
   const tickMs =
     fx.effectType === "fade" && analog
       ? Math.max(100, Math.min(250, Math.floor(fx.intervalMs / 10)))
       : fx.intervalMs;
+
   let lastState: boolean | undefined;
   let lastDuty: number | undefined;
 
   const applyEndBehavior = async (): Promise<void> => {
     if (run.cancelled) return;
+
     const finalState =
       fx.endBehavior === "off" ? false : fx.endBehavior === "on" ? true : initialState;
+
     const finalDuty =
       fx.endBehavior === "off"
         ? 0
@@ -1003,6 +1037,7 @@ async function runMacroLightingEffect(
 
     if (elapsed >= stopAtMs) {
       const live = useIoTStore.getState();
+
       const stillOwnsOutput =
         lastState === undefined ||
         (Boolean(live.pinsState[pin]) === lastState &&
@@ -1010,16 +1045,19 @@ async function runMacroLightingEffect(
 
       if (stillOwnsOutput) await applyEndBehavior();
       completeDashboardMacroTask(run);
+
       return;
     }
 
     const live = useIoTStore.getState();
+
     if (
       lastState !== undefined &&
       (Boolean(live.pinsState[pin]) !== lastState ||
         (analog && (live.pinsAnalogValue[pin] ?? 0) !== lastDuty))
     ) {
       completeDashboardMacroTask(run);
+
       return;
     }
 
@@ -1064,6 +1102,7 @@ async function runMacroLightingEffect(
 
     if (!delivered || run.cancelled) {
       completeDashboardMacroTask(run);
+
       return;
     }
 
@@ -1073,6 +1112,7 @@ async function runMacroLightingEffect(
   };
 
   await tick();
+
   return !run.cancelled;
 }
 
@@ -1108,8 +1148,10 @@ async function scheduleDashboardMacroAction(
       async () => {
         if (action.analogMode === "effect") {
           await runEffect();
+
           return;
         }
+
         const result = await executeMacroActionNow(
           action,
           index,
@@ -1121,11 +1163,14 @@ async function scheduleDashboardMacroAction(
           endLoading,
           syncGateway,
         );
+
         finish();
+
         if (!result.delivered) showToast("اجرای زمان‌بندی‌شدهٔ عملیات انجام نشد.", "error");
       },
       delayMs,
     );
+
     return true;
   }
 
@@ -1141,6 +1186,7 @@ async function scheduleDashboardMacroAction(
 
     const tick = async (): Promise<void> => {
       if (run.cancelled) return;
+
       const result = await executeMacroActionNow(
         action,
         index,
@@ -1152,15 +1198,18 @@ async function scheduleDashboardMacroAction(
         endLoading,
         syncGateway,
       );
+
       ticksSent += 1;
 
       if (!result.delivered) {
         finish();
+
         return;
       }
 
       if (ticksSent >= maxTicks) {
         finish();
+
         return;
       }
 
@@ -1168,6 +1217,7 @@ async function scheduleDashboardMacroAction(
     };
 
     await tick();
+
     return true;
   }
 
@@ -1196,17 +1246,21 @@ async function scheduleDashboardMacroAction(
           endLoading,
           syncGateway,
         );
+
         if (!restored && !run.cancelled) {
           showToast("وضعیت خروجی در مدت اجرا تغییر کرده است؛ بازگشت خودکار برای جلوگیری از بازنویسی تغییر جدید انجام نشد.", "warning");
         }
+
         finish();
       },
       delayMs,
     );
+
     return true;
   }
 
   finish();
+
   return result.delivered;
 }
 
@@ -1311,6 +1365,7 @@ async function executeMacroActions(
 
   if (scheduledActions.length > 0) {
     const run = createDashboardMacroRun(macro.id, scheduledActions);
+
     const scheduledResults = await Promise.all(
       scheduledActions.map(({ action, index }) =>
         scheduleDashboardMacroAction(
@@ -1326,7 +1381,9 @@ async function executeMacroActions(
         ),
       ),
     );
+
     scheduleDelivered = scheduledResults.some(Boolean);
+
     if (!scheduleDelivered && !run.cancelled) cancelDashboardMacroRun(run);
   }
 
@@ -1354,6 +1411,7 @@ async function executeMacroActions(
 
   if (dispatchPromises.length === 0) {
     const delivered = scheduleDelivered;
+
     if (delivered) {
       reportAuthAuditEvent({
         action: "device.macro_executed",
@@ -1362,6 +1420,7 @@ async function executeMacroActions(
         detail: `اجرای دکمه سفارشی «${macro.title}» (${plan.passedCount} عملیات)`,
       });
     }
+
     return { plan, delivered };
   }
 

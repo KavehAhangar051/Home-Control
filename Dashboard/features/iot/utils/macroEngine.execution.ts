@@ -44,6 +44,7 @@ export function evaluateMacroExecution(
     const rawAction = actions[i];
 
     const actionType = rawAction.actionType ?? 0;
+
     const needsDashboardRuntime =
       actionType !== 0 || rawAction.analogMode === "effect" || rawAction.actionKind === "notify";
 
