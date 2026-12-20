@@ -22,7 +22,9 @@ export function setPinFeedback(pin: string, token: symbol | null) {
   if (token === null) pending.delete(pin);
   else pending.set(pin, token);
   if (wasPending !== pending.has(pin)) {
-    listeners.get(pin)?.forEach((notify) => notify());
+    listeners.get(pin)?.forEach((notify) => {
+      notify();
+    });
   }
 }
 

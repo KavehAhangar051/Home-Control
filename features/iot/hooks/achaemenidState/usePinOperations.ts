@@ -18,6 +18,7 @@ import {
   isAnalogOutputSegment,
   percentToAnalogDuty,
 } from "@/features/iot/utils/analogOutput";
+import { getCompositeDeviceMemberIds } from "@/features/iot/utils/compositeDevices.usage";
 import { getDashboardInputEvents } from "@/features/iot/utils/dashboardInputEvents";
 import { EFFECT_PEAK_CURRENT, normalizeRuleEffectConfig } from "@/features/iot/utils/outputDevice";
 import { normalizeMacroHttpRequest } from "@/features/iot/utils/macroActionHelpers";
@@ -166,6 +167,11 @@ function playPinToggleSound(isOn: boolean): void {
 // Prevent an older asynchronous send completion from overwriting a newer intent.
 // Eviction fails closed: an evicted completion is no longer current and cannot update state.
 const activePinAttempts = new Map<string, symbol>();
+// Intent is distinct from the last locally accepted/observed state and expires with its attempt.
+const pendingLightingSwitchIntents = new Map<
+  string,
+  { token: symbol; target: boolean; observed: boolean | undefined }
+>();
 
 function beginPinAttempt(pin: string, showFeedback = false): symbol {
   if (!activePinAttempts.has(pin) && activePinAttempts.size >= 512) {
@@ -173,11 +179,13 @@ function beginPinAttempt(pin: string, showFeedback = false): symbol {
 
     if (oldest !== undefined) {
       activePinAttempts.delete(oldest);
+      pendingLightingSwitchIntents.delete(oldest);
       setPinFeedback(oldest, null);
     }
   }
 
   const token = Symbol(pin);
+  pendingLightingSwitchIntents.delete(pin);
   activePinAttempts.set(pin, token);
   setPinFeedback(pin, showFeedback ? token : null);
 
@@ -186,6 +194,8 @@ function beginPinAttempt(pin: string, showFeedback = false): symbol {
 
 function endPinAttempt(pin: string, token: symbol): void {
   if (activePinAttempts.get(pin) === token) activePinAttempts.delete(pin);
+  if (pendingLightingSwitchIntents.get(pin)?.token === token)
+    pendingLightingSwitchIntents.delete(pin);
   finishPinFeedback(pin, token);
 }
 
@@ -1563,12 +1573,40 @@ export function usePinOperations() {
 
   const handleTogglePin = useCallback(
     async (pin: string, origin: CommandOrigin) => {
-      const currentState = useIoTStore.getState().pinsState[pin];
-      const nextState = !currentState;
+      const store = useIoTStore.getState();
+      const currentState = store.pinsState[pin];
+      const matches = store.segments.filter((segment) => segment.pin === pin);
+      const segment = matches[0];
+      // Do not infer safety for unclassified outputs, push buttons, timers, or composite members.
+      const isOrdinaryLightingSwitch =
+        origin === "ui" &&
+        matches.length === 1 &&
+        segment?.type === "gpio_toggle" &&
+        segment.mode !== "push" &&
+        segment.outputCategory === "lighting" &&
+        !segment.auto_off &&
+        !store.compositeDevices.some((device) =>
+          getCompositeDeviceMemberIds(device).includes(segment.id),
+        );
+      const intent = isOrdinaryLightingSwitch ? pendingLightingSwitchIntents.get(pin) : undefined;
+      const base =
+        intent && activePinAttempts.get(pin) === intent.token && intent.observed === currentState
+          ? intent.target
+          : currentState;
+      const nextState = !base;
 
       playPinToggleSound(nextState);
-
-      return updatePinOnServer(pin, nextState, origin, false);
+      const previousAttempt = activePinAttempts.get(pin);
+      const result = updatePinOnServer(pin, nextState, origin, false);
+      const attempt = activePinAttempts.get(pin);
+      if (isOrdinaryLightingSwitch && attempt && attempt !== previousAttempt) {
+        pendingLightingSwitchIntents.set(pin, {
+          token: attempt,
+          target: nextState,
+          observed: currentState,
+        });
+      }
+      return result;
     },
     [updatePinOnServer],
   );

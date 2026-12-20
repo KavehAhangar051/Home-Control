@@ -80,3 +80,73 @@ test("mock gateway: exception and denied permission leave no pending feedback", 
     assert.equal(isPinPending("224"), false);
   } finally { setActiveAuthUserSnapshot(null); }
 });
+
+test("two rapid switch activations use separate lighting intent without changing other outputs", async () => {
+  const React = (await import("react")).default;
+  const { renderToString } = await import("react-dom/server");
+  const { usePinOperations } = await import("../features/iot/hooks/achaemenidState/usePinOperations.ts");
+  const { default: useSegmentButtonProps } = await import("../features/iot/components/sortable-segment-card/hooks/useSegmentButtonProps.ts");
+  const { defaultDeviceSyncGateway } = await import("../features/iot/services/deviceGatewayAdapter.ts");
+  const original = defaultDeviceSyncGateway.syncSinglePin;
+  const initial = useIoTStore.getState().pinsState;
+  const segments = useIoTStore.getState().segments;
+  const composites = useIoTStore.getState().compositeDevices;
+  const requests = [];
+  let click;
+  defaultDeviceSyncGateway.syncSinglePin = (pin, state) => {
+    const pending = deferred();
+    requests.push({ pin, state, ...pending });
+    return pending.promise;
+  };
+  try {
+    useIoTStore.setState({ pinsState: { ...initial, "225": false }, segments: [{ id: "mock-light", pin: "225", type: "gpio_toggle", title: "Light", group: "Test", mode: "switch", outputCategory: "lighting" }], compositeDevices: [] });
+    function Fixture() {
+      const { handleTogglePin } = usePinOperations();
+      const props = useSegmentButtonProps({ mode: "switch", pin: "225", onTogglePin: (pin) => { void handleTogglePin(pin, "ui"); } });
+      click = props.onClick;
+      return null;
+    }
+    renderToString(React.createElement(Fixture));
+    const event = { defaultPrevented: false, stopPropagation() {} };
+    click(event);
+    click(event);
+    assert.deepEqual(requests.map(({ state }) => state), [true, false]);
+    assert.equal(isPinPending("225"), true);
+    requests[1].resolve(true);
+    await Promise.resolve();
+    requests[0].resolve(false);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(isPinPending("225"), false);
+    assert.equal(useIoTStore.getState().pinsState["225"], false);
+
+    // A successful older send and a failed newer send must not optimistically commit.
+    requests.length = 0;
+    click(event);
+    click(event);
+    requests[0].resolve(true);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(isPinPending("225"), true);
+    requests[1].resolve(false);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(useIoTStore.getState().pinsState["225"], false);
+    assert.equal(isPinPending("225"), false);
+
+    // Unknown/other-category hardware and push outputs retain the existing behavior.
+    for (const overrides of [{ outputCategory: "other" }, { mode: "push" }]) {
+      requests.length = 0;
+      const segment = useIoTStore.getState().segments[0];
+      useIoTStore.setState({ segments: [{ ...segment, ...overrides }], pinsState: { ...initial, "225": false } });
+      click(event);
+      click(event);
+      assert.deepEqual(requests.map(({ state }) => state), [true, true]);
+      requests[0].resolve(false);
+      requests[1].resolve(false);
+      await new Promise((resolve) => setImmediate(resolve));
+      useIoTStore.setState({ segments: [{ ...segment, mode: "switch", outputCategory: "lighting" }] });
+    }
+  } finally {
+    for (const request of requests) request.resolve(false);
+    defaultDeviceSyncGateway.syncSinglePin = original;
+    useIoTStore.setState({ pinsState: initial, segments, compositeDevices: composites });
+  }
+});
