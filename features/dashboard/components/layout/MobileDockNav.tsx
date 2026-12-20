@@ -93,7 +93,8 @@ const DOCK_PANEL_PRELOAD_DELAY_MS = 240;
 
 const MOBILE_DOCK_CLASS_NAMES = {
   tab: "!size-11",
-  panel: "@max-xs/mobile-dock:px-1",
+  panel:
+    "@max-xs/mobile-dock:px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
 } as const;
 
 const HOME_ICON = <House className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
