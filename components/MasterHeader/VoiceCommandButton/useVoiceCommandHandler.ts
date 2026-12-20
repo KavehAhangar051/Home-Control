@@ -102,7 +102,7 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
   const { isListening, transcript, startListening, stopListening, cancelListening } =
     useVoiceCommand();
 
-  const { handleSetPinState, handleBatchPinState } = useDashboardActions();
+  const { handleSetPinState, handleBatchPinState, handleExecuteMacro } = useDashboardActions();
   const setIsMenuOpen = useIoTStore((s) => s.setIsMenuOpen);
   const setActiveSettingsTab = useIoTStore((s) => s.setActiveSettingsTab);
 
@@ -202,6 +202,7 @@ export function useVoiceCommandHandler(options: UseVoiceCommandHandlerOptions = 
           safeGroupNames,
           handleSetPinState,
           handleBatchPinState,
+          handleExecuteMacro,
           showToast,
         });
       },
