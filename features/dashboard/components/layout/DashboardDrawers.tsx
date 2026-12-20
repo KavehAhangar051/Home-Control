@@ -20,11 +20,13 @@ function DrawerLoading({ open }: { open: boolean }) {
 
 function AutomationsLoading() {
   const open = useIoTStore((state) => state.isAutomationsMenuOpen);
+
   return <DrawerLoading open={open} />;
 }
 
 function AuxNodeLoading() {
   const open = useIoTStore((state) => state.isAuxNodeModalOpen);
+
   return <DrawerLoading open={open} />;
 }
 

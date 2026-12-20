@@ -2009,7 +2009,44 @@ html {
 
 /* Immediate press feedback; activation remains with the control's own handler. */
 @supports selector(:has(*)) {
-  :is(button, a[href], summary, [role="button"], [role="switch"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="radio"], input[type="submit"], input[type="button"]):not(:disabled, [aria-disabled="true"], [aria-disabled="true"] *, [inert], [inert] *, [draggable="true"], [draggable="true"] *, [data-dragging="true"], [data-dragging="true"] *):not(:has(:is(button, a[href], summary, [role="button"], [role="switch"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="radio"], input):active)):active {
+  :is(
+    button,
+    a[href],
+    summary,
+    [role="button"],
+    [role="switch"],
+    [role="tab"],
+    [role="menuitem"],
+    [role="checkbox"],
+    [role="radio"],
+    input[type="submit"],
+    input[type="button"]
+  ):not(
+    :disabled,
+    [aria-disabled="true"],
+    [aria-disabled="true"] *,
+    [inert],
+    [inert] *,
+    [draggable="true"],
+    [draggable="true"] *,
+    [data-dragging="true"],
+    [data-dragging="true"] *
+  ):not(
+    :has(
+      :is(
+        button,
+        a[href],
+        summary,
+        [role="button"],
+        [role="switch"],
+        [role="tab"],
+        [role="menuitem"],
+        [role="checkbox"],
+        [role="radio"],
+        input
+      ):active
+    )
+  ):active {
     transition-delay: 0s;
     transition-duration: 0s;
     opacity: 0.78;

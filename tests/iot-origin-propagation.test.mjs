@@ -43,11 +43,12 @@ test("shared pin operation preserves explicit UI and AI origins to gateway", asy
 test("analog power toggles keep the live PWM duty in sync and restore last brightness", async () => {
   const initialState = useIoTStore.getState();
   initialState.setSegments([
-    { id: "pwm-test", title: "چراغ PWM", pin: "21", type: "analog_output", group: "Test" },
+    { id: "pwm-test", title: "چراغ PWM", pin: "21", type: "analog_output", group: "Test", pwmResolution: 12 },
   ]);
   initialState.setPinsState({ 21: true });
   initialState.setPinsAnalogValue({ 21: 1024 });
   initialState.setPinsLastNonZeroValue({ 21: 1024 });
+  initialState.setPinsPwmResolution({ 21: 12 });
   const sent = [];
   const gateway = {
     syncAnalogPin: async (pin, duty) => {
@@ -94,6 +95,7 @@ test("analog power toggles keep the live PWM duty in sync and restore last brigh
   currentState.setPinsState(initialState.pinsState);
   currentState.setPinsAnalogValue(initialState.pinsAnalogValue);
   currentState.setPinsLastNonZeroValue(initialState.pinsLastNonZeroValue);
+  currentState.setPinsPwmResolution(initialState.pinsPwmResolution);
 });
 
 test("voice parser and workflow runtime tag their own sends", () => {
