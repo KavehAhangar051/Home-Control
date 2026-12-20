@@ -43,6 +43,7 @@ interface MacroAnalogActionFieldsProps {
   action: AnalogControlActionValue;
   pwmResolution: number;
   allowLightingEffect?: boolean;
+  executionTarget?: "hardware" | "dashboard";
   onSelectEffect?: (effect: RuleEffectConfig) => void;
   onChange: (updates: Partial<MacroAction>) => void;
 }
@@ -55,6 +56,7 @@ export function MacroAnalogActionFields({
   action,
   pwmResolution,
   allowLightingEffect = false,
+  executionTarget = "hardware",
   onSelectEffect,
   onChange,
 }: MacroAnalogActionFieldsProps) {
@@ -179,6 +181,7 @@ export function MacroAnalogActionFields({
           index={index + 1}
           isAnalog
           value={action.effectConfig}
+          executionTarget={executionTarget}
           onChange={(nextEffect) => onSelectEffect?.(nextEffect)}
         />
       )}

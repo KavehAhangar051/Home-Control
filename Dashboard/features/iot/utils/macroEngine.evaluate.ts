@@ -45,10 +45,51 @@ function evaluateMacroConditionInternal(
 
       const now = context.now ?? new Date();
       const days = condition.days;
+      const timeZone = condition.timeZone?.trim() || "Asia/Tehran";
 
-      const dayMatches = !Array.isArray(days) || days.length === 0 || days.includes(now.getDay());
+      let weekday: number;
+      let nowMin: number;
 
-      const nowMin = now.getHours() * 60 + now.getMinutes();
+      try {
+        const parts = new Intl.DateTimeFormat("en-US", {
+          timeZone,
+          weekday: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        }).formatToParts(now);
+        const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+        const weekdayByName: Record<string, number> = {
+          Sun: 0,
+          Mon: 1,
+          Tue: 2,
+          Wed: 3,
+          Thu: 4,
+          Fri: 5,
+          Sat: 6,
+        };
+        const hour = Number(part("hour"));
+        const minute = Number(part("minute"));
+        const resolvedWeekday = weekdayByName[part("weekday")];
+
+        if (!Number.isInteger(resolvedWeekday) || !Number.isInteger(hour) || !Number.isInteger(minute)) {
+          throw new Error("Unable to resolve zoned time.");
+        }
+
+        weekday = resolvedWeekday;
+        nowMin = hour * 60 + minute;
+      } catch {
+        return {
+          passed: false,
+          fallbackReason: `منطقه زمانی «${timeZone}» معتبر نیست.`,
+        };
+      }
+
+      const isOvernightWindow = startMin > endMin;
+      const scheduleWeekday =
+        isOvernightWindow && nowMin <= endMin ? (weekday + 6) % 7 : weekday;
+      const dayMatches =
+        !Array.isArray(days) || days.length === 0 || days.includes(scheduleWeekday);
 
       const inClockWindow =
         startMin <= endMin
@@ -92,11 +133,34 @@ function evaluateMacroConditionInternal(
           };
     }
 
-    case "input_event":
-      return {
-        passed: false,
-        fallbackReason: "شرط رخداد زمانی ورودی فقط در قوانین سخت‌افزاری ESP32 ارزیابی می‌شود.",
-      };
+    case "input_event": {
+      const pin = isJsonString(condition.sourcePin) ? condition.sourcePin.trim() : "";
+
+      if (!pin) {
+        return { passed: false, fallbackReason: "پایه مرجع رخداد ورودی انتخاب نشده است." };
+      }
+
+      const nowMs = (context.now ?? new Date()).getTime();
+      const windowMs = Math.max(1, condition.windowSec ?? 5) * 1000;
+      const expectedState = condition.expectedState !== false;
+      const eventHoldTime = condition.eventHoldTime ?? 0;
+      const hasRecentEvent = context.inputEvents?.some(
+        (event) =>
+          event.sourcePin === pin &&
+          event.expectedState === expectedState &&
+          event.eventHoldTime === eventHoldTime &&
+          Number.isFinite(event.timestamp) &&
+          event.timestamp <= nowMs &&
+          nowMs - event.timestamp <= windowMs,
+      );
+
+      return hasRecentEvent
+        ? PASSED_CONDITION_RESULT
+        : {
+            passed: false,
+            fallbackReason: `رخداد ورودی موردنظر روی GPIO ${pin} در ${condition.windowSec ?? 5} ثانیه اخیر ثبت نشده است.`,
+          };
+    }
 
     case "analog_input": {
       const rawSourcePin = condition.sourcePin;

@@ -2,17 +2,26 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import type { Macro, UiToastAction, UiToastType } from "@/features/iot/hooks/store/types";
+import type { MacroAction } from "@/features/iot/services/config/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { defaultDeviceSyncGateway } from "@/features/iot/services/deviceGatewayAdapter";
 import { onMqttStateChange } from "@/features/iot/services/mqtt/client";
 import type { IDeviceSyncPort } from "@/features/iot/services/ports";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
 import {
+  analogDutyToPercent,
   clampAnalogValue,
   clampPwmResolution,
   getAnalogMaxDuty,
   isAnalogOutputSegment,
+  percentToAnalogDuty,
 } from "@/features/iot/utils/analogOutput";
+import { getDashboardInputEvents } from "@/features/iot/utils/dashboardInputEvents";
+import {
+  EFFECT_PEAK_CURRENT,
+  normalizeRuleEffectConfig,
+} from "@/features/iot/utils/outputDevice";
+import { normalizeMacroHttpRequest } from "@/features/iot/utils/macroActionHelpers";
 import type { MacroExecutionPlan } from "@/features/iot/utils/macroEngine";
 import {
   canBridgeUserControlPin,
@@ -24,6 +33,103 @@ import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { readKvSync } from "@/lib/localDb/indexedKv";
 
 import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
+
+type MacroTimerHandle = ReturnType<typeof setTimeout>;
+
+interface DashboardMacroRun {
+  id: string;
+  cancelled: boolean;
+  pendingTasks: number;
+  timers: Set<MacroTimerHandle>;
+  pins: Set<string>;
+}
+
+const activeDashboardMacroRuns = new Map<string, DashboardMacroRun>();
+const activeDashboardMacroRunsByPin = new Map<string, DashboardMacroRun>();
+
+function cleanupDashboardMacroRun(run: DashboardMacroRun): void {
+  for (const timer of run.timers) clearTimeout(timer);
+  run.timers.clear();
+
+  if (activeDashboardMacroRuns.get(run.id) === run) {
+    activeDashboardMacroRuns.delete(run.id);
+  }
+
+  for (const pin of run.pins) {
+    if (activeDashboardMacroRunsByPin.get(pin) === run) {
+      activeDashboardMacroRunsByPin.delete(pin);
+    }
+  }
+}
+
+function cancelDashboardMacroRun(run: DashboardMacroRun): void {
+  if (run.cancelled) return;
+  run.cancelled = true;
+  cleanupDashboardMacroRun(run);
+}
+
+function cancelDashboardMacroRunForPin(pin: string, exceptRunId?: string): void {
+  const run = activeDashboardMacroRunsByPin.get(pin);
+  if (run && run.id !== exceptRunId) cancelDashboardMacroRun(run);
+}
+
+function createDashboardMacroRun(
+  macroId: string,
+  actions: readonly { action: MacroAction }[],
+): DashboardMacroRun {
+  const previous = activeDashboardMacroRuns.get(macroId);
+  if (previous) cancelDashboardMacroRun(previous);
+
+  const pins = new Set(
+    actions
+      .filter(({ action }) => action.actionKind !== "http" && action.actionKind !== "notify")
+      .map(({ action }) => String(action.targetPin ?? "").trim())
+      .filter(Boolean),
+  );
+
+  for (const pin of pins) cancelDashboardMacroRunForPin(pin);
+
+  const run: DashboardMacroRun = {
+    id: macroId,
+    cancelled: false,
+    pendingTasks: actions.length,
+    timers: new Set(),
+    pins,
+  };
+
+  activeDashboardMacroRuns.set(macroId, run);
+  for (const pin of pins) activeDashboardMacroRunsByPin.set(pin, run);
+  return run;
+}
+
+function completeDashboardMacroTask(run: DashboardMacroRun): void {
+  if (run.cancelled) return;
+  run.pendingTasks = Math.max(0, run.pendingTasks - 1);
+  if (run.pendingTasks === 0) cleanupDashboardMacroRun(run);
+}
+
+function scheduleDashboardMacroTimeout(
+  run: DashboardMacroRun,
+  callback: () => void | Promise<void>,
+  delayMs: number,
+): void {
+  if (run.cancelled) return;
+
+  const timer = setTimeout(() => {
+    run.timers.delete(timer);
+    if (run.cancelled) return;
+    void Promise.resolve(callback()).catch((error) => {
+      console.error("[Dashboard macro] Scheduled action failed:", error);
+      completeDashboardMacroTask(run);
+    });
+  }, Math.max(0, delayMs));
+
+  run.timers.add(timer);
+}
+
+function cancelAllDashboardMacroRuns(): void {
+  for (const run of activeDashboardMacroRuns.values()) cancelDashboardMacroRun(run);
+}
 
 type AudioModule = typeof import("@/lib/audio");
 
@@ -164,6 +270,7 @@ export async function executeSinglePinUpdate(
   beginLoading: () => void,
   endLoading: () => void,
   syncGateway: IDeviceSyncPort = defaultDeviceSyncGateway,
+  macroRunId?: string,
 ): Promise<boolean> {
   if (!pin) return false;
 
@@ -186,6 +293,8 @@ export async function executeSinglePinUpdate(
 
     return false;
   }
+
+  cancelDashboardMacroRunForPin(pin, macroRunId);
 
   const isAnalog = isAnalogOutputSegment(segment);
 
@@ -276,6 +385,8 @@ export interface SetPinAnalogOptions {
   persistToCloud?: boolean;
   preventMqtt?: boolean;
   timer?: number;
+  /** Keeps a Dashboard macro's own scheduled pin updates from cancelling that macro. */
+  macroRunId?: string;
 }
 
 /**
@@ -314,6 +425,8 @@ async function executeAnalogPinUpdate(
 
     return false;
   }
+
+  cancelDashboardMacroRunForPin(pin, options?.macroRunId);
 
   const resolution = resolveAnalogPinResolution(pin, segment, store);
 
@@ -408,6 +521,7 @@ export async function executeBatchPinUpdate(
   beginLoading: () => void,
   endLoading: () => void,
   syncGateway: IDeviceSyncPort = defaultDeviceSyncGateway,
+  macroRunId?: string,
 ): Promise<boolean> {
   const actionCount = actions.length;
 
@@ -452,6 +566,10 @@ export async function executeBatchPinUpdate(
       if (isAnalogOutputSegment(segment)) {
         analogUpdates[pin] = action.actionOn ? resolveRestoredAnalogDuty(pin, segment, store) : 0;
       }
+    }
+
+    for (const pin of finalActions.keys()) {
+      cancelDashboardMacroRunForPin(pin, macroRunId);
     }
 
     if (deniedTitles.length > 0) {
@@ -622,6 +740,466 @@ async function executeHttpMacroRequests(
   return false;
 }
 
+interface MacroOutputSnapshot {
+  pin: string;
+  analog: boolean;
+  beforeState: boolean;
+  beforeDuty: number;
+  afterState: boolean;
+  afterDuty: number;
+}
+
+async function executeMacroActionNow(
+  action: MacroAction,
+  index: number,
+  origin: CommandOrigin,
+  run: DashboardMacroRun,
+  setPinsState: SetPinsStateFn,
+  showToast: ShowToastFn,
+  beginLoading: () => void,
+  endLoading: () => void,
+  syncGateway: IDeviceSyncPort,
+): Promise<{ delivered: boolean; snapshot?: MacroOutputSnapshot }> {
+  if (run.cancelled) return { delivered: false };
+
+  if (action.actionKind === "notify") {
+    const message = String(action.notifyMessage ?? "").trim().slice(0, 200);
+    if (!message) return { delivered: false };
+    useIoTStore.getState().showToast(message, action.notifyTone ?? "info");
+    return { delivered: true };
+  }
+
+  if (action.actionKind === "http") {
+    const request = normalizeMacroHttpRequest(action.httpRequest);
+    if (!request?.url) return { delivered: false };
+    const delivered = await executeHttpMacroRequests([{ index, request }], showToast);
+    return { delivered };
+  }
+
+  const pin = String(action.targetPin ?? "").trim();
+  if (!pin) return { delivered: false };
+
+  const store = useIoTStore.getState();
+  const segment = findSegmentByPin(store.segments, pin);
+  if (!segment || isReadOnlyInputSegment(segment)) return { delivered: false };
+
+  const currentState = Boolean(store.pinsState[pin] ?? segment.state);
+  const currentDuty = clampAnalogValue(
+    store.pinsAnalogValue[pin] ?? segment.analogValue ?? 0,
+    clampPwmResolution(store.pinsPwmResolution[pin] ?? segment.pwmResolution),
+  );
+  const analog = isAnalogOutputSegment(segment);
+  let nextState = action.powerToggle ? !currentState : Boolean(action.actionOn);
+  let nextDuty = currentDuty;
+
+  if (analog) {
+    const resolution = clampPwmResolution(store.pinsPwmResolution[pin] ?? segment.pwmResolution);
+    const maxDuty = getAnalogMaxDuty(resolution);
+    const mode = action.analogMode ?? (hasExplicitAnalogTargetValue(action.targetValue) ? "set" : "power");
+
+    if (mode === "set" && hasExplicitAnalogTargetValue(action.targetValue)) {
+      nextDuty = clampAnalogValue(action.targetValue, resolution);
+    } else if (mode === "step") {
+      if (action.stepUnit === "raw") {
+        nextDuty = clampAnalogValue(currentDuty + (action.stepDelta ?? 0), resolution);
+      } else {
+        const currentPercent = analogDutyToPercent(currentDuty, resolution);
+        const nextPercent = Math.min(100, Math.max(0, currentPercent + (action.stepDelta ?? 0)));
+        nextDuty = percentToAnalogDuty(nextPercent, resolution);
+      }
+    } else if (mode === "power") {
+      nextState = action.powerToggle ? !currentState : Boolean(action.actionOn);
+      const restoredDuty =
+        store.pinsLastNonZeroValue[pin] ??
+        segment.lastNonZeroValue ??
+        maxDuty;
+      nextDuty = nextState ? clampAnalogValue(restoredDuty, resolution) : 0;
+    } else if (hasExplicitAnalogTargetValue(action.targetValue)) {
+      nextDuty = clampAnalogValue(action.targetValue, resolution);
+    } else {
+      nextDuty = action.actionOn ? maxDuty : 0;
+    }
+
+    nextState = nextDuty > 0;
+  }
+
+  const delivered = analog
+    ? await executeAnalogPinUpdate(
+        pin,
+        nextDuty,
+        origin,
+        { persistToCloud: true, macroRunId: run.id },
+        setPinsState,
+        beginLoading,
+        endLoading,
+        syncGateway,
+      )
+    : await executeBatchPinUpdate(
+        [{ targetPin: pin, actionOn: nextState }],
+        origin,
+        beginLoading,
+        endLoading,
+        syncGateway,
+        run.id,
+      );
+
+  if (!delivered) return { delivered: false };
+
+  return {
+    delivered: true,
+    snapshot: {
+      pin,
+      analog,
+      beforeState: currentState,
+      beforeDuty: currentDuty,
+      afterState: nextState,
+      afterDuty: analog ? nextDuty : 0,
+    },
+  };
+}
+
+async function restoreMacroOutputIfUnchanged(
+  snapshot: MacroOutputSnapshot,
+  origin: CommandOrigin,
+  run: DashboardMacroRun,
+  setPinsState: SetPinsStateFn,
+  beginLoading: () => void,
+  endLoading: () => void,
+  syncGateway: IDeviceSyncPort,
+): Promise<boolean> {
+  if (run.cancelled) return false;
+  const store = useIoTStore.getState();
+  const currentState = Boolean(store.pinsState[snapshot.pin]);
+  const currentDuty = store.pinsAnalogValue[snapshot.pin] ?? 0;
+
+  // Respect user/manual or remote changes made while the timed action was active.
+  if (
+    currentState !== snapshot.afterState ||
+    (snapshot.analog && currentDuty !== snapshot.afterDuty)
+  ) {
+    return false;
+  }
+
+  if (snapshot.analog) {
+    return executeAnalogPinUpdate(
+      snapshot.pin,
+      snapshot.beforeDuty,
+      origin,
+      { persistToCloud: true, macroRunId: run.id },
+      setPinsState,
+      beginLoading,
+      endLoading,
+      syncGateway,
+    );
+  }
+
+  return executeBatchPinUpdate(
+    [{ targetPin: snapshot.pin, actionOn: snapshot.beforeState }],
+    origin,
+    beginLoading,
+    endLoading,
+    syncGateway,
+    run.id,
+  );
+}
+
+async function runMacroLightingEffect(
+  action: MacroAction,
+  origin: CommandOrigin,
+  run: DashboardMacroRun,
+  setPinsState: SetPinsStateFn,
+  beginLoading: () => void,
+  endLoading: () => void,
+  syncGateway: IDeviceSyncPort,
+): Promise<boolean> {
+  const pin = String(action.targetPin ?? "").trim();
+  const store = useIoTStore.getState();
+
+  if (!pin) {
+    completeDashboardMacroTask(run);
+    return false;
+  }
+
+  const segment = findSegmentByPin(store.segments, pin);
+  if (!segment || isReadOnlyInputSegment(segment)) {
+    completeDashboardMacroTask(run);
+    return false;
+  }
+
+  const analog = isAnalogOutputSegment(segment);
+  const resolution = clampPwmResolution(store.pinsPwmResolution[pin] ?? segment.pwmResolution);
+  const maxDuty = getAnalogMaxDuty(resolution);
+  const initialState = Boolean(store.pinsState[pin] ?? segment.state);
+  const initialDuty = store.pinsAnalogValue[pin] ?? segment.analogValue ?? 0;
+  const fx = normalizeRuleEffectConfig(action.effectConfig, analog);
+  const currentPeak = initialDuty > 0 ? initialDuty : percentToAnalogDuty(50, resolution);
+  const maxPercent =
+    fx.maxPercent === EFFECT_PEAK_CURRENT
+      ? analogDutyToPercent(currentPeak, resolution)
+      : fx.maxPercent;
+  const minDuty = analog ? percentToAnalogDuty(fx.minPercent, resolution) : 0;
+  const maxEffectDuty = analog ? percentToAnalogDuty(maxPercent, resolution) : maxDuty;
+  const startAt = Date.now();
+  const effectCycleMs = fx.effectType === "fade" && analog ? fx.intervalMs : fx.intervalMs * 2;
+  const repeatLimit = fx.repeatCount > 0 ? effectCycleMs * fx.repeatCount : Number.POSITIVE_INFINITY;
+  const durationLimit =
+    action.actionType === 2 ? Math.max(1, action.delay ?? 1) * 1000 : Number.POSITIVE_INFINITY;
+  const stopAtMs = Math.min(repeatLimit, durationLimit);
+  const tickMs =
+    fx.effectType === "fade" && analog
+      ? Math.max(100, Math.min(250, Math.floor(fx.intervalMs / 10)))
+      : fx.intervalMs;
+  let lastState: boolean | undefined;
+  let lastDuty: number | undefined;
+
+  const applyEndBehavior = async (): Promise<void> => {
+    if (run.cancelled) return;
+    const finalState =
+      fx.endBehavior === "off" ? false : fx.endBehavior === "on" ? true : initialState;
+    const finalDuty =
+      fx.endBehavior === "off"
+        ? 0
+        : fx.endBehavior === "on"
+          ? (initialDuty > 0 ? initialDuty : maxEffectDuty)
+          : initialDuty;
+
+    if (analog) {
+      await executeAnalogPinUpdate(
+        pin,
+        finalDuty,
+        origin,
+        { persistToCloud: true, macroRunId: run.id },
+        setPinsState,
+        beginLoading,
+        endLoading,
+        syncGateway,
+      );
+    } else {
+      await executeBatchPinUpdate(
+        [{ targetPin: pin, actionOn: finalState }],
+        origin,
+        beginLoading,
+        endLoading,
+        syncGateway,
+        run.id,
+      );
+    }
+  };
+
+  const tick = async (): Promise<void> => {
+    if (run.cancelled) return;
+
+    const now = Date.now();
+    const elapsed = now - startAt;
+
+    if (elapsed >= stopAtMs) {
+      const live = useIoTStore.getState();
+      const stillOwnsOutput =
+        lastState === undefined ||
+        (Boolean(live.pinsState[pin]) === lastState &&
+          (!analog || (live.pinsAnalogValue[pin] ?? 0) === lastDuty));
+
+      if (stillOwnsOutput) await applyEndBehavior();
+      completeDashboardMacroTask(run);
+      return;
+    }
+
+    const live = useIoTStore.getState();
+    if (
+      lastState !== undefined &&
+      (Boolean(live.pinsState[pin]) !== lastState ||
+        (analog && (live.pinsAnalogValue[pin] ?? 0) !== lastDuty))
+    ) {
+      completeDashboardMacroTask(run);
+      return;
+    }
+
+    let targetState = true;
+    let targetDuty = maxEffectDuty;
+
+    if (fx.effectType === "fade" && analog) {
+      const phase = (elapsed % fx.intervalMs) / fx.intervalMs;
+      const progress = phase <= 0.5 ? phase * 2 : (1 - phase) * 2;
+      targetDuty = clampAnalogValue(
+        minDuty + Math.round((maxEffectDuty - minDuty) * progress),
+        resolution,
+      );
+      targetState = targetDuty > 0;
+    } else {
+      const isHighPhase = Math.floor(elapsed / fx.intervalMs) % 2 === 0;
+      targetState = isHighPhase;
+      targetDuty = isHighPhase ? maxEffectDuty : minDuty;
+    }
+
+    const delivered = analog
+      ? await executeAnalogPinUpdate(
+          pin,
+          targetDuty,
+          origin,
+          { persistToCloud: true, macroRunId: run.id },
+          setPinsState,
+          beginLoading,
+          endLoading,
+          syncGateway,
+        )
+      : await executeBatchPinUpdate(
+          [{ targetPin: pin, actionOn: targetState }],
+          origin,
+          beginLoading,
+          endLoading,
+          syncGateway,
+          run.id,
+        );
+
+    if (!delivered || run.cancelled) {
+      completeDashboardMacroTask(run);
+      return;
+    }
+
+    lastState = targetState;
+    lastDuty = analog ? targetDuty : undefined;
+    scheduleDashboardMacroTimeout(run, () => tick(), tickMs);
+  };
+
+  await tick();
+  return !run.cancelled;
+}
+
+async function scheduleDashboardMacroAction(
+  action: MacroAction,
+  index: number,
+  origin: CommandOrigin,
+  run: DashboardMacroRun,
+  setPinsState: SetPinsStateFn,
+  showToast: ShowToastFn,
+  beginLoading: () => void,
+  endLoading: () => void,
+  syncGateway: IDeviceSyncPort,
+): Promise<boolean> {
+  const finish = () => completeDashboardMacroTask(run);
+  const actionType = action.actionType ?? 0;
+  const delayMs = Math.min(3600, Math.max(1, action.delay ?? 1)) * 1000;
+
+  const runEffect = async () =>
+    runMacroLightingEffect(
+      action,
+      origin,
+      run,
+      setPinsState,
+      beginLoading,
+      endLoading,
+      syncGateway,
+    );
+
+  if (actionType === 1) {
+    scheduleDashboardMacroTimeout(
+      run,
+      async () => {
+        if (action.analogMode === "effect") {
+          await runEffect();
+          return;
+        }
+        const result = await executeMacroActionNow(
+          action,
+          index,
+          origin,
+          run,
+          setPinsState,
+          showToast,
+          beginLoading,
+          endLoading,
+          syncGateway,
+        );
+        finish();
+        if (!result.delivered) showToast("اجرای زمان‌بندی‌شدهٔ عملیات انجام نشد.", "error");
+      },
+      delayMs,
+    );
+    return true;
+  }
+
+  if (action.analogMode === "effect") {
+    return runEffect();
+  }
+
+  if (actionType === 3) {
+    const intervalSec = Math.min(3600, Math.max(1, action.periodicIntervalSec ?? 1));
+    const durationSec = Math.min(3600, Math.max(intervalSec, action.delay ?? 10));
+    const maxTicks = Math.max(1, Math.floor(durationSec / intervalSec));
+    let ticksSent = 0;
+
+    const tick = async (): Promise<void> => {
+      if (run.cancelled) return;
+      const result = await executeMacroActionNow(
+        action,
+        index,
+        origin,
+        run,
+        setPinsState,
+        showToast,
+        beginLoading,
+        endLoading,
+        syncGateway,
+      );
+      ticksSent += 1;
+
+      if (!result.delivered) {
+        finish();
+        return;
+      }
+
+      if (ticksSent >= maxTicks) {
+        finish();
+        return;
+      }
+
+      scheduleDashboardMacroTimeout(run, () => tick(), intervalSec * 1000);
+    };
+
+    await tick();
+    return true;
+  }
+
+  const result = await executeMacroActionNow(
+    action,
+    index,
+    origin,
+    run,
+    setPinsState,
+    showToast,
+    beginLoading,
+    endLoading,
+    syncGateway,
+  );
+
+  if (actionType === 2 && result.delivered && result.snapshot) {
+    scheduleDashboardMacroTimeout(
+      run,
+      async () => {
+        const restored = await restoreMacroOutputIfUnchanged(
+          result.snapshot!,
+          origin,
+          run,
+          setPinsState,
+          beginLoading,
+          endLoading,
+          syncGateway,
+        );
+        if (!restored && !run.cancelled) {
+          showToast("وضعیت خروجی در مدت اجرا تغییر کرده است؛ بازگشت خودکار برای جلوگیری از بازنویسی تغییر جدید انجام نشد.", "warning");
+        }
+        finish();
+      },
+      delayMs,
+    );
+    return true;
+  }
+
+  finish();
+  return result.delivered;
+}
+
+
 export interface MacroExecutionOutcome {
   plan: MacroExecutionPlan;
   delivered: boolean;
@@ -675,6 +1253,7 @@ async function executeMacroActions(
     pinsState: store.pinsState,
     pinsAnalogValue: store.pinsAnalogValue,
     pinsPwmResolution: store.pinsPwmResolution,
+    inputEvents: getDashboardInputEvents(),
     now: new Date(),
   });
 
@@ -716,6 +1295,30 @@ async function executeMacroActions(
     dispatchPromises.push(executeHttpMacroRequests(plan.httpActions, showToast));
   }
 
+  const scheduledActions = plan.scheduledActions ?? [];
+  let scheduleDelivered = false;
+
+  if (scheduledActions.length > 0) {
+    const run = createDashboardMacroRun(macro.id, scheduledActions);
+    const scheduledResults = await Promise.all(
+      scheduledActions.map(({ action, index }) =>
+        scheduleDashboardMacroAction(
+          action,
+          index,
+          origin,
+          run,
+          setPinsState,
+          showToast,
+          beginLoading,
+          endLoading,
+          syncGateway,
+        ),
+      ),
+    );
+    scheduleDelivered = scheduledResults.some(Boolean);
+    if (!scheduleDelivered && !run.cancelled) cancelDashboardMacroRun(run);
+  }
+
   if (plan.blockedActions.length === 1) {
     const msg = plan.blockedActions[0].message.trim();
 
@@ -739,11 +1342,20 @@ async function executeMacroActions(
   }
 
   if (dispatchPromises.length === 0) {
-    return { plan, delivered: false };
+    const delivered = scheduleDelivered;
+    if (delivered) {
+      reportAuthAuditEvent({
+        action: "device.macro_executed",
+        target: macro.title,
+        allowed: true,
+        detail: `اجرای دکمه سفارشی «${macro.title}» (${plan.passedCount} عملیات)`,
+      });
+    }
+    return { plan, delivered };
   }
 
   const results = await Promise.all(dispatchPromises);
-  let delivered = false;
+  let delivered = scheduleDelivered;
 
   for (let i = 0; i < results.length; i++) {
     if (results[i]) {
@@ -765,6 +1377,7 @@ async function executeMacroActions(
 }
 
 export function usePinOperations() {
+  useEffect(() => () => cancelAllDashboardMacroRuns(), []);
   const setPinsState = useIoTStore((state) => state.setPinsState);
   const showToast = useIoTStore((state) => state.showToast);
   const hasSegments = useIoTStore((state) => state.segments.length > 0);

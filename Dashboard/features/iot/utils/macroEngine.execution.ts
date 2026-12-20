@@ -34,6 +34,7 @@ export function evaluateMacroExecution(
 
   const blockedActions: MacroBlockedAction[] = [];
   const httpActions: MacroHttpDispatchAction[] = [];
+  const scheduledActions: NonNullable<MacroExecutionPlan["scheduledActions"]> = [];
   const runningAnalogByPin = new Map<string, number>();
   const runningBoolByPin = new Map<string, boolean>();
   let passedCount = 0;
@@ -41,6 +42,10 @@ export function evaluateMacroExecution(
 
   for (let i = 0; i < actions.length; i++) {
     const rawAction = actions[i];
+
+    const actionType = rawAction.actionType ?? 0;
+    const needsDashboardRuntime =
+      actionType !== 0 || rawAction.analogMode === "effect" || rawAction.actionKind === "notify";
 
     if (rawAction.actionKind === "http") {
       const httpCfg = normalizeMacroHttpRequest(rawAction.httpRequest);
@@ -69,7 +74,46 @@ export function evaluateMacroExecution(
       }
 
       passedCount += 1;
-      httpActions.push({ index: i, request: httpCfg });
+
+      if (needsDashboardRuntime) {
+        scheduledActions.push({
+          index: i,
+          action: { ...rawAction, httpRequest: httpCfg },
+        });
+      } else {
+        httpActions.push({ index: i, request: httpCfg });
+      }
+
+      continue;
+    }
+
+    if (rawAction.actionKind === "notify") {
+      const notifyMessage = String(rawAction.notifyMessage ?? "").trim().slice(0, 200);
+
+      if (!notifyMessage) continue;
+      const conditions = getMacroActionConditions(rawAction);
+
+      if (conditions.length > 0) {
+        const evalResult = evaluateMacroConditionList(
+          conditions,
+          rawAction.conditionLogic,
+          context,
+          notifyMessage,
+          segmentByPin,
+        );
+
+        if (!evalResult.passed) {
+          blockedActions.push({
+            action: rawAction,
+            index: i,
+            message: evalResult.message || "شرط نمایش اعلان برقرار نیست.",
+          });
+          continue;
+        }
+      }
+
+      passedCount += 1;
+      scheduledActions.push({ index: i, action: rawAction });
       continue;
     }
 
@@ -103,6 +147,11 @@ export function evaluateMacroExecution(
     }
 
     passedCount += 1;
+
+    if (needsDashboardRuntime) {
+      scheduledActions.push({ index: i, action: rawAction });
+      continue;
+    }
 
     if (targetSeg && isAnalogOutputSegment(targetSeg)) {
       resolvedByPin.set(
@@ -162,6 +211,7 @@ export function evaluateMacroExecution(
     digitalActions,
     analogActions,
     httpActions,
+    scheduledActions,
     blockedActions,
     passedCount,
     blockedCount: blockedActions.length,

@@ -5,6 +5,7 @@ import { useId } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Button } from "@/components/ui/button";
 import { DeleteButton } from "@/components/ui/delete-button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type { MacroAction, MacroActionKind, Segment } from "@/features/iot";
@@ -14,12 +15,16 @@ import {
   getMacroActionConditions,
   hasExplicitAnalogTargetValue,
   isAnalogOutputSegment,
+  isLightingOutputSegment,
+  normalizeRuleEffectConfig,
+  RuleEffectActionFields,
   percentToAnalogDuty,
   useIoTStore,
 } from "@/features/iot";
 import { MacroAnalogActionFields } from "./MacroAnalogActionFields";
 import { MacroConditionEditor } from "./MacroConditionEditor";
 import { MacroHttpActionFields } from "./MacroHttpActionFields";
+import { MacroTimingFields } from "./MacroTimingFields";
 
 interface MacroActionCardProps {
   index: number;
@@ -52,8 +57,10 @@ export function MacroActionCard({
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
 
   const isHttpAction = action.actionKind === "http";
+  const isNotifyAction = action.actionKind === "notify";
   const matchedOutput = outputs.find((seg) => seg.pin.trim() === action.targetPin.trim());
-  const isAnalogTarget = !isHttpAction && isAnalogOutputSegment(matchedOutput);
+  const isAnalogTarget = !isHttpAction && !isNotifyAction && isAnalogOutputSegment(matchedOutput);
+  const isLightingTarget = !isHttpAction && !isNotifyAction && isLightingOutputSegment(matchedOutput);
 
   const pwmResolution = clampPwmResolution(
     pinsPwmResolution[action.targetPin] ?? matchedOutput?.pwmResolution,
@@ -64,14 +71,44 @@ export function MacroActionCard({
 
   const badgeLabel = isHttpAction
     ? `درخواست ${action.httpRequest?.method ?? "GET"}`
-    : isAnalogTarget
-      ? "خروجی آنالوگ"
-      : "خروجی دیجیتال";
+    : isNotifyAction
+      ? "اعلان داشبورد"
+      : isAnalogTarget
+        ? "خروجی آنالوگ"
+        : "خروجی دیجیتال";
 
   const handleActionKindChange = (nextKind: MacroActionKind) => {
+    if (nextKind === "notify") {
+      onChange({
+        actionKind: "notify",
+        targetPin: "",
+        actionOn: true,
+        analogMode: undefined,
+        targetValue: undefined,
+        stepDelta: undefined,
+        stepUnit: undefined,
+        powerToggle: undefined,
+        effectConfig: undefined,
+        httpRequest: undefined,
+        notifyMessage: action.notifyMessage ?? "عملیات با موفقیت انجام شد.",
+        notifyTone: action.notifyTone ?? "success",
+        actionType: action.actionType === 2 ? undefined : action.actionType,
+        delay: action.actionType === 2 ? undefined : action.delay,
+        periodicIntervalSec: action.actionType === 2 ? undefined : action.periodicIntervalSec,
+      });
+
+      return;
+    }
+
     if (nextKind === "http") {
       onChange({
         actionKind: "http",
+        actionType: action.actionType === 2 ? undefined : action.actionType,
+        delay: action.actionType === 2 ? undefined : action.delay,
+        periodicIntervalSec: action.actionType === 2 ? undefined : action.periodicIntervalSec,
+        effectConfig: undefined,
+        notifyMessage: undefined,
+        notifyTone: undefined,
         targetPin: "",
         actionOn: true,
         targetValue: undefined,
@@ -101,8 +138,14 @@ export function MacroActionCard({
     );
 
     onChange({
-      actionKind: undefined,
+      actionKind: "segment",
       httpRequest: undefined,
+      actionType: undefined,
+      delay: undefined,
+      periodicIntervalSec: undefined,
+      effectConfig: undefined,
+      notifyMessage: undefined,
+      notifyTone: undefined,
       targetPin: fallbackSeg.pin,
       actionOn: true,
       analogMode: nextIsAnalog ? "set" : undefined,
@@ -126,6 +169,7 @@ export function MacroActionCard({
       onChange({
         targetPin: nextPin,
         analogMode: "set",
+        effectConfig: undefined,
         targetValue: nextDuty,
         actionOn: nextDuty > 0,
         stepDelta: undefined,
@@ -140,6 +184,7 @@ export function MacroActionCard({
       targetPin: nextPin,
       targetValue: undefined,
       analogMode: undefined,
+      effectConfig: undefined,
       stepDelta: undefined,
       stepUnit: undefined,
       powerToggle: undefined,
@@ -204,7 +249,7 @@ export function MacroActionCard({
 
       {/* Action Kind Switcher: GPIO Segment vs HTTP/HTTPS Request */}
       <Tabs
-        value={isHttpAction ? "http" : "segment"}
+        value={isNotifyAction ? "notify" : isHttpAction ? "http" : "segment"}
         onValueChange={handleActionKindChange}
         variant="pill"
         icons="selected"
@@ -212,7 +257,7 @@ export function MacroActionCard({
       >
         <TabsList
           aria-label={`نوع عملیات ${index + 1}`}
-          className="grid w-full grid-cols-2 gap-1 rounded-xl border border-border-color bg-bg-primary p-1"
+          className="grid w-full grid-cols-3 gap-1 rounded-xl border border-border-color bg-bg-primary p-1"
         >
           <TabsTrigger
             value="segment"
@@ -221,6 +266,12 @@ export function MacroActionCard({
             className="min-h-10 w-full min-w-0 gap-1.5 whitespace-normal px-2 py-1 text-center text-xs font-semibold leading-4 sm:px-3 sm:text-sm sm:leading-5"
           >
             کنترل قطعه
+          </TabsTrigger>
+          <TabsTrigger
+            value="notify"
+            className="min-h-10 w-full min-w-0 px-1 text-xs font-semibold sm:px-2 sm:text-sm"
+          >
+            اعلان
           </TabsTrigger>
           <TabsTrigger
             value="http"
@@ -238,6 +289,39 @@ export function MacroActionCard({
           request={action.httpRequest}
           onChange={(httpRequest) => onChange({ httpRequest })}
         />
+      ) : isNotifyAction ? (
+        <div className="space-y-2 rounded-xl border border-border-color bg-bg-primary/60 p-2.5">
+          <div className="space-y-1">
+            <Label htmlFor={`${baseId}-notify-message`} className="text-xs font-semibold">
+              متن اعلان
+            </Label>
+            <Input
+              id={`${baseId}-notify-message`}
+              value={action.notifyMessage ?? ""}
+              maxLength={200}
+              onChange={(event) => onChange({ notifyMessage: event.target.value })}
+              placeholder="متن اعلان را وارد کن"
+              className="min-h-10 bg-card-bg-solid"
+            />
+            <p className="text-[11px] text-text-muted">حداکثر ۲۰۰ نویسه؛ فقط هنگام باز بودن داشبورد نمایش داده می‌شود.</p>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`${baseId}-notify-tone`} className="text-xs font-semibold">
+              نوع اعلان
+            </Label>
+            <Select
+              id={`${baseId}-notify-tone`}
+              value={action.notifyTone ?? "info"}
+              onChange={(event) => onChange({ notifyTone: event.target.value as MacroAction["notifyTone"] })}
+              className="min-h-10 bg-card-bg-solid"
+            >
+              <option value="info">اطلاع‌رسانی</option>
+              <option value="success">موفقیت</option>
+              <option value="warning">هشدار</option>
+              <option value="error">خطا</option>
+            </Select>
+          </div>
+        </div>
       ) : (
         <>
           {/* Target Output Selection */}
@@ -267,9 +351,68 @@ export function MacroActionCard({
               index={index}
               action={action}
               pwmResolution={pwmResolution}
+              allowLightingEffect={isLightingTarget}
+              executionTarget="dashboard"
+              onSelectEffect={(effectConfig) =>
+                onChange({
+                  analogMode: "effect",
+                  actionOn: true,
+                  targetValue: undefined,
+                  actionType: undefined,
+                  delay: undefined,
+                  periodicIntervalSec: undefined,
+                  stepDelta: undefined,
+                  stepUnit: undefined,
+                  powerToggle: undefined,
+                  effectConfig,
+                })
+              }
               onChange={onChange}
             />
           ) : (
+            <div className="space-y-2">
+            {isLightingTarget && (
+              <div className="space-y-1.5">
+                <Label htmlFor={`${baseId}-digital-effect`} className="text-xs font-semibold">
+                  حالت خروجی روشنایی
+                </Label>
+                <Select
+                  id={`${baseId}-digital-effect`}
+                  value={action.analogMode === "effect" ? "effect" : "power"}
+                  onChange={(event) => {
+                    if (event.target.value === "effect") {
+                      onChange({
+                        analogMode: "effect",
+                        actionOn: true,
+                        actionType: undefined,
+                        delay: undefined,
+                        periodicIntervalSec: undefined,
+                        effectConfig: normalizeRuleEffectConfig(action.effectConfig, false),
+                      });
+                    } else {
+                      onChange({
+                        analogMode: undefined,
+                        effectConfig: undefined,
+                        actionOn: true,
+                      });
+                    }
+                  }}
+                  className="min-h-10 bg-bg-primary"
+                >
+                  <option value="power">روشن / خاموش</option>
+                  <option value="effect">افکت چشمک‌زن</option>
+                </Select>
+              </div>
+            )}
+            {action.analogMode === "effect" && isLightingTarget ? (
+              <RuleEffectActionFields
+                index={index + 1}
+                isAnalog={false}
+                value={action.effectConfig}
+                executionTarget="dashboard"
+                onChange={(effectConfig) => onChange({ effectConfig })}
+              />
+            ) : (
             <fieldset className="min-w-0 space-y-1.5 rounded-xl border border-border-color bg-bg-primary p-2">
               <legend className="px-1 text-xs font-semibold text-text-secondary">
                 وضعیت خروجی
@@ -297,9 +440,13 @@ export function MacroActionCard({
                 </Button>
               </div>
             </fieldset>
+            )}
+            </div>
           )}
         </>
       )}
+
+      <MacroTimingFields action={action} index={index + 1} onChange={onChange} />
 
       {/* Per-Action Dashboard Condition */}
       <MacroConditionEditor

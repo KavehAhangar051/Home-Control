@@ -12,6 +12,11 @@ import type {
 } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { isAnalogInputSegment, isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
+import { isDigitalSensorInput } from "@/features/iot/utils/digitalInput";
+import {
+  clearDashboardInputEvents,
+  recordDashboardInputTransition,
+} from "@/features/iot/utils/dashboardInputEvents";
 import {
   clampAnalogValue,
   clampPwmResolution,
@@ -409,6 +414,14 @@ export function useDashboardRuleRuntime({
 
         if (!isBootstrapped || prevHigh === undefined || prevHigh === nextHigh) continue;
 
+        recordDashboardInputTransition(
+          pin,
+          nextHigh,
+          Date.now(),
+          isDigitalSensorInput(seg.type, seg.digitalInputSource),
+          seg.mode === "push",
+        );
+
         const side = nextHigh ? "high" : "low";
         const actions = nextHigh ? seg.rule?.highActions : seg.rule?.lowActions;
 
@@ -451,6 +464,7 @@ export function useDashboardRuleRuntime({
 
     return () => {
       unsubscribe();
+      clearDashboardInputEvents();
 
       for (const entry of activeTimers.values()) {
         clearTimerEntry(entry);

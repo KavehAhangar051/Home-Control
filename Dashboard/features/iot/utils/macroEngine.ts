@@ -46,6 +46,8 @@ export type {
   MacroEvaluationContext,
   MacroExecutionPlan,
   MacroHttpDispatchAction,
+  MacroInputEvent,
+  MacroScheduledDispatchAction,
 } from "./macroEngine.types";
 
 export { validateMacroDraft } from "./macroEngine.validate";

@@ -5,6 +5,7 @@ import {
   hasExplicitAnalogTargetValue,
   isAnalogOutputSegment,
 } from "@/features/iot/utils/analogOutput";
+import { isLightingOutputSegment } from "@/features/iot/utils/outputDevice";
 import {
   validateAnalogStepOrPowerAction,
   validateHttpMacroAction,
@@ -42,6 +43,55 @@ export function validateMacroDraft(
     const action = actions[i];
     const indexLabel = i + 1;
 
+    const actionType = action.actionType ?? 0;
+    const delay = action.delay ?? 0;
+
+    if (![0, 1, 2, 3].includes(actionType)) {
+      return `عملیات ${indexLabel}: نوع زمان‌بندی معتبر نیست.`;
+    }
+
+    if (actionType > 0 && (!Number.isInteger(delay) || delay < 1 || delay > 3600)) {
+      return `عملیات ${indexLabel}: مدت زمان باید بین ۱ تا ۳۶۰۰ ثانیه باشد.`;
+    }
+
+    if (actionType === 3) {
+      const interval = action.periodicIntervalSec ?? 1;
+
+      if (!Number.isInteger(interval) || interval < 1 || interval > delay) {
+        return `عملیات ${indexLabel}: فاصله تکرار باید بین ۱ ثانیه و مدت کل اجرا باشد.`;
+      }
+    }
+
+    if (actionType === 2 && action.actionKind !== undefined && action.actionKind !== "segment") {
+      return `عملیات ${indexLabel}: اجرای مدت‌دار فقط برای کنترل خروجی قابل استفاده است.`;
+    }
+
+    if (action.analogMode === "effect" && actionType === 3) {
+      return `عملیات ${indexLabel}: افکت نوری را با تایمر دوره‌ای ترکیب نکن؛ تعداد تکرار افکت را تنظیم کن.`;
+    }
+
+    if (getMacroActionConditions(action).length > 16) {
+      return `عملیات ${indexLabel}: حداکثر ۱۶ شرط برای هر عملیات مجاز است.`;
+    }
+
+    if (action.actionKind === "notify") {
+      if (!String(action.notifyMessage ?? "").trim()) {
+        return `عملیات ${indexLabel}: متن اعلان را وارد کن.`;
+      }
+
+      const notifyConditions = getMacroActionConditions(action);
+      for (let cIdx = 0; cIdx < notifyConditions.length; cIdx++) {
+        const conditionError = validateConditionEntry(
+          notifyConditions[cIdx],
+          `عملیات ${indexLabel} (شرط ${cIdx + 1})`,
+          segments,
+        );
+        if (conditionError) return conditionError;
+      }
+
+      continue;
+    }
+
     if (action.actionKind === "http") {
       const httpError = validateHttpMacroAction(
         action,
@@ -60,6 +110,20 @@ export function validateMacroDraft(
 
     if (!targetSegment) {
       return `عملیات ${indexLabel}: پایه خروجی انتخاب‌شده معتبر نیست.`;
+    }
+
+    if (action.analogMode === "effect") {
+      if (!isLightingOutputSegment(targetSegment)) {
+        return `عملیات ${indexLabel}: افکت نوری فقط برای خروجی‌های دسته روشنایی فعال است.`;
+      }
+
+      if (!action.effectConfig) {
+        return `عملیات ${indexLabel}: تنظیمات افکت نوری ناقص است.`;
+      }
+
+      if (!isAnalogOutputSegment(targetSegment) && action.effectConfig.effectType === "fade") {
+        return `عملیات ${indexLabel}: افکت فید فقط برای خروجی PWM آنالوگ قابل استفاده است.`;
+      }
     }
 
     if (
@@ -85,6 +149,10 @@ export function validateMacroDraft(
     }
 
     const actionConditions = getMacroActionConditions(action);
+
+    if (actionConditions.length > 16) {
+      return `عملیات ${indexLabel}: حداکثر ۱۶ شرط برای هر عملیات مجاز است.`;
+    }
 
     for (let cIdx = 0; cIdx < actionConditions.length; cIdx++) {
       const condError = validateConditionEntry(

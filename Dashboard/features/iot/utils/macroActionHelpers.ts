@@ -15,6 +15,7 @@ import {
   hasExplicitAnalogTargetValue,
   percentToAnalogDuty,
 } from "@/features/iot/utils/analogOutput";
+import { normalizeRuleEffectConfig } from "@/features/iot/utils/outputDevice";
 import { isJsonNumber } from "@/lib/json";
 import type {
   MacroEvaluationContext,
@@ -232,7 +233,39 @@ function attachNormalizedConditions(
   return target;
 }
 
-/** Normalizes extended macro actions (`http`, `analogMode: "step" | "power"`); returns null for standard actions. */
+function attachNormalizedTiming(target: MacroAction, source: MacroAction): MacroAction {
+  const rawType = source.actionType;
+  let actionType = rawType === 1 || rawType === 2 || rawType === 3 ? rawType : 0;
+
+  if (actionType === 2 && source.actionKind !== undefined && source.actionKind !== "segment") {
+    actionType = 0;
+  }
+
+  if (actionType === 3 && source.analogMode === "effect") {
+    actionType = 0;
+  }
+
+  if (actionType > 0) {
+    target.actionType = actionType;
+    const rawDelay = Number(source.delay);
+    target.delay = Number.isFinite(rawDelay)
+      ? Math.min(3600, Math.max(1, Math.round(rawDelay)))
+      : actionType === 3 ? 10 : 1;
+  }
+
+  if (actionType === 3) {
+    const rawInterval = Number(source.periodicIntervalSec);
+    const interval = Number.isFinite(rawInterval)
+      ? Math.min(3600, Math.max(1, Math.round(rawInterval)))
+      : 1;
+    target.periodicIntervalSec = interval;
+    target.delay = Math.max(interval, target.delay ?? 10);
+  }
+
+  return target;
+}
+
+/** Normalizes extended macro actions and preserves dashboard timers/effects/notifications. */
 export function normalizeExtendedMacroAction(
   action: MacroAction,
   normalizeCondition: (
@@ -246,15 +279,39 @@ export function normalizeExtendedMacroAction(
       timeoutMs: DEFAULT_MACRO_HTTP_TIMEOUT_MS,
     };
 
-    return attachNormalizedConditions(
-      {
-        actionKind: "http",
-        targetPin: "",
-        actionOn: true,
-        httpRequest: normalizedReq,
-      },
+    return attachNormalizedTiming(
+      attachNormalizedConditions(
+        {
+          actionKind: "http",
+          targetPin: "",
+          actionOn: true,
+          httpRequest: normalizedReq,
+        },
+        action,
+        normalizeCondition,
+      ),
       action,
-      normalizeCondition,
+    );
+  }
+
+  if (action.actionKind === "notify") {
+    const tone =
+      action.notifyTone === "success" ||
+      action.notifyTone === "warning" ||
+      action.notifyTone === "error"
+        ? action.notifyTone
+        : "info";
+    const normalized: MacroAction = {
+      actionKind: "notify",
+      targetPin: "",
+      actionOn: true,
+      notifyMessage: String(action.notifyMessage ?? "").trim().slice(0, 200),
+      notifyTone: tone,
+    };
+
+    return attachNormalizedTiming(
+      attachNormalizedConditions(normalized, action, normalizeCondition),
+      action,
     );
   }
 
@@ -263,16 +320,19 @@ export function normalizeExtendedMacroAction(
 
     const stepDelta = isJsonNumber(action.stepDelta) ? Math.round(action.stepDelta) : 0;
 
-    return attachNormalizedConditions(
-      {
-        targetPin: String(action.targetPin ?? "").trim(),
-        actionOn: true,
-        analogMode: "step",
-        stepDelta,
-        stepUnit,
-      },
+    return attachNormalizedTiming(
+      attachNormalizedConditions(
+        {
+          targetPin: String(action.targetPin ?? "").trim(),
+          actionOn: true,
+          analogMode: "step",
+          stepDelta,
+          stepUnit,
+        },
+        action,
+        normalizeCondition,
+      ),
       action,
-      normalizeCondition,
     );
   }
 
@@ -285,7 +345,27 @@ export function normalizeExtendedMacroAction(
 
     if (action.powerToggle) normalizedAction.powerToggle = true;
 
-    return attachNormalizedConditions(normalizedAction, action, normalizeCondition);
+    return attachNormalizedTiming(
+      attachNormalizedConditions(normalizedAction, action, normalizeCondition),
+      action,
+    );
+  }
+
+  if (action.analogMode === "effect") {
+    const normalizedAction: MacroAction = {
+      targetPin: String(action.targetPin ?? "").trim(),
+      actionOn: true,
+      analogMode: "effect",
+      effectConfig: normalizeRuleEffectConfig(
+        action.effectConfig,
+        action.effectConfig?.effectType === "fade",
+      ),
+    };
+
+    return attachNormalizedTiming(
+      attachNormalizedConditions(normalizedAction, action, normalizeCondition),
+      action,
+    );
   }
 
   return null;
