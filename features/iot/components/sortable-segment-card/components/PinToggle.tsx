@@ -7,8 +7,14 @@ import CardFooter from "./CardFooter";
 
 type PinToggleButtonProps = Pick<
   ComponentPropsWithoutRef<"button">,
-  "onClick" | "onPointerDown" | "onPointerUp" | "onPointerLeave" | "onPointerCancel"
->;
+  | "onClick"
+  | "onPointerDown"
+  | "onPointerUp"
+  | "onPointerLeave"
+  | "onPointerCancel"
+  | "onLostPointerCapture"
+  | "aria-busy"
+> & { "data-pin-pending"?: string };
 
 interface PinToggleProps {
   segment: SegmentData;

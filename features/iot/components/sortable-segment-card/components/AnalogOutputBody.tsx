@@ -39,6 +39,7 @@ interface AnalogOutputBodyProps {
   countdown?: number | null;
   onTogglePower: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onPowerPointerDown?: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  pending?: boolean;
   compactDisplay?: boolean;
 }
 
@@ -56,6 +57,7 @@ function AnalogOutputBody({
   countdown,
   onTogglePower,
   onPowerPointerDown,
+  pending = false,
   compactDisplay = false,
 }: AnalogOutputBodyProps) {
   const dashboard = useOptionalDashboardActions();
@@ -246,6 +248,8 @@ function AnalogOutputBody({
         <button
           type="button"
           onPointerDown={onPowerPointerDown}
+          aria-busy={pending || undefined}
+          data-pin-pending={pending ? "true" : undefined}
           onClick={onTogglePower}
           aria-pressed={effectiveOn}
           aria-label={`${segment.title} - ${effectiveOn ? "روشن" : "خاموش"} - ${effectiveOn ? "خاموش کردن" : "روشن کردن"}`}
@@ -273,6 +277,8 @@ function AnalogOutputBody({
             <button
               type="button"
               onPointerDown={onPowerPointerDown}
+              aria-busy={pending || undefined}
+              data-pin-pending={pending ? "true" : undefined}
               onClick={onTogglePower}
               title={segment.title}
               aria-label={`${segment.title} - ${effectiveOn ? "روشن" : "خاموش"} - ${effectiveOn ? "خاموش کردن" : "روشن کردن"}`}
@@ -362,6 +368,8 @@ function AnalogOutputBody({
         <button
           type="button"
           onPointerDown={onPowerPointerDown}
+          aria-busy={pending || undefined}
+          data-pin-pending={pending ? "true" : undefined}
           onClick={onTogglePower}
           aria-pressed={effectiveOn}
           aria-label={effectiveOn ? `خاموش کردن ${segment.title}` : `روشن کردن ${segment.title}`}

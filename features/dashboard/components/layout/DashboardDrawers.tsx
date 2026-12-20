@@ -5,11 +5,40 @@ import React from "react";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { useIoTStore } from "@/features/iot";
 
+function DrawerLoading({ open }: { open: boolean }) {
+  if (!open) return null;
+
+  return (
+    <div
+      role="status"
+      className="pointer-events-none fixed inset-x-0 top-16 z-50 mx-auto w-fit rounded-xl bg-background px-4 py-2 text-sm text-foreground shadow-lg"
+    >
+      در حال باز کردن پنل…
+    </div>
+  );
+}
+
+function AutomationsLoading() {
+  const open = useIoTStore((state) => state.isAutomationsMenuOpen);
+
+  return <DrawerLoading open={open} />;
+}
+
+function AuxNodeLoading() {
+  const open = useIoTStore((state) => state.isAuxNodeModalOpen);
+
+  return <DrawerLoading open={open} />;
+}
+
 const AutomationsDrawer = dynamic(() => import("@/features/iot/public/AutomationsDrawer"), {
   ssr: false,
+  loading: AutomationsLoading,
 });
 
-const AuxNodeModal = dynamic(() => import("@/features/iot/public/AuxNodeModal"), { ssr: false });
+const AuxNodeModal = dynamic(() => import("@/features/iot/public/AuxNodeModal"), {
+  ssr: false,
+  loading: AuxNodeLoading,
+});
 
 const DRAWER_UNMOUNT_DELAY_MS = 380;
 const MODAL_UNMOUNT_DELAY_MS = 320;
