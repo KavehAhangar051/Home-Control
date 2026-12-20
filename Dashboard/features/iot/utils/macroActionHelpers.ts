@@ -235,7 +235,8 @@ function attachNormalizedConditions(
 
 function attachNormalizedTiming(target: MacroAction, source: MacroAction): MacroAction {
   const rawType = source.actionType;
-  let actionType = rawType === 1 || rawType === 2 || rawType === 3 ? rawType : 0;
+  let actionType: NonNullable<MacroAction["actionType"]> =
+    rawType === 1 || rawType === 2 || rawType === 3 ? rawType : 0;
 
   if (actionType === 2 && source.actionKind !== undefined && source.actionKind !== "segment") {
     actionType = 0;
