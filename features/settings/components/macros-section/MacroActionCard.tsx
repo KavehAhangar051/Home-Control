@@ -448,9 +448,14 @@ export function MacroActionCard({
                   onClick={() => onChange({ actionOn: true, powerToggle: true, targetValue: undefined })}
                   className="min-h-10 w-full text-xs font-semibold sm:min-h-9 sm:text-sm"
                 >
-                  Toggle
+                  تغییر وضعیت
                 </Button>
               </div>
+              {action.powerToggle && (
+                <p className="text-[11px] leading-5 text-text-muted">
+                  وضعیت فعلی خروجی در لحظه اجرای دکمه معکوس می‌شود.
+                </p>
+              )}
             </fieldset>
             )}
             </div>
