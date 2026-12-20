@@ -824,7 +824,7 @@ async function executeMacroActionNow(
         maxDuty;
       nextDuty = nextState ? clampAnalogValue(restoredDuty, resolution) : 0;
     } else if (explicitTargetValue !== undefined) {
-      nextDuty = clampAnalogValue(action.targetValue, resolution);
+      nextDuty = clampAnalogValue(explicitTargetValue, resolution);
     } else {
       nextDuty = action.actionOn ? maxDuty : 0;
     }
