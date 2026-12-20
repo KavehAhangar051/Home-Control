@@ -34,7 +34,8 @@ export default function DndGridWorkspace(props: IoTWorkspaceProps) {
       sensors={(defaults) => [
         ...defaults.filter((sensor) => sensor !== PointerSensor),
         PointerSensor.configure({
-          activationConstraints: [new PointerActivationConstraints.Distance({ value: 5 })],
+          // Give native vertical scrolling a chance to win over accidental drags on touch.
+          activationConstraints: [new PointerActivationConstraints.Distance({ value: 12 })],
         }),
       ]}
       onDragStart={handleDragStart}
