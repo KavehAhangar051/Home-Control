@@ -1051,12 +1051,11 @@ function collectCustomCommandActions(
   for (let i = 0; i < actions.length; i++) {
     const action = actions[i];
 
-    if (action.targetPin?.trim()) {
-      recordPinCandidate(action.targetPin, action.actionOn ?? true);
-      continue;
-    }
+    // A macro target takes precedence if malformed/legacy data contains both fields;
+    // otherwise the macro's first pin could run instead of the requested macro.
+    if (action.targetMacro?.trim()) {
+      if (!macros?.length) continue;
 
-    if (action.targetMacro && macros?.length) {
       if (!macroMap) {
         macroMap = new Map();
 
@@ -1079,6 +1078,8 @@ function collectCustomCommandActions(
           }
         }
       }
+    } else if (action.targetPin?.trim()) {
+      recordPinCandidate(action.targetPin, action.actionOn ?? true);
     }
   }
 
