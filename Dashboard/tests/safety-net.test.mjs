@@ -344,13 +344,15 @@ describe("Phase 1 Safety Net: Cloudflare Worker Config & API Client", () => {
 
       assert.equal(useIoTStore.getState().segments.length, 3);
       assert.deepEqual(useIoTStore.getState().groupsOrder, ["ESP", "Hall"]);
-      assert.equal(useIoTStore.getState().selectedGroupFilter, null);
+      // A config refresh must not reset the user-controlled group filter.
+      assert.equal(useIoTStore.getState().selectedGroupFilter, "StaleGroup");
 
       // Re-applying preserves browser-local ordering for active groups.
       useIoTStore.getState().setGroupsOrder(["Hall", "ESP"]);
       useIoTStore.getState().applyEspConfig(espPayloadConfig);
       assert.deepEqual(useIoTStore.getState().groupsOrder, ["Hall", "ESP"]);
     } finally {
+      useIoTStore.getState().setSelectedGroupFilter(null);
       setCloudflareWorkerUrl(originalUrl);
     }
   });

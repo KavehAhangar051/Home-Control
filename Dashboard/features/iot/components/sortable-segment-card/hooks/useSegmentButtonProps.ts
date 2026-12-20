@@ -1,5 +1,9 @@
 import type React from "react";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import {
+  isPinPending,
+  subscribePinFeedback,
+} from "@/features/iot/hooks/achaemenidState/pinFeedback";
 import { triggerHaptic } from "@/lib/haptics";
 
 interface UseSegmentButtonPropsParams {
@@ -94,7 +98,14 @@ export default function useSegmentButtonProps({
     };
   }, [mode, pin]);
 
-  return useMemo(() => {
+  const subscribe = useCallback((notify: () => void) => subscribePinFeedback(pin, notify), [pin]);
+  const pending = useSyncExternalStore(
+    subscribe,
+    () => isPinPending(pin),
+    () => false,
+  );
+
+  const handlers = useMemo(() => {
     const clearTouchHoldTimer = () => {
       if (pushHoldTimerRef.current !== null) {
         clearTimeout(pushHoldTimerRef.current);
@@ -349,4 +360,13 @@ export default function useSegmentButtonProps({
       },
     };
   }, [mode]);
+
+  return useMemo(
+    () => ({
+      ...handlers,
+      "aria-busy": pending || undefined,
+      "data-pin-pending": pending ? ("true" as const) : undefined,
+    }),
+    [handlers, pending],
+  );
 }

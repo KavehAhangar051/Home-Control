@@ -1,5 +1,7 @@
 "use client";
 
+import { finishPinFeedback, setPinFeedback } from "./pinFeedback";
+
 import { useCallback, useEffect, useRef } from "react";
 import type { Macro, UiToastAction, UiToastType } from "@/features/iot/hooks/store/types";
 import type { MacroAction } from "@/features/iot/services/config/types";
@@ -16,11 +18,9 @@ import {
   isAnalogOutputSegment,
   percentToAnalogDuty,
 } from "@/features/iot/utils/analogOutput";
+import { getCompositeDeviceMemberIds } from "@/features/iot/utils/compositeDevices.usage";
 import { getDashboardInputEvents } from "@/features/iot/utils/dashboardInputEvents";
-import {
-  EFFECT_PEAK_CURRENT,
-  normalizeRuleEffectConfig,
-} from "@/features/iot/utils/outputDevice";
+import { EFFECT_PEAK_CURRENT, normalizeRuleEffectConfig } from "@/features/iot/utils/outputDevice";
 import { normalizeMacroHttpRequest } from "@/features/iot/utils/macroActionHelpers";
 import type { MacroExecutionPlan } from "@/features/iot/utils/macroEngine";
 import {
@@ -124,15 +124,18 @@ function scheduleDashboardMacroTimeout(
 ): void {
   if (run.cancelled) return;
 
-  const timer = setTimeout(() => {
-    run.timers.delete(timer);
+  const timer = setTimeout(
+    () => {
+      run.timers.delete(timer);
 
-    if (run.cancelled) return;
-    void Promise.resolve(callback()).catch((error) => {
-      console.error("[Dashboard macro] Scheduled action failed:", error);
-      completeDashboardMacroTask(run);
-    });
-  }, Math.max(0, delayMs));
+      if (run.cancelled) return;
+      void Promise.resolve(callback()).catch((error) => {
+        console.error("[Dashboard macro] Scheduled action failed:", error);
+        completeDashboardMacroTask(run);
+      });
+    },
+    Math.max(0, delayMs),
+  );
 
   run.timers.add(timer);
 }
@@ -164,22 +167,36 @@ function playPinToggleSound(isOn: boolean): void {
 // Prevent an older asynchronous send completion from overwriting a newer intent.
 // Eviction fails closed: an evicted completion is no longer current and cannot update state.
 const activePinAttempts = new Map<string, symbol>();
+// Intent is distinct from the last locally accepted/observed state and expires with its attempt.
+const pendingLightingSwitchIntents = new Map<
+  string,
+  { token: symbol; target: boolean; observed: boolean | undefined }
+>();
 
-function beginPinAttempt(pin: string): symbol {
+function beginPinAttempt(pin: string, showFeedback = false): symbol {
   if (!activePinAttempts.has(pin) && activePinAttempts.size >= 512) {
     const oldest = activePinAttempts.keys().next().value;
 
-    if (oldest !== undefined) activePinAttempts.delete(oldest);
+    if (oldest !== undefined) {
+      activePinAttempts.delete(oldest);
+      pendingLightingSwitchIntents.delete(oldest);
+      setPinFeedback(oldest, null);
+    }
   }
 
   const token = Symbol(pin);
+  pendingLightingSwitchIntents.delete(pin);
   activePinAttempts.set(pin, token);
+  setPinFeedback(pin, showFeedback ? token : null);
 
   return token;
 }
 
 function endPinAttempt(pin: string, token: symbol): void {
   if (activePinAttempts.get(pin) === token) activePinAttempts.delete(pin);
+  if (pendingLightingSwitchIntents.get(pin)?.token === token)
+    pendingLightingSwitchIntents.delete(pin);
+  finishPinFeedback(pin, token);
 }
 
 type SetPinsStateFn = (
@@ -316,7 +333,7 @@ export async function executeSinglePinUpdate(
 
   const initialState = store.pinsState[pin];
   const initialAnalog = store.pinsAnalogValue[pin];
-  const attempt = beginPinAttempt(pin);
+  const attempt = beginPinAttempt(pin, origin === "ui" && !preventMqtt);
   beginLoading();
 
   try {
@@ -786,7 +803,9 @@ async function executeMacroActionNow(
   if (run.cancelled) return { delivered: false };
 
   if (action.actionKind === "notify") {
-    const message = String(action.notifyMessage ?? "").trim().slice(0, 200);
+    const message = String(action.notifyMessage ?? "")
+      .trim()
+      .slice(0, 200);
 
     if (!message) return { delivered: false };
     useIoTStore.getState().showToast(message, action.notifyTone ?? "info");
@@ -821,9 +840,7 @@ async function executeMacroActionNow(
 
   const analog = isAnalogOutputSegment(segment);
 
-  const explicitTargetValue = isJsonNumber(action.targetValue)
-    ? action.targetValue
-    : undefined;
+  const explicitTargetValue = isJsonNumber(action.targetValue) ? action.targetValue : undefined;
 
   let nextState = action.powerToggle ? !currentState : Boolean(action.actionOn);
   let nextDuty = currentDuty;
@@ -846,10 +863,7 @@ async function executeMacroActionNow(
     } else if (mode === "power") {
       nextState = action.powerToggle ? !currentState : Boolean(action.actionOn);
 
-      const restoredDuty =
-        store.pinsLastNonZeroValue[pin] ??
-        segment.lastNonZeroValue ??
-        maxDuty;
+      const restoredDuty = store.pinsLastNonZeroValue[pin] ?? segment.lastNonZeroValue ?? maxDuty;
 
       nextDuty = nextState ? clampAnalogValue(restoredDuty, resolution) : 0;
     } else if (explicitTargetValue !== undefined) {
@@ -984,7 +998,8 @@ async function runMacroLightingEffect(
   const maxEffectDuty = analog ? percentToAnalogDuty(maxPercent, resolution) : maxDuty;
   const startAt = Date.now();
   const effectCycleMs = fx.effectType === "fade" && analog ? fx.intervalMs : fx.intervalMs * 2;
-  const repeatLimit = fx.repeatCount > 0 ? effectCycleMs * fx.repeatCount : Number.POSITIVE_INFINITY;
+  const repeatLimit =
+    fx.repeatCount > 0 ? effectCycleMs * fx.repeatCount : Number.POSITIVE_INFINITY;
 
   const durationLimit =
     action.actionType === 2 ? Math.max(1, action.delay ?? 1) * 1000 : Number.POSITIVE_INFINITY;
@@ -1017,7 +1032,9 @@ async function runMacroLightingEffect(
       : fx.endBehavior === "off"
         ? 0
         : fx.endBehavior === "on"
-          ? initialDuty > 0 ? initialDuty : maxEffectDuty
+          ? initialDuty > 0
+            ? initialDuty
+            : maxEffectDuty
           : initialDuty;
 
     if (analog) {
@@ -1262,7 +1279,10 @@ async function scheduleDashboardMacroAction(
         );
 
         if (!restored && !run.cancelled) {
-          showToast("وضعیت خروجی در مدت اجرا تغییر کرده است؛ بازگشت خودکار برای جلوگیری از بازنویسی تغییر جدید انجام نشد.", "warning");
+          showToast(
+            "وضعیت خروجی در مدت اجرا تغییر کرده است؛ بازگشت خودکار برای جلوگیری از بازنویسی تغییر جدید انجام نشد.",
+            "warning",
+          );
         }
 
         finish();
@@ -1277,7 +1297,6 @@ async function scheduleDashboardMacroAction(
 
   return result.delivered;
 }
-
 
 export interface MacroExecutionOutcome {
   plan: MacroExecutionPlan;
@@ -1560,12 +1579,40 @@ export function usePinOperations() {
 
   const handleTogglePin = useCallback(
     async (pin: string, origin: CommandOrigin) => {
-      const currentState = useIoTStore.getState().pinsState[pin];
-      const nextState = !currentState;
+      const store = useIoTStore.getState();
+      const currentState = store.pinsState[pin];
+      const matches = store.segments.filter((segment) => segment.pin === pin);
+      const segment = matches[0];
+      // Do not infer safety for unclassified outputs, push buttons, timers, or composite members.
+      const isOrdinaryLightingSwitch =
+        origin === "ui" &&
+        matches.length === 1 &&
+        segment?.type === "gpio_toggle" &&
+        segment.mode !== "push" &&
+        segment.outputCategory === "lighting" &&
+        !segment.auto_off &&
+        !store.compositeDevices.some((device) =>
+          getCompositeDeviceMemberIds(device).includes(segment.id),
+        );
+      const intent = isOrdinaryLightingSwitch ? pendingLightingSwitchIntents.get(pin) : undefined;
+      const base =
+        intent && activePinAttempts.get(pin) === intent.token && intent.observed === currentState
+          ? intent.target
+          : currentState;
+      const nextState = !base;
 
       playPinToggleSound(nextState);
-
-      return updatePinOnServer(pin, nextState, origin, false);
+      const previousAttempt = activePinAttempts.get(pin);
+      const result = updatePinOnServer(pin, nextState, origin, false);
+      const attempt = activePinAttempts.get(pin);
+      if (isOrdinaryLightingSwitch && attempt && attempt !== previousAttempt) {
+        pendingLightingSwitchIntents.set(pin, {
+          token: attempt,
+          target: nextState,
+          observed: currentState,
+        });
+      }
+      return result;
     },
     [updatePinOnServer],
   );

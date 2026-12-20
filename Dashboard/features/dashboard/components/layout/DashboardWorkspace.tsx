@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import React, { useDeferredValue, useEffect, useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import { PageTransition } from "@/components/animate-ui/primitives/effects/page-transition";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
@@ -35,6 +35,7 @@ const WORKSPACE_VIEW_ORDER = [
 
 const IoTWorkspace = dynamic(() => import("@/features/iot/public/IoTWorkspace"), {
   ssr: false,
+  loading: () => <WorkspaceSectionSkeleton />,
 });
 
 // Keep the first-visit welcome content server-rendered so the page's primary
@@ -193,7 +194,6 @@ export default function DashboardWorkspace() {
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
-  const shouldAnimateWorkspace = animationsEnabled;
 
   const segments = useIoTStore((s) => s.segments);
   const compositeDevices = useIoTStore((s) => s.compositeDevices);
@@ -204,8 +204,7 @@ export default function DashboardWorkspace() {
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
   const groupsCols = useIoTStore((s) => s.groupsCols);
   const workspaceDisplayMode = useIoTStore((s) => s.workspaceDisplayMode);
-  const deferredDisplayMode = useDeferredValue(workspaceDisplayMode);
-  const displayedDisplayMode = shouldAnimateWorkspace ? deferredDisplayMode : workspaceDisplayMode;
+  const displayedDisplayMode = workspaceDisplayMode;
 
   const safeWorkspaceView =
     !activeUser || canAccessWorkspaceView(activeUser, activeWorkspaceView)
@@ -257,6 +256,8 @@ export default function DashboardWorkspace() {
       pageKey={safeWorkspaceView}
       pageOrder={WORKSPACE_VIEW_ORDER}
       effect="flow"
+      mode="compositor"
+      duration={120}
       name="workspace-page"
       className={isFullHeightWorkspace ? "flex min-h-0 h-full w-full flex-1 flex-col" : "w-full"}
     >
@@ -282,8 +283,9 @@ export default function DashboardWorkspace() {
           onTouchCancel={isTrellisMode ? undefined : onTouchCancel}
         >
           <div
-            className={`flex-1 flex flex-col items-center text-center mx-auto w-full relative ${isTrellisMode ? "min-h-0 h-full justify-start gap-0" : "justify-center"
-              }`}
+            className={`flex-1 flex flex-col items-center text-center mx-auto w-full relative ${
+              isTrellisMode ? "min-h-0 h-full justify-start gap-0" : "justify-center"
+            }`}
           >
             <h1 className="sr-only">نمای خانه و کنترل تجهیزات هوشمند</h1>
             <HomeWorkspaceMainContent
