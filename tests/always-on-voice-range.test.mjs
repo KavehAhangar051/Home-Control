@@ -21,7 +21,7 @@ describe("Native voice generators — far-field room capture & utterance continu
       assert.match(javaCode, /requiredOnset = \(subNow < wakeArmedUntilMs \|\| strongSpeechFrame\) \? 1 : SPEECH_ONSET_FRAMES/);
       assert.match(javaCode, /private static final int PRE_ROLL_FRAMES = 12;/);
       assert.match(javaCode, /SILENCE_END_STANDARD_MS = 620L/);
-      assert.match(javaCode, /if \(useSilero\) \{\s+sileroNeedsReset = true;\s+speechOnset = sileroVadGate\.acceptPcm16/);
+      assert.match(javaCode, /if \(useSilero\) \{\s+sileroNeedsReset = true;\s+VoiceAudioDsp\.recordSileroFrameEvaluated\(\);\s+speechOnset = sileroVadGate\.acceptPcm16/);
       assert.match(javaCode, /voiceActive = sileroVadGate\.acceptPcm16\(readChunk, offset, subLen\)/);
     } finally {
       await rm(tmpDir, { recursive: true, force: true });
@@ -37,7 +37,7 @@ describe("Native voice generators — far-field room capture & utterance continu
 
       assert.match(dspCode, /package com\.example\.testvoice/);
       assert.match(dspCode, /fun preGain\(/);
-      assert.match(dspCode, /val maxGain = if \(hardwareAgcActive\) 3\.2 else 6\.0/);
+      assert.match(dspCode, /val maxGain = if \(hardwareAgcActive\) 3\.2 else 10\.0/);
       assert.match(dspCode, /coerceIn\(1\.0, maxGain\)/);
       assert.doesNotMatch(dspCode, /if \(!speechBand \|\| power < 40\.0 \* 40\.0 \|\| power < floorPower \* 2\.56\) return 1\.0/);
       assert.match(pluginCode, /@CapacitorPlugin\(name = "KotlinVoice"\)/);
@@ -52,9 +52,9 @@ describe("Native voice generators — far-field room capture & utterance continu
       await prepareSileroVadGate(tmpDir, "com.example.testvoice");
       const vadCode = await readFile(path.join(tmpDir, "SileroVadGate.kt"), "utf8");
 
-      assert.match(vadCode, /"quiet" -> 0\.34f/);
-      assert.match(vadCode, /else -> 0\.42f/);
-      assert.match(vadCode, /"noisy" -> 0\.56f/);
+      assert.match(vadCode, /"quiet" -> 0\.30f/);
+      assert.match(vadCode, /else -> 0\.38f/);
+      assert.match(vadCode, /"noisy" -> 0\.52f/);
     } finally {
       await rm(tmpDir, { recursive: true, force: true });
     }

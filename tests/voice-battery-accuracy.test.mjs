@@ -23,8 +23,8 @@ describe("Native voice battery & latency architecture contracts", () => {
     assert.match(serviceSrc, /VoiceAudioDsp\.computeBatchAcousticStats\(/);
     assert.match(serviceSrc, /batchMeanSq < batchQuietPowerSq && batchPeakAc < batchQuietPeak/);
 
-    // Always-on idle microphone reads are capped at 128ms, including screen-off listening.
-    assert.match(serviceSrc, /IDLE_BATCH_FRAMES = 4; \/\/ Cap blocking idle reads at 128ms/);
+    // Always-on idle microphone reads are capped at 64ms, including screen-off listening.
+    assert.match(serviceSrc, /IDLE_BATCH_FRAMES = 2; \/\/ Cap blocking idle reads at 64ms/);
     assert.match(serviceSrc, /desiredReadSamples = FRAME_SAMPLES \* IDLE_BATCH_FRAMES/);
     assert.doesNotMatch(serviceSrc, /DEEP_IDLE_BATCH_FRAMES|ULTRA_IDLE_BATCH_FRAMES/);
 
@@ -49,13 +49,13 @@ describe("Native voice battery & latency architecture contracts", () => {
 
     // Faster endpointing thresholds
     assert.match(serviceSrc, /COMMAND_PARTIAL_PROBE_INTERVAL_MS = 64L/);
-    assert.match(serviceSrc, /WAKE_PARTIAL_PROBE_INTERVAL_MS = 64L/);
+    assert.match(serviceSrc, /WAKE_PARTIAL_PROBE_INTERVAL_MS = 48L/);
     assert.match(serviceSrc, /decoder\.waitingForWake\s+\? WAKE_PARTIAL_PROBE_INTERVAL_MS\s+: COMMAND_PARTIAL_PROBE_INTERVAL_MS/);
     assert.match(serviceSrc, /SILENCE_END_FAST_MS = 200L/);
     assert.match(serviceSrc, /SILENCE_END_STABLE_PARTIAL_MS = 160L/);
     assert.match(serviceSrc, /stablePartialHits >= 2[\s\S]*SILENCE_END_STABLE_PARTIAL_MS/);
-    assert.match(serviceSrc, /partialMatch == 1\)[\s\S]*wakeArmedUntilMs = nowMs \+ WAKE_ARMED_WINDOW_MS/);
-    assert.match(serviceSrc, /else if \(wakeOnlyDetected\)[\s\S]*wakeArmedUntilMs = nowMs \+ WAKE_ARMED_WINDOW_MS/);
+    assert.match(serviceSrc, /partialMatch == 1\)[\s\S]*wakeArmedUntilMs = SystemClock\.elapsedRealtime\(\) \+ WAKE_ARMED_WINDOW_MS/);
+    assert.match(serviceSrc, /else if \(wakeOnlyDetected\)[\s\S]*wakeArmedUntilMs = SystemClock\.elapsedRealtime\(\) \+ WAKE_ARMED_WINDOW_MS/);
     assert.match(serviceSrc, /recordAlwaysOnRecognitionLatencyMs\(/);
     assert.match(serviceSrc, /recordAlwaysOnDispatchQueueMs\(/);
     assert.match(bridgeSrc, /native-result-to-action-dispatch=/);
@@ -91,8 +91,9 @@ describe("Native voice battery & latency architecture contracts", () => {
     // Speaker verification trims silence before embedding extraction
     assert.match(speakerSrc, /VoiceAudioDsp\.trimSilenceBounds\(/);
 
-    // Vosk 5-best alternatives in both always-on and push-to-talk
-    assert.match(serviceSrc, /setMaxAlternatives\(5\)/);
+    // Vosk 3-best alternatives in always-on (2-best for wake) and 5-best in push-to-talk
+    assert.match(serviceSrc, /setMaxAlternatives\(3\)/);
+    assert.match(serviceSrc, /wake\.setMaxAlternatives\(2\)/);
     assert.match(permsSrc, /setMaxAlternatives\(5\)/);
 
     // Hardware AGC aware preGain avoids double-AGC clipping
@@ -130,7 +131,7 @@ describe("Persian voice grammar & N-best accuracy", () => {
     assert.ok(hints.includes("های خانه"), "expected colloquial های wake variant");
     assert.ok(hints.includes("ای خونه"), "expected colloquial خونه wake variant");
     assert.ok(!hints.includes("دما روشن کن"), "read-only analog sensors must stay excluded");
-    assert.ok(hints.length <= 260, `expected <= 260 entries by default, got ${hints.length}`);
+    assert.ok(hints.length <= 320, `expected <= 320 entries by default, got ${hints.length}`);
   });
 
   it("promotes a stronger N-best candidate cleanly without double dispatch and respects conversation guard", () => {

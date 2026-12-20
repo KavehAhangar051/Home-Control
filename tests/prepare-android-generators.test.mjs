@@ -108,16 +108,17 @@ describe("Android native source generators", () => {
       assert.match(asr, /finally \{\s+stream.release\(\)/);
       assert.doesNotMatch(service, /org\.vosk\.android\.SpeechService|OfflineRecognizer/);
       assert.ok(plugin.includes('result.put("hasActiveModel", hasActiveModel())'));
+      assert.ok(plugin.includes("return getActiveSpeechModelDirectory() != null;"));
       assert.ok(
         plugin.includes(
-          "return selectedSherpaDirectory() != null || getActiveSpeechModelDirectory() != null",
+          "return selectedSherpaDirectory() != null || hasActiveModel() || SpeechRecognizer.isRecognitionAvailable(getContext())",
         ),
       );
       assert.match(
         plugin,
         /startAlwaysOnVoice\(PluginCall call\)[^{]*\{[\s\S]*?if \(!hasActiveModel\(\)\)/,
       );
-      assert.match(plugin, /modelDir == null && selectedSherpaDirectory\(\) == null/);
+      assert.match(plugin, /if \(context == null \|\| modelDir == null\)/);
       assert.match(
         plugin,
         /if \(sherpaDir != null\)[^}]*new SherpaPushToTalk[^}]*return;\s+}\s+if \(activeModelDirectory != null\) \{\s+startVoskSpeechRecognition/,
@@ -190,7 +191,7 @@ describe("Android native source generators", () => {
       assert.match(service, /boolean useSilero = sileroVadGate\.isAvailable\(\)/);
       assert.match(
         service,
-        /if \(useSilero\) \{\s+sileroNeedsReset = true;\s+voiceActive = sileroVadGate\.acceptPcm16\(readChunk, offset, subLen\);\s+\} else \{[\s\S]+voiceActive = gainedPower >= \(dynamicThresholdSq \* 0\.45\) && speechLikeBand/,
+        /if \(useSilero\) \{\s+sileroNeedsReset = true;\s+VoiceAudioDsp\.recordSileroFrameEvaluated\(\);\s+voiceActive = sileroVadGate\.acceptPcm16\(readChunk, offset, subLen\);\s+\} else \{[\s\S]+voiceActive = gainedPower >= \(dynamicThresholdSq \* 0\.45\) && speechLikeBand/,
       );
       assert.match(service, /gainedPower >= dynamicThresholdSq && speechLikeBand/);
       assert.match(
@@ -201,8 +202,8 @@ describe("Android native source generators", () => {
         service,
         /finally \{[\s\S]*sileroVadGate\.close\(\);[\s\S]*decoder\.close\(\);[\s\S]*engines\.close/,
       );
-      assert.ok(service.includes("new VoiceAudioDsp.PcmRingBuffer(6 * SAMPLE_RATE)"));
-      assert.ok(service.includes("VoiceAudioDsp.buildWakeGrammarJson(label)"));
+      assert.ok(service.includes("new VoiceAudioDsp.PcmRingBuffer(3 * SAMPLE_RATE)"));
+      assert.ok(service.includes("VoiceAudioDsp.buildWakeGrammarJson(label, wakeAliasesJson)"));
       assert.ok(service.includes("waitingForWake = wakeRecognizer != null && !armedAtOnset"));
       assert.ok(service.includes("ringBuffer.drainInto(replayFrame)"));
       const decoder = service.slice(
@@ -215,10 +216,10 @@ describe("Android native source generators", () => {
       assert.match(decoder, /stableWakeOnlyPartialHits >= 2/);
       assert.match(decoder, /partialMatch == 2 \|\| stableWakeOnly/);
       assert.match(decoder, /finalWakeOnly = match == 1/);
-      assert.match(decoder, /return wake && replay\(full, nowMs\)/);
+      assert.match(decoder, /if \(wake\) \{[\s\S]+return replay\(full, nowMs\);\s+\}/);
       assert.match(
         decoder,
-        /wakeDetected\(wakeRecognizer.getFinalResult\(\)\)\) return;\s+replay\(full, nowMs\)/,
+        /wakeDetected\(wakeRecognizer.getFinalResult\(\)\)\) return;[\s\S]+if \(finalWakeOnly\)[\s\S]+return;\s+\}\s+replay\(full, nowMs\)/,
       );
       assert.doesNotMatch(
         decoder,
@@ -250,7 +251,7 @@ describe("Android native source generators", () => {
       );
       assert.match(gate, /vad.acceptWaveform\(frame\)[\s\S]*vad.isSpeechDetected\(\)/);
       assert.match(gate, /detector = null[\s\S]*vad.release\(\)/);
-      assert.match(dsp, /power < 12\.0 \* 12\.0/);
+      assert.match(dsp, /power < 8\.0 \* 8\.0/);
       assert.ok(dsp.includes("(targetRms / kotlin.math.sqrt(power)).coerceIn(1.0, maxGain)"));
       assert.ok(dsp.includes("kotlin.math.abs(x) - 24576.0"));
       assert.ok(
@@ -294,12 +295,11 @@ describe("Android native source generators", () => {
       );
       assert.match(
         service,
-        /String remainder = VoiceAudioDsp.extractAfterWakeWord\(cand, wakeLabel\);[\s\S]*?nativeCandidates.add\(remainder\);[\s\S]*?dispatchCandidates\(webCandidates, wakeLabel, true, nativeCandidates\)/,
+        /String remainder = VoiceAudioDsp\.extractAfterWakeWord\(cand, wakeLabel\);[\s\S]*?nativeCandidates\.add\(remainder\);[\s\S]*?dispatchCandidates\(\s*webCandidates,\s*wakeLabel,\s*true,\s*nativeCandidates,/,
       );
-      assert.ok(
-        service.includes(
-          "ClosedVoiceDispatch.dispatch(getApplicationContext(), nativeCandidates, wakeLabel, wakeAlreadyVerified)",
-        ),
+      assert.match(
+        service,
+        /ClosedVoiceDispatch\.dispatchScored\(\s*getApplicationContext\(\), nativeCandidates, nativeScores, wakeLabel, wakeAlreadyVerified\)/,
       );
       assert.ok(
         closed.includes(

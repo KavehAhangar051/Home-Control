@@ -43,7 +43,7 @@ describe("Always-on Vosk latency and dispatch contract", () => {
         generated.service.indexOf("private final class UtteranceDecoder"),
         generated.service.indexOf("private boolean isPhoneCallActive"),
       );
-      assert.match(generated.service, /WAKE_PARTIAL_PROBE_INTERVAL_MS = 64L/);
+      assert.match(generated.service, /WAKE_PARTIAL_PROBE_INTERVAL_MS = 48L/);
       assert.match(generated.service, /COMMAND_PARTIAL_PROBE_INTERVAL_MS = 64L/);
       assert.match(
         generated.service,
@@ -70,7 +70,8 @@ describe("Always-on Vosk latency and dispatch contract", () => {
       assert.match(generated.closedDispatch, /states\.isNull\(pinKey\)/);
       assert.match(generated.closedDispatch, /awaitingDispatchState/);
       assert.match(generated.closedDispatch, /requestDispatchState\(\)/);
-      assert.match(generated.closedDispatch, /}, 4500L\)/);
+      assert.match(generated.closedDispatch, /STATES_CACHE_TTL_MS = 6000L/);
+      assert.match(generated.closedDispatch, /}, STATES_CACHE_TTL_MS\)/);
       assert.match(generated.closedDispatch, /if \(payload == null \|\| !awaitingDispatchState\) return;/);
       const prewarmBlock = generated.closedDispatch.slice(
         generated.closedDispatch.indexOf("private void prewarmSocket"),

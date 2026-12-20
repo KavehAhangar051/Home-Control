@@ -830,11 +830,11 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     }
 
     private boolean hasActiveModel() {
-        return selectedSherpaDirectory() != null || getActiveSpeechModelDirectory() != null;
+        return getActiveSpeechModelDirectory() != null;
     }
 
     private boolean hasSpeechRecognitionService() {
-        return hasActiveModel() || SpeechRecognizer.isRecognitionAvailable(getContext()) ||
+        return selectedSherpaDirectory() != null || hasActiveModel() || SpeechRecognizer.isRecognitionAvailable(getContext()) ||
             (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext()));
     }
 
@@ -2569,7 +2569,11 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     public void startAlwaysOnVoice(PluginCall call) {
         runOnMainThread(call, () -> {
             if (!hasActiveModel()) {
-                call.reject("برای فعال‌سازی گوش دادن همیشگی، ابتدا یک مدل محلی نصب و فعال کنید.");
+                if (selectedSherpaDirectory() != null) {
+                    call.reject("گوش دادن همیشگی فقط از مدل محلی Vosk پشتیبانی می‌کند؛ یک مدل Vosk نصب و فعال کنید.");
+                } else {
+                    call.reject("برای فعال‌سازی گوش دادن همیشگی، ابتدا یک مدل محلی Vosk نصب و فعال کنید.");
+                }
                 return;
             }
             boolean automatic = Boolean.TRUE.equals(call.getBoolean("automatic", false));
@@ -2601,8 +2605,12 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
     private void startAlwaysOnVoiceServiceInternal(PluginCall call) {
         Context context = getContext();
         File modelDir = getActiveSpeechModelDirectory();
-        if (context == null || (modelDir == null && selectedSherpaDirectory() == null)) {
-            call.reject("مدل فعال تشخیص گفتار پیدا نشد.");
+        if (context == null || modelDir == null) {
+            if (selectedSherpaDirectory() != null) {
+                call.reject("گوش دادن همیشگی فقط از مدل محلی Vosk پشتیبانی می‌کند؛ یک مدل Vosk نصب و فعال کنید.");
+            } else {
+                call.reject("مدل فعال Vosk برای گوش دادن همیشگی پیدا نشد.");
+            }
             return;
         }
         try {
@@ -2614,7 +2622,7 @@ public class AndroidRuntimePermissionsPlugin extends Plugin {
             speechModelPreferences().edit().putBoolean(AlwaysOnVoiceService.PREF_USER_STOP,false).apply();
             Intent serviceIntent = new Intent(context, AlwaysOnVoiceService.class);
             serviceIntent.setAction(AlwaysOnVoiceService.ACTION_START);
-            serviceIntent.putExtra(AlwaysOnVoiceService.EXTRA_MODEL_PATH, modelDir == null ? "" : modelDir.getCanonicalPath());
+            serviceIntent.putExtra(AlwaysOnVoiceService.EXTRA_MODEL_PATH, modelDir.getCanonicalPath());
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(serviceIntent);
             } else {

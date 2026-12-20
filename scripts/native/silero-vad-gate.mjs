@@ -44,6 +44,7 @@ export async function prepareSileroVadGate(sourceDirectory, packageName) {
   const source = String.raw`package ${packageName}
 
 import android.content.Context
+import android.util.Log
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
 import com.k2fsa.sherpa.onnx.Vad
 import com.k2fsa.sherpa.onnx.VadModelConfig
@@ -60,6 +61,7 @@ class SileroVadGate @JvmOverloads constructor(
     class ModelInfo(val source: String, val version: String, val sizeBytes: Long)
 
     companion object {
+        private const val TAG = "SileroVadGate"
         private const val WINDOW = 512
         const val MODEL = "silero_vad.onnx"
         const val RECOMMENDED_VERSION = "${models[0].version}"
@@ -68,6 +70,9 @@ class SileroVadGate @JvmOverloads constructor(
 ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${size}, "${sha256}")`).join(",\n")}
         )
         private val maxBytes = pins.maxOf { it.size }
+        private var cachedUserStamp: String = ""
+        private var cachedUserInfo: ModelInfo? = null
+        private var cachedAssetInfo: ModelInfo? = null
 
         private fun verified(stream: InputStream, copy: OutputStream? = null): Pin? {
             val digest = MessageDigest.getInstance("SHA-256")
@@ -89,14 +94,31 @@ ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${siz
             val file = File(context.filesDir, MODEL)
             try {
                 if (file.isFile && pins.any { it.size.toLong() == file.length() }) {
+                    val stamp = "${"$"}{file.length()}:${"$"}{file.lastModified()}"
+                    val cached = cachedUserInfo
+                    if (stamp == cachedUserStamp && cached != null) return cached
                     file.inputStream().use { verified(it) }?.let {
-                        return ModelInfo("user", it.version, it.size.toLong())
+                        return ModelInfo("user", it.version, it.size.toLong()).also { info ->
+                            cachedUserStamp = stamp
+                            cachedUserInfo = info
+                        }
                     }
+                    cachedUserStamp = ""
+                    cachedUserInfo = null
+                } else {
+                    cachedUserStamp = ""
+                    cachedUserInfo = null
                 }
-            } catch (_: java.io.IOException) {}
+            } catch (_: java.io.IOException) {
+                cachedUserStamp = ""
+                cachedUserInfo = null
+            }
+            cachedAssetInfo?.let { return it }
             try {
                 context.assets.open(MODEL).use { verified(it) }?.let {
-                    return ModelInfo("asset", it.version, it.size.toLong())
+                    return ModelInfo("asset", it.version, it.size.toLong()).also { info ->
+                        cachedAssetInfo = info
+                    }
                 }
             } catch (_: java.io.IOException) {}
             return ModelInfo("none", "", 0L)
@@ -111,6 +133,8 @@ ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${siz
                 }
                 synchronized(this) {
                     if (!temp.renameTo(File(context.filesDir, MODEL))) throw java.io.IOException("rename")
+                    cachedUserStamp = ""
+                    cachedUserInfo = null
                 }
                 return true
             } finally {
@@ -119,6 +143,8 @@ ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${siz
         }
 
         @JvmStatic @Synchronized fun deleteModel(context: Context) {
+            cachedUserStamp = ""
+            cachedUserInfo = null
             val file = File(context.filesDir, MODEL)
             if (file.exists() && !file.delete()) throw java.io.IOException("delete")
         }
@@ -141,10 +167,13 @@ ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${siz
                     sileroVadModelConfig = SileroVadModelConfig(
                         model = if (useFile) file.absolutePath else MODEL,
                         windowSize = WINDOW,
+                        minSpeechDuration = 0.06f,
+                        minSilenceDuration = 0.16f,
+                        maxSpeechDuration = 10.0f,
                         threshold = when (sensitivity) {
-                            "quiet" -> 0.34f
-                            "noisy" -> 0.56f
-                            else -> 0.42f
+                            "quiet" -> 0.30f
+                            "noisy" -> 0.52f
+                            else -> 0.38f
                         }
                     )
                 )
@@ -152,7 +181,8 @@ ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${siz
                 detector?.reset()
                 dirty = false
             }
-        } catch (_: Throwable) {
+        } catch (error: Throwable) {
+            Log.w(TAG, "init failed: ${"$"}{error.javaClass.simpleName}: ${"$"}{error.message}")
             close()
         }
     }
@@ -175,7 +205,8 @@ ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${siz
                 if (vad.isSpeechDetected()) detected = true
                 while (!vad.empty()) vad.pop()
             }
-        } catch (_: Throwable) {
+        } catch (error: Throwable) {
+            Log.w(TAG, "acceptPcm16 failed: ${"$"}{error.javaClass.simpleName}: ${"$"}{error.message}")
             close()
             return false
         }
@@ -189,7 +220,8 @@ ${models.map(({ version, size, sha256 }) => `            Pin("${version}", ${siz
         dirty = false
         try {
             detector?.reset()
-        } catch (_: Throwable) {
+        } catch (error: Throwable) {
+            Log.w(TAG, "reset failed: ${"$"}{error.javaClass.simpleName}: ${"$"}{error.message}")
             close()
         }
     }

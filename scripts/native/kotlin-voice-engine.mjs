@@ -29,7 +29,7 @@ object VoiceAudioDsp {
     }
 
     private const val MAX_GRAMMAR_ENTRIES = 320
-    private const val DC_BLOCK_POLE = 0.995f
+    private const val DC_BLOCK_POLE = 0.969f
     private const val FNV_OFFSET_BASIS = -3750763034362895579L // 0xcbf29ce484222325UL.toLong()
     private const val FNV_PRIME = 1099511628211L
 
@@ -77,6 +77,12 @@ object VoiceAudioDsp {
     private val lastAlwaysOnDispatchQueueMs = AtomicLong(-1L)
     private val lastAlwaysOnClosedActionSendMs = AtomicLong(-1L)
     private val warmGrammarReadyFlag = AtomicInteger(0)
+    private val sileroActiveFlag = AtomicInteger(0)
+    private val idleBatchesSkipped = AtomicLong(0L)
+    private val sileroFramesEvaluated = AtomicLong(0L)
+    private val wakeTriggers = AtomicLong(0L)
+    private val earlyUnkAborts = AtomicLong(0L)
+    private val lastWakeToCommandMs = AtomicLong(-1L)
 
     @JvmStatic
     fun setGrammarPrewarmListener(listener: GrammarPrewarmListener?) {
@@ -135,6 +141,54 @@ object VoiceAudioDsp {
 
     @JvmStatic
     fun isWarmGrammarReady(): Boolean = warmGrammarReadyFlag.get() == 1
+
+    @JvmStatic
+    fun setSileroActive(active: Boolean) {
+        sileroActiveFlag.set(if (active) 1 else 0)
+    }
+
+    @JvmStatic
+    fun isSileroActive(): Boolean = sileroActiveFlag.get() == 1
+
+    @JvmStatic
+    fun recordIdleBatchSkipped() {
+        idleBatchesSkipped.incrementAndGet()
+    }
+
+    @JvmStatic
+    fun getIdleBatchesSkipped(): Long = idleBatchesSkipped.get()
+
+    @JvmStatic
+    fun recordSileroFrameEvaluated() {
+        sileroFramesEvaluated.incrementAndGet()
+    }
+
+    @JvmStatic
+    fun getSileroFramesEvaluated(): Long = sileroFramesEvaluated.get()
+
+    @JvmStatic
+    fun recordWakeTriggered() {
+        wakeTriggers.incrementAndGet()
+    }
+
+    @JvmStatic
+    fun getWakeTriggers(): Long = wakeTriggers.get()
+
+    @JvmStatic
+    fun recordEarlyUnkAbort() {
+        earlyUnkAborts.incrementAndGet()
+    }
+
+    @JvmStatic
+    fun getEarlyUnkAborts(): Long = earlyUnkAborts.get()
+
+    @JvmStatic
+    fun recordWakeToCommandMs(latencyMs: Long) {
+        if (latencyMs >= 0L) lastWakeToCommandMs.set(latencyMs)
+    }
+
+    @JvmStatic
+    fun getLastWakeToCommandMs(): Long = lastWakeToCommandMs.get()
 
     @JvmStatic
     fun applyDcBlockInPlace(buffer: ShortArray, offset: Int, length: Int, dcState: FloatArray) {
@@ -323,18 +377,18 @@ object VoiceAudioDsp {
         hardwareAgcActive: Boolean = false
     ): Double {
         if (length <= 0) return 1.0
-        val minRoomPower = 14.0 * 14.0
-        val aboveRoomFloor = power >= minRoomPower && power > floorPower * 1.25
+        val minRoomPower = 10.0 * 10.0
+        val aboveRoomFloor = power >= minRoomPower && power > floorPower * 1.15
         if (!aboveRoomFloor && !speechBand) {
             return previous + (1.0 - previous) * 0.5
         }
-        if (power < 12.0 * 12.0) {
+        if (power < 8.0 * 8.0) {
             return previous + (1.0 - previous) * 0.5
         }
-        val maxGain = if (hardwareAgcActive) 3.2 else 6.0
+        val maxGain = if (hardwareAgcActive) 3.2 else 10.0
         val targetRms = if (hardwareAgcActive) 2400.0 else 3000.0
         val target = (targetRms / kotlin.math.sqrt(power)).coerceIn(1.0, maxGain)
-        val endGain = previous + (target - previous) * (if (target < previous) 0.72 else 0.40)
+        val endGain = previous + (target - previous) * (if (target < previous) 0.72 else 0.45)
         if (endGain <= 1.03 && previous <= 1.03) return 1.0
         val step = (endGain - previous) / length
         var gain = previous
@@ -651,9 +705,26 @@ object VoiceAudioDsp {
     }
 
     @JvmStatic
-    fun buildWakeGrammarJson(wakeLabel: String): String {
+    @JvmOverloads
+    fun buildWakeGrammarJson(wakeLabel: String, extraAliasesJson: String = ""): String {
         val label = wakeLabel.trim()
         val variants = linkedSetOf(label, normalizePersianFast(label))
+        if (extraAliasesJson.isNotBlank()) {
+            try {
+                val aliases = JSONArray(extraAliasesJson)
+                for (i in 0 until aliases.length()) {
+                    val alias = aliases.optString(i, "").trim()
+                    if (alias.isEmpty() || alias == "[unk]") continue
+                    variants.add(alias)
+                    val normalizedAlias = normalizePersianFast(alias)
+                    if (normalizedAlias.isNotEmpty() && normalizedAlias != "[unk]") {
+                        variants.add(normalizedAlias)
+                    }
+                }
+            } catch (_: Exception) {
+                // Ignore malformed alias JSON and keep base wake variants.
+            }
+        }
         for (form in variants.toList()) {
             if (form.endsWith("خانه")) variants.add(form.dropLast(4) + "خونه")
             if (form.endsWith("خونه")) variants.add(form.dropLast(4) + "خانه")
@@ -1158,6 +1229,12 @@ class KotlinVoicePlugin : Plugin() {
         result.put("lastAlwaysOnRecognitionLatencyMs", VoiceAudioDsp.getLastAlwaysOnRecognitionLatencyMs())
         result.put("lastAlwaysOnDispatchQueueMs", VoiceAudioDsp.getLastAlwaysOnDispatchQueueMs())
         result.put("lastAlwaysOnClosedActionSendMs", VoiceAudioDsp.getLastAlwaysOnClosedActionSendMs())
+        result.put("sileroActive", VoiceAudioDsp.isSileroActive())
+        result.put("idleBatchesSkipped", VoiceAudioDsp.getIdleBatchesSkipped())
+        result.put("sileroFramesEvaluated", VoiceAudioDsp.getSileroFramesEvaluated())
+        result.put("wakeTriggers", VoiceAudioDsp.getWakeTriggers())
+        result.put("earlyUnkAborts", VoiceAudioDsp.getEarlyUnkAborts())
+        result.put("lastWakeToCommandMs", VoiceAudioDsp.getLastWakeToCommandMs())
         result.put("hardwareNsAvailable", VoiceAudioDsp.isHardwareNsAvailable())
         result.put("hardwareAecAvailable", VoiceAudioDsp.isHardwareAecAvailable())
         call.resolve(result)
