@@ -73,7 +73,7 @@ function evaluateMacroConditionInternal(
 
         const hour = Number(part("hour"));
         const minute = Number(part("minute"));
-        const resolvedWeekday = weekdayByName.get(part("weekday"));
+        const resolvedWeekday = weekdayByName.get(part("weekday")) ?? Number.NaN;
 
         if (!Number.isInteger(resolvedWeekday) || !Number.isInteger(hour) || !Number.isInteger(minute)) {
           throw new Error("Unable to resolve zoned time.");
