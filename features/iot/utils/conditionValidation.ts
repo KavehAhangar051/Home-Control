@@ -20,6 +20,7 @@ export interface MacroSegmentSnapshot {
   pin: string;
   title: string;
   type: string;
+  outputCategory?: "lighting" | "other";
   state?: boolean;
   analogValue?: number;
   pwmResolution?: number;

@@ -25,7 +25,9 @@ export function MacroConditionEditor({
       conditionLogic={conditionLogic}
       segments={segments}
       allowTimeRange
+      allowInputEvent
       allowFailureMessage
+      maxConditions={16}
       animatedLogicSelector
       onChange={onChange}
     />

@@ -81,9 +81,9 @@ export interface MacroActionCondition {
   maxValue?: number;
 }
 
-export type MacroActionKind = "segment" | "http";
+export type MacroActionKind = "segment" | "http" | "notify";
 
-export type MacroAnalogMode = "set" | "step" | "power";
+export type MacroAnalogMode = "set" | "step" | "power" | "effect";
 
 export type MacroAnalogStepUnit = "percent" | "raw";
 
@@ -110,9 +110,20 @@ export interface MacroAction {
   actionKind?: MacroActionKind;
   targetPin: string;
   actionOn: boolean;
+  /** Dashboard-local schedule: 0 immediate, 1 delayed, 2 temporary, 3 periodic. */
+  actionType?: 0 | 1 | 2 | 3;
+  /** Delay/temporary duration/periodic total duration in seconds. */
+  delay?: number;
+  /** Periodic interval in seconds when actionType is 3. */
+  periodicIntervalSec?: number;
+  /** Browser-executed blink/fade configuration when analogMode is "effect". */
+  effectConfig?: RuleEffectConfig;
+  /** Dashboard toast message and tone when actionKind is "notify". */
+  notifyMessage?: string;
+  notifyTone?: "info" | "success" | "warning" | "error";
   /** Explicit PWM duty (`0..4095`) for `analog_output` targets; omitted/null for digital ON/OFF. */
   targetValue?: number | null;
-  /** Analog PWM operation mode: explicit value (`"set"`), incremental step (`"step"`), or ON/OFF/Toggle (`"power"`). */
+  /** Output mode: exact PWM (`"set"`), incremental PWM (`"step"`), ON/OFF/Toggle (`"power"`), or dashboard lighting effect (`"effect"`). */
   analogMode?: MacroAnalogMode;
   /** Signed step delta added/subtracted on click when `analogMode === "step"`. */
   stepDelta?: number;

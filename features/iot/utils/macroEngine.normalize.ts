@@ -18,6 +18,7 @@ import {
   MAX_ANALOG_OUTPUT_VALUE,
 } from "@/features/iot/utils/analogOutput";
 import { normalizeExtendedMacroAction } from "@/features/iot/utils/macroActionHelpers";
+import { normalizeRuleEffectConfig } from "@/features/iot/utils/outputDevice";
 import { isJsonNumber, isJsonObject } from "@/lib/json";
 import { isRangeOperator, parseClockTimeMinutes } from "./conditionValidation";
 import {
@@ -253,6 +254,37 @@ export function normalizeMacroRecord(raw: Macro): Macro {
         actionOn:
           clampedTargetValue !== undefined ? clampedTargetValue > 0 : Boolean(action.actionOn),
       };
+
+      if (action.actionKind === "segment") nextAction.actionKind = "segment";
+      if (action.analogMode === "set") nextAction.analogMode = "set";
+
+      const actionType =
+        action.actionType === 1 || action.actionType === 2 || action.actionType === 3
+          ? action.actionType
+          : 0;
+
+      if (actionType > 0) {
+        nextAction.actionType = actionType;
+        const rawDelay = isJsonNumber(action.delay) ? Math.round(action.delay) : 1;
+        nextAction.delay = Math.min(3600, Math.max(1, rawDelay));
+      }
+
+      if (actionType === 3) {
+        const rawInterval = isJsonNumber(action.periodicIntervalSec)
+          ? Math.round(action.periodicIntervalSec)
+          : 1;
+        nextAction.periodicIntervalSec = Math.min(3600, Math.max(1, rawInterval));
+        nextAction.delay = Math.max(nextAction.periodicIntervalSec, nextAction.delay ?? 10);
+      }
+
+      if (action.analogMode === "effect") {
+        nextAction.analogMode = "effect";
+        nextAction.actionOn = true;
+        nextAction.effectConfig = normalizeRuleEffectConfig(
+          action.effectConfig,
+          action.effectConfig?.effectType === "fade",
+        );
+      }
 
       if (clampedTargetValue !== undefined) {
         nextAction.targetValue = clampedTargetValue;

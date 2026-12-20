@@ -19,6 +19,7 @@ interface RuleEffectActionFieldsProps {
   index: number;
   isAnalog: boolean;
   value?: RuleEffectConfig;
+  executionTarget?: "hardware" | "dashboard";
   onChange: (next: RuleEffectConfig) => void;
 }
 
@@ -26,13 +27,14 @@ const BLINK_SPEED_PRESETS = [250, 500, 1000, 2000] as const;
 const FADE_SPEED_PRESETS = [1000, 1500, 2500, 4000] as const;
 
 /**
- * Shared ESP32 autonomous lighting effect editor for input condition rules
- * (`Blink` for digital/analog lighting outputs, smooth `Fade` for PWM outputs).
+ * Shared lighting effect editor for hardware rules and dashboard-side macros
+ * (`Blink` for digital/analog outputs, smooth `Fade` for PWM outputs).
  */
 export function RuleEffectActionFields({
   index,
   isAnalog,
   value,
+  executionTarget = "hardware",
   onChange,
 }: RuleEffectActionFieldsProps) {
   const baseId = useId();
@@ -55,9 +57,15 @@ export function RuleEffectActionFields({
   return (
     <div className="space-y-2 rounded-lg bg-accent3/5 p-2 text-[11px] sm:text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold text-accent3">افکت مستقل میکروکنترلر (عملیات {index})</span>
+        <span className="font-semibold text-accent3">
+          {executionTarget === "dashboard"
+            ? `افکت داشبوردی (عملیات ${index})`
+            : `افکت مستقل میکروکنترلر (عملیات ${index})`}
+        </span>
         <span className="text-[11px] text-text-muted">
-          حتی با بستن داشبورد روی ESP32 اجرا می‌شود
+          {executionTarget === "dashboard"
+            ? "تا باز بودن داشبورد اجرا می‌شود؛ زمان‌بندی ممکن است در پس‌زمینه با تأخیر همراه باشد."
+            : "حتی با بستن داشبورد روی ESP32 اجرا می‌شود"}
         </span>
       </div>
 
