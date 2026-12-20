@@ -2,6 +2,10 @@ import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { deviceTelemetryTracker } from "@/lib/iot/safety-boundary/device-telemetry-tracker";
 import { readKvSync } from "@/lib/localDb/indexedKv";
 import { logicalOutput, logicalOutputSnapshot } from "../../utils/outputPolarity";
+import {
+  recordAnalogInputTelemetry,
+  recordAnalogInputTelemetryValue,
+} from "../../utils/sensorTelemetry";
 import { getIoTStoreSnapshot, type IoTStoreBridge } from "../storeBridge";
 import {
   getMqttClient,
@@ -523,12 +527,14 @@ export function createMqttMessageHandler(
       );
 
       const snapshot = deps.getSnapshot();
+      const segment = snapshot.segments?.find((s) => s.pin === parsedState.pinId);
       const logical = logicalOutput(
-        snapshot.segments?.find((s) => s.pin === parsedState.pinId),
+        segment,
         parsedState.state,
         parsedState.value,
         parsedState.resolution ?? snapshot.pinsPwmResolution?.[parsedState.pinId],
       );
+      recordAnalogInputTelemetryValue(segment, logical.value);
       deps.queueStateUpdate(parsedState.pinId, logical.state, {
         analogValue: logical.value,
         clearAnalogOnOff: logical.value === undefined && !logical.state,
@@ -545,6 +551,7 @@ export function createMqttMessageHandler(
         parsedState.values,
         parsedState.resolutions,
       );
+      recordAnalogInputTelemetry(snapshot.segments, values);
       if (values && snapshot.setPinsStateAndAnalogValues) {
         snapshot.setPinsStateAndAnalogValues(states, values);
       } else {

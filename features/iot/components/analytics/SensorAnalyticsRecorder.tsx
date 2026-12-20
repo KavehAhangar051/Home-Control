@@ -5,6 +5,10 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import {
+  getSensorTelemetrySnapshot,
+  SENSOR_TELEMETRY_UPDATED_EVENT,
+} from "@/features/iot/utils/sensorTelemetry";
+import {
   analogInputRawToDisplayValue,
   normalizeAnalogInputInterpretation,
 } from "@/features/iot/utils/analogInput";
@@ -21,10 +25,8 @@ import {
 
 const SAMPLE_INTERVAL_MS = 30_000;
 
-function readSensorValue(segment: Segment, pinValues: Record<string, number>): number | null {
-  const rawValue = pinValues[segment.pin] ?? segment.analogValue;
-
-  if (!Number.isFinite(rawValue)) return null;
+function readSensorValue(segment: Segment, rawValue: number | undefined): number | null {
+  if (rawValue === undefined || !Number.isFinite(rawValue)) return null;
 
   const interpretation = normalizeAnalogInputInterpretation(
     segment.analogInterpretation,
@@ -52,6 +54,7 @@ export default function SensorAnalyticsRecorder() {
     let pendingDelta: SensorHistory = {};
     let cancelPendingWrite: (() => void) | null = null;
     const clearedBeforeHydration = new Set<string>();
+    const lastSampledTelemetryAtBySensor = new Map<string, number>();
 
     const flushPendingDelta = () => {
       if (cancelPendingWrite) {
@@ -117,24 +120,32 @@ export default function SensorAnalyticsRecorder() {
       }
 
       const now = Date.now();
+      const liveReadings = getSensorTelemetrySnapshot(now);
       let next = history;
       let hasChanges = false;
 
       for (const segment of state.segments) {
         if (segment.type !== "analog_input" || segment.isVirtual) continue;
-        const value = readSensorValue(segment, state.pinsAnalogValue);
+        const reading = liveReadings[segment.pin];
+
+        if (!reading || reading.at <= (lastSampledTelemetryAtBySensor.get(segment.id) ?? 0)) {
+          continue;
+        }
+
+        const value = readSensorValue(segment, reading.value);
 
         if (value === null) continue;
 
         const previous = next[segment.id]?.at(-1);
 
-        if (previous && now - previous.at < SAMPLE_INTERVAL_MS - 1000) continue;
+        if (previous && reading.at - previous.at < SAMPLE_INTERVAL_MS - 1000) continue;
 
-        const updated = appendSensorHistory(next, segment.id, value, now);
+        const updated = appendSensorHistory(next, segment.id, value, reading.at);
 
         if (updated !== next) {
           next = updated;
           pendingDelta[segment.id] = updated[segment.id];
+          lastSampledTelemetryAtBySensor.set(segment.id, reading.at);
           hasChanges = true;
         }
       }
@@ -149,6 +160,8 @@ export default function SensorAnalyticsRecorder() {
         new CustomEvent<SensorHistory>(SENSOR_HISTORY_UPDATED_EVENT, { detail: next }),
       );
     };
+
+    window.addEventListener(SENSOR_TELEMETRY_UPDATED_EVENT, sample);
 
     void loadSensorHistory().then((loaded) => {
       if (disposed) return;
@@ -200,6 +213,7 @@ export default function SensorAnalyticsRecorder() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pagehide", flushPendingDelta);
       window.removeEventListener(SENSOR_HISTORY_UPDATED_EVENT, syncExternalHistory);
+      window.removeEventListener(SENSOR_TELEMETRY_UPDATED_EVENT, sample);
       flushPendingDelta();
     };
   }, []);

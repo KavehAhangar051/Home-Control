@@ -87,7 +87,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
     animationsEnabled: chartAnimationsEnabled,
   });
 
-  const hasChart = points.length >= 2;
+  const hasChart = points.length >= 1;
   const TrendIcon = trend?.direction === "falling" ? TrendingDown : TrendingUp;
 
   const trendText = useMemo(() => {
@@ -135,7 +135,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
           <div className="mx-2 flex h-44 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border-color bg-bg-main/40 px-4 text-center @sm/sensor-trend:h-56">
             <p className="text-sm font-semibold text-text-primary">داده کافی برای نمودار نیست</p>
             <p className="max-w-xs text-xs leading-5 text-text-secondary">
-              نمونه‌برداری هر ۳۰ ثانیه، فقط وقتی داشبورد باز و سخت‌افزار متصل است.
+              منتظر نخستین خوانش واقعی سنسور هستیم؛ با دریافت اولین داده، نقطهٔ شروع نمودار نمایش داده می‌شود.
             </p>
           </div>
         )}

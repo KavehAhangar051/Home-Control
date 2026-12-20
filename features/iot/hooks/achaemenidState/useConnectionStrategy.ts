@@ -10,6 +10,10 @@ import {
 import { getMqttClient } from "@/features/iot/services/mqtt/client";
 import { logicalOutput, logicalOutputSnapshot } from "@/features/iot/utils/outputPolarity";
 import {
+  recordAnalogInputTelemetry,
+  recordAnalogInputTelemetryValue,
+} from "@/features/iot/utils/sensorTelemetry";
+import {
   type AndroidDiscoveredEspHost,
   type AndroidLocalNetworkInfo,
   discoverAndroidLocalEspHosts,
@@ -759,6 +763,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
             }
           }
           const logical = logicalOutputSnapshot(snapshot, pinStates, rawValues, resolutions);
+          recordAnalogInputTelemetry(snapshot.segments, logical.values);
           deps.setPinsState(logical.states);
 
           // Missing timer metadata in a full snapshot must clear any previous
@@ -883,12 +888,14 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           }
 
           const snapshot = useIoTStore.getState();
+          const segment = snapshot.segments.find((s) => s.pin === pinKey);
           const logical = logicalOutput(
-            snapshot.segments.find((s) => s.pin === pinKey),
+            segment,
             pinBool,
             analogVal,
             resolution ?? snapshot.pinsPwmResolution[pinKey],
           );
+          recordAnalogInputTelemetryValue(segment, logical.value);
           queueLocalPinUpdate(pinKey, {
             state: logical.state,
             analogValue: logical.value,
