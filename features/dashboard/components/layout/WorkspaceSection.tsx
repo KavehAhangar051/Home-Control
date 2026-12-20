@@ -598,8 +598,9 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
       )}
 
       {/* React 19.2 Activity preserves in-progress AddSegmentForm inputs while checking SegmentList */}
-      <div className="min-w-0">
-        <Activity mode={effectiveModulesTab === "add" ? "visible" : "hidden"}>
+      <AutoHeight deps={[effectiveModulesTab]}>
+        <div className="min-w-0">
+          <Activity mode={effectiveModulesTab === "add" ? "visible" : "hidden"}>
           {shouldRenderAddForm && (
             <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
               <div className="min-w-0">
@@ -667,8 +668,9 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
               </div>
             </Effect>
           )}
-        </Activity>
-      </div>
+          </Activity>
+        </div>
+      </AutoHeight>
     </div>
   );
 });
@@ -716,7 +718,8 @@ const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
       <ExecutionBoundaryNotice kind="cloudflare" />
 
       <AutomationProvider>
-        <div className="min-w-0">
+        <AutoHeight deps={[activeAutomationsTab]}>
+          <div className="min-w-0">
           {/* React 19.2 Activity preserves in-progress AutomationForm state when browsing existing rules */}
           <Activity mode={activeAutomationsTab === "create" ? "visible" : "hidden"}>
             {shouldRenderAutomationForm && (
@@ -732,7 +735,8 @@ const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
               </Effect>
             )}
           </Activity>
-        </div>
+          </div>
+        </AutoHeight>
       </AutomationProvider>
     </div>
   );

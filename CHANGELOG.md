@@ -1,3 +1,12 @@
+## Dashboard 1.56.3 — Workspace transitions and release quality
+
+- Restore animated content-height transitions when switching Modules and Automations tabs, using the existing motion primitives.
+- Preserve the existing lazy-mounted panel behavior and in-progress form state while improving workspace navigation feedback.
+
+## Native 1.17.2 (79262) — Dashboard bundle refresh
+
+- Include Dashboard 1.56.3 in the signed Native Android package; no ESP32 protocol, firmware, or hardware-action behavior changes.
+
 ## Dashboard 1.56.2 — Quality, contrast, and mobile workspace fixes
 
 - Restore contrast-safe Classic accent colors in dark and light appearances and keep fallback CSS tokens aligned.
