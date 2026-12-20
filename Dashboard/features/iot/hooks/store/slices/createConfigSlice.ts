@@ -368,11 +368,6 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
         }
       }
 
-      const nextSelectedGroupFilter =
-        state.selectedGroupFilter && !seenGroups.has(state.selectedGroupFilter)
-          ? null
-          : state.selectedGroupFilter;
-
       return {
         segments: normalizedSegments,
         auxNodes: normalizedAuxNodes,
@@ -380,7 +375,9 @@ export const createConfigSlice: StateCreator<IoTStoreState, [], [], ConfigSlice>
         compositeDevices: normalizedCompositeDevices,
         ...migratedPersonalSettings,
         groupsOrder: reconciledGroupsOrder,
-        selectedGroupFilter: nextSelectedGroupFilter,
+        // This is user-controlled view state; config refreshes triggered by device
+        // actions must never silently reset the user's current group filter.
+        selectedGroupFilter: state.selectedGroupFilter,
         automations: config.automations || [],
         macros: config.macros || [],
         voiceCommands: config.voiceCommands || [],

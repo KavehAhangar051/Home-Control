@@ -1946,3 +1946,63 @@ html {
   animation-iteration-count: 1;
   transition-duration: 0.01ms;
 }
+
+/* Keep the live toast surface broad and clear of the native status bar. */
+.hc-sonner-toaster[data-sonner-toaster] {
+  width: min(460px, calc(100vw - 24px));
+}
+
+.hc-sonner-toaster[data-sonner-toaster][data-y-position="top"] {
+  top: max(
+    var(--offset-top, 12px),
+    calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + 12px)
+  );
+}
+
+.hc-sonner-toaster [data-sonner-toast].hc-sonner-toast {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+
+@media (max-width: 767px) {
+  .hc-sonner-toaster[data-sonner-toaster][data-x-position="center"] {
+    inset-inline: 12px;
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+
+  .hc-sonner-toaster [data-sonner-toast].hc-sonner-toast {
+    padding: 14px 16px;
+    padding-inline-end: 64px;
+  }
+
+  .hc-sonner-toaster [data-sonner-toast] .hc-sonner-title {
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .hc-sonner-toaster [data-sonner-toast] .hc-sonner-description {
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .hc-sonner-toaster [data-sonner-toast] [data-close-button].hc-sonner-close {
+    top: 50%;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    transform: translate(20%, -50%);
+  }
+
+  .hc-sonner-toaster .hc-sonner-close svg {
+    width: 18px;
+    height: 18px;
+  }
+}

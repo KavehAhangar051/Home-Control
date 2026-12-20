@@ -92,7 +92,7 @@ function announceHidden(message: string, tone: ToastTone, hasAction: boolean): b
 
 export function ToastProvider({
   children,
-  position = "bottom-right",
+  position = "top-center",
   bottom = 20,
   top,
   max = 3,
@@ -206,6 +206,8 @@ export function ToastProvider({
 
   const toasterPosition =
     top !== undefined && position === "bottom-right" ? "top-center" : position;
+  const isTopPosition = toasterPosition.startsWith("top");
+  const toasterOffset = isTopPosition ? (top ?? 12) : bottom;
 
   return (
     <ToastContext.Provider value={controller}>
@@ -215,15 +217,17 @@ export function ToastProvider({
         theme="dark"
         richColors
         closeButton
-        className={reducedMotion ? "hc-sonner-reduced-motion" : undefined}
+        className={`hc-sonner-toaster${reducedMotion ? " hc-sonner-reduced-motion" : ""}`}
+        closeButtonAriaLabel="بستن اعلان"
         visibleToasts={max}
-        offset={top ?? bottom}
-        mobileOffset={Math.max(bottom, 96)}
+        offset={toasterOffset}
+        mobileOffset={isTopPosition ? toasterOffset : Math.max(bottom, 96)}
         toastOptions={{
           classNames: {
-            toast: "!rounded-xl !font-sans",
-            title: "!text-sm !font-medium",
-            description: "!text-xs !leading-5",
+            toast: "hc-sonner-toast !rounded-xl !font-sans",
+            title: "hc-sonner-title font-medium",
+            description: "hc-sonner-description",
+            closeButton: "hc-sonner-close",
             actionButton: "!bg-accent3 !text-accent3-foreground",
             cancelButton: "!bg-secondary !text-text-secondary",
           },
