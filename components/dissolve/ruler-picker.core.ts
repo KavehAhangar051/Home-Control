@@ -196,6 +196,8 @@ export function createRulerPicker(
   let mode: "idle" | "drag" | "decay" | "anim" = "idle";
   /** A user gesture moves the ruler: steps crossed report and buzz. */
   let live = false;
+  // A live update still needs a final commit even if the gesture returns to its start.
+  let hasLiveUpdate = false;
   let anim: { from: number; to: number; ms: number; t0: number; done?: () => void } | null = null;
 
   let shown = 0,
@@ -347,7 +349,12 @@ export function createRulerPicker(
       crossed = i;
 
       if (live) {
-        p().onChanging?.(toValue(i));
+        const onChanging = p().onChanging;
+
+        if (onChanging) {
+          hasLiveUpdate = true;
+          onChanging(toValue(i));
+        }
         buzz(i % p().majorEvery === 0 ? "major" : "step");
       }
     }
@@ -379,8 +386,9 @@ export function createRulerPicker(
     live = false;
     const v = toValue(i);
 
-    if (v !== emitted) {
+    if (v !== emitted || hasLiveUpdate) {
       emitted = v;
+      hasLiveUpdate = false;
       p().onChange?.(v);
     }
   }
@@ -477,8 +485,16 @@ export function createRulerPicker(
     samples: Sample[];
   } | null = null;
 
+  let wheelT: ReturnType<typeof setTimeout> | undefined;
+
+  const cancelWheelSettle = () => {
+    clearTimeout(wheelT);
+    wheelT = undefined;
+  };
+
   const onDown = (e: PointerEvent) => {
     if (p().disabled || e.button > 0) return;
+    cancelWheelSettle();
     mode = "drag";
     anim = null;
     vel = 0;
@@ -533,8 +549,6 @@ export function createRulerPicker(
   };
 
   // Wheel and trackpad: the dominant axis scrolls the ruler, a snap follows once it rests.
-  let wheelT: ReturnType<typeof setTimeout> | undefined;
-
   const onWheel = (e: WheelEvent) => {
     if (p().disabled) return;
     const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
@@ -546,17 +560,21 @@ export function createRulerPicker(
     live = true;
     off = clamp(off + d * (e.deltaMode === 1 ? 16 : 1), 0, maxOff);
     kick();
-    clearTimeout(wheelT);
-    wheelT = setTimeout(() => sc.alive && settle(), 140);
+    cancelWheelSettle();
+    wheelT = setTimeout(() => {
+      wheelT = undefined;
+      if (sc.alive) settle();
+    }, 140);
   };
 
-  sc.onDispose(() => clearTimeout(wheelT));
+  sc.onDispose(cancelWheelSettle);
 
   const onKey = (e: KeyboardEvent) => {
     if (p().disabled) return;
 
     if (e.key === "Home" || e.key === "End") {
       e.preventDefault();
+      cancelWheelSettle();
       live = false;
       const target = e.key === "Home" ? 0 : count;
       animTo(target * sp, isReduced() ? 0 : 260);
@@ -567,6 +585,7 @@ export function createRulerPicker(
 
     if (e.key === "PageUp" || e.key === "PageDown") {
       e.preventDefault();
+      cancelWheelSettle();
       live = false;
       const dir = e.key === "PageUp" ? 1 : -1;
       const i = clamp(Math.round((anim ? anim.to : off) / sp) + dir * p().majorEvery, 0, count);
@@ -585,6 +604,7 @@ export function createRulerPicker(
 
     if (!k) return;
     e.preventDefault();
+    cancelWheelSettle();
     live = false;
 
     const i = clamp(
