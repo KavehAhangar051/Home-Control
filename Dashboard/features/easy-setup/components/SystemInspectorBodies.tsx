@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { withStableActionEntries } from "@/features/easy-setup/model/stableActionEntries";
 import { GrainToggleEffect } from "@/components/dissolve/toggle";
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
@@ -291,7 +292,7 @@ export function MacroNodeInspector({
           <span className="text-[10px] text-text-muted">یا با سیم از بوم وصل کن</span>
         </div>
 
-        {macro.actions.map((act, idx) => {
+        {withStableActionEntries(macro.actions).map(({ action: act, index: idx, key }) => {
           const targetSeg = segments.find((s) => s.pin.trim() === act.targetPin.trim());
           const isAnalog = Boolean(targetSeg && isAnalogOutputSegment(targetSeg));
 
@@ -310,7 +311,7 @@ export function MacroNodeInspector({
 
           return (
             <div
-              key={`${act.targetPin}-${idx}`}
+              key={key}
               className="space-y-1.5 rounded-lg border border-border-color bg-bg-primary/60 p-2"
             >
               <div className="flex items-center justify-between gap-2">
@@ -492,7 +493,7 @@ export function VoiceNodeInspector({
           عملیات فرمان ({command.actions.length})
         </span>
 
-        {command.actions.map((act, idx) => {
+        {withStableActionEntries(command.actions).map(({ action: act, index: idx, key }) => {
           const macroTarget = act.targetMacro
             ? macros.find((m) => m.id === act.targetMacro)
             : undefined;
@@ -503,7 +504,7 @@ export function VoiceNodeInspector({
 
           return (
             <div
-              key={`${act.targetPin ?? act.targetMacro ?? "act"}-${idx}`}
+              key={key}
               className="flex items-center justify-between gap-2 rounded-lg border border-border-color bg-bg-primary/60 p-2 text-xs"
             >
               <span className="truncate font-semibold text-text-primary">

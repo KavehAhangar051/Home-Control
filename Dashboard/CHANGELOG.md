@@ -4,6 +4,10 @@
 - Move the node-based Workflows and Board Rules editors out of Automations into «راه‌اندازی آسوده سیستم», removing the legacy `workflows` tab from Automations.
 - Upgrade analog input range configuration with an interactive graphical dual-thumb range bar (`AnalogRangeBarSlider`, with live sensor needle, visual hysteresis halos, and window dragging) and add a per-range **«شرط درون بازه در شروع / ریست»** (`triggerOnBoot`, `0x04` protocol flag) option across Dashboard, Worker, and firmware.
 
+## Native 1.16.9 (79259) — Dashboard 1.56.0 package refresh
+
+- Rebuild the signed Android APK/AAB with the current Dashboard 1.56.0 assets while retaining the existing native bridge and persistent signing identity for compatible in-place upgrades.
+
 ## Dashboard 1.55.33 — Durable board-rule saves
 
 - Persist «ثبت قاعده» rule saves for analog and digital inputs to the dashboard configuration immediately (the same path every other settings save uses), so saved conditions survive a backup, a refresh, and Cloudflare sync instead of only living in memory until the background config push runs.
