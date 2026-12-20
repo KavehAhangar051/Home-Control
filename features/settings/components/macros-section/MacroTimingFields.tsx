@@ -30,7 +30,9 @@ export function MacroTimingFields({ action, index, onChange }: MacroTimingFields
           id={`macro-${index}-timing`}
           value={actionType}
           onChange={(event) => {
-            const nextType = Number.parseInt(event.target.value, 10);
+            const parsedType = Number.parseInt(event.target.value, 10);
+            const nextType: NonNullable<MacroAction["actionType"]> =
+              parsedType === 1 || parsedType === 2 || parsedType === 3 ? parsedType : 0;
 
             if (nextType === 0) {
               onChange({ actionType: undefined, delay: undefined, periodicIntervalSec: undefined });

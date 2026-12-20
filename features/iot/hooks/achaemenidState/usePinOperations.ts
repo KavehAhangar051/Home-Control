@@ -789,16 +789,20 @@ async function executeMacroActionNow(
     clampPwmResolution(store.pinsPwmResolution[pin] ?? segment.pwmResolution),
   );
   const analog = isAnalogOutputSegment(segment);
+  const explicitTargetValue =
+    typeof action.targetValue === "number" && Number.isFinite(action.targetValue)
+      ? action.targetValue
+      : undefined;
   let nextState = action.powerToggle ? !currentState : Boolean(action.actionOn);
   let nextDuty = currentDuty;
 
   if (analog) {
     const resolution = clampPwmResolution(store.pinsPwmResolution[pin] ?? segment.pwmResolution);
     const maxDuty = getAnalogMaxDuty(resolution);
-    const mode = action.analogMode ?? (hasExplicitAnalogTargetValue(action.targetValue) ? "set" : "power");
+    const mode = action.analogMode ?? (explicitTargetValue !== undefined ? "set" : "power");
 
-    if (mode === "set" && hasExplicitAnalogTargetValue(action.targetValue)) {
-      nextDuty = clampAnalogValue(action.targetValue, resolution);
+    if (mode === "set" && explicitTargetValue !== undefined) {
+      nextDuty = clampAnalogValue(explicitTargetValue, resolution);
     } else if (mode === "step") {
       if (action.stepUnit === "raw") {
         nextDuty = clampAnalogValue(currentDuty + (action.stepDelta ?? 0), resolution);
@@ -814,7 +818,7 @@ async function executeMacroActionNow(
         segment.lastNonZeroValue ??
         maxDuty;
       nextDuty = nextState ? clampAnalogValue(restoredDuty, resolution) : 0;
-    } else if (hasExplicitAnalogTargetValue(action.targetValue)) {
+    } else if (explicitTargetValue !== undefined) {
       nextDuty = clampAnalogValue(action.targetValue, resolution);
     } else {
       nextDuty = action.actionOn ? maxDuty : 0;
