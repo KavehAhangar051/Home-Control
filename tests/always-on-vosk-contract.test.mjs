@@ -93,4 +93,232 @@ describe("Always-on Vosk latency and dispatch contract", () => {
       await rm(generated.directory, { recursive: true, force: true });
     }
   });
+
+  it("uses folded protected tokens, updates lastPayload after send, isolates pre-roll DC state, and skips abort penalty on finalWakeOnly", async () => {
+    const generated = await generateVoiceSources();
+    try {
+      assert.match(generated.closedDispatch, /private static Set<String> foldedWordSet\(String\.\.\. words\)/);
+      assert.match(generated.closedDispatch, /FALLBACK_FILLER_TOKENS = foldedWordSet\(/);
+      assert.match(generated.closedDispatch, /PROTECTED_ACTION_TOKENS = foldedWordSet\(/);
+      assert.match(generated.closedDispatch, /PROTECTED_NUMBER_TOKENS = foldedWordSet\(/);
+      assert.match(generated.closedDispatch, /private static boolean isProtectedFallbackToken\(String token\)/);
+      assert.match(generated.closedDispatch, /private static boolean isProtectedMismatch\(String a, String b\)/);
+      assert.doesNotMatch(generated.closedDispatch, /Arrays\.asList\(/);
+
+      const sendActionBlock = generated.closedDispatch.slice(
+        generated.closedDispatch.indexOf("private void sendActionIfReady("),
+        generated.closedDispatch.indexOf("void timeout()"),
+      );
+      const sendIdx = sendActionBlock.indexOf("send(payload);");
+      const lastPayloadIdx = sendActionBlock.indexOf("ClosedVoiceDispatch.this.lastPayload = payload;");
+      const lastSentIdx = sendActionBlock.indexOf("ClosedVoiceDispatch.this.lastSent = SystemClock.elapsedRealtime();");
+      assert.ok(sendIdx > 0, "send(payload); must exist in sendActionIfReady");
+      assert.ok(lastPayloadIdx > sendIdx, "lastPayload must be updated after send(payload)");
+      assert.ok(lastSentIdx > sendIdx, "lastSent must be updated after send(payload)");
+
+      assert.match(generated.service, /float\[\] rawPreRollDc = new float\[2\];/);
+      assert.match(
+        generated.service,
+        /if \(!preRollDcDone\[slot\]\)\s*\{\s*VoiceAudioDsp\.applyDcBlockInPlace\(preRoll\[slot\], 0, len, rawPreRollDc\);/,
+      );
+      assert.match(
+        generated.service,
+        /if \(earlyUnkAbort && !decoder\.sawCommandResult && !decoder\.finalWakeOnly\)/,
+      );
+    } finally {
+      await rm(generated.directory, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects protected action/number mismatches while allowing one non-protected token or folded filler difference", () => {
+    const normalizePersianFast = (raw) => {
+      if (!raw) return "";
+      let out = "";
+      let prevSpace = true;
+      for (let i = 0; i < raw.length; i++) {
+        let c = raw[i];
+        const code = raw.charCodeAt(i);
+        if (
+          c <= " " ||
+          c === "\u200c" ||
+          c === "\u200d" ||
+          c === "\u00a0" ||
+          c === "\u060c" ||
+          c === "\u061b" ||
+          c === "\u061f"
+        ) {
+          if (!prevSpace) {
+            out += " ";
+            prevSpace = true;
+          }
+          continue;
+        }
+        if ((code >= 0x064b && code <= 0x065f) || code === 0x0670) {
+          continue;
+        }
+        if (c === "\u064a" || c === "\u0649") c = "\u06cc";
+        else if (c === "\u0643") c = "\u06a9";
+        else if (c === "\u0629" || c === "\u06c0") c = "\u0647";
+        else if (c === "\u0623" || c === "\u0625" || c === "\u0622") c = "\u0627";
+        else if (c >= "A" && c <= "Z") c = String.fromCharCode(code + 32);
+        out += c;
+        prevSpace = false;
+      }
+      return out.endsWith(" ") ? out.slice(0, -1) : out;
+    };
+
+    const foldPersianPhonetics = (normalized) => {
+      if (!normalized) return "";
+      let out = "";
+      for (const c of normalized) {
+        if (c === "\u063a") out += "\u0642";
+        else if (c === "\u0635" || c === "\u062b") out += "\u0633";
+        else if (c === "\u0636" || c === "\u0638" || c === "\u0630") out += "\u0632";
+        else if (c === "\u0647" || c === "\u062d") out += "\u062d";
+        else if (c === "\u0637") out += "\u062a";
+        else if (c === "\u0639" || c === "\u0621" || c === "\u0626" || c === "\u0624") out += "\u0627";
+        else if (c === "\u0698") out += "\u062c";
+        else out += c;
+      }
+      return out;
+    };
+
+    const foldColloquialWord = (word) => {
+      if (word === "خونه" || word === "خون") return "خانه";
+      if (word.endsWith("خونه") && word.length > 4) {
+        return `${word.slice(0, word.length - 4)}خانه`;
+      }
+      return word;
+    };
+
+    const buildConsonantSkeleton = (word) => {
+      const folded = foldPersianPhonetics(foldColloquialWord(word)).replaceAll(" ", "");
+      if (!folded) return "";
+      if (folded.length <= 2) return folded;
+      const first = folded[0];
+      let out = first === "ا" || first === "و" || first === "ی" ? "ا" : first;
+      for (let i = 1; i < folded.length; i++) {
+        const ch = folded[i];
+        if (ch === "ا" || ch === "و" || ch === "ی") continue;
+        if (out[out.length - 1] !== ch) out += ch;
+      }
+      return out.length >= 2 ? out : folded;
+    };
+
+    const foldedWordSet = (...words) =>
+      new Set(
+        words
+          .map((word) => foldPersianPhonetics(normalizePersianFast(word)))
+          .filter(Boolean),
+      );
+
+    const FALLBACK_FILLER_TOKENS = foldedWordSet("رو", "را", "لطفا", "لطفاً", "برام");
+    const PROTECTED_ACTION_TOKENS = foldedWordSet(
+      "روشن",
+      "خاموش",
+      "باز",
+      "ببند",
+      "بسته",
+      "فعال",
+      "غیرفعال",
+      "وصل",
+      "قطع",
+      "بالا",
+      "پایین",
+      "کم",
+      "زیاد",
+    );
+    const PROTECTED_NUMBER_TOKENS = foldedWordSet(
+      "صفر",
+      "یک",
+      "دو",
+      "سه",
+      "چهار",
+      "پنج",
+      "شش",
+      "هفت",
+      "هشت",
+      "نه",
+      "ده",
+    );
+
+    const isProtectedFallbackToken = (token) => {
+      if (!token) return false;
+      if (PROTECTED_ACTION_TOKENS.has(token) || PROTECTED_NUMBER_TOKENS.has(token)) {
+        return true;
+      }
+      for (const c of token) {
+        if ((c >= "0" && c <= "9") || (c >= "\u06F0" && c <= "\u06F9") || (c >= "\u0660" && c <= "\u0669")) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const isProtectedMismatch = (a, b) => isProtectedFallbackToken(a) || isProtectedFallbackToken(b);
+
+    const stripFallbackFillers = (text) => {
+      const trimmed = text.trim();
+      if (!trimmed) return [];
+      const raw = trimmed.split(" ");
+      const filtered = raw.filter((token) => token && !FALLBACK_FILLER_TOKENS.has(token));
+      return filtered.length > 0 ? filtered : raw.filter(Boolean);
+    };
+
+    const fallbackTokensMatch = (a, b) =>
+      a === b ||
+      (Math.min(a.length, b.length) >= 3 &&
+        Math.abs(a.length - b.length) <= 2 &&
+        buildConsonantSkeleton(a) === buildConsonantSkeleton(b));
+
+    const fallbackSimilarity = (a, b) => {
+      const tokensA = stripFallbackFillers(foldPersianPhonetics(normalizePersianFast(a)));
+      const tokensB = stripFallbackFillers(foldPersianPhonetics(normalizePersianFast(b)));
+      if (tokensA.length === 0 || tokensB.length === 0) return 0.0;
+      const diff = Math.abs(tokensA.length - tokensB.length);
+      if (diff > 1) return 0.0;
+      const maxLen = Math.max(tokensA.length, tokensB.length);
+      if (diff === 0) {
+        let hits = 0;
+        for (let i = 0; i < tokensA.length; i++) {
+          if (fallbackTokensMatch(tokensA[i], tokensB[i])) {
+            hits++;
+          } else if (isProtectedMismatch(tokensA[i], tokensB[i])) {
+            return 0.0;
+          }
+        }
+        return hits / maxLen;
+      }
+      const shorter = tokensA.length < tokensB.length ? tokensA : tokensB;
+      const longer = tokensA.length < tokensB.length ? tokensB : tokensA;
+      let bestHits = 0;
+      let foundValid = false;
+      for (let skip = 0; skip < longer.length; skip++) {
+        if (isProtectedFallbackToken(longer[skip])) continue;
+        let hits = 0;
+        let valid = true;
+        for (let i = 0; i < shorter.length; i++) {
+          const j = i < skip ? i : i + 1;
+          if (fallbackTokensMatch(shorter[i], longer[j])) {
+            hits++;
+          } else if (isProtectedMismatch(shorter[i], longer[j])) {
+            valid = false;
+            break;
+          }
+        }
+        if (valid) {
+          foundValid = true;
+          if (hits > bestHits) bestHits = hits;
+        }
+      }
+      return foundValid ? bestHits / maxLen : 0.0;
+    };
+
+    assert.equal(fallbackSimilarity("چراغ سالن روشن", "چراغ سالن خاموش"), 0.0);
+    assert.equal(fallbackSimilarity("چراغ سالن", "چراغ سالن روشن"), 0.0);
+    assert.equal(fallbackSimilarity("چراغ اتاق یک روشن", "چراغ اتاق دو روشن"), 0.0);
+    assert.equal(fallbackSimilarity("چراغ اتاق هفت روشن", "چراغ اتاق هشت روشن"), 0.0);
+    assert.ok(fallbackSimilarity("چراغ حال روشن", "چراغ سالن روشن") >= 0.66);
+    assert.equal(fallbackSimilarity("چراغ سالن لطفا روشن", "چراغ سالن روشن"), 1.0);
+  });
 });

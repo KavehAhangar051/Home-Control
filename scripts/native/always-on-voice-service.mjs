@@ -1771,12 +1771,13 @@ public class AlwaysOnVoiceService extends Service {
                                 int totalPreRoll = preRollWrapped ? PRE_ROLL_FRAMES : preRollIndex;
                                 int startSlot = preRollWrapped ? preRollIndex : 0;
                                 double onsetGain = gain;
+                                float[] rawPreRollDc = new float[2];
                                 for (int i = 0; i < totalPreRoll; i++) {
                                     int slot = (startSlot + i) % PRE_ROLL_FRAMES;
                                     int len = preRollLen[slot];
                                     if (len > 0) {
                                         if (!preRollDcDone[slot]) {
-                                            VoiceAudioDsp.applyDcBlockInPlace(preRoll[slot], 0, len, dcBlockState);
+                                            VoiceAudioDsp.applyDcBlockInPlace(preRoll[slot], 0, len, rawPreRollDc);
                                             computeFrameMetrics(preRoll[slot], 0, len, metrics);
                                             preRollPower[slot] = metrics[0];
                                             preRollBand[slot] =
@@ -1881,7 +1882,7 @@ public class AlwaysOnVoiceService extends Service {
 
                         if (silenceFinished || maxDurationHit || earlyUnkAbort) {
                             decoder.finish(engines.recognizer, subNow, earlyUnkAbort);
-                            if (earlyUnkAbort && !decoder.sawCommandResult) {
+                            if (earlyUnkAbort && !decoder.sawCommandResult && !decoder.finalWakeOnly) {
                                 VoiceAudioDsp.recordEarlyUnkAbort();
                                 noiseFloorSq = Math.min(1440000.0, noiseFloorSq * 1.12);
                                 dynamicThresholdSq = Math.max(minThresholdSq, noiseFloorSq * floorMultiplierSq);

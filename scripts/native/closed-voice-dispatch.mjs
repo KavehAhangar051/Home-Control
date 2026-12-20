@@ -15,7 +15,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import java.net.URI;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -36,9 +35,42 @@ final class ClosedVoiceDispatch {
     private static final long STATES_CACHE_TTL_MS = 6000L;
     private static final double FALLBACK_AMBIGUITY_MARGIN = 0.12;
     private static final double AMBIGUITY_LL_GAP = 1.5;
-    private static final Set<String> FALLBACK_FILLER_TOKENS = new HashSet<>(
-        Arrays.asList("رو", "را", "لطفا", "لطفاً", "برام")
+    private static Set<String> foldedWordSet(String... words) {
+        Set<String> set = new HashSet<>(words.length * 2);
+        for (String word : words) {
+            String norm = VoiceAudioDsp.foldPersianPhonetics(
+                VoiceAudioDsp.normalizePersianFast(word)
+            );
+            if (!norm.isEmpty()) set.add(norm);
+        }
+        return set;
+    }
+
+    private static final Set<String> FALLBACK_FILLER_TOKENS = foldedWordSet(
+        "رو", "را", "لطفا", "لطفاً", "برام"
     );
+    private static final Set<String> PROTECTED_ACTION_TOKENS = foldedWordSet(
+        "روشن", "خاموش", "باز", "ببند", "بسته", "فعال", "غیرفعال", "وصل", "قطع", "بالا", "پایین", "کم", "زیاد"
+    );
+    private static final Set<String> PROTECTED_NUMBER_TOKENS = foldedWordSet(
+        "صفر", "یک", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه", "ده"
+    );
+
+    private static boolean isProtectedFallbackToken(String token) {
+        if (token == null || token.isEmpty()) return false;
+        if (PROTECTED_ACTION_TOKENS.contains(token) || PROTECTED_NUMBER_TOKENS.contains(token)) return true;
+        for (int i = 0; i < token.length(); i++) {
+            char c = token.charAt(i);
+            if ((c >= '0' && c <= '9') || (c >= '\u06F0' && c <= '\u06F9') || (c >= '\u0660' && c <= '\u0669')) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isProtectedMismatch(String a, String b) {
+        return isProtectedFallbackToken(a) || isProtectedFallbackToken(b);
+    }
     private final Map<String, String> commands = new HashMap<>();
     private final String host;
     private final long expiresAt;
@@ -193,21 +225,37 @@ final class ClosedVoiceDispatch {
         if (diff == 0) {
             int hits = 0;
             for (int i = 0; i < tokensA.length; i++) {
-                if (fallbackTokensMatch(tokensA[i], tokensB[i])) hits++;
+                if (fallbackTokensMatch(tokensA[i], tokensB[i])) {
+                    hits++;
+                } else if (isProtectedMismatch(tokensA[i], tokensB[i])) {
+                    return 0.0;
+                }
             }
             return (double) hits / (double) maxLen;
         }
         String[] shorter = tokensA.length < tokensB.length ? tokensA : tokensB;
         String[] longer = tokensA.length < tokensB.length ? tokensB : tokensA;
         int bestHits = 0;
+        boolean foundValid = false;
         for (int skip = 0; skip < longer.length; skip++) {
+            if (isProtectedFallbackToken(longer[skip])) continue;
             int hits = 0;
+            boolean valid = true;
             for (int i = 0; i < shorter.length; i++) {
                 int j = i < skip ? i : i + 1;
-                if (fallbackTokensMatch(shorter[i], longer[j])) hits++;
+                if (fallbackTokensMatch(shorter[i], longer[j])) {
+                    hits++;
+                } else if (isProtectedMismatch(shorter[i], longer[j])) {
+                    valid = false;
+                    break;
+                }
             }
-            if (hits > bestHits) bestHits = hits;
+            if (valid) {
+                foundValid = true;
+                if (hits > bestHits) bestHits = hits;
+            }
         }
+        if (!foundValid) return 0.0;
         return (double) bestHits / (double) maxLen;
     }
 
@@ -447,11 +495,11 @@ final class ClosedVoiceDispatch {
                     }
                 }
                 if (!valid(context)) { finish("اتصال به برد برقرار نشد"); close(); return; }
-                ClosedVoiceDispatch.this.lastPayload = payload;
-                ClosedVoiceDispatch.this.lastSent = SystemClock.elapsedRealtime();
                 VoiceAudioDsp.recordAlwaysOnClosedActionSendMs(
                     Math.max(0L, SystemClock.elapsedRealtime() - dispatchStartedAtMs));
                 send(payload);
+                ClosedVoiceDispatch.this.lastPayload = payload;
+                ClosedVoiceDispatch.this.lastSent = SystemClock.elapsedRealtime();
                 finish("فرمان به اتصال محلی ارسال شد");
                 close();
             } catch (Exception ignored) {
