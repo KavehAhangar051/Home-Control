@@ -160,7 +160,7 @@ test("actual gateway rejects invalid pin, duty, timer and groups without any wir
   assert.deepEqual(events, []);
 });
 
-test("shared single-pin operation does not commit pending or older completions", async () => {
+test("shared single-pin operation flips optimistically and ignores pending or older completions", async () => {
   const { useIoTStore } = await import("../features/iot/hooks/useIoTStore.ts");
   const { executeSinglePinUpdate } = await import(
     "../features/iot/hooks/achaemenidState/usePinOperations.ts"
@@ -179,7 +179,8 @@ test("shared single-pin operation does not commit pending or older completions",
     () => {},
     gateway,
   );
-  assert.equal(useIoTStore.getState().pinsState["21"], false);
+  // The requested state lands on the press itself, before the transport answers.
+  assert.equal(useIoTStore.getState().pinsState["21"], true);
   const second = executeSinglePinUpdate(
     "21",
     false, "ui",

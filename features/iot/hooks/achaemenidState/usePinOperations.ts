@@ -172,6 +172,15 @@ const pendingLightingSwitchIntents = new Map<
   string,
   { token: symbol; target: boolean; observed: boolean | undefined }
 >();
+// Pre-optimistic values for each pin's in-flight optimistic streak. The UI flips on
+// the press itself; a failed dispatch rolls back to what the screen showed before the
+// streak began, so rapid re-clicks never strand an undelivered requested state.
+interface OptimisticStreak {
+  depth: number;
+  baseState: boolean | undefined;
+  baseAnalog: number | undefined;
+}
+const optimisticStreaks = new Map<string, OptimisticStreak>();
 
 function beginPinAttempt(pin: string, showFeedback = false): symbol {
   if (!activePinAttempts.has(pin) && activePinAttempts.size >= 512) {
@@ -189,6 +198,19 @@ function beginPinAttempt(pin: string, showFeedback = false): symbol {
   activePinAttempts.set(pin, token);
   setPinFeedback(pin, showFeedback ? token : null);
 
+  const streak = optimisticStreaks.get(pin);
+
+  if (streak) {
+    streak.depth += 1;
+  } else {
+    const snapshot = useIoTStore.getState();
+    optimisticStreaks.set(pin, {
+      depth: 1,
+      baseState: snapshot.pinsState[pin],
+      baseAnalog: snapshot.pinsAnalogValue[pin],
+    });
+  }
+
   return token;
 }
 
@@ -196,12 +218,86 @@ function endPinAttempt(pin: string, token: symbol): void {
   if (activePinAttempts.get(pin) === token) activePinAttempts.delete(pin);
   if (pendingLightingSwitchIntents.get(pin)?.token === token)
     pendingLightingSwitchIntents.delete(pin);
+  const streak = optimisticStreaks.get(pin);
+
+  if (streak) {
+    streak.depth -= 1;
+
+    if (streak.depth <= 0) optimisticStreaks.delete(pin);
+  }
+
   finishPinFeedback(pin, token);
 }
 
 type SetPinsStateFn = (
   updater: Record<string, boolean> | ((prev: Record<string, boolean>) => Record<string, boolean>),
 ) => void;
+
+/**
+ * Restores a pin's pre-optimistic value after a failed dispatch, but only while this
+ * attempt is still the newest and its requested value is what the UI currently shows.
+ * An intervening observed/device state always wins; acceptance is not proof of actuation.
+ */
+function rollbackSinglePinState(
+  pin: string,
+  attempt: symbol,
+  expectedState: boolean,
+  expectedAnalog: number | undefined,
+  setPinsState: SetPinsStateFn,
+): void {
+  if (activePinAttempts.get(pin) !== attempt) return;
+
+  const streak = optimisticStreaks.get(pin);
+  if (!streak) return;
+
+  const store = useIoTStore.getState();
+
+  if (streak.baseState !== expectedState && store.pinsState[pin] === expectedState) {
+    const baseState = streak.baseState;
+    setPinsState((prev) => {
+      if (prev[pin] !== expectedState) return prev;
+
+      if (baseState === undefined) {
+        const next = { ...prev };
+        delete next[pin];
+        return next;
+      }
+
+      return { ...prev, [pin]: baseState };
+    });
+  }
+
+  if (
+    expectedAnalog !== undefined &&
+    streak.baseAnalog !== expectedAnalog &&
+    store.pinsAnalogValue[pin] === expectedAnalog
+  ) {
+    const baseAnalog = streak.baseAnalog;
+    store.setPinsAnalogValue((prev) => {
+      if (prev[pin] !== expectedAnalog) return prev;
+
+      if (baseAnalog === undefined) {
+        const next = { ...prev };
+        delete next[pin];
+        return next;
+      }
+
+      return { ...prev, [pin]: baseAnalog };
+    });
+  }
+}
+
+/** Rolls back every pin of a failed batch to its pre-streak value. */
+function rollbackBatchPinState(
+  attempts: ReadonlyMap<string, symbol>,
+  stateUpdates: Readonly<Record<string, boolean>>,
+  analogUpdates: Readonly<Record<string, number>>,
+  setPinsState: SetPinsStateFn,
+): void {
+  for (const [pin, token] of attempts) {
+    rollbackSinglePinState(pin, token, stateUpdates[pin], analogUpdates[pin], setPinsState);
+  }
+}
 
 type ShowToastFn = (message: string, type: UiToastType, action?: UiToastAction) => void;
 
@@ -337,6 +433,18 @@ export async function executeSinglePinUpdate(
   beginLoading();
 
   try {
+    // Flip the control on the press itself. The transport result below only confirms
+    // the requested state or rolls it back; acceptance is never proof of actuation.
+    if (!preventMqtt) {
+      setPinsState((prev) => (prev[pin] === pinState ? prev : { ...prev, [pin]: pinState }));
+
+      if (isAnalog && nextAnalogDuty !== undefined) {
+        store.setPinsAnalogValue((prev) =>
+          prev[pin] === nextAnalogDuty ? prev : { ...prev, [pin]: nextAnalogDuty },
+        );
+      }
+    }
+
     const effectiveTimer = timer !== undefined ? timer : segment?.auto_off;
 
     const operationSucceeded =
@@ -369,10 +477,15 @@ export async function executeSinglePinUpdate(
     if (operationSucceeded) {
       const current = useIoTStore.getState();
 
+      // The optimistic flip already applied the target; finish bookkeeping only while
+      // this attempt is still the newest and no observed state displaced the value.
       if (
         activePinAttempts.get(pin) === attempt &&
-        current.pinsState[pin] === initialState &&
-        (!isAnalog || current.pinsAnalogValue[pin] === initialAnalog)
+        (current.pinsState[pin] === pinState || current.pinsState[pin] === initialState) &&
+        (!isAnalog ||
+          nextAnalogDuty === undefined ||
+          current.pinsAnalogValue[pin] === nextAnalogDuty ||
+          current.pinsAnalogValue[pin] === initialAnalog)
       ) {
         setPinsState((prev) => (prev[pin] === pinState ? prev : { ...prev, [pin]: pinState }));
 
@@ -397,6 +510,12 @@ export async function executeSinglePinUpdate(
         allowed: true,
         detail: pinState ? "روشن شد" : "خاموش شد",
       });
+    } else {
+      rollbackSinglePinState(pin, attempt, pinState, nextAnalogDuty, setPinsState);
+      store.showToast(
+        `تغییر وضعیت «${segment?.title.trim() || `GPIO ${pin}`}» انجام نشد؛ دوباره تلاش کن.`,
+        "error",
+      );
     }
 
     return operationSucceeded;
@@ -405,6 +524,12 @@ export async function executeSinglePinUpdate(
 
     if (preventMqtt) {
       store.showToast(`ذخیره تنظیمات «${segment?.title.trim() || "دستگاه"}» انجام نشد.`, "error");
+    } else {
+      rollbackSinglePinState(pin, attempt, pinState, nextAnalogDuty, setPinsState);
+      store.showToast(
+        `تغییر وضعیت «${segment?.title.trim() || `GPIO ${pin}`}» انجام نشد؛ دوباره تلاش کن.`,
+        "error",
+      );
     }
 
     return false;
@@ -423,8 +548,9 @@ export interface SetPinAnalogOptions {
 }
 
 /**
- * Dispatches Opcode `0x0A` / Local WS, then updates local requested state only if accepted.
- * This is not proof that the device applied the value.
+ * Applies the requested state optimistically, then dispatches Opcode `0x0A` / Local WS
+ * and rolls the local state back when the send is not accepted. Acceptance is not proof
+ * that the device applied the value.
  */
 
 async function executeAnalogPinUpdate(
@@ -475,6 +601,17 @@ async function executeAnalogPinUpdate(
   if (persistToCloud) beginLoading();
 
   try {
+    // Flip the control on the press itself. The transport result below only confirms
+    // the requested value or rolls it back; acceptance is never proof of actuation.
+    if (!options?.preventMqtt) {
+      setPinsState((prev) =>
+        prev[pin] === nextBoolState ? prev : { ...prev, [pin]: nextBoolState },
+      );
+      store.setPinsAnalogValue((prev) =>
+        prev[pin] === clampedValue ? prev : { ...prev, [pin]: clampedValue },
+      );
+    }
+
     const effectiveTimer =
       options?.timer !== undefined ? options.timer : nextBoolState ? segment?.auto_off : 0;
 
@@ -501,10 +638,13 @@ async function executeAnalogPinUpdate(
     if (operationSucceeded) {
       const current = useIoTStore.getState();
 
+      // The optimistic flip already applied the target; finish bookkeeping only while
+      // this attempt is still the newest and no observed state displaced the value.
       if (
         activePinAttempts.get(pin) === attempt &&
-        current.pinsState[pin] === initialState &&
-        current.pinsAnalogValue[pin] === initialAnalog
+        (current.pinsState[pin] === nextBoolState || current.pinsState[pin] === initialState) &&
+        (current.pinsAnalogValue[pin] === clampedValue ||
+          current.pinsAnalogValue[pin] === initialAnalog)
       ) {
         current.setPinsAnalogValue((prev) =>
           prev[pin] === clampedValue ? prev : { ...prev, [pin]: clampedValue },
@@ -530,6 +670,12 @@ async function executeAnalogPinUpdate(
           detail: `تنظیم مقدار PWM به ${clampedValue}`,
         });
       }
+    } else {
+      rollbackSinglePinState(pin, attempt, nextBoolState, clampedValue, setPinsState);
+      store.showToast(
+        `تغییر مقدار «${segment?.title.trim() || `GPIO ${pin}`}» انجام نشد؛ دوباره تلاش کن.`,
+        "error",
+      );
     }
 
     return operationSucceeded;
@@ -538,6 +684,12 @@ async function executeAnalogPinUpdate(
 
     if (options?.preventMqtt) {
       store.showToast(`ذخیره تنظیمات «${segment?.title.trim() || "خروجی"}» انجام نشد.`, "error");
+    } else {
+      rollbackSinglePinState(pin, attempt, nextBoolState, clampedValue, setPinsState);
+      store.showToast(
+        `تغییر مقدار «${segment?.title.trim() || `GPIO ${pin}`}» انجام نشد؛ دوباره تلاش کن.`,
+        "error",
+      );
     }
 
     return false;
@@ -563,6 +715,10 @@ export async function executeBatchPinUpdate(
   if (actionCount === 0) return false;
 
   const attempts = new Map<string, symbol>();
+  // Declared outside `try` so a mid-flight exception can still roll the optimistic
+  // flip back from the catch block.
+  const stateUpdates: Record<string, boolean> = {};
+  const analogUpdates: Record<string, number> = {};
 
   if (persistToCloud) beginLoading();
 
@@ -576,8 +732,6 @@ export async function executeBatchPinUpdate(
     }
 
     const finalActions = new Map<string, { targetPin: string; actionOn: boolean }>();
-    const stateUpdates: Record<string, boolean> = {};
-    const analogUpdates: Record<string, number> = {};
     const currentPinsState = store.pinsState;
     let soundPlayed = false;
 
@@ -629,14 +783,23 @@ export async function executeBatchPinUpdate(
 
     for (const pin of finalActions.keys()) attempts.set(pin, beginPinAttempt(pin));
 
+    // Flip every affected control on the press itself; a failed dispatch below rolls
+    // the batch back to the values the screen showed before this streak began.
+    store.setPinsStateAndAnalogValues(stateUpdates, analogUpdates);
+
     const applyAcceptedBatch = () => {
       const current = useIoTStore.getState();
 
       for (const [pin, token] of attempts) {
+        // The optimistic flip already applied the target; accept it unless a newer
+        // attempt or an observed state displaced the value while dispatching.
         if (
           activePinAttempts.get(pin) !== token ||
-          current.pinsState[pin] !== initialStates[pin] ||
-          current.pinsAnalogValue[pin] !== initialAnalog[pin]
+          (current.pinsState[pin] !== stateUpdates[pin] &&
+            current.pinsState[pin] !== initialStates[pin]) ||
+          (Object.hasOwn(analogUpdates, pin) &&
+            current.pinsAnalogValue[pin] !== analogUpdates[pin] &&
+            current.pinsAnalogValue[pin] !== initialAnalog[pin])
         )
           return false;
       }
@@ -666,7 +829,12 @@ export async function executeBatchPinUpdate(
         persist: persistToCloud,
       });
 
-      if (ok && applyAcceptedBatch()) clearActionTimerOverrides(digitalActions);
+      if (ok) {
+        if (applyAcceptedBatch()) clearActionTimerOverrides(digitalActions);
+      } else {
+        rollbackBatchPinState(attempts, stateUpdates, analogUpdates, store.setPinsState);
+        store.showToast("تغییر وضعیت تجهیزات انجام نشد؛ دوباره تلاش کن.", "error");
+      }
 
       return ok;
     }
@@ -698,11 +866,24 @@ export async function executeBatchPinUpdate(
     const results = await Promise.all(dispatches);
     const allSucceeded = results.every(Boolean);
 
-    if (allSucceeded && applyAcceptedBatch()) clearActionTimerOverrides([...finalActions.values()]);
+    if (allSucceeded) {
+      if (applyAcceptedBatch()) clearActionTimerOverrides([...finalActions.values()]);
+    } else {
+      rollbackBatchPinState(attempts, stateUpdates, analogUpdates, store.setPinsState);
+      store.showToast("تغییر وضعیت تجهیزات انجام نشد؛ دوباره تلاش کن.", "error");
+    }
 
     return allSucceeded;
   } catch (error) {
     console.error("Failed to update batch pin values:", error);
+
+    rollbackBatchPinState(
+      attempts,
+      stateUpdates,
+      analogUpdates,
+      useIoTStore.getState().setPinsState,
+    );
+    useIoTStore.getState().showToast("تغییر وضعیت تجهیزات انجام نشد؛ دوباره تلاش کن.", "error");
 
     return false;
   } finally {
