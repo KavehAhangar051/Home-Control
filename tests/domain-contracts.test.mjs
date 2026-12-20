@@ -128,6 +128,40 @@ describe("Persian Voice Command Engine Contracts", () => {
     assert.ok(getSimilarity("چراغ پذیرایی", "چراغ پزیرایی") >= 0.9);
   });
 
+  it("prioritizes a macro over a stale pin field in legacy voice actions", async () => {
+    const executed = [];
+    const dispatched = [];
+
+    const result = executeVoiceCommand("حالت شب!", {
+      voiceCommands: [
+        {
+          phrase: "حالت شب",
+          actions: [{ targetMacro: "macro-sleep", targetPin: "4", actionOn: true }],
+        },
+      ],
+      macros: [{ id: "macro-sleep", title: "حالت خواب", actions: [{ targetPin: "12", actionOn: true }] }],
+      segments: [
+        { pin: "4", title: "چراغ اشتباه" },
+        { pin: "12", title: "چراغ اصلی" },
+      ],
+      handleSetPinState: () => assert.fail("Should use macro execution"),
+      handleBatchPinState: (actions) => {
+        dispatched.push(...actions);
+        return true;
+      },
+      handleExecuteMacro: async (macro) => {
+        executed.push(macro.id);
+        return { delivered: true };
+      },
+      showToast: () => {},
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(result.matched, true);
+    assert.deepEqual(executed, ["macro-sleep"]);
+    assert.deepEqual(dispatched, []);
+  });
+
   it("unfolds macros and deduplicates conflicting pin actions in custom voice commands", () => {
     let dispatchedBatch = [];
     const toasts = [];
