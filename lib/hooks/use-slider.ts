@@ -255,22 +255,25 @@ export function useSlider({
     (event: KeyboardEvent<HTMLElement>) => {
       if (disabled) return;
 
+      // Use the most recent input, not the last render, so rapid keys in the
+      // same render interval retain every step even for a controlled slider.
+      const previous = latestValueRef.current;
       let next: number | undefined;
 
       switch (event.key) {
         case "ArrowRight":
         case "ArrowUp":
-          next = current + stride;
+          next = previous + stride;
           break;
         case "ArrowLeft":
         case "ArrowDown":
-          next = current - stride;
+          next = previous - stride;
           break;
         case "PageUp":
-          next = current + stride * 10;
+          next = previous + stride * 10;
           break;
         case "PageDown":
-          next = current - stride * 10;
+          next = previous - stride * 10;
           break;
         case "Home":
           next = lo;
@@ -283,10 +286,10 @@ export function useSlider({
       if (next !== undefined) {
         event.preventDefault();
         const committed = commit(next);
-        onValueCommit?.(committed);
+        if (committed !== previous) onValueCommit?.(committed);
       }
     },
-    [disabled, current, stride, lo, hi, commit, onValueCommit],
+    [disabled, stride, lo, hi, commit, onValueCommit],
   );
 
   const setSliderEl = useCallback((node: HTMLElement | null) => {
