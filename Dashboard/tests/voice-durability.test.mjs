@@ -109,6 +109,25 @@ test("closed routes preserve digital timers and never partially dispatch unautho
   assert.deepEqual(buildNativeVoiceRoutes([{ ...segment, type: "input" }], [], [], [command]), []);
 });
 
+test("closed voice routes prefer the selected macro when a stale pin is also present", () => {
+  const macro = {
+    id: "sleep",
+    title: "حالت خواب",
+    actions: [{ targetPin: "5", actionOn: false }],
+  };
+  const custom = {
+    id: "custom-sleep",
+    phrase: "شب آرام",
+    actions: [{ targetMacro: "sleep", targetPin: "5", actionOn: true }],
+  };
+
+  const routes = buildNativeVoiceRoutes([segment], [], [macro], [custom]);
+  assert.deepEqual(
+    routes.find((route) => route.phrase === "شب آرام")?.actions,
+    [{ pin: "5", state: false, timer: 10 }],
+  );
+});
+
 test("v16 applies voice defaults once without opting into closed-task listening", () => {
   const { migrate, version } = usePreferencesStore.persist.getOptions();
   assert.equal(version, 16);

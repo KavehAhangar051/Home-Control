@@ -107,8 +107,12 @@ export function buildNativeVoiceRoutes(
       const segment = item.targetPin ? outputs.get(item.targetPin) : undefined;
       const nested = item.targetMacro ? macroActions.get(item.targetMacro) : undefined;
 
-      if (nested && !item.targetPin) actions.push(...nested);
-      else if (segment && !item.targetMacro && (item.actionOn === true || item.actionOn === false))
+      if (nested) actions.push(...nested);
+      else if (
+        !item.targetMacro &&
+        segment &&
+        (item.actionOn === true || item.actionOn === false)
+      )
         actions.push(action(segment, item.actionOn));
       else {
         valid = false;
