@@ -11,7 +11,7 @@ import {
   useDashboardStatus,
 } from "@/features/dashboard/context/DashboardContext";
 import type { WorkspaceDisplayMode } from "@/features/iot";
-import { useIoTStore, WorkspaceSkeleton } from "@/features/iot";
+import { useIoTStore, usePreferencesStore, WorkspaceSkeleton } from "@/features/iot";
 import { useWorkspaceSwipe } from "../../hooks/useWorkspaceSwipe";
 import { scheduleFrequentWorkspacePrefetch } from "./preloadWorkspaceSection";
 import {
@@ -204,6 +204,7 @@ export default function DashboardWorkspace() {
   const groupsOrder = useIoTStore((s) => s.groupsOrder);
   const groupsCols = useIoTStore((s) => s.groupsCols);
   const workspaceDisplayMode = useIoTStore((s) => s.workspaceDisplayMode);
+  const swipeGroupNavigationEnabled = usePreferencesStore((s) => s.swipeGroupNavigationEnabled);
   const deferredDisplayMode = useDeferredValue(workspaceDisplayMode);
   const displayedDisplayMode = shouldAnimateWorkspace ? deferredDisplayMode : workspaceDisplayMode;
 
@@ -230,6 +231,7 @@ export default function DashboardWorkspace() {
     selectedGroupFilter,
     setSelectedGroupFilter,
     visibleGroupsOrder,
+    swipeGroupNavigationEnabled,
   );
 
   // Preload the active workspace engine chunk only when configured segments exist.

@@ -26,6 +26,10 @@ export default function LayoutSection({
   const setShowSegmentSettingsMenus = usePreferencesStore((s) => s.setShowSegmentSettingsMenus);
   const dragDropLockEnabled = usePreferencesStore((s) => s.dragDropLockEnabled);
   const setDragDropLockEnabled = usePreferencesStore((s) => s.setDragDropLockEnabled);
+  const swipeGroupNavigationEnabled = usePreferencesStore((s) => s.swipeGroupNavigationEnabled);
+  const setSwipeGroupNavigationEnabled = usePreferencesStore(
+    (s) => s.setSwipeGroupNavigationEnabled,
+  );
 
   const handleSegmentMenusChange = (enabled: boolean) => {
     setShowSegmentSettingsMenus(enabled);
@@ -57,6 +61,39 @@ export default function LayoutSection({
                 <GroupColsSelector />
               </div>
             </div>
+
+            <Toggle
+              variant="outline"
+              pressed={swipeGroupNavigationEnabled}
+              onPressedChange={setSwipeGroupNavigationEnabled}
+              aria-label="جابجایی بین گروه‌ها با کشیدن افقی"
+              className={`switch-toggle flex h-auto min-h-16 w-full min-w-0 flex-col items-stretch gap-2 whitespace-normal rounded-xl border p-3 text-start transition-[background-color,border-color] duration-150 ${
+                swipeGroupNavigationEnabled
+                  ? "border-accent3 bg-card-hover-bg"
+                  : "border-border-color bg-card-bg hover:bg-card-hover-bg"
+              }`}
+            >
+              <span className="flex min-w-0 w-full items-center justify-between gap-3">
+                <span
+                  className={`min-w-0 flex-1 break-words font-sans text-sm font-semibold leading-5 ${
+                    swipeGroupNavigationEnabled ? "text-accent3" : "text-text-primary"
+                  }`}
+                >
+                  جابجایی بین گروه‌ها با کشیدن افقی
+                </span>
+                <GrainToggleEffect
+                  value={swipeGroupNavigationEnabled}
+                  size="sm"
+                  onColor="var(--accent3)"
+                  offColor="var(--bg-main)"
+                  className="shrink-0"
+                />
+              </span>
+              <span className="block w-full break-words font-sans text-xs leading-relaxed text-text-secondary">
+                با کشیدن افقی در نمای شبکه‌ای موبایل، فیلتر گروه به گروه بعدی یا قبلی می‌رود. این
+                قابلیت به‌طور پیش‌فرض خاموش است.
+              </span>
+            </Toggle>
 
             <Toggle
               variant="outline"

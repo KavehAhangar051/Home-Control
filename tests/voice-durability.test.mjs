@@ -128,9 +128,9 @@ test("closed voice routes prefer the selected macro when a stale pin is also pre
   );
 });
 
-test("v16 applies voice defaults once without opting into closed-task listening", () => {
+test("v17 applies voice defaults once without opting into closed-task listening", () => {
   const { migrate, version } = usePreferencesStore.persist.getOptions();
-  assert.equal(version, 16);
+  assert.equal(version, 17);
   const choices = {
     alwaysOnVoiceEnabled: false,
     alwaysOnWakeWordEnabled: false,
@@ -146,7 +146,10 @@ test("v16 applies voice defaults once without opting into closed-task listening"
   assert.equal(upgraded.alwaysOnSensitivity, "quiet");
   assert.equal(upgraded.alwaysOnContinueWhenAppClosed, false);
   assert.equal(upgraded.voskGrammarBiasEnabled, false);
-  for (const v of [16, 17]) {
+  assert.equal(upgraded.swipeGroupNavigationEnabled, false);
+  const swipeEnabled = migrate({ ...choices, swipeGroupNavigationEnabled: true }, 16);
+  assert.equal(swipeEnabled.swipeGroupNavigationEnabled, true);
+  for (const v of [17, 18]) {
     const restored = migrate(choices, v);
     for (const [key, value] of Object.entries(choices)) assert.equal(restored[key], value);
   }
