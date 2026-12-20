@@ -327,6 +327,66 @@ export class LocalAuthVault {
     return { ok: true, data: await this.issueSession(doc, owner) };
   }
 
+  /**
+   * One-tap device-local owner bootstrap for offline first-launch setup.
+   * Uses a CSPRNG internal password (never empty or hardcoded) and flags `quickLocalStart: true`.
+   * It never runs against a Cloudflare Worker or overwrites an existing vault.
+   */
+  async bootstrapQuickLocalOwner(
+    workspaceNameInput?: string,
+  ): Promise<AuthActionResult<AuthSession>> {
+    const doc = this.readDocument();
+
+    if (doc.users.length > 0) {
+      return {
+        ok: false,
+        error: "حساب محلی قبلاً ساخته شده است. برای ورود از نام کاربری و رمز عبور استفاده کن.",
+      };
+    }
+
+    const now = Date.now();
+    const workspaceName = workspaceNameInput?.trim() || "خانه هوشمند";
+    const displayName = "رئیس سامانه";
+    const username = `local-owner-${generateSecureToken(4)}`;
+    const randomInternalSecret = generateSecureToken(24);
+    const { firstName, lastName } = splitDisplayName(displayName);
+
+    const owner: StoredVaultUser = {
+      id: `usr-${now}-${generateSecureToken(4)}`,
+      username: normalizeUsername(username),
+      role: "owner",
+      status: "active",
+      profile: {
+        firstName,
+        lastName,
+        displayName,
+        age: null,
+        gender: "",
+        avatarDataUrl: null,
+      },
+      permissions: createOwnerPermissions(),
+      passwordHash: await hashPassword(randomInternalSecret),
+      createdAt: now,
+      updatedAt: now,
+      lastLoginAt: now,
+      quickLocalStart: true,
+    };
+
+    doc.workspaceName = workspaceName;
+    doc.users = [owner];
+    doc.localOnly = true;
+    this.appendAudit(
+      doc,
+      owner,
+      "auth.bootstrap",
+      workspaceName,
+      true,
+      "شروع سریع محلی (بدون نیاز به اینترنت)",
+    );
+
+    return { ok: true, data: await this.issueSession(doc, owner) };
+  }
+
   async login(input: LoginInput): Promise<AuthActionResult<AuthSession>> {
     const doc = this.readDocument();
 

@@ -33,6 +33,7 @@ export interface StoredVaultUser {
   createdAt: number;
   updatedAt: number;
   lastLoginAt: number | null;
+  quickLocalStart?: boolean;
 }
 
 interface StoredFailedAttempt {
@@ -69,7 +70,7 @@ function createEmptyVaultDocument(): LocalAuthVaultDocument {
 }
 
 export function toPublicUser(user: StoredVaultUser): AuthUser {
-  return {
+  const publicUser: AuthUser = {
     id: user.id,
     username: user.username,
     role: user.role,
@@ -80,6 +81,10 @@ export function toPublicUser(user: StoredVaultUser): AuthUser {
     updatedAt: user.updatedAt,
     lastLoginAt: user.lastLoginAt,
   };
+
+  if (user.quickLocalStart) publicUser.quickLocalStart = true;
+
+  return publicUser;
 }
 
 interface SplitDisplayNameResult {
@@ -198,7 +203,7 @@ function parseStoredUser(raw: JsonValue): StoredVaultUser | null {
     ? (raw.permissions as Partial<UserPermissions>)
     : undefined;
 
-  return {
+  const storedUser: StoredVaultUser = {
     id: raw.id,
     username: normalizeUsername(raw.username),
     role: raw.role,
@@ -211,6 +216,12 @@ function parseStoredUser(raw: JsonValue): StoredVaultUser | null {
     updatedAt: raw.updatedAt,
     lastLoginAt: isJsonNumber(raw.lastLoginAt) ? raw.lastLoginAt : null,
   };
+
+  if (isJsonBoolean(raw.quickLocalStart) && raw.quickLocalStart) {
+    storedUser.quickLocalStart = true;
+  }
+
+  return storedUser;
 }
 
 export function parseVaultDocument(rawText: string | null): LocalAuthVaultDocument {

@@ -1,10 +1,18 @@
 "use client";
 
-import { type FormEvent, useState, useSyncExternalStore } from "react";
+import { type FormEvent, useEffect, useState, useSyncExternalStore } from "react";
 import { useToast } from "@/components/dissolve/toast";
+import { Download, X } from "@/components/ui/dashboard-direct-icons";
 import { CloudLightning, Save } from "@/components/ui/hugeicons-groups/controls";
 import { Button } from "@/components/ui/button";
-import { useAuthStore } from "@/features/auth";
+import {
+  clearPendingLocalMigrationConfig,
+  type PendingLocalMigrationConfig,
+  readPendingLocalMigrationConfig,
+  serializePendingMigrationBackup,
+  summarizeLocalMigrationConfig,
+  useAuthStore,
+} from "@/features/auth";
 import { Globe } from "@/components/ui/hugeicons-groups/media";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -50,10 +58,27 @@ export default function CloudflareIntegration() {
     (s) => s.status?.localOnly === true && s.session?.backend === "local",
   );
   const cloudflareAuth = useAuthStore((s) => s.session?.backend === "cloudflare");
+  const canEditHardwareConfig = useAuthStore(
+    (s) => s.session?.user.permissions.canEditHardwareConfig === true,
+  );
   const switchToCloudflareAuth = useAuthStore((s) => s.switchToCloudflareAuth);
   const [isRefreshingConfig, setIsRefreshingConfig] = useState(false);
   const [isSavingUrl, setIsSavingUrl] = useState(false);
   const [isPushingConfig, setIsPushingConfig] = useState(false);
+  const [isUploadingMigration, setIsUploadingMigration] = useState(false);
+  const [pendingMigration, setPendingMigration] = useState<PendingLocalMigrationConfig | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!cloudflareAuth || !canEditHardwareConfig) {
+      setPendingMigration(null);
+
+      return;
+    }
+
+    setPendingMigration(readPendingLocalMigrationConfig());
+  }, [cloudflareAuth, canEditHardwareConfig]);
 
   const handleManualSaveModeChange = (enabled: boolean) => {
     setManualSaveMode(enabled);
@@ -209,7 +234,109 @@ export default function CloudflareIntegration() {
     }
   };
 
+  const handleUploadPendingMigration = async () => {
+    if (!pendingMigration || !cloudflareAuth || !canEditHardwareConfig) return;
+
+    if (!activeWorkerUrl || isMixedContentWorkerUrl(activeWorkerUrl)) {
+      toast.show({ title: "ابتدا نشانی معتبر HTTPS برای Worker تنظیم کن.", tone: "error" });
+
+      return;
+    }
+
+    const cfg = pendingMigration.config;
+    const hasNetworks = Array.isArray(cfg.wifi?.networks);
+
+    setIsUploadingMigration(true);
+
+    try {
+      const { result } = await persistStoreConfigToCloudflare({
+        overrides: {
+          segments: cfg.segments,
+          automations: cfg.automations,
+          macros: cfg.macros,
+          voiceCommands: cfg.voiceCommands,
+          auxNodes: cfg.auxNodes ?? [],
+          hwModules: cfg.hwModules ?? [],
+          compositeDevices: cfg.compositeDevices ?? [],
+          wifiNetworks: hasNetworks ? (cfg.wifi?.networks ?? []) : [],
+          wifiNetworksConfigured: hasNetworks,
+          wifiApConfig: cfg.wifi?.access_point ?? null,
+          mqttConfig: cfg.mqtt ?? null,
+        },
+        successToast: "تنظیمات محلی با موفقیت روی سرور آپلود و اعمال شد.",
+        errorToast: "آپلود تنظیمات محلی ناموفق بود؛ نسخهٔ موقت همچنان حفظ شده است.",
+      });
+
+      if (result.success) {
+        useIoTStore.getState().applyEspConfig(cfg);
+        await clearPendingLocalMigrationConfig();
+        setPendingMigration(null);
+      }
+
+      triggerHaptic(result.success ? "success" : "error");
+    } finally {
+      setIsUploadingMigration(false);
+    }
+  };
+
+  const handleDownloadPendingMigrationBackup = () => {
+    if (!pendingMigration) return;
+
+    const json = serializePendingMigrationBackup(pendingMigration);
+    const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `home-control-local-backup-${new Date(pendingMigration.stagedAt).toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    triggerHaptic("success");
+  };
+
+  const handleDismissPendingMigration = async () => {
+    await clearPendingLocalMigrationConfig();
+    setPendingMigration(null);
+    toast.show({ title: "تنظیمات فعلی سرور حفظ شد و پیشنهاد مهاجرت بسته شد.", tone: "success" });
+    triggerHaptic("toggleOff");
+  };
+
   const activeConfigEndpoint = activeWorkerUrl ? buildCloudflareConfigUrl(activeWorkerUrl) : "";
+  const migrationSummary = pendingMigration
+    ? summarizeLocalMigrationConfig(pendingMigration.config)
+    : null;
+  const migrationParts: string[] = [];
+
+  if (migrationSummary) {
+    if (migrationSummary.segmentsCount > 0) {
+      migrationParts.push(`${migrationSummary.segmentsCount} قطعه`);
+    }
+
+    if (migrationSummary.compositeDevicesCount > 0) {
+      migrationParts.push(`${migrationSummary.compositeDevicesCount} تجهیز ترکیبی`);
+    }
+
+    if (migrationSummary.auxNodesCount > 0) {
+      migrationParts.push(`${migrationSummary.auxNodesCount} برد کمکی`);
+    }
+
+    if (migrationSummary.automationsCount > 0) {
+      migrationParts.push(`${migrationSummary.automationsCount} اتوماسیون`);
+    }
+
+    if (migrationSummary.macrosCount > 0) {
+      migrationParts.push(`${migrationSummary.macrosCount} ماکرو`);
+    }
+
+    if (migrationSummary.voiceCommandsCount > 0) {
+      migrationParts.push(`${migrationSummary.voiceCommandsCount} فرمان صوتی`);
+    }
+
+    if (migrationSummary.hasNetworkConfig) {
+      migrationParts.push("تنظیمات شبکه");
+    }
+  }
 
   return (
     <section
@@ -271,11 +398,72 @@ export default function CloudflareIntegration() {
           )}
         </p>
       </form>
+      {cloudflareAuth && canEditHardwareConfig && pendingMigration && (
+        <section
+          aria-labelledby="pending-migration-heading"
+          className="min-w-0 space-y-2.5 rounded-xl border border-accent3/35 bg-accent3-transparent p-3"
+        >
+          <div className="space-y-1">
+            <h4 id="pending-migration-heading" className="heading-group text-text-primary">
+              تنظیمات محلی آمادهٔ انتقال به سرور
+            </h4>
+            <p className="text-xs leading-5 text-text-primary/85">
+              نسخهٔ محلی «{pendingMigration.sourceWorkspaceName}» پیش از ورود آنلاین به‌صورت امن نگه
+              داشته شده است
+              {migrationParts.length > 0 ? ` (${migrationParts.join("، ")})` : ""}. می‌توانی آن را
+              روی سرور آپلود کنی، پشتیبان بگیری، یا تنظیمات فعلی سرور را نگه داری.
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 @xl/settings-card:flex-row @xl/settings-card:flex-wrap">
+            <Button
+              type="button"
+              variant="accent"
+              size="lg"
+              disabled={
+                !activeWorkerUrl ||
+                isUploadingMigration ||
+                isSavingUrl ||
+                isRefreshingConfig ||
+                isPushingConfig
+              }
+              aria-busy={isUploadingMigration}
+              onClick={() => void handleUploadPendingMigration()}
+              className="h-auto min-h-11 w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @xl/settings-card:w-auto"
+            >
+              <PlatformIcon icon={CloudLightning} />
+              {isUploadingMigration ? "در حال آپلود…" : "آپلود تنظیمات محلی روی سرور"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              disabled={isUploadingMigration}
+              onClick={handleDownloadPendingMigrationBackup}
+              className="h-auto min-h-11 w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @xl/settings-card:w-auto"
+            >
+              <PlatformIcon icon={Download} />
+              دریافت فایل پشتیبان
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="lg"
+              disabled={isUploadingMigration}
+              onClick={() => void handleDismissPendingMigration()}
+              className="h-auto min-h-11 w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 @xl/settings-card:w-auto"
+            >
+              <PlatformIcon icon={X} />
+              نگه‌داشتن تنظیمات سرور / بستن
+            </Button>
+          </div>
+        </section>
+      )}
       {localOnlyAuth && (
         <div className="space-y-2 rounded-xl border border-warning/30 bg-warning-soft p-3">
           <p className="text-xs leading-5 text-warning">
-            تعویض حساب، نشست محلی و کش پیکربندی را پاک می‌کند. پیش از ورود Worker، نسخهٔ پشتیبان محلی
-            را ذخیره کن؛ پس از ورود، تنظیمات ابری می‌تواند جای نسخهٔ فعلی را بگیرد.
+            تنظیمات محلی خانه پیش از تعویض حساب در حافظه مهاجرت جداگانه ذخیره می‌شوند و پس از ورود
+            موفق Worker می‌توانی با یک دکمه آن‌ها را روی سرور آپلود کنی. در صورت تمایل پیش از ورود یک
+            نسخهٔ پشتیبان هم ذخیره کن.
           </p>
           <Button
             type="button"

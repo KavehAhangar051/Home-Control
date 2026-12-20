@@ -25,6 +25,15 @@ export {
 
 export { LocalAuthVault } from "./services/localAuthVault";
 
+export {
+  clearPendingLocalMigrationConfig,
+  type LocalMigrationSummary,
+  type PendingLocalMigrationConfig,
+  readPendingLocalMigrationConfig,
+  serializePendingMigrationBackup,
+  summarizeLocalMigrationConfig,
+} from "./services/localMigrationConfig";
+
 export { useAuthStore } from "./hooks/useAuthStore";
 
 export {
@@ -45,6 +54,7 @@ export type {
   AuditLogEntry,
   AuthActionResult,
   AuthBackendKind,
+  AuthOfflineReason,
   AuthSession,
   AuthStatusSnapshot,
   AuthUser,

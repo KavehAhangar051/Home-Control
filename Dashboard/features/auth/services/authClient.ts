@@ -22,6 +22,7 @@ import type {
   AuditLogEntry,
   AuthActionResult,
   AuthBackendKind,
+  AuthOfflineReason,
   AuthSession,
   AuthStatusSnapshot,
   AuthUser,
@@ -40,7 +41,7 @@ import type { TabSession } from "./tabSession";
 import { readWorkerPrincipal, readWorkerSession } from "./workerSession";
 
 const AUTH_REQUEST_TIMEOUT_MS = 8000;
-const STATUS_PROBE_TIMEOUT_MS = 4000;
+const STATUS_PROBE_TIMEOUT_MS = 2500;
 
 interface BackendResolution {
   backend: AuthBackendKind;
@@ -267,7 +268,10 @@ export async function clearLocalOnlyAuthMode(): Promise<void> {
   clearAuthBackendCache();
 }
 
-function resolveOfflineAuthFallback(baseUrl: string): AuthActionResult<BackendResolution> | null {
+function resolveOfflineAuthFallback(
+  baseUrl: string,
+  offlineReason?: AuthOfflineReason,
+): AuthActionResult<BackendResolution> | null {
   const vault = getRemoteOfflineAuthVault(baseUrl);
   const status = vault.getStatus();
 
@@ -280,12 +284,20 @@ function resolveOfflineAuthFallback(baseUrl: string): AuthActionResult<BackendRe
     ok: true,
     data: {
       backend: "local",
-      status: { ...status, backend: "local", offlineFallback: true },
+      status: {
+        ...status,
+        backend: "local",
+        offlineFallback: true,
+        ...(offlineReason ? { offlineReason } : {}),
+      },
     },
   };
 }
 
-function resolveLocalAuthFallback(baseUrl?: string): AuthActionResult<BackendResolution> {
+function resolveLocalAuthFallback(
+  baseUrl?: string,
+  offlineReason?: AuthOfflineReason,
+): AuthActionResult<BackendResolution> {
   if (baseUrl) {
     offlineFallbackWorkerUrls.delete(baseUrl);
     resolvedBackendCache.set(baseUrl, "local");
@@ -297,9 +309,65 @@ function resolveLocalAuthFallback(baseUrl?: string): AuthActionResult<BackendRes
     ok: true,
     data: {
       backend: "local",
-      status: { ...status, backend: "local", localOnly: true },
+      status: {
+        ...status,
+        backend: "local",
+        localOnly: true,
+        ...(offlineReason ? { offlineReason } : {}),
+      },
     },
   };
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
+}
+
+function isCaptivePortalResponse(res: Response): boolean {
+  if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) {
+    return true;
+  }
+
+  const contentType = res.headers.get("content-type")?.toLowerCase() ?? "";
+
+  if (!contentType) return false;
+
+  return !contentType.includes("application/json") && !contentType.includes("+json");
+}
+
+export function getInstantLocalFallbackStatus(
+  offlineReason: AuthOfflineReason = "offline",
+): AuthStatusSnapshot {
+  const status = defaultLocalAuthVault.getStatus();
+
+  return {
+    ...status,
+    backend: "local",
+    localOnly: true,
+    offlineReason,
+  };
+}
+
+export async function quickStartLocalAccount(
+  workspaceName?: string,
+): Promise<AuthActionResult<AuthSession>> {
+  const result = await defaultLocalAuthVault.bootstrapQuickLocalOwner(workspaceName);
+
+  if (result.ok && result.data) {
+    clearAuthBackendCache();
+
+    return {
+      ...result,
+      data: { ...result.data, localOnly: true },
+    };
+  }
+
+  return result;
+}
+
+export async function restoreLocalOnlyAuthMode(): Promise<void> {
+  await defaultLocalAuthVault.setLocalOnlyMode(true);
+  clearAuthBackendCache();
 }
 
 function getActiveLocalAuthVault() {
@@ -416,11 +484,16 @@ export async function probeAuthStatus(): Promise<AuthActionResult<BackendResolut
   if (!isCloudflareEnabled()) return resolveLocalAuthFallback();
 
   if (globalThis.navigator?.onLine === false) {
-    return resolveOfflineAuthFallback(baseUrl) ?? resolveLocalAuthFallback(baseUrl);
+    return (
+      resolveOfflineAuthFallback(baseUrl, "offline") ?? resolveLocalAuthFallback(baseUrl, "offline")
+    );
   }
 
   if (isMixedContentWorkerUrl(baseUrl)) {
-    return resolveOfflineAuthFallback(baseUrl) ?? resolveLocalAuthFallback(baseUrl);
+    return (
+      resolveOfflineAuthFallback(baseUrl, "server_unavailable") ??
+      resolveLocalAuthFallback(baseUrl, "server_unavailable")
+    );
   }
 
   try {
@@ -429,26 +502,39 @@ export async function probeAuthStatus(): Promise<AuthActionResult<BackendResolut
       {
         method: "GET",
         headers: buildAuthHeaders(false, null),
+        redirect: "manual",
       },
       STATUS_PROBE_TIMEOUT_MS,
     );
 
+    if (isCaptivePortalResponse(res)) {
+      return (
+        resolveOfflineAuthFallback(baseUrl, "captive_portal") ??
+        resolveLocalAuthFallback(baseUrl, "captive_portal")
+      );
+    }
+
     if (res.status === 404 || res.status === 501) {
-      return resolveLocalAuthFallback(baseUrl);
+      return resolveLocalAuthFallback(baseUrl, "server_unavailable");
     }
 
     if (!res.ok) {
       // Auth/status may be unavailable or protected by an upstream access policy. That
       // must never block the device-local workspace or make local control require Worker auth.
-      return resolveOfflineAuthFallback(baseUrl) ?? resolveLocalAuthFallback(baseUrl);
+      return (
+        resolveOfflineAuthFallback(baseUrl, "server_unavailable") ??
+        resolveLocalAuthFallback(baseUrl, "server_unavailable")
+      );
     }
 
     // SAFETY: the Worker payload is validated before it becomes the backend status.
     const json = (await res.json()) as JsonValue;
 
     return resolveAuthStatusResponse(baseUrl, json);
-  } catch {
-    return resolveOfflineAuthFallback(baseUrl) ?? resolveLocalAuthFallback(baseUrl);
+  } catch (error) {
+    const reason: AuthOfflineReason = isAbortError(error) ? "timeout" : "server_unavailable";
+
+    return resolveOfflineAuthFallback(baseUrl, reason) ?? resolveLocalAuthFallback(baseUrl, reason);
   }
 }
 
