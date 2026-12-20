@@ -10,6 +10,11 @@ interface UseSegmentButtonPropsParams {
   onSetPinState?: (pin: string, state: boolean) => void;
 }
 
+interface ActivePushTarget {
+  pin: string;
+  setPinState: (pin: string, state: boolean) => void;
+}
+
 interface TouchGestureTracker {
   pointerId: number;
   startX: number;
@@ -41,6 +46,9 @@ export default function useSegmentButtonProps({
   onSetPinState,
 }: UseSegmentButtonPropsParams) {
   const isPressedRef = useRef(false);
+  const heldPointerIdRef = useRef<number | null>(null);
+  const heldTargetRef = useRef<ActivePushTarget | null>(null);
+  const pulseTargetRef = useRef<ActivePushTarget | null>(null);
   const touchStateRef = useRef<TouchGestureTracker | null>(null);
   const pushHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pushPulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -52,6 +60,8 @@ export default function useSegmentButtonProps({
   latestRef.current.onTogglePin = onTogglePin;
   latestRef.current.onSetPinState = onSetPinState;
 
+  // Retargeting the card must run the same release cleanup as unmounting.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mode and pin define the lifetime of an active push.
   useEffect(() => {
     return () => {
       touchStateRef.current?.cleanupListeners();
@@ -71,8 +81,18 @@ export default function useSegmentButtonProps({
         clearTimeout(touchClearTimerRef.current);
         touchClearTimerRef.current = null;
       }
+
+      // A removed or retargeted card must not discard an outstanding release.
+      const held = heldTargetRef.current;
+      const pulse = pulseTargetRef.current;
+      heldTargetRef.current = null;
+      pulseTargetRef.current = null;
+      isPressedRef.current = false;
+      heldPointerIdRef.current = null;
+      held?.setPinState(held.pin, false);
+      if (pulse && pulse.pin !== held?.pin) pulse.setPinState(pulse.pin, false);
     };
-  }, []);
+  }, [mode, pin]);
 
   return useMemo(() => {
     const clearTouchHoldTimer = () => {
@@ -173,6 +193,29 @@ export default function useSegmentButtonProps({
     };
 
     if (mode === "push") {
+      const activatePushPin = (pointerId: number) => {
+        const { pin: targetPin, onSetPinState } = latestRef.current;
+        isPressedRef.current = true;
+        heldPointerIdRef.current = pointerId;
+        heldTargetRef.current = onSetPinState
+          ? { pin: targetPin, setPinState: onSetPinState }
+          : null;
+        triggerHaptic("push");
+        onSetPinState?.(targetPin, true);
+      };
+
+      const releaseHeldPushPin = (withHaptic: boolean) => {
+        if (!isPressedRef.current) return;
+        isPressedRef.current = false;
+        heldPointerIdRef.current = null;
+        const target = heldTargetRef.current;
+        heldTargetRef.current = null;
+        if (withHaptic) triggerHaptic("tap");
+        if (target && pulseTargetRef.current?.pin !== target.pin) {
+          target.setPinState(target.pin, false);
+        }
+      };
+
       const releasePushPin = (e: React.PointerEvent<HTMLButtonElement>, withHaptic = true) => {
         if (e.button === 2) return;
 
@@ -182,12 +225,7 @@ export default function useSegmentButtonProps({
 
         clearTouchHoldTimer();
 
-        if (!isPressedRef.current) return;
-
-        isPressedRef.current = false;
-
-        if (withHaptic) triggerHaptic("tap");
-        latestRef.current.onSetPinState?.(latestRef.current.pin, false);
+        releaseHeldPushPin(withHaptic);
       };
 
       return {
@@ -200,10 +238,7 @@ export default function useSegmentButtonProps({
             const tracker = beginTouchGestureTracking(e.pointerId, e.clientX, e.clientY, () => {
               clearTouchHoldTimer();
 
-              if (isPressedRef.current) {
-                isPressedRef.current = false;
-                latestRef.current.onSetPinState?.(latestRef.current.pin, false);
-              }
+              releaseHeldPushPin(false);
             });
 
             pushHoldTimerRef.current = setTimeout(() => {
@@ -211,18 +246,14 @@ export default function useSegmentButtonProps({
 
               if (touchStateRef.current !== tracker || tracker.cancelled) return;
               tracker.holdActivated = true;
-              isPressedRef.current = true;
-              triggerHaptic("push");
-              latestRef.current.onSetPinState?.(latestRef.current.pin, true);
+              activatePushPin(tracker.pointerId);
             }, TOUCH_PUSH_HOLD_DELAY_MS);
 
             return;
           }
 
           e.stopPropagation();
-          isPressedRef.current = true;
-          triggerHaptic("push");
-          latestRef.current.onSetPinState?.(latestRef.current.pin, true);
+          activatePushPin(e.pointerId);
         },
         onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => releasePushPin(e, true),
         onPointerLeave: (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -235,6 +266,15 @@ export default function useSegmentButtonProps({
             touchStateRef.current.cleanupListeners();
           }
 
+          releasePushPin(e, false);
+        },
+        onLostPointerCapture: (e: React.PointerEvent<HTMLButtonElement>) => {
+          // Normal pointerup already released the hold before capture is lost.
+          if (!isPressedRef.current || heldPointerIdRef.current !== e.pointerId) return;
+          if (touchStateRef.current?.pointerId === e.pointerId) {
+            touchStateRef.current.cancelled = true;
+            touchStateRef.current.cleanupListeners();
+          }
           releasePushPin(e, false);
         },
         onClick: (e?: React.MouseEvent<HTMLButtonElement>) => {
@@ -263,13 +303,22 @@ export default function useSegmentButtonProps({
             pushPulseTimerRef.current = null;
           }
 
-          const targetPin = latestRef.current.pin;
+          const { pin: targetPin, onSetPinState } = latestRef.current;
+          const previousPulse = pulseTargetRef.current;
+          if (previousPulse && previousPulse.pin !== targetPin) {
+            previousPulse.setPinState(previousPulse.pin, false);
+          }
+          const target = onSetPinState ? { pin: targetPin, setPinState: onSetPinState } : null;
+          pulseTargetRef.current = target;
           triggerHaptic("push");
-          latestRef.current.onSetPinState?.(targetPin, true);
+          onSetPinState?.(targetPin, true);
           pushPulseTimerRef.current = setTimeout(() => {
             pushPulseTimerRef.current = null;
+            pulseTargetRef.current = null;
             triggerHaptic("tap");
-            latestRef.current.onSetPinState?.(targetPin, false);
+            if (target && heldTargetRef.current?.pin !== target.pin) {
+              target.setPinState(target.pin, false);
+            }
           }, TOUCH_PUSH_PULSE_MS);
         },
       };
