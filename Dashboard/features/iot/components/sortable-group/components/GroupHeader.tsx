@@ -107,7 +107,7 @@ function GroupHeader({
                   type="button"
                   ref={handleRef}
                   aria-label={`جابه‌جایی گروه ${id}`}
-                  className="touch-none flex size-11 shrink-0 items-center justify-center rounded-lg text-text-muted md:hover:text-text-primary md:hover:bg-card-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 transition-colors duration-150 cursor-grab active:cursor-grabbing"
+                  className="touch-pan-y flex size-11 shrink-0 items-center justify-center rounded-lg text-text-muted md:hover:text-text-primary md:hover:bg-card-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 transition-colors duration-150 cursor-grab active:cursor-grabbing"
                 >
                   <GripVertical
                     strokeWidth={1.5}
