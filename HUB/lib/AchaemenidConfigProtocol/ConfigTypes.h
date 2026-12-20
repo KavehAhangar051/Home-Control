@@ -218,7 +218,20 @@ inline bool isValidDigitalHoldTime(int32_t holdTime) {
          isHoldRepeatTrigger(holdTime);
 }
 
-enum RuleActionType : uint8_t { ACTION_IMMEDIATE = 0, ACTION_AFTER_DELAY = 1, ACTION_FOR_DURATION = 2 };
+enum RuleActionType : uint8_t {
+  ACTION_IMMEDIATE = 0,
+  ACTION_AFTER_DELAY = 1,
+  ACTION_FOR_DURATION = 2,
+  ACTION_PERIODIC = 3
+};
+
+static constexpr uint16_t MAX_RULE_PERIODIC_SEC = 3600U;
+static constexpr size_t RULE_PERIODIC_TRAILER_SIZE = 4U;
+
+inline bool isValidRulePeriodicTiming(uint16_t intervalSec, uint16_t durationSec) {
+  return intervalSec >= 1U && intervalSec <= MAX_RULE_PERIODIC_SEC && durationSec >= intervalSec &&
+         durationSec <= MAX_RULE_PERIODIC_SEC;
+}
 
 enum RuleAnalogMode : uint8_t {
   RULE_ANALOG_MODE_SET = 0,
@@ -371,6 +384,8 @@ struct RuleAction {
   bool workerOnly : 1;
   bool workerHasTimeCondition : 1;
   uint8_t actionIndex;
+  uint16_t periodicIntervalSec; // Interval between ticks (1..3600s) when actionType == ACTION_PERIODIC
+  uint16_t periodicDurationSec; // Total window duration (interval..3600s) when actionType == ACTION_PERIODIC
   RuleEffectConfig effect;
   RuleCondition conditions[MAX_RULE_CONDITIONS_PER_ACTION];
 
@@ -389,6 +404,8 @@ struct RuleAction {
     workerOnly = false;
     workerHasTimeCondition = false;
     actionIndex = 0;
+    periodicIntervalSec = 0;
+    periodicDurationSec = 0;
     effect.reset();
     for (uint8_t i = 0; i < MAX_RULE_CONDITIONS_PER_ACTION; ++i) {
       conditions[i].reset();
@@ -407,6 +424,8 @@ struct AnalogRangeAction {
   RuleAnalogStepUnit stepUnit;
   bool actionState : 1;
   bool powerToggle : 1;
+  uint16_t periodicIntervalSec; // Interval between ticks (1..3600s) when actionType == ACTION_PERIODIC
+  uint16_t periodicDurationSec; // Total window duration (interval..3600s) when actionType == ACTION_PERIODIC
   RuleEffectConfig effect;
 
   void reset() {
@@ -418,6 +437,8 @@ struct AnalogRangeAction {
     stepUnit = RULE_ANALOG_STEP_PERCENT;
     actionState = false;
     powerToggle = false;
+    periodicIntervalSec = 0;
+    periodicDurationSec = 0;
     effect.reset();
   }
 
@@ -432,6 +453,8 @@ struct AnalogRangeAction {
     action.stepUnit = stepUnit;
     action.actionState = actionState;
     action.powerToggle = powerToggle;
+    action.periodicIntervalSec = periodicIntervalSec;
+    action.periodicDurationSec = periodicDurationSec;
     action.effect = effect;
     return action;
   }

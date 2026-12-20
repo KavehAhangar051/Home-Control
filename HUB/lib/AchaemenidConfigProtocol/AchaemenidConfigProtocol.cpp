@@ -510,11 +510,36 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
                 act.targetValue = targetVal;
                 act.analogMode = analogMode;
                 act.stepUnit = stepUnit;
-                act.powerToggle = analogMode == RULE_ANALOG_MODE_POWER && powerToggle;
+                const int rawActionType = kvp.getInt("atp", 0);
+                const RuleActionType actionType =
+                    (rawActionType >= ACTION_IMMEDIATE && rawActionType <= ACTION_PERIODIC)
+                        ? static_cast<RuleActionType>(rawActionType)
+                        : ACTION_IMMEDIATE;
+                const int rawDelay = kvp.getInt("dly", 0);
+                const int rawInterval = kvp.getInt("piv", 1);
+                act.actionType = actionType;
+                act.powerToggle =
+                    (analogMode == RULE_ANALOG_MODE_POWER || actionType == ACTION_PERIODIC) && powerToggle;
                 act.actionState =
                     (analogMode == RULE_ANALOG_MODE_SET && hasAnalogVal) ? (targetVal > 0) : (kvp.getInt("ast", 1) > 0);
-                act.actionType = static_cast<RuleActionType>(kvp.getInt("atp", 0));
-                act.delay = kvp.getInt("dly", 0);
+                if (actionType == ACTION_PERIODIC) {
+                  const uint16_t clampedInterval = static_cast<uint16_t>(
+                      rawInterval < 1 ? 1
+                                      : (rawInterval > static_cast<int>(MAX_RULE_PERIODIC_SEC)
+                                             ? static_cast<int>(MAX_RULE_PERIODIC_SEC)
+                                             : rawInterval));
+                  const uint16_t clampedDuration = static_cast<uint16_t>(
+                      rawDelay < static_cast<int>(clampedInterval)
+                          ? static_cast<int>(clampedInterval)
+                          : (rawDelay > static_cast<int>(MAX_RULE_PERIODIC_SEC)
+                                 ? static_cast<int>(MAX_RULE_PERIODIC_SEC)
+                                 : rawDelay));
+                  act.delay = 0;
+                  act.periodicIntervalSec = clampedInterval;
+                  act.periodicDurationSec = clampedDuration;
+                } else {
+                  act.delay = rawDelay < 0 ? 0 : (rawDelay > 60 ? 60 : rawDelay);
+                }
                 if (analogMode == RULE_ANALOG_MODE_EFFECT) {
                   parseTextEffectConfig(kvp, act.effect);
                 }
@@ -541,11 +566,36 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
                 act.targetValue = targetVal;
                 act.analogMode = analogMode;
                 act.stepUnit = stepUnit;
-                act.powerToggle = analogMode == RULE_ANALOG_MODE_POWER && powerToggle;
+                const int rawActionType = kvp.getInt("atp", 0);
+                const RuleActionType actionType =
+                    (rawActionType >= ACTION_IMMEDIATE && rawActionType <= ACTION_PERIODIC)
+                        ? static_cast<RuleActionType>(rawActionType)
+                        : ACTION_IMMEDIATE;
+                const int rawDelay = kvp.getInt("dly", 0);
+                const int rawInterval = kvp.getInt("piv", 1);
+                act.actionType = actionType;
+                act.powerToggle =
+                    (analogMode == RULE_ANALOG_MODE_POWER || actionType == ACTION_PERIODIC) && powerToggle;
                 act.actionState =
                     (analogMode == RULE_ANALOG_MODE_SET && hasAnalogVal) ? (targetVal > 0) : (kvp.getInt("ast", 0) > 0);
-                act.actionType = static_cast<RuleActionType>(kvp.getInt("atp", 0));
-                act.delay = kvp.getInt("dly", 0);
+                if (actionType == ACTION_PERIODIC) {
+                  const uint16_t clampedInterval = static_cast<uint16_t>(
+                      rawInterval < 1 ? 1
+                                      : (rawInterval > static_cast<int>(MAX_RULE_PERIODIC_SEC)
+                                             ? static_cast<int>(MAX_RULE_PERIODIC_SEC)
+                                             : rawInterval));
+                  const uint16_t clampedDuration = static_cast<uint16_t>(
+                      rawDelay < static_cast<int>(clampedInterval)
+                          ? static_cast<int>(clampedInterval)
+                          : (rawDelay > static_cast<int>(MAX_RULE_PERIODIC_SEC)
+                                 ? static_cast<int>(MAX_RULE_PERIODIC_SEC)
+                                 : rawDelay));
+                  act.delay = 0;
+                  act.periodicIntervalSec = clampedInterval;
+                  act.periodicDurationSec = clampedDuration;
+                } else {
+                  act.delay = rawDelay < 0 ? 0 : (rawDelay > 60 ? 60 : rawDelay);
+                }
                 if (analogMode == RULE_ANALOG_MODE_EFFECT) {
                   parseTextEffectConfig(kvp, act.effect);
                 }
@@ -627,9 +677,10 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
                            ? RULE_ANALOG_VALUE_UNSET
                            : (hasAnalogValue ? static_cast<int16_t>(rawAval) : RULE_ANALOG_VALUE_UNSET));
             int rawAtp = kvp.getInt("atp", 0);
-            rawAtp = rawAtp < 0 || rawAtp > ACTION_FOR_DURATION ? ACTION_IMMEDIATE : rawAtp;
+            rawAtp = rawAtp < 0 || rawAtp > ACTION_PERIODIC ? ACTION_IMMEDIATE : rawAtp;
+            const RuleActionType actionType = static_cast<RuleActionType>(rawAtp);
             int rawDelay = kvp.getInt("dly", 0);
-            rawDelay = rawDelay < 0 ? 0 : (rawDelay > 60 ? 60 : rawDelay);
+            int rawInterval = kvp.getInt("piv", 1);
 
             AnalogRangeAction& action = actions[actionCount++];
             action.reset();
@@ -637,11 +688,30 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
             action.targetValue = targetValue;
             action.analogMode = analogMode;
             action.stepUnit = stepUnit;
-            action.powerToggle = analogMode == RULE_ANALOG_MODE_POWER && powerToggle;
+            action.powerToggle =
+                (analogMode == RULE_ANALOG_MODE_POWER || actionType == ACTION_PERIODIC) && powerToggle;
             action.actionState =
                 (analogMode == RULE_ANALOG_MODE_SET && hasAnalogValue) ? rawAval > 0 : kvp.getInt("ast", 1) > 0;
-            action.actionType = static_cast<RuleActionType>(rawAtp);
-            action.delay = static_cast<uint8_t>(rawDelay);
+            action.actionType = actionType;
+            if (actionType == ACTION_PERIODIC) {
+              const uint16_t clampedInterval = static_cast<uint16_t>(
+                  rawInterval < 1 ? 1
+                                  : (rawInterval > static_cast<int>(MAX_RULE_PERIODIC_SEC)
+                                         ? static_cast<int>(MAX_RULE_PERIODIC_SEC)
+                                         : rawInterval));
+              const uint16_t clampedDuration = static_cast<uint16_t>(
+                  rawDelay < static_cast<int>(clampedInterval)
+                      ? static_cast<int>(clampedInterval)
+                      : (rawDelay > static_cast<int>(MAX_RULE_PERIODIC_SEC)
+                             ? static_cast<int>(MAX_RULE_PERIODIC_SEC)
+                             : rawDelay));
+              action.delay = 0;
+              action.periodicIntervalSec = clampedInterval;
+              action.periodicDurationSec = clampedDuration;
+            } else {
+              rawDelay = rawDelay < 0 ? 0 : (rawDelay > 60 ? 60 : rawDelay);
+              action.delay = static_cast<uint8_t>(rawDelay);
+            }
             if (analogMode == RULE_ANALOG_MODE_EFFECT) {
               parseTextEffectConfig(kvp, action.effect);
             }
@@ -986,6 +1056,15 @@ static bool readBinaryEffectConfig(const uint8_t* payload, size_t len, size_t& o
   return effect.isValid();
 }
 
+static bool readBinaryPeriodicConfig(const uint8_t* payload, size_t len, size_t& offset, uint16_t& intervalSec,
+                                     uint16_t& durationSec) {
+  if (offset + RULE_PERIODIC_TRAILER_SIZE > len) return false;
+  intervalSec = readUint16LE(payload, offset);
+  durationSec = readUint16LE(payload, offset + 2);
+  offset += RULE_PERIODIC_TRAILER_SIZE;
+  return isValidRulePeriodicTiming(intervalSec, durationSec);
+}
+
 static bool readConditions(const uint8_t* payload, size_t len, size_t& offset, uint8_t condMeta,
                            RuleCondition* outConds, uint8_t& outCount, uint8_t& outLogic) {
   const uint8_t condCount = static_cast<uint8_t>(condMeta & binary_protocol::RULE_CONDITION_COUNT_MASK);
@@ -1033,10 +1112,13 @@ static bool readDigitalRuleAction(const uint8_t* payload, size_t len, size_t& of
   const uint8_t condMeta = withConditions ? payload[offset + 13] : 0;
   offset += baseSize;
 
+  const bool powerToggleAllowed = (analogMode == RULE_ANALOG_MODE_POWER) || (actionType == ACTION_PERIODIC);
+  const bool validActionType =
+      withAnalogTarget ? (actionType <= ACTION_PERIODIC) : (actionType <= ACTION_FOR_DURATION);
   if (!isValidManagedPin(targetPin) || !isValidDigitalHoldTime(holdTime) ||
       (!withAnalogTarget && (packedActionType & 0xFCU) != 0U) ||
-      (withAnalogTarget && (packedActionType & 0xC0U) != 0U) || actionType > ACTION_FOR_DURATION ||
-      analogMode > RULE_ANALOG_MODE_EFFECT || (powerToggle && analogMode != RULE_ANALOG_MODE_POWER) || delay < 0 ||
+      (withAnalogTarget && (packedActionType & 0xC0U) != 0U) || !validActionType ||
+      analogMode > RULE_ANALOG_MODE_EFFECT || (powerToggle && !powerToggleAllowed) || delay < 0 ||
       delay > binary_protocol::MAX_RULE_DELAY_SEC) {
     return false;
   }
@@ -1059,7 +1141,7 @@ static bool readDigitalRuleAction(const uint8_t* payload, size_t len, size_t& of
   action.analogMode = static_cast<RuleAnalogMode>(analogMode);
   action.stepUnit = static_cast<RuleAnalogStepUnit>(stepUnit);
   action.powerToggle = powerToggle;
-  action.delay = static_cast<uint8_t>(delay);
+  action.delay = (actionType == ACTION_PERIODIC) ? 0U : static_cast<uint8_t>(delay);
 
   if (withConditions) {
     if (!readConditions(payload, len, offset, condMeta, action.conditions, action.conditionCount,
@@ -1068,7 +1150,12 @@ static bool readDigitalRuleAction(const uint8_t* payload, size_t len, size_t& of
     }
   }
   if (analogMode == RULE_ANALOG_MODE_EFFECT) {
-    return readBinaryEffectConfig(payload, len, offset, action.effect);
+    if (!readBinaryEffectConfig(payload, len, offset, action.effect)) {
+      return false;
+    }
+  }
+  if (actionType == ACTION_PERIODIC) {
+    return readBinaryPeriodicConfig(payload, len, offset, action.periodicIntervalSec, action.periodicDurationSec);
   }
   return true;
 }
@@ -1185,8 +1272,9 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
                        ? targetValue == RULE_ANALOG_VALUE_UNSET
                        : (targetValue == RULE_ANALOG_VALUE_UNSET ||
                           (targetValue >= 0 && targetValue <= MAX_ANALOG_OUTPUT_VALUE)));
-        if (!isValidManagedPin(targetPin) || (actionFlags & 0x80U) != 0U || actionType > ACTION_FOR_DURATION ||
-            analogMode > RULE_ANALOG_MODE_EFFECT || (powerToggle && analogMode != RULE_ANALOG_MODE_POWER) ||
+        const bool powerToggleAllowed = (analogMode == RULE_ANALOG_MODE_POWER) || (actionType == ACTION_PERIODIC);
+        if (!isValidManagedPin(targetPin) || (actionFlags & 0x80U) != 0U || actionType > ACTION_PERIODIC ||
+            analogMode > RULE_ANALOG_MODE_EFFECT || (powerToggle && !powerToggleAllowed) ||
             delay > binary_protocol::MAX_RULE_DELAY_SEC || !validTargetValue) {
           return false;
         }
@@ -1196,11 +1284,15 @@ bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outIn
         action.analogMode = static_cast<RuleAnalogMode>(analogMode);
         action.stepUnit = static_cast<RuleAnalogStepUnit>(stepUnit);
         action.powerToggle = powerToggle;
-        action.delay = delay;
+        action.delay = (actionType == ACTION_PERIODIC) ? 0U : delay;
         action.targetValue = targetValue;
         action.actionState =
             (analogMode == RULE_ANALOG_MODE_SET && targetValue >= 0) ? targetValue > 0 : (actionFlags & 0x01U) != 0U;
         if (analogMode == RULE_ANALOG_MODE_EFFECT && !readBinaryEffectConfig(payload, len, offset, action.effect)) {
+          return false;
+        }
+        if (actionType == ACTION_PERIODIC &&
+            !readBinaryPeriodicConfig(payload, len, offset, action.periodicIntervalSec, action.periodicDurationSec)) {
           return false;
         }
         return true;

@@ -42,12 +42,48 @@ struct DeferredActionPayload {
 };
 
 /**
+ * @brief Compact payload for self-rearming periodic rule timer callbacks (1..3600s interval/ticks).
+ */
+struct PeriodicActionPayload {
+  uint32_t timing; // bits 0..11 = intervalSec (1..3600), bits 12..23 = remainingTicks (1..3600)
+  int16_t analogValue;
+  int16_t stepDelta;
+  int8_t targetPin;
+  uint8_t packedFlags; // bit0=state, bits1..2=analogMode, bit3=stepUnit, bit4=powerToggle
+
+  FORCE_INLINE uint16_t intervalSec() const { return static_cast<uint16_t>(timing & 0x0FFFU); }
+  FORCE_INLINE uint16_t remainingTicks() const { return static_cast<uint16_t>((timing >> 12) & 0x0FFFU); }
+  FORCE_INLINE bool stateToApply() const { return (packedFlags & 0x01U) != 0U; }
+  FORCE_INLINE RuleAnalogMode analogMode() const { return static_cast<RuleAnalogMode>((packedFlags >> 1) & 0x03U); }
+  FORCE_INLINE RuleAnalogStepUnit stepUnit() const {
+    return ((packedFlags & 0x08U) != 0U) ? RULE_ANALOG_STEP_RAW : RULE_ANALOG_STEP_PERCENT;
+  }
+  FORCE_INLINE bool powerToggle() const { return (packedFlags & 0x10U) != 0U; }
+
+  static FORCE_INLINE PeriodicActionPayload make(int targetPin, uint16_t intervalSec, uint16_t remainingTicks,
+                                                 bool state, int16_t analogVal, RuleAnalogMode mode, int16_t stepDelta,
+                                                 RuleAnalogStepUnit unit, bool powerToggle) {
+    PeriodicActionPayload p;
+    p.timing = (static_cast<uint32_t>(intervalSec & 0x0FFFU)) | (static_cast<uint32_t>(remainingTicks & 0x0FFFU) << 12);
+    p.analogValue = analogVal;
+    p.stepDelta = stepDelta;
+    p.targetPin = static_cast<int8_t>(targetPin);
+    p.packedFlags =
+        static_cast<uint8_t>((state ? 0x01U : 0x00U) | ((static_cast<uint8_t>(mode) & 0x03U) << 1) |
+                             ((unit == RULE_ANALOG_STEP_RAW) ? 0x08U : 0x00U) | (powerToggle ? 0x10U : 0x00U));
+    return p;
+  }
+};
+
+/**
  * @brief Lightweight zero-copy view over either RuleAction or AnalogRangeAction,
  *        eliminating 44-byte stack construction of RuleAction::conditions[4].
  */
 struct ActionDispatchView {
   const RuleEffectConfig* effect;
   int16_t targetValue;
+  uint16_t periodicIntervalSec;
+  uint16_t periodicDurationSec;
   int8_t targetPin;
   uint8_t delay;
   RuleActionType actionType;
@@ -198,6 +234,53 @@ void scheduleDeferredRuleAction(RuleContext& ctx, int targetPin, bool stateToApp
   ctx.pinManager->setRuleActionTimerIdByPin(targetPin, newTimer);
 }
 
+void schedulePeriodicRuleAction(RuleContext& ctx, const PeriodicActionPayload& payload) {
+  if (UNLIKELY(ctx.appTimer == nullptr || ctx.pinManager == nullptr)) return;
+  const uint16_t intervalSec = payload.intervalSec();
+  const uint16_t remaining = payload.remainingTicks();
+  if (UNLIKELY(intervalSec == 0U || remaining == 0U)) return;
+
+  const int targetPin = static_cast<int>(payload.targetPin);
+  uniuno::TimerHandle newTimer = ctx.appTimer->setTimeout(
+      [ctx, payload]() mutable {
+        const int tPin = static_cast<int>(payload.targetPin);
+        if (LIKELY(ctx.pinManager != nullptr)) {
+          ctx.pinManager->setRuleActionTimerIdByPin(tPin, uniuno::TimerHandle());
+          ctx.pinManager->setPendingRuleActionAnalogValue(tPin, RULE_ANALOG_VALUE_UNSET);
+        }
+
+        if (UNLIKELY(ctx.pinManager == nullptr)) return;
+
+        bool resolvedState = payload.stateToApply();
+        int16_t resolvedAnalog = payload.analogValue;
+        const RuleAnalogMode mode = payload.analogMode();
+        if (mode == RULE_ANALOG_MODE_STEP) {
+          resolvedAnalog =
+              resolveAnalogStepValue(ctx.pinManager, tPin, payload.stepDelta, payload.stepUnit(), resolvedState);
+          if (resolvedAnalog < 0) return;
+        } else if (mode == RULE_ANALOG_MODE_POWER) {
+          if (!ctx.pinManager->isAnalogOutputPin(tPin)) return;
+          resolvedState = payload.powerToggle() ? !ctx.pinManager->getPinState(tPin) : payload.stateToApply();
+          resolvedAnalog = RULE_ANALOG_VALUE_UNSET;
+        } else if (payload.powerToggle()) {
+          resolvedState = !ctx.pinManager->getPinState(tPin);
+          resolvedAnalog = RULE_ANALOG_VALUE_UNSET;
+        }
+
+        applyState(tPin, resolvedState, resolvedAnalog, ctx);
+
+        const uint16_t currentRemaining = payload.remainingTicks();
+        if (currentRemaining > 1U) {
+          const PeriodicActionPayload nextPayload = PeriodicActionPayload::make(
+              tPin, payload.intervalSec(), static_cast<uint16_t>(currentRemaining - 1U), resolvedState,
+              payload.analogValue, mode, payload.stepDelta, payload.stepUnit(), payload.powerToggle());
+          schedulePeriodicRuleAction(ctx, nextPayload);
+        }
+      },
+      static_cast<unsigned long>(intervalSec) * 1000UL);
+  ctx.pinManager->setRuleActionTimerIdByPin(targetPin, newTimer);
+}
+
 HOT_PATH void executeDispatchView(const ActionDispatchView& act, RuleContext& ctx) {
   if (UNLIKELY(act.targetPin < 0 || ctx.pinManager == nullptr)) return;
 
@@ -208,7 +291,9 @@ HOT_PATH void executeDispatchView(const ActionDispatchView& act, RuleContext& ct
 
   bool originalState = false;
   int16_t originalAnalog = RULE_ANALOG_VALUE_UNSET;
-  const bool needsOriginal = (act.analogMode == RULE_ANALOG_MODE_POWER) || (act.actionType == ACTION_FOR_DURATION);
+  const bool needsOriginal = (act.analogMode == RULE_ANALOG_MODE_POWER) ||
+                             (act.powerToggle && act.actionType == ACTION_PERIODIC) ||
+                             (act.actionType == ACTION_FOR_DURATION);
   if (needsOriginal) {
     originalState = ctx.pinManager->getPinState(tPin);
     originalAnalog = ctx.pinManager->getPinAnalogValue(tPin);
@@ -227,6 +312,9 @@ HOT_PATH void executeDispatchView(const ActionDispatchView& act, RuleContext& ct
       return;
     }
     aState = act.powerToggle ? !originalState : act.actionState;
+    aVal = RULE_ANALOG_VALUE_UNSET;
+  } else if (act.powerToggle && act.actionType == ACTION_PERIODIC) {
+    aState = !originalState;
     aVal = RULE_ANALOG_VALUE_UNSET;
   }
 
@@ -304,6 +392,29 @@ HOT_PATH void executeDispatchView(const ActionDispatchView& act, RuleContext& ct
                                         ? (restorePrevious && originalState ? originalAnalog : static_cast<int16_t>(0))
                                         : RULE_ANALOG_VALUE_UNSET;
       scheduleDeferredRuleAction(ctx, tPin, reverseState, reverseAnalog, actDelay);
+    }
+    break;
+  }
+
+  case ACTION_PERIODIC: {
+    const uint16_t intervalSec = act.periodicIntervalSec;
+    const uint16_t durationSec = act.periodicDurationSec;
+    if (UNLIKELY(!isValidRulePeriodicTiming(intervalSec, durationSec))) {
+      WARNINGF("[Rule] Rejected invalid PERIODIC timing for Pin %d (interval=%u, duration=%u)", tPin,
+               static_cast<unsigned int>(intervalSec), static_cast<unsigned int>(durationSec));
+      return;
+    }
+    const uint16_t totalTicks = static_cast<uint16_t>(durationSec / intervalSec);
+    INFOF("[Rule] Executing PERIODIC action: Pin %d every %us for %us (%u ticks, toggle=%d)", tPin,
+          static_cast<unsigned int>(intervalSec), static_cast<unsigned int>(durationSec),
+          static_cast<unsigned int>(totalTicks), act.powerToggle ? 1 : 0);
+    applyState(tPin, aState, aVal, ctx);
+    if (totalTicks > 1U && ctx.appTimer != nullptr) {
+      const int16_t storedAnalog = (act.analogMode == RULE_ANALOG_MODE_SET) ? act.targetValue : RULE_ANALOG_VALUE_UNSET;
+      const PeriodicActionPayload payload = PeriodicActionPayload::make(
+          tPin, intervalSec, static_cast<uint16_t>(totalTicks - 1U), act.actionState, storedAnalog, act.analogMode,
+          act.targetValue, act.stepUnit, act.powerToggle);
+      schedulePeriodicRuleAction(ctx, payload);
     }
     break;
   }
@@ -393,15 +504,33 @@ HOT_PATH bool ActionExecutor::executeMatchingHold(const RuleAction* actions, int
 HOT_PATH void ActionExecutor::executeUnchecked(const RuleAction& act, int sourcePin, RuleContext& ctx) {
   (void)sourcePin;
   if (UNLIKELY(act.workerOnly)) return;
-  const ActionDispatchView view{&act.effect,    act.targetValue, act.targetPin,   act.delay,      act.actionType,
-                                act.analogMode, act.stepUnit,    act.actionState, act.powerToggle};
+  const ActionDispatchView view{&act.effect,
+                                act.targetValue,
+                                act.periodicIntervalSec,
+                                act.periodicDurationSec,
+                                act.targetPin,
+                                act.delay,
+                                act.actionType,
+                                act.analogMode,
+                                act.stepUnit,
+                                act.actionState,
+                                act.powerToggle};
   executeDispatchView(view, ctx);
 }
 
 HOT_PATH void ActionExecutor::executeUnchecked(const AnalogRangeAction& act, int sourcePin, RuleContext& ctx) {
   (void)sourcePin;
-  const ActionDispatchView view{&act.effect,    act.targetValue, act.targetPin,   act.delay,      act.actionType,
-                                act.analogMode, act.stepUnit,    act.actionState, act.powerToggle};
+  const ActionDispatchView view{&act.effect,
+                                act.targetValue,
+                                act.periodicIntervalSec,
+                                act.periodicDurationSec,
+                                act.targetPin,
+                                act.delay,
+                                act.actionType,
+                                act.analogMode,
+                                act.stepUnit,
+                                act.actionState,
+                                act.powerToggle};
   executeDispatchView(view, ctx);
 }
 
