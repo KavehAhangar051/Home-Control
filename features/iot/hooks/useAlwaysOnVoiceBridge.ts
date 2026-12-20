@@ -114,7 +114,7 @@ export function buildCurrentAlwaysOnConfig() {
  * Completely inactive (zero timers/listeners) on web and iOS.
  */
 export function useAlwaysOnVoiceBridge(): void {
-  const { handleSetPinState, handleBatchPinState } = useDashboardActions();
+  const { handleSetPinState, handleBatchPinState, handleExecuteMacro } = useDashboardActions();
 
   useEffect(() => {
     if (!isAndroidNativeRuntime()) return;
@@ -261,6 +261,19 @@ export function useAlwaysOnVoiceBridge(): void {
         return handleBatchPinState(actions, origin);
       };
 
+      const guardedExecuteMacro = async (
+        macro: (typeof permittedMacros)[number],
+        origin: "voice",
+      ) => {
+        if (isWithinCooldown(`macro:${macro.id}`)) {
+          suppressedByCooldown = true;
+
+          return { delivered: false };
+        }
+
+        return handleExecuteMacro(macro, origin);
+      };
+
       const result = executeVoiceCommandFromCandidates(
         candidatesToMatch,
         {
@@ -270,6 +283,7 @@ export function useAlwaysOnVoiceBridge(): void {
           safeGroupNames,
           handleSetPinState: guardedSetPinState,
           handleBatchPinState: guardedBatchPinState,
+          handleExecuteMacro: guardedExecuteMacro,
           showToast,
         },
         {
@@ -508,5 +522,5 @@ export function useAlwaysOnVoiceBridge(): void {
         void remove();
       }
     };
-  }, [handleBatchPinState, handleSetPinState]);
+  }, [handleBatchPinState, handleExecuteMacro, handleSetPinState]);
 }
