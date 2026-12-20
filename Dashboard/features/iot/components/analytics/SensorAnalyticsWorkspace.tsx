@@ -15,6 +15,10 @@ import {
   computeSensorAnalyticsInWorker,
 } from "@/features/iot/workers/iotWorkerClient";
 import { isJsonNumber } from "@/lib/json";
+import {
+  getSensorTelemetrySnapshot,
+  SENSOR_TELEMETRY_UPDATED_EVENT,
+} from "@/features/iot/utils/sensorTelemetry";
 import { cn } from "@/lib/utils";
 import { SensorHeroGauge } from "./SensorHeroGauge";
 import { SensorSwitcher } from "./SensorSwitcher";
@@ -81,9 +85,7 @@ function broadcastUpdate(eventName: string, value: SensorHistory | SensorThresho
 }
 
 function readSensorValue(segment: Segment, liveRawValue: number | undefined): number | null {
-  const rawValue = liveRawValue ?? segment.analogValue;
-
-  if (rawValue === undefined || !Number.isFinite(rawValue)) return null;
+  if (liveRawValue === undefined || !Number.isFinite(liveRawValue)) return null;
 
   const interpretation = normalizeAnalogInputInterpretation(
     segment.analogInterpretation,
@@ -159,6 +161,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   const [referenceNow, setReferenceNow] = useState(() => Date.now());
   const [thresholdsOpen, setThresholdsOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const [liveTelemetryRevision, setLiveTelemetryRevision] = useState(0);
 
   const sensors = useMemo(
     () => segments.filter((segment) => segment.type === "analog_input" && !segment.isVirtual),
@@ -172,13 +175,17 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
 
   const selectedPin = selectedSensor?.pin ?? "";
 
-  const selectedLiveRawValue = useIoTStore((state) =>
-    selectedPin ? state.pinsAnalogValue[selectedPin] : undefined,
+  const liveSensorReadings = useMemo(
+    () => getSensorTelemetrySnapshot(),
+    [liveTelemetryRevision],
   );
 
   const currentValue = useMemo(
-    () => (selectedSensor ? readSensorValue(selectedSensor, selectedLiveRawValue) : null),
-    [selectedLiveRawValue, selectedSensor],
+    () =>
+      selectedSensor
+        ? readSensorValue(selectedSensor, liveSensorReadings[selectedPin]?.value)
+        : null,
+    [liveSensorReadings, selectedPin, selectedSensor],
   );
 
   const unit = useMemo(
@@ -193,6 +200,22 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
 
   const historyVersionRef = useRef(0);
   const thresholdsVersionRef = useRef(0);
+
+  useEffect(() => {
+    const refreshLiveReadings = () => {
+      setLiveTelemetryRevision((revision) => revision + 1);
+      setReferenceNow(Date.now());
+    };
+
+    window.addEventListener(SENSOR_TELEMETRY_UPDATED_EVENT, refreshLiveReadings);
+    const refreshInterval = window.setInterval(refreshLiveReadings, 30_000);
+    refreshLiveReadings();
+
+    return () => {
+      window.removeEventListener(SENSOR_TELEMETRY_UPDATED_EVENT, refreshLiveReadings);
+      window.clearInterval(refreshInterval);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -322,9 +345,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
 
   const connectionOnline = isLocalConnected || isMqttOnline;
 
-  const latestValue = connectionOnline
-    ? (currentValue ?? statistics24h?.latest ?? null)
-    : (statistics24h?.latest ?? null);
+  const latestValue = connectionOnline ? currentValue : (statistics24h?.latest ?? null);
 
   const selectedThreshold = selectedSensor ? thresholds[selectedSensor.id] : undefined;
   const thresholdState = getThresholdState(latestValue, selectedThreshold);
@@ -368,10 +389,12 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     for (let i = 0; i < sensors.length; i += 1) {
       const sensor = sensors[i];
       const isSelected = sensor.id === selectedSensor?.id;
-
+      const liveValue = readSensorValue(sensor, liveSensorReadings[sensor.pin]?.value);
       const latest = isSelected
         ? latestValue
-        : (analyticsSummary.latestBySensorId[sensor.id] ?? null);
+        : connectionOnline
+          ? liveValue
+          : (analyticsSummary.latestBySensorId[sensor.id] ?? null);
 
       if (latest !== null) {
         readings[sensor.id] =
@@ -380,7 +403,14 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     }
 
     return readings;
-  }, [analyticsSummary.latestBySensorId, latestValue, selectedSensor?.id, sensors]);
+  }, [
+    analyticsSummary.latestBySensorId,
+    connectionOnline,
+    latestValue,
+    liveSensorReadings,
+    selectedSensor?.id,
+    sensors,
+  ]);
 
   const handleSelectRange = useCallback((nextRange: RangeId) => {
     setRangeId(nextRange);

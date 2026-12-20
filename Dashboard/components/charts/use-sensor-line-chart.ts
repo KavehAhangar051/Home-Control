@@ -106,6 +106,7 @@ export function useSensorLineChart({
   const chartRef = useRef<ECharts | null>(null);
   const markerId = useId();
   const [targetPoints, setTargetPoints] = useState(DEFAULT_CHART_MAX_POINTS);
+  const latestDataOptionRef = useRef<Parameters<ECharts["setOption"]>[0]>({});
 
   const windowStartRef = useRef(windowStart);
   const unitRef = useRef(unit);
@@ -127,152 +128,175 @@ export function useSensorLineChart({
     [thresholdLines],
   );
 
+  latestDataOptionRef.current = {
+    animation: animationsEnabled,
+    xAxis: { max: windowSeconds },
+    series: [
+      {
+        name: label,
+        data: seriesData,
+        showSymbol: seriesData.length === 1,
+        markLine: { data: markLineData },
+      },
+    ],
+  };
+
   useEffect(() => {
     const container = containerRef.current;
 
     if (!container) return;
 
-    const initialWidth = container.clientWidth;
-
-    if (initialWidth > 0) {
-      setTargetPoints(resolveTargetPoints(initialWidth));
-    }
-
-    const chart = init(container, undefined, { renderer: "svg" });
-
-    chartRef.current = chart;
-    container.setAttribute(MARKER_ATTR, markerId);
-
-    chart.setOption({
-      animation: false,
-      animationDuration: 320,
-      animationDurationUpdate: 160,
-      animationEasing: "cubicOut",
-      backgroundColor: "transparent",
-      textStyle: { fontFamily: "inherit" },
-      grid: { left: 4, right: 10, top: 12, bottom: 6, containLabel: true },
-      tooltip: {
-        trigger: "axis",
-        confine: true,
-        backgroundColor: "var(--card-bg-solid)",
-        borderColor: "var(--border-color)",
-        borderWidth: 1,
-        padding: [6, 9],
-        textStyle: { color: "var(--text-primary)", fontSize: 12 },
-        axisPointer: { type: "line", lineStyle: { color: "var(--accent3)", width: 1 } },
-        formatter: (raw: TooltipFormatterInput) => {
-          const [offset, reading] = readTooltipPoint(raw);
-
-          if (offset === null || reading === null) return "";
-
-          return `<div style="display:flex;flex-direction:column;gap:1px;text-align:start">
-            <span style="font-variant-numeric:tabular-nums;color:var(--text-secondary)">${TIME_FORMATTER.format(windowStartRef.current + offset * 1000)}</span>
-            <span style="font-weight:600;font-variant-numeric:tabular-nums">${VALUE_FORMATTER.format(reading)} ${unitRef.current}</span>
-          </div>`;
-        },
-      },
-      xAxis: {
-        type: "value",
-        min: 0,
-        axisLine: { show: false },
-        axisTick: { show: false },
-        splitLine: { show: false },
-        axisLabel: { color: "var(--text-muted)", fontSize: 10, formatter: formatAxis },
-      },
-      yAxis: {
-        type: "value",
-        scale: true,
-        splitNumber: 3,
-        axisLine: { show: false },
-        axisTick: { show: false },
-        splitLine: { lineStyle: { color: "var(--border-color)", type: [3, 4] } },
-        axisLabel: { color: "var(--text-muted)", fontSize: 10, margin: 8 },
-      },
-      series: [
-        {
-          type: "line",
-          showSymbol: false,
-          symbolSize: 6,
-          smooth: 0.15,
-          lineStyle: { width: 2, color: "var(--accent3)", cap: "round", join: "round" },
-          itemStyle: { color: "var(--accent3)" },
-          areaStyle: {
-            color: {
-              type: "linear",
-              x: 0,
-              y: 0,
-              x2: 0,
-              y2: 1,
-              colorStops: [
-                { offset: 0, color: "color-mix(in oklab, var(--accent3) 20%, transparent)" },
-                { offset: 1, color: "color-mix(in oklab, var(--accent3) 0%, transparent)" },
-              ],
-            },
-          },
-          emphasis: { disabled: true },
-          markLine: {
-            silent: true,
-            symbol: "none",
-            lineStyle: { type: [4, 4], width: 1, color: "var(--warning)" },
-            label: {
-              position: "insideEndTop",
-              color: "var(--text-muted)",
-              fontSize: 10,
-              formatter: "{b}",
-            },
-            data: [],
-          },
-        },
-      ],
-    });
-
+    let chart: ECharts | null = null;
     let resizeRafId: number | null = null;
+    let disposed = false;
 
-    const resizeObserver = new ResizeObserver((entries) => {
-      if (resizeRafId !== null) return;
+    const initializeChart = () => {
+      if (disposed || chart || !container.isConnected) return;
 
-      const measuredWidth = entries[0]?.contentRect.width ?? container.clientWidth;
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+
+      if (width <= 0 || height <= 0) return;
+
+      chart = init(container, undefined, { renderer: "svg" });
+      chartRef.current = chart;
+      container.setAttribute(MARKER_ATTR, markerId);
+
+      chart.setOption({
+        animation: false,
+        animationDuration: 320,
+        animationDurationUpdate: 160,
+        animationEasing: "cubicOut",
+        backgroundColor: "transparent",
+        textStyle: { fontFamily: "inherit" },
+        grid: { left: 4, right: 10, top: 12, bottom: 6, containLabel: true },
+        tooltip: {
+          trigger: "axis",
+          confine: true,
+          backgroundColor: "var(--card-bg-solid)",
+          borderColor: "var(--border-color)",
+          borderWidth: 1,
+          padding: [6, 9],
+          textStyle: { color: "var(--text-primary)", fontSize: 12 },
+          axisPointer: { type: "line", lineStyle: { color: "var(--accent3)", width: 1 } },
+          formatter: (raw: TooltipFormatterInput) => {
+            const [offset, reading] = readTooltipPoint(raw);
+
+            if (offset === null || reading === null) return "";
+
+            return `<div style="display:flex;flex-direction:column;gap:1px;text-align:start">
+              <span style="font-variant-numeric:tabular-nums;color:var(--text-secondary)">${TIME_FORMATTER.format(windowStartRef.current + offset * 1000)}</span>
+              <span style="font-weight:600;font-variant-numeric:tabular-nums">${VALUE_FORMATTER.format(reading)} ${unitRef.current}</span>
+            </div>`;
+          },
+        },
+        xAxis: {
+          type: "value",
+          min: 0,
+          axisLine: { show: false },
+          axisTick: { show: false },
+          splitLine: { show: false },
+          axisLabel: { color: "var(--text-muted)", fontSize: 10, formatter: formatAxis },
+        },
+        yAxis: {
+          type: "value",
+          scale: true,
+          splitNumber: 3,
+          axisLine: { show: false },
+          axisTick: { show: false },
+          splitLine: { lineStyle: { color: "var(--border-color)", type: [3, 4] } },
+          axisLabel: { color: "var(--text-muted)", fontSize: 10, margin: 8 },
+        },
+        series: [
+          {
+            type: "line",
+            showSymbol: false,
+            symbolSize: 6,
+            smooth: 0.15,
+            lineStyle: { width: 2, color: "var(--accent3)", cap: "round", join: "round" },
+            itemStyle: { color: "var(--accent3)" },
+            areaStyle: {
+              color: {
+                type: "linear",
+                x: 0,
+                y: 0,
+                x2: 0,
+                y2: 1,
+                colorStops: [
+                  { offset: 0, color: "color-mix(in oklab, var(--accent3) 20%, transparent)" },
+                  { offset: 1, color: "color-mix(in oklab, var(--accent3) 0%, transparent)" },
+                ],
+              },
+            },
+            emphasis: { disabled: true },
+            markLine: {
+              silent: true,
+              symbol: "none",
+              lineStyle: { type: [4, 4], width: 1, color: "var(--warning)" },
+              label: {
+                position: "insideEndTop",
+                color: "var(--text-muted)",
+                fontSize: 10,
+                formatter: "{b}",
+              },
+              data: [],
+            },
+          },
+        ],
+      });
+      chart.setOption(latestDataOptionRef.current);
+      chart.resize({ width, height, silent: true });
+      setTargetPoints(resolveTargetPoints(width));
+    };
+
+    const scheduleResize = () => {
+      if (disposed || resizeRafId !== null) return;
 
       resizeRafId = window.requestAnimationFrame(() => {
         resizeRafId = null;
-        chart.resize();
+        initializeChart();
 
-        if (measuredWidth > 0) {
-          const nextTarget = resolveTargetPoints(measuredWidth);
-          setTargetPoints((prev) => (prev === nextTarget ? prev : nextTarget));
-        }
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+
+        if (!chart || width <= 0 || height <= 0) return;
+
+        chart.resize({ width, height, silent: true });
+        const nextTarget = resolveTargetPoints(width);
+        setTargetPoints((previous) => (previous === nextTarget ? previous : nextTarget));
       });
-    });
+    };
 
-    resizeObserver.observe(container);
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => scheduleResize())
+        : null;
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") scheduleResize();
+    };
+
+    initializeChart();
+    resizeObserver?.observe(container);
+    window.addEventListener("resize", scheduleResize);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
+      disposed = true;
+
       if (resizeRafId !== null) window.cancelAnimationFrame(resizeRafId);
-      resizeObserver.disconnect();
+
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", scheduleResize);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       chartRef.current = null;
-      chart.dispose();
+      chart?.dispose();
       container.removeAttribute(MARKER_ATTR);
     };
   }, [markerId]);
 
   useEffect(() => {
-    const chart = chartRef.current;
-
-    if (!chart) return;
-
-    chart.setOption({
-      animation: animationsEnabled,
-      xAxis: { max: windowSeconds },
-      series: [
-        {
-          name: label,
-          data: seriesData,
-          markLine: {
-            data: markLineData,
-          },
-        },
-      ],
-    });
+    chartRef.current?.setOption(latestDataOptionRef.current);
   }, [animationsEnabled, label, markLineData, seriesData, windowSeconds]);
 
   return containerRef;

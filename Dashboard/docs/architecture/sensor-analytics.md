@@ -2,7 +2,7 @@
 
 ## Scope
 
-The Sensor Analytics workspace is a dashboard-only presentation feature for configured, non-virtual `analog_input` segments. It reads the existing Zustand telemetry state and reuses the canonical analog-input interpretation pipeline, including LM35 calibration and LDR calibration.
+The Sensor Analytics workspace is a dashboard-only presentation feature for configured, non-virtual `analog_input` segments. It consumes fresh readings observed from the MQTT/local WebSocket transports and reuses the canonical analog-input interpretation pipeline, including LM35 calibration and LDR calibration.
 
 ## Data flow
 
@@ -21,7 +21,7 @@ The Sensor Analytics workspace is a dashboard-only presentation feature for conf
 
 ## Rendering and accessibility
 
-- A lightweight responsive SVG polyline is used instead of introducing a chart dependency or a WebGL renderer.
+- Apache ECharts uses its tree-shaken SVG renderer; chart initialization waits for a measurable container and resizes when a hidden workspace becomes visible.
 - Time windows are 1, 6, and 24 hours; summary cards expose current, average, minimum, and maximum readings.
 - Sensor selection and range controls are keyboard-operable native buttons with pressed states and visible focus.
 - Sampling pauses when the page is hidden and is cleaned up when the dashboard runtime unmounts.
