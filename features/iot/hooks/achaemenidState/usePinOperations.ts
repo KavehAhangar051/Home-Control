@@ -997,6 +997,7 @@ async function runMacroLightingEffect(
     if (run.cancelled) return;
 
     const restoreOriginalState = action.actionType === 2;
+
     const finalState = restoreOriginalState
       ? initialState
       : fx.endBehavior === "off"
