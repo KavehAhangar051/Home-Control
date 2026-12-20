@@ -114,11 +114,11 @@
   --accent3-transparent: rgba(237, 237, 237, 0.08);
   --accent3-medium: rgba(237, 237, 237, 0.18);
   --accent3-heavy: rgba(237, 237, 237, 0.53);
-  --accent4: #3b82f6;
+  --accent4: #60a5fa;
   --accent4-foreground: #0f0f10;
-  --accent4-transparent: rgba(59, 130, 246, 0.1);
-  --accent4-medium: rgba(59, 130, 246, 0.22);
-  --accent4-heavy: rgba(59, 130, 246, 0.53);
+  --accent4-transparent: rgba(96, 165, 250, 0.1);
+  --accent4-medium: rgba(96, 165, 250, 0.22);
+  --accent4-heavy: rgba(96, 165, 250, 0.53);
 
   /* Sidebar semantic surface and text tokens */
   --sidebar-bg: #0f0f10;
@@ -241,11 +241,11 @@
   --accent3-transparent: rgba(23, 23, 23, 0.06);
   --accent3-medium: rgba(23, 23, 23, 0.16);
   --accent3-heavy: rgba(23, 23, 23, 0.55);
-  --accent4: #3b82f6;
-  --accent4-foreground: #0f0f10;
-  --accent4-transparent: rgba(59, 130, 246, 0.09);
-  --accent4-medium: rgba(59, 130, 246, 0.2);
-  --accent4-heavy: rgba(59, 130, 246, 0.53);
+  --accent4: #2563eb;
+  --accent4-foreground: #ffffff;
+  --accent4-transparent: rgba(37, 99, 235, 0.09);
+  --accent4-medium: rgba(37, 99, 235, 0.2);
+  --accent4-heavy: rgba(37, 99, 235, 0.53);
 
   --sidebar-bg: #f3f3f5;
   --sidebar-text: #171717;
