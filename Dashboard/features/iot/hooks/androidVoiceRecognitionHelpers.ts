@@ -128,7 +128,7 @@ export function createAndroidVoiceRecognitionSession(deps: AndroidSpeechRecognit
         language: "fa-IR",
         sessionId: nextSessionId,
         contextualPhrases: options?.contextualPhrases?.slice(0, 100),
-        grammarPhrases: options?.grammarPhrases?.slice(0, 240),
+        grammarPhrases: options?.grammarPhrases?.slice(0, 320),
         useGrammarBias: options?.useGrammarBias,
       });
 

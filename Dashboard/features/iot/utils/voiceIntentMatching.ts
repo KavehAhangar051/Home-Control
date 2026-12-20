@@ -1442,7 +1442,7 @@ let lastVoskGrammarMemo: VoskGrammarMemoEntry | null = null;
  * chatter is safely absorbed.
  */
 export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
-  const maxEntries = Math.max(32, Math.min(320, input.maxEntries ?? 260));
+  const maxEntries = Math.max(32, Math.min(320, input.maxEntries ?? 320));
   const wakeWord = input.wakeWord?.trim() ?? "";
   const segments = input.segments;
   const groupNames = input.groupNames;

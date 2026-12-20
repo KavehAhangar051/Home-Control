@@ -15,9 +15,12 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import java.net.URI;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.java_websocket.client.WebSocketClient;
@@ -30,8 +33,12 @@ import org.json.JSONObject;
 final class ClosedVoiceDispatch {
     private static volatile ClosedVoiceDispatch current;
     private static final Handler main = new Handler(Looper.getMainLooper());
-    private static final double FALLBACK_THRESHOLD = 0.78;
-    private static final double FALLBACK_AMBIGUITY_MARGIN = 0.08;
+    private static final long STATES_CACHE_TTL_MS = 6000L;
+    private static final double FALLBACK_AMBIGUITY_MARGIN = 0.12;
+    private static final double AMBIGUITY_LL_GAP = 1.5;
+    private static final Set<String> FALLBACK_FILLER_TOKENS = new HashSet<>(
+        Arrays.asList("رو", "را", "لطفا", "لطفاً", "برام")
+    );
     private final Map<String, String> commands = new HashMap<>();
     private final String host;
     private final long expiresAt;
@@ -129,7 +136,7 @@ final class ClosedVoiceDispatch {
                             prewarmedSocket.cancel();
                         }
                     }
-                }, 4500L);
+                }, STATES_CACHE_TTL_MS);
             } catch (RuntimeException ignored) {
                 warm = null;
                 if (socket != null) socket.cancel();
@@ -142,24 +149,73 @@ final class ClosedVoiceDispatch {
             && network.equals(network(context));
     }
 
-    private static double fallbackSimilarity(String first, String second) {
-        if (first.equals(second)) return 1.0;
-        String[] tokensA = first.split(" ");
-        String[] tokensB = second.split(" ");
-        if (tokensA.length == 0 || tokensA.length != tokensB.length) return 0.0;
-        int hits = 0;
-        for (int i = 0; i < tokensA.length; i++) {
-            String a = tokensA[i];
-            String b = tokensB[i];
-            if (a.equals(b)) {
-                hits++;
-            } else if (Math.min(a.length(), b.length()) >= 3
-                && Math.abs(a.length() - b.length()) <= 2
-                && VoiceAudioDsp.buildConsonantSkeleton(a).equals(VoiceAudioDsp.buildConsonantSkeleton(b))) {
-                hits++;
-            }
+    private static String[] stripFallbackFillers(String text) {
+        String trimmed = text.trim();
+        if (trimmed.isEmpty()) return new String[0];
+        String[] raw = trimmed.split(" ");
+        int kept = 0;
+        for (String token : raw) {
+            if (!token.isEmpty() && !FALLBACK_FILLER_TOKENS.contains(token)) kept++;
         }
-        return (double) hits / (double) tokensA.length;
+        if (kept == 0) {
+            int nonEmpty = 0;
+            for (String token : raw) {
+                if (!token.isEmpty()) nonEmpty++;
+            }
+            if (nonEmpty == raw.length) return raw;
+            String[] compact = new String[nonEmpty];
+            int idx = 0;
+            for (String token : raw) {
+                if (!token.isEmpty()) compact[idx++] = token;
+            }
+            return compact;
+        }
+        String[] filtered = new String[kept];
+        int idx = 0;
+        for (String token : raw) {
+            if (!token.isEmpty() && !FALLBACK_FILLER_TOKENS.contains(token)) filtered[idx++] = token;
+        }
+        return filtered;
+    }
+
+    private static boolean fallbackTokensMatch(String a, String b) {
+        if (a.equals(b)) return true;
+        return Math.min(a.length(), b.length()) >= 3
+            && Math.abs(a.length() - b.length()) <= 2
+            && VoiceAudioDsp.buildConsonantSkeleton(a).equals(VoiceAudioDsp.buildConsonantSkeleton(b));
+    }
+
+    private static double fallbackSimilarityTokens(String[] tokensA, String[] tokensB) {
+        if (tokensA.length == 0 || tokensB.length == 0) return 0.0;
+        int diff = Math.abs(tokensA.length - tokensB.length);
+        if (diff > 1) return 0.0;
+        int maxLen = Math.max(tokensA.length, tokensB.length);
+        if (diff == 0) {
+            int hits = 0;
+            for (int i = 0; i < tokensA.length; i++) {
+                if (fallbackTokensMatch(tokensA[i], tokensB[i])) hits++;
+            }
+            return (double) hits / (double) maxLen;
+        }
+        String[] shorter = tokensA.length < tokensB.length ? tokensA : tokensB;
+        String[] longer = tokensA.length < tokensB.length ? tokensB : tokensA;
+        int bestHits = 0;
+        for (int skip = 0; skip < longer.length; skip++) {
+            int hits = 0;
+            for (int i = 0; i < shorter.length; i++) {
+                int j = i < skip ? i : i + 1;
+                if (fallbackTokensMatch(shorter[i], longer[j])) hits++;
+            }
+            if (hits > bestHits) bestHits = hits;
+        }
+        return (double) bestHits / (double) maxLen;
+    }
+
+    private static double fallbackThresholdForLength(int maxTokenCount) {
+        if (maxTokenCount <= 2) return 1.0;
+        if (maxTokenCount == 3) return 0.66;
+        if (maxTokenCount == 4) return 0.74;
+        return 0.78;
     }
 
     private String resolveFallbackPayload(String phrase) {
@@ -167,6 +223,7 @@ final class ClosedVoiceDispatch {
         String direct = commands.get(split);
         if (direct != null) return direct.isEmpty() ? null : direct;
         String foldedQuery = VoiceAudioDsp.foldPersianPhonetics(split);
+        String[] queryTokens = stripFallbackFillers(foldedQuery);
         String bestPayload = null;
         double bestScore = 0.0;
         double secondScore = 0.0;
@@ -174,8 +231,13 @@ final class ClosedVoiceDispatch {
             String payload = entry.getValue();
             if (payload == null || payload.isEmpty()) continue;
             String foldedRoute = VoiceAudioDsp.foldPersianPhonetics(VoiceAudioDsp.splitGluedPersianTokens(entry.getKey()));
-            double score = fallbackSimilarity(foldedRoute, foldedQuery);
-            if (score < FALLBACK_THRESHOLD) continue;
+            String[] routeTokens = stripFallbackFillers(foldedRoute);
+            int maxTokenCount = Math.max(routeTokens.length, queryTokens.length);
+            double threshold = fallbackThresholdForLength(maxTokenCount);
+            double score = foldedRoute.equals(foldedQuery)
+                ? 1.0
+                : fallbackSimilarityTokens(routeTokens, queryTokens);
+            if (score < threshold) continue;
             if (score > bestScore) {
                 if (bestPayload != null && !bestPayload.equals(payload)) {
                     secondScore = bestScore;
@@ -193,14 +255,42 @@ final class ClosedVoiceDispatch {
     }
 
     static synchronized void dispatch(Context context, List<String> candidates, String wakeLabel, boolean wakeAlreadyVerified) {
+        dispatchScored(context, candidates, null, wakeLabel, wakeAlreadyVerified);
+    }
+
+    /**
+     * Dispatches the highest-ranked matching command candidate. Vosk alternatives[].confidence
+     * values are negative unnormalized lattice log-likelihoods (closer to 0 is better, NOT 0..1),
+     * so ambiguity is checked via AMBIGUITY_LL_GAP rather than an absolute confidence threshold.
+     */
+    static synchronized void dispatchScored(
+        Context context,
+        List<String> candidates,
+        double[] logLikelihoods,
+        String wakeLabel,
+        boolean wakeAlreadyVerified
+    ) {
         ClosedVoiceDispatch plan = current;
         if (plan == null || !plan.valid(context) || plan.commands.isEmpty()) {
             feedback(context, "نشست یا اتصال محلی در دسترس نیست");
             return;
         }
+        if (candidates == null || candidates.isEmpty()) return;
+        boolean hasScores = logLikelihoods != null && logLikelihoods.length == candidates.size();
+        if (hasScores) {
+            for (double value : logLikelihoods) {
+                if (!Double.isFinite(value)) {
+                    hasScores = false;
+                    break;
+                }
+            }
+        }
         long dispatchStartedAtMs = SystemClock.elapsedRealtime();
         String selected = null;
-        for (String text : candidates) {
+        int selectedIndex = -1;
+        double selectedScore = Double.NEGATIVE_INFINITY;
+        for (int i = 0; i < candidates.size(); i++) {
+            String text = candidates.get(i);
             // Verified candidates already contain the remainder. Do not strip a device name twice.
             String command = wakeAlreadyVerified ? text : VoiceAudioDsp.extractAfterWakeWord(text, wakeLabel);
             if (command == null || command.isEmpty()) continue;
@@ -210,14 +300,22 @@ final class ClosedVoiceDispatch {
                 payload = plan.resolveFallbackPayload(phrase);
             }
             if (payload == null) continue;
-            if (payload.isEmpty() || (selected != null && !selected.equals(payload))) return;
-            selected = payload;
+            if (payload.isEmpty()) return;
+            if (selected == null) {
+                selected = payload;
+                selectedIndex = i;
+                if (hasScores) selectedScore = logLikelihoods[i];
+            } else if (!selected.equals(payload)) {
+                boolean ambiguous = hasScores
+                    ? (selectedScore - logLikelihoods[i]) < AMBIGUITY_LL_GAP
+                    : (selectedIndex == 0 && i == 1);
+                if (ambiguous) return;
+                break;
+            }
         }
         if (selected == null || plan.active != null) return;
         long now = SystemClock.elapsedRealtime();
         if (selected.equals(plan.lastPayload) && now - plan.lastSent < 2500L) return;
-        plan.lastPayload = selected;
-        plan.lastSent = now;
         try { plan.send(context, selected, dispatchStartedAtMs); } catch (RuntimeException error) {
             plan.active = null;
             feedback(context, "اتصال به برد برقرار نشد");
@@ -267,6 +365,8 @@ final class ClosedVoiceDispatch {
         private String payload;
         private long dispatchStartedAtMs;
         private boolean awaitingDispatchState;
+        private JSONObject cachedStates;
+        private long cachedStatesAtMs;
 
         DispatchSocket(Context context) {
             super(URI.create("ws://" + host + ":81"), new Draft_6455(), null, 2000);
@@ -279,13 +379,16 @@ final class ClosedVoiceDispatch {
         }
 
         @Override public void onOpen(ServerHandshake response) {
-            if (finished.get() || !valid(context)) { cancel(); return; }
-            try {
-                send("{\"command\":\"client_hello\",\"client\":\"capacitor-dashboard\"}");
-                if (payload != null) requestDispatchState();
-            } catch (RuntimeException error) {
-                if (payload == null) cancel();
-                else { finish("اتصال به برد برقرار نشد"); close(); }
+            synchronized (ClosedVoiceDispatch.class) {
+                if (finished.get() || !valid(context)) { cancel(); return; }
+                try {
+                    send("{\"command\":\"client_hello\",\"client\":\"capacitor-dashboard\"}");
+                    if (payload != null) awaitingDispatchState = true;
+                    send("{\"command\":\"get_state\"}");
+                } catch (RuntimeException error) {
+                    if (payload == null) cancel();
+                    else { finish("اتصال به برد برقرار نشد"); close(); }
+                }
             }
         }
 
@@ -296,6 +399,8 @@ final class ClosedVoiceDispatch {
                 if (!"state_sync".equals(response.optString("type")) || states == null) return;
                 synchronized (ClosedVoiceDispatch.class) {
                     if (!valid(context) || finished.get()) { cancel(); return; }
+                    cachedStates = states;
+                    cachedStatesAtMs = SystemClock.elapsedRealtime();
                     if (payload == null || !awaitingDispatchState) return;
                     awaitingDispatchState = false;
                     sendActionIfReady(states);
@@ -303,11 +408,17 @@ final class ClosedVoiceDispatch {
             } catch (Exception ignored) { cancel(); }
         }
 
-        synchronized void attachPayload(String nextPayload, long startedAtMs) {
-            if (finished.get() || payload != null) return;
-            payload = nextPayload;
-            dispatchStartedAtMs = startedAtMs;
-            if (isOpen()) requestDispatchState();
+        void attachPayload(String nextPayload, long startedAtMs) {
+            synchronized (ClosedVoiceDispatch.class) {
+                if (finished.get() || payload != null) return;
+                payload = nextPayload;
+                dispatchStartedAtMs = startedAtMs;
+                if (cachedStates != null && (SystemClock.elapsedRealtime() - cachedStatesAtMs) <= STATES_CACHE_TTL_MS) {
+                    sendActionIfReady(cachedStates);
+                    return;
+                }
+                if (isOpen()) requestDispatchState();
+            }
         }
 
         private void requestDispatchState() {
@@ -336,6 +447,8 @@ final class ClosedVoiceDispatch {
                     }
                 }
                 if (!valid(context)) { finish("اتصال به برد برقرار نشد"); close(); return; }
+                ClosedVoiceDispatch.this.lastPayload = payload;
+                ClosedVoiceDispatch.this.lastSent = SystemClock.elapsedRealtime();
                 VoiceAudioDsp.recordAlwaysOnClosedActionSendMs(
                     Math.max(0L, SystemClock.elapsedRealtime() - dispatchStartedAtMs));
                 send(payload);
@@ -358,8 +471,8 @@ final class ClosedVoiceDispatch {
         }
 
         private void finish(String message) {
-            if (!finished.compareAndSet(false, true)) return;
             synchronized (ClosedVoiceDispatch.class) {
+                if (!finished.compareAndSet(false, true)) return;
                 if (active == this) active = null;
                 if (warm == this) warm = null;
             }
