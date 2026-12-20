@@ -15,6 +15,7 @@ interface TouchGestureTracker {
   startX: number;
   startY: number;
   cancelled: boolean;
+  holdActivated: boolean;
   cleanupListeners: () => void;
 }
 
@@ -102,6 +103,7 @@ export default function useSegmentButtonProps({
         startX,
         startY,
         cancelled: false,
+        holdActivated: false,
         cleanupListeners: () => {},
       };
 
@@ -208,6 +210,7 @@ export default function useSegmentButtonProps({
               pushHoldTimerRef.current = null;
 
               if (touchStateRef.current !== tracker || tracker.cancelled) return;
+              tracker.holdActivated = true;
               isPressedRef.current = true;
               triggerHaptic("push");
               latestRef.current.onSetPinState?.(latestRef.current.pin, true);
@@ -239,13 +242,20 @@ export default function useSegmentButtonProps({
           clearTouchClearTimer();
           touchStateRef.current = null;
 
-          if (!tracker || e?.defaultPrevented || tracker.cancelled) {
+          // Pointer holds already sent their press/release; keyboard and assistive
+          // technology clicks have detail 0 and still need a momentary pulse.
+          if (
+            e?.defaultPrevented ||
+            tracker?.cancelled ||
+            tracker?.holdActivated ||
+            (!tracker && e?.detail !== 0)
+          ) {
             e?.stopPropagation();
 
             return;
           }
 
-          // Clean momentary pulse when a touch tap completes before hold delay
+          // Clean momentary pulse for a short touch tap or keyboard activation.
           e?.stopPropagation();
 
           if (pushPulseTimerRef.current !== null) {
