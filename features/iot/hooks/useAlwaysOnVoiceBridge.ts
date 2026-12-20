@@ -261,7 +261,10 @@ export function useAlwaysOnVoiceBridge(): void {
         return handleBatchPinState(actions, origin);
       };
 
-      const guardedExecuteMacro = async (macro: (typeof permittedMacros)[number], origin: "voice") => {
+      const guardedExecuteMacro = async (
+        macro: (typeof permittedMacros)[number],
+        origin: "voice",
+      ) => {
         if (isWithinCooldown(`macro:${macro.id}`)) {
           suppressedByCooldown = true;
 
