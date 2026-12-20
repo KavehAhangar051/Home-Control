@@ -192,7 +192,11 @@ function SortableSegmentCard(props: SortableSegmentCardProps) {
 
   if (segment.type === "placeholder") {
     return (
-      <div ref={setCardRef} style={style} className={`relative h-full ${SEGMENT_SPAN_CLASS}`}>
+      <div
+        ref={setCardRef}
+        style={style}
+        className={`relative h-full select-none ${SEGMENT_SPAN_CLASS}`}
+      >
         <PlaceholderCard
           segment={segment}
           onRemove={handleRemoveWithDust}
