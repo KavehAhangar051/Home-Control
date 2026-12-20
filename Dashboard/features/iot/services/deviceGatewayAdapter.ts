@@ -490,16 +490,17 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
         : { pin: Number(action.pin) | 0, state: action.state },
     );
 
+    const shouldPersist = options?.persist !== false;
     const sent = await this.dispatchHardwareCommandWhenReady(
       { command: "batch_state", actions: wsBatchActions },
       () => this.deps.publishBatchPinCommand(mqttActions, origin),
-      this.canWaitForMqtt.batch,
+      shouldPersist && this.canWaitForMqtt.batch,
       origin,
     );
 
     if (!sent) return false;
 
-    if (cfActions.length > 0) {
+    if (shouldPersist && cfActions.length > 0) {
       const persistence = this.persistToCloudflare(
         () => this.deps.updateBatchPinsOnCloudflare(cfActions),
         "Failed to batch sync pins to Cloudflare:",

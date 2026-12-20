@@ -71,6 +71,8 @@ export interface AckResponse {
 export interface BatchPinSyncOptions {
   /** Report the outcome only when persistence is attempted alongside dispatch. */
   notifyPersistence?: boolean;
+  /** Skip Cloudflare persistence while still dispatching the hardware command. */
+  persist?: boolean;
 }
 
 interface PinSyncOptions extends BatchPinSyncOptions {

@@ -129,7 +129,7 @@ export interface MacroAction {
   stepDelta?: number;
   /** Unit of `stepDelta`: `"percent"` (`-100..100`) or `"raw"` PWM duty. */
   stepUnit?: MacroAnalogStepUnit;
-  /** When `analogMode === "power"` is set and `powerToggle` is true, flips current ON/OFF state cleanly. */
+  /** Reverses the live digital output state, or the ON/OFF state in analog power mode, at execution time. */
   powerToggle?: boolean;
   /** Side-effect HTTP/HTTPS request configuration when `actionKind === "http"`. */
   httpRequest?: MacroHttpRequestConfig;

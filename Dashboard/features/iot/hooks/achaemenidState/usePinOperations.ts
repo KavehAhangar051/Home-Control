@@ -522,13 +522,15 @@ export async function executeBatchPinUpdate(
   endLoading: () => void,
   syncGateway: IDeviceSyncPort = defaultDeviceSyncGateway,
   macroRunId?: string,
+  persistToCloud = true,
+  playSound = true,
 ): Promise<boolean> {
   const actionCount = actions.length;
 
   if (actionCount === 0) return false;
 
   const attempts = new Map<string, symbol>();
-  beginLoading();
+  if (persistToCloud) beginLoading();
 
   try {
     const store = useIoTStore.getState();
@@ -586,7 +588,7 @@ export async function executeBatchPinUpdate(
       return false;
     }
 
-    if (soundPlayed) playPinToggleSound(true);
+    if (soundPlayed && playSound) playPinToggleSound(true);
 
     const initialStates = { ...store.pinsState };
     const initialAnalog = { ...store.pinsAnalogValue };
@@ -626,7 +628,8 @@ export async function executeBatchPinUpdate(
       if (digitalActions.length === 0) return true;
 
       const ok = await syncGateway.syncBatchPins(digitalActions, origin, {
-        notifyPersistence: true,
+        notifyPersistence: persistToCloud,
+        persist: persistToCloud,
       });
 
       if (ok && applyAcceptedBatch()) clearActionTimerOverrides(digitalActions);
@@ -639,7 +642,8 @@ export async function executeBatchPinUpdate(
     if (digitalActions.length > 0) {
       dispatches.push(
         syncGateway.syncBatchPins(digitalActions, origin, {
-          notifyPersistence: true,
+          notifyPersistence: persistToCloud,
+          persist: persistToCloud,
         }),
       );
     }
@@ -651,7 +655,8 @@ export async function executeBatchPinUpdate(
       dispatches.push(
         syncGateway.syncAnalogPin(action.targetPin, analogUpdates[action.targetPin] ?? 0, origin, {
           autoOff: action.actionOn ? segment?.auto_off : 0,
-          notifyPersistence: true,
+          notifyPersistence: persistToCloud,
+          persist: persistToCloud,
         }),
       );
     }
@@ -668,7 +673,7 @@ export async function executeBatchPinUpdate(
     return false;
   } finally {
     for (const [pin, token] of attempts) endPinAttempt(pin, token);
-    endLoading();
+    if (persistToCloud) endLoading();
   }
 }
 
@@ -819,7 +824,7 @@ async function executeMacroActionNow(
         maxDuty;
       nextDuty = nextState ? clampAnalogValue(restoredDuty, resolution) : 0;
     } else if (explicitTargetValue !== undefined) {
-      nextDuty = clampAnalogValue(action.targetValue, resolution);
+      nextDuty = clampAnalogValue(explicitTargetValue, resolution);
     } else {
       nextDuty = action.actionOn ? maxDuty : 0;
     }
@@ -1040,7 +1045,7 @@ async function runMacroLightingEffect(
           pin,
           targetDuty,
           origin,
-          { persistToCloud: true, macroRunId: run.id },
+          { persistToCloud: false, macroRunId: run.id },
           setPinsState,
           beginLoading,
           endLoading,
@@ -1053,6 +1058,8 @@ async function runMacroLightingEffect(
           endLoading,
           syncGateway,
           run.id,
+          false,
+          false,
         );
 
     if (!delivered || run.cancelled) {
@@ -1129,7 +1136,7 @@ async function scheduleDashboardMacroAction(
   if (actionType === 3) {
     const intervalSec = Math.min(3600, Math.max(1, action.periodicIntervalSec ?? 1));
     const durationSec = Math.min(3600, Math.max(intervalSec, action.delay ?? 10));
-    const maxTicks = Math.max(1, Math.floor(durationSec / intervalSec));
+    const maxTicks = Math.max(1, Math.ceil(durationSec / intervalSec));
     let ticksSent = 0;
 
     const tick = async (): Promise<void> => {

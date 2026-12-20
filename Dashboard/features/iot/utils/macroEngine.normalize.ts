@@ -257,6 +257,8 @@ export function normalizeMacroRecord(raw: Macro): Macro {
 
       if (action.actionKind === "segment") nextAction.actionKind = "segment";
       if (action.analogMode === "set") nextAction.analogMode = "set";
+      // Digital Toggle is a dashboard action and must survive the Cloudflare read/normalize boundary.
+      if (action.powerToggle === true) nextAction.powerToggle = true;
 
       const actionType =
         action.actionType === 1 || action.actionType === 2 || action.actionType === 3

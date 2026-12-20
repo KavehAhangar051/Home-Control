@@ -387,12 +387,14 @@ export function MacroActionCard({
                         actionType: undefined,
                         delay: undefined,
                         periodicIntervalSec: undefined,
+                        powerToggle: undefined,
                         effectConfig: normalizeRuleEffectConfig(action.effectConfig, false),
                       });
                     } else {
                       onChange({
                         analogMode: undefined,
                         effectConfig: undefined,
+                        powerToggle: undefined,
                         actionOn: true,
                       });
                     }
@@ -417,28 +419,43 @@ export function MacroActionCard({
               <legend className="px-1 text-xs font-semibold text-text-secondary">
                 وضعیت خروجی
               </legend>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-3 gap-1.5">
                 <Button
                   type="button"
-                  variant={action.actionOn ? "accent" : "outline"}
+                  variant={!action.powerToggle && action.actionOn ? "accent" : "outline"}
                   size="sm"
-                  aria-pressed={action.actionOn}
-                  onClick={() => onChange({ actionOn: true, targetValue: undefined })}
+                  aria-pressed={!action.powerToggle && action.actionOn}
+                  onClick={() => onChange({ actionOn: true, powerToggle: undefined, targetValue: undefined })}
                   className="min-h-10 w-full text-xs font-semibold sm:min-h-9 sm:text-sm"
                 >
                   روشن
                 </Button>
                 <Button
                   type="button"
-                  variant={!action.actionOn ? "accent" : "outline"}
+                  variant={!action.powerToggle && !action.actionOn ? "accent" : "outline"}
                   size="sm"
-                  aria-pressed={!action.actionOn}
-                  onClick={() => onChange({ actionOn: false, targetValue: undefined })}
+                  aria-pressed={!action.powerToggle && !action.actionOn}
+                  onClick={() => onChange({ actionOn: false, powerToggle: undefined, targetValue: undefined })}
                   className="min-h-10 w-full text-xs font-semibold sm:min-h-9 sm:text-sm"
                 >
                   خاموش
                 </Button>
+                <Button
+                  type="button"
+                  variant={action.powerToggle ? "accent" : "outline"}
+                  size="sm"
+                  aria-pressed={Boolean(action.powerToggle)}
+                  onClick={() => onChange({ actionOn: true, powerToggle: true, targetValue: undefined })}
+                  className="min-h-10 w-full text-xs font-semibold sm:min-h-9 sm:text-sm"
+                >
+                  تغییر وضعیت
+                </Button>
               </div>
+              {action.powerToggle && (
+                <p className="text-[11px] leading-5 text-text-muted">
+                  وضعیت فعلی خروجی در لحظه اجرای دکمه معکوس می‌شود.
+                </p>
+              )}
             </fieldset>
             )}
             </div>

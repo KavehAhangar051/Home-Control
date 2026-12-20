@@ -305,7 +305,7 @@ export function useDashboardRuleRuntime({
           clampPeriodicSec(action.delay, DEFAULT_PERIODIC_DURATION_SEC),
         );
         const intervalMs = intervalSec * 1000;
-        const maxTicks = Math.max(1, Math.floor(durationSec / intervalSec));
+        const maxTicks = Math.max(1, Math.ceil(durationSec / intervalSec));
         let ticksSent = 1;
 
         executeSingleAction(action);
