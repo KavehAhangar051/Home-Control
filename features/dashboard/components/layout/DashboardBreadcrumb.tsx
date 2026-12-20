@@ -13,6 +13,7 @@ import {
 } from "@/components/reui/breadcrumb";
 import { resolveSettingsTabId } from "@/features/dashboard/navigation";
 import { useBridgeAuthUser, useIoTStore, useMediaQuery } from "@/features/iot";
+import MobileStatusSummary from "./MobileStatusSummary";
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import { filterVisibleBridgeGroups } from "@/lib/authSessionBridge";
 import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
@@ -39,6 +40,7 @@ export default function DashboardBreadcrumb() {
   const isAndroidNative = useIsAndroidNative();
   const bridgeUser = useBridgeAuthUser();
   const activeView = useIoTStore((s) => s.activeWorkspaceView);
+  const workspaceDisplayMode = useIoTStore((s) => s.workspaceDisplayMode);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const setActiveSettingsTab = useIoTStore((s) => s.setActiveSettingsTab);
   const [availableUpdate, setAvailableUpdate] = useState<string | null>(null);
@@ -181,6 +183,9 @@ export default function DashboardBreadcrumb() {
                 <BreadcrumbPage className="inline-flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1.5 font-semibold text-sidebar-text sm:px-2">
                   <Home className="size-4 shrink-0 text-accent3" aria-hidden="true" />
                   <span className="truncate">داشبورد خانه</span>
+                  {!isDesktopViewport &&
+                    workspaceDisplayMode !== "canvas" &&
+                    workspaceDisplayMode !== "spatial" && <MobileStatusSummary />}
                 </BreadcrumbPage>
               </BreadcrumbItem>
             ) : (
