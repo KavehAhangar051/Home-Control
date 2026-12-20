@@ -55,7 +55,7 @@ function TrellisPlaceholderView({
   onSetupPlaceholder?: (id: string) => void;
 }) {
   return (
-    <div dir="rtl" className="relative size-full p-2">
+    <div dir="rtl" className="relative size-full select-none p-2">
       <div className="absolute top-3.5 end-3.5 z-20">
         <DeleteButton
           size="xs"
@@ -181,7 +181,7 @@ export default function TrellisSegmentView({
   };
 
   return (
-    <div dir="rtl" className="relative flex size-full flex-col p-2">
+    <div dir="rtl" className="relative flex size-full select-none flex-col p-2">
       <Card
         className={`@container/segment relative flex size-full flex-col justify-between !gap-0 !overflow-visible !p-0 !ring-0 border transition-[border-color,background-color] duration-200 ${activeSurfaceClass}`}
         style={{ ...CARD_SPACING_STYLE, ...personalizationStyle }}
