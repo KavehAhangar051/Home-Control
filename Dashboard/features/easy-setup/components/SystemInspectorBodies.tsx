@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import {
   Play,
   Plus,
+  Power,
+  PowerOff,
   RefreshCw,
   SlidersHorizontal,
   Square,
@@ -112,31 +114,47 @@ export function SegmentNodeInspector({
         <div className="space-y-2.5 rounded-xl border border-border-color/80 bg-bg-primary/45 p-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-text-primary">کنترل زنده</span>
-            <Button
-              type="button"
-              size="sm"
-              variant={isPinOn ? "accent" : "outline"}
-              onClick={() => onTogglePin(segment.pin)}
-              className="h-8 text-xs"
-            >
-              {isPinOn ? "روشن (کلیک برای خاموش)" : "خاموش (کلیک برای روشن)"}
-            </Button>
+            {!isAnalogOut && (
+              <Button
+                type="button"
+                size="sm"
+                variant={isPinOn ? "accent" : "outline"}
+                onClick={() => onTogglePin(segment.pin)}
+                className="h-8 text-xs"
+              >
+                {isPinOn ? "روشن (کلیک برای خاموش)" : "خاموش (کلیک برای روشن)"}
+              </Button>
+            )}
           </div>
 
           {isAnalogOut && (
-            <div className="space-y-1 pt-1">
-              <DashboardSlider
-                defaultVariant="fluid"
-                label="شدت خروجی PWM"
-                value={livePercent}
-                min={0}
-                max={100}
-                step={1}
-                format={(val) => `${Math.round(val)}%`}
-                onValueChange={(pct) =>
-                  onSetPinAnalog(segment.pin, percentToAnalogDuty(pct, pwmRes))
-                }
-              />
+            <div className="flex min-w-0 items-center gap-2 pt-1">
+              <Button
+                type="button"
+                size="sm"
+                variant={isPinOn ? "accent" : "outline"}
+                onClick={() => onTogglePin(segment.pin)}
+                aria-label={isPinOn ? "خاموش کردن خروجی PWM" : "روشن کردن خروجی PWM"}
+                title={isPinOn ? "کلیک برای خاموش کردن" : "کلیک برای روشن کردن"}
+                className="h-9 min-w-[4.5rem] shrink-0 gap-1.5 px-2 text-[11px]"
+              >
+                {isPinOn ? <Power className="size-3.5" /> : <PowerOff className="size-3.5" />}
+                {isPinOn ? "روشن" : "خاموش"}
+              </Button>
+              <div className="min-w-0 flex-1">
+                <DashboardSlider
+                  defaultVariant="fluid"
+                  label="شدت خروجی PWM"
+                  value={livePercent}
+                  min={0}
+                  max={100}
+                  step={1}
+                  format={(val) => `${Math.round(val)}%`}
+                  onValueChange={(pct) =>
+                    onSetPinAnalog(segment.pin, percentToAnalogDuty(pct, pwmRes))
+                  }
+                />
+              </div>
             </div>
           )}
 
