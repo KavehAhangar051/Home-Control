@@ -7,6 +7,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import {
   Activity,
+  BellDot,
   ClockIcon,
   Cpu,
   Globe,
@@ -229,8 +230,9 @@ export function ConditionInputRail({
   );
 
   const timerEntries: Array<{
-    actionType: 1 | 2;
+    actionType: 1 | 2 | 3;
     delay: number;
+    periodicIntervalSec?: number;
     code: string;
     title: string;
     sub: string;
@@ -248,6 +250,14 @@ export function ConditionInputRail({
       code: "T·PULSE",
       title: "تایمر مدت‌دار (Duration)",
       sub: "اجرا به مدت مشخص سپس برگشت (پیش‌فرض ۱۰ ثانیه)",
+    },
+    {
+      actionType: 3,
+      delay: 10,
+      periodicIntervalSec: 1,
+      code: "T·LOOP",
+      title: "تایمر دوره‌ای (Periodic)",
+      sub: "تکرار هر ۱ ثانیه به مدت ۱۰ ثانیه روی میکرو",
     },
   ];
   const filteredTimers = timerEntries.filter((t) =>
@@ -704,6 +714,7 @@ export function ConditionInputRail({
                           kind: "timer",
                           actionType: t.actionType,
                           delay: t.delay,
+                          periodicIntervalSec: t.periodicIntervalSec,
                         })
                       }
                       onClick={() =>
@@ -711,6 +722,7 @@ export function ConditionInputRail({
                           kind: "timer",
                           actionType: t.actionType,
                           delay: t.delay,
+                          periodicIntervalSec: t.periodicIntervalSec,
                         })
                       }
                       className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-border-color bg-bg-main px-2.5 py-2 text-start transition-colors hover:border-warning hover:bg-warning/5 md:cursor-grab md:active:cursor-grabbing"
@@ -860,6 +872,43 @@ export function ConditionInputRail({
                     </div>
                   );
                 })}
+
+                {matchesBlocksQuery(["پیام اعلان", "اعلان", "toast", "notify", "پیام"]) && (
+                  <button
+                    type="button"
+                    draggable
+                    onDragStart={(e) =>
+                      startPaletteDrag(e, {
+                        kind: "output",
+                        actionKind: "notify",
+                        targetPin: "",
+                      })
+                    }
+                    onClick={() =>
+                      onAddFlowNode({
+                        kind: "output",
+                        actionKind: "notify",
+                        targetPin: "",
+                      })
+                    }
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-dashed border-accent3/45 bg-accent3/5 px-2.5 py-2 text-start transition-colors hover:border-accent3 hover:bg-accent3/15 md:cursor-grab md:active:cursor-grabbing"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-accent3/15 text-accent3">
+                        <BellDot className="size-3.5" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-[11px] font-bold text-accent3">
+                          نمایش پیام اعلان
+                        </span>
+                        <span className="block text-[10px] text-text-muted">
+                          اعلان داخل داشبورد (بدون سخت‌افزار)
+                        </span>
+                      </span>
+                    </span>
+                    <Plus className="size-3.5 shrink-0 text-accent3" aria-hidden="true" />
+                  </button>
+                )}
 
                 {matchesBlocksQuery(["درخواست وب", "http", "webhook", "api"]) && (
                   <button

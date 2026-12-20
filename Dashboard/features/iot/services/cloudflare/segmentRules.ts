@@ -102,19 +102,40 @@ function normalizeActionDelay(raw?: number): number {
   return Number.isFinite(raw) ? Math.min(60, Math.max(0, Math.round(raw ?? 0))) : 0;
 }
 
+function normalizePeriodicSeconds(raw?: number, fallback = 1): number {
+  return Number.isFinite(raw) ? Math.min(3600, Math.max(1, Math.round(raw ?? fallback))) : fallback;
+}
+
+function normalizeNotifyTone(
+  raw?: "info" | "success" | "warning" | "error",
+): "info" | "success" | "warning" | "error" {
+  if (raw === "success" || raw === "warning" || raw === "error") return raw;
+
+  return "info";
+}
+
 function applySharedActionMetadata(
   target: Partial<AnalogActionMetadata> & {
-    actionKind?: "segment" | "http";
+    actionKind?: "segment" | "http" | "notify";
     httpRequest?: RuleAction["httpRequest"];
+    notifyMessage?: string;
+    notifyTone?: RuleAction["notifyTone"];
+    periodicIntervalSec?: number;
   },
   action: Partial<AnalogActionMetadata> & {
-    actionKind?: "segment" | "http";
+    actionKind?: "segment" | "http" | "notify";
     httpRequest?: RuleAction["httpRequest"];
+    notifyMessage?: string;
+    notifyTone?: RuleAction["notifyTone"];
+    periodicIntervalSec?: number;
+    actionType?: number;
   },
   isAnalogTarget = false,
 ): void {
   if (action.analogMode !== undefined) {
     applyAnalogActionMetadata(target, action, isAnalogTarget);
+  } else if (action.powerToggle === true && action.actionType === 3) {
+    target.powerToggle = true;
   }
 
   if (action.actionKind === "http") {
@@ -122,6 +143,16 @@ function applySharedActionMetadata(
     const httpRequest = normalizeMacroHttpRequest(action.httpRequest);
 
     if (httpRequest) target.httpRequest = httpRequest;
+  } else if (action.actionKind === "notify") {
+    target.actionKind = "notify";
+    target.notifyMessage = isJsonString(action.notifyMessage)
+      ? action.notifyMessage.trim().slice(0, 200)
+      : "";
+    target.notifyTone = normalizeNotifyTone(action.notifyTone);
+  }
+
+  if (action.actionType === 3) {
+    target.periodicIntervalSec = normalizePeriodicSeconds(action.periodicIntervalSec, 1);
   }
 }
 
@@ -132,7 +163,7 @@ function normalizeTriggerMode(raw: AnalogRangeTriggerMode | "enter" | "exit" | n
 }
 
 function normalizeRuleActionType(raw?: number): RuleActionType {
-  if (raw === 1 || raw === 2) return raw;
+  if (raw === 1 || raw === 2 || raw === 3) return raw;
 
   return 0;
 }
@@ -204,14 +235,19 @@ function normalizeAnalogRangeAction(action: RawAnalogRangeAction): AnalogRangeAc
   const targetValue = normalizeAnalogTargetValue(action.targetValue) ?? null;
   const targetPin = normalizeTargetPin(action.targetPin);
 
+  const normalizedActionType = normalizeRuleActionType(action.actionType);
+
   const normalized: AnalogRangeAction = {
     targetPin,
     actionState: hasExplicitAnalogTargetValue(targetValue)
       ? targetValue > 0
       : Boolean(action.actionState),
     targetValue,
-    actionType: normalizeRuleActionType(action.actionType),
-    delay: normalizeActionDelay(action.delay),
+    actionType: normalizedActionType,
+    delay:
+      normalizedActionType === 3
+        ? normalizePeriodicSeconds(action.delay, 10)
+        : normalizeActionDelay(action.delay),
   };
 
   applySharedActionMetadata(normalized, action, action.effectConfig?.effectType === "fade");
@@ -354,7 +390,10 @@ function normalizeRuleAction(action: RawRuleActionInput): RuleAction {
 
   if (action.actionType !== undefined) normalizedAction.actionType = action.actionType;
 
-  if (action.delay !== undefined) normalizedAction.delay = action.delay;
+  if (action.delay !== undefined) {
+    normalizedAction.delay =
+      action.actionType === 3 ? normalizePeriodicSeconds(action.delay, 10) : action.delay;
+  }
 
   const targetValue = normalizeAnalogTargetValue(rawTargetValue);
 

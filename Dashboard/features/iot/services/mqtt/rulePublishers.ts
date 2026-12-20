@@ -73,19 +73,63 @@ export interface RuleActionFrameInput {
   actionOn: boolean;
   actionType?: number;
   delay?: number;
+  periodicIntervalSec?: number;
   targetValue?: number | null;
   analogMode?: "set" | "step" | "power" | "effect";
   stepDelta?: number;
   stepUnit?: "percent" | "raw";
   powerToggle?: boolean;
   effectConfig?: RuleEffectConfig;
+  actionKind?: "segment" | "http" | "notify";
   conditions?: RuleGuardCondition[];
   conditionLogic?: ConditionLogic;
 }
 
+const RULE_ACTION_TYPE_PERIODIC = 3;
+const RULE_PERIODIC_TRAILER_SIZE = 4;
+const MAX_RULE_PERIODIC_SEC = 3600;
+
+function writeBinaryPeriodicTrailer(
+  buf: Uint8Array,
+  offset: number,
+  rawIntervalSec?: number,
+  rawDurationSec?: number,
+): number {
+  const intervalSec = Number.isFinite(rawIntervalSec)
+    ? Math.min(MAX_RULE_PERIODIC_SEC, Math.max(1, Math.round(rawIntervalSec!)))
+    : 1;
+  const durationSec = Number.isFinite(rawDurationSec)
+    ? Math.min(MAX_RULE_PERIODIC_SEC, Math.max(intervalSec, Math.round(rawDurationSec!)))
+    : Math.max(intervalSec, 10);
+
+  writeUint16LE(buf, offset, intervalSec);
+  writeUint16LE(buf, offset + 2, durationSec);
+
+  return offset + RULE_PERIODIC_TRAILER_SIZE;
+}
+
+function isFirmwareSupportedRuleAction(action: {
+  actionKind?: "segment" | "http" | "notify";
+  actionType?: number;
+  analogMode?: "set" | "step" | "power" | "effect";
+  powerToggle?: boolean;
+}): boolean {
+  if (action.actionKind === "notify" || action.actionKind === "http") return false;
+
+  if (
+    action.powerToggle === true &&
+    action.analogMode !== "power" &&
+    action.actionType !== RULE_ACTION_TYPE_PERIODIC
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
 function packRuleActionType(action: RuleActionFrameInput): number {
   const timing = Math.min(
-    GENERATED_RULE_ACTION_TYPES.for_duration,
+    RULE_ACTION_TYPE_PERIODIC,
     Math.max(GENERATED_RULE_ACTION_TYPES.immediate, Math.round(action.actionType ?? 0)),
   );
 
@@ -386,13 +430,17 @@ function writeRuleAnalogActionChunk(
     offset += 4;
     buf[offset++] = isExplicitSet ? (clampedTargetValue > 0 ? 1 : 0) : a.actionOn ? 1 : 0;
     buf[offset++] = packRuleActionType(a);
-    writeInt32LE(buf, offset, a.delay || 0);
+    writeInt32LE(buf, offset, a.actionType === RULE_ACTION_TYPE_PERIODIC ? 0 : a.delay || 0);
     offset += 4;
     writeInt16LE(buf, offset, clampedTargetValue);
     offset += 2;
 
     if (a.analogMode === "effect") {
       offset = writeBinaryEffectTrailer(buf, offset, a.effectConfig);
+    }
+
+    if (a.actionType === RULE_ACTION_TYPE_PERIODIC) {
+      offset = writeBinaryPeriodicTrailer(buf, offset, a.periodicIntervalSec, a.delay);
     }
   }
 
@@ -442,10 +490,18 @@ export const buildUpdateRuleAnalogFrame = (
 
   for (let i = 0; i < hiLen; i++) {
     if (highActions[i].analogMode === "effect") bufSize += RULE_EFFECT_TRAILER_SIZE;
+
+    if (highActions[i].actionType === RULE_ACTION_TYPE_PERIODIC) {
+      bufSize += RULE_PERIODIC_TRAILER_SIZE;
+    }
   }
 
   for (let i = 0; i < loLen; i++) {
     if (lowActions[i].analogMode === "effect") bufSize += RULE_EFFECT_TRAILER_SIZE;
+
+    if (lowActions[i].actionType === RULE_ACTION_TYPE_PERIODIC) {
+      bufSize += RULE_PERIODIC_TRAILER_SIZE;
+    }
   }
 
   const buf = new Uint8Array(bufSize);
@@ -499,7 +555,7 @@ function writeConditionalRuleSide(
     offset += 4;
     buf[offset++] = isExplicitSet ? (clampedTargetValue > 0 ? 1 : 0) : a.actionOn ? 1 : 0;
     buf[offset++] = packRuleActionType(a);
-    writeInt32LE(buf, offset, a.delay || 0);
+    writeInt32LE(buf, offset, a.actionType === RULE_ACTION_TYPE_PERIODIC ? 0 : a.delay || 0);
     offset += 4;
     writeInt16LE(buf, offset, clampedTargetValue);
     offset += 2;
@@ -519,6 +575,10 @@ function writeConditionalRuleSide(
 
     if (a.analogMode === "effect") {
       offset = writeBinaryEffectTrailer(buf, offset, a.effectConfig);
+    }
+
+    if (a.actionType === RULE_ACTION_TYPE_PERIODIC) {
+      offset = writeBinaryPeriodicTrailer(buf, offset, a.periodicIntervalSec, a.delay);
     }
   }
 
@@ -553,6 +613,8 @@ const buildUpdateRuleConditionalFrame = (
     totalBytes += cond.items.length * RULE_CONDITION_SIZE;
 
     if (a.analogMode === "effect") totalBytes += RULE_EFFECT_TRAILER_SIZE;
+
+    if (a.actionType === RULE_ACTION_TYPE_PERIODIC) totalBytes += RULE_PERIODIC_TRAILER_SIZE;
   }
 
   for (let i = 0; i < loLen; i++) {
@@ -562,6 +624,8 @@ const buildUpdateRuleConditionalFrame = (
     totalBytes += cond.items.length * RULE_CONDITION_SIZE;
 
     if (a.analogMode === "effect") totalBytes += RULE_EFFECT_TRAILER_SIZE;
+
+    if (a.actionType === RULE_ACTION_TYPE_PERIODIC) totalBytes += RULE_PERIODIC_TRAILER_SIZE;
   }
 
   const buf = new Uint8Array(totalBytes);
@@ -580,11 +644,13 @@ export const publishUpdateRuleCommand = (
   lowActions: RuleActionFrameInput[] = [],
   segments?: readonly SegmentWireLookupItem[],
 ): boolean => {
-  let usesConditional = highActions.length > 4 || lowActions.length > 4;
+  const fwHighActions = highActions.filter(isFirmwareSupportedRuleAction);
+  const fwLowActions = lowActions.filter(isFirmwareSupportedRuleAction);
+  let usesConditional = fwHighActions.length > 4 || fwLowActions.length > 4;
   let usesAnalogTargets = false;
 
-  for (let i = 0; i < highActions.length; i++) {
-    const a = highActions[i];
+  for (let i = 0; i < fwHighActions.length; i++) {
+    const a = fwHighActions[i];
 
     if (!usesConditional && hasEnabledGuardConditions(a.conditions)) {
       usesConditional = true;
@@ -596,14 +662,15 @@ export const publishUpdateRuleCommand = (
         a.analogMode === "step" ||
         a.analogMode === "power" ||
         a.analogMode === "effect" ||
-        a.powerToggle === true)
+        a.powerToggle === true ||
+        a.actionType === RULE_ACTION_TYPE_PERIODIC)
     ) {
       usesAnalogTargets = true;
     }
   }
 
-  for (let i = 0; i < lowActions.length; i++) {
-    const a = lowActions[i];
+  for (let i = 0; i < fwLowActions.length; i++) {
+    const a = fwLowActions[i];
 
     if (!usesConditional && hasEnabledGuardConditions(a.conditions)) {
       usesConditional = true;
@@ -615,17 +682,18 @@ export const publishUpdateRuleCommand = (
         a.analogMode === "step" ||
         a.analogMode === "power" ||
         a.analogMode === "effect" ||
-        a.powerToggle === true)
+        a.powerToggle === true ||
+        a.actionType === RULE_ACTION_TYPE_PERIODIC)
     ) {
       usesAnalogTargets = true;
     }
   }
 
   const buf = usesConditional
-    ? buildUpdateRuleConditionalFrame(inputPin, highActions, lowActions, segments)
+    ? buildUpdateRuleConditionalFrame(inputPin, fwHighActions, fwLowActions, segments)
     : usesAnalogTargets
-      ? buildUpdateRuleAnalogFrame(inputPin, highActions, lowActions)
-      : buildUpdateRuleFrame(inputPin, highActions, lowActions);
+      ? buildUpdateRuleAnalogFrame(inputPin, fwHighActions, fwLowActions)
+      : buildUpdateRuleFrame(inputPin, fwHighActions, fwLowActions);
 
   const label = usesConditional
     ? "update_rule_conditional(0x12)"
@@ -723,6 +791,7 @@ type AnalogRangeV3ActionLike = {
   effectConfig?: RuleEffectConfig;
   actionType?: number;
   delay?: number;
+  periodicIntervalSec?: number;
 };
 
 function writeAnalogRangeV3Action(
@@ -743,7 +812,10 @@ function writeAnalogRangeV3Action(
     (action.analogMode === undefined || action.analogMode === "set") && targetValue >= 0;
 
   const actionState = isExplicitSet ? targetValue > 0 : Boolean(action.actionState);
-  const actionType = Math.min(2, Math.max(0, Math.round(action.actionType ?? 0)));
+  const actionType = Math.min(
+    RULE_ACTION_TYPE_PERIODIC,
+    Math.max(0, Math.round(action.actionType ?? 0)),
+  );
 
   const analogMode =
     action.analogMode === "step"
@@ -756,7 +828,10 @@ function writeAnalogRangeV3Action(
 
   const stepUnit = action.stepUnit === "raw" ? 1 : 0;
   const powerToggle = action.powerToggle === true ? 1 : 0;
-  const delay = Math.min(60, Math.max(0, Math.round(action.delay ?? 0)));
+  const delay =
+    actionType === RULE_ACTION_TYPE_PERIODIC
+      ? 0
+      : Math.min(60, Math.max(0, Math.round(action.delay ?? 0)));
 
   const flags =
     (actionState ? 0x01 : 0x00) |
@@ -773,6 +848,10 @@ function writeAnalogRangeV3Action(
 
   if (action.analogMode === "effect") {
     offset = writeBinaryEffectTrailer(buffer, offset, action.effectConfig);
+  }
+
+  if (actionType === RULE_ACTION_TYPE_PERIODIC) {
+    offset = writeBinaryPeriodicTrailer(buffer, offset, action.periodicIntervalSec, action.delay);
   }
 
   return offset;
@@ -814,8 +893,10 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
       segmentsByPin = buildSegmentsByPinMap(segments);
     }
 
-    const enterActions = getAnalogRangeActions(range, "enter");
-    const exitActions = getAnalogRangeActions(range, "exit");
+    const enterActions = getAnalogRangeActions(range, "enter").filter(
+      isFirmwareSupportedRuleAction,
+    );
+    const exitActions = getAnalogRangeActions(range, "exit").filter(isFirmwareSupportedRuleAction);
     const proportionalActions = range.proportionalActions ?? [];
     const enterLen = Math.min(enterActions.length, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE);
     const exitLen = Math.min(exitActions.length, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE);
@@ -838,10 +919,18 @@ export const encodeUpdateAnalogRangeRulesV3Frame = (
 
     for (let j = 0; j < enterLen; j++) {
       if (enterActions[j].analogMode === "effect") totalSize += RULE_EFFECT_TRAILER_SIZE;
+
+      if (enterActions[j].actionType === RULE_ACTION_TYPE_PERIODIC) {
+        totalSize += RULE_PERIODIC_TRAILER_SIZE;
+      }
     }
 
     for (let j = 0; j < exitLen; j++) {
       if (exitActions[j].analogMode === "effect") totalSize += RULE_EFFECT_TRAILER_SIZE;
+
+      if (exitActions[j].actionType === RULE_ACTION_TYPE_PERIODIC) {
+        totalSize += RULE_PERIODIC_TRAILER_SIZE;
+      }
     }
 
     activeRanges.push({

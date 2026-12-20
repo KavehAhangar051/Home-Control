@@ -208,9 +208,18 @@ export function formatTriggerPatternLabel(reqHold: number, isDigitalSensor = fal
   return "تک‌کلیک (لحظه‌ای)";
 }
 
-export function formatActionTimingLabel(actionType?: number, delay?: number): string | null {
+export function formatActionTimingLabel(
+  actionType?: number,
+  delay?: number,
+  periodicIntervalSec?: number,
+): string | null {
   if (actionType === 1) return `تأخیر ${Math.max(1, delay || 1)} ثانیه`;
   if (actionType === 2) return `به‌مدت ${Math.max(1, delay || 1)} ثانیه`;
+  if (actionType === 3) {
+    const interval = Math.max(1, periodicIntervalSec || 1);
+    const total = Math.max(interval, delay || 10);
+    return `هر ${interval} ثانیه · ${total} ثانیه`;
+  }
   return null;
 }
 
@@ -225,12 +234,18 @@ export function formatOutputActionSummary(
     stepUnit?: "percent" | "raw";
     powerToggle?: boolean;
     effectConfig?: { effectType?: string; intervalMs?: number };
-    actionKind?: "segment" | "http";
+    actionKind?: "segment" | "http" | "notify";
     httpRequest?: { method?: string; url?: string };
+    notifyMessage?: string;
   },
   targetSegment: Segment | undefined,
   pinsPwmResolution: Record<string, number>,
 ): string {
+  if (action.actionKind === "notify") {
+    const msg = action.notifyMessage?.trim();
+    return msg ? `اعلان: ${msg.slice(0, 32)}` : "اعلان در داشبورد (متن تنظیم نشده)";
+  }
+
   if (action.actionKind === "http") {
     const method = action.httpRequest?.method ?? "GET";
     const url = action.httpRequest?.url?.trim();
@@ -293,7 +308,7 @@ export function summarizeSegmentRule(segment: Segment, rule?: SegmentRule): Segm
         if (act.actionKind === "http") {
           hasHttpTarget = true;
           if (range.enabled !== false) requiresWorker = true;
-        } else if (act.targetPin.trim()) {
+        } else if (act.actionKind !== "notify" && act.targetPin.trim()) {
           targetPinSet.add(act.targetPin.trim());
         }
       }
@@ -303,7 +318,7 @@ export function summarizeSegmentRule(segment: Segment, rule?: SegmentRule): Segm
         if (act.actionKind === "http") {
           hasHttpTarget = true;
           if (range.enabled !== false) requiresWorker = true;
-        } else if (act.targetPin.trim()) {
+        } else if (act.actionKind !== "notify" && act.targetPin.trim()) {
           targetPinSet.add(act.targetPin.trim());
         }
       }
@@ -347,7 +362,7 @@ export function summarizeSegmentRule(segment: Segment, rule?: SegmentRule): Segm
     if (act.actionKind === "http") {
       hasHttpTarget = true;
       requiresWorker = true;
-    } else if (act.targetPin.trim()) {
+    } else if (act.actionKind !== "notify" && act.targetPin.trim()) {
       targetPinSet.add(act.targetPin.trim());
     }
   }
@@ -370,10 +385,11 @@ export function summarizeSegmentRule(segment: Segment, rule?: SegmentRule): Segm
 }
 
 function getOutputDisplayCode(
-  actionKind: "segment" | "http" | undefined,
+  actionKind: "segment" | "http" | "notify" | undefined,
   targetPin: string,
   allOutputs: readonly Segment[],
 ): string {
+  if (actionKind === "notify") return "TOAST";
   if (actionKind === "http") return "HTTP";
   const idx = allOutputs.findIndex((s) => s.pin.trim() === targetPin.trim());
   return idx >= 0 ? `Q${idx + 1}` : targetPin ? `GPIO ${targetPin}` : "Q?";
@@ -639,7 +655,11 @@ export function buildConditionCircuitGraph(
           const actionIdx = child.actionIndex ?? 0;
           const targetSeg = getTargetOutputSegment(act.targetPin, allSegments);
           const outCode = getOutputDisplayCode(act.actionKind, act.targetPin, allOutputs);
-          const timing = formatActionTimingLabel(act.actionType, act.delay);
+          const timing = formatActionTimingLabel(
+            act.actionType,
+            act.delay,
+            act.periodicIntervalSec,
+          );
           const summary = formatOutputActionSummary(act, targetSeg, pinsPwmResolution);
           const outNodeId = `out-range-${rangeIdx}-${edgeKind}-${actionIdx}`;
 
@@ -660,9 +680,15 @@ export function buildConditionCircuitGraph(
               y: childY + 6,
               width: 195,
               height: 68,
-              blockCode: act.actionType === 1 ? "T·ON" : "T·PULSE",
+              blockCode:
+                act.actionType === 1 ? "T·ON" : act.actionType === 3 ? "T·LOOP" : "T·PULSE",
               title: timing,
-              subtitle: act.actionType === 1 ? "تأخیر پیش از اجرا" : "اجرای موقت زمان‌دار",
+              subtitle:
+                act.actionType === 1
+                  ? "تأخیر پیش از اجرا"
+                  : act.actionType === 3
+                    ? "تکرار دوره‌ای روی میکرو"
+                    : "اجرای موقت زمان‌دار",
               tone: "warning",
               enabled,
               selection: {
@@ -910,7 +936,11 @@ export function buildConditionCircuitGraph(
       const outCode = getOutputDisplayCode(action.actionKind, action.targetPin, allOutputs);
       const enabledGuards = (action.conditions ?? []).filter((c) => c.enabled !== false);
       const hasGuards = enabledGuards.length > 0;
-      const timing = formatActionTimingLabel(action.actionType, action.delay);
+      const timing = formatActionTimingLabel(
+        action.actionType,
+        action.delay,
+        action.periodicIntervalSec,
+      );
       const summary = formatOutputActionSummary(action, targetSeg, pinsPwmResolution);
 
       const outNodeId = `out-${bucket.side}-${actionIndex}`;
@@ -934,7 +964,9 @@ export function buildConditionCircuitGraph(
               : "B·AND"
             : action.actionType === 1
               ? "T·ON"
-              : "T·PULSE",
+              : action.actionType === 3
+                ? "T·LOOP"
+                : "T·PULSE",
           title: isGuard
             ? `${action.conditionLogic === "or" ? "گیت OR" : "گیت AND"} (${enabledGuards.length} شرط)`
             : timing || "زمان‌بند",
@@ -1133,7 +1165,12 @@ export function evaluateCircuitSimulation(
         outputs.push({
           key: outNodeId,
           nodeId: outNodeId,
-          title: act.actionKind === "http" ? "HTTP" : targetSeg?.title || `GPIO ${act.targetPin}`,
+          title:
+            act.actionKind === "notify"
+              ? "پیام اعلان"
+              : act.actionKind === "http"
+                ? "HTTP"
+                : targetSeg?.title || `GPIO ${act.targetPin}`,
           targetPin: act.targetPin,
           summary: formatOutputActionSummary(act, targetSeg, pinsPwmResolution),
           active: isActive,
@@ -1154,7 +1191,12 @@ export function evaluateCircuitSimulation(
         outputs.push({
           key: outNodeId,
           nodeId: outNodeId,
-          title: act.actionKind === "http" ? "HTTP" : targetSeg?.title || `GPIO ${act.targetPin}`,
+          title:
+            act.actionKind === "notify"
+              ? "پیام اعلان"
+              : act.actionKind === "http"
+                ? "HTTP"
+                : targetSeg?.title || `GPIO ${act.targetPin}`,
           targetPin: act.targetPin,
           summary: `${formatOutputActionSummary(act, targetSeg, pinsPwmResolution)} (خروج)`,
           active: isActive,
@@ -1214,7 +1256,12 @@ export function evaluateCircuitSimulation(
       outputs.push({
         key: outNodeId,
         nodeId: outNodeId,
-        title: act.actionKind === "http" ? "HTTP" : targetSeg?.title || `GPIO ${act.targetPin}`,
+        title:
+          act.actionKind === "notify"
+            ? "پیام اعلان"
+            : act.actionKind === "http"
+              ? "HTTP"
+              : targetSeg?.title || `GPIO ${act.targetPin}`,
         targetPin: act.targetPin,
         summary: formatOutputActionSummary(act, targetSeg, pinsPwmResolution),
         active: isActive,

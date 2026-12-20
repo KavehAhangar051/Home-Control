@@ -528,39 +528,96 @@ export function ConditionBlockInspector({
               id={`${baseId}-tm-mode`}
               value={tm.actionType}
               onChange={(e) => {
-                const nextType = Number.parseInt(e.target.value, 10) === 2 ? 2 : 1;
-                onUpdateNodeData(selectedNode.id, (prev) => ({
-                  ...(prev.data as FlowTimerData),
-                  actionType: nextType,
-                }));
+                const raw = Number.parseInt(e.target.value, 10);
+                const nextType: 1 | 2 | 3 = raw === 2 ? 2 : raw === 3 ? 3 : 1;
+                onUpdateNodeData(selectedNode.id, (prev) => {
+                  const current = prev.data as FlowTimerData;
+                  return {
+                    ...current,
+                    actionType: nextType,
+                    periodicIntervalSec:
+                      nextType === 3 ? Math.max(1, current.periodicIntervalSec || 1) : undefined,
+                    delay:
+                      nextType === 3
+                        ? Math.max(current.periodicIntervalSec || 1, current.delay || 10)
+                        : Math.min(60, Math.max(1, current.delay || 1)),
+                  };
+                });
               }}
               className="min-h-10 bg-bg-primary text-xs font-semibold"
             >
               <option value={1}>تأخیر پیش از اجرا (T·ON)</option>
               <option value={2}>اجرای زمان‌دار و بازگشت (T·PULSE)</option>
+              <option value={3}>تایمر دوره‌ای روی میکرو (T·LOOP)</option>
             </Select>
           </div>
+
+          {tm.actionType === 3 && (
+            <div className="space-y-1.5">
+              <Label
+                htmlFor={`${baseId}-tm-interval`}
+                className="text-xs font-semibold text-text-secondary"
+              >
+                فاصله هر اجرا (ثانیه)
+              </Label>
+              <Input
+                id={`${baseId}-tm-interval`}
+                type="number"
+                dir="ltr"
+                min={1}
+                max={3600}
+                value={Math.max(1, tm.periodicIntervalSec || 1)}
+                onChange={(e) => {
+                  const parsed = Number.parseInt(e.target.value, 10);
+                  const nextInterval = Number.isFinite(parsed)
+                    ? Math.min(3600, Math.max(1, parsed))
+                    : 1;
+                  onUpdateNodeData(selectedNode.id, (prev) => {
+                    const current = prev.data as FlowTimerData;
+                    return {
+                      ...current,
+                      periodicIntervalSec: nextInterval,
+                      delay: Math.min(3600, Math.max(nextInterval, current.delay || 10)),
+                    };
+                  });
+                }}
+                className="min-h-10 bg-bg-primary font-mono text-xs tabular-nums"
+              />
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label
               htmlFor={`${baseId}-tm-sec`}
               className="text-xs font-semibold text-text-secondary"
             >
-              {tm.actionType === 1 ? "مدت تأخیر (ثانیه)" : "مدت اجرا (ثانیه)"}
+              {tm.actionType === 1
+                ? "مدت تأخیر (ثانیه)"
+                : tm.actionType === 3
+                  ? "مدت کل تکرار (ثانیه)"
+                  : "مدت اجرا (ثانیه)"}
             </Label>
             <Input
               id={`${baseId}-tm-sec`}
               type="number"
               dir="ltr"
-              min={1}
-              max={60}
+              min={tm.actionType === 3 ? Math.max(1, tm.periodicIntervalSec || 1) : 1}
+              max={tm.actionType === 3 ? 3600 : 60}
               value={tm.delay}
               onChange={(e) => {
                 const parsed = Number.parseInt(e.target.value, 10);
-                onUpdateNodeData(selectedNode.id, (prev) => ({
-                  ...(prev.data as FlowTimerData),
-                  delay: Number.isFinite(parsed) ? Math.min(60, Math.max(1, parsed)) : 1,
-                }));
+                onUpdateNodeData(selectedNode.id, (prev) => {
+                  const current = prev.data as FlowTimerData;
+                  const minVal =
+                    current.actionType === 3 ? Math.max(1, current.periodicIntervalSec || 1) : 1;
+                  const maxVal = current.actionType === 3 ? 3600 : 60;
+                  return {
+                    ...current,
+                    delay: Number.isFinite(parsed)
+                      ? Math.min(maxVal, Math.max(minVal, parsed))
+                      : minVal,
+                  };
+                });
               }}
               className="min-h-10 bg-bg-primary font-mono text-xs tabular-nums"
             />
@@ -756,7 +813,9 @@ export function ConditionBlockInspector({
                   id={`${baseId}-out-kind`}
                   value={out.actionKind}
                   onChange={(e) => {
-                    if (e.target.value === "http") {
+                    const nextKind = e.target.value;
+
+                    if (nextKind === "http") {
                       updateOut({
                         actionKind: "http",
                         targetPin: "",
@@ -765,18 +824,35 @@ export function ConditionBlockInspector({
                         targetValue: undefined,
                         effectConfig: undefined,
                         httpRequest: out.httpRequest ?? { method: "GET", url: "" },
+                        notifyMessage: undefined,
+                        notifyTone: undefined,
+                      });
+                    } else if (nextKind === "notify") {
+                      updateOut({
+                        actionKind: "notify",
+                        targetPin: "",
+                        actionOn: false,
+                        analogMode: undefined,
+                        targetValue: undefined,
+                        effectConfig: undefined,
+                        httpRequest: undefined,
+                        notifyMessage: out.notifyMessage ?? "",
+                        notifyTone: out.notifyTone ?? "info",
                       });
                     } else {
                       updateOut({
                         actionKind: "segment",
                         targetPin: outputSegments[0]?.pin.trim() ?? "",
                         actionOn: true,
+                        notifyMessage: undefined,
+                        notifyTone: undefined,
                       });
                     }
                   }}
                   className="min-h-10 bg-bg-primary text-xs font-semibold"
                 >
                   <option value="segment">کنترل سگمنت خروجی (ESP32)</option>
+                  <option value="notify">نمایش پیام اعلان (فقط داشبورد)</option>
                   <option value="http">درخواست وب HTTP (Worker)</option>
                 </Select>
               </div>
@@ -787,6 +863,53 @@ export function ConditionBlockInspector({
                   request={out.httpRequest}
                   onChange={(httpRequest) => updateOut({ httpRequest })}
                 />
+              ) : out.actionKind === "notify" ? (
+                <div className="space-y-2 rounded-lg border border-border-color/70 bg-bg-primary/40 p-2.5">
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor={`${baseId}-out-notify-msg`}
+                      className="text-xs font-semibold text-text-secondary"
+                    >
+                      متن پیام اعلان
+                    </Label>
+                    <Input
+                      id={`${baseId}-out-notify-msg`}
+                      type="text"
+                      maxLength={200}
+                      placeholder="مثال: درب ورودی باز شد!"
+                      value={out.notifyMessage ?? ""}
+                      onChange={(e) => updateOut({ notifyMessage: e.target.value })}
+                      className="min-h-10 bg-bg-primary text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor={`${baseId}-out-notify-tone`}
+                      className="text-xs font-semibold text-text-secondary"
+                    >
+                      نوع نمایش اعلان
+                    </Label>
+                    <Select
+                      id={`${baseId}-out-notify-tone`}
+                      value={out.notifyTone ?? "info"}
+                      onChange={(e) => {
+                        const tone = e.target.value;
+                        updateOut({
+                          notifyTone:
+                            tone === "success" || tone === "warning" || tone === "error"
+                              ? tone
+                              : "info",
+                        });
+                      }}
+                      className="min-h-10 bg-bg-primary text-xs font-semibold"
+                    >
+                      <option value="info">اطلاع‌رسانی</option>
+                      <option value="warning">هشدار</option>
+                      <option value="success">موفقیت</option>
+                      <option value="error">خطا / بحرانی</option>
+                    </Select>
+                  </div>
+                </div>
               ) : (
                 <>
                   <div className="space-y-1">

@@ -9,6 +9,7 @@ import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-red
 import { CanvasViewportControls } from "@/components/ui/canvas-viewport-controls";
 import {
   Activity,
+  BellDot,
   ClockIcon,
   Globe,
   Lock,
@@ -1327,9 +1328,11 @@ export function BoardWorkflowCanvas({
                       ? ClockIcon
                       : node.kind === "guard"
                         ? ShieldCheck
-                        : (node.data as FlowOutputData).actionKind === "http"
-                          ? Globe
-                          : Power;
+                        : (node.data as FlowOutputData).actionKind === "notify"
+                          ? BellDot
+                          : (node.data as FlowOutputData).actionKind === "http"
+                            ? Globe
+                            : Power;
 
             const borderClass = isMagneticTarget
               ? "border-success ring-2 ring-success/50 shadow-xl"

@@ -65,8 +65,8 @@ export type {
  * - `3 | 5 | 10`: Hold duration in seconds
  */
 
-/** Action execution behavior (`0 = immediate`, `1 = after delay`, `2 = for duration`). */
-export type RuleActionType = 0 | 1 | 2;
+/** Action execution behavior (`0 = immediate`, `1 = after delay`, `2 = for duration`, `3 = periodic`). */
+export type RuleActionType = 0 | 1 | 2 | 3;
 
 /** Analog range trigger edge (`0 = enter range`, `1 = exit range`). */
 export type AnalogRangeTriggerMode = 0 | 1;
@@ -77,6 +77,8 @@ export interface RuleAction {
   actionOn: boolean;
   actionType?: number;
   delay?: number;
+  /** Interval in seconds between ticks when `actionType === 3` (Dashboard-only periodic timer). */
+  periodicIntervalSec?: number;
   /** Explicit PWM duty (`0..4095`) for `analog_output` targets. */
   targetValue?: number | null;
   analogMode?: "set" | "step" | "power" | "effect";
@@ -84,8 +86,12 @@ export interface RuleAction {
   stepUnit?: "percent" | "raw";
   powerToggle?: boolean;
   effectConfig?: RuleEffectConfig;
-  actionKind?: "segment" | "http";
+  actionKind?: "segment" | "http" | "notify";
   httpRequest?: import("@/features/iot/services/config/types").MacroHttpRequestConfig;
+  /** Plain-text toast notification message shown in Dashboard when `actionKind === "notify"`. */
+  notifyMessage?: string;
+  /** Toast severity/style when `actionKind === "notify"`. */
+  notifyTone?: UiToastType;
   conditions?: RuleGuardCondition[];
   conditionLogic?: ConditionLogic;
 }
@@ -100,10 +106,16 @@ export interface AnalogRangeAction {
   stepUnit?: "percent" | "raw";
   powerToggle?: boolean;
   effectConfig?: RuleEffectConfig;
-  actionKind?: "segment" | "http";
+  actionKind?: "segment" | "http" | "notify";
   httpRequest?: import("@/features/iot/services/config/types").MacroHttpRequestConfig;
+  /** Plain-text toast notification message shown in Dashboard when `actionKind === "notify"`. */
+  notifyMessage?: string;
+  /** Toast severity/style when `actionKind === "notify"`. */
+  notifyTone?: UiToastType;
   actionType?: RuleActionType;
   delay?: number;
+  /** Interval in seconds between ticks when `actionType === 3` (Dashboard-only periodic timer). */
+  periodicIntervalSec?: number;
 }
 
 export interface AnalogRangeProportionalAction {

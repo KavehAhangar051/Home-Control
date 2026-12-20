@@ -353,6 +353,7 @@ export interface EspConfig {
         actionOn: boolean;
         actionType?: number;
         delay?: number;
+        periodicIntervalSec?: number;
         targetValue?: number | null;
         aval?: number;
         analogMode?: "set" | "step" | "power" | "effect";
@@ -360,8 +361,10 @@ export interface EspConfig {
         stepUnit?: "percent" | "raw";
         powerToggle?: boolean;
         effectConfig?: RuleEffectConfig;
-        actionKind?: MacroActionKind;
+        actionKind?: MacroActionKind | "notify";
         httpRequest?: MacroHttpRequestConfig;
+        notifyMessage?: string;
+        notifyTone?: "info" | "success" | "warning" | "error";
         conditions?: RuleGuardCondition[];
         conditionLogic?: ConditionLogic;
       }>;
@@ -371,6 +374,7 @@ export interface EspConfig {
         actionOn: boolean;
         actionType?: number;
         delay?: number;
+        periodicIntervalSec?: number;
         targetValue?: number | null;
         aval?: number;
         analogMode?: "set" | "step" | "power" | "effect";
@@ -378,8 +382,10 @@ export interface EspConfig {
         stepUnit?: "percent" | "raw";
         powerToggle?: boolean;
         effectConfig?: RuleEffectConfig;
-        actionKind?: MacroActionKind;
+        actionKind?: MacroActionKind | "notify";
         httpRequest?: MacroHttpRequestConfig;
+        notifyMessage?: string;
+        notifyTone?: "info" | "success" | "warning" | "error";
         conditions?: RuleGuardCondition[];
         conditionLogic?: ConditionLogic;
       }>;
@@ -396,8 +402,9 @@ export interface EspConfig {
         stepUnit?: "percent" | "raw";
         powerToggle?: boolean;
         effectConfig?: RuleEffectConfig;
-        actionType?: 0 | 1 | 2;
+        actionType?: 0 | 1 | 2 | 3;
         delay?: number;
+        periodicIntervalSec?: number;
         onEnterActions?: Array<{
           id?: string;
           targetPin: string;
@@ -408,10 +415,13 @@ export interface EspConfig {
           stepUnit?: "percent" | "raw";
           powerToggle?: boolean;
           effectConfig?: RuleEffectConfig;
-          actionKind?: MacroActionKind;
+          actionKind?: MacroActionKind | "notify";
           httpRequest?: MacroHttpRequestConfig;
-          actionType?: 0 | 1 | 2;
+          notifyMessage?: string;
+          notifyTone?: "info" | "success" | "warning" | "error";
+          actionType?: 0 | 1 | 2 | 3;
           delay?: number;
+          periodicIntervalSec?: number;
         }>;
         onExitActions?: Array<{
           id?: string;
@@ -423,10 +433,13 @@ export interface EspConfig {
           stepUnit?: "percent" | "raw";
           powerToggle?: boolean;
           effectConfig?: RuleEffectConfig;
-          actionKind?: MacroActionKind;
+          actionKind?: MacroActionKind | "notify";
           httpRequest?: MacroHttpRequestConfig;
-          actionType?: 0 | 1 | 2;
+          notifyMessage?: string;
+          notifyTone?: "info" | "success" | "warning" | "error";
+          actionType?: 0 | 1 | 2 | 3;
           delay?: number;
+          periodicIntervalSec?: number;
         }>;
         enabled?: boolean;
         conditions?: RuleGuardCondition[];

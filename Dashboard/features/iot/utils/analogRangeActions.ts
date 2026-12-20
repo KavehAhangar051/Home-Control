@@ -11,10 +11,13 @@ export interface AnalogRangeActionLike {
   stepUnit?: "percent" | "raw";
   powerToggle?: boolean;
   effectConfig?: RuleEffectConfig;
-  actionKind?: "segment" | "http";
+  actionKind?: "segment" | "http" | "notify";
   httpRequest?: MacroHttpRequestConfig;
+  notifyMessage?: string;
+  notifyTone?: "info" | "success" | "warning" | "error";
   actionType?: number;
   delay?: number;
+  periodicIntervalSec?: number;
 }
 
 export interface AnalogRangeProportionalActionLike {

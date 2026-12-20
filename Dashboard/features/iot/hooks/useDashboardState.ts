@@ -7,6 +7,7 @@ import { useConnectionStrategy } from "./achaemenidState/useConnectionStrategy";
 import { usePinOperations } from "./achaemenidState/usePinOperations";
 import { useSegmentManagement } from "./achaemenidState/useSegmentManagement";
 import { useSegmentUpdates } from "./achaemenidState/useSegmentUpdates";
+import { useDashboardRuleRuntime } from "./useDashboardRuleRuntime";
 import { useIoTStore } from "./useIoTStore";
 
 /**
@@ -47,6 +48,11 @@ export function useDashboardState() {
     handleExecuteMacro,
     handleReadAnalogInput,
   } = usePinOperations();
+
+  useDashboardRuleRuntime({
+    handleSetPinState,
+    handleSetPinAnalogValue,
+  });
 
   const {
     targetPlaceholderId,
