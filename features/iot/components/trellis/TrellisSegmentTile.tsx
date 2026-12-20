@@ -99,7 +99,7 @@ export default React.memo(function TrellisSegmentTile({
 
   if (segment.type === "placeholder") {
     return (
-      <div className="relative h-full">
+      <div className="relative h-full select-none">
         {canEditHardware && (
           <div className="absolute top-2 end-2 z-20 flex items-center gap-1">
             <DeleteButton
@@ -151,7 +151,7 @@ export default React.memo(function TrellisSegmentTile({
   };
 
   return (
-    <div className={`relative h-full ${isSettingsOpen ? "z-40" : ""}`}>
+    <div className={`relative h-full select-none ${isSettingsOpen ? "z-40" : ""}`}>
       <Card
         className={`@container/segment group relative flex h-full flex-col justify-between !gap-0 !overflow-visible !rounded-xl !p-0 !ring-0 border transition-[border-color,background-color] duration-200 ${activeSurfaceClass}`}
         style={{ ...CARD_SPACING_STYLE, ...personalizationStyle }}
