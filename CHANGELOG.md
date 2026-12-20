@@ -1,3 +1,9 @@
+## Dashboard 1.56.2 — Quality, contrast, and mobile workspace fixes
+
+- Restore contrast-safe Classic accent colors in dark and light appearances and keep fallback CSS tokens aligned.
+- Improve the mobile auxiliary-board action button layout and keep its label visible.
+- Update the MQTT state-sync regression fixture to match the complete store snapshot contract.
+
 ## Native 1.17.1 (79261) — Voice pipeline reliability
 
 - Improve closed-app voice dispatch token folding and isolate pre-roll DC state to prevent audio preprocessing state from leaking between capture windows.
