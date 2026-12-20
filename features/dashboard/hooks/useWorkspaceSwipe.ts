@@ -44,10 +44,17 @@ export function useWorkspaceSwipe(
   selectedGroupFilter: string | null,
   setSelectedGroupFilter: (val: string | null) => void,
   groupsOrder: string[],
+  enabled = false,
 ) {
   const touchStart = useRef<(TouchPoint & { id: number }) | null>(null);
 
   const onTouchStart = (event: React.TouchEvent) => {
+    if (!enabled) {
+      touchStart.current = null;
+
+      return;
+    }
+
     const touch = event.touches.length === 1 ? event.changedTouches[0] : undefined;
     touchStart.current = touch
       ? { id: touch.identifier, x: touch.clientX, y: touch.clientY }
@@ -55,6 +62,12 @@ export function useWorkspaceSwipe(
   };
 
   const onTouchEnd = (event: React.TouchEvent) => {
+    if (!enabled) {
+      touchStart.current = null;
+
+      return;
+    }
+
     const start = touchStart.current;
     touchStart.current = null;
     const touch = event.changedTouches[0];
