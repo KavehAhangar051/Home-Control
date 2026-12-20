@@ -40,6 +40,62 @@ test("shared pin operation preserves explicit UI and AI origins to gateway", asy
   );
 });
 
+test("analog power toggles keep the live PWM duty in sync and restore last brightness", async () => {
+  const initialState = useIoTStore.getState();
+  initialState.setSegments([
+    { id: "pwm-test", title: "چراغ PWM", pin: "21", type: "analog_output", group: "Test" },
+  ]);
+  initialState.setPinsState({ 21: true });
+  initialState.setPinsAnalogValue({ 21: 1024 });
+  initialState.setPinsLastNonZeroValue({ 21: 1024 });
+  const sent = [];
+  const gateway = {
+    syncAnalogPin: async (pin, duty) => {
+      sent.push([pin, duty]);
+      return true;
+    },
+  };
+
+  assert.equal(
+    await executeSinglePinUpdate(
+      "21",
+      false,
+      "ui",
+      false,
+      undefined,
+      useIoTStore.getState().setPinsState,
+      () => {},
+      () => {},
+      gateway,
+    ),
+    true,
+  );
+  assert.equal(useIoTStore.getState().pinsState["21"], false);
+  assert.equal(useIoTStore.getState().pinsAnalogValue["21"], 0);
+
+  assert.equal(
+    await executeSinglePinUpdate(
+      "21",
+      true,
+      "ui",
+      false,
+      undefined,
+      useIoTStore.getState().setPinsState,
+      () => {},
+      () => {},
+      gateway,
+    ),
+    true,
+  );
+  assert.deepEqual(sent, [["21", 0], ["21", 1024]]);
+  assert.equal(useIoTStore.getState().pinsAnalogValue["21"], 1024);
+  const currentState = useIoTStore.getState();
+  currentState.setSegments(initialState.segments);
+  currentState.setPinsState(initialState.pinsState);
+  currentState.setPinsAnalogValue(initialState.pinsAnalogValue);
+  currentState.setPinsLastNonZeroValue(initialState.pinsLastNonZeroValue);
+});
+
 test("voice parser and workflow runtime tag their own sends", () => {
   const voice = [];
   const result = executeVoiceCommand("چراغ مطالعه را روشن کن", {
