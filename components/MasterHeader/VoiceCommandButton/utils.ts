@@ -1,3 +1,4 @@
+import type { Macro } from "@/features/iot/services/config/types";
 import {
   areVoiceWordsEquivalent,
   buildConsonantSkeleton,
@@ -460,7 +461,8 @@ export interface VoiceCommandExecutionContext {
     matchingMode?: "semantic" | "exact";
     actions?: Array<{ targetPin?: string; actionOn?: boolean; targetMacro?: string }>;
   }>;
-  macros?: Array<{ id: string; actions: Array<{ targetPin: string; actionOn: boolean }> }>;
+  macros?: Macro[];
+  handleExecuteMacro?: (macro: Macro, origin: "voice") => Promise<{ delivered: boolean }>;
   segments?: Array<{ pin: string; title: string; type?: string; group?: string }>;
   /** Group labels validated against every member and the caller's permissions. */
   safeGroupNames?: ReadonlyArray<string>;
@@ -1017,6 +1019,7 @@ function findBestCustomVoiceCommand(
 
 interface CollectedVoiceCommandActions {
   batchActions: Array<{ targetPin: string; actionOn: boolean }>;
+  macrosToExecute: Macro[];
   skippedPins: string[];
 }
 
@@ -1024,8 +1027,11 @@ function collectCustomCommandActions(
   command: CustomVoiceCommandItem,
   macros: ReadonlyArray<VoiceMacroItem> | undefined,
   segmentsByPin: Map<string, VoiceSegmentItem>,
+  executeMacros = false,
 ): CollectedVoiceCommandActions {
   const dedupedActions = new Map<string, boolean>();
+  const macrosToExecute: Macro[] = [];
+  const executedMacroIds = new Set<string>();
   const skippedPins: string[] = [];
   let macroMap: Map<string, VoiceMacroItem> | null = null;
   const actions = command.actions ?? [];
@@ -1062,8 +1068,15 @@ function collectCustomCommandActions(
       const macro = macroMap.get(action.targetMacro);
 
       if (macro) {
-        for (let j = 0; j < macro.actions.length; j++) {
-          recordPinCandidate(macro.actions[j].targetPin, macro.actions[j].actionOn);
+        if (executeMacros) {
+          if (!executedMacroIds.has(macro.id)) {
+            executedMacroIds.add(macro.id);
+            macrosToExecute.push(macro);
+          }
+        } else {
+          for (let j = 0; j < macro.actions.length; j++) {
+            recordPinCandidate(macro.actions[j].targetPin, macro.actions[j].actionOn);
+          }
         }
       }
     }
@@ -1075,7 +1088,7 @@ function collectCustomCommandActions(
     batchActions.push({ targetPin, actionOn });
   }
 
-  return { batchActions, skippedPins };
+  return { batchActions, macrosToExecute, skippedPins };
 }
 
 interface OutputSegmentMatch {
@@ -1629,14 +1642,36 @@ function dispatchResolvedVoicePlan(
   }
 
   if (plan.kind === "custom") {
-    const { batchActions, skippedPins } = collectCustomCommandActions(
+    const { batchActions, macrosToExecute, skippedPins } = collectCustomCommandActions(
       plan.command,
       context.macros,
       plan.segmentsIndex.segmentsByPin,
+      Boolean(context.handleExecuteMacro),
     );
 
-    if (batchActions.length > 0) {
-      const dispatchResult = context.handleBatchPinState(batchActions, "voice");
+    if (batchActions.length > 0 || macrosToExecute.length > 0) {
+      const dispatchResults: Array<boolean | undefined | Promise<boolean | undefined>> = [];
+
+      if (batchActions.length > 0) {
+        dispatchResults.push(context.handleBatchPinState(batchActions, "voice"));
+      }
+
+      if (context.handleExecuteMacro) {
+        for (const macro of macrosToExecute) {
+          dispatchResults.push(
+            context.handleExecuteMacro(macro, "voice").then((result) => result.delivered),
+          );
+        }
+      }
+
+      const dispatchResult =
+        dispatchResults.length === 1
+          ? dispatchResults[0]
+          : Promise.all(
+              dispatchResults.map((result) =>
+                result instanceof Promise ? result.catch(() => false) : Promise.resolve(result),
+              ),
+            ).then((results) => results.some((result) => result !== false));
 
       finalizeDispatchToast(
         dispatchResult,
@@ -1647,7 +1682,9 @@ function dispatchResolvedVoicePlan(
       return {
         matched: true,
         kind: "custom",
-        dispatchedCount: batchActions.length,
+        dispatchedCount:
+          batchActions.length +
+          macrosToExecute.reduce((count, macro) => count + macro.actions.length, 0),
         skippedPins,
         dedupeKey: `custom:${normalizeStrictVoicePhrase(plan.command.phrase)}`,
         matchedLabel: plan.command.phrase,
