@@ -31,7 +31,7 @@ import { createNumberTicker, type NumberTickerInstance } from "./number-ticker.c
 
 export type RulerPickerProps = {
   value: number;
-  /** Called once the ruler is at rest on a new value. */
+  /** Called when a new value is committed: immediately for keys, at rest for gestures. */
   onChange?: (value: number) => void;
   /** Called on every step crossed while dragging or gliding. */
   onChanging?: (value: number) => void;
@@ -375,15 +375,18 @@ export function createRulerPicker(
     aria();
   }
 
-  function commit() {
+  function commitIndex(i: number) {
     live = false;
-    const i = clamp(Math.round(off / sp), 0, count);
     const v = toValue(i);
 
     if (v !== emitted) {
       emitted = v;
       p().onChange?.(v);
     }
+  }
+
+  function commit() {
+    commitIndex(clamp(Math.round(off / sp), 0, count));
   }
 
   function tick(now: number) {
@@ -556,7 +559,8 @@ export function createRulerPicker(
       e.preventDefault();
       live = false;
       const target = e.key === "Home" ? 0 : count;
-      animTo(target * sp, isReduced() ? 0 : 260, commit);
+      animTo(target * sp, isReduced() ? 0 : 260);
+      commitIndex(target);
 
       return;
     }
@@ -566,7 +570,8 @@ export function createRulerPicker(
       live = false;
       const dir = e.key === "PageUp" ? 1 : -1;
       const i = clamp(Math.round((anim ? anim.to : off) / sp) + dir * p().majorEvery, 0, count);
-      animTo(i * sp, isReduced() ? 0 : 260, commit);
+      animTo(i * sp, isReduced() ? 0 : 260);
+      commitIndex(i);
 
       return;
     }
@@ -588,7 +593,9 @@ export function createRulerPicker(
       count,
     );
 
-    animTo(i * sp, isReduced() ? 0 : 260, commit);
+    // The animation is decorative; keyboard activation must not wait for it.
+    animTo(i * sp, isReduced() ? 0 : 260);
+    commitIndex(i);
   };
 
   cv.addEventListener("pointerdown", onDown);
