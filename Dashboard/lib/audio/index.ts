@@ -4,6 +4,11 @@ import { audioContextManager } from "./context";
 import { SoundManager } from "./SoundManager";
 
 export const soundManager = new SoundManager();
+audioContextManager.setCanAutoSuspend(() => !soundManager.isAmbientPlaying);
+
+audioContextManager.setCanAutoSuspend(() => !soundManager.isAmbientPlaying);
+
+audioContextManager.setCanAutoSuspend(() => !soundManager.isAmbientPlaying);
 
 audioContextManager.setCanAutoSuspend(() => !soundManager.isAmbientPlaying);
 
