@@ -119,7 +119,7 @@ test("two rapid switch activations use separate lighting intent without changing
     assert.equal(isPinPending("225"), false);
     assert.equal(useIoTStore.getState().pinsState["225"], false);
 
-    // A successful older send and a failed newer send must not optimistically commit.
+    // A successful older send and a failed newer send roll back to the pre-streak value.
     requests.length = 0;
     click(event);
     click(event);
@@ -131,14 +131,15 @@ test("two rapid switch activations use separate lighting intent without changing
     assert.equal(useIoTStore.getState().pinsState["225"], false);
     assert.equal(isPinPending("225"), false);
 
-    // Unknown/other-category hardware and push outputs retain the existing behavior.
+    // Unknown/other-category hardware and push outputs also flip optimistically, so a
+    // rapid second click toggles back instead of resending the same requested state.
     for (const overrides of [{ outputCategory: "other" }, { mode: "push" }]) {
       requests.length = 0;
       const segment = useIoTStore.getState().segments[0];
       useIoTStore.setState({ segments: [{ ...segment, ...overrides }], pinsState: { ...initial, "225": false } });
       click(event);
       click(event);
-      assert.deepEqual(requests.map(({ state }) => state), [true, true]);
+      assert.deepEqual(requests.map(({ state }) => state), [true, false]);
       requests[0].resolve(false);
       requests[1].resolve(false);
       await new Promise((resolve) => setImmediate(resolve));
