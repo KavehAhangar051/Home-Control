@@ -996,14 +996,21 @@ async function runMacroLightingEffect(
   const applyEndBehavior = async (): Promise<void> => {
     if (run.cancelled) return;
 
-    const finalState =
-      fx.endBehavior === "off" ? false : fx.endBehavior === "on" ? true : initialState;
+    const restoreOriginalState = action.actionType === 2;
+    const finalState = restoreOriginalState
+      ? initialState
+      : fx.endBehavior === "off"
+        ? false
+        : fx.endBehavior === "on"
+          ? true
+          : initialState;
 
-    const finalDuty =
-      fx.endBehavior === "off"
+    const finalDuty = restoreOriginalState
+      ? initialDuty
+      : fx.endBehavior === "off"
         ? 0
         : fx.endBehavior === "on"
-          ? (initialDuty > 0 ? initialDuty : maxEffectDuty)
+          ? initialDuty > 0 ? initialDuty : maxEffectDuty
           : initialDuty;
 
     if (analog) {
