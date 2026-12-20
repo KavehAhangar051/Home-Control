@@ -580,14 +580,17 @@ export function validateRuleActionList(
     reqHold?: number;
     actionType?: number;
     delay?: number;
+    periodicIntervalSec?: number;
     targetValue?: number | null;
     analogMode?: "set" | "step" | "power" | "effect";
     stepDelta?: number;
     stepUnit?: "percent" | "raw";
     powerToggle?: boolean;
     effectConfig?: RuleEffectConfig;
-    actionKind?: "segment" | "http";
+    actionKind?: "segment" | "http" | "notify";
     httpRequest?: import("@/features/iot/services/config/types").MacroHttpRequestConfig;
+    notifyMessage?: string;
+    notifyTone?: "info" | "success" | "warning" | "error";
     conditions?: RuleGuardCondition[];
   }>,
   segments?: readonly Segment[],
@@ -650,6 +653,67 @@ export function validateRuleActionList(
       continue;
     }
 
+    if (action.actionKind === "notify") {
+      const msg = isJsonString(action.notifyMessage) ? action.notifyMessage.trim() : "";
+
+      if (!msg) return `عملیات ${i + 1}: متن پیام اعلان را وارد کن.`;
+
+      if (msg.length > 200) return `عملیات ${i + 1}: متن پیام اعلان حداکثر ۲۰۰ کاراکتر باشد.`;
+
+      const notifyActionType = action.actionType ?? 0;
+
+      if (
+        notifyActionType !== 0 &&
+        notifyActionType !== 1 &&
+        notifyActionType !== 2 &&
+        notifyActionType !== 3
+      ) {
+        return `عملیات ${i + 1}: نوع زمان‌بندی اعلان معتبر نیست.`;
+      }
+
+      if (notifyActionType === 3) {
+        const interval = action.periodicIntervalSec ?? 1;
+        const total = action.delay ?? 10;
+
+        if (!Number.isInteger(interval) || interval < 1 || interval > 3600) {
+          return `عملیات ${i + 1}: فاصله تکرار باید بین ۱ تا ۳۶۰۰ ثانیه باشد.`;
+        }
+
+        if (!Number.isInteger(total) || total < interval || total > 3600) {
+          return `عملیات ${i + 1}: مدت کل تکرار باید حداقل برابر فاصله تکرار و حداکثر ۳۶۰۰ ثانیه باشد.`;
+        }
+      } else if (
+        notifyActionType > 0 &&
+        (action.delay === undefined ||
+          !Number.isInteger(action.delay) ||
+          action.delay < 1 ||
+          action.delay > 60)
+      ) {
+        return `عملیات ${i + 1}: زمان اعلان برای حالت تأخیر/مدت‌دار باید بین ۱ تا ۶۰ ثانیه باشد.`;
+      }
+
+      if (Array.isArray(conditions) && conditions.length > MAX_RULE_CONDITIONS_PER_ACTION) {
+        return `عملیات ${i + 1}: حداکثر ${MAX_RULE_CONDITIONS_PER_ACTION} شرط برای هر عملیات مجاز است.`;
+      }
+
+      if (segments && conditions && conditions.length > 0) {
+        const label = `عملیات ${i + 1}`;
+
+        for (let c = 0; c < conditions.length; c++) {
+          const condErr = validateConditionEntry(
+            conditions[c],
+            `${label} (شرط ${c + 1})`,
+            segments,
+            inputPin,
+          );
+
+          if (condErr) return condErr;
+        }
+      }
+
+      continue;
+    }
+
     const targetPin = action.targetPin.trim();
 
     if (!targetPin) return "برای هر عملیات باید پایه خروجی مقصد انتخاب شود.";
@@ -684,17 +748,20 @@ export function validateRuleActionList(
     }
 
     const isAnalogTarget = isAnalogOutputType(matchedSeg?.type);
+    const isPeriodicDigitalToggle = actionType === 3 && !isAnalogTarget && action.powerToggle === true;
 
     if (
       segments &&
-      (analogMode === "step" || analogMode === "power" || action.powerToggle === true) &&
+      (analogMode === "step" ||
+        analogMode === "power" ||
+        (action.powerToggle === true && !isPeriodicDigitalToggle)) &&
       !isAnalogTarget
     ) {
       return `عملیات آنالوگ فقط برای خروجی PWM مجاز است (GPIO ${targetPin}).`;
     }
 
-    if (action.powerToggle === true && analogMode !== "power") {
-      return "قابلیت Toggle فقط در حالت روشن/خاموش آنالوگ مجاز است.";
+    if (action.powerToggle === true && analogMode !== "power" && !isPeriodicDigitalToggle) {
+      return "قابلیت Toggle فقط در حالت روشن/خاموش آنالوگ یا تایمر دوره‌ای داشبورد مجاز است.";
     }
 
     const validation = validateManagedPin(targetPin, isAnalogTarget ? "analog_output" : "output");
@@ -723,12 +790,24 @@ export function validateRuleActionList(
       action.actionType !== undefined &&
       action.actionType !== 0 &&
       action.actionType !== 1 &&
-      action.actionType !== 2
+      action.actionType !== 2 &&
+      action.actionType !== 3
     ) {
       return "نوع عملیات انتخاب‌شده معتبر نیست.";
     }
 
-    if (
+    if (actionType === 3) {
+      const interval = action.periodicIntervalSec ?? 1;
+      const total = action.delay ?? 10;
+
+      if (!Number.isInteger(interval) || interval < 1 || interval > 3600) {
+        return `عملیات ${i + 1}: فاصله تکرار تایمر دوره‌ای باید بین ۱ تا ۳۶۰۰ ثانیه باشد.`;
+      }
+
+      if (!Number.isInteger(total) || total < interval || total > 3600) {
+        return `عملیات ${i + 1}: مدت کل تایمر دوره‌ای باید حداقل برابر فاصله تکرار و حداکثر ۳۶۰۰ ثانیه باشد.`;
+      }
+    } else if (
       action.delay !== undefined &&
       (!Number.isInteger(action.delay) ||
         action.delay < 0 ||
@@ -740,7 +819,7 @@ export function validateRuleActionList(
         : "تأخیر عملیات باید بین ۰ تا ۶۰ ثانیه باشد.";
     }
 
-    if (actionType > 0 && action.delay === undefined) {
+    if (actionType > 0 && actionType !== 3 && action.delay === undefined) {
       return "زمان عملیات برای حالت تأخیر/مدت‌دار باید بین ۱ تا ۶۰ ثانیه باشد.";
     }
 
@@ -876,6 +955,44 @@ export function validateAnalogRangeRuleList(
           continue;
         }
 
+        if (action.actionKind === "notify") {
+          const msg = isJsonString(action.notifyMessage) ? action.notifyMessage.trim() : "";
+
+          if (!msg) {
+            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: متن پیام اعلان را وارد کن.`;
+          }
+
+          if (msg.length > 200) {
+            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: متن پیام اعلان حداکثر ۲۰۰ کاراکتر باشد.`;
+          }
+
+          const notifyActionType = action.actionType ?? 0;
+
+          if (
+            notifyActionType !== 0 &&
+            notifyActionType !== 1 &&
+            notifyActionType !== 2 &&
+            notifyActionType !== 3
+          ) {
+            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: نوع زمان‌بندی اعلان معتبر نیست.`;
+          }
+
+          if (notifyActionType === 3) {
+            const interval = action.periodicIntervalSec ?? 1;
+            const total = action.delay ?? 10;
+
+            if (!Number.isInteger(interval) || interval < 1 || interval > 3600) {
+              return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: فاصله تکرار باید بین ۱ تا ۳۶۰۰ ثانیه باشد.`;
+            }
+
+            if (!Number.isInteger(total) || total < interval || total > 3600) {
+              return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: مدت کل تکرار باید حداقل برابر فاصله تکرار و حداکثر ۳۶۰۰ ثانیه باشد.`;
+            }
+          }
+
+          continue;
+        }
+
         const actionType = action.actionType ?? 0;
 
         if (hasTimeGuard && (actionType !== 0 || action.analogMode === "effect")) {
@@ -967,11 +1084,22 @@ export function validateAnalogRangeRuleList(
 
         const delay = action.delay ?? 0;
 
-        if (actionType !== 0 && actionType !== 1 && actionType !== 2) {
+        if (actionType !== 0 && actionType !== 1 && actionType !== 2 && actionType !== 3) {
           return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: نوع عملیات معتبر نیست.`;
         }
 
-        if (!Number.isInteger(delay) || delay < 0 || delay > 60 || (actionType > 0 && delay < 1)) {
+        if (actionType === 3) {
+          const interval = action.periodicIntervalSec ?? 1;
+          const total = action.delay ?? 10;
+
+          if (!Number.isInteger(interval) || interval < 1 || interval > 3600) {
+            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: فاصله تکرار تایمر دوره‌ای باید بین ۱ تا ۳۶۰۰ ثانیه باشد.`;
+          }
+
+          if (!Number.isInteger(total) || total < interval || total > 3600) {
+            return `${formatRangeActionLabel(indexLabel, actionIndex, label)}: مدت کل تایمر دوره‌ای باید حداقل برابر فاصله تکرار و حداکثر ۳۶۰۰ ثانیه باشد.`;
+          }
+        } else if (!Number.isInteger(delay) || delay < 0 || delay > 60 || (actionType > 0 && delay < 1)) {
           return actionType > 0
             ? `${formatRangeActionLabel(indexLabel, actionIndex, label)}: زمان عملیات برای حالت تأخیر/مدت‌دار باید بین ۱ تا ۶۰ ثانیه باشد.`
             : `${formatRangeActionLabel(indexLabel, actionIndex, label)}: تأخیر باید بین ۰ تا ۶۰ ثانیه باشد.`;

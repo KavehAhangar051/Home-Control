@@ -62,6 +62,9 @@ function AnalogRangeActionCard({
   const pwmResolutions = useIoTStore((state) => state.pinsPwmResolution);
   const targetPin = String(action.targetPin ?? "").trim();
   const isHttpAction = action.actionKind === "http";
+  const isNotifyAction = action.actionKind === "notify";
+  const isNonHardwareAction = isHttpAction || isNotifyAction;
+  const isPeriodic = (action.actionType ?? 0) === 3;
   const matchedTarget = outputSegments.find((segment) => segment.pin.trim() === targetPin);
   const hasOrphanTarget = Boolean(targetPin) && !matchedTarget;
 
@@ -156,33 +159,55 @@ function AnalogRangeActionCard({
         </Label>
         <Select
           id={`${baseId}-action-kind`}
-          value={isHttpAction ? "http" : "segment"}
+          value={isHttpAction ? "http" : isNotifyAction ? "notify" : "segment"}
           onChange={(event) => {
-            if (event.target.value === "http") {
+            const nextKind = event.target.value;
+
+            if (nextKind === "http") {
               onUpdate({
                 actionKind: "http",
                 targetPin: "",
                 actionState: false,
                 actionType: 0,
                 delay: 0,
+                periodicIntervalSec: undefined,
                 analogMode: undefined,
                 targetValue: null,
                 effectConfig: undefined,
                 powerToggle: undefined,
                 stepDelta: undefined,
                 stepUnit: undefined,
+                notifyMessage: undefined,
+                notifyTone: undefined,
+              });
+            } else if (nextKind === "notify") {
+              onUpdate({
+                actionKind: "notify",
+                targetPin: "",
+                actionState: false,
+                analogMode: undefined,
+                targetValue: null,
+                effectConfig: undefined,
+                powerToggle: undefined,
+                stepDelta: undefined,
+                stepUnit: undefined,
+                notifyMessage: action.notifyMessage ?? "",
+                notifyTone: action.notifyTone ?? "info",
               });
             } else {
               onUpdate({
                 actionKind: "segment",
                 targetPin: outputSegments[0]?.pin.trim() ?? "",
                 actionState: true,
+                notifyMessage: undefined,
+                notifyTone: undefined,
               });
             }
           }}
           className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm sm:min-h-11 sm:text-sm"
         >
           <option value="segment">کنترل قطعه (محلی روی ESP)</option>
+          <option value="notify">نمایش پیام اعلان (فقط داشبورد)</option>
           <option value="http">درخواست HTTP/HTTPS (روی Worker)</option>
         </Select>
       </div>
@@ -195,7 +220,58 @@ function AnalogRangeActionCard({
         />
       )}
 
-      <div hidden={isHttpAction}>
+      {isNotifyAction && (
+        <div className="space-y-2 rounded-lg border border-border-color/70 bg-card-bg-solid/50 p-2.5">
+          <div>
+            <Label
+              htmlFor={`${baseId}-notify-message`}
+              className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
+            >
+              متن پیام اعلان
+            </Label>
+            <Input
+              id={`${baseId}-notify-message`}
+              type="text"
+              maxLength={200}
+              placeholder="مثال: دما از حد مجاز گذشت!"
+              value={action.notifyMessage ?? ""}
+              onChange={(event) => onUpdate({ notifyMessage: event.target.value })}
+              className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm"
+            />
+          </div>
+          <div>
+            <Label
+              htmlFor={`${baseId}-notify-tone`}
+              className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
+            >
+              نوع نمایش اعلان
+            </Label>
+            <Select
+              id={`${baseId}-notify-tone`}
+              value={action.notifyTone ?? "info"}
+              onChange={(event) => {
+                const tone = event.target.value;
+                onUpdate({
+                  notifyTone:
+                    tone === "success" || tone === "warning" || tone === "error" ? tone : "info",
+                });
+              }}
+              className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm"
+            >
+              <option value="info">اطلاع‌رسانی</option>
+              <option value="warning">هشدار</option>
+              <option value="success">موفقیت</option>
+              <option value="error">خطا / بحرانی</option>
+            </Select>
+          </div>
+          <p className="text-xs leading-relaxed text-text-muted">
+            این عملیات هیچ دستور سخت‌افزاری ارسال نمی‌کند و فعلاً فقط هنگام باز بودن داشبورد نمایش
+            داده می‌شود.
+          </p>
+        </div>
+      )}
+
+      <div hidden={isNonHardwareAction}>
         <Label
           htmlFor={targetId}
           className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
@@ -227,7 +303,7 @@ function AnalogRangeActionCard({
           </p>
         )}
       </div>
-      {!isHttpAction && isAnalogTarget && (
+      {!isNonHardwareAction && isAnalogTarget && (
         <MacroAnalogActionFields
           index={index + 1}
           action={{
@@ -267,7 +343,7 @@ function AnalogRangeActionCard({
           }}
         />
       )}
-      {!isHttpAction && !isAnalogTarget && (
+      {!isNonHardwareAction && !isAnalogTarget && (
         <div className="space-y-2">
           <div>
             <Label
@@ -281,9 +357,11 @@ function AnalogRangeActionCard({
               value={
                 isLightingTarget && action.analogMode === "effect"
                   ? "effect"
-                  : action.actionState
-                    ? "1"
-                    : "0"
+                  : isPeriodic && action.powerToggle === true
+                    ? "toggle"
+                    : action.actionState
+                      ? "1"
+                      : "0"
               }
               onChange={(event) => {
                 const val = event.target.value;
@@ -292,6 +370,7 @@ function AnalogRangeActionCard({
                   onUpdate({
                     actionState: true,
                     analogMode: "effect",
+                    powerToggle: undefined,
                     targetValue: null,
                     effectConfig: normalizeRuleEffectConfig(action.effectConfig, false),
                   });
@@ -299,8 +378,21 @@ function AnalogRangeActionCard({
                   return;
                 }
 
+                if (val === "toggle") {
+                  onUpdate({
+                    actionState: true,
+                    powerToggle: true,
+                    analogMode: undefined,
+                    effectConfig: undefined,
+                    targetValue: null,
+                  });
+
+                  return;
+                }
+
                 onUpdate({
                   actionState: val === "1",
+                  powerToggle: undefined,
                   analogMode: undefined,
                   effectConfig: undefined,
                   targetValue: null,
@@ -310,7 +402,8 @@ function AnalogRangeActionCard({
             >
               <option value="1">روشن</option>
               <option value="0">خاموش</option>
-              {isLightingTarget && !workerGuard && (
+              {isPeriodic && <option value="toggle">تغییر وضعیت (Toggle — مستقل روی میکرو)</option>}
+              {isLightingTarget && !workerGuard && !isPeriodic && (
                 <option value="effect">افکت چشمک‌زن (مستقل روی میکرو)</option>
               )}
             </Select>
@@ -339,7 +432,7 @@ function AnalogRangeActionCard({
             htmlFor={typeId}
             className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
           >
-            نوع عملیات
+            زمان‌بندی عملیات
           </Label>
           <Select
             id={typeId}
@@ -348,23 +441,110 @@ function AnalogRangeActionCard({
             onChange={(event) => {
               const parsedType = Number.parseInt(event.target.value, 10);
 
+              if (parsedType === 3) {
+                const nextInterval = Math.min(
+                  3600,
+                  Math.max(1, action.periodicIntervalSec || 1),
+                );
+                const nextDuration = Math.min(
+                  3600,
+                  Math.max(nextInterval, action.delay || 10),
+                );
+                onUpdate({
+                  actionType: 3,
+                  periodicIntervalSec: nextInterval,
+                  delay: nextDuration,
+                  analogMode: action.analogMode === "effect" ? undefined : action.analogMode,
+                  effectConfig: action.analogMode === "effect" ? undefined : action.effectConfig,
+                });
+
+                return;
+              }
+
               if (parsedType !== 0 && parsedType !== 1 && parsedType !== 2) return;
 
               const nextType: RuleActionType = parsedType === 1 ? 1 : parsedType === 2 ? 2 : 0;
 
               onUpdate({
                 actionType: nextType,
-                delay: nextType > 0 ? Math.max(1, action.delay || 5) : 0,
+                delay: nextType > 0 ? Math.min(60, Math.max(1, action.delay || 5)) : 0,
+                periodicIntervalSec: undefined,
+                powerToggle: !isAnalogTarget ? undefined : action.powerToggle,
               });
             }}
             className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm sm:min-h-11 sm:text-sm"
           >
             <option value={0}>فوری</option>
             <option value={1}>اجرا پس از تأخیر</option>
-            <option value={2}>اجرا برای مدت مشخص</option>
+            {!isNotifyAction && <option value={2}>اجرا برای مدت مشخص</option>}
+            <option value={3}>تایمر دوره‌ای (مستقل روی میکرو)</option>
           </Select>
         </div>
-        {(action.actionType ?? 0) > 0 && (
+        {(action.actionType ?? 0) === 3 && (
+          <div className="space-y-2 rounded-lg border border-border-color/70 bg-card-bg-solid/50 p-2.5 sm:col-span-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div>
+                <Label
+                  htmlFor={`${baseId}-periodic-interval`}
+                  className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
+                >
+                  فاصله هر اجرا (ثانیه)
+                </Label>
+                <Input
+                  id={`${baseId}-periodic-interval`}
+                  type="number"
+                  dir="ltr"
+                  min={1}
+                  max={3600}
+                  value={Math.max(1, action.periodicIntervalSec ?? 1)}
+                  onChange={(event) => {
+                    const parsed = Number.parseInt(event.target.value, 10);
+                    const nextInterval = Number.isFinite(parsed)
+                      ? Math.min(3600, Math.max(1, parsed))
+                      : 1;
+                    onUpdate({
+                      periodicIntervalSec: nextInterval,
+                      delay: Math.min(3600, Math.max(nextInterval, action.delay ?? 10)),
+                    });
+                  }}
+                  className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-left font-mono text-base tabular-nums sm:min-h-11 sm:text-sm"
+                />
+              </div>
+              <div>
+                <Label
+                  htmlFor={delayId}
+                  className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
+                >
+                  مدت کل تکرار (ثانیه)
+                </Label>
+                <Input
+                  id={delayId}
+                  type="number"
+                  dir="ltr"
+                  min={Math.max(1, action.periodicIntervalSec ?? 1)}
+                  max={3600}
+                  value={Math.max(action.periodicIntervalSec ?? 1, action.delay ?? 10)}
+                  onChange={(event) => {
+                    const parsed = Number.parseInt(event.target.value, 10);
+                    const minTotal = Math.max(1, action.periodicIntervalSec ?? 1);
+                    onUpdate({
+                      delay: Number.isFinite(parsed)
+                        ? Math.min(3600, Math.max(minTotal, parsed))
+                        : minTotal,
+                    });
+                  }}
+                  className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-left font-mono text-base tabular-nums sm:min-h-11 sm:text-sm"
+                />
+              </div>
+            </div>
+            <p className="text-xs leading-relaxed text-text-muted">
+              {isNotifyAction
+                ? "این اعلان فقط هنگام باز بودن داشبورد نمایش داده می‌شود."
+                : "تایمر دوره‌ای به‌صورت مستقل روی میکرو اجرا می‌شود."}
+            </p>
+          </div>
+        )}
+        {(action.actionType ?? 0) > 0 && (action.actionType ?? 0) !== 3 && (
           <div>
             <Label
               htmlFor={delayId}

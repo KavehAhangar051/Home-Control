@@ -33,6 +33,7 @@ export interface ConditionAction {
   actionOn: boolean;
   actionType?: number;
   delay?: number;
+  periodicIntervalSec?: number;
   /** Optional explicit PWM duty cycle (`0..4095`). */
   targetValue?: number | null;
   analogMode?: "set" | "step" | "power" | "effect";
@@ -40,8 +41,10 @@ export interface ConditionAction {
   stepUnit?: "percent" | "raw";
   powerToggle?: boolean;
   effectConfig?: RuleEffectConfig;
-  actionKind?: "segment" | "http";
+  actionKind?: "segment" | "http" | "notify";
   httpRequest?: MacroHttpRequestConfig;
+  notifyMessage?: string;
+  notifyTone?: "info" | "success" | "warning" | "error";
   conditions?: RuleGuardCondition[];
   conditionLogic?: ConditionLogic;
 }
@@ -80,6 +83,9 @@ export function ConditionActionItem({
   const normalizedInputPin = inputPin.trim();
   const normalizedPin = action.targetPin.trim();
   const isHttpAction = action.actionKind === "http";
+  const isNotifyAction = action.actionKind === "notify";
+  const isNonHardwareAction = isHttpAction || isNotifyAction;
+  const isPeriodic = (action.actionType || 0) === 3;
   const isRepeatHold = !digitalSensor && isHoldRepeatTrigger(action.reqHold);
   const repeatIntervalMs = getHoldRepeatIntervalMs(action.reqHold);
   const [repeatDraft, setRepeatDraft] = useState<string>(String(repeatIntervalMs));
@@ -192,9 +198,11 @@ export function ConditionActionItem({
           </Label>
           <Select
             id={`${baseId}-action-kind`}
-            value={isHttpAction ? "http" : "segment"}
+            value={isHttpAction ? "http" : isNotifyAction ? "notify" : "segment"}
             onChange={(event) => {
-              if (event.target.value === "http") {
+              const nextKind = event.target.value;
+
+              if (nextKind === "http") {
                 onUpdate({
                   actionKind: "http",
                   targetPin: "",
@@ -202,24 +210,45 @@ export function ConditionActionItem({
                   actionOn: false,
                   actionType: 0,
                   delay: 0,
+                  periodicIntervalSec: undefined,
                   analogMode: undefined,
                   targetValue: undefined,
                   effectConfig: undefined,
                   powerToggle: undefined,
                   stepDelta: undefined,
                   stepUnit: undefined,
+                  notifyMessage: undefined,
+                  notifyTone: undefined,
+                });
+              } else if (nextKind === "notify") {
+                onUpdate({
+                  actionKind: "notify",
+                  targetPin: "",
+                  reqHold: 0,
+                  actionOn: false,
+                  analogMode: undefined,
+                  targetValue: undefined,
+                  effectConfig: undefined,
+                  powerToggle: undefined,
+                  stepDelta: undefined,
+                  stepUnit: undefined,
+                  notifyMessage: action.notifyMessage ?? "",
+                  notifyTone: action.notifyTone ?? "info",
                 });
               } else {
                 onUpdate({
                   actionKind: "segment",
                   targetPin: outputSegments[0]?.pin.trim() ?? "",
                   actionOn: true,
+                  notifyMessage: undefined,
+                  notifyTone: undefined,
                 });
               }
             }}
             className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm sm:min-h-11 sm:text-sm"
           >
             <option value="segment">کنترل قطعه (محلی روی ESP)</option>
+            <option value="notify">نمایش پیام اعلان (فقط داشبورد)</option>
             <option value="http">درخواست HTTP/HTTPS (روی Worker)</option>
           </Select>
         </div>
@@ -232,7 +261,58 @@ export function ConditionActionItem({
           />
         )}
 
-        <div hidden={isHttpAction}>
+        {isNotifyAction && (
+          <div className="space-y-2 rounded-lg border border-border-color/70 bg-card-bg-solid/50 p-2.5">
+            <div>
+              <Label
+                htmlFor={`${baseId}-notify-message`}
+                className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
+              >
+                متن پیام اعلان
+              </Label>
+              <Input
+                id={`${baseId}-notify-message`}
+                type="text"
+                maxLength={200}
+                placeholder="مثال: درب ورودی باز شد!"
+                value={action.notifyMessage ?? ""}
+                onChange={(event) => onUpdate({ notifyMessage: event.target.value })}
+                className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm"
+              />
+            </div>
+            <div>
+              <Label
+                htmlFor={`${baseId}-notify-tone`}
+                className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
+              >
+                نوع نمایش اعلان
+              </Label>
+              <Select
+                id={`${baseId}-notify-tone`}
+                value={action.notifyTone ?? "info"}
+                onChange={(event) => {
+                  const tone = event.target.value;
+                  onUpdate({
+                    notifyTone:
+                      tone === "success" || tone === "warning" || tone === "error" ? tone : "info",
+                  });
+                }}
+                className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm"
+              >
+                <option value="info">اطلاع‌رسانی</option>
+                <option value="warning">هشدار</option>
+                <option value="success">موفقیت</option>
+                <option value="error">خطا / بحرانی</option>
+              </Select>
+            </div>
+            <p className="text-xs leading-relaxed text-text-muted">
+              این عملیات هیچ دستور سخت‌افزاری ارسال نمی‌کند و فعلاً فقط هنگام باز بودن داشبورد نمایش
+              داده می‌شود.
+            </p>
+          </div>
+        )}
+
+        <div hidden={isNonHardwareAction}>
           <Label
             htmlFor={holdId}
             className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
@@ -324,7 +404,7 @@ export function ConditionActionItem({
             </div>
           )}
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:gap-2.5" hidden={isHttpAction}>
+        <div className="flex flex-col gap-2 sm:flex-row sm:gap-2.5" hidden={isNonHardwareAction}>
           <div className="min-w-0 flex-1">
             <Label
               htmlFor={pinId}
@@ -372,9 +452,11 @@ export function ConditionActionItem({
                 value={
                   isLightingTarget && action.analogMode === "effect"
                     ? "effect"
-                    : action.actionOn
-                      ? "1"
-                      : "0"
+                    : isPeriodic && action.powerToggle === true
+                      ? "toggle"
+                      : action.actionOn
+                        ? "1"
+                        : "0"
                 }
                 onChange={(e) => {
                   const val = e.target.value;
@@ -383,6 +465,7 @@ export function ConditionActionItem({
                     onUpdate({
                       actionOn: true,
                       analogMode: "effect",
+                      powerToggle: undefined,
                       targetValue: undefined,
                       effectConfig: normalizeRuleEffectConfig(action.effectConfig, false),
                     });
@@ -390,8 +473,21 @@ export function ConditionActionItem({
                     return;
                   }
 
+                  if (val === "toggle") {
+                    onUpdate({
+                      actionOn: true,
+                      powerToggle: true,
+                      analogMode: undefined,
+                      effectConfig: undefined,
+                      targetValue: undefined,
+                    });
+
+                    return;
+                  }
+
                   onUpdate({
                     actionOn: val === "1",
+                    powerToggle: undefined,
                     analogMode: undefined,
                     effectConfig: undefined,
                     targetValue: undefined,
@@ -401,7 +497,8 @@ export function ConditionActionItem({
               >
                 <option value="1">روشن</option>
                 <option value="0">خاموش</option>
-                {isLightingTarget && !needsWorker && (
+                {isPeriodic && <option value="toggle">تغییر وضعیت (Toggle — مستقل روی میکرو)</option>}
+                {isLightingTarget && !needsWorker && !isPeriodic && (
                   <option value="effect">افکت چشمک‌زن (مستقل روی میکرو)</option>
                 )}
               </Select>
@@ -425,7 +522,7 @@ export function ConditionActionItem({
           />
         )}
 
-        {!isHttpAction && isAnalogTarget && (
+        {!isNonHardwareAction && isAnalogTarget && (
           <MacroAnalogActionFields
             index={idx}
             action={{
@@ -481,44 +578,140 @@ export function ConditionActionItem({
             value={action.actionType || 0}
             onChange={(e) => {
               const nextType = Number.parseInt(e.target.value, 10);
+
+              if (nextType === 3) {
+                const nextInterval = Math.min(
+                  3600,
+                  Math.max(1, action.periodicIntervalSec || 1),
+                );
+                const nextDuration = Math.min(
+                  3600,
+                  Math.max(nextInterval, action.delay || 10),
+                );
+                onUpdate({
+                  actionType: 3,
+                  periodicIntervalSec: nextInterval,
+                  delay: nextDuration,
+                  analogMode: action.analogMode === "effect" ? undefined : action.analogMode,
+                  effectConfig: action.analogMode === "effect" ? undefined : action.effectConfig,
+                });
+
+                return;
+              }
+
               onUpdate({
                 actionType: nextType,
-                delay: nextType > 0 ? Math.max(1, action.delay || 10) : 0,
+                delay: nextType > 0 ? Math.min(60, Math.max(1, action.delay || 10)) : 0,
+                periodicIntervalSec: undefined,
+                powerToggle: !isAnalogTarget ? undefined : action.powerToggle,
               });
             }}
             className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-base sm:text-sm sm:min-h-11 sm:text-sm"
           >
             <option value={0}>فوری</option>
             <option value={1}>اجرا پس از تأخیر</option>
-            <option value={2}>اجرا برای مدت مشخص</option>
+            {!isNotifyAction && <option value={2}>اجرا برای مدت مشخص</option>}
+            <option value={3}>تایمر دوره‌ای (مستقل روی میکرو)</option>
           </Select>
         </div>
-        {!needsWorker && !isRepeatHold && (action.actionType || 0) > 0 && (
-          <div>
-            <Label
-              htmlFor={delayId}
-              className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
-            >
-              {action.actionType === 1 ? "مدت تأخیر (ثانیه)" : "مدت اجرا (ثانیه)"}
-            </Label>
-            <Input
-              id={delayId}
-              aria-label={action.actionType === 1 ? "مدت تأخیر به ثانیه" : "مدت اجرا به ثانیه"}
-              type="number"
-              min="1"
-              max="60"
-              value={Math.max(1, action.delay || 10)}
-              onChange={(e) => {
-                const parsed = Number.parseInt(e.target.value, 10);
-                onUpdate({
-                  delay: Number.isFinite(parsed) ? Math.min(60, Math.max(1, parsed)) : 1,
-                });
-              }}
-              className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-left font-mono text-base tabular-nums sm:min-h-11 sm:text-sm"
-              dir="ltr"
-            />
+        {!needsWorker && !isRepeatHold && (action.actionType || 0) === 3 && (
+          <div className="space-y-2 rounded-lg border border-border-color/70 bg-card-bg-solid/50 p-2.5">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div>
+                <Label
+                  htmlFor={`${baseId}-periodic-interval`}
+                  className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
+                >
+                  فاصله هر اجرا (ثانیه)
+                </Label>
+                <Input
+                  id={`${baseId}-periodic-interval`}
+                  aria-label="فاصله هر اجرا به ثانیه"
+                  type="number"
+                  min={1}
+                  max={3600}
+                  value={Math.max(1, action.periodicIntervalSec || 1)}
+                  onChange={(e) => {
+                    const parsed = Number.parseInt(e.target.value, 10);
+                    const nextInterval = Number.isFinite(parsed)
+                      ? Math.min(3600, Math.max(1, parsed))
+                      : 1;
+                    const nextTotal = Math.max(nextInterval, action.delay || 10);
+                    onUpdate({
+                      periodicIntervalSec: nextInterval,
+                      delay: Math.min(3600, nextTotal),
+                    });
+                  }}
+                  className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-left font-mono text-base tabular-nums sm:min-h-11 sm:text-sm"
+                  dir="ltr"
+                />
+              </div>
+              <div>
+                <Label
+                  htmlFor={delayId}
+                  className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
+                >
+                  مدت کل تکرار (ثانیه)
+                </Label>
+                <Input
+                  id={delayId}
+                  aria-label="مدت کل تکرار به ثانیه"
+                  type="number"
+                  min={Math.max(1, action.periodicIntervalSec || 1)}
+                  max={3600}
+                  value={Math.max(action.periodicIntervalSec || 1, action.delay || 10)}
+                  onChange={(e) => {
+                    const parsed = Number.parseInt(e.target.value, 10);
+                    const minTotal = Math.max(1, action.periodicIntervalSec || 1);
+                    onUpdate({
+                      delay: Number.isFinite(parsed)
+                        ? Math.min(3600, Math.max(minTotal, parsed))
+                        : minTotal,
+                    });
+                  }}
+                  className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-left font-mono text-base tabular-nums sm:min-h-11 sm:text-sm"
+                  dir="ltr"
+                />
+              </div>
+            </div>
+            <p className="text-xs leading-relaxed text-text-muted">
+              {isNotifyAction
+                ? "این اعلان فقط هنگام باز بودن داشبورد نمایش داده می‌شود و هر "
+                : "تایمر دوره‌ای به‌صورت مستقل روی میکرو اجرا می‌شود و هر "}
+              {Math.max(1, action.periodicIntervalSec || 1)} ثانیه یک‌بار به مدت{" "}
+              {Math.max(action.periodicIntervalSec || 1, action.delay || 10)} ثانیه تکرار می‌شود.
+            </p>
           </div>
         )}
+        {!needsWorker &&
+          !isRepeatHold &&
+          (action.actionType || 0) > 0 &&
+          (action.actionType || 0) !== 3 && (
+            <div>
+              <Label
+                htmlFor={delayId}
+                className="mb-1 block text-xs font-medium leading-snug text-text-secondary sm:text-xs"
+              >
+                {action.actionType === 1 ? "مدت تأخیر (ثانیه)" : "مدت اجرا (ثانیه)"}
+              </Label>
+              <Input
+                id={delayId}
+                aria-label={action.actionType === 1 ? "مدت تأخیر به ثانیه" : "مدت اجرا به ثانیه"}
+                type="number"
+                min="1"
+                max="60"
+                value={Math.max(1, action.delay || 10)}
+                onChange={(e) => {
+                  const parsed = Number.parseInt(e.target.value, 10);
+                  onUpdate({
+                    delay: Number.isFinite(parsed) ? Math.min(60, Math.max(1, parsed)) : 1,
+                  });
+                }}
+                className="min-h-11 rounded-lg bg-card-bg-solid px-2.5 text-left font-mono text-base tabular-nums sm:min-h-11 sm:text-sm"
+                dir="ltr"
+              />
+            </div>
+          )}
 
         <div className="border-t border-border-color/60 pt-2">
           <RuleGuardConditionsEditor

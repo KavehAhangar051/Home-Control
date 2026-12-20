@@ -76,8 +76,9 @@ export interface FlowAnalogRangeData {
 }
 
 export interface FlowTimerData {
-  actionType: 1 | 2;
+  actionType: 1 | 2 | 3;
   delay: number;
+  periodicIntervalSec?: number;
 }
 
 export interface FlowGuardData {
@@ -87,7 +88,7 @@ export interface FlowGuardData {
 
 export interface FlowOutputData {
   analogActionId?: string;
-  actionKind: "segment" | "http";
+  actionKind: "segment" | "http" | "notify";
   targetPin: string;
   actionOn: boolean;
   targetValue?: number | null;
@@ -97,6 +98,8 @@ export interface FlowOutputData {
   powerToggle?: boolean;
   effectConfig?: RuleEffectConfig;
   httpRequest?: MacroHttpRequestConfig;
+  notifyMessage?: string;
+  notifyTone?: "info" | "success" | "warning" | "error";
   isProportional?: boolean;
   outMin?: number;
   outMax?: number;
@@ -145,11 +148,11 @@ export type ConditionPaletteDragPayload =
   | { kind: "input"; segmentId: string }
   | { kind: "digital_state"; reqHold: number; preferredSide?: "high" | "low" }
   | { kind: "analog_range" }
-  | { kind: "timer"; actionType: 1 | 2; delay: number }
+  | { kind: "timer"; actionType: 1 | 2 | 3; delay: number; periodicIntervalSec?: number }
   | { kind: "guard"; conditionLogic: ConditionLogic }
   | {
       kind: "output";
-      actionKind: "segment" | "http";
+      actionKind: "segment" | "http" | "notify";
       targetPin: string;
       isProportional?: boolean;
     };
@@ -402,7 +405,7 @@ export function hydrateFlowGraphFromRule(
           let prevNodeId = rangeNodeId;
           let prevPortId = sourcePortId;
 
-          if (act.actionType === 1 || act.actionType === 2) {
+          if (act.actionType === 1 || act.actionType === 2 || act.actionType === 3) {
             const timerId = `timer-ar-${rangeIdx}-${child.branch}-${child.idx}`;
             nodes.push({
               id: timerId,
@@ -413,7 +416,9 @@ export function hydrateFlowGraphFromRule(
               height: timerDims.height,
               data: {
                 actionType: act.actionType,
-                delay: Math.max(1, act.delay || 1),
+                delay: Math.max(1, act.delay || (act.actionType === 3 ? 10 : 1)),
+                periodicIntervalSec:
+                  act.actionType === 3 ? Math.max(1, act.periodicIntervalSec || 1) : undefined,
               } satisfies FlowTimerData,
             });
             edges.push({
@@ -462,7 +467,12 @@ export function hydrateFlowGraphFromRule(
             height: outDims.height,
             data: {
               analogActionId: act.id,
-              actionKind: act.actionKind === "http" ? "http" : "segment",
+              actionKind:
+                act.actionKind === "http"
+                  ? "http"
+                  : act.actionKind === "notify"
+                    ? "notify"
+                    : "segment",
               targetPin: act.targetPin,
               actionOn: act.actionState ?? true,
               targetValue: act.targetValue,
@@ -472,6 +482,8 @@ export function hydrateFlowGraphFromRule(
               powerToggle: act.powerToggle,
               effectConfig: act.effectConfig ? structuredClone(act.effectConfig) : undefined,
               httpRequest: act.httpRequest ? structuredClone(act.httpRequest) : undefined,
+              notifyMessage: act.notifyMessage,
+              notifyTone: act.notifyTone,
             } satisfies FlowOutputData,
           });
           edges.push({
@@ -595,7 +607,7 @@ export function hydrateFlowGraphFromRule(
       let prevId = stateNodeId;
       let prevPort = "out";
 
-      if (action.actionType === 1 || action.actionType === 2) {
+      if (action.actionType === 1 || action.actionType === 2 || action.actionType === 3) {
         const timerId = `timer-${bucket.side}-${actionIndex}`;
         nodes.push({
           id: timerId,
@@ -606,7 +618,9 @@ export function hydrateFlowGraphFromRule(
           height: timerDims.height,
           data: {
             actionType: action.actionType,
-            delay: Math.max(1, action.delay || 1),
+            delay: Math.max(1, action.delay || (action.actionType === 3 ? 10 : 1)),
+            periodicIntervalSec:
+              action.actionType === 3 ? Math.max(1, action.periodicIntervalSec || 1) : undefined,
           } satisfies FlowTimerData,
         });
         edges.push({
@@ -654,7 +668,12 @@ export function hydrateFlowGraphFromRule(
         width: outDims.width,
         height: outDims.height,
         data: {
-          actionKind: action.actionKind === "http" ? "http" : "segment",
+          actionKind:
+            action.actionKind === "http"
+              ? "http"
+              : action.actionKind === "notify"
+                ? "notify"
+                : "segment",
           targetPin: action.targetPin,
           actionOn: action.actionOn,
           targetValue: action.targetValue,
@@ -664,6 +683,8 @@ export function hydrateFlowGraphFromRule(
           powerToggle: action.powerToggle,
           effectConfig: action.effectConfig ? structuredClone(action.effectConfig) : undefined,
           httpRequest: action.httpRequest ? structuredClone(action.httpRequest) : undefined,
+          notifyMessage: action.notifyMessage,
+          notifyTone: action.notifyTone,
         } satisfies FlowOutputData,
       });
 
@@ -977,9 +998,10 @@ export function compileFlowGraphToRule(segment: Segment, graph: ConditionFlowGra
       const walkRangeBranch = (
         nodeId: string,
         branch: "enter" | "exit" | "proportional",
-        actionType: 0 | 1 | 2,
+        actionType: 0 | 1 | 2 | 3,
         delay: number,
         visited: Set<string>,
+        periodicIntervalSec?: number,
       ) => {
         const node = nodeMap.get(nodeId);
         if (!node || visited.has(nodeId)) return;
@@ -988,11 +1010,14 @@ export function compileFlowGraphToRule(segment: Segment, graph: ConditionFlowGra
 
         let nextType = actionType;
         let nextDelay = delay;
+        let nextInterval = periodicIntervalSec;
 
         if (node.kind === "timer") {
           const tData = node.data as FlowTimerData;
           nextType = tData.actionType;
-          nextDelay = Math.max(1, tData.delay || 1);
+          nextDelay = Math.max(1, tData.delay || (tData.actionType === 3 ? 10 : 1));
+          nextInterval =
+            tData.actionType === 3 ? Math.max(1, tData.periodicIntervalSec || 1) : undefined;
         } else if (node.kind === "guard") {
           const gData = node.data as FlowGuardData;
           mergedLogic = gData.conditionLogic;
@@ -1021,6 +1046,7 @@ export function compileFlowGraphToRule(segment: Segment, graph: ConditionFlowGra
                 targetValue: oData.targetValue ?? null,
                 actionType: nextType,
                 delay: nextType === 0 ? 0 : nextDelay,
+                periodicIntervalSec: nextType === 3 ? (nextInterval ?? 1) : undefined,
                 actionKind: oData.actionKind,
                 analogMode: oData.analogMode,
                 stepDelta: oData.stepDelta,
@@ -1028,6 +1054,8 @@ export function compileFlowGraphToRule(segment: Segment, graph: ConditionFlowGra
                 powerToggle: oData.powerToggle,
                 effectConfig: oData.effectConfig ? structuredClone(oData.effectConfig) : undefined,
                 httpRequest: oData.httpRequest ? structuredClone(oData.httpRequest) : undefined,
+                notifyMessage: oData.notifyMessage,
+                notifyTone: oData.notifyTone,
               });
             }
           }
@@ -1035,7 +1063,14 @@ export function compileFlowGraphToRule(segment: Segment, graph: ConditionFlowGra
         }
 
         for (const outEdge of edgesBySource.get(nodeId) ?? []) {
-          walkRangeBranch(outEdge.targetNodeId, branch, nextType, nextDelay, nextVisited);
+          walkRangeBranch(
+            outEdge.targetNodeId,
+            branch,
+            nextType,
+            nextDelay,
+            nextVisited,
+            nextInterval,
+          );
         }
       };
 
@@ -1075,11 +1110,12 @@ export function compileFlowGraphToRule(segment: Segment, graph: ConditionFlowGra
     nodeId: string,
     side: "high" | "low",
     reqHold: number,
-    actionType: 0 | 1 | 2,
+    actionType: 0 | 1 | 2 | 3,
     delay: number,
     guards: RuleGuardCondition[],
     conditionLogic: ConditionLogic,
     visited: Set<string>,
+    periodicIntervalSec?: number,
   ) => {
     const node = nodeMap.get(nodeId);
     if (!node || visited.has(nodeId)) return;
@@ -1089,6 +1125,7 @@ export function compileFlowGraphToRule(segment: Segment, graph: ConditionFlowGra
     let nextHold = reqHold;
     let nextType = actionType;
     let nextDelay = delay;
+    let nextInterval = periodicIntervalSec;
     let nextGuards = guards;
     let nextLogic = conditionLogic;
 
@@ -1098,7 +1135,8 @@ export function compileFlowGraphToRule(segment: Segment, graph: ConditionFlowGra
     } else if (node.kind === "timer") {
       const tm = node.data as FlowTimerData;
       nextType = tm.actionType;
-      nextDelay = Math.max(1, tm.delay || 1);
+      nextDelay = Math.max(1, tm.delay || (tm.actionType === 3 ? 10 : 1));
+      nextInterval = tm.actionType === 3 ? Math.max(1, tm.periodicIntervalSec || 1) : undefined;
     } else if (node.kind === "guard") {
       const gd = node.data as FlowGuardData;
       nextLogic = gd.conditionLogic;
@@ -1114,6 +1152,7 @@ export function compileFlowGraphToRule(segment: Segment, graph: ConditionFlowGra
           targetValue: oData.targetValue ?? null,
           actionType: nextType,
           delay: nextType === 0 ? 0 : nextDelay,
+          periodicIntervalSec: nextType === 3 ? (nextInterval ?? 1) : undefined,
           actionKind: oData.actionKind,
           analogMode: oData.analogMode,
           stepDelta: oData.stepDelta,
@@ -1121,6 +1160,8 @@ export function compileFlowGraphToRule(segment: Segment, graph: ConditionFlowGra
           powerToggle: oData.powerToggle,
           effectConfig: oData.effectConfig ? structuredClone(oData.effectConfig) : undefined,
           httpRequest: oData.httpRequest ? structuredClone(oData.httpRequest) : undefined,
+          notifyMessage: oData.notifyMessage,
+          notifyTone: oData.notifyTone,
           conditionLogic: nextGuards.length > 0 ? nextLogic : undefined,
           conditions: nextGuards.length > 0 ? nextGuards : undefined,
         });
@@ -1138,6 +1179,7 @@ export function compileFlowGraphToRule(segment: Segment, graph: ConditionFlowGra
         nextGuards,
         nextLogic,
         nextVisited,
+        nextInterval,
       );
     }
   };
@@ -1269,9 +1311,11 @@ export function evaluateFlowGraphSimulation(
               key: node.id,
               nodeId: node.id,
               title:
-                oData.actionKind === "http"
-                  ? "HTTP"
-                  : targetSeg?.title || (oData.targetPin ? `GPIO ${oData.targetPin}` : "خروجی"),
+                oData.actionKind === "notify"
+                  ? "پیام اعلان"
+                  : oData.actionKind === "http"
+                    ? "HTTP"
+                    : targetSeg?.title || (oData.targetPin ? `GPIO ${oData.targetPin}` : "خروجی"),
               targetPin: oData.targetPin,
               summary: `${formatOutputActionSummary(
                 { ...oData },
@@ -1355,9 +1399,11 @@ export function evaluateFlowGraphSimulation(
         key: node.id,
         nodeId: node.id,
         title:
-          oData.actionKind === "http"
-            ? "HTTP"
-            : targetSeg?.title || (oData.targetPin ? `GPIO ${oData.targetPin}` : "خروجی"),
+          oData.actionKind === "notify"
+            ? "پیام اعلان"
+            : oData.actionKind === "http"
+              ? "HTTP"
+              : targetSeg?.title || (oData.targetPin ? `GPIO ${oData.targetPin}` : "خروجی"),
         targetPin: oData.targetPin,
         summary: formatOutputActionSummary({ ...oData }, targetSeg, pinsPwmResolution),
         active: nextActive,
@@ -1461,6 +1507,8 @@ export function createFlowNodeFromPayload(
         data: {
           actionType: payload.actionType,
           delay: Math.max(1, payload.delay),
+          periodicIntervalSec:
+            payload.actionType === 3 ? Math.max(1, payload.periodicIntervalSec ?? 1) : undefined,
         } satisfies FlowTimerData,
       };
     }
@@ -1512,6 +1560,8 @@ export function createFlowNodeFromPayload(
             payload.actionKind === "http"
               ? { method: "GET", url: "", headers: [], body: "" }
               : undefined,
+          notifyMessage: payload.actionKind === "notify" ? "" : undefined,
+          notifyTone: payload.actionKind === "notify" ? "info" : undefined,
           isProportional: payload.isProportional,
           outMin: payload.isProportional ? 0 : undefined,
           outMax: payload.isProportional ? 100 : undefined,
@@ -1608,11 +1658,18 @@ export function describeFlowNodeCard(
 
     case "timer": {
       const tm = node.data as FlowTimerData;
-      const label = formatActionTimingLabel(tm.actionType, tm.delay) ?? `${tm.delay} ثانیه`;
+      const label =
+        formatActionTimingLabel(tm.actionType, tm.delay, tm.periodicIntervalSec) ??
+        `${tm.delay} ثانیه`;
       return {
-        code: tm.actionType === 1 ? "T·ON" : "T·PULSE",
+        code: tm.actionType === 1 ? "T·ON" : tm.actionType === 3 ? "T·LOOP" : "T·PULSE",
         title: label,
-        subtitle: tm.actionType === 1 ? "تأخیر پیش از اجرای خروجی" : "اجرای موقت زمان‌دار خروجی",
+        subtitle:
+          tm.actionType === 1
+            ? "تأخیر پیش از اجرای خروجی"
+            : tm.actionType === 3
+              ? "تکرار دوره‌ای روی میکرو"
+              : "اجرای موقت زمان‌دار خروجی",
         tone: "warning",
       };
     }
@@ -1634,13 +1691,15 @@ export function describeFlowNodeCard(
       const targetSeg = allOutputs.find((s) => s.pin.trim() === out.targetPin.trim());
       const outIdx = allOutputs.findIndex((s) => s.pin.trim() === out.targetPin.trim());
       const code =
-        out.actionKind === "http"
-          ? "HTTP"
-          : outIdx >= 0
-            ? `Q${outIdx + 1}`
-            : out.targetPin
-              ? `GPIO ${out.targetPin}`
-              : "Q?";
+        out.actionKind === "notify"
+          ? "TOAST"
+          : out.actionKind === "http"
+            ? "HTTP"
+            : outIdx >= 0
+              ? `Q${outIdx + 1}`
+              : out.targetPin
+                ? `GPIO ${out.targetPin}`
+                : "Q?";
 
       if (out.isProportional) {
         const unit = out.propUnit === "raw" ? " خام" : "%";
@@ -1655,11 +1714,13 @@ export function describeFlowNodeCard(
       return {
         code,
         title:
-          out.actionKind === "http"
-            ? "درخواست وب (HTTP)"
-            : targetSeg?.title || (out.targetPin ? `GPIO ${out.targetPin}` : "سگمنت انتخاب‌نشده"),
+          out.actionKind === "notify"
+            ? "پیام اعلان (داشبورد)"
+            : out.actionKind === "http"
+              ? "درخواست وب (HTTP)"
+              : targetSeg?.title || (out.targetPin ? `GPIO ${out.targetPin}` : "سگمنت انتخاب‌نشده"),
         subtitle: formatOutputActionSummary({ ...out }, targetSeg, pinsPwmResolution),
-        tone: out.actionOn ? "success" : "warning",
+        tone: out.actionKind === "notify" ? "accent" : out.actionOn ? "success" : "warning",
       };
     }
   }
