@@ -1365,6 +1365,7 @@ export function evaluateFlowGraphSimulation(
   // Digital Input Simulation
   const walkDigitalSim = (
     nodeId: string,
+    side: "high" | "low",
     activeSoFar: boolean,
     pendingEdges: string[],
     visited: Set<string>,
@@ -1413,6 +1414,7 @@ export function evaluateFlowGraphSimulation(
     for (const outEdge of edgesBySource.get(nodeId) ?? []) {
       walkDigitalSim(
         outEdge.targetNodeId,
+        side,
         nextActive,
         [...pendingEdges, outEdge.id],
         nextVisited,
@@ -1423,7 +1425,7 @@ export function evaluateFlowGraphSimulation(
   for (const edge of edgesBySource.get(inputNode.id) ?? []) {
     const side: "high" | "low" = edge.sourcePortId === "out-low" ? "low" : "high";
     const edgeMatches = sim.digitalEdge === side;
-    walkDigitalSim(edge.targetNodeId, edgeMatches, [edge.id], new Set([inputNode.id]));
+    walkDigitalSim(edge.targetNodeId, side, edgeMatches, [edge.id], new Set([inputNode.id]));
   }
 
   return { activeNodeIds, activeEdgeIds, activeRangeIndices, outputs };
