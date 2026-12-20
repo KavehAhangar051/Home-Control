@@ -98,6 +98,7 @@ function applyStateNotification(notification: BleStateNotification): void {
       value ?? undefined,
       resolution ?? store.pinsPwmResolution[pin],
     );
+
     if (state !== null) store.setPinsState({ [pin]: logical.state });
 
     if (logical.value !== undefined) {
@@ -122,6 +123,7 @@ function applyStateNotification(notification: BleStateNotification): void {
     notification.values,
     notification.resolutions,
   );
+
   if (Object.keys(states).length > 0) store.setPinsState(states);
 
   if (values && Object.keys(values).length > 0) {

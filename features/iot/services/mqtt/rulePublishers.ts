@@ -98,6 +98,7 @@ function writeBinaryPeriodicTrailer(
   const intervalSec = Number.isFinite(rawIntervalSec)
     ? Math.min(MAX_RULE_PERIODIC_SEC, Math.max(1, Math.round(rawIntervalSec!)))
     : 1;
+
   const durationSec = Number.isFinite(rawDurationSec)
     ? Math.min(MAX_RULE_PERIODIC_SEC, Math.max(intervalSec, Math.round(rawDurationSec!)))
     : Math.max(intervalSec, 10);
@@ -812,6 +813,7 @@ function writeAnalogRangeV3Action(
     (action.analogMode === undefined || action.analogMode === "set") && targetValue >= 0;
 
   const actionState = isExplicitSet ? targetValue > 0 : Boolean(action.actionState);
+
   const actionType = Math.min(
     RULE_ACTION_TYPE_PERIODIC,
     Math.max(0, Math.round(action.actionType ?? 0)),
@@ -827,7 +829,9 @@ function writeAnalogRangeV3Action(
           : 0;
 
   const stepUnit = action.stepUnit === "raw" ? 1 : 0;
+
   const powerToggle = action.powerToggle === true ? 1 : 0;
+
   const delay =
     actionType === RULE_ACTION_TYPE_PERIODIC
       ? 0

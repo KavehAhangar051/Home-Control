@@ -523,12 +523,14 @@ export function createMqttMessageHandler(
       );
 
       const snapshot = deps.getSnapshot();
+
       const logical = logicalOutput(
         snapshot.segments?.find((s) => s.pin === parsedState.pinId),
         parsedState.state,
         parsedState.value,
         parsedState.resolution ?? snapshot.pinsPwmResolution?.[parsedState.pinId],
       );
+
       deps.queueStateUpdate(parsedState.pinId, logical.state, {
         analogValue: logical.value,
         clearAnalogOnOff: logical.value === undefined && !logical.state,
@@ -545,6 +547,7 @@ export function createMqttMessageHandler(
         parsedState.values,
         parsedState.resolutions,
       );
+
       if (values && snapshot.setPinsStateAndAnalogValues) {
         snapshot.setPinsStateAndAnalogValues(states, values);
       } else {
