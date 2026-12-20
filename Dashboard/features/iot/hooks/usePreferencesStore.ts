@@ -211,6 +211,9 @@ export interface PreferencesStoreState extends VoicePreferences {
   /** When true, grid-workspace drag & drop for groups and segments is fully disabled and hidden. */
   dragDropLockEnabled: boolean;
   setDragDropLockEnabled: (locked: boolean) => void;
+  /** Opt-in horizontal swipe navigation between group filters in the mobile grid workspace. */
+  swipeGroupNavigationEnabled: boolean;
+  setSwipeGroupNavigationEnabled: (enabled: boolean) => void;
   savedTrellisLayouts: SavedTrellisLayout[];
   /** Legacy backup marker; retained as optional for old backup type compatibility. */
   hasMigratedLegacyDashboardSettings?: boolean;
@@ -377,6 +380,7 @@ function readPersistedPreferences(raw: DecodedJson): JsonRecord {
     notificationsMode: record.notificationsMode,
     showSegmentSettingsMenus: record.showSegmentSettingsMenus,
     dragDropLockEnabled: record.dragDropLockEnabled,
+    swipeGroupNavigationEnabled: record.swipeGroupNavigationEnabled,
     savedTrellisLayouts: record.savedTrellisLayouts,
   };
 }
@@ -616,6 +620,9 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             set({ showSegmentSettingsMenus }),
           dragDropLockEnabled: false,
           setDragDropLockEnabled: (dragDropLockEnabled) => set({ dragDropLockEnabled }),
+          swipeGroupNavigationEnabled: false,
+          setSwipeGroupNavigationEnabled: (swipeGroupNavigationEnabled) =>
+            set({ swipeGroupNavigationEnabled }),
           savedTrellisLayouts: [],
           saveTrellisLayout: (layout) => {
             const trimmedName = layout.name.trim();
@@ -647,7 +654,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
         }),
         {
           name: PREFERENCES_STORAGE_KEY,
-          version: 16,
+          version: 17,
           migrate: (persistedState, version) => {
             const persisted = readPersistedPreferences(
               isDecodedJson(persistedState) ? persistedState : {},
@@ -805,6 +812,9 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               dragDropLockEnabled: isJsonBoolean(persisted.dragDropLockEnabled)
                 ? persisted.dragDropLockEnabled
                 : false,
+              swipeGroupNavigationEnabled: isJsonBoolean(persisted.swipeGroupNavigationEnabled)
+                ? persisted.swipeGroupNavigationEnabled
+                : false,
               animationToggleEffect:
                 persisted.animationToggleEffect === "grain" ||
                 persisted.animationToggleEffect === "block-fill" ||
@@ -871,6 +881,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
             notificationsMode: state.notificationsMode,
             showSegmentSettingsMenus: state.showSegmentSettingsMenus,
             dragDropLockEnabled: state.dragDropLockEnabled,
+            swipeGroupNavigationEnabled: state.swipeGroupNavigationEnabled,
             savedTrellisLayouts: state.savedTrellisLayouts,
           }),
         },
