@@ -26,6 +26,7 @@ function pruneEvents(now: number): void {
   }
 
   if (firstRetained > 0) recentEvents.splice(0, firstRetained);
+
   if (recentEvents.length > MAX_RETAINED_INPUT_EVENTS) {
     recentEvents.splice(0, recentEvents.length - MAX_RETAINED_INPUT_EVENTS);
   }
@@ -66,9 +67,11 @@ export function recordDashboardInputTransition(
   isPushButton = false,
 ): void {
   const pin = sourcePin.trim();
+
   if (!pin || !Number.isFinite(timestamp)) return;
 
   const active = activeTransitions.get(pin);
+
   if (active && !isSensor) finalizeHold(pin, active, timestamp);
 
   appendEvent(pin, nextState, 0, timestamp);
@@ -76,6 +79,7 @@ export function recordDashboardInputTransition(
   if (isSensor || !isPushButton) {
     activeTransitions.delete(pin);
     lastTransitions.delete(pin);
+
     return;
   }
 
@@ -108,6 +112,7 @@ export function getDashboardInputEvents(now = Date.now()): readonly MacroInputEv
   }
 
   pruneEvents(now);
+
   return recentEvents.slice();
 }
 

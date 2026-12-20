@@ -58,19 +58,22 @@ function evaluateMacroConditionInternal(
           minute: "2-digit",
           hourCycle: "h23",
         }).formatToParts(now);
+
         const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
-        const weekdayByName: Record<string, number> = {
-          Sun: 0,
-          Mon: 1,
-          Tue: 2,
-          Wed: 3,
-          Thu: 4,
-          Fri: 5,
-          Sat: 6,
-        };
+
+        const weekdayByName = new Map<string, number>([
+          ["Sun", 0],
+          ["Mon", 1],
+          ["Tue", 2],
+          ["Wed", 3],
+          ["Thu", 4],
+          ["Fri", 5],
+          ["Sat", 6],
+        ]);
+
         const hour = Number(part("hour"));
         const minute = Number(part("minute"));
-        const resolvedWeekday = weekdayByName[part("weekday")];
+        const resolvedWeekday = weekdayByName.get(part("weekday"));
 
         if (!Number.isInteger(resolvedWeekday) || !Number.isInteger(hour) || !Number.isInteger(minute)) {
           throw new Error("Unable to resolve zoned time.");
@@ -86,8 +89,10 @@ function evaluateMacroConditionInternal(
       }
 
       const isOvernightWindow = startMin > endMin;
+
       const scheduleWeekday =
         isOvernightWindow && nowMin <= endMin ? (weekday + 6) % 7 : weekday;
+
       const dayMatches =
         !Array.isArray(days) || days.length === 0 || days.includes(scheduleWeekday);
 
@@ -144,6 +149,7 @@ function evaluateMacroConditionInternal(
       const windowMs = Math.max(1, condition.windowSec ?? 5) * 1000;
       const expectedState = condition.expectedState !== false;
       const eventHoldTime = condition.eventHoldTime ?? 0;
+
       const hasRecentEvent = context.inputEvents?.some(
         (event) =>
           event.sourcePin === pin &&

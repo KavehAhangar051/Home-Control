@@ -31,11 +31,13 @@ export function MacroTimingFields({ action, index, onChange }: MacroTimingFields
           value={actionType}
           onChange={(event) => {
             const parsedType = Number.parseInt(event.target.value, 10);
+
             const nextType: NonNullable<MacroAction["actionType"]> =
               parsedType === 1 || parsedType === 2 || parsedType === 3 ? parsedType : 0;
 
             if (nextType === 0) {
               onChange({ actionType: undefined, delay: undefined, periodicIntervalSec: undefined });
+
               return;
             }
 
@@ -45,6 +47,7 @@ export function MacroTimingFields({ action, index, onChange }: MacroTimingFields
                 periodicIntervalSec: interval,
                 delay: Math.max(interval, delay),
               });
+
               return;
             }
 
@@ -79,6 +82,7 @@ export function MacroTimingFields({ action, index, onChange }: MacroTimingFields
             value={delay}
             onChange={(event) => {
               const parsed = Number.parseInt(event.target.value, 10);
+
               if (!Number.isFinite(parsed)) return;
               onChange({ delay: Math.min(3600, Math.max(1, parsed)) });
             }}
@@ -102,6 +106,7 @@ export function MacroTimingFields({ action, index, onChange }: MacroTimingFields
               value={interval}
               onChange={(event) => {
                 const parsed = Number.parseInt(event.target.value, 10);
+
                 if (!Number.isFinite(parsed)) return;
                 const nextInterval = Math.min(3600, Math.max(1, parsed));
                 onChange({
@@ -125,6 +130,7 @@ export function MacroTimingFields({ action, index, onChange }: MacroTimingFields
               value={Math.max(interval, delay)}
               onChange={(event) => {
                 const parsed = Number.parseInt(event.target.value, 10);
+
                 if (!Number.isFinite(parsed)) return;
                 onChange({ delay: Math.min(3600, Math.max(interval, parsed)) });
               }}

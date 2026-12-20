@@ -40,12 +40,12 @@ interface DashboardRuleRuntimeOptions {
     state: boolean,
     origin: CommandOrigin,
     preventMqtt?: boolean,
-  ) => Promise<unknown>;
+  ) => Promise<boolean>;
   handleSetPinAnalogValue: (
     pin: string,
     value: number,
     origin: CommandOrigin,
-  ) => Promise<unknown>;
+  ) => Promise<boolean>;
 }
 
 interface ActiveTimerEntry {
@@ -223,6 +223,7 @@ export function useDashboardRuleRuntime({
         const resolution = clampPwmResolution(
           store.pinsPwmResolution[targetPin] ?? targetSeg.pwmResolution,
         );
+
         const maxDuty = getAnalogMaxDuty(resolution);
         const currentDuty = store.pinsAnalogValue[targetPin] ?? targetSeg.analogValue ?? 0;
         const currentOn = store.pinsState[targetPin] ?? currentDuty > 0;
@@ -236,6 +237,7 @@ export function useDashboardRuleRuntime({
             action.stepUnit === "raw"
               ? (action.stepDelta ?? 0)
               : Math.round(((action.stepDelta ?? 0) / 100) * maxDuty);
+
           nextDuty = clampAnalogValue(currentDuty + deltaRaw, resolution);
         } else if (mode === "power") {
           const desiredOn = action.powerToggle ? !currentOn : Boolean(action.actionOn);
@@ -275,6 +277,7 @@ export function useDashboardRuleRuntime({
 
       if (conditions && conditions.length > 0) {
         const segmentByPin = buildSegmentByPinMap(store.segments);
+
         const result = evaluateMacroConditionList(
           conditions.map((c) => ({ ...c, failureMessage: "" })),
           logic,
@@ -300,10 +303,12 @@ export function useDashboardRuleRuntime({
           action.periodicIntervalSec,
           DEFAULT_PERIODIC_INTERVAL_SEC,
         );
+
         const durationSec = Math.max(
           intervalSec,
           clampPeriodicSec(action.delay, DEFAULT_PERIODIC_DURATION_SEC),
         );
+
         const intervalMs = intervalSec * 1000;
         const maxTicks = Math.max(1, Math.ceil(durationSec / intervalSec));
         let ticksSent = 1;
@@ -333,12 +338,14 @@ export function useDashboardRuleRuntime({
 
       if (action.actionKind === "notify" && actionType === 1) {
         const delaySec = Math.min(60, Math.max(1, Math.round(action.delay ?? 1)));
+
         const entry: ActiveTimerEntry = {
           timeoutId: setTimeout(() => {
             activeTimers.delete(timerKey);
             executeSingleAction(action);
           }, delaySec * 1000),
         };
+
         activeTimers.set(timerKey, entry);
 
         return;

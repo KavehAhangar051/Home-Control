@@ -256,8 +256,10 @@ export function normalizeMacroRecord(raw: Macro): Macro {
       };
 
       if (action.actionKind === "segment") nextAction.actionKind = "segment";
+
       if (action.analogMode === "set") nextAction.analogMode = "set";
       // Digital Toggle is a dashboard action and must survive the Cloudflare read/normalize boundary.
+
       if (action.powerToggle === true) nextAction.powerToggle = true;
 
       const actionType =
@@ -275,6 +277,7 @@ export function normalizeMacroRecord(raw: Macro): Macro {
         const rawInterval = isJsonNumber(action.periodicIntervalSec)
           ? Math.round(action.periodicIntervalSec)
           : 1;
+
         nextAction.periodicIntervalSec = Math.min(3600, Math.max(1, rawInterval));
         nextAction.delay = Math.max(nextAction.periodicIntervalSec, nextAction.delay ?? 10);
       }

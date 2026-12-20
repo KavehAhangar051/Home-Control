@@ -312,7 +312,20 @@ export function MacroActionCard({
             <Select
               id={`${baseId}-notify-tone`}
               value={action.notifyTone ?? "info"}
-              onChange={(event) => onChange({ notifyTone: event.target.value as MacroAction["notifyTone"] })}
+              onChange={(event) => {
+                const value = event.target.value;
+
+                onChange({
+                  notifyTone:
+                    value === "success"
+                      ? "success"
+                      : value === "warning"
+                        ? "warning"
+                        : value === "error"
+                          ? "error"
+                          : "info",
+                });
+              }}
               className="min-h-10 bg-card-bg-solid"
             >
               <option value="info">اطلاع‌رسانی</option>
