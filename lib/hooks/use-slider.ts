@@ -70,14 +70,22 @@ export function useSlider({
   const dragRectRef = useRef<{ left: number; width: number } | null>(null);
   const [internal, setInternal] = useState(defaultValue);
   const [dragging, setDragging] = useState(false);
+  const [dragValue, setDragValue] = useState<number | null>(null);
   const controlled = value !== undefined;
 
   const lo = min;
   const hi = max > min ? max : min;
   const stride = step > 0 ? step : 1;
-  const current = clamp(controlled ? value : internal, lo, hi);
+  const current = clamp(
+    dragging && dragValue !== null ? dragValue : controlled ? value : internal,
+    lo,
+    hi,
+  );
   const latestValueRef = useRef(current);
-  latestValueRef.current = current;
+
+  // A controlled value may be a delayed device update. Do not let it replace the
+  // user's latest pointer position while a drag is active.
+  if (!draggingRef.current) latestValueRef.current = current;
   const percent = hi > lo ? ((current - lo) / (hi - lo)) * 100 : 0;
 
   const commit = useCallback(
@@ -88,6 +96,7 @@ export function useSlider({
 
       latestValueRef.current = clean;
 
+      if (draggingRef.current) setDragValue(clean);
       if (!controlled) setInternal(clean);
       onValueChange?.(clean);
 
@@ -118,6 +127,7 @@ export function useSlider({
       const measured = trackRef.current?.getBoundingClientRect();
       dragRectRef.current =
         measured && measured.width > 0 ? { left: measured.left, width: measured.width } : null;
+      setDragValue(latestValueRef.current);
       setDragging(true);
       capturePointer(event.currentTarget, event.pointerId);
       sliderEl.current?.focus({ preventScroll: true });
