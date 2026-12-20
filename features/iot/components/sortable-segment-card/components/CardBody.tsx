@@ -12,8 +12,14 @@ import PinToggle from "./PinToggle";
 
 type PinToggleButtonProps = Pick<
   ComponentPropsWithoutRef<"button">,
-  "onClick" | "onPointerDown" | "onPointerUp" | "onPointerLeave" | "onPointerCancel"
->;
+  | "onClick"
+  | "onPointerDown"
+  | "onPointerUp"
+  | "onPointerLeave"
+  | "onPointerCancel"
+  | "onLostPointerCapture"
+  | "aria-busy"
+> & { "data-pin-pending"?: string };
 
 interface CardBodyProps {
   segment: SegmentData;
@@ -208,6 +214,7 @@ function CardBody({
           countdown={countdown}
           onTogglePower={handleAnalogPowerToggle}
           onPowerPointerDown={buttonProps.onPointerDown}
+          pending={buttonProps["data-pin-pending"] === "true"}
           compactDisplay={compactDisplay}
         />
       ) : (

@@ -45,6 +45,7 @@ export function registerPinInteractionBenchmarks(bench) {
         return executeSinglePinUpdate(
           singlePin,
           nextSingleState,
+          "ui",
           false,
           undefined,
           setPinsState,
@@ -63,6 +64,7 @@ export function registerPinInteractionBenchmarks(bench) {
             targetPin,
             actionOn: Boolean(useIoTStore.getState().pinsState[targetPin]),
           })),
+          "ui",
           noOp,
           noOp,
           syncGateway,
