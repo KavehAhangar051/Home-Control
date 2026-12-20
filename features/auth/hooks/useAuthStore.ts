@@ -4,6 +4,7 @@ import * as v from "valibot";
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
 import {
+  buildEspConfig,
   getCloudflareWorkerUrl,
   REFRESH_CLOUDFLARE_CONFIG_EVENT,
   subscribeCloudflareWorkerUrl,
@@ -30,15 +31,19 @@ import {
   deleteUserAccount,
   fetchAllUsers,
   fetchAuthAuditLogs,
+  getInstantLocalFallbackStatus,
   logoutAccount,
   probeAuthStatus,
+  quickStartLocalAccount,
   recordLocalAuditActivity,
   resetUserAccountPassword,
   restoreAuthSession,
+  restoreLocalOnlyAuthMode,
   signInAccount,
   type AccountUpdate,
   updateUserAccount,
 } from "../services/authClient";
+import { stagePendingLocalMigrationConfig } from "../services/localMigrationConfig";
 import { readTabSession, saveTabSession, sealTabSession } from "../services/tabSession";
 import type {
   AuditLogEntry,
@@ -65,6 +70,8 @@ export interface AuthStoreState {
   initializeAuthStatus: () => Promise<void>;
   refreshAfterWorkerChange: (workerUrl?: string) => Promise<void>;
   switchToCloudflareAuth: () => Promise<void>;
+  continueLocalNow: () => void;
+  quickStartLocal: (workspaceName?: string) => Promise<AuthActionResult<AuthSession>>;
   signIn: typeof signIn;
   logout: () => Promise<void>;
   clearAuthError: () => void;
@@ -415,7 +422,74 @@ export const useAuthStore = create<AuthStoreState>()(
       await get().initializeAuthStatus();
     },
 
+    continueLocalNow: () => {
+      authRevision++;
+      clearAuthBackendCache();
+      set({
+        status: getInstantLocalFallbackStatus("offline"),
+        isCheckingStatus: false,
+        authError: null,
+      });
+    },
+
+    quickStartLocal: async (workspaceName) => {
+      const revision = ++authRevision;
+      const workerUrl = getCloudflareWorkerUrl();
+      set({ isSubmitting: true, authError: null });
+
+      const result = await quickStartLocalAccount(workspaceName);
+      const session = result.data;
+      const sealed = result.ok && session ? await sealTabSession(session, workerUrl) : null;
+
+      if (revision !== authRevision) return { ok: false };
+
+      if (!result.ok || !session || session.expiresAt <= Date.now()) {
+        const error = result.error || "شروع سریع محلی ناموفق بود.";
+        set({ isSubmitting: false, authError: error });
+
+        return { ...result, ok: false, error };
+      }
+
+      await saveTabSession(sealed);
+
+      if (revision !== authRevision) return { ok: false };
+
+      syncSessionToBridge(session);
+      set({
+        status: {
+          authEnabled: true,
+          initialized: true,
+          workspaceName: workspaceName?.trim() || "خانه هوشمند",
+          requiresSetupKey: false,
+          backend: "local",
+          localOnly: true,
+        },
+        users: [session.user],
+        session,
+        isSubmitting: false,
+        isCheckingStatus: false,
+        authError: null,
+      });
+      postAuthSyncMessage("auth-signed-in");
+      triggerCloudflareConfigRefresh();
+
+      return result;
+    },
+
     switchToCloudflareAuth: async () => {
+      const currentState = get();
+
+      const wasLocalOnly =
+        currentState.status?.localOnly === true || currentState.session?.localOnly === true;
+
+      if (wasLocalOnly) {
+        const snapshot = buildEspConfig(useIoTStore.getState());
+        await stagePendingLocalMigrationConfig(
+          snapshot,
+          currentState.status?.workspaceName || "خانه هوشمند",
+        );
+      }
+
       const revocation = logoutAccount();
       const clearingTicket = endSession(null);
       await Promise.all([revocation, clearingTicket]);
@@ -423,9 +497,13 @@ export const useAuthStore = create<AuthStoreState>()(
       await get().initializeAuthStatus();
 
       if (get().status?.localOnly) {
+        if (wasLocalOnly) {
+          await restoreLocalOnlyAuthMode();
+        }
+
         set({
           authError:
-            "پاسخ معتبر احراز هویت از Worker دریافت نشد؛ حساب و ترجیحات محلی روی این دستگاه حفظ شدند. اتصال یا نشانی Worker را بررسی و دوباره تلاش کن.",
+            "پاسخ معتبر احراز هویت از Worker دریافت نشد؛ حساب و تنظیمات محلی روی این دستگاه حفظ شدند. اتصال یا نشانی Worker را بررسی و دوباره تلاش کن.",
         });
       }
     },

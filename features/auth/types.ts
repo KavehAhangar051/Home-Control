@@ -56,6 +56,8 @@ export interface UserAccountProfile {
   avatarDataUrl: string | null;
 }
 
+export type AuthOfflineReason = "offline" | "timeout" | "captive_portal" | "server_unavailable";
+
 export interface AuthUser {
   id: string;
   username: string;
@@ -66,6 +68,8 @@ export interface AuthUser {
   createdAt: number;
   updatedAt: number;
   lastLoginAt: number | null;
+  /** True when created via one-tap local offline start without a user-chosen password. */
+  quickLocalStart?: boolean;
 }
 
 export interface AuthSession {
@@ -87,6 +91,8 @@ export interface AuthStatusSnapshot {
   offlineFallback?: boolean;
   /** True when this device's local workspace is the selected identity source. */
   localOnly?: boolean;
+  /** Optional diagnostic hint explaining why offline/local fallback was selected. */
+  offlineReason?: AuthOfflineReason;
 }
 
 export type AuditEventAction =

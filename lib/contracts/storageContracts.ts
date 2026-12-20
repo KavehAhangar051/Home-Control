@@ -16,6 +16,7 @@ export const STORAGE_KEYS = {
   AUTH_VAULT: "home-control-auth-vault-v1",
   REMOTE_AUTH_VAULT: "home-control-remote-auth-vault-v1",
   CACHED_ESP_CONFIG: "cached_esp_config",
+  PENDING_LOCAL_MIGRATION_CONFIG: "home-control-pending-local-migration-config-v1",
   WORKFLOWS: "iot_workflows_studio_v1",
   MQTT_BROKER_URL: "mqtt_broker_url",
   MQTT_BASE_TOPIC: "mqtt_base_topic",

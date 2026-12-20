@@ -19,6 +19,7 @@ export {
 export { default as WorkspaceSkeleton } from "./components/workspace/components/WorkspaceSkeleton";
 
 export {
+  buildEspConfig,
   persistLocalEspConfigSnapshot,
   persistStoreConfigToCloudflare,
 } from "./hooks/achaemenidState/core/buildEspConfig";
