@@ -380,6 +380,12 @@ export async function executeSinglePinUpdate(
           current.setPinsAnalogValue((prev) =>
             prev[pin] === nextAnalogDuty ? prev : { ...prev, [pin]: nextAnalogDuty },
           );
+
+          if (nextAnalogDuty > 0) {
+            current.setPinsLastNonZeroValue((prev) =>
+              prev[pin] === nextAnalogDuty ? prev : { ...prev, [pin]: nextAnalogDuty },
+            );
+          }
         }
 
         clearSingleTimerOverride(pin);
