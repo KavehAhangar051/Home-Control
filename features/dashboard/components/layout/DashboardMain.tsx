@@ -11,7 +11,6 @@ import { useIoTStore, useMediaQuery } from "@/features/iot";
 import { setPortalTarget } from "@/lib/hooks/use-portal-target";
 import DashboardBreadcrumb from "./DashboardBreadcrumb";
 import DashboardWorkspace from "./DashboardWorkspace";
-import MobileStatusSummary from "./MobileStatusSummary";
 
 const LowDataModeBanner = dynamic(() => import("@/features/iot/public/LowDataModeBanner"), {
   loading: () => null,
@@ -153,14 +152,6 @@ export default function DashboardMain() {
     unsavedChangesCount,
   });
 
-  // The strip is sticky, so it only makes sense in the normal scrolling list view;
-  // canvas/spatial modes manage their own viewport.
-  const isMobileStatusSummaryVisible =
-    activeWorkspaceView === "home" &&
-    hasSegments &&
-    workspaceDisplayMode !== "canvas" &&
-    workspaceDisplayMode !== "spatial";
-
   return (
     <>
       <DashboardBreadcrumb />
@@ -170,8 +161,6 @@ export default function DashboardMain() {
         tabIndex={-1}
         className={`@container/workspace custom-scrollbar flex-1 min-h-0 min-w-0 flex flex-col w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ring-offset ${scrollModeClass}`}
       >
-        {isMobileStatusSummaryVisible && <MobileStatusSummary />}
-
         {showBanner && (
           <LowDataModeBanner
             lowDataMode={lowDataMode}
