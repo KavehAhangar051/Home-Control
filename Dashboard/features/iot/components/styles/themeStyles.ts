@@ -404,7 +404,9 @@ export function computeThemeCssVariables({
   const baseAccent3 = themePreset === "custom" ? accent3 : preset.accent3;
   const baseAccent4 = themePreset === "custom" ? accent4 : preset.accent4;
   const primaryAccent = themeOverrides.primaryAccent ?? baseAccent3;
-  const secondaryAccent = themeOverrides.secondaryAccent ?? baseAccent4;
+  const secondaryAccent =
+    themeOverrides.secondaryAccent ??
+    (themePreset === "classic" ? (paletteIsDark ? "#60a5fa" : "#2563eb") : baseAccent4);
 
   const isDefaultAccent3 =
     !themeOverrides.primaryAccent &&

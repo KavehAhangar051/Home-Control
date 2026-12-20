@@ -506,7 +506,7 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
 
   return (
     <div className="min-w-0">
-      <div className="mb-fluid-md flex min-w-0 flex-col gap-fluid-xs sm:flex-row sm:items-center">
+      <div className="mb-fluid-md flex min-w-0 flex-col gap-fluid-xs md:flex-row md:items-center">
         <div className="min-w-0 flex-1">
           <SubsectionTabs
             items={visibleModulesTabs}
@@ -522,15 +522,15 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
             onClick={() => openAuxNodeModal()}
             aria-label="افزودن برد کمکی"
             className={
-              "inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-3 text-xs font-semibold text-text-secondary hover:border-accent3/60 hover:bg-card-hover-bg hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 " +
+              "inline-flex min-h-11 w-full shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-xl border border-border-color bg-card-bg px-3 text-xs font-semibold text-text-secondary hover:border-accent3/60 hover:bg-card-hover-bg hover:text-text-primary [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 " +
               (animationsEnabled
                 ? "transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)]"
                 : "transition-none") +
-              " motion-reduce:transition-none self-start sm:self-auto sm:w-auto sm:text-sm"
+              " motion-reduce:transition-none md:w-auto md:text-sm"
             }
           >
             <Cpu className="size-4 shrink-0 text-accent3" strokeWidth={1.75} aria-hidden="true" />
-            <span className="hidden sm:inline">افزودن برد کمکی</span>
+            <span>افزودن برد کمکی</span>
           </button>
         )}
       </div>

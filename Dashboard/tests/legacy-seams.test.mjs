@@ -221,6 +221,8 @@ describe("Legacy Seams: MQTT Client Settings, Publishing, Connect & State Queue"
 
     const snapshot = {
       isPageVisible: true,
+      segments: [],
+      pinsPwmResolution: {},
       localIp: localIpVal,
       setIsLocal: (v) => {
         isLocalVal = v;
