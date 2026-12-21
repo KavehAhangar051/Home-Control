@@ -1,4 +1,4 @@
-import type { SharedCanvasWorkspace } from "@/features/auth/types";
+import type { SharedCanvasWorkspace } from "@/features/auth/public/AuthTypes";
 import {
   clampCanvasNodeSize,
 } from "@/features/iot/components/canvas/canvasGeometry";
