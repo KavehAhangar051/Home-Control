@@ -326,6 +326,75 @@ describe("Interactive Condition Flow Graph", () => {
     assert.equal(simWrongHold.outputs[0]?.active, false);
   });
 
+  it("keeps guards before duration timers after reload and preserves T·PULSE through compilation", () => {
+    const condition = structuredClone(sampleSegments[0].rule.highActions[0].conditions[0]);
+    const digitalRule = {
+      highActions: [
+        {
+          reqHold: 0,
+          targetPin: "16",
+          actionOn: true,
+          actionType: 2,
+          delay: 4,
+          conditions: [condition],
+          conditionLogic: "and",
+        },
+      ],
+      lowActions: [],
+      analogRanges: [],
+    };
+    const digitalGraph = hydrateFlowGraphFromRule(sampleSegments[0], digitalRule, sampleSegments);
+    const digitalGuard = digitalGraph.nodes.find((node) => node.kind === "guard");
+    const digitalTimer = digitalGraph.nodes.find((node) => node.kind === "timer");
+    assert.ok(digitalGuard);
+    assert.ok(digitalTimer);
+    assert.equal(
+      digitalGraph.edges.find((edge) => edge.targetNodeId === digitalTimer.id)?.sourceNodeId,
+      digitalGuard.id,
+    );
+    const compiledDigital = compileFlowGraphToRule(sampleSegments[0], digitalGraph);
+    assert.equal(compiledDigital.highActions?.[0]?.actionType, 2);
+    assert.equal(compiledDigital.highActions?.[0]?.delay, 4);
+
+    const analogRule = {
+      highActions: [],
+      lowActions: [],
+      analogRanges: [
+        {
+          minValue: 1000,
+          maxValue: 3000,
+          hysteresis: 25,
+          enabled: true,
+          conditionLogic: "and",
+          conditions: [condition],
+          onEnterActions: [
+            {
+              targetPin: "17",
+              actionState: true,
+              targetValue: null,
+              actionType: 2,
+              delay: 4,
+            },
+          ],
+          onExitActions: [],
+          proportionalActions: [],
+        },
+      ],
+    };
+    const analogGraph = hydrateFlowGraphFromRule(sampleSegments[1], analogRule, sampleSegments);
+    const analogGuard = analogGraph.nodes.find((node) => node.kind === "guard");
+    const analogTimer = analogGraph.nodes.find((node) => node.kind === "timer");
+    assert.ok(analogGuard);
+    assert.ok(analogTimer);
+    assert.equal(
+      analogGraph.edges.find((edge) => edge.targetNodeId === analogTimer.id)?.sourceNodeId,
+      analogGuard.id,
+    );
+    const compiledAnalog = compileFlowGraphToRule(sampleSegments[1], analogGraph);
+    assert.equal(compiledAnalog.analogRanges?.[0]?.onEnterActions?.[0]?.actionType, 2);
+    assert.equal(compiledAnalog.analogRanges?.[0]?.onEnterActions?.[0]?.delay, 4);
+  });
+
   it("deep-clones graphs and rules independently for Undo/Redo snapshots", () => {
     const rule = cloneSegmentRule(sampleSegments[0].rule);
     const graph = hydrateFlowGraphFromRule(sampleSegments[0], rule, sampleSegments);

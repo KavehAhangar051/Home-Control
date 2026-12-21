@@ -450,12 +450,39 @@ export function hydrateFlowGraphFromRule(
           let prevNodeId = rangeNodeId;
           let prevPortId = sourcePortId;
 
+          // Guards are evaluated before the action timer on the device. Keep that
+          // same order when reconstructing the editable graph from persisted rules.
+          if (hasGuards && !sharedGuardAdded) {
+            sharedGuardAdded = true;
+            nodes.push({
+              id: guardNodeId,
+              kind: "guard",
+              x: COL_X.stage3,
+              y: childY + Math.round((outDims.height - guardDims.height) / 2),
+              width: guardDims.width,
+              height: guardDims.height,
+              data: {
+                conditionLogic: range.conditionLogic ?? "and",
+                conditions: structuredClone(range.conditions ?? []),
+              } satisfies FlowGuardData,
+            });
+            edges.push({
+              id: `e-${prevNodeId}-${guardNodeId}`,
+              sourceNodeId: prevNodeId,
+              sourcePortId: prevPortId,
+              targetNodeId: guardNodeId,
+              targetPortId: "in",
+            });
+            prevNodeId = guardNodeId;
+            prevPortId = "out";
+          }
+
           if (act.actionType === 1 || act.actionType === 2 || act.actionType === 3) {
             const timerId = `timer-ar-${rangeIdx}-${child.branch}-${child.idx}`;
             nodes.push({
               id: timerId,
               kind: "timer",
-              x: COL_X.stage3,
+              x: prevNodeId === rangeNodeId ? COL_X.stage3 : COL_X.stage4,
               y: childY + Math.round((outDims.height - timerDims.height) / 2),
               width: timerDims.width,
               height: timerDims.height,
@@ -474,31 +501,6 @@ export function hydrateFlowGraphFromRule(
               targetPortId: "in",
             });
             prevNodeId = timerId;
-            prevPortId = "out";
-          }
-
-          if (hasGuards && !sharedGuardAdded) {
-            sharedGuardAdded = true;
-            nodes.push({
-              id: guardNodeId,
-              kind: "guard",
-              x: prevNodeId === rangeNodeId ? COL_X.stage3 : COL_X.stage4,
-              y: childY + Math.round((outDims.height - guardDims.height) / 2),
-              width: guardDims.width,
-              height: guardDims.height,
-              data: {
-                conditionLogic: range.conditionLogic ?? "and",
-                conditions: structuredClone(range.conditions ?? []),
-              } satisfies FlowGuardData,
-            });
-            edges.push({
-              id: `e-${prevNodeId}-${guardNodeId}`,
-              sourceNodeId: prevNodeId,
-              sourcePortId: prevPortId,
-              targetNodeId: guardNodeId,
-              targetPortId: "in",
-            });
-            prevNodeId = guardNodeId;
             prevPortId = "out";
           }
 
@@ -652,12 +654,39 @@ export function hydrateFlowGraphFromRule(
       let prevId = stateNodeId;
       let prevPort = "out";
 
+      // A rule guard is checked before its timing action by the firmware.
+      // Preserve the same execution order in the hydrated graph after reload.
+      if ((action.conditions?.length ?? 0) > 0) {
+        const guardId = `guard-${bucket.side}-${actionIndex}`;
+        nodes.push({
+          id: guardId,
+          kind: "guard",
+          x: COL_X.stage3,
+          y: actionY + Math.round((outDims.height - guardDims.height) / 2),
+          width: guardDims.width,
+          height: guardDims.height,
+          data: {
+            conditionLogic: action.conditionLogic ?? "and",
+            conditions: structuredClone(action.conditions ?? []),
+          } satisfies FlowGuardData,
+        });
+        edges.push({
+          id: `e-${prevId}-${guardId}`,
+          sourceNodeId: prevId,
+          sourcePortId: prevPort,
+          targetNodeId: guardId,
+          targetPortId: "in",
+        });
+        prevId = guardId;
+        prevPort = "out";
+      }
+
       if (action.actionType === 1 || action.actionType === 2 || action.actionType === 3) {
         const timerId = `timer-${bucket.side}-${actionIndex}`;
         nodes.push({
           id: timerId,
           kind: "timer",
-          x: COL_X.stage3,
+          x: prevId === stateNodeId ? COL_X.stage3 : COL_X.stage4,
           y: actionY + Math.round((outDims.height - timerDims.height) / 2),
           width: timerDims.width,
           height: timerDims.height,
@@ -676,31 +705,6 @@ export function hydrateFlowGraphFromRule(
           targetPortId: "in",
         });
         prevId = timerId;
-        prevPort = "out";
-      }
-
-      if ((action.conditions?.length ?? 0) > 0) {
-        const guardId = `guard-${bucket.side}-${actionIndex}`;
-        nodes.push({
-          id: guardId,
-          kind: "guard",
-          x: prevId === stateNodeId ? COL_X.stage3 : COL_X.stage4,
-          y: actionY + Math.round((outDims.height - guardDims.height) / 2),
-          width: guardDims.width,
-          height: guardDims.height,
-          data: {
-            conditionLogic: action.conditionLogic ?? "and",
-            conditions: structuredClone(action.conditions ?? []),
-          } satisfies FlowGuardData,
-        });
-        edges.push({
-          id: `e-${prevId}-${guardId}`,
-          sourceNodeId: prevId,
-          sourcePortId: prevPort,
-          targetNodeId: guardId,
-          targetPortId: "in",
-        });
-        prevId = guardId;
         prevPort = "out";
       }
 
