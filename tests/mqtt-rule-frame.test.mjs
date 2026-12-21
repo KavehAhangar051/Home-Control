@@ -4,6 +4,7 @@ import {
   validateAnalogRangeRuleList,
   validateRuleActionList,
 } from "../features/iot/hooks/achaemenidState/core/segmentOperations.ts";
+import { normalizeSegmentRule } from "../features/iot/services/cloudflare/segmentRules.ts";
 import {
   buildAddSegmentFrame,
   buildReadAnalogInputFrame,
@@ -34,6 +35,31 @@ describe("MQTT input rule frame", () => {
       2, 3, 0, 0, 0, 1, 0, 0, 0, 0, 0,
       0,
     ]);
+  });
+
+  it("canonicalizes persisted duration timer types for digital and analog rules", () => {
+    const normalized = normalizeSegmentRule({
+      highActions: [
+        { reqHold: 0, targetPin: "16", actionOn: true, actionType: "2", delay: 4 },
+      ],
+      lowActions: [],
+      analogRanges: [
+        {
+          minValue: 100,
+          maxValue: 900,
+          hysteresis: 20,
+          onEnterActions: [
+            { targetPin: "17", actionState: true, actionType: "2", delay: 4 },
+          ],
+          onExitActions: [],
+        },
+      ],
+    });
+
+    assert.equal(normalized?.highActions?.[0]?.actionType, 2);
+    assert.equal(normalized?.highActions?.[0]?.delay, 4);
+    assert.equal(normalized?.analogRanges?.[0]?.onEnterActions?.[0]?.actionType, 2);
+    assert.equal(normalized?.analogRanges?.[0]?.onEnterActions?.[0]?.delay, 4);
   });
 
   it("preserves FOR_DURATION in conditional rule frames", () => {
