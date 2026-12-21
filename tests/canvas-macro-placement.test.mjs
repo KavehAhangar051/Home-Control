@@ -71,7 +71,7 @@ describe("free canvas custom button interactions", () => {
     assert.ok(canvasSource.includes("CanvasSegmentRotateHandle"));
     assert.ok(canvasSource.includes("onStartRotate={startNodeRotate}"));
     assert.ok(canvasSource.includes("!settings.isLocked"));
-    assert.ok(canvasSource.includes("segmentShapes[nodeId]"));
+    assert.ok(canvasSource.includes("nodeAppearanceConfigs[nodeId]"));
     assert.ok(cardSource.includes("isUltraCompact"));
     assert.ok(cardSource.includes("isSelected"));
     assert.ok(cardSource.includes('"min-h-0 gap-1.5 p-1.5"'));
