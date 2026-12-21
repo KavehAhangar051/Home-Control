@@ -205,11 +205,13 @@ export function useSensorLineChart({
           axisLine: { show: false },
           axisTick: { show: false },
           splitLine: { lineStyle: { color: "var(--border-color)", type: [3, 4] } },
-          axisLabel: { color: "var(--text-muted)", fontSize: 10, margin: 8 },
+          axisLabel: { color: chartColors.muted, fontSize: 10, margin: 8 },
         },
         series: [
           {
+            id: "sensor-history-series",
             type: "line",
+            name: label,
             showSymbol: false,
             symbolSize: 6,
             smooth: 0.15,

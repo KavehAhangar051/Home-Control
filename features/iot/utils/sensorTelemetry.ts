@@ -1,4 +1,6 @@
 export const SENSOR_TELEMETRY_UPDATED_EVENT = "home-control:sensor-telemetry-updated";
+export const SENSOR_TELEMETRY_MAX_AGE_MS = 90_000;
+const SENSOR_TELEMETRY_MAX_FUTURE_SKEW_MS = 60_000;
 
 export interface SensorTelemetryReading {
   value: number;
@@ -36,7 +38,7 @@ export function recordAnalogInputTelemetryValue(
   value: number | undefined,
   at = Date.now(),
 ): void {
-  if (!isTrackableAnalogInput(segment) || value === undefined || !Number.isFinite(value)) return;
+  if (!isTrackableAnalogInput(segment) || value === undefined || !Number.isFinite(value) || !Number.isFinite(at)) return;
 
   const pin = segment.pin.trim();
   telemetryByPin.set(pin, { value, at });
@@ -48,7 +50,7 @@ export function recordAnalogInputTelemetry(
   values: Readonly<Record<string, number>> | undefined,
   at = Date.now(),
 ): void {
-  if (!segments || !values) return;
+  if (!segments || !values || !Number.isFinite(at)) return;
 
   let updated = false;
 
@@ -75,11 +77,19 @@ export function recordAnalogInputTelemetry(
 }
 
 export function getSensorTelemetrySnapshot(
-  _now = Date.now(),
+  now = Date.now(),
 ): Record<string, SensorTelemetryReading> {
+  const referenceTime = Number.isFinite(now) ? now : Date.now();
   const snapshot: Record<string, SensorTelemetryReading> = {};
 
   for (const [pin, reading] of telemetryByPin) {
+    const age = referenceTime - reading.at;
+
+    if (age > SENSOR_TELEMETRY_MAX_AGE_MS || age < -SENSOR_TELEMETRY_MAX_FUTURE_SKEW_MS) {
+      telemetryByPin.delete(pin);
+      continue;
+    }
+
     snapshot[pin] = reading;
   }
 
