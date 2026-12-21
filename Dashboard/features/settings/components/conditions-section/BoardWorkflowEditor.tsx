@@ -57,6 +57,7 @@ import {
 import { ConditionBlockInspector } from "./ConditionBlockInspector";
 import { ConditionInputRail } from "./ConditionInputRail";
 import { ConditionNetworkMatrix } from "./ConditionNetworkMatrix";
+import { ConditionRulesOverview } from "./ConditionRulesOverview";
 import { ConditionSegmentFilters } from "./ConditionSegmentFiltersBar";
 import {
   areSegmentRulesEqual,
@@ -1262,6 +1263,7 @@ export default function BoardWorkflowEditor({
   }> = [
     { id: "circuit", label: "مدار گره‌محور", icon: Workflow },
     { id: "matrix", label: "نقشه ۲۰×N", icon: Network },
+    { id: "overview", label: "تمام ورودی‌ها", icon: PanelLeft },
   ];
 
   const handleSelectBlock = useCallback((next: FlowSelection, openInspector = false) => {
@@ -1770,15 +1772,14 @@ export default function BoardWorkflowEditor({
             searchQuery={searchQuery}
             kindFilter={kindFilter}
             componentFilter={componentFilter}
-            filteredCount={filteredSegments.length}
+            filteredCount={baseFilteredSegments.length}
             onSearchQueryChange={setSearchQuery}
             onKindFilterChange={setKindFilter}
             onComponentFilterChange={setComponentFilter}
             onClearFilters={clearFilters}
           />
 
-          {/* Mode 2: 20xN Global Connection Matrix */}
-          {viewMode === "matrix" && (
+          {viewMode === "matrix" ? (
             <ConditionNetworkMatrix
               inputSegments={filteredSegments.length > 0 ? filteredSegments : baseFilteredSegments}
               allSegments={segments}
@@ -1786,6 +1787,18 @@ export default function BoardWorkflowEditor({
               dirtySegmentIds={dirtySegmentIds}
               onOpenInputCircuit={(segId) => {
                 handleSelectSegment(segId);
+                setViewMode("circuit");
+              }}
+            />
+          ) : (
+            <ConditionRulesOverview
+              inputSegments={baseFilteredSegments}
+              allSegments={segments}
+              draftRules={localRules}
+              dirtySegmentIds={dirtySegmentIds}
+              pinsPwmResolution={pinsPwmResolution}
+              onEditSegment={(segmentId) => {
+                handleSelectSegment(segmentId);
                 setViewMode("circuit");
               }}
             />
