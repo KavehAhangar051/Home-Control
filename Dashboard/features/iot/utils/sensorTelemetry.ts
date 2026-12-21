@@ -1,92 +1,86 @@
-import type { Segment } from "@/features/iot/hooks/store/types";
-
-export const SENSOR_TELEMETRY_UPDATED_EVENT = "home-control:sensor-analytics:telemetry";
-export const SENSOR_TELEMETRY_MAX_AGE_MS = 90_000;
+export const SENSOR_TELEMETRY_UPDATED_EVENT = "home-control:sensor-telemetry-updated";
 
 export interface SensorTelemetryReading {
   value: number;
   at: number;
 }
 
-interface SensorTelemetryUpdateDetail {
-  pins: string[];
-  at: number;
+interface SegmentLike {
+  type?: string | null;
+  isVirtual?: boolean;
+  pin?: string | null;
 }
 
-type AnalogInputSegment = Pick<Segment, "pin" | "type" | "isVirtual">;
+const telemetryByPin = new Map<string, SensorTelemetryReading>();
 
-const liveReadings = new Map<string, SensorTelemetryReading>();
+function emitTelemetryUpdated(): void {
+  if (typeof window === "undefined") return;
 
-function notifySensorTelemetryUpdated(pins: string[], at: number): void {
-  if (pins.length === 0 || typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(SENSOR_TELEMETRY_UPDATED_EVENT));
+}
 
-  window.dispatchEvent(
-    new CustomEvent<SensorTelemetryUpdateDetail>(SENSOR_TELEMETRY_UPDATED_EVENT, {
-      detail: { pins, at },
-    }),
+function isTrackableAnalogInput(segment: SegmentLike | null | undefined): segment is SegmentLike & {
+  pin: string;
+} {
+  return (
+    Boolean(segment) &&
+    segment?.type === "analog_input" &&
+    !segment.isVirtual &&
+    typeof segment.pin === "string" &&
+    segment.pin.trim().length > 0
   );
 }
 
-function storeReading(pin: string, value: number, at: number): boolean {
-  if (!pin.trim() || !Number.isFinite(value) || !Number.isFinite(at)) return false;
-
-  liveReadings.set(pin, { value, at });
-
-  return true;
-}
-
-/** Record one confirmed wire reading for a configured physical analog-input segment. */
 export function recordAnalogInputTelemetryValue(
-  segment: AnalogInputSegment | undefined,
+  segment: SegmentLike | null | undefined,
   value: number | undefined,
   at = Date.now(),
 ): void {
-  if (!segment || segment.type !== "analog_input" || segment.isVirtual || value === undefined) {
-    return;
-  }
+  if (!isTrackableAnalogInput(segment) || value === undefined || !Number.isFinite(value)) return;
 
-  if (storeReading(segment.pin, value, at)) {
-    notifySensorTelemetryUpdated([segment.pin], at);
-  }
+  const pin = segment.pin.trim();
+  telemetryByPin.set(pin, { value, at });
+  emitTelemetryUpdated();
 }
 
-/** Record a state-sync snapshot without emitting one UI event per sensor. */
 export function recordAnalogInputTelemetry(
-  segments: readonly AnalogInputSegment[],
+  segments: ReadonlyArray<SegmentLike> | undefined,
   values: Readonly<Record<string, number>> | undefined,
   at = Date.now(),
 ): void {
-  if (!values) return;
+  if (!segments || !values) return;
 
-  const updatedPins: string[] = [];
+  let updated = false;
 
-  for (let i = 0; i < segments.length; i += 1) {
+  for (let i = 0; i < segments.length; i++) {
     const segment = segments[i];
 
-    if (segment.type !== "analog_input" || segment.isVirtual) continue;
+    if (!isTrackableAnalogInput(segment)) continue;
 
-    const value = values[segment.pin];
+    const pin = segment.pin.trim();
 
-    if (value !== undefined && storeReading(segment.pin, value, at)) {
-      updatedPins.push(segment.pin);
-    }
+    if (!Object.hasOwn(values, pin)) continue;
+
+    const value = values[pin];
+
+    if (!Number.isFinite(value)) continue;
+
+    telemetryByPin.set(pin, { value, at });
+    updated = true;
   }
 
-  notifySensorTelemetryUpdated(updatedPins, at);
+  if (updated) {
+    emitTelemetryUpdated();
+  }
 }
 
-/** Snapshot all currently fresh physical analog-input readings. */
 export function getSensorTelemetrySnapshot(
-  now = Date.now(),
+  _now = Date.now(),
 ): Record<string, SensorTelemetryReading> {
   const snapshot: Record<string, SensorTelemetryReading> = {};
 
-  for (const [pin, reading] of liveReadings) {
-    const age = now - reading.at;
-
-    if (age >= 0 && age <= SENSOR_TELEMETRY_MAX_AGE_MS) {
-      snapshot[pin] = reading;
-    }
+  for (const [pin, reading] of telemetryByPin) {
+    snapshot[pin] = reading;
   }
 
   return snapshot;

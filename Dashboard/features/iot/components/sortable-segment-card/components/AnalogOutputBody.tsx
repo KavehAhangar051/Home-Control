@@ -512,12 +512,12 @@ function AnalogOutputBody({
 
       {/* Bottom Row: Tactile PWM Slider (Opcode 0x0A) + Power Keycap */}
       <div
-        className={`flex flex-wrap items-center gap-2 w-full @xs/segment:flex-nowrap ${
+        className={`flex flex-nowrap items-center gap-1.5 @xs/segment:gap-2 w-full min-w-0 ${
           hasExternalHeader || isCompact || isUltraCompact ? "pt-1" : "pt-2"
         }`}
       >
         <div
-          className="min-w-0 flex-1 @max-xs/segment:basis-full"
+          className="min-w-0 flex-1"
           data-canvas-slider="true"
           onPointerDown={STOP_POINTER_DOWN}
         >
@@ -525,6 +525,7 @@ function AnalogOutputBody({
             defaultVariant="fluid"
             variantOverride={sliderVariantOverride}
             size={isUltraCompact ? "ultra" : "compact"}
+            matchControlHeight
             min={0}
             max={maxDuty}
             step={1}

@@ -45,6 +45,8 @@ export interface DashboardSliderProps extends SliderOptions {
   size?: "default" | "compact" | "ultra";
   /** Optional scale adapter for RulerPicker when raw values span wide hardware ranges (e.g. 12-bit PWM). */
   rulerScale?: RulerScaleAdapter;
+  /** Matches an adjacent 44px (size-11 / h-11) touch control while keeping compact inner padding. */
+  matchControlHeight?: boolean;
   className?: string;
 }
 
@@ -66,6 +68,7 @@ interface DashboardRulerSliderProps {
   rulerScale?: RulerScaleAdapter;
   haptics: boolean;
   reducedMotion: boolean;
+  matchControlHeight?: boolean;
   className?: string;
 }
 
@@ -91,6 +94,7 @@ const DashboardRulerSlider = memo(function DashboardRulerSlider({
   rulerScale,
   haptics,
   reducedMotion,
+  matchControlHeight,
   className,
 }: DashboardRulerSliderProps) {
   const [internalRaw, setInternalRaw] = useState(() => defaultValue ?? min);
@@ -160,8 +164,8 @@ const DashboardRulerSlider = memo(function DashboardRulerSlider({
       formatValueText={mappedFormatValueText}
       ariaLabel={ariaLabel}
       tickSpacing={rulerScale?.gap ?? (isUltra || isCompact ? 9 : 10)}
-      height={isUltra ? 42 : isCompact ? 56 : 66}
-      showValue={showValue && !isCompact && !isUltra}
+      height={matchControlHeight ? 44 : isUltra ? 42 : isCompact ? 56 : 66}
+      showValue={showValue && !isCompact && !isUltra && !matchControlHeight}
       fontSize={30}
       haptics={haptics}
       disabled={disabled}
@@ -190,6 +194,7 @@ export const DashboardSlider = memo(function DashboardSlider({
   icon,
   size = "default",
   rulerScale,
+  matchControlHeight = false,
   className,
   min = 0,
   max = 100,
@@ -256,7 +261,13 @@ export const DashboardSlider = memo(function DashboardSlider({
 
   switch (variant) {
     case "inline": {
-      const heightClass = isUltra ? "h-7" : isCompact ? "h-8" : "h-10";
+      const heightClass = matchControlHeight
+        ? "h-11"
+        : isUltra
+          ? "h-7"
+          : isCompact
+            ? "h-8"
+            : "h-10";
 
       return (
         <InlineSlider
@@ -272,7 +283,13 @@ export const DashboardSlider = memo(function DashboardSlider({
     }
 
     case "fluid": {
-      const heightClass = isUltra ? "h-7" : isCompact ? "h-8.5" : "h-11";
+      const heightClass = matchControlHeight
+        ? "h-11"
+        : isUltra
+          ? "h-7"
+          : isCompact
+            ? "h-8.5"
+            : "h-11";
 
       return (
         <FluidSlider
@@ -286,8 +303,20 @@ export const DashboardSlider = memo(function DashboardSlider({
     }
 
     case "wave": {
-      const heightClass = isUltra ? "h-7" : isCompact ? "h-9" : "h-16";
-      const barClass = isUltra ? "h-5" : isCompact ? "h-6.5" : "h-12";
+      const heightClass = matchControlHeight
+        ? "h-11"
+        : isUltra
+          ? "h-7"
+          : isCompact
+            ? "h-9"
+            : "h-16";
+      const barClass = matchControlHeight
+        ? "h-8"
+        : isUltra
+          ? "h-5"
+          : isCompact
+            ? "h-6.5"
+            : "h-12";
       const bars = isUltra ? 16 : isCompact ? 22 : 30;
 
       return (
@@ -301,11 +330,13 @@ export const DashboardSlider = memo(function DashboardSlider({
     }
 
     case "bubble": {
-      const heightClass = isUltra
-        ? "h-7 items-center px-2.5 pb-0"
-        : isCompact
-          ? "h-9 items-center px-3 pb-0"
-          : "h-20 px-5 pb-5";
+      const heightClass = matchControlHeight
+        ? "h-11 items-center px-3 pb-0"
+        : isUltra
+          ? "h-7 items-center px-2.5 pb-0"
+          : isCompact
+            ? "h-9 items-center px-3 pb-0"
+            : "h-20 px-5 pb-5";
 
       return (
         <BubbleSlider
@@ -328,7 +359,7 @@ export const DashboardSlider = memo(function DashboardSlider({
           min={min}
           max={max}
           step={step}
-          size={isCompact || isUltra ? "sm" : "md"}
+          size={matchControlHeight ? "md" : isCompact || isUltra ? "sm" : "md"}
           formatValue={defaultUnitFormat}
           formatValueText={formatValueText}
           icon={icon}
@@ -361,13 +392,20 @@ export const DashboardSlider = memo(function DashboardSlider({
           rulerScale={rulerScale}
           haptics={hapticsEnabled}
           reducedMotion={!animationsEnabled}
+          matchControlHeight={matchControlHeight}
           className={className}
         />
       );
     }
 
     default: {
-      const heightClass = isUltra ? "h-7" : isCompact ? "h-8" : "h-10";
+      const heightClass = matchControlHeight
+        ? "h-11"
+        : isUltra
+          ? "h-7"
+          : isCompact
+            ? "h-8"
+            : "h-10";
 
       return (
         <RangeSlider
