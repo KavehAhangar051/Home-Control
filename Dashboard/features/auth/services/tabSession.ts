@@ -283,6 +283,7 @@ export async function sealTabSession(
     const key = await getSessionKey(indexedDbFactory, cryptoApi);
 
     const sessionBinding = session.backend === "local" && session.localOnly ? "" : workerUrl;
+
     const encrypted = await cryptoApi.subtle.encrypt(
       { name: "AES-GCM", iv, additionalData: encoder.encode(sessionBinding) },
       key,
@@ -360,9 +361,11 @@ export async function readTabSession(
           key,
           bytes.slice(IV_LENGTH),
         );
+
         const parsed = v.safeParse(ticketSchema, JSON.parse(new TextDecoder().decode(decrypted)));
 
         if (!parsed.success || parsed.output.expiresAt <= Date.now()) continue;
+
         if (binding === "" && parsed.output.backend !== "local") continue;
 
         return parsed.output;

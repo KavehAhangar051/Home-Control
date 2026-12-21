@@ -22,6 +22,7 @@ export interface LocalMigrationSummary {
 function isPendingLocalMigrationConfig(value: unknown): value is PendingLocalMigrationConfig {
   if (!value || typeof value !== "object") return false;
 
+  // SAFETY: The non-null object check above narrows the migration envelope; each consumed field is validated below.
   const candidate = value as Partial<PendingLocalMigrationConfig>;
 
   return (
@@ -79,13 +80,17 @@ export async function clearPendingLocalMigrationConfig(): Promise<void> {
 
 export function summarizeLocalMigrationConfig(config: EspConfig): LocalMigrationSummary {
   const segmentsCount = Array.isArray(config.segments) ? config.segments.length : 0;
+
   const compositeDevicesCount = Array.isArray(config.compositeDevices)
     ? config.compositeDevices.length
     : 0;
+
   const auxNodesCount = Array.isArray(config.auxNodes) ? config.auxNodes.length : 0;
   const automationsCount = Array.isArray(config.automations) ? config.automations.length : 0;
   const macrosCount = Array.isArray(config.macros) ? config.macros.length : 0;
+
   const voiceCommandsCount = Array.isArray(config.voiceCommands) ? config.voiceCommands.length : 0;
+
   const hasNetworkConfig = Boolean(
     config.mqtt?.broker_ws_url ||
       config.wifi?.access_point?.ssid ||

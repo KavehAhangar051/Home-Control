@@ -280,16 +280,19 @@ function resolveOfflineAuthFallback(
   offlineFallbackWorkerUrls.add(baseUrl);
   resolvedBackendCache.set(baseUrl, "local");
 
+  const resolvedStatus = {
+    ...status,
+    backend: "local" as const,
+    offlineFallback: true as const,
+  };
+
+  if (offlineReason) resolvedStatus.offlineReason = offlineReason;
+
   return {
     ok: true,
     data: {
       backend: "local",
-      status: {
-        ...status,
-        backend: "local",
-        offlineFallback: true,
-        ...(offlineReason ? { offlineReason } : {}),
-      },
+      status: resolvedStatus,
     },
   };
 }
@@ -305,22 +308,25 @@ function resolveLocalAuthFallback(
 
   const status = defaultLocalAuthVault.getStatus();
 
+  const resolvedStatus = {
+    ...status,
+    backend: "local" as const,
+    localOnly: true as const,
+  };
+
+  if (offlineReason) resolvedStatus.offlineReason = offlineReason;
+
   return {
     ok: true,
     data: {
       backend: "local",
-      status: {
-        ...status,
-        backend: "local",
-        localOnly: true,
-        ...(offlineReason ? { offlineReason } : {}),
-      },
+      status: resolvedStatus,
     },
   };
 }
 
-function isAbortError(error: unknown): boolean {
-  return error instanceof Error && error.name === "AbortError";
+function isAbortError(cause: unknown): boolean {
+  return cause instanceof Error && cause.name === "AbortError";
 }
 
 function isCaptivePortalResponse(res: Response): boolean {
@@ -633,13 +639,18 @@ export async function restoreAuthSession(
 
   if (user.status !== "active") return null;
 
-  return {
+  const session: AuthSession = {
     backend,
     accessToken,
     expiresAt: nextExpiresAt,
     user,
-    ...(backend === "local" && status.localOnly ? { localOnly: true } : {}),
   };
+
+  if (backend === "local" && status.localOnly) {
+    session.localOnly = true;
+  }
+
+  return session;
 }
 
 export async function signInAccount(
@@ -663,9 +674,11 @@ export async function signInAccount(
     }
 
     const isDeviceLocal = !probe.data.status.offlineFallback;
+
     const vault = probe.data.status.offlineFallback
       ? getRemoteOfflineAuthVault(baseUrl)
       : getActiveLocalAuthVault();
+
     const result = bootstrap
       ? await vault.bootstrapOwner(input, { localOnly: isDeviceLocal })
       : await vault.login(input);
