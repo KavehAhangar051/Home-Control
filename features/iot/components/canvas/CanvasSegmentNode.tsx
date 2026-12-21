@@ -499,15 +499,20 @@ export default React.memo(function CanvasSegmentNode({
     zIndex,
   ]);
 
-  const [openShapeExpanded, setOpenShapeExpanded] = React.useState(false);
+  const [isShapeToolbarOpen, setIsShapeToolbarOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!isSelected) setIsShapeToolbarOpen(false);
+  }, [isSelected]);
 
   const handleToggleShapePanel = useCallback(() => {
-    if (isSelected) {
-      setOpenShapeExpanded((prev) => !prev);
-    } else {
-      setOpenShapeExpanded(true);
+    if (!isSelected) {
+      setIsShapeToolbarOpen(true);
       onSelect(nodeId);
+      return;
     }
+
+    setIsShapeToolbarOpen((open) => !open);
   }, [isSelected, nodeId, onSelect]);
 
   const handlePointerDown = useCallback(
@@ -663,13 +668,12 @@ export default React.memo(function CanvasSegmentNode({
           />
         )}
 
-        {!isLocked && isSelected && onUpdateShapeConfig && onResetShapeConfig && (
+        {!isLocked && isSelected && isShapeToolbarOpen && onUpdateShapeConfig && onResetShapeConfig && (
           <CanvasSegmentShapeToolbar
             nodeId={nodeId}
             segmentTitle={segment.title}
             supportsOrientation={supportsOrientation}
             config={shapeConfig}
-            defaultExpanded={openShapeExpanded}
             onUpdate={onUpdateShapeConfig}
             onReset={onResetShapeConfig}
           />
