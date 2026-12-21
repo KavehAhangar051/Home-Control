@@ -1,27 +1,26 @@
-import { FEATURE_FLAGS } from "./featureFlags";
-
-function write(
-  level: "debug" | "info" | "warn" | "error",
-  scope: string,
-  message: string,
-  cause?: unknown,
-) {
-  if (level === "debug" && !FEATURE_FLAGS.debugLogging) return;
-
-  const prefix = `[HomeControl:${scope}]`;
-  // SAFETY: console[level] is guaranteed to be a callable console logging method
-  const logger = console[level] as (...args: unknown[]) => void;
-
-  if (cause === undefined) {
-    logger(prefix, message);
-  } else {
-    logger(prefix, message, cause);
-  }
+export interface DebugLogger {
+  (...args: unknown[]): void;
+  warn: (...args: unknown[]) => void;
+  error: (...args: unknown[]) => void;
+  info: (...args: unknown[]) => void;
+  log: (...args: unknown[]) => void;
 }
 
-export const debugLog = {
-  debug: (scope: string, message: string, cause?: unknown) => write("debug", scope, message, cause),
-  info: (scope: string, message: string, cause?: unknown) => write("info", scope, message, cause),
-  warn: (scope: string, message: string, cause?: unknown) => write("warn", scope, message, cause),
-  error: (scope: string, message: string, cause?: unknown) => write("error", scope, message, cause),
+const baseLog = (...args: unknown[]): void => {
+  if (process.env.NODE_ENV === "development") {
+    console.debug("[HomeControl]", ...args);
+  }
 };
+
+export const debugLog: DebugLogger = Object.assign(baseLog, {
+  warn: (...args: unknown[]) => {
+    if (process.env.NODE_ENV === "development") console.warn("[HomeControl]", ...args);
+  },
+  error: (...args: unknown[]) => {
+    console.error("[HomeControl]", ...args);
+  },
+  info: (...args: unknown[]) => {
+    if (process.env.NODE_ENV === "development") console.info("[HomeControl]", ...args);
+  },
+  log: baseLog,
+});
