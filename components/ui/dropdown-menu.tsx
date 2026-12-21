@@ -85,7 +85,7 @@ function DropdownMenuRadioItem({
       data-slot="dropdown-menu-radio-item"
       data-inset={inset}
       className={cn(
-        "relative flex cursor-default items-center gap-1.5 rounded-lg py-1 pe-8 ps-1.5 text-sm outline-hidden [-webkit-tap-highlight-color:transparent] focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:ps-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative flex cursor-default touch-manipulation items-center gap-1.5 rounded-lg py-1 pe-8 ps-1.5 text-sm outline-hidden [-webkit-tap-highlight-color:transparent] transition-[background-color,color,scale] duration-75 active:duration-0 ease-[var(--ease-out)] motion-safe:active:not-disabled:scale-[0.98] motion-reduce:transition-none focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:ps-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}

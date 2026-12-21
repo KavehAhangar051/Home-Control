@@ -62,7 +62,7 @@ export function buttonVariants({
   const isIconSize = size.startsWith("icon");
 
   return cn(
-    "inline-flex max-w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap max-[374px]:min-w-0 max-[374px]:whitespace-normal rounded-lg text-sm font-medium [-webkit-tap-highlight-color:transparent] transition-[scale,opacity] duration-150 ease-[var(--ease-out)] motion-reduce:transition-opacity [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
+    "inline-flex max-w-full shrink-0 touch-manipulation items-center justify-center gap-2 whitespace-nowrap max-[374px]:min-w-0 max-[374px]:whitespace-normal rounded-lg text-sm font-medium [-webkit-tap-highlight-color:transparent] transition-[scale,opacity] duration-100 active:duration-0 ease-[var(--ease-out)] motion-reduce:transition-opacity [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
     focusRing,
     disabled,
     !isStatic && variant !== "link" && tapScale,

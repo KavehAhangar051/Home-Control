@@ -5,7 +5,6 @@ import React, {
   Activity,
   type ComponentProps,
   useCallback,
-  useDeferredValue,
   useEffect,
   useMemo,
   useState,
@@ -812,10 +811,8 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
     ? resolvedTab
     : (visibleSettingsTabs[0]?.id ?? "layout");
 
-  const deferredActiveTab = useDeferredValue(activeTab);
-
   const { visitedTabs: visitedSettingsTabs, markVisited: markSettingsTabVisited } =
-    useVisitedTabs<SettingsTabId>(deferredActiveTab);
+    useVisitedTabs<SettingsTabId>(activeTab);
 
   const activeSettings =
     SETTINGS_TAB_MAP.get(activeTab) ?? visibleSettingsTabs[0] ?? SETTINGS_TABS[0];
@@ -846,7 +843,7 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
             <div className="min-w-0 py-0.5">
               {/* Hidden Activity pre-renders children; gate first mount to defer unvisited panel chunks. */}
               {visibleSettingsTabs.map((tab) => {
-                const isActive = deferredActiveTab === tab.id;
+                const isActive = activeTab === tab.id;
                 const shouldRenderPanel = isActive || visitedSettingsTabs.has(tab.id);
 
                 return (

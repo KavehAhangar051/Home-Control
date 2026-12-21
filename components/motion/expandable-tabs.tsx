@@ -70,8 +70,8 @@ export interface ExpandableTabsProps {
   classNames?: ExpandableTabsClassNames;
 }
 
-const PANEL_ENTER_TRANSITION = { type: "spring", stiffness: 420, damping: 36, mass: 0.9 } as const;
-const PANEL_EXIT_TRANSITION = { duration: 0.24, ease: [0.4, 0, 1, 1] } as const;
+const PANEL_ENTER_TRANSITION = { type: "spring", stiffness: 540, damping: 38, mass: 0.7 } as const;
+const PANEL_EXIT_TRANSITION = { duration: 0.11, ease: [0.4, 0, 1, 1] } as const;
 
 const PANEL_VARIANTS: Variants = {
   enter: { height: 0, opacity: 0 },
@@ -81,8 +81,8 @@ const PANEL_VARIANTS: Variants = {
 
 const REDUCED_PANEL_VARIANTS: Variants = {
   enter: { height: 0, opacity: 0 },
-  center: { height: "auto", opacity: 1, transition: { duration: 0.12 } },
-  exit: { height: 0, opacity: 0, transition: { duration: 0.12 } },
+  center: { height: "auto", opacity: 1, transition: { duration: 0.08 } },
+  exit: { height: 0, opacity: 0, transition: { duration: 0.08 } },
 };
 
 /**
