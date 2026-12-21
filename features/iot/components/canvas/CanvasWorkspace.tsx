@@ -41,6 +41,8 @@ export default function CanvasWorkspace({
   handleUpdateSegmentMode,
   handleUpdateSegmentAutoOff,
   handleSetupPlaceholder,
+  workspaceMacros = [],
+  handleExecuteMacro,
 }: CanvasWorkspaceProps) {
   const segments = useIoTStore((s) => s.segments);
   const compositeDevices = useIoTStore((s) => s.compositeDevices);
@@ -195,6 +197,8 @@ export default function CanvasWorkspace({
                   onUpdateSegmentMode={handleUpdateSegmentMode}
                   onUpdateSegmentAutoOff={handleUpdateSegmentAutoOff}
                   onSetupPlaceholder={handleSetupPlaceholder}
+                  workspaceMacros={workspaceMacros}
+                  handleExecuteMacro={handleExecuteMacro}
                 />
               </div>
             );

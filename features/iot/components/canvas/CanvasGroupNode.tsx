@@ -6,7 +6,8 @@ import React from "react";
 import { useShallow } from "zustand/react/shallow";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
-import type { AuxNodeConfig, Segment } from "@/features/iot/hooks/store/types";
+import type { AuxNodeConfig, Macro, Segment } from "@/features/iot/hooks/store/types";
+import { getMacrosForGroup } from "@/features/iot/utils/macroGroupUtils";
 import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { AUX_CHIP_META } from "@/features/iot/utils/auxNodeUtils";
@@ -46,6 +47,8 @@ interface CanvasGroupNodeProps extends CanvasGroupHandlers {
     direction: CanvasResizeDirection,
     e: React.PointerEvent<HTMLElement>,
   ) => void;
+  workspaceMacros?: Macro[];
+  handleExecuteMacro?: (macro: Macro) => void;
 }
 
 const GROUP_NODE_INITIAL = { opacity: 0, scale: 0.95, y: 8 } as const;
@@ -226,7 +229,7 @@ const CanvasGroupHeader = React.memo(function CanvasGroupHeader({
               </span>
             ) : (
               <span className="block text-[11px] font-normal tabular-nums text-text-muted">
-                {segmentCount} قطعه · {activeCount} فعال
+                {segmentCount} مورد · {activeCount} فعال
               </span>
             )}
           </div>
@@ -295,6 +298,8 @@ export default React.memo(function CanvasGroupNode({
   onUpdateSegmentMode,
   onUpdateSegmentAutoOff,
   onSetupPlaceholder,
+  workspaceMacros = [],
+  handleExecuteMacro,
 }: CanvasGroupNodeProps) {
   const selectGroupNodeState = React.useMemo(
     () => createCanvasGroupNodeSelector(groupName, groupSegments),
@@ -306,6 +311,11 @@ export default React.memo(function CanvasGroupNode({
 
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
+
+  const groupMacros = React.useMemo(
+    () => getMacrosForGroup(workspaceMacros, groupName),
+    [groupName, workspaceMacros],
+  );
 
   const borderClass = resolveGroupBorderClass(isDragging, isSelected, activeCount);
   const zIndex = isDragging ? 950 : isSelected ? 890 : rect.zIndex;
@@ -370,7 +380,7 @@ export default React.memo(function CanvasGroupNode({
           nodeId={nodeId}
           groupName={groupName}
           groupIcon={groupIcon}
-          segmentCount={groupSegments.length}
+          segmentCount={groupSegments.length + groupMacros.length}
           activeCount={activeCount}
           auxNode={auxNode}
           auxUsedCount={auxUsedCount}
@@ -400,6 +410,8 @@ export default React.memo(function CanvasGroupNode({
           onUpdateSegmentMode={onUpdateSegmentMode}
           onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
           onSetupPlaceholder={onSetupPlaceholder}
+          workspaceMacros={workspaceMacros}
+          onExecuteMacro={handleExecuteMacro}
         />
 
         {!isLocked && (

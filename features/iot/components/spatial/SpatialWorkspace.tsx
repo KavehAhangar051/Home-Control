@@ -52,6 +52,8 @@ export default function SpatialWorkspace({
   handleUpdateSegmentMode,
   handleUpdateSegmentAutoOff,
   handleSetupPlaceholder,
+  workspaceMacros = [],
+  handleExecuteMacro,
 }: SpatialWorkspaceProps) {
   const {
     segments,
@@ -436,6 +438,8 @@ export default function SpatialWorkspace({
                   onUpdateSegmentMode={handleUpdateSegmentMode}
                   onUpdateSegmentAutoOff={handleUpdateSegmentAutoOff}
                   onSetupPlaceholder={handleSetupPlaceholder}
+                  workspaceMacros={workspaceMacros}
+                  handleExecuteMacro={handleExecuteMacro}
                 />
               );
             })}

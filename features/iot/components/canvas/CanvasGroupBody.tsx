@@ -6,7 +6,9 @@ import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import CompositeDeviceCard from "@/features/iot/components/composite-devices/CompositeDeviceCard";
 import TrellisSegmentTile from "@/features/iot/components/trellis/TrellisSegmentTile";
 import { createGroupCompositeDevicesSelector } from "@/features/iot/hooks/store/segmentSelectors";
-import type { Segment } from "@/features/iot/hooks/store/types";
+import type { Macro, Segment } from "@/features/iot/hooks/store/types";
+import { getMacrosForGroup } from "@/features/iot/utils/macroGroupUtils";
+import MacroWorkspaceCard from "../workspace/components/MacroWorkspaceCard";
 import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
@@ -23,6 +25,8 @@ interface CanvasGroupBodyProps extends Omit<CanvasGroupHandlers, "onDeleteGroup"
   controllableCount: number;
   isCompactContainer: boolean;
   animationsEnabled: boolean;
+  workspaceMacros?: Macro[];
+  onExecuteMacro?: (macro: Macro) => void;
 }
 
 /**
@@ -45,6 +49,8 @@ export default function CanvasGroupBody({
   onUpdateSegmentMode,
   onUpdateSegmentAutoOff,
   onSetupPlaceholder,
+  workspaceMacros = [],
+  onExecuteMacro,
 }: CanvasGroupBodyProps) {
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
@@ -56,6 +62,11 @@ export default function CanvasGroupBody({
   );
 
   const groupCompositeDevices = useIoTStore(groupCompositeSelector);
+
+  const groupMacros = React.useMemo(
+    () => getMacrosForGroup(workspaceMacros, groupName),
+    [groupName, workspaceMacros],
+  );
 
   const visibleSegments = React.useMemo(() => {
     if (allCompositeDevices.length === 0) return groupSegments;
@@ -119,9 +130,9 @@ export default function CanvasGroupBody({
       data-canvas-scroll-area="true"
       className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-3"
     >
-      {visibleSegments.length === 0 && groupCompositeDevices.length === 0 ? (
+      {visibleSegments.length === 0 && groupCompositeDevices.length === 0 && groupMacros.length === 0 ? (
         <div className="flex h-full min-h-[100px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-color p-3 text-center text-xs text-text-muted">
-          <span>قطعه‌ای در این گروه نیست.</span>
+          <span>قطعه یا دکمه‌ای در این گروه نیست.</span>
           {canEditHardware && (
             <button
               type="button"
@@ -164,6 +175,9 @@ export default function CanvasGroupBody({
               onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
               onSetupPlaceholder={onSetupPlaceholder}
             />
+          ))}
+          {groupMacros.map((macro) => (
+            <MacroWorkspaceCard key={macro.id} macro={macro} onExecute={onExecuteMacro} />
           ))}
         </div>
       )}
