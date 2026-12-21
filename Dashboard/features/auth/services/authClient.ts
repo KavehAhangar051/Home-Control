@@ -228,7 +228,7 @@ function resolveAuthStatusResponse(
   offlineFallbackWorkerUrls.delete(baseUrl);
 
   if (!isAuthStatusResponse(json)) {
-    return resolveLocalAuthFallback(baseUrl);
+    return resolveLocalAuthFallback(baseUrl, "server_unavailable");
   }
 
   resolvedBackendCache.set(baseUrl, "cloudflare");
@@ -554,9 +554,21 @@ export async function restoreAuthSession(
 ): Promise<AuthSession | "unavailable" | null> {
   const { backend, accessToken, expiresAt, userId } = ticket;
 
-  if (expiresAt <= Date.now() || !status.initialized || !status.authEnabled) return null;
-
   if (baseUrl !== getCloudflareWorkerUrl()) return null;
+
+  // A local fallback with an offline/error reason means the configured Worker did not
+  // authoritatively answer /auth/status. Keep a Worker ticket for a later retry rather than
+  // treating the temporary fallback backend as proof that the account/session was revoked.
+  if (
+    backend === "cloudflare" &&
+    status.backend !== "cloudflare" &&
+    status.offlineReason &&
+    !status.offlineFallback
+  ) {
+    return "unavailable";
+  }
+
+  if (expiresAt <= Date.now() || !status.initialized || !status.authEnabled) return null;
 
   if (backend === "cloudflare" && status.offlineFallback) {
     return (await getRemoteOfflineAuthVault(baseUrl).restoreCachedSession(userId)) ?? "unavailable";

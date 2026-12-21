@@ -23,6 +23,8 @@ import {
   saveTabSession,
   sealTabSession,
 } from "../features/auth/services/tabSession.ts";
+import { restoreAuthSession } from "../features/auth/services/authClient.ts";
+import { setCloudflareWorkerUrl } from "../features/iot/services/cloudflare/config.ts";
 import {
   canBridgeUserControlPin,
   canBridgeUserExecuteMacro,
@@ -441,6 +443,34 @@ describe("LocalAuthVault security & multi-user isolation", () => {
 
     const ownerFetchedPrefs = await vault.getUserPreferences(ownerToken);
     assert.equal(ownerFetchedPrefs.data?.headerTitle, "داشبورد مدیرعامل");
+  });
+});
+
+describe("Cloudflare auth ticket recovery", () => {
+  it("keeps a Worker ticket when auth status fell back because the Worker was unavailable", async () => {
+    const workerUrl = "https://home-control-auth-test.example.workers.dev";
+    setCloudflareWorkerUrl(workerUrl);
+
+    const restored = await restoreAuthSession(
+      {
+        backend: "cloudflare",
+        accessToken: "valid-looking-worker-ticket",
+        expiresAt: Date.now() + 60_000,
+        userId: "worker-user-1",
+      },
+      {
+        backend: "local",
+        authEnabled: false,
+        initialized: false,
+        workspaceName: "خانه هوشمند",
+        requiresSetupKey: false,
+        localOnly: true,
+        offlineReason: "server_unavailable",
+      },
+      workerUrl,
+    );
+
+    assert.equal(restored, "unavailable");
   });
 });
 
