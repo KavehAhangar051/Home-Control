@@ -252,6 +252,15 @@ describe("Milestone 1.5: Android native audio foundation contract", () => {
       assert.match(service, /finally \{[\s\S]*releaseWakeLock\(\);/, "wake lock released in finally");
     }));
 
+  it("review-8 single-handler: AlwaysOnVoiceService declares mainHandler exactly once, as a static field", () =>
+    withGenerated(async (files) => {
+      const service = must(files, "AlwaysOnVoiceService.java");
+      const declarations = service.match(/^\s*(?:private|public|protected)?\s*(?:static\s+)?(?:final\s+)?Handler\s+mainHandler\s*=/gm) ?? [];
+      assert.equal(declarations.length, 1, "mainHandler must be declared exactly once");
+      assert.match(declarations[0], /\bstatic\b/, "mainHandler must stay static (used from static context)");
+      assert.doesNotMatch(service, /private final Handler mainHandler/);
+    }));
+
   it("review-2b sample-rate: the Vosk path only receives 16 kHz frames, and the resampler flushes its final sample", () =>
     withGenerated(async (files) => {
       const owner = must(files, "AudioRecordOwner.java");
