@@ -149,7 +149,8 @@ function syncActiveProfileToPreferencesStore(user: AuthUser): void {
  * visual customizations, and user profile) separately per authenticated user ID.
  */
 export function useUserPreferencesSync(): void {
-  const activeUser = useAuthStore((s) => s.session?.user ?? null);
+  const activeSession = useAuthStore((s) => s.session);
+  const activeUser = activeSession?.deviceGuest ? null : (activeSession?.user ?? null);
   const hydratedUserIdRef = useRef<string | null>(null);
   const isApplyingRemoteRef = useRef(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);

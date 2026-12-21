@@ -4,7 +4,7 @@
  * IoT services and selectors without introducing feature-to-feature circular dependencies.
  */
 
-export type BridgeUserRole = "owner" | "manager" | "member";
+export type BridgeUserRole = "owner" | "manager" | "member" | "guest";
 
 export type BridgeAuthBackend = "cloudflare" | "local";
 
@@ -256,6 +256,10 @@ export function canBridgeUserView(user: BridgeAuthUserSnapshot | null, view: str
 
   if (user.role === "owner") return true;
 
+  if (user.role === "guest") {
+    return view !== "profile" && view !== "users" && user.permissions.allowedViews.includes(view);
+  }
+
   if (view === "profile") return true;
 
   if (view === "users") return false;
@@ -381,6 +385,9 @@ export function canBridgeUserExecuteMacro(
 
   for (let i = 0; i < macro.actions.length; i += 1) {
     const action = macro.actions[i];
+
+    // Guest sessions can execute local pin actions only; external HTTP actions stay unavailable.
+    if (user.role === "guest" && (action.actionKind !== "pin" || !action.targetPin)) return false;
 
     if (action.actionKind === "http") {
       if (!user.permissions.canEditHardwareConfig) return false;
