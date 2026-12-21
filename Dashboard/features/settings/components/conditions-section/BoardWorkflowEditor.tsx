@@ -1263,7 +1263,7 @@ export default function BoardWorkflowEditor({
   }> = [
     { id: "circuit", label: "مدار گره‌محور", icon: Workflow },
     { id: "matrix", label: "نقشه ۲۰×N", icon: Network },
-    { id: "overview", label: "تمام ورودی‌ها", icon: PanelLeft },
+    { id: "overview", label: "بوم مشترک", icon: Workflow },
   ];
 
   const handleSelectBlock = useCallback((next: FlowSelection, openInspector = false) => {
