@@ -1,2 +1,1 @@
-"use client";
-export { default } from "../components/AutomationsDrawer/AutomationsDrawer";
+export { default } from "../components/AutomationsDrawer";

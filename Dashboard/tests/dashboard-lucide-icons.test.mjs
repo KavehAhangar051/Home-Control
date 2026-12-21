@@ -22,7 +22,7 @@ const GROUP_FILES = [
 
 const OTHER_DASHBOARD_ICON_FILES = [
   "../features/settings/components/colors-section/DashboardThemeSection.tsx",
-  "../features/settings/components/conditions-section/ConditionSegmentFilters.tsx",
+  "../features/settings/components/conditions-section/ConditionSegmentFiltersBar.tsx",
   "../features/settings/components/mqtt-section/MqttFormFields.tsx",
   "../features/settings/components/wifi-section/WifiPasswordInput.tsx",
 ];

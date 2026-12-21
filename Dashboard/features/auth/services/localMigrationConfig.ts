@@ -1,4 +1,4 @@
-import type { EspConfig } from "@/features/iot/services/config/types";
+import type { EspConfig } from "@/features/iot";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { readKvSync, removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
 

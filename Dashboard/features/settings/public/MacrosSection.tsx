@@ -1,10 +1,1 @@
-"use client";
-export default function MacrosSection(_props: Record<string, unknown>) {
-  return (
-    <div dir="rtl" className="rounded-2xl border border-border-color bg-card-bg p-5 text-sm text-text-secondary">
-      <p className="font-semibold text-text-primary">MacrosSection</p>
-      <p className="mt-1 text-xs text-text-muted">تنظیمات این بخش در نسخه واردشده از GitHub موجود نبود.</p>
-    </div>
-  );
-}
-export { MacrosSection };
+export { default } from "../components/macros-section/MacrosSection";
