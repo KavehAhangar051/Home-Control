@@ -18,7 +18,7 @@ const LEGACY_MESSAGES: Record<string, string> = {
   "common.loading": "در حال بارگذاری...",
 };
 
-const PLACEHOLDER_REGEX = /\\{(\\w+)\\}/g;
+const PLACEHOLDER_REGEX = /\{(\w+)\}/g;
 
 function shallowEqualRecord(
   a: Record<string, string | undefined> | undefined,
