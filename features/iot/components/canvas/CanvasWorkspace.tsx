@@ -13,10 +13,10 @@ import { SPRING_MOUSE, SPRING_PANEL } from "@/lib/ease";
 import MacroWorkspaceCard from "../workspace/components/MacroWorkspaceCard";
 import { getCanvasNodeDomStyle } from "./canvasNodeDom";
 import CanvasChromeBar from "./CanvasChromeBar";
-import CanvasResizeHandles from "./CanvasResizeHandles";
-import { CanvasSegmentRotateHandle } from "./CanvasSegmentShapeLayer";
 import CanvasGroupNode from "./CanvasGroupNode";
+import CanvasResizeHandles from "./CanvasResizeHandles";
 import CanvasSegmentNode from "./CanvasSegmentNode";
+import { CanvasSegmentRotateHandle } from "./CanvasSegmentShapeLayer";
 import CanvasWiresLayer from "./CanvasWiresLayer";
 import { canvasGroupNodeId, canvasMacroNodeId, canvasSegmentNodeId } from "./canvasGeometry";
 import { type CanvasWorkspaceScope, useCanvasController } from "./useCanvasController";
@@ -272,7 +272,8 @@ export default function CanvasWorkspace({
             const nodeStyle: React.CSSProperties = {
               ...getCanvasNodeDomStyle(rect, rotationDeg),
               zIndex: isRotating ? 960 : isDragging ? 950 : isSelected ? 900 : rect.zIndex,
-              contain: isSelected || isDragging || isRotating ? "layout style" : "layout style paint",
+              contain:
+                isSelected || isDragging || isRotating ? "layout style" : "layout style paint",
               willChange: isDragging || isRotating ? "transform" : undefined,
             };
 
