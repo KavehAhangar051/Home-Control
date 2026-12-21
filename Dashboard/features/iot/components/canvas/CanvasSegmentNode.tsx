@@ -499,18 +499,17 @@ export default React.memo(function CanvasSegmentNode({
     zIndex,
   ]);
 
-  const [isShapeToolbarOpen, setIsShapeToolbarOpen] = React.useState(false);
-
-  React.useEffect(() => {
-    if (!isSelected) setIsShapeToolbarOpen(false);
-  }, [isSelected]);
+  const [openShapeExpanded, setOpenShapeExpanded] = React.useState(false);
 
   const handleToggleShapePanel = useCallback(() => {
-    if (!isSelected) onSelect(nodeId);
+    if (isSelected) {
+      setOpenShapeExpanded((expanded) => !expanded);
+      return;
+    }
 
-    // Pointer-down can select the node before click fires (especially on touch).
-    // Toggle from the toolbar's own state so that selection never cancels its first open.
-    setIsShapeToolbarOpen((open) => !open);
+    // Selecting the segment mounts its floating toolbar; expand its controls on this first click.
+    setOpenShapeExpanded(true);
+    onSelect(nodeId);
   }, [isSelected, nodeId, onSelect]);
 
   const handlePointerDown = useCallback(
@@ -666,12 +665,13 @@ export default React.memo(function CanvasSegmentNode({
           />
         )}
 
-        {!isLocked && isSelected && isShapeToolbarOpen && onUpdateShapeConfig && onResetShapeConfig && (
+        {!isLocked && isSelected && onUpdateShapeConfig && onResetShapeConfig && (
           <CanvasSegmentShapeToolbar
             nodeId={nodeId}
             segmentTitle={segment.title}
             supportsOrientation={supportsOrientation}
             config={shapeConfig}
+            defaultExpanded={openShapeExpanded}
             onUpdate={onUpdateShapeConfig}
             onReset={onResetShapeConfig}
           />
