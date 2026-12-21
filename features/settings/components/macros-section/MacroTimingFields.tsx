@@ -1,8 +1,9 @@
 "use client";
 
+import { useId } from "react";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
 import type { MacroAction } from "@/features/iot";
 
 interface MacroTimingFieldsProps {
@@ -11,144 +12,126 @@ interface MacroTimingFieldsProps {
   onChange: (updates: Partial<MacroAction>) => void;
 }
 
-/** Browser-side timing controls for manual dashboard macro actions. */
+const MAX_TIMING_SEC = 3600;
+
+function clampSeconds(raw: string, fallback: number): number {
+  const parsed = Number(raw);
+
+  if (!Number.isFinite(parsed)) return fallback;
+
+  return Math.min(MAX_TIMING_SEC, Math.max(1, Math.round(parsed)));
+}
+
 export function MacroTimingFields({ action, index, onChange }: MacroTimingFieldsProps) {
+  const baseId = useId();
+  const delayInputId = `${baseId}-delay`;
+  const intervalInputId = `${baseId}-interval`;
+
   const actionType = action.actionType ?? 0;
-  const isPeriodic = actionType === 3;
-  const isLightingEffect = action.analogMode === "effect";
-  const delay = Math.min(3600, Math.max(1, action.delay ?? (isPeriodic ? 10 : 5)));
-  const interval = Math.min(3600, Math.max(1, action.periodicIntervalSec ?? 1));
-  const canBeTemporary = action.actionKind !== "http" && action.actionKind !== "notify";
+  const delaySec = Math.min(MAX_TIMING_SEC, Math.max(1, Math.round(action.delay ?? 5)));
+  const intervalSec = Math.min(
+    MAX_TIMING_SEC,
+    Math.max(1, Math.round(action.periodicIntervalSec ?? 1)),
+  );
+
+  const handleModeChange = (value: string) => {
+    const nextType = Number(value) as 0 | 1 | 2 | 3;
+
+    if (nextType === actionType) return;
+
+    if (nextType === 0) {
+      onChange({ actionType: 0, delay: undefined, periodicIntervalSec: undefined });
+
+      return;
+    }
+
+    if (nextType === 3) {
+      onChange({
+        actionType: 3,
+        delay: delaySec,
+        periodicIntervalSec: intervalSec,
+      });
+
+      return;
+    }
+
+    onChange({
+      actionType: nextType,
+      delay: delaySec,
+      periodicIntervalSec: undefined,
+    });
+  };
 
   return (
-    <div className="space-y-2 rounded-xl border border-border-color bg-bg-primary/60 p-2.5">
-      <div className="space-y-1">
-        <Label htmlFor={`macro-${index}-timing`} className="text-xs font-semibold">
-          زمان‌بندی اجرای عملیات
-        </Label>
-        <Select
-          id={`macro-${index}-timing`}
-          value={actionType}
-          onChange={(event) => {
-            const parsedType = Number.parseInt(event.target.value, 10);
+    <fieldset className="min-w-0 space-y-2 rounded-xl border border-border-color bg-bg-primary p-2.5">
+      <legend className="px-1 text-xs font-semibold text-text-secondary">
+        زمان‌بندی اجرای عملیات {index}
+      </legend>
 
-            const nextType: NonNullable<MacroAction["actionType"]> =
-              parsedType === 1 || parsedType === 2 || parsedType === 3 ? parsedType : 0;
+      <Tabs value={String(actionType)} onValueChange={handleModeChange}>
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 p-1 sm:grid-cols-4">
+          <TabsTrigger value="0" className="min-h-9 text-xs font-semibold">
+            فوری
+          </TabsTrigger>
+          <TabsTrigger value="1" className="min-h-9 text-xs font-semibold">
+            با تأخیر
+          </TabsTrigger>
+          <TabsTrigger value="2" className="min-h-9 text-xs font-semibold">
+            موقت
+          </TabsTrigger>
+          <TabsTrigger value="3" className="min-h-9 text-xs font-semibold">
+            دوره‌ای
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
-            if (nextType === 0) {
-              onChange({ actionType: undefined, delay: undefined, periodicIntervalSec: undefined });
-
-              return;
-            }
-
-            if (nextType === 3) {
-              onChange({
-                actionType: 3,
-                periodicIntervalSec: interval,
-                delay: Math.max(interval, delay),
-              });
-
-              return;
-            }
-
-            onChange({
-              actionType: nextType,
-              delay,
-              periodicIntervalSec: undefined,
-            });
-          }}
-          className="min-h-10 bg-card-bg-solid text-sm"
+      {actionType !== 0 && (
+        <div
+          className={`grid gap-2 ${actionType === 3 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}
         >
-          <option value={0}>فوری</option>
-          <option value={1}>اجرا پس از تأخیر</option>
-          {canBeTemporary && <option value={2}>اجرا برای مدت مشخص و بازگشت به وضعیت قبلی</option>}
-          <option value={3} disabled={isLightingEffect}>
-            تایمر دوره‌ای (تکرار عملیات)
-          </option>
-        </Select>
-      </div>
-
-      {(actionType === 1 || actionType === 2) && (
-        <div className="space-y-1">
-          <Label htmlFor={`macro-${index}-delay`} className="text-xs text-text-secondary">
-            {actionType === 1 ? "مدت تأخیر (ثانیه)" : "مدت حفظ وضعیت (ثانیه)"}
-          </Label>
-          <Input
-            id={`macro-${index}-delay`}
-            type="number"
-            dir="ltr"
-            min={1}
-            max={3600}
-            value={delay}
-            onChange={(event) => {
-              const parsed = Number.parseInt(event.target.value, 10);
-
-              if (!Number.isFinite(parsed)) return;
-              onChange({ delay: Math.min(3600, Math.max(1, parsed)) });
-            }}
-            className="min-h-10 bg-card-bg-solid font-mono tabular-nums"
-          />
-        </div>
-      )}
-
-      {isPeriodic && (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <div className="space-y-1">
-            <Label htmlFor={`macro-${index}-interval`} className="text-xs text-text-secondary">
-              فاصله هر اجرا (ثانیه)
+          <div className="min-w-0 space-y-1">
+            <Label htmlFor={delayInputId} className="text-xs text-text-secondary">
+              {actionType === 1
+                ? "تأخیر تا اجرا (ثانیه)"
+                : actionType === 2
+                  ? "مدت نگهداری پیش از بازگشت (ثانیه)"
+                  : "مدت کل اجرای دوره‌ای (ثانیه)"}
             </Label>
             <Input
-              id={`macro-${index}-interval`}
+              id={delayInputId}
               type="number"
               dir="ltr"
               min={1}
-              max={3600}
-              value={interval}
-              onChange={(event) => {
-                const parsed = Number.parseInt(event.target.value, 10);
-
-                if (!Number.isFinite(parsed)) return;
-                const nextInterval = Math.min(3600, Math.max(1, parsed));
-                onChange({
-                  periodicIntervalSec: nextInterval,
-                  delay: Math.max(nextInterval, delay),
-                });
-              }}
-              className="min-h-10 bg-card-bg-solid font-mono tabular-nums"
+              max={MAX_TIMING_SEC}
+              step={1}
+              value={delaySec}
+              onChange={(e) => onChange({ delay: clampSeconds(e.target.value, delaySec) })}
+              className="h-10 font-mono text-sm tabular-nums"
             />
           </div>
-          <div className="space-y-1">
-            <Label htmlFor={`macro-${index}-total`} className="text-xs text-text-secondary">
-              مدت کل تکرار (ثانیه)
-            </Label>
-            <Input
-              id={`macro-${index}-total`}
-              type="number"
-              dir="ltr"
-              min={interval}
-              max={3600}
-              value={Math.max(interval, delay)}
-              onChange={(event) => {
-                const parsed = Number.parseInt(event.target.value, 10);
 
-                if (!Number.isFinite(parsed)) return;
-                onChange({ delay: Math.min(3600, Math.max(interval, parsed)) });
-              }}
-              className="min-h-10 bg-card-bg-solid font-mono tabular-nums"
-            />
-          </div>
+          {actionType === 3 && (
+            <div className="min-w-0 space-y-1">
+              <Label htmlFor={intervalInputId} className="text-xs text-text-secondary">
+                فاصله هر تکرار (ثانیه)
+              </Label>
+              <Input
+                id={intervalInputId}
+                type="number"
+                dir="ltr"
+                min={1}
+                max={MAX_TIMING_SEC}
+                step={1}
+                value={intervalSec}
+                onChange={(e) =>
+                  onChange({ periodicIntervalSec: clampSeconds(e.target.value, intervalSec) })
+                }
+                className="h-10 font-mono text-sm tabular-nums"
+              />
+            </div>
+          )}
         </div>
       )}
-
-      {isPeriodic && (
-        <p className="text-[11px] leading-5 text-text-muted">
-          عملیات یک‌بار در شروع اجرا می‌شود و سپس در هر فاصله تکرار خواهد شد.
-        </p>
-      )}
-      <p className="text-[11px] leading-5 text-text-muted">
-        این زمان‌بندی روی داشبورد اجرا می‌شود. در تب پس‌زمینه ممکن است مرورگر اجرای تایمرها را به تأخیر بیندازد؛
-        برای اجرای دقیق و مستقل پس از بستن برنامه، از قوانین سخت‌افزاری میکروکنترلر استفاده کن.
-      </p>
-    </div>
+    </fieldset>
   );
 }

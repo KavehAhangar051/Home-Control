@@ -1,33 +1,74 @@
-type Listener = () => void;
-const listeners = new Map<string, Set<Listener>>();
-const pending = new Map<string, symbol>();
+type PinFeedbackListener = () => void;
 
-export function subscribePinFeedback(pin: string, listener: Listener) {
-  const group = listeners.get(pin) ?? new Set<Listener>();
-  listeners.set(pin, group);
-  group.add(listener);
+const pendingTokensByPin = new Map<string, symbol>();
+const listenersByPin = new Map<string, Set<PinFeedbackListener>>();
 
-  return () => {
-    group.delete(listener);
-    if (!group.size && listeners.get(pin) === group) listeners.delete(pin);
-  };
-}
+function notifyPinListeners(pin: string): void {
+  const listeners = listenersByPin.get(pin);
 
-export function isPinPending(pin: string): boolean {
-  return pending.has(pin);
-}
+  if (!listeners || listeners.size === 0) return;
 
-export function setPinFeedback(pin: string, token: symbol | null) {
-  const wasPending = pending.has(pin);
-  if (token === null) pending.delete(pin);
-  else pending.set(pin, token);
-  if (wasPending !== pending.has(pin)) {
-    listeners.get(pin)?.forEach((notify) => {
-      notify();
-    });
+  for (const listener of listeners) {
+    listener();
   }
 }
 
-export function finishPinFeedback(pin: string, token: symbol) {
-  if (pending.get(pin) === token) setPinFeedback(pin, null);
+export function setPinFeedback(pin: string, token: symbol | null): void {
+  if (!pin) return;
+
+  const hadToken = pendingTokensByPin.has(pin);
+  const previousToken = pendingTokensByPin.get(pin);
+
+  if (token === null) {
+    if (!hadToken) return;
+    pendingTokensByPin.delete(pin);
+    notifyPinListeners(pin);
+
+    return;
+  }
+
+  pendingTokensByPin.set(pin, token);
+
+  if (!hadToken || previousToken !== token) {
+    notifyPinListeners(pin);
+  }
+}
+
+export function finishPinFeedback(pin: string, token: symbol): void {
+  if (!pin) return;
+
+  if (pendingTokensByPin.get(pin) !== token) return;
+
+  pendingTokensByPin.delete(pin);
+  notifyPinListeners(pin);
+}
+
+export function isPinPending(pin: string): boolean {
+  if (!pin) return false;
+
+  return pendingTokensByPin.has(pin);
+}
+
+export function subscribePinFeedback(pin: string, listener: PinFeedbackListener): () => void {
+  if (!pin) return () => {};
+
+  let listeners = listenersByPin.get(pin);
+
+  if (!listeners) {
+    listeners = new Set<PinFeedbackListener>();
+    listenersByPin.set(pin, listeners);
+  }
+
+  listeners.add(listener);
+
+  return () => {
+    const current = listenersByPin.get(pin);
+
+    if (!current) return;
+    current.delete(listener);
+
+    if (current.size === 0) {
+      listenersByPin.delete(pin);
+    }
+  };
 }
