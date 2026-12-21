@@ -1,5 +1,7 @@
 "use client";
 
+import { GripHorizontal } from "@/components/ui/dashboard-direct-icons";
+import { m } from "motion/react";
 import React from "react";
 import type { IoTWorkspaceProps } from "@/features/iot/components/workspace/core/types";
 import type { Segment } from "@/features/iot/hooks/store/types";
@@ -7,14 +9,18 @@ import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 import { filterVisibleBridgeGroups, isSegmentVisibleForBridgeUser } from "@/lib/authSessionBridge";
+import { SPRING_MOUSE, SPRING_PANEL } from "@/lib/ease";
 import MacroWorkspaceCard from "../workspace/components/MacroWorkspaceCard";
 import { getCanvasNodeDomStyle } from "./canvasNodeDom";
 import CanvasChromeBar from "./CanvasChromeBar";
+import CanvasResizeHandles from "./CanvasResizeHandles";
+import { CanvasSegmentRotateHandle } from "./CanvasSegmentShapeLayer";
 import CanvasGroupNode from "./CanvasGroupNode";
 import CanvasSegmentNode from "./CanvasSegmentNode";
 import CanvasWiresLayer from "./CanvasWiresLayer";
 import { canvasGroupNodeId, canvasMacroNodeId, canvasSegmentNodeId } from "./canvasGeometry";
 import { type CanvasWorkspaceScope, useCanvasController } from "./useCanvasController";
+import { resolveCanvasNodeMotionState } from "./nodeMotion";
 
 export type CanvasWorkspaceProps = Omit<
   IoTWorkspaceProps,
@@ -257,6 +263,19 @@ export default function CanvasWorkspace({
 
             if (!rect) return null;
 
+            const isSelected = selectedNodeId === nodeId;
+            const isDragging = draggingNodeId === nodeId;
+            const isRotating = rotatingNodeId === nodeId;
+            const isUltraCompact = rect.width < 185 || rect.height < 118;
+            const isCompact = rect.width < 235 || rect.height < 142;
+            const rotationDeg = segmentShapes[nodeId]?.rotationDeg ?? 0;
+            const nodeStyle: React.CSSProperties = {
+              ...getCanvasNodeDomStyle(rect, rotationDeg),
+              zIndex: isRotating ? 960 : isDragging ? 950 : isSelected ? 900 : rect.zIndex,
+              contain: isSelected || isDragging || isRotating ? "layout style" : "layout style paint",
+              willChange: isDragging || isRotating ? "transform" : undefined,
+            };
+
             return (
               <div
                 key={nodeId}
@@ -266,17 +285,70 @@ export default function CanvasWorkspace({
                 data-canvas-node-y={rect.y}
                 data-canvas-node-width={rect.width}
                 data-canvas-node-height={rect.height}
-                data-canvas-node-active={selectedNodeId === nodeId ? "true" : "false"}
+                data-canvas-node-active={isSelected || isDragging || isRotating ? "true" : "false"}
                 dir="rtl"
                 onPointerDown={(event) => {
-                  event.stopPropagation();
+                  if (event.button === 2) return;
 
-                  if (event.button !== 2) bringNodeToFront(nodeId);
+                  event.stopPropagation();
+                  bringNodeToFront(nodeId);
                 }}
-                style={getCanvasNodeDomStyle(rect)}
-                className="pointer-events-auto absolute top-0 left-0 select-none"
+                style={nodeStyle}
+                className="pointer-events-auto absolute top-0 left-0 flex flex-col select-none"
               >
-                <MacroWorkspaceCard macro={macro} onExecute={handleExecuteMacro} />
+                <m.div
+                  data-canvas-node-motion="true"
+                  initial={animationsEnabled ? { opacity: 0, scale: 0.94, y: 8 } : false}
+                  animate={resolveCanvasNodeMotionState(animationsEnabled, isDragging, 0, 1.022)}
+                  transition={isDragging ? SPRING_MOUSE : SPRING_PANEL}
+                  className="group/canvas-macro-node relative size-full"
+                >
+                  <MacroWorkspaceCard
+                    macro={macro}
+                    onExecute={handleExecuteMacro}
+                    isCompact={isCompact}
+                    isUltraCompact={isUltraCompact}
+                    isSelected={isSelected}
+                    isDragging={isDragging}
+                  />
+
+                  {!settings.isLocked && (
+                    <button
+                      type="button"
+                      data-canvas-drag-handle="true"
+                      aria-label={`جابه‌جایی دکمه سفارشی ${macro.title}`}
+                      title="برای جابه‌جایی بکشید"
+                      onPointerDown={(event) => {
+                        if (event.button === 0) startNodeDrag(nodeId, event);
+                      }}
+                      onClick={(event) => event.stopPropagation()}
+                      style={{ touchAction: "none" }}
+                      className="absolute top-2 left-2 z-30 inline-flex size-6 cursor-grab items-center justify-center rounded-md border border-border-color bg-card-bg-solid/95 text-text-muted shadow-xs transition-colors hover:border-accent3 hover:text-accent3 active:cursor-grabbing"
+                    >
+                      <GripHorizontal className="size-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+
+                  {!settings.isLocked && (
+                    <CanvasResizeHandles
+                      nodeId={nodeId}
+                      kind="segment"
+                      ariaLabel={`تغییر اندازه دکمه سفارشی ${macro.title}`}
+                      isSelected={isSelected}
+                      onStartResize={startNodeResize}
+                    />
+                  )}
+
+                  {!settings.isLocked && isSelected && (
+                    <CanvasSegmentRotateHandle
+                      nodeId={nodeId}
+                      segmentTitle={macro.title}
+                      rotationDeg={rotationDeg}
+                      isRotating={isRotating}
+                      onStartRotate={startNodeRotate}
+                    />
+                  )}
+                </m.div>
               </div>
             );
           })}

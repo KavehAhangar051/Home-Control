@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
   buildDefaultCanvasNodes,
   canvasMacroNodeId,
   canvasSegmentNodeId,
+  clampCanvasNodeSize,
 } from "../features/iot/components/canvas/canvasGeometry.ts";
 
 describe("free canvas custom button placement", () => {
@@ -36,5 +38,39 @@ describe("free canvas custom button placement", () => {
     const nodes = buildDefaultCanvasNodes("segments", [], [{ id: "light-1" }], "desktop");
 
     assert.deepEqual(Object.keys(nodes), [canvasSegmentNodeId("light-1")]);
+  });
+});
+describe("free canvas custom button interactions", () => {
+  it("reuses digital segment resize bounds for custom buttons", () => {
+    assert.deepEqual(clampCanvasNodeSize("segment", "segments", 1, 1), {
+      width: 96,
+      height: 96,
+    });
+    assert.deepEqual(clampCanvasNodeSize("segment", "segments", 900, 900), {
+      width: 640,
+      height: 640,
+    });
+  });
+
+  it("renders custom buttons with the same canvas movement, resize, lock, and rotation controls as segments", () => {
+    const canvasSource = readFileSync(
+      new URL("../features/iot/components/canvas/CanvasWorkspace.tsx", import.meta.url),
+      "utf8",
+    );
+    const cardSource = readFileSync(
+      new URL("../features/iot/components/workspace/components/MacroWorkspaceCard.tsx", import.meta.url),
+      "utf8",
+    );
+
+    assert.match(canvasSource, /data-canvas-drag-handle="true"/);
+    assert.match(canvasSource, /startNodeDrag\\(nodeId, event\\)/);
+    assert.match(canvasSource, /CanvasResizeHandles[\\s\\S]*?kind="segment"/);
+    assert.match(canvasSource, /onStartResize=\\{startNodeResize\\}/);
+    assert.match(canvasSource, /CanvasSegmentRotateHandle/);
+    assert.match(canvasSource, /onStartRotate=\\{startNodeRotate\\}/);
+    assert.match(canvasSource, /!settings\\.isLocked/);
+    assert.match(canvasSource, /segmentShapes\\[nodeId\\]/);
+    assert.match(cardSource, /isUltraCompact/);
+    assert.match(cardSource, /isSelected/);
   });
 });
