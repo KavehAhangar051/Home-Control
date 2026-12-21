@@ -36,11 +36,7 @@ Thumbs.db
 
 # Capacitor / Native local build state
 ios/
-android/.gradle/
-android/local.properties
-android/**/build/
-android/captures/
-android/.idea/
+android/
 
 # Android release signing material (never commit private keys)
 *.jks
