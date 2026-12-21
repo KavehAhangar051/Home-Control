@@ -30,6 +30,7 @@ interface SegmentActionsProps {
   menuPosition: SegmentMenuPosition | null;
   buttonRef: React.RefObject<HTMLButtonElement | null>;
   menuRef: React.RefObject<HTMLDivElement | null>;
+  shapeSettingsContent?: React.ReactNode;
   autoOffMenuProps: {
     showAutoOffMenu: boolean;
     setShowAutoOffMenu: (val: boolean) => void;
@@ -57,6 +58,7 @@ export default function SegmentActions({
   menuPosition,
   buttonRef,
   menuRef,
+  shapeSettingsContent,
   autoOffMenuProps,
 }: SegmentActionsProps) {
   const showSegmentSettingsMenus = usePreferencesStore((state) => state.showSegmentSettingsMenus);
@@ -134,6 +136,7 @@ export default function SegmentActions({
           mode={mode}
           countdown={countdown}
           autoOffMenuProps={autoOffMenuProps}
+          shapeSettingsContent={shapeSettingsContent}
         />
       )}
     </div>

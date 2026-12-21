@@ -1,6 +1,6 @@
 "use client";
 
-import { GripHorizontal, SlidersHorizontal } from "@/components/ui/dashboard-direct-icons";
+import { GripHorizontal } from "@/components/ui/dashboard-direct-icons";
 import { m } from "motion/react";
 import React, { useCallback, useMemo } from "react";
 import { Card } from "@/components/ui/card";
@@ -205,7 +205,7 @@ interface CanvasSegmentHeaderProps {
     autoOffMenuRef: React.RefObject<HTMLDivElement | null>;
   };
   onSelect: (nodeId: string) => void;
-  onToggleShapePanel?: () => void;
+  shapeSettingsContent?: React.ReactNode;
   onStartDrag: (nodeId: string, e: React.PointerEvent<HTMLElement>) => void;
   onRemoveSegment: (id: string) => void;
   onUpdateSegmentMode?: (id: string, mode: "switch" | "push") => void;
@@ -232,7 +232,7 @@ const CanvasSegmentHeader = React.memo(function CanvasSegmentHeader({
   menuRef,
   autoOffMenuProps,
   onSelect,
-  onToggleShapePanel,
+  shapeSettingsContent,
   onStartDrag,
   onRemoveSegment,
   onUpdateSegmentMode,
@@ -287,25 +287,6 @@ const CanvasSegmentHeader = React.memo(function CanvasSegmentHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-1" onPointerDown={STOP_NON_TOUCH_POINTER_DOWN}>
-        {!isLocked && onToggleShapePanel && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleShapePanel();
-            }}
-            aria-pressed={isSelected}
-            aria-label={`تنظیم شکل، جهت و زاویه ${segment.title}`}
-            title="شکل، برآمدگی/تورفتگی، عمودی/افقی و زاویه"
-            className={`inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
-              isSelected
-                ? "border-accent3 bg-accent3/20 text-accent3"
-                : "border-border-color/70 bg-card-bg-solid/80 text-text-muted hover:border-accent3/60 hover:text-text-primary"
-            }`}
-          >
-            <SlidersHorizontal className="size-3" strokeWidth={2} aria-hidden="true" />
-          </button>
-        )}
         {isPlaceholder ? (
           canEditHardware ? (
             <DeleteButton
@@ -333,6 +314,7 @@ const CanvasSegmentHeader = React.memo(function CanvasSegmentHeader({
             buttonRef={buttonRef}
             menuRef={menuRef}
             autoOffMenuProps={autoOffMenuProps}
+            shapeSettingsContent={shapeSettingsContent}
           />
         )}
       </div>
@@ -499,19 +481,6 @@ export default React.memo(function CanvasSegmentNode({
     zIndex,
   ]);
 
-  const [openShapeExpanded, setOpenShapeExpanded] = React.useState(false);
-
-  const handleToggleShapePanel = useCallback(() => {
-    if (isSelected) {
-      setOpenShapeExpanded((expanded) => !expanded);
-      return;
-    }
-
-    // Selecting the segment mounts its floating toolbar; expand its controls on this first click.
-    setOpenShapeExpanded(true);
-    onSelect(nodeId);
-  }, [isSelected, nodeId, onSelect]);
-
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (e.button !== 2) onSelect(nodeId);
@@ -584,8 +553,27 @@ export default React.memo(function CanvasSegmentNode({
             menuRef={menuRef}
             autoOffMenuProps={autoOffMenuProps}
             onSelect={onSelect}
-            onToggleShapePanel={
-              onUpdateShapeConfig && onResetShapeConfig ? handleToggleShapePanel : undefined
+            shapeSettingsContent={
+              !isLocked && onUpdateShapeConfig && onResetShapeConfig ? (
+                <section className="flex flex-col gap-2.5">
+                  <div>
+                    <h3 className="heading-group">شکل، جهت و زاویه سگمنت</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-text-muted">
+                      لبه‌ها، برآمدگی و تورفتگی، جهت نمایش و زاویه این سگمنت را شخصی‌سازی کن.
+                    </p>
+                  </div>
+                  <CanvasSegmentShapeToolbar
+                    nodeId={nodeId}
+                    segmentTitle={segment.title}
+                    supportsOrientation={supportsOrientation}
+                    config={shapeConfig}
+                    defaultExpanded
+                    embedded
+                    onUpdate={onUpdateShapeConfig}
+                    onReset={onResetShapeConfig}
+                  />
+                </section>
+              ) : undefined
             }
             onStartDrag={onStartDrag}
             onRemoveSegment={onRemoveSegment}
@@ -665,17 +653,6 @@ export default React.memo(function CanvasSegmentNode({
           />
         )}
 
-        {!isLocked && isSelected && onUpdateShapeConfig && onResetShapeConfig && (
-          <CanvasSegmentShapeToolbar
-            nodeId={nodeId}
-            segmentTitle={segment.title}
-            supportsOrientation={supportsOrientation}
-            config={shapeConfig}
-            defaultExpanded={openShapeExpanded}
-            onUpdate={onUpdateShapeConfig}
-            onReset={onResetShapeConfig}
-          />
-        )}
       </m.div>
     </div>
   );
