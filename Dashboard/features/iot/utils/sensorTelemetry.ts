@@ -38,7 +38,14 @@ export function recordAnalogInputTelemetryValue(
   value: number | undefined,
   at = Date.now(),
 ): void {
-  if (!isTrackableAnalogInput(segment) || value === undefined || !Number.isFinite(value) || !Number.isFinite(at)) return;
+  if (
+    !isTrackableAnalogInput(segment) ||
+    value === undefined ||
+    !Number.isFinite(value) ||
+    !Number.isFinite(at)
+  ) {
+    return;
+  }
 
   const pin = segment.pin.trim();
   telemetryByPin.set(pin, { value, at });
