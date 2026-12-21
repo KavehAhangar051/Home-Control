@@ -1,65 +1,96 @@
-# طرح معماری نهایی: Persian Lombalo فقط در Android
+# معماری نهایی Voice AI: Persian Lombalo فقط در Android
 
 **تاریخ بازبینی:** ۲۰۲۶-۱۲-۲۱  
-**وضعیت:** تصمیم محصول و طرح مهاجرت؛ پیاده‌سازی هنوز انجام نشده است.
+**وضعیت:** تصمیم محصول و طرح اجرایی تأییدشده؛ پیاده‌سازی در فازهای بعدی انجام می‌شود.  
+**اولویت فنی:** کیفیت و پایداری Always-on، سپس استفاده مجدد از همان موتور در Push-to-Talk.
 
-> **تصمیم قطعی:** تنها موتور تشخیص گفتار محصول Persian Lombalo با runtime کتابخانه TinyASR است و فقط در اپ Native Android وجود دارد. Web و iOS هیچ مدل، runtime، WASM، سرویس تشخیص گفتار، UI فرمان صوتی، permission یا fallback تشخیص گفتار نخواهند داشت. Vosk، Sherpa-ONNX ASR، Android SpeechRecognizer، Apple Speech و Web Speech API در معماری نهایی استفاده نمی‌شوند.
+> **تصمیم قطعی:** تنها موتور ASR محصول Persian Lombalo با runtime کتابخانه TinyASR است و فقط در اپ Native Android اجرا می‌شود. Web و iOS هیچ مدل، runtime، WASM، سرویس تشخیص گفتار، UI فرمان صوتی یا fallback تشخیص گفتار ندارند. Vosk و Sherpa-ONNX به‌عنوان موتور ASR و VAD جایگزین حذف می‌شوند. استثنا: runtime موردنیاز Speaker Verification فعلی فقط برای همان قابلیت اختیاری حفظ می‌شود.
 
-> **گیت انتشار:** TinyASR و Persian Lombalo با GPL-3.0-or-later منتشر شده‌اند، اما مجوز مخزن پروژه MIT است. پیش از توزیع APK/AAB باید مسیر حقوقی/مجوز تعیین تکلیف شود.
+> **VAD همیشه فعال:** هر زمان Always-on فعال است، VAD باید در تمام جریان میکروفون، از جمله سکوت‌ها، فعال بماند و state پیوسته خود را حفظ کند. انتخاب پیش‌فرض، VAD یکپارچه Silero در TinyASR است؛ VAD خارجی فقط در صورت اثبات برتری در benchmark و بدون اجرای هم‌زمان دو VAD قابل بررسی است.
 
-## ۱. تصمیم‌های اصلی
+> **مجوز استفاده:** کاربر تأیید کرده است که مجوز استفاده از Persian Lombalo را در اختیار پروژه دارد. این مجوز گیت مسدودکننده شروع پیاده‌سازی نیست. شرایط و مدرک مجوز و اعلان‌های upstream باید در سوابق انتشار حفظ شوند.
+
+---
+
+## ۱. تصمیم‌های معماری
 
 | موضوع | تصمیم |
 |---|---|
 | پلتفرم Voice AI | فقط Android Native |
-| موتور ASR | TinyASR Rust / C API |
+| موتور اصلی ASR | TinyASR Rust / C API |
 | مدل ASR | Persian Lombalo، فایل en-fa.tzf |
-| زبان Session | fa؛ بدون چندزبانگی |
+| زبان فرمان‌ها | فارسی؛ زبان Session در حالت پیش‌فرض fa |
 | ورودی صوت | 16 kHz، Mono، Float32 در بازه -1 تا 1 |
-| پردازنده | CPU و SIMD؛ بدون GPU |
-| Thread آغازین | 1 |
-| تنظیم کم‌مصرف آغازین | low_cpu=true |
-| Beam آغازین | 4؛ مقایسه با 1 در benchmark |
-| مسیرهای فعال | Push-to-Talk و Always-on با runtime مشترک |
-| Web و iOS | بدون Voice AI، مدل، WASM، permission یا fallback |
-| Speaker Verification مستقل | حذف |
-| VAD همراه TinyASR | Silero طبق وابستگی فعلی upstream؛ بخش ۴ |
-| انتشار | متوقف تا حل مجوز GPL |
+| inference | CPU و SIMD؛ بدون نیاز به GPU |
+| VAD در Always-on | همیشه فعال و stateful؛ VAD یکپارچه TinyASR/Silero به‌عنوان انتخاب اول |
+| مسیرهای اصلی | Always-on در اولویت؛ Push-to-Talk روی همان runtime |
+| Thread، Beam و low_cpu | با benchmark واقعی Always-on تنظیم می‌شوند؛ مقدار ثابت و حدسی نداریم |
+| Speaker Verification | حفظ کامل قابلیت فعلی، اختیاری و مستقل |
+| Web و iOS | بدون Voice AI، مدل، runtime، WASM، UI، permission و fallback |
+| Vosk | حذف کامل از ASR و سرویس‌های Android |
+| Sherpa-ONNX ASR/VAD | حذف از ASR و VAD عمومی |
+| Sherpa-ONNX Speaker Verification | فقط برای اجرای قابلیت اختیاری Speaker Verification مجاز است |
 
-هدف فقط تعویض مدل نیست. همه مسیرهای تشخیص صدا باید به یک خط لوله Native و یک lifecycle مشترک در Android تبدیل شوند. PCM و inference در Native می‌مانند؛ WebView فقط وضعیت، خطا، transcript نهایی و telemetry محدود را دریافت می‌کند.
+هدف این مهاجرت صرفاً تعویض فایل مدل نیست. تمام مسیرهای تشخیص صدا باید به یک خط لوله بومی، یک موتور ASR، یک مدل ASR و یک lifecycle مشترک در Android تبدیل شوند. هیچ fallback پنهانی به موتور دیگر مجاز نیست.
 
 ## ۲. قرارداد پلتفرم‌ها
 
 ### Android
 
-تمام قابلیت‌های Voice AI فقط در اپ Android ارائه می‌شوند: Push-to-Talk، Always-on، wake word مانند «هی خانه»، گفتار فارسی رسمی/محاوره‌ای، context biasing محدود، normalization، intent matching، guardهای مکالمه، بررسی مجوز و dispatcher.
+تمام قابلیت‌های Voice AI فقط در اپ Native Android ارائه می‌شوند:
 
-AudioRecord، بافر صوت، inference و lifecycle مدل در Native قرار می‌گیرند. PTT و Always-on باید از همان Model instance و runtime استفاده کنند و هرگز هم‌زمان دو AudioRecord نسازند.
+- Always-on با صفحه روشن و خاموش، مطابق محدودیت‌های Android؛
+- VAD همیشه فعال در تمام مدت فعال بودن Always-on؛
+- تشخیص زنده، streaming و full-context re-decode با Persian Lombalo؛
+- wake word قابل تنظیم مانند «هی خانه»؛
+- فرمان‌های فارسی رسمی و محاوره‌ای؛
+- context biasing محدود برای نام اتاق‌ها، گروه‌ها و segmentهای مجاز؛
+- punctuation، واژه‌های نهایی و timestampهای مدل، در صورت ارائه مدل/runtime؛
+- تشخیص پایان نوبت با end-of-turn head؛
+- guard مکالمه، بررسی دسترسی کاربر و dispatcher فعلی؛
+- Speaker Verification اختیاری، با مدل و تنظیمات فعلی.
+
+AudioRecord، تبدیل PCM، VAD، inference و lifecycle مدل در Native قرار می‌گیرند. WebView فقط وضعیت، transcript نهایی، خطا و telemetry کم‌حجم را می‌گیرد.
 
 ### Web
 
-Web/PWA فاقد دکمه و تنظیمات Voice AI است. SpeechRecognition، webkitSpeechRecognition، getUserMedia و AudioWorklet برای فرمان صوتی اجرا نمی‌شوند. هیچ مدل TZF، VAD، WASM یا ASR chunk دانلود یا load نمی‌شود. fallback مرورگر یا سرویس ابری هم وجود ندارد.
+Web/PWA فاقد Voice AI است:
+
+- دکمه، پنل، تنظیمات و onboarding فرمان صوتی نمایش داده نمی‌شود.
+- SpeechRecognition و webkitSpeechRecognition استفاده نمی‌شوند.
+- getUserMedia و AudioWorklet برای Voice AI اجرا نمی‌شوند.
+- مدل TZF، VAD، WASM یا chunk تشخیص گفتار دانلود، cache، import یا load نمی‌شود.
+- هیچ fallback مرورگر یا سرویس ابری برای تبدیل صدا به متن وجود ندارد.
+
+قابلیت‌های عادی داشبورد و کنترل دستی IoT بدون تغییر می‌مانند.
 
 ### iOS
 
-iOS فاقد Voice AI است. پلاگین IOSSpeechRecognition، Apple Speech Framework و SFSpeechRecognizer استفاده نمی‌شوند. wrapper/helper گفتار iOS، مدل، runtime، permission و fallback تشخیص گفتار نباید در خروجی iOS باشد.
+iOS نیز فاقد Voice AI است:
+
+- پلاگین IOSSpeechRecognition و Apple Speech Framework استفاده نمی‌شوند.
+- SFSpeechRecognizer و هر fallback تشخیص گفتار سیستم اجرا نمی‌شود.
+- مدل، runtime، VAD، WASM یا permission مخصوص Voice AI در iOS وجود ندارد.
+- wrapper/helper تشخیص گفتار iOS از مسیر runtime حذف می‌شود.
 
 ### اثبات جداسازی
 
-مخفی‌کردن UI کافی نیست. تست build و runtime باید ثابت کند Web/iOS هیچ dynamic import، plugin call، chunk، WASM، فایل مدل، native ASR library یا درخواست شبکه مربوط به Voice AI ندارند. build مخصوص Android فقط assetها و bridge لازم Android را بسته‌بندی می‌کند.
+مخفی‌کردن UI کافی نیست. تست build و runtime باید ثابت کند Web/iOS هیچ dynamic import، plugin call، chunk، WASM، مدل، native ASR library یا درخواست شبکه مربوط به Voice AI ندارند. build مخصوص Android فقط bridge و دارایی‌های لازم Android را بسته‌بندی می‌کند.
 
-## ۳. مشخصات و نتایج Persian Lombalo
+---
 
-Persian Lombalo مدل Zipformer2 / RNN-T با حدود ۶۰ میلیون پارامتر است که از Shenava-Rizeh-v1.5 فاین‌تیون شده و وزن‌های ترکیبی INT4/INT8 دارد. فایل اصلی 34.62 MB است و برای inference محلی CPU با TinyASR طراحی شده. این فایل، مدل ONNX مستقل یا checkpoint استاندارد Transformers نیست.
+## ۳. Persian Lombalo و قابلیت‌هایی که باید حفظ شوند
+
+Persian Lombalo مدل Zipformer2 / RNN-T با حدود ۶۰ میلیون پارامتر است که از Shenava-Rizeh-v1.5 فاین‌تیون شده و وزن‌های ترکیبی INT4/INT8 دارد. فایل ASR حدود 34.62 MB است و برای inference محلی CPU با TinyASR طراحی شده است.
 
 منابع:
 - Model card: https://huggingface.co/lombalo/persian-lombalo
 - README فارسی: https://huggingface.co/lombalo/persian-lombalo/blob/main/README.fa.md
 - فایل مدل: https://huggingface.co/lombalo/persian-lombalo/blob/main/en-fa.tzf
 
-### Neyshekar v6 — نتایج منتشرشده
+### نتایج Neyshekar v6
 
-آزمون held-out شامل ۲۱۴۹ نمونه و حدود ۳٫۸۷۶ ساعت صوت بوده است:
+مدل‌کارت، آزمون held-out شامل ۲۱۴۹ نمونه و حدود ۳٫۸۷۶ ساعت صوت را گزارش می‌کند:
 
 | مدل | WER (%) | CER (%) | RTF |
 |---|---:|---:|---:|
@@ -69,7 +100,7 @@ Persian Lombalo مدل Zipformer2 / RNN-T با حدود ۶۰ میلیون پار
 
 WER مدل Lombalo در همان آزمون حدود ۵۴٫۵٪ کمتر از baseline گزارش شده است. RTF منتشرشده معادل حدود 90.07 برابر بلادرنگ است.
 
-**محدودیت شواهد:** نتایج self-reported هستند؛ Neyshekar عمدتاً گفتار خوانده‌شده است؛ CPU آزمون مشخص نشده؛ هر سه مدل با fa، چهار Thread و Silero VAD ارزیابی شده‌اند. RTF زمان پردازش فایل است، نه latency زنده، CPU، RAM یا باتری. بنابراین دقت مکالمه محاوره‌ای، نویز تلویزیون، فاصله زیاد و فرمان واقعی خانه باید جداگانه روی دستگاه ما سنجیده شود.
+**محدودیت شواهد:** این نتایج توسط منتشرکننده گزارش شده‌اند؛ Neyshekar عمدتاً گفتار خوانده‌شده است؛ CPU آزمون مشخص نشده؛ هر سه مدل با fa، چهار Thread و Silero VAD آزمایش شده‌اند. RTF زمان پردازش فایل است، نه latency زنده، CPU، RAM یا باتری. دقت مکالمه محاوره‌ای، نویز تلویزیون، فاصله زیاد و فرمان واقعی خانه باید جداگانه روی گوشی‌های ما سنجیده شود.
 
 ### فایل و checksum
 
@@ -79,142 +110,265 @@ WER مدل Lombalo در همان آزمون حدود ۵۴٫۵٪ کمتر از ba
 | SHA-256 مدل ASR | ab1d1a7c78eab2c372800789cb4a2e45f0b74564e860d392cd15bc345f839731 |
 | silero_vad.onnx | حدود 2.2 MB طبق Model card؛ revision و checksum باید pin شوند |
 
-نام فایل en-fa.tzf به معنی فعال‌کردن انگلیسی نیست. در محصول، Session فقط با fa ساخته می‌شود. زبان واقعی مدل باید از API خوانده شود؛ اگر fa موجود نبود، load fail شود و زبان دیگری حدس زده نشود.
+نام فایل en-fa.tzf به معنی فعال‌کردن انگلیسی نیست. برای فرمان فارسی، fa حالت پیش‌فرض است. اگر تشخیص گفتار ترکیبی فارسی/انگلیسی موردنیاز شد، حالت fa در برابر en,fa باید روی corpus واقعی مقایسه شود؛ چندزبانه‌کردن می‌تواند هزینه full-context را افزایش دهد.
 
-## ۴. محدودیت مهم: Silero VAD
+### قابلیت‌های هسته‌ای که نباید حذف یا غیرفعال شوند
 
-| جزء | نقش | تصمیم |
-|---|---|---|
-| Persian Lombalo | متن گفتار فارسی | تنها مدل ASR |
-| TinyASR | runtime تشخیص گفتار | تنها موتور ASR |
-| Silero VAD | تشخیص گفتار/سکوت | وابستگی داخلی فعلی TinyASR |
-| Speaker Embedding | شناسایی گوینده | حذف |
-| tinylid | تشخیص زبان | خاموش |
-| tinypar | قالب‌بندی متن بلند | خاموش |
-| Persian LM خارجی | تصحیح/تکمیل | استفاده نمی‌شود |
+در پیاده‌سازی محصول باید قابلیت‌های هسته‌ای مدل و TinyASR حفظ و قابل استفاده باشند:
 
-**با API فعلی upstream TinyASR نمی‌توان فقط فایل Lombalo را load کرد.** پیاده‌سازی Rust در Models::load هر دو فایل ASR و silero_vad.onnx را بارگذاری می‌کند و Vad::from_onnx بخشی از مسیر ساخت Models است. پس تعریف پیش‌فرض «فقط Persian Lombalo» یعنی تنها مدل ASR و تنها موتور تشخیص متن Lombalo/TinyASR است و Silero فقط dependency داخلی VAD است.
+1. **Streaming recognition:** متن زنده هنگام صحبت برای نمایش و تشخیص wake word.
+2. **Full-context re-decode:** بازپردازش متن باز در مکث‌ها با مدل کامل و beam search.
+3. **End-of-turn head:** استفاده از head مدل برای تصمیم پایان نوبت، نه صرفاً timer ثابت.
+4. **Integrated VAD:** پردازش گفتار/سکوت با VAD stateful در تمام جریان Always-on.
+5. **Word events و timestamps:** حفظ زمان‌بندی و ترتیب واژه‌ها، در صورت ارائه API.
+6. **Punctuation و قواعد نوشتاری زبان:** خروجی نهایی مدل بدون حذف قابلیت‌های قالب‌بندی داخلی آن.
+7. **Context biasing:** تزریق محدود و کنترل‌شده نام اتاق‌ها، گروه‌ها و segmentهای مجاز.
+8. **Final transcription:** دریافت نتیجه نهایی و اصلاح‌شده برای matching فرمان.
 
-اگر شرط محصول حذف حتی Silero و داشتن دقیقاً یک مدل عصبی است، TinyASR upstream بدون تغییر با آن سازگار نیست. باید یک fork کنترل‌شده بسازیم و VAD عصبی را با VAD قطعی مبتنی بر انرژی، ZCR، hysteresis و pre-roll جایگزین کنیم؛ این تغییر نیازمند اصلاح runtime و benchmark حفظ هجای اول، endpointing، far-field و false trigger است. این تصمیم باید پیش از مهاجرت Always-on روشن شود.
+این قابلیت‌ها باید در تست integration بررسی شوند؛ صرف load شدن فایل مدل به معنی فعال بودن همه مسیرهای بالا نیست.
 
-## ۵. وضعیت فعلی سورس و مسیرهای مهاجرت
+### افزونه‌های اختیاری TinyASR
+
+tinylid برای تشخیص خودکار زبان و tinypar برای قالب‌بندی متن طولانی، افزونه‌های جداگانه‌اند و جزء وزن‌های Persian Lombalo نیستند. برای فرمان کوتاه فارسی، زبان می‌تواند fa ثابت باشد و paragraph formatting معمولاً کاربردی ندارد. این دو نباید به‌عنوان قابلیت هسته‌ای Lombalo معرفی شوند یا بی‌دلیل به مسیر Always-on اضافه شوند؛ اگر سناریوی واقعی code-switch یا متن بلند نیازشان را ثابت کرد، جداگانه benchmark می‌شوند.
+
+---
+
+## ۴. VAD: همیشه فعال در Always-on
+
+VAD یک نیاز قطعی محصول است، نه یک گزینه قابل خاموش‌کردن در Always-on.
+
+### انتخاب پیش‌فرض
+
+از VAD یکپارچه Silero در runtime TinyASR استفاده می‌کنیم، چون:
+
+- با Session زنده TinyASR ادغام شده است؛
+- state خود را بین chunkهای صوتی حفظ می‌کند؛
+- جریان گفتار و سکوت را برای re-decode و end-of-turn فراهم می‌کند؛
+- از اجرای یک VAD مستقل موازی و تکرار inference جلوگیری می‌کند؛
+- فایل silero_vad.onnx از ابتدا dependency شناخته‌شده runtime است.
+
+در upstream فعلی TinyASR، Models::load هم TZF و هم silero_vad.onnx را بارگذاری می‌کند و Session، VAD را روی chunkهای ۵۱۲ نمونه‌ای اجرا می‌کند. در 16 kHz، هر chunk معادل ۳۲ ms است.
+
+### قرارداد Always-on
+
+وقتی کاربر Always-on را روشن می‌کند:
+
+1. VAD از ابتدای capture تا پایان سرویس فعال می‌ماند.
+2. state مربوط به VAD بین chunkها و سکوت‌های متوالی reset نمی‌شود، مگر در پایان/restart واقعی Session.
+3. همه نمونه‌های صوتی، شامل silence، باید به timeline صحیح Session برسند.
+4. هیچ gate خارجی نباید فریم‌های سکوت را طوری حذف کند که VAD یا end-of-turn اطلاعات زمانی خود را از دست بدهند.
+5. pre-roll باید هجای اول را حفظ کند.
+6. مرزبندی utterance از VAD و end-of-turn head استفاده کند؛ timeout صرفاً نقش safety fallback دارد.
+7. در حالت سکوت، رفتار batching و اولویت Thread می‌تواند کم‌مصرف شود، اما VAD نباید خاموش یا از جریان حذف شود.
+
+**نکته عملکردی:** فعال بودن VAD به معنی خواب کامل ASR نیست. Session زنده TinyASR یک streaming pass نیز روی جریان صوت انجام می‌دهد. VAD به تشخیص گفتار/سکوت و مدیریت re-decode/پایان نوبت کمک می‌کند؛ بنابراین مصرف CPU و باتری Always-on باید با خود جریان واقعی سنجیده شود.
+
+### VAD خارجی
+
+VAD خارجی فقط زمانی بررسی می‌شود که benchmark ثابت کند در دقت far-field، false trigger، latency یا مصرف انرژی برتری واقعی دارد. اجرای هم‌زمان VAD داخلی و خارجی روی یک جریان مجاز نیست، مگر یک آزمایش کنترل‌شده که هدفش مقایسه باشد. در محصول نهایی فقط یک VAD فعال وجود دارد.
+
+VAD مبتنی بر Sherpa که اکنون در پروژه وجود دارد، از مسیر ASR/VAD نهایی حذف می‌شود؛ VAD پیش‌فرض محصول همان VAD یکپارچه TinyASR است.
+
+---
+
+## ۵. Speaker Verification اختیاری — حفظ شود
+
+Speaker Verification فعلی نباید حذف شود. این قابلیت یک مسیر مستقل و اختیاری است و در کنار Persian Lombalo باقی می‌ماند.
+
+| جزء | تصمیم |
+|---|---|
+| قابلیت Speaker Verification | حفظ |
+| مدل speaker_embedding.onnx | حفظ |
+| پروفایل‌های گوینده | حفظ |
+| تنظیم فعال/غیرفعال و حالت‌های موجود | حفظ |
+| اجرای پیش‌فرض | خاموش، مطابق تنظیم فعلی کاربر |
+| زمان اجرا | فقط پس از utterance نهایی و فقط اگر کاربر فعالش کرده باشد |
+| پردازش هر chunk از میکروفون | ممنوع؛ برای جلوگیری از هزینه دائمی |
+| کاربرد Sherpa-ONNX | فقط Speaker Embedding / Verification؛ نه ASR یا VAD |
+
+پیاده‌سازی فعلی Speaker Verification از APIهای Sherpa-ONNX برای SpeakerEmbeddingExtractor و SpeakerEmbeddingManager استفاده می‌کند. چون کاربر حفظ این قابلیت را خواسته، وابستگی حداقلی Sherpa-ONNX که برای همین مسیر لازم است باقی می‌ماند؛ اما هیچ Sherpa OfflineRecognizer، مدل ASR، مدل NeMo، Transducer، CTC یا VAD متعلق به Sherpa در اپ باقی نمی‌ماند.
+
+این استثنا باید در معماری، dependency audit و تست‌ها صریح باشد. اگر در آینده بخواهیم Sherpa را حتی از مسیر Speaker Verification حذف کنیم، باید ابتدا همان قابلیت را بدون افت دقت به runtime مستقل دیگری منتقل کنیم؛ حذف مستقیم آن مجاز نیست.
+
+Speaker Verification نباید:
+- باعث بازشدن AudioRecord دوم شود؛
+- در هر فریم یا در زمان سکوت اجرا شود؛
+- مانع کارکرد ASR در صورت خاموش بودن تنظیم آن شود؛
+- جایگزین login، role authorization یا guard سخت‌افزار شود.
+
+برای اجرای آن از صوت نهایی همان utterance و با lifecycle کنترل‌شده استفاده شود. مدل Speaker Verification فقط وقتی فعال/بارگذاری شود که کاربر آن قابلیت را روشن کرده و مدل لازم نصب باشد.
+
+---
+
+## ۶. وضعیت فعلی سورس و مسیرهای مهاجرت
 
 | مسیر فعلی | وضعیت فعلی | مقصد |
 |---|---|---|
-| Web / PTT | Web Speech API | حذف Voice AI |
-| Android / PTT | مسیرهای تشخیص گفتار/مدل انتخابی فعلی | TinyASR + Lombalo |
-| Android / Always-on | Foreground Service مبتنی بر Vosk | TinyASR + Lombalo |
-| iOS / PTT | wrapper/helper برای Apple Speech | حذف Voice AI |
-| Speaker Verification | Sherpa-ONNX و speaker_embedding.onnx | حذف |
+| Web / PTT | Web Speech API | حذف کامل Voice AI |
+| Android / PTT | مسیرهای engine/model انتخابی فعلی | Persian Lombalo + TinyASR |
+| Android / Always-on | Foreground Service مبتنی بر Vosk | Persian Lombalo + TinyASR + VAD دائم |
+| iOS / PTT | wrapper/helper برای Apple Speech | حذف کامل Voice AI |
+| Sherpa ASR | موتور و Model Store تشخیص گفتار | حذف |
+| Sherpa VAD | VAD جداگانه مبتنی بر Sherpa | حذف از مسیر ASR؛ استفاده از VAD داخلی TinyASR |
+| Speaker Verification | Sherpa-ONNX و speaker_embedding.onnx | حفظ به‌صورت اختیاری |
 | Intent Matching و dispatcher | منطق فارسی، مجوز و transport فعلی | حفظ |
 
-فایل‌های مهم:
-- features/iot/hooks/useVoiceCommand.ts — انتخاب runtime بر اساس پلتفرم؛ باید Android-only شود.
-- features/iot/hooks/androidVoiceRecognitionHelpers.ts — مسیر PTT فعلی Android؛ با bridge جدید جایگزین شود.
+### فایل‌های فعلی مهم
+
+- features/iot/hooks/useVoiceCommand.ts — انتخاب runtime بر اساس پلتفرم؛ باید به Android-only تبدیل شود.
+- features/iot/hooks/androidVoiceRecognitionHelpers.ts — مسیر دستی فعلی Android؛ با bridge جدید Lombalo جایگزین شود.
 - features/iot/hooks/iosVoiceRecognitionHelpers.ts و lib/capacitor/ios-speech-recognition.ts — نباید load شوند.
-- features/iot/hooks/voiceRecognitionHelpers.ts — Web Speech؛ برای Voice AI حذف شود.
+- features/iot/hooks/voiceRecognitionHelpers.ts — wrapper Web Speech؛ برای Voice AI حذف شود.
 - features/iot/hooks/useAlwaysOnVoiceBridge.ts — bridge اندروید به تطبیق و dispatcher؛ حفظ شود.
-- scripts/native/always-on-voice-service.mjs — template سرویس Vosk؛ به TinyASR تبدیل شود.
+- scripts/native/always-on-voice-service.mjs — template سرویس Vosk؛ به سرویس پیوسته TinyASR تبدیل شود.
 - scripts/native/kotlin-voice-engine.mjs — DSP، normalization و telemetry؛ بخش‌های مستقل قابل reuse هستند.
-- scripts/native/sherpa-asr-engine.mjs و scripts/native/speaker-verification.mjs — از معماری نهایی حذف شوند.
-- scripts/prepare-android.mjs — تولید و ثبت TinyASR JNI در Android.
+- scripts/native/sherpa-asr-engine.mjs — موتور Sherpa ASR و Model Store آن؛ حذف شود.
+- scripts/native/silero-vad-gate.mjs — VAD جداگانه مبتنی بر Sherpa؛ از مسیر ASR حذف شود.
+- scripts/native/speaker-verification.mjs و lib/capacitor/speaker-verification.ts — حفظ؛ تنظیمات و Model Manager اختیاری آن حذف نشود.
+- scripts/prepare-android.mjs — تولید و ثبت TinyASR JNI؛ همچنین تولید/ثبت بخش Speaker Verification حفظ شود.
 - scripts/prepare-ios.mjs و docs/IOS-VOICE-RECOGNITION.md — با تصمیم Android-only هم‌راستا شوند.
-- docs/ANDROID-VOSK-SPEECH-MODELS.md و docs/VOICE-AI-GUIDE.md — بعد از cutover بازنویسی یا منسوخ شوند.
+- docs/ANDROID-VOSK-SPEECH-MODELS.md و docs/VOICE-AI-GUIDE.md — پس از cutover بازنویسی یا منسوخ شوند.
 - docs/AI-HARDWARE-ACTION-BOUNDARY.md — بدون کاهش یا bypass حفظ شود.
 
 در main فعلی ادغام TinyASR/Persian Lombalo وجود ندارد؛ این سند طرح است، نه ادعای پیاده‌سازی.
 
-## ۶. معماری هدف Android-only
+---
+
+## ۷. معماری هدف Android-only
 
 ~~~mermaid
 flowchart TD
-    A[Android Capacitor App] --> B[Android Native Voice Plugin]
+    A[Android Capacitor App] --> B[One Android Native Voice Plugin]
     B --> C[Single AudioRecord Owner]
     C --> D[PCM 16 kHz Mono]
-    D --> E[Low-cost Acoustic Gate + Pre-roll]
-    E --> F[PCM16 to Float32 Reusable Buffer]
-    F --> G[One TinyASR Models Instance]
-    G --> H[Persian Lombalo TZF + Required VAD]
-    G --> I[Partial / Commit / EOU Events]
-    I --> J[Final Utterance Boundary]
-    J --> K[Persian Normalization + Intent Matching]
-    K --> L[Conversation + Authorization Guards]
-    L --> M[Existing Command Dispatcher]
-    M --> N[MQTT / WebSocket / BLE]
-    P[Web] --> Q[No Voice AI / No Model]
-    R[iOS] --> S[No Voice AI / No Model]
+    D --> E[Reusable Float32 Buffer]
+    E --> F[One TinyASR Models Instance]
+    F --> G[Persian Lombalo Streaming ASR]
+    F --> H[Silero VAD - Always Active]
+    G --> I[Partial / Commit / Full-context Re-decode]
+    H --> J[Speech / Silence State]
+    I --> K[End-of-turn Head + Final Utterance]
+    J --> K
+    K --> L[Persian Normalization + Context Matching]
+    L --> M[Intent / Negation / Conversation Guards]
+    M --> N[Optional Speaker Verification]
+    N --> O[Authorization + Hardware Safety Boundary]
+    O --> P[Existing Command Dispatcher]
+    P --> Q[MQTT / WebSocket / BLE]
+    R[Web] --> S[No Voice AI / No Model]
+    T[iOS] --> U[No Voice AI / No Model]
 ~~~
 
-### Native Runtime
+### مرزبندی مسئولیت‌ها
+
+1. Android Native تنها مالک AudioRecord، بافر، VAD و runtime مدل ASR است.
+2. Persian Lombalo/TinyASR فقط متن و رویدادهای تشخیص را تولید می‌کند؛ هیچ فرمان IoT اجرا نمی‌کند.
+3. Silero VAD در تمام جریان Always-on فعال است و state بین chunkها حفظ می‌شود.
+4. normalizer و intent matcher فعلی مقصد و معنی فرمان را تعیین می‌کنند.
+5. Speaker Verification فقط در صورت فعال‌بودن توسط کاربر و روی utterance نهایی اجرا می‌شود.
+6. authorization و guardهای سخت‌افزاری پیش از dispatcher اجرا می‌شوند.
+7. Web و iOS هیچ اتصال runtime به این زنجیره ندارند.
+
+---
+
+## ۸. Native Runtime و lifecycle
 
 یک ماژول مستقل PersianLombaloEngine/TinyAsrVoiceEngine در scripts/native/ ساخته شود:
 
-- Rust C API برای Android targetها cross-compile و از طریق NDK/CMake به JNI وصل شود.
-- Kotlin/Java فقط lifecycle، permission، AudioRecord و event bridge را کنترل کند.
-- عملیات load، inference و release روی executor پس‌زمینه باشد.
-- از tinyasr_load_file() برای load فایل‌محور استفاده شود.
-- یک Models instance بین PTT و Always-on reuse شود.
-- برای هر stream یک Session مستقل ساخته شود.
-- PCM و eventهای پرتعداد در Native بمانند؛ JavaScript فقط رویدادهای ضروری را دریافت کند.
-- header، binary و مدل باید از revisionهای سازگار باشند؛ نسخه tinyasr_version() و پشتیبانی TZF3 هنگام startup/build بررسی شوند.
+- Rust C API برای Android ABIها cross-compile و از طریق NDK/CMake به JNI وصل شود.
+- Kotlin/Java lifecycle، permission، AudioRecord و event bridge را مدیریت کند.
+- عملیات load، inference و release روی executor بومی پس‌زمینه باشد.
+- از tinyasr_load_file() استفاده شود تا فایل خام مدل بی‌دلیل کنار وزن‌های packed در RAM نگه داشته نشود.
+- یک Models instance برای ASR بین Always-on و PTT reuse شود.
+- برای جریان زنده یک Session پایدار استفاده شود؛ Session نباید برای هر frame یا هر partial دوباره ساخته شود.
+- state مربوط به VAD در طول سکوت و گفتار حفظ شود.
+- PTT هنگام شروع، سرویس Always-on را با handoff امن pause کند و پس از پایان برگرداند؛ هیچ‌وقت دو AudioRecord موازی نسازد.
+- PCM و eventهای پرتعداد در Native پردازش شوند؛ فقط eventهای ضروری از JNI/Capacitor عبور کنند.
+- load failure، مدل ناسازگار یا checksum اشتباه به fallback موتور دیگر منجر نشود؛ Voice AI خطای روشن بدهد و هیچ فرمانی اجرا نکند.
 
-commit ثبت‌شده در Model card برای benchmark Lombalo:
+commit مرجع benchmark مدل Lombalo:
 074a32767c4e9a1088355399156372b38ee09354
 
-این commit مرجع آزمایش سازنده است. پیش از استفاده باید C API، header، نسخه مدل و ABIهای Android در یک prototype تأیید و pin شوند.
+این commit باید در prototype از نظر C API، tinyasr_version، پشتیبانی TZF3، header و ABIهای Android تأیید شود؛ سپس نسخه دقیق runtime و مدل pin شوند. تغییرات upstream پس از pin باید با تست سازگاری وارد شوند، نه با استفاده خودکار از latest.
 
 ### صوت و Session
 
-قرارداد ورودی: 16 kHz، Mono، Float32، بازه [-1,1]. اگر AudioRecord خروجی PCM16 دارد، تبدیل در Native با بافر reuse انجام شود؛ resampling واقعی لازم است و تغییر metadata نرخ نمونه‌برداری کافی نیست. frame فعلی 512 نمونه‌ای (۳۲ ms) نقطه شروع است، نه مقدار قطعی.
+قرارداد ورودی: 16 kHz، Mono، Float32، بازه [-1,1]. اگر AudioRecord خروجی PCM16 دارد، تبدیل در Native با بافر قابل reuse انجام شود. اگر نرخ ورودی دستگاه متفاوت است، resampling واقعی لازم است؛ تغییر metadata کافی نیست.
 
-رویدادهای مهم TinyASR:
-- partial: متن موقت؛ فقط برای UI.
-- commit: واژه قطعی‌شده.
-- eou: تشخیص پایان نوبت.
-- finish/error: بستن امن جریان و آزادسازی منابع.
+TinyASR در Session زنده streaming، partial، commit، full-context re-decode و end-of-turn event تولید می‌کند. partial فقط برای نمایش وضعیت است. **هیچ partial یا متن ناقص نباید فرمان اجرا کند.** Dispatch فقط پس از پایان معتبر utterance، transcript نهایی، normalization، intent/target matching، authorization و guardهای ایمنی ممکن است.
 
-**هیچ partial یا متن ناقص نباید فرمان اجرا کند.** dispatch فقط پس از transcript نهایی، مرز utterance معتبر، normalization، intent/target matching، authorization و guardهای ایمنی ممکن است.
+---
 
-PTT باید Always-on را pause کند و پس از پایان برگرداند؛ هرگز دو AudioRecord هم‌زمان ساخته نشود.
+## ۹. تنظیمات کیفیت، سرعت و مصرف انرژی
 
-## ۷. تنظیمات آغازین و راهبرد باتری
+تنظیم نهایی از benchmark Always-on انتخاب می‌شود؛ هیچ مقدار واحدی نباید بدون اندازه‌گیری به‌عنوان بهترین حالت اعلام شود.
 
-| پارامتر | مقدار آغازین |
-|---|---|
-| model | Persian Lombalo en-fa.tzf |
-| language | fa |
-| threads | 1 |
-| low_cpu | true |
-| beam | 4؛ مقایسه با 1 |
-| tinylid / tinypar / Persian LM | خاموش |
-| GPU | استفاده نمی‌شود |
+| پارامتر | baseline آزمایش | مقایسه لازم |
+|---|---|---|
+| Model | Persian Lombalo | ثابت |
+| Language | fa | fa در برابر en,fa فقط در صورت نیاز code-switch |
+| VAD | Silero داخلی TinyASR | باید همیشه فعال باشد؛ external VAD فقط برای آزمایش مقایسه‌ای |
+| Threads | 1 | 2 و تعداد مناسب هسته‌های performance |
+| Beam | 4 | 1، 4 و مقدار بالاتر در صورت پشتیبانی/فایده |
+| low_cpu | false برای reference کیفیت | true برای اندازه‌گیری مصرف/latency |
+| Stream | فعال | بدون حذف سکوت از timeline |
+| Full-context re-decode | فعال | cadence و هزینه در مکث‌ها اندازه‌گیری شود |
+| End-of-turn head | فعال | زمان و false endpoint سنجیده شود |
+| Context biasing | فعال با فهرست محدود | بدون bias، bias محدود و سطح‌های مختلف مقایسه شوند |
+| Word times / punctuation | حفظ | در خروجی نهایی و پردازش بررسی شوند |
 
-low_cpu=true تضمین مصرف مشخص نیست. یک Thread و عدم pin کردن به big core نقطه شروع است؛ افزایش Thread یا pin فقط بر اساس benchmark مجاز است.
+نکات tuning:
 
-کم‌مصرف‌ترین حالت Push-to-Talk با میکروفون خاموش در انتظار است. Always-on هزینه باتری دارد. برای کنترل هزینه:
-- گیت آکوستیک عددصحیح قبل از inference؛
-- pre-roll برای حفظ هجای اول؛
-- batch و buffer قابل reuse؛
-- low_cpu؛
-- pause در Power Saver، باتری بحرانی و تماس؛
-- یک مالک AudioRecord.
+- streaming pass در TinyASR برای متن زنده greedy است؛ beam روی full-context pass اثر دارد.
+- low_cpu=true می‌تواند تعداد/فاصله re-decodeهای میانی و دفعات بررسی end-of-turn را کم کند و latency پایان نوبت را تغییر دهد. بنابراین برای reference کیفیت و responsiveness ابتدا low_cpu=false سنجیده شود؛ سپس low_cpu=true با دقت/باتری مقایسه شود.
+- Thread بیشتر ممکن است latency را کاهش دهد، اما انرژی و peak CPU را تغییر می‌دهد. یک Thread، دو Thread و تعداد مناسب coreهای performance روی دستگاه واقعی مقایسه شوند.
+- pin کردن Thread به big core فقط در صورت بهبود end-to-end تأیید می‌شود؛ سرعت بیشترِ inference به‌تنهایی معیار کافی نیست.
+- Context biasing باید فقط نام‌های مرتبط و مجاز همان خانه را بگیرد؛ context زیاد یا bias تهاجمی ممکن است false match ایجاد کند.
+- هیچ‌کدام از قابلیت‌های اصلی recognition مانند streaming، full-context، EOU یا VAD برای صرفاً کوچک‌کردن benchmark خاموش نشوند. تنظیمات مصرفی باید بعداً و با آزمون A/B انتخاب شوند.
 
-VAD داخلی برای endpointing به فریم‌های Session نیاز دارد. حذف کورکورانه فریم سکوت می‌تواند endpointing را خراب کند. start/resume، pre-roll، silence، finish و EOU باید با فایل صوتی واقعی آزمایش شوند. TinyASR wake-word engine اختصاصی نیست؛ «هی خانه» از transcript و matching فعلی استخراج می‌شود. نباید وعده مصرف Always-on نزدیک صفر داد یا برای wake word مدل AI دوم اضافه کرد.
+---
 
-## ۸. Model Manager و امنیت نصب
+## ۱۰. Always-on: مسیر اصلی طراحی و اعتبارسنجی
 
-مدل به‌صورت پیش‌فرض داخل APK/AAB قرار نگیرد. اپ Android می‌تواند آن را از revision pin‌شده دریافت کند یا از طریق file picker وارد کند؛ پس از نصب موفق، transcription کاملاً آفلاین باشد.
+Always-on معیار اصلی کیفیت محصول است. PTT مسیر ساده‌تر و استفاده مجدد از همان runtime خواهد بود؛ موفقیت PTT به‌تنهایی اثبات موفقیت Always-on نیست.
 
-قواعد:
-1. manifest شامل engine commit، model revision، VAD revision، زبان، اندازه، SHA-256 و مجوز باشد.
+### رفتار مورد انتظار
+
+- یک Foreground Service و یک AudioRecord مالک جریان باشند.
+- TinyASR Models یک بار load شود و Session زنده در مدت فعال بودن سرویس reuse شود.
+- VAD هر chunk از جمله silence را دریافت و state خود را حفظ کند.
+- streaming ASR برای کشف wake word و transcript زنده از جریان استفاده کند.
+- pre-roll ابتدای گفتار و wake word را حفظ کند.
+- full-context re-decode و end-of-turn head متن را اصلاح و پایان فرمان را تعیین کنند.
+- بعد از EOU، متن نهایی به matching و guardها برسد.
+- سرویس بتواند چند فرمان متوالی، مکث طولانی، سکوت طولانی، صفحه خاموش، resume و تغییر lifecycle را بدون ساخت مدل/AudioRecord موازی مدیریت کند.
+- وقتی Speaker Verification روشن است، فقط utterance نهایی بررسی شود؛ در حالت خاموش هیچ هزینه inference مربوط به آن وجود نداشته باشد.
+
+### Wake word
+
+TinyASR موتور wake-word اختصاصی نیست. «هی خانه» از خروجی زنده ASR و matching فعلی استخراج می‌شود. باید هر دو حالت یک‌نفس و مکث بین wake word و فرمان آزمایش شوند. Wake word نباید به‌تنهایی dispatcher را فعال کند؛ پس از wake، فرمان کامل باید به‌عنوان utterance معتبر پردازش شود.
+
+### VAD و سکوت
+
+گیت آکوستیک سبک می‌تواند برای تنظیم اندازه read batch و اولویت پردازش استفاده شود، اما نباید silence را از timelineی که VAD و end-of-turn به آن نیاز دارند حذف کند. اگر بهینه‌سازی خاصی برای skip کردن inference اضافه شد، باید به‌صورت آزمایش جدا و با اثبات حفظ state، زمان‌بندی و endpointing انجام شود.
+
+---
+
+## ۱۱. Model Manager و مجوز استفاده
+
+مجوز استفاده از Persian Lombalo بنا بر تأیید کاربر در اختیار پروژه است؛ بنابراین این مورد مانع شروع فنی نیست. شرایط grant و مدرک آن باید در سوابق داخلی انتشار بمانند. اعلان‌های upstream، attribution و شرایطی که در grant یا مجوزهای وابستگی تصریح شده‌اند حفظ شوند.
+
+مدل به‌صورت پیش‌فرض داخل APK/AAB قرار نگیرد تا اندازه APK و چرخه انتشار مدل مستقل بماند. اپ Android می‌تواند مدل را از revision pin‌شده دریافت کند یا از طریق file picker وارد کند؛ پس از نصب موفق، transcription باید کاملاً محلی باشد.
+
+قواعد نصب:
+1. manifest شامل engine commit، model revision، VAD revision، زبان، اندازه، SHA-256 و اطلاعات مجوز باشد.
 2. دریافت/ورود در staging و سپس فعال‌سازی اتمیک انجام شود.
 3. path traversal، فایل ناقص، اندازه غیرمجاز و checksum غلط رد شوند.
 4. load آزمایشی پیش از فعال‌سازی موفق باشد.
-5. فایل‌ها در فضای خصوصی اپ باشند.
+5. فایل‌ها در فضای خصوصی اپ نگهداری شوند.
 6. خطای load باعث fallback به موتور دیگر نشود؛ Voice AI غیرفعال و خطای روشن نمایش داده شود.
-7. حذف مدل پس از توقف Sessionها و آزادسازی Native Models انجام شود.
-
-حدود ۴۰ تا ۴۶ MB RAM اعلام‌شده برای مدل‌های عمومی TinyASR تضمین مصرف کل process یا مقدار دقیق Lombalo روی گوشی نیست. PSS، Native heap و peak هنگام import/load/Session/unload جدا اندازه‌گیری شوند.
+7. مدل ASR تا زمان استفاده نگه‌داری و در memory pressure طبق lifecycle آزاد شود.
+8. Speaker Verification model manager مستقل و اختیاری فعلی حفظ شود.
 
 نمونه manifest:
 
@@ -230,118 +384,235 @@ VAD داخلی برای endpointing به فریم‌های Session نیاز دا
   "vadFile": "silero_vad.onnx",
   "vadRevision": "PINNED_VAD_REVISION",
   "vadSha256": "RECORDED_VAD_SHA256",
-  "license": "GPL-3.0-or-later"
+  "speakerVerification": {
+    "optional": true,
+    "engine": "sherpa-onnx",
+    "modelFile": "speaker_embedding.onnx"
+  }
 }
 ~~~
 
-placeholderها پیش از انتشار باید با revision و checksum واقعی جایگزین شوند.
+حدود ۴۰ تا ۴۶ MB RAM که برای مدل‌های عمومی TinyASR اعلام شده، تضمین مصرف کل process یا مقدار دقیق Lombalo نیست. PSS، Native heap و peak در load، Always-on، سکوت، گفتار، Speaker Verification روشن/خاموش و unload جدا اندازه‌گیری شوند.
 
-## ۹. ایمنی و احراز هویت
+---
 
-ASR فقط متن تولید می‌کند. Persian normalizer، intent matching، رد نفی/پرسش/شرط/خاطره، بررسی مقصد مبهم، مجوز segment/group/macro، cooldown و dispatcher فعلی حفظ می‌شوند. مرز سخت‌افزار docs/AI-HARDWARE-ACTION-BOUNDARY.md نباید bypass شود.
+## ۱۲. ایمنی، فرمان و احراز هویت
 
-مدل speaker_embedding.onnx و Speaker Verification مدل‌محور حذف می‌شوند. اگر احراز هویت لازم است، login، مجوز نقش و در صورت نیاز API احراز هویت بومی Android حفظ شوند؛ تشخیص هویت با صدا به‌عنوان AI دوم باقی نمی‌ماند.
+ASR فقط متن تولید می‌کند. متن مدل ورودی غیرقابل اعتماد است و مستقیم به سخت‌افزار متصل نمی‌شود.
 
-## ۱۰. Benchmark و پذیرش
+این موارد حفظ می‌شوند:
+- Persian normalizer برای حروف، نیم‌فاصله و اعداد؛
+- معادل‌های محاوره‌ای؛
+- intent matching و بررسی مقصد؛
+- رد نفی، سؤال، شرط، خاطره و خطاب به افراد؛
+- بررسی دسترسی کاربر به segment، group و macro؛
+- cooldown و جلوگیری از اجرای تکراری؛
+- confirmation لازم برای actionهای حساس؛
+- مرز سخت‌افزار docs/AI-HARDWARE-ACTION-BOUNDARY.md.
 
-حداقل ۲۰۰ تا ۳۰۰ فرمان فارسی با متن مرجع و intent/target بسازیم: نام اتاق/segment واقعی، رسمی و محاوره‌ای، لهجه، چند گوینده، گفتار نزدیک و far-field، تلویزیون/پنکه/یخچال و جمله‌های غیرامری، سؤال، نفی، شرط و خاطره.
+Speaker Verification به‌صورت اختیاری حفظ می‌شود؛ جایگزین login، role authorization یا guard سخت‌افزار نیست. دریافت score مثبت گوینده نیز به‌تنهایی مجوز کنترل هر segment یا اجرای هر macro محسوب نمی‌شود.
 
-Vosk فقط baseline آزمایشگاهی مهاجرت است؛ محصول نهایی نباید آن را نگه دارد. فایل صوتی، gain، sample rate و شرایط محیط برای مقایسه یکسان باشند. PTT و Always-on جدا سنجیده شوند.
+---
 
-| شاخص | معیار |
+## ۱۳. Benchmark: Always-on محور اصلی
+
+Benchmark باید ابتدا روی Always-on طراحی و اجرا شود. PTT پس از آن به‌عنوان مسیر ثانویه بررسی می‌شود.
+
+### مجموعه داده
+
+حداقل ۳۰۰ utterance/سناریوی گفتاری با transcript، wake-word state، intent و target مرجع:
+
+- فرمان‌های واقعی روشن/خاموش و کنترل segment؛
+- نام اتاق، group، دستگاه و واژه‌های خاص خانه؛
+- فارسی رسمی و محاوره‌ای؛
+- wake word تنها، wake همراه فرمان و wake با مکث؛
+- مکالمه عادی، سؤال، نفی، شرط، نقل خاطره و خطاب به افراد؛
+- گفتار نزدیک، far-field، چند زاویه و چند گوینده؛
+- لهجه و سرعت گفتار متفاوت؛
+- تلویزیون، پنکه، یخچال، صدای پس‌زمینه و نویز متغیر؛
+- سکوت کوتاه و طولانی و چند فرمان پشت سر هم.
+
+فایل‌ها باید متن مرجع و برچسب intent/target داشته باشند. نمونه‌های benchmark در context biasing یا fine-tuning استفاده نشوند.
+
+### سناریوهای طولانی Always-on
+
+- حداقل ۳۰ دقیقه سکوت/صدای محیط با VAD فعال؛
+- فرمان پس از سکوت طولانی بدون قطع هجای اول؛
+- چند wake/command در یک Session؛
+- مکالمه تلویزیون بدون dispatch؛
+- صفحه خاموش و روشن؛
+- ورود/خروج اپ از foreground؛
+- تماس تلفنی، Power Saver و battery guard؛
+- Speaker Verification روشن و خاموش؛
+- توقف/شروع سرویس و memory pressure؛
+- خطا یا نبود مدل بدون fallback به ASR دیگر.
+
+### شاخص‌ها
+
+| شاخص | روش |
 |---|---|
-| WER / CER | متن در برابر مرجع با normalization ثابت |
-| Command Exact Accuracy | تطابق دقیق action و target |
-| False Dispatch | هدف آزمون صفر |
-| Latency | پایان گفتار تا transcript نهایی؛ p50 و p95 |
-| CPU | CPU time در سکوت، گفتار و finalize |
-| RAM | PSS، Native heap، peak و پس از unload |
-| Battery | سناریوهای ثابت PTT و Always-on |
-| Offline | نبود درخواست شبکه پس از نصب مدل |
-| Stability | crash، leak، داغ‌شدن و Sessionهای تکراری |
+| WER / CER | متن مدل در برابر مرجع با normalization ثابت |
+| Command Exact Accuracy | تطابق action و target |
+| Wake Recall | درصد wake wordهای معتبر کشف‌شده |
+| False Wake / False Dispatch | wake ناخواسته و فرمان ناخواسته؛ جداگانه |
+| VAD Recall / False Alarm | تشخیص گفتار ضعیف و فعال‌شدن روی نویز/سکوت |
+| Endpoint Accuracy | پایان درست جمله، نه قطع هجای آخر یا انتظار بیش‌ازحد |
+| Latency | پایان واقعی فرمان تا transcript/dispatch مجاز؛ p50 و p95 |
+| CPU | CPU time در سکوت، wake، گفتار، re-decode و EOU |
+| RAM | PSS، Native heap، peak و حافظه پس از unload |
+| Battery | مصرف ۳۰/۶۰ دقیقه Always-on با screen-on/off |
+| Thermal | دمای دستگاه و افت performance در اجرای طولانی |
+| Stability | crash، native leak، Session تکراری و از دست‌رفتن state |
+| Offline | نبود شبکه لازم برای transcription پس از نصب مدل |
 
-دستگاه‌ها: Redmi Note 11 و یک Android ARM64 جدیدتر؛ screen-on/off، Power Saver، PTT و Always-on. روشنایی، شبکه، دمای اولیه، زمان و تعداد تکرار ثابت باشند. درصد باتری به‌تنهایی اندازه‌گیری دقیق انرژی نیست؛ در صورت امکان از PowerStats/Battery Historian یا ابزار خارجی استفاده شود.
+### دستگاه‌ها و روش
 
-شرط عبور: دقت فرمان/target پذیرفته، false dispatch صفر در corpus، p95 بدتر از baseline نباشد، RAM پایدار، CPU و انرژی واقعی اندازه‌گیری، JNI و همه ABIهای انتشار تأیید، offline پس از نصب، و Web/iOS کاملاً فاقد artifactهای Voice AI باشند.
+- Redmi Note 11 به‌عنوان دستگاه مرجع میان‌رده؛
+- حداقل یک Android ARM64 جدیدتر؛
+- همه ABIهای واقعی ماتریس انتشار؛
+- screen-on و screen-off؛
+- Always-on و سپس PTT.
 
-## ۱۱. فازبندی اجرایی
+روشنایی، وضعیت شبکه، دمای آغازین، مدت، منبع صوت و تعداد تکرار ثابت باشند. درصد باتری به‌تنهایی اندازه‌گیری دقیق انرژی نیست؛ در صورت امکان از Android PowerStats/Battery Historian یا ابزار خارجی استفاده شود.
 
-| فاز | خروجی | شرط اتمام |
+### معیار پذیرش
+
+- VAD در تمام مدت Always-on فعال و stateful باشد.
+- هیچ فریم silence لازم برای VAD/EOU بی‌دلیل حذف نشود.
+- wake recall و command accuracy در corpus واقعی پذیرفته شوند.
+- false dispatch هدف آزمون صفر داشته باشد.
+- هجای اول و آخر فرمان قطع نشود.
+- p95 latency و endpointing در سناریوهای واقعی پذیرفته باشد.
+- CPU، RAM، باتری و thermal در آزمایش طولانی پایدار باشند.
+- Speaker Verification روشن/خاموش بودنش رفتار مورد انتظار داشته باشد.
+- هیچ fallback ASR رخ ندهد.
+- Web/iOS هیچ artifact یا قابلیت Voice AI نداشته باشند.
+
+---
+
+## ۱۴. فازبندی اجرایی — Always-on اولویت اول
+
+| فاز | هدف و خروجی | شرط اتمام |
 |---|---|---|
-| ۰ — مجوز و قرارداد | حل GPL در برابر MIT؛ تعیین تکلیف Silero یا VAD قطعی | تصمیم مکتوب و قابل انتشار |
-| ۱ — Android-only | حذف UI/import/permission تشخیص گفتار از Web و iOS | تست build/runtime نبود مدل، chunk و درخواست Voice AI را ثابت کند |
-| ۲ — تثبیت artifact | pin TinyASR، Lombalo، VAD، checksum و ABI | load/unload روی APK آزمایشی ARM64 |
-| ۳ — benchmark | corpus ثابت، WER، command exact، p95، RAM و CPU | گزارش قابل تکرار |
-| ۴ — PTT Native | AudioRecord، JNI، Session، transcript و dispatch امن | PTT واقعی بدون fallback |
-| ۵ — Model Manager | دریافت/ورود، manifest، checksum، staging، cache و حذف | فایل ناقص هرگز active نشود |
-| ۶ — Always-on | runtime مشترک، gate، pre-roll، EOU، wake word و battery guard | screen-off و باتری پاس شوند |
-| ۷ — پاک‌سازی | حذف Vosk، Sherpa ASR، system fallback، Speaker Verification، Web/iOS speech | تنها TinyASR/Lombalo در Android باقی بماند |
-| ۸ — انتشار | تست امنیت، ABI، lifecycle، offline، false dispatch و مجوز | تمام معیارهای پذیرش پاس شوند |
+| ۰ — تثبیت مجوز و artifact | ثبت شرایط مجوز تأییدشده؛ pin کردن TinyASR، Lombalo و Silero؛ ثبت checksumها | نسخه/مجوز/مدل/VAD قابل بازتولید باشند؛ این فاز مانع شروع فنی نیست |
+| ۱ — جداسازی پلتفرم | حذف Voice AI از Web و iOS در UI، import، runtime و build | تست build/runtime نبود مدل، chunk، permission و درخواست را ثابت کند |
+| ۲ — موتور Native و VAD دائم | ساخت Rust/NDK/JNI، load/unload و Session زنده؛ VAD همیشه فعال و silence-preserving | تست پیوسته صوت و سکوت، API، ABI و lifecycle پاس شود |
+| ۳ — Always-on prototype | اتصال مستقیم AudioRecord به TinyASR؛ wake word، streaming، re-decode، EOU و dispatch امن | فرمان‌های واقعی و wake در screen-on/off درست کار کنند |
+| ۴ — بهینه‌سازی Always-on | مقایسه Thread/Beam/low_cpu، chunk، gate، pre-roll و context biasing | گزارش دقت، p95، CPU، RAM، باتری و thermal برای دستگاه‌های هدف |
+| ۵ — Model Manager | نصب/دریافت، manifest، checksum، staging، cache و memory pressure برای Lombalo و VAD | نصب امن، load معتبر و کارکرد offline |
+| ۶ — Speaker Verification | حفظ و اتصال مدل فعلی به‌صورت اختیاری پس از EOU | حالت خاموش هیچ inference اضافه نداشته باشد؛ حالت روشن درست کار کند |
+| ۷ — Push-to-Talk | استفاده مجدد از همان Models instance و همان runtime/normalizer/guards | PTT بدون موتور یا مدل ASR دوم کار کند |
+| ۸ — حذف موتورهای قدیمی | حذف Vosk، Sherpa ASR، Sherpa VAD، system fallback و تنظیمات انتخاب موتور؛ حفظ Sherpa موردنیاز Speaker Verification | تنها TinyASR/Lombalo به‌عنوان ASR و یک VAD فعال در Android باقی بماند |
+| ۹ — سخت‌سازی و انتشار | تست ABI، lifecycle، امنیت، offline، false dispatch، battery و مجوز | تمام معیارهای پذیرش پاس شوند |
 
-هر فاز پس از تکمیل معیارهای خودش یک مجموعه تغییر معنادار است. تا پایان فاز ۸، انتشار نباید ادعا کند که Lombalo تنها موتور فعال و آماده محصول است.
+هر فاز پس از تکمیل معیار پذیرش خودش یک مجموعه تغییر معنادار است. موفقیت PTT جایگزین قبولی فازهای Always-on نیست.
 
-## ۱۲. تست‌های قراردادی لازم
+---
 
-- voice-ai-android-only: در Web/iOS هیچ UI، listener، dynamic import یا plugin call تشخیص گفتار اجرا نشود.
-- voice-ai-no-model-assets-web-ios: خروجی Web/iOS فاقد TZF، VAD، WASM و native ASR binary باشد.
-- voice-ai-single-engine: Android فقط TinyASR را اجرا کند؛ هیچ fallback به Vosk، Sherpa یا سیستم‌عامل نباشد.
-- lombalo-model-integrity: SHA-256، اندازه، manifest، نسخه فرمت و زبان fa بررسی شوند.
-- tinyasr-native-lifecycle: load، Session، finish، cancel، unload و memory pressure بدون leak/crash باشند.
-- voice-partial-never-dispatches: partial هیچ‌وقت dispatcher را صدا نزند.
-- voice-one-microphone-owner: PTT و Always-on دو AudioRecord هم‌زمان نسازند.
-- voice-final-transcript-guard: نفی، سؤال، شرط، خاطره، مقصد مبهم و کاربر غیرمجاز dispatch نداشته باشند.
-- voice-model-offline: پس از نصب مدل، transcription بدون شبکه باشد.
-- voice-native-abi-matrix: تمام ABIهای انتشار نصب و اجرا شوند.
+## ۱۵. تست‌های قراردادی لازم
 
-تست‌های فعلی always-on-vosk-contract و voice-battery-accuracy باید با قرارداد TinyASR بازنویسی شوند؛ mock جای benchmark گوشی نیست.
+1. voice-ai-android-only — در Web/iOS هیچ UI، listener، dynamic import یا plugin call تشخیص گفتار اجرا نشود.
+2. voice-ai-no-model-assets-web-ios — خروجی Web/iOS فاقد TZF، VAD، WASM و native ASR binary باشد.
+3. voice-ai-single-asr — Android فقط TinyASR/Lombalo را به‌عنوان ASR داشته باشد؛ هیچ Vosk/Sherpa/system fallback رخ ندهد.
+4. voice-vad-always-on — در Always-on، VAD در سکوت و گفتار پیوسته فعال و stateful باشد.
+5. voice-vad-no-silence-drop — هیچ مسیر gating، سکوت لازم VAD/EOU را از timeline حذف نکند.
+6. voice-sherpa-speaker-only — Sherpa فقط از مسیر Speaker Verification فراخوانی شود و هیچ ASR/VAD آن در runtime وجود نداشته باشد.
+7. voice-speaker-verification-optional — وقتی خاموش است inference و بارگذاری غیرضروری مدل انجام نشود؛ وقتی روشن است فقط روی utterance نهایی اجرا شود.
+8. lombalo-model-integrity — SHA-256، اندازه، manifest، نسخه فرمت و زبان fa بررسی شوند.
+9. tinyasr-native-lifecycle — load، Session، finish، cancel، unload و memory pressure بدون leak/crash باشند.
+10. voice-partial-never-dispatches — partial هیچ‌وقت dispatcher را صدا نزند.
+11. voice-one-microphone-owner — PTT و Always-on هم‌زمان دو AudioRecord نسازند.
+12. voice-final-transcript-guard — نفی، سؤال، شرط، خاطره، مقصد مبهم و کاربر غیرمجاز dispatch نداشته باشند.
+13. voice-model-offline — پس از نصب مدل، transcription بدون شبکه باشد.
+14. voice-native-abi-matrix — همه ABIهای انتشار نصب و اجرا شوند.
+15. always-on-soak-test — اجرای طولانی برای leak، thermal، drift، battery و حفظ Session.
 
-## ۱۳. ریسک‌ها و تصمیم‌های باز
+تست‌های فعلی Vosk مانند always-on-vosk-contract باید با قرارداد جدید جایگزین شوند. تست‌های Speaker Verification حفظ و به قرارداد اختیاری بودن آن مجهز شوند. mock جای benchmark واقعی گوشی نیست.
 
-| ریسک | راهکار |
+---
+
+## ۱۶. پاک‌سازی و محدوده تغییرات
+
+### حذف از Android
+
+- Vosk ASR runtime، مدل‌منیجر، Recognizer، Model، LibVosk، JNA و وابستگی‌های مخصوص Vosk، پس از audit وابستگی‌های مشترک؛
+- Sherpa OfflineRecognizer، NeMo CTC/Transducer، Sherpa ASR Model Store و مسیر انتخاب موتور ASR؛
+- Sherpa VAD عمومی و Silero gate جداگانه‌ای که برای ASR قدیمی استفاده می‌شد؛
+- Android SpeechRecognizer به‌عنوان fallback؛
+- هرگونه fallback خودکار به ASR سیستم یا سرویس ابری؛
+- selectorهای Vosk/Sherpa و تنظیمات/راهنماهای مخصوص آن‌ها.
+
+### حفظ در Android
+
+- TinyASR Rust runtime و مدل Persian Lombalo؛
+- VAD یکپارچه Silero در TinyASR، همیشه فعال در Always-on؛
+- Speaker Verification فعلی، مدل speaker_embedding.onnx، پروفایل‌ها، UI، تنظیم اختیاری و حداقل Sherpa-ONNX runtime لازم برای آن؛
+- نرمال‌سازی فارسی، intent matching، wake word، guardهای مکالمه و dispatcher؛
+- یک AudioRecord owner و یک Foreground Service.
+
+### فایل‌های مهم
+
+- scripts/native/always-on-voice-service.mjs — تبدیل سرویس Vosk به TinyASR.
+- scripts/native/kotlin-voice-engine.mjs — reuse بخش‌های DSP، normalization و telemetry.
+- scripts/native/sherpa-asr-engine.mjs — حذف.
+- scripts/native/silero-vad-gate.mjs — حذف از مسیر عمومی ASR/VAD.
+- scripts/native/speaker-verification.mjs و lib/capacitor/speaker-verification.ts — حفظ.
+- scripts/prepare-android.mjs — ثبت TinyASR JNI و حفظ plugin Speaker Verification.
+- features/iot/hooks/useAlwaysOnVoiceBridge.ts — حفظ اتصال transcript نهایی به matching/dispatcher.
+- Web/iOS voice helpers — حذف از runtime و build، بدون حذف قابلیت‌های عادی داشبورد.
+- docs/ANDROID-VOSK-SPEECH-MODELS.md و docs/VOICE-AI-GUIDE.md — بازنویسی به Lombalo و Android-only.
+
+فایل‌های تولیدی Android باید از templateهای scripts/native/ ساخته شوند؛ خروجی generated دستی ویرایش نشود. وابستگی Sherpa-ONNX فقط پس از بررسی مصرف واقعی Speaker Verification باقی بماند؛ ماژول‌های ASR/VAD آن نباید وارد مسیر فعال شوند.
+
+---
+
+## ۱۷. ریسک‌ها و کنترل‌ها
+
+| ریسک | کنترل |
 |---|---|
-| GPL در برابر MIT | گیت حقوقی پیش از انتشار |
-| Silero اجباری در API | انتخاب صریح بین VAD داخلی و fork با VAD قطعی |
-| گفتار محاوره‌ای/نویز | corpus واقعی فرمان‌های خانه |
-| باتری Always-on | gate، low_cpu و benchmark screen-off |
-| wake word بدون مدل اختصاصی | transcript matching و تست false trigger |
-| ناسازگاری مدل/runtime | pin commit، header، version و TZF |
-| RAM و ABI | load_file، reuse، profiling و تست هر ABI |
-| حذف fallback | توقف امن و خطای روشن |
+| مصرف CPU/باتری در Always-on | benchmark طولانی و تنظیم Thread/Beam/low_cpu؛ نه حدس |
+| VAD و پایان نوبت نادرست | فیدکردن silence، حفظ state و تست EOU |
+| حذف هجای اول | pre-roll، onset و تست far-field |
+| false wake یا false dispatch | corpus تلویزیون/مکالمه و guardهای فعلی |
+| افت کیفیت با low_cpu | مقایسه با reference کیفیت و انتخاب براساس دقت/latency/energy |
+| فشار RAM | load_file، reuse مدل و آزادسازی در memory pressure |
+| ناسازگاری model/runtime | pin commit، header، TZF version و checksum |
+| تداخل PTT/Always-on | یک AudioRecord owner و handoff صریح |
+| حذف اشتباهی Speaker Verification | تست speaker-only و حفظ model manager آن |
+| باقی‌ماندن ASR قدیمی | dependency audit، تست artifact و تست runtime |
+| Web/iOS leakage | بررسی build، bundle و network requestها |
 
-مدل زبانی خارجی، LID، Speaker Verification یا موتور ASR دوم اضافه نمی‌شود. اگر مدل نصب یا load نشد، Voice AI غیرفعال می‌شود و فرمان سخت‌افزاری اجرا نمی‌شود. اگر Always-on باتری نامناسب داشت، ابتدا gate و lifecycle بهینه می‌شود؛ افزودن AI دوم مجاز نیست.
+---
 
-## ۱۴. فایل‌های برنامه‌ریزی‌شده برای تغییر
+## ۱۸. منابع فنی
 
-- scripts/native/: TinyASR JNI، Model Manager و runtime واحد؛ تبدیل template سرویس Always-on.
-- scripts/prepare-android.mjs: تولید و ثبت plugin و native library فقط برای Android.
-- تنظیمات NDK/CMake/Rust: cross-compile برای ABIهای واقعی انتشار.
-- lib/capacitor/: facade تایپ‌دار Android.
-- features/iot/hooks/useVoiceCommand.ts: فقط مسیر Android.
-- features/iot/hooks/useAlwaysOnVoiceBridge.ts: حفظ bridge Android و dispatcher.
-- voiceIntentMatching و guardها: reuse و تست با متن Lombalo.
-- Web/iOS: حذف واقعی قابلیت Voice AI، نه فقط مخفی‌کردن سطحی.
-- پاک‌سازی نهایی: Vosk، Sherpa ASR، Android SpeechRecognizer fallback، Apple Speech، Web Speech، speaker embedding و اسناد منسوخ آن‌ها.
+### Persian Lombalo
 
-فایل‌های تولیدی Android باید از templateهای scripts/native/ ساخته شوند؛ خروجی generated دستی ویرایش نشود.
-
-## ۱۵. منابع
-
-- Persian Lombalo: https://huggingface.co/lombalo/persian-lombalo
+- Model card و benchmark: https://huggingface.co/lombalo/persian-lombalo
 - README فارسی: https://huggingface.co/lombalo/persian-lombalo/blob/main/README.fa.md
 - فایل en-fa.tzf: https://huggingface.co/lombalo/persian-lombalo/blob/main/en-fa.tzf
-- TinyASR: https://github.com/dkaraush/tinyasr
+- فایل‌های مدل و VAD: https://huggingface.co/lombalo/persian-lombalo/tree/main
+
+### TinyASR
+
+- مخزن TinyASR: https://github.com/dkaraush/tinyasr
 - C API: https://github.com/dkaraush/tinyasr/blob/main/include/tinyasr.h
-- Rust loader: https://github.com/dkaraush/tinyasr/blob/main/src/lib.rs
-- Session/VAD: https://github.com/dkaraush/tinyasr/blob/main/src/session.rs
-- benchmark commit: https://github.com/dkaraush/tinyasr/commit/074a32767c4e9a1088355399156372b38ee09354
-- مرز ایمنی: ./AI-HARDWARE-ACTION-BOUNDARY.md
+- Rust loader و Models: https://github.com/dkaraush/tinyasr/blob/main/src/lib.rs
+- Session و VAD: https://github.com/dkaraush/tinyasr/blob/main/src/session.rs
+- VAD implementation: https://github.com/dkaraush/tinyasr/blob/main/src/vad.rs
+- commit مرجع benchmark Lombalo: https://github.com/dkaraush/tinyasr/commit/074a32767c4e9a1088355399156372b38ee09354
+
+### مراجع پروژه
+
+- مرز ایمنی کنترل سخت‌افزار: ./AI-HARDWARE-ACTION-BOUNDARY.md
 - ممیزی خط لوله Voice: ../VOICE_PIPELINE_AUDIT.md
 - معماری پروژه: ../ARCHITECTURE.md
+- مدل‌های Vosk قدیمی، فقط برای audit حذف: ./ANDROID-VOSK-SPEECH-MODELS.md
 
 ---
 
 ## جمع‌بندی تصمیم
 
-**Persian Lombalo تنها موتور تشخیص گفتار و تنها مدل ASR فرمان‌های فارسی در Android خواهد بود.** تمام قابلیت‌های Voice AI فقط در Android ارائه می‌شوند. Web و iOS هیچ runtime، مدل، WASM، UI یا fallback تشخیص گفتار نخواهند داشت.
+**Persian Lombalo تنها موتور ASR و تنها مدل تشخیص متن فرمان در Android است. VAD در Always-on همیشه فعال است. Speaker Verification فعلی حفظ می‌شود و همچنان اختیاری است.** Web و iOS هیچ قابلیت، مدل، runtime یا fallback مربوط به Voice AI ندارند.
 
-دو گیت باید حل شوند: مجوز GPL پیش از انتشار و وابستگی upstream TinyASR به Silero VAD. پس از تعیین این دو مورد، مهاجرت طبق فازهای بالا انجام می‌شود و فقط بعد از benchmark واقعی RAM، CPU، latency، battery و دقت فرمان، موتور قدیمی از خروجی نهایی حذف می‌شود.
+Vosk و Sherpa ASR/VAD از Android حذف می‌شوند؛ تنها استثنا، حداقل runtime موردنیاز Sherpa-ONNX برای Speaker Verification اختیاری فعلی است. اولویت پیاده‌سازی و benchmark، Always-on واقعی در سکوت و گفتار، صفحه خاموش، نویز و اجرای طولانی است؛ Push-to-Talk بعداً همان runtime را reuse می‌کند.
