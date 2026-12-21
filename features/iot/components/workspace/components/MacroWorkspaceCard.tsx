@@ -24,6 +24,7 @@ function MacroWorkspaceCard({
   isDragging = false,
 }: MacroWorkspaceCardProps) {
   const Icon = macro.icon && hasIcon(macro.icon) ? getSegmentIcon(macro.icon) : null;
+
   const borderClass = isDragging
     ? "!border-accent3 ring-2 ring-accent3/40 shadow-2xl"
     : isSelected
