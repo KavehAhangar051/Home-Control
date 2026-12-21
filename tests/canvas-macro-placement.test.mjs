@@ -40,6 +40,7 @@ describe("free canvas custom button placement", () => {
     assert.deepEqual(Object.keys(nodes), [canvasSegmentNodeId("light-1")]);
   });
 });
+
 describe("free canvas custom button interactions", () => {
   it("reuses digital segment resize bounds for custom buttons", () => {
     assert.deepEqual(clampCanvasNodeSize("segment", "segments", 1, 1), {
