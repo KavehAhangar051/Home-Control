@@ -641,7 +641,7 @@ if (totalRead < 0) { releaseAudioEffects(...); releaseAudioRecord(audioRecord); 
 if (totalRead <= 0) { Thread.sleep(25L); continue; }
 ```
 - `desiredReadSamples` = `FRAME_SAMPLES` در حال گفتار/`wakeArmed`، وگرنه `FRAME_SAMPLES * IDLE_BATCH_FRAMES` (خط 1588–1595).
-- خطای `read` منفی به‌صورت بازیابی (release و ساخت دوباره از حلقهٔ بیرونی) مدیریت می‌شود؛ **استثنای `SecurityException`** در `read` به `catch (Exception | LinkageError)` (خط 1926–1930) می‌رسد و سرویس با `notifyState(false,"error",…)` و `stopSelf()` پایان می‌یابد.
+- خطای `read` منفی به‌صورت بازیابی (release و ساخت دوباره از حلقهٔ بیرونی) مدیریت می‌شود؛ **استثنای `SecurityException`** در `read` به `catch (Exception | LinkageError)` (خط 1916) می‌رسد و سرویس با `notifyState(false,"error",…)` و `stopSelf()` پایان می‌یابد.
 
 **Pre-roll ring buffer (خطوط 1343–1352):**
 ```java
