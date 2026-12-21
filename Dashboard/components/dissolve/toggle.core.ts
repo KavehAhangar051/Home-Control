@@ -91,22 +91,21 @@ const DEFAULTS = {
 };
 
 /**
- * Tuned Dissolve timing constants (ms) preserving the official choreography ratios
- * (~1.32x slower than the raw 380ms capsule baseline so the grain break, arc,
- * mid-flight shrink, and reassembly read clearly on compact 44x24 square switches).
+ * Crisp Dissolve timing constants (ms) preserving the choreography ratios
+ * (grain break, arc, mid-flight shrink, and reassembly) with fast tactile settle.
  */
-const STAGGER = 125;
-const RUN = 340;
-const GHOST_OUT = 105;
-const THUMB_AT = 330;
-const THUMB_IN = 120;
-const FADE_AT = 395;
-const FADE = 105;
+const STAGGER = 65;
+const RUN = 175;
+const GHOST_OUT = 55;
+const THUMB_AT = 170;
+const THUMB_IN = 65;
+const FADE_AT = 205;
+const FADE = 55;
 const END = FADE_AT + FADE;
-const TRACK = 390;
-const DITHER_DELAY = 135;
-const DITHER_RUN = 520;
-const SLIDE = 260;
+const TRACK = 205;
+const DITHER_DELAY = 70;
+const DITHER_RUN = 270;
+const SLIDE = 135;
 
 /** Mid-flight grain physics constants matching official Dissolve proportions. */
 const SHRINK = 0.46;

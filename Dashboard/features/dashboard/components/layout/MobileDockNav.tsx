@@ -89,7 +89,6 @@ const DISPLAY_MODE_OPTIONS: ReadonlyArray<{
 ];
 
 const DIRECT_NAV_VIEWS: readonly MobileDockTabId[] = ["home", "lighting"];
-const DOCK_PANEL_PRELOAD_DELAY_MS = 240;
 
 const MOBILE_DOCK_CLASS_NAMES = {
   tab: "!size-11",
@@ -340,21 +339,8 @@ function MobileDockNav() {
       return;
     }
 
-    const targetPanel = openPanel;
-    let cancelIdle: (() => void) | null = null;
-
-    const timer = window.setTimeout(
-      () => {
-        cancelIdle = scheduleIdleTask(() => preloadWorkspaceSectionView(targetPanel), 800);
-      },
-      animationsEnabled ? DOCK_PANEL_PRELOAD_DELAY_MS : 0,
-    );
-
-    return () => {
-      window.clearTimeout(timer);
-      cancelIdle?.();
-    };
-  }, [animationsEnabled, openPanel]);
+    return scheduleIdleTask(() => preloadWorkspaceSectionView(openPanel), 400);
+  }, [openPanel]);
 
   const handleExecuteMacro = useCallback(
     (macro: Macro) => {

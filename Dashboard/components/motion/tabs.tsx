@@ -849,7 +849,7 @@ export function TabsTrigger({
           if (!event.defaultPrevented) setValue(value);
         }}
         className={cn(
-          "relative isolate -mb-px inline-flex min-h-11 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-lg px-3 pt-1 pb-2.5 text-sm font-medium outline-none transition-colors hover:bg-card-bg-solid/40 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent3",
+          "relative isolate -mb-px inline-flex min-h-11 shrink-0 cursor-pointer touch-manipulation items-center whitespace-nowrap rounded-lg px-3 pt-1 pb-2.5 text-sm font-medium outline-none [-webkit-tap-highlight-color:transparent] transition-[color,background-color,scale] duration-100 active:duration-0 ease-[var(--ease-out)] motion-safe:active:not-disabled:scale-[0.97] hover:bg-card-bg-solid/40 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent3",
           active ? "text-text-primary" : "text-text-secondary hover:text-text-primary",
           className,
         )}
@@ -911,7 +911,7 @@ export function TabsTrigger({
           if (!event.defaultPrevented) setValue(value);
         }}
         className={cn(
-          "relative z-10 inline-flex min-h-9 sm:min-h-8 cursor-pointer items-center justify-center whitespace-nowrap rounded-full bg-transparent px-3.5 py-1.5 text-sm font-medium text-text-secondary outline-none transition-[color,scale] duration-150 hover:text-text-primary active:not-disabled:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent3",
+          "relative z-10 inline-flex min-h-9 sm:min-h-8 cursor-pointer touch-manipulation items-center justify-center whitespace-nowrap rounded-full bg-transparent px-3.5 py-1.5 text-sm font-medium text-text-secondary outline-none [-webkit-tap-highlight-color:transparent] transition-[color,scale] duration-100 active:duration-0 ease-[var(--ease-out)] hover:text-text-primary motion-safe:active:not-disabled:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent3",
           className,
         )}
       >

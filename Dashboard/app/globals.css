@@ -604,9 +604,24 @@
   button,
   a,
   [role="button"],
+  [role="switch"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="menuitemcheckbox"],
+  [role="menuitemradio"],
+  [role="checkbox"],
+  [role="radio"],
+  [role="option"],
+  input[type="submit"],
+  input[type="button"],
+  input[type="reset"],
+  input[type="checkbox"],
+  input[type="radio"],
   select,
-  summary {
+  summary,
+  label {
     touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 
   h1,
@@ -993,8 +1008,10 @@ html[data-dashboard-motion="reduced"] *::after {
   scroll-behavior: auto !important;
 }
 
-html[data-dashboard-motion="reduced"] :is(button, a, [role]):is(:hover, :active, :focus-visible),
-html[data-dashboard-motion="reduced"] :is(button, a, [role]):is(:hover, :active, :focus-visible) * {
+html[data-dashboard-motion="reduced"]
+  :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"]),
+html[data-dashboard-motion="reduced"]
+  :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"]) * {
   /* biome-ignore lint/complexity/noImportantStyles: Reset interactive scale feedback, including nested icon scales; disabling transitions alone still permits a one-frame transform jump. */
   scale: 1 !important;
 }
@@ -1023,8 +1040,10 @@ html[data-dashboard-motion="reduced"] [data-pressed]::before {
     scroll-behavior: auto !important;
   }
 
-  html:not([data-dashboard-motion]) :is(button, a, [role]):is(:hover, :active, :focus-visible),
-  html:not([data-dashboard-motion]) :is(button, a, [role]):is(:hover, :active, :focus-visible) * {
+  html:not([data-dashboard-motion])
+    :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"]),
+  html:not([data-dashboard-motion])
+    :is(button, a, [role]):is(:hover, :active, :focus-visible, [data-instant-press="true"]) * {
     /* biome-ignore lint/complexity/noImportantStyles: Reset interactive scale feedback when only the OS reduced-motion preference applies. */
     scale: 1 !important;
   }
@@ -2007,50 +2026,28 @@ html {
   }
 }
 
-/* Immediate press feedback; activation remains with the control's own handler. */
-@supports selector(:has(*)) {
-  :is(
+/* Immediate frame-0 press feedback driven by InstantPressFeedback (no costly :has() selector). */
+@layer components {
+  [data-instant-press="true"]:is(
     button,
-    a[href],
-    summary,
     [role="button"],
     [role="switch"],
     [role="tab"],
-    [role="menuitem"],
     [role="checkbox"],
-    [role="radio"],
-    input[type="submit"],
-    input[type="button"]
-  ):not(
-    :disabled,
-    [aria-disabled="true"],
-    [aria-disabled="true"] *,
-    [inert],
-    [inert] *,
-    [draggable="true"],
-    [draggable="true"] *,
-    [data-dragging="true"],
-    [data-dragging="true"] *
-  ):not(
-    :has(
-      :is(
-        button,
-        a[href],
-        summary,
-        [role="button"],
-        [role="switch"],
-        [role="tab"],
-        [role="menuitem"],
-        [role="checkbox"],
-        [role="radio"],
-        input
-      ):active
-    )
-  ):active {
-    transition-delay: 0s;
-    transition-duration: 0s;
-    opacity: 0.78;
+    [role="radio"]
+  ):not(.switch-toggle, [data-slot="tabs-trigger"], [data-dragging="true"]) {
+    scale: 0.97;
   }
+
+  .switch-toggle[data-instant-press="true"] {
+    scale: 0.98;
+  }
+}
+
+[data-instant-press="true"] {
+  transition-delay: 0s;
+  transition-duration: 0s;
+  opacity: 0.84;
 }
 
 [data-pin-pending="true"]:not(:focus-visible) {

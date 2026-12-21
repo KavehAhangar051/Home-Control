@@ -4,6 +4,7 @@ import { PageTransition } from "@/components/animate-ui/primitives/effects/page-
 import { DissolveProvider } from "@/components/dissolve/dust";
 import { HardwareActionConfirmModal } from "@/components/iot/HardwareActionConfirmModal";
 import { GlobalToastProvider } from "@/components/dissolve/global-toast-provider";
+import InstantPressFeedback from "@/components/InstantPressFeedback";
 import { MotionProvider } from "@/components/MotionProvider";
 import RuntimeDiagnosticsBootstrap from "@/components/RuntimeDiagnosticsBootstrap";
 import CapacitorUpdaterBootstrap from "@/features/settings/public/CapacitorUpdaterBootstrap";
@@ -161,6 +162,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       >
         <CapacitorUpdaterBootstrap />
         <DailyIconRuntime />
+        <InstantPressFeedback />
         <MotionProvider>
           <DissolveProvider>
             <GlobalToastProvider>
