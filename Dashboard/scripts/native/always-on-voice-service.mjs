@@ -155,6 +155,10 @@ public class AlwaysOnVoiceService extends Service {
     private long wakeArmedUntilMs = 0L;
     private Thread workerThread;
     private PowerManager.WakeLock wakeLock;
+    private final AtomicBoolean audioFocusLost = new AtomicBoolean(false);
+    private volatile boolean audioFocusHeld = false;
+    private volatile Object audioFocusRequest = null;
+    private final AudioManager.OnAudioFocusChangeListener audioFocusListener = this::onAudioFocusChange;
 
     public static Model acquireSharedModel(String modelPath) throws IOException {
         synchronized (MODEL_POOL_LOCK) {
@@ -263,6 +267,12 @@ public class AlwaysOnVoiceService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent == null && Build.VERSION.SDK_INT >= 34) {
+            // API 34+: a system restart cannot start a microphone foreground service from the background.
+            notifyState(false, "paused", "background_restart_blocked");
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         SharedPreferences settings = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
         settings.edit().remove(PREF_PENDING_TRANSCRIPTS).apply();
         boolean keepAlive = settings.getBoolean(PREF_CONTINUE, false) && !settings.getBoolean(PREF_USER_STOP, false);
@@ -319,7 +329,7 @@ public class AlwaysOnVoiceService extends Service {
         pausedForPushToTalk.set(false);
         SharedPreferences prefs = getSharedPreferences(SPEECH_MODEL_PREFS, Context.MODE_PRIVATE);
         prefs.edit().remove(PREF_PENDING_TRANSCRIPTS).apply();
-        if (!prefs.getBoolean(PREF_CONTINUE, false)) {
+        if (!prefs.getBoolean(PREF_CONTINUE, false) || !AudioRecordOwner.hasRecordAudioPermission(this)) {
             stopAlwaysOnInternal("stopped", null);
             stopSelf();
         }
@@ -351,6 +361,7 @@ public class AlwaysOnVoiceService extends Service {
                 Thread.currentThread().interrupt();
             }
         }
+        abandonAudioFocus();
         releaseWakeLock();
         lastNotificationSignature = "";
         try {
@@ -390,6 +401,59 @@ public class AlwaysOnVoiceService extends Service {
                 if (lock.isHeld()) lock.release();
             } catch (RuntimeException ignored) {}
         }
+    }
+
+    private void onAudioFocusChange(int change) {
+        if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+            audioFocusLost.set(true);
+            AudioRecord recorder = liveRecorder;
+            if (recorder != null) {
+                try { recorder.stop(); } catch (RuntimeException ignored) {}
+            }
+            notifyState(true, "paused", "audio_focus_lost");
+        } else if (change == AudioManager.AUDIOFOCUS_GAIN && audioFocusLost.getAndSet(false)) {
+            notifyState(true, "listening", null);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void requestAudioFocus(AudioManager manager) {
+        if (manager == null || audioFocusHeld) return;
+        boolean granted;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            android.media.AudioFocusRequest request = new android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build())
+                .setOnAudioFocusChangeListener(audioFocusListener)
+                .build();
+            audioFocusRequest = request;
+            granted = manager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        } else {
+            granted = manager.requestAudioFocus(audioFocusListener, AudioManager.STREAM_VOICE_CALL,
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        }
+        audioFocusHeld = granted;
+    }
+
+    private void abandonAudioFocus() {
+        AudioManager manager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        boolean held = audioFocusHeld;
+        Object request = audioFocusRequest;
+        audioFocusHeld = false;
+        audioFocusRequest = null;
+        audioFocusLost.set(false);
+        if (manager == null || !held) return;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (request instanceof android.media.AudioFocusRequest) {
+                    manager.abandonAudioFocusRequest((android.media.AudioFocusRequest) request);
+                }
+            } else {
+                manager.abandonAudioFocus(audioFocusListener);
+            }
+        } catch (RuntimeException ignored) {}
     }
 
     private void triggerWakeFeedback() {
@@ -1249,6 +1313,7 @@ public class AlwaysOnVoiceService extends Service {
         SileroVadGate sileroVadGate = null;
         UtteranceDecoder decoder = null;
         AudioRecord audioRecord = null;
+        AudioRecordOwner owner = null;
         NoiseSuppressor noiseSuppressor = null;
         AutomaticGainControl agc = null;
         AcousticEchoCanceler aec = null;
@@ -1489,6 +1554,16 @@ public class AlwaysOnVoiceService extends Service {
                     continue;
                 }
 
+                if (audioRecord == null && audioFocusLost.get()) {
+                    microphoneInUse.set(false);
+                    try {
+                        Thread.sleep(400L);
+                    } catch (InterruptedException interrupted) {
+                        break;
+                    }
+                    continue;
+                }
+
                 if (audioRecord == null) {
                     if (cachedScreenOff) {
                         acquireOrRenewWakeLock(true);
@@ -1498,7 +1573,8 @@ public class AlwaysOnVoiceService extends Service {
                         microphoneInUse.set(false);
                         continue;
                     }
-                    audioRecord = createAudioRecord(recordBufferBytes, audioManager, stopRequested);
+                    owner = AudioRecordOwner.open(this, audioManager, recordBufferBytes, stopRequested);
+                    audioRecord = owner == null ? null : owner.recorder();
                     if (audioRecord == null) {
                         microphoneInUse.set(false);
                         try {
@@ -1509,6 +1585,7 @@ public class AlwaysOnVoiceService extends Service {
                         continue;
                     }
                     liveRecorder = audioRecord;
+                    requestAudioFocus(audioManager);
                     int sessionId = audioRecord.getAudioSessionId();
                     hardwareAgcActive = false;
                     boolean cleanFarFieldSource = lastAudioSource == MediaRecorder.AudioSource.UNPROCESSED
@@ -1573,7 +1650,7 @@ public class AlwaysOnVoiceService extends Service {
                     desiredReadSamples = FRAME_SAMPLES * IDLE_BATCH_FRAMES;
                 }
 
-                int totalRead = audioRecord.read(readChunk, 0, desiredReadSamples);
+                int totalRead = owner.readPcm16(readChunk, desiredReadSamples);
                 if (totalRead < 0) {
                     releaseAudioEffects(noiseSuppressor, agc, aec);
                     noiseSuppressor = null;
