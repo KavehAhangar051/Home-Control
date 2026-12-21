@@ -158,7 +158,6 @@ public class AlwaysOnVoiceService extends Service {
     private PowerManager.WakeLock wakeLock;
     private final AtomicBoolean recordingSilenced = new AtomicBoolean(false);
     private final AtomicBoolean audioModeEvent = new AtomicBoolean(false);
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private volatile AudioManager.AudioRecordingCallback recordingCallback = null;
     private volatile int captureSessionId = 0;
 
