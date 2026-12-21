@@ -1,3 +1,15 @@
+## Dashboard 1.56.17 — Local-first identity and offline control
+
+- Make the device-local workspace selectable even while the Cloudflare Worker is reachable, and persist that choice before first account creation.
+- Keep essential local configuration and device access independent from cloud account registration.
+- Deny IoT control and hardware-configuration writes when no authenticated local or cloud principal is active.
+- Clarify that one-tap local quick start has no reusable password; use the local username/password setup for recoverable sign-in.
+
+## Native 1.17.5 (79265) — Offline-first dashboard security
+
+- Include Dashboard 1.56.17 in the Native release stream and publish the accumulated Android runtime changes since Native 1.17.4.
+- No ESP32 firmware or wire-protocol changes.
+
 ## Dashboard 1.56.7 — Sensor analytics reliability
 
 - Use fresh analog-input readings received from MQTT or local WebSocket instead of treating saved segment configuration values as live ADC readings.
