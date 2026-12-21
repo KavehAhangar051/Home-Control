@@ -1,1 +1,1 @@
-export type { SharedPersonalizationSnapshot } from "../types";
+export type { SharedCanvasWorkspace, SharedPersonalizationSnapshot } from "../types";
