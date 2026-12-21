@@ -35,6 +35,18 @@ describe("MQTT input rule frame", () => {
     ]);
   });
 
+  it("preserves the FOR_DURATION action type in the legacy digital rule frame", () => {
+    const frame = buildUpdateRuleFrame(
+      5,
+      [{ reqHold: 0, targetPin: "16", actionOn: true, actionType: 2, delay: 4 }],
+      [],
+    );
+
+    assert.equal(frame[0], 0x05);
+    assert.equal(frame[10], 2);
+    assert.deepEqual(Array.from(frame.slice(11, 15)), [4, 0, 0, 0]);
+  });
+
   it("encodes double-click reqHold = -1 as int32 LE 0xFF 0xFF 0xFF 0xFF in 0x05 and 0x0B frames", () => {
     const frame05 = buildUpdateRuleFrame(
       4,
@@ -309,6 +321,21 @@ describe("Rule Engine V2 binary frame (0x0E) and validators", () => {
     assert.deepEqual(Array.from(frame.slice(27, 39)), [
       0x1c, 0x0c, 0xa0, 0x0f, 0x19, 0x00, 5, 0x04, 12, 0xff, 0xff, 0,
     ]);
+
+    const durationFrame = encodeUpdateAnalogRangeRulesV3Frame(34, [
+      {
+        minValue: 100,
+        maxValue: 900,
+        hysteresis: 20,
+        onEnterActions: [
+          { targetPin: "18", actionState: true, actionType: 2, delay: 4 },
+        ],
+        onExitActions: [],
+      },
+    ]);
+    assert.equal(durationFrame[0], 0x14);
+    assert.equal(durationFrame[14], 0x05); // state bit + (FOR_DURATION << 1)
+    assert.equal(durationFrame[15], 4);
 
     const sevenRanges = Array.from({ length: 7 }, (_, i) => ({
       minValue: i * 100,
