@@ -100,10 +100,12 @@ const ConnectedGroup = React.memo((props: ConnectedGroupProps) => {
 
   const segmentIds = useIoTStore(segmentIdsSelector);
   const compositeDevices = useIoTStore(compositeDevicesSelector);
+
   const groupMacros = React.useMemo(
     () => getMacrosForGroup(workspaceMacros, groupName),
     [groupName, workspaceMacros],
   );
+
   const segmentItemsCount = compositeDevices.length + segmentIds.length;
   const totalVisibleCards = segmentItemsCount + groupMacros.length;
 

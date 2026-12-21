@@ -207,10 +207,12 @@ export default function DashboardWorkspace() {
   const compositeDevices = useIoTStore((s) => s.compositeDevices);
   const macros = useIoTStore((s) => s.macros);
   const bridgeUser = useBridgeAuthUser();
+
   const workspaceMacros = useMemo(
     () => filterVisibleMacros(macros, { bridgeUser, segments, compositeDevices }),
     [bridgeUser, compositeDevices, macros, segments],
   );
+
   const segmentsLength = segments.length + compositeDevices.length;
 
   const selectedGroupFilter = useIoTStore((s) => s.selectedGroupFilter);

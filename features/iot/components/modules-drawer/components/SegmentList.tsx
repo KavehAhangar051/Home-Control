@@ -197,6 +197,7 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
     () =>
       segments.filter((seg) => {
         if (typeFilter === "custom-button") return false;
+
         if (typeFilter !== "all" && getSegmentCategory(seg) !== typeFilter) return false;
 
         if (groupFilter !== "" && !isSegmentInGroup(seg, groupFilter)) return false;
@@ -223,7 +224,9 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
     () =>
       macros.filter((macro) => {
         if (typeFilter !== "all" && typeFilter !== "custom-button") return false;
+
         if (groupFilter !== "" && macro.group !== groupFilter) return false;
+
         if (normalizedQuery === "") return true;
 
         return normalizeSearchText(
@@ -243,6 +246,7 @@ export default function SegmentList({ segments, onRemoveSegment, onRequestAdd }:
 
   const filteredCount = filteredSegments.length + filteredMacros.length;
   const totalCount = segments.length + macros.length;
+
   const resultLabel =
     filteredCount === totalCount
       ? `${totalCount} مورد`

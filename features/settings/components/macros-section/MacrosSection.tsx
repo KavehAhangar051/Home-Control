@@ -38,6 +38,7 @@ export default function MacrosSection() {
   const showToast = useIoTStore((state) => state.showToast);
 
   const outputs = segments.filter((segment) => isControllableMacroOutput(segment));
+
   const groupOptions = Array.from(
     new Set([
       ...groupsOrder,
@@ -185,6 +186,7 @@ export default function MacrosSection() {
     };
 
     if (icon.trim()) macroDraft.icon = icon.trim();
+
     if (group.trim()) macroDraft.group = group.trim();
 
     const macro = normalizeMacroRecord(macroDraft);
