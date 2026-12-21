@@ -535,6 +535,8 @@ interface SpatialGroupHtmlCardProps extends CanvasGroupHandlers {
     direction: SpatialResizeDirection,
     event: React.PointerEvent<HTMLElement>,
   ) => void;
+  workspaceMacros?: Macro[];
+  handleExecuteMacro?: (macro: Macro) => void;
 }
 
 export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
