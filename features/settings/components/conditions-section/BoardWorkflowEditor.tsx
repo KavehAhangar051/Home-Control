@@ -2042,17 +2042,19 @@ export default function BoardWorkflowEditor({
           data-canvas-scroll-area="true"
           className="custom-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto bg-bg-main p-3 sm:p-4"
         >
-          <ConditionSegmentFilters
-            segments={inputSegments}
-            searchQuery={searchQuery}
-            kindFilter={kindFilter}
-            componentFilter={componentFilter}
-            filteredCount={baseFilteredSegments.length}
-            onSearchQueryChange={setSearchQuery}
-            onKindFilterChange={setKindFilter}
-            onComponentFilterChange={setComponentFilter}
-            onClearFilters={clearFilters}
-          />
+          {viewMode === "matrix" && (
+            <ConditionSegmentFilters
+              segments={inputSegments}
+              searchQuery={searchQuery}
+              kindFilter={kindFilter}
+              componentFilter={componentFilter}
+              filteredCount={baseFilteredSegments.length}
+              onSearchQueryChange={setSearchQuery}
+              onKindFilterChange={setKindFilter}
+              onComponentFilterChange={setComponentFilter}
+              onClearFilters={clearFilters}
+            />
+          )}
 
           {viewMode === "matrix" ? (
             <ConditionNetworkMatrix
