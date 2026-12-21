@@ -3,7 +3,24 @@ import {
   executeSinglePinUpdate,
 } from "../features/iot/hooks/achaemenidState/usePinOperations.ts";
 import { useIoTStore } from "../features/iot/hooks/useIoTStore.ts";
+import { setActiveAuthUserSnapshot } from "../lib/authSessionBridge.ts";
 import { buildPinsAnalogValue, buildPinsState, buildSegments } from "./fixtures.mjs";
+
+setActiveAuthUserSnapshot({
+  id: "pin-interaction-benchmark-owner",
+  username: "benchmark-owner",
+  displayName: "Benchmark Owner",
+  role: "owner",
+  status: "active",
+  permissions: {
+    allowedViews: [],
+    deviceAccess: { mode: "all", groups: [], segmentIds: [], compositeDeviceIds: [] },
+    canControlOutputs: true,
+    canExecuteMacros: true,
+    canUseVoiceCommands: true,
+    canEditHardwareConfig: true,
+  },
+});
 
 const segments = buildSegments();
 const outputSegments = segments.filter(

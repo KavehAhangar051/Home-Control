@@ -70,7 +70,7 @@ export interface AuthStoreState {
   initializeAuthStatus: () => Promise<void>;
   refreshAfterWorkerChange: (workerUrl?: string) => Promise<void>;
   switchToCloudflareAuth: () => Promise<void>;
-  continueLocalNow: () => void;
+  continueLocalNow: () => Promise<void>;
   quickStartLocal: (workspaceName?: string) => Promise<AuthActionResult<AuthSession>>;
   signIn: typeof signIn;
   logout: () => Promise<void>;
@@ -423,12 +423,32 @@ export const useAuthStore = create<AuthStoreState>()(
       await get().initializeAuthStatus();
     },
 
-    continueLocalNow: () => {
-      authRevision++;
-      clearAuthBackendCache();
+    continueLocalNow: async () => {
+      const revision = ++authRevision;
+      set({ isSubmitting: true, authError: null });
+
+      try {
+        // Persist local-first before the next auth probe; otherwise a reachable Worker
+        // would silently switch first-run registration back to the cloud account flow.
+        await restoreLocalOnlyAuthMode();
+      } catch {
+        if (revision !== authRevision) return;
+
+        set({
+          isSubmitting: false,
+          isCheckingStatus: false,
+          authError: "فعال‌سازی حالت محلی روی این دستگاه ذخیره نشد؛ فضای ذخیره‌سازی را بررسی کن.",
+        });
+
+        return;
+      }
+
+      if (revision !== authRevision) return;
+
       set({
         status: getInstantLocalFallbackStatus("offline"),
         isCheckingStatus: false,
+        isSubmitting: false,
         authError: null,
       });
     },

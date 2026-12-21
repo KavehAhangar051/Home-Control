@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { afterEach, beforeEach, test } from "node:test";
 import { LiveDeviceSyncAdapter } from "../features/iot/services/deviceGatewayAdapter.ts";
 import {
   executeSinglePinUpdate,
@@ -10,12 +10,57 @@ import {
   logicalOutputSnapshot,
 } from "../features/iot/utils/outputPolarity.ts";
 import { useIoTStore } from "../features/iot/hooks/useIoTStore.ts";
+import { setActiveAuthUserSnapshot } from "../lib/authSessionBridge.ts";
 import { executeVoiceCommand } from "../components/MasterHeader/VoiceCommandButton/utils.ts";
 import { dispatchPendingWorkflowActions } from "../features/iot/components/workflows/workflowRuntimeHelpers.ts";
 import {
   dispatchLightingBrightness,
   dispatchMoodScene,
 } from "../features/lighting/lightingOriginDispatch.ts";
+
+const testOwner = {
+  id: "test-owner",
+  username: "owner",
+  displayName: "Test Owner",
+  role: "owner",
+  status: "active",
+  permissions: {
+    allowedViews: [],
+    deviceAccess: { mode: "all", groups: [], segmentIds: [], compositeDeviceIds: [] },
+    canControlOutputs: true,
+    canExecuteMacros: true,
+    canUseVoiceCommands: true,
+    canEditHardwareConfig: true,
+  },
+};
+
+beforeEach(() => setActiveAuthUserSnapshot(testOwner));
+afterEach(() => setActiveAuthUserSnapshot(null));
+
+test("refuses hardware dispatch when no authenticated principal is active", async () => {
+  setActiveAuthUserSnapshot(null);
+  let dispatches = 0;
+
+  const allowed = await executeSinglePinUpdate(
+    "21",
+    true,
+    "ui",
+    false,
+    undefined,
+    useIoTStore.getState().setPinsState,
+    () => {},
+    () => {},
+    {
+      syncSinglePin: async () => {
+        dispatches += 1;
+        return true;
+      },
+    },
+  );
+
+  assert.equal(allowed, false);
+  assert.equal(dispatches, 0);
+});
 
 test("shared pin operation preserves explicit UI and AI origins to gateway", async () => {
   const received = [];

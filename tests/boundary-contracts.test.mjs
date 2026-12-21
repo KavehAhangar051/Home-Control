@@ -24,6 +24,7 @@ import {
   canBridgeUserUseVoice,
   canBridgeUserView,
   filterVisibleBridgeGroups,
+  isCompositeVisibleForBridgeUser,
   isSegmentVisibleForBridgeUser,
   registerAuthSessionExpiredHandler,
   setActiveAuthBackend,
@@ -577,6 +578,21 @@ describe("Cloudflare Worker network outage & failure-handling boundaries", () =>
 describe("Restricted RBAC & Bridge Auth edge-case boundaries", () => {
   afterEach(() => {
     setActiveAuthUserSnapshot(null);
+  });
+
+  it("denies all protected IoT actions when no authenticated principal is active", () => {
+    setActiveAuthUserSnapshot(null);
+    const segments = [{ id: "seg_1", pin: "2", group: "Living" }];
+    const macro = { actions: [{ actionKind: "pin", targetPin: "2" }] };
+
+    assert.equal(isSegmentVisibleForBridgeUser(null, "seg_1", "Living"), false);
+    assert.equal(isCompositeVisibleForBridgeUser(null, "cmp_1", "Living"), false);
+    assert.equal(canBridgeUserView(null, "home"), false);
+    assert.equal(canBridgeUserEditHardwareConfig(null), false);
+    assert.equal(canBridgeUserUseVoice(null), false);
+    assert.equal(canBridgeUserControlPin(null, "2", segments, []), false);
+    assert.equal(canBridgeUserExecuteMacro(null, macro, segments, []), false);
+    assert.deepEqual(filterVisibleBridgeGroups(null, ["Living"], segments, []), []);
   });
 
   it("denies all operations for suspended users regardless of elevated role", () => {

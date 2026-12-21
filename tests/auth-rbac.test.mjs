@@ -347,6 +347,33 @@ describe("LocalAuthVault security & multi-user isolation", () => {
     assert.equal(new LocalAuthVault(storage).getStatus().localOnly, false);
   });
 
+  it("persists local-first mode before the first device owner exists", async () => {
+    const storage = createMemoryVaultStorage();
+    const vault = new LocalAuthVault(storage);
+
+    assert.equal(vault.getStatus().initialized, false);
+    assert.equal(vault.getStatus().localOnly, false);
+
+    await vault.setLocalOnlyMode(true);
+
+    assert.equal(new LocalAuthVault(storage).getStatus().initialized, false);
+    assert.equal(new LocalAuthVault(storage).getStatus().localOnly, true);
+
+    await new LocalAuthVault(storage).setLocalOnlyMode(false);
+    assert.equal(new LocalAuthVault(storage).getStatus().localOnly, false);
+  });
+
+  it("rejects a local-first transition when the device storage refuses to persist it", async () => {
+    const storage = {
+      getItem: () => null,
+      setItem: () => false,
+    };
+    const vault = new LocalAuthVault(storage);
+
+    await assert.rejects(() => vault.setLocalOnlyMode(true));
+    assert.equal(vault.getStatus().localOnly, false);
+  });
+
   it("keeps a legacy device vault local-only unless the user explicitly selects Worker auth", async () => {
     const storage = createMemoryVaultStorage();
     const storageKey = "legacy-device-auth-vault";
