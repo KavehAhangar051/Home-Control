@@ -76,6 +76,8 @@ import { computeRangeTrackGeometry } from "./rangeSliderMath";
 interface BoardWorkflowCanvasProps {
   segment: Segment;
   flowGraph: ConditionFlowGraph;
+  nodeSegments?: Readonly<Record<string, Segment>>;
+  multiSegmentMode?: boolean;
   allSegments: readonly Segment[];
   selection: FlowSelection;
   onSelect: (next: FlowSelection, openInspector?: boolean) => void;
@@ -118,6 +120,8 @@ const STOP_POINTER_DOWN = (e: React.PointerEvent<HTMLElement>) => {
 export function BoardWorkflowCanvas({
   segment,
   flowGraph,
+  nodeSegments,
+  multiSegmentMode = false,
   allSegments,
   selection,
   onSelect,
@@ -210,6 +214,10 @@ export function BoardWorkflowCanvas({
 
   const isAnalog = isAnalogInputSegment(segment);
   const isSensor = !isAnalog && isDigitalSensorInput(segment.type, segment.digitalInputSource);
+  const getNodeSegment = useCallback(
+    (node: FlowNode) => (node.segmentId ? nodeSegments?.[node.segmentId] ?? segment : segment),
+    [nodeSegments, segment],
+  );
 
   const renderedNodes = useMemo(() => {
     if (!transientNodePos) return flowGraph.nodes;
@@ -226,7 +234,38 @@ export function BoardWorkflowCanvas({
     return map;
   }, [renderedNodes]);
 
-  const diagnostics = useMemo(() => analyzeFlowGraph(segment, flowGraph), [flowGraph, segment]);
+  const diagnostics = useMemo(() => {
+    if (!multiSegmentMode || !nodeSegments) return analyzeFlowGraph(segment, flowGraph);
+
+    const reachableFromInputIds = new Set<string>();
+    const completeNodeIds = new Set<string>();
+    const unwiredNodeIds = new Set<string>();
+    const danglingNodeIds = new Set<string>();
+    const edgeBranchById = new Map<string, { side?: "high" | "low"; analogEdge?: "enter" | "exit" | "proportional"; rangeNodeId?: string }>();
+
+    for (const owner of Object.values(nodeSegments)) {
+      const prefix = `${owner.id}::`;
+      const localNodes = flowGraph.nodes
+        .filter((node) => node.segmentId === owner.id)
+        .map((node) => ({ ...node, id: node.id.slice(prefix.length), segmentId: undefined }));
+      const localEdges = flowGraph.edges
+        .filter((edge) => edge.id.startsWith(prefix))
+        .map((edge) => ({
+          ...edge,
+          id: edge.id.slice(prefix.length),
+          sourceNodeId: edge.sourceNodeId.slice(prefix.length),
+          targetNodeId: edge.targetNodeId.slice(prefix.length),
+        }));
+      const local = analyzeFlowGraph(owner, { nodes: localNodes, edges: localEdges });
+      for (const id of local.reachableFromInputIds) reachableFromInputIds.add(`${prefix}${id}`);
+      for (const id of local.completeNodeIds) completeNodeIds.add(`${prefix}${id}`);
+      for (const id of local.unwiredNodeIds) unwiredNodeIds.add(`${prefix}${id}`);
+      for (const id of local.danglingNodeIds) danglingNodeIds.add(`${prefix}${id}`);
+      for (const [id, branch] of local.edgeBranchById) edgeBranchById.set(`${prefix}${id}`, branch);
+    }
+
+    return { reachableFromInputIds, completeNodeIds, unwiredNodeIds, danglingNodeIds, edgeBranchById };
+  }, [flowGraph, multiSegmentMode, nodeSegments, segment]);
 
   const simResult = useMemo(
     () =>
@@ -268,6 +307,33 @@ export function BoardWorkflowCanvas({
     simulation.enabled,
   ]);
 
+  const getAnalogMetaForSegment = useCallback(
+    (owner: Segment) => {
+      if (!isAnalogInputSegment(owner)) return null;
+      const resolution = clampAdcResolution(pinsPwmResolution[owner.pin] ?? owner.adcResolution);
+      const liveRaw = clampAdcValue(
+        pinsAnalogValue[owner.pin] ?? owner.analogValue ?? 0,
+        resolution,
+      );
+      const interpretation = normalizeAnalogInputInterpretation(
+        owner.analogInterpretation,
+        owner.analogInputSource ?? "sensor",
+        resolution,
+      );
+      const displayRange = getAnalogInputDisplayRange(interpretation, resolution);
+      const toDisp = (raw: number) => analogInputRawToDisplayValue(raw, interpretation, resolution);
+      const liveDisp = toDisp(liveRaw);
+      const span = Math.max(0.0001, displayRange.max - displayRange.min);
+      const activeValue = simulation.enabled ? simulation.analogDisplayValue : liveDisp;
+      const markerPct = Math.max(
+        0,
+        Math.min(100, ((activeValue - displayRange.min) / span) * 100),
+      );
+      return { resolution, displayRange, toDisp, liveDisp, activeValue, markerPct };
+    },
+    [pinsAnalogValue, pinsPwmResolution, simulation.analogDisplayValue, simulation.enabled],
+  );
+
   const computeFittedViewport = useCallback(
     (rect: { width: number; height: number }) => {
       if (flowGraph.nodes.length <= 1) {
@@ -275,8 +341,9 @@ export function BoardWorkflowCanvas({
       }
       const availW = Math.max(260, rect.width - 28);
       const availH = Math.max(240, rect.height - 28);
+      const minZoom = multiSegmentMode ? 0.16 : 0.38;
       const fitZoom = Math.max(
-        0.38,
+        minZoom,
         Math.min(
           1,
           Math.min(availW / Math.max(1, bounds.width), availH / Math.max(1, bounds.height)),
@@ -292,8 +359,9 @@ export function BoardWorkflowCanvas({
 
   // Fit on initial mount / segment switch when user hasn't manually moved camera
   useEffect(() => {
-    if (lastFittedSegmentIdRef.current === segment.id) return;
-    lastFittedSegmentIdRef.current = segment.id;
+    const fitIdentity = multiSegmentMode ? "shared-condition-canvas" : segment.id;
+    if (lastFittedSegmentIdRef.current === fitIdentity) return;
+    lastFittedSegmentIdRef.current = fitIdentity;
     prevNodeCountRef.current = flowGraph.nodes.length;
     setConnectingSource(null);
     setWireDraft(null);
@@ -305,7 +373,7 @@ export function BoardWorkflowCanvas({
       syncViewportToDom(fitted);
       setViewport(fitted);
     }
-  }, [computeFittedViewport, flowGraph.nodes.length, segment.id, syncViewportToDom]);
+  }, [computeFittedViewport, flowGraph.nodes.length, multiSegmentMode, segment.id, syncViewportToDom]);
 
   // Auto-fit when a newly added node extends outside the visible canvas bounds
   useEffect(() => {
@@ -457,11 +525,12 @@ export function BoardWorkflowCanvas({
 
       for (const candidate of renderedNodes) {
         if (candidate.id === sourceNode.id) continue;
-        const ports = getFlowNodePorts(candidate, isAnalog);
+        const candidateSegment = getNodeSegment(candidate);
+        const ports = getFlowNodePorts(candidate, isAnalogInputSegment(candidateSegment));
         for (const inPort of ports.inPorts) {
           const check = canConnectFlowPorts(
             flowGraph,
-            segment,
+            getNodeSegment(sourceNode),
             sourceNode.id,
             sourcePortId,
             candidate.id,
@@ -575,8 +644,8 @@ export function BoardWorkflowCanvas({
         const dst = nodeMap.get(edge.targetNodeId);
         if (!src || !dst) return null;
 
-        const srcPorts = getFlowNodePorts(src, isAnalog).outPorts;
-        const dstPorts = getFlowNodePorts(dst, isAnalog).inPorts;
+        const srcPorts = getFlowNodePorts(src, isAnalogInputSegment(getNodeSegment(src))).outPorts;
+        const dstPorts = getFlowNodePorts(dst, isAnalogInputSegment(getNodeSegment(dst))).inPorts;
         const srcPort = srcPorts.find((p) => p.id === edge.sourcePortId) ?? srcPorts[0];
         const dstPort = dstPorts.find((p) => p.id === edge.targetPortId) ?? dstPorts[0];
 
@@ -612,13 +681,13 @@ export function BoardWorkflowCanvas({
         };
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);
-  }, [diagnostics.edgeBranchById, flowGraph.edges, isAnalog, nodeMap]);
+  }, [diagnostics.edgeBranchById, flowGraph.edges, getNodeSegment, nodeMap]);
 
   const draftWireCurve = useMemo(() => {
     if (!wireDraft) return null;
     const src = nodeMap.get(wireDraft.sourceNodeId);
     if (!src) return null;
-    const outPorts = getFlowNodePorts(src, isAnalog).outPorts;
+    const outPorts = getFlowNodePorts(src, isAnalogInputSegment(getNodeSegment(src))).outPorts;
     const port = outPorts.find((p) => p.id === wireDraft.sourcePortId) ?? outPorts[0];
     const startX = src.x + src.width;
     const startY = src.y + (port?.offsetY ?? src.height / 2);
@@ -629,14 +698,15 @@ export function BoardWorkflowCanvas({
       ...buildCanvasBezierPath(startX, startY, endX, endY, dx),
       snapped: Boolean(wireDraft.magneticTarget),
     };
-  }, [isAnalog, nodeMap, wireDraft]);
+  }, [getNodeSegment, nodeMap, wireDraft]);
 
   const analogRangeNodes = useMemo(
     () =>
       flowGraph.nodes.filter(
-        (n): n is FlowNode & { data: FlowAnalogRangeData } => n.kind === "analog_range",
+        (n): n is FlowNode & { data: FlowAnalogRangeData } =>
+          n.kind === "analog_range" && (!multiSegmentMode || n.segmentId === segment.id),
       ),
-    [flowGraph.nodes],
+    [flowGraph.nodes, multiSegmentMode, segment.id],
   );
 
   const liveDigitalState = Boolean(pinsState[segment.pin] ?? segment.state);
@@ -1311,15 +1381,20 @@ export function BoardWorkflowCanvas({
             const isSimActive = simulation.enabled && simResult.activeNodeIds.has(node.id);
             const isUnwired = diagnostics.unwiredNodeIds.has(node.id);
             const isDangling = diagnostics.danglingNodeIds.has(node.id);
-            const ports = getFlowNodePorts(node, isAnalog);
-            const cardMeta = describeFlowNodeCard(node, segment, allSegments, pinsPwmResolution);
+            const nodeSegment = getNodeSegment(node);
+            const nodeIsAnalog = isAnalogInputSegment(nodeSegment);
+            const nodeIsSensor =
+              !nodeIsAnalog && isDigitalSensorInput(nodeSegment.type, nodeSegment.digitalInputSource);
+            const nodeAnalogMeta = nodeIsAnalog ? getAnalogMetaForSegment(nodeSegment) : null;
+            const ports = getFlowNodePorts(node, nodeIsAnalog);
+            const cardMeta = describeFlowNodeCard(node, nodeSegment, allSegments, pinsPwmResolution);
             const isDisabledAnalogRange =
               node.kind === "analog_range" && !(node.data as FlowAnalogRangeData).enabled;
             const isMagneticTarget = wireDraft?.magneticTarget?.nodeId === node.id;
 
             const IconComp =
               node.kind === "input"
-                ? getSegmentIcon(segment.icon)
+                ? getSegmentIcon(nodeSegment.icon)
                 : node.kind === "digital_state"
                   ? MousePointerClick
                   : node.kind === "analog_range"
@@ -1381,7 +1456,7 @@ export function BoardWorkflowCanvas({
                     activeWireSource?.nodeId !== node.id &&
                     canConnectFlowPorts(
                       flowGraph,
-                      segment,
+                      getNodeSegment(nodeMap.get(activeWireSource!.nodeId) ?? node),
                       activeWireSource!.nodeId,
                       activeWireSource!.portId,
                       node.id,
@@ -1544,7 +1619,7 @@ export function BoardWorkflowCanvas({
                   </div>
 
                   {/* Multi-output Port Terminal Labels directly aligned inside card */}
-                  {node.kind === "input" && !isAnalog && (
+                  {node.kind === "input" && !nodeIsAnalog && (
                     <div className="space-y-1.5 pt-1 text-[10px] font-bold">
                       <div className="flex items-center justify-end gap-1.5 text-success">
                         <span>فعال (HIGH)</span>
@@ -1557,7 +1632,7 @@ export function BoardWorkflowCanvas({
                     </div>
                   )}
 
-                  {node.kind === "input" && isAnalog && (
+                  {node.kind === "input" && nodeIsAnalog && (
                     <div className="flex items-center justify-end gap-1.5 pt-1 text-[10px] font-bold text-accent3">
                       <span>سیگنال آنالوگ (AI)</span>
                       <span className="size-1.5 rounded-full bg-accent3" />
@@ -1566,12 +1641,12 @@ export function BoardWorkflowCanvas({
 
                   {node.kind === "analog_range" && (() => {
                     const ar = node.data as FlowAnalogRangeData;
-                    const maxAdc = getAdcMaxValue(analogMeta?.resolution ?? 12);
-                    const dispD1 = analogMeta ? analogMeta.toDisp(ar.minValue) : ar.minValue;
-                    const dispD2 = analogMeta ? analogMeta.toDisp(ar.maxValue) : ar.maxValue;
+                    const maxAdc = getAdcMaxValue(nodeAnalogMeta?.resolution ?? 12);
+                    const dispD1 = nodeAnalogMeta ? nodeAnalogMeta.toDisp(ar.minValue) : ar.minValue;
+                    const dispD2 = nodeAnalogMeta ? nodeAnalogMeta.toDisp(ar.maxValue) : ar.maxValue;
                     const miniGeom = computeRangeTrackGeometry({
-                      domainMin: analogMeta?.displayRange.min ?? 0,
-                      domainMax: analogMeta?.displayRange.max ?? maxAdc,
+                      domainMin: nodeAnalogMeta?.displayRange.min ?? 0,
+                      domainMax: nodeAnalogMeta?.displayRange.max ?? maxAdc,
                       minValue: Math.min(dispD1, dispD2),
                       maxValue: Math.max(dispD1, dispD2),
                       hysteresis: ar.hysteresis,
@@ -1608,10 +1683,10 @@ export function BoardWorkflowCanvas({
                               width: `${Math.max(3, miniGeom.bandWidthPct)}%`,
                             }}
                           />
-                          {analogMeta && (
+                          {nodeAnalogMeta && (
                             <span
                               className="absolute inset-y-[-1px] w-0.5 bg-text-primary"
-                              style={{ left: `${analogMeta.markerPct}%` }}
+                              style={{ left: `${nodeAnalogMeta.markerPct}%` }}
                             />
                           )}
                         </div>
@@ -1639,7 +1714,7 @@ export function BoardWorkflowCanvas({
                   })()}
 
                   {/* Inline Quick Controls for Digital State */}
-                  {node.kind === "digital_state" && !isSensor && (
+                  {node.kind === "digital_state" && !nodeIsSensor && (
                     <div className="pointer-events-auto" onPointerDown={STOP_POINTER_DOWN}>
                       <select
                         aria-label="الگوی محرک دیجیتال"

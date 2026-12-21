@@ -57,7 +57,6 @@ import {
 import { ConditionBlockInspector } from "./ConditionBlockInspector";
 import { ConditionInputRail } from "./ConditionInputRail";
 import { ConditionNetworkMatrix } from "./ConditionNetworkMatrix";
-import { ConditionRulesOverview } from "./ConditionRulesOverview";
 import { ConditionSegmentFilters } from "./ConditionSegmentFiltersBar";
 import {
   areSegmentRulesEqual,
@@ -70,6 +69,7 @@ import {
   type ConditionFlowGraph,
   type ConditionPaletteDragPayload,
   canConnectFlowPorts,
+  composeConditionFlowGraphs,
   cloneFlowGraph,
   cloneSegmentRule,
   compileFlowGraphToRule,
@@ -421,6 +421,40 @@ export default function BoardWorkflowEditor({
     if (existing) return existing;
     return hydrateFlowGraphFromRule(activeSegment, activeRule, segments);
   }, [activeRule, activeSegment, draftGraphs, segments]);
+
+  const sharedCanvasEntries = useMemo(
+    () =>
+      inputSegments.map((seg) => ({
+        segment: seg,
+        graph:
+          draftGraphs[seg.id] ??
+          hydrateFlowGraphFromRule(
+            seg,
+            localRules[seg.id] ?? getOriginalSegmentRule(seg),
+            segments,
+          ),
+      })),
+    [draftGraphs, inputSegments, localRules, segments],
+  );
+
+  const sharedFlowGraph = useMemo(
+    () => composeConditionFlowGraphs(sharedCanvasEntries),
+    [sharedCanvasEntries],
+  );
+
+  const sharedNodeSegments = useMemo(
+    () => Object.fromEntries(inputSegments.map((seg) => [seg.id, seg])),
+    [inputSegments],
+  );
+
+  const sharedActiveSegment = activeSegment ?? inputSegments[0] ?? null;
+  const sharedSelection: FlowSelection = sharedActiveSegment
+    ? selection.kind === "node"
+      ? { kind: "node", nodeId: `${sharedActiveSegment.id}::${selection.nodeId}` }
+      : selection.kind === "edge"
+        ? { kind: "edge", edgeId: `${sharedActiveSegment.id}::${selection.edgeId}` }
+        : selection
+    : { kind: "none" };
 
   const setSegmentDraftRule = useCallback((segment: Segment, nextRule: SegmentRule) => {
     const original = getOriginalSegmentRule(segment);
@@ -1263,13 +1297,254 @@ export default function BoardWorkflowEditor({
   }> = [
     { id: "circuit", label: "مدار گره‌محور", icon: Workflow },
     { id: "matrix", label: "نقشه ۲۰×N", icon: Network },
-    { id: "overview", label: "بوم مشترک", icon: Workflow },
+    { id: "shared", label: "بوم مشترک", icon: Workflow },
   ];
 
   const handleSelectBlock = useCallback((next: FlowSelection, openInspector = false) => {
     setSelection(next);
     if (openInspector) setIsInspectorOpen(true);
   }, []);
+
+  const getSharedOwner = useCallback(
+    (globalId: string) => {
+      const separator = globalId.indexOf("::");
+      if (separator < 1) return null;
+      const segmentId = globalId.slice(0, separator);
+      const localId = globalId.slice(separator + 2);
+      const owner = inputSegments.find((item) => item.id === segmentId) ?? null;
+      return owner ? { owner, localId } : null;
+    },
+    [inputSegments],
+  );
+
+  const getSharedGraphAndRule = useCallback(
+    (owner: Segment) => ({
+      graph:
+        draftGraphs[owner.id] ??
+        hydrateFlowGraphFromRule(
+          owner,
+          localRules[owner.id] ?? getOriginalSegmentRule(owner),
+          segments,
+        ),
+      rule: localRules[owner.id] ?? getOriginalSegmentRule(owner),
+    }),
+    [draftGraphs, localRules, segments],
+  );
+
+  const handleSharedSelect = useCallback(
+    (next: FlowSelection, openInspector = false) => {
+      if (next.kind === "none") {
+        setSelection(next);
+        setIsInspectorOpen(false);
+        return;
+      }
+      const resolved = getSharedOwner(next.kind === "node" ? next.nodeId : next.edgeId);
+      if (!resolved) return;
+      setSelectedSegmentId(resolved.owner.id);
+      setSelection(
+        next.kind === "node"
+          ? { kind: "node", nodeId: resolved.localId }
+          : { kind: "edge", edgeId: resolved.localId },
+      );
+      if (openInspector) setIsInspectorOpen(true);
+    },
+    [getSharedOwner],
+  );
+
+  const handleSharedMoveNode = useCallback(
+    (globalNodeId: string, x: number, y: number) => {
+      const resolved = getSharedOwner(globalNodeId);
+      if (!resolved) return;
+      const { owner, localId } = resolved;
+      const { graph, rule } = getSharedGraphAndRule(owner);
+      const sharedRoot = sharedFlowGraph.nodes.find(
+        (candidate) => candidate.segmentId === owner.id && candidate.kind === "input",
+      );
+      const localRoot = graph.nodes.find((candidate) => candidate.kind === "input");
+      const yOffset = sharedRoot && localRoot ? sharedRoot.y - localRoot.y : 0;
+      const localY = y - yOffset;
+      const node = graph.nodes.find((candidate) => candidate.id === localId);
+      if (!node || (node.x === x && node.y === localY)) return;
+      pushHistorySnapshot(owner.id, graph, rule);
+      setDraftGraphs((prev) => ({
+        ...prev,
+        [owner.id]: {
+          ...graph,
+          nodes: graph.nodes.map((candidate) =>
+            candidate.id === localId ? { ...candidate, x, y: localY } : candidate,
+          ),
+        },
+      }));
+    },
+    [getSharedGraphAndRule, getSharedOwner, pushHistorySnapshot, sharedFlowGraph],
+  );
+
+  const handleSharedUpdateNodeData = useCallback(
+    (globalNodeId: string, updater: (node: FlowNode) => FlowNode["data"]) => {
+      const resolved = getSharedOwner(globalNodeId);
+      if (!resolved) return;
+      const { owner, localId } = resolved;
+      const { graph, rule } = getSharedGraphAndRule(owner);
+      commitGraphEdit(owner, graph, rule, (draft) => {
+        const index = draft.nodes.findIndex((node) => node.id === localId);
+        if (index < 0) return null;
+        const target = draft.nodes[index];
+        draft.nodes[index] = { ...target, data: updater(target) };
+        return draft;
+      });
+    },
+    [commitGraphEdit, getSharedGraphAndRule, getSharedOwner],
+  );
+
+  const handleSharedDeleteNode = useCallback(
+    (globalNodeId: string) => {
+      const resolved = getSharedOwner(globalNodeId);
+      if (!resolved || resolved.localId === "input-root") return;
+      const { owner, localId } = resolved;
+      const { graph, rule } = getSharedGraphAndRule(owner);
+      commitGraphEdit(
+        owner,
+        graph,
+        rule,
+        (draft) => {
+          if (!draft.nodes.some((node) => node.id === localId)) return null;
+          draft.nodes = draft.nodes.filter((node) => node.id !== localId);
+          draft.edges = draft.edges.filter(
+            (edge) => edge.sourceNodeId !== localId && edge.targetNodeId !== localId,
+          );
+          return draft;
+        },
+        {
+          nextSelection:
+            selection.kind === "node" && selection.nodeId === localId
+              ? { kind: "node", nodeId: "input-root" }
+              : undefined,
+        },
+      );
+    },
+    [commitGraphEdit, getSharedGraphAndRule, getSharedOwner, selection],
+  );
+
+  const handleSharedDeleteEdge = useCallback(
+    (globalEdgeId: string) => {
+      const resolved = getSharedOwner(globalEdgeId);
+      if (!resolved) return;
+      const { owner, localId } = resolved;
+      const { graph, rule } = getSharedGraphAndRule(owner);
+      commitGraphEdit(
+        owner,
+        graph,
+        rule,
+        (draft) => {
+          if (!draft.edges.some((edge) => edge.id === localId)) return null;
+          draft.edges = draft.edges.filter((edge) => edge.id !== localId);
+          return draft;
+        },
+        {
+          nextSelection:
+            selection.kind === "edge" && selection.edgeId === localId
+              ? { kind: "node", nodeId: "input-root" }
+              : undefined,
+        },
+      );
+    },
+    [commitGraphEdit, getSharedGraphAndRule, getSharedOwner, selection],
+  );
+
+  const handleSharedConnectPorts = useCallback(
+    (
+      sourceGlobalId: string,
+      sourcePortId: string,
+      targetGlobalId: string,
+      targetPortId: string,
+    ) => {
+      const source = getSharedOwner(sourceGlobalId);
+      const target = getSharedOwner(targetGlobalId);
+      if (!source || !target) return false;
+      if (source.owner.id !== target.owner.id) {
+        showToast(
+          "برای استفاده از ورودی دیگر در شرط، گره شرط مقصد را انتخاب کنید و منبع ورودی را در تنظیمات شرط کمکی مشخص کنید.",
+          "info",
+        );
+        return false;
+      }
+      const { owner, localId: sourceNodeId } = source;
+      const { localId: targetNodeId } = target;
+      const { graph, rule } = getSharedGraphAndRule(owner);
+      const check = canConnectFlowPorts(
+        graph,
+        owner,
+        sourceNodeId,
+        sourcePortId,
+        targetNodeId,
+        targetPortId,
+        segments,
+      );
+      if (!check.ok) {
+        showToast(check.reason ?? "اتصال بین این دو پورت مجاز نیست.", "error");
+        return false;
+      }
+      const edgeId = createFlowId("edge");
+      return commitGraphEdit(owner, graph, rule, (draft) => {
+        draft.edges = draft.edges.filter(
+          (edge) => !(edge.targetNodeId === targetNodeId && edge.targetPortId === targetPortId),
+        );
+        draft.edges.push({
+          id: edgeId,
+          sourceNodeId,
+          sourcePortId,
+          targetNodeId,
+          targetPortId,
+        });
+        return draft;
+      });
+    },
+    [commitGraphEdit, getSharedGraphAndRule, getSharedOwner, segments, showToast],
+  );
+
+  const handleSharedDropPaletteNode = useCallback(
+    (payload: ConditionPaletteDragPayload, worldX?: number, worldY?: number) => {
+      const owner = sharedActiveSegment;
+      if (!owner || payload.kind === "input") return;
+      const { graph, rule } = getSharedGraphAndRule(owner);
+      const sharedRoot = sharedFlowGraph.nodes.find(
+        (candidate) => candidate.segmentId === owner.id && candidate.kind === "input",
+      );
+      const localRoot = graph.nodes.find((candidate) => candidate.kind === "input");
+      const yOffset = sharedRoot && localRoot ? sharedRoot.y - localRoot.y : 0;
+      const coords =
+        worldX !== undefined && worldY !== undefined
+          ? { x: worldX, y: worldY - yOffset }
+          : computeNextNodeCoords(graph, payload.kind, selection);
+      const newNode = createFlowNodeFromPayload(
+        payload,
+        owner,
+        segments,
+        pinsPwmResolution,
+        coords.x,
+        coords.y,
+      );
+      commitGraphEdit(
+        owner,
+        graph,
+        rule,
+        (draft) => {
+          draft.nodes.push(newNode);
+          return draft;
+        },
+        { nextSelection: { kind: "node", nodeId: newNode.id } },
+      );
+    },
+    [
+      commitGraphEdit,
+      getSharedGraphAndRule,
+      pinsPwmResolution,
+      segments,
+      selection,
+      sharedActiveSegment,
+      sharedFlowGraph,
+    ],
+  );
 
   return (
     <section
@@ -1791,17 +2066,64 @@ export default function BoardWorkflowEditor({
               }}
             />
           ) : (
-            <ConditionRulesOverview
-              inputSegments={baseFilteredSegments}
-              allSegments={segments}
-              draftRules={localRules}
-              dirtySegmentIds={dirtySegmentIds}
-              pinsPwmResolution={pinsPwmResolution}
-              onEditSegment={(segmentId) => {
-                handleSelectSegment(segmentId);
-                setViewMode("circuit");
-              }}
-            />
+            <div className="relative flex h-[min(72vh,900px)] min-h-[560px] flex-col overflow-hidden rounded-xl border border-border-color bg-bg-main">
+              {sharedActiveSegment ? (
+                <>
+                  <div className="shrink-0 border-b border-border-color bg-card-bg-solid/90 px-3 py-2 text-[11px] leading-relaxed text-text-secondary">
+                    تمام مدارهای ورودی در همین بوم قرار دارند. برای وابسته‌کردن شرط یک ورودی به ورودی‌های دیگر، گره «شرط کمکی» همان مدار را انتخاب کن و منبع ورودی‌ها را در بازرس تنظیم کن.
+                  </div>
+                  <BoardWorkflowCanvas
+                    segment={sharedActiveSegment}
+                    flowGraph={sharedFlowGraph}
+                    nodeSegments={sharedNodeSegments}
+                    multiSegmentMode
+                    allSegments={segments}
+                    selection={sharedSelection}
+                    onSelect={handleSharedSelect}
+                    onDropPaletteNode={handleSharedDropPaletteNode}
+                    onMoveNode={handleSharedMoveNode}
+                    onUpdateNodeData={handleSharedUpdateNodeData}
+                    onDeleteNode={handleSharedDeleteNode}
+                    onConnectPorts={handleSharedConnectPorts}
+                    onDeleteEdge={handleSharedDeleteEdge}
+                    canUndo={activeHistoryStats.canUndo}
+                    canRedo={activeHistoryStats.canRedo}
+                    onUndo={handleUndo}
+                    onRedo={handleRedo}
+                    simulation={{ ...simulation, enabled: false }}
+                    onSimulationChange={(patch) =>
+                      setSimulation((prev) => ({ ...prev, ...patch }))
+                    }
+                  />
+                  <ConditionBlockInspector
+                    key={activeSegment?.id ?? sharedActiveSegment.id}
+                    embedded={isWideInspector}
+                    isOpen={isInspectorOpen && Boolean(activeSegment)}
+                    onClose={() => setIsInspectorOpen(false)}
+                    segment={activeSegment ?? sharedActiveSegment}
+                    rule={activeSegment ? activeRule : getOriginalSegmentRule(sharedActiveSegment)}
+                    flowGraph={activeSegment ? activeFlowGraph : sharedFlowGraph}
+                    selection={activeSegment ? selection : { kind: "none" }}
+                    isDirty={activeSegment ? dirtySegmentIds.has(activeSegment.id) : false}
+                    onSelect={setSelection}
+                    onUpdateNodeData={handleUpdateNodeData}
+                    onDeleteNode={handleDeleteNode}
+                    onDeleteEdge={handleDeleteEdge}
+                    onAddFlowNode={handleDropPaletteNode}
+                    onUpdateRule={updateRuleFromInspector}
+                    saving={saving !== null}
+                    onSaveSegment={() => {
+                      if (activeSegment) void saveSingleSegment(activeSegment, activeRule);
+                    }}
+                    onDiscardSegment={handleDiscardActiveSegment}
+                  />
+                </>
+              ) : (
+                <div className="flex flex-1 items-center justify-center text-xs text-text-muted">
+                  ورودی‌ای برای نمایش وجود ندارد.
+                </div>
+              )}
+            </div>
           )}
         </div>
       )}

@@ -122,6 +122,8 @@ export interface FlowNode {
   width: number;
   height: number;
   data: FlowNodeData["data"];
+  /** Owning input segment in the shared multi-segment canvas (not persisted in a segment graph). */
+  segmentId?: string;
 }
 
 export type FlowEdgeKind = "high" | "low" | "analog" | "enter" | "exit" | "proportional" | "link";
@@ -137,6 +139,49 @@ export interface FlowEdge {
 export interface ConditionFlowGraph {
   nodes: FlowNode[];
   edges: FlowEdge[];
+}
+
+/**
+ * Combines independent per-input graphs into one collision-free canvas graph.
+ * Each source graph remains independently persisted; segmentId and namespaced
+ * IDs exist only in the composed view and are stripped before editing a draft.
+ */
+export function composeConditionFlowGraphs(
+  entries: readonly { segment: Segment; graph: ConditionFlowGraph }[],
+): ConditionFlowGraph {
+  const nodes: FlowNode[] = [];
+  const edges: FlowEdge[] = [];
+  let cursorY = 36;
+
+  for (const { segment, graph } of entries) {
+    if (graph.nodes.length === 0) continue;
+    const minY = Math.min(...graph.nodes.map((node) => node.y));
+    const maxY = Math.max(...graph.nodes.map((node) => node.y + node.height));
+    const offsetY = cursorY - minY;
+    const prefix = `${segment.id}::`;
+
+    for (const node of graph.nodes) {
+      nodes.push({
+        ...node,
+        id: `${prefix}${node.id}`,
+        segmentId: segment.id,
+        y: node.y + offsetY,
+      });
+    }
+
+    for (const edge of graph.edges) {
+      edges.push({
+        ...edge,
+        id: `${prefix}${edge.id}`,
+        sourceNodeId: `${prefix}${edge.sourceNodeId}`,
+        targetNodeId: `${prefix}${edge.targetNodeId}`,
+      });
+    }
+
+    cursorY += maxY - minY + 132;
+  }
+
+  return { nodes, edges };
 }
 
 export type FlowSelection =
