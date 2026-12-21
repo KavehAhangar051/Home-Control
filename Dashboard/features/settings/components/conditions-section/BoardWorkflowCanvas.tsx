@@ -354,7 +354,7 @@ export function BoardWorkflowCanvas({
       const y = Math.max(16, Math.round((rect.height - bounds.height * zoom) / 2));
       return { x, y, zoom };
     },
-    [bounds.height, bounds.width, flowGraph.nodes.length],
+    [bounds.height, bounds.width, flowGraph.nodes.length, multiSegmentMode],
   );
 
   // Fit on initial mount / segment switch when user hasn't manually moved camera
