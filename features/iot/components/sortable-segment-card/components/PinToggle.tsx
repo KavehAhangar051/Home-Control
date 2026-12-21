@@ -27,6 +27,7 @@ interface PinToggleProps {
   mode?: "switch" | "push";
   countdown?: number | null;
   compactDisplay?: boolean;
+  orientation?: "horizontal" | "vertical";
 }
 
 function getPinToggleAriaLabel(
@@ -60,6 +61,7 @@ function PinToggle({
   mode = "switch",
   countdown,
   compactDisplay = false,
+  orientation = "horizontal",
 }: PinToggleProps) {
   const SegmentIcon = getSegmentIcon(segment.icon);
   const density = getSegmentTileDensity(isUltraCompact, isCompact, hasExternalHeader);
@@ -76,6 +78,75 @@ function PinToggle({
   const showEmojiIcon = Boolean(segment.icon) && !hasIcon(segment.icon);
   const radiusClass = hasExternalHeader ? "rounded-none rounded-b-[15px]" : "rounded-xl";
   const topRowInsetClass = hasExternalHeader ? "" : "pe-24";
+
+  if (orientation === "vertical") {
+    const activeLabel = segment.stateLabels?.active?.trim() || "روشن";
+    const inactiveLabel = segment.stateLabels?.inactive?.trim() || "خاموش";
+
+    return (
+      <Toggle
+        pressed={isPinOn}
+        {...buttonProps}
+        data-toggle-orientation="vertical"
+        aria-label={ariaLabel}
+        className={`switch-toggle group/tile relative flex size-full flex-col items-center justify-between gap-2 px-2 py-3 text-center whitespace-normal font-sans transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 cursor-pointer touch-manipulation ${radiusClass} ${surfaceTone}`}
+      >
+        <div
+          aria-hidden="true"
+          className={`flex size-10 items-center justify-center rounded-xl transition-colors duration-150 shrink-0 ${badgeTone}`}
+        >
+          {showEmojiIcon ? (
+            <span className="text-base leading-none flex items-center justify-center size-5">
+              {segment.icon}
+            </span>
+          ) : (
+            React.createElement(SegmentIcon, { className: "size-5", strokeWidth: 1.6 })
+          )}
+        </div>
+
+        <span
+          title={segment.title}
+          className="line-clamp-2 w-full font-sans text-xs font-medium leading-snug text-text-primary"
+        >
+          {segment.title}
+        </span>
+
+        <div className="flex flex-col items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className={`relative inline-flex h-11 w-6 items-center justify-center rounded-full border transition-colors duration-150 ${
+              isPinOn
+                ? "border-accent3 bg-accent3/25"
+                : "border-border-color bg-secondary"
+            }`}
+          >
+            <span
+              className={`size-4 rounded-full shadow-xs transition-transform duration-150 motion-reduce:transition-none ${
+                isPinOn
+                  ? "translate-y-[-9px] bg-accent3"
+                  : "translate-y-[9px] bg-text-muted/65"
+              }`}
+            />
+          </span>
+          <span
+            className={`text-[10px] font-semibold tabular-nums ${
+              isPinOn ? "text-accent3" : "text-text-muted"
+            }`}
+          >
+            {countdown !== null && countdown !== undefined
+              ? `${countdown}s`
+              : mode === "push"
+                ? isPinOn
+                  ? "فعال"
+                  : "شستی"
+                : isPinOn
+                  ? activeLabel
+                  : inactiveLabel}
+          </span>
+        </div>
+      </Toggle>
+    );
+  }
 
   if (compactDisplay) {
     return (

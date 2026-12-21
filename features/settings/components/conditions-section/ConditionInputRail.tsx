@@ -2,7 +2,7 @@
 
 import { AnimatePresence, m } from "motion/react";
 import type React from "react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import {
@@ -123,8 +123,16 @@ export function ConditionInputRail({
   onAddFlowNode,
   totalCounts,
 }: ConditionInputRailProps) {
-  const [paletteTab, setPaletteTab] = useState<PaletteTabMode>("blocks");
+  const [paletteTab, setPaletteTab] = useState<PaletteTabMode>(
+    activeSegment ? "blocks" : "inputs",
+  );
   const [blocksQuery, setBlocksQuery] = useState("");
+  const hasActiveSegment = Boolean(activeSegment);
+  useEffect(() => {
+    if (!hasActiveSegment) {
+      setPaletteTab("inputs");
+    }
+  }, [hasActiveSegment]);
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const pinsState = useIoTStore((s) => s.pinsState);
   const pinsAnalogValue = useIoTStore((s) => s.pinsAnalogValue);

@@ -10,13 +10,20 @@ import {
 } from "@/features/iot";
 import { updateFlasherConfig, type LightingEngineSnapshot } from "@/features/lighting";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
-import type { EasySetupEdge, EasySetupNode, EasySetupNodePosition } from "./easySetupTypes";
+import type {
+  EasySetupCustomGroup,
+  EasySetupEdge,
+  EasySetupNode,
+  EasySetupNodePosition,
+} from "./easySetupTypes";
+import { summarizeCustomGroup } from "./easySetupWorkspaceMeta";
 
 export interface EasySetupMutationDeps {
   segments: readonly Segment[];
   macros: readonly Macro[];
   voiceCommands: readonly VoiceCommand[];
   automations: readonly Automation[];
+  customGroups?: readonly EasySetupCustomGroup[];
   flasher: LightingEngineSnapshot;
   pinsPwmResolution: Readonly<Record<string, number>>;
   setMacros: (updater: (prev: Macro[]) => Macro[]) => void;
@@ -223,6 +230,104 @@ export function connectEasySetupNodes(
       );
       deps.showToast(`خروجی «${target.title}» به اتوماسیون متصل شد.`, "success");
 
+      return true;
+    }
+  }
+
+  if (target.kind === "custom_group") {
+    const group = (deps.customGroups ?? []).find((g) => g.id === target.entityId);
+    if (!group) return false;
+
+    const summary = summarizeCustomGroup(group, deps.segments, new Map());
+    if (summary.memberSegments.length === 0) {
+      deps.showToast("این گره گروهی هیچ عضو فعالی ندارد.", "warning");
+      return false;
+    }
+
+    if (source.kind === "macro") {
+      deps.setMacros((prev) =>
+        prev.map((macro) => {
+          if (macro.id !== source.entityId) return macro;
+          const existingPins = new Set(
+            macro.actions.filter((a) => a.actionKind !== "http").map((a) => a.targetPin.trim()),
+          );
+          const additions = summary.memberSegments
+            .filter((seg) => !existingPins.has(seg.pin.trim()))
+            .map((seg) => {
+              const isAnalog = isAnalogOutputSegment(seg);
+              const res = clampPwmResolution(deps.pinsPwmResolution[seg.pin] ?? seg.pwmResolution);
+              return {
+                actionKind: "segment" as const,
+                targetPin: seg.pin.trim(),
+                actionOn: true,
+                analogMode: isAnalog ? ("set" as const) : undefined,
+                targetValue: isAnalog ? percentToAnalogDuty(80, res) : null,
+              };
+            });
+          if (additions.length === 0) return macro;
+          return { ...macro, actions: [...macro.actions, ...additions] };
+        }),
+      );
+      deps.showToast(
+        `${summary.memberCount} خروجی گروه «${group.title}» به دکمهٔ «${source.title}» متصل شد.`,
+        "success",
+      );
+      return true;
+    }
+
+    if (source.kind === "voice") {
+      deps.setVoiceCommands((prev) =>
+        prev.map((cmd) => {
+          if (cmd.id !== source.entityId) return cmd;
+          const existingPins = new Set(
+            cmd.actions.map((a) => a.targetPin?.trim()).filter(Boolean),
+          );
+          const additions = summary.memberSegments
+            .filter((seg) => !existingPins.has(seg.pin.trim()))
+            .map((seg) => ({ targetPin: seg.pin.trim(), actionOn: true }));
+          if (additions.length === 0) return cmd;
+          return { ...cmd, actions: [...cmd.actions, ...additions] };
+        }),
+      );
+      deps.showToast(
+        `${summary.memberCount} خروجی گروه «${group.title}» به فرمان صوتی متصل شد.`,
+        "success",
+      );
+      return true;
+    }
+
+    if (source.kind === "automation") {
+      deps.setAutomations((prev) =>
+        prev.map((auto) => {
+          if (auto.id !== source.entityId) return auto;
+          const existingPins = new Set(
+            auto.actions.map((a) => a.targetPin?.trim()).filter(Boolean),
+          );
+          const additions = summary.memberSegments
+            .filter((seg) => !existingPins.has(seg.pin.trim()))
+            .map((seg) => ({ targetPin: seg.pin.trim(), actionOn: true }));
+          if (additions.length === 0) return auto;
+          return { ...auto, actions: [...auto.actions, ...additions] };
+        }),
+      );
+      deps.showToast(
+        `${summary.memberCount} خروجی گروه «${group.title}» به اتوماسیون متصل شد.`,
+        "success",
+      );
+      return true;
+    }
+
+    if (source.kind === "lighting") {
+      const lightingIds = summary.memberSegments
+        .filter((seg) => isLightingOutputSegment(seg))
+        .map((seg) => seg.id);
+      if (lightingIds.length === 0) {
+        deps.showToast("این گروه هیچ خروجی روشنایی ندارد.", "warning");
+        return false;
+      }
+      const nextIds = Array.from(new Set([...deps.flasher.config.selectedSegmentIds, ...lightingIds]));
+      updateFlasherConfig({ selectedSegmentIds: nextIds });
+      deps.showToast(`${lightingIds.length} چراغ گروه «${group.title}» به رقص نور اضافه شد.`, "success");
       return true;
     }
   }

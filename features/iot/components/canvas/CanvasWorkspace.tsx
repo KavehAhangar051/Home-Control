@@ -71,6 +71,11 @@ export default function CanvasWorkspace({
     selectedNodeId,
     isPanning,
     draggingNodeId,
+    rotatingNodeId,
+    segmentShapes,
+    updateSegmentShape,
+    resetSegmentShape,
+    startNodeRotate,
     visibleGroups,
     visibleSegments,
     segmentsByGroup,
@@ -214,13 +219,18 @@ export default function CanvasWorkspace({
                     (settings.subMode === "graph" &&
                       draggingNodeId === canvasGroupNodeId(resolveSegmentGroup(segment.group)))
                   }
+                  isRotating={rotatingNodeId === nodeId}
                   isLocked={settings.isLocked}
                   showPort={settings.subMode === "graph"}
                   compactView={settings.compactView}
                   animationsEnabled={animationsEnabled}
+                  shapeConfig={segmentShapes[nodeId]}
                   onSelect={bringNodeToFront}
                   onStartDrag={startNodeDrag}
                   onStartResize={startNodeResize}
+                  onStartRotate={startNodeRotate}
+                  onUpdateShapeConfig={updateSegmentShape}
+                  onResetShapeConfig={resetSegmentShape}
                   onRemoveSegment={handleRemoveSegment}
                   onTogglePin={handleTogglePin}
                   onSetPinState={handleSetPinState}

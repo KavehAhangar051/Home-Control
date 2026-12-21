@@ -1,6 +1,6 @@
 "use client";
 
-import { GripHorizontal } from "@/components/ui/dashboard-direct-icons";
+import { GripHorizontal, SlidersHorizontal } from "@/components/ui/dashboard-direct-icons";
 import { m } from "motion/react";
 import React, { useCallback, useMemo } from "react";
 import { Card } from "@/components/ui/card";
@@ -22,9 +22,24 @@ import type { Segment } from "@/features/iot/hooks/store/types";
 import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
+import { isAnalogInputSegment } from "@/features/iot/utils/analogInput";
+import { isAnalogOutputSegment } from "@/features/iot/utils/analogOutput";
 import { SPRING_MOUSE, SPRING_PANEL } from "@/lib/ease";
 import CanvasResizeHandles from "./CanvasResizeHandles";
 import { getCanvasNodeDomStyle } from "./canvasNodeDom";
+import {
+  buildCanvasNodeTransformCss,
+  buildSegmentShapeSvgGeometry,
+  type CanvasSegmentShapeConfig,
+  DEFAULT_SEGMENT_SHAPE_CONFIG,
+  hasCustomEdgeShapes,
+} from "./canvasSegmentShape";
+import {
+  CanvasSegmentRotateHandle,
+  CanvasSegmentShapeLayer,
+  CanvasSegmentShapeStrokeLayer,
+} from "./CanvasSegmentShapeLayer";
+import { CanvasSegmentShapeToolbar } from "./CanvasSegmentShapeToolbar";
 import type { CanvasNodeRect, CanvasResizeDirection } from "./canvasTypes";
 import NodePerimeterSpark from "./NodePerimeterSpark";
 import { resolveCanvasNodeMotionState } from "./nodeMotion";
@@ -35,11 +50,13 @@ interface CanvasSegmentNodeProps extends TrellisSegmentHandlers {
   rect: CanvasNodeRect;
   isSelected: boolean;
   isDragging?: boolean;
+  isRotating?: boolean;
   dragTiltDeg?: number;
   isLocked: boolean;
   showPort: boolean;
   compactView: boolean;
   animationsEnabled: boolean;
+  shapeConfig?: CanvasSegmentShapeConfig;
   onSelect: (nodeId: string) => void;
   onStartDrag: (nodeId: string, e: React.PointerEvent<HTMLElement>) => void;
   onStartResize: (
@@ -48,6 +65,12 @@ interface CanvasSegmentNodeProps extends TrellisSegmentHandlers {
     direction: CanvasResizeDirection,
     e: React.PointerEvent<HTMLElement>,
   ) => void;
+  onStartRotate?: (nodeId: string, e: React.PointerEvent<HTMLElement>) => void;
+  onUpdateShapeConfig?: (
+    nodeId: string,
+    updater: (prev: CanvasSegmentShapeConfig) => CanvasSegmentShapeConfig,
+  ) => void;
+  onResetShapeConfig?: (nodeId: string) => void;
 }
 
 // SAFETY: React CSSProperties supports CSS custom properties
@@ -182,6 +205,7 @@ interface CanvasSegmentHeaderProps {
     autoOffMenuRef: React.RefObject<HTMLDivElement | null>;
   };
   onSelect: (nodeId: string) => void;
+  onToggleShapePanel?: () => void;
   onStartDrag: (nodeId: string, e: React.PointerEvent<HTMLElement>) => void;
   onRemoveSegment: (id: string) => void;
   onUpdateSegmentMode?: (id: string, mode: "switch" | "push") => void;
@@ -208,6 +232,7 @@ const CanvasSegmentHeader = React.memo(function CanvasSegmentHeader({
   menuRef,
   autoOffMenuProps,
   onSelect,
+  onToggleShapePanel,
   onStartDrag,
   onRemoveSegment,
   onUpdateSegmentMode,
@@ -262,6 +287,25 @@ const CanvasSegmentHeader = React.memo(function CanvasSegmentHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-1" onPointerDown={STOP_NON_TOUCH_POINTER_DOWN}>
+        {!isLocked && onToggleShapePanel && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleShapePanel();
+            }}
+            aria-pressed={isSelected}
+            aria-label={`تنظیم شکل، جهت و زاویه ${segment.title}`}
+            title="شکل، برآمدگی/تورفتگی، عمودی/افقی و زاویه"
+            className={`inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+              isSelected
+                ? "border-accent3 bg-accent3/20 text-accent3"
+                : "border-border-color/70 bg-card-bg-solid/80 text-text-muted hover:border-accent3/60 hover:text-text-primary"
+            }`}
+          >
+            <SlidersHorizontal className="size-3" strokeWidth={2} aria-hidden="true" />
+          </button>
+        )}
         {isPlaceholder ? (
           canEditHardware ? (
             <DeleteButton
@@ -302,14 +346,19 @@ export default React.memo(function CanvasSegmentNode({
   rect,
   isSelected,
   isDragging = false,
+  isRotating = false,
   dragTiltDeg = 0,
   isLocked,
   showPort,
   compactView,
   animationsEnabled,
+  shapeConfig = DEFAULT_SEGMENT_SHAPE_CONFIG,
   onSelect,
   onStartDrag,
   onStartResize,
+  onStartRotate,
+  onUpdateShapeConfig,
+  onResetShapeConfig,
   onRemoveSegment,
   onTogglePin,
   onSetPinState,
@@ -381,11 +430,29 @@ export default React.memo(function CanvasSegmentNode({
     onSetPinState,
   });
 
+  const rawId = React.useId();
+  const clipPathId = useMemo(() => `seg-clip-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`, [rawId]);
   const isUltraCompact = rect.width < 185 || rect.height < 118;
   const isCompact = rect.width < 235 || rect.height < 142;
   const isPlaceholder = segment.type === "placeholder";
-  const surfaceBorderClass = resolveSegmentBorderClass(isDragging, isSelected, effectivePinOn);
-  const zIndex = resolveSegmentZIndex(isSettingsOpen, isDragging, isSelected, rect.zIndex);
+  const supportsOrientation =
+    !isPlaceholder &&
+    (isAnalogOutputSegment(segment) ||
+      (segment.type !== "input" && !isAnalogInputSegment(segment)));
+  const customEdges = hasCustomEdgeShapes(shapeConfig);
+  const shapeGeometry = useMemo(
+    () =>
+      customEdges
+        ? buildSegmentShapeSvgGeometry(rect.width, rect.height, 16, shapeConfig)
+        : null,
+    [customEdges, rect.height, rect.width, shapeConfig],
+  );
+  const surfaceBorderClass = customEdges
+    ? "border-transparent bg-transparent shadow-none ring-0"
+    : resolveSegmentBorderClass(isDragging, isSelected, effectivePinOn);
+  const zIndex = isRotating
+    ? 960
+    : resolveSegmentZIndex(isSettingsOpen, isDragging, isSelected, rect.zIndex);
 
   const animateState = resolveCanvasNodeMotionState(
     animationsEnabled,
@@ -395,20 +462,57 @@ export default React.memo(function CanvasSegmentNode({
   );
 
   const hasOpenOverlayMenu = isSettingsOpen || showAutoOffMenu;
+  const needsOverflowPaint =
+    hasOpenOverlayMenu || showPort || isDragging || isRotating || isSelected || customEdges;
 
-  const nodeStyle = useMemo<React.CSSProperties>(
-    () => ({
-      ...getCanvasNodeDomStyle(rect),
+  const nodeStyle = useMemo<React.CSSProperties>(() => {
+    const base = getCanvasNodeDomStyle(rect, shapeConfig.rotationDeg);
+    const hasSkew = Math.abs(shapeConfig.skewXDeg) >= 0.01 || Math.abs(shapeConfig.skewYDeg) >= 0.01;
+    const hasRotate = Math.abs(shapeConfig.rotationDeg) >= 0.01;
+
+    return {
+      ...base,
+      ...(hasSkew
+        ? {
+            transform: buildCanvasNodeTransformCss(
+              "var(--canvas-node-x)",
+              "var(--canvas-node-y)",
+              hasRotate ? "var(--canvas-node-rotate)" : null,
+              shapeConfig.skewXDeg,
+              shapeConfig.skewYDeg,
+            ),
+            transformOrigin: "center center",
+          }
+        : {}),
       zIndex,
-      contain: hasOpenOverlayMenu || showPort || isDragging ? "layout style" : "layout style paint",
-      willChange: isDragging ? "transform" : undefined,
-    }),
-    [hasOpenOverlayMenu, isDragging, rect, showPort, zIndex],
-  );
+      contain: needsOverflowPaint ? "layout style" : "layout style paint",
+      willChange: isDragging || isRotating ? "transform" : undefined,
+    };
+  }, [
+    isDragging,
+    isRotating,
+    needsOverflowPaint,
+    rect,
+    shapeConfig.rotationDeg,
+    shapeConfig.skewXDeg,
+    shapeConfig.skewYDeg,
+    zIndex,
+  ]);
+
+  const [openShapeExpanded, setOpenShapeExpanded] = React.useState(false);
+
+  const handleToggleShapePanel = useCallback(() => {
+    if (isSelected) {
+      setOpenShapeExpanded((prev) => !prev);
+    } else {
+      setOpenShapeExpanded(true);
+      onSelect(nodeId);
+    }
+  }, [isSelected, nodeId, onSelect]);
 
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (e.button !== 2 && e.pointerType !== "touch") onSelect(nodeId);
+      if (e.button !== 2) onSelect(nodeId);
     },
     [nodeId, onSelect],
   );
@@ -441,9 +545,22 @@ export default React.memo(function CanvasSegmentNode({
           />
         )}
 
+        {shapeGeometry && (
+          <CanvasSegmentShapeLayer
+            geometry={shapeGeometry}
+            clipPathId={clipPathId}
+            isPinOn={effectivePinOn}
+          />
+        )}
+
         <Card
-          className={`@container/segment relative flex size-full flex-col justify-between !gap-0 !overflow-visible !rounded-2xl bg-card-bg-solid !p-0 !ring-0 border transition-colors duration-150 ${surfaceBorderClass}`}
-          style={cardStyle}
+          className={`@container/segment relative flex size-full flex-col justify-between !gap-0 !overflow-visible !rounded-2xl !p-0 !ring-0 border transition-colors duration-150 ${
+            customEdges ? "" : "bg-card-bg-solid"
+          } ${surfaceBorderClass}`}
+          style={{
+            ...cardStyle,
+            ...(shapeGeometry ? { clipPath: `url(#${clipPathId})` } : {}),
+          }}
         >
           <CanvasSegmentHeader
             nodeId={nodeId}
@@ -465,13 +582,28 @@ export default React.memo(function CanvasSegmentNode({
             menuRef={menuRef}
             autoOffMenuProps={autoOffMenuProps}
             onSelect={onSelect}
+            onToggleShapePanel={
+              onUpdateShapeConfig && onResetShapeConfig ? handleToggleShapePanel : undefined
+            }
             onStartDrag={onStartDrag}
             onRemoveSegment={onRemoveSegment}
             onUpdateSegmentMode={onUpdateSegmentMode}
             onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
           />
 
-          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-[15px]">
+          <div
+            className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-b-[15px]"
+            style={
+              shapeGeometry
+                ? {
+                    paddingTop: shapeGeometry.notchInset.top || undefined,
+                    paddingRight: shapeGeometry.notchInset.right || undefined,
+                    paddingBottom: shapeGeometry.notchInset.bottom || undefined,
+                    paddingLeft: shapeGeometry.notchInset.left || undefined,
+                  }
+                : undefined
+            }
+          >
             {isPlaceholder ? (
               <CanvasPlaceholderBody
                 segmentId={segment.id}
@@ -496,20 +628,52 @@ export default React.memo(function CanvasSegmentNode({
                 animationsEnabled={animationsEnabled}
                 countdown={countdown}
                 compactDisplay={compactView}
+                orientation={shapeConfig.orientation}
               />
             )}
           </div>
-
-          {!isLocked && (
-            <CanvasResizeHandles
-              nodeId={nodeId}
-              kind="segment"
-              ariaLabel={`تغییر اندازه ${segment.title}`}
-              isSelected={isSelected}
-              onStartResize={onStartResize}
-            />
-          )}
         </Card>
+
+        {shapeGeometry && (
+          <CanvasSegmentShapeStrokeLayer
+            geometry={shapeGeometry}
+            isPinOn={effectivePinOn}
+            isSelected={isSelected}
+            isDragging={isDragging}
+          />
+        )}
+
+        {!isLocked && (
+          <CanvasResizeHandles
+            nodeId={nodeId}
+            kind="segment"
+            ariaLabel={`تغییر اندازه ${segment.title}`}
+            isSelected={isSelected}
+            onStartResize={onStartResize}
+          />
+        )}
+
+        {!isLocked && isSelected && onStartRotate && (
+          <CanvasSegmentRotateHandle
+            nodeId={nodeId}
+            segmentTitle={segment.title}
+            rotationDeg={shapeConfig.rotationDeg}
+            isRotating={isRotating}
+            onStartRotate={onStartRotate}
+          />
+        )}
+
+        {!isLocked && isSelected && onUpdateShapeConfig && onResetShapeConfig && (
+          <CanvasSegmentShapeToolbar
+            nodeId={nodeId}
+            segmentTitle={segment.title}
+            supportsOrientation={supportsOrientation}
+            config={shapeConfig}
+            defaultExpanded={openShapeExpanded}
+            onUpdate={onUpdateShapeConfig}
+            onReset={onResetShapeConfig}
+          />
+        )}
       </m.div>
     </div>
   );

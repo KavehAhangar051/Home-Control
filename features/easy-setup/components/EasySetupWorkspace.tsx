@@ -4,7 +4,7 @@ import type React from "react";
 import { Activity, useCallback, useEffect, useMemo, useState } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Button } from "@/components/ui/button";
-import { Cpu, Plus, RefreshCw, X } from "@/components/ui/dashboard-direct-icons";
+import { Boxes, Cpu, Frame, Plus, RefreshCw, X } from "@/components/ui/dashboard-direct-icons";
 import { Input } from "@/components/ui/input";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { EASY_SETUP_TABS, type EasySetupTabId } from "@/features/dashboard";
@@ -31,7 +31,22 @@ import {
   readEasySetupPositions,
   writeEasySetupPositions,
 } from "../model/systemActions";
-import type { EasySetupCanvasLens, EasySetupEdge, EasySetupNode } from "../model/easySetupTypes";
+import type {
+  EasySetupCanvasLens,
+  EasySetupCustomGroup,
+  EasySetupEdge,
+  EasySetupFrame,
+  EasySetupNode,
+} from "../model/easySetupTypes";
+import {
+  computeFrameBoundsForNodes,
+  getNodeIdsInsideFrame,
+  readEasySetupCustomGroups,
+  readEasySetupFrames,
+  summarizeCustomGroup,
+  writeEasySetupCustomGroups,
+  writeEasySetupFrames,
+} from "../model/easySetupWorkspaceMeta";
 import { SystemGraphCanvas } from "./SystemGraphCanvas";
 import { SystemNodeInspector } from "./SystemNodeInspector";
 
@@ -99,14 +114,21 @@ export default function EasySetupWorkspace({
   const flasher = useLightingEngineSnapshot();
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
+  const [selectedFrameId, setSelectedFrameId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [showAddSegmentModal, setShowAddSegmentModal] = useState(false);
   const [boardInputRequest, setBoardInputRequest] = useState<{ segmentId: string }>();
   const [savedPositions, setSavedPositions] = useState(() => readEasySetupPositions(scope));
+  const [frames, setFrames] = useState<EasySetupFrame[]>(() => readEasySetupFrames(scope));
+  const [customGroups, setCustomGroups] = useState<EasySetupCustomGroup[]>(() =>
+    readEasySetupCustomGroups(scope),
+  );
 
   useEffect(() => {
     setSavedPositions(readEasySetupPositions(scope));
+    setFrames(readEasySetupFrames(scope));
+    setCustomGroups(readEasySetupCustomGroups(scope));
   }, [scope]);
 
   const visibleTabs = useMemo(
@@ -145,6 +167,7 @@ export default function EasySetupWorkspace({
         macros,
         voiceCommands,
         automations,
+        customGroups,
         flasher,
         pinsState: pinsStateMap,
         pinsAnalog: pinsAnalogMap,
@@ -155,6 +178,7 @@ export default function EasySetupWorkspace({
       automations,
       auxNodes,
       compositeDevices,
+      customGroups,
       flasher,
       hwModules,
       lens,
@@ -174,6 +198,7 @@ export default function EasySetupWorkspace({
       macros,
       voiceCommands,
       automations,
+      customGroups,
       flasher,
       pinsPwmResolution,
       setMacros,
@@ -183,6 +208,7 @@ export default function EasySetupWorkspace({
     }),
     [
       automations,
+      customGroups,
       flasher,
       macros,
       pinsPwmResolution,
@@ -195,9 +221,21 @@ export default function EasySetupWorkspace({
     ],
   );
 
-  const selectedNode = useMemo(
-    () => graph.nodes.find((n) => n.id === selectedNodeId) ?? null,
-    [graph.nodes, selectedNodeId],
+  const selectedNodes = useMemo(() => {
+    const idSet = new Set(selectedNodeIds);
+    return graph.nodes.filter((n) => idSet.has(n.id));
+  }, [graph.nodes, selectedNodeIds]);
+
+  const selectedNode = selectedNodes.length === 1 ? selectedNodes[0] : null;
+
+  const selectedFrame = useMemo(
+    () => frames.find((f) => f.id === selectedFrameId) ?? null,
+    [frames, selectedFrameId],
+  );
+
+  const selectedFrameEnclosedCount = useMemo(
+    () => (selectedFrame ? getNodeIdsInsideFrame(graph.nodes, selectedFrame).length : 0),
+    [graph.nodes, selectedFrame],
   );
 
   const selectedEdge = useMemo(
@@ -205,18 +243,349 @@ export default function EasySetupWorkspace({
     [graph.edges, selectedEdgeId],
   );
 
-  const handleMoveNode = useCallback(
-    (nodeId: string, x: number, y: number) => {
-      setSavedPositions((prev) => {
-        const next = new Map(prev);
-        next.set(nodeId, { x, y });
-        writeEasySetupPositions(scope, next);
-
+  const persistFrames = useCallback(
+    (updater: (prev: EasySetupFrame[]) => EasySetupFrame[]) => {
+      setFrames((prev) => {
+        const next = updater(prev);
+        writeEasySetupFrames(scope, next);
         return next;
       });
     },
     [scope],
   );
+
+  const persistCustomGroups = useCallback(
+    (updater: (prev: EasySetupCustomGroup[]) => EasySetupCustomGroup[]) => {
+      setCustomGroups((prev) => {
+        const next = updater(prev);
+        writeEasySetupCustomGroups(scope, next);
+        return next;
+      });
+    },
+    [scope],
+  );
+
+  const handleMoveNodesBatch = useCallback(
+    (updates: ReadonlyArray<{ id: string; x: number; y: number }>) => {
+      if (updates.length === 0) return;
+      setSavedPositions((prev) => {
+        const next = new Map(prev);
+        for (const item of updates) {
+          next.set(item.id, { x: item.x, y: item.y });
+        }
+        writeEasySetupPositions(scope, next);
+        return next;
+      });
+    },
+    [scope],
+  );
+
+  const handleMoveFrame = useCallback(
+    (
+      frameId: string,
+      x: number,
+      y: number,
+      nodeUpdates: ReadonlyArray<{ id: string; x: number; y: number }>,
+    ) => {
+      persistFrames((prev) => prev.map((f) => (f.id === frameId ? { ...f, x, y } : f)));
+      handleMoveNodesBatch(nodeUpdates);
+    },
+    [handleMoveNodesBatch, persistFrames],
+  );
+
+  const handleResizeFrame = useCallback(
+    (frameId: string, width: number, height: number) => {
+      persistFrames((prev) => prev.map((f) => (f.id === frameId ? { ...f, width, height } : f)));
+    },
+    [persistFrames],
+  );
+
+  const handleCreateFrameFromSelection = useCallback(() => {
+    const id = `frame_${Date.now()}`;
+    const maxBottom = graph.nodes.reduce(
+      (acc, node) => Math.max(acc, node.y + node.height),
+      120,
+    );
+    const bounds = computeFrameBoundsForNodes(selectedNodes, {
+      x: 48 + (frames.length % 4) * 36,
+      y: Math.round(maxBottom + 36 + (frames.length % 4) * 28),
+    });
+    const nextFrame: EasySetupFrame = {
+      id,
+      title: `کادر بلوک ${frames.length + 1}`,
+      color: "yellow",
+      lineStyle: "dashed",
+      ...bounds,
+    };
+    persistFrames((prev) => [...prev, nextFrame]);
+    setSelectedFrameId(id);
+    setSelectedNodeIds([]);
+    setSelectedEdgeId(null);
+    showToast("کادر خط‌چین جدید ساخته شد.", "success");
+  }, [frames.length, graph.nodes, persistFrames, selectedNodes, showToast]);
+
+  const handleUpdateFrame = useCallback(
+    (frameId: string, patch: Partial<EasySetupFrame>) => {
+      persistFrames((prev) => prev.map((f) => (f.id === frameId ? { ...f, ...patch } : f)));
+    },
+    [persistFrames],
+  );
+
+  const handleSelectFrameEnclosed = useCallback(
+    (frameId: string) => {
+      const target = frames.find((f) => f.id === frameId);
+      if (!target) return;
+      const ids = getNodeIdsInsideFrame(graph.nodes, target);
+      setSelectedFrameId(null);
+      setSelectedNodeIds(ids);
+      setSelectedEdgeId(null);
+    },
+    [frames, graph.nodes],
+  );
+
+  const handleFitFrameToEnclosed = useCallback(
+    (frameId: string) => {
+      const target = frames.find((f) => f.id === frameId);
+      if (!target) return;
+      const enclosedIds = new Set(getNodeIdsInsideFrame(graph.nodes, target));
+      const enclosedNodes = graph.nodes.filter((n) => enclosedIds.has(n.id));
+      if (enclosedNodes.length === 0) {
+        showToast("هیچ گره‌ای داخل این کادر نیست.", "info");
+        return;
+      }
+      const bounds = computeFrameBoundsForNodes(enclosedNodes);
+      handleUpdateFrame(frameId, bounds);
+    },
+    [frames, graph.nodes, handleUpdateFrame, showToast],
+  );
+
+  const handleDuplicateFrame = useCallback(
+    (frameId: string) => {
+      const target = frames.find((f) => f.id === frameId);
+      if (!target) return;
+      const id = `frame_${Date.now()}`;
+      persistFrames((prev) => [
+        ...prev,
+        {
+          ...target,
+          id,
+          title: `${target.title} (کپی)`,
+          x: target.x + 36,
+          y: target.y + 36,
+        },
+      ]);
+      setSelectedFrameId(id);
+      setSelectedNodeIds([]);
+    },
+    [frames, persistFrames],
+  );
+
+  const handleDeleteFrame = useCallback(
+    (frameId: string) => {
+      persistFrames((prev) => prev.filter((f) => f.id !== frameId));
+      setSelectedFrameId((cur) => (cur === frameId ? null : cur));
+      showToast("کادر حذف شد؛ گره‌های داخل حفظ شدند.", "info");
+    },
+    [persistFrames, showToast],
+  );
+
+  const handleCreateCustomGroupFromSelection = useCallback(() => {
+    const outputIds = selectedNodes
+      .filter((n) => n.kind === "segment_output")
+      .map((n) => n.entityId);
+    const uniqueOutputIds = Array.from(new Set(outputIds));
+    const id = `cgroup_${Date.now()}`;
+    const newGroup: EasySetupCustomGroup = {
+      id,
+      title: `گره گروهی ${customGroups.length + 1}`,
+      color: "yellow",
+      memberSegmentIds: uniqueOutputIds,
+    };
+    persistCustomGroups((prev) => [...prev, newGroup]);
+    setSelectedNodeIds([`cgroup:${id}`]);
+    setSelectedFrameId(null);
+    setSelectedEdgeId(null);
+    showToast(
+      uniqueOutputIds.length > 0
+        ? `گره گروهی با ${uniqueOutputIds.length} خروجی ساخته شد.`
+        : "گره گروهی ساخته شد؛ اعضایش را از پنل تنظیمات انتخاب کن.",
+      "success",
+    );
+  }, [customGroups.length, persistCustomGroups, selectedNodes, showToast]);
+
+  const handleUpdateCustomGroup = useCallback(
+    (groupId: string, patch: Partial<EasySetupCustomGroup>) => {
+      persistCustomGroups((prev) => prev.map((g) => (g.id === groupId ? { ...g, ...patch } : g)));
+    },
+    [persistCustomGroups],
+  );
+
+  const handleDuplicateCustomGroup = useCallback(
+    (groupId: string) => {
+      const target = customGroups.find((g) => g.id === groupId);
+      if (!target) return;
+      const id = `cgroup_${Date.now()}`;
+      persistCustomGroups((prev) => [
+        ...prev,
+        {
+          ...target,
+          id,
+          title: `${target.title} (کپی)`,
+        },
+      ]);
+      setSelectedNodeIds([`cgroup:${id}`]);
+      setSelectedFrameId(null);
+      showToast("گره گروهی تکثیر شد.", "success");
+    },
+    [customGroups, persistCustomGroups, showToast],
+  );
+
+  const handleDeleteCustomGroup = useCallback(
+    (groupId: string) => {
+      persistCustomGroups((prev) => prev.filter((g) => g.id !== groupId));
+      setSelectedNodeIds((prev) => prev.filter((id) => id !== `cgroup:${groupId}`));
+      showToast("گره گروهی حذف شد؛ خروجی‌های اصلی حفظ شدند.", "info");
+    },
+    [persistCustomGroups, showToast],
+  );
+
+  const handleSetCustomGroupAllState = useCallback(
+    (groupId: string, state: boolean) => {
+      const group = customGroups.find((g) => g.id === groupId);
+      if (!group) return;
+      const summary = summarizeCustomGroup(group, segments, pinsStateMap);
+      for (const seg of summary.memberSegments) {
+        onSetPinState(seg.pin, state, "ui");
+      }
+      showToast(
+        `${summary.memberCount} عضو گروه «${group.title}» ${state ? "روشن" : "خاموش"} شدند.`,
+        "success",
+      );
+    },
+    [customGroups, onSetPinState, pinsStateMap, segments, showToast],
+  );
+
+  const handleDuplicateSelectedBlock = useCallback(() => {
+    const stamp = Date.now();
+    const newNodeIds: string[] = [];
+    const newMacros: typeof macros = [];
+    const newVoices: typeof voiceCommands = [];
+    const newAutos: typeof automations = [];
+    const newGroups: EasySetupCustomGroup[] = [];
+    const posUpdates: Array<{ id: string; x: number; y: number }> = [];
+
+    selectedNodes.forEach((node, idx) => {
+      if (node.kind === "macro") {
+        const src = macros.find((m) => m.id === node.entityId);
+        if (!src) return;
+        const id = `macro_${stamp}_${idx}`;
+        newMacros.push({
+          ...src,
+          id,
+          title: `${src.title} (کپی)`,
+          actions: src.actions.map((a) => ({ ...a })),
+        });
+        newNodeIds.push(`macro:${id}`);
+        posUpdates.push({ id: `macro:${id}`, x: node.x + 42, y: node.y + 42 });
+      } else if (node.kind === "voice") {
+        const src = voiceCommands.find((v) => v.id === node.entityId);
+        if (!src) return;
+        const id = `voice_${stamp}_${idx}`;
+        newVoices.push({
+          ...src,
+          id,
+          phrase: `${src.phrase} ${idx + 2}`,
+          actions: src.actions.map((a) => ({ ...a })),
+        });
+        newNodeIds.push(`voice:${id}`);
+        posUpdates.push({ id: `voice:${id}`, x: node.x + 42, y: node.y + 42 });
+      } else if (node.kind === "automation") {
+        const src = automations.find((a) => a.id === node.entityId);
+        if (!src) return;
+        const id = `auto_${stamp}_${idx}`;
+        newAutos.push({
+          ...src,
+          id,
+          title: `${src.title} (کپی)`,
+          actions: src.actions.map((a) => ({ ...a })),
+        });
+        newNodeIds.push(`automation:${id}`);
+        posUpdates.push({ id: `automation:${id}`, x: node.x + 42, y: node.y + 42 });
+      } else if (node.kind === "custom_group") {
+        const src = customGroups.find((g) => g.id === node.entityId);
+        if (!src) return;
+        const id = `cgroup_${stamp}_${idx}`;
+        newGroups.push({
+          ...src,
+          id,
+          title: `${src.title} (کپی)`,
+          memberSegmentIds: [...src.memberSegmentIds],
+        });
+        newNodeIds.push(`cgroup:${id}`);
+        posUpdates.push({ id: `cgroup:${id}`, x: node.x + 42, y: node.y + 42 });
+      }
+    });
+
+    if (newNodeIds.length === 0) {
+      showToast("در این انتخاب گره قابل‌تکثیری وجود ندارد.", "warning");
+      return;
+    }
+
+    if (newMacros.length > 0) setMacros((prev) => [...prev, ...newMacros]);
+    if (newVoices.length > 0) setVoiceCommands((prev) => [...prev, ...newVoices]);
+    if (newAutos.length > 0) setAutomations((prev) => [...prev, ...newAutos]);
+    if (newGroups.length > 0) persistCustomGroups((prev) => [...prev, ...newGroups]);
+    handleMoveNodesBatch(posUpdates);
+    setSelectedNodeIds(newNodeIds);
+    showToast(`${newNodeIds.length} گره بلوک کپی شد.`, "success");
+  }, [
+    automations,
+    customGroups,
+    handleMoveNodesBatch,
+    macros,
+    persistCustomGroups,
+    selectedNodes,
+    setAutomations,
+    setMacros,
+    setVoiceCommands,
+    showToast,
+    voiceCommands,
+  ]);
+
+  const handleDeleteSelectedBlock = useCallback(() => {
+    const macroIds = new Set(
+      selectedNodes.filter((n) => n.kind === "macro").map((n) => n.entityId),
+    );
+    const voiceIds = new Set(
+      selectedNodes.filter((n) => n.kind === "voice").map((n) => n.entityId),
+    );
+    const autoIds = new Set(
+      selectedNodes.filter((n) => n.kind === "automation").map((n) => n.entityId),
+    );
+    const groupIds = new Set(
+      selectedNodes.filter((n) => n.kind === "custom_group").map((n) => n.entityId),
+    );
+
+    const total = macroIds.size + voiceIds.size + autoIds.size + groupIds.size;
+    if (total === 0) {
+      showToast("قطعات سخت‌افزاری با حذف بلوک پاک نمی‌شوند.", "warning");
+      return;
+    }
+
+    if (macroIds.size > 0) setMacros((prev) => prev.filter((m) => !macroIds.has(m.id)));
+    if (voiceIds.size > 0) setVoiceCommands((prev) => prev.filter((v) => !voiceIds.has(v.id)));
+    if (autoIds.size > 0) setAutomations((prev) => prev.filter((a) => !autoIds.has(a.id)));
+    if (groupIds.size > 0) persistCustomGroups((prev) => prev.filter((g) => !groupIds.has(g.id)));
+    setSelectedNodeIds([]);
+    showToast(`${total} گره قابل‌حذف پاک شد؛ سخت‌افزارها حفظ شدند.`, "info");
+  }, [
+    persistCustomGroups,
+    selectedNodes,
+    setAutomations,
+    setMacros,
+    setVoiceCommands,
+    showToast,
+  ]);
 
   const handleAutoLayout = useCallback(() => {
     clearEasySetupPositions(scope);
@@ -236,7 +605,8 @@ export default function EasySetupWorkspace({
         actions: [],
       },
     ]);
-    setSelectedNodeId(`macro:${id}`);
+    setSelectedNodeIds([`macro:${id}`]);
+    setSelectedFrameId(null);
     setSelectedEdgeId(null);
 
     if (activeTab !== "all" && activeTab !== "macros") {
@@ -266,7 +636,8 @@ export default function EasySetupWorkspace({
         actions: [],
       },
     ]);
-    setSelectedNodeId(`voice:${id}`);
+    setSelectedNodeIds([`voice:${id}`]);
+    setSelectedFrameId(null);
     setSelectedEdgeId(null);
 
     if (activeTab !== "all" && activeTab !== "voice") {
@@ -387,6 +758,26 @@ export default function EasySetupWorkspace({
               <Button
                 type="button"
                 size="sm"
+                variant="outline"
+                onClick={handleCreateFrameFromSelection}
+                className="h-8 gap-1 border-amber-400/70 bg-amber-400/10 text-xs font-semibold text-amber-800 hover:bg-amber-400/20 dark:text-amber-200"
+              >
+                <Frame className="size-3.5" aria-hidden="true" />
+                <span>کادر بلوک</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleCreateCustomGroupFromSelection}
+                className="h-8 gap-1 text-xs font-semibold"
+              >
+                <Boxes className="size-3.5 text-accent3" aria-hidden="true" />
+                <span>گره گروهی</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
                 variant="ghost"
                 onClick={handleAutoLayout}
                 title="مرتب‌سازی چیدمان گره‌ها"
@@ -412,28 +803,32 @@ export default function EasySetupWorkspace({
           <div className="relative flex min-h-0 flex-1 overflow-hidden">
             <SystemGraphCanvas
               graph={graph}
-              selectedNodeId={selectedNodeId}
+              frames={frames}
+              selectedNodeIds={selectedNodeIds}
+              selectedFrameId={selectedFrameId}
               selectedEdgeId={selectedEdgeId}
-              onSelectNode={setSelectedNodeId}
+              onSelectNodes={setSelectedNodeIds}
+              onSelectFrame={setSelectedFrameId}
               onSelectEdge={setSelectedEdgeId}
-              onMoveNode={handleMoveNode}
+              onMoveNodesBatch={handleMoveNodesBatch}
+              onMoveFrame={handleMoveFrame}
+              onResizeFrame={handleResizeFrame}
               onConnect={handleConnect}
               onDisconnectEdge={handleDisconnectEdge}
               onTogglePin={(pin) => onTogglePin(pin, "ui")}
+              onSetCustomGroupAllState={handleSetCustomGroupAllState}
               onExecuteMacro={(macroId) => {
                 const found = macros.find((m) => m.id === macroId);
-
                 if (found) void onExecuteMacro(found, "scene");
               }}
               onToggleFlasher={() => {
                 if (flasher.isRunning) {
                   stopFlasher();
-
                   return;
                 }
-
                 startFlasher();
-                setSelectedNodeId(LIGHTING_STUDIO_NODE_ID);
+                setSelectedNodeIds([LIGHTING_STUDIO_NODE_ID]);
+                setSelectedFrameId(null);
               }}
               onToggleAutomation={(id) =>
                 setAutomations((prev) =>
@@ -441,13 +836,22 @@ export default function EasySetupWorkspace({
                 )
               }
               onOpenBoardRules={handleOpenBoardRules}
+              onCreateFrameFromSelection={handleCreateFrameFromSelection}
+              onCreateCustomGroupFromSelection={handleCreateCustomGroupFromSelection}
+              onDuplicateSelectedBlock={handleDuplicateSelectedBlock}
+              onDeleteSelectedBlock={handleDeleteSelectedBlock}
             />
 
-            {(selectedNode || selectedEdge) && (
+            {(selectedNode || selectedEdge || selectedFrame || selectedNodes.length > 1) && (
               <SystemNodeInspector
                 selectedNode={selectedNode}
+                selectedNodes={selectedNodes}
+                selectedFrame={selectedFrame}
+                selectedFrameEnclosedCount={selectedFrameEnclosedCount}
                 selectedEdge={selectedEdge}
                 segments={segments}
+                pinsState={pinsStateMap}
+                customGroups={customGroups}
                 auxNodes={auxNodes}
                 hwModules={hwModules}
                 compositeDevices={compositeDevices}
@@ -457,7 +861,8 @@ export default function EasySetupWorkspace({
                 flasher={flasher}
                 pinsPwmResolution={pinsPwmResolution}
                 onClose={() => {
-                  setSelectedNodeId(null);
+                  setSelectedNodeIds([]);
+                  setSelectedFrameId(null);
                   setSelectedEdgeId(null);
                 }}
                 onDisconnectEdge={handleDisconnectEdge}
@@ -470,7 +875,7 @@ export default function EasySetupWorkspace({
                 onUpdateOutputCategory={onUpdateOutputCategory}
                 onRemoveSegment={(segId) => {
                   onRemoveSegment(segId);
-                  setSelectedNodeId(null);
+                  setSelectedNodeIds((prev) => prev.filter((id) => id !== `segment:${segId}`));
                 }}
                 onExecuteMacro={(macro) => void onExecuteMacro(macro, "scene")}
                 onUpdateMacro={(macroId, updater) =>
@@ -478,14 +883,14 @@ export default function EasySetupWorkspace({
                 }
                 onDeleteMacro={(macroId) => {
                   setMacros((prev) => prev.filter((m) => m.id !== macroId));
-                  setSelectedNodeId(null);
+                  setSelectedNodeIds((prev) => prev.filter((id) => id !== `macro:${macroId}`));
                 }}
                 onUpdateVoice={(id, updater) =>
                   setVoiceCommands((prev) => prev.map((v) => (v.id === id ? updater(v) : v)))
                 }
                 onDeleteVoice={(id) => {
                   setVoiceCommands((prev) => prev.filter((v) => v.id !== id));
-                  setSelectedNodeId(null);
+                  setSelectedNodeIds((prev) => prev.filter((n) => n !== `voice:${id}`));
                 }}
                 onToggleAutomation={(id) =>
                   setAutomations((prev) =>
@@ -494,8 +899,21 @@ export default function EasySetupWorkspace({
                 }
                 onDeleteAutomation={(id) => {
                   setAutomations((prev) => prev.filter((a) => a.id !== id));
-                  setSelectedNodeId(null);
+                  setSelectedNodeIds((prev) => prev.filter((n) => n !== `automation:${id}`));
                 }}
+                onUpdateFrame={handleUpdateFrame}
+                onSelectFrameEnclosed={handleSelectFrameEnclosed}
+                onFitFrameToEnclosed={handleFitFrameToEnclosed}
+                onDuplicateFrame={handleDuplicateFrame}
+                onDeleteFrame={handleDeleteFrame}
+                onUpdateCustomGroup={handleUpdateCustomGroup}
+                onSetCustomGroupAllState={handleSetCustomGroupAllState}
+                onDuplicateCustomGroup={handleDuplicateCustomGroup}
+                onDeleteCustomGroup={handleDeleteCustomGroup}
+                onCreateFrameFromSelection={handleCreateFrameFromSelection}
+                onCreateCustomGroupFromSelection={handleCreateCustomGroupFromSelection}
+                onDuplicateSelectedBlock={handleDuplicateSelectedBlock}
+                onDeleteSelectedBlock={handleDeleteSelectedBlock}
                 onOpenBoardRules={handleOpenBoardRules}
                 onOpenWorkflows={() => setActiveEasySetupTab("workflows")}
                 onSyncCloud={() => {

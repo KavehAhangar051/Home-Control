@@ -3,7 +3,7 @@ export function isAlwaysBlockedInputTarget(target: HTMLElement | null): boolean 
 
   return Boolean(
     target.closest(
-      "input, textarea, select, [contenteditable='true'], [role='slider'], [data-canvas-slider='true'], [data-canvas-resize='true'], [data-canvas-chrome='true'], [data-canvas-drag-handle='true']",
+      "input, textarea, select, [contenteditable='true'], [role='slider'], [data-canvas-slider='true'], [data-canvas-resize='true'], [data-canvas-chrome='true'], [data-canvas-drag-handle='true'], [data-canvas-shape-toolbar='true'], [data-canvas-rotate-control='true'], [data-canvas-rotate-handle='true']",
     ),
   );
 }

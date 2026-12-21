@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
   Undo2,
   Workflow,
+  X,
 } from "@/components/ui/dashboard-direct-icons";
 import { Settings2 } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -402,13 +403,9 @@ export default function BoardWorkflowEditor({
   }, [baseFilteredSegments, dirtySegmentIds, localRules, statusFilter]);
 
   const activeSegment = useMemo(() => {
-    if (filteredSegments.length === 0) {
-      return inputSegments.find((seg) => seg.id === selectedSegmentId) ?? inputSegments[0] ?? null;
-    }
-    return (
-      filteredSegments.find((seg) => seg.id === selectedSegmentId) ?? filteredSegments[0] ?? null
-    );
-  }, [filteredSegments, inputSegments, selectedSegmentId]);
+    if (!selectedSegmentId) return null;
+    return inputSegments.find((seg) => seg.id === selectedSegmentId) ?? null;
+  }, [inputSegments, selectedSegmentId]);
 
   const activeRule: SegmentRule = useMemo(() => {
     if (!activeSegment) {
@@ -1242,10 +1239,21 @@ export default function BoardWorkflowEditor({
 
   const handleStepSegment = (delta: number) => {
     if (filteredSegments.length === 0) return;
-    const baseIdx = Math.max(activeIndexInFiltered, 0);
-    const nextIdx = (baseIdx + delta + filteredSegments.length) % filteredSegments.length;
+    if (activeIndexInFiltered < 0) {
+      const targetIdx = delta < 0 ? filteredSegments.length - 1 : 0;
+      handleSelectSegment(filteredSegments[targetIdx].id);
+      return;
+    }
+    const nextIdx =
+      (activeIndexInFiltered + delta + filteredSegments.length) % filteredSegments.length;
     handleSelectSegment(filteredSegments[nextIdx].id);
   };
+
+  const handleClearActiveSegment = useCallback(() => {
+    setSelectedSegmentId(null);
+    setSelection({ kind: "none" });
+    setIsInspectorOpen(false);
+  }, []);
 
   const viewTabs: Array<{
     id: ConditionStudioViewMode;
@@ -1280,15 +1288,37 @@ export default function BoardWorkflowEditor({
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:flex-initial sm:flex-nowrap sm:gap-2">
           {inputSegments.length > 0 && (
             <div className="flex min-w-[170px] flex-1 items-center gap-1 sm:min-w-0 sm:flex-initial">
-              {activeSegment && (
-                <span className="truncate text-sm font-bold text-text-primary">
-                  {dirtySegmentIds.has(activeSegment.id) && (
-                    <>
-                      <span aria-hidden="true">• </span>
-                      <span className="sr-only">تغییرات ذخیره‌نشده: </span>
-                    </>
-                  )}
-                  <bdi>{activeSegment.title}</bdi>
+              {activeSegment ? (
+                <div className="flex min-w-0 items-center gap-1">
+                  <span className="truncate text-sm font-bold text-text-primary">
+                    {dirtySegmentIds.has(activeSegment.id) && (
+                      <>
+                        <span aria-hidden="true">• </span>
+                        <span className="sr-only">تغییرات ذخیره‌نشده: </span>
+                      </>
+                    )}
+                    <bdi>{activeSegment.title}</bdi>
+                  </span>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <button
+                          type="button"
+                          onClick={handleClearActiveSegment}
+                          aria-label="بستن ورودی فعلی"
+                          title="تغییر ورودی"
+                          className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border-color bg-bg-main text-text-secondary transition-colors hover:border-accent3 hover:text-text-primary"
+                        >
+                          <X className="size-3.5" aria-hidden="true" />
+                        </button>
+                      }
+                    />
+                    <TooltipContent>تغییر ورودی</TooltipContent>
+                  </Tooltip>
+                </div>
+              ) : (
+                <span className="truncate text-xs font-semibold text-text-secondary">
+                  ورودی انتخاب نشده
                 </span>
               )}
 
@@ -1629,6 +1659,85 @@ export default function BoardWorkflowEditor({
                     onDiscardSegment={handleDiscardActiveSegment}
                   />
                 </>
+              ) : filteredSegments.length > 0 ? (
+                <div
+                  dir="rtl"
+                  data-testid="board-rules-input-picker"
+                  className="custom-scrollbar flex flex-1 flex-col items-center justify-center overflow-y-auto bg-bg-main p-4 sm:p-6"
+                >
+                  <div className="w-full max-w-2xl rounded-2xl border border-border-color bg-card-bg-solid p-5 shadow-sm">
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-color pb-4">
+                      <div>
+                        <h3 className="text-base font-bold text-text-primary">
+                          یک ورودی را برای شرط‌گذاری انتخاب کنید
+                        </h3>
+                        <p className="mt-1 text-xs leading-relaxed text-text-secondary">
+                          هیچ ورودی‌ای به‌صورت خودکار باز نشد تا مستقیماً پین مورد نظرتان را انتخاب
+                          کنید.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setViewMode("matrix")}
+                        className="min-h-8 shrink-0 gap-1.5 px-3 text-xs font-semibold"
+                      >
+                        <Network className="size-3.5" aria-hidden="true" />
+                        نقشه ۲۰×N
+                      </Button>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {filteredSegments.map((seg) => {
+                        const effectiveRule = localRules[seg.id] ?? getOriginalSegmentRule(seg);
+                        const summary = summarizeSegmentRule(seg, effectiveRule);
+                        const isAnalog = isAnalogInputSegment(seg);
+                        const isDirty = dirtySegmentIds.has(seg.id);
+                        return (
+                          <button
+                            key={seg.id}
+                            type="button"
+                            data-testid={`board-rules-pick-${seg.id}`}
+                            onClick={() => handleSelectSegment(seg.id)}
+                            className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-border-color bg-bg-main px-3.5 py-3 text-right transition-colors hover:border-accent3 hover:bg-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                {isDirty && (
+                                  <span
+                                    className="size-2 shrink-0 rounded-full bg-warning"
+                                    role="img"
+                                    aria-label="تغییرات ذخیره‌نشده"
+                                  />
+                                )}
+                                <span className="truncate text-sm font-bold text-text-primary">
+                                  <bdi>{seg.title}</bdi>
+                                </span>
+                              </div>
+                              <div className="mt-1 flex items-center gap-2 text-[11px] text-text-secondary">
+                                <span className="font-mono" dir="ltr">
+                                  GPIO {seg.pin}
+                                </span>
+                                <span aria-hidden="true">•</span>
+                                <span>{summary.hasRules ? `${summary.totalOutputs} خروجی` : "بدون شرط"}</span>
+                              </div>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-md px-2 py-0.5 font-mono text-[10px] font-bold ${
+                                isAnalog
+                                  ? "border border-warning/35 bg-warning/15 text-warning"
+                                  : "border border-accent3/35 bg-accent3/15 text-accent3"
+                              }`}
+                            >
+                              {isAnalog ? "AI" : "DI"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
               ) : (
                 <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
                   <p className="text-sm font-bold text-text-primary">

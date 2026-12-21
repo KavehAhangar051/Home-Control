@@ -41,6 +41,7 @@ interface AnalogOutputBodyProps {
   onPowerPointerDown?: (e: React.PointerEvent<HTMLButtonElement>) => void;
   pending?: boolean;
   compactDisplay?: boolean;
+  orientation?: "horizontal" | "vertical";
 }
 
 /**
@@ -59,6 +60,7 @@ function AnalogOutputBody({
   onPowerPointerDown,
   pending = false,
   compactDisplay = false,
+  orientation = "horizontal",
 }: AnalogOutputBodyProps) {
   const dashboard = useOptionalDashboardActions();
   const handleSetPinAnalogValue = dashboard?.handleSetPinAnalogValue;
@@ -211,6 +213,179 @@ function AnalogOutputBody({
     !isUltraCompact &&
     autoOffValue > 0 &&
     (countdown === null || countdown === undefined);
+
+  const verticalTrackRef = useRef<HTMLDivElement | null>(null);
+  const verticalDraggingRef = useRef(false);
+
+  const computeVerticalDutyFromClientY = useCallback(
+    (clientY: number): number => {
+      const track = verticalTrackRef.current;
+
+      if (!track) return displayDuty;
+
+      const rect = track.getBoundingClientRect();
+
+      if (rect.height <= 0) return displayDuty;
+
+      const ratio = 1 - (clientY - rect.top) / rect.height;
+      const clampedRatio = ratio < 0 ? 0 : Math.min(ratio, 1);
+
+      return Math.round(clampedRatio * maxDuty);
+    },
+    [displayDuty, maxDuty],
+  );
+
+  const handleVerticalPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      e.stopPropagation();
+
+      if (e.button !== 0) return;
+
+      e.preventDefault();
+      verticalDraggingRef.current = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      dispatchThrottledDuty(computeVerticalDutyFromClientY(e.clientY));
+    },
+    [computeVerticalDutyFromClientY, dispatchThrottledDuty],
+  );
+
+  const handleVerticalPointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!verticalDraggingRef.current) return;
+
+      e.stopPropagation();
+      dispatchThrottledDuty(computeVerticalDutyFromClientY(e.clientY));
+    },
+    [computeVerticalDutyFromClientY, dispatchThrottledDuty],
+  );
+
+  const handleVerticalPointerUp = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!verticalDraggingRef.current) return;
+
+      e.stopPropagation();
+      verticalDraggingRef.current = false;
+
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+
+      commitFinalDuty(computeVerticalDutyFromClientY(e.clientY));
+    },
+    [commitFinalDuty, computeVerticalDutyFromClientY],
+  );
+
+  const handleVerticalKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      const step = Math.max(1, Math.round(maxDuty / 100));
+      const largeStep = Math.max(1, Math.round(maxDuty / 10));
+      let next: number | null = null;
+
+      if (e.key === "ArrowUp" || e.key === "ArrowRight") next = displayDuty + step;
+      else if (e.key === "ArrowDown" || e.key === "ArrowLeft") next = displayDuty - step;
+      else if (e.key === "PageUp") next = displayDuty + largeStep;
+      else if (e.key === "PageDown") next = displayDuty - largeStep;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = maxDuty;
+
+      if (next === null) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      commitFinalDuty(next);
+    },
+    [commitFinalDuty, displayDuty, maxDuty],
+  );
+
+  if (orientation === "vertical") {
+    return (
+      <div
+        data-animate-icon-parent
+        data-analog-orientation="vertical"
+        className={`flex size-full min-h-0 flex-col items-center justify-between gap-2 px-2 py-2.5 text-center transition-[background-color,border-color,color] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${radiusClass} ${surfaceTone}`}
+      >
+        <div className="flex w-full shrink-0 flex-col items-center gap-0.5">
+          <span
+            className={`font-mono text-xs font-bold tabular-nums ${
+              effectiveOn ? "text-accent3" : "text-text-muted"
+            }`}
+            dir="ltr"
+          >
+            {percent}%
+          </span>
+          {!compactDisplay && (
+            <span
+              title={segment.title}
+              className="w-full truncate font-sans text-[11px] font-medium text-text-primary"
+            >
+              {segment.title}
+            </span>
+          )}
+        </div>
+
+        <div
+          ref={verticalTrackRef}
+          role="slider"
+          tabIndex={0}
+          aria-orientation="vertical"
+          aria-label={`تنظیم عمودی شدت ${segment.title}`}
+          aria-valuemin={0}
+          aria-valuemax={maxDuty}
+          aria-valuenow={displayDuty}
+          aria-valuetext={formatValueText(displayDuty)}
+          data-canvas-slider="true"
+          onPointerDown={handleVerticalPointerDown}
+          onPointerMove={handleVerticalPointerMove}
+          onPointerUp={handleVerticalPointerUp}
+          onPointerCancel={handleVerticalPointerUp}
+          onKeyDown={handleVerticalKeyDown}
+          style={{ touchAction: "none" }}
+          className="relative flex w-10 min-h-14 flex-1 cursor-ns-resize items-end justify-center overflow-hidden rounded-xl border border-border-color bg-secondary/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 transition-[height] duration-75 motion-reduce:transition-none"
+            style={{
+              height: `${percent}%`,
+              background: effectiveOn
+                ? "linear-gradient(to top, var(--accent3), color-mix(in oklab, var(--accent3) 68%, white))"
+                : "var(--text-muted)",
+              opacity: effectiveOn ? 0.92 : 0.25,
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-2 flex flex-col justify-between py-2"
+            style={{ top: 0, bottom: 0 }}
+          >
+            <span className="h-px w-full bg-border-color/60" />
+            <span className="h-px w-full bg-border-color/60" />
+            <span className="h-px w-full bg-border-color/60" />
+          </div>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-1.5 h-1.5 rounded-full bg-card-bg-solid shadow-sm ring-1 ring-border-color/70"
+            style={{ bottom: `calc(${percent}% - 3px)` }}
+          />
+        </div>
+
+        <button
+          type="button"
+          onPointerDown={onPowerPointerDown}
+          onClick={onTogglePower}
+          aria-pressed={effectiveOn}
+          aria-label={effectiveOn ? `خاموش کردن ${segment.title}` : `روشن کردن ${segment.title}`}
+          className={`flex size-9 min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.94] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+            effectiveOn
+              ? "border-accent3 bg-accent3 text-accent3-foreground shadow-2xs"
+              : "border-border-color bg-secondary text-text-secondary hover:border-accent3/60 hover:text-text-primary"
+          }`}
+        >
+          <Power aria-hidden="true" className="size-3.5" strokeWidth={2.2} />
+        </button>
+      </div>
+    );
+  }
 
   if (compactDisplay) {
     return (

@@ -17,8 +17,73 @@ interface CanvasResizeHandlesProps {
   ) => void;
 }
 
+const TOUCH_NONE_STYLE: React.CSSProperties = { touchAction: "none" };
+
+interface CornerHandleSpec {
+  dir: "nw" | "ne" | "sw" | "se";
+  labelSuffix: string;
+  positionClass: string;
+  cursorClass: string;
+  tickClass: string;
+}
+
+const CORNER_HANDLES: readonly CornerHandleSpec[] = [
+  {
+    dir: "nw",
+    labelSuffix: "بالا چپ",
+    positionClass: "-top-1.5 -left-1.5",
+    cursorClass: "cursor-nwse-resize",
+    tickClass: "top-1.5 left-1.5 border-t-2 border-l-2 rounded-tl-[10px]",
+  },
+  {
+    dir: "ne",
+    labelSuffix: "بالا راست",
+    positionClass: "-top-1.5 -right-1.5",
+    cursorClass: "cursor-nesw-resize",
+    tickClass: "top-1.5 right-1.5 border-t-2 border-r-2 rounded-tr-[10px]",
+  },
+  {
+    dir: "sw",
+    labelSuffix: "پایین چپ",
+    positionClass: "-bottom-1.5 -left-1.5",
+    cursorClass: "cursor-nesw-resize",
+    tickClass: "bottom-1.5 left-1.5 border-b-2 border-l-2 rounded-bl-[10px]",
+  },
+  {
+    dir: "se",
+    labelSuffix: "پایین راست",
+    positionClass: "-bottom-1.5 -right-1.5",
+    cursorClass: "cursor-nwse-resize",
+    tickClass: "bottom-1.5 right-1.5 border-b-2 border-r-2 rounded-br-[10px]",
+  },
+] as const;
+
+interface EdgeHandleSpec {
+  dir: "n" | "s" | "e" | "w";
+  className: string;
+}
+
+const EDGE_HANDLES: readonly EdgeHandleSpec[] = [
+  {
+    dir: "n",
+    className: "inset-x-6 -top-1.5 h-3 cursor-ns-resize",
+  },
+  {
+    dir: "s",
+    className: "inset-x-6 -bottom-1.5 h-3 cursor-ns-resize",
+  },
+  {
+    dir: "e",
+    className: "inset-y-6 -right-1.5 w-3 cursor-ew-resize",
+  },
+  {
+    dir: "w",
+    className: "inset-y-6 -left-1.5 w-3 cursor-ew-resize",
+  },
+] as const;
+
 /**
- * Shared touch- and mouse-friendly RTL corner & bottom-edge resize handles
+ * Touch- and mouse-friendly 4-corner and 4-edge resize handles
  * for canvas group and segment nodes.
  */
 export default function CanvasResizeHandles({
@@ -26,47 +91,48 @@ export default function CanvasResizeHandles({
   kind,
   ariaLabel,
   isSelected,
-  cornerRadiusClass = "size-3.5 rounded-bl-[10px]",
+  cornerRadiusClass = "size-3.5",
   onStartResize,
 }: CanvasResizeHandlesProps) {
+  const tickColorClass = isSelected
+    ? "border-accent3 opacity-100"
+    : "border-text-muted/45 opacity-70 group-hover/resize:border-accent3 group-hover/resize:opacity-100";
+
   return (
     <>
-      <button
-        type="button"
-        tabIndex={-1}
-        data-canvas-resize="true"
-        aria-label={ariaLabel}
-        onPointerDown={(e) => {
-          if (e.button === 0) onStartResize(nodeId, kind, "sw", e);
-        }}
-        style={{ touchAction: "none" }}
-        className="group/resize absolute bottom-0 left-0 z-30 size-9 cursor-nesw-resize after:absolute after:-inset-1 after:content-['']"
-      >
-        <span
-          aria-hidden="true"
-          className={`pointer-events-none absolute bottom-0.5 left-0.5 border-b-2 border-l-2 transition-colors ${cornerRadiusClass} ${
-            isSelected ? "border-accent3" : "border-text-muted/45 group-hover/resize:border-accent3"
-          }`}
+      {CORNER_HANDLES.map((corner) => (
+        <button
+          key={corner.dir}
+          type="button"
+          tabIndex={-1}
+          data-canvas-resize="true"
+          data-canvas-resize-dir={corner.dir}
+          aria-label={`${ariaLabel} (${corner.labelSuffix})`}
+          onPointerDown={(e) => {
+            if (e.button === 0) onStartResize(nodeId, kind, corner.dir, e);
+          }}
+          style={TOUCH_NONE_STYLE}
+          className={`group/resize absolute z-40 size-6 ${corner.positionClass} ${corner.cursorClass} border-0 bg-transparent p-0 after:absolute after:-inset-1 after:content-['']`}
+        >
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute transition-[border-color,opacity] ${cornerRadiusClass} ${corner.tickClass} ${tickColorClass}`}
+          />
+        </button>
+      ))}
+
+      {EDGE_HANDLES.map((edge) => (
+        <div
+          key={edge.dir}
+          data-canvas-resize="true"
+          data-canvas-resize-dir={edge.dir}
+          onPointerDown={(e) => {
+            if (e.button === 0) onStartResize(nodeId, kind, edge.dir, e);
+          }}
+          style={TOUCH_NONE_STYLE}
+          className={`absolute z-30 ${edge.className}`}
         />
-      </button>
-
-      <div
-        data-canvas-resize="true"
-        onPointerDown={(e) => {
-          if (e.button === 0) onStartResize(nodeId, kind, "se", e);
-        }}
-        style={{ touchAction: "none" }}
-        className="absolute right-0 bottom-0 z-30 size-9 cursor-nwse-resize after:absolute after:-inset-1 after:content-['']"
-      />
-
-      <div
-        data-canvas-resize="true"
-        onPointerDown={(e) => {
-          if (e.button === 0) onStartResize(nodeId, kind, "s", e);
-        }}
-        style={{ touchAction: "none" }}
-        className="absolute inset-x-9 bottom-0 z-20 h-5 cursor-ns-resize before:absolute before:inset-x-0 before:-bottom-2 before:h-9 before:content-[''] sm:h-3"
-      />
+      ))}
     </>
   );
 }

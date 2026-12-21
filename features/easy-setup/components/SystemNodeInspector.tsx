@@ -13,7 +13,17 @@ import type {
 } from "@/features/iot";
 import { useIoTStore } from "@/features/iot";
 import type { LightingEngineSnapshot } from "@/features/lighting";
-import type { EasySetupEdge, EasySetupNode } from "../model/easySetupTypes";
+import type {
+  EasySetupCustomGroup,
+  EasySetupEdge,
+  EasySetupFrame,
+  EasySetupNode,
+} from "../model/easySetupTypes";
+import {
+  EasySetupCustomGroupInspector,
+  EasySetupFrameInspector,
+  EasySetupMultiSelectionInspector,
+} from "./EasySetupMetaInspectors";
 import {
   AutomationSummaryInspector,
   LightingNodeInspector,
@@ -25,8 +35,13 @@ import {
 
 interface SystemNodeInspectorProps {
   selectedNode: EasySetupNode | null;
+  selectedNodes?: readonly EasySetupNode[];
+  selectedFrame?: EasySetupFrame | null;
+  selectedFrameEnclosedCount?: number;
   selectedEdge: EasySetupEdge | null;
   segments: readonly Segment[];
+  pinsState: ReadonlyMap<string, boolean>;
+  customGroups: readonly EasySetupCustomGroup[];
   auxNodes: readonly AuxNodeConfig[];
   hwModules: readonly HwModuleConfig[];
   compositeDevices: readonly CompositeDevice[];
@@ -50,6 +65,19 @@ interface SystemNodeInspectorProps {
   onDeleteVoice: (id: string) => void;
   onToggleAutomation: (id: string) => void;
   onDeleteAutomation: (id: string) => void;
+  onUpdateFrame: (frameId: string, patch: Partial<EasySetupFrame>) => void;
+  onSelectFrameEnclosed: (frameId: string) => void;
+  onFitFrameToEnclosed: (frameId: string) => void;
+  onDuplicateFrame: (frameId: string) => void;
+  onDeleteFrame: (frameId: string) => void;
+  onUpdateCustomGroup: (groupId: string, patch: Partial<EasySetupCustomGroup>) => void;
+  onSetCustomGroupAllState: (groupId: string, state: boolean) => void;
+  onDuplicateCustomGroup: (groupId: string) => void;
+  onDeleteCustomGroup: (groupId: string) => void;
+  onCreateFrameFromSelection: () => void;
+  onCreateCustomGroupFromSelection: () => void;
+  onDuplicateSelectedBlock: () => void;
+  onDeleteSelectedBlock: () => void;
   onOpenBoardRules: (segmentId: string) => void;
   onOpenWorkflows: () => void;
   onSyncCloud: () => void;
@@ -57,11 +85,13 @@ interface SystemNodeInspectorProps {
 }
 
 export function SystemNodeInspector(props: SystemNodeInspectorProps) {
-  const { selectedNode, selectedEdge } = props;
+  const { selectedNode, selectedEdge, selectedFrame } = props;
+  const selectedNodes = props.selectedNodes ?? [];
+  const isMultiSelect = selectedNodes.length > 1;
   const openAuxNodeModal = useIoTStore((s) => s.openAuxNodeModal);
   const openCompositeDeviceEditor = useIoTStore((s) => s.openCompositeDeviceEditor);
 
-  if (!selectedNode && !selectedEdge) {
+  if (!selectedNode && !selectedEdge && !selectedFrame && !isMultiSelect) {
     return null;
   }
 
@@ -87,6 +117,33 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
             </button>
           )}
         </div>
+      );
+    }
+
+    if (selectedFrame) {
+      return (
+        <EasySetupFrameInspector
+          frame={selectedFrame}
+          enclosedCount={props.selectedFrameEnclosedCount ?? 0}
+          onUpdate={(patch) => props.onUpdateFrame(selectedFrame.id, patch)}
+          onSelectEnclosed={() => props.onSelectFrameEnclosed(selectedFrame.id)}
+          onFitToEnclosed={() => props.onFitFrameToEnclosed(selectedFrame.id)}
+          onDuplicate={() => props.onDuplicateFrame(selectedFrame.id)}
+          onDelete={() => props.onDeleteFrame(selectedFrame.id)}
+        />
+      );
+    }
+
+    if (isMultiSelect) {
+      return (
+        <EasySetupMultiSelectionInspector
+          selectedNodes={selectedNodes}
+          onCreateFrame={props.onCreateFrameFromSelection}
+          onCreateCustomGroup={props.onCreateCustomGroupFromSelection}
+          onDuplicateBlock={props.onDuplicateSelectedBlock}
+          onDeleteBlock={props.onDeleteSelectedBlock}
+          onClearSelection={props.onClose}
+        />
       );
     }
 
@@ -226,6 +283,22 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
           </div>
         );
       }
+
+      case "custom_group": {
+        const group = props.customGroups.find((g) => g.id === selectedNode.entityId);
+        if (!group) return null;
+        return (
+          <EasySetupCustomGroupInspector
+            group={group}
+            segments={props.segments}
+            pinsState={props.pinsState}
+            onUpdate={(patch) => props.onUpdateCustomGroup(group.id, patch)}
+            onSetAllState={(state) => props.onSetCustomGroupAllState(group.id, state)}
+            onDuplicate={() => props.onDuplicateCustomGroup(group.id)}
+            onDelete={() => props.onDeleteCustomGroup(group.id)}
+          />
+        );
+      }
     }
   };
 
@@ -239,7 +312,13 @@ export function SystemNodeInspector(props: SystemNodeInspectorProps) {
         <div className="flex min-w-0 items-center gap-2">
           <SlidersHorizontal className="size-4 shrink-0 text-accent3" aria-hidden="true" />
           <span className="truncate text-xs font-bold text-text-primary">
-            {selectedNode ? selectedNode.title : "تنظیمات اتصال"}
+            {selectedFrame
+              ? selectedFrame.title
+              : isMultiSelect
+                ? `انتخاب گروهی (${selectedNodes.length})`
+                : selectedNode
+                  ? selectedNode.title
+                  : "تنظیمات اتصال"}
           </span>
         </div>
         <button
