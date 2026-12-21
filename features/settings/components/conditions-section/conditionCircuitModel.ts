@@ -26,7 +26,7 @@ import {
   RULE_TRIGGER_DOUBLE_CLICK,
 } from "@/features/iot";
 
-export type ConditionStudioViewMode = "circuit" | "matrix";
+export type ConditionStudioViewMode = "circuit" | "matrix" | "overview";
 export type ConditionRuleStatusFilter = "all" | "configured" | "unconfigured" | "dirty";
 
 export type ConditionSelection =
