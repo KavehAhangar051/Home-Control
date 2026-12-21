@@ -32,7 +32,7 @@ function DropdownMenuContent({
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
           className={cn(
-            "z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 max-w-[min(calc(100vw-1rem),var(--available-width,calc(100vw-1rem)))] origin-(--transform-origin) overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-transparent bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none data-closed:overflow-hidden transition-[opacity,scale] duration-160 ease-[var(--ease-out)] data-ending-style:duration-150 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-safe:data-starting-style:scale-95 motion-safe:data-ending-style:scale-95 motion-reduce:transition-opacity",
+            "z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 max-w-[min(calc(100vw-1rem),var(--available-width,calc(100vw-1rem)))] origin-(--transform-origin) overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-transparent bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none data-closed:overflow-hidden transition-[opacity,scale] duration-160 ease-[var(--ease-out)] data-ending-style:duration-110 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-safe:data-starting-style:scale-95 motion-safe:data-ending-style:scale-95 motion-reduce:transition-opacity",
             className,
           )}
           {...props}

@@ -388,17 +388,17 @@ export function AnalogRangeBarSlider({
             onKeyDown={(e) => handleThumbKeyDown("min", e)}
             className={`group absolute top-1/2 z-20 flex size-5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full border-2 bg-bg-primary shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 ${
               toneStyle.thumbRingClass
-            } ${dragging === "min" ? "scale-115 z-30 shadow-lg" : "hover:scale-110"} ${
-              reduceMotion ? "" : "transition-transform duration-150"
+            } ${dragging === "min" ? "scale-115 z-30 shadow-lg" : "can-hover:hover:scale-110"} ${
+              reduceMotion ? "" : "transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none"
             }`}
             style={{ left: `${geom.minPct}%` }}
           >
             <span className="size-1.5 rounded-full bg-current" />
             <span
-              className={`pointer-events-none absolute -top-6 rounded bg-bg-primary px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-text-primary shadow-sm ring-1 ring-border-color ${
+              className={`pointer-events-none absolute -top-6 rounded bg-bg-primary px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-text-primary shadow-sm ring-1 ring-border-color transition-opacity duration-125 ease-[var(--ease-out)] motion-reduce:transition-none ${
                 dragging === "min" || dragging === "window"
                   ? "opacity-100"
-                  : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                  : "opacity-0 can-hover:group-hover:opacity-100 group-focus-visible:opacity-100"
               }`}
             >
               {formatVal(orderedMin)}
@@ -420,17 +420,17 @@ export function AnalogRangeBarSlider({
             onKeyDown={(e) => handleThumbKeyDown("max", e)}
             className={`group absolute top-1/2 z-20 flex size-5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full border-2 bg-bg-primary shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3 ${
               toneStyle.thumbRingClass
-            } ${dragging === "max" ? "scale-115 z-30 shadow-lg" : "hover:scale-110"} ${
-              reduceMotion ? "" : "transition-transform duration-150"
+            } ${dragging === "max" ? "scale-115 z-30 shadow-lg" : "can-hover:hover:scale-110"} ${
+              reduceMotion ? "" : "transition-transform duration-150 ease-[var(--ease-out)] motion-reduce:transition-none"
             }`}
             style={{ left: `${geom.maxPct}%` }}
           >
             <span className="size-1.5 rounded-full bg-current" />
             <span
-              className={`pointer-events-none absolute -top-6 rounded bg-bg-primary px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-text-primary shadow-sm ring-1 ring-border-color ${
+              className={`pointer-events-none absolute -top-6 rounded bg-bg-primary px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-text-primary shadow-sm ring-1 ring-border-color transition-opacity duration-125 ease-[var(--ease-out)] motion-reduce:transition-none ${
                 dragging === "max" || dragging === "window"
                   ? "opacity-100"
-                  : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                  : "opacity-0 can-hover:group-hover:opacity-100 group-focus-visible:opacity-100"
               }`}
             >
               {formatVal(orderedMax)}

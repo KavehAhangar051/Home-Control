@@ -16,7 +16,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { SPRING_LAYOUT } from "@/lib/ease";
+import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
 import { triggerHaptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import { useDashboardReducedMotion } from "./use-dashboard-reduced-motion";
@@ -71,7 +71,7 @@ export interface ExpandableTabsProps {
 }
 
 const PANEL_ENTER_TRANSITION = { type: "spring", stiffness: 540, damping: 38, mass: 0.7 } as const;
-const PANEL_EXIT_TRANSITION = { duration: 0.11, ease: [0.4, 0, 1, 1] } as const;
+const PANEL_EXIT_TRANSITION = { duration: 0.11, ease: EASE_OUT } as const;
 
 const PANEL_VARIANTS: Variants = {
   enter: { height: 0, opacity: 0 },
