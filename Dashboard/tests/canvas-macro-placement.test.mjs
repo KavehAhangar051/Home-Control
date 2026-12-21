@@ -62,15 +62,16 @@ describe("free canvas custom button interactions", () => {
       "utf8",
     );
 
-    assert.match(canvasSource, /data-canvas-drag-handle="true"/);
-    assert.match(canvasSource, /startNodeDrag\\(nodeId, event\\)/);
-    assert.match(canvasSource, /CanvasResizeHandles[\\s\\S]*?kind="segment"/);
-    assert.match(canvasSource, /onStartResize=\\{startNodeResize\\}/);
-    assert.match(canvasSource, /CanvasSegmentRotateHandle/);
-    assert.match(canvasSource, /onStartRotate=\\{startNodeRotate\\}/);
-    assert.match(canvasSource, /!settings\\.isLocked/);
-    assert.match(canvasSource, /segmentShapes\\[nodeId\\]/);
-    assert.match(cardSource, /isUltraCompact/);
-    assert.match(cardSource, /isSelected/);
+    assert.ok(canvasSource.includes('data-canvas-drag-handle="true"'));
+    assert.ok(canvasSource.includes("startNodeDrag(nodeId, event)"));
+    assert.ok(canvasSource.includes("<CanvasResizeHandles"));
+    assert.ok(canvasSource.includes('kind="segment"'));
+    assert.ok(canvasSource.includes("onStartResize={startNodeResize}"));
+    assert.ok(canvasSource.includes("CanvasSegmentRotateHandle"));
+    assert.ok(canvasSource.includes("onStartRotate={startNodeRotate}"));
+    assert.ok(canvasSource.includes("!settings.isLocked"));
+    assert.ok(canvasSource.includes("segmentShapes[nodeId]"));
+    assert.ok(cardSource.includes("isUltraCompact"));
+    assert.ok(cardSource.includes("isSelected"));
   });
 });

@@ -31,7 +31,9 @@ function MacroWorkspaceCard({
       : "!border-border-color";
 
   return (
-    <Card className={`relative flex h-full min-w-0 flex-col !gap-0 !overflow-hidden !rounded-xl !bg-card-bg !p-0 !shadow-none ${borderClass}`}>
+    <Card
+      className={`relative flex h-full min-w-0 flex-col !gap-0 !overflow-hidden !rounded-xl !bg-card-bg !p-0 !shadow-none ${borderClass}`}
+    >
       <button
         type="button"
         disabled={!onExecute}
@@ -49,25 +51,40 @@ function MacroWorkspaceCard({
         }`}
       >
         <span className={`flex min-w-0 items-center ${isUltraCompact ? "gap-1.5" : "gap-2.5"}`}>
-          <span className={`flex shrink-0 items-center justify-center rounded-lg border border-border-color bg-bg-main text-accent3 transition-colors group-hover:border-accent3/40 group-hover:bg-accent3 group-hover:text-accent3-foreground ${isUltraCompact ? "size-7" : isCompact ? "size-8" : "size-9"}`}>
+          <span
+            className={`flex shrink-0 items-center justify-center rounded-lg border border-border-color bg-bg-main text-accent3 transition-colors group-hover:border-accent3/40 group-hover:bg-accent3 group-hover:text-accent3-foreground ${isUltraCompact ? "size-7" : isCompact ? "size-8" : "size-9"}`}
+          >
             {Icon ? (
-              <Icon className={isUltraCompact ? "size-3.5" : "size-4"} strokeWidth={1.8} aria-hidden="true" />
+              <Icon
+                className={isUltraCompact ? "size-3.5" : "size-4"}
+                strokeWidth={1.8}
+                aria-hidden="true"
+              />
             ) : (
               <span className="text-base leading-none" aria-hidden="true">{macro.icon || "⚡"}</span>
             )}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold text-text-primary" title={macro.title}>
+            <span
+              className="block truncate text-sm font-semibold text-text-primary"
+              title={macro.title}
+            >
               {macro.title}
             </span>
-            {!isUltraCompact && <span className="mt-0.5 block text-[11px] text-text-muted">دکمه سفارشی</span>}
+            {!isUltraCompact && (
+              <span className="mt-0.5 block text-[11px] text-text-muted">دکمه سفارشی</span>
+            )}
           </span>
         </span>
         <span className="flex items-center justify-between gap-2">
-          {!isUltraCompact && <span className="text-xs text-text-secondary">
+          {!isUltraCompact && (
+            <span className="text-xs text-text-secondary">
             <bdi dir="ltr" className="font-mono tabular-nums">{macro.actions.length}</bdi> عملیات
-          </span>}
-          <span className={`rounded-lg border border-accent3/30 bg-accent3/10 font-semibold text-accent3 ${isUltraCompact ? "px-1.5 py-0.5 text-[10px]" : "px-2.5 py-1 text-xs"}`}>
+            </span>
+          )}
+          <span
+            className={`rounded-lg border border-accent3/30 bg-accent3/10 font-semibold text-accent3 ${isUltraCompact ? "px-1.5 py-0.5 text-[10px]" : "px-2.5 py-1 text-xs"}`}
+          >
             اجرا
           </span>
         </span>
