@@ -230,6 +230,12 @@ export function persistLocalEspConfigSnapshot(): Promise<boolean> {
     return Promise.resolve(false);
   }
 
+  const bridgeUser = getActiveAuthUserSnapshot();
+
+  if (!bridgeUser || !canBridgeUserEditHardwareConfig(bridgeUser)) {
+    return Promise.resolve(false);
+  }
+
   const authBackend = getActiveAuthBackend();
 
   if (authBackend === null) {
@@ -271,13 +277,17 @@ export async function persistStoreConfigToCloudflare(
     const signature = JSON.stringify(snapshotToSave);
     const bridgeUser = getActiveAuthUserSnapshot();
 
-    if (bridgeUser && !canBridgeUserEditHardwareConfig(bridgeUser)) {
-      const deniedMsg = "مجوز تغییر پیکربندی سخت‌افزار را نداری.";
+    if (!bridgeUser || !canBridgeUserEditHardwareConfig(bridgeUser)) {
+      const deniedMsg = bridgeUser
+        ? "مجوز تغییر پیکربندی سخت‌افزار را نداری."
+        : "برای ذخیره پیکربندی، ابتدا وارد حساب شو.";
       reportAuthAuditEvent({
         action: "access.denied",
         target: "config:write",
         allowed: false,
-        detail: "تلاش برای ذخیره پیکربندی سخت‌افزار بدون مجوز",
+        detail: bridgeUser
+          ? "تلاش برای ذخیره پیکربندی سخت‌افزار بدون مجوز"
+          : "تلاش برای ذخیره پیکربندی بدون نشست احراز هویت فعال",
       });
       latestState.showToast(deniedMsg, "error");
 

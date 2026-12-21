@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import {
   buildEspConfig,
   persistStoreConfigToCloudflare,
@@ -33,7 +33,10 @@ import {
   LiveDeviceSyncAdapter,
 } from "../features/iot/services/deviceGatewayAdapter.ts";
 import { dispatchLocalState, onLocalStateUpdate } from "../features/iot/services/localWs/client.ts";
-import { setActiveAuthBackend } from "../lib/authSessionBridge.ts";
+import {
+  setActiveAuthBackend,
+  setActiveAuthUserSnapshot,
+} from "../lib/authSessionBridge.ts";
 import {
   parseMqttStateMessage,
   parseMqttStatusMessage,
@@ -72,9 +75,29 @@ import {
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
+const testOwner = {
+  id: "safety-net-owner",
+  username: "owner",
+  displayName: "Safety Net Owner",
+  role: "owner",
+  status: "active",
+  permissions: {
+    allowedViews: [],
+    deviceAccess: { mode: "all", groups: [], segmentIds: [], compositeDeviceIds: [] },
+    canControlOutputs: true,
+    canExecuteMacros: true,
+    canUseVoiceCommands: true,
+    canEditHardwareConfig: true,
+  },
+};
+
+beforeEach(() => {
+  setActiveAuthUserSnapshot(testOwner);
+});
 
 afterEach(() => {
   setActiveAuthBackend(null);
+  setActiveAuthUserSnapshot(null);
 });
 
 describe("Phase 1 Safety Net: MQTT Binary Wire Encoders", () => {
@@ -874,6 +897,21 @@ describe("Phases 2-9 Hardening: Circuit Breaker, Retries, Consistency & Sizing",
 
     assert.equal(useIoTStore.getState().pinsState["2"], true);
     assert.equal(useIoTStore.getState().pinsState["5"], true);
+  });
+
+  it("rejects device config persistence when no authenticated user is active", async () => {
+    setActiveAuthUserSnapshot(null);
+    setActiveAuthBackend("local");
+
+    const { result } = await persistStoreConfigToCloudflare({
+      isEnabledFn: () => false,
+      saveFn: async () => {
+        throw new Error("The save adapter must not be called without authentication.");
+      },
+    });
+
+    assert.equal(result.success, false);
+    assert.match(result.message, /ابتدا وارد حساب شو/);
   });
 
   it("serializes overlapping Cloudflare writes using the freshest shared device config", async () => {

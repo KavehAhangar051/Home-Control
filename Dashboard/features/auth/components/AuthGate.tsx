@@ -321,8 +321,9 @@ export function AuthGate() {
                             : "شروع سریع محلی (بدون نیاز به اینترنت)"}
                         </Button>
                         <p className="text-xs leading-5 text-text-primary/85">
-                          با یک لمس و نقش رئیس سامانه وارد داشبورد شو؛ هر زمان خواستی می‌توانی نام
-                          کاربری و رمز عبور یا اتصال کلادفلر را تنظیم کنی.
+                          این روش یک شناسه محلی بدون رمزِ قابل‌ورود مجدد می‌سازد و نشست را روی همین
+                          دستگاه نگه می‌دارد. برای ورود قابل‌تکرار پس از خروج، حساب محلیِ نام‌کاربری و
+                          رمزدار را از فرم پایین بساز.
                         </p>
                       </div>
                     )}
@@ -637,6 +638,30 @@ export function AuthGate() {
                   </form>
                 )}
               </Effect>
+            )}
+
+            {!isCheckingStatus && !status?.localOnly && (
+              <div className="space-y-2 rounded-xl border border-accent3/25 bg-accent3-transparent p-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isSubmitting || isTestingWorker}
+                  onClick={() => {
+                    setLocalError("");
+                    clearAuthError();
+                    void continueLocalNow();
+                  }}
+                  className="min-h-11 w-full justify-center rounded-xl text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                >
+                  <WifiOff className="size-4" aria-hidden="true" />
+                  استفاده از محیط محلی این دستگاه
+                </Button>
+                <p className="text-xs leading-5 text-text-secondary">
+                  بدون حساب ابری و اینترنت؛ اطلاعات اصلی روی همین دستگاه می‌ماند. برای Local WebSocket
+                  باید به شبکه محلی خانه وصل باشی و BLE بدون اینترنت کار می‌کند. همگام‌سازی ابری و
+                  قابلیت‌های وابسته به Worker در این حالت در دسترس نیستند.
+                </p>
+              </div>
             )}
 
             <div className="border-t border-border-color/80 pt-fluid-sm">

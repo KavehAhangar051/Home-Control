@@ -195,14 +195,14 @@ function normalizeBridgeGroup(group?: string): string {
 
 /**
  * Pure permission check usable directly inside `features/iot` without importing `features/auth`.
- * When no user snapshot is active (e.g. standalone unit tests without auth boot), defaults to allowed.
+ * No active user snapshot always denies access; tests must install an explicit principal.
  */
 export function isSegmentVisibleForBridgeUser(
   user: BridgeAuthUserSnapshot | null,
   segmentId: string,
   groupName: string,
 ): boolean {
-  if (!user) return true;
+  if (!user) return false;
 
   if (user.status !== "active") return false;
 
@@ -228,7 +228,7 @@ export function isCompositeVisibleForBridgeUser(
   deviceId: string,
   groupName: string,
 ): boolean {
-  if (!user) return true;
+  if (!user) return false;
 
   if (user.status !== "active") return false;
 
@@ -250,7 +250,7 @@ export function isCompositeVisibleForBridgeUser(
 }
 
 export function canBridgeUserView(user: BridgeAuthUserSnapshot | null, view: string): boolean {
-  if (!user) return true;
+  if (!user) return false;
 
   if (user.status !== "active") return false;
 
@@ -264,7 +264,7 @@ export function canBridgeUserView(user: BridgeAuthUserSnapshot | null, view: str
 }
 
 export function canBridgeUserEditHardwareConfig(user: BridgeAuthUserSnapshot | null): boolean {
-  if (!user) return true;
+  if (!user) return false;
 
   if (user.status !== "active") return false;
 
@@ -274,7 +274,7 @@ export function canBridgeUserEditHardwareConfig(user: BridgeAuthUserSnapshot | n
 }
 
 function canBridgeUserControlOutputs(user: BridgeAuthUserSnapshot | null): boolean {
-  if (!user) return true;
+  if (!user) return false;
 
   if (user.status !== "active") return false;
 
@@ -284,7 +284,7 @@ function canBridgeUserControlOutputs(user: BridgeAuthUserSnapshot | null): boole
 }
 
 function canBridgeUserExecuteMacros(user: BridgeAuthUserSnapshot | null): boolean {
-  if (!user) return true;
+  if (!user) return false;
 
   if (user.status !== "active") return false;
 
@@ -294,7 +294,7 @@ function canBridgeUserExecuteMacros(user: BridgeAuthUserSnapshot | null): boolea
 }
 
 export function canBridgeUserUseVoice(user: BridgeAuthUserSnapshot | null): boolean {
-  if (!user) return true;
+  if (!user) return false;
 
   if (user.status !== "active") return false;
 
@@ -332,7 +332,7 @@ export function canBridgeUserControlPin(
   segments: readonly BridgeSegmentLike[],
   compositeDevices: readonly BridgeCompositeDeviceLike[],
 ): boolean {
-  if (!user) return true;
+  if (!user) return false;
 
   if (user.status !== "active") return false;
 
@@ -376,7 +376,8 @@ export function canBridgeUserExecuteMacro(
 ): boolean {
   if (!canBridgeUserExecuteMacros(user)) return false;
 
-  if (!user || user.role === "owner") return true;
+  if (!user) return false;
+  if (user.role === "owner") return true;
 
   for (let i = 0; i < macro.actions.length; i += 1) {
     const action = macro.actions[i];
@@ -403,7 +404,7 @@ export function filterVisibleBridgeGroups(
   segments: readonly BridgeSegmentLike[],
   compositeDevices: readonly BridgeCompositeDeviceLike[],
 ): string[] {
-  if (!user) return [...groupsOrder];
+  if (!user) return [];
 
   if (user.status !== "active") return [];
 

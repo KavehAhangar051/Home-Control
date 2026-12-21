@@ -116,7 +116,11 @@ export class LocalAuthVault {
   }
 
   private async commit(doc: LocalAuthVaultDocument): Promise<void> {
-    await this.storage.setItem(this.storageKey, JSON.stringify(doc));
+    const persisted = await this.storage.setItem(this.storageKey, JSON.stringify(doc));
+
+    if (persisted === false) {
+      throw new Error("Local authentication storage rejected the write.");
+    }
   }
 
   private appendAudit(
@@ -255,8 +259,9 @@ export class LocalAuthVault {
   async setLocalOnlyMode(localOnly: boolean): Promise<void> {
     const doc = this.readDocument();
 
-    if (doc.users.length === 0) return;
+    if (doc.localOnly === localOnly) return;
 
+    // The local-first choice must survive first-run before any owner account exists.
     doc.localOnly = localOnly;
     await this.commit(doc);
   }
