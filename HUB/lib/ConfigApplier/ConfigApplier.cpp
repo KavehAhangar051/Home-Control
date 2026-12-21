@@ -332,7 +332,8 @@ int applyStream(const char* payload, PinManager* pinManager, AuxNodeManager* aux
   if (payload == nullptr || payload[0] == '\0' || pinManager == nullptr) return 0;
 
   uniuno::AchaemenidConfigProtocol parser;
-  if (!parser.parseStream(payload, nullptr, nullptr, nullptr)) {
+  const auto validateStreamSegment = [](const SegmentConfig&, void*) {};
+  if (!parser.parseStream(payload, nullptr, validateStreamSegment, nullptr)) {
     WARNING("[ConfigApplier] Streamed config validation failed; existing segments were left untouched.");
     return 0;
   }

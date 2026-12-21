@@ -587,13 +587,16 @@ auto onConfigLoaded = [](ConfigLoadedEvent* evt) {
     }
     if (evt->isSegmentsProvided()) {
       hwModuleManager.beginBatch();
+      int changedSegments = 0;
       if (evt->rawConfigPayload != nullptr) {
-        evt->pinCount = ConfigApplier::applyStream(evt->rawConfigPayload, &pinManager, &auxNodeManager, &hwModuleManager);
+        changedSegments =
+            ConfigApplier::applyStream(evt->rawConfigPayload, &pinManager, &auxNodeManager, &hwModuleManager);
       } else if (evt->parsed != nullptr) {
-        evt->pinCount = ConfigApplier::apply(*evt->parsed, &pinManager, &auxNodeManager, &hwModuleManager);
+        changedSegments = ConfigApplier::apply(*evt->parsed, &pinManager, &auxNodeManager, &hwModuleManager);
       }
       hwModuleManager.endBatch();
-      if (evt->pinCount > 0) persistCurrentSegmentConfig("incremental config apply");
+      evt->pinCount = pinManager.getActiveCount();
+      if (changedSegments > 0) persistCurrentSegmentConfig("incremental config apply");
     }
     configLoaded = true;
   }
