@@ -55,7 +55,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Set up Rust for Canvas WebAssembly
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           target: wasm32-unknown-unknown
           cache-workspaces: rust/canvas-engine
@@ -103,7 +103,7 @@ jobs:
           NEXT_PUBLIC_ENABLE_DEV_RESET: ${{ (github.event_name == 'workflow_dispatch' && inputs.enable_developer_reset || github.event_name == 'push' && contains(github.event.head_commit.message, '[enable-dev-reset]')) && 'true' || 'false' }}
       - name: Upload artifact
         if: vars.ENABLE_GITHUB_PAGES == 'true'
-        uses: actions/upload-pages-artifact@v5.0.0
+        uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: ./out
 
