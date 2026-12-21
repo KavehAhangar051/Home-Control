@@ -24,6 +24,7 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioRecord;
+import android.media.AudioRecordingConfiguration;
 import android.media.AudioTrack;
 import android.media.MediaRecorder;
 import android.media.audiofx.AcousticEchoCanceler;
@@ -155,10 +156,11 @@ public class AlwaysOnVoiceService extends Service {
     private long wakeArmedUntilMs = 0L;
     private Thread workerThread;
     private PowerManager.WakeLock wakeLock;
-    private final AtomicBoolean audioFocusLost = new AtomicBoolean(false);
-    private volatile boolean audioFocusHeld = false;
-    private volatile Object audioFocusRequest = null;
-    private final AudioManager.OnAudioFocusChangeListener audioFocusListener = this::onAudioFocusChange;
+    private final AtomicBoolean recordingSilenced = new AtomicBoolean(false);
+    private final AtomicBoolean audioModeEvent = new AtomicBoolean(false);
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private volatile AudioManager.AudioRecordingCallback recordingCallback = null;
+    private volatile int captureSessionId = 0;
 
     public static Model acquireSharedModel(String modelPath) throws IOException {
         synchronized (MODEL_POOL_LOCK) {
@@ -267,8 +269,8 @@ public class AlwaysOnVoiceService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent == null && Build.VERSION.SDK_INT >= 34) {
-            // API 34+: a system restart cannot start a microphone foreground service from the background.
+        if (intent == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // API 31+: a system restart cannot start a microphone foreground service from the background.
             notifyState(false, "paused", "background_restart_blocked");
             stopSelf();
             return START_NOT_STICKY;
@@ -361,7 +363,7 @@ public class AlwaysOnVoiceService extends Service {
                 Thread.currentThread().interrupt();
             }
         }
-        abandonAudioFocus();
+        unregisterRecordingCallback();
         releaseWakeLock();
         lastNotificationSignature = "";
         try {
@@ -403,57 +405,49 @@ public class AlwaysOnVoiceService extends Service {
         }
     }
 
-    private void onAudioFocusChange(int change) {
-        if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-            audioFocusLost.set(true);
-            AudioRecord recorder = liveRecorder;
-            if (recorder != null) {
-                try { recorder.stop(); } catch (RuntimeException ignored) {}
+    /**
+     * Watches the recording configuration for interruptions without taking audio focus, so standby listening never
+     * ducks the user's media. A silenced same-session client or a mode change pauses capture in the worker loop.
+     */
+    private void registerRecordingCallback(AudioManager manager) {
+        if (manager == null || recordingCallback != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return;
+        recordingCallback = new AudioManager.AudioRecordingCallback() {
+            @Override
+            public void onRecordingConfigChanged(List<AudioRecordingConfiguration> configs) {
+                recordingSilenced.set(isSilencedInCaptureSession(configs));
+                // Mode is read by getMode() in isPhoneCallActive on the next tick, so a call start or end is seen at once.
+                audioModeEvent.set(true);
             }
-            notifyState(true, "paused", "audio_focus_lost");
-        } else if (change == AudioManager.AUDIOFOCUS_GAIN && audioFocusLost.getAndSet(false)) {
-            notifyState(true, "listening", null);
-        }
-    }
-
-    @SuppressWarnings("deprecation")
-    private void requestAudioFocus(AudioManager manager) {
-        if (manager == null || audioFocusHeld) return;
-        boolean granted;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            android.media.AudioFocusRequest request = new android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                .setAudioAttributes(new android.media.AudioAttributes.Builder()
-                    .setUsage(android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build())
-                .setOnAudioFocusChangeListener(audioFocusListener)
-                .build();
-            audioFocusRequest = request;
-            granted = manager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
-        } else {
-            granted = manager.requestAudioFocus(audioFocusListener, AudioManager.STREAM_VOICE_CALL,
-                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
-        }
-        audioFocusHeld = granted;
-    }
-
-    private void abandonAudioFocus() {
-        AudioManager manager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-        boolean held = audioFocusHeld;
-        Object request = audioFocusRequest;
-        audioFocusHeld = false;
-        audioFocusRequest = null;
-        audioFocusLost.set(false);
-        if (manager == null || !held) return;
+        };
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                if (request instanceof android.media.AudioFocusRequest) {
-                    manager.abandonAudioFocusRequest((android.media.AudioFocusRequest) request);
-                }
-            } else {
-                manager.abandonAudioFocus(audioFocusListener);
+            manager.registerAudioRecordingCallback(recordingCallback, mainHandler);
+        } catch (RuntimeException ignored) {
+            recordingCallback = null;
+        }
+    }
+
+    /** API 29+ only, and only for this service's own capture session. Other apps' recordings are ignored. */
+    private boolean isSilencedInCaptureSession(List<AudioRecordingConfiguration> configs) {
+        int sessionId = captureSessionId;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && configs != null && sessionId != 0) {
+            for (AudioRecordingConfiguration config : configs) {
+                if (config.getClientAudioSessionId() == sessionId) return config.isClientSilenced();
             }
-        } catch (RuntimeException ignored) {}
+        }
+        return false;
+    }
+
+    private void unregisterRecordingCallback() {
+        try {
+            AudioManager manager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (manager != null && recordingCallback != null) {
+                manager.unregisterAudioRecordingCallback(recordingCallback);
+            }
+        } catch (RuntimeException ignored) {
+        } finally {
+            recordingCallback = null;
+            recordingSilenced.set(false);
+        }
     }
 
     private void triggerWakeFeedback() {
@@ -1497,7 +1491,7 @@ public class AlwaysOnVoiceService extends Service {
                 long loopNow = SystemClock.elapsedRealtime();
                 batteryPaused = isBatteryPauseRequired(lowBatteryGuard, batteryPaused);
 
-                if (!inSpeech && (loopNow - lastAudioModeCheckMs) >= AUDIO_MODE_CHECK_INTERVAL_MS) {
+                if (!inSpeech && (audioModeEvent.getAndSet(false) || (loopNow - lastAudioModeCheckMs) >= AUDIO_MODE_CHECK_INTERVAL_MS)) {
                     lastAudioModeCheckMs = loopNow;
                     cachedPhoneCallActive = isPhoneCallActive(audioManager);
                     if (aec != null && audioManager != null) {
@@ -1518,7 +1512,8 @@ public class AlwaysOnVoiceService extends Service {
                     }
                 }
 
-                boolean pausedForAudio = pausedForPushToTalk.get() || cachedPhoneCallActive;
+                boolean silencedByClient = recordingSilenced.get();
+                boolean pausedForAudio = pausedForPushToTalk.get() || cachedPhoneCallActive || silencedByClient;
                 if (pausedForAudio || batteryPaused) {
                     String pauseStatus = batteryPaused ? "battery_paused" : "paused";
                     if (audioRecord != null || !pauseStatus.equals(currentStatus)) {
@@ -1543,21 +1538,11 @@ public class AlwaysOnVoiceService extends Service {
                         releaseAudioRecord(audioRecord);
                         audioRecord = null;
                         releaseWakeLock();
-                        notifyState(true, pauseStatus, null);
+                        notifyState(true, pauseStatus, silencedByClient ? "audio_silenced" : null);
                         updateForegroundNotificationIfChanged();
                     }
                     try {
                         Thread.sleep(batteryPaused ? 3000L : 220L);
-                    } catch (InterruptedException interrupted) {
-                        break;
-                    }
-                    continue;
-                }
-
-                if (audioRecord == null && audioFocusLost.get()) {
-                    microphoneInUse.set(false);
-                    try {
-                        Thread.sleep(400L);
                     } catch (InterruptedException interrupted) {
                         break;
                     }
@@ -1584,9 +1569,18 @@ public class AlwaysOnVoiceService extends Service {
                         }
                         continue;
                     }
+                    if (owner.outputSampleRateHz() != AudioRecordOwner.SAMPLE_RATE) {
+                        // Vosk and VAD must never see audio at the wrong rate: stop and report instead.
+                        releaseAudioRecord(audioRecord);
+                        owner = null;
+                        audioRecord = null;
+                        stopAlwaysOnInternal("error", "sample_rate_mismatch");
+                        break;
+                    }
                     liveRecorder = audioRecord;
-                    requestAudioFocus(audioManager);
-                    int sessionId = audioRecord.getAudioSessionId();
+                    int sessionId = owner.audioSessionId();
+                    captureSessionId = sessionId;
+                    registerRecordingCallback(audioManager);
                     hardwareAgcActive = false;
                     boolean cleanFarFieldSource = lastAudioSource == MediaRecorder.AudioSource.UNPROCESSED
                         || lastAudioSource == MediaRecorder.AudioSource.VOICE_RECOGNITION;
