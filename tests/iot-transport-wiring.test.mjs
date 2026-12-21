@@ -1,9 +1,27 @@
 // Partial production-adapter tests. These do not claim actuator authorization or origin coverage.
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import { LiveDeviceSyncAdapter } from "../features/iot/services/deviceGatewayAdapter.ts";
+import { setActiveAuthUserSnapshot } from "../lib/authSessionBridge.ts";
 
 const success = { success: true, message: "ok" };
+const testOwner = {
+  id: "transport-wiring-owner",
+  username: "test-owner",
+  displayName: "Transport Wiring Owner",
+  role: "owner",
+  status: "active",
+  permissions: {
+    allowedViews: [],
+    deviceAccess: { mode: "all", groups: [], segmentIds: [], compositeDeviceIds: [] },
+    canControlOutputs: true,
+    canExecuteMacros: true,
+    canUseVoiceCommands: true,
+    canEditHardwareConfig: true,
+  },
+};
+
+afterEach(() => setActiveAuthUserSnapshot(null));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 test("actual adapter persists only after accepted async BLE send", async () => {
@@ -161,6 +179,7 @@ test("actual gateway rejects invalid pin, duty, timer and groups without any wir
 });
 
 test("shared single-pin operation flips optimistically and ignores pending or older completions", async () => {
+  setActiveAuthUserSnapshot(testOwner);
   const { useIoTStore } = await import("../features/iot/hooks/useIoTStore.ts");
   const { executeSinglePinUpdate } = await import(
     "../features/iot/hooks/achaemenidState/usePinOperations.ts"
