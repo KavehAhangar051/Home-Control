@@ -39,6 +39,7 @@ interface CanvasSegmentShapeToolbarProps {
   supportsOrientation: boolean;
   config: CanvasSegmentShapeConfig;
   defaultExpanded?: boolean;
+  embedded?: boolean;
   onUpdate: (
     nodeId: string,
     updater: (prev: CanvasSegmentShapeConfig) => CanvasSegmentShapeConfig,
@@ -90,6 +91,7 @@ export const CanvasSegmentShapeToolbar = React.memo(function CanvasSegmentShapeT
   supportsOrientation,
   config,
   defaultExpanded = false,
+  embedded = false,
   onUpdate,
   onReset,
 }: CanvasSegmentShapeToolbarProps) {
@@ -150,17 +152,29 @@ export const CanvasSegmentShapeToolbar = React.memo(function CanvasSegmentShapeT
       data-canvas-shape-toolbar="true"
       aria-label={`شخصی‌سازی شکل ${segmentTitle}`}
       onPointerDown={(e) => e.stopPropagation()}
-      className="pointer-events-auto absolute top-full left-1/2 z-50 mt-2.5 -translate-x-1/2"
+      className={
+        embedded
+          ? "relative w-full"
+          : "pointer-events-auto absolute top-full left-1/2 z-50 mt-2.5 -translate-x-1/2"
+      }
     >
       <div
-        style={{
-          transform: counterTransform,
-          transformOrigin: "center top",
-        }}
-        className="flex flex-col gap-2 rounded-2xl border border-accent3/45 bg-card-bg-solid p-1.5 text-[11px] shadow-2xl"
+        style={
+          embedded
+            ? undefined
+            : {
+                transform: counterTransform,
+                transformOrigin: "center top",
+              }
+        }
+        className={
+          embedded
+            ? "flex w-full flex-col gap-2 rounded-xl border border-border-color bg-secondary/45 p-2 text-[11px]"
+            : "flex flex-col gap-2 rounded-2xl border border-accent3/45 bg-card-bg-solid p-1.5 text-[11px] shadow-2xl"
+        }
       >
         {/* Compact quick bar */}
-      <div className="flex items-center gap-1 whitespace-nowrap">
+      <div className={embedded ? "flex flex-wrap items-center gap-1" : "flex items-center gap-1 whitespace-nowrap"}>
         {(["top", "right", "bottom", "left"] as const).map((side) => {
           const kind = config.edges[side];
 
@@ -235,7 +249,7 @@ export const CanvasSegmentShapeToolbar = React.memo(function CanvasSegmentShapeT
 
       {/* Expanded shape, angle & slant controls */}
       {expanded && (
-        <div className="flex w-[276px] flex-col gap-2.5 border-t border-border-color/70 px-1 pt-2 pb-1">
+        <div className={`flex ${embedded ? "w-full" : "w-[276px]"} flex-col gap-2.5 border-t border-border-color/70 px-1 pt-2 pb-1`}>
           {/* Quick interlocking & geometric presets */}
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between">

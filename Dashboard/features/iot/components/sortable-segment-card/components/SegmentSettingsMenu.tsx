@@ -59,6 +59,7 @@ interface SegmentSettingsMenuProps {
   onUpdateSegmentAutoOff?: (id: string, autoOff: number) => void;
   mode: "switch" | "push";
   countdown?: number | null;
+  shapeSettingsContent?: React.ReactNode;
   autoOffMenuProps: {
     showAutoOffMenu: boolean;
     setShowAutoOffMenu: (val: boolean) => void;
@@ -84,6 +85,7 @@ export default function SegmentSettingsMenu({
   onUpdateSegmentAutoOff,
   mode,
   countdown,
+  shapeSettingsContent,
   autoOffMenuProps,
 }: SegmentSettingsMenuProps) {
   const dashboard = useOptionalDashboardActions();
@@ -239,6 +241,10 @@ export default function SegmentSettingsMenu({
                 <X className="size-4" aria-hidden="true" />
               </button>
             </div>
+
+            {shapeSettingsContent && (
+              <div className="border-b border-border-color pb-4">{shapeSettingsContent}</div>
+            )}
 
             {/* PWM Hardware Metadata for analog_output */}
             {isAnalogOutput && (
