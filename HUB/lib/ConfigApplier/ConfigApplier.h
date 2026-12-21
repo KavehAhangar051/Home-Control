@@ -19,6 +19,12 @@ namespace ConfigApplier {
  */
 int apply(const ParseResult& config, PinManager* pinManager, AuxNodeManager* auxNodeManager = nullptr,
           HwModuleManager* hwModuleManager = nullptr);
+/**
+ * @brief Validates and incrementally reconciles a streamed ESP_CFG_V2 snapshot.
+ * Unchanged segments and output states are left untouched.
+ */
+int applyStream(const char* payload, PinManager* pinManager, AuxNodeManager* auxNodeManager = nullptr,
+                HwModuleManager* hwModuleManager = nullptr);
 
 /**
  * @brief Applies a single parsed segment configuration to PinManager and optional managers.
