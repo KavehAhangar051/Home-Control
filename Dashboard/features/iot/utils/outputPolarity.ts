@@ -26,7 +26,7 @@ export function logicalOutput(
   const duty = value === undefined ? undefined : outputDuty(segment, value, resolution);
   return {
     state:
-      duty !== undefined && segment?.invertOutput === true && isAnalogOutputType(segment.type ?? "")
+      duty !== undefined && isAnalogOutputType(segment?.type ?? "")
         ? duty > 0
         : outputState(segment, state),
     value: duty,
@@ -46,7 +46,8 @@ export function logicalOutputSnapshot(
   const values = wireValues && { ...wireValues };
 
   for (const segment of snapshot.segments) {
-    if (segment.invertOutput !== true) continue;
+    const isAnalog = isAnalogOutputType(segment.type ?? "");
+    if (segment.invertOutput !== true && !isAnalog) continue;
     const pin = segment.pin;
     const hasState = Object.hasOwn(states, pin);
     const hasValue = values !== undefined && Object.hasOwn(values, pin);

@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LiveDeviceSyncAdapter } from "../features/iot/services/deviceGatewayAdapter.ts";
-import { executeSinglePinUpdate } from "../features/iot/hooks/achaemenidState/usePinOperations.ts";
+import {
+  executeSinglePinUpdate,
+  resolveEffectiveToggleBase,
+} from "../features/iot/hooks/achaemenidState/usePinOperations.ts";
+import {
+  logicalOutput,
+  logicalOutputSnapshot,
+} from "../features/iot/utils/outputPolarity.ts";
 import { useIoTStore } from "../features/iot/hooks/useIoTStore.ts";
 import { executeVoiceCommand } from "../components/MasterHeader/VoiceCommandButton/utils.ts";
 import { dispatchPendingWorkflowActions } from "../features/iot/components/workflows/workflowRuntimeHelpers.ts";
@@ -179,4 +186,35 @@ test("lighting slider dispatch is tagged as an interactive UI action", () => {
   const calls = [];
   dispatchLightingBrightness("3", 128, false, (...args) => calls.push(args));
   assert.deepEqual(calls, [["3", 128, "ui", { persistToCloud: false }]]);
+});
+
+test("analog_output toggle and telemetry normalization derive on/off state from PWM duty", () => {
+  const pwmSegment = { pin: "21", type: "analog_output", pwmResolution: 12 };
+
+  // Desynced analog state: pinsState is false/undefined while duty > 0 -> toggle must treat as ON so next click turns OFF
+  assert.equal(resolveEffectiveToggleBase(pwmSegment, false, 1024), true);
+  assert.equal(resolveEffectiveToggleBase(pwmSegment, undefined, 255), true);
+  assert.equal(resolveEffectiveToggleBase(pwmSegment, false, 0), false);
+  assert.equal(resolveEffectiveToggleBase(pwmSegment, true, 0), true);
+  assert.equal(resolveEffectiveToggleBase({ type: "gpio_toggle" }, false, 1024), false);
+
+  // Non-inverted analog telemetry with stale state flag stays synchronized with duty
+  assert.deepEqual(logicalOutput(pwmSegment, false, 1024, 12), { state: true, value: 1024 });
+  assert.deepEqual(logicalOutput(pwmSegment, true, 0, 12), { state: false, value: 0 });
+  assert.deepEqual(
+    logicalOutputSnapshot(
+      { segments: [pwmSegment], pinsPwmResolution: { 21: 12 } },
+      { 21: false },
+      { 21: 512 },
+    ),
+    { states: { 21: true }, values: { 21: 512 } },
+  );
+  assert.deepEqual(
+    logicalOutputSnapshot(
+      { segments: [pwmSegment], pinsPwmResolution: { 21: 12 } },
+      { 21: true },
+      { 21: 0 },
+    ),
+    { states: { 21: false }, values: { 21: 0 } },
+  );
 });
