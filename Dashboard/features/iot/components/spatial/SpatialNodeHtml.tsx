@@ -27,7 +27,8 @@ import { useOptimisticPinState } from "@/features/iot/components/sortable-segmen
 import useSegmentButtonProps from "@/features/iot/components/sortable-segment-card/hooks/useSegmentButtonProps";
 import { useSegmentPersonalizationStyle } from "@/features/iot/components/sortable-segment-card/hooks/useSegmentPersonalizationStyle";
 import type { TrellisSegmentHandlers } from "@/features/iot/components/trellis/TrellisSegmentTile";
-import type { Segment } from "@/features/iot/hooks/store/types";
+import type { Macro, Segment } from "@/features/iot/hooks/store/types";
+import { getMacrosForGroup } from "@/features/iot/utils/macroGroupUtils";
 import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { AUX_CHIP_META } from "@/features/iot/utils/auxNodeUtils";
@@ -62,6 +63,8 @@ const SpatialResizeHandles = React.memo(function SpatialResizeHandles({
     direction: SpatialResizeDirection,
     event: React.PointerEvent<HTMLElement>,
   ) => void;
+  workspaceMacros?: Macro[];
+  handleExecuteMacro?: (macro: Macro) => void;
 }) {
   const handleDown = useCallback(
     (dir: SpatialResizeDirection) => (event: React.PointerEvent<HTMLElement>) => {
@@ -202,6 +205,11 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
   const isPinOn = useIoTStore((s) => Boolean(s.pinsState[segment.pin]));
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
+
+  const groupMacros = useMemo(
+    () => getMacrosForGroup(workspaceMacros, groupName),
+    [groupName, workspaceMacros],
+  );
 
   const personalizationStyle = useSegmentPersonalizationStyle(
     segment.id,
@@ -558,6 +566,8 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
   onUpdateSegmentMode,
   onUpdateSegmentAutoOff,
   onSetupPlaceholder,
+  workspaceMacros = [],
+  handleExecuteMacro,
 }: SpatialGroupHtmlCardProps) {
   const selectGroupNodeState = useMemo(
     () => createCanvasGroupNodeSelector(groupName, groupSegments),
@@ -741,7 +751,7 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
                   </span>
                 ) : (
                   <span className="block text-[11px] font-normal tabular-nums text-text-muted">
-                    {groupSegments.length} قطعه · {activeCount} فعال
+                    {groupSegments.length + groupMacros.length} مورد · {activeCount} فعال
                   </span>
                 )}
               </div>
@@ -807,6 +817,8 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
             onUpdateSegmentMode={onUpdateSegmentMode}
             onUpdateSegmentAutoOff={onUpdateSegmentAutoOff}
             onSetupPlaceholder={onSetupPlaceholder}
+            workspaceMacros={workspaceMacros}
+            onExecuteMacro={handleExecuteMacro}
           />
         </div>
 
