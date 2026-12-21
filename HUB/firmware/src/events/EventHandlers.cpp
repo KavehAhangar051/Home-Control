@@ -688,10 +688,11 @@ auto onNetworkStatusCloudflare = [](NetworkStatusEvent* evt) {
 };
 
 /**
- * @brief Async Listener: Broadcasts periodic lighting blink ticks over LAN WS (coalesced per pin).
+ * @brief Async Listener: Publishes coalesced lighting ticks to the active dashboard transport.
+ * Local WebSocket is preferred; MQTT is the fallback when no local dashboard is connected.
  */
 auto onLightingEffectTick = [](LightingEffectTickEvent* evt) {
-  if (evt == nullptr || wsServer == nullptr || !wsServer->hasActiveDashboardClients()) return;
+  if (evt == nullptr) return;
   char stateBuf[144];
   const int len =
       (evt->analogValue >= 0)
@@ -704,7 +705,9 @@ auto onLightingEffectTick = [](LightingEffectTickEvent* evt) {
                           "{\"type\":\"pin_update\",\"pin\":%d,\"state\":%s,\"source\":\"automation\"}", evt->pin,
                           evt->state ? "true" : "false");
   if (len > 0) {
-    wsServer->broadcastState(stateBuf);
+    const size_t safeLen =
+        static_cast<size_t>(len) < sizeof(stateBuf) ? static_cast<size_t>(len) : (sizeof(stateBuf) - 1U);
+    publishLocalOrMqttState(stateBuf, safeLen);
   }
 };
 
