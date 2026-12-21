@@ -206,11 +206,6 @@ export const SpatialSegmentHtmlCard = React.memo(function SpatialSegmentHtmlCard
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
 
-  const groupMacros = useMemo(
-    () => getMacrosForGroup(workspaceMacros, groupName),
-    [groupName, workspaceMacros],
-  );
-
   const personalizationStyle = useSegmentPersonalizationStyle(
     segment.id,
     segment.group?.trim() || "Test",
@@ -579,6 +574,11 @@ export const SpatialGroupHtmlCard = React.memo(function SpatialGroupHtmlCard({
 
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
+
+  const groupMacros = useMemo(
+    () => getMacrosForGroup(workspaceMacros, groupName),
+    [groupName, workspaceMacros],
+  );
 
   const lastGroupPulseRef = useRef(0);
 
