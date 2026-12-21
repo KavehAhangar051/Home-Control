@@ -589,7 +589,7 @@ function writeConditionalRuleSide(
  * Builds Opcode `0x12` (`UPDATE_RULE_CONDITIONAL`) binary frame supporting up to
  * 6 actions per side, explicit PWM targetValue, and 0..4 guard conditions per action.
  */
-const buildUpdateRuleConditionalFrame = (
+export const buildUpdateRuleConditionalFrame = (
   inputPin: number,
   highActions: RuleActionFrameInput[] = [],
   lowActions: RuleActionFrameInput[] = [],
