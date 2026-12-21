@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import type { Segment } from "@/features/iot/hooks/store/types";
+import type { Macro, Segment } from "@/features/iot/hooks/store/types";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
 import {
@@ -9,6 +9,7 @@ import {
   type CanvasViewportInsets,
   type CanvasViewportTier,
   canvasGroupNodeId,
+  canvasMacroNodeId,
   canvasSegmentNodeId,
   computeFitCanvasViewport,
   resolveCanvasViewportTier,
@@ -127,6 +128,7 @@ interface UseCanvasControllerProps {
   workspaceScope?: CanvasWorkspaceScope;
   groupsOrder: string[];
   segments: Segment[];
+  macros?: Macro[];
   selectedGroupFilter: string | null;
 }
 
@@ -134,6 +136,7 @@ export function useCanvasController({
   workspaceScope = "home",
   groupsOrder,
   segments,
+  macros = [],
   selectedGroupFilter,
 }: UseCanvasControllerProps) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
@@ -326,6 +329,16 @@ export function useCanvasController({
     [workspaceScope],
   );
 
+  const visibleMacros = React.useMemo(
+    () =>
+      macros.filter((macro) => {
+        const groupName = macro.group?.trim();
+
+        return Boolean(groupName && (!selectedGroupFilter || groupName === selectedGroupFilter));
+      }),
+    [macros, selectedGroupFilter],
+  );
+
   // Reconcile stored nodes with current groupsOrder & segments without losing saved positions
   React.useEffect(() => {
     const stored = readStoredCanvasNodes(activeSubMode) ?? {};
@@ -335,6 +348,7 @@ export function useCanvasController({
       groupsOrder,
       segments,
       resolveWindowViewportTier(),
+      visibleMacros,
     );
 
     const result = reconcileCanvasNodes({
@@ -344,7 +358,7 @@ export function useCanvasController({
       prevNodes: nodesRef.current,
       snapToGrid: settings.snapToGrid,
       baseTopZIndex: topZIndexRef.current,
-      hasEntities: groupsOrder.length > 0 || segments.length > 0,
+      hasEntities: groupsOrder.length > 0 || segments.length > 0 || visibleMacros.length > 0,
     });
 
     topZIndexRef.current = result.nextTopZIndex;
@@ -357,7 +371,7 @@ export function useCanvasController({
     if (result.shouldPersist) {
       replaceStoredCanvasNodes(activeSubMode, result.nodes);
     }
-  }, [activeSubMode, groupsOrder, segments, settings.snapToGrid]);
+  }, [activeSubMode, groupsOrder, segments, visibleMacros, settings.snapToGrid]);
 
   const visibleGroups = React.useMemo(() => {
     if (!selectedGroupFilter) return groupsOrder;
@@ -409,10 +423,16 @@ export function useCanvasController({
       for (const s of visibleSegments) {
         ids.push(canvasSegmentNodeId(s.id));
       }
+
+      if (activeSubMode === "segments") {
+        for (const macro of visibleMacros) {
+          ids.push(canvasMacroNodeId(macro.id));
+        }
+      }
     }
 
     return ids;
-  }, [activeSubMode, visibleGroups, visibleSegments]);
+  }, [activeSubMode, visibleGroups, visibleSegments, visibleMacros]);
 
   const wireConnections = React.useMemo<CanvasWireConnection[]>(() => {
     if (activeSubMode !== "graph") return [];
@@ -526,6 +546,7 @@ export function useCanvasController({
       groupsOrder,
       segments,
       resolveWindowViewportTier(),
+      visibleMacros,
     );
 
     nodesRef.current = fresh;
@@ -538,7 +559,7 @@ export function useCanvasController({
     );
 
     animateToViewport(computeFitCanvasViewport(fresh, visibleNodeIds, width, height, fitPadding));
-  }, [activeSubMode, animateToViewport, groupsOrder, segments, containerSize, visibleNodeIds]);
+  }, [activeSubMode, animateToViewport, groupsOrder, segments, visibleMacros, containerSize, visibleNodeIds]);
 
   const handleChangeSubMode = React.useCallback(
     (nextMode: CanvasSubMode) => {
@@ -590,6 +611,7 @@ export function useCanvasController({
     startNodeRotate,
     visibleGroups,
     visibleSegments,
+    visibleMacros,
     segmentsByGroup,
     visibleNodeIds,
     wireConnections,

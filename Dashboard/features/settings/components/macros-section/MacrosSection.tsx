@@ -34,6 +34,7 @@ export default function MacrosSection() {
   const setMacros = useIoTStore((state) => state.setMacros);
   const segments = useIoTStore((state) => state.segments);
   const groupsOrder = useIoTStore((state) => state.groupsOrder);
+  const setGroupsOrder = useIoTStore((state) => state.setGroupsOrder);
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
   const showToast = useIoTStore((state) => state.showToast);
 
@@ -55,6 +56,8 @@ export default function MacrosSection() {
   const [title, setTitle] = useState("");
   const [icon, setIcon] = useState("");
   const [group, setGroup] = useState("");
+  const [isCreatingGroup, setIsCreatingGroup] = useState(false);
+  const [newGroupName, setNewGroupName] = useState("");
   const [actions, setActions] = useState<DraftMacroAction[]>([]);
   const [actionOrderAnnouncement, setActionOrderAnnouncement] = useState("");
 
@@ -64,6 +67,8 @@ export default function MacrosSection() {
     setTitle("");
     setIcon("");
     setGroup("");
+    setIsCreatingGroup(false);
+    setNewGroupName("");
     setActions([]);
     setActionOrderAnnouncement("");
   };
@@ -74,6 +79,8 @@ export default function MacrosSection() {
     setTitle("");
     setIcon("");
     setGroup(groupOptions[0] ?? "");
+    setIsCreatingGroup(false);
+    setNewGroupName("");
     setActions([]);
     setActionOrderAnnouncement("");
   };
@@ -166,6 +173,31 @@ export default function MacrosSection() {
     });
 
     setActionOrderAnnouncement(`عملیات ${currentIndex + 1} به جایگاه ${nextIndex + 1} منتقل شد.`);
+  };
+
+  const createMacroGroup = () => {
+    const name = newGroupName.trim();
+
+    if (!name) {
+      setFormError("نام گروه را وارد کن.");
+
+      return;
+    }
+
+    const existingGroup = groupOptions.find(
+      (option) => option.localeCompare(name, "fa", { sensitivity: "base" }) === 0,
+    );
+
+    if (existingGroup) {
+      setGroup(existingGroup);
+    } else {
+      setGroupsOrder((current) => [...current, name]);
+      setGroup(name);
+    }
+
+    setNewGroupName("");
+    setIsCreatingGroup(false);
+    setFormError("");
   };
 
   const saveMacro = () => {
@@ -320,8 +352,65 @@ export default function MacrosSection() {
                       <option key={groupName} value={groupName}>{groupName}</option>
                     ))}
                   </Select>
+                  {isCreatingGroup ? (
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Input
+                        id="custom-macro-new-group"
+                        value={newGroupName}
+                        maxLength={40}
+                        autoFocus
+                        onChange={(event) => {
+                          setNewGroupName(event.target.value);
+
+                          if (formError) setFormError("");
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            createMacroGroup();
+                          }
+                        }}
+                        placeholder="مثال: سناریوها"
+                        className="min-h-10 min-w-0 flex-1 text-base sm:text-sm"
+                      />
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="accent"
+                          onClick={createMacroGroup}
+                          className="min-h-10 flex-1 sm:flex-none"
+                        >
+                          افزودن گروه
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setIsCreatingGroup(false);
+                            setNewGroupName("");
+                          }}
+                          className="min-h-10"
+                        >
+                          انصراف
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setIsCreatingGroup(true)}
+                      className="min-h-9 w-full justify-center text-xs"
+                    >
+                      <Plus className="size-3.5" aria-hidden="true" />
+                      ساخت گروه جدید
+                    </Button>
+                  )}
                   <p className="text-[11px] leading-5 text-text-muted">
-                    با انتخاب گروه، دکمه کنار سگمنت‌های همان گروه نمایش داده می‌شود و از فوتر حذف خواهد شد.
+                    با انتخاب یا ساخت گروه، دکمه کنار سگمنت‌های همان گروه نمایش داده می‌شود و از فوتر حذف خواهد شد.
                   </p>
                 </div>
               </div>
