@@ -1,8 +1,110 @@
-# معماری نهایی Voice AI: Persian Lombalo فقط در Android
+# نقشهٔ اجرایی Voice AI اندروید: Persian Lombalo و TinyASR
 
 **تاریخ بازبینی:** ۲۰۲۶-۱۲-۲۱  
-**وضعیت:** تصمیم محصول و طرح اجرایی؛ پیاده‌سازی پس از این سند در فازهای مشخص انجام می‌شود.  
+**وضعیت:** دستورکار اجرایی مرحله‌بندی‌شده برای ChatGPT 6.3 Astera؛ این سند باید مبنای مستقیم پیاده‌سازی، آزمون و تحویل باشد.  
 **اولویت فنی:** Wake Word کم‌مصرف و Always-on، سپس تشخیص فرمان با Persian Lombalo؛ Push-to-Talk از همان runtime استفاده می‌کند.
+
+
+---
+
+## ۰. دستور مستقیم اجرا برای ChatGPT 6.3 Astera
+
+> **این بخش را به‌عنوان مأموریت اجرایی بخوان؛ فقط سند را خلاصه یا نقد نکن.** هدف این است که قابلیت Voice AI تعریف‌شده در ادامه را در همین repository به‌صورت واقعی، مرحله‌به‌مرحله، قابل‌آزمایش و ایمن پیاده‌سازی کنی. جزئیات فنی، تصمیم‌های پذیرفته‌شده، محدودیت‌ها و شواهد پژوهشی در بخش‌های بعدی همین سند آمده‌اند.
+
+### ۰.۱ نقش، هدف و خروجی نهایی
+
+تو مسئول فنی اجرای مهاجرت Voice AI در repository زیر هستی:
+
+- Repository: `KavehAhangar051/Home-Control-Dashboard`
+- شاخهٔ کاری مجاز: `main`
+- محصول هدف: اپ Native Android مربوط به Home Control Dashboard
+- هدف: ایجاد خط لولهٔ صوتی Android-only با یک مالک میکروفون، KWS فارسی، VAD stateful و TinyASR/Persian Lombalo؛ با اولویت Always-on و سپس PTT روی همان runtime.
+
+خروجی مورد انتظار صرفاً یک طرح، گزارش یا چند فایل نمونه نیست. باید source code، generator/templateهای لازم، تست‌ها، مستندات و در حد دسترسی محیط، build و بررسی دستگاه را کامل کنی. از اولین milestone تعریف‌شده در بخش ۱۹ شروع کن و وابستگی فازها را رعایت کن.
+
+### ۰.۲ قوانین غیرقابل‌مذاکره
+
+1. **قبل از هر تغییر، repository را بشناس.** آخرین وضعیت `main`، فایل‌های تغییرکردهٔ کاربر، ساختار generatorها، قراردادهای معماری، تست‌ها و workflowها را بررسی کن. هیچ تغییر کاربر را reset، overwrite یا discard نکن.
+2. **اسناد مرجع را به‌ترتیب بخوان:** `AGENTS.md`، `docs/AI-HARDWARE-ACTION-BOUNDARY.md`، `.ai-architect/architecture-contract.yaml`، `agents/skills/SKILLS-GUIDE.md`، `docs/AGENT-INSTRUCTIONS.md` و مهارت‌های مرتبط Clean Architecture، TDD و Performance Optimization. سپس فقط فایل‌های مرتبط با همان فاز را عمیق بررسی کن.
+3. **مستندات و APIهای روز را راستی‌آزمایی کن.** برای Android، TinyASR، Rust/JNI، ONNX و مجوزها از مستندات رسمی و revisionهای دقیق upstream استفاده کن. به شاخهٔ شناور `latest` یا ادعای benchmark بدون منبع تکیه نکن. نسخه، commit، checksum و مجوز هر dependency/model را pin و ثبت کن.
+4. **مستقیماً روی `main` کار کن.** branch جدید و Pull Request نساز. هر فاز را پس از عبور از معیار پذیرش خودش، در یک commit معنادار ثبت و به `main` push کن. اگر دسترسی یا حفاظت repository مانع این کار شد، آن را شفاف گزارش کن؛ برای دورزدن محدودیت branch یا PR نساز.
+5. **فازها را نیمه‌کاره رها نکن.** صرفاً به‌خاطر رسیدن به یک milestone از کار نایست و برای تأیید مجدد فاز بعد سؤال نکن. به‌ترتیب ادامه بده تا کل برنامه تمام شود. فقط وقتی واقعاً به تصمیم، credential، دسترسی یا سخت‌افزاری نیاز است که نمی‌توان با شواهد موجود حل کرد، همان بخش وابسته را Blocked علامت بزن و بقیهٔ کارهای مستقل را ادامه بده.
+6. **TDD را رعایت کن.** برای رفتار جدید ابتدا تستی بنویس که نبود رفتار را نشان دهد، سپس implementation را انجام بده و در پایان تست هدفمند و مجموعهٔ کامل مرتبط را اجرا کن. تست را برای سبزشدن بی‌دلیل تغییر، حذف یا skip نکن.
+7. **قابلیت‌های فعلی داشبورد را حفظ کن.** کنترل دستی سخت‌افزار، قراردادهای MQTT/WebSocket/BLE، payloadها، database schema، auth، persistence و رفتارهای غیرصوتی را بدون ضرورت و سازگاری‌سنجی تغییر نده.
+8. **هیچ dispatch واقعی سخت‌افزار انجام نده.** در همهٔ نمونه‌ها و تست‌های Voice از `FakeCommandSink` استفاده کن. تا زمانی که تمام writerهای Native و WebView به‌طور end-to-end تحت safety boundary و approval قرار نگرفته‌اند، ارسال فرمان واقعی ممنوع است.
+9. **اندازه‌گیری را جایگزین حدس کن.** ادعای بهبود latency، WER، CPU، RAM یا باتری فقط با benchmark قابل‌تکرار و قبل/بعد روی دستگاه واقعی مجاز است.
+10. **کد generator را اصلاح کن، نه فقط خروجی تولیدشده را.** هر تغییری که Android را تولید می‌کند باید در template/script مبدأ ثبت شود تا `android:prepare` و `android:sync` آن را از بین نبرند.
+11. **گزارش وضعیت دقیق باشد.** میان تست خودکار، build موفق، بررسی دستی دستگاه و بررسی‌ای که به‌دلیل نبود دستگاه انجام نشده تفاوت روشن بگذار. هیچ نتیجه‌ای را حدس نزن یا موفق اعلام نکن.
+
+### ۰.۳ محدودهٔ محصول که باید دقیقاً رعایت شود
+
+- ASR تنها **TinyASR + Persian Lombalo** است؛ هیچ Vosk، Sherpa ASR، Android SpeechRecognizer، Web Speech، Apple Speech یا cloud fallback باقی نمی‌ماند.
+- Voice AI فقط در **Native Android** وجود دارد. Web و iOS باید از نظر UI، permission، runtime، plugin، model، WASM، asset، dynamic import و fallback کاملاً عاری از Voice AI باشند.
+- اولویت با **Always-on** است. PTT بعداً باید از همان AudioFrameSource، runtime، model، normalization و guardها استفاده کند؛ نه یک موتور یا AudioRecord جدا.
+- **Wake Word در تنظیمات به‌صورت پیش‌فرض ON** است و کاربر می‌تواند آن را خاموش کند. شروع ضبط فقط بعد از permission معتبر و اقدام صریح کاربر مجاز است.
+- VAD در تمام مدت Always-on، حتی سکوت، فعال و stateful است. در standby از standalone Silero VAD در Rust استفاده می‌شود؛ پس از wake، VAD داخلی Session TinyASR جای آن را می‌گیرد. دو VAD هرگز هم‌زمان روی یک stream inference نمی‌کنند.
+- Speaker Verification در این نسخه پیاده‌سازی نمی‌شود؛ تنها placeholder غیرفعال «به‌زودی» در UI Android مجاز است. هیچ مدل، پروفایل، permission یا inference برای آن نساز.
+- fast-dpdfnet/DPDFNet فقط یک آزمایش اختیاری Noise Suppression است؛ پیش‌فرض خاموش می‌ماند، مگر اینکه benchmark واقعی روی دستگاه هدف هم کیفیت فرمان و هم هزینهٔ اجرایی را توجیه کند.
+- wake phrase به‌صورت حدسی در کد hard-code نشود. تا زمانی که عبارت نهایی مشخص نشده، قرارداد KWS قابل‌تعویض بماند و فازهای مستقل قبلی متوقف نشوند.
+- نبود یا خرابی مدل Silero باید fail-closed باشد؛ mathematical VAD، Sherpa VAD یا fallback پنهانی ممنوع است.
+
+### ۰.۴ ترتیب دقیق اجرای فازها
+
+هر ردیف یک بستهٔ کاری مستقل با ورودی، خروجی، آزمون و معیار پذیرش است. جزئیات فنی هر فاز در زیربخش‌های ۱۹.۱ تا ۱۹.۱۰ آمده است؛ این جدول ترتیب اجرا را تعیین می‌کند.
+
+| ترتیب | فاز | کارهایی که باید انجام دهی | شرط عبور |
+|---:|---|---|---|
+| ۰ | Audit و baseline | مطالعهٔ اسناد مرجع؛ بررسی همهٔ microphone ownerها، سرویس‌ها، permissionها، generatorها، AudioRecordها، PTT و writerهای IoT؛ ثبت وضعیت فعلی تست و build | نقشهٔ وابستگی‌ها و writerها، baseline قابل‌تکرار و فهرست ریسک‌ها ثبت شده باشد |
+| ۱ | Android Native Audio Foundation | یک AudioRecord owner؛ AudioFrameSource مشترک برای live و replay؛ PCM استاندارد، تبدیل نمونه، timestamp monotonic، frame counter و pre-roll ring buffer؛ بدون KWS/VAD/ASR/denoiser/dispatcher | live و replay از یک قرارداد عبور کنند؛ ترتیب frame و stop/start/permission handling تست شود؛ فقط یک AudioRecord وجود داشته باشد |
+| ۲ | Persian KWS | ارزیابی/آماده‌سازی KWS فارسی روی PCM مشترک؛ عدم ساخت capture دوم؛ اندازه‌گیری Wake Recall، False Wake/hour، latency، CPU و PSS | KWS روی corpus و دستگاه هدف معیارهای توافق‌شده را پاس کند؛ تنظیم Wake Word پیش‌فرض ON باشد |
+| ۳ | Standby VAD و handoff | wrapper باریک Rust/JNI برای standalone Silero؛ مدیریت state و chunk؛ handoff بدون gap به VAD داخلی TinyASR و انتقال pre-roll | پیوستگی timeline، عدم frame تکراری، عدم inference هم‌زمان دو VAD و fail-closed بودن تست شود |
+| ۴ | TinyASR/Persian Lombalo | pin کردن runtime/model؛ cross-compile ABIهای لازم؛ JNI/C API؛ مدیریت Models و Session؛ حفظ streaming، re-decode، commit و EOU | corpus ثابت offline پردازش شود؛ WER/CER، EOU، timestamp، memory و نبود dispatch از partial ثابت شود |
+| ۵ | Orchestrator و Fake Dispatch | state machine کامل Always-on؛ wake-only، wake+command، مکث، EOU، normalization، intent/target validation؛ فقط FakeCommandSink | سناریوهای مثبت و منفی pass شوند و هیچ writer واقعی صدا زده نشود |
+| ۶ | DPDFNet اختیاری | فقط پس از baseline خام؛ port یا معادل‌سازی Native/ONNX؛ مقایسهٔ raw، FP32 و INT8 | فقط در صورت بهبود قابل‌اندازه‌گیری و نبود regression پذیرفته شود؛ در غیر این صورت خاموش بماند یا حذف شود |
+| ۷ | Push-to-Talk | trigger متفاوت روی همان audio pipeline، Models، Session و guardها | PTT بدون AudioRecord یا runtime موازی و با همان تست کیفیت کار کند |
+| ۸ | حذف legacy و جداسازی پلتفرم | پس از cutover و audit همهٔ مصرف‌کننده‌ها، حذف Vosk/JNA و Sherpa مسیر Voice؛ پاک‌سازی Web/iOS از Voice AI | جست‌وجوی repository، dependency tree، build artifact و تست platform-isolation نبود مسیر قدیمی را ثابت کنند |
+| ۹ | Safety gate سخت‌افزار | ممیزی و اتصال تمام Native/WebView writers به authorization/approval/cooldown/payload bounds و بررسی ACL/interlock | این gate مستقل باید با تست end-to-end اثبات شود؛ تا آن زمان live dispatch همچنان ممنوع است |
+| ۱۰ | Release readiness | اجرای کامل checks، تولید Android، بررسی دستگاه‌ها، مستندات، مجوزها، checksumها و گزارش نهایی | همهٔ معیارهای release پاس شده باشند؛ موارد غیرقابل‌آزمایش صریحاً Blocked بمانند |
+
+**وابستگی مهم:** فازهای ۲ تا ۵ به Audio Foundation پایدار وابسته‌اند؛ DPDFNet به baseline خام TinyASR وابسته است؛ PTT به runtime تثبیت‌شده وابسته است؛ حذف dependencyهای قدیمی فقط پس از اثبات cutover انجام می‌شود. Safety gate شرط مستقل برای هرگونه release دارای live hardware dispatch است.
+
+### ۰.۵ پروتکل اجرای هر فاز
+
+برای هر فاز، دقیقاً این چرخه را اجرا کن:
+
+1. **Inspect:** وضعیت واقعی `main` و فایل‌های مرتبط را دوباره بخوان؛ فرض‌های سند را با source code تطبیق بده.
+2. **Design:** مرز ماژول‌ها، data flow، lifecycle، خطاها و ریسک‌های backward compatibility را مشخص کن. قرارداد ساده و قابل‌آزمایش بساز.
+3. **Test first:** تست‌های unit/contract/integration لازم را اضافه کن و در صورت امکان ابتدا شکست آن‌ها را مشاهده کن.
+4. **Implement:** همهٔ تغییرات لازم را در source و generator/templateهای واقعی انجام بده؛ تغییرات مرتبط را به‌صورت یک مجموعهٔ منسجم پیش ببر.
+5. **Verify:** تست هدفمند، typecheck، lint/format مرتبط، تست کامل و build مناسب را اجرا کن. برای Android، `android:prepare`، `android:sync` و Gradle build را طبق scriptهای repository اجرا کن.
+6. **Device validation:** روی Redmi Note 11 / Android 13 و حداقل یک دستگاه Android 14+، موارد وابسته به microphone FGS، screen-off، notification، interruption، latency، CPU و memory را بررسی کن. در نبود دستگاه، این بخش را صریحاً انجام‌نشده ثبت کن.
+7. **Review:** diff را برای امنیت، permission، dependency ناخواسته، تغییر protocol، asset غیرضروری، resource leak و نشت Voice AI به Web/iOS بازبینی کن.
+8. **Gate:** فقط با پاس‌شدن معیار پذیرش همان فاز به مرحلهٔ وابستهٔ بعدی برو. در صورت شکست، ریشه را پیدا و اصلاح کن؛ شکست را پنهان یا با حذف تست رفع نکن.
+9. **Commit & push:** پس از تکمیل فاز، یک commit معنادار روی `main` بساز و push کن. commit ریز برای تغییر بی‌اهمیت نساز و چند تغییر مرتبط را در یک بستهٔ قابل‌فهم گروه‌بندی کن.
+10. **Continue:** پس از ثبت نتیجهٔ داخلی فاز، اجرای فاز بعد را ادامه بده؛ برای ادامهٔ برنامه تأیید تکراری از کاربر نگیر.
+
+### ۰.۶ تعریف پایان کار و قالب گزارش نهایی
+
+کار فقط زمانی تمام است که:
+
+- تمام فازهای قابل‌اجرا تا Release Readiness تکمیل شده باشند؛
+- تست‌ها و buildهای مربوط اجرا شده و نتیجهٔ واقعی آن‌ها ثبت شده باشد؛
+- هیچ Vosk/Sherpa/سیستم‌عامل/cloud fallback مربوط به Voice AI باقی نمانده باشد؛
+- Web و iOS از هرگونه Voice AI پاک و با تست اثبات شده باشند؛
+- Android فقط یک microphone owner و یک pipeline صوتی داشته باشد؛
+- KWS پیش‌فرض روشن باشد و محدودیت‌های lifecycle و permission رعایت شوند؛
+- partial transcript و wake-only هرگز فرمان صادر نکنند؛
+- مسیر dispatch واقعی تا عبور کامل از safety gate غیرفعال باشد؛
+- commitهای فازهای تکمیل‌شده روی `main` موجود و push شده باشند؛
+- مستندات، checksum، revision، license و attribution لازم نگهداری شده باشند.
+
+در پایان فقط این موارد را روشن و قابل‌راستی‌آزمایی گزارش کن: فازهای تکمیل‌شده، تغییرات مهم، commitهای `main`، نتیجهٔ هر test/build، نتایج واقعی device benchmark، موارد Blocked و علت دقیق آن‌ها. عبارت «کامل شد» را برای موردی که فقط کدنویسی شده ولی build/device verification نشده به‌کار نبر.
+
+### ۰.۷ نقطهٔ شروع
+
+**همین حالا از فاز صفر بخش ۱۹.۱ شروع کن.** ابتدا وضعیت واقعی repository و baseline را بررسی کن؛ سپس بدون اضافه‌کردن KWS، VAD، ASR یا denoiser به اولین milestone یعنی **Android Native Audio Foundation** در بخش ۱۹.۲ برو. تا وقتی این milestone به معیار پذیرش نرسیده، سراغ پیاده‌سازی موتورهای بعدی نرو. در تمام مسیر، قوانین این بخش و محدودیت‌های سخت‌افزاری سند را رعایت کن.
+
+---
 
 > **تصمیم موتور:** تنها موتور ASR محصول Persian Lombalo با runtime کتابخانه TinyASR است و فقط در اپ Native Android اجرا می‌شود. Web و iOS هیچ مدل، runtime، WASM، سرویس تشخیص گفتار، UI فرمان صوتی یا fallback تشخیص گفتار ندارند. Vosk و تمام مسیرهای Sherpa-ONNX مربوط به ASR/VAD/Speaker Verification از خط لولهٔ Voice AI خارج می‌شوند.
 
