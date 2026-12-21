@@ -629,7 +629,12 @@ describe("Restricted RBAC & Bridge Auth edge-case boundaries", () => {
     assert.equal(
       canBridgeUserExecuteMacro(
         guest,
-        { actions: [{ actionKind: "pin", targetPin: "2" }] },
+        {
+          actions: [
+            { targetPin: "2", actionOn: true },
+            { actionKind: "notify", targetPin: "", notifyMessage: "تمام" },
+          ],
+        },
         segments,
         [],
       ),
