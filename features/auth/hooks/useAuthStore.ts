@@ -44,6 +44,7 @@ import {
   updateUserAccount,
 } from "../services/authClient";
 import { stagePendingLocalMigrationConfig } from "../services/localMigrationConfig";
+import { createDeviceGuestSession } from "../services/deviceGuestSession";
 import { readTabSession, saveTabSession, sealTabSession } from "../services/tabSession";
 import type {
   AuditLogEntry,
@@ -71,6 +72,7 @@ export interface AuthStoreState {
   refreshAfterWorkerChange: (workerUrl?: string) => Promise<void>;
   switchToCloudflareAuth: () => Promise<void>;
   continueLocalNow: () => Promise<void>;
+  enterDeviceGuestMode: () => Promise<AuthActionResult<AuthSession>>;
   quickStartLocal: (workspaceName?: string) => Promise<AuthActionResult<AuthSession>>;
   signIn: typeof signIn;
   logout: () => Promise<void>;
@@ -88,12 +90,12 @@ export interface AuthStoreState {
   loadAuditLogs: () => Promise<AuthActionResult<AuditLogEntry[]>>;
 }
 
-function toBridgeSnapshot(user: AuthUser): BridgeAuthUserSnapshot {
+function toBridgeSnapshot(user: AuthUser, deviceGuest = false): BridgeAuthUserSnapshot {
   return {
     id: user.id,
     username: user.username,
     displayName: user.profile.displayName,
-    role: user.role,
+    role: deviceGuest ? "guest" : user.role,
     status: user.status,
     permissions: {
       allowedViews: [...user.permissions.allowedViews],
@@ -125,7 +127,7 @@ function syncSessionToBridge(session: AuthSession | null): void {
   if (globalThis.window) {
     window.clearTimeout(expiryTimer);
 
-    if (session) scheduleExpiry(session.expiresAt);
+    if (session && !session.deviceGuest) scheduleExpiry(session.expiresAt);
   }
 
   if (!session) {
@@ -136,11 +138,11 @@ function syncSessionToBridge(session: AuthSession | null): void {
     return;
   }
 
-  setAuthBearerToken(session.accessToken);
+  setAuthBearerToken(session.deviceGuest ? null : session.accessToken);
   setActiveAuthBackend(session.backend);
   setActiveAuthUserSnapshot({
-    ...toBridgeSnapshot(session.user),
-    expiresAt: session.expiresAt,
+    ...toBridgeSnapshot(session.user, session.deviceGuest === true),
+    ...(session.deviceGuest ? {} : { expiresAt: session.expiresAt }),
     localOnly: session.localOnly === true,
   });
 }
@@ -196,7 +198,7 @@ const AUTH_SYNC_SENDER_ID = globalThis.crypto?.randomUUID
   : `tab-${Math.random().toString(36).slice(2)}`;
 
 const authSyncPayloadSchema = v.object({
-  type: v.picklist(["auth-logout", "auth-signed-in"]),
+  type: v.picklist(["auth-logout", "auth-signed-in", "auth-guest-exit"]),
   senderId: v.pipe(v.string(), v.nonEmpty()),
 });
 
@@ -221,7 +223,21 @@ function getAuthSyncChannel(): BroadcastChannel | null {
       }
 
       if (parsed.output.type === "auth-logout") {
-        endSession(null, false);
+        const state = useAuthStore.getState();
+
+        if (state.session?.deviceGuest) {
+          void endDeviceGuestSession(false).then(() => useAuthStore.getState().initializeAuthStatus());
+        } else {
+          endSession(null, false);
+        }
+
+        return;
+      }
+
+      if (parsed.output.type === "auth-guest-exit") {
+        if (useAuthStore.getState().session?.deviceGuest) {
+          void endDeviceGuestSession(false).then(() => useAuthStore.getState().initializeAuthStatus());
+        }
 
         return;
       }
@@ -229,7 +245,9 @@ function getAuthSyncChannel(): BroadcastChannel | null {
       if (parsed.output.type === "auth-signed-in") {
         const state = useAuthStore.getState();
 
-        if (!state.session && !state.isSubmitting) {
+        if (state.session?.deviceGuest) {
+          void endDeviceGuestSession(false).then(() => useAuthStore.getState().initializeAuthStatus());
+        } else if (!state.session && !state.isSubmitting) {
           void state.initializeAuthStatus();
         }
       }
@@ -241,7 +259,9 @@ function getAuthSyncChannel(): BroadcastChannel | null {
   }
 }
 
-function postAuthSyncMessage(type: "auth-logout" | "auth-signed-in"): void {
+function postAuthSyncMessage(
+  type: "auth-logout" | "auth-signed-in" | "auth-guest-exit",
+): void {
   try {
     const payload: AuthSyncBroadcastPayload = {
       type,
@@ -257,6 +277,26 @@ function postAuthSyncMessage(type: "auth-logout" | "auth-signed-in"): void {
 // A slower boot, sign-in or Worker response must not undo logout or a more recent operation.
 let authRevision = 0;
 let hasHydratedInitialWorkerUrl = false;
+
+function endDeviceGuestSession(broadcast = true): Promise<void> {
+  authRevision++;
+  const clearingTicket = saveTabSession(null);
+  syncSessionToBridge(null);
+  useAuthStore.setState({
+    session: null,
+    users: [],
+    auditLogs: [],
+    status: null,
+    isCheckingStatus: true,
+    isSubmitting: false,
+    authError: null,
+  });
+
+  // Keep the device-local dashboard data intact when a guest leaves.
+  if (broadcast) postAuthSyncMessage("auth-guest-exit");
+
+  return clearingTicket.then(() => undefined);
+}
 
 function endSession(authError: string | null, broadcast = true): Promise<void> {
   authRevision++;
@@ -423,7 +463,55 @@ export const useAuthStore = create<AuthStoreState>()(
       await get().initializeAuthStatus();
     },
 
+    enterDeviceGuestMode: async () => {
+      const currentStatus = get().status;
+
+      if (!currentStatus || currentStatus.initialized || get().isCheckingStatus) {
+        return {
+          ok: false,
+          error: "حالت مهمان فقط پیش از ساخت نخستین حساب این دستگاه در دسترس است.",
+        };
+      }
+
+      const revision = ++authRevision;
+      set({ isSubmitting: true, authError: null });
+
+      // No vault record, password, or bearer ticket is created for a device guest.
+      const session = createDeviceGuestSession();
+
+      if (revision !== authRevision) return { ok: false };
+
+      syncSessionToBridge(session);
+      set({
+        status: {
+          authEnabled: false,
+          initialized: false,
+          workspaceName: currentStatus.workspaceName || "خانه هوشمند",
+          requiresSetupKey: false,
+          backend: "local",
+          localOnly: true,
+        },
+        users: [],
+        session,
+        isCheckingStatus: false,
+        isSubmitting: false,
+        authError: null,
+      });
+
+      return { ok: true, data: session };
+    },
+
     continueLocalNow: async () => {
+      const currentStatus = get().status;
+
+      if (!currentStatus || currentStatus.initialized || get().isCheckingStatus) {
+        set({
+          authError: "انتخاب حساب محلی فقط پیش از ساخت نخستین حساب این دستگاه ممکن است.",
+        });
+
+        return;
+      }
+
       const revision = ++authRevision;
       set({ isSubmitting: true, authError: null });
 
@@ -532,6 +620,13 @@ export const useAuthStore = create<AuthStoreState>()(
     signIn,
 
     logout: async () => {
+      if (get().session?.deviceGuest) {
+        await endDeviceGuestSession();
+        await get().initializeAuthStatus();
+
+        return;
+      }
+
       // Capture the old token for revocation, but make a reload safe before waiting for the network.
       const revocation = logoutAccount();
       const clearingTicket = endSession(null);

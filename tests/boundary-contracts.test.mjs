@@ -595,6 +595,58 @@ describe("Restricted RBAC & Bridge Auth edge-case boundaries", () => {
     assert.deepEqual(filterVisibleBridgeGroups(null, ["Living"], segments, []), []);
   });
 
+  it("grants device guests local hardware access without account or network administration", () => {
+    const guest = {
+      id: "device-guest",
+      username: "offline-guest",
+      displayName: "مهمان محلی",
+      role: "guest",
+      status: "active",
+      localOnly: true,
+      permissions: {
+        allowedViews: ["home", "easy_setup", "modules", "lighting", "automations", "settings"],
+        deviceAccess: {
+          mode: "all",
+          groups: [],
+          segmentIds: [],
+          compositeDeviceIds: [],
+        },
+        canControlOutputs: true,
+        canExecuteMacros: true,
+        canUseVoiceCommands: false,
+        canEditHardwareConfig: true,
+      },
+    };
+    const segments = [{ id: "seg_1", pin: "2", group: "Living" }];
+
+    assert.equal(canBridgeUserView(guest, "home"), true);
+    assert.equal(canBridgeUserView(guest, "settings"), true);
+    assert.equal(canBridgeUserView(guest, "profile"), false);
+    assert.equal(canBridgeUserView(guest, "users"), false);
+    assert.equal(canBridgeUserEditHardwareConfig(guest), true);
+    assert.equal(canBridgeUserControlPin(guest, "2", segments, []), true);
+    assert.equal(canBridgeUserUseVoice(guest), false);
+    assert.equal(
+      canBridgeUserExecuteMacro(
+        guest,
+        { actions: [{ actionKind: "pin", targetPin: "2" }] },
+        segments,
+        [],
+      ),
+      true,
+    );
+    assert.equal(
+      canBridgeUserExecuteMacro(
+        guest,
+        { actions: [{ actionKind: "http", targetPin: "2" }] },
+        segments,
+        [],
+      ),
+      false,
+    );
+    assert.deepEqual(filterVisibleBridgeGroups(guest, ["Living"], segments, []), ["Living"]);
+  });
+
   it("denies all operations for suspended users regardless of elevated role", () => {
     const suspendedManager = {
       id: "u_suspended",

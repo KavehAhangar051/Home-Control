@@ -56,6 +56,7 @@ export function AuthGate() {
   const signIn = useAuthStore((s) => s.signIn);
   const quickStartLocal = useAuthStore((s) => s.quickStartLocal);
   const continueLocalNow = useAuthStore((s) => s.continueLocalNow);
+  const enterDeviceGuestMode = useAuthStore((s) => s.enterDeviceGuestMode);
   const switchToCloudflareAuth = useAuthStore((s) => s.switchToCloudflareAuth);
   const clearAuthError = useAuthStore((s) => s.clearAuthError);
 
@@ -105,6 +106,16 @@ export function AuthGate() {
   }, [retryCountdown]);
 
   const activeError = localError || authError;
+
+  const handleDeviceGuestStart = async () => {
+    setLocalError("");
+    clearAuthError();
+    const result = await enterDeviceGuestMode();
+
+    if (!result.ok) {
+      setLocalError(result.error || "ورود مهمان محلی انجام نشد.");
+    }
+  };
 
   const handleWorkerSave = async () => {
     const trimmed = workerUrlInput.trim();
@@ -292,15 +303,9 @@ export function AuthGate() {
                 <div className="h-11 w-full animate-pulse rounded-xl bg-foreground/14" />
                 <div className="h-11 w-full animate-pulse rounded-xl bg-foreground/14" />
                 <div className="h-11 w-full animate-pulse rounded-xl bg-foreground/10" />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={continueLocalNow}
-                  className="min-h-11 w-full justify-center rounded-xl text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-                >
-                  <WifiOff className="size-4" aria-hidden="true" />
-                  ادامه سریع محلی
-                </Button>
+                <p className="text-center text-xs text-text-secondary">
+                  در حال بررسی وضعیت حساب و محیط محلی…
+                </p>
               </div>
             ) : (
               <Effect fade slide={PANEL_SLIDE}>
@@ -640,7 +645,30 @@ export function AuthGate() {
               </Effect>
             )}
 
-            {!isCheckingStatus && !status?.localOnly && (
+            {!isCheckingStatus && status && !status.initialized && (
+              <div className="space-y-2 rounded-xl border border-warning/30 bg-warning-soft p-3">
+                <Button
+                  type="button"
+                  variant="accent"
+                  disabled={isSubmitting || isTestingWorker}
+                  onClick={() => void handleDeviceGuestStart()}
+                  className="min-h-11 w-full justify-center rounded-xl text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                >
+                  <WifiOff className="size-4" aria-hidden="true" />
+                  ورود مهمان محلی بدون ساخت حساب
+                </Button>
+                <p className="text-xs leading-5 text-text-secondary">
+                  بدون نام کاربری، رمز یا حساب سرور؛ فقط مجوز کنترل و پیکربندی محلی روی همین دستگاه.
+                  مدیریت کاربران، پروفایل حساب، اشتراک‌گذاری و همگام‌سازی ابری فعال نیست.
+                </p>
+                <p className="text-xs leading-5 text-warning">
+                  هشدار: هر فردی که به این برنامه روی دستگاه دسترسی داشته باشد می‌تواند تجهیزات خانه
+                  را کنترل کند. برای دستگاه مشترک، حساب محلیِ رمزدار امن‌تر است.
+                </p>
+              </div>
+            )}
+
+            {!isCheckingStatus && status && !status.localOnly && !status.initialized && (
               <div className="space-y-2 rounded-xl border border-accent3/25 bg-accent3-transparent p-3">
                 <Button
                   type="button"
@@ -654,12 +682,11 @@ export function AuthGate() {
                   className="min-h-11 w-full justify-center rounded-xl text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                 >
                   <WifiOff className="size-4" aria-hidden="true" />
-                  استفاده از محیط محلی این دستگاه
+                  ساخت حساب محلی روی این دستگاه
                 </Button>
                 <p className="text-xs leading-5 text-text-secondary">
-                  بدون حساب ابری و اینترنت؛ اطلاعات اصلی روی همین دستگاه می‌ماند. برای Local WebSocket
-                  باید به شبکه محلی خانه وصل باشی و BLE بدون اینترنت کار می‌کند. همگام‌سازی ابری و
-                  قابلیت‌های وابسته به Worker در این حالت در دسترس نیستند.
+                  این مسیر یک حساب محلی با نام کاربری و رمز می‌سازد. Local WebSocket به شبکه محلی
+                  خانه نیاز دارد و BLE بدون اینترنت کار می‌کند؛ همگام‌سازی ابری غیرفعال است.
                 </p>
               </div>
             )}

@@ -79,6 +79,8 @@ export interface AuthSession {
   backend: AuthBackendKind;
   /** True for a device-only account; it is not a Cloudflare Worker identity. */
   localOnly?: boolean;
+  /** Ephemeral device guest: no user record, password, bearer token, or cloud identity. */
+  deviceGuest?: boolean;
 }
 
 export interface AuthStatusSnapshot {
