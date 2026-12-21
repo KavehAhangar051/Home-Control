@@ -42,6 +42,8 @@
     "node_modules",
     "agents",
     "assemblyscript",
-    "tools"
+    "tools",
+    "android",
+    "out"
   ]
 }

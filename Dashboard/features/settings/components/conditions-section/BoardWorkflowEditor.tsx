@@ -57,7 +57,7 @@ import {
 import { ConditionBlockInspector } from "./ConditionBlockInspector";
 import { ConditionInputRail } from "./ConditionInputRail";
 import { ConditionNetworkMatrix } from "./ConditionNetworkMatrix";
-import { ConditionSegmentFilters } from "./ConditionSegmentFilters";
+import { ConditionSegmentFilters } from "./ConditionSegmentFiltersBar";
 import {
   areSegmentRulesEqual,
   type CircuitSimulationInput,
