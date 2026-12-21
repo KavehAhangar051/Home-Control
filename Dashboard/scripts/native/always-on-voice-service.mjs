@@ -1224,30 +1224,9 @@ public class AlwaysOnVoiceService extends Service {
     static boolean microphoneBusy() { return microphoneInUse.get(); }
 
     static AudioRecord createAudioRecord(int bufferBytes, AudioManager manager, AtomicBoolean stopRequested) {
-        boolean raw = false;
-        if (Build.VERSION.SDK_INT >= 24 && manager != null) {
-            try {
-                raw = Boolean.parseBoolean(manager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED));
-            } catch (RuntimeException ignored) {}
-        }
-        int[] sources = {MediaRecorder.AudioSource.UNPROCESSED, MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                         MediaRecorder.AudioSource.MIC};
-        for (int i = raw ? 0 : 1; i < sources.length && !stopRequested.get(); i++) {
-            AudioRecord record = null;
-            try {
-                record = new AudioRecord(sources[i], SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT, bufferBytes);
-                if (record.getState() == AudioRecord.STATE_INITIALIZED) {
-                    record.startRecording();
-                    if (record.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) {
-                        lastAudioSource = sources[i];
-                        return record;
-                    }
-                }
-            } catch (RuntimeException ignored) {}
-            closeRecorder(record);
-        }
-        return null;
+        AudioRecord record = AudioRecordOwner.createRecord(bufferBytes, manager, stopRequested);
+        if (record != null) lastAudioSource = AudioRecordOwner.lastAudioSource;
+        return record;
     }
 
     private static void computeFrameMetrics(short[] buffer, int offset, int length, double[] outMetrics) {
