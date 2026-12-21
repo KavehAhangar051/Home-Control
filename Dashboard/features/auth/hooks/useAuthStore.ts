@@ -140,11 +140,15 @@ function syncSessionToBridge(session: AuthSession | null): void {
 
   setAuthBearerToken(session.deviceGuest ? null : session.accessToken);
   setActiveAuthBackend(session.backend);
-  setActiveAuthUserSnapshot({
-    ...toBridgeSnapshot(session.user, session.deviceGuest === true),
-    ...(session.deviceGuest ? {} : { expiresAt: session.expiresAt }),
-    localOnly: session.localOnly === true,
-  });
+
+  const bridgeSnapshot = toBridgeSnapshot(session.user, session.deviceGuest === true);
+
+  if (!session.deviceGuest) {
+    bridgeSnapshot.expiresAt = session.expiresAt;
+  }
+
+  bridgeSnapshot.localOnly = session.localOnly === true;
+  setActiveAuthUserSnapshot(bridgeSnapshot);
 }
 
 function clearProtectedWorkspaceRuntime(): Promise<void> {
