@@ -82,7 +82,7 @@ export default function CanvasWorkspace({
     isPanning,
     draggingNodeId,
     rotatingNodeId,
-    segmentShapes,
+    segmentShapes: nodeAppearanceConfigs,
     updateSegmentShape,
     resetSegmentShape,
     startNodeRotate,
@@ -238,7 +238,7 @@ export default function CanvasWorkspace({
                   showPort={settings.subMode === "graph"}
                   compactView={settings.compactView}
                   animationsEnabled={animationsEnabled}
-                  shapeConfig={segmentShapes[nodeId]}
+                  shapeConfig={nodeAppearanceConfigs[nodeId]}
                   onSelect={bringNodeToFront}
                   onStartDrag={startNodeDrag}
                   onStartResize={startNodeResize}
@@ -268,7 +268,8 @@ export default function CanvasWorkspace({
             const isRotating = rotatingNodeId === nodeId;
             const isUltraCompact = rect.width < 185 || rect.height < 118;
             const isCompact = rect.width < 235 || rect.height < 142;
-            const rotationDeg = segmentShapes[nodeId]?.rotationDeg ?? 0;
+            const rotationDeg = nodeAppearanceConfigs[nodeId]?.rotationDeg ?? 0;
+
             const nodeStyle: React.CSSProperties = {
               ...getCanvasNodeDomStyle(rect, rotationDeg),
               zIndex: isRotating ? 960 : isDragging ? 950 : isSelected ? 900 : rect.zIndex,
