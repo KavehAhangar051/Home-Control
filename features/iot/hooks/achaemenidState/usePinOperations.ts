@@ -1660,6 +1660,18 @@ async function executeMacroActions(
   return { plan, delivered };
 }
 
+export function resolveEffectiveToggleBase(
+  segment: { type?: string } | undefined,
+  currentState: boolean | undefined,
+  analogValue: number | undefined,
+): boolean | undefined {
+  if (isAnalogOutputSegment(segment)) {
+    return Boolean(currentState) || (analogValue !== undefined && analogValue > 0);
+  }
+
+  return currentState;
+}
+
 export function usePinOperations() {
   useEffect(() => () => cancelAllDashboardMacroRuns(), []);
   const setPinsState = useIoTStore((state) => state.setPinsState);
@@ -1764,6 +1776,11 @@ export function usePinOperations() {
       const currentState = store.pinsState[pin];
       const matches = store.segments.filter((segment) => segment.pin === pin);
       const segment = matches[0];
+      const effectiveCurrentState = resolveEffectiveToggleBase(
+        segment,
+        currentState,
+        store.pinsAnalogValue[pin],
+      );
       // Do not infer safety for unclassified outputs, push buttons, timers, or composite members.
       const isOrdinaryLightingSwitch =
         origin === "ui" &&
@@ -1779,7 +1796,7 @@ export function usePinOperations() {
       const base =
         intent && activePinAttempts.get(pin) === intent.token && intent.observed === currentState
           ? intent.target
-          : currentState;
+          : effectiveCurrentState;
       const nextState = !base;
 
       playPinToggleSound(nextState);

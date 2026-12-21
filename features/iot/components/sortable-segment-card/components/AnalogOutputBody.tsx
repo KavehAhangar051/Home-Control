@@ -158,6 +158,19 @@ function AnalogOutputBody({
     [handleSetPinAnalogValue, resolution, segment.pin],
   );
 
+  const handlePowerClick = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      if (pendingTimerRef.current !== null) {
+        clearTimeout(pendingTimerRef.current);
+        pendingTimerRef.current = null;
+      }
+
+      setDraftDuty(null);
+      onTogglePower(e);
+    },
+    [onTogglePower],
+  );
+
   const formatPercent = useCallback(
     (val: number) => `${analogDutyToPercent(val, resolution)}%`,
     [resolution],
@@ -372,7 +385,9 @@ function AnalogOutputBody({
         <button
           type="button"
           onPointerDown={onPowerPointerDown}
-          onClick={onTogglePower}
+          aria-busy={pending || undefined}
+          data-pin-pending={pending ? "true" : undefined}
+          onClick={handlePowerClick}
           aria-pressed={effectiveOn}
           aria-label={effectiveOn ? `خاموش کردن ${segment.title}` : `روشن کردن ${segment.title}`}
           className={`flex size-9 min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.94] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
@@ -425,7 +440,7 @@ function AnalogOutputBody({
           onPointerDown={onPowerPointerDown}
           aria-busy={pending || undefined}
           data-pin-pending={pending ? "true" : undefined}
-          onClick={onTogglePower}
+          onClick={handlePowerClick}
           aria-pressed={effectiveOn}
           aria-label={`${segment.title} - ${effectiveOn ? "روشن" : "خاموش"} - ${effectiveOn ? "خاموش کردن" : "روشن کردن"}`}
           className={`min-h-11 min-w-11 flex items-center justify-center rounded-lg border text-text-primary transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.95] cursor-pointer touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${density.badge} ${effectiveOn ? "dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]" : ""}`}
@@ -454,7 +469,7 @@ function AnalogOutputBody({
               onPointerDown={onPowerPointerDown}
               aria-busy={pending || undefined}
               data-pin-pending={pending ? "true" : undefined}
-              onClick={onTogglePower}
+              onClick={handlePowerClick}
               title={segment.title}
               aria-label={`${segment.title} - ${effectiveOn ? "روشن" : "خاموش"} - ${effectiveOn ? "خاموش کردن" : "روشن کردن"}`}
               className={`min-h-11 min-w-11 max-w-full truncate rounded text-start font-sans font-medium text-text-primary leading-snug cursor-pointer hover:text-accent3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${density.title}`}
@@ -546,7 +561,7 @@ function AnalogOutputBody({
           onPointerDown={onPowerPointerDown}
           aria-busy={pending || undefined}
           data-pin-pending={pending ? "true" : undefined}
-          onClick={onTogglePower}
+          onClick={handlePowerClick}
           aria-pressed={effectiveOn}
           aria-label={effectiveOn ? `خاموش کردن ${segment.title}` : `روشن کردن ${segment.title}`}
           className={`flex size-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [-webkit-tap-highlight-color:transparent] active:scale-[0.94] cursor-pointer touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
