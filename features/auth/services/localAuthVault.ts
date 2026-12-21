@@ -189,13 +189,16 @@ export class LocalAuthVault {
     );
     await this.commit(doc);
 
-    return {
+    const session: AuthSession = {
       accessToken,
       expiresAt,
       user: toPublicUser(user),
       backend: "local",
-      ...(doc.localOnly ? { localOnly: true } : {}),
     };
+
+    if (doc.localOnly) session.localOnly = true;
+
+    return session;
   }
 
   /** Runs an owner-only operation after authentication, recording denied attempts. */

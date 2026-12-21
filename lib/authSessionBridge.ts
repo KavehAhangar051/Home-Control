@@ -381,6 +381,7 @@ export function canBridgeUserExecuteMacro(
   if (!canBridgeUserExecuteMacros(user)) return false;
 
   if (!user) return false;
+
   if (user.role === "owner") return true;
 
   for (let i = 0; i < macro.actions.length; i += 1) {

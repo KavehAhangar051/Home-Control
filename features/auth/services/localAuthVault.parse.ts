@@ -309,7 +309,7 @@ export function parseVaultDocument(rawText: string | null): LocalAuthVaultDocume
       }
     }
 
-    return {
+    const document: LocalAuthVaultDocument = {
       version: 1,
       workspaceName:
         isJsonString(parsed.workspaceName) && parsed.workspaceName.trim()
@@ -319,8 +319,13 @@ export function parseVaultDocument(rawText: string | null): LocalAuthVaultDocume
       auditLogs: auditLogs.slice(0, MAX_AUDIT_ENTRIES),
       preferencesByUserId,
       failedAttempts,
-      ...(isJsonBoolean(parsed.localOnly) ? { localOnly: parsed.localOnly } : {}),
     };
+
+    if (isJsonBoolean(parsed.localOnly)) {
+      document.localOnly = parsed.localOnly;
+    }
+
+    return document;
   } catch {
     return createEmptyVaultDocument();
   }
