@@ -68,6 +68,7 @@ export default function TrellisGroupView({
   );
 
   const rawGroupSegments = useIoTStore(groupSegmentsSelector);
+
   const groupMacros = React.useMemo(
     () => getMacrosForGroup(workspaceMacros, groupName),
     [groupName, workspaceMacros],

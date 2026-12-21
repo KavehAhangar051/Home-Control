@@ -315,8 +315,10 @@ export function normalizeMacroRecord(raw: Macro): Macro {
     actions: normalizedActions,
   };
 
-  const group = typeof raw.group === "string" ? raw.group.trim() : "";
+  const group = raw.group?.trim() ?? "";
+
   if (group) normalizedMacro.group = group;
+
   if (raw.icon) normalizedMacro.icon = raw.icon;
 
   return normalizedMacro;

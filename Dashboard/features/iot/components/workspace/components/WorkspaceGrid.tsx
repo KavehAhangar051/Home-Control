@@ -100,12 +100,13 @@ const ConnectedGroup = React.memo((props: ConnectedGroupProps) => {
 
   const segmentIds = useIoTStore(segmentIdsSelector);
   const compositeDevices = useIoTStore(compositeDevicesSelector);
+
   const groupMacros = React.useMemo(
     () => getMacrosForGroup(workspaceMacros, groupName),
     [groupName, workspaceMacros],
   );
-  const segmentItemsCount = compositeDevices.length + segmentIds.length;
-  const totalVisibleCards = segmentItemsCount + groupMacros.length;
+
+  const totalVisibleCards = compositeDevices.length + segmentIds.length + groupMacros.length;
 
   const effectiveGroupsCols = getEffectiveGroupsCols(
     groupIndex,
@@ -148,7 +149,7 @@ const ConnectedGroup = React.memo((props: ConnectedGroupProps) => {
             segmentId={id}
             groupName={groupName}
             index={index}
-            groupItemsCount={segmentItemsCount}
+            groupItemsCount={totalVisibleCards}
             parentGroupsCols={effectiveGroupsCols}
             groupMaxCols={groupConfigs[groupName]?.maxCols || 3}
             animationsEnabled={animationsEnabled}
