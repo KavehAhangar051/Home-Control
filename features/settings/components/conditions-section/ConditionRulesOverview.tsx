@@ -334,12 +334,12 @@ export function ConditionRulesOverview({
   const dirtyCount = inputSegments.filter((segment) => dirtySegmentIds.has(segment.id)).length;
 
   return (
-    <section aria-label="شرط‌های تمام سگمنت‌های ورودی" className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-color bg-card-bg-solid p-3">
+    <section aria-label="بوم مشترک شرط‌های تمام سگمنت‌های ورودی" data-testid="condition-rules-shared-canvas" className="relative isolate overflow-hidden rounded-2xl border border-border-color bg-bg-main shadow-inner">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-border-color bg-card-bg-solid/95 p-3 backdrop-blur-sm">
         <div>
-          <h3 className="text-sm font-bold text-text-primary">نمای کلی شرط‌های ورودی‌ها</h3>
+          <h3 className="text-sm font-bold text-text-primary">بوم مشترک همه شرط‌ها</h3>
           <p className="mt-1 text-xs text-text-secondary">
-            شرط‌های ذخیره‌شده و پیش‌نویس همه ورودی‌ها در یک صفحه؛ برای ویرایش، فقط یک ورودی را باز کنید.
+            تمام ورودی‌ها و زنجیره شرط‌ها و عملیاتشان در یک شیت واحد نمایش داده می‌شوند؛ برای ویرایش، ورودی موردنظر را باز کنید.
           </p>
         </div>
         <div className="flex flex-wrap gap-2 text-[11px]">
@@ -360,7 +360,7 @@ export function ConditionRulesOverview({
           ورودی‌ای با فیلترهای فعلی پیدا نشد.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2 2xl:grid-cols-3">
+        <div className="relative space-y-4 bg-[radial-gradient(var(--tw-gradient-stops))] from-border-color/35 via-bg-main to-bg-main p-3 sm:p-5">
           {inputSegments.map((segment) => {
             const rule = draftRules[segment.id] ?? segment.rule ?? {
               highActions: [],
