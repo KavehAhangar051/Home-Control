@@ -142,19 +142,42 @@ bool isOutputType(const SegmentConfig& segment) {
   return strcmp(segment.type, "output") == 0 || strcmp(segment.type, "analog_output") == 0;
 }
 
-void preserveOutputState(const SegmentConfig& previous, const SegmentConfig& next, PinManager* pinManager) {
-  if (pinManager == nullptr || previous.pin != next.pin || strcmp(previous.id, next.id) != 0 ||
-      strcmp(previous.type, next.type) != 0 || previous.isVirtual != next.isVirtual ||
-      previous.isModuleChannel != next.isModuleChannel || previous.nodeId != next.nodeId ||
-      previous.remotePin != next.remotePin || !isOutputType(previous)) {
-    return;
-  }
+struct OutputStateSnapshot {
+  bool valid = false;
+  bool analog = false;
+  bool digitalState = false;
+  int16_t analogValue = -1;
+};
 
-  if (strcmp(previous.type, "analog_output") == 0) {
-    const int16_t value = pinManager->getPinAnalogValue(previous.pin);
-    if (value >= 0) pinManager->setAnalogValueById(next.id, static_cast<uint16_t>(value));
+bool sameOutputIdentity(const SegmentConfig& previous, const SegmentConfig& next) {
+  return previous.pin == next.pin && strcmp(previous.id, next.id) == 0 &&
+         strcmp(previous.type, next.type) == 0 && previous.isVirtual == next.isVirtual &&
+         previous.isModuleChannel == next.isModuleChannel && previous.nodeId == next.nodeId &&
+         previous.remotePin == next.remotePin && isOutputType(previous);
+}
+
+OutputStateSnapshot captureOutputState(const SegmentConfig& previous, const SegmentConfig& next,
+                                       PinManager* pinManager) {
+  OutputStateSnapshot snapshot;
+  if (pinManager == nullptr || !sameOutputIdentity(previous, next)) return snapshot;
+
+  snapshot.analog = strcmp(previous.type, "analog_output") == 0;
+  if (snapshot.analog) {
+    snapshot.analogValue = pinManager->getPinAnalogValue(previous.pin);
+    snapshot.valid = snapshot.analogValue >= 0;
   } else {
-    pinManager->setStateById(next.id, pinManager->getPinState(previous.pin));
+    snapshot.digitalState = pinManager->getPinState(previous.pin);
+    snapshot.valid = true;
+  }
+  return snapshot;
+}
+
+void restoreOutputState(const SegmentConfig& next, const OutputStateSnapshot& snapshot, PinManager* pinManager) {
+  if (pinManager == nullptr || !snapshot.valid) return;
+  if (snapshot.analog) {
+    pinManager->setAnalogValueById(next.id, static_cast<uint16_t>(snapshot.analogValue));
+  } else {
+    pinManager->setStateById(next.id, snapshot.digitalState);
   }
 }
 
@@ -194,10 +217,10 @@ bool applyIncrementalSegment(const SegmentConfig& incoming, SegmentReconcileCont
     }
   }
 
-  preserveOutputState(previous, incoming, context.pinManager);
+  const OutputStateSnapshot outputState = captureOutputState(previous, incoming, context.pinManager);
   context.pinManager->removeSegmentByIdOrPin(previous.id, previous.pin);
   if (!applySegment(incoming, context.pinManager, context.auxNodeManager, context.hwModuleManager)) return false;
-  preserveOutputState(previous, incoming, context.pinManager);
+  restoreOutputState(incoming, outputState, context.pinManager);
   context.changedCount++;
   return true;
 }
