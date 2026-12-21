@@ -386,9 +386,12 @@ export function canBridgeUserExecuteMacro(
   for (let i = 0; i < macro.actions.length; i += 1) {
     const action = macro.actions[i];
 
-    // Guest sessions can execute local pin actions only; external HTTP actions stay unavailable.
+    // Guest sessions can run local pin actions and dashboard notifications, but not HTTP actions.
+    if (user.role === "guest") {
+      if (action.actionKind === "http") return false;
 
-    if (user.role === "guest" && (action.actionKind !== "pin" || !action.targetPin)) return false;
+      if (action.actionKind !== "notify" && !action.targetPin) return false;
+    }
 
     if (action.actionKind === "http") {
       if (!user.permissions.canEditHardwareConfig) return false;
