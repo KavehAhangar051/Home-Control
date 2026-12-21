@@ -592,3 +592,219 @@ AndroidRuntimePermissions.addListener("alwaysOnVoiceStateChanged", (stateEvent) 
 - هیچ سکرت، `.env` واقعی، keystore، token، URL دارای credential یا IP خصوصی در این فایل ثبت نشده است. آدرس `ws://<host>:81` placeholder است.
 - اجرای تست و build انجام نشد؛ typecheck، lint، lint:ox، format:check، docs:check و version:check اجرا شد.
 - **پوشش این ممیزی:** بخش‌های ۰، ۱، ۲، ۳ و ۷ کامل‌تر؛ بخش‌های ۴، ۵ و ۶ با grep و خواندن هدفمند (نه خط‌به‌خط). مواردی که «نیازمند بررسی» علامت خورده‌اند، در فاز بعد باید تکمیل شوند.
+
+---
+
+## 10. Phase 0 Addendum (Milestone 1 Pre-flight)
+
+> **دامنه:** این بخش پنج نقطهٔ کور بخش‌های ۰–۹ را با کد واقعی، شماره خط و خروجی دستور می‌بندد. هیچ فایل سورس یا بخش‌های قبلی تغییر نکرده‌اند.
+> **Commit مبنا:** `3be8509` (`main`). **تاریخ:** 2026-12-21.
+> **پوشش خواندن (صادقانه):** `always-on-voice-service.mjs` در بازه‌های ۱۰۰۰–۱۴۲۰، ۱۴۵۰–۱۶۲۰، ۱۶۴۰–۱۷۴۰، ۱۸۲۰–۱۹۷۴ و متدهای ۲۶۵–۳۵۴ خوانده شد. `android-runtime-permissions.mjs` (۲۷۸۹ خط) در بازه‌های ۹۴۰–۹۶۵، ۲۰۷۰–۲۱۱۰، ۲۱۹۵–۲۲۲۵ و ۲۶۰۰–۲۶۶۰ به‌علاوه grep کامل خوانده شد؛ `kotlin-voice-engine.mjs` از طریق فهرست `fun`/`class` و `grep`؛ `sherpa-asr-engine.mjs` در بازه‌های ۱–۱۳۰ و `grep` کامل. بازه‌هایی که خوانده نشده‌اند در هر بخش ذکر شده‌اند.
+
+### 10.1 AlwaysOnVoiceService — مسیر دقیق صوت و چرخهٔ عمر
+
+**ثابت‌های صوتی (`always-on-voice-service.mjs`):**
+| ثابت | مقدار | خط |
+|---|---|---|
+| `SAMPLE_RATE` | `16000` | 89 |
+| `FRAME_SAMPLES` | `512` (32 ms) | 90 |
+| `IDLE_BATCH_FRAMES` | `2` (cap 64 ms در idle) | 91 |
+| `PRE_ROLL_FRAMES` | `12` (384 ms) | 93 |
+| `SPEECH_ONSET_FRAMES` | `2` | 94 |
+| `SILENCE_END_STANDARD_MS` | `620L` | 102 |
+| `MAX_UTTERANCE_MS` | `8500L` | 107 |
+| `microphone` inUse flag | `AtomicBoolean microphoneInUse` | 144 |
+
+**ساخت `AudioRecord` (خطوط 1226–1251، متد `static AudioRecord createAudioRecord(int bufferBytes, AudioManager, AtomicBoolean stopRequested)`):**
+```java
+boolean raw = Boolean.parseBoolean(manager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED)); // SDK>=24
+int[] sources = {UNPROCESSED, VOICE_RECOGNITION, MIC};
+for (int i = raw ? 0 : 1; i < sources.length && !stopRequested.get(); i++) {
+    record = new AudioRecord(sources[i], SAMPLE_RATE, CHANNEL_IN_MONO, ENCODING_PCM_16BIT, bufferBytes);
+    if (record.getState() == STATE_INITIALIZED) {
+        record.startRecording();
+        if (record.getRecordingState() == RECORDSTATE_RECORDING) { lastAudioSource = sources[i]; return record; }
+    }
+    closeRecorder(record);   // catch RuntimeException ignored
+}
+return null;
+```
+- **Fallback منبع:** فقط منبع است؛ اگر `UNPROCESSED` پشتیبانی نشود از `VOICE_RECOGNITION` شروع می‌شود و سپس `MIC`.
+- **Sample rate:** **هیچ مذاکره یا resampling وجود ندارد.** `grep -n "resample\|Resample"` روی `scripts/native` **صفر** نتیجه داد. اگر دستگاه ۱۶kHz را نپذیرد، `STATE_INITIALIZED` برقرار نمی‌شود، `createAudioRecord` `null` برمی‌گرداند و حلقه (خط ۱۵۲۴–۱۵۳۰ با `Thread.sleep(600L)`) دوباره تلاش می‌کند؛ یعنی شکست بی‌پایان بدون خطا به کاربر.
+- **Buffer:** `minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_IN_MONO, ENCODING_PCM_16BIT)` (خط 1333) و `recordBufferBytes = Math.max(minBuf * 4, FRAME_SAMPLES * IDLE_BATCH_FRAMES * 2 * 4)` (خط 1336).
+- **تنظیم اثرها (خطوط 1537–1560):** اگر منبع `UNPROCESSED`/`VOICE_RECOGNITION` باشد `AutomaticGainControl` ساخته نمی‌شود؛ `NoiseSuppressor` فقط در حالت `noisy` یا منبع غیر-clean؛ `AcousticEchoCanceler` فقط وقتی بلندگو فعال است (`speakerPlaying`).
+
+**Read loop (خطوط 1597–1615):**
+```java
+int totalRead = audioRecord.read(readChunk, 0, desiredReadSamples);   // blocking, short[]
+if (totalRead < 0) { releaseAudioEffects(...); releaseAudioRecord(audioRecord); audioRecord = null; }
+if (totalRead <= 0) { Thread.sleep(25L); continue; }
+```
+- `desiredReadSamples` = `FRAME_SAMPLES` در حال گفتار/`wakeArmed`، وگرنه `FRAME_SAMPLES * IDLE_BATCH_FRAMES` (خط 1588–1595).
+- خطای `read` منفی به‌صورت بازیابی (release و ساخت دوباره از حلقهٔ بیرونی) مدیریت می‌شود؛ **استثنای `SecurityException`** در `read` به `catch (Exception | LinkageError)` (خط 1926–1930) می‌رسد و سرویس با `notifyState(false,"error",…)` و `stopSelf()` پایان می‌یابد.
+
+**Pre-roll ring buffer (خطوط 1343–1352):**
+```java
+short[][] preRoll = new short[PRE_ROLL_FRAMES][FRAME_SAMPLES];   // 12 × 512 short = 6144 نمونه = 384 ms
+int[] preRollLen = new int[PRE_ROLL_FRAMES];
+double[] preRollPower = new double[PRE_ROLL_FRAMES];
+boolean[] preRollBand / preRollDcDone ...
+int preRollIndex = 0; boolean preRollWrapped = false;
+preRollIndex = (preRollIndex + 1) % PRE_ROLL_FRAMES;  if (preRollIndex == 0) preRollWrapped = true;  // خطوط 1655, 1710
+```
+- **Overflow:** بازنویسی حلقوی؛ فریم قدیمی‌تر بدون اطلاع جایگزین می‌شود (هیچ شمارندهٔ drop وجود ندارد).
+- **Thread-safety:** بافر فقط در thread حلقهٔ صوت خوانده و نوشته می‌شود؛ هم‌گام‌سازی صریح ندارد.
+- **ارسال به Vosk:** هنگام تخلیه، `arraycopy` به `preRoll[slot]` و سپس `engines.recognizer` با `decoder.accept(...)` (خط ~1794) تغذیه می‌شود.
+- **Ring buffer جدا برای wake replay:** `UtteranceDecoder` در خط 962 `new VoiceAudioDsp.PcmRingBuffer(3 * SAMPLE_RATE)` = 48000 نمونه (3 ثانیه). کلاس در `kotlin-voice-engine.mjs:782–813` تعریف شده و `append`/`drainInto`/`clear` دارد؛ همگام‌سازی ندارد.
+
+**Thread / Handler / Executor model:**
+- ساخت thread: `workerThread = new Thread(this::runRecognitionLoop, "HomeControl-AlwaysOnVoice"); setDaemon(true); start();` (خطوط 310–312).
+- Priority: شروع با `applyWorkerPriority(false)` = `THREAD_PRIORITY_BACKGROUND` (خط 1259)؛ در گفتار با `applyWorkerPriority(true)` = `THREAD_PRIORITY_AUDIO` (خط 1758)، و برگشت به BACKGROUND بعد از پایان utterance.
+- **توقف:** `stopAlwaysOnInternal` (خطوط 335–354): `stopRequested.set(true)`؛ `recorder.stop()`؛ `thread.interrupt()`؛ `thread.join(900L)`. اگر thread بیش از ۹۰۰ ms زنده بماند، `Thread.currentThread().interrupt()` و ادامه بدون انتظار.
+- `Handler`: فقط `mainHandler = new Handler(Looper.getMainLooper())` برای `notifyState` (خط 136، 250) و پست نتایج به JS.
+- Executor: در این فایل `Executor`/`newSingleThreadExecutor` **وجود ندارد**؛ فقط `Thread` خام.
+
+**Permission revoke / audio focus / تماس:**
+- `RECORD_AUDIO` در سرویس **بررسی نمی‌شود** (`grep "checkSelfPermission\|RECORD_AUDIO"` روی فایل صفر). Revoke به‌صورت خطای `AudioRecord` ظاهر می‌شود: در `createAudioRecord`، `RuntimeException` (از جمله `SecurityException`) بلعیده می‌شود و `null` برمی‌گردد؛ حلقه هر ۶۰۰ ms دوباره تلاش می‌کند.
+- Audio focus: `AudioFocus`/`requestAudioFocus` **صفر** نتیجه. تماس: فقط `isPhoneCallActive` با `AudioManager.getMode()` (خطوط 1189–1195، بررسی `MODE_IN_CALL`, `MODE_IN_COMMUNICATION`, `MODE_RINGTONE`) و `cachedPhoneCallActive` در حلقه.
+- `BroadcastReceiver` داخلی (خطوط 1295–1326): `ACTION_BATTERY_CHANGED`، `ACTION_SCREEN_ON/OFF`، `ACTION_POWER_SAVE_MODE_CHANGED`. ثبت با `RECEIVER_NOT_EXPORTED` در TIRAMISU+.
+
+**`onStartCommand` (خطوط 265–316)، `onTaskRemoved` (317–326)، `onDestroy` (330–332):**
+- `keepAlive = PREF_CONTINUE && !PREF_USER_STOP` (خط 268). اگر intent `null`: ACTION_START یا ACTION_STOP بر اساس keepAlive.
+- `ACTION_STOP` (271–277): اگر extra `userStop` باشد `PREF_USER_STOP=true`؛ سپس `stopAlwaysOnInternal` و `START_NOT_STICKY`.
+- `ACTION_RELOAD_CONFIG` (279–286): اگر در حال اجرا باشد `configReloadRequested.set(true)`؛ در غیر این صورت `stopSelf()`.
+- شروع: `startForegroundWithNotification()` در try؛ در خطا `stopAlwaysOnInternal("error", …)`. اگر `workerThread` زنده باشد فقط reload می‌شود (خط 301–304).
+- `onTaskRemoved`: `taskRemoved=true`، پاک‌سازی `PREF_PENDING_TRANSCRIPTS`؛ اگر `PREF_CONTINUE` **نباشد** سرویس متوقف می‌شود. اگر باشد ادامه می‌دهد؛ حلقه در خط 848 با `(taskRemoved || eventListener == null) && PREF_CONTINUE` ادامهٔ کار را با حالت بی‌WebView ادامه می‌دهد.
+- `ACTION_RELOAD_CONFIG` فرستنده‌ها: `android-runtime-permissions.mjs:2537` و `kotlin-voice-engine.mjs:1195–1198` (فقط در صورت `isRunning()`).
+
+**نقطهٔ تزریق Vosk (برای آداپتر `AudioFrameSource` در Milestone 1):**
+| متد Vosk | ورودی | خط(های) فعلی |
+|---|---|---|
+| `new Recognizer(model, (float) SAMPLE_RATE[, grammarJson])` | float + JSON گرامر | 871–872، 967، `android-runtime-permissions.mjs:1982` |
+| `recognizer.setWords(false)` / `setMaxAlternatives(3|2)` | — | 873، 875، 972، 974 |
+| `acceptWaveForm(short[] samples, int length)` | **`short[]` PCM16، mono، 16 kHz** | 1066، 1099 (`feedCommand` و `wakeRecognizer`) |
+| `getResult()` / `getFinalResult()` / `getPartialResult()` | JSON | 1067، 1130، 1101 |
+| `reset()` / `close()` | — | `reset` در 1175–1185؛ `close` در 1188–1190 |
+
+- ورودی Vosk **`short[]`** است؛ هیچ تبدیل Float32 در مسیر فعلی وجود ندارد.
+- برای جداسازی `AudioFrameSource` کافی است یک رابط `read(short[] dst, int off, int len): int` و `sampleRate()` تعریف شود و `audioRecord.read(...)` در خط 1597 با آداپتور جایگزین شود؛ مسیر Vosk بدون تغییر می‌ماند چون ورودی آن همچنان `short[]` است.
+
+### 10.2 مالکیت میکروفون — شمارش قطعی
+
+**نتیجهٔ grep روی کل ریپو (بدون `node_modules`، `agents/`):**
+| الگو | تعداد call site واقعی | مسیر و خط |
+|---|---|---|
+| `new AudioRecord(` | **۱** | `scripts/native/always-on-voice-service.mjs:1238` |
+| `AlwaysOnVoiceService.createAudioRecord(` (فراخوان‌های بیرونی) | **۲** | `android-runtime-permissions.mjs:2092` (Sherpa دستی، capture)، `speaker-verification.mjs:578` (enrollment) |
+| `createAudioRecord(` داخل سرویس | ۱ | `always-on-voice-service.mjs:1522` |
+| `SpeechRecognizer.create*` | **۳** فراخوان (۲ متد) | `android-runtime-permissions.mjs:955` (`createOnDeviceSpeechRecognizer`)، `:958` و `:961` (`createSpeechRecognizer`) |
+| `new SpeechService(recognizer, 16000.0f)` (Vosk، AudioRecord داخلی کتابخانه) | ۱ | `android-runtime-permissions.mjs:2210` |
+| `MediaRecorder` | فقط `AudioSource` ثابت، **بدون ضبط** | `always-on-voice-service.mjs:28, 115, 1233–1234` |
+| `AudioFocus` / `requestAudioFocus` / `TelephonyManager` / `PHONE_STATE` | **۰** | — |
+| `registerAudioRecordingCallback` / `AudioPlaybackCallback` | **۰** | — |
+
+**فایل‌ها:**
+- `scripts/native/android-runtime-permissions.mjs` (۲۷۸۹ خط): `RECORD_AUDIO` فقط در annotation `@Permission(alias = "microphone", …)` (خط 104). ساخت `AudioRecord` مستقیم **ندارد**؛ مسیر Sherpa دستی (خط 2091–2092) از `AlwaysOnVoiceService.createAudioRecord` استفاده می‌کند و قبل از آن تا ۲ ثانیه منتظر `microphoneBusy()` می‌ماند (خط 2081–2083، سپس `IOException("Microphone busy")`). PTT با `AlwaysOnVoiceService.setPausedForPushToTalk(true)` (خط 925) سرویس always-on را مکث می‌کند و در خطوط 1167–1214، 2190–2321 به `false` برمی‌گرداند. **این یک مکانیزم قفل مالکیت نیست؛ فقط یک flag و انتظار ۲ ثانیه است.**
+- `scripts/native/kotlin-voice-engine.mjs` (۱۲۶۸ خط): **`AudioRecord` ندارد** (grep صفر). تابع‌های خالص و قابل reuse در `object VoiceAudioDsp` (خط 25): `applyDcBlockInPlace` (194)، `computeBatchAcousticStats` (221)، `trimSilenceBounds` (256)، `analyzePcmFrame` (326)، `preGain` (369)، `cleanVoskText` (409)، `normalizePersianFast` (440)، `foldPersianPhonetics` (476)، `splitGluedPersianTokens` (496)، `buildConsonantSkeleton` (530)، `shouldDropInNativeGuard` (554)، `extractAfterWakeWord` (631)، `evaluateWakeWordMatch` (685)، `doesPartialLookLikeCompleteCommand` (692)، `buildWakeGrammarJson` (709)، `buildGrammarJson` (816)، `computeGrammarSignature` (865). کلاس `PcmRingBuffer` (782). Telemetry در خطوط 98–191 (`recordXxx`/`getXxx`). وابستگی به `AlwaysOnVoiceService` فقط برای پیشوند prefs و `ACTION_RELOAD_CONFIG` است (خط 1195). `KotlinVoicePlugin` (خط 922) شامل متدهای speaker (987–1123) و grammar/telemetry است.
+- `scripts/native/sherpa-asr-engine.mjs` (۲۵۳ خط): **`AudioRecord` ندارد.** کلاس `SherpaAsrEngine` (خط 21) و `@Synchronized fun transcribePcm16(samples: ShortArray, …)` (خط 81) ورودی PCM آماده می‌گیرد؛ داخل آن `stream.acceptWaveform(pcm, 16000)` (خط 120) با نرمال‌سازی RMS/peak (خط ~95–110) است. منبع صوت از بیرون (Sherpa دستی در `android-runtime-permissions`) می‌آید.
+- `scripts/native/speaker-verification.mjs` (۹۳۳ خط): **بله، `AudioRecord` را لمس می‌کند** — `import android.media.AudioRecord` (خط 14)، `AudioRecord.getMinBufferSize` (572)، `AlwaysOnVoiceService.createAudioRecord(...)` (578)، `record.read(frame, 0, frame.size)` (595). یعنی enrollment با mic، مالک جدا نیست بلکه از factory سرویس استفاده می‌کند.
+
+**`BOOT_COMPLETED` (`scripts/prepare-android.mjs`، خطوط 431–443 و 276):**
+- Receiver ثبت‌شده **`DailyIconAlarmReceiver`** است، **نه** AlwaysOn: `<receiver android:name=".DailyIconAlarmReceiver" android:exported="false">` با intentها `BOOT_COMPLETED`، `TIME_SET`، `TIMEZONE_CHANGED`، `DATE_CHANGED`، `com.homecontrol.dashboard.DAILY_ICON_UPDATE`.
+- `onReceive` (`scripts/native/daily-icon-shortcuts.mjs:228–243`): `goAsync()` → Thread `"HomeControl-Daily-Icons"` → `updatePinnedShortcuts(ctx)` و `scheduleNext(ctx)` → `pendingResult.finish()`.
+- **`AlwaysOnVoiceService` را start نمی‌کند.** grep `AlwaysOnVoiceService` / `ACTION_START` در `daily-icon-shortcuts.mjs` صفر است.
+- `RECEIVE_BOOT_COMPLETED` (`prepare-android.mjs:276`) در Manifest هست، اما هیچ receiver دیگری برای `BOOT_COMPLETED` که always-on را بالا بیاورد در generatorها وجود ندارد. بنابراین پس از reboot always-on خودکار بالا نمی‌آید؛ این با `PREF_CONTINUE` و `START_STICKY` ربطی ندارد (هر دو فقط پس از اجرای اولیه معنا دارند).
+- Receiver دوم در `animated-icon-widget.mjs:258` و `:505` هم `BOOT_COMPLETED`/`DATE_CHANGED` را برای widget دارد (خط ۲۵۸ شرط `if (Intent.ACTION_BOOT_COMPLETED.equals(action) || …)`).
+
+### 10.3 Android SDK / Gradle / CI
+
+**CI workflowها (`Dashboard/.github/workflows/`، ۱۰ فایل مرتبط):**
+| Workflow | Trigger | Java | Node | Bun | SDK/NDK/Rust | دستورات اصلی |
+|---|---|---|---|---|---|---|
+| `ota-release.yml` (job `build-android`، خط 564) | `push tags: dashboard-v*`، `native-v*` (خطوط 3–7) | Temurin **21** (خط 590–594) | 22 | **1.4.4** | `ANDROID_HOME=/usr/local/lib/android/sdk`؛ نصب platform-tools، `platforms;android-36`، `build-tools;36.0.0` (596–614)؛ **NDK/CMake: ندارد**؛ **Rust فقط در job `build` (خط 57–61) برای canvas-wasm** | `bun ci`؛ `bun run android:prepare`؛ keystore از secret و pin certificate (`docs/android-release-certificate.sha256`)؛ `bun run android:version`؛ `bun run build` با `CAPACITOR_BUILD=true`؛ `node scripts/verify-native-web-assets.mjs out`؛ `bun run android:sync`؛ `node scripts/configure-android-signing.mjs`؛ `./gradlew assembleRelease`، `bundleRelease`، و `-PhomeControlAbi=<abi> assembleRelease` برای `arm64-v8a armeabi-v7a x86 x86_64` (خط 697–731)؛ `apksigner verify` و `apkanalyzer` (747–800) |
+| `quality.yml` | PR/push | — | 24 (خط 32) | 1.4.4 | — | موازی: `bun run lint`، `test:anti-slop`، `typecheck`، `format:check`، `test` (خط 42–72)؛ سپس **`bun run lint:ox` (خط 74–75)**؛ `python3 -m unittest discover -s tests -p 'test_ota_bundle.py'` (76–78) |
+| `ios-native-validation.yml` | — | — | — | 1.4.4 | — | `bun ci`، `bun run ios:prepare`، `bun run ios:build:simulator` (خط 35–47) |
+| `version-policy.yml`، `publish-ota-draft.yml`، `recover-native-release.yml` | tags/manual | — | — | 1.4.4 | — | اعتبارسنجی SemVer و بازیابی release |
+
+**آیا APK در GitHub Actions بیلد می‌شود؟** بله، اما **فقط روی tag `native-v*`** (job `build-android` در `ota-release.yml`، خط `if: startsWith(github.ref_name, 'native-v')` در خط 566). Push عادی به `main` APK نمی‌سازد. این با `AGENTS.md` (ریشه) که می‌گوید «push عادی release نیست» سازگار است.
+
+**`quality.yml` و `lint:ox`:** خط 74–75 به‌صورت blocking اجرا می‌شود. با توجه به بخش ۷ (`lint:ox` = 1280 خطا)، **این job در CI شکست‌خورده است** مگر نتیجهٔ محلی با نتیجهٔ CI تفاوت داشته باشد. این یک یافتهٔ کد/workflow است و نسبت به بخش ۷ تناقض داخلی ندارد.
+
+**نسخه‌های Android در ریپو (کد واقعی):**
+| آیتم | مقدار | مرجع |
+|---|---|---|
+| `compileSdk` | `36` (پیش‌فرض در `@capacitor/app`) | `Dashboard/node_modules`↔ `/tmp/dash/node_modules/@capacitor/app/android/build.gradle:34` |
+| `minSdk` | `24` (پیش‌فرض همان فایل) | `@capacitor/app/android/build.gradle:36` |
+| `targetSdk` | `36` (پیش‌فرض همان فایل) | `@capacitor/app/android/build.gradle:37` |
+| SDK packages در CI | platform `android-36`، build-tools `36.0.0` | `ota-release.yml:600–612` |
+| Kotlin | **`2.2.20`** | `scripts/prepare-android.mjs:18` (`const KOTLIN_VERSION = "2.2.20"`) |
+| `jvmTarget` | **`JVM_21`** | `scripts/prepare-android.mjs:876` |
+| Java (CI) | **21** (Temurin) | `ota-release.yml:590–594` |
+| AGP / Gradle wrapper | **در ریپو تعریف نشده** — `android/` با `cap add android` از قالب `@capacitor/android` ساخته می‌شود؛ این پکیج در `package.json` نیست (`grep capacitor/android package.json` صفر)، `install-capacitor-platform.mjs:40–41` آن را با `bun install --no-save` می‌آورد. `node_modules/@capacitor/` در `/tmp/dash` فقط `app` و `core` دارد. **MISSING در سورس** |
+| NDK / CMake | **در CI و ریپو نصب/تعریف نشده** (`grep ndk` در workflow فقط `ndk.abiFilters` در Gradle است) | — |
+
+**افزودن فایل Java/Kotlin جدید — ثبت لازم است؟** بله، **ثبت صریح** لازم است؛ اسکن خودکار (glob) وجود ندارد:
+1. یک تابع generator جدید در `scripts/native/<name>.mjs` که `writeFile` می‌کند (الگو: `prepareAlwaysOnVoiceService`، خط 8–10 با `servicePath = path.join(sourceDirectory, …)`).
+2. فراخوانی آن در `prepareMainActivity()` در `scripts/prepare-android.mjs` (خطوط **62–74**؛ فهرست فعلی: `prepareKotlinVoiceEngine` 62، `prepareSherpaAsrEngine` 63، `prepareSileroVadGate` 64، `prepareAlwaysOnVoiceService` 65، `prepareNativePermissionsPlugin` 66، `prepareDailyIconShortcutsPlugin` 67، `prepareDailyIconAlarmReceiver` 68، `prepareAppIconPlugin` 69، `prepareAnimatedIconWidget` 70+).
+3. اگر فایل plugin است، ثبت `registerPlugin(...)` در `prepareMainActivity` (خطوط 192–252؛ الگو در 244–245 برای `KotlinVoicePlugin`).
+4. افزودن نام فایل به آرایهٔ `generatedFiles` در `tests/prepare-android-generators.test.mjs:21–31` (تست تولید دوبارهٔ یکسان را اجرا می‌کند).
+
+### 10.4 اجرای واقعی تست‌ها و قراردادهای Voice
+
+**اجرای واقعی (در `/tmp/dash`، بدون تغییر ریپو):**
+```text
+$ node --import ./tests/ts-loader.mjs --test tests/*.test.mjs
+# tests 493
+# suites 103
+# pass 493
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 70734.909136
+EXIT=0 DUR=71s   (زمان کل شامل زمان ثبت)
+```
+- **تست fail‌شده:** هیچ‌کدام (۰).
+- نصب قبلی با `npm install --ignore-scripts` (۱۹۱ بسته، ۳۳ ثانیه) در `/tmp/dash` انجام شد (بدون `package-lock.json` در ریپو). `bun` نصب نیست؛ بنابراین نسخه‌ها با `bun.lock` ممکن است کمی متفاوت باشند.
+
+**قراردادهای تست‌های خواسته‌شده:**
+| تست | تعداد assert/سرفصل (خروجی grep) | قرارداد کلیدی enforce‌شده |
+|---|---|---|
+| `prepare-android-generators.test.mjs` (780 خط) | تولید و ثبات ۹ فایل (`generatedFiles`, خط 21–31)؛ assertهای `assert.match` روی سورس Java/Kotlin تولیدی | نام کلاس‌ها (`AndroidRuntimePermissionsPlugin`، `AlwaysOnVoiceService`، `VoiceAudioDsp`، `KotlinVoicePlugin`)، `@CapacitorPlugin(name="KotlinVoice")`، متدهای plugin، `File(filesDir,"sherpa_models")`، layoutهای Sherpa |
+| `always-on-vosk-contract.test.mjs` (324 خط) | assert روی `reload()` → `useVosk()` (خط 28)، `alwaysOnEngine="vosk"` (33)، ثابت‌های probe (`WAKE_PARTIAL_PROBE_INTERVAL_MS = 48L`، `COMMAND_PARTIAL_PROBE_INTERVAL_MS = 64L`، `SILENCE_END_STABLE_PARTIAL_MS = 160L`، `STALE`)، `ClosedVoiceDispatch.prewarm` بدون `send(payload)` (80)، `STATES_CACHE_TTL_MS = 6000L` (73) | Vosk انحصاری برای always-on، تأخیر partial/wake، و ارسال closed-dispatch بدون transcript در لاگ |
+| `always-on-voice-range.test.mjs` (84 خط) | `PRE_ROLL_FRAMES = 12` (22)، `SPEECH_ONSET_FRAMES = 2` (20)، `SILENCE_END_STANDARD_MS = 620L` (23)، `maxGain = if (hardwareAgcActive) 3.2 else 10.0` (40)، Silero thresholds `"quiet" -> 0.30f`، `else -> 0.38f`، `"noisy" -> 0.52f` (55–57)، `AudioTrack.MODE_STATIC` و `RINGER_MODE_SILENT` (72–73) | بازه‌های far-field، onset، pre-roll، chime و سکوت |
+| `speaker-verification.test.mjs` (129 خط) | `SpeakerEmbeddingExtractor`، `SpeakerEmbeddingManager`، `isValidOnnxHeader`، `installModel`، `deleteModel`، `enrollFromMicrophone`، `verifyUtterance`، `computeEffectiveThreshold`، `release` (22–31)؛ تست runtime `computeSmartSpeakerThreshold` با مقادیر (`farFieldClean >= 0.34 && tvPlaying <= 0.62`، خط 127) | **تست fail-closed وجود ندارد**: هیچ assert روی `verified=false` وقتی مدل/پروفایل خالی است دیده نشد. این با بند D-5 در بخش ۸ هم‌خوان است |
+| `apk-size-budget.test.mjs` (212 خط) | تحلیلگر ZIP واقعی روی ZIP ساختگی (`deflateRawSync`، خط 6)؛ bucketهای `web-chunks`/`native:arm64-v8a`/`dex`/`res`؛ `libvosk.so` و `libjnidispatch.so (JNA)` برای برچسب؛ `findBudgetViolations` با `maxWebSharePercent`/`maxApkBytes` | بودجه حجم APK روی ZIP ساختگی؛ **APK واقعی بیلد نشده است** |
+| `voice-fallback-recovery.test.mjs` (201 خط) | import مستقیم از `features/iot/hooks/voiceRecognitionHelpers.ts` و `prepareClosedVoiceDispatch`؛ assertهای `foldPersianPhoneticFallback("چراغ غرفه")=="چراق قرفه"`، `areVoiceWordsEquivalent(...,{exact:true})===false`، `splitGluedPersianTokens("چراغروشن")=="چراغ روشن"`، ambiguity block (`matched=false` و `calls.length===0`) | **runtime واقعی TS** روی تطبیق فارسی؛ بخش Java فقط regex است |
+
+**ابزار تست Java/Kotlin:** `package.json` هیچ `junit`، `robolectric`، `kotlinc`، `javac`، `gradle test` یا `testDebugUnitTest` ندارد (grep صفر روی `package.json`، `scripts/`، `tests/`). بنابراین **تست‌های native فقط static contract (regex روی سورس تولیدی)** هستند؛ کامپایل یا اجرای Java/Kotlin در CI فعلی انجام نمی‌شود. تنها تأیید کامپایل، `assembleRelease` در `ota-release.yml` (tag `native-v*`) است.
+
+### 10.5 `next.config.ts`، Platform Gating و وضعیت Git
+
+**`next.config.ts` (۱۶۰ خط) — بخش‌های مهم:**
+- `reactCompiler: !isDevServer` (خط 24).
+- `turbopack` و `experimental.turbopack*` فقط در production (خطوط 49–76).
+- `images.unoptimized: true` (خط 98) و remote patterns (خط ~120).
+- **`output`** (خط 126–130): `undefined` در dev؛ `"export"` اگر `GITHUB_PAGES==="true"` یا `CAPACITOR_BUILD==="true"`؛ در غیر این صورت `"standalone"`.
+- `transpilePackages: ["motion"]` (خط 139).
+- `webpack` hook (خط 132) برای `!dev && isServer` و ابزارهای داخلی.
+- **`basePath`/`assetPrefix`/`trailingSlash`** (خط 154–156): فقط اگر `GITHUB_PAGES==="true"`؛ `basePath = "/Home-Control-Dashboard"`.
+- **Headers:** `grep "headers"` در `next.config.ts` صفر؛ **Service worker/PWA:** `grep "pwa|serwist|workbox"` صفر در `next.config.ts`؛ هیچ PWA plugin تعریف نشده.
+
+**Platform gating (grep واقعی `isNative|getPlatform|isPluginAvailable|dynamic(|isNativePlatform` در پوشه‌های voice):**
+| فایل | نوع gate | خط |
+|---|---|---|
+| `features/iot/hooks/useVoiceCommand.ts` | `isCapacitorNativePlatform()` + `getCapacitorPlatform()`؛ سپس `import("./iosVoiceRecognitionHelpers")` یا `import("./androidVoiceRecognitionHelpers")` (dynamic import) | 2، 33، 46–56 |
+| `features/settings/components/voice-commands-section/VoiceCommandsSection.tsx` | `useIsAndroidNative()` و `canUseVoice`؛ `{isAndroidNative && canUseVoice && <SpeechModelManager />}` | 7، 15، 106 |
+| `features/settings/components/voice-commands-section/SpeechModelManager.tsx` | `isAndroidNativeRuntime()` (خط 102)؛ `if (!isAndroid) return;` (115) و `if (!isAndroid) return null;` (195)؛ **`AlwaysOnVoiceCard` و `SpeakerVerificationDisclosure` داخل همین کامپوننت رندر می‌شوند** (554–555) | 102، 115، 195، 554–555 |
+| `features/settings/components/voice-commands-section/AlwaysOnVoiceCard.tsx` | بدون gate پلتفرم مستقیم؛ فقط از `@/lib/capacitor/android-permissions` استفاده می‌کند (25) و کارت فقط از طریق `SpeechModelManager` (Android) نمایش داده می‌شود | 25–26 |
+| `features/settings/components/android-section/AndroidDeviceInfoCard.tsx` | `Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android"` | 37 |
+| `features/settings/components/ota-section/AndroidDownloadCard.tsx` | `isCapacitorNativePlatform()` | 116–118 |
+| `lib/audio/voiceAudioWorklet.ts` | **بدون gate پلتفرمی** (وب و native هر دو) | — |
+| `components/MasterHeader/VoiceCommandButton/*` | **بدون** `isNative` در grep؛ ولی `useVoiceCommand` در `features/iot/hooks` که سشن را بر اساس پلتفرم می‌سازد | — |
+
+**دسترسی وب به کد Android/iOS:** `useVoiceCommand.ts` هر دو helper را با **dynamic import** می‌آورد (خطوط 46–56)، پس روی وب bundle آن‌ها به‌صورت lazy جدا می‌شود. کارت‌های Android در `SpeechModelManager` که خودش تنها روی Android رندر می‌شود، در وب `null` برمی‌گردد (خط 195) اما **ماژول آن توسط `VoiceCommandsSection` به‌صورت static import است** (خط ~7، 38)، یعنی کد آن در bundle وب هست ولی رندر نمی‌شود. این نشت bundle است (هم‌خوان با D-10 در بخش ۸).
+
+**Git check نهایی:** پس از نوشتن این بخش، `git status --short` باید فقط `Dashboard/VOICE_AI_PHASE0_AUDIT.md` را نشان دهد (نتیجه در خروجی نهایی کامیت ثبت شد).
+
+**بازبینی سکرت:** در این بخش هیچ مقدار `.env`، keystore، token، URL دارای credential یا IP خصوصی ثبت نشده است؛ آدرس `ws://…:81` به‌صورت placeholder آمده است.
