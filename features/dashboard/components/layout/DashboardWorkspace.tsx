@@ -6,12 +6,13 @@ import { PageTransition } from "@/components/animate-ui/primitives/effects/page-
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { canAccessWorkspaceView, filterVisibleGroupsForUser, useAuthStore } from "@/features/auth";
+import { filterVisibleMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import {
   useDashboardActions,
   useDashboardStatus,
 } from "@/features/dashboard/context/DashboardContext";
-import type { WorkspaceDisplayMode } from "@/features/iot";
-import { useIoTStore, usePreferencesStore, WorkspaceSkeleton } from "@/features/iot";
+import type { Macro, WorkspaceDisplayMode } from "@/features/iot";
+import { useBridgeAuthUser, useIoTStore, usePreferencesStore, WorkspaceSkeleton } from "@/features/iot";
 import { useWorkspaceSwipe } from "../../hooks/useWorkspaceSwipe";
 import { scheduleFrequentWorkspacePrefetch } from "./preloadWorkspaceSection";
 import {
@@ -105,6 +106,8 @@ interface HomeWorkspaceMainContentProps {
   groupsOrder: string[];
   selectedGroupFilter: string | null;
   animationsEnabled: boolean;
+  workspaceMacros: Macro[];
+  handleExecuteMacro: (macro: Macro) => void;
 }
 
 const HomeWorkspaceMainContent = React.memo(function HomeWorkspaceMainContent({
@@ -116,6 +119,8 @@ const HomeWorkspaceMainContent = React.memo(function HomeWorkspaceMainContent({
   groupsOrder,
   selectedGroupFilter,
   animationsEnabled,
+  workspaceMacros,
+  handleExecuteMacro,
 }: HomeWorkspaceMainContentProps) {
   const {
     handleGroupColsChange,
@@ -180,6 +185,8 @@ const HomeWorkspaceMainContent = React.memo(function HomeWorkspaceMainContent({
             handleUpdateSegmentAutoOff={handleUpdateSegmentAutoOff}
             handleUpdateSegmentRule={handleUpdateSegmentRule}
             handleSetupPlaceholder={handleSetupPlaceholder}
+            workspaceMacros={workspaceMacros}
+            handleExecuteMacro={handleExecuteMacro}
           />
         </ErrorBoundary>
       </div>
@@ -189,6 +196,7 @@ const HomeWorkspaceMainContent = React.memo(function HomeWorkspaceMainContent({
 
 export default function DashboardWorkspace() {
   const { isCheckingCloudConfig } = useDashboardStatus();
+  const { handleExecuteMacro } = useDashboardActions();
 
   const activeUser = useAuthStore((s) => s.session?.user ?? null);
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
@@ -197,6 +205,12 @@ export default function DashboardWorkspace() {
 
   const segments = useIoTStore((s) => s.segments);
   const compositeDevices = useIoTStore((s) => s.compositeDevices);
+  const macros = useIoTStore((s) => s.macros);
+  const bridgeUser = useBridgeAuthUser();
+  const workspaceMacros = useMemo(
+    () => filterVisibleMacros(macros, { bridgeUser, segments, compositeDevices }),
+    [bridgeUser, compositeDevices, macros, segments],
+  );
   const segmentsLength = segments.length + compositeDevices.length;
 
   const selectedGroupFilter = useIoTStore((s) => s.selectedGroupFilter);
@@ -299,6 +313,10 @@ export default function DashboardWorkspace() {
               groupsOrder={visibleGroupsOrder}
               selectedGroupFilter={selectedGroupFilter}
               animationsEnabled={animationsEnabled}
+              workspaceMacros={workspaceMacros}
+              handleExecuteMacro={(macro) => {
+                void handleExecuteMacro(macro, "scene");
+              }}
             />
           </div>
         </div>

@@ -165,7 +165,7 @@ function GroupHeader({
                 </Tooltip>
               ) : (
                 <span className="hidden @xs/group:inline-flex items-center text-xs font-normal tabular-nums text-text-muted shrink-0">
-                  · {segmentCount} قطعه
+                  · {segmentCount} مورد
                 </span>
               )}
             </div>

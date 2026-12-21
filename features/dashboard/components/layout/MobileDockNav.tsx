@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/hugeicons-groups/navigation";
 import { ChevronLeft, Mic, PanelRightClose, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { Workflow } from "@/components/ui/hugeicons-groups/welcome";
-import { filterVisibleMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
+import { filterFooterMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import {
   AUTOMATIONS_TABS,
@@ -225,7 +225,7 @@ function MobileDockNav() {
   );
 
   const visibleMacros = useMemo(
-    () => filterVisibleMacros(macros, { bridgeUser, segments, compositeDevices }),
+    () => filterFooterMacros(macros, { bridgeUser, segments, compositeDevices }),
     [bridgeUser, compositeDevices, macros, segments],
   );
 

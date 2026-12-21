@@ -1,4 +1,4 @@
-import type { SegmentRule } from "@/features/iot/hooks/store/types";
+import type { Macro, SegmentRule } from "@/features/iot/hooks/store/types";
 
 export interface IoTWorkspaceProps {
   groupsOrder: string[];
@@ -20,4 +20,6 @@ export interface IoTWorkspaceProps {
   handleUpdateSegmentAutoOff: (id: string, autoOff: number) => void;
   handleUpdateSegmentRule?: (id: string, rule: SegmentRule) => void;
   handleSetupPlaceholder: (id: string) => void;
+  workspaceMacros?: Macro[];
+  handleExecuteMacro?: (macro: Macro) => void;
 }

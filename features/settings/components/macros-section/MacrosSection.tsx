@@ -8,6 +8,7 @@ import { DeleteButton } from "@/components/ui/delete-button";
 import { Edit2, Info } from "@/components/ui/hugeicons-groups/controls";
 import { Plus } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { MacroGlyph } from "@/features/dashboard";
 import {
   clampPwmResolution,
@@ -32,15 +33,27 @@ export default function MacrosSection() {
   const macros = useIoTStore((state) => state.macros);
   const setMacros = useIoTStore((state) => state.setMacros);
   const segments = useIoTStore((state) => state.segments);
+  const groupsOrder = useIoTStore((state) => state.groupsOrder);
   const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
   const showToast = useIoTStore((state) => state.showToast);
 
   const outputs = segments.filter((segment) => isControllableMacroOutput(segment));
+  const groupOptions = Array.from(
+    new Set([
+      ...groupsOrder,
+      ...segments.flatMap((segment) => [segment.group, ...(segment.extraGroups ?? [])]),
+      ...macros.map((macro) => macro.group).filter((value): value is string => Boolean(value)),
+    ]),
+  )
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b, "fa"));
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formError, setFormError] = useState("");
   const [title, setTitle] = useState("");
   const [icon, setIcon] = useState("");
+  const [group, setGroup] = useState("");
   const [actions, setActions] = useState<DraftMacroAction[]>([]);
   const [actionOrderAnnouncement, setActionOrderAnnouncement] = useState("");
 
@@ -49,6 +62,7 @@ export default function MacrosSection() {
     setFormError("");
     setTitle("");
     setIcon("");
+    setGroup("");
     setActions([]);
     setActionOrderAnnouncement("");
   };
@@ -58,6 +72,7 @@ export default function MacrosSection() {
     setFormError("");
     setTitle("");
     setIcon("");
+    setGroup(groupOptions[0] ?? "");
     setActions([]);
     setActionOrderAnnouncement("");
   };
@@ -67,6 +82,7 @@ export default function MacrosSection() {
     setFormError("");
     setTitle(macro.title);
     setIcon(macro.icon ?? "");
+    setGroup(macro.group ?? "");
     setActions(macro.actions.map((action) => ({ ...action, draftId: crypto.randomUUID() })));
     setActionOrderAnnouncement("");
   };
@@ -169,6 +185,7 @@ export default function MacrosSection() {
     };
 
     if (icon.trim()) macroDraft.icon = icon.trim();
+    if (group.trim()) macroDraft.group = group.trim();
 
     const macro = normalizeMacroRecord(macroDraft);
 
@@ -285,6 +302,26 @@ export default function MacrosSection() {
                   allowCustomText
                   inputId="custom-macro-icon"
                 />
+                <div className="space-y-1.5">
+                  <label htmlFor="custom-macro-group" className="block text-xs font-semibold leading-snug text-text-primary">
+                    نمایش در گروه
+                  </label>
+                  <Select
+                    id="custom-macro-group"
+                    dir="rtl"
+                    value={group}
+                    onChange={(event) => setGroup(event.target.value)}
+                    className="min-h-10 w-full min-w-0 rounded-xl"
+                  >
+                    <option value="">فقط از فوتر / منوی سفارشی</option>
+                    {groupOptions.map((groupName) => (
+                      <option key={groupName} value={groupName}>{groupName}</option>
+                    ))}
+                  </Select>
+                  <p className="text-[11px] leading-5 text-text-muted">
+                    با انتخاب گروه، دکمه کنار سگمنت‌های همان گروه نمایش داده می‌شود و از فوتر حذف خواهد شد.
+                  </p>
+                </div>
               </div>
 
               <div className="space-y-3 border-t border-border-color/80 pt-4">
