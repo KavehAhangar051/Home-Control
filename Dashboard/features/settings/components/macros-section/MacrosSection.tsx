@@ -357,25 +357,30 @@ export default function MacrosSection() {
                   </Select>
                   {isCreatingGroup ? (
                     <div className="flex flex-col gap-2 sm:flex-row">
-                      <Input
-                        id="custom-macro-new-group"
-                        value={newGroupName}
-                        maxLength={40}
-                        autoFocus
-                        onChange={(event) => {
-                          setNewGroupName(event.target.value);
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <label htmlFor="custom-macro-new-group" className="sr-only">
+                          نام گروه جدید
+                        </label>
+                        <Input
+                          id="custom-macro-new-group"
+                          value={newGroupName}
+                          maxLength={40}
+                          autoFocus
+                          onChange={(event) => {
+                            setNewGroupName(event.target.value);
 
-                          if (formError) setFormError("");
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") {
-                            event.preventDefault();
-                            createMacroGroup();
-                          }
-                        }}
-                        placeholder="مثال: سناریوها"
-                        className="min-h-10 min-w-0 flex-1 text-base sm:text-sm"
-                      />
+                            if (formError) setFormError("");
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") {
+                              event.preventDefault();
+                              createMacroGroup();
+                            }
+                          }}
+                          placeholder="مثال: سناریوها"
+                          className="min-h-10 w-full min-w-0 text-base sm:text-sm"
+                        />
+                      </div>
                       <div className="flex gap-2">
                         <Button
                           type="button"
@@ -393,6 +398,7 @@ export default function MacrosSection() {
                           onClick={() => {
                             setIsCreatingGroup(false);
                             setNewGroupName("");
+                            setFormError("");
                           }}
                           className="min-h-10"
                         >
@@ -405,7 +411,10 @@ export default function MacrosSection() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => setIsCreatingGroup(true)}
+                      onClick={() => {
+                        setFormError("");
+                        setIsCreatingGroup(true);
+                      }}
                       className="min-h-9 w-full justify-center text-xs"
                     >
                       <Plus className="size-3.5" aria-hidden="true" />
