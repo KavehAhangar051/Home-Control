@@ -356,8 +356,9 @@ export const useAuthStore = create<AuthStoreState>()(
 
       if (revision !== authRevision) return;
 
-      if (!ticket) void saveTabSession(null);
-
+      // A null ticket can mean temporary WebView IndexedDB/Crypto unavailability, not that
+      // the persisted session is absent. Do not erase the only recoverable login ticket here;
+      // readTabSession intentionally treats storage failures as an unreadable ticket.
       if (!result.ok || !result.data) {
         set({
           isCheckingStatus: false,
