@@ -189,6 +189,9 @@ export default function MacrosSection() {
     );
 
     if (existingGroup) {
+      setGroupsOrder((current) =>
+        current.includes(existingGroup) ? current : [...current, existingGroup],
+      );
       setGroup(existingGroup);
     } else {
       setGroupsOrder((current) => [...current, name]);
