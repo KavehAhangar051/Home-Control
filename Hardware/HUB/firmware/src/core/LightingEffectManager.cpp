@@ -269,8 +269,18 @@ void LightingEffectManager::applyHardwareBlink(Slot& slot, bool on, bool notifyR
 
 void LightingEffectManager::applyHardwareFadeDuty(Slot& slot, uint16_t duty) {
   if (_pinManager == nullptr || slot.lastAppliedDuty == duty) return;
+  if (!_pinManager->setPinAnalogValue(slot.pin, duty)) return;
   slot.lastAppliedDuty = duty;
-  _pinManager->setPinAnalogValue(slot.pin, duty);
+
+  // Fade changes bypass PinStateChangedEvent while the effect is running. Publish
+  // coalesced PWM telemetry so the dashboard can render the live ramp, not only
+  // the final state when the effect ends.
+  if (_eventBus != nullptr) {
+    const int16_t analogValue = static_cast<int16_t>(duty);
+    const uint8_t resolution = _pinManager->getPinPwmResolution(slot.pin);
+    LightingEffectTickEvent tickEvt{slot.pin, analogValue, resolution, duty > 0U};
+    _eventBus->postCoalesced(tickEvt, static_cast<uint32_t>(slot.pin) + 1U, EventPriority::Low);
+  }
 }
 
 void LightingEffectManager::finishSlot(int slotIdx, bool applyEndBehavior, LightingEffectEndBehavior endOverride) {
