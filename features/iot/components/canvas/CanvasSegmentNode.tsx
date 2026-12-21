@@ -506,12 +506,10 @@ export default React.memo(function CanvasSegmentNode({
   }, [isSelected]);
 
   const handleToggleShapePanel = useCallback(() => {
-    if (!isSelected) {
-      setIsShapeToolbarOpen(true);
-      onSelect(nodeId);
-      return;
-    }
+    if (!isSelected) onSelect(nodeId);
 
+    // Pointer-down can select the node before click fires (especially on touch).
+    // Toggle from the toolbar's own state so that selection never cancels its first open.
     setIsShapeToolbarOpen((open) => !open);
   }, [isSelected, nodeId, onSelect]);
 
