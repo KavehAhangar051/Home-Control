@@ -8,7 +8,12 @@ import {
 
 describe("free canvas custom button placement", () => {
   it("allocates independent canvas nodes for grouped custom buttons beside segments", () => {
-    const segments = [{ id: "light-1" }, { id: "light-2" }];
+    const segments = [
+      { id: "light-1" },
+      { id: "light-2" },
+      { id: "light-3" },
+      { id: "light-4" },
+    ];
     const macros = [
       { id: "macro-scenes", group: "سناریوها", actions: [] },
       { id: "macro-automation", group: "اتوماسیون‌ها", actions: [] },
@@ -18,6 +23,8 @@ describe("free canvas custom button placement", () => {
 
     assert.ok(nodes[canvasSegmentNodeId("light-1")]);
     assert.ok(nodes[canvasSegmentNodeId("light-2")]);
+    assert.ok(nodes[canvasSegmentNodeId("light-3")]);
+    assert.ok(nodes[canvasSegmentNodeId("light-4")]);
     assert.ok(nodes[canvasMacroNodeId("macro-scenes")]);
     assert.ok(nodes[canvasMacroNodeId("macro-automation")]);
 

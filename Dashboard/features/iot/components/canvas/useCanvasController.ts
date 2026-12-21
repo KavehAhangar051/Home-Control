@@ -342,6 +342,15 @@ export function useCanvasController({
   // Reconcile stored nodes with current groupsOrder & segments without losing saved positions
   React.useEffect(() => {
     const stored = readStoredCanvasNodes(activeSubMode) ?? {};
+    const hasNewMacroNode =
+      activeSubMode === "segments" &&
+      visibleMacros.some((macro) => {
+        const nodeId = canvasMacroNodeId(macro.id);
+
+        return !Object.hasOwn(stored, nodeId) && !Object.hasOwn(nodesRef.current, nodeId);
+      });
+
+    if (hasNewMacroNode) hasInitialFitRef.current = false;
 
     const defaults = buildDefaultCanvasNodes(
       activeSubMode,

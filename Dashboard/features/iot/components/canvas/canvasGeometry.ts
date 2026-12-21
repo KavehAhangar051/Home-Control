@@ -393,8 +393,8 @@ function buildDefaultFreeSegmentNodes(
     tier === "mobile"
       ? 2
       : tier === "tablet"
-        ? Math.min(3, Math.max(2, Math.ceil(Math.sqrt(totalItems))))
-        : Math.min(4, Math.max(2, Math.ceil(Math.sqrt(totalItems))));
+        ? Math.min(3, Math.max(2, Math.ceil(Math.sqrt(segments.length))))
+        : Math.min(4, Math.max(2, Math.ceil(Math.sqrt(segments.length))));
 
   const cardWidth = tier === "mobile" ? 164 : tier === "tablet" ? 192 : 224;
   const cardHeight = tier === "mobile" ? 128 : 144;
