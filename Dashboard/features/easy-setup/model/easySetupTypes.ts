@@ -24,6 +24,7 @@ export type EasySetupNodeKind =
   | "lighting"
   | "segment_input"
   | "segment_output"
+  | "custom_group"
   | "composite_device"
   | "aux_node"
   | "hw_module"
@@ -31,9 +32,36 @@ export type EasySetupNodeKind =
 
 export type EasySetupTone = "accent" | "success" | "warning" | "danger" | "neutral";
 
+export type EasySetupFrameColor = "yellow" | "accent" | "green" | "red" | "purple" | "neutral";
+
+export type EasySetupFrameLineStyle = "dashed" | "dotted" | "solid";
+
 export interface EasySetupNodePosition {
   x: number;
   y: number;
+}
+
+export interface EasySetupRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface EasySetupFrame extends EasySetupRect {
+  id: string;
+  title: string;
+  color: EasySetupFrameColor;
+  lineStyle: EasySetupFrameLineStyle;
+  note?: string;
+}
+
+export interface EasySetupCustomGroup {
+  id: string;
+  title: string;
+  color: EasySetupFrameColor;
+  memberSegmentIds: string[];
+  description?: string;
 }
 
 export interface EasySetupNode {
@@ -57,6 +85,10 @@ export interface EasySetupNode {
   isAnalog?: boolean;
   isLighting?: boolean;
   actionCount?: number;
+  allDigital?: boolean;
+  memberCount?: number;
+  memberActiveCount?: number;
+  groupColor?: EasySetupFrameColor;
 }
 
 export type EasySetupEdgeBindingKind =
@@ -66,6 +98,7 @@ export type EasySetupEdgeBindingKind =
   | "lighting_segment"
   | "automation_segment"
   | "automation_macro"
+  | "custom_group_segment"
   | "aux_segment"
   | "hw_segment"
   | "composite_segment"
@@ -98,6 +131,7 @@ export interface BuildEasySetupGraphInput {
   macros: readonly Macro[];
   voiceCommands: readonly VoiceCommand[];
   automations: readonly Automation[];
+  customGroups?: readonly EasySetupCustomGroup[];
   flasher: LightingEngineSnapshot;
   pinsState: ReadonlyMap<string, boolean>;
   pinsAnalog: ReadonlyMap<string, number>;

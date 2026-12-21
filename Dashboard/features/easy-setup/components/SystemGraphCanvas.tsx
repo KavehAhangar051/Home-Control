@@ -8,17 +8,23 @@ import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-red
 import { CanvasViewportControls } from "@/components/ui/canvas-viewport-controls";
 import {
   Activity,
+  Boxes,
   ClockIcon,
+  Copy,
   Cpu,
+  Frame,
   Globe,
+  Hand,
   Lightbulb,
   Lock,
+  MousePointerClick,
   Play,
   Power,
   Scissors,
   SlidersHorizontal,
   Sparkles,
   Square,
+  Trash2,
   Unlock,
   X,
 } from "@/components/ui/dashboard-direct-icons";
@@ -31,23 +37,54 @@ import { NodePerimeterSpark, useIoTStore, useSheetViewportGestures } from "@/fea
 import { SPRING_BOUNCE } from "@/lib/ease";
 import { buildCanvasBezierPath } from "@/lib/graph-canvas-geometry";
 import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
-import type { EasySetupEdge, EasySetupGraph, EasySetupNode } from "../model/easySetupTypes";
+import type {
+  EasySetupEdge,
+  EasySetupFrame,
+  EasySetupGraph,
+  EasySetupNode,
+  EasySetupNodePosition,
+  EasySetupRect,
+} from "../model/easySetupTypes";
+import {
+  getFrameColorMeta,
+  getFrameLineStyleClass,
+  getNodeIdsInsideFrame,
+  getNodesInMarqueeRect,
+  MIN_FRAME_HEIGHT,
+  MIN_FRAME_WIDTH,
+  normalizeRect,
+} from "../model/easySetupWorkspaceMeta";
 import { canConnectEasySetupPorts } from "../model/systemGraphBuilder";
 
 interface SystemGraphCanvasProps {
   graph: EasySetupGraph;
-  selectedNodeId: string | null;
+  frames: readonly EasySetupFrame[];
+  selectedNodeIds: readonly string[];
+  selectedFrameId: string | null;
   selectedEdgeId: string | null;
-  onSelectNode: (nodeId: string | null) => void;
+  onSelectNodes: (nodeIds: string[]) => void;
+  onSelectFrame: (frameId: string | null) => void;
   onSelectEdge: (edgeId: string | null) => void;
-  onMoveNode: (nodeId: string, x: number, y: number) => void;
+  onMoveNodesBatch: (updates: ReadonlyArray<{ id: string; x: number; y: number }>) => void;
+  onMoveFrame: (
+    frameId: string,
+    x: number,
+    y: number,
+    nodeUpdates: ReadonlyArray<{ id: string; x: number; y: number }>,
+  ) => void;
+  onResizeFrame: (frameId: string, width: number, height: number) => void;
   onConnect: (source: EasySetupNode, target: EasySetupNode) => boolean;
   onDisconnectEdge: (edge: EasySetupEdge) => void;
   onTogglePin: (pin: string) => void;
+  onSetCustomGroupAllState: (groupId: string, state: boolean) => void;
   onExecuteMacro: (macroId: string) => void;
   onToggleFlasher: () => void;
   onToggleAutomation: (automationId: string) => void;
   onOpenBoardRules: (segmentId: string) => void;
+  onCreateFrameFromSelection: () => void;
+  onCreateCustomGroupFromSelection: () => void;
+  onDuplicateSelectedBlock: () => void;
+  onDeleteSelectedBlock: () => void;
 }
 
 interface WireDraftState {
@@ -56,6 +93,8 @@ interface WireDraftState {
   worldY: number;
   snappedTargetId: string | null;
 }
+
+type InteractionMode = "select" | "pan";
 
 const STOP_POINTER_DOWN = (e: React.PointerEvent) => e.stopPropagation();
 
@@ -81,6 +120,8 @@ function resolveNodeIcon(node: EasySetupNode) {
       return node.isAnalog ? Activity : SlidersHorizontal;
     case "segment_output":
       return node.isLighting ? Lightbulb : Power;
+    case "custom_group":
+      return Boxes;
     case "aux_node":
     case "hw_module":
       return Cpu;
@@ -93,18 +134,28 @@ function resolveNodeIcon(node: EasySetupNode) {
 
 export function SystemGraphCanvas({
   graph,
-  selectedNodeId,
+  frames,
+  selectedNodeIds,
+  selectedFrameId,
   selectedEdgeId,
-  onSelectNode,
+  onSelectNodes,
+  onSelectFrame,
   onSelectEdge,
-  onMoveNode,
+  onMoveNodesBatch,
+  onMoveFrame,
+  onResizeFrame,
   onConnect,
   onDisconnectEdge,
   onTogglePin,
+  onSetCustomGroupAllState,
   onExecuteMacro,
   onToggleFlasher,
   onToggleAutomation,
   onOpenBoardRules,
+  onCreateFrameFromSelection,
+  onCreateCustomGroupFromSelection,
+  onDuplicateSelectedBlock,
+  onDeleteSelectedBlock,
 }: SystemGraphCanvasProps) {
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const reduceMotion = useDashboardReducedMotion();
@@ -115,22 +166,69 @@ export function SystemGraphCanvas({
   const [viewport, setViewport] = useState({ x: 24, y: 24, zoom: 0.88 });
   const viewportRefState = useRef(viewport);
   const [isLocked, setIsLocked] = useState(false);
+  const [interactionMode, setInteractionMode] = useState<InteractionMode>("select");
 
-  const [transientPos, setTransientPos] = useState<{ id: string; x: number; y: number } | null>(
-    null,
+  const [transientNodePos, setTransientNodePos] = useState<Map<string, EasySetupNodePosition>>(
+    () => new Map(),
   );
+  const [transientFrameRect, setTransientFrameRect] = useState<{
+    id: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const [marqueeRect, setMarqueeRect] = useState<EasySetupRect | null>(null);
 
   const [connectingSourceId, setConnectingSourceId] = useState<string | null>(null);
   const [wireDraft, setWireDraft] = useState<WireDraftState | null>(null);
   const didInitialFitRef = useRef(false);
 
-  const dragNodeRef = useRef<{
-    id: string;
+  const dragNodesRef = useRef<{
+    startClientX: number;
+    startClientY: number;
+    items: Array<{ id: string; initX: number; initY: number }>;
+  } | null>(null);
+
+  const dragFrameRef = useRef<{
+    frameId: string;
     startClientX: number;
     startClientY: number;
     initX: number;
     initY: number;
+    width: number;
+    height: number;
+    enclosed: Array<{ id: string; initX: number; initY: number }>;
   } | null>(null);
+
+  const resizeFrameRef = useRef<{
+    frameId: string;
+    startClientX: number;
+    startClientY: number;
+    initX: number;
+    initY: number;
+    initWidth: number;
+    initHeight: number;
+  } | null>(null);
+
+  const marqueeDragRef = useRef<{
+    startWorldX: number;
+    startWorldY: number;
+    additive: boolean;
+    baseSelectedIds: string[];
+  } | null>(null);
+
+  const latestNodePosRef = useRef<Map<string, EasySetupNodePosition>>(new Map());
+  const latestFrameRectRef = useRef<{
+    id: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const latestMarqueeRef = useRef<EasySetupRect | null>(null);
+
+  const selectedSet = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
 
   const {
     worldPlaneRef,
@@ -148,37 +246,70 @@ export function SystemGraphCanvas({
     setViewportTransient: setViewport,
     isLocked,
     onBackgroundClick: () => {
-      onSelectNode(null);
+      onSelectNodes([]);
+      onSelectFrame(null);
       onSelectEdge(null);
       setConnectingSourceId(null);
     },
   });
 
   const nodes = useMemo(() => {
-    if (!transientPos) return graph.nodes;
+    if (transientNodePos.size === 0) return graph.nodes;
+    return graph.nodes.map((node) => {
+      const override = transientNodePos.get(node.id);
+      return override ? { ...node, x: override.x, y: override.y } : node;
+    });
+  }, [graph.nodes, transientNodePos]);
 
-    return graph.nodes.map((node) =>
-      node.id === transientPos.id ? { ...node, x: transientPos.x, y: transientPos.y } : node,
+  const renderedFrames = useMemo(() => {
+    if (!transientFrameRect) return frames;
+    return frames.map((frame) =>
+      frame.id === transientFrameRect.id
+        ? {
+            ...frame,
+            x: transientFrameRect.x,
+            y: transientFrameRect.y,
+            width: transientFrameRect.width,
+            height: transientFrameRect.height,
+          }
+        : frame,
     );
-  }, [graph.nodes, transientPos]);
+  }, [frames, transientFrameRect]);
 
   const nodeMap = useMemo(() => {
     const map = new Map<string, EasySetupNode>();
-
     for (const node of nodes) {
       map.set(node.id, node);
     }
-
     return map;
   }, [nodes]);
 
+  const selectedNodesList = useMemo(
+    () => nodes.filter((n) => selectedSet.has(n.id)),
+    [nodes, selectedSet],
+  );
+
+  const selectedOutputCount = useMemo(
+    () => selectedNodesList.filter((n) => n.kind === "segment_output").length,
+    [selectedNodesList],
+  );
+
+  const selectedDuplicableCount = useMemo(
+    () =>
+      selectedNodesList.filter(
+        (n) =>
+          n.kind === "macro" ||
+          n.kind === "voice" ||
+          n.kind === "automation" ||
+          n.kind === "custom_group",
+      ).length,
+    [selectedNodesList],
+  );
+
   const fitCanvasView = useCallback(() => {
     const el = viewportRef.current;
-
-    if (!el || nodes.length === 0) return;
-
+    if (!el || (nodes.length === 0 && frames.length === 0)) return;
     const rect = el.getBoundingClientRect();
-
     if (rect.width <= 80 || rect.height <= 80) return;
 
     let maxRight = 320;
@@ -186,8 +317,11 @@ export function SystemGraphCanvas({
 
     for (const n of nodes) {
       if (n.x + n.width + 48 > maxRight) maxRight = n.x + n.width + 48;
-
       if (n.y + n.height + 48 > maxBottom) maxBottom = n.y + n.height + 48;
+    }
+    for (const f of frames) {
+      if (f.x + f.width + 48 > maxRight) maxRight = f.x + f.width + 48;
+      if (f.y + f.height + 48 > maxBottom) maxBottom = f.y + f.height + 48;
     }
 
     const zoom = Number(
@@ -196,28 +330,21 @@ export function SystemGraphCanvas({
         Math.min(1, Math.min((rect.width - 32) / maxRight, (rect.height - 32) / maxBottom)),
       ).toFixed(2),
     );
-
     const x = Math.max(16, Math.round((rect.width - maxRight * zoom) / 2));
-    const y = 20;
-
-    animateToViewport({ x, y, zoom });
-  }, [animateToViewport, nodes]);
+    animateToViewport({ x, y: 20, zoom });
+  }, [animateToViewport, frames, nodes]);
 
   useEffect(() => {
     if (didInitialFitRef.current || nodes.length === 0) return;
-
     didInitialFitRef.current = true;
     const frame = window.requestAnimationFrame(() => fitCanvasView());
-
     return () => window.cancelAnimationFrame(frame);
   }, [fitCanvasView, nodes.length]);
 
   const toWorldPoint = useCallback(
     (clientX: number, clientY: number) => {
       const rect = viewportRef.current?.getBoundingClientRect();
-
       if (!rect) return { x: 0, y: 0 };
-
       return {
         x: (clientX - rect.left - viewport.x) / viewport.zoom,
         y: (clientY - rect.top - viewport.y) / viewport.zoom,
@@ -226,19 +353,153 @@ export function SystemGraphCanvas({
     [viewport.x, viewport.y, viewport.zoom],
   );
 
-  // Node drag tracking
+  const handleRootPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const target = e.target as HTMLElement | null;
+      const isInteractive = Boolean(target?.closest("[data-block-interactive='true']"));
+      const wantsMarquee =
+        e.button === 0 && !isInteractive && ((interactionMode === "select" && !e.altKey) || e.shiftKey);
+
+      if (wantsMarquee && !isLocked) {
+        e.preventDefault();
+        viewportRef.current?.focus();
+        const pt = toWorldPoint(e.clientX, e.clientY);
+        const additive = e.shiftKey || e.ctrlKey || e.metaKey;
+        marqueeDragRef.current = {
+          startWorldX: pt.x,
+          startWorldY: pt.y,
+          additive,
+          baseSelectedIds: additive ? [...selectedNodeIds] : [],
+        };
+        const initialRect = { x: pt.x, y: pt.y, width: 0, height: 0 };
+        latestMarqueeRef.current = initialRect;
+        setMarqueeRect(initialRect);
+        onSelectFrame(null);
+        onSelectEdge(null);
+        setConnectingSourceId(null);
+        return;
+      }
+
+      handleCanvasPointerDown(e);
+    },
+    [
+      handleCanvasPointerDown,
+      interactionMode,
+      isLocked,
+      onSelectEdge,
+      onSelectFrame,
+      selectedNodeIds,
+      toWorldPoint,
+    ],
+  );
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (e.key === "Escape") {
+        onSelectNodes([]);
+        onSelectFrame(null);
+        onSelectEdge(null);
+        setConnectingSourceId(null);
+        setWireDraft(null);
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && selectedDuplicableCount > 0) {
+        e.preventDefault();
+        onDuplicateSelectedBlock();
+        return;
+      }
+
+      if ((e.key === "Delete" || e.key === "Backspace") && selectedDuplicableCount > 0) {
+        e.preventDefault();
+        onDeleteSelectedBlock();
+      }
+    },
+    [
+      onDeleteSelectedBlock,
+      onDuplicateSelectedBlock,
+      onSelectEdge,
+      onSelectFrame,
+      onSelectNodes,
+      selectedDuplicableCount,
+    ],
+  );
+
+  // Unified pointer move/up tracking for node batch drag, frame drag/resize, marquee select, and wire drag
   useEffect(() => {
     const handleMove = (e: PointerEvent) => {
-      if (dragNodeRef.current) {
-        const drag = dragNodeRef.current;
+      if (dragNodesRef.current) {
+        const drag = dragNodesRef.current;
         const dx = (e.clientX - drag.startClientX) / viewport.zoom;
         const dy = (e.clientY - drag.startClientY) / viewport.zoom;
+        const nextMap = new Map<string, EasySetupNodePosition>();
+        for (const item of drag.items) {
+          nextMap.set(item.id, {
+            x: Math.round(item.initX + dx),
+            y: Math.round(item.initY + dy),
+          });
+        }
+        latestNodePosRef.current = nextMap;
+        setTransientNodePos(nextMap);
+      }
 
-        setTransientPos({
-          id: drag.id,
+      if (dragFrameRef.current) {
+        const drag = dragFrameRef.current;
+        const dx = (e.clientX - drag.startClientX) / viewport.zoom;
+        const dy = (e.clientY - drag.startClientY) / viewport.zoom;
+        const nextFrameRect = {
+          id: drag.frameId,
           x: Math.round(drag.initX + dx),
           y: Math.round(drag.initY + dy),
-        });
+          width: drag.width,
+          height: drag.height,
+        };
+        latestFrameRectRef.current = nextFrameRect;
+        setTransientFrameRect(nextFrameRect);
+
+        const nextNodes = new Map<string, EasySetupNodePosition>();
+        for (const item of drag.enclosed) {
+          nextNodes.set(item.id, {
+            x: Math.round(item.initX + dx),
+            y: Math.round(item.initY + dy),
+          });
+        }
+        latestNodePosRef.current = nextNodes;
+        setTransientNodePos(nextNodes);
+      }
+
+      if (resizeFrameRef.current) {
+        const resize = resizeFrameRef.current;
+        const dx = (e.clientX - resize.startClientX) / viewport.zoom;
+        const dy = (e.clientY - resize.startClientY) / viewport.zoom;
+        const nextFrameRect = {
+          id: resize.frameId,
+          x: resize.initX,
+          y: resize.initY,
+          width: Math.max(MIN_FRAME_WIDTH, Math.round(resize.initWidth + dx)),
+          height: Math.max(MIN_FRAME_HEIGHT, Math.round(resize.initHeight + dy)),
+        };
+        latestFrameRectRef.current = nextFrameRect;
+        setTransientFrameRect(nextFrameRect);
+      }
+
+      if (marqueeDragRef.current) {
+        const mDrag = marqueeDragRef.current;
+        const pt = toWorldPoint(e.clientX, e.clientY);
+        const rect = normalizeRect(mDrag.startWorldX, mDrag.startWorldY, pt.x, pt.y);
+        latestMarqueeRef.current = rect;
+        setMarqueeRect(rect);
       }
 
       if (wireDraft) {
@@ -249,11 +510,9 @@ export function SystemGraphCanvas({
 
         for (const candidate of nodes) {
           if (!canConnectEasySetupPorts(source, candidate).ok) continue;
-
           const portX = candidate.x;
           const portY = candidate.y + Math.round(candidate.height / 2);
           const dist = Math.hypot(pt.x - portX, pt.y - portY);
-
           if (dist < bestDist) {
             bestDist = dist;
             snappedTargetId = candidate.id;
@@ -267,27 +526,74 @@ export function SystemGraphCanvas({
     };
 
     const handleUp = () => {
-      if (dragNodeRef.current) {
-        const moved = transientPos;
-        const id = dragNodeRef.current.id;
-        dragNodeRef.current = null;
-        setTransientPos(null);
+      if (dragNodesRef.current) {
+        const updates: Array<{ id: string; x: number; y: number }> = [];
+        for (const [id, pos] of latestNodePosRef.current.entries()) {
+          updates.push({ id, x: pos.x, y: pos.y });
+        }
+        dragNodesRef.current = null;
+        latestNodePosRef.current = new Map();
+        setTransientNodePos(new Map());
+        if (updates.length > 0) {
+          onMoveNodesBatch(updates);
+        }
+      }
 
-        if (moved && moved.id === id) {
-          onMoveNode(id, moved.x, moved.y);
+      if (dragFrameRef.current) {
+        const rect = latestFrameRectRef.current;
+        const frameId = dragFrameRef.current.frameId;
+        const nodeUpdates: Array<{ id: string; x: number; y: number }> = [];
+        for (const [id, pos] of latestNodePosRef.current.entries()) {
+          nodeUpdates.push({ id, x: pos.x, y: pos.y });
+        }
+        dragFrameRef.current = null;
+        latestFrameRectRef.current = null;
+        latestNodePosRef.current = new Map();
+        setTransientFrameRect(null);
+        setTransientNodePos(new Map());
+        if (rect && rect.id === frameId) {
+          onMoveFrame(frameId, rect.x, rect.y, nodeUpdates);
+        }
+      }
+
+      if (resizeFrameRef.current) {
+        const rect = latestFrameRectRef.current;
+        const frameId = resizeFrameRef.current.frameId;
+        resizeFrameRef.current = null;
+        latestFrameRectRef.current = null;
+        setTransientFrameRect(null);
+        if (rect && rect.id === frameId) {
+          onResizeFrame(frameId, rect.width, rect.height);
+        }
+      }
+
+      if (marqueeDragRef.current) {
+        const mDrag = marqueeDragRef.current;
+        const rect = latestMarqueeRef.current;
+        marqueeDragRef.current = null;
+        latestMarqueeRef.current = null;
+        setMarqueeRect(null);
+
+        if (rect && (rect.width >= 6 || rect.height >= 6)) {
+          const hitIds = getNodesInMarqueeRect(graph.nodes, rect);
+          const nextIds = mDrag.additive
+            ? Array.from(new Set([...mDrag.baseSelectedIds, ...hitIds]))
+            : hitIds;
+          onSelectNodes(nextIds);
+        } else if (!mDrag.additive) {
+          onSelectNodes([]);
+          onSelectFrame(null);
+          onSelectEdge(null);
         }
       }
 
       if (wireDraft) {
         const source = nodeMap.get(wireDraft.sourceNodeId);
-
         const target = wireDraft.snappedTargetId
           ? nodeMap.get(wireDraft.snappedTargetId)
           : undefined;
-
         setWireDraft(null);
         setConnectingSourceId(null);
-
         if (source && target) {
           onConnect(source, target);
         }
@@ -296,33 +602,39 @@ export function SystemGraphCanvas({
 
     window.addEventListener("pointermove", handleMove);
     window.addEventListener("pointerup", handleUp);
-
     return () => {
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleUp);
     };
-  }, [nodeMap, nodes, onConnect, onMoveNode, toWorldPoint, transientPos, viewport.zoom, wireDraft]);
+  }, [
+    graph.nodes,
+    nodeMap,
+    nodes,
+    onConnect,
+    onMoveFrame,
+    onMoveNodesBatch,
+    onResizeFrame,
+    onSelectEdge,
+    onSelectFrame,
+    onSelectNodes,
+    toWorldPoint,
+    viewport.zoom,
+    wireDraft,
+  ]);
 
   const draftCurve = useMemo(() => {
     if (!wireDraft) return null;
-
     const source = nodeMap.get(wireDraft.sourceNodeId);
-
     if (!source) return null;
-
     const startX = source.x + source.width;
     const startY = source.y + Math.round(source.height / 2);
-
     const snappedTarget = wireDraft.snappedTargetId
       ? nodeMap.get(wireDraft.snappedTargetId)
       : undefined;
-
     const endX = snappedTarget ? snappedTarget.x : wireDraft.worldX;
-
     const endY = snappedTarget
       ? snappedTarget.y + Math.round(snappedTarget.height / 2)
       : wireDraft.worldY;
-
     return {
       path: buildEdgeCurve(startX, startY, endX, endY).path,
       snapped: Boolean(snappedTarget),
@@ -379,7 +691,6 @@ export function SystemGraphCanvas({
 
     if (node.kind === "segment_output" && node.pin) {
       const pin = node.pin;
-
       return (
         <button
           type="button"
@@ -396,6 +707,29 @@ export function SystemGraphCanvas({
         >
           <Power className="size-3" aria-hidden="true" />
           <span>{node.active ? "روشن" : "خاموش"}</span>
+        </button>
+      );
+    }
+
+    if (node.kind === "custom_group") {
+      const allOn = Boolean(node.memberCount && node.memberActiveCount === node.memberCount);
+      return (
+        <button
+          type="button"
+          disabled={!node.memberCount}
+          onPointerDown={STOP_POINTER_DOWN}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSetCustomGroupAllState(node.entityId, !allOn);
+          }}
+          className={`pointer-events-auto inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border px-2 text-[10px] font-bold transition-colors disabled:opacity-40 ${
+            allOn
+              ? "border-success/50 bg-success/15 text-success hover:bg-success hover:text-white"
+              : "border-border-color bg-bg-main text-text-secondary hover:border-accent3 hover:text-accent3"
+          }`}
+        >
+          <Power className="size-3" aria-hidden="true" />
+          <span>{allOn ? "خاموش همه" : "روشن همه"}</span>
         </button>
       );
     }
@@ -449,10 +783,15 @@ export function SystemGraphCanvas({
       dir="ltr"
       tabIndex={0}
       aria-label="بوم گره‌محور راه‌اندازی آسوده سیستم"
-      onPointerDown={handleCanvasPointerDown}
+      onPointerDown={handleRootPointerDown}
+      onKeyDown={handleKeyDown}
       onContextMenu={handleCanvasContextMenu}
-      className={`h-full min-h-0 flex-1 bg-bg-primary/50 ${
-        isPanning ? "cursor-grabbing" : "cursor-default"
+      className={`h-full min-h-0 flex-1 bg-bg-primary/50 focus-visible:outline-none ${
+        isPanning
+          ? "cursor-grabbing"
+          : interactionMode === "select"
+            ? "cursor-crosshair"
+            : "cursor-grab"
       }`}
     >
       <GraphCanvasGrid ref={gridLayerRef} style={initialGridStyle} className="opacity-70" />
@@ -463,10 +802,22 @@ export function SystemGraphCanvas({
         data-block-interactive="true"
         className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2"
       >
-        <div className="pointer-events-auto flex items-center gap-1.5 rounded-xl border border-border-color bg-card-bg/95 px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary shadow-md backdrop-blur-md">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-xl border border-border-color bg-card-bg/95 px-2.5 py-1.5 text-[11px] font-semibold text-text-secondary shadow-md backdrop-blur-md">
           <span>{nodes.length} گره</span>
           <span className="text-border-color">•</span>
           <span>{graph.edges.length} اتصال</span>
+          {frames.length > 0 && (
+            <>
+              <span className="text-border-color">•</span>
+              <span>{frames.length} کادر</span>
+            </>
+          )}
+          {selectedNodesList.length > 0 && (
+            <>
+              <span className="text-border-color">•</span>
+              <span className="font-bold text-accent3">{selectedNodesList.length} انتخاب‌شده</span>
+            </>
+          )}
           {activeSourceNode && (
             <>
               <span className="text-border-color">•</span>
@@ -477,24 +828,122 @@ export function SystemGraphCanvas({
           )}
         </div>
 
-        <button
-          type="button"
-          onPointerDown={STOP_POINTER_DOWN}
-          onClick={() => setIsLocked((prev) => !prev)}
-          className={`pointer-events-auto inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-bold shadow-md backdrop-blur-md ${
-            isLocked
-              ? "border-warning bg-warning-soft text-warning"
-              : "border-border-color bg-card-bg/95 text-text-secondary hover:border-accent3 hover:text-text-primary"
-          }`}
-        >
-          {isLocked ? (
-            <Lock className="size-3.5" aria-hidden="true" />
-          ) : (
-            <Unlock className="size-3.5" aria-hidden="true" />
-          )}
-          <span>{isLocked ? "قفل" : "آزاد"}</span>
-        </button>
+        <div className="pointer-events-auto flex items-center gap-1.5">
+          {/* Select / Pan mode toggle */}
+          <fieldset
+            aria-label="حالت تعامل بوم"
+            className="m-0 inline-flex items-center gap-0.5 rounded-xl border border-border-color bg-card-bg/95 p-1 shadow-md backdrop-blur-md"
+          >
+            <button
+              type="button"
+              onPointerDown={STOP_POINTER_DOWN}
+              onClick={() => setInteractionMode("select")}
+              aria-pressed={interactionMode === "select"}
+              title="حالت انتخاب بلوکی (مثل دسکتاپ)"
+              className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-[11px] font-bold transition-colors ${
+                interactionMode === "select"
+                  ? "bg-accent3 text-accent3-foreground"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              <MousePointerClick className="size-3.5" aria-hidden="true" />
+              <span>انتخاب</span>
+            </button>
+            <button
+              type="button"
+              onPointerDown={STOP_POINTER_DOWN}
+              onClick={() => setInteractionMode("pan")}
+              aria-pressed={interactionMode === "pan"}
+              title="حالت جابه‌جایی بوم"
+              className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-[11px] font-bold transition-colors ${
+                interactionMode === "pan"
+                  ? "bg-accent3 text-accent3-foreground"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              <Hand className="size-3.5" aria-hidden="true" />
+              <span>جابه‌جایی</span>
+            </button>
+          </fieldset>
+
+          <button
+            type="button"
+            onPointerDown={STOP_POINTER_DOWN}
+            onClick={() => setIsLocked((prev) => !prev)}
+            className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-bold shadow-md backdrop-blur-md ${
+              isLocked
+                ? "border-warning bg-warning-soft text-warning"
+                : "border-border-color bg-card-bg/95 text-text-secondary hover:border-accent3 hover:text-text-primary"
+            }`}
+          >
+            {isLocked ? (
+              <Lock className="size-3.5" aria-hidden="true" />
+            ) : (
+              <Unlock className="size-3.5" aria-hidden="true" />
+            )}
+            <span>{isLocked ? "قفل" : "آزاد"}</span>
+          </button>
+        </div>
       </div>
+
+      {/* Floating Multi-Selection Contextual Toolbar */}
+      {selectedNodesList.length > 1 && (
+        <div
+          dir="rtl"
+          data-block-interactive="true"
+          data-testid="easy-setup-block-toolbar"
+          onPointerDown={STOP_POINTER_DOWN}
+          className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 flex-wrap items-center gap-1.5 rounded-2xl border border-accent3/60 bg-card-bg-solid/95 px-2.5 py-1.5 shadow-xl backdrop-blur-md"
+        >
+          <span className="px-1 text-[11px] font-bold text-accent3">
+            {selectedNodesList.length} گره
+          </span>
+          <span className="h-4 w-px bg-border-color" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={onCreateFrameFromSelection}
+            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-amber-400/70 bg-amber-400/15 px-2.5 text-[11px] font-bold text-amber-800 hover:bg-amber-400/25 dark:text-amber-200"
+          >
+            <Frame className="size-3.5" aria-hidden="true" />
+            <span>کادر‌بندی</span>
+          </button>
+          <button
+            type="button"
+            disabled={selectedOutputCount === 0}
+            onClick={onCreateCustomGroupFromSelection}
+            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-accent3/60 bg-accent3/10 px-2.5 text-[11px] font-bold text-accent3 hover:bg-accent3 hover:text-accent3-foreground disabled:opacity-40"
+          >
+            <Boxes className="size-3.5" aria-hidden="true" />
+            <span>گره گروهی</span>
+          </button>
+          <button
+            type="button"
+            disabled={selectedDuplicableCount === 0}
+            onClick={onDuplicateSelectedBlock}
+            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-border-color bg-bg-main px-2.5 text-[11px] font-bold text-text-primary hover:border-accent3 disabled:opacity-40"
+          >
+            <Copy className="size-3.5" aria-hidden="true" />
+            <span>کپی</span>
+          </button>
+          <button
+            type="button"
+            disabled={selectedDuplicableCount === 0}
+            onClick={onDeleteSelectedBlock}
+            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-destructive/50 bg-destructive-soft px-2.5 text-[11px] font-bold text-destructive hover:bg-destructive hover:text-destructive-foreground disabled:opacity-40"
+          >
+            <Trash2 className="size-3.5" aria-hidden="true" />
+            <span>حذف</span>
+          </button>
+          <button
+            type="button"
+            aria-label="لغو انتخاب"
+            onClick={() => onSelectNodes([])}
+            className="grid size-8 cursor-pointer place-items-center rounded-lg text-text-muted hover:bg-bg-main hover:text-text-primary"
+          >
+            <X className="size-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* Bottom Viewport Zoom Controls */}
       <TooltipProvider>
@@ -516,6 +965,105 @@ export function SystemGraphCanvas({
 
       {/* World Plane */}
       <GraphCanvasPlane ref={worldPlaneRef} viewport={viewport}>
+        {/* Colored Dashed Grouping Frames Layer (behind edges & nodes) */}
+        {renderedFrames.map((frame) => {
+          const colorMeta = getFrameColorMeta(frame.color);
+          const lineClass = getFrameLineStyleClass(frame.lineStyle);
+          const isSelected = selectedFrameId === frame.id;
+
+          return (
+            <div
+              key={frame.id}
+              dir="rtl"
+              data-testid={`easy-setup-frame-${frame.id}`}
+              style={{
+                left: frame.x,
+                top: frame.y,
+                width: frame.width,
+                height: frame.height,
+              }}
+              className={`pointer-events-none absolute rounded-2xl border-2 ${lineClass} ${colorMeta.border} ${colorMeta.background} ${
+                isSelected ? "ring-2 ring-accent3/40" : ""
+              }`}
+            >
+              <button
+                type="button"
+                data-block-interactive="true"
+                aria-label={`جابه‌جایی ${frame.title}`}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  onSelectFrame(frame.id);
+                  onSelectNodes([]);
+                  onSelectEdge(null);
+                  if (isLocked) return;
+
+                  const enclosedIds = new Set(getNodeIdsInsideFrame(graph.nodes, frame));
+                  const enclosed = graph.nodes
+                    .filter((n) => enclosedIds.has(n.id))
+                    .map((n) => ({ id: n.id, initX: n.x, initY: n.y }));
+
+                  dragFrameRef.current = {
+                    frameId: frame.id,
+                    startClientX: e.clientX,
+                    startClientY: e.clientY,
+                    initX: frame.x,
+                    initY: frame.y,
+                    width: frame.width,
+                    height: frame.height,
+                    enclosed,
+                  };
+                  latestFrameRectRef.current = {
+                    id: frame.id,
+                    x: frame.x,
+                    y: frame.y,
+                    width: frame.width,
+                    height: frame.height,
+                  };
+                }}
+                className={`pointer-events-auto absolute -top-7 right-2 flex max-w-[90%] cursor-move items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold shadow-xs ${colorMeta.badge}`}
+              >
+                <Frame className="size-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">{frame.title}</span>
+              </button>
+
+              {frame.note && (
+                <div className="absolute right-3 bottom-2 left-8 truncate text-[10px] font-medium text-text-muted">
+                  {frame.note}
+                </div>
+              )}
+
+              {!isLocked && (
+                <button
+                  type="button"
+                  data-block-interactive="true"
+                  aria-label={`تغییر اندازه کادر ${frame.title}`}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    onSelectFrame(frame.id);
+                    resizeFrameRef.current = {
+                      frameId: frame.id,
+                      startClientX: e.clientX,
+                      startClientY: e.clientY,
+                      initX: frame.x,
+                      initY: frame.y,
+                      initWidth: frame.width,
+                      initHeight: frame.height,
+                    };
+                    latestFrameRectRef.current = {
+                      id: frame.id,
+                      x: frame.x,
+                      y: frame.y,
+                      width: frame.width,
+                      height: frame.height,
+                    };
+                  }}
+                  className="pointer-events-auto absolute right-1.5 bottom-1.5 size-4 cursor-nwse-resize rounded-sm border border-border-color bg-card-bg-solid/90 shadow-xs hover:border-accent3"
+                />
+              )}
+            </div>
+          );
+        })}
+
         {/* SVG Edges Layer */}
         <svg
           aria-label="سیم‌کشی بین گره‌های سیستم"
@@ -525,7 +1073,6 @@ export function SystemGraphCanvas({
           {graph.edges.map((edge) => {
             const src = nodeMap.get(edge.sourceNodeId);
             const dst = nodeMap.get(edge.targetNodeId);
-
             if (!src || !dst) return null;
 
             const sx = src.x + src.width;
@@ -539,7 +1086,9 @@ export function SystemGraphCanvas({
               ? "var(--accent3)"
               : edge.active
                 ? "var(--success)"
-                : "var(--border-color)";
+                : edge.bindingKind === "custom_group_segment"
+                  ? "var(--accent3)"
+                  : "var(--border-color)";
 
             return (
               <g key={edge.id} className="group/edge pointer-events-auto">
@@ -552,7 +1101,8 @@ export function SystemGraphCanvas({
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     onSelectEdge(edge.id);
-                    onSelectNode(null);
+                    onSelectNodes([]);
+                    onSelectFrame(null);
                   }}
                 />
                 <path
@@ -560,6 +1110,7 @@ export function SystemGraphCanvas({
                   fill="none"
                   stroke={strokeColor}
                   strokeWidth={edge.active || isSelected ? 2.6 : 2}
+                  strokeDasharray={edge.bindingKind === "custom_group_segment" ? "5 4" : undefined}
                   strokeLinecap="round"
                   className="pointer-events-none transition-colors"
                 />
@@ -590,7 +1141,8 @@ export function SystemGraphCanvas({
                           onClick={(e) => {
                             e.stopPropagation();
                             onSelectEdge(edge.id);
-                            onSelectNode(null);
+                            onSelectNodes([]);
+                            onSelectFrame(null);
                           }}
                           className={`cursor-pointer rounded-md border px-1.5 py-0.5 text-[10px] font-bold shadow-xs ${
                             isSelected
@@ -656,19 +1208,15 @@ export function SystemGraphCanvas({
         {shouldAnimateMotion &&
           graph.edges.map((edge) => {
             if (!edge.active) return null;
-
             const src = nodeMap.get(edge.sourceNodeId);
             const dst = nodeMap.get(edge.targetNodeId);
-
             if (!src || !dst) return null;
-
             const curve = buildEdgeCurve(
               src.x + src.width,
               src.y + Math.round(src.height / 2),
               dst.x,
               dst.y + Math.round(dst.height / 2),
             );
-
             return (
               <CompositedBezierParticle
                 key={`${edge.id}-spark`}
@@ -684,13 +1232,15 @@ export function SystemGraphCanvas({
         {/* Nodes Layer */}
         {nodes.map((node) => {
           const IconComp = resolveNodeIcon(node);
-          const isSelected = selectedNodeId === node.id;
-
+          const isSelected = selectedSet.has(node.id);
           const isCompatibleTarget =
             Boolean(activeSourceNode) && canConnectEasySetupPorts(activeSourceNode, node).ok;
-
           const isSnapped = wireDraft?.snappedTargetId === node.id;
           const midY = Math.round(node.height / 2);
+          const groupColorMeta =
+            node.kind === "custom_group" && node.groupColor
+              ? getFrameColorMeta(node.groupColor)
+              : null;
 
           return (
             <div
@@ -698,6 +1248,7 @@ export function SystemGraphCanvas({
               dir="rtl"
               data-canvas-drag-handle="true"
               data-block-interactive="true"
+              data-testid={`easy-setup-node-${node.id}`}
               style={{
                 left: node.x,
                 top: node.y,
@@ -707,9 +1258,11 @@ export function SystemGraphCanvas({
               className={`pointer-events-auto absolute flex flex-col justify-between rounded-2xl border bg-card-bg-solid text-start select-none transition-colors ${
                 isSelected
                   ? "border-accent3 ring-2 ring-accent3/35 shadow-lg"
-                  : node.active
-                    ? "border-success/70 shadow-md"
-                    : "border-border-color hover:border-accent3/60 shadow-sm"
+                  : groupColorMeta
+                    ? `${groupColorMeta.border} shadow-sm`
+                    : node.active
+                      ? "border-success/70 shadow-md"
+                      : "border-border-color hover:border-accent3/60 shadow-sm"
               }`}
             >
               <NodePerimeterSpark
@@ -729,7 +1282,6 @@ export function SystemGraphCanvas({
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
-
                     if (activeSourceNode && canConnectEasySetupPorts(activeSourceNode, node).ok) {
                       onConnect(activeSourceNode, node);
                       setConnectingSourceId(null);
@@ -752,7 +1304,6 @@ export function SystemGraphCanvas({
                   aria-label={`پورت خروجی ${node.title}`}
                   onPointerDown={(e) => {
                     if (isLocked) return;
-
                     e.stopPropagation();
                     const pt = toWorldPoint(e.clientX, e.clientY);
                     setConnectingSourceId(node.id);
@@ -781,8 +1332,16 @@ export function SystemGraphCanvas({
                 aria-label={`انتخاب ${node.title}`}
                 onClick={(e) => {
                   e.stopPropagation();
-                  onSelectNode(node.id);
+                  onSelectFrame(null);
                   onSelectEdge(null);
+                  if (e.shiftKey || e.ctrlKey || e.metaKey) {
+                    const next = isSelected
+                      ? selectedNodeIds.filter((id) => id !== node.id)
+                      : [...selectedNodeIds, node.id];
+                    onSelectNodes(next);
+                  } else {
+                    onSelectNodes([node.id]);
+                  }
                 }}
                 className="absolute inset-0 z-0 cursor-pointer rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent3"
               />
@@ -798,16 +1357,29 @@ export function SystemGraphCanvas({
                     className={isLocked ? undefined : "pointer-events-auto"}
                     onPointerDown={(e) => {
                       if (isLocked) return;
-
                       e.stopPropagation();
-                      dragNodeRef.current = {
-                        id: node.id,
+                      const dragIds = isSelected ? selectedNodeIds : [node.id];
+                      if (!isSelected) {
+                        onSelectNodes([node.id]);
+                        onSelectFrame(null);
+                        onSelectEdge(null);
+                      }
+                      const items = dragIds
+                        .map((id) => nodeMap.get(id))
+                        .filter((n): n is EasySetupNode => Boolean(n))
+                        .map((n) => ({ id: n.id, initX: n.x, initY: n.y }));
+
+                      dragNodesRef.current = {
                         startClientX: e.clientX,
                         startClientY: e.clientY,
-                        initX: node.x,
-                        initY: node.y,
+                        items,
                       };
-                      setTransientPos({ id: node.id, x: node.x, y: node.y });
+                      const initMap = new Map<string, EasySetupNodePosition>();
+                      for (const item of items) {
+                        initMap.set(item.id, { x: item.initX, y: item.initY });
+                      }
+                      latestNodePosRef.current = initMap;
+                      setTransientNodePos(initMap);
                     }}
                   />
                   <IconComp
@@ -829,6 +1401,20 @@ export function SystemGraphCanvas({
             </div>
           );
         })}
+
+        {/* Marquee Selection Rectangle */}
+        {marqueeRect && (marqueeRect.width >= 2 || marqueeRect.height >= 2) && (
+          <div
+            data-testid="easy-setup-marquee"
+            style={{
+              left: marqueeRect.x,
+              top: marqueeRect.y,
+              width: marqueeRect.width,
+              height: marqueeRect.height,
+            }}
+            className="pointer-events-none absolute z-40 rounded-md border-2 border-dashed border-accent3 bg-accent3/15"
+          />
+        )}
       </GraphCanvasPlane>
     </GraphCanvas>
   );

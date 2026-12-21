@@ -34,6 +34,7 @@ interface CardBodyProps {
   animationsEnabled?: boolean;
   countdown?: number | null;
   compactDisplay?: boolean;
+  orientation?: "horizontal" | "vertical";
 }
 
 function InputSegmentBody({
@@ -176,6 +177,7 @@ function CardBody({
   animationsEnabled = true,
   countdown,
   compactDisplay = false,
+  orientation = "horizontal",
 }: CardBodyProps) {
   const handleAnalogPowerToggle = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (buttonProps.onClick) {
@@ -216,6 +218,7 @@ function CardBody({
           onPowerPointerDown={buttonProps.onPointerDown}
           pending={buttonProps["data-pin-pending"] === "true"}
           compactDisplay={compactDisplay}
+          orientation={orientation}
         />
       ) : (
         <PinToggle
@@ -229,6 +232,7 @@ function CardBody({
           hasExternalHeader={hasExternalHeader}
           countdown={countdown}
           compactDisplay={compactDisplay}
+          orientation={orientation}
         />
       )}
     </div>

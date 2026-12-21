@@ -5,6 +5,7 @@ import { clampCanvasNodeSize, snapCanvasCoordinate } from "./canvasGeometry";
 import { replaceStoredCanvasNodes } from "./canvasStorage";
 import { applyCanvasNodeRectToDom, findCanvasNodeElement } from "./canvasNodeDom";
 import { createLatestFrameQueue } from "./canvasPointerFrame";
+import { projectDeltaToLocalFrame } from "./canvasSegmentShape";
 import type { CanvasTransientNodeGeometryStore } from "./canvasTransientNodeGeometry";
 import type {
   CanvasNodeRect,
@@ -103,6 +104,7 @@ export interface UseCanvasNodeResizeInteractionsOptions {
   setDraggingNodeId: React.Dispatch<React.SetStateAction<string | null>>;
   bringNodeToFront: (nodeId: string, options?: { skipPersist?: boolean }) => void;
   transientNodeGeometry: CanvasTransientNodeGeometryStore;
+  getNodeRotationDeg?: (nodeId: string) => number;
 }
 
 export function useCanvasNodeResizeInteractions({
@@ -115,6 +117,7 @@ export function useCanvasNodeResizeInteractions({
   setDraggingNodeId,
   bringNodeToFront,
   transientNodeGeometry,
+  getNodeRotationDeg,
 }: UseCanvasNodeResizeInteractionsOptions) {
   const activeCleanupRef = React.useRef<(() => void) | null>(null);
 
@@ -147,6 +150,7 @@ export function useCanvasNodeResizeInteractions({
       const zoom = viewportRef.current.zoom;
       const snappedRightEdge = snapCanvasCoordinate(startRect.x + startRect.width, snapToGrid);
       const snappedBottomEdge = snapCanvasCoordinate(startRect.y + startRect.height, snapToGrid);
+      const rotationDeg = getNodeRotationDeg?.(nodeId) ?? 0;
       const pendingRect: CanvasNodeRect = { ...startRect };
       const nodeElement = findCanvasNodeElement(nodeId);
 
@@ -169,6 +173,8 @@ export function useCanvasNodeResizeInteractions({
           setDraggingNodeId(nodeId);
         }
 
+        const localDelta = projectDeltaToLocalFrame(rawDx / zoom, rawDy / zoom, rotationDeg);
+
         const changed = updateResizedNodeRect(pendingRect, {
           startRect,
           snappedRightEdge,
@@ -176,8 +182,8 @@ export function useCanvasNodeResizeInteractions({
           kind,
           activeSubMode,
           direction,
-          dx: rawDx / zoom,
-          dy: rawDy / zoom,
+          dx: localDelta.dx,
+          dy: localDelta.dy,
           snapToGrid,
         });
 
@@ -305,6 +311,7 @@ export function useCanvasNodeResizeInteractions({
     [
       activeSubMode,
       bringNodeToFront,
+      getNodeRotationDeg,
       isLocked,
       nodesRef,
       setDraggingNodeId,

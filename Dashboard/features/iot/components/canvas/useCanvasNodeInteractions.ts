@@ -26,6 +26,7 @@ export interface UseCanvasNodeInteractionsOptions {
   setNodes: React.Dispatch<React.SetStateAction<Record<string, CanvasNodeRect>>>;
   setSelectedNodeId: React.Dispatch<React.SetStateAction<string | null>>;
   transientNodeGeometry: CanvasTransientNodeGeometryStore;
+  getNodeRotationDeg?: (nodeId: string) => number;
 }
 
 export function useCanvasNodeInteractions({
@@ -40,6 +41,7 @@ export function useCanvasNodeInteractions({
   setNodes,
   setSelectedNodeId,
   transientNodeGeometry,
+  getNodeRotationDeg,
 }: UseCanvasNodeInteractionsOptions) {
   const [draggingNodeId, setDraggingNodeId] = React.useState<string | null>(null);
 
@@ -94,6 +96,7 @@ export function useCanvasNodeInteractions({
     setDraggingNodeId,
     bringNodeToFront,
     transientNodeGeometry,
+    getNodeRotationDeg,
   });
 
   const applyNodeSizePreset = React.useCallback(

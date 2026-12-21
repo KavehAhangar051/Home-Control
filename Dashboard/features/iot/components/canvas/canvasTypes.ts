@@ -2,7 +2,7 @@ import type { TrellisSegmentHandlers } from "@/features/iot/components/trellis/T
 
 export type CanvasSubMode = "graph" | "groups" | "segments";
 
-export type CanvasResizeDirection = "se" | "sw" | "ne" | "nw" | "e" | "w" | "s";
+export type CanvasResizeDirection = "se" | "sw" | "ne" | "nw" | "n" | "e" | "w" | "s";
 
 export type CanvasSizePreset = "sm" | "md" | "lg";
 

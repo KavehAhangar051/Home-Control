@@ -6,20 +6,27 @@ export type CanvasNodeDomStyle = CSSProperties & {
   "--canvas-node-y": string;
   "--canvas-node-width": string;
   "--canvas-node-height": string;
+  "--canvas-node-rotate"?: string;
 };
 
 /**
  * Keep React's committed geometry while pointer frames update only CSS variables.
  */
-export function getCanvasNodeDomStyle(rect: CanvasNodeRect): CanvasNodeDomStyle {
+export function getCanvasNodeDomStyle(rect: CanvasNodeRect, rotationDeg = 0): CanvasNodeDomStyle {
+  const hasRotation = Number.isFinite(rotationDeg) && Math.abs(rotationDeg) >= 0.01;
+
   return {
-    transform: "translate(var(--canvas-node-x), var(--canvas-node-y))",
+    transform: hasRotation
+      ? "translate(var(--canvas-node-x), var(--canvas-node-y)) rotate(var(--canvas-node-rotate))"
+      : "translate(var(--canvas-node-x), var(--canvas-node-y))",
+    transformOrigin: hasRotation ? "center center" : undefined,
     width: "var(--canvas-node-width)",
     height: "var(--canvas-node-height)",
     "--canvas-node-x": `${rect.x}px`,
     "--canvas-node-y": `${rect.y}px`,
     "--canvas-node-width": `${rect.width}px`,
     "--canvas-node-height": `${rect.height}px`,
+    ...(hasRotation ? { "--canvas-node-rotate": `${rotationDeg}deg` } : {}),
   };
 }
 
@@ -70,4 +77,32 @@ export function applyCanvasNodeRectToDom(element: HTMLElement | null, rect: Canv
   writePixelValue(element, "--canvas-node-y", rect.y);
   writePixelValue(element, "--canvas-node-width", rect.width);
   writePixelValue(element, "--canvas-node-height", rect.height);
+}
+
+/** Update node rotation angle imperatively during a rotation-handle drag. */
+export function applyCanvasNodeRotationToDom(
+  element: HTMLElement | null,
+  rotationDeg: number,
+): void {
+  if (!element?.isConnected) return;
+
+  const hasRotation = Number.isFinite(rotationDeg) && Math.abs(rotationDeg) >= 0.01;
+
+  if (!hasRotation) {
+    element.style.removeProperty("--canvas-node-rotate");
+    element.style.transform = "translate(var(--canvas-node-x), var(--canvas-node-y))";
+    element.style.removeProperty("transform-origin");
+
+    return;
+  }
+
+  const nextValue = `${rotationDeg}deg`;
+
+  if (element.style.getPropertyValue("--canvas-node-rotate") !== nextValue) {
+    element.style.setProperty("--canvas-node-rotate", nextValue);
+  }
+
+  element.style.transform =
+    "translate(var(--canvas-node-x), var(--canvas-node-y)) rotate(var(--canvas-node-rotate))";
+  element.style.transformOrigin = "center center";
 }

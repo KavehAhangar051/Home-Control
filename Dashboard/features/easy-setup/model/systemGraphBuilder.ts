@@ -18,6 +18,7 @@ import type {
   EasySetupNode,
   EasySetupNodePosition,
 } from "./easySetupTypes";
+import { summarizeCustomGroup } from "./easySetupWorkspaceMeta";
 
 const NODE_WIDTH = 248;
 const COMPACT_HEIGHT = 108;
@@ -51,16 +52,25 @@ function includesNodeInLens(node: EasySetupNode, lens: EasySetupCanvasLens): boo
       return (
         node.kind === "segment_input" ||
         node.kind === "segment_output" ||
+        node.kind === "custom_group" ||
         node.kind === "aux_node" ||
         node.kind === "hw_module" ||
         node.kind === "composite_device"
       );
     case "macros":
-      return node.kind === "macro" || node.kind === "segment_output";
+      return node.kind === "macro" || node.kind === "segment_output" || node.kind === "custom_group";
     case "voice":
-      return node.kind === "voice" || node.kind === "macro" || node.kind === "segment_output";
+      return (
+        node.kind === "voice" ||
+        node.kind === "macro" ||
+        node.kind === "segment_output" ||
+        node.kind === "custom_group"
+      );
     case "lighting":
-      return node.kind === "lighting" || (node.kind === "segment_output" && Boolean(node.isLighting));
+      return (
+        node.kind === "lighting" ||
+        ((node.kind === "segment_output" || node.kind === "custom_group") && Boolean(node.isLighting))
+      );
     case "system":
       return node.kind === "system_settings" || node.kind === "automation" || node.kind === "aux_node";
   }
@@ -82,25 +92,28 @@ export function canConnectEasySetupPorts(
     return { ok: false, reason: "این دو پورت قابلیت اتصال مستقیم ندارند." };
   }
 
-  if (source.kind === "macro" && target.kind === "segment_output") {
+  if (source.kind === "macro" && (target.kind === "segment_output" || target.kind === "custom_group")) {
     return { ok: true };
   }
 
-  if (source.kind === "voice" && (target.kind === "segment_output" || target.kind === "macro")) {
+  if (
+    source.kind === "voice" &&
+    (target.kind === "segment_output" || target.kind === "custom_group" || target.kind === "macro")
+  ) {
     return { ok: true };
   }
 
   if (source.kind === "lighting") {
-    if (target.kind === "segment_output" && target.isLighting) {
+    if ((target.kind === "segment_output" || target.kind === "custom_group") && target.isLighting) {
       return { ok: true };
     }
 
-    return { ok: false, reason: "رقص نور فقط به خروجی‌های نوع روشنایی متصل می‌شود." };
+    return { ok: false, reason: "رقص نور فقط به خروجی‌ها یا گروه‌های روشنایی متصل می‌شود." };
   }
 
   if (
     source.kind === "automation" &&
-    (target.kind === "segment_output" || target.kind === "macro")
+    (target.kind === "segment_output" || target.kind === "custom_group" || target.kind === "macro")
   ) {
     return { ok: true };
   }
@@ -309,6 +322,46 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
       y: pos.y,
       width: NODE_WIDTH,
       height: COMPACT_HEIGHT,
+    });
+  }
+
+  for (const group of input.customGroups ?? []) {
+    const id = `cgroup:${group.id}`;
+    const summary = summarizeCustomGroup(group, input.segments, input.pinsState);
+    const pos = resolvePos(id, colMiddleX, colMiddleY, input.savedPositions);
+    colMiddleY += TALL_HEIGHT + ROW_GAP;
+
+    const kindLabel =
+      summary.memberCount === 0
+        ? "خالی"
+        : summary.allDigital
+          ? "گروه دیجیتال"
+          : "گروه ترکیبی";
+
+    allNodes.push({
+      id,
+      kind: "custom_group",
+      entityId: group.id,
+      title: group.title,
+      subtitle: `${summary.memberCount} عضو · ${summary.activeCount} روشن${
+        summary.memberCount > 0 ? ` · ${summary.allDigital ? "دیجیتال" : "ترکیبی"}` : ""
+      }`,
+      code: kindLabel,
+      tone: summary.activeCount > 0 ? "success" : "warning",
+      active: summary.activeCount > 0,
+      hasInPort: true,
+      hasOutPort: true,
+      inPortLabel: "فرمان",
+      outPortLabel: "اعضا",
+      x: pos.x,
+      y: pos.y,
+      width: NODE_WIDTH,
+      height: TALL_HEIGHT,
+      isLighting: summary.hasAnyLighting,
+      allDigital: summary.allDigital,
+      memberCount: summary.memberCount,
+      memberActiveCount: summary.activeCount,
+      groupColor: group.color,
     });
   }
 
@@ -621,6 +674,26 @@ export function buildEasySetupGraph(input: BuildEasySetupGraphInput): EasySetupG
         deletable: false,
         sourceEntityId: device.id,
         targetEntityId: memberId,
+      });
+    }
+  }
+
+  for (const group of input.customGroups ?? []) {
+    const summary = summarizeCustomGroup(group, input.segments, input.pinsState);
+    for (const seg of summary.memberSegments) {
+      const targetNodeId = segmentIdToNodeId.get(seg.id);
+      if (!targetNodeId) continue;
+
+      const isOn = input.pinsState.get(seg.pin) ?? Boolean(seg.state);
+      rawEdges.push({
+        id: `e:cgroup:${group.id}:${seg.id}`,
+        sourceNodeId: `cgroup:${group.id}`,
+        targetNodeId,
+        bindingKind: "custom_group_segment",
+        active: isOn,
+        deletable: false,
+        sourceEntityId: group.id,
+        targetEntityId: seg.id,
       });
     }
   }

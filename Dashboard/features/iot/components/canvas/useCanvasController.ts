@@ -25,6 +25,15 @@ import {
   writeStoredCanvasSettings,
   writeStoredCanvasViewport,
 } from "./canvasStorage";
+import {
+  type CanvasSegmentShapeConfig,
+  type CanvasSegmentShapesMap,
+  DEFAULT_SEGMENT_SHAPE_CONFIG,
+  isDefaultSegmentShapeConfig,
+  normalizeSegmentShapeConfig,
+  readStoredCanvasSegmentShapes,
+  writeStoredCanvasSegmentShapes,
+} from "./canvasSegmentShape";
 import { createCanvasTransientNodeGeometryStore } from "./canvasTransientNodeGeometry";
 import type {
   CanvasNodeRect,
@@ -33,6 +42,7 @@ import type {
   CanvasWireConnection,
 } from "./canvasTypes";
 import { useCanvasNodeInteractions } from "./useCanvasNodeInteractions";
+import { useCanvasNodeRotation } from "./useCanvasNodeRotation";
 import { useSheetViewportGestures } from "./useSheetViewportGestures";
 
 export type { CanvasWorkspaceScope } from "./canvasStorage";
@@ -182,6 +192,58 @@ export function useCanvasController({
   }, [settings, nodes]);
 
   const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null);
+  const [segmentShapes, setSegmentShapes] = React.useState<CanvasSegmentShapesMap>(() =>
+    readStoredCanvasSegmentShapes(),
+  );
+  const segmentShapesRef = React.useRef<CanvasSegmentShapesMap>(segmentShapes);
+
+  React.useEffect(() => {
+    segmentShapesRef.current = segmentShapes;
+  }, [segmentShapes]);
+
+  const getNodeRotationDeg = React.useCallback(
+    (nodeId: string) => segmentShapesRef.current[nodeId]?.rotationDeg ?? 0,
+    [],
+  );
+
+  const updateSegmentShape = React.useCallback(
+    (
+      nodeId: string,
+      updater: (prev: CanvasSegmentShapeConfig) => CanvasSegmentShapeConfig,
+    ) => {
+      setSegmentShapes((prev) => {
+        const current = prev[nodeId] ?? DEFAULT_SEGMENT_SHAPE_CONFIG;
+        const normalized = normalizeSegmentShapeConfig(updater(current));
+        const next = { ...prev };
+
+        if (isDefaultSegmentShapeConfig(normalized)) {
+          delete next[nodeId];
+        } else {
+          next[nodeId] = normalized;
+        }
+
+        segmentShapesRef.current = next;
+        writeStoredCanvasSegmentShapes(next);
+
+        return next;
+      });
+    },
+    [],
+  );
+
+  const resetSegmentShape = React.useCallback((nodeId: string) => {
+    setSegmentShapes((prev) => {
+      if (!(nodeId in prev)) return prev;
+
+      const next = { ...prev };
+      delete next[nodeId];
+      segmentShapesRef.current = next;
+      writeStoredCanvasSegmentShapes(next);
+
+      return next;
+    });
+  }, []);
+
   const hasInitialFitRef = React.useRef<boolean>(Boolean(readStoredCanvasViewport(activeSubMode)));
   const topZIndexRef = React.useRef(INITIAL_TOP_Z_INDEX);
 
@@ -420,7 +482,23 @@ export function useCanvasController({
       setNodes,
       setSelectedNodeId,
       transientNodeGeometry,
+      getNodeRotationDeg,
     });
+
+  const handleCommitRotation = React.useCallback(
+    (nodeId: string, rotationDeg: number) => {
+      updateSegmentShape(nodeId, (prev) => ({ ...prev, rotationDeg }));
+    },
+    [updateSegmentShape],
+  );
+
+  const { rotatingNodeId, startNodeRotate } = useCanvasNodeRotation({
+    isLocked: settings.isLocked,
+    nodesRef,
+    viewportRef,
+    bringNodeToFront,
+    onCommitRotation: handleCommitRotation,
+  });
 
   const handlePanToWorldPoint = React.useCallback(
     (worldX: number, worldY: number) => {
@@ -436,6 +514,12 @@ export function useCanvasController({
 
   const handleResetLayout = React.useCallback(() => {
     clearStoredCanvasMode(activeSubMode);
+
+    if (activeSubMode === "segments") {
+      segmentShapesRef.current = {};
+      setSegmentShapes({});
+      writeStoredCanvasSegmentShapes({});
+    }
 
     const fresh = buildDefaultCanvasNodes(
       activeSubMode,
@@ -499,6 +583,11 @@ export function useCanvasController({
     setSelectedNodeId,
     isPanning,
     draggingNodeId,
+    rotatingNodeId,
+    segmentShapes,
+    updateSegmentShape,
+    resetSegmentShape,
+    startNodeRotate,
     visibleGroups,
     visibleSegments,
     segmentsByGroup,
