@@ -1,21 +1,47 @@
-const listeners = new Set<(dpr: number) => void>();
+/**
+ * @file lib/gpuDisplay.ts
+ * @description Tracks devicePixelRatio changes and aligns CSS coordinates to physical pixels.
+ */
 
+let cachedDpr = 1;
+const dprListeners = new Set<(dpr: number) => void>();
+
+/** Subscribes to live native display DPR changes (e.g. moving window between 1080p and 4K displays). */
+export function subscribeDisplayDpr(listener: (dpr: number) => void): () => void {
+  dprListeners.add(listener);
+
+  return () => {
+    dprListeners.delete(listener);
+  };
+}
+
+/** Broadcasts the refreshed native display DPR to all mounted GPU/Canvas surfaces. */
+export function notifyDisplayDprChange(): number {
+  const nextDpr = getDisplayDpr();
+
+  for (const listener of dprListeners) {
+    listener(nextDpr);
+  }
+
+  return nextDpr;
+}
+
+/** Reads and caches the active display `devicePixelRatio` safely in SSR or browser contexts. */
 export function getDisplayDpr(): number {
   if (typeof window === "undefined") return 1;
-  return Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+  const raw = window.devicePixelRatio;
+  cachedDpr = Number.isFinite(raw) && raw > 0 ? Math.min(4, raw) : 1;
+
+  return cachedDpr;
 }
 
-export function snapToDevicePixel(value: number, dpr = getDisplayDpr()): number {
-  return Math.round(value * dpr) / dpr;
-}
+/**
+ * Aligns a CSS pixel coordinate to the nearest physical device pixel (`1 / dpr`).
+ * Prevents integer-pixel micro-judder at 120Hz+ and keeps thin borders/text razor-sharp
+ * across 1920x1080 (1x), 2x Retina, and 3x HiDPI displays.
+ */
+export function snapToDevicePixel(value: number, dpr = cachedDpr): number {
+  const safeDpr = dpr > 0 ? dpr : 1;
 
-export function subscribeDisplayDpr(cb: (dpr: number) => void): () => void {
-  listeners.add(cb);
-  if (typeof window === "undefined") return () => listeners.delete(cb);
-  const onResize = () => cb(getDisplayDpr());
-  window.addEventListener("resize", onResize, { passive: true });
-  return () => {
-    listeners.delete(cb);
-    window.removeEventListener("resize", onResize);
-  };
+  return Math.round(value * safeDpr) / safeDpr;
 }

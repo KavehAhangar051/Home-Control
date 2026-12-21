@@ -1,5 +1,1 @@
-"use client";
-export default function SensorAnalyticsRecorder(_props: Record<string, unknown>) {
-  return null;
-}
-export { SensorAnalyticsRecorder };
+export { default } from "../components/analytics/SensorAnalyticsRecorder";

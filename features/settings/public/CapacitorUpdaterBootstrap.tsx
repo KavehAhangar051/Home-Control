@@ -1,4 +1,1 @@
-"use client";
-export default function CapacitorUpdaterBootstrap() {
-  return null;
-}
+export { default } from "../components/ota-section/CapacitorUpdaterBootstrap";

@@ -1,5 +1,1 @@
-"use client";
-export default function LowDataModeBanner(_props: Record<string, unknown>) {
-  return null;
-}
-export { LowDataModeBanner };
+export { default } from "../components/notifications/LowDataModeBanner";
