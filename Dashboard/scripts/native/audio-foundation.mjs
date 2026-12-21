@@ -164,6 +164,19 @@ const LINEAR_MONO_RESAMPLER = String.raw`final class LinearMonoResampler {
         return written;
     }
 
+    /**
+     * Emits the held-back tail at EOF. process() only emits samples that have a right-hand neighbour,
+     * so the final input sample is held until here and output with its last value. Returns the count written.
+     */
+    int flush(float[] output, int offset) {
+        int written = 0;
+        while (position < 0.0) {
+            output[offset + written++] = previous;
+            position += step;
+        }
+        return written;
+    }
+
     void reset() {
         previous = 0.0f;
         position = 0.0;
@@ -266,6 +279,7 @@ const AUDIO_FRAME_PIPELINE = String.raw`final class AudioFramePipeline {
     private long cumulativeDrops;
     private float[] monoBuffer = new float[0];
     private float[] resampledBuffer = new float[0];
+    private long lastTimestampNs;
 
     AudioFramePipeline(int inputRate, int channels, AudioFrame.SourceKind sourceKind) {
         if (channels <= 0) throw new IllegalArgumentException("channels must be positive");
@@ -309,6 +323,7 @@ const AUDIO_FRAME_PIPELINE = String.raw`final class AudioFramePipeline {
     }
 
     private void process(float[] mono, int frames, long timestampNs) {
+        lastTimestampNs = timestampNs;
         if (resampler == null) {
             framer.push(mono, 0, frames, timestampNs, enqueueSink);
             return;
@@ -319,8 +334,14 @@ const AUDIO_FRAME_PIPELINE = String.raw`final class AudioFramePipeline {
         framer.push(resampledBuffer, 0, produced, timestampNs, enqueueSink);
     }
 
-    /** Emits the partial trailing frame, if any. */
+    /** Drains the resampler tail (the final input sample), then emits the partial trailing frame, if any. */
     void flush() {
+        if (resampler != null) {
+            int capacity = resampler.maxOutputFor(0);
+            if (resampledBuffer.length < capacity) resampledBuffer = new float[capacity];
+            int produced = resampler.flush(resampledBuffer, 0);
+            framer.push(resampledBuffer, 0, produced, lastTimestampNs, enqueueSink);
+        }
         framer.flush(enqueueSink);
     }
 
@@ -583,6 +604,7 @@ final class AudioRecordOwner implements AudioFrameSource {
     private static final int READ_SAMPLES = 512;
 
     private final AudioRecord record;
+    private final int captureRateHz;
     private final AudioFramePipeline pipeline;
     private final short[] readBuffer;
     private final AudioFrame scratch = new AudioFrame(AudioFramePipeline.FRAME_SAMPLES);
@@ -595,6 +617,7 @@ final class AudioRecordOwner implements AudioFrameSource {
 
     private AudioRecordOwner(AudioRecord record, int inputRate) {
         this.record = record;
+        this.captureRateHz = inputRate;
         this.readBuffer = new short[READ_SAMPLES];
         this.pipeline = new AudioFramePipeline(inputRate, 1, AudioFrame.SourceKind.LIVE_MIC);
     }
@@ -684,6 +707,20 @@ final class AudioRecordOwner implements AudioFrameSource {
 
     AudioRecord recorder() {
         return record;
+    }
+
+    /** Rate the device captures at. May differ from SAMPLE_RATE; readPcm16 always returns SAMPLE_RATE frames. */
+    int captureSampleRateHz() {
+        return captureRateHz;
+    }
+
+    /** Rate of the frames readPcm16 returns, which the Vosk and VAD paths consume. */
+    int outputSampleRateHz() {
+        return AudioFramePipeline.OUTPUT_SAMPLE_RATE_HZ;
+    }
+
+    int audioSessionId() {
+        return record.getAudioSessionId();
     }
 
     PreRollRingBuffer preRoll() {
@@ -1052,6 +1089,31 @@ public class AudioFoundationTest {
         assertSame(first, second);
         assertEquals(32767, second[0]);
         assertNotSame(a.pcmFloat, b.pcmFloat);
+    }
+
+    @Test
+    public void resamplerFlushEmitsFinalSample() {
+        LinearMonoResampler resampler = new LinearMonoResampler(16000, 16000);
+        float[] in = {0.1f, 0.2f, 0.3f, 0.4f};
+        float[] out = new float[16];
+        int n = resampler.process(in, in.length, out);
+        int m = resampler.flush(out, n);
+        assertEquals(4, n + m);
+        assertEquals(0.4f, out[n + m - 1], 1e-6f);
+        assertEquals(0, resampler.flush(out, n + m));
+    }
+
+    @Test
+    public void resamplerFlushCountsDownsampledTail() {
+        LinearMonoResampler resampler = new LinearMonoResampler(32000, 16000);
+        float[] in = new float[1001];
+        for (int i = 0; i < in.length; i++) in[i] = i / 1000.0f;
+        float[] out = new float[resampler.maxOutputFor(in.length) + 4];
+        int n = resampler.process(in, in.length, out);
+        assertEquals(500, n);
+        int m = resampler.flush(out, n);
+        assertEquals(1, m);
+        assertEquals(1.0f, out[n + m - 1], 1e-6f);
     }
 }
 `;

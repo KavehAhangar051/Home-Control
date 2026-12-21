@@ -219,25 +219,50 @@ describe("Milestone 1.5: Android native audio foundation contract", () => {
       assert.match(must(files, "AudioRecordOwner.java"), /new AudioRecord\(/);
     }));
 
-  it("review-7 focus-and-task-lifecycle: AudioFocus listener, API 34 restart guard, guarded focus request, bounded wake lock", () =>
+  it("review-7 focus-and-task-lifecycle: no AudioFocus duck, AudioRecordingCallback silence detection, API 31 restart guard, bounded wake lock", () =>
     withGenerated(async (files) => {
       const service = must(files, "AlwaysOnVoiceService.java");
-      assert.match(service, /AudioManager\.OnAudioFocusChangeListener/);
-      assert.match(service, /AUDIOFOCUS_LOSS_TRANSIENT/);
-      assert.match(service, /AUDIOFOCUS_LOSS\b/);
-      assert.match(service, /abandonAudioFocus\(\)/, "focus is released on stop");
-      const focusRequest = service.indexOf("AudioFocusRequest");
-      assert.ok(focusRequest > 0, "AudioFocusRequest used for API 26+");
-      assert.match(service.slice(0, focusRequest + 200), /SDK_INT >= Build\.VERSION_CODES\.O/, "API 26 guard before AudioFocusRequest");
+      // Standby listening must never duck the user's media.
+      assert.doesNotMatch(service, /AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK/);
+      assert.doesNotMatch(service, /AudioFocusRequest/);
+      assert.doesNotMatch(service, /requestAudioFocus\(/);
+      assert.doesNotMatch(service, /OnAudioFocusChangeListener/);
+      // Interruption is detected through the recording callback instead.
+      assert.match(service, /AudioManager\.AudioRecordingCallback/);
+      assert.match(service, /registerAudioRecordingCallback\(recordingCallback, mainHandler\)/);
+      assert.match(service, /SDK_INT >= Build\.VERSION_CODES\.Q[\s\S]{0,400}isClientSilenced\(\)/, "isClientSilenced guarded by API 29");
+      assert.match(service, /getClientAudioSessionId\(\)/);
+      assert.match(service, /captureSessionId/);
+      assert.match(service, /MODE_IN_CALL/);
+      assert.match(service, /MODE_IN_COMMUNICATION/);
+      const unregister = methodBody(service, "private void unregisterRecordingCallback()");
+      assert.match(unregister, /try \{/);
+      assert.match(unregister, /\} finally \{/);
+      assert.match(unregister, /unregisterAudioRecordingCallback\(recordingCallback\)/);
+      const stop = methodBody(service, "private void stopAlwaysOnInternal(");
+      assert.match(stop, /unregisterRecordingCallback\(\)/, "callback is removed on stop");
+      // API 31+ refuses a background microphone restart after a system restart (intent == null).
       const onStart = methodBody(service, "public int onStartCommand(");
-      assert.match(onStart, /SDK_INT >= 34/, "API 34 restart guard in onStartCommand");
+      assert.match(onStart, /intent == null && Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.S/);
+      assert.doesNotMatch(onStart, /SDK_INT >= 34/);
       const onTask = methodBody(service, "public void onTaskRemoved(");
       assert.match(onTask, /RECORD_AUDIO|hasRecordAudioPermission/, "task removal checks microphone permission");
       assert.match(service, /wakeLock\.acquire\(WAKE_LOCK_TIMEOUT_MS\)/);
       assert.match(service, /thread\.join\(900L\)/);
-      const stop = methodBody(service, "private void stopAlwaysOnInternal(");
-      assert.match(stop, /releaseWakeLock\(\)/);
       assert.match(service, /finally \{[\s\S]*releaseWakeLock\(\);/, "wake lock released in finally");
+    }));
+
+  it("review-2b sample-rate: the Vosk path only receives 16 kHz frames, and the resampler flushes its final sample", () =>
+    withGenerated(async (files) => {
+      const owner = must(files, "AudioRecordOwner.java");
+      assert.match(owner, /int captureSampleRateHz\(\)/);
+      assert.match(owner, /int outputSampleRateHz\(\)\s*\{\s*return AudioFramePipeline\.OUTPUT_SAMPLE_RATE_HZ;/);
+      const service = must(files, "AlwaysOnVoiceService.java");
+      assert.match(service, /owner\.readPcm16\(readChunk, desiredReadSamples\)/);
+      const resampler = must(files, "LinearMonoResampler.java");
+      assert.match(resampler, /int flush\(float\[\] output, int offset\)/);
+      const pipeline = must(files, "AudioFramePipeline.java");
+      assert.match(methodBody(pipeline, "void flush()"), /resampler\.flush\(/, "pipeline flush drains the resampler tail");
     }));
 
   it("scope guard: no TinyASR, Lombalo, KWS, DPDFNet or new hardware writer in the foundation sources", () =>
@@ -273,6 +298,8 @@ describe("Milestone 1.5: Android native audio foundation contract", () => {
         "replayFlushesPartialFinalFrame",
         "ringReadsDoNotChangeCounters",
         "legacyAdapterReusesBuffer",
+        "resamplerFlushEmitsFinalSample",
+        "resamplerFlushCountsDownsampledTail",
       ]) {
         assert.match(junit, new RegExp(`void ${name}\\(\\)`), `JUnit test ${name}`);
       }
