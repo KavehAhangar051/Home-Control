@@ -1,8 +1,5 @@
 {
   "name": "Home Control Dashboard",
-  "description": "A smart-home dashboard for web and Capacitor mobile apps, connecting home-automation devices through supported integrations.",
-  "requestFramePermissions": [
-    "microphone"
-  ],
-  "majorCapabilities": []
+  "description": "A Persian RTL smart-home dashboard built with Next.js App Router, React, and TypeScript.",
+  "requestFramePermissions": []
 }

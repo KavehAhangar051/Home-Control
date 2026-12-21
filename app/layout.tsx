@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
 import { PageTransition } from "@/components/animate-ui/primitives/effects/page-transition";
 import { DissolveProvider } from "@/components/dissolve/dust";
 import { HardwareActionConfirmModal } from "@/components/iot/HardwareActionConfirmModal";
@@ -12,57 +11,7 @@ import DailyIconRuntime from "@/features/settings/public/DailyIconRuntime";
 import { SITE_URL } from "@/lib/siteUrl";
 import "./globals.css"; // Global styles
 
-const dana = localFont({
-  // Every descriptor matches the binary's real OS/2 weight class, so body
-  // copy (400), labels (500), H2/H3 (600), H1 (700/800) and emphasis (900)
-  // each resolve to a distinct Dana face instead of one file covering a
-  // synthetic range. The bundle also ships thin/light/extralight and an
-  // ultrabold duplicate of 800; those are not part of the ladder and are
-  // left unregistered to avoid duplicate weight descriptors.
-  src: [
-    {
-      path: "../public/Fonts/Dana/dana-regular.woff2",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "../public/Fonts/Dana/dana-medium.woff2",
-      weight: "500",
-      style: "normal",
-    },
-    {
-      path: "../public/Fonts/Dana/dana-demibold.woff2",
-      weight: "600",
-      style: "normal",
-    },
-    {
-      path: "../public/Fonts/Dana/dana-bold.woff2",
-      weight: "700",
-      style: "normal",
-    },
-    {
-      path: "../public/Fonts/Dana/dana-extrabold.woff2",
-      weight: "800",
-      style: "normal",
-    },
-    {
-      path: "../public/Fonts/Dana/dana-black.woff2",
-      weight: "900",
-      style: "normal",
-    },
-  ],
-  variable: "--font-dana",
-  display: "swap",
-  adjustFontFallback: false,
-  declarations: [
-    { prop: "size-adjust", value: "97%" },
-    { prop: "ascent-override", value: "96%" },
-    { prop: "descent-override", value: "35%" },
-    { prop: "line-gap-override", value: "0%" },
-  ],
-});
-
-const FONT_VARIABLES = dana.variable;
+const FONT_VARIABLES = "";
 
 export const viewport: Viewport = {
   width: "device-width",
