@@ -7,11 +7,13 @@ import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { resolveSegmentGroup } from "@/features/iot/services/cloudflare/mappers";
 import { filterVisibleBridgeGroups, isSegmentVisibleForBridgeUser } from "@/lib/authSessionBridge";
+import MacroWorkspaceCard from "../workspace/components/MacroWorkspaceCard";
+import { getCanvasNodeDomStyle } from "./canvasNodeDom";
 import CanvasChromeBar from "./CanvasChromeBar";
 import CanvasGroupNode from "./CanvasGroupNode";
 import CanvasSegmentNode from "./CanvasSegmentNode";
 import CanvasWiresLayer from "./CanvasWiresLayer";
-import { canvasGroupNodeId, canvasSegmentNodeId } from "./canvasGeometry";
+import { canvasGroupNodeId, canvasMacroNodeId, canvasSegmentNodeId } from "./canvasGeometry";
 import { type CanvasWorkspaceScope, useCanvasController } from "./useCanvasController";
 
 export type CanvasWorkspaceProps = Omit<
@@ -80,6 +82,7 @@ export default function CanvasWorkspace({
     startNodeRotate,
     visibleGroups,
     visibleSegments,
+    visibleMacros,
     segmentsByGroup,
     wireConnections,
     transientNodeGeometry,
@@ -96,6 +99,7 @@ export default function CanvasWorkspace({
     workspaceScope,
     groupsOrder: visibleGroupsOrder,
     segments: permittedSegments,
+    macros: workspaceMacros,
     selectedGroupFilter,
   });
 
@@ -242,6 +246,37 @@ export default function CanvasWorkspace({
                   onUpdateSegmentAutoOff={handleUpdateSegmentAutoOff}
                   onSetupPlaceholder={handleSetupPlaceholder}
                 />
+              </div>
+            );
+          })}
+
+        {settings.subMode === "segments" &&
+          visibleMacros.map((macro) => {
+            const nodeId = canvasMacroNodeId(macro.id);
+            const rect = nodes[nodeId];
+
+            if (!rect) return null;
+
+            return (
+              <div
+                key={nodeId}
+                data-canvas-node="true"
+                data-canvas-node-id={nodeId}
+                data-canvas-node-x={rect.x}
+                data-canvas-node-y={rect.y}
+                data-canvas-node-width={rect.width}
+                data-canvas-node-height={rect.height}
+                data-canvas-node-active={selectedNodeId === nodeId ? "true" : "false"}
+                dir="rtl"
+                onPointerDown={(event) => {
+                  event.stopPropagation();
+
+                  if (event.button !== 2) bringNodeToFront(nodeId);
+                }}
+                style={getCanvasNodeDomStyle(rect)}
+                className="pointer-events-auto absolute top-0 left-0 select-none"
+              >
+                <MacroWorkspaceCard macro={macro} onExecute={handleExecuteMacro} />
               </div>
             );
           })}
