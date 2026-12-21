@@ -59,7 +59,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Set up Rust for Canvas WebAssembly
-        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           target: wasm32-unknown-unknown
           cache-workspaces: rust/canvas-engine
@@ -85,7 +85,7 @@ jobs:
         env:
           REQUIRE_CANVAS_WASM: "true"
       - name: Run ${{ matrix.suite }} benchmarks
-        uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524 # v5.8.1
+        uses: CodSpeedHQ/action@3035313c2eadbc2a714709ef24bffd2f82b9c469 # v5.8.2
         with:
           mode: simulation
           run: bun run bench:${{ matrix.suite }}
