@@ -108,7 +108,7 @@ function SortableGroup({
     <section
       ref={setGroupRef}
       style={style}
-      aria-label={`گروه ${id}، ${segmentCount} قطعه`}
+      aria-label={`گروه ${id}، ${segmentCount} مورد`}
       className="@container/group relative group/group-card w-full min-w-0 flex flex-col bezel-shell"
     >
       <Card className="w-full min-w-0 relative group/body flex-grow !gap-0 !overflow-visible !rounded-[calc(1.25rem-1px-0.375rem)] max-[374px]:!rounded-[calc(1rem-1px-0.25rem)] !border !border-border-color !bg-card-bg !py-0 !shadow-none dark:!shadow-[inset_0_1px_1px_0_oklch(1_0_0/0.08)] !ring-0 transition-colors duration-200 ease-[var(--ease-out)] motion-reduce:transition-none">

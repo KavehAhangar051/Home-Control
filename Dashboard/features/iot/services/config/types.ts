@@ -144,6 +144,8 @@ export interface MacroAction {
 export interface Macro {
   id: string;
   title: string;
+  /** Dashboard workspace group; omitted macros remain in the custom-button footer. */
+  group?: string;
   icon?: string;
   actions: MacroAction[];
 }

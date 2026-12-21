@@ -21,7 +21,7 @@ import { triggerHaptic } from "@/lib/haptics";
 import { PresenceGate } from "@/lib/presence-gate";
 import { cn } from "@/lib/utils";
 import { isMultiCharTextIcon, MacroGlyph } from "./macro-utils";
-import { filterVisibleMacros } from "./macro-visibility";
+import { filterFooterMacros } from "./macro-visibility";
 
 export { MacroGlyph } from "./macro-utils";
 
@@ -169,7 +169,7 @@ function MacroSidebar({ compact = false, dropup = false, className = "" }: Macro
 
   const visibleMacros = useMemo(
     () =>
-      filterVisibleMacros(macros, {
+      filterFooterMacros(macros, {
         bridgeUser,
         segments,
         compositeDevices,

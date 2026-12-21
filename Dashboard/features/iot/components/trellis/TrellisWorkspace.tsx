@@ -45,6 +45,8 @@ export default function TrellisWorkspace({
   handleUpdateSegmentMode,
   handleUpdateSegmentAutoOff,
   handleSetupPlaceholder,
+  workspaceMacros = [],
+  handleExecuteMacro,
 }: TrellisWorkspaceProps) {
   const isDark = useIoTStore((s) => s.isDark);
   const segments = useIoTStore((s) => s.segments);
@@ -125,6 +127,8 @@ export default function TrellisWorkspace({
             onUpdateSegmentMode={handleUpdateSegmentMode}
             onUpdateSegmentAutoOff={handleUpdateSegmentAutoOff}
             onSetupPlaceholder={handleSetupPlaceholder}
+            workspaceMacros={workspaceMacros}
+            onExecuteMacro={handleExecuteMacro}
           />
         </ViewType>
 

@@ -10,11 +10,12 @@ import {
   createGroupCompositeDevicesSelector,
   createSegmentsByGroupSelector,
 } from "@/features/iot/hooks/store/segmentSelectors";
-import type { Segment } from "@/features/iot/hooks/store/types";
+import type { Macro, Segment } from "@/features/iot/hooks/store/types";
 import { useBridgeAuthUser } from "@/features/iot/hooks/useBridgeAuthUser";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { AUX_CHIP_META } from "@/features/iot/utils/auxNodeUtils";
 import { collectHiddenCompositeSegmentIds } from "@/features/iot/utils/compositeDevices";
+import { getMacrosForGroup } from "@/features/iot/utils/macroGroupUtils";
 import { getSegmentIcon, hasIcon, ICON_MAP } from "@/features/iot/utils/icons";
 import {
   canBridgeUserEditHardwareConfig,
@@ -22,6 +23,7 @@ import {
 } from "@/lib/authSessionBridge";
 import CompositeDeviceCard from "../composite-devices/CompositeDeviceCard";
 import TrellisSegmentTile, { type TrellisSegmentHandlers } from "./TrellisSegmentTile";
+import MacroWorkspaceCard from "../workspace/components/MacroWorkspaceCard";
 import { segmentViewId } from "./trellisLayout";
 import {
   createTrellisActiveCountSelector,
@@ -37,6 +39,8 @@ interface TrellisGroupViewProps extends TrellisSegmentHandlers {
   animationsEnabled: boolean;
   onAddPlaceholder: (groupId: string) => void;
   onDeleteGroup: (groupId: string) => void;
+  workspaceMacros?: Macro[];
+  onExecuteMacro?: (macro: Macro) => void;
 }
 
 export default function TrellisGroupView({
@@ -49,6 +53,8 @@ export default function TrellisGroupView({
   onUpdateSegmentMode,
   onUpdateSegmentAutoOff,
   onSetupPlaceholder,
+  workspaceMacros = [],
+  onExecuteMacro,
 }: TrellisGroupViewProps) {
   const view = useView<TrellisGroupViewParams>();
   const ws = useWorkspace();
@@ -62,6 +68,10 @@ export default function TrellisGroupView({
   );
 
   const rawGroupSegments = useIoTStore(groupSegmentsSelector);
+  const groupMacros = React.useMemo(
+    () => getMacrosForGroup(workspaceMacros, groupName),
+    [groupName, workspaceMacros],
+  );
 
   const groupSegments = React.useMemo(
     () =>
@@ -174,7 +184,7 @@ export default function TrellisGroupView({
               </span>
             ) : (
               <span className="block text-[11px] font-normal tabular-nums text-text-muted">
-                {groupSegments.length} قطعه · {activeCount} فعال
+                {groupSegments.length} قطعه · {groupMacros.length} دکمه · {activeCount} فعال
               </span>
             )}
           </div>
@@ -229,7 +239,7 @@ export default function TrellisGroupView({
       </div>
 
       <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5 @sm/trellis-group:p-3">
-        {visibleGroupSegments.length === 0 && groupCompositeDevices.length === 0 ? (
+        {visibleGroupSegments.length === 0 && groupCompositeDevices.length === 0 && groupMacros.length === 0 ? (
           <div className="flex h-full min-h-[120px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-color p-4 text-center text-xs text-text-muted">
             <span>هنوز قطعه‌ای در این گروه نیست</span>
             {canEditHardware && (
@@ -267,6 +277,9 @@ export default function TrellisGroupView({
                 onSetupPlaceholder={onSetupPlaceholder}
                 onPopOutSegment={handlePopOutSegment}
               />
+            ))}
+            {groupMacros.map((macro) => (
+              <MacroWorkspaceCard key={macro.id} macro={macro} onExecute={onExecuteMacro} />
             ))}
           </div>
         )}

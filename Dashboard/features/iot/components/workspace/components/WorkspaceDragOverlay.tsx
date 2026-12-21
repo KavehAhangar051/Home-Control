@@ -1,5 +1,7 @@
 import { DragOverlay } from "@dnd-kit/react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { getMacrosForGroup } from "@/features/iot/utils/macroGroupUtils";
+import MacroWorkspaceCard from "./MacroWorkspaceCard";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
 import SortableGroup from "../../sortable-group";
 import SortableSegmentCard from "../../sortable-segment-card";
@@ -21,6 +23,8 @@ type WorkspaceDragOverlayProps = Pick<
   | "handleUpdateSegmentMode"
   | "handleUpdateSegmentAutoOff"
   | "handleUpdateSegmentRule"
+  | "workspaceMacros"
+  | "handleExecuteMacro"
 >;
 
 function resolveOverlayGroupCols(
@@ -52,6 +56,8 @@ export default function WorkspaceDragOverlay({
   handleUpdateSegmentMode,
   handleUpdateSegmentAutoOff,
   handleUpdateSegmentRule,
+  workspaceMacros = [],
+  handleExecuteMacro,
 }: WorkspaceDragOverlayProps) {
   const isMobilePortrait = useMediaQuery("(max-width: 767px) and (orientation: portrait)");
 
@@ -70,6 +76,7 @@ export default function WorkspaceDragOverlay({
           const groupSegments = segments.filter((segment) => (segment.group || "Test") === groupId);
           const index = groupSegments.findIndex((segment) => segment.id === sourceId);
           const groupMaxCols = groupConfigs[groupId]?.maxCols || 3;
+          const groupMacros = getMacrosForGroup(workspaceMacros, groupId);
           const effectiveGroupsCols = resolveOverlayGroupCols(segments, groupId, groupsCols);
 
           return (
@@ -85,7 +92,7 @@ export default function WorkspaceDragOverlay({
                 isLoadingIoT={isLoadingIoT}
                 parentGroupsCols={effectiveGroupsCols}
                 groupMaxCols={groupMaxCols}
-                groupItemsCount={groupSegments.length}
+                groupItemsCount={groupSegments.length + groupMacros.length}
                 index={Math.max(index, 0)}
                 animationsEnabled={animationsEnabled}
                 isMobilePortrait={isMobilePortrait}
@@ -98,6 +105,7 @@ export default function WorkspaceDragOverlay({
         if (source.type === "Group") {
           const groupId = sourceId.startsWith("group-") ? sourceId.slice(6) : sourceId;
           const groupSegments = segments.filter((segment) => (segment.group || "Test") === groupId);
+          const groupMacros = getMacrosForGroup(workspaceMacros, groupId);
           const effectiveGroupsCols = resolveOverlayGroupCols(segments, groupId, groupsCols);
           const groupMaxCols = groupConfigs[groupId]?.maxCols || 3;
 
@@ -107,7 +115,7 @@ export default function WorkspaceDragOverlay({
                 id={groupId}
                 index={Math.max(groupsOrder.indexOf(groupId), 0)}
                 items={groupSegments.map((segment) => segment.id)}
-                segmentCount={groupSegments.length}
+                segmentCount={groupSegments.length + groupMacros.length}
                 maxCols={groupMaxCols}
                 icon={groupConfigs[groupId]?.icon}
                 parentGroupsCols={groupsCols}
@@ -130,12 +138,15 @@ export default function WorkspaceDragOverlay({
                     isLoadingIoT={isLoadingIoT}
                     parentGroupsCols={effectiveGroupsCols}
                     groupMaxCols={groupMaxCols}
-                    groupItemsCount={groupSegments.length}
+                    groupItemsCount={groupSegments.length + groupMacros.length}
                     index={index}
                     animationsEnabled={animationsEnabled}
                     isOverlayItem
                     isMobilePortrait={isMobilePortrait}
                   />
+                ))}
+                {groupMacros.map((macro) => (
+                  <MacroWorkspaceCard key={macro.id} macro={macro} onExecute={handleExecuteMacro} />
                 ))}
               </SortableGroup>
             </div>

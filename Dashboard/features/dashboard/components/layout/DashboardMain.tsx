@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
-import { filterVisibleMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
+import { filterFooterMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import {
   useDashboardActions,
   useDashboardStatus,
@@ -53,7 +53,7 @@ const ThemeToggle = dynamic(
 
 function DesktopMacroSidebarSlot() {
   const macros = useIoTStore((s) => s.macros);
-  const hasVisibleMacros = useMemo(() => filterVisibleMacros(macros).length > 0, [macros]);
+  const hasVisibleMacros = useMemo(() => filterFooterMacros(macros).length > 0, [macros]);
 
   if (!hasVisibleMacros) return null;
 
