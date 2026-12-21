@@ -2,13 +2,13 @@
 
 import { forwardRef, type ComponentProps } from "react";
 import { m, useIsPresent } from "motion/react";
+import { EASE_OUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
 const CENTER_FOLDED_CLIP = "inset(48% 48% 48% 48% round 16px)";
 const CENTER_OPEN_CLIP = "inset(0% 0% 0% 0% round 16px)";
-const CENTER_UNFOLD_EASE = [0.2, 0, 0.2, 1] as const;
-const CENTER_UNFOLD_TRANSITION = { duration: 0.43, ease: CENTER_UNFOLD_EASE } as const;
-const CENTER_FOLD_TRANSITION = { duration: 0.3, ease: CENTER_UNFOLD_EASE } as const;
+const CENTER_UNFOLD_TRANSITION = { duration: 0.32, ease: EASE_OUT } as const;
+const CENTER_FOLD_TRANSITION = { duration: 0.22, ease: EASE_OUT } as const;
 
 type CenterMorphModalProps = Omit<
   ComponentProps<typeof m.div>,
@@ -50,7 +50,7 @@ export const CenterMorphModal = forwardRef<HTMLDivElement, CenterMorphModalProps
         !isPresent && !reducedMotion
           ? CENTER_FOLD_TRANSITION
           : reducedMotion
-            ? { duration: 0.14, ease: CENTER_UNFOLD_EASE }
+            ? { duration: 0.14, ease: EASE_OUT }
             : CENTER_UNFOLD_TRANSITION,
     };
 

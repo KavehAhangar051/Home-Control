@@ -42,10 +42,10 @@ function ColorSwatches({
             title={item.label}
             aria-label={item.label}
             onClick={() => onChange(item.id)}
-            className={`flex size-7 cursor-pointer items-center justify-center rounded-lg border transition-transform ${
+            className={`flex size-7 cursor-pointer items-center justify-center rounded-lg border transition-transform duration-120 ease-[var(--ease-out)] motion-reduce:transition-none ${
               selected
                 ? "scale-105 border-text-primary ring-2 ring-accent3/40"
-                : "border-border-color hover:scale-105"
+                : "border-border-color can-hover:hover:scale-105"
             }`}
           >
             <span className={`size-4 rounded-full ${item.swatch}`} />

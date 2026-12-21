@@ -708,7 +708,7 @@ export interface ColorPickerAreaProps extends Omit<ComponentPropsWithRef<"div">,
 }
 
 // One surface: the trigger chip grows into the area and shrinks back into it.
-const MORPH: Transition = { type: "spring", duration: 0.42, bounce: 0.16 };
+const MORPH: Transition = { type: "spring", duration: 0.28, bounce: 0.14 };
 const AREA_DISSOLVE_TRANSITION: Transition = { duration: 0.25, ease: EASE_OUT };
 const AREA_THUMB_TRANSITION: Transition = { duration: 0.15, ease: EASE_OUT, delay: 0.1 };
 const AREA_RADIUS = 12;

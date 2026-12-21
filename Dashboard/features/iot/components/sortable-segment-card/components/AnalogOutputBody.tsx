@@ -357,9 +357,9 @@ function AnalogOutputBody({
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 transition-[height] duration-75 motion-reduce:transition-none"
+            className="pointer-events-none absolute inset-0 origin-bottom transition-[transform,opacity] duration-75 ease-[var(--ease-out)] motion-reduce:transition-none"
             style={{
-              height: `${percent}%`,
+              transform: `scaleY(${Math.max(0, Math.min(1, percent / 100))})`,
               background: effectiveOn
                 ? "linear-gradient(to top, var(--accent3), color-mix(in oklab, var(--accent3) 68%, white))"
                 : "var(--text-muted)",
