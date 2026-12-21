@@ -22,6 +22,7 @@
 #include <WiFi.h>
 #include <Arduino.h>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 
 namespace {
@@ -527,51 +528,72 @@ auto onConfigLoaded = [](ConfigLoadedEvent* evt) {
       const AuxNodeConfig* nodes = evt->getAuxNodes();
       const int nodeCount = evt->getAuxNodeCount();
       if (nodes != nullptr) {
-        auxNodeManager.clearAllNodes();
+        bool changed = false;
+        bool seen[MAX_AUX_NODES] = {};
         for (int i = 0; i < nodeCount; ++i) {
           const AuxNodeConfig& node = nodes[i];
-          if (!node.valid) continue;
-          auxNodeManager.upsertNode(node.nodeId, node.mac, node.pinCapacity, node.chipType, node.name);
+          if (!node.valid || !isValidAuxNodeId(node.nodeId)) continue;
+          seen[node.nodeId - 1] = true;
+
+          const AuxNodeConfig* current = auxNodeManager.getNodeById(node.nodeId);
+          const bool unchanged =
+              current != nullptr && macEquals(current->mac, node.mac) && current->pinCapacity == node.pinCapacity &&
+              current->chipType == node.chipType && strcmp(current->name, node.name) == 0;
+          if (!unchanged) {
+            changed = auxNodeManager.upsertNode(node.nodeId, node.mac, node.pinCapacity, node.chipType, node.name) ||
+                      changed;
+          }
         }
-        persistCurrentAuxNodeConfig("full config apply");
+
+        for (int i = 0; i < MAX_AUX_NODES; ++i) {
+          const AuxNodeConfig* current = auxNodeManager.getNodeBySlot(i);
+          if (current != nullptr && !seen[current->nodeId - 1]) {
+            changed = auxNodeManager.removeNodeById(current->nodeId) || changed;
+          }
+        }
+
+        if (changed) persistCurrentAuxNodeConfig("incremental config apply");
       }
     }
     if (evt->isHwModulesProvided()) {
       const HwModuleConfig* mods = evt->getHwModules();
       const int modCount = evt->getHwModuleCount();
       if (mods != nullptr) {
-        hwModuleManager.clearAllModules();
+        bool changed = false;
+        bool seen[MAX_HW_MODULES] = {};
         for (int i = 0; i < modCount; ++i) {
           const HwModuleConfig& mod = mods[i];
-          if (!mod.valid) continue;
-          hwModuleManager.upsertModule(mod);
+          if (!mod.valid || !isValidHwModuleId(mod.moduleId)) continue;
+          seen[mod.moduleId - 1] = true;
+
+          const HwModuleConfig* current = hwModuleManager.getModuleById(mod.moduleId);
+          bool unchanged = current != nullptr && current->kind == mod.kind &&
+                           current->channelCount == mod.channelCount && current->param0 == mod.param0;
+          for (uint8_t pin = 0; unchanged && pin < MAX_HW_MODULE_PINS; ++pin) {
+            unchanged = current->pins[pin] == mod.pins[pin];
+          }
+          if (!unchanged) changed = hwModuleManager.upsertModule(mod) || changed;
         }
-        persistCurrentHwModuleConfig("full config apply");
+
+        for (int i = 0; i < MAX_HW_MODULES; ++i) {
+          const HwModuleConfig* current = hwModuleManager.getModuleBySlot(i);
+          if (current != nullptr && !seen[current->moduleId - 1]) {
+            changed = hwModuleManager.removeModule(current->moduleId) || changed;
+          }
+        }
+
+        if (changed) persistCurrentHwModuleConfig("incremental config apply");
       }
     }
     if (evt->isSegmentsProvided()) {
-      lightingEffects.stopAll(false);
-      pinManager.clearAllSegments();
       hwModuleManager.beginBatch();
       if (evt->rawConfigPayload != nullptr) {
-        int applied = 0;
-        uniuno::AchaemenidConfigProtocol configParser;
-        auto onStreamSegment = [](const SegmentConfig& seg, void* userData) {
-          int* appliedCount = static_cast<int*>(userData);
-          if (ConfigApplier::applySegment(seg, &pinManager, &auxNodeManager, &hwModuleManager) &&
-              appliedCount != nullptr) {
-            (*appliedCount)++;
-          }
-        };
-        if (configParser.parseStream(evt->rawConfigPayload, nullptr, onStreamSegment, &applied)) {
-          evt->pinCount = applied;
-          INFOF("[ConfigApplier] Applied %d streamed segments.", applied);
-        }
+        evt->pinCount = ConfigApplier::applyStream(evt->rawConfigPayload, &pinManager, &auxNodeManager, &hwModuleManager);
       } else if (evt->parsed != nullptr) {
         evt->pinCount = ConfigApplier::apply(*evt->parsed, &pinManager, &auxNodeManager, &hwModuleManager);
       }
       hwModuleManager.endBatch();
-      persistCurrentSegmentConfig("full config apply");
+      if (evt->pinCount > 0) persistCurrentSegmentConfig("incremental config apply");
     }
     configLoaded = true;
   }
