@@ -76,6 +76,16 @@ function formatAxis(seconds: number): string {
   return Number.isInteger(hours) ? `${hours}h` : `${hours.toFixed(1)}h`;
 }
 
+function resolveChartColor(container: HTMLElement, token: string, fallback: string): string {
+  const cssColor = getComputedStyle(container).getPropertyValue(token).trim() || fallback;
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  if (!context) return fallback;
+  context.fillStyle = fallback;
+  context.fillStyle = cssColor;
+  return context.fillStyle;
+}
+
 function resolveTargetPoints(containerWidthPx: number): number {
   if (!Number.isFinite(containerWidthPx) || containerWidthPx <= 0) {
     return DEFAULT_CHART_MAX_POINTS;
@@ -133,6 +143,8 @@ export function useSensorLineChart({
     xAxis: { max: windowSeconds },
     series: [
       {
+        id: "sensor-history-series",
+        type: "line",
         name: label,
         data: seriesData,
         showSymbol: seriesData.length === 1,
@@ -161,6 +173,15 @@ export function useSensorLineChart({
       chart = init(container, undefined, { renderer: "svg" });
       chartRef.current = chart;
       container.setAttribute(MARKER_ATTR, markerId);
+      // Resolve CSS theme tokens to concrete colors before passing them to ECharts.
+      const chartColors = {
+        accent: resolveChartColor(container, "--accent3", "#ededed"),
+        warning: resolveChartColor(container, "--warning", "#f59e0b"),
+        border: resolveChartColor(container, "--border-color", "#27272a"),
+        muted: resolveChartColor(container, "--text-muted", "#96969d"),
+        primary: resolveChartColor(container, "--text-primary", "#ededed"),
+        surface: resolveChartColor(container, "--card-bg-solid", "#19191b"),
+      };
 
       chart.setOption({
         animation: false,
@@ -173,12 +194,12 @@ export function useSensorLineChart({
         tooltip: {
           trigger: "axis",
           confine: true,
-          backgroundColor: "var(--card-bg-solid)",
-          borderColor: "var(--border-color)",
+          backgroundColor: chartColors.surface,
+          borderColor: chartColors.border,
           borderWidth: 1,
           padding: [6, 9],
-          textStyle: { color: "var(--text-primary)", fontSize: 12 },
-          axisPointer: { type: "line", lineStyle: { color: "var(--accent3)", width: 1 } },
+          textStyle: { color: chartColors.primary, fontSize: 12 },
+          axisPointer: { type: "line", lineStyle: { color: chartColors.accent, width: 1 } },
           formatter: (raw: TooltipFormatterInput) => {
             const [offset, reading] = readTooltipPoint(raw);
 
@@ -196,7 +217,7 @@ export function useSensorLineChart({
           axisLine: { show: false },
           axisTick: { show: false },
           splitLine: { show: false },
-          axisLabel: { color: "var(--text-muted)", fontSize: 10, formatter: formatAxis },
+          axisLabel: { color: chartColors.muted, fontSize: 10, formatter: formatAxis },
         },
         yAxis: {
           type: "value",
@@ -204,7 +225,7 @@ export function useSensorLineChart({
           splitNumber: 3,
           axisLine: { show: false },
           axisTick: { show: false },
-          splitLine: { lineStyle: { color: "var(--border-color)", type: [3, 4] } },
+          splitLine: { lineStyle: { color: chartColors.border, type: [3, 4] } },
           axisLabel: { color: chartColors.muted, fontSize: 10, margin: 8 },
         },
         series: [
@@ -215,29 +236,17 @@ export function useSensorLineChart({
             showSymbol: false,
             symbolSize: 6,
             smooth: 0.15,
-            lineStyle: { width: 2, color: "var(--accent3)", cap: "round", join: "round" },
-            itemStyle: { color: "var(--accent3)" },
-            areaStyle: {
-              color: {
-                type: "linear",
-                x: 0,
-                y: 0,
-                x2: 0,
-                y2: 1,
-                colorStops: [
-                  { offset: 0, color: "color-mix(in oklab, var(--accent3) 20%, transparent)" },
-                  { offset: 1, color: "color-mix(in oklab, var(--accent3) 0%, transparent)" },
-                ],
-              },
-            },
+            lineStyle: { width: 2, color: chartColors.accent, cap: "round", join: "round" },
+            itemStyle: { color: chartColors.accent },
+            areaStyle: { color: chartColors.accent, opacity: 0.12 },
             emphasis: { disabled: true },
             markLine: {
               silent: true,
               symbol: "none",
-              lineStyle: { type: [4, 4], width: 1, color: "var(--warning)" },
+              lineStyle: { type: [4, 4], width: 1, color: chartColors.warning },
               label: {
                 position: "insideEndTop",
-                color: "var(--text-muted)",
+                color: chartColors.muted,
                 fontSize: 10,
                 formatter: "{b}",
               },
