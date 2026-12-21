@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { prepareAlwaysOnVoiceService } from "../scripts/native/always-on-voice-service.mjs";
+import { prepareAudioFoundation } from "../scripts/native/audio-foundation.mjs";
 import { prepareNativePermissionsPlugin } from "../scripts/native/android-runtime-permissions.mjs";
 import {
   prepareDailyIconAlarmReceiver,
@@ -28,6 +29,7 @@ describe("Android native source generators", () => {
       "ClosedVoiceDispatch.java",
       "SileroVadGate.kt",
       "SherpaAsrEngine.kt",
+      "AudioRecordOwner.java",
     ];
     const generators = [
       prepareNativePermissionsPlugin,
@@ -37,6 +39,7 @@ describe("Android native source generators", () => {
       prepareKotlinVoiceEngine,
       prepareSileroVadGate,
       prepareSherpaAsrEngine,
+      prepareAudioFoundation,
     ];
 
     try {
@@ -255,12 +258,12 @@ describe("Android native source generators", () => {
       assert.ok(dsp.includes("(targetRms / kotlin.math.sqrt(power)).coerceIn(1.0, maxGain)"));
       assert.ok(dsp.includes("kotlin.math.abs(x) - 24576.0"));
       assert.ok(
-        service.includes(
+        firstPass[9].includes(
           "manager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED)",
         ),
       );
       assert.ok(
-        service.includes(
+        firstPass[9].includes(
           "int[] sources = {MediaRecorder.AudioSource.UNPROCESSED, MediaRecorder.AudioSource.VOICE_RECOGNITION,",
         ),
       );

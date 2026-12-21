@@ -1,6 +1,10 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { prepareAlwaysOnVoiceService } from "./native/always-on-voice-service.mjs";
+import {
+  prepareAudioFoundation,
+  prepareAudioFoundationUnitTests,
+} from "./native/audio-foundation.mjs";
 import { prepareNativePermissionsPlugin } from "./native/android-runtime-permissions.mjs";
 import { prepareAnimatedIconWidget } from "./native/animated-icon-widget.mjs";
 import { prepareAppIconManifestAndAssets, prepareAppIconPlugin } from "./native/app-icon.mjs";
@@ -63,6 +67,11 @@ async function prepareMainActivity() {
   await prepareSherpaAsrEngine(path.dirname(activityPath), packageName);
   await prepareSileroVadGate(path.dirname(activityPath), packageName);
   await prepareAlwaysOnVoiceService(path.dirname(activityPath), packageName);
+  await prepareAudioFoundation(path.dirname(activityPath), packageName);
+  await prepareAudioFoundationUnitTests(
+    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
+    packageName,
+  );
   await prepareNativePermissionsPlugin(path.dirname(activityPath), packageName);
   await prepareDailyIconShortcutsPlugin(path.dirname(activityPath), packageName);
   await prepareDailyIconAlarmReceiver(path.dirname(activityPath), packageName);
@@ -891,6 +900,21 @@ async function configureKotlinSupport() {
   }
 }
 
+async function configureUnitTestDependency() {
+  let gradle = await readFile(APP_GRADLE, "utf8");
+  if (gradle.includes("junit:junit:")) return;
+  gradle += [
+    "",
+    "// Home Control: JVM unit tests for pure audio foundation logic.",
+    "dependencies {",
+    "    testImplementation 'junit:junit:4.13.2'",
+    "}",
+    "",
+  ].join("\n");
+  await writeFile(APP_GRADLE, gradle);
+  console.info("[Android] Added JUnit unit-test dependency.");
+}
+
 async function main() {
   await prepareMainActivity();
   await prepareAndroidManifestPermissions();
@@ -899,6 +923,7 @@ async function main() {
   await prepareWebKitDependency();
   await configureVoskDependency();
   await configureSherpaDependency();
+  await configureUnitTestDependency();
   await prepareSileroAsset(path.join(ANDROID_ROOT, "app/src/main/assets"), [
     process.env.SILERO_VAD_MODEL,
     "silero_vad.onnx",
