@@ -163,7 +163,8 @@ function normalizeTriggerMode(raw: AnalogRangeTriggerMode | "enter" | "exit" | n
 }
 
 function normalizeRuleActionType(raw?: number | string): RuleActionType {
-  const value = typeof raw === "string" && raw.trim() ? Number(raw) : raw;
+  const value = Number(raw);
+
   if (value === 1 || value === 2 || value === 3) return value;
 
   return 0;
@@ -388,6 +389,7 @@ function normalizeRuleAction(action: RawRuleActionInput): RuleAction {
   };
 
   const normalizedActionType = normalizeRuleActionType(action.actionType);
+
   const normalizedSource =
     action.actionType === normalizedActionType ? action : { ...action, actionType: normalizedActionType };
 
