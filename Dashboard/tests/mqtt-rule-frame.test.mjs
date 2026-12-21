@@ -43,8 +43,8 @@ describe("MQTT input rule frame", () => {
     );
 
     assert.equal(frame[0], 0x05);
-    assert.equal(frame[10], 2);
-    assert.deepEqual(Array.from(frame.slice(11, 15)), [4, 0, 0, 0]);
+    assert.equal(frame[9], 2);
+    assert.deepEqual(Array.from(frame.slice(10, 14)), [4, 0, 0, 0]);
   });
 
   it("encodes double-click reqHold = -1 as int32 LE 0xFF 0xFF 0xFF 0xFF in 0x05 and 0x0B frames", () => {
