@@ -700,11 +700,7 @@ export class WebGPUDissolveStage {
     });
 
     // SAFETY: WebGPU browsers implement the "webgpu" canvas context with the methods represented by GpuCanvasContext.
-    const context = (
-      canvas as HTMLCanvasElement & {
-        getContext(contextId: "webgpu"): GpuCanvasContext | null;
-      }
-    ).getContext("webgpu");
+    const context = canvas.getContext("webgpu") as unknown as GpuCanvasContext | null;
 
     if (!context) return null;
 
