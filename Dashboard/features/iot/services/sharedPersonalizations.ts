@@ -1,7 +1,7 @@
 "use client";
 
 import type { LayoutDocument } from "@danfessler/trellis-react";
-import type { SharedPersonalizationSnapshot } from "@/features/auth/public/AuthTypes";
+import type { SharedCanvasWorkspace, SharedPersonalizationSnapshot } from "@/features/auth/public/AuthTypes";
 import { THEME_VARIANTS } from "@/components/motion/theme-toggle-config";
 import { readLayoutDocument } from "../components/trellis/trellisDocumentBoundary";
 import {
@@ -20,6 +20,8 @@ import {
   usePreferencesStore,
 } from "../hooks/usePreferencesStore";
 import { DASHBOARD_PRESENTATION_RESTORED_EVENT } from "./dashboardPresentationEvents";
+import { readCanvasWorkspaceBackup, restoreCanvasWorkspace } from "./configBackup.workspaces";
+import { normalizeSharedCanvasWorkspace } from "./sharedCanvasWorkspace";
 import {
   decodeJsonRecord,
   type DecodedJson,
@@ -306,6 +308,18 @@ function parseTrellisLayoutDocument(record: JsonRecord): LayoutDocument | null {
 /** Captures only transferable appearance/layout preferences, excluding profile and device data. */
 export function buildSharedPersonalizationSnapshot(): SharedPersonalizationSnapshot {
   const preferences = usePreferencesStore.getState();
+  const canvasBackup = readCanvasWorkspaceBackup();
+  const canvasWorkspace: SharedCanvasWorkspace | undefined = canvasBackup
+    ? {
+        settings: {
+          subMode: canvasBackup.settings.subMode === "segments" ? "segments" : "groups",
+          snapToGrid: canvasBackup.settings.snapToGrid,
+          cascadeGroupDrag: canvasBackup.settings.cascadeGroupDrag,
+          compactView: canvasBackup.settings.compactView,
+        },
+        nodes: canvasBackup.nodes,
+      }
+    : undefined;
 
   return {
     version: 1,
@@ -335,6 +349,7 @@ export function buildSharedPersonalizationSnapshot(): SharedPersonalizationSnaps
     manualSaveMode: preferences.manualSaveMode,
     sliderStyle: preferences.sliderStyle,
     savedTrellisLayouts: [...preferences.savedTrellisLayouts],
+    ...(canvasWorkspace ? { canvasWorkspace } : {}),
   };
 }
 
@@ -360,6 +375,9 @@ export function readSharedPersonalizationSnapshot(
   const segmentPersonalizations = normalizeSegmentPersonalizations(value.segmentPersonalizations);
   const groupPersonalizations = normalizeGroupPersonalizations(value.groupPersonalizations);
   const savedTrellisLayouts = normalizeSavedTrellisLayouts(value.savedTrellisLayouts);
+  const canvasWorkspace = value.canvasWorkspace === undefined
+    ? undefined
+    : normalizeSharedCanvasWorkspace(value.canvasWorkspace);
   const groupsCols = value.groupsCols ?? null;
   const darkBlackness = value.darkBlackness ?? null;
   const lightWhiteness = value.lightWhiteness ?? null;
@@ -427,6 +445,7 @@ export function readSharedPersonalizationSnapshot(
     manualSaveMode: value.manualSaveMode,
     sliderStyle: resolveSliderStyle(value.sliderStyle),
     savedTrellisLayouts,
+    ...(canvasWorkspace ? { canvasWorkspace } : {}),
   };
 
   return normalized;
@@ -443,8 +462,26 @@ export function applySharedPersonalizationSnapshot(
   if (!normalized) return false;
 
   // Only spread the allow-listed decoder output, never the imported object or its metadata.
-  const { version: _version, updatedAt: _updatedAt, ...preferences } = normalized;
+  const {
+    version: _version,
+    updatedAt: _updatedAt,
+    canvasWorkspace: _canvasWorkspace,
+    ...preferences
+  } = normalized;
   usePreferencesStore.setState(preferences);
+
+  if (normalized.canvasWorkspace) {
+    const recipientCanvas = readCanvasWorkspaceBackup();
+
+    restoreCanvasWorkspace({
+      settings: {
+        ...normalized.canvasWorkspace.settings,
+        isLocked: recipientCanvas?.settings.isLocked ?? false,
+      },
+      nodes: normalized.canvasWorkspace.nodes,
+      viewports: recipientCanvas?.viewports ?? {},
+    });
+  }
 
   useIoTStore.setState({
     isDark: normalized.isDark,

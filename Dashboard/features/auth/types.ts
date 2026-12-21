@@ -195,6 +195,21 @@ export interface UserPreferencesSnapshot {
   animatedHomeWidgetEnabled?: boolean;
 }
 
+export interface SharedCanvasWorkspace {
+  settings: {
+    subMode: "groups" | "segments";
+    snapToGrid: boolean;
+    cascadeGroupDrag: boolean;
+    compactView: boolean;
+  };
+  nodes: Partial<
+    Record<
+      "groups" | "segments",
+      Record<string, { x: number; y: number; width: number; height: number; zIndex: number }>
+    >
+  >;
+}
+
 /** Portable dashboard appearance and layout fields; excludes profile and device state. */
 export type SharedPersonalizationSnapshot = Pick<
   UserPreferencesSnapshot,
@@ -225,7 +240,10 @@ export type SharedPersonalizationSnapshot = Pick<
   | "manualSaveMode"
   | "sliderStyle"
   | "savedTrellisLayouts"
->;
+> & {
+  /** Portable free-canvas geometry; optional for compatibility with previously published presets. */
+  canvasWorkspace?: SharedCanvasWorkspace;
+};
 
 export interface SharedPersonalizationSummary {
   id: string;
