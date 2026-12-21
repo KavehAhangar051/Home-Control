@@ -74,5 +74,8 @@ describe("free canvas custom button interactions", () => {
     assert.ok(canvasSource.includes("segmentShapes[nodeId]"));
     assert.ok(cardSource.includes("isUltraCompact"));
     assert.ok(cardSource.includes("isSelected"));
+    assert.ok(cardSource.includes('"min-h-0 gap-1.5 p-1.5"'));
+    assert.ok(cardSource.includes('"min-h-0 gap-2 p-2"'));
+    assert.ok(canvasSource.includes("bringNodeToFront(nodeId)"));
   });
 });
