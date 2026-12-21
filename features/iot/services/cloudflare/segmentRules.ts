@@ -162,8 +162,9 @@ function normalizeTriggerMode(raw: AnalogRangeTriggerMode | "enter" | "exit" | n
   return 0;
 }
 
-function normalizeRuleActionType(raw?: number): RuleActionType {
-  if (raw === 1 || raw === 2 || raw === 3) return raw;
+function normalizeRuleActionType(raw?: number | string): RuleActionType {
+  const value = typeof raw === "string" && raw.trim() ? Number(raw) : raw;
+  if (value === 1 || value === 2 || value === 3) return value;
 
   return 0;
 }
@@ -386,13 +387,21 @@ function normalizeRuleAction(action: RawRuleActionInput): RuleAction {
     actionOn: Boolean(action.actionOn ?? action.actionState),
   };
 
-  applySharedActionMetadata(normalizedAction, action, action.effectConfig?.effectType === "fade");
+  const normalizedActionType = normalizeRuleActionType(action.actionType);
+  const normalizedSource =
+    action.actionType === normalizedActionType ? action : { ...action, actionType: normalizedActionType };
 
-  if (action.actionType !== undefined) normalizedAction.actionType = action.actionType;
+  applySharedActionMetadata(
+    normalizedAction,
+    normalizedSource,
+    action.effectConfig?.effectType === "fade",
+  );
+
+  if (action.actionType !== undefined) normalizedAction.actionType = normalizedActionType;
 
   if (action.delay !== undefined) {
     normalizedAction.delay =
-      action.actionType === 3 ? normalizePeriodicSeconds(action.delay, 10) : action.delay;
+      normalizedActionType === 3 ? normalizePeriodicSeconds(action.delay, 10) : action.delay;
   }
 
   const targetValue = normalizeAnalogTargetValue(rawTargetValue);

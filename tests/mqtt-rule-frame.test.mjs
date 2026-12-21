@@ -9,6 +9,7 @@ import {
   buildReadAnalogInputFrame,
   buildUpdateAnalogInputConfigFrame,
   buildUpdateRuleAnalogFrame,
+  buildUpdateRuleConditionalFrame,
   buildUpdateRuleFrame,
   encodeUpdateAnalogRangeRulesFrame,
   encodeUpdateAnalogRangeRulesV3Frame,
@@ -33,6 +34,18 @@ describe("MQTT input rule frame", () => {
       2, 3, 0, 0, 0, 1, 0, 0, 0, 0, 0,
       0,
     ]);
+  });
+
+  it("preserves FOR_DURATION in conditional rule frames", () => {
+    const frame = buildUpdateRuleConditionalFrame(
+      4,
+      [{ reqHold: 0, targetPin: "16", actionOn: true, actionType: 2, delay: 4 }],
+      [],
+    );
+
+    assert.equal(frame[0], 0x12);
+    assert.equal(frame[9], 2);
+    assert.deepEqual(Array.from(frame.slice(10, 14)), [4, 0, 0, 0]);
   });
 
   it("preserves the FOR_DURATION action type in the legacy digital rule frame", () => {
