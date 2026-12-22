@@ -103,6 +103,10 @@ const HwModulesWorkspace = createRetryableLazy(
   },
 );
 
+const BusWorkspace = createRetryableLazy(() => import("@/features/iot/public/BusWorkspace"), {
+  loading: <ListPanelSkeleton />,
+});
+
 const SegmentPersonalizationSection = createRetryableLazy(
   () => import("@/features/iot/public/SegmentPersonalizationWorkspace"),
   {
@@ -420,6 +424,9 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
     canEditHardware &&
     (effectiveModulesTab === "hw-modules" || visitedModulesTabs.has("hw-modules"));
 
+  const shouldRenderBuses =
+    canEditHardware && (effectiveModulesTab === "buses" || visitedModulesTabs.has("buses"));
+
   const shouldRenderCompositeDevices =
     canEditHardware && (effectiveModulesTab === "devices" || visitedModulesTabs.has("devices"));
 
@@ -626,6 +633,16 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
             <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
               <div className="min-w-0">
                 <HwModulesWorkspace />
+              </div>
+            </Effect>
+          )}
+        </Activity>
+
+        <Activity mode={effectiveModulesTab === "buses" ? "visible" : "hidden"}>
+          {shouldRenderBuses && (
+            <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
+              <div className="min-w-0">
+                <BusWorkspace />
               </div>
             </Effect>
           )}

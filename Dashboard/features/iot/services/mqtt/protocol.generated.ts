@@ -45,6 +45,22 @@ export const GENERATED_MQTT_OPCODES = {
   UPDATE_ANALOG_RANGE_RULES_V3: 0x14,
   /** Direct ESP32 autonomous lighting effect start/stop control */
   LIGHTING_EFFECT: 0x15,
+  /** Create or update generic hardware bus (UART/I2C/SPI) with pins and clock/baud */
+  UPSERT_BUS: 0x16,
+  /** Delete generic hardware bus (optional cascade delete of bound codes and rules) */
+  DELETE_BUS: 0x17,
+  /** Create or update variable-length RX matcher or TX command code for a hardware bus */
+  UPSERT_BUS_CODE: 0x18,
+  /** Delete a stored bus RX/TX code by codeId */
+  DELETE_BUS_CODE: 0x19,
+  /** Compact 3-byte trigger to transmit a stored bus code ([0x1A][busId:u8][codeId:u8]) */
+  SEND_BUS_CODE: 0x1a,
+  /** Transmit variable-length ad-hoc payload directly on a configured hardware bus */
+  BUS_SEND_RAW: 0x1b,
+  /** Bind a bus RX matched code with guard conditions to a digital/analog/bus-TX action */
+  UPSERT_BUS_RULE: 0x1c,
+  /** Delete a bus automation rule by ruleId */
+  DELETE_BUS_RULE: 0x1d,
 } as const;
 
 export const GENERATED_PROTOCOL_FLAGS = {
@@ -59,6 +75,9 @@ export const GENERATED_PROTOCOL_FLAGS = {
   ANALOG_RANGE_FLAG_ENABLED: 0x01,
   ANALOG_RANGE_FLAG_HAS_PROPORTIONAL: 0x02,
   ANALOG_RANGE_FLAG_TRIGGER_ON_BOOT: 0x04,
+  BUS_FLAG_ENABLED: 0x01,
+  BUS_DELETE_CASCADE_FLAG: 0x01,
+  BUS_CODE_FLAG_ENABLED: 0x01,
 } as const;
 
 export const GENERATED_PROTOCOL_SIZES = {
@@ -98,6 +117,14 @@ export const GENERATED_PROTOCOL_SIZES = {
   RULE_EFFECT_TRAILER_SIZE: 6,
   LIGHTING_EFFECT_STOP_HEADER_SIZE: 4,
   LIGHTING_EFFECT_START_HEADER_SIZE: 12,
+  UPSERT_BUS_FRAME_SIZE: 12,
+  DELETE_BUS_FRAME_SIZE: 3,
+  UPSERT_BUS_CODE_HEADER_SIZE: 13,
+  DELETE_BUS_CODE_FRAME_SIZE: 2,
+  SEND_BUS_CODE_FRAME_SIZE: 3,
+  BUS_SEND_RAW_HEADER_SIZE: 7,
+  UPSERT_BUS_RULE_HEADER_SIZE: 11,
+  DELETE_BUS_RULE_FRAME_SIZE: 2,
 } as const;
 
 export const GENERATED_PROTOCOL_SENTINELS = {
@@ -154,6 +181,10 @@ export const GENERATED_PROTOCOL_BOUNDS = {
   DEFAULT_EFFECT_INTERVAL_MS: 1000,
   MAX_EFFECT_REPEAT_COUNT: 250,
   MAX_EFFECT_DURATION_SEC: 3600,
+  MAX_BUSES: 6,
+  MAX_BUS_CODES: 32,
+  MAX_BUS_RULES: 32,
+  MAX_BUS_FRAME_BYTES: 256,
 } as const;
 
 export const GENERATED_AUX_CHIP_CODES = {

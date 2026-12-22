@@ -34,6 +34,14 @@ constexpr uint8_t OPCODE_UPDATE_RULE_CONDITIONAL = 0x12;
 constexpr uint8_t OPCODE_UPDATE_ANALOG_RANGE_RULES_CONDITIONAL = 0x13;
 constexpr uint8_t OPCODE_UPDATE_ANALOG_RANGE_RULES_V3 = 0x14;
 constexpr uint8_t OPCODE_LIGHTING_EFFECT = 0x15;
+constexpr uint8_t OPCODE_UPSERT_BUS = 0x16;
+constexpr uint8_t OPCODE_DELETE_BUS = 0x17;
+constexpr uint8_t OPCODE_UPSERT_BUS_CODE = 0x18;
+constexpr uint8_t OPCODE_DELETE_BUS_CODE = 0x19;
+constexpr uint8_t OPCODE_SEND_BUS_CODE = 0x1A;
+constexpr uint8_t OPCODE_BUS_SEND_RAW = 0x1B;
+constexpr uint8_t OPCODE_UPSERT_BUS_RULE = 0x1C;
+constexpr uint8_t OPCODE_DELETE_BUS_RULE = 0x1D;
 
 // State & Bitmask Flags
 constexpr uint8_t PIN_STATE_LOW = 0x00;
@@ -47,6 +55,9 @@ constexpr uint8_t RULE_CONDITION_LOGIC_OR_MASK = 0x10;
 constexpr uint8_t ANALOG_RANGE_FLAG_ENABLED = 0x01;
 constexpr uint8_t ANALOG_RANGE_FLAG_HAS_PROPORTIONAL = 0x02;
 constexpr uint8_t ANALOG_RANGE_FLAG_TRIGGER_ON_BOOT = 0x04;
+constexpr uint8_t BUS_FLAG_ENABLED = 0x01;
+constexpr uint8_t BUS_DELETE_CASCADE_FLAG = 0x01;
+constexpr uint8_t BUS_CODE_FLAG_ENABLED = 0x01;
 
 // Frame, Record, Header & Trailer Sizes (bytes)
 constexpr size_t PIN_COMMAND_BUFFER_SIZE = 7;
@@ -85,6 +96,14 @@ constexpr size_t RULE_CONDITION_SIZE = 6;
 constexpr size_t RULE_EFFECT_TRAILER_SIZE = 6;
 constexpr size_t LIGHTING_EFFECT_STOP_HEADER_SIZE = 4;
 constexpr size_t LIGHTING_EFFECT_START_HEADER_SIZE = 12;
+constexpr size_t UPSERT_BUS_FRAME_SIZE = 12;
+constexpr size_t DELETE_BUS_FRAME_SIZE = 3;
+constexpr size_t UPSERT_BUS_CODE_HEADER_SIZE = 13;
+constexpr size_t DELETE_BUS_CODE_FRAME_SIZE = 2;
+constexpr size_t SEND_BUS_CODE_FRAME_SIZE = 3;
+constexpr size_t BUS_SEND_RAW_HEADER_SIZE = 7;
+constexpr size_t UPSERT_BUS_RULE_HEADER_SIZE = 11;
+constexpr size_t DELETE_BUS_RULE_FRAME_SIZE = 2;
 
 // Sentinels
 constexpr int32_t DEFAULT_TIMER_DISABLED = -1;
@@ -139,6 +158,10 @@ constexpr uint16_t MAX_EFFECT_INTERVAL_MS = 30000;
 constexpr uint16_t DEFAULT_EFFECT_INTERVAL_MS = 1000;
 constexpr uint8_t MAX_EFFECT_REPEAT_COUNT = 250;
 constexpr uint16_t MAX_EFFECT_DURATION_SEC = 3600;
+constexpr uint8_t MAX_BUSES = 6;
+constexpr uint8_t MAX_BUS_CODES = 32;
+constexpr uint8_t MAX_BUS_RULES = 32;
+constexpr uint16_t MAX_BUS_FRAME_BYTES = 256;
 
 } // namespace binary_protocol
 } // namespace uniuno

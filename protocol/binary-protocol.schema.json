@@ -123,6 +123,54 @@
       "hex": "0x15",
       "cppName": "OPCODE_LIGHTING_EFFECT",
       "summary": "Direct ESP32 autonomous lighting effect start/stop control"
+    },
+    "UPSERT_BUS": {
+      "code": 22,
+      "hex": "0x16",
+      "cppName": "OPCODE_UPSERT_BUS",
+      "summary": "Create or update generic hardware bus (UART/I2C/SPI) with pins and clock/baud"
+    },
+    "DELETE_BUS": {
+      "code": 23,
+      "hex": "0x17",
+      "cppName": "OPCODE_DELETE_BUS",
+      "summary": "Delete generic hardware bus (optional cascade delete of bound codes and rules)"
+    },
+    "UPSERT_BUS_CODE": {
+      "code": 24,
+      "hex": "0x18",
+      "cppName": "OPCODE_UPSERT_BUS_CODE",
+      "summary": "Create or update variable-length RX matcher or TX command code for a hardware bus"
+    },
+    "DELETE_BUS_CODE": {
+      "code": 25,
+      "hex": "0x19",
+      "cppName": "OPCODE_DELETE_BUS_CODE",
+      "summary": "Delete a stored bus RX/TX code by codeId"
+    },
+    "SEND_BUS_CODE": {
+      "code": 26,
+      "hex": "0x1a",
+      "cppName": "OPCODE_SEND_BUS_CODE",
+      "summary": "Compact 3-byte trigger to transmit a stored bus code ([0x1A][busId:u8][codeId:u8])"
+    },
+    "BUS_SEND_RAW": {
+      "code": 27,
+      "hex": "0x1b",
+      "cppName": "OPCODE_BUS_SEND_RAW",
+      "summary": "Transmit variable-length ad-hoc payload directly on a configured hardware bus"
+    },
+    "UPSERT_BUS_RULE": {
+      "code": 28,
+      "hex": "0x1c",
+      "cppName": "OPCODE_UPSERT_BUS_RULE",
+      "summary": "Bind a bus RX matched code with guard conditions to a digital/analog/bus-TX action"
+    },
+    "DELETE_BUS_RULE": {
+      "code": 29,
+      "hex": "0x1d",
+      "cppName": "OPCODE_DELETE_BUS_RULE",
+      "summary": "Delete a bus automation rule by ruleId"
     }
   },
   "flags": {
@@ -136,7 +184,10 @@
     "RULE_CONDITION_LOGIC_OR_MASK": 16,
     "ANALOG_RANGE_FLAG_ENABLED": 1,
     "ANALOG_RANGE_FLAG_HAS_PROPORTIONAL": 2,
-    "ANALOG_RANGE_FLAG_TRIGGER_ON_BOOT": 4
+    "ANALOG_RANGE_FLAG_TRIGGER_ON_BOOT": 4,
+    "BUS_FLAG_ENABLED": 1,
+    "BUS_DELETE_CASCADE_FLAG": 1,
+    "BUS_CODE_FLAG_ENABLED": 1
   },
   "sizes": {
     "PIN_COMMAND_BUFFER_SIZE": 7,
@@ -174,7 +225,15 @@
     "RULE_CONDITION_SIZE": 6,
     "RULE_EFFECT_TRAILER_SIZE": 6,
     "LIGHTING_EFFECT_STOP_HEADER_SIZE": 4,
-    "LIGHTING_EFFECT_START_HEADER_SIZE": 12
+    "LIGHTING_EFFECT_START_HEADER_SIZE": 12,
+    "UPSERT_BUS_FRAME_SIZE": 12,
+    "DELETE_BUS_FRAME_SIZE": 3,
+    "UPSERT_BUS_CODE_HEADER_SIZE": 13,
+    "DELETE_BUS_CODE_FRAME_SIZE": 2,
+    "SEND_BUS_CODE_FRAME_SIZE": 3,
+    "BUS_SEND_RAW_HEADER_SIZE": 7,
+    "UPSERT_BUS_RULE_HEADER_SIZE": 11,
+    "DELETE_BUS_RULE_FRAME_SIZE": 2
   },
   "sentinels": {
     "DEFAULT_TIMER_DISABLED": -1,
@@ -228,7 +287,11 @@
     "MAX_EFFECT_INTERVAL_MS": 30000,
     "DEFAULT_EFFECT_INTERVAL_MS": 1000,
     "MAX_EFFECT_REPEAT_COUNT": 250,
-    "MAX_EFFECT_DURATION_SEC": 3600
+    "MAX_EFFECT_DURATION_SEC": 3600,
+    "MAX_BUSES": 6,
+    "MAX_BUS_CODES": 32,
+    "MAX_BUS_RULES": 32,
+    "MAX_BUS_FRAME_BYTES": 256
   },
   "enums": {
     "auxChipCodes": {

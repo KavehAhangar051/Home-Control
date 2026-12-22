@@ -18,5 +18,6 @@ void setupBle();
 void setupEspNow();
 #endif
 void setupRuleEngine();
+void setupBusEngine();
 
 #endif // SYSTEM_SETUP_H

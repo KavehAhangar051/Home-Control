@@ -21,10 +21,14 @@ class AchaemenidBLE;
 #if defined(ESP32) && ACHAEMENID_ENABLE_ESP_NOW
 class AchaemenidEspNow;
 #endif
+namespace bus {
+class BusEngine;
+}
 class MqttCommandDispatcher;
 class ISegmentStorage;
 class IAuxNodeStorage;
 class IHwModuleStorage;
+class NvsBusStorage;
 } // namespace uniuno
 class BootManager;
 class RuleEngine;
@@ -62,6 +66,8 @@ extern uniuno::LightingEffectManager lightingEffects;
 extern uniuno::ISegmentStorage* segmentStorage;
 extern uniuno::IAuxNodeStorage* auxNodeStorage;
 extern uniuno::IHwModuleStorage* hwModuleStorage;
+extern uniuno::bus::BusEngine* busEngine;
+extern uniuno::NvsBusStorage* busStorage;
 
 // =============================================
 // State Variables

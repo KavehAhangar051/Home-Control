@@ -33,6 +33,8 @@ uniuno::LightingEffectManager lightingEffects;
 uniuno::ISegmentStorage* segmentStorage = nullptr;
 uniuno::IAuxNodeStorage* auxNodeStorage = nullptr;
 uniuno::IHwModuleStorage* hwModuleStorage = nullptr;
+uniuno::bus::BusEngine* busEngine = nullptr;
+uniuno::NvsBusStorage* busStorage = nullptr;
 
 // =============================================
 // State Variables

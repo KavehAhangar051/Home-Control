@@ -297,7 +297,7 @@ function main() {
       content: renderDashboardTs(schema),
     },
     {
-      relPath: "Hardware/include/AchaemenidBinaryProtocol.generated.h",
+      relPath: "Hardware/HUB/include/AchaemenidBinaryProtocol.generated.h",
       content: renderCppHeader(schema),
     },
     {

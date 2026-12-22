@@ -401,7 +401,7 @@ export type EasySetupSubTab =
   | "lighting"
   | "system";
 
-export type ModulesSubTab = "add" | "hw-modules" | "devices" | "list" | "customize";
+export type ModulesSubTab = "add" | "hw-modules" | "buses" | "devices" | "list" | "customize";
 
 export type LightingSubTab = "flasher" | "devices";
 
