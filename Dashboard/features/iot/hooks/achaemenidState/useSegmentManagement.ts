@@ -38,6 +38,7 @@ import {
   type OutputDeviceCategory,
 } from "@/features/iot/utils/outputDevice";
 import { outputDuty, outputState } from "@/features/iot/utils/outputPolarity";
+import { persistLocalEspConfigSnapshot } from "./core/buildEspConfig";
 import {
   canBridgeUserEditHardwareConfig,
   getActiveAuthUserSnapshot,
@@ -256,6 +257,8 @@ export function useSegmentManagement({
           void updatePinOnServer(createdPin, false, "ui");
         }
       }
+
+      void persistLocalEspConfigSnapshot();
     },
     [targetPlaceholderId, ensureGroupRegistered, setSegments, updatePinOnServer],
   );
@@ -300,6 +303,7 @@ export function useSegmentManagement({
       setGroupConfigs(plan.nextGroupConfigs);
       setSegments(plan.nextSegments);
 
+      void persistLocalEspConfigSnapshot();
       store.showToast(
         `برد کمکی «${plan.node.name}» با ${plan.placeholdersCreated} جایگاه خالی ثبت شد.`,
         "success",
@@ -351,6 +355,7 @@ export function useSegmentManagement({
       setGroupConfigs(plan.nextGroupConfigs);
       setSegments(plan.nextSegments);
 
+      void persistLocalEspConfigSnapshot();
       store.showToast(`تنظیمات برد کمکی «${plan.node.name}» به‌روزرسانی شد.`, "success");
 
       return true;
@@ -406,6 +411,7 @@ export function useSegmentManagement({
 
           return nextSegments;
         });
+        void persistLocalEspConfigSnapshot();
         store.showToast(`ماژول «${hwModule.title}» و کانال‌های آن حذف شدند.`, "success");
 
         return;
@@ -427,6 +433,7 @@ export function useSegmentManagement({
       }
 
       setSegments([...store.segments, placeholder]);
+      void persistLocalEspConfigSnapshot();
     },
     [setSegments],
   );
@@ -447,6 +454,7 @@ export function useSegmentManagement({
   const handleGroupColsChange = useCallback(
     (group: string, maxCols: number) => {
       setGroupConfigs((prev) => ({ ...prev, [group]: { ...prev[group], maxCols } }));
+      void persistLocalEspConfigSnapshot();
     },
     [setGroupConfigs],
   );
@@ -467,6 +475,7 @@ export function useSegmentManagement({
       });
 
       setSegments(nextSegments);
+      void persistLocalEspConfigSnapshot();
       const nextLightingSegments = nextSegments.filter(isLightingOutputSegment);
       void import("@/features/lighting").then(({ syncSelectedLightingSegments }) => {
         syncSelectedLightingSegments(nextLightingSegments);
@@ -529,6 +538,7 @@ export function useSegmentManagement({
 
           return nextSegments;
         });
+        void persistLocalEspConfigSnapshot();
         store.showToast(`ماژول «${hwModule.title}» و کانال‌های آن حذف شدند.`, "success");
 
         return;
@@ -561,6 +571,7 @@ export function useSegmentManagement({
         setCompositeDevices((prev) =>
           prev.filter((device) => resolveSegmentGroup(device.group) !== groupId),
         );
+        void persistLocalEspConfigSnapshot();
         store.showToast(`برد کمکی «${auxNode.name}» و سگمنت‌های آن حذف شدند.`, "success");
 
         return;
@@ -599,6 +610,7 @@ export function useSegmentManagement({
 
         return nextSegments;
       });
+      void persistLocalEspConfigSnapshot();
     },
     [removeAuxNode, setCompositeDevices, setGroupsOrder, setSegments],
   );
@@ -629,6 +641,7 @@ export function useSegmentManagement({
       const existed = store.compositeDevices.some((item) => item.id === normalized.id);
       ensureGroupRegistered(normalized.group);
       upsertCompositeDevice(normalized);
+      void persistLocalEspConfigSnapshot();
 
       if (!options?.silent) {
         store.showToast(
@@ -656,6 +669,7 @@ export function useSegmentManagement({
       if (!target) return;
 
       removeCompositeDevice(id);
+      void persistLocalEspConfigSnapshot();
       store.showToast(`تجهیز «${target.title}» حذف شد؛ قطعات پایه حفظ شدند.`, "success");
     },
     [removeCompositeDevice],

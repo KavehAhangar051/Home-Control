@@ -42,7 +42,7 @@ export function createDeviceGuestSession(now = Date.now()): AuthSession {
         },
         canControlOutputs: true,
         canExecuteMacros: true,
-        canUseVoiceCommands: false,
+        canUseVoiceCommands: true,
         canEditHardwareConfig: true,
       },
       createdAt: now,
