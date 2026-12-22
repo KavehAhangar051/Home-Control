@@ -1,3 +1,8 @@
+## Dashboard 1.56.18 — Node connection color coding
+
+- Color-code every workflow wire with a source-to-destination gradient based on the connected node families, including hardware inputs and outputs.
+- Add a compact canvas legend and emphasize connections related to the selected node while dimming unrelated wires.
+
 ## Dashboard 1.56.17 — Local-first identity and offline control
 
 - Make the device-local workspace selectable even while the Cloudflare Worker is reachable, and persist that choice before first account creation.
