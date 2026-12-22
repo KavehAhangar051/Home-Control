@@ -121,7 +121,7 @@ export const SensorOverviewCard = memo(function SensorOverviewCard({
 
   const miniRows = useMemo<MiniRow[]>(() => {
     if (points.length === 0) return [];
-    const sampled = downsampleSensorPoints(points, 48);
+    const sampled = downsampleSensorPoints(points, 36);
     const rows: MiniRow[] = [];
 
     for (let i = 0; i < sampled.length; i += 1) {
@@ -184,7 +184,7 @@ export const SensorOverviewCard = memo(function SensorOverviewCard({
             <p className="truncate text-sm font-semibold text-text-primary">{title}</p>
             <p className="truncate text-[11px] text-text-muted">
               {profile.kindLabel} ·{" "}
-              <bdi dir="ltr" className="font-mono tabular-nums">
+              <bdi dir="ltr" className="font-sans tabular-nums">
                 GPIO {pin}
               </bdi>
             </p>
@@ -265,7 +265,7 @@ export const SensorOverviewCard = memo(function SensorOverviewCard({
                 y={2}
                 fontSize={profile.max >= 1000 ? 18 : 22}
                 color="var(--foreground)"
-                font="rounded"
+                font="sans"
                 weight="semibold"
                 decimals={profile.decimals}
               />
@@ -273,11 +273,11 @@ export const SensorOverviewCard = memo(function SensorOverviewCard({
           </div>
 
           <div className="min-w-0 flex-1 space-y-1 text-end">
-            <p className="font-mono text-2xl font-bold tabular-nums text-text-primary" dir="ltr">
+            <p className="font-sans text-2xl font-bold tabular-nums text-text-primary" dir="ltr">
               {value === null ? "—" : formatSensorNumber(value, profile.decimals)}
               <span className="ms-1 text-xs font-medium text-text-muted">{profile.unit}</span>
             </p>
-            <p className="font-mono text-[11px] tabular-nums text-text-muted" dir="ltr">
+            <p className="font-sans text-[11px] tabular-nums text-text-muted" dir="ltr">
               {formatSensorNumber(profile.min, profile.decimals)} –{" "}
               {formatSensorNumber(profile.max, profile.decimals)} {profile.unit}
             </p>
@@ -303,7 +303,7 @@ export const SensorOverviewCard = memo(function SensorOverviewCard({
               )}
             </p>
             {!isDigital && (
-              <span className="font-mono text-[11px] tabular-nums text-text-muted" dir="ltr">
+              <span className="font-sans text-[11px] tabular-nums text-text-muted" dir="ltr">
                 {formatSensorNumber(profile.min, profile.decimals)} –{" "}
                 {formatSensorNumber(profile.max, profile.decimals)}
               </span>
@@ -339,7 +339,8 @@ export const SensorOverviewCard = memo(function SensorOverviewCard({
             config={chartConfig}
             xDataKey="label"
             curveType={isDigital ? "step" : "monotone"}
-            animation={animate}
+            animation={false}
+            chartOptions={{ textStyle: { fontFamily: colors.fontFamily } }}
             className="h-full w-full"
           >
             <EChartsAreaChart.Grid />

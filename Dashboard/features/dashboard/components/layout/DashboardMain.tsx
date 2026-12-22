@@ -173,9 +173,11 @@ export default function DashboardMain() {
           />
         )}
 
-        <div className="px-4 pt-3 sm:px-6">
-          <ConnectivityBanner />
-        </div>
+        {activeWorkspaceView !== "analytics" && (
+          <div className="px-4 pt-3 sm:px-6">
+            <ConnectivityBanner />
+          </div>
+        )}
 
         <DashboardWorkspace />
       </main>

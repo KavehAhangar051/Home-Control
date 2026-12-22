@@ -14,6 +14,7 @@ import {
   buildSensorCsvInWorker,
   computeSensorAnalyticsInWorker,
   generateSpatialTexturesInWorker,
+  parseMqttStateInWorker,
   parseStoredSensorHistoryInWorker,
 } from "../features/iot/workers/iotWorkerClient.ts";
 import { encodeBlobToBase64 } from "../lib/offscreenImage.ts";
@@ -147,5 +148,11 @@ describe("Worker & OffscreenCanvas offload contracts", () => {
     const blob = new Blob(["HomeControl-OffscreenCanvas"], { type: "text/plain" });
     const base64 = await encodeBlobToBase64(blob);
     assert.equal(Buffer.from(base64, "base64").toString("utf8"), "HomeControl-OffscreenCanvas");
+  });
+
+  it("ignores detached or out-of-bounds MQTT payloads without throwing RangeError", async () => {
+    const broken = { buffer: new ArrayBuffer(4), byteOffset: 10, byteLength: 8 };
+    const result = await parseMqttStateInWorker(broken);
+    assert.deepEqual(result, { kind: "ignored" });
   });
 });

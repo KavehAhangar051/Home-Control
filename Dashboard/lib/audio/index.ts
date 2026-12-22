@@ -83,12 +83,21 @@ if (typeof window !== "undefined") {
       return;
     }
 
+    if (!event.message && !event.error) {
+      return;
+    }
+
+    const serializedError =
+      event.error instanceof Error
+        ? { name: event.error.name, message: event.error.message, stack: event.error.stack }
+        : event.error;
+
     debugLog.error("Runtime", "Uncaught browser error.", {
       message: event.message,
       filename: event.filename,
       line: event.lineno,
       column: event.colno,
-      error: event.error,
+      error: serializedError,
     });
   });
 }

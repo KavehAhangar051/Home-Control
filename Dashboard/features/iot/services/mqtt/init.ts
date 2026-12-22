@@ -695,6 +695,10 @@ export const initMqtt = (): Promise<void> => {
       client = mqtt.connect(settings.brokerUrl, {
         clientId: buildMqttClientId(),
         reconnectPeriod: 5000,
+        connectTimeout: 15_000,
+        keepalive: 60,
+        reschedulePings: true,
+        clean: true,
         username: settings.username || undefined,
         password: settings.password || undefined,
       });
@@ -750,6 +754,13 @@ export const initMqtt = (): Promise<void> => {
 
       client.on("error", (err) => {
         if (!isCurrentGeneration()) return;
+
+        const message = err instanceof Error ? err.message : String(err);
+        if (message.includes("Keepalive timeout")) {
+          console.warn("[MQTT] Keepalive timed out; reconnecting.");
+          markConnectionStatusUnknown();
+          return;
+        }
 
         console.error("[MQTT] Connection error:", err);
       });

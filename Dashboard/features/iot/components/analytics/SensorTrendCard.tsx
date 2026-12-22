@@ -382,6 +382,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
                   barRadius={8}
                   animation={chartAnimationsEnabled}
                   enableMaxValueHighlight
+                  chartOptions={{ textStyle: { fontFamily: colors.fontFamily } }}
                   className="h-full w-full"
                 >
                   <EChartsBarChart.Grid />
@@ -397,6 +398,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
                   xDataKey="label"
                   curveType="step"
                   animation={chartAnimationsEnabled}
+                  chartOptions={{ textStyle: { fontFamily: colors.fontFamily } }}
                   className="h-full w-full"
                 >
                   <EChartsAreaChart.Grid />
@@ -427,6 +429,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
                 barRadius={8}
                 animation={chartAnimationsEnabled}
                 enableMaxValueHighlight
+                chartOptions={{ textStyle: { fontFamily: colors.fontFamily } }}
                 className="h-full w-full"
               >
                 <EChartsBarChart.Grid />
@@ -442,6 +445,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
                 xDataKey="label"
                 curveType="linear"
                 animation={chartAnimationsEnabled}
+                chartOptions={{ textStyle: { fontFamily: colors.fontFamily } }}
                 className="h-full w-full"
               >
                 <EChartsLineChart.Grid />
@@ -465,6 +469,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
                 xDataKey="label"
                 curveType="monotone"
                 animation={chartAnimationsEnabled}
+                chartOptions={{ textStyle: { fontFamily: colors.fontFamily } }}
                 className="h-full w-full"
               >
                 <EChartsAreaChart.Grid />
@@ -580,7 +585,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
               <tbody className="divide-y divide-border-color/40">
                 {recentRows.map((row) => (
                   <tr key={row.at}>
-                    <td className="py-1.5 font-mono text-text-secondary" dir="ltr">
+                    <td className="py-1.5 font-sans text-text-secondary" dir="ltr">
                       {LOG_TIME_FORMATTER.format(row.at)}
                     </td>
                     <td className="py-1.5 font-semibold text-text-primary">
