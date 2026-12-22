@@ -1197,6 +1197,13 @@ export async function fetchBackgroundPushConfig(): Promise<BackgroundPushConfigR
   };
 }
 
+function backgroundPushRequiresCloudflare(): AuthActionResult<void> {
+  return {
+    ok: false,
+    error: "اعلان در پس‌زمینه به حساب آنلاین متصل به Cloudflare نیاز دارد.",
+  };
+}
+
 export interface BrowserPushSubscriptionPayload {
   endpoint: string;
   expirationTime: number | null;
