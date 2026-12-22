@@ -12,10 +12,10 @@
 #include <Events/EventDispatcher.h>
 #include <PinManager.h>
 #include <AchaemenidEspNowProtocol.h>
+#include <atomic>
 #include <esp_idf_version.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
-#include <freertos/portmacro.h>
 
 namespace uniuno {
 
@@ -26,12 +26,15 @@ namespace uniuno {
 class AchaemenidEspNow {
 public:
   static constexpr size_t RX_QUEUE_CAPACITY = 16U;
+  static constexpr size_t RX_QUEUE_MASK = RX_QUEUE_CAPACITY - 1U;
+  static_assert((RX_QUEUE_CAPACITY & RX_QUEUE_MASK) == 0U, "RX_QUEUE_CAPACITY must be a power of 2");
   static constexpr size_t MAX_PENDING_CMDS = 8U;
   static constexpr uint32_t NODE_OFFLINE_TIMEOUT_MS = 16000U;
   static constexpr uint32_t CMD_RETRY_INTERVAL_MS = 120U;
   static constexpr uint8_t CMD_MAX_RETRIES = 2U;
 
   AchaemenidEspNow();
+  ~AchaemenidEspNow();
 
   void begin(AuxNodeManager* auxNodes, PinManager* pins, Executor* executor, EventDispatcher* eventBus);
 
@@ -40,10 +43,25 @@ public:
   bool sendStateSync(uint8_t nodeId);
   bool sendHubBeacon(const uint8_t mac[6], uint8_t nodeId);
 
+  /// Refresh cached Wi-Fi interface/channel and invalidate peer cache when radio mode or channel changes.
+  void onRadioChannelOrModeChanged();
+
+  /// Cross-core-safe request to refresh Wi-Fi interface/channel cache on Core 1.
+  void markRadioChanged() {
+    pendingRadioSync_.store(true, std::memory_order_release);
+    rxTaskHandle_.wake();
+  }
+
+  /// Pause/resume outbound retries and beacons while a Wi-Fi channel scan is in progress.
+  void setTxPaused(bool paused) { txPaused_.store(paused, std::memory_order_release); }
+
+  uint32_t droppedRxCount() const { return droppedRx_.load(std::memory_order_relaxed); }
+
 private:
-  struct RxSlot {
+  struct alignas(4) RxSlot {
     uint8_t srcMac[6];
     uint8_t len;
+    uint8_t reserved;
     uint8_t data[espnow_proto::MAX_WIRE_PACKET_SIZE];
   };
 
@@ -58,7 +76,10 @@ private:
   };
 
   bool ensureStarted();
-  bool ensurePeerAdded(const uint8_t mac[6]);
+  bool ensurePeerAdded(const uint8_t mac[6], bool forceDriverCheck = false);
+  bool isPeerCached(const uint8_t mac[6], wifi_interface_t ifidx) const;
+  void cachePeer(const uint8_t mac[6], wifi_interface_t ifidx);
+  void refreshRadioStateCache();
   wifi_interface_t resolveActiveInterface() const;
   uint8_t currentRadioChannel() const;
 
@@ -93,14 +114,23 @@ private:
   TaskHandle rxTaskHandle_;
   TaskHandle maintTaskHandle_;
 
-  portMUX_TYPE rxMux_;
-  RxSlot rxQueue_[RX_QUEUE_CAPACITY];
-  volatile uint8_t rxHead_;
-  volatile uint8_t rxTail_;
+  // Lock-free SPSC RX ring allocated in zero-wait-state Internal SRAM so the Wi-Fi RX callback
+  // never holds a spinlock or writes into Octal PSRAM.
+  RxSlot* rxQueue_;
+  alignas(ACHAEMENID_CACHE_LINE_BYTES) std::atomic<uint8_t> rxHead_;
+  alignas(ACHAEMENID_CACHE_LINE_BYTES) std::atomic<uint8_t> rxTail_;
+  std::atomic<uint32_t> droppedRx_;
+  std::atomic<bool> txPaused_;
+  std::atomic<bool> pendingRadioSync_;
 
   PendingCmd pendingCmds_[MAX_PENDING_CMDS];
   uint8_t knownMacs_[MAX_AUX_NODES][6];
+  wifi_interface_t knownIfidx_[MAX_AUX_NODES];
   bool knownValid_[MAX_AUX_NODES];
+  bool broadcastCached_;
+  wifi_interface_t broadcastIfidx_;
+  wifi_interface_t cachedIfidx_;
+  uint8_t cachedChannel_;
   uint32_t lastSeenMs_[MAX_AUX_NODES];
   uint16_t lastBootId_[MAX_AUX_NODES];
   bool hasBootId_[MAX_AUX_NODES];

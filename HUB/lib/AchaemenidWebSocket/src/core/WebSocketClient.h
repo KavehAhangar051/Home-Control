@@ -50,15 +50,24 @@ public:
   /// Attach Core 1 Executor for 100% event-driven RX/open-sync dispatch (0% idle CPU on Core 1).
   void attachExecutor(Executor* executor);
 
+  /// Attach shared Core 0 network worker task (avoids creating a dedicated `wsIo` task).
+  void attachCore0Worker(TaskHandle_t workerHandle);
+
+  /// Run one non-blocking Core 0 I/O step; returns suggested max sleep ms before next poll.
+  static uint32_t core0StepThunk(void* ctx);
+  uint32_t stepCore0Io();
+
   HOT_PATH void loop();
 
 private:
   static AsyncState core1TaskThunk(void* ctx);
+  static void onLwipSocketRx(int fd, void* ctx);
   void onMessageCallback(const websockets::WebsocketsMessage& message);
   void onEventsCallback(websockets::WebsocketsEvent event, const String& data);
 
   void notifyWorker();
   void closeClientOnWorker();
+  void unregisterSocketRxHook();
   static void workerTask(void* param);
   void runWorkerLoop();
   void doConnect();
@@ -73,6 +82,8 @@ private:
   std::atomic<bool> connected_{false};
   std::atomic<bool> stopRequested_{false};
   std::atomic<TaskHandle_t> workerTaskHandle_{nullptr};
+  bool usesExternalWorker_ = false;
+  int registeredHookFd_ = -1;
   TlsBusyCheck externalTlsBusy_ = nullptr;
 
   unsigned long lastPingTime_ = 0;

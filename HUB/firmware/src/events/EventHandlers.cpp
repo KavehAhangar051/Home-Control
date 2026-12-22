@@ -536,12 +536,12 @@ auto onConfigLoaded = [](ConfigLoadedEvent* evt) {
           seen[node.nodeId - 1] = true;
 
           const AuxNodeConfig* current = auxNodeManager.getNodeById(node.nodeId);
-          const bool unchanged =
-              current != nullptr && macEquals(current->mac, node.mac) && current->pinCapacity == node.pinCapacity &&
-              current->chipType == node.chipType && strcmp(current->name, node.name) == 0;
+          const bool unchanged = current != nullptr && macEquals(current->mac, node.mac) &&
+                                 current->pinCapacity == node.pinCapacity && current->chipType == node.chipType &&
+                                 strcmp(current->name, node.name) == 0;
           if (!unchanged) {
-            changed = auxNodeManager.upsertNode(node.nodeId, node.mac, node.pinCapacity, node.chipType, node.name) ||
-                      changed;
+            changed =
+                auxNodeManager.upsertNode(node.nodeId, node.mac, node.pinCapacity, node.chipType, node.name) || changed;
           }
         }
 
@@ -618,8 +618,7 @@ auto onConfigLoaded = [](ConfigLoadedEvent* evt) {
     }
     Serial.flush();
     s_restartTask.cancel();
-    s_restartTask =
-        executor.executeRawEventDriven(&delayedRestartThunk, nullptr, uniuno::TaskPriority::Background);
+    s_restartTask = executor.executeRawEventDriven(&delayedRestartThunk, nullptr, uniuno::TaskPriority::Background);
     if (s_restartTask.isValid()) {
       s_restartTask.scheduleAfter(250U);
     } else {
@@ -695,20 +694,15 @@ auto onNetworkStatusLocalWs = [](NetworkStatusEvent* evt) {
  */
 auto onNetworkStatusMqtt = [](NetworkStatusEvent* evt) {
   if (evt == nullptr || !evt->connected) return;
-  // Coordinate TLS handshakes so MQTT (RSA-2048) connects first on unfragmented
-  // DRAM and WebSocket never overlaps its TLS handshake with MQTT.
-  mqttClient.setExternalTlsBusyCheck([]() -> bool { return wsClient != nullptr && wsClient->isConnecting(); });
+  // TLS handshakes are serialized atomically via RadioCoordinator & the unified Core 0 netIo task.
   mqttClient.connect();
 };
 
 /**
- * @brief Decoupled NetworkStatusEvent Listener 3 (Low): Coordinates Cloudflare WS availability & TLS gate.
+ * @brief Decoupled NetworkStatusEvent Listener 3 (Low): Coordinates Cloudflare WS availability.
  */
 auto onNetworkStatusCloudflare = [](NetworkStatusEvent* evt) {
   if (evt == nullptr || wsClient == nullptr) return;
-  if (evt->connected) {
-    wsClient->setExternalTlsBusyCheck([]() -> bool { return mqttClient.isConnecting(); });
-  }
   wsClient->setNetworkAvailable(evt->connected);
 };
 
@@ -719,16 +713,15 @@ auto onNetworkStatusCloudflare = [](NetworkStatusEvent* evt) {
 auto onLightingEffectTick = [](LightingEffectTickEvent* evt) {
   if (evt == nullptr) return;
   char stateBuf[144];
-  const int len =
-      (evt->analogValue >= 0)
-          ? std::snprintf(stateBuf, sizeof(stateBuf),
-                          "{\"type\":\"pin_update\",\"pin\":%d,\"state\":%s,\"value\":%d,\"resolution\":%u,"
-                          "\"source\":\"automation\"}",
-                          evt->pin, evt->state ? "true" : "false", static_cast<int>(evt->analogValue),
-                          static_cast<unsigned int>(evt->resolution))
-          : std::snprintf(stateBuf, sizeof(stateBuf),
-                          "{\"type\":\"pin_update\",\"pin\":%d,\"state\":%s,\"source\":\"automation\"}", evt->pin,
-                          evt->state ? "true" : "false");
+  const int len = (evt->analogValue >= 0)
+                      ? std::snprintf(stateBuf, sizeof(stateBuf),
+                                      "{\"type\":\"pin_update\",\"pin\":%d,\"state\":%s,\"value\":%d,\"resolution\":%u,"
+                                      "\"source\":\"automation\"}",
+                                      evt->pin, evt->state ? "true" : "false", static_cast<int>(evt->analogValue),
+                                      static_cast<unsigned int>(evt->resolution))
+                      : std::snprintf(stateBuf, sizeof(stateBuf),
+                                      "{\"type\":\"pin_update\",\"pin\":%d,\"state\":%s,\"source\":\"automation\"}",
+                                      evt->pin, evt->state ? "true" : "false");
   if (len > 0) {
     const size_t safeLen =
         static_cast<size_t>(len) < sizeof(stateBuf) ? static_cast<size_t>(len) : (sizeof(stateBuf) - 1U);
@@ -742,12 +735,11 @@ auto onLightingEffectTick = [](LightingEffectTickEvent* evt) {
 auto onLightingEffectStatus = [](LightingEffectStatusEvent* evt) {
   if (evt == nullptr) return;
   char fxBuf[112];
-  const int len = std::snprintf(fxBuf, sizeof(fxBuf),
-                                "{\"type\":\"lighting_effect\",\"pin\":%d,\"active\":%s,\"effect\":\"%s\"}", evt->pin,
-                                evt->active ? "true" : "false", evt->effectType == LIGHT_EFFECT_FADE ? "fade" : "blink");
+  const int len =
+      std::snprintf(fxBuf, sizeof(fxBuf), "{\"type\":\"lighting_effect\",\"pin\":%d,\"active\":%s,\"effect\":\"%s\"}",
+                    evt->pin, evt->active ? "true" : "false", evt->effectType == LIGHT_EFFECT_FADE ? "fade" : "blink");
   if (len > 0) {
-    const size_t safeLen =
-        static_cast<size_t>(len) < sizeof(fxBuf) ? static_cast<size_t>(len) : (sizeof(fxBuf) - 1U);
+    const size_t safeLen = static_cast<size_t>(len) < sizeof(fxBuf) ? static_cast<size_t>(len) : (sizeof(fxBuf) - 1U);
     publishLocalOrMqttState(fxBuf, safeLen);
   }
 };
@@ -763,8 +755,7 @@ auto onDashboardPresence = [](DashboardPresenceEvent* evt) {
 void setupEventBus() {
   // Background deferred coalesced NVS persister (0% CPU when idle; collapses config bursts into 1 flush)
   s_nvsPersistTask.cancel();
-  s_nvsPersistTask =
-      executor.executeRawEventDriven(&nvsPersistTaskThunk, nullptr, uniuno::TaskPriority::Background);
+  s_nvsPersistTask = executor.executeRawEventDriven(&nvsPersistTaskThunk, nullptr, uniuno::TaskPriority::Background);
 
   // Decoupled Event-Driven LightingEffectManager (zero raw C callbacks; emits via EventBus v2)
   lightingEffects.begin(&pinManager, &executor, &eventBus);
