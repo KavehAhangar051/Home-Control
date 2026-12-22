@@ -12,20 +12,17 @@ import type { WorkflowEdge } from "./workflowTypes";
 interface WorkflowEdgeItemProps {
   edge: WorkflowEdge;
   geometry: ReturnType<typeof buildWorkflowBezierPath>;
+  gradientId: string;
+  sourceColor: string;
+  targetColor: string;
+  isRelatedToSelection: boolean;
+  isDimmedBySelection: boolean;
   isActive: boolean;
   isSelected: boolean;
   animationsEnabled: boolean;
   onSelectEdge: (edgeId: string | null) => void;
   onDeleteEdge: (edgeId: string) => void;
   onHoverEdge: (edgeId: string | null) => void;
-}
-
-function resolveEdgeStrokeColor(isSelected: boolean, isActive: boolean): string {
-  if (isSelected) return "var(--accent3)";
-
-  if (isActive) return "var(--success)";
-
-  return "var(--border-color)";
 }
 
 function WorkflowEdgeCutBadge({
@@ -90,6 +87,11 @@ function WorkflowEdgeCutBadge({
 export const WorkflowEdgeItem = React.memo(function WorkflowEdgeItem({
   edge,
   geometry,
+  gradientId,
+  sourceColor,
+  targetColor,
+  isRelatedToSelection,
+  isDimmedBySelection,
   isActive,
   isSelected,
   animationsEnabled,
@@ -99,9 +101,7 @@ export const WorkflowEdgeItem = React.memo(function WorkflowEdgeItem({
 }: WorkflowEdgeItemProps) {
   const { path, midX, midY, startX, startY, endX, endY } = geometry;
 
-  const strokeColor = resolveEdgeStrokeColor(isSelected, isActive);
-  const highlighted = isActive || isSelected;
-  const endpointFill = isActive ? "var(--success)" : "var(--card-bg-solid)";
+  const highlighted = isActive || isSelected || isRelatedToSelection;
 
   return (
     <g
@@ -124,22 +124,19 @@ export const WorkflowEdgeItem = React.memo(function WorkflowEdgeItem({
       <path
         d={path}
         fill="none"
-        stroke={strokeColor}
-        strokeWidth={6}
+        stroke={`url(#${gradientId})`}
+        strokeWidth={isSelected || isRelatedToSelection ? 7 : 5}
         strokeLinecap="round"
-        className={`pointer-events-none transition-opacity duration-150 ${
-          highlighted
-            ? "opacity-20 group-hover/edge:stroke-destructive group-hover/edge:opacity-25"
-            : "opacity-0 group-hover/edge:stroke-destructive group-hover/edge:opacity-25"
-        }`}
+        strokeOpacity={isDimmedBySelection ? 0.025 : isSelected || isRelatedToSelection ? 0.24 : 0.05}
+        className="pointer-events-none transition-opacity duration-150 group-hover/edge:stroke-destructive group-hover/edge:opacity-25"
       />
 
       <path
         d={path}
         fill="none"
-        stroke={strokeColor}
-        strokeWidth={highlighted ? 2.75 : 2}
-        strokeOpacity={highlighted ? 0.96 : 0.72}
+        stroke={`url(#${gradientId})`}
+        strokeWidth={isSelected ? 3.2 : isRelatedToSelection ? 2.7 : 2}
+        strokeOpacity={isDimmedBySelection ? 0.16 : isSelected ? 1 : isRelatedToSelection ? 0.92 : 0.72}
         strokeLinecap="round"
         className={`pointer-events-none transition-opacity duration-150 ${
           isSelected ? "" : "group-hover/edge:opacity-0"
@@ -175,8 +172,8 @@ export const WorkflowEdgeItem = React.memo(function WorkflowEdgeItem({
         cx={startX}
         cy={startY}
         r={3.8}
-        fill={endpointFill}
-        stroke={strokeColor}
+        fill={sourceColor}
+        stroke={sourceColor}
         strokeWidth={2}
         className="pointer-events-none"
       />
@@ -184,8 +181,8 @@ export const WorkflowEdgeItem = React.memo(function WorkflowEdgeItem({
         cx={endX}
         cy={endY}
         r={3.8}
-        fill={endpointFill}
-        stroke={strokeColor}
+        fill={targetColor}
+        stroke={targetColor}
         strokeWidth={2}
         className="pointer-events-none"
       />
