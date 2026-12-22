@@ -1,3 +1,13 @@
+## Dashboard 1.56.19 — Analog display parity
+
+- Drive every analog reading from one shared display model built from the segment's own interpretation settings, so the dashboard card, the analytics overview tile, and the sensor detail view always agree on unit, range, decimals, angles, and colours.
+- Show resistor inputs in raw ADC everywhere, matching their `raw` interpretation and the firmware range rules instead of the analytics-only percent scale.
+- Draw `rule.analogRanges` as a gap-safe zone ladder, leaving uncovered stretches of the gauge undrawn, and keep the browser's warning band as threshold marks and dashed chart rules instead of repainting the hardware zones.
+- Plot analog history against the sensor's own display range, render recording gaps as gaps (including empty average buckets), and keep rising or falling trends visually neutral.
+- Stop presenting stored configuration values as live measurements: cards and dials show an unfilled reading and a dash until real telemetry arrives, and overview tiles only claim "live" for a fresh sample.
+- Honour a segment's slower `adcSampleIntervalMs` when recording local history, and keep chart strokes readable in both light and dark themes.
+- Fix the detail sensor heading to use the shared panel heading scale.
+
 ## Dashboard 1.56.18 — Node connection color coding
 
 - Color-code every workflow wire with a source-to-destination gradient based on the connected node families, including hardware inputs and outputs.

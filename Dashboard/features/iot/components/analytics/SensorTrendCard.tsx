@@ -19,24 +19,25 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { downsampleSensorPoints, type SensorStatistics, type SensorTrend } from "./sensorAnalytics";
 import {
+  buildSensorChartOptions,
+  buildSensorChartThresholds,
+  SENSOR_CHART_GRID,
+  type SensorChartThresholdLine,
+} from "./sensorChart";
+import type { AnalogDisplay } from "@/features/iot/components/analog-display/resolveAnalogDisplay";
+import {
   buildAnalogAverageBuckets,
   countTimelineGaps,
   type DigitalAnalyticsSummary,
   type EventBucket,
   formatDurationCompact,
   formatSensorNumber,
-  type SensorProfile,
 } from "./sensorKind";
+import type { SensorThreshold } from "./sensorThresholds";
 import type { DashboardChartColors } from "./useDashboardChartColors";
 
-export interface SensorTrendThresholdRef {
-  value: number;
-  label: string;
-  kind?: "min" | "max";
-}
-
 export interface SensorTrendCardProps {
-  profile: SensorProfile;
+  display: AnalogDisplay;
   points: readonly { at: number; value: number }[];
   bars?: readonly EventBucket[];
   statistics: SensorStatistics | null;
@@ -46,7 +47,7 @@ export interface SensorTrendCardProps {
   rangeSeconds: number;
   windowStart: number;
   sensorLabel: string;
-  thresholdLines: readonly SensorTrendThresholdRef[];
+  threshold?: SensorThreshold;
   colors: DashboardChartColors;
   animationsEnabled: boolean;
   canExport: boolean;
@@ -73,7 +74,7 @@ interface AnalogChartRow extends Record<string, unknown> {
 
 interface AnalogBarRow extends Record<string, unknown> {
   label: string;
-  average: number;
+  average: number | null;
 }
 
 interface DigitalChartRow extends Record<string, unknown> {
@@ -86,17 +87,18 @@ interface DigitalBarRow extends Record<string, unknown> {
   count: number;
 }
 
-function trendTone(trend: SensorTrend | null): string {
-  if (trend === null || trend.direction === "flat") return "text-text-secondary";
-  return trend.direction === "rising" ? "text-success" : "text-info";
-}
+/**
+ * Direction is an icon, not a judgement: for a temperature or a light level a
+ * rise is not inherently good, so the tint stays neutral for both directions.
+ */
+const TREND_TONE = "text-text-secondary";
 
 /**
  * Detail chart card powered directly by official EvilCharts ECharts components
  * and live dashboard theme tokens. Secondary table stays collapsed by default.
  */
 export const SensorTrendCard = memo(function SensorTrendCard({
-  profile,
+  display,
   points,
   bars = [],
   statistics,
@@ -106,7 +108,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
   rangeSeconds,
   windowStart,
   sensorLabel,
-  thresholdLines,
+  threshold,
   colors,
   animationsEnabled,
   canExport,
@@ -119,6 +121,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
   const dashboardReduced = useDashboardReducedMotion();
   const chartAnimationsEnabled = animationsEnabled && !dashboardReduced;
 
+  const profile = display.profile;
   const isDigital = profile.category === "digital";
   const [analogView, setAnalogView] = useState<"area" | "points" | "bars">("area");
   const [digitalView, setDigitalView] = useState<"step" | "bars">("step");
@@ -178,9 +181,11 @@ export const SensorTrendCard = memo(function SensorTrendCard({
 
   const analogBarRows = useMemo<AnalogBarRow[]>(() => {
     if (isDigital || points.length === 0) return [];
-    return buildAnalogAverageBuckets(points, windowStart, rangeSeconds, 12).map((b) => ({
-      label: TIME_FORMATTER.format(b.startAt),
-      average: Number(b.average.toFixed(profile.decimals)),
+    return buildAnalogAverageBuckets(points, windowStart, rangeSeconds, 12).map((bucket) => ({
+      label: TIME_FORMATTER.format(bucket.startAt),
+      // An empty bucket stays null so the bar chart shows the recording gap
+      // instead of a zero that never happened.
+      average: bucket.average === null ? null : Number(bucket.average.toFixed(profile.decimals)),
     }));
   }, [isDigital, points, profile.decimals, rangeSeconds, windowStart]);
 
@@ -228,10 +233,21 @@ export const SensorTrendCard = memo(function SensorTrendCard({
       ? digitalBarRows.some((b) => b.count > 0) || points.length >= 1
       : digitalChartRows.length >= 1
     : analogView === "bars"
-      ? analogBarRows.length >= 1
+      ? analogBarRows.some((row) => row.average !== null)
       : analogChartRows.length >= 1;
 
   const TrendIcon = trend?.direction === "falling" ? TrendingDown : TrendingUp;
+  const chartOptions = useMemo(
+    () =>
+      isDigital
+        ? { textStyle: { fontFamily: colors.fontFamily } }
+        : buildSensorChartOptions(display, colors),
+    [colors, display, isDigital],
+  );
+  const thresholdLines = useMemo<SensorChartThresholdLine[]>(
+    () => (isDigital ? [] : buildSensorChartThresholds(display, threshold)),
+    [display, isDigital, threshold],
+  );
 
   const trendText = useMemo(() => {
     if (isDigital) {
@@ -265,7 +281,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
           </div>
           <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs tabular-nums text-text-muted">
             {!isDigital && (
-              <TrendIcon className={cn("size-3.5 shrink-0", trendTone(trend))} aria-hidden="true" />
+              <TrendIcon className={cn("size-3.5 shrink-0", TREND_TONE)} aria-hidden="true" />
             )}
             <span dir="auto" className="min-w-0 truncate">
               {trendText}
@@ -372,7 +388,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
 
       <div id={chartId} className="mt-3 min-w-0 px-2 pb-2">
         {hasChart ? (
-          <div dir="ltr" className="h-64 w-full min-w-0 @md/sensor-trend:h-72">
+          <div dir="ltr" className="relative h-64 w-full min-w-0 @md/sensor-trend:h-72">
             {isDigital ? (
               digitalView === "bars" ? (
                 <EChartsBarChart
@@ -429,7 +445,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
                 barRadius={8}
                 animation={chartAnimationsEnabled}
                 enableMaxValueHighlight
-                chartOptions={{ textStyle: { fontFamily: colors.fontFamily } }}
+                chartOptions={chartOptions}
                 className="h-full w-full"
               >
                 <EChartsBarChart.Grid />
@@ -445,7 +461,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
                 xDataKey="label"
                 curveType="linear"
                 animation={chartAnimationsEnabled}
-                chartOptions={{ textStyle: { fontFamily: colors.fontFamily } }}
+                chartOptions={chartOptions}
                 className="h-full w-full"
               >
                 <EChartsLineChart.Grid />
@@ -469,7 +485,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
                 xDataKey="label"
                 curveType="monotone"
                 animation={chartAnimationsEnabled}
-                chartOptions={{ textStyle: { fontFamily: colors.fontFamily } }}
+                chartOptions={chartOptions}
                 className="h-full w-full"
               >
                 <EChartsAreaChart.Grid />
@@ -487,6 +503,19 @@ export const SensorTrendCard = memo(function SensorTrendCard({
                 </EChartsAreaChart.Area>
               </EChartsAreaChart>
             )}
+            {!isDigital &&
+              thresholdLines.map((line) => (
+                <span
+                  key={`${line.kind}-rule`}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute border-t border-dashed border-warning/70"
+                  style={{
+                    top: `${line.topPercent}%`,
+                    left: SENSOR_CHART_GRID.left,
+                    right: SENSOR_CHART_GRID.right,
+                  }}
+                />
+              ))}
           </div>
         ) : (
           <div className="mx-2 flex h-48 items-center justify-center rounded-xl border border-dashed border-border-color bg-bg-main/40 text-sm text-text-muted">

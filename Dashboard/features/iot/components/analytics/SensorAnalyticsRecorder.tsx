@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
+import { clampAdcSampleInterval } from "@/features/iot/utils/analogInput";
 import {
   loadSensorHistory,
   saveSensorHistoryEntries,
@@ -21,7 +22,12 @@ import {
 } from "./sensorAnalytics";
 import { convertRawToProfileValue, isAnalyzableSensor } from "./sensorKind";
 
-const SAMPLE_INTERVAL_MS = 30_000;
+/**
+ * History is capped at 2880 points over 24 h, so 30 s is the fastest cadence the
+ * recorder may keep. A segment that asks for a slower ADC sample interval
+ * (`adcSampleIntervalMs`) is honoured instead of being overwritten by a fixed rate.
+ */
+const MIN_SAMPLE_INTERVAL_MS = 30_000;
 
 function readAnalogReading(
   segment: Segment,
@@ -182,8 +188,12 @@ export default function SensorAnalyticsRecorder() {
             ? liveEntry.at
             : now;
 
+        const sampleIntervalMs = Math.max(
+          MIN_SAMPLE_INTERVAL_MS,
+          clampAdcSampleInterval(segment.adcSampleIntervalMs),
+        );
         const lastAt = Math.max(previous?.at ?? 0, lastSampledAtBySensor.get(segment.id) ?? 0);
-        if (lastAt > 0 && candidateAt - lastAt < SAMPLE_INTERVAL_MS - 1000) continue;
+        if (lastAt > 0 && candidateAt - lastAt < sampleIntervalMs - 1000) continue;
 
         const updated = appendSensorHistory(next, segment.id, analog.value, candidateAt);
         if (updated !== next) {
@@ -252,7 +262,7 @@ export default function SensorAnalyticsRecorder() {
 
     const startSamplingInterval = () => {
       if (intervalId !== null || document.visibilityState === "hidden") return;
-      intervalId = window.setInterval(sample, SAMPLE_INTERVAL_MS);
+      intervalId = window.setInterval(sample, MIN_SAMPLE_INTERVAL_MS);
     };
 
     const stopSamplingInterval = () => {

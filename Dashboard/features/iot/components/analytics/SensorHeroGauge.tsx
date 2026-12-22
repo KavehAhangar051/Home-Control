@@ -1,23 +1,11 @@
 "use client";
 
 import { memo, useMemo } from "react";
-import {
-  Gauge,
-  GaugeArc,
-  GaugeDot,
-  GaugeMarks,
-  GaugeNeedle,
-  GaugeText,
-  GaugeTickFill,
-  GaugeTickLabels,
-  GaugeTicks,
-  GaugeTrack,
-  GaugeValue,
-  GaugeZones,
-  LinearGauge,
-  type Zone,
-} from "@/components/gauge";
+import { Gauge, GaugeText, GaugeTickFill, GaugeValue } from "@/components/gauge";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { AnalogDial } from "@/features/iot/components/analog-display/AnalogDial";
+import { AnalogMeter } from "@/features/iot/components/analog-display/AnalogMeter";
+import type { AnalogDisplay } from "@/features/iot/components/analog-display/resolveAnalogDisplay";
 import { getSegmentIcon } from "@/features/iot/utils/icons";
 import { cn } from "@/lib/utils";
 import type { SensorFreshness } from "./sensorAnalytics";
@@ -25,7 +13,6 @@ import {
   type DigitalAnalyticsSummary,
   formatDurationCompact,
   formatSensorNumber,
-  resolveGaugeToneColor,
   type SensorProfile,
 } from "./sensorKind";
 import type { SensorThresholdState } from "./sensorThresholds";
@@ -36,10 +23,11 @@ export interface SensorHeroGaugeProps {
   label: string;
   group: string;
   pin: number | string;
-  profile: SensorProfile;
+  display: AnalogDisplay;
   value: number | null;
   rawAdcValue: number | null;
-  zones: Zone[];
+  /** The user's browser-saved warning band, drawn as threshold marks. */
+  thresholdMarks: readonly number[];
   freshness: SensorFreshness;
   thresholdState: SensorThresholdState;
   digitalSummary?: DigitalAnalyticsSummary | null;
@@ -69,40 +57,10 @@ const FRESHNESS_TONE: Record<SensorFreshness["state"], string> = {
 
 const TIME_FORMATTER = new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit" });
 
-function resolveActiveZones(profile: SensorProfile, userZones: Zone[]): Zone[] {
-  if (userZones.length > 0) return userZones;
-
-  if (profile.analogRanges.length > 0) {
-    const zones: Zone[] = [];
-    for (let i = 0; i < profile.analogRanges.length; i += 1) {
-      const range = profile.analogRanges[i];
-      if (range.max <= profile.min || range.min >= profile.max) continue;
-      zones.push({
-        to: Math.min(profile.max, range.max),
-        color: resolveGaugeToneColor(range.tone),
-      });
-    }
-    if (zones.length > 0) return zones;
-  }
-
-  if (profile.kind === "lm35" && profile.gaugeCutoffs.length > 0) {
-    const tones = ["var(--text-muted)", "var(--accent3)", "var(--warning)", "var(--destructive)"];
-    const zones: Zone[] = profile.gaugeCutoffs
-      .filter((c) => c > profile.min && c < profile.max)
-      .map((cutoff, idx) => ({
-        to: cutoff,
-        color: tones[idx] ?? "var(--accent3)",
-      }));
-    zones.push({ to: profile.max, color: tones[zones.length] ?? "var(--success)" });
-    return zones;
-  }
-
-  return [];
-}
-
 /**
  * Detail reading surface driven strictly by the segment's saved configuration and
- * live dashboard CSS tokens. Uses official `components/gauge` primitives.
+ * live dashboard CSS tokens. Analog readings render through the same shared display
+ * model as the dashboard card, so a sensor never changes unit or scale between views.
  */
 export const SensorHeroGauge = memo(function SensorHeroGauge({
   sensorId,
@@ -110,10 +68,10 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
   label,
   group,
   pin,
-  profile,
+  display,
   value,
   rawAdcValue,
-  zones,
+  thresholdMarks,
   freshness,
   thresholdState,
   digitalSummary,
@@ -122,35 +80,15 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
   const dashboardReduced = useDashboardReducedMotion();
   const animate = animationsEnabled && !dashboardReduced;
   const Icon = getSegmentIcon(iconKey);
+  const profile: SensorProfile = display.profile;
   const transition = useMemo(
     () => (animate ? { type: "spring" as const, visualDuration: 0.5, bounce: 0.08 } : undefined),
     [animate],
   );
 
-  const activeZones = useMemo(() => resolveActiveZones(profile, zones), [profile, zones]);
+  const dialDisplay = display;
   const thresholdAlarm = thresholdState === "above" || thresholdState === "below";
-  const activeColor =
-    thresholdState === "above"
-      ? "var(--destructive)"
-      : thresholdState === "below"
-        ? "var(--warning)"
-        : "var(--accent3)";
-
-  const voltageValue =
-    rawAdcValue !== null && profile.maxAdc > 0
-      ? ((Math.max(0, Math.min(profile.maxAdc, rawAdcValue)) / profile.maxAdc) * 3.3).toFixed(2)
-      : null;
-
-  const comparatorMarks = useMemo(() => {
-    const marks: number[] = [];
-    if (profile.lowThreshold !== null && profile.lowThreshold > profile.min) {
-      marks.push(profile.lowThreshold);
-    }
-    if (profile.highThreshold !== null && profile.highThreshold < profile.max) {
-      marks.push(profile.highThreshold);
-    }
-    return marks;
-  }, [profile.highThreshold, profile.lowThreshold, profile.max, profile.min]);
+  const voltageValue = display.voltageText;
 
   const header = (
     <header className="flex min-w-0 flex-wrap items-center justify-between gap-2.5">
@@ -163,7 +101,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
         </span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <h2 className="truncate text-sm font-semibold text-text-primary">{label}</h2>
+            <h2 className="heading-panel truncate">{label}</h2>
             <span className="shrink-0 rounded-md bg-bg-main px-1.5 py-0.5 text-[10px] font-medium text-text-secondary">
               {profile.kindLabel}
             </span>
@@ -283,7 +221,8 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
     );
   }
 
-  const formattedReading = value === null ? "—" : formatSensorNumber(value, profile.decimals);
+  const formattedReading = display.format(value);
+  const hasReading = value !== null && Number.isFinite(value);
   const sampleSec = (profile.adcSampleIntervalMs / 1000).toFixed(
     profile.adcSampleIntervalMs % 1000 === 0 ? 0 : 1,
   );
@@ -293,8 +232,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
       <div>
         <dt className="text-[11px] text-text-muted">بازه</dt>
         <dd className="mt-0.5 font-sans font-medium tabular-nums text-text-primary" dir="ltr">
-          {formatSensorNumber(profile.min, profile.decimals)}–
-          {formatSensorNumber(profile.max, profile.decimals)} {profile.unit}
+          {display.spanText}
         </dd>
       </div>
       <div>
@@ -314,6 +252,14 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
           <dt className="text-[11px] text-text-muted">ولتاژ</dt>
           <dd className="mt-0.5 font-sans font-medium tabular-nums text-text-primary" dir="ltr">
             {voltageValue} V
+          </dd>
+        </div>
+      )}
+      {rawAdcValue !== null && (
+        <div>
+          <dt className="text-[11px] text-text-muted">ADC خام</dt>
+          <dd className="mt-0.5 font-sans font-medium tabular-nums text-text-primary" dir="ltr">
+            {Math.round(rawAdcValue)} / {profile.maxAdc}
           </dd>
         </div>
       )}
@@ -346,8 +292,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
     </dl>
   );
 
-  // Mirror `displayMode === "text"` (and resistor linear scale).
-  if (profile.displayMode === "text") {
+  if (display.displayMode === "text") {
     return (
       <section
         aria-label={label}
@@ -357,57 +302,38 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
 
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex items-baseline gap-1.5" dir="ltr">
-            <span className="font-sans text-4xl font-bold tracking-tight tabular-nums text-text-primary">
+            <span
+              className={cn(
+                "font-sans text-4xl font-bold tracking-tight tabular-nums",
+                hasReading ? "text-text-primary" : "text-text-muted",
+              )}
+            >
               {formattedReading}
             </span>
-            <span className="text-base font-medium text-text-secondary">{profile.unit}</span>
+            <span className="text-base font-medium text-text-secondary">{display.unit}</span>
           </div>
-          {rawAdcValue !== null && (
-            <span className="font-sans text-xs tabular-nums text-text-muted" dir="ltr">
-              {Math.round(rawAdcValue)} / {profile.maxAdc}
-            </span>
+          {!hasReading && (
+            <span className="text-[11px] font-medium text-text-muted">خوانش تازه‌ای نرسیده</span>
           )}
         </div>
 
-        <div className="w-full" dir="ltr">
-          <LinearGauge
-            key={sensorId}
-            value={value ?? profile.min}
-            min={profile.min}
-            max={profile.max}
-            length={360}
-            padding={{ top: 14, right: 14, bottom: 26, left: 14 }}
-            transition={transition}
-            aria-hidden="true"
-          >
-            <GaugeTrack width={14} color="var(--muted)" cap="round" />
-            {activeZones.length > 0 && (
-              <GaugeZones zones={activeZones} width={6} offset={-14} gap={1.5} cap="round" />
-            )}
-            <GaugeArc width={14} color={activeColor} cap="round" />
-            {comparatorMarks.length > 0 && (
-              <GaugeMarks values={comparatorMarks} length={18} width={2.5} color="var(--warning)" />
-            )}
-            <GaugeDot radius={7} color="var(--foreground)" offset={0} />
-            <GaugeTickLabels
-              count={4}
-              offset={-24}
-              fontSize={10}
-              color="var(--text-muted)"
-              decimals={profile.decimals}
-            />
-          </LinearGauge>
+        <div className="w-full space-y-1.5" dir="ltr">
+          <AnalogMeter
+            display={dialDisplay}
+            value={value}
+            thickness={14}
+            animationsEnabled={animate}
+          />
+          <div className="flex justify-between font-sans text-[10px] tabular-nums text-text-muted">
+            <span>{formatSensorNumber(display.min, display.decimals)}</span>
+            <span>{formatSensorNumber(display.max, display.decimals)}</span>
+          </div>
         </div>
 
         <div className="border-t border-border-color pt-3">{metaGrid}</div>
       </section>
     );
   }
-
-  // `displayMode === "gauge"`: exact segment angles, ticks, cutoffs, title & unit.
-  const clampedValue = value ?? profile.min;
-  const valueFontSize = profile.max >= 1000 ? 30 : 38;
-  const labelDecimals = profile.max <= 10 ? 1 : 0;
 
   return (
     <section
@@ -417,125 +343,28 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
       {header}
 
       <div className="grid items-center gap-5 @md/sensor-gauge:grid-cols-[minmax(0,18rem)_1fr]">
-        <div className="mx-auto w-full max-w-[16.5rem]" dir="ltr">
-          <Gauge
-            key={`${sensorId}-${profile.kind}-${profile.decimals}-${profile.gaugeStartAngle}-${profile.gaugeEndAngle}`}
-            fit="content"
-            value={clampedValue}
-            min={profile.min}
-            max={profile.max}
-            startAngle={profile.gaugeStartAngle}
-            endAngle={profile.gaugeEndAngle}
-            radius={100}
-            padding={46}
-            transition={transition}
-            aria-hidden="true"
-          >
-            {profile.kind === "ldr" ? (
-              <>
-                <GaugeTickFill
-                  count={profile.gaugeTickCount}
-                  length={8}
-                  litLength={14}
-                  width={3.2}
-                  color={activeColor}
-                  dimColor="var(--muted)"
-                  cap="round"
-                />
-                {comparatorMarks.length > 0 && (
-                  <GaugeMarks
-                    values={comparatorMarks}
-                    length={20}
-                    width={2.5}
-                    color="var(--warning)"
-                  />
-                )}
-                <GaugeTickLabels
-                  count={4}
-                  offset={-28}
-                  fontSize={9.5}
-                  color="var(--text-muted)"
-                  decimals={labelDecimals}
-                />
-              </>
-            ) : (
-              <>
-                <GaugeTrack width={13} color="var(--muted)" cap="round" />
-                {activeZones.length > 0 && (
-                  <GaugeZones
-                    zones={activeZones}
-                    width={6}
-                    offset={-19}
-                    gap={2}
-                    cap="round"
-                    opacity={0.95}
-                  />
-                )}
-                <GaugeArc width={13} color={activeColor} cap="round" />
-                {profile.gaugeTickCount > 0 && (
-                  <GaugeTicks
-                    count={Math.min(60, profile.gaugeTickCount)}
-                    length={5.5}
-                    width={1.3}
-                    offset={activeZones.length > 0 ? -30 : -19}
-                    color="var(--text-muted)"
-                    opacity={0.5}
-                  />
-                )}
-                <GaugeTickLabels
-                  count={4}
-                  offset={activeZones.length > 0 ? -43 : -33}
-                  fontSize={9.5}
-                  color="var(--text-muted)"
-                  decimals={labelDecimals}
-                />
-                {profile.kind === "lm35" ? (
-                  <GaugeNeedle
-                    style="pointer"
-                    length={0.78}
-                    width={5}
-                    tail={18}
-                    gap={34}
-                    color={activeColor}
-                  />
-                ) : (
-                  <GaugeDot radius={5.5} color="var(--foreground)" offset={0} />
-                )}
-              </>
-            )}
-
-            {profile.kind === "lm35" && profile.gaugeTitle && (
-              <GaugeText x={0} y={-28} fontSize={11} color="var(--text-muted)" font="sans">
-                {profile.gaugeTitle}
-              </GaugeText>
-            )}
-            <GaugeValue
-              x={0}
-              y={-2}
-              fontSize={valueFontSize}
-              color="var(--foreground)"
-              font="sans"
-              weight="semibold"
-              decimals={profile.decimals}
-            />
-            <GaugeText
-              x={0}
-              y={22}
-              fontSize={13}
-              color="var(--text-secondary)"
-              font="sans"
-              weight="medium"
-            >
-              {profile.unit}
-            </GaugeText>
-          </Gauge>
+        <div className="mx-auto w-full max-w-[16.5rem]">
+          <AnalogDial
+            key={`${sensorId}-${profile.kind}-${display.min}-${display.max}-${display.startAngle}-${display.endAngle}`}
+            display={dialDisplay}
+            value={value}
+            size="lg"
+            marks={thresholdMarks}
+            animationsEnabled={animate}
+            className="w-full"
+          />
         </div>
 
         <div className="space-y-3 border-t border-border-color pt-3 @md/sensor-gauge:border-s @md/sensor-gauge:border-t-0 @md/sensor-gauge:ps-5 @md/sensor-gauge:pt-0">
           <p className="font-sans text-3xl font-bold tabular-nums text-text-primary" dir="ltr">
             {formattedReading}
-            <span className="ms-1.5 text-sm font-medium text-text-secondary">{profile.unit}</span>
+            <span className="ms-1.5 text-sm font-medium text-text-secondary">{display.unit}</span>
           </p>
+          {!hasReading && (
+            <p className="text-[11px] font-medium text-text-muted">
+              هنوز خوانشی برای این سنسور ثبت نشده است.
+            </p>
+          )}
           {metaGrid}
         </div>
       </div>
