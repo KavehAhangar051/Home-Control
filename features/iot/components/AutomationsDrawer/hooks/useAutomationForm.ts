@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type {
   Automation,
+  AutomationAction,
   ConditionLogic,
   RuleGuardCondition,
 } from "@/features/iot/hooks/store/types";
@@ -28,11 +29,7 @@ interface AutomationFormDraftInput {
   hasWeatherCondition: boolean;
   segmentConditions?: RuleGuardCondition[];
   segmentConditionLogic?: ConditionLogic;
-  actions: Array<{
-    targetPin?: string;
-    targetMacro?: string;
-    actionOn?: boolean;
-  }>;
+  actions: AutomationAction[];
 }
 
 type ValidationResult = { ok: true; automation: Automation } | { ok: false; errorMessage: string };
@@ -161,6 +158,19 @@ export function buildValidatedAutomationDraft(
     return { ok: false, errorMessage: "حداقل یک عملیات مشخص کن." };
   }
 
+  for (let index = 0; index < input.actions.length; index += 1) {
+    const action = input.actions[index];
+    if (action.actionKind !== "notify") continue;
+
+    const message = typeof action.notifyMessage === "string" ? action.notifyMessage.trim() : "";
+    if (!message) {
+      return { ok: false, errorMessage: `عملیات ${index + 1}: متن اعلان را وارد کن.` };
+    }
+    if (message.length > 200) {
+      return { ok: false, errorMessage: `عملیات ${index + 1}: متن اعلان حداکثر ۲۰۰ کاراکتر باشد.` };
+    }
+  }
+
   const { time, days, repeatCount, conditionType } = timingResult.value;
 
   const normalizedSegmentConditions = Array.isArray(input.segmentConditions)
@@ -231,13 +241,7 @@ export function useAutomationForm() {
   const [segmentConditionLogic, setSegmentConditionLogic] = useState<ConditionLogic>("and");
   const [isGettingLocation, setIsGettingLocation] = useState(false);
 
-  const [actions, setActions] = useState<
-    Array<{
-      targetPin?: string;
-      targetMacro?: string;
-      actionOn?: boolean;
-    }>
-  >([]);
+  const [actions, setActions] = useState<AutomationAction[]>([]);
 
   const handleGetLocation = () => {
     if (!navigator.geolocation) {
