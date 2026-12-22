@@ -1,0 +1,954 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+function withPackage(packageName, source) {
+  return source.replaceAll("__PACKAGE__", packageName);
+}
+
+const TINY_ASR_MODEL_MANAGER = `package __PACKAGE__;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Locale;
+import java.util.UUID;
+
+public final class TinyAsrModelManager {
+    public static final String MODELS_DIR_NAME = "tinyasr_models";
+    public static final String VAD_FILE_NAME = "silero_vad.onnx";
+    public static final long MAX_ASR_BYTES = 80L * 1024L * 1024L;
+    public static final long MAX_VAD_BYTES = 16L * 1024L * 1024L;
+    private static final int IO_BUFFER_BYTES = 8192;
+
+    public static final class InstalledModelInfo {
+        private final boolean installed;
+        private final long sizeBytes;
+        private final String sha256Hex;
+
+        public InstalledModelInfo(boolean installed, long sizeBytes, String sha256Hex) {
+            this.installed = installed;
+            this.sizeBytes = sizeBytes;
+            this.sha256Hex = sha256Hex == null ? "" : sha256Hex;
+        }
+
+        public boolean isInstalled() {
+            return installed;
+        }
+
+        public long sizeBytes() {
+            return sizeBytes;
+        }
+
+        public String sha256Hex() {
+            return sha256Hex;
+        }
+    }
+
+    public static final class ModelsStatus {
+        private final InstalledModelInfo asr;
+        private final InstalledModelInfo vad;
+
+        public ModelsStatus(InstalledModelInfo asr, InstalledModelInfo vad) {
+            this.asr = asr;
+            this.vad = vad;
+        }
+
+        public InstalledModelInfo asr() {
+            return asr;
+        }
+
+        public InstalledModelInfo vad() {
+            return vad;
+        }
+
+        public boolean isReady() {
+            return asr.isInstalled() && vad.isInstalled();
+        }
+    }
+
+    private final File modelsDir;
+
+    public TinyAsrModelManager(File appFilesDir) {
+        if (appFilesDir == null) {
+            throw new IllegalArgumentException("App files directory is required");
+        }
+        this.modelsDir = new File(appFilesDir, MODELS_DIR_NAME);
+    }
+
+    public File modelsDir() {
+        return modelsDir;
+    }
+
+    public synchronized InstalledModelInfo installFromStream(
+            InputStream input,
+            String fileName,
+            long expectedSizeBytes,
+            String expectedSha256Hex,
+            long maxBytes
+    ) {
+        if (input == null) {
+            throw new TinyAsrUnavailableException("model_stream_missing", "Model input stream is null");
+        }
+        if (!TinyAsrModelSpec.isSafeFileName(fileName)) {
+            throw new TinyAsrUnavailableException("model_path_invalid", "Unsafe model file name");
+        }
+        if (maxBytes <= 0L) {
+            throw new IllegalArgumentException("maxBytes must be positive");
+        }
+        ensureModelsDir();
+        File target = resolveContainedFile(fileName);
+        File staging = resolveContainedFile(".staging-" + UUID.randomUUID().toString() + ".tmp");
+
+        boolean committed = false;
+        long totalBytes = 0L;
+        String actualSha256;
+        try {
+            MessageDigest digest = newSha256();
+            FileOutputStream out = new FileOutputStream(staging);
+            try {
+                byte[] buffer = new byte[IO_BUFFER_BYTES];
+                int read;
+                while ((read = input.read(buffer)) != -1) {
+                    totalBytes += read;
+                    if (totalBytes > maxBytes) {
+                        throw new TinyAsrUnavailableException(
+                                "model_too_large",
+                                "Model exceeds maximum allowed size: " + maxBytes
+                        );
+                    }
+                    digest.update(buffer, 0, read);
+                    out.write(buffer, 0, read);
+                }
+                out.getFD().sync();
+            } finally {
+                out.close();
+            }
+
+            if (totalBytes == 0L) {
+                throw new TinyAsrUnavailableException("model_empty", "Model stream was empty");
+            }
+            if (expectedSizeBytes > 0L && totalBytes != expectedSizeBytes) {
+                throw new TinyAsrUnavailableException(
+                        "model_size_mismatch",
+                        "Expected " + expectedSizeBytes + " bytes, got " + totalBytes
+                );
+            }
+            actualSha256 = toHex(digest.digest());
+            if (expectedSha256Hex != null && !expectedSha256Hex.trim().isEmpty()) {
+                String expected = expectedSha256Hex.trim().toLowerCase(Locale.US);
+                if (!actualSha256.equals(expected)) {
+                    throw new TinyAsrUnavailableException(
+                            "model_sha256_mismatch",
+                            "Model SHA-256 verification failed"
+                    );
+                }
+            }
+
+            if (!staging.renameTo(target)) {
+                if (target.exists() && !target.delete()) {
+                    throw new TinyAsrUnavailableException(
+                            "model_commit_failed",
+                            "Could not replace existing model file"
+                    );
+                }
+                if (!staging.renameTo(target)) {
+                    throw new TinyAsrUnavailableException(
+                            "model_commit_failed",
+                            "Could not move staged model into place"
+                    );
+                }
+            }
+            committed = true;
+            return new InstalledModelInfo(true, totalBytes, actualSha256);
+        } catch (IOException error) {
+            throw new TinyAsrUnavailableException("model_io_error", "Failed writing model file", error);
+        } finally {
+            if (!committed && staging.exists()) {
+                staging.delete();
+            }
+        }
+    }
+
+    public synchronized byte[] readVerifiedBytes(String fileName, long maxBytes) {
+        if (!TinyAsrModelSpec.isSafeFileName(fileName)) {
+            throw new TinyAsrUnavailableException("model_path_invalid", "Unsafe model file name");
+        }
+        File target = resolveContainedFile(fileName);
+        if (!target.exists() || !target.isFile()) {
+            throw new TinyAsrUnavailableException("model_not_installed", "Model file not installed: " + fileName);
+        }
+        long length = target.length();
+        if (length <= 0L || length > maxBytes) {
+            throw new TinyAsrUnavailableException("model_size_invalid", "Model file size out of range");
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream((int) length);
+        try {
+            FileInputStream in = new FileInputStream(target);
+            try {
+                byte[] buffer = new byte[IO_BUFFER_BYTES];
+                long readTotal = 0L;
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    readTotal += read;
+                    if (readTotal > maxBytes) {
+                        throw new TinyAsrUnavailableException("model_too_large", "Model grew beyond limit");
+                    }
+                    out.write(buffer, 0, read);
+                }
+            } finally {
+                in.close();
+            }
+            return out.toByteArray();
+        } catch (IOException error) {
+            throw new TinyAsrUnavailableException("model_io_error", "Failed reading model file", error);
+        }
+    }
+
+    public synchronized ModelsStatus status() {
+        return new ModelsStatus(
+                inspectFile(TinyAsrModelSpec.MODEL_FILE, MAX_ASR_BYTES),
+                inspectFile(VAD_FILE_NAME, MAX_VAD_BYTES)
+        );
+    }
+
+    public synchronized void deleteAllModels() {
+        if (!modelsDir.exists()) {
+            return;
+        }
+        File[] children = modelsDir.listFiles();
+        if (children == null) {
+            return;
+        }
+        for (int i = 0; i < children.length; i++) {
+            File child = children[i];
+            if (child.isFile()) {
+                child.delete();
+            }
+        }
+    }
+
+    private InstalledModelInfo inspectFile(String fileName, long maxBytes) {
+        if (!modelsDir.exists()) {
+            return new InstalledModelInfo(false, 0L, "");
+        }
+        File target = resolveContainedFile(fileName);
+        if (!target.exists() || !target.isFile() || target.length() <= 0L || target.length() > maxBytes) {
+            return new InstalledModelInfo(false, 0L, "");
+        }
+        try {
+            String sha = hashFile(target, maxBytes);
+            return new InstalledModelInfo(true, target.length(), sha);
+        } catch (IOException error) {
+            return new InstalledModelInfo(false, 0L, "");
+        }
+    }
+
+    private String hashFile(File file, long maxBytes) throws IOException {
+        MessageDigest digest = newSha256();
+        FileInputStream in = new FileInputStream(file);
+        try {
+            byte[] buffer = new byte[IO_BUFFER_BYTES];
+            long total = 0L;
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                total += read;
+                if (total > maxBytes) {
+                    throw new IOException("Model exceeds limit while hashing");
+                }
+                digest.update(buffer, 0, read);
+            }
+        } finally {
+            in.close();
+        }
+        return toHex(digest.digest());
+    }
+
+    private void ensureModelsDir() {
+        if (!modelsDir.exists() && !modelsDir.mkdirs()) {
+            throw new TinyAsrUnavailableException("model_dir_failed", "Could not create private models dir");
+        }
+    }
+
+    private File resolveContainedFile(String fileName) {
+        try {
+            String base = modelsDir.getCanonicalPath() + File.separator;
+            File candidate = new File(modelsDir, fileName);
+            String resolved = candidate.getCanonicalPath();
+            if (!resolved.startsWith(base)) {
+                throw new TinyAsrUnavailableException("model_path_invalid", "Resolved path escapes models dir");
+            }
+            return candidate;
+        } catch (IOException error) {
+            throw new TinyAsrUnavailableException("model_path_invalid", "Canonical path check failed", error);
+        }
+    }
+
+    private static MessageDigest newSha256() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException("SHA-256 unavailable", error);
+        }
+    }
+
+    private static String toHex(byte[] hash) {
+        StringBuilder sb = new StringBuilder(hash.length * 2);
+        for (int i = 0; i < hash.length; i++) {
+            sb.append(String.format(Locale.US, "%02x", hash[i] & 0xff));
+        }
+        return sb.toString();
+    }
+}
+`;
+
+const TINY_ASR_SIMULATION_CONTROLLER = `package __PACKAGE__;
+
+import android.Manifest;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.media.AudioManager;
+import androidx.core.content.ContextCompat;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+public final class TinyAsrSimulationController {
+    private static final int FRAME_SAMPLES = 512;
+
+    private final Context appContext;
+    private final TinyAsrModelManager modelManager;
+    private final FakeCommandSink fakeSink = new FakeCommandSink();
+    private final AtomicBoolean running = new AtomicBoolean(false);
+    private final AtomicBoolean stopRequested = new AtomicBoolean(false);
+
+    private Thread workerThread = null;
+    private AudioRecordOwner audioOwner = null;
+    private StandaloneSileroVad standaloneVad = null;
+    private TinyAsrEngine asrEngine = null;
+    private HybridWakeWordDetector wakeDetector = null;
+    private AlwaysOnOrchestrator orchestrator = null;
+    private long framesProcessed = 0L;
+    private String lastErrorCode = "";
+
+    public TinyAsrSimulationController(Context context) {
+        this.appContext = context.getApplicationContext();
+        this.modelManager = new TinyAsrModelManager(this.appContext.getFilesDir());
+    }
+
+    public TinyAsrModelManager modelManager() {
+        return modelManager;
+    }
+
+    public synchronized boolean isRunning() {
+        return running.get();
+    }
+
+    public synchronized String lastErrorCode() {
+        return lastErrorCode;
+    }
+
+    public synchronized long framesProcessed() {
+        return framesProcessed;
+    }
+
+    public synchronized WakeWordConfig currentWakeWordConfig() {
+        return WakeWordConfigStore.load(appContext);
+    }
+
+    public synchronized WakeWordConfig.PhraseValidationResult updateWakeWordConfig(
+            boolean enabled,
+            String phrase,
+            float sensitivity
+    ) {
+        WakeWordConfig.PhraseValidationResult validation = WakeWordConfig.validatePhrase(phrase);
+        if (!validation.isValid()) {
+            return validation;
+        }
+        WakeWordConfig updated = new WakeWordConfig(
+                enabled,
+                phrase,
+                null,
+                sensitivity,
+                WakeWordConfig.DEFAULT_DEBOUNCE_MS,
+                WakeWordConfig.DEFAULT_COMMAND_WINDOW_MS,
+                WakeWordConfig.DEFAULT_PRE_ROLL_FRAMES
+        );
+        WakeWordConfigStore.save(appContext, updated);
+        if (orchestrator != null) {
+            orchestrator.configureWakeWord(updated);
+        }
+        return validation;
+    }
+
+    public synchronized void startSimulation() {
+        if (running.get()) {
+            return;
+        }
+        lastErrorCode = "";
+        if (AlwaysOnVoiceService.isRunning()) {
+            lastErrorCode = "always_on_service_running";
+            throw new IllegalStateException("Stop the always-on voice service before starting the simulation");
+        }
+        int permission = ContextCompat.checkSelfPermission(appContext, Manifest.permission.RECORD_AUDIO);
+        if (permission != PackageManager.PERMISSION_GRANTED) {
+            lastErrorCode = "record_audio_permission_denied";
+            throw new IllegalStateException("RECORD_AUDIO permission is required");
+        }
+        TinyAsrModelManager.ModelsStatus status = modelManager.status();
+        if (!status.asr().isInstalled()) {
+            lastErrorCode = "asr_model_not_installed";
+            throw new TinyAsrUnavailableException("asr_model_not_installed", "Persian Lombalo en-fa.tzf is not installed");
+        }
+        if (!status.vad().isInstalled()) {
+            lastErrorCode = "vad_model_not_installed";
+            throw new TinyAsrUnavailableException("vad_model_not_installed", "silero_vad.onnx is not installed");
+        }
+
+        byte[] asrBytes = modelManager.readVerifiedBytes(
+                TinyAsrModelSpec.MODEL_FILE,
+                TinyAsrModelManager.MAX_ASR_BYTES
+        );
+        byte[] vadBytes = modelManager.readVerifiedBytes(
+                TinyAsrModelManager.VAD_FILE_NAME,
+                TinyAsrModelManager.MAX_VAD_BYTES
+        );
+
+        StandaloneSileroVad newVad = new StandaloneSileroVad(new TinyAsrVadBridge());
+        TinyAsrEngine newAsr = new TinyAsrEngine(new TinyAsrEngineBridge());
+        try {
+            newVad.loadOrFail(vadBytes, null);
+            newAsr.loadVerifiedModels(
+                    asrBytes,
+                    TinyAsrModelSpec.EXPECTED_SIZE_BYTES,
+                    TinyAsrModelSpec.EXPECTED_SHA256,
+                    vadBytes,
+                    null,
+                    TinyAsrModelSpec.DEFAULT_THREADS
+            );
+        } catch (RuntimeException error) {
+            newVad.close();
+            newAsr.closeModels();
+            lastErrorCode = error instanceof TinyAsrUnavailableException
+                    ? ((TinyAsrUnavailableException) error).errorCode()
+                    : (error instanceof VadUnavailableException
+                            ? ((VadUnavailableException) error).errorCode()
+                            : "simulation_load_failed");
+            throw error;
+        }
+
+        AudioManager manager = (AudioManager) appContext.getSystemService(Context.AUDIO_SERVICE);
+        stopRequested.set(false);
+        AudioRecordOwner opened = AudioRecordOwner.open(appContext, manager, 16000 * 2, stopRequested);
+        if (opened == null) {
+            newVad.close();
+            newAsr.closeModels();
+            lastErrorCode = "audio_record_open_failed";
+            throw new IllegalStateException("AudioRecordOwner failed to open microphone");
+        }
+
+        WakeWordConfig wakeConfig = WakeWordConfigStore.load(appContext);
+        HybridWakeWordDetector newDetector = new HybridWakeWordDetector(Collections.<DedicatedKwsBackend>emptyList());
+        newDetector.configure(wakeConfig);
+        AlwaysOnOrchestrator newOrchestrator = new AlwaysOnOrchestrator(
+                new PreRollRingBuffer(wakeConfig.preRollFrames(), FRAME_SAMPLES),
+                newDetector,
+                newVad,
+                new VadHandoffController(),
+                newAsr,
+                new SimulatedCommandGuard(SimulatedCommandGuard.DEFAULT_COOLDOWN_MS),
+                fakeSink
+        );
+        newOrchestrator.configureWakeWord(wakeConfig);
+        newOrchestrator.start();
+
+        this.audioOwner = opened;
+        this.standaloneVad = newVad;
+        this.asrEngine = newAsr;
+        this.wakeDetector = newDetector;
+        this.orchestrator = newOrchestrator;
+        this.framesProcessed = 0L;
+        this.running.set(true);
+
+        Thread thread = new Thread(this::runLoop, "TinyAsrSimLoop");
+        this.workerThread = thread;
+        thread.start();
+    }
+
+    private void runLoop() {
+        AudioFrame reusable = new AudioFrame(FRAME_SAMPLES);
+        try {
+            while (!stopRequested.get()) {
+                AudioRecordOwner owner = this.audioOwner;
+                AlwaysOnOrchestrator orch = this.orchestrator;
+                if (owner == null || orch == null) {
+                    break;
+                }
+                if (owner.outputSampleRateHz() != 16000) {
+                    lastErrorCode = "sample_rate_mismatch";
+                    break;
+                }
+                boolean hasFrame = owner.nextFrame(reusable);
+                if (!hasFrame) {
+                    continue;
+                }
+                framesProcessed++;
+                orch.processFrame(reusable);
+                if (orch.state() == VoicePipelineState.ERROR) {
+                    lastErrorCode = orch.lastErrorCode();
+                    break;
+                }
+            }
+        } catch (RuntimeException error) {
+            lastErrorCode = "simulation_loop_error";
+        } finally {
+            releaseResources();
+        }
+    }
+
+    public synchronized void stopSimulation() {
+        stopRequested.set(true);
+        AudioRecordOwner owner = this.audioOwner;
+        if (owner != null) {
+            owner.close();
+        }
+        Thread thread = this.workerThread;
+        if (thread != null) {
+            try {
+                thread.join(1000L);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        releaseResources();
+    }
+
+    private synchronized void releaseResources() {
+        running.set(false);
+        workerThread = null;
+        if (orchestrator != null) {
+            orchestrator.stop();
+            orchestrator = null;
+        }
+        if (audioOwner != null) {
+            audioOwner.close();
+            audioOwner = null;
+        }
+        if (wakeDetector != null) {
+            wakeDetector.release();
+            wakeDetector = null;
+        }
+        if (asrEngine != null) {
+            asrEngine.closeModels();
+            asrEngine = null;
+        }
+        if (standaloneVad != null) {
+            standaloneVad.close();
+            standaloneVad = null;
+        }
+    }
+
+    public synchronized List<VoiceCommandProposal> simulatedProposals() {
+        return fakeSink.proposals();
+    }
+
+    public synchronized void clearSimulatedLog() {
+        fakeSink.clear();
+    }
+
+    public synchronized AlwaysOnOrchestrator orchestrator() {
+        return orchestrator;
+    }
+
+    public synchronized WakeWordModeSelection wakeModeSelection() {
+        WakeWordConfig cfg = WakeWordConfigStore.load(appContext);
+        return WakeWordModeSelector.select(cfg, Collections.<DedicatedKwsBackend>emptyList());
+    }
+}
+`;
+
+const TINY_ASR_SIMULATION_PLUGIN = `package __PACKAGE__;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import androidx.activity.result.ActivityResult;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.InputStream;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+@CapacitorPlugin(name = "TinyAsrSimulation")
+public final class TinyAsrSimulationPlugin extends Plugin {
+    private TinyAsrSimulationController controller;
+    private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
+
+    @Override
+    public void load() {
+        super.load();
+        controller = new TinyAsrSimulationController(getContext());
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (controller != null) {
+            controller.stopSimulation();
+        }
+        ioExecutor.shutdownNow();
+        super.handleOnDestroy();
+    }
+
+    @PluginMethod
+    public void getStatus(PluginCall call) {
+        call.resolve(buildStatusObject());
+    }
+
+    @PluginMethod
+    public void setWakeWordConfig(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", WakeWordConfig.DEFAULT_ENABLED));
+        String phrase = call.getString("phrase", WakeWordConfig.DEFAULT_PHRASE);
+        float sensitivity = call.getFloat("sensitivity", WakeWordConfig.DEFAULT_SENSITIVITY);
+        WakeWordConfig.PhraseValidationResult result = controller.updateWakeWordConfig(enabled, phrase, sensitivity);
+        JSObject payload = buildStatusObject();
+        payload.put("valid", result.isValid());
+        payload.put("validationError", result.errorCode());
+        payload.put("shortPhraseWarning", result.hasShortPhraseWarning());
+        call.resolve(payload);
+    }
+
+    @PluginMethod
+    public void importAsrModel(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(call, intent, "onAsrFilePicked");
+    }
+
+    @PluginMethod
+    public void importVadModel(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(call, intent, "onVadFilePicked");
+    }
+
+    @ActivityCallback
+    private void onAsrFilePicked(PluginCall call, ActivityResult result) {
+        handlePickedModel(
+                call,
+                result,
+                TinyAsrModelSpec.MODEL_FILE,
+                TinyAsrModelSpec.EXPECTED_SIZE_BYTES,
+                TinyAsrModelSpec.EXPECTED_SHA256,
+                TinyAsrModelManager.MAX_ASR_BYTES
+        );
+    }
+
+    @ActivityCallback
+    private void onVadFilePicked(PluginCall call, ActivityResult result) {
+        String expectedSha = call.getString("expectedSha256", null);
+        handlePickedModel(
+                call,
+                result,
+                TinyAsrModelManager.VAD_FILE_NAME,
+                -1L,
+                expectedSha,
+                TinyAsrModelManager.MAX_VAD_BYTES
+        );
+    }
+
+    private void handlePickedModel(
+            final PluginCall call,
+            ActivityResult result,
+            final String fileName,
+            final long expectedSize,
+            final String expectedSha,
+            final long maxBytes
+    ) {
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+            call.reject("model_import_cancelled");
+            return;
+        }
+        final Uri uri = result.getData().getData();
+        if (uri == null) {
+            call.reject("model_uri_missing");
+            return;
+        }
+        ioExecutor.execute(() -> {
+            try {
+                InputStream stream = getContext().getContentResolver().openInputStream(uri);
+                try {
+                    controller.modelManager().installFromStream(
+                            stream,
+                            fileName,
+                            expectedSize,
+                            expectedSha,
+                            maxBytes
+                    );
+                } finally {
+                    if (stream != null) {
+                        stream.close();
+                    }
+                }
+                call.resolve(buildStatusObject());
+            } catch (Exception error) {
+                String code = error instanceof TinyAsrUnavailableException
+                        ? ((TinyAsrUnavailableException) error).errorCode()
+                        : "model_import_failed";
+                call.reject(error.getMessage(), code, error);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void startSimulation(PluginCall call) {
+        ioExecutor.execute(() -> {
+            try {
+                controller.startSimulation();
+                call.resolve(buildStatusObject());
+            } catch (Exception error) {
+                String code = error instanceof TinyAsrUnavailableException
+                        ? ((TinyAsrUnavailableException) error).errorCode()
+                        : (error instanceof VadUnavailableException
+                                ? ((VadUnavailableException) error).errorCode()
+                                : "simulation_start_failed");
+                call.reject(error.getMessage(), code, error);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void stopSimulation(PluginCall call) {
+        controller.stopSimulation();
+        call.resolve(buildStatusObject());
+    }
+
+    @PluginMethod
+    public void clearSimulatedLog(PluginCall call) {
+        controller.clearSimulatedLog();
+        call.resolve(buildStatusObject());
+    }
+
+    private JSObject buildStatusObject() {
+        JSObject obj = new JSObject();
+        TinyAsrModelManager.ModelsStatus models = controller.modelManager().status();
+        JSObject asrObj = new JSObject();
+        asrObj.put("installed", models.asr().isInstalled());
+        asrObj.put("sizeBytes", models.asr().sizeBytes());
+        asrObj.put("sha256", models.asr().sha256Hex());
+
+        JSObject vadObj = new JSObject();
+        vadObj.put("installed", models.vad().isInstalled());
+        vadObj.put("sizeBytes", models.vad().sizeBytes());
+        vadObj.put("sha256", models.vad().sha256Hex());
+
+        WakeWordConfig wakeCfg = controller.currentWakeWordConfig();
+        WakeWordModeSelection selection = controller.wakeModeSelection();
+        JSObject wakeObj = new JSObject();
+        wakeObj.put("enabled", wakeCfg.enabled());
+        wakeObj.put("phrase", wakeCfg.phrase());
+        wakeObj.put("sensitivity", wakeCfg.sensitivity());
+        wakeObj.put("activeMode", selection.mode().name());
+        wakeObj.put("higherStandbyPowerExpected", selection.higherStandbyPowerExpected());
+
+        JSObject speakerPlaceholder = new JSObject();
+        speakerPlaceholder.put("status", "coming_soon");
+        speakerPlaceholder.put("enabled", false);
+
+        AlwaysOnOrchestrator orch = controller.orchestrator();
+        JSArray proposals = new JSArray();
+        List<VoiceCommandProposal> list = controller.simulatedProposals();
+        for (int i = 0; i < list.size(); i++) {
+            VoiceCommandProposal p = list.get(i);
+            JSObject item = new JSObject();
+            item.put("commandText", p.commandText());
+            item.put("finalTranscript", p.finalTranscript());
+            item.put("wakeMode", p.wakeMode().name());
+            item.put("language", p.language());
+            item.put("confidence", p.confidence());
+            item.put("timestampNs", p.timestampNs());
+            proposals.put(item);
+        }
+
+        obj.put("running", controller.isRunning());
+        obj.put("simulatedOnly", true);
+        obj.put("engine", TinyAsrModelSpec.ENGINE_ID);
+        obj.put("modelId", TinyAsrModelSpec.MODEL_ID);
+        obj.put("framesProcessed", controller.framesProcessed());
+        obj.put("lastErrorCode", controller.lastErrorCode());
+        obj.put("state", orch == null ? VoicePipelineState.STOPPED.name() : orch.state().name());
+        obj.put("lastPartialTranscript", orch == null ? "" : orch.lastPartialTranscript());
+        obj.put("lastFinalTranscript", orch == null ? "" : orch.lastFinalTranscript());
+        obj.put("lastRejectReason", orch == null ? "" : orch.lastRejectReason());
+        obj.put("wakeOnlyCount", orch == null ? 0L : orch.wakeOnlyCount());
+        obj.put("falseWakeFilteredCount", orch == null ? 0L : orch.falseWakeFilteredCount());
+        obj.put("asrModel", asrObj);
+        obj.put("vadModel", vadObj);
+        obj.put("wakeWord", wakeObj);
+        obj.put("speakerVerification", speakerPlaceholder);
+        obj.put("simulatedProposals", proposals);
+        return obj;
+    }
+}
+`;
+
+const TINY_ASR_MODEL_MANAGER_TEST = `package __PACKAGE__;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import org.junit.Test;
+
+public class TinyAsrModelManagerTest {
+    private static File makeTempDir(String prefix) throws Exception {
+        File tmp = File.createTempFile(prefix, "");
+        assertTrue(tmp.delete());
+        assertTrue(tmp.mkdirs());
+        return tmp;
+    }
+
+    private static void deleteTree(File dir) {
+        if (dir == null || !dir.exists()) {
+            return;
+        }
+        File[] files = dir.listFiles();
+        if (files != null) {
+            for (int i = 0; i < files.length; i++) {
+                deleteTree(files[i]);
+            }
+        }
+        dir.delete();
+    }
+
+    @Test
+    public void installsValidModelAtomicallyAndReadsBack() throws Exception {
+        File root = makeTempDir("tinyasr-mm-ok-");
+        try {
+            TinyAsrModelManager manager = new TinyAsrModelManager(root);
+            byte[] payload = "lombalo-test-payload".getBytes(StandardCharsets.UTF_8);
+            String sha = StandaloneSileroVad.sha256Hex(payload);
+
+            TinyAsrModelManager.InstalledModelInfo info = manager.installFromStream(
+                    new ByteArrayInputStream(payload),
+                    TinyAsrModelSpec.MODEL_FILE,
+                    payload.length,
+                    sha,
+                    1024L
+            );
+            assertTrue(info.isInstalled());
+            assertEquals(payload.length, info.sizeBytes());
+            assertEquals(sha, info.sha256Hex());
+
+            byte[] loaded = manager.readVerifiedBytes(TinyAsrModelSpec.MODEL_FILE, 1024L);
+            assertArrayEquals(payload, loaded);
+        } finally {
+            deleteTree(root);
+        }
+    }
+
+    @Test
+    public void rejectsPathTraversalOversizedAndWrongChecksumAndCleansStaging() throws Exception {
+        File root = makeTempDir("tinyasr-mm-err-");
+        try {
+            TinyAsrModelManager manager = new TinyAsrModelManager(root);
+            byte[] payload = "1234567890".getBytes(StandardCharsets.UTF_8);
+
+            try {
+                manager.installFromStream(new ByteArrayInputStream(payload), "../escape.tzf", -1L, null, 100L);
+                fail("Expected traversal rejection");
+            } catch (TinyAsrUnavailableException expected) {
+                assertEquals("model_path_invalid", expected.errorCode());
+            }
+
+            try {
+                manager.installFromStream(new ByteArrayInputStream(payload), TinyAsrModelSpec.MODEL_FILE, -1L, null, 5L);
+                fail("Expected size limit rejection");
+            } catch (TinyAsrUnavailableException expected) {
+                assertEquals("model_too_large", expected.errorCode());
+            }
+
+            try {
+                manager.installFromStream(
+                        new ByteArrayInputStream(payload),
+                        TinyAsrModelSpec.MODEL_FILE,
+                        payload.length,
+                        "deadbeef",
+                        100L
+                );
+                fail("Expected checksum rejection");
+            } catch (TinyAsrUnavailableException expected) {
+                assertEquals("model_sha256_mismatch", expected.errorCode());
+            }
+
+            File[] remaining = manager.modelsDir().listFiles();
+            assertTrue(remaining == null || remaining.length == 0);
+        } finally {
+            deleteTree(root);
+        }
+    }
+
+    @Test
+    public void statusAndDeleteWorkOfflineWithoutThrowing() throws Exception {
+        File root = makeTempDir("tinyasr-mm-stat-");
+        try {
+            TinyAsrModelManager manager = new TinyAsrModelManager(root);
+            assertFalse(manager.status().isReady());
+
+            byte[] vad = "silero-bytes".getBytes(StandardCharsets.UTF_8);
+            manager.installFromStream(
+                    new ByteArrayInputStream(vad),
+                    TinyAsrModelManager.VAD_FILE_NAME,
+                    vad.length,
+                    StandaloneSileroVad.sha256Hex(vad),
+                    1024L
+            );
+            assertTrue(manager.status().vad().isInstalled());
+            assertFalse(manager.status().asr().isInstalled());
+
+            manager.deleteAllModels();
+            assertFalse(manager.status().vad().isInstalled());
+        } finally {
+            deleteTree(root);
+        }
+    }
+}
+`;
+
+const MODEL_MANAGER_SOURCES = [
+  ["TinyAsrModelManager.java", TINY_ASR_MODEL_MANAGER],
+  ["TinyAsrSimulationController.java", TINY_ASR_SIMULATION_CONTROLLER],
+  ["TinyAsrSimulationPlugin.java", TINY_ASR_SIMULATION_PLUGIN],
+];
+
+export async function prepareTinyAsrModelManager(sourceDirectory, packageName) {
+  await mkdir(sourceDirectory, { recursive: true });
+
+  for (const [fileName, template] of MODEL_MANAGER_SOURCES) {
+    await writeFile(path.join(sourceDirectory, fileName), withPackage(packageName, template));
+  }
+}
+
+export async function prepareTinyAsrModelManagerUnitTests(testDirectory, packageName) {
+  await mkdir(testDirectory, { recursive: true });
+  await writeFile(
+    path.join(testDirectory, "TinyAsrModelManagerTest.java"),
+    withPackage(packageName, TINY_ASR_MODEL_MANAGER_TEST),
+  );
+}

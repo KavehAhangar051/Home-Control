@@ -9,6 +9,11 @@ on:
         description: "Also run the Node contract tests for the Android audio foundation and generators"
         type: boolean
         default: false
+      build_rust_bridge:
+        description: "Compile and bundle libtinyasr_bridge.so into app-debug.apk"
+        type: boolean
+        required: false
+        default: true
 
 permissions:
   contents: read
@@ -114,6 +119,70 @@ jobs:
       - name: Sync web assets into Android project
         run: bun run android:sync
 
+      - name: Install Rust toolchain with Android targets
+        if: inputs.build_rust_bridge
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Cache Cargo registry and target
+        if: inputs.build_rust_bridge
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            Dashboard/rust/tinyasr-android-bridge/target
+          key: Linux-cargo-tinyasr-${{ hashFiles('Dashboard/rust/tinyasr-android-bridge/Cargo.toml') }}
+          restore-keys: |
+            Linux-cargo-tinyasr-
+
+      - name: Ensure Android NDK is installed
+        if: inputs.build_rust_bridge
+        run: |
+          set -euo pipefail
+          NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-}}"
+          if [[ -z "$NDK_ROOT" || ! -d "$NDK_ROOT" ]]; then
+            NDK_VERSION="27.2.12479018"
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            "$SDKMANAGER" --install "ndk;${NDK_VERSION}"
+            NDK_ROOT="$ANDROID_HOME/ndk/${NDK_VERSION}"
+          fi
+          echo "ANDROID_NDK_HOME=$NDK_ROOT" >> "$GITHUB_ENV"
+          echo "Using NDK: $NDK_ROOT"
+
+      - name: Install cargo-ndk
+        if: inputs.build_rust_bridge
+        run: |
+          set -euo pipefail
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            cargo install cargo-ndk
+          fi
+
+      - name: Cross-compile libtinyasr_bridge.so and bundle into jniLibs
+        if: inputs.build_rust_bridge
+        run: |
+          set -euo pipefail
+          BRIDGE_DIR=rust/tinyasr-android-bridge
+          mkdir -p "$BRIDGE_DIR/out-jniLibs"
+          (
+            cd "$BRIDGE_DIR"
+            RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
+              cargo ndk -t arm64-v8a -o out-jniLibs build --release
+            # tinyasr's ARMv7 kernels use NEON unconditionally; request it explicitly.
+            RUSTFLAGS="-C target-feature=+neon" \
+              cargo ndk -t armeabi-v7a -o out-jniLibs build --release
+          )
+          for abi in arm64-v8a armeabi-v7a; do
+            so="$BRIDGE_DIR/out-jniLibs/$abi/libtinyasr_bridge.so"
+            test -s "$so"
+            mkdir -p "android/app/src/main/jniLibs/$abi"
+            cp "$so" "android/app/src/main/jniLibs/$abi/libtinyasr_bridge.so"
+          done
+          ls -lh android/app/src/main/jniLibs/*/libtinyasr_bridge.so
+          file android/app/src/main/jniLibs/*/libtinyasr_bridge.so
+
       - name: Make Gradle wrapper executable
         run: chmod +x android/gradlew
 
@@ -161,6 +230,14 @@ jobs:
             else
               echo "- APK: \`app-debug.apk\` was not produced"
             fi
+            for abi in arm64-v8a armeabi-v7a; do
+              so="android/app/src/main/jniLibs/$abi/libtinyasr_bridge.so"
+              if [[ -s "$so" ]]; then
+                echo "- \`$abi/libtinyasr_bridge.so\`: $(stat -c %s "$so") bytes bundled"
+              else
+                echo "- \`$abi/libtinyasr_bridge.so\`: not bundled"
+              fi
+            done
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload debug APK
