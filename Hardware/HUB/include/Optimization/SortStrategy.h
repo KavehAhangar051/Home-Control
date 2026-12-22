@@ -51,9 +51,14 @@ struct InsertionSortStrategy {
   static void add_sorted(Container& container, typename Container::value_type&& item, Compare comp) {
     container.push_back(std::move(item));
     auto it = container.end() - 1;
-    while (it != container.begin() && comp(*it, *(it - 1))) {
-      std::swap(*it, *(it - 1));
-      --it;
+    if (it != container.begin() && comp(*it, *(it - 1))) {
+      // Shift-insertion: 1 move per step instead of 3 moves in std::swap.
+      typename Container::value_type key = std::move(*it);
+      do {
+        *it = std::move(*(it - 1));
+        --it;
+      } while (it != container.begin() && comp(key, *(it - 1)));
+      *it = std::move(key);
     }
   }
 };

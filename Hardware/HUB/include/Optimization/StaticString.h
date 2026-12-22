@@ -17,8 +17,8 @@ public:
 
   FORCE_INLINE StaticString(const char* str) : size_(0) {
     if (LIKELY(str != nullptr)) {
-      size_ = std::strlen(str);
-      if (UNLIKELY(size_ > Capacity - 1)) size_ = Capacity - 1;
+      const void* nul = std::memchr(str, '\0', Capacity - 1);
+      size_ = (nul != nullptr) ? static_cast<size_t>(static_cast<const char*>(nul) - str) : (Capacity - 1);
       std::memcpy(buffer_, str, size_);
     }
     buffer_[size_] = '\0';
@@ -26,8 +26,9 @@ public:
 
   FORCE_INLINE StaticString& operator+=(const char* str) {
     if (LIKELY(str != nullptr) && LIKELY(size_ < Capacity - 1)) {
-      size_t len = std::strlen(str);
-      size_t to_copy = (len < Capacity - 1 - size_) ? len : Capacity - 1 - size_;
+      const size_t rem = Capacity - 1 - size_;
+      const void* nul = std::memchr(str, '\0', rem);
+      const size_t to_copy = (nul != nullptr) ? static_cast<size_t>(static_cast<const char*>(nul) - str) : rem;
       std::memcpy(buffer_ + size_, str, to_copy);
       size_ += to_copy;
       buffer_[size_] = '\0';

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Optimization/CompilerTraits.h>
 #include <atomic>
 #include <utility>
 
@@ -19,22 +20,22 @@ private:
   State* state;
 
 public:
-  AtomicSharedPtr() : state(nullptr) {}
-  AtomicSharedPtr(T initial) : state(new State(std::move(initial))) {}
+  FORCE_INLINE AtomicSharedPtr() noexcept : state(nullptr) {}
+  FORCE_INLINE AtomicSharedPtr(T initial) : state(new State(std::move(initial))) {}
 
-  template <typename... Args> static AtomicSharedPtr make(Args&&... args) {
+  template <typename... Args> static FORCE_INLINE AtomicSharedPtr make(Args&&... args) {
     AtomicSharedPtr ptr;
     ptr.state = new State(std::forward<Args>(args)...);
     return ptr;
   }
 
-  AtomicSharedPtr(const AtomicSharedPtr& other) : state(other.state) {
+  FORCE_INLINE AtomicSharedPtr(const AtomicSharedPtr& other) noexcept : state(other.state) {
     if (state) {
       state->m_ref_count.fetch_add(1, std::memory_order_relaxed);
     }
   }
 
-  AtomicSharedPtr& operator=(const AtomicSharedPtr& other) {
+  FORCE_INLINE AtomicSharedPtr& operator=(const AtomicSharedPtr& other) noexcept {
     if (this != &other) {
       reset();
       state = other.state;
@@ -45,9 +46,9 @@ public:
     return *this;
   }
 
-  AtomicSharedPtr(AtomicSharedPtr&& other) noexcept : state(other.state) { other.state = nullptr; }
+  FORCE_INLINE AtomicSharedPtr(AtomicSharedPtr&& other) noexcept : state(other.state) { other.state = nullptr; }
 
-  AtomicSharedPtr& operator=(AtomicSharedPtr&& other) noexcept {
+  FORCE_INLINE AtomicSharedPtr& operator=(AtomicSharedPtr&& other) noexcept {
     if (this != &other) {
       reset();
       state = other.state;
@@ -56,9 +57,9 @@ public:
     return *this;
   }
 
-  ~AtomicSharedPtr() { reset(); }
+  FORCE_INLINE ~AtomicSharedPtr() { reset(); }
 
-  void reset() {
+  FORCE_INLINE void reset() noexcept {
     if (state) {
       if (state->m_ref_count.fetch_sub(1, std::memory_order_acq_rel) == 1) {
         delete state;
@@ -67,9 +68,9 @@ public:
     }
   }
 
-  explicit operator bool() const { return state != nullptr; }
-  T& operator*() { return state->value; }
-  T* operator->() { return &state->value; }
+  FORCE_INLINE explicit operator bool() const noexcept { return state != nullptr; }
+  FORCE_INLINE T& operator*() const noexcept { return state->value; }
+  FORCE_INLINE T* operator->() const noexcept { return &state->value; }
 };
 
 } // namespace uniuno
