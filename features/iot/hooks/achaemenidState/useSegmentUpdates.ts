@@ -56,6 +56,7 @@ export function useSegmentUpdates() {
 
         return prev.map((s) => (s.id === id ? { ...s, mode } : s));
       });
+      void persistLocalEspConfigSnapshot();
     },
     [setSegments],
   );
@@ -71,6 +72,7 @@ export function useSegmentUpdates() {
 
         return prev.map((s) => (s.id === id ? { ...s, auto_off } : s));
       });
+      void persistLocalEspConfigSnapshot();
     },
     [setSegments],
   );
@@ -228,6 +230,7 @@ export function useSegmentUpdates() {
           ? prev
           : { ...prev, [targetSegment.pin]: normalized.adcResolution },
       );
+      void persistLocalEspConfigSnapshot();
 
       const previousAdcConfig = normalizeAnalogInputConfig(targetSegment);
 
@@ -280,6 +283,7 @@ export function useSegmentUpdates() {
       }
 
       setSegments((prev) => prev.map((s) => (s.id === id ? { ...s, outputCategory } : s)));
+      void persistLocalEspConfigSnapshot();
       store.showToast(
         outputCategory === "lighting"
           ? `«${targetSegment.title}» به‌عنوان تجهیز روشنایی تنظیم شد.`
@@ -310,6 +314,7 @@ export function useSegmentUpdates() {
           segment.id === id ? { ...segment, invertOutput } : segment,
         );
       });
+      void persistLocalEspConfigSnapshot();
     },
     [setSegments],
   );
