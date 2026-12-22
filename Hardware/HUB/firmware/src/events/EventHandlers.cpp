@@ -8,6 +8,7 @@
 #include <core/WebSocketServer.h>
 #include <core/WebSocketClient.h>
 #include <AchaemenidMQTT.h>
+#include <AchaemenidBus.h>
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 #include <AchaemenidBLE.h>
 #endif
@@ -664,6 +665,14 @@ auto onStateSyncRequest = [](StateSyncRequestEvent* evt) {
   }
   const size_t stateLen = pinManager.exportStateJson(stateBuf.get(), kStateBufSize, &auxNodeManager);
   mqttClient.publishState(stateBuf.get(), stateLen, false);
+  if (busEngine != nullptr &&
+      (busEngine->activeBusCount() + busEngine->activeCodeCount() + busEngine->activeRuleCount()) > 0U) {
+    // Reuse the same PSRAM scratch buffer with zero extra heap allocation.
+    const size_t busLen = busEngine->exportStateJson(stateBuf.get(), kStateBufSize);
+    if (busLen > 0U) {
+      mqttClient.publishState(stateBuf.get(), busLen, false);
+    }
+  }
 };
 
 /**

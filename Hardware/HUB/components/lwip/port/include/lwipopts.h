@@ -101,11 +101,26 @@ extern "C" {
 #define MEM_LIBC_MALLOC                 1
 
 /**
-* MEMP_MEM_MALLOC==1: Use mem_malloc/mem_free instead of the lwip pool allocator.
-* Especially useful with MEM_LIBC_MALLOC but handle with care regarding execution
-* speed and usage from interrupts!
+* MEMP_MEM_MALLOC==0: Use lwIP O(1) static internal-SRAM pools for small hot
+* control structs (tcp_pcb, tcp_seg, pbuf headers, netconn, tcpip_msg, timeouts)
+* while PBUF_RAM payloads (> 256 B) still allocate in PSRAM via esp_lwip_malloc.
 */
-#define MEMP_MEM_MALLOC                 1
+#define MEMP_MEM_MALLOC                 0
+#ifndef MEMP_NUM_TCP_SEG
+#define MEMP_NUM_TCP_SEG                64
+#endif
+#ifndef MEMP_NUM_PBUF
+#define MEMP_NUM_PBUF                   32
+#endif
+#ifndef MEMP_NUM_TCPIP_MSG_INPKT
+#define MEMP_NUM_TCPIP_MSG_INPKT        32
+#endif
+#ifndef MEMP_NUM_TCPIP_MSG_API
+#define MEMP_NUM_TCPIP_MSG_API          16
+#endif
+#ifndef MEMP_NUM_SYS_TIMEOUT
+#define MEMP_NUM_SYS_TIMEOUT            16
+#endif
 
 /**
  * MEM_ALIGNMENT: should be set to the alignment of the CPU

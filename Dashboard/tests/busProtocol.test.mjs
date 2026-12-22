@@ -11,6 +11,7 @@ import {
   buildUpsertBusRuleFrame,
   parseBusPayload,
 } from "../features/iot/services/mqtt/busFrames.ts";
+import { buildBusPreset } from "../features/iot/services/mqtt/busPresets.ts";
 
 test("parseBusPayload supports escaped ASCII and variable-length HEX", () => {
   const ascii = parseBusPayload("AT\\r\\n", 1);
@@ -97,4 +98,34 @@ test("bus binary frames match firmware BusParsers.cpp layout byte-for-byte", () 
   assert.equal(ruleFrame[0], 0x1c);
   assert.equal(ruleFrame[10], 0x11);
   assert.equal(ruleFrame[11], 4);
+});
+
+test("buildBusPreset produces valid SIM800, DFPlayer, and PCF8574 generic configs", () => {
+  const mkAlloc = () => ({
+    nextBusId: () => 0,
+    nextCodeIds: (n) => Array.from({ length: n }, (_, i) => i),
+    nextRuleId: () => 0,
+  });
+
+  const sim = buildBusPreset("sim800", mkAlloc());
+  assert.ok(sim);
+  assert.equal(sim.bus.kind, 0);
+  assert.equal(sim.codes.length, 6);
+  assert.equal(sim.rules.length, 1);
+
+  for (const c of sim.codes) {
+    assert.equal(parseBusPayload(c.payloadText, c.encoding).ok, true);
+  }
+
+  const df = buildBusPreset("dfplayer", mkAlloc());
+  assert.ok(df);
+  assert.equal(df.bus.uartFrameMode, 1);
+  assert.equal(df.codes.length, 5);
+  assert.equal(parseBusPayload(df.codes[0].payloadText, df.codes[0].encoding).ok, true);
+
+  const pcf = buildBusPreset("pcf8574", mkAlloc());
+  assert.ok(pcf);
+  assert.equal(pcf.bus.kind, 1);
+  assert.equal(pcf.codes[2].pollIntervalMs, 250);
+  assert.equal(parseBusPayload(pcf.codes[0].payloadText, pcf.codes[0].encoding).ok, true);
 });

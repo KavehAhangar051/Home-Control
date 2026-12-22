@@ -518,15 +518,16 @@ void __attribute__((optimize("-O3"))) vPortExitCritical(portMUX_TYPE *mux)
 
     /* Critical section nesting count must never be negative */
     configASSERT( nesting > 0 );
+    if (__builtin_expect(nesting == 0, 0)) {
+        return;
+    }
 
-    if (__builtin_expect(nesting > 0, 1)) {
-        nesting--;
-        port_uxCriticalNesting[coreID] = nesting;
+    nesting--;
+    port_uxCriticalNesting[coreID] = nesting;
 
-        //This is the last exit call, restore the saved interrupt level
-        if (__builtin_expect(nesting == 0, 1)) {
-            portCLEAR_INTERRUPT_MASK_FROM_ISR(port_uxOldInterruptState[coreID]);
-        }
+    //This is the last exit call, restore the saved interrupt level
+    if (__builtin_expect(nesting == 0, 1)) {
+        portCLEAR_INTERRUPT_MASK_FROM_ISR(port_uxOldInterruptState[coreID]);
     }
 }
 

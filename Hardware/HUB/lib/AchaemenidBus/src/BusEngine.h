@@ -59,6 +59,7 @@ public:
   size_t arenaCapacityBytes() const noexcept { return arena_.capacityBytes(); }
 
   void rebuildRuntimeHints();
+  size_t exportStateJson(char* outBuf, size_t outBufSize) const noexcept;
 
   HOT_PATH void processSlice();
 

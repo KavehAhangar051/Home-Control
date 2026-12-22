@@ -45,21 +45,21 @@ typedef union esp_pbuf_slab_slot {
 
 static DRAM_ATTR esp_pbuf_slab_slot_t s_esp_pbuf_slab[ESP_PBUF_SLAB_COUNT];
 static DRAM_ATTR esp_pbuf_slab_slot_t *s_esp_pbuf_free_head = NULL;
-static DRAM_ATTR uint8_t s_esp_pbuf_slab_inited = 0;
 static DRAM_ATTR portMUX_TYPE s_esp_pbuf_slab_mux = portMUX_INITIALIZER_UNLOCKED;
 
-static inline esp_custom_pbuf_t *esp_pbuf_slab_alloc(void)
+__attribute__((constructor)) static void esp_pbuf_slab_init(void)
+{
+    for (uint32_t i = 0; i < (ESP_PBUF_SLAB_COUNT - 1U); i++) {
+        s_esp_pbuf_slab[i].next = &s_esp_pbuf_slab[i + 1U];
+    }
+    s_esp_pbuf_slab[ESP_PBUF_SLAB_COUNT - 1U].next = NULL;
+    s_esp_pbuf_free_head = &s_esp_pbuf_slab[0];
+}
+
+static inline IRAM_ATTR esp_custom_pbuf_t *esp_pbuf_slab_alloc(void)
 {
     esp_pbuf_slab_slot_t *slot;
     portENTER_CRITICAL(&s_esp_pbuf_slab_mux);
-    if (__builtin_expect(!s_esp_pbuf_slab_inited, 0)) {
-        for (uint32_t i = 0; i < (ESP_PBUF_SLAB_COUNT - 1U); i++) {
-            s_esp_pbuf_slab[i].next = &s_esp_pbuf_slab[i + 1U];
-        }
-        s_esp_pbuf_slab[ESP_PBUF_SLAB_COUNT - 1U].next = NULL;
-        s_esp_pbuf_free_head = &s_esp_pbuf_slab[0];
-        s_esp_pbuf_slab_inited = 1;
-    }
     slot = s_esp_pbuf_free_head;
     if (__builtin_expect(slot != NULL, 1)) {
         s_esp_pbuf_free_head = slot->next;
@@ -68,7 +68,7 @@ static inline esp_custom_pbuf_t *esp_pbuf_slab_alloc(void)
     return (slot != NULL) ? &slot->item : NULL;
 }
 
-static inline void esp_pbuf_slab_free(esp_custom_pbuf_t *ptr)
+static inline IRAM_ATTR void esp_pbuf_slab_free(esp_custom_pbuf_t *ptr)
 {
     uintptr_t addr = (uintptr_t)ptr;
     uintptr_t base = (uintptr_t)s_esp_pbuf_slab;
@@ -89,7 +89,7 @@ static inline void esp_pbuf_slab_free(esp_custom_pbuf_t *ptr)
  * @param pbuf Custom pbuf holding the packet passed to lwip input
  * @note This function called as a custom_free_function() upon pbuf_free()
  */
-static void esp_pbuf_free(struct pbuf *pbuf)
+static void IRAM_ATTR esp_pbuf_free(struct pbuf *pbuf)
 {
     esp_custom_pbuf_t* esp_pbuf = (esp_custom_pbuf_t*)pbuf;
     esp_netif_free_rx_buffer(esp_pbuf->esp_netif, esp_pbuf->l2_buf);
@@ -104,7 +104,7 @@ static void esp_pbuf_free(struct pbuf *pbuf)
  * @param l2_buff External l2 buffe
  * @return Custom pbuf pointer on success; NULL if no free heap
  */
-struct pbuf* esp_pbuf_allocate(esp_netif_t *esp_netif, void *buffer, size_t len, void *l2_buff)
+struct pbuf* IRAM_ATTR esp_pbuf_allocate(esp_netif_t *esp_netif, void *buffer, size_t len, void *l2_buff)
 {
     struct pbuf *p;
 

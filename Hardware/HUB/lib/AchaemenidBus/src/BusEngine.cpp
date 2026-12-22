@@ -2,6 +2,8 @@
 #include <Optimization/CompilerTraits.h>
 #include <Utilities/logging.h>
 #include <algorithm>
+#include <cstdio>
+#include <cstring>
 
 #ifndef ARDUINO
 #include <native/millis.h>
@@ -558,6 +560,94 @@ HOT_PATH void BusEngine::processSlice() {
 AsyncState BusEngine::taskThunk(void* ctx) {
   static_cast<BusEngine*>(ctx)->processSlice();
   return AsyncState::Pending;
+}
+
+size_t BusEngine::exportStateJson(char* outBuf, size_t outBufSize) const noexcept {
+  if (outBuf == nullptr || outBufSize < 32U) {
+    return 0U;
+  }
+  size_t pos = 0U;
+  auto appendFmt = [&](const char* fmt, auto... args) -> bool {
+    if (pos >= outBufSize) return false;
+    const int n = std::snprintf(outBuf + pos, outBufSize - pos, fmt, args...);
+    if (n < 0 || static_cast<size_t>(n) >= (outBufSize - pos)) return false;
+    pos += static_cast<size_t>(n);
+    return true;
+  };
+  auto appendLit = [&](const char* lit) -> bool {
+    const size_t len = std::strlen(lit);
+    if (pos + len >= outBufSize) return false;
+    std::memcpy(outBuf + pos, lit, len);
+    pos += len;
+    outBuf[pos] = '\0';
+    return true;
+  };
+
+  if (!appendLit("{\"type\":\"bus_sync\",\"buses\":[")) return 0U;
+  bool first = true;
+  for (size_t i = 0; i < ACHAEMENID_BUS_MAX_BUSES; ++i) {
+    if (!buses_[i].valid) continue;
+    const BusConfig& b = buses_[i];
+    if (!first && !appendLit(",")) return 0U;
+    first = false;
+    if (!appendFmt("{\"id\":%u,\"k\":%u,\"f\":%u,\"p\":[%d,%d,%d,%d],\"v\":%lu}", b.busId,
+                   static_cast<unsigned>(b.kind), b.flags, b.pins[0], b.pins[1], b.pins[2], b.pins[3],
+                   static_cast<unsigned long>(b.param))) {
+      return 0U;
+    }
+  }
+
+  if (!appendLit("],\"codes\":[")) return 0U;
+  first = true;
+  static constexpr char kHex[] = "0123456789ABCDEF";
+  for (size_t i = 0; i < ACHAEMENID_BUS_MAX_CODES; ++i) {
+    if (!codes_[i].valid) continue;
+    const BusCodeMeta& c = codes_[i];
+    if (!first && !appendLit(",")) return 0U;
+    first = false;
+    if (!appendFmt("{\"id\":%u,\"b\":%u,\"d\":%u,\"e\":%u,\"f\":%u,\"a\":%u,\"r\":%u,\"l\":%u,\"m\":%u,\"h\":\"",
+                   c.codeId, c.busId, static_cast<unsigned>(c.direction), static_cast<unsigned>(c.encoding), c.flags,
+                   c.targetAddr, c.regAddr, c.readLen, c.pollIntervalMs)) {
+      return 0U;
+    }
+    const uint8_t* payload = arena_.slice(c.arenaOffset, c.length);
+    if (payload != nullptr) {
+      if (pos + static_cast<size_t>(c.length) * 2U + 3U >= outBufSize) return 0U;
+      for (uint16_t j = 0; j < c.length; ++j) {
+        outBuf[pos++] = kHex[(payload[j] >> 4) & 0x0FU];
+        outBuf[pos++] = kHex[payload[j] & 0x0FU];
+      }
+      outBuf[pos] = '\0';
+    }
+    if (!appendLit("\"}")) return 0U;
+  }
+
+  if (!appendLit("],\"rules\":[")) return 0U;
+  first = true;
+  for (size_t i = 0; i < ACHAEMENID_BUS_MAX_RULES; ++i) {
+    if (!rules_[i].valid) continue;
+    const BusRuleEntry& r = rules_[i];
+    if (!first && !appendLit(",")) return 0U;
+    first = false;
+    if (!appendFmt("{\"id\":%u,\"b\":%u,\"c\":%u,\"f\":%u,\"k\":%u,\"t\":%u,\"v\":%d,\"d\":%u,\"cl\":%u,\"cc\":%u",
+                   r.ruleId, r.busId, r.codeId, r.flags, static_cast<unsigned>(r.actionKind), r.targetId,
+                   r.actionParam, r.delaySec, r.conditionLogic, r.conditionCount)) {
+      return 0U;
+    }
+    if (r.conditionCount > 0U) {
+      if (!appendLit(",\"cd\":[")) return 0U;
+      for (uint8_t ci = 0; ci < r.conditionCount; ++ci) {
+        if (ci > 0U && !appendLit(",")) return 0U;
+        const RuleCondition& cond = r.conditions[ci];
+        if (!appendFmt("[%d,%u,%u,%u]", cond.sourcePin, cond.op, cond.value, cond.maxValue)) return 0U;
+      }
+      if (!appendLit("]")) return 0U;
+    }
+    if (!appendLit("}")) return 0U;
+  }
+
+  if (!appendLit("]}")) return 0U;
+  return pos;
 }
 
 } // namespace bus
