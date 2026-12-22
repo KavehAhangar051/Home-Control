@@ -8,6 +8,7 @@ import {
   type BusCodeItem,
   type BusConfigItem,
   type BusRuleItem,
+  parseBusPayload,
   publishBusSendRaw,
   publishDeleteBus,
   publishDeleteBusCode,
@@ -17,8 +18,12 @@ import {
   publishUpsertBusCode,
   publishUpsertBusRule,
 } from "@/features/iot/services/mqtt/busPublishers";
+import { buildBusPreset, type BusPresetId } from "@/features/iot/services/mqtt/busPresets";
+import { publishMqttCommand } from "@/features/iot/services/mqtt/client";
+import { SYNC_REQUEST_FRAME } from "@/features/iot/services/mqtt/protocol";
 import BusCodesSection from "./BusCodesSection";
 import BusFormSection from "./BusFormSection";
+import BusPresetsSection from "./BusPresetsSection";
 import BusRulesSection from "./BusRulesSection";
 
 export default function BusWorkspace() {
@@ -33,6 +38,7 @@ export default function BusWorkspace() {
   const deleteRuleLocal = useBusStore((s) => s.deleteRuleLocal);
   const nextBusId = useBusStore((s) => s.nextBusId);
   const nextCodeId = useBusStore((s) => s.nextCodeId);
+  const nextCodeIds = useBusStore((s) => s.nextCodeIds);
   const nextRuleId = useBusStore((s) => s.nextRuleId);
 
   const segments = useIoTStore((s) => s.segments);
@@ -132,6 +138,51 @@ export default function BusWorkspace() {
     [deleteRuleLocal, showToast],
   );
 
+  const handleApplyPreset = useCallback(
+    (presetId: BusPresetId) => {
+      const preset = buildBusPreset(presetId, { nextBusId, nextCodeIds, nextRuleId });
+
+      if (!preset) {
+        showToast("ظرفیت باس یا کدها تکمیل است.", "error");
+
+        return;
+      }
+
+      upsertBusLocal(preset.bus);
+      let anySent = publishUpsertBus(preset.bus);
+
+      for (const code of preset.codes) {
+        upsertCodeLocal(code);
+        const parsed = parseBusPayload(code.payloadText, code.encoding);
+
+        if (parsed.ok) {
+          anySent = publishUpsertBusCode(code, parsed.bytes) || anySent;
+        }
+      }
+
+      for (const rule of preset.rules) {
+        upsertRuleLocal(rule);
+        anySent = publishUpsertBusRule(rule) || anySent;
+      }
+
+      showToast(
+        anySent
+          ? `قالب «${preset.bus.label}» اضافه و به برد ارسال شد (${preset.codes.length} کد).`
+          : `قالب «${preset.bus.label}» محلی اضافه شد (MQTT متصل نیست).`,
+        anySent ? "success" : "info",
+      );
+    },
+    [nextBusId, nextCodeIds, nextRuleId, showToast, upsertBusLocal, upsertCodeLocal, upsertRuleLocal],
+  );
+
+  const handleRequestSync = useCallback(() => {
+    const sent = publishMqttCommand(SYNC_REQUEST_FRAME, "SYNC_REQUEST (bus_sync)");
+    showToast(
+      sent ? "درخواست همگام‌سازی برای برد ارسال شد." : "ارتباط MQTT برقرار نیست.",
+      sent ? "info" : "error",
+    );
+  }, [showToast]);
+
   return (
     <div dir="rtl" className="space-y-fluid-md">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
@@ -140,6 +191,12 @@ export default function BusWorkspace() {
           Buses: {buses.length}/6 | Codes: {codes.length}/32 | Rules: {rules.length}/32
         </span>
       </div>
+
+      <BusPresetsSection
+        disabled={buses.length >= 6}
+        onApplyPreset={handleApplyPreset}
+        onRequestSync={handleRequestSync}
+      />
 
       <BusFormSection
         buses={buses}

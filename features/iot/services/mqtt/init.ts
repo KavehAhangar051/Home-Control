@@ -510,7 +510,11 @@ export function createMqttMessageHandler(
       }
     }
 
-    if (parsedState.kind === "aux_node_ack") {
+    if (parsedState.kind === "bus_sync") {
+      void import("@/features/iot/hooks/useBusStore").then(({ useBusStore }) => {
+        useBusStore.getState().applyBusSyncSnapshot(parsedState.snapshot);
+      });
+    } else if (parsedState.kind === "aux_node_ack") {
       logMqttDebug(
         `[MQTT] Received aux_node_ack: action=${parsedState.action} nodeId=${parsedState.nodeId}`,
       );
