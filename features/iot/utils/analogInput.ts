@@ -39,7 +39,204 @@ export const MAX_LDR_CALIBRATION_POINTS = 32;
 const DEFAULT_ADC_HIGH_THRESHOLD = 0;
 const DEFAULT_ADC_LOW_THRESHOLD = 0;
 
-const ADC_REFERENCE_VOLTAGE = 3.3;
+/** Standard LM35 linear output scale factor (`10 mV/°C`; 150°C = 1.50V). */
+export const LM35_MV_PER_C = 10;
+export const LM35_MIN_C = 0;
+export const LM35_MAX_C = 150;
+export const LM35_MAX_VOLTAGE_V = (LM35_MAX_C * LM35_MV_PER_C) / 1000;
+
+/**
+ * Nominal ESP32 / ESP32-S3 ADC_11db full-scale voltage in millivolts (~3.10V).
+ * Shared by both default LM35 temperature math and displayed ADC voltage estimates
+ * so 150°C (1.50V) and raw ADC voltage readouts never disagree.
+ */
+export const ESP32_ADC_FULL_SCALE_MV = 3100;
+const ADC_REFERENCE_VOLTAGE = ESP32_ADC_FULL_SCALE_MV / 1000;
+
+export type Lm35TemperatureUnit = "°C" | "°F";
+
+export interface Lm35GaugeArcPreset {
+  id: "standard" | "wide" | "half" | "full";
+  label: string;
+  startAngle: number;
+  endAngle: number;
+}
+
+export const LM35_GAUGE_ARC_PRESETS: readonly Lm35GaugeArcPreset[] = [
+  { id: "standard", label: "کمان استاندارد (باز پایین)", startAngle: 40, endAngle: 320 },
+  { id: "wide", label: "کمان باز (۲۴۰°)", startAngle: 60, endAngle: 300 },
+  { id: "half", label: "نیم‌دایره بالا (۱۸۰°)", startAngle: 90, endAngle: 270 },
+  { id: "full", label: "دایره کامل (۳۶۰°)", startAngle: 0, endAngle: 360 },
+];
+
+export function normalizeLm35Unit(unit?: string | null): Lm35TemperatureUnit {
+  const cleaned = isJsonString(unit) ? unit.trim().toUpperCase() : "";
+
+  return cleaned === "°F" || cleaned === "F" || cleaned === "FAHRENHEIT" ? "°F" : "°C";
+}
+
+export function celsiusToFahrenheit(celsius: number): number {
+  return (celsius * 9) / 5 + 32;
+}
+
+export function fahrenheitToCelsius(fahrenheit: number): number {
+  return ((fahrenheit - 32) * 5) / 9;
+}
+
+export function celsiusToGaugeUnit(celsius: number, unit?: string | null): number {
+  return normalizeLm35Unit(unit) === "°F" ? celsiusToFahrenheit(celsius) : celsius;
+}
+
+export function gaugeUnitToCelsius(value: number, unit?: string | null): number {
+  return normalizeLm35Unit(unit) === "°F" ? fahrenheitToCelsius(value) : value;
+}
+
+export function getLm35UnitBounds(unit?: string | null): { min: number; max: number } {
+  return normalizeLm35Unit(unit) === "°F"
+    ? { min: 32, max: 302 }
+    : { min: LM35_MIN_C, max: LM35_MAX_C };
+}
+
+/**
+ * Picks a clean tick interval count automatically from the gauge span so ticks
+ * remain evenly spaced and readable without manual tuning.
+ */
+export function computeSmartGaugeTickCount(min: number, max: number, unit?: string | null): number {
+  const span = Math.max(1, max - min);
+
+  const candidates =
+    normalizeLm35Unit(unit) === "°F" ? [1, 2, 5, 10, 20, 25, 50] : [0.5, 1, 2, 5, 10, 20, 25];
+
+  for (let i = 0; i < candidates.length; i++) {
+    const count = span / candidates[i];
+
+    if (count >= 12 && count <= 40 && Math.abs(count - Math.round(count)) < 1e-6) {
+      return Math.round(count);
+    }
+  }
+
+  for (let i = 0; i < candidates.length; i++) {
+    const count = Math.round(span / candidates[i]);
+
+    if (count >= 10 && count <= 40) return count;
+  }
+
+  return Math.min(40, Math.max(10, Math.round(span)));
+}
+
+export function resolveLm35ArcPreset(
+  startAngle: number,
+  endAngle: number,
+): Lm35GaugeArcPreset["id"] | "custom" {
+  const match = LM35_GAUGE_ARC_PRESETS.find(
+    (preset) => preset.startAngle === startAngle && preset.endAngle === endAngle,
+  );
+
+  return match ? match.id : "custom";
+}
+
+function roundHalf(value: number): number {
+  return Math.round(value * 2) / 2;
+}
+
+/** Converts an LM35 gauge config atomically between °C and °F without touching calibration. */
+export function convertLm35GaugeUnit(
+  config: AnalogInputInterpretationConfig,
+  nextUnit: Lm35TemperatureUnit,
+): AnalogInputInterpretationConfig {
+  const fromUnit = normalizeLm35Unit(config.gaugeUnit);
+
+  if (fromUnit === nextUnit) {
+    return { ...config, gaugeUnit: nextUnit };
+  }
+
+  const bounds = getLm35UnitBounds(nextUnit);
+
+  const convert = (value: number) =>
+    fromUnit === "°C" ? celsiusToFahrenheit(value) : fahrenheitToCelsius(value);
+
+  const min = Math.min(
+    bounds.max - 1,
+    Math.max(bounds.min, Math.round(convert(config.gaugeRange.min))),
+  );
+
+  const max = Math.min(bounds.max, Math.max(min + 1, Math.round(convert(config.gaugeRange.max))));
+
+  const cutoffs = config.gaugeRange.cutoffs
+    .map((cutoff) => ({
+      ...cutoff,
+      value: Math.min(max - 0.5, Math.max(min + 0.5, roundHalf(convert(cutoff.value)))),
+    }))
+    .filter((cutoff) => cutoff.value > min && cutoff.value < max)
+    .sort((left, right) => left.value - right.value)
+    .filter((cutoff, index, list) => index === 0 || cutoff.value !== list[index - 1].value);
+
+  return {
+    ...config,
+    gaugeUnit: nextUnit,
+    gaugeTickCount: computeSmartGaugeTickCount(min, max, nextUnit),
+    gaugeRange: { min, max, cutoffs },
+  };
+}
+
+/** Updates LM35 gauge min/max and dynamically recomputes tick count and valid cutoffs. */
+export function applyLm35GaugeRange(
+  config: AnalogInputInterpretationConfig,
+  nextMin: number,
+  nextMax: number,
+): AnalogInputInterpretationConfig {
+  const unit = normalizeLm35Unit(config.gaugeUnit);
+  const bounds = getLm35UnitBounds(unit);
+  const min = Math.min(bounds.max - 1, Math.max(bounds.min, nextMin));
+  const max = Math.min(bounds.max, Math.max(min + 1, nextMax));
+
+  const cutoffs = config.gaugeRange.cutoffs
+    .filter((cutoff) => Number.isFinite(cutoff.value) && cutoff.value > min && cutoff.value < max)
+    .sort((left, right) => left.value - right.value);
+
+  return {
+    ...config,
+    gaugeTickCount: computeSmartGaugeTickCount(min, max, unit),
+    gaugeRange: { min, max, cutoffs },
+  };
+}
+
+/** Returns live LM35 voltage-to-ADC summary derived from active calibration and resolution. */
+export function getLm35VoltageInfo(
+  interpretation: AnalogInputInterpretationConfig,
+  resolution?: number | null,
+) {
+  const maxValue = getAdcMaxValue(resolution);
+  const degreesPerCount = analogInputRawDeltaToDisplayValue(1, interpretation, resolution);
+  const countsPerC = degreesPerCount > 0 ? 1 / degreesPerCount : 0;
+  const applied = interpretation.lm35Calibration?.applied;
+  const isCalibrated = isValidAppliedLm35(applied);
+  const bounds = resolveLm35TwoPointBounds(interpretation, maxValue);
+
+  const rawAt0C = isCalibrated ? Math.round(-applied.offset / applied.slope) : bounds.rawAt0C;
+  const rawAt100C = isCalibrated
+    ? Math.round((100 - applied.offset) / applied.slope)
+    : bounds.rawAt100C;
+  const rawAt150C = isCalibrated
+    ? Math.round((LM35_MAX_C - applied.offset) / applied.slope)
+    : Math.round(rawAt0C + (rawAt100C - rawAt0C) * 1.5);
+  const adcFullScaleMv = isCalibrated
+    ? Math.round(maxValue * applied.slope * LM35_MV_PER_C)
+    : ESP32_ADC_FULL_SCALE_MV;
+
+  return {
+    mvPerC: LM35_MV_PER_C,
+    maxTempC: LM35_MAX_C,
+    maxVoltageV: LM35_MAX_VOLTAGE_V,
+    adcFullScaleMv,
+    rawAt0C: Math.min(maxValue, Math.max(0, rawAt0C)),
+    rawAt100C: Math.min(maxValue, Math.max(0, rawAt100C)),
+    rawAt150C: Math.min(maxValue, Math.max(0, rawAt150C)),
+    degreesPerCount,
+    countsPerC,
+    isCalibrated,
+  };
+}
 
 export const RULE_TRIGGER_DOUBLE_CLICK = GENERATED_PROTOCOL_SENTINELS.RULE_TRIGGER_DOUBLE_CLICK;
 export const MAX_ANALOG_RANGE_RULES = GENERATED_PROTOCOL_BOUNDS.MAX_ANALOG_RANGE_RULES;
@@ -212,7 +409,7 @@ export function getDefaultAnalogInputInterpretation(
     },
     lm35Calibration: {
       rawAt0C: 0,
-      rawAt100C: Math.max(1, Math.round((maxValue * 1000) / 3100)),
+      rawAt100C: Math.max(1, Math.round((maxValue * 1000) / ESP32_ADC_FULL_SCALE_MV)),
       points: [],
       applied: null,
     },
@@ -220,7 +417,7 @@ export function getDefaultAnalogInputInterpretation(
 }
 
 function defaultLm35RawAt100C(maxValue: number): number {
-  const est = Math.round((maxValue * 1000) / 3100);
+  const est = Math.round((maxValue * 1000) / ESP32_ADC_FULL_SCALE_MV);
 
   return est > 1 ? est : 1;
 }
@@ -490,18 +687,34 @@ export function normalizeAnalogInputInterpretation(
     }
   }
 
+  const resolvedModel: AnalogInterpretationModel =
+    source !== "sensor"
+      ? "raw"
+      : raw.model === "lm35"
+        ? "lm35"
+        : raw.model === "ldr"
+          ? "ldr"
+          : "raw";
+
+  const rawGaugeUnit = isJsonString(raw.gaugeUnit) ? raw.gaugeUnit.trim().slice(0, 10) : "";
+  const gaugeUnit =
+    resolvedModel === "lm35" ? normalizeLm35Unit(rawGaugeUnit) : rawGaugeUnit || "°C";
+  const rangeBounds =
+    resolvedModel === "lm35" ? getLm35UnitBounds(gaugeUnit) : { min: 0, max: LM35_MAX_C };
+  const defaultMax = resolvedModel === "lm35" && gaugeUnit === "°F" ? 212 : 100;
+
   const rawGaugeRange = raw.gaugeRange;
   const rawGaugeMin = rawGaugeRange?.min;
   const rawGaugeMax = rawGaugeRange?.max;
   const rawGaugeCutoffs = rawGaugeRange?.cutoffs;
 
   const gaugeMin = Number.isFinite(rawGaugeMin)
-    ? Math.min(149, Math.max(0, Number(rawGaugeMin)))
-    : 0;
+    ? Math.min(rangeBounds.max - 1, Math.max(rangeBounds.min, Number(rawGaugeMin)))
+    : rangeBounds.min;
 
   const gaugeMax = Number.isFinite(rawGaugeMax)
-    ? Math.min(150, Math.max(gaugeMin + 1, Number(rawGaugeMax)))
-    : Math.max(gaugeMin + 1, 100);
+    ? Math.min(rangeBounds.max, Math.max(gaugeMin + 1, Number(rawGaugeMax)))
+    : Math.max(gaugeMin + 1, defaultMax);
 
   let gaugeCutoffs: AnalogGaugeThreshold[];
 
@@ -540,7 +753,7 @@ export function normalizeAnalogInputInterpretation(
       { id: "threshold-1", value: 18 },
       { id: "threshold-2", value: 28 },
       { id: "threshold-3", value: 35 },
-    ];
+    ].filter((cutoff) => cutoff.value > gaugeMin && cutoff.value < gaugeMax);
   }
 
   const candidate = rawLm35?.applied;
@@ -556,7 +769,6 @@ export function normalizeAnalogInputInterpretation(
     : null;
 
   const gaugeTitle = isJsonString(raw.gaugeTitle) ? raw.gaugeTitle.trim().slice(0, 32) : "";
-  const gaugeUnit = isJsonString(raw.gaugeUnit) ? raw.gaugeUnit.trim().slice(0, 10) : "";
 
   const gaugeStartAngle = isJsonNumber(raw.gaugeStartAngle)
     ? Math.min(360, Math.max(-360, raw.gaugeStartAngle))
@@ -572,20 +784,24 @@ export function normalizeAnalogInputInterpretation(
 
   const gaugeTickCount = isJsonNumber(raw.gaugeTickCount)
     ? Math.min(120, Math.max(0, Math.round(raw.gaugeTickCount)))
-    : 60;
+    : resolvedModel === "lm35"
+      ? computeSmartGaugeTickCount(gaugeMin, gaugeMax, gaugeUnit)
+      : 60;
+
+  const displayMode: AnalogDisplayMode =
+    raw.displayMode === "gauge"
+      ? "gauge"
+      : raw.displayMode === "text"
+        ? "text"
+        : resolvedModel === "lm35"
+          ? "gauge"
+          : "text";
 
   const normalized: AnalogInputInterpretationConfig = {
-    model:
-      source !== "sensor"
-        ? "raw"
-        : raw.model === "lm35"
-          ? "lm35"
-          : raw.model === "ldr"
-            ? "ldr"
-            : "raw",
-    displayMode: raw.displayMode === "gauge" ? "gauge" : "text",
+    model: resolvedModel,
+    displayMode,
     gaugeTitle: gaugeTitle || "Cabin",
-    gaugeUnit: gaugeUnit || "°C",
+    gaugeUnit,
     gaugeDecimals,
     gaugeStartAngle,
     gaugeEndAngle,
@@ -1172,7 +1388,7 @@ export function percentToAdcValue(percent: number, resolution?: number | null): 
   return Math.round((clampedPct / 100) * maxVal);
 }
 
-/** Converts a raw ADC value to an approximate voltage string `0.00..3.30` (3.3V reference). */
+/** Converts a raw ADC value to an approximate voltage string `0.00..3.10` (~3.1V ESP32 ADC_11db). */
 export function adcValueToVoltage(value: number, resolution?: number | null): string {
   const maxVal = getAdcMaxValue(resolution);
   const clamped = clampAdcValue(value, resolution);

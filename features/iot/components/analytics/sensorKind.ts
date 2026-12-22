@@ -2,12 +2,14 @@ import type { Segment } from "@/features/iot/hooks/store/types";
 import {
   type AnalogGaugeTone,
   analogInputRawToDisplayValue,
+  celsiusToGaugeUnit,
   clampAdcResolution,
   clampAdcSampleInterval,
   getAdcMaxValue,
   getAnalogInputDisplayRange,
   normalizeAdcThresholds,
   normalizeAnalogInputInterpretation,
+  normalizeLm35Unit,
 } from "@/features/iot/utils/analogInput";
 import { isJsonNumber } from "@/lib/json";
 import type { SensorHistoryPoint } from "./sensorAnalytics";
@@ -15,7 +17,13 @@ import type { SensorHistoryPoint } from "./sensorAnalytics";
 export type SensorCategory = "analog" | "digital";
 
 export type SensorKind =
-  "lm35" | "ldr" | "analog_raw" | "resistor" | "pir" | "digital_sensor" | "digital_switch";
+  | "lm35"
+  | "ldr"
+  | "analog_raw"
+  | "resistor"
+  | "pir"
+  | "digital_sensor"
+  | "digital_switch";
 
 export interface SensorZoneRange {
   min: number;
@@ -171,7 +179,11 @@ function convertBoundToProfileValue(
   // that decide them, so a threshold means the same thing in firmware and here.
   if (source === "resistor") return Math.min(maxAdc, Math.max(0, rawAdc));
 
-  return analogInputRawToDisplayValue(rawAdc, interpretation, resolution);
+  const value = analogInputRawToDisplayValue(rawAdc, interpretation, resolution);
+
+  return interpretation.model === "lm35"
+    ? celsiusToGaugeUnit(value, interpretation.gaugeUnit)
+    : value;
 }
 
 /**
@@ -306,9 +318,10 @@ export function resolveSensorProfile(segment: Segment, liveResolution?: number):
   }
 
   if (interpretation.model === "lm35") {
+    const unit = normalizeLm35Unit(interpretation.gaugeUnit);
     const range = interpretation.gaugeRange;
-    const min = isJsonNumber(range?.min) ? range.min : 0;
-    const max = isJsonNumber(range?.max) && range.max > min ? range.max : 100;
+    const min = isJsonNumber(range?.min) ? range.min : unit === "°F" ? 32 : 0;
+    const max = isJsonNumber(range?.max) && range.max > min ? range.max : unit === "°F" ? 212 : 100;
     const decimals = Number.isFinite(interpretation.gaugeDecimals)
       ? Math.min(3, Math.max(0, Math.round(interpretation.gaugeDecimals)))
       : 1;
@@ -317,7 +330,7 @@ export function resolveSensorProfile(segment: Segment, liveResolution?: number):
       category: "analog",
       kind: "lm35",
       kindLabel: "LM35",
-      unit: interpretation.gaugeUnit || "°C",
+      unit,
       min,
       max,
       decimals,
@@ -403,7 +416,11 @@ export function convertRawToProfileValue(
     source,
     resolution,
   );
-  const value = analogInputRawToDisplayValue(rawValue, interpretation, resolution);
+  const rawDisplayValue = analogInputRawToDisplayValue(rawValue, interpretation, resolution);
+  const value =
+    interpretation.model === "lm35"
+      ? celsiusToGaugeUnit(rawDisplayValue, interpretation.gaugeUnit)
+      : rawDisplayValue;
   return Number.isFinite(value) ? value : null;
 }
 

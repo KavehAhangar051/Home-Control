@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  adcValueToVoltage,
   analogInputDisplayToRawValue,
   analogInputRawToDisplayValue,
+  applyLm35GaugeRange,
+  computeSmartGaugeTickCount,
+  convertLm35GaugeUnit,
   getAnalogInputDisplayRange,
+  getLm35VoltageInfo,
   fitLm35Calibration,
   normalizeAnalogInputInterpretation,
+  normalizeLm35Unit,
   rescaleAnalogInputInterpretation,
 } from "../features/iot/utils/analogInput.ts";
 import { planAddSegment } from "../features/iot/hooks/achaemenidState/core/segmentOperations.ts";
@@ -250,5 +256,69 @@ describe("Analog interpretation engine", () => {
       },
     );
     assert.equal(result.passed, true);
+  });
+
+  it("defaults LM35 displayMode to gauge while preserving explicit text mode", () => {
+    const omitted = normalizeAnalogInputInterpretation({ model: "lm35" }, "sensor", 12);
+    assert.equal(omitted.displayMode, "gauge");
+    assert.equal(omitted.gaugeUnit, "°C");
+    assert.equal(omitted.gaugeTickCount, computeSmartGaugeTickCount(0, 100, "°C"));
+
+    const explicitText = normalizeAnalogInputInterpretation(
+      { model: "lm35", displayMode: "text" },
+      "sensor",
+      12,
+    );
+    assert.equal(explicitText.displayMode, "text");
+  });
+
+  it("strictly restricts LM35 unit to °C or °F and converts ranges/cutoffs atomically", () => {
+    assert.equal(normalizeLm35Unit("K"), "°C");
+    assert.equal(normalizeLm35Unit("custom"), "°C");
+    assert.equal(normalizeLm35Unit("°F"), "°F");
+    assert.equal(normalizeLm35Unit("f"), "°F");
+
+    const invalidUnit = normalizeAnalogInputInterpretation(
+      { ...lm35, gaugeUnit: "bar" },
+      "sensor",
+      12,
+    );
+    assert.equal(invalidUnit.gaugeUnit, "°C");
+
+    const fahrenheit = convertLm35GaugeUnit(
+      normalizeAnalogInputInterpretation(lm35, "sensor", 12),
+      "°F",
+    );
+    assert.equal(fahrenheit.gaugeUnit, "°F");
+    assert.equal(fahrenheit.gaugeRange.min, 32);
+    assert.equal(fahrenheit.gaugeRange.max, 212);
+    assert.ok(fahrenheit.gaugeRange.cutoffs.length === 3);
+    assert.equal(fahrenheit.gaugeRange.cutoffs[0].value, 64.5);
+
+    const normalizedF = normalizeAnalogInputInterpretation(
+      { ...fahrenheit, gaugeRange: { min: 32, max: 302, cutoffs: [] } },
+      "sensor",
+      12,
+    );
+    assert.equal(normalizedF.gaugeRange.max, 302);
+    assert.equal(normalizedF.gaugeTickCount, fahrenheit.gaugeTickCount);
+
+    const updatedRange = applyLm35GaugeRange(
+      normalizeAnalogInputInterpretation(lm35, "sensor", 12),
+      0,
+      150,
+    );
+    assert.equal(updatedRange.gaugeTickCount, 30);
+  });
+
+  it("keeps ESP32 ADC voltage display consistent with LM35 10mV/°C default scaling", () => {
+    const defaults = normalizeAnalogInputInterpretation({ model: "lm35" }, "sensor", 12);
+    const info = getLm35VoltageInfo(defaults, 12);
+    assert.equal(info.mvPerC, 10);
+    assert.equal(info.maxVoltageV, 1.5);
+    assert.equal(info.adcFullScaleMv, 3100);
+    assert.equal(adcValueToVoltage(info.rawAt150C, 12), "1.50");
+    assert.equal(adcValueToVoltage(info.rawAt100C, 12), "1.00");
+    assert.equal(Math.round(analogInputRawToDisplayValue(info.rawAt150C, defaults, 12)), 150);
   });
 });

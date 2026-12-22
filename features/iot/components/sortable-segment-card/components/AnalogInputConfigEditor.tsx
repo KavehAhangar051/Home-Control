@@ -1,11 +1,14 @@
 "use client";
 
-import { X } from "@/components/ui/dashboard-direct-icons";
-import { useState } from "react";
+import { ChevronDown, X } from "@/components/ui/dashboard-direct-icons";
+import { useEffect, useState } from "react";
+import { AutoHeight, Effect } from "@/components/animate-ui/primitives/effects";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { useOptionalDashboard } from "@/features/dashboard";
+import Lm35GaugeSettings from "@/features/iot/components/analog-display/Lm35GaugeSettings";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
   analogInputDisplayDeltaToRawValue,
@@ -14,6 +17,7 @@ import {
   clampAdcDeltaThreshold,
   clampAdcResolution,
   clampAdcSampleInterval,
+  computeSmartGaugeTickCount,
   fitLm35Calibration,
   getAdcMaxValue,
   getDefaultAnalogInputInterpretation,
@@ -25,6 +29,7 @@ import {
   MIN_ADC_SAMPLE_INTERVAL_MS,
   normalizeAnalogInputConfig,
   normalizeAnalogInputInterpretation,
+  normalizeLm35Unit,
   rescaleAnalogInputInterpretation,
 } from "@/features/iot/utils/analogInput";
 import LdrCalibrationEditor from "./LdrCalibrationEditor";
@@ -58,6 +63,8 @@ export default function AnalogInputConfigEditor({
   const [sampleIntervalMs, setSampleIntervalMs] = useState(initial.adcSampleIntervalMs);
   const [deltaThreshold, setDeltaThreshold] = useState(initial.adcDeltaThreshold);
   const [referenceTemperature, setReferenceTemperature] = useState("");
+  const [showTextCalibrationMore, setShowTextCalibrationMore] = useState(false);
+  const reduceMotion = useDashboardReducedMotion();
 
   const [interpretation, setInterpretation] = useState(() =>
     normalizeAnalogInputInterpretation(
@@ -68,6 +75,25 @@ export default function AnalogInputConfigEditor({
   );
 
   const maxValue = getAdcMaxValue(resolution);
+  const usesLm35 = source === "sensor" && interpretation.model === "lm35";
+  const lm35Unit = normalizeLm35Unit(interpretation.gaugeUnit);
+  const deltaMultiplier = lm35Unit === "°F" ? 1.8 : 1;
+
+  const deltaDisplayValue = usesLm35
+    ? analogInputRawDeltaToDisplayValue(deltaThreshold, interpretation, resolution) *
+      deltaMultiplier
+    : deltaThreshold;
+
+  const [deltaDraft, setDeltaDraft] = useState<string>(() =>
+    usesLm35 ? deltaDisplayValue.toFixed(1) : String(deltaThreshold),
+  );
+  const [isEditingDelta, setIsEditingDelta] = useState(false);
+
+  useEffect(() => {
+    if (!isEditingDelta) {
+      setDeltaDraft(usesLm35 ? deltaDisplayValue.toFixed(1) : String(deltaThreshold));
+    }
+  }, [deltaDisplayValue, deltaThreshold, isEditingDelta, usesLm35]);
 
   const persistConfig = (
     nextSource: "sensor" | "resistor",
@@ -266,15 +292,31 @@ export default function AnalogInputConfigEditor({
             id={`analog-model-${segment.id}`}
             value={interpretation.model}
             onChange={(event) => {
-              const nextInterpretation = {
-                ...interpretation,
-                model:
-                  event.target.value === "lm35"
-                    ? ("lm35" as const)
-                    : event.target.value === "ldr"
-                      ? ("ldr" as const)
-                      : ("raw" as const),
-              };
+              const nextModel =
+                event.target.value === "lm35"
+                  ? ("lm35" as const)
+                  : event.target.value === "ldr"
+                    ? ("ldr" as const)
+                    : ("raw" as const);
+
+              const nextInterpretation =
+                nextModel === "lm35"
+                  ? (() => {
+                      const nextUnit = normalizeLm35Unit(interpretation.gaugeUnit);
+
+                      return {
+                        ...interpretation,
+                        model: "lm35" as const,
+                        displayMode: "gauge" as const,
+                        gaugeUnit: nextUnit,
+                        gaugeTickCount: computeSmartGaugeTickCount(
+                          interpretation.gaugeRange.min,
+                          interpretation.gaugeRange.max,
+                          nextUnit,
+                        ),
+                      };
+                    })()
+                  : { ...interpretation, model: nextModel };
 
               setInterpretation(nextInterpretation);
               persistConfig(source, nextInterpretation);
@@ -324,561 +366,314 @@ export default function AnalogInputConfigEditor({
         </div>
       </div>
 
-      {source === "sensor" &&
-        interpretation.model === "lm35" &&
-        interpretation.displayMode === "gauge" && (
-          <div className="space-y-2.5 rounded-xl border border-border-color bg-secondary/50 p-3">
+      {(() => {
+        const lm35CalibrationBlock = (
+          <div className="space-y-2.5 rounded-xl border border-border-color bg-bg-primary p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-text-primary">مقیاس و آستانه‌های دما</span>
-              <span className="text-xs text-text-secondary">نمایش و مقیاس</span>
+              <div className="text-xs font-semibold text-text-primary">
+                کالیبراسیون چندنقطه‌ای LM35
+              </div>
+              <span className="font-mono text-xs tabular-nums text-text-secondary">
+                {calibration.points.length}/32 نقطه
+              </span>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <Label
-                  htmlFor={`lm35-gauge-title-${segment.id}`}
-                  className="text-xs text-text-secondary"
-                >
-                  عنوان داخل Gauge
-                </Label>
-                <Input
-                  id={`lm35-gauge-title-${segment.id}`}
-                  value={interpretation.gaugeTitle}
-                  maxLength={32}
-                  onChange={(event) =>
-                    setInterpretation((current) => ({ ...current, gaugeTitle: event.target.value }))
-                  }
-                  className="h-10 sm:h-8 bg-card-bg-solid text-base sm:text-xs"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label
-                  htmlFor={`lm35-gauge-unit-${segment.id}`}
-                  className="text-xs text-text-secondary"
-                >
-                  واحد نمایش
-                </Label>
-                <Input
-                  id={`lm35-gauge-unit-${segment.id}`}
-                  value={interpretation.gaugeUnit}
-                  maxLength={10}
-                  onChange={(event) =>
-                    setInterpretation((current) => ({ ...current, gaugeUnit: event.target.value }))
-                  }
-                  className="h-10 sm:h-8 bg-card-bg-solid text-base sm:text-xs"
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <Label
-                  htmlFor={`lm35-gauge-start-${segment.id}`}
-                  className="text-xs text-text-secondary"
-                >
-                  زاویه شروع
-                </Label>
-                <Input
-                  id={`lm35-gauge-start-${segment.id}`}
-                  type="number"
-                  min={-360}
-                  max={360}
-                  dir="ltr"
-                  value={interpretation.gaugeStartAngle}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
 
-                    if (Number.isFinite(value)) {
-                      setInterpretation((current) => ({ ...current, gaugeStartAngle: value }));
-                    }
-                  }}
-                  className="h-10 sm:h-8 bg-card-bg-solid font-mono tabular-nums text-base sm:text-xs"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label
-                  htmlFor={`lm35-gauge-end-${segment.id}`}
-                  className="text-xs text-text-secondary"
-                >
-                  زاویه پایان
-                </Label>
-                <Input
-                  id={`lm35-gauge-end-${segment.id}`}
-                  type="number"
-                  min={-360}
-                  max={360}
-                  dir="ltr"
-                  value={interpretation.gaugeEndAngle}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
+            <p className="text-xs leading-5 text-text-secondary">
+              دمای واقعی را با دماسنج مرجع اندازه بگیر. پس از پایدار شدن دما، مقدار ADC فعلی را
+              همراه دمای مرجع ثبت کن. برای نتیجه بهتر، نقاط را در دماهای متفاوت و در محدوده کاری
+              موردنیاز ثبت کن.
+            </p>
 
-                    if (Number.isFinite(value)) {
-                      setInterpretation((current) => ({ ...current, gaugeEndAngle: value }));
-                    }
-                  }}
-                  className="h-10 sm:h-8 bg-card-bg-solid font-mono tabular-nums text-base sm:text-xs"
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
+            <div className="grid grid-cols-[1fr_auto] items-end gap-2">
+              <div className="flex flex-col gap-1">
                 <Label
-                  htmlFor={`lm35-gauge-ticks-${segment.id}`}
+                  htmlFor={`lm35-ref-temp-${segment.id}`}
                   className="text-xs text-text-secondary"
                 >
-                  تعداد درجه‌بندی
+                  دمای مرجع (°C)
                 </Label>
                 <Input
-                  id={`lm35-gauge-ticks-${segment.id}`}
-                  type="number"
-                  min={0}
-                  max={120}
-                  dir="ltr"
-                  value={interpretation.gaugeTickCount}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
-
-                    if (Number.isFinite(value)) {
-                      setInterpretation((current) => ({ ...current, gaugeTickCount: value }));
-                    }
-                  }}
-                  className="h-10 sm:h-8 bg-card-bg-solid font-mono tabular-nums text-base sm:text-xs"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label
-                  htmlFor={`lm35-gauge-decimals-${segment.id}`}
-                  className="text-xs text-text-secondary"
-                >
-                  رقم اعشار
-                </Label>
-                <Input
-                  id={`lm35-gauge-decimals-${segment.id}`}
-                  type="number"
-                  min={0}
-                  max={2}
-                  dir="ltr"
-                  value={interpretation.gaugeDecimals}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
-
-                    if (Number.isFinite(value)) {
-                      setInterpretation((current) => ({ ...current, gaugeDecimals: value }));
-                    }
-                  }}
-                  className="h-10 sm:h-8 bg-card-bg-solid font-mono tabular-nums text-base sm:text-xs"
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="flex min-w-0 flex-col gap-1">
-                <Label
-                  htmlFor={`lm35-gauge-min-${segment.id}`}
-                  className="text-xs text-text-secondary"
-                >
-                  حداقل مقیاس
-                </Label>
-                <Input
-                  id={`lm35-gauge-min-${segment.id}`}
+                  id={`lm35-ref-temp-${segment.id}`}
                   type="number"
                   dir="ltr"
                   min={0}
-                  max={149}
-                  step="0.5"
-                  value={interpretation.gaugeRange.min}
-                  onChange={(event) => {
-                    const min = Number(event.target.value);
-
-                    if (!Number.isFinite(min)) return;
-
-                    setInterpretation((current) => ({
-                      ...current,
-                      gaugeRange: { ...current.gaugeRange, min },
-                    }));
-                  }}
-                  className="h-10 sm:h-8 w-full bg-card-bg-solid font-mono tabular-nums text-base sm:text-xs"
-                />
-              </div>
-              <div className="flex min-w-0 flex-col gap-1">
-                <Label
-                  htmlFor={`lm35-gauge-max-${segment.id}`}
-                  className="text-xs text-text-secondary"
-                >
-                  حداکثر مقیاس
-                </Label>
-                <Input
-                  id={`lm35-gauge-max-${segment.id}`}
-                  type="number"
-                  dir="ltr"
-                  min={1}
                   max={150}
-                  step="0.5"
-                  value={interpretation.gaugeRange.max}
-                  onChange={(event) => {
-                    const max = Number(event.target.value);
-
-                    if (!Number.isFinite(max)) return;
-
-                    setInterpretation((current) => ({
-                      ...current,
-                      gaugeRange: { ...current.gaugeRange, max },
-                    }));
-                  }}
-                  className="h-10 sm:h-8 w-full bg-card-bg-solid font-mono tabular-nums text-base sm:text-xs"
+                  step="0.1"
+                  value={referenceTemperature}
+                  onChange={(event) => setReferenceTemperature(event.target.value)}
+                  placeholder="مثلاً 24.5"
+                  className="h-10 sm:h-8 w-full bg-secondary font-mono tabular-nums text-base sm:text-xs"
                 />
               </div>
+              <button
+                type="button"
+                disabled={
+                  liveRawValue === undefined ||
+                  !referenceTemperature.trim() ||
+                  !Number.isFinite(Number(referenceTemperature)) ||
+                  Number(referenceTemperature) < 0 ||
+                  Number(referenceTemperature) > 150 ||
+                  calibration.points.length >= 32
+                }
+                onClick={handleAddCalibrationPoint}
+                className="h-10 sm:h-8 cursor-pointer rounded-lg bg-accent3 px-3 text-xs font-semibold text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                ثبت ADC فعلی
+              </button>
             </div>
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-text-secondary">
-                  مرز تقسیم‌بندی بازه‌ها
-                </span>
-                <span className="font-mono text-xs tabular-nums text-text-secondary" dir="ltr">
-                  {interpretation.gaugeRange.cutoffs.length}/4
-                </span>
+
+            <div className="rounded-lg border border-border-color">
+              <div className="grid grid-cols-[1fr_1fr_auto] gap-2 border-b border-border-color px-2 py-1.5 text-xs font-semibold text-text-secondary">
+                <span>دمای مرجع °C</span>
+                <span>مقدار ADC</span>
+                <span>حذف</span>
               </div>
-              {interpretation.gaugeRange.cutoffs.length > 0 ? (
-                <div className="grid grid-cols-2 gap-2">
-                  {interpretation.gaugeRange.cutoffs.map((cutoff, index) => (
-                    <label key={cutoff.id} className="flex min-w-0 items-center gap-1">
-                      <span className="shrink-0 font-mono text-xs tabular-nums text-text-secondary">
-                        {index + 1}.
-                      </span>
+              {calibration.points.length === 0 ? (
+                <p className="px-2 py-3 text-center text-xs text-text-secondary">
+                  هنوز نقطه‌ای ثبت نشده است.
+                </p>
+              ) : (
+                <div className="max-h-36 space-y-1 overflow-y-auto overscroll-contain p-1.5">
+                  {calibration.points.map((point, index) => (
+                    <div
+                      key={point.id}
+                      className="grid grid-cols-[1fr_1fr_auto] items-center gap-2"
+                    >
                       <Input
+                        aria-label={`دمای مرجع نقطه ${index + 1}`}
                         type="number"
                         dir="ltr"
-                        min={interpretation.gaugeRange.min}
-                        max={interpretation.gaugeRange.max}
-                        step="0.5"
-                        value={cutoff.value}
-                        aria-label={`آستانه دمایی ${index + 1}`}
+                        min={0}
+                        max={150}
+                        step="0.1"
+                        value={point.temperatureC}
                         onChange={(event) => {
-                          const next = Number(event.target.value);
+                          const value = Number(event.target.value);
 
-                          if (!Number.isFinite(next)) return;
+                          if (!Number.isFinite(value) || value < 0 || value > 150) return;
 
-                          setInterpretation((current) => ({
-                            ...current,
-                            gaugeRange: {
-                              ...current.gaugeRange,
-                              cutoffs: current.gaugeRange.cutoffs.map((item) =>
-                                item.id === cutoff.id ? { ...item, value: next } : item,
-                              ),
-                            },
-                          }));
+                          const points = calibration.points.map((item, pointIndex) =>
+                            pointIndex === index ? { ...item, temperatureC: value } : item,
+                          );
+
+                          setInterpretation({
+                            ...interpretation,
+                            lm35Calibration: { ...calibration, points },
+                          });
                         }}
-                        className="h-10 sm:h-8 min-w-0 w-full bg-card-bg-solid font-mono tabular-nums text-base sm:text-xs"
+                        onBlur={() => persistConfig(source, interpretation)}
+                        className="h-9 sm:h-7 min-w-0 bg-secondary px-1.5 font-mono tabular-nums text-base sm:text-xs"
+                      />
+                      <Input
+                        aria-label={`مقدار ADC نقطه ${index + 1}`}
+                        type="number"
+                        dir="ltr"
+                        min={0}
+                        max={maxValue}
+                        step={1}
+                        value={point.rawAdc}
+                        onChange={(event) => {
+                          const value = Number(event.target.value);
+
+                          if (!Number.isInteger(value) || value < 0 || value > maxValue) return;
+
+                          const points = calibration.points.map((item, pointIndex) =>
+                            pointIndex === index ? { ...item, rawAdc: value } : item,
+                          );
+
+                          setInterpretation({
+                            ...interpretation,
+                            lm35Calibration: { ...calibration, points },
+                          });
+                        }}
+                        onBlur={() => persistConfig(source, interpretation)}
+                        className="h-9 sm:h-7 min-w-0 bg-secondary px-1.5 font-mono tabular-nums text-base sm:text-xs"
                       />
                       <button
                         type="button"
-                        aria-label={`حذف آستانه ${index + 1}`}
+                        aria-label={`حذف نقطه ${index + 1}`}
                         onClick={() =>
-                          setInterpretation((current) => ({
-                            ...current,
-                            gaugeRange: {
-                              ...current.gaugeRange,
-                              cutoffs: current.gaugeRange.cutoffs.filter(
-                                (item) => item.id !== cutoff.id,
-                              ),
-                            },
-                          }))
+                          updateCalibration({
+                            ...calibration,
+                            points: calibration.points.filter(
+                              (_, pointIndex) => pointIndex !== index,
+                            ),
+                          })
                         }
-                        className="flex size-9 sm:size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-text-secondary hover:bg-card-bg-solid hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                        className="flex size-9 sm:size-7 cursor-pointer items-center justify-center rounded-md text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
                       >
                         <X className="size-3.5" aria-hidden="true" />
                       </button>
-                    </label>
+                      {calibrationResiduals[index] && (
+                        <span
+                          className={`col-span-2 font-mono text-xs tabular-nums ${calibrationResiduals[index].isOutlier ? "text-warning" : "text-text-secondary"}`}
+                          dir="ltr"
+                        >
+                          خطا: {calibrationResiduals[index].errorC > 0 ? "+" : ""}
+                          {calibrationResiduals[index].errorC.toFixed(2)} °C
+                          {calibrationResiduals[index].isOutlier ? " · احتمال نقطه پرت" : ""}
+                        </span>
+                      )}
+                    </div>
                   ))}
                 </div>
-              ) : (
-                <p className="text-xs text-text-secondary">
-                  همه دماها در یک بازه نمایش داده می‌شوند.
-                </p>
               )}
+            </div>
+
+            {calibrationPreview ? (
+              <div className="space-y-1.5 rounded-lg bg-secondary p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-text-primary">
+                    پیش‌نمایش مدل رگرسیون خطی
+                  </span>
+                  <span className="font-mono text-xs tabular-nums text-text-secondary">
+                    {calibrationPreview.pointCount} نقطه
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <div className="text-xs text-text-secondary">دمای فعلی با مدل فعال</div>
+                    <div
+                      className="font-mono text-xs font-semibold tabular-nums text-text-primary"
+                      dir="ltr"
+                    >
+                      {liveTemperatureBefore === null
+                        ? "—"
+                        : `${liveTemperatureBefore.toFixed(1)} °C`}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-text-secondary">دمای فعلی با مدل پیشنهادی</div>
+                    <div
+                      className="font-mono text-xs font-semibold tabular-nums text-text-primary"
+                      dir="ltr"
+                    >
+                      {liveTemperatureAfter === null
+                        ? "—"
+                        : `${liveTemperatureAfter.toFixed(1)} °C`}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-text-secondary">میانگین خطا (RMSE)</div>
+                    <div
+                      className="font-mono text-xs font-semibold tabular-nums text-text-primary"
+                      dir="ltr"
+                    >
+                      {calibrationPreview.rmse.toFixed(2)} °C
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-text-secondary">ضریب تعیین (R²)</div>
+                    <div
+                      className="font-mono text-xs font-semibold tabular-nums text-text-primary"
+                      dir="ltr"
+                    >
+                      {(calibrationPreview.rSquared * 100).toFixed(1)}%
+                    </div>
+                  </div>
+                </div>
+                <div className="font-mono text-xs tabular-nums text-text-secondary" dir="ltr">
+                  T = {calibrationPreview.slope.toFixed(5)} × ADC{" "}
+                  {calibrationPreview.offset < 0 ? "−" : "+"}{" "}
+                  {Math.abs(calibrationPreview.offset).toFixed(3)}
+                </div>
+                <div className="text-xs text-text-secondary">
+                  {calibration.applied
+                    ? "مدل فعال فعلی حفظ شده است؛ پیش‌نمایش هنوز اعمال نشده."
+                    : "مدل کارخانه‌ای/پیش‌فرض همچنان فعال است."}
+                </div>
+                {calibrationResiduals.some((item) => item.isOutlier) && (
+                  <p className="text-xs leading-5 text-warning">
+                    چند نقطه با مدل اختلاف زیادی دارند؛ دمای مرجع و پایداری اندازه‌گیری آن‌ها را بررسی
+                    کن.
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={handleApplyCalibration}
+                  className="min-h-10 sm:min-h-8 w-full cursor-pointer rounded-lg bg-accent3 px-3 text-xs font-semibold text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                >
+                  اعمال مدل پیشنهادی
+                </button>
+              </div>
+            ) : (
+              <p className="rounded-lg bg-secondary p-2.5 text-xs leading-5 text-text-secondary">
+                برای محاسبه مدل، حداقل دو نقطه با مقدارهای ADC متفاوت ثبت کن.
+              </p>
+            )}
+
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-text-secondary">
+                {calibration.applied
+                  ? `مدل کالیبره‌شده با ${calibration.applied.pointCount} نقطه فعال است.`
+                  : "مدل کالیبره‌شده‌ای اعمال نشده است."}
+              </span>
               <button
                 type="button"
-                disabled={interpretation.gaugeRange.cutoffs.length >= 4}
-                onClick={() => {
-                  const { min, max, cutoffs } = interpretation.gaugeRange;
-
-                  const previous = cutoffs.length
-                    ? Math.max(...cutoffs.map((cutoff) => cutoff.value))
-                    : min;
-
-                  const next = Math.min(max - 1, previous + Math.max(1, (max - min) / 4));
-
-                  if (next <= previous || next >= max) return;
-
-                  setInterpretation((current) => ({
-                    ...current,
-                    gaugeRange: {
-                      ...current.gaugeRange,
-                      cutoffs: [
-                        ...current.gaugeRange.cutoffs,
-                        { id: crypto.randomUUID(), value: next },
-                      ],
-                    },
-                  }));
-                }}
-                className="min-h-10 sm:min-h-8 w-full cursor-pointer rounded-lg border border-border-color text-xs font-semibold text-text-secondary transition-colors hover:bg-card-bg-solid hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={handleResetCalibration}
+                className="shrink-0 cursor-pointer rounded px-1.5 py-1 text-xs font-semibold text-warning hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
               >
-                افزودن آستانه
+                بازنشانی استاندارد
               </button>
             </div>
             <p className="text-xs leading-5 text-text-secondary">
-              این بازه‌ها فقط مقیاس و تقسیم‌بندی ظاهری Gauge را تغییر می‌دهند؛ کالیبراسیون و داده سنسور
-              تغییر نمی‌کند.
+              دمای مرجع باید با دماسنج معتبر و در کنار سنسور اندازه‌گیری شود. ثبت چند دما در یک بازه
+              محدود، دقت مدل را فقط در همان محدوده بهبود می‌دهد.
             </p>
           </div>
-        )}
-      {source === "sensor" && interpretation.model === "lm35" && (
-        <div className="space-y-2.5 rounded-xl border border-border-color bg-bg-primary p-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-xs font-semibold text-text-primary">
-              کالیبراسیون چندنقطه‌ای LM35
-            </div>
-            <span className="font-mono text-xs tabular-nums text-text-secondary">
-              {calibration.points.length}/32 نقطه
-            </span>
-          </div>
+        );
 
-          <p className="text-xs leading-5 text-text-secondary">
-            دمای واقعی را با دماسنج مرجع اندازه بگیر. پس از پایدار شدن دما، مقدار ADC فعلی را همراه
-            دمای مرجع ثبت کن. برای نتیجه بهتر، نقاط را در دماهای متفاوت و در محدوده کاری موردنیاز
-            ثبت کن.
-          </p>
+        if (!usesLm35) return null;
 
-          <div className="grid grid-cols-[1fr_auto] items-end gap-2">
-            <div className="flex flex-col gap-1">
-              <Label
-                htmlFor={`lm35-ref-temp-${segment.id}`}
-                className="text-xs text-text-secondary"
-              >
-                دمای مرجع (°C)
-              </Label>
-              <Input
-                id={`lm35-ref-temp-${segment.id}`}
-                type="number"
-                dir="ltr"
-                min={0}
-                max={150}
-                step="0.1"
-                value={referenceTemperature}
-                onChange={(event) => setReferenceTemperature(event.target.value)}
-                placeholder="مثلاً 24.5"
-                className="h-10 sm:h-8 w-full bg-secondary font-mono tabular-nums text-base sm:text-xs"
-              />
-            </div>
+        if (interpretation.displayMode === "gauge") {
+          return (
+            <Lm35GaugeSettings
+              interpretation={interpretation}
+              adcResolution={resolution}
+              onChange={setInterpretation}
+              moreOptionsContent={lm35CalibrationBlock}
+              moreOptionsSummary={`کمان، اعشار، کالیبراسیون (${calibration.points.length})`}
+            />
+          );
+        }
+
+        return (
+          <div>
             <button
               type="button"
-              disabled={
-                liveRawValue === undefined ||
-                !referenceTemperature.trim() ||
-                !Number.isFinite(Number(referenceTemperature)) ||
-                Number(referenceTemperature) < 0 ||
-                Number(referenceTemperature) > 150 ||
-                calibration.points.length >= 32
-              }
-              onClick={handleAddCalibrationPoint}
-              className="h-10 sm:h-8 cursor-pointer rounded-lg bg-accent3 px-3 text-xs font-semibold text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={() => setShowTextCalibrationMore((prev) => !prev)}
+              aria-expanded={showTextCalibrationMore}
+              aria-controls={`lm35-more-${segment.id}`}
+              className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-border-color bg-secondary/50 px-3 py-2 text-xs font-semibold text-text-primary transition-colors hover:border-accent3/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
             >
-              ثبت ADC فعلی
+              <span>موارد بیشتر</span>
+              <span className="flex items-center gap-2">
+                <span className="text-[11px] font-normal text-text-secondary">
+                  کالیبراسیون LM35 ({calibration.points.length})
+                </span>
+                <ChevronDown
+                  className={`size-4 text-text-secondary transition-transform duration-200 motion-reduce:transition-none ${
+                    showTextCalibrationMore ? "rotate-180" : ""
+                  }`}
+                  aria-hidden="true"
+                />
+              </span>
             </button>
-          </div>
-
-          <div className="rounded-lg border border-border-color">
-            <div className="grid grid-cols-[1fr_1fr_auto] gap-2 border-b border-border-color px-2 py-1.5 text-xs font-semibold text-text-secondary">
-              <span>دمای مرجع °C</span>
-              <span>مقدار ADC</span>
-              <span>حذف</span>
-            </div>
-            {calibration.points.length === 0 ? (
-              <p className="px-2 py-3 text-center text-xs text-text-secondary">
-                هنوز نقطه‌ای ثبت نشده است.
-              </p>
-            ) : (
-              <div className="max-h-36 space-y-1 overflow-y-auto overscroll-contain p-1.5">
-                {calibration.points.map((point, index) => (
-                  <div key={point.id} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
-                    <Input
-                      aria-label={`دمای مرجع نقطه ${index + 1}`}
-                      type="number"
-                      dir="ltr"
-                      min={0}
-                      max={150}
-                      step="0.1"
-                      value={point.temperatureC}
-                      onChange={(event) => {
-                        const value = Number(event.target.value);
-
-                        if (!Number.isFinite(value) || value < 0 || value > 150) return;
-
-                        const points = calibration.points.map((item, pointIndex) =>
-                          pointIndex === index ? { ...item, temperatureC: value } : item,
-                        );
-
-                        setInterpretation({
-                          ...interpretation,
-                          lm35Calibration: { ...calibration, points },
-                        });
-                      }}
-                      onBlur={() => persistConfig(source, interpretation)}
-                      className="h-9 sm:h-7 min-w-0 bg-secondary px-1.5 font-mono tabular-nums text-base sm:text-xs"
-                    />
-                    <Input
-                      aria-label={`مقدار ADC نقطه ${index + 1}`}
-                      type="number"
-                      dir="ltr"
-                      min={0}
-                      max={maxValue}
-                      step={1}
-                      value={point.rawAdc}
-                      onChange={(event) => {
-                        const value = Number(event.target.value);
-
-                        if (!Number.isInteger(value) || value < 0 || value > maxValue) return;
-
-                        const points = calibration.points.map((item, pointIndex) =>
-                          pointIndex === index ? { ...item, rawAdc: value } : item,
-                        );
-
-                        setInterpretation({
-                          ...interpretation,
-                          lm35Calibration: { ...calibration, points },
-                        });
-                      }}
-                      onBlur={() => persistConfig(source, interpretation)}
-                      className="h-9 sm:h-7 min-w-0 bg-secondary px-1.5 font-mono tabular-nums text-base sm:text-xs"
-                    />
-                    <button
-                      type="button"
-                      aria-label={`حذف نقطه ${index + 1}`}
-                      onClick={() =>
-                        updateCalibration({
-                          ...calibration,
-                          points: calibration.points.filter(
-                            (_, pointIndex) => pointIndex !== index,
-                          ),
-                        })
-                      }
-                      className="flex size-9 sm:size-7 cursor-pointer items-center justify-center rounded-md text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-                    >
-                      <X className="size-3.5" aria-hidden="true" />
-                    </button>
-                    {calibrationResiduals[index] && (
-                      <span
-                        className={`col-span-2 font-mono text-xs tabular-nums ${calibrationResiduals[index].isOutlier ? "text-warning" : "text-text-secondary"}`}
-                        dir="ltr"
-                      >
-                        خطا: {calibrationResiduals[index].errorC > 0 ? "+" : ""}
-                        {calibrationResiduals[index].errorC.toFixed(2)} °C
-                        {calibrationResiduals[index].isOutlier ? " · احتمال نقطه پرت" : ""}
-                      </span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {calibrationPreview ? (
-            <div className="space-y-1.5 rounded-lg bg-secondary p-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-text-primary">
-                  پیش‌نمایش مدل رگرسیون خطی
-                </span>
-                <span className="font-mono text-xs tabular-nums text-text-secondary">
-                  {calibrationPreview.pointCount} نقطه
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <div className="text-xs text-text-secondary">دمای فعلی با مدل فعال</div>
-                  <div
-                    className="font-mono text-xs font-semibold tabular-nums text-text-primary"
-                    dir="ltr"
-                  >
-                    {liveTemperatureBefore === null
-                      ? "—"
-                      : `${liveTemperatureBefore.toFixed(1)} °C`}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-text-secondary">دمای فعلی با مدل پیشنهادی</div>
-                  <div
-                    className="font-mono text-xs font-semibold tabular-nums text-text-primary"
-                    dir="ltr"
-                  >
-                    {liveTemperatureAfter === null ? "—" : `${liveTemperatureAfter.toFixed(1)} °C`}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-text-secondary">میانگین خطا (RMSE)</div>
-                  <div
-                    className="font-mono text-xs font-semibold tabular-nums text-text-primary"
-                    dir="ltr"
-                  >
-                    {calibrationPreview.rmse.toFixed(2)} °C
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-text-secondary">ضریب تعیین (R²)</div>
-                  <div
-                    className="font-mono text-xs font-semibold tabular-nums text-text-primary"
-                    dir="ltr"
-                  >
-                    {(calibrationPreview.rSquared * 100).toFixed(1)}%
-                  </div>
-                </div>
-              </div>
-              <div className="font-mono text-xs tabular-nums text-text-secondary" dir="ltr">
-                T = {calibrationPreview.slope.toFixed(5)} × ADC{" "}
-                {calibrationPreview.offset < 0 ? "−" : "+"}{" "}
-                {Math.abs(calibrationPreview.offset).toFixed(3)}
-              </div>
-              <div className="text-xs text-text-secondary">
-                {calibration.applied
-                  ? "مدل فعال فعلی حفظ شده است؛ پیش‌نمایش هنوز اعمال نشده."
-                  : "مدل کارخانه‌ای/پیش‌فرض همچنان فعال است."}
-              </div>
-              {calibrationResiduals.some((item) => item.isOutlier) && (
-                <p className="text-xs leading-5 text-warning">
-                  چند نقطه با مدل اختلاف زیادی دارند؛ دمای مرجع و پایداری اندازه‌گیری آن‌ها را بررسی
-                  کن.
-                </p>
+            <AutoHeight id={`lm35-more-${segment.id}`} className="py-0.5">
+              {showTextCalibrationMore && (
+                <Effect
+                  key="lm35-text-calibration"
+                  fade
+                  slide={{ direction: "down", offset: 6 }}
+                  transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: "easeOut" }}
+                >
+                  <div className="pt-2.5">{lm35CalibrationBlock}</div>
+                </Effect>
               )}
-              <button
-                type="button"
-                onClick={handleApplyCalibration}
-                className="min-h-10 sm:min-h-8 w-full cursor-pointer rounded-lg bg-accent3 px-3 text-xs font-semibold text-accent3-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-              >
-                اعمال مدل پیشنهادی
-              </button>
-            </div>
-          ) : (
-            <p className="rounded-lg bg-secondary p-2.5 text-xs leading-5 text-text-secondary">
-              برای محاسبه مدل، حداقل دو نقطه با مقدارهای ADC متفاوت ثبت کن.
-            </p>
-          )}
-
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-text-secondary">
-              {calibration.applied
-                ? `مدل کالیبره‌شده با ${calibration.applied.pointCount} نقطه فعال است.`
-                : "مدل کالیبره‌شده‌ای اعمال نشده است."}
-            </span>
-            <button
-              type="button"
-              onClick={handleResetCalibration}
-              className="shrink-0 cursor-pointer rounded px-1.5 py-1 text-xs font-semibold text-warning hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-            >
-              بازنشانی استاندارد
-            </button>
+            </AutoHeight>
           </div>
-          <p className="text-xs leading-5 text-text-secondary">
-            دمای مرجع باید با دماسنج معتبر و در کنار سنسور اندازه‌گیری شود. ثبت چند دما در یک بازه
-            محدود، دقت مدل را فقط در همان محدوده بهبود می‌دهد.
-          </p>
-        </div>
-      )}
+        );
+      })()}
       <div className="flex items-center justify-between gap-2 rounded-xl border border-border-color bg-secondary px-2.5 py-1.5">
         <span className="text-xs font-medium text-text-secondary">دقت ADC</span>
         <div className="flex items-center gap-1" dir="ltr">
@@ -925,42 +720,47 @@ export default function AnalogInputConfigEditor({
             htmlFor={`analog-delta-threshold-${segment.id}`}
             className="text-xs text-text-secondary"
           >
-            {interpretation.model === "lm35" ? "حداقل تغییر دما (°C)" : "حداقل تغییر (ADC)"}
+            {usesLm35 ? `حداقل تغییر دما (${lm35Unit})` : "حداقل تغییر (ADC)"}
           </Label>
           <Input
             id={`analog-delta-threshold-${segment.id}`}
             type="number"
             dir="ltr"
-            min={interpretation.model === "lm35" ? 0.1 : MIN_ADC_DELTA_THRESHOLD}
+            min={usesLm35 ? 0.1 : MIN_ADC_DELTA_THRESHOLD}
             max={
-              interpretation.model === "lm35"
+              usesLm35
                 ? Math.min(
-                    150,
-                    analogInputRawDeltaToDisplayValue(maxValue, interpretation, resolution),
+                    lm35Unit === "°F" ? 270 : 150,
+                    analogInputRawDeltaToDisplayValue(maxValue, interpretation, resolution) *
+                      deltaMultiplier,
                   )
                 : maxValue
             }
-            step={interpretation.model === "lm35" ? 0.1 : 1}
-            value={
-              interpretation.model === "lm35"
-                ? analogInputRawDeltaToDisplayValue(
-                    deltaThreshold,
-                    interpretation,
-                    resolution,
-                  ).toFixed(1)
-                : deltaThreshold
-            }
+            step={usesLm35 ? 0.1 : 1}
+            value={deltaDraft}
+            onFocus={() => setIsEditingDelta(true)}
             onChange={(event) => {
-              const value = Number(event.target.value);
+              const rawText = event.target.value;
+              setDeltaDraft(rawText);
+
+              const value = Number(rawText);
 
               if (!Number.isFinite(value)) return;
               setDeltaThreshold(
-                interpretation.model === "lm35"
-                  ? analogInputDisplayDeltaToRawValue(value, interpretation, resolution)
+                usesLm35
+                  ? analogInputDisplayDeltaToRawValue(
+                      value / deltaMultiplier,
+                      interpretation,
+                      resolution,
+                    )
                   : value,
               );
             }}
-            onBlur={() => setDeltaThreshold((value) => clampAdcDeltaThreshold(value, resolution))}
+            onBlur={() => {
+              setIsEditingDelta(false);
+              setDeltaThreshold((value) => clampAdcDeltaThreshold(value, resolution));
+              setDeltaDraft(usesLm35 ? deltaDisplayValue.toFixed(1) : String(deltaThreshold));
+            }}
             className="h-10 sm:h-8 w-full bg-secondary font-mono tabular-nums text-base sm:text-xs"
           />
         </div>

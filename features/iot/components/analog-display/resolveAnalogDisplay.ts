@@ -3,7 +3,9 @@ import type { Segment } from "@/features/iot/hooks/store/types";
 import {
   type AnalogGaugeTone,
   analogInputRawToDisplayValue,
+  celsiusToGaugeUnit,
   clampAdcValue,
+  ESP32_ADC_FULL_SCALE_MV,
   normalizeAnalogInputInterpretation,
 } from "@/features/iot/utils/analogInput";
 import {
@@ -173,7 +175,9 @@ export function resolveAnalogDisplay(
       segment.analogInputSource ?? "sensor",
       resolution,
     );
-    const value = analogInputRawToDisplayValue(clamped, interpretation, resolution);
+    const rawDisplayValue = analogInputRawToDisplayValue(clamped, interpretation, resolution);
+    const value =
+      profile.kind === "lm35" ? celsiusToGaugeUnit(rawDisplayValue, profile.unit) : rawDisplayValue;
 
     if (!Number.isFinite(value)) return null;
 
@@ -189,7 +193,10 @@ export function resolveAnalogDisplay(
 
   const voltageText =
     rawAdc !== null && profile.maxAdc > 0
-      ? ((clampToRange(rawAdc, 0, profile.maxAdc) / profile.maxAdc) * 3.3).toFixed(2)
+      ? (
+          (clampToRange(rawAdc, 0, profile.maxAdc) / profile.maxAdc) *
+          (ESP32_ADC_FULL_SCALE_MV / 1000)
+        ).toFixed(2)
       : null;
 
   return {

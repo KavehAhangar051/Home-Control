@@ -60,7 +60,7 @@ export const AnalogDial = memo(function AnalogDial({
   const tokens = SIZE_TOKENS[size];
   const hasReading = value !== null && Number.isFinite(value);
   const activeColor = resolveZoneColor(display.zones, value);
-  const tickCount = Math.min(60, Math.max(0, Math.round(display.tickCount / 2)));
+  const tickCount = Math.min(60, Math.max(0, Math.round(display.tickCount)));
   const transition = useMemo(
     () => (animate ? { type: "spring" as const, visualDuration: 0.5, bounce: 0.08 } : undefined),
     [animate],
