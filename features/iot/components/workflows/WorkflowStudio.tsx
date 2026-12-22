@@ -385,8 +385,7 @@ export default function WorkflowStudio({
               )}
             </AnimatePresence>
 
-            <div
-              role="group"
+            <section
               aria-label="راهنمای رنگ اتصالات"
               dir="rtl"
               className="pointer-events-none absolute top-3 right-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-border-color bg-card-bg-solid/95 px-3 py-2 text-[10px] shadow-md backdrop-blur-sm"
@@ -405,7 +404,7 @@ export default function WorkflowStudio({
               <span className="basis-full text-[9px] text-text-muted/80">
                 رنگ اتصال از مبدأ شروع می‌شود و به رنگ مقصد می‌رسد.
               </span>
-            </div>
+            </section>
 
             {/* Transformed Infinite Plane */}
             <GraphCanvasPlane ref={studio.worldPlaneRef} viewport={wf.viewport}>
