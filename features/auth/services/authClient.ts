@@ -1151,13 +1151,18 @@ export interface BackgroundPushConfig {
   androidEnabled: boolean;
 }
 
-const backgroundPushRequiresCloudflare = (): AuthActionResult<never> => ({
-  ok: false,
-  error: "اعلان در پس‌زمینه به حساب آنلاین متصل به Cloudflare نیاز دارد.",
-});
+/** A successful response always contains validated configuration; failures never expose data. */
+export type BackgroundPushConfigResult =
+  | { ok: true; data: BackgroundPushConfig }
+  | { ok: false; error: string };
 
-export async function fetchBackgroundPushConfig(): Promise<AuthActionResult<BackgroundPushConfig>> {
-  if (getActiveAuthBackend() !== "cloudflare") return backgroundPushRequiresCloudflare();
+export async function fetchBackgroundPushConfig(): Promise<BackgroundPushConfigResult> {
+  if (getActiveAuthBackend() !== "cloudflare") {
+    return {
+      ok: false,
+      error: "اعلان در پس‌زمینه به حساب آنلاین متصل به Cloudflare نیاز دارد.",
+    };
+  }
 
   const result = await requestWorkerJson({
     method: "GET",
@@ -1167,7 +1172,12 @@ export async function fetchBackgroundPushConfig(): Promise<AuthActionResult<Back
       transport: "اتصال به سرویس اعلان Cloudflare برقرار نشد.",
     },
   });
-  if (!result.ok) return { ok: false, error: result.error };
+  if (!result.ok || result.data === undefined) {
+    return {
+      ok: false,
+      error: result.error ?? "پاسخ تنظیمات اعلان از سرور دریافت نشد.",
+    };
+  }
   if (
     !isJsonObject(result.data) ||
     !isJsonBoolean(result.data.webEnabled) ||
@@ -1184,6 +1194,13 @@ export async function fetchBackgroundPushConfig(): Promise<AuthActionResult<Back
       webPublicKey,
       androidEnabled: result.data.androidEnabled,
     },
+  };
+}
+
+function backgroundPushRequiresCloudflare(): AuthActionResult<void> {
+  return {
+    ok: false,
+    error: "اعلان در پس‌زمینه به حساب آنلاین متصل به Cloudflare نیاز دارد.",
   };
 }
 
