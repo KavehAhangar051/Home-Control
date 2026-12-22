@@ -97,7 +97,7 @@ export const AnalogCardGaugePanel = memo(function AnalogCardGaugePanel({
         </div>
         {!isUltraCompact && (
           <span className="shrink-0 font-sans text-[10px] tabular-nums text-text-muted" dir="rtl">
-            {isCompact ? display.spanText : display.unit}
+            {display.spanText}
           </span>
         )}
       </div>

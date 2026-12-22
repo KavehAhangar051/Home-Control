@@ -1,16 +1,21 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import Lm35GaugeSettings from "@/features/iot/components/analog-display/Lm35GaugeSettings";
 import type { AnalogInputInterpretationConfig } from "@/features/iot/utils/analogInput";
 import {
   analogInputDisplayDeltaToRawValue,
   analogInputRawDeltaToDisplayValue,
+  computeSmartGaugeTickCount,
   getAdcMaxValue,
+  getLm35VoltageInfo,
   MAX_ADC_SAMPLE_INTERVAL_MS,
   MIN_ADC_DELTA_THRESHOLD,
   MIN_ADC_SAMPLE_INTERVAL_MS,
+  normalizeLm35Unit,
 } from "@/features/iot/utils/analogInput";
 
 interface AnalogInputSettingsPanelProps {
@@ -40,14 +45,34 @@ export default function AnalogInputSettingsPanel({
 }: AnalogInputSettingsPanelProps) {
   const maxValue = getAdcMaxValue(adcResolution);
   const usesLm35 = analogInputSource === "sensor" && interpretation.model === "lm35";
+  const lm35Unit = normalizeLm35Unit(interpretation.gaugeUnit);
+  const deltaMultiplier = lm35Unit === "°F" ? 1.8 : 1;
 
   const deltaDisplayValue = usesLm35
-    ? analogInputRawDeltaToDisplayValue(adcDeltaThreshold, interpretation, adcResolution)
+    ? analogInputRawDeltaToDisplayValue(adcDeltaThreshold, interpretation, adcResolution) *
+      deltaMultiplier
     : adcDeltaThreshold;
 
   const deltaDisplayMax = usesLm35
-    ? Math.min(150, analogInputRawDeltaToDisplayValue(maxValue, interpretation, adcResolution))
+    ? Math.min(
+        lm35Unit === "°F" ? 270 : 150,
+        analogInputRawDeltaToDisplayValue(maxValue, interpretation, adcResolution) *
+          deltaMultiplier,
+      )
     : maxValue;
+
+  const [deltaDraft, setDeltaDraft] = useState<string>(() =>
+    usesLm35 ? deltaDisplayValue.toFixed(1) : String(adcDeltaThreshold),
+  );
+  const [isEditingDelta, setIsEditingDelta] = useState(false);
+
+  useEffect(() => {
+    if (!isEditingDelta) {
+      setDeltaDraft(usesLm35 ? deltaDisplayValue.toFixed(1) : String(adcDeltaThreshold));
+    }
+  }, [adcDeltaThreshold, deltaDisplayValue, isEditingDelta, usesLm35]);
+
+  const lm35VoltageInfo = usesLm35 ? getLm35VoltageInfo(interpretation, adcResolution) : null;
 
   return (
     <section className="space-y-4">
@@ -96,17 +121,33 @@ export default function AnalogInputSettingsPanel({
               id="analog-sensor-model"
               name="analog-sensor-model"
               value={interpretation.model}
-              onChange={(event) =>
-                setInterpretation({
-                  ...interpretation,
-                  model:
-                    event.target.value === "lm35"
-                      ? "lm35"
-                      : event.target.value === "ldr"
-                        ? "ldr"
-                        : "raw",
-                })
-              }
+              onChange={(event) => {
+                const nextModel =
+                  event.target.value === "lm35"
+                    ? "lm35"
+                    : event.target.value === "ldr"
+                      ? "ldr"
+                      : "raw";
+
+                if (nextModel === "lm35") {
+                  const nextUnit = normalizeLm35Unit(interpretation.gaugeUnit);
+                  setInterpretation({
+                    ...interpretation,
+                    model: "lm35",
+                    displayMode: "gauge",
+                    gaugeUnit: nextUnit,
+                    gaugeTickCount: computeSmartGaugeTickCount(
+                      interpretation.gaugeRange.min,
+                      interpretation.gaugeRange.max,
+                      nextUnit,
+                    ),
+                  });
+
+                  return;
+                }
+
+                setInterpretation({ ...interpretation, model: nextModel });
+              }}
               className="h-11 font-sans text-base sm:text-sm"
             >
               <option value="raw" className="bg-card-bg-solid">
@@ -150,138 +191,11 @@ export default function AnalogInputSettingsPanel({
       {analogInputSource === "sensor" &&
         interpretation.model === "lm35" &&
         interpretation.displayMode === "gauge" && (
-          <div className="space-y-3 rounded-xl border border-border-color bg-bg-primary p-3.5">
-            <h3 className="heading-item">شخصی‌سازی Gauge دما</h3>
-            <div className="grid grid-cols-1 gap-3 @min-[420px]:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="lm35-gauge-title"
-                  className="text-xs font-medium text-text-secondary"
-                >
-                  عنوان داخل Gauge
-                </Label>
-                <Input
-                  id="lm35-gauge-title"
-                  value={interpretation.gaugeTitle}
-                  maxLength={32}
-                  onChange={(event) =>
-                    setInterpretation({ ...interpretation, gaugeTitle: event.target.value })
-                  }
-                  className="h-11 text-base sm:text-sm"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="lm35-gauge-unit"
-                  className="text-xs font-medium text-text-secondary"
-                >
-                  واحد نمایش
-                </Label>
-                <Input
-                  id="lm35-gauge-unit"
-                  value={interpretation.gaugeUnit}
-                  maxLength={10}
-                  onChange={(event) =>
-                    setInterpretation({ ...interpretation, gaugeUnit: event.target.value })
-                  }
-                  className="h-11 text-base sm:text-sm"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="lm35-gauge-start"
-                  className="text-xs font-medium text-text-secondary"
-                >
-                  زاویه شروع
-                </Label>
-                <Input
-                  id="lm35-gauge-start"
-                  type="number"
-                  min={-360}
-                  max={360}
-                  dir="ltr"
-                  value={interpretation.gaugeStartAngle}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
-
-                    if (Number.isFinite(value)) {
-                      setInterpretation({ ...interpretation, gaugeStartAngle: value });
-                    }
-                  }}
-                  className="h-11 font-mono text-base tabular-nums sm:text-sm"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="lm35-gauge-end" className="text-xs font-medium text-text-secondary">
-                  زاویه پایان
-                </Label>
-                <Input
-                  id="lm35-gauge-end"
-                  type="number"
-                  min={-360}
-                  max={360}
-                  dir="ltr"
-                  value={interpretation.gaugeEndAngle}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
-
-                    if (Number.isFinite(value)) {
-                      setInterpretation({ ...interpretation, gaugeEndAngle: value });
-                    }
-                  }}
-                  className="h-11 font-mono text-base tabular-nums sm:text-sm"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="lm35-gauge-ticks"
-                  className="text-xs font-medium text-text-secondary"
-                >
-                  تعداد درجه‌بندی
-                </Label>
-                <Input
-                  id="lm35-gauge-ticks"
-                  type="number"
-                  min={0}
-                  max={120}
-                  dir="ltr"
-                  value={interpretation.gaugeTickCount}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
-
-                    if (Number.isFinite(value)) {
-                      setInterpretation({ ...interpretation, gaugeTickCount: value });
-                    }
-                  }}
-                  className="h-11 font-mono text-base tabular-nums sm:text-sm"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="lm35-gauge-decimals"
-                  className="text-xs font-medium text-text-secondary"
-                >
-                  رقم اعشار
-                </Label>
-                <Input
-                  id="lm35-gauge-decimals"
-                  type="number"
-                  min={0}
-                  max={2}
-                  dir="ltr"
-                  value={interpretation.gaugeDecimals}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
-
-                    if (Number.isFinite(value)) {
-                      setInterpretation({ ...interpretation, gaugeDecimals: value });
-                    }
-                  }}
-                  className="h-11 font-mono text-base tabular-nums sm:text-sm"
-                />
-              </div>
-            </div>
-          </div>
+          <Lm35GaugeSettings
+            interpretation={interpretation}
+            adcResolution={adcResolution}
+            onChange={setInterpretation}
+          />
         )}
 
       {analogInputSource === "sensor" && interpretation.model === "ldr" && (
@@ -342,7 +256,9 @@ export default function AnalogInputSettingsPanel({
           </div>
           <div className="space-y-2 @min-[480px]:col-span-2">
             <Label htmlFor="adc-delta-input" className="text-sm font-semibold text-text-primary">
-              {usesLm35 ? "حداقل تغییر دما برای ارسال (°C)" : "حداقل تغییر برای ارسال مقدار (ADC)"}
+              {usesLm35
+                ? `حداقل تغییر دما برای ارسال (${lm35Unit})`
+                : "حداقل تغییر برای ارسال مقدار (ADC)"}
             </Label>
             <Input
               id="adc-delta-input"
@@ -351,16 +267,26 @@ export default function AnalogInputSettingsPanel({
               min={usesLm35 ? 0.1 : MIN_ADC_DELTA_THRESHOLD}
               max={usesLm35 ? deltaDisplayMax : maxValue}
               step={usesLm35 ? 0.1 : 1}
-              value={usesLm35 ? deltaDisplayValue.toFixed(1) : adcDeltaThreshold}
+              value={deltaDraft}
+              onFocus={() => setIsEditingDelta(true)}
+              onBlur={() => {
+                setIsEditingDelta(false);
+                setDeltaDraft(usesLm35 ? deltaDisplayValue.toFixed(1) : String(adcDeltaThreshold));
+              }}
               onChange={(event) => {
-                const value = usesLm35
-                  ? Number.parseFloat(event.target.value)
-                  : Number.parseInt(event.target.value, 10);
+                const rawText = event.target.value;
+                setDeltaDraft(rawText);
+
+                const value = usesLm35 ? Number.parseFloat(rawText) : Number.parseInt(rawText, 10);
 
                 if (!Number.isFinite(value)) return;
                 setAdcDeltaThreshold(
                   usesLm35
-                    ? analogInputDisplayDeltaToRawValue(value, interpretation, adcResolution)
+                    ? analogInputDisplayDeltaToRawValue(
+                        value / deltaMultiplier,
+                        interpretation,
+                        adcResolution,
+                      )
                     : value,
                 );
               }}
@@ -370,11 +296,11 @@ export default function AnalogInputSettingsPanel({
           </div>
         </div>
         <p className="text-xs leading-5 text-text-secondary">
-          {usesLm35
-            ? `مقدار برحسب درجه وارد می‌شود؛ ضریب فعلی حدود ${Math.max(
+          {usesLm35 && lm35VoltageInfo
+            ? `مقدار برحسب ${lm35Unit} وارد می‌شود و روی ESP32 حدود ${Math.max(
                 1,
-                Math.round(1 / analogInputRawDeltaToDisplayValue(1, interpretation, adcResolution)),
-              )} واحد ADC برای ESP32 است. کالیبراسیون، تبدیل را دقیق‌تر می‌کند.`
+                Math.round(lm35VoltageInfo.countsPerC),
+              )} واحد ADC برای هر ۱°C است (10mV/°C، حداکثر 150°C = 1.50V).`
             : "تنظیمات نمونه‌برداری و حداقل تغییر، فقط نحوه خواندن و ارسال مقدار خام ADC را کنترل می‌کنند."}
         </p>
       </div>

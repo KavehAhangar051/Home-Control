@@ -194,4 +194,24 @@ describe("analog display model", () => {
     assert.equal(buckets[1].average, null);
     assert.equal(buckets[3].count, 0);
   });
+
+  it("converts LM35 display readings, thresholds, and voltage text cleanly for °F", () => {
+    const fahrenheitDisplay = resolveAnalogDisplay({
+      ...baseSegment,
+      analogValue: 330,
+      analogInterpretation: {
+        model: "lm35",
+        displayMode: "gauge",
+        gaugeUnit: "°F",
+        gaugeDecimals: 1,
+        gaugeRange: { min: 32, max: 212, cutoffs: [] },
+      },
+    });
+
+    assert.equal(fahrenheitDisplay.unit, "°F");
+    assert.equal(fahrenheitDisplay.min, 32);
+    assert.equal(fahrenheitDisplay.max, 212);
+    assert.ok(Math.abs(fahrenheitDisplay.toDisplay(330) - 77) < 0.2);
+    assert.equal(fahrenheitDisplay.voltageText, "0.25");
+  });
 });
