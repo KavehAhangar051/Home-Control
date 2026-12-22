@@ -50,6 +50,13 @@ ADC resolution changes rescale all stored raw calibration points and applied mod
 
 The analog input card renders the interpreted value as text or a compact gauge. Raw ADC count and resolution remain available as secondary telemetry. LDR cards show ADC until calibration is applied; no placeholder or assumed Lux conversion is used.
 
+One display model (`features/iot/components/analog-display`) feeds the dashboard card, the analytics overview tile, and the sensor detail view, built from the segment's own `analogInterpretation` (model, display mode, unit, decimals, range, angles, tick count) and its saved ADC resolution. Unit, range, decimals, and zone colours therefore cannot diverge between surfaces.
+
+- Resistor inputs stay on the ADC scale everywhere, matching their `raw` interpretation and the firmware rules that decide them. No percent conversion is applied.
+- `rule.analogRanges` are drawn as one monotonic zone ladder on the interpreted scale. Stretches that no rule covers, including a trailing stretch up to the gauge maximum, stay undrawn instead of inheriting a neighbouring colour. Overlaps resolve to the first rule by sorted minimum.
+- The user's browser-saved warning band is drawn as threshold marks on the gauge and as dashed rules on the history chart; it never repaints the hardware rule zones.
+- A missing reading renders as a dash with an unfilled track. Stored configuration values are never presented as live measurements, and empty history buckets render as gaps instead of zeros.
+
 ## Hardware compatibility
 
 No Hardware or Database Worker protocol changes are required. ADC sampling, filtering, MQTT telemetry, delta-threshold fields and binary rule frames remain unchanged. LM35 Celsius thresholds are converted to raw ADC counts in the dashboard; LDR calibration is dashboard-only.
