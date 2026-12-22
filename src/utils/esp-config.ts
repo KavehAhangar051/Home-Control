@@ -63,7 +63,7 @@ const hasTimeRangeCondition = (conditions: RuleGuardCondition[] | undefined): bo
 	);
 
 const isWorkerRuleAction = (action: { actionKind?: string; conditions?: RuleGuardCondition[] }): boolean =>
-	action.actionKind === "http" || hasTimeRangeCondition(action.conditions);
+	action.actionKind === "http" || action.actionKind === "notify" || hasTimeRangeCondition(action.conditions);
 
 const getRangeActions = (range: AnalogRangeRule, edge: "enter" | "exit") => {
 	const hasEdgeArrays = Array.isArray(range.onEnterActions) || Array.isArray(range.onExitActions);
@@ -319,10 +319,10 @@ const buildSegmentLine = (seg: PinConfig, pinNum: number, pinState: PinState): s
 			const enterActions = getRangeActions(range, "enter");
 			const exitActions = getRangeActions(range, "exit");
 			if (rangeHasTimeGuard) workerRangeGuardMask |= (1 << index);
-			if (enterActions.length > 0 && (rangeHasTimeGuard || enterActions.some((action) => action.actionKind === "http"))) {
+			if (enterActions.length > 0 && (rangeHasTimeGuard || enterActions.some((action) => action.actionKind === "http" || action.actionKind === "notify"))) {
 				workerEnterMask |= (1 << index);
 			}
-			if (exitActions.length > 0 && (rangeHasTimeGuard || exitActions.some((action) => action.actionKind === "http"))) {
+			if (exitActions.length > 0 && (rangeHasTimeGuard || exitActions.some((action) => action.actionKind === "http" || action.actionKind === "notify"))) {
 				workerExitMask |= (1 << index);
 			}
 		});
@@ -464,7 +464,7 @@ const buildAnalogRangeRuleLines = (
 		if (workerRangeGuard) continue;
 		const actions = getAnalogRangeActions(range, edge).slice(0, MAX_ANALOG_RANGE_ACTIONS_PER_EDGE);
 		for (const action of actions) {
-			if (action.actionKind === "http") continue;
+			if (action.actionKind === "http" || action.actionKind === "notify") continue;
 			const targetPin = parseManagedPin(action.targetPin);
 			if (targetPin === null) continue;
 

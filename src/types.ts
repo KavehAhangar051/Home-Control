@@ -45,8 +45,10 @@ export interface RuleEffectConfig {
 /** یک اکشن قابل اجرا بر روی پین هدف (پشتیبانی از حالت دیجیتال، دابل‌کلیک، PWM و افکت روشنایی) */
 export interface RuleAction {
 	targetPin: string | number;
-	actionKind?: "segment" | "http";
+	actionKind?: "segment" | "http" | "notify";
 	httpRequest?: MacroHttpRequestConfig;
+	notifyMessage?: string;
+	notifyTone?: "info" | "success" | "warning" | "error";
 	analogMode?: "set" | "step" | "power" | "effect";
 	stepDelta?: number;
 	stepUnit?: "percent" | "raw";
@@ -67,8 +69,10 @@ export interface RuleAction {
 /** An ordered action executed on one edge of an analog input range. */
 export interface AnalogRangeAction {
 	targetPin: string | number;
-	actionKind?: "segment" | "http";
+	actionKind?: "segment" | "http" | "notify";
 	httpRequest?: MacroHttpRequestConfig;
+	notifyMessage?: string;
+	notifyTone?: "info" | "success" | "warning" | "error";
 	analogMode?: "set" | "step" | "power" | "effect";
 	stepDelta?: number;
 	stepUnit?: "percent" | "raw";
@@ -224,10 +228,13 @@ export interface Automation {
 	segmentConditions?: RuleGuardCondition[];
 	segmentConditionLogic?: ConditionLogic;
 	actions: Array<{
+		actionKind?: "segment" | "notify";
 		targetPin?: string;
 		targetMacro?: string;
 		actionOn?: boolean;
 		targetValue?: number | null;
+		notifyMessage?: string;
+		notifyTone?: "info" | "success" | "warning" | "error";
 	}>;
 }
 
@@ -268,9 +275,11 @@ export interface Macro {
 	title: string;
 	icon?: string;
 	actions: Array<{
-		actionKind?: "segment" | "http";
+		actionKind?: "segment" | "http" | "notify";
 		targetPin: string;
 		actionOn: boolean;
+		notifyMessage?: string;
+		notifyTone?: "info" | "success" | "warning" | "error";
 		targetValue?: number | null;
 		analogMode?: "set" | "step" | "power";
 		stepDelta?: number;

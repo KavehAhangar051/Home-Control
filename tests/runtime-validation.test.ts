@@ -9,6 +9,7 @@ import {
 } from "../src/schemas/runtimeSchemas";
 import { BINARY_PROTOCOL_BOUNDS, BINARY_PROTOCOL_OPCODES } from "../src/utils/binaryProtocol.generated";
 import { buildEspConfigText } from "../src/utils/esp-config";
+import { isAllowedWebPushEndpoint, normalizeHomeControlNotification } from "../src/utils/push-notifications";
 
 describe("Database runtime validation schemas (Valibot)", () => {
 	it("validates and clamps single-pin state updates cleanly", () => {
@@ -108,6 +109,21 @@ describe("Database runtime validation schemas (Valibot)", () => {
 	});
 });
 
+describe("Push notification validation", () => {
+	it("accepts only HTTPS endpoints from supported push services", () => {
+		assert.equal(isAllowedWebPushEndpoint("https://fcm.googleapis.com/fcm/send/token"), true);
+		assert.equal(isAllowedWebPushEndpoint("https://updates.push.services.mozilla.com/wpush/v2/token"), true);
+		assert.equal(isAllowedWebPushEndpoint("http://fcm.googleapis.com/fcm/send/token"), false);
+		assert.equal(isAllowedWebPushEndpoint("https://127.0.0.1/admin"), false);
+		assert.equal(isAllowedWebPushEndpoint("https://example.com/push"), false);
+	});
+	it("normalizes notification text and tone", () => {
+		assert.deepEqual(normalizeHomeControlNotification({ title: " Door ", body: " Opened ", tone: "warning" }),
+			{ title: "Door", body: "Opened", tone: "warning" });
+		assert.equal(normalizeHomeControlNotification({ title: "", body: "No title" }), null);
+	});
+});
+
 describe("ESP_CFG_V2 config generator & generated binary protocol constants", () => {
 	it("generates ESP_CFG_V2 text with auxiliary nodes and hardware bounds from generated schema", async () => {
 		const fakeEnv = {
@@ -152,5 +168,28 @@ describe("ESP_CFG_V2 config generator & generated binary protocol constants", ()
 		assert.match(cfgText, /S id=v_relay type=gpio_toggle pin=40 val=1 ao=0 virt=1 node=1 rpin=4/);
 		assert.equal(BINARY_PROTOCOL_OPCODES.BATCH_PINS, 0x08);
 		assert.equal(BINARY_PROTOCOL_OPCODES.LIGHTING_EFFECT, 0x15);
+	});
+
+	it("delegates digital and analog notify actions to the Worker, not GPIO output execution", async () => {
+		const fakeEnv = {
+			MY_DURABLE_OBJECT: {
+				idFromName: (name: string) => name,
+				get: () => ({ getState: async () => ({ value: false }) }),
+			},
+		} as unknown as Env;
+		const rawConfig = JSON.stringify({ payload: { segments_definition: [
+			{ id: "door_sensor", title: "Door", type: "digital_input", pin: 4,
+				rule: { active: true, highActions: [{ actionKind: "notify", targetPin: 4, actionOn: false, notifyMessage: "Door opened" }] } },
+			{ id: "water_sensor", title: "Water", type: "analog_input", pin: 34, adcResolution: 12,
+				rule: { active: true, analogRanges: [{ minValue: 100, maxValue: 800,
+					onEnterActions: [{ actionKind: "notify", targetPin: 34, notifyMessage: "Water detected" }],
+					onExitActions: [{ actionKind: "notify", targetPin: 34, notifyMessage: "Water cleared" }] }] } },
+		] } });
+		const cfgText = await buildEspConfigText(fakeEnv, rawConfig);
+		const configLines = cfgText.split("\n");
+		assert.ok(configLines.some((line) => line.startsWith("S id=door_sensor ") && line.includes("wh=1")));
+		assert.ok(configLines.some((line) => line.startsWith("RH tgt=4 ") && line.includes("w=1 ix=0")));
+		assert.ok(configLines.some((line) => line.startsWith("S id=water_sensor ") && line.includes("we=1") && line.includes("wx=1")));
+		assert.equal(configLines.some((line) => line.startsWith("RA rid=0 ")), false);
 	});
 });
