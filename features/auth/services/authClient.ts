@@ -1143,3 +1143,110 @@ export async function recordLocalAuditActivity(
     detail,
   );
 }
+
+
+export interface BackgroundPushConfig {
+  webEnabled: boolean;
+  webPublicKey: string | null;
+  androidEnabled: boolean;
+}
+
+const backgroundPushRequiresCloudflare = (): AuthActionResult<never> => ({
+  ok: false,
+  error: "اعلان در پس‌زمینه به حساب آنلاین متصل به Cloudflare نیاز دارد.",
+});
+
+export async function fetchBackgroundPushConfig(): Promise<AuthActionResult<BackgroundPushConfig>> {
+  if (getActiveAuthBackend() !== "cloudflare") return backgroundPushRequiresCloudflare();
+
+  const result = await requestWorkerJson({
+    method: "GET",
+    path: "/me/push-config",
+    failure: {
+      request: "دریافت تنظیمات اعلان ناموفق بود.",
+      transport: "اتصال به سرویس اعلان Cloudflare برقرار نشد.",
+    },
+  });
+  if (!result.ok) return { ok: false, error: result.error };
+  if (
+    !isJsonObject(result.data) ||
+    !isJsonBoolean(result.data.webEnabled) ||
+    !isJsonBoolean(result.data.androidEnabled)
+  ) {
+    return { ok: false, error: "پاسخ تنظیمات اعلان از سرور معتبر نیست." };
+  }
+
+  const webPublicKey = isJsonString(result.data.webPublicKey) ? result.data.webPublicKey : null;
+  return {
+    ok: true,
+    data: {
+      webEnabled: result.data.webEnabled,
+      webPublicKey,
+      androidEnabled: result.data.androidEnabled,
+    },
+  };
+}
+
+export interface BrowserPushSubscriptionPayload {
+  endpoint: string;
+  expirationTime: number | null;
+  keys: { p256dh: string; auth: string };
+}
+
+export async function saveBrowserPushSubscription(
+  subscription: BrowserPushSubscriptionPayload,
+): Promise<AuthActionResult<void>> {
+  if (getActiveAuthBackend() !== "cloudflare") return backgroundPushRequiresCloudflare();
+  const result = await requestWorkerJson({
+    method: "POST",
+    path: "/me/push-subscriptions",
+    json: { platform: "web", subscription },
+    failure: {
+      request: "ثبت اشتراک اعلان مرورگر ناموفق بود.",
+      transport: "اشتراک اعلان در حساب کاربری ذخیره نشد.",
+    },
+  });
+  return result.ok ? { ok: true } : { ok: false, error: result.error };
+}
+
+export async function saveAndroidPushToken(token: string): Promise<AuthActionResult<void>> {
+  if (getActiveAuthBackend() !== "cloudflare") return backgroundPushRequiresCloudflare();
+  const result = await requestWorkerJson({
+    method: "POST",
+    path: "/me/push-subscriptions",
+    json: { platform: "android", token },
+    failure: {
+      request: "ثبت شناسه اعلان اندروید ناموفق بود.",
+      transport: "شناسه FCM در حساب کاربری ذخیره نشد.",
+    },
+  });
+  return result.ok ? { ok: true } : { ok: false, error: result.error };
+}
+
+export async function removeBrowserPushSubscription(endpoint: string): Promise<AuthActionResult<void>> {
+  if (getActiveAuthBackend() !== "cloudflare") return backgroundPushRequiresCloudflare();
+  const result = await requestWorkerJson({
+    method: "DELETE",
+    path: "/me/push-subscriptions",
+    json: { platform: "web", endpoint },
+    failure: {
+      request: "لغو اشتراک اعلان مرورگر ناموفق بود.",
+      transport: "اشتراک اعلان از حساب کاربری حذف نشد.",
+    },
+  });
+  return result.ok ? { ok: true } : { ok: false, error: result.error };
+}
+
+export async function removeAndroidPushToken(token: string): Promise<AuthActionResult<void>> {
+  if (getActiveAuthBackend() !== "cloudflare") return backgroundPushRequiresCloudflare();
+  const result = await requestWorkerJson({
+    method: "DELETE",
+    path: "/me/push-subscriptions",
+    json: { platform: "android", token },
+    failure: {
+      request: "لغو اشتراک اعلان اندروید ناموفق بود.",
+      transport: "توکن FCM از حساب کاربری حذف نشد.",
+    },
+  });
+  return result.ok ? { ok: true } : { ok: false, error: result.error };
+}

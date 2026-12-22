@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useIoTStore } from "@/features/iot";
 import { useAlwaysOnVoiceBridge } from "@/features/iot/public/AlwaysOnVoiceBridge";
 import { useServiceWorkerRegistration } from "@/lib/hooks/use-pwa";
+import { useBackgroundNotifications } from "@/features/auth/hooks/useBackgroundNotifications";
 import { useScreenWakeLockObserver } from "@/lib/hooks/use-wake-lock";
 import { usePerfObserver } from "@/lib/perfObserver";
 import { notifyWhenBackgrounded, subscribePermissionsModal } from "@/lib/permissions";
@@ -20,6 +21,7 @@ const PermissionsOnboardingModal = dynamic(() => import("../modals/PermissionsOn
  */
 export default function DeferredPlatformRuntime() {
   useServiceWorkerRegistration();
+  useBackgroundNotifications();
   useScreenWakeLockObserver();
   usePerfObserver();
   useAlwaysOnVoiceBridge();

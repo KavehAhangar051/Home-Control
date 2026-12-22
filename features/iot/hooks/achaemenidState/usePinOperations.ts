@@ -30,6 +30,7 @@ import {
   reportAuthAuditEvent,
 } from "@/lib/authSessionBridge";
 import { isJsonNumber } from "@/lib/json";
+import { notifyWhenBackgrounded } from "@/lib/permissions";
 import { STORAGE_KEYS } from "@/lib/contracts/storageContracts";
 import { readKvSync } from "@/lib/localDb/indexedKv";
 
@@ -990,6 +991,7 @@ async function executeMacroActionNow(
 
     if (!message) return { delivered: false };
     useIoTStore.getState().showToast(message, action.notifyTone ?? "info");
+    notifyWhenBackgrounded("اعلان سیستم", message);
 
     return { delivered: true };
   }

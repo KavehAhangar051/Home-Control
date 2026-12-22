@@ -11,6 +11,9 @@
     "cleartext": true
   },
   "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    },
     "CapacitorUpdater": {
       "autoUpdate": false,
       "appReadyTimeout": 20000,
@@ -29,6 +32,7 @@
   "includePlugins": [
     "@capacitor/app",
     "@capacitor-community/bluetooth-le",
+    "@capacitor/push-notifications",
     "@capgo/capacitor-updater"
   ]
 }
