@@ -1390,7 +1390,7 @@ export class AuthDurableObject extends DurableObject {
 		platform: "web" | "android",
 		endpoint: string,
 		subscription: Record<string, unknown>
-	): Promise<RpcActionResult<{ id: string }>> {
+	): Promise<RpcActionResult<{ id: string } | { error: string }>> {
 		const user = this.getUserRowById(userId);
 		const cleanEndpoint = typeof endpoint === "string" ? endpoint.trim() : "";
 		const serialized = JSON.stringify(subscription);
