@@ -17,7 +17,7 @@ jobs:
       - name: Checkout main
         uses: actions/checkout@v4
         with:
-          token: ${{ secrets.ADMIN_GITHUB_TOKEN }}
+          token: ${{ github.token }}
           persist-credentials: true
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
