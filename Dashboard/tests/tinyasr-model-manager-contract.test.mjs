@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+
+import {
+  prepareTinyAsrModelManager,
+  prepareTinyAsrModelManagerUnitTests,
+} from "../scripts/native/tinyasr-model-manager.mjs";
+
+async function generateSources() {
+  const root = await mkdtemp(path.join(os.tmpdir(), "tinyasr-mm-"));
+  const srcDir = path.join(root, "src");
+  const testDir = path.join(root, "nested", "app", "src", "test", "java", "com", "homecontrol", "dashboard");
+  await prepareTinyAsrModelManager(srcDir, "com.homecontrol.dashboard");
+  await prepareTinyAsrModelManagerUnitTests(testDir, "com.homecontrol.dashboard");
+  const files = new Map();
+
+  for (const name of await readdir(srcDir)) {
+    files.set(name, await readFile(path.join(srcDir, name), "utf8"));
+  }
+
+  const unitTest = await readFile(path.join(testDir, "TinyAsrModelManagerTest.java"), "utf8");
+
+  return { root, files, unitTest };
+}
+
+describe("Phase 6: offline model manager and simulation plugin contract", () => {
+  it("enforces FakeCommandSink only, single AudioRecord owner, and no legacy/transport calls", async () => {
+    const { root, files } = await generateSources();
+
+    try {
+      const controller = files.get("TinyAsrSimulationController.java");
+      assert.match(controller, /new FakeCommandSink\(\)/);
+      assert.match(controller, /AudioRecordOwner\.open\(/);
+
+      for (const [name, content] of files.entries()) {
+        assert.equal(/new\s+AudioRecord\s*\(/.test(content), false, `${name} must not open AudioRecord`);
+        assert.equal(content.includes("WebSocket"), false, `${name} must not use WebSocket`);
+        assert.equal(content.includes("Mqtt"), false, `${name} must not use MQTT`);
+        assert.equal(content.includes("Bluetooth"), false, `${name} must not use BLE`);
+        assert.equal(content.toLowerCase().includes("vosk"), false, `${name} must not reference Vosk`);
+        assert.equal(content.toLowerCase().includes("sherpa"), false, `${name} must not reference Sherpa`);
+        assert.equal(content.includes("org.json"), false, `${name} must not use org.json`);
+        assert.equal(content.includes(".isBlank("), false, `${name} must stay minSdk 24 safe`);
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("exposes speakerVerification coming_soon placeholder with no runtime", async () => {
+    const { root, files } = await generateSources();
+
+    try {
+      const plugin = files.get("TinyAsrSimulationPlugin.java");
+      assert.match(plugin, /"coming_soon"/);
+      assert.match(plugin, /"simulatedOnly",\s*true/);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("registers generator and plugin in prepare-android.mjs", async () => {
+    const prepareScript = await readFile(
+      new URL("../scripts/prepare-android.mjs", import.meta.url),
+      "utf8",
+    );
+
+    assert.match(prepareScript, /prepareTinyAsrModelManager\(/);
+    assert.match(prepareScript, /prepareTinyAsrModelManagerUnitTests\(/);
+    assert.match(prepareScript, /TinyAsrSimulationPlugin\.class/);
+  });
+
+  it("generates all 3 JUnit tests in TinyAsrModelManagerTest", async () => {
+    const { root, unitTest } = await generateSources();
+
+    try {
+      for (const name of [
+        "installsValidModelAtomicallyAndReadsBack",
+        "rejectsPathTraversalOversizedAndWrongChecksumAndCleansStaging",
+        "statusAndDeleteWorkOfflineWithoutThrowing",
+      ]) {
+        assert.match(unitTest, new RegExp(`public void ${name}\\(\\)`));
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
