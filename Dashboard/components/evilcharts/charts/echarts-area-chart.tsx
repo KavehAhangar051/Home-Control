@@ -1435,7 +1435,12 @@ function computePlottedTops(ctx: OptionBuildContext): Record<string, (number | n
       if (row[key] == null) return null;
       let value = Number(row[key]) || 0;
       if (isExpanded) value = rowTotals[i] ? value / rowTotals[i] : 0;
-      return isStacked ? (running[i] += value) : value;
+      if (isStacked) {
+        running[i] += value;
+        return running[i];
+      }
+
+      return value;
     });
   }
   return tops;
@@ -2308,7 +2313,7 @@ export function EChartsAreaChart<TData extends Record<string, unknown>>({
       data-chart={chartId}
       className={`relative flex flex-col text-xs ${className ?? ""}`}
     >
-      <style dangerouslySetInnerHTML={{ __html: css }} />
+      <style>{css}</style>
 
       <div className="relative min-h-0 w-full flex-1">
         <div ref={mountRef} className="h-full min-h-0 w-full" />
