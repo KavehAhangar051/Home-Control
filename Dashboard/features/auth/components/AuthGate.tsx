@@ -23,7 +23,15 @@ import {
   isValidCloudflareWorkerUrl,
   setCloudflareWorkerUrl,
   subscribeCloudflareWorkerUrl,
+  useMediaQuery,
 } from "@/features/iot";
+import { Globe, Monitor, Smartphone } from "lucide-react";
+import { isCapacitorNativePlatform } from "@/lib/capacitor/runtime";
+import {
+  getPlatformBehaviorGuide,
+  resolveConnectivitySnapshot,
+} from "@/lib/connectivity/networkPolicy";
+import { useOnlineStatus } from "@/lib/hooks/use-pwa";
 import { normalizeUsername, validatePasswordStrength, validateUsername } from "../core/permissions";
 import { useAuthStore } from "../hooks/useAuthStore";
 import type { AuthOfflineReason } from "../types";
@@ -69,9 +77,13 @@ export function AuthGate() {
   );
 
   const [showWorkerPanel, setShowWorkerPanel] = useState(false);
+  const [showPlatformGuide, setShowPlatformGuide] = useState(false);
   const [workerUrlInput, setWorkerUrlInput] = useState(() => getCloudflareWorkerUrl());
   const [workerError, setWorkerError] = useState("");
   const [isTestingWorker, setIsTestingWorker] = useState(false);
+  const isOnline = useOnlineStatus();
+  const isMobileViewport = useMediaQuery("(max-width: 767px)");
+  const isMobile = isCapacitorNativePlatform() || isMobileViewport;
 
   const [workspaceName, setWorkspaceName] = useState("خانه هوشمند");
   const [displayName, setDisplayName] = useState("");
@@ -229,6 +241,15 @@ export function AuthGate() {
 
   const isBootstrapMode = Boolean(status && !status.initialized);
   const offlineReasonNotice = getOfflineReasonNotice(status?.offlineReason);
+  const connectivity = resolveConnectivitySnapshot({
+    isOnline,
+    hasWorkerUrl: Boolean(savedWorkerUrl.trim()),
+    isMobile,
+    isLocalOnly: Boolean(status?.localOnly),
+    isOfflineFallback: Boolean(status?.offlineFallback),
+    workerReachable: status?.backend === "cloudflare" ? true : null,
+  });
+  const platformGuideRows = getPlatformBehaviorGuide();
 
   return (
     <main
@@ -257,41 +278,86 @@ export function AuthGate() {
                 <p className="mt-fluid-unit text-xs leading-6 text-text-primary/85 sm:text-[13px]">
                   {isBootstrapMode
                     ? status?.localOnly
-                      ? "این حساب فقط روی همین دستگاه ساخته می‌شود؛ برای ورود محلی و کنترل خانه به حساب Cloudflare یا اینترنت نیاز نیست."
+                      ? "همین‌جا حساب محلی را بساز یا با یک کلیک وارد داشبورد شو تا سگمنت‌هایت را ببینی."
                       : "این حساب تنها یک‌بار ساخته می‌شود و اختیار کامل مدیریت کاربران، محدودیت دسترسی‌ها و سخت‌افزار را دارد."
                     : "برای دسترسی به داشبورد شخصی و کنترل تجهیزات مجاز وارد حساب خود شو."}
                 </p>
               </div>
             </header>
 
-            {status?.offlineFallback && (
-              <div
-                role="status"
-                className="flex items-start gap-2.5 rounded-xl border border-warning/35 bg-warning-soft px-3 py-2.5 text-xs leading-6 text-warning"
-              >
-                <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                <p>
-                  {offlineReasonNotice ? `${offlineReasonNotice} ` : ""}
-                  ورود از حساب ذخیره‌شده روی همین دستگاه انجام می‌شود. وضعیت حساب و مجوزها مربوط به
-                  آخرین همگام‌سازی آنلاین هستند و پس از اتصال مجدد دوباره بررسی می‌شوند.
-                </p>
+            <div
+              role="status"
+              className={`rounded-xl border px-3 py-2.5 text-xs leading-6 ${
+                connectivity.isWarningTone
+                  ? "border-warning/35 bg-warning-soft text-warning"
+                  : "border-accent3/30 bg-accent3-transparent text-text-primary/90"
+              }`}
+            >
+              <div className="flex items-start gap-2.5">
+                {connectivity.isWarningTone ? (
+                  <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Globe className="mt-0.5 size-4 shrink-0 text-accent3" aria-hidden="true" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-text-primary">
+                    {connectivity.badgeLabel} · {connectivity.platformLabel}
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-5 opacity-90">
+                    {offlineReasonNotice ? `${offlineReasonNotice} ` : ""}
+                    {connectivity.description}
+                  </p>
+                </div>
               </div>
-            )}
 
-            {status?.localOnly && (
-              <div
-                role="status"
-                className="flex items-start gap-2.5 rounded-xl border border-accent3/30 bg-accent3-transparent px-3 py-2.5 text-xs leading-6 text-text-primary/90"
+              <button
+                type="button"
+                aria-expanded={showPlatformGuide}
+                onClick={() => setShowPlatformGuide((prev) => !prev)}
+                className="mt-2 inline-flex min-h-8 items-center gap-1 rounded-lg border border-border-color/80 bg-bg-main/70 px-2.5 py-1 text-[11px] font-medium text-text-primary hover:bg-card-hover-bg"
               >
-                <WifiOff className="mt-0.5 size-4 shrink-0 text-accent3" aria-hidden="true" />
-                <p>
-                  {offlineReasonNotice ? `${offlineReasonNotice} ` : ""}
-                  حساب و تنظیمات در حافظه همین دستگاه ذخیره می‌شوند و به Worker نیاز ندارند. برای
-                  کنترل با LocalWS باید به شبکه محلی خانه وصل باشی؛ BLE نیز به نزدیکی دستگاه نیاز
-                  دارد. اینترنت لازم نیست.
-                </p>
-              </div>
-            )}
+                <span>تفاوت موبایل/کامپیوتر و آفلاین/آنلاین</span>
+                <ChevronDown
+                  className={`size-3.5 transition-transform ${showPlatformGuide ? "rotate-180" : ""}`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {showPlatformGuide && (
+                <div className="mt-2.5 grid grid-cols-1 gap-2 border-t border-border-color/60 pt-2.5">
+                  {platformGuideRows.map((row) => {
+                    const Icon = row.platform === "mobile" ? Smartphone : Monitor;
+                    const isCurrent = row.platform === connectivity.platform;
+                    return (
+                      <div
+                        key={row.platform}
+                        className={`rounded-lg border p-2 text-[11px] leading-5 ${
+                          isCurrent
+                            ? "border-accent3/40 bg-bg-main/90 text-text-primary"
+                            : "border-border-color/70 bg-bg-main/50 text-text-secondary"
+                        }`}
+                      >
+                        <div className="mb-0.5 flex items-center gap-1.5 font-semibold text-text-primary">
+                          <Icon className="size-3.5 text-accent3" aria-hidden="true" />
+                          <span>{row.title}</span>
+                          {isCurrent && (
+                            <span className="ms-auto text-[10px] font-normal text-accent3">
+                              همین دستگاه
+                            </span>
+                          )}
+                        </div>
+                        <p>
+                          <strong>آفلاین:</strong> {row.offlineBehavior}
+                        </p>
+                        <p>
+                          <strong>پس از اتصال اینترنت:</strong> {row.reconnectBehavior}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
             {isCheckingStatus ? (
               <div

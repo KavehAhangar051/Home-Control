@@ -11,6 +11,7 @@ import { useIoTStore, useMediaQuery } from "@/features/iot";
 import { setPortalTarget } from "@/lib/hooks/use-portal-target";
 import DashboardBreadcrumb from "./DashboardBreadcrumb";
 import DashboardWorkspace from "./DashboardWorkspace";
+import { ConnectivityBanner } from "@/components/connectivity/ConnectivityBanner";
 
 const LowDataModeBanner = dynamic(() => import("@/features/iot/public/LowDataModeBanner"), {
   loading: () => null,
@@ -171,6 +172,10 @@ export default function DashboardMain() {
             triggerCloudflarePush={triggerCloudflarePush}
           />
         )}
+
+        <div className="px-4 pt-3 sm:px-6">
+          <ConnectivityBanner />
+        </div>
 
         <DashboardWorkspace />
       </main>

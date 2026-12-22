@@ -389,14 +389,31 @@ export const useAuthStore = create<AuthStoreState>()(
       getAuthSyncChannel();
       const revision = ++authRevision;
       set({ isCheckingStatus: true, authError: null });
+      // Guard against stalled IndexedDB/WebView storage or captive-portal hangs.
+      const guardTimer = globalThis.setTimeout(() => {
+        if (revision === authRevision && useAuthStore.getState().isCheckingStatus) {
+          set({
+            status: getInstantLocalFallbackStatus(
+              globalThis.navigator?.onLine === false ? "offline" : "timeout",
+            ),
+            isCheckingStatus: false,
+            authError: null,
+          });
+        }
+      }, 3000);
+
       await hydrateLocalStorageVault();
 
-      if (revision !== authRevision) return;
+      if (revision !== authRevision) {
+        globalThis.clearTimeout(guardTimer);
+        return;
+      }
 
       // Synchronous URL reads at module load can precede IndexedDB hydration on a cold boot.
       const workerUrl = syncCloudflareWorkerUrlFromStorage();
       hasHydratedInitialWorkerUrl = true;
       const [result, ticket] = await Promise.all([probeAuthStatus(), readTabSession(workerUrl)]);
+      globalThis.clearTimeout(guardTimer);
 
       if (revision !== authRevision) return;
 

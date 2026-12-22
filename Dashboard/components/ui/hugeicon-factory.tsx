@@ -312,7 +312,8 @@ export function createHugeIcon(
       return <LucideIcon {...normalizedLucideProps} />;
     }
 
-    // SAFETY: Animate UI icon wrappers forward ref and data-hugeicon-hover to the underlying motion SVG element
+    const resolvedAnimate = animate ?? (animateOnHover ? isParentHovered : undefined);
+    // SAFETY: Animate UI icon wrappers forward ref and data-hugeicon-hover without leaking React-unknown DOM props
     const resolvedProps = {
       ...props,
       "data-hugeicon-hover": animateOnHover ? "" : undefined,
@@ -320,8 +321,7 @@ export function createHugeIcon(
       size: Number(size) || 24,
       strokeWidth,
       className: styleClassName,
-      animateOnHover,
-      animate: animate ?? (animateOnHover ? isParentHovered : undefined),
+      ...(resolvedAnimate && typeof resolvedAnimate !== "boolean" ? { animate: resolvedAnimate } : {}),
     } as IconProps<never>;
 
     return <IconComponent {...resolvedProps} />;
