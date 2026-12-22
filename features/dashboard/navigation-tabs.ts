@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/hugeicons-groups/shell";
 import { Workflow } from "@/components/ui/hugeicons-groups/welcome";
 
-export type ModulesTabId = "add" | "hw-modules" | "devices" | "list" | "customize";
+export type ModulesTabId = "add" | "hw-modules" | "buses" | "devices" | "list" | "customize";
 
 export interface ModulesTabMeta {
   id: ModulesTabId;
@@ -34,6 +34,12 @@ export const MODULES_TABS: readonly ModulesTabMeta[] = [
     title: "قطعات آماده",
     compactTitle: "قطعات آماده",
     icon: Cpu,
+  },
+  {
+    id: "buses",
+    title: "باس‌های سخت‌افزاری",
+    compactTitle: "باس‌ها",
+    icon: Radio,
   },
   {
     id: "devices",
