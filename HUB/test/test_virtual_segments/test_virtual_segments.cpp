@@ -515,6 +515,40 @@ void test_acp_virtual_config_and_nvs_v6_round_trip() {
   TEST_ASSERT_EQUAL_INT(40, restoredRule.highActions[0].targetPin);
 }
 
+void test_config_refresh_preserves_live_output_and_updates_only_changed_rule() {
+  const char* config = "ESP_CFG_V2\\n"
+                       "C n=2\\n"
+                       "S id=relay_5 type=output pin=5 val=0 ao=0\\n"
+                       "S id=button_4 type=input pin=4 val=0 ao=0\\n"
+                       "RH id=button_4 tgt=5 hold=0 st=1 act=0 dly=0\\n"
+                       "END\\n";
+
+  PinManager pm;
+  TEST_ASSERT_EQUAL_INT(2, ConfigApplier::applyStream(config, &pm));
+  TEST_ASSERT_EQUAL_INT(2, pm.getActiveCount());
+  TEST_ASSERT_TRUE(pm.setStateById("relay_5", true));
+  TEST_ASSERT_TRUE(pm.getPinState(5));
+
+  // An identical full snapshot must be a no-op: no GPIO re-registration and no stale
+  // initial value replay over the live relay state.
+  TEST_ASSERT_EQUAL_INT(0, ConfigApplier::applyStream(config, &pm));
+  TEST_ASSERT_TRUE(pm.getPinState(5));
+
+  // Editing only an input rule updates that rule in place; unrelated outputs stay live.
+  std::string editedConfig(config);
+  const std::string oldRule = "RH id=button_4 tgt=5 hold=0 st=1 act=0 dly=0";
+  const std::string newRule = "RH id=button_4 tgt=5 hold=0 st=0 act=0 dly=0";
+  const size_t rulePos = editedConfig.find(oldRule);
+  TEST_ASSERT_NOT_EQUAL(std::string::npos, rulePos);
+  editedConfig.replace(rulePos, oldRule.size(), newRule);
+
+  TEST_ASSERT_EQUAL_INT(1, ConfigApplier::applyStream(editedConfig.c_str(), &pm));
+  TEST_ASSERT_TRUE(pm.getPinState(5));
+  const RuleConfig updatedRule = pm.getRuleByPin(4);
+  TEST_ASSERT_EQUAL_INT(1, updatedRule.highActionCount);
+  TEST_ASSERT_FALSE(updatedRule.highActions[0].actionState);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_mac_address_parsing_and_validation);
@@ -523,5 +557,6 @@ int main(int, char**) {
   RUN_TEST(test_virtual_input_injection_and_rule_engine_cross_trigger);
   RUN_TEST(test_binary_mqtt_parsers_aux_nodes_and_virtual_segments);
   RUN_TEST(test_acp_virtual_config_and_nvs_v6_round_trip);
+  RUN_TEST(test_config_refresh_preserves_live_output_and_updates_only_changed_rule);
   return UNITY_END();
 }
