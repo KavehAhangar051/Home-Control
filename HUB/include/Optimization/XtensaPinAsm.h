@@ -130,9 +130,9 @@ FORCE_INLINE void asm_update_shadow_bit(uint32_t& shadow, uint32_t bitIdx, bool 
   uint32_t clrVal;
   asm("movi   %[bm], 1               \n"
       "ssl    %[idx]                 \n"
+      "movi   %[cv], -1              \n" // Fills SAR write-to-use slot before sll on Xtensa LX7
       "sll    %[bm], %[bm]           \n"
       "or     %[sv], %[v],  %[bm]    \n"
-      "movi   %[cv], -1              \n"
       "xor    %[bm], %[bm], %[cv]    \n"
       "and    %[cv], %[v],  %[bm]    \n"
       "movnez %[cv], %[sv], %[st]    \n"

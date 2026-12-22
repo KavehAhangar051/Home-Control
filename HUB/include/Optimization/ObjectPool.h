@@ -10,6 +10,8 @@
 #define ACHAEMENID_OPTIMIZATION_OBJECT_POOL_H
 
 #include <Optimization/CompilerTraits.h>
+#include <Optimization/XtensaAnalogAsm.h>
+#include <Optimization/XtensaCoreAsm.h>
 #include <cstddef>
 #include <cstdint>
 #include <new>
@@ -94,9 +96,8 @@ public:
   ~StaticObjectPool() {
     uint32_t usedMask = (~freeMask_) & kFullMask;
     while (usedMask != 0U) {
-      const unsigned idx = static_cast<unsigned>(__builtin_ctz(usedMask));
+      const uint8_t idx = xtensa_asm::asm_pop_lsb32(usedMask);
       slotPtr(idx)->~T();
-      usedMask &= (usedMask - 1U);
     }
     freeMask_ = kFullMask;
   }
@@ -105,11 +106,12 @@ public:
    * @brief Acquire and construct an object from the static pool (returns nullptr if full).
    */
   template <typename... Args> HOT_PATH T* acquireRaw(Args&&... args) {
-    if (UNLIKELY(freeMask_ == 0U)) {
+    uint32_t mask = freeMask_;
+    if (UNLIKELY(mask == 0U)) {
       return nullptr;
     }
-    const unsigned idx = static_cast<unsigned>(__builtin_ctz(freeMask_));
-    freeMask_ &= ~(1U << idx);
+    const uint8_t idx = xtensa_asm::asm_pop_lsb32(mask);
+    freeMask_ = mask;
     return new (storage_[idx]) T(std::forward<Args>(args)...);
   }
 
@@ -138,12 +140,8 @@ public:
    */
   HOT_PATH void release(T* ptr) noexcept {
     if (UNLIKELY(ptr == nullptr)) return;
-    const uintptr_t base = reinterpret_cast<uintptr_t>(&storage_[0][0]);
-    const uintptr_t addr = reinterpret_cast<uintptr_t>(ptr);
-    if (UNLIKELY(addr < base)) return;
-    const uintptr_t offset = addr - base;
-    const size_t idx = static_cast<size_t>(offset / sizeof(storage_[0]));
-    if (UNLIKELY(idx >= Capacity || (offset % sizeof(storage_[0])) != 0U)) return;
+    size_t idx = 0U;
+    if (UNLIKELY(!resolveSlotIndex(ptr, idx))) return;
     const uint32_t bit = (1U << idx);
     if (UNLIKELY((freeMask_ & bit) != 0U)) return; // Double-release guard
     ptr->~T();
@@ -151,11 +149,8 @@ public:
   }
 
   bool owns(const T* ptr) const noexcept {
-    if (ptr == nullptr) return false;
-    const uintptr_t base = reinterpret_cast<uintptr_t>(&storage_[0][0]);
-    const uintptr_t end = base + sizeof(storage_);
-    const uintptr_t addr = reinterpret_cast<uintptr_t>(ptr);
-    return addr >= base && addr < end && ((addr - base) % sizeof(storage_[0])) == 0U;
+    size_t idx = 0U;
+    return ptr != nullptr && resolveSlotIndex(ptr, idx);
   }
 
   size_t available() const noexcept { return static_cast<size_t>(__builtin_popcount(freeMask_)); }
@@ -164,11 +159,51 @@ public:
 
 private:
   static constexpr uint32_t kFullMask = (Capacity == 32U) ? 0xFFFFFFFFU : ((1U << Capacity) - 1U);
+  static constexpr size_t kSlotSize = sizeof(T);
+  static constexpr bool kSlotIsPow2 = (kSlotSize & (kSlotSize - 1U)) == 0U;
+  static constexpr bool kUseFastDiv = (!kSlotIsPow2) && (kSlotSize <= 65535U);
+
+  template <size_t SlotBytes, bool UsePow2, bool UseFastDiv> struct SlotIndexResolver {
+    static FORCE_INLINE bool resolve(uintptr_t offset, size_t& outIdx) noexcept {
+      const size_t q = offset / SlotBytes;
+      if (UNLIKELY(q >= Capacity || (q * SlotBytes) != offset)) return false;
+      outIdx = q;
+      return true;
+    }
+  };
+
+  template <size_t SlotBytes> struct SlotIndexResolver<SlotBytes, true, false> {
+    static FORCE_INLINE bool resolve(uintptr_t offset, size_t& outIdx) noexcept {
+      if (UNLIKELY((offset & (SlotBytes - 1U)) != 0U)) return false;
+      outIdx = static_cast<size_t>(offset / SlotBytes);
+      return true;
+    }
+  };
+
+  template <size_t SlotBytes> struct SlotIndexResolver<SlotBytes, false, true> {
+    xtensa_asm::FastDivU32 div{xtensa_asm::make_fast_div_u32(static_cast<uint16_t>(SlotBytes))};
+    FORCE_INLINE bool resolve(uintptr_t offset, size_t& outIdx) const noexcept {
+      const uint32_t q = xtensa_asm::asm_fast_div_u32(static_cast<uint32_t>(offset), div);
+      if (UNLIKELY(q >= Capacity || (static_cast<uintptr_t>(q) * SlotBytes) != offset)) return false;
+      outIdx = static_cast<size_t>(q);
+      return true;
+    }
+  };
+
+  FORCE_INLINE bool resolveSlotIndex(const T* ptr, size_t& outIdx) const noexcept {
+    const uintptr_t base = reinterpret_cast<uintptr_t>(&storage_[0][0]);
+    const uintptr_t offset = reinterpret_cast<uintptr_t>(ptr) - base;
+    if (UNLIKELY(offset >= sizeof(storage_))) {
+      return false;
+    }
+    return resolver_.resolve(offset, outIdx);
+  }
 
   T* slotPtr(size_t idx) noexcept { return reinterpret_cast<T*>(storage_[idx]); }
 
   alignas(T) uint8_t storage_[Capacity][sizeof(T)];
   uint32_t freeMask_;
+  SlotIndexResolver<kSlotSize, kSlotIsPow2, kUseFastDiv> resolver_;
 };
 
 } // namespace uniuno

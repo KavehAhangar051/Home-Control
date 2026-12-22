@@ -5,15 +5,17 @@ namespace uniuno {
 
 uint16_t IRAM_ATTR HashMapBase::findIndex_base(const void* key) const {
   uint16_t idx = hash_func_(key, max_size_);
-  uint16_t start = idx;
+  const uint16_t start = idx;
+  const uint16_t mask = static_cast<uint16_t>(max_size_ - 1U);
 
   do {
-    if (UNLIKELY(buckets_[idx] == EMPTY_BUCKET)) return EMPTY_BUCKET;
+    const uint16_t dense_idx = buckets_[idx];
+    if (dense_idx == EMPTY_BUCKET) return EMPTY_BUCKET;
 
-    const void* bucket_key = static_cast<const char*>(entries_data_) + (buckets_[idx] * entry_size_) + key_offset_;
+    const void* bucket_key = static_cast<const char*>(entries_data_) + (dense_idx * entry_size_) + key_offset_;
     if (LIKELY(equal_func_(bucket_key, key))) return idx;
 
-    idx = (idx + 1) & (max_size_ - 1);
+    idx = static_cast<uint16_t>((idx + 1U) & mask);
   } while (idx != start);
 
   return EMPTY_BUCKET;
@@ -21,19 +23,20 @@ uint16_t IRAM_ATTR HashMapBase::findIndex_base(const void* key) const {
 
 uint16_t IRAM_ATTR HashMapBase::findSlot_base(const void* key) const {
   uint16_t idx = hash_func_(key, max_size_);
-  uint16_t start = idx;
-  uint16_t first_empty = EMPTY_BUCKET;
+  const uint16_t start = idx;
+  const uint16_t mask = static_cast<uint16_t>(max_size_ - 1U);
 
   do {
-    if (UNLIKELY(buckets_[idx] == EMPTY_BUCKET)) {
-      return (first_empty != EMPTY_BUCKET) ? first_empty : idx;
+    const uint16_t dense_idx = buckets_[idx];
+    if (dense_idx == EMPTY_BUCKET) {
+      return idx;
     }
 
-    const void* bucket_key = static_cast<const char*>(entries_data_) + (buckets_[idx] * entry_size_) + key_offset_;
+    const void* bucket_key = static_cast<const char*>(entries_data_) + (dense_idx * entry_size_) + key_offset_;
     if (LIKELY(equal_func_(bucket_key, key))) {
       return idx;
     }
-    idx = (idx + 1) & (max_size_ - 1);
+    idx = static_cast<uint16_t>((idx + 1U) & mask);
   } while (idx != start);
 
   return EMPTY_BUCKET;

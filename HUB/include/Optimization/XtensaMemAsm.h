@@ -158,20 +158,35 @@ FORCE_INLINE uint32_t asm_find_word(const uint32_t* data, uint32_t count, uint32
 #if defined(__XTENSA__) || defined(ESP32)
   const uint32_t* p = data;
   const uint32_t* end = data + count;
-  uint32_t val;
-  // Interleave pointer increment between l32i and beq to hide Xtensa L32I load-use latency
-  asm volatile("1:                      \n"
-               "l32i   %[v], %[p], 0    \n"
-               "addi   %[p], %[p], 4    \n"
-               "beq    %[v], %[t], 3f   \n"
-               "bltu   %[p], %[e], 1b   \n"
-               "j      2f               \n"
-               "3:                      \n"
-               "addi   %[p], %[p], -4   \n"
-               "2:                      \n"
-               : [p] "+&r"(p), [v] "=&r"(val)
-               : [e] "r"(end), [t] "r"(target)
-               : "memory");
+  const uint32_t* end2 = data + (count & ~1U);
+  uint32_t v0;
+  uint32_t v1;
+  // 2x unrolled scan hides L32I load-use latency and halves branch overhead without dirtying LCOUNT.
+  if (LIKELY(p < end2)) {
+    asm volatile("1:                        \n"
+                 "l32i   %[v0], %[p], 0     \n"
+                 "l32i   %[v1], %[p], 4     \n"
+                 "addi   %[p],  %[p], 8     \n"
+                 "beq    %[v0], %[t], 3f    \n"
+                 "beq    %[v1], %[t], 4f    \n"
+                 "bltu   %[p],  %[e2], 1b   \n"
+                 "j      2f                 \n"
+                 "3:                        \n"
+                 "addi   %[p],  %[p], -8    \n"
+                 "j      2f                 \n"
+                 "4:                        \n"
+                 "addi   %[p],  %[p], -4    \n"
+                 "2:                        \n"
+                 : [p] "+&r"(p), [v0] "=&r"(v0), [v1] "=&r"(v1)
+                 : [e2] "r"(end2), [t] "r"(target)
+                 : "memory");
+    if (p < end2) {
+      return static_cast<uint32_t>(p - data);
+    }
+  }
+  if ((count & 1U) != 0U && p < end && *p != target) {
+    ++p;
+  }
   return static_cast<uint32_t>(p - data);
 #else
   for (uint32_t i = 0; i < count; ++i) {
