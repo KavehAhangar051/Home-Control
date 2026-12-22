@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  getDigitalSensorTelemetrySnapshot,
   getSensorTelemetrySnapshot,
   recordAnalogInputTelemetryValue,
+  recordDigitalInputTelemetry,
+  recordDigitalInputTelemetryValue,
   SENSOR_TELEMETRY_MAX_AGE_MS,
 } from "../features/iot/utils/sensorTelemetry.ts";
 
@@ -35,5 +38,19 @@ describe("Sensor telemetry freshness", () => {
 
     assert.equal(snapshot["telemetry-future"], undefined);
     assert.equal(snapshot["telemetry-invalid"], undefined);
+  });
+
+  it("records non-virtual digital input states and ignores virtual pins", () => {
+    const now = 3_000_000;
+    const pir = { type: "input", isVirtual: false, pin: "12" };
+    const virtualInput = { type: "input", isVirtual: true, pin: "99" };
+
+    recordDigitalInputTelemetryValue(pir, true, now - 5_000);
+    recordDigitalInputTelemetry([pir, virtualInput], { 12: false, 99: true }, now - 1_000);
+
+    const snapshot = getDigitalSensorTelemetrySnapshot(now);
+
+    assert.deepEqual(snapshot["12"], { value: 0, at: now - 1_000 });
+    assert.equal(snapshot["99"], undefined);
   });
 });

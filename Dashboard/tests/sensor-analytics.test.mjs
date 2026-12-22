@@ -17,6 +17,13 @@ import {
   escapeCsvCell,
 } from "../features/iot/components/analytics/sensorCsv.ts";
 import {
+  buildDigitalEventBuckets,
+  computeDigitalAnalytics,
+  convertRawToProfileValue,
+  isAnalyzableSensor,
+  resolveSensorProfile,
+} from "../features/iot/components/analytics/sensorKind.ts";
+import {
   getThresholdState,
   normalizeSensorThreshold,
   normalizeSensorThresholdMap,
@@ -313,5 +320,84 @@ describe("Sensor chart peak-preserving downsampling", () => {
     for (let i = 1; i < sampled.length; i += 1) {
       assert.ok(sampled[i].at >= sampled[i - 1].at, `expected monotonic timestamps at index ${i}`);
     }
+  });
+});
+
+describe("Sensor kind profiles & digital analytics", () => {
+  it("resolves accurate domains for raw ADC, resistor, LM35, LDR, PIR, and switch inputs", () => {
+    const rawAdc = { id: "s1", type: "analog_input", pin: "1", title: "ADC", group: "G" };
+    assert.equal(isAnalyzableSensor(rawAdc), true);
+    const rawProfile = resolveSensorProfile(rawAdc);
+    assert.equal(rawProfile.kind, "analog_raw");
+    assert.equal(rawProfile.max, 4095);
+    assert.equal(rawProfile.unit, "ADC");
+    assert.equal(convertRawToProfileValue(rawAdc, 2048), 2048);
+
+    const resistor = {
+      id: "s2",
+      type: "analog_input",
+      pin: "2",
+      title: "Pot",
+      group: "G",
+      analogInputSource: "resistor",
+    };
+    const resProfile = resolveSensorProfile(resistor);
+    assert.equal(resProfile.kind, "resistor");
+    assert.equal(resProfile.unit, "%");
+    assert.equal(convertRawToProfileValue(resistor, 4095), 100);
+
+    const pir = {
+      id: "d1",
+      type: "input",
+      pin: "15",
+      title: "PIR",
+      group: "G",
+      digitalInputSource: "sensor",
+      digitalSensorModel: "pir",
+    };
+    const pirProfile = resolveSensorProfile(pir);
+    assert.equal(pirProfile.category, "digital");
+    assert.equal(pirProfile.kind, "pir");
+    assert.equal(pirProfile.activeLabel, "تشخیص حرکت");
+
+    const sw = {
+      id: "d2",
+      type: "input",
+      pin: "16",
+      title: "Switch",
+      group: "G",
+      stateLabels: { active: "باز", inactive: "بسته" },
+    };
+    const swProfile = resolveSensorProfile(sw);
+    assert.equal(swProfile.kind, "digital_switch");
+    assert.equal(swProfile.activeLabel, "باز");
+    assert.equal(swProfile.inactiveLabel, "بسته");
+
+    assert.equal(isAnalyzableSensor({ ...rawAdc, isVirtual: true }), false);
+    assert.equal(isAnalyzableSensor({ ...rawAdc, type: "gpio_toggle" }), false);
+  });
+
+  it("computes digital activations, duty cycle, and event buckets without fabricating future time", () => {
+    const start = 0;
+    const now = 60_000;
+    const points = [
+      { at: 0, value: 0 },
+      { at: 10_000, value: 1 },
+      { at: 25_000, value: 0 },
+      { at: 40_000, value: 1 },
+      { at: 55_000, value: 0 },
+    ];
+
+    const summary = computeDigitalAnalytics(points, start, now);
+    assert.equal(summary.activationCount, 2);
+    assert.equal(summary.transitionCount, 4);
+    assert.equal(summary.activeDurationMs, 30_000);
+    assert.equal(summary.dutyCyclePercent, 50);
+    assert.equal(summary.lastActivationAt, 40_000);
+    assert.equal(summary.latestState, false);
+
+    const buckets = buildDigitalEventBuckets(points, start, 60, 6);
+    assert.equal(buckets.length, 6);
+    assert.equal(buckets.reduce((sum, b) => sum + b.count, 0), 2);
   });
 });

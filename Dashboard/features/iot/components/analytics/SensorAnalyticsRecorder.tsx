@@ -1,48 +1,68 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import type { Segment } from "@/features/iot/hooks/store/types";
-import { scheduleIdleTask } from "@/lib/asyncScheduler";
+import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
+  loadSensorHistory,
+  saveSensorHistoryEntries,
+} from "@/features/iot/services/analytics/sensorHistoryDb";
+import {
+  getDigitalSensorTelemetrySnapshot,
   getSensorTelemetrySnapshot,
   SENSOR_TELEMETRY_UPDATED_EVENT,
 } from "@/features/iot/utils/sensorTelemetry";
-import {
-  analogInputRawToDisplayValue,
-  normalizeAnalogInputInterpretation,
-} from "@/features/iot/utils/analogInput";
+import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import {
   appendSensorHistory,
   normalizeSensorHistory,
   SENSOR_HISTORY_UPDATED_EVENT,
   type SensorHistory,
 } from "./sensorAnalytics";
-import {
-  loadSensorHistory,
-  saveSensorHistoryEntries,
-} from "@/features/iot/services/analytics/sensorHistoryDb";
+import { convertRawToProfileValue, isAnalyzableSensor } from "./sensorKind";
 
 const SAMPLE_INTERVAL_MS = 30_000;
 
-function readSensorValue(segment: Segment, rawValue: number | undefined): number | null {
-  if (rawValue === undefined || !Number.isFinite(rawValue)) return null;
+function readAnalogReading(
+  segment: Segment,
+  liveValue: number | undefined,
+  liveResolution: number | undefined,
+  storeValue: number | undefined,
+): { value: number; fromStoreFallback: boolean } | null {
+  if (liveValue !== undefined && Number.isFinite(liveValue)) {
+    const converted = convertRawToProfileValue(segment, liveValue, liveResolution);
+    if (converted !== null) return { value: converted, fromStoreFallback: false };
+  }
 
-  const interpretation = normalizeAnalogInputInterpretation(
-    segment.analogInterpretation,
-    segment.analogInputSource ?? "sensor",
-    segment.adcResolution,
-  );
+  if (storeValue !== undefined && Number.isFinite(storeValue)) {
+    const converted = convertRawToProfileValue(segment, storeValue, liveResolution);
+    if (converted !== null) return { value: converted, fromStoreFallback: true };
+  }
 
-  const value = analogInputRawToDisplayValue(rawValue, interpretation, segment.adcResolution);
+  return null;
+}
 
-  return Number.isFinite(value) ? value : null;
+function readDigitalReading(
+  pin: string,
+  liveDigital: number | undefined,
+  pinsState: Record<string, boolean>,
+): { value: 0 | 1; fromStoreFallback: boolean } | null {
+  if (liveDigital !== undefined && Number.isFinite(liveDigital)) {
+    return { value: liveDigital >= 0.5 ? 1 : 0, fromStoreFallback: false };
+  }
+
+  if (Object.hasOwn(pinsState, pin)) {
+    return { value: pinsState[pin] ? 1 : 0, fromStoreFallback: true };
+  }
+
+  return null;
 }
 
 /**
- * Collects local sensor history independently of the selected workspace.
- * Sampling is paused while hidden or disconnected, persists asynchronously to IndexedDB,
- * and never uploads telemetry.
+ * Collects local sensor history for both analog and digital input segments independently
+ * of the active workspace view. Works for both Local WebSocket and Online MQTT transports,
+ * pauses while hidden or disconnected, persists asynchronously to IndexedDB, and never
+ * uploads telemetry.
  */
 export default function SensorAnalyticsRecorder() {
   const [announcement, setAnnouncement] = useState("");
@@ -54,7 +74,7 @@ export default function SensorAnalyticsRecorder() {
     let pendingDelta: SensorHistory = {};
     let cancelPendingWrite: (() => void) | null = null;
     const clearedBeforeHydration = new Set<string>();
-    const lastSampledTelemetryAtBySensor = new Map<string, number>();
+    const lastSampledAtBySensor = new Map<string, number>();
 
     const flushPendingDelta = () => {
       if (cancelPendingWrite) {
@@ -62,9 +82,7 @@ export default function SensorAnalyticsRecorder() {
         cancelPendingWrite = null;
       }
 
-      const keys = Object.keys(pendingDelta);
-
-      if (keys.length === 0) return;
+      if (Object.keys(pendingDelta).length === 0) return;
 
       const batch = pendingDelta;
       pendingDelta = {};
@@ -72,9 +90,7 @@ export default function SensorAnalyticsRecorder() {
     };
 
     const scheduleDeltaWrite = () => {
-      if (cancelPendingWrite) {
-        cancelPendingWrite();
-      }
+      if (cancelPendingWrite) cancelPendingWrite();
 
       cancelPendingWrite = scheduleIdleTask(() => {
         cancelPendingWrite = null;
@@ -84,7 +100,6 @@ export default function SensorAnalyticsRecorder() {
 
     const syncExternalHistory = (event: Event) => {
       const detail = event instanceof CustomEvent ? event.detail : undefined;
-
       if (!detail) return;
 
       // SAFETY: SENSOR_HISTORY_UPDATED_EVENT always dispatches a SensorHistory record.
@@ -94,6 +109,7 @@ export default function SensorAnalyticsRecorder() {
         if (!Object.hasOwn(normalized, prevId)) {
           delete pendingDelta[prevId];
           clearedBeforeHydration.add(prevId);
+          lastSampledAtBySensor.delete(prevId);
         }
       }
 
@@ -106,46 +122,74 @@ export default function SensorAnalyticsRecorder() {
       if (!isHydrated || disposed) return;
 
       const state = useIoTStore.getState();
-
       if (!state.isPageVisible || document.visibilityState === "hidden") {
         setAnnouncement("ثبت تاریخچه هنگام پنهان بودن صفحه مکث شده است.");
-
         return;
       }
 
       if (!state.isLocalWebSocketConnected && !state.isMqttDeviceOnline) {
         setAnnouncement("برای ثبت خوانش تازه، اتصال سخت‌افزار لازم است.");
-
         return;
       }
 
       const now = Date.now();
-      const liveReadings = getSensorTelemetrySnapshot(now);
+      const liveAnalog = getSensorTelemetrySnapshot(now);
+      const liveDigital = getDigitalSensorTelemetrySnapshot(now);
       let next = history;
       let hasChanges = false;
 
       for (const segment of state.segments) {
-        if (segment.type !== "analog_input" || segment.isVirtual) continue;
-        const reading = liveReadings[segment.pin];
+        if (!isAnalyzableSensor(segment)) continue;
 
-        if (!reading || reading.at <= (lastSampledTelemetryAtBySensor.get(segment.id) ?? 0)) {
-          continue;
-        }
-
-        const value = readSensorValue(segment, reading.value);
-
-        if (value === null) continue;
+        const pin = segment.pin.trim();
+        if (!pin) continue;
 
         const previous = next[segment.id]?.at(-1);
 
-        if (previous && reading.at - previous.at < SAMPLE_INTERVAL_MS - 1000) continue;
+        if (segment.type === "input") {
+          const digital = readDigitalReading(pin, liveDigital[pin]?.value, state.pinsState);
+          if (!digital) continue;
 
-        const updated = appendSensorHistory(next, segment.id, value, reading.at);
+          // Record initial digital state once and every subsequent edge immediately,
+          // avoiding duplicate flat samples that would distort event counts.
+          if (previous && previous.value === digital.value) continue;
 
+          const sampleAt = Math.max(
+            digital.fromStoreFallback ? now : (liveDigital[pin]?.at ?? now),
+            previous ? previous.at + 1 : 0,
+          );
+          const updated = appendSensorHistory(next, segment.id, digital.value, sampleAt);
+          if (updated !== next) {
+            next = updated;
+            pendingDelta[segment.id] = updated[segment.id];
+            lastSampledAtBySensor.set(segment.id, sampleAt);
+            hasChanges = true;
+          }
+          continue;
+        }
+
+        const liveEntry = liveAnalog[pin];
+        const analog = readAnalogReading(
+          segment,
+          liveEntry?.value,
+          state.pinsPwmResolution[pin],
+          state.pinsAnalogValue[pin],
+        );
+        if (!analog) continue;
+
+        const candidateAt =
+          !analog.fromStoreFallback && liveEntry && liveEntry.at > (previous?.at ?? 0)
+            ? liveEntry.at
+            : now;
+
+        const lastAt = Math.max(previous?.at ?? 0, lastSampledAtBySensor.get(segment.id) ?? 0);
+        if (lastAt > 0 && candidateAt - lastAt < SAMPLE_INTERVAL_MS - 1000) continue;
+
+        const updated = appendSensorHistory(next, segment.id, analog.value, candidateAt);
         if (updated !== next) {
           next = updated;
           pendingDelta[segment.id] = updated[segment.id];
-          lastSampledTelemetryAtBySensor.set(segment.id, reading.at);
+          lastSampledAtBySensor.set(segment.id, candidateAt);
           hasChanges = true;
         }
       }
@@ -163,11 +207,37 @@ export default function SensorAnalyticsRecorder() {
 
     window.addEventListener(SENSOR_TELEMETRY_UPDATED_EVENT, sample);
 
+    // Subscribe directly to store changes so digital transitions, initial state_sync
+    // before telemetry events, and Local/MQTT connection transitions sample immediately.
+    let prevPinsState = useIoTStore.getState().pinsState;
+    let prevPinsAnalog = useIoTStore.getState().pinsAnalogValue;
+    let prevSegments = useIoTStore.getState().segments;
+    let prevLocal = useIoTStore.getState().isLocalWebSocketConnected;
+    let prevMqtt = useIoTStore.getState().isMqttDeviceOnline;
+
+    const unsubscribeStore = useIoTStore.subscribe((state) => {
+      if (
+        state.pinsState === prevPinsState &&
+        state.pinsAnalogValue === prevPinsAnalog &&
+        state.segments === prevSegments &&
+        state.isLocalWebSocketConnected === prevLocal &&
+        state.isMqttDeviceOnline === prevMqtt
+      ) {
+        return;
+      }
+
+      prevPinsState = state.pinsState;
+      prevPinsAnalog = state.pinsAnalogValue;
+      prevSegments = state.segments;
+      prevLocal = state.isLocalWebSocketConnected;
+      prevMqtt = state.isMqttDeviceOnline;
+      sample();
+    });
+
     void loadSensorHistory().then((loaded) => {
       if (disposed) return;
 
       const merged: SensorHistory = { ...loaded };
-
       for (const clearedId of clearedBeforeHydration) {
         delete merged[clearedId];
       }
@@ -210,6 +280,7 @@ export default function SensorAnalyticsRecorder() {
     return () => {
       disposed = true;
       stopSamplingInterval();
+      unsubscribeStore();
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pagehide", flushPendingDelta);
       window.removeEventListener(SENSOR_HISTORY_UPDATED_EVENT, syncExternalHistory);
