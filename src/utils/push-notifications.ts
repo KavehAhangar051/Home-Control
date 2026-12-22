@@ -158,7 +158,12 @@ async function sendWebPush(
 		privateKey: env.VAPID_PRIVATE_KEY!,
 	};
 	const payload = await buildPushPayload({
-		data: notification,
+		data: {
+			title: notification.title,
+			body: notification.body,
+			...(notification.tone ? { tone: notification.tone } : {}),
+			...(notification.source ? { source: notification.source } : {}),
+		},
 		options: { ttl: 3600, urgency: "high" },
 	}, subscription, vapid);
 	const response = await fetch(stored.endpoint, { ...payload, redirect: "error" });
