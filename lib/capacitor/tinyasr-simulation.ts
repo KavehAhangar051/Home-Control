@@ -1,0 +1,164 @@
+import { registerPlugin } from "@capacitor/core";
+import { isAndroidNativePlatform } from "./runtime";
+
+export interface ModelStatusInfo {
+  installed: boolean;
+  sizeBytes: number;
+  sha256: string;
+}
+
+export interface WakeWordStatus {
+  enabled: boolean;
+  phrase: string;
+  sensitivity: number;
+  activeMode: "DISABLED" | "DEDICATED_KWS" | "CUSTOM_PHRASE_VAD_GATED_ASR" | string;
+  higherStandbyPowerExpected: boolean;
+}
+
+export interface SpeakerPlaceholderStatus {
+  status: "coming_soon" | string;
+  enabled: boolean;
+}
+
+export interface SimulatedProposal {
+  commandText: string;
+  finalTranscript: string;
+  wakeMode: string;
+  language: string;
+  confidence: number;
+  timestampNs: number;
+}
+
+export interface TinyAsrSimulationStatus {
+  running: boolean;
+  simulatedOnly: boolean;
+  engine: string;
+  modelId: string;
+  framesProcessed: number;
+  lastErrorCode: string;
+  state: string;
+  lastPartialTranscript: string;
+  lastFinalTranscript: string;
+  lastRejectReason: string;
+  wakeOnlyCount: number;
+  falseWakeFilteredCount: number;
+  asrModel: ModelStatusInfo;
+  vadModel: ModelStatusInfo;
+  wakeWord: WakeWordStatus;
+  speakerVerification: SpeakerPlaceholderStatus;
+  simulatedProposals: SimulatedProposal[];
+}
+
+export interface WakeWordConfigResult extends TinyAsrSimulationStatus {
+  valid: boolean;
+  validationError: string;
+  shortPhraseWarning: boolean;
+}
+
+interface TinyAsrSimulationPluginInterface {
+  getStatus(): Promise<TinyAsrSimulationStatus>;
+  setWakeWordConfig(options: {
+    enabled: boolean;
+    phrase: string;
+    sensitivity: number;
+  }): Promise<WakeWordConfigResult>;
+  importAsrModel(): Promise<TinyAsrSimulationStatus>;
+  importVadModel(options?: { expectedSha256?: string }): Promise<TinyAsrSimulationStatus>;
+  startSimulation(): Promise<TinyAsrSimulationStatus>;
+  stopSimulation(): Promise<TinyAsrSimulationStatus>;
+  clearSimulatedLog(): Promise<TinyAsrSimulationStatus>;
+}
+
+let cachedPlugin: TinyAsrSimulationPluginInterface | null = null;
+
+export function isAndroidTinyAsrAvailable(): boolean {
+  return isAndroidNativePlatform();
+}
+
+function getPlugin(): TinyAsrSimulationPluginInterface | null {
+  if (!isAndroidTinyAsrAvailable()) {
+    return null;
+  }
+
+  if (!cachedPlugin) {
+    cachedPlugin = registerPlugin<TinyAsrSimulationPluginInterface>("TinyAsrSimulation");
+  }
+
+  return cachedPlugin;
+}
+
+export async function getTinyAsrSimulationStatus(): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.getStatus();
+}
+
+export async function saveTinyAsrWakeWordConfig(options: {
+  enabled: boolean;
+  phrase: string;
+  sensitivity: number;
+}): Promise<WakeWordConfigResult | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.setWakeWordConfig(options);
+}
+
+export async function importTinyAsrModelFile(): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.importAsrModel();
+}
+
+export async function importTinyAsrVadFile(
+  expectedSha256?: string,
+): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.importVadModel(expectedSha256 ? { expectedSha256 } : {});
+}
+
+export async function startTinyAsrSimulation(): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.startSimulation();
+}
+
+export async function stopTinyAsrSimulation(): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.stopSimulation();
+}
+
+export async function clearTinyAsrSimulatedLog(): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.clearSimulatedLog();
+}
