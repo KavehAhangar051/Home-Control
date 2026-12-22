@@ -9,6 +9,10 @@ import { prepareWakeWord, prepareWakeWordUnitTests } from "./native/wake-word.mj
 import { prepareSileroVadRust, prepareSileroVadRustUnitTests } from "./native/silero-vad-rust.mjs";
 import { prepareTinyAsrEngine, prepareTinyAsrEngineUnitTests } from "./native/tinyasr-engine.mjs";
 import { prepareVoiceOrchestrator, prepareVoiceOrchestratorUnitTests } from "./native/voice-orchestrator.mjs";
+import {
+  prepareTinyAsrModelManager,
+  prepareTinyAsrModelManagerUnitTests,
+} from "./native/tinyasr-model-manager.mjs";
 import { prepareNativePermissionsPlugin } from "./native/android-runtime-permissions.mjs";
 import { prepareAnimatedIconWidget } from "./native/animated-icon-widget.mjs";
 import { prepareAppIconManifestAndAssets, prepareAppIconPlugin } from "./native/app-icon.mjs";
@@ -93,6 +97,11 @@ async function prepareMainActivity() {
   );
   await prepareVoiceOrchestrator(path.dirname(activityPath), packageName);
   await prepareVoiceOrchestratorUnitTests(
+    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
+    packageName,
+  );
+  await prepareTinyAsrModelManager(path.dirname(activityPath), packageName);
+  await prepareTinyAsrModelManagerUnitTests(
     path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
     packageName,
   );
@@ -283,6 +292,18 @@ async function prepareMainActivity() {
     source = source.replace(
       appIconPluginRegistration,
       appIconPluginRegistration + "\n" + kotlinVoicePluginRegistration,
+    );
+  }
+
+  const tinyAsrSimulationPluginRegistration =
+    "        registerPlugin(TinyAsrSimulationPlugin.class);";
+  if (!source.includes(tinyAsrSimulationPluginRegistration)) {
+    if (!source.includes(kotlinVoicePluginRegistration)) {
+      throw new Error("MainActivity is missing the Kotlin voice plugin registration.");
+    }
+    source = source.replace(
+      kotlinVoicePluginRegistration,
+      kotlinVoicePluginRegistration + "\n" + tinyAsrSimulationPluginRegistration,
     );
   }
 
