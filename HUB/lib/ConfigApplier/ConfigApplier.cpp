@@ -192,11 +192,9 @@ bool applyIncrementalSegment(const SegmentConfig& incoming, SegmentReconcileCont
     searchMask &= (searchMask - 1ULL);
     if ((context.matchedMask & (1ULL << index)) != 0ULL) continue;
 
-    SegmentConfig candidate;
-    if (!context.pinManager->exportConfigSegmentAt(index, candidate)) continue;
-    if (strcmp(candidate.id, incoming.id) == 0 || candidate.pin == incoming.pin) {
+    if (!context.pinManager->exportConfigSegmentAt(index, previous)) continue;
+    if (strcmp(previous.id, incoming.id) == 0 || previous.pin == incoming.pin) {
       matchedIndex = index;
-      previous = candidate;
       break;
     }
   }
