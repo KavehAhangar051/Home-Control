@@ -73,6 +73,22 @@ describe("Phase 6: offline model manager and simulation plugin contract", () => 
     assert.match(prepareScript, /TinyAsrSimulationPlugin\.class/);
   });
 
+  it("removes synchronized from stopSimulation and caches model SHA-256", async () => {
+    const { root, files } = await generateSources();
+
+    try {
+      const controller = files.get("TinyAsrSimulationController.java");
+      assert.doesNotMatch(controller, /public synchronized void stopSimulation/);
+      assert.match(controller, /public void stopSimulation\(\)/);
+      const manager = files.get("TinyAsrModelManager.java");
+      assert.match(manager, /hashCache/);
+      assert.match(manager, /lastModified\(\)/);
+      assert.match(manager, /hashCache\.clear\(\)/);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("generates all 3 JUnit tests in TinyAsrModelManagerTest", async () => {
     const { root, unitTest } = await generateSources();
 

@@ -15,7 +15,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 public final class TinyAsrModelManager {
@@ -71,7 +73,20 @@ public final class TinyAsrModelManager {
         }
     }
 
+    private static final class CachedHash {
+        final long sizeBytes;
+        final long lastModifiedMs;
+        final String sha256Hex;
+
+        CachedHash(long sizeBytes, long lastModifiedMs, String sha256Hex) {
+            this.sizeBytes = sizeBytes;
+            this.lastModifiedMs = lastModifiedMs;
+            this.sha256Hex = sha256Hex;
+        }
+    }
+
     private final File modelsDir;
+    private final Map<String, CachedHash> hashCache = new HashMap<>();
 
     public TinyAsrModelManager(File appFilesDir) {
         if (appFilesDir == null) {
@@ -164,6 +179,7 @@ public final class TinyAsrModelManager {
                 }
             }
             committed = true;
+            hashCache.put(fileName, new CachedHash(totalBytes, target.lastModified(), actualSha256));
             return new InstalledModelInfo(true, totalBytes, actualSha256);
         } catch (IOException error) {
             throw new TinyAsrUnavailableException("model_io_error", "Failed writing model file", error);
@@ -217,6 +233,7 @@ public final class TinyAsrModelManager {
     }
 
     public synchronized void deleteAllModels() {
+        hashCache.clear();
         if (!modelsDir.exists()) {
             return;
         }
@@ -241,8 +258,15 @@ public final class TinyAsrModelManager {
             return new InstalledModelInfo(false, 0L, "");
         }
         try {
+            long size = target.length();
+            long modified = target.lastModified();
+            CachedHash cached = hashCache.get(fileName);
+            if (cached != null && cached.sizeBytes == size && cached.lastModifiedMs == modified) {
+                return new InstalledModelInfo(true, size, cached.sha256Hex);
+            }
             String sha = hashFile(target, maxBytes);
-            return new InstalledModelInfo(true, target.length(), sha);
+            hashCache.put(fileName, new CachedHash(size, modified, sha));
+            return new InstalledModelInfo(true, size, sha);
         } catch (IOException error) {
             return new InstalledModelInfo(false, 0L, "");
         }
@@ -510,16 +534,20 @@ public final class TinyAsrSimulationController {
         }
     }
 
-    public synchronized void stopSimulation() {
-        stopRequested.set(true);
-        AudioRecordOwner owner = this.audioOwner;
-        if (owner != null) {
-            owner.close();
+    public void stopSimulation() {
+        AudioRecordOwner ownerToClose;
+        Thread threadToJoin;
+        synchronized (this) {
+            stopRequested.set(true);
+            ownerToClose = this.audioOwner;
+            threadToJoin = this.workerThread;
         }
-        Thread thread = this.workerThread;
-        if (thread != null) {
+        if (ownerToClose != null) {
+            ownerToClose.close();
+        }
+        if (threadToJoin != null && threadToJoin != Thread.currentThread()) {
             try {
-                thread.join(1000L);
+                threadToJoin.join(1000L);
             } catch (InterruptedException ignored) {
                 Thread.currentThread().interrupt();
             }
@@ -899,6 +927,40 @@ public class TinyAsrModelManagerTest {
 
             File[] remaining = manager.modelsDir().listFiles();
             assertTrue(remaining == null || remaining.length == 0);
+        } finally {
+            deleteTree(root);
+        }
+    }
+
+    @Test
+    public void hashCacheReturnsStableDigestAndIsClearedOnDelete() throws Exception {
+        File root = makeTempDir("tinyasr-mm-cache-");
+        try {
+            TinyAsrModelManager manager = new TinyAsrModelManager(root);
+            byte[] first = "cache-first-payload".getBytes(StandardCharsets.UTF_8);
+            String firstSha = StandaloneSileroVad.sha256Hex(first);
+            manager.installFromStream(
+                    new ByteArrayInputStream(first),
+                    TinyAsrModelManager.VAD_FILE_NAME,
+                    first.length,
+                    firstSha,
+                    1024L
+            );
+            assertEquals(firstSha, manager.status().vad().sha256Hex());
+            assertEquals(firstSha, manager.status().vad().sha256Hex());
+
+            manager.deleteAllModels();
+            assertFalse(manager.status().vad().isInstalled());
+
+            byte[] second = "cache-second-payload".getBytes(StandardCharsets.UTF_8);
+            manager.installFromStream(
+                    new ByteArrayInputStream(second),
+                    TinyAsrModelManager.VAD_FILE_NAME,
+                    second.length,
+                    StandaloneSileroVad.sha256Hex(second),
+                    1024L
+            );
+            assertEquals(StandaloneSileroVad.sha256Hex(second), manager.status().vad().sha256Hex());
         } finally {
             deleteTree(root);
         }
