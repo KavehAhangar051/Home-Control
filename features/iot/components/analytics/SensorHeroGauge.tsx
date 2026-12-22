@@ -170,7 +170,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
           </div>
           <p className="truncate text-[11px] text-text-muted">
             {group} ·{" "}
-            <bdi dir="ltr" className="font-mono tabular-nums">
+            <bdi dir="ltr" className="font-sans tabular-nums">
               GPIO {pin}
             </bdi>
           </p>
@@ -233,7 +233,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
                 y={-4}
                 fontSize={24}
                 color="var(--foreground)"
-                font="rounded"
+                font="sans"
                 weight="semibold"
                 decimals={0}
               />
@@ -292,27 +292,27 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
     <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs @sm/sensor-gauge:grid-cols-3">
       <div>
         <dt className="text-[11px] text-text-muted">بازه</dt>
-        <dd className="mt-0.5 font-mono font-medium tabular-nums text-text-primary" dir="ltr">
+        <dd className="mt-0.5 font-sans font-medium tabular-nums text-text-primary" dir="ltr">
           {formatSensorNumber(profile.min, profile.decimals)}–
           {formatSensorNumber(profile.max, profile.decimals)} {profile.unit}
         </dd>
       </div>
       <div>
         <dt className="text-[11px] text-text-muted">دقت ADC</dt>
-        <dd className="mt-0.5 font-mono font-medium tabular-nums text-text-primary" dir="ltr">
+        <dd className="mt-0.5 font-sans font-medium tabular-nums text-text-primary" dir="ltr">
           {profile.resolution}-bit
         </dd>
       </div>
       <div>
         <dt className="text-[11px] text-text-muted">نمونه‌برداری</dt>
-        <dd className="mt-0.5 font-mono font-medium tabular-nums text-text-primary" dir="ltr">
+        <dd className="mt-0.5 font-sans font-medium tabular-nums text-text-primary" dir="ltr">
           {sampleSec}s
         </dd>
       </div>
       {voltageValue !== null && (
         <div>
           <dt className="text-[11px] text-text-muted">ولتاژ</dt>
-          <dd className="mt-0.5 font-mono font-medium tabular-nums text-text-primary" dir="ltr">
+          <dd className="mt-0.5 font-sans font-medium tabular-nums text-text-primary" dir="ltr">
             {voltageValue} V
           </dd>
         </div>
@@ -320,7 +320,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
       {profile.highThreshold !== null && (
         <div>
           <dt className="text-[11px] text-text-muted">آستانه سخت‌افزار</dt>
-          <dd className="mt-0.5 font-mono font-medium tabular-nums text-text-primary" dir="ltr">
+          <dd className="mt-0.5 font-sans font-medium tabular-nums text-text-primary" dir="ltr">
             {formatSensorNumber(profile.lowThreshold ?? 0, profile.decimals)}–
             {formatSensorNumber(profile.highThreshold, profile.decimals)}
           </dd>
@@ -357,13 +357,13 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
 
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex items-baseline gap-1.5" dir="ltr">
-            <span className="font-mono text-4xl font-bold tracking-tight tabular-nums text-text-primary">
+            <span className="font-sans text-4xl font-bold tracking-tight tabular-nums text-text-primary">
               {formattedReading}
             </span>
             <span className="text-base font-medium text-text-secondary">{profile.unit}</span>
           </div>
           {rawAdcValue !== null && (
-            <span className="font-mono text-xs tabular-nums text-text-muted" dir="ltr">
+            <span className="font-sans text-xs tabular-nums text-text-muted" dir="ltr">
               {Math.round(rawAdcValue)} / {profile.maxAdc}
             </span>
           )}
@@ -514,7 +514,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
               y={-2}
               fontSize={valueFontSize}
               color="var(--foreground)"
-              font="rounded"
+              font="sans"
               weight="semibold"
               decimals={profile.decimals}
             />
@@ -532,7 +532,7 @@ export const SensorHeroGauge = memo(function SensorHeroGauge({
         </div>
 
         <div className="space-y-3 border-t border-border-color pt-3 @md/sensor-gauge:border-s @md/sensor-gauge:border-t-0 @md/sensor-gauge:ps-5 @md/sensor-gauge:pt-0">
-          <p className="font-mono text-3xl font-bold tabular-nums text-text-primary" dir="ltr">
+          <p className="font-sans text-3xl font-bold tabular-nums text-text-primary" dir="ltr">
             {formattedReading}
             <span className="ms-1.5 text-sm font-medium text-text-secondary">{profile.unit}</span>
           </p>

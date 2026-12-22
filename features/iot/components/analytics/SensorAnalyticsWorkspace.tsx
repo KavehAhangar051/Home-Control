@@ -214,14 +214,22 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   const thresholdsVersionRef = useRef(0);
 
   useEffect(() => {
-    const refreshLiveReadings = () => setReferenceNow(Date.now());
-    window.addEventListener(SENSOR_TELEMETRY_UPDATED_EVENT, refreshLiveReadings);
-    const refreshInterval = window.setInterval(refreshLiveReadings, 30_000);
-    refreshLiveReadings();
+    let throttleTimer: number | null = null;
+    const scheduleRefresh = () => {
+      if (throttleTimer !== null) return;
+      throttleTimer = window.setTimeout(() => {
+        throttleTimer = null;
+        setReferenceNow(Date.now());
+      }, 1000);
+    };
+
+    window.addEventListener(SENSOR_TELEMETRY_UPDATED_EVENT, scheduleRefresh);
+    const refreshInterval = window.setInterval(() => setReferenceNow(Date.now()), 30_000);
 
     return () => {
-      window.removeEventListener(SENSOR_TELEMETRY_UPDATED_EVENT, refreshLiveReadings);
+      window.removeEventListener(SENSOR_TELEMETRY_UPDATED_EVENT, scheduleRefresh);
       window.clearInterval(refreshInterval);
+      if (throttleTimer !== null) window.clearTimeout(throttleTimer);
     };
   }, []);
 
@@ -282,6 +290,17 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   );
 
   const windowStartFallback = referenceNow - selectedRange.seconds * 1000;
+
+  const windowedHistoryBySensor = useMemo(() => {
+    const map: Record<string, readonly SensorHistoryPoint[]> = {};
+    for (let i = 0; i < allSensors.length; i += 1) {
+      const id = allSensors[i].id;
+      const list = history[id];
+      map[id] =
+        list && list.length > 0 ? list.filter((p) => p.at >= windowStartFallback) : EMPTY_POINTS;
+    }
+    return map;
+  }, [allSensors, history, windowStartFallback]);
   const selectedSensorIdResolved = selectedSensor?.id ?? "";
   const allPoints = useMemo(
     () =>
@@ -487,8 +506,6 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     );
   }
 
-  const connectionLabel = isLocalConnected ? "محلی" : isMqttOnline ? "آنلاین" : "آفلاین";
-
   const rangeTabs = (
     <fieldset className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-border-color bg-card-bg p-0.5 text-xs">
       <legend className="sr-only">بازه زمانی</legend>
@@ -530,23 +547,6 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
           <h1 className="heading-page truncate">
             {selectedSensor ? selectedSensor.title || `سنسور ${selectedPin}` : "تحلیل سنسورها"}
           </h1>
-          <span
-            className={cn(
-              "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium",
-              connectionOnline
-                ? "border-success/35 bg-success/10 text-success"
-                : "border-border-color bg-card-bg text-text-muted",
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "size-1.5 rounded-full",
-                connectionOnline ? "bg-success" : "bg-text-muted",
-              )}
-            />
-            {connectionLabel}
-          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -670,8 +670,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
             const profile = profilesById[sensor.id];
             if (!profile) return null;
 
-            const rawHistory = history[sensor.id] ?? EMPTY_POINTS;
-            const windowedPoints = rawHistory.filter((p) => p.at >= windowStartFallback);
+            const windowedPoints = windowedHistoryBySensor[sensor.id] ?? EMPTY_POINTS;
             const liveVal = getLiveSensorValues(sensor).display;
             const fallbackVal = analyticsSummary.latestBySensorId[sensor.id] ?? null;
 

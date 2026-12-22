@@ -261,32 +261,64 @@ function toSegmentSnapshots(segments: readonly MacroSegmentSnapshot[]): MacroSeg
 }
 
 /**
+ * Copies a potentially pooled or detached `mqtt.js` Buffer/Uint8Array into a
+ * fresh standalone `Uint8Array` so worker transfer never throws `RangeError`.
+ */
+function clonePayloadSafely(payload: Uint8Array): Uint8Array | null {
+  try {
+    if (!payload || typeof payload.byteLength !== "number") return null;
+    const len = payload.byteLength;
+    if (len < 0) return null;
+    if (len === 0) return new Uint8Array(0);
+
+    const bufferLen = payload.buffer?.byteLength ?? 0;
+    const offset = payload.byteOffset ?? 0;
+    if (offset < 0 || offset + len > bufferLen) return null;
+
+    const copy = new Uint8Array(len);
+    copy.set(new Uint8Array(payload.buffer, offset, len));
+    return copy;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Parses an ESP32 MQTT LWT/Status frame inside the dedicated IoT Web Worker
  * using a transferable payload copy, falling back synchronously if Workers are unavailable.
  */
 export function parseMqttStatusInWorker(payload: Uint8Array): Promise<ParsedMqttStatusMessage> {
+  const safeCopy = clonePayloadSafely(payload);
+  if (!safeCopy) {
+    return Promise.resolve({ kind: "ignored" });
+  }
+
   const worker = getIotComputeWorker();
 
   if (!worker) {
-    return Promise.resolve(parseMqttStatusMessage(payload));
+    return Promise.resolve(parseMqttStatusMessage(safeCopy));
   }
 
-  const copy = payload.slice();
+  const workerPayload = safeCopy.slice();
   const id = nextRequestId++;
 
   return new Promise<ParsedMqttStatusMessage>((resolve) => {
     pendingRequests.set(id, {
       kind: "parse_mqtt_status",
       resolve,
-      fallback: () => parseMqttStatusMessage(payload),
+      fallback: () => parseMqttStatusMessage(safeCopy),
     });
 
     try {
-      const message: IotComputeWorkerRequest = { id, kind: "parse_mqtt_status", payload: copy };
-      worker.postMessage(message, [copy.buffer]);
+      const message: IotComputeWorkerRequest = {
+        id,
+        kind: "parse_mqtt_status",
+        payload: workerPayload,
+      };
+      worker.postMessage(message, [workerPayload.buffer]);
     } catch {
       pendingRequests.delete(id);
-      resolve(parseMqttStatusMessage(payload));
+      resolve(parseMqttStatusMessage(safeCopy));
     }
   });
 }
@@ -296,28 +328,37 @@ export function parseMqttStatusInWorker(payload: Uint8Array): Promise<ParsedMqtt
  * using a transferable payload copy while preserving FIFO message order.
  */
 export function parseMqttStateInWorker(payload: Uint8Array): Promise<ParsedMqttStateMessage> {
+  const safeCopy = clonePayloadSafely(payload);
+  if (!safeCopy) {
+    return Promise.resolve({ kind: "ignored" });
+  }
+
   const worker = getIotComputeWorker();
 
   if (!worker) {
-    return Promise.resolve(parseMqttStateMessage(payload));
+    return Promise.resolve(parseMqttStateMessage(safeCopy));
   }
 
-  const copy = payload.slice();
+  const workerPayload = safeCopy.slice();
   const id = nextRequestId++;
 
   return new Promise<ParsedMqttStateMessage>((resolve) => {
     pendingRequests.set(id, {
       kind: "parse_mqtt_state",
       resolve,
-      fallback: () => parseMqttStateMessage(payload),
+      fallback: () => parseMqttStateMessage(safeCopy),
     });
 
     try {
-      const message: IotComputeWorkerRequest = { id, kind: "parse_mqtt_state", payload: copy };
-      worker.postMessage(message, [copy.buffer]);
+      const message: IotComputeWorkerRequest = {
+        id,
+        kind: "parse_mqtt_state",
+        payload: workerPayload,
+      };
+      worker.postMessage(message, [workerPayload.buffer]);
     } catch {
       pendingRequests.delete(id);
-      resolve(parseMqttStateMessage(payload));
+      resolve(parseMqttStateMessage(safeCopy));
     }
   });
 }

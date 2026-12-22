@@ -68,7 +68,7 @@ export function SensorThresholdEditor({
             dir="ltr"
             aria-invalid={minInvalid || undefined}
             aria-describedby={`${editorId}-help ${editorId}-min-error`}
-            className="min-h-11 text-left font-mono tabular-nums"
+            className="min-h-11 text-left font-sans tabular-nums"
           />
           <p
             id={`${editorId}-min-error`}
@@ -88,7 +88,7 @@ export function SensorThresholdEditor({
             dir="ltr"
             aria-invalid={maxInvalid || undefined}
             aria-describedby={`${editorId}-help ${editorId}-max-error`}
-            className="min-h-11 text-left font-mono tabular-nums"
+            className="min-h-11 text-left font-sans tabular-nums"
           />
           <p
             id={`${editorId}-max-error`}
