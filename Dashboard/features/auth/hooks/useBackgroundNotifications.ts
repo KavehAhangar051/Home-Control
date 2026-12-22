@@ -438,12 +438,12 @@ export async function disableBackgroundNotifications(): Promise<void> {
   publish({ busy: true, message: "در حال غیرفعال‌سازی اعلان پس‌زمینه…" });
 
   try {
-    setBackgroundPushOptIn(false);
     if (isAndroidNativeRuntime()) {
-      if (!hasBackgroundPushOptIn() && !pendingAndroidToken) return;
       const plugin = await ensureNativePlugin();
-      if (pendingAndroidToken && hasCloudSession()) {
-        await removeAndroidPushToken(pendingAndroidToken);
+      const token = pendingAndroidToken;
+      if (token && hasCloudSession()) {
+        const removed = await removeAndroidPushToken(token);
+        if (!removed.ok) throw new Error(removed.error);
       }
       await plugin.unregister();
       pendingAndroidToken = null;
@@ -452,11 +452,15 @@ export async function disableBackgroundNotifications(): Promise<void> {
       const registration = await navigator.serviceWorker.getRegistration(scope.href);
       const subscription = await registration?.pushManager.getSubscription();
       if (subscription) {
-        if (hasCloudSession()) await removeBrowserPushSubscription(subscription.endpoint);
+        if (hasCloudSession()) {
+          const removed = await removeBrowserPushSubscription(subscription.endpoint);
+          if (!removed.ok) throw new Error(removed.error);
+        }
         await subscription.unsubscribe();
       }
     }
 
+    setBackgroundPushOptIn(false);
     publish({
       enabled: false,
       busy: false,
@@ -464,13 +468,11 @@ export async function disableBackgroundNotifications(): Promise<void> {
     });
   } catch (error) {
     publish({
-      enabled: false,
       busy: false,
       message: error instanceof Error ? error.message : "غیرفعال‌سازی اعلان پس‌زمینه ناموفق بود.",
     });
   }
 }
-
 
 export async function revokeCurrentDevicePushSubscription(): Promise<void> {
   if (!hasCloudSession()) {
