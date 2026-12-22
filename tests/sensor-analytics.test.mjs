@@ -345,8 +345,11 @@ describe("Sensor kind profiles & digital analytics", () => {
     };
     const resProfile = resolveSensorProfile(resistor);
     assert.equal(resProfile.kind, "resistor");
-    assert.equal(resProfile.unit, "%");
-    assert.equal(convertRawToProfileValue(resistor, 4095), 100);
+    // Resistors stay on the raw ADC scale, like the firmware range rules.
+    assert.equal(resProfile.unit, "ADC");
+    assert.equal(resProfile.max, 4095);
+    assert.equal(convertRawToProfileValue(resistor, 4095), 4095);
+    assert.equal(convertRawToProfileValue(resistor, 1024), 1024);
 
     const pir = {
       id: "d1",

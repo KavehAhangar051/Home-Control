@@ -15,13 +15,7 @@ import type { SensorHistoryPoint } from "./sensorAnalytics";
 export type SensorCategory = "analog" | "digital";
 
 export type SensorKind =
-  | "lm35"
-  | "ldr"
-  | "analog_raw"
-  | "resistor"
-  | "pir"
-  | "digital_sensor"
-  | "digital_switch";
+  "lm35" | "ldr" | "analog_raw" | "resistor" | "pir" | "digital_sensor" | "digital_switch";
 
 export interface SensorZoneRange {
   min: number;
@@ -79,7 +73,8 @@ export interface EventBucket {
 export interface AnalogBucket {
   startAt: number;
   endAt: number;
-  average: number;
+  /** `null` when the bucket holds no sample, so charts can leave a real gap. */
+  average: number | null;
   count: number;
 }
 
@@ -127,7 +122,7 @@ export function buildAnalogAverageBuckets(
   return Array.from({ length: safeBuckets }, (_, idx) => ({
     startAt: windowStart + idx * bucketMs,
     endAt: windowStart + (idx + 1) * bucketMs,
-    average: counts[idx] > 0 ? Math.round((sums[idx] / counts[idx]) * 100) / 100 : 0,
+    average: counts[idx] > 0 ? Math.round((sums[idx] / counts[idx]) * 100) / 100 : null,
     count: counts[idx],
   }));
 }
@@ -172,9 +167,10 @@ function convertBoundToProfileValue(
   resolution: number,
   maxAdc: number,
 ): number {
-  if (source === "resistor") {
-    return Math.round((Math.min(maxAdc, Math.max(0, rawAdc)) / Math.max(1, maxAdc)) * 100);
-  }
+  // Resistors stay on the raw ADC scale, exactly like the hardware range rules
+  // that decide them, so a threshold means the same thing in firmware and here.
+  if (source === "resistor") return Math.min(maxAdc, Math.max(0, rawAdc));
+
   return analogInputRawToDisplayValue(rawAdc, interpretation, resolution);
 }
 
@@ -288,13 +284,15 @@ export function resolveSensorProfile(segment: Segment, liveResolution?: number):
   };
 
   if (source === "resistor") {
+    // The interpretation spec keeps resistors on the raw ADC scale: the segment
+    // card, the analytics gauge, and the firmware rules all speak ADC.
     return {
       category: "analog",
       kind: "resistor",
-      kindLabel: "مقاومت",
-      unit: "%",
+      kindLabel: "مقاومت · ADC",
+      unit: "ADC",
       min: 0,
-      max: 100,
+      max: maxAdc,
       decimals: 0,
       resolution,
       maxAdc,
@@ -302,9 +300,7 @@ export function resolveSensorProfile(segment: Segment, liveResolution?: number):
       inactiveLabel: "غیرفعال",
       isCalibratedLdr: false,
       ...baseAngles,
-      gaugeStartAngle: 40,
-      gaugeEndAngle: 320,
-      gaugeTickCount: 20,
+      gaugeTickCount: 16,
       gaugeCutoffs: [],
     };
   }
@@ -398,8 +394,8 @@ export function convertRawToProfileValue(
 
   if (source === "resistor") {
     const maxAdc = getAdcMaxValue(resolution);
-    const pct = (Math.min(maxAdc, Math.max(0, rawValue)) / maxAdc) * 100;
-    return Number.isFinite(pct) ? Math.round(pct) : null;
+
+    return Math.min(maxAdc, Math.max(0, Math.round(rawValue)));
   }
 
   const interpretation = normalizeAnalogInputInterpretation(

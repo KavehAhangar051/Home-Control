@@ -7,6 +7,10 @@ export interface DashboardChartColors {
   accent: string;
   accentSecondary: string;
   success: string;
+  /** Theme border, used for chart grid lines. */
+  border: string;
+  /** Theme muted text, used for axis labels. */
+  muted: string;
   fontFamily: string;
 }
 
@@ -23,6 +27,26 @@ function readTokenColor(token: string, fallback: string): string {
   ctx.fillStyle = fallback;
   ctx.fillStyle = raw;
   return ctx.fillStyle;
+}
+
+/**
+ * Chart strokes are painted by canvas, which never inherits theme classes, so a
+ * token sampled before the theme applied — or one that resolves to a CSS variable
+ * reference — would leave a white line on a white card. Lightness is checked
+ * against the active mode and a readable accent is substituted when it fails.
+ */
+function ensureSeriesContrast(color: string, isDark: boolean, fallback: string): string {
+  const match = /^#([0-9a-f]{6})$/i.exec(color.trim());
+  if (!match) return fallback;
+
+  const value = Number.parseInt(match[1], 16);
+  const red = ((value >> 16) & 255) / 255;
+  const green = ((value >> 8) & 255) / 255;
+  const blue = (value & 255) / 255;
+  const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  const hasContrast = isDark ? luminance > 0.45 : luminance < 0.75;
+
+  return hasContrast ? color : fallback;
 }
 
 function readActiveFontFamily(): string {
@@ -47,10 +71,18 @@ export function useDashboardChartColors(): DashboardChartColors {
     void accent4;
     void selectedFont;
 
+    const accentFallback = isDark ? "#ededed" : "#141415";
+
     return {
-      accent: readTokenColor("--accent3", isDark ? "#ededed" : "#141415"),
+      accent: ensureSeriesContrast(
+        readTokenColor("--accent3", accentFallback),
+        isDark,
+        accentFallback,
+      ),
       accentSecondary: readTokenColor("--accent4", "#60a5fa"),
       success: readTokenColor("--success", "#22c55e"),
+      border: readTokenColor("--border-color", isDark ? "#262626" : "#e5e5e5"),
+      muted: readTokenColor("--text-muted", isDark ? "#8f8f8f" : "#6b6b6b"),
       fontFamily: readActiveFontFamily(),
     };
   }, [accent3, accent4, isDark, selectedFont]);

@@ -7,7 +7,7 @@ import {
   Thermometer,
 } from "@/components/ui/dashboard-direct-icons";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { Zone } from "@/components/gauge";
+import { resolveAnalogDisplay, type AnalogDisplay } from "@/features/iot/components/analog-display";
 import { Card, CardContent } from "@/components/ui/card";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
@@ -30,7 +30,7 @@ import { SensorHeroGauge } from "./SensorHeroGauge";
 import { SensorOverviewCard } from "./SensorOverviewCard";
 import { SensorFilterBar, type SensorFilterId, SensorSwitcher } from "./SensorSwitcher";
 import { SensorThresholdEditor } from "./SensorThresholdEditor";
-import { SensorTrendCard, type SensorTrendThresholdRef } from "./SensorTrendCard";
+import { SensorTrendCard } from "./SensorTrendCard";
 import {
   normalizeSensorHistory,
   SENSOR_HISTORY_UPDATED_EVENT,
@@ -129,6 +129,17 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     return map;
   }, [allSensors, pinsPwmResolution]);
 
+  // One shared display model per sensor: the same object the segment card builds,
+  // so the overview tile, the detail gauge, and the card cannot disagree.
+  const displaysById = useMemo(() => {
+    const map: Record<string, AnalogDisplay> = {};
+    for (let i = 0; i < allSensors.length; i += 1) {
+      const sensor = allSensors[i];
+      map[sensor.id] = resolveAnalogDisplay(sensor, pinsPwmResolution[sensor.pin.trim()]);
+    }
+    return map;
+  }, [allSensors, pinsPwmResolution]);
+
   const hasAnalog = useMemo(
     () => allSensors.some((s) => profilesById[s.id]?.category === "analog"),
     [allSensors, profilesById],
@@ -149,6 +160,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   );
 
   const selectedProfile = selectedSensor ? profilesById[selectedSensor.id] : undefined;
+  const selectedDisplay = selectedSensor ? displaysById[selectedSensor.id] : undefined;
   const selectedPin = selectedSensor?.pin.trim() ?? "";
 
   const liveAnalogReadings = useMemo(
@@ -378,44 +390,20 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
       ? getThresholdState(latestValue, selectedThreshold)
       : "unset";
 
-  const thresholdZones = useMemo<Zone[]>(() => {
-    if (selectedProfile?.category !== "analog") return [];
-    const min = selectedThreshold?.min;
-    const max = selectedThreshold?.max;
-    if (min == null && max == null) return [];
-
-    const zones: Zone[] = [];
-    if (min != null && min > selectedProfile.min && min < selectedProfile.max) {
-      zones.push({ to: min, color: "var(--warning)" });
-    }
-    if (max != null && max > selectedProfile.min && max < selectedProfile.max) {
-      zones.push({ to: max, color: "var(--success)" });
-      zones.push({ to: selectedProfile.max, color: "var(--destructive)" });
-    } else {
-      zones.push({ to: selectedProfile.max, color: "var(--success)" });
-    }
-    return zones;
-  }, [selectedProfile, selectedThreshold?.max, selectedThreshold?.min]);
-
-  const thresholdLines = useMemo<SensorTrendThresholdRef[]>(() => {
-    if (selectedProfile?.category !== "analog") return [];
-    const lines: SensorTrendThresholdRef[] = [];
-    if (selectedThreshold?.max != null) {
-      lines.push({
-        value: selectedThreshold.max,
-        label: `حداکثر ${formatSensorNumber(selectedThreshold.max, selectedProfile.decimals)}`,
-        kind: "max",
-      });
-    }
-    if (selectedThreshold?.min != null) {
-      lines.push({
-        value: selectedThreshold.min,
-        label: `حداقل ${formatSensorNumber(selectedThreshold.min, selectedProfile.decimals)}`,
-        kind: "min",
-      });
-    }
-    return lines;
-  }, [selectedProfile, selectedThreshold?.max, selectedThreshold?.min]);
+  const thresholdMarks = useMemo(
+    () =>
+      selectedProfile?.category === "analog"
+        ? [selectedThreshold?.min, selectedThreshold?.max].filter(
+            (mark): mark is number =>
+              mark !== null &&
+              mark !== undefined &&
+              Number.isFinite(mark) &&
+              mark > selectedProfile.min &&
+              mark < selectedProfile.max,
+          )
+        : [],
+    [selectedProfile, selectedThreshold?.max, selectedThreshold?.min],
+  );
 
   const chipReadings = useMemo(() => {
     const readings: Record<string, string> = {};
@@ -583,10 +571,10 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
             label={selectedSensor.title || `سنسور ${selectedPin}`}
             group={selectedSensor.group}
             pin={selectedPin}
-            profile={selectedProfile}
+            display={selectedDisplay ?? displaysById[selectedSensor.id]}
             value={latestValue}
             rawAdcValue={currentReading.rawAdc}
-            zones={thresholdZones}
+            thresholdMarks={thresholdMarks}
             freshness={
               connectionOnline && currentReading.display !== null && freshness.state === "empty"
                 ? { state: "live", ageMs: 0, lastAt: referenceNow }
@@ -598,7 +586,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
           />
 
           <SensorTrendCard
-            profile={selectedProfile}
+            display={selectedDisplay ?? displaysById[selectedSensor.id]}
             points={chartPoints}
             bars={digitalBars}
             statistics={statistics}
@@ -608,7 +596,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
             rangeSeconds={selectedRange.seconds}
             windowStart={windowStart}
             sensorLabel={selectedSensor.title || `سنسور ${selectedPin}`}
-            thresholdLines={thresholdLines}
+            threshold={selectedThreshold}
             colors={colors}
             animationsEnabled={animationsEnabled}
             canExport={chartPoints.length > 0}
@@ -681,9 +669,10 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
                 title={sensor.title || `سنسور ${sensor.pin}`}
                 iconKey={sensor.icon}
                 pin={sensor.pin.trim()}
-                profile={profile}
+                display={displaysById[sensor.id]}
                 value={connectionOnline ? (liveVal ?? fallbackVal) : fallbackVal}
                 points={windowedPoints}
+                threshold={thresholds[sensor.id]}
                 isOnline={connectionOnline}
                 colors={colors}
                 animationsEnabled={animationsEnabled}
