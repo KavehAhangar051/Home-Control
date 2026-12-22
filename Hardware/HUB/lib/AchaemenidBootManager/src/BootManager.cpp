@@ -7,6 +7,7 @@
 #include <AchaemenidWebSocketClient.h>
 #include <Timer/Optimization/TimerAsm.h>
 #include <Preferences.h>
+#include <RadioCoordinator.h>
 #include <WiFi.h>
 #include <ESPmDNS.h>
 #include <memory>
@@ -502,19 +503,24 @@ void BootManager::handleWifiScan() {
   if (n == WIFI_SCAN_FAILED) {
     n = WiFi.scanNetworks(true, false);
     if (n == WIFI_SCAN_RUNNING) {
+      uniuno::RadioCoordinator::instance().setWifiScanning(true);
       provisioningServer_->sendHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
       provisioningServer_->send(200, "application/json; charset=utf-8", "{\"scanning\":true,\"networks\":[]}");
       return;
     }
+    uniuno::RadioCoordinator::instance().setWifiScanning(false);
     if (n < 0) {
       provisioningServer_->sendHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
       provisioningServer_->send(200, "application/json; charset=utf-8", "{\"scanning\":false,\"networks\":[]}");
       return;
     }
   } else if (n == WIFI_SCAN_RUNNING) {
+    uniuno::RadioCoordinator::instance().setWifiScanning(true);
     provisioningServer_->sendHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
     provisioningServer_->send(200, "application/json; charset=utf-8", "{\"scanning\":true,\"networks\":[]}");
     return;
+  } else {
+    uniuno::RadioCoordinator::instance().setWifiScanning(false);
   }
 
   // Deduplicate by SSID keeping strongest RSSI (max 15 entries to keep heap small)
@@ -895,6 +901,7 @@ void BootManager::stopProvisioningPortal() {
   dnsServer_.reset();
   stopMdnsResponder();
   WiFi.scanDelete();
+  uniuno::RadioCoordinator::instance().setWifiScanning(false);
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_STA);
 }

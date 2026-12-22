@@ -2,8 +2,10 @@
 
 #if defined(ESP32) && ACHAEMENID_ENABLE_ESP_NOW
 
+#include <ESP_NOW/EspNowAsm.h>
 #include <Utilities/logging.h>
 #include <cstring>
+#include <esp_heap_caps.h>
 #include <esp_system.h>
 
 namespace uniuno {
@@ -31,12 +33,21 @@ AchaemenidEspNow::AchaemenidEspNow()
       pins_(nullptr),
       executor_(nullptr),
       eventBus_(nullptr),
-      rxMux_(portMUX_INITIALIZER_UNLOCKED),
-      rxHead_(0),
-      rxTail_(0),
+      rxQueue_(static_cast<RxSlot*>(
+          heap_caps_calloc(RX_QUEUE_CAPACITY, sizeof(RxSlot), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT))),
+      rxHead_(0U),
+      rxTail_(0U),
+      droppedRx_(0U),
+      txPaused_(false),
+      pendingRadioSync_(false),
       pendingCmds_{},
       knownMacs_{},
+      knownIfidx_{},
       knownValid_{},
+      broadcastCached_(false),
+      broadcastIfidx_(WIFI_IF_STA),
+      cachedIfidx_(WIFI_IF_STA),
+      cachedChannel_(1U),
       lastSeenMs_{},
       lastBootId_{},
       hasBootId_{},
@@ -46,6 +57,18 @@ AchaemenidEspNow::AchaemenidEspNow()
       started_(false) {
   if (hubBootId_ == 0U) {
     hubBootId_ = 1U;
+  }
+}
+
+AchaemenidEspNow::~AchaemenidEspNow() {
+  rxTaskHandle_.cancel();
+  maintTaskHandle_.cancel();
+  if (s_instance_ == this) {
+    s_instance_ = nullptr;
+  }
+  if (rxQueue_ != nullptr) {
+    heap_caps_free(rxQueue_);
+    rxQueue_ = nullptr;
   }
 }
 
@@ -84,50 +107,105 @@ AsyncState AchaemenidEspNow::maintTaskThunk(void* ctx) {
 
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
 void AchaemenidEspNow::onRecvStatic(const esp_now_recv_info_t* info, const uint8_t* data, int len) {
-  if (info == nullptr) return;
+  if (UNLIKELY(info == nullptr)) return;
   const uint8_t* srcMac = info->src_addr;
 #else
 void AchaemenidEspNow::onRecvStatic(const uint8_t* srcMac, const uint8_t* data, int len) {
 #endif
   AchaemenidEspNow* inst = s_instance_;
-  if (inst == nullptr || srcMac == nullptr || data == nullptr) return;
-  if (len < static_cast<int>(sizeof(espnow_proto::Header)) ||
-      len > static_cast<int>(espnow_proto::MAX_WIRE_PACKET_SIZE)) {
+  if (UNLIKELY(inst == nullptr || inst->rxQueue_ == nullptr || srcMac == nullptr || data == nullptr)) return;
+  if (UNLIKELY(len < static_cast<int>(sizeof(espnow_proto::Header)) ||
+               len > static_cast<int>(espnow_proto::MAX_WIRE_PACKET_SIZE))) {
     return;
   }
-  if (!espnow_proto::isValidHeader(data, static_cast<size_t>(len))) {
+  if (UNLIKELY(!espnow_proto::isValidHeader(data, static_cast<size_t>(len)))) {
     return;
   }
 
-  portENTER_CRITICAL(&inst->rxMux_);
-  const uint8_t nextTail = static_cast<uint8_t>((inst->rxTail_ + 1U) % RX_QUEUE_CAPACITY);
-  if (nextTail != inst->rxHead_) {
-    RxSlot& slot = inst->rxQueue_[inst->rxTail_];
+  // Wait-free, lock-free SPSC push into Internal SRAM (zero spinlock in Wi-Fi RX task).
+  const uint8_t tail = inst->rxTail_.load(std::memory_order_relaxed);
+  const uint8_t nextTail = static_cast<uint8_t>((tail + 1U) & RX_QUEUE_MASK);
+  if (LIKELY(nextTail != inst->rxHead_.load(std::memory_order_acquire))) {
+    RxSlot& slot = inst->rxQueue_[tail];
     std::memcpy(slot.srcMac, srcMac, 6);
     slot.len = static_cast<uint8_t>(len);
-    std::memcpy(slot.data, data, static_cast<size_t>(len));
-    inst->rxTail_ = nextTail;
+    espnow_asm::copyAlignedOrByte(slot.data, data, static_cast<size_t>(len));
+    inst->rxTail_.store(nextTail, std::memory_order_release);
+    inst->rxTaskHandle_.wake();
+  } else {
+    inst->droppedRx_.fetch_add(1U, std::memory_order_relaxed);
   }
-  portEXIT_CRITICAL(&inst->rxMux_);
-
-  inst->rxTaskHandle_.wake();
 }
 
-wifi_interface_t AchaemenidEspNow::resolveActiveInterface() const {
+void AchaemenidEspNow::refreshRadioStateCache() {
   wifi_mode_t mode = WIFI_MODE_NULL;
-  if (esp_wifi_get_mode(&mode) != ESP_OK) {
-    return WIFI_IF_STA;
+  if (esp_wifi_get_mode(&mode) == ESP_OK) {
+    cachedIfidx_ = (mode == WIFI_MODE_AP) ? WIFI_IF_AP : WIFI_IF_STA;
   }
-  return (mode == WIFI_MODE_AP) ? WIFI_IF_AP : WIFI_IF_STA;
-}
-
-uint8_t AchaemenidEspNow::currentRadioChannel() const {
   uint8_t primary = 0;
   wifi_second_chan_t second = WIFI_SECOND_CHAN_NONE;
   if (esp_wifi_get_channel(&primary, &second) == ESP_OK && primary >= 1 && primary <= 14) {
-    return primary;
+    cachedChannel_ = primary;
   }
-  return 1U;
+}
+
+wifi_interface_t AchaemenidEspNow::resolveActiveInterface() const {
+  return cachedIfidx_;
+}
+
+uint8_t AchaemenidEspNow::currentRadioChannel() const {
+  return cachedChannel_;
+}
+
+void AchaemenidEspNow::onRadioChannelOrModeChanged() {
+  const wifi_interface_t prevIfidx = cachedIfidx_;
+  const uint8_t prevChannel = cachedChannel_;
+  refreshRadioStateCache();
+  if (!started_) return;
+
+  if (prevIfidx != cachedIfidx_) {
+    broadcastCached_ = false;
+    for (int i = 0; i < MAX_AUX_NODES; ++i) {
+      knownValid_[i] = false;
+    }
+    ensurePeerAdded(BROADCAST_MAC, true);
+    syncAllPeers();
+  }
+  if (prevChannel != cachedChannel_ && auxNodes_ != nullptr) {
+    INFOF("[ESP-NOW] Radio channel changed (%u -> %u); re-beaconing registered nodes.", prevChannel, cachedChannel_);
+    for (int slot = 0; slot < MAX_AUX_NODES; ++slot) {
+      const AuxNodeConfig* node = auxNodes_->getNodeBySlot(slot);
+      if (node != nullptr && node->valid && !isZeroMac(node->mac)) {
+        sendHubBeacon(node->mac, node->nodeId);
+      }
+    }
+  }
+}
+
+bool AchaemenidEspNow::isPeerCached(const uint8_t mac[6], wifi_interface_t ifidx) const {
+  if (espnow_asm::isBroadcastMac(mac)) {
+    return broadcastCached_ && broadcastIfidx_ == ifidx;
+  }
+  for (int i = 0; i < MAX_AUX_NODES; ++i) {
+    if (knownValid_[i] && knownIfidx_[i] == ifidx && espnow_asm::macEqual(knownMacs_[i], mac)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void AchaemenidEspNow::cachePeer(const uint8_t mac[6], wifi_interface_t ifidx) {
+  if (espnow_asm::isBroadcastMac(mac)) {
+    broadcastCached_ = true;
+    broadcastIfidx_ = ifidx;
+    return;
+  }
+  for (int i = 0; i < MAX_AUX_NODES; ++i) {
+    if (knownValid_[i] && espnow_asm::macEqual(knownMacs_[i], mac)) {
+      knownIfidx_[i] = ifidx;
+      return;
+    }
+  }
 }
 
 bool AchaemenidEspNow::ensureStarted() {
@@ -145,27 +223,34 @@ bool AchaemenidEspNow::ensureStarted() {
     return false;
   }
 
+  refreshRadioStateCache();
   esp_now_register_recv_cb(&AchaemenidEspNow::onRecvStatic);
   started_ = true;
-  ensurePeerAdded(BROADCAST_MAC);
+  ensurePeerAdded(BROADCAST_MAC, true);
   syncAllPeers();
   INFOF("[ESP-NOW] Hub wireless bridge active (ch=%u, iface=%s)", currentRadioChannel(),
         resolveActiveInterface() == WIFI_IF_AP ? "AP" : "STA");
   return true;
 }
 
-bool AchaemenidEspNow::ensurePeerAdded(const uint8_t mac[6]) {
+bool AchaemenidEspNow::ensurePeerAdded(const uint8_t mac[6], bool forceDriverCheck) {
   if (!started_ || mac == nullptr || isZeroMac(mac)) return false;
 
-  const wifi_interface_t ifidx = resolveActiveInterface();
+  const wifi_interface_t ifidx = cachedIfidx_;
+  if (!forceDriverCheck && isPeerCached(mac, ifidx)) {
+    return true;
+  }
+
   if (esp_now_is_peer_exist(mac)) {
     esp_now_peer_info_t existing{};
     if (esp_now_get_peer(mac, &existing) == ESP_OK && existing.ifidx == ifidx && existing.channel == 0) {
+      cachePeer(mac, ifidx);
       return true;
     }
     existing.channel = 0;
     existing.ifidx = ifidx;
     if (esp_now_mod_peer(&existing) == ESP_OK) {
+      cachePeer(mac, ifidx);
       return true;
     }
     esp_now_del_peer(mac);
@@ -182,16 +267,19 @@ bool AchaemenidEspNow::ensurePeerAdded(const uint8_t mac[6]) {
              mac[4], mac[5], static_cast<unsigned>(err));
     return false;
   }
+  cachePeer(mac, ifidx);
   return true;
 }
 
 bool AchaemenidEspNow::syncAllPeers() {
   if (!ensureStarted() || auxNodes_ == nullptr) return false;
+  refreshRadioStateCache();
 
   for (int slot = 0; slot < MAX_AUX_NODES; ++slot) {
     const AuxNodeConfig* node = auxNodes_->getNodeBySlot(slot);
     if (knownValid_[slot]) {
-      const bool unchanged = (node != nullptr && node->valid && std::memcmp(knownMacs_[slot], node->mac, 6) == 0);
+      const bool unchanged = (node != nullptr && node->valid && knownIfidx_[slot] == cachedIfidx_ &&
+                              espnow_asm::macEqual(knownMacs_[slot], node->mac));
       if (!unchanged) {
         if (esp_now_is_peer_exist(knownMacs_[slot])) {
           esp_now_del_peer(knownMacs_[slot]);
@@ -202,8 +290,9 @@ bool AchaemenidEspNow::syncAllPeers() {
       }
     }
     if (node != nullptr && node->valid && !isZeroMac(node->mac)) {
-      if (ensurePeerAdded(node->mac)) {
+      if (ensurePeerAdded(node->mac, true)) {
         std::memcpy(knownMacs_[slot], node->mac, 6);
+        knownIfidx_[slot] = cachedIfidx_;
         knownValid_[slot] = true;
       }
     }
@@ -285,20 +374,17 @@ bool AchaemenidEspNow::sendPinCommand(const VirtualPinCommandEvent& cmd) {
 }
 
 void AchaemenidEspNow::processRxQueue() {
+  if (UNLIKELY(pendingRadioSync_.exchange(false, std::memory_order_acq_rel))) {
+    onRadioChannelOrModeChanged();
+  }
+  if (UNLIKELY(rxQueue_ == nullptr)) return;
   for (;;) {
-    RxSlot slot{};
-    bool hasItem = false;
-
-    portENTER_CRITICAL(&rxMux_);
-    if (rxHead_ != rxTail_) {
-      slot = rxQueue_[rxHead_];
-      rxHead_ = static_cast<uint8_t>((rxHead_ + 1U) % RX_QUEUE_CAPACITY);
-      hasItem = true;
+    const uint8_t head = rxHead_.load(std::memory_order_relaxed);
+    if (head == rxTail_.load(std::memory_order_acquire)) {
+      break;
     }
-    portEXIT_CRITICAL(&rxMux_);
-
-    if (!hasItem) break;
-    handlePacket(slot);
+    handlePacket(rxQueue_[head]);
+    rxHead_.store(static_cast<uint8_t>((head + 1U) & RX_QUEUE_MASK), std::memory_order_release);
   }
 }
 
@@ -469,21 +555,24 @@ int AchaemenidEspNow::findVirtualPin(uint8_t nodeId, uint8_t remotePin) const {
 
 void AchaemenidEspNow::processMaintenance() {
   if (!ensureStarted()) return;
+  const bool paused = txPaused_.load(std::memory_order_acquire);
 
   const uint32_t now = millis();
-  for (size_t i = 0; i < MAX_PENDING_CMDS; ++i) {
-    PendingCmd& cmd = pendingCmds_[i];
-    if (!cmd.active) continue;
-    if (static_cast<uint32_t>(now - cmd.lastSentMs) < CMD_RETRY_INTERVAL_MS) continue;
+  if (!paused) {
+    for (size_t i = 0; i < MAX_PENDING_CMDS; ++i) {
+      PendingCmd& cmd = pendingCmds_[i];
+      if (!cmd.active) continue;
+      if (static_cast<uint32_t>(now - cmd.lastSentMs) < CMD_RETRY_INTERVAL_MS) continue;
 
-    if (cmd.retriesLeft == 0U) {
-      cmd.active = false;
-      continue;
+      if (cmd.retriesLeft == 0U) {
+        cmd.active = false;
+        continue;
+      }
+      --cmd.retriesLeft;
+      cmd.lastSentMs = now;
+      ensurePeerAdded(cmd.mac);
+      esp_now_send(cmd.mac, reinterpret_cast<const uint8_t*>(&cmd.pkt), sizeof(cmd.pkt));
     }
-    --cmd.retriesLeft;
-    cmd.lastSentMs = now;
-    ensurePeerAdded(cmd.mac);
-    esp_now_send(cmd.mac, reinterpret_cast<const uint8_t*>(&cmd.pkt), sizeof(cmd.pkt));
   }
 
   if (auxNodes_ == nullptr) return;

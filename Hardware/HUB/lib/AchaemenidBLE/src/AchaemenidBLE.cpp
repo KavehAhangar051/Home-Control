@@ -3,10 +3,8 @@
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 
 #include <Arduino.h>
+#include <Optimization/PsramAlloc.h>
 #include <Utilities/logging.h>
-#include <WiFi.h>
-#include <esp_coexist.h>
-#include <esp_err.h>
 #include <cstdio>
 #include <cstring>
 
@@ -18,7 +16,9 @@ constexpr char kCommandCharacteristicUuid[] = "6f7d0002-7a2b-4f5a-9c31-4a4348414
 constexpr char kDataCharacteristicUuid[] = "6f7d0003-7a2b-4f5a-9c31-4a434841454d";
 constexpr size_t kMinAttPayloadBytes = 20U;
 constexpr size_t kMaxTxMessageBytes = ACHAEMENID_STATE_SYNC_BUF_SIZE;
-constexpr size_t kMaxNotifyRetries = 3U;
+constexpr uint8_t kMaxNotifyRetries = 6U;
+constexpr uint32_t kTxChunkPaceMs = 2U;
+constexpr uint32_t kTxRetryDelayMs = 4U;
 
 void buildAdvertisedName(char* outBuf, size_t outBufSize) {
   const uint64_t chipMac = ESP.getEfuseMac();
@@ -27,28 +27,24 @@ void buildAdvertisedName(char* outBuf, size_t outBufSize) {
   std::snprintf(outBuf, outBufSize, "%s-%02X%02X", kDeviceNamePrefix, b4, b5);
 }
 
-void preferWifiForRadioCoexistence() {
-  const esp_err_t result = esp_coex_preference_set(ESP_COEX_PREFER_WIFI);
-  if (result == ESP_OK) {
-    INFO("[BLE] RF coexistence preference set to Wi-Fi.");
-  } else {
-    WARNINGF("[BLE] Could not set Wi-Fi coexistence preference (err=%d).", static_cast<int>(result));
-  }
-}
-
 } // namespace
 
 AchaemenidBLE::AchaemenidBLE() : serverCallbacks_(*this), commandCallbacks_(commandQueue_, rxTaskHandle_) {}
 
 AchaemenidBLE::~AchaemenidBLE() {
   rxTaskHandle_.cancel();
+  txTaskHandle_.cancel();
+  psramFree(txBuf_);
+  txBuf_ = nullptr;
 }
 
 void AchaemenidBLE::attachExecutor(Executor* executor, CommandHandler handler) {
   rxTaskHandle_.cancel();
+  txTaskHandle_.cancel();
   commandHandler_ = handler;
   if (executor == nullptr || commandHandler_ == nullptr) return;
   rxTaskHandle_ = executor->executeRawEventDriven(&AchaemenidBLE::rxTaskThunk, this);
+  txTaskHandle_ = executor->executeRawEventDriven(&AchaemenidBLE::txTaskThunk, this, TaskPriority::Background);
   if (commandQueue_.hasPending()) {
     rxTaskHandle_.wake();
   }
@@ -61,6 +57,14 @@ AsyncState AchaemenidBLE::rxTaskThunk(void* ctx) {
     if (UNLIKELY(self->commandQueue_.hasPending())) {
       self->rxTaskHandle_.wake();
     }
+  }
+  return AsyncState::Pending;
+}
+
+AsyncState AchaemenidBLE::txTaskThunk(void* ctx) {
+  auto* self = static_cast<AchaemenidBLE*>(ctx);
+  if (LIKELY(self != nullptr)) {
+    self->stepTxPump();
   }
   return AsyncState::Pending;
 }
@@ -82,16 +86,6 @@ bool AchaemenidBLE::begin() {
   NimBLEDevice::setPower(0);
   // Open GATT access (no mandatory bonding/encryption) so Android/iOS Capacitor apps connect reliably.
   NimBLEDevice::setSecurityAuth(false, false, false);
-
-  static bool wifiCoexEventsRegistered = false;
-  if (!wifiCoexEventsRegistered) {
-    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { preferWifiForRadioCoexistence(); }, ARDUINO_EVENT_WIFI_STA_START);
-    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { preferWifiForRadioCoexistence(); }, ARDUINO_EVENT_WIFI_AP_START);
-    wifiCoexEventsRegistered = true;
-  }
-  if (WiFi.getMode() != WIFI_OFF) {
-    preferWifiForRadioCoexistence();
-  }
 
   server_ = NimBLEDevice::createServer();
   if (server_ == nullptr) {
@@ -156,6 +150,78 @@ void AchaemenidBLE::sendResponse(const char* payload) {
   sendResponse(reinterpret_cast<const uint8_t*>(payload), std::strlen(payload));
 }
 
+void AchaemenidBLE::finishTxTransfer() {
+  txActive_.store(false, std::memory_order_release);
+  txLen_ = 0U;
+  txOffset_ = 0U;
+  txChunkIdx_ = 0U;
+  txRetriesLeft_ = 0U;
+  txSingleFrame_ = false;
+  if (transferStateCb_ != nullptr) {
+    transferStateCb_(false);
+  }
+}
+
+void AchaemenidBLE::stepTxPump() {
+  if (txCancelRequested_.exchange(false, std::memory_order_acq_rel) && txActive_.load(std::memory_order_acquire)) {
+    finishTxTransfer();
+    return;
+  }
+  if (!txActive_.load(std::memory_order_acquire)) return;
+  if (responseCharacteristic_ == nullptr || !isConnected() || txBuf_ == nullptr || txOffset_ >= txLen_) {
+    finishTxTransfer();
+    return;
+  }
+
+  bool sent = false;
+  if (txSingleFrame_) {
+    sent = responseCharacteristic_->notify(txBuf_, txLen_);
+    if (sent) {
+      finishTxTransfer();
+      return;
+    }
+  } else {
+    const size_t maxSingle = peerPayloadMax_.load(std::memory_order_acquire);
+    const size_t maxChunkData = (maxSingle > kChunkHeaderSize) ? (maxSingle - kChunkHeaderSize) : 17U;
+    const size_t remaining = txLen_ - txOffset_;
+    const size_t chunkLen = (remaining > maxChunkData) ? maxChunkData : remaining;
+    const bool isFirst = (txOffset_ == 0U);
+    const bool isLast = (txOffset_ + chunkLen >= txLen_);
+
+    uint8_t chunkBuf[ACHAEMENID_BLE_MAX_COMMAND_BYTES];
+    chunkBuf[0] = kChunkMagic0;
+    chunkBuf[1] = kChunkVersion;
+    chunkBuf[2] = static_cast<uint8_t>((txChunkIdx_ & kChunkSeqMask) | (isFirst ? kChunkFlagStart : 0U) |
+                                       (isLast ? kChunkFlagEnd : 0U));
+    std::memcpy(chunkBuf + kChunkHeaderSize, txBuf_ + txOffset_, chunkLen);
+
+    sent = responseCharacteristic_->notify(chunkBuf, kChunkHeaderSize + chunkLen);
+    if (sent) {
+      txOffset_ += chunkLen;
+      txChunkIdx_ = static_cast<uint8_t>((txChunkIdx_ + 1U) & kChunkSeqMask);
+      txRetriesLeft_ = kMaxNotifyRetries;
+      if (txOffset_ >= txLen_) {
+        finishTxTransfer();
+        return;
+      }
+      if (txTaskHandle_.isValid()) {
+        txTaskHandle_.scheduleAfter(kTxChunkPaceMs);
+      }
+      return;
+    }
+  }
+
+  if (txRetriesLeft_ == 0U) {
+    droppedTxCount_.fetch_add(1U, std::memory_order_relaxed);
+    finishTxTransfer();
+    return;
+  }
+  --txRetriesLeft_;
+  if (txTaskHandle_.isValid()) {
+    txTaskHandle_.scheduleAfter(kTxRetryDelayMs);
+  }
+}
+
 void AchaemenidBLE::sendResponse(const uint8_t* payload, size_t length) {
   if (responseCharacteristic_ == nullptr || payload == nullptr || length == 0U || length > kMaxTxMessageBytes) {
     return;
@@ -166,39 +232,49 @@ void AchaemenidBLE::sendResponse(const uint8_t* payload, size_t length) {
   }
   if (!isConnected()) return;
 
+  if (txCancelRequested_.exchange(false, std::memory_order_acq_rel) && txActive_.load(std::memory_order_acquire)) {
+    finishTxTransfer();
+  }
+
   const size_t maxSingle = peerPayloadMax_.load(std::memory_order_acquire);
-  if (length <= maxSingle && payload[0] != kChunkMagic0) {
-    responseCharacteristic_->notify(payload, length);
+  const bool singleFrame = (length <= maxSingle && payload[0] != kChunkMagic0);
+
+  // Fast path: send single-frame notification immediately with zero copy and zero delay().
+  if (singleFrame && !txActive_.load(std::memory_order_acquire)) {
+    if (LIKELY(responseCharacteristic_->notify(payload, length))) {
+      return;
+    }
+  }
+
+  // Lazy-allocate TX staging buffer in PSRAM on ESP32-S3 (0 B Internal SRAM cost).
+  if (txBuf_ == nullptr) {
+    txBuf_ = static_cast<uint8_t*>(psramPreferMalloc(kMaxTxMessageBytes));
+    if (txBuf_ == nullptr) {
+      droppedTxCount_.fetch_add(1U, std::memory_order_relaxed);
+      return;
+    }
+  }
+
+  // Non-blocking async TX: avoid stalling Core 1 while a multi-chunk transfer is active.
+  if (txActive_.load(std::memory_order_acquire)) {
+    droppedTxCount_.fetch_add(1U, std::memory_order_relaxed);
     return;
   }
 
-  // Chunk payloads exceeding negotiated ATT payload so full state_sync JSON arrives intact.
-  const size_t maxChunkData = (maxSingle > kChunkHeaderSize) ? (maxSingle - kChunkHeaderSize) : 17U;
-  uint8_t chunkBuf[ACHAEMENID_BLE_MAX_COMMAND_BYTES];
-  size_t offset = 0U;
-  uint8_t chunkIdx = 0U;
-
-  while (offset < length) {
-    const size_t remaining = length - offset;
-    const size_t chunkLen = (remaining > maxChunkData) ? maxChunkData : remaining;
-    const bool isFirst = (offset == 0U);
-    const bool isLast = (offset + chunkLen >= length);
-
-    chunkBuf[0] = kChunkMagic0;
-    chunkBuf[1] = kChunkVersion;
-    chunkBuf[2] = static_cast<uint8_t>((chunkIdx & kChunkSeqMask) | (isFirst ? kChunkFlagStart : 0U) |
-                                       (isLast ? kChunkFlagEnd : 0U));
-    std::memcpy(chunkBuf + kChunkHeaderSize, payload + offset, chunkLen);
-
-    bool sent = responseCharacteristic_->notify(chunkBuf, kChunkHeaderSize + chunkLen);
-    for (size_t retry = 0U; !sent && retry < kMaxNotifyRetries; ++retry) {
-      delay(2);
-      sent = responseCharacteristic_->notify(chunkBuf, kChunkHeaderSize + chunkLen);
-    }
-    if (!sent) break;
-
-    offset += chunkLen;
-    chunkIdx = static_cast<uint8_t>((chunkIdx + 1U) & kChunkSeqMask);
+  std::memcpy(txBuf_, payload, length);
+  txLen_ = length;
+  txOffset_ = 0U;
+  txChunkIdx_ = 0U;
+  txRetriesLeft_ = kMaxNotifyRetries;
+  txSingleFrame_ = singleFrame;
+  txActive_.store(true, std::memory_order_release);
+  if (transferStateCb_ != nullptr) {
+    transferStateCb_(true);
+  }
+  if (txTaskHandle_.isValid()) {
+    txTaskHandle_.wake();
+  } else {
+    stepTxPump();
   }
 }
 
@@ -217,6 +293,10 @@ void AchaemenidBLE::ServerCallbacks::onConnect(NimBLEServer* server, NimBLEConnI
 void AchaemenidBLE::ServerCallbacks::onDisconnect(NimBLEServer*, NimBLEConnInfo&, int) {
   owner_.peerPayloadMax_.store(kMinAttPayloadBytes, std::memory_order_release);
   owner_.commandCallbacks_.resetReassembly();
+  if (owner_.txActive_.load(std::memory_order_acquire)) {
+    owner_.txCancelRequested_.store(true, std::memory_order_release);
+    owner_.txTaskHandle_.wake();
+  }
   NimBLEDevice::startAdvertising();
 }
 

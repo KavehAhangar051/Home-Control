@@ -1,5 +1,6 @@
 #include "AchaemenidMQTT.h"
 #include <NetworkConfigHelper.h>
+#include <RadioCoordinator.h>
 #include <Utilities/SystemDiagnostics.h>
 #include <Utilities/logging.h>
 #include <Optimization/CompilerTraits.h>
@@ -16,17 +17,14 @@
 #include <esp_system.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#if !defined(UNIUNO_NATIVE_TEST) && defined(__has_include) && __has_include(<lwip_sock_rx_hook.h>)
+#include <lwip_sock_rx_hook.h>
+#endif
 #endif
 
 namespace uniuno {
 
-AchaemenidMQTT::AchaemenidMQTT()
-#ifdef UNIUNO_NATIVE_TEST
-    : _connManager(this)
-#else
-    : _mqttClient(2, 0), _connManager(this)
-#endif
-{
+AchaemenidMQTT::AchaemenidMQTT() : _connManager(this) {
   String mac = WiFi.macAddress();
   mac.replace(":", "");
   char cidBuf[32];
@@ -64,9 +62,106 @@ AchaemenidMQTT::AchaemenidMQTT()
 }
 
 AchaemenidMQTT::~AchaemenidMQTT() {
+#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
+  _unregisterSocketRxHook();
+#endif
   _rxTaskHandle.cancel();
   _healthTaskHandle.cancel();
 }
+
+#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
+void AchaemenidMQTT::attachCore0Worker(TaskHandle_t workerHandle) {
+  _core0WorkerHandle.store(workerHandle, std::memory_order_release);
+  _wakeCore0Worker();
+}
+
+void AchaemenidMQTT::_wakeCore0Worker() noexcept {
+  _core0Dirty.store(true, std::memory_order_release);
+  TaskHandle_t h = _core0WorkerHandle.load(std::memory_order_acquire);
+  if (h != nullptr) {
+    xTaskNotifyGive(h);
+  }
+}
+
+IRAM_ATTR void AchaemenidMQTT::_onLwipSocketRx(int /*fd*/, void* ctx) {
+  auto* self = static_cast<AchaemenidMQTT*>(ctx);
+  if (LIKELY(self != nullptr)) {
+    self->_wakeCore0Worker();
+  }
+}
+
+void AchaemenidMQTT::_unregisterSocketRxHook() {
+#if defined(ESP_LWIP_HAS_SOCK_RX_HOOK) && ESP_LWIP_HAS_SOCK_RX_HOOK
+  if (_lastHookFd >= 0) {
+    lwip_unregister_sock_rx_hook(_lastHookFd);
+    _lastHookFd = -1;
+  }
+#endif
+}
+
+void AchaemenidMQTT::_syncSocketRxHook() {
+#if defined(ESP_LWIP_HAS_SOCK_RX_HOOK) && ESP_LWIP_HAS_SOCK_RX_HOOK
+  const int curFd = _mqttClient.disconnected() ? -1 : _mqttClient.getSocketFd();
+  if (curFd == _lastHookFd) return;
+  if (_lastHookFd >= 0) {
+    lwip_unregister_sock_rx_hook(_lastHookFd);
+    _lastHookFd = -1;
+  }
+  if (curFd >= 0) {
+    lwip_register_sock_rx_hook(curFd, &AchaemenidMQTT::_onLwipSocketRx, this);
+    _lastHookFd = curFd;
+  }
+#endif
+}
+
+uint32_t AchaemenidMQTT::core0StepThunk(void* ctx) {
+  auto* self = static_cast<AchaemenidMQTT*>(ctx);
+  return (self != nullptr) ? self->stepCore0Io() : 250U;
+}
+
+uint32_t AchaemenidMQTT::stepCore0Io() {
+  const bool dirty = _core0Dirty.exchange(false, std::memory_order_acq_rel);
+  const bool isConnected = _mqttClient.connected();
+  const bool isDisconnected = _mqttClient.disconnected();
+  const bool isConnecting = _connecting.load(std::memory_order_acquire);
+
+  if (isConnected) {
+    RadioCoordinator::instance().releaseTls(RadioCoordinator::TlsOwner::Mqtt);
+  }
+
+  if (isDisconnected && !isConnecting && !dirty) {
+    _unregisterSocketRxHook();
+    RadioCoordinator::instance().releaseTls(RadioCoordinator::TlsOwner::Mqtt);
+    return 250U;
+  }
+
+  const uint32_t nowMs = static_cast<uint32_t>(millis());
+  const bool periodicDue = (static_cast<uint32_t>(nowMs - _lastCore0IoMs) >= 250U);
+  const bool hasOutbox = (_mqttClient.queueSize() > 0U);
+
+  if (!dirty && !isConnecting && !hasOutbox && !periodicDue && isConnected) {
+    _syncSocketRxHook();
+    return 250U;
+  }
+
+  // Acquire exclusive TLS ownership before initiating a handshake inside espMqttClient::loop().
+  if (!isConnected && isConnecting && !RadioCoordinator::instance().tryAcquireTls(RadioCoordinator::TlsOwner::Mqtt)) {
+    return 50U;
+  }
+
+  _lastCore0IoMs = nowMs;
+  _mqttClient.loop();
+  _syncSocketRxHook();
+
+  if (_mqttClient.connected() || _mqttClient.disconnected()) {
+    RadioCoordinator::instance().releaseTls(RadioCoordinator::TlsOwner::Mqtt);
+  }
+  if (_mqttClient.queueSize() > 0U) {
+    return 10U;
+  }
+  return _mqttClient.connected() ? 250U : 25U;
+}
+#endif
 
 void AchaemenidMQTT::attachExecutor(Executor* executor) {
   _rxTaskHandle.cancel();
@@ -225,6 +320,11 @@ void AchaemenidMQTT::connect() {
     _healthTaskHandle.wake();
     return;
   }
+  if (!RadioCoordinator::instance().tryAcquireTls(RadioCoordinator::TlsOwner::Mqtt)) {
+    _connManager.scheduleRetryDelay(0.5F);
+    _healthTaskHandle.wake();
+    return;
+  }
 
   // Prefer CA validation once SNTP time is valid; if clock is still unsynchronized
   // (e.g. 1970 right after boot), avoid guaranteed -9984 failures while keeping TLS encrypted.
@@ -267,8 +367,11 @@ void AchaemenidMQTT::connect() {
   if (!_mqttClient.connect()) {
     if (_mqttClient.disconnected()) {
       _connecting.store(false, std::memory_order_release);
+      RadioCoordinator::instance().releaseTls(RadioCoordinator::TlsOwner::Mqtt);
       _connManager.scheduleRetryDelay(2.0F);
     }
+  } else {
+    _wakeCore0Worker();
   }
   _healthTaskHandle.wake();
 #endif
@@ -285,11 +388,16 @@ void AchaemenidMQTT::disconnect(bool force) {
       force = true;
     }
     _mqttClient.disconnect(force);
+#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
+    _wakeCore0Worker();
+#endif
   }
 #ifndef UNIUNO_NATIVE_TEST
   else if (force && !_mqttClient.disconnected()) {
     _mqttClient.disconnect(true);
+    _wakeCore0Worker();
   }
+  RadioCoordinator::instance().releaseTls(RadioCoordinator::TlsOwner::Mqtt);
 #endif
 }
 
@@ -312,6 +420,9 @@ void AchaemenidMQTT::_pollHealthStep() {
     if (elapsedMs >= 20000U && isDisconnected) {
       Serial.println("[MQTT] Connect attempt timed out while disconnected; clearing connecting flag.");
       _connecting.store(false, std::memory_order_release);
+#ifndef UNIUNO_NATIVE_TEST
+      RadioCoordinator::instance().releaseTls(RadioCoordinator::TlsOwner::Mqtt);
+#endif
     }
   }
 
@@ -371,6 +482,7 @@ void AchaemenidMQTT::subscribe(const char* topic) {
     const uint16_t packetId = _mqttClient.subscribe(_config.commandTopic.c_str(), _config.qos);
     if (packetId != 0U) {
       _subscribed.store(true, std::memory_order_release);
+      _wakeCore0Worker();
       Serial.printf("[MQTT] Subscribing to topic: %s (packetId=%u, qos=%u)\n", _config.commandTopic.c_str(),
                     static_cast<unsigned>(packetId), static_cast<unsigned>(_config.qos));
     } else {
@@ -392,6 +504,7 @@ bool AchaemenidMQTT::publish(const char* topic, const uint8_t* payload, size_t l
         _mqttClient.publish(topic, _config.qos, retained, reinterpret_cast<const char*>(payload), length);
 #else
     const uint16_t packetId = _mqttClient.publish(topic, _config.qos, retained, payload, length);
+    if (packetId != 0U) _wakeCore0Worker();
 #endif
     return packetId != 0;
   }
@@ -405,6 +518,7 @@ bool AchaemenidMQTT::publish(const char* topic, const char* payload, bool retain
 #else
     const uint16_t packetId = _mqttClient.publish(topic, _config.qos, retained,
                                                   reinterpret_cast<const uint8_t*>(payload), std::strlen(payload));
+    if (packetId != 0U) _wakeCore0Worker();
 #endif
     return packetId != 0;
   }
@@ -441,6 +555,7 @@ void AchaemenidMQTT::_onMqttConnect(bool sessionPresent) {
   _connecting.store(false, std::memory_order_release);
 #ifndef UNIUNO_NATIVE_TEST
   _tlsFirstAttemptMs = 0;
+  RadioCoordinator::instance().releaseTls(RadioCoordinator::TlsOwner::Mqtt);
 #endif
   (void)sessionPresent;
   Serial.println("[MQTT] Connected to MQTT broker (TLS).");
@@ -504,6 +619,9 @@ void AchaemenidMQTT::_onMqttSubscribe(uint16_t packetId, bool rejected, const ch
 void AchaemenidMQTT::_onMqttDisconnect(const char* reason) {
   _connecting.store(false, std::memory_order_release);
   _subscribed.store(false, std::memory_order_release);
+#ifndef UNIUNO_NATIVE_TEST
+  RadioCoordinator::instance().releaseTls(RadioCoordinator::TlsOwner::Mqtt);
+#endif
   if (_reconnectAfterDisconnect.exchange(false, std::memory_order_acq_rel)) {
     Serial.printf("[MQTT] Disconnected for reconfiguration (%s); connecting with new settings...\n",
                   reason != nullptr ? reason : "unknown");

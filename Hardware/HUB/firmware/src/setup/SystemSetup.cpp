@@ -17,6 +17,8 @@
 #include <RuleEngine.h>
 #include "ESP32WiFiAdapter.h"
 #include <AchaemenidNetwork.h>
+#include <Core0NetWorker.h>
+#include <RadioCoordinator.h>
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 #include <AchaemenidBLE.h>
 #endif
@@ -174,6 +176,7 @@ void pollWatchdogAndOtaHealth() {
 }
 
 void setupNetworkAndTime() {
+  uniuno::RadioCoordinator::instance().init();
 #if ACHAEMENID_TARGET_ESP32S3
   static uniuno::ESP32WiFiAdapter* wifiAdapter = uniuno::psramNew<uniuno::ESP32WiFiAdapter>();
   static uniuno::AchaemenidNetwork* networkInstance = uniuno::psramNew<uniuno::AchaemenidNetwork>(wifiAdapter);
@@ -268,6 +271,16 @@ void setupWebSocket() {
 
   if (wsClient != nullptr) {
     wsClient->attachExecutor(&executor);
+#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
+    static uniuno::Core0NetWorker s_core0NetWorker;
+    s_core0NetWorker.registerClient(&uniuno::AchaemenidMQTT::core0StepThunk, &mqttClient);
+    s_core0NetWorker.registerClient(&uniuno::AchaemenidWebSocketClient::core0StepThunk, wsClient);
+    if (s_core0NetWorker.start()) {
+      const TaskHandle_t netHandle = s_core0NetWorker.taskHandle();
+      mqttClient.attachCore0Worker(netHandle);
+      wsClient->attachCore0Worker(netHandle);
+    }
+#endif
     wsClient->begin(ACHAEMENID_DEFAULT_WS_URL);
   }
 }
@@ -282,6 +295,8 @@ void setupBle() {
   bleServer = &bleServerInstance;
 #endif
   if (bleServer != nullptr) {
+    bleServer->setTransferStateCallback(
+        [](bool active) { uniuno::RadioCoordinator::instance().setBleTransferActive(active); });
     bleServer->attachExecutor(&executor, &handleBleCommand);
   }
   if (bleServer == nullptr || !bleServer->begin()) {
@@ -305,6 +320,13 @@ void setupEspNow() {
 #endif
   if (espNow != nullptr) {
     espNow->begin(&auxNodeManager, &pinManager, &executor, &eventBus);
+    uniuno::RadioCoordinator::instance().setEspNowHooks(
+        [](bool scanning) {
+          if (espNow != nullptr) espNow->setTxPaused(scanning);
+        },
+        []() {
+          if (espNow != nullptr) espNow->markRadioChanged();
+        });
   }
 }
 #endif

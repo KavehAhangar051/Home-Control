@@ -1,5 +1,6 @@
 #include "WebSocketClient.h"
 #include <Arduino.h>
+#include <RadioCoordinator.h>
 #include <WiFiClientSecure.h>
 #include <tiny_websockets/network/generic_esp/generic_esp_clients.hpp>
 #include <Optimization/CompilerTraits.h>
@@ -11,6 +12,9 @@
 #include <WiFi.h>
 #ifdef ESP32
 #include <esp_heap_caps.h>
+#if !defined(UNIUNO_NATIVE_TEST) && defined(__has_include) && __has_include(<lwip_sock_rx_hook.h>)
+#include <lwip_sock_rx_hook.h>
+#endif
 #endif
 
 namespace uniuno {
@@ -32,19 +36,52 @@ AchaemenidWebSocketClient::AchaemenidWebSocketClient(IEventDispatcher* dispatche
 AchaemenidWebSocketClient::~AchaemenidWebSocketClient() {
   core1TaskHandle_.cancel();
   stop();
-  // Wait briefly for the Core 0 worker task to exit cleanly before destroying rings/members.
-  for (int i = 0; i < 100 && workerTaskHandle_.load(std::memory_order_acquire) != nullptr; ++i) {
-    vTaskDelay(pdMS_TO_TICKS(10));
+  if (!usesExternalWorker_) {
+    // Wait briefly for the dedicated Core 0 worker task to exit cleanly before destroying rings/members.
+    for (int i = 0; i < 100 && workerTaskHandle_.load(std::memory_order_acquire) != nullptr; ++i) {
+      vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    TaskHandle_t remaining = workerTaskHandle_.exchange(nullptr, std::memory_order_acq_rel);
+    if (remaining != nullptr) {
+      vTaskDelete(remaining);
+    }
   }
-  TaskHandle_t remaining = workerTaskHandle_.exchange(nullptr, std::memory_order_acq_rel);
-  if (remaining != nullptr) {
-    vTaskDelete(remaining);
-  }
+  unregisterSocketRxHook();
   if (client_ != nullptr) {
     client_->close();
     delete client_;
     client_ = nullptr;
   }
+}
+
+void AchaemenidWebSocketClient::attachCore0Worker(TaskHandle_t workerHandle) {
+  usesExternalWorker_ = (workerHandle != nullptr);
+  workerTaskHandle_.store(workerHandle, std::memory_order_release);
+  notifyWorker();
+}
+
+#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
+IRAM_ATTR
+#endif
+void AchaemenidWebSocketClient::onLwipSocketRx(int /*fd*/, void* ctx) {
+  auto* self = static_cast<AchaemenidWebSocketClient*>(ctx);
+  if (LIKELY(self != nullptr)) {
+    self->notifyWorker();
+  }
+}
+
+void AchaemenidWebSocketClient::unregisterSocketRxHook() {
+#if defined(ESP_LWIP_HAS_SOCK_RX_HOOK) && ESP_LWIP_HAS_SOCK_RX_HOOK
+  if (registeredHookFd_ >= 0) {
+    lwip_unregister_sock_rx_hook(registeredHookFd_);
+    registeredHookFd_ = -1;
+  }
+#endif
+}
+
+uint32_t AchaemenidWebSocketClient::core0StepThunk(void* ctx) {
+  auto* self = static_cast<AchaemenidWebSocketClient*>(ctx);
+  return (self != nullptr) ? self->stepCore0Io() : 250U;
 }
 
 void AchaemenidWebSocketClient::attachExecutor(Executor* executor) {
@@ -183,7 +220,7 @@ void AchaemenidWebSocketClient::begin(const String& serverUrl) {
   }
   flags_.store(initialFlags, std::memory_order_release);
 
-  if (workerTaskHandle_.load(std::memory_order_acquire) == nullptr) {
+  if (!usesExternalWorker_ && workerTaskHandle_.load(std::memory_order_acquire) == nullptr) {
     TaskHandle_t handle = nullptr;
     const BaseType_t taskResult =
         xTaskCreatePinnedToCore(AchaemenidWebSocketClient::workerTask, "wsIo", WS_CONNECT_TASK_STACK, this,
@@ -218,11 +255,98 @@ void AchaemenidWebSocketClient::stop() {
 void AchaemenidWebSocketClient::closeClientOnWorker() {
   connected_.store(false, std::memory_order_release);
   pendingOpenSync_.store(false, std::memory_order_release);
+  unregisterSocketRxHook();
   if (client_ != nullptr) {
     client_->close();
     delete client_;
     client_ = nullptr;
   }
+}
+
+uint32_t AchaemenidWebSocketClient::stepCore0Io() {
+  if (stopRequested_.load(std::memory_order_acquire)) {
+    if (client_ != nullptr) {
+      closeClientOnWorker();
+    }
+    return 250U;
+  }
+
+  const uint8_t curFlags = flags_.load(std::memory_order_acquire);
+  if ((curFlags & FLAGS_CAN_POLL) != FLAGS_CAN_POLL) {
+    if (client_ != nullptr) {
+      closeClientOnWorker();
+    }
+    return 250U;
+  }
+
+  if (client_ != nullptr && client_->available()) {
+    // 1. Drain outbound frames queued by Core 1
+    while (txRing_.hasPending() && client_ != nullptr && client_->available()) {
+      txRing_.pop([this](const uint8_t* data, size_t len) {
+        if (client_ != nullptr && data != nullptr && len > 0U) {
+          client_->send(reinterpret_cast<const char*>(data), len);
+        }
+      });
+    }
+
+    // 2. Poll incoming frames (pushed to rxRing_ via onMessageCallback)
+    if (client_ != nullptr && client_->available()) {
+      client_->poll();
+    }
+
+    // 3. Keepalive ping every 45s
+    if (client_ != nullptr && client_->available()) {
+      const unsigned long now = millis();
+      if (UNLIKELY(uniuno::asm_opt::is_timer_expired(now, lastPingTime_ + WS_PING_INTERVAL_MS))) {
+        client_->ping();
+        lastPingTime_ = now;
+      }
+    }
+
+    // 4. Handle connection drop detected during send/poll/ping
+    if (client_ != nullptr && !client_->available()) {
+      closeClientOnWorker();
+      lastConnectAttemptTime_ = millis();
+      hasConnectAttempted_ = true;
+      nextConnectAttemptTime_ = lastConnectAttemptTime_ + WS_RETRY_DELAY_MS;
+      return 50U;
+    }
+
+    if (txRing_.hasPending()) {
+      return 0U;
+    }
+#if defined(ESP_LWIP_HAS_SOCK_RX_HOOK) && ESP_LWIP_HAS_SOCK_RX_HOOK
+    return 250U;
+#else
+    return WS_CLIENT_POLL_INTERVAL_MS;
+#endif
+  }
+
+  // Disconnected while FLAGS_CAN_POLL is active
+  if (client_ != nullptr) {
+    closeClientOnWorker();
+  }
+
+  const unsigned long now = millis();
+  if (hasConnectAttempted_ && !uniuno::asm_opt::is_timer_expired(now, nextConnectAttemptTime_)) {
+    return 50U;
+  }
+
+  if (externalTlsBusy_ != nullptr && externalTlsBusy_()) {
+    return 50U;
+  }
+
+  if (!RadioCoordinator::instance().tryAcquireTls(RadioCoordinator::TlsOwner::WebSocket)) {
+    return 50U;
+  }
+
+  // Safe to clear txRing_ while connected_ == false (Core 1 sendText() does not push while disconnected)
+  txRing_.clear();
+  flags_.fetch_or(FLAG_CONNECTING, std::memory_order_acq_rel);
+  doConnect();
+  flags_.fetch_and(static_cast<uint8_t>(~FLAG_CONNECTING), std::memory_order_acq_rel);
+  RadioCoordinator::instance().releaseTls(RadioCoordinator::TlsOwner::WebSocket);
+  return connected_.load(std::memory_order_acquire) ? 0U : 50U;
 }
 
 void AchaemenidWebSocketClient::workerTask(void* param) {
@@ -236,76 +360,10 @@ void AchaemenidWebSocketClient::workerTask(void* param) {
 
 void AchaemenidWebSocketClient::runWorkerLoop() {
   while (!stopRequested_.load(std::memory_order_acquire)) {
-    const uint8_t curFlags = flags_.load(std::memory_order_acquire);
-    if ((curFlags & FLAGS_CAN_POLL) != FLAGS_CAN_POLL) {
-      if (client_ != nullptr) {
-        closeClientOnWorker();
-      }
-      ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(100));
-      continue;
+    const uint32_t sleepMs = stepCore0Io();
+    if (sleepMs > 0U && !stopRequested_.load(std::memory_order_acquire)) {
+      ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(sleepMs));
     }
-
-    if (client_ != nullptr && client_->available()) {
-      // 1. Drain outbound frames queued by Core 1
-      while (txRing_.hasPending() && client_ != nullptr && client_->available()) {
-        txRing_.pop([this](const uint8_t* data, size_t len) {
-          if (client_ != nullptr && data != nullptr && len > 0U) {
-            client_->send(reinterpret_cast<const char*>(data), len);
-          }
-        });
-      }
-
-      // 2. Poll incoming frames (pushed to rxRing_ via onMessageCallback)
-      if (client_ != nullptr && client_->available()) {
-        client_->poll();
-      }
-
-      // 3. Keepalive ping every 45s
-      if (client_ != nullptr && client_->available()) {
-        const unsigned long now = millis();
-        if (UNLIKELY(uniuno::asm_opt::is_timer_expired(now, lastPingTime_ + WS_PING_INTERVAL_MS))) {
-          client_->ping();
-          lastPingTime_ = now;
-        }
-      }
-
-      // 4. Handle connection drop detected during send/poll/ping
-      if (client_ != nullptr && !client_->available()) {
-        closeClientOnWorker();
-        lastConnectAttemptTime_ = millis();
-        hasConnectAttempted_ = true;
-        nextConnectAttemptTime_ = lastConnectAttemptTime_ + WS_RETRY_DELAY_MS;
-        continue;
-      }
-
-      // 5. Sleep ~15ms (~0% idle CPU) or wake immediately when Core 1 pushes to txRing_
-      if (!txRing_.hasPending()) {
-        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(WS_CLIENT_POLL_INTERVAL_MS));
-      }
-      continue;
-    }
-
-    // Disconnected while FLAGS_CAN_POLL is active
-    if (client_ != nullptr) {
-      closeClientOnWorker();
-    }
-
-    const unsigned long now = millis();
-    if (hasConnectAttempted_ && !uniuno::asm_opt::is_timer_expired(now, nextConnectAttemptTime_)) {
-      ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(50));
-      continue;
-    }
-
-    if (externalTlsBusy_ != nullptr && externalTlsBusy_()) {
-      ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(50));
-      continue;
-    }
-
-    // Safe to clear txRing_ while connected_ == false (Core 1 sendText() does not push while disconnected)
-    txRing_.clear();
-    flags_.fetch_or(FLAG_CONNECTING, std::memory_order_acq_rel);
-    doConnect();
-    flags_.fetch_and(static_cast<uint8_t>(~FLAG_CONNECTING), std::memory_order_acq_rel);
   }
 
   flags_.fetch_and(static_cast<uint8_t>(~FLAG_CONNECTING), std::memory_order_acq_rel);
@@ -353,6 +411,13 @@ void AchaemenidWebSocketClient::doConnect() {
   if (LIKELY(connected)) {
     // Strict publish order so Core 1 never sees pendingOpenSync_ before connected_ == true.
     client_ = newClient;
+#if defined(ESP_LWIP_HAS_SOCK_RX_HOOK) && ESP_LWIP_HAS_SOCK_RX_HOOK
+    const int wsFd = client_->getSocket();
+    if (wsFd >= 0) {
+      lwip_register_sock_rx_hook(wsFd, &AchaemenidWebSocketClient::onLwipSocketRx, this);
+      registeredHookFd_ = wsFd;
+    }
+#endif
     connected_.store(true, std::memory_order_release);
 
     const bool isFirst = firstConnection_.exchange(false, std::memory_order_acq_rel);

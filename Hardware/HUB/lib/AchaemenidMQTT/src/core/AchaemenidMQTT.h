@@ -14,10 +14,29 @@
 #include <Optimization/FramedSpscRing.h>
 #include <atomic>
 #include <cstdint>
+#ifdef ESP32
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+#endif
 #include "MqttConfig.h"
 #include "MqttConnectionManager.h"
 
 namespace uniuno {
+
+#ifndef UNIUNO_NATIVE_TEST
+/**
+ * @brief Exposes the underlying socket descriptor and disables espMqttClient's internal task
+ *        so MQTT shares the single unified Core 0 `netIo` task with Cloud WebSocket.
+ */
+class HubMqttClientSecure final : public espMqttClientSecure {
+public:
+  HubMqttClientSecure() : espMqttClientSecure(espMqttClientTypes::UseInternalTask::NO) {
+    _client.client.setHandshakeTimeout(10);
+    _client.client.setTimeout(2000);
+  }
+  int getSocketFd() const { return _client.client.fd(); }
+};
+#endif
 
 class AchaemenidMQTT {
 public:
@@ -45,6 +64,15 @@ public:
   /// Attach EventBus v2 so MQTT health supervision sleeps at 0% CPU while Wi-Fi is down
   /// and wakes immediately via Tier-1 zero-closure NetworkStatusEvent delivery.
   void attachEventBus(EventDispatcher* eventBus);
+
+#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
+  /// Attach unified Core 0 network worker task (replaces espMqttClient's internal 5 KB task).
+  void attachCore0Worker(TaskHandle_t workerHandle);
+
+  /// Run one Core 0 I/O step for MQTT; returns suggested max sleep ms before next poll.
+  static uint32_t core0StepThunk(void* ctx);
+  uint32_t stepCore0Io();
+#endif
 
   /// Core 1 self-healing & reconnect polling (50ms CCOUNT-throttled fast gate).
   HOT_PATH void loop();
@@ -91,7 +119,11 @@ private:
 #ifdef UNIUNO_NATIVE_TEST
   AsyncMqttClient _mqttClient;
 #else
-  espMqttClientSecure _mqttClient;
+  HubMqttClientSecure _mqttClient;
+  std::atomic<TaskHandle_t> _core0WorkerHandle{nullptr};
+  std::atomic<bool> _core0Dirty{false};
+  int _lastHookFd = -1;
+  uint32_t _lastCore0IoMs = 0;
 #endif
   MqttConfig _config;
   MqttConnectionManager _connManager;
@@ -120,6 +152,12 @@ private:
 
   static AsyncState _rxTaskThunk(void* ctx);
   static AsyncState _healthTaskThunk(void* ctx);
+#if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
+  static void _onLwipSocketRx(int fd, void* ctx);
+  void _syncSocketRxHook();
+  void _unregisterSocketRxHook();
+  void _wakeCore0Worker() noexcept;
+#endif
   void _onNetworkStatus(const NetworkStatusEvent* evt);
   void _pollHealthStep();
   void _onMqttConnect(bool sessionPresent);

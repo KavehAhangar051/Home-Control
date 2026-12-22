@@ -7,6 +7,7 @@
 #include <NetworkConfigHelper.h>
 #include <Optimization/SmallVector.h>
 #include <Optimization/CompilerTraits.h>
+#include <RadioCoordinator.h>
 #include <Utilities/logging.h>
 #include <cstdint>
 #include <cstring>
@@ -43,7 +44,7 @@ public:
   FORCE_INLINE bool mode(WiFiMode_t m) override {
     WiFi.persistent(false);
     const bool result = WiFi.mode(m);
-    WiFi.setSleep(false); // <--- ZERO LATENCY WIFI
+    RadioCoordinator::instance().applyWifiSleepPolicy();
     return result;
   }
 
@@ -83,10 +84,16 @@ public:
     switch (state_) {
     case ConnectState::Idle: {
       const int16_t scanRes = WiFi.scanNetworks(true, false);
-      if (scanRes == WIFI_SCAN_RUNNING || scanRes >= 0) {
+      if (scanRes == WIFI_SCAN_RUNNING) {
+        RadioCoordinator::instance().setWifiScanning(true);
+        state_ = ConnectState::Scanning;
+        stateStartMs_ = now;
+      } else if (scanRes >= 0) {
+        RadioCoordinator::instance().setWifiScanning(false);
         state_ = ConnectState::Scanning;
         stateStartMs_ = now;
       } else {
+        RadioCoordinator::instance().setWifiScanning(false);
         beginNextDirectCredential(now);
       }
       return WL_DISCONNECTED;
@@ -98,12 +105,14 @@ public:
         if ((now - stateStartMs_) >= kScanTimeoutMs) {
           WARNING("[WiFi] Async scan timed out; falling back to direct credential connect.");
           WiFi.scanDelete();
+          RadioCoordinator::instance().setWifiScanning(false);
           state_ = ConnectState::Idle;
           beginNextDirectCredential(now);
         }
         return WL_DISCONNECTED;
       }
 
+      RadioCoordinator::instance().setWifiScanning(false);
       if (scanResult == WIFI_SCAN_FAILED) {
         WiFi.scanDelete();
         state_ = ConnectState::Idle;
@@ -144,6 +153,7 @@ public:
     activeCredIndex_ = -1;
     failedMask_ = 0U;
     WiFi.scanDelete();
+    RadioCoordinator::instance().setWifiScanning(false);
     return WiFi.disconnect(wifioff);
   }
 

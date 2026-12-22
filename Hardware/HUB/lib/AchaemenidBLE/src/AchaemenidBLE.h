@@ -18,13 +18,16 @@ class AchaemenidBLE {
 public:
   using CommandQueue = FramedSpscRing<ACHAEMENID_BLE_RX_RING_BYTES>;
   using CommandHandler = void (*)(const uint8_t* payload, size_t len);
+  using TransferStateCallback = void (*)(bool active);
 
   AchaemenidBLE();
   ~AchaemenidBLE();
 
   void attachExecutor(Executor* executor, CommandHandler handler);
+  void setTransferStateCallback(TransferStateCallback cb) { transferStateCb_ = cb; }
   bool begin();
   bool isConnected() const;
+  bool hasActiveTransfer() const { return txActive_.load(std::memory_order_acquire); }
   HOT_PATH FORCE_INLINE bool hasPendingCommands() const { return commandQueue_.hasPending(); }
 
   template <typename Callback> HOT_PATH size_t processPendingCommands(Callback&& callback, size_t maxFrames = 2U) {
@@ -35,6 +38,7 @@ public:
   void sendResponse(const uint8_t* payload, size_t length);
   void broadcastState(const char* stateJson);
   uint32_t droppedCommandCount() const { return commandQueue_.droppedCount(); }
+  uint32_t droppedTxCount() const { return droppedTxCount_.load(std::memory_order_relaxed); }
 
 private:
   static constexpr uint8_t kChunkMagic0 = 0xA5U;
@@ -46,6 +50,9 @@ private:
   static constexpr size_t kMaxRxMessageBytes = 1536U;
 
   static AsyncState rxTaskThunk(void* ctx);
+  static AsyncState txTaskThunk(void* ctx);
+  void stepTxPump();
+  void finishTxTransfer();
   void updatePeerPayloadMax(uint16_t mtu);
 
   class ServerCallbacks final : public NimBLEServerCallbacks {
@@ -76,12 +83,23 @@ private:
 
   CommandQueue commandQueue_;
   TaskHandle rxTaskHandle_;
+  TaskHandle txTaskHandle_;
   CommandHandler commandHandler_ = nullptr;
+  TransferStateCallback transferStateCb_ = nullptr;
   ServerCallbacks serverCallbacks_;
   CommandCallbacks commandCallbacks_;
   NimBLEServer* server_ = nullptr;
   NimBLECharacteristic* responseCharacteristic_ = nullptr;
   std::atomic<size_t> peerPayloadMax_{20U};
+  std::atomic<uint32_t> droppedTxCount_{0U};
+  uint8_t* txBuf_ = nullptr;
+  size_t txLen_ = 0U;
+  size_t txOffset_ = 0U;
+  uint8_t txChunkIdx_ = 0U;
+  uint8_t txRetriesLeft_ = 0U;
+  std::atomic<bool> txActive_{false};
+  std::atomic<bool> txCancelRequested_{false};
+  bool txSingleFrame_ = false;
   bool started_ = false;
 };
 
