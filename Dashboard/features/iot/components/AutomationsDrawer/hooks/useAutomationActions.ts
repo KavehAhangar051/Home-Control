@@ -3,10 +3,18 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { isReadOnlyInputSegment } from "@/features/iot/utils/analogInput";
 
 export function buildNewAutomationAction(
-  type: "pin" | "macro",
+  type: "pin" | "macro" | "notify",
   segments: readonly Pick<Segment, "type" | "pin">[],
   macros: readonly Pick<Macro, "id">[],
 ): AutomationAction {
+  if (type === "notify") {
+    return {
+      actionKind: "notify",
+      notifyMessage: "",
+      notifyTone: "info",
+    };
+  }
+
   if (type === "pin") {
     const defaultSegment = segments.find(
       (seg) =>
@@ -44,7 +52,7 @@ export function useAutomationActions(
   const segments = useIoTStore((state) => state.segments);
   const macros = useIoTStore((state) => state.macros);
 
-  const addAction = (type: "pin" | "macro") => {
+  const addAction = (type: "pin" | "macro" | "notify") => {
     setActions([...actions, buildNewAutomationAction(type, segments, macros)]);
   };
 

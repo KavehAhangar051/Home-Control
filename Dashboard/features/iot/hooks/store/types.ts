@@ -203,9 +203,12 @@ export interface Segment {
 }
 
 export interface AutomationAction {
+  actionKind?: "segment" | "notify";
   targetPin?: string;
   targetMacro?: string;
   actionOn?: boolean;
+  notifyMessage?: string;
+  notifyTone?: UiToastType;
 }
 
 export interface Automation {
