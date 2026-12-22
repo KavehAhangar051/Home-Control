@@ -10,6 +10,7 @@ import { PlatformHeading } from "../PlatformSettingsUI";
 import AndroidDeviceInfoCard from "./AndroidDeviceInfoCard";
 import AnimatedWidgetSettingsCard from "./AnimatedWidgetSettingsCard";
 import PermissionsStatusCard from "./PermissionsStatusCard";
+import TinyAsrSimulationPanel from "./TinyAsrSimulationPanel";
 
 /**
  * Unified native-Android settings tab consolidating all platform-specific
@@ -40,6 +41,7 @@ export default function AndroidPlatformSection() {
           {canEditHardware && <OtaSection />}
           <AppIconPickerSection />
           <AnimatedWidgetSettingsCard />
+          <TinyAsrSimulationPanel />
           <div className="min-w-0 space-y-fluid-sm border-t border-border-color pt-fluid-md">
             <PermissionsStatusCard />
             <AndroidDeviceInfoCard />
