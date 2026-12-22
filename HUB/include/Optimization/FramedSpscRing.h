@@ -14,6 +14,7 @@
 
 #include <ProjectConfig.h>
 #include <Optimization/CompilerTraits.h>
+#include <Optimization/PsramAlloc.h>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -30,7 +31,17 @@ public:
   static constexpr size_t kHeaderSize = sizeof(uint16_t);
   static constexpr size_t kAlign = 4U;
 
+#if defined(ESP32) && defined(BOARD_HAS_PSRAM)
+  FramedSpscRing() noexcept
+      : buffer_(static_cast<uint8_t*>(uniuno::psramPreferMalloc(CapacityBytes))), head_(0U), tail_(0U), dropped_(0U) {}
+
+  ~FramedSpscRing() noexcept {
+    uniuno::psramFree(buffer_);
+    buffer_ = nullptr;
+  }
+#else
   FramedSpscRing() noexcept : head_(0U), tail_(0U), dropped_(0U) {}
+#endif
 
   FramedSpscRing(const FramedSpscRing&) = delete;
   FramedSpscRing& operator=(const FramedSpscRing&) = delete;
@@ -50,6 +61,12 @@ public:
     if (UNLIKELY(data == nullptr || len == 0U || len >= kWrapSentinel)) {
       return false;
     }
+#if defined(ESP32) && defined(BOARD_HAS_PSRAM)
+    if (UNLIKELY(buffer_ == nullptr)) {
+      dropped_.fetch_add(1U, std::memory_order_relaxed);
+      return false;
+    }
+#endif
 
     const size_t recordBytes = alignUp(kHeaderSize + len + 1U);
     if (UNLIKELY(recordBytes >= CapacityBytes)) {
@@ -108,6 +125,12 @@ public:
     if (UNLIKELY(data == nullptr || len == 0U || len >= (kWrapSentinel - 1U))) {
       return false;
     }
+#if defined(ESP32) && defined(BOARD_HAS_PSRAM)
+    if (UNLIKELY(buffer_ == nullptr)) {
+      dropped_.fetch_add(1U, std::memory_order_relaxed);
+      return false;
+    }
+#endif
 
     const size_t totalLen = len + 1U;
     const size_t recordBytes = alignUp(kHeaderSize + totalLen + 1U);
@@ -158,6 +181,11 @@ public:
    *        for the next queued frame, then advance head. Returns false if empty.
    */
   template <typename Callback> HOT_PATH bool pop(Callback&& fn) {
+#if defined(ESP32) && defined(BOARD_HAS_PSRAM)
+    if (UNLIKELY(buffer_ == nullptr)) {
+      return false;
+    }
+#endif
     uint32_t head = head_.load(std::memory_order_relaxed);
     const uint32_t tail = tail_.load(std::memory_order_acquire);
     if (head == tail) {
@@ -235,7 +263,12 @@ private:
     buffer_[offset + kHeaderSize + 1U + len] = 0U;
   }
 
+#if defined(ESP32) && defined(BOARD_HAS_PSRAM)
+  // Hybrid placement: large ring payload lives in PSRAM while hot atomic indices stay in internal SRAM.
+  uint8_t* buffer_;
+#else
   alignas(4) uint8_t buffer_[CapacityBytes];
+#endif
   // Separate cache-line-aligned producer/consumer indices (64B on ESP32-S3, 32B on ESP32 Classic)
   // to prevent Core 0 / Core 1 false sharing across the cache bus
   alignas(ACHAEMENID_CACHE_LINE_BYTES) std::atomic<uint32_t> head_;

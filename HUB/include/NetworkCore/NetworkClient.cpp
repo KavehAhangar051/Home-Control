@@ -25,6 +25,7 @@
 #include <lwip/netdb.h>
 #include <errno.h>
 #include <esp_heap_caps.h>
+#include <Optimization/PsramAlloc.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/portmacro.h>
 
@@ -43,8 +44,8 @@
 #undef write
 #undef read
 
-// Memory-for-Speed: Internal DRAM buffer pool (6 x 2872B = ~17.2 KB, 2x TCP MSS)
-// Allocated lazily outside critical sections (safe across Core 0/1, zero .dram0.bss impact).
+// Memory-for-Speed: Prefer external Octal PSRAM (fallback to internal DRAM on non-PSRAM targets)
+// for the 6 x 2872B = ~17.2 KB RX pool while keeping pool metadata/locks in internal DRAM.
 static constexpr size_t kRxPoolSlots = 6U;
 static constexpr size_t kRxPoolSlotSize = 2872U;
 static constexpr size_t kRxPoolTotalBytes = kRxPoolSlots * kRxPoolSlotSize;
@@ -68,15 +69,14 @@ static uint8_t* ensureRxPoolBase() {
     return base;
   }
   // Allocate outside spinlock (heap_caps_malloc takes FreeRTOS heap mutex)
-  uint8_t* candidate =
-      static_cast<uint8_t*>(heap_caps_malloc(kRxPoolTotalBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+  uint8_t* candidate = static_cast<uint8_t*>(uniuno::psramPreferMalloc(kRxPoolTotalBytes));
   if (UNLIKELY(candidate == nullptr)) {
     return nullptr;
   }
   uint8_t* expected = nullptr;
   if (!s_rxPoolBase.compare_exchange_strong(expected, candidate, std::memory_order_release,
                                             std::memory_order_acquire)) {
-    heap_caps_free(candidate);
+    uniuno::psramFree(candidate);
     return expected;
   }
   return candidate;
