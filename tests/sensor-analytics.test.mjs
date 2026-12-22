@@ -17,9 +17,11 @@ import {
   escapeCsvCell,
 } from "../features/iot/components/analytics/sensorCsv.ts";
 import {
+  buildAnalogAverageBuckets,
   buildDigitalEventBuckets,
   computeDigitalAnalytics,
   convertRawToProfileValue,
+  countTimelineGaps,
   isAnalyzableSensor,
   resolveSensorProfile,
 } from "../features/iot/components/analytics/sensorKind.ts";
@@ -399,5 +401,18 @@ describe("Sensor kind profiles & digital analytics", () => {
     const buckets = buildDigitalEventBuckets(points, start, 60, 6);
     assert.equal(buckets.length, 6);
     assert.equal(buckets.reduce((sum, b) => sum + b.count, 0), 2);
+  });
+
+  it("buckets analog averages and counts disconnected recording gaps accurately", () => {
+    const analogPoints = [
+      { at: 0, value: 20 },
+      { at: 30_000, value: 24 },
+      { at: 600_000, value: 30 },
+    ];
+    assert.equal(countTimelineGaps(analogPoints, 300_000), 1);
+    const buckets = buildAnalogAverageBuckets(analogPoints, 0, 900, 3);
+    assert.equal(buckets.length, 4);
+    assert.equal(buckets[0].average, 22);
+    assert.equal(buckets[0].count, 2);
   });
 });

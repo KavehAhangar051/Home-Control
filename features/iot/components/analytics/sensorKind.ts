@@ -52,6 +52,86 @@ export interface EventBucket {
   count: number;
 }
 
+export interface AnalogBucket {
+  startAt: number;
+  endAt: number;
+  average: number;
+  count: number;
+}
+
+export interface SensorPalette {
+  light: string;
+  dark: string;
+}
+
+/**
+ * Okabe-Ito-inspired colorblind-friendly series palette keyed by sensor kind.
+ * Paired with non-color cues (icons, labels, dash patterns, and EvilCharts hatch fills).
+ */
+export function getSensorPalette(kind: SensorKind): SensorPalette {
+  switch (kind) {
+    case "lm35":
+      return { light: "#d55e00", dark: "#fb923c" };
+    case "ldr":
+      return { light: "#b45309", dark: "#fbbf24" };
+    case "resistor":
+      return { light: "#6d28d9", dark: "#a78bfa" };
+    case "pir":
+    case "digital_sensor":
+    case "digital_switch":
+      return { light: "#007a5a", dark: "#34d399" };
+    default:
+      return { light: "#0072b2", dark: "#38bdf8" };
+  }
+}
+
+/** Aggregates analog readings into uniform time buckets for EvilCharts bar comparison view. */
+export function buildAnalogAverageBuckets(
+  points: readonly SensorHistoryPoint[],
+  windowStart: number,
+  windowSeconds: number,
+  bucketCount = 12,
+): AnalogBucket[] {
+  const safeBuckets = Math.max(4, Math.min(18, Math.round(bucketCount)));
+  const spanMs = Math.max(1000, windowSeconds * 1000);
+  const bucketMs = spanMs / safeBuckets;
+  const sums = new Float64Array(safeBuckets);
+  const counts = new Uint32Array(safeBuckets);
+
+  for (let i = 0; i < points.length; i += 1) {
+    const point = points[i];
+    if (!Number.isFinite(point.at) || !Number.isFinite(point.value)) continue;
+    if (point.at < windowStart || point.at > windowStart + spanMs) continue;
+
+    const idx = Math.min(safeBuckets - 1, Math.floor((point.at - windowStart) / bucketMs));
+    if (idx < 0) continue;
+
+    sums[idx] += point.value;
+    counts[idx] += 1;
+  }
+
+  return Array.from({ length: safeBuckets }, (_, idx) => ({
+    startAt: windowStart + idx * bucketMs,
+    endAt: windowStart + (idx + 1) * bucketMs,
+    average: counts[idx] > 0 ? Math.round((sums[idx] / counts[idx]) * 100) / 100 : 0,
+    count: counts[idx],
+  }));
+}
+
+/** Counts disconnected recording gaps longer than `gapMs` so figures disclose missing windows. */
+export function countTimelineGaps(
+  points: readonly SensorHistoryPoint[],
+  gapMs = 5 * 60 * 1000,
+): number {
+  let gaps = 0;
+
+  for (let i = 1; i < points.length; i += 1) {
+    if (points[i].at - points[i - 1].at > gapMs) gaps += 1;
+  }
+
+  return gaps;
+}
+
 const VALUE_FORMATTERS: readonly Intl.NumberFormat[] = [
   new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 }),
   new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 }),

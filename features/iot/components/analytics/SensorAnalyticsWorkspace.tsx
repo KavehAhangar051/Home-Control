@@ -2,7 +2,6 @@
 
 import { Activity, ChevronDown, Thermometer } from "@/components/ui/dashboard-direct-icons";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { SensorChartThresholdLine } from "@/components/charts/use-sensor-line-chart";
 import type { Zone } from "@/components/gauge";
 import { Card, CardContent } from "@/components/ui/card";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
@@ -25,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { SensorHeroGauge } from "./SensorHeroGauge";
 import { type SensorFilterId, SensorSwitcher } from "./SensorSwitcher";
 import { SensorThresholdEditor } from "./SensorThresholdEditor";
-import { SensorTrendCard } from "./SensorTrendCard";
+import { SensorTrendCard, type SensorTrendThresholdRef } from "./SensorTrendCard";
 import {
   normalizeSensorHistory,
   SENSOR_HISTORY_UPDATED_EVENT,
@@ -100,8 +99,6 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   const isLocalConnected = useIoTStore((state) => state.isLocalWebSocketConnected);
   const isMqttOnline = useIoTStore((state) => state.isMqttDeviceOnline);
   const isDark = useIoTStore((state) => state.isDark);
-  const accent3 = useIoTStore((state) => state.accent3);
-  const accent4 = useIoTStore((state) => state.accent4);
 
   const [history, setHistory] = useState<SensorHistory>({});
   const historyRef = useRef<SensorHistory>({});
@@ -114,7 +111,6 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   const [announcement, setAnnouncement] = useState("");
 
   const connectionOnline = isLocalConnected || isMqttOnline;
-  const themeKey = `${isDark}:${accent3}:${accent4}`;
 
   const allSensors = useMemo(() => segments.filter(isAnalyzableSensor), [segments]);
 
@@ -378,9 +374,9 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     return zones;
   }, [selectedProfile, selectedThreshold?.max, selectedThreshold?.min]);
 
-  const thresholdLines = useMemo<SensorChartThresholdLine[]>(() => {
+  const thresholdLines = useMemo<SensorTrendThresholdRef[]>(() => {
     if (selectedProfile?.category !== "analog") return [];
-    const lines: SensorChartThresholdLine[] = [];
+    const lines: SensorTrendThresholdRef[] = [];
     if (selectedThreshold?.max != null) {
       lines.push({
         value: selectedThreshold.max,
@@ -571,6 +567,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
             }
             thresholdState={thresholdState}
             digitalSummary={digitalSummary}
+            isDark={isDark}
             animationsEnabled={animationsEnabled}
           />
 
@@ -624,7 +621,6 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
             sensorLabel={selectedSensor.title || `سنسور ${selectedPin}`}
             thresholdLines={thresholdLines}
             animationsEnabled={animationsEnabled}
-            themeKey={themeKey}
             canExport={chartPoints.length > 0}
             canClear={allPoints.length > 0}
             onExport={exportCsv}
