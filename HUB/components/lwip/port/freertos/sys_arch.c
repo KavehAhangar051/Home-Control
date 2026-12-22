@@ -464,9 +464,8 @@ sys_now(void)
 sys_prot_t
 sys_arch_protect(void)
 {
-  if (unlikely(!g_lwip_protect_mutex)) {
-    sys_mutex_new(&g_lwip_protect_mutex);
-  }
+  /* g_lwip_protect_mutex is created once in sys_init(); avoid null-check branching on hot path. */
+  LWIP_ASSERT("lwip protect mutex not initialized", g_lwip_protect_mutex != NULL);
   sys_mutex_lock(&g_lwip_protect_mutex);
   return (sys_prot_t) 1;
 }

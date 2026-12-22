@@ -297,7 +297,7 @@ static void _tcp_error(void* arg, int8_t err) {
   uniuno::asynctcp_detail::push_event(e, false, _async_service_task_handle);
 }
 
-static void _tcp_dns_found(const char* name, struct ip_addr* ipaddr, void* arg) {
+static void _tcp_dns_found(const char* name, ip_addr_t* ipaddr, void* arg) {
   (void)name;
   lwip_event_packet_t e;
   e.event = LWIP_TCP_DNS;
@@ -1222,7 +1222,7 @@ int8_t AsyncClient::_poll(tcp_pcb* pcb) {
   return ERR_OK;
 }
 
-void AsyncClient::_dns_found(struct ip_addr* ipaddr) {
+void AsyncClient::_dns_found(ip_addr_t* ipaddr) {
   if (ipaddr && IP_IS_V4(ipaddr)) {
     connect(IPAddress(ip_addr_get_ip4_u32(ipaddr)), _connect_port);
 #if LWIP_IPV6
@@ -1416,7 +1416,7 @@ const char* AsyncClient::stateToString() {
  * Static Callbacks (LwIP C2C++ interconnect)
  * */
 
-void AsyncClient::_s_dns_found(const char* name, struct ip_addr* ipaddr, void* arg) {
+void AsyncClient::_s_dns_found(const char* name, ip_addr_t* ipaddr, void* arg) {
   (void)name;
   reinterpret_cast<AsyncClient*>(arg)->_dns_found(ipaddr);
 }

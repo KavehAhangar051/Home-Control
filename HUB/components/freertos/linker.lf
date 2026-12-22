@@ -47,6 +47,8 @@ entries:
         queue:xQueueSemaphoreTake (noflash_text)
         queue:xQueueGenericSend (noflash_text)
         queue:xQueueReceive (noflash_text)
+        queue:xQueueTakeMutexRecursive (noflash_text)
+        queue:xQueueGiveMutexRecursive (noflash_text)
         if FREERTOS_PLACE_ISR_FUNCTIONS_INTO_FLASH = n:
             queue:xQueueGetMutexHolderFromISR (noflash_text)
             queue:xQueueGenericSendFromISR (noflash_text)
@@ -95,6 +97,7 @@ entries:
         tasks:xTaskGetTickCount (noflash_text)
         tasks:xTaskGetCurrentTaskHandle (noflash_text)
         tasks:xTaskGenericNotify (noflash_text)
+        tasks:xTaskGenericNotifyWait (noflash_text)
         tasks:ulTaskGenericNotifyTake (noflash_text)
         if FREERTOS_PLACE_ISR_FUNCTIONS_INTO_FLASH = n:
             if FREERTOS_UNICORE = n:

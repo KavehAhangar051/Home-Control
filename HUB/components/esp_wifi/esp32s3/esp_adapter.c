@@ -257,9 +257,11 @@ static int32_t IRAM_ATTR mutex_unlock_wrapper(void *mutex)
 
 static void * queue_create_wrapper(uint32_t queue_len, uint32_t item_size)
 {
+    /* Wi-Fi driver queues carry FreeRTOS spinlocks and list pointers touched on every packet;
+     * prefer zero-wait-state internal SRAM first and only spill to PSRAM under memory pressure. */
     StaticQueue_t *queue_buffer = heap_caps_malloc_prefer(sizeof(StaticQueue_t) + (queue_len * item_size), 2,
-                                                          MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM,
-                                                          MALLOC_CAP_DEFAULT | MALLOC_CAP_INTERNAL);
+                                                          MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT,
+                                                          MALLOC_CAP_DEFAULT | MALLOC_CAP_SPIRAM);
     if (!queue_buffer) {
         return NULL;
     }
@@ -285,7 +287,7 @@ static void queue_delete_wrapper(void *queue)
     }
 }
 
-static int32_t queue_send_wrapper(void *queue, void *item, uint32_t block_time_tick)
+static int32_t IRAM_ATTR queue_send_wrapper(void *queue, void *item, uint32_t block_time_tick)
 {
     if (block_time_tick == OSI_FUNCS_TIME_BLOCKING) {
         return (int32_t)xQueueSend(queue, item, portMAX_DELAY);
@@ -299,17 +301,17 @@ static int32_t IRAM_ATTR queue_send_from_isr_wrapper(void *queue, void *item, vo
     return (int32_t)xQueueSendFromISR(queue, item, hptw);
 }
 
-static int32_t queue_send_to_back_wrapper(void *queue, void *item, uint32_t block_time_tick)
+static int32_t IRAM_ATTR queue_send_to_back_wrapper(void *queue, void *item, uint32_t block_time_tick)
 {
     return (int32_t)xQueueGenericSend(queue, item, block_time_tick, queueSEND_TO_BACK);
 }
 
-static int32_t queue_send_to_front_wrapper(void *queue, void *item, uint32_t block_time_tick)
+static int32_t IRAM_ATTR queue_send_to_front_wrapper(void *queue, void *item, uint32_t block_time_tick)
 {
     return (int32_t)xQueueGenericSend(queue, item, block_time_tick, queueSEND_TO_FRONT);
 }
 
-static int32_t queue_recv_wrapper(void *queue, void *item, uint32_t block_time_tick)
+static int32_t IRAM_ATTR queue_recv_wrapper(void *queue, void *item, uint32_t block_time_tick)
 {
     if (block_time_tick == OSI_FUNCS_TIME_BLOCKING) {
         return (int32_t)xQueueReceive(queue, item, portMAX_DELAY);

@@ -3621,11 +3621,15 @@ BaseType_t xTaskIncrementTick( void )
                 }
         #endif
 
-            /* Save a copy of highest priority that has a ready state task */
+            /* Save a copy of highest priority that has a ready state task.
+             * Avoid dirtying the shared cache line across cores when unchanged. */
             if( xNewTopPrioritySet == pdFALSE )
             {
                 xNewTopPrioritySet = pdTRUE;
-                uxTopReadyPriority = uxCurPriority;
+                if( uxTopReadyPriority != uxCurPriority )
+                {
+                    uxTopReadyPriority = uxCurPriority;
+                }
             }
 
             /* We now search this priority's ready task list for a runnable task.
