@@ -1,9 +1,12 @@
 import type { Segment } from "@/features/iot/hooks/store/types";
 import {
+  type AnalogGaugeTone,
   analogInputRawToDisplayValue,
   clampAdcResolution,
+  clampAdcSampleInterval,
   getAdcMaxValue,
   getAnalogInputDisplayRange,
+  normalizeAdcThresholds,
   normalizeAnalogInputInterpretation,
 } from "@/features/iot/utils/analogInput";
 import { isJsonNumber } from "@/lib/json";
@@ -20,6 +23,12 @@ export type SensorKind =
   | "digital_sensor"
   | "digital_switch";
 
+export interface SensorZoneRange {
+  min: number;
+  max: number;
+  tone: AnalogGaugeTone;
+}
+
 export interface SensorProfile {
   category: SensorCategory;
   kind: SensorKind;
@@ -33,6 +42,21 @@ export interface SensorProfile {
   activeLabel: string;
   inactiveLabel: string;
   isCalibratedLdr: boolean;
+  displayMode: "text" | "gauge";
+  gaugeTitle: string;
+  gaugeStartAngle: number;
+  gaugeEndAngle: number;
+  gaugeTickCount: number;
+  gaugeCutoffs: number[];
+  adcSampleIntervalMs: number;
+  adcDeltaThreshold: number;
+  /** Converted into the profile's display unit when configured (> 0). */
+  highThreshold: number | null;
+  lowThreshold: number | null;
+  /** Active `rule.analogRanges` mapped into the profile's display unit. */
+  analogRanges: SensorZoneRange[];
+  /** Gap threshold derived from the segment's sampling cadence (min 5 min). */
+  gapThresholdMs: number;
 }
 
 export interface DigitalAnalyticsSummary {
@@ -59,29 +83,19 @@ export interface AnalogBucket {
   count: number;
 }
 
-export interface SensorPalette {
-  light: string;
-  dark: string;
-}
-
-/**
- * Okabe-Ito-inspired colorblind-friendly series palette keyed by sensor kind.
- * Paired with non-color cues (icons, labels, dash patterns, and EvilCharts hatch fills).
- */
-export function getSensorPalette(kind: SensorKind): SensorPalette {
-  switch (kind) {
-    case "lm35":
-      return { light: "#d55e00", dark: "#fb923c" };
-    case "ldr":
-      return { light: "#b45309", dark: "#fbbf24" };
-    case "resistor":
-      return { light: "#6d28d9", dark: "#a78bfa" };
-    case "pir":
-    case "digital_sensor":
-    case "digital_switch":
-      return { light: "#007a5a", dark: "#34d399" };
+/** Maps a segment's gauge tone strictly to live dashboard semantic CSS variables. */
+export function resolveGaugeToneColor(tone?: AnalogGaugeTone): string {
+  switch (tone) {
+    case "success":
+      return "var(--success)";
+    case "warning":
+      return "var(--warning)";
+    case "danger":
+      return "var(--destructive)";
+    case "neutral":
+      return "var(--text-muted)";
     default:
-      return { light: "#0072b2", dark: "#38bdf8" };
+      return "var(--accent3)";
   }
 }
 
@@ -118,7 +132,7 @@ export function buildAnalogAverageBuckets(
   }));
 }
 
-/** Counts disconnected recording gaps longer than `gapMs` so figures disclose missing windows. */
+/** Counts disconnected recording gaps longer than `gapMs` so figures stay honest about missing data. */
 export function countTimelineGaps(
   points: readonly SensorHistoryPoint[],
   gapMs = 5 * 60 * 1000,
@@ -150,25 +164,43 @@ export function formatSensorNumber(value: number, decimals = 1): string {
   return VALUE_FORMATTERS[index].format(value);
 }
 
+/** Converts a raw ADC threshold/bound into the segment's display unit. */
+function convertBoundToProfileValue(
+  rawAdc: number,
+  source: "sensor" | "resistor",
+  interpretation: ReturnType<typeof normalizeAnalogInputInterpretation>,
+  resolution: number,
+  maxAdc: number,
+): number {
+  if (source === "resistor") {
+    return Math.round((Math.min(maxAdc, Math.max(0, rawAdc)) / Math.max(1, maxAdc)) * 100);
+  }
+  return analogInputRawToDisplayValue(rawAdc, interpretation, resolution);
+}
+
 /**
- * Resolves a segment's semantic analytics profile from its type, source, model,
- * calibration state, and custom state labels so gauges, charts, and KPIs match the hardware.
+ * Resolves a segment's full analytics profile directly from its saved configuration
+ * so every gauge, linear bar, threshold band, angle, tick count, and chart matches
+ * the segment card and hardware settings.
  */
 export function resolveSensorProfile(segment: Segment, liveResolution?: number): SensorProfile {
   const resolution = clampAdcResolution(liveResolution ?? segment.adcResolution);
   const maxAdc = getAdcMaxValue(resolution);
+  const adcSampleIntervalMs = clampAdcSampleInterval(segment.adcSampleIntervalMs);
+  const adcDeltaThreshold = isJsonNumber(segment.adcDeltaThreshold) ? segment.adcDeltaThreshold : 0;
+  const gapThresholdMs = Math.max(5 * 60 * 1000, adcSampleIntervalMs * 4);
 
   if (segment.type === "input") {
     const isSensor = segment.digitalInputSource === "sensor";
     const isPir = isSensor && segment.digitalSensorModel === "pir";
     const kind: SensorKind = isPir ? "pir" : isSensor ? "digital_sensor" : "digital_switch";
-    const defaultActive = isPir ? "تشخیص حرکت" : isSensor ? "فعال" : "روشن / فشرده";
-    const defaultInactive = isPir ? "آرام" : isSensor ? "غیرفعال" : "خاموش / رها";
+    const defaultActive = isPir ? "حرکت" : isSensor ? "فعال" : "روشن";
+    const defaultInactive = isPir ? "آرام" : isSensor ? "غیرفعال" : "خاموش";
 
     return {
       category: "digital",
       kind,
-      kindLabel: isPir ? "حسگر حرکتی PIR" : isSensor ? "سنسور دیجیتال" : "کلید ورودی",
+      kindLabel: isPir ? "PIR" : isSensor ? "دیجیتال" : "کلید",
       unit: "",
       min: 0,
       max: 1,
@@ -178,6 +210,18 @@ export function resolveSensorProfile(segment: Segment, liveResolution?: number):
       activeLabel: segment.stateLabels?.active?.trim() || defaultActive,
       inactiveLabel: segment.stateLabels?.inactive?.trim() || defaultInactive,
       isCalibratedLdr: false,
+      displayMode: "text",
+      gaugeTitle: "",
+      gaugeStartAngle: 0,
+      gaugeEndAngle: 360,
+      gaugeTickCount: 32,
+      gaugeCutoffs: [],
+      adcSampleIntervalMs,
+      adcDeltaThreshold,
+      highThreshold: null,
+      lowThreshold: null,
+      analogRanges: [],
+      gapThresholdMs,
     };
   }
 
@@ -188,12 +232,66 @@ export function resolveSensorProfile(segment: Segment, liveResolution?: number):
     resolution,
   );
   const displayRange = getAnalogInputDisplayRange(interpretation, resolution);
+  const { adcHighThreshold, adcLowThreshold } = normalizeAdcThresholds(
+    segment.adcHighThreshold,
+    segment.adcLowThreshold,
+    resolution,
+  );
+
+  const hasComparator = adcHighThreshold > 0;
+  const highThreshold = hasComparator
+    ? convertBoundToProfileValue(adcHighThreshold, source, interpretation, resolution, maxAdc)
+    : null;
+  const lowThreshold = hasComparator
+    ? convertBoundToProfileValue(adcLowThreshold, source, interpretation, resolution, maxAdc)
+    : null;
+
+  const analogRanges: SensorZoneRange[] = (segment.rule?.analogRanges ?? [])
+    .filter((range) => range.enabled !== false)
+    .map((range) => {
+      const a = convertBoundToProfileValue(
+        range.minValue,
+        source,
+        interpretation,
+        resolution,
+        maxAdc,
+      );
+      const b = convertBoundToProfileValue(
+        range.maxValue,
+        source,
+        interpretation,
+        resolution,
+        maxAdc,
+      );
+      return {
+        min: Math.min(a, b),
+        max: Math.max(a, b),
+        tone: range.gaugeTone ?? "success",
+      };
+    })
+    .filter((range) => range.max > range.min)
+    .sort((a, b) => a.min - b.min);
+
+  const baseAngles = {
+    displayMode: interpretation.displayMode,
+    gaugeTitle: interpretation.gaugeTitle,
+    gaugeStartAngle: interpretation.gaugeStartAngle,
+    gaugeEndAngle: interpretation.gaugeEndAngle,
+    gaugeTickCount: interpretation.gaugeTickCount,
+    gaugeCutoffs: interpretation.gaugeRange.cutoffs.map((c) => c.value),
+    adcSampleIntervalMs,
+    adcDeltaThreshold,
+    highThreshold,
+    lowThreshold,
+    analogRanges,
+    gapThresholdMs,
+  };
 
   if (source === "resistor") {
     return {
       category: "analog",
       kind: "resistor",
-      kindLabel: "مقاومت / پتانسیومتر",
+      kindLabel: "مقاومت",
       unit: "%",
       min: 0,
       max: 100,
@@ -203,6 +301,11 @@ export function resolveSensorProfile(segment: Segment, liveResolution?: number):
       activeLabel: "فعال",
       inactiveLabel: "غیرفعال",
       isCalibratedLdr: false,
+      ...baseAngles,
+      gaugeStartAngle: 40,
+      gaugeEndAngle: 320,
+      gaugeTickCount: 20,
+      gaugeCutoffs: [],
     };
   }
 
@@ -217,7 +320,7 @@ export function resolveSensorProfile(segment: Segment, liveResolution?: number):
     return {
       category: "analog",
       kind: "lm35",
-      kindLabel: "دماسنج LM35",
+      kindLabel: "LM35",
       unit: interpretation.gaugeUnit || "°C",
       min,
       max,
@@ -227,6 +330,7 @@ export function resolveSensorProfile(segment: Segment, liveResolution?: number):
       activeLabel: "فعال",
       inactiveLabel: "غیرفعال",
       isCalibratedLdr: false,
+      ...baseAngles,
     };
   }
 
@@ -241,23 +345,28 @@ export function resolveSensorProfile(segment: Segment, liveResolution?: number):
     return {
       category: "analog",
       kind: "ldr",
-      kindLabel: calibrated ? "نورسنج LDR (کالیبره)" : "نورسنج LDR",
+      kindLabel: calibrated ? "LDR · lx" : "LDR",
       unit,
       min: displayRange.min,
       max: displayRange.max > displayRange.min ? displayRange.max : maxAdc,
-      decimals: calibrated ? 0 : 0,
+      decimals: 0,
       resolution,
       maxAdc,
       activeLabel: "فعال",
       inactiveLabel: "غیرفعال",
       isCalibratedLdr: calibrated,
+      ...baseAngles,
+      gaugeStartAngle: 45,
+      gaugeEndAngle: 315,
+      gaugeTickCount: 36,
+      gaugeCutoffs: [],
     };
   }
 
   return {
     category: "analog",
     kind: "analog_raw",
-    kindLabel: "سنسور آنالوگ عمومی",
+    kindLabel: "آنالوگ",
     unit: "ADC",
     min: 0,
     max: maxAdc,
@@ -267,6 +376,11 @@ export function resolveSensorProfile(segment: Segment, liveResolution?: number):
     activeLabel: "فعال",
     inactiveLabel: "غیرفعال",
     isCalibratedLdr: false,
+    ...baseAngles,
+    gaugeStartAngle: 40,
+    gaugeEndAngle: 320,
+    gaugeTickCount: 16,
+    gaugeCutoffs: [],
   };
 }
 

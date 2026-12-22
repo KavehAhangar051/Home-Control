@@ -9,6 +9,10 @@ Compact design guide for **Home-Control-Dashboard** (complements `AGENTS.md` wit
 - Keep layouts scannable across desktop and Capacitor/mobile. Preserve safe areas, touch targets, keyboard access, focus visibility, and responsive layouts.
 - Root document direction and Persian font are set in `app/layout.tsx`. Use logical CSS properties and localization/text helpers (`lib/i18n.tsx`, `lib/persianText.ts`) rather than hard-coded left/right assumptions.
 - Keep UI (`components/`) separate from domain state, protocol parsing, and physical-action decisions (`features/`).
+- Match workspace widths and density across sections; avoid narrow centered containers that leave large empty side gutters on desktop.
+- Keep dashboard copy minimal and Persian-first: no filler helper paragraphs, library names, or explanatory banners. Default secondary tables and config panels to collapsed.
+- When the user specifies an external UI registry (e.g. EvilCharts, Gauge UI), install and compose its real components directly and verify primitive contracts (angle origins, relative ratios) in source before use.
+- Drive analytics visualizations strictly from live theme tokens (`--accent3`, `--accent4`, semantic status tokens) rather than hardcoded external hex palettes.
 
 ## 2. Motion and accessibility
 

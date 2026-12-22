@@ -360,7 +360,7 @@ describe("Sensor kind profiles & digital analytics", () => {
     const pirProfile = resolveSensorProfile(pir);
     assert.equal(pirProfile.category, "digital");
     assert.equal(pirProfile.kind, "pir");
-    assert.equal(pirProfile.activeLabel, "تشخیص حرکت");
+    assert.equal(pirProfile.activeLabel, "حرکت");
 
     const sw = {
       id: "d2",
@@ -414,5 +414,55 @@ describe("Sensor kind profiles & digital analytics", () => {
     assert.equal(buckets.length, 4);
     assert.equal(buckets[0].average, 22);
     assert.equal(buckets[0].count, 2);
+  });
+
+  it("mirrors segment displayMode, gauge geometry, comparator thresholds, analogRanges, and gap threshold", () => {
+    const lm35Segment = {
+      id: "t1",
+      type: "analog_input",
+      pin: "4",
+      title: "دمای سالن",
+      group: "سالن",
+      analogInputSource: "sensor",
+      adcResolution: 12,
+      adcSampleIntervalMs: 60_000,
+      adcDeltaThreshold: 20,
+      adcHighThreshold: 1200,
+      adcLowThreshold: 400,
+      analogInterpretation: {
+        model: "lm35",
+        displayMode: "gauge",
+        gaugeTitle: "Salon",
+        gaugeUnit: "°C",
+        gaugeDecimals: 1,
+        gaugeStartAngle: 50,
+        gaugeEndAngle: 310,
+        gaugeTickCount: 40,
+        gaugeRange: {
+          min: 10,
+          max: 50,
+          cutoffs: [{ id: "c1", value: 22 }, { id: "c2", value: 30 }],
+        },
+        lm35Calibration: { rawAt0C: 0, rawAt100C: 1320, points: [], applied: null },
+      },
+      rule: {
+        analogRanges: [
+          { minValue: 264, maxValue: 396, hysteresis: 10, gaugeTone: "success", enabled: true },
+        ],
+      },
+    };
+
+    const profile = resolveSensorProfile(lm35Segment);
+    assert.equal(profile.displayMode, "gauge");
+    assert.equal(profile.gaugeTitle, "Salon");
+    assert.equal(profile.gaugeStartAngle, 50);
+    assert.equal(profile.gaugeEndAngle, 310);
+    assert.equal(profile.gaugeTickCount, 40);
+    assert.deepEqual(profile.gaugeCutoffs, [22, 30]);
+    assert.equal(profile.gapThresholdMs, 300_000);
+    assert.equal(profile.adcDeltaThreshold, 20);
+    assert.ok(profile.highThreshold !== null && profile.highThreshold > profile.lowThreshold);
+    assert.equal(profile.analogRanges.length, 1);
+    assert.equal(profile.analogRanges[0].tone, "success");
   });
 });

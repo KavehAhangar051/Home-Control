@@ -25,9 +25,9 @@ import {
   type EventBucket,
   formatDurationCompact,
   formatSensorNumber,
-  getSensorPalette,
   type SensorProfile,
 } from "./sensorKind";
+import type { DashboardChartColors } from "./useDashboardChartColors";
 
 export interface SensorTrendThresholdRef {
   value: number;
@@ -47,6 +47,7 @@ export interface SensorTrendCardProps {
   windowStart: number;
   sensorLabel: string;
   thresholdLines: readonly SensorTrendThresholdRef[];
+  colors: DashboardChartColors;
   animationsEnabled: boolean;
   canExport: boolean;
   canClear: boolean;
@@ -64,8 +65,6 @@ const LOG_TIME_FORMATTER = new Intl.DateTimeFormat("fa-IR", {
   minute: "2-digit",
   second: "2-digit",
 });
-
-const GAP_BREAK_MS = 5 * 60 * 1000;
 
 interface AnalogChartRow extends Record<string, unknown> {
   label: string;
@@ -93,12 +92,8 @@ function trendTone(trend: SensorTrend | null): string {
 }
 
 /**
- * Sensor analytics chart card built directly on official EvilCharts ECharts components
- * (`EChartsAreaChart`, `EChartsLineChart`, `EChartsBarChart`) with Iris figure guarantees:
- * - explicit sample denominator & missing-gap breaks (review-figure / improve-figure)
- * - Okabe-Ito palettes + hatched/dotted fills & bordered dots (colorblind-friendly)
- * - genuinely different chart views for the same records (prototype-figure)
- * - non-hover observations table with gap indicators (show-individuals)
+ * Detail chart card powered directly by official EvilCharts ECharts components
+ * and live dashboard theme tokens. Secondary table stays collapsed by default.
  */
 export const SensorTrendCard = memo(function SensorTrendCard({
   profile,
@@ -112,6 +107,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
   windowStart,
   sensorLabel,
   thresholdLines,
+  colors,
   animationsEnabled,
   canExport,
   canClear,
@@ -128,40 +124,34 @@ export const SensorTrendCard = memo(function SensorTrendCard({
   const [digitalView, setDigitalView] = useState<"step" | "bars">("step");
   const [logOpen, setLogOpen] = useState(false);
 
-  const palette = useMemo(() => getSensorPalette(profile.kind), [profile.kind]);
+  const seriesColor = isDigital ? colors.success : colors.accent;
 
   const seriesConfig = useMemo<ChartConfig>(
     () => ({
       value: {
         label: profile.unit ? `${sensorLabel} (${profile.unit})` : sensorLabel,
-        colors: { light: [palette.light], dark: [palette.dark] },
+        colors: { light: [seriesColor], dark: [seriesColor] },
       },
       average: {
         label: profile.unit ? `میانگین (${profile.unit})` : "میانگین",
-        colors: { light: [palette.light], dark: [palette.dark] },
+        colors: { light: [seriesColor], dark: [seriesColor] },
       },
       state: {
         label: `${profile.inactiveLabel} / ${profile.activeLabel}`,
-        colors: { light: [palette.light], dark: [palette.dark] },
+        colors: { light: [seriesColor], dark: [seriesColor] },
       },
       count: {
         label: "تعداد فعال‌سازی",
-        colors: { light: [palette.light], dark: [palette.dark] },
+        colors: { light: [seriesColor], dark: [seriesColor] },
       },
     }),
-    [
-      palette.dark,
-      palette.light,
-      profile.activeLabel,
-      profile.inactiveLabel,
-      profile.unit,
-      sensorLabel,
-    ],
+    [profile.activeLabel, profile.inactiveLabel, profile.unit, sensorLabel, seriesColor],
   );
 
+  const gapMs = profile.gapThresholdMs;
   const gapCount = useMemo(
-    () => (isDigital ? 0 : countTimelineGaps(points, GAP_BREAK_MS)),
-    [isDigital, points],
+    () => (isDigital ? 0 : countTimelineGaps(points, gapMs)),
+    [gapMs, isDigital, points],
   );
 
   const analogChartRows = useMemo<AnalogChartRow[]>(() => {
@@ -171,7 +161,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
 
     for (let i = 0; i < sampled.length; i += 1) {
       const point = sampled[i];
-      if (i > 0 && point.at - sampled[i - 1].at > GAP_BREAK_MS) {
+      if (i > 0 && point.at - sampled[i - 1].at > gapMs) {
         rows.push({
           label: `${TIME_FORMATTER.format((sampled[i - 1].at + point.at) / 2)}*`,
           value: null,
@@ -184,11 +174,11 @@ export const SensorTrendCard = memo(function SensorTrendCard({
     }
 
     return rows;
-  }, [analogView, isDigital, points, profile.decimals]);
+  }, [analogView, gapMs, isDigital, points, profile.decimals]);
 
   const analogBarRows = useMemo<AnalogBarRow[]>(() => {
     if (isDigital || points.length === 0) return [];
-    return buildAnalogAverageBuckets(points, windowStart, rangeSeconds, 10).map((b) => ({
+    return buildAnalogAverageBuckets(points, windowStart, rangeSeconds, 12).map((b) => ({
       label: TIME_FORMATTER.format(b.startAt),
       average: Number(b.average.toFixed(profile.decimals)),
     }));
@@ -228,10 +218,10 @@ export const SensorTrendCard = memo(function SensorTrendCard({
         at: point.at,
         value: point.value,
         delta: older ? point.value - older.value : null,
-        hasGapBefore: !isDigital && older !== null && point.at - older.at > GAP_BREAK_MS,
+        hasGapBefore: !isDigital && older !== null && point.at - older.at > gapMs,
       };
     });
-  }, [isDigital, points]);
+  }, [gapMs, isDigital, points]);
 
   const hasChart = isDigital
     ? digitalView === "bars"
@@ -247,19 +237,13 @@ export const SensorTrendCard = memo(function SensorTrendCard({
     if (isDigital) {
       const count = digitalSummary?.activationCount ?? 0;
       const duty = digitalSummary?.dutyCyclePercent ?? 0;
-      return `${formatSensorNumber(count, 0)} فعال‌سازی · ${formatSensorNumber(duty, 0)}% زمان فعال`;
+      return `${formatSensorNumber(count, 0)} فعال‌سازی · ${formatSensorNumber(duty, 0)}%`;
     }
-    if (trend === null) return "برای روند حداقل ۳ نمونه لازم است";
-    if (trend.direction === "flat") return "بدون تغییر معنادار";
+    if (trend === null) return "—";
+    if (trend.direction === "flat") return "ثابت";
     const sign = trend.direction === "rising" ? "+" : "−";
-    return `${sign}${formatSensorNumber(Math.abs(trend.delta), profile.decimals)} ${profile.unit} · ${formatSensorNumber(Math.abs(trend.perHour), profile.decimals)} ${profile.unit}/ساعت`;
+    return `${sign}${formatSensorNumber(Math.abs(trend.delta), profile.decimals)} ${profile.unit} · ${formatSensorNumber(Math.abs(trend.perHour), profile.decimals)}/h`;
   }, [digitalSummary, isDigital, profile.decimals, profile.unit, trend]);
-
-  const chartSummary = isDigital
-    ? `${sensorLabel}، ${rangeLabel}: ${trendText}.`
-    : statistics
-      ? `${sensorLabel}، ${rangeLabel} (n=${statistics.count}): کمینه ${formatSensorNumber(statistics.min, profile.decimals)} ${profile.unit}، میانگین ${formatSensorNumber(statistics.average, profile.decimals)} ${profile.unit}، بیشینه ${formatSensorNumber(statistics.max, profile.decimals)} ${profile.unit}. ${trendText}.`
-      : `${sensorLabel}، ${rangeLabel}: داده کافی برای رسم نمودار نیست.`;
 
   return (
     <section
@@ -269,15 +253,13 @@ export const SensorTrendCard = memo(function SensorTrendCard({
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-2.5 px-4 pt-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="heading-panel">
-              {isDigital ? "تحلیل رخدادها و خط زمانی" : "نمودار روند اندازه‌گیری"}
-            </h2>
+            <h2 className="heading-panel">نمودار روند</h2>
             <span className="rounded-full bg-bg-main px-2 py-0.5 text-[11px] font-medium tabular-nums text-text-secondary">
-              {statistics ? `n = ${formatSensorNumber(statistics.count, 0)}` : "n = ۰"}
+              {statistics ? `${formatSensorNumber(statistics.count, 0)} نمونه` : "۰ نمونه"}
             </span>
             {gapCount > 0 && (
               <span className="rounded-full border border-warning/35 bg-warning/10 px-2 py-0.5 text-[10px] font-medium text-warning">
-                {formatSensorNumber(gapCount, 0)} وقفه داده
+                {formatSensorNumber(gapCount, 0)} وقفه
               </span>
             )}
           </div>
@@ -292,7 +274,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
         </div>
 
         <fieldset className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-border-color bg-bg-main p-0.5 text-[11px]">
-          <legend className="sr-only">نحوه نمایش نمودار</legend>
+          <legend className="sr-only">نمای نمودار</legend>
           {isDigital ? (
             <>
               <button
@@ -348,7 +330,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
                     : "text-text-muted hover:text-text-primary",
                 )}
               >
-                نقاط فردی
+                نقاط
               </button>
               <button
                 type="button"
@@ -369,8 +351,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
       </header>
 
       {!isDigital && thresholdLines.length > 0 && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-2 px-4 text-[11px] text-text-secondary">
-          <span className="text-text-muted">آستانه‌های ثبت‌شده:</span>
+        <div className="mt-2.5 flex flex-wrap items-center gap-2 px-4 text-[11px]">
           {thresholdLines.map((line) => (
             <span
               key={`${line.kind}-${line.value}`}
@@ -389,9 +370,9 @@ export const SensorTrendCard = memo(function SensorTrendCard({
         </div>
       )}
 
-      <div id={chartId} role="img" aria-label={chartSummary} className="mt-3 min-w-0 px-2 pb-2">
+      <div id={chartId} className="mt-3 min-w-0 px-2 pb-2">
         {hasChart ? (
-          <div dir="ltr" className="h-56 w-full min-w-0 @sm/sensor-trend:h-64">
+          <div dir="ltr" className="h-64 w-full min-w-0 @md/sensor-trend:h-72">
             {isDigital ? (
               digitalView === "bars" ? (
                 <EChartsBarChart
@@ -503,12 +484,8 @@ export const SensorTrendCard = memo(function SensorTrendCard({
             )}
           </div>
         ) : (
-          <div className="mx-2 flex h-48 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border-color bg-bg-main/40 px-4 text-center @sm/sensor-trend:h-56">
-            <p className="text-sm font-semibold text-text-primary">داده کافی برای نمودار نیست</p>
-            <p className="max-w-xs text-xs leading-5 text-text-secondary">
-              با اتصال برد (Local یا Online) و دریافت نخستین خوانش واقعی، نمودار EvilCharts و
-              تاریخچه اینجا نمایش داده می‌شود.
-            </p>
+          <div className="mx-2 flex h-48 items-center justify-center rounded-xl border border-dashed border-border-color bg-bg-main/40 text-sm text-text-muted">
+            داده‌ای در این بازه ثبت نشده است
           </div>
         )}
       </div>
@@ -516,21 +493,21 @@ export const SensorTrendCard = memo(function SensorTrendCard({
       {isDigital ? (
         <dl className="grid grid-cols-1 divide-y divide-border-color border-t border-border-color text-center @md/sensor-trend:grid-cols-3 @md/sensor-trend:divide-x @md/sensor-trend:divide-y-0">
           <div className="min-w-0 px-3 py-2.5">
-            <dt className="truncate text-[11px] text-text-muted">تعداد فعال‌سازی</dt>
+            <dt className="truncate text-[11px] text-text-muted">فعال‌سازی</dt>
             <dd className="mt-0.5 truncate text-sm font-semibold tabular-nums text-text-primary">
-              {formatSensorNumber(digitalSummary?.activationCount ?? 0, 0)} بار
+              {formatSensorNumber(digitalSummary?.activationCount ?? 0, 0)}
             </dd>
           </div>
           <div className="min-w-0 px-3 py-2.5">
-            <dt className="truncate text-[11px] text-text-muted">مجموع زمان فعال</dt>
+            <dt className="truncate text-[11px] text-text-muted">زمان فعال</dt>
             <dd className="mt-0.5 truncate text-sm font-semibold tabular-nums text-text-primary">
               {formatDurationCompact(digitalSummary?.activeDurationMs ?? 0)}
             </dd>
           </div>
           <div className="min-w-0 px-3 py-2.5">
-            <dt className="truncate text-[11px] text-text-muted">تغییرات وضعیت</dt>
+            <dt className="truncate text-[11px] text-text-muted">تغییر وضعیت</dt>
             <dd className="mt-0.5 truncate text-sm font-semibold tabular-nums text-text-primary">
-              {formatSensorNumber(digitalSummary?.transitionCount ?? 0, 0)} بار
+              {formatSensorNumber(digitalSummary?.transitionCount ?? 0, 0)}
             </dd>
           </div>
         </dl>
@@ -581,11 +558,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
             onClick={() => setLogOpen((open) => !open)}
             className="flex min-h-10 w-full cursor-pointer items-center justify-between px-4 text-xs font-medium text-text-secondary hover:text-text-primary"
           >
-            <span>
-              {isDigital
-                ? `جدول رخدادهای فردی (نمایش ${formatSensorNumber(recentRows.length, 0)} از ${formatSensorNumber(points.length, 0)})`
-                : `جدول خوانش‌های فردی بدون نیاز به هاور (${formatSensorNumber(recentRows.length, 0)} از ${formatSensorNumber(points.length, 0)})`}
-            </span>
+            <span>داده‌های ثبت‌شده ({formatSensorNumber(points.length, 0)})</span>
             <ChevronDown
               className={cn("size-4 transition-transform duration-150", logOpen && "rotate-180")}
               aria-hidden="true"
@@ -665,13 +638,12 @@ export const SensorTrendCard = memo(function SensorTrendCard({
           type="button"
           size="sm"
           variant="ghost"
-          aria-label={`دریافت CSV برای ${sensorLabel}`}
           onClick={onExport}
           disabled={!canExport}
-          className="min-h-11 min-w-11 gap-1.5 px-2.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          className="min-h-10 gap-1.5 px-2.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
         >
           <Download className="size-3.5" aria-hidden="true" />
-          دریافت CSV
+          CSV
         </Button>
         <Button
           type="button"
@@ -679,7 +651,7 @@ export const SensorTrendCard = memo(function SensorTrendCard({
           variant="ghost"
           onClick={onClear}
           disabled={!canClear}
-          className="min-h-11 min-w-11 gap-1.5 px-2.5 text-xs text-text-secondary hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+          className="min-h-10 gap-1.5 px-2.5 text-xs text-text-secondary hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
         >
           <RefreshCw className="size-3.5" aria-hidden="true" />
           پاک کردن تاریخچه
