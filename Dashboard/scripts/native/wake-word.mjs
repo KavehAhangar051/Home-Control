@@ -1042,13 +1042,22 @@ public class WakeWordTest {
     @Test
     public void matcherNormalizesArabicCharsZwnjDiacriticsAndColloquialFold() {
         WakeMatchResult normalized = PersianWakePhraseMatcher.match(
-                "هى\\u200Cكانه!",
+                "هى\\u064E\\u0640\\u200Cخ\\u064Eانه\\u064F!",
                 "هی خانه",
                 false
         );
         assertTrue(normalized.matched());
         assertTrue(normalized.wakeOnly());
         assertEquals(WakeMatchResult.MatchKind.NORMALIZED, normalized.matchKind());
+
+        WakeMatchResult arabicKaf = PersianWakePhraseMatcher.match(
+                "كليد خانه!",
+                "کلید خانه",
+                false
+        );
+        assertTrue(arabicKaf.matched());
+        assertTrue(arabicKaf.wakeOnly());
+        assertEquals(WakeMatchResult.MatchKind.NORMALIZED, arabicKaf.matchKind());
 
         WakeMatchResult colloquial = PersianWakePhraseMatcher.match(
                 "هی خونه چراغ رو روشن کن",
