@@ -112,6 +112,7 @@ void setup() {
   setupEspNow();
 #endif
   setupRuleEngine();
+  setupBusEngine();
 
   // Load Network Configuration from NVS
   String savedSSID[ACHAEMENID_MAX_SAVED_WIFI_NETWORKS];

@@ -9,6 +9,9 @@
 #include <parsers/StateParsers.h>
 #include <parsers/SegmentParsers.h>
 #include <parsers/RuleParsers.h>
+#include <parsers/BusParsers.h>
+#include <AchaemenidBus.h>
+#include <NvsBusStorage.h>
 #include <core/WebSocketClient.h>
 #include <core/WebSocketServer.h>
 #include <RuleEngine.h>
@@ -312,4 +315,57 @@ void setupRuleEngine() {
   // execute without Octal PSRAM cache-miss stalls; cold parsers/network remain in PSRAM.
   static RuleEngine ruleEngineInstance(ctx);
   ruleEngine = &ruleEngineInstance;
+}
+
+namespace {
+
+uniuno::TaskHandle s_busSaveTask;
+
+uniuno::AsyncState busSaveTaskThunk(void*) {
+  if (busStorage != nullptr && busEngine != nullptr) {
+    busStorage->saveAll(*busEngine);
+  }
+  return uniuno::AsyncState::Pending;
+}
+
+} // namespace
+
+void setupBusEngine() {
+#if ACHAEMENID_TARGET_ESP32S3
+  static uniuno::bus::BusEngine* engineInstance = uniuno::psramNew<uniuno::bus::BusEngine>();
+  static uniuno::NvsBusStorage* storageInstance = uniuno::psramNew<uniuno::NvsBusStorage>();
+  static uniuno::BusParsers* busParser = uniuno::psramNew<uniuno::BusParsers>(engineInstance);
+  busEngine = engineInstance;
+  busStorage = storageInstance;
+  if (mqttDispatcher != nullptr && busParser != nullptr) {
+    mqttDispatcher->registerHandler(busParser);
+  }
+#else
+  static uniuno::bus::BusEngine engineInstance;
+  static uniuno::NvsBusStorage storageInstance;
+  static uniuno::BusParsers busParser(&engineInstance);
+  busEngine = &engineInstance;
+  busStorage = &storageInstance;
+  if (mqttDispatcher != nullptr) {
+    mqttDispatcher->registerHandler(&busParser);
+  }
+#endif
+
+  if (busEngine != nullptr) {
+    busEngine->attach(&executor, &pinManager, appTimer, &eventBus);
+    if (busStorage != nullptr) {
+      busStorage->loadAll(*busEngine);
+    }
+    s_busSaveTask = executor.executeRawEventDriven(&busSaveTaskThunk, nullptr, uniuno::TaskPriority::Background);
+    eventBus.on<uniuno::BusSendRequestEvent>([](const uniuno::BusSendRequestEvent* evt) {
+      if (busEngine != nullptr && evt != nullptr) {
+        busEngine->enqueueSendCode(evt->busId, evt->codeId);
+      }
+    });
+    eventBus.on<uniuno::BusConfigChangedEvent>([](const uniuno::BusConfigChangedEvent*) {
+      if (s_busSaveTask.isValid()) {
+        s_busSaveTask.scheduleAfter(250UL);
+      }
+    });
+  }
 }
