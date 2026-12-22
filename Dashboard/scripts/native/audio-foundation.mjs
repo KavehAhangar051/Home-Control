@@ -417,6 +417,12 @@ const PRE_ROLL_RING_BUFFER = String.raw`final class PreRollRingBuffer {
         head = (head + 1) % slots.length;
     }
 
+    /** Drops buffered frames only. Gap and overflow counters are preserved. */
+    synchronized void clear() {
+        head = 0;
+        size = 0;
+    }
+
     /**
      * Read-only snapshot. Appends copies of frames newer than afterSequence to out, oldest first,
      * and returns the number of sequence gaps inside this snapshot. Does not change any counter.
