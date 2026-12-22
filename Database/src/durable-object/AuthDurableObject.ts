@@ -272,6 +272,18 @@ export class AuthDurableObject extends DurableObject {
 				updated_at INTEGER NOT NULL,
 				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 			);
+			CREATE TABLE IF NOT EXISTS push_subscriptions (
+				id TEXT PRIMARY KEY,
+				user_id TEXT NOT NULL,
+				platform TEXT NOT NULL CHECK (platform IN ('web', 'android')),
+				endpoint TEXT NOT NULL,
+				subscription_json TEXT NOT NULL,
+				created_at INTEGER NOT NULL,
+				updated_at INTEGER NOT NULL,
+				FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+				UNIQUE(platform, endpoint)
+			);
+			CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_id);
 			CREATE TABLE IF NOT EXISTS shared_personalizations (
 				id TEXT PRIMARY KEY,
 				owner_user_id TEXT NOT NULL,
@@ -1372,4 +1384,99 @@ export class AuthDurableObject extends DurableObject {
 			body: { entries: rows.map(rowToAuditEntry) },
 		};
 	}
+	/** Save an authenticated browser or Android push endpoint for this account. */
+	async upsertPushSubscription(
+		userId: string,
+		platform: "web" | "android",
+		endpoint: string,
+		subscription: Record<string, unknown>
+	): Promise<RpcActionResult<{ id: string }>> {
+		const user = this.getUserRowById(userId);
+		const cleanEndpoint = typeof endpoint === "string" ? endpoint.trim() : "";
+		const serialized = JSON.stringify(subscription);
+		if (!user || user.status !== "active") {
+			return { status: 404, body: { error: "حساب کاربری فعال پیدا نشد." } };
+		}
+		if (
+			(platform !== "web" && platform !== "android") ||
+			cleanEndpoint.length < 12 ||
+			cleanEndpoint.length > 4096 ||
+			serialized.length > 16_384
+		) {
+			return { status: 400, body: { error: "اطلاعات اشتراک اعلان معتبر نیست." } };
+		}
+
+		const existing = this.sql.exec<{ id: string }>(
+			"SELECT id FROM push_subscriptions WHERE platform = ? AND endpoint = ? LIMIT 1",
+			platform,
+			cleanEndpoint
+		).toArray()[0];
+		const now = Date.now();
+		const id = existing?.id ?? crypto.randomUUID();
+		if (!existing) {
+			const count = this.sql.exec<{ count: number }>(
+				"SELECT COUNT(*) AS count FROM push_subscriptions WHERE user_id = ?",
+				userId
+			).one();
+			if (Number(count.count ?? 0) >= 20) {
+				this.sql.exec(
+					"DELETE FROM push_subscriptions WHERE id = (SELECT id FROM push_subscriptions WHERE user_id = ? ORDER BY updated_at ASC LIMIT 1)",
+					userId
+				);
+			}
+		}
+		this.sql.exec(
+			`INSERT INTO push_subscriptions (id, user_id, platform, endpoint, subscription_json, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?)
+			 ON CONFLICT(platform, endpoint) DO UPDATE SET
+				 user_id = excluded.user_id,
+				 subscription_json = excluded.subscription_json,
+				 updated_at = excluded.updated_at`,
+			id, userId, platform, cleanEndpoint, serialized, now, now
+		);
+		return { status: 200, body: { id } };
+	}
+
+	/** Remove only the subscription owned by the authenticated account. */
+	async removePushSubscription(
+		userId: string,
+		platform: "web" | "android",
+		endpoint: string
+	): Promise<RpcActionResult<{ removed: boolean }>> {
+		const result = this.sql.exec(
+			"DELETE FROM push_subscriptions WHERE user_id = ? AND platform = ? AND endpoint = ?",
+			userId, platform, endpoint
+		);
+		return { status: 200, body: { removed: result.rowsWritten > 0 } };
+	}
+
+	/** Internal Worker-only subscription lookup; inactive accounts are never sent notifications. */
+	async listPushSubscriptions(): Promise<Array<{
+		id: string;
+		platform: "web" | "android";
+		endpoint: string;
+		subscription: Record<string, unknown>;
+	}>> {
+		const rows = this.sql.exec<{
+			id: string;
+			platform: string;
+			endpoint: string;
+			subscription_json: string;
+		}>(
+			`SELECT p.id, p.platform, p.endpoint, p.subscription_json
+			 FROM push_subscriptions p
+			 JOIN users u ON u.id = p.user_id
+			 WHERE u.status = 'active'`
+		).toArray();
+		return rows.flatMap((row) => {
+			if (row.platform !== "web" && row.platform !== "android") return [];
+			const subscription = safeJsonParse<Record<string, unknown> | null>(row.subscription_json, null);
+			return subscription ? [{ id: row.id, platform: row.platform, endpoint: row.endpoint, subscription }] : [];
+		});
+	}
+
+	async removePushSubscriptionById(id: string): Promise<void> {
+		if (id) this.sql.exec("DELETE FROM push_subscriptions WHERE id = ?", id);
+	}
+
 }

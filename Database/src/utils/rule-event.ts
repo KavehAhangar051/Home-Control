@@ -3,6 +3,7 @@
  */
 import type { RuleAction, AnalogRangeAction, MacroHttpRequestConfig, PinConfig } from "../types";
 import { parseManagedPin } from "./esp-config";
+import { sendNotificationToSubscribers } from "./push-notifications";
 import {
 	BINARY_PROTOCOL_BOUNDS,
 	BINARY_PROTOCOL_FLAGS,
@@ -248,7 +249,15 @@ async function executeRuleAction(
 	segmentsByPin: Map<number, PinConfig>,
 	env: Env,
 	sockets: WebSocket[],
+	sourceLabel: string,
 ): Promise<void> {
+	if (action.actionKind === "notify") {
+		const body = String(action.notifyMessage ?? "").trim().slice(0, 200);
+		if (body) await sendNotificationToSubscribers(env, {
+			title: sourceLabel || "اعلان خانه هوشمند", body, tone: action.notifyTone, source: sourceLabel,
+		});
+		return;
+	}
 	if (action.actionKind === "http") {
 		await executeHttpRequest(action.httpRequest);
 		return;
@@ -329,9 +338,15 @@ export async function handleWorkerRuleEvent(
 			: (range.onExitActions ?? []);
 		const actions = hasTime
 			? edgeActions
-			: edgeActions.filter((action: AnalogRangeAction) => action.actionKind === "http");
+			: edgeActions.filter((action: AnalogRangeAction) => action.actionKind === "http" || action.actionKind === "notify");
 		for (const action of actions) {
-			await executeRuleAction(action, segmentsByPin, env, sockets);
+			await executeRuleAction(
+				action,
+				segmentsByPin,
+				env,
+				sockets,
+				String((sourceSegment as PinConfig & { title?: string }).title || sourceSegment.id),
+			);
 		}
 		return;
 	}
@@ -343,7 +358,7 @@ export async function handleWorkerRuleEvent(
 	for (const result of remoteResults) {
 		if (!Number.isInteger(result.index) || result.index < 0 || result.index >= selected.length) continue;
 		const action = selected[result.index] as RuleAction;
-		if (!action || (action.actionKind !== "http" && !hasTimeCondition(action.conditions))) continue;
+		if (!action || (action.actionKind !== "http" && action.actionKind !== "notify" && !hasTimeCondition(action.conditions))) continue;
 		const conditionsPassed = combineConditionResults(
 			action.conditions,
 			action.conditionLogic,
@@ -351,7 +366,13 @@ export async function handleWorkerRuleEvent(
 			result.hasLocalConditions === true,
 		);
 		if (!conditionsPassed) continue;
-		await executeRuleAction(action, segmentsByPin, env, sockets);
+		await executeRuleAction(
+			action,
+			segmentsByPin,
+			env,
+			sockets,
+			String((sourceSegment as PinConfig & { title?: string }).title || sourceSegment.id),
+		);
 	}
 }
 

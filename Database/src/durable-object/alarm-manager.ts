@@ -12,6 +12,7 @@ import {
 	loadSegmentLookup,
 } from "../utils/segment-conditions";
 import type { Automation, Macro, MacroHttpRequestConfig, PinConfig, PinState } from "../types";
+import { sendNotificationToSubscribers } from "../utils/push-notifications";
 import {
 	BINARY_PROTOCOL_BOUNDS,
 	BINARY_PROTOCOL_FLAGS,
@@ -314,6 +315,7 @@ export async function fireAlarm(
 
 		const allPins: PendingAutomationPin[] = [];
 		const httpRequests: MacroHttpRequestConfig[] = [];
+		const notifications: Array<{ title: string; body: string; tone?: "info" | "success" | "warning" | "error" }> = [];
 
 		const pushPinAction = (rawPin: string | undefined, actionOn: boolean | undefined, targetValue?: number | null) => {
 			if (!rawPin) return;
@@ -334,6 +336,11 @@ export async function fireAlarm(
 					const m = macros.find((macro) => macro.id === action.targetMacro);
 					if (m?.actions) {
 						for (const ma of m.actions) {
+							if (ma.actionKind === "notify") {
+								const body = String(ma.notifyMessage ?? "").trim().slice(0, 200);
+								if (body) notifications.push({ title: auto.title || "اتوماسیون", body, tone: ma.notifyTone });
+								continue;
+							}
 							if (ma.actionKind === "http") {
 								if (ma.httpRequest) httpRequests.push(ma.httpRequest);
 								continue;
@@ -342,10 +349,17 @@ export async function fireAlarm(
 							if (resolved) allPins.push(resolved);
 						}
 					}
+				} else if (action.actionKind === "notify") {
+					const body = String(action.notifyMessage ?? "").trim().slice(0, 200);
+					if (body) notifications.push({ title: auto.title || "اتوماسیون", body, tone: action.notifyTone });
 				} else {
 					pushPinAction(action.targetPin, action.actionOn, action.targetValue);
 				}
 			}
+		}
+
+		if (notifications.length > 0) {
+			await Promise.allSettled(notifications.map((notification) => sendNotificationToSubscribers(env as Env, notification)));
 		}
 
 		if (httpRequests.length > 0) {

@@ -6,9 +6,11 @@
 import type { AuditEventAction, AuthUser } from "../types";
 import { constantTimeEqualStrings } from "../utils/auth-crypto";
 import { jsonResponse } from "../utils/response";
+import { isAllowedWebPushEndpoint } from "../utils/push-notifications";
 
 const AUTH_REGISTRY_NAME = "auth_registry";
 const SHARED_PERSONALIZATION_MAX_BYTES = 128 * 1024;
+const PUSH_SUBSCRIPTION_MAX_BYTES = 16 * 1024;
 
 export function getAuthStub(env: Env) {
 	return env.AUTH_DURABLE_OBJECT.getByName(AUTH_REGISTRY_NAME);
@@ -219,6 +221,78 @@ export async function handleAuthRoutes(
 	if (root === "me") {
 		const auth = await requireAuthenticatedUser(request, env);
 		if ("errorResponse" in auth) return auth.errorResponse;
+
+		if (path.length === 2 && path[1] === "push-config" && method === "GET") {
+			const webEnabled = Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.VAPID_SUBJECT);
+			const androidEnabled = Boolean(env.FCM_PROJECT_ID && env.FCM_CLIENT_EMAIL && env.FCM_PRIVATE_KEY);
+			return jsonResponse({
+				webEnabled,
+				webPublicKey: webEnabled ? env.VAPID_PUBLIC_KEY : null,
+				androidEnabled,
+			}, 200);
+		}
+
+		if (path.length === 2 && path[1] === "push-subscriptions" && method === "POST") {
+			const parsed = await parseBoundedJsonBody(request, PUSH_SUBSCRIPTION_MAX_BYTES);
+			if (parsed.tooLarge) return jsonResponse({ error: "حجم اطلاعات ثبت اعلان بیش از حد مجاز است." }, 413);
+			const body = parsed.body;
+			if (!body) return jsonResponse({ error: "ساختار ثبت اعلان نامعتبر است." }, 400);
+
+			const platform = body.platform;
+			let endpoint = "";
+			let subscription: Record<string, unknown> | null = null;
+			if (platform === "web") {
+				const raw = body.subscription;
+				if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+					return jsonResponse({ error: "اشتراک مرورگر نامعتبر است." }, 400);
+				}
+				const candidate = raw as Record<string, unknown>;
+				const keys = candidate.keys;
+				if (
+					typeof candidate.endpoint !== "string" ||
+					!isAllowedWebPushEndpoint(candidate.endpoint) ||
+					!keys || typeof keys !== "object" || Array.isArray(keys) ||
+					typeof (keys as Record<string, unknown>).p256dh !== "string" ||
+					typeof (keys as Record<string, unknown>).auth !== "string" ||
+					!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.VAPID_SUBJECT)
+				) {
+					return jsonResponse({ error: "اشتراک Web Push معتبر نیست یا سرویس آن پیکربندی نشده است." }, 400);
+				}
+				endpoint = candidate.endpoint;
+				subscription = candidate;
+			} else if (platform === "android") {
+				const token = typeof body.token === "string" ? body.token.trim() : "";
+				if (
+					token.length < 20 || token.length > 4096 ||
+					token.includes(" ") || token.includes("\n") || token.includes("\r") ||
+					!(env.FCM_PROJECT_ID && env.FCM_CLIENT_EMAIL && env.FCM_PRIVATE_KEY)
+				) {
+					return jsonResponse({ error: "توکن FCM معتبر نیست یا سرویس اعلان اندروید پیکربندی نشده است." }, 400);
+				}
+				endpoint = "fcm:" + token;
+				subscription = { token };
+			} else {
+				return jsonResponse({ error: "سکوی اعلان پشتیبانی نمی‌شود." }, 400);
+			}
+
+			const result = await (stub as any).upsertPushSubscription(auth.user.id, platform, endpoint, subscription);
+			return jsonResponse(result.body, result.status);
+		}
+
+		if (path.length === 2 && path[1] === "push-subscriptions" && method === "DELETE") {
+			const body = await parseJsonBody(request);
+			if (!body || (body.platform !== "web" && body.platform !== "android")) {
+				return jsonResponse({ error: "اطلاعات لغو اشتراک اعلان معتبر نیست." }, 400);
+			}
+			const endpoint = body.platform === "android"
+				? "fcm:" + (typeof body.token === "string" ? body.token.trim() : "")
+				: (typeof body.endpoint === "string" ? body.endpoint.trim() : "");
+			if (endpoint.length < 12 || endpoint.length > 4096) {
+				return jsonResponse({ error: "شناسه اشتراک اعلان معتبر نیست." }, 400);
+			}
+			const result = await (stub as any).removePushSubscription(auth.user.id, body.platform, endpoint);
+			return jsonResponse(result.body, result.status);
+		}
 
 		if (path.length === 1 && method === "GET") {
 			return jsonResponse({ user: auth.user, expiresAt: auth.expiresAt }, 200);
