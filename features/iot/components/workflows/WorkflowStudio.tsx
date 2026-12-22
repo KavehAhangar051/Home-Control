@@ -22,6 +22,7 @@ import WorkflowHeaderBar from "./WorkflowHeaderBar";
 import WorkflowNodeCard from "./WorkflowNodeCard";
 import WorkflowPalettePanel from "./WorkflowPalettePanel";
 import WorkflowWiresSvg from "./WorkflowWiresSvg";
+import { WORKFLOW_SIGNAL_COLORS, WORKFLOW_SIGNAL_LEGEND } from "./workflowEdgeColors";
 import { WORKFLOW_PALETTE_MIME } from "./workflowPaletteData";
 import type { WorkflowPaletteDragPayload } from "./workflowTypes";
 
@@ -384,10 +385,34 @@ export default function WorkflowStudio({
               )}
             </AnimatePresence>
 
+            <div
+              role="group"
+              aria-label="راهنمای رنگ اتصالات"
+              dir="rtl"
+              className="pointer-events-none absolute top-3 right-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-border-color bg-card-bg-solid/95 px-3 py-2 text-[10px] shadow-md backdrop-blur-sm"
+            >
+              <span className="font-bold text-text-secondary">رنگ سیم‌ها:</span>
+              {WORKFLOW_SIGNAL_LEGEND.map((item) => (
+                <span key={item.family} className="inline-flex items-center gap-1.5 whitespace-nowrap text-text-muted">
+                  <span
+                    aria-hidden="true"
+                    className="size-2.5 rounded-full"
+                    style={{ backgroundColor: WORKFLOW_SIGNAL_COLORS[item.family] }}
+                  />
+                  {item.label}
+                </span>
+              ))}
+              <span className="basis-full text-[9px] text-text-muted/80">
+                رنگ اتصال از مبدأ شروع می‌شود و به رنگ مقصد می‌رسد.
+              </span>
+            </div>
+
             {/* Transformed Infinite Plane */}
             <GraphCanvasPlane ref={studio.worldPlaneRef} viewport={wf.viewport}>
               <WorkflowWiresSvg
                 nodes={wf.nodes}
+                segments={segments}
+                selectedNodeId={studio.selectedNodeId}
                 edges={wf.edges}
                 activeEdgeIds={studio.evaluation.activeEdgeIds}
                 selectedEdgeId={studio.selectedEdgeId}

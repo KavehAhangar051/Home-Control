@@ -6,12 +6,16 @@ import { useIsLitePerformanceTier } from "@/lib/hooks/use-performance-tier";
 import type { WorkflowTransientGeometryStore } from "./workflowTransientGeometry";
 import { WorkflowDraftWire, WorkflowEdgeItem } from "./WorkflowEdgeItem";
 import { buildWorkflowBezierPath, getNodeInputCount, getPortAnchor } from "./workflowEngine";
+import type { Segment } from "@/features/iot/hooks/store/types";
+import { getWorkflowEdgeGradientId, resolveWorkflowNodeSignalColor, WORKFLOW_SIGNAL_COLORS } from "./workflowEdgeColors";
 import type { WorkflowEdge, WorkflowNode } from "./workflowTypes";
 
 type WorkflowBezierGeometry = ReturnType<typeof buildWorkflowBezierPath>;
 
 interface WorkflowWiresSvgProps {
   nodes: WorkflowNode[];
+  segments: Segment[];
+  selectedNodeId: string | null;
   edges: WorkflowEdge[];
   activeEdgeIds: Set<string>;
   selectedEdgeId: string | null;
@@ -24,6 +28,8 @@ interface WorkflowWiresSvgProps {
 interface WorkflowEdgeItemsProps {
   edges: WorkflowEdge[];
   geometryByEdgeId: Map<string, WorkflowBezierGeometry>;
+  nodeColorsById: ReadonlyMap<string, string>;
+  selectedNodeId: string | null;
   activeEdgeIds: Set<string>;
   selectedEdgeId: string | null;
   animationsEnabled: boolean;
@@ -35,6 +41,8 @@ interface WorkflowEdgeItemsProps {
 const WorkflowEdgeItems = React.memo(function WorkflowEdgeItems({
   edges,
   geometryByEdgeId,
+  nodeColorsById,
+  selectedNodeId,
   activeEdgeIds,
   selectedEdgeId,
   animationsEnabled,
@@ -42,7 +50,7 @@ const WorkflowEdgeItems = React.memo(function WorkflowEdgeItems({
   onDeleteEdge,
   onHoverEdge,
 }: WorkflowEdgeItemsProps) {
-  return edges.map((edge) => {
+  return edges.map((edge, index) => {
     const geometry = geometryByEdgeId.get(edge.id);
 
     if (!geometry) return null;
@@ -52,6 +60,15 @@ const WorkflowEdgeItems = React.memo(function WorkflowEdgeItems({
         key={edge.id}
         edge={edge}
         geometry={geometry}
+        gradientId={getWorkflowEdgeGradientId(index)}
+        sourceColor={nodeColorsById.get(edge.sourceId) ?? WORKFLOW_SIGNAL_COLORS.unknown}
+        targetColor={nodeColorsById.get(edge.targetId) ?? WORKFLOW_SIGNAL_COLORS.unknown}
+        isRelatedToSelection={Boolean(
+          selectedNodeId && (edge.sourceId === selectedNodeId || edge.targetId === selectedNodeId)
+        )}
+        isDimmedBySelection={Boolean(
+          selectedNodeId && edge.sourceId !== selectedNodeId && edge.targetId !== selectedNodeId
+        )}
         isActive={activeEdgeIds.has(edge.id)}
         isSelected={selectedEdgeId === edge.id}
         animationsEnabled={animationsEnabled}
@@ -151,6 +168,8 @@ const WorkflowDraftWireLayer = React.memo(function WorkflowDraftWireLayer({
  */
 export default React.memo(function WorkflowWiresSvg({
   nodes,
+  segments,
+  selectedNodeId,
   edges,
   activeEdgeIds,
   selectedEdgeId,
@@ -180,6 +199,16 @@ export default React.memo(function WorkflowWiresSvg({
 
     return map;
   }, [nodes, transientGeometry, transientNodesVersion]);
+
+  const nodeColorsById = React.useMemo(() => {
+    const colors = new Map<string, string>();
+
+    for (const node of nodes) {
+      colors.set(node.id, resolveWorkflowNodeSignalColor(node, segments));
+    }
+
+    return colors;
+  }, [nodes, segments]);
 
   const geometryByEdgeId = React.useMemo(() => {
     const countsByTarget = new Map<string, number>();
@@ -218,9 +247,33 @@ export default React.memo(function WorkflowWiresSvg({
         className="pointer-events-none absolute top-0 left-0 overflow-visible"
         style={{ width: 1, height: 1 }}
       >
+        <defs>
+          {edges.map((edge, index) => {
+            const geometry = geometryByEdgeId.get(edge.id);
+
+            if (!geometry) return null;
+
+            return (
+              <linearGradient
+                key={edge.id}
+                id={getWorkflowEdgeGradientId(index)}
+                gradientUnits="userSpaceOnUse"
+                x1={geometry.startX}
+                y1={geometry.startY}
+                x2={geometry.endX}
+                y2={geometry.endY}
+              >
+                <stop offset="0%" stopColor={nodeColorsById.get(edge.sourceId) ?? WORKFLOW_SIGNAL_COLORS.unknown} />
+                <stop offset="100%" stopColor={nodeColorsById.get(edge.targetId) ?? WORKFLOW_SIGNAL_COLORS.unknown} />
+              </linearGradient>
+            );
+          })}
+        </defs>
         <WorkflowEdgeItems
           edges={edges}
           geometryByEdgeId={geometryByEdgeId}
+          nodeColorsById={nodeColorsById}
+          selectedNodeId={selectedNodeId}
           activeEdgeIds={activeEdgeIds}
           selectedEdgeId={selectedEdgeId}
           animationsEnabled={animationsEnabled}
