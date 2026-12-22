@@ -112,9 +112,12 @@ export function LegendOverlay({
         return (
           // No entrance here — the Recharts legend appears instantly, and a
           // fade-in reads as disconnected from the canvas draw-in.
-          <div
+          <button
+            type="button"
             key={key}
-            className={`flex items-center gap-1.5 transition-opacity ${
+            disabled={!isClickable}
+            aria-pressed={isClickable ? isSelected : undefined}
+            className={`flex appearance-none items-center gap-1.5 border-0 bg-transparent p-0 text-inherit transition-opacity disabled:cursor-default ${
               !isSelected ? "opacity-30" : ""
             } ${isClickable ? "cursor-pointer" : ""}`}
             onClick={() => {
@@ -123,7 +126,7 @@ export function LegendOverlay({
           >
             <LegendIndicator variant={variant} dataKey={key} colorsCount={colorsCount} />
             {item?.label}
-          </div>
+          </button>
         );
       })}
     </div>
