@@ -2,26 +2,28 @@
 
 import { Activity, ChevronDown, Thermometer } from "@/components/ui/dashboard-direct-icons";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import type { SensorChartThresholdLine } from "@/components/charts/use-sensor-line-chart";
 import type { Zone } from "@/components/gauge";
 import { Card, CardContent } from "@/components/ui/card";
-import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
-  analogInputRawToDisplayValue,
-  normalizeAnalogInputInterpretation,
-} from "@/features/iot/utils/analogInput";
+  clearSensorHistoryEntry,
+  loadSensorHistory,
+  loadSensorThresholds,
+  saveSensorThresholds,
+} from "@/features/iot/services/analytics/sensorHistoryDb";
+import {
+  getDigitalSensorTelemetrySnapshot,
+  getSensorTelemetrySnapshot,
+  SENSOR_TELEMETRY_UPDATED_EVENT,
+} from "@/features/iot/utils/sensorTelemetry";
 import {
   buildSensorCsvInWorker,
   computeSensorAnalyticsInWorker,
 } from "@/features/iot/workers/iotWorkerClient";
-import { isJsonNumber } from "@/lib/json";
-import {
-  getSensorTelemetrySnapshot,
-  SENSOR_TELEMETRY_UPDATED_EVENT,
-} from "@/features/iot/utils/sensorTelemetry";
 import { cn } from "@/lib/utils";
 import { SensorHeroGauge } from "./SensorHeroGauge";
-import { SensorSwitcher } from "./SensorSwitcher";
+import { type SensorFilterId, SensorSwitcher } from "./SensorSwitcher";
 import { SensorThresholdEditor } from "./SensorThresholdEditor";
 import { SensorTrendCard } from "./SensorTrendCard";
 import {
@@ -33,11 +35,15 @@ import {
 import type { SensorAnalyticsComputeResult } from "./sensorAnalyticsCompute";
 import { downloadCsv } from "./sensorCsv";
 import {
-  clearSensorHistoryEntry,
-  loadSensorHistory,
-  loadSensorThresholds,
-  saveSensorThresholds,
-} from "@/features/iot/services/analytics/sensorHistoryDb";
+  buildDigitalEventBuckets,
+  computeDigitalAnalytics,
+  convertRawToProfileValue,
+  formatProfileReading,
+  formatSensorNumber,
+  isAnalyzableSensor,
+  resolveSensorProfile,
+  type SensorProfile,
+} from "./sensorKind";
 import {
   getThresholdState,
   normalizeSensorThresholdMap,
@@ -69,133 +75,137 @@ const RANGE_OPTIONS = [
 
 type RangeId = (typeof RANGE_OPTIONS)[number]["id"];
 
-const VALUE_FORMATTERS: readonly Intl.NumberFormat[] = [
-  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 }),
-  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 }),
-  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }),
-  new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 3 }),
-];
-
-function formatValue(value: number, precision = 2): string {
-  return VALUE_FORMATTERS[Math.min(3, Math.max(0, Math.round(precision)))].format(value);
-}
-
 function broadcastUpdate(eventName: string, value: SensorHistory | SensorThresholdMap) {
   window.dispatchEvent(new CustomEvent(eventName, { detail: value }));
-}
-
-function readSensorValue(segment: Segment, liveRawValue: number | undefined): number | null {
-  if (liveRawValue === undefined || !Number.isFinite(liveRawValue)) return null;
-
-  const interpretation = normalizeAnalogInputInterpretation(
-    segment.analogInterpretation,
-    segment.analogInputSource ?? "sensor",
-    segment.adcResolution,
-  );
-
-  const value = analogInputRawToDisplayValue(liveRawValue, interpretation, segment.adcResolution);
-
-  return Number.isFinite(value) ? value : null;
-}
-
-function getSensorUnit(segment: Segment): string {
-  const interpretation = normalizeAnalogInputInterpretation(
-    segment.analogInterpretation,
-    segment.analogInputSource ?? "sensor",
-    segment.adcResolution,
-  );
-
-  if (interpretation.model === "lm35") return interpretation.gaugeUnit || "°C";
-
-  if (interpretation.model === "ldr" && interpretation.ldrCalibration?.applied) {
-    return interpretation.gaugeUnit && interpretation.gaugeUnit !== "°C"
-      ? interpretation.gaugeUnit
-      : "lx";
-  }
-
-  return "ADC";
-}
-
-interface SensorDomainBounds {
-  min: number;
-  max: number;
-  decimals: number;
-}
-
-/** The configured display domain, so the gauge matches the sensor card. */
-function getSensorDomain(segment: Segment): SensorDomainBounds {
-  const interpretation = normalizeAnalogInputInterpretation(
-    segment.analogInterpretation,
-    segment.analogInputSource ?? "sensor",
-    segment.adcResolution,
-  );
-
-  const range = interpretation.gaugeRange;
-  const min = isJsonNumber(range?.min) ? range.min : 0;
-
-  const max = isJsonNumber(range?.max) && range.max > min ? range.max : 1;
-
-  const decimals = Number.isFinite(interpretation.gaugeDecimals)
-    ? Math.min(3, Math.max(0, Math.round(interpretation.gaugeDecimals)))
-    : 1;
-
-  return { min, max, decimals };
 }
 
 interface SensorAnalyticsWorkspaceProps {
   readonly children?: never;
 }
 
+interface LiveSensorReadingPair {
+  display: number | null;
+  rawAdc: number | null;
+}
+
+const EMPTY_LIVE_READING: LiveSensorReadingPair = Object.freeze({ display: null, rawAdc: null });
+
 export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspaceProps = {}) {
   const panelId = useId();
   const segments = useIoTStore((state) => state.segments);
+  const pinsState = useIoTStore((state) => state.pinsState);
+  const pinsAnalogValue = useIoTStore((state) => state.pinsAnalogValue);
+  const pinsPwmResolution = useIoTStore((state) => state.pinsPwmResolution);
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
   const isLocalConnected = useIoTStore((state) => state.isLocalWebSocketConnected);
   const isMqttOnline = useIoTStore((state) => state.isMqttDeviceOnline);
+  const isDark = useIoTStore((state) => state.isDark);
+  const accent3 = useIoTStore((state) => state.accent3);
+  const accent4 = useIoTStore((state) => state.accent4);
 
   const [history, setHistory] = useState<SensorHistory>({});
   const historyRef = useRef<SensorHistory>({});
   const [thresholds, setThresholds] = useState<SensorThresholdMap>({});
   const [selectedSensorId, setSelectedSensorId] = useState("");
+  const [filter, setFilter] = useState<SensorFilterId>("all");
   const [rangeId, setRangeId] = useState<RangeId>("6h");
   const [referenceNow, setReferenceNow] = useState(() => Date.now());
   const [thresholdsOpen, setThresholdsOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
-  const [liveTelemetryRevision, setLiveTelemetryRevision] = useState(0);
 
-  const sensors = useMemo(
-    () => segments.filter((segment) => segment.type === "analog_input" && !segment.isVirtual),
-    [segments],
+  const connectionOnline = isLocalConnected || isMqttOnline;
+  const themeKey = `${isDark}:${accent3}:${accent4}`;
+
+  const allSensors = useMemo(() => segments.filter(isAnalyzableSensor), [segments]);
+
+  const profilesById = useMemo(() => {
+    const map: Record<string, SensorProfile> = {};
+    for (let i = 0; i < allSensors.length; i += 1) {
+      const sensor = allSensors[i];
+      map[sensor.id] = resolveSensorProfile(sensor, pinsPwmResolution[sensor.pin.trim()]);
+    }
+    return map;
+  }, [allSensors, pinsPwmResolution]);
+
+  const hasAnalog = useMemo(
+    () => allSensors.some((s) => profilesById[s.id]?.category === "analog"),
+    [allSensors, profilesById],
   );
+  const hasDigital = useMemo(
+    () => allSensors.some((s) => profilesById[s.id]?.category === "digital"),
+    [allSensors, profilesById],
+  );
+
+  const visibleSensors = useMemo(() => {
+    if (filter === "all") return allSensors;
+    return allSensors.filter((s) => profilesById[s.id]?.category === filter);
+  }, [allSensors, filter, profilesById]);
 
   const selectedSensor = useMemo(
-    () => sensors.find((sensor) => sensor.id === selectedSensorId) ?? sensors[0],
-    [selectedSensorId, sensors],
+    () => visibleSensors.find((s) => s.id === selectedSensorId) ?? visibleSensors[0],
+    [selectedSensorId, visibleSensors],
   );
 
-  const selectedPin = selectedSensor?.pin ?? "";
+  const selectedProfile = selectedSensor ? profilesById[selectedSensor.id] : undefined;
+  const selectedPin = selectedSensor?.pin.trim() ?? "";
 
-  const liveSensorReadings = useMemo(
-    () => getSensorTelemetrySnapshot(),
-    [liveTelemetryRevision],
+  const liveAnalogReadings = useMemo(
+    () => getSensorTelemetrySnapshot(referenceNow),
+    [referenceNow],
+  );
+  const liveDigitalReadings = useMemo(
+    () => getDigitalSensorTelemetrySnapshot(referenceNow),
+    [referenceNow],
   );
 
-  const currentValue = useMemo(
-    () =>
-      selectedSensor
-        ? readSensorValue(selectedSensor, liveSensorReadings[selectedPin]?.value)
-        : null,
-    [liveSensorReadings, selectedPin, selectedSensor],
+  const getLiveSensorValues = useCallback(
+    (sensor: (typeof allSensors)[number]): LiveSensorReadingPair => {
+      const pin = sensor.pin.trim();
+      const profile = profilesById[sensor.id];
+      if (!profile) return EMPTY_LIVE_READING;
+
+      if (profile.category === "digital") {
+        const fresh = liveDigitalReadings[pin]?.value;
+        if (fresh !== undefined && Number.isFinite(fresh)) {
+          return { display: fresh >= 0.5 ? 1 : 0, rawAdc: null };
+        }
+        if (connectionOnline && Object.hasOwn(pinsState, pin)) {
+          return { display: pinsState[pin] ? 1 : 0, rawAdc: null };
+        }
+        return EMPTY_LIVE_READING;
+      }
+
+      const freshRaw = liveAnalogReadings[pin]?.value;
+      const storeRaw =
+        connectionOnline && Object.hasOwn(pinsAnalogValue, pin) ? pinsAnalogValue[pin] : undefined;
+      const rawAdc =
+        freshRaw !== undefined && Number.isFinite(freshRaw)
+          ? freshRaw
+          : storeRaw !== undefined && Number.isFinite(storeRaw)
+            ? storeRaw
+            : null;
+
+      if (rawAdc === null) return EMPTY_LIVE_READING;
+
+      return {
+        display: convertRawToProfileValue(sensor, rawAdc, pinsPwmResolution[pin]),
+        rawAdc,
+      };
+    },
+    [
+      connectionOnline,
+      liveAnalogReadings,
+      liveDigitalReadings,
+      pinsAnalogValue,
+      pinsPwmResolution,
+      pinsState,
+      profilesById,
+    ],
   );
 
-  const unit = useMemo(
-    () => (selectedSensor ? getSensorUnit(selectedSensor) : ""),
-    [selectedSensor],
-  );
-
-  const domain = useMemo(
-    () => (selectedSensor ? getSensorDomain(selectedSensor) : { min: 0, max: 1, decimals: 1 }),
-    [selectedSensor],
+  const currentReading = useMemo(
+    () => (selectedSensor ? getLiveSensorValues(selectedSensor) : { display: null, rawAdc: null }),
+    [getLiveSensorValues, selectedSensor],
   );
 
   const historyVersionRef = useRef(0);
@@ -203,7 +213,6 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
 
   useEffect(() => {
     const refreshLiveReadings = () => {
-      setLiveTelemetryRevision((revision) => revision + 1);
       setReferenceNow(Date.now());
     };
 
@@ -223,7 +232,6 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
 
     void loadSensorHistory().then((loaded) => {
       if (!active || historyVersionRef.current !== initialVersion) return;
-
       historyRef.current = loaded;
       setHistory(loaded);
       setReferenceNow(Date.now());
@@ -231,7 +239,6 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
 
     const handleHistoryUpdate = (event: Event) => {
       if (!(event instanceof CustomEvent) || !event.detail) return;
-
       historyVersionRef.current += 1;
       // SAFETY: SENSOR_HISTORY_UPDATED_EVENT dispatches a SensorHistory record.
       const next = normalizeSensorHistory(event.detail as SensorHistory);
@@ -241,7 +248,6 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     };
 
     window.addEventListener(SENSOR_HISTORY_UPDATED_EVENT, handleHistoryUpdate);
-
     return () => {
       active = false;
       window.removeEventListener(SENSOR_HISTORY_UPDATED_EVENT, handleHistoryUpdate);
@@ -254,20 +260,17 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
 
     void loadSensorThresholds().then((loaded) => {
       if (!active || thresholdsVersionRef.current !== initialVersion) return;
-
       setThresholds(loaded);
     });
 
     const handleThresholdUpdate = (event: Event) => {
       if (!(event instanceof CustomEvent) || !event.detail) return;
-
       thresholdsVersionRef.current += 1;
       // SAFETY: SENSOR_THRESHOLDS_UPDATED_EVENT dispatches a SensorThresholdMap record.
       setThresholds(normalizeSensorThresholdMap(event.detail as SensorThresholdMap));
     };
 
     window.addEventListener(SENSOR_THRESHOLDS_UPDATED_EVENT, handleThresholdUpdate);
-
     return () => {
       active = false;
       window.removeEventListener(SENSOR_THRESHOLDS_UPDATED_EVENT, handleThresholdUpdate);
@@ -280,36 +283,29 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   );
 
   const selectedSensorIdResolved = selectedSensor?.id ?? "";
-
   const allPoints = useMemo(
     () =>
       selectedSensorIdResolved ? (history[selectedSensorIdResolved] ?? EMPTY_POINTS) : EMPTY_POINTS,
     [history, selectedSensorIdResolved],
   );
 
-  const sensorIds = useMemo(() => sensors.map((sensor) => sensor.id), [sensors]);
+  const sensorIds = useMemo(() => allSensors.map((sensor) => sensor.id), [allSensors]);
 
-  // Memoize a stable revision signature so worker stats/chart recomputation only runs when
-  // the active sensor's series, range, or any tracked sensor's latest reading actually changes.
   const activeHistoryRevision = useMemo(() => {
     const selectedTail = allPoints.length > 0 ? allPoints[allPoints.length - 1] : null;
-    let latestSignature = `${selectedSensorIdResolved}:${allPoints.length}:${selectedTail?.at ?? 0}:${selectedTail?.value ?? 0}`;
-
+    let sig = `${selectedSensorIdResolved}:${allPoints.length}:${selectedTail?.at ?? 0}:${selectedTail?.value ?? 0}`;
     for (let i = 0; i < sensorIds.length; i += 1) {
       const id = sensorIds[i];
-
       if (id === selectedSensorIdResolved) continue;
       const list = history[id];
       const tail = list && list.length > 0 ? list[list.length - 1] : null;
-      latestSignature += `|${id}:${tail?.at ?? 0}:${tail?.value ?? 0}`;
+      sig += `|${id}:${tail?.at ?? 0}:${tail?.value ?? 0}`;
     }
-
-    return latestSignature;
+    return sig;
   }, [allPoints, history, selectedSensorIdResolved, sensorIds]);
 
   const [analyticsSummary, setAnalyticsSummary] =
     useState<SensorAnalyticsComputeResult>(EMPTY_ANALYTICS_SUMMARY);
-
   const analyticsJobIdRef = useRef(0);
 
   useEffect(() => {
@@ -343,73 +339,92 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   const { chartPoints, statistics, statistics24h, freshness, trend } = analyticsSummary;
   const windowStart = analyticsSummary.windowStart || referenceNow - selectedRange.seconds * 1000;
 
-  const connectionOnline = isLocalConnected || isMqttOnline;
+  const digitalSummary = useMemo(() => {
+    if (selectedProfile?.category !== "digital") return null;
+    return computeDigitalAnalytics(allPoints, windowStart, referenceNow);
+  }, [allPoints, referenceNow, selectedProfile?.category, windowStart]);
 
-  const latestValue = connectionOnline ? currentValue : (statistics24h?.latest ?? null);
+  const digitalBars = useMemo(() => {
+    if (selectedProfile?.category !== "digital") return [];
+    return buildDigitalEventBuckets(allPoints, windowStart, selectedRange.seconds, 12);
+  }, [allPoints, selectedProfile?.category, selectedRange.seconds, windowStart]);
+
+  const latestValue = connectionOnline
+    ? (currentReading.display ?? statistics24h?.latest ?? null)
+    : (statistics24h?.latest ?? null);
 
   const selectedThreshold = selectedSensor ? thresholds[selectedSensor.id] : undefined;
-  const thresholdState = getThresholdState(latestValue, selectedThreshold);
+  const thresholdState =
+    selectedProfile?.category === "analog"
+      ? getThresholdState(latestValue, selectedThreshold)
+      : "unset";
 
   const thresholdZones = useMemo<Zone[]>(() => {
+    if (selectedProfile?.category !== "analog") return [];
     const min = selectedThreshold?.min;
     const max = selectedThreshold?.max;
+    if (min == null && max == null) return [];
 
-    if (min === null && max === null) return [];
+    const zones: Zone[] = [];
+    if (min != null && min > selectedProfile.min && min < selectedProfile.max) {
+      zones.push({ to: min, color: "var(--warning)" });
+    }
+    if (max != null && max > selectedProfile.min && max < selectedProfile.max) {
+      zones.push({ to: max, color: "var(--success)" });
+      zones.push({ to: selectedProfile.max, color: "var(--destructive)" });
+    } else {
+      zones.push({ to: selectedProfile.max, color: "var(--success)" });
+    }
+    return zones;
+  }, [selectedProfile, selectedThreshold?.max, selectedThreshold?.min]);
 
-    return [
-      { to: min ?? domain.min, color: "var(--destructive)" },
-      { to: max ?? domain.max, color: "var(--success)" },
-      { to: domain.max, color: "var(--destructive)" },
-    ];
-  }, [domain.max, domain.min, selectedThreshold?.max, selectedThreshold?.min]);
+  const thresholdLines = useMemo<SensorChartThresholdLine[]>(() => {
+    if (selectedProfile?.category !== "analog") return [];
+    const lines: SensorChartThresholdLine[] = [];
+    if (selectedThreshold?.max != null) {
+      lines.push({
+        value: selectedThreshold.max,
+        label: `حداکثر ${formatSensorNumber(selectedThreshold.max, selectedProfile.decimals)}`,
+        kind: "max",
+      });
+    }
+    if (selectedThreshold?.min != null) {
+      lines.push({
+        value: selectedThreshold.min,
+        label: `حداقل ${formatSensorNumber(selectedThreshold.min, selectedProfile.decimals)}`,
+        kind: "min",
+      });
+    }
+    return lines;
+  }, [selectedProfile, selectedThreshold?.max, selectedThreshold?.min]);
 
-  const thresholdLines = useMemo(
-    () =>
-      [
-        selectedThreshold?.max !== null && selectedThreshold?.max !== undefined
-          ? {
-              value: selectedThreshold.max,
-              label: `حداکثر ${formatValue(selectedThreshold.max, 0)}`,
-            }
-          : null,
-        selectedThreshold?.min !== null && selectedThreshold?.min !== undefined
-          ? {
-              value: selectedThreshold.min,
-              label: `حداقل ${formatValue(selectedThreshold.min, 0)}`,
-            }
-          : null,
-      ].filter((line): line is { value: number; label: string } => line !== null),
-    [selectedThreshold?.max, selectedThreshold?.min],
-  );
-
-  /* The switcher shows every sensor's current reading, so switching is informed. */
   const chipReadings = useMemo(() => {
     const readings: Record<string, string> = {};
-
-    for (let i = 0; i < sensors.length; i += 1) {
-      const sensor = sensors[i];
+    for (let i = 0; i < visibleSensors.length; i += 1) {
+      const sensor = visibleSensors[i];
+      const profile = profilesById[sensor.id];
+      if (!profile) continue;
       const isSelected = sensor.id === selectedSensor?.id;
-      const liveValue = readSensorValue(sensor, liveSensorReadings[sensor.pin]?.value);
+      const live = getLiveSensorValues(sensor).display;
       const latest = isSelected
         ? latestValue
         : connectionOnline
-          ? liveValue
+          ? (live ?? analyticsSummary.latestBySensorId[sensor.id] ?? null)
           : (analyticsSummary.latestBySensorId[sensor.id] ?? null);
 
       if (latest !== null) {
-        readings[sensor.id] =
-          `${formatValue(latest, getSensorDomain(sensor).decimals)} ${getSensorUnit(sensor)}`;
+        readings[sensor.id] = formatProfileReading(profile, latest);
       }
     }
-
     return readings;
   }, [
     analyticsSummary.latestBySensorId,
     connectionOnline,
+    getLiveSensorValues,
     latestValue,
-    liveSensorReadings,
+    profilesById,
     selectedSensor?.id,
-    sensors,
+    visibleSensors,
   ]);
 
   const handleSelectRange = useCallback((nextRange: RangeId) => {
@@ -420,14 +435,11 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   const saveThreshold = useCallback(
     (nextThreshold: SensorThreshold) => {
       if (!selectedSensor) return;
-
       setThresholds((current) => {
         const next = upsertSensorThreshold(current, selectedSensor.id, nextThreshold);
-
         thresholdsVersionRef.current += 1;
         void saveSensorThresholds(next);
         broadcastUpdate(SENSOR_THRESHOLDS_UPDATED_EVENT, next);
-
         return next;
       });
     },
@@ -435,19 +447,17 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   );
 
   const exportCsv = useCallback(() => {
-    if (!selectedSensor || chartPoints.length === 0) return;
+    if (!selectedSensor || !selectedProfile || chartPoints.length === 0) return;
 
-    const sensorId = selectedSensor.id;
-    const sensorName = selectedSensor.title || `سنسور ${selectedSensor.pin}`;
-    const gpio = selectedSensor.pin;
-    const filename = `sensor-gpio${gpio}-${rangeId}-${new Date().toISOString().slice(0, 10)}.csv`;
+    const sensorName = selectedSensor.title || `سنسور ${selectedPin}`;
+    const filename = `sensor-gpio${selectedPin}-${rangeId}-${new Date().toISOString().slice(0, 10)}.csv`;
 
     void buildSensorCsvInWorker({
       points: chartPoints,
-      unit,
-      sensorId,
+      unit: selectedProfile.category === "digital" ? "state" : selectedProfile.unit,
+      sensorId: selectedSensor.id,
       sensorName,
-      gpio,
+      gpio: selectedPin,
     }).then((csv) => {
       const downloaded = downloadCsv(filename, csv);
       setAnnouncement(
@@ -456,13 +466,11 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
           : "امکان دریافت فایل وجود ندارد.",
       );
     });
-  }, [chartPoints, rangeId, selectedSensor, unit]);
+  }, [chartPoints, rangeId, selectedPin, selectedProfile, selectedSensor]);
 
   const clearSelectedHistory = useCallback(() => {
     if (!selectedSensor) return;
-
     const next = { ...historyRef.current };
-
     delete next[selectedSensor.id];
     historyVersionRef.current += 1;
     historyRef.current = next;
@@ -470,10 +478,10 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     setReferenceNow(Date.now());
     void clearSensorHistoryEntry(selectedSensor.id, next);
     broadcastUpdate(SENSOR_HISTORY_UPDATED_EVENT, next);
-    setAnnouncement(`تاریخچه ${selectedSensor.title || `سنسور ${selectedSensor.pin}`} پاک شد.`);
-  }, [selectedSensor]);
+    setAnnouncement(`تاریخچه ${selectedSensor.title || `سنسور ${selectedPin}`} پاک شد.`);
+  }, [selectedPin, selectedSensor]);
 
-  if (sensors.length === 0) {
+  if (allSensors.length === 0) {
     return (
       <section dir="rtl" className="mx-auto w-full max-w-3xl">
         <Card className="border-dashed border-border-color bg-card-bg !py-fluid-xl">
@@ -481,16 +489,24 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
             <span className="flex size-11 items-center justify-center rounded-2xl bg-bg-main text-text-muted">
               <Thermometer className="size-5" aria-hidden="true" />
             </span>
-            <h1 className="heading-hero">سنسور آنالوگی ثبت نشده</h1>
+            <h1 className="heading-hero">سنسور یا ورودی‌ای ثبت نشده</h1>
             <p className="max-w-sm text-sm leading-6 text-text-secondary">
-              از «پالایه و ماژول‌ها» یک ورودی آنالوگ مثل LM35 یا LDR اضافه کن تا داده‌اش اینجا نمایش
-              داده شود.
+              از بخش ماژول‌ها یک ورودی آنالوگ (LM35، LDR، مقاومت) یا دیجیتال (PIR، سنسور دیجیتال،
+              کلید) اضافه کن تا تحلیل و تاریخچه‌اش اینجا نمایش داده شود.
             </p>
           </CardContent>
         </Card>
       </section>
     );
   }
+
+  const connectionLabel = isLocalConnected
+    ? "زنده · محلی"
+    : isMqttOnline
+      ? "زنده · آنلاین"
+      : allPoints.length > 0
+        ? "تاریخچه"
+        : "بدون اتصال";
 
   return (
     <section
@@ -510,7 +526,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
           aria-live="polite"
           aria-atomic="true"
           className={cn(
-            "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold",
+            "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
             connectionOnline
               ? "border-success/30 bg-success/10 text-success"
               : "border-warning/30 bg-warning/10 text-warning",
@@ -520,33 +536,41 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
             aria-hidden="true"
             className={cn("size-1.5 rounded-full", connectionOnline ? "bg-success" : "bg-warning")}
           />
-          {connectionOnline ? "زنده" : allPoints.length > 0 ? "تاریخچه" : "بدون اتصال"}
+          {connectionLabel}
         </span>
       </header>
 
       <SensorSwitcher
-        sensors={sensors}
+        sensors={visibleSensors}
+        profilesById={profilesById}
         selectedId={selectedSensor?.id}
         onSelect={setSelectedSensorId}
         readings={chipReadings}
+        filter={filter}
+        onFilterChange={setFilter}
+        hasAnalog={hasAnalog}
+        hasDigital={hasDigital}
       />
 
-      {selectedSensor && (
+      {selectedSensor && selectedProfile && (
         <>
           <SensorHeroGauge
             sensorId={selectedSensor.id}
             iconKey={selectedSensor.icon}
-            label={selectedSensor.title || `سنسور ${selectedSensor.pin}`}
+            label={selectedSensor.title || `سنسور ${selectedPin}`}
             group={selectedSensor.group}
-            pin={selectedSensor.pin}
+            pin={selectedPin}
+            profile={selectedProfile}
             value={latestValue}
-            unit={unit}
-            min={domain.min}
-            max={domain.max}
-            decimals={domain.decimals}
+            rawAdcValue={currentReading.rawAdc}
             zones={thresholdZones}
-            freshness={freshness}
+            freshness={
+              connectionOnline && currentReading.display !== null && freshness.state === "empty"
+                ? { state: "live", ageMs: 0, lastAt: referenceNow }
+                : freshness
+            }
             thresholdState={thresholdState}
+            digitalSummary={digitalSummary}
             animationsEnabled={animationsEnabled}
           />
 
@@ -560,7 +584,6 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
                 onKeyDown={(event) => {
                   const rtl = event.currentTarget.closest("[dir=rtl]") !== null;
                   let nextIndex = index;
-
                   if (event.key === "ArrowRight") nextIndex = index + (rtl ? -1 : 1);
                   else if (event.key === "ArrowLeft") nextIndex = index + (rtl ? 1 : -1);
                   else if (event.key === "Home") nextIndex = 0;
@@ -589,64 +612,72 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
           </fieldset>
 
           <SensorTrendCard
+            profile={selectedProfile}
             points={chartPoints}
+            bars={digitalBars}
             statistics={statistics}
+            digitalSummary={digitalSummary}
             trend={trend}
-            unit={unit}
-            decimals={domain.decimals}
             rangeLabel={selectedRange.label}
             rangeSeconds={selectedRange.seconds}
             windowStart={windowStart}
-            sensorLabel={selectedSensor.title || `سنسور ${selectedSensor.pin}`}
+            sensorLabel={selectedSensor.title || `سنسور ${selectedPin}`}
             thresholdLines={thresholdLines}
             animationsEnabled={animationsEnabled}
+            themeKey={themeKey}
             canExport={chartPoints.length > 0}
             canClear={allPoints.length > 0}
             onExport={exportCsv}
             onClear={clearSelectedHistory}
           />
 
-          <div className="@container/threshold-disclosure min-w-0 overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid">
-            <button
-              type="button"
-              aria-expanded={thresholdsOpen}
-              aria-controls={panelId}
-              onClick={() => setThresholdsOpen((open) => !open)}
-              className="flex min-h-11 w-full min-w-0 cursor-pointer flex-wrap items-center justify-between gap-2 px-3 text-sm font-semibold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="truncate">آستانه هشدار</span>
-                <span className="truncate text-[11px] font-normal tabular-nums text-text-muted">
-                  <bdi dir="ltr">
-                    {selectedThreshold?.min !== null && selectedThreshold?.min !== undefined
-                      ? formatValue(selectedThreshold.min, domain.decimals)
-                      : "—"}
-                  </bdi>
-                  {" تا "}
-                  <bdi dir="ltr">
-                    {selectedThreshold?.max !== null && selectedThreshold?.max !== undefined
-                      ? `${formatValue(selectedThreshold.max, domain.decimals)} ${unit}`
-                      : "—"}
-                  </bdi>
+          {selectedProfile.category === "analog" && (
+            <div className="@container/threshold-disclosure min-w-0 overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid">
+              <button
+                type="button"
+                aria-expanded={thresholdsOpen}
+                aria-controls={panelId}
+                onClick={() => setThresholdsOpen((open) => !open)}
+                className="flex min-h-11 w-full min-w-0 cursor-pointer flex-wrap items-center justify-between gap-2 px-3 text-sm font-semibold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="truncate">آستانه هشدار</span>
+                  <span className="truncate text-[11px] font-normal tabular-nums text-text-muted">
+                    <bdi dir="ltr">
+                      {selectedThreshold?.min != null
+                        ? formatSensorNumber(selectedThreshold.min, selectedProfile.decimals)
+                        : "—"}
+                    </bdi>
+                    {" تا "}
+                    <bdi dir="ltr">
+                      {selectedThreshold?.max != null
+                        ? `${formatSensorNumber(selectedThreshold.max, selectedProfile.decimals)} ${selectedProfile.unit}`
+                        : "—"}
+                    </bdi>
+                  </span>
                 </span>
-              </span>
-              <ChevronDown
-                className={cn(
-                  "size-4 shrink-0 text-text-muted transition-transform duration-200 motion-reduce:transition-none",
-                  thresholdsOpen && "rotate-180",
-                )}
-                aria-hidden="true"
-              />
-            </button>
-            <div id={panelId} hidden={!thresholdsOpen} className="border-t border-border-color p-3">
-              <SensorThresholdEditor
-                threshold={selectedThreshold ?? EMPTY_THRESHOLD}
-                unit={unit}
-                onChange={saveThreshold}
-                onSaved={() => setAnnouncement("تنظیم آستانه سنسور به‌روز شد.")}
-              />
+                <ChevronDown
+                  className={cn(
+                    "size-4 shrink-0 text-text-muted transition-transform duration-200 motion-reduce:transition-none",
+                    thresholdsOpen && "rotate-180",
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+              <div
+                id={panelId}
+                hidden={!thresholdsOpen}
+                className="border-t border-border-color p-3"
+              >
+                <SensorThresholdEditor
+                  threshold={selectedThreshold ?? EMPTY_THRESHOLD}
+                  unit={selectedProfile.unit}
+                  onChange={saveThreshold}
+                  onSaved={() => setAnnouncement("تنظیم آستانه سنسور به‌روز شد.")}
+                />
+              </div>
             </div>
-          </div>
+          )}
         </>
       )}
     </section>

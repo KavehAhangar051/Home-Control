@@ -58,7 +58,7 @@ export function SensorThresholdEditor({
       </p>
       <div className="grid min-w-0 gap-3 @md/threshold-editor:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="sensor-threshold-min">حداقل مجاز {unit ? `(${unit})` : ""}</Label>
+          <Label htmlFor={`${editorId}-min`}>حداقل مجاز {unit ? `(${unit})` : ""}</Label>
           <Input
             id={`${editorId}-min`}
             inputMode="decimal"
@@ -78,7 +78,7 @@ export function SensorThresholdEditor({
           </p>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="sensor-threshold-max">حداکثر مجاز {unit ? `(${unit})` : ""}</Label>
+          <Label htmlFor={`${editorId}-max`}>حداکثر مجاز {unit ? `(${unit})` : ""}</Label>
           <Input
             id={`${editorId}-max`}
             inputMode="decimal"

@@ -12,6 +12,8 @@ import { logicalOutput, logicalOutputSnapshot } from "@/features/iot/utils/outpu
 import {
   recordAnalogInputTelemetry,
   recordAnalogInputTelemetryValue,
+  recordDigitalInputTelemetry,
+  recordDigitalInputTelemetryValue,
 } from "@/features/iot/utils/sensorTelemetry";
 import {
   type AndroidDiscoveredEspHost,
@@ -764,6 +766,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
           }
           const logical = logicalOutputSnapshot(snapshot, pinStates, rawValues, resolutions);
           recordAnalogInputTelemetry(snapshot.segments, logical.values);
+          recordDigitalInputTelemetry(snapshot.segments, logical.states);
           deps.setPinsState(logical.states);
 
           // Missing timer metadata in a full snapshot must clear any previous
@@ -896,6 +899,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
             resolution ?? snapshot.pinsPwmResolution[pinKey],
           );
           recordAnalogInputTelemetryValue(segment, logical.value);
+          recordDigitalInputTelemetryValue(segment, logical.state);
           queueLocalPinUpdate(pinKey, {
             state: logical.state,
             analogValue: logical.value,

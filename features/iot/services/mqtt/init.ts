@@ -5,6 +5,8 @@ import { logicalOutput, logicalOutputSnapshot } from "../../utils/outputPolarity
 import {
   recordAnalogInputTelemetry,
   recordAnalogInputTelemetryValue,
+  recordDigitalInputTelemetry,
+  recordDigitalInputTelemetryValue,
 } from "../../utils/sensorTelemetry";
 import { getIoTStoreSnapshot, type IoTStoreBridge } from "../storeBridge";
 import {
@@ -535,6 +537,7 @@ export function createMqttMessageHandler(
         parsedState.resolution ?? snapshot.pinsPwmResolution?.[parsedState.pinId],
       );
       recordAnalogInputTelemetryValue(segment, logical.value);
+      recordDigitalInputTelemetryValue(segment, logical.state);
       deps.queueStateUpdate(parsedState.pinId, logical.state, {
         analogValue: logical.value,
         clearAnalogOnOff: logical.value === undefined && !logical.state,
@@ -552,6 +555,7 @@ export function createMqttMessageHandler(
         parsedState.resolutions,
       );
       recordAnalogInputTelemetry(snapshot.segments, values);
+      recordDigitalInputTelemetry(snapshot.segments, states);
       if (values && snapshot.setPinsStateAndAnalogValues) {
         snapshot.setPinsStateAndAnalogValues(states, values);
       } else {
