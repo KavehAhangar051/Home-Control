@@ -5,6 +5,7 @@ import {
   prepareAudioFoundation,
   prepareAudioFoundationUnitTests,
 } from "./native/audio-foundation.mjs";
+import { prepareWakeWord, prepareWakeWordUnitTests } from "./native/wake-word.mjs";
 import { prepareNativePermissionsPlugin } from "./native/android-runtime-permissions.mjs";
 import { prepareAnimatedIconWidget } from "./native/animated-icon-widget.mjs";
 import { prepareAppIconManifestAndAssets, prepareAppIconPlugin } from "./native/app-icon.mjs";
@@ -69,6 +70,11 @@ async function prepareMainActivity() {
   await prepareAlwaysOnVoiceService(path.dirname(activityPath), packageName);
   await prepareAudioFoundation(path.dirname(activityPath), packageName);
   await prepareAudioFoundationUnitTests(
+    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
+    packageName,
+  );
+  await prepareWakeWord(path.dirname(activityPath), packageName);
+  await prepareWakeWordUnitTests(
     path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
     packageName,
   );
