@@ -620,6 +620,12 @@ export const useAuthStore = create<AuthStoreState>()(
         );
       }
 
+      try {
+        const notifications = await import("./useBackgroundNotifications");
+        await notifications.revokeCurrentDevicePushSubscription();
+      } catch {
+        // Sign-out must still complete if push cleanup is unavailable.
+      }
       const revocation = logoutAccount();
       const clearingTicket = endSession(null);
       await Promise.all([revocation, clearingTicket]);
@@ -648,6 +654,13 @@ export const useAuthStore = create<AuthStoreState>()(
         return;
       }
 
+      // Remove this device's push subscription while the old bearer token is still valid.
+      try {
+        const notifications = await import("./useBackgroundNotifications");
+        await notifications.revokeCurrentDevicePushSubscription();
+      } catch {
+        // Push cleanup must never block explicit sign-out.
+      }
       // Capture the old token for revocation, but make a reload safe before waiting for the network.
       const revocation = logoutAccount();
       const clearingTicket = endSession(null);

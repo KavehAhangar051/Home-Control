@@ -5,6 +5,7 @@ const packageJson = JSON.parse(await readFile(new URL("../package.json", import.
 const capacitorVersion = packageJson.dependencies?.["@capacitor/core"];
 const updaterVersion = packageJson.dependencies?.["@capgo/capacitor-updater"];
 const appPluginVersion = packageJson.dependencies?.["@capacitor/app"];
+const pushPluginVersion = packageJson.dependencies?.["@capacitor/push-notifications"];
 
 function requireExactVersion(name, version) {
   if (typeof version !== "string" || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
@@ -26,11 +27,17 @@ function runBun(args) {
 const capacitorMajor = requireExactVersion("@capacitor/core", capacitorVersion);
 const updaterMajor = requireExactVersion("@capgo/capacitor-updater", updaterVersion);
 const appPluginMajor = requireExactVersion("@capacitor/app", appPluginVersion);
+const pushPluginMajor = requireExactVersion("@capacitor/push-notifications", pushPluginVersion);
 
-if (capacitorMajor !== updaterMajor || capacitorMajor !== appPluginMajor) {
+if (
+  capacitorMajor !== updaterMajor ||
+  capacitorMajor !== appPluginMajor ||
+  capacitorMajor !== pushPluginMajor
+) {
   throw new Error(
     "Capacitor " + capacitorVersion + " is incompatible with App plugin " + appPluginVersion +
-    " and Capgo Updater " + updaterVersion + ". Install matching major versions before preparing Android.",
+    " and Capgo Updater " + updaterVersion + " and Push Notifications " + pushPluginVersion +
+    ". Install matching major versions before preparing Android.",
   );
 }
 

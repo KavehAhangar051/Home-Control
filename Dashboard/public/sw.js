@@ -1,4 +1,4 @@
-const SW_VERSION = "home-control-pwa-v5";
+const SW_VERSION = "home-control-pwa-v6";
 const SHELL_CACHE_NAME = `${SW_VERSION}-shell`;
 const PAGE_CACHE_NAME = `${SW_VERSION}-pages`;
 const FONT_CACHE_NAME = `${SW_VERSION}-fonts`;
@@ -240,3 +240,79 @@ self.addEventListener("fetch", (event) => {
 });
 
 // Dynamic API, MQTT, WebSocket and cross-origin traffic deliberately bypass CacheStorage.
+
+
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+
+  event.waitUntil((async () => {
+    let payload;
+    try {
+      payload = event.data.json();
+    } catch {
+      return;
+    }
+
+    const title = typeof payload?.title === "string" ? payload.title.trim().slice(0, 80) : "";
+    const body = typeof payload?.body === "string" ? payload.body.trim().slice(0, 200) : "";
+    if (!title || !body) return;
+
+    const notification = {
+      title,
+      body,
+      tone: ["success", "warning", "error"].includes(payload.tone) ? payload.tone : "info",
+      source: typeof payload.source === "string" ? payload.source.slice(0, 80) : "",
+    };
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const visibleWindows = windows.filter((client) => client.visibilityState === "visible");
+
+    for (const client of windows) {
+      client.postMessage({
+        type: "HOME_CONTROL_PUSH_NOTIFICATION",
+        notification,
+      });
+    }
+
+    if (visibleWindows.length > 0) return;
+
+    const appUrl = new URL("./", self.registration.scope);
+    await self.registration.showNotification(title, {
+      body,
+      icon: new URL("./icons/pwa-192x192.png", self.registration.scope).href,
+      badge: new URL("./icons/pwa-192x192.png", self.registration.scope).href,
+      dir: "rtl",
+      lang: "fa",
+      tag: notification.source ? `home-control-${notification.source}` : undefined,
+      data: { url: appUrl.href, notification },
+    });
+  })());
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const scopeUrl = new URL("./", self.registration.scope);
+  const requestedUrl = event.notification.data?.url;
+  let targetUrl = scopeUrl.href;
+
+  if (typeof requestedUrl === "string") {
+    try {
+      const candidate = new URL(requestedUrl, scopeUrl);
+      if (candidate.origin === self.location.origin && candidate.pathname.startsWith(scopeUrl.pathname)) {
+        targetUrl = candidate.href;
+      }
+    } catch {
+      // Fall back to the registered Dashboard scope.
+    }
+  }
+
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if (client.url.startsWith(scopeUrl.origin + scopeUrl.pathname) && "focus" in client) {
+        await client.focus();
+        return;
+      }
+    }
+    await self.clients.openWindow(targetUrl);
+  })());
+});
