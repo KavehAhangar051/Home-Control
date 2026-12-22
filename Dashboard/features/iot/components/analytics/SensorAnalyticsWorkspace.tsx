@@ -1,6 +1,11 @@
 "use client";
 
-import { Activity, ChevronDown, Thermometer } from "@/components/ui/dashboard-direct-icons";
+import {
+  Activity,
+  ChevronDown,
+  ChevronRight,
+  Thermometer,
+} from "@/components/ui/dashboard-direct-icons";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Zone } from "@/components/gauge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,7 +27,8 @@ import {
 } from "@/features/iot/workers/iotWorkerClient";
 import { cn } from "@/lib/utils";
 import { SensorHeroGauge } from "./SensorHeroGauge";
-import { type SensorFilterId, SensorSwitcher } from "./SensorSwitcher";
+import { SensorOverviewCard } from "./SensorOverviewCard";
+import { SensorFilterBar, type SensorFilterId, SensorSwitcher } from "./SensorSwitcher";
 import { SensorThresholdEditor } from "./SensorThresholdEditor";
 import { SensorTrendCard, type SensorTrendThresholdRef } from "./SensorTrendCard";
 import {
@@ -51,6 +57,7 @@ import {
   type SensorThresholdMap,
   upsertSensorThreshold,
 } from "./sensorThresholds";
+import { useDashboardChartColors } from "./useDashboardChartColors";
 
 const EMPTY_THRESHOLD: SensorThreshold = Object.freeze({ min: null, max: null });
 const EMPTY_POINTS: readonly SensorHistoryPoint[] = Object.freeze([]);
@@ -74,10 +81,6 @@ const RANGE_OPTIONS = [
 
 type RangeId = (typeof RANGE_OPTIONS)[number]["id"];
 
-function broadcastUpdate(eventName: string, value: SensorHistory | SensorThresholdMap) {
-  window.dispatchEvent(new CustomEvent(eventName, { detail: value }));
-}
-
 interface SensorAnalyticsWorkspaceProps {
   readonly children?: never;
 }
@@ -89,6 +92,10 @@ interface LiveSensorReadingPair {
 
 const EMPTY_LIVE_READING: LiveSensorReadingPair = Object.freeze({ display: null, rawAdc: null });
 
+function broadcastUpdate(eventName: string, value: SensorHistory | SensorThresholdMap) {
+  window.dispatchEvent(new CustomEvent(eventName, { detail: value }));
+}
+
 export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspaceProps = {}) {
   const panelId = useId();
   const segments = useIoTStore((state) => state.segments);
@@ -98,20 +105,19 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   const animationsEnabled = useIoTStore((state) => state.animationsEnabled);
   const isLocalConnected = useIoTStore((state) => state.isLocalWebSocketConnected);
   const isMqttOnline = useIoTStore((state) => state.isMqttDeviceOnline);
-  const isDark = useIoTStore((state) => state.isDark);
+
+  const colors = useDashboardChartColors();
 
   const [history, setHistory] = useState<SensorHistory>({});
   const historyRef = useRef<SensorHistory>({});
   const [thresholds, setThresholds] = useState<SensorThresholdMap>({});
-  const [selectedSensorId, setSelectedSensorId] = useState("");
+  const [focusedSensorId, setFocusedSensorId] = useState<string | null>(null);
   const [filter, setFilter] = useState<SensorFilterId>("all");
   const [rangeId, setRangeId] = useState<RangeId>("6h");
   const [referenceNow, setReferenceNow] = useState(() => Date.now());
   const [thresholdsOpen, setThresholdsOpen] = useState(false);
-  const [announcement, setAnnouncement] = useState("");
 
   const connectionOnline = isLocalConnected || isMqttOnline;
-
   const allSensors = useMemo(() => segments.filter(isAnalyzableSensor), [segments]);
 
   const profilesById = useMemo(() => {
@@ -138,8 +144,8 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   }, [allSensors, filter, profilesById]);
 
   const selectedSensor = useMemo(
-    () => visibleSensors.find((s) => s.id === selectedSensorId) ?? visibleSensors[0],
-    [selectedSensorId, visibleSensors],
+    () => (focusedSensorId ? (visibleSensors.find((s) => s.id === focusedSensorId) ?? null) : null),
+    [focusedSensorId, visibleSensors],
   );
 
   const selectedProfile = selectedSensor ? profilesById[selectedSensor.id] : undefined;
@@ -200,7 +206,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   );
 
   const currentReading = useMemo(
-    () => (selectedSensor ? getLiveSensorValues(selectedSensor) : { display: null, rawAdc: null }),
+    () => (selectedSensor ? getLiveSensorValues(selectedSensor) : EMPTY_LIVE_READING),
     [getLiveSensorValues, selectedSensor],
   );
 
@@ -208,10 +214,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   const thresholdsVersionRef = useRef(0);
 
   useEffect(() => {
-    const refreshLiveReadings = () => {
-      setReferenceNow(Date.now());
-    };
-
+    const refreshLiveReadings = () => setReferenceNow(Date.now());
     window.addEventListener(SENSOR_TELEMETRY_UPDATED_EVENT, refreshLiveReadings);
     const refreshInterval = window.setInterval(refreshLiveReadings, 30_000);
     refreshLiveReadings();
@@ -278,6 +281,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     [rangeId],
   );
 
+  const windowStartFallback = referenceNow - selectedRange.seconds * 1000;
   const selectedSensorIdResolved = selectedSensor?.id ?? "";
   const allPoints = useMemo(
     () =>
@@ -333,7 +337,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
   ]);
 
   const { chartPoints, statistics, statistics24h, freshness, trend } = analyticsSummary;
-  const windowStart = analyticsSummary.windowStart || referenceNow - selectedRange.seconds * 1000;
+  const windowStart = analyticsSummary.windowStart || windowStartFallback;
 
   const digitalSummary = useMemo(() => {
     if (selectedProfile?.category !== "digital") return null;
@@ -444,7 +448,6 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
 
   const exportCsv = useCallback(() => {
     if (!selectedSensor || !selectedProfile || chartPoints.length === 0) return;
-
     const sensorName = selectedSensor.title || `سنسور ${selectedPin}`;
     const filename = `sensor-gpio${selectedPin}-${rangeId}-${new Date().toISOString().slice(0, 10)}.csv`;
 
@@ -454,14 +457,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
       sensorId: selectedSensor.id,
       sensorName,
       gpio: selectedPin,
-    }).then((csv) => {
-      const downloaded = downloadCsv(filename, csv);
-      setAnnouncement(
-        downloaded
-          ? `فایل داده‌های ${sensorName} آماده و دریافت شد.`
-          : "امکان دریافت فایل وجود ندارد.",
-      );
-    });
+    }).then((csv) => downloadCsv(filename, csv));
   }, [chartPoints, rangeId, selectedPin, selectedProfile, selectedSensor]);
 
   const clearSelectedHistory = useCallback(() => {
@@ -474,82 +470,113 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
     setReferenceNow(Date.now());
     void clearSensorHistoryEntry(selectedSensor.id, next);
     broadcastUpdate(SENSOR_HISTORY_UPDATED_EVENT, next);
-    setAnnouncement(`تاریخچه ${selectedSensor.title || `سنسور ${selectedPin}`} پاک شد.`);
-  }, [selectedPin, selectedSensor]);
+  }, [selectedSensor]);
 
   if (allSensors.length === 0) {
     return (
-      <section dir="rtl" className="mx-auto w-full max-w-3xl">
+      <section dir="rtl" className="w-full">
         <Card className="border-dashed border-border-color bg-card-bg !py-fluid-xl">
           <CardContent className="flex flex-col items-center gap-fluid-xs text-center">
             <span className="flex size-11 items-center justify-center rounded-2xl bg-bg-main text-text-muted">
               <Thermometer className="size-5" aria-hidden="true" />
             </span>
-            <h1 className="heading-hero">سنسور یا ورودی‌ای ثبت نشده</h1>
-            <p className="max-w-sm text-sm leading-6 text-text-secondary">
-              از بخش ماژول‌ها یک ورودی آنالوگ (LM35، LDR، مقاومت) یا دیجیتال (PIR، سنسور دیجیتال،
-              کلید) اضافه کن تا تحلیل و تاریخچه‌اش اینجا نمایش داده شود.
-            </p>
+            <h1 className="heading-hero">سنسوری ثبت نشده است</h1>
           </CardContent>
         </Card>
       </section>
     );
   }
 
-  const connectionLabel = isLocalConnected
-    ? "زنده · محلی"
-    : isMqttOnline
-      ? "زنده · آنلاین"
-      : allPoints.length > 0
-        ? "تاریخچه"
-        : "بدون اتصال";
+  const connectionLabel = isLocalConnected ? "محلی" : isMqttOnline ? "آنلاین" : "آفلاین";
 
-  return (
-    <section
-      dir="rtl"
-      className="@container/sensor-analytics mx-auto min-w-0 w-full max-w-3xl space-y-fluid-sm"
-    >
-      <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {announcement}
-      </p>
-      <header className="flex min-w-0 flex-wrap items-center justify-between gap-fluid-xs @md/sensor-analytics:flex-nowrap">
-        <div className="flex min-w-0 items-center gap-fluid-xs">
-          <Activity className="size-5 shrink-0 text-accent3" aria-hidden="true" />
-          <h1 className="heading-page">تحلیل سنسورها</h1>
-        </div>
-        <span
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
+  const rangeTabs = (
+    <fieldset className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-border-color bg-card-bg p-0.5 text-xs">
+      <legend className="sr-only">بازه زمانی</legend>
+      {RANGE_OPTIONS.map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          aria-pressed={rangeId === option.id}
+          onClick={() => handleSelectRange(option.id)}
           className={cn(
-            "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-            connectionOnline
-              ? "border-success/30 bg-success/10 text-success"
-              : "border-warning/30 bg-warning/10 text-warning",
+            "cursor-pointer rounded-lg px-2.5 py-1.5 font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
+            rangeId === option.id
+              ? "bg-accent3 text-accent3-foreground"
+              : "text-text-secondary hover:text-text-primary",
           )}
         >
+          {option.label}
+        </button>
+      ))}
+    </fieldset>
+  );
+
+  return (
+    <section dir="rtl" className="@container/sensor-analytics min-w-0 w-full space-y-4">
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {selectedSensor ? (
+            <button
+              type="button"
+              onClick={() => setFocusedSensorId(null)}
+              className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-xl border border-border-color bg-card-bg px-2.5 text-xs font-semibold text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+            >
+              <ChevronRight className="size-4" aria-hidden="true" />
+              همه
+            </button>
+          ) : (
+            <Activity className="size-5 shrink-0 text-accent3" aria-hidden="true" />
+          )}
+          <h1 className="heading-page truncate">
+            {selectedSensor ? selectedSensor.title || `سنسور ${selectedPin}` : "تحلیل سنسورها"}
+          </h1>
           <span
-            aria-hidden="true"
-            className={cn("size-1.5 rounded-full", connectionOnline ? "bg-success" : "bg-warning")}
-          />
-          {connectionLabel}
-        </span>
+            className={cn(
+              "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium",
+              connectionOnline
+                ? "border-success/35 bg-success/10 text-success"
+                : "border-border-color bg-card-bg text-text-muted",
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "size-1.5 rounded-full",
+                connectionOnline ? "bg-success" : "bg-text-muted",
+              )}
+            />
+            {connectionLabel}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {!selectedSensor && (
+            <SensorFilterBar
+              filter={filter}
+              onFilterChange={(next) => {
+                setFilter(next);
+                setFocusedSensorId(null);
+              }}
+              hasAnalog={hasAnalog}
+              hasDigital={hasDigital}
+            />
+          )}
+          {rangeTabs}
+        </div>
       </header>
 
-      <SensorSwitcher
-        sensors={visibleSensors}
-        profilesById={profilesById}
-        selectedId={selectedSensor?.id}
-        onSelect={setSelectedSensorId}
-        readings={chipReadings}
-        filter={filter}
-        onFilterChange={setFilter}
-        hasAnalog={hasAnalog}
-        hasDigital={hasDigital}
-      />
+      {selectedSensor && selectedProfile ? (
+        <div className="space-y-4">
+          {visibleSensors.length > 1 && (
+            <SensorSwitcher
+              sensors={visibleSensors}
+              profilesById={profilesById}
+              selectedId={selectedSensor.id}
+              onSelect={setFocusedSensorId}
+              readings={chipReadings}
+            />
+          )}
 
-      {selectedSensor && selectedProfile && (
-        <>
           <SensorHeroGauge
             sensorId={selectedSensor.id}
             iconKey={selectedSensor.icon}
@@ -567,46 +594,8 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
             }
             thresholdState={thresholdState}
             digitalSummary={digitalSummary}
-            isDark={isDark}
             animationsEnabled={animationsEnabled}
           />
-
-          <fieldset className="flex min-h-11 min-w-0 items-center gap-1 rounded-xl border border-border-color bg-card-bg p-1">
-            <legend className="sr-only">بازه زمانی داده‌های سنسور</legend>
-            {RANGE_OPTIONS.map((option, index) => (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={rangeId === option.id}
-                onKeyDown={(event) => {
-                  const rtl = event.currentTarget.closest("[dir=rtl]") !== null;
-                  let nextIndex = index;
-                  if (event.key === "ArrowRight") nextIndex = index + (rtl ? -1 : 1);
-                  else if (event.key === "ArrowLeft") nextIndex = index + (rtl ? 1 : -1);
-                  else if (event.key === "Home") nextIndex = 0;
-                  else if (event.key === "End") nextIndex = RANGE_OPTIONS.length - 1;
-                  else return;
-
-                  event.preventDefault();
-                  nextIndex = (nextIndex + RANGE_OPTIONS.length) % RANGE_OPTIONS.length;
-                  handleSelectRange(RANGE_OPTIONS[nextIndex].id);
-                  event.currentTarget.parentElement
-                    ?.querySelectorAll<HTMLButtonElement>("button")
-                    [nextIndex]?.focus();
-                }}
-                onClick={() => handleSelectRange(option.id)}
-                className={cn(
-                  "min-h-11 min-w-11 flex-1 cursor-pointer rounded-lg px-2 text-xs font-semibold tabular-nums [-webkit-tap-highlight-color:transparent] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3",
-                  "transition-colors duration-150 motion-reduce:transition-none",
-                  rangeId === option.id
-                    ? "bg-accent3 text-accent3-foreground"
-                    : "text-text-secondary hover:text-text-primary",
-                )}
-              >
-                {option.label}
-              </button>
-            ))}
-          </fieldset>
 
           <SensorTrendCard
             profile={selectedProfile}
@@ -620,6 +609,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
             windowStart={windowStart}
             sensorLabel={selectedSensor.title || `سنسور ${selectedPin}`}
             thresholdLines={thresholdLines}
+            colors={colors}
             animationsEnabled={animationsEnabled}
             canExport={chartPoints.length > 0}
             canClear={allPoints.length > 0}
@@ -628,23 +618,23 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
           />
 
           {selectedProfile.category === "analog" && (
-            <div className="@container/threshold-disclosure min-w-0 overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid">
+            <div className="min-w-0 overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid">
               <button
                 type="button"
                 aria-expanded={thresholdsOpen}
                 aria-controls={panelId}
                 onClick={() => setThresholdsOpen((open) => !open)}
-                className="flex min-h-11 w-full min-w-0 cursor-pointer flex-wrap items-center justify-between gap-2 px-3 text-sm font-semibold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
+                className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-4 text-sm font-semibold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3"
               >
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className="truncate">آستانه هشدار</span>
+                  <span>آستانه هشدار</span>
                   <span className="truncate text-[11px] font-normal tabular-nums text-text-muted">
                     <bdi dir="ltr">
                       {selectedThreshold?.min != null
                         ? formatSensorNumber(selectedThreshold.min, selectedProfile.decimals)
                         : "—"}
                     </bdi>
-                    {" تا "}
+                    {" – "}
                     <bdi dir="ltr">
                       {selectedThreshold?.max != null
                         ? `${formatSensorNumber(selectedThreshold.max, selectedProfile.decimals)} ${selectedProfile.unit}`
@@ -654,7 +644,7 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
                 </span>
                 <ChevronDown
                   className={cn(
-                    "size-4 shrink-0 text-text-muted transition-transform duration-200 motion-reduce:transition-none",
+                    "size-4 shrink-0 text-text-muted transition-transform duration-150",
                     thresholdsOpen && "rotate-180",
                   )}
                   aria-hidden="true"
@@ -663,18 +653,46 @@ export default function SensorAnalyticsWorkspace(_props: SensorAnalyticsWorkspac
               <div
                 id={panelId}
                 hidden={!thresholdsOpen}
-                className="border-t border-border-color p-3"
+                className="border-t border-border-color p-4"
               >
                 <SensorThresholdEditor
                   threshold={selectedThreshold ?? EMPTY_THRESHOLD}
                   unit={selectedProfile.unit}
                   onChange={saveThreshold}
-                  onSaved={() => setAnnouncement("تنظیم آستانه سنسور به‌روز شد.")}
                 />
               </div>
             </div>
           )}
-        </>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 @2xl/sensor-analytics:grid-cols-2">
+          {visibleSensors.map((sensor) => {
+            const profile = profilesById[sensor.id];
+            if (!profile) return null;
+
+            const rawHistory = history[sensor.id] ?? EMPTY_POINTS;
+            const windowedPoints = rawHistory.filter((p) => p.at >= windowStartFallback);
+            const liveVal = getLiveSensorValues(sensor).display;
+            const fallbackVal = analyticsSummary.latestBySensorId[sensor.id] ?? null;
+
+            return (
+              <SensorOverviewCard
+                key={sensor.id}
+                sensorId={sensor.id}
+                title={sensor.title || `سنسور ${sensor.pin}`}
+                iconKey={sensor.icon}
+                pin={sensor.pin.trim()}
+                profile={profile}
+                value={connectionOnline ? (liveVal ?? fallbackVal) : fallbackVal}
+                points={windowedPoints}
+                isOnline={connectionOnline}
+                colors={colors}
+                animationsEnabled={animationsEnabled}
+                onOpen={setFocusedSensorId}
+              />
+            );
+          })}
+        </div>
       )}
     </section>
   );
