@@ -161,6 +161,16 @@ public:
 
   HOT_PATH FORCE_INLINE bool getPinState(int pin) const { return _stateManager.getPinState(pin); }
 
+  /**
+   * @brief Single-LUT snapshot of state, analog value, and resolution (cuts 3 lookups -> 1 on hot ACK path).
+   */
+  HOT_PATH FORCE_INLINE void getPinSnapshot(int pin, bool& outState, int16_t& outAnalog, uint8_t& outRes) const {
+    const PinEntry* entry = _registry.getEntryByPinConst(pin);
+    outState = PinStateManager::getEntryState(entry);
+    outAnalog = PinStateManager::getEntryAnalogValue(entry);
+    outRes = PinStateManager::getEntryAnalogResolution(entry);
+  }
+
   HOT_PATH FORCE_INLINE int16_t getPinAnalogValue(int pin) const { return _stateManager.getPinAnalogValue(pin); }
 
   HOT_PATH FORCE_INLINE uint16_t getPinLastNonZeroValue(int pin) const {

@@ -64,6 +64,12 @@ template <typename T, typename... Args> inline T* psramNew(Args&&... args) {
   return new (mem) T(std::forward<Args>(args)...);
 }
 
+template <typename T> inline void psramDelete(T* ptr) {
+  if (ptr == nullptr) return;
+  ptr->~T();
+  psramFree(ptr);
+}
+
 struct PsramDeleter {
   void operator()(void* ptr) const noexcept { psramFree(ptr); }
 };

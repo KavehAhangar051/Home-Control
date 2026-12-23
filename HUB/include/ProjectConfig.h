@@ -278,13 +278,13 @@
 #endif
 #endif
 
-/// Dedicated compact Future<I,O,E> pool slots inside Executor (separate from lightweight RawTask slots).
-/// Eliminates ~6.4 KB unused DRAM on ESP32-S3 and ~2.9 KB on ESP32 Classic with full Future support.
+/// Dedicated compact Future<I,O,E> pool slots inside Executor (0 disables unused Future storage in firmware,
+/// saving ~896 B internal SRAM with zero impact on executeRaw* / IRAM reactor velocity).
 #ifndef ACHAEMENID_EXECUTOR_FUTURE_SLOTS
 #if ACHAEMENID_TARGET_ESP32S3
-#define ACHAEMENID_EXECUTOR_FUTURE_SLOTS 6
+#define ACHAEMENID_EXECUTOR_FUTURE_SLOTS 0
 #else
-#define ACHAEMENID_EXECUTOR_FUTURE_SLOTS 4
+#define ACHAEMENID_EXECUTOR_FUTURE_SLOTS 0
 #endif
 #endif
 
@@ -308,7 +308,7 @@
 /// EventBus capacity (max distinct event types and max listeners per event)
 #ifndef ACHAEMENID_EVENT_BUS_MAX_EVENTS
 #if ACHAEMENID_TARGET_ESP32S3
-#define ACHAEMENID_EVENT_BUS_MAX_EVENTS 32
+#define ACHAEMENID_EVENT_BUS_MAX_EVENTS 28
 #else
 #define ACHAEMENID_EVENT_BUS_MAX_EVENTS 24
 #endif
@@ -321,18 +321,18 @@
 
 #ifndef ACHAEMENID_EVENT_BUS_MAX_LISTENERS
 #if ACHAEMENID_TARGET_ESP32S3
-#define ACHAEMENID_EVENT_BUS_MAX_LISTENERS 8
+#define ACHAEMENID_EVENT_BUS_MAX_LISTENERS 4
 #else
-#define ACHAEMENID_EVENT_BUS_MAX_LISTENERS 6
+#define ACHAEMENID_EVENT_BUS_MAX_LISTENERS 4
 #endif
 #endif
 
 /// Shared SBO closure pool slots for capturing lambdas (stateless fns/lambdas & raw delegates use 0 slots)
 #ifndef ACHAEMENID_EVENT_BUS_CLOSURE_POOL_SLOTS
 #if ACHAEMENID_TARGET_ESP32S3
-#define ACHAEMENID_EVENT_BUS_CLOSURE_POOL_SLOTS 12
+#define ACHAEMENID_EVENT_BUS_CLOSURE_POOL_SLOTS 1
 #else
-#define ACHAEMENID_EVENT_BUS_CLOSURE_POOL_SLOTS 6
+#define ACHAEMENID_EVENT_BUS_CLOSURE_POOL_SLOTS 1
 #endif
 #endif
 
@@ -348,9 +348,9 @@
 /// Maximum inline payload size (bytes) for trivially-copyable async events (post / EventDelivery::Async)
 #ifndef ACHAEMENID_EVENT_BUS_ASYNC_MAX_PAYLOAD
 #if ACHAEMENID_TARGET_ESP32S3
-#define ACHAEMENID_EVENT_BUS_ASYNC_MAX_PAYLOAD 64
+#define ACHAEMENID_EVENT_BUS_ASYNC_MAX_PAYLOAD 24
 #else
-#define ACHAEMENID_EVENT_BUS_ASYNC_MAX_PAYLOAD 48
+#define ACHAEMENID_EVENT_BUS_ASYNC_MAX_PAYLOAD 24
 #endif
 #endif
 

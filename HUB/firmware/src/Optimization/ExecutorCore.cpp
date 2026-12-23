@@ -41,7 +41,9 @@ namespace uniuno {
 constexpr size_t ExecutorCore::kMaxSlots;
 constexpr size_t ExecutorCore::kFutureSlots;
 constexpr uint32_t ExecutorCore::kValidMask;
+#if ACHAEMENID_EXECUTOR_FUTURE_SLOTS > 0
 constexpr uint8_t ExecutorCore::kValidFutureMask;
+#endif
 constexpr uint32_t ExecutorCore::kMaxCcountGateUs;
 constexpr uint8_t ExecutorCore::kNoEarliestSlot;
 #endif
@@ -97,7 +99,9 @@ ExecutorCore::ExecutorCore()
       rr_cursor_rt_(0U),
       rr_cursor_norm_(0U),
       rr_cursor_bg_(0U),
+#if ACHAEMENID_EXECUTOR_FUTURE_SLOTS > 0
       future_active_mask_(0U),
+#endif
       earliest_slot_idx_(kNoEarliestSlot),
       deadline_dirty_(false) {
   for (size_t i = 0; i < kMaxSlots; ++i) {
@@ -105,14 +109,18 @@ ExecutorCore::ExecutorCore()
     intervals_us_[i] = 0ULL;
     next_poll_us_[i] = 0ULL;
     raw_tasks_[i] = {nullptr, nullptr};
+#if ACHAEMENID_EXECUTOR_FUTURE_SLOTS > 0
     future_slot_map_[i] = 0xFF;
+#endif
   }
 }
 
+#if ACHAEMENID_EXECUTOR_FUTURE_SLOTS > 0
 EXEC_IRAM AsyncState ExecutorCore::futureSlotThunk(void* ctx) {
   auto* fn = static_cast<FastFunction<AsyncState(void), 128>*>(ctx);
   return (*fn)();
 }
+#endif
 
 EXEC_IRAM uint64_t ExecutorCore::nowUsToMs64(uint64_t now_us) {
   if (LIKELY(now_us >= base_us_)) {
@@ -204,12 +212,14 @@ EXEC_IRAM void ExecutorCore::releaseSlotUnlocked(uint8_t idx, uint32_t bit) {
   generations_[idx].store(next_gen, std::memory_order_release);
 
   raw_tasks_[idx] = {nullptr, nullptr};
+#if ACHAEMENID_EXECUTOR_FUTURE_SLOTS > 0
   const uint8_t fIdx = future_slot_map_[idx];
   if (UNLIKELY(fIdx != 0xFF)) {
     future_slot_map_[idx] = 0xFF;
     future_pool_[fIdx].clear();
     future_active_mask_ &= static_cast<uint8_t>(~(1U << fIdx));
   }
+#endif
 
   if (UNLIKELY(ready_mask_.load(std::memory_order_relaxed) & bit)) {
     ready_mask_.fetch_and(inv_bit, std::memory_order_relaxed);
