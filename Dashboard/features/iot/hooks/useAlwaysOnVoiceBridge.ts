@@ -1,11 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import {
-  executeVoiceCommandFromCandidates,
-  getSafeVoiceGroupNames,
-  matchWakeWord,
-} from "@/components/MasterHeader/VoiceCommandButton/utils";
+import { getSafeVoiceGroupNames } from "@/components/MasterHeader/VoiceCommandButton/utils";
 import { useDashboardActions } from "@/features/dashboard";
 import { buildVoskGrammarHints, useIoTStore, usePreferencesStore } from "@/features/iot";
 import {
@@ -17,23 +13,17 @@ import {
   subscribeActiveAuthUserSnapshot,
 } from "@/lib/authSessionBridge";
 import {
-  type AndroidAlwaysOnTranscriptEvent,
-  AndroidRuntimePermissions,
   checkAndroidPermissions,
   getAndroidAlwaysOnVoiceState,
   isAndroidNativeRuntime,
-  showAndroidNotification,
   startAndroidAlwaysOnVoice,
   stopAndroidAlwaysOnVoice,
   updateAndroidAlwaysOnVoiceConfig,
 } from "@/lib/capacitor/android-permissions";
 import { prewarmKotlinVoiceGrammar } from "@/lib/capacitor/kotlin-voice";
 import { debugLog } from "@/lib/debug";
-import { triggerHaptic } from "@/lib/haptics";
 import { getLocalWs } from "../services/localWs/client";
 import { buildNativeVoiceRoutes } from "../services/nativeVoiceRoutes";
-
-const COMMAND_COOLDOWN_MS = 2500;
 
 export function buildCurrentAlwaysOnConfig() {
   const bridgeUser = getActiveAuthUserSnapshot();
@@ -114,207 +104,15 @@ export function buildCurrentAlwaysOnConfig() {
  * Completely inactive (zero timers/listeners) on web and iOS.
  */
 export function useAlwaysOnVoiceBridge(): void {
-  const { handleSetPinState, handleBatchPinState, handleExecuteMacro } = useDashboardActions();
+  useDashboardActions();
 
   useEffect(() => {
     if (!isAndroidNativeRuntime()) return;
 
     let active = true;
-    const recentDispatchTimestamps = new Map<string, number>();
     let syncTimer: ReturnType<typeof setTimeout> | null = null;
     let lastSyncedSignature = "";
     const listenerRemovers: Array<() => Promise<void>> = [];
-
-    const isWithinCooldown = (signature: string): boolean => {
-      const now = Date.now();
-      const prev = recentDispatchTimestamps.get(signature);
-
-      if (prev !== undefined && now - prev < COMMAND_COOLDOWN_MS) {
-        return true;
-      }
-
-      recentDispatchTimestamps.set(signature, now);
-
-      if (recentDispatchTimestamps.size > 32) {
-        for (const [key, ts] of recentDispatchTimestamps) {
-          if (now - ts >= COMMAND_COOLDOWN_MS) {
-            recentDispatchTimestamps.delete(key);
-          }
-        }
-      }
-
-      return false;
-    };
-
-    const handleTranscriptEvent = (event: AndroidAlwaysOnTranscriptEvent) => {
-      const jsStartedAtMs = globalThis.performance?.now?.() ?? Date.now();
-
-      if (
-        !active ||
-        !usePreferencesStore.getState().alwaysOnVoiceEnabled ||
-        !getActiveAuthUserSnapshot() ||
-        Date.now() - event.timestamp > 8000
-      )
-        return;
-
-      const primary = event.transcript?.trim() ?? "";
-
-      const rawCandidates = [
-        primary,
-        ...(Array.isArray(event.alternatives) ? event.alternatives : []),
-      ].filter((text): text is string => typeof text === "string" && text.trim().length > 0);
-
-      if (rawCandidates.length === 0) return;
-
-      const {
-        alwaysOnWakeWordEnabled,
-        alwaysOnWakeWord,
-        alwaysOnFeedbackNotification,
-        alwaysOnConversationGuardEnabled,
-      } = usePreferencesStore.getState();
-
-      let candidatesToMatch = rawCandidates;
-      let wakeTriggered = false;
-
-      if (alwaysOnWakeWordEnabled) {
-        const wakeRemainderCandidates: string[] = [];
-        const extractionMisses: string[] = [];
-        let wakeSeen = false;
-
-        for (let i = 0; i < rawCandidates.length; i++) {
-          const wakeResult = matchWakeWord(rawCandidates[i], alwaysOnWakeWord.trim() || "هی خانه");
-
-          if (wakeResult.matched) {
-            wakeSeen = true;
-
-            if (wakeResult.remainder) {
-              wakeRemainderCandidates.push(wakeResult.remainder);
-            }
-          } else {
-            extractionMisses.push(rawCandidates[i]);
-          }
-        }
-
-        if (wakeRemainderCandidates.length > 0 || extractionMisses.length > 0) {
-          // The native service only forwards wake-verified candidates while the wake
-          // filter is active, so an extraction miss must not drop the command — keep
-          // the raw text as a last-resort candidate instead of forcing the user to
-          // repeat the first utterance. Wake-only candidates contribute nothing.
-          candidatesToMatch = [...wakeRemainderCandidates, ...extractionMisses];
-        } else if (wakeSeen) {
-          // Wake-only utterance: the command (if any) arrives as the next candidate.
-          return;
-        } else {
-          // Defensive: native ran with an empty wake label while this side still has
-          // the wake word enabled (settings race). Treat everything as wake-opened.
-          candidatesToMatch = rawCandidates;
-        }
-
-        wakeTriggered = true;
-      }
-
-      const { voiceCommands, macros, segments, compositeDevices, showToast } =
-        useIoTStore.getState();
-
-      const bridgeUser = getActiveAuthUserSnapshot();
-
-      if (!bridgeUser || !canBridgeUserUseVoice(bridgeUser)) return;
-
-      const permittedSegments = segments.filter(
-        (seg) =>
-          isSegmentVisibleForBridgeUser(bridgeUser, seg.id, seg.group || "Test") &&
-          canBridgeUserControlPin(bridgeUser, seg.pin, segments, compositeDevices),
-      );
-
-      const permittedMacros = macros.filter(
-        (m) =>
-          bridgeUser &&
-          canBridgeUserUseVoice(bridgeUser) &&
-          canBridgeUserExecuteMacro(bridgeUser, m, segments, compositeDevices),
-      );
-
-      const safeGroupNames = getSafeVoiceGroupNames(segments, permittedSegments);
-      let suppressedByCooldown = false;
-
-      const guardedSetPinState = (pin: string, state: boolean, origin: "voice") => {
-        if (isWithinCooldown(`pin:${pin}:${state ? "1" : "0"}`)) {
-          suppressedByCooldown = true;
-
-          return false;
-        }
-
-        return handleSetPinState(pin, state, origin);
-      };
-
-      const guardedBatchPinState = (
-        actions: Array<{ targetPin: string; actionOn: boolean }>,
-        origin: "voice",
-      ) => {
-        const signature = `batch:${actions.map((a) => `${a.targetPin}:${a.actionOn ? "1" : "0"}`).join(",")}`;
-
-        if (isWithinCooldown(signature)) {
-          suppressedByCooldown = true;
-
-          return false;
-        }
-
-        return handleBatchPinState(actions, origin);
-      };
-
-      const guardedExecuteMacro = async (
-        macro: (typeof permittedMacros)[number],
-        origin: "voice",
-      ) => {
-        if (isWithinCooldown(`macro:${macro.id}`)) {
-          suppressedByCooldown = true;
-
-          return { delivered: false };
-        }
-
-        return handleExecuteMacro(macro, origin);
-      };
-
-      const result = executeVoiceCommandFromCandidates(
-        candidatesToMatch,
-        {
-          voiceCommands,
-          macros: permittedMacros,
-          segments: permittedSegments,
-          safeGroupNames,
-          handleSetPinState: guardedSetPinState,
-          handleBatchPinState: guardedBatchPinState,
-          handleExecuteMacro: guardedExecuteMacro,
-          showToast,
-        },
-        {
-          mode: "conversational",
-          silentNoMatch: true,
-          strictConversationGuard: alwaysOnConversationGuardEnabled,
-          wakeTriggered,
-        },
-      );
-
-      if (result.matched && result.dispatchedCount > 0 && !suppressedByCooldown) {
-        const jsFinishedAtMs = globalThis.performance?.now?.() ?? Date.now();
-        const jsResolutionMs = Math.max(0, jsFinishedAtMs - jsStartedAtMs);
-        const nativeToDispatchMs = Math.max(0, Date.now() - event.timestamp);
-        debugLog.debug(
-          "VoiceLatency",
-          `native-result-to-action-dispatch=${nativeToDispatchMs.toFixed(1)}ms; js-handler=${jsResolutionMs.toFixed(1)}ms; actions=${result.dispatchedCount}`,
-        );
-
-        if (typeof document !== "undefined" && document.hidden) {
-          if (alwaysOnFeedbackNotification) {
-            void showAndroidNotification(
-              "فرمان صوتی اجرا شد",
-              result.matchedLabel ?? primary,
-            ).catch(() => undefined);
-          }
-        } else {
-          triggerHaptic("success");
-        }
-      }
-    };
 
     let lastGrammarSignature = "";
 
@@ -368,23 +166,7 @@ export function useAlwaysOnVoiceBridge(): void {
       }, 800);
     };
 
-    void Promise.all([
-      AndroidRuntimePermissions.addListener("alwaysOnVoiceTranscript", handleTranscriptEvent),
-      AndroidRuntimePermissions.addListener("speechModelStateChanged", (event) => {
-        if (event.status === "ready") void restore();
-      }),
-      AndroidRuntimePermissions.addListener("alwaysOnVoiceStateChanged", (stateEvent) => {
-        if (!active) return;
-
-        if (stateEvent.userStopped) {
-          usePreferencesStore.getState().setVoicePreference("alwaysOnVoiceEnabled", false);
-        }
-
-        if (stateEvent.error) {
-          useIoTStore.getState().showToast(stateEvent.error, "error");
-        }
-      }),
-    ])
+    void Promise.all<{ remove: () => Promise<void> }>([])
       .then((handles) => {
         if (!active) {
           for (const handle of handles) void handle.remove();
@@ -522,5 +304,5 @@ export function useAlwaysOnVoiceBridge(): void {
         void remove();
       }
     };
-  }, [handleBatchPinState, handleExecuteMacro, handleSetPinState]);
+  }, []);
 }

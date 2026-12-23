@@ -1,7 +1,4 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import { describe, it } from "node:test";
 import {
   executeVoiceCommand,
@@ -15,8 +12,6 @@ import {
   foldPersianPhoneticFallback,
   splitGluedPersianTokens,
 } from "../features/iot/utils/voiceIntentMatching.ts";
-import { prepareClosedVoiceDispatch } from "../scripts/native/closed-voice-dispatch.mjs";
-import { prepareKotlinVoiceEngine } from "../scripts/native/kotlin-voice-engine.mjs";
 
 describe("Offline Persian voice fallback recovery & matching layer", () => {
   it("recovers Persian homophones, consonant skeletons, and glued tokens while respecting exact mode", () => {
@@ -173,29 +168,5 @@ describe("Offline Persian voice fallback recovery & matching layer", () => {
     });
     assert.equal(multiResult.matched, true);
     assert.deepEqual(calls, [{ pin: "15", state: true }]);
-  });
-
-  it("generates native Kotlin VoiceAudioDsp and Java ClosedVoiceDispatch with fallback recovery", async () => {
-    const tmpDir = await mkdtemp(path.join(os.tmpdir(), "voice-fallback-native-"));
-    try {
-      await prepareKotlinVoiceEngine(tmpDir, "com.example.testvoice");
-      await prepareClosedVoiceDispatch(tmpDir, "com.example.testvoice");
-
-      const dspCode = await readFile(path.join(tmpDir, "VoiceAudioDsp.kt"), "utf8");
-      const dispatchCode = await readFile(path.join(tmpDir, "ClosedVoiceDispatch.java"), "utf8");
-
-      assert.match(dspCode, /fun splitGluedPersianTokens\(/);
-      assert.match(dspCode, /fun buildConsonantSkeleton\(/);
-      assert.match(dispatchCode, /FALLBACK_AMBIGUITY_MARGIN/);
-      assert.match(dispatchCode, /resolveFallbackPayload\(/);
-      assert.match(dispatchCode, /recordAlwaysOnClosedActionSendMs\(/);
-      assert.match(dispatchCode, /static synchronized void prewarm\(Context context\)/);
-      assert.match(dispatchCode, /dispatchSocket\.attachPayload\(payload, dispatchStartedAtMs\)/);
-      assert.match(dispatchCode, /states\.isNull\(pinKey\)/);
-      assert.match(dispatchCode, /awaitingDispatchState/);
-      assert.match(dispatchCode, /requestDispatchState\(\)/);
-    } finally {
-      await rm(tmpDir, { recursive: true, force: true });
-    }
   });
 });

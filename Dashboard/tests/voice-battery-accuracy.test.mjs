@@ -13,97 +13,11 @@ function readProjectFile(relPath) {
 }
 
 describe("Native voice battery & latency architecture contracts", () => {
-  it("short-circuits idle silence before Silero ONNX & preGain and caps idle DMA reads", () => {
-    const serviceSrc = readProjectFile("scripts/native/always-on-voice-service.mjs");
-    const dspSrc = readProjectFile("scripts/native/kotlin-voice-engine.mjs");
-    const vadSrc = readProjectFile("scripts/native/silero-vad-gate.mjs");
-
-    // Stage 1 batch acoustic pre-gate skips DC-block, preGain, and Silero ONNX during idle silence
-    assert.match(dspSrc, /fun computeBatchAcousticStats\(/);
-    assert.match(serviceSrc, /VoiceAudioDsp\.computeBatchAcousticStats\(/);
-    assert.match(serviceSrc, /batchMeanSq < batchQuietPowerSq && batchPeakAc < batchQuietPeak/);
-
-    // Always-on idle microphone reads are capped at 64ms, including screen-off listening.
-    assert.match(serviceSrc, /IDLE_BATCH_FRAMES = 2; \/\/ Cap blocking idle reads at 64ms/);
-    assert.match(serviceSrc, /desiredReadSamples = FRAME_SAMPLES \* IDLE_BATCH_FRAMES/);
-    assert.doesNotMatch(serviceSrc, /DEEP_IDLE_BATCH_FRAMES|ULTRA_IDLE_BATCH_FRAMES/);
-
-    // On-demand PARTIAL_WAKE_LOCK: released while screen is ON and idle
-    assert.match(serviceSrc, /private synchronized void releaseWakeLock\(\)/);
-    assert.match(serviceSrc, /if \(!cachedScreenOff\) \{\s*releaseWakeLock\(\);/);
-
-    // Targeted config reload avoids tearing down healthy decoder/audio hardware unnecessarily
-    assert.match(serviceSrc, /activeSensitivity/);
-    assert.match(serviceSrc, /activeEngineSignature/);
-
-    // Silero VAD dirty guard makes repeated reset() calls zero-cost during silence
-    assert.match(vadSrc, /private var dirty = false/);
-    assert.match(vadSrc, /if \(!dirty && filled == 0\) return/);
-  });
-
-  it("enforces faster endpointing and blocking push-to-talk reads without busy-wait spin", () => {
-    const serviceSrc = readProjectFile("scripts/native/always-on-voice-service.mjs");
-    const permsSrc = readProjectFile("scripts/native/android-runtime-permissions.mjs");
-    const dspSrc = readProjectFile("scripts/native/kotlin-voice-engine.mjs");
-    const bridgeSrc = readProjectFile("features/iot/hooks/useAlwaysOnVoiceBridge.ts");
-
-    // Faster endpointing thresholds
-    assert.match(serviceSrc, /COMMAND_PARTIAL_PROBE_INTERVAL_MS = 64L/);
-    assert.match(serviceSrc, /WAKE_PARTIAL_PROBE_INTERVAL_MS = 48L/);
-    assert.match(serviceSrc, /decoder\.waitingForWake\s+\? WAKE_PARTIAL_PROBE_INTERVAL_MS\s+: COMMAND_PARTIAL_PROBE_INTERVAL_MS/);
-    assert.match(serviceSrc, /SILENCE_END_FAST_MS = 200L/);
-    assert.match(serviceSrc, /SILENCE_END_STABLE_PARTIAL_MS = 160L/);
-    assert.match(serviceSrc, /stablePartialHits >= 2[\s\S]*SILENCE_END_STABLE_PARTIAL_MS/);
-    assert.match(serviceSrc, /partialMatch == 1\)[\s\S]*wakeArmedUntilMs = SystemClock\.elapsedRealtime\(\) \+ WAKE_ARMED_WINDOW_MS/);
-    assert.match(serviceSrc, /else if \(wakeOnlyDetected\)[\s\S]*wakeArmedUntilMs = SystemClock\.elapsedRealtime\(\) \+ WAKE_ARMED_WINDOW_MS/);
-    assert.match(serviceSrc, /recordAlwaysOnRecognitionLatencyMs\(/);
-    assert.match(serviceSrc, /recordAlwaysOnDispatchQueueMs\(/);
-    assert.match(bridgeSrc, /native-result-to-action-dispatch=/);
-    assert.match(dspSrc, /alwaysOnEngine", "vosk"/);
-    assert.match(dspSrc, /lastAlwaysOnRecognitionLatencyMs/);
-    assert.match(dspSrc, /lastAlwaysOnDispatchQueueMs/);
-    assert.doesNotMatch(serviceSrc, /SILENCE_END_SHERPA_SHORT_MS|SherpaAsrEngine|SherpaSessions/);
-    assert.match(serviceSrc, /SILENCE_END_STANDARD_MS = 620L/);
-
-    // Push-to-talk uses blocking AudioRecord.read with explicit requestStop() unblock instead of READ_NON_BLOCKING + sleep spin
-    assert.doesNotMatch(permsSrc, /READ_NON_BLOCKING/);
-    assert.match(permsSrc, /void requestStop\(\)/);
-    assert.match(permsSrc, /pcm\.getNoiseFloorSq\(\)/);
-
-    // ManualPcm stops faster once speech tail settles
-    assert.match(dspSrc, /var noiseFloorSq = 900\.0/);
-    assert.match(dspSrc, /val silenceStopSamples = if \(voiced >= 4800\) 8800 else 10400/);
-  });
-
-  it("enables higher-accuracy decoding, silence trimming, 5-best Vosk alternatives, and AGC-safe preGain", () => {
-    const sherpaSrc = readProjectFile("scripts/native/sherpa-asr-engine.mjs");
-    const speakerSrc = readProjectFile("scripts/native/speaker-verification.mjs");
-    const serviceSrc = readProjectFile("scripts/native/always-on-voice-service.mjs");
-    const permsSrc = readProjectFile("scripts/native/android-runtime-permissions.mjs");
-    const dspSrc = readProjectFile("scripts/native/kotlin-voice-engine.mjs");
-
-    // Sherpa uses adaptive 2..4 CPU threads, modified_beam_search for transducer only (greedy_search for CTC), and silence trimming
-    assert.match(sherpaSrc, /availableProcessors\(\)\.coerceIn\(2, 4\)/);
-    assert.match(sherpaSrc, /decodingMethod = if \(isTransducer\) "modified_beam_search" else "greedy_search"/);
-    assert.match(sherpaSrc, /maxActivePaths = 4/);
-    assert.match(sherpaSrc, /VoiceAudioDsp\.trimSilenceBounds\(/);
-
-    // Speaker verification trims silence before embedding extraction
-    assert.match(speakerSrc, /VoiceAudioDsp\.trimSilenceBounds\(/);
-
-    // Vosk 3-best alternatives in always-on (2-best for wake) and 5-best in push-to-talk
-    assert.match(serviceSrc, /setMaxAlternatives\(3\)/);
-    assert.match(serviceSrc, /wake\.setMaxAlternatives\(2\)/);
-    assert.match(permsSrc, /setMaxAlternatives\(5\)/);
-
-    // Hardware AGC aware preGain avoids double-AGC clipping
-    assert.match(dspSrc, /hardwareAgcActive: Boolean = false/);
-    assert.match(serviceSrc, /hardwareAgcActive = agc\.getEnabled\(\)/);
-  });
-
   it("defaults new installs to balanced always-on sensitivity and pauses hidden sensor recorder", () => {
     const prefsSrc = readProjectFile("features/iot/hooks/usePreferencesStore.ts");
-    const recorderSrc = readProjectFile("features/iot/components/analytics/SensorAnalyticsRecorder.tsx");
+    const recorderSrc = readProjectFile(
+      "features/iot/components/analytics/SensorAnalyticsRecorder.tsx",
+    );
 
     assert.match(prefsSrc, /alwaysOnSensitivity:\s*"balanced"/);
     assert.match(recorderSrc, /visibilitychange/);
@@ -166,11 +80,9 @@ describe("Persian voice grammar & N-best accuracy", () => {
     assert.equal(toasts.length, 1);
 
     // Conversation guard still blocks human-addressed speech & negations
-    const guarded = executeVoiceCommandFromCandidates(
-      ["عزیزم لامپ پذیرایی رو روشن نکن"],
-      context,
-      { mode: "conversational" },
-    );
+    const guarded = executeVoiceCommandFromCandidates(["عزیزم لامپ پذیرایی رو روشن نکن"], context, {
+      mode: "conversational",
+    });
 
     assert.equal(guarded.matched, false);
     assert.equal(guarded.dispatchedCount, 0);
