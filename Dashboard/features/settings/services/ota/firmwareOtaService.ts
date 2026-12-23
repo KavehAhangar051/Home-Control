@@ -6,6 +6,7 @@ import {
   buildOtaFinishFrame,
   OTA_DEFAULT_CHUNK_BYTES,
   parseSha256Hex,
+  toOwnedArrayBuffer,
 } from "./otaFrames";
 
 export type FirmwareTargetEnv = "esp32s3_core3" | "esp32s3" | "esp32dev_core3" | "esp32dev";
@@ -228,7 +229,7 @@ export async function streamFirmwareOverLocalWs({
 
     onProgress(0, 0, firmwareBytes.length, "شروع نشست OTA روی برد...");
     const beginAckPromise = waitForAck("begin");
-    ws.send(beginFrame);
+    ws.send(toOwnedArrayBuffer(beginFrame));
     const beginAck = await beginAckPromise;
 
     if (!beginAck.ok) {
@@ -246,7 +247,7 @@ export async function streamFirmwareOverLocalWs({
 
     while (offset < firmwareBytes.length) {
       if (signal?.aborted) {
-        ws.send(buildOtaAbortFrame());
+        ws.send(toOwnedArrayBuffer(buildOtaAbortFrame()));
         throw new Error("آپدیت توسط کاربر لغو شد.");
       }
 
@@ -259,7 +260,7 @@ export async function streamFirmwareOverLocalWs({
       }
 
       const ackPromise = waitForAck("chunk");
-      ws.send(frame);
+      ws.send(toOwnedArrayBuffer(frame));
       const ack = await ackPromise;
 
       if (!ack.ok) {
@@ -273,7 +274,7 @@ export async function streamFirmwareOverLocalWs({
 
     onProgress(100, firmwareBytes.length, firmwareBytes.length, "بررسی SHA-256 و فعال‌سازی...");
     const finishAckPromise = waitForAck("finish", 25000);
-    ws.send(buildOtaFinishFrame());
+    ws.send(toOwnedArrayBuffer(buildOtaFinishFrame()));
     const finishAck = await finishAckPromise;
 
     if (!finishAck.ok) {

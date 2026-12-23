@@ -1,7 +1,7 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Mutex};
 
-use jni::objects::{JByteArray, JClass, JFloatArray, JObjectArray, JString};
+use jni::objects::{JByteArray, JClass, JFloatArray, JObject, JObjectArray, JString};
 use jni::sys::{jboolean, jfloat, jint, jlong, jsize, jstring};
 use jni::JNIEnv;
 use tinyasr::{Event, Files, Models, Options, Session, Vad, VadState};
@@ -476,6 +476,9 @@ pub fn events_to_json(events: &[Event]) -> String {
 }
 
 /// Reads a Java `String[]` into sanitized biasing phrases; null or unreadable entries are skipped.
+///
+/// Every JNI string is converted to an owned `String` inside `owned_java_string`, so no
+/// `JString` / `JavaStr` borrow outlives the local value that backs it.
 fn read_java_string_array(env: &mut JNIEnv, array: &JObjectArray) -> Vec<String> {
     if array.is_null() {
         return Vec::new();
@@ -484,18 +487,39 @@ fn read_java_string_array(env: &mut JNIEnv, array: &JObjectArray) -> Vec<String>
         Ok(n) if n > 0 => (n as usize).min(MAX_BIAS_PHRASES),
         _ => return Vec::new(),
     };
-    let mut raw = Vec::with_capacity(len);
+    let mut entries: Vec<Option<String>> = Vec::with_capacity(len);
     for idx in 0..len {
-        let obj = match env.get_object_array_element(array, idx as jsize) {
-            Ok(o) if !o.is_null() => o,
-            _ => continue,
+        let entry = match env.get_object_array_element(array, idx as jsize) {
+            Ok(obj) => owned_java_string(env, obj),
+            Err(_) => None,
         };
-        let jstr = JString::from(obj);
-        if let Ok(java_str) = env.get_string(&jstr) {
-            raw.push(String::from(java_str));
-        }
+        entries.push(entry);
     }
-    sanitize_bias_phrases(raw)
+    phrases_from_entries(entries)
+}
+
+/// Converts one Java string element into an owned Rust `String`.
+///
+/// Returns `None` for a null element or when the JVM cannot provide the characters.
+/// The `JString` wrapper and the `JavaStr` borrowed from it are both dropped before this
+/// function returns; only the owned `String` escapes.
+fn owned_java_string(env: &mut JNIEnv, obj: JObject) -> Option<String> {
+    if obj.is_null() {
+        return None;
+    }
+    let jstr = JString::from(obj);
+    let java_str = env.get_string(&jstr).ok()?;
+    let owned: String = String::from(java_str);
+
+    Some(owned)
+}
+
+/// Drops unreadable (`None`) entries, then applies the same trim, dedup, and cap rules as
+/// `sanitize_bias_phrases`. Pure function, so it is testable without a JVM.
+fn phrases_from_entries(entries: Vec<Option<String>>) -> Vec<String> {
+    let present: Vec<String> = entries.into_iter().flatten().collect();
+
+    sanitize_bias_phrases(present)
 }
 
 fn throw_illegal_state(env: &mut JNIEnv, message: &str) {
@@ -936,6 +960,58 @@ mod tests {
         assert_eq!(clean[0], "هی خانه");
         assert_eq!(clean[1], "چراغ پذیرایی");
         assert_eq!(clean.len(), MAX_BIAS_PHRASES);
+    }
+
+    #[test]
+    fn phrases_from_entries_skips_null_and_unreadable_entries() {
+        let entries = vec![
+            None,
+            Some("  هی خانه  ".to_string()),
+            None,
+            Some("".to_string()),
+            Some("چراغ پذیرایی".to_string()),
+            None,
+            Some("هی خانه".to_string()),
+        ];
+        assert_eq!(
+            phrases_from_entries(entries),
+            vec!["هی خانه".to_string(), "چراغ پذیرایی".to_string()]
+        );
+    }
+
+    #[test]
+    fn phrases_from_entries_all_null_yields_empty() {
+        assert!(phrases_from_entries(vec![None, None, None]).is_empty());
+        assert!(phrases_from_entries(Vec::new()).is_empty());
+    }
+
+    #[test]
+    fn phrases_from_entries_caps_at_max_and_keeps_order() {
+        let mut entries: Vec<Option<String>> = Vec::new();
+        for i in 0..(MAX_BIAS_PHRASES + 20) {
+            if i % 3 == 0 {
+                entries.push(None);
+            }
+            entries.push(Some(format!("term_{}", i)));
+        }
+        let clean = phrases_from_entries(entries);
+        assert_eq!(clean.len(), MAX_BIAS_PHRASES);
+        assert_eq!(clean[0], "term_0");
+        assert_eq!(clean[1], "term_1");
+        assert_eq!(clean[MAX_BIAS_PHRASES - 1], format!("term_{}", MAX_BIAS_PHRASES - 1));
+    }
+
+    #[test]
+    fn phrases_from_entries_drops_oversized_and_duplicate_phrases() {
+        let long = "ا".repeat(MAX_BIAS_PHRASE_LEN + 1);
+        let entries = vec![
+            Some(long),
+            Some("x".to_string()),
+            Some(" x ".to_string()),
+            None,
+            Some("y".to_string()),
+        ];
+        assert_eq!(phrases_from_entries(entries), vec!["x".to_string(), "y".to_string()]);
     }
 
     #[test]
