@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-
-import { prepareTinyAsrPtt, prepareTinyAsrPttUnitTests } from "../scripts/native/tinyasr-ptt.mjs";
 import {
   prepareTinyAsrModelManager,
   prepareTinyAsrModelManagerUnitTests,
 } from "../scripts/native/tinyasr-model-manager.mjs";
+import { prepareTinyAsrPtt, prepareTinyAsrPttUnitTests } from "../scripts/native/tinyasr-ptt.mjs";
 
 const dashboardRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGE = "com.homecontrol.dashboard";
@@ -63,7 +62,11 @@ describe("Phase 7: push-to-talk reuses the shared TinyASR runtime", () => {
     const { root, files, unitTest } = await generate();
 
     try {
-      const pttFiles = [files.get("PttState.java"), files.get("PttSessionController.java"), unitTest];
+      const pttFiles = [
+        files.get("PttState.java"),
+        files.get("PttSessionController.java"),
+        unitTest,
+      ];
 
       for (const content of pttFiles) {
         for (const token of BANNED_TOKENS) {
@@ -82,16 +85,35 @@ describe("Phase 7: push-to-talk reuses the shared TinyASR runtime", () => {
 
     try {
       const controller = files.get("TinyAsrSimulationController.java");
-      assert.equal(controller.match(/new TinyAsrEngine\(/g)?.length, 1, "exactly one TinyAsrEngine is constructed");
-      assert.equal(controller.match(/AudioRecordOwner\.open\(/g)?.length, 1, "exactly one AudioRecordOwner is opened");
-      assert.equal(/new\s+AudioRecord\s*\(/.test(controller), false, "controller must not open AudioRecord");
+      assert.equal(
+        controller.match(/new TinyAsrEngine\(/g)?.length,
+        1,
+        "exactly one TinyAsrEngine is constructed",
+      );
+      assert.equal(
+        controller.match(/AudioRecordOwner\.open\(/g)?.length,
+        1,
+        "exactly one AudioRecordOwner is opened",
+      );
+      assert.equal(
+        /new\s+AudioRecord\s*\(/.test(controller),
+        false,
+        "controller must not open AudioRecord",
+      );
       assert.match(controller, /new PttSessionController\(newAsr, guard, fakeSink\)/);
-      assert.match(controller, /new SimulatedCommandGuard\(SimulatedCommandGuard\.DEFAULT_COOLDOWN_MS\)/);
+      assert.match(
+        controller,
+        /new SimulatedCommandGuard\(SimulatedCommandGuard\.DEFAULT_COOLDOWN_MS\)/,
+      );
       assert.match(controller, /private final FakeCommandSink fakeSink/);
       assert.match(controller, /orchestrator\.pause\(\)/);
       assert.match(controller, /orchestrator\.resume\(\)/);
       assert.match(controller, /resumeAlwaysOnAfterPtt/);
-      assert.match(controller, /threadToJoin\.join\(1000L\)/, "stopSimulation keeps the lock-free join");
+      assert.match(
+        controller,
+        /threadToJoin\.join\(1000L\)/,
+        "stopSimulation keeps the lock-free join",
+      );
 
       for (const token of BANNED_TOKENS) {
         assert.equal(controller.includes(token), false, `controller must not contain ${token}`);
@@ -131,14 +153,23 @@ describe("Phase 7: push-to-talk reuses the shared TinyASR runtime", () => {
   });
 
   it("registers the PTT generators next to the model manager in prepare-android", async () => {
-    const source = await readFile(path.join(dashboardRoot, "scripts", "prepare-android.mjs"), "utf8");
-    assert.match(source, /import \{ prepareTinyAsrPtt, prepareTinyAsrPttUnitTests \} from "\.\/native\/tinyasr-ptt\.mjs";/);
+    const source = await readFile(
+      path.join(dashboardRoot, "scripts", "prepare-android.mjs"),
+      "utf8",
+    );
+    assert.match(
+      source,
+      /import \{ prepareTinyAsrPtt, prepareTinyAsrPttUnitTests \} from "\.\/native\/tinyasr-ptt\.mjs";/,
+    );
     assert.match(source, /await prepareTinyAsrPtt\(path\.dirname\(activityPath\), packageName\);/);
     assert.match(source, /await prepareTinyAsrPttUnitTests\(/);
   });
 
   it("keeps the TypeScript bridge Android-only with no browser speech or media APIs", async () => {
-    const bridge = await readFile(path.join(dashboardRoot, "lib", "capacitor", "tinyasr-simulation.ts"), "utf8");
+    const bridge = await readFile(
+      path.join(dashboardRoot, "lib", "capacitor", "tinyasr-simulation.ts"),
+      "utf8",
+    );
     assert.match(bridge, /isAndroidNativePlatform/);
     assert.match(bridge, /startTinyAsrPtt/);
     assert.match(bridge, /stopTinyAsrPtt/);
@@ -151,7 +182,7 @@ describe("Phase 7: push-to-talk reuses the shared TinyASR runtime", () => {
 
   it("keeps the Rust bridge build outputs out of git", async () => {
     const gitignore = await readFile(path.join(dashboardRoot, ".gitignore"), "utf8");
-    assert.match(gitignore, /^rust\/tinyasr-android-bridge\/target\/$/m);
-    assert.match(gitignore, /^rust\/tinyasr-android-bridge\/out-jniLibs\/$/m);
+    assert.match(gitignore, /^\/?rust\/tinyasr-android-bridge\/target\/$/m);
+    assert.match(gitignore, /^\/?rust\/tinyasr-android-bridge\/out-jniLibs\/$/m);
   });
 });
