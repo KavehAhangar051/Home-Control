@@ -66,6 +66,21 @@ export function buildOtaChunkFrame(offset: number, chunk: Uint8Array): Uint8Arra
   return buf;
 }
 
+/**
+ * Returns an independently owned `ArrayBuffer` containing a copy of `bytes`.
+ *
+ * `Uint8Array` views (including `subarray` slices and buffers typed as
+ * `ArrayBufferLike`) cannot always be passed to `WebSocket.send` under strict
+ * DOM typings. Copying into a fresh buffer makes the payload exactly the
+ * frame bytes, with no shared or offset backing store leaking into the send.
+ */
+export function toOwnedArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const out = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(out).set(bytes);
+
+  return out;
+}
+
 export function buildOtaFinishFrame(): Uint8Array {
   return new Uint8Array([OTA_OPCODES.FINISH]);
 }

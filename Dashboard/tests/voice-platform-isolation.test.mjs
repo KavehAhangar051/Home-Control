@@ -41,7 +41,9 @@ const FORBIDDEN_EVERYWHERE = [
 
 // Android-only model file names. Allowed only in the lazily loaded Android simulation panel.
 const ANDROID_ONLY_MODEL_TOKENS = ["en-fa.tzf", "silero_vad.onnx", "libtinyasr_bridge"];
-const ANDROID_PANEL = "features/settings/components/android-section/TinyAsrSimulationPanel.tsx";
+
+const ANDROID_PANEL =
+  "features/settings/components/android-section/VoiceCommandsAndroidSection.tsx";
 
 const REMOVED_FILES = [
   "components/MasterHeader/VoiceCommandButton/HorizontalVoiceButton.tsx",
@@ -155,13 +157,22 @@ describe("Phase 8B: Android TinyASR simulation panel", () => {
     assert.match(panel, /aria-disabled="true"/);
   });
 
-  it("lazy-loads the panel client-only and only on native Android", () => {
-    const section = read("features/settings/components/android-section/AndroidPlatformSection.tsx");
+  it("lazy-loads the Voice AI tab client-only and only on native Android", () => {
+    const workspace = read("features/dashboard/components/layout/WorkspaceSection.tsx");
     assert.match(
-      section,
-      /createRetryableLazy\(\s*\(\) => import\("\.\/TinyAsrSimulationPanel"\),\s*\{\s*clientOnly: true,?\s*\},?\s*\)/,
+      workspace,
+      /import\("@\/features\/settings\/public\/VoiceCommandsAndroidSection"\)/,
     );
-    assert.match(section, /isAndroidNativePlatform\(\) && <TinyAsrSimulationPanel \/>/);
-    assert.doesNotMatch(section, /import TinyAsrSimulationPanel from/);
+    assert.match(workspace, /clientOnly: true/);
+    assert.match(
+      workspace,
+      /case "voice":\s*return isAndroidNative \? <VoiceCommandsTab \/> : null;/,
+    );
+  });
+
+  it("renders the simulation panel only from the Voice AI tab, never from the Android tab", () => {
+    const section = read("features/settings/components/android-section/AndroidPlatformSection.tsx");
+    assert.doesNotMatch(section, /TinyAsrSimulationPanel|VoiceCommandsAndroidSection/);
+    assert.match(section, /دستورات صوتی/);
   });
 });

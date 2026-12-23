@@ -13,6 +13,9 @@ import {
   prepareTinyAsrModelManagerUnitTests,
 } from "./native/tinyasr-model-manager.mjs";
 import { prepareTinyAsrPtt, prepareTinyAsrPttUnitTests } from "./native/tinyasr-ptt.mjs";
+import { prepareDeviceComputeProfile, prepareDeviceComputeProfileUnitTests } from "./native/device-compute-profile.mjs";
+import { prepareTinyAsrModelRegistry, prepareTinyAsrModelRegistryUnitTests } from "./native/tinyasr-model-registry.mjs";
+import { prepareTinyAsrForegroundService } from "./native/tinyasr-foreground-service.mjs";
 import { prepareNativePermissionsPlugin } from "./native/android-runtime-permissions.mjs";
 import { prepareAnimatedIconWidget } from "./native/animated-icon-widget.mjs";
 import { prepareAppIconManifestAndAssets, prepareAppIconPlugin } from "./native/app-icon.mjs";
@@ -99,6 +102,17 @@ async function prepareMainActivity() {
   );
   await prepareTinyAsrPtt(path.dirname(activityPath), packageName);
   await prepareTinyAsrPttUnitTests(
+    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
+    packageName,
+  );
+  await prepareDeviceComputeProfile(path.dirname(activityPath), packageName);
+  await prepareDeviceComputeProfileUnitTests(
+    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
+    packageName,
+  );
+  await prepareTinyAsrModelRegistry(path.dirname(activityPath), packageName);
+  await prepareTinyAsrForegroundService(path.dirname(activityPath), packageName);
+  await prepareTinyAsrModelRegistryUnitTests(
     path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
     packageName,
   );
@@ -437,6 +451,31 @@ async function prepareAndroidManifestPermissions() {
     console.info(
       "[Android] Declared notification, microphone, foreground-service, wake-lock and vibration permissions.",
     );
+  }
+
+  if (!manifest.includes('android:name=".TinyAsrForegroundService"')) {
+    const closeApplicationIndex = manifest.lastIndexOf("</application>");
+
+    if (closeApplicationIndex < 0) {
+      throw new Error("Generated AndroidManifest.xml has no closing application element.");
+    }
+
+    // Explicit, non-exported, no intent-filter: never started at boot or by any external app.
+    const serviceElement = [
+      "        <service",
+      '            android:name=".TinyAsrForegroundService"',
+      '            android:enabled="true"',
+      '            android:exported="false"',
+      '            android:foregroundServiceType="microphone" />',
+    ].join("\n");
+
+    manifest =
+      manifest.slice(0, closeApplicationIndex) +
+      serviceElement +
+      "\n    " +
+      manifest.slice(closeApplicationIndex);
+    manifestChanged = true;
+    console.info("[Android] Declared the TinyASR microphone foreground service (not exported, no boot trigger).");
   }
 
   if (!manifest.includes('android:name=".DailyIconAlarmReceiver"')) {

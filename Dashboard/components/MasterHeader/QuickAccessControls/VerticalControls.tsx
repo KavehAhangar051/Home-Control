@@ -22,7 +22,11 @@ import {
   useIoTStore,
   type WorkspaceView,
 } from "@/features/iot";
-import { canBridgeUserEditHardwareConfig, canBridgeUserView } from "@/lib/authSessionBridge";
+import {
+  canBridgeUserEditHardwareConfig,
+  canBridgeUserUseVoice,
+  canBridgeUserView,
+} from "@/lib/authSessionBridge";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
 import SidebarTooltip from "../SidebarTooltip";
@@ -91,6 +95,7 @@ function getSubItemsForView(
   view: WorkspaceView,
   canEditHardware: boolean,
   isAndroidNative: boolean,
+  canUseVoice: boolean,
 ): readonly SubMenuItem[] | null {
   switch (view) {
     case "easy_setup": {
@@ -109,6 +114,7 @@ function getSubItemsForView(
       return getVisibleSettingsTabs({
         canEditHardware,
         isAndroidNative,
+        canUseVoice,
       }).map((t) => ({ id: t.id, label: t.compactTitle, icon: t.icon }));
     default:
       return null;
@@ -122,6 +128,7 @@ export default function VerticalControls({
   const isAndroidNative = useIsAndroidNative();
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
+  const canUseVoice = canBridgeUserUseVoice(bridgeUser);
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const activeEasySetupTab = useIoTStore((s) => s.activeEasySetupTab);
@@ -225,7 +232,9 @@ export default function VerticalControls({
     const NavIcon = meta.navIcon;
     const isDisabled = view === "lighting" && !hasLightingSegments;
 
-    const subItems = isDisabled ? null : getSubItemsForView(view, canEditHardware, isAndroidNative);
+    const subItems = isDisabled
+      ? null
+      : getSubItemsForView(view, canEditHardware, isAndroidNative, canUseVoice);
 
     const hasChildren = Boolean(subItems && subItems.length > 0);
     const isExpanded = hasChildren && openSection === view && !isSidebarCollapsed;

@@ -15,6 +15,36 @@ export interface WakeWordStatus {
   higherStandbyPowerExpected: boolean;
 }
 
+export type ComputePresetName = "AUTO" | "FASTEST" | "BALANCED" | "LOW_POWER";
+
+export interface ComputeProfileStatus {
+  preset: ComputePresetName;
+  socTier: string;
+  alwaysOnThreads: number;
+  pttThreads: number;
+  alwaysOnBeam: number;
+  pttBeam: number;
+  lowCpu: boolean;
+  pinToBigCores: boolean;
+  pinnedBigCoresCount: number;
+  maxWakeWindowMs: number;
+  commandWindowMs: number;
+  benchmarkedThreads: number;
+}
+
+export interface RegisteredAsrModelInfo {
+  id: string;
+  displayName: string;
+  fileName: string;
+  license: string;
+  defaultLanguage: string;
+  pinnedHash: boolean;
+  installed: boolean;
+  sizeBytes: number;
+  sha256: string;
+  active: boolean;
+}
+
 export interface SpeakerPlaceholderStatus {
   status: "coming_soon" | string;
   enabled: boolean;
@@ -44,6 +74,7 @@ export interface PttStatus {
 
 export interface TinyAsrSimulationStatus {
   running: boolean;
+  foregroundServiceRunning?: boolean;
   ptt: PttStatus;
   simulatedOnly: boolean;
   engine: string;
@@ -61,6 +92,11 @@ export interface TinyAsrSimulationStatus {
   wakeWord: WakeWordStatus;
   speakerVerification: SpeakerPlaceholderStatus;
   simulatedProposals: SimulatedProposal[];
+  computeProfile?: ComputeProfileStatus;
+  activeModelId?: string;
+  models?: RegisteredAsrModelInfo[];
+  earlyWakeCount?: number;
+  fastNoiseCancelCount?: number;
 }
 
 export interface WakeWordConfigResult extends TinyAsrSimulationStatus {
@@ -71,12 +107,16 @@ export interface WakeWordConfigResult extends TinyAsrSimulationStatus {
 
 interface TinyAsrSimulationPluginInterface {
   getStatus(): Promise<TinyAsrSimulationStatus>;
+  addListener(
+    eventName: "statusChanged",
+    listenerFunc: (status: TinyAsrSimulationStatus) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
   setWakeWordConfig(options: {
     enabled: boolean;
     phrase: string;
     sensitivity: number;
   }): Promise<WakeWordConfigResult>;
-  importAsrModel(): Promise<TinyAsrSimulationStatus>;
+  importAsrModel(options?: { modelId?: string }): Promise<TinyAsrSimulationStatus>;
   importVadModel(options?: { expectedSha256?: string }): Promise<TinyAsrSimulationStatus>;
   startSimulation(): Promise<TinyAsrSimulationStatus>;
   stopSimulation(): Promise<TinyAsrSimulationStatus>;
@@ -84,6 +124,9 @@ interface TinyAsrSimulationPluginInterface {
   startPtt(): Promise<TinyAsrSimulationStatus>;
   stopPtt(): Promise<TinyAsrSimulationStatus>;
   cancelPtt(): Promise<TinyAsrSimulationStatus>;
+  setComputePreset(options: { preset: ComputePresetName }): Promise<TinyAsrSimulationStatus>;
+  setActiveAsrModel(options: { modelId: string }): Promise<TinyAsrSimulationStatus>;
+  deleteAsrModel(options: { modelId: string }): Promise<TinyAsrSimulationStatus>;
 }
 
 let cachedPlugin: TinyAsrSimulationPluginInterface | null = null;
@@ -128,14 +171,16 @@ export async function saveTinyAsrWakeWordConfig(options: {
   return plugin.setWakeWordConfig(options);
 }
 
-export async function importTinyAsrModelFile(): Promise<TinyAsrSimulationStatus | null> {
+export async function importTinyAsrModelFile(
+  modelId?: string,
+): Promise<TinyAsrSimulationStatus | null> {
   const plugin = getPlugin();
 
   if (!plugin) {
     return null;
   }
 
-  return plugin.importAsrModel();
+  return plugin.importAsrModel(modelId ? { modelId } : {});
 }
 
 export async function importTinyAsrVadFile(
@@ -208,4 +253,51 @@ export async function cancelTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null
   }
 
   return plugin.cancelPtt();
+}
+
+export async function setTinyAsrComputePreset(
+  preset: ComputePresetName,
+): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.setComputePreset({ preset });
+}
+
+export async function setActiveTinyAsrModel(
+  modelId: string,
+): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.setActiveAsrModel({ modelId });
+}
+
+export async function deleteTinyAsrModel(modelId: string): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.deleteAsrModel({ modelId });
+}
+
+export async function subscribeTinyAsrSimulationStatus(
+  onStatus: (status: TinyAsrSimulationStatus) => void,
+): Promise<(() => Promise<void>) | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  const handle = await plugin.addListener("statusChanged", onStatus);
+  return () => handle.remove();
 }

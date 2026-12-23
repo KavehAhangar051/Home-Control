@@ -37,6 +37,11 @@ public final class PttSessionController {
     private long rejectedCount = 0L;
     private long cancelledCount = 0L;
     private long timedOutCount = 0L;
+    private int decodeBeam = 1;
+    private boolean decodeLowCpu = false;
+    private String activeLanguage = TinyAsrModelSpec.DEFAULT_LANGUAGE;
+    private String[] contextBiasPhrases = new String[0];
+    private float contextBiasWeight = 0.0f;
 
     public PttSessionController(
             TinyAsrEngine asrEngine,
@@ -64,6 +69,24 @@ public final class PttSessionController {
         this.maxDurationMs = Math.max(1000L, maxDurationMs);
     }
 
+    public synchronized void setDecodeParams(int beam, boolean lowCpu) {
+        this.decodeBeam = Math.max(1, Math.min(4, beam));
+        this.decodeLowCpu = lowCpu;
+    }
+
+    public synchronized void setActiveLanguage(String language) {
+        this.activeLanguage = (language == null || language.trim().isEmpty())
+                ? TinyAsrModelSpec.DEFAULT_LANGUAGE
+                : language.trim();
+    }
+
+    public synchronized void setContextBias(String[] phrases, float weight) {
+        this.contextBiasPhrases = phrases == null ? new String[0] : phrases.clone();
+        this.contextBiasWeight = (Float.isNaN(weight) || Float.isInfinite(weight) || weight <= 0.0f)
+                ? 0.0f
+                : Math.min(10.0f, weight);
+    }
+
     public synchronized void start(long startTimestampNs) {
         if (state == PttState.RECORDING) {
             return;
@@ -77,11 +100,13 @@ public final class PttSessionController {
             throw new TinyAsrUnavailableException("tinyasr_models_not_loaded", "TinyASR models are not loaded");
         }
         try {
-            asrEngine.startSession(
-                    TinyAsrModelSpec.DEFAULT_LANGUAGE,
-                    TinyAsrModelSpec.DEFAULT_LANGUAGE,
-                    TinyAsrModelSpec.DEFAULT_BEAM,
-                    TinyAsrModelSpec.DEFAULT_LOW_CPU
+            asrEngine.startSessionWithBias(
+                    activeLanguage,
+                    activeLanguage,
+                    decodeBeam,
+                    decodeLowCpu,
+                    contextBiasPhrases,
+                    contextBiasWeight
             );
             startedAtNs = startTimestampNs;
             state = PttState.RECORDING;
@@ -239,6 +264,28 @@ import org.junit.Test;
 
 public class PttSessionControllerTest {
     private static final class FakeAsrBackend implements TinyAsrEngineBackend {
+        @Override
+        public long startSessionWithBias(
+                String langs,
+                String startLang,
+                int beam,
+                boolean lowCpu,
+                String[] biasPhrases,
+                float biasWeight
+        ) {
+            return startSession(langs, startLang, beam, lowCpu);
+        }
+
+        @Override
+        public int engineVersion() {
+            return 8;
+        }
+
+        @Override
+        public int pinToBigCores() {
+            return 0;
+        }
+
         int loadCalls = 0;
         int startCalls = 0;
         int finishCalls = 0;

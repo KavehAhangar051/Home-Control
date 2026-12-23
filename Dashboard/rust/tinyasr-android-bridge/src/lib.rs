@@ -1,8 +1,8 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Mutex};
 
-use jni::objects::{JByteArray, JClass, JFloatArray, JString};
-use jni::sys::{jboolean, jfloat, jint, jlong, jstring};
+use jni::objects::{JByteArray, JClass, JFloatArray, JObject, JObjectArray, JString};
+use jni::sys::{jboolean, jfloat, jint, jlong, jsize, jstring};
 use jni::JNIEnv;
 use tinyasr::{Event, Files, Models, Options, Session, Vad, VadState};
 
@@ -199,6 +199,94 @@ pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrVadBridge_nativeFre
 /// Upper bound for a host-requested thread count.
 const MAX_THREADS: usize = 64;
 
+/// Upper bound for context-biasing phrases accepted from the host.
+pub const MAX_BIAS_PHRASES: usize = 64;
+/// Upper bound (bytes, after trimming) for one biasing phrase.
+pub const MAX_BIAS_PHRASE_LEN: usize = 128;
+
+/// Context-biasing weight: non-finite or non-positive values disable biasing; the maximum is 10.
+pub fn clamp_bias_weight(weight: f32) -> f32 {
+    if !weight.is_finite() || weight <= 0.0 {
+        return 0.0;
+    }
+    weight.min(10.0)
+}
+
+/// Trims, drops empty or oversized phrases, removes duplicates, and caps the list.
+pub fn sanitize_bias_phrases(raw: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for item in raw {
+        if out.len() >= MAX_BIAS_PHRASES {
+            break;
+        }
+        let trimmed = item.trim();
+        if trimmed.is_empty() || trimmed.len() > MAX_BIAS_PHRASE_LEN {
+            continue;
+        }
+        if !out.iter().any(|existing| existing == trimmed) {
+            out.push(trimmed.to_string());
+        }
+    }
+    out
+}
+
+#[cfg(any(target_os = "android", target_os = "linux"))]
+extern "C" {
+    // Declared directly (no libc crate) to keep the Cargo.lock change to the tinyasr rev alone.
+    fn sched_setaffinity(pid: i32, cpusetsize: usize, mask: *const u64) -> i32;
+}
+
+/// Pins the calling thread to the big cores (cpu_capacity within 90% of the largest) and returns how many
+/// there are; 0 when capacities are unknown or the affinity call fails, leaving the thread unpinned.
+#[cfg(any(target_os = "android", target_os = "linux"))]
+pub fn pin_to_big_cores_impl() -> i32 {
+    use std::fs;
+    const CPU_SET_WORDS: usize = 16; // 1024 CPUs: the glibc/bionic cpu_set_t size
+    const CPU_SET_BITS: usize = CPU_SET_WORDS * 64;
+
+    let mut caps: Vec<(usize, i32)> = Vec::new();
+    let mut max_cap: i32 = 0;
+    for cpu in 0..CPU_SET_BITS {
+        let path = format!("/sys/devices/system/cpu/cpu{}/cpu_capacity", cpu);
+        // Offline CPUs may lack the file; skip them rather than stop the scan.
+        let content = match fs::read_to_string(&path) {
+            Ok(c) => c,
+            Err(_) => continue,
+        };
+        let cap = content.trim().parse::<i32>().unwrap_or(0);
+        if cap > max_cap {
+            max_cap = cap;
+        }
+        caps.push((cpu, cap));
+    }
+    if max_cap <= 0 || caps.is_empty() {
+        return 0;
+    }
+
+    let mut mask = [0u64; CPU_SET_WORDS];
+    let mut big_count: i32 = 0;
+    for (cpu, cap) in caps {
+        if cap.saturating_mul(10) >= max_cap.saturating_mul(9) {
+            mask[cpu / 64] |= 1u64 << (cpu % 64);
+            big_count += 1;
+        }
+    }
+    if big_count == 0 {
+        return 0;
+    }
+    // SAFETY: `mask` is a fully initialised cpu_set_t-sized buffer; pid 0 means the calling thread.
+    let rc = unsafe { sched_setaffinity(0, std::mem::size_of_val(&mask), mask.as_ptr()) };
+    if rc != 0 {
+        return 0;
+    }
+    big_count
+}
+
+#[cfg(not(any(target_os = "android", target_os = "linux")))]
+pub fn pin_to_big_cores_impl() -> i32 {
+    0
+}
+
 type ModelsHandle = Mutex<Arc<Models>>;
 
 /// A live session with the Arc it borrows from. Field order matters: `session` is dropped before
@@ -253,6 +341,18 @@ fn open_session(
     beam: i32,
     low_cpu: bool,
 ) -> Result<SessionBox, &'static str> {
+    open_session_with_bias(models, langs, start_lang, beam, low_cpu, &[], 0.0)
+}
+
+fn open_session_with_bias(
+    models: &ModelsHandle,
+    langs: &str,
+    start_lang: &str,
+    beam: i32,
+    low_cpu: bool,
+    phrases: &[String],
+    bias_weight: f32,
+) -> Result<SessionBox, &'static str> {
     let arc: Arc<Models> = {
         let guard = models.lock().map_err(|_| "TinyASR models mutex poisoned")?;
         Arc::clone(&*guard)
@@ -276,7 +376,12 @@ fn open_session(
     // SAFETY: `_models` keeps this Arc's allocation alive, and `session` is declared before it, so
     // it is dropped first. The reference never leaves SessionBox.
     let models_ref: &'static Models = unsafe { &*Arc::as_ptr(&arc) };
-    let session = Session::new(models_ref, &codes, opt);
+    let mut session = Session::new(models_ref, &codes, opt);
+    let weight = clamp_bias_weight(bias_weight);
+    if !phrases.is_empty() && weight > 0.0 {
+        let refs: Vec<&str> = phrases.iter().map(String::as_str).collect();
+        session.set_context_phrases(&refs, weight);
+    }
     Ok(SessionBox {
         session,
         _models: arc,
@@ -340,6 +445,11 @@ pub fn events_to_json(events: &[Event]) -> String {
                 push_words(&mut out, words);
                 out.push('}');
             }
+            Event::Replace(words) => {
+                out.push_str("{\"type\":\"replace\",\"words\":");
+                push_words(&mut out, words);
+                out.push('}');
+            }
             Event::Partial { open, tail } => {
                 out.push_str("{\"type\":\"partial\",\"open\":");
                 push_words(&mut out, open);
@@ -363,6 +473,53 @@ pub fn events_to_json(events: &[Event]) -> String {
     }
     out.push(']');
     out
+}
+
+/// Reads a Java `String[]` into sanitized biasing phrases; null or unreadable entries are skipped.
+///
+/// Every JNI string is converted to an owned `String` inside `owned_java_string`, so no
+/// `JString` / `JavaStr` borrow outlives the local value that backs it.
+fn read_java_string_array(env: &mut JNIEnv, array: &JObjectArray) -> Vec<String> {
+    if array.is_null() {
+        return Vec::new();
+    }
+    let len = match env.get_array_length(array) {
+        Ok(n) if n > 0 => (n as usize).min(MAX_BIAS_PHRASES),
+        _ => return Vec::new(),
+    };
+    let mut entries: Vec<Option<String>> = Vec::with_capacity(len);
+    for idx in 0..len {
+        let entry = match env.get_object_array_element(array, idx as jsize) {
+            Ok(obj) => owned_java_string(env, obj),
+            Err(_) => None,
+        };
+        entries.push(entry);
+    }
+    phrases_from_entries(entries)
+}
+
+/// Converts one Java string element into an owned Rust `String`.
+///
+/// Returns `None` for a null element or when the JVM cannot provide the characters.
+/// The `JString` wrapper and the `JavaStr` borrowed from it are both dropped before this
+/// function returns; only the owned `String` escapes.
+fn owned_java_string(env: &mut JNIEnv, obj: JObject) -> Option<String> {
+    if obj.is_null() {
+        return None;
+    }
+    let jstr = JString::from(obj);
+    let java_str = env.get_string(&jstr).ok()?;
+    let owned: String = String::from(java_str);
+
+    Some(owned)
+}
+
+/// Drops unreadable (`None`) entries, then applies the same trim, dedup, and cap rules as
+/// `sanitize_bias_phrases`. Pure function, so it is testable without a JVM.
+fn phrases_from_entries(entries: Vec<Option<String>>) -> Vec<String> {
+    let present: Vec<String> = entries.into_iter().flatten().collect();
+
+    sanitize_bias_phrases(present)
 }
 
 fn throw_illegal_state(env: &mut JNIEnv, message: &str) {
@@ -603,6 +760,60 @@ pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrEngineBridge_native
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrEngineBridge_nativeSessionNewWithBias<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    models_handle: jlong,
+    langs: JString<'local>,
+    start_lang: JString<'local>,
+    beam: jint,
+    low_cpu: jboolean,
+    bias_phrases: JObjectArray<'local>,
+    bias_weight: jfloat,
+) -> jlong {
+    if models_handle == 0 {
+        throw_illegal_state(&mut env, "TinyASR models handle is closed");
+        return 0;
+    }
+    let langs_text = read_jstring(&mut env, &langs);
+    let start_text = read_jstring(&mut env, &start_lang);
+    let phrases = read_java_string_array(&mut env, &bias_phrases);
+    let ptr = models_handle as *const ModelsHandle;
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: the handle is live until nativeFreeModels.
+        let cell = unsafe { &*ptr };
+        open_session_with_bias(cell, &langs_text, &start_text, beam, low_cpu != 0, &phrases, bias_weight)
+    }));
+    match result {
+        Ok(Ok(session)) => Box::into_raw(Box::new(Mutex::new(session))) as jlong,
+        Ok(Err(reason)) => {
+            throw_illegal_state(&mut env, reason);
+            0
+        }
+        Err(_) => {
+            throw_illegal_state(&mut env, "panic while creating TinyASR session");
+            0
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrEngineBridge_nativeEngineVersion(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jint {
+    tinyasr::version() as jint
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrEngineBridge_nativePinToBigCores(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jint {
+    catch_unwind(AssertUnwindSafe(pin_to_big_cores_impl)).unwrap_or(0)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_homecontrol_dashboard_TinyAsrEngineBridge_nativeSessionPush<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
@@ -732,5 +943,93 @@ mod tests {
     #[test]
     fn chunk_constant_matches_silero_512() {
         assert_eq!(VAD_CHUNK_SAMPLES, 512);
+    }
+
+    #[test]
+    fn sanitize_bias_phrases_trims_dedups_and_caps() {
+        let mut input = vec![
+            "  هی خانه  ".to_string(),
+            "".to_string(),
+            "هی خانه".to_string(),
+            "چراغ پذیرایی".to_string(),
+        ];
+        for i in 0..80 {
+            input.push(format!("term_{}", i));
+        }
+        let clean = sanitize_bias_phrases(input);
+        assert_eq!(clean[0], "هی خانه");
+        assert_eq!(clean[1], "چراغ پذیرایی");
+        assert_eq!(clean.len(), MAX_BIAS_PHRASES);
+    }
+
+    #[test]
+    fn phrases_from_entries_skips_null_and_unreadable_entries() {
+        let entries = vec![
+            None,
+            Some("  هی خانه  ".to_string()),
+            None,
+            Some("".to_string()),
+            Some("چراغ پذیرایی".to_string()),
+            None,
+            Some("هی خانه".to_string()),
+        ];
+        assert_eq!(
+            phrases_from_entries(entries),
+            vec!["هی خانه".to_string(), "چراغ پذیرایی".to_string()]
+        );
+    }
+
+    #[test]
+    fn phrases_from_entries_all_null_yields_empty() {
+        assert!(phrases_from_entries(vec![None, None, None]).is_empty());
+        assert!(phrases_from_entries(Vec::new()).is_empty());
+    }
+
+    #[test]
+    fn phrases_from_entries_caps_at_max_and_keeps_order() {
+        let mut entries: Vec<Option<String>> = Vec::new();
+        for i in 0..(MAX_BIAS_PHRASES + 20) {
+            if i % 3 == 0 {
+                entries.push(None);
+            }
+            entries.push(Some(format!("term_{}", i)));
+        }
+        let clean = phrases_from_entries(entries);
+        assert_eq!(clean.len(), MAX_BIAS_PHRASES);
+        assert_eq!(clean[0], "term_0");
+        assert_eq!(clean[1], "term_1");
+        assert_eq!(clean[MAX_BIAS_PHRASES - 1], format!("term_{}", MAX_BIAS_PHRASES - 1));
+    }
+
+    #[test]
+    fn phrases_from_entries_drops_oversized_and_duplicate_phrases() {
+        let long = "ا".repeat(MAX_BIAS_PHRASE_LEN + 1);
+        let entries = vec![
+            Some(long),
+            Some("x".to_string()),
+            Some(" x ".to_string()),
+            None,
+            Some("y".to_string()),
+        ];
+        assert_eq!(phrases_from_entries(entries), vec!["x".to_string(), "y".to_string()]);
+    }
+
+    #[test]
+    fn clamp_bias_weight_handles_invalid_and_bounds() {
+        assert_eq!(clamp_bias_weight(f32::NAN), 0.0);
+        assert_eq!(clamp_bias_weight(-2.0), 0.0);
+        assert_eq!(clamp_bias_weight(2.5), 2.5);
+        assert_eq!(clamp_bias_weight(50.0), 10.0);
+    }
+
+    #[test]
+    fn replace_event_is_emitted_with_its_own_type() {
+        let json = events_to_json(&[Event::Replace(vec![tinyasr::Word {
+            text: "سلام".to_string(),
+            start: 0.0,
+            end: 0.5,
+            join: false,
+        }])]);
+        assert!(json.starts_with("[{\"type\":\"replace\",\"words\":["));
     }
 }

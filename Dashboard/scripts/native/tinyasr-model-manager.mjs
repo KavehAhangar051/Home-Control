@@ -106,6 +106,17 @@ public final class TinyAsrModelManager {
             String expectedSha256Hex,
             long maxBytes
     ) {
+        return installFromStream(input, fileName, expectedSizeBytes, expectedSha256Hex, maxBytes, false);
+    }
+
+    public synchronized InstalledModelInfo installFromStream(
+            InputStream input,
+            String fileName,
+            long expectedSizeBytes,
+            String expectedSha256Hex,
+            long maxBytes,
+            boolean requireTzf3Magic
+    ) {
         if (input == null) {
             throw new TinyAsrUnavailableException("model_stream_missing", "Model input stream is null");
         }
@@ -121,6 +132,7 @@ public final class TinyAsrModelManager {
 
         boolean committed = false;
         long totalBytes = 0L;
+        byte[] headBytes = new byte[4];
         String actualSha256;
         try {
             MessageDigest digest = newSha256();
@@ -130,6 +142,10 @@ public final class TinyAsrModelManager {
                 int read;
                 while ((read = input.read(buffer)) != -1) {
                     totalBytes += read;
+                    long streamOffset = totalBytes - read;
+                    for (int h = 0; h < read && streamOffset + h < 4; h++) {
+                        headBytes[(int) (streamOffset + h)] = buffer[h];
+                    }
                     if (totalBytes > maxBytes) {
                         throw new TinyAsrUnavailableException(
                                 "model_too_large",
@@ -146,6 +162,9 @@ public final class TinyAsrModelManager {
 
             if (totalBytes == 0L) {
                 throw new TinyAsrUnavailableException("model_empty", "Model stream was empty");
+            }
+            if (requireTzf3Magic && (totalBytes < 4L || !TinyAsrModelRegistry.hasTzf3Magic(headBytes))) {
+                throw new TinyAsrUnavailableException("asr_model_format_invalid", "File is not a valid TZF3 model");
             }
             if (expectedSizeBytes > 0L && totalBytes != expectedSizeBytes) {
                 throw new TinyAsrUnavailableException(
@@ -222,6 +241,24 @@ public final class TinyAsrModelManager {
             return out.toByteArray();
         } catch (IOException error) {
             throw new TinyAsrUnavailableException("model_io_error", "Failed reading model file", error);
+        }
+    }
+
+    public synchronized InstalledModelInfo inspectModelFile(String fileName, long maxBytes) {
+        if (!TinyAsrModelSpec.isSafeFileName(fileName)) {
+            throw new TinyAsrUnavailableException("model_path_invalid", "Unsafe model file name");
+        }
+        return inspectFile(fileName, maxBytes);
+    }
+
+    public synchronized void deleteModelFile(String fileName) {
+        if (!TinyAsrModelSpec.isSafeFileName(fileName)) {
+            throw new TinyAsrUnavailableException("model_path_invalid", "Unsafe model file name");
+        }
+        hashCache.remove(fileName);
+        File target = resolveContainedFile(fileName);
+        if (target.exists() && target.isFile() && !target.delete()) {
+            throw new TinyAsrUnavailableException("model_delete_failed", "Could not delete model file");
         }
     }
 
@@ -362,6 +399,9 @@ public final class TinyAsrSimulationController {
     private volatile PttSessionController pttController = null;
     private volatile boolean pttOnlyMode = false;
     private boolean resumeAlwaysOnAfterPtt = false;
+    private DeviceComputeProfile activeComputeProfile = null;
+    private volatile boolean pendingPinBigCores = false;
+    private volatile int pinnedBigCoresCount = 0;
 
     public TinyAsrSimulationController(Context context) {
         this.appContext = context.getApplicationContext();
@@ -370,6 +410,100 @@ public final class TinyAsrSimulationController {
 
     public TinyAsrModelManager modelManager() {
         return modelManager;
+    }
+
+    public synchronized DeviceComputeProfile currentComputeProfile() {
+        if (activeComputeProfile == null) {
+            activeComputeProfile = DeviceComputeProfileResolver.resolve(
+                    DeviceHardwareProbe.probe(appContext),
+                    DeviceComputeProfileStore.loadPreset(appContext),
+                    DeviceComputeProfileStore.loadBenchmarkedThreads(appContext)
+            );
+        }
+        return activeComputeProfile;
+    }
+
+    public synchronized void updateComputePreset(String presetName) {
+        PerformancePreset preset = DeviceComputeProfileStore.parsePreset(presetName);
+        DeviceComputeProfileStore.savePreset(appContext, preset);
+        DeviceComputeProfile refreshed = DeviceComputeProfileResolver.resolve(
+                DeviceHardwareProbe.probe(appContext),
+                preset,
+                DeviceComputeProfileStore.loadBenchmarkedThreads(appContext)
+        );
+        activeComputeProfile = refreshed;
+        if (orchestrator != null) {
+            orchestrator.setDecodeParams(refreshed.alwaysOnBeam(), refreshed.lowCpu());
+        }
+        if (pttController != null) {
+            pttController.setDecodeParams(refreshed.pttBeam(), refreshed.lowCpu());
+        }
+    }
+
+    public int pinnedBigCoresCount() {
+        return pinnedBigCoresCount;
+    }
+
+    private static final int MIN_PRE_ROLL_FRAMES = 22; // ~704ms @ 16kHz / 512 samples
+    private static final float DEFAULT_BIAS_WEIGHT = 1.5f;
+    private static final String[] BASE_HOME_BIAS_PHRASES = new String[] {
+            "چراغ", "لامپ", "پنکه", "کولر", "پریز", "پذیرایی",
+            "آشپزخانه", "اتاق", "روشن", "خاموش", "باز", "بسته"
+    };
+
+    public interface StatusCallback {
+        void onStatusChanged(String reason);
+    }
+
+    private volatile StatusCallback statusCallback = null;
+
+    public void setStatusCallback(StatusCallback callback) {
+        this.statusCallback = callback;
+    }
+
+    public synchronized long earlyWakeCount() {
+        return orchestrator == null ? 0L : orchestrator.earlyWakeCount();
+    }
+
+    public synchronized long fastNoiseCancelCount() {
+        return orchestrator == null ? 0L : orchestrator.fastNoiseCancelCount();
+    }
+
+    private String[] buildContextBiasPhrases(WakeWordConfig cfg) {
+        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
+        if (cfg != null && cfg.enabled()) {
+            String phrase = cfg.phrase().trim();
+            if (!phrase.isEmpty()) {
+                set.add(phrase);
+            }
+        }
+        for (int i = 0; i < BASE_HOME_BIAS_PHRASES.length; i++) {
+            set.add(BASE_HOME_BIAS_PHRASES[i]);
+        }
+        return set.toArray(new String[0]);
+    }
+
+    public synchronized TinyAsrModelDescriptor activeModelDescriptor() {
+        return TinyAsrModelRegistry.getOrDefault(TinyAsrActiveModelStore.loadActiveModelId(appContext));
+    }
+
+    public synchronized TinyAsrModelDescriptor setActiveModel(String modelId) {
+        if (running.get() || (pttController != null && pttController.isRecording())) {
+            throw new IllegalStateException("Stop active session before switching model");
+        }
+        return TinyAsrActiveModelStore.saveActiveModelId(appContext, modelId);
+    }
+
+    public synchronized void deleteModel(String modelId) {
+        TinyAsrModelDescriptor descriptor = TinyAsrModelRegistry.findById(modelId);
+        if (descriptor == null) {
+            throw new TinyAsrUnavailableException("asr_model_unknown", "Unsupported model id: " + modelId);
+        }
+        if (descriptor.id().equals(activeModelDescriptor().id())
+                && (running.get() || (pttController != null && pttController.isRecording()))) {
+            throw new IllegalStateException("Stop active session before deleting active model");
+        }
+        modelManager.deleteModelFile(descriptor.fileName());
     }
 
     public synchronized boolean isRunning() {
@@ -409,8 +543,50 @@ public final class TinyAsrSimulationController {
         WakeWordConfigStore.save(appContext, updated);
         if (orchestrator != null) {
             orchestrator.configureWakeWord(updated);
+            // configureWakeWord resets the command window from config; re-apply the device profile timing.
+            if (activeComputeProfile != null) {
+                orchestrator.setTiming(activeComputeProfile.maxWakeWindowMs(), activeComputeProfile.commandWindowMs());
+            }
+            orchestrator.setContextBias(buildContextBiasPhrases(updated), DEFAULT_BIAS_WEIGHT);
+        }
+        if (pttController != null) {
+            pttController.setContextBias(buildContextBiasPhrases(updated), DEFAULT_BIAS_WEIGHT);
         }
         return validation;
+    }
+
+    public int activeAudioSessionId() {
+        AudioRecordOwner owner = this.audioOwner;
+        return owner == null ? -1 : owner.audioSessionId();
+    }
+
+    public String preflightErrorCode() {
+        if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            return "record_audio_permission_denied";
+        }
+        TinyAsrModelDescriptor activeModel = activeModelDescriptor();
+        TinyAsrModelManager.InstalledModelInfo asrInfo =
+                modelManager.inspectModelFile(activeModel.fileName(), TinyAsrModelManager.MAX_ASR_BYTES);
+        if (!asrInfo.isInstalled()) {
+            return "asr_model_not_installed";
+        }
+        if (!modelManager.status().vad().isInstalled()) {
+            return "vad_model_not_installed";
+        }
+        return "";
+    }
+
+    public void clearStatusCallbackIfCurrent(StatusCallback expected) {
+        if (statusCallback == expected) {
+            statusCallback = null;
+        }
+    }
+
+    public void stopUnlessForegroundServiceRunning() {
+        if (!TinyAsrForegroundService.isServiceRunning()) {
+            stopSimulation();
+        }
     }
 
     public synchronized void startSimulation() {
@@ -470,20 +646,29 @@ public final class TinyAsrSimulationController {
             lastErrorCode = "record_audio_permission_denied";
             throw new IllegalStateException("RECORD_AUDIO permission is required");
         }
+        TinyAsrModelDescriptor activeModel = activeModelDescriptor();
         TinyAsrModelManager.ModelsStatus status = modelManager.status();
-        if (!status.asr().isInstalled()) {
+        TinyAsrModelManager.InstalledModelInfo asrInfo =
+                modelManager.inspectModelFile(activeModel.fileName(), TinyAsrModelManager.MAX_ASR_BYTES);
+        if (!asrInfo.isInstalled()) {
             lastErrorCode = "asr_model_not_installed";
-            throw new TinyAsrUnavailableException("asr_model_not_installed", "Persian Lombalo en-fa.tzf is not installed");
+            throw new TinyAsrUnavailableException("asr_model_not_installed", activeModel.displayName() + " is not installed");
         }
         if (!status.vad().isInstalled()) {
             lastErrorCode = "vad_model_not_installed";
             throw new TinyAsrUnavailableException("vad_model_not_installed", "silero_vad.onnx is not installed");
         }
 
+        DeviceComputeProfile profile = DeviceComputeProfileResolver.resolve(
+                DeviceHardwareProbe.probe(appContext),
+                DeviceComputeProfileStore.loadPreset(appContext),
+                DeviceComputeProfileStore.loadBenchmarkedThreads(appContext)
+        );
         byte[] asrBytes = modelManager.readVerifiedBytes(
-                TinyAsrModelSpec.MODEL_FILE,
+                activeModel.fileName(),
                 TinyAsrModelManager.MAX_ASR_BYTES
         );
+        TinyAsrModelRegistry.validateAsrBytes(activeModel, asrBytes);
         byte[] vadBytes = modelManager.readVerifiedBytes(
                 TinyAsrModelManager.VAD_FILE_NAME,
                 TinyAsrModelManager.MAX_VAD_BYTES
@@ -495,11 +680,11 @@ public final class TinyAsrSimulationController {
             newVad.loadOrFail(vadBytes, null);
             newAsr.loadVerifiedModels(
                     asrBytes,
-                    TinyAsrModelSpec.EXPECTED_SIZE_BYTES,
-                    TinyAsrModelSpec.EXPECTED_SHA256,
+                    activeModel.expectedSizeBytes(),
+                    activeModel.hasPinnedSha256() ? activeModel.expectedSha256() : null,
                     vadBytes,
                     null,
-                    TinyAsrModelSpec.DEFAULT_THREADS
+                    alwaysOn ? profile.alwaysOnThreads() : profile.pttThreads()
             );
         } catch (RuntimeException error) {
             newVad.close();
@@ -532,7 +717,7 @@ public final class TinyAsrSimulationController {
                 newDetector = new HybridWakeWordDetector(Collections.<DedicatedKwsBackend>emptyList());
                 newDetector.configure(wakeConfig);
                 newOrchestrator = new AlwaysOnOrchestrator(
-                        new PreRollRingBuffer(wakeConfig.preRollFrames(), FRAME_SAMPLES),
+                        new PreRollRingBuffer(Math.max(MIN_PRE_ROLL_FRAMES, wakeConfig.preRollFrames()), FRAME_SAMPLES),
                         newDetector,
                         newVad,
                         new VadHandoffController(),
@@ -541,9 +726,23 @@ public final class TinyAsrSimulationController {
                         fakeSink
                 );
                 newOrchestrator.configureWakeWord(wakeConfig);
+                newOrchestrator.setDecodeParams(profile.alwaysOnBeam(), profile.lowCpu());
+                newOrchestrator.setActiveLanguage(activeModel.defaultLanguage());
+                newOrchestrator.setTiming(profile.maxWakeWindowMs(), profile.commandWindowMs());
+                newOrchestrator.setContextBias(buildContextBiasPhrases(wakeConfig), DEFAULT_BIAS_WEIGHT);
+                newOrchestrator.setStatusListener(reason -> {
+                    StatusCallback cb = statusCallback;
+                    if (cb != null) {
+                        cb.onStatusChanged(reason);
+                    }
+                });
                 newOrchestrator.start();
             }
-            this.pttController = new PttSessionController(newAsr, guard, fakeSink);
+            PttSessionController newPtt = new PttSessionController(newAsr, guard, fakeSink);
+            newPtt.setDecodeParams(profile.pttBeam(), profile.lowCpu());
+            newPtt.setActiveLanguage(activeModel.defaultLanguage());
+            newPtt.setContextBias(buildContextBiasPhrases(WakeWordConfigStore.load(appContext)), DEFAULT_BIAS_WEIGHT);
+            this.pttController = newPtt;
         } catch (RuntimeException error) {
             if (newDetector != null) {
                 newDetector.release();
@@ -560,6 +759,9 @@ public final class TinyAsrSimulationController {
         this.asrEngine = newAsr;
         this.wakeDetector = newDetector;
         this.orchestrator = newOrchestrator;
+        this.activeComputeProfile = profile;
+        this.pendingPinBigCores = profile.pinToBigCores();
+        this.pinnedBigCoresCount = 0;
         this.framesProcessed = 0L;
     }
 
@@ -571,6 +773,18 @@ public final class TinyAsrSimulationController {
     }
 
     private void runLoop() {
+        // sched_setaffinity(0) pins the calling thread only, so pin here on TinyAsrSimLoop.
+        if (pendingPinBigCores) {
+            pendingPinBigCores = false;
+            TinyAsrEngine engineForPin = this.asrEngine;
+            if (engineForPin != null) {
+                try {
+                    pinnedBigCoresCount = engineForPin.pinToBigCores();
+                } catch (RuntimeException ignored) {
+                    pinnedBigCoresCount = 0;
+                }
+            }
+        }
         AudioFrame reusable = new AudioFrame(FRAME_SAMPLES);
         try {
             while (!stopRequested.get()) {
@@ -740,7 +954,9 @@ const TINY_ASR_SIMULATION_PLUGIN = `package __PACKAGE__;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.SystemClock;
 import androidx.activity.result.ActivityResult;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -756,21 +972,49 @@ import java.util.concurrent.Executors;
 @CapacitorPlugin(name = "TinyAsrSimulation")
 public final class TinyAsrSimulationPlugin extends Plugin {
     private TinyAsrSimulationController controller;
+    private volatile long lastPartialEmitMs = 0L;
+    private TinyAsrSimulationController.StatusCallback statusCallback = null;
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
 
     @Override
     public void load() {
         super.load();
-        controller = new TinyAsrSimulationController(getContext());
+        controller = TinyAsrRuntimeHolder.get(getContext());
+        statusCallback = this::onControllerStatus;
+        controller.setStatusCallback(statusCallback);
     }
 
     @Override
     protected void handleOnDestroy() {
         if (controller != null) {
-            controller.stopSimulation();
+            // Keep the always-on service alive across WebView/activity destruction.
+            controller.clearStatusCallbackIfCurrent(statusCallback);
+            controller.stopUnlessForegroundServiceRunning();
         }
         ioExecutor.shutdownNow();
         super.handleOnDestroy();
+    }
+
+    private void onControllerStatus(String reason) {
+        // Runs on the simulation thread while the orchestrator lock is held: only queue work here.
+        if ("partial".equals(reason)) {
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastPartialEmitMs < 120L) {
+                return;
+            }
+            lastPartialEmitMs = now;
+        }
+        try {
+            ioExecutor.execute(() -> {
+                try {
+                    notifyListeners("statusChanged", buildStatusObject(), false);
+                } catch (RuntimeException ignored) {
+                    // Listener delivery must never affect the audio pipeline.
+                }
+            });
+        } catch (RuntimeException ignored) {
+            // Executor shut down during destroy.
+        }
     }
 
     @PluginMethod
@@ -809,13 +1053,22 @@ public final class TinyAsrSimulationPlugin extends Plugin {
 
     @ActivityCallback
     private void onAsrFilePicked(PluginCall call, ActivityResult result) {
+        String requestedId = call.getString("modelId", null);
+        TinyAsrModelDescriptor descriptor = requestedId == null
+                ? controller.activeModelDescriptor()
+                : TinyAsrModelRegistry.findById(requestedId);
+        if (descriptor == null) {
+            call.reject("Unsupported model id", "asr_model_unknown");
+            return;
+        }
         handlePickedModel(
                 call,
                 result,
-                TinyAsrModelSpec.MODEL_FILE,
-                TinyAsrModelSpec.EXPECTED_SIZE_BYTES,
-                TinyAsrModelSpec.EXPECTED_SHA256,
-                TinyAsrModelManager.MAX_ASR_BYTES
+                descriptor.fileName(),
+                descriptor.expectedSizeBytes(),
+                descriptor.hasPinnedSha256() ? descriptor.expectedSha256() : null,
+                TinyAsrModelManager.MAX_ASR_BYTES,
+                true
         );
     }
 
@@ -828,7 +1081,8 @@ public final class TinyAsrSimulationPlugin extends Plugin {
                 TinyAsrModelManager.VAD_FILE_NAME,
                 -1L,
                 expectedSha,
-                TinyAsrModelManager.MAX_VAD_BYTES
+                TinyAsrModelManager.MAX_VAD_BYTES,
+                false
         );
     }
 
@@ -838,7 +1092,8 @@ public final class TinyAsrSimulationPlugin extends Plugin {
             final String fileName,
             final long expectedSize,
             final String expectedSha,
-            final long maxBytes
+            final long maxBytes,
+            final boolean requireTzf3Magic
     ) {
         if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
             call.reject("model_import_cancelled");
@@ -858,7 +1113,8 @@ public final class TinyAsrSimulationPlugin extends Plugin {
                             fileName,
                             expectedSize,
                             expectedSha,
-                            maxBytes
+                            maxBytes,
+                            requireTzf3Magic
                     );
                 } finally {
                     if (stream != null) {
@@ -879,21 +1135,32 @@ public final class TinyAsrSimulationPlugin extends Plugin {
     public void startSimulation(PluginCall call) {
         ioExecutor.execute(() -> {
             try {
-                controller.startSimulation();
+                String preflightError = controller.preflightErrorCode();
+                if (!preflightError.isEmpty()) {
+                    call.reject(preflightError, preflightError);
+                    return;
+                }
+                ContextCompat.startForegroundService(
+                        getContext(),
+                        TinyAsrForegroundService.buildStartIntent(getContext())
+                );
                 call.resolve(buildStatusObject());
+            } catch (SecurityException | IllegalStateException error) {
+                call.reject("Foreground service start blocked", "fgs_start_not_allowed", error);
             } catch (Exception error) {
-                String code = error instanceof TinyAsrUnavailableException
-                        ? ((TinyAsrUnavailableException) error).errorCode()
-                        : (error instanceof VadUnavailableException
-                                ? ((VadUnavailableException) error).errorCode()
-                                : "simulation_start_failed");
-                call.reject(error.getMessage(), code, error);
+                call.reject(error.getMessage(), "simulation_start_failed", error);
             }
         });
     }
 
     @PluginMethod
     public void stopSimulation(PluginCall call) {
+        if (TinyAsrForegroundService.isServiceRunning()) {
+            try {
+                getContext().startService(TinyAsrForegroundService.buildStopIntent(getContext()));
+            } catch (RuntimeException ignored) {
+            }
+        }
         controller.stopSimulation();
         call.resolve(buildStatusObject());
     }
@@ -914,6 +1181,51 @@ public final class TinyAsrSimulationPlugin extends Plugin {
                 String code = error instanceof TinyAsrUnavailableException
                         ? ((TinyAsrUnavailableException) error).errorCode()
                         : (controller.lastErrorCode().isEmpty() ? "ptt_start_failed" : controller.lastErrorCode());
+                call.reject(error.getMessage(), code, error);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void setComputePreset(PluginCall call) {
+        String preset = call.getString("preset", "AUTO");
+        ioExecutor.execute(() -> {
+            try {
+                controller.updateComputePreset(preset);
+                call.resolve(buildStatusObject());
+            } catch (Exception error) {
+                call.reject(error.getMessage(), "compute_preset_failed", error);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void setActiveAsrModel(PluginCall call) {
+        String modelId = call.getString("modelId", "");
+        ioExecutor.execute(() -> {
+            try {
+                controller.setActiveModel(modelId);
+                call.resolve(buildStatusObject());
+            } catch (Exception error) {
+                String code = error instanceof TinyAsrUnavailableException
+                        ? ((TinyAsrUnavailableException) error).errorCode()
+                        : "asr_model_switch_failed";
+                call.reject(error.getMessage(), code, error);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void deleteAsrModel(PluginCall call) {
+        String modelId = call.getString("modelId", "");
+        ioExecutor.execute(() -> {
+            try {
+                controller.deleteModel(modelId);
+                call.resolve(buildStatusObject());
+            } catch (Exception error) {
+                String code = error instanceof TinyAsrUnavailableException
+                        ? ((TinyAsrUnavailableException) error).errorCode()
+                        : "asr_model_delete_failed";
                 call.reject(error.getMessage(), code, error);
             }
         });
@@ -946,10 +1258,14 @@ public final class TinyAsrSimulationPlugin extends Plugin {
     private JSObject buildStatusObject() {
         JSObject obj = new JSObject();
         TinyAsrModelManager.ModelsStatus models = controller.modelManager().status();
+        TinyAsrModelDescriptor activeModel = controller.activeModelDescriptor();
+        TinyAsrModelManager.InstalledModelInfo activeInfo =
+                controller.modelManager().inspectModelFile(activeModel.fileName(), TinyAsrModelManager.MAX_ASR_BYTES);
         JSObject asrObj = new JSObject();
-        asrObj.put("installed", models.asr().isInstalled());
-        asrObj.put("sizeBytes", models.asr().sizeBytes());
-        asrObj.put("sha256", models.asr().sha256Hex());
+        asrObj.put("modelId", activeModel.id());
+        asrObj.put("installed", activeInfo.isInstalled());
+        asrObj.put("sizeBytes", activeInfo.sizeBytes());
+        asrObj.put("sha256", activeInfo.sha256Hex());
 
         JSObject vadObj = new JSObject();
         vadObj.put("installed", models.vad().isInstalled());
@@ -998,6 +1314,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         pttObj.put("timedOutCount", ptt == null ? 0L : ptt.timedOutCount());
         obj.put("ptt", pttObj);
         obj.put("running", controller.isRunning());
+        obj.put("foregroundServiceRunning", TinyAsrForegroundService.isServiceRunning());
         obj.put("simulatedOnly", true);
         obj.put("engine", TinyAsrModelSpec.ENGINE_ID);
         obj.put("modelId", TinyAsrModelSpec.MODEL_ID);
@@ -1011,8 +1328,44 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         obj.put("falseWakeFilteredCount", orch == null ? 0L : orch.falseWakeFilteredCount());
         obj.put("asrModel", asrObj);
         obj.put("vadModel", vadObj);
+        obj.put("activeModelId", activeModel.id());
+        obj.put("earlyWakeCount", controller.earlyWakeCount());
+        obj.put("fastNoiseCancelCount", controller.fastNoiseCancelCount());
+        JSArray registryArr = new JSArray();
+        for (TinyAsrModelDescriptor d : TinyAsrModelRegistry.all()) {
+            TinyAsrModelManager.InstalledModelInfo info =
+                    controller.modelManager().inspectModelFile(d.fileName(), TinyAsrModelManager.MAX_ASR_BYTES);
+            JSObject item = new JSObject();
+            item.put("id", d.id());
+            item.put("displayName", d.displayName());
+            item.put("fileName", d.fileName());
+            item.put("license", d.license());
+            item.put("defaultLanguage", d.defaultLanguage());
+            item.put("pinnedHash", d.hasPinnedSha256());
+            item.put("installed", info.isInstalled());
+            item.put("sizeBytes", info.sizeBytes());
+            item.put("sha256", info.sha256Hex());
+            item.put("active", d.id().equals(activeModel.id()));
+            registryArr.put(item);
+        }
+        obj.put("models", registryArr);
         obj.put("wakeWord", wakeObj);
         obj.put("speakerVerification", speakerPlaceholder);
+        DeviceComputeProfile computeProfile = controller.currentComputeProfile();
+        JSObject computeObj = new JSObject();
+        computeObj.put("preset", computeProfile.preset().name());
+        computeObj.put("socTier", computeProfile.socTier());
+        computeObj.put("alwaysOnThreads", computeProfile.alwaysOnThreads());
+        computeObj.put("pttThreads", computeProfile.pttThreads());
+        computeObj.put("alwaysOnBeam", computeProfile.alwaysOnBeam());
+        computeObj.put("pttBeam", computeProfile.pttBeam());
+        computeObj.put("lowCpu", computeProfile.lowCpu());
+        computeObj.put("pinToBigCores", computeProfile.pinToBigCores());
+        computeObj.put("pinnedBigCoresCount", controller.pinnedBigCoresCount());
+        computeObj.put("maxWakeWindowMs", computeProfile.maxWakeWindowMs());
+        computeObj.put("commandWindowMs", computeProfile.commandWindowMs());
+        computeObj.put("benchmarkedThreads", computeProfile.benchmarkedThreads());
+        obj.put("computeProfile", computeObj);
         obj.put("simulatedProposals", proposals);
         return obj;
     }
@@ -1115,6 +1468,39 @@ public class TinyAsrModelManagerTest {
 
             File[] remaining = manager.modelsDir().listFiles();
             assertTrue(remaining == null || remaining.length == 0);
+        } finally {
+            deleteTree(root);
+        }
+    }
+
+    @Test
+    public void tzf3GuardRejectsNonTzf3AndCleansStagingAndDeleteKeepsOtherModels() throws Exception {
+        File root = makeTempDir("tinyasr-mm-tzf3-");
+        try {
+            TinyAsrModelManager manager = new TinyAsrModelManager(root);
+            byte[] other = "TZF3-other-model".getBytes(StandardCharsets.UTF_8);
+            manager.installFromStream(new ByteArrayInputStream(other), "other-asr.tzf", -1L, null, 1024L, true);
+
+            byte[] wrong = "NOT_A_TZF_FILE".getBytes(StandardCharsets.UTF_8);
+            try {
+                manager.installFromStream(new ByteArrayInputStream(wrong), "custom-asr.tzf", -1L, null, 1024L, true);
+                fail("Expected TZF3 format rejection");
+            } catch (TinyAsrUnavailableException expected) {
+                assertEquals("asr_model_format_invalid", expected.errorCode());
+            }
+            assertFalse(new File(manager.modelsDir(), "custom-asr.tzf").exists());
+            File[] children = manager.modelsDir().listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    assertFalse(child.getName().startsWith(".staging-"));
+                }
+            }
+
+            byte[] valid = "TZF3-custom-model".getBytes(StandardCharsets.UTF_8);
+            manager.installFromStream(new ByteArrayInputStream(valid), "custom-asr.tzf", -1L, null, 1024L, true);
+            manager.deleteModelFile("custom-asr.tzf");
+            assertFalse(new File(manager.modelsDir(), "custom-asr.tzf").exists());
+            assertTrue(new File(manager.modelsDir(), "other-asr.tzf").exists());
         } finally {
             deleteTree(root);
         }

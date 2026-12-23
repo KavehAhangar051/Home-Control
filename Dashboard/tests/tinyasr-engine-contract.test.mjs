@@ -9,7 +9,7 @@ import {
   prepareTinyAsrEngineUnitTests,
 } from "../scripts/native/tinyasr-engine.mjs";
 
-const PINNED_COMMIT = "074a32767c4e9a1088355399156372b38ee09354";
+const PINNED_COMMIT = "b96f6cd1c8d98f86b74098f58cad70a89b64b7c6";
 const PINNED_SHA256 = "ab1d1a7c78eab2c372800789cb4a2e45f0b74564e860d392cd15bc345f839731";
 
 async function generateSources() {
@@ -77,7 +77,7 @@ describe("Phase 4: TinyASR & Persian Lombalo native engine contract", () => {
     }
   });
 
-  it("Rust bridge exposes all 11 TinyAsrEngineBridge JNI symbols alongside Phase 3 VAD symbols", async () => {
+  it("Rust bridge exposes all 14 TinyAsrEngineBridge JNI symbols alongside Phase 3 VAD symbols", async () => {
     const rust = await readFile(
       new URL("../rust/tinyasr-android-bridge/src/lib.rs", import.meta.url),
       "utf8",
@@ -95,8 +95,38 @@ describe("Phase 4: TinyASR & Persian Lombalo native engine contract", () => {
       "Java_com_homecontrol_dashboard_TinyAsrEngineBridge_nativeSessionFinish",
       "Java_com_homecontrol_dashboard_TinyAsrEngineBridge_nativeSessionLang",
       "Java_com_homecontrol_dashboard_TinyAsrEngineBridge_nativeSessionFree",
+      "Java_com_homecontrol_dashboard_TinyAsrEngineBridge_nativeSessionNewWithBias",
+      "Java_com_homecontrol_dashboard_TinyAsrEngineBridge_nativeEngineVersion",
+      "Java_com_homecontrol_dashboard_TinyAsrEngineBridge_nativePinToBigCores",
     ]) {
       assert.equal(rust.includes(sym), true, `Missing JNI symbol ${sym}`);
+    }
+  });
+
+  it("pins the upstream engine to a full 40-hex commit (never a floating branch) for context biasing", async () => {
+    const cargo = await readFile(
+      new URL("../rust/tinyasr-android-bridge/Cargo.toml", import.meta.url),
+      "utf8",
+    );
+
+    assert.match(cargo, /rev = "[0-9a-f]{40}"/);
+    assert.equal(cargo.includes(`rev = "${PINNED_COMMIT}"`), true);
+  });
+
+  it("exposes context biasing, engine version, and big-core pinning through the Java backend", async () => {
+    const { root, files, unitTest } = await generateSources();
+
+    try {
+      const engine = files.get("TinyAsrEngine.java");
+      const bridge = files.get("TinyAsrEngineBridge.java");
+
+      assert.match(engine, /public synchronized void startSessionWithBias\(/);
+      assert.match(engine, /public int pinToBigCores\(\)/);
+      assert.match(engine, /public int engineVersion\(\)/);
+      assert.match(bridge, /nativeSessionNewWithBias/);
+      assert.match(unitTest, /contextBiasingAndBigCorePinningWorkThroughBackend/);
+    } finally {
+      await rm(root, { recursive: true, force: true });
     }
   });
 

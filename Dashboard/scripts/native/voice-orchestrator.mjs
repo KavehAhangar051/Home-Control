@@ -313,6 +313,23 @@ public final class AlwaysOnOrchestrator {
     private long rejectedCommandCount = 0L;
     private long wakeOnlyCount = 0L;
     private long falseWakeFilteredCount = 0L;
+    private int decodeBeam = 1;
+    private boolean decodeLowCpu = false;
+    private String[] contextBiasPhrases = new String[0];
+    private float contextBiasWeight = 0.0f;
+    private long maxWakeWindowMs = DEFAULT_MAX_WAKE_WINDOW_MS;
+    private long commandWindowMs = WakeWordConfig.DEFAULT_COMMAND_WINDOW_MS;
+    private String activeLanguage = TinyAsrModelSpec.DEFAULT_LANGUAGE;
+    private boolean earlyWakeTriggered = false;
+    private long earlyWakeCount = 0L;
+    private long fastNoiseCancelCount = 0L;
+    private StatusListener statusListener = null;
+
+    public interface StatusListener {
+        void onStatusChanged(String reason);
+    }
+
+    public static final long DEFAULT_MAX_WAKE_WINDOW_MS = 1900L;
 
     public AlwaysOnOrchestrator(
             PreRollRingBuffer preRollRing,
@@ -346,8 +363,43 @@ public final class AlwaysOnOrchestrator {
 
     public synchronized void configureWakeWord(WakeWordConfig config) {
         this.wakeConfig = config == null ? WakeWordConfig.defaults() : config;
+        this.commandWindowMs = this.wakeConfig.commandWindowMs();
         this.wakeWordDetector.configure(this.wakeConfig);
         this.followUpDeadlineNs = -1L;
+    }
+
+    public synchronized void setStatusListener(StatusListener listener) {
+        this.statusListener = listener;
+    }
+
+    public synchronized void setTiming(long maxWakeWindowMs, long commandWindowMs) {
+        this.maxWakeWindowMs = Math.max(1200L, maxWakeWindowMs);
+        this.commandWindowMs = Math.max(2500L, commandWindowMs);
+    }
+
+    public synchronized void setActiveLanguage(String language) {
+        this.activeLanguage = (language == null || language.trim().isEmpty())
+                ? TinyAsrModelSpec.DEFAULT_LANGUAGE
+                : language.trim();
+    }
+
+    public synchronized void setContextBias(String[] phrases, float weight) {
+        this.contextBiasPhrases = phrases == null ? new String[0] : phrases.clone();
+        this.contextBiasWeight = (Float.isNaN(weight) || Float.isInfinite(weight) || weight <= 0.0f)
+                ? 0.0f
+                : Math.min(10.0f, weight);
+    }
+
+    private void notifyStatus(String reason) {
+        StatusListener listener = this.statusListener;
+        if (listener != null) {
+            listener.onStatusChanged(reason);
+        }
+    }
+
+    public synchronized void setDecodeParams(int beam, boolean lowCpu) {
+        this.decodeBeam = Math.max(1, Math.min(4, beam));
+        this.decodeLowCpu = lowCpu;
     }
 
     public synchronized void start() {
@@ -478,11 +530,14 @@ public final class AlwaysOnOrchestrator {
                 wakeConfig.preRollFrames(),
                 lastDeliveredToSessionSeq
         );
-        asrEngine.startSession(
-                TinyAsrModelSpec.DEFAULT_LANGUAGE,
-                TinyAsrModelSpec.DEFAULT_LANGUAGE,
-                TinyAsrModelSpec.DEFAULT_BEAM,
-                TinyAsrModelSpec.DEFAULT_LOW_CPU
+        earlyWakeTriggered = false;
+        asrEngine.startSessionWithBias(
+                activeLanguage,
+                activeLanguage,
+                decodeBeam,
+                decodeLowCpu,
+                contextBiasPhrases,
+                contextBiasWeight
         );
         capturePurpose = purpose;
         captureStartedAtNs = timestampNs;
@@ -499,11 +554,13 @@ public final class AlwaysOnOrchestrator {
                 lastDeliveredToSessionSeq = replayFrame.sequenceNumber;
             }
         }
+        notifyStatus("capturing");
     }
 
     private void handleCapturingFrame(AudioFrame frame) {
         vadHandoff.assertSessionOwner();
         TinyAsrSessionSnapshot snap;
+        String prevPartial = lastPartialTranscript;
         if (frame.sequenceNumber > lastDeliveredToSessionSeq) {
             snap = asrEngine.pushFrame(frame);
             lastPartialTranscript = snap.partialTranscript();
@@ -512,17 +569,63 @@ public final class AlwaysOnOrchestrator {
             snap = asrEngine.snapshot();
         }
 
-        long windowNs = wakeConfig.commandWindowMs() * 1_000_000L;
+        // Early wake detection on partial ONLY transitions state; NEVER validates/dispatches partial!
+        if (capturePurpose == CapturePurpose.AWAITING_CUSTOM_WAKE
+                && !earlyWakeTriggered
+                && !lastPartialTranscript.isEmpty()) {
+            WakeWordDetectionEvent earlyWake = wakeWordDetector.evaluateTranscript(
+                    lastPartialTranscript,
+                    frame.sequenceNumber,
+                    frame.timestampNs
+            );
+            if (earlyWake != null) {
+                earlyWakeTriggered = true;
+                earlyWakeCount++;
+                capturePurpose = CapturePurpose.COMMAND_AFTER_WAKE;
+                captureStartedAtNs = frame.timestampNs;
+                notifyStatus("wake_detected_early");
+            }
+        }
+
+        if (capturePurpose == CapturePurpose.AWAITING_CUSTOM_WAKE && !earlyWakeTriggered) {
+            long wakeWindowNs = maxWakeWindowMs * 1_000_000L;
+            boolean wakeTimedOut = captureStartedAtNs >= 0L
+                    && (frame.timestampNs - captureStartedAtNs) >= wakeWindowNs;
+            if (wakeTimedOut && !snap.isEndOfTurnDetected()) {
+                cancelUnmatchedWakeCapture(frame.timestampNs);
+                return;
+            }
+        }
+
+        if (!lastPartialTranscript.equals(prevPartial)) {
+            notifyStatus("partial");
+        }
+
+        long windowNs = commandWindowMs * 1_000_000L;
         boolean timedOut = captureStartedAtNs >= 0L && (frame.timestampNs - captureStartedAtNs) >= windowNs;
         if (snap.isEndOfTurnDetected() || timedOut) {
             finalizeCapture(frame.sequenceNumber, frame.timestampNs);
         }
     }
 
+    private void cancelUnmatchedWakeCapture(long timestampNs) {
+        asrEngine.cancelSession();
+        capturePurpose = CapturePurpose.NONE;
+        earlyWakeTriggered = false;
+        lastPartialTranscript = "";
+        falseWakeFilteredCount++;
+        fastNoiseCancelCount++;
+        lastRejectReason = "wake_timeout_cancelled";
+        returnToStandbyOrContinuous(timestampNs);
+        notifyStatus("wake_timeout_cancelled");
+    }
+
     private void finalizeCapture(long endSequenceNumber, long timestampNs) {
         state = VoicePipelineState.FINALIZING;
         CapturePurpose completedPurpose = capturePurpose;
         capturePurpose = CapturePurpose.NONE;
+        boolean wasEarlyWake = earlyWakeTriggered;
+        earlyWakeTriggered = false;
 
         TinyAsrSessionSnapshot finalSnap = asrEngine.finishSession();
         String finalText = finalSnap.finalTranscript();
@@ -561,12 +664,25 @@ public final class AlwaysOnOrchestrator {
         }
 
         if (completedPurpose == CapturePurpose.COMMAND_AFTER_WAKE) {
+            if (wasEarlyWake && PersianWakePhraseMatcher.normalize(finalText).isEmpty()) {
+                falseWakeFilteredCount++;
+                lastRejectReason = "early_wake_empty_final";
+                returnToStandbyOrContinuous(timestampNs);
+                return;
+            }
             WakeMatchResult stripWake = PersianWakePhraseMatcher.match(
                     finalText,
                     wakeConfig.phrase(),
                     wakeConfig.sensitivity(),
                     true
             );
+            if (wasEarlyWake && !stripWake.matched()) {
+                // Early wake already fired on partial; a final without the wake phrase is not a command.
+                falseWakeFilteredCount++;
+                lastRejectReason = "early_wake_final_mismatch";
+                returnToStandbyOrContinuous(timestampNs);
+                return;
+            }
             String candidateCommand = finalText;
             if (stripWake.matched()) {
                 if (stripWake.wakeOnly()) {
@@ -633,9 +749,11 @@ public final class AlwaysOnOrchestrator {
                 timestampNs
         ));
         simulatedDispatchCount++;
+        notifyStatus("simulated_dispatch");
     }
 
     private void returnToStandbyOrContinuous(long timestampNs) {
+        notifyStatus("final");
         if (wakeWordDetector.activeMode() == WakeWordMode.DISABLED) {
             state = VoicePipelineState.STANDBY;
             vadHandoff.returnToStandby();
@@ -656,6 +774,15 @@ public final class AlwaysOnOrchestrator {
         lastPartialTranscript = "";
         lastErrorCode = errorCode == null ? "voice_error" : errorCode;
         state = VoicePipelineState.ERROR;
+        notifyStatus("error");
+    }
+
+    public synchronized long earlyWakeCount() {
+        return earlyWakeCount;
+    }
+
+    public synchronized long fastNoiseCancelCount() {
+        return fastNoiseCancelCount;
     }
 
     public synchronized VoicePipelineState state() {
@@ -774,12 +901,36 @@ public class AlwaysOnOrchestratorTest {
     }
 
     private static final class FakeAsrBackend implements TinyAsrEngineBackend {
+        @Override
+        public long startSessionWithBias(
+                String langs,
+                String startLang,
+                int beam,
+                boolean lowCpu,
+                String[] biasPhrases,
+                float biasWeight
+        ) {
+            lastBiasPhrases = biasPhrases == null ? new String[0] : biasPhrases.clone();
+            return startSession(langs, startLang, beam, lowCpu);
+        }
+
+        @Override
+        public int engineVersion() {
+            return 8;
+        }
+
+        @Override
+        public int pinToBigCores() {
+            return 0;
+        }
+
         String pushJson = "[]";
         String finishJson = "[]";
         int startCalls = 0;
         int pushCalls = 0;
         int finishCalls = 0;
         int freeCalls = 0;
+        String[] lastBiasPhrases = new String[0];
 
         @Override
         public void loadModels(byte[] asrBytes, byte[] vadBytes, int threads) {
@@ -972,6 +1123,68 @@ public class AlwaysOnOrchestratorTest {
 
         assertEquals(0, h.sink.count());
         assertEquals(1L, h.orchestrator.falseWakeFilteredCount());
+    }
+
+    @Test
+    public void earlyWakeTriggersOnPartialAndCancelsNothingUntilFinal() {
+        Harness h = new Harness(false);
+        h.orchestrator.configureWakeWord(
+                new WakeWordConfig(true, "هی خانه", null, 0.65f, 1200L, 5000L, 12)
+        );
+        h.orchestrator.start();
+        h.vadBackend.prob = 0.85f;
+        h.orchestrator.processFrame(frame(0L));
+
+        h.asrBackend.pushJson = "[{\\"type\\":\\"partial\\",\\"open\\":[{\\"text\\":\\"ای خان\\",\\"start\\":0.0,\\"end\\":0.4}],\\"tail\\":[]}]";
+        h.orchestrator.processFrame(frame(1L));
+        assertEquals(1L, h.orchestrator.earlyWakeCount());
+        assertEquals(0, h.sink.count());
+
+        h.asrBackend.pushJson = "[{\\"type\\":\\"eou\\",\\"at\\":1.2,\\"p\\":0.95}]";
+        h.asrBackend.finishJson = "[{\\"type\\":\\"commit\\",\\"words\\":[{\\"text\\":\\"ای\\",\\"start\\":0.0,\\"end\\":0.1},{\\"text\\":\\"خان\\",\\"start\\":0.1,\\"end\\":0.3},{\\"text\\":\\"چراغ\\",\\"start\\":0.3,\\"end\\":0.7},{\\"text\\":\\"روشن\\",\\"start\\":0.7,\\"end\\":1.2}]}]";
+        h.orchestrator.processFrame(frame(2L));
+        assertEquals(1, h.sink.count());
+        assertEquals("چراغ روشن", h.sink.lastProposal().commandText());
+    }
+
+    @Test
+    public void unmatchedNoiseCancelsFastWithoutCallingFinishSession() {
+        Harness h = new Harness(false);
+        h.orchestrator.configureWakeWord(
+                new WakeWordConfig(true, "هی خانه", null, 0.65f, 1200L, 5000L, 12)
+        );
+        h.orchestrator.setTiming(1500L, 5000L);
+        h.orchestrator.start();
+        h.vadBackend.prob = 0.90f;
+        h.orchestrator.processFrame(frame(0L));
+
+        AudioFrame later = new AudioFrame(512);
+        later.sequenceNumber = 60L;
+        later.timestampNs = 2_000_000_000L;
+        later.sampleRateHz = 16000;
+        later.sampleCount = 512;
+        h.asrBackend.pushJson = "[{\\"type\\":\\"partial\\",\\"open\\":[{\\"text\\":\\"اخبار امروز\\",\\"start\\":0.0,\\"end\\":1.5}],\\"tail\\":[]}]";
+        h.orchestrator.processFrame(later);
+
+        assertEquals(0, h.asrBackend.finishCalls);
+        assertEquals(1L, h.orchestrator.fastNoiseCancelCount());
+        assertEquals(1L, h.orchestrator.falseWakeFilteredCount());
+        assertEquals(VoicePipelineState.STANDBY, h.orchestrator.state());
+    }
+
+    @Test
+    public void contextBiasPhrasesPassThroughStartSessionWithBias() {
+        Harness h = new Harness(false);
+        h.orchestrator.configureWakeWord(
+                new WakeWordConfig(true, "هی خانه", null, 0.65f, 1200L, 5000L, 12)
+        );
+        h.orchestrator.setContextBias(new String[] { "هی خانه", "پذیرایی" }, 1.5f);
+        h.orchestrator.setActiveLanguage("fa");
+        h.orchestrator.start();
+        h.vadBackend.prob = 0.90f;
+        h.orchestrator.processFrame(frame(0L));
+        assertEquals(VoicePipelineState.CAPTURING, h.orchestrator.state());
+        assertEquals(2, h.asrBackend.lastBiasPhrases.length);
     }
 
     @Test

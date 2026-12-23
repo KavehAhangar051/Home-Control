@@ -2,7 +2,15 @@ import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { Activity, Edit2, Radio, Wifi01Icon } from "@/components/ui/hugeicons-groups/controls";
 import { Download, Smartphone, Volume2 } from "@/components/ui/hugeicons-groups/media";
 import { Cpu, Layers, Lightbulb, Settings2 } from "@/components/ui/hugeicons-groups/navigation";
-import { CheckCircle, Menu, Plus, Sliders, Sun, Zap } from "@/components/ui/hugeicons-groups/shell";
+import {
+  CheckCircle,
+  Menu,
+  Mic,
+  Plus,
+  Sliders,
+  Sun,
+  Zap,
+} from "@/components/ui/hugeicons-groups/shell";
 import { Workflow } from "@/components/ui/hugeicons-groups/welcome";
 
 export type ModulesTabId = "add" | "hw-modules" | "buses" | "devices" | "list" | "customize";
@@ -157,7 +165,16 @@ export const AUTOMATIONS_TABS: readonly AutomationsTabMeta[] = [
 ] as const;
 
 export type SettingsTabId =
-  "layout" | "colors" | "mqtt" | "wifi" | "audio" | "macros" | "stability" | "updates" | "android";
+  | "layout"
+  | "colors"
+  | "mqtt"
+  | "wifi"
+  | "audio"
+  | "macros"
+  | "stability"
+  | "voice"
+  | "updates"
+  | "android";
 
 export interface SettingsTabMeta {
   id: SettingsTabId;
@@ -219,6 +236,12 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
     icon: Download,
   },
   {
+    id: "voice",
+    title: "دستورات صوتی",
+    compactTitle: "دستورات صوتی",
+    icon: Mic,
+  },
+  {
     id: "android",
     title: "تنظیمات اندروید",
     compactTitle: "اپ اندروید",
@@ -229,6 +252,7 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
 export interface VisibleSettingsTabsOptions {
   canEditHardware: boolean;
   isAndroidNative: boolean;
+  canUseVoice?: boolean;
 }
 
 /**
@@ -238,9 +262,13 @@ export interface VisibleSettingsTabsOptions {
 export function getVisibleSettingsTabs({
   canEditHardware,
   isAndroidNative,
+  canUseVoice,
 }: VisibleSettingsTabsOptions): readonly SettingsTabMeta[] {
   return SETTINGS_TABS.filter((tab) => {
     if (tab.id === "android") return isAndroidNative;
+
+    // Voice AI exists only on native Android and only for users allowed to use voice commands.
+    if (tab.id === "voice") return isAndroidNative && canUseVoice === true;
 
     if (tab.id === "updates") return !isAndroidNative && canEditHardware;
 
@@ -259,6 +287,10 @@ export function getVisibleSettingsTabs({
 export function resolveSettingsTabId(tab: string, isAndroidNative?: boolean): SettingsTabId {
   if (tab === "android") {
     return isAndroidNative === false ? "updates" : "android";
+  }
+
+  if (tab === "voice" || tab === "voice-commands") {
+    return isAndroidNative === true ? "voice" : "layout";
   }
 
   if (tab === "updates" && isAndroidNative === true) {
