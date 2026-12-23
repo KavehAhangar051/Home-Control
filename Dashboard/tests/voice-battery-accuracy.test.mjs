@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
 import { executeVoiceCommandFromCandidates } from "../components/MasterHeader/VoiceCommandButton/utils.ts";
-import { buildVoskGrammarHints } from "../features/iot/utils/voiceIntentMatching.ts";
+import { buildVoiceGrammarHints } from "../features/iot/utils/voiceIntentMatching.ts";
 import { AudioContextManager } from "../lib/audio/context.ts";
 
 const ROOT = process.cwd();
@@ -27,7 +27,7 @@ describe("Native voice battery & latency architecture contracts", () => {
 
 describe("Persian voice grammar & N-best accuracy", () => {
   it("generates imperative Persian phrases, colloquial wake variants, and terminates with [unk]", () => {
-    const hints = buildVoskGrammarHints({
+    const hints = buildVoiceGrammarHints({
       wakeWord: "هی خانه",
       segments: [
         { id: "1", title: "لامپ پذیرایی", type: "switch", pin: 12 },
