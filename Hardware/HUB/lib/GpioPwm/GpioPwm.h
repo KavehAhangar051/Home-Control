@@ -120,6 +120,14 @@ public:
     updateHardware();
   }
 
+  /**
+   * @brief Start a non-blocking hardware LEDC duty ramp to `targetValue` over `durationMs`.
+   *        Runs 100% in silicon (zero CPU per step, zero jitter). Any subsequent setValue()/end()
+   *        overrides the in-flight ramp immediately because `_lastHwDuty` is invalidated.
+   * @return true if the hardware LEDC fade was started; false if unsupported or unattached.
+   */
+  bool startHardwareFade(uint16_t targetValue, uint32_t durationMs);
+
   // Digital ON/OFF control: ON restores _lastNonZeroValue (always in [1.._maxDuty]), OFF sets duty to 0
   HOT_PATH FORCE_INLINE void setState(bool on) {
     const uint16_t target = on ? _lastNonZeroValue : static_cast<uint16_t>(0U);

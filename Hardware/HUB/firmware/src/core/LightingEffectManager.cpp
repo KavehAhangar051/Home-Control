@@ -6,6 +6,7 @@ namespace uniuno {
 
 namespace {
 constexpr uint32_t FADE_UPDATE_STEP_MS = 40UL;
+constexpr uint32_t FADE_TICK_EMIT_MIN_MS = 100UL;
 constexpr uint16_t MIN_FADE_CYCLE_MS = 200U;
 constexpr uint32_t MIN_WORKER_INTERVAL_MS = 10UL;
 constexpr uint32_t MAX_WORKER_INTERVAL_MS = 5000UL;
@@ -21,7 +22,19 @@ uint16_t percentToScaleDuty(uint8_t percent, uint16_t maxScale) {
 }
 } // namespace
 
+bool LightingEffectManager::ensureSlotsAllocated() {
+  if (LIKELY(_slots != nullptr)) return true;
+  void* raw = uniuno::psramPreferMalloc(sizeof(Slot) * ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS);
+  if (UNLIKELY(raw == nullptr)) return false;
+  _slots = static_cast<Slot*>(raw);
+  for (uint32_t i = 0U; i < ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS; ++i) {
+    _slots[i].reset();
+  }
+  return true;
+}
+
 int LightingEffectManager::findSlotByPin(int pin) const {
+  if (_slots == nullptr || _activeMask == 0U) return -1;
   uint32_t mask = _activeMask;
   while (mask != 0U) {
     const uint8_t i = xtensa_asm::asm_pop_lsb32(mask);
@@ -144,7 +157,7 @@ bool LightingEffectManager::startPin(int pin, LightingEffectType type, uint16_t 
       (type == LIGHT_EFFECT_FADE && isAnalogOut) ? LIGHT_EFFECT_FADE : LIGHT_EFFECT_BLINK;
 
   const int idx = allocateSlot(pin);
-  if (idx < 0) {
+  if (idx < 0 || !ensureSlotsAllocated()) {
     WARNINGF("[LightingFX] No free effect slots (max=%u); ignoring GPIO %d",
              static_cast<unsigned int>(ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS), pin);
     return false;
@@ -173,6 +186,7 @@ bool LightingEffectManager::startPin(int pin, LightingEffectType type, uint16_t 
   slot.repeatLimit = repeatCount > MAX_EFFECT_REPEAT_COUNT ? MAX_EFFECT_REPEAT_COUNT : repeatCount;
   slot.originalState = preservedOrigState;
   slot.originalDuty = preservedOrigDuty;
+  slot.isAnalogOut = isAnalogOut;
 
   const uint16_t clampedInterval = intervalMs < MIN_EFFECT_INTERVAL_MS
                                        ? MIN_EFFECT_INTERVAL_MS
@@ -187,12 +201,14 @@ bool LightingEffectManager::startPin(int pin, LightingEffectType type, uint16_t 
 
   const uint32_t now = millis();
   slot.startedAtMs = now;
-  slot.nextStepAtMs = now + (resolvedType == LIGHT_EFFECT_FADE ? FADE_UPDATE_STEP_MS : slot.intervalMs);
+  slot.lastTickEmitMs = now;
 
   if (isAnalogOut) {
     const uint8_t res = _pinManager->getPinPwmResolution(pin);
-    const uint16_t maxScale = static_cast<uint16_t>(
-        (1UL << (res >= MIN_PWM_RESOLUTION && res <= MAX_PWM_RESOLUTION ? res : DEFAULT_PWM_RESOLUTION)) - 1UL);
+    const uint8_t safeRes = (res >= MIN_PWM_RESOLUTION && res <= MAX_PWM_RESOLUTION) ? res : DEFAULT_PWM_RESOLUTION;
+    const uint16_t maxScale = static_cast<uint16_t>((1UL << safeRes) - 1UL);
+    slot.resolution = safeRes;
+    slot.maxScale = maxScale;
     slot.minDuty = percentToScaleDuty(minPercent, maxScale);
     if (maxPercent == EFFECT_PEAK_CURRENT) {
       slot.maxDuty = (preservedOrigDuty > slot.minDuty) ? preservedOrigDuty : percentToScaleDuty(50U, maxScale);
@@ -204,8 +220,21 @@ bool LightingEffectManager::startPin(int pin, LightingEffectType type, uint16_t 
   }
 
   if (resolvedType == LIGHT_EFFECT_FADE) {
-    applyHardwareFadeDuty(slot, slot.maxDuty);
+    const uint32_t halfMs = slot.intervalMs >> 1;
+    // Drive PWM to peak first, then kick ESP32-S3 silicon LEDC fade (0% CPU, 0 jitter) when available.
+    _pinManager->setPinAnalogValue(pin, slot.maxDuty);
+    slot.lastAppliedDuty = slot.maxDuty;
+    slot.currentPhaseOn = false; // First ramp descends maxDuty -> minDuty
+    if (halfMs > 0UL && kickHardwareFadeHalf(slot, false, halfMs, now)) {
+      slot.useHwFade = true;
+      slot.nextStepAtMs = now + halfMs;
+    } else {
+      slot.useHwFade = false;
+      slot.nextStepAtMs = now + FADE_UPDATE_STEP_MS;
+      applyHardwareFadeDuty(slot, slot.maxDuty, now, true);
+    }
   } else {
+    slot.nextStepAtMs = now + slot.intervalMs;
     slot.currentPhaseOn = !slot.originalState;
     applyHardwareBlink(slot, slot.currentPhaseOn, true, true);
   }
@@ -229,6 +258,7 @@ void LightingEffectManager::stopPin(int pin, bool applyEndBehavior, LightingEffe
 }
 
 void LightingEffectManager::stopAll(bool applyEndBehavior, LightingEffectEndBehavior overrideEnd) {
+  if (_slots == nullptr || _activeMask == 0U) return;
   uint32_t mask = _activeMask;
   while (mask != 0U) {
     const uint8_t i = xtensa_asm::asm_pop_lsb32(mask);
@@ -245,12 +275,12 @@ void LightingEffectManager::applyHardwareBlink(Slot& slot, bool on, bool notifyR
   int16_t reportedAnalog = RULE_ANALOG_VALUE_UNSET;
   uint8_t reportedRes = 0U;
 
-  if (_pinManager->isAnalogOutputPin(slot.pin)) {
+  if (slot.isAnalogOut) {
     const uint16_t targetDuty = on ? slot.maxDuty : slot.minDuty;
     applied = _pinManager->setPinAnalogValue(slot.pin, targetDuty);
     reportedState = targetDuty > 0U;
     reportedAnalog = static_cast<int16_t>(targetDuty);
-    reportedRes = _pinManager->getPinPwmResolution(slot.pin);
+    reportedRes = slot.resolution;
   } else {
     applied = _pinManager->setPinState(slot.pin, on);
   }
@@ -267,18 +297,30 @@ void LightingEffectManager::applyHardwareBlink(Slot& slot, bool on, bool notifyR
   }
 }
 
-void LightingEffectManager::applyHardwareFadeDuty(Slot& slot, uint16_t duty) {
+bool LightingEffectManager::kickHardwareFadeHalf(Slot& slot, bool fadeUp, uint32_t halfMs, uint32_t now) {
+  if (_pinManager == nullptr || halfMs == 0UL) return false;
+  const uint16_t targetDuty = fadeUp ? slot.maxDuty : slot.minDuty;
+  if (!_pinManager->startPinAnalogFade(slot.pin, targetDuty, halfMs)) {
+    return false;
+  }
+  slot.lastAppliedDuty = targetDuty;
+  slot.lastTickEmitMs = now;
+  if (_eventBus != nullptr) {
+    LightingEffectTickEvent tickEvt{slot.pin, static_cast<int16_t>(targetDuty), slot.resolution, targetDuty > 0U};
+    _eventBus->postCoalesced(tickEvt, static_cast<uint32_t>(slot.pin) + 1U, EventPriority::Low);
+  }
+  return true;
+}
+
+void LightingEffectManager::applyHardwareFadeDuty(Slot& slot, uint16_t duty, uint32_t now, bool forceEmit) {
   if (_pinManager == nullptr || slot.lastAppliedDuty == duty) return;
   if (!_pinManager->setPinAnalogValue(slot.pin, duty)) return;
   slot.lastAppliedDuty = duty;
 
-  // Fade changes bypass PinStateChangedEvent while the effect is running. Publish
-  // coalesced PWM telemetry so the dashboard can render the live ramp, not only
-  // the final state when the effect ends.
-  if (_eventBus != nullptr) {
-    const int16_t analogValue = static_cast<int16_t>(duty);
-    const uint8_t resolution = _pinManager->getPinPwmResolution(slot.pin);
-    LightingEffectTickEvent tickEvt{slot.pin, analogValue, resolution, duty > 0U};
+  // Throttle software-fade telemetry ticks to limit network load while keeping the dashboard live.
+  if (_eventBus != nullptr && (forceEmit || (now - slot.lastTickEmitMs) >= FADE_TICK_EMIT_MIN_MS)) {
+    slot.lastTickEmitMs = now;
+    LightingEffectTickEvent tickEvt{slot.pin, static_cast<int16_t>(duty), slot.resolution, duty > 0U};
     _eventBus->postCoalesced(tickEvt, static_cast<uint32_t>(slot.pin) + 1U, EventPriority::Low);
   }
 }
@@ -288,6 +330,8 @@ void LightingEffectManager::finishSlot(int slotIdx, bool applyEndBehavior, Light
   const int pin = slot.pin;
   const bool origState = slot.originalState;
   const uint16_t origDuty = slot.originalDuty;
+  const bool isAnalogOut = slot.isAnalogOut;
+  const uint16_t maxScale = slot.maxScale;
   const LightingEffectType type = static_cast<LightingEffectType>(slot.effectType);
   const LightingEffectEndBehavior finalBehavior =
       applyEndBehavior
@@ -299,7 +343,6 @@ void LightingEffectManager::finishSlot(int slotIdx, bool applyEndBehavior, Light
   _activeMask &= ~(1UL << static_cast<uint8_t>(slotIdx));
 
   if (applyEndBehavior && _pinManager != nullptr) {
-    const bool isAnalogOut = _pinManager->isAnalogOutputPin(pin);
     if (finalBehavior == LIGHT_EFFECT_END_OFF) {
       if (isAnalogOut) {
         _pinManager->setPinAnalogValue(pin, 0U);
@@ -308,9 +351,6 @@ void LightingEffectManager::finishSlot(int slotIdx, bool applyEndBehavior, Light
       }
     } else if (finalBehavior == LIGHT_EFFECT_END_ON) {
       if (isAnalogOut) {
-        const uint8_t res = _pinManager->getPinPwmResolution(pin);
-        const uint16_t maxScale = static_cast<uint16_t>(
-            (1UL << (res >= MIN_PWM_RESOLUTION && res <= MAX_PWM_RESOLUTION ? res : DEFAULT_PWM_RESOLUTION)) - 1UL);
         _pinManager->setPinAnalogValue(pin, origDuty > 0U ? origDuty : maxScale);
       } else {
         _pinManager->setPinState(pin, true);
@@ -325,12 +365,11 @@ void LightingEffectManager::finishSlot(int slotIdx, bool applyEndBehavior, Light
     }
 
     if (_eventBus != nullptr) {
-      PinStateChangedEvent changedEvt{pin,
-                                      _pinManager->getPinState(pin),
-                                      true,
-                                      PinStateChangeOrigin::Automation,
-                                      _pinManager->getPinAnalogValue(pin),
-                                      _pinManager->getPinPwmResolution(pin)};
+      bool actualState = false;
+      int16_t actualAnalog = RULE_ANALOG_VALUE_UNSET;
+      uint8_t actualRes = 0U;
+      _pinManager->getPinSnapshot(pin, actualState, actualAnalog, actualRes);
+      PinStateChangedEvent changedEvt{pin, actualState, true, PinStateChangeOrigin::Automation, actualAnalog, actualRes};
       _eventBus->dispatch(changedEvt);
     }
   }
@@ -344,7 +383,7 @@ void LightingEffectManager::finishSlot(int slotIdx, bool applyEndBehavior, Light
 
 HOT_PATH void LightingEffectManager::process() {
   uint32_t mask = _activeMask;
-  if (mask == 0U || _pinManager == nullptr) return;
+  if (mask == 0U || _pinManager == nullptr || _slots == nullptr) return;
 
   const uint32_t now = millis();
   while (mask != 0U) {
@@ -363,7 +402,30 @@ HOT_PATH void LightingEffectManager::process() {
     }
 
     if (slot.effectType == LIGHT_EFFECT_FADE) {
-      slot.nextStepAtMs = now + FADE_UPDATE_STEP_MS;
+      if (slot.useHwFade) {
+        const uint32_t halfMs = slot.intervalMs >> 1;
+        ++slot.halfStepsDone;
+        if (slot.repeatLimit > 0U && slot.halfStepsDone >= static_cast<uint16_t>(slot.repeatLimit) * 2U) {
+          finishSlot(static_cast<int>(idx), true, static_cast<LightingEffectEndBehavior>(slot.endBehavior));
+          continue;
+        }
+        slot.currentPhaseOn = !slot.currentPhaseOn;
+        slot.nextStepAtMs += halfMs;
+        if (asm_opt::is_timer_expired(now, slot.nextStepAtMs)) {
+          slot.nextStepAtMs = now + halfMs;
+        }
+        if (!kickHardwareFadeHalf(slot, slot.currentPhaseOn, halfMs, now)) {
+          slot.useHwFade = false;
+          slot.nextStepAtMs = now + FADE_UPDATE_STEP_MS;
+        }
+        continue;
+      }
+
+      // Software fallback (virtual ESP-NOW PWM pins or native tests): fixed-phase step (no drift).
+      slot.nextStepAtMs += FADE_UPDATE_STEP_MS;
+      if (asm_opt::is_timer_expired(now, slot.nextStepAtMs)) {
+        slot.nextStepAtMs = now + FADE_UPDATE_STEP_MS;
+      }
 
       const uint32_t periodMs = slot.intervalMs;
       // Division-free Granlund-Montgomery reciprocal multiply (~5 cycles vs ~40-cycle div/mod)
@@ -395,7 +457,7 @@ HOT_PATH void LightingEffectManager::process() {
           if (nextDuty > slot.maxDuty) nextDuty = slot.maxDuty;
         }
       }
-      applyHardwareFadeDuty(slot, nextDuty);
+      applyHardwareFadeDuty(slot, nextDuty, now);
       continue;
     }
 

@@ -9,7 +9,7 @@
 #include "WebSocketConfig.h"
 #include "../parsers/WsServerParser.h"
 
-#define WS_SERVER_MAX_CLIENTS 4
+#define WS_SERVER_MAX_CLIENTS 2
 
 namespace uniuno {
 

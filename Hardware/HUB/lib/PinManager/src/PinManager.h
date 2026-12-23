@@ -137,6 +137,10 @@ public:
     return _stateManager.setPinAnalogValue(pin, value);
   }
 
+  HOT_PATH FORCE_INLINE bool startPinAnalogFade(int pin, uint16_t targetValue, uint32_t durationMs) {
+    return _stateManager.startPinAnalogFade(pin, targetValue, durationMs);
+  }
+
   HOT_PATH FORCE_INLINE bool setAnalogValueById(const char* id, uint16_t value) {
     return _stateManager.setAnalogValueById(id, value);
   }

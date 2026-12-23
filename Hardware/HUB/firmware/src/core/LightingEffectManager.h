@@ -7,6 +7,7 @@
 #include <Core/Async/Executor.h>
 #include <Events/IEventDispatcher.h>
 #include <Optimization/CompilerTraits.h>
+#include <Optimization/PsramAlloc.h>
 #include <Optimization/XtensaAnalogAsm.h>
 #include <Optimization/XtensaPinAsm.h>
 #include <PinManager.h>
@@ -32,7 +33,11 @@ class LightingEffectManager {
 
 public:
   LightingEffectManager() = default;
-  ~LightingEffectManager() { _taskHandle.cancel(); }
+  ~LightingEffectManager() {
+    _taskHandle.cancel();
+    uniuno::psramFree(_slots);
+    _slots = nullptr;
+  }
 
   void begin(PinManager* pinMgr, Executor* exec, IEventDispatcher* eventBus) {
     _taskHandle.cancel();
@@ -68,16 +73,21 @@ private:
     uint16_t originalDuty = 0;
     uint16_t minDuty = 0;
     uint16_t maxDuty = 0;
+    uint16_t maxScale = 0;
     uint16_t lastAppliedDuty = 0xFFFF;
     uint16_t intervalMs = DEFAULT_EFFECT_INTERVAL_MS;
+    uint8_t resolution = 0;
     uint32_t startedAtMs = 0;
     uint32_t nextStepAtMs = 0;
+    uint32_t lastTickEmitMs = 0;
     uint32_t durationMs = 0;
     xtensa_asm::FastDivU32 invPeriod{0U, 0U};
     xtensa_asm::FastDivU32 invHalf{0U, 0U};
     bool active : 1;
     bool originalState : 1;
     bool currentPhaseOn : 1;
+    bool isAnalogOut : 1;
+    bool useHwFade : 1;
 
     void reset() {
       pin = -1;
@@ -88,31 +98,39 @@ private:
       originalDuty = 0;
       minDuty = 0;
       maxDuty = 0;
+      maxScale = 0;
       lastAppliedDuty = 0xFFFF;
       intervalMs = DEFAULT_EFFECT_INTERVAL_MS;
+      resolution = 0;
       startedAtMs = 0;
       nextStepAtMs = 0;
+      lastTickEmitMs = 0;
       durationMs = 0;
       invPeriod = {0U, 0U};
       invHalf = {0U, 0U};
       active = false;
       originalState = false;
       currentPhaseOn = false;
+      isAnalogOut = false;
+      useHwFade = false;
     }
 
     Slot() { reset(); }
   };
 
+  bool ensureSlotsAllocated();
   int findSlotByPin(int pin) const;
   int allocateSlot(int pin);
   void finishSlot(int slotIdx, bool applyEndBehavior, LightingEffectEndBehavior endOverride);
   void applyHardwareBlink(Slot& slot, bool on, bool notifyRemote, bool isPeriodicTick);
-  void applyHardwareFadeDuty(Slot& slot, uint16_t duty);
+  void applyHardwareFadeDuty(Slot& slot, uint16_t duty, uint32_t now, bool forceEmit = false);
+  bool kickHardwareFadeHalf(Slot& slot, bool fadeUp, uint32_t halfMs, uint32_t now);
   uint32_t computeNextDelayMs(uint32_t now) const;
   void syncAsyncWorker(uint32_t now);
   static AsyncState effectTaskThunk(void* ctx);
 
-  Slot _slots[ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS];
+  // Lazy-allocated in PSRAM on first active effect (saves ~740 B internal .bss; 40ms Fade step is unaffected).
+  Slot* _slots = nullptr;
   PinManager* _pinManager = nullptr;
   Executor* _executor = nullptr;
   IEventDispatcher* _eventBus = nullptr;

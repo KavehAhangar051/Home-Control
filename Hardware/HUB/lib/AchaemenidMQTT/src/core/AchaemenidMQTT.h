@@ -94,9 +94,9 @@ public:
 
   uint32_t getDroppedCommandCount() const { return _rxRing.droppedCount(); }
 
-  String getBaseTopic() const { return String(_config.baseTopic.c_str()); }
-  const char* getBaseTopicCStr() const { return _config.baseTopic.c_str(); }
-  const char* getStateTopicCStr() const { return _config.stateTopic.c_str(); }
+  String getBaseTopic() const { return String(_config->baseTopic.c_str()); }
+  const char* getBaseTopicCStr() const { return _config->baseTopic.c_str(); }
+  const char* getStateTopicCStr() const { return _config->stateTopic.c_str(); }
 
   bool publish(const char* topic, const uint8_t* payload, size_t length, bool retained = false);
   bool publish(const char* topic, const char* payload, bool retained = false);
@@ -111,7 +111,7 @@ public:
 
 #ifdef UNIUNO_NATIVE_TEST
   AsyncMqttClient& testMqttClient() { return _mqttClient; }
-  const MqttConfig& testConfig() const { return _config; }
+  const MqttConfig& testConfig() const { return *_config; }
   bool testHasPendingReconfigureReconnect() const { return _reconnectAfterDisconnect.load(std::memory_order_acquire); }
 #endif
 
@@ -125,7 +125,8 @@ private:
   int _lastHookFd = -1;
   uint32_t _lastCore0IoMs = 0;
 #endif
-  MqttConfig _config;
+  // Cold config strings live in PSRAM on ESP32-S3 (saves ~580 B internal .bss, 0 hot-path impact).
+  MqttConfig* _config = nullptr;
   MqttConnectionManager _connManager;
   MessageCallback _messageCallback;
   static constexpr size_t MAX_COMMAND_PAYLOAD = 1536;

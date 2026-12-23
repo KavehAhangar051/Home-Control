@@ -11,6 +11,9 @@
 class AuxNodeManager {
 public:
   AuxNodeManager();
+  ~AuxNodeManager();
+  AuxNodeManager(const AuxNodeManager&) = delete;
+  AuxNodeManager& operator=(const AuxNodeManager&) = delete;
 
   bool addNode(uint8_t nodeId, const uint8_t mac[6], uint8_t pinCapacity, AuxChipType chipType, const char* name);
 
@@ -38,7 +41,8 @@ public:
   void printStatus() const;
 
 private:
-  AuxNodeConfig _nodes[MAX_AUX_NODES];
+  // Allocated in PSRAM on ESP32-S3 (cold node registry metadata; saves ~668 B internal .bss).
+  AuxNodeConfig* _nodes = nullptr;
 };
 
 #endif // AUX_NODE_MANAGER_H

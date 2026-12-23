@@ -10,6 +10,7 @@
 #include <type_traits>
 #include <initializer_list>
 #include "Optimization/CompilerTraits.h"
+#include "Optimization/PsramAlloc.h"
 #include "Optimization/XtensaMemAsm.h"
 
 #ifdef ESP32
@@ -25,7 +26,10 @@ using xtensa_asm::asm_shift_left_words;
 using xtensa_asm::asm_shift_right_words;
 
 FORCE_INLINE void* alloc_internal(std::size_t bytes) {
-#ifdef ESP32
+#if defined(ESP32) && ACHAEMENID_TARGET_ESP32S3
+  // Route heap overflows (cold boot/config/HTTP/event lists) to 8 MB PSRAM; hot inline items stay on stack.
+  return uniuno::psramPreferMalloc(bytes);
+#elif defined(ESP32)
   return heap_caps_malloc(bytes, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
 #else
   return std::malloc(bytes);
@@ -33,7 +37,9 @@ FORCE_INLINE void* alloc_internal(std::size_t bytes) {
 }
 
 FORCE_INLINE void* realloc_internal(void* ptr, std::size_t bytes) {
-#ifdef ESP32
+#if defined(ESP32) && ACHAEMENID_TARGET_ESP32S3
+  return uniuno::psramPreferRealloc(ptr, bytes);
+#elif defined(ESP32)
   return heap_caps_realloc(ptr, bytes, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
 #else
   return std::realloc(ptr, bytes);
@@ -42,11 +48,7 @@ FORCE_INLINE void* realloc_internal(void* ptr, std::size_t bytes) {
 
 FORCE_INLINE void free_internal(void* ptr) {
   if (ptr) {
-#ifdef ESP32
-    heap_caps_free(ptr);
-#else
-    std::free(ptr);
-#endif
+    uniuno::psramFree(ptr);
   }
 }
 

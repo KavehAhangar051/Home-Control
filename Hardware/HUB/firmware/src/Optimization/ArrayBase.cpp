@@ -11,7 +11,7 @@ namespace uniuno {
 
 namespace {
 
-constexpr std::size_t kPsramAllocThresholdBytes = 512;
+constexpr std::size_t kPsramAllocThresholdBytes = 128;
 
 inline void* allocArrayBuffer(std::size_t bytes) {
 #if defined(ESP32) && ACHAEMENID_TARGET_ESP32S3

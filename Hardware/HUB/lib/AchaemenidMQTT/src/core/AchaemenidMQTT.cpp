@@ -25,12 +25,14 @@
 
 namespace uniuno {
 
-AchaemenidMQTT::AchaemenidMQTT() : _connManager(this) {
+AchaemenidMQTT::AchaemenidMQTT() : _config(uniuno::psramNew<MqttConfig>()), _connManager(this) {
   String mac = WiFi.macAddress();
   mac.replace(":", "");
   char cidBuf[32];
   std::snprintf(cidBuf, sizeof(cidBuf), "ESP32-%s", mac.c_str());
-  _config.clientId = cidBuf;
+  if (_config != nullptr) {
+    _config->clientId = cidBuf;
+  }
 
 #ifndef UNIUNO_NATIVE_TEST
   _mqttClient.setCACert(MQTTY_ROOT_CA);
@@ -68,6 +70,8 @@ AchaemenidMQTT::~AchaemenidMQTT() {
   _healthTaskHandle.cancel();
   uniuno::psramFree(_messageBuffer);
   _messageBuffer = nullptr;
+  uniuno::psramDelete(_config);
+  _config = nullptr;
 }
 
 #if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
@@ -242,7 +246,8 @@ void AchaemenidMQTT::begin(const char* server, uint16_t port, const char* baseTo
 
   char topicBuf[80];
   MqttConfig nextConfig;
-  nextConfig.clientId = _config.clientId;
+  if (_config == nullptr) return;
+  nextConfig.clientId = _config->clientId;
   nextConfig.server = safeServer;
   nextConfig.port = static_cast<uint16_t>(net_config::sanitizeMqttPort(port));
   nextConfig.baseTopic = normalizedTopic;
@@ -257,7 +262,7 @@ void AchaemenidMQTT::begin(const char* server, uint16_t port, const char* baseTo
   std::snprintf(topicBuf, sizeof(topicBuf), "%s/State", normalizedTopic);
   nextConfig.stateTopic = topicBuf;
 
-  const bool configChanged = _configured && !_config.matchesConnectionParams(nextConfig);
+  const bool configChanged = _configured && !_config->matchesConnectionParams(nextConfig);
 
   if (configChanged) {
     Serial.printf("[MQTT] Configuration changed (%s:%u, topic=%s, qos=%u).\n", nextConfig.server.c_str(),
@@ -269,7 +274,7 @@ void AchaemenidMQTT::begin(const char* server, uint16_t port, const char* baseTo
 
     if (_mqttClient.connected()) {
       _reconnectAfterDisconnect.store(true, std::memory_order_release);
-      const bool offlinePublished = publish(_config.willTopic.c_str(), "offline", true);
+      const bool offlinePublished = publish(_config->willTopic.c_str(), "offline", true);
       if (!offlinePublished) {
         Serial.println("[MQTT] Retained offline status could not be queued; forcing disconnect to trigger LWT.");
       }
@@ -277,22 +282,22 @@ void AchaemenidMQTT::begin(const char* server, uint16_t port, const char* baseTo
     }
   }
 
-  _config = nextConfig;
+  *_config = nextConfig;
   _configured = true;
 
-  _mqttClient.setServer(_config.server.c_str(), _config.port);
-  _mqttClient.setClientId(_config.clientId.c_str());
+  _mqttClient.setServer(_config->server.c_str(), _config->port);
+  _mqttClient.setClientId(_config->clientId.c_str());
 
-  if (!_config.user.empty()) {
-    _mqttClient.setCredentials(_config.user.c_str(), !_config.password.empty() ? _config.password.c_str() : nullptr);
+  if (!_config->user.empty()) {
+    _mqttClient.setCredentials(_config->user.c_str(), !_config->password.empty() ? _config->password.c_str() : nullptr);
   } else {
     _mqttClient.setCredentials(nullptr, nullptr);
   }
 
 #ifdef UNIUNO_NATIVE_TEST
-  _mqttClient.setWill(_config.willTopic.c_str(), _config.qos, true, "offline");
+  _mqttClient.setWill(_config->willTopic.c_str(), _config->qos, true, "offline");
 #else
-  _mqttClient.setWill(_config.willTopic.c_str(), _config.qos, true, reinterpret_cast<const uint8_t*>("offline"),
+  _mqttClient.setWill(_config->willTopic.c_str(), _config->qos, true, reinterpret_cast<const uint8_t*>("offline"),
                       sizeof("offline") - 1);
 #endif
   _mqttClient.setKeepAlive(30);
@@ -311,7 +316,7 @@ void AchaemenidMQTT::connect() {
       _reconnectAfterDisconnect.load(std::memory_order_acquire)) {
     return;
   }
-  if (!_config.isValid()) return;
+  if (!_config->isValid()) return;
   if (_connecting.load(std::memory_order_acquire)) return;
 
 #ifndef UNIUNO_NATIVE_TEST
@@ -349,8 +354,8 @@ void AchaemenidMQTT::connect() {
     }
   }
 #endif
-  Serial.printf("[MQTT] Connecting to %s:%u (TLS)...\n", _config.server.c_str(),
-                static_cast<unsigned int>(_config.port));
+  Serial.printf("[MQTT] Connecting to %s:%u (TLS)...\n", _config->server.c_str(),
+                static_cast<unsigned int>(_config->port));
 #ifdef ESP32
   Serial.printf("[MQTT] Heap before TLS connect: free8=%u min8=%u maxAlloc8=%u (internal=%lu)\n",
                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_8BIT)),
@@ -383,7 +388,7 @@ void AchaemenidMQTT::disconnect(bool force) {
   _subscribed.store(false, std::memory_order_release);
   _connecting.store(false, std::memory_order_release);
   if (_mqttClient.connected()) {
-    if (!force && !publish(_config.willTopic.c_str(), "offline", true)) {
+    if (!force && !publish(_config->willTopic.c_str(), "offline", true)) {
       Serial.println("[MQTT] Retained offline status could not be queued; forcing disconnect to trigger LWT.");
       force = true;
     }
@@ -470,24 +475,24 @@ void AchaemenidMQTT::setCallback(MessageCallback callback) {
 
 void AchaemenidMQTT::subscribe(const char* topic) {
   if (topic == nullptr) return;
-  const bool topicChanged = (_config.commandTopic != topic);
-  _config.commandTopic = topic;
+  const bool topicChanged = (_config->commandTopic != topic);
+  _config->commandTopic = topic;
   if (_mqttClient.connected() && !_reconnectAfterDisconnect.load(std::memory_order_acquire) &&
       (topicChanged || !_subscribed.load(std::memory_order_acquire))) {
 #ifdef UNIUNO_NATIVE_TEST
-    _mqttClient.subscribe(_config.commandTopic.c_str(), _config.qos);
+    _mqttClient.subscribe(_config->commandTopic.c_str(), _config->qos);
     _subscribed.store(true, std::memory_order_release);
-    Serial.printf("[MQTT] Subscribed to topic: %s\n", _config.commandTopic.c_str());
+    Serial.printf("[MQTT] Subscribed to topic: %s\n", _config->commandTopic.c_str());
 #else
-    const uint16_t packetId = _mqttClient.subscribe(_config.commandTopic.c_str(), _config.qos);
+    const uint16_t packetId = _mqttClient.subscribe(_config->commandTopic.c_str(), _config->qos);
     if (packetId != 0U) {
       _subscribed.store(true, std::memory_order_release);
       _wakeCore0Worker();
-      Serial.printf("[MQTT] Subscribing to topic: %s (packetId=%u, qos=%u)\n", _config.commandTopic.c_str(),
-                    static_cast<unsigned>(packetId), static_cast<unsigned>(_config.qos));
+      Serial.printf("[MQTT] Subscribing to topic: %s (packetId=%u, qos=%u)\n", _config->commandTopic.c_str(),
+                    static_cast<unsigned>(packetId), static_cast<unsigned>(_config->qos));
     } else {
       _subscribed.store(false, std::memory_order_release);
-      Serial.printf("[MQTT] Failed to queue subscribe for topic: %s\n", _config.commandTopic.c_str());
+      Serial.printf("[MQTT] Failed to queue subscribe for topic: %s\n", _config->commandTopic.c_str());
     }
 #endif
   }
@@ -501,9 +506,9 @@ bool AchaemenidMQTT::publish(const char* topic, const uint8_t* payload, size_t l
   if (LIKELY(topic != nullptr && _mqttClient.connected())) {
 #ifdef UNIUNO_NATIVE_TEST
     const uint16_t packetId =
-        _mqttClient.publish(topic, _config.qos, retained, reinterpret_cast<const char*>(payload), length);
+        _mqttClient.publish(topic, _config->qos, retained, reinterpret_cast<const char*>(payload), length);
 #else
-    const uint16_t packetId = _mqttClient.publish(topic, _config.qos, retained, payload, length);
+    const uint16_t packetId = _mqttClient.publish(topic, _config->qos, retained, payload, length);
     if (packetId != 0U) _wakeCore0Worker();
 #endif
     return packetId != 0;
@@ -514,9 +519,9 @@ bool AchaemenidMQTT::publish(const char* topic, const uint8_t* payload, size_t l
 bool AchaemenidMQTT::publish(const char* topic, const char* payload, bool retained) {
   if (LIKELY(topic != nullptr && payload != nullptr && _mqttClient.connected())) {
 #ifdef UNIUNO_NATIVE_TEST
-    const uint16_t packetId = _mqttClient.publish(topic, _config.qos, retained, payload, std::strlen(payload));
+    const uint16_t packetId = _mqttClient.publish(topic, _config->qos, retained, payload, std::strlen(payload));
 #else
-    const uint16_t packetId = _mqttClient.publish(topic, _config.qos, retained,
+    const uint16_t packetId = _mqttClient.publish(topic, _config->qos, retained,
                                                   reinterpret_cast<const uint8_t*>(payload), std::strlen(payload));
     if (packetId != 0U) _wakeCore0Worker();
 #endif
@@ -534,8 +539,8 @@ bool AchaemenidMQTT::publish(const String& topic, const String& payload, bool re
 }
 
 bool AchaemenidMQTT::publishState(const char* payload, size_t length, bool retained) {
-  if (UNLIKELY(_config.stateTopic.empty() || payload == nullptr)) return false;
-  return publish(_config.stateTopic.c_str(), reinterpret_cast<const uint8_t*>(payload), length, retained);
+  if (UNLIKELY(_config->stateTopic.empty() || payload == nullptr)) return false;
+  return publish(_config->stateTopic.c_str(), reinterpret_cast<const uint8_t*>(payload), length, retained);
 }
 
 bool AchaemenidMQTT::publishState(const char* payload, bool retained) {
@@ -584,25 +589,25 @@ void AchaemenidMQTT::_onMqttConnect(bool sessionPresent) {
   const size_t payloadLen = diagnostics::formatMqttOnlineStatusJson(onlinePayload, sizeof(onlinePayload), ip[0], ip[1],
                                                                     ip[2], ip[3], resetReason, minFreeHeap);
   const bool statusQueued =
-      publish(_config.willTopic.c_str(), reinterpret_cast<const uint8_t*>(onlinePayload), payloadLen, true);
+      publish(_config->willTopic.c_str(), reinterpret_cast<const uint8_t*>(onlinePayload), payloadLen, true);
   if (!statusQueued) {
     Serial.println("[MQTT] Warning: Failed to queue online status publish.");
   }
 
-  if (!_config.commandTopic.empty()) {
+  if (!_config->commandTopic.empty()) {
 #ifdef UNIUNO_NATIVE_TEST
-    _mqttClient.subscribe(_config.commandTopic.c_str(), _config.qos);
+    _mqttClient.subscribe(_config->commandTopic.c_str(), _config->qos);
     _subscribed.store(true, std::memory_order_release);
-    Serial.printf("[MQTT] Subscribed to topic: %s\n", _config.commandTopic.c_str());
+    Serial.printf("[MQTT] Subscribed to topic: %s\n", _config->commandTopic.c_str());
 #else
-    const uint16_t packetId = _mqttClient.subscribe(_config.commandTopic.c_str(), _config.qos);
+    const uint16_t packetId = _mqttClient.subscribe(_config->commandTopic.c_str(), _config->qos);
     if (packetId != 0U) {
       _subscribed.store(true, std::memory_order_release);
-      Serial.printf("[MQTT] Subscribed to topic: %s (packetId=%u, qos=%u)\n", _config.commandTopic.c_str(),
-                    static_cast<unsigned>(packetId), static_cast<unsigned>(_config.qos));
+      Serial.printf("[MQTT] Subscribed to topic: %s (packetId=%u, qos=%u)\n", _config->commandTopic.c_str(),
+                    static_cast<unsigned>(packetId), static_cast<unsigned>(_config->qos));
     } else {
       _subscribed.store(false, std::memory_order_release);
-      Serial.printf("[MQTT] Failed to queue subscribe on connect: %s\n", _config.commandTopic.c_str());
+      Serial.printf("[MQTT] Failed to queue subscribe on connect: %s\n", _config->commandTopic.c_str());
     }
 #endif
   }
@@ -612,10 +617,10 @@ void AchaemenidMQTT::_onMqttSubscribe(uint16_t packetId, bool rejected, const ch
   if (rejected) {
     _subscribed.store(false, std::memory_order_release);
     Serial.printf("[MQTT] Subscribe REJECTED by broker (packetId=%u, topic=%s)\n", static_cast<unsigned>(packetId),
-                  _config.commandTopic.c_str());
+                  _config->commandTopic.c_str());
   } else {
     Serial.printf("[MQTT] Subscribe ACK (packetId=%u, topic=%s, %s)\n", static_cast<unsigned>(packetId),
-                  _config.commandTopic.c_str(), grantedLabel != nullptr ? grantedLabel : "ok");
+                  _config->commandTopic.c_str(), grantedLabel != nullptr ? grantedLabel : "ok");
   }
 }
 
