@@ -108,10 +108,18 @@ public final class TinyAsrForegroundService extends Service {
         }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
+            TinyAsrRuntimeHolder.get(this).reportExternalError(
+                    "record_audio_permission_denied",
+                    "RECORD_AUDIO permission is required"
+            );
             stopSelfSafely();
             return START_NOT_STICKY;
         }
         if (!promoteToForeground()) {
+            TinyAsrRuntimeHolder.get(this).reportExternalError(
+                    "fgs_start_not_allowed",
+                    "Could not start microphone foreground service"
+            );
             stopSelfSafely();
             return START_NOT_STICKY;
         }
@@ -130,7 +138,20 @@ public final class TinyAsrForegroundService extends Service {
                 if (!controller.isRunning()) {
                     controller.startSimulation();
                 }
+            } catch (LinkageError error) {
+                String detail = error.getClass().getSimpleName()
+                        + (error.getMessage() == null ? "" : ": " + error.getMessage());
+                controller.reportExternalError("native_library_incompatible", detail);
+                stopSelfSafely();
             } catch (RuntimeException error) {
+                String code = error instanceof TinyAsrUnavailableException
+                        ? ((TinyAsrUnavailableException) error).errorCode()
+                        : (error instanceof VadUnavailableException
+                                ? ((VadUnavailableException) error).errorCode()
+                                : "simulation_start_failed");
+                String detail = error.getClass().getSimpleName()
+                        + (error.getMessage() == null ? "" : ": " + error.getMessage());
+                controller.reportExternalError(code, detail);
                 stopSelfSafely();
             }
         });
