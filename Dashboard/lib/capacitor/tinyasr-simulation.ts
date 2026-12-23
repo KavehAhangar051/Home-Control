@@ -74,6 +74,7 @@ export interface PttStatus {
 
 export interface TinyAsrSimulationStatus {
   running: boolean;
+  foregroundServiceRunning?: boolean;
   ptt: PttStatus;
   simulatedOnly: boolean;
   engine: string;
