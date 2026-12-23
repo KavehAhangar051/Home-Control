@@ -83,6 +83,7 @@ export interface TinyAsrSimulationStatus {
   lastErrorCode: string;
   lastErrorMessage?: string;
   engineVersion?: number;
+  biasPhraseCount?: number;
   state: string;
   lastPartialTranscript: string;
   lastFinalTranscript: string;
@@ -127,6 +128,10 @@ interface TinyAsrSimulationPluginInterface {
   stopPtt(): Promise<TinyAsrSimulationStatus>;
   cancelPtt(): Promise<TinyAsrSimulationStatus>;
   setComputePreset(options: { preset: ComputePresetName }): Promise<TinyAsrSimulationStatus>;
+  setContextBiasPhrases(options: {
+    phrases: string[];
+    weight?: number;
+  }): Promise<TinyAsrSimulationStatus>;
   setActiveAsrModel(options: { modelId: string }): Promise<TinyAsrSimulationStatus>;
   deleteAsrModel(options: { modelId: string }): Promise<TinyAsrSimulationStatus>;
 }
@@ -255,6 +260,19 @@ export async function cancelTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null
   }
 
   return plugin.cancelPtt();
+}
+
+export async function setTinyAsrContextBiasPhrases(
+  phrases: string[],
+  weight?: number,
+): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.setContextBiasPhrases(weight === undefined ? { phrases } : { phrases, weight });
 }
 
 export async function setTinyAsrComputePreset(

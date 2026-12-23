@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/hugeicons-groups/navigation";
 import { ChevronLeft, PanelRightClose, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { Workflow } from "@/components/ui/hugeicons-groups/welcome";
+import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { filterFooterMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
 import {
@@ -102,6 +103,11 @@ const LIGHTING_ICON = <Lightbulb className="size-[18px]" strokeWidth={1.75} aria
 const AUTOMATIONS_ICON = <Clock3 className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
 const SETTINGS_ICON = <Settings className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
 const MACROS_ICON = <Zap className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
+
+const LazyAndroidVoiceButton = createRetryableLazy(
+  () => import("@/features/settings/public/AndroidVoiceButton"),
+  { clientOnly: true },
+);
 
 const preloadMobileDockMacrosPanelOnce = createRetryablePreloader(
   () => import("./MobileDockMacrosPanel"),
@@ -868,34 +874,38 @@ function MobileDockNav() {
   const isDragging = Boolean(activeGroupId || activeSegmentId);
 
   return (
-    <m.nav
-      ref={dockRootRef}
-      aria-label="ناوبری پایین موبایل"
-      aria-hidden={isDragging || undefined}
-      inert={isDragging}
-      initial={false}
-      animate={{
-        opacity: isDragging ? 0 : 1,
-        y: reduceMotion ? 0 : isDragging ? 16 : 0,
-      }}
-      style={{ willChange: isDragging && !reduceMotion ? "transform, opacity" : undefined }}
-      transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
-      className="@container/mobile-dock pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center ps-[max(0.5rem,env(safe-area-inset-right,0px))] pe-[max(0.5rem,env(safe-area-inset-left,0px))] pb-[env(safe-area-inset-bottom,0px)] [contain:layout_style] md:hidden"
-    >
-      <div className={isDragging ? "pointer-events-none" : "pointer-events-auto"}>
-        <ExpandableTabs
-          items={items}
-          value={openPanel}
-          onValueChange={handleOpenPanelChange}
-          onTabClick={handleTabClick}
-          onTabPointerDown={handleTabIntent}
-          onTabFocus={handleTabIntent}
-          activeNavId={activeWorkspaceView}
-          classNames={MOBILE_DOCK_CLASS_NAMES}
-          dir="rtl"
-        />
-      </div>
-    </m.nav>
+    <>
+      {isAndroidNative && canUseVoice && <LazyAndroidVoiceButton variant="dock" />}
+
+      <m.nav
+        ref={dockRootRef}
+        aria-label="ناوبری پایین موبایل"
+        aria-hidden={isDragging || undefined}
+        inert={isDragging}
+        initial={false}
+        animate={{
+          opacity: isDragging ? 0 : 1,
+          y: reduceMotion ? 0 : isDragging ? 16 : 0,
+        }}
+        style={{ willChange: isDragging && !reduceMotion ? "transform, opacity" : undefined }}
+        transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
+        className="@container/mobile-dock pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center ps-[max(0.5rem,env(safe-area-inset-right,0px))] pe-[max(0.5rem,env(safe-area-inset-left,0px))] pb-[env(safe-area-inset-bottom,0px)] [contain:layout_style] md:hidden"
+      >
+        <div className={isDragging ? "pointer-events-none" : "pointer-events-auto"}>
+          <ExpandableTabs
+            items={items}
+            value={openPanel}
+            onValueChange={handleOpenPanelChange}
+            onTabClick={handleTabClick}
+            onTabPointerDown={handleTabIntent}
+            onTabFocus={handleTabIntent}
+            activeNavId={activeWorkspaceView}
+            classNames={MOBILE_DOCK_CLASS_NAMES}
+            dir="rtl"
+          />
+        </div>
+      </m.nav>
+    </>
   );
 }
 

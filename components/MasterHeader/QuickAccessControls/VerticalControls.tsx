@@ -7,6 +7,7 @@ import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-red
 import { Button } from "@/components/ui/button";
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { ChevronLeft } from "@/components/ui/hugeicons-groups/shell";
+import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { preloadWorkspaceSection } from "@/features/dashboard/components/layout/preloadWorkspaceSection";
 import {
   AUTOMATIONS_TABS,
@@ -31,6 +32,11 @@ import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
 import SidebarTooltip from "../SidebarTooltip";
 import type { QuickAccessControlsProps } from "./types";
+
+const LazyAndroidVoiceButton = createRetryableLazy(
+  () => import("@/features/settings/public/AndroidVoiceButton"),
+  { clientOnly: true },
+);
 
 interface SubMenuItem {
   id: string;
@@ -370,6 +376,10 @@ export default function VerticalControls({
 
       {bridgeUser?.role === "owner" && renderNavItem("users")}
       {canBridgeUserView(bridgeUser, "settings") && renderNavItem("settings")}
+
+      {isAndroidNative && canUseVoice && (
+        <LazyAndroidVoiceButton variant="vertical" collapsed={isSidebarCollapsed} />
+      )}
     </nav>
   );
 }

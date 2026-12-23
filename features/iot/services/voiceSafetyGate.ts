@@ -113,6 +113,15 @@ const ORIGINS: readonly string[] = ["voice_always_on", "voice_ptt"];
 const MQTT_WILDCARD = /[+#]/;
 const textEncoder = new TextEncoder();
 
+/**
+ * Default policy stays locked: no authorized targets and no live dispatch. Callers build an
+ * effective policy by spreading their own explicit opt-in on top of this object.
+ */
+export const DEFAULT_VOICE_SAFETY_POLICY: VoiceSafetyPolicy = {
+  authorizedTargets: [],
+  liveDispatchUnlocked: false,
+};
+
 export function createVoiceSafetyState(): VoiceSafetyState {
   return {
     pendingConfirmations: new Map(),

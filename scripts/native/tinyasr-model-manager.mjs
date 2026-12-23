@@ -398,6 +398,8 @@ public final class TinyAsrSimulationController {
     private volatile String lastErrorCode = "";
     private volatile String lastErrorMessage = "";
     private volatile int lastEngineVersion = -1;
+    private volatile String[] customBiasPhrases = new String[0];
+    private volatile float customBiasWeight = DEFAULT_BIAS_WEIGHT;
     private volatile PttSessionController pttController = null;
     private volatile boolean pttOnlyMode = false;
     private boolean resumeAlwaysOnAfterPtt = false;
@@ -479,10 +481,43 @@ public final class TinyAsrSimulationController {
                 set.add(phrase);
             }
         }
-        for (int i = 0; i < BASE_HOME_BIAS_PHRASES.length; i++) {
+        String[] custom = customBiasPhrases;
+        for (int i = 0; i < custom.length && set.size() < 64; i++) {
+            String phrase = custom[i];
+            if (phrase != null && !phrase.trim().isEmpty()) {
+                set.add(phrase.trim());
+            }
+        }
+        for (int i = 0; i < BASE_HOME_BIAS_PHRASES.length && set.size() < 64; i++) {
             set.add(BASE_HOME_BIAS_PHRASES[i]);
         }
         return set.toArray(new String[0]);
+    }
+
+    public synchronized void updateCustomBiasPhrases(String[] phrases, float weight) {
+        if (phrases == null) {
+            this.customBiasPhrases = new String[0];
+        } else {
+            int len = Math.min(64, phrases.length);
+            String[] copy = new String[len];
+            System.arraycopy(phrases, 0, copy, 0, len);
+            this.customBiasPhrases = copy;
+        }
+        if (!Float.isNaN(weight) && !Float.isInfinite(weight) && weight > 0.0f) {
+            this.customBiasWeight = Math.min(10.0f, weight);
+        }
+        WakeWordConfig cfg = WakeWordConfigStore.load(appContext);
+        String[] merged = buildContextBiasPhrases(cfg);
+        if (orchestrator != null) {
+            orchestrator.setContextBias(merged, this.customBiasWeight);
+        }
+        if (pttController != null) {
+            pttController.setContextBias(merged, this.customBiasWeight);
+        }
+    }
+
+    public synchronized int activeBiasPhraseCount() {
+        return buildContextBiasPhrases(WakeWordConfigStore.load(appContext)).length;
     }
 
     public synchronized TinyAsrModelDescriptor activeModelDescriptor() {
@@ -790,7 +825,7 @@ public final class TinyAsrSimulationController {
                 newOrchestrator.setDecodeParams(profile.alwaysOnBeam(), profile.lowCpu());
                 newOrchestrator.setActiveLanguage(activeModel.defaultLanguage());
                 newOrchestrator.setTiming(profile.maxWakeWindowMs(), profile.commandWindowMs());
-                newOrchestrator.setContextBias(buildContextBiasPhrases(wakeConfig), DEFAULT_BIAS_WEIGHT);
+                newOrchestrator.setContextBias(buildContextBiasPhrases(wakeConfig), customBiasWeight);
                 newOrchestrator.setStatusListener(reason -> {
                     StatusCallback cb = statusCallback;
                     if (cb != null) {
@@ -802,7 +837,7 @@ public final class TinyAsrSimulationController {
             PttSessionController newPtt = new PttSessionController(newAsr, guard, fakeSink);
             newPtt.setDecodeParams(profile.pttBeam(), profile.lowCpu());
             newPtt.setActiveLanguage(activeModel.defaultLanguage());
-            newPtt.setContextBias(buildContextBiasPhrases(WakeWordConfigStore.load(appContext)), DEFAULT_BIAS_WEIGHT);
+            newPtt.setContextBias(buildContextBiasPhrases(WakeWordConfigStore.load(appContext)), customBiasWeight);
             this.pttController = newPtt;
         } catch (LinkageError error) {
             lastErrorCode = "native_library_incompatible";
@@ -1300,6 +1335,26 @@ public final class TinyAsrSimulationPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setContextBiasPhrases(PluginCall call) {
+        ioExecutor.execute(() -> {
+            try {
+                JSArray arr = call.getArray("phrases", new JSArray());
+                float weight = call.getFloat("weight", 1.5f);
+                int len = Math.min(64, arr.length());
+                String[] phrases = new String[len];
+                for (int i = 0; i < len; i++) {
+                    String value = arr.getString(i);
+                    phrases[i] = value == null ? "" : value;
+                }
+                controller.updateCustomBiasPhrases(phrases, weight);
+                call.resolve(buildStatusObject());
+            } catch (Exception error) {
+                call.reject(error.getMessage(), "context_bias_failed", error);
+            }
+        });
+    }
+
+    @PluginMethod
     public void setActiveAsrModel(PluginCall call) {
         String modelId = call.getString("modelId", "");
         ioExecutor.execute(() -> {
@@ -1422,6 +1477,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         obj.put("lastErrorCode", controller.lastErrorCode());
         obj.put("lastErrorMessage", controller.lastErrorMessage());
         obj.put("engineVersion", controller.loadedEngineVersion());
+        obj.put("biasPhraseCount", controller.activeBiasPhraseCount());
         obj.put("state", orch == null ? VoicePipelineState.STOPPED.name() : orch.state().name());
         obj.put("lastPartialTranscript", orch == null ? "" : orch.lastPartialTranscript());
         obj.put("lastFinalTranscript", orch == null ? "" : orch.lastFinalTranscript());
