@@ -93,7 +93,7 @@ class EventStorage {
 
   using GroupArray = StaticArray<EventGroup<MaxListeners>, MaxEvents>;
 
-  static constexpr size_t kBuckets = (MaxEvents <= 20) ? 64 : (MaxEvents <= 32) ? 128 : (MaxEvents <= 64) ? 256 : 512;
+  static constexpr size_t kBuckets = (MaxEvents <= 28) ? 64 : (MaxEvents <= 64) ? 128 : 256;
   static constexpr uint32_t kBucketMask = static_cast<uint32_t>(kBuckets - 1U);
   static constexpr uint8_t kGroupUnbound = 0xFEU;
   static constexpr uint8_t kGroupKnownEmpty = 0xFFU;
@@ -123,8 +123,7 @@ public:
     return findGroup(event_hash);
   }
 
-  HOT_PATH FORCE_INLINE const EventGroup<MaxListeners>* findGroupById(EventTypeId event_id,
-                                                                      uint32_t event_hash) const {
+  HOT_PATH FORCE_INLINE const EventGroup<MaxListeners>* findGroupById(EventTypeId event_id, uint32_t event_hash) const {
     if (LIKELY(event_id < MaxEvents)) {
       const uint8_t idx = id_to_group_[event_id];
       if (LIKELY(idx < MaxEvents)) {

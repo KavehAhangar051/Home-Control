@@ -129,7 +129,8 @@ private:
   MqttConnectionManager _connManager;
   MessageCallback _messageCallback;
   static constexpr size_t MAX_COMMAND_PAYLOAD = 1536;
-  uint8_t _messageBuffer[MAX_COMMAND_PAYLOAD]{};
+  // Lazy-allocated in PSRAM only if a fragmented multi-segment MQTT frame arrives (saves 1,536 B internal SRAM).
+  uint8_t* _messageBuffer = nullptr;
   uniuno::FramedSpscRing<ACHAEMENID_MQTT_RX_RING_BYTES> _rxRing;
   size_t _messageTotal = 0;
   size_t _messageReceived = 0;

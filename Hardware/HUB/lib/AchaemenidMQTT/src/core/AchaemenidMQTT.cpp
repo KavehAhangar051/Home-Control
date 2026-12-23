@@ -4,6 +4,7 @@
 #include <Utilities/SystemDiagnostics.h>
 #include <Utilities/logging.h>
 #include <Optimization/CompilerTraits.h>
+#include <Optimization/PsramAlloc.h>
 #include <Timer/Optimization/TimerAsm.h>
 #include <WiFi.h>
 #ifndef UNIUNO_NATIVE_TEST
@@ -45,16 +46,14 @@ AchaemenidMQTT::AchaemenidMQTT() : _connManager(this) {
   _mqttClient.onDisconnect([this](espMqttClientTypes::DisconnectReason reason) {
     this->_onMqttDisconnect(espMqttClientTypes::disconnectReasonToString(reason));
   });
-  _mqttClient.onSubscribe(
-      [this](uint16_t packetId, const espMqttClientTypes::SubscribeReturncode* returncodes, size_t len) {
-        const bool rejected =
-            (len == 0U || returncodes == nullptr || returncodes[0] == espMqttClientTypes::SubscribeReturncode::FAIL);
-        const char* grantedLabel =
-            (len > 0U && returncodes != nullptr)
-                ? espMqttClientTypes::subscribeReturncodeToString(returncodes[0])
-                : "none";
-        this->_onMqttSubscribe(packetId, rejected, grantedLabel);
-      });
+  _mqttClient.onSubscribe([this](uint16_t packetId, const espMqttClientTypes::SubscribeReturncode* returncodes,
+                                 size_t len) {
+    const bool rejected =
+        (len == 0U || returncodes == nullptr || returncodes[0] == espMqttClientTypes::SubscribeReturncode::FAIL);
+    const char* grantedLabel =
+        (len > 0U && returncodes != nullptr) ? espMqttClientTypes::subscribeReturncodeToString(returncodes[0]) : "none";
+    this->_onMqttSubscribe(packetId, rejected, grantedLabel);
+  });
   _mqttClient.onMessage([this](const espMqttClientTypes::MessageProperties&, const char* topic, const uint8_t* payload,
                                size_t len, size_t index,
                                size_t total) { this->_onMqttMessage(topic, payload, len, index, total); });
@@ -67,6 +66,8 @@ AchaemenidMQTT::~AchaemenidMQTT() {
 #endif
   _rxTaskHandle.cancel();
   _healthTaskHandle.cancel();
+  uniuno::psramFree(_messageBuffer);
+  _messageBuffer = nullptr;
 }
 
 #if defined(ESP32) && !defined(UNIUNO_NATIVE_TEST)
@@ -185,9 +186,8 @@ void AchaemenidMQTT::attachEventBus(EventDispatcher* eventBus) {
   _eventBusAttached = false;
   if (eventBus == nullptr) return;
 
-  const uint32_t id =
-      eventBus->on<NetworkStatusEvent, AchaemenidMQTT, &AchaemenidMQTT::_onNetworkStatus>(
-          this, ListenerOptions(EventPriority::Normal));
+  const uint32_t id = eventBus->on<NetworkStatusEvent, AchaemenidMQTT, &AchaemenidMQTT::_onNetworkStatus>(
+      this, ListenerOptions(EventPriority::Normal));
   if (id != 0U) {
     _networkSub = ScopedEventSubscription(eventBus->makeHandle<NetworkStatusEvent>(id));
     _eventBusAttached = true;
@@ -666,6 +666,15 @@ HOT_PATH void AchaemenidMQTT::_onMqttMessage(const char* /*topic*/, const uint8_
     _messageTotal = 0;
     _messageReceived = 0;
     return;
+  }
+
+  if (_messageBuffer == nullptr) {
+    _messageBuffer = static_cast<uint8_t*>(uniuno::psramPreferMalloc(MAX_COMMAND_PAYLOAD));
+    if (UNLIKELY(_messageBuffer == nullptr)) {
+      _messageTotal = 0;
+      _messageReceived = 0;
+      return;
+    }
   }
 
   memcpy(_messageBuffer + index, payload, len);

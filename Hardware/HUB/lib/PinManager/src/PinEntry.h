@@ -6,6 +6,7 @@
 #include <GpioPwm.h>
 #include <GpioAdc.h>
 #include <AchaemenidConfigProtocol.h>
+#include <Optimization/PsramAlloc.h>
 #include <Optimization/XtensaPinAsm.h>
 #include <Timer/TimerHandle.h>
 #include <cstring>
@@ -153,7 +154,11 @@ struct PinEntry {
 
   PinInputState* ensureInputState() {
     if (UNLIKELY(inputState == nullptr)) {
+#if defined(ESP32) && defined(BOARD_HAS_PSRAM)
+      inputState = uniuno::psramNew<PinInputState>();
+#else
       inputState = new (std::nothrow) PinInputState();
+#endif
     }
     return inputState;
   }
@@ -165,7 +170,11 @@ struct PinEntry {
   }
 
   void clearInputState() {
+#if defined(ESP32) && defined(BOARD_HAS_PSRAM)
+    uniuno::psramDelete(inputState);
+#else
     delete inputState;
+#endif
     inputState = nullptr;
   }
 
@@ -216,8 +225,14 @@ struct PinEntry {
   RuleConfig* rule;
 
   static const RuleConfig& emptyRule() {
+#if defined(ESP32) && defined(BOARD_HAS_PSRAM)
+    // Keep the 2,896-byte empty sentinel out of internal SRAM .bss (allocated once in PSRAM).
+    static const RuleConfig* kEmpty = uniuno::psramNew<RuleConfig>();
+    return *kEmpty;
+#else
     static const RuleConfig kEmpty{};
     return kEmpty;
+#endif
   }
 
   HOT_PATH FORCE_INLINE const RuleConfig& getRuleRef() const { return (rule != nullptr) ? *rule : emptyRule(); }
@@ -235,7 +250,11 @@ struct PinEntry {
       return;
     }
     if (rule == nullptr) {
+#if defined(ESP32) && defined(BOARD_HAS_PSRAM)
+      rule = uniuno::psramNew<RuleConfig>();
+#else
       rule = new (std::nothrow) RuleConfig();
+#endif
     }
     if (rule != nullptr) {
       *rule = nextRule;
@@ -244,7 +263,11 @@ struct PinEntry {
   }
 
   void clearRule() {
+#if defined(ESP32) && defined(BOARD_HAS_PSRAM)
+    uniuno::psramDelete(rule);
+#else
     delete rule;
+#endif
     rule = nullptr;
     bumpRuleVersion();
   }

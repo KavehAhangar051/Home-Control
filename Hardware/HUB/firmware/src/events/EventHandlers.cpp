@@ -200,9 +200,11 @@ auto guardRuleControlledPinRequest = [](PinStateChangeRequestEvent* evt) -> uniu
  * @brief Listener: Applies approved pin state change requests directly to hardware.
  */
 auto onPinChangeRequest = [](PinStateChangeRequestEvent* evt) {
-  if (evt == nullptr) return;
+  if (UNLIKELY(evt == nullptr)) return;
 
-  lightingEffects.stopPin(evt->pin, false);
+  if (UNLIKELY(lightingEffects.hasActive())) {
+    lightingEffects.stopPin(evt->pin, false);
+  }
 
   bool changed = false;
   if (evt->analogValue >= 0 && pinManager.isAnalogOutputPin(evt->pin)) {
@@ -212,16 +214,19 @@ auto onPinChangeRequest = [](PinStateChangeRequestEvent* evt) {
     changed = pinManager.setPinState(evt->pin, targetState);
   }
 
-  if (changed) {
+  if (LIKELY(changed)) {
     // Every newer command supersedes the previous auto-off deadline, including OFF
     // and ON commands without a timer.
     uniuno::TimerHandle existing = pinManager.getTimerIdByPin(evt->pin);
-    if (existing.isActive()) existing.cancel();
-    pinManager.setTimerIdByPin(evt->pin, uniuno::TimerHandle());
+    if (UNLIKELY(existing.isActive())) {
+      existing.cancel();
+      pinManager.setTimerIdByPin(evt->pin, uniuno::TimerHandle());
+    }
 
-    const bool actualState = pinManager.getPinState(evt->pin);
-    const int16_t actualAnalog = pinManager.getPinAnalogValue(evt->pin);
-    const uint8_t actualRes = pinManager.getPinPwmResolution(evt->pin);
+    bool actualState = false;
+    int16_t actualAnalog = RULE_ANALOG_VALUE_UNSET;
+    uint8_t actualRes = 0U;
+    pinManager.getPinSnapshot(evt->pin, actualState, actualAnalog, actualRes);
 
     // Dispatch state feedback to local WebSocket dashboard BEFORE Serial UART logging
     // so UART TX FIFO stalls can never add latency to the command-to-UI confirmation path.
@@ -231,12 +236,14 @@ auto onPinChangeRequest = [](PinStateChangeRequestEvent* evt) {
     PinStateChangedEvent changedEvt{evt->pin, actualState, syncCloudflare, evt->origin, actualAnalog, actualRes};
     eventBus.dispatch(changedEvt);
 
+#if ACHAEMENID_LOG_HOT_COMMANDS
     if (actualAnalog >= 0) {
       INFOF("[Event] Pin %d PWM changed to %d (%u-bit, %s) via Request", evt->pin, static_cast<int>(actualAnalog),
             static_cast<unsigned int>(actualRes), actualState ? "ON" : "OFF");
     } else {
       INFOF("[Event] Pin %d state changed to %s via Request", evt->pin, actualState ? "ON" : "OFF");
     }
+#endif
 
     // Handle Auto-Off if requested (works for both digital outputs and PWM analog_output)
     if (actualState && evt->auto_off > 0) {
@@ -250,7 +257,9 @@ auto onPinChangeRequest = [](PinStateChangeRequestEvent* evt) {
 
             // Turn off locally (for PWM, sets duty=0 while keeping lastNonZeroValue)
             if (pinManager.setPinState(pin, false)) {
+#if ACHAEMENID_LOG_HOT_COMMANDS
               INFOF("[AutoOff] Pin %d turned OFF automatically", pin);
+#endif
               dispatchVirtualCommandIfApplicable(pin, false, pinManager.getPinAnalogValue(pin),
                                                  pinManager.getPinPwmResolution(pin));
 
@@ -261,7 +270,9 @@ auto onPinChangeRequest = [](PinStateChangeRequestEvent* evt) {
           delay * 1000);
 
       pinManager.setTimerIdByPin(evt->pin, newTimer);
+#if ACHAEMENID_LOG_HOT_COMMANDS
       INFOF("[AutoOff] Scheduled auto-off for pin %d in %ds", evt->pin, delay);
+#endif
     }
   } else {
     if (evt->origin == PinStateChangeOrigin::Cloudflare && pinManager.hasPin(evt->pin)) {
@@ -360,9 +371,8 @@ auto onAuxNodeUpsert = [](AuxNodeUpsertRequestEvent* evt) {
     }
 #endif
     uint8_t ackBuf[uniuno::binary_protocol::V2_AUX_ACK_UPSERT_SIZE];
-    const size_t ackLen =
-        uniuno::wire_v2::encodeAuxAckUpsert(ackBuf, evt->nodeId, true, evt->mac, evt->pinCapacity,
-                                            static_cast<uint8_t>(evt->chipType));
+    const size_t ackLen = uniuno::wire_v2::encodeAuxAckUpsert(ackBuf, evt->nodeId, true, evt->mac, evt->pinCapacity,
+                                                              static_cast<uint8_t>(evt->chipType));
     publishLocalOrMqttBinary(ackBuf, ackLen);
   }
 };
@@ -460,8 +470,8 @@ auto onPinChangedLocalAndMqtt = [](PinStateChangedEvent* evt) {
   // A command ACK must never be interpreted as a new pin state.
   if (evt->origin == PinStateChangeOrigin::DashboardCommand) {
     uint8_t ackBuf[uniuno::binary_protocol::V2_CMD_ACK_ANALOG_SIZE];
-    const size_t ackLen = uniuno::wire_v2::encodeCmdAck(ackBuf, static_cast<uint8_t>(evt->pin & 0xFF), true,
-                                                        evt->state, evt->analogValue, evt->resolution);
+    const size_t ackLen = uniuno::wire_v2::encodeCmdAck(ackBuf, static_cast<uint8_t>(evt->pin & 0xFF), true, evt->state,
+                                                        evt->analogValue, evt->resolution);
     publishLocalOrMqttBinary(ackBuf, ackLen);
     return;
   }
@@ -709,9 +719,9 @@ auto onNetworkStatusCloudflare = [](NetworkStatusEvent* evt) {
 auto onLightingEffectTick = [](LightingEffectTickEvent* evt) {
   if (evt == nullptr) return;
   uint8_t stateBuf[uniuno::binary_protocol::V2_PIN_STATE_ANALOG_SIZE];
-  const size_t len = uniuno::wire_v2::encodePinState(
-      stateBuf, static_cast<uint8_t>(evt->pin & 0xFF), evt->state,
-      static_cast<uint8_t>(PinStateChangeOrigin::Automation), evt->analogValue, evt->resolution);
+  const size_t len = uniuno::wire_v2::encodePinState(stateBuf, static_cast<uint8_t>(evt->pin & 0xFF), evt->state,
+                                                     static_cast<uint8_t>(PinStateChangeOrigin::Automation),
+                                                     evt->analogValue, evt->resolution);
   publishLocalOrMqttBinary(stateBuf, len);
 };
 

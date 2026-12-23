@@ -137,12 +137,14 @@ public:
   static constexpr size_t kMaxSlots = ACHAEMENID_EXECUTOR_MAX_TASKS;
   static constexpr size_t kFutureSlots = ACHAEMENID_EXECUTOR_FUTURE_SLOTS;
   static constexpr uint32_t kValidMask = (kMaxSlots == 32) ? 0xFFFFFFFFUL : ((1UL << kMaxSlots) - 1UL);
+#if ACHAEMENID_EXECUTOR_FUTURE_SLOTS > 0
   static constexpr uint8_t kValidFutureMask = static_cast<uint8_t>((1U << kFutureSlots) - 1U);
+#endif
   // 8,000,000us (8.0s) fits strictly inside signed 32-bit CCOUNT half-range (8.947s @ 240MHz)
   static constexpr uint32_t kMaxCcountGateUs = 8000000UL;
 
   static_assert(kMaxSlots > 0 && kMaxSlots <= 32, "ExecutorCore supports between 1 and 32 concurrent tasks.");
-  static_assert(kFutureSlots > 0 && kFutureSlots <= 8, "ExecutorCore FuturePool supports between 1 and 8 slots.");
+  static_assert(kFutureSlots <= 8, "ExecutorCore FuturePool supports between 0 and 8 slots.");
 
   using RawTaskFn = AsyncState (*)(void* ctx);
 
@@ -164,7 +166,9 @@ public:
     if (UNLIKELY(idx == 0xFF)) return TaskHandle();
 
     raw_tasks_[idx] = {fn, ctx};
+#if ACHAEMENID_EXECUTOR_FUTURE_SLOTS > 0
     future_slot_map_[idx] = 0xFF;
+#endif
     applyPriorityBits(1UL << idx, prio);
     return activateSlot(idx, true);
   }
@@ -177,7 +181,9 @@ public:
 
     const uint32_t bit = 1UL << idx;
     raw_tasks_[idx] = {fn, ctx};
+#if ACHAEMENID_EXECUTOR_FUTURE_SLOTS > 0
     future_slot_map_[idx] = 0xFF;
+#endif
     sleep_mask_ |= bit;
     applyPriorityBits(bit, prio);
     return activateSlot(idx, false);
@@ -191,6 +197,7 @@ public:
     return handle;
   }
 
+#if ACHAEMENID_EXECUTOR_FUTURE_SLOTS > 0
   // =========================================================================
   // FUTURE SCHEDULING INTERFACE (100% Backward Compatible, Compact FuturePool)
   // =========================================================================
@@ -292,6 +299,7 @@ public:
     if (handle) handle.setInterval(interval_ms);
     return handle;
   }
+#endif // ACHAEMENID_EXECUTOR_FUTURE_SLOTS > 0
 
   // =========================================================================
   // TASK CONTROL (INVOKED VIA TaskHandle)
@@ -376,7 +384,9 @@ private:
   void releaseSlotUnlocked(uint8_t idx, uint32_t bit);
   uint64_t nowUsToMs64(uint64_t now_us);
 
+#if ACHAEMENID_EXECUTOR_FUTURE_SLOTS > 0
   static AsyncState futureSlotThunk(void* ctx);
+#endif
 
 #if defined(ESP32) && (ACHAEMENID_EXECUTOR_IDLE_POLICY == 1)
   void notifyOwnerTask();
@@ -401,12 +411,14 @@ private:
     return static_cast<uint8_t>(uniuno::xtensa_asm::asm_bit_to_index32(bit));
   }
 
+#if ACHAEMENID_EXECUTOR_FUTURE_SLOTS > 0
   FORCE_INLINE uint8_t allocateFutureSlot() const {
     const uint32_t free_bits = static_cast<uint32_t>(~future_active_mask_) & static_cast<uint32_t>(kValidFutureMask);
     if (UNLIKELY(free_bits == 0U)) return 0xFF;
     const uint32_t bit = free_bits & (~free_bits + 1U);
     return static_cast<uint8_t>(uniuno::xtensa_asm::asm_bit_to_index32(bit));
   }
+#endif
 
   FORCE_INLINE TaskHandle activateSlot(uint8_t idx, bool mark_ready) {
     const uint32_t bit = 1UL << idx;
@@ -449,7 +461,9 @@ private:
   uint8_t rr_cursor_rt_;
   uint8_t rr_cursor_norm_;
   uint8_t rr_cursor_bg_;
+#if ACHAEMENID_EXECUTOR_FUTURE_SLOTS > 0
   uint8_t future_active_mask_;
+#endif
   uint8_t earliest_slot_idx_;
   bool deadline_dirty_;
 
@@ -459,8 +473,10 @@ private:
   uint64_t intervals_us_[kMaxSlots];
   uint64_t next_poll_us_[kMaxSlots];
   RawTaskEntry raw_tasks_[kMaxSlots];
+#if ACHAEMENID_EXECUTOR_FUTURE_SLOTS > 0
   uint8_t future_slot_map_[kMaxSlots];
   FastFunction<AsyncState(void), 128> future_pool_[kFutureSlots];
+#endif
 };
 
 // Backward-compatible template wrapper
