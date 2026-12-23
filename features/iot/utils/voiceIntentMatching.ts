@@ -1257,7 +1257,7 @@ export function extractConversationalStateClauses(value: string): Conversational
  * Cleans Persian text for Vosk's lexicon while preserving Persian `آ` (`0x0622`), because
  * `vosk-model-small-fa-0.42` stores words such as `آشپزخانه`, `آب`, and `آینه` with `آ`.
  */
-function cleanVoskLexiconPhrase(raw: string): string {
+function cleanVoiceLexiconPhrase(raw: string): string {
   const len = raw.length;
 
   if (len === 0) return "";
@@ -1398,7 +1398,7 @@ function addSingleFormGrammarVariants(target: Set<string>, cleaned: string): voi
 }
 
 function addColloquialGrammarVariants(target: Set<string>, rawPhrase: string): string {
-  const lexiconForm = cleanVoskLexiconPhrase(rawPhrase);
+  const lexiconForm = cleanVoiceLexiconPhrase(rawPhrase);
 
   if (!lexiconForm) return "";
 
@@ -1441,7 +1441,7 @@ let lastVoskGrammarMemo: VoskGrammarMemoEntry | null = null;
  * conversation-guard anchors, and always ending with `"[unk]"` so out-of-vocabulary home
  * chatter is safely absorbed.
  */
-export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
+export function buildVoiceGrammarHints(input: VoskGrammarHintInput): string[] {
   const maxEntries = Math.max(32, Math.min(320, input.maxEntries ?? 320));
   const wakeWord = input.wakeWord?.trim() ?? "";
   const segments = input.segments;
@@ -1550,7 +1550,7 @@ export function buildVoskGrammarHints(input: VoskGrammarHintInput): string[] {
   if (wakeLexicon) {
     for (const command of voiceCommands ?? []) {
       if (phrases.size >= limitWithoutUnk) break;
-      const phrase = cleanVoskLexiconPhrase(command.phrase);
+      const phrase = cleanVoiceLexiconPhrase(command.phrase);
 
       if (phrase) phrases.add(`${wakeLexicon} ${phrase}`);
     }
