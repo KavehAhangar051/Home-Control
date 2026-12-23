@@ -9,6 +9,11 @@ import {
   setLocalWs,
 } from "@/features/iot/services/localWs/client";
 import { getMqttClient } from "@/features/iot/services/mqtt/client";
+import {
+  decodeV2UplinkFrame,
+  V2_PING_FRAME,
+  V2_SYNC_REQ_FRAME,
+} from "@/features/iot/services/mqtt/wireV2";
 import { logicalOutput, logicalOutputSnapshot } from "@/features/iot/utils/outputPolarity";
 import {
   recordAnalogInputTelemetry,
@@ -248,8 +253,9 @@ function parsePinStateMap(value: JsonValue | undefined): Record<string, boolean>
 
 export interface LocalWebSocketLike {
   readyState: number;
+  binaryType?: string;
   onopen: ((ev: Event) => void) | (() => void) | null;
-  onmessage: ((event: { data: string }) => void) | null;
+  onmessage: ((event: { data: string | ArrayBuffer | ArrayBufferView }) => void) | null;
   onclose: ((ev: CloseEvent) => void) | (() => void) | null;
   onerror: ((err: Event) => void) | null;
   send: (data: string | ArrayBufferLike | ArrayBufferView) => void;
@@ -553,7 +559,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
       }
 
       try {
-        socket.send(JSON.stringify({ command: "ping" }));
+        socket.send(V2_PING_FRAME);
       } catch {
         socket.close();
 
@@ -639,6 +645,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
     }
 
     ws = socket;
+    if ("binaryType" in socket) socket.binaryType = "arraybuffer";
     isConnected = false;
     setLocalWsFn(socket);
     handshakeTimer = scheduleTimeout(() => {
@@ -652,10 +659,103 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
       try {
         socket.send(JSON.stringify({ command: "client_hello", client: "capacitor-dashboard" }));
-        socket.send(JSON.stringify({ command: "get_state" }));
+        socket.send(V2_SYNC_REQ_FRAME);
       } catch (error) {
         console.warn("[LocalWS] Failed to start the local handshake:", error);
         socket.close();
+      }
+    };
+
+    const confirmLocalHandshake = (socketToConfirm: LocalWebSocketLike) => {
+      if (isConnected) return;
+      isConnected = true;
+      reconnectAttempt = 0;
+      candidateFailures = 0;
+      candidateIndex = hostIndex;
+
+      if (handshakeTimer !== null) {
+        clearTimeoutFn(handshakeTimer);
+        handshakeTimer = null;
+      }
+
+      deps.setIsLocalWebSocketConnected?.(true);
+      deps.setIsLocal(true);
+      deps.onLocalConnected?.();
+      scheduleKeepalive(socketToConfirm);
+
+      try {
+        const activeStorage =
+          deps.storage !== undefined
+            ? deps.storage
+            : globalThis.window
+              ? resolveKvStorage()
+              : null;
+
+        activeStorage?.setItem(LOCAL_WS_HOST_STORAGE_KEY, host);
+      } catch (error) {
+        debugLog.warn(
+          "LocalWS",
+          "Could not remember the connected host; discovery remains available.",
+          error,
+        );
+      }
+
+      console.info("[LocalWS] ESP32 state handshake confirmed; local transport is active.");
+    };
+
+    const applyStateSyncSnapshot = (
+      pinStates: Record<string, boolean>,
+      rawValuesInput: Record<string, number>,
+      resolutionsInput: Record<string, number>,
+      timersInput: Record<string, number> | null,
+      nodesInput?: Array<{ id: number; online: boolean }>,
+    ) => {
+      for (const [pin, state] of Object.entries(pinStates)) {
+        deviceTelemetryTracker.recordPin("esp32_ws", pin, state);
+      }
+
+      clearPendingTelemetry();
+      const snapshot = useIoTStore.getState();
+      const logical = logicalOutputSnapshot(snapshot, pinStates, rawValuesInput, resolutionsInput);
+      recordAnalogInputTelemetry(snapshot.segments, logical.values);
+      recordDigitalInputTelemetry(snapshot.segments, logical.states);
+      deps.setPinsState(logical.states);
+
+      synchronizedTimers.clear();
+      for (const pin of Object.keys(pinStates)) synchronizedTimers.set(pin, 0);
+
+      if (timersInput) {
+        for (const [pin, seconds] of Object.entries(timersInput)) {
+          synchronizedTimers.set(
+            pin,
+            logical.states[pin] && Number.isFinite(seconds) && seconds > 0
+              ? Math.ceil(seconds)
+              : 0,
+          );
+        }
+      }
+
+      deps.setAutoOffRemaining?.(Object.fromEntries(synchronizedTimers));
+
+      if (Object.keys(rawValuesInput).length > 0) {
+        const syncedValues = logical.values ?? {};
+        const syncedEntries = Object.entries(syncedValues);
+        deps.setPinsAnalogValue?.(syncedValues);
+        deps.setPinsLastNonZeroValue?.((prev) => {
+          let next = prev;
+          for (const [pin, val] of syncedEntries) {
+            if (val > 0 && next[pin] !== val) next = withOwnRecordEntry(next, pin, val);
+          }
+          return next;
+        });
+      }
+
+      if (Object.keys(resolutionsInput).length > 0) {
+        deps.setPinsPwmResolution?.(resolutionsInput);
+      }
+
+      if (nodesInput && nodesInput.length > 0) {
+        deps.updateAuxNodesOnlineStatus?.(nodesInput);
       }
     };
 
@@ -664,6 +764,64 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
       if (isConnected) {
         scheduleKeepalive(socket);
+      }
+
+      if (typeof event.data !== "string") {
+        const bytes =
+          event.data instanceof ArrayBuffer
+            ? new Uint8Array(event.data)
+            : new Uint8Array(event.data.buffer, event.data.byteOffset, event.data.byteLength);
+        const frame = decodeV2UplinkFrame(bytes);
+
+        if (!frame || frame.kind === "pong" || frame.kind === "command_ack") return;
+
+        if (frame.kind === "state_sync") {
+          confirmLocalHandshake(socket);
+          applyStateSyncSnapshot(
+            frame.states,
+            frame.values,
+            frame.resolutions,
+            frame.timers,
+            frame.nodes.map((n) => ({ id: n.id, online: n.online })),
+          );
+          return;
+        }
+
+        if (frame.kind === "ir_learned") {
+          dispatchIrLearned({ busId: frame.busId, encoding: frame.encoding, hex: frame.hex });
+          return;
+        }
+
+        if (frame.kind === "aux_node_ack") {
+          const actionText =
+            frame.action === "delete"
+              ? `برد کمکی #${frame.nodeId} از ESP32 مرکزی حذف شد.`
+              : `برد کمکی #${frame.nodeId} در حافظه ESP32 مرکزی ذخیره شد.`;
+          deps.showToast?.(actionText, "success");
+          return;
+        }
+
+        if (frame.kind === "pin_update") {
+          deviceTelemetryTracker.recordPin("esp32_ws", frame.pinId, frame.state);
+          const snapshot = useIoTStore.getState();
+          const segment = snapshot.segments.find((s) => s.pin === frame.pinId);
+          const logical = logicalOutput(
+            segment,
+            frame.state,
+            frame.value,
+            frame.resolution ?? snapshot.pinsPwmResolution[frame.pinId],
+          );
+          recordAnalogInputTelemetryValue(segment, logical.value);
+          recordDigitalInputTelemetryValue(segment, logical.state);
+          queueLocalPinUpdate(frame.pinId, {
+            state: logical.state,
+            analogValue: logical.value,
+            clearAnalogOnOff: logical.value === undefined && !logical.state,
+            resolution: frame.resolution,
+          });
+        }
+
+        return;
       }
 
       try {
@@ -1063,7 +1221,7 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
         }
 
         // Repair any state updates missed while Android paused the WebView.
-        ws.send(JSON.stringify({ command: "get_state" }));
+        ws.send(V2_SYNC_REQ_FRAME);
         scheduleKeepalive(ws);
       } catch (error) {
         console.warn("[LocalWS] Failed to resynchronize after foreground resume:", error);

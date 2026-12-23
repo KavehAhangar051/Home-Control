@@ -69,6 +69,48 @@ export const GENERATED_MQTT_OPCODES = {
   OTA_FINISH: 0x20,
   /** Abort an active Local WebSocket OTA session ([0x21]) */
   OTA_ABORT: 0x21,
+  /** v2 untimed digital pin set ([0x80][state:1|pin:7]) */
+  V2_PIN_SET: 0x80,
+  /** v2 timed digital pin set ([0x81][state:1|pin:7][sec:u16LE]) */
+  V2_PIN_SET_TIMED: 0x81,
+  /** v2 PWM set ([0x82][hasTimer:1|pin:7][val:u16LE][opt sec:u16LE]) */
+  V2_PWM_SET: 0x82,
+  /** v2 unified batch pin set ([0x83][hasTimer:1|count:7][items...]) */
+  V2_BATCH_SET: 0x83,
+  /** v2 full state sync request ([0x84]) */
+  V2_SYNC_REQ: 0x84,
+  /** v2 client online presence ([0x85]) */
+  V2_PRESENCE_ON: 0x85,
+  /** v2 client offline presence ([0x86]) */
+  V2_PRESENCE_OFF: 0x86,
+  /** v2 on-demand ADC sample request ([0x87][pin:u8]) */
+  V2_ADC_READ: 0x87,
+  /** v2 ADC input config ([0x88][pin:u8][sint:u16LE][delta:u16LE][ath:u16LE][atl:u16LE][opt res:u8]) */
+  V2_ADC_CFG: 0x88,
+  /** v2 add/update local or virtual segment with 2-bit type enum */
+  V2_SEG_UPSERT: 0x89,
+  /** v2 delete segment by pin ([0x8A][pin:u8]) or fallback ID ([0x8A][0xFF][idLen:u8][id]) */
+  V2_SEG_DEL: 0x8a,
+  /** v2 autonomous lighting effect control (compact layout matching 0x15) */
+  V2_FX_CTRL: 0x8b,
+  /** v2 compact digital rule update (8B base action with i16 hold and u8 delay) */
+  V2_RULE_UPDATE: 0x8c,
+  /** v2 keepalive ping ([0x8D]) */
+  V2_PING: 0x8d,
+  /** v2 uplink pin update (3B digital / 5B analog) */
+  V2_PIN_STATE: 0x90,
+  /** v2 uplink command acknowledgement (3B digital / 5B analog) */
+  V2_CMD_ACK: 0x91,
+  /** v2 uplink lighting effect status (3B) */
+  V2_FX_STATUS: 0x92,
+  /** v2 uplink aux node upsert/delete acknowledgement (2B / 10B) */
+  V2_AUX_ACK: 0x93,
+  /** v2 uplink compact full state snapshot */
+  V2_STATE_SYNC: 0x94,
+  /** v2 uplink learned raw IR frame ([0x95][busId:u8][enc:u8][len:u16LE][bytes...]) */
+  V2_IR_LEARNED: 0x95,
+  /** v2 keepalive pong ([0x96]) */
+  V2_PONG: 0x96,
 } as const;
 
 export const GENERATED_PROTOCOL_FLAGS = {
@@ -86,6 +128,22 @@ export const GENERATED_PROTOCOL_FLAGS = {
   BUS_FLAG_ENABLED: 0x01,
   BUS_DELETE_CASCADE_FLAG: 0x01,
   BUS_CODE_FLAG_ENABLED: 0x01,
+  V2_PIN_MASK: 0x7f,
+  V2_STATE_BIT: 0x80,
+  V2_TIMER_BIT: 0x80,
+  V2_VIRT_BIT: 0x80,
+  V2_ACK_OK_BIT: 0x80,
+  V2_DEL_BY_ID_SENTINEL: 0xff,
+  V2_STATE_FLAG_HAS_VAL: 0x10,
+  V2_SYNC_SEG_STATE_BIT: 0x80,
+  V2_SYNC_SEG_HAS_VAL_BIT: 0x40,
+  V2_SYNC_SEG_HAS_TMR_BIT: 0x20,
+  V2_SYNC_SEG_HAS_VIRT_BIT: 0x10,
+  V2_SYNC_NODE_ONLINE_BIT: 0x80,
+  V2_AUX_ACK_DELETE_BIT: 0x80,
+  V2_AUX_ACK_OK_BIT: 0x40,
+  V2_FX_ACTIVE_BIT: 0x80,
+  V2_FX_FADE_BIT: 0x40,
 } as const;
 
 export const GENERATED_PROTOCOL_SIZES = {
@@ -137,6 +195,31 @@ export const GENERATED_PROTOCOL_SIZES = {
   OTA_CHUNK_HEADER_SIZE: 7,
   OTA_FINISH_FRAME_SIZE: 1,
   OTA_ABORT_FRAME_SIZE: 1,
+  V2_PIN_SET_SIZE: 2,
+  V2_PIN_SET_TIMED_SIZE: 4,
+  V2_PWM_SET_BASE_SIZE: 4,
+  V2_PWM_SET_TIMED_SIZE: 6,
+  V2_BATCH_HEADER_SIZE: 2,
+  V2_BATCH_ITEM_SIZE: 1,
+  V2_BATCH_TIMED_ITEM_SIZE: 3,
+  V2_SYNC_REQ_SIZE: 1,
+  V2_PRESENCE_SIZE: 1,
+  V2_PING_SIZE: 1,
+  V2_PONG_SIZE: 1,
+  V2_ADC_READ_SIZE: 2,
+  V2_SEG_UPSERT_HEADER_SIZE: 3,
+  V2_SEG_DEL_PIN_SIZE: 2,
+  V2_RULE_ACTION_BASE_SIZE: 8,
+  V2_PIN_STATE_BASE_SIZE: 3,
+  V2_PIN_STATE_ANALOG_SIZE: 5,
+  V2_CMD_ACK_BASE_SIZE: 3,
+  V2_CMD_ACK_ANALOG_SIZE: 5,
+  V2_FX_STATUS_SIZE: 3,
+  V2_AUX_ACK_DELETE_SIZE: 2,
+  V2_AUX_ACK_UPSERT_SIZE: 10,
+  V2_STATE_SYNC_HEADER_SIZE: 3,
+  V2_STATE_SYNC_NODE_SIZE: 9,
+  V2_IR_LEARNED_HEADER_SIZE: 5,
 } as const;
 
 export const GENERATED_PROTOCOL_SENTINELS = {

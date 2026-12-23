@@ -22,7 +22,11 @@ import {
   parseMqttStateMessage,
   parseMqttStatusMessage,
 } from "./messageParser";
-import { PRESENCE_OFFLINE_FRAME, PRESENCE_ONLINE_FRAME, SYNC_REQUEST_FRAME } from "./protocol";
+import {
+  V2_PRESENCE_OFF_FRAME,
+  V2_PRESENCE_ON_FRAME,
+  V2_SYNC_REQ_FRAME,
+} from "./wireV2";
 
 let initPromise: Promise<void> | null = null;
 let connectionGeneration = 0;
@@ -434,9 +438,9 @@ export function createMqttConnectHandler(deps: {
       if (!deps.isCurrentGeneration()) return;
 
       const isPageVisible = deps.getSnapshot().isPageVisible;
-      const presenceBuf = isPageVisible ? PRESENCE_ONLINE_FRAME : PRESENCE_OFFLINE_FRAME;
+      const presenceBuf = isPageVisible ? V2_PRESENCE_ON_FRAME : V2_PRESENCE_OFF_FRAME;
       deps.publishFrame(deps.commandTopic, presenceBuf, deps.qos);
-      deps.publishFrame(deps.commandTopic, SYNC_REQUEST_FRAME, deps.qos);
+      deps.publishFrame(deps.commandTopic, V2_SYNC_REQ_FRAME, deps.qos);
     });
   };
 }
@@ -624,7 +628,7 @@ export function createMqttMessageHandler(
         if (!deps.isCurrentGeneration()) return;
 
         const isPageVisible = deps.getSnapshot().isPageVisible;
-        const presenceBuf = isPageVisible ? PRESENCE_ONLINE_FRAME : PRESENCE_OFFLINE_FRAME;
+        const presenceBuf = isPageVisible ? V2_PRESENCE_ON_FRAME : V2_PRESENCE_OFF_FRAME;
         deps.publishFrame(deps.commandTopic, presenceBuf, deps.qos);
       });
     } else if (parsedState.kind === "error") {
@@ -918,10 +922,10 @@ export function createMqttResumeController(
     const commandTopic = `${settings.baseTopic}/Command`;
 
     // SAFETY: mqtt.js publish accepts Uint8Array or Buffer as binary payload
-    activeClient.publish(commandTopic, PRESENCE_ONLINE_FRAME as Buffer, { qos: settings.qos });
+    activeClient.publish(commandTopic, V2_PRESENCE_ON_FRAME as Buffer, { qos: settings.qos });
 
     // SAFETY: mqtt.js publish accepts Uint8Array or Buffer as binary payload
-    activeClient.publish(commandTopic, SYNC_REQUEST_FRAME as Buffer, { qos: settings.qos });
+    activeClient.publish(commandTopic, V2_SYNC_REQ_FRAME as Buffer, { qos: settings.qos });
 
     return "synced";
   };

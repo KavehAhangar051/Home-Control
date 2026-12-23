@@ -5,6 +5,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from "@/lib/json";
+import { decodeV2UplinkFrame, isV2UplinkOpcode } from "./wireV2";
 
 export type RawPinStateValue = boolean | number | string | null | undefined;
 
@@ -231,6 +232,54 @@ export function parseMqttStateMessage(payload: Uint8Array): ParsedMqttStateMessa
 
   try {
     const cmdType = payload[0];
+
+    // Fast path: Achaemenid Wire v2 binary uplink (0x90..0x96) — zero TextDecoder / JSON.parse
+    if (isV2UplinkOpcode(cmdType)) {
+      const frame = decodeV2UplinkFrame(payload);
+
+      if (!frame) return { kind: "ignored" };
+
+      if (frame.kind === "pin_update") {
+        return {
+          kind: "pin_update",
+          pinId: frame.pinId,
+          state: frame.state,
+          source: "binary",
+          value: frame.value,
+          resolution: frame.resolution,
+        };
+      }
+
+      if (frame.kind === "state_sync") {
+        return {
+          kind: "state_sync",
+          states: frame.states,
+          timers: frame.timers,
+          values: frame.values,
+          resolutions: frame.resolutions,
+          virtual: frame.virtual,
+          nodes: frame.nodes,
+        };
+      }
+
+      if (frame.kind === "aux_node_ack") {
+        return {
+          kind: "aux_node_ack",
+          action: frame.action,
+          id: frame.nodeId,
+          nodeId: frame.nodeId,
+          mac: frame.mac,
+          cap: frame.cap,
+          chip: frame.chip,
+        };
+      }
+
+      if (frame.kind === "pong") {
+        return { kind: "ping" };
+      }
+
+      return { kind: "ignored" };
+    }
 
     // Legacy binary 0x06 frames have no origin metadata.
     // Ignore them to prevent stale output states overwriting the current UI.

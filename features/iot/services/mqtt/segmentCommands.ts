@@ -24,19 +24,13 @@ import {
   truncateUtf8Bytes,
 } from "@/features/iot/utils/auxNodeUtils";
 import {
-  ANALOG_INPUT_CONFIG_BASE_SIZE,
-  ANALOG_INPUT_CONFIG_WITH_RES_SIZE,
   ANALOG_INPUT_SEGMENT_EXT_SIZE,
   ANALOG_SEGMENT_EXT_SIZE,
   AUX_NODE_DELETE_CASCADE_FLAG,
   MQTT_OPCODES,
-  PIN_STATE_HIGH,
-  PIN_STATE_LOW,
-  READ_ANALOG_INPUT_BUFFER_SIZE,
 } from "./protocol";
 import { dispatchSegmentBinaryCommand, writeUint16LE } from "./segmentFrameUtils";
-
-const textEncoder = new TextEncoder();
+import { encodeV2AdcCfg, encodeV2AdcRead, encodeV2SegDel, encodeV2SegUpsert } from "./wireV2";
 
 type UpsertAuxNodeCommand = Pick<
   AuxNodeConfig,
@@ -80,46 +74,25 @@ export const buildAddSegmentFrame = (
   id: string,
   type: string,
   pin: number,
-  value: boolean,
+  _value: boolean,
   analogOptions?: AnalogSegmentOptions,
   analogInputOptions?: AnalogInputSegmentOptions,
 ): Uint8Array => {
   const idBytes = truncateUtf8Bytes(id, 31);
-  const typeBytes = truncateUtf8Bytes(type, 31);
   const isAnalogOutput = isAnalogOutputType(type);
   const isAnalogInput = isAnalogInputType(type);
-  const baseSize = 3 + idBytes.length + 1 + typeBytes.length + 1;
-
   const extSize = isAnalogOutput
     ? ANALOG_SEGMENT_EXT_SIZE
     : isAnalogInput
       ? ANALOG_INPUT_SEGMENT_EXT_SIZE
       : 0;
+  const meta = extSize > 0 ? new Uint8Array(extSize) : undefined;
 
-  const buf = new Uint8Array(baseSize + extSize);
+  if (meta) {
+    writeTrailingSegmentMetadata(meta, 0, isAnalogOutput, isAnalogInput, analogOptions, analogInputOptions);
+  }
 
-  buf[0] = MQTT_OPCODES.ADD_SEGMENT;
-  buf[1] = pin & 0xff;
-  buf[2] = isAnalogOutput || isAnalogInput ? PIN_STATE_LOW : value ? PIN_STATE_HIGH : PIN_STATE_LOW;
-
-  let offset = 3;
-  buf.set(idBytes, offset);
-  offset += idBytes.length;
-  buf[offset++] = 0;
-  buf.set(typeBytes, offset);
-  offset += typeBytes.length;
-  buf[offset++] = 0;
-
-  writeTrailingSegmentMetadata(
-    buf,
-    offset,
-    isAnalogOutput,
-    isAnalogInput,
-    analogOptions,
-    analogInputOptions,
-  );
-
-  return buf;
+  return encodeV2SegUpsert(pin, idBytes, type, meta);
 };
 
 export const publishAddSegmentCommand = (
@@ -270,48 +243,30 @@ export const buildAddVirtualSegmentFrame = (input: AddVirtualSegmentCommand): Ui
   }
 
   const idBytes = truncateUtf8Bytes(input.id, 31);
-  const typeBytes = truncateUtf8Bytes(input.type, 31);
   const isAnalogOutput = isAnalogOutputType(input.type);
   const isAnalogInput = isAnalogInputType(input.type);
-  const baseSize = 5 + idBytes.length + 1 + typeBytes.length + 1;
-
   const extSize = isAnalogOutput
     ? ANALOG_SEGMENT_EXT_SIZE
     : isAnalogInput
       ? ANALOG_INPUT_SEGMENT_EXT_SIZE
       : 0;
+  const meta = extSize > 0 ? new Uint8Array(extSize) : undefined;
 
-  const buf = new Uint8Array(baseSize + extSize);
+  if (meta) {
+    writeTrailingSegmentMetadata(
+      meta,
+      0,
+      isAnalogOutput,
+      isAnalogInput,
+      input.analogOptions,
+      input.analogInputOptions,
+    );
+  }
 
-  buf[0] = MQTT_OPCODES.ADD_VIRTUAL_SEGMENT;
-  buf[1] = input.virtualPin & 0xff;
-  buf[2] = input.nodeId & 0xff;
-  buf[3] = input.remotePin & 0xff;
-  buf[4] =
-    isAnalogOutput || isAnalogInput
-      ? PIN_STATE_LOW
-      : input.initState
-        ? PIN_STATE_HIGH
-        : PIN_STATE_LOW;
-
-  let offset = 5;
-  buf.set(idBytes, offset);
-  offset += idBytes.length;
-  buf[offset++] = 0;
-  buf.set(typeBytes, offset);
-  offset += typeBytes.length;
-  buf[offset++] = 0;
-
-  writeTrailingSegmentMetadata(
-    buf,
-    offset,
-    isAnalogOutput,
-    isAnalogInput,
-    input.analogOptions,
-    input.analogInputOptions,
-  );
-
-  return buf;
+  return encodeV2SegUpsert(input.virtualPin, idBytes, input.type, meta, {
+    nodeId: input.nodeId,
+    remotePin: input.remotePin,
+  });
 };
 
 export const publishAddVirtualSegmentCommand = (input: AddVirtualSegmentCommand): boolean => {
@@ -341,22 +296,14 @@ export const buildUpdateAnalogInputConfigFrame = (
     adcResolution: includeResolution ? clampAdcResolution(config.adcResolution) : undefined,
   });
 
-  const buf = new Uint8Array(
-    includeResolution ? ANALOG_INPUT_CONFIG_WITH_RES_SIZE : ANALOG_INPUT_CONFIG_BASE_SIZE,
+  return encodeV2AdcCfg(
+    pin,
+    normalized.adcSampleIntervalMs,
+    normalized.adcDeltaThreshold,
+    normalized.adcHighThreshold,
+    normalized.adcLowThreshold,
+    includeResolution ? normalized.adcResolution : undefined,
   );
-
-  buf[0] = MQTT_OPCODES.UPDATE_ANALOG_INPUT_CONFIG;
-  buf[1] = pin & 0xff;
-  writeUint16LE(buf, 2, normalized.adcSampleIntervalMs);
-  writeUint16LE(buf, 4, normalized.adcDeltaThreshold);
-  writeUint16LE(buf, 6, normalized.adcHighThreshold);
-  writeUint16LE(buf, 8, normalized.adcLowThreshold);
-
-  if (includeResolution) {
-    buf[10] = normalized.adcResolution;
-  }
-
-  return buf;
 };
 
 export const publishUpdateAnalogInputConfigCommand = (
@@ -375,11 +322,7 @@ export const publishUpdateAnalogInputConfigCommand = (
  * Builds the 2-byte Opcode `0x0D` (`READ_ANALOG_INPUT`) binary frame: `[0x0D][pin:u8]`.
  */
 export const buildReadAnalogInputFrame = (pin: number): Uint8Array => {
-  const buf = new Uint8Array(READ_ANALOG_INPUT_BUFFER_SIZE);
-  buf[0] = MQTT_OPCODES.READ_ANALOG_INPUT;
-  buf[1] = pin & 0xff;
-
-  return buf;
+  return encodeV2AdcRead(pin);
 };
 
 export const publishReadAnalogInputCommand = (pin: number): boolean => {
@@ -389,23 +332,10 @@ export const publishReadAnalogInputCommand = (pin: number): boolean => {
 };
 
 export const buildDeleteSegmentFrame = (id: string, pin?: number | string): Uint8Array => {
-  const idBytes = textEncoder.encode(id.slice(0, 31));
-
   const parsedPin =
     pin !== undefined && pin !== null && String(pin).trim() !== "" ? Number(pin) : Number.NaN;
 
-  const hasValidPin = isValidManagedPin(parsedPin);
-
-  const buf = new Uint8Array(1 + idBytes.length + 1 + (hasValidPin ? 1 : 0));
-  buf[0] = MQTT_OPCODES.DELETE_SEGMENT;
-  buf.set(idBytes, 1);
-  buf[1 + idBytes.length] = 0;
-
-  if (hasValidPin) {
-    buf[1 + idBytes.length + 1] = parsedPin & 0xff;
-  }
-
-  return buf;
+  return encodeV2SegDel(id, isValidManagedPin(parsedPin) ? parsedPin : undefined);
 };
 
 export const publishDeleteSegmentCommand = (id: string, pin?: number | string) => {

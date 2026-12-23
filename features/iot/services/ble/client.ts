@@ -2,6 +2,7 @@ import { deviceTelemetryTracker } from "@/lib/iot/safety-boundary/device-telemet
 import { logicalOutput, logicalOutputSnapshot } from "../../utils/outputPolarity";
 import type { HardwareCommandPayload } from "../deviceGatewayAdapter";
 import { getIoTStoreSnapshot } from "../storeBridge";
+import { V2_SYNC_REQ_FRAME } from "../mqtt/wireV2";
 import {
   BLE_MAX_TX_BYTES,
   BleChunkReassembler,
@@ -244,7 +245,7 @@ export async function connectToEsp32Ble(): Promise<string> {
 
     const syncPromise = waitForInitialStateSync(device.deviceId);
 
-    if (!(await sendBleCommand({ command: "get_state" }, false))) {
+    if (!(await sendBleBinaryFrame(V2_SYNC_REQ_FRAME, false))) {
       resolveInitialSyncWaiter(false);
       throw new Error("ارتباط بلوتوث با ESP32 برقرار نشد؛ لطفاً دوباره امتحان کن.");
     }

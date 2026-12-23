@@ -11,7 +11,7 @@ import {
 import { getActiveAuthBackend } from "@/lib/authSessionBridge";
 import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
 import { outputDuty, outputState } from "../utils/outputPolarity";
-import { isBleConnected, sendBleCommand } from "./ble/client";
+import { isBleConnected, sendBleBinaryFrame, sendBleCommand } from "./ble/client";
 import {
   isCloudflareEnabled,
   updateAnalogPinOnCloudflare,
@@ -25,6 +25,13 @@ import {
   publishPinCommand as mqttPublishPin,
 } from "./mqtt/pinPublishers";
 import { MAX_BATCH_ACTIONS } from "./mqtt/protocol";
+import {
+  encodeV2AdcCfg,
+  encodeV2AdcRead,
+  encodeV2BatchSet,
+  encodeV2PinSet,
+  encodeV2PwmSet,
+} from "./mqtt/wireV2";
 import {
   publishReadAnalogInputCommand as mqttReadAnalogInput,
   publishUpdateAnalogInputConfigCommand as mqttUpdateAnalogInputConfig,
@@ -84,7 +91,7 @@ export interface HardwareCommandPayload {
 
 interface LocalWsSocketLike {
   readyState: number;
-  send(data: string): void;
+  send(data: string | ArrayBufferLike | ArrayBufferView): void;
 }
 
 interface LiveDeviceSyncDependencies {
@@ -101,6 +108,7 @@ interface LiveDeviceSyncDependencies {
   getLocalWs?: () => LocalWsSocketLike | null;
   isBleConnected?: () => boolean;
   sendBleCommand?: (payload: HardwareCommandPayload, origin?: CommandOrigin) => Promise<boolean>;
+  sendBleBinaryFrame?: (frame: Uint8Array) => Promise<boolean>;
   publishPinCommand?: (
     pinId: string,
     value: boolean,
@@ -144,6 +152,7 @@ function isWireTimer(value: number | undefined): boolean {
 export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
   private readonly deps: Required<LiveDeviceSyncDependencies>;
   private readonly canWaitForMqtt: { pin: boolean; analog: boolean; batch: boolean };
+  private readonly usesDefaultBleBinary: boolean;
 
   constructor(dependencies: LiveDeviceSyncDependencies = {}) {
     this.canWaitForMqtt = {
@@ -151,6 +160,8 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       analog: dependencies.publishAnalogOutputCommand === undefined,
       batch: dependencies.publishBatchPinCommand === undefined,
     };
+    this.usesDefaultBleBinary =
+      dependencies.sendBleCommand === undefined || dependencies.sendBleBinaryFrame !== undefined;
 
     this.deps = {
       getIsLocalWebSocketConnected:
@@ -161,6 +172,7 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
       isBleConnected: dependencies.isBleConnected ?? isBleConnected,
       sendBleCommand:
         dependencies.sendBleCommand ?? ((payload, _origin) => sendBleCommand(payload)),
+      sendBleBinaryFrame: dependencies.sendBleBinaryFrame ?? ((frame) => sendBleBinaryFrame(frame)),
       publishPinCommand: dependencies.publishPinCommand ?? mqttPublishPin,
       publishAnalogOutputCommand: dependencies.publishAnalogOutputCommand ?? mqttPublishAnalog,
       publishBatchPinCommand: dependencies.publishBatchPinCommand ?? mqttPublishBatch,
@@ -179,6 +191,46 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     };
   }
 
+  private encodePayloadV2(wsPayload: HardwareCommandPayload): Uint8Array | null {
+    if (wsPayload.command === "set_state" && wsPayload.pin !== undefined) {
+      if (wsPayload.value !== undefined) {
+        return encodeV2PwmSet(wsPayload.pin, wsPayload.value, wsPayload.timer);
+      }
+
+      if (wsPayload.state !== undefined) {
+        return encodeV2PinSet(wsPayload.pin, wsPayload.state === 1, wsPayload.timer);
+      }
+    }
+
+    if (wsPayload.command === "batch_state" && wsPayload.actions) {
+      return encodeV2BatchSet(wsPayload.actions);
+    }
+
+    if (wsPayload.command === "read_analog" && wsPayload.pin !== undefined) {
+      return encodeV2AdcRead(wsPayload.pin);
+    }
+
+    if (
+      wsPayload.command === "config_analog_input" &&
+      wsPayload.pin !== undefined &&
+      wsPayload.sint !== undefined &&
+      wsPayload.delta !== undefined &&
+      wsPayload.ath !== undefined &&
+      wsPayload.atl !== undefined
+    ) {
+      return encodeV2AdcCfg(
+        wsPayload.pin,
+        wsPayload.sint,
+        wsPayload.delta,
+        wsPayload.ath,
+        wsPayload.atl,
+        wsPayload.res,
+      );
+    }
+
+    return null;
+  }
+
   private dispatchLocalWebSocketCommand(
     wsPayload: HardwareCommandPayload,
     origin?: CommandOrigin,
@@ -191,7 +243,8 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     }
 
     try {
-      ws.send(JSON.stringify(wsPayload));
+      const binaryFrame = this.encodePayloadV2(wsPayload);
+      ws.send(binaryFrame ?? JSON.stringify(wsPayload));
 
       return "sent";
     } catch (error) {
@@ -206,7 +259,13 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
     mqttSend: () => boolean,
   ): boolean {
     if (this.deps.isBleConnected()) {
-      void this.deps.sendBleCommand(wsPayload);
+      const binaryFrame = this.usesDefaultBleBinary ? this.encodePayloadV2(wsPayload) : null;
+
+      if (binaryFrame) {
+        void this.deps.sendBleBinaryFrame(binaryFrame);
+      } else {
+        void this.deps.sendBleCommand(wsPayload);
+      }
 
       return true;
     }
@@ -226,7 +285,13 @@ export class LiveDeviceSyncAdapter implements IDeviceSyncPort {
   ): Promise<boolean> {
     // An unsuccessful write may have partially reached the device. Never retry it on
     // another transport without a protocol-level idempotency/acknowledgement guarantee.
-    if (this.deps.isBleConnected()) return this.deps.sendBleCommand(wsPayload, origin);
+    if (this.deps.isBleConnected()) {
+      const binaryFrame = this.usesDefaultBleBinary ? this.encodePayloadV2(wsPayload) : null;
+
+      return binaryFrame
+        ? this.deps.sendBleBinaryFrame(binaryFrame)
+        : this.deps.sendBleCommand(wsPayload, origin);
+    }
 
     const wsResult = this.dispatchLocalWebSocketCommand(wsPayload, origin);
 
