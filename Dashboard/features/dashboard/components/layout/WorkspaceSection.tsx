@@ -41,7 +41,7 @@ import {
   useBridgeAuthUser,
   useIoTStore,
 } from "@/features/iot";
-import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
+import { canBridgeUserEditHardwareConfig, canBridgeUserUseVoice } from "@/lib/authSessionBridge";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { EASE_OUT } from "@/lib/ease";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
@@ -159,6 +159,15 @@ const OtaSection = createRetryableLazy(() => import("@/features/settings/public/
 const AndroidPlatformSection = createRetryableLazy(
   () => import("@/features/settings/public/AndroidPlatformSection"),
   {
+    loading: <FormPanelSkeleton />,
+  },
+);
+
+// Android-only Voice AI tab: client-only and never rendered on Web or iOS.
+const VoiceCommandsTab = createRetryableLazy(
+  () => import("@/features/settings/public/VoiceCommandsAndroidSection"),
+  {
+    clientOnly: true,
     loading: <FormPanelSkeleton />,
   },
 );
@@ -786,6 +795,8 @@ const ActiveSettingsPanel = React.memo(function ActiveSettingsPanel({
       return <StabilitySection />;
     case "android":
       return <AndroidPlatformSection />;
+    case "voice":
+      return isAndroidNative ? <VoiceCommandsTab /> : null;
     case "updates":
       return <OtaSection />;
     default:
@@ -804,13 +815,16 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
 
+  const canUseVoice = canBridgeUserUseVoice(bridgeUser);
+
   const visibleSettingsTabs = useMemo(
     () =>
       getVisibleSettingsTabs({
         canEditHardware,
         isAndroidNative,
+        canUseVoice,
       }),
-    [canEditHardware, isAndroidNative],
+    [canEditHardware, canUseVoice, isAndroidNative],
   );
 
   // Web members without the Updates tab still get the install action, never the updater.
