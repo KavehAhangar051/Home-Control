@@ -72,6 +72,7 @@ enum class BusKind : uint8_t {
   Uart = 0,
   I2c = 1,
   Spi = 2,
+  Ir = 3,
 };
 
 enum class UartFrameMode : uint8_t {
@@ -91,6 +92,8 @@ enum class BusCodeEncoding : uint8_t {
   AsciiText = 1,
   I2cReg = 2,
   SpiXfer = 3,
+  IrNec = 4,
+  IrRaw = 5,
 };
 
 enum class BusMatchMode : uint8_t {
@@ -245,6 +248,18 @@ struct BusSendRequestEvent {
 struct BusConfigChangedEvent {
   static constexpr const char* Name = "bus.config_changed";
   uint8_t reasonCode; // 1=bus, 2=code, 3=rule
+};
+
+/**
+ * @struct IrFrameLearnedEvent
+ * @brief Broadcasts captured IR frame hex to Dashboard for one-click IR Learn (no manual HEX lookup).
+ */
+struct IrFrameLearnedEvent {
+  static constexpr const char* Name = "bus.ir_learned";
+  uint8_t busId;
+  uint8_t encoding; // 4=IrNec, 5=IrRaw
+  uint16_t payloadLen;
+  const uint8_t* data;
 };
 
 } // namespace uniuno

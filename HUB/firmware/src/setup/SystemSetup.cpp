@@ -12,6 +12,7 @@
 #include <parsers/BusParsers.h>
 #include <AchaemenidBus.h>
 #include <NvsBusStorage.h>
+#include <LocalWsOtaManager.h>
 #include <core/WebSocketClient.h>
 #include <core/WebSocketServer.h>
 #include <RuleEngine.h>
@@ -261,7 +262,30 @@ void setupWebSocket() {
 #endif
 
   if (wsServer != nullptr) {
+#if ACHAEMENID_TARGET_ESP32S3
+    static uniuno::LocalWsOtaManager* localWsOta = uniuno::psramNew<uniuno::LocalWsOtaManager>();
+#else
+    static uniuno::LocalWsOtaManager localWsOtaInstance;
+    static uniuno::LocalWsOtaManager* localWsOta = &localWsOtaInstance;
+#endif
+    if (localWsOta != nullptr) {
+      localWsOta->attach(
+          &executor,
+          [](void*, const char* json, size_t len) {
+            if (wsServer != nullptr) {
+              wsServer->broadcastState(json, len);
+            }
+          },
+          nullptr);
+    }
+
     wsServer->setBinaryHandler([](const uint8_t* payload, size_t len) {
+      if (payload != nullptr && len > 0U && uniuno::LocalWsOtaManager::isOtaOpcode(payload[0])) {
+        if (localWsOta != nullptr) {
+          localWsOta->handleFrame(payload, len);
+        }
+        return;
+      }
       if (mqttDispatcher != nullptr) {
         mqttDispatcher->handlePayload(payload, len, &eventBus);
       }
@@ -383,6 +407,25 @@ void setupBusEngine() {
       if (busEngine != nullptr && evt != nullptr) {
         busEngine->enqueueSendCode(evt->busId, evt->codeId);
       }
+    });
+    eventBus.on<uniuno::IrFrameLearnedEvent>([](const uniuno::IrFrameLearnedEvent* evt) {
+      if (wsServer == nullptr || evt == nullptr || evt->data == nullptr || evt->payloadLen == 0U) {
+        return;
+      }
+      static constexpr char kHex[] = "0123456789ABCDEF";
+      char msg[576];
+      const int head = std::snprintf(msg, sizeof(msg), "{\"type\":\"ir_learned\",\"busId\":%u,\"enc\":%u,\"hex\":\"",
+                                     evt->busId, evt->encoding);
+      if (head <= 0) return;
+      size_t pos = static_cast<size_t>(head);
+      for (uint16_t i = 0U; i < evt->payloadLen && (pos + 4U) < sizeof(msg); ++i) {
+        msg[pos++] = kHex[(evt->data[i] >> 4) & 0x0FU];
+        msg[pos++] = kHex[evt->data[i] & 0x0FU];
+      }
+      msg[pos++] = '"';
+      msg[pos++] = '}';
+      msg[pos] = '\0';
+      wsServer->broadcastState(msg, pos);
     });
     eventBus.on<uniuno::BusConfigChangedEvent>([](const uniuno::BusConfigChangedEvent*) {
       if (s_busSaveTask.isValid()) {

@@ -6,24 +6,19 @@
 #include <Optimization/XtensaPinAsm.h>
 #include <Timer/TimerHandle.h>
 
-static constexpr size_t MAX_TIMER_MAP_ENTRIES = 64;
-
-struct TimerPinMapEntry {
-  uniuno::TimerId id;
-  int8_t pin;
-};
+static constexpr size_t MAX_TIMER_MAP_ENTRIES = 32;
 
 /**
- * @brief Manages timer handles associated with each hardware pin.
- * Includes O(1) reverse lookup tables (Timer ID -> Pin) with Xtensa `nsau`
- * active-slot fallback scanning and coherent LUT cleanup on removal/rule updates.
+ * @brief Manages compact TimerId fields associated with each hardware pin.
+ * Uses 1-byte pin LUTs (64 B total vs 1,024 B) with O(1) generation verification
+ * against the entry's stored TimerId and a single cached ITimer* pointer.
  */
 class PinTimerManager {
 public:
-  explicit PinTimerManager(PinRegistry& registry) : _registry(registry) {
+  explicit PinTimerManager(PinRegistry& registry) : _registry(registry), _timer(nullptr) {
     for (size_t i = 0; i < MAX_TIMER_MAP_ENTRIES; ++i) {
-      _ruleTimerMap[i] = {uniuno::INVALID_TIMER_ID, -1};
-      _holdTimerMap[i] = {uniuno::INVALID_TIMER_ID, -1};
+      _ruleTimerPins[i] = -1;
+      _holdTimerPins[i] = -1;
     }
   }
 
@@ -39,84 +34,73 @@ public:
 
   HOT_PATH FORCE_INLINE uniuno::TimerHandle getTimerIdByPin(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return LIKELY(entry != nullptr) ? entry->autoOffTimer : uniuno::TimerHandle();
+    return LIKELY(entry != nullptr) ? makeHandle(entry->autoOffTimerId) : uniuno::TimerHandle();
   }
 
   HOT_PATH FORCE_INLINE void setTimerIdByPin(int pin, uniuno::TimerHandle timer) {
     PinEntry* entry = _registry.getEntryByPin(pin);
-    if (LIKELY(entry != nullptr)) entry->autoOffTimer = timer;
+    if (LIKELY(entry != nullptr)) {
+      cacheTimerPtr(timer);
+      entry->autoOffTimerId = timer.getId();
+    }
   }
 
   HOT_PATH FORCE_INLINE uniuno::TimerHandle getCloudSyncTimerIdByPin(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return LIKELY(entry != nullptr) ? entry->cloudSyncTimer : uniuno::TimerHandle();
+    return LIKELY(entry != nullptr) ? makeHandle(entry->cloudSyncTimerId) : uniuno::TimerHandle();
   }
 
   HOT_PATH FORCE_INLINE void setCloudSyncTimerIdByPin(int pin, uniuno::TimerHandle timer) {
     PinEntry* entry = _registry.getEntryByPin(pin);
-    if (LIKELY(entry != nullptr)) entry->cloudSyncTimer = timer;
+    if (LIKELY(entry != nullptr)) {
+      cacheTimerPtr(timer);
+      entry->cloudSyncTimerId = timer.getId();
+    }
   }
 
   HOT_PATH FORCE_INLINE uniuno::TimerHandle getRuleActionTimerIdByPin(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return LIKELY(entry != nullptr) ? entry->ruleActionTimer : uniuno::TimerHandle();
+    return LIKELY(entry != nullptr) ? makeHandle(entry->ruleActionTimerId) : uniuno::TimerHandle();
   }
 
   HOT_PATH FORCE_INLINE void setRuleActionTimerIdByPin(int pin, uniuno::TimerHandle timer) {
     PinEntry* entry = _registry.getEntryByPin(pin);
     if (LIKELY(entry != nullptr)) {
-      if (entry->ruleActionTimer.getId() != uniuno::INVALID_TIMER_ID) {
-        const uint16_t oldIdx = entry->ruleActionTimer.getId().getIndex();
-        if (LIKELY(oldIdx < MAX_TIMER_MAP_ENTRIES)) {
-          _ruleTimerMap[oldIdx].id = uniuno::INVALID_TIMER_ID;
-          _ruleTimerMap[oldIdx].pin = -1;
-        }
-      }
-      entry->ruleActionTimer = timer;
-      if (timer.getId() != uniuno::INVALID_TIMER_ID) {
-        const uint16_t newIdx = timer.getId().getIndex();
-        if (LIKELY(newIdx < MAX_TIMER_MAP_ENTRIES)) {
-          _ruleTimerMap[newIdx].id = timer.getId();
-          _ruleTimerMap[newIdx].pin = static_cast<int8_t>(pin);
-        }
-      }
+      cacheTimerPtr(timer);
+      updateTimerLut(_ruleTimerPins, entry->ruleActionTimerId, timer.getId(), pin);
     }
   }
 
   HOT_PATH FORCE_INLINE uniuno::TimerHandle getHoldTimerIdByPin(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return LIKELY(entry != nullptr) ? entry->holdTimer : uniuno::TimerHandle();
+    return LIKELY(entry != nullptr) ? makeHandle(entry->holdTimerId) : uniuno::TimerHandle();
   }
 
   HOT_PATH FORCE_INLINE void setHoldTimerIdByPin(int pin, uniuno::TimerHandle timer) {
     PinEntry* entry = _registry.getEntryByPin(pin);
     if (LIKELY(entry != nullptr)) {
-      if (entry->holdTimer.getId() != uniuno::INVALID_TIMER_ID) {
-        const uint16_t oldIdx = entry->holdTimer.getId().getIndex();
-        if (LIKELY(oldIdx < MAX_TIMER_MAP_ENTRIES)) {
-          _holdTimerMap[oldIdx].id = uniuno::INVALID_TIMER_ID;
-          _holdTimerMap[oldIdx].pin = -1;
-        }
-      }
-      entry->holdTimer = timer;
-      if (timer.getId() != uniuno::INVALID_TIMER_ID) {
-        const uint16_t newIdx = timer.getId().getIndex();
-        if (LIKELY(newIdx < MAX_TIMER_MAP_ENTRIES)) {
-          _holdTimerMap[newIdx].id = timer.getId();
-          _holdTimerMap[newIdx].pin = static_cast<int8_t>(pin);
-        }
-      }
+      cacheTimerPtr(timer);
+      updateTimerLut(_holdTimerPins, entry->holdTimerId, timer.getId(), pin);
     }
   }
 
   HOT_PATH FORCE_INLINE uniuno::TimerHandle getDoubleClickTimerIdByPin(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return LIKELY(entry != nullptr) ? entry->doubleClickTimer : uniuno::TimerHandle();
+    return LIKELY(entry != nullptr) ? makeHandle(entry->doubleClickTimerId) : uniuno::TimerHandle();
   }
 
   HOT_PATH FORCE_INLINE void setDoubleClickTimerIdByPin(int pin, uniuno::TimerHandle timer) {
     PinEntry* entry = _registry.getEntryByPin(pin);
-    if (LIKELY(entry != nullptr)) entry->doubleClickTimer = timer;
+    if (LIKELY(entry != nullptr)) {
+      cacheTimerPtr(timer);
+      entry->doubleClickTimerId = timer.getId();
+    }
+  }
+
+  HOT_PATH FORCE_INLINE unsigned long getRemainingMs(uniuno::TimerId id) const {
+    return (id != uniuno::INVALID_TIMER_ID && _timer != nullptr)
+               ? uniuno::TimerHandle(_timer, id, false).getRemainingMs()
+               : 0UL;
   }
 
   /**
@@ -125,7 +109,7 @@ public:
   void clearEntryTimers(PinEntry* entry);
 
   /**
-   * @brief Cancel hold + double-click timers on rule update while keeping _holdTimerMap coherent.
+   * @brief Cancel hold + double-click timers on rule update while keeping _holdTimerPins coherent.
    */
   void clearRuleTimersOnUpdate(PinEntry* entry);
 
@@ -133,9 +117,43 @@ public:
   int findPinByHoldTimerId(uniuno::TimerId timerId) const;
 
 private:
+  FORCE_INLINE void cacheTimerPtr(const uniuno::TimerHandle& handle) {
+    if (handle.getTimer() != nullptr) {
+      _timer = handle.getTimer();
+    }
+  }
+
+  FORCE_INLINE uniuno::TimerHandle makeHandle(uniuno::TimerId id) const {
+    return (id != uniuno::INVALID_TIMER_ID && _timer != nullptr) ? uniuno::TimerHandle(_timer, id, false)
+                                                                 : uniuno::TimerHandle();
+  }
+
+  FORCE_INLINE static void clearLutSlot(int8_t* lut, uniuno::TimerId id) {
+    if (id != uniuno::INVALID_TIMER_ID) {
+      const uint16_t idx = id.getIndex();
+      if (LIKELY(idx < MAX_TIMER_MAP_ENTRIES)) {
+        lut[idx] = -1;
+      }
+    }
+  }
+
+  FORCE_INLINE static void updateTimerLut(int8_t* lut, uniuno::TimerId& field, uniuno::TimerId nextId, int pin) {
+    clearLutSlot(lut, field);
+    field = nextId;
+    if (nextId != uniuno::INVALID_TIMER_ID) {
+      const uint16_t newIdx = nextId.getIndex();
+      if (LIKELY(newIdx < MAX_TIMER_MAP_ENTRIES)) {
+        lut[newIdx] = static_cast<int8_t>(pin);
+      }
+    }
+  }
+
+  void cancelId(uniuno::TimerId& id);
+
   PinRegistry& _registry;
-  TimerPinMapEntry _ruleTimerMap[MAX_TIMER_MAP_ENTRIES];
-  TimerPinMapEntry _holdTimerMap[MAX_TIMER_MAP_ENTRIES];
+  uniuno::ITimer* _timer;
+  int8_t _ruleTimerPins[MAX_TIMER_MAP_ENTRIES];
+  int8_t _holdTimerPins[MAX_TIMER_MAP_ENTRIES];
 };
 
 #endif // PIN_TIMER_MANAGER_H

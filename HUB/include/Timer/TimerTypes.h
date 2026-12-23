@@ -14,7 +14,8 @@
 #include "TimerConfig.h"
 
 #include "Optimization/FastFunction.h"
-template <typename Sig> using TimerCallback = uniuno::FastFunction<Sig>;
+// Right-sized SBO (32 B inline = 48 B total on ESP32-S3, fits BusRuleMatcher captures with zero heap).
+template <typename Sig> using TimerCallback = uniuno::FastFunction<Sig, 32>;
 
 namespace uniuno {
 
@@ -60,31 +61,26 @@ struct TimerNode {
   TimerId id;                 ///< Unique timer identifier
   unsigned long next_call_ms; ///< Absolute time for next execution
   unsigned long interval_ms;  ///< Periodic interval (0 for one-shot timeout)
+  unsigned long remaining_ms; ///< Remaining time when paused
+  int repeat_count;           ///< Remaining repeats (-1 = infinite, positive values = repeats)
 
   TimerState state = TimerState::Inactive; ///< Current lifecycle state
-  bool is_interval;                        ///< Type indicator (true = interval, false = timeout)
-  int repeat_count;                        ///< Remaining repeats (-1 = infinite, positive values = repeats)
-  unsigned long remaining_ms;              ///< Remaining time when paused
-
-  /// @brief Reentrancy requests made while state == Processing.
-  /// Set by pause()/remove() called from inside the node's own callback; the
-  /// process() loop honors them once the callback returns. This closes the old
-  /// "pause(id) silently fails during callback" bug.
-  bool pause_requested = false;
-  bool remove_requested = false;
-
-  /// @brief No longer tracks array index, uses lazy evaluation or O(N) lookup.
+  bool is_interval = false;                ///< Type indicator (true = interval, false = timeout)
+  bool pause_requested = false;            ///< Reentrancy pause request while Processing
+  bool remove_requested = false;           ///< Reentrancy remove request while Processing
+  int8_t heap_idx = -1;                    ///< Direct index into active_timers_ min-heap (O(log N) cancel)
 
   void reset(TimerId _id, unsigned long _next_call, unsigned long _interval, bool _is_interval, int _repeats) {
     id = _id;
     next_call_ms = _next_call;
     interval_ms = _interval;
+    remaining_ms = 0;
+    repeat_count = _repeats;
     state = TimerState::Active;
     is_interval = _is_interval;
-    repeat_count = _repeats;
-    remaining_ms = 0;
     pause_requested = false;
     remove_requested = false;
+    heap_idx = -1;
 #ifdef TIMER_ENABLE_INTERVAL_UNTIL
     is_until = false;
 #endif

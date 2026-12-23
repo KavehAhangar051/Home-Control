@@ -10,6 +10,7 @@
 #define ACHAEMENID_BUS_ENGINE_H
 
 #include "BusDrivers.h"
+#include "BusIrDriver.h"
 #include "BusPayloadArena.h"
 #include "BusRuleMatcher.h"
 #include "BusTypes.h"
@@ -80,6 +81,7 @@ private:
 
   BusConfig buses_[ACHAEMENID_BUS_MAX_BUSES]{};
   BusDriverSlot drivers_[ACHAEMENID_BUS_MAX_BUSES]{};
+  BusIrState* irStates_[ACHAEMENID_BUS_MAX_BUSES]{};
   uint32_t busRxCodeMask_[ACHAEMENID_BUS_MAX_BUSES]{};
   uint32_t busPollCodeMask_[ACHAEMENID_BUS_MAX_BUSES]{};
   uint8_t uartUnitUsedMask_ = 0U;

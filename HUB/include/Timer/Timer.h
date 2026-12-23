@@ -582,9 +582,9 @@ private:
   friend class TimerHandle;
 };
 
-class Timer : public TimerBase<64> {
+class Timer : public TimerBase<32> {
 public:
-  using TimerBase<64>::TimerBase;
+  using TimerBase<32>::TimerBase;
 };
 
 } // namespace uniuno

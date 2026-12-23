@@ -82,8 +82,7 @@ bool PinManager::addSegment(const char* id, SegmentType type, int pin, int autoO
     entry->hasGpio = true;
   }
 
-  strncpy(entry->segmentId, id, sizeof(entry->segmentId) - 1);
-  entry->segmentId[sizeof(entry->segmentId) - 1] = '\0';
+  _registry.setSegmentId(slot, id);
   entry->type = type;
   entry->pinNumber = static_cast<int8_t>(pin);
   entry->autoOffDelay = static_cast<uint16_t>(autoOffDelay < 0 ? 0 : autoOffDelay);
@@ -171,7 +170,8 @@ bool PinManager::upsertSegment(const char* id, SegmentType type, int pin, int au
   if (existingPinIdx >= 0) {
     const PinEntry* existing = _registry.getEntryByIndexConst(existingPinIdx);
     if (existing) {
-      INFOF("[PinManager] Replacing existing segment '%s' on pin %d with id '%s'", existing->segmentId, pin, id);
+      INFOF("[PinManager] Replacing existing segment '%s' on pin %d with id '%s'",
+            _registry.getSegmentId(existingPinIdx), pin, id);
     }
     removeSegmentByIndex(existingPinIdx);
   }
@@ -232,8 +232,7 @@ bool PinManager::addVirtualSegment(const char* id, SegmentType type, int virtual
 
   const uint8_t clampedPwmRes =
       static_cast<uint8_t>(uniuno::xtensa_asm::asm_clamp_u16(pwmResolution, MIN_PWM_RESOLUTION, MAX_PWM_RESOLUTION));
-  const uint16_t clampedPwmFreq =
-      uniuno::xtensa_asm::asm_clamp_u16(pwmFrequency, MIN_PWM_FREQUENCY, MAX_PWM_FREQUENCY);
+  const uint16_t clampedPwmFreq = uniuno::xtensa_asm::asm_clamp_u16(pwmFrequency, MIN_PWM_FREQUENCY, MAX_PWM_FREQUENCY);
   const uint8_t clampedAdcRes =
       static_cast<uint8_t>(uniuno::xtensa_asm::asm_clamp_u16(adcResolution, MIN_ADC_RESOLUTION, MAX_ADC_RESOLUTION));
   const uint16_t maxAdcVal = static_cast<uint16_t>((1UL << clampedAdcRes) - 1UL);
@@ -266,8 +265,7 @@ bool PinManager::addVirtualSegment(const char* id, SegmentType type, int virtual
   entry->virt.adcHighThreshold = clampedAth;
   entry->virt.adcLowThreshold = clampedAtl;
 
-  strncpy(entry->segmentId, id, sizeof(entry->segmentId) - 1);
-  entry->segmentId[sizeof(entry->segmentId) - 1] = '\0';
+  _registry.setSegmentId(slot, id);
   entry->type = type;
   entry->pinNumber = static_cast<int8_t>(virtualPin);
   entry->autoOffDelay = static_cast<uint16_t>(autoOffDelay < 0 ? 0 : autoOffDelay);
@@ -384,8 +382,7 @@ bool PinManager::addModuleChannelSegment(const char* id, SegmentType type, int v
   entry->remotePin = channel;
   entry->virt = VirtualPinState{};
 
-  strncpy(entry->segmentId, id, sizeof(entry->segmentId) - 1);
-  entry->segmentId[sizeof(entry->segmentId) - 1] = '\0';
+  _registry.setSegmentId(slot, id);
   entry->type = SegmentType::Output;
   entry->pinNumber = static_cast<int8_t>(virtualPin);
   entry->autoOffDelay = static_cast<uint16_t>(autoOffDelay < 0 ? 0 : autoOffDelay);
@@ -463,8 +460,8 @@ bool PinManager::removeSegmentByIndex(int idx) {
   PinEntry* entry = _registry.getEntryByIndex(idx);
   if (UNLIKELY(!entry || !entry->active)) return false;
 
-  char removedId[sizeof(entry->segmentId)];
-  strncpy(removedId, entry->segmentId, sizeof(removedId) - 1);
+  char removedId[32];
+  strncpy(removedId, _registry.getSegmentId(idx), sizeof(removedId) - 1);
   removedId[sizeof(removedId) - 1] = '\0';
   const int removedPin = entry->pinNumber;
   const bool wasVirtual = entry->isVirtual;
@@ -500,7 +497,7 @@ bool PinManager::removeSegmentByIndex(int idx) {
   entry->nodeId = AUX_NODE_ID_LOCAL;
   entry->remotePin = REMOTE_PIN_UNSET;
   entry->type = SegmentType::Output;
-  entry->segmentId[0] = '\0';
+  _registry.clearSegmentId(idx);
   entry->autoOffDelay = 0;
   entry->lastInputState = false;
   entry->pendingRuleActionState = false;
@@ -560,7 +557,7 @@ bool PinManager::removeSegmentByIdOrPin(const char* id, int fallbackPin) {
     if (pinIdx >= 0) {
       const PinEntry* entry = _registry.getEntryByIndexConst(pinIdx);
       WARNINGF("[PinManager] Segment '%s' not found; resolved via fallback pin %d (stored id='%s').", id ? id : "",
-               fallbackPin, entry ? entry->segmentId : "");
+               fallbackPin, entry ? _registry.getSegmentId(pinIdx) : "");
       return removeSegmentByIndex(pinIdx);
     }
   }
@@ -572,7 +569,7 @@ bool PinManager::removeSegmentByIdOrPin(const char* id, int fallbackPin) {
       if (pinIdx >= 0) {
         const PinEntry* entry = _registry.getEntryByIndexConst(pinIdx);
         WARNINGF("[PinManager] Canonical segment '%s' not found; resolved via pin %d (stored id='%s').", id,
-                 canonicalPin, entry ? entry->segmentId : "");
+                 canonicalPin, entry ? _registry.getSegmentId(pinIdx) : "");
         return removeSegmentByIndex(pinIdx);
       }
     }
@@ -672,9 +669,10 @@ bool PinManager::updateAnalogInputConfigByPin(int pin, uint16_t sampleIntervalMs
     entry->virt.adcDeltaThreshold =
         uniuno::xtensa_asm::asm_clamp_u16(deltaThreshold, MIN_ADC_DELTA_THRESHOLD, maxAdcVal);
     entry->virt.adcHighThreshold = uniuno::xtensa_asm::asm_clamp_u16(highThreshold, 0U, maxAdcVal);
-    entry->virt.adcLowThreshold = (entry->virt.adcHighThreshold == 0U)
-                                      ? 0U
-                                      : uniuno::xtensa_asm::asm_clamp_u16(lowThreshold, 0U, entry->virt.adcHighThreshold);
+    entry->virt.adcLowThreshold =
+        (entry->virt.adcHighThreshold == 0U)
+            ? 0U
+            : uniuno::xtensa_asm::asm_clamp_u16(lowThreshold, 0U, entry->virt.adcHighThreshold);
     INFOF("[PinManager] Updated virtual analog_input pin=%d (%u-bit sint=%ums delta=%u ath=%u atl=%u)", pin,
           entry->virt.adcResolution, entry->virt.adcSampleIntervalMs, entry->virt.adcDeltaThreshold,
           entry->virt.adcHighThreshold, entry->virt.adcLowThreshold);

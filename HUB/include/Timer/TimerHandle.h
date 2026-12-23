@@ -65,6 +65,8 @@ public:
    */
   TimerId getId() const { return id_; }
 
+  ITimer* getTimer() const { return timer_; }
+
   /**
    * @brief Check if this is an interval timer
    * @return true if interval, false if timeout
