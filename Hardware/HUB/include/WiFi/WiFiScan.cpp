@@ -26,6 +26,7 @@
 #include "WiFiGeneric.h"
 #include "WiFiScan.h"
 #include "WiFiAsm.h"
+#include <Optimization/PsramAlloc.h>
 #if SOC_WIFI_SUPPORTED || CONFIG_ESP_HOSTED_ENABLED
 
 extern "C" {
@@ -51,15 +52,11 @@ uint32_t WiFiScanClass::_scanActiveMinTime = 100;
 
 void* WiFiScanClass::_scanResult = nullptr;
 
-// Zero-heap SRAM scan pool for up to 16 discovered APs (~1.4 KB), avoiding calloc/free churn
-static constexpr uint16_t kStaticScanPoolCap = 16;
-static wifi_ap_record_t s_staticScanPool[kStaticScanPoolCap];
+// Allocate scan results on demand in PSRAM (with internal DRAM fallback) to keep 0 B static SRAM.
 static portMUX_TYPE s_scanMux = portMUX_INITIALIZER_UNLOCKED;
 
 static void freeScanBuffer(void* ptr) {
-  if (ptr && ptr != s_staticScanPool) {
-    free(ptr);
-  }
+  uniuno::psramFree(ptr);
 }
 
 void WiFiScanClass::setScanTimeout(uint32_t ms) {
@@ -135,7 +132,7 @@ void WiFiScanClass::_scanDone() {
     return; // Ignore if not scanning, scan was started by other
   }
 
-  // Detach any previous scan buffer before touching s_staticScanPool or heap (free strictly outside critical section)
+  // Detach any previous scan buffer before allocating or freeing (free strictly outside critical section)
   void* oldBuf = nullptr;
   portENTER_CRITICAL(&s_scanMux);
   oldBuf = WiFiScanClass::_scanResult;
@@ -147,11 +144,7 @@ void WiFiScanClass::_scanDone() {
   uint16_t apCount = 0;
   void* newBuf = nullptr;
   if (esp_wifi_scan_get_ap_num(&apCount) == ESP_OK && apCount > 0U) {
-    if (apCount <= kStaticScanPoolCap) {
-      newBuf = s_staticScanPool;
-    } else {
-      newBuf = calloc(apCount, sizeof(wifi_ap_record_t));
-    }
+    newBuf = uniuno::psramPreferMalloc(static_cast<size_t>(apCount) * sizeof(wifi_ap_record_t));
 
     if (!newBuf) {
       apCount = 0;

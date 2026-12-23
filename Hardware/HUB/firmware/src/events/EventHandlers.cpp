@@ -220,8 +220,14 @@ __attribute__((noinline)) static void scheduleAutoOffTimer(int pin, int delay) {
 #endif
 }
 
-static void applyPinChangeRequest(int pin, bool state, int16_t analogValue, int autoOffSec,
-                                  PinStateChangeOrigin origin) {
+#if defined(ESP32) && defined(IRAM_ATTR)
+#define EVENT_HANDLER_IRAM IRAM_ATTR
+#else
+#define EVENT_HANDLER_IRAM
+#endif
+
+static EVENT_HANDLER_IRAM void applyPinChangeRequest(int pin, bool state, int16_t analogValue, int autoOffSec,
+                                                     PinStateChangeOrigin origin) {
   if (UNLIKELY(lightingEffects.hasActive())) {
     lightingEffects.stopPin(pin, false);
   }
@@ -281,7 +287,8 @@ static void applyPinChangeRequest(int pin, bool state, int16_t analogValue, int 
 }
 
 // Direct zero-EventBus entry point invoked by WireV2Dispatcher for opcodes 0x80..0x83.
-static void handleHotPinCommand(int pin, bool state, int16_t analogValue, int autoOffSec, uint8_t origin) {
+static EVENT_HANDLER_IRAM void handleHotPinCommand(int pin, bool state, int16_t analogValue, int autoOffSec,
+                                                   uint8_t origin) {
   if (UNLIKELY(pinManager.getIsHandledByPin(pin))) {
     WARNINGF("[Event] Pin %d is currently handled by a Rule. Ignoring external request.", pin);
     return;

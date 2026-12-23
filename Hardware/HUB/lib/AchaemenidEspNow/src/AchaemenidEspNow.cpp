@@ -7,6 +7,13 @@
 #include <cstring>
 #include <esp_heap_caps.h>
 #include <esp_system.h>
+#include <esp_attr.h>
+
+#if defined(IRAM_ATTR)
+#define ESPNOW_IRAM IRAM_ATTR
+#else
+#define ESPNOW_IRAM
+#endif
 
 namespace uniuno {
 
@@ -106,11 +113,11 @@ AsyncState AchaemenidEspNow::maintTaskThunk(void* ctx) {
 }
 
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
-void AchaemenidEspNow::onRecvStatic(const esp_now_recv_info_t* info, const uint8_t* data, int len) {
+ESPNOW_IRAM void AchaemenidEspNow::onRecvStatic(const esp_now_recv_info_t* info, const uint8_t* data, int len) {
   if (UNLIKELY(info == nullptr)) return;
   const uint8_t* srcMac = info->src_addr;
 #else
-void AchaemenidEspNow::onRecvStatic(const uint8_t* srcMac, const uint8_t* data, int len) {
+ESPNOW_IRAM void AchaemenidEspNow::onRecvStatic(const uint8_t* srcMac, const uint8_t* data, int len) {
 #endif
   AchaemenidEspNow* inst = s_instance_;
   if (UNLIKELY(inst == nullptr || inst->rxQueue_ == nullptr || srcMac == nullptr || data == nullptr)) return;
@@ -352,7 +359,7 @@ bool AchaemenidEspNow::sendStateSync(uint8_t nodeId) {
   return esp_now_send(node->mac, reinterpret_cast<const uint8_t*>(&sync), bytes) == ESP_OK;
 }
 
-bool AchaemenidEspNow::sendPinCommand(const VirtualPinCommandEvent& cmd) {
+ESPNOW_IRAM bool AchaemenidEspNow::sendPinCommand(const VirtualPinCommandEvent& cmd) {
   if (!ensureStarted() || !isValidAuxNodeId(cmd.nodeId) || isZeroMac(cmd.mac)) return false;
   if (!ensurePeerAdded(cmd.mac)) return false;
 
@@ -373,7 +380,7 @@ bool AchaemenidEspNow::sendPinCommand(const VirtualPinCommandEvent& cmd) {
   return true;
 }
 
-void AchaemenidEspNow::processRxQueue() {
+ESPNOW_IRAM void AchaemenidEspNow::processRxQueue() {
   if (UNLIKELY(pendingRadioSync_.exchange(false, std::memory_order_acq_rel))) {
     onRadioChannelOrModeChanged();
   }

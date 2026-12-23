@@ -179,14 +179,15 @@ local_includes = [
     os.path.join(include_dir, "ESP_NOW"),
     os.path.normpath(os.path.join(project_dir, "..", "Shared")),
 ]
-# In hybrid `arduino, espidf` mode, ESP-IDF's arduino component compiles WiFi/Network/NetworkClientSecure
-# directly into libarduino.a; only inject vendored Core v3 overrides on pure-Arduino builds.
-if is_core3 and not is_hybrid_espidf:
-    local_includes.extend([
+# Always prepend vendored Core v3/v4 overrides so both pure-Arduino and hybrid ESP-IDF builds
+# see the exact same headers as the vendored sources substituted in CMakeLists.txt.
+if is_core3:
+    override_includes = [
         os.path.join(include_dir, "WiFi"),
         os.path.join(include_dir, "NetworkCore"),
         os.path.join(include_dir, "NetworkClientSecure"),
-    ])
+    ]
+    env.PrependUnique(CPPPATH=[p for p in override_includes if os.path.isdir(p)])
 
 env.AppendUnique(CPPPATH=[p for p in local_includes if os.path.isdir(p)])
 

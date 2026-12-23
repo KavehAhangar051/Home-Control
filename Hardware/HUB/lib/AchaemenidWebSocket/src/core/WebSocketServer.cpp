@@ -11,6 +11,12 @@
 #endif
 #endif
 
+#if defined(ESP32) && defined(IRAM_ATTR)
+#define WS_SERVER_IRAM IRAM_ATTR
+#else
+#define WS_SERVER_IRAM
+#endif
+
 namespace uniuno {
 
 #if defined(ESP_LWIP_HAS_SOCK_RX_HOOK) && ESP_LWIP_HAS_SOCK_RX_HOOK
@@ -56,9 +62,8 @@ void AchaemenidWebSocketServer::onLwipSocketRx(int fd, void* ctx) {
 void AchaemenidWebSocketServer::attachExecutor(Executor* executor) {
   serverTaskHandle_.cancel();
   if (executor == nullptr) return;
-  serverTaskHandle_ =
-      executor->executeRawEventDriven(&AchaemenidWebSocketServer::serverTaskThunk, this,
-                                      clientCount > 0U ? kWsActivePriority : TaskPriority::Background);
+  serverTaskHandle_ = executor->executeRawEventDriven(&AchaemenidWebSocketServer::serverTaskThunk, this,
+                                                      clientCount > 0U ? kWsActivePriority : TaskPriority::Background);
   if (_isStarted) {
 #if defined(ESP_LWIP_HAS_SOCK_RX_HOOK) && ESP_LWIP_HAS_SOCK_RX_HOOK
     serverTaskHandle_.scheduleAfter(WS_SERVER_FALLBACK_POLL_MS);
@@ -155,7 +160,7 @@ void AchaemenidWebSocketServer::acceptPendingClients() {
   }
 }
 
-void AchaemenidWebSocketServer::pollConnectedClients() {
+WS_SERVER_IRAM void AchaemenidWebSocketServer::pollConnectedClients() {
   const uint8_t prevCount = clientCount;
   for (uint8_t i = 0; i < clientCount;) {
     // Poll directly without a preceding recv(MSG_PEEK) available() probe:
@@ -190,7 +195,7 @@ void AchaemenidWebSocketServer::pollConnectedClients() {
   }
 }
 
-void AchaemenidWebSocketServer::pollAsyncStep() {
+WS_SERVER_IRAM void AchaemenidWebSocketServer::pollAsyncStep() {
   if (UNLIKELY(!_isStarted)) return;
 
   const bool acceptWoken = pendingAccept_.exchange(false, std::memory_order_acquire);
@@ -207,9 +212,8 @@ void AchaemenidWebSocketServer::pollAsyncStep() {
     if (clientCount < WS_SERVER_MAX_CLIENTS) {
 #if defined(__XTENSA__) || defined(ESP32)
       const uint32_t nowCycles = uniuno::xtensa_asm::asm_ccount();
-      if (UNLIKELY(acceptWoken ||
-                   static_cast<uint32_t>(nowCycles - _lastAcceptCycle) >=
-                       uniuno::xtensa_asm::ms_to_cycles(WS_SERVER_ACCEPT_INTERVAL_MS))) {
+      if (UNLIKELY(acceptWoken || static_cast<uint32_t>(nowCycles - _lastAcceptCycle) >=
+                                      uniuno::xtensa_asm::ms_to_cycles(WS_SERVER_ACCEPT_INTERVAL_MS))) {
         acceptPendingClients();
         _lastAcceptCycle = nowCycles;
       }
@@ -296,7 +300,7 @@ void AchaemenidWebSocketServer::broadcastState(const char* stateJson, size_t len
   }
 }
 
-void AchaemenidWebSocketServer::broadcastBinary(const uint8_t* data, size_t len) {
+WS_SERVER_IRAM void AchaemenidWebSocketServer::broadcastBinary(const uint8_t* data, size_t len) {
   if (UNLIKELY(data == nullptr || len == 0U || clientCount == 0U)) return;
   const char* raw = reinterpret_cast<const char*>(data);
   for (uint8_t i = 0; i < clientCount; ++i) {

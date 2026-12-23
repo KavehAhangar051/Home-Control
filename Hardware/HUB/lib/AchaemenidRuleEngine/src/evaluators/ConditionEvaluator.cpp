@@ -1,11 +1,18 @@
 #include "ConditionEvaluator.h"
 #include <Optimization/XtensaRuleAsm.h>
 
+#if defined(ESP32) && defined(IRAM_ATTR)
+#define COND_EVAL_IRAM IRAM_ATTR
+#else
+#define COND_EVAL_IRAM
+#endif
+
 namespace uniuno {
 namespace rules {
 
-HOT_PATH bool ConditionEvaluator::evaluateSingleWithTime(const RuleCondition& cond, const PinManager* pinManager,
-                                                         uint32_t& cachedNowMs, bool& hasNowMs) {
+HOT_PATH COND_EVAL_IRAM bool ConditionEvaluator::evaluateSingleWithTime(const RuleCondition& cond,
+                                                                        const PinManager* pinManager,
+                                                                        uint32_t& cachedNowMs, bool& hasNowMs) {
   if (UNLIKELY(pinManager == nullptr || !isValidManagedPin(cond.sourcePin))) {
     return false;
   }
