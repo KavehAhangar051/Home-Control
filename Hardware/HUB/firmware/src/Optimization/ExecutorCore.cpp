@@ -664,7 +664,31 @@ EXEC_IRAM EXEC_HOT_O3 void ExecutorCore::runSlice() {
     const uint32_t ready = uniuno::xtensa_asm::asm_reactor_spin_gate(ready_ptr, stop_cycle, now_cycle);
     const bool deadline_due = (static_cast<int32_t>(now_cycle - next_deadline_cycle_) >= 0);
     if (ready != 0U || deadline_due) {
-      if (pollSlowPath(ready, deadline_due)) {
+      // Fast path: single active non-interval Realtime task bypasses pollSlowPath completely.
+      bool ran_any = false;
+      if (LIKELY(!deadline_due && (ready & (ready - 1U)) == 0U &&
+                 (ready & active_mask_ & prio_realtime_mask_) != 0U && (ready & interval_mask_) == 0U)) {
+        if ((ready & sleep_mask_) != 0U) {
+          ready_mask_.fetch_and(~ready, std::memory_order_acquire);
+        } else {
+          std::atomic_thread_fence(std::memory_order_acquire);
+        }
+        const uint32_t idx = uniuno::xtensa_asm::asm_bit_to_index32(ready);
+        const uint32_t gen_before = generations_[idx].load(std::memory_order_relaxed);
+        const AsyncState state = raw_tasks_[idx].fn(raw_tasks_[idx].ctx);
+        ran_any = true;
+        if (UNLIKELY(state != AsyncState::Pending &&
+                     generations_[idx].load(std::memory_order_relaxed) == gen_before &&
+                     (active_mask_ & ready) != 0U)) {
+          releaseSlotUnlocked(static_cast<uint8_t>(idx), ready);
+        }
+        if (UNLIKELY(deadline_dirty_)) {
+          recomputeDeadlineGate(readNowUs());
+        }
+      } else {
+        ran_any = pollSlowPath(ready, deadline_due);
+      }
+      if (ran_any) {
         last_active = uniuno::xtensa_asm::asm_ccount();
         now_cycle = last_active;
       } else {
@@ -703,7 +727,29 @@ EXEC_IRAM EXEC_HOT_O3 void ExecutorCore::runSlice() {
     const uint32_t ready = uniuno::xtensa_asm::asm_reactor_spin_gate(ready_ptr, stop_cycle, now_cycle);
     const bool deadline_due = (static_cast<int32_t>(now_cycle - next_deadline_cycle_) >= 0);
     if (LIKELY(ready != 0U || deadline_due)) {
-      pollSlowPath(ready, deadline_due);
+      // Fast path: single active non-interval Realtime task (e.g., GPIO ISR digitalTaskThunk,
+      // ESP-NOW rxTaskThunk) skips pollSlowPath prologue, interval/tier scans, and gate recompute.
+      if (LIKELY(!deadline_due && (ready & (ready - 1U)) == 0U &&
+                 (ready & active_mask_ & prio_realtime_mask_) != 0U && (ready & interval_mask_) == 0U)) {
+        if ((ready & sleep_mask_) != 0U) {
+          ready_mask_.fetch_and(~ready, std::memory_order_acquire);
+        } else {
+          std::atomic_thread_fence(std::memory_order_acquire);
+        }
+        const uint32_t idx = uniuno::xtensa_asm::asm_bit_to_index32(ready);
+        const uint32_t gen_before = generations_[idx].load(std::memory_order_relaxed);
+        const AsyncState state = raw_tasks_[idx].fn(raw_tasks_[idx].ctx);
+        if (UNLIKELY(state != AsyncState::Pending &&
+                     generations_[idx].load(std::memory_order_relaxed) == gen_before &&
+                     (active_mask_ & ready) != 0U)) {
+          releaseSlotUnlocked(static_cast<uint8_t>(idx), ready);
+        }
+        if (UNLIKELY(deadline_dirty_)) {
+          recomputeDeadlineGate(readNowUs());
+        }
+      } else {
+        pollSlowPath(ready, deadline_due);
+      }
       now_cycle = uniuno::xtensa_asm::asm_ccount();
     } else {
       // Neither ready_mask_ nor next_deadline_cycle_ fired -> slice_end has elapsed cleanly.

@@ -115,7 +115,7 @@ void AchaemenidEspNow::onRecvStatic(const uint8_t* srcMac, const uint8_t* data, 
   AchaemenidEspNow* inst = s_instance_;
   if (UNLIKELY(inst == nullptr || inst->rxQueue_ == nullptr || srcMac == nullptr || data == nullptr)) return;
   if (UNLIKELY(len < static_cast<int>(sizeof(espnow_proto::Header)) ||
-               len > static_cast<int>(espnow_proto::MAX_WIRE_PACKET_SIZE))) {
+               len > static_cast<int>(espnow_proto::MAX_HUB_RX_PACKET_SIZE))) {
     return;
   }
   if (UNLIKELY(!espnow_proto::isValidHeader(data, static_cast<size_t>(len)))) {

@@ -59,11 +59,15 @@ public:
 
 private:
   struct alignas(4) RxSlot {
+    static constexpr size_t kDataCap = 24U;
     uint8_t srcMac[6];
     uint8_t len;
     uint8_t reserved;
-    uint8_t data[espnow_proto::MAX_WIRE_PACKET_SIZE];
+    uint8_t data[kDataCap];
   };
+  static_assert(sizeof(RxSlot) == 32U, "RxSlot must remain 32B (2 slots per 64B D-Cache line, shift indexing)");
+  static_assert(RxSlot::kDataCap >= espnow_proto::MAX_HUB_RX_PACKET_SIZE,
+                "RxSlot::data too small for MAX_HUB_RX_PACKET_SIZE");
 
   struct PendingCmd {
     bool active;

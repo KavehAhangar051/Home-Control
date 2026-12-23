@@ -81,9 +81,9 @@ static_assert((sizeof(lwip_event_packet_t) & 3U) == 0U, "lwip_event_packet_t siz
 namespace uniuno {
 namespace asynctcp_detail {
 
-constexpr size_t kNormRingCap = 256U;
+constexpr size_t kNormRingCap = 64U;
 constexpr size_t kNormRingMask = kNormRingCap - 1U;
-constexpr size_t kHighRingCap = 32U;
+constexpr size_t kHighRingCap = 8U;
 constexpr size_t kHighRingMask = kHighRingCap - 1U;
 constexpr uint32_t kPopBatchCap = 8U;
 constexpr uint32_t kPushFallbackRetries = 16U;

@@ -20,9 +20,9 @@
 #define ARDUINO_NETWORK_EVENT_TASK_STACK_SIZE 4096
 #endif
 
-// Memory-for-Speed: Zero-heap 16-slot internal DRAM slab for queued arduino_event_t payloads.
-// Allocated lazily outside critical sections (safe across Core 0/1, zero .dram0.bss impact).
-static constexpr size_t kEventPoolSlots = 16U;
+// Memory-for-Speed: Zero-heap 4-slot internal DRAM slab for rare queued arduino_event_t payloads
+// (overflows transparently to heap during unusual connect bursts).
+static constexpr size_t kEventPoolSlots = 4U;
 static constexpr size_t kEventPoolTotalBytes = kEventPoolSlots * sizeof(arduino_event_t);
 static std::atomic<arduino_event_t*> s_eventPoolBase{nullptr};
 static uint32_t s_eventPoolFreeMask = (1UL << kEventPoolSlots) - 1U;

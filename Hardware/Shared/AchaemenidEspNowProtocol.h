@@ -128,6 +128,8 @@ struct InputReportPacket {
 #pragma pack(pop)
 
 static constexpr size_t MAX_WIRE_PACKET_SIZE = sizeof(StateSyncPacket);
+// Largest packet handled by the Hub RX dispatcher (StateSyncPacket is Hub -> Node TX-only).
+static constexpr size_t MAX_HUB_RX_PACKET_SIZE = sizeof(HeartbeatPacket);
 
 static_assert(sizeof(Header) == 6, "Header size mismatch");
 static_assert(sizeof(DiscoverReqPacket) == 12, "DiscoverReqPacket size mismatch");
@@ -135,6 +137,10 @@ static_assert(sizeof(HubBeaconPacket) == 10, "HubBeaconPacket size mismatch");
 static_assert(sizeof(PinCommandPacket) == 12, "PinCommandPacket size mismatch");
 static_assert(sizeof(PinAckPacket) == 12, "PinAckPacket size mismatch");
 static_assert(sizeof(HeartbeatPacket) == 22, "HeartbeatPacket size mismatch");
+static_assert(sizeof(InputReportPacket) == 12, "InputReportPacket size mismatch");
+static_assert(sizeof(DiscoverReqPacket) <= MAX_HUB_RX_PACKET_SIZE, "DiscoverReqPacket exceeds MAX_HUB_RX_PACKET_SIZE");
+static_assert(sizeof(PinAckPacket) <= MAX_HUB_RX_PACKET_SIZE, "PinAckPacket exceeds MAX_HUB_RX_PACKET_SIZE");
+static_assert(sizeof(InputReportPacket) <= MAX_HUB_RX_PACKET_SIZE, "InputReportPacket exceeds MAX_HUB_RX_PACKET_SIZE");
 static_assert(MAX_WIRE_PACKET_SIZE <= 250, "ESP-NOW v1 packet size exceeds 250 bytes");
 
 inline void fillHeader(Header& hdr, MsgType type, uint8_t nodeId, uint8_t seq) {

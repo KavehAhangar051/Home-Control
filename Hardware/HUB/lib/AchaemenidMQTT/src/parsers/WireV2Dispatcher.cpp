@@ -15,6 +15,13 @@
 #endif
 
 namespace uniuno {
+
+static HotPinCommandFn s_hotPinHandler = nullptr;
+
+void setHotPinCommandHandler(HotPinCommandFn fn) noexcept {
+  s_hotPinHandler = fn;
+}
+
 namespace {
 
 const char* segmentTypeCodeToStr(uint8_t typeCode) noexcept {
@@ -206,15 +213,21 @@ __attribute__((noinline)) bool dispatchWireV2Cold(const uint8_t* payload, size_t
 // Keep only hot real-time opcodes (0x80..0x83, 0x85..0x87) in zero-wait-state IRAM so cold
 // segment/rule/config handlers never pollute I-Cache lines during rapid dashboard control.
 WIRE_V2_IRAM HOT_PATH bool dispatchWireV2(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
+  const HotPinCommandFn hotFn = s_hotPinHandler;
   switch (payload[0]) {
   case binary_protocol::OPCODE_V2_PIN_SET: {
     if (LIKELY(len >= binary_protocol::V2_PIN_SET_SIZE)) {
       const uint8_t b = payload[1];
-      PinStateChangeRequestEvent evt{static_cast<int>(b & binary_protocol::V2_PIN_MASK),
-                                     (b & binary_protocol::V2_STATE_BIT) != 0U,
-                                     binary_protocol::DEFAULT_TIMER_DISABLED,
-                                     PinStateChangeOrigin::DashboardCommand};
-      dispatcher->dispatch(evt);
+      const int pinNum = static_cast<int>(b & binary_protocol::V2_PIN_MASK);
+      const bool targetState = (b & binary_protocol::V2_STATE_BIT) != 0U;
+      if (LIKELY(hotFn != nullptr)) {
+        hotFn(pinNum, targetState, RULE_ANALOG_VALUE_UNSET, binary_protocol::DEFAULT_TIMER_DISABLED,
+              static_cast<uint8_t>(PinStateChangeOrigin::DashboardCommand));
+      } else {
+        PinStateChangeRequestEvent evt{pinNum, targetState, binary_protocol::DEFAULT_TIMER_DISABLED,
+                                       PinStateChangeOrigin::DashboardCommand};
+        dispatcher->dispatch(evt);
+      }
     }
     return true;
   }
@@ -222,12 +235,17 @@ WIRE_V2_IRAM HOT_PATH bool dispatchWireV2(const uint8_t* payload, size_t len, IE
   case binary_protocol::OPCODE_V2_PIN_SET_TIMED: {
     if (LIKELY(len >= binary_protocol::V2_PIN_SET_TIMED_SIZE)) {
       const uint8_t b = payload[1];
+      const int pinNum = static_cast<int>(b & binary_protocol::V2_PIN_MASK);
+      const bool targetState = (b & binary_protocol::V2_STATE_BIT) != 0U;
       const uint16_t sec = wire_v2::readU16LE(payload + 2);
-      PinStateChangeRequestEvent evt{static_cast<int>(b & binary_protocol::V2_PIN_MASK),
-                                     (b & binary_protocol::V2_STATE_BIT) != 0U,
-                                     sec > 0U ? static_cast<int>(sec) : binary_protocol::DEFAULT_TIMER_DISABLED,
-                                     PinStateChangeOrigin::DashboardCommand};
-      dispatcher->dispatch(evt);
+      const int timer = sec > 0U ? static_cast<int>(sec) : binary_protocol::DEFAULT_TIMER_DISABLED;
+      if (LIKELY(hotFn != nullptr)) {
+        hotFn(pinNum, targetState, RULE_ANALOG_VALUE_UNSET, timer,
+              static_cast<uint8_t>(PinStateChangeOrigin::DashboardCommand));
+      } else {
+        PinStateChangeRequestEvent evt{pinNum, targetState, timer, PinStateChangeOrigin::DashboardCommand};
+        dispatcher->dispatch(evt);
+      }
     }
     return true;
   }
@@ -244,9 +262,14 @@ WIRE_V2_IRAM HOT_PATH bool dispatchWireV2(const uint8_t* payload, size_t len, IE
         const uint16_t sec = wire_v2::readU16LE(payload + 4);
         if (sec > 0U) timer = static_cast<int>(sec);
       }
-      PinStateChangeRequestEvent evt =
-          PinStateChangeRequestEvent::analog(pinNum, val, timer, PinStateChangeOrigin::DashboardCommand);
-      dispatcher->dispatch(evt);
+      if (LIKELY(hotFn != nullptr)) {
+        hotFn(pinNum, val > 0U, static_cast<int16_t>(val), timer,
+              static_cast<uint8_t>(PinStateChangeOrigin::DashboardCommand));
+      } else {
+        PinStateChangeRequestEvent evt =
+            PinStateChangeRequestEvent::analog(pinNum, val, timer, PinStateChangeOrigin::DashboardCommand);
+        dispatcher->dispatch(evt);
+      }
     }
     return true;
   }
@@ -261,13 +284,18 @@ WIRE_V2_IRAM HOT_PATH bool dispatchWireV2(const uint8_t* payload, size_t len, IE
       size_t offset = binary_protocol::V2_BATCH_HEADER_SIZE;
       for (uint8_t i = 0; i < count && offset + stride <= len; ++i) {
         const uint8_t b = payload[offset];
-        const int timer = hasTimer ? static_cast<int>(wire_v2::readU16LE(payload + offset + 1))
-                                   : binary_protocol::DEFAULT_TIMER_DISABLED;
-        PinStateChangeRequestEvent evt{static_cast<int>(b & binary_protocol::V2_PIN_MASK),
-                                       (b & binary_protocol::V2_STATE_BIT) != 0U,
-                                       timer > 0 ? timer : binary_protocol::DEFAULT_TIMER_DISABLED,
-                                       PinStateChangeOrigin::DashboardCommand};
-        dispatcher->dispatch(evt);
+        const int pinNum = static_cast<int>(b & binary_protocol::V2_PIN_MASK);
+        const bool targetState = (b & binary_protocol::V2_STATE_BIT) != 0U;
+        const int rawTimer = hasTimer ? static_cast<int>(wire_v2::readU16LE(payload + offset + 1))
+                                      : binary_protocol::DEFAULT_TIMER_DISABLED;
+        const int timer = rawTimer > 0 ? rawTimer : binary_protocol::DEFAULT_TIMER_DISABLED;
+        if (LIKELY(hotFn != nullptr)) {
+          hotFn(pinNum, targetState, RULE_ANALOG_VALUE_UNSET, timer,
+                static_cast<uint8_t>(PinStateChangeOrigin::DashboardCommand));
+        } else {
+          PinStateChangeRequestEvent evt{pinNum, targetState, timer, PinStateChangeOrigin::DashboardCommand};
+          dispatcher->dispatch(evt);
+        }
         offset += stride;
       }
     }
