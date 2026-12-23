@@ -2,16 +2,24 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
+import { ConnectivityBanner } from "@/components/connectivity/ConnectivityBanner";
+import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { filterFooterMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import {
   useDashboardActions,
   useDashboardStatus,
 } from "@/features/dashboard/context/DashboardContext";
-import { useIoTStore, useMediaQuery } from "@/features/iot";
+import { useBridgeAuthUser, useIoTStore, useMediaQuery } from "@/features/iot";
+import { canBridgeUserUseVoice } from "@/lib/authSessionBridge";
+import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { setPortalTarget } from "@/lib/hooks/use-portal-target";
 import DashboardBreadcrumb from "./DashboardBreadcrumb";
 import DashboardWorkspace from "./DashboardWorkspace";
-import { ConnectivityBanner } from "@/components/connectivity/ConnectivityBanner";
+
+const TinyAsrLiveBridgeHost = createRetryableLazy(
+  () => import("@/features/iot/public/TinyAsrLiveBridgeHost"),
+  { clientOnly: true },
+);
 
 const LowDataModeBanner = dynamic(() => import("@/features/iot/public/LowDataModeBanner"), {
   loading: () => null,
@@ -124,6 +132,9 @@ export default function DashboardMain() {
   }, []);
   const { isCheckingCloudConfig } = useDashboardStatus();
   const { refetchIot, triggerCloudflarePush } = useDashboardActions();
+  const isAndroidNative = useIsAndroidNative();
+  const bridgeUser = useBridgeAuthUser();
+  const canUseVoice = canBridgeUserUseVoice(bridgeUser);
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
@@ -200,6 +211,8 @@ export default function DashboardMain() {
           </>
         )}
       </footer>
+
+      {isAndroidNative && canUseVoice && <TinyAsrLiveBridgeHost />}
 
       {shouldLoadMobileDock ? <MobileDockNav /> : <MobileDockNavPlaceholder />}
     </>

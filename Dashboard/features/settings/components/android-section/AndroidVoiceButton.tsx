@@ -1,0 +1,269 @@
+"use client";
+
+import { Mic, MicOff } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  useVoiceLiveOutcomes,
+  useVoiceLivePrefs,
+  voiceSafetyReasonLabel,
+} from "@/features/iot/public/useTinyAsrLiveBridge";
+import { triggerVoiceFeedback } from "@/features/iot/public/voiceFeedback";
+import {
+  getTinyAsrSimulationStatus,
+  isAndroidTinyAsrAvailable,
+  startTinyAsrPtt,
+  stopTinyAsrPtt,
+  subscribeTinyAsrSimulationStatus,
+  type TinyAsrSimulationStatus,
+} from "@/lib/capacitor/tinyasr-simulation";
+import { triggerHaptic } from "@/lib/haptics";
+import { cn } from "@/lib/utils";
+
+export type AndroidVoiceButtonVariant = "header" | "vertical" | "dock";
+
+interface AndroidVoiceButtonProps {
+  variant?: AndroidVoiceButtonVariant;
+  collapsed?: boolean;
+}
+
+const OUTCOME_PILL_VISIBLE_MS = 8000;
+
+function outcomePillText(
+  outcome: ReturnType<typeof useVoiceLiveOutcomes>[number] | undefined,
+): string | null {
+  if (!outcome) {
+    return null;
+  }
+
+  if (outcome.outcome === "executed") {
+    return `اجرا شد${outcome.matchedLabel ? `: ${outcome.matchedLabel}` : ""}`;
+  }
+
+  if (outcome.outcome === "simulated") {
+    return `شبیه‌سازی${outcome.matchedLabel ? `: ${outcome.matchedLabel}` : ""}`;
+  }
+
+  if (outcome.outcome === "awaiting_confirmation") {
+    return "در انتظار تأیید فرمان";
+  }
+
+  return `رد شد: ${voiceSafetyReasonLabel(outcome.reasonCode ?? "")}`;
+}
+
+/**
+ * Quick voice button for native Android only. The host files mount it lazily behind
+ * platform and permission gates, so Web and iOS never download or render it.
+ *
+ * One tap toggles push-to-talk. The button glows while recording or while the
+ * always-on engine is running, and the dock variant adds a small floating pill
+ * with the partial transcript, final transcript, or last matched device.
+ */
+export default function AndroidVoiceButton({
+  variant = "header",
+  collapsed = false,
+}: AndroidVoiceButtonProps) {
+  const [status, setStatus] = useState<TinyAsrSimulationStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [, setPillTick] = useState(0);
+  const prefs = useVoiceLivePrefs();
+  const outcomes = useVoiceLiveOutcomes();
+  const lastOutcome = outcomes[0];
+
+  useEffect(() => {
+    if (!isAndroidTinyAsrAvailable()) {
+      return;
+    }
+
+    let disposed = false;
+    let unsubscribe: (() => Promise<void>) | null = null;
+
+    void getTinyAsrSimulationStatus()
+      .then((initial) => {
+        if (!disposed && initial) {
+          setStatus(initial);
+        }
+      })
+      .catch(() => undefined);
+
+    void subscribeTinyAsrSimulationStatus((next) => {
+      if (!disposed) {
+        setStatus(next);
+      }
+    })
+      .then((remove) => {
+        if (disposed) {
+          void remove?.();
+        } else {
+          unsubscribe = remove;
+        }
+      })
+      .catch(() => {
+        unsubscribe = null;
+      });
+
+    return () => {
+      disposed = true;
+
+      if (unsubscribe) {
+        void unsubscribe();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!lastOutcome) {
+      return;
+    }
+
+    const remaining = OUTCOME_PILL_VISIBLE_MS - (Date.now() - lastOutcome.atMs);
+
+    if (remaining <= 0) {
+      return;
+    }
+
+    const timer = setTimeout(() => setPillTick((tick) => tick + 1), remaining + 50);
+
+    return () => clearTimeout(timer);
+  }, [lastOutcome]);
+
+  const recording = status?.ptt?.recording === true;
+  const running = status?.running === true;
+  const isActive = recording || running;
+
+  const handleTogglePtt = useCallback(async () => {
+    if (busy) {
+      return;
+    }
+
+    setBusy(true);
+    triggerHaptic("tap");
+
+    try {
+      if (recording) {
+        await stopTinyAsrPtt();
+      } else {
+        triggerVoiceFeedback("wake", prefs.feedbackEnabled);
+        await startTinyAsrPtt();
+      }
+    } catch {
+      triggerVoiceFeedback("rejected", prefs.feedbackEnabled);
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, prefs.feedbackEnabled, recording]);
+
+  if (!isAndroidTinyAsrAvailable()) {
+    return null;
+  }
+
+  const ariaLabel = recording
+    ? "توقف ضبط فرمان صوتی"
+    : running
+      ? "شروع ضبط فرمان صوتی (شنود همیشگی فعال است)"
+      : "شروع ضبط فرمان صوتی";
+
+  const icon = recording ? (
+    <MicOff aria-hidden="true" className="size-4 shrink-0 animate-pulse" strokeWidth={1.75} />
+  ) : (
+    <Mic
+      aria-hidden="true"
+      strokeWidth={1.75}
+      className={cn("size-4 shrink-0", isActive && "animate-pulse scale-110")}
+    />
+  );
+
+  if (variant === "header") {
+    return (
+      <button
+        type="button"
+        onClick={() => void handleTogglePtt()}
+        disabled={busy}
+        aria-label={ariaLabel}
+        aria-pressed={recording}
+        className={cn(
+          "flex size-9 min-w-9 shrink-0 items-center justify-center rounded-xl border transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-out)] select-none disabled:opacity-50",
+          isActive
+            ? "border-accent3 bg-accent3/15 text-accent3 shadow-[0_0_16px_rgba(0,0,0,0.12)]"
+            : "border-border-color bg-card-bg-solid text-text-secondary hover:border-accent3 hover:text-accent3",
+        )}
+      >
+        {icon}
+      </button>
+    );
+  }
+
+  if (variant === "vertical") {
+    return (
+      <button
+        type="button"
+        onClick={() => void handleTogglePtt()}
+        disabled={busy}
+        aria-label={ariaLabel}
+        aria-pressed={recording}
+        className={cn(
+          "flex h-9 items-center gap-2.5 rounded-lg border text-sm font-normal transition-colors duration-150 select-none disabled:opacity-50",
+          collapsed ? "w-9 justify-center px-0" : "w-full justify-between px-2.5",
+          isActive
+            ? "border-accent3 bg-accent3/15 font-medium text-accent3"
+            : "border-transparent bg-transparent text-text-secondary hover:bg-sidebar-hover hover:text-sidebar-text",
+        )}
+      >
+        <span className="flex min-w-0 items-center gap-2.5">
+          {icon}
+          {!collapsed && (
+            <span className="min-w-0 truncate text-sm">
+              {recording ? "در حال شنیدن…" : running ? "شنود فعال است" : "فرمان صوتی"}
+            </span>
+          )}
+        </span>
+        {!collapsed && (
+          <span className="hidden rounded border border-sidebar-border bg-sidebar-control-bg px-1.5 py-0.5 text-[11px] font-normal text-sidebar-muted md:inline-block">
+            نگه‌داری
+          </span>
+        )}
+      </button>
+    );
+  }
+
+  const outcomeFresh =
+    lastOutcome !== undefined && Date.now() - lastOutcome.atMs < OUTCOME_PILL_VISIBLE_MS;
+
+  const pillText = recording
+    ? status?.lastPartialTranscript || "در حال شنیدن…"
+    : outcomeFresh
+      ? outcomePillText(lastOutcome)
+      : status?.lastFinalTranscript
+        ? `متن نهایی: ${status.lastFinalTranscript}`
+        : running
+          ? "شنود آفلاین فعال است"
+          : null;
+
+  return (
+    <div
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-40 flex flex-col items-center gap-2 md:hidden"
+      dir="rtl"
+    >
+      {pillText && (
+        <div className="max-w-[calc(100vw-2rem)] truncate rounded-full border border-border-color bg-card-bg-solid px-3 py-1 text-[11px] text-text-secondary shadow-md">
+          {pillText}
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => void handleTogglePtt()}
+        disabled={busy}
+        aria-label={ariaLabel}
+        aria-pressed={recording}
+        className={cn(
+          "pointer-events-auto flex h-11 min-w-11 items-center justify-center gap-2 rounded-2xl border px-3.5 text-sm font-medium shadow-lg transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-out)] select-none disabled:opacity-50",
+          isActive
+            ? "border-accent3 bg-accent3/15 text-accent3 ring-2 ring-accent3/25"
+            : "border-border-color bg-card-bg-solid text-text-secondary hover:border-accent3 hover:text-accent3",
+        )}
+      >
+        {icon}
+        <span>{recording ? "در حال شنیدن…" : running ? "شنود فعال" : "فرمان صوتی"}</span>
+      </button>
+    </div>
+  );
+}

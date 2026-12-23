@@ -22,6 +22,13 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  setVoiceFeedbackEnabled,
+  setVoiceLiveDispatchOptIn,
+  useVoiceLiveOutcomes,
+  useVoiceLivePrefs,
+  voiceSafetyReasonLabel,
+} from "@/features/iot/public/useTinyAsrLiveBridge";
 import { requestAndroidPermission } from "@/lib/capacitor/android-permissions";
 import {
   cancelTinyAsrPtt,
@@ -202,6 +209,9 @@ export function VoiceCommandsAndroidSection() {
   const [showDebug, setShowDebug] = useState(false);
   const [shortPhraseWarning, setShortPhraseWarning] = useState(false);
   const [formInitialized, setFormInitialized] = useState(false);
+  const [pendingLiveConfirm, setPendingLiveConfirm] = useState(false);
+  const voiceLivePrefs = useVoiceLivePrefs();
+  const liveOutcomes = useVoiceLiveOutcomes();
 
   const syncForm = useCallback(
     (next: TinyAsrSimulationStatus) => {
@@ -266,6 +276,7 @@ export function VoiceCommandsAndroidSection() {
   const lockedBusy = busy || running || pttRecording;
   const modelsReady = Boolean(status?.asrModel.installed && status?.vadModel.installed);
   const currentState = stateMetaFor(status?.state ?? "STOPPED");
+  const outcomeByKey = new Map(liveOutcomes.map((record) => [record.key, record]));
   const modelList: RegisteredAsrModelInfo[] = status?.models ?? [];
   const activePreset: PresetId = status?.computeProfile?.preset ?? "AUTO";
 
@@ -304,6 +315,17 @@ export function VoiceCommandsAndroidSection() {
     }
 
     return true;
+  };
+
+  const handleToggleLiveDispatch = (checked: boolean) => {
+    if (checked) {
+      setPendingLiveConfirm(true);
+
+      return;
+    }
+
+    setVoiceLiveDispatchOptIn(false);
+    setPendingLiveConfirm(false);
   };
 
   const handleToggleAlwaysOn = async () => {
@@ -728,6 +750,87 @@ export function VoiceCommandsAndroidSection() {
 
       <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
         <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-sm font-semibold text-foreground">بازخورد صوتی و ویبره</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              بوق کوتاه و ویبرهٔ ملایم هنگام بیدارباش و نتیجهٔ فرمان.
+            </p>
+          </div>
+          <Checkbox
+            checked={voiceLivePrefs.feedbackEnabled}
+            onCheckedChange={(checked) => setVoiceFeedbackEnabled(checked === true)}
+            aria-label="بازخورد صوتی و ویبره"
+          />
+        </div>
+
+        <p className="mt-3 text-xs text-muted-foreground">
+          نام‌های واقعی خانه در context biasing: {status?.biasPhraseCount ?? 0}
+        </p>
+
+        <div className="mt-4 border-t border-border/60 pt-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                اجرای واقعی فرمان‌ها روی دستگاه‌ها
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {voiceLivePrefs.liveDispatchOptIn
+                  ? "فرمان‌های مجاز پس از بررسی ایمنی روی دستگاه‌های خانه اجرا می‌شوند."
+                  : "حالت شبیه‌سازی ایمن؛ فرمان‌ها فقط شبیه‌سازی و گزارش می‌شوند."}
+              </p>
+            </div>
+            <Checkbox
+              checked={voiceLivePrefs.liveDispatchOptIn}
+              onCheckedChange={(checked) => handleToggleLiveDispatch(checked === true)}
+              aria-label="اجرای واقعی فرمان‌ها روی دستگاه‌ها"
+            />
+          </div>
+
+          {voiceLivePrefs.liveDispatchOptIn && (
+            <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                هشدار ایمنی: فرمان‌های صوتی مجاز مستقیم روی دستگاه‌های خانه اجرا می‌شوند. فقط وقتی
+                روشنش کن که افراد حاضر در خانه از شنود آفلاین و اجرای صوتی باخبرند.
+              </span>
+            </div>
+          )}
+
+          {pendingLiveConfirm && !voiceLivePrefs.liveDispatchOptIn && (
+            <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+              <p className="text-xs text-amber-700 dark:text-amber-300">
+                از روشن‌کردن اجرای واقعی فرمان‌ها مطمئن هستی؟ فرمان‌های صوتی مجاز پس از بررسی ایمنی
+                مستقیم روی دستگاه‌ها اجرا خواهند شد.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  className="rounded-lg text-xs"
+                  onClick={() => {
+                    setVoiceLiveDispatchOptIn(true);
+                    setPendingLiveConfirm(false);
+                  }}
+                >
+                  روشن‌کردن
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="rounded-lg text-xs"
+                  onClick={() => setPendingLiveConfirm(false)}
+                >
+                  انصراف
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
+        <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-semibold text-foreground">تاریخچهٔ فرمان‌های شبیه‌سازی‌شده</p>
           <Button
             type="button"
@@ -744,15 +847,37 @@ export function VoiceCommandsAndroidSection() {
           <p className="mt-3 text-xs text-muted-foreground">هنوز فرمانی ثبت نشده است.</p>
         ) : (
           <div className="mt-3 space-y-2">
-            {[...(status?.simulatedProposals ?? [])].reverse().map((item) => (
-              <div
-                key={`${item.timestampNs}-${item.commandText}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 px-3 py-2 text-xs"
-              >
-                <span className="font-medium text-foreground">{item.commandText}</span>
-                <span className="text-muted-foreground">{item.wakeMode}</span>
-              </div>
-            ))}
+            {[...(status?.simulatedProposals ?? [])].reverse().map((item) => {
+              const outcome = outcomeByKey.get(`${item.timestampNs}:${item.commandText}`);
+
+              return (
+                <div
+                  key={`${item.timestampNs}-${item.commandText}`}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 px-3 py-2 text-xs"
+                >
+                  <span className="font-medium text-foreground">{item.commandText}</span>
+                  <span className="flex flex-wrap items-center gap-2">
+                    {outcome?.matchedLabel &&
+                      (outcome.outcome === "executed" || outcome.outcome === "simulated") && (
+                        <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                          → {outcome.matchedLabel}
+                        </span>
+                      )}
+                    {outcome?.outcome === "awaiting_confirmation" && (
+                      <span className="font-medium text-amber-600 dark:text-amber-400">
+                        در انتظار تأیید
+                      </span>
+                    )}
+                    {outcome?.outcome === "rejected" && outcome.reasonCode && (
+                      <span className="font-medium text-destructive">
+                        {voiceSafetyReasonLabel(outcome.reasonCode)}
+                      </span>
+                    )}
+                    <span className="text-muted-foreground">{item.wakeMode}</span>
+                  </span>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

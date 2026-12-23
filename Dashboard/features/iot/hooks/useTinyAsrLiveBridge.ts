@@ -1,0 +1,677 @@
+/**
+ * Android-only live bridge between the native TinyASR simulation engine and the real
+ * dashboard command pipeline.
+ *
+ * Safety shape: the shared Persian matcher is first run against recording (no-op) handlers,
+ * so matching never dispatches anything by itself. The resolved target is then evaluated by
+ * the fail-closed voice safety gate with the current user's authorized targets. Only a
+ * `live_dispatch_allowed` decision replays the recorded actions through the standard
+ * dashboard actions. The default policy stays locked; live dispatch also requires the
+ * explicit in-app opt-in stored under `hc_voice_live_dispatch_opt_in`.
+ *
+ * On every non-Android platform this module is never mounted by the host, and the hook
+ * itself returns before subscribing or calling the native plugin.
+ */
+
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  executeVoiceCommand,
+  getSafeVoiceGroupNames,
+  type VoiceCommandExecutionContext,
+} from "@/components/MasterHeader/VoiceCommandButton/utils";
+import { useDashboardActions } from "@/features/dashboard";
+import type { Macro } from "@/features/iot";
+import {
+  canBridgeUserControlPin,
+  canBridgeUserExecuteMacro,
+  canBridgeUserUseVoice,
+  filterVisibleBridgeGroups,
+} from "@/lib/authSessionBridge";
+import { isAndroidNativePlatform } from "@/lib/capacitor/runtime";
+import {
+  getTinyAsrSimulationStatus,
+  type SimulatedProposal,
+  setTinyAsrContextBiasPhrases,
+  subscribeTinyAsrSimulationStatus,
+  type TinyAsrSimulationStatus,
+} from "@/lib/capacitor/tinyasr-simulation";
+import {
+  type AuthorizedVoiceTarget,
+  createVoiceSafetyState,
+  DEFAULT_VOICE_SAFETY_POLICY,
+  evaluateVoiceCommandSafety,
+  type VoiceCommandProposal as SafetyVoiceProposal,
+  type VoiceSafetyState,
+} from "../services/voiceSafetyGate";
+import { buildHomeContextBiasPhrases } from "../utils/voiceBiasBuilder";
+import { triggerVoiceFeedback } from "../utils/voiceFeedback";
+import { useBridgeAuthUser } from "./useBridgeAuthUser";
+import { useIoTStore } from "./useIoTStore";
+
+const FEEDBACK_ENABLED_KEY = "hc_voice_feedback_enabled";
+const LIVE_DISPATCH_OPT_IN_KEY = "hc_voice_live_dispatch_opt_in";
+const MAX_OUTCOME_RECORDS = 30;
+const MAX_PROCESSED_KEYS = 1000;
+
+export interface VoiceLivePrefsSnapshot {
+  feedbackEnabled: boolean;
+  liveDispatchOptIn: boolean;
+}
+
+export type VoiceLiveOutcomeKind = "executed" | "simulated" | "awaiting_confirmation" | "rejected";
+
+export interface VoiceLiveOutcomeRecord {
+  key: string;
+  commandText: string;
+  matchedLabel?: string;
+  outcome: VoiceLiveOutcomeKind;
+  reasonCode?: string;
+  atMs: number;
+}
+
+const DEFAULT_PREFS_SNAPSHOT: VoiceLivePrefsSnapshot = {
+  feedbackEnabled: true,
+  liveDispatchOptIn: false,
+};
+
+const EMPTY_OUTCOMES: readonly VoiceLiveOutcomeRecord[] = [];
+
+let prefsSnapshot: VoiceLivePrefsSnapshot | null = null;
+const prefsListeners = new Set<() => void>();
+
+let outcomesSnapshot: readonly VoiceLiveOutcomeRecord[] = EMPTY_OUTCOMES;
+const outcomesListeners = new Set<() => void>();
+
+function readStoredPref(key: string, fallback: boolean): boolean {
+  if (typeof window === "undefined") {
+    return fallback;
+  }
+
+  try {
+    const stored = window.localStorage.getItem(key);
+
+    return stored === null ? fallback : stored === "true";
+  } catch {
+    return fallback;
+  }
+}
+
+function loadPrefsSnapshot(): VoiceLivePrefsSnapshot {
+  if (!prefsSnapshot) {
+    prefsSnapshot = {
+      feedbackEnabled: readStoredPref(FEEDBACK_ENABLED_KEY, true),
+      liveDispatchOptIn: readStoredPref(LIVE_DISPATCH_OPT_IN_KEY, false),
+    };
+  }
+
+  return prefsSnapshot;
+}
+
+function writePrefsSnapshot(next: VoiceLivePrefsSnapshot): void {
+  const current = loadPrefsSnapshot();
+
+  if (
+    current.feedbackEnabled === next.feedbackEnabled &&
+    current.liveDispatchOptIn === next.liveDispatchOptIn
+  ) {
+    return;
+  }
+
+  prefsSnapshot = next;
+
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(FEEDBACK_ENABLED_KEY, String(next.feedbackEnabled));
+      window.localStorage.setItem(LIVE_DISPATCH_OPT_IN_KEY, String(next.liveDispatchOptIn));
+    }
+  } catch {
+    // Persistence is best-effort; the in-memory snapshot stays authoritative.
+  }
+
+  for (const listener of prefsListeners) {
+    listener();
+  }
+}
+
+function subscribePrefs(listener: () => void): () => void {
+  prefsListeners.add(listener);
+
+  return () => {
+    prefsListeners.delete(listener);
+  };
+}
+
+/** Reactive read of the persisted voice feedback / live-dispatch preferences. */
+export function useVoiceLivePrefs(): VoiceLivePrefsSnapshot {
+  return useSyncExternalStore(subscribePrefs, loadPrefsSnapshot, () => DEFAULT_PREFS_SNAPSHOT);
+}
+
+export function setVoiceFeedbackEnabled(enabled: boolean): void {
+  const current = loadPrefsSnapshot();
+  writePrefsSnapshot({ ...current, feedbackEnabled: enabled });
+}
+
+export function setVoiceLiveDispatchOptIn(enabled: boolean): void {
+  const current = loadPrefsSnapshot();
+  writePrefsSnapshot({ ...current, liveDispatchOptIn: enabled });
+}
+
+function subscribeOutcomes(listener: () => void): () => void {
+  outcomesListeners.add(listener);
+
+  return () => {
+    outcomesListeners.delete(listener);
+  };
+}
+
+/** Latest bridge outcomes, newest first. Used by the quick button pill and settings history. */
+export function useVoiceLiveOutcomes(): readonly VoiceLiveOutcomeRecord[] {
+  return useSyncExternalStore(
+    subscribeOutcomes,
+    () => outcomesSnapshot,
+    () => EMPTY_OUTCOMES,
+  );
+}
+
+function recordOutcome(record: VoiceLiveOutcomeRecord): void {
+  outcomesSnapshot = [record, ...outcomesSnapshot].slice(0, MAX_OUTCOME_RECORDS);
+
+  for (const listener of outcomesListeners) {
+    listener();
+  }
+}
+
+const SAFETY_REASON_LABELS = new Map<string, string>([
+  ["origin_not_allowed", "مبدأ فرمان مجاز نیست."],
+  ["partial_result", "نتیجهٔ گفتار کامل نبود."],
+  ["invalid_timestamp", "زمان فرمان نامعتبر است."],
+  ["stale_proposal", "فرمان قدیمی است و اجرا نمی‌شود."],
+  ["future_timestamp", "زمان فرمان نامعتبر است."],
+  ["empty_payload", "متن فرمان خالی است."],
+  ["payload_too_large", "متن فرمان بیش از حد طولانی است."],
+  ["unsafe_characters", "فرمان شامل نویسه‌های ناامن است."],
+  ["non_command_speech", "این عبارت فرمان کنترلی محسوب نمی‌شود."],
+  ["target_not_authorized", "این تجهیز در فهرست مجاز شما نیست."],
+  ["cooldown_active", "به‌دلیل فاصلهٔ زمانی ایمن، فرمان تکراری نادیده گرفته شد."],
+  ["confirmation_replayed", "این فرمان قبلاً استفاده شده است."],
+  ["confirmation_unknown", "تأیید فرمان یافت نشد."],
+  ["confirmation_expired", "مهلت تأیید فرمان تمام شده است."],
+  ["confirmation_digest_mismatch", "تأیید فرمان با متن آن مطابقت ندارد."],
+  ["confirmation_timestamp_invalid", "زمان تأیید فرمان نامعتبر است."],
+  ["no_match", "فرمان منطبقی با تجهیزات خانه یافت نشد."],
+  ["voice_not_authorized", "دسترسی فرمان صوتی برای حساب شما فعال نیست."],
+  ["matcher_error", "بررسی فرمان ناموفق بود."],
+  ["dispatch_failed", "اجرای فرمان روی دستگاه ناموفق بود."],
+  ["confirmation_required", "این فرمان برای اجرا نیازمند تأیید است."],
+]);
+
+export function voiceSafetyReasonLabel(reasonCode: string): string {
+  return SAFETY_REASON_LABELS.get(reasonCode) ?? "فرمان صوتی رد شد.";
+}
+
+interface BridgeLatestState {
+  actions: ReturnType<typeof useDashboardActions>;
+  bridgeUser: ReturnType<typeof useBridgeAuthUser>;
+  segments: ReturnType<typeof useIoTStore.getState>["segments"];
+  compositeDevices: ReturnType<typeof useIoTStore.getState>["compositeDevices"];
+  macros: Macro[];
+  voiceCommands: ReturnType<typeof useIoTStore.getState>["voiceCommands"];
+  authorizedSegments: ReturnType<typeof useIoTStore.getState>["segments"];
+  safeGroupNames: string[];
+  canUseVoice: boolean;
+  prefs: VoiceLivePrefsSnapshot;
+  showToast: ReturnType<typeof useIoTStore.getState>["showToast"];
+}
+
+export function useTinyAsrLiveBridge(): void {
+  const isAndroid = isAndroidNativePlatform();
+  const actions = useDashboardActions();
+  const bridgeUser = useBridgeAuthUser();
+  const prefs = useVoiceLivePrefs();
+  const segments = useIoTStore((s) => s.segments);
+  const compositeDevices = useIoTStore((s) => s.compositeDevices);
+  const macros = useIoTStore((s) => s.macros);
+  const voiceCommands = useIoTStore((s) => s.voiceCommands);
+  const groupsOrder = useIoTStore((s) => s.groupsOrder);
+  const showToast = useIoTStore((s) => s.showToast);
+
+  const canUseVoice = canBridgeUserUseVoice(bridgeUser);
+
+  const authorizedSegments = useMemo(
+    () =>
+      canUseVoice
+        ? segments.filter((segment) =>
+            canBridgeUserControlPin(bridgeUser, segment.pin, segments, compositeDevices),
+          )
+        : [],
+    [bridgeUser, canUseVoice, compositeDevices, segments],
+  );
+
+  const safeGroupNames = useMemo(
+    () => getSafeVoiceGroupNames(segments, authorizedSegments),
+    [authorizedSegments, segments],
+  );
+
+  const visibleGroups = useMemo(
+    () => filterVisibleBridgeGroups(bridgeUser, groupsOrder, segments, compositeDevices),
+    [bridgeUser, compositeDevices, groupsOrder, segments],
+  );
+
+  const [wakePhrase, setWakePhrase] = useState("");
+
+  const latestRef = useRef<BridgeLatestState | null>(null);
+  const safetyStateRef = useRef<VoiceSafetyState | null>(null);
+  const processedKeysRef = useRef<Set<string>>(new Set());
+  const prevWakeCountsRef = useRef<{ earlyWake: number; wakeOnly: number } | null>(null);
+
+  if (safetyStateRef.current === null) {
+    safetyStateRef.current = createVoiceSafetyState();
+  }
+
+  useEffect(() => {
+    latestRef.current = {
+      actions,
+      bridgeUser,
+      segments,
+      compositeDevices,
+      macros,
+      voiceCommands,
+      authorizedSegments,
+      safeGroupNames,
+      canUseVoice,
+      prefs,
+      showToast,
+    };
+  });
+
+  const biasPhrases = useMemo(
+    () =>
+      buildHomeContextBiasPhrases({
+        wakePhrase: wakePhrase || undefined,
+        devices: authorizedSegments.map((segment) => segment.title),
+        groups: [
+          ...new Set(
+            authorizedSegments.flatMap((segment) => [
+              segment.group,
+              ...(segment.extraGroups ?? []),
+            ]),
+          ),
+        ],
+        rooms: visibleGroups,
+        segments: authorizedSegments.map((segment) => segment.title),
+      }),
+    [authorizedSegments, visibleGroups, wakePhrase],
+  );
+
+  useEffect(() => {
+    if (!isAndroid || !canUseVoice) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      void setTinyAsrContextBiasPhrases(biasPhrases, 1.5).catch(() => undefined);
+    }, 600);
+
+    return () => clearTimeout(timer);
+  }, [biasPhrases, canUseVoice, isAndroid]);
+
+  useEffect(() => {
+    if (!isAndroid) {
+      return;
+    }
+
+    let cancelled = false;
+    let unsubscribe: (() => Promise<void>) | null = null;
+
+    const rememberKey = (key: string) => {
+      const keys = processedKeysRef.current;
+
+      keys.add(key);
+
+      if (keys.size > MAX_PROCESSED_KEYS) {
+        keys.clear();
+        keys.add(key);
+      }
+    };
+
+    const seedFromStatus = (status: TinyAsrSimulationStatus) => {
+      for (const proposal of status.simulatedProposals ?? []) {
+        rememberKey(`${proposal.timestampNs}:${proposal.commandText}`);
+      }
+
+      prevWakeCountsRef.current = {
+        earlyWake: status.earlyWakeCount ?? 0,
+        wakeOnly: status.wakeOnlyCount,
+      };
+
+      const phrase = status.wakeWord?.phrase ?? "";
+      setWakePhrase((prev) => (prev === phrase ? prev : phrase));
+    };
+
+    const processProposal = async (
+      proposal: SimulatedProposal,
+      status: TinyAsrSimulationStatus,
+    ) => {
+      const ctx = latestRef.current;
+
+      if (!ctx) {
+        return;
+      }
+
+      const key = `${proposal.timestampNs}:${proposal.commandText}`;
+      const text = (proposal.finalTranscript || proposal.commandText || "").trim();
+
+      if (!text) {
+        return;
+      }
+
+      const origin = status.ptt?.recording ? "voice_ptt" : "voice_always_on";
+
+      if (!ctx.canUseVoice) {
+        recordOutcome({
+          key,
+          commandText: proposal.commandText,
+          outcome: "rejected",
+          reasonCode: "voice_not_authorized",
+          atMs: Date.now(),
+        });
+
+        return;
+      }
+
+      const singleActions: Array<{ pin: string; state: boolean }> = [];
+      const batchActions: Array<{ targetPin: string; actionOn: boolean }> = [];
+      const recordedMacros: Macro[] = [];
+
+      const probeContext: VoiceCommandExecutionContext = {
+        voiceCommands: ctx.voiceCommands,
+        macros: ctx.macros,
+        segments: ctx.authorizedSegments,
+        safeGroupNames: ctx.safeGroupNames,
+        handleExecuteMacro: (macro) => {
+          recordedMacros.push(macro);
+
+          return Promise.resolve({ delivered: true });
+        },
+        handleSetPinState: (pin, state) => {
+          singleActions.push({ pin, state });
+
+          return true;
+        },
+        handleBatchPinState: (batch) => {
+          batchActions.push(...batch);
+
+          return true;
+        },
+        showToast: () => undefined,
+      };
+
+      let probe: ReturnType<typeof executeVoiceCommand>;
+
+      try {
+        probe = executeVoiceCommand(text, probeContext, {
+          mode: origin === "voice_always_on" ? "conversational" : "direct",
+          silentNoMatch: true,
+          strictConversationGuard: origin === "voice_always_on",
+          wakeTriggered: origin === "voice_always_on",
+        });
+      } catch {
+        recordOutcome({
+          key,
+          commandText: proposal.commandText,
+          outcome: "rejected",
+          reasonCode: "matcher_error",
+          atMs: Date.now(),
+        });
+
+        return;
+      }
+
+      if (!probe.matched || probe.dispatchedCount === 0) {
+        recordOutcome({
+          key,
+          commandText: proposal.commandText,
+          outcome: "rejected",
+          reasonCode: "no_match",
+          atMs: Date.now(),
+        });
+
+        return;
+      }
+
+      const matchedLabel = probe.matchedLabel ?? text;
+
+      let targetId = "";
+      let targetKind: AuthorizedVoiceTarget["targetKind"] = "device";
+      let action = "on";
+      let riskClass: SafetyVoiceProposal["riskClass"] = "low";
+
+      if (probe.kind === "group") {
+        targetKind = "group";
+        action = batchActions[0]?.actionOn ? "on" : "off";
+
+        const batchPinSet = new Set(batchActions.map((item) => item.targetPin.trim()));
+
+        const groupName = ctx.safeGroupNames.find((name) => {
+          const members = ctx.authorizedSegments.filter(
+            (segment) => segment.group?.trim() === name,
+          );
+
+          return (
+            members.length > 0 &&
+            members.length === batchPinSet.size &&
+            members.every((segment) => batchPinSet.has(segment.pin.trim()))
+          );
+        });
+
+        targetId = groupName ?? batchActions[0]?.targetPin ?? "";
+      } else if (probe.kind === "custom") {
+        if (recordedMacros.length > 0) {
+          targetKind = "macro";
+          targetId = recordedMacros[0]?.id ?? "";
+          action = "execute";
+          riskClass = "high";
+        } else {
+          targetKind = "device";
+          targetId = batchActions[0]?.targetPin ?? singleActions[0]?.pin ?? "";
+          action = (batchActions[0]?.actionOn ?? singleActions[0]?.state) ? "on" : "off";
+          riskClass = "medium";
+        }
+      } else {
+        targetKind = "device";
+        targetId = singleActions[0]?.pin ?? "";
+        action = singleActions[0]?.state ? "on" : "off";
+      }
+
+      const authorizedTargets: AuthorizedVoiceTarget[] = [
+        ...ctx.authorizedSegments.map((segment) => ({
+          targetId: segment.pin,
+          targetKind: "device" as const,
+        })),
+        ...ctx.safeGroupNames.map((name) => ({ targetId: name, targetKind: "group" as const })),
+        ...ctx.macros
+          .filter((macro) =>
+            canBridgeUserExecuteMacro(ctx.bridgeUser, macro, ctx.segments, ctx.compositeDevices),
+          )
+          .map((macro) => ({ targetId: macro.id, targetKind: "macro" as const })),
+      ];
+
+      const nowMs = Date.now();
+
+      const safetyProposal: SafetyVoiceProposal = {
+        text,
+        isFinal: true,
+        origin,
+        proposedAtMs: nowMs,
+        targetId,
+        targetKind,
+        action,
+        riskClass,
+      };
+
+      // The safety state is created lazily during render above; the fallback keeps the
+      // gate fail-closed even if that ref has not been initialized yet.
+      const safetyState = safetyStateRef.current ?? createVoiceSafetyState();
+      safetyStateRef.current = safetyState;
+
+      const decision = evaluateVoiceCommandSafety(
+        safetyProposal,
+        {
+          ...DEFAULT_VOICE_SAFETY_POLICY,
+          authorizedTargets,
+          requireConfirmationForClasses: ["high", "critical"],
+          liveDispatchUnlocked: ctx.prefs.liveDispatchOptIn,
+        },
+        safetyState,
+        nowMs,
+      );
+
+      if (decision.status === "rejected") {
+        recordOutcome({
+          key,
+          commandText: proposal.commandText,
+          matchedLabel,
+          outcome: "rejected",
+          reasonCode: decision.reason,
+          atMs: nowMs,
+        });
+        triggerVoiceFeedback("rejected", ctx.prefs.feedbackEnabled);
+        ctx.showToast(`فرمان صوتی رد شد: ${voiceSafetyReasonLabel(decision.reason)}`, "error");
+
+        return;
+      }
+
+      if (decision.status === "awaiting_confirmation") {
+        recordOutcome({
+          key,
+          commandText: proposal.commandText,
+          matchedLabel,
+          outcome: "awaiting_confirmation",
+          reasonCode: "confirmation_required",
+          atMs: nowMs,
+        });
+
+        return;
+      }
+
+      if (decision.status === "simulated_only") {
+        recordOutcome({
+          key,
+          commandText: proposal.commandText,
+          matchedLabel,
+          outcome: "simulated",
+          atMs: nowMs,
+        });
+
+        return;
+      }
+
+      try {
+        for (const item of singleActions) {
+          const ok = await ctx.actions.handleSetPinState(item.pin, item.state, "voice");
+
+          if (ok === false) {
+            throw new Error("pin dispatch rejected");
+          }
+        }
+
+        if (batchActions.length > 0) {
+          const ok = await ctx.actions.handleBatchPinState(batchActions, "voice");
+
+          if (ok === false) {
+            throw new Error("batch dispatch rejected");
+          }
+        }
+
+        for (const macro of recordedMacros) {
+          const result = await ctx.actions.handleExecuteMacro(macro, "voice");
+
+          if (result && result.delivered === false) {
+            throw new Error("macro dispatch rejected");
+          }
+        }
+      } catch {
+        recordOutcome({
+          key,
+          commandText: proposal.commandText,
+          matchedLabel,
+          outcome: "rejected",
+          reasonCode: "dispatch_failed",
+          atMs: nowMs,
+        });
+        triggerVoiceFeedback("rejected", ctx.prefs.feedbackEnabled);
+        ctx.showToast("اجرای فرمان صوتی ناموفق بود.", "error");
+
+        return;
+      }
+
+      recordOutcome({
+        key,
+        commandText: proposal.commandText,
+        matchedLabel,
+        outcome: "executed",
+        atMs: Date.now(),
+      });
+      triggerVoiceFeedback("accepted", ctx.prefs.feedbackEnabled);
+      ctx.showToast(`فرمان صوتی اجرا شد: ${matchedLabel}`, "success");
+    };
+
+    void getTinyAsrSimulationStatus()
+      .then((initial) => {
+        if (!cancelled && initial) {
+          seedFromStatus(initial);
+        }
+      })
+      .catch(() => undefined);
+
+    void subscribeTinyAsrSimulationStatus((status) => {
+      if (cancelled) {
+        return;
+      }
+
+      const phrase = status.wakeWord?.phrase ?? "";
+      setWakePhrase((prev) => (prev === phrase ? prev : phrase));
+
+      const prevCounts = prevWakeCountsRef.current;
+      const earlyWake = status.earlyWakeCount ?? 0;
+      const wakeOnly = status.wakeOnlyCount;
+
+      if (prevCounts && (earlyWake > prevCounts.earlyWake || wakeOnly > prevCounts.wakeOnly)) {
+        const feedbackEnabled = latestRef.current?.prefs.feedbackEnabled ?? true;
+        triggerVoiceFeedback("wake", feedbackEnabled);
+      }
+
+      prevWakeCountsRef.current = { earlyWake, wakeOnly };
+
+      for (const proposal of status.simulatedProposals ?? []) {
+        const key = `${proposal.timestampNs}:${proposal.commandText}`;
+
+        if (processedKeysRef.current.has(key)) {
+          continue;
+        }
+
+        rememberKey(key);
+        void processProposal(proposal, status);
+      }
+    })
+      .then((remove) => {
+        if (cancelled) {
+          void remove?.();
+        } else {
+          unsubscribe = remove;
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+
+      if (unsubscribe) {
+        void unsubscribe();
+      }
+    };
+    // The subscription is installed once for the Android host; live values are read
+    // through latestRef so handler identity changes never re-subscribe or reprocess.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAndroid]);
+}
