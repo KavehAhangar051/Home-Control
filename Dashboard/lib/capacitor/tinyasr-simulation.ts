@@ -32,6 +32,19 @@ export interface ComputeProfileStatus {
   benchmarkedThreads: number;
 }
 
+export interface RegisteredAsrModelInfo {
+  id: string;
+  displayName: string;
+  fileName: string;
+  license: string;
+  defaultLanguage: string;
+  pinnedHash: boolean;
+  installed: boolean;
+  sizeBytes: number;
+  sha256: string;
+  active: boolean;
+}
+
 export interface SpeakerPlaceholderStatus {
   status: "coming_soon" | string;
   enabled: boolean;
@@ -79,6 +92,8 @@ export interface TinyAsrSimulationStatus {
   speakerVerification: SpeakerPlaceholderStatus;
   simulatedProposals: SimulatedProposal[];
   computeProfile?: ComputeProfileStatus;
+  activeModelId?: string;
+  models?: RegisteredAsrModelInfo[];
 }
 
 export interface WakeWordConfigResult extends TinyAsrSimulationStatus {
@@ -94,7 +109,7 @@ interface TinyAsrSimulationPluginInterface {
     phrase: string;
     sensitivity: number;
   }): Promise<WakeWordConfigResult>;
-  importAsrModel(): Promise<TinyAsrSimulationStatus>;
+  importAsrModel(options?: { modelId?: string }): Promise<TinyAsrSimulationStatus>;
   importVadModel(options?: { expectedSha256?: string }): Promise<TinyAsrSimulationStatus>;
   startSimulation(): Promise<TinyAsrSimulationStatus>;
   stopSimulation(): Promise<TinyAsrSimulationStatus>;
@@ -103,6 +118,8 @@ interface TinyAsrSimulationPluginInterface {
   stopPtt(): Promise<TinyAsrSimulationStatus>;
   cancelPtt(): Promise<TinyAsrSimulationStatus>;
   setComputePreset(options: { preset: ComputePresetName }): Promise<TinyAsrSimulationStatus>;
+  setActiveAsrModel(options: { modelId: string }): Promise<TinyAsrSimulationStatus>;
+  deleteAsrModel(options: { modelId: string }): Promise<TinyAsrSimulationStatus>;
 }
 
 let cachedPlugin: TinyAsrSimulationPluginInterface | null = null;
@@ -147,14 +164,16 @@ export async function saveTinyAsrWakeWordConfig(options: {
   return plugin.setWakeWordConfig(options);
 }
 
-export async function importTinyAsrModelFile(): Promise<TinyAsrSimulationStatus | null> {
+export async function importTinyAsrModelFile(
+  modelId?: string,
+): Promise<TinyAsrSimulationStatus | null> {
   const plugin = getPlugin();
 
   if (!plugin) {
     return null;
   }
 
-  return plugin.importAsrModel();
+  return plugin.importAsrModel(modelId ? { modelId } : {});
 }
 
 export async function importTinyAsrVadFile(
@@ -239,4 +258,26 @@ export async function setTinyAsrComputePreset(
   }
 
   return plugin.setComputePreset({ preset });
+}
+
+export async function setActiveTinyAsrModel(
+  modelId: string,
+): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.setActiveAsrModel({ modelId });
+}
+
+export async function deleteTinyAsrModel(modelId: string): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.deleteAsrModel({ modelId });
 }
