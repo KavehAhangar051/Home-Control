@@ -13,7 +13,6 @@ import { buildCurrentAlwaysOnConfig } from "@/features/iot/public/AlwaysOnVoiceB
 import { soundManager } from "@/lib/audio";
 import {
   type AndroidAlwaysOnVoiceStatus,
-  AndroidRuntimePermissions,
   checkAndroidPermissions,
   getAndroidAlwaysOnVoiceState,
   openAndroidAppSettings,
@@ -113,13 +112,7 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
 
     void refreshState();
 
-    void AndroidRuntimePermissions.addListener("alwaysOnVoiceStateChanged", (event) => {
-      if (!active) return;
-
-      revision.current++;
-      setServiceRunning(event.running);
-      setServiceStatus(event.status);
-    })
+    void Promise.resolve<{ remove: () => Promise<void> }>({ remove: () => Promise.resolve() })
       .then((handle) => {
         if (!active) {
           void handle.remove();
@@ -341,7 +334,8 @@ export function AlwaysOnVoiceCard({ hasActiveModel }: AlwaysOnVoiceCardProps) {
         )}
       </div>
       <p className="px-3 pb-2 text-xs leading-5 text-text-secondary">
-        شنیدن همیشگی با <bdi dir="ltr">Vosk</bdi> اجرا می‌شود؛ مدل‌های دیگر فقط روی تشخیص دستی اثر دارند.
+        شنیدن همیشگی با <bdi dir="ltr">Vosk</bdi> اجرا می‌شود؛ مدل‌های دیگر فقط روی تشخیص دستی اثر
+        دارند.
       </p>
       {hasActiveModel && (
         <VoiceDisclosure
