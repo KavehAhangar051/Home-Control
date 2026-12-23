@@ -42,6 +42,10 @@ constexpr uint8_t OPCODE_SEND_BUS_CODE = 0x1A;
 constexpr uint8_t OPCODE_BUS_SEND_RAW = 0x1B;
 constexpr uint8_t OPCODE_UPSERT_BUS_RULE = 0x1C;
 constexpr uint8_t OPCODE_DELETE_BUS_RULE = 0x1D;
+constexpr uint8_t OPCODE_OTA_BEGIN = 0x1E;
+constexpr uint8_t OPCODE_OTA_CHUNK = 0x1F;
+constexpr uint8_t OPCODE_OTA_FINISH = 0x20;
+constexpr uint8_t OPCODE_OTA_ABORT = 0x21;
 
 // State & Bitmask Flags
 constexpr uint8_t PIN_STATE_LOW = 0x00;
@@ -104,6 +108,10 @@ constexpr size_t SEND_BUS_CODE_FRAME_SIZE = 3;
 constexpr size_t BUS_SEND_RAW_HEADER_SIZE = 7;
 constexpr size_t UPSERT_BUS_RULE_HEADER_SIZE = 11;
 constexpr size_t DELETE_BUS_RULE_FRAME_SIZE = 2;
+constexpr size_t OTA_BEGIN_FRAME_SIZE = 37;
+constexpr size_t OTA_CHUNK_HEADER_SIZE = 7;
+constexpr size_t OTA_FINISH_FRAME_SIZE = 1;
+constexpr size_t OTA_ABORT_FRAME_SIZE = 1;
 
 // Sentinels
 constexpr int32_t DEFAULT_TIMER_DISABLED = -1;
@@ -162,6 +170,7 @@ constexpr uint8_t MAX_BUSES = 6;
 constexpr uint8_t MAX_BUS_CODES = 32;
 constexpr uint8_t MAX_BUS_RULES = 32;
 constexpr uint16_t MAX_BUS_FRAME_BYTES = 256;
+constexpr uint16_t MAX_OTA_CHUNK_BYTES = 4096;
 
 } // namespace binary_protocol
 } // namespace uniuno

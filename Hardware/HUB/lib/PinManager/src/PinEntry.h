@@ -259,17 +259,17 @@ struct PinEntry {
     VirtualPinState virt;
   };
 
-  // Active timer handles
-  uniuno::TimerHandle autoOffTimer;
-  uniuno::TimerHandle cloudSyncTimer;
-  uniuno::TimerHandle ruleActionTimer;
-  uniuno::TimerHandle holdTimer;
-  uniuno::TimerHandle doubleClickTimer;
+  // Compact TimerId handles (4 B each vs 12 B TimerHandle; saves 1,920 B across MAX_SEGMENTS = 48).
+  uniuno::TimerId autoOffTimerId;
+  uniuno::TimerId cloudSyncTimerId;
+  uniuno::TimerId ruleActionTimerId;
+  uniuno::TimerId holdTimerId;
+  uniuno::TimerId doubleClickTimerId;
 
-  // 32-byte identifier string (cold path: only for setup / config export)
-  char segmentId[32];
-
-  PinEntry() : inputState(nullptr), ruleVersion(1U), rule(nullptr), virt{} {}
+  PinEntry()
+      : inputState(nullptr), ruleVersion(1U), rule(nullptr), virt{}, autoOffTimerId(uniuno::INVALID_TIMER_ID),
+        cloudSyncTimerId(uniuno::INVALID_TIMER_ID), ruleActionTimerId(uniuno::INVALID_TIMER_ID),
+        holdTimerId(uniuno::INVALID_TIMER_ID), doubleClickTimerId(uniuno::INVALID_TIMER_ID) {}
   ~PinEntry() {}
 };
 

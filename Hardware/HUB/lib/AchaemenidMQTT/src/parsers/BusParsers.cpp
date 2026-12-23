@@ -39,7 +39,7 @@ void BusParsers::handle(const uint8_t* payload, size_t len, IEventDispatcher*) {
     if (len < binary_protocol::UPSERT_BUS_FRAME_SIZE) return;
     bus::BusConfig cfg{};
     cfg.busId = payload[1];
-    if (payload[2] > static_cast<uint8_t>(bus::BusKind::Spi)) return;
+    if (payload[2] > static_cast<uint8_t>(bus::BusKind::Ir)) return;
     cfg.kind = static_cast<bus::BusKind>(payload[2]);
     cfg.flags = payload[3];
     for (uint8_t p = 0; p < bus::BUS_MAX_PINS; ++p) {
@@ -66,7 +66,7 @@ void BusParsers::handle(const uint8_t* payload, size_t len, IEventDispatcher*) {
       return;
     }
     if (payload[3] > static_cast<uint8_t>(bus::BusCodeDirection::TxSend) ||
-        payload[4] > static_cast<uint8_t>(bus::BusCodeEncoding::SpiXfer)) {
+        payload[4] > static_cast<uint8_t>(bus::BusCodeEncoding::IrRaw)) {
       return;
     }
     bus::BusCodeMeta meta{};
@@ -102,7 +102,7 @@ void BusParsers::handle(const uint8_t* payload, size_t len, IEventDispatcher*) {
     if (rawLen > ACHAEMENID_BUS_MAX_FRAME_BYTES || binary_protocol::BUS_SEND_RAW_HEADER_SIZE + rawLen > len) {
       return;
     }
-    if (payload[3] > static_cast<uint8_t>(bus::BusCodeEncoding::SpiXfer)) return;
+    if (payload[3] > static_cast<uint8_t>(bus::BusCodeEncoding::IrRaw)) return;
     engine_->sendRawImmediate(payload[1], static_cast<bus::BusCodeEncoding>(payload[3]), payload[2], 0U,
                               payload + binary_protocol::BUS_SEND_RAW_HEADER_SIZE, rawLen);
     break;

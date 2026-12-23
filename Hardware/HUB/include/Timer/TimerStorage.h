@@ -55,9 +55,15 @@ public:
   }
 
   void freeNode(TimerNode* node) {
+#ifdef TIMER_ENABLE_INTERVAL_UNTIL
     node->~TimerNode();
-    new (node) TimerNode(); // Re-construct to clean state
+    new (node) TimerNode();
+#else
+    node->callback.clear();
+#endif
+    node->id = INVALID_TIMER_ID;
     node->state = TimerState::Inactive;
+    node->heap_idx = -1;
     free_nodes_.push_back(node);
   }
 
@@ -67,7 +73,26 @@ public:
       return;
     }
 
-    HeapSortStrategy::add_sorted(active_timers_, ActiveTimerEntry{node->next_call_ms, node}, ActiveTimerMinHeapCmp{});
+    const size_t idx = active_timers_.size();
+    active_timers_.push_back(ActiveTimerEntry{node->next_call_ms, node});
+    node->heap_idx = static_cast<int8_t>(idx);
+    siftUp(idx);
+  }
+
+  HOT_PATH TimerNode* popTop() {
+    if (UNLIKELY(active_timers_.empty())) return nullptr;
+    TimerNode* top = active_timers_[0].node;
+    top->heap_idx = -1;
+    const size_t lastIdx = active_timers_.size() - 1U;
+    if (lastIdx > 0U) {
+      active_timers_[0] = active_timers_[lastIdx];
+      active_timers_[0].node->heap_idx = 0;
+      active_timers_.pop_back();
+      siftDown(0U);
+    } else {
+      active_timers_.pop_back();
+    }
+    return top;
   }
 
   TimerNode* lookup(TimerId id) {
@@ -89,14 +114,26 @@ public:
   }
 
   bool removeActiveNode(TimerNode* node) {
-    for (size_t i = 0; i < active_timers_.size(); i++) {
-      if (active_timers_[i].node == node) {
-        active_timers_.erase_unordered(i);
-        std::make_heap(active_timers_.begin(), active_timers_.end(), ActiveTimerMinHeapCmp{});
-        return true;
-      }
+    const int8_t rawIdx = node->heap_idx;
+    if (UNLIKELY(rawIdx < 0 || static_cast<size_t>(rawIdx) >= active_timers_.size())) {
+      return false;
     }
-    return false;
+    const size_t idx = static_cast<size_t>(rawIdx);
+    if (UNLIKELY(active_timers_[idx].node != node)) {
+      return false;
+    }
+    node->heap_idx = -1;
+    const size_t lastIdx = active_timers_.size() - 1U;
+    if (idx < lastIdx) {
+      active_timers_[idx] = active_timers_[lastIdx];
+      active_timers_[idx].node->heap_idx = static_cast<int8_t>(idx);
+      active_timers_.pop_back();
+      const size_t moved = siftUp(idx);
+      siftDown(moved);
+    } else {
+      active_timers_.pop_back();
+    }
+    return true;
   }
 
   bool removePausedNode(TimerNode* node) {
@@ -120,6 +157,7 @@ public:
         new (&pool_[i]) TimerNode();
       }
       pool_[i].state = TimerState::Inactive;
+      pool_[i].heap_idx = -1;
       free_nodes_.push_back(&pool_[i]);
     }
     timeout_count_ = 0;
@@ -144,6 +182,44 @@ public:
   StaticArray<TimerNode*, MaxTimers>& getPausedTimers() { return paused_timers_; }
 
 private:
+  static FORCE_INLINE bool isBefore(const ActiveTimerEntry& a, const ActiveTimerEntry& b) {
+    return static_cast<long>(a.next_call_ms - b.next_call_ms) < 0;
+  }
+
+  size_t siftUp(size_t idx) {
+    while (idx > 0U) {
+      const size_t parent = (idx - 1U) >> 1;
+      if (!isBefore(active_timers_[idx], active_timers_[parent])) break;
+      const ActiveTimerEntry tmp = active_timers_[idx];
+      active_timers_[idx] = active_timers_[parent];
+      active_timers_[idx].node->heap_idx = static_cast<int8_t>(idx);
+      active_timers_[parent] = tmp;
+      active_timers_[parent].node->heap_idx = static_cast<int8_t>(parent);
+      idx = parent;
+    }
+    return idx;
+  }
+
+  void siftDown(size_t idx) {
+    const size_t n = active_timers_.size();
+    for (;;) {
+      const size_t left = (idx << 1) + 1U;
+      if (left >= n) break;
+      size_t smallest = left;
+      const size_t right = left + 1U;
+      if (right < n && isBefore(active_timers_[right], active_timers_[left])) {
+        smallest = right;
+      }
+      if (!isBefore(active_timers_[smallest], active_timers_[idx])) break;
+      const ActiveTimerEntry tmp = active_timers_[idx];
+      active_timers_[idx] = active_timers_[smallest];
+      active_timers_[idx].node->heap_idx = static_cast<int8_t>(idx);
+      active_timers_[smallest] = tmp;
+      active_timers_[smallest].node->heap_idx = static_cast<int8_t>(smallest);
+      idx = smallest;
+    }
+  }
+
   TimerNode pool_[MaxTimers];
   StaticArray<TimerNode*, MaxTimers> free_nodes_;
   StaticArray<ActiveTimerEntry, MaxTimers> active_timers_;

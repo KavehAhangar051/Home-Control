@@ -171,6 +171,30 @@
       "hex": "0x1d",
       "cppName": "OPCODE_DELETE_BUS_RULE",
       "summary": "Delete a bus automation rule by ruleId"
+    },
+    "OTA_BEGIN": {
+      "code": 30,
+      "hex": "0x1e",
+      "cppName": "OPCODE_OTA_BEGIN",
+      "summary": "Start Local WebSocket firmware OTA session ([0x1E][totalSize:u32LE][sha256:32B])"
+    },
+    "OTA_CHUNK": {
+      "code": 31,
+      "hex": "0x1f",
+      "cppName": "OPCODE_OTA_CHUNK",
+      "summary": "Stream sequential firmware chunk to inactive OTA partition ([0x1F][offset:u32LE][len:u16LE][data])"
+    },
+    "OTA_FINISH": {
+      "code": 32,
+      "hex": "0x20",
+      "cppName": "OPCODE_OTA_FINISH",
+      "summary": "Verify SHA-256, activate inactive OTA partition, and schedule safe reboot ([0x20])"
+    },
+    "OTA_ABORT": {
+      "code": 33,
+      "hex": "0x21",
+      "cppName": "OPCODE_OTA_ABORT",
+      "summary": "Abort an active Local WebSocket OTA session ([0x21])"
     }
   },
   "flags": {
@@ -233,7 +257,11 @@
     "SEND_BUS_CODE_FRAME_SIZE": 3,
     "BUS_SEND_RAW_HEADER_SIZE": 7,
     "UPSERT_BUS_RULE_HEADER_SIZE": 11,
-    "DELETE_BUS_RULE_FRAME_SIZE": 2
+    "DELETE_BUS_RULE_FRAME_SIZE": 2,
+    "OTA_BEGIN_FRAME_SIZE": 37,
+    "OTA_CHUNK_HEADER_SIZE": 7,
+    "OTA_FINISH_FRAME_SIZE": 1,
+    "OTA_ABORT_FRAME_SIZE": 1
   },
   "sentinels": {
     "DEFAULT_TIMER_DISABLED": -1,
@@ -291,7 +319,8 @@
     "MAX_BUSES": 6,
     "MAX_BUS_CODES": 32,
     "MAX_BUS_RULES": 32,
-    "MAX_BUS_FRAME_BYTES": 256
+    "MAX_BUS_FRAME_BYTES": 256,
+    "MAX_OTA_CHUNK_BYTES": 4096
   },
   "enums": {
     "auxChipCodes": {

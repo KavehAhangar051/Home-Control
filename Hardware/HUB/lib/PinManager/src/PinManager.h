@@ -105,8 +105,10 @@ public:
   }
 
   HOT_PATH FORCE_INLINE const char* getSegmentIdByPin(int pin) const {
-    const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return LIKELY(entry != nullptr && entry->active) ? entry->segmentId : nullptr;
+    const int idx = _registry.findIndexByPin(pin);
+    if (UNLIKELY(idx < 0)) return nullptr;
+    const PinEntry* entry = _registry.getEntryByIndexConstUnchecked(static_cast<uint8_t>(idx));
+    return LIKELY(entry->active) ? _registry.getSegmentId(idx) : nullptr;
   }
 
   HOT_PATH FORCE_INLINE int getActiveCount() const { return _registry.getActiveCount(); }

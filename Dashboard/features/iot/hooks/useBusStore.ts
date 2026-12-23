@@ -164,7 +164,7 @@ export const useBusStore = create<BusStoreState>()(
               busId: b.id,
               label:
                 prevBusLabels.get(b.id) ??
-                `${kind === 0 ? "UART" : kind === 1 ? "I2C" : "SPI"} #${b.id}`,
+                `${kind === 0 ? "UART" : kind === 1 ? "I2C" : kind === 3 ? "IR" : "SPI"} #${b.id}`,
               kind,
               enabled: (b.f & 0x01) !== 0,
               uartFrameMode: toUartFrameMode(String((b.f >> 1) & 0x03)),

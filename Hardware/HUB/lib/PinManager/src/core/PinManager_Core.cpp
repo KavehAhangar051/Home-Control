@@ -23,7 +23,7 @@ bool PinManager::exportConfigSegmentAt(int registryIndex, SegmentConfig& segment
   const PinEntry* entry = _registry.getEntryByIndexConst(registryIndex);
   if (UNLIKELY(!entry || !entry->active)) return false;
 
-  strncpy(segment.id, entry->segmentId, sizeof(segment.id) - 1);
+  strncpy(segment.id, _registry.getSegmentId(registryIndex), sizeof(segment.id) - 1);
   segment.id[sizeof(segment.id) - 1] = '\0';
   const char* type = segmentTypeToString(entry->type);
   strncpy(segment.type, type, sizeof(segment.type) - 1);
@@ -112,16 +112,17 @@ void PinManager::printStatus() const {
     if (!entry->active) continue;
     if (entry->isVirtual) {
       Serial.printf("  [%u] VIRTUAL id=%s type=%s vpin=%d -> node#%u rpin=%u state=%s val=%u autoOff=%ds\n",
-                    static_cast<unsigned int>(i), entry->segmentId, segmentTypeToString(entry->type), entry->pinNumber,
-                    entry->nodeId, entry->remotePin, PinStateManager::getEntryState(entry) ? "HIGH/ON" : "LOW/OFF",
+                    static_cast<unsigned int>(i), _registry.getSegmentId(static_cast<int>(i)),
+                    segmentTypeToString(entry->type), entry->pinNumber, entry->nodeId, entry->remotePin,
+                    PinStateManager::getEntryState(entry) ? "HIGH/ON" : "LOW/OFF",
                     static_cast<unsigned int>(entry->virt.analogValue), entry->autoOffDelay);
       continue;
     }
     if (entry->isModuleChannel) {
       Serial.printf("  [%u] MODULE id=%s type=%s vpin=%d -> mod#%u ch=%u state=%s autoOff=%ds\n",
-                    static_cast<unsigned int>(i), entry->segmentId, segmentTypeToString(entry->type), entry->pinNumber,
-                    entry->nodeId, entry->remotePin, PinStateManager::getEntryState(entry) ? "HIGH/ON" : "LOW/OFF",
-                    entry->autoOffDelay);
+                    static_cast<unsigned int>(i), _registry.getSegmentId(static_cast<int>(i)),
+                    segmentTypeToString(entry->type), entry->pinNumber, entry->nodeId, entry->remotePin,
+                    PinStateManager::getEntryState(entry) ? "HIGH/ON" : "LOW/OFF", entry->autoOffDelay);
       continue;
     }
     if (entry->type == SegmentType::AnalogOutput) {
@@ -131,8 +132,8 @@ void PinManager::printStatus() const {
       const uint8_t res = entry->hasPwm ? entry->pwm.getResolution() : DEFAULT_PWM_RESOLUTION;
       const uint16_t freq = entry->hasPwm ? entry->pwm.getFrequency() : DEFAULT_PWM_FREQUENCY;
       Serial.printf("  [%u] id=%s type=analog_output pin=%d duty=%u/%u (%u-bit @ %uHz) last=%u autoOff=%ds\n",
-                    static_cast<unsigned int>(i), entry->segmentId, entry->pinNumber, val, maxDuty, res, freq, lastVal,
-                    entry->autoOffDelay);
+                    static_cast<unsigned int>(i), _registry.getSegmentId(static_cast<int>(i)), entry->pinNumber, val,
+                    maxDuty, res, freq, lastVal, entry->autoOffDelay);
     } else if (entry->type == SegmentType::AnalogInput) {
       const uint16_t val = entry->hasAdc ? entry->adc.getValue() : 0;
       const uint16_t maxVal = entry->hasAdc ? entry->adc.getMaxValue() : 4095;
@@ -141,8 +142,8 @@ void PinManager::printStatus() const {
       const RuleConfig& ruleRef = entry->getRuleRef();
       Serial.printf("  [%u] id=%s type=analog_input pin=%d val=%u/%u (%u-bit sint=%ums delta=%u ath=%u atl=%u) "
                     "state=%s rule=%s (high=%d low=%d ranges=%u)\n",
-                    static_cast<unsigned int>(i), entry->segmentId, entry->pinNumber, val, maxVal, res,
-                    entry->hasAdc ? entry->adc.getSampleIntervalMs() : DEFAULT_ADC_SAMPLE_INTERVAL_MS,
+                    static_cast<unsigned int>(i), _registry.getSegmentId(static_cast<int>(i)), entry->pinNumber, val,
+                    maxVal, res, entry->hasAdc ? entry->adc.getSampleIntervalMs() : DEFAULT_ADC_SAMPLE_INTERVAL_MS,
                     entry->hasAdc ? entry->adc.getDeltaThreshold() : DEFAULT_ADC_DELTA_THRESHOLD,
                     entry->hasAdc ? entry->adc.getHighThreshold() : 0, entry->hasAdc ? entry->adc.getLowThreshold() : 0,
                     thrState ? "HIGH" : "LOW", ruleRef.active ? "active" : "inactive", ruleRef.highActionCount,
@@ -152,7 +153,7 @@ void PinManager::printStatus() const {
                                                              : (entry->hasGpio ? entry->gpio.getState() : false);
       const RuleConfig& ruleRef = entry->getRuleRef();
       Serial.printf("  [%u] id=%s type=%s pin=%d state=%s autoOff=%ds rule=%s (high=%d low=%d)\n",
-                    static_cast<unsigned int>(i), entry->segmentId,
+                    static_cast<unsigned int>(i), _registry.getSegmentId(static_cast<int>(i)),
                     entry->type == SegmentType::Input ? "input" : "output", entry->pinNumber,
                     state ? "HIGH/ON" : "LOW/OFF", entry->autoOffDelay, ruleRef.active ? "active" : "inactive",
                     ruleRef.highActionCount, ruleRef.lowActionCount);
@@ -207,7 +208,7 @@ size_t PinManager::exportStateJson(char* outBuf, size_t outBufSize, const AuxNod
       analogResMask |= bit;
     }
 
-    if (entry->segmentId[0] != '\0') {
+    if (_registry.getSegmentId(static_cast<int>(i))[0] != '\0') {
       idMask |= bit;
     }
 
@@ -260,7 +261,7 @@ size_t PinManager::exportStateJson(char* outBuf, size_t outBufSize, const AuxNod
     writer.appendChar('"');
     writer.appendInt(entry->pinNumber);
     writer.appendRaw("\":\"");
-    writer.appendJsonEscaped(entry->segmentId);
+    writer.appendJsonEscaped(_registry.getSegmentId(static_cast<int>(i)));
     writer.appendChar('"');
     first = false;
   }
@@ -298,7 +299,7 @@ size_t PinManager::exportStateJson(char* outBuf, size_t outBufSize, const AuxNod
     const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(scanMask);
     const PinEntry* entry = _registry.getEntryByIndexConstUnchecked(i);
     const unsigned long remainingMs =
-        ((stateHighMask & (1ULL << i)) != 0ULL) ? entry->autoOffTimer.getRemainingMs() : 0UL;
+        ((stateHighMask & (1ULL << i)) != 0ULL) ? _timerManager.getRemainingMs(entry->autoOffTimerId) : 0UL;
     if (!first) writer.appendChar(',');
     writer.appendChar('"');
     writer.appendInt(entry->pinNumber);

@@ -3,6 +3,7 @@
 
 #include "PinEntry.h"
 #include <Optimization/CompilerTraits.h>
+#include <Optimization/PsramAlloc.h>
 #include <Optimization/XtensaPinAsm.h>
 #include <Timer/Optimization/TimerAsm.h>
 #include <cstring>
@@ -16,9 +17,18 @@ static const int MAX_PINS = MAX_SEGMENTS;
  */
 class PinRegistry {
 public:
-  PinRegistry() : _activeMask(0ULL) {
+  PinRegistry()
+      : _activeMask(0ULL)
+#if defined(ESP32) && defined(BOARD_HAS_PSRAM)
+        ,
+        _coldMeta(nullptr)
+#endif
+  {
     for (int i = 0; i < MAX_PINS; i++) {
-      _segmentIdHashes[i] = 0;
+#if !(defined(ESP32) && defined(BOARD_HAS_PSRAM))
+      _coldMeta[i].id[0] = '\0';
+      _coldMeta[i].hash = 0U;
+#endif
       _entries[i].active = false;
       _entries[i].isVirtual = false;
       _entries[i].isModuleChannel = false;
@@ -26,7 +36,6 @@ public:
       _entries[i].hasGpio = false;
       _entries[i].hasPwm = false;
       _entries[i].hasAdc = false;
-      _entries[i].segmentId[0] = '\0';
       _entries[i].pinNumber = -1;
       _entries[i].nodeId = AUX_NODE_ID_LOCAL;
       _entries[i].remotePin = REMOTE_PIN_UNSET;
@@ -56,7 +65,6 @@ public:
     }
     for (int i = 0; i < TOTAL_PIN_SLOTS; i++) {
       _pinToEntry[i] = nullptr;
-      _pinToIndex[i] = -1;
     }
   }
 
@@ -65,6 +73,10 @@ public:
       _entries[i].clearRule();
       _entries[i].clearInputState();
     }
+#if defined(ESP32) && defined(BOARD_HAS_PSRAM)
+    uniuno::psramFree(_coldMeta);
+    _coldMeta = nullptr;
+#endif
   }
 
   /**
@@ -88,7 +100,52 @@ public:
 
   HOT_PATH FORCE_INLINE int findIndexByPin(int pin) const {
     if (UNLIKELY(static_cast<unsigned int>(pin) >= static_cast<unsigned int>(TOTAL_PIN_SLOTS))) return -1;
-    return static_cast<int>(_pinToIndex[pin]);
+    const PinEntry* e = _pinToEntry[pin];
+    return (e != nullptr) ? static_cast<int>(e - _entries) : -1;
+  }
+
+  HOT_PATH FORCE_INLINE int getIndexOfEntry(const PinEntry* entry) const {
+    if (UNLIKELY(entry == nullptr)) return -1;
+    const ptrdiff_t idx = entry - _entries;
+    return (idx >= 0 && idx < MAX_PINS) ? static_cast<int>(idx) : -1;
+  }
+
+  const char* getSegmentId(int index) const {
+    if (UNLIKELY(static_cast<unsigned int>(index) >= static_cast<unsigned int>(MAX_PINS))) return "";
+#if defined(ESP32) && defined(BOARD_HAS_PSRAM)
+    if (_coldMeta == nullptr) return "";
+#endif
+    return _coldMeta[index].id;
+  }
+
+  const char* getSegmentIdForEntry(const PinEntry* entry) const { return getSegmentId(getIndexOfEntry(entry)); }
+
+  void setSegmentId(int index, const char* id) {
+    if (UNLIKELY(static_cast<unsigned int>(index) >= static_cast<unsigned int>(MAX_PINS))) return;
+#if defined(ESP32) && defined(BOARD_HAS_PSRAM)
+    if (_coldMeta == nullptr) {
+      _coldMeta = static_cast<SegmentMeta*>(uniuno::psramPreferMalloc(sizeof(SegmentMeta) * MAX_PINS));
+      if (_coldMeta == nullptr) return;
+      std::memset(_coldMeta, 0, sizeof(SegmentMeta) * MAX_PINS);
+    }
+#endif
+    if (id == nullptr) {
+      _coldMeta[index].id[0] = '\0';
+      _coldMeta[index].hash = 0U;
+      return;
+    }
+    std::strncpy(_coldMeta[index].id, id, sizeof(_coldMeta[index].id) - 1U);
+    _coldMeta[index].id[sizeof(_coldMeta[index].id) - 1U] = '\0';
+    _coldMeta[index].hash = uniuno::xtensa_asm::asm_djb2_hash(_coldMeta[index].id);
+  }
+
+  void clearSegmentId(int index) {
+    if (UNLIKELY(static_cast<unsigned int>(index) >= static_cast<unsigned int>(MAX_PINS))) return;
+#if defined(ESP32) && defined(BOARD_HAS_PSRAM)
+    if (_coldMeta == nullptr) return;
+#endif
+    _coldMeta[index].id[0] = '\0';
+    _coldMeta[index].hash = 0U;
   }
 
   HOT_PATH FORCE_INLINE PinEntry* getEntryByIndex(int index) {
@@ -135,12 +192,15 @@ public:
    */
   HOT_PATH int findById(const char* id) const {
     if (UNLIKELY(id == nullptr || id[0] == '\0' || _activeMask == 0ULL)) return -1;
+#if defined(ESP32) && defined(BOARD_HAS_PSRAM)
+    if (UNLIKELY(_coldMeta == nullptr)) return -1;
+#endif
     const uint32_t targetHash = uniuno::xtensa_asm::asm_djb2_hash(id);
 
     uint64_t mask = _activeMask;
     while (mask != 0ULL) {
       const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(mask);
-      if (UNLIKELY(_segmentIdHashes[i] == targetHash) && strcmp(_entries[i].segmentId, id) == 0) {
+      if (UNLIKELY(_coldMeta[i].hash == targetHash) && strcmp(_coldMeta[i].id, id) == 0) {
         return static_cast<int>(i);
       }
     }
@@ -183,30 +243,38 @@ public:
     if (LIKELY(static_cast<unsigned int>(pin) < static_cast<unsigned int>(TOTAL_PIN_SLOTS) &&
                static_cast<unsigned int>(index) < static_cast<unsigned int>(MAX_PINS))) {
       _pinToEntry[pin] = &_entries[index];
-      _pinToIndex[pin] = static_cast<int8_t>(index);
       _activeMask |= (1ULL << static_cast<unsigned int>(index));
-      _segmentIdHashes[index] = uniuno::xtensa_asm::asm_djb2_hash(_entries[index].segmentId);
     }
   }
 
   HOT_PATH FORCE_INLINE void unmapPin(int pin) {
     if (LIKELY(static_cast<unsigned int>(pin) < static_cast<unsigned int>(TOTAL_PIN_SLOTS))) {
-      const int8_t idx = _pinToIndex[pin];
-      if (LIKELY(idx >= 0 && idx < MAX_PINS)) {
-        _activeMask &= ~(1ULL << static_cast<unsigned int>(idx));
-        _segmentIdHashes[idx] = 0;
+      const PinEntry* e = _pinToEntry[pin];
+      if (LIKELY(e != nullptr)) {
+        const ptrdiff_t idx = e - _entries;
+        if (LIKELY(idx >= 0 && idx < MAX_PINS)) {
+          _activeMask &= ~(1ULL << static_cast<unsigned int>(idx));
+        }
       }
       _pinToEntry[pin] = nullptr;
-      _pinToIndex[pin] = -1;
     }
   }
 
 private:
+  // Cold segment metadata (moved to PSRAM on ESP32-S3: frees 1,728 B Internal SRAM).
+  struct SegmentMeta {
+    char id[32];
+    uint32_t hash;
+  };
+
   // Hot direct pointer LUT placed first for L1 cache locality on every pin lookup
   PinEntry* _pinToEntry[TOTAL_PIN_SLOTS];
   uint64_t _activeMask;
-  int8_t _pinToIndex[TOTAL_PIN_SLOTS];
-  uint32_t _segmentIdHashes[MAX_PINS];
+#if defined(ESP32) && defined(BOARD_HAS_PSRAM)
+  SegmentMeta* _coldMeta;
+#else
+  SegmentMeta _coldMeta[MAX_PINS];
+#endif
   PinEntry _entries[MAX_PINS];
 };
 

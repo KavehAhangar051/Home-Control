@@ -86,6 +86,14 @@ void BusEngine::bindHardwareSlot(size_t slot) {
   uint8_t i2cIdx = 0xFFU;
   uint8_t spiIdx = 0xFFU;
 
+  if (cfg.kind == BusKind::Ir) {
+    irStates_[slot] = BusIrDriver::init(cfg.pins[0], cfg.pins[1], cfg.param);
+    if (irStates_[slot] != nullptr) {
+      drivers_[slot].initialized = true;
+    }
+    return;
+  }
+
   if (cfg.kind == BusKind::Uart) {
     for (uint8_t u = 0; u < 2U; ++u) {
       if ((uartUnitUsedMask_ & (1U << u)) == 0U) {
@@ -137,6 +145,10 @@ void BusEngine::unbindHardwareSlot(size_t slot) {
   }
   if (drivers_[slot].spiUnit != 0xFFU) {
     spiUnitUsedMask_ &= static_cast<uint8_t>(~(1U << drivers_[slot].spiUnit));
+  }
+  if (irStates_[slot] != nullptr) {
+    BusIrDriver::deinit(irStates_[slot]);
+    irStates_[slot] = nullptr;
   }
   BusHardwareDrivers::deinitBus(drivers_[slot], buses_[slot]);
 }
@@ -340,6 +352,9 @@ bool BusEngine::sendRawImmediate(uint8_t busId, BusCodeEncoding encoding, uint8_
   if (UNLIKELY(bSlot < 0 || len > ACHAEMENID_BUS_MAX_FRAME_BYTES)) {
     return false;
   }
+  if (buses_[bSlot].kind == BusKind::Ir) {
+    return BusIrDriver::transmit(irStates_[bSlot], encoding, payload, len);
+  }
   return BusHardwareDrivers::write(drivers_[bSlot], buses_[bSlot], encoding, targetAddr, regAddr, payload, len);
 }
 
@@ -441,6 +456,10 @@ void BusEngine::updateScheduler() {
     }
     if (buses_[b].kind == BusKind::Uart && busRxCodeMask_[b] != 0U) {
       hasUart = true;
+    } else if (buses_[b].kind == BusKind::Ir && irStates_[b] != nullptr && irStates_[b]->hasRx) {
+      if (minPollMs > 10UL) {
+        minPollMs = 10UL;
+      }
     }
     uint32_t mask = busPollCodeMask_[b];
     while (mask != 0U) {
@@ -484,8 +503,11 @@ void BusEngine::flushTxQueue() {
     }
     const BusCodeMeta& meta = codes_[cSlot];
     const uint8_t* payload = arena_.slice(meta.arenaOffset, meta.length);
-    if (UNLIKELY(!BusHardwareDrivers::write(drivers_[bSlot], buses_[bSlot], meta.encoding, meta.targetAddr,
-                                            meta.regAddr, payload, meta.length))) {
+    const bool txOk = (buses_[bSlot].kind == BusKind::Ir)
+                          ? BusIrDriver::transmit(irStates_[bSlot], meta.encoding, payload, meta.length)
+                          : BusHardwareDrivers::write(drivers_[bSlot], buses_[bSlot], meta.encoding, meta.targetAddr,
+                                                      meta.regAddr, payload, meta.length);
+    if (UNLIKELY(!txOk)) {
       WARNINGF("[Bus] TX failed busId=%u codeId=%u len=%u", req.busId, req.codeId, static_cast<unsigned>(meta.length));
     }
   }
@@ -551,6 +573,17 @@ HOT_PATH void BusEngine::processSlice() {
     if (buses_[b].kind == BusKind::Uart && drivers_[b].initialized && busRxCodeMask_[b] != 0U) {
       BusHardwareDrivers::pollUart(drivers_[b], buses_[b], static_cast<uint8_t>(b), nowMs, &BusEngine::onFrameReady,
                                    this);
+    } else if (buses_[b].kind == BusKind::Ir && irStates_[b] != nullptr && irStates_[b]->hasRx) {
+      uint8_t irBuf[ACHAEMENID_BUS_MAX_FRAME_BYTES];
+      uint16_t irLen = 0U;
+      BusCodeEncoding irEnc = BusCodeEncoding::IrNec;
+      if (BusIrDriver::pollRx(irStates_[b], irBuf, sizeof(irBuf), irLen, irEnc)) {
+        if (runtimeCtx_.eventBus != nullptr) {
+          IrFrameLearnedEvent learned{buses_[b].busId, static_cast<uint8_t>(irEnc), irLen, irBuf};
+          runtimeCtx_.eventBus->dispatch(learned);
+        }
+        handleIncomingFrame(static_cast<uint8_t>(b), irBuf, irLen);
+      }
     }
   }
 

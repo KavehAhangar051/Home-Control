@@ -42,9 +42,8 @@ public:
     while (!active_timers_.empty()) {
       if (LIKELY(!timer_due(cached_time, active_timers_[0].next_call_ms))) break;
 
-      TimerNode* top = active_timers_[0].node;
-      std::pop_heap(active_timers_.begin(), active_timers_.end(), ActiveTimerMinHeapCmp{});
-      active_timers_.pop_back();
+      TimerNode* top = storage.popTop();
+      if (UNLIKELY(top == nullptr)) break;
 
       top->state = TimerState::Processing;
       top->pause_requested = false;
