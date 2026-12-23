@@ -37,6 +37,8 @@ public final class PttSessionController {
     private long rejectedCount = 0L;
     private long cancelledCount = 0L;
     private long timedOutCount = 0L;
+    private int decodeBeam = 1;
+    private boolean decodeLowCpu = false;
 
     public PttSessionController(
             TinyAsrEngine asrEngine,
@@ -64,6 +66,11 @@ public final class PttSessionController {
         this.maxDurationMs = Math.max(1000L, maxDurationMs);
     }
 
+    public synchronized void setDecodeParams(int beam, boolean lowCpu) {
+        this.decodeBeam = Math.max(1, Math.min(4, beam));
+        this.decodeLowCpu = lowCpu;
+    }
+
     public synchronized void start(long startTimestampNs) {
         if (state == PttState.RECORDING) {
             return;
@@ -80,8 +87,8 @@ public final class PttSessionController {
             asrEngine.startSession(
                     TinyAsrModelSpec.DEFAULT_LANGUAGE,
                     TinyAsrModelSpec.DEFAULT_LANGUAGE,
-                    TinyAsrModelSpec.DEFAULT_BEAM,
-                    TinyAsrModelSpec.DEFAULT_LOW_CPU
+                    decodeBeam,
+                    decodeLowCpu
             );
             startedAtNs = startTimestampNs;
             state = PttState.RECORDING;

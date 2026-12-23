@@ -15,6 +15,23 @@ export interface WakeWordStatus {
   higherStandbyPowerExpected: boolean;
 }
 
+export type ComputePresetName = "AUTO" | "FASTEST" | "BALANCED" | "LOW_POWER";
+
+export interface ComputeProfileStatus {
+  preset: ComputePresetName;
+  socTier: string;
+  alwaysOnThreads: number;
+  pttThreads: number;
+  alwaysOnBeam: number;
+  pttBeam: number;
+  lowCpu: boolean;
+  pinToBigCores: boolean;
+  pinnedBigCoresCount: number;
+  maxWakeWindowMs: number;
+  commandWindowMs: number;
+  benchmarkedThreads: number;
+}
+
 export interface SpeakerPlaceholderStatus {
   status: "coming_soon" | string;
   enabled: boolean;
@@ -61,6 +78,7 @@ export interface TinyAsrSimulationStatus {
   wakeWord: WakeWordStatus;
   speakerVerification: SpeakerPlaceholderStatus;
   simulatedProposals: SimulatedProposal[];
+  computeProfile?: ComputeProfileStatus;
 }
 
 export interface WakeWordConfigResult extends TinyAsrSimulationStatus {
@@ -84,6 +102,7 @@ interface TinyAsrSimulationPluginInterface {
   startPtt(): Promise<TinyAsrSimulationStatus>;
   stopPtt(): Promise<TinyAsrSimulationStatus>;
   cancelPtt(): Promise<TinyAsrSimulationStatus>;
+  setComputePreset(options: { preset: ComputePresetName }): Promise<TinyAsrSimulationStatus>;
 }
 
 let cachedPlugin: TinyAsrSimulationPluginInterface | null = null;
@@ -208,4 +227,16 @@ export async function cancelTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null
   }
 
   return plugin.cancelPtt();
+}
+
+export async function setTinyAsrComputePreset(
+  preset: ComputePresetName,
+): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.setComputePreset({ preset });
 }
