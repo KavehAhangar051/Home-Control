@@ -162,11 +162,11 @@ EVENT_IRAM bool invokeListenersLoop(ListenerSlot* slots, size_t count, void* eve
   return stopped;
 }
 
-EVENT_IRAM bool asyncRingPushAndWake(AsyncEventRing* ring, uint32_t event_hash, uint16_t event_id, const void* payload,
-                                     uint16_t payload_size, uint8_t priority, uint8_t target_mode,
+EVENT_IRAM bool asyncRingPushAndWake(AsyncEventRing* ring, uint32_t /*event_hash*/, uint16_t event_id,
+                                     const void* payload, uint16_t payload_size, uint8_t priority, uint8_t target_mode,
                                      uint32_t coalesce_key) {
-  if (UNLIKELY(ring == nullptr || payload_size > kEventBusAsyncMaxPayload ||
-               (payload_size > 0U && payload == nullptr))) {
+  if (UNLIKELY(ring == nullptr || event_id >= 0xFFU || coalesce_key > 0xFFU ||
+               payload_size > kEventBusAsyncMaxPayload || (payload_size > 0U && payload == nullptr))) {
     return false;
   }
 
@@ -178,12 +178,10 @@ EVENT_IRAM bool asyncRingPushAndWake(AsyncEventRing* ring, uint32_t event_hash, 
 
     if (LIKELY(diff == 0)) {
       if (LIKELY(ring->head_.compare_exchange_weak(pos, pos + 1U, std::memory_order_relaxed))) {
-        slot.event_hash = event_hash;
-        slot.coalesce_key = coalesce_key;
-        slot.event_id = event_id;
-        slot.payload_size = payload_size;
-        slot.priority = priority;
-        slot.target_mode = target_mode;
+        slot.event_id = static_cast<uint8_t>(event_id);
+        slot.payload_size = static_cast<uint8_t>(payload_size);
+        slot.coalesce_key = static_cast<uint8_t>(coalesce_key);
+        slot.setMeta(priority, target_mode);
         if (payload_size > 0U) {
           copyEventPayload(slot.payload, payload, payload_size);
         }
@@ -232,11 +230,11 @@ EVENT_IRAM bool asyncRingPopCoalesced(AsyncEventRing* ring, AsyncEventRecord* ou
     }
 
     // Lock-free read-ahead coalescing: if a newer ready slot has the exact same
-    // (event_hash, coalesce_key, target_mode), skip this stale slot cleanly.
+    // (event_id, coalesce_key, target_mode), skip this stale slot cleanly.
     if (UNLIKELY(slot.coalesce_key != 0U)) {
-      const uint32_t target_hash = slot.event_hash;
-      const uint32_t target_key = slot.coalesce_key;
-      const uint8_t target_mode = slot.target_mode;
+      const uint8_t target_id = slot.event_id;
+      const uint8_t target_key = slot.coalesce_key;
+      const uint8_t target_mode = slot.targetMode();
       bool superseded = false;
 
       for (uint32_t ahead = 1U; ahead < static_cast<uint32_t>(kEventBusAsyncCapacity); ++ahead) {
@@ -246,8 +244,8 @@ EVENT_IRAM bool asyncRingPopCoalesced(AsyncEventRing* ring, AsyncEventRecord* ou
         if (static_cast<int32_t>(next_seq - (scan_pos + 1U)) != 0) {
           break;
         }
-        if (next_slot.event_hash == target_hash && next_slot.coalesce_key == target_key &&
-            next_slot.target_mode == target_mode) {
+        if (next_slot.event_id == target_id && next_slot.coalesce_key == target_key &&
+            next_slot.targetMode() == target_mode) {
           superseded = true;
           break;
         }
@@ -262,12 +260,12 @@ EVENT_IRAM bool asyncRingPopCoalesced(AsyncEventRing* ring, AsyncEventRecord* ou
       }
     }
 
-    out_record->event_hash = slot.event_hash;
+    out_record->event_hash = 0U;
     out_record->coalesce_key = slot.coalesce_key;
     out_record->event_id = slot.event_id;
     out_record->payload_size = slot.payload_size;
-    out_record->priority = slot.priority;
-    out_record->target_mode = slot.target_mode;
+    out_record->priority = slot.priority();
+    out_record->target_mode = slot.targetMode();
     if (slot.payload_size > 0U) {
       copyEventPayload(out_record->payload, slot.payload, slot.payload_size);
     }

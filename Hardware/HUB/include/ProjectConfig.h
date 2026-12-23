@@ -89,6 +89,10 @@
 #define ACHAEMENID_ENABLE_TIMER_GROUPS 0
 #endif
 
+#ifndef ACHAEMENID_ENABLE_TIMER_PAUSE
+#define ACHAEMENID_ENABLE_TIMER_PAUSE 0
+#endif
+
 // ============================================================================
 // 2. LOGGING & DIAGNOSTICS TOKENS
 // ============================================================================

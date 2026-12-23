@@ -89,8 +89,10 @@ public:
 
     if (node->state == TimerState::Active)
       storage_.removeActiveNode(node);
+#ifdef TIMER_ENABLE_PAUSE
     else if (node->state == TimerState::Paused)
       storage_.removePausedNode(node);
+#endif
 
 #ifdef TIMER_EVENT_CANCELLED
     if (dispatcher_) {
@@ -113,6 +115,7 @@ public:
   HOT_PATH void process(unsigned long cached_time) { processor_.process(storage_, cached_time); }
 
   bool pause(TimerId id) {
+#ifdef TIMER_ENABLE_PAUSE
     TimerNode* node = storage_.lookup(id);
     if (!node || node->state == TimerState::Paused) return false;
 
@@ -130,9 +133,14 @@ public:
     storage_.removeActiveNode(node);
     storage_.getPausedTimers().push_back(node);
     return true;
+#else
+    (void)id;
+    return false;
+#endif
   }
 
   bool resume(TimerId id) {
+#ifdef TIMER_ENABLE_PAUSE
     TimerNode* node = storage_.lookup(id);
     if (!node || node->state != TimerState::Paused) return false;
 
@@ -141,20 +149,31 @@ public:
     node->state = TimerState::Active;
     storage_.addActiveNode(node);
     return true;
+#else
+    (void)id;
+    return false;
+#endif
   }
 
   bool isPaused(TimerId id) const {
+#ifdef TIMER_ENABLE_PAUSE
     const TimerNode* node = storage_.lookup_const(id);
     return node && node->state == TimerState::Paused;
+#else
+    (void)id;
+    return false;
+#endif
   }
 
   bool getRemaining(TimerId id, unsigned long& out_remaining_ms) const {
     const TimerNode* node = storage_.lookup_const(id);
     if (!node) return false;
+#ifdef TIMER_ENABLE_PAUSE
     if (node->state == TimerState::Paused) {
       out_remaining_ms = node->remaining_ms;
       return true;
     }
+#endif
     if (node->state != TimerState::Active) return false;
     const unsigned long now = core_->now();
     out_remaining_ms = timer_due(now, node->next_call_ms) ? 0 : (node->next_call_ms - now);

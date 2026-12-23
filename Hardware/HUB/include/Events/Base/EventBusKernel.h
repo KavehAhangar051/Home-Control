@@ -38,19 +38,27 @@ enum AsyncTargetMode : uint8_t {
 };
 
 /**
- * @brief Single lock-free Vyukov MPSC slot for trivially-copyable events.
+ * @brief Cache-line-packed 32-byte lock-free Vyukov MPSC slot (exact 2 slots per 64B ESP32-S3 D-Cache line).
+ *        Eliminates split-line loads and shrinks AsyncEventRing by 512 B internal SRAM.
  */
 struct AsyncEventSlot {
   std::atomic<uint32_t> seq;
-  uint32_t event_hash;
-  uint32_t coalesce_key;
-  uint16_t event_id;
-  uint16_t payload_size;
-  uint8_t priority;
-  uint8_t target_mode;
-  uint16_t reserved;
+  uint8_t event_id;
+  uint8_t payload_size;
+  uint8_t coalesce_key;
+  uint8_t meta; // bits 0..1: priority, bit 2: target_mode
   alignas(8) uint8_t payload[kEventBusAsyncMaxPayload];
+
+  FORCE_INLINE uint8_t priority() const { return static_cast<uint8_t>(meta & 0x03U); }
+  FORCE_INLINE uint8_t targetMode() const { return static_cast<uint8_t>((meta >> 2) & 0x01U); }
+  FORCE_INLINE void setMeta(uint8_t prio, uint8_t mode) {
+    meta = static_cast<uint8_t>((prio & 0x03U) | ((mode & 0x01U) << 2));
+  }
 };
+
+#if ACHAEMENID_EVENT_BUS_ASYNC_MAX_PAYLOAD == 24
+static_assert(sizeof(AsyncEventSlot) == 32, "AsyncEventSlot must stay 32 bytes exact (2 slots per 64B cache line)");
+#endif
 
 /**
  * @brief Stack-local copy popped by the Core 1 consumer before releasing the ring slot.
@@ -101,13 +109,10 @@ struct AsyncEventRing {
         tail_(0U), coalesced_(0U), dispatched_(0U), drain_fn_(nullptr), drain_ctx_(nullptr) {
     for (uint32_t i = 0U; i < static_cast<uint32_t>(kEventBusAsyncCapacity); ++i) {
       slots_[i].seq.store(i, std::memory_order_relaxed);
-      slots_[i].event_hash = 0U;
-      slots_[i].coalesce_key = 0U;
-      slots_[i].event_id = kInvalidEventTypeId;
+      slots_[i].event_id = static_cast<uint8_t>(kInvalidEventTypeId & 0xFFU);
       slots_[i].payload_size = 0U;
-      slots_[i].priority = static_cast<uint8_t>(EventPriority::Normal);
-      slots_[i].target_mode = kAsyncTargetAll;
-      slots_[i].reserved = 0U;
+      slots_[i].coalesce_key = 0U;
+      slots_[i].meta = static_cast<uint8_t>(EventPriority::Normal);
     }
   }
 

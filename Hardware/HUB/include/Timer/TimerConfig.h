@@ -194,6 +194,10 @@
 #define TIMER_ENABLE_GROUPS
 #endif
 
+#if ACHAEMENID_ENABLE_TIMER_PAUSE
+#define TIMER_ENABLE_PAUSE
+#endif
+
 // ============================================
 // ASYNC/FUTURE SUPPORT (Optional)
 // ============================================

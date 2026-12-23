@@ -199,6 +199,26 @@ auto guardRuleControlledPinRequest = [](PinStateChangeRequestEvent* evt) -> uniu
 /**
  * @brief Listener: Applies approved pin state change requests directly to hardware.
  */
+// Keep cold auto-off timer setup out-of-line so onPinChangeRequest stays compact in L1 I-Cache.
+__attribute__((noinline)) static void scheduleAutoOffTimer(int pin, int delay) {
+  uniuno::TimerHandle newTimer = appTimer->setTimeout(
+      [pin, delay] {
+        if (pinManager.getIsHandledByPin(pin)) return;
+        if (pinManager.setPinState(pin, false)) {
+#if ACHAEMENID_LOG_HOT_COMMANDS
+          INFOF("[AutoOff] Pin %d turned OFF automatically", pin);
+#endif
+          dispatchVirtualCommandIfApplicable(pin, false, pinManager.getPinAnalogValue(pin),
+                                             pinManager.getPinPwmResolution(pin));
+        }
+      },
+      delay * 1000);
+  pinManager.setTimerIdByPin(pin, newTimer);
+#if ACHAEMENID_LOG_HOT_COMMANDS
+  INFOF("[AutoOff] Scheduled auto-off for pin %d in %ds", pin, delay);
+#endif
+}
+
 auto onPinChangeRequest = [](PinStateChangeRequestEvent* evt) {
   if (UNLIKELY(evt == nullptr)) return;
 
@@ -246,33 +266,8 @@ auto onPinChangeRequest = [](PinStateChangeRequestEvent* evt) {
 #endif
 
     // Handle Auto-Off if requested (works for both digital outputs and PWM analog_output)
-    if (actualState && evt->auto_off > 0) {
-      int delay = evt->auto_off;
-      int pin = evt->pin;
-
-      uniuno::TimerHandle newTimer = appTimer->setTimeout(
-          [pin, delay] {
-            // Check if still handled
-            if (pinManager.getIsHandledByPin(pin)) return;
-
-            // Turn off locally (for PWM, sets duty=0 while keeping lastNonZeroValue)
-            if (pinManager.setPinState(pin, false)) {
-#if ACHAEMENID_LOG_HOT_COMMANDS
-              INFOF("[AutoOff] Pin %d turned OFF automatically", pin);
-#endif
-              dispatchVirtualCommandIfApplicable(pin, false, pinManager.getPinAnalogValue(pin),
-                                                 pinManager.getPinPwmResolution(pin));
-
-              // Natural expiry of a Dashboard-owned output timer is intentionally
-              // silent: the Dashboard already runs the matching countdown locally.
-            }
-          },
-          delay * 1000);
-
-      pinManager.setTimerIdByPin(evt->pin, newTimer);
-#if ACHAEMENID_LOG_HOT_COMMANDS
-      INFOF("[AutoOff] Scheduled auto-off for pin %d in %ds", evt->pin, delay);
-#endif
+    if (UNLIKELY(actualState && evt->auto_off > 0)) {
+      scheduleAutoOffTimer(evt->pin, evt->auto_off);
     }
   } else {
     if (evt->origin == PinStateChangeOrigin::Cloudflare && pinManager.hasPin(evt->pin)) {

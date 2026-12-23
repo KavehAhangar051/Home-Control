@@ -46,12 +46,16 @@ public:
       if (UNLIKELY(top == nullptr)) break;
 
       top->state = TimerState::Processing;
+#ifdef TIMER_ENABLE_PAUSE
       top->pause_requested = false;
+#endif
       top->remove_requested = false;
       execution_queue[exec_count++] = top;
     }
 
+#ifdef TIMER_ENABLE_PAUSE
     auto& paused_timers_ = storage.getPausedTimers();
+#endif
 
     for (size_t i = 0; i < exec_count; ++i) {
       TimerNode* node = execution_queue[i];
@@ -94,6 +98,7 @@ public:
         continue;
       }
 
+#ifdef TIMER_ENABLE_PAUSE
       if (node->pause_requested) {
         node->state = TimerState::Paused;
         unsigned long now = core_->now();
@@ -101,6 +106,7 @@ public:
         paused_timers_.push_back(node);
         continue;
       }
+#endif
 
       if (!should_stop) {
         node->next_call_ms = cached_time + node->interval_ms;
