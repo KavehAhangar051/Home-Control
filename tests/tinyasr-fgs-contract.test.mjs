@@ -29,6 +29,27 @@ describe("Phase 10F: TinyAsrForegroundService contract", () => {
     }
   });
 
+  it("surfaces LinkageError and external errors instead of failing silently", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "tinyasr-fgs-"));
+
+    try {
+      await prepareTinyAsrForegroundService(root, "com.homecontrol.dashboard");
+      const service = await readFile(path.join(root, "TinyAsrForegroundService.java"), "utf8");
+      assert.match(service, /reportExternalError\(/);
+      assert.match(service, /catch \(LinkageError/);
+
+      const manager = await readFile(
+        new URL("../scripts/native/tinyasr-model-manager.mjs", import.meta.url),
+        "utf8",
+      );
+      assert.match(manager, /lastErrorMessage/);
+      assert.match(manager, /reportExternalError/);
+      assert.match(manager, /native_library_incompatible/);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("shares process-scoped TinyAsrRuntimeHolder and does not stop FGS on WebView destroy", async () => {
     const manager = await readFile(
       new URL("../scripts/native/tinyasr-model-manager.mjs", import.meta.url),
