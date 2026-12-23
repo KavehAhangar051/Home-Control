@@ -1,6 +1,5 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { prepareAlwaysOnVoiceService } from "./native/always-on-voice-service.mjs";
 import {
   prepareAudioFoundation,
   prepareAudioFoundationUnitTests,
@@ -21,9 +20,6 @@ import {
   prepareDailyIconAlarmReceiver,
   prepareDailyIconShortcutsPlugin,
 } from "./native/daily-icon-shortcuts.mjs";
-import { prepareKotlinVoiceEngine } from "./native/kotlin-voice-engine.mjs";
-import { prepareSherpaAsrEngine } from "./native/sherpa-asr-engine.mjs";
-import { prepareSileroAsset, prepareSileroVadGate } from "./native/silero-vad-gate.mjs";
 
 const ANDROID_ROOT = path.resolve("android");
 const ROOT_GRADLE = path.join(ANDROID_ROOT, "build.gradle");
@@ -35,7 +31,6 @@ const MANIFEST_PATH = path.join(ANDROID_ROOT, "app", "src", "main", "AndroidMani
 const NATIVE_PLUGIN_CLASS = "AndroidRuntimePermissionsPlugin";
 const DAILY_ICON_SHORTCUTS_PLUGIN_CLASS = "PersonalizedIconShortcutsPlugin";
 const APP_ICON_PLUGIN_CLASS = "AppIconPlugin";
-const KOTLIN_VOICE_PLUGIN_CLASS = "KotlinVoicePlugin";
 
 async function findMainActivities(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -72,10 +67,6 @@ async function prepareMainActivity() {
   }
 
   const packageName = packageMatch[1];
-  await prepareKotlinVoiceEngine(path.dirname(activityPath), packageName);
-  await prepareSherpaAsrEngine(path.dirname(activityPath), packageName);
-  await prepareSileroVadGate(path.dirname(activityPath), packageName);
-  await prepareAlwaysOnVoiceService(path.dirname(activityPath), packageName);
   await prepareAudioFoundation(path.dirname(activityPath), packageName);
   await prepareAudioFoundationUnitTests(
     path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
@@ -289,27 +280,15 @@ async function prepareMainActivity() {
     );
   }
 
-  const kotlinVoicePluginRegistration =
-    "        registerPlugin(" + KOTLIN_VOICE_PLUGIN_CLASS + ".class);";
-  if (!source.includes(kotlinVoicePluginRegistration)) {
+  const tinyAsrSimulationPluginRegistration =
+    "        registerPlugin(TinyAsrSimulationPlugin.class);";
+  if (!source.includes(tinyAsrSimulationPluginRegistration)) {
     if (!source.includes(appIconPluginRegistration)) {
       throw new Error("MainActivity is missing the app icon plugin registration.");
     }
     source = source.replace(
       appIconPluginRegistration,
-      appIconPluginRegistration + "\n" + kotlinVoicePluginRegistration,
-    );
-  }
-
-  const tinyAsrSimulationPluginRegistration =
-    "        registerPlugin(TinyAsrSimulationPlugin.class);";
-  if (!source.includes(tinyAsrSimulationPluginRegistration)) {
-    if (!source.includes(kotlinVoicePluginRegistration)) {
-      throw new Error("MainActivity is missing the Kotlin voice plugin registration.");
-    }
-    source = source.replace(
-      kotlinVoicePluginRegistration,
-      kotlinVoicePluginRegistration + "\n" + tinyAsrSimulationPluginRegistration,
+      appIconPluginRegistration + "\n" + tinyAsrSimulationPluginRegistration,
     );
   }
 
@@ -460,29 +439,6 @@ async function prepareAndroidManifestPermissions() {
     );
   }
 
-  if (!manifest.includes('android:name=".AlwaysOnVoiceService"')) {
-    const closeApplicationIndex = manifest.lastIndexOf("</application>");
-    if (closeApplicationIndex < 0) {
-      throw new Error("Generated AndroidManifest.xml has no closing application element.");
-    }
-    const serviceElement = [
-      "        <service",
-      '            android:name=".AlwaysOnVoiceService"',
-      '            android:exported="false"',
-      '            android:stopWithTask="false"',
-      '            android:foregroundServiceType="microphone" />',
-    ].join("\n");
-    manifest =
-      manifest.slice(0, closeApplicationIndex) +
-      serviceElement +
-      "\n    " +
-      manifest.slice(closeApplicationIndex);
-    manifestChanged = true;
-    console.info(
-      "[Android] Declared AlwaysOnVoiceService microphone foreground service in AndroidManifest.xml.",
-    );
-  }
-
   if (!manifest.includes('android:name=".DailyIconAlarmReceiver"')) {
     const closeApplicationIndex = manifest.lastIndexOf("</application>");
     if (closeApplicationIndex < 0) {
@@ -517,66 +473,9 @@ async function prepareAndroidManifestPermissions() {
     await writeFile(MANIFEST_PATH, manifest);
   } else {
     console.info(
-      "[Android] Hardware acceleration, required Android permissions, and AlwaysOnVoiceService are already configured.",
+      "[Android] Hardware acceleration and required Android permissions are already configured.",
     );
   }
-}
-
-// Upstream publishes the Android AAR as a release asset, not a JitPack module.
-// The static variant embeds ONNX Runtime in the JNI library for all four existing ABI splits.
-async function configureSherpaDependency() {
-  const gradle = await readFile(APP_GRADLE, "utf8");
-  const marker = "// Home Control: official Sherpa ONNX Android AAR.";
-  if (gradle.includes(marker)) return;
-  const module = "sherpa-onnx-static-link-onnxruntime";
-  const version = "1.12.34";
-  const block = `
-${marker}
-repositories {
-    exclusiveContent {
-        forRepository {
-            ivy {
-                name = 'SherpaOnnxReleases'
-                url = uri('https://github.com/k2-fsa/sherpa-onnx/releases/download')
-                patternLayout { artifact 'v[revision]/[artifact]-[revision].[ext]' }
-                metadataSources { artifact() }
-            }
-        }
-        filter { includeModule 'com.k2fsa.sherpa.onnx', '${module}' }
-    }
-}
-dependencies {
-    implementation 'com.k2fsa.sherpa.onnx:${module}:${version}@aar'
-}
-android {
-    packaging {
-        jniLibs { pickFirsts += ['**/libc++_shared.so'] }
-    }
-}
-`;
-  await writeFile(APP_GRADLE, gradle.trimEnd() + "\n" + block);
-  console.info(`[Android] Configured Sherpa ONNX ${version} with statically linked ONNX Runtime.`);
-}
-
-async function configureVoskDependency() {
-  let gradle = await readFile(APP_GRADLE, "utf8");
-  const marker = "// Home Control: offline Vosk speech recognition.";
-  if (!gradle.includes("org.java-websocket:Java-WebSocket:")) {
-    gradle += "\ndependencies { implementation 'org.java-websocket:Java-WebSocket:1.6.0' }\n";
-    await writeFile(APP_GRADLE, gradle);
-  }
-  if (gradle.includes(marker)) return;
-  gradle += [
-    "",
-    marker,
-    "dependencies {",
-    "    implementation 'net.java.dev.jna:jna:5.18.1@aar'",
-    "    implementation 'com.alphacephei:vosk-android:0.3.75@aar'",
-    "}",
-    "",
-  ].join("\n");
-  await writeFile(APP_GRADLE, gradle);
-  console.info("[Android] Added Vosk Android and JNA native speech dependencies.");
 }
 
 async function prepareWebKitDependency() {
@@ -739,15 +638,8 @@ async function configureReleaseOptimization() {
 
   const rulesPath = path.join(ANDROID_ROOT, "app", "proguard-rules.pro");
   const rulesMarker = "# Home Control: Capgo Updater R8 compatibility rules.";
-  const voskRulesMarker = "# Home Control: Vosk and JNA reflection compatibility rules.";
   const logStripRulesMarker =
     "# Home Control: strip verbose/debug/info Android logs in release builds.";
-  const voskRules = [
-    voskRulesMarker,
-    "-keep class org.vosk.** { *; }",
-    "-keep class com.sun.jna.** { *; }",
-    "-dontwarn com.sun.jna.**",
-  ].join("\n");
   const logStripRules = [
     logStripRulesMarker,
     "-assumenosideeffects class android.util.Log {",
@@ -778,39 +670,13 @@ async function configureReleaseOptimization() {
     rules = rules.trimEnd() + "\n\n" + updaterRules + "\n";
     rulesChanged = true;
   }
-  if (!rules.includes(voskRulesMarker)) {
-    rules = rules.trimEnd() + "\n\n" + voskRules + "\n";
-    rulesChanged = true;
-  }
-  // Sherpa JNI resolves these classes and their fields by their literal JVM names.
-  const sherpaRules = [
-    "-keep class com.k2fsa.sherpa.onnx.Vad { *; }",
-    "-keep class com.k2fsa.sherpa.onnx.*VadModelConfig { *; }",
-    "-keep class com.k2fsa.sherpa.onnx.SpeechSegment { *; }",
-    "-keep class com.k2fsa.sherpa.onnx.OfflineRecognizer { *; }",
-    "-keep class com.k2fsa.sherpa.onnx.OfflineRecognizerConfig { *; }",
-    "-keep class com.k2fsa.sherpa.onnx.OfflineRecognizerResult { *; }",
-    "-keep class com.k2fsa.sherpa.onnx.OfflineModelConfig { *; }",
-    "-keep class com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig { *; }",
-    "-keep class com.k2fsa.sherpa.onnx.OfflineNemoEncDecCtcModelConfig { *; }",
-    "-keep class com.k2fsa.sherpa.onnx.FeatureConfig { *; }",
-    "-keep class com.k2fsa.sherpa.onnx.OfflineStream { *; }",
-    // The JNI reader also inspects nested defaults for unused model families.
-    "-keep class com.k2fsa.sherpa.onnx.Offline*ModelConfig { *; }",
-    "-keep class com.k2fsa.sherpa.onnx.HomophoneReplacerConfig { *; }",
-    "-keep class com.k2fsa.sherpa.onnx.QnnConfig { *; }",
-  ].filter((rule) => !rules.includes(rule));
-  if (sherpaRules.length) {
-    rules = rules.trimEnd() + "\n\n" + sherpaRules.join("\n") + "\n";
-    rulesChanged = true;
-  }
   if (!rules.includes(logStripRulesMarker)) {
     rules = rules.trimEnd() + "\n\n" + logStripRules + "\n";
     rulesChanged = true;
   }
   if (rulesChanged) {
     await writeFile(rulesPath, rules);
-    console.info("[Android] Added Capgo, Vosk/JNA, Sherpa JNI, and release log-stripping R8 rules.");
+    console.info("[Android] Added Capgo and release log-stripping R8 rules.");
   }
 }
 
@@ -972,14 +838,7 @@ async function main() {
   await prepareAppIconManifestAndAssets(ANDROID_ROOT);
   await configureKotlinSupport();
   await prepareWebKitDependency();
-  await configureVoskDependency();
-  await configureSherpaDependency();
   await configureUnitTestDependency();
-  await prepareSileroAsset(path.join(ANDROID_ROOT, "app/src/main/assets"), [
-    process.env.SILERO_VAD_MODEL,
-    "silero_vad.onnx",
-    ".cache/silero_vad.onnx",
-  ]);
   await configureAbiSplits();
   await configurePackagingAndLocaleTrimming();
   await configureReleaseOptimization();
