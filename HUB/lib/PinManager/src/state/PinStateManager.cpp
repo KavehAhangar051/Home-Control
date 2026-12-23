@@ -235,7 +235,7 @@ void PinStateManager::compileAnalogRangeCache(const RuleConfig& rule, uint16_t m
   out.enabledMask = enabledMask;
 }
 
-bool PinStateManager::setEntryState(PinEntry* entry, bool state) {
+PIN_STATE_IRAM bool PinStateManager::setEntryState(PinEntry* entry, bool state) {
   if (UNLIKELY(!entry || !entry->active)) {
     return false;
   }
@@ -297,7 +297,7 @@ bool PinStateManager::setEntryState(PinEntry* entry, bool state) {
   return false;
 }
 
-bool PinStateManager::setPinState(int pin, bool state) {
+PIN_STATE_IRAM bool PinStateManager::setPinState(int pin, bool state) {
   return setEntryState(_registry.getEntryByPin(pin), state);
 }
 
@@ -305,7 +305,7 @@ bool PinStateManager::setStateById(const char* id, bool state) {
   return setEntryState(_registry.getEntryByIndex(_registry.findById(id)), state);
 }
 
-bool PinStateManager::setEntryAnalogValue(PinEntry* entry, uint16_t value) {
+PIN_STATE_IRAM bool PinStateManager::setEntryAnalogValue(PinEntry* entry, uint16_t value) {
   if (UNLIKELY(!entry || !entry->active)) {
     return false;
   }
@@ -337,7 +337,7 @@ bool PinStateManager::setEntryAnalogValue(PinEntry* entry, uint16_t value) {
   return true;
 }
 
-bool PinStateManager::setPinAnalogValue(int pin, uint16_t value) {
+PIN_STATE_IRAM bool PinStateManager::setPinAnalogValue(int pin, uint16_t value) {
   return setEntryAnalogValue(_registry.getEntryByPin(pin), value);
 }
 
@@ -598,7 +598,11 @@ HOT_PATH PIN_STATE_IRAM void PinStateManager::processInputsChanged(
   const unsigned long currentMillis = millis();
   uint32_t minDebounceRemMs = 0U;
 
-  auto handleTransition = [&](int pin, bool currentState) {
+  auto handleTransition = [&](int pin, bool currentState)
+#if defined(__GNUC__) || defined(__clang__)
+      __attribute__((always_inline))
+#endif
+  {
     PinEntry* entry = _registry.getEntryByPin(pin);
     if (UNLIKELY(!entry)) return;
 

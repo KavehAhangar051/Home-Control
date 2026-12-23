@@ -147,13 +147,22 @@ constexpr uint32_t reasonMaskWord(uint8_t r, uint8_t wordIdx) {
 }
 
 constexpr uint32_t buildReconnectWord(uint8_t wordIdx) {
+#if defined(ESP_IDF_VERSION) && ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+  constexpr uint8_t kAssocExpire = WIFI_REASON_DISASSOC_DUE_TO_INACTIVITY;
+  constexpr uint8_t kNotAuthed = WIFI_REASON_CLASS2_FRAME_FROM_NONAUTH_STA;
+  constexpr uint8_t kNotAssoced = WIFI_REASON_CLASS3_FRAME_FROM_NONASSOC_STA;
+#else
+  constexpr uint8_t kAssocExpire = WIFI_REASON_ASSOC_EXPIRE;
+  constexpr uint8_t kNotAuthed = WIFI_REASON_NOT_AUTHED;
+  constexpr uint8_t kNotAssoced = WIFI_REASON_NOT_ASSOCED;
+#endif
   return reasonMaskWord(WIFI_REASON_UNSPECIFIED, wordIdx) | reasonMaskWord(WIFI_REASON_AUTH_EXPIRE, wordIdx) |
          reasonMaskWord(WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT, wordIdx) |
          reasonMaskWord(WIFI_REASON_GROUP_KEY_UPDATE_TIMEOUT, wordIdx) |
          reasonMaskWord(WIFI_REASON_802_1X_AUTH_FAILED, wordIdx) |
          reasonMaskWord(WIFI_REASON_HANDSHAKE_TIMEOUT, wordIdx) | reasonMaskWord(WIFI_REASON_AUTH_LEAVE, wordIdx) |
-         reasonMaskWord(WIFI_REASON_ASSOC_EXPIRE, wordIdx) | reasonMaskWord(WIFI_REASON_ASSOC_TOOMANY, wordIdx) |
-         reasonMaskWord(WIFI_REASON_NOT_AUTHED, wordIdx) | reasonMaskWord(WIFI_REASON_NOT_ASSOCED, wordIdx) |
+         reasonMaskWord(kAssocExpire, wordIdx) | reasonMaskWord(WIFI_REASON_ASSOC_TOOMANY, wordIdx) |
+         reasonMaskWord(kNotAuthed, wordIdx) | reasonMaskWord(kNotAssoced, wordIdx) |
          reasonMaskWord(WIFI_REASON_ASSOC_NOT_AUTHED, wordIdx) | reasonMaskWord(WIFI_REASON_MIC_FAILURE, wordIdx) |
          reasonMaskWord(WIFI_REASON_IE_IN_4WAY_DIFFERS, wordIdx) | reasonMaskWord(WIFI_REASON_INVALID_PMKID, wordIdx) |
          reasonMaskWord(WIFI_REASON_BEACON_TIMEOUT, wordIdx) | reasonMaskWord(WIFI_REASON_NO_AP_FOUND, wordIdx) |

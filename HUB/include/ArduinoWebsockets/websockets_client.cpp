@@ -4,6 +4,15 @@
 #include <tiny_websockets/message.hpp>
 #include <tiny_websockets/client.hpp>
 #include <tiny_websockets/internals/wscrypto/crypto.hpp>
+#ifdef ESP32
+#include <esp_attr.h>
+#endif
+
+#if defined(ESP32) && defined(IRAM_ATTR)
+#define WS_CORE_IRAM IRAM_ATTR
+#else
+#define WS_CORE_IRAM
+#endif
 
 namespace websockets {
 WebsocketsClient::WebsocketsClient() : WebsocketsClient(std::make_shared<WSDefaultTcpClient>()) {
@@ -350,7 +359,7 @@ bool WebsocketsClient::connectSecure(WSInterfaceString host, int port, WSInterfa
 
 // onMessage and onEvent are implemented as SFINAE templates in client.hpp
 
-bool WebsocketsClient::poll() {
+WS_CORE_IRAM bool WebsocketsClient::poll() {
   bool messageReceived = false;
   static constexpr uint8_t kMaxFramesPerPoll = 8U;
   uint8_t frames = 0U;

@@ -142,10 +142,18 @@ struct arduino_event_t {
   arduino_event_info_t event_info;
 };
 
+#if __has_include(<ProjectConfig.h>)
+#include <ProjectConfig.h>
+#endif
+#ifndef ACHAEMENID_CALLBACK_SBO_BYTES
+#define ACHAEMENID_CALLBACK_SBO_BYTES 16
+#endif
+
 // type aliases
 using NetworkEventCb = void (*)(arduino_event_id_t event);
-// Upgraded to zero-heap 64-byte power-of-2 FastFunction (48-byte inline SBO)
-using NetworkEventFuncCb = uniuno::FastFunction<void(arduino_event_id_t event, arduino_event_info_t info), 48>;
+// Power-of-2 FastFunction sized to ACHAEMENID_CALLBACK_SBO_BYTES (32B object when SBO=16B)
+using NetworkEventFuncCb =
+    uniuno::FastFunction<void(arduino_event_id_t event, arduino_event_info_t info), ACHAEMENID_CALLBACK_SBO_BYTES>;
 using NetworkEventSysCb = void (*)(arduino_event_t* event);
 using network_event_handle_t = size_t;
 

@@ -266,7 +266,7 @@ void GpioPwm::end() {
   _attached = false;
 }
 
-bool GpioPwm::startHardwareFade(uint16_t targetValue, uint32_t durationMs) {
+GPIO_PWM_IRAM bool GpioPwm::startHardwareFade(uint16_t targetValue, uint32_t durationMs) {
 #if GPIO_PWM_HAS_HW_FADE
   if (UNLIKELY(!_attached || _channel < 0 || durationMs == 0UL)) {
     return false;

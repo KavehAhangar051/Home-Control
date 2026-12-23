@@ -14,7 +14,7 @@
 #include <lwip/netdb.h>
 #include <mbedtls/oid.h>
 #include "mbedtls/version.h"
-#if (MBEDTLS_VERSION_MAJOR < 3)
+#if MBEDTLS_VERSION_MAJOR >= 4
 #include <psa/crypto.h>
 #else
 #include <mbedtls/sha256.h>
@@ -297,7 +297,7 @@ int start_ssl_client(sslclient_context* ssl_client, const IPAddress& ip, uint32_
     }
 
     log_v("Loading private key");
-#if (MBEDTLS_VERSION_MAJOR < 3)
+#if MBEDTLS_VERSION_MAJOR >= 4
     ret = mbedtls_pk_parse_key(&ssl_client->client_key, (const unsigned char*)cli_key, strlen(cli_key) + 1, NULL, 0);
 #else
     mbedtls_ctr_drbg_context ctr_drbg;
@@ -652,7 +652,7 @@ bool get_peer_fingerprint(sslclient_context* ssl_client, uint8_t sha256[32]) {
     return false;
   };
 
-#if (MBEDTLS_VERSION_MAJOR < 3)
+#if MBEDTLS_VERSION_MAJOR >= 4
   size_t hash_len = 0;
   psa_status_t status = psa_hash_compute(PSA_ALG_SHA_256, crt->raw.p, crt->raw.len, sha256, 32, &hash_len);
   if (status != PSA_SUCCESS) {

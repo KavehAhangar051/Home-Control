@@ -1,6 +1,15 @@
 #include <tiny_websockets/internals/websockets_endpoint.hpp>
 #include <ArduinoWebsocketsAsm.h>
 #include <memory>
+#ifdef ESP32
+#include <esp_attr.h>
+#endif
+
+#if defined(ESP32) && defined(IRAM_ATTR)
+#define WS_EP_IRAM IRAM_ATTR
+#else
+#define WS_EP_IRAM
+#endif
 
 namespace websockets {
 
@@ -110,7 +119,7 @@ void remaskData(WSString& data, const uint8_t* const maskingKey, uint64_t payloa
   }
 }
 
-bool WebsocketsEndpoint::stepRxFrame() {
+WS_EP_IRAM bool WebsocketsEndpoint::stepRxFrame() {
   if (UNLIKELY(!_client)) {
     _rxState.reset();
     return false;
@@ -224,7 +233,7 @@ WebsocketsFrame WebsocketsEndpoint::_recv() {
   return frame;
 }
 
-WebsocketsMessage WebsocketsEndpoint::handleFrameInStreamingMode(WebsocketsFrame& frame) {
+WS_EP_IRAM WebsocketsMessage WebsocketsEndpoint::handleFrameInStreamingMode(WebsocketsFrame& frame) {
   if (frame.isControlFrame()) {
     auto msg = WebsocketsMessage::CreateFromFrame(std::move(frame));
     this->handleMessageInternally(msg);
@@ -361,8 +370,8 @@ void remaskData(WSString& data, const char* const maskingKey, size_t first, size
   }
 }
 
-bool WebsocketsEndpoint::send(const char* data, const size_t len, const uint8_t opcode, const bool fin, const bool mask,
-                              const char* maskingKey) {
+WS_EP_IRAM bool WebsocketsEndpoint::send(const char* data, const size_t len, const uint8_t opcode, const bool fin,
+                                        const bool mask, const char* maskingKey) {
 #ifdef _WS_CONFIG_MAX_MESSAGE_SIZE
   if (len > _WS_CONFIG_MAX_MESSAGE_SIZE) {
     return false;

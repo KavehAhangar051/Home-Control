@@ -9,6 +9,12 @@
 #include <Optimization/XtensaRuleAsm.h>
 #include <Utilities/logging.h>
 
+#if defined(ESP32) && defined(IRAM_ATTR)
+#define RULE_ENGINE_IRAM IRAM_ATTR
+#else
+#define RULE_ENGINE_IRAM
+#endif
+
 namespace {
 
 FORCE_INLINE uint16_t packPinPolarity(int sourcePin, bool polarity) {
@@ -219,7 +225,8 @@ void RuleEngine::handleMaxHoldTimerFired(int sourcePin, bool expectedPolarity, i
  * @brief Handle input pin state transitions (digital or legacy analog threshold crossings)
  * and evaluate configured single-click, double-click, hold-time, and hold-repeat rules.
  */
-HOT_PATH void RuleEngine::handleInput(int sourcePin, bool newState, unsigned long durationSec, const RuleConfig& rule) {
+HOT_PATH RULE_ENGINE_IRAM void RuleEngine::handleInput(int sourcePin, bool newState, unsigned long durationSec,
+                                                      const RuleConfig& rule) {
   INFOF("[Input] Pin %d state changed to %s (duration: %lus)", sourcePin, newState ? "HIGH" : "LOW", durationSec);
 
   const uint32_t nowMs = (_ctx.pinManager != nullptr) ? static_cast<uint32_t>(millis()) : 0U;
