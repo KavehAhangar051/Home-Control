@@ -19,13 +19,13 @@ const REMOVED_GENERATORS = [
   "scripts/native/silero-vad-gate.mjs",
 ];
 
-// Web/iOS voice UIs are removed only in Phase 8B; they must still exist in 8A.
-const KEPT_WEB_IOS_VOICE_FILES = [
+// Phase 8B removed the Web/iOS voice UIs. ios-speech-recognition.ts stays only as a re-export shim.
+const REMOVED_WEB_IOS_VOICE_FILES = [
   "features/settings/components/voice-commands-section/SpeechModelManager.tsx",
   "features/settings/components/voice-commands-section/AlwaysOnVoiceCard.tsx",
   "lib/audio/voiceAudioWorklet.ts",
-  "lib/capacitor/ios-speech-recognition.ts",
-  "components/MasterHeader/VoiceCommandButton",
+  "components/MasterHeader/VoiceCommandButton/useVoiceCommandHandler.ts",
+  "components/MasterHeader/VoiceCommandButton/index.tsx",
 ];
 
 function read(relPath) {
@@ -39,9 +39,9 @@ describe("Phase 8A: legacy Android voice stack removal contract", () => {
     }
   });
 
-  it("keeps the Web/iOS voice UIs for Phase 8B", () => {
-    for (const relPath of KEPT_WEB_IOS_VOICE_FILES) {
-      assert.equal(existsSync(path.join(ROOT, relPath)), true, `${relPath} must remain`);
+  it("removes the Web/iOS voice UIs in Phase 8B", () => {
+    for (const relPath of REMOVED_WEB_IOS_VOICE_FILES) {
+      assert.equal(existsSync(path.join(ROOT, relPath)), false, `${relPath} must be removed`);
     }
   });
 
@@ -104,18 +104,18 @@ describe("Phase 8A: legacy Android voice stack removal contract", () => {
     assert.match(models, /hashCache/);
   });
 
-  it("disables legacy TypeScript voice paths without native calls", () => {
-    const sv = read("lib/capacitor/speaker-verification.ts");
-    const kv = read("lib/capacitor/kotlin-voice.ts");
+  it("keeps the legacy TypeScript voice paths removed without native calls", () => {
+    for (const relPath of [
+      "lib/capacitor/speaker-verification.ts",
+      "lib/capacitor/kotlin-voice.ts",
+    ]) {
+      assert.equal(existsSync(path.join(ROOT, relPath)), false, `${relPath} must be removed`);
+    }
     const perms = read("lib/capacitor/android-permissions.ts");
-    assert.match(sv, /SPEAKER_VERIFICATION_STATUS = \{ status: "coming_soon", enabled: false \}/);
-    assert.doesNotMatch(sv, /verified:\s*true/);
-    assert.doesNotMatch(sv, /registerPlugin/);
-    assert.doesNotMatch(kv, /registerPlugin/);
     assert.doesNotMatch(
       perms,
       /AndroidRuntimePermissions\.(startSpeechRecognition|startAlwaysOnVoice|getSpeechModels)/,
     );
-    assert.match(perms, /throw new Error\("legacy_voice_removed"\)/);
+    assert.doesNotMatch(perms, /AlwaysOnVoice|AndroidSherpa|AndroidSpeechModel/);
   });
 });

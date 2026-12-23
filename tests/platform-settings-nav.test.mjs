@@ -18,7 +18,6 @@ describe("platform settings navigation separation (Web vs Android)", () => {
   it("hides the android tab and keeps updates on Web for hardware editors", () => {
     const webTabs = getVisibleSettingsTabs({
       canEditHardware: true,
-      canUseVoice: true,
       isAndroidNative: false,
     });
 
@@ -26,13 +25,11 @@ describe("platform settings navigation separation (Web vs Android)", () => {
 
     assert.equal(ids.includes("android"), false);
     assert.equal(ids.includes("updates"), true);
-    assert.equal(ids.includes("voice"), true);
   });
 
   it("exposes unified android tab and hides updates on native Android", () => {
     const androidTabs = getVisibleSettingsTabs({
       canEditHardware: true,
-      canUseVoice: true,
       isAndroidNative: true,
     });
 
@@ -75,7 +72,6 @@ describe("platform settings navigation separation (Web vs Android)", () => {
     assert.equal(resolveSettingsTabId("android", true), "android");
     assert.equal(resolveSettingsTabId("updates", true), "android");
     assert.equal(resolveSettingsTabId("updates", false), "updates");
-    assert.equal(resolveSettingsTabId("voice-commands", false), "voice");
     assert.equal(resolveSettingsTabId("theme", false), "colors");
     assert.equal(resolveSettingsTabId("animations", false), "colors");
     assert.equal(resolveSettingsTabId("feedback", false), "audio");

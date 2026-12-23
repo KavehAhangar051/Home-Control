@@ -2,10 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { useIoTStore } from "@/features/iot";
-import { useAlwaysOnVoiceBridge } from "@/features/iot/public/AlwaysOnVoiceBridge";
-import { useServiceWorkerRegistration } from "@/lib/hooks/use-pwa";
 import { useBackgroundNotifications } from "@/features/auth/hooks/useBackgroundNotifications";
+import { useIoTStore } from "@/features/iot";
+import { useServiceWorkerRegistration } from "@/lib/hooks/use-pwa";
 import { useScreenWakeLockObserver } from "@/lib/hooks/use-wake-lock";
 import { usePerfObserver } from "@/lib/perfObserver";
 import { notifyWhenBackgrounded, subscribePermissionsModal } from "@/lib/permissions";
@@ -24,7 +23,6 @@ export default function DeferredPlatformRuntime() {
   useBackgroundNotifications();
   useScreenWakeLockObserver();
   usePerfObserver();
-  useAlwaysOnVoiceBridge();
 
   const [shouldLoadPermissionsModal, setShouldLoadPermissionsModal] = useState(false);
 

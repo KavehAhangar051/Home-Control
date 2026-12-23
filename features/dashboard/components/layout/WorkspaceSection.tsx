@@ -41,7 +41,7 @@ import {
   useBridgeAuthUser,
   useIoTStore,
 } from "@/features/iot";
-import { canBridgeUserEditHardwareConfig, canBridgeUserUseVoice } from "@/lib/authSessionBridge";
+import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { EASE_OUT } from "@/lib/ease";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
@@ -148,13 +148,6 @@ const StabilitySection = createRetryableLazy(
   { loading: <FormPanelSkeleton /> },
 );
 
-const VoiceCommandsSection = createRetryableLazy(
-  () => import("@/features/settings/public/VoiceCommandsSection"),
-  {
-    loading: <FormPanelSkeleton />,
-  },
-);
-
 const WifiSection = createRetryableLazy(() => import("@/features/settings/public/WifiSection"), {
   loading: <FormPanelSkeleton />,
 });
@@ -251,24 +244,24 @@ export default function WorkspaceSection({ view }: { view: WorkspaceSectionView 
       className="@container/workspace max-w-5xl space-y-fluid-sm text-start"
       dir="rtl"
     >
-            <header className="border-b border-border-color pb-fluid-sm">
-              <div className="flex min-w-0 items-center gap-fluid-sm">
-                <div className="hidden size-12 shrink-0 items-center justify-center rounded-xl border border-border-color bg-card-bg text-accent3 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.08)] md:flex">
-                  <Icon className="size-6" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <TextReveal
-                    key={`${view}-${activeSubsection.title}`}
-                    as="h1"
-                    text={activeSubsection.title}
-                    stagger={0.04}
-                    blur={0}
-                    yOffset="20%"
-                    className="heading-page min-w-0"
-                  />
-                </div>
-              </div>
-            </header>
+      <header className="border-b border-border-color pb-fluid-sm">
+        <div className="flex min-w-0 items-center gap-fluid-sm">
+          <div className="hidden size-12 shrink-0 items-center justify-center rounded-xl border border-border-color bg-card-bg text-accent3 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.08)] md:flex">
+            <Icon className="size-6" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <TextReveal
+              key={`${view}-${activeSubsection.title}`}
+              as="h1"
+              text={activeSubsection.title}
+              stagger={0.04}
+              blur={0}
+              yOffset="20%"
+              className="heading-page min-w-0"
+            />
+          </div>
+        </div>
+      </header>
 
       {view === "modules" && <ModulesWorkspace />}
       {view === "lighting" && <LightingWorkspace />}
@@ -607,83 +600,83 @@ const ModulesWorkspace = React.memo(function ModulesWorkspace() {
       <AutoHeight deps={[effectiveModulesTab]}>
         <div className="min-w-0">
           <Activity mode={effectiveModulesTab === "add" ? "visible" : "hidden"}>
-          {shouldRenderAddForm && (
-            <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
-              <div className="min-w-0">
-                <AddSegmentForm
-                  key={JSON.stringify([
-                    targetPlaceholder?.id ?? null,
-                    targetPlaceholder?.isVirtual ?? false,
-                    targetPlaceholder?.nodeId ?? null,
-                    targetPlaceholder?.group ?? "",
-                  ])}
-                  onAddSegment={handleAddSegment}
-                  onClose={handleCloseAddForm}
-                  segments={segments}
-                  animationsEnabled={animationsEnabled}
-                  targetPlaceholder={targetPlaceholder}
-                />
-              </div>
-            </Effect>
-          )}
-        </Activity>
-
-        <Activity mode={effectiveModulesTab === "hw-modules" ? "visible" : "hidden"}>
-          {shouldRenderHwModules && (
-            <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
-              <div className="min-w-0">
-                <HwModulesWorkspace />
-              </div>
-            </Effect>
-          )}
-        </Activity>
-
-        <Activity mode={effectiveModulesTab === "buses" ? "visible" : "hidden"}>
-          {shouldRenderBuses && (
-            <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
-              <div className="min-w-0">
-                <BusWorkspace />
-              </div>
-            </Effect>
-          )}
-        </Activity>
-
-        <Activity mode={effectiveModulesTab === "devices" ? "visible" : "hidden"}>
-          {shouldRenderCompositeDevices && (
-            <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
-              <div className="min-w-0">
-                <CompositeDevicesWorkspace />
-              </div>
-            </Effect>
-          )}
-        </Activity>
-
-        <Activity mode={effectiveModulesTab === "list" ? "visible" : "hidden"}>
-          {shouldRenderSegmentList && (
-            <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
-              <div className="min-w-0 sm:bezel-shell">
-                <div className="bezel-core min-w-0 p-fluid-md">
-                  <SegmentList
+            {shouldRenderAddForm && (
+              <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
+                <div className="min-w-0">
+                  <AddSegmentForm
+                    key={JSON.stringify([
+                      targetPlaceholder?.id ?? null,
+                      targetPlaceholder?.isVirtual ?? false,
+                      targetPlaceholder?.nodeId ?? null,
+                      targetPlaceholder?.group ?? "",
+                    ])}
+                    onAddSegment={handleAddSegment}
+                    onClose={handleCloseAddForm}
                     segments={segments}
-                    onRemoveSegment={handleRemoveSegment}
-                    onRequestAdd={canEditHardware ? handleRequestAddSegment : () => undefined}
+                    animationsEnabled={animationsEnabled}
+                    targetPlaceholder={targetPlaceholder}
                   />
                 </div>
-              </div>
-            </Effect>
-          )}
-        </Activity>
+              </Effect>
+            )}
+          </Activity>
 
-        <Activity mode={effectiveModulesTab === "customize" ? "visible" : "hidden"}>
-          {shouldRenderPersonalization && (
-            <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
-              <div className="min-w-0 sm:bezel-shell">
-                <div className="bezel-core min-w-0 p-fluid-md">
-                  <SegmentPersonalizationSection />
+          <Activity mode={effectiveModulesTab === "hw-modules" ? "visible" : "hidden"}>
+            {shouldRenderHwModules && (
+              <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
+                <div className="min-w-0">
+                  <HwModulesWorkspace />
                 </div>
-              </div>
-            </Effect>
-          )}
+              </Effect>
+            )}
+          </Activity>
+
+          <Activity mode={effectiveModulesTab === "buses" ? "visible" : "hidden"}>
+            {shouldRenderBuses && (
+              <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
+                <div className="min-w-0">
+                  <BusWorkspace />
+                </div>
+              </Effect>
+            )}
+          </Activity>
+
+          <Activity mode={effectiveModulesTab === "devices" ? "visible" : "hidden"}>
+            {shouldRenderCompositeDevices && (
+              <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
+                <div className="min-w-0">
+                  <CompositeDevicesWorkspace />
+                </div>
+              </Effect>
+            )}
+          </Activity>
+
+          <Activity mode={effectiveModulesTab === "list" ? "visible" : "hidden"}>
+            {shouldRenderSegmentList && (
+              <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
+                <div className="min-w-0 sm:bezel-shell">
+                  <div className="bezel-core min-w-0 p-fluid-md">
+                    <SegmentList
+                      segments={segments}
+                      onRemoveSegment={handleRemoveSegment}
+                      onRequestAdd={canEditHardware ? handleRequestAddSegment : () => undefined}
+                    />
+                  </div>
+                </div>
+              </Effect>
+            )}
+          </Activity>
+
+          <Activity mode={effectiveModulesTab === "customize" ? "visible" : "hidden"}>
+            {shouldRenderPersonalization && (
+              <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
+                <div className="min-w-0 sm:bezel-shell">
+                  <div className="bezel-core min-w-0 p-fluid-md">
+                    <SegmentPersonalizationSection />
+                  </div>
+                </div>
+              </Effect>
+            )}
           </Activity>
         </div>
       </AutoHeight>
@@ -736,21 +729,29 @@ const AutomationsWorkspace = React.memo(function AutomationsWorkspace() {
       <AutomationProvider>
         <AutoHeight deps={[activeAutomationsTab]}>
           <div className="min-w-0">
-          {/* React 19.2 Activity preserves in-progress AutomationForm state when browsing existing rules */}
-          <Activity mode={activeAutomationsTab === "create" ? "visible" : "hidden"}>
-            {shouldRenderAutomationForm && (
-              <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
-                <AutomationForm />
-              </Effect>
-            )}
-          </Activity>
-          <Activity mode={activeAutomationsTab === "manage" ? "visible" : "hidden"}>
-            {shouldRenderAutomationList && (
-              <Effect fade slide={SUBSECTION_PANEL_SLIDE} transition={SUBSECTION_PANEL_TRANSITION}>
-                <AutomationList />
-              </Effect>
-            )}
-          </Activity>
+            {/* React 19.2 Activity preserves in-progress AutomationForm state when browsing existing rules */}
+            <Activity mode={activeAutomationsTab === "create" ? "visible" : "hidden"}>
+              {shouldRenderAutomationForm && (
+                <Effect
+                  fade
+                  slide={SUBSECTION_PANEL_SLIDE}
+                  transition={SUBSECTION_PANEL_TRANSITION}
+                >
+                  <AutomationForm />
+                </Effect>
+              )}
+            </Activity>
+            <Activity mode={activeAutomationsTab === "manage" ? "visible" : "hidden"}>
+              {shouldRenderAutomationList && (
+                <Effect
+                  fade
+                  slide={SUBSECTION_PANEL_SLIDE}
+                  transition={SUBSECTION_PANEL_TRANSITION}
+                >
+                  <AutomationList />
+                </Effect>
+              )}
+            </Activity>
           </div>
         </AutoHeight>
       </AutomationProvider>
@@ -779,8 +780,6 @@ const ActiveSettingsPanel = React.memo(function ActiveSettingsPanel({
       return <WifiSection />;
     case "audio":
       return <AudioSection />;
-    case "voice":
-      return <VoiceCommandsSection />;
     case "macros":
       return <MacrosSection />;
     case "stability":
@@ -804,16 +803,14 @@ const SettingsWorkspace = React.memo(function SettingsWorkspace() {
   const isAndroidNative = useIsAndroidNative();
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
-  const canUseVoice = canBridgeUserUseVoice(bridgeUser);
 
   const visibleSettingsTabs = useMemo(
     () =>
       getVisibleSettingsTabs({
         canEditHardware,
-        canUseVoice,
         isAndroidNative,
       }),
-    [canEditHardware, canUseVoice, isAndroidNative],
+    [canEditHardware, isAndroidNative],
   );
 
   // Web members without the Updates tab still get the install action, never the updater.

@@ -46,7 +46,6 @@ export type {
   UserProfileGender,
 } from "./hooks/usePreferencesStore";
 export { usePreferencesStore } from "./hooks/usePreferencesStore";
-export { useVoiceCommand } from "./hooks/useVoiceCommand";
 export {
   DAILY_ICON_DAYS,
   type DailyIconAssignment,

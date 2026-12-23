@@ -20,17 +20,8 @@ import type AddSegmentForm from "@/features/iot/public/AddSegmentForm";
 import WorkflowStudio from "@/features/iot/public/WorkflowStudio";
 import { startFlasher, stopFlasher, useLightingEngineSnapshot } from "@/features/lighting";
 import BoardWorkflowEditor from "@/features/settings/public/BoardWorkflowEditor";
-import { canBridgeUserEditHardwareConfig, canBridgeUserUseVoice } from "@/lib/authSessionBridge";
+import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
 import type { CommandOrigin } from "@/lib/iot/safety-boundary/types";
-import { buildEasySetupGraph, LIGHTING_STUDIO_NODE_ID } from "../model/systemGraphBuilder";
-import {
-  clearEasySetupPositions,
-  connectEasySetupNodes,
-  disconnectEasySetupEdge,
-  type EasySetupMutationDeps,
-  readEasySetupPositions,
-  writeEasySetupPositions,
-} from "../model/systemActions";
 import type {
   EasySetupCanvasLens,
   EasySetupCustomGroup,
@@ -47,6 +38,15 @@ import {
   writeEasySetupCustomGroups,
   writeEasySetupFrames,
 } from "../model/easySetupWorkspaceMeta";
+import {
+  clearEasySetupPositions,
+  connectEasySetupNodes,
+  disconnectEasySetupEdge,
+  type EasySetupMutationDeps,
+  readEasySetupPositions,
+  writeEasySetupPositions,
+} from "../model/systemActions";
+import { buildEasySetupGraph, LIGHTING_STUDIO_NODE_ID } from "../model/systemGraphBuilder";
 import { SystemGraphCanvas } from "./SystemGraphCanvas";
 import { SystemNodeInspector } from "./SystemNodeInspector";
 
@@ -86,7 +86,6 @@ export default function EasySetupWorkspace({
 }: EasySetupWorkspaceProps) {
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
-  const canUseVoice = canBridgeUserUseVoice(bridgeUser);
   const scope = segmentRuleScope();
 
   const activeEasySetupTab = useIoTStore((s) => s.activeEasySetupTab);
@@ -138,13 +137,9 @@ export default function EasySetupWorkspace({
           return false;
         }
 
-        if (tab.id === "voice" && !canUseVoice) {
-          return false;
-        }
-
         return true;
       }),
-    [canEditHardware, canUseVoice],
+    [canEditHardware],
   );
 
   const activeTab: EasySetupTabId = visibleTabs.some((t) => t.id === activeEasySetupTab)
@@ -302,10 +297,7 @@ export default function EasySetupWorkspace({
 
   const handleCreateFrameFromSelection = useCallback(() => {
     const id = `frame_${Date.now()}`;
-    const maxBottom = graph.nodes.reduce(
-      (acc, node) => Math.max(acc, node.y + node.height),
-      120,
-    );
+    const maxBottom = graph.nodes.reduce((acc, node) => Math.max(acc, node.y + node.height), 120);
     const bounds = computeFrameBoundsForNodes(selectedNodes, {
       x: 48 + (frames.length % 4) * 36,
       y: Math.round(maxBottom + 36 + (frames.length % 4) * 28),
@@ -578,14 +570,7 @@ export default function EasySetupWorkspace({
     if (groupIds.size > 0) persistCustomGroups((prev) => prev.filter((g) => !groupIds.has(g.id)));
     setSelectedNodeIds([]);
     showToast(`${total} گره قابل‌حذف پاک شد؛ سخت‌افزارها حفظ شدند.`, "info");
-  }, [
-    persistCustomGroups,
-    selectedNodes,
-    setAutomations,
-    setMacros,
-    setVoiceCommands,
-    showToast,
-  ]);
+  }, [persistCustomGroups, selectedNodes, setAutomations, setMacros, setVoiceCommands, showToast]);
 
   const handleAutoLayout = useCallback(() => {
     clearEasySetupPositions(scope);
@@ -615,37 +600,6 @@ export default function EasySetupWorkspace({
 
     showToast("دکمه سفارشی جدید روی بوم ساخته شد.", "success");
   }, [activeTab, macros.length, setActiveEasySetupTab, setMacros, showToast]);
-
-  const handleAddQuickVoice = useCallback(() => {
-    const id = `voice_${Date.now()}`;
-    const used = new Set(voiceCommands.map((v) => v.phrase));
-    let idx = voiceCommands.length + 1;
-    let phrase = `فرمان صوتی ${idx}`;
-
-    while (used.has(phrase)) {
-      idx += 1;
-      phrase = `فرمان صوتی ${idx}`;
-    }
-
-    setVoiceCommands((prev) => [
-      ...prev,
-      {
-        id,
-        phrase,
-        matchingMode: "semantic",
-        actions: [],
-      },
-    ]);
-    setSelectedNodeIds([`voice:${id}`]);
-    setSelectedFrameId(null);
-    setSelectedEdgeId(null);
-
-    if (activeTab !== "all" && activeTab !== "voice") {
-      setActiveEasySetupTab("voice");
-    }
-
-    showToast("فرمان صوتی جدید ساخته شد؛ از بوم به خروجی متصلش کن.", "success");
-  }, [activeTab, setActiveEasySetupTab, setVoiceCommands, showToast, voiceCommands]);
 
   const handleOpenBoardRules = useCallback(
     (segmentId: string) => {
@@ -731,18 +685,6 @@ export default function EasySetupWorkspace({
                 <Plus className="size-3.5" aria-hidden="true" />
                 <span>دکمه سفارشی</span>
               </Button>
-              {canUseVoice && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleAddQuickVoice}
-                  className="h-8 gap-1 text-xs font-semibold"
-                >
-                  <Plus className="size-3.5" aria-hidden="true" />
-                  <span>فرمان صوتی</span>
-                </Button>
-              )}
               {canEditHardware && (
                 <Button
                   type="button"

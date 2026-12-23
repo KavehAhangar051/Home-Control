@@ -22,15 +22,10 @@ import {
   useIoTStore,
   type WorkspaceView,
 } from "@/features/iot";
-import {
-  canBridgeUserEditHardwareConfig,
-  canBridgeUserUseVoice,
-  canBridgeUserView,
-} from "@/lib/authSessionBridge";
+import { canBridgeUserEditHardwareConfig, canBridgeUserView } from "@/lib/authSessionBridge";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import { EASE_OUT, SPRING_LAYOUT } from "@/lib/ease";
 import SidebarTooltip from "../SidebarTooltip";
-import VoiceCommandButton from "../VoiceCommandButton";
 import type { QuickAccessControlsProps } from "./types";
 
 interface SubMenuItem {
@@ -82,13 +77,9 @@ const PRIMARY_NAV_VIEWS: readonly WorkspaceView[] = [
   "automations",
 ];
 
-function resolveVisibleEasySetupTabs(canEditHardware: boolean, canUseVoice: boolean) {
+function resolveVisibleEasySetupTabs(canEditHardware: boolean) {
   return EASY_SETUP_TABS.filter((tab) => {
     if ((tab.id === "segments" || tab.id === "board_rules") && !canEditHardware) {
-      return false;
-    }
-
-    if (tab.id === "voice" && !canUseVoice) {
       return false;
     }
 
@@ -99,12 +90,11 @@ function resolveVisibleEasySetupTabs(canEditHardware: boolean, canUseVoice: bool
 function getSubItemsForView(
   view: WorkspaceView,
   canEditHardware: boolean,
-  canUseVoice: boolean,
   isAndroidNative: boolean,
 ): readonly SubMenuItem[] | null {
   switch (view) {
     case "easy_setup": {
-      const tabs = resolveVisibleEasySetupTabs(canEditHardware, canUseVoice);
+      const tabs = resolveVisibleEasySetupTabs(canEditHardware);
 
       return tabs.map((t) => ({ id: t.id, label: t.compactTitle, icon: t.icon }));
     }
@@ -118,7 +108,6 @@ function getSubItemsForView(
     case "settings":
       return getVisibleSettingsTabs({
         canEditHardware,
-        canUseVoice,
         isAndroidNative,
       }).map((t) => ({ id: t.id, label: t.compactTitle, icon: t.icon }));
     default:
@@ -127,15 +116,12 @@ function getSubItemsForView(
 }
 
 export default function VerticalControls({
-  animationsEnabled = true,
-  variant,
   isSidebarCollapsed,
   setIsSidebarCollapsed,
 }: QuickAccessControlsProps) {
   const isAndroidNative = useIsAndroidNative();
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
-  const canUseVoice = canBridgeUserUseVoice(bridgeUser);
   const activeWorkspaceView = useIoTStore((s) => s.activeWorkspaceView);
   const setActiveWorkspaceView = useIoTStore((s) => s.setActiveWorkspaceView);
   const activeEasySetupTab = useIoTStore((s) => s.activeEasySetupTab);
@@ -172,10 +158,11 @@ export default function VerticalControls({
         ? activeWorkspaceView
         : null;
 
-  const itemClass = `relative flex items-center rounded-lg border border-transparent text-sm font-normal text-text-secondary transition-colors duration-150 hover:bg-sidebar-hover hover:text-sidebar-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${isSidebarCollapsed
+  const itemClass = `relative flex items-center rounded-lg border border-transparent text-sm font-normal text-text-secondary transition-colors duration-150 hover:bg-sidebar-hover hover:text-sidebar-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+    isSidebarCollapsed
       ? "size-9 justify-center px-0 py-0"
       : "h-9 w-full justify-between gap-2.5 px-2.5 py-0 text-start max-md:mx-auto max-md:w-9 max-md:justify-center max-md:px-0"
-    }`;
+  }`;
 
   const getActiveSubItemId = (view: WorkspaceView): string | null => {
     if (activeWorkspaceView !== view) return null;
@@ -238,9 +225,7 @@ export default function VerticalControls({
     const NavIcon = meta.navIcon;
     const isDisabled = view === "lighting" && !hasLightingSegments;
 
-    const subItems = isDisabled
-      ? null
-      : getSubItemsForView(view, canEditHardware, canUseVoice, isAndroidNative);
+    const subItems = isDisabled ? null : getSubItemsForView(view, canEditHardware, isAndroidNative);
 
     const hasChildren = Boolean(subItems && subItems.length > 0);
     const isExpanded = hasChildren && openSection === view && !isSidebarCollapsed;
@@ -260,12 +245,13 @@ export default function VerticalControls({
         onPointerEnter={!isDisabled && view !== "home" ? preloadWorkspaceSection : undefined}
         onFocus={!isDisabled && view !== "home" ? preloadWorkspaceSection : undefined}
         onClick={() => handleParentClick(view, hasChildren, isDisabled)}
-        className={`${itemClass} ${isDisabled
+        className={`${itemClass} ${
+          isDisabled
             ? "cursor-not-allowed opacity-40 hover:bg-transparent hover:text-text-secondary"
             : isParentActive
               ? "border-sidebar-border bg-sidebar-hover font-medium text-sidebar-text dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
               : ""
-          }`}
+        }`}
         aria-current={isParentActive && !hasChildren ? "page" : undefined}
         aria-expanded={hasChildren ? isExpanded : undefined}
         aria-label={tooltipLabel}
@@ -278,8 +264,9 @@ export default function VerticalControls({
           <ChevronLeft
             aria-hidden="true"
             strokeWidth={1.5}
-            className={`hidden size-3.5 shrink-0 text-sidebar-muted transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none md:block ${isExpanded ? "-rotate-90 text-sidebar-text" : "rotate-0"
-              }`}
+            className={`hidden size-3.5 shrink-0 text-sidebar-muted transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none md:block ${
+              isExpanded ? "-rotate-90 text-sidebar-text" : "rotate-0"
+            }`}
           />
         )}
       </Button>
@@ -325,10 +312,11 @@ export default function VerticalControls({
                         type="button"
                         onClick={() => handleSubItemClick(view, sub.id)}
                         aria-current={isSubActive ? "page" : undefined}
-                        className={`group/sub relative flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-start text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${isSubActive
+                        className={`group/sub relative flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-start text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
+                          isSubActive
                             ? "font-medium text-sidebar-text"
                             : "font-normal text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-text"
-                          }`}
+                        }`}
                       >
                         {isSubActive && (
                           <m.div
@@ -340,10 +328,11 @@ export default function VerticalControls({
                         <SubIcon
                           aria-hidden="true"
                           strokeWidth={1.75}
-                          className={`relative z-10 size-3.5 shrink-0 transition-colors duration-150 ${isSubActive
+                          className={`relative z-10 size-3.5 shrink-0 transition-colors duration-150 ${
+                            isSubActive
                               ? "text-accent3"
                               : "text-sidebar-muted group-hover/sub:text-sidebar-text"
-                            }`}
+                          }`}
                         />
                         <span className="relative z-10 truncate leading-5">{sub.label}</span>
                       </button>
@@ -367,12 +356,6 @@ export default function VerticalControls({
       )}
 
       {visiblePrimaryViews.map(renderNavItem)}
-
-      <VoiceCommandButton
-        animationsEnabled={animationsEnabled}
-        variant={variant}
-        isSidebarCollapsed={isSidebarCollapsed}
-      />
 
       <div className="my-2 border-t border-sidebar-border" />
 

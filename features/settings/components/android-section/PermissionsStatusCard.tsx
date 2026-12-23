@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { ShieldCheck } from "@/components/ui/hugeicons-groups/controls";
 import { HardDrive, Monitor, Volume2 } from "@/components/ui/hugeicons-groups/media";
-import { Bell, Mic, RefreshCw } from "@/components/ui/hugeicons-groups/shell";
+import { Bell, RefreshCw } from "@/components/ui/hugeicons-groups/shell";
 import { useIoTStore } from "@/features/iot";
 import { soundManager } from "@/lib/audio";
 import { triggerHaptic } from "@/lib/haptics";
@@ -13,7 +13,6 @@ import {
   clearDashboardConsent,
   type DashboardPermissionId,
   type DashboardPermissionSnapshot,
-  openDashboardAppSettings,
   openPermissionsSetupModal,
   type PermissionStateStatus,
   probeAllDashboardPermissions,
@@ -28,7 +27,6 @@ const STATUS_ROWS: ReadonlyArray<{
   Icon: HugeIconComponent;
 }> = [
   { id: "storage", label: "ذخیره‌سازی مرورگر", Icon: HardDrive },
-  { id: "microphone", label: "میکروفون فرمان صوتی", Icon: Mic },
   { id: "audio", label: "صدای داشبورد", Icon: Volume2 },
   { id: "notifications", label: "اعلان‌های پس‌زمینه", Icon: Bell },
   { id: "wakeLock", label: "روشن‌ماندن نمایشگر", Icon: Monitor },
@@ -92,14 +90,6 @@ export default function PermissionsStatusCard() {
     openPermissionsSetupModal();
   };
 
-  const handleOpenDeviceSettings = async () => {
-    const opened = await openDashboardAppSettings();
-
-    if (!opened) {
-      showToast("برای تغییر مجوز میکروفون، تنظیمات سایت را در مرورگر باز کن.", "error");
-    }
-  };
-
   const handleResetConsent = () => {
     soundManager.playClick();
     triggerHaptic("tap");
@@ -145,16 +135,6 @@ export default function PermissionsStatusCard() {
           <PlatformIcon icon={ShieldCheck} />
           بازبینی دسترسی‌ها
         </button>
-        {statuses.microphone?.status === "denied" && (
-          <button
-            type="button"
-            onClick={() => void handleOpenDeviceSettings()}
-            className={secondaryAction}
-          >
-            <PlatformIcon icon={Mic} />
-            تنظیمات مجوز دستگاه
-          </button>
-        )}
         {hasCookie && (
           <button type="button" onClick={handleResetConsent} className={secondaryAction}>
             <PlatformIcon icon={RefreshCw} />

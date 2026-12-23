@@ -1,8 +1,10 @@
 "use client";
 
 import { Smartphone } from "@/components/ui/hugeicons-groups/media";
+import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { useBridgeAuthUser } from "@/features/iot";
 import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
+import { isAndroidNativePlatform } from "@/lib/capacitor/runtime";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import AppIconPickerSection from "../daily-icons/AppIconPickerSection";
 import OtaSection from "../ota-section/OtaSection";
@@ -10,7 +12,11 @@ import { PlatformHeading } from "../PlatformSettingsUI";
 import AndroidDeviceInfoCard from "./AndroidDeviceInfoCard";
 import AnimatedWidgetSettingsCard from "./AnimatedWidgetSettingsCard";
 import PermissionsStatusCard from "./PermissionsStatusCard";
-import TinyAsrSimulationPanel from "./TinyAsrSimulationPanel";
+
+// Android-only simulation panel: loaded on the client after mount, never on Web or iOS.
+const TinyAsrSimulationPanel = createRetryableLazy(() => import("./TinyAsrSimulationPanel"), {
+  clientOnly: true,
+});
 
 /**
  * Unified native-Android settings tab consolidating all platform-specific
@@ -41,7 +47,7 @@ export default function AndroidPlatformSection() {
           {canEditHardware && <OtaSection />}
           <AppIconPickerSection />
           <AnimatedWidgetSettingsCard />
-          <TinyAsrSimulationPanel />
+          {isAndroidNativePlatform() && <TinyAsrSimulationPanel />}
           <div className="min-w-0 space-y-fluid-sm border-t border-border-color pt-fluid-md">
             <PermissionsStatusCard />
             <AndroidDeviceInfoCard />
