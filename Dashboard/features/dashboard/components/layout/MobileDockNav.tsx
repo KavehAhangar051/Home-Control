@@ -10,8 +10,6 @@
 import { m } from "motion/react";
 import dynamic from "next/dynamic";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useVoiceCommandHandler } from "@/components/MasterHeader/VoiceCommandButton/useVoiceCommandHandler";
-import { DockItem, DockSeparator } from "@/components/motion/dock";
 import { ExpandableTabs, type ExpandableTabsItem } from "@/components/motion/expandable-tabs";
 import { resolveMobileDockTabAction } from "@/components/motion/expandable-tabs-layout";
 import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
@@ -26,7 +24,7 @@ import {
   Settings,
   Settings2,
 } from "@/components/ui/hugeicons-groups/navigation";
-import { ChevronLeft, Mic, PanelRightClose, Zap } from "@/components/ui/hugeicons-groups/shell";
+import { ChevronLeft, PanelRightClose, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { Workflow } from "@/components/ui/hugeicons-groups/welcome";
 import { filterFooterMacros } from "@/features/dashboard/components/widgets/MacroSidebar/macro-visibility";
 import { useDashboardActions } from "@/features/dashboard/context/DashboardContext";
@@ -46,7 +44,6 @@ import { isLightingOutputSegment, useBridgeAuthUser, useIoTStore } from "@/featu
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import {
   canBridgeUserEditHardwareConfig,
-  canBridgeUserUseVoice,
   canBridgeUserView,
   filterVisibleBridgeGroups,
 } from "@/lib/authSessionBridge";
@@ -92,25 +89,18 @@ const DIRECT_NAV_VIEWS: readonly MobileDockTabId[] = ["home", "lighting"];
 
 const MOBILE_DOCK_CLASS_NAMES = {
   tab: "!size-11",
-  panel:
-    "@max-xs/mobile-dock:px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+  panel: "@max-xs/mobile-dock:px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
 } as const;
 
 const HOME_ICON = <House className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
 
-const EASY_SETUP_ICON = (
-  <Workflow className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
-);
+const EASY_SETUP_ICON = <Workflow className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
 
 const MODULES_ICON = <Layers className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
 const LIGHTING_ICON = <Lightbulb className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
 const AUTOMATIONS_ICON = <Clock3 className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
 const SETTINGS_ICON = <Settings className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
 const MACROS_ICON = <Zap className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />;
-
-const PREVENT_CONTEXT_MENU = (event: React.MouseEvent) => {
-  event.preventDefault();
-};
 
 const preloadMobileDockMacrosPanelOnce = createRetryablePreloader(
   () => import("./MobileDockMacrosPanel"),
@@ -207,7 +197,6 @@ function MobileDockNav() {
   const macros = useIoTStore((s) => s.macros);
   const segments = useIoTStore((s) => s.segments);
   const compositeDevices = useIoTStore((s) => s.compositeDevices);
-  const animationsEnabled = useIoTStore((s) => s.animationsEnabled);
   const reduceMotion = useDashboardReducedMotion();
   const activeGroupId = useIoTStore((s) => s.activeGroupId);
   const activeSegmentId = useIoTStore((s) => s.activeSegmentId);
@@ -216,7 +205,6 @@ function MobileDockNav() {
   const isAndroidNative = useIsAndroidNative();
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
-  const canUseVoice = canBridgeUserUseVoice(bridgeUser);
   const isOwner = bridgeUser?.role === "owner";
 
   const visibleGroupsOrder = useMemo(
@@ -311,9 +299,6 @@ function MobileDockNav() {
       document.removeEventListener("keydown", handlePanelKeyDown, true);
     };
   }, [openPanel]);
-
-  const { isListening, handlePointerDown, handlePointerUp, handlePointerCancel } =
-    useVoiceCommandHandler({ openSettingsOnStart: false });
 
   useEffect(() => {
     if (!recentMacroId) return;
@@ -669,10 +654,6 @@ function MobileDockNav() {
             return false;
           }
 
-          if (tab.id === "voice" && !canUseVoice) {
-            return false;
-          }
-
           return true;
         }).map((tab) => {
           const isActive = activeWorkspaceView === "easy_setup" && activeEasySetupTab === tab.id;
@@ -711,13 +692,7 @@ function MobileDockNav() {
         })}
       </div>
     ),
-    [
-      activeEasySetupTab,
-      activeWorkspaceView,
-      canEditHardware,
-      canUseVoice,
-      handleSelectEasySetupTab,
-    ],
+    [activeEasySetupTab, activeWorkspaceView, canEditHardware, handleSelectEasySetupTab],
   );
 
   const automationsPanelContent = useMemo(
@@ -741,10 +716,9 @@ function MobileDockNav() {
     () =>
       getVisibleSettingsTabs({
         canEditHardware,
-        canUseVoice,
         isAndroidNative,
       }),
-    [canEditHardware, canUseVoice, isAndroidNative],
+    [canEditHardware, isAndroidNative],
   );
 
   const settingsPanelContent = useMemo(
@@ -888,47 +862,6 @@ function MobileDockNav() {
     settingsPanelContent,
   ]);
 
-  const trailingVoiceControl = useMemo(
-    () => (
-      <>
-        <DockSeparator className="!mx-0" />
-        <DockItem
-          active={isListening}
-          onPointerDown={handlePointerDown}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerCancel}
-          onContextMenu={PREVENT_CONTEXT_MENU}
-          touchAction="none"
-          aria-label={isListening ? "در حال شنیدن فرمان صوتی" : "فرمان صوتی (نگه دار)"}
-          className={cn(
-            "!size-11 rounded-[16px] min-[360px]:rounded-[18px]",
-            reduceMotion ? "transition-none" : "transition-colors duration-150",
-            isListening
-              ? "bg-accent3 text-accent3-foreground hover:text-accent3-foreground"
-              : "text-text-secondary hover:bg-sidebar-hover hover:text-text-primary",
-          )}
-        >
-          <Mic
-            strokeWidth={1.75}
-            aria-hidden="true"
-            className={cn(
-              "size-[18px]",
-              isListening && animationsEnabled && !reduceMotion ? "animate-pulse" : "",
-            )}
-          />
-        </DockItem>
-      </>
-    ),
-    [
-      animationsEnabled,
-      handlePointerCancel,
-      handlePointerDown,
-      handlePointerUp,
-      isListening,
-      reduceMotion,
-    ],
-  );
-
   const isDragging = Boolean(activeGroupId || activeSegmentId);
 
   return (
@@ -957,7 +890,6 @@ function MobileDockNav() {
           activeNavId={activeWorkspaceView}
           classNames={MOBILE_DOCK_CLASS_NAMES}
           dir="rtl"
-          trailing={canUseVoice ? trailingVoiceControl : undefined}
         />
       </div>
     </m.nav>

@@ -109,7 +109,7 @@ export const createMenuSlice: StateCreator<IoTStoreState, [], [], MenuSlice> = (
       editingCompositeDeviceId: null,
       compositeDraftGroup: null,
     }),
-  setActiveSettingsTab: (t) => set({ activeSettingsTab: t === "voice-commands" ? "voice" : t }),
+  setActiveSettingsTab: (t) => set({ activeSettingsTab: t }),
   setActiveEasySetupTab: (activeEasySetupTab) => set({ activeEasySetupTab }),
   setActiveModulesTab: (activeModulesTab) => set({ activeModulesTab }),
   setActiveLightingTab: (activeLightingTab) => set({ activeLightingTab }),

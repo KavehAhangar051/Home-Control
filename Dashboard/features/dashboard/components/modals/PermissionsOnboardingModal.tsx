@@ -13,7 +13,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { Check, Info, ShieldCheck } from "@/components/ui/hugeicons-groups/controls";
 import { HardDrive, Monitor, Volume2 } from "@/components/ui/hugeicons-groups/media";
-import { Bell, Lock, Mic, X } from "@/components/ui/hugeicons-groups/shell";
+import { Bell, Lock, X } from "@/components/ui/hugeicons-groups/shell";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIoTStore } from "@/features/iot";
 import { soundManager } from "@/lib/audio";
@@ -35,7 +35,6 @@ import {
   type DashboardPermissionSnapshot,
   DEFAULT_PERMISSION_SELECTION,
   hasDashboardConsent,
-  openDashboardAppSettings,
   type PermissionSelectionMap,
   type PermissionStateStatus,
   probeAllDashboardPermissions,
@@ -60,12 +59,6 @@ const PERMISSION_ITEMS: readonly PermissionDescriptor[] = [
     description: "ذخیره تنظیمات، فونت‌ها و کش آفلاین داشبورد در مرورگر",
     required: true,
     Icon: HardDrive,
-  },
-  {
-    id: "microphone",
-    title: "میکروفون فرمان صوتی",
-    description: "دسترسی به میکروفون و سرویس تشخیص گفتار برای دریافت فرمان صوتی",
-    Icon: Mic,
   },
   {
     id: "audio",
@@ -125,7 +118,6 @@ export default function PermissionsOnboardingModal() {
 
     setSelection({
       storage: true,
-      microphone: saved ? saved.permissions.microphone : probed.microphone.status !== "denied",
       audio: saved ? saved.permissions.audio : true,
       notifications: saved
         ? saved.permissions.notifications
@@ -161,7 +153,6 @@ export default function PermissionsOnboardingModal() {
         await requestSelectedDashboardPermissions(
           {
             storage: true,
-            microphone: false,
             audio: selection.audio,
             notifications: false,
             wakeLock: selection.wakeLock,
@@ -275,14 +266,6 @@ export default function PermissionsOnboardingModal() {
       document.removeEventListener("visibilitychange", refreshWhenActive);
     };
   }, [isOpen]);
-
-  const handleOpenDeviceSettings = async () => {
-    const opened = await openDashboardAppSettings();
-
-    if (!opened) {
-      showToast("برای تغییر مجوز میکروفون، تنظیمات سایت را در مرورگر باز کن.", "error");
-    }
-  };
 
   const handleGrantAll = async () => {
     if (isSubmitting) return;
@@ -528,16 +511,6 @@ export default function PermissionsOnboardingModal() {
                                     در اپلیکیشن، مجوزها را از تنظیمات دستگاه فعال کن. در نسخه وب،
                                     تنظیمات مجوزهای سایت در مرورگر را بررسی کن.
                                   </AlertDescription>
-                                  {blockedIds.includes("microphone") && (
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      onClick={() => void handleOpenDeviceSettings()}
-                                      className="mt-2 min-h-11 min-w-11"
-                                    >
-                                      باز کردن تنظیمات مجوزها
-                                    </Button>
-                                  )}
                                 </Alert>
                               </m.div>
                             )}

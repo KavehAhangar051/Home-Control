@@ -2,15 +2,7 @@ import type { HugeIconComponent } from "@/components/ui/hugeicon-factory";
 import { Activity, Edit2, Radio, Wifi01Icon } from "@/components/ui/hugeicons-groups/controls";
 import { Download, Smartphone, Volume2 } from "@/components/ui/hugeicons-groups/media";
 import { Cpu, Layers, Lightbulb, Settings2 } from "@/components/ui/hugeicons-groups/navigation";
-import {
-  CheckCircle,
-  Menu,
-  Mic,
-  Plus,
-  Sliders,
-  Sun,
-  Zap,
-} from "@/components/ui/hugeicons-groups/shell";
+import { CheckCircle, Menu, Plus, Sliders, Sun, Zap } from "@/components/ui/hugeicons-groups/shell";
 import { Workflow } from "@/components/ui/hugeicons-groups/welcome";
 
 export type ModulesTabId = "add" | "hw-modules" | "buses" | "devices" | "list" | "customize";
@@ -86,14 +78,7 @@ export const LIGHTING_TABS: readonly LightingTabMeta[] = [
 ] as const;
 
 export type EasySetupTabId =
-  | "all"
-  | "segments"
-  | "board_rules"
-  | "workflows"
-  | "macros"
-  | "voice"
-  | "lighting"
-  | "system";
+  "all" | "segments" | "board_rules" | "workflows" | "macros" | "voice" | "lighting" | "system";
 
 export interface EasySetupTabMeta {
   id: EasySetupTabId;
@@ -134,12 +119,6 @@ export const EASY_SETUP_TABS: readonly EasySetupTabMeta[] = [
     icon: Zap,
   },
   {
-    id: "voice",
-    title: "فرمان‌های صوتی",
-    compactTitle: "فرمان صوتی",
-    icon: Mic,
-  },
-  {
     id: "lighting",
     title: "رقص نور و افکت‌ها",
     compactTitle: "رقص نور",
@@ -178,16 +157,7 @@ export const AUTOMATIONS_TABS: readonly AutomationsTabMeta[] = [
 ] as const;
 
 export type SettingsTabId =
-  | "layout"
-  | "colors"
-  | "mqtt"
-  | "wifi"
-  | "audio"
-  | "voice"
-  | "macros"
-  | "stability"
-  | "updates"
-  | "android";
+  "layout" | "colors" | "mqtt" | "wifi" | "audio" | "macros" | "stability" | "updates" | "android";
 
 export interface SettingsTabMeta {
   id: SettingsTabId;
@@ -231,12 +201,6 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
     icon: Volume2,
   },
   {
-    id: "voice",
-    title: "دستورات صوتی",
-    compactTitle: "دستورات صوتی",
-    icon: Mic,
-  },
-  {
     id: "macros",
     title: "دکمه‌های سفارشی",
     compactTitle: "دکمه‌های سفارشی",
@@ -264,7 +228,6 @@ export const SETTINGS_TABS: readonly SettingsTabMeta[] = [
 
 export interface VisibleSettingsTabsOptions {
   canEditHardware: boolean;
-  canUseVoice: boolean;
   isAndroidNative: boolean;
 }
 
@@ -274,7 +237,6 @@ export interface VisibleSettingsTabsOptions {
  */
 export function getVisibleSettingsTabs({
   canEditHardware,
-  canUseVoice,
   isAndroidNative,
 }: VisibleSettingsTabsOptions): readonly SettingsTabMeta[] {
   return SETTINGS_TABS.filter((tab) => {
@@ -282,14 +244,9 @@ export function getVisibleSettingsTabs({
 
     if (tab.id === "updates") return !isAndroidNative && canEditHardware;
 
-    if (
-      !canEditHardware &&
-      (tab.id === "mqtt" || tab.id === "wifi" || tab.id === "macros" || tab.id === "voice")
-    ) {
+    if (!canEditHardware && (tab.id === "mqtt" || tab.id === "wifi" || tab.id === "macros")) {
       return false;
     }
-
-    if (!canUseVoice && tab.id === "voice") return false;
 
     return true;
   });
@@ -300,8 +257,6 @@ export function getVisibleSettingsTabs({
  * and maps platform-exclusive tabs cleanly between Web ("updates") and native Android ("android").
  */
 export function resolveSettingsTabId(tab: string, isAndroidNative?: boolean): SettingsTabId {
-  if (tab === "voice-commands") return "voice";
-
   if (tab === "android") {
     return isAndroidNative === false ? "updates" : "android";
   }

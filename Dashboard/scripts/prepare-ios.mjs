@@ -102,16 +102,6 @@ async function prepareIosProject() {
     "NSBluetoothAlwaysUsageDescription",
     "برای اتصال مستقیم و محلی به کنترلر ESP32 از بلوتوث کم‌مصرف استفاده می‌شود.",
   );
-  infoPlist = upsertPlistString(
-    infoPlist,
-    "NSMicrophoneUsageDescription",
-    "برای دریافت فرمان‌های صوتی خانه هوشمند به میکروفون نیاز است.",
-  );
-  infoPlist = upsertPlistString(
-    infoPlist,
-    "NSSpeechRecognitionUsageDescription",
-    "برای تبدیل فرمان صوتی به متن از تشخیص گفتار Apple استفاده می‌شود؛ اگر پردازش روی دستگاه پشتیبانی نشود، صدا برای تشخیص به سرورهای Apple ارسال می‌شود.",
-  );
   await writeFile(INFO_PLIST_PATH, infoPlist);
 
   console.info("[iOS] Syncing the generated Capacitor iOS project.");
