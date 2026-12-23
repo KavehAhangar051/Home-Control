@@ -203,8 +203,8 @@ jobs:
           set -e
           if [ "$gradle_status" -ne 0 ]; then
             # Surface compiler and Gradle failure lines as annotations (raw job logs are not downloadable everywhere).
-            grep -E "error:|What went wrong|Execution failed|Compilation failed|Could not " -A2 /tmp/gradle-debug.log \
-              | head -40 \
+            grep -E " FAILED$|AssertionError|ComparisonFailure|error:|What went wrong|Execution failed|Compilation failed|Could not " -A1 /tmp/gradle-debug.log \
+              | head -80 \
               | sed -e 's/%/%25/g' -e 's/\r//g' \
               | while IFS= read -r line; do echo "::error title=gradle diagnostic::${line:0:400}"; done
           fi
