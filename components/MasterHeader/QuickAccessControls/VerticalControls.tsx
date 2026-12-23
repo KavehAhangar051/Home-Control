@@ -136,7 +136,7 @@ export default function VerticalControls({
 
   const activeSettingsTab = resolveSettingsTabId(rawActiveSettingsTab, isAndroidNative);
   const dashboardReduced = useDashboardReducedMotion();
-  const reduceMotion = dashboardReduced || !animationsEnabled;
+  const reduceMotion = dashboardReduced;
   const submenuLayoutId = useId();
 
   const visiblePrimaryViews = PRIMARY_NAV_VIEWS.filter((view) =>
