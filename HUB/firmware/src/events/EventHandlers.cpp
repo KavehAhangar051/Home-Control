@@ -9,6 +9,7 @@
 #include <core/WebSocketServer.h>
 #include <core/WebSocketClient.h>
 #include <AchaemenidMQTT.h>
+#include <parsers/WireV2Dispatcher.h>
 #include <AchaemenidBus.h>
 #if defined(ESP32) && ACHAEMENID_ENABLE_BLE
 #include <AchaemenidBLE.h>
@@ -219,65 +220,78 @@ __attribute__((noinline)) static void scheduleAutoOffTimer(int pin, int delay) {
 #endif
 }
 
-auto onPinChangeRequest = [](PinStateChangeRequestEvent* evt) {
-  if (UNLIKELY(evt == nullptr)) return;
-
+static void applyPinChangeRequest(int pin, bool state, int16_t analogValue, int autoOffSec,
+                                  PinStateChangeOrigin origin) {
   if (UNLIKELY(lightingEffects.hasActive())) {
-    lightingEffects.stopPin(evt->pin, false);
+    lightingEffects.stopPin(pin, false);
   }
 
   bool changed = false;
-  if (evt->analogValue >= 0 && pinManager.isAnalogOutputPin(evt->pin)) {
-    changed = pinManager.setPinAnalogValue(evt->pin, static_cast<uint16_t>(evt->analogValue));
+  if (analogValue >= 0 && pinManager.isAnalogOutputPin(pin)) {
+    changed = pinManager.setPinAnalogValue(pin, static_cast<uint16_t>(analogValue));
   } else {
-    const bool targetState = (evt->analogValue >= 0) ? (evt->analogValue > 0) : evt->state;
-    changed = pinManager.setPinState(evt->pin, targetState);
+    const bool targetState = (analogValue >= 0) ? (analogValue > 0) : state;
+    changed = pinManager.setPinState(pin, targetState);
   }
 
   if (LIKELY(changed)) {
     // Every newer command supersedes the previous auto-off deadline, including OFF
     // and ON commands without a timer.
-    uniuno::TimerHandle existing = pinManager.getTimerIdByPin(evt->pin);
+    uniuno::TimerHandle existing = pinManager.getTimerIdByPin(pin);
     if (UNLIKELY(existing.isActive())) {
       existing.cancel();
-      pinManager.setTimerIdByPin(evt->pin, uniuno::TimerHandle());
+      pinManager.setTimerIdByPin(pin, uniuno::TimerHandle());
     }
 
     bool actualState = false;
     int16_t actualAnalog = RULE_ANALOG_VALUE_UNSET;
     uint8_t actualRes = 0U;
-    pinManager.getPinSnapshot(evt->pin, actualState, actualAnalog, actualRes);
+    pinManager.getPinSnapshot(pin, actualState, actualAnalog, actualRes);
 
     // Dispatch state feedback to local WebSocket dashboard BEFORE Serial UART logging
     // so UART TX FIFO stalls can never add latency to the command-to-UI confirmation path.
     // Only suppress Cloudflare sync for commands that originated from Cloudflare.
     // MQTT and local WebSocket changes must be reported to the durable state owner.
-    const bool syncCloudflare = (evt->origin != PinStateChangeOrigin::Cloudflare);
-    PinStateChangedEvent changedEvt{evt->pin, actualState, syncCloudflare, evt->origin, actualAnalog, actualRes};
+    const bool syncCloudflare = (origin != PinStateChangeOrigin::Cloudflare);
+    PinStateChangedEvent changedEvt{pin, actualState, syncCloudflare, origin, actualAnalog, actualRes};
     eventBus.dispatch(changedEvt);
 
 #if ACHAEMENID_LOG_HOT_COMMANDS
     if (actualAnalog >= 0) {
-      INFOF("[Event] Pin %d PWM changed to %d (%u-bit, %s) via Request", evt->pin, static_cast<int>(actualAnalog),
+      INFOF("[Event] Pin %d PWM changed to %d (%u-bit, %s) via Request", pin, static_cast<int>(actualAnalog),
             static_cast<unsigned int>(actualRes), actualState ? "ON" : "OFF");
     } else {
-      INFOF("[Event] Pin %d state changed to %s via Request", evt->pin, actualState ? "ON" : "OFF");
+      INFOF("[Event] Pin %d state changed to %s via Request", pin, actualState ? "ON" : "OFF");
     }
 #endif
 
     // Handle Auto-Off if requested (works for both digital outputs and PWM analog_output)
-    if (UNLIKELY(actualState && evt->auto_off > 0)) {
-      scheduleAutoOffTimer(evt->pin, evt->auto_off);
+    if (UNLIKELY(actualState && autoOffSec > 0)) {
+      scheduleAutoOffTimer(pin, autoOffSec);
     }
   } else {
-    if (evt->origin == PinStateChangeOrigin::Cloudflare && pinManager.hasPin(evt->pin)) {
-      const SegmentType sType = pinManager.getSegmentTypeByPin(evt->pin);
+    if (origin == PinStateChangeOrigin::Cloudflare && pinManager.hasPin(pin)) {
+      const SegmentType sType = pinManager.getSegmentTypeByPin(pin);
       if (sType == SegmentType::Input || sType == SegmentType::AnalogInput) {
         return;
       }
     }
-    WARNINGF("[Event] Failed to set pin %d (not found or incompatible segment type)", evt->pin);
+    WARNINGF("[Event] Failed to set pin %d (not found or incompatible segment type)", pin);
   }
+}
+
+// Direct zero-EventBus entry point invoked by WireV2Dispatcher for opcodes 0x80..0x83.
+static void handleHotPinCommand(int pin, bool state, int16_t analogValue, int autoOffSec, uint8_t origin) {
+  if (UNLIKELY(pinManager.getIsHandledByPin(pin))) {
+    WARNINGF("[Event] Pin %d is currently handled by a Rule. Ignoring external request.", pin);
+    return;
+  }
+  applyPinChangeRequest(pin, state, analogValue, autoOffSec, static_cast<PinStateChangeOrigin>(origin));
+}
+
+auto onPinChangeRequest = [](PinStateChangeRequestEvent* evt) {
+  if (UNLIKELY(evt == nullptr)) return;
+  applyPinChangeRequest(evt->pin, evt->state, evt->analogValue, evt->auto_off, evt->origin);
 };
 
 /**
@@ -756,6 +770,7 @@ void setupEventBus() {
   // - Telemetry/Network/Cloud paths use independent 1-to-Many listeners + lock-free Async MPSC ring
   eventBus.on<PinStateChangeRequestEvent>(guardRuleControlledPinRequest, uniuno::EventPriority::Realtime);
   eventBus.on<PinStateChangeRequestEvent>(onPinChangeRequest, uniuno::EventPriority::High);
+  uniuno::setHotPinCommandHandler(&handleHotPinCommand);
   eventBus.on<LightingEffectCommandEvent, uniuno::LightingEffectManager, &uniuno::LightingEffectManager::onCommand>(
       &lightingEffects, uniuno::ListenerOptions(uniuno::EventPriority::High));
   eventBus.on<SegmentAddRequestEvent>(onSegmentAdd, uniuno::EventPriority::Normal);

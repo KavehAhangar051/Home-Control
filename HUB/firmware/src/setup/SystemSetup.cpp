@@ -7,6 +7,7 @@
 #include <Utilities/SystemDiagnostics.h>
 #include <Utilities/logging.h>
 #include <parsers/MqttCommandDispatcher.h>
+#include <parsers/WireV2Dispatcher.h>
 #include <parsers/StateParsers.h>
 #include <parsers/SegmentParsers.h>
 #include <parsers/RuleParsers.h>
@@ -307,8 +308,16 @@ void setupWebSocket() {
     }
 
     wsServer->setBinaryHandler([](const uint8_t* payload, size_t len) {
-      if (payload == nullptr || len == 0U) return;
+      if (UNLIKELY(payload == nullptr || len == 0U)) return;
       const uint8_t op = payload[0];
+      // Fast path: hot real-time Wire v2 commands (0x80..0x87, excluding cold 0x84 sync) skip
+      // PING/SYNC/OTA branches and the MqttCommandDispatcher wrapper entirely.
+      if (LIKELY(op >= uniuno::binary_protocol::OPCODE_V2_PIN_SET &&
+                 op <= uniuno::binary_protocol::OPCODE_V2_ADC_READ &&
+                 op != uniuno::binary_protocol::OPCODE_V2_SYNC_REQ)) {
+        uniuno::dispatchWireV2(payload, len, &eventBus);
+        return;
+      }
       if (op == uniuno::binary_protocol::OPCODE_V2_PING) {
         if (wsServer != nullptr) {
           uint8_t pong[uniuno::binary_protocol::V2_PONG_SIZE];
