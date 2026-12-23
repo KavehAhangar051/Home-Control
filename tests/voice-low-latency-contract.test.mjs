@@ -51,7 +51,7 @@ describe("Phase 10D: early wake, fast noise cancel, context biasing, VAD tuning 
     );
     const panel = await readFile(
       new URL(
-        "../features/settings/components/android-section/TinyAsrSimulationPanel.tsx",
+        "../features/settings/components/android-section/VoiceCommandsAndroidSection.tsx",
         import.meta.url,
       ),
       "utf8",

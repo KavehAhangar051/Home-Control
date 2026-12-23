@@ -44,6 +44,7 @@ import { isLightingOutputSegment, useBridgeAuthUser, useIoTStore } from "@/featu
 import { scheduleIdleTask } from "@/lib/asyncScheduler";
 import {
   canBridgeUserEditHardwareConfig,
+  canBridgeUserUseVoice,
   canBridgeUserView,
   filterVisibleBridgeGroups,
 } from "@/lib/authSessionBridge";
@@ -205,6 +206,7 @@ function MobileDockNav() {
   const isAndroidNative = useIsAndroidNative();
   const bridgeUser = useBridgeAuthUser();
   const canEditHardware = canBridgeUserEditHardwareConfig(bridgeUser);
+  const canUseVoice = canBridgeUserUseVoice(bridgeUser);
   const isOwner = bridgeUser?.role === "owner";
 
   const visibleGroupsOrder = useMemo(
@@ -717,8 +719,9 @@ function MobileDockNav() {
       getVisibleSettingsTabs({
         canEditHardware,
         isAndroidNative,
+        canUseVoice,
       }),
-    [canEditHardware, isAndroidNative],
+    [canEditHardware, canUseVoice, isAndroidNative],
   );
 
   const settingsPanelContent = useMemo(

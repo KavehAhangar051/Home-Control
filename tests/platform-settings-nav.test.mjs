@@ -82,3 +82,53 @@ describe("platform settings navigation separation (Web vs Android)", () => {
     assert.equal(resolveSettingsTabId("wakelock", false), "layout");
   });
 });
+
+describe("Voice AI settings tab is Android-only", () => {
+  it("exposes the voice tab only on native Android for users allowed to use voice", () => {
+    const androidTabs = getVisibleSettingsTabs({
+      canEditHardware: false,
+      canUseVoice: true,
+      isAndroidNative: true,
+    });
+
+    assert.equal(
+      androidTabs.some((t) => t.id === "voice"),
+      true,
+    );
+  });
+
+  it("never exposes the voice tab on Web or iOS, even for voice-enabled users", () => {
+    for (const canEditHardware of [true, false]) {
+      const webTabs = getVisibleSettingsTabs({
+        canEditHardware,
+        canUseVoice: true,
+        isAndroidNative: false,
+      });
+
+      assert.equal(
+        webTabs.some((t) => t.id === "voice"),
+        false,
+      );
+    }
+  });
+
+  it("hides the voice tab from Android users without voice permission", () => {
+    const tabs = getVisibleSettingsTabs({
+      canEditHardware: true,
+      canUseVoice: false,
+      isAndroidNative: true,
+    });
+
+    assert.equal(
+      tabs.some((t) => t.id === "voice"),
+      false,
+    );
+  });
+
+  it("maps legacy voice aliases to the layout tab on Web and to voice on Android", () => {
+    assert.equal(resolveSettingsTabId("voice", false), "layout");
+    assert.equal(resolveSettingsTabId("voice-commands", false), "layout");
+    assert.equal(resolveSettingsTabId("voice", true), "voice");
+    assert.equal(resolveSettingsTabId("voice-commands", true), "voice");
+  });
+});
