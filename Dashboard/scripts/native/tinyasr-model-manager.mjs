@@ -395,7 +395,9 @@ public final class TinyAsrSimulationController {
     private HybridWakeWordDetector wakeDetector = null;
     private AlwaysOnOrchestrator orchestrator = null;
     private long framesProcessed = 0L;
-    private String lastErrorCode = "";
+    private volatile String lastErrorCode = "";
+    private volatile String lastErrorMessage = "";
+    private volatile int lastEngineVersion = -1;
     private volatile PttSessionController pttController = null;
     private volatile boolean pttOnlyMode = false;
     private boolean resumeAlwaysOnAfterPtt = false;
@@ -514,6 +516,32 @@ public final class TinyAsrSimulationController {
         return lastErrorCode;
     }
 
+    public String lastErrorMessage() {
+        return lastErrorMessage;
+    }
+
+    public int loadedEngineVersion() {
+        return lastEngineVersion;
+    }
+
+    public void reportExternalError(String code, String message) {
+        lastErrorCode = (code == null || code.trim().isEmpty()) ? "voice_error" : code.trim();
+        lastErrorMessage = message == null ? "" : message.trim();
+        StatusCallback cb = statusCallback;
+        if (cb != null) {
+            cb.onStatusChanged("error");
+        }
+    }
+
+    private static String describeThrowable(Throwable error) {
+        if (error == null) {
+            return "";
+        }
+        String msg = error.getMessage();
+        String kind = error.getClass().getSimpleName();
+        return (msg == null || msg.trim().isEmpty()) ? kind : (kind + ": " + msg.trim());
+    }
+
     public synchronized long framesProcessed() {
         return framesProcessed;
     }
@@ -605,6 +633,7 @@ public final class TinyAsrSimulationController {
         if (running.get() && !pttOnlyMode && orchestrator != null && ptt != null) {
             // Always-on simulation is running: pause it and reuse the same engine and AudioRecordOwner.
             lastErrorCode = "";
+            lastErrorMessage = "";
             orchestrator.pause();
             try {
                 ptt.start(SystemClock.elapsedRealtimeNanos());
@@ -641,6 +670,8 @@ public final class TinyAsrSimulationController {
 
     private void openPipeline(boolean alwaysOn) {
         lastErrorCode = "";
+        lastErrorMessage = "";
+        lastEngineVersion = -1;
         int permission = ContextCompat.checkSelfPermission(appContext, Manifest.permission.RECORD_AUDIO);
         if (permission != PackageManager.PERMISSION_GRANTED) {
             lastErrorCode = "record_audio_permission_denied";
@@ -686,6 +717,31 @@ public final class TinyAsrSimulationController {
                     null,
                     alwaysOn ? profile.alwaysOnThreads() : profile.pttThreads()
             );
+            try {
+                lastEngineVersion = newAsr.engineVersion();
+            } catch (LinkageError | RuntimeException ignored) {
+                lastEngineVersion = -1;
+            }
+        } catch (LinkageError error) {
+            lastErrorCode = "native_library_incompatible";
+            lastErrorMessage = describeThrowable(error);
+            try {
+                newVad.close();
+            } catch (LinkageError | RuntimeException ignored) {
+            }
+            try {
+                newAsr.closeModels();
+            } catch (LinkageError | RuntimeException ignored) {
+            }
+            StatusCallback cb = statusCallback;
+            if (cb != null) {
+                cb.onStatusChanged("error");
+            }
+            throw new TinyAsrUnavailableException(
+                    "native_library_incompatible",
+                    lastErrorMessage,
+                    error
+            );
         } catch (RuntimeException error) {
             newVad.close();
             newAsr.closeModels();
@@ -694,6 +750,11 @@ public final class TinyAsrSimulationController {
                     : (error instanceof VadUnavailableException
                             ? ((VadUnavailableException) error).errorCode()
                             : "simulation_load_failed");
+            lastErrorMessage = describeThrowable(error);
+            StatusCallback cb = statusCallback;
+            if (cb != null) {
+                cb.onStatusChanged("error");
+            }
             throw error;
         }
 
@@ -743,6 +804,27 @@ public final class TinyAsrSimulationController {
             newPtt.setActiveLanguage(activeModel.defaultLanguage());
             newPtt.setContextBias(buildContextBiasPhrases(WakeWordConfigStore.load(appContext)), DEFAULT_BIAS_WEIGHT);
             this.pttController = newPtt;
+        } catch (LinkageError error) {
+            lastErrorCode = "native_library_incompatible";
+            lastErrorMessage = describeThrowable(error);
+            try {
+                if (newDetector != null) {
+                    newDetector.release();
+                }
+                opened.close();
+                newVad.close();
+                newAsr.closeModels();
+            } catch (LinkageError | RuntimeException ignored) {
+            }
+            StatusCallback cb = statusCallback;
+            if (cb != null) {
+                cb.onStatusChanged("error");
+            }
+            throw new TinyAsrUnavailableException(
+                    "native_library_incompatible",
+                    lastErrorMessage,
+                    error
+            );
         } catch (RuntimeException error) {
             if (newDetector != null) {
                 newDetector.release();
@@ -751,6 +833,7 @@ public final class TinyAsrSimulationController {
             newVad.close();
             newAsr.closeModels();
             lastErrorCode = "simulation_start_failed";
+            lastErrorMessage = describeThrowable(error);
             throw error;
         }
 
@@ -780,7 +863,7 @@ public final class TinyAsrSimulationController {
             if (engineForPin != null) {
                 try {
                     pinnedBigCoresCount = engineForPin.pinToBigCores();
-                } catch (RuntimeException ignored) {
+                } catch (LinkageError | RuntimeException ignored) {
                     pinnedBigCoresCount = 0;
                 }
             }
@@ -817,13 +900,30 @@ public final class TinyAsrSimulationController {
                 orch.processFrame(reusable);
                 if (orch.state() == VoicePipelineState.ERROR) {
                     lastErrorCode = orch.lastErrorCode();
+                    lastErrorMessage = orch.lastErrorCode();
+                    StatusCallback cb = statusCallback;
+                    if (cb != null) {
+                        cb.onStatusChanged("error");
+                    }
                     break;
                 }
+            }
+        } catch (LinkageError error) {
+            lastErrorCode = "native_library_incompatible";
+            lastErrorMessage = describeThrowable(error);
+            StatusCallback cb = statusCallback;
+            if (cb != null) {
+                cb.onStatusChanged("error");
             }
         } catch (RuntimeException error) {
             PttSessionController ptt = this.pttController;
             String pttCode = ptt == null ? "" : ptt.lastErrorCode();
             lastErrorCode = pttCode.isEmpty() ? "simulation_loop_error" : pttCode;
+            lastErrorMessage = describeThrowable(error);
+            StatusCallback cb = statusCallback;
+            if (cb != null) {
+                cb.onStatusChanged("error");
+            }
         } finally {
             releaseResources();
         }
@@ -1320,6 +1420,8 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         obj.put("modelId", TinyAsrModelSpec.MODEL_ID);
         obj.put("framesProcessed", controller.framesProcessed());
         obj.put("lastErrorCode", controller.lastErrorCode());
+        obj.put("lastErrorMessage", controller.lastErrorMessage());
+        obj.put("engineVersion", controller.loadedEngineVersion());
         obj.put("state", orch == null ? VoicePipelineState.STOPPED.name() : orch.state().name());
         obj.put("lastPartialTranscript", orch == null ? "" : orch.lastPartialTranscript());
         obj.put("lastFinalTranscript", orch == null ? "" : orch.lastFinalTranscript());
