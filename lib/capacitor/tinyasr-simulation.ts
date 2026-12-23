@@ -94,6 +94,8 @@ export interface TinyAsrSimulationStatus {
   computeProfile?: ComputeProfileStatus;
   activeModelId?: string;
   models?: RegisteredAsrModelInfo[];
+  earlyWakeCount?: number;
+  fastNoiseCancelCount?: number;
 }
 
 export interface WakeWordConfigResult extends TinyAsrSimulationStatus {
@@ -104,6 +106,10 @@ export interface WakeWordConfigResult extends TinyAsrSimulationStatus {
 
 interface TinyAsrSimulationPluginInterface {
   getStatus(): Promise<TinyAsrSimulationStatus>;
+  addListener(
+    eventName: "statusChanged",
+    listenerFunc: (status: TinyAsrSimulationStatus) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
   setWakeWordConfig(options: {
     enabled: boolean;
     phrase: string;
@@ -280,4 +286,17 @@ export async function deleteTinyAsrModel(modelId: string): Promise<TinyAsrSimula
   }
 
   return plugin.deleteAsrModel({ modelId });
+}
+
+export async function subscribeTinyAsrSimulationStatus(
+  onStatus: (status: TinyAsrSimulationStatus) => void,
+): Promise<(() => Promise<void>) | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  const handle = await plugin.addListener("statusChanged", onStatus);
+  return () => handle.remove();
 }

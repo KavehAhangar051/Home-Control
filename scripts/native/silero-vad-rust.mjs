@@ -173,8 +173,8 @@ import java.util.Locale;
 
 public final class StandaloneSileroVad {
     public static final int CHUNK_SAMPLES = 512;
-    public static final float DEFAULT_SPEECH_ON_THRESHOLD = 0.50f;
-    public static final float DEFAULT_SPEECH_OFF_THRESHOLD = 0.35f;
+    public static final float DEFAULT_SPEECH_ON_THRESHOLD = 0.35f;
+    public static final float DEFAULT_SPEECH_OFF_THRESHOLD = 0.22f;
 
     private final SileroVadBackend backend;
     private final float speechOnThreshold;

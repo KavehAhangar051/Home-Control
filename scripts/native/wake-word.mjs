@@ -342,8 +342,12 @@ public final class PersianWakePhraseMatcher {
         StringBuilder expectedJoined = new StringBuilder();
         StringBuilder actualJoined = new StringBuilder();
         for (int i = 0; i < phraseLen; i++) {
-            String exp = colloquialFold(phraseTokens.get(i).normalized);
-            String act = colloquialFold(transcriptTokens.get(i).normalized);
+            String exp = softGlottalFold(phraseTokens.get(i).normalized);
+            String act = softGlottalFold(transcriptTokens.get(i).normalized);
+            // Short tokens may not gain or lose a letter in fuzzy mode ("این" must not match "ای").
+            if (exp.length() != act.length() && Math.max(exp.length(), act.length()) <= 3) {
+                return WakeMatchResult.noMatch();
+            }
             int maxTokenLen = Math.max(exp.length(), act.length());
             int allowedTokenDistance = Math.max(1, maxTokenLen / 3);
             if (levenshtein(exp, act) > allowedTokenDistance) {
@@ -377,6 +381,17 @@ public final class PersianWakePhraseMatcher {
             return token.substring(0, token.length() - 3) + "\\u0648\\u0646\\u0647";
         }
         return token;
+    }
+
+    private static String softGlottalFold(String token) {
+        String folded = colloquialFold(token);
+        if (folded.length() >= 4 && folded.charAt(folded.length() - 1) == '\\u0647') {
+            folded = folded.substring(0, folded.length() - 1);
+        }
+        if (folded.length() >= 2 && folded.charAt(0) == '\\u0647') {
+            folded = "\\u0627" + folded.substring(1);
+        }
+        return folded;
     }
 
     private static boolean isStrippedMark(char c) {
@@ -1106,6 +1121,29 @@ public class WakeWordTest {
         );
         assertTrue(typo2.matched());
         assertEquals("لامپ رو روشن کن", typo2.commandText());
+    }
+
+    @Test
+    public void matcherHandlesSoftPersianHehDropWithoutCommonFalsePositives() {
+        WakeMatchResult ayKhan = PersianWakePhraseMatcher.match("ای خان چراغ روشن", "هی خانه", 0.65f, true);
+        assertTrue(ayKhan.matched());
+        assertEquals("چراغ روشن", ayKhan.commandText());
+
+        WakeMatchResult ayKhaneh = PersianWakePhraseMatcher.match("ای خانه", "هی خانه", 0.65f, true);
+        assertTrue(ayKhaneh.matched());
+        assertTrue(ayKhaneh.wakeOnly());
+
+        WakeMatchResult heyKhan = PersianWakePhraseMatcher.match("هی خان پنکه خاموش", "هی خانه", 0.65f, true);
+        assertTrue(heyKhan.matched());
+        assertEquals("پنکه خاموش", heyKhan.commandText());
+
+        WakeMatchResult ayKhooneh = PersianWakePhraseMatcher.match("ای خونه لامپ روشن", "هی خانه", 0.65f, true);
+        assertTrue(ayKhooneh.matched());
+        assertEquals("لامپ روشن", ayKhooneh.commandText());
+
+        assertFalse(PersianWakePhraseMatcher.match("یک خانه بزرگ", "هی خانه", 1.0f, true).matched());
+        assertFalse(PersianWakePhraseMatcher.match("این خانه گرم است", "هی خانه", 1.0f, true).matched());
+        assertFalse(PersianWakePhraseMatcher.match("در خانه را ببند", "هی خانه", 1.0f, true).matched());
     }
 
     @Test
