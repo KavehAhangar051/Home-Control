@@ -388,8 +388,9 @@ public final class PersianWakePhraseMatcher {
         if (folded.length() >= 4 && folded.charAt(folded.length() - 1) == '\\u0647') {
             folded = folded.substring(0, folded.length() - 1);
         }
+        // Glottal ه: dropped before ا ("های" -> "ای"), otherwise read as ا ("هی" -> "ای"); both keep the plain length.
         if (folded.length() >= 2 && folded.charAt(0) == '\\u0647') {
-            folded = "\\u0627" + folded.substring(1);
+            folded = folded.charAt(1) == '\\u0627' ? folded.substring(1) : "\\u0627" + folded.substring(1);
         }
         return folded;
     }
