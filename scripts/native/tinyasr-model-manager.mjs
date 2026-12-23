@@ -555,6 +555,40 @@ public final class TinyAsrSimulationController {
         return validation;
     }
 
+    public int activeAudioSessionId() {
+        AudioRecordOwner owner = this.audioOwner;
+        return owner == null ? -1 : owner.audioSessionId();
+    }
+
+    public String preflightErrorCode() {
+        if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            return "record_audio_permission_denied";
+        }
+        TinyAsrModelDescriptor activeModel = activeModelDescriptor();
+        TinyAsrModelManager.InstalledModelInfo asrInfo =
+                modelManager.inspectModelFile(activeModel.fileName(), TinyAsrModelManager.MAX_ASR_BYTES);
+        if (!asrInfo.isInstalled()) {
+            return "asr_model_not_installed";
+        }
+        if (!modelManager.status().vad().isInstalled()) {
+            return "vad_model_not_installed";
+        }
+        return "";
+    }
+
+    public void clearStatusCallbackIfCurrent(StatusCallback expected) {
+        if (statusCallback == expected) {
+            statusCallback = null;
+        }
+    }
+
+    public void stopUnlessForegroundServiceRunning() {
+        if (!TinyAsrForegroundService.isServiceRunning()) {
+            stopSimulation();
+        }
+    }
+
     public synchronized void startSimulation() {
         if (running.get()) {
             return;
@@ -922,6 +956,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.SystemClock;
 import androidx.activity.result.ActivityResult;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -938,20 +973,23 @@ import java.util.concurrent.Executors;
 public final class TinyAsrSimulationPlugin extends Plugin {
     private TinyAsrSimulationController controller;
     private volatile long lastPartialEmitMs = 0L;
+    private TinyAsrSimulationController.StatusCallback statusCallback = null;
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
 
     @Override
     public void load() {
         super.load();
-        controller = new TinyAsrSimulationController(getContext());
-        controller.setStatusCallback(this::onControllerStatus);
+        controller = TinyAsrRuntimeHolder.get(getContext());
+        statusCallback = this::onControllerStatus;
+        controller.setStatusCallback(statusCallback);
     }
 
     @Override
     protected void handleOnDestroy() {
         if (controller != null) {
-            controller.setStatusCallback(null);
-            controller.stopSimulation();
+            // Keep the always-on service alive across WebView/activity destruction.
+            controller.clearStatusCallbackIfCurrent(statusCallback);
+            controller.stopUnlessForegroundServiceRunning();
         }
         ioExecutor.shutdownNow();
         super.handleOnDestroy();
@@ -1097,21 +1135,32 @@ public final class TinyAsrSimulationPlugin extends Plugin {
     public void startSimulation(PluginCall call) {
         ioExecutor.execute(() -> {
             try {
-                controller.startSimulation();
+                String preflightError = controller.preflightErrorCode();
+                if (!preflightError.isEmpty()) {
+                    call.reject(preflightError, preflightError);
+                    return;
+                }
+                ContextCompat.startForegroundService(
+                        getContext(),
+                        TinyAsrForegroundService.buildStartIntent(getContext())
+                );
                 call.resolve(buildStatusObject());
+            } catch (SecurityException | IllegalStateException error) {
+                call.reject("Foreground service start blocked", "fgs_start_not_allowed", error);
             } catch (Exception error) {
-                String code = error instanceof TinyAsrUnavailableException
-                        ? ((TinyAsrUnavailableException) error).errorCode()
-                        : (error instanceof VadUnavailableException
-                                ? ((VadUnavailableException) error).errorCode()
-                                : "simulation_start_failed");
-                call.reject(error.getMessage(), code, error);
+                call.reject(error.getMessage(), "simulation_start_failed", error);
             }
         });
     }
 
     @PluginMethod
     public void stopSimulation(PluginCall call) {
+        if (TinyAsrForegroundService.isServiceRunning()) {
+            try {
+                getContext().startService(TinyAsrForegroundService.buildStopIntent(getContext()));
+            } catch (RuntimeException ignored) {
+            }
+        }
         controller.stopSimulation();
         call.resolve(buildStatusObject());
     }
@@ -1265,6 +1314,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         pttObj.put("timedOutCount", ptt == null ? 0L : ptt.timedOutCount());
         obj.put("ptt", pttObj);
         obj.put("running", controller.isRunning());
+        obj.put("foregroundServiceRunning", TinyAsrForegroundService.isServiceRunning());
         obj.put("simulatedOnly", true);
         obj.put("engine", TinyAsrModelSpec.ENGINE_ID);
         obj.put("modelId", TinyAsrModelSpec.MODEL_ID);
