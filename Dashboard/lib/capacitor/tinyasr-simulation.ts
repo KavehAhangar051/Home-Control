@@ -81,6 +81,8 @@ export interface TinyAsrSimulationStatus {
   modelId: string;
   framesProcessed: number;
   lastErrorCode: string;
+  lastErrorMessage?: string;
+  engineVersion?: number;
   state: string;
   lastPartialTranscript: string;
   lastFinalTranscript: string;

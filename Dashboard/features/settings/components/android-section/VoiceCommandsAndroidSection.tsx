@@ -125,7 +125,12 @@ const FRIENDLY_ERRORS = {
     "دسترسی میکروفون داده نشده است. از تنظیمات اندروید مجوز را فعال کنید.",
   asr_model_not_installed: "ابتدا یک مدل صوتی فارسی (.tzf) را وارد کنید.",
   vad_model_not_installed: "ابتدا فایل silero_vad.onnx را وارد کنید.",
-  fgs_start_not_allowed: "اجازهٔ شروع سرویس میکروفون در پس‌زمینه داده نشد؛ اپ را باز نگه دارید و دوباره بزنید.",
+  fgs_start_not_allowed:
+    "اجازهٔ شروع سرویس میکروفون در پس‌زمینه داده نشد؛ اپ را باز نگه دارید و دوباره بزنید.",
+  native_library_incompatible:
+    "نسخهٔ کتابخانهٔ بومی (libtinyasr_bridge.so) قدیمی یا ناسازگار است؛ APK را دوباره بیلد بگیرید.",
+  simulation_start_failed: "راه‌اندازی موتور صوتی ناموفق بود.",
+  simulation_loop_error: "حلقهٔ پردازش صوت با خطا متوقف شد.",
   asr_model_format_invalid: "فایل انتخاب‌شده یک مدل معتبر TZF3 نیست.",
   model_sha256_mismatch: "بررسی امنیتی فایل (SHA-256) ناموفق بود؛ فایل سالم را دوباره انتخاب کنید.",
   model_size_mismatch: "حجم فایل انتخاب‌شده با نسخهٔ تأییدشده مطابقت ندارد.",
@@ -422,6 +427,14 @@ export function VoiceCommandsAndroidSection() {
           <div className="mt-3 flex items-center gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>{errorText}</span>
+          </div>
+        )}
+        {!running && status?.lastErrorCode && (
+          <div className="mt-3 flex flex-col gap-1 rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <span>{friendlyMessage(status.lastErrorCode)}</span>
+            {status.lastErrorMessage && (
+              <span className="text-[11px] opacity-80">{status.lastErrorMessage}</span>
+            )}
           </div>
         )}
         {notice && (
@@ -780,6 +793,10 @@ export function VoiceCommandsAndroidSection() {
             <div>لغو سریع نویز: {status.fastNoiseCancelCount ?? 0}</div>
             <div>big cores پین‌شده: {status.computeProfile?.pinnedBigCoresCount ?? 0}</div>
             <div>آخرین خطا: {status.lastErrorCode || "—"}</div>
+            <div>
+              نسخهٔ موتور:{" "}
+              {status.engineVersion && status.engineVersion > 0 ? `v${status.engineVersion}` : "—"}
+            </div>
             <div>دلیل رد: {status.lastRejectReason || "—"}</div>
             <div>مدل فعال: {status.activeModelId ?? status.modelId}</div>
           </div>
