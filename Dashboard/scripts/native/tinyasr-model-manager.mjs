@@ -444,6 +444,45 @@ public final class TinyAsrSimulationController {
         return pinnedBigCoresCount;
     }
 
+    private static final int MIN_PRE_ROLL_FRAMES = 22; // ~704ms @ 16kHz / 512 samples
+    private static final float DEFAULT_BIAS_WEIGHT = 1.5f;
+    private static final String[] BASE_HOME_BIAS_PHRASES = new String[] {
+            "چراغ", "لامپ", "پنکه", "کولر", "پریز", "پذیرایی",
+            "آشپزخانه", "اتاق", "روشن", "خاموش", "باز", "بسته"
+    };
+
+    public interface StatusCallback {
+        void onStatusChanged(String reason);
+    }
+
+    private volatile StatusCallback statusCallback = null;
+
+    public void setStatusCallback(StatusCallback callback) {
+        this.statusCallback = callback;
+    }
+
+    public synchronized long earlyWakeCount() {
+        return orchestrator == null ? 0L : orchestrator.earlyWakeCount();
+    }
+
+    public synchronized long fastNoiseCancelCount() {
+        return orchestrator == null ? 0L : orchestrator.fastNoiseCancelCount();
+    }
+
+    private String[] buildContextBiasPhrases(WakeWordConfig cfg) {
+        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
+        if (cfg != null && cfg.enabled()) {
+            String phrase = cfg.phrase().trim();
+            if (!phrase.isEmpty()) {
+                set.add(phrase);
+            }
+        }
+        for (int i = 0; i < BASE_HOME_BIAS_PHRASES.length; i++) {
+            set.add(BASE_HOME_BIAS_PHRASES[i]);
+        }
+        return set.toArray(new String[0]);
+    }
+
     public synchronized TinyAsrModelDescriptor activeModelDescriptor() {
         return TinyAsrModelRegistry.getOrDefault(TinyAsrActiveModelStore.loadActiveModelId(appContext));
     }
@@ -504,6 +543,14 @@ public final class TinyAsrSimulationController {
         WakeWordConfigStore.save(appContext, updated);
         if (orchestrator != null) {
             orchestrator.configureWakeWord(updated);
+            // configureWakeWord resets the command window from config; re-apply the device profile timing.
+            if (activeComputeProfile != null) {
+                orchestrator.setTiming(activeComputeProfile.maxWakeWindowMs(), activeComputeProfile.commandWindowMs());
+            }
+            orchestrator.setContextBias(buildContextBiasPhrases(updated), DEFAULT_BIAS_WEIGHT);
+        }
+        if (pttController != null) {
+            pttController.setContextBias(buildContextBiasPhrases(updated), DEFAULT_BIAS_WEIGHT);
         }
         return validation;
     }
@@ -636,7 +683,7 @@ public final class TinyAsrSimulationController {
                 newDetector = new HybridWakeWordDetector(Collections.<DedicatedKwsBackend>emptyList());
                 newDetector.configure(wakeConfig);
                 newOrchestrator = new AlwaysOnOrchestrator(
-                        new PreRollRingBuffer(wakeConfig.preRollFrames(), FRAME_SAMPLES),
+                        new PreRollRingBuffer(Math.max(MIN_PRE_ROLL_FRAMES, wakeConfig.preRollFrames()), FRAME_SAMPLES),
                         newDetector,
                         newVad,
                         new VadHandoffController(),
@@ -646,10 +693,21 @@ public final class TinyAsrSimulationController {
                 );
                 newOrchestrator.configureWakeWord(wakeConfig);
                 newOrchestrator.setDecodeParams(profile.alwaysOnBeam(), profile.lowCpu());
+                newOrchestrator.setActiveLanguage(activeModel.defaultLanguage());
+                newOrchestrator.setTiming(profile.maxWakeWindowMs(), profile.commandWindowMs());
+                newOrchestrator.setContextBias(buildContextBiasPhrases(wakeConfig), DEFAULT_BIAS_WEIGHT);
+                newOrchestrator.setStatusListener(reason -> {
+                    StatusCallback cb = statusCallback;
+                    if (cb != null) {
+                        cb.onStatusChanged(reason);
+                    }
+                });
                 newOrchestrator.start();
             }
             PttSessionController newPtt = new PttSessionController(newAsr, guard, fakeSink);
             newPtt.setDecodeParams(profile.pttBeam(), profile.lowCpu());
+            newPtt.setActiveLanguage(activeModel.defaultLanguage());
+            newPtt.setContextBias(buildContextBiasPhrases(WakeWordConfigStore.load(appContext)), DEFAULT_BIAS_WEIGHT);
             this.pttController = newPtt;
         } catch (RuntimeException error) {
             if (newDetector != null) {
@@ -862,6 +920,7 @@ const TINY_ASR_SIMULATION_PLUGIN = `package __PACKAGE__;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.SystemClock;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -878,21 +937,46 @@ import java.util.concurrent.Executors;
 @CapacitorPlugin(name = "TinyAsrSimulation")
 public final class TinyAsrSimulationPlugin extends Plugin {
     private TinyAsrSimulationController controller;
+    private volatile long lastPartialEmitMs = 0L;
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
 
     @Override
     public void load() {
         super.load();
         controller = new TinyAsrSimulationController(getContext());
+        controller.setStatusCallback(this::onControllerStatus);
     }
 
     @Override
     protected void handleOnDestroy() {
         if (controller != null) {
+            controller.setStatusCallback(null);
             controller.stopSimulation();
         }
         ioExecutor.shutdownNow();
         super.handleOnDestroy();
+    }
+
+    private void onControllerStatus(String reason) {
+        // Runs on the simulation thread while the orchestrator lock is held: only queue work here.
+        if ("partial".equals(reason)) {
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastPartialEmitMs < 120L) {
+                return;
+            }
+            lastPartialEmitMs = now;
+        }
+        try {
+            ioExecutor.execute(() -> {
+                try {
+                    notifyListeners("statusChanged", buildStatusObject(), false);
+                } catch (RuntimeException ignored) {
+                    // Listener delivery must never affect the audio pipeline.
+                }
+            });
+        } catch (RuntimeException ignored) {
+            // Executor shut down during destroy.
+        }
     }
 
     @PluginMethod
@@ -1195,6 +1279,8 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         obj.put("asrModel", asrObj);
         obj.put("vadModel", vadObj);
         obj.put("activeModelId", activeModel.id());
+        obj.put("earlyWakeCount", controller.earlyWakeCount());
+        obj.put("fastNoiseCancelCount", controller.fastNoiseCancelCount());
         JSArray registryArr = new JSArray();
         for (TinyAsrModelDescriptor d : TinyAsrModelRegistry.all()) {
             TinyAsrModelManager.InstalledModelInfo info =

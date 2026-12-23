@@ -194,10 +194,21 @@ jobs:
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC"
         run: |
-          set -euo pipefail
+          set -uo pipefail
           cd android
           trap './gradlew --stop || true' EXIT
-          ./gradlew --no-daemon testDebugUnitTest assembleDebug --stacktrace
+          set +e
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug --stacktrace 2>&1 | tee /tmp/gradle-debug.log
+          gradle_status=${PIPESTATUS[0]}
+          set -e
+          if [ "$gradle_status" -ne 0 ]; then
+            # Surface compiler and Gradle failure lines as annotations (raw job logs are not downloadable everywhere).
+            grep -E " FAILED$|AssertionError|ComparisonFailure|error:|What went wrong|Execution failed|Compilation failed|Could not " -A1 /tmp/gradle-debug.log \
+              | head -80 \
+              | sed -e 's/%/%25/g' -e 's/\r//g' \
+              | while IFS= read -r line; do echo "::error title=gradle diagnostic::${line:0:400}"; done
+          fi
+          exit "$gradle_status"
 
       - name: Write job summary
         if: always()

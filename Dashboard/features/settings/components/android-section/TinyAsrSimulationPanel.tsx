@@ -18,10 +18,10 @@ import {
   startTinyAsrSimulation,
   stopTinyAsrPtt,
   stopTinyAsrSimulation,
+  subscribeTinyAsrSimulationStatus,
   type TinyAsrSimulationStatus,
 } from "@/lib/capacitor/tinyasr-simulation";
 
-const POLL_INTERVAL_MS = 1000;
 const DEFAULT_PHRASE = "هی خانه";
 const DEFAULT_SENSITIVITY = 0.65;
 const BYTES_PER_MEGABYTE = 1024 * 1024;
@@ -114,12 +114,21 @@ export default function TinyAsrSimulationPanel() {
   const pttRecording = status?.ptt.recording === true;
 
   useEffect(() => {
-    if (!available || !(running || pttRecording)) return;
-    const timer = window.setInterval(() => {
-      void refresh();
-    }, POLL_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [available, running, pttRecording, refresh]);
+    if (!available) return;
+    let cancelled = false;
+    let unsubscribe: (() => Promise<void>) | null = null;
+    void subscribeTinyAsrSimulationStatus((next) => setStatus(next)).then((remove) => {
+      if (cancelled) {
+        void remove?.();
+      } else {
+        unsubscribe = remove;
+      }
+    });
+    return () => {
+      cancelled = true;
+      void unsubscribe?.();
+    };
+  }, [available]);
 
   if (!available) return null;
 
