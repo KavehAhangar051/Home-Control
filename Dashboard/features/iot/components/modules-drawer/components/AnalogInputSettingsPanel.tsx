@@ -10,6 +10,8 @@ import {
   analogInputDisplayDeltaToRawValue,
   analogInputRawDeltaToDisplayValue,
   computeSmartGaugeTickCount,
+  DEFAULT_LM35_DELTA_C,
+  DEFAULT_LM35_SAMPLE_INTERVAL_MS,
   getAdcMaxValue,
   getLm35VoltageInfo,
   MAX_ADC_SAMPLE_INTERVAL_MS,
@@ -131,17 +133,27 @@ export default function AnalogInputSettingsPanel({
 
                 if (nextModel === "lm35") {
                   const nextUnit = normalizeLm35Unit(interpretation.gaugeUnit);
-                  setInterpretation({
+                  const nextInterpretation = {
                     ...interpretation,
-                    model: "lm35",
-                    displayMode: "gauge",
+                    model: "lm35" as const,
+                    displayMode: "gauge" as const,
                     gaugeUnit: nextUnit,
                     gaugeTickCount: computeSmartGaugeTickCount(
                       interpretation.gaugeRange.min,
                       interpretation.gaugeRange.max,
                       nextUnit,
                     ),
-                  });
+                  };
+
+                  setInterpretation(nextInterpretation);
+                  setAdcSampleIntervalMs(DEFAULT_LM35_SAMPLE_INTERVAL_MS);
+                  setAdcDeltaThreshold(
+                    analogInputDisplayDeltaToRawValue(
+                      DEFAULT_LM35_DELTA_C,
+                      nextInterpretation,
+                      adcResolution,
+                    ),
+                  );
 
                   return;
                 }

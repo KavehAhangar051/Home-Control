@@ -7,13 +7,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { requestAndroidPermission } from "@/lib/capacitor/android-permissions";
 import {
+  cancelTinyAsrPtt,
   clearTinyAsrSimulatedLog,
   getTinyAsrSimulationStatus,
   importTinyAsrModelFile,
   importTinyAsrVadFile,
   isAndroidTinyAsrAvailable,
   saveTinyAsrWakeWordConfig,
+  startTinyAsrPtt,
   startTinyAsrSimulation,
+  stopTinyAsrPtt,
   stopTinyAsrSimulation,
   type TinyAsrSimulationStatus,
 } from "@/lib/capacitor/tinyasr-simulation";
@@ -108,14 +111,15 @@ export default function TinyAsrSimulationPanel() {
   }, [status, formSeeded]);
 
   const running = status?.running === true;
+  const pttRecording = status?.ptt.recording === true;
 
   useEffect(() => {
-    if (!available || !running) return;
+    if (!available || !(running || pttRecording)) return;
     const timer = window.setInterval(() => {
       void refresh();
     }, POLL_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [available, running, refresh]);
+  }, [available, running, pttRecording, refresh]);
 
   if (!available) return null;
 
@@ -155,6 +159,25 @@ export default function TinyAsrSimulationPanel() {
       }
     } catch (error) {
       setMessage(describeErrorCode(readErrorCode(error)));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startPushToTalk = async () => {
+    setBusy(true);
+    try {
+      const permission = await requestAndroidPermission("microphone");
+      if (permission !== "granted") {
+        setMessage(describeErrorCode("record_audio_permission_denied"));
+        return;
+      }
+      const next = await startTinyAsrPtt();
+      if (next) setStatus(next);
+      setMessage("PTT فعال شد. وقتی تمام شد، دکمه ثبت را بزنید.");
+    } catch (error) {
+      setMessage(describeErrorCode(readErrorCode(error)));
+      await refresh();
     } finally {
       setBusy(false);
     }
@@ -311,6 +334,47 @@ export default function TinyAsrSimulationPanel() {
             پاک‌کردن لاگ
           </Button>
         </div>
+      </div>
+
+      <div className="space-y-2 border-t border-border-color pt-2">
+        <p className="font-medium">Push-to-Talk (فقط شبیه‌سازی)</p>
+        <p className="text-xs leading-6 text-text-secondary">
+          صدا فقط هنگام PTT ضبط می‌شود و همان میکروفون و همان مدل را استفاده می‌کند.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="accent"
+            disabled={busy || pttRecording || !(running || bothModelsReady)}
+            onClick={() => void startPushToTalk()}
+          >
+            شروع PTT
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || !pttRecording}
+            onClick={() => void runAction(stopTinyAsrPtt, "PTT ثبت شد.")}
+          >
+            پایان و ثبت
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || !pttRecording}
+            onClick={() => void runAction(cancelTinyAsrPtt, "PTT لغو شد.")}
+          >
+            لغو PTT
+          </Button>
+        </div>
+        {status ? (
+          <div className="space-y-1 text-xs leading-6 text-text-secondary">
+            <p>وضعیت PTT: {status.ptt.state}</p>
+            <p>متن موقت PTT (اجرا نمی‌شود): {status.ptt.lastPartialTranscript || "—"}</p>
+            <p>متن نهایی PTT: {status.ptt.lastFinalTranscript || "—"}</p>
+            <p>دلیل رد PTT: {status.ptt.lastRejectReason || "—"}</p>
+          </div>
+        ) : null}
       </div>
 
       {status ? (

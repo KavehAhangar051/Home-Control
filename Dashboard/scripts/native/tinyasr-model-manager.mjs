@@ -336,6 +336,7 @@ import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.media.AudioManager;
+import android.os.SystemClock;
 import androidx.core.content.ContextCompat;
 import java.util.Collections;
 import java.util.List;
@@ -358,6 +359,9 @@ public final class TinyAsrSimulationController {
     private AlwaysOnOrchestrator orchestrator = null;
     private long framesProcessed = 0L;
     private String lastErrorCode = "";
+    private volatile PttSessionController pttController = null;
+    private volatile boolean pttOnlyMode = false;
+    private boolean resumeAlwaysOnAfterPtt = false;
 
     public TinyAsrSimulationController(Context context) {
         this.appContext = context.getApplicationContext();
@@ -413,11 +417,54 @@ public final class TinyAsrSimulationController {
         if (running.get()) {
             return;
         }
-        lastErrorCode = "";
-        if (AlwaysOnVoiceService.isRunning()) {
-            lastErrorCode = "always_on_service_running";
-            throw new IllegalStateException("Stop the always-on voice service before starting the simulation");
+        openPipeline(true);
+        startWorker();
+    }
+
+    public synchronized void startPtt() {
+        PttSessionController ptt = pttController;
+        if (ptt != null && ptt.isRecording()) {
+            return;
         }
+        if (running.get() && !pttOnlyMode && orchestrator != null && ptt != null) {
+            // Always-on simulation is running: pause it and reuse the same engine and AudioRecordOwner.
+            lastErrorCode = "";
+            orchestrator.pause();
+            try {
+                ptt.start(SystemClock.elapsedRealtimeNanos());
+            } catch (RuntimeException error) {
+                lastErrorCode = pttErrorCode(error);
+                orchestrator.resume();
+                throw error;
+            }
+            resumeAlwaysOnAfterPtt = true;
+            return;
+        }
+        if (running.get()) {
+            // A PTT-only session is already running.
+            return;
+        }
+        openPipeline(false);
+        pttOnlyMode = true;
+        try {
+            pttController.start(SystemClock.elapsedRealtimeNanos());
+        } catch (RuntimeException error) {
+            lastErrorCode = pttErrorCode(error);
+            releaseResources();
+            throw error;
+        }
+        startWorker();
+    }
+
+    private String pttErrorCode(RuntimeException error) {
+        if (error instanceof TinyAsrUnavailableException) {
+            return ((TinyAsrUnavailableException) error).errorCode();
+        }
+        return "ptt_start_failed";
+    }
+
+    private void openPipeline(boolean alwaysOn) {
+        lastErrorCode = "";
         int permission = ContextCompat.checkSelfPermission(appContext, Manifest.permission.RECORD_AUDIO);
         if (permission != PackageManager.PERMISSION_GRANTED) {
             lastErrorCode = "record_audio_permission_denied";
@@ -475,20 +522,38 @@ public final class TinyAsrSimulationController {
             throw new IllegalStateException("AudioRecordOwner failed to open microphone");
         }
 
-        WakeWordConfig wakeConfig = WakeWordConfigStore.load(appContext);
-        HybridWakeWordDetector newDetector = new HybridWakeWordDetector(Collections.<DedicatedKwsBackend>emptyList());
-        newDetector.configure(wakeConfig);
-        AlwaysOnOrchestrator newOrchestrator = new AlwaysOnOrchestrator(
-                new PreRollRingBuffer(wakeConfig.preRollFrames(), FRAME_SAMPLES),
-                newDetector,
-                newVad,
-                new VadHandoffController(),
-                newAsr,
-                new SimulatedCommandGuard(SimulatedCommandGuard.DEFAULT_COOLDOWN_MS),
-                fakeSink
-        );
-        newOrchestrator.configureWakeWord(wakeConfig);
-        newOrchestrator.start();
+        // One guard, one sink and one engine are shared by the always-on orchestrator and the PTT session.
+        SimulatedCommandGuard guard = new SimulatedCommandGuard(SimulatedCommandGuard.DEFAULT_COOLDOWN_MS);
+        HybridWakeWordDetector newDetector = null;
+        AlwaysOnOrchestrator newOrchestrator = null;
+        try {
+            if (alwaysOn) {
+                WakeWordConfig wakeConfig = WakeWordConfigStore.load(appContext);
+                newDetector = new HybridWakeWordDetector(Collections.<DedicatedKwsBackend>emptyList());
+                newDetector.configure(wakeConfig);
+                newOrchestrator = new AlwaysOnOrchestrator(
+                        new PreRollRingBuffer(wakeConfig.preRollFrames(), FRAME_SAMPLES),
+                        newDetector,
+                        newVad,
+                        new VadHandoffController(),
+                        newAsr,
+                        guard,
+                        fakeSink
+                );
+                newOrchestrator.configureWakeWord(wakeConfig);
+                newOrchestrator.start();
+            }
+            this.pttController = new PttSessionController(newAsr, guard, fakeSink);
+        } catch (RuntimeException error) {
+            if (newDetector != null) {
+                newDetector.release();
+            }
+            opened.close();
+            newVad.close();
+            newAsr.closeModels();
+            lastErrorCode = "simulation_start_failed";
+            throw error;
+        }
 
         this.audioOwner = opened;
         this.standaloneVad = newVad;
@@ -496,8 +561,10 @@ public final class TinyAsrSimulationController {
         this.wakeDetector = newDetector;
         this.orchestrator = newOrchestrator;
         this.framesProcessed = 0L;
-        this.running.set(true);
+    }
 
+    private void startWorker() {
+        this.running.set(true);
         Thread thread = new Thread(this::runLoop, "TinyAsrSimLoop");
         this.workerThread = thread;
         thread.start();
@@ -508,8 +575,13 @@ public final class TinyAsrSimulationController {
         try {
             while (!stopRequested.get()) {
                 AudioRecordOwner owner = this.audioOwner;
+                if (owner == null) {
+                    break;
+                }
                 AlwaysOnOrchestrator orch = this.orchestrator;
-                if (owner == null || orch == null) {
+                PttSessionController ptt = this.pttController;
+                boolean pttRecording = ptt != null && ptt.isRecording();
+                if (!pttRecording && (pttOnlyMode || orch == null)) {
                     break;
                 }
                 if (owner.outputSampleRateHz() != 16000) {
@@ -521,6 +593,13 @@ public final class TinyAsrSimulationController {
                     continue;
                 }
                 framesProcessed++;
+                if (pttRecording) {
+                    ptt.processFrame(reusable);
+                    if (!ptt.isRecording() && onPttEndedInLoop()) {
+                        break;
+                    }
+                    continue;
+                }
                 orch.processFrame(reusable);
                 if (orch.state() == VoicePipelineState.ERROR) {
                     lastErrorCode = orch.lastErrorCode();
@@ -528,9 +607,25 @@ public final class TinyAsrSimulationController {
                 }
             }
         } catch (RuntimeException error) {
-            lastErrorCode = "simulation_loop_error";
+            PttSessionController ptt = this.pttController;
+            String pttCode = ptt == null ? "" : ptt.lastErrorCode();
+            lastErrorCode = pttCode.isEmpty() ? "simulation_loop_error" : pttCode;
         } finally {
             releaseResources();
+        }
+    }
+
+    private synchronized boolean onPttEndedInLoop() {
+        resumeAlwaysOnIfNeeded();
+        return pttOnlyMode;
+    }
+
+    private void resumeAlwaysOnIfNeeded() {
+        if (resumeAlwaysOnAfterPtt) {
+            resumeAlwaysOnAfterPtt = false;
+            if (orchestrator != null) {
+                orchestrator.resume();
+            }
         }
     }
 
@@ -570,6 +665,11 @@ public final class TinyAsrSimulationController {
             wakeDetector.release();
             wakeDetector = null;
         }
+        if (pttController != null && asrEngine != null) {
+            pttController.cancel();
+        }
+        pttOnlyMode = false;
+        resumeAlwaysOnAfterPtt = false;
         if (asrEngine != null) {
             asrEngine.closeModels();
             asrEngine = null;
@@ -578,6 +678,42 @@ public final class TinyAsrSimulationController {
             standaloneVad.close();
             standaloneVad = null;
         }
+    }
+
+    public void stopPtt() {
+        boolean stopWorker;
+        synchronized (this) {
+            PttSessionController ptt = pttController;
+            if (ptt == null) {
+                return;
+            }
+            ptt.finish(SystemClock.elapsedRealtimeNanos());
+            resumeAlwaysOnIfNeeded();
+            stopWorker = pttOnlyMode;
+        }
+        if (stopWorker) {
+            stopSimulation();
+        }
+    }
+
+    public void cancelPtt() {
+        boolean stopWorker;
+        synchronized (this) {
+            PttSessionController ptt = pttController;
+            if (ptt == null) {
+                return;
+            }
+            ptt.cancel();
+            resumeAlwaysOnIfNeeded();
+            stopWorker = pttOnlyMode;
+        }
+        if (stopWorker) {
+            stopSimulation();
+        }
+    }
+
+    public synchronized PttSessionController pttController() {
+        return pttController;
     }
 
     public synchronized List<VoiceCommandProposal> simulatedProposals() {
@@ -768,6 +904,45 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         call.resolve(buildStatusObject());
     }
 
+    @PluginMethod
+    public void startPtt(PluginCall call) {
+        ioExecutor.execute(() -> {
+            try {
+                controller.startPtt();
+                call.resolve(buildStatusObject());
+            } catch (Exception error) {
+                String code = error instanceof TinyAsrUnavailableException
+                        ? ((TinyAsrUnavailableException) error).errorCode()
+                        : (controller.lastErrorCode().isEmpty() ? "ptt_start_failed" : controller.lastErrorCode());
+                call.reject(error.getMessage(), code, error);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void stopPtt(PluginCall call) {
+        ioExecutor.execute(() -> {
+            try {
+                controller.stopPtt();
+                call.resolve(buildStatusObject());
+            } catch (Exception error) {
+                call.reject(error.getMessage(), "ptt_stop_failed", error);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void cancelPtt(PluginCall call) {
+        ioExecutor.execute(() -> {
+            try {
+                controller.cancelPtt();
+                call.resolve(buildStatusObject());
+            } catch (Exception error) {
+                call.reject(error.getMessage(), "ptt_cancel_failed", error);
+            }
+        });
+    }
+
     private JSObject buildStatusObject() {
         JSObject obj = new JSObject();
         TinyAsrModelManager.ModelsStatus models = controller.modelManager().status();
@@ -809,6 +984,19 @@ public final class TinyAsrSimulationPlugin extends Plugin {
             proposals.put(item);
         }
 
+        PttSessionController ptt = controller.pttController();
+        JSObject pttObj = new JSObject();
+        pttObj.put("state", ptt == null ? PttState.IDLE.name() : ptt.state().name());
+        pttObj.put("recording", ptt != null && ptt.isRecording());
+        pttObj.put("lastPartialTranscript", ptt == null ? "" : ptt.lastPartialTranscript());
+        pttObj.put("lastFinalTranscript", ptt == null ? "" : ptt.lastFinalTranscript());
+        pttObj.put("lastRejectReason", ptt == null ? "" : ptt.lastRejectReason());
+        pttObj.put("lastErrorCode", ptt == null ? "" : ptt.lastErrorCode());
+        pttObj.put("dispatchedCount", ptt == null ? 0L : ptt.dispatchedCount());
+        pttObj.put("rejectedCount", ptt == null ? 0L : ptt.rejectedCount());
+        pttObj.put("cancelledCount", ptt == null ? 0L : ptt.cancelledCount());
+        pttObj.put("timedOutCount", ptt == null ? 0L : ptt.timedOutCount());
+        obj.put("ptt", pttObj);
         obj.put("running", controller.isRunning());
         obj.put("simulatedOnly", true);
         obj.put("engine", TinyAsrModelSpec.ENGINE_ID);

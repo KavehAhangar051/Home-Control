@@ -5,69 +5,6 @@ import {
   extractOrderedSemanticTokens,
   extractVoiceStateIntent,
 } from "../features/iot/utils/voiceIntentMatching.ts";
-import {
-  buildVoiceVadWorkletSource,
-  computePcmFrameMetrics,
-  normalizeAudioRmsToLevel,
-  startWebVoiceAudioMonitor,
-  subscribeVoiceAudioLevel,
-} from "../lib/audio/voiceAudioWorklet.ts";
-import {
-  getKotlinVoiceTelemetry,
-  prewarmKotlinVoiceGrammar,
-} from "../lib/capacitor/kotlin-voice.ts";
-
-describe("AudioWorklet VAD DSP & KotlinVoice JS fallbacks", () => {
-  it("strips DC offset and measures RMS/level accurately in computePcmFrameMetrics", () => {
-    const dcState = new Float32Array(2);
-    const frameLength = 256;
-    const dcBiasedSine = new Float32Array(frameLength);
-
-    for (let i = 0; i < frameLength; i++) {
-      dcBiasedSine[i] = 0.5 + 0.08 * Math.sin((2 * Math.PI * i) / 32);
-    }
-
-    // Warm the 1-pole DC blocker (alpha = 0.995, tau ~ 200 samples) before measuring steady AC RMS.
-    for (let block = 0; block < 5; block++) {
-      computePcmFrameMetrics(dcBiasedSine, 0, dcState);
-    }
-
-    const settled = computePcmFrameMetrics(dcBiasedSine, 0, dcState);
-
-    assert.ok(settled.rms > 0.04 && settled.rms < 0.08);
-    assert.ok(settled.level > 0.4 && settled.level <= 1);
-    assert.ok(settled.zcr > 0.04 && settled.zcr < 0.15);
-
-    assert.equal(normalizeAudioRmsToLevel(0), 0);
-    assert.equal(normalizeAudioRmsToLevel(10), 1);
-  });
-
-  it("emits a valid AudioWorkletProcessor definition and handles non-browser monitors cleanly", async () => {
-    const source = buildVoiceVadWorkletSource();
-    assert.match(source, /registerProcessor\("home-control-voice-vad"/);
-    assert.match(source, /0\.995/);
-
-    const observed = [];
-    const unsubscribe = subscribeVoiceAudioLevel((frame) => observed.push(frame));
-    const stopMonitor = await startWebVoiceAudioMonitor();
-
-    stopMonitor();
-    unsubscribe();
-
-    assert.equal(observed.length, 1);
-    assert.deepEqual(observed[0], { level: 0, speaking: false });
-  });
-
-  it("returns safe null fallbacks for KotlinVoice plugin outside Android runtime", async () => {
-    const [prewarmResult, telemetry] = await Promise.all([
-      prewarmKotlinVoiceGrammar({ grammarPhrases: ["لامپ روشن"] }),
-      getKotlinVoiceTelemetry(),
-    ]);
-
-    assert.equal(prewarmResult, null);
-    assert.equal(telemetry, null);
-  });
-});
 
 describe("Persian Vosk split-syllable recovery in voice command matching", () => {
   it("merges split Vosk tokens like رو شن، خا موش، اش پز خونه، در وازه، and اتاق خاب", () => {

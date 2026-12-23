@@ -40,6 +40,9 @@ export interface MqttStateSyncPayload {
   timers?: Record<string, RawPinStateValue>;
   virtual?: Record<string, JsonValue>;
   nodes?: JsonValue[];
+  buses?: JsonValue[];
+  codes?: JsonValue[];
+  rules?: JsonValue[];
   pin?: string | number;
   state?: RawPinStateValue;
   source?: string;

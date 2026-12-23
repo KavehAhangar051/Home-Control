@@ -44,6 +44,8 @@ export const LM35_MV_PER_C = 10;
 export const LM35_MIN_C = 0;
 export const LM35_MAX_C = 150;
 export const LM35_MAX_VOLTAGE_V = (LM35_MAX_C * LM35_MV_PER_C) / 1000;
+export const DEFAULT_LM35_SAMPLE_INTERVAL_MS = 1000;
+export const DEFAULT_LM35_DELTA_C = 0.5;
 
 /**
  * Nominal ESP32 / ESP32-S3 ADC_11db full-scale voltage in millivolts (~3.10V).

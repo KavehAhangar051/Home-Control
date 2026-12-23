@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   adcValueToVoltage,
+  analogInputDisplayDeltaToRawValue,
   analogInputDisplayToRawValue,
+  analogInputRawDeltaToDisplayValue,
   analogInputRawToDisplayValue,
   applyLm35GaugeRange,
   computeSmartGaugeTickCount,
   convertLm35GaugeUnit,
+  DEFAULT_ADC_RESOLUTION,
+  DEFAULT_LM35_DELTA_C,
+  DEFAULT_LM35_SAMPLE_INTERVAL_MS,
   getAnalogInputDisplayRange,
   getLm35VoltageInfo,
   fitLm35Calibration,
@@ -320,5 +325,16 @@ describe("Analog interpretation engine", () => {
     assert.equal(adcValueToVoltage(info.rawAt150C, 12), "1.50");
     assert.equal(adcValueToVoltage(info.rawAt100C, 12), "1.00");
     assert.equal(Math.round(analogInputRawToDisplayValue(info.rawAt150C, defaults, 12)), 150);
+  });
+
+  it("uses 12-bit ADC, 1000ms sample interval, and 0.5°C delta defaults for LM35", () => {
+    assert.equal(DEFAULT_ADC_RESOLUTION, 12);
+    assert.equal(DEFAULT_LM35_SAMPLE_INTERVAL_MS, 1000);
+    assert.equal(DEFAULT_LM35_DELTA_C, 0.5);
+
+    const defaults = normalizeAnalogInputInterpretation({ model: "lm35" }, "sensor", 12);
+    const deltaRaw = analogInputDisplayDeltaToRawValue(DEFAULT_LM35_DELTA_C, defaults, 12);
+    assert.equal(deltaRaw, 7);
+    assert.equal(analogInputRawDeltaToDisplayValue(deltaRaw, defaults, 12).toFixed(1), "0.5");
   });
 });

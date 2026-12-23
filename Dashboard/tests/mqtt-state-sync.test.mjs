@@ -50,6 +50,30 @@ describe("MQTT state snapshot parsing", () => {
   });
 });
 
+
+  it("parses bus_sync snapshots with buses, codes, and rules", () => {
+    const parsed = parseMqttStateMessage(
+      encode({
+        type: "bus_sync",
+        buses: [{ id: 1, k: 2, f: 1, p: [4, 5], v: 9600 }],
+        codes: [{ id: 2, b: 1, d: 1, e: 1, h: "READ" }],
+        rules: [{ id: 3, b: 1, c: 2, cd: [[1, 5, 2, 10]] }],
+      }),
+    );
+
+    assert.deepEqual(parsed, {
+      kind: "bus_sync",
+      snapshot: {
+        buses: [{ id: 1, k: 2, f: 1, p: [4, 5], v: 9600 }],
+        codes: [{ id: 2, b: 1, d: 1, e: 1, f: 1, a: 0, r: 0, l: 0, m: 0, h: "READ" }],
+        rules: [{
+          id: 3, b: 1, c: 2, f: 1, k: 0, t: 0, v: 0, d: 0,
+          cl: 0, cc: 1, cd: [[1, 5, 2, 10]],
+        }],
+      },
+    });
+  });
+
 describe("malformed MQTT boundary payloads", () => {
   it("ignores valid JSON values that are not message objects", () => {
     for (const value of [null, [], "online", 42]) {

@@ -29,8 +29,22 @@ export interface SimulatedProposal {
   timestampNs: number;
 }
 
+export interface PttStatus {
+  state: "IDLE" | "RECORDING" | "FINALIZING" | "VALIDATING" | "ERROR" | string;
+  recording: boolean;
+  lastPartialTranscript: string;
+  lastFinalTranscript: string;
+  lastRejectReason: string;
+  lastErrorCode: string;
+  dispatchedCount: number;
+  rejectedCount: number;
+  cancelledCount: number;
+  timedOutCount: number;
+}
+
 export interface TinyAsrSimulationStatus {
   running: boolean;
+  ptt: PttStatus;
   simulatedOnly: boolean;
   engine: string;
   modelId: string;
@@ -67,6 +81,9 @@ interface TinyAsrSimulationPluginInterface {
   startSimulation(): Promise<TinyAsrSimulationStatus>;
   stopSimulation(): Promise<TinyAsrSimulationStatus>;
   clearSimulatedLog(): Promise<TinyAsrSimulationStatus>;
+  startPtt(): Promise<TinyAsrSimulationStatus>;
+  stopPtt(): Promise<TinyAsrSimulationStatus>;
+  cancelPtt(): Promise<TinyAsrSimulationStatus>;
 }
 
 let cachedPlugin: TinyAsrSimulationPluginInterface | null = null;
@@ -161,4 +178,34 @@ export async function clearTinyAsrSimulatedLog(): Promise<TinyAsrSimulationStatu
   }
 
   return plugin.clearSimulatedLog();
+}
+
+export async function startTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.startPtt();
+}
+
+export async function stopTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.stopPtt();
+}
+
+export async function cancelTinyAsrPtt(): Promise<TinyAsrSimulationStatus | null> {
+  const plugin = getPlugin();
+
+  if (!plugin) {
+    return null;
+  }
+
+  return plugin.cancelPtt();
 }

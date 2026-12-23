@@ -65,10 +65,10 @@ const DOWNLOAD_FAQ_ITEMS: readonly FaqItem[] = [
     ),
     answer: (
       <>
-        کتابخانه‌های بومی تشخیص گفتار آفلاین (<LtrTerm>Vosk</LtrTerm>) در بسته عمومی (
-        <LtrTerm>Universal</LtrTerm>) برای هر چهار معماری قرار دارند، پس حجمش بیشتر است. صفحه دانلود
-        معماری پردازنده دستگاهت را، مثل <LtrTerm>ARM64</LtrTerm> یا <LtrTerm>ARMv7</LtrTerm>، تشخیص
-        می‌دهد و فایل مناسب را پیشنهاد می‌کند. اگر معماری مشخص نباشد، نسخه عمومی را انتخاب کن. فایل
+        بسته عمومی (<LtrTerm>Universal</LtrTerm>) برای هر چهار معماری قرار دارد، پس حجمش بیشتر است.
+        صفحه دانلود معماری پردازنده دستگاهت را، مثل <LtrTerm>ARM64</LtrTerm> یا{" "}
+        <LtrTerm>ARMv7</LtrTerm>، تشخیص می‌دهد و فایل مناسب را پیشنهاد می‌کند. اگر معماری مشخص نباشد،
+        نسخه عمومی را انتخاب کن. فایل
         <LtrTerm>AAB</LtrTerm> برای <LtrTerm>Google Play</LtrTerm> است و مستقیم نصب نمی‌شود.
       </>
     ),
@@ -82,8 +82,8 @@ const DOWNLOAD_FAQ_ITEMS: readonly FaqItem[] = [
     ),
     answer: (
       <>
-        نه. همان <LtrTerm>APK</LtrTerm> عمومی روی نسخه‌های پشتیبانی‌شده اجرا می‌شود. دستگاهت باید
-        دست‌کم <LtrTerm>Android 7</LtrTerm> یا <LtrTerm>API 24</LtrTerm> داشته باشد.
+        نه. همان <LtrTerm>APK</LtrTerm> عمومی روی نسخه‌های پشتیبانی‌شده اجرا می‌شود. دستگاهت باید دست‌کم{" "}
+        <LtrTerm>Android 7</LtrTerm> یا <LtrTerm>API 24</LtrTerm> داشته باشد.
       </>
     ),
   },
@@ -92,7 +92,8 @@ const DOWNLOAD_FAQ_ITEMS: readonly FaqItem[] = [
     question: "چطور از رسمی‌بودن فایل مطمئن شوم؟",
     answer: (
       <>
-        فایل را فقط از <LtrTerm>GitHub Releases</LtrTerm> همین مخزن بگیر. مقدار <LtrTerm>SHA-256</LtrTerm>
+        فایل را فقط از <LtrTerm>GitHub Releases</LtrTerm> همین مخزن بگیر. مقدار{" "}
+        <LtrTerm>SHA-256</LtrTerm>
         را با <LtrTerm>SHA256SUMS</LtrTerm> همان انتشار تطبیق بده و در صورت نیاز گواهی منشأ ساخت
         <LtrTerm>GitHub</LtrTerm> را بررسی کن.
       </>
@@ -138,7 +139,8 @@ export default function DownloadPage() {
           <div className="space-y-1.5">
             <h1 className="heading-page">دانلود اپلیکیشن اندروید</h1>
             <p className="text-sm leading-7 text-text-primary/85">
-              آخرین <LtrTerm>APK</LtrTerm> رسمی را بگیر و پیش از نصب، منبع و <LtrTerm>SHA-256</LtrTerm>
+              آخرین <LtrTerm>APK</LtrTerm> رسمی را بگیر و پیش از نصب، منبع و{" "}
+              <LtrTerm>SHA-256</LtrTerm>
               فایل را بررسی کن.
             </p>
           </div>

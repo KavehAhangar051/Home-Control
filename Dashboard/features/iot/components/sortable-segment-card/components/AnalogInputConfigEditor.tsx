@@ -18,6 +18,8 @@ import {
   clampAdcResolution,
   clampAdcSampleInterval,
   computeSmartGaugeTickCount,
+  DEFAULT_LM35_DELTA_C,
+  DEFAULT_LM35_SAMPLE_INTERVAL_MS,
   fitLm35Calibration,
   getAdcMaxValue,
   getDefaultAnalogInputInterpretation,
@@ -81,7 +83,7 @@ export default function AnalogInputConfigEditor({
 
   const deltaDisplayValue = usesLm35
     ? analogInputRawDeltaToDisplayValue(deltaThreshold, interpretation, resolution) *
-      deltaMultiplier
+    deltaMultiplier
     : deltaThreshold;
 
   const [deltaDraft, setDeltaDraft] = useState<string>(() =>
@@ -99,12 +101,13 @@ export default function AnalogInputConfigEditor({
     nextSource: "sensor" | "resistor",
     nextInterpretation: typeof interpretation,
     nextDeltaThreshold = deltaThreshold,
+    nextSampleIntervalMs = sampleIntervalMs,
   ) => {
     if (!dashboard?.handleUpdateAnalogInputConfig) return false;
 
     const normalized = normalizeAnalogInputConfig({
       adcResolution: resolution,
-      adcSampleIntervalMs: clampAdcSampleInterval(sampleIntervalMs),
+      adcSampleIntervalMs: clampAdcSampleInterval(nextSampleIntervalMs),
       adcDeltaThreshold: clampAdcDeltaThreshold(nextDeltaThreshold, resolution),
       adcHighThreshold: segment.adcHighThreshold,
       adcLowThreshold: segment.adcLowThreshold,
@@ -139,9 +142,9 @@ export default function AnalogInputConfigEditor({
     liveRawValue === undefined || !calibrationPreview
       ? null
       : Math.min(
-          150,
-          Math.max(0, calibrationPreview.slope * liveRawValue + calibrationPreview.offset),
-        );
+        150,
+        Math.max(0, calibrationPreview.slope * liveRawValue + calibrationPreview.offset),
+      );
 
   const updateCalibration = (nextCalibration: typeof calibration) => {
     const temperatureDelta = analogInputRawDeltaToDisplayValue(
@@ -299,24 +302,41 @@ export default function AnalogInputConfigEditor({
                     ? ("ldr" as const)
                     : ("raw" as const);
 
-              const nextInterpretation =
-                nextModel === "lm35"
-                  ? (() => {
-                      const nextUnit = normalizeLm35Unit(interpretation.gaugeUnit);
+              if (nextModel === "lm35") {
+                const nextUnit = normalizeLm35Unit(interpretation.gaugeUnit);
 
-                      return {
-                        ...interpretation,
-                        model: "lm35" as const,
-                        displayMode: "gauge" as const,
-                        gaugeUnit: nextUnit,
-                        gaugeTickCount: computeSmartGaugeTickCount(
-                          interpretation.gaugeRange.min,
-                          interpretation.gaugeRange.max,
-                          nextUnit,
-                        ),
-                      };
-                    })()
-                  : { ...interpretation, model: nextModel };
+                const nextInterpretation = {
+                  ...interpretation,
+                  model: "lm35" as const,
+                  displayMode: "gauge" as const,
+                  gaugeUnit: nextUnit,
+                  gaugeTickCount: computeSmartGaugeTickCount(
+                    interpretation.gaugeRange.min,
+                    interpretation.gaugeRange.max,
+                    nextUnit,
+                  ),
+                };
+
+                const nextDelta = analogInputDisplayDeltaToRawValue(
+                  DEFAULT_LM35_DELTA_C,
+                  nextInterpretation,
+                  resolution,
+                );
+
+                setInterpretation(nextInterpretation);
+                setSampleIntervalMs(DEFAULT_LM35_SAMPLE_INTERVAL_MS);
+                setDeltaThreshold(nextDelta);
+                persistConfig(
+                  source,
+                  nextInterpretation,
+                  nextDelta,
+                  DEFAULT_LM35_SAMPLE_INTERVAL_MS,
+                );
+
+                return;
+              }
+
+              const nextInterpretation = { ...interpretation, model: nextModel };
 
               setInterpretation(nextInterpretation);
               persistConfig(source, nextInterpretation);
@@ -652,9 +672,8 @@ export default function AnalogInputConfigEditor({
                   کالیبراسیون LM35 ({calibration.points.length})
                 </span>
                 <ChevronDown
-                  className={`size-4 text-text-secondary transition-transform duration-200 motion-reduce:transition-none ${
-                    showTextCalibrationMore ? "rotate-180" : ""
-                  }`}
+                  className={`size-4 text-text-secondary transition-transform duration-200 motion-reduce:transition-none ${showTextCalibrationMore ? "rotate-180" : ""
+                    }`}
                   aria-hidden="true"
                 />
               </span>
@@ -683,11 +702,10 @@ export default function AnalogInputConfigEditor({
               type="button"
               onClick={() => handleResolutionChange(bits)}
               aria-pressed={resolution === bits}
-              className={`min-h-8 sm:min-h-7 min-w-8 sm:min-w-7 rounded-md px-1.5 font-mono text-xs tabular-nums font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${
-                resolution === bits
+              className={`min-h-8 sm:min-h-7 min-w-8 sm:min-w-7 rounded-md px-1.5 font-mono text-xs tabular-nums font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 ${resolution === bits
                   ? "bg-accent3 text-accent3-foreground"
                   : "bg-card-bg-solid text-text-secondary hover:text-text-primary"
-              }`}
+                }`}
             >
               {bits}b
             </button>
@@ -730,10 +748,10 @@ export default function AnalogInputConfigEditor({
             max={
               usesLm35
                 ? Math.min(
-                    lm35Unit === "°F" ? 270 : 150,
-                    analogInputRawDeltaToDisplayValue(maxValue, interpretation, resolution) *
-                      deltaMultiplier,
-                  )
+                  lm35Unit === "°F" ? 270 : 150,
+                  analogInputRawDeltaToDisplayValue(maxValue, interpretation, resolution) *
+                  deltaMultiplier,
+                )
                 : maxValue
             }
             step={usesLm35 ? 0.1 : 1}
@@ -749,10 +767,10 @@ export default function AnalogInputConfigEditor({
               setDeltaThreshold(
                 usesLm35
                   ? analogInputDisplayDeltaToRawValue(
-                      value / deltaMultiplier,
-                      interpretation,
-                      resolution,
-                    )
+                    value / deltaMultiplier,
+                    interpretation,
+                    resolution,
+                  )
                   : value,
               );
             }}
