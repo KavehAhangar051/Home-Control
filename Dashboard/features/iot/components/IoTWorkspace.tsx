@@ -8,6 +8,7 @@ import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import { DASHBOARD_PRESENTATION_RESTORED_EVENT } from "@/features/iot/services/dashboardPresentationEvents";
 import { retryDynamicImport } from "@/lib/dynamicRetry";
 import type { IoTWorkspaceProps } from "./workspace";
+import BusQuickActionsBar from "./modules-drawer/components/buses/BusQuickActionsBar";
 import WorkspaceSkeleton from "./workspace/components/WorkspaceSkeleton";
 
 export type { IoTWorkspaceProps };
@@ -81,5 +82,10 @@ export default function IoTWorkspace({
     content = <DndGridWorkspace key={presentationRevision} {...props} />;
   }
 
-  return <TooltipProvider>{content}</TooltipProvider>;
+  return (
+    <TooltipProvider>
+      <BusQuickActionsBar />
+      {content}
+    </TooltipProvider>
+  );
 }

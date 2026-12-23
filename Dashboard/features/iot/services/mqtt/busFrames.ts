@@ -98,9 +98,10 @@ export interface BusRuleConditionItem {
 export interface BusRuleItem {
   ruleId: number;
   label: string;
-  busId: number;
+  busId: number; // 0xFE (BUS_ID_PIN_TRIGGER) means triggered by pin/segment state change (codeId=pin)
   codeId: number;
   enabled: boolean;
+  triggerMode?: "any" | "high" | "low"; // used when busId === BUS_ID_PIN_TRIGGER
   actionKind: BusRuleActionKind;
   targetId: number;
   actionParam: number;
@@ -108,6 +109,14 @@ export interface BusRuleItem {
   logicOr: boolean;
   conditions: BusRuleConditionItem[];
 }
+
+export const BUS_ID_PIN_TRIGGER = 0xfe;
+
+export const BUS_RULE_FLAG_ENABLED = 0x01;
+
+export const BUS_RULE_FLAG_TRIGGER_HIGH = 0x02;
+
+export const BUS_RULE_FLAG_TRIGGER_ANY = 0x04;
 
 export const BUS_MAX_FRAME_BYTES = GENERATED_PROTOCOL_BOUNDS.MAX_BUS_FRAME_BYTES;
 
@@ -299,11 +308,21 @@ export function buildUpsertBusRuleFrame(rule: BusRuleItem): Uint8Array {
     (conds.length & GENERATED_PROTOCOL_FLAGS.RULE_CONDITION_COUNT_MASK) |
     (rule.logicOr ? GENERATED_PROTOCOL_FLAGS.RULE_CONDITION_LOGIC_OR_MASK : 0);
 
+  const ruleFlags =
+    (rule.enabled ? BUS_RULE_FLAG_ENABLED : 0) |
+    (rule.busId === BUS_ID_PIN_TRIGGER
+      ? rule.triggerMode === "high"
+        ? BUS_RULE_FLAG_TRIGGER_HIGH
+        : rule.triggerMode === "low"
+          ? 0
+          : BUS_RULE_FLAG_TRIGGER_ANY
+      : 0);
+
   buf[0] = GENERATED_MQTT_OPCODES.UPSERT_BUS_RULE;
   buf[1] = rule.ruleId & 0xff;
   buf[2] = rule.busId & 0xff;
   buf[3] = rule.codeId & 0xff;
-  buf[4] = rule.enabled ? 1 : 0;
+  buf[4] = ruleFlags & 0xff;
   buf[5] = rule.actionKind & 0xff;
   buf[6] = rule.targetId & 0xff;
   view.setInt16(7, rule.actionParam, true);

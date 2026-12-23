@@ -167,3 +167,29 @@ test("IR bus (kind=3) and NEC 4-byte code frame encode cleanly", () => {
   assert.equal(irCode[4], 4);
   assert.deepEqual([...irCode.slice(13)], [0x00, 0xff, 0x30, 0xcf]);
 });
+
+test("PinTrigger rule (busId=0xFE) encodes edge flags and multiple analog conditions", () => {
+  const frame = buildUpsertBusRuleFrame({
+    ruleId: 10,
+    label: "Btn->SMS",
+    busId: 0xfe,
+    codeId: 14,
+    enabled: true,
+    triggerMode: "high",
+    actionKind: 2,
+    targetId: 0,
+    actionParam: 1,
+    delaySec: 0,
+    logicOr: true,
+    conditions: [
+      { sourcePin: 34, op: 2, value: 1500, maxValue: 0 },
+      { sourcePin: 2, op: 0, value: 0, maxValue: 0 },
+    ],
+  });
+  assert.equal(frame.length, 11 + 12);
+  assert.equal(frame[2], 0xfe);
+  assert.equal(frame[3], 14);
+  assert.equal(frame[4], 0x03); // enabled | trigger_high
+  assert.equal(frame[10], 0x12); // OR | count=2
+  assert.equal(new DataView(frame.buffer).getUint16(13, true), 1500);
+});

@@ -1,15 +1,16 @@
 "use client";
 
 import { Plus } from "@/components/ui/dashboard-direct-icons";
-import { Send } from "lucide-react";
+import { Radio, Send } from "lucide-react";
 import type React from "react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { onIrLearned } from "@/features/iot/services/localWs/client";
 import {
   type BusCodeDirection,
   type BusCodeEncoding,
@@ -55,6 +56,19 @@ export default function BusCodesSection({
   const [readLen, setReadLen] = useState("0");
   const [pollIntervalMs, setPollIntervalMs] = useState("0");
   const [payloadText, setPayloadText] = useState("");
+  const [learningIr, setLearningIr] = useState(false);
+
+  useEffect(() => {
+    if (!learningIr) return;
+
+    return onIrLearned((evt) => {
+      const formattedHex = evt.hex.match(/.{1,2}/g)?.join(" ") ?? evt.hex;
+      setBusId(String(evt.busId));
+      setEncoding(evt.encoding);
+      setPayloadText(formattedHex);
+      setLearningIr(false);
+    });
+  }, [learningIr]);
 
   const effectiveBusId = buses.some((b) => String(b.busId) === busId)
     ? Number(busId)
@@ -307,6 +321,18 @@ export default function BusCodesSection({
           </div>
 
           <div className="flex flex-wrap justify-end gap-2">
+            {selectedBus?.kind === 3 && (
+              <Button
+                type="button"
+                variant={learningIr ? "default" : "outline"}
+                size="sm"
+                onClick={() => setLearningIr((prev) => !prev)}
+                className="gap-1.5"
+              >
+                <Radio className="size-3.5" aria-hidden="true" />
+                {learningIr ? "منتظر دکمه ریموت..." : "یادگیری ریموت (IR Learn)"}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"

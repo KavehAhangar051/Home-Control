@@ -61,6 +61,7 @@ public:
 
   void rebuildRuntimeHints();
   size_t exportStateJson(char* outBuf, size_t outBufSize) const noexcept;
+  void dispatchPinTrigger(int pin, bool state);
 
   HOT_PATH void processSlice();
 
@@ -89,6 +90,7 @@ private:
   uint8_t spiUnitUsedMask_ = 0U;
 
   BusCodeMeta codes_[ACHAEMENID_BUS_MAX_CODES]{};
+  uint32_t codeLastPollMs_[ACHAEMENID_BUS_MAX_CODES]{};
   BusPayloadArena<ACHAEMENID_BUS_ARENA_BYTES> arena_;
   BusRuleEntry rules_[ACHAEMENID_BUS_MAX_RULES]{};
   StaticQueue<BusTxRequest, ACHAEMENID_BUS_TX_QUEUE_CAP> txQueue_;
