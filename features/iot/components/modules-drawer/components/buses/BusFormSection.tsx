@@ -22,6 +22,7 @@ const BUS_KIND_LABELS: Record<BusKind, string> = {
   0: "UART / سریال (SIM800, DFPlayer و...)",
   1: "I2C (سنسورها، OLED، اکپندر)",
   2: "SPI (نمایشگر، کارت‌خوان، مبدل‌ها)",
+  3: "IR مادون‌قرمز (گیرنده و فرستنده RMT)",
 };
 
 const UART_MODE_LABELS: Record<UartFrameMode, string> = {
@@ -36,6 +37,8 @@ function defaultParamForKind(kind: BusKind): string {
 
   if (kind === 1) return "100000";
 
+  if (kind === 3) return "38000";
+
   return "1000000";
 }
 
@@ -43,6 +46,8 @@ function pinLabelsForKind(kind: BusKind): string[] {
   if (kind === 0) return ["پین RX", "پین TX"];
 
   if (kind === 1) return ["پین SDA", "پین SCL"];
+
+  if (kind === 3) return ["پین گیرنده IR (RX، یا -1)", "پین فرستنده IR (TX، یا -1)"];
 
   return ["پین SCLK", "پین MISO", "پین MOSI", "پین CS"];
 }
@@ -72,7 +77,13 @@ export default function BusFormSection({
     setKind(next);
     setParam(defaultParamForKind(next));
     setPins(
-      next === 0 ? ["16", "17", "-1", "-1"] : next === 1 ? ["8", "9", "-1", "-1"] : ["12", "13", "11", "10"],
+      next === 0
+        ? ["16", "17", "-1", "-1"]
+        : next === 1
+          ? ["8", "9", "-1", "-1"]
+          : next === 3
+            ? ["15", "18", "-1", "-1"]
+            : ["12", "13", "11", "10"],
     );
   };
 
@@ -92,7 +103,9 @@ export default function BusFormSection({
 
     onSave({
       busId: id,
-      label: label.trim() || `${kind === 0 ? "UART" : kind === 1 ? "I2C" : "SPI"} #${id}`,
+      label:
+        label.trim() ||
+        `${kind === 0 ? "UART" : kind === 1 ? "I2C" : kind === 3 ? "IR" : "SPI"} #${id}`,
       kind,
       enabled: true,
       uartFrameMode,
@@ -148,12 +161,13 @@ export default function BusFormSection({
               <option value="0">{BUS_KIND_LABELS[0]}</option>
               <option value="1">{BUS_KIND_LABELS[1]}</option>
               <option value="2">{BUS_KIND_LABELS[2]}</option>
+              <option value="3">{BUS_KIND_LABELS[3]}</option>
             </Select>
           </div>
 
           <div className="space-y-1">
             <Label htmlFor={`${formId}-param`} className="text-xs font-semibold">
-              {kind === 0 ? "Baud Rate" : "فرکانس کلاک (Hz)"}
+              {kind === 0 ? "Baud Rate" : kind === 3 ? "فرکانس حامل IR (Hz)" : "فرکانس کلاک (Hz)"}
             </Label>
             <Input
               id={`${formId}-param`}
@@ -230,7 +244,7 @@ export default function BusFormSection({
                   #{bus.busId} — {bus.label}
                 </div>
                 <div className="font-mono text-[11px] text-text-secondary" dir="ltr">
-                  {bus.kind === 0 ? "UART" : bus.kind === 1 ? "I2C" : "SPI"} | {bus.param} | pins:{" "}
+                  {bus.kind === 0 ? "UART" : bus.kind === 1 ? "I2C" : bus.kind === 3 ? "IR" : "SPI"} | {bus.param} | pins:{" "}
                   {bus.pins.filter((p) => p >= 0).join(", ")}
                 </div>
               </div>

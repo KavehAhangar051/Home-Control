@@ -129,3 +129,41 @@ test("buildBusPreset produces valid SIM800, DFPlayer, and PCF8574 generic config
   assert.equal(pcf.codes[2].pollIntervalMs, 250);
   assert.equal(parseBusPayload(pcf.codes[0].payloadText, pcf.codes[0].encoding).ok, true);
 });
+
+test("IR bus (kind=3) and NEC 4-byte code frame encode cleanly", () => {
+  const irBus = buildUpsertBusFrame({
+    busId: 2,
+    label: "IR",
+    kind: 3,
+    enabled: true,
+    uartFrameMode: 0,
+    pins: [15, 18, -1, -1],
+    param: 38000,
+  });
+  assert.equal(irBus[2], 3);
+  assert.equal(new DataView(irBus.buffer).getUint32(8, true), 38000);
+
+  const necBytes = parseBusPayload("00 FF 30 CF", 4);
+  assert.equal(necBytes.ok, true);
+  assert.equal(necBytes.bytes.length, 4);
+  const irCode = buildUpsertBusCodeFrame(
+    {
+      codeId: 9,
+      busId: 2,
+      label: "Power",
+      direction: 1,
+      encoding: 4,
+      enabled: true,
+      matchMode: 0,
+      targetAddr: 0,
+      regAddr: 0,
+      readLen: 0,
+      pollIntervalMs: 0,
+      payloadText: "00 FF 30 CF",
+    },
+    necBytes.bytes,
+  );
+  assert.equal(irCode.length, 17);
+  assert.equal(irCode[4], 4);
+  assert.deepEqual([...irCode.slice(13)], [0x00, 0xff, 0x30, 0xcf]);
+});

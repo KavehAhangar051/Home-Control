@@ -5,20 +5,26 @@ import {
   GENERATED_PROTOCOL_SIZES,
 } from "./protocol.generated";
 
-export type BusKind = 0 | 1 | 2; // 0=UART, 1=I2C, 2=SPI
+export type BusKind = 0 | 1 | 2 | 3; // 0=UART, 1=I2C, 2=SPI, 3=IR
 
 export type UartFrameMode = 0 | 1 | 2 | 3; // 0=Delimiter, 1=StartEnd, 2=FixedLen, 3=IdleTimeout
 
 export type BusCodeDirection = 0 | 1; // 0=RX_MATCH, 1=TX_SEND
 
-export type BusCodeEncoding = 0 | 1 | 2 | 3; // 0=RawBytes, 1=AsciiText, 2=I2cReg, 3=SpiXfer
+export type BusCodeEncoding = 0 | 1 | 2 | 3 | 4 | 5; // 0=RawBytes, 1=AsciiText, 2=I2cReg, 3=SpiXfer, 4=IrNec, 5=IrRaw
 
 export type BusMatchMode = 0 | 1 | 2; // 0=Exact, 1=Contains, 2=Prefix
 
 export type BusRuleActionKind = 0 | 1 | 2; // 0=GpioDigital, 1=GpioAnalog, 2=BusSendCode
 
 export function toBusKind(raw: string): BusKind {
-  return raw === "1" ? 1 : raw === "2" ? 2 : 0;
+  if (raw === "1") return 1;
+
+  if (raw === "2") return 2;
+
+  if (raw === "3") return 3;
+
+  return 0;
 }
 
 export function toUartFrameMode(raw: string): UartFrameMode {
@@ -41,6 +47,10 @@ export function toBusCodeEncoding(raw: string): BusCodeEncoding {
   if (raw === "2") return 2;
 
   if (raw === "3") return 3;
+
+  if (raw === "4") return 4;
+
+  if (raw === "5") return 5;
 
   return 0;
 }

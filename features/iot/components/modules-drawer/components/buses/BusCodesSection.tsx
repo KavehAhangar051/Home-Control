@@ -196,6 +196,8 @@ export default function BusCodesSection({
                 <option value="0">بایت خام (HEX)</option>
                 <option value="2">رجیستر I2C (HEX)</option>
                 <option value="3">انتقال SPI (HEX)</option>
+                <option value="4">IR NEC (۴ بایت HEX)</option>
+                <option value="5">IR Raw (پالس uS به HEX)</option>
               </Select>
             </div>
           </div>
@@ -294,7 +296,11 @@ export default function BusCodesSection({
               value={payloadText}
               onChange={(e) => setPayloadText(e.target.value)}
               placeholder={
-                encoding === 1 ? "AT\\r\\n" : "7E FF 06 03 00 00 01 FE F7 EF"
+                encoding === 1
+                  ? "AT\\r\\n"
+                  : encoding === 4
+                    ? "00 FF 30 CF"
+                    : "7E FF 06 03 00 00 01 FE F7 EF"
               }
               className="h-10 rounded-xl font-mono"
             />

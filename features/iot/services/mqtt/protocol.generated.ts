@@ -61,6 +61,14 @@ export const GENERATED_MQTT_OPCODES = {
   UPSERT_BUS_RULE: 0x1c,
   /** Delete a bus automation rule by ruleId */
   DELETE_BUS_RULE: 0x1d,
+  /** Start Local WebSocket firmware OTA session ([0x1E][totalSize:u32LE][sha256:32B]) */
+  OTA_BEGIN: 0x1e,
+  /** Stream sequential firmware chunk to inactive OTA partition ([0x1F][offset:u32LE][len:u16LE][data]) */
+  OTA_CHUNK: 0x1f,
+  /** Verify SHA-256, activate inactive OTA partition, and schedule safe reboot ([0x20]) */
+  OTA_FINISH: 0x20,
+  /** Abort an active Local WebSocket OTA session ([0x21]) */
+  OTA_ABORT: 0x21,
 } as const;
 
 export const GENERATED_PROTOCOL_FLAGS = {
@@ -125,6 +133,10 @@ export const GENERATED_PROTOCOL_SIZES = {
   BUS_SEND_RAW_HEADER_SIZE: 7,
   UPSERT_BUS_RULE_HEADER_SIZE: 11,
   DELETE_BUS_RULE_FRAME_SIZE: 2,
+  OTA_BEGIN_FRAME_SIZE: 37,
+  OTA_CHUNK_HEADER_SIZE: 7,
+  OTA_FINISH_FRAME_SIZE: 1,
+  OTA_ABORT_FRAME_SIZE: 1,
 } as const;
 
 export const GENERATED_PROTOCOL_SENTINELS = {
@@ -185,6 +197,7 @@ export const GENERATED_PROTOCOL_BOUNDS = {
   MAX_BUS_CODES: 32,
   MAX_BUS_RULES: 32,
   MAX_BUS_FRAME_BYTES: 256,
+  MAX_OTA_CHUNK_BYTES: 4096,
 } as const;
 
 export const GENERATED_AUX_CHIP_CODES = {

@@ -7,6 +7,7 @@ import { compareSemVer } from "@/lib/versioning/semver";
 import AndroidDownloadCard from "./AndroidDownloadCard";
 import { getCapacitorUpdater, isCapacitorNativeRuntime } from "./capacitorUpdaterBridge";
 import DashboardUpdatePanel, { type OtaStatus } from "./DashboardUpdatePanel";
+import FirmwareOtaCard from "./FirmwareOtaCard";
 import NativeUpdateCard from "./NativeUpdateCard";
 import {
   fetchLatestOtaManifest,
@@ -391,6 +392,7 @@ export default function OtaSection() {
   if (!isNative) {
     return (
       <div className="min-w-0 space-y-fluid-md text-start" dir="rtl">
+        <FirmwareOtaCard />
         <AndroidDownloadCard />
         <PwaUpdateManager />
         <PwaInstallAction />
@@ -423,6 +425,7 @@ export default function OtaSection() {
         onDownload={downloadUpdate}
         onApply={applyUpdate}
       />
+      <FirmwareOtaCard />
     </div>
   );
 }
