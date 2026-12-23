@@ -1,6 +1,3 @@
-import { registerPlugin } from "@capacitor/core";
-import { isAndroidNativePlatform } from "./runtime";
-
 export interface KotlinVoicePrewarmOptions {
   grammarPhrases?: string[];
   grammarBiasEnabled?: boolean;
@@ -35,44 +32,13 @@ export interface KotlinVoiceTelemetry {
   hardwareAecAvailable: boolean;
 }
 
-interface KotlinVoicePlugin {
-  prewarmGrammar(options: KotlinVoicePrewarmOptions): Promise<KotlinVoicePrewarmResult>;
-  getTelemetry(): Promise<KotlinVoiceTelemetry>;
-}
-
-const KotlinVoice = registerPlugin<KotlinVoicePlugin>("KotlinVoice");
-
+// Legacy Kotlin voice engine (Phase 8A): removed natively. Prewarm and telemetry are inert.
 export async function prewarmKotlinVoiceGrammar(
-  options: KotlinVoicePrewarmOptions,
+  _options: KotlinVoicePrewarmOptions,
 ): Promise<KotlinVoicePrewarmResult | null> {
-  if (!isAndroidNativePlatform()) return null;
-
-  try {
-    const grammarOptions: Parameters<typeof KotlinVoice.prewarmGrammar>[0] = {
-      grammarBiasEnabled: options.grammarBiasEnabled ?? true,
-      // Match the native MAX_GRAMMAR_ENTRIES (320) so the prewarm write and the
-      // always-on config write store the identical grammar. The previous 240-entry
-      // slice dropped up to 20 device phrases and could race the config write,
-      // flipping the recognizer signature and forcing an unnecessary rebuild.
-      grammarPhrases: options.grammarPhrases?.slice(0, 320) ?? [],
-    };
-
-    if (options.wakeFeedbackEnabled !== undefined) {
-      grammarOptions.wakeFeedbackEnabled = options.wakeFeedbackEnabled;
-    }
-
-    return await KotlinVoice.prewarmGrammar(grammarOptions);
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 export async function getKotlinVoiceTelemetry(): Promise<KotlinVoiceTelemetry | null> {
-  if (!isAndroidNativePlatform()) return null;
-
-  try {
-    return await KotlinVoice.getTelemetry();
-  } catch {
-    return null;
-  }
+  return null;
 }
