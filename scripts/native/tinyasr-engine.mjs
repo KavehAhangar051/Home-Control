@@ -9,7 +9,7 @@ const TINY_ASR_MODEL_SPEC = `package __PACKAGE__;
 
 public final class TinyAsrModelSpec {
     public static final String ENGINE_ID = "tinyasr";
-    public static final String ENGINE_COMMIT = "074a32767c4e9a1088355399156372b38ee09354";
+    public static final String ENGINE_COMMIT = "b96f6cd1c8d98f86b74098f58cad70a89b64b7c6";
     public static final String MODEL_ID = "persian-lombalo";
     public static final String MODEL_FILE = "en-fa.tzf";
     public static final long EXPECTED_SIZE_BYTES = 34619127L;
@@ -493,6 +493,19 @@ public interface TinyAsrEngineBackend {
 
     long startSession(String langs, String startLang, int beam, boolean lowCpu);
 
+    long startSessionWithBias(
+            String langs,
+            String startLang,
+            int beam,
+            boolean lowCpu,
+            String[] biasPhrases,
+            float biasWeight
+    );
+
+    int engineVersion();
+
+    int pinToBigCores();
+
     String pushSession(long sessionHandle, float[] pcm, int sampleCount);
 
     String finishSession(long sessionHandle);
@@ -531,6 +544,20 @@ public final class TinyAsrEngineBridge implements TinyAsrEngineBackend {
             int beam,
             boolean lowCpu
     );
+
+    private static native long nativeSessionNewWithBias(
+            long modelsHandle,
+            String langs,
+            String startLang,
+            int beam,
+            boolean lowCpu,
+            String[] biasPhrases,
+            float biasWeight
+    );
+
+    private static native int nativeEngineVersion();
+
+    private static native int nativePinToBigCores();
 
     private static native String nativeSessionPush(long sessionHandle, float[] pcm, int sampleCount);
 
@@ -599,6 +626,49 @@ public final class TinyAsrEngineBridge implements TinyAsrEngineBackend {
             throw new TinyAsrUnavailableException("tinyasr_session_failed", "Failed to create TinyASR session");
         }
         return session;
+    }
+
+    @Override
+    public synchronized long startSessionWithBias(
+            String langs,
+            String startLang,
+            int beam,
+            boolean lowCpu,
+            String[] biasPhrases,
+            float biasWeight
+    ) {
+        if (modelsHandle == 0L) {
+            throw new TinyAsrUnavailableException("tinyasr_models_not_loaded", "TinyASR models are not loaded");
+        }
+        String[] safePhrases = biasPhrases == null ? new String[0] : biasPhrases;
+        float safeWeight = (Float.isNaN(biasWeight) || Float.isInfinite(biasWeight) || biasWeight < 0.0f)
+                ? 0.0f
+                : biasWeight;
+        long session = nativeSessionNewWithBias(
+                modelsHandle,
+                langs,
+                startLang,
+                beam,
+                lowCpu,
+                safePhrases,
+                safeWeight
+        );
+        if (session == 0L) {
+            throw new TinyAsrUnavailableException("tinyasr_session_failed", "Failed to create TinyASR session");
+        }
+        return session;
+    }
+
+    @Override
+    public int engineVersion() {
+        ensureLibraryLoaded();
+        return nativeEngineVersion();
+    }
+
+    @Override
+    public int pinToBigCores() {
+        ensureLibraryLoaded();
+        return nativePinToBigCores();
     }
 
     @Override
@@ -753,7 +823,27 @@ public final class TinyAsrEngine {
         }
     }
 
+    public int engineVersion() {
+        return backend.engineVersion();
+    }
+
+    /** Pins the calling thread to the big cores; call on the thread that will drive the session. */
+    public int pinToBigCores() {
+        return backend.pinToBigCores();
+    }
+
     public synchronized void startSession(String langs, String startLang, int beam, boolean lowCpu) {
+        startSessionWithBias(langs, startLang, beam, lowCpu, null, 0.0f);
+    }
+
+    public synchronized void startSessionWithBias(
+            String langs,
+            String startLang,
+            int beam,
+            boolean lowCpu,
+            String[] biasPhrases,
+            float biasWeight
+    ) {
         if (!modelsLoaded) {
             throw new TinyAsrUnavailableException("tinyasr_models_not_loaded", "TinyASR models are not loaded");
         }
@@ -764,7 +854,13 @@ public final class TinyAsrEngine {
         String effectiveStart = (startLang == null || startLang.trim().isEmpty())
                 ? effectiveLangs
                 : startLang.trim();
-        activeSessionHandle = backend.startSession(effectiveLangs, effectiveStart, beam, lowCpu);
+        String[] safePhrases = biasPhrases == null ? new String[0] : biasPhrases;
+        float safeWeight = (Float.isNaN(biasWeight) || Float.isInfinite(biasWeight) || biasWeight < 0.0f)
+                ? 0.0f
+                : biasWeight;
+        activeSessionHandle = (safePhrases.length > 0 && safeWeight > 0.0f)
+                ? backend.startSessionWithBias(effectiveLangs, effectiveStart, beam, lowCpu, safePhrases, safeWeight)
+                : backend.startSession(effectiveLangs, effectiveStart, beam, lowCpu);
         activeLanguage = effectiveStart;
         committedWords.clear();
         partialWords.clear();
@@ -944,6 +1040,39 @@ public class TinyAsrEngineTest {
             return 42L;
         }
 
+        String[] lastBiasPhrases = new String[0];
+        float lastBiasWeight = 0.0f;
+        int engineVersionValue = 8;
+        int bigCoreCount = 4;
+
+        @Override
+        public int engineVersion() {
+            return engineVersionValue;
+        }
+
+        @Override
+        public int pinToBigCores() {
+            return bigCoreCount;
+        }
+
+        @Override
+        public long startSessionWithBias(
+                String langs,
+                String startLang,
+                int beam,
+                boolean lowCpu,
+                String[] biasPhrases,
+                float biasWeight
+        ) {
+            startCalls++;
+            lastLangs = langs;
+            lastBeam = beam;
+            lastLowCpu = lowCpu;
+            lastBiasPhrases = biasPhrases == null ? new String[0] : biasPhrases;
+            lastBiasWeight = biasWeight;
+            return 43L;
+        }
+
         @Override
         public String pushSession(long sessionHandle, float[] pcm, int sampleCount) {
             return nextPushJson;
@@ -968,6 +1097,25 @@ public class TinyAsrEngineTest {
         public void closeModels() {
             closeModelCalls++;
         }
+    }
+
+    @Test
+    public void contextBiasingAndBigCorePinningWorkThroughBackend() {
+        FakeTinyAsrBackend backend = new FakeTinyAsrBackend();
+        TinyAsrEngine engine = new TinyAsrEngine(backend);
+        byte[] asr = "asr".getBytes(StandardCharsets.UTF_8);
+        byte[] vad = "vad".getBytes(StandardCharsets.UTF_8);
+        engine.loadVerifiedModels(asr, asr.length, null, vad, null, 1);
+
+        assertEquals(8, engine.engineVersion());
+        assertEquals(4, engine.pinToBigCores());
+
+        engine.startSessionWithBias("fa", "fa", 1, false, new String[] { "هی خانه", "چراغ پذیرایی" }, 1.5f);
+        assertEquals(2, backend.lastBiasPhrases.length);
+        assertEquals("هی خانه", backend.lastBiasPhrases[0]);
+        assertEquals(1.5f, backend.lastBiasWeight, 0.001f);
+        assertEquals(1, backend.lastBeam);
+        engine.cancelSession();
     }
 
     private static AudioFrame makeFrame(int samples) {
