@@ -53,5 +53,5 @@ silero_vad.onnx
 /public/wasm/iot_safety.mjs
 
 # Rust bridge build outputs (never commit compiled .so or cargo target dirs)
-rust/tinyasr-android-bridge/target/
-rust/tinyasr-android-bridge/out-jniLibs/
+/rust/tinyasr-android-bridge/target/
+/rust/tinyasr-android-bridge/out-jniLibs/
