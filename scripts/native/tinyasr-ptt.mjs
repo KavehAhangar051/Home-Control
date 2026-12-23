@@ -1,0 +1,491 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+function withPackage(packageName, source) {
+  return source.replaceAll("__PACKAGE__", packageName);
+}
+
+const PTT_STATE = `package __PACKAGE__;
+
+public enum PttState {
+    IDLE,
+    RECORDING,
+    FINALIZING,
+    VALIDATING,
+    ERROR
+}
+`;
+
+const PTT_SESSION_CONTROLLER = `package __PACKAGE__;
+
+public final class PttSessionController {
+    public static final long DEFAULT_MAX_DURATION_MS = 15_000L;
+
+    private final TinyAsrEngine asrEngine;
+    private final SimulatedCommandGuard commandGuard;
+    private final VoiceCommandSink commandSink;
+    private final long maxDurationMs;
+
+    private PttState state = PttState.IDLE;
+    private long startedAtNs = -1L;
+    private String lastPartialTranscript = "";
+    private String lastFinalTranscript = "";
+    private String lastRejectReason = "";
+    private String lastErrorCode = "";
+    private long completedCount = 0L;
+    private long dispatchedCount = 0L;
+    private long rejectedCount = 0L;
+    private long cancelledCount = 0L;
+    private long timedOutCount = 0L;
+
+    public PttSessionController(
+            TinyAsrEngine asrEngine,
+            SimulatedCommandGuard commandGuard,
+            VoiceCommandSink commandSink
+    ) {
+        this(asrEngine, commandGuard, commandSink, DEFAULT_MAX_DURATION_MS);
+    }
+
+    public PttSessionController(
+            TinyAsrEngine asrEngine,
+            SimulatedCommandGuard commandGuard,
+            VoiceCommandSink commandSink,
+            long maxDurationMs
+    ) {
+        if (asrEngine == null || commandGuard == null || commandSink == null) {
+            throw new IllegalArgumentException("PTT dependencies are required");
+        }
+        if (!commandSink.isSimulatedOnly()) {
+            throw new IllegalStateException("Live hardware dispatch is blocked until Phase 9 safety gate");
+        }
+        this.asrEngine = asrEngine;
+        this.commandGuard = commandGuard;
+        this.commandSink = commandSink;
+        this.maxDurationMs = Math.max(1000L, maxDurationMs);
+    }
+
+    public synchronized void start(long startTimestampNs) {
+        if (state == PttState.RECORDING) {
+            return;
+        }
+        lastErrorCode = "";
+        lastRejectReason = "";
+        lastPartialTranscript = "";
+        if (!asrEngine.isModelsLoaded()) {
+            state = PttState.ERROR;
+            lastErrorCode = "tinyasr_models_not_loaded";
+            throw new TinyAsrUnavailableException("tinyasr_models_not_loaded", "TinyASR models are not loaded");
+        }
+        try {
+            asrEngine.startSession(
+                    TinyAsrModelSpec.DEFAULT_LANGUAGE,
+                    TinyAsrModelSpec.DEFAULT_LANGUAGE,
+                    TinyAsrModelSpec.DEFAULT_BEAM,
+                    TinyAsrModelSpec.DEFAULT_LOW_CPU
+            );
+            startedAtNs = startTimestampNs;
+            state = PttState.RECORDING;
+        } catch (TinyAsrUnavailableException error) {
+            state = PttState.ERROR;
+            lastErrorCode = error.errorCode();
+            throw error;
+        } catch (RuntimeException error) {
+            state = PttState.ERROR;
+            lastErrorCode = "ptt_start_failed";
+            throw new TinyAsrUnavailableException("ptt_start_failed", "Failed to start PTT session", error);
+        }
+    }
+
+    public synchronized VoiceCommandProposal processFrame(AudioFrame frame) {
+        if (state != PttState.RECORDING || frame == null) {
+            return null;
+        }
+        try {
+            TinyAsrSessionSnapshot snap = asrEngine.pushFrame(frame);
+            lastPartialTranscript = snap.partialTranscript();
+            long maxNs = maxDurationMs * 1_000_000L;
+            if (startedAtNs >= 0L && frame.timestampNs >= startedAtNs && (frame.timestampNs - startedAtNs) >= maxNs) {
+                timedOutCount++;
+                return finish(frame.timestampNs);
+            }
+            return null;
+        } catch (TinyAsrUnavailableException error) {
+            asrEngine.cancelSession();
+            state = PttState.ERROR;
+            lastErrorCode = error.errorCode();
+            lastPartialTranscript = "";
+            throw error;
+        }
+    }
+
+    public synchronized VoiceCommandProposal finish(long timestampNs) {
+        if (state != PttState.RECORDING) {
+            return null;
+        }
+        state = PttState.FINALIZING;
+        startedAtNs = -1L;
+        TinyAsrSessionSnapshot finalSnap;
+        try {
+            finalSnap = asrEngine.finishSession();
+        } catch (RuntimeException error) {
+            asrEngine.cancelSession();
+            state = PttState.ERROR;
+            lastErrorCode = error instanceof TinyAsrUnavailableException
+                    ? ((TinyAsrUnavailableException) error).errorCode()
+                    : "ptt_finish_failed";
+            lastPartialTranscript = "";
+            return null;
+        }
+
+        String finalText = finalSnap.finalTranscript();
+        lastFinalTranscript = finalText;
+        lastPartialTranscript = "";
+        completedCount++;
+
+        state = PttState.VALIDATING;
+        CommandGuardResult guard = commandGuard.evaluate(finalText, true, timestampNs);
+        if (!guard.isAccepted()) {
+            rejectedCount++;
+            lastRejectReason = guard.reasonCode();
+            state = PttState.IDLE;
+            return null;
+        }
+
+        lastRejectReason = "";
+        VoiceCommandProposal proposal = new VoiceCommandProposal(
+                finalText,
+                guard.normalizedCommand(),
+                finalText,
+                "",
+                WakeWordMode.DISABLED,
+                finalSnap.activeLanguage(),
+                1.0f,
+                timestampNs
+        );
+        commandSink.dispatch(proposal);
+        dispatchedCount++;
+        state = PttState.IDLE;
+        return proposal;
+    }
+
+    public synchronized void cancel() {
+        asrEngine.cancelSession();
+        startedAtNs = -1L;
+        lastPartialTranscript = "";
+        if (state == PttState.RECORDING || state == PttState.FINALIZING || state == PttState.VALIDATING) {
+            cancelledCount++;
+            lastRejectReason = "ptt_cancelled";
+        }
+        state = PttState.IDLE;
+    }
+
+    public synchronized PttState state() {
+        return state;
+    }
+
+    public synchronized boolean isRecording() {
+        return state == PttState.RECORDING;
+    }
+
+    public synchronized String lastPartialTranscript() {
+        return lastPartialTranscript;
+    }
+
+    public synchronized String lastFinalTranscript() {
+        return lastFinalTranscript;
+    }
+
+    public synchronized String lastRejectReason() {
+        return lastRejectReason;
+    }
+
+    public synchronized String lastErrorCode() {
+        return lastErrorCode;
+    }
+
+    public synchronized long completedCount() {
+        return completedCount;
+    }
+
+    public synchronized long dispatchedCount() {
+        return dispatchedCount;
+    }
+
+    public synchronized long rejectedCount() {
+        return rejectedCount;
+    }
+
+    public synchronized long cancelledCount() {
+        return cancelledCount;
+    }
+
+    public synchronized long timedOutCount() {
+        return timedOutCount;
+    }
+}
+`;
+
+const PTT_SESSION_CONTROLLER_TEST = `package __PACKAGE__;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import org.junit.Test;
+
+public class PttSessionControllerTest {
+    private static final class FakeAsrBackend implements TinyAsrEngineBackend {
+        int loadCalls = 0;
+        int startCalls = 0;
+        int finishCalls = 0;
+        int freeCalls = 0;
+        String pushJson = "[]";
+        String finishJson = "[]";
+
+        @Override
+        public void loadModels(byte[] asrBytes, byte[] vadBytes, int threads) {
+            loadCalls++;
+        }
+
+        @Override
+        public void setThreads(int threads) {
+        }
+
+        @Override
+        public int chunkMs() {
+            return 160;
+        }
+
+        @Override
+        public int langCount() {
+            return 2;
+        }
+
+        @Override
+        public String langAt(int index) {
+            return index == 0 ? "en" : "fa";
+        }
+
+        @Override
+        public long startSession(String langs, String startLang, int beam, boolean lowCpu) {
+            startCalls++;
+            return 99L;
+        }
+
+        @Override
+        public String pushSession(long sessionHandle, float[] pcm, int sampleCount) {
+            return pushJson;
+        }
+
+        @Override
+        public String finishSession(long sessionHandle) {
+            finishCalls++;
+            return finishJson;
+        }
+
+        @Override
+        public String sessionLang(long sessionHandle) {
+            return "fa";
+        }
+
+        @Override
+        public void freeSession(long sessionHandle) {
+            freeCalls++;
+        }
+
+        @Override
+        public void closeModels() {
+        }
+    }
+
+    private static final class FakeVadBackend implements SileroVadBackend {
+        @Override
+        public int chunkSize() {
+            return 512;
+        }
+
+        @Override
+        public void load(byte[] onnxBytes) {
+        }
+
+        @Override
+        public float evaluateChunk(float[] pcm512) {
+            return 0.1f;
+        }
+
+        @Override
+        public void reset() {
+        }
+
+        @Override
+        public void close() {
+        }
+    }
+
+    private static AudioFrame makeFrame(long seq, long timestampNs) {
+        AudioFrame f = new AudioFrame(512);
+        f.sequenceNumber = seq;
+        f.timestampNs = timestampNs;
+        f.sampleRateHz = 16000;
+        f.sampleCount = 512;
+        return f;
+    }
+
+    private static TinyAsrEngine loadFakeEngine(FakeAsrBackend backend) {
+        TinyAsrEngine engine = new TinyAsrEngine(backend);
+        byte[] asr = "asr".getBytes(StandardCharsets.UTF_8);
+        byte[] vad = "vad".getBytes(StandardCharsets.UTF_8);
+        engine.loadVerifiedModels(asr, asr.length, null, vad, null, 1);
+        return engine;
+    }
+
+    @Test
+    public void pttBypassesWakeWordAndDispatchesFinalCommandToFakeSink() {
+        FakeAsrBackend backend = new FakeAsrBackend();
+        TinyAsrEngine engine = loadFakeEngine(backend);
+        FakeCommandSink sink = new FakeCommandSink();
+        PttSessionController ptt = new PttSessionController(engine, new SimulatedCommandGuard(2500L), sink);
+
+        ptt.start(1_000_000_000L);
+        assertTrue(ptt.isRecording());
+        backend.finishJson = "[{\\"type\\":\\"commit\\",\\"words\\":[{\\"text\\":\\"چراغ\\",\\"start\\":0.0,\\"end\\":0.3},{\\"text\\":\\"اتاق\\",\\"start\\":0.3,\\"end\\":0.6},{\\"text\\":\\"روشن\\",\\"start\\":0.6,\\"end\\":1.0}]}]";
+        VoiceCommandProposal proposal = ptt.finish(2_000_000_000L);
+
+        assertNotNull(proposal);
+        assertEquals("چراغ اتاق روشن", proposal.commandText());
+        assertEquals(1, sink.count());
+        assertEquals(PttState.IDLE, ptt.state());
+        assertEquals(1, backend.loadCalls);
+    }
+
+    @Test
+    public void pttPartialTranscriptNeverDispatches() {
+        FakeAsrBackend backend = new FakeAsrBackend();
+        TinyAsrEngine engine = loadFakeEngine(backend);
+        FakeCommandSink sink = new FakeCommandSink();
+        PttSessionController ptt = new PttSessionController(engine, new SimulatedCommandGuard(2500L), sink);
+
+        ptt.start(1_000_000_000L);
+        backend.pushJson = "[{\\"type\\":\\"partial\\",\\"open\\":[{\\"text\\":\\"کولر روشن\\",\\"start\\":0.0,\\"end\\":0.5}],\\"tail\\":[]}]";
+        ptt.processFrame(makeFrame(0L, 1_100_000_000L));
+        assertEquals("کولر روشن", ptt.lastPartialTranscript());
+        assertEquals(0, sink.count());
+
+        backend.finishJson = "[]";
+        assertNull(ptt.finish(1_500_000_000L));
+        assertEquals(0, sink.count());
+        assertEquals("empty_command", ptt.lastRejectReason());
+    }
+
+    @Test
+    public void pttCancelAbortsSessionWithZeroDispatch() {
+        FakeAsrBackend backend = new FakeAsrBackend();
+        TinyAsrEngine engine = loadFakeEngine(backend);
+        FakeCommandSink sink = new FakeCommandSink();
+        PttSessionController ptt = new PttSessionController(engine, new SimulatedCommandGuard(2500L), sink);
+
+        ptt.start(1_000_000_000L);
+        ptt.cancel();
+        assertEquals(PttState.IDLE, ptt.state());
+        assertEquals(1L, ptt.cancelledCount());
+        assertEquals(0, sink.count());
+        assertEquals(1, backend.freeCalls);
+    }
+
+    @Test
+    public void pttStillEnforcesSimulatedCommandGuard() {
+        FakeAsrBackend backend = new FakeAsrBackend();
+        TinyAsrEngine engine = loadFakeEngine(backend);
+        FakeCommandSink sink = new FakeCommandSink();
+        PttSessionController ptt = new PttSessionController(engine, new SimulatedCommandGuard(2500L), sink);
+
+        ptt.start(1_000_000_000L);
+        backend.finishJson = "[{\\"type\\":\\"commit\\",\\"words\\":[{\\"text\\":\\"چراغ\\",\\"start\\":0.0,\\"end\\":0.3},{\\"text\\":\\"روشن\\",\\"start\\":0.3,\\"end\\":0.6},{\\"text\\":\\"نکن\\",\\"start\\":0.6,\\"end\\":1.0}]}]";
+        assertNull(ptt.finish(2_000_000_000L));
+        assertEquals("negation_rejected", ptt.lastRejectReason());
+        assertEquals(0, sink.count());
+    }
+
+    @Test
+    public void pttMaxDurationTimeoutAutoFinalizes() {
+        FakeAsrBackend backend = new FakeAsrBackend();
+        TinyAsrEngine engine = loadFakeEngine(backend);
+        FakeCommandSink sink = new FakeCommandSink();
+        PttSessionController ptt = new PttSessionController(engine, new SimulatedCommandGuard(2500L), sink, 5000L);
+
+        ptt.start(1_000_000_000L);
+        backend.finishJson = "[{\\"type\\":\\"commit\\",\\"words\\":[{\\"text\\":\\"پنکه\\",\\"start\\":0.0,\\"end\\":0.3},{\\"text\\":\\"خاموش\\",\\"start\\":0.3,\\"end\\":0.8}]}]";
+        VoiceCommandProposal proposal = ptt.processFrame(makeFrame(10L, 6_500_000_000L));
+
+        assertNotNull(proposal);
+        assertEquals(1L, ptt.timedOutCount());
+        assertEquals(PttState.IDLE, ptt.state());
+        assertEquals(1, sink.count());
+    }
+
+    @Test
+    public void pttPausesAndResumesAlwaysOnWithoutConcurrentVadOrSecondEngine() {
+        FakeAsrBackend asrBackend = new FakeAsrBackend();
+        TinyAsrEngine sharedEngine = loadFakeEngine(asrBackend);
+        StandaloneSileroVad vad = new StandaloneSileroVad(new FakeVadBackend());
+        vad.loadOrFail("vad".getBytes(StandardCharsets.UTF_8), null);
+        VadHandoffController handoff = new VadHandoffController();
+        FakeCommandSink sink = new FakeCommandSink();
+        SimulatedCommandGuard guard = new SimulatedCommandGuard(2500L);
+        HybridWakeWordDetector detector = new HybridWakeWordDetector(Collections.<DedicatedKwsBackend>emptyList());
+        AlwaysOnOrchestrator orchestrator = new AlwaysOnOrchestrator(
+                new PreRollRingBuffer(12, 512),
+                detector,
+                vad,
+                handoff,
+                sharedEngine,
+                guard,
+                sink
+        );
+        PttSessionController ptt = new PttSessionController(sharedEngine, guard, sink);
+
+        orchestrator.start();
+        assertEquals(VoicePipelineState.STANDBY, orchestrator.state());
+        assertTrue(handoff.canRunStandaloneVad());
+
+        orchestrator.pause();
+        assertFalse(handoff.canRunStandaloneVad());
+        assertFalse(handoff.canRunSessionVad());
+
+        ptt.start(1_000_000_000L);
+        asrBackend.finishJson = "[{\\"type\\":\\"commit\\",\\"words\\":[{\\"text\\":\\"لامپ\\",\\"start\\":0.0,\\"end\\":0.3},{\\"text\\":\\"روشن\\",\\"start\\":0.3,\\"end\\":0.7}]}]";
+        assertNotNull(ptt.finish(2_000_000_000L));
+
+        orchestrator.resume();
+        assertEquals(VoicePipelineState.STANDBY, orchestrator.state());
+        assertTrue(handoff.canRunStandaloneVad());
+        assertEquals(1, asrBackend.loadCalls);
+        assertEquals(1, sink.count());
+    }
+}
+`;
+
+const PTT_SOURCES = [
+  ["PttState.java", PTT_STATE],
+  ["PttSessionController.java", PTT_SESSION_CONTROLLER],
+];
+
+export async function prepareTinyAsrPtt(sourceDirectory, packageName) {
+  await mkdir(sourceDirectory, { recursive: true });
+
+  for (const [fileName, template] of PTT_SOURCES) {
+    await writeFile(path.join(sourceDirectory, fileName), withPackage(packageName, template));
+  }
+}
+
+export async function prepareTinyAsrPttUnitTests(testDirectory, packageName) {
+  await mkdir(testDirectory, { recursive: true });
+  await writeFile(
+    path.join(testDirectory, "PttSessionControllerTest.java"),
+    withPackage(packageName, PTT_SESSION_CONTROLLER_TEST),
+  );
+}
