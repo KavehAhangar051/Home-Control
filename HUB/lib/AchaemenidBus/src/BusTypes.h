@@ -64,9 +64,14 @@ namespace uniuno {
 namespace bus {
 
 static constexpr uint8_t BUS_ID_INVALID = 0xFFU;
+static constexpr uint8_t BUS_ID_PIN_TRIGGER = 0xFEU; // Sentinel: rule triggered by PinStateChangedEvent (codeId=pin)
 static constexpr uint8_t BUS_CODE_ID_INVALID = 0xFFU;
 static constexpr uint8_t BUS_RULE_ID_INVALID = 0xFFU;
 static constexpr uint8_t BUS_MAX_PINS = 4U;
+
+static constexpr uint8_t BUS_RULE_FLAG_ENABLED = 0x01U;
+static constexpr uint8_t BUS_RULE_FLAG_TRIGGER_HIGH = 0x02U;
+static constexpr uint8_t BUS_RULE_FLAG_TRIGGER_ANY = 0x04U;
 
 enum class BusKind : uint8_t {
   Uart = 0,

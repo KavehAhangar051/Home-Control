@@ -263,6 +263,7 @@ bool BusEngine::upsertCode(const BusCodeMeta& meta, const uint8_t* payload, uint
   entry.hash16 = (len > 0U && payload != nullptr) ? fnv1a16(payload, len) : 0U;
   entry.valid = true;
   codes_[slot] = entry;
+  codeLastPollMs_[slot] = 0U;
 
   rebuildRuntimeHints();
   updateScheduler();
@@ -524,10 +525,10 @@ void BusEngine::pollMasterDevices(uint32_t nowMs) {
       const unsigned idx = static_cast<unsigned>(__builtin_ctz(mask));
       mask &= (mask - 1U);
       const BusCodeMeta& code = codes_[idx];
-      if ((nowMs - drivers_[b].lastPollMs) < code.pollIntervalMs) {
+      if ((nowMs - codeLastPollMs_[idx]) < code.pollIntervalMs) {
         continue;
       }
-      drivers_[b].lastPollMs = nowMs;
+      codeLastPollMs_[idx] = nowMs;
       uint16_t rxLen = 0U;
       if (buses_[b].kind == BusKind::I2c && code.readLen > 0U) {
         if (BusHardwareDrivers::readI2cReg(drivers_[b], buses_[b], code.targetAddr, code.regAddr, code.readLen,
@@ -563,6 +564,25 @@ void BusEngine::handleIncomingFrame(uint8_t busSlotIdx, const uint8_t* frame, ui
 
 void BusEngine::onFrameReady(void* ctx, uint8_t busSlotIdx, const uint8_t* frame, uint16_t len) {
   static_cast<BusEngine*>(ctx)->handleIncomingFrame(busSlotIdx, frame, len);
+}
+
+void BusEngine::dispatchPinTrigger(int pin, bool state) {
+  if (UNLIKELY(pin < 0 || pin > 127)) {
+    return;
+  }
+  const uint8_t pinByte = static_cast<uint8_t>(pin);
+  for (size_t i = 0U; i < ACHAEMENID_BUS_MAX_RULES; ++i) {
+    const BusRuleEntry& r = rules_[i];
+    if (!r.enabled() || r.busId != BUS_ID_PIN_TRIGGER || r.codeId != pinByte) {
+      continue;
+    }
+    const bool matchAny = (r.flags & BUS_RULE_FLAG_TRIGGER_ANY) != 0U;
+    const bool wantHigh = (r.flags & BUS_RULE_FLAG_TRIGGER_HIGH) != 0U;
+    if (!matchAny && (state != wantHigh)) {
+      continue;
+    }
+    BusRuleMatcher::dispatchMatchedCode(BUS_ID_PIN_TRIGGER, pinByte, &rules_[i], 1U, runtimeCtx_);
+  }
 }
 
 HOT_PATH void BusEngine::processSlice() {

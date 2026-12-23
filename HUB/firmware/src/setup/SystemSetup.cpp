@@ -409,6 +409,11 @@ void setupBusEngine() {
         busEngine->enqueueSendCode(evt->busId, evt->codeId);
       }
     });
+    eventBus.on<PinStateChangedEvent>([](const PinStateChangedEvent* evt) {
+      if (busEngine != nullptr && evt != nullptr) {
+        busEngine->dispatchPinTrigger(evt->pin, evt->state);
+      }
+    });
     eventBus.on<uniuno::IrFrameLearnedEvent>([](const uniuno::IrFrameLearnedEvent* evt) {
       if (wsServer == nullptr || evt == nullptr || evt->data == nullptr || evt->payloadLen == 0U) {
         return;
