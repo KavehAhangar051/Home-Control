@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
+  dispatchIrLearned,
   dispatchLocalState,
   type MinimalLocalSocket,
   setLocalWs,
@@ -585,11 +586,11 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
       candidateFailures < candidates.length
         ? (deps.discoveryRetryMs ?? LOCAL_WS_DISCOVERY_RETRY_MS)
         : computeFullJitterDelayMs(
-            reconnectAttempt++,
-            LOCAL_WS_RECONNECT_BASE_MS,
-            LOCAL_WS_RECONNECT_MAX_MS,
-            randomFn,
-          );
+          reconnectAttempt++,
+          LOCAL_WS_RECONNECT_BASE_MS,
+          LOCAL_WS_RECONNECT_MAX_MS,
+          randomFn,
+        );
 
     if (candidateFailures >= candidates.length) candidateFailures = 0;
     reconnectTimer = scheduleTimeout(connect, delayMs);
@@ -850,6 +851,14 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
             pinCount: Object.keys(pinStates).length,
             timerCount: synchronizedTimers.size,
           });
+        } else if (data.type === "ir_learned") {
+          if (isJsonNumber(data.busId) && isJsonNumber(data.enc) && isJsonString(data.hex)) {
+            dispatchIrLearned({
+              busId: data.busId,
+              encoding: data.enc === 5 ? 5 : 4,
+              hex: data.hex,
+            });
+          }
         } else if (data.type === "aux_node_ack") {
           const actionText =
             data.action === "delete"
@@ -1081,39 +1090,39 @@ export function createLocalWebSocketController(deps: LocalWebSocketControllerDep
 
   const unsubscribeNetwork = isNativeRuntime()
     ? subscribeNetworkChangesFn((info) => {
-        if (!isMounted) return;
+      if (!isMounted) return;
 
-        if (!info.isWifi) {
-          applyNetworkUpdate(info, true);
+      if (!info.isWifi) {
+        applyNetworkUpdate(info, true);
 
-          return;
-        }
+        return;
+      }
 
-        currentNetworkInfo = info;
-        void refreshNativeDiscovery(true);
-      })
-    : () => {};
+      currentNetworkInfo = info;
+      void refreshNativeDiscovery(true);
+    })
+    : () => { };
 
   const unsubscribeLocalIp = deps.subscribeLocalIp
     ? deps.subscribeLocalIp((nextIp) => {
-        if (!isMounted || isConnected) return;
+      if (!isMounted || isConnected) return;
 
-        const normalized = normalizeLocalWsHost(nextIp);
-        rebuildCandidates();
+      const normalized = normalizeLocalWsHost(nextIp);
+      rebuildCandidates();
 
-        if (normalized && candidates.includes(normalized) && isPageVisible) {
-          if (ws?.readyState === WS_CONNECTING && activeHost !== normalized) {
-            ws.close();
-          }
-
-          if (!ws) {
-            candidateIndex = candidates.indexOf(normalized);
-            candidateFailures = 0;
-            connect();
-          }
+      if (normalized && candidates.includes(normalized) && isPageVisible) {
+        if (ws?.readyState === WS_CONNECTING && activeHost !== normalized) {
+          ws.close();
         }
-      })
-    : () => {};
+
+        if (!ws) {
+          candidateIndex = candidates.indexOf(normalized);
+          candidateFailures = 0;
+          connect();
+        }
+      }
+    })
+    : () => { };
 
   connect();
   void refreshNativeDiscovery(false);

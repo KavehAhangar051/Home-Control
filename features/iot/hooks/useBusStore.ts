@@ -1,6 +1,9 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import {
+  BUS_ID_PIN_TRIGGER,
+  BUS_RULE_FLAG_TRIGGER_ANY,
+  BUS_RULE_FLAG_TRIGGER_HIGH,
   type BusCodeItem,
   type BusConfigItem,
   type BusRuleItem,
@@ -188,24 +191,37 @@ export const useBusStore = create<BusStoreState>()(
             payloadText: hexToAsciiOrHex(c.h, c.e),
           }));
 
-          const rules: BusRuleItem[] = snapshot.rules.map((r) => ({
-            ruleId: r.id,
-            label: prevRuleLabels.get(r.id) ?? `قانون #${r.id}`,
-            busId: r.b,
-            codeId: r.c,
-            enabled: (r.f & 0x01) !== 0,
-            actionKind: toBusRuleActionKind(String(r.k)),
-            targetId: r.t,
-            actionParam: r.v,
-            delaySec: r.d,
-            logicOr: r.cl !== 0,
-            conditions: (r.cd ?? []).map(([sourcePin, op, value, maxValue]) => ({
-              sourcePin,
-              op,
-              value,
-              maxValue,
-            })),
-          }));
+          const rules: BusRuleItem[] = snapshot.rules.map((r) => {
+            const rule: BusRuleItem = {
+              ruleId: r.id,
+              label: prevRuleLabels.get(r.id) ?? `قانون #${r.id}`,
+              busId: r.b,
+              codeId: r.c,
+              enabled: (r.f & 0x01) !== 0,
+              actionKind: toBusRuleActionKind(String(r.k)),
+              targetId: r.t,
+              actionParam: r.v,
+              delaySec: r.d,
+              logicOr: r.cl !== 0,
+              conditions: (r.cd ?? []).map(([sourcePin, op, value, maxValue]) => ({
+                sourcePin,
+                op,
+                value,
+                maxValue,
+              })),
+            };
+
+            if (r.b === BUS_ID_PIN_TRIGGER) {
+              rule.triggerMode =
+                (r.f & BUS_RULE_FLAG_TRIGGER_ANY) !== 0
+                  ? "any"
+                  : (r.f & BUS_RULE_FLAG_TRIGGER_HIGH) !== 0
+                    ? "high"
+                    : "low";
+            }
+
+            return rule;
+          });
 
           return { buses, codes, rules };
         }),

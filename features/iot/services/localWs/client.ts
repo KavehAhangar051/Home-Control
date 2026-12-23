@@ -44,6 +44,16 @@ export const sendLocalWsBinaryFrame = (frame: Uint8Array): boolean => {
   }
 };
 
+export interface IrLearnedEventPayload {
+  busId: number;
+  encoding: 4 | 5; // 4=IrNec, 5=IrRaw
+  hex: string;
+}
+
+type IrLearnedCallback = (payload: IrLearnedEventPayload) => void;
+
+const irLearnedCallbacks = new Set<IrLearnedCallback>();
+
 export const onLocalStateUpdate = (callback: StateCallback) => {
   stateCallbacks.add(callback);
 
@@ -54,4 +64,16 @@ export const onLocalStateUpdate = (callback: StateCallback) => {
 
 export const dispatchLocalState = (pin: string, state: boolean) => {
   for (const callback of stateCallbacks) callback(pin, state);
+};
+
+export const onIrLearned = (callback: IrLearnedCallback) => {
+  irLearnedCallbacks.add(callback);
+
+  return () => {
+    irLearnedCallbacks.delete(callback);
+  };
+};
+
+export const dispatchIrLearned = (payload: IrLearnedEventPayload) => {
+  for (const callback of irLearnedCallbacks) callback(payload);
 };
