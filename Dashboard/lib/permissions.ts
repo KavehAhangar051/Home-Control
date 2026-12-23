@@ -10,13 +10,7 @@ import {
   requestAndroidPermission,
   showAndroidNotification,
 } from "@/lib/capacitor/android-permissions";
-import {
-  checkIosVoicePermissions,
-  type IosVoicePermissionStatus,
-  isIosNativeRuntime,
-  openIosAppSettings,
-  requestIosVoicePermissions,
-} from "@/lib/capacitor/ios-speech-recognition";
+import { isIosNativeRuntime, openIosAppSettings } from "@/lib/capacitor/ios-runtime";
 import { debugLog } from "@/lib/debug";
 import { isHapticsSupported, triggerHaptic } from "@/lib/haptics";
 import { isWakeLockSupported } from "@/lib/hooks/use-wake-lock";
@@ -26,12 +20,7 @@ import { readKvSync, removeKv, writeKvSync } from "@/lib/localDb/indexedKv";
 const DASHBOARD_CONSENT_COOKIE = "hc_permissions_consent_v1";
 const CONSENT_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
-export type DashboardPermissionId =
-  | "storage"
-  | "microphone"
-  | "audio"
-  | "notifications"
-  | "wakeLock";
+export type DashboardPermissionId = "storage" | "audio" | "notifications" | "wakeLock";
 
 export type PermissionStateStatus = "granted" | "prompt" | "denied" | "unsupported";
 
@@ -58,7 +47,6 @@ export interface RequestPermissionsResult {
 
 export const DEFAULT_PERMISSION_SELECTION: PermissionSelectionMap = {
   storage: true,
-  microphone: true,
   audio: true,
   notifications: true,
   wakeLock: false,
@@ -255,95 +243,6 @@ async function probeStoragePermission(): Promise<DashboardPermissionSnapshot> {
   return { id: "storage", status: "prompt" };
 }
 
-function formatNativeVoicePermissionStatus(status: IosVoicePermissionStatus): string {
-  switch (status) {
-    case "granted":
-      return "مجاز";
-    case "denied":
-      return "ردشده";
-    case "prompt":
-      return "درخواست‌نشده";
-    default:
-      return "پشتیبانی‌نشده";
-  }
-}
-
-function getIosVoicePermissionSnapshot(permissions: {
-  microphone: IosVoicePermissionStatus;
-  speechRecognition: IosVoicePermissionStatus;
-}): DashboardPermissionSnapshot {
-  const { microphone, speechRecognition } = permissions;
-
-  const status: PermissionStateStatus =
-    microphone === "denied" || speechRecognition === "denied"
-      ? "denied"
-      : microphone === "granted" && speechRecognition === "granted"
-        ? "granted"
-        : microphone === "unsupported" || speechRecognition === "unsupported"
-          ? "unsupported"
-          : "prompt";
-
-  return {
-    id: "microphone",
-    status,
-    detail: `میکروفون: ${formatNativeVoicePermissionStatus(microphone)} · تشخیص گفتار: ${formatNativeVoicePermissionStatus(speechRecognition)}`,
-  };
-}
-
-async function probeMicrophonePermission(
-  androidStatus: AndroidPermissionStatus = "unsupported",
-): Promise<DashboardPermissionSnapshot> {
-  if (isAndroidNativeRuntime()) {
-    if (androidStatus !== "unsupported") {
-      return {
-        id: "microphone",
-        status: androidStatus,
-        detail: androidStatus === "granted" ? "مجوز میکروفون اندروید فعال است" : undefined,
-      };
-    }
-  }
-
-  if (isIosNativeRuntime()) {
-    const nativePermissions = await checkIosVoicePermissions();
-
-    if (nativePermissions) return getIosVoicePermissionSnapshot(nativePermissions);
-  }
-
-  if (typeof navigator === "undefined") {
-    return { id: "microphone", status: "unsupported" };
-  }
-
-  const hasSpeechOrMedia =
-    Boolean(navigator.mediaDevices?.getUserMedia) ||
-    "SpeechRecognition" in window ||
-    "webkitSpeechRecognition" in window;
-
-  if (!hasSpeechOrMedia) {
-    return { id: "microphone", status: "unsupported" };
-  }
-
-  if (navigator.permissions?.query) {
-    try {
-      // SAFETY: This browser-supported permission descriptor is feature-checked above; Safari/WebView may reject it.
-      const status = await navigator.permissions.query({
-        name: "microphone" as PermissionName,
-      });
-
-      return { id: "microphone", status: status.state };
-    } catch {
-      // Safari/WebView may throw for "microphone" in permissions.query; fall back to prompt
-    }
-  }
-
-  const saved = readDashboardConsent();
-
-  if (saved?.permissions.microphone) {
-    return { id: "microphone", status: "granted", detail: "تاییدشده در راه‌اندازی" };
-  }
-
-  return { id: "microphone", status: "prompt" };
-}
-
 function probeAudioPermission(): DashboardPermissionSnapshot {
   if (typeof window === "undefined") {
     return { id: "audio", status: "unsupported" };
@@ -433,14 +332,10 @@ export function probeAllDashboardPermissions(): Promise<
       androidPermissionsPromise,
     ]);
 
-    const [microphone, notifications] = await Promise.all([
-      probeMicrophonePermission(androidPermissions?.microphone),
-      probeNotificationsPermission(androidPermissions?.notifications),
-    ]);
+    const notifications = await probeNotificationsPermission(androidPermissions?.notifications);
 
     return {
       storage,
-      microphone,
       audio: probeAudioPermission(),
       notifications,
       wakeLock: probeWakeLockPermission(),
@@ -470,48 +365,6 @@ async function requestStoragePersistence(): Promise<boolean> {
   }
 
   return true;
-}
-
-async function requestMicrophoneAccess(): Promise<PermissionStateStatus> {
-  if (isAndroidNativeRuntime()) {
-    // Native SpeechRecognizer captures audio directly; do not request a second WebView getUserMedia grant.
-    return requestAndroidPermission("microphone");
-  }
-
-  if (isIosNativeRuntime()) {
-    const nativePermissions = await requestIosVoicePermissions();
-
-    return nativePermissions
-      ? getIosVoicePermissionSnapshot(nativePermissions).status
-      : "unsupported";
-  }
-
-  if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-    return "unsupported";
-  }
-
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-
-    // Immediately stop microphone capture tracks once permission is obtained
-    for (const track of stream.getTracks()) {
-      track.stop();
-    }
-
-    return "granted";
-  } catch (error) {
-    if (error instanceof DOMException) {
-      if (error.name === "NotAllowedError" || error.name === "PermissionDeniedError") {
-        return "denied";
-      }
-
-      if (error.name === "NotFoundError" || error.name === "NotSupportedError") {
-        return "unsupported";
-      }
-    }
-
-    return "denied";
-  }
 }
 
 async function requestNotificationAccess(): Promise<PermissionStateStatus> {
@@ -563,44 +416,28 @@ export async function requestSelectedDashboardPermissions(
 
   const storagePromise = requestStoragePersistence();
 
-  const requestMicrophone = () =>
-    mode === "all" && selection.microphone ? requestMicrophoneAccess() : Promise.resolve(null);
-
   const requestNotifications = () =>
     mode === "all" && selection.notifications ? requestNotificationAccess() : Promise.resolve(null);
 
   const requestPlatformPermissions = async () => {
-    if (isAndroidNativeRuntime()) {
-      const micResult = await requestMicrophone();
-      const notificationResult = await requestNotifications();
+    const notificationResult = await requestNotifications();
 
-      return { micResult, notificationResult };
-    }
-
-    const [micResult, notificationResult] = await Promise.all([
-      requestMicrophone(),
-      requestNotifications(),
-    ]);
-
-    return { micResult, notificationResult };
+    return { notificationResult };
   };
 
   if (mode === "all") {
     usePreferencesStore.getState().setWakeLockEnabled(Boolean(selection.wakeLock));
   }
 
-  // Android presents native permission sheets sequentially; avoid overlapping
-  // microphone and notification requests from the same Activity.
   const [storagePersisted, permissionResults] = await Promise.all([
     storagePromise,
     requestPlatformPermissions(),
   ]);
 
-  const { micResult, notificationResult } = permissionResults;
+  const { notificationResult } = permissionResults;
 
   const initialStatuses = await probeAllDashboardPermissions();
 
-  const effectiveMicStatus = micResult ?? initialStatuses.microphone.status;
   const effectiveNotifStatus = notificationResult ?? initialStatuses.notifications.status;
 
   const consent: DashboardConsentRecord = {
@@ -609,8 +446,6 @@ export async function requestSelectedDashboardPermissions(
     mode,
     permissions: {
       storage: true,
-      microphone:
-        mode === "all" && Boolean(selection.microphone) && effectiveMicStatus === "granted",
       audio: Boolean(selection.audio),
       notifications:
         mode === "all" && Boolean(selection.notifications) && effectiveNotifStatus === "granted",
@@ -626,10 +461,6 @@ export async function requestSelectedDashboardPermissions(
       status: "granted",
       detail: storagePersisted ? "حافظه پایدار تایید شد" : "کوکی رضایت ذخیره شد",
     },
-    microphone: {
-      ...initialStatuses.microphone,
-      status: effectiveMicStatus,
-    },
     audio: probeAudioPermission(),
     notifications: {
       id: "notifications",
@@ -639,10 +470,6 @@ export async function requestSelectedDashboardPermissions(
   };
 
   const blockedIds: DashboardPermissionId[] = [];
-
-  if (mode === "all" && selection.microphone && statuses.microphone.status === "denied") {
-    blockedIds.push("microphone");
-  }
 
   if (mode === "all" && selection.notifications && statuses.notifications.status === "denied") {
     blockedIds.push("notifications");

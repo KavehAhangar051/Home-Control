@@ -5,7 +5,6 @@ import {
   executeVoiceCommandFromCandidates,
   matchWakeWord,
 } from "../components/MasterHeader/VoiceCommandButton/utils.ts";
-import { buildSpeechRecognitionAlternatives } from "../features/iot/hooks/voiceRecognitionHelpers.ts";
 import {
   areVoiceWordsEquivalent,
   buildConsonantSkeleton,
@@ -136,17 +135,6 @@ describe("Offline Persian voice fallback recovery & matching layer", () => {
     });
     assert.equal(exactRejected.matched, false);
     assert.equal(calls.length, 0);
-
-    const alternatives = buildSpeechRecognitionAlternatives({
-      results: {
-        length: 1,
-        0: {
-          isFinal: true,
-          0: { transcript: "چراغروشن" },
-        },
-      },
-    });
-    assert.deepEqual(alternatives, ["چراغروشن", "چراغ روشن"]);
 
     const wake = matchWakeWord("هیخونه چراغ روشن", "هی خانه");
     assert.equal(wake.matched, true);
