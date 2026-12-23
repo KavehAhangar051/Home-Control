@@ -774,6 +774,28 @@ public class AlwaysOnOrchestratorTest {
     }
 
     private static final class FakeAsrBackend implements TinyAsrEngineBackend {
+        @Override
+        public long startSessionWithBias(
+                String langs,
+                String startLang,
+                int beam,
+                boolean lowCpu,
+                String[] biasPhrases,
+                float biasWeight
+        ) {
+            return startSession(langs, startLang, beam, lowCpu);
+        }
+
+        @Override
+        public int engineVersion() {
+            return 8;
+        }
+
+        @Override
+        public int pinToBigCores() {
+            return 0;
+        }
+
         String pushJson = "[]";
         String finishJson = "[]";
         int startCalls = 0;
