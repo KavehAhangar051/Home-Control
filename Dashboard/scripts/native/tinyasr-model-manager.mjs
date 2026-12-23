@@ -362,6 +362,9 @@ public final class TinyAsrSimulationController {
     private volatile PttSessionController pttController = null;
     private volatile boolean pttOnlyMode = false;
     private boolean resumeAlwaysOnAfterPtt = false;
+    private DeviceComputeProfile activeComputeProfile = null;
+    private volatile boolean pendingPinBigCores = false;
+    private volatile int pinnedBigCoresCount = 0;
 
     public TinyAsrSimulationController(Context context) {
         this.appContext = context.getApplicationContext();
@@ -370,6 +373,38 @@ public final class TinyAsrSimulationController {
 
     public TinyAsrModelManager modelManager() {
         return modelManager;
+    }
+
+    public synchronized DeviceComputeProfile currentComputeProfile() {
+        if (activeComputeProfile == null) {
+            activeComputeProfile = DeviceComputeProfileResolver.resolve(
+                    DeviceHardwareProbe.probe(appContext),
+                    DeviceComputeProfileStore.loadPreset(appContext),
+                    DeviceComputeProfileStore.loadBenchmarkedThreads(appContext)
+            );
+        }
+        return activeComputeProfile;
+    }
+
+    public synchronized void updateComputePreset(String presetName) {
+        PerformancePreset preset = DeviceComputeProfileStore.parsePreset(presetName);
+        DeviceComputeProfileStore.savePreset(appContext, preset);
+        DeviceComputeProfile refreshed = DeviceComputeProfileResolver.resolve(
+                DeviceHardwareProbe.probe(appContext),
+                preset,
+                DeviceComputeProfileStore.loadBenchmarkedThreads(appContext)
+        );
+        activeComputeProfile = refreshed;
+        if (orchestrator != null) {
+            orchestrator.setDecodeParams(refreshed.alwaysOnBeam(), refreshed.lowCpu());
+        }
+        if (pttController != null) {
+            pttController.setDecodeParams(refreshed.pttBeam(), refreshed.lowCpu());
+        }
+    }
+
+    public int pinnedBigCoresCount() {
+        return pinnedBigCoresCount;
     }
 
     public synchronized boolean isRunning() {
@@ -480,6 +515,11 @@ public final class TinyAsrSimulationController {
             throw new TinyAsrUnavailableException("vad_model_not_installed", "silero_vad.onnx is not installed");
         }
 
+        DeviceComputeProfile profile = DeviceComputeProfileResolver.resolve(
+                DeviceHardwareProbe.probe(appContext),
+                DeviceComputeProfileStore.loadPreset(appContext),
+                DeviceComputeProfileStore.loadBenchmarkedThreads(appContext)
+        );
         byte[] asrBytes = modelManager.readVerifiedBytes(
                 TinyAsrModelSpec.MODEL_FILE,
                 TinyAsrModelManager.MAX_ASR_BYTES
@@ -499,7 +539,7 @@ public final class TinyAsrSimulationController {
                     TinyAsrModelSpec.EXPECTED_SHA256,
                     vadBytes,
                     null,
-                    TinyAsrModelSpec.DEFAULT_THREADS
+                    alwaysOn ? profile.alwaysOnThreads() : profile.pttThreads()
             );
         } catch (RuntimeException error) {
             newVad.close();
@@ -541,9 +581,12 @@ public final class TinyAsrSimulationController {
                         fakeSink
                 );
                 newOrchestrator.configureWakeWord(wakeConfig);
+                newOrchestrator.setDecodeParams(profile.alwaysOnBeam(), profile.lowCpu());
                 newOrchestrator.start();
             }
-            this.pttController = new PttSessionController(newAsr, guard, fakeSink);
+            PttSessionController newPtt = new PttSessionController(newAsr, guard, fakeSink);
+            newPtt.setDecodeParams(profile.pttBeam(), profile.lowCpu());
+            this.pttController = newPtt;
         } catch (RuntimeException error) {
             if (newDetector != null) {
                 newDetector.release();
@@ -560,6 +603,9 @@ public final class TinyAsrSimulationController {
         this.asrEngine = newAsr;
         this.wakeDetector = newDetector;
         this.orchestrator = newOrchestrator;
+        this.activeComputeProfile = profile;
+        this.pendingPinBigCores = profile.pinToBigCores();
+        this.pinnedBigCoresCount = 0;
         this.framesProcessed = 0L;
     }
 
@@ -571,6 +617,18 @@ public final class TinyAsrSimulationController {
     }
 
     private void runLoop() {
+        // sched_setaffinity(0) pins the calling thread only, so pin here on TinyAsrSimLoop.
+        if (pendingPinBigCores) {
+            pendingPinBigCores = false;
+            TinyAsrEngine engineForPin = this.asrEngine;
+            if (engineForPin != null) {
+                try {
+                    pinnedBigCoresCount = engineForPin.pinToBigCores();
+                } catch (RuntimeException ignored) {
+                    pinnedBigCoresCount = 0;
+                }
+            }
+        }
         AudioFrame reusable = new AudioFrame(FRAME_SAMPLES);
         try {
             while (!stopRequested.get()) {
@@ -920,6 +978,19 @@ public final class TinyAsrSimulationPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setComputePreset(PluginCall call) {
+        String preset = call.getString("preset", "AUTO");
+        ioExecutor.execute(() -> {
+            try {
+                controller.updateComputePreset(preset);
+                call.resolve(buildStatusObject());
+            } catch (Exception error) {
+                call.reject(error.getMessage(), "compute_preset_failed", error);
+            }
+        });
+    }
+
+    @PluginMethod
     public void stopPtt(PluginCall call) {
         ioExecutor.execute(() -> {
             try {
@@ -1013,6 +1084,21 @@ public final class TinyAsrSimulationPlugin extends Plugin {
         obj.put("vadModel", vadObj);
         obj.put("wakeWord", wakeObj);
         obj.put("speakerVerification", speakerPlaceholder);
+        DeviceComputeProfile computeProfile = controller.currentComputeProfile();
+        JSObject computeObj = new JSObject();
+        computeObj.put("preset", computeProfile.preset().name());
+        computeObj.put("socTier", computeProfile.socTier());
+        computeObj.put("alwaysOnThreads", computeProfile.alwaysOnThreads());
+        computeObj.put("pttThreads", computeProfile.pttThreads());
+        computeObj.put("alwaysOnBeam", computeProfile.alwaysOnBeam());
+        computeObj.put("pttBeam", computeProfile.pttBeam());
+        computeObj.put("lowCpu", computeProfile.lowCpu());
+        computeObj.put("pinToBigCores", computeProfile.pinToBigCores());
+        computeObj.put("pinnedBigCoresCount", controller.pinnedBigCoresCount());
+        computeObj.put("maxWakeWindowMs", computeProfile.maxWakeWindowMs());
+        computeObj.put("commandWindowMs", computeProfile.commandWindowMs());
+        computeObj.put("benchmarkedThreads", computeProfile.benchmarkedThreads());
+        obj.put("computeProfile", computeObj);
         obj.put("simulatedProposals", proposals);
         return obj;
     }
