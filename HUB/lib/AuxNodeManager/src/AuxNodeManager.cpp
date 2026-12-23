@@ -1,4 +1,5 @@
 #include "AuxNodeManager.h"
+#include <Optimization/PsramAlloc.h>
 #include <Utilities/FixedJsonWriter.h>
 #include <Utilities/logging.h>
 #include <cstdio>
@@ -27,7 +28,13 @@ const char* chipTypeLabel(AuxChipType chip) {
 } // namespace
 
 AuxNodeManager::AuxNodeManager() {
+  _nodes = static_cast<AuxNodeConfig*>(uniuno::psramPreferMalloc(sizeof(AuxNodeConfig) * MAX_AUX_NODES));
   clearAllNodes();
+}
+
+AuxNodeManager::~AuxNodeManager() {
+  uniuno::psramFree(_nodes);
+  _nodes = nullptr;
 }
 
 bool AuxNodeManager::addNode(uint8_t nodeId, const uint8_t mac[6], uint8_t pinCapacity, AuxChipType chipType,
@@ -36,6 +43,7 @@ bool AuxNodeManager::addNode(uint8_t nodeId, const uint8_t mac[6], uint8_t pinCa
     WARNINGF("[AuxNodeManager] Invalid nodeId %u (expected 1..%d).", nodeId, MAX_AUX_NODES);
     return false;
   }
+  if (_nodes == nullptr) return false;
   if (!isValidUnicastMac(mac)) {
     WARNING("[AuxNodeManager] Rejected invalid or non-unicast MAC address.");
     return false;
@@ -102,7 +110,7 @@ bool AuxNodeManager::upsertNode(uint8_t nodeId, const uint8_t mac[6], uint8_t pi
 }
 
 bool AuxNodeManager::removeNodeById(uint8_t nodeId) {
-  if (!isValidAuxNodeId(nodeId)) return false;
+  if (_nodes == nullptr || !isValidAuxNodeId(nodeId)) return false;
   AuxNodeConfig& slot = _nodes[nodeId - 1];
   if (!slot.valid) return false;
 
@@ -139,6 +147,7 @@ bool AuxNodeManager::removeNodeByIdOrMac(uint8_t nodeId, const uint8_t* mac, uin
 }
 
 void AuxNodeManager::clearAllNodes() {
+  if (_nodes == nullptr) return;
   for (int i = 0; i < MAX_AUX_NODES; ++i) {
     _nodes[i].reset();
   }
@@ -153,13 +162,13 @@ bool AuxNodeManager::hasMac(const uint8_t mac[6]) const {
 }
 
 const AuxNodeConfig* AuxNodeManager::getNodeById(uint8_t nodeId) const {
-  if (!isValidAuxNodeId(nodeId)) return nullptr;
+  if (_nodes == nullptr || !isValidAuxNodeId(nodeId)) return nullptr;
   const AuxNodeConfig& slot = _nodes[nodeId - 1];
   return slot.valid ? &slot : nullptr;
 }
 
 const AuxNodeConfig* AuxNodeManager::findNodeByMac(const uint8_t mac[6]) const {
-  if (mac == nullptr) return nullptr;
+  if (_nodes == nullptr || mac == nullptr) return nullptr;
   for (int i = 0; i < MAX_AUX_NODES; ++i) {
     if (_nodes[i].valid && macEquals(_nodes[i].mac, mac)) {
       return &_nodes[i];
@@ -174,12 +183,12 @@ uint8_t AuxNodeManager::findNodeIdByMac(const uint8_t mac[6]) const {
 }
 
 const AuxNodeConfig* AuxNodeManager::getNodeBySlot(int slot) const {
-  if (slot < 0 || slot >= MAX_AUX_NODES) return nullptr;
+  if (_nodes == nullptr || slot < 0 || slot >= MAX_AUX_NODES) return nullptr;
   return _nodes[slot].valid ? &_nodes[slot] : nullptr;
 }
 
 bool AuxNodeManager::setNodeOnline(uint8_t nodeId, bool online) {
-  if (!isValidAuxNodeId(nodeId)) return false;
+  if (_nodes == nullptr || !isValidAuxNodeId(nodeId)) return false;
   AuxNodeConfig& slot = _nodes[nodeId - 1];
   if (!slot.valid) return false;
   slot.online = online;
@@ -187,6 +196,7 @@ bool AuxNodeManager::setNodeOnline(uint8_t nodeId, bool online) {
 }
 
 int AuxNodeManager::getActiveCount() const {
+  if (_nodes == nullptr) return 0;
   int count = 0;
   for (int i = 0; i < MAX_AUX_NODES; ++i) {
     if (_nodes[i].valid) ++count;
@@ -200,6 +210,7 @@ void AuxNodeManager::exportConfig(ParseResult& out) const {
   }
   out.auxNodeCount = 0;
   out.auxNodesProvided = true;
+  if (_nodes == nullptr) return;
 
   for (int i = 0; i < MAX_AUX_NODES; ++i) {
     if (!_nodes[i].valid) continue;
@@ -210,6 +221,10 @@ void AuxNodeManager::exportConfig(ParseResult& out) const {
 size_t AuxNodeManager::appendNodesJson(char* outBuf, size_t outBufSize, size_t offset) const {
   uniuno::FixedJsonWriter writer(outBuf, outBufSize, offset);
   writer.appendChar('[');
+  if (_nodes == nullptr) {
+    writer.appendChar(']');
+    return writer.length();
+  }
   bool first = true;
   char macStr[18];
   for (int i = 0; i < MAX_AUX_NODES; ++i) {
@@ -247,7 +262,7 @@ void AuxNodeManager::printStatus() const {
   Serial.printf("  Registered nodes: %d / %d\n", getActiveCount(), MAX_AUX_NODES);
   char macStr[18];
   for (int i = 0; i < MAX_AUX_NODES; ++i) {
-    if (!_nodes[i].valid) continue;
+    if (_nodes == nullptr || !_nodes[i].valid) continue;
     formatMacAddress(_nodes[i].mac, macStr, sizeof(macStr));
     Serial.printf("  [node #%u] name='%s' mac=%s cap=%u chip=%s status=%s\n", _nodes[i].nodeId, _nodes[i].name, macStr,
                   _nodes[i].pinCapacity, chipTypeLabel(_nodes[i].chipType), _nodes[i].online ? "ONLINE" : "OFFLINE");

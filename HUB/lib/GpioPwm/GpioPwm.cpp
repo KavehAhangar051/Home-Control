@@ -5,6 +5,13 @@
 #include <esp_arduino_version.h>
 #endif
 
+#if defined(ESP32) && __has_include(<driver/ledc.h>) && !defined(UNIUNO_NATIVE_TEST)
+#include <driver/ledc.h>
+#define GPIO_PWM_HAS_HW_FADE 1
+#else
+#define GPIO_PWM_HAS_HW_FADE 0
+#endif
+
 #if GPIO_PWM_DIRECT_REG_CLASSIC
 #include <soc/ledc_struct.h>
 #endif
@@ -257,6 +264,52 @@ void GpioPwm::end() {
 #endif
   _lastHwDuty = HW_DUTY_UNSET;
   _attached = false;
+}
+
+bool GpioPwm::startHardwareFade(uint16_t targetValue, uint32_t durationMs) {
+#if GPIO_PWM_HAS_HW_FADE
+  if (UNLIKELY(!_attached || _channel < 0 || durationMs == 0UL)) {
+    return false;
+  }
+
+  static bool s_fadeFuncInstalled = false;
+  if (UNLIKELY(!s_fadeFuncInstalled)) {
+    const esp_err_t installErr = ledc_fade_func_install(0);
+    if (installErr != ESP_OK && installErr != ESP_ERR_INVALID_STATE) {
+      return false;
+    }
+    s_fadeFuncInstalled = true;
+  }
+
+  const uint16_t clamped = uniuno::xtensa_asm::asm_clamp_u16(static_cast<int32_t>(targetValue), 0, _maxDuty);
+  const uint16_t hwDuty = uniuno::xtensa_asm::asm_active_low_duty(clamped, _maxDuty, _activeHigh);
+#if defined(SOC_LEDC_SUPPORT_HS_MODE) && SOC_LEDC_SUPPORT_HS_MODE
+  const ledc_mode_t mode = (_channel < 8) ? LEDC_HIGH_SPEED_MODE : LEDC_LOW_SPEED_MODE;
+  const ledc_channel_t ch = static_cast<ledc_channel_t>(_channel & 0x07);
+#else
+  const ledc_mode_t mode = LEDC_LOW_SPEED_MODE;
+  const ledc_channel_t ch = static_cast<ledc_channel_t>(_channel);
+#endif
+  const int maxTimeMs = (durationMs > 0x7FFFFFFFUL) ? 0x7FFFFFFF : static_cast<int>(durationMs);
+  if (ledc_set_fade_with_time(mode, ch, static_cast<uint32_t>(hwDuty), maxTimeMs) != ESP_OK) {
+    return false;
+  }
+  if (ledc_fade_start(mode, ch, LEDC_FADE_NO_WAIT) != ESP_OK) {
+    return false;
+  }
+
+  _value = clamped;
+  if (clamped > 0U) {
+    _lastNonZeroValue = clamped;
+  }
+  // Invalidate cached register duty so any manual setValue()/end() immediately overrides the silicon ramp.
+  _lastHwDuty = HW_DUTY_UNSET;
+  return true;
+#else
+  (void)targetValue;
+  (void)durationMs;
+  return false;
+#endif
 }
 
 HOT_PATH GPIO_PWM_IRAM void GpioPwm::updateHardware() {

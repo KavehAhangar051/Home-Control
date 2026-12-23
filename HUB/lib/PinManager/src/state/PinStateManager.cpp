@@ -341,6 +341,14 @@ bool PinStateManager::setPinAnalogValue(int pin, uint16_t value) {
   return setEntryAnalogValue(_registry.getEntryByPin(pin), value);
 }
 
+bool PinStateManager::startPinAnalogFade(int pin, uint16_t targetValue, uint32_t durationMs) {
+  PinEntry* entry = _registry.getEntryByPin(pin);
+  if (UNLIKELY(!entry || !entry->active || entry->isVirtual || !entry->hasPwm)) {
+    return false;
+  }
+  return entry->pwm.startHardwareFade(targetValue, durationMs);
+}
+
 bool PinStateManager::setAnalogValueById(const char* id, uint16_t value) {
   return setEntryAnalogValue(_registry.getEntryByIndex(_registry.findById(id)), value);
 }

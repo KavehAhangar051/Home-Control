@@ -257,11 +257,7 @@
 /// FastFunction inline SBO buffer (48B inline = exact 64B power-of-2 object on ESP32-S3-N16R8, fits 12 pointers
 /// with zero heap allocation; 16B = 32B object on ESP32 Classic)
 #ifndef ACHAEMENID_CALLBACK_SBO_BYTES
-#if ACHAEMENID_TARGET_ESP32S3
-#define ACHAEMENID_CALLBACK_SBO_BYTES 48
-#else
 #define ACHAEMENID_CALLBACK_SBO_BYTES 16
-#endif
 #endif
 
 /// Inline capacity for AsyncMqttClient user callback vectors

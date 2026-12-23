@@ -83,6 +83,7 @@ public:
   bool setStateById(const char* id, bool state);
   bool setPinAnalogValue(int pin, uint16_t value);
   bool setAnalogValueById(const char* id, uint16_t value);
+  bool startPinAnalogFade(int pin, uint16_t targetValue, uint32_t durationMs);
   bool readAnalogInputNow(int pin, AdcSampleResult& outResult);
   bool injectVirtualInputState(int pin, bool state, unsigned long& outDurationSec, RuleConfig& outRule);
   bool injectVirtualAnalogInput(int pin, uint16_t rawValue, AnalogInputChange& outChange, RuleConfig& outRule);
