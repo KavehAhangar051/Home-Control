@@ -126,12 +126,7 @@ export interface AndroidDiscoveredEspHost {
 export type AndroidAlwaysOnVoiceSensitivity = "quiet" | "balanced" | "noisy";
 
 export type AndroidAlwaysOnVoiceStatus =
-  | "stopped"
-  | "starting"
-  | "listening"
-  | "paused"
-  | "battery_paused"
-  | "error";
+  "stopped" | "starting" | "listening" | "paused" | "battery_paused" | "error";
 
 export interface AndroidAlwaysOnVoiceConfig {
   continueWhenAppClosed?: boolean;
@@ -186,70 +181,8 @@ interface AndroidRuntimePermissionsPlugin {
     eventName: "networkChanged",
     listenerFunc: (info: AndroidLocalNetworkInfo) => void,
   ): Promise<{ remove: () => Promise<void> }>;
-  addListener(
-    eventName: "speechRecognitionPartialResult" | "speechRecognitionResult",
-    listenerFunc: (event: {
-      transcript: string;
-      alternatives?: string[];
-      sessionId: number;
-    }) => void,
-  ): Promise<{ remove: () => Promise<void> }>;
-  addListener(
-    eventName: "speechRecognitionError",
-    listenerFunc: (event: { code: number; error: string; sessionId: number }) => void,
-  ): Promise<{ remove: () => Promise<void> }>;
-  addListener(
-    eventName: "speechModelStateChanged",
-    listenerFunc: (event: AndroidSpeechModelStateEvent) => void,
-  ): Promise<{ remove: () => Promise<void> }>;
-  addListener(
-    eventName: "alwaysOnVoiceTranscript",
-    listenerFunc: (event: AndroidAlwaysOnTranscriptEvent) => void,
-  ): Promise<{ remove: () => Promise<void> }>;
-  addListener(
-    eventName: "alwaysOnVoiceStateChanged",
-    listenerFunc: (event: AndroidAlwaysOnStateEvent) => void,
-  ): Promise<{ remove: () => Promise<void> }>;
   checkPermissions(): Promise<Record<AndroidPermissionAlias, string>>;
   requestPermission(options: { alias: AndroidPermissionAlias }): Promise<{ status: string }>;
-  isSpeechRecognitionAvailable(): Promise<{ available: boolean }>;
-  getSherpaModelsState(): Promise<AndroidSherpaModelsState>;
-  pickSherpaModel(options: { activate?: boolean }): Promise<SherpaImportResult>;
-  pickSherpaModelFolder(options: { activate?: boolean }): Promise<SherpaImportResult>;
-  setActiveSherpaModel(options: { modelId: string }): Promise<AndroidSherpaModelsState>;
-  deleteSherpaModel(options: { modelId: string }): Promise<AndroidSherpaModelsState>;
-  setSpeechEngine(options: { engine: AndroidSpeechEngine }): Promise<AndroidSherpaModelsState>;
-  getSileroVadState(): Promise<AndroidSileroVadState>;
-  pickSileroVadModel(): Promise<
-    { cancelled: true } | (AndroidSileroVadState & { cancelled: false })
-  >;
-  deleteSileroVadModel(): Promise<AndroidSileroVadState>;
-  getSpeechModels(): Promise<AndroidSpeechModelsState>;
-  warmupSpeechModel(options?: {
-    force?: boolean;
-    useGrammarBias?: boolean;
-    grammarPhrases?: string[];
-  }): Promise<AndroidSpeechModelStateEvent>;
-  pickSpeechModel(options?: { activate?: boolean }): Promise<AndroidSpeechModelImportResult>;
-  pickSpeechModelFolder(options?: { activate?: boolean }): Promise<AndroidSpeechModelImportResult>;
-  setActiveSpeechModel(options: { modelId: string }): Promise<{ activeModelId: string }>;
-  deleteSpeechModel(options: { modelId: string }): Promise<AndroidSpeechModelsState>;
-  startSpeechRecognition(options: {
-    language: string;
-    sessionId: number;
-    contextualPhrases?: string[];
-    grammarPhrases?: string[];
-    useGrammarBias?: boolean;
-  }): Promise<{ started: boolean; sessionId: number }>;
-  stopSpeechRecognition(): Promise<{ transcript: string; alternatives?: string[] }>;
-  cancelSpeechRecognition(): Promise<{ cancelled: boolean }>;
-  startAlwaysOnVoice(
-    options?: AndroidAlwaysOnVoiceConfig,
-  ): Promise<{ started: boolean; running: boolean; status: AndroidAlwaysOnVoiceStatus }>;
-  stopAlwaysOnVoice(): Promise<{ stopped: boolean; running: boolean }>;
-  getAlwaysOnVoiceState(): Promise<AndroidAlwaysOnVoiceState>;
-  updateAlwaysOnVoiceConfig(options: AndroidAlwaysOnVoiceConfig): Promise<{ updated: boolean }>;
-  drainPendingAlwaysOnTranscripts(): Promise<{ events: AndroidAlwaysOnTranscriptEvent[] }>;
   isIgnoringBatteryOptimizations(): Promise<{ ignored: boolean }>;
   requestBatteryOptimizationExemption(): Promise<{ opened: boolean; ignored: boolean }>;
   openOemBackgroundSettings(): Promise<{ opened: boolean }>;
@@ -332,119 +265,88 @@ export async function openAndroidAppSettings(): Promise<boolean> {
   }
 }
 
-function requireAndroidSpeechRuntime() {
-  if (!isAndroidNativeRuntime()) {
-    throw new Error("مدیریت مدل گفتار فقط در اپ اندروید در دسترس است.");
-  }
-}
+// Legacy Android voice (Vosk, Sherpa, Silero, always-on) was removed natively in Phase 8A.
+// These exports keep their signatures for the Web/iOS UIs (removed in Phase 8B) but never call the native bridge.
+// Reads return disabled defaults; mutations throw "legacy_voice_removed".
 
 export async function getAndroidSherpaModelsState(): Promise<AndroidSherpaModelsState> {
-  if (!isAndroidNativeRuntime()) return { activeEngine: "vosk", models: [] };
-
-  return AndroidRuntimePermissions.getSherpaModelsState();
+  return { activeEngine: "vosk", models: [], supportsRecognition: false };
 }
 
-export async function pickAndroidSherpaModel(options: { activate?: boolean } = {}) {
-  requireAndroidSpeechRuntime();
-  const result = await AndroidRuntimePermissions.pickSherpaModel(options);
-
-  return "cancelled" in result ? null : result;
+export async function pickAndroidSherpaModel(
+  _options: { activate?: boolean } = {},
+): Promise<SherpaImportResult> {
+  return { cancelled: true };
 }
 
-export async function pickAndroidSherpaModelFolder(options: { activate?: boolean } = {}) {
-  requireAndroidSpeechRuntime();
-  const result = await AndroidRuntimePermissions.pickSherpaModelFolder(options);
-
-  return "cancelled" in result ? null : result;
+export async function pickAndroidSherpaModelFolder(
+  _options: { activate?: boolean } = {},
+): Promise<SherpaImportResult> {
+  return { cancelled: true };
 }
 
-export async function setAndroidActiveSherpaModel(modelId: string) {
-  requireAndroidSpeechRuntime();
-
-  return AndroidRuntimePermissions.setActiveSherpaModel({ modelId });
+export async function setAndroidActiveSherpaModel(
+  _modelId: string,
+): Promise<AndroidSherpaModelsState> {
+  throw new Error("legacy_voice_removed");
 }
 
-export async function deleteAndroidSherpaModel(modelId: string) {
-  requireAndroidSpeechRuntime();
-
-  return AndroidRuntimePermissions.deleteSherpaModel({ modelId });
+export async function deleteAndroidSherpaModel(
+  _modelId: string,
+): Promise<AndroidSherpaModelsState> {
+  throw new Error("legacy_voice_removed");
 }
 
-export async function setAndroidSpeechEngine(engine: AndroidSpeechEngine) {
-  requireAndroidSpeechRuntime();
-
-  return AndroidRuntimePermissions.setSpeechEngine({ engine });
+export async function setAndroidSpeechEngine(
+  _engine: AndroidSpeechEngine,
+): Promise<AndroidSherpaModelsState> {
+  throw new Error("legacy_voice_removed");
 }
 
 export async function getAndroidSileroVadState(): Promise<AndroidSileroVadState> {
-  if (!isAndroidNativeRuntime()) return { installed: false, source: "none", sizeBytes: 0 };
-
-  return AndroidRuntimePermissions.getSileroVadState();
+  return { installed: false, source: "none", sizeBytes: 0 };
 }
 
 export async function pickAndroidSileroVadModel(): Promise<AndroidSileroVadState | null> {
-  if (!isAndroidNativeRuntime()) return null;
-  const result = await AndroidRuntimePermissions.pickSileroVadModel();
-
-  return result.cancelled ? null : result;
+  return null;
 }
 
 export async function deleteAndroidSileroVadModel(): Promise<AndroidSileroVadState> {
-  if (!isAndroidNativeRuntime()) return { installed: false, source: "none", sizeBytes: 0 };
-
-  return AndroidRuntimePermissions.deleteSileroVadModel();
+  return { installed: false, source: "none", sizeBytes: 0 };
 }
 
 export async function getAndroidSpeechModels(): Promise<AndroidSpeechModelsState> {
-  if (!isAndroidNativeRuntime()) return { models: [], activeModelId: "" };
-
-  return AndroidRuntimePermissions.getSpeechModels();
+  return { models: [], activeModelId: "" };
 }
 
-export async function pickAndroidSpeechModel(options?: {
+export async function pickAndroidSpeechModel(_options?: {
   activate?: boolean;
 }): Promise<AndroidSpeechModelImportResult> {
-  if (!isAndroidNativeRuntime()) {
-    throw new Error("مدیریت مدل گفتار فقط در اپ اندروید در دسترس است.");
-  }
-
-  return AndroidRuntimePermissions.pickSpeechModel(options);
+  return { cancelled: true };
 }
 
-export async function pickAndroidSpeechModelFolder(options?: {
+export async function pickAndroidSpeechModelFolder(_options?: {
   activate?: boolean;
 }): Promise<AndroidSpeechModelImportResult> {
-  if (!isAndroidNativeRuntime()) {
-    throw new Error("مدیریت مدل گفتار فقط در اپ اندروید در دسترس است.");
-  }
-
-  return AndroidRuntimePermissions.pickSpeechModelFolder(options);
+  return { cancelled: true };
 }
 
-export async function setAndroidActiveSpeechModel(modelId: string | null): Promise<void> {
-  if (!isAndroidNativeRuntime()) return;
-  await AndroidRuntimePermissions.setActiveSpeechModel({ modelId: modelId ?? "" });
+export async function setAndroidActiveSpeechModel(_modelId: string | null): Promise<void> {
+  throw new Error("legacy_voice_removed");
 }
 
-export async function warmupAndroidSpeechModel(options?: {
+export async function warmupAndroidSpeechModel(_options?: {
   force?: boolean;
   useGrammarBias?: boolean;
   grammarPhrases?: string[];
 }): Promise<AndroidSpeechModelStateEvent | null> {
-  if (!isAndroidNativeRuntime()) return null;
-
-  try {
-    return await AndroidRuntimePermissions.warmupSpeechModel(options);
-  } catch {
-    return null;
-  }
+  return null;
 }
 
-export async function deleteAndroidSpeechModel(modelId: string): Promise<AndroidSpeechModelsState> {
-  if (!isAndroidNativeRuntime())
-    throw new Error("مدیریت مدل گفتار فقط در اپ اندروید در دسترس است.");
-
-  return AndroidRuntimePermissions.deleteSpeechModel({ modelId });
+export async function deleteAndroidSpeechModel(
+  _modelId: string,
+): Promise<AndroidSpeechModelsState> {
+  throw new Error("legacy_voice_removed");
 }
 
 const DEFAULT_ALWAYS_ON_STATE: AndroidAlwaysOnVoiceState = {
@@ -455,46 +357,20 @@ const DEFAULT_ALWAYS_ON_STATE: AndroidAlwaysOnVoiceState = {
 };
 
 export async function getAndroidAlwaysOnVoiceState(): Promise<AndroidAlwaysOnVoiceState> {
-  if (!isAndroidNativeRuntime()) return DEFAULT_ALWAYS_ON_STATE;
-
-  try {
-    return await AndroidRuntimePermissions.getAlwaysOnVoiceState();
-  } catch {
-    return DEFAULT_ALWAYS_ON_STATE;
-  }
+  return DEFAULT_ALWAYS_ON_STATE;
 }
 
 export async function startAndroidAlwaysOnVoice(
-  options?: AndroidAlwaysOnVoiceConfig,
+  _options?: AndroidAlwaysOnVoiceConfig,
 ): Promise<{ started: boolean; running: boolean; status: AndroidAlwaysOnVoiceStatus }> {
-  if (!isAndroidNativeRuntime()) {
-    throw new Error("گوش دادن همیشگی فقط در اپ اندروید در دسترس است.");
-  }
-
-  return AndroidRuntimePermissions.startAlwaysOnVoice(options);
+  throw new Error("legacy_voice_removed");
 }
 
-export async function stopAndroidAlwaysOnVoice(): Promise<void> {
-  if (!isAndroidNativeRuntime()) return;
-
-  try {
-    await AndroidRuntimePermissions.stopAlwaysOnVoice();
-  } catch {
-    // Ignore on older APK builds where AlwaysOnVoiceService is not yet installed.
-  }
-}
+export async function stopAndroidAlwaysOnVoice(): Promise<void> {}
 
 export async function updateAndroidAlwaysOnVoiceConfig(
-  options: AndroidAlwaysOnVoiceConfig,
-): Promise<void> {
-  if (!isAndroidNativeRuntime()) return;
-
-  try {
-    await AndroidRuntimePermissions.updateAlwaysOnVoiceConfig(options);
-  } catch {
-    // Ignore gracefully on older native APK builds.
-  }
-}
+  _options: AndroidAlwaysOnVoiceConfig,
+): Promise<void> {}
 
 export async function requestAndroidBatteryOptimizationExemption(): Promise<{
   opened: boolean;

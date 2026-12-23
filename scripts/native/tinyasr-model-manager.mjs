@@ -465,10 +465,6 @@ public final class TinyAsrSimulationController {
 
     private void openPipeline(boolean alwaysOn) {
         lastErrorCode = "";
-        if (AlwaysOnVoiceService.isRunning()) {
-            lastErrorCode = "always_on_service_running";
-            throw new IllegalStateException("Stop the always-on voice service before starting the simulation");
-        }
         int permission = ContextCompat.checkSelfPermission(appContext, Manifest.permission.RECORD_AUDIO);
         if (permission != PackageManager.PERMISSION_GRANTED) {
             lastErrorCode = "record_audio_permission_denied";

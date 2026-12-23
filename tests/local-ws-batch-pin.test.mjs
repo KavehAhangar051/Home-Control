@@ -33,14 +33,13 @@ describe("LocalWS batch_state wire payload", () => {
     assert.equal(typeof parsed.actions[0].pin, "number");
   });
 
-  it("coerces batch_state pins to integers in lighting hardwareDispatch and ClosedVoiceDispatch", () => {
-    const lightingSrc = readFileSync(resolve(ROOT, "features/lighting/hardwareDispatch.ts"), "utf8");
-    const closedVoiceSrc = readFileSync(
-      resolve(ROOT, "scripts/native/closed-voice-dispatch.mjs"),
+  // The native ClosedVoiceDispatch half was removed in Phase 8A; only the lighting writer remains.
+  it("coerces batch_state pins to integers in lighting hardwareDispatch", () => {
+    const lightingSrc = readFileSync(
+      resolve(ROOT, "features/lighting/hardwareDispatch.ts"),
       "utf8",
     );
 
     assert.match(lightingSrc, /pin:\s*Number\(action\.pin\)\s*\|\s*0/);
-    assert.match(closedVoiceSrc, /\.put\("pin",\s*item\.getInt\("pin"\)\)/);
   });
 });

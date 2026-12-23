@@ -8,7 +8,6 @@ import { Mic } from "@/components/ui/hugeicons-groups/shell";
 import { Select } from "@/components/ui/select";
 import { useIoTStore } from "@/features/iot";
 import {
-  AndroidRuntimePermissions,
   type AndroidSherpaModelsState,
   type AndroidSileroVadState,
   type AndroidSpeechEngine,
@@ -117,15 +116,7 @@ export function SpeechModelManager() {
     let active = true;
     let removeStateListener: (() => Promise<void>) | null = null;
 
-    void AndroidRuntimePermissions.addListener("speechModelStateChanged", (event) => {
-      if (!active) return;
-
-      setState((prev) => ({
-        ...prev,
-        activeModelId: event.activeModelId || prev.activeModelId,
-        engineStatus: event.status,
-      }));
-    })
+    void Promise.resolve<{ remove: () => Promise<void> }>({ remove: () => Promise.resolve() })
       .then((handle) => {
         if (!active) {
           void handle.remove();
@@ -263,7 +254,7 @@ export function SpeechModelManager() {
         const pick = source === "zip" ? pickAndroidSherpaModel : pickAndroidSherpaModelFolder;
         const next = await pick({ activate: true });
 
-        if (!next) return;
+        if (!next || "cancelled" in next) return;
         await activateSherpa(next);
       } else {
         const pick = source === "zip" ? pickAndroidSpeechModel : pickAndroidSpeechModelFolder;
