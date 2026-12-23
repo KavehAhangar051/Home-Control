@@ -313,6 +313,8 @@ public final class AlwaysOnOrchestrator {
     private long rejectedCommandCount = 0L;
     private long wakeOnlyCount = 0L;
     private long falseWakeFilteredCount = 0L;
+    private int decodeBeam = 1;
+    private boolean decodeLowCpu = false;
 
     public AlwaysOnOrchestrator(
             PreRollRingBuffer preRollRing,
@@ -348,6 +350,11 @@ public final class AlwaysOnOrchestrator {
         this.wakeConfig = config == null ? WakeWordConfig.defaults() : config;
         this.wakeWordDetector.configure(this.wakeConfig);
         this.followUpDeadlineNs = -1L;
+    }
+
+    public synchronized void setDecodeParams(int beam, boolean lowCpu) {
+        this.decodeBeam = Math.max(1, Math.min(4, beam));
+        this.decodeLowCpu = lowCpu;
     }
 
     public synchronized void start() {
@@ -481,8 +488,8 @@ public final class AlwaysOnOrchestrator {
         asrEngine.startSession(
                 TinyAsrModelSpec.DEFAULT_LANGUAGE,
                 TinyAsrModelSpec.DEFAULT_LANGUAGE,
-                TinyAsrModelSpec.DEFAULT_BEAM,
-                TinyAsrModelSpec.DEFAULT_LOW_CPU
+                decodeBeam,
+                decodeLowCpu
         );
         capturePurpose = purpose;
         captureStartedAtNs = timestampNs;
