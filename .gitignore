@@ -51,3 +51,6 @@ silero_vad.onnx
 /public/wasm/render_bounds.mjs
 
 /public/wasm/iot_safety.mjs
+
+/rust/tinyasr-android-bridge/target/
+/rust/tinyasr-android-bridge/out-jniLibs/
