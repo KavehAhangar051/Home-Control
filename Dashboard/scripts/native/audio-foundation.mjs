@@ -664,26 +664,6 @@ final class AudioRecordOwner implements AudioFrameSource {
         return null;
     }
 
-    /** Legacy factory for callers outside the always-on loop (speaker verification, permission plugin). 16 kHz only. */
-    static AudioRecord createRecord(int bufferBytes, AudioManager manager, AtomicBoolean stopRequested) {
-        boolean raw = false;
-        if (Build.VERSION.SDK_INT >= 24 && manager != null) {
-            try {
-                raw = Boolean.parseBoolean(manager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED));
-            } catch (RuntimeException ignored) {}
-        }
-        int[] sources = {MediaRecorder.AudioSource.UNPROCESSED, MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                         MediaRecorder.AudioSource.MIC};
-        for (int i = raw ? 0 : 1; i < sources.length && !stopRequested.get(); i++) {
-            AudioRecord record = buildAndStart(sources[i], SAMPLE_RATE, bufferBytes);
-            if (record != null) {
-                lastAudioSource = sources[i];
-                return record;
-            }
-        }
-        return null;
-    }
-
     private static AudioRecord buildAndStart(int source, int sampleRate, int bufferBytes) {
         AudioRecord record = null;
         try {
