@@ -13,6 +13,7 @@ import {
   prepareTinyAsrModelManager,
   prepareTinyAsrModelManagerUnitTests,
 } from "./native/tinyasr-model-manager.mjs";
+import { prepareTinyAsrPtt, prepareTinyAsrPttUnitTests } from "./native/tinyasr-ptt.mjs";
 import { prepareNativePermissionsPlugin } from "./native/android-runtime-permissions.mjs";
 import { prepareAnimatedIconWidget } from "./native/animated-icon-widget.mjs";
 import { prepareAppIconManifestAndAssets, prepareAppIconPlugin } from "./native/app-icon.mjs";
@@ -102,6 +103,11 @@ async function prepareMainActivity() {
   );
   await prepareTinyAsrModelManager(path.dirname(activityPath), packageName);
   await prepareTinyAsrModelManagerUnitTests(
+    path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
+    packageName,
+  );
+  await prepareTinyAsrPtt(path.dirname(activityPath), packageName);
+  await prepareTinyAsrPttUnitTests(
     path.join(ANDROID_ROOT, "app", "src", "test", "java", ...packageName.split(".")),
     packageName,
   );
