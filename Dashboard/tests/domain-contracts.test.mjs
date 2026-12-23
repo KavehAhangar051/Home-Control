@@ -8,7 +8,7 @@ import {
   matchWakeWord,
   normalizePhonetics,
 } from "../components/MasterHeader/VoiceCommandButton/utils.ts";
-import { buildVoskGrammarHints } from "../features/iot/utils/voiceIntentMatching.ts";
+import { buildVoiceGrammarHints } from "../features/iot/utils/voiceIntentMatching.ts";
 import {
   buildValidatedAutomationDraft,
   inferAutomationEditType,
@@ -249,7 +249,7 @@ describe("Persian Voice Command Engine Contracts", () => {
     const result = executeVoiceCommand("گروه چراغ سالن را روشن کن", context);
 
     assert.deepEqual(safeGroupNames, ["چراغ سالن"]);
-    const groupGrammar = buildVoskGrammarHints({
+    const groupGrammar = buildVoiceGrammarHints({
       segments: allSegments,
       groupNames: safeGroupNames,
     });
@@ -534,7 +534,7 @@ describe("Persian Voice Command Engine Contracts", () => {
     assert.equal(wakeMatch.matched, true);
     assert.equal(wakeMatch.remainder, "لامپ اشپزخونه رو روشن کن");
 
-    const grammar = buildVoskGrammarHints({
+    const grammar = buildVoiceGrammarHints({
       segments: [
         { title: "لامپ آشپزخانه", type: "relay" },
         { title: "سنسور دما", type: "analog_input" },
@@ -550,7 +550,7 @@ describe("Persian Voice Command Engine Contracts", () => {
   });
 
   it("preserves Persian آ lexicon spellings and guard anchors in Vosk grammar, merges راه رو, and promotes higher-confidence N-best matches", () => {
-    const grammar = buildVoskGrammarHints({
+    const grammar = buildVoiceGrammarHints({
       segments: [
         { title: "لامپ آشپزخانه", type: "relay" },
         { title: "پمپ آب", type: "relay" },
