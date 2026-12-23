@@ -10,12 +10,15 @@
     "lint": "tsc --noEmit",
     "cf-typegen": "wrangler types",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "bench": "vitest bench --run"
   },
   "devDependencies": {
     "@types/node": "^25.9.2",
     "typescript": "^5.5.2",
-    "wrangler": "^4.171.0"
+    "wrangler": "^4.171.0",
+    "@codspeed/vitest-plugin": "^6.1.1",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@types/ws": "^8.18.2",
