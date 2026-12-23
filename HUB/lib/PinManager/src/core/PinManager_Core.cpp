@@ -324,3 +324,81 @@ String PinManager::exportStateJson(const AuxNodeManager* auxNodes) const {
   json.concat(buf, len);
   return json;
 }
+
+size_t PinManager::exportStateBinary(uint8_t* outBuf, size_t outBufSize, const AuxNodeManager* auxNodes) const {
+  if (outBuf == nullptr || outBufSize < uniuno::binary_protocol::V2_STATE_SYNC_HEADER_SIZE) {
+    return 0U;
+  }
+
+  size_t pos = uniuno::binary_protocol::V2_STATE_SYNC_HEADER_SIZE;
+  uint8_t segCount = 0U;
+  uint64_t scanMask = _registry.getActiveMask();
+
+  while (scanMask != 0ULL) {
+    const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(scanMask);
+    const PinEntry* entry = _registry.getEntryByIndexConstUnchecked(i);
+    if (UNLIKELY(!entry->active)) continue;
+
+    const bool state = PinStateManager::getEntryState(entry);
+    const int16_t analogVal = PinStateManager::getEntryAnalogValue(entry);
+    const bool hasVal = (analogVal >= 0);
+    const uint8_t res = hasVal ? PinStateManager::getEntryAnalogResolution(entry) : 0U;
+    uint16_t timerSec = 0U;
+    if (state && (entry->type == SegmentType::Output || entry->type == SegmentType::AnalogOutput)) {
+      const unsigned long remMs = _timerManager.getRemainingMs(entry->autoOffTimerId);
+      if (remMs > 0UL) {
+        const uint32_t sec = uniuno::xtensa_asm::asm_div1000_u32(static_cast<uint32_t>(remMs) + 999U);
+        timerSec = sec > 65535U ? 65535U : static_cast<uint16_t>(sec);
+      }
+    }
+    const bool hasTmr = (timerSec > 0U);
+    const bool hasVirt = entry->isVirtual;
+
+    const size_t entrySize =
+        2U + (hasVal ? 2U : 0U) + (hasTmr ? 2U : 0U) + (hasVirt ? 2U : 0U);
+    if (pos + entrySize > outBufSize) break;
+
+    outBuf[pos++] = static_cast<uint8_t>(entry->pinNumber & 0xFF);
+    outBuf[pos++] = static_cast<uint8_t>(
+        (state ? uniuno::binary_protocol::V2_SYNC_SEG_STATE_BIT : 0U) |
+        (hasVal ? uniuno::binary_protocol::V2_SYNC_SEG_HAS_VAL_BIT : 0U) |
+        (hasTmr ? uniuno::binary_protocol::V2_SYNC_SEG_HAS_TMR_BIT : 0U) |
+        (hasVirt ? uniuno::binary_protocol::V2_SYNC_SEG_HAS_VIRT_BIT : 0U) | (res & 0x0FU));
+    if (hasVal) {
+      const uint16_t v = static_cast<uint16_t>(analogVal);
+      outBuf[pos++] = static_cast<uint8_t>(v & 0xFFU);
+      outBuf[pos++] = static_cast<uint8_t>((v >> 8) & 0xFFU);
+    }
+    if (hasTmr) {
+      outBuf[pos++] = static_cast<uint8_t>(timerSec & 0xFFU);
+      outBuf[pos++] = static_cast<uint8_t>((timerSec >> 8) & 0xFFU);
+    }
+    if (hasVirt) {
+      outBuf[pos++] = entry->nodeId;
+      outBuf[pos++] = entry->remotePin;
+    }
+    ++segCount;
+  }
+
+  uint8_t nodeCount = 0U;
+  if (auxNodes != nullptr) {
+    for (int slot = 0; slot < MAX_AUX_NODES; ++slot) {
+      const AuxNodeConfig* node = auxNodes->getNodeBySlot(slot);
+      if (node == nullptr || !node->valid) continue;
+      if (pos + uniuno::binary_protocol::V2_STATE_SYNC_NODE_SIZE > outBufSize) break;
+      outBuf[pos++] = node->nodeId;
+      outBuf[pos++] = static_cast<uint8_t>(
+          (node->online ? uniuno::binary_protocol::V2_SYNC_NODE_ONLINE_BIT : 0U) |
+          ((static_cast<uint8_t>(node->chipType) & 0x07U) << 4));
+      outBuf[pos++] = node->pinCapacity;
+      memcpy(outBuf + pos, node->mac, 6);
+      pos += 6;
+      ++nodeCount;
+    }
+  }
+
+  outBuf[0] = uniuno::binary_protocol::OPCODE_V2_STATE_SYNC;
+  outBuf[1] = segCount;
+  outBuf[2] = nodeCount;
+  return pos;
+}

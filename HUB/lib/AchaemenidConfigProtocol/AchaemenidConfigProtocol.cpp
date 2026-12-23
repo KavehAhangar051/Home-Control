@@ -1200,6 +1200,98 @@ bool parseBinaryRuleUpdate(const uint8_t* payload, size_t len, int& outInputPin,
   return true;
 }
 
+static bool readDigitalRuleActionV2(const uint8_t* payload, size_t len, size_t& offset, RuleAction& action) {
+  if (offset + binary_protocol::V2_RULE_ACTION_BASE_SIZE > len) return false;
+
+  action.reset();
+  const int targetPin = static_cast<int8_t>(payload[offset]);
+  const int16_t holdTime = readInt16LE(payload, offset + 1);
+  const uint8_t actionFlags = payload[offset + 3];
+  const uint8_t delay = payload[offset + 4];
+  const int16_t targetValue = readInt16LE(payload, offset + 5);
+  const uint8_t condMeta = payload[offset + 7];
+  offset += binary_protocol::V2_RULE_ACTION_BASE_SIZE;
+
+  const bool actionState = (actionFlags & 0x01U) != 0U;
+  const uint8_t actionType = static_cast<uint8_t>((actionFlags >> 1) & 0x03U);
+  const uint8_t analogMode = static_cast<uint8_t>((actionFlags >> 3) & 0x03U);
+  const uint8_t stepUnit = static_cast<uint8_t>((actionFlags >> 5) & 0x01U);
+  const bool powerToggle = (actionFlags & 0x40U) != 0U;
+  const bool powerToggleAllowed = (analogMode == RULE_ANALOG_MODE_POWER) || (actionType == ACTION_PERIODIC);
+
+  if (!isValidManagedPin(targetPin) || !isValidDigitalHoldTime(holdTime) || (actionFlags & 0x80U) != 0U ||
+      actionType > ACTION_PERIODIC || analogMode > RULE_ANALOG_MODE_EFFECT || (powerToggle && !powerToggleAllowed) ||
+      delay > binary_protocol::MAX_RULE_DELAY_SEC) {
+    return false;
+  }
+
+  const bool validTargetValue =
+      analogMode == RULE_ANALOG_MODE_STEP
+          ? (targetValue != 0 && targetValue >= -MAX_ANALOG_OUTPUT_VALUE && targetValue <= MAX_ANALOG_OUTPUT_VALUE &&
+             (stepUnit != RULE_ANALOG_STEP_PERCENT || (targetValue >= -100 && targetValue <= 100)))
+          : ((analogMode == RULE_ANALOG_MODE_POWER || analogMode == RULE_ANALOG_MODE_EFFECT)
+                 ? targetValue == RULE_ANALOG_VALUE_UNSET
+                 : (targetValue == RULE_ANALOG_VALUE_UNSET ||
+                    (targetValue >= 0 && targetValue <= MAX_ANALOG_OUTPUT_VALUE)));
+  if (!validTargetValue) return false;
+
+  action.targetPin = static_cast<int8_t>(targetPin);
+  action.requiredHoldTime = holdTime;
+  action.targetValue = targetValue;
+  action.actionState = (analogMode == RULE_ANALOG_MODE_SET && targetValue >= 0) ? targetValue > 0 : actionState;
+  action.actionType = static_cast<RuleActionType>(actionType);
+  action.analogMode = static_cast<RuleAnalogMode>(analogMode);
+  action.stepUnit = static_cast<RuleAnalogStepUnit>(stepUnit);
+  action.powerToggle = powerToggle;
+  action.delay = (actionType == ACTION_PERIODIC) ? 0U : delay;
+
+  if (!readConditions(payload, len, offset, condMeta, action.conditions, action.conditionCount,
+                      action.conditionLogic)) {
+    return false;
+  }
+  if (analogMode == RULE_ANALOG_MODE_EFFECT && !readBinaryEffectConfig(payload, len, offset, action.effect)) {
+    return false;
+  }
+  if (actionType == ACTION_PERIODIC) {
+    return readBinaryPeriodicConfig(payload, len, offset, action.periodicIntervalSec, action.periodicDurationSec);
+  }
+  return true;
+}
+
+bool parseBinaryRuleUpdateV2(const uint8_t* payload, size_t len, int& outInputPin, RuleConfig& outRule) {
+  outRule.reset();
+  if (payload == nullptr || len < binary_protocol::RULE_FRAME_MIN_SIZE ||
+      payload[0] != binary_protocol::OPCODE_V2_RULE_UPDATE) {
+    return false;
+  }
+
+  size_t offset = 1;
+  const int inputPin = payload[offset++];
+  if (!isValidManagedPin(inputPin) || offset >= len) return false;
+
+  const uint8_t highCount = payload[offset++];
+  if (highCount > MAX_RULE_ACTIONS_PER_SIDE) return false;
+  for (uint8_t i = 0; i < highCount; ++i) {
+    RuleAction action;
+    if (!readDigitalRuleActionV2(payload, len, offset, action)) return false;
+    outRule.highActions[outRule.highActionCount++] = action;
+  }
+
+  if (offset >= len) return false;
+  const uint8_t lowCount = payload[offset++];
+  if (lowCount > MAX_RULE_ACTIONS_PER_SIDE) return false;
+  for (uint8_t i = 0; i < lowCount; ++i) {
+    RuleAction action;
+    if (!readDigitalRuleActionV2(payload, len, offset, action)) return false;
+    outRule.lowActions[outRule.lowActionCount++] = action;
+  }
+
+  if (offset != len) return false;
+  outRule.active = (outRule.highActionCount > 0 || outRule.lowActionCount > 0);
+  outInputPin = inputPin;
+  return true;
+}
+
 bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outInputPin, RuleConfig& outRule) {
   outRule.reset();
   if (payload == nullptr || len < binary_protocol::ANALOG_RANGE_HEADER_SIZE) {

@@ -32,6 +32,7 @@ private:
 namespace rule_codec {
 
 bool parseBinaryRuleUpdate(const uint8_t* payload, size_t len, int& outInputPin, RuleConfig& outRule);
+bool parseBinaryRuleUpdateV2(const uint8_t* payload, size_t len, int& outInputPin, RuleConfig& outRule);
 bool parseBinaryAnalogRangeUpdate(const uint8_t* payload, size_t len, int& outInputPin, RuleConfig& outRule);
 
 } // namespace rule_codec

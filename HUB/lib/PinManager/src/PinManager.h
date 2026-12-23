@@ -125,6 +125,7 @@ public:
   void exportConfig(ParseResult& out) const;
   bool exportConfigSegmentAt(int registryIndex, SegmentConfig& out) const;
   size_t exportStateJson(char* outBuf, size_t outBufSize, const AuxNodeManager* auxNodes = nullptr) const;
+  size_t exportStateBinary(uint8_t* outBuf, size_t outBufSize, const AuxNodeManager* auxNodes = nullptr) const;
   String exportStateJson(const AuxNodeManager* auxNodes = nullptr) const;
 
   // --- State Delegation ---
