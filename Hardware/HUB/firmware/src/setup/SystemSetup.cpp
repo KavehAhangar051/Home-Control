@@ -71,7 +71,8 @@ void handleBleCommand(const uint8_t* payload, size_t len) {
   bool accepted = false;
   String response;
   if (payload[0] == '{') {
-    accepted = (wsServer != nullptr) && wsServer->handleExternalMessage(reinterpret_cast<const char*>(payload), &response);
+    accepted =
+        (wsServer != nullptr) && wsServer->handleExternalMessage(reinterpret_cast<const char*>(payload), &response);
   } else if (mqttDispatcher != nullptr) {
     mqttDispatcher->handlePayload(payload, len, &eventBus);
     accepted = true;
