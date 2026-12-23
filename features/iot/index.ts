@@ -120,7 +120,7 @@ export { validateEsp32Pin } from "./utils/pinValidation";
 export {
   areVoiceWordsEquivalent,
   buildConsonantSkeleton,
-  buildVoskGrammarHints,
+  buildVoiceGrammarHints,
   type ConversationalStateClause,
   extractConversationalStateClauses,
   extractOrderedSemanticTokens,
