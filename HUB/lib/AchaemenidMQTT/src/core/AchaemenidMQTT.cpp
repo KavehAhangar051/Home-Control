@@ -543,6 +543,9 @@ bool AchaemenidMQTT::publishState(const char* payload, bool retained) {
   return publishState(payload, std::strlen(payload), retained);
 }
 
+#ifdef ESP32
+IRAM_ATTR
+#endif
 HOT_PATH void AchaemenidMQTT::processQueue() {
   if (UNLIKELY(!_messageCallback)) {
     _rxRing.clear();

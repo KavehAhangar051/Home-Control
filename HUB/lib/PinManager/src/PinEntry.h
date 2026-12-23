@@ -282,17 +282,17 @@ struct PinEntry {
     VirtualPinState virt;
   };
 
-  // Compact TimerId handles (4 B each vs 12 B TimerHandle; saves 1,920 B across MAX_SEGMENTS = 48).
-  uniuno::TimerId autoOffTimerId;
-  uniuno::TimerId cloudSyncTimerId;
+  // Compact TimerId handles: drop unused cloudSyncTimerId and union mutually exclusive output/input timers.
   uniuno::TimerId ruleActionTimerId;
-  uniuno::TimerId holdTimerId;
+  union {
+    uniuno::TimerId autoOffTimerId;
+    uniuno::TimerId holdTimerId;
+  };
   uniuno::TimerId doubleClickTimerId;
 
   PinEntry()
-      : inputState(nullptr), ruleVersion(1U), rule(nullptr), virt{}, autoOffTimerId(uniuno::INVALID_TIMER_ID),
-        cloudSyncTimerId(uniuno::INVALID_TIMER_ID), ruleActionTimerId(uniuno::INVALID_TIMER_ID),
-        holdTimerId(uniuno::INVALID_TIMER_ID), doubleClickTimerId(uniuno::INVALID_TIMER_ID) {}
+      : inputState(nullptr), ruleVersion(1U), rule(nullptr), virt{}, ruleActionTimerId(uniuno::INVALID_TIMER_ID),
+        autoOffTimerId(uniuno::INVALID_TIMER_ID), doubleClickTimerId(uniuno::INVALID_TIMER_ID) {}
   ~PinEntry() {}
 };
 

@@ -503,10 +503,9 @@ private:
   static uniuno::AsyncState digitalTaskThunk(void* ctx);
   static uniuno::AsyncState analogTaskThunk(void* ctx);
 
-  // --- HOT CACHE LINE 0 (32 bytes exact on 32-bit ESP32/ESP32-S3) ---
-  // Every single field touched by pollInputsChanged() and hasAnalogInputsDue()
-  // lives together in one L1 D-Cache line (down from 4 cache lines!).
-  alignas(32) uint32_t _inputMask0_31;
+  // --- HOT CACHE LINE 0 (exact CPU D-Cache line: 64 B on ESP32-S3, 32 B on ESP32 Classic) ---
+  // Keeps all fields touched by pollInputsChanged() and hasAnalogInputsDue() isolated from warm fields.
+  alignas(ACHAEMENID_CACHE_LINE_BYTES) uint32_t _inputMask0_31;
   uint32_t _inputMask32_39;
   uint32_t _lastInputs0_31;
   uint32_t _lastInputs32_39;

@@ -14,21 +14,25 @@ void PinTimerManager::clearEntryTimers(PinEntry* entry) {
   if (UNLIKELY(entry == nullptr)) return;
 
   clearLutSlot(_ruleTimerPins, entry->ruleActionTimerId);
-  clearLutSlot(_holdTimerPins, entry->holdTimerId);
-
-  cancelId(entry->autoOffTimerId);
-  cancelId(entry->cloudSyncTimerId);
   cancelId(entry->ruleActionTimerId);
-  cancelId(entry->holdTimerId);
-  cancelId(entry->doubleClickTimerId);
+
+  if (entry->type == SegmentType::Input || entry->type == SegmentType::AnalogInput) {
+    clearLutSlot(_holdTimerPins, entry->holdTimerId);
+    cancelId(entry->holdTimerId);
+    cancelId(entry->doubleClickTimerId);
+  } else {
+    cancelId(entry->autoOffTimerId);
+  }
 }
 
 void PinTimerManager::clearRuleTimersOnUpdate(PinEntry* entry) {
   if (UNLIKELY(entry == nullptr)) return;
 
-  clearLutSlot(_holdTimerPins, entry->holdTimerId);
-  cancelId(entry->holdTimerId);
-  cancelId(entry->doubleClickTimerId);
+  if (entry->type == SegmentType::Input || entry->type == SegmentType::AnalogInput) {
+    clearLutSlot(_holdTimerPins, entry->holdTimerId);
+    cancelId(entry->holdTimerId);
+    cancelId(entry->doubleClickTimerId);
+  }
 }
 
 int PinTimerManager::findPinByRuleActionTimerId(uniuno::TimerId timerId) const {
@@ -67,7 +71,9 @@ int PinTimerManager::findPinByHoldTimerId(uniuno::TimerId timerId) const {
     const int8_t pin = _holdTimerPins[idx];
     if (pin >= 0) {
       const PinEntry* entry = _registry.getEntryByPinConst(pin);
-      if (LIKELY(entry != nullptr && entry->active && entry->holdTimerId == timerId)) {
+      if (LIKELY(entry != nullptr && entry->active &&
+                 (entry->type == SegmentType::Input || entry->type == SegmentType::AnalogInput) &&
+                 entry->holdTimerId == timerId)) {
         return pin;
       }
     }
@@ -78,7 +84,8 @@ int PinTimerManager::findPinByHoldTimerId(uniuno::TimerId timerId) const {
   while (mask != 0ULL) {
     const uint8_t i = uniuno::xtensa_asm::asm_pop_lsb64(mask);
     const PinEntry* entry = _registry.getEntryByIndexConstUnchecked(i);
-    if (entry->active && entry->holdTimerId == timerId) {
+    if (entry->active && (entry->type == SegmentType::Input || entry->type == SegmentType::AnalogInput) &&
+        entry->holdTimerId == timerId) {
       return entry->pinNumber;
     }
   }

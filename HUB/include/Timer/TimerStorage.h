@@ -136,6 +136,7 @@ public:
     return true;
   }
 
+#ifdef TIMER_ENABLE_PAUSE
   bool removePausedNode(TimerNode* node) {
     for (size_t i = 0; i < paused_timers_.size(); i++) {
       if (paused_timers_[i] == node) {
@@ -145,10 +146,13 @@ public:
     }
     return false;
   }
+#endif
 
   void clear() {
     active_timers_.clear();
+#ifdef TIMER_ENABLE_PAUSE
     paused_timers_.clear();
+#endif
     free_nodes_.clear();
     generation_counter_ = 0;
     for (size_t i = 0; i < MaxTimers; i++) {
@@ -164,7 +168,11 @@ public:
     interval_count_ = 0;
   }
 
+#ifdef TIMER_ENABLE_PAUSE
   inline size_t count() const { return active_timers_.size() + paused_timers_.size(); }
+#else
+  inline size_t count() const { return active_timers_.size(); }
+#endif
   inline size_t countTimeouts() const { return timeout_count_; }
   inline size_t countIntervals() const { return interval_count_; }
 
@@ -179,7 +187,9 @@ public:
 
   StaticArray<ActiveTimerEntry, MaxTimers>& getActiveTimers() { return active_timers_; }
   const StaticArray<ActiveTimerEntry, MaxTimers>& getActiveTimers() const { return active_timers_; }
+#ifdef TIMER_ENABLE_PAUSE
   StaticArray<TimerNode*, MaxTimers>& getPausedTimers() { return paused_timers_; }
+#endif
 
 private:
   static FORCE_INLINE bool isBefore(const ActiveTimerEntry& a, const ActiveTimerEntry& b) {
@@ -223,7 +233,9 @@ private:
   TimerNode pool_[MaxTimers];
   StaticArray<TimerNode*, MaxTimers> free_nodes_;
   StaticArray<ActiveTimerEntry, MaxTimers> active_timers_;
+#ifdef TIMER_ENABLE_PAUSE
   StaticArray<TimerNode*, MaxTimers> paused_timers_;
+#endif
 
   uint16_t generation_counter_;
   uint16_t timeout_count_;

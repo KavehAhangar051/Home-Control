@@ -61,12 +61,16 @@ struct TimerNode {
   TimerId id;                 ///< Unique timer identifier
   unsigned long next_call_ms; ///< Absolute time for next execution
   unsigned long interval_ms;  ///< Periodic interval (0 for one-shot timeout)
+#ifdef TIMER_ENABLE_PAUSE
   unsigned long remaining_ms; ///< Remaining time when paused
+#endif
   int repeat_count;           ///< Remaining repeats (-1 = infinite, positive values = repeats)
 
   TimerState state = TimerState::Inactive; ///< Current lifecycle state
   bool is_interval = false;                ///< Type indicator (true = interval, false = timeout)
+#ifdef TIMER_ENABLE_PAUSE
   bool pause_requested = false;            ///< Reentrancy pause request while Processing
+#endif
   bool remove_requested = false;           ///< Reentrancy remove request while Processing
   int8_t heap_idx = -1;                    ///< Direct index into active_timers_ min-heap (O(log N) cancel)
 
@@ -74,11 +78,13 @@ struct TimerNode {
     id = _id;
     next_call_ms = _next_call;
     interval_ms = _interval;
+#ifdef TIMER_ENABLE_PAUSE
     remaining_ms = 0;
+    pause_requested = false;
+#endif
     repeat_count = _repeats;
     state = TimerState::Active;
     is_interval = _is_interval;
-    pause_requested = false;
     remove_requested = false;
     heap_idx = -1;
 #ifdef TIMER_ENABLE_INTERVAL_UNTIL

@@ -7,6 +7,13 @@
 #include <Utilities/logging.h>
 #include <WireV2Codec.h>
 
+#ifdef ESP32
+#include <esp_attr.h>
+#define WIRE_V2_IRAM IRAM_ATTR
+#else
+#define WIRE_V2_IRAM
+#endif
+
 namespace uniuno {
 namespace {
 
@@ -156,9 +163,49 @@ void parseV2AdcCfg(const uint8_t* payload, size_t len, IEventDispatcher* dispatc
   dispatcher->dispatch(evt);
 }
 
+__attribute__((noinline)) bool dispatchWireV2Cold(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
+  switch (payload[0]) {
+  case binary_protocol::OPCODE_V2_SYNC_REQ: {
+    StateSyncRequestEvent evt{};
+    dispatcher->dispatch(evt);
+    return true;
+  }
+
+  case binary_protocol::OPCODE_V2_ADC_CFG:
+    parseV2AdcCfg(payload, len, dispatcher);
+    return true;
+
+  case binary_protocol::OPCODE_V2_SEG_UPSERT:
+    parseV2SegUpsert(payload, len, dispatcher);
+    return true;
+
+  case binary_protocol::OPCODE_V2_SEG_DEL:
+    parseV2SegDelete(payload, len, dispatcher);
+    return true;
+
+  case binary_protocol::OPCODE_V2_FX_CTRL:
+    StateParsers::parseLightingEffectFrame(payload, len, dispatcher);
+    return true;
+
+  case binary_protocol::OPCODE_V2_RULE_UPDATE: {
+    if (len < binary_protocol::RULE_FRAME_MIN_SIZE) return true;
+    auto evt = ruleEventPool().acquireOrHeap();
+    if (evt && rule_codec::parseBinaryRuleUpdateV2(payload, len, evt->pin, evt->rule)) {
+      dispatcher->dispatch(*evt);
+    }
+    return true;
+  }
+
+  default:
+    return false;
+  }
+}
+
 } // namespace
 
-HOT_PATH bool dispatchWireV2(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
+// Keep only hot real-time opcodes (0x80..0x83, 0x85..0x87) in zero-wait-state IRAM so cold
+// segment/rule/config handlers never pollute I-Cache lines during rapid dashboard control.
+WIRE_V2_IRAM HOT_PATH bool dispatchWireV2(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   switch (payload[0]) {
   case binary_protocol::OPCODE_V2_PIN_SET: {
     if (LIKELY(len >= binary_protocol::V2_PIN_SET_SIZE)) {
@@ -227,12 +274,6 @@ HOT_PATH bool dispatchWireV2(const uint8_t* payload, size_t len, IEventDispatche
     return true;
   }
 
-  case binary_protocol::OPCODE_V2_SYNC_REQ: {
-    StateSyncRequestEvent evt{};
-    dispatcher->dispatch(evt);
-    return true;
-  }
-
   case binary_protocol::OPCODE_V2_PRESENCE_ON: {
     DashboardPresenceEvent evt{true};
     dispatcher->dispatch(evt);
@@ -256,33 +297,8 @@ HOT_PATH bool dispatchWireV2(const uint8_t* payload, size_t len, IEventDispatche
     return true;
   }
 
-  case binary_protocol::OPCODE_V2_ADC_CFG:
-    parseV2AdcCfg(payload, len, dispatcher);
-    return true;
-
-  case binary_protocol::OPCODE_V2_SEG_UPSERT:
-    parseV2SegUpsert(payload, len, dispatcher);
-    return true;
-
-  case binary_protocol::OPCODE_V2_SEG_DEL:
-    parseV2SegDelete(payload, len, dispatcher);
-    return true;
-
-  case binary_protocol::OPCODE_V2_FX_CTRL:
-    StateParsers::parseLightingEffectFrame(payload, len, dispatcher);
-    return true;
-
-  case binary_protocol::OPCODE_V2_RULE_UPDATE: {
-    if (len < binary_protocol::RULE_FRAME_MIN_SIZE) return true;
-    auto evt = ruleEventPool().acquireOrHeap();
-    if (evt && rule_codec::parseBinaryRuleUpdateV2(payload, len, evt->pin, evt->rule)) {
-      dispatcher->dispatch(*evt);
-    }
-    return true;
-  }
-
   default:
-    return false;
+    return dispatchWireV2Cold(payload, len, dispatcher);
   }
 }
 

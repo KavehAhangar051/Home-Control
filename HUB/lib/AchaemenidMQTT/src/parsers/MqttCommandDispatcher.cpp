@@ -3,6 +3,13 @@
 #include <Utilities/logging.h>
 #include <Optimization/CompilerTraits.h>
 
+#ifdef ESP32
+#include <esp_attr.h>
+#define MQTT_DISP_IRAM IRAM_ATTR
+#else
+#define MQTT_DISP_IRAM
+#endif
+
 namespace uniuno {
 
 MqttCommandDispatcher::MqttCommandDispatcher() {}
@@ -18,7 +25,7 @@ void MqttCommandDispatcher::registerHandler(IMqttPayloadHandler* handler) {
   }
 }
 
-HOT_PATH void MqttCommandDispatcher::handlePayload(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
+MQTT_DISP_IRAM HOT_PATH void MqttCommandDispatcher::handlePayload(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (UNLIKELY(dispatcher == nullptr || payload == nullptr || len == 0)) return;
 
   uint8_t cmdType = payload[0];

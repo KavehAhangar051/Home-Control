@@ -45,18 +45,11 @@ public:
     }
   }
 
-  HOT_PATH FORCE_INLINE uniuno::TimerHandle getCloudSyncTimerIdByPin(int pin) const {
-    const PinEntry* entry = _registry.getEntryByPinConst(pin);
-    return LIKELY(entry != nullptr) ? makeHandle(entry->cloudSyncTimerId) : uniuno::TimerHandle();
+  HOT_PATH FORCE_INLINE uniuno::TimerHandle getCloudSyncTimerIdByPin(int) const {
+    return uniuno::TimerHandle();
   }
 
-  HOT_PATH FORCE_INLINE void setCloudSyncTimerIdByPin(int pin, uniuno::TimerHandle timer) {
-    PinEntry* entry = _registry.getEntryByPin(pin);
-    if (LIKELY(entry != nullptr)) {
-      cacheTimerPtr(timer);
-      entry->cloudSyncTimerId = timer.getId();
-    }
-  }
+  HOT_PATH FORCE_INLINE void setCloudSyncTimerIdByPin(int, uniuno::TimerHandle) {}
 
   HOT_PATH FORCE_INLINE uniuno::TimerHandle getRuleActionTimerIdByPin(int pin) const {
     const PinEntry* entry = _registry.getEntryByPinConst(pin);
