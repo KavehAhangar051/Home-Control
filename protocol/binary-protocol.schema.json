@@ -195,6 +195,132 @@
       "hex": "0x21",
       "cppName": "OPCODE_OTA_ABORT",
       "summary": "Abort an active Local WebSocket OTA session ([0x21])"
+    },
+    "V2_PIN_SET": {
+      "code": 128,
+      "hex": "0x80",
+      "cppName": "OPCODE_V2_PIN_SET",
+      "summary": "v2 untimed digital pin set ([0x80][state:1|pin:7])"
+    },
+    "V2_PIN_SET_TIMED": {
+      "code": 129,
+      "hex": "0x81",
+      "cppName": "OPCODE_V2_PIN_SET_TIMED",
+      "summary": "v2 timed digital pin set ([0x81][state:1|pin:7][sec:u16LE])"
+    },
+    "V2_PWM_SET": {
+      "code": 130,
+      "hex": "0x82",
+      "cppName": "OPCODE_V2_PWM_SET",
+      "summary": "v2 PWM set ([0x82][hasTimer:1|pin:7][val:u16LE][opt sec:u16LE])"
+    },
+    "V2_BATCH_SET": {
+      "code": 131,
+      "hex": "0x83",
+      "cppName": "OPCODE_V2_BATCH_SET",
+      "summary": "v2 unified batch pin set ([0x83][hasTimer:1|count:7][items...])"
+    },
+    "V2_SYNC_REQ": {
+      "code": 132,
+      "hex": "0x84",
+      "cppName": "OPCODE_V2_SYNC_REQ",
+      "summary": "v2 full state sync request ([0x84])"
+    },
+    "V2_PRESENCE_ON": {
+      "code": 133,
+      "hex": "0x85",
+      "cppName": "OPCODE_V2_PRESENCE_ON",
+      "summary": "v2 client online presence ([0x85])"
+    },
+    "V2_PRESENCE_OFF": {
+      "code": 134,
+      "hex": "0x86",
+      "cppName": "OPCODE_V2_PRESENCE_OFF",
+      "summary": "v2 client offline presence ([0x86])"
+    },
+    "V2_ADC_READ": {
+      "code": 135,
+      "hex": "0x87",
+      "cppName": "OPCODE_V2_ADC_READ",
+      "summary": "v2 on-demand ADC sample request ([0x87][pin:u8])"
+    },
+    "V2_ADC_CFG": {
+      "code": 136,
+      "hex": "0x88",
+      "cppName": "OPCODE_V2_ADC_CFG",
+      "summary": "v2 ADC input config ([0x88][pin:u8][sint:u16LE][delta:u16LE][ath:u16LE][atl:u16LE][opt res:u8])"
+    },
+    "V2_SEG_UPSERT": {
+      "code": 137,
+      "hex": "0x89",
+      "cppName": "OPCODE_V2_SEG_UPSERT",
+      "summary": "v2 add/update local or virtual segment with 2-bit type enum"
+    },
+    "V2_SEG_DEL": {
+      "code": 138,
+      "hex": "0x8a",
+      "cppName": "OPCODE_V2_SEG_DEL",
+      "summary": "v2 delete segment by pin ([0x8A][pin:u8]) or fallback ID ([0x8A][0xFF][idLen:u8][id])"
+    },
+    "V2_FX_CTRL": {
+      "code": 139,
+      "hex": "0x8b",
+      "cppName": "OPCODE_V2_FX_CTRL",
+      "summary": "v2 autonomous lighting effect control (compact layout matching 0x15)"
+    },
+    "V2_RULE_UPDATE": {
+      "code": 140,
+      "hex": "0x8c",
+      "cppName": "OPCODE_V2_RULE_UPDATE",
+      "summary": "v2 compact digital rule update (8B base action with i16 hold and u8 delay)"
+    },
+    "V2_PING": {
+      "code": 141,
+      "hex": "0x8d",
+      "cppName": "OPCODE_V2_PING",
+      "summary": "v2 keepalive ping ([0x8D])"
+    },
+    "V2_PIN_STATE": {
+      "code": 144,
+      "hex": "0x90",
+      "cppName": "OPCODE_V2_PIN_STATE",
+      "summary": "v2 uplink pin update (3B digital / 5B analog)"
+    },
+    "V2_CMD_ACK": {
+      "code": 145,
+      "hex": "0x91",
+      "cppName": "OPCODE_V2_CMD_ACK",
+      "summary": "v2 uplink command acknowledgement (3B digital / 5B analog)"
+    },
+    "V2_FX_STATUS": {
+      "code": 146,
+      "hex": "0x92",
+      "cppName": "OPCODE_V2_FX_STATUS",
+      "summary": "v2 uplink lighting effect status (3B)"
+    },
+    "V2_AUX_ACK": {
+      "code": 147,
+      "hex": "0x93",
+      "cppName": "OPCODE_V2_AUX_ACK",
+      "summary": "v2 uplink aux node upsert/delete acknowledgement (2B / 10B)"
+    },
+    "V2_STATE_SYNC": {
+      "code": 148,
+      "hex": "0x94",
+      "cppName": "OPCODE_V2_STATE_SYNC",
+      "summary": "v2 uplink compact full state snapshot"
+    },
+    "V2_IR_LEARNED": {
+      "code": 149,
+      "hex": "0x95",
+      "cppName": "OPCODE_V2_IR_LEARNED",
+      "summary": "v2 uplink learned raw IR frame ([0x95][busId:u8][enc:u8][len:u16LE][bytes...])"
+    },
+    "V2_PONG": {
+      "code": 150,
+      "hex": "0x96",
+      "cppName": "OPCODE_V2_PONG",
+      "summary": "v2 keepalive pong ([0x96])"
     }
   },
   "flags": {
@@ -211,7 +337,23 @@
     "ANALOG_RANGE_FLAG_TRIGGER_ON_BOOT": 4,
     "BUS_FLAG_ENABLED": 1,
     "BUS_DELETE_CASCADE_FLAG": 1,
-    "BUS_CODE_FLAG_ENABLED": 1
+    "BUS_CODE_FLAG_ENABLED": 1,
+    "V2_PIN_MASK": 127,
+    "V2_STATE_BIT": 128,
+    "V2_TIMER_BIT": 128,
+    "V2_VIRT_BIT": 128,
+    "V2_ACK_OK_BIT": 128,
+    "V2_DEL_BY_ID_SENTINEL": 255,
+    "V2_STATE_FLAG_HAS_VAL": 16,
+    "V2_SYNC_SEG_STATE_BIT": 128,
+    "V2_SYNC_SEG_HAS_VAL_BIT": 64,
+    "V2_SYNC_SEG_HAS_TMR_BIT": 32,
+    "V2_SYNC_SEG_HAS_VIRT_BIT": 16,
+    "V2_SYNC_NODE_ONLINE_BIT": 128,
+    "V2_AUX_ACK_DELETE_BIT": 128,
+    "V2_AUX_ACK_OK_BIT": 64,
+    "V2_FX_ACTIVE_BIT": 128,
+    "V2_FX_FADE_BIT": 64
   },
   "sizes": {
     "PIN_COMMAND_BUFFER_SIZE": 7,
@@ -261,7 +403,32 @@
     "OTA_BEGIN_FRAME_SIZE": 37,
     "OTA_CHUNK_HEADER_SIZE": 7,
     "OTA_FINISH_FRAME_SIZE": 1,
-    "OTA_ABORT_FRAME_SIZE": 1
+    "OTA_ABORT_FRAME_SIZE": 1,
+    "V2_PIN_SET_SIZE": 2,
+    "V2_PIN_SET_TIMED_SIZE": 4,
+    "V2_PWM_SET_BASE_SIZE": 4,
+    "V2_PWM_SET_TIMED_SIZE": 6,
+    "V2_BATCH_HEADER_SIZE": 2,
+    "V2_BATCH_ITEM_SIZE": 1,
+    "V2_BATCH_TIMED_ITEM_SIZE": 3,
+    "V2_SYNC_REQ_SIZE": 1,
+    "V2_PRESENCE_SIZE": 1,
+    "V2_PING_SIZE": 1,
+    "V2_PONG_SIZE": 1,
+    "V2_ADC_READ_SIZE": 2,
+    "V2_SEG_UPSERT_HEADER_SIZE": 3,
+    "V2_SEG_DEL_PIN_SIZE": 2,
+    "V2_RULE_ACTION_BASE_SIZE": 8,
+    "V2_PIN_STATE_BASE_SIZE": 3,
+    "V2_PIN_STATE_ANALOG_SIZE": 5,
+    "V2_CMD_ACK_BASE_SIZE": 3,
+    "V2_CMD_ACK_ANALOG_SIZE": 5,
+    "V2_FX_STATUS_SIZE": 3,
+    "V2_AUX_ACK_DELETE_SIZE": 2,
+    "V2_AUX_ACK_UPSERT_SIZE": 10,
+    "V2_STATE_SYNC_HEADER_SIZE": 3,
+    "V2_STATE_SYNC_NODE_SIZE": 9,
+    "V2_IR_LEARNED_HEADER_SIZE": 5
   },
   "sentinels": {
     "DEFAULT_TIMER_DISABLED": -1,

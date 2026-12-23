@@ -35,6 +35,7 @@ public:
   void broadcastState(const String& stateJson);
   void broadcastState(const char* stateJson);
   void broadcastState(const char* stateJson, size_t len);
+  void broadcastBinary(const uint8_t* data, size_t len);
 
 private:
   static AsyncState serverTaskThunk(void* ctx);

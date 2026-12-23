@@ -103,6 +103,11 @@
 #define ACHAEMENID_LOG_INCLUDE_FILE_LINE 1
 #endif
 
+/// Emit INFOF logs inside hot-path binary command parsers (0 keeps command latency minimal)
+#ifndef ACHAEMENID_LOG_HOT_COMMANDS
+#define ACHAEMENID_LOG_HOT_COMMANDS 0
+#endif
+
 /// Temporary stack buffer size for formatting a single log line (only allocated during log calls)
 #ifndef ACHAEMENID_LOG_LINE_BUF_SIZE
 #define ACHAEMENID_LOG_LINE_BUF_SIZE 256

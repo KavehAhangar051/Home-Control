@@ -1,5 +1,6 @@
 #include "EventHandlers.h"
 #include <ProjectConfig.h>
+#include <WireV2Codec.h>
 #include <Optimization/PsramAlloc.h>
 #include <core/Globals.h>
 #include <AppEvents.h>
@@ -98,6 +99,27 @@ void scheduleNvsPersist(uint8_t dirtyBit, const char* reason) {
 }
 
 } // namespace
+
+static void publishLocalOrMqttBinary(const uint8_t* payload, size_t len, bool warnOnMqttFailure = false, int pin = -1,
+                                     const char* source = nullptr) {
+  if (payload == nullptr || len == 0U) return;
+  if (wsServer != nullptr) {
+    wsServer->broadcastBinary(payload, len);
+  }
+#if defined(ESP32) && ACHAEMENID_ENABLE_BLE
+  if (bleServer != nullptr) {
+    bleServer->sendResponse(payload, len);
+  }
+#endif
+  const bool suppressMqttForLocalWs = (wsServer != nullptr && wsServer->hasActiveDashboardClients());
+  if (suppressMqttForLocalWs) return;
+
+  const bool mqttPublished = mqttClient.publishState(reinterpret_cast<const char*>(payload), len);
+  if (warnOnMqttFailure && !mqttPublished) {
+    WARNINGF("[StateSync] MQTT publish failed for pin %d (source=%s); dashboard may remain stale", pin,
+             source != nullptr ? source : "unknown");
+  }
+}
 
 static void publishLocalOrMqttState(const char* payload, size_t len, bool warnOnMqttFailure = false, int pin = -1,
                                     const char* source = nullptr) {
@@ -337,18 +359,11 @@ auto onAuxNodeUpsert = [](AuxNodeUpsertRequestEvent* evt) {
       espNow->sendStateSync(evt->nodeId);
     }
 #endif
-    char macText[18];
-    formatMacAddress(evt->mac, macText, sizeof(macText));
-    char ackBuf[160];
-    const int ackLen = std::snprintf(
-        ackBuf, sizeof(ackBuf),
-        "{\"type\":\"aux_node_ack\",\"action\":\"upsert\",\"id\":%u,\"mac\":\"%s\",\"cap\":%u,\"chip\":%u}",
-        evt->nodeId, macText, evt->pinCapacity, static_cast<unsigned int>(evt->chipType));
-    if (ackLen > 0) {
-      const size_t safeLen =
-          static_cast<size_t>(ackLen) < sizeof(ackBuf) ? static_cast<size_t>(ackLen) : (sizeof(ackBuf) - 1);
-      publishLocalOrMqttState(ackBuf, safeLen);
-    }
+    uint8_t ackBuf[uniuno::binary_protocol::V2_AUX_ACK_UPSERT_SIZE];
+    const size_t ackLen =
+        uniuno::wire_v2::encodeAuxAckUpsert(ackBuf, evt->nodeId, true, evt->mac, evt->pinCapacity,
+                                            static_cast<uint8_t>(evt->chipType));
+    publishLocalOrMqttBinary(ackBuf, ackLen);
   }
 };
 
@@ -370,14 +385,9 @@ auto onAuxNodeRemove = [](AuxNodeRemoveRequestEvent* evt) {
       espNow->syncAllPeers();
     }
 #endif
-    char ackBuf[96];
-    const int ackLen =
-        std::snprintf(ackBuf, sizeof(ackBuf), "{\"type\":\"aux_node_ack\",\"action\":\"delete\",\"id\":%u}", removedId);
-    if (ackLen > 0) {
-      const size_t safeLen =
-          static_cast<size_t>(ackLen) < sizeof(ackBuf) ? static_cast<size_t>(ackLen) : (sizeof(ackBuf) - 1);
-      publishLocalOrMqttState(ackBuf, safeLen);
-    }
+    uint8_t ackBuf[uniuno::binary_protocol::V2_AUX_ACK_DELETE_SIZE];
+    const size_t ackLen = uniuno::wire_v2::encodeAuxAckDelete(ackBuf, removedId, true);
+    publishLocalOrMqttBinary(ackBuf, ackLen);
   }
 };
 
@@ -449,22 +459,10 @@ auto onPinChangedLocalAndMqtt = [](PinStateChangedEvent* evt) {
 
   // A command ACK must never be interpreted as a new pin state.
   if (evt->origin == PinStateChangeOrigin::DashboardCommand) {
-    char ackBuf[128];
-    int ackLen = 0;
-    if (evt->analogValue >= 0) {
-      ackLen = std::snprintf(ackBuf, sizeof(ackBuf),
-                             "{\"type\":\"command_ack\",\"pin\":%d,\"state\":%s,\"value\":%d,\"resolution\":%u}",
-                             evt->pin, evt->state ? "true" : "false", static_cast<int>(evt->analogValue),
-                             static_cast<unsigned int>(evt->resolution));
-    } else {
-      ackLen = std::snprintf(ackBuf, sizeof(ackBuf), "{\"type\":\"command_ack\",\"pin\":%d,\"state\":%s}", evt->pin,
-                             evt->state ? "true" : "false");
-    }
-    if (ackLen > 0) {
-      const size_t safeLen =
-          static_cast<size_t>(ackLen) < sizeof(ackBuf) ? static_cast<size_t>(ackLen) : (sizeof(ackBuf) - 1);
-      publishLocalOrMqttState(ackBuf, safeLen);
-    }
+    uint8_t ackBuf[uniuno::binary_protocol::V2_CMD_ACK_ANALOG_SIZE];
+    const size_t ackLen = uniuno::wire_v2::encodeCmdAck(ackBuf, static_cast<uint8_t>(evt->pin & 0xFF), true,
+                                                        evt->state, evt->analogValue, evt->resolution);
+    publishLocalOrMqttBinary(ackBuf, ackLen);
     return;
   }
 
@@ -486,25 +484,11 @@ auto onPinChangedLocalAndMqtt = [](PinStateChangedEvent* evt) {
     return;
   }
 
-  char stateBuf[160];
-  int stateLen = 0;
-  if (evt->analogValue >= 0) {
-    stateLen = std::snprintf(
-        stateBuf, sizeof(stateBuf),
-        "{\"type\":\"pin_update\",\"pin\":%d,\"state\":%s,\"value\":%d,\"resolution\":%u,\"source\":\"%s\"}", evt->pin,
-        evt->state ? "true" : "false", static_cast<int>(evt->analogValue), static_cast<unsigned int>(evt->resolution),
-        source);
-  } else {
-    stateLen =
-        std::snprintf(stateBuf, sizeof(stateBuf), "{\"type\":\"pin_update\",\"pin\":%d,\"state\":%s,\"source\":\"%s\"}",
-                      evt->pin, evt->state ? "true" : "false", source);
-  }
-
-  const size_t safeStateLen =
-      stateLen > 0
-          ? (static_cast<size_t>(stateLen) < sizeof(stateBuf) ? static_cast<size_t>(stateLen) : (sizeof(stateBuf) - 1))
-          : 0;
-  publishLocalOrMqttState(stateBuf, safeStateLen, true, evt->pin, source);
+  uint8_t stateBuf[uniuno::binary_protocol::V2_PIN_STATE_ANALOG_SIZE];
+  const size_t stateLen =
+      uniuno::wire_v2::encodePinState(stateBuf, static_cast<uint8_t>(evt->pin & 0xFF), evt->state,
+                                      static_cast<uint8_t>(evt->origin), evt->analogValue, evt->resolution);
+  publishLocalOrMqttBinary(stateBuf, stateLen, true, evt->pin, source);
 };
 
 /**
@@ -663,8 +647,11 @@ auto onStateSyncRequest = [](StateSyncRequestEvent* evt) {
     ERROR("[Event] Out of memory allocating state sync buffer");
     return;
   }
-  const size_t stateLen = pinManager.exportStateJson(stateBuf.get(), kStateBufSize, &auxNodeManager);
-  mqttClient.publishState(stateBuf.get(), stateLen, false);
+  const size_t binLen =
+      pinManager.exportStateBinary(reinterpret_cast<uint8_t*>(stateBuf.get()), kStateBufSize, &auxNodeManager);
+  if (binLen > 0U) {
+    mqttClient.publishState(stateBuf.get(), binLen, false);
+  }
   if (busEngine != nullptr &&
       (busEngine->activeBusCount() + busEngine->activeCodeCount() + busEngine->activeRuleCount()) > 0U) {
     // Reuse the same PSRAM scratch buffer with zero extra heap allocation.
@@ -721,21 +708,11 @@ auto onNetworkStatusCloudflare = [](NetworkStatusEvent* evt) {
  */
 auto onLightingEffectTick = [](LightingEffectTickEvent* evt) {
   if (evt == nullptr) return;
-  char stateBuf[144];
-  const int len = (evt->analogValue >= 0)
-                      ? std::snprintf(stateBuf, sizeof(stateBuf),
-                                      "{\"type\":\"pin_update\",\"pin\":%d,\"state\":%s,\"value\":%d,\"resolution\":%u,"
-                                      "\"source\":\"automation\"}",
-                                      evt->pin, evt->state ? "true" : "false", static_cast<int>(evt->analogValue),
-                                      static_cast<unsigned int>(evt->resolution))
-                      : std::snprintf(stateBuf, sizeof(stateBuf),
-                                      "{\"type\":\"pin_update\",\"pin\":%d,\"state\":%s,\"source\":\"automation\"}",
-                                      evt->pin, evt->state ? "true" : "false");
-  if (len > 0) {
-    const size_t safeLen =
-        static_cast<size_t>(len) < sizeof(stateBuf) ? static_cast<size_t>(len) : (sizeof(stateBuf) - 1U);
-    publishLocalOrMqttState(stateBuf, safeLen);
-  }
+  uint8_t stateBuf[uniuno::binary_protocol::V2_PIN_STATE_ANALOG_SIZE];
+  const size_t len = uniuno::wire_v2::encodePinState(
+      stateBuf, static_cast<uint8_t>(evt->pin & 0xFF), evt->state,
+      static_cast<uint8_t>(PinStateChangeOrigin::Automation), evt->analogValue, evt->resolution);
+  publishLocalOrMqttBinary(stateBuf, len);
 };
 
 /**
@@ -743,14 +720,10 @@ auto onLightingEffectTick = [](LightingEffectTickEvent* evt) {
  */
 auto onLightingEffectStatus = [](LightingEffectStatusEvent* evt) {
   if (evt == nullptr) return;
-  char fxBuf[112];
-  const int len =
-      std::snprintf(fxBuf, sizeof(fxBuf), "{\"type\":\"lighting_effect\",\"pin\":%d,\"active\":%s,\"effect\":\"%s\"}",
-                    evt->pin, evt->active ? "true" : "false", evt->effectType == LIGHT_EFFECT_FADE ? "fade" : "blink");
-  if (len > 0) {
-    const size_t safeLen = static_cast<size_t>(len) < sizeof(fxBuf) ? static_cast<size_t>(len) : (sizeof(fxBuf) - 1U);
-    publishLocalOrMqttState(fxBuf, safeLen);
-  }
+  uint8_t fxBuf[uniuno::binary_protocol::V2_FX_STATUS_SIZE];
+  const size_t len = uniuno::wire_v2::encodeFxStatus(fxBuf, static_cast<uint8_t>(evt->pin & 0xFF), evt->active,
+                                                     evt->effectType == LIGHT_EFFECT_FADE);
+  publishLocalOrMqttBinary(fxBuf, len);
 };
 
 /**

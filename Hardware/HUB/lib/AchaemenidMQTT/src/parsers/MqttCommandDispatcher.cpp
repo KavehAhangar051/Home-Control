@@ -1,4 +1,5 @@
 #include "MqttCommandDispatcher.h"
+#include "WireV2Dispatcher.h"
 #include <Utilities/logging.h>
 #include <Optimization/CompilerTraits.h>
 
@@ -21,6 +22,14 @@ HOT_PATH void MqttCommandDispatcher::handlePayload(const uint8_t* payload, size_
   if (UNLIKELY(dispatcher == nullptr || payload == nullptr || len == 0)) return;
 
   uint8_t cmdType = payload[0];
+
+  // Fast path: Achaemenid Wire v2 (0x80..0x9F) uses direct O(1) switch dispatch (zero virtual calls)
+  if (LIKELY(cmdType >= 0x80U)) {
+    if (UNLIKELY(!dispatchWireV2(payload, len, dispatcher))) {
+      WARNINGF("[MQTT Handler] Unknown v2 opcode: 0x%02X", cmdType);
+    }
+    return;
+  }
 
   // Fallback for legacy JSON
   if (UNLIKELY(cmdType == '{')) {

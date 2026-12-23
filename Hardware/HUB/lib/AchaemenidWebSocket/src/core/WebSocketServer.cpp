@@ -296,4 +296,14 @@ void AchaemenidWebSocketServer::broadcastState(const char* stateJson, size_t len
   }
 }
 
+void AchaemenidWebSocketServer::broadcastBinary(const uint8_t* data, size_t len) {
+  if (UNLIKELY(data == nullptr || len == 0U || clientCount == 0U)) return;
+  const char* raw = reinterpret_cast<const char*>(data);
+  for (uint8_t i = 0; i < clientCount; ++i) {
+    if (LIKELY(clients[i].isOpen())) {
+      clients[i].sendBinary(raw, len);
+    }
+  }
+}
+
 } // namespace uniuno

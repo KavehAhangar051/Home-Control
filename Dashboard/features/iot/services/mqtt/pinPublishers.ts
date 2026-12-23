@@ -3,16 +3,9 @@ import { MAX_ANALOG_OUTPUT_VALUE } from "@/features/iot/utils/analogOutput";
 import { getIoTStoreSnapshot } from "../storeBridge";
 import { publishMqttCommand } from "./client";
 import {
-  ANALOG_COMMAND_BUFFER_SIZE,
-  BATCH_ACTION_SIZE,
-  BATCH_HEADER_SIZE,
-  DEFAULT_TIMER_DISABLED,
   MAX_BATCH_ACTIONS,
-  MQTT_OPCODES,
-  PIN_COMMAND_BUFFER_SIZE,
-  PIN_STATE_HIGH,
-  PIN_STATE_LOW,
 } from "./protocol";
+import { encodeV2BatchSet, encodeV2PinSet, encodeV2PwmSet } from "./wireV2";
 
 const clearSynchronizedTimer = (pinId: string) => {
   const snapshot = getIoTStoreSnapshot();
@@ -24,14 +17,7 @@ const clearSynchronizedTimer = (pinId: string) => {
 };
 
 export const buildPinCommandFrame = (pinId: string, value: boolean, timer?: number): Uint8Array => {
-  const buf = new Uint8Array(PIN_COMMAND_BUFFER_SIZE);
-  const view = new DataView(buf.buffer);
-  buf[0] = MQTT_OPCODES.TOGGLE_PIN;
-  buf[1] = (Number(pinId) | 0) & 0xff;
-  buf[2] = value ? PIN_STATE_HIGH : PIN_STATE_LOW;
-  view.setInt32(3, timer !== undefined ? timer : DEFAULT_TIMER_DISABLED, true);
-
-  return buf;
+  return encodeV2PinSet(Number(pinId) | 0, value, timer);
 };
 
 export const publishPinCommand = (
@@ -62,19 +48,11 @@ const buildAnalogOutputCommandFrame = (
   value: number,
   timer?: number,
 ): Uint8Array => {
-  const buf = new Uint8Array(ANALOG_COMMAND_BUFFER_SIZE);
-  const view = new DataView(buf.buffer);
-
   const clampedValue = Number.isFinite(value)
     ? Math.min(MAX_ANALOG_OUTPUT_VALUE, Math.max(0, Math.round(value)))
     : 0;
 
-  buf[0] = MQTT_OPCODES.SET_ANALOG_OUTPUT;
-  buf[1] = (Number(pinId) | 0) & 0xff;
-  view.setUint16(2, clampedValue, true);
-  view.setInt32(4, timer !== undefined ? timer : DEFAULT_TIMER_DISABLED, true);
-
-  return buf;
+  return encodeV2PwmSet(Number(pinId) | 0, clampedValue, timer);
 };
 
 export const publishAnalogOutputCommand = (
@@ -99,31 +77,20 @@ export const publishAnalogOutputCommand = (
 export const buildBatchPinCommandFrame = (
   actions: Array<{ pin: string; state: boolean; timer?: number }>,
 ): Uint8Array | null => {
-  const actionsLen = actions.length;
+  if (actions.length === 0) return null;
 
-  if (actionsLen === 0) return null;
-
-  const count = Math.min(actionsLen, MAX_BATCH_ACTIONS);
-  const buf = new Uint8Array(BATCH_HEADER_SIZE + count * BATCH_ACTION_SIZE);
-  const view = new DataView(buf.buffer);
-  buf[0] = MQTT_OPCODES.BATCH_PINS;
-  buf[1] = count;
-
-  let offset = BATCH_HEADER_SIZE;
+  const count = Math.min(actions.length, MAX_BATCH_ACTIONS);
+  const mapped: Array<{ pin: number; state: boolean; timer?: number }> = new Array(count);
 
   for (let i = 0; i < count; i++) {
-    const action = actions[i];
-    buf[offset] = (Number(action.pin) | 0) & 0xff;
-    buf[offset + 1] = action.state ? PIN_STATE_HIGH : PIN_STATE_LOW;
-    view.setInt32(
-      offset + 2,
-      action.timer !== undefined ? action.timer : DEFAULT_TIMER_DISABLED,
-      true,
-    );
-    offset += BATCH_ACTION_SIZE;
+    mapped[i] = {
+      pin: Number(actions[i].pin) | 0,
+      state: actions[i].state,
+      timer: actions[i].timer,
+    };
   }
 
-  return buf;
+  return encodeV2BatchSet(mapped);
 };
 
 export const publishBatchPinCommand = (

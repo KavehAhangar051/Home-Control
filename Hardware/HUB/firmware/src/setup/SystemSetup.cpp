@@ -1,5 +1,6 @@
 #include "SystemSetup.h"
 #include <ProjectConfig.h>
+#include <WireV2Codec.h>
 #include <Optimization/PsramAlloc.h>
 #include <core/Globals.h>
 #include <Core/Error/ErrorHandler.h>
@@ -68,15 +69,40 @@ void onTimerScheduleChanged(void*, bool hasNext, unsigned long nextExpiryMs) {
 void handleBleCommand(const uint8_t* payload, size_t len) {
   if (payload == nullptr || len == 0U) return;
 
+  const uint8_t op = payload[0];
+  if (op == uniuno::binary_protocol::OPCODE_V2_PING) {
+    if (bleServer != nullptr) {
+      uint8_t pong[uniuno::binary_protocol::V2_PONG_SIZE];
+      bleServer->sendResponse(pong, uniuno::wire_v2::encodePong(pong));
+    }
+    return;
+  }
+  if (op == uniuno::binary_protocol::OPCODE_V2_SYNC_REQ) {
+    if (bleServer != nullptr) {
+      uint8_t syncBuf[640];
+      const size_t syncLen = pinManager.exportStateBinary(syncBuf, sizeof(syncBuf), &auxNodeManager);
+      if (syncLen > 0U) {
+        bleServer->sendResponse(syncBuf, syncLen);
+      }
+    }
+    return;
+  }
+
   bool accepted = false;
   String response;
-  if (payload[0] == '{') {
+  if (op == '{') {
     accepted =
         (wsServer != nullptr) && wsServer->handleExternalMessage(reinterpret_cast<const char*>(payload), &response);
   } else if (mqttDispatcher != nullptr) {
     mqttDispatcher->handlePayload(payload, len, &eventBus);
     accepted = true;
   }
+
+  // Hot v2 pin/pwm/batch commands emit their own compact 3-5B V2_CMD_ACK via EventHandlers.
+  const bool suppressGenericAck =
+      op == uniuno::binary_protocol::OPCODE_V2_PIN_SET || op == uniuno::binary_protocol::OPCODE_V2_PIN_SET_TIMED ||
+      op == uniuno::binary_protocol::OPCODE_V2_PWM_SET || op == uniuno::binary_protocol::OPCODE_V2_BATCH_SET;
+  if (suppressGenericAck) return;
 
   if (bleServer != nullptr) {
     if (response.length() > 0) {
@@ -281,7 +307,26 @@ void setupWebSocket() {
     }
 
     wsServer->setBinaryHandler([](const uint8_t* payload, size_t len) {
-      if (payload != nullptr && len > 0U && uniuno::LocalWsOtaManager::isOtaOpcode(payload[0])) {
+      if (payload == nullptr || len == 0U) return;
+      const uint8_t op = payload[0];
+      if (op == uniuno::binary_protocol::OPCODE_V2_PING) {
+        if (wsServer != nullptr) {
+          uint8_t pong[uniuno::binary_protocol::V2_PONG_SIZE];
+          wsServer->broadcastBinary(pong, uniuno::wire_v2::encodePong(pong));
+        }
+        return;
+      }
+      if (op == uniuno::binary_protocol::OPCODE_V2_SYNC_REQ) {
+        if (wsServer != nullptr) {
+          uint8_t syncBuf[640];
+          const size_t syncLen = pinManager.exportStateBinary(syncBuf, sizeof(syncBuf), &auxNodeManager);
+          if (syncLen > 0U) {
+            wsServer->broadcastBinary(syncBuf, syncLen);
+          }
+        }
+        return;
+      }
+      if (uniuno::LocalWsOtaManager::isOtaOpcode(op)) {
         if (localWsOta != nullptr) {
           localWsOta->handleFrame(payload, len);
         }
@@ -418,20 +463,12 @@ void setupBusEngine() {
       if (wsServer == nullptr || evt == nullptr || evt->data == nullptr || evt->payloadLen == 0U) {
         return;
       }
-      static constexpr char kHex[] = "0123456789ABCDEF";
-      char msg[576];
-      const int head = std::snprintf(msg, sizeof(msg), "{\"type\":\"ir_learned\",\"busId\":%u,\"enc\":%u,\"hex\":\"",
-                                     evt->busId, evt->encoding);
-      if (head <= 0) return;
-      size_t pos = static_cast<size_t>(head);
-      for (uint16_t i = 0U; i < evt->payloadLen && (pos + 4U) < sizeof(msg); ++i) {
-        msg[pos++] = kHex[(evt->data[i] >> 4) & 0x0FU];
-        msg[pos++] = kHex[evt->data[i] & 0x0FU];
+      uint8_t frame[uniuno::binary_protocol::V2_IR_LEARNED_HEADER_SIZE + ACHAEMENID_BUS_MAX_FRAME_BYTES];
+      const size_t frameLen =
+          uniuno::wire_v2::encodeIrLearned(frame, sizeof(frame), evt->busId, evt->encoding, evt->data, evt->payloadLen);
+      if (frameLen > 0U) {
+        wsServer->broadcastBinary(frame, frameLen);
       }
-      msg[pos++] = '"';
-      msg[pos++] = '}';
-      msg[pos] = '\0';
-      wsServer->broadcastState(msg, pos);
     });
     eventBus.on<uniuno::BusConfigChangedEvent>([](const uniuno::BusConfigChangedEvent*) {
       if (s_busSaveTask.isValid()) {

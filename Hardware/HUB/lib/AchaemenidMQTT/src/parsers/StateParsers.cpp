@@ -61,7 +61,9 @@ HOT_PATH void StateParsers::parseTogglePin(const uint8_t* payload, size_t len, I
 
     PinStateChangeRequestEvent evt{pinNum, value, timer, PinStateChangeOrigin::DashboardCommand};
     dispatcher->dispatch(evt);
+#if ACHAEMENID_LOG_HOT_COMMANDS
     INFOF("[MQTT Handler] Binary Toggle: pin=%d state=%s timer=%d", pinNum, value ? "ON" : "OFF", timer);
+#endif
   }
 }
 
@@ -72,7 +74,9 @@ HOT_PATH void StateParsers::parseAutomationToggle(const uint8_t* payload, size_t
 
     PinStateChangeRequestEvent evt{pinNum, value, 0, PinStateChangeOrigin::Automation};
     dispatcher->dispatch(evt);
+#if ACHAEMENID_LOG_HOT_COMMANDS
     INFOF("[MQTT Handler] Automation Triggered! Binary Toggle: pin=%d state=%s", pinNum, value ? "ON" : "OFF");
+#endif
   }
 }
 
@@ -87,7 +91,9 @@ HOT_PATH void StateParsers::parseBatchToggle(const uint8_t* payload, size_t len,
 
       PinStateChangeRequestEvent evt{pinNum, value, timer, PinStateChangeOrigin::DashboardCommand};
       dispatcher->dispatch(evt);
+#if ACHAEMENID_LOG_HOT_COMMANDS
       INFOF("[MQTT Handler] Batch Toggle: pin=%d state=%s timer=%d", pinNum, value ? "ON" : "OFF", timer);
+#endif
 
       offset += binary_protocol::BATCH_ACTION_SIZE;
     }
@@ -97,7 +103,9 @@ HOT_PATH void StateParsers::parseBatchToggle(const uint8_t* payload, size_t len,
 HOT_PATH void StateParsers::parseSyncState(const uint8_t* /*payload*/, size_t /*len*/, IEventDispatcher* dispatcher) {
   StateSyncRequestEvent evt{};
   dispatcher->dispatch(evt);
+#if ACHAEMENID_LOG_HOT_COMMANDS
   INFO("[MQTT Handler] Received State Sync Request (0x09)");
+#endif
 }
 
 /**
@@ -116,8 +124,10 @@ HOT_PATH void StateParsers::parseSetAnalogOutput(const uint8_t* payload, size_t 
     PinStateChangeRequestEvent evt =
         PinStateChangeRequestEvent::analog(pinNum, rawValue, timer, PinStateChangeOrigin::DashboardCommand);
     dispatcher->dispatch(evt);
+#if ACHAEMENID_LOG_HOT_COMMANDS
     INFOF("[MQTT Handler] Binary Analog Output (0x0A): pin=%d value=%u timer=%ld", pinNum,
           static_cast<unsigned int>(rawValue), static_cast<long>(timer));
+#endif
   }
 }
 
@@ -145,6 +155,10 @@ HOT_PATH void StateParsers::parseReadAnalogInput(const uint8_t* payload, size_t 
  *                 [minPct:u8][maxPct:u8][endBehavior:u8][pinCount:u8][pins...]
  */
 HOT_PATH void StateParsers::parseLightingEffect(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
+  parseLightingEffectFrame(payload, len, dispatcher);
+}
+
+HOT_PATH void StateParsers::parseLightingEffectFrame(const uint8_t* payload, size_t len, IEventDispatcher* dispatcher) {
   if (UNLIKELY(payload == nullptr || dispatcher == nullptr ||
                len < binary_protocol::LIGHTING_EFFECT_STOP_HEADER_SIZE)) {
     return;

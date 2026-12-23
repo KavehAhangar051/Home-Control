@@ -4,6 +4,7 @@ import {
   isJsonRecord,
   type JsonRecord,
 } from "../jsonBoundary";
+import { decodeV2UplinkFrame, isV2UplinkOpcode } from "../mqtt/wireV2";
 
 export const BLE_CHUNK_MAGIC_0 = 0xa5;
 export const BLE_CHUNK_VERSION = 0x01;
@@ -267,8 +268,45 @@ function readPinUpdateNotification(data: JsonRecord): BlePinUpdateNotification |
   return { kind: "pin_update", pin, state, value, resolution };
 }
 
-/** Parses a complete assembled BLE JSON payload into a typed notification union. */
+/** Parses a complete assembled BLE v2 binary or legacy JSON payload into a typed notification union. */
 export function readBleNotification(bytes: Uint8Array): BleStateNotification | null {
+  if (bytes.length > 0 && isV2UplinkOpcode(bytes[0])) {
+    const frame = decodeV2UplinkFrame(bytes);
+
+    if (!frame) return null;
+
+    if (frame.kind === "pin_update") {
+      return {
+        kind: "pin_update",
+        pin: frame.pinId,
+        state: frame.state,
+        value: frame.value ?? null,
+        resolution: frame.resolution ?? null,
+      };
+    }
+
+    if (frame.kind === "command_ack") {
+      return { kind: "ack", accepted: frame.ok };
+    }
+
+    if (frame.kind === "aux_node_ack") {
+      return { kind: "aux_node_ack", action: frame.action, id: frame.nodeId };
+    }
+
+    if (frame.kind === "state_sync") {
+      return {
+        kind: "state_sync",
+        states: frame.states,
+        values: frame.values,
+        resolutions: frame.resolutions,
+        timers: frame.timers,
+        nodes: frame.nodes.map((n) => ({ id: n.id, online: n.online })),
+      };
+    }
+
+    return null;
+  }
+
   let message: DecodedJson;
 
   try {
