@@ -1,10 +1,8 @@
 "use client";
 
 import { Smartphone } from "@/components/ui/hugeicons-groups/media";
-import { createRetryableLazy } from "@/components/ui/retryable-lazy";
 import { useBridgeAuthUser } from "@/features/iot";
 import { canBridgeUserEditHardwareConfig } from "@/lib/authSessionBridge";
-import { isAndroidNativePlatform } from "@/lib/capacitor/runtime";
 import { useIsAndroidNative } from "@/lib/capacitor/usePlatformRuntime";
 import AppIconPickerSection from "../daily-icons/AppIconPickerSection";
 import OtaSection from "../ota-section/OtaSection";
@@ -12,11 +10,6 @@ import { PlatformHeading } from "../PlatformSettingsUI";
 import AndroidDeviceInfoCard from "./AndroidDeviceInfoCard";
 import AnimatedWidgetSettingsCard from "./AnimatedWidgetSettingsCard";
 import PermissionsStatusCard from "./PermissionsStatusCard";
-
-// Android-only simulation panel: loaded on the client after mount, never on Web or iOS.
-const TinyAsrSimulationPanel = createRetryableLazy(() => import("./TinyAsrSimulationPanel"), {
-  clientOnly: true,
-});
 
 /**
  * Unified native-Android settings tab consolidating all platform-specific
@@ -47,7 +40,9 @@ export default function AndroidPlatformSection() {
           {canEditHardware && <OtaSection />}
           <AppIconPickerSection />
           <AnimatedWidgetSettingsCard />
-          {isAndroidNativePlatform() && <TinyAsrSimulationPanel />}
+          <p className="rounded-xl border border-border-color bg-card-bg-solid p-3 text-xs leading-6 text-text-secondary">
+            تنظیمات و تست زندهٔ دستورات صوتی آفلاین به تب «دستورات صوتی» منتقل شده است.
+          </p>
           <div className="min-w-0 space-y-fluid-sm border-t border-border-color pt-fluid-md">
             <PermissionsStatusCard />
             <AndroidDeviceInfoCard />
