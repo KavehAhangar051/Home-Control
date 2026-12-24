@@ -11,7 +11,7 @@ function DashboardIconPreview({ style }: { style: DashboardIconStyle }) {
   return (
     <span
       aria-hidden="true"
-      className="grid size-12 shrink-0 place-items-center rounded-xl border border-border-color bg-white text-accent3"
+      className="grid size-12 shrink-0 place-items-center rounded-xl border border-border-color bg-card-bg-solid text-accent3"
     >
       <House className="size-7" iconStyleOverride={style} />
     </span>

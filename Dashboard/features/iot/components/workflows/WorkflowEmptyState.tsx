@@ -28,7 +28,7 @@ export default function WorkflowEmptyState({
           <div className="flex flex-col items-start gap-5 text-start">
             <div
               dir="ltr"
-              className="flex h-12 w-18 items-center justify-center rounded-xl border border-border-color bg-bg-main text-accent3 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.07)]"
+              className="flex h-12 w-18 items-center justify-center rounded-xl border border-border-color bg-bg-main text-accent3 dark:shadow-[inset_0_1px_0_var(--edge-highlight-soft)]"
             >
               <WorkflowSchematicSymbol kind="logic_and" className="h-8 w-14" />
             </div>

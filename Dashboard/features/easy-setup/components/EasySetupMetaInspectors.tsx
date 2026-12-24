@@ -395,7 +395,7 @@ export function EasySetupMultiSelectionInspector({
           variant="outline"
           size="sm"
           onClick={onCreateFrame}
-          className="min-h-11 w-full gap-1.5 border-amber-400/70 bg-amber-400/15 px-3 text-xs font-bold text-amber-800 hover:bg-amber-400/25 dark:text-amber-200 @min-[720px]/easy-setup:min-h-9"
+          className="min-h-11 w-full gap-1.5 border-warning/70 bg-warning/15 px-3 text-xs font-bold text-warning hover:bg-warning/25 @min-[720px]/easy-setup:min-h-9"
         >
           <Frame className="size-3.5" aria-hidden="true" />
           <span>ساخت کادر دور گره‌ها</span>

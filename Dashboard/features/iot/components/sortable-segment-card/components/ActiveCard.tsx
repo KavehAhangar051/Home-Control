@@ -101,8 +101,8 @@ function ActiveCard({
   });
 
   const activeSurfaceClass = effectivePinOn
-    ? "border-accent3 bg-card-bg dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.09)]"
-    : "border-border-color bg-card-bg hover:border-accent3/45 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.05)]";
+    ? "border-accent3 bg-card-bg dark:shadow-[inset_0_1px_0_var(--edge-highlight)]"
+    : "border-border-color bg-card-bg hover:border-accent3/45 dark:shadow-[inset_0_1px_0_var(--edge-highlight-soft)]";
 
   return (
     <m.div

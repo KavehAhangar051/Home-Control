@@ -87,7 +87,7 @@ export default function WelcomeStageshow({
         role="img"
         aria-label={meta.ariaLabel}
         dir="rtl"
-        className="@container/welcome-stage relative h-[284px] w-full min-w-0 overflow-hidden rounded-xl border border-border-color bg-bg-main/80 select-none dark:bg-[#101012] dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.05)] sm:h-[296px]"
+        className="@container/welcome-stage relative h-[284px] w-full min-w-0 overflow-hidden rounded-xl border border-border-color bg-bg-main/80 select-none dark:bg-[#101012] dark:shadow-[inset_0_1px_0_var(--edge-highlight-soft)] sm:h-[296px]"
       >
         {/* Subtle architectural ruling */}
         <div
