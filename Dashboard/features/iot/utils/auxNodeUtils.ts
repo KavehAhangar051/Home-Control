@@ -1,12 +1,12 @@
 import type { GroupsSlice, Segment } from "@/features/iot/hooks/store/types";
-import { isJsonBoolean, isJsonNumber, isJsonString } from "@/lib/json";
-import type { JsonObject } from "@/lib/json";
 import {
   AUX_CHIP_CODE_MAP,
   type AuxChipType,
   type AuxNodeConfig,
 } from "@/features/iot/services/config/types";
 import { GENERATED_PROTOCOL_BOUNDS } from "@/features/iot/services/mqtt/protocol.generated";
+import type { JsonObject } from "@/lib/json";
+import { isJsonBoolean, isJsonNumber, isJsonString } from "@/lib/json";
 
 export const LOCAL_GPIO_MIN = GENERATED_PROTOCOL_BOUNDS.LOCAL_GPIO_MIN;
 export const LOCAL_GPIO_MAX = GENERATED_PROTOCOL_BOUNDS.LOCAL_GPIO_MAX;
@@ -284,8 +284,7 @@ export function truncateUtf8String(input: string, maxBytes: number): string {
 }
 
 export type MacValidationResult =
-  | { ok: true; formatted: string; bytes: Uint8Array }
-  | { ok: false; error: string };
+  { ok: true; formatted: string; bytes: Uint8Array } | { ok: false; error: string };
 
 const MAC_INVALID_ERROR =
   "آدرس MAC نامعتبر است (باید دقیقاً ۱۲ کاراکتر هگزادسیمال باشد، مثل AA:BB:CC:DD:EE:FF).";
@@ -810,7 +809,7 @@ export function planUpdateAuxNode(params: {
   if (input.pinCapacity < activeCount) {
     return {
       ok: false,
-      errorMessage: `این برد هم‌اکنون ${activeCount} سگمنت فعال دارد؛ ظرفیت پایه نمی‌تواند کمتر از ${activeCount} باشد.`,
+      errorMessage: `این برد هم‌اکنون ${activeCount} قطعه فعال دارد؛ ظرفیت پایه نمی‌تواند کمتر از ${activeCount} باشد.`,
     };
   }
 

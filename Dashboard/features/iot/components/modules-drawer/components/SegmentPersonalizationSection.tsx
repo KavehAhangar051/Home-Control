@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Palette, RefreshCw, SlidersHorizontal } from "@/components/ui/dashboard-direct-icons";
 import {
   ColorPicker,
   ColorPickerArea,
@@ -16,13 +15,14 @@ import {
 import { DashboardSlider } from "@/components/motion/dashboard-slider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Palette, RefreshCw, SlidersHorizontal } from "@/components/ui/dashboard-direct-icons";
 import { Select } from "@/components/ui/select";
+import type { Segment } from "@/features/iot/hooks/store/types";
 import { useIoTStore } from "@/features/iot/hooks/useIoTStore";
 import {
-  usePreferencesStore,
   type SegmentPersonalization,
+  usePreferencesStore,
 } from "@/features/iot/hooks/usePreferencesStore";
-import type { Segment } from "@/features/iot/hooks/store/types";
 import { isAnalogInputSegment } from "@/features/iot/utils/analogInput";
 import { isAnalogOutputSegment } from "@/features/iot/utils/analogOutput";
 import { SLIDER_STYLE_OPTIONS } from "@/lib/sliderStyles";
@@ -175,7 +175,7 @@ export default function SegmentPersonalizationSection() {
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-3">
               <h3 className="heading-group">پیش‌نمایش زنده</h3>
-              <span className="text-[11px] text-text-muted">بدون تغییر وضعیت دستگاه</span>
+              <span className="text-xs text-text-muted">بدون تغییر وضعیت دستگاه</span>
             </div>
             <Card
               className="!gap-3 !rounded-xl !border !p-4 !shadow-none transition-[background-color,border-color] duration-150"
@@ -244,7 +244,7 @@ export default function SegmentPersonalizationSection() {
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h3 className="heading-group">رنگ پس‌زمینه</h3>
-                  <p className="mt-1 text-[11px] text-text-secondary">
+                  <p className="mt-1 text-xs text-text-secondary">
                     رنگ به‌صورت ملایم با سطح کارت ترکیب می‌شود.
                   </p>
                 </div>
@@ -286,7 +286,7 @@ export default function SegmentPersonalizationSection() {
                       backgroundColor: undefined,
                     }));
                   }}
-                  className="h-8 px-2 text-[11px]"
+                  className="h-8 px-2 text-xs"
                 >
                   حذف رنگ پس‌زمینه
                 </Button>
@@ -299,7 +299,7 @@ export default function SegmentPersonalizationSection() {
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h3 className="heading-group">رنگ حاشیه و تأکید</h3>
-                  <p className="mt-1 text-[11px] text-text-secondary">
+                  <p className="mt-1 text-xs text-text-secondary">
                     برای پیدا کردن سریع‌تر قطعه در نگاه اول.
                   </p>
                 </div>
@@ -338,7 +338,7 @@ export default function SegmentPersonalizationSection() {
                   onClick={() => {
                     setDraftPersonalization((current) => ({ ...current, accentColor: undefined }));
                   }}
-                  className="h-8 px-2 text-[11px]"
+                  className="h-8 px-2 text-xs"
                 >
                   حذف رنگ حاشیه
                 </Button>
@@ -373,7 +373,7 @@ export default function SegmentPersonalizationSection() {
                         <span className="block text-xs font-semibold text-text-primary">
                           {option.title}
                         </span>
-                        <span className="mt-0.5 block text-[10px] text-text-muted" dir="ltr">
+                        <span className="mt-0.5 block text-xs text-text-muted" dir="ltr">
                           {option.englishName}
                         </span>
                       </span>

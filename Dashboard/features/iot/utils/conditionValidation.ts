@@ -81,7 +81,7 @@ export function validateConditionEntry(
   const sourcePin = String(cond.sourcePin ?? "").trim();
 
   if (!sourcePin) {
-    return `${labelPrefix}: سگمنت مرجع شرط را انتخاب کن.`;
+    return `${labelPrefix}: قطعه مرجع شرط را انتخاب کن.`;
   }
 
   if (excludeSourcePin && sourcePin === excludeSourcePin.trim()) {
@@ -91,7 +91,7 @@ export function validateConditionEntry(
   const sourceSeg = segments.find((s) => s.pin.trim() === sourcePin && s.type !== "placeholder");
 
   if (!sourceSeg) {
-    return `${labelPrefix}: سگمنت مرجع شرط (GPIO ${sourcePin}) در داشبورد وجود ندارد.`;
+    return `${labelPrefix}: قطعه مرجع شرط (GPIO ${sourcePin}) در داشبورد وجود ندارد.`;
   }
 
   if (cond.parameter === "input_event") {

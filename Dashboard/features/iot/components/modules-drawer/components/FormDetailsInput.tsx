@@ -1,5 +1,5 @@
-import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { memo, useEffect, useId, useState } from "react";
+import { AutoHeight } from "@/components/animate-ui/primitives/effects";
 import { Check } from "@/components/ui/hugeicons-groups/controls";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -95,7 +95,7 @@ export default function FormDetailsInput({
             name="segment-title"
             type="text"
             autoComplete="off"
-            placeholder="مثال: چراغ پذیرایی یا پمپ حیاط…"
+            placeholder="چراغ پذیرایی یا پمپ حیاط…"
             value={customTitle}
             onChange={(e) => setCustomTitle(e.target.value)}
             className="h-11 text-start font-sans text-base sm:text-sm"
@@ -290,7 +290,7 @@ export default function FormDetailsInput({
                     name="segment-group-new"
                     type="text"
                     autoComplete="off"
-                    placeholder="مثال: پذیرایی، آشپزخانه، حیاط…"
+                    placeholder="پذیرایی، آشپزخانه، حیاط…"
                     value={newGroupDraft}
                     onChange={(e) => {
                       setNewGroupDraft(e.target.value);

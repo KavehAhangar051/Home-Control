@@ -26,7 +26,7 @@ const BOUNDARY_META: Record<
     icon: Cpu,
     badge: "اجرا روی برد ESP32",
     description:
-      "شرط‌های ورودی و قوانین ترموستات آفلاین روی خود برد اجرا می‌شوند؛ فقط عملیات HTTP و بازهٔ زمانی به Worker ابری نیاز دارند.",
+      "شرط‌های ورودی و بازه‌های ترموستات آفلاین روی خود برد اجرا می‌شوند؛ فقط درخواست‌های HTTP و بازهٔ زمانی به Worker ابری نیاز دارند.",
     containerClass: "border-success/35 bg-success-soft",
     badgeClass: "border-success/35 bg-card-bg-solid text-success",
     iconClass: "text-success",
@@ -44,7 +44,7 @@ const BOUNDARY_META: Record<
     icon: MousePointerClick,
     badge: "اجرای دستی با لمس کاربر",
     description:
-      "این دکمه‌ها با لمس یا کلیک کاربر داخل داشبورد اجرا می‌شوند و می‌توانند از طریق فرمان صوتی یا اتوماسیون ابری نیز فراخوانی شوند.",
+      "این دکمه‌ها با لمس یا کلیک در داشبورد اجرا می‌شوند و فرمان صوتی یا اتوماسیون ابری هم می‌تواند آن‌ها را صدا بزند.",
     containerClass: "border-accent3/35 bg-accent3-transparent",
     badgeClass: "border-accent3/35 bg-card-bg-solid text-accent3",
     iconClass: "text-accent3",
@@ -53,7 +53,7 @@ const BOUNDARY_META: Record<
     icon: Monitor,
     badge: "اجرا در تب فعال داشبورد",
     description:
-      "منطق و تایمرهای این استودیو فقط تا زمانی که این داشبورد در مرورگر یا اپ باز است اجرا می‌شوند و با بستن صفحه متوقف خواهند شد.",
+      "منطق و تایمرهای این استودیو فقط وقتی اجرا می‌شوند که داشبورد در مرورگر یا اپ باز باشد؛ با بستن صفحه متوقف می‌شوند.",
     containerClass: "border-warning/40 bg-warning-soft",
     badgeClass: "border-warning/40 bg-card-bg-solid text-warning",
     iconClass: "text-warning",
@@ -75,7 +75,7 @@ export function ExecutionBoundaryNotice({
       aria-label={`محل اجرا: ${meta.badge}`}
       className={cn(
         "flex min-w-0 items-start gap-2.5 rounded-xl border text-start",
-        compact ? "px-3 py-1.5 text-[11px] leading-5" : "px-3.5 py-2.5 text-xs leading-5",
+        compact ? "px-3 py-2 text-xs leading-5" : "px-3.5 py-2.5 text-xs leading-5",
         meta.containerClass,
         className,
       )}
@@ -88,7 +88,7 @@ export function ExecutionBoundaryNotice({
         <span
           className={cn(
             "me-1.5 inline-flex items-center rounded-md border px-1.5 py-0.5 font-semibold",
-            compact ? "text-[10px]" : "text-[11px]",
+            "text-xs",
             meta.badgeClass,
           )}
         >

@@ -237,7 +237,7 @@ export function planSaveHwModule(params: {
   if (nonModActiveCount + channelCount > MAX_TOTAL_SEGMENTS) {
     return {
       ok: false,
-      errorMessage: `افزودن ${channelCount} خروجی جدید از سقف ${MAX_TOTAL_SEGMENTS} سگمنت فعال برد مرکزی (${nonModActiveCount} فعال + ${channelCount}) فراتر می‌رود.`,
+      errorMessage: `افزودن ${channelCount} خروجی جدید از سقف ${MAX_TOTAL_SEGMENTS} قطعه فعال برد مرکزی (${nonModActiveCount} فعال + ${channelCount}) فراتر می‌رود.`,
     };
   }
 

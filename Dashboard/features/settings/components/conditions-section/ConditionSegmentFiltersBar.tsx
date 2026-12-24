@@ -158,9 +158,7 @@ export function ConditionSegmentFilters({
                   }
                 >
                   {option.label}
-                  <span className="font-mono text-[11px] tabular-nums opacity-80">
-                    {option.count}
-                  </span>
+                  <span className="font-mono text-xs tabular-nums opacity-80">{option.count}</span>
                 </Button>
               );
             })}

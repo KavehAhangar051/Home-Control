@@ -116,7 +116,7 @@ export function PaletteGroupsSection({
                 <span className="block truncate text-xs font-bold text-text-primary">
                   گروه {groupName}
                 </span>
-                <span className="block text-[10px] tabular-nums text-text-muted">{count} قطعه</span>
+                <span className="block text-xs tabular-nums text-text-muted">{count} قطعه</span>
               </span>
 
               <span
@@ -148,16 +148,16 @@ export function PaletteSegmentsSection({
 }: PaletteSegmentsSectionProps) {
   return (
     <section className="space-y-1.5">
-      <div className="flex items-center justify-between px-0.5 text-[10px] text-text-muted">
+      <div className="flex items-center justify-between px-0.5 text-xs text-text-muted">
         <h3 className="heading-subgroup">قطعات و پایه‌های سخت‌افزاری</h3>
         <span className="tabular-nums">{activeSegments.length} قطعه</span>
       </div>
 
       {activeSegments.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border-color p-3 text-center text-[11px] leading-5 text-text-muted">
+        <div className="rounded-xl border border-dashed border-border-color p-3 text-center text-xs leading-5 text-text-muted">
           {normalizedQuery
             ? `قطعه‌ای با عبارت «${query}» پیدا نشد.`
-            : "هنوز قطعه‌ای تعریف نشده است. از بخش «پالایه و ماژول‌ها» قطعه جدید بسازید."}
+            : "هنوز قطعه‌ای نداری. از زبانه «قطعه‌ها» یک قطعه بساز."}
         </div>
       ) : (
         <div className="space-y-1.5">
@@ -172,14 +172,14 @@ export function PaletteSegmentsSection({
             >
               <span className="min-w-0 flex-1">
                 <span
-                  className="block truncate text-[11px] font-bold text-text-primary"
+                  className="block truncate text-xs font-bold text-text-primary"
                   title={seg.title}
                 >
                   {seg.title}
                 </span>
                 <span
                   dir="ltr"
-                  className="mt-0.5 inline-block font-mono text-[10px] font-semibold tabular-nums text-text-muted group-hover:text-accent3"
+                  className="mt-0.5 inline-block font-mono text-xs font-semibold tabular-nums text-text-muted group-hover:text-accent3"
                 >
                   GPIO {seg.pin}
                 </span>

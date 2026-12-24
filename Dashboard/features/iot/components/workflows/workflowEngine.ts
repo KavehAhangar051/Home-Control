@@ -125,7 +125,7 @@ function getDefaultNodeLabel(payload: WorkflowPaletteDragPayload, segments: Segm
   if (payload.kind === "group") {
     if (payload.isCustomGroup) return "گروه سفارشی";
 
-    return payload.groupName ? `گروه ${payload.groupName}` : "بلوک گروه";
+    return payload.groupName ? `گروه ${payload.groupName}` : "گره گروهی";
   }
 
   switch (payload.kind) {
