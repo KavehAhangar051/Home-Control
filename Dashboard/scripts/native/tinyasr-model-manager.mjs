@@ -535,7 +535,22 @@ public final class TinyAsrSimulationController {
         if (running.get() || (pttController != null && pttController.isRecording())) {
             throw new IllegalStateException("Stop active session before switching model");
         }
-        return TinyAsrActiveModelStore.saveActiveModelId(appContext, modelId);
+        TinyAsrModelDescriptor descriptor = TinyAsrActiveModelStore.saveActiveModelId(appContext, modelId);
+        clearStaleModelError();
+        return descriptor;
+    }
+
+    // A failed start records asr/vad_model_not_installed; once the missing file is
+    // installed that error is stale and must not stick to every later status.
+    public synchronized void clearStaleModelError() {
+        boolean asrInstalled = modelManager.inspectModelFile(
+                activeModelDescriptor().fileName(), TinyAsrModelManager.MAX_ASR_BYTES).isInstalled();
+        boolean vadInstalled = modelManager.status().vad().isInstalled();
+        if (("asr_model_not_installed".equals(lastErrorCode) && asrInstalled)
+                || ("vad_model_not_installed".equals(lastErrorCode) && vadInstalled)) {
+            lastErrorCode = "";
+            lastErrorMessage = "";
+        }
     }
 
     public synchronized void deleteModel(String modelId) {
@@ -1267,6 +1282,7 @@ public final class TinyAsrSimulationPlugin extends Plugin {
                         stream.close();
                     }
                 }
+                controller.clearStaleModelError();
                 call.resolve(buildStatusObject());
             } catch (Exception error) {
                 String code = error instanceof TinyAsrUnavailableException

@@ -50,6 +50,24 @@ describe("Phase 6: offline model manager and simulation plugin contract", () => 
     }
   });
 
+  it("clears stale model errors when a model is activated or imported", async () => {
+    const { root, files } = await generateSources();
+
+    try {
+      const controller = files.get("TinyAsrSimulationController.java");
+      const plugin = files.get("TinyAsrSimulationPlugin.java");
+
+      assert.match(controller, /public synchronized void clearStaleModelError\(\)/);
+      assert.match(
+        controller,
+        /setActiveModel\(String modelId\)[\s\S]{0,500}clearStaleModelError\(\);/,
+      );
+      assert.match(plugin, /controller\.clearStaleModelError\(\);/);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("exposes speakerVerification coming_soon placeholder with no runtime", async () => {
     const { root, files } = await generateSources();
 
