@@ -253,7 +253,7 @@ export function TimeInput({
           sideOffset={6}
           onPointerDown={(e) => e.stopPropagation()}
           className={cn(
-            "z-[120] max-w-[calc(100vw-1rem)] rounded-2xl border border-border-color bg-card-bg-solid p-2 text-text-primary shadow-xl ring-1 ring-foreground/5",
+            "z-120 max-w-[calc(100vw-1rem)] rounded-2xl border border-border-color bg-card-bg-solid p-2 text-text-primary shadow-xl ring-1 ring-foreground/5",
             showSeconds ? "w-80" : "w-64",
           )}
         >

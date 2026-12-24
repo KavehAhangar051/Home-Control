@@ -305,7 +305,7 @@ export default function PermissionsOnboardingModal() {
               : { opacity: 0, transition: TRANSITION_BACKDROP_EXIT }
           }
           transition={reduceMotion ? { duration: 0 } : TRANSITION_BACKDROP_ENTER}
-          className="fixed inset-0 z-[185] bg-black/65 backdrop-blur-[2px]"
+          className="fixed inset-0 z-185 bg-black/65 backdrop-blur-[2px]"
         >
           <PresenceGate>
             {({ gate }) => (

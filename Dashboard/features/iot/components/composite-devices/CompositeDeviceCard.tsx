@@ -173,7 +173,7 @@ function CompositeDeviceCard({
                     </button>
                   }
                 />
-                <TooltipContent dir="rtl" className="z-[150]">
+                <TooltipContent dir="rtl" className="z-150">
                   ویرایش تجهیز ترکیبی
                 </TooltipContent>
               </Tooltip>

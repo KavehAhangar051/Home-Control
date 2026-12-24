@@ -146,7 +146,7 @@ export default function SegmentSettingsMenu({
       aria-modal="true"
       aria-labelledby="segment-settings-title"
       tabIndex={-1}
-      className="fixed inset-0 z-[180] m-auto flex h-fit max-h-[min(90dvh,48rem)] w-[min(100%-1rem,32rem)] max-w-full flex-col overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid shadow-2xl outline-none sm:w-[min(100%-2rem,34rem)]"
+      className="fixed inset-0 z-180 m-auto flex h-fit max-h-[min(90dvh,48rem)] w-[min(100%-1rem,32rem)] max-w-full flex-col overflow-hidden rounded-2xl border border-border-color bg-card-bg-solid shadow-2xl outline-none sm:w-[min(100%-2rem,34rem)]"
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.stopPropagation();
@@ -418,7 +418,7 @@ export default function SegmentSettingsMenu({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={reduceMotion ? { duration: 0 } : { duration: 0.18 }}
-            className="fixed inset-0 z-[179] cursor-default bg-black/45 backdrop-blur-[2px]"
+            className="fixed inset-0 z-179 cursor-default bg-black/45 backdrop-blur-[2px]"
             onClick={onCloseMenu}
           />
         )}

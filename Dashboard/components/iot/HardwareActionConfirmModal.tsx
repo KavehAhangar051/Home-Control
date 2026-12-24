@@ -56,7 +56,7 @@ export function HardwareActionConfirmModal() {
         <div
           role="status"
           dir="rtl"
-          className="fixed bottom-4 start-4 z-[100] flex max-w-sm items-start gap-3 rounded-xl border border-warning/35 bg-card-bg-solid p-4 text-sm leading-6 text-text-primary shadow-xl"
+          className="fixed bottom-4 start-4 z-100 flex max-w-sm items-start gap-3 rounded-xl border border-warning/35 bg-card-bg-solid p-4 text-sm leading-6 text-text-primary shadow-xl"
         >
           <span className="min-w-0 flex-1 wrap-anywhere">{lastSafetyNotice}</span>
           <Button

@@ -14,11 +14,13 @@ import "./globals.css"; // Global styles
 
 const dana = localFont({
   // Every descriptor matches the binary's real OS/2 weight class, so body
-  // copy (400), labels (500), H2/H3 (600), H1 (700/800) and emphasis (900)
-  // each resolve to a distinct Dana face instead of one file covering a
-  // synthetic range. The bundle also ships thin/light/extralight and an
-  // ultrabold duplicate of 800; those are not part of the ladder and are
-  // left unregistered to avoid duplicate weight descriptors.
+  // copy (400), labels and secondary text (500), H2/H3 and the type roles
+  // (600) and H1 and bold copy (700) each resolve to a distinct Dana face
+  // instead of one file covering a synthetic range. The ladder stops at 700
+  // because nothing in the interface asks for 800 or 900: registering them
+  // cost 53 KB of woff2 that Next preloaded on every page load and no glyph
+  // ever used. The bundle's thin/light/extralight and ultrabold faces stay
+  // unregistered for the same reason.
   src: [
     {
       path: "../public/Fonts/Dana/dana-regular.woff2",
@@ -38,16 +40,6 @@ const dana = localFont({
     {
       path: "../public/Fonts/Dana/dana-bold.woff2",
       weight: "700",
-      style: "normal",
-    },
-    {
-      path: "../public/Fonts/Dana/dana-extrabold.woff2",
-      weight: "800",
-      style: "normal",
-    },
-    {
-      path: "../public/Fonts/Dana/dana-black.woff2",
-      weight: "900",
       style: "normal",
     },
   ],

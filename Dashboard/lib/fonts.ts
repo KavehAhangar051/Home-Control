@@ -131,8 +131,6 @@ export const DASHBOARD_FONTS: readonly DashboardFontOption[] = [
       { path: "/Fonts/Pinar/EN/Pinar-500-EN-NUM.woff2", weight: 500, family: PINAR_LATIN_FAMILY },
       { path: "/Fonts/Pinar/EN/Pinar-600-EN-NUM.woff2", weight: 600, family: PINAR_LATIN_FAMILY },
       { path: "/Fonts/Pinar/EN/Pinar-700-EN-NUM.woff2", weight: 700, family: PINAR_LATIN_FAMILY },
-      { path: "/Fonts/Pinar/EN/Pinar-800-EN-NUM.woff2", weight: 800, family: PINAR_LATIN_FAMILY },
-      { path: "/Fonts/Pinar/EN/Pinar-900-EN-NUM.woff2", weight: 900, family: PINAR_LATIN_FAMILY },
     ],
     sampleText: "کنترل هوشمند روشنایی و دما · 24°C — 12:45",
   },

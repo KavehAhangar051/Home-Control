@@ -1,3 +1,8 @@
+## Dashboard 1.69.2 — Stop shipping weights nothing asks for, one z-index syntax
+
+- Unregister Dana 800 and 900. Nothing in the interface — not a `font-extrabold`, not a `font-black`, not a `font-weight` rule — ever asked for them, but `next/font/local` emits a preload for every registered face, so every page load carried 53 KB of woff2 that could not be used. The ladder is now 400–700, which is the range the type roles actually address. The same two dead weights left the Pinar Latin companion set, where they were 86 KB the picker never needed.
+- Write z-index as a bare number everywhere: 22 `z-[150]`-style arbitrary values in 17 files became `z-150` and friends. Same cascade, one spelling, and the ladder is now recorded in `DESIGN.md` — `z-0`–`z-50` inside a surface, `z-100` floating chrome, `z-120` popovers, `z-130` sheets, `z-150` tooltips, `z-179`/`z-180` modal backdrop and panel, `z-185` modal over modal, `z-250` skip link, `z-9999` custom cursor.
+
 ## Dashboard 1.69.1 — Polish pass: hidden states, one edge highlight, semantic colours
 
 - Fix the icon-style preview in settings: the tile was `bg-white` while its glyph is `text-accent3` (`#ededed` in the dark theme), so every pack preview was a near-white icon on white. The tile now takes `bg-card-bg-solid`, which is white in the light theme and `#19191b` in the dark one.

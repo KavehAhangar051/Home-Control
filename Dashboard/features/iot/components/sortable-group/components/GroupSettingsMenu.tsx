@@ -50,7 +50,7 @@ export default function GroupSettingsMenu({
   return (
     <m.div
       ref={menuRef}
-      className="absolute top-[calc(100%+8px)] end-0 z-[100] origin-top-left"
+      className="absolute top-[calc(100%+8px)] end-0 z-100 origin-top-left"
       onPointerDown={(e) => e.stopPropagation()}
       initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: -4 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
