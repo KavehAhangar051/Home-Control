@@ -229,6 +229,7 @@ import React from "react";
 import type { HugeIconComponent, HugeIconProps } from "@/components/ui/hugeicon-factory";
 import { BlockprintIcon, InkbrushIcon } from "@/components/ui/inkbrush-icon";
 import { usePreferencesStore } from "@/features/iot/hooks/usePreferencesStore";
+import type { DashboardIconStyle } from "@/lib/dashboardIconStyles";
 import { isJsonBoolean, isJsonString } from "@/lib/json";
 
 let tablerSegmentIconsPromise: Promise<typeof import("./tablerSegmentIcons")> | null = null;
@@ -266,6 +267,25 @@ function loadPhosphorSegmentIcons() {
   });
 
   return phosphorSegmentIconsPromise;
+}
+
+/**
+ * Warms the segment-icon registry of the selected pack. Segment glyphs resolve through a
+ * lazy chunk with a Lucide base as the loading fallback, so starting the fetch before the
+ * segment cards mount keeps a non-Lucide pack (Phosphor is the default) from painting a
+ * Lucide glyph first.
+ */
+export function preloadSegmentIconPack(style: DashboardIconStyle): void {
+  const loader =
+    style === "phosphor"
+      ? loadPhosphorSegmentIcons()
+      : style === "tabler"
+        ? loadTablerSegmentIcons()
+        : style === "hugeicons"
+          ? loadHugeiconsSegmentIcons()
+          : null;
+
+  void loader?.catch(() => undefined);
 }
 
 function wrapLucideSegmentIcon(Icon: LucideIcon, displayName: string): HugeIconComponent {

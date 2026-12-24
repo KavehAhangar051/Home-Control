@@ -259,6 +259,15 @@ function decodeSnapshot(raw: string | null): PreferenceSnapshot | null {
   }
 }
 
+/**
+ * Stores written before schema 18 seeded `hugeicons` as the dashboard icon default, so a
+ * persisted `hugeicons` there is indistinguishable from an untouched default. Those move to
+ * the current default (Phosphor) once; anything the user picked later is left alone.
+ */
+function resolveMigratedIconStyle(style: string, persistedVersion: number): string {
+  return persistedVersion < 18 && style === "hugeicons" ? DEFAULT_DASHBOARD_ICON_STYLE : style;
+}
+
 const idlePreferenceStorage = {
   getItem: (name: string) => {
     const pending = pendingPreferenceWrites.get(name);
@@ -654,7 +663,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
         }),
         {
           name: PREFERENCES_STORAGE_KEY,
-          version: 17,
+          version: 18,
           migrate: (persistedState, version) => {
             const persisted = readPersistedPreferences(
               isDecodedJson(persistedState) ? persistedState : {},
@@ -826,7 +835,7 @@ export const usePreferencesStore = create<PreferencesStoreState>()(
               ),
               dashboardIconStyle: resolveDashboardIconStyle(
                 isJsonString(persisted.dashboardIconStyle)
-                  ? persisted.dashboardIconStyle
+                  ? resolveMigratedIconStyle(persisted.dashboardIconStyle, version)
                   : undefined,
               ),
             } as Partial<PreferencesStoreState>;

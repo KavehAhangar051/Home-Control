@@ -31,10 +31,11 @@ Compact design guide for **Home-Control-Dashboard** (complements `AGENTS.md` wit
   `font-mono` is for identifiers, code and measurement only.
 - Prose keeps a 46–54ch measure on the editorial surface and wraps with
   `text-wrap: pretty`; headings balance their own wrap.
-- One icon pack at a time. Every dashboard icon is created through
+- One icon pack at a time, and Phosphor is the default (`DEFAULT_DASHBOARD_ICON_STYLE`).
+  Every dashboard icon is created through
   `createHugeIcon` and routed to the pack the user picked in preferences, so a
   screen never mixes two drawing styles. Adding an icon means adding its glyph
-  to *every* pack: `npm run icons:check` fails the build otherwise, and it also
+  to _every_ pack: `npm run icons:check` fails the build otherwise, and it also
   rejects direct `lucide-react` / `@tabler/icons-react` /
   `@phosphor-icons/react` imports outside the registries.
 - Touch targets are 44px minimum on coarse pointers. Font sizes stay compact on
