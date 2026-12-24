@@ -936,7 +936,7 @@ export function SystemGraphCanvas({
           <button
             type="button"
             onClick={onCreateFrameFromSelection}
-            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-amber-400/70 bg-amber-400/15 px-2.5 text-xs font-bold text-amber-800 hover:bg-amber-400/25 dark:text-amber-200"
+            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-warning/70 bg-warning/15 px-2.5 text-xs font-bold text-warning hover:bg-warning/25"
           >
             <Frame className="size-3.5" aria-hidden="true" />
             <span>ساخت کادر</span>

@@ -624,7 +624,7 @@ export function InlineSlider({
         type="button"
         {...sliderProps}
         onKeyDown={handleSliderKeyDown}
-        className="absolute inset-0 cursor-inherit touch-pan-y rounded-lg border-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent3"
+        className="absolute inset-0 cursor-[inherit] touch-pan-y rounded-lg border-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent3"
       />
     </div>
   );

@@ -16,8 +16,10 @@ Compact design guide for **Home-Control-Dashboard** (complements `AGENTS.md` wit
 
 ### Type and target scale
 
-- One family: Dana (`app/layout.tsx`), weights 400–900 self-hosted with
-  `display: swap` and metric overrides. The ladder tops out in practice at 700.
+- One family: Dana (`app/layout.tsx`), weights 400–700 self-hosted with
+  `display: swap` and metric overrides. 800 and 900 are not registered: nothing
+  in the interface asks for them, and every registered face is a preload on
+  every page load.
 - Roles map to named steps, not arbitrary values. Display: `heading-page`,
   `heading-hero`; section: `heading-panel`, `heading-item` (all balanced).
   Reading: `text-sm` body, `text-xs` dense text; `text-ui` (13px) is the step
@@ -37,11 +39,34 @@ Compact design guide for **Home-Control-Dashboard** (complements `AGENTS.md` wit
   ۱٬۲۳۴٫۸ and is a bug.
 - Prose keeps a 46–54ch measure on the editorial surface and wraps with
   `text-wrap: pretty`; headings balance their own wrap.
+- Raised controls share one edge highlight: `--edge-highlight-soft`,
+  `--edge-highlight` and `--edge-highlight-strong` (6%/9%/15% white) are the
+  only three values, so a button, a dock item and a card edge read the same.
+  Never hand-roll an inset white shadow again.
+- Elevation is a ladder, not a number picked per component: `z-0`–`z-50`
+  inside a surface (sticky headers 1–2, resize handles 35), `z-100` for chrome
+  that floats over the page (confirm bar, settings menus), `z-120` for popovers
+  and dialogs opened from a control, `z-130` for sheets, `z-150` for tooltips,
+  `z-179`/`z-180` for a modal backdrop and its panel, `z-185` for a modal over
+  a modal, `z-250` for the skip link and `z-9999` for the custom cursor. Write
+  the bare number (`z-150`, never `z-[150]`); a new step is a change to this
+  ladder, not a new literal.
 - Colour has two border jobs. `--border-color` is the hairline between
   surfaces (cards, dividers, panels) and stays quiet. `--input` is the resting
   boundary of a control (field, select, textarea, checkbox, segmented option)
   and must clear 3:1 against its surface — small text plus a field with no
   visible edge is the classic "where do I type" failure.
+- Radii come from the scale (`rounded-sm|md|lg|xl` are pinned to `--radius`,
+  `rounded-2xl`/`3xl` are the 16px/24px steps). A literal such as
+  `rounded-[18px]` stays only where the scale has no step for it — a nested
+  card inside a card, a tick on a canvas corner, a 1–2px hairline on a dot.
+  If a literal happens to equal a scale step, use the step.
+- Direction is logical by default: `ms`/`me`/`ps`/`pe`/`start`/`end`/`text-start`
+  rather than `ml`/`mr`/`pl`/`pr`/`left`/`right`/`text-left`, so a surface that
+  is mirrored still reads. Two sanctioned exceptions: a field whose content is
+  Latin — hex, thresholds, addresses — declares `dir="ltr"` and may then align
+  with `text-left`, and canvas corner ticks stay physical because a top-left
+  handle is a top-left handle in every direction.
 - One icon pack at a time, and Phosphor is the default (`DEFAULT_DASHBOARD_ICON_STYLE`).
   Every dashboard icon is created through
   `createHugeIcon` and routed to the pack the user picked in preferences, so a

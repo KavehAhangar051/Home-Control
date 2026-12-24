@@ -258,6 +258,14 @@
   --shadow-border-hover: 0px 0px 0px 1px oklch(0 0 0 / 0.08), 0px 1px 2px -1px oklch(0 0 0 / 0.06);
 }
 
+/* Edge highlight: the 1px top-inner light line that makes a raised control read as raised.
+   Three authored steps replace the hand-rolled alphas that drifted between 5% and 15%. */
+:root {
+  --edge-highlight-soft: rgba(255, 255, 255, 0.06);
+  --edge-highlight: rgba(255, 255, 255, 0.09);
+  --edge-highlight-strong: rgba(255, 255, 255, 0.15);
+}
+
 @theme {
   /* Dense type roles below the xs step. `inherit` keeps the utility from
      resetting line-height, so each caller keeps the leading it already sets. */

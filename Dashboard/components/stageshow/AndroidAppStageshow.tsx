@@ -57,7 +57,7 @@ export default function AndroidAppStageshow() {
         ref={stageRef}
         role="img"
         aria-label="پیش‌نمایش اپلیکیشن اندروید کنترل خانه هوشمند با کنترل روشنایی، دیمر و تأیید فرمان ESP32"
-        className="relative h-[364px] w-full overflow-hidden rounded-2xl border border-border-color bg-bg-main/75 select-none dark:bg-[#111113] dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.05)] sm:h-[396px]"
+        className="relative h-[364px] w-full overflow-hidden rounded-2xl border border-border-color bg-bg-main/75 select-none dark:bg-[#111113] dark:shadow-[inset_0_1px_0_var(--edge-highlight-soft)] sm:h-[396px]"
       >
         {/* Subtle architectural grid ground — zero glow or AI gradient */}
         <div
@@ -114,7 +114,7 @@ export default function AndroidAppStageshow() {
                 "rounded-xl border p-3",
                 reducedMotion ? "" : "transition-[border-color,background-color] duration-250",
                 lightOn
-                  ? "border-accent3/45 bg-card-bg-solid dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.06)]"
+                  ? "border-accent3/45 bg-card-bg-solid dark:shadow-[inset_0_1px_0_var(--edge-highlight-soft)]"
                   : "border-border-color bg-card-bg-solid/90",
               )}
             >
@@ -157,7 +157,7 @@ export default function AndroidAppStageshow() {
             {/* Focal Card 2: PWM Dimmer with rolling StageCount */}
             <div
               className={cn(
-                "rounded-xl border bg-card-bg-solid p-3 dark:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.05)]",
+                "rounded-xl border bg-card-bg-solid p-3 dark:shadow-[inset_0_1px_0_var(--edge-highlight-soft)]",
                 reducedMotion ? "" : "transition-colors duration-250",
                 dimmerActive ? "border-accent3/40" : "border-border-color",
               )}
@@ -177,7 +177,7 @@ export default function AndroidAppStageshow() {
                   <StageBar widthClass="w-[58%]" />
                   <StageBar widthClass="w-[38%]" heightClass="h-1.5" />
                 </div>
-                <span className="h-5 w-9 rounded-[6px] bg-border-color/50 dark:bg-white/[0.07]" />
+                <span className="h-5 w-9 rounded-md bg-border-color/50 dark:bg-white/[0.07]" />
               </div>
             </div>
           </div>
