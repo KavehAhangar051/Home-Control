@@ -13,7 +13,6 @@ import {
   Waves,
 } from "@/components/ui/hugeicons-groups/controls";
 import { Volume2 } from "@/components/ui/hugeicons-groups/media";
-import { Clock3 } from "@/components/ui/hugeicons-groups/navigation";
 import {
   CheckCircle,
   ChevronDown,
@@ -29,14 +28,11 @@ import { Label } from "@/components/ui/label";
 import {
   setVoiceFeedbackEnabled,
   setVoiceLiveDispatchOptIn,
-  useVoiceLiveOutcomes,
   useVoiceLivePrefs,
-  voiceSafetyReasonLabel,
 } from "@/features/iot/public/useTinyAsrLiveBridge";
 import { requestAndroidPermission } from "@/lib/capacitor/android-permissions";
 import {
   cancelTinyAsrPtt,
-  clearTinyAsrSimulatedLog,
   deleteTinyAsrModel,
   getTinyAsrSimulationStatus,
   importTinyAsrModelFile,
@@ -224,7 +220,6 @@ export function VoiceCommandsAndroidSection() {
   const [formInitialized, setFormInitialized] = useState(false);
   const [pendingLiveConfirm, setPendingLiveConfirm] = useState(false);
   const voiceLivePrefs = useVoiceLivePrefs();
-  const liveOutcomes = useVoiceLiveOutcomes();
 
   const syncForm = useCallback(
     (next: TinyAsrSimulationStatus) => {
@@ -289,7 +284,6 @@ export function VoiceCommandsAndroidSection() {
   const lockedBusy = busy || running || pttRecording;
   const modelsReady = Boolean(status?.asrModel.installed && status?.vadModel.installed);
   const currentState = stateMetaFor(status?.state ?? "STOPPED");
-  const outcomeByKey = new Map(liveOutcomes.map((record) => [record.key, record]));
   const modelList: RegisteredAsrModelInfo[] = status?.models ?? [];
   const activePreset: PresetId = status?.computeProfile?.preset ?? "AUTO";
 
@@ -1010,70 +1004,6 @@ export function VoiceCommandsAndroidSection() {
               </Button>
             </div>
           </div>
-        )}
-      </section>
-
-      <section
-        aria-labelledby="voice-history-heading"
-        className="min-w-0 space-y-3 border-t border-border-color pt-fluid-md"
-      >
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <PlatformHeading as="h3" id="voice-history-heading" icon={Clock3}>
-            تاریخچهٔ فرمان‌های شبیه‌سازی‌شده
-          </PlatformHeading>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={busy || (status?.simulatedProposals.length ?? 0) === 0}
-            onClick={() => void runAction(() => clearTinyAsrSimulatedLog())}
-            className="min-h-10"
-          >
-            پاک‌کردن
-          </Button>
-        </div>
-
-        {(status?.simulatedProposals.length ?? 0) === 0 ? (
-          <p className="rounded-xl border border-dashed border-border-color bg-bg-main/40 p-4 text-center text-xs text-text-muted">
-            هنوز فرمانی ثبت نشده است.
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {[...(status?.simulatedProposals ?? [])].reverse().map((item) => {
-              const outcome = outcomeByKey.get(`${item.timestampNs}:${item.commandText}`);
-
-              return (
-                <li
-                  key={`${item.timestampNs}-${item.commandText}`}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3 py-2 text-xs"
-                >
-                  <span className="min-w-0 font-medium text-text-primary" dir="auto">
-                    {item.commandText}
-                  </span>
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    {outcome?.matchedLabel &&
-                      (outcome.outcome === "executed" || outcome.outcome === "simulated") && (
-                        <span className="font-medium text-success">→ {outcome.matchedLabel}</span>
-                      )}
-                    {outcome?.outcome === "awaiting_confirmation" && (
-                      <span className="font-medium text-warning">در انتظار تأیید</span>
-                    )}
-                    {outcome?.outcome === "rejected" && outcome.reasonCode && (
-                      <span className="font-medium text-destructive">
-                        {voiceSafetyReasonLabel(outcome.reasonCode)}
-                      </span>
-                    )}
-                    <span
-                      className="rounded-md border border-border-color px-1.5 py-0.5 text-[10px] text-text-muted"
-                      dir="ltr"
-                    >
-                      {item.wakeMode}
-                    </span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
         )}
       </section>
 

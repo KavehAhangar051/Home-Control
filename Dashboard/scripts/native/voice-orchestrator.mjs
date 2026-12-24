@@ -170,10 +170,6 @@ public final class FakeCommandSink implements VoiceCommandSink {
     public synchronized VoiceCommandProposal lastProposal() {
         return recorded.isEmpty() ? null : recorded.get(recorded.size() - 1);
     }
-
-    public synchronized void clear() {
-        recorded.clear();
-    }
 }
 `;
 

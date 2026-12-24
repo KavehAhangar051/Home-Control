@@ -5,7 +5,7 @@ import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-red
 import { Mic } from "@/components/ui/hugeicons-groups/shell";
 import { triggerVoiceFeedback } from "@/features/iot/public/voiceFeedback";
 import {
-  useVoiceLiveOutcomes,
+  useVoiceLiveOutcome,
   useVoiceLivePrefs,
   voiceSafetyReasonLabel,
 } from "@/features/iot/public/useTinyAsrLiveBridge";
@@ -33,9 +33,7 @@ const OUTCOME_PILL_VISIBLE_MS = 8000;
 const FOCUS_RING =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main";
 
-function outcomePillText(
-  outcome: ReturnType<typeof useVoiceLiveOutcomes>[number] | undefined,
-): string | null {
+function outcomePillText(outcome: ReturnType<typeof useVoiceLiveOutcome>): string | null {
   if (!outcome) {
     return null;
   }
@@ -73,8 +71,7 @@ export default function AndroidVoiceButton({
   const [micDenied, setMicDenied] = useState(false);
   const [, setPillTick] = useState(0);
   const prefs = useVoiceLivePrefs();
-  const outcomes = useVoiceLiveOutcomes();
-  const lastOutcome = outcomes[0];
+  const lastOutcome = useVoiceLiveOutcome();
   const reduceMotion = useDashboardReducedMotion();
 
   useEffect(() => {
@@ -254,7 +251,7 @@ export default function AndroidVoiceButton({
   }
 
   const outcomeFresh =
-    lastOutcome !== undefined && Date.now() - lastOutcome.atMs < OUTCOME_PILL_VISIBLE_MS;
+    lastOutcome !== null && Date.now() - lastOutcome.atMs < OUTCOME_PILL_VISIBLE_MS;
 
   const statusText = micDenied
     ? "دسترسی میکروفون داده نشده است"

@@ -1069,10 +1069,6 @@ public final class TinyAsrSimulationController {
         return fakeSink.proposals();
     }
 
-    public synchronized void clearSimulatedLog() {
-        fakeSink.clear();
-    }
-
     public synchronized AlwaysOnOrchestrator orchestrator() {
         return orchestrator;
     }
@@ -1297,12 +1293,6 @@ public final class TinyAsrSimulationPlugin extends Plugin {
             }
         }
         controller.stopSimulation();
-        call.resolve(buildStatusObject());
-    }
-
-    @PluginMethod
-    public void clearSimulatedLog(PluginCall call) {
-        controller.clearSimulatedLog();
         call.resolve(buildStatusObject());
     }
 
