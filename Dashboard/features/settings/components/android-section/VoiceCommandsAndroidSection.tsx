@@ -25,6 +25,8 @@ import {
 } from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   setVoiceFeedbackEnabled,
   setVoiceLiveDispatchOptIn,
@@ -50,7 +52,7 @@ import {
   type TinyAsrSimulationStatus,
 } from "@/lib/capacitor/tinyasr-simulation";
 import { cn } from "@/lib/utils";
-import { PlatformHeading, UpdateNotice } from "../PlatformSettingsUI";
+import { PlatformHeading, PlatformIcon, UpdateNotice } from "../PlatformSettingsUI";
 import SettingsSwitchRow from "../SettingsSwitchRow";
 
 type PresetId = "AUTO" | "FASTEST" | "BALANCED" | "LOW_POWER";
@@ -133,9 +135,8 @@ const FRIENDLY_ERRORS = {
   native_library_missing: "بخش صوتی این نسخهٔ برنامه پیدا نشد. نسخهٔ جدید برنامه را نصب کن.",
   record_audio_permission_denied:
     "اجازهٔ میکروفون داده نشده است. در تنظیمات اندروید، دسترسی میکروفون برنامه را روشن کن.",
-  asr_model_not_installed:
-    "هنوز مدل تشخیص گفتار را اضافه نکرده‌ای. از بخش «مدل تشخیص گفتار» یک مدل اضافه کن.",
-  vad_model_not_installed: "فایل تشخیص سکوت را اضافه نکرده‌ای. از بخش «تشخیص سکوت» اضافه‌اش کن.",
+  asr_model_not_installed: "هنوز مدل صوتی را انتخاب نکرده‌ای. از بخش «مدل صوتی» فایلش را انتخاب کن.",
+  vad_model_not_installed: "فایل تشخیص سکوت را انتخاب نکرده‌ای. از بخش «تشخیص سکوت» انتخابش کن.",
   fgs_start_not_allowed: "اجازهٔ کار در پس‌زمینه داده نشد. برنامه را باز نگه دار و دوباره امتحان کن.",
   native_library_incompatible: "بخش صوتی این نسخه با گوشی سازگار نیست. نسخهٔ جدید برنامه را نصب کن.",
   simulation_start_failed: "روشن‌کردن گوش‌دادن انجام نشد. دوباره امتحان کن.",
@@ -173,12 +174,27 @@ function isFriendlyErrorCode(code: string): code is keyof typeof FRIENDLY_ERRORS
   return Object.keys(FRIENDLY_ERRORS).includes(code);
 }
 
-function formatMb(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) {
-    return "۰ MB";
+const MODEL_LABELS: Record<string, string> = {
+  "persian-lombalo": "فارسی — پیشنهادی",
+  "tinyasr-en-fa-upstream": "انگلیسی و فارسی",
+  "shenava-rizeh-v1.6": "فارسی — سبک",
+  "custom-tzf": "مدل دلخواه",
+};
+
+function modelLabel(model: RegisteredAsrModelInfo): string {
+  const known = MODEL_LABELS[model.id];
+
+  if (known) {
+    return known;
   }
 
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return (
+    model.displayName
+      .replace(/\s*\([^)]*\)\s*/g, " ")
+      .replace(/\b(TZF3|TZF2|ONNX|\.tzf|\.onnx)\b/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim() || "مدل صوتی"
+  );
 }
 
 function readErrorCode(error: unknown): string {
@@ -215,6 +231,7 @@ export function VoiceCommandsAndroidSection() {
   const [wakePhrase, setWakePhrase] = useState("هی خانه");
   const [sensitivity, setSensitivity] = useState(0.65);
   const [showDebug, setShowDebug] = useState(false);
+  const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
   const [shortPhraseWarning, setShortPhraseWarning] = useState(false);
   const [formInitialized, setFormInitialized] = useState(false);
   const [pendingLiveConfirm, setPendingLiveConfirm] = useState(false);
@@ -285,6 +302,11 @@ export function VoiceCommandsAndroidSection() {
   const currentState = stateMetaFor(status?.state ?? "STOPPED");
   const modelList: RegisteredAsrModelInfo[] = status?.models ?? [];
   const activePreset: PresetId = status?.computeProfile?.preset ?? "AUTO";
+  const selectedModel =
+    modelList.find((model) => model.id === selectedModelId) ??
+    modelList.find((model) => model.active) ??
+    modelList[0] ??
+    null;
 
   const runAction = async (
     fn: () => Promise<TinyAsrSimulationStatus | null>,
@@ -305,6 +327,10 @@ export function VoiceCommandsAndroidSection() {
         setNotice(okMessage);
       }
     } catch (err) {
+      if (readErrorCode(err) === "model_import_cancelled") {
+        return;
+      }
+
       setErrorText(friendlyMessage(readErrorCode(err)));
     } finally {
       setBusy(false);
@@ -375,6 +401,24 @@ export function VoiceCommandsAndroidSection() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleImportModel = async (modelId: string) => {
+    await runAction(async () => {
+      const imported = await importTinyAsrModelFile(modelId);
+
+      if (!imported) {
+        return null;
+      }
+
+      const entry = imported.models?.find((model) => model.id === modelId);
+
+      if (entry?.installed && !entry.active) {
+        return (await setActiveTinyAsrModel(modelId)) ?? imported;
+      }
+
+      return imported;
+    }, "مدل صوتی آماده شد.");
   };
 
   const handleStartPtt = async () => {
@@ -644,278 +688,192 @@ export function VoiceCommandsAndroidSection() {
 
       <section
         aria-labelledby="voice-models-heading"
-        className="min-w-0 space-y-4 border-t border-border-color pt-fluid-md"
+        className="min-w-0 space-y-3 border-t border-border-color pt-fluid-md"
       >
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <PlatformHeading as="h3" id="voice-models-heading" icon={Cpu}>
-            مدل‌های صوتی و سرعت پردازش
-          </PlatformHeading>
-          <span
-            className={cn(
-              "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium",
-              !status
-                ? "border-border-color bg-bg-main text-text-muted"
-                : modelsReady
-                  ? "border-success/35 bg-success-soft text-success"
-                  : "border-warning/35 bg-warning-soft text-warning",
-            )}
-          >
-            {modelsReady ? (
-              <CheckCircle className="size-3.5 shrink-0" aria-hidden="true" />
-            ) : (
-              <Info className="size-3.5 shrink-0" aria-hidden="true" />
-            )}
-            {!status ? "در حال بررسی…" : modelsReady ? "آماده است" : "هنوز کامل نیست"}
-          </span>
-        </div>
+        <PlatformHeading as="h3" id="voice-models-heading" icon={Cpu}>
+          مدل صوتی و سرعت
+        </PlatformHeading>
 
         {lockedBusy && (
-          <p className="rounded-xl border border-border-color bg-bg-main px-3 py-2 text-[11px] leading-5 text-text-secondary">
-            برای تغییر مدل یا سرعت، اول شنود را متوقف کن.
-          </p>
+          <UpdateNotice tone="warning">برای تغییر مدل یا سرعت، اول شنود را متوقف کن.</UpdateNotice>
         )}
 
-        <div className="min-w-0 space-y-2">
-          <div className="space-y-0.5">
-            <h4 className="heading-subgroup">مدل تشخیص گفتار</h4>
-            <p className="text-[11px] leading-5 text-text-muted">
-              یک مدل را انتخاب کن. اگر فایل مدل روی گوشی‌ات هست، اضافه‌اش کن.
-            </p>
-          </div>
-
-          <ul className="space-y-2">
-            {modelList.map((model) => (
-              <li
-                key={model.id}
-                className={cn(
-                  "min-w-0 space-y-2.5 rounded-xl border p-3",
-                  model.active
-                    ? "border-accent3/45 bg-accent3-transparent"
-                    : "border-border-color bg-bg-main",
-                )}
+        {selectedModel ? (
+          <div className="min-w-0 space-y-3 rounded-xl border border-border-color bg-card-bg-solid p-3">
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="voice-model-select"
+                className="text-xs font-semibold text-text-primary"
               >
-                <div className="flex min-w-0 items-start gap-2.5">
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "mt-1 grid size-5 shrink-0 place-items-center rounded-full border",
-                      model.active
-                        ? "border-accent3 bg-accent3 text-accent3-foreground"
-                        : "border-border-color text-text-muted",
-                    )}
-                  >
-                    {model.active ? (
-                      <Check className="size-3" />
-                    ) : (
-                      <span className="size-1.5 rounded-full bg-current" />
-                    )}
-                  </span>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p
-                      className="min-w-0 text-sm font-semibold leading-6 text-text-primary wrap-anywhere"
-                      dir="auto"
-                    >
-                      {model.displayName}
-                    </p>
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-5 text-text-muted">
-                      <bdi dir="ltr" className="min-w-0 font-mono wrap-anywhere">
-                        {model.fileName}
-                      </bdi>
-                      <span aria-hidden="true">·</span>
-                      <span className="min-w-0 wrap-anywhere">{model.license}</span>
-                    </div>
-                    <p className="flex min-w-0 items-start gap-1.5 text-xs leading-5 text-text-secondary">
-                      {model.installed ? (
-                        <>
-                          <CheckCircle
-                            className="mt-0.5 size-3.5 shrink-0 text-success"
-                            aria-hidden="true"
-                          />
-                          <span className="min-w-0 wrap-anywhere">
-                            نصب شده، {formatMb(model.sizeBytes)}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <Info
-                            className="mt-0.5 size-3.5 shrink-0 text-warning"
-                            aria-hidden="true"
-                          />
-                          <span className="min-w-0 wrap-anywhere">نصب نشده</span>
-                        </>
-                      )}
-                    </p>
-                  </div>
-                </div>
+                مدل تشخیص گفتار
+              </Label>
+              <Select
+                id="voice-model-select"
+                value={selectedModel.id}
+                disabled={lockedBusy}
+                onChange={(event) => setSelectedModelId(event.target.value)}
+                className="min-h-11 rounded-xl"
+                aria-label="انتخاب مدل تشخیص گفتار"
+              >
+                {modelList.map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {modelLabel(model)}
+                  </option>
+                ))}
+              </Select>
+            </div>
 
-                <div className="flex w-full flex-wrap items-center gap-2 ps-[1.875rem]">
-                  {model.installed && !model.active && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="accent"
-                      disabled={lockedBusy}
-                      onClick={() =>
-                        void runAction(() => setActiveTinyAsrModel(model.id), "مدل فعال عوض شد.")
-                      }
-                      className="min-h-10 flex-1 @sm/settings-card:flex-none"
-                    >
-                      <Check className="size-3.5 shrink-0" aria-hidden="true" />
-                      فعال کردن
-                    </Button>
-                  )}
+            <div className="flex min-w-0 flex-col gap-2.5 @sm/settings-card:flex-row @sm/settings-card:items-center @sm/settings-card:justify-between">
+              <p className="flex min-w-0 items-start gap-1.5 text-xs leading-5 text-text-secondary">
+                {selectedModel.installed ? (
+                  <>
+                    <CheckCircle
+                      className={cn(
+                        "mt-0.5 size-3.5 shrink-0",
+                        selectedModel.active ? "text-success" : "text-text-muted",
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 wrap-anywhere">
+                      {selectedModel.active
+                        ? "آماده و فعال است."
+                        : "روی گوشی هست. برای استفاده فعالش کن."}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Info className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
+                    <span className="min-w-0 wrap-anywhere">
+                      فایل این مدل را از گوشی انتخاب کن.
+                    </span>
+                  </>
+                )}
+              </p>
+
+              <div className="flex w-full flex-wrap items-center gap-2 @sm/settings-card:w-auto">
+                {selectedModel.installed && !selectedModel.active && (
                   <Button
                     type="button"
                     size="sm"
-                    variant={model.installed ? "outline" : "accent"}
+                    variant="accent"
                     disabled={lockedBusy}
                     onClick={() =>
-                      void runAction(
-                        () => importTinyAsrModelFile(model.id),
-                        `فایل ${model.displayName} اضافه شد.`,
-                      )
+                      void runAction(() => setActiveTinyAsrModel(selectedModel.id), "مدل فعال شد.")
                     }
-                    className="min-h-10 flex-1 @sm/settings-card:flex-none"
+                    className="min-h-11 flex-1 @sm/settings-card:flex-none"
                   >
-                    <CloudUpload className="size-3.5 shrink-0" aria-hidden="true" />
-                    {model.installed ? "عوض‌کردن فایل" : "افزودن فایل"}
+                    <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                    فعال کردن
                   </Button>
-                  {model.installed && (
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      disabled={lockedBusy}
-                      onClick={() =>
-                        void runAction(() => deleteTinyAsrModel(model.id), "فایل مدل حذف شد.")
-                      }
-                      aria-label={`حذف ${model.displayName}`}
-                      className="min-h-10 min-w-10 shrink-0 text-destructive hover:bg-destructive-soft hover:text-destructive"
-                    >
-                      <Trash2 className="size-4 shrink-0" aria-hidden="true" />
-                    </Button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="min-w-0 space-y-2 border-t border-border-color/60 pt-3">
-          <h4 className="heading-subgroup">تشخیص سکوت</h4>
-
-          <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border-color bg-bg-main p-3 @sm/settings-card:flex-row @sm/settings-card:items-start @sm/settings-card:justify-between">
-            <div className="flex min-w-0 items-start gap-2.5">
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "mt-1 grid size-5 shrink-0 place-items-center rounded-full border",
-                  status?.vadModel.installed
-                    ? "border-success/50 text-success"
-                    : "border-border-color text-warning",
                 )}
-              >
-                <span className="size-1.5 rounded-full bg-current" />
-              </span>
-              <div className="min-w-0 flex-1 space-y-1">
-                <p className="min-w-0 text-sm font-semibold leading-6 text-text-primary wrap-anywhere">
-                  مدل تشخیص سکوت{" "}
-                  <bdi dir="ltr" className="font-mono text-[11px] font-normal text-text-muted">
-                    (silero_vad.onnx)
-                  </bdi>
-                </p>
-                <p className="flex min-w-0 items-start gap-1.5 text-xs leading-5 text-text-secondary">
-                  {status?.vadModel.installed ? (
-                    <>
-                      <CheckCircle
-                        className="mt-0.5 size-3.5 shrink-0 text-success"
-                        aria-hidden="true"
-                      />
-                      <span className="min-w-0 wrap-anywhere">
-                        نصب شده، {formatMb(status.vadModel.sizeBytes)}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <Info className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
-                      <span className="min-w-0 wrap-anywhere">
-                        نصب نشده؛ برای تشخیص پایان حرف‌زدن لازم است
-                      </span>
-                    </>
-                  )}
-                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={selectedModel.installed ? "outline" : "accent"}
+                  disabled={lockedBusy}
+                  onClick={() => void handleImportModel(selectedModel.id)}
+                  className="min-h-11 flex-1 @sm/settings-card:flex-none"
+                >
+                  <CloudUpload className="size-3.5 shrink-0" aria-hidden="true" />
+                  {selectedModel.installed ? "تغییر فایل" : "انتخاب فایل مدل"}
+                </Button>
+                {selectedModel.installed && (
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    disabled={lockedBusy}
+                    onClick={() =>
+                      void runAction(() => deleteTinyAsrModel(selectedModel.id), "فایل مدل حذف شد.")
+                    }
+                    aria-label={`حذف فایل ${modelLabel(selectedModel)}`}
+                    className="min-h-11 min-w-11 shrink-0 text-destructive hover:bg-destructive-soft hover:text-destructive"
+                  >
+                    <Trash2 className="size-4 shrink-0" aria-hidden="true" />
+                  </Button>
+                )}
               </div>
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant={status?.vadModel.installed ? "outline" : "accent"}
-              disabled={lockedBusy}
-              onClick={() =>
-                void runAction(() => importTinyAsrVadFile(), "فایل تشخیص سکوت اضافه شد.")
-              }
-              className="min-h-10 w-full @sm/settings-card:w-auto @sm/settings-card:shrink-0"
-            >
-              <CloudUpload className="size-3.5 shrink-0" aria-hidden="true" />
-              {status?.vadModel.installed ? "عوض‌کردن فایل" : "افزودن فایل"}
-            </Button>
           </div>
+        ) : (
+          <p className="rounded-xl border border-border-color bg-card-bg-solid p-3 text-xs leading-5 text-text-muted">
+            در حال بررسی مدل صوتی…
+          </p>
+        )}
+
+        <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border-color bg-card-bg-solid p-3 @sm/settings-card:flex-row @sm/settings-card:items-center @sm/settings-card:justify-between">
+          <div className="min-w-0 space-y-1">
+            <p className="text-xs font-semibold text-text-primary">تشخیص سکوت</p>
+            <p className="flex min-w-0 items-start gap-1.5 text-xs leading-5 text-text-secondary">
+              {status?.vadModel.installed ? (
+                <>
+                  <CheckCircle
+                    className="mt-0.5 size-3.5 shrink-0 text-success"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 wrap-anywhere">آماده است.</span>
+                </>
+              ) : (
+                <>
+                  <Info className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
+                  <span className="min-w-0 wrap-anywhere">
+                    برای تشخیص پایان حرف‌زدن، فایلش را انتخاب کن.
+                  </span>
+                </>
+              )}
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant={status?.vadModel.installed ? "outline" : "accent"}
+            disabled={lockedBusy}
+            onClick={() => void runAction(() => importTinyAsrVadFile(), "تشخیص سکوت آماده شد.")}
+            className="min-h-11 w-full @sm/settings-card:w-auto @sm/settings-card:shrink-0"
+          >
+            <CloudUpload className="size-3.5 shrink-0" aria-hidden="true" />
+            {status?.vadModel.installed ? "تغییر فایل" : "انتخاب فایل"}
+          </Button>
         </div>
 
         <div className="min-w-0 space-y-2 border-t border-border-color/60 pt-3">
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <h4 className="heading-subgroup">سرعت و مصرف باتری</h4>
-            {status?.computeProfile && (
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] leading-5 text-text-muted">
-                <span className="rounded-md border border-border-color px-1.5 py-0.5">
-                  پردازنده:{" "}
-                  <bdi dir="ltr" className="font-mono">
-                    {status.computeProfile.socTier}
-                  </bdi>
-                </span>
-                <span className="rounded-md border border-border-color px-1.5 py-0.5">
-                  نخ‌های پردازش:{" "}
-                  <bdi dir="ltr" className="font-mono">
-                    {status.computeProfile.alwaysOnThreads}
-                  </bdi>
-                </span>
-                <span className="rounded-md border border-border-color px-1.5 py-0.5">
-                  beam:{" "}
-                  <bdi dir="ltr" className="font-mono">
-                    {status.computeProfile.alwaysOnBeam}
-                  </bdi>
-                </span>
-              </div>
-            )}
-          </div>
+          <h4 className="heading-subgroup">سرعت و مصرف باتری</h4>
+          <ToggleGroup
+            variant="outline"
+            size="sm"
+            value={[activePreset]}
+            onValueChange={(values) => {
+              const next = PRESET_OPTIONS.find((option) => option.id === values[0]);
 
-          <div className="grid grid-cols-1 gap-2 @sm/settings-card:grid-cols-2">
+              if (!next || lockedBusy) {
+                return;
+              }
+
+              void runAction(
+                () => setTinyAsrComputePreset(next.id),
+                `حالت ${next.label} ذخیره شد.`,
+              );
+            }}
+            disabled={lockedBusy}
+            spacing={2}
+            aria-label="انتخاب سرعت و مصرف باتری"
+            className="grid w-full grid-cols-1 @sm/settings-card:grid-cols-2"
+            dir="rtl"
+          >
             {PRESET_OPTIONS.map((opt) => {
               const selected = activePreset === opt.id;
 
               return (
-                <button
+                <ToggleGroupItem
                   key={opt.id}
-                  type="button"
-                  disabled={lockedBusy}
-                  aria-pressed={selected}
-                  onClick={() =>
-                    void runAction(
-                      () => setTinyAsrComputePreset(opt.id),
-                      `حالت ${opt.label} ذخیره شد.`,
-                    )
-                  }
-                  className={cn(
-                    "flex min-h-11 min-w-0 items-start justify-between gap-2 rounded-xl border p-3 text-start transition-colors duration-150 ease-[var(--ease-out)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
-                    selected
-                      ? "border-accent3/45 bg-accent3-transparent"
-                      : "border-border-color bg-bg-main hover:border-accent3/40 hover:bg-card-hover-bg",
-                  )}
+                  value={opt.id}
+                  aria-label={`${opt.label}؛ ${opt.description}`}
+                  className="group relative flex h-auto min-h-[68px] w-full min-w-0 items-start justify-between gap-2 whitespace-normal rounded-xl border border-border-color bg-card-bg-solid p-3 text-start text-xs transition-[border-color,background-color] duration-150 aria-pressed:border-accent3 aria-pressed:bg-card-hover-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 disabled:pointer-events-none disabled:opacity-50"
                 >
                   <span className="min-w-0 space-y-0.5">
                     <span
                       className={cn(
-                        "block text-xs font-semibold",
+                        "block font-semibold",
                         selected ? "text-accent3" : "text-text-primary",
                       )}
                     >
@@ -927,19 +885,14 @@ export function VoiceCommandsAndroidSection() {
                   </span>
                   <span
                     aria-hidden="true"
-                    className={cn(
-                      "mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border",
-                      selected
-                        ? "border-accent3 bg-accent3 text-accent3-foreground"
-                        : "border-border-color text-transparent",
-                    )}
+                    className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border border-border-color text-transparent transition-colors group-aria-pressed:border-accent3 group-aria-pressed:bg-accent3 group-aria-pressed:text-accent3-foreground"
                   >
                     <Check className="size-3.5" />
                   </span>
-                </button>
+                </ToggleGroupItem>
               );
             })}
-          </div>
+          </ToggleGroup>
         </div>
       </section>
 
@@ -958,10 +911,6 @@ export function VoiceCommandsAndroidSection() {
           onPressedChange={setVoiceFeedbackEnabled}
           icon={Volume2}
         />
-
-        <p className="text-xs text-text-muted">
-          تعداد نام‌های خانه که برای دقیق‌تر شنیدن استفاده می‌شوند: {status?.biasPhraseCount ?? 0}
-        </p>
 
         <SettingsSwitchRow
           label="اجرای واقعی فرمان‌ها روی دستگاه‌ها"
@@ -983,17 +932,17 @@ export function VoiceCommandsAndroidSection() {
         )}
 
         {pendingLiveConfirm && !voiceLivePrefs.liveDispatchOptIn && (
-          <div className="space-y-2 rounded-xl border border-warning/35 bg-warning-soft p-3">
-            <p className="text-xs leading-5 text-warning">
+          <div className="space-y-2">
+            <UpdateNotice tone="warning">
               اجرای واقعی روشن شود؟ فرمان‌های مجاز بعد از بررسی ایمنی، روی دستگاه‌های خانه اجرا
               می‌شوند.
-            </p>
+            </UpdateNotice>
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 variant="accent"
                 size="sm"
-                className="min-h-10"
+                className="min-h-11 flex-1 @sm/settings-card:flex-none"
                 onClick={() => {
                   setVoiceLiveDispatchOptIn(true);
                   setPendingLiveConfirm(false);
@@ -1005,7 +954,7 @@ export function VoiceCommandsAndroidSection() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="min-h-10"
+                className="min-h-11 flex-1 @sm/settings-card:flex-none"
                 onClick={() => setPendingLiveConfirm(false)}
               >
                 انصراف
@@ -1035,28 +984,32 @@ export function VoiceCommandsAndroidSection() {
         </div>
       </div>
 
-      <section className="rounded-xl border border-border-color bg-bg-main/40">
-        <button
-          type="button"
-          aria-expanded={showDebug}
-          aria-controls="voice-debug-panel"
-          onClick={() => setShowDebug((prev) => !prev)}
-          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium text-text-secondary transition-colors duration-150 hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 motion-reduce:transition-none"
-        >
-          <span>اطلاعات فنی</span>
-          <ChevronDown
-            aria-hidden="true"
-            className={cn(
-              "size-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none",
-              showDebug && "rotate-180",
-            )}
-          />
-        </button>
+      <section className="min-w-0 border-t border-border-color pt-fluid-sm">
+        <h3 className="heading-item">
+          <button
+            type="button"
+            aria-expanded={showDebug}
+            aria-controls="voice-debug-panel"
+            onClick={() => setShowDebug((prev) => !prev)}
+            className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-xl px-2 text-start hover:bg-card-hover-bg focus-visible:outline-2 focus-visible:outline-accent3"
+          >
+            <PlatformIcon icon={Info} className="text-accent3" />
+            <span className="min-w-0 flex-1 break-words">اطلاعات فنی</span>
+            <PlatformIcon
+              icon={ChevronDown}
+              className={cn("ms-auto motion-safe:transition-transform", showDebug && "rotate-180")}
+            />
+          </button>
+        </h3>
         {showDebug && status && (
           <dl
             id="voice-debug-panel"
-            className="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-border-color p-3 text-[11px] text-text-muted @sm/settings-card:grid-cols-3"
+            className="mt-2 grid min-w-0 grid-cols-1 gap-x-3 gap-y-2 rounded-xl border border-border-color bg-card-bg-solid p-3 text-[11px] leading-5 text-text-muted @sm/settings-card:grid-cols-2"
           >
+            <div>نام‌های خانه برای دقت بیشتر: {status?.biasPhraseCount ?? 0}</div>
+            <div>پردازنده: {status.computeProfile?.socTier ?? "—"}</div>
+            <div>نخ‌های پردازش: {status.computeProfile?.alwaysOnThreads ?? "—"}</div>
+            <div>beam: {status.computeProfile?.alwaysOnBeam ?? "—"}</div>
             <div>بخش‌های پردازش‌شده: {status.framesProcessed}</div>
             <div>بیدارشدن زودهنگام: {status.earlyWakeCount ?? 0}</div>
             <div>فقط بیدارباش: {status.wakeOnlyCount}</div>
@@ -1069,7 +1022,10 @@ export function VoiceCommandsAndroidSection() {
               {status.engineVersion && status.engineVersion > 0 ? `v${status.engineVersion}` : "—"}
             </div>
             <div>دلیل رد فرمان: {status.lastRejectReason || "—"}</div>
-            <div>مدل فعال: {status.activeModelId ?? status.modelId}</div>
+            <div>
+              مدل فعال:{" "}
+              {selectedModel ? modelLabel(selectedModel) : (status.activeModelId ?? status.modelId)}
+            </div>
           </dl>
         )}
       </section>
