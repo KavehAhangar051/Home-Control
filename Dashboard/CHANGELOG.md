@@ -1,3 +1,10 @@
+## Dashboard 1.61.0 — Clearer Easy Setup copy and typography
+
+- Rename the workspace to «راه‌اندازی سیستم» and unify tab, inspector, and edge labels around one vocabulary: قطعه، شرط برد، گردش کاری، دکمه، فرمان صوتی، رقص نور، گره گروهی.
+- Rewrite toasts, empty states, placeholders, and accessible names to say what happened and what to do next, without «با موفقیت», redundant prose, or Latin badges beside Persian labels.
+- Show a Persian connection type in the edge inspector instead of the raw binding identifier.
+- Raise input text to 16px on mobile, use smart ellipsis and tabular numerals for live counts, and bump the smallest inspector captions for readability.
+
 ## Dashboard 1.60.0 — Board rules responsive studio
 
 - Rebuild the board-rules toolbar around the panel's own width: one compact column of controls on phones, a single Workflows-style row once the studio is wide enough, and an input picker that reuses the shared Select instead of tiny stepper buttons.

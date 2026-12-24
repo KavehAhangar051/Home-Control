@@ -677,7 +677,7 @@ export function SystemGraphCanvas({
           {node.active ? (
             <>
               <Square className="size-3" aria-hidden="true" />
-              <span>توقف افکت</span>
+              <span>توقف رقص نور</span>
             </>
           ) : (
             <>
@@ -767,7 +767,7 @@ export function SystemGraphCanvas({
               : "border-border-color bg-bg-main text-text-muted"
           }`}
         >
-          <span>{node.active ? "فعال" : "خاموش"}</span>
+          <span>{node.active ? "فعال" : "غیرفعال"}</span>
         </button>
       );
     }
@@ -783,7 +783,7 @@ export function SystemGraphCanvas({
       ref={viewportRef}
       dir="ltr"
       tabIndex={0}
-      aria-label="بوم گره‌محور راه‌اندازی آسوده سیستم"
+      aria-label="بوم راه‌اندازی سیستم"
       onPointerDown={handleRootPointerDown}
       onKeyDown={handleKeyDown}
       onContextMenu={handleCanvasContextMenu}
@@ -803,7 +803,7 @@ export function SystemGraphCanvas({
         data-block-interactive="true"
         className="pointer-events-none absolute top-2 right-2 left-2 z-20 flex flex-col gap-1.5 @min-[360px]/canvas:top-2.5 @min-[360px]/canvas:right-2.5 @min-[360px]/canvas:left-2.5 @min-[480px]/canvas:top-3 @min-[480px]/canvas:flex-row @min-[480px]/canvas:flex-wrap @min-[480px]/canvas:items-start @min-[480px]/canvas:justify-between @min-[480px]/canvas:gap-2 @min-[640px]/canvas:right-3 @min-[640px]/canvas:left-3"
       >
-        <div className="pointer-events-auto flex max-w-full min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-xl border border-border-color bg-card-bg/95 px-2 py-1 text-[10px] font-semibold text-text-secondary shadow-md backdrop-blur-md @min-[360px]/canvas:px-2.5 @min-[360px]/canvas:py-1.5 @min-[360px]/canvas:text-[11px]">
+        <div className="pointer-events-auto flex max-w-full min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-xl border border-border-color bg-card-bg/95 px-2 py-1 text-[11px] font-semibold text-text-secondary tabular-nums shadow-md backdrop-blur-md @min-[360px]/canvas:px-2.5 @min-[360px]/canvas:py-1.5 @min-[360px]/canvas:text-xs">
           <span className="inline-flex items-center gap-1.5">
             <span>{nodes.length} گره</span>
             <span aria-hidden="true" className="text-border-color">
@@ -828,8 +828,8 @@ export function SystemGraphCanvas({
             </span>
           )}
           {activeSourceNode && (
-            <span className="w-full text-[10px] leading-4 text-accent3 @min-[480px]/canvas:w-auto">
-              اتصال «{activeSourceNode.title}» را روی پورت ورودی هدف رها یا کلیک کن
+            <span className="w-full text-[11px] leading-4 text-accent3 @min-[480px]/canvas:w-auto">
+              سیم «{activeSourceNode.title}» را به پورت ورودی گره مقصد وصل کن
             </span>
           )}
         </div>
@@ -847,7 +847,7 @@ export function SystemGraphCanvas({
               onPointerDown={STOP_POINTER_DOWN}
               onClick={() => setInteractionMode("select")}
               aria-pressed={interactionMode === "select"}
-              title="حالت انتخاب بلوکی (مثل دسکتاپ)"
+              title="حالت انتخاب گروهی گره‌ها"
               className="min-h-11 gap-1 rounded-lg px-2.5 text-[11px] font-bold @min-[480px]/canvas:min-h-8 @min-[480px]/canvas:px-2"
             >
               <MousePointerClick className="size-3.5 shrink-0" aria-hidden="true" />
@@ -874,6 +874,7 @@ export function SystemGraphCanvas({
             variant="outline"
             onPointerDown={STOP_POINTER_DOWN}
             onClick={() => setIsLocked((prev) => !prev)}
+            aria-label={isLocked ? "باز کردن قفل جابه‌جایی" : "قفل کردن جابه‌جایی"}
             className={`min-h-11 shrink-0 gap-1.5 rounded-xl px-2.5 text-xs font-bold shadow-md backdrop-blur-md @min-[480px]/canvas:min-h-8 ${
               isLocked
                 ? "border-warning bg-warning-soft text-warning hover:bg-warning-soft hover:text-warning"
@@ -899,7 +900,7 @@ export function SystemGraphCanvas({
           onPointerDown={STOP_POINTER_DOWN}
           className="absolute bottom-3 left-1/2 z-30 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center gap-1.5 rounded-2xl border border-accent3/60 bg-card-bg-solid/95 px-2.5 py-1.5 shadow-xl backdrop-blur-md @min-[640px]/canvas:flex"
         >
-          <span className="px-1 text-[11px] font-bold text-accent3">
+          <span className="px-1 text-[11px] font-bold text-accent3 tabular-nums">
             {selectedNodesList.length} گره
           </span>
           <span className="h-4 w-px bg-border-color" aria-hidden="true" />
@@ -909,7 +910,7 @@ export function SystemGraphCanvas({
             className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-amber-400/70 bg-amber-400/15 px-2.5 text-[11px] font-bold text-amber-800 hover:bg-amber-400/25 dark:text-amber-200"
           >
             <Frame className="size-3.5" aria-hidden="true" />
-            <span>کادر‌بندی</span>
+            <span>ساخت کادر</span>
           </button>
           <button
             type="button"
@@ -918,7 +919,7 @@ export function SystemGraphCanvas({
             className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-accent3/60 bg-accent3/10 px-2.5 text-[11px] font-bold text-accent3 hover:bg-accent3 hover:text-accent3-foreground disabled:opacity-40"
           >
             <Boxes className="size-3.5" aria-hidden="true" />
-            <span>گره گروهی</span>
+            <span>ساخت گروه</span>
           </button>
           <button
             type="button"
@@ -1070,10 +1071,10 @@ export function SystemGraphCanvas({
 
         {/* SVG Edges Layer */}
         <svg
-          aria-label="سیم‌کشی بین گره‌های سیستم"
+          aria-label="اتصال‌های بین گره‌های سیستم"
           className="pointer-events-none absolute top-0 left-0 size-[4000px] overflow-visible"
         >
-          <title>سیم‌کشی بین گره‌های سیستم</title>
+          <title>اتصال‌های بین گره‌های سیستم</title>
           {graph.edges.map((edge) => {
             const src = nodeMap.get(edge.sourceNodeId);
             const dst = nodeMap.get(edge.targetNodeId);
