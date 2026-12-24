@@ -962,7 +962,7 @@ export class AuthDurableObject extends DurableObject {
 		if (title.length < 2 || title.length > 80) {
 			return {
 				status: 400,
-				body: { error: "عنوان تنظیمات باید بین ۲ تا ۸۰ نویسه باشد." },
+				body: { error: "عنوان تنظیمات باید بین 2 تا 80 نویسه باشد." },
 			};
 		}
 
@@ -975,7 +975,7 @@ export class AuthDurableObject extends DurableObject {
 		if (new TextEncoder().encode(snapshotJson).byteLength > SHARED_PERSONALIZATION_MAX_BYTES) {
 			return {
 				status: 413,
-				body: { error: "حجم تنظیمات اشتراکی بیش از ۱۲۸ کیلوبایت است." },
+				body: { error: "حجم تنظیمات اشتراکی بیش از 128 کیلوبایت است." },
 			};
 		}
 

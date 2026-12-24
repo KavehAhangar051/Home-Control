@@ -88,7 +88,7 @@ export function getNextTriggerTimestamp(
 
 		if (dayDiff === 0 && diffFromNow <= 0) {
 			// اگر تایمر یک‌بارمصرف برای همین دقیقه جاری تنظیم شده و به‌دلیل تاخیر شبکه/دیبانس
-			// چند ثانیه از :00 گذشته باشد، به‌جای تعویق ۷ روزه بلافاصله اجرا شود.
+			// چند ثانیه از :00 گذشته باشد، به‌جای تعویق 7 روزه بلافاصله اجرا شود.
 			if (options?.repeatCount === 1 && -diffFromNow < ONE_SHOT_CURRENT_MINUTE_GRACE_MS) {
 				return nowMs + 250;
 			}
