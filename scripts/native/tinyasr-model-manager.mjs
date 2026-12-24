@@ -473,7 +473,8 @@ public final class TinyAsrSimulationController {
     public synchronized void setWakeDetectedCallback(WakeDetectedCallback callback) {
         this.wakeDetectedCallback = callback;
         if (orchestrator != null) {
-            orchestrator.setWakeDetectedListener(callback);
+            orchestrator.setWakeDetectedListener(
+                callback == null ? null : callback::onWakeDetected);
         }
     }
 
@@ -883,7 +884,12 @@ public final class TinyAsrSimulationController {
                         cb.onStatusChanged(reason);
                     }
                 });
-                newOrchestrator.setWakeDetectedListener(wakeDetectedCallback);
+                newOrchestrator.setWakeDetectedListener((wakeEventId, timestampNs) -> {
+                    WakeDetectedCallback cb = wakeDetectedCallback;
+                    if (cb != null) {
+                        cb.onWakeDetected(wakeEventId, timestampNs);
+                    }
+                });
                 newOrchestrator.start();
             }
             PttSessionController newPtt = new PttSessionController(newAsr, guard, fakeSink);

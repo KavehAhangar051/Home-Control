@@ -122,4 +122,20 @@ describe("Phase 6: offline model manager and simulation plugin contract", () => 
       await rm(root, { recursive: true, force: true });
     }
   });
+  it("adapts WakeDetectedCallback to WakeDetectedListener instead of passing it directly", async () => {
+    const { root, files } = await generateSources();
+
+    try {
+      const controller = files.get("TinyAsrSimulationController.java");
+      // WakeDetectedCallback (controller) and WakeDetectedListener (orchestrator)
+      // are distinct types with the same SAM signature; passing the callback
+      // directly fails javac with "incompatible types".
+      assert.doesNotMatch(controller, /setWakeDetectedListener\(callback\)/);
+      assert.doesNotMatch(controller, /setWakeDetectedListener\(wakeDetectedCallback\)/);
+      assert.match(controller, /callback == null \? null : callback::onWakeDetected/);
+      assert.match(controller, /setWakeDetectedListener\(\(wakeEventId, timestampNs\) -> \{/);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
