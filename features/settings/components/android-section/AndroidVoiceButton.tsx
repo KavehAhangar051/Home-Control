@@ -1,13 +1,14 @@
 "use client";
 
-import { Mic, MicOff } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useDashboardReducedMotion } from "@/components/motion/use-dashboard-reduced-motion";
+import { Mic } from "@/components/ui/hugeicons-groups/shell";
+import { triggerVoiceFeedback } from "@/features/iot/public/voiceFeedback";
 import {
   useVoiceLiveOutcomes,
   useVoiceLivePrefs,
   voiceSafetyReasonLabel,
 } from "@/features/iot/public/useTinyAsrLiveBridge";
-import { triggerVoiceFeedback } from "@/features/iot/public/voiceFeedback";
 import { requestAndroidPermission } from "@/lib/capacitor/android-permissions";
 import {
   getTinyAsrSimulationStatus,
@@ -28,6 +29,9 @@ interface AndroidVoiceButtonProps {
 }
 
 const OUTCOME_PILL_VISIBLE_MS = 8000;
+
+const FOCUS_RING =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main";
 
 function outcomePillText(
   outcome: ReturnType<typeof useVoiceLiveOutcomes>[number] | undefined,
@@ -55,9 +59,10 @@ function outcomePillText(
  * Quick voice button for native Android only. The host files mount it lazily behind
  * platform and permission gates, so Web and iOS never download or render it.
  *
- * One tap toggles push-to-talk. The button glows while recording or while the
- * always-on engine is running, and the dock variant adds a small floating pill
- * with the partial transcript, final transcript, or last matched device.
+ * One tap toggles push-to-talk. The button uses the same surface, radius and accent
+ * tokens as its sibling header, sidebar and dock controls. The active state shows
+ * an accent ring, and the dock variant adds a floating status pill with the partial
+ * transcript, final transcript, or last matched device.
  */
 export default function AndroidVoiceButton({
   variant = "header",
@@ -70,6 +75,7 @@ export default function AndroidVoiceButton({
   const prefs = useVoiceLivePrefs();
   const outcomes = useVoiceLiveOutcomes();
   const lastOutcome = outcomes[0];
+  const reduceMotion = useDashboardReducedMotion();
 
   useEffect(() => {
     if (!isAndroidTinyAsrAvailable()) {
@@ -180,13 +186,15 @@ export default function AndroidVoiceButton({
       ? "شروع ضبط فرمان صوتی (شنود همیشگی فعال است)"
       : "شروع ضبط فرمان صوتی";
 
-  const icon = recording ? (
-    <MicOff aria-hidden="true" className="size-4 shrink-0 animate-pulse" strokeWidth={1.75} />
-  ) : (
+  const icon = (
     <Mic
       aria-hidden="true"
-      strokeWidth={1.75}
-      className={cn("size-4 shrink-0", isActive && "animate-pulse scale-110")}
+      animateOnHover={!reduceMotion}
+      strokeWidth={1.5}
+      className={cn(
+        "size-4 shrink-0 transition-colors duration-150 motion-reduce:transition-none",
+        isActive && !reduceMotion && "animate-pulse",
+      )}
     />
   );
 
@@ -199,10 +207,11 @@ export default function AndroidVoiceButton({
         aria-label={ariaLabel}
         aria-pressed={recording}
         className={cn(
-          "flex size-9 min-w-9 shrink-0 items-center justify-center rounded-xl border transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-out)] select-none disabled:opacity-50",
+          "flex size-9 min-w-9 shrink-0 select-none items-center justify-center rounded-lg border transition-[color,background-color,border-color,scale] duration-150 ease-[var(--ease-out)] motion-safe:active:not-disabled:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-opacity",
+          FOCUS_RING,
           isActive
-            ? "border-accent3 bg-accent3/15 text-accent3 shadow-[0_0_16px_rgba(0,0,0,0.12)]"
-            : "border-border-color bg-card-bg-solid text-text-secondary hover:border-accent3 hover:text-accent3",
+            ? "border-accent3 bg-accent3-transparent text-accent3"
+            : "border-sidebar-border bg-sidebar-control-bg text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-text",
         )}
       >
         {icon}
@@ -219,14 +228,14 @@ export default function AndroidVoiceButton({
         aria-label={ariaLabel}
         aria-pressed={recording}
         className={cn(
-          "flex h-9 items-center gap-2.5 rounded-lg border text-sm font-normal transition-colors duration-150 select-none disabled:opacity-50",
-          collapsed ? "w-9 justify-center px-0" : "w-full justify-between px-2.5",
+          "relative flex h-9 select-none items-center rounded-lg border text-sm transition-colors duration-150 ease-[var(--ease-out)] motion-safe:active:not-disabled:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar-bg disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-opacity",
+          collapsed ? "w-9 justify-center px-0" : "w-full justify-between gap-2.5 px-2.5",
           isActive
-            ? "border-accent3 bg-accent3/15 font-medium text-accent3"
-            : "border-transparent bg-transparent text-text-secondary hover:bg-sidebar-hover hover:text-sidebar-text",
+            ? "border-accent3/45 bg-accent3-transparent font-medium text-accent3"
+            : "border-transparent bg-transparent font-normal text-text-secondary hover:bg-sidebar-hover hover:text-sidebar-text",
         )}
       >
-        <span className="flex min-w-0 items-center gap-2.5">
+        <span className={cn("flex min-w-0 items-center gap-2.5", collapsed && "justify-center")}>
           {icon}
           {!collapsed && (
             <span className="min-w-0 truncate text-sm">
@@ -235,7 +244,7 @@ export default function AndroidVoiceButton({
           )}
         </span>
         {!collapsed && (
-          <span className="hidden rounded border border-sidebar-border bg-sidebar-control-bg px-1.5 py-0.5 text-[11px] font-normal text-sidebar-muted md:inline-block">
+          <span className="hidden rounded-md border border-sidebar-border bg-sidebar-control-bg px-1.5 py-0.5 text-[11px] font-normal text-sidebar-muted md:inline-block">
             نگه‌داری
           </span>
         )}
@@ -260,11 +269,14 @@ export default function AndroidVoiceButton({
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-40 flex flex-col items-center gap-2 md:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-40 flex flex-col items-center gap-2 px-4 md:hidden"
       dir="rtl"
     >
       {pillText && (
-        <div className="max-w-[calc(100vw-2rem)] truncate rounded-full border border-border-color bg-card-bg-solid px-3 py-1 text-[11px] text-text-secondary shadow-md">
+        <div
+          role="status"
+          className="max-w-[calc(100vw-2rem)] truncate rounded-lg border border-border-color bg-card-bg-solid px-3 py-1 text-[11px] text-text-secondary shadow-md"
+        >
           {pillText}
         </div>
       )}
@@ -275,10 +287,11 @@ export default function AndroidVoiceButton({
         aria-label={ariaLabel}
         aria-pressed={recording}
         className={cn(
-          "pointer-events-auto flex h-11 min-w-11 items-center justify-center gap-2 rounded-2xl border px-3.5 text-sm font-medium shadow-lg transition-[color,background-color,border-color,transform] duration-150 ease-[var(--ease-out)] select-none disabled:opacity-50",
+          "pointer-events-auto flex h-11 min-w-11 select-none items-center justify-center gap-2 rounded-xl border px-3.5 text-sm font-medium shadow-md transition-[color,background-color,border-color,scale] duration-150 ease-[var(--ease-out)] motion-safe:active:not-disabled:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-opacity",
+          FOCUS_RING,
           isActive
-            ? "border-accent3 bg-accent3/15 text-accent3 ring-2 ring-accent3/25"
-            : "border-border-color bg-card-bg-solid text-text-secondary hover:border-accent3 hover:text-accent3",
+            ? "border-accent3/45 bg-accent3-transparent text-accent3"
+            : "border-border-color bg-card-bg-solid text-text-secondary hover:border-accent3 hover:text-text-primary",
         )}
       >
         {icon}

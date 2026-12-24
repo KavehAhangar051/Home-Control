@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Button } from "@/components/ui/button";
 import {
   approveConfirmation,
   getConfirmationQueueSnapshot,
@@ -55,12 +56,18 @@ export function HardwareActionConfirmModal() {
         <div
           role="status"
           dir="rtl"
-          className="fixed bottom-4 start-4 z-[100] max-w-sm rounded-xl border border-amber-500 bg-background p-4 text-foreground shadow-xl"
+          className="fixed bottom-4 start-4 z-[100] flex max-w-sm items-start gap-3 rounded-xl border border-warning/35 bg-card-bg-solid p-4 text-sm leading-6 text-text-primary shadow-xl"
         >
-          <span>{lastSafetyNotice}</span>{" "}
-          <button type="button" onClick={() => setSafetyNotice(null)} className="underline">
+          <span className="min-w-0 flex-1 wrap-anywhere">{lastSafetyNotice}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setSafetyNotice(null)}
+            className="min-h-9 shrink-0"
+          >
             بستن
-          </button>
+          </Button>
         </div>
       )}
       <dialog
@@ -73,56 +80,77 @@ export function HardwareActionConfirmModal() {
 
           if (current) rejectConfirmation(current.challenge.challengeId);
         }}
-        className="m-auto w-[min(92vw,30rem)] rounded-2xl border border-border bg-background p-6 text-foreground shadow-2xl backdrop:bg-black/70"
+        className="m-auto w-[min(92vw,30rem)] rounded-2xl border border-border-color bg-card-bg-solid p-5 text-start text-text-primary shadow-2xl backdrop:bg-black/70 sm:p-6"
       >
         {current && (
           <div className="space-y-4">
-            <h2 id="hardware-confirm-title" className="heading-panel">
-              تأیید فرمان دستگاه
-            </h2>
-            <p id="hardware-confirm-description">
-              پیش از ارسال، فرمان و مقصد را بررسی کنید. این تأیید، ایمنی فیزیکی دستگاه را تضمین
-              نمی‌کند.
-            </p>
-            <dl className="space-y-2 break-words text-sm">
-              <div>
-                <dt className="font-bold">منشأ</dt>
-                <dd>{ORIGINS[current.challenge.origin]}</dd>
+            <div className="space-y-1.5">
+              <h2 id="hardware-confirm-title" className="heading-panel">
+                تأیید فرمان دستگاه
+              </h2>
+              <p
+                id="hardware-confirm-description"
+                className="text-sm leading-6 text-text-secondary"
+              >
+                پیش از ارسال، فرمان و مقصد را بررسی کنید. این تأیید، ایمنی فیزیکی دستگاه را تضمین
+                نمی‌کند.
+              </p>
+            </div>
+
+            <dl className="space-y-2.5 rounded-xl border border-border-color bg-bg-main p-3 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <dt className="shrink-0 text-xs text-text-muted">منشأ</dt>
+                <dd className="min-w-0 font-medium text-text-primary">
+                  {ORIGINS[current.challenge.origin]}
+                </dd>
               </div>
-              <div>
-                <dt className="font-bold">مقصد</dt>
-                <dd dir="auto">{current.challenge.deviceId}</dd>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <dt className="shrink-0 text-xs text-text-muted">مقصد</dt>
+                <dd className="min-w-0 wrap-anywhere font-medium text-text-primary" dir="auto">
+                  {current.challenge.deviceId}
+                </dd>
               </div>
-              <div>
-                <dt className="font-bold">فرمان درخواستی</dt>
-                <dd dir="auto">{current.challenge.summary}</dd>
+              <div className="space-y-1 border-t border-border-color pt-2.5">
+                <dt className="text-xs text-text-muted">فرمان درخواستی</dt>
+                <dd className="min-w-0 wrap-anywhere font-medium text-text-primary" dir="auto">
+                  {current.challenge.summary}
+                </dd>
               </div>
             </dl>
+
             {current.advisoryWarning && (
-              <p className="rounded-lg border border-amber-500 p-3 text-sm">
+              <p className="rounded-xl border border-warning/35 bg-warning-soft p-3 text-xs leading-5 text-warning">
                 اطلاعات تشخیصی سمت کاربر، نه تأیید ایمنی: {current.advisoryWarning}
               </p>
             )}
-            <p className="text-sm">
+
+            <p className="text-xs text-text-secondary">
               زمان باقی‌مانده:{" "}
-              {now ? Math.max(0, Math.ceil((current.challenge.expiresAtMs - now) / 1000)) : "…"}{" "}
+              <span className="font-mono font-semibold tabular-nums text-text-primary" dir="ltr">
+                {now ? Math.max(0, Math.ceil((current.challenge.expiresAtMs - now) / 1000)) : "…"}
+              </span>{" "}
               ثانیه
             </p>
-            <div className="flex flex-wrap gap-3">
-              <button
+
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap">
+              <Button
                 type="button"
+                variant="accent"
+                size="lg"
                 onClick={() => approveConfirmation(current.challenge.challengeId)}
-                className="rounded-lg bg-accent3-medium px-4 py-2 font-bold text-text-primary"
+                className="h-auto min-h-11 w-full sm:w-auto"
               >
                 تأیید و ارسال
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="outline"
+                size="lg"
                 onClick={() => rejectConfirmation(current.challenge.challengeId)}
-                className="rounded-lg border border-border px-4 py-2"
+                className="h-auto min-h-11 w-full sm:w-auto"
               >
                 لغو
-              </button>
+              </Button>
             </div>
           </div>
         )}

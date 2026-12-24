@@ -1,25 +1,28 @@
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
+import { DashboardSlider } from "@/components/motion/dashboard-slider";
+import { Button } from "@/components/ui/button";
 import {
   Activity,
-  AlertTriangle,
-  ChevronDown,
-  ChevronUp,
   Cpu,
-  FolderOpen,
+  Info,
+  ShieldCheck,
+  Square,
+  Waves,
+} from "@/components/ui/hugeicons-groups/controls";
+import { Volume2 } from "@/components/ui/hugeicons-groups/media";
+import { Clock3 } from "@/components/ui/hugeicons-groups/navigation";
+import {
+  CheckCircle,
+  ChevronDown,
+  CloudUpload,
   Lock,
   Mic,
-  MicOff,
   Play,
-  ShieldCheck,
-  Sparkles,
-  Square,
   Trash2,
   X,
-} from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+} from "@/components/ui/hugeicons-groups/shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -49,6 +52,9 @@ import {
   subscribeTinyAsrSimulationStatus,
   type TinyAsrSimulationStatus,
 } from "@/lib/capacitor/tinyasr-simulation";
+import { cn } from "@/lib/utils";
+import { PlatformHeading, UpdateNotice } from "../PlatformSettingsUI";
+import SettingsSwitchRow from "../SettingsSwitchRow";
 
 type PresetId = "AUTO" | "FASTEST" | "BALANCED" | "LOW_POWER";
 
@@ -81,47 +87,47 @@ interface StateMeta {
 const STATE_META = {
   STOPPED: {
     label: "متوقف",
-    badgeClass: "bg-muted text-muted-foreground",
+    badgeClass: "border-border-color bg-bg-main text-text-secondary",
     active: false,
   },
   STARTING: {
     label: "در حال راه‌اندازی…",
-    badgeClass: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+    badgeClass: "border-warning/35 bg-warning-soft text-warning",
     active: true,
   },
   STANDBY: {
     label: "در حال گوش‌دادن (آماده)",
-    badgeClass: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+    badgeClass: "border-success/35 bg-success-soft text-success",
     active: true,
   },
   CAPTURING: {
     label: "در حال شنیدن گفتار…",
-    badgeClass: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
+    badgeClass: "border-accent3/40 bg-accent3-transparent text-accent3",
     active: true,
   },
   FINALIZING: {
     label: "در حال نهایی‌سازی متن…",
-    badgeClass: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-400",
+    badgeClass: "border-accent3/40 bg-accent3-transparent text-accent3",
     active: true,
   },
   VALIDATING: {
     label: "بررسی ایمنی فرمان…",
-    badgeClass: "bg-violet-500/15 text-violet-700 dark:text-violet-400",
+    badgeClass: "border-info/35 bg-info-soft text-info",
     active: true,
   },
   SIMULATED_DISPATCH: {
     label: "ثبت‌شده (شبیه‌سازی)",
-    badgeClass: "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300",
+    badgeClass: "border-success/35 bg-success-soft text-success",
     active: true,
   },
   PAUSED: {
     label: "مکث موقت",
-    badgeClass: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+    badgeClass: "border-warning/35 bg-warning-soft text-warning",
     active: false,
   },
   ERROR: {
     label: "نیازمند بررسی",
-    badgeClass: "bg-destructive/15 text-destructive",
+    badgeClass: "border-destructive/35 bg-destructive-soft text-destructive",
     active: false,
   },
 } satisfies Record<StateId, StateMeta>;
@@ -198,6 +204,10 @@ function readErrorCode(error: unknown): string {
 
 function friendlyMessage(code: string): string {
   return isFriendlyErrorCode(code) ? FRIENDLY_ERRORS[code] : `خطا: ${code}`;
+}
+
+function formatPercent(value: number): string {
+  return `${Math.round(value * 100).toLocaleString("fa-IR")}٪`;
 }
 
 export function VoiceCommandsAndroidSection() {
@@ -382,267 +392,296 @@ export function VoiceCommandsAndroidSection() {
   };
 
   return (
-    <div dir="rtl" className="space-y-4">
-      <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div
-              className={`flex h-11 w-11 items-center justify-center rounded-2xl ${
-                running || pttRecording
-                  ? "bg-emerald-500/15 text-emerald-600 ring-4 ring-emerald-500/10 dark:text-emerald-400"
-                  : "bg-muted text-muted-foreground"
-              }`}
-            >
-              {running || pttRecording ? (
-                <Mic className="h-5 w-5" />
-              ) : (
-                <MicOff className="h-5 w-5" />
+    <section
+      dir="rtl"
+      aria-labelledby="voice-settings-heading"
+      className="min-w-0 space-y-fluid-md text-start"
+    >
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-fluid-sm">
+        <div className="min-w-0 space-y-2">
+          <PlatformHeading as="h2" id="voice-settings-heading" icon={Mic}>
+            دستورات صوتی آفلاین
+          </PlatformHeading>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium",
+                currentState.badgeClass,
               )}
-            </div>
-            <div>
-              <p className="text-base font-semibold text-foreground">دستورات صوتی آفلاین</p>
-              <div className="mt-1 flex flex-wrap items-center gap-2">
+            >
+              {currentState.active && (
                 <span
-                  className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${currentState.badgeClass}`}
-                >
-                  {currentState.label}
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs text-amber-700 dark:text-amber-300">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  فقط شبیه‌سازی (بدون ارسال به سخت‌افزار)
-                </span>
-              </div>
-            </div>
+                  aria-hidden="true"
+                  className="size-1.5 animate-pulse rounded-full bg-current"
+                />
+              )}
+              {currentState.label}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md border border-warning/35 bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning">
+              <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+              فقط شبیه‌سازی (بدون ارسال به سخت‌افزار)
+            </span>
           </div>
-
-          <Button
-            type="button"
-            disabled={busy || (!running && !modelsReady)}
-            onClick={() => void handleToggleAlwaysOn()}
-            className="gap-2 rounded-xl"
-          >
-            {running ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-            {running ? "توقف Always-on" : "شروع Always-on"}
-          </Button>
         </div>
 
-        {(status?.lastPartialTranscript || status?.lastFinalTranscript) && (
-          <div className="mt-4 space-y-2 rounded-xl bg-muted/50 p-3 text-sm">
-            {status.lastPartialTranscript && (
-              <div className="flex items-start gap-2 text-muted-foreground">
-                <Sparkles className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>
-                  <span className="font-medium">موقت:</span> {status.lastPartialTranscript}
-                </span>
-              </div>
-            )}
-            {status.lastFinalTranscript && (
-              <div className="flex items-start gap-2 text-foreground">
-                <Activity className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                <span>
-                  <span className="font-medium">متن نهایی:</span> {status.lastFinalTranscript}
-                </span>
-              </div>
-            )}
-          </div>
-        )}
-
-        {errorText && (
-          <div className="mt-3 flex items-center gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>{errorText}</span>
-          </div>
-        )}
-        {!running && status?.lastErrorCode && (
-          <div className="mt-3 flex flex-col gap-1 rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">
-            <span>{friendlyMessage(status.lastErrorCode)}</span>
-            {status.lastErrorMessage && (
-              <span className="text-[11px] opacity-80">{status.lastErrorMessage}</span>
-            )}
-          </div>
-        )}
-        {!pttRecording && status?.ptt?.lastErrorCode && !(!running && status?.lastErrorCode) && (
-          <div className="mt-3 flex items-center gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>خطای ضبط دستی: {friendlyMessage(status.ptt.lastErrorCode)}</span>
-          </div>
-        )}
-        {notice && (
-          <div className="mt-3 rounded-xl bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
-            {notice}
-          </div>
-        )}
+        <Button
+          type="button"
+          variant={running ? "outline" : "accent"}
+          size="lg"
+          disabled={busy || (!running && !modelsReady)}
+          aria-pressed={running}
+          onClick={() => void handleToggleAlwaysOn()}
+          className="h-auto min-h-11 w-full @sm/settings-card:w-auto"
+        >
+          {running ? (
+            <Square className="size-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <Play className="size-4 shrink-0" aria-hidden="true" />
+          )}
+          {running ? "توقف Always-on" : "شروع Always-on"}
+        </Button>
       </div>
 
-      <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <p className="text-sm font-semibold text-foreground">کلمهٔ بیدارباش (Wake Word)</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              می‌توانی هر عبارت فارسی دلخواهت را انتخاب کنی.
+      {(status?.lastPartialTranscript || status?.lastFinalTranscript) && (
+        <div className="space-y-2 rounded-xl border border-border-color bg-bg-main p-3 text-sm">
+          {status.lastPartialTranscript && (
+            <p className="flex items-start gap-2 text-text-secondary">
+              <Activity className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 wrap-anywhere">
+                <span className="font-medium text-text-muted">موقت:</span>{" "}
+                {status.lastPartialTranscript}
+              </span>
             </p>
-          </div>
-          <Checkbox
-            checked={wakeEnabled}
-            onCheckedChange={(checked) => setWakeEnabled(checked === true)}
-            aria-label="فعال‌سازی کلمهٔ بیدارباش"
+          )}
+          {status.lastFinalTranscript && (
+            <p className="flex items-start gap-2 text-text-primary">
+              <CheckCircle className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
+              <span className="min-w-0 wrap-anywhere">
+                <span className="font-medium text-text-muted">متن نهایی:</span>{" "}
+                {status.lastFinalTranscript}
+              </span>
+            </p>
+          )}
+        </div>
+      )}
+
+      {(errorText ||
+        notice ||
+        (!running && status?.lastErrorCode) ||
+        (!pttRecording && status?.ptt?.lastErrorCode && !(!running && status?.lastErrorCode))) && (
+        <div className="space-y-2">
+          {errorText && <UpdateNotice tone="error">{errorText}</UpdateNotice>}
+          {!running && status?.lastErrorCode && (
+            <UpdateNotice tone="error">
+              {friendlyMessage(status.lastErrorCode)}
+              {status.lastErrorMessage && (
+                <span className="mt-1 block text-[11px] text-text-secondary" dir="auto">
+                  {status.lastErrorMessage}
+                </span>
+              )}
+            </UpdateNotice>
+          )}
+          {!pttRecording && status?.ptt?.lastErrorCode && !(!running && status?.lastErrorCode) && (
+            <UpdateNotice tone="error">
+              خطای ضبط دستی: {friendlyMessage(status.ptt.lastErrorCode)}
+            </UpdateNotice>
+          )}
+          {notice && <UpdateNotice tone="success">{notice}</UpdateNotice>}
+        </div>
+      )}
+
+      <section
+        aria-labelledby="wake-word-heading"
+        className="min-w-0 space-y-3 border-t border-border-color pt-fluid-md"
+      >
+        <PlatformHeading as="h3" id="wake-word-heading" icon={Waves}>
+          کلمهٔ بیدارباش (Wake Word)
+        </PlatformHeading>
+
+        <SettingsSwitchRow
+          label="فعال‌سازی کلمهٔ بیدارباش"
+          description="می‌توانی هر عبارت فارسی دلخواهت را انتخاب کنی."
+          pressed={wakeEnabled}
+          onPressedChange={setWakeEnabled}
+          icon={Waves}
+        />
+
+        <div className="space-y-1.5">
+          <Label htmlFor="wake-phrase-input" className="text-xs text-text-secondary">
+            عبارت بیدارباش
+          </Label>
+          <Input
+            id="wake-phrase-input"
+            value={wakePhrase}
+            onChange={(event) => setWakePhrase(event.target.value)}
+            placeholder="مثلاً: هی خانه"
+            className="h-11 sm:text-sm"
+            disabled={!wakeEnabled}
           />
         </div>
 
-        <div className="mt-4 space-y-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="wake-phrase-input" className="text-xs text-muted-foreground">
-              عبارت بیدارباش
-            </Label>
-            <Input
-              id="wake-phrase-input"
-              value={wakePhrase}
-              onChange={(event) => setWakePhrase(event.target.value)}
-              placeholder="مثلاً: هی خانه"
-              className="rounded-xl"
+        <div className="flex flex-wrap gap-1.5">
+          {QUICK_WAKE_PHRASES.map((phrase) => (
+            <Button
+              key={phrase}
+              type="button"
+              size="sm"
+              variant={wakePhrase === phrase ? "accent" : "outline"}
+              aria-pressed={wakePhrase === phrase}
               disabled={!wakeEnabled}
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {QUICK_WAKE_PHRASES.map((phrase) => (
-              <button
-                key={phrase}
-                type="button"
-                disabled={!wakeEnabled}
-                onClick={() => setWakePhrase(phrase)}
-                className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground transition hover:bg-muted disabled:opacity-50"
-              >
-                {phrase}
-              </button>
-            ))}
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>حساسیت تطبیق</span>
-              <span>{Math.round(sensitivity * 100)}٪</span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={sensitivity}
-              onChange={(event) => setSensitivity(Number(event.target.value))}
-              className="w-full accent-primary"
-              disabled={!wakeEnabled}
-              aria-label="حساسیت کلمهٔ بیدارباش"
-            />
-            <div className="flex justify-between text-[11px] text-muted-foreground">
-              <span>سخت‌گیر (خطای کمتر)</span>
-              <span>حساس (بیدارشدن راحت‌تر)</span>
-            </div>
-          </div>
-
-          {shortPhraseWarning && (
-            <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-              این عبارت کوتاه است و ممکن است روی صحبت‌های معمولی بیشتر بیدار شود.
-            </p>
-          )}
-          {status?.wakeWord.higherStandbyPowerExpected && (
-            <p className="rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-              در حالت عبارت دلخواه یا خاموش‌بودن Wake Word، مصرف CPU و باتری در زمان شنود بالاتر است.
-            </p>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={() => void handleSaveWakeWord()}
-            className="w-full rounded-xl sm:w-auto"
-          >
-            ذخیره تنظیمات Wake Word
-          </Button>
+              onClick={() => setWakePhrase(phrase)}
+              className="min-h-10"
+            >
+              {phrase}
+            </Button>
+          ))}
         </div>
-      </div>
 
-      <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-foreground">ضبط دستی (Push-to-Talk)</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
+        <div className="space-y-1.5">
+          <DashboardSlider
+            defaultVariant="inline"
+            min={0}
+            max={1}
+            step={0.05}
+            value={sensitivity}
+            onValueChange={setSensitivity}
+            disabled={!wakeEnabled}
+            label="حساسیت تطبیق"
+            format={formatPercent}
+            formatValueText={(value) => `${Math.round(value * 100)} درصد`}
+            aria-label="حساسیت کلمهٔ بیدارباش"
+          />
+          <div className="flex justify-between gap-2 text-[11px] text-text-muted">
+            <span>سخت‌گیر (خطای کمتر)</span>
+            <span>حساس (بیدارشدن راحت‌تر)</span>
+          </div>
+        </div>
+
+        {shortPhraseWarning && (
+          <UpdateNotice tone="warning">
+            این عبارت کوتاه است و ممکن است روی صحبت‌های معمولی بیشتر بیدار شود.
+          </UpdateNotice>
+        )}
+        {status?.wakeWord.higherStandbyPowerExpected && (
+          <UpdateNotice tone="warning">
+            در حالت عبارت دلخواه یا خاموش‌بودن Wake Word، مصرف CPU و باتری در زمان شنود بالاتر است.
+          </UpdateNotice>
+        )}
+
+        <Button
+          type="button"
+          variant="accent"
+          size="lg"
+          disabled={busy}
+          onClick={() => void handleSaveWakeWord()}
+          className="h-auto min-h-11 w-full @sm/settings-card:w-auto"
+        >
+          ذخیره تنظیمات Wake Word
+        </Button>
+      </section>
+
+      <section
+        aria-labelledby="ptt-heading"
+        className="min-w-0 space-y-3 border-t border-border-color pt-fluid-md"
+      >
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-fluid-sm">
+          <div className="min-w-0 space-y-1">
+            <PlatformHeading as="h3" id="ptt-heading" icon={Mic}>
+              ضبط دستی (Push-to-Talk)
+            </PlatformHeading>
+            <p className="text-xs leading-5 text-text-secondary">
               بدون نیاز به کلمهٔ بیدارباش، از همان مدل و میکروفون مشترک استفاده می‌کند.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex w-full flex-wrap gap-2 @sm/settings-card:w-auto">
             <Button
               type="button"
-              size="sm"
+              variant="accent"
+              size="lg"
               disabled={busy || pttRecording || !modelsReady}
               onClick={() => void handleStartPtt()}
-              className="gap-1.5 rounded-xl"
+              className="h-auto min-h-11 flex-1 @sm/settings-card:flex-none"
             >
-              <Mic className="h-4 w-4" />
+              <Mic className="size-4 shrink-0" aria-hidden="true" />
               شروع PTT
             </Button>
             <Button
               type="button"
-              size="sm"
               variant="outline"
+              size="lg"
               disabled={busy || !pttRecording}
               onClick={() => void runAction(() => stopTinyAsrPtt())}
-              className="gap-1.5 rounded-xl"
+              className="h-auto min-h-11 flex-1 @sm/settings-card:flex-none"
             >
-              <Square className="h-3.5 w-3.5" />
+              <Square className="size-4 shrink-0" aria-hidden="true" />
               پایان و ثبت
             </Button>
             <Button
               type="button"
-              size="sm"
-              variant="outline"
+              variant="ghost"
+              size="lg"
               disabled={busy || !pttRecording}
               onClick={() => void runAction(() => cancelTinyAsrPtt())}
-              className="gap-1 rounded-xl"
+              className="h-auto min-h-11 flex-1 @sm/settings-card:flex-none"
             >
-              <X className="h-4 w-4" />
+              <X className="size-4 shrink-0" aria-hidden="true" />
               لغو
             </Button>
           </div>
         </div>
+
         {(status?.ptt?.lastPartialTranscript || status?.ptt?.lastFinalTranscript) && (
-          <div className="mt-3 rounded-xl bg-muted/50 px-3 py-2 text-xs text-foreground">
+          <p className="rounded-xl border border-border-color bg-bg-main px-3 py-2 text-xs leading-5 text-text-primary">
             {status.ptt.recording
               ? status.ptt.lastPartialTranscript
               : status.ptt.lastFinalTranscript}
-          </div>
+          </p>
         )}
-      </div>
+      </section>
 
-      <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
-        <div className="flex items-center gap-2">
-          <Cpu className="h-4 w-4 text-primary" />
-          <p className="text-sm font-semibold text-foreground">مدل‌های صوتی و سرعت پردازش</p>
-        </div>
+      <section
+        aria-labelledby="voice-models-heading"
+        className="min-w-0 space-y-3 border-t border-border-color pt-fluid-md"
+      >
+        <PlatformHeading as="h3" id="voice-models-heading" icon={Cpu}>
+          مدل‌های صوتی و سرعت پردازش
+        </PlatformHeading>
 
-        <div className="mt-3 space-y-2.5">
+        <ul className="space-y-2">
           {modelList.map((model) => (
-            <div
+            <li
               key={model.id}
-              className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 ${
-                model.active ? "border-primary/50 bg-primary/5" : "border-border/70"
-              }`}
+              className={cn(
+                "flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3",
+                model.active
+                  ? "border-accent3/45 bg-accent3-transparent"
+                  : "border-border-color bg-bg-main",
+              )}
             >
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium text-foreground">{model.displayName}</span>
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-sm font-medium text-text-primary">{model.displayName}</span>
                   {model.active && (
-                    <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary">
+                    <span className="rounded-md border border-accent3/40 bg-accent3-transparent px-1.5 py-0.5 text-[11px] font-medium text-accent3">
                       فعال
                     </span>
                   )}
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                  <span className="rounded-md border border-border-color px-1.5 py-0.5 text-[11px] text-text-muted">
                     {model.license}
                   </span>
                 </div>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {model.installed ? `نصب شده • ${formatMb(model.sizeBytes)}` : "نصب نشده"}
+                <p className="flex items-center gap-1.5 text-xs text-text-secondary">
+                  {model.installed ? (
+                    <>
+                      <CheckCircle className="size-3.5 shrink-0 text-success" aria-hidden="true" />
+                      نصب شده • {formatMb(model.sizeBytes)}
+                    </>
+                  ) : (
+                    <>
+                      <Info className="size-3.5 shrink-0 text-warning" aria-hidden="true" />
+                      نصب نشده
+                    </>
+                  )}
                 </p>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -655,7 +694,7 @@ export function VoiceCommandsAndroidSection() {
                     onClick={() =>
                       void runAction(() => setActiveTinyAsrModel(model.id), "مدل فعال تغییر کرد.")
                     }
-                    className="rounded-xl text-xs"
+                    className="min-h-10"
                   >
                     انتخاب
                   </Button>
@@ -671,37 +710,45 @@ export function VoiceCommandsAndroidSection() {
                       `فایل ${model.displayName} وارد شد.`,
                     )
                   }
-                  className="gap-1 rounded-xl text-xs"
+                  className="min-h-10"
                 >
-                  <FolderOpen className="h-3.5 w-3.5" />
+                  <CloudUpload className="size-3.5 shrink-0" aria-hidden="true" />
                   وارد کردن
                 </Button>
                 {model.installed && (
                   <Button
                     type="button"
-                    size="sm"
-                    variant="outline"
+                    size="icon"
+                    variant="ghost"
                     disabled={lockedBusy}
                     onClick={() =>
                       void runAction(() => deleteTinyAsrModel(model.id), "فایل مدل حذف شد.")
                     }
                     aria-label={`حذف ${model.displayName}`}
-                    className="rounded-xl px-2 text-destructive"
+                    className="min-h-10 min-w-10 text-destructive hover:bg-destructive-soft hover:text-destructive"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="size-4 shrink-0" aria-hidden="true" />
                   </Button>
                 )}
               </div>
-            </div>
+            </li>
           ))}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 p-3">
-            <div>
-              <p className="text-sm font-medium text-foreground">Silero VAD (silero_vad.onnx)</p>
-              <p className="text-xs text-muted-foreground">
-                {status?.vadModel.installed
-                  ? `نصب شده • ${formatMb(status.vadModel.sizeBytes)}`
-                  : "نصب نشده — برای تشخیص سکوت و گفتار ضروری است"}
+          <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main p-3">
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="text-sm font-medium text-text-primary">Silero VAD (silero_vad.onnx)</p>
+              <p className="flex items-center gap-1.5 text-xs text-text-secondary">
+                {status?.vadModel.installed ? (
+                  <>
+                    <CheckCircle className="size-3.5 shrink-0 text-success" aria-hidden="true" />
+                    نصب شده • {formatMb(status.vadModel.sizeBytes)}
+                  </>
+                ) : (
+                  <>
+                    <Info className="size-3.5 shrink-0 text-warning" aria-hidden="true" />
+                    نصب نشده — برای تشخیص سکوت و گفتار ضروری است
+                  </>
+                )}
               </p>
             </div>
             <Button
@@ -712,213 +759,230 @@ export function VoiceCommandsAndroidSection() {
               onClick={() =>
                 void runAction(() => importTinyAsrVadFile(), "فایل silero_vad.onnx وارد شد.")
               }
-              className="gap-1 rounded-xl text-xs"
+              className="min-h-10"
             >
-              <FolderOpen className="h-3.5 w-3.5" />
+              <CloudUpload className="size-3.5 shrink-0" aria-hidden="true" />
               وارد کردن
             </Button>
-          </div>
-        </div>
+          </li>
+        </ul>
 
-        <div className="mt-4 space-y-2 border-t border-border/60 pt-4">
+        <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-foreground">پروفایل سرعت و مصرف CPU</span>
+            <span className="text-xs font-medium text-text-primary">پروفایل سرعت و مصرف CPU</span>
             {status?.computeProfile && (
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-[11px] text-text-muted" dir="ltr">
                 {status.computeProfile.socTier} • {status.computeProfile.alwaysOnThreads} thread •
-                beam=
-                {status.computeProfile.alwaysOnBeam}
+                beam={status.computeProfile.alwaysOnBeam}
               </span>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {PRESET_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                disabled={lockedBusy}
-                onClick={() =>
-                  void runAction(
-                    () => setTinyAsrComputePreset(opt.id),
-                    `پروفایل ${opt.label} ذخیره شد.`,
-                  )
-                }
-                className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
-                  activePreset === opt.id
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border text-muted-foreground hover:bg-muted"
-                } disabled:opacity-50`}
-              >
-                {opt.label}
-              </button>
-            ))}
+          <div className="grid grid-cols-2 gap-2 @sm/settings-card:grid-cols-4">
+            {PRESET_OPTIONS.map((opt) => {
+              const selected = activePreset === opt.id;
+
+              return (
+                <Button
+                  key={opt.id}
+                  type="button"
+                  size="lg"
+                  variant={selected ? "accent" : "outline"}
+                  disabled={lockedBusy}
+                  aria-pressed={selected}
+                  onClick={() =>
+                    void runAction(
+                      () => setTinyAsrComputePreset(opt.id),
+                      `پروفایل ${opt.label} ذخیره شد.`,
+                    )
+                  }
+                  className="h-auto min-h-11 w-full"
+                >
+                  {opt.label}
+                </Button>
+              );
+            })}
           </div>
         </div>
-      </div>
+      </section>
 
-      <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <p className="text-sm font-semibold text-foreground">بازخورد صوتی و ویبره</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              بوق کوتاه و ویبرهٔ ملایم هنگام بیدارباش و نتیجهٔ فرمان.
-            </p>
-          </div>
-          <Checkbox
-            checked={voiceLivePrefs.feedbackEnabled}
-            onCheckedChange={(checked) => setVoiceFeedbackEnabled(checked === true)}
-            aria-label="بازخورد صوتی و ویبره"
-          />
-        </div>
+      <section
+        aria-labelledby="voice-feedback-heading"
+        className="min-w-0 space-y-3 border-t border-border-color pt-fluid-md"
+      >
+        <PlatformHeading as="h3" id="voice-feedback-heading" icon={Volume2}>
+          بازخورد صوتی و اجرای فرمان
+        </PlatformHeading>
 
-        <p className="mt-3 text-xs text-muted-foreground">
+        <SettingsSwitchRow
+          label="بازخورد صوتی و ویبره"
+          description="بوق کوتاه و ویبرهٔ ملایم هنگام بیدارباش و نتیجهٔ فرمان."
+          pressed={voiceLivePrefs.feedbackEnabled}
+          onPressedChange={setVoiceFeedbackEnabled}
+          icon={Volume2}
+        />
+
+        <p className="text-xs text-text-muted">
           نام‌های واقعی خانه در context biasing: {status?.biasPhraseCount ?? 0}
         </p>
 
-        <div className="mt-4 border-t border-border/60 pt-4">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="text-sm font-semibold text-foreground">
-                اجرای واقعی فرمان‌ها روی دستگاه‌ها
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {voiceLivePrefs.liveDispatchOptIn
-                  ? "فرمان‌های مجاز پس از بررسی ایمنی روی دستگاه‌های خانه اجرا می‌شوند."
-                  : "حالت شبیه‌سازی ایمن؛ فرمان‌ها فقط شبیه‌سازی و گزارش می‌شوند."}
-              </p>
+        <SettingsSwitchRow
+          label="اجرای واقعی فرمان‌ها روی دستگاه‌ها"
+          description={
+            voiceLivePrefs.liveDispatchOptIn
+              ? "فرمان‌های مجاز پس از بررسی ایمنی روی دستگاه‌های خانه اجرا می‌شوند."
+              : "حالت شبیه‌سازی ایمن؛ فرمان‌ها فقط شبیه‌سازی و گزارش می‌شوند."
+          }
+          pressed={voiceLivePrefs.liveDispatchOptIn}
+          onPressedChange={handleToggleLiveDispatch}
+          icon={ShieldCheck}
+        />
+
+        {voiceLivePrefs.liveDispatchOptIn && (
+          <UpdateNotice tone="warning">
+            هشدار ایمنی: فرمان‌های صوتی مجاز مستقیم روی دستگاه‌های خانه اجرا می‌شوند. فقط وقتی روشنش کن
+            که افراد حاضر در خانه از شنود آفلاین و اجرای صوتی باخبرند.
+          </UpdateNotice>
+        )}
+
+        {pendingLiveConfirm && !voiceLivePrefs.liveDispatchOptIn && (
+          <div className="space-y-2 rounded-xl border border-warning/35 bg-warning-soft p-3">
+            <p className="text-xs leading-5 text-warning">
+              از روشن‌کردن اجرای واقعی فرمان‌ها مطمئن هستی؟ فرمان‌های صوتی مجاز پس از بررسی ایمنی
+              مستقیم روی دستگاه‌ها اجرا خواهند شد.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="accent"
+                size="sm"
+                className="min-h-10"
+                onClick={() => {
+                  setVoiceLiveDispatchOptIn(true);
+                  setPendingLiveConfirm(false);
+                }}
+              >
+                روشن‌کردن
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-10"
+                onClick={() => setPendingLiveConfirm(false)}
+              >
+                انصراف
+              </Button>
             </div>
-            <Checkbox
-              checked={voiceLivePrefs.liveDispatchOptIn}
-              onCheckedChange={(checked) => handleToggleLiveDispatch(checked === true)}
-              aria-label="اجرای واقعی فرمان‌ها روی دستگاه‌ها"
-            />
           </div>
+        )}
+      </section>
 
-          {voiceLivePrefs.liveDispatchOptIn && (
-            <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                هشدار ایمنی: فرمان‌های صوتی مجاز مستقیم روی دستگاه‌های خانه اجرا می‌شوند. فقط وقتی
-                روشنش کن که افراد حاضر در خانه از شنود آفلاین و اجرای صوتی باخبرند.
-              </span>
-            </div>
-          )}
-
-          {pendingLiveConfirm && !voiceLivePrefs.liveDispatchOptIn && (
-            <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2">
-              <p className="text-xs text-amber-700 dark:text-amber-300">
-                از روشن‌کردن اجرای واقعی فرمان‌ها مطمئن هستی؟ فرمان‌های صوتی مجاز پس از بررسی ایمنی
-                مستقیم روی دستگاه‌ها اجرا خواهند شد.
-              </p>
-              <div className="mt-2 flex gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  className="rounded-lg text-xs"
-                  onClick={() => {
-                    setVoiceLiveDispatchOptIn(true);
-                    setPendingLiveConfirm(false);
-                  }}
-                >
-                  روشن‌کردن
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="rounded-lg text-xs"
-                  onClick={() => setPendingLiveConfirm(false)}
-                >
-                  انصراف
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-foreground">تاریخچهٔ فرمان‌های شبیه‌سازی‌شده</p>
+      <section
+        aria-labelledby="voice-history-heading"
+        className="min-w-0 space-y-3 border-t border-border-color pt-fluid-md"
+      >
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <PlatformHeading as="h3" id="voice-history-heading" icon={Clock3}>
+            تاریخچهٔ فرمان‌های شبیه‌سازی‌شده
+          </PlatformHeading>
           <Button
             type="button"
             size="sm"
             variant="outline"
             disabled={busy || (status?.simulatedProposals.length ?? 0) === 0}
             onClick={() => void runAction(() => clearTinyAsrSimulatedLog())}
-            className="rounded-xl text-xs"
+            className="min-h-10"
           >
             پاک‌کردن
           </Button>
         </div>
+
         {(status?.simulatedProposals.length ?? 0) === 0 ? (
-          <p className="mt-3 text-xs text-muted-foreground">هنوز فرمانی ثبت نشده است.</p>
+          <p className="rounded-xl border border-dashed border-border-color bg-bg-main/40 p-4 text-center text-xs text-text-muted">
+            هنوز فرمانی ثبت نشده است.
+          </p>
         ) : (
-          <div className="mt-3 space-y-2">
+          <ul className="space-y-2">
             {[...(status?.simulatedProposals ?? [])].reverse().map((item) => {
               const outcome = outcomeByKey.get(`${item.timestampNs}:${item.commandText}`);
 
               return (
-                <div
+                <li
                   key={`${item.timestampNs}-${item.commandText}`}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 px-3 py-2 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-color bg-bg-main px-3 py-2 text-xs"
                 >
-                  <span className="font-medium text-foreground">{item.commandText}</span>
-                  <span className="flex flex-wrap items-center gap-2">
+                  <span className="min-w-0 font-medium text-text-primary" dir="auto">
+                    {item.commandText}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-1.5">
                     {outcome?.matchedLabel &&
                       (outcome.outcome === "executed" || outcome.outcome === "simulated") && (
-                        <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                          → {outcome.matchedLabel}
-                        </span>
+                        <span className="font-medium text-success">→ {outcome.matchedLabel}</span>
                       )}
                     {outcome?.outcome === "awaiting_confirmation" && (
-                      <span className="font-medium text-amber-600 dark:text-amber-400">
-                        در انتظار تأیید
-                      </span>
+                      <span className="font-medium text-warning">در انتظار تأیید</span>
                     )}
                     {outcome?.outcome === "rejected" && outcome.reasonCode && (
                       <span className="font-medium text-destructive">
                         {voiceSafetyReasonLabel(outcome.reasonCode)}
                       </span>
                     )}
-                    <span className="text-muted-foreground">{item.wakeMode}</span>
+                    <span
+                      className="rounded-md border border-border-color px-1.5 py-0.5 text-[10px] text-text-muted"
+                      dir="ltr"
+                    >
+                      {item.wakeMode}
+                    </span>
                   </span>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
-      </div>
+      </section>
 
       <div
         aria-disabled="true"
-        className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-border bg-muted/30 p-4 opacity-80"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border-color bg-bg-main/40 p-4"
       >
-        <div className="flex items-center gap-3">
-          <Lock className="h-4 w-4 text-muted-foreground" />
-          <div>
-            <p className="text-sm font-medium text-foreground">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-text-muted">
+            <Lock className="size-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-sm font-semibold text-text-secondary">
               تشخیص گوینده (Speaker Verification)
             </p>
-            <p className="text-xs text-muted-foreground">احراز هویت صوتی فعلاً غیرفعال است.</p>
+            <p className="text-xs leading-5 text-text-muted">احراز هویت صوتی فعلاً غیرفعال است.</p>
           </div>
         </div>
-        <div className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+        <div className="rounded-md border border-border-color bg-muted px-2.5 py-1 text-xs font-medium text-text-muted">
           <p>به‌زودی</p>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-border/70 bg-card">
+      <section className="rounded-xl border border-border-color bg-bg-main/40">
         <button
           type="button"
+          aria-expanded={showDebug}
+          aria-controls="voice-debug-panel"
           onClick={() => setShowDebug((prev) => !prev)}
-          className="flex w-full items-center justify-between px-4 py-3 text-xs font-medium text-muted-foreground"
+          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium text-text-secondary transition-colors duration-150 hover:bg-card-hover-bg hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent3 motion-reduce:transition-none"
         >
           <span>اطلاعات فنی و دیباگ</span>
-          {showDebug ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          <ChevronDown
+            aria-hidden="true"
+            className={cn(
+              "size-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none",
+              showDebug && "rotate-180",
+            )}
+          />
         </button>
         {showDebug && status && (
-          <div className="grid grid-cols-2 gap-2 border-t border-border/60 p-4 text-xs text-muted-foreground sm:grid-cols-3">
+          <dl
+            id="voice-debug-panel"
+            className="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-border-color p-3 text-[11px] text-text-muted @sm/settings-card:grid-cols-3"
+          >
             <div>فریم‌های پردازش‌شده: {status.framesProcessed}</div>
             <div>بیدارشدن زودهنگام: {status.earlyWakeCount ?? 0}</div>
             <div>Wake تنها: {status.wakeOnlyCount}</div>
@@ -932,9 +996,9 @@ export function VoiceCommandsAndroidSection() {
             </div>
             <div>دلیل رد: {status.lastRejectReason || "—"}</div>
             <div>مدل فعال: {status.activeModelId ?? status.modelId}</div>
-          </div>
+          </dl>
         )}
-      </div>
-    </div>
+      </section>
+    </section>
   );
 }
