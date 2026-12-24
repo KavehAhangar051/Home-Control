@@ -4,7 +4,6 @@
 #include <Optimization/XtensaPinAsm.h>
 #include <PinManager.h>
 #include <Arduino.h>
-#include <Utilities/modern_format.h>
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -533,14 +532,14 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
 
     if (version == STORAGE_VERSION_V2) {
       if (prefs.getBytesLength(key) != sizeof(StoredSegmentV2)) {
-        uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v2) rejected: invalid record size for %s\n", bank, key);
+        Serial.printf("[SegStorage] Bank %c (v2) rejected: invalid record size for %s\n", bank, key);
         return false;
       }
 
       StoredSegmentV2& record = recordBuf.v2;
       memset(&record, 0, sizeof(record));
       if (prefs.getBytes(key, &record, sizeof(record)) != sizeof(record)) {
-        uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v2) rejected: failed reading %s\n", bank, key);
+        Serial.printf("[SegStorage] Bank %c (v2) rejected: failed reading %s\n", bank, key);
         return false;
       }
 
@@ -549,14 +548,14 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
       if (!idTerminated || !typeTerminated || record.id[0] == '\0' || record.type[0] == '\0' ||
           !isLocalGpioPin(record.pin) || record.highActionCount > 4 || record.lowActionCount > 4 ||
           record.ruleActive > 1) {
-        uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v2) rejected: invalid segment record %s\n", bank, key);
+        Serial.printf("[SegStorage] Bank %c (v2) rejected: invalid segment record %s\n", bank, key);
         return false;
       }
 
       const uint32_t idHash = hashSegmentIdDjb2(record.id);
       for (int previous = 0; previous < outCount; ++previous) {
         if (seen[previous].pin == record.pin || seen[previous].idHash == idHash) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v2) rejected: duplicate ID or GPIO in %s\n", bank, key);
+          Serial.printf("[SegStorage] Bank %c (v2) rejected: duplicate ID or GPIO in %s\n", bank, key);
           return false;
         }
       }
@@ -572,7 +571,7 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
       for (int a = 0; a < record.highActionCount; ++a) {
         RuleAction action;
         if (!copyActionFromStorageV2(record.highActions[a], action)) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v2) rejected: invalid HIGH action in %s\n", bank, key);
+          Serial.printf("[SegStorage] Bank %c (v2) rejected: invalid HIGH action in %s\n", bank, key);
           return false;
         }
         segment.rule.highActions[segment.rule.highActionCount++] = action;
@@ -580,7 +579,7 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
       for (int a = 0; a < record.lowActionCount; ++a) {
         RuleAction action;
         if (!copyActionFromStorageV2(record.lowActions[a], action)) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v2) rejected: invalid LOW action in %s\n", bank, key);
+          Serial.printf("[SegStorage] Bank %c (v2) rejected: invalid LOW action in %s\n", bank, key);
           return false;
         }
         segment.rule.lowActions[segment.rule.lowActionCount++] = action;
@@ -598,14 +597,14 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
 
     if (version == STORAGE_VERSION_V3) {
       if (prefs.getBytesLength(key) != sizeof(StoredSegmentV3)) {
-        uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v3) rejected: invalid record size for %s\n", bank, key);
+        Serial.printf("[SegStorage] Bank %c (v3) rejected: invalid record size for %s\n", bank, key);
         return false;
       }
 
       StoredSegmentV3& record = recordBuf.v3;
       memset(&record, 0, sizeof(record));
       if (prefs.getBytes(key, &record, sizeof(record)) != sizeof(record)) {
-        uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v3) rejected: failed reading %s\n", bank, key);
+        Serial.printf("[SegStorage] Bank %c (v3) rejected: failed reading %s\n", bank, key);
         return false;
       }
 
@@ -616,14 +615,14 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
           record.pwmResolution > MAX_PWM_RESOLUTION || record.pwmFrequency < MIN_PWM_FREQUENCY ||
           record.pwmFrequency > MAX_PWM_FREQUENCY || record.highActionCount > 4 || record.lowActionCount > 4 ||
           record.ruleActive > 1) {
-        uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v3) rejected: invalid segment record %s\n", bank, key);
+        Serial.printf("[SegStorage] Bank %c (v3) rejected: invalid segment record %s\n", bank, key);
         return false;
       }
 
       const uint32_t idHash = hashSegmentIdDjb2(record.id);
       for (int previous = 0; previous < outCount; ++previous) {
         if (seen[previous].pin == record.pin || seen[previous].idHash == idHash) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v3) rejected: duplicate ID or GPIO in %s\n", bank, key);
+          Serial.printf("[SegStorage] Bank %c (v3) rejected: duplicate ID or GPIO in %s\n", bank, key);
           return false;
         }
       }
@@ -641,7 +640,7 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
       for (int a = 0; a < record.highActionCount; ++a) {
         RuleAction action;
         if (!copyActionFromStorage(record.highActions[a], action)) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v3) rejected: invalid HIGH action in %s\n", bank, key);
+          Serial.printf("[SegStorage] Bank %c (v3) rejected: invalid HIGH action in %s\n", bank, key);
           return false;
         }
         segment.rule.highActions[segment.rule.highActionCount++] = action;
@@ -649,7 +648,7 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
       for (int a = 0; a < record.lowActionCount; ++a) {
         RuleAction action;
         if (!copyActionFromStorage(record.lowActions[a], action)) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v3) rejected: invalid LOW action in %s\n", bank, key);
+          Serial.printf("[SegStorage] Bank %c (v3) rejected: invalid LOW action in %s\n", bank, key);
           return false;
         }
         segment.rule.lowActions[segment.rule.lowActionCount++] = action;
@@ -667,14 +666,14 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
 
     if (version == STORAGE_VERSION_V4) {
       if (prefs.getBytesLength(key) != sizeof(StoredSegmentV4)) {
-        uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v4) rejected: invalid record size for %s\n", bank, key);
+        Serial.printf("[SegStorage] Bank %c (v4) rejected: invalid record size for %s\n", bank, key);
         return false;
       }
 
       StoredSegmentV4& record = recordBuf.v4;
       memset(&record, 0, sizeof(record));
       if (prefs.getBytes(key, &record, sizeof(record)) != sizeof(record)) {
-        uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v4) rejected: failed reading %s\n", bank, key);
+        Serial.printf("[SegStorage] Bank %c (v4) rejected: failed reading %s\n", bank, key);
         return false;
       }
 
@@ -693,14 +692,14 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
           record.adcDeltaThreshold < MIN_ADC_DELTA_THRESHOLD || record.adcDeltaThreshold > maxAdcVal ||
           record.adcHighThreshold > maxAdcVal || record.adcLowThreshold > record.adcHighThreshold ||
           record.highActionCount > 4 || record.lowActionCount > 4 || record.ruleActive > 1) {
-        uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v4) rejected: invalid segment record %s\n", bank, key);
+        Serial.printf("[SegStorage] Bank %c (v4) rejected: invalid segment record %s\n", bank, key);
         return false;
       }
 
       const uint32_t idHash = hashSegmentIdDjb2(record.id);
       for (int previous = 0; previous < outCount; ++previous) {
         if (seen[previous].pin == record.pin || seen[previous].idHash == idHash) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v4) rejected: duplicate ID or GPIO in %s\n", bank, key);
+          Serial.printf("[SegStorage] Bank %c (v4) rejected: duplicate ID or GPIO in %s\n", bank, key);
           return false;
         }
       }
@@ -723,7 +722,7 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
       for (int a = 0; a < record.highActionCount; ++a) {
         RuleAction action;
         if (!copyActionFromStorage(record.highActions[a], action)) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v4) rejected: invalid HIGH action in %s\n", bank, key);
+          Serial.printf("[SegStorage] Bank %c (v4) rejected: invalid HIGH action in %s\n", bank, key);
           return false;
         }
         segment.rule.highActions[segment.rule.highActionCount++] = action;
@@ -731,7 +730,7 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
       for (int a = 0; a < record.lowActionCount; ++a) {
         RuleAction action;
         if (!copyActionFromStorage(record.lowActions[a], action)) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v4) rejected: invalid LOW action in %s\n", bank, key);
+          Serial.printf("[SegStorage] Bank %c (v4) rejected: invalid LOW action in %s\n", bank, key);
           return false;
         }
         segment.rule.lowActions[segment.rule.lowActionCount++] = action;
@@ -749,14 +748,14 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
 
     if (version == STORAGE_VERSION_V5) {
       if (prefs.getBytesLength(key) != sizeof(StoredSegmentV5)) {
-        uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v5) rejected: invalid record size for %s\n", bank, key);
+        Serial.printf("[SegStorage] Bank %c (v5) rejected: invalid record size for %s\n", bank, key);
         return false;
       }
 
       StoredSegmentV5& record = recordBuf.v5;
       memset(&record, 0, sizeof(record));
       if (prefs.getBytes(key, &record, sizeof(record)) != sizeof(record)) {
-        uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v5) rejected: failed reading %s\n", bank, key);
+        Serial.printf("[SegStorage] Bank %c (v5) rejected: failed reading %s\n", bank, key);
         return false;
       }
 
@@ -776,14 +775,14 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
           record.adcHighThreshold > maxAdcVal || record.adcLowThreshold > record.adcHighThreshold ||
           record.highActionCount > 4 || record.lowActionCount > 4 || record.analogRangeCount > MAX_ANALOG_RANGE_RULES ||
           record.ruleActive > 1) {
-        uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v5) rejected: invalid segment record %s\n", bank, key);
+        Serial.printf("[SegStorage] Bank %c (v5) rejected: invalid segment record %s\n", bank, key);
         return false;
       }
 
       const uint32_t idHash = hashSegmentIdDjb2(record.id);
       for (int previous = 0; previous < outCount; ++previous) {
         if (seen[previous].pin == record.pin || seen[previous].idHash == idHash) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v5) rejected: duplicate ID or GPIO in %s\n", bank, key);
+          Serial.printf("[SegStorage] Bank %c (v5) rejected: duplicate ID or GPIO in %s\n", bank, key);
           return false;
         }
       }
@@ -806,7 +805,7 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
       for (int a = 0; a < record.highActionCount; ++a) {
         RuleAction action;
         if (!copyActionFromStorage(record.highActions[a], action)) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v5) rejected: invalid HIGH action in %s\n", bank, key);
+          Serial.printf("[SegStorage] Bank %c (v5) rejected: invalid HIGH action in %s\n", bank, key);
           return false;
         }
         segment.rule.highActions[segment.rule.highActionCount++] = action;
@@ -814,7 +813,7 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
       for (int a = 0; a < record.lowActionCount; ++a) {
         RuleAction action;
         if (!copyActionFromStorage(record.lowActions[a], action)) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v5) rejected: invalid LOW action in %s\n", bank, key);
+          Serial.printf("[SegStorage] Bank %c (v5) rejected: invalid LOW action in %s\n", bank, key);
           return false;
         }
         segment.rule.lowActions[segment.rule.lowActionCount++] = action;
@@ -822,8 +821,7 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
       for (uint8_t r = 0; r < record.analogRangeCount; ++r) {
         AnalogRangeRule rr;
         if (!copyRangeFromStorage(record.analogRanges[r], maxAdcVal, rr)) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v5) rejected: invalid analog range rule in %s\n", bank,
-                                         key);
+          Serial.printf("[SegStorage] Bank %c (v5) rejected: invalid analog range rule in %s\n", bank, key);
           return false;
         }
         segment.rule.analogRanges[segment.rule.analogRangeCount++] = rr;
@@ -857,14 +855,14 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
                                                         : (isV10 ? MAX_V10_BLOB_SIZE : MAX_V11_BLOB_SIZE))));
     const size_t blobLen = prefs.getBytesLength(key);
     if (blobLen < sizeof(StoredSegmentHeaderV6) || blobLen > maxBlob) {
-      uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v%u) rejected: invalid blob size %u for %s\n", bank,
-                                     static_cast<unsigned int>(version), static_cast<unsigned int>(blobLen), key);
+      Serial.printf("[SegStorage] Bank %c (v%u) rejected: invalid blob size %u for %s\n", bank,
+                    static_cast<unsigned int>(version), static_cast<unsigned int>(blobLen), key);
       return false;
     }
 
     if (prefs.getBytes(key, recordBuf.v8Buf, blobLen) != blobLen) {
-      uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v%u) rejected: failed reading %s\n", bank,
-                                     static_cast<unsigned int>(version), key);
+      Serial.printf("[SegStorage] Bank %c (v%u) rejected: failed reading %s\n", bank,
+                    static_cast<unsigned int>(version), key);
       return false;
     }
 
@@ -901,34 +899,34 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
         hdr.adcDeltaThreshold > maxAdcVal || hdr.adcHighThreshold > maxAdcVal ||
         hdr.adcLowThreshold > hdr.adcHighThreshold || hdr.highActionCount > maxActionsPerSide ||
         hdr.lowActionCount > maxActionsPerSide || hdr.analogRangeCount > MAX_ANALOG_RANGE_RULES) {
-      uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v%u) rejected: invalid segment record %s\n", bank,
-                                     static_cast<unsigned int>(version), key);
+      Serial.printf("[SegStorage] Bank %c (v%u) rejected: invalid segment record %s\n", bank,
+                    static_cast<unsigned int>(version), key);
       return false;
     }
 
     if (UNLIKELY(testAndSetPinSeen(seenPinMask, hdr.pin))) {
-      uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v%u) rejected: duplicate ID or pin in %s\n", bank,
-                                     static_cast<unsigned int>(version), key);
+      Serial.printf("[SegStorage] Bank %c (v%u) rejected: duplicate ID or pin in %s\n", bank,
+                    static_cast<unsigned int>(version), key);
       return false;
     }
 
     const uint32_t idHash = hashSegmentIdDjb2(hdr.id);
     for (int previous = 0; previous < outCount; ++previous) {
       if (UNLIKELY(seen[previous].idHash == idHash)) {
-        uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v%u) rejected: duplicate ID or pin in %s\n", bank,
-                                       static_cast<unsigned int>(version), key);
+        Serial.printf("[SegStorage] Bank %c (v%u) rejected: duplicate ID or pin in %s\n", bank,
+                      static_cast<unsigned int>(version), key);
         return false;
       }
       if (isVirtual && seen[previous].isVirtual && seen[previous].nodeId == hdr.nodeId &&
           seen[previous].remotePin == hdr.remotePin) {
-        uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v%u) rejected: duplicate remote binding in %s\n", bank,
-                                       static_cast<unsigned int>(version), key);
+        Serial.printf("[SegStorage] Bank %c (v%u) rejected: duplicate remote binding in %s\n", bank,
+                      static_cast<unsigned int>(version), key);
         return false;
       }
       if (isModuleChannel && seen[previous].isModuleChannel && seen[previous].nodeId == hdr.nodeId &&
           seen[previous].remotePin == hdr.remotePin) {
-        uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v%u) rejected: duplicate module binding in %s\n", bank,
-                                       static_cast<unsigned int>(version), key);
+        Serial.printf("[SegStorage] Bank %c (v%u) rejected: duplicate module binding in %s\n", bank,
+                      static_cast<unsigned int>(version), key);
         return false;
       }
     }
@@ -960,16 +958,16 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
       offset += sizeof(rawAction);
       RuleAction action;
       if (!copyActionFromStorage(rawAction, action)) {
-        uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v%u) rejected: invalid HIGH action in %s\n", bank,
-                                       static_cast<unsigned int>(version), key);
+        Serial.printf("[SegStorage] Bank %c (v%u) rejected: invalid HIGH action in %s\n", bank,
+                      static_cast<unsigned int>(version), key);
         return false;
       }
       if (!isV6) {
         const uint8_t condMeta = recordBuf.v8Buf[offset++];
         if (!readConditionsFromBlob(recordBuf.v8Buf, blobLen, offset, condMeta, action.conditions,
                                     action.conditionCount, action.conditionLogic)) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v%u) rejected: invalid HIGH conditions in %s\n", bank,
-                                         static_cast<unsigned int>(version), key);
+          Serial.printf("[SegStorage] Bank %c (v%u) rejected: invalid HIGH conditions in %s\n", bank,
+                        static_cast<unsigned int>(version), key);
           return false;
         }
         if (hasV9Effects && action.analogMode == RULE_ANALOG_MODE_EFFECT &&
@@ -991,16 +989,16 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
       offset += sizeof(rawAction);
       RuleAction action;
       if (!copyActionFromStorage(rawAction, action)) {
-        uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v%u) rejected: invalid LOW action in %s\n", bank,
-                                       static_cast<unsigned int>(version), key);
+        Serial.printf("[SegStorage] Bank %c (v%u) rejected: invalid LOW action in %s\n", bank,
+                      static_cast<unsigned int>(version), key);
         return false;
       }
       if (!isV6) {
         const uint8_t condMeta = recordBuf.v8Buf[offset++];
         if (!readConditionsFromBlob(recordBuf.v8Buf, blobLen, offset, condMeta, action.conditions,
                                     action.conditionCount, action.conditionLogic)) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v%u) rejected: invalid LOW conditions in %s\n", bank,
-                                         static_cast<unsigned int>(version), key);
+          Serial.printf("[SegStorage] Bank %c (v%u) rejected: invalid LOW conditions in %s\n", bank,
+                        static_cast<unsigned int>(version), key);
           return false;
         }
         if (hasV9Effects && action.analogMode == RULE_ANALOG_MODE_EFFECT &&
@@ -1029,8 +1027,8 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
             rawHeader.exitActionCount > MAX_ANALOG_RANGE_ACTIONS_PER_EDGE || rawHeader.minValue > maxAdcVal ||
             rawHeader.maxValue > maxAdcVal || rawHeader.minValue > rawHeader.maxValue ||
             rawHeader.hysteresis > static_cast<uint16_t>(maxAdcVal / 2U) || (rawHeader.conditionMeta & 0xE0U) != 0U) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v%u) rejected: invalid range header in %s\n", bank,
-                                         static_cast<unsigned int>(version), key);
+          Serial.printf("[SegStorage] Bank %c (v%u) rejected: invalid range header in %s\n", bank,
+                        static_cast<unsigned int>(version), key);
           return false;
         }
         range.reset();
@@ -1041,8 +1039,7 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
         range.triggerOnBoot = hasV10RangeExtras && ((rawHeader.flags & 0x04U) != 0U);
         if (!readConditionsFromBlob(recordBuf.v8Buf, blobLen, offset, rawHeader.conditionMeta, range.conditions,
                                     range.conditionCount, range.conditionLogic)) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v8) rejected: invalid range conditions in %s\n", bank,
-                                         key);
+          Serial.printf("[SegStorage] Bank %c (v8) rejected: invalid range conditions in %s\n", bank, key);
           return false;
         }
         for (uint8_t a = 0; a < rawHeader.enterActionCount; ++a) {
@@ -1053,8 +1050,7 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
           memcpy(&rawAction, recordBuf.v8Buf + offset, sizeof(rawAction));
           offset += sizeof(rawAction);
           if (!copyRangeActionFromStorage(rawAction, range.onEnterActions[range.enterActionCount])) {
-            uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v8) rejected: invalid range entry action in %s\n",
-                                           bank, key);
+            Serial.printf("[SegStorage] Bank %c (v8) rejected: invalid range entry action in %s\n", bank, key);
             return false;
           }
           AnalogRangeAction& loaded = range.onEnterActions[range.enterActionCount];
@@ -1077,8 +1073,7 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
           memcpy(&rawAction, recordBuf.v8Buf + offset, sizeof(rawAction));
           offset += sizeof(rawAction);
           if (!copyRangeActionFromStorage(rawAction, range.onExitActions[range.exitActionCount])) {
-            uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v8) rejected: invalid range exit action in %s\n",
-                                           bank, key);
+            Serial.printf("[SegStorage] Bank %c (v8) rejected: invalid range exit action in %s\n", bank, key);
             return false;
           }
           AnalogRangeAction& loaded = range.onExitActions[range.exitActionCount];
@@ -1126,22 +1121,22 @@ bool loadBank(Preferences& prefs, char bank, SegmentConfig& segment, NvsBankReco
         memcpy(&rawRange, recordBuf.v8Buf + offset, sizeof(rawRange));
         offset += sizeof(rawRange);
         if (!copyRangeFromStorage(rawRange, maxAdcVal, range)) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v%u) rejected: invalid analog range rule in %s\n", bank,
-                                         static_cast<unsigned int>(version), key);
+          Serial.printf("[SegStorage] Bank %c (v%u) rejected: invalid analog range rule in %s\n", bank,
+                        static_cast<unsigned int>(version), key);
           return false;
         }
         if (!isV6 && !readConditionsFromBlob(recordBuf.v8Buf, blobLen, offset, rawRange.reserved, range.conditions,
                                              range.conditionCount, range.conditionLogic)) {
-          uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v%u) rejected: invalid range conditions in %s\n", bank,
-                                         static_cast<unsigned int>(version), key);
+          Serial.printf("[SegStorage] Bank %c (v%u) rejected: invalid range conditions in %s\n", bank,
+                        static_cast<unsigned int>(version), key);
           return false;
         }
       }
       segment.rule.analogRanges[segment.rule.analogRangeCount++] = range;
     }
     if (!isV6 && offset != blobLen) {
-      uniuno::fmt_util::serialPrintf("[SegStorage] Bank %c (v%u) rejected: trailing bytes in %s\n", bank,
-                                     static_cast<unsigned int>(version), key);
+      Serial.printf("[SegStorage] Bank %c (v%u) rejected: trailing bytes in %s\n", bank,
+                    static_cast<unsigned int>(version), key);
       return false;
     }
 
@@ -1166,18 +1161,18 @@ bool loadLegacyConfig(Preferences& prefs, SegmentConfig& segment, ISegmentStorag
   SeenSegmentKey seen[MAX_SEGMENTS] = {};
   char key[16];
   for (int i = 0; i < count; ++i) {
-    uniuno::fmt_util::format_bounded(key, sizeof(key), FMT_COMPILE("s{}id"), i);
+    snprintf(key, sizeof(key), "s%did", i);
     String id = prefs.getString(key, "");
-    uniuno::fmt_util::format_bounded(key, sizeof(key), FMT_COMPILE("s{}tp"), i);
+    snprintf(key, sizeof(key), "s%dtp", i);
     String type = prefs.getString(key, "");
-    uniuno::fmt_util::format_bounded(key, sizeof(key), FMT_COMPILE("s{}pn"), i);
+    snprintf(key, sizeof(key), "s%dpn", i);
     const int pin = prefs.getInt(key, -1);
-    uniuno::fmt_util::format_bounded(key, sizeof(key), FMT_COMPILE("s{}ao"), i);
+    snprintf(key, sizeof(key), "s%dao", i);
     const int autoOff = prefs.getInt(key, 0);
 
     if (id.length() == 0 || id.length() >= sizeof(segment.id) || type.length() == 0 ||
         type.length() >= sizeof(segment.type) || !isLocalGpioPin(pin) || outCount >= MAX_SEGMENTS) {
-      uniuno::fmt_util::serialPrintf("[SegStorage] Invalid legacy segment at index %d\n", i);
+      Serial.printf("[SegStorage] Invalid legacy segment at index %d\n", i);
       return false;
     }
 
@@ -1256,7 +1251,7 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
                  segment.rule.lowActionCount > MAX_RULE_ACTIONS_PER_SIDE ||
                  segment.rule.analogRangeCount > MAX_ANALOG_RANGE_RULES)) {
       writeOk = false;
-      uniuno::fmt_util::serialPrintf("[SegStorage] Refusing invalid segment at slot %d\n", slotIdx);
+      Serial.printf("[SegStorage] Refusing invalid segment at slot %d\n", slotIdx);
       return false;
     }
 
@@ -1421,7 +1416,7 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
     nvs_helper::formatBankIndexKey(key, targetBank, savedCount);
     if (prefs.putBytes(key, blob, offset) != offset) {
       writeOk = false;
-      uniuno::fmt_util::serialPrintf("[SegStorage] Failed writing record %s\n", key);
+      Serial.printf("[SegStorage] Failed writing record %s\n", key);
       return false;
     }
     ++savedCount;
@@ -1465,7 +1460,7 @@ bool saveSegmentConfigSnapshot(const ParseResult* parsed, const PinManager* pinM
 
   prefs.end();
   if (writeOk) {
-    uniuno::fmt_util::serialPrintf("[SegStorage] Saved %d segments (v8) to NVS bank %c\n", savedCount, targetBank);
+    Serial.printf("[SegStorage] Saved %d segments (v8) to NVS bank %c\n", savedCount, targetBank);
   } else {
     Serial.println("[SegStorage] Save failed; previous active NVS bank was preserved");
   }
@@ -1511,19 +1506,17 @@ bool NvsSegmentStorage::loadSegmentConfig(SegmentCallback onSegment, void* userD
         loadBank(prefs, active, *scratch, *recordBuf, onSegment, userData, loadedCount);
       }
       prefs.end();
-      uniuno::fmt_util::serialPrintf("[SegStorage] Loaded %d segments with rules from active NVS bank %c\n",
-                                     loadedCount, active);
+      Serial.printf("[SegStorage] Loaded %d segments with rules from active NVS bank %c\n", loadedCount, active);
       return true;
     }
 
-    uniuno::fmt_util::serialPrintf("[SegStorage] Active bank %c is invalid; checking backup bank %c\n", active, backup);
+    Serial.printf("[SegStorage] Active bank %c is invalid; checking backup bank %c\n", active, backup);
     if (loadBank(prefs, backup, *scratch, *recordBuf, nullptr, nullptr, loadedCount)) {
       if (onSegment != nullptr && loadedCount > 0) {
         loadBank(prefs, backup, *scratch, *recordBuf, onSegment, userData, loadedCount);
       }
       prefs.end();
-      uniuno::fmt_util::serialPrintf("[SegStorage] Recovered %d segments with rules from backup NVS bank %c\n",
-                                     loadedCount, backup);
+      Serial.printf("[SegStorage] Recovered %d segments with rules from backup NVS bank %c\n", loadedCount, backup);
       return true;
     }
 
@@ -1539,8 +1532,7 @@ bool NvsSegmentStorage::loadSegmentConfig(SegmentCallback onSegment, void* userD
   }
   prefs.end();
   if (legacyLoaded) {
-    uniuno::fmt_util::serialPrintf("[SegStorage] Loaded %d legacy segments; legacy format did not contain rules\n",
-                                   legacyCount);
+    Serial.printf("[SegStorage] Loaded %d legacy segments; legacy format did not contain rules\n", legacyCount);
   }
   return legacyLoaded;
 }

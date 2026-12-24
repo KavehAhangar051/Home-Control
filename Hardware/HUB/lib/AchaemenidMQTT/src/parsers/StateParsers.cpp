@@ -62,8 +62,7 @@ HOT_PATH void StateParsers::parseTogglePin(const uint8_t* payload, size_t len, I
     PinStateChangeRequestEvent evt{pinNum, value, timer, PinStateChangeOrigin::DashboardCommand};
     dispatcher->dispatch(evt);
 #if ACHAEMENID_LOG_HOT_COMMANDS
-    INFOF(FMT_COMPILE("[MQTT Handler] Binary Toggle: pin={:d} state={} timer={:d}"), pinNum, value ? "ON" : "OFF",
-          timer);
+    INFOF("[MQTT Handler] Binary Toggle: pin=%d state=%s timer=%d", pinNum, value ? "ON" : "OFF", timer);
 #endif
   }
 }
@@ -76,8 +75,7 @@ HOT_PATH void StateParsers::parseAutomationToggle(const uint8_t* payload, size_t
     PinStateChangeRequestEvent evt{pinNum, value, 0, PinStateChangeOrigin::Automation};
     dispatcher->dispatch(evt);
 #if ACHAEMENID_LOG_HOT_COMMANDS
-    INFOF(FMT_COMPILE("[MQTT Handler] Automation Triggered! Binary Toggle: pin={:d} state={}"), pinNum,
-          value ? "ON" : "OFF");
+    INFOF("[MQTT Handler] Automation Triggered! Binary Toggle: pin=%d state=%s", pinNum, value ? "ON" : "OFF");
 #endif
   }
 }
@@ -94,8 +92,7 @@ HOT_PATH void StateParsers::parseBatchToggle(const uint8_t* payload, size_t len,
       PinStateChangeRequestEvent evt{pinNum, value, timer, PinStateChangeOrigin::DashboardCommand};
       dispatcher->dispatch(evt);
 #if ACHAEMENID_LOG_HOT_COMMANDS
-      INFOF(FMT_COMPILE("[MQTT Handler] Batch Toggle: pin={:d} state={} timer={:d}"), pinNum, value ? "ON" : "OFF",
-            timer);
+      INFOF("[MQTT Handler] Batch Toggle: pin=%d state=%s timer=%d", pinNum, value ? "ON" : "OFF", timer);
 #endif
 
       offset += binary_protocol::BATCH_ACTION_SIZE;
@@ -128,7 +125,7 @@ HOT_PATH void StateParsers::parseSetAnalogOutput(const uint8_t* payload, size_t 
         PinStateChangeRequestEvent::analog(pinNum, rawValue, timer, PinStateChangeOrigin::DashboardCommand);
     dispatcher->dispatch(evt);
 #if ACHAEMENID_LOG_HOT_COMMANDS
-    INFOF(FMT_COMPILE("[MQTT Handler] Binary Analog Output (0x0A): pin={:d} value={:d} timer={:d}"), pinNum,
+    INFOF("[MQTT Handler] Binary Analog Output (0x0A): pin=%d value=%u timer=%ld", pinNum,
           static_cast<unsigned int>(rawValue), static_cast<long>(timer));
 #endif
   }
@@ -142,12 +139,12 @@ HOT_PATH void StateParsers::parseReadAnalogInput(const uint8_t* payload, size_t 
   if (LIKELY(len >= binary_protocol::READ_ANALOG_INPUT_BUFFER_SIZE)) {
     const int pinNum = payload[1];
     if (UNLIKELY(!isValidManagedPin(pinNum))) {
-      WARNINGF(FMT_COMPILE("[MQTT Handler] Rejected READ_ANALOG_INPUT (0x0D): invalid pin {:d}"), pinNum);
+      WARNINGF("[MQTT Handler] Rejected READ_ANALOG_INPUT (0x0D): invalid pin %d", pinNum);
       return;
     }
     AnalogInputReadRequestEvent evt{pinNum};
     dispatcher->dispatch(evt);
-    INFOF(FMT_COMPILE("[MQTT Handler] Binary Read Analog Input (0x0D): pin={:d}"), pinNum);
+    INFOF("[MQTT Handler] Binary Read Analog Input (0x0D): pin=%d", pinNum);
   }
 }
 
@@ -175,8 +172,7 @@ HOT_PATH void StateParsers::parseLightingEffectFrame(const uint8_t* payload, siz
     const uint8_t rawCount = payload[3];
     if (rawEnd > LIGHT_EFFECT_END_ON || rawCount > LightingEffectCommandEvent::MAX_PINS ||
         len < (binary_protocol::LIGHTING_EFFECT_STOP_HEADER_SIZE + static_cast<size_t>(rawCount))) {
-      WARNINGF(FMT_COMPILE("[MQTT Handler] Rejected LIGHTING_EFFECT stop frame (len={:d})"),
-               static_cast<unsigned int>(len));
+      WARNINGF("[MQTT Handler] Rejected LIGHTING_EFFECT stop frame (len=%u)", static_cast<unsigned int>(len));
       return;
     }
     evt.isStart = false;
@@ -206,8 +202,7 @@ HOT_PATH void StateParsers::parseLightingEffectFrame(const uint8_t* payload, siz
         (maxPct > 100 && maxPct != EFFECT_PEAK_CURRENT) || (maxPct != EFFECT_PEAK_CURRENT && minPct > maxPct) ||
         rawEnd > LIGHT_EFFECT_END_ON || rawCount == 0 || rawCount > LightingEffectCommandEvent::MAX_PINS ||
         len < (binary_protocol::LIGHTING_EFFECT_START_HEADER_SIZE + static_cast<size_t>(rawCount))) {
-      WARNINGF(FMT_COMPILE("[MQTT Handler] Rejected LIGHTING_EFFECT start frame (len={:d})"),
-               static_cast<unsigned int>(len));
+      WARNINGF("[MQTT Handler] Rejected LIGHTING_EFFECT start frame (len=%u)", static_cast<unsigned int>(len));
       return;
     }
 

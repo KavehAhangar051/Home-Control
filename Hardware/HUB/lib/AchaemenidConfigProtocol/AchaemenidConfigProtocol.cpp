@@ -1,6 +1,5 @@
 #include "AchaemenidConfigProtocol.h"
 #include "NetworkConfigHelper.h"
-#include <Utilities/modern_format.h>
 #include <memory>
 #include <new>
 #include <string.h>
@@ -270,14 +269,14 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
               if (nameBuf[0] != '\0') {
                 net_config::copySafeString(node.name, sizeof(node.name), nameBuf);
               } else {
-                uniuno::fmt_util::format_bounded(node.name, sizeof(node.name), FMT_COMPILE("Node-{}"), rawNodeId);
+                snprintf(node.name, sizeof(node.name), "Node-%d", rawNodeId);
               }
               node.online = false;
               node.valid = true;
             }
           } else {
-            uniuno::fmt_util::serialPrintf("[ACP] Warning: Rejected invalid aux node line (id=%d mac=%s cap=%d).\n",
-                                           rawNodeId, macBuf, rawCap);
+            Serial.printf("[ACP] Warning: Rejected invalid aux node line (id=%d mac=%s cap=%d).\n", rawNodeId, macBuf,
+                          rawCap);
           }
         }
       }
@@ -339,16 +338,15 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
               mod.valid = true;
             }
           } else {
-            uniuno::fmt_util::serialPrintf(
-                "[ACP] Warning: Rejected invalid hardware module line (id=%d kind=%s ch=%d p=%s).\n", rawModId, kindBuf,
-                rawCh, pinsBuf);
+            Serial.printf("[ACP] Warning: Rejected invalid hardware module line (id=%d kind=%s ch=%d p=%s).\n",
+                          rawModId, kindBuf, rawCh, pinsBuf);
           }
         }
       }
     } else if (strncmp(p, "S ", 2) == 0) {
       flushActiveSegment();
       if (validSegmentCount >= MAX_SEGMENTS) {
-        uniuno::fmt_util::serialPrintf("[ACP] Max segments (%d) reached.\n", MAX_SEGMENTS);
+        Serial.printf("[ACP] Max segments (%d) reached.\n", MAX_SEGMENTS);
         break;
       }
       char idBuf[32] = {0};
@@ -393,8 +391,8 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
             seg.rule.workerRangeEnterMask = static_cast<uint8_t>(kvp.getInt("we", 0) & 0x3F);
             seg.rule.workerRangeExitMask = static_cast<uint8_t>(kvp.getInt("wx", 0) & 0x3F);
             seg.rule.workerRangeGuardMask = static_cast<uint8_t>(kvp.getInt("wrg", 0) & 0x3F);
-            uniuno::fmt_util::format_bounded(seg.id, sizeof(seg.id), FMT_COMPILE("{}"), idBuf);
-            uniuno::fmt_util::format_bounded(seg.type, sizeof(seg.type), FMT_COMPILE("{}"), typeBuf);
+            snprintf(seg.id, sizeof(seg.id), "%s", idBuf);
+            snprintf(seg.type, sizeof(seg.type), "%s", typeBuf);
 
             const bool isAnalogInput = (strcmp(typeBuf, "analog_input") == 0 || strcmp(typeBuf, "adc_input") == 0);
 
@@ -839,9 +837,8 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
             }
 
             outHeader->mqtt.valid = true;
-            uniuno::fmt_util::serialPrintf("[ACP] MQTT Config Parsed: host=%s port=%d topic=%s qos=%d\n",
-                                           outHeader->mqtt.host, outHeader->mqtt.port, outHeader->mqtt.baseTopic,
-                                           outHeader->mqtt.qos);
+            Serial.printf("[ACP] MQTT Config Parsed: host=%s port=%d topic=%s qos=%d\n", outHeader->mqtt.host,
+                          outHeader->mqtt.port, outHeader->mqtt.baseTopic, outHeader->mqtt.qos);
           } else {
             outHeader->mqtt.reset();
             Serial.println("[ACP] Warning: Rejected invalid MQTT config (empty/malformed host or topic).");
@@ -876,10 +873,10 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
               net_config::copySafeString(outHeader->wifi[c].password, sizeof(outHeader->wifi[c].password), decodedPass);
               outHeader->wifi[c].valid = true;
               outHeader->wifiCount++;
-              uniuno::fmt_util::serialPrintf("[ACP] WiFi Config Parsed: ssid=%s\n", outHeader->wifi[c].ssid);
+              Serial.printf("[ACP] WiFi Config Parsed: ssid=%s\n", outHeader->wifi[c].ssid);
             } else if (decodedSsid[0] != '\0' || decodedPass[0] != '\0') {
-              uniuno::fmt_util::serialPrintf("[ACP] Warning: Skipped invalid WiFi entry (ssid='%s', passLen=%u).\n",
-                                             decodedSsid, static_cast<unsigned int>(strlen(decodedPass)));
+              Serial.printf("[ACP] Warning: Skipped invalid WiFi entry (ssid='%s', passLen=%u).\n", decodedSsid,
+                            static_cast<unsigned int>(strlen(decodedPass)));
             }
           } else {
             Serial.println("[ACP] Warning: Max 5 WiFi networks supported; ignoring extra entry.");
@@ -939,7 +936,7 @@ bool AchaemenidConfigProtocol::parseStream(const char* payload, ConfigHeaderResu
   if (outHeader != nullptr) {
     outHeader->success = true;
   }
-  uniuno::fmt_util::serialPrintf("[ACP] Parsed %d valid segments.\n", validSegmentCount);
+  Serial.printf("[ACP] Parsed %d valid segments.\n", validSegmentCount);
   return true;
 }
 
@@ -1003,29 +1000,27 @@ int AchaemenidConfigProtocol::parsePinNumber(const char* pinStr) {
 void AchaemenidConfigProtocol::printResult(const ParseResult* result) {
   if (!result) return;
   Serial.println("========= ACP Parse Result =========");
-  uniuno::fmt_util::serialPrintf("  Success: %s\n", result->success ? "YES" : "NO");
-  uniuno::fmt_util::serialPrintf("  Valid segments: %d\n", result->count);
+  Serial.printf("  Success: %s\n", result->success ? "YES" : "NO");
+  Serial.printf("  Valid segments: %d\n", result->count);
 
   for (int i = 0; i < MAX_SEGMENTS; i++) {
     if (!result->segments[i].valid) continue;
 
     if (strcmp(result->segments[i].type, "analog_output") == 0 || strcmp(result->segments[i].type, "pwm_output") == 0) {
-      uniuno::fmt_util::serialPrintf("  [%d] id=%s  type=%s  pin=%d  val=%u (%u-bit @ %uHz)\n", i,
-                                     result->segments[i].id, result->segments[i].type, result->segments[i].pin,
-                                     result->segments[i].analogValue, result->segments[i].pwmResolution,
-                                     result->segments[i].pwmFrequency);
+      Serial.printf("  [%d] id=%s  type=%s  pin=%d  val=%u (%u-bit @ %uHz)\n", i, result->segments[i].id,
+                    result->segments[i].type, result->segments[i].pin, result->segments[i].analogValue,
+                    result->segments[i].pwmResolution, result->segments[i].pwmFrequency);
     } else if (strcmp(result->segments[i].type, "analog_input") == 0 ||
                strcmp(result->segments[i].type, "adc_input") == 0) {
-      uniuno::fmt_util::serialPrintf(
-          "  [%d] id=%s  type=%s  pin=%d  (%u-bit sint=%ums delta=%u ath=%u atl=%u ranges=%u)\n", i,
-          result->segments[i].id, result->segments[i].type, result->segments[i].pin, result->segments[i].adcResolution,
-          result->segments[i].adcSampleIntervalMs, result->segments[i].adcDeltaThreshold,
-          result->segments[i].adcHighThreshold, result->segments[i].adcLowThreshold,
-          static_cast<unsigned int>(result->segments[i].rule.analogRangeCount));
+      Serial.printf("  [%d] id=%s  type=%s  pin=%d  (%u-bit sint=%ums delta=%u ath=%u atl=%u ranges=%u)\n", i,
+                    result->segments[i].id, result->segments[i].type, result->segments[i].pin,
+                    result->segments[i].adcResolution, result->segments[i].adcSampleIntervalMs,
+                    result->segments[i].adcDeltaThreshold, result->segments[i].adcHighThreshold,
+                    result->segments[i].adcLowThreshold,
+                    static_cast<unsigned int>(result->segments[i].rule.analogRangeCount));
     } else {
-      uniuno::fmt_util::serialPrintf("  [%d] id=%s  type=%s  pin=%d  val=%s\n", i, result->segments[i].id,
-                                     result->segments[i].type, result->segments[i].pin,
-                                     result->segments[i].value ? "ON" : "OFF");
+      Serial.printf("  [%d] id=%s  type=%s  pin=%d  val=%s\n", i, result->segments[i].id, result->segments[i].type,
+                    result->segments[i].pin, result->segments[i].value ? "ON" : "OFF");
     }
   }
 

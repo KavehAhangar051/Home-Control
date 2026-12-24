@@ -15,23 +15,23 @@ bool PinManager::addSegment(const char* id, SegmentType type, int pin, int autoO
     return false;
   }
   if (!isLocalGpioPin(pin) || !uniuno::isBoardGpioAvailable(pin)) {
-    WARNINGF(FMT_COMPILE("[PinManager] Pin {:d} is unavailable as a local GPIO."), pin);
+    WARNINGF("[PinManager] Pin %d is unavailable as a local GPIO.", pin);
     return false;
   }
   if (type == SegmentType::AnalogOutput && !GpioPwm::isValidPwmPin(pin)) {
-    WARNINGF(FMT_COMPILE("[PinManager] Pin {:d} is not a valid PWM output pin (flash or input-only)."), pin);
+    WARNINGF("[PinManager] Pin %d is not a valid PWM output pin (flash or input-only).", pin);
     return false;
   }
   if (type == SegmentType::AnalogInput && !GpioAdc::isValidAdcPin(pin)) {
-    WARNINGF(FMT_COMPILE("[PinManager] Pin {:d} is not a valid WiFi-safe ADC1 pin on this board."), pin);
+    WARNINGF("[PinManager] Pin %d is not a valid WiFi-safe ADC1 pin on this board.", pin);
     return false;
   }
   if (_registry.findById(id) >= 0) {
-    WARNINGF(FMT_COMPILE("[PinManager] Segment '{}' already exists."), id);
+    WARNINGF("[PinManager] Segment '%s' already exists.", id);
     return false;
   }
   if (_registry.getEntryByPin(pin) != nullptr) {
-    WARNINGF(FMT_COMPILE("[PinManager] Pin {:d} already in use."), pin);
+    WARNINGF("[PinManager] Pin %d already in use.", pin);
     return false;
   }
   const int slot = _registry.findEmptySlot();
@@ -57,8 +57,7 @@ bool PinManager::addSegment(const char* id, SegmentType type, int pin, int autoO
     new (&entry->pwm) GpioPwm();
     entry->pwm.configure(static_cast<int8_t>(pin), pwmResolution, pwmFrequency);
     if (!entry->pwm.begin()) {
-      WARNINGF(FMT_COMPILE("[PinManager] Failed to attach LEDC PWM on pin {:d} (no free channel or invalid pin)."),
-               pin);
+      WARNINGF("[PinManager] Failed to attach LEDC PWM on pin %d (no free channel or invalid pin).", pin);
       return false;
     }
     entry->hasPwm = true;
@@ -67,7 +66,7 @@ bool PinManager::addSegment(const char* id, SegmentType type, int pin, int autoO
     entry->adc.configure(static_cast<int8_t>(pin), adcResolution, adcSampleIntervalMs, adcDeltaThreshold,
                          adcHighThreshold, adcLowThreshold);
     if (!entry->adc.begin()) {
-      WARNINGF(FMT_COMPILE("[PinManager] Failed to initialize ADC1 on pin {:d}."), pin);
+      WARNINGF("[PinManager] Failed to initialize ADC1 on pin %d.", pin);
       return false;
     }
     entry->hasAdc = true;
@@ -121,16 +120,16 @@ bool PinManager::addSegment(const char* id, SegmentType type, int pin, int autoO
   _registry.mapPin(pin, slot);
 
   if (type == SegmentType::AnalogOutput) {
-    INFOF(FMT_COMPILE("[PinManager] Added segment '{}' on pin {:d} (Type: analog_output, {:d}-bit @ {:d}Hz)"), id, pin,
+    INFOF("[PinManager] Added segment '%s' on pin %d (Type: analog_output, %u-bit @ %uHz)", id, pin,
           entry->pwm.getResolution(), entry->pwm.getFrequency());
   } else if (type == SegmentType::AnalogInput) {
-    INFOF(FMT_COMPILE("[PinManager] Added segment '{}' on pin {:d} (Type: analog_input, {:d}-bit sint={:d}ms "
-                      "delta={:d} ath={:d} atl={:d} ranges={:d})"),
+    INFOF("[PinManager] Added segment '%s' on pin %d (Type: analog_input, %u-bit sint=%ums delta=%u ath=%u atl=%u "
+          "ranges=%u)",
           id, pin, entry->adc.getResolution(), entry->adc.getSampleIntervalMs(), entry->adc.getDeltaThreshold(),
           entry->adc.getHighThreshold(), entry->adc.getLowThreshold(),
           static_cast<unsigned int>(entry->getRuleRef().analogRangeCount));
   } else {
-    INFOF(FMT_COMPILE("[PinManager] Added segment '{}' on pin {:d} (Type: {})"), id, pin,
+    INFOF("[PinManager] Added segment '%s' on pin %d (Type: %s)", id, pin,
           (type == SegmentType::Input ? "input" : "output"));
   }
   _stateManager.rebuildInputCache();
@@ -148,15 +147,15 @@ bool PinManager::upsertSegment(const char* id, SegmentType type, int pin, int au
     return false;
   }
   if (!isLocalGpioPin(pin) || !uniuno::isBoardGpioAvailable(pin)) {
-    WARNINGF(FMT_COMPILE("[PinManager] Pin {:d} is unavailable as a local GPIO."), pin);
+    WARNINGF("[PinManager] Pin %d is unavailable as a local GPIO.", pin);
     return false;
   }
   if (type == SegmentType::AnalogOutput && !GpioPwm::isValidPwmPin(pin)) {
-    WARNINGF(FMT_COMPILE("[PinManager] Pin {:d} is not a valid PWM output pin (flash or input-only)."), pin);
+    WARNINGF("[PinManager] Pin %d is not a valid PWM output pin (flash or input-only).", pin);
     return false;
   }
   if (type == SegmentType::AnalogInput && !GpioAdc::isValidAdcPin(pin)) {
-    WARNINGF(FMT_COMPILE("[PinManager] Pin {:d} is not a valid WiFi-safe ADC1 pin on this board."), pin);
+    WARNINGF("[PinManager] Pin %d is not a valid WiFi-safe ADC1 pin on this board.", pin);
     return false;
   }
 
@@ -171,7 +170,7 @@ bool PinManager::upsertSegment(const char* id, SegmentType type, int pin, int au
   if (existingPinIdx >= 0) {
     const PinEntry* existing = _registry.getEntryByIndexConst(existingPinIdx);
     if (existing) {
-      INFOF(FMT_COMPILE("[PinManager] Replacing existing segment '{}' on pin {:d} with id '{}'"),
+      INFOF("[PinManager] Replacing existing segment '%s' on pin %d with id '%s'",
             _registry.getSegmentId(existingPinIdx), pin, id);
     }
     removeSegmentByIndex(existingPinIdx);
@@ -180,7 +179,7 @@ bool PinManager::upsertSegment(const char* id, SegmentType type, int pin, int au
   if (existingIdIdx >= 0 && existingIdIdx != existingPinIdx) {
     const PinEntry* moved = _registry.getEntryByIndexConst(existingIdIdx);
     if (moved && moved->active) {
-      INFOF(FMT_COMPILE("[PinManager] Moving segment '{}' from pin {:d} to pin {:d}"), id, moved->pinNumber, pin);
+      INFOF("[PinManager] Moving segment '%s' from pin %d to pin %d", id, moved->pinNumber, pin);
       removeSegmentByIndex(existingIdIdx);
     }
   }
@@ -198,29 +197,27 @@ bool PinManager::addVirtualSegment(const char* id, SegmentType type, int virtual
     return false;
   }
   if (!isVirtualPin(virtualPin)) {
-    WARNINGF(FMT_COMPILE("[PinManager] Virtual pin {:d} out of range ({:d}..{:d})."), virtualPin, VIRTUAL_PIN_MIN,
-             VIRTUAL_PIN_MAX);
+    WARNINGF("[PinManager] Virtual pin %d out of range (%d..%d).", virtualPin, VIRTUAL_PIN_MIN, VIRTUAL_PIN_MAX);
     return false;
   }
   if (!isValidAuxNodeId(nodeId)) {
-    WARNINGF(FMT_COMPILE("[PinManager] Invalid auxiliary nodeId {:d} for virtual segment '{}'."), nodeId, id);
+    WARNINGF("[PinManager] Invalid auxiliary nodeId %u for virtual segment '%s'.", nodeId, id);
     return false;
   }
   if (!isValidAuxRemotePin(remotePin)) {
-    WARNINGF(FMT_COMPILE("[PinManager] Invalid remote GPIO {:d} for virtual segment '{}'."), remotePin, id);
+    WARNINGF("[PinManager] Invalid remote GPIO %u for virtual segment '%s'.", remotePin, id);
     return false;
   }
   if (_registry.findById(id) >= 0) {
-    WARNINGF(FMT_COMPILE("[PinManager] Virtual segment '{}' already exists."), id);
+    WARNINGF("[PinManager] Virtual segment '%s' already exists.", id);
     return false;
   }
   if (_registry.getEntryByPin(virtualPin) != nullptr) {
-    WARNINGF(FMT_COMPILE("[PinManager] Virtual pin {:d} already in use."), virtualPin);
+    WARNINGF("[PinManager] Virtual pin %d already in use.", virtualPin);
     return false;
   }
   if (_registry.findVirtualByNodeAndRemotePin(nodeId, remotePin) >= 0) {
-    WARNINGF(FMT_COMPILE("[PinManager] Remote pin {:d} on node #{:d} already bound to another virtual segment."),
-             remotePin, nodeId);
+    WARNINGF("[PinManager] Remote pin %u on node #%u already bound to another virtual segment.", remotePin, nodeId);
     return false;
   }
 
@@ -289,8 +286,8 @@ bool PinManager::addVirtualSegment(const char* id, SegmentType type, int virtual
   entry->active = true;
   _registry.mapPin(virtualPin, slot);
 
-  INFOF(FMT_COMPILE("[PinManager] Added VIRTUAL segment '{}' vpin={:d} -> node#{:d} rpin={:d} (type={})"), id,
-        virtualPin, nodeId, remotePin, segmentTypeToString(type));
+  INFOF("[PinManager] Added VIRTUAL segment '%s' vpin=%d -> node#%u rpin=%u (type=%s)", id, virtualPin, nodeId,
+        remotePin, segmentTypeToString(type));
   return true;
 }
 
@@ -301,8 +298,7 @@ bool PinManager::upsertVirtualSegment(const char* id, SegmentType type, int virt
                                       uint16_t adcHighThreshold, uint16_t adcLowThreshold) {
   if (id == nullptr || id[0] == '\0' || !isVirtualPin(virtualPin) || !isValidAuxNodeId(nodeId) ||
       !isValidAuxRemotePin(remotePin)) {
-    WARNINGF(FMT_COMPILE("[PinManager] Rejected virtual segment upsert (vpin={:d} node={:d} rpin={:d})."), virtualPin,
-             nodeId, remotePin);
+    WARNINGF("[PinManager] Rejected virtual segment upsert (vpin=%d node=%u rpin=%u).", virtualPin, nodeId, remotePin);
     return false;
   }
 
@@ -342,28 +338,27 @@ bool PinManager::addModuleChannelSegment(const char* id, SegmentType type, int v
     return false;
   }
   if (type != SegmentType::Output) {
-    WARNINGF(FMT_COMPILE("[PinManager] Module segment '{}' requires digital output type."), id);
+    WARNINGF("[PinManager] Module segment '%s' requires digital output type.", id);
     return false;
   }
   if (!isVirtualPin(virtualPin)) {
-    WARNINGF(FMT_COMPILE("[PinManager] Module pin {:d} out of range ({:d}..{:d})."), virtualPin, VIRTUAL_PIN_MIN,
-             VIRTUAL_PIN_MAX);
+    WARNINGF("[PinManager] Module pin %d out of range (%d..%d).", virtualPin, VIRTUAL_PIN_MIN, VIRTUAL_PIN_MAX);
     return false;
   }
   if (!isValidHwModuleId(moduleId) || !isValidHwModuleChannel(channel)) {
-    WARNINGF(FMT_COMPILE("[PinManager] Invalid module#{:d} ch={:d} for segment '{}'."), moduleId, channel, id);
+    WARNINGF("[PinManager] Invalid module#%u ch=%u for segment '%s'.", moduleId, channel, id);
     return false;
   }
   if (_registry.findById(id) >= 0) {
-    WARNINGF(FMT_COMPILE("[PinManager] Module segment '{}' already exists."), id);
+    WARNINGF("[PinManager] Module segment '%s' already exists.", id);
     return false;
   }
   if (_registry.getEntryByPin(virtualPin) != nullptr) {
-    WARNINGF(FMT_COMPILE("[PinManager] Module pin {:d} already in use."), virtualPin);
+    WARNINGF("[PinManager] Module pin %d already in use.", virtualPin);
     return false;
   }
   if (_registry.findModuleChannel(moduleId, channel) >= 0) {
-    WARNINGF(FMT_COMPILE("[PinManager] Module#{:d} channel {:d} already bound to another segment."), moduleId, channel);
+    WARNINGF("[PinManager] Module#%u channel %u already bound to another segment.", moduleId, channel);
     return false;
   }
 
@@ -408,8 +403,7 @@ bool PinManager::addModuleChannelSegment(const char* id, SegmentType type, int v
   entry->active = true;
   _registry.mapPin(virtualPin, slot);
 
-  INFOF(FMT_COMPILE("[PinManager] Added MODULE segment '{}' vpin={:d} -> mod#{:d} ch={:d}"), id, virtualPin, moduleId,
-        channel);
+  INFOF("[PinManager] Added MODULE segment '%s' vpin=%d -> mod#%u ch=%u", id, virtualPin, moduleId, channel);
   return true;
 }
 
@@ -524,8 +518,8 @@ bool PinManager::removeSegmentByIndex(int idx) {
   entry->lastDebounceTime = 0;
   entry->clearInputState();
 
-  INFOF(FMT_COMPILE("[PinManager] Removed {}segment '{}' (pin {:d})"),
-        wasVirtual ? "virtual " : (wasModuleChannel ? "module " : ""), removedId, removedPin);
+  INFOF("[PinManager] Removed %ssegment '%s' (pin %d)", wasVirtual ? "virtual " : (wasModuleChannel ? "module " : ""),
+        removedId, removedPin);
   if (!wasVirtual && !wasModuleChannel) {
     _stateManager.rebuildInputCache();
   }
@@ -535,7 +529,7 @@ bool PinManager::removeSegmentByIndex(int idx) {
 bool PinManager::removeSegment(const char* id) {
   const int idx = _registry.findById(id);
   if (idx < 0) {
-    WARNINGF(FMT_COMPILE("[PinManager] Segment '{}' not found."), id ? id : "");
+    WARNINGF("[PinManager] Segment '%s' not found.", id ? id : "");
     return false;
   }
   return removeSegmentByIndex(idx);
@@ -544,7 +538,7 @@ bool PinManager::removeSegment(const char* id) {
 bool PinManager::removeSegmentByPin(int pin) {
   const int idx = _registry.findIndexByPin(pin);
   if (idx < 0) {
-    WARNINGF(FMT_COMPILE("[PinManager] No segment registered on pin {:d}."), pin);
+    WARNINGF("[PinManager] No segment registered on pin %d.", pin);
     return false;
   }
   return removeSegmentByIndex(idx);
@@ -562,8 +556,8 @@ bool PinManager::removeSegmentByIdOrPin(const char* id, int fallbackPin) {
     const int pinIdx = _registry.findIndexByPin(fallbackPin);
     if (pinIdx >= 0) {
       const PinEntry* entry = _registry.getEntryByIndexConst(pinIdx);
-      WARNINGF(FMT_COMPILE("[PinManager] Segment '{}' not found; resolved via fallback pin {:d} (stored id='{}')."),
-               id ? id : "", fallbackPin, entry ? _registry.getSegmentId(pinIdx) : "");
+      WARNINGF("[PinManager] Segment '%s' not found; resolved via fallback pin %d (stored id='%s').", id ? id : "",
+               fallbackPin, entry ? _registry.getSegmentId(pinIdx) : "");
       return removeSegmentByIndex(pinIdx);
     }
   }
@@ -574,17 +568,17 @@ bool PinManager::removeSegmentByIdOrPin(const char* id, int fallbackPin) {
       const int pinIdx = _registry.findIndexByPin(canonicalPin);
       if (pinIdx >= 0) {
         const PinEntry* entry = _registry.getEntryByIndexConst(pinIdx);
-        WARNINGF(FMT_COMPILE("[PinManager] Canonical segment '{}' not found; resolved via pin {:d} (stored id='{}')."),
-                 id, canonicalPin, entry ? _registry.getSegmentId(pinIdx) : "");
+        WARNINGF("[PinManager] Canonical segment '%s' not found; resolved via pin %d (stored id='%s').", id,
+                 canonicalPin, entry ? _registry.getSegmentId(pinIdx) : "");
         return removeSegmentByIndex(pinIdx);
       }
     }
   }
 
   if (fallbackPin >= 0) {
-    WARNINGF(FMT_COMPILE("[PinManager] Segment '{}' (fallback pin {:d}) not found."), id ? id : "", fallbackPin);
+    WARNINGF("[PinManager] Segment '%s' (fallback pin %d) not found.", id ? id : "", fallbackPin);
   } else {
-    WARNINGF(FMT_COMPILE("[PinManager] Segment '{}' not found."), id ? id : "");
+    WARNINGF("[PinManager] Segment '%s' not found.", id ? id : "");
   }
   return false;
 }
@@ -601,7 +595,7 @@ int PinManager::removeSegmentsByNodeId(uint8_t nodeId) {
     }
   }
   if (removed > 0) {
-    INFOF(FMT_COMPILE("[PinManager] Cascade-removed {:d} virtual segment(s) bound to aux node #{:d}"), removed, nodeId);
+    INFOF("[PinManager] Cascade-removed %d virtual segment(s) bound to aux node #%u", removed, nodeId);
   }
   return removed;
 }
@@ -619,7 +613,7 @@ int PinManager::removeSegmentsByModuleId(uint8_t moduleId) {
     }
   }
   if (removed > 0) {
-    INFOF(FMT_COMPILE("[PinManager] Cascade-removed {:d} module segment(s) bound to mod#{:d}"), removed, moduleId);
+    INFOF("[PinManager] Cascade-removed %d module segment(s) bound to mod#%u", removed, moduleId);
   }
   return removed;
 }
@@ -679,9 +673,8 @@ bool PinManager::updateAnalogInputConfigByPin(int pin, uint16_t sampleIntervalMs
         (entry->virt.adcHighThreshold == 0U)
             ? 0U
             : uniuno::xtensa_asm::asm_clamp_u16(lowThreshold, 0U, entry->virt.adcHighThreshold);
-    INFOF(FMT_COMPILE(
-              "[PinManager] Updated virtual analog_input pin={:d} ({:d}-bit sint={:d}ms delta={:d} ath={:d} atl={:d})"),
-          pin, entry->virt.adcResolution, entry->virt.adcSampleIntervalMs, entry->virt.adcDeltaThreshold,
+    INFOF("[PinManager] Updated virtual analog_input pin=%d (%u-bit sint=%ums delta=%u ath=%u atl=%u)", pin,
+          entry->virt.adcResolution, entry->virt.adcSampleIntervalMs, entry->virt.adcDeltaThreshold,
           entry->virt.adcHighThreshold, entry->virt.adcLowThreshold);
     return true;
   }
@@ -692,8 +685,8 @@ bool PinManager::updateAnalogInputConfigByPin(int pin, uint16_t sampleIntervalMs
   entry->adc.updateParameters(sampleIntervalMs, deltaThreshold, highThreshold, lowThreshold, resolution);
   entry->lastInputState = entry->adc.getThresholdState();
   _stateManager.rebuildInputCache();
-  INFOF(FMT_COMPILE("[PinManager] Updated analog_input GPIO{:d} ({:d}-bit sint={:d}ms delta={:d} ath={:d} atl={:d})"),
-        pin, entry->adc.getResolution(), entry->adc.getSampleIntervalMs(), entry->adc.getDeltaThreshold(),
+  INFOF("[PinManager] Updated analog_input GPIO%d (%u-bit sint=%ums delta=%u ath=%u atl=%u)", pin,
+        entry->adc.getResolution(), entry->adc.getSampleIntervalMs(), entry->adc.getDeltaThreshold(),
         entry->adc.getHighThreshold(), entry->adc.getLowThreshold());
   return true;
 }

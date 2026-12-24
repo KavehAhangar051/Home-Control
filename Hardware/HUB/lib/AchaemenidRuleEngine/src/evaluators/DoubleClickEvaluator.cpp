@@ -46,7 +46,7 @@ HOT_PATH bool DoubleClickEvaluator::onStateStartWithMask(int sourcePin, bool new
     _ctx.pinManager->setIsHandledByPin(sourcePin, true);
     _ctx.pinManager->recordInputEvent(sourcePin, newState, RULE_TRIGGER_DOUBLE_CLICK, nowMs);
 
-    INFOF(FMT_COMPILE("[Rule] DOUBLE CLICK detected on GPIO{:d} ({})"), sourcePin, newState ? "HIGH" : "LOW");
+    INFOF("[Rule] DOUBLE CLICK detected on GPIO%d (%s)", sourcePin, newState ? "HIGH" : "LOW");
 
     uint16_t uncondMask = 0U;
     uint16_t condMask = 0U;

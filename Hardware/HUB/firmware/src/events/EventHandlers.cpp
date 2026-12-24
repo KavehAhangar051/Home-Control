@@ -5,7 +5,6 @@
 #include <core/Globals.h>
 #include <AppEvents.h>
 #include <Utilities/logging.h>
-#include <Utilities/modern_format.h>
 #include <setup/NetworkStorage.h>
 #include <core/WebSocketServer.h>
 #include <core/WebSocketClient.h>
@@ -51,7 +50,7 @@ void flushPendingNvsPersistence() {
     if (auxNodeStorage != nullptr) {
       auxNodeStorage->saveAuxNodes(auxNodeManager);
     } else {
-      WARNINGF(FMT_COMPILE("[AuxStorage] Cannot persist after {}: storage unavailable"), reason);
+      WARNINGF("[AuxStorage] Cannot persist after %s: storage unavailable", reason);
     }
   }
 
@@ -60,7 +59,7 @@ void flushPendingNvsPersistence() {
     if (hwModuleStorage != nullptr) {
       hwModuleStorage->saveHwModules(hwModuleManager);
     } else {
-      WARNINGF(FMT_COMPILE("[HwModStorage] Cannot persist after {}: storage unavailable"), reason);
+      WARNINGF("[HwModStorage] Cannot persist after %s: storage unavailable", reason);
     }
   }
 
@@ -69,12 +68,11 @@ void flushPendingNvsPersistence() {
     if (segmentStorage != nullptr) {
       // Persist one segment at a time. Streaming from PinManager avoids large ParseResult allocations.
       if (!segmentStorage->saveSegmentConfig(pinManager)) {
-        ERRORF(FMT_COMPILE(
-                   "[SegStorage] Failed to persist segment configuration after {}; previous NVS bank remains active"),
+        ERRORF("[SegStorage] Failed to persist segment configuration after %s; previous NVS bank remains active",
                reason);
       }
     } else {
-      WARNINGF(FMT_COMPILE("[SegStorage] Cannot persist after {}: storage unavailable"), reason);
+      WARNINGF("[SegStorage] Cannot persist after %s: storage unavailable", reason);
     }
   }
 }
@@ -119,7 +117,7 @@ static void publishLocalOrMqttBinary(const uint8_t* payload, size_t len, bool wa
 
   const bool mqttPublished = mqttClient.publishState(reinterpret_cast<const char*>(payload), len);
   if (warnOnMqttFailure && !mqttPublished) {
-    WARNINGF(FMT_COMPILE("[StateSync] MQTT publish failed for pin {:d} (source={}); dashboard may remain stale"), pin,
+    WARNINGF("[StateSync] MQTT publish failed for pin %d (source=%s); dashboard may remain stale", pin,
              source != nullptr ? source : "unknown");
   }
 }
@@ -140,7 +138,7 @@ static void publishLocalOrMqttState(const char* payload, size_t len, bool warnOn
 
   const bool mqttPublished = mqttClient.publishState(payload, len);
   if (warnOnMqttFailure && !mqttPublished) {
-    WARNINGF(FMT_COMPILE("[StateSync] MQTT publish failed for pin {:d} (source={}); dashboard may remain stale"), pin,
+    WARNINGF("[StateSync] MQTT publish failed for pin %d (source=%s); dashboard may remain stale", pin,
              source != nullptr ? source : "unknown");
   }
 }
@@ -181,7 +179,7 @@ static void dispatchVirtualCommandIfApplicable(int pin, bool state, int16_t anal
     memcpy(cmd.mac, node->mac, 6);
   } else {
     memset(cmd.mac, 0, sizeof(cmd.mac));
-    WARNINGF(FMT_COMPILE("[VirtualBus] Virtual pin {:d} targets unregistered node #{:d}"), pin, nodeId);
+    WARNINGF("[VirtualBus] Virtual pin %d targets unregistered node #%u", pin, nodeId);
   }
   eventBus.dispatch(cmd);
 }
@@ -193,7 +191,7 @@ static void dispatchVirtualCommandIfApplicable(int pin, bool state, int16_t anal
 auto guardRuleControlledPinRequest = [](PinStateChangeRequestEvent* evt) -> uniuno::EventPropagation {
   if (evt == nullptr) return uniuno::EventPropagation::Stop;
   if (pinManager.getIsHandledByPin(evt->pin)) {
-    WARNINGF(FMT_COMPILE("[Event] Pin {:d} is currently handled by a Rule. Ignoring external request."), evt->pin);
+    WARNINGF("[Event] Pin %d is currently handled by a Rule. Ignoring external request.", evt->pin);
     return uniuno::EventPropagation::Stop;
   }
   return uniuno::EventPropagation::Continue;
@@ -209,7 +207,7 @@ __attribute__((noinline)) static void scheduleAutoOffTimer(int pin, int delay) {
         if (pinManager.getIsHandledByPin(pin)) return;
         if (pinManager.setPinState(pin, false)) {
 #if ACHAEMENID_LOG_HOT_COMMANDS
-          INFOF(FMT_COMPILE("[AutoOff] Pin {:d} turned OFF automatically"), pin);
+          INFOF("[AutoOff] Pin %d turned OFF automatically", pin);
 #endif
           dispatchVirtualCommandIfApplicable(pin, false, pinManager.getPinAnalogValue(pin),
                                              pinManager.getPinPwmResolution(pin));
@@ -218,7 +216,7 @@ __attribute__((noinline)) static void scheduleAutoOffTimer(int pin, int delay) {
       delay * 1000);
   pinManager.setTimerIdByPin(pin, newTimer);
 #if ACHAEMENID_LOG_HOT_COMMANDS
-  INFOF(FMT_COMPILE("[AutoOff] Scheduled auto-off for pin {:d} in {:d}s"), pin, delay);
+  INFOF("[AutoOff] Scheduled auto-off for pin %d in %ds", pin, delay);
 #endif
 }
 
@@ -266,10 +264,10 @@ static EVENT_HANDLER_IRAM void applyPinChangeRequest(int pin, bool state, int16_
 
 #if ACHAEMENID_LOG_HOT_COMMANDS
     if (actualAnalog >= 0) {
-      INFOF(FMT_COMPILE("[Event] Pin {:d} PWM changed to {:d} ({:d}-bit, {}) via Request"), pin,
-            static_cast<int>(actualAnalog), static_cast<unsigned int>(actualRes), actualState ? "ON" : "OFF");
+      INFOF("[Event] Pin %d PWM changed to %d (%u-bit, %s) via Request", pin, static_cast<int>(actualAnalog),
+            static_cast<unsigned int>(actualRes), actualState ? "ON" : "OFF");
     } else {
-      INFOF(FMT_COMPILE("[Event] Pin {:d} state changed to {} via Request"), pin, actualState ? "ON" : "OFF");
+      INFOF("[Event] Pin %d state changed to %s via Request", pin, actualState ? "ON" : "OFF");
     }
 #endif
 
@@ -284,7 +282,7 @@ static EVENT_HANDLER_IRAM void applyPinChangeRequest(int pin, bool state, int16_
         return;
       }
     }
-    WARNINGF(FMT_COMPILE("[Event] Failed to set pin {:d} (not found or incompatible segment type)"), pin);
+    WARNINGF("[Event] Failed to set pin %d (not found or incompatible segment type)", pin);
   }
 }
 
@@ -292,7 +290,7 @@ static EVENT_HANDLER_IRAM void applyPinChangeRequest(int pin, bool state, int16_
 static EVENT_HANDLER_IRAM void handleHotPinCommand(int pin, bool state, int16_t analogValue, int autoOffSec,
                                                    uint8_t origin) {
   if (UNLIKELY(pinManager.getIsHandledByPin(pin))) {
-    WARNINGF(FMT_COMPILE("[Event] Pin {:d} is currently handled by a Rule. Ignoring external request."), pin);
+    WARNINGF("[Event] Pin %d is currently handled by a Rule. Ignoring external request.", pin);
     return;
   }
   applyPinChangeRequest(pin, state, analogValue, autoOffSec, static_cast<PinStateChangeOrigin>(origin));
@@ -316,7 +314,7 @@ auto onSegmentAdd = [](SegmentAddRequestEvent* evt) {
     if (sType == SegmentType::AnalogOutput && evt->initialValue > 0) {
       pinManager.setPinAnalogValue(evt->pin, evt->initialValue);
     }
-    INFOF(FMT_COMPILE("[Event] Segment '{}' ({}) active on pin {:d}"), evt->id, segmentTypeToString(sType), evt->pin);
+    INFOF("[Event] Segment '%s' (%s) active on pin %d", evt->id, segmentTypeToString(sType), evt->pin);
     persistCurrentSegmentConfig("segment add");
   }
 };
@@ -332,9 +330,9 @@ auto onSegmentRemove = [](SegmentRemoveRequestEvent* evt) {
   const bool success = pinManager.removeSegmentByIdOrPin(evt->id, evt->pin);
   if (success) {
     if (evt->pin >= 0) {
-      INFOF(FMT_COMPILE("[Event] Segment '{}' (pin {:d}) removed"), evt->id ? evt->id : "", evt->pin);
+      INFOF("[Event] Segment '%s' (pin %d) removed", evt->id ? evt->id : "", evt->pin);
     } else {
-      INFOF(FMT_COMPILE("[Event] Segment '{}' removed"), evt->id ? evt->id : "");
+      INFOF("[Event] Segment '%s' removed", evt->id ? evt->id : "");
     }
     persistCurrentSegmentConfig("segment remove");
   }
@@ -343,14 +341,12 @@ auto onSegmentRemove = [](SegmentRemoveRequestEvent* evt) {
 auto onSegmentUpdateRule = [](SegmentUpdateRuleRequestEvent* evt) {
   if (evt == nullptr) return;
   if (pinManager.updateSegmentRuleByPin(evt->pin, evt->rule)) {
-    INFOF(FMT_COMPILE("[Event] Rule updated for input GPIO{:d} (high={:d} low={:d} ranges={:d} active={:d})"), evt->pin,
+    INFOF("[Event] Rule updated for input GPIO%d (high=%d low=%d ranges=%u active=%d)", evt->pin,
           evt->rule.highActionCount, evt->rule.lowActionCount, static_cast<unsigned int>(evt->rule.analogRangeCount),
           evt->rule.active);
     persistCurrentSegmentConfig("segment rule update");
   } else {
-    WARNINGF(
-        FMT_COMPILE("[Event] Rule update rejected for input GPIO{:d} (not registered as a digital or analog input)"),
-        evt->pin);
+    WARNINGF("[Event] Rule update rejected for input GPIO%d (not registered as a digital or analog input)", evt->pin);
   }
 };
 
@@ -358,11 +354,10 @@ auto onSegmentUpdateAnalogInputConfig = [](SegmentUpdateAnalogInputConfigRequest
   if (evt == nullptr) return;
   if (pinManager.updateAnalogInputConfigByPin(evt->pin, evt->sampleIntervalMs, evt->deltaThreshold, evt->highThreshold,
                                               evt->lowThreshold, evt->resolution)) {
-    INFOF(FMT_COMPILE("[Event] Analog input config updated for GPIO{:d}"), evt->pin);
+    INFOF("[Event] Analog input config updated for GPIO%d", evt->pin);
     persistCurrentSegmentConfig("analog input config update");
   } else {
-    WARNINGF(FMT_COMPILE("[Event] Analog input config update rejected for GPIO{:d} (not an analog_input segment)"),
-             evt->pin);
+    WARNINGF("[Event] Analog input config update rejected for GPIO%d (not an analog_input segment)", evt->pin);
   }
 };
 
@@ -374,10 +369,10 @@ auto onAnalogInputReadRequest = [](AnalogInputReadRequestEvent* evt) {
     PinStateChangedEvent changedEvt{
         evt->pin, sample.thresholdState, true, PinStateChangeOrigin::Local, static_cast<int16_t>(sample.value), res};
     eventBus.dispatch(changedEvt);
-    INFOF(FMT_COMPILE("[Event] On-demand ADC read GPIO{:d} -> {:d} ({:d}-bit, state={})"), evt->pin, sample.value, res,
+    INFOF("[Event] On-demand ADC read GPIO%d -> %u (%u-bit, state=%s)", evt->pin, sample.value, res,
           sample.thresholdState ? "HIGH" : "LOW");
   } else {
-    WARNINGF(FMT_COMPILE("[Event] On-demand ADC read rejected for GPIO{:d} (not an analog_input segment)"), evt->pin);
+    WARNINGF("[Event] On-demand ADC read rejected for GPIO%d (not an analog_input segment)", evt->pin);
   }
 };
 
@@ -406,8 +401,7 @@ auto onAuxNodeRemove = [](AuxNodeRemoveRequestEvent* evt) {
     if (evt->cascadeSegments && removedId != AUX_NODE_ID_LOCAL) {
       const int removedSegs = pinManager.removeSegmentsByNodeId(removedId);
       if (removedSegs > 0) {
-        INFOF(FMT_COMPILE("[Event] Cascade-removed {:d} virtual segment(s) bound to Aux Node #{:d}"), removedSegs,
-              removedId);
+        INFOF("[Event] Cascade-removed %d virtual segment(s) bound to Aux Node #%u", removedSegs, removedId);
         persistCurrentSegmentConfig("aux node cascade remove");
       }
     }
@@ -426,8 +420,8 @@ auto onAuxNodeRemove = [](AuxNodeRemoveRequestEvent* evt) {
 auto onVirtualSegmentAdd = [](VirtualSegmentAddRequestEvent* evt) {
   if (evt == nullptr || evt->id == nullptr || evt->type == nullptr) return;
   if (!auxNodeManager.hasNodeId(evt->nodeId)) {
-    WARNINGF(FMT_COMPILE("[Event] Rejected virtual segment '{}' (vpin {:d}): Aux Node #{:d} is not registered"),
-             evt->id, evt->virtualPin, evt->nodeId);
+    WARNINGF("[Event] Rejected virtual segment '%s' (vpin %d): Aux Node #%u is not registered", evt->id,
+             evt->virtualPin, evt->nodeId);
     return;
   }
 
@@ -440,7 +434,7 @@ auto onVirtualSegmentAdd = [](VirtualSegmentAddRequestEvent* evt) {
     if (sType == SegmentType::AnalogOutput && evt->initialValue > 0) {
       pinManager.setPinAnalogValue(evt->virtualPin, evt->initialValue);
     }
-    INFOF(FMT_COMPILE("[Event] Virtual segment '{}' ({}) active on vpin {:d} -> node #{:d} rpin {:d}"), evt->id,
+    INFOF("[Event] Virtual segment '%s' (%s) active on vpin %d -> node #%u rpin %u", evt->id,
           segmentTypeToString(sType), evt->virtualPin, evt->nodeId, evt->remotePin);
     persistCurrentSegmentConfig("virtual segment add");
 #if defined(ESP32) && ACHAEMENID_ENABLE_ESP_NOW
@@ -461,9 +455,8 @@ auto onVirtualPinCommand = [](VirtualPinCommandEvent* evt) {
 #endif
   char macText[18];
   formatMacAddress(evt->mac, macText, sizeof(macText));
-  INFOF(FMT_COMPILE("[VirtualBus] Queued wireless cmd -> node#{:d} ({}) rpin={:d} vpin={:d} state={} val={:d}"),
-        evt->nodeId, macText, evt->remotePin, evt->virtualPin, evt->state ? "ON" : "OFF",
-        static_cast<int>(evt->analogValue));
+  INFOF("[VirtualBus] Queued wireless cmd -> node#%u (%s) rpin=%u vpin=%d state=%s val=%d", evt->nodeId, macText,
+        evt->remotePin, evt->virtualPin, evt->state ? "ON" : "OFF", static_cast<int>(evt->analogValue));
 };
 
 auto onAuxNodesBootstrapped = [](AuxNodesBootstrappedEvent* evt) {
@@ -473,8 +466,7 @@ auto onAuxNodesBootstrapped = [](AuxNodesBootstrappedEvent* evt) {
     espNow->syncAllPeers();
   }
 #endif
-  INFOF(FMT_COMPILE("[VirtualBus] Restored {:d} auxiliary ESP node(s) from NVS (ESP-NOW peers synced)"),
-        evt->nodeCount);
+  INFOF("[VirtualBus] Restored %d auxiliary ESP node(s) from NVS (ESP-NOW peers synced)", evt->nodeCount);
 };
 
 /**
@@ -620,7 +612,7 @@ auto onConfigLoaded = [](ConfigLoadedEvent* evt) {
     configLoaded = true;
   }
 
-  INFOF(FMT_COMPILE("[Event] Config loaded with {:d} pins."), evt->pinCount);
+  INFOF("[Event] Config loaded with %d pins.", evt->pinCount);
   bool hasSavedWifi = true;
   const bool wifiChanged = saveNetworkConfig(*evt, &hasSavedWifi);
 
@@ -647,19 +639,17 @@ auto onConfigLoaded = [](ConfigLoadedEvent* evt) {
   }
 
   if (evt->mqtt.valid) {
-    INFOF(FMT_COMPILE("[MQTT] Configuring dynamically: host={}, port={:d}, qos={:d}"), evt->mqtt.host, evt->mqtt.port,
-          evt->mqtt.qos);
+    INFOF("[MQTT] Configuring dynamically: host=%s, port=%d, qos=%d", evt->mqtt.host, evt->mqtt.port, evt->mqtt.qos);
     mqttClient.begin(evt->mqtt.host, evt->mqtt.port, evt->mqtt.baseTopic, evt->mqtt.qos, evt->mqtt.user,
                      evt->mqtt.password);
     char cmdTopic[96];
-    uniuno::fmt_util::format_bounded(cmdTopic, sizeof(cmdTopic), FMT_STRING("{}{}"),
-                                     evt->mqtt.baseTopic, ACHAEMENID_FALLBACK_MQTT_COMMAND_SUFFIX);
+    std::snprintf(cmdTopic, sizeof(cmdTopic), "%s" ACHAEMENID_FALLBACK_MQTT_COMMAND_SUFFIX, evt->mqtt.baseTopic);
     mqttClient.subscribe(cmdTopic);
     mqttClient.connect();
   } else if (mqttClient.getBaseTopicCStr()[0] != '\0') {
     char cmdTopic[96];
-    uniuno::fmt_util::format_bounded(cmdTopic, sizeof(cmdTopic), FMT_STRING("{}{}"),
-                                     mqttClient.getBaseTopicCStr(), ACHAEMENID_FALLBACK_MQTT_COMMAND_SUFFIX);
+    std::snprintf(cmdTopic, sizeof(cmdTopic), "%s" ACHAEMENID_FALLBACK_MQTT_COMMAND_SUFFIX,
+                  mqttClient.getBaseTopicCStr());
     mqttClient.subscribe(cmdTopic);
     mqttClient.connect();
   } else {

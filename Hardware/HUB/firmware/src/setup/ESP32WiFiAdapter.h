@@ -32,7 +32,7 @@ public:
       eventHooked = true;
       WiFi.onEvent(
           [](WiFiEvent_t, WiFiEventInfo_t info) {
-            WARNINGF(FMT_COMPILE("[WiFi] STA disconnected (reason={:d})"),
+            WARNINGF("[WiFi] STA disconnected (reason=%u)",
                      static_cast<unsigned int>(info.wifi_sta_disconnected.reason));
           },
           ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
@@ -191,7 +191,7 @@ private:
 
     const WiFiCredential& cred = credentials_[static_cast<size_t>(chosenIdx)];
     const char* passArg = (cred.pass[0] != '\0') ? cred.pass : nullptr;
-    INFOF(FMT_COMPILE("[WiFi] Direct async connect to '{}'..."), cred.ssid);
+    INFOF("[WiFi] Direct async connect to '%s'...", cred.ssid);
     WiFi.begin(cred.ssid, passArg);
     activeCredIndex_ = static_cast<int8_t>(chosenIdx);
     state_ = ConnectState::Connecting;
@@ -236,8 +236,8 @@ private:
         hasBssid = true;
       }
 
-      INFOF(FMT_COMPILE("[WiFi] Async connecting to '{}' (RSSI {:d} dBm, ch {:d})..."), cred.ssid,
-            static_cast<long>(bestRssi), static_cast<long>(channel));
+      INFOF("[WiFi] Async connecting to '%s' (RSSI %ld dBm, ch %ld)...", cred.ssid, static_cast<long>(bestRssi),
+            static_cast<long>(channel));
       WiFi.begin(cred.ssid, passArg, channel, hasBssid ? bssidCopy : nullptr);
       WiFi.scanDelete();
 

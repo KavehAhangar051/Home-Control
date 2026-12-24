@@ -235,8 +235,8 @@ bool NvsBusStorage::saveAll(const bus::BusEngine& engine) {
 
   prefs.end();
   if (ok) {
-    INFOF(FMT_COMPILE("[BusStorage] Saved bank {} (buses={:d} codes={:d} rules={:d} arena={:d} B)"), targetBank,
-          busSaved, codeSaved, ruleSaved, static_cast<unsigned>(engine.arenaUsedBytes()));
+    INFOF("[BusStorage] Saved bank %c (buses=%d codes=%d rules=%d arena=%u B)", targetBank, busSaved, codeSaved,
+          ruleSaved, static_cast<unsigned>(engine.arenaUsedBytes()));
   } else {
     WARNING("[BusStorage] Failed to save bus bank; previous bank preserved");
   }
@@ -258,10 +258,9 @@ bool NvsBusStorage::loadAll(bus::BusEngine& engine) {
   }
   prefs.end();
   if (loaded) {
-    INFOF(FMT_COMPILE("[BusStorage] Loaded buses={:d} codes={:d} rules={:d} arena={:d}/{:d} B"),
-          static_cast<unsigned>(engine.activeBusCount()), static_cast<unsigned>(engine.activeCodeCount()),
-          static_cast<unsigned>(engine.activeRuleCount()), static_cast<unsigned>(engine.arenaUsedBytes()),
-          static_cast<unsigned>(engine.arenaCapacityBytes()));
+    INFOF("[BusStorage] Loaded buses=%u codes=%u rules=%u arena=%u/%u B", static_cast<unsigned>(engine.activeBusCount()),
+          static_cast<unsigned>(engine.activeCodeCount()), static_cast<unsigned>(engine.activeRuleCount()),
+          static_cast<unsigned>(engine.arenaUsedBytes()), static_cast<unsigned>(engine.arenaCapacityBytes()));
   }
   return loaded;
 }

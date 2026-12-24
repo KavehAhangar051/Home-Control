@@ -158,7 +158,7 @@ bool LightingEffectManager::startPin(int pin, LightingEffectType type, uint16_t 
 
   const int idx = allocateSlot(pin);
   if (idx < 0 || !ensureSlotsAllocated()) {
-    WARNINGF(FMT_COMPILE("[LightingFX] No free effect slots (max={:d}); ignoring GPIO {:d}"),
+    WARNINGF("[LightingFX] No free effect slots (max=%u); ignoring GPIO %d",
              static_cast<unsigned int>(ACHAEMENID_MAX_LIGHTING_EFFECT_SLOTS), pin);
     return false;
   }
@@ -244,7 +244,7 @@ bool LightingEffectManager::startPin(int pin, LightingEffectType type, uint16_t 
     _eventBus->post(statusEvt, EventPriority::Low);
   }
   syncAsyncWorker(now);
-  INFOF(FMT_COMPILE("[LightingFX] Started async {} on GPIO {:d} (interval={:d}ms, repeat={:d}, dur={:d}s)"),
+  INFOF("[LightingFX] Started async %s on GPIO %d (interval=%ums, repeat=%u, dur=%lus)",
         resolvedType == LIGHT_EFFECT_FADE ? "FADE" : "BLINK", pin, static_cast<unsigned int>(slot.intervalMs),
         static_cast<unsigned int>(slot.repeatLimit), static_cast<unsigned long>(durationSec));
   return true;
@@ -378,7 +378,7 @@ void LightingEffectManager::finishSlot(int slotIdx, bool applyEndBehavior, Light
     LightingEffectStatusEvent statusEvt{pin, type, false};
     _eventBus->post(statusEvt, EventPriority::Low);
   }
-  INFOF(FMT_COMPILE("[LightingFX] Stopped on GPIO {:d}"), pin);
+  INFOF("[LightingFX] Stopped on GPIO %d", pin);
 }
 
 HOT_PATH void LightingEffectManager::process() {

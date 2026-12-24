@@ -5,7 +5,6 @@
 #include <Arduino.h>
 #include <Optimization/PsramAlloc.h>
 #include <Utilities/logging.h>
-#include <Utilities/modern_format.h>
 #include <cstdio>
 #include <cstring>
 
@@ -25,7 +24,7 @@ void buildAdvertisedName(char* outBuf, size_t outBufSize) {
   const uint64_t chipMac = ESP.getEfuseMac();
   const unsigned int b4 = static_cast<unsigned int>((chipMac >> 32U) & 0xFFU);
   const unsigned int b5 = static_cast<unsigned int>((chipMac >> 40U) & 0xFFU);
-  uniuno::fmt_util::format_bounded(outBuf, outBufSize, FMT_COMPILE("{}-{:02X}{:02X}"), kDeviceNamePrefix, b4, b5);
+  std::snprintf(outBuf, outBufSize, "%s-%02X%02X", kDeviceNamePrefix, b4, b5);
 }
 
 } // namespace
@@ -131,7 +130,7 @@ bool AchaemenidBLE::begin() {
   }
 
   started_ = true;
-  INFOF(FMT_COMPILE("[BLE] GATT transport ready; advertising as {}."), deviceName);
+  INFOF("[BLE] GATT transport ready; advertising as %s.", deviceName);
   return true;
 }
 

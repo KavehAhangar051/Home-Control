@@ -189,8 +189,7 @@ BusIrState* BusIrDriver::init(int8_t rxPin, int8_t txPin, uint32_t carrierHz) {
     return nullptr;
   }
 
-  INFOF(FMT_COMPILE("[Bus] IR RMT ready (rx={:d} tx={:d} carrier={:d} Hz)"), rxPin, txPin,
-        static_cast<unsigned long>(st->carrierHz));
+  INFOF("[Bus] IR RMT ready (rx=%d tx=%d carrier=%lu Hz)", rxPin, txPin, static_cast<unsigned long>(st->carrierHz));
   return st;
 #else
   (void)rxPin;
